@@ -145,6 +145,23 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
     }
 
     /// <summary>Text cut to fit a width, with "..." if it had to be.</summary>
+    /// <summary>A text broken at its spaces into at most <paramref name="lines"/> lines each within <paramref name="width"/>, or null when it can't be.</summary>
+    public static string[] Wrap(Font font, int size, string text, float width, int lines)
+    {
+        var result = new List<string>();
+        string line = "";
+        foreach (string word in (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string longer = line.Length == 0 ? word : line + " " + word;
+            if (Paint.TextWidth(font, size, longer) <= width) { line = longer; continue; }
+            if (line.Length > 0) result.Add(line);
+            line = word;
+            if (Paint.TextWidth(font, size, line) > width) return null;
+        }
+        if (line.Length > 0) result.Add(line);
+        return result.Count <= lines ? result.ToArray() : null;
+    }
+
     public static string Fit(Font font, int size, string text, float width)
     {
         if (string.IsNullOrEmpty(text) || Paint.TextWidth(font, size, text) <= width) return text ?? "";

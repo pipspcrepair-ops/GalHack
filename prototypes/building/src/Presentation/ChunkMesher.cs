@@ -108,13 +108,14 @@ public sealed class MeshBuffers
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = Vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = Normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = Colors.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = UVs.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV2] = UV2s.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = Indices.ToArray();
-        if (Dark.Count == VertexCount) arrays[(int)Mesh.ArrayType.Custom0] = Dark.ToArray();
+        // Straight from the lists' storage into Godot's packed arrays: one copy, not two.
+        arrays[(int)Mesh.ArrayType.Vertex] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Vertices));
+        arrays[(int)Mesh.ArrayType.Normal] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Normals));
+        arrays[(int)Mesh.ArrayType.Color] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Colors));
+        arrays[(int)Mesh.ArrayType.TexUV] = Variant.CreateFrom(CollectionsMarshal.AsSpan(UVs));
+        arrays[(int)Mesh.ArrayType.TexUV2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(UV2s));
+        arrays[(int)Mesh.ArrayType.Index] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Indices));
+        if (Dark.Count == VertexCount) arrays[(int)Mesh.ArrayType.Custom0] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Dark));
         return arrays;
     }
 
@@ -246,10 +247,12 @@ public static class ChunkMesher
 
         float size = s.Grid.CellSize;
         GreedyCubes(s, origin, size, data);
-        int cubes = data.Opaque.Indices.Count;
-        Parts(s, origin, size, data);
+        // The block grid's faces first (cubes, then shaped blocks: none reaches out of its cell, so none lies on another's), then the devices'.
+        Parts(s, origin, size, data, armour: true);
+        int grid = data.Opaque.Indices.Count;
+        Parts(s, origin, size, data, armour: false);
         long cutFrom = System.Diagnostics.Stopwatch.GetTimestamp();
-        Cut(s, origin, size, data.Opaque, cubes);
+        Cut(s, origin, size, data.Opaque, grid);
         data.CutMs = System.Diagnostics.Stopwatch.GetElapsedTime(cutFrom).TotalMilliseconds;
         if (colliders) Colliders(s, origin, size, data);
         return data;
@@ -494,8 +497,9 @@ public static class ChunkMesher
 
     // ---- Shapes and components -----------------------------------------------------------
 
+    /// <summary>The chunk's shaped blocks (<paramref name="armour"/>) or its components.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static void Parts(Structure s, Int3 origin, float size, ChunkMeshData data)
+    static void Parts(Structure s, Int3 origin, float size, ChunkMeshData data, bool armour)
     {
         Catalogue cat = s.Catalogue;
         for (int z = 0; z < S; z++)
@@ -507,12 +511,12 @@ public static class ChunkMesher
                     // A block spanning several cells is drawn whole from its anchor; its fillers draw nothing.
                     if (b.IsEmpty || _cube[c] || b.IsFiller) continue;
                     BlockType t = cat.Types[b.Type];
+                    if (t.IsArmor != armour) continue;
                     Vector3 centre = MeshBuffers.ToGodot((origin + new Int3(x, y, z)).ToVector3());
-                    if (t.IsArmor)
+                    if (armour)
                     {
                         MeshBuffers target = t.Transparent ? data.Glass : data.Opaque;
-                        foreach (Polygon poly in cat.Shapes[b.Shape].Polygons)
-                            AddPart(s, b, c, centre, size, poly, null, target);
+                        AddShaped(s, b, c, centre, size, cat.Shapes[b.Shape], target);
                     }
                     else
                     {
@@ -617,10 +621,10 @@ public static class ChunkMesher
     /// <summary>
     /// The chunk's opaque faces through the one rule against z-fighting (<see cref="Coplanar.Cut"/>): whatever lies on a
     /// face (a device's plate on its body, a foot or flange on the next block's face) is cut into it. A part is what
-    /// shares vertices (a polygon); the cube faces, the first <paramref name="cubes"/> indices, never lie on one another.
-    /// The devices the chunks round it draw that reach into it (<see cref="Neighbours"/>) cut its faces too, so a chunk's
+    /// shares vertices (a polygon); the block grid's faces (cubes' and shaped blocks', none reaching out of its cell), the
+    /// first <paramref name="cubes"/> indices, never lie on one another, so only a device's face can lie on one. The devices the chunks round it draw that reach into it (<see cref="Neighbours"/>) cut its faces too, so a chunk's
     /// edge is no seam in the rule; they are drawn there. A device is cut within itself once for its type (<see cref="Drawn"/>):
-    /// here only its faces lying in a cell's face are tried, against the cubes' faces round them and the neighbours'.
+    /// here only its faces lying in a cell's face are tried, against the grid's faces round them and the neighbours'.
     /// Glass blends: it is drawn apart and never fights.
     /// </summary>
     static void Cut(Structure s, Int3 origin, float size, MeshBuffers m, int cubes)
@@ -669,7 +673,7 @@ public static class ChunkMesher
             tri.Add(at);
         }
         for (int t = 0; t < cubes / 3; t++)
-            if (Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), false)) Add(m, t, m.Indices[t * 3], true, t);
+            if (Edge(m, t) && Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), false)) Add(m, t, m.Indices[t * 3], true, t);
         foreach (int t in edges) Add(m, t, m.Indices[t * 3], false, t);
         foreach (int t in theirs) Add(near, t, parts + near.Indices[t * 3], false, -1);
         Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, grid);
@@ -750,11 +754,40 @@ public static class ChunkMesher
                 }
     }
 
-    /// <summary>One polygon of a shaped block (no part) or of one of a component's parts.</summary>
+    /// <summary>A shaped block, from its shape turned (<see cref="ShapeDef.TurnedTo"/>); each side's look and whether it is hidden are asked once.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void AddShaped(Structure s, in Block b, int c, Vector3 centre, float size, ShapeDef shape, MeshBuffers target)
+    {
+        Span<sbyte> hidden = stackalloc sbyte[6] { -1, -1, -1, -1, -1, -1 };
+        Span<FaceLook> looks = stackalloc FaceLook[6];
+        int made = 0;
+        foreach (ShapeDef.Turned poly in shape.TurnedTo(b.Rot))
+        {
+            if (poly.Boundary is Dir world)
+            {
+                if (hidden[(int)world] < 0) hidden[(int)world] = (sbyte)(FaceHidden(s, b, c, centre, world) ? 1 : 0);
+                if (hidden[(int)world] == 1) continue;
+            }
+            int k = (int)poly.Slot;
+            if ((made & (1 << k)) == 0)
+            {
+                looks[k] = Look(s, b, poly.Slot, PartStyle.Body, _damage[c]);
+                // Every side of a shaped block carries its own seed: these faces never merge.
+                if (_damage[c] > 0) looks[k] = looks[k] with { Base = WithSeed(looks[k].Base, FaceSeed(Int3.Round(ToN(centre)), poly.Slot)) };
+                made |= 1 << k;
+            }
+            ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
+            for (int i = 0; i < points.Length; i++) _poly[i] = (centre + points[i]) * size;
+            target.AddPolygon(_poly.AsSpan(0, points.Length), ToG(poly.Normal), poly.Slot, size, looks[k],
+                poly.Normals != null ? MemoryMarshal.Cast<NVec, Vector3>(poly.Normals.AsSpan()) : default);
+        }
+    }
+
+    /// <summary>One polygon of one of a component's parts.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void AddPart(Structure s, in Block b, int c, Vector3 centre, float size, Polygon poly, Part part, MeshBuffers target)
     {
-        PartStyle style = part?.Style ?? PartStyle.Body;
+        PartStyle style = part.Style;
         Basis basis = Bases[b.Rot];
         BlockType bt = s.Catalogue.Types[b.Type];
         Dir slot;
@@ -781,12 +814,12 @@ public static class ChunkMesher
         if (style == PartStyle.Glow && type.IsLight) look = Look(s, b, slot, style, _damage[c], light: s.LightAt(cell));
         else if (style == PartStyle.Glow) look = StatusLook(type, part.Finish, _damage[c], cell, type.Switches && b.Off);
         else look = Look(s, b, slot, style, _damage[c]);
-        if (part?.Finish is PartFinish finish)
+        if (part.Finish is PartFinish finish)
         {
             look = Finished(look, finish);
             if (finish.Symbol != DeviceSymbol.None) look = WithSymbol(look, finish.Symbol, _poly.AsSpan(0, points.Length), slot, size);
         }
-        // Every polygon of a shaped or component block carries its own seed: these faces never merge.
+        // Every polygon of a component carries its own seed: these faces never merge.
         // A device's lights share one, so a damaged one flickers as a whole.
         if (_damage[c] > 0) look = look with { Base = WithSeed(look.Base, FaceSeed(cell, style == PartStyle.Glow ? Dir.PosX : slot)) };
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
@@ -952,10 +985,11 @@ public static class ChunkMesher
                     Basis basis = Bases[b.Rot];
                     if (t.IsArmor)
                     {
-                        foreach (ShapePart part in cat.Shapes[b.Shape].Parts)
+                        foreach (NVec[] part in cat.Shapes[b.Shape].PartsTurnedTo(b.Rot))
                         {
-                            var hull = new Vector3[part.Points.Length];
-                            for (int i = 0; i < hull.Length; i++) hull[i] = (centre + basis * ToG(part.Points[i])) * size;
+                            var hull = new Vector3[part.Length];
+                            ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(part.AsSpan());
+                            for (int i = 0; i < hull.Length; i++) hull[i] = (centre + points[i]) * size;
                             data.Hulls.Add(hull);
                         }
                     }

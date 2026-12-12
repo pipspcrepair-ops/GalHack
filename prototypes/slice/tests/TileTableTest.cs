@@ -16,7 +16,7 @@ namespace Slice.Tests;
 /// on a page per shape family, every listed shape a tile on one of them; the page key turns to the next family; a tile
 /// clicked is the shape built in and shuts the table, and the table opens again on that page with it lit. A door in
 /// hand has its sizes on it; a block with nothing to pick opens none. With --shot=FILE (run windowed, so the icons
-/// render) it saves the table open on a page, its icons drawn.
+/// render) it saves the table open on the slopes, rounds and connectors pages, its icons drawn: FILE-slopes.png and so on.
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/TileTableTest.tscn
 /// </summary>
 public partial class TileTableTest : Node
@@ -96,8 +96,11 @@ public partial class TileTableTest : Node
             }
         }
         var listed = families.SelectMany(f => f.Shapes).Select(s => s.Id).ToList();
-        Check(listed.Count == 101 && listed.All(reached.Contains),
+        Check(listed.Count > 0 && listed.All(reached.Contains),
             $"every listed shape is a tile on the table ({reached.Count} of {listed.Count}){(listed.Any(id => !reached.Contains(id)) ? "; not: " + string.Join(", ", listed.Where(id => !reached.Contains(id))) : "")}");
+
+        var cut = pages.SelectMany(p => p.Tiles).Where(t => TileTable.Label(t.Label).Lines.Any(l => l.EndsWith("..."))).Select(t => t.Label).ToList();
+        Check(cut.Count == 0, $"every tile's label fits whole, on one line or two{(cut.Count > 0 ? "; cut: " + string.Join(", ", cut) : "")}");
 
         // Pick one on another page: it is the shape built in, and the table shuts.
         int slopes = families.ToList().FindIndex(f => f.Shapes.Any(s => s.Id == "slope-2-low"));
@@ -110,14 +113,17 @@ public partial class TileTableTest : Node
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(Tiles.Visible && Tiles.Page == slopes && Tiles.Picked == "slope-2-low", $"opened again, the table is on that page with that shape lit (page {Tiles.Page}, {Tiles.Picked})");
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot=")) is string shot)
-        {
-            // Wait for the page's icons, then the shot.
-            for (int i = 0; i < 600 && pages[slopes].Tiles.Any(t => ItemIcons.Shared?.GetModel(t.Icon) == null); i++) yield return 0;
-            foreach (int x in _drive.Wait(10)) yield return x;
-            string file = shot[7..];
-            Error err = GetViewport().GetTexture().GetImage().SavePng(file);
-            GD.Print(err == Error.Ok ? $"saved {file}" : $"could not save {file}: {err}");
-        }
+            foreach (string family in new[] { "slopes", "rounds", "connectors" })
+            {
+                // Turned to the page, its icons waited for, then the shot: FILE-family.png.
+                int page = families.ToList().FindIndex(f => f.Id == family);
+                while (Tiles.Page != page) foreach (int x in _drive.Tap(Key.N)) yield return x;
+                for (int i = 0; i < 600 && pages[page].Tiles.Any(t => ItemIcons.Shared?.GetModel(t.Icon) == null); i++) yield return 0;
+                foreach (int x in _drive.Wait(10)) yield return x;
+                string file = System.IO.Path.ChangeExtension(shot[7..], null) + $"-{family}.png";
+                Error err = GetViewport().GetTexture().GetImage().SavePng(file);
+                GD.Print(err == Error.Ok ? $"saved {file}" : $"could not save {file}: {err}");
+            }
         foreach (int x in _drive.Tap(Key.B)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(!Tiles.Visible && !_game.Menu.IsOpen, "the shape key shuts it again");

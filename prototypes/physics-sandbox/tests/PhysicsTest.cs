@@ -125,6 +125,8 @@ public partial class PhysicsTest : Node
             foreach (int x in StepsDown()) yield return x;
             GD.Print("-- up every way up --");
             foreach (int x in WaysUp()) yield return x;
+            GD.Print("-- flights that turn --");
+            foreach (int x in TurningFlights()) yield return x;
             yield break;
         }
         if (standOnOnly)
@@ -162,6 +164,8 @@ public partial class PhysicsTest : Node
         foreach (int x in StepsDown()) yield return x;
         GD.Print("-- up every way up --");
         foreach (int x in WaysUp()) yield return x;
+        GD.Print("-- flights that turn --");
+        foreach (int x in TurningFlights()) yield return x;
         GD.Print("-- Space: jetpack surfing and a held landing --");
         foreach (int x in Surf()) yield return x;
         foreach (int x in Hilltops()) yield return x;

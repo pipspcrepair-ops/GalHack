@@ -23,6 +23,18 @@ public partial class TileTable : MenuPanel
     public override Vector2 DesignSize => new(Gui.Width, Gui.Height);
 
     /// <summary>A tile's side and the gap between tiles; the page tabs' row and where the tiles start (design units).</summary>
+    /// <summary>How big a tile's icon is drawn, above its label's two lines.</summary>
+    public const float Icon = 96;
+
+    /// <summary>A tile's label whole: on one line or two, and a size smaller if it must be.</summary>
+    public static (string[] Lines, int Size) Label(string label)
+    {
+        string text = label.ToUpperInvariant();
+        foreach (int size in new[] { 13, 11 })
+            if (HudLayout.Wrap(UiTheme.Label, size, text, Side - 12, 2) is string[] lines) return (lines, size);
+        return (new[] { HudLayout.Fit(UiTheme.Label, 11, text, Side - 12) }, 11);
+    }
+
     public const float Side = 148, Gap = 10, TabsY = 16, TabH = 44, TilesY = 92, TabFont = 15;
 
     IReadOnlyList<TilePage> _pages = Array.Empty<TilePage>();
@@ -99,9 +111,11 @@ public partial class TileTable : MenuPanel
                 _pick?.Invoke(t.Id);
                 Visible = false;
             }
-            g.Image(ItemIcons.Shared?.GetModel(t.Icon), new Rect2(r.Position + new Vector2((Side - 104) / 2f, 6), new Vector2(104, 104)), Colors.White);
-            g.TextIn(HudLayout.Fit(UiTheme.Label, 13, t.Label.ToUpperInvariant(), Side - 12), new Rect2(r.Position + new Vector2(6, Side - 26), new Vector2(Side - 12, 20)),
-                lit ? C.Glass : C.Text, 13, HorizontalAlignment.Center);
+            g.Image(ItemIcons.Shared?.GetModel(t.Icon), new Rect2(r.Position + new Vector2((Side - Icon) / 2f, 4), new Vector2(Icon, Icon)), Colors.White);
+            var (lines, size) = Label(t.Label);
+            for (int k = 0; k < lines.Length; k++)
+                g.TextIn(lines[k], new Rect2(r.Position + new Vector2(6, Side - 24 - (lines.Length - 1 - k) * 18), new Vector2(Side - 12, 20)),
+                    lit ? C.Glass : C.Text, size, HorizontalAlignment.Center);
         }
     }
 }

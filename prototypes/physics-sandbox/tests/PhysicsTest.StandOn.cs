@@ -361,7 +361,7 @@ public partial class PhysicsTest
         }
         for (int x = 9; x <= 13; x++)
             for (int z = 0; z <= 4; z++) Put(x, 1, z, plate);
-        bool boxIn = Building.Place(s, new SInt3(10, 1, 9), Building.Make(s, cat.Type("container-t4")), Claim.None) == PlaceError.None;
+        bool boxIn = Building.Place(s, new SInt3(10, 1, 9), Building.Make(s, cat.Type("container-t1")), Claim.None) == PlaceError.None;
         s.DirtyChunks.Clear();
 
         Ship b = Ship.SpawnBase(_w, s, _w.Ground(40f, -110f) + N.Vector3.UnitY * 30f, 0f);
@@ -432,10 +432,10 @@ public partial class PhysicsTest
             $"the roof is stood on, and walked up its slope onto the ridge ({ridge:F2} m), down the far slope and off its edge to the deck");
 
         // The container's top: stood on in its middle, and at its very edge, half the feet over it.
-        rig.Place(new N.Vector3(10.5f, 1.52f, 9f), North);
+        rig.Place(new N.Vector3(10f, 1.52f, 9.5f), North);
         foreach (int x in rig.Stand(m => Bounce("on the container", m))) yield return x;
         bool onBox = rig.Local.Y > 1.4f;
-        rig.Place(new N.Vector3(11f, 1.52f, 9.35f), North);
+        rig.Place(new N.Vector3(10f, 1.52f, 10.35f), North);
         foreach (int x in rig.Stand(m => Bounce("on the container's edge", m))) yield return x;
 
         foreach (string what in bad) GD.Print($"    {what}");

@@ -91,13 +91,16 @@ public partial class PhysicsTest
     static readonly string[][] WayRuns =
     {
         new[] { "half" }, new[] { "quarter-kerb" }, new[] { "eighth" }, new[] { "chamfer-half" }, new[] { "rounded-half" }, new[] { "cylinder-short" },
-        new[] { "stairs" }, new[] { "stairs-outer" }, new[] { "stairs-inner" }, new[] { "stairs-narrow" },
+        new[] { "stairs" }, new[] { "stairs-outer" }, new[] { "stairs-narrow" },
         new[] { "slope" }, new[] { "slope-2-low", "slope-2-high" }, new[] { "slope-3-low", "slope-3-mid", "slope-3-high" }, new[] { "ridge" },
         new[] { "slope-narrow" }, new[] { "slope-2-low-narrow", "slope-2-high-narrow" }, new[] { "slope-to-gentle" },
         new[] { "hip-45" }, new[] { "hip-1-2-low", "hip-1-2-high" }, new[] { "hip-1-3-low", "hip-1-3-middle", "hip-1-3-high" },
-        new[] { "valley-45" }, new[] { "valley-1-2-low", "valley-1-2-high" }, new[] { "valley-1-3-low", "valley-1-3-middle", "valley-1-3-high" },
+        new[] { "valley-1-2-low", "valley-1-2-high" }, new[] { "valley-1-3-low", "valley-1-3-middle", "valley-1-3-high" },
         new[] { "pyramid-low" },
     };
+
+    /// <summary>The inner corners, a way up only where a flight turns: the flight's shape, then the corner, then the flight on at 90 degrees.</summary>
+    static readonly (string Flight, string Corner)[] Turns = { ("stairs", "stairs-inner"), ("slope", "valley-45") };
 
     /// <summary>
     /// Up every way up: each run on its own lane of a base, rising away from the deck it starts on, walked up holding forward along
@@ -108,7 +111,7 @@ public partial class PhysicsTest
     {
         Catalogue cat = _w.Catalogue;
         Player p = _w.Player;
-        var listed = WayRuns.SelectMany(r => r).ToHashSet();
+        var listed = WayRuns.SelectMany(r => r).Concat(Turns.Select(t => t.Corner)).ToHashSet();
         var missing = cat.ShapeFamilies.SelectMany(f => f.Shapes).Where(x => x.Way != ShapeWay.None && !listed.Contains(x.Id)).Select(x => x.Id).ToList();
         var notWays = listed.Where(id => cat.Shape(id).Way == ShapeWay.None).ToList();
         Check(missing.Count == 0 && notWays.Count == 0, $"every shape marked a way up is walked here ({listed.Count}){(missing.Count > 0 ? "; not: " + string.Join(", ", missing) : "")}{(notWays.Count > 0 ? "; walked but not marked: " + string.Join(", ", notWays) : "")}");
@@ -193,6 +196,121 @@ public partial class PhysicsTest
         Check(failed.Count == 0, $"the sleeper walks up every way up, {lanes.Count} runs, holding forward, never jumping{(failed.Count > 0 ? "; not: " + string.Join(", ", failed) : "")}");
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 10; i++) yield return 0;
+    }
+
+    /// <summary>
+    /// A flight that turns (T7.38): two of the flight's shape rising toward -z, its inner corner, then two more rising toward -x
+    /// from it to a landing. An NPC routes from the deck at its foot to the landing and back, and the sleeper walks up it and back
+    /// down holding forward, turning at the corner, on a line along the lane's middle or a quarter to either side; never jumping,
+    /// never thrown up, never dropping more than a step at once.
+    /// </summary>
+    IEnumerable<int> TurningFlights()
+    {
+        Catalogue cat = _w.Catalogue;
+        Player p = _w.Player;
+        float step = _w.Rules.Walking.StepHeight;
+        const int Run = 2, Corner = Run + 1, Top = Corner + Run; // the corner's cell is Run + 1 up and on; the landing Top up
+        Orientations.TryParse(Designer.Rot(Dir.PosY, Dir.PosZ), out int towardNegZ); // local +z (the rise) toward -z, +x toward -x
+        Orientations.TryParse(Designer.Rot(Dir.PosY, Dir.PosX), out int towardNegX);
+        var s = new Structure(cat) { Name = "Turns", Mode = CoreMode.Base, GravityOn = true };
+        BlockType steel = cat.Type("iron-plated");
+        s.Set(new SInt3(-4, 0, 6), Building.Make(s, cat.CoreType));
+        void Column(int x, int top, int z, ShapeDef shape, int rot)
+        {
+            for (int y = 1; y < top; y++) s.Set(new SInt3(x, y, z), Building.Make(s, steel));
+            s.Set(new SInt3(x, top, z), Building.Make(s, steel, shape, rot));
+        }
+        for (int i = 0; i < Turns.Length; i++)
+        {
+            int x0 = i * 12;
+            ShapeDef flight = cat.Shape(Turns[i].Flight);
+            for (int x = x0 - Run - 4; x <= x0 + 2; x++)
+                for (int z = -Corner - 2; z <= 4; z++) s.Set(new SInt3(x, 0, z), Building.Make(s, steel));
+            for (int k = 1; k <= Run; k++) Column(x0, k, -k, flight, towardNegZ);
+            Column(x0, Corner, -Corner, cat.Shape(Turns[i].Corner), towardNegZ);
+            for (int j = 1; j <= Run; j++) Column(x0 - j, Corner + j, -Corner, flight, towardNegX);
+            for (int x = x0 - Run - 4; x <= x0 - Run - 1; x++)
+                for (int z = -Corner - 1; z <= -Corner + 1; z++) s.Set(new SInt3(x, Top, z), Building.Make(s, steel));
+        }
+
+        NavGrid nav = NavGrid.Build(s);
+        var unrouted = new List<string>();
+        for (int i = 0; i < Turns.Length; i++)
+        {
+            SInt3 foot = new(i * 12, 1, 2), landing = new(i * 12 - Run - 3, Top + 1, -Corner);
+            if (nav.FindPath(foot, landing) == null || nav.FindPath(landing, foot) == null)
+                unrouted.Add($"{Turns[i].Flight} + {Turns[i].Corner} (foot a node {nav.Nodes.ContainsKey(foot)}, landing {nav.Nodes.ContainsKey(landing)})");
+        }
+        Check(unrouted.Count == 0, $"an NPC routes up every turning flight to its landing and back down, {Turns.Length} flights, on the nav grid{(unrouted.Count > 0 ? "; not: " + string.Join(", ", unrouted) : "")}");
+
+        s.DirtyChunks.Clear();
+        Ship yard = Ship.SpawnBase(_w, s, _w.Ground(-110f, -110f) + N.Vector3.UnitY * 40f, 0f); // where the flight stood
+        for (int i = 0; i < 5; i++) yield return 0;
+        float landingTop = Top + 0.5f;
+        var failed = new List<string>();
+        for (int i = 0; i < Turns.Length; i++)
+        {
+            int x0 = i * 12;
+            string name = $"{Turns[i].Flight} + {Turns[i].Corner}", tried = "";
+            bool walked = false;
+            foreach (float d in new[] { 0f, 0.25f, -0.25f })
+            {
+                // The walker's line: up the first flight at x0 + d, turning where it crosses the line down the second at z = -Corner + d.
+                N.Vector2 deck = new(x0 + d, 3f), turn = new(x0 + d, -Corner + d), beyond = new(x0 - Run - 3f, -Corner + d);
+                var up = new List<int>();
+                foreach (int x in Walk(yard, deck, new[] { turn, beyond }, up)) yield return x;
+                (float high, float drop, int launches, bool over) = (up[0] / 1000f, up[1] / 1000f, up[2], up[3] == 1);
+                bool upOk = over && high >= landingTop - 0.08f && launches == 0;
+                var down = new List<int>();
+                if (upOk) foreach (int x in Walk(yard, beyond, new[] { turn, deck }, down)) yield return x;
+                bool downOk = upOk && down[3] == 1 && MathF.Abs(down[4] / 1000f - 0.5f) < 0.1f && down[1] / 1000f <= step && down[2] == 0;
+                GD.Print($"    ({name}: on the line {d:+0.00;-0.00}: up to {high:F2} m of the landing's {landingTop:F2} m{(over ? "" : ", stopped")}{(launches > 0 ? ", thrown up" : "")}" +
+                    (upOk ? $"; back down {(down[3] == 1 ? "to the deck" : "stopped")}, the most dropped at once {down[1] / 1000f:F2} m{(down[2] > 0 ? ", thrown up" : "")})" : ")"));
+                tried += $"{(tried.Length > 0 ? "; " : "")}{d:+0.00;-0.00}: up {high:F2} of {landingTop:F2}{(over ? "" : " stopped")}{(upOk ? (downOk ? "" : ", not back down") : "")}";
+                if (downOk)
+                {
+                    walked = true;
+                    break;
+                }
+            }
+            if (!walked) failed.Add($"{name} ({tried})");
+        }
+        _w.Remove(yard);
+        Check(failed.Count == 0, $"the sleeper walks up every turning flight and back down, {Turns.Length} flights, holding forward and turning at the corner, never jumping{(failed.Count > 0 ? "; not: " + string.Join(", ", failed) : "")}");
+        p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
+        for (int i = 0; i < 10; i++) yield return 0;
+    }
+
+    /// <summary>
+    /// The sleeper set down at <paramref name="from"/> (structure frame, on whatever is under it) and walked holding forward through
+    /// each waypoint in turn, facing the next. Reports into <paramref name="result"/>: the highest feet on a floor and the most dropped at
+    /// once (both in mm), ticks thrown up, 1 if it reached the last waypoint on its feet, and the feet's last height on a floor (mm).
+    /// </summary>
+    IEnumerable<int> Walk(Ship yard, N.Vector2 from, N.Vector2[] through, List<int> result)
+    {
+        Player p = _w.Player;
+        p.PlaceOutside(yard.Body.ToParent(new N.Vector3(from.X, TopAt(yard.Structure, from.X, from.Y, 20f, 0f) + 0.05f, from.Y)));
+        p.Pitch = 0f;
+        for (int i = 0; i < 30; i++) yield return 0;
+        float high = float.MinValue, drop = 0f, last = yard.Body.ToLocal(p.Body.Position).Y;
+        int launches = 0, next = 0;
+        for (int ticks = 0; ticks < 900 && next < through.Length; ticks++)
+        {
+            N.Vector3 at = yard.Body.ToLocal(p.Body.Position);
+            N.Vector2 to = through[next] - new N.Vector2(at.X, at.Z);
+            if (to.Length() < 0.15f) { next++; continue; }
+            p.Yaw = MathF.Atan2(-to.X, -to.Y); // facing the waypoint (yaw 0 faces -z)
+            p.Legs.Move = new N.Vector2(0f, -1f);
+            yield return 0;
+            at = yard.Body.ToLocal(p.Body.Position);
+            if (N.Vector3.Dot(p.Body.Velocity, p.Body.Up) > 4f) launches++;
+            if (!p.Body.OnFloor) continue;
+            high = MathF.Max(high, at.Y);
+            drop = MathF.Max(drop, last - at.Y);
+            last = at.Y;
+        }
+        p.Legs.Move = N.Vector2.Zero;
+        result.AddRange(new[] { (int)(MathF.Max(high, -1f) * 1000f), (int)(drop * 1000f), launches, next >= through.Length && p.Body.OnFloor ? 1 : 0, (int)(last * 1000f) });
     }
 
     /// <summary>The highest top of a run's shapes along a line (structure frame), on the deck's top at 0.5.</summary>

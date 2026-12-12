@@ -138,59 +138,126 @@ public partial class ItemIcons : Node
     /// </summary>
     static float TurnToward(ModelSource source) => source == ModelSource.Placed ? 40f : 22f;
 
+    /// <summary>
+    /// Where a block's icon camera sits, looking at the origin: above, to the right and behind, one three-quarter view for every
+    /// block, so a slope shows its ramp (rising toward +z) and its upright back face both, and a cube its top and two sides.
+    /// </summary>
+    static readonly Vector3 BlockCameraAt = new Vector3(1f, 1.25f, 0.65f).Normalized() * 2.95f;
+
     /// <summary>An item's icon set up to draw: its model in a tiny viewport of its own under this node (tests too), or null when it has none.</summary>
     public SubViewport Render(ItemDef item)
     {
         if (ModelOf(item, out ModelSource? source) is not { } model) return null;
+        bool block = SourceOf(item) == Source.Block;
         var view = new SubViewport
         {
             Size = new Vector2I(Size, Size), TransparentBg = true, OwnWorld3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X,
         };
-        Node3D holder = source is ModelSource shown ? FaceRight(model, shown) : Boxed(model);
+        Vector3 eye = block ? BlockCameraAt : CameraAt;
+        Node3D holder = source is ModelSource shown ? FaceRight(model, shown) : Boxed(model, eye);
         view.AddChild(holder);
+        // A block's faces read apart in three tones (top lightest, its +z side mid, its +x side dark: a key light from above
+        // and to one side, a weak fill, no ambient wash) and its outline and creases are drawn in.
+        if (block) model.AddChild(Lines(model, holder.Transform.AffineInverse() * eye));
         view.AddChild(new WorldEnvironment
         {
             Environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.78f, 0.8f, 0.86f), AmbientLightEnergy = 0.9f,
+                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.78f, 0.8f, 0.86f), AmbientLightEnergy = block ? 0f : 0.9f,
             },
         });
-        var sun = new DirectionalLight3D { LightEnergy = 1.15f, ShadowEnabled = false };
+        var sun = new DirectionalLight3D { LightEnergy = block ? 1.3f : 1.15f, ShadowEnabled = false };
         view.AddChild(sun);
-        sun.LookAtFromPosition(new Vector3(-2, 3, -3), Vector3.Zero);
+        sun.LookAtFromPosition(block ? new Vector3(-0.3f, 1f, 0.55f) : new Vector3(-2, 3, -3), Vector3.Zero);
+        if (block)
+        {
+            var fill = new DirectionalLight3D { LightEnergy = 0.3f, ShadowEnabled = false };
+            view.AddChild(fill);
+            fill.LookAtFromPosition(new Vector3(1f, 0.2f, -0.3f), Vector3.Zero);
+        }
         var cam = new Camera3D { Fov = 28, Current = true };
         view.AddChild(cam);
-        cam.LookAtFromPosition(CameraAt, Vector3.Zero);
+        cam.LookAtFromPosition(eye, Vector3.Zero);
         AddChild(view);
         return view;
     }
 
-    /// <summary>A block or stand-in: fitted into a unit box at the origin, as it comes.</summary>
-    static Node3D Boxed(Node3D model)
+    /// <summary>
+    /// A block's lines, seen from <paramref name="eye"/> (the model's frame): a thin dark line on its outline and on every crease
+    /// where its faces' shading turns more than 20° (a smoothed surface, a round's or a twisted slope's, shades as one: no lines
+    /// across it), so slopes, chamfers and rounds show their form. Each line stands a hair toward the eye off the faces it
+    /// borders, never lying in them.
+    /// </summary>
+    static MeshInstance3D Lines(Node3D model, Vector3 eye)
     {
-        Aabb box = BoundsOf(model);
-        float longest = Math.Max(0.001f, Math.Max(box.Size.X, Math.Max(box.Size.Y, box.Size.Z)));
-        var holder = new Node3D { Scale = Vector3.One * (1.3f / longest) };
-        holder.Position = -(box.Position + box.Size * 0.5f) * holder.Scale.X;
-        holder.AddChild(model);
-        return holder;
+        const float Crease = 0.94f; // cos 20°
+        var normals = new List<(Vector3 N, Vector3 At)>();
+        // Each edge: its ends, and each face along it with its shading normals at those ends.
+        var edges = new Dictionary<(Vector3I, Vector3I), (Vector3 A, Vector3 B, List<(int Face, Vector3 NA, Vector3 NB)> Faces)>();
+        static Vector3I Key(Vector3 v) => new(Mathf.RoundToInt(v.X * 1000f), Mathf.RoundToInt(v.Y * 1000f), Mathf.RoundToInt(v.Z * 1000f));
+        foreach (MeshInstance3D m in Walk(model).OfType<MeshInstance3D>())
+            for (int s = 0; m.Mesh is ArrayMesh mesh && s < mesh.GetSurfaceCount(); s++)
+            {
+                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
+                Vector3[] v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), vn = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                int[] idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                for (int t = 0; t + 2 < idx.Length; t += 3)
+                {
+                    Vector3 a = m.Transform * v[idx[t]], b = m.Transform * v[idx[t + 1]], c = m.Transform * v[idx[t + 2]];
+                    Vector3 n = (b - a).Cross(c - a);
+                    if (n.LengthSquared() < 1e-12f) continue;
+                    normals.Add((-n.Normalized(), a)); // Godot's front faces wind clockwise
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int i = idx[t + k], j = idx[t + (k + 1) % 3];
+                        Vector3 p = m.Transform * v[i], q = m.Transform * v[j], np = m.Transform.Basis * vn[i], nq = m.Transform.Basis * vn[j];
+                        Vector3I kp = Key(p), kq = Key(q);
+                        var key = kp < kq ? (kp, kq) : (kq, kp);
+                        if (!edges.TryGetValue(key, out var e)) edges[key] = e = (p, q, new List<(int, Vector3, Vector3)>());
+                        e.Faces.Add(kp < kq ? (normals.Count - 1, np, nq) : (normals.Count - 1, nq, np));
+                    }
+                }
+            }
+        bool Facing(int f) => normals[f].N.Dot(eye - normals[f].At) > 0f;
+        var lines = new ImmediateMesh();
+        lines.SurfaceBegin(Mesh.PrimitiveType.Lines, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.07f, 0.08f, 0.09f) });
+        int drawn = 0;
+        foreach (var (a, b, faces) in edges.Values)
+        {
+            bool outline = faces.Count == 1 ? Facing(faces[0].Face) : faces.Any(f => Facing(f.Face)) && !faces.All(f => Facing(f.Face));
+            bool crease = faces.Count > 1 && faces.Any(f => Facing(f.Face)) && faces.Skip(1).Any(f => f.NA.Dot(faces[0].NA) < Crease || f.NB.Dot(faces[0].NB) < Crease);
+            if (!outline && !crease) continue;
+            foreach (Vector3 p in new[] { a, b }) lines.SurfaceAddVertex(p + (eye - p).Normalized() * 0.006f);
+            drawn++;
+        }
+        if (drawn == 0) lines.SurfaceAddVertex(Vector3.Zero); // a surface needs a vertex
+        lines.SurfaceEnd();
+        return new MeshInstance3D { Mesh = lines, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
+    /// <summary>A block or stand-in: as it comes, scaled and centred by how it looks from <paramref name="eye"/>.</summary>
+    static Node3D Boxed(Node3D model, Vector3 eye) => Fitted(model, 0f, eye);
+
     /// <summary>
-    /// A held, driven or placed model (front -Z, up +Y): turned so its front points to the right of the
-    /// icon and a little toward the viewer, then scaled and centred by how it looks from the camera, so
-    /// every one fills the icon the same way whatever its shape.
+    /// A held, driven or placed model (front -Z, up +Y): turned so its front points to the right of the icon and a little
+    /// toward the viewer, then fitted (<see cref="Fitted"/>).
     /// </summary>
     static Node3D FaceRight(Node3D model, ModelSource source)
     {
         Basis look = Basis.LookingAt(-CameraAt, Vector3.Up);
-        Vector3 right = look.X, up = look.Y, back = look.Z;
         Vector3 toward = new Vector3(CameraAt.X, 0f, CameraAt.Z).Normalized();
         float turn = Mathf.DegToRad(TurnToward(source));
-        Vector3 front = right * Mathf.Cos(turn) + toward * Mathf.Sin(turn);
-        float yaw = Mathf.Atan2(-front.X, -front.Z);
+        Vector3 front = look.X * Mathf.Cos(turn) + toward * Mathf.Sin(turn);
+        return Fitted(model, Mathf.Atan2(-front.X, -front.Z), CameraAt);
+    }
+
+    /// <summary>A model turned by <paramref name="yaw"/>, then scaled and centred by how it looks from <paramref name="eye"/>, so every one fills the icon the same way whatever its shape.</summary>
+    static Node3D Fitted(Node3D model, float yaw, Vector3 eye)
+    {
+        Basis look = Basis.LookingAt(-eye, Vector3.Up);
+        Vector3 right = look.X, up = look.Y, back = look.Z;
         var spin = new Basis(Vector3.Up, yaw);
         Vector3 lo = new(float.MaxValue, float.MaxValue, float.MaxValue), hi = -lo;
         foreach (Vector3 corner in Corners(model, Transform3D.Identity))
@@ -200,7 +267,7 @@ public partial class ItemIcons : Node
             lo = new Vector3(Math.Min(lo.X, seen.X), Math.Min(lo.Y, seen.Y), Math.Min(lo.Z, seen.Z));
             hi = new Vector3(Math.Max(hi.X, seen.X), Math.Max(hi.Y, seen.Y), Math.Max(hi.Z, seen.Z));
         }
-        if (lo.X > hi.X) return Boxed(model);
+        if (lo.X > hi.X) { lo = -Vector3.One * 0.5f; hi = Vector3.One * 0.5f; }
         float scale = Fill / Math.Max(0.001f, Math.Max(hi.X - lo.X, hi.Y - lo.Y));
         Vector3 mid = (lo + hi) * 0.5f;
         var holder = new Node3D { Rotation = new Vector3(0f, yaw, 0f), Scale = Vector3.One * scale };
@@ -221,18 +288,6 @@ public partial class ItemIcons : Node
         }
         foreach (Node c in node.GetChildren())
             foreach (Vector3 v in Corners(c, t)) yield return v;
-    }
-
-    static Aabb BoundsOf(Node3D root)
-    {
-        Aabb? total = null;
-        foreach (Node n in Walk(root))
-            if (n is MeshInstance3D m && m.Mesh != null)
-            {
-                Aabb a = m.Transform * m.Mesh.GetAabb();
-                total = total == null ? a : total.Value.Merge(a);
-            }
-        return total ?? new Aabb(Vector3.Zero, Vector3.One);
     }
 
     static IEnumerable<Node> Walk(Node n)

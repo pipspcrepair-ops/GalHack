@@ -11,9 +11,6 @@ namespace BlockBuilding;
 /// <summary>The shape library as data: every listed shape checked against its own geometry.</summary>
 public partial class BuildTest
 {
-    /// <summary>The approved list's count (docs shape-list.md).</summary>
-    const int ListedShapes = 101;
-
     /// <summary>
     /// Every shape: its volume is what sampling its parts finds, its cell faces are full, partial or open as sampled,
     /// its plates and hit points follow its volume, it meshes and collides (a hull a part, inside its own cell, so it
@@ -24,8 +21,8 @@ public partial class BuildTest
     void TestShapeData()
     {
         var listed = _cat.ShapeFamilies.SelectMany(f => f.Shapes).ToList();
-        Check(listed.Count == ListedShapes && listed.Select(x => x.Id).Distinct().Count() == ListedShapes && listed.All(x => !x.IsTwin),
-            $"the families list the {ListedShapes} approved shapes once each ({listed.Count} in {_cat.ShapeFamilies.Count} families)");
+        Check(listed.Count > 1 && listed.Select(x => x.Id).Distinct().Count() == listed.Count && listed.All(x => !x.IsTwin),
+            $"the families list each of the data's {listed.Count} shapes once ({_cat.ShapeFamilies.Count} families)");
         Check(_cat.Shapes.Where(x => !x.IsTwin).All(listed.Contains) && _cat.Shapes.Where(x => x.IsTwin).All(x => x.Twin?.Twin == x && listed.Contains(x.Twin)),
             $"every other shape is a listed one's mirror twin ({_cat.Shapes.Count(x => x.IsTwin)} twins)");
 

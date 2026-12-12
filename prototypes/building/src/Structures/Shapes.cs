@@ -85,6 +85,32 @@ public sealed class ShapeDef
 
     public Coverage Face(Dir local) => Faces[(int)local];
 
+    /// <summary>A polygon turned to an orientation: its points and normals turned, the face slot it is drawn in, the cell face it lies on.</summary>
+    public sealed record Turned(Vector3[] Points, Vector3 Normal, Vector3[] Normals, Dir Slot, Dir? Boundary);
+
+    readonly Turned[][] _turned = new Turned[Orientations.Count][];
+    readonly Vector3[][][] _turnedParts = new Vector3[Orientations.Count][][];
+
+    /// <summary>Each part's corners turned to an orientation, worked out once a turn: a shaped block's collision hulls.</summary>
+    public Vector3[][] PartsTurnedTo(int rot)
+    {
+        Mat3 m = Orientations.Matrix(rot);
+        return _turnedParts[rot] ??= Parts.Select(p => p.Points.Select(m.Apply).ToArray()).ToArray();
+    }
+
+    /// <summary>The polygons turned to an orientation, worked out once a turn: what the mesher draws a shaped block from.</summary>
+    public Turned[] TurnedTo(int rot)
+    {
+        if (_turned[rot] is Turned[] known) return known;
+        Mat3 m = Orientations.Matrix(rot);
+        return _turned[rot] = Polygons.Select(p =>
+        {
+            Vector3 n = m.Apply(p.Normal);
+            return new Turned(p.Points.Select(m.Apply).ToArray(), n, p.Normals?.Select(x => Vector3.Normalize(m.Apply(x))).ToArray(),
+                p.Boundary is Dir local ? Orientations.ToWorld(rot, local) : Dirs.Closest(n), p.Boundary is Dir l ? Orientations.ToWorld(rot, l) : null);
+        }).ToArray();
+    }
+
     /// <summary>
     /// Whether a point (cell frame) is inside the shape: inside a part, or on a face two parts share. A point on the
     /// shape's surface is outside.
@@ -132,6 +158,7 @@ public sealed class ShapeDef
         }
         var shape = new ShapeDef { Id = id, Name = name, Parts = built.Select(b => b.Part).ToList() };
         shape.Polygons = Geometry.Union(built);
+        Geometry.SmoothCreases(shape.Polygons);
         shape.Points = shape.Parts.SelectMany(p => p.Points).Distinct(Geometry.Near).ToArray();
         shape.Volume = Geometry.Volume(shape.Polygons);
         foreach (Dir d in Dirs.All)
@@ -236,6 +263,42 @@ public static class Geometry
                 normals[i] = dot > 0 ? m : -m;
             }
             poly.Normals = normals;
+        }
+    }
+
+    /// <summary>
+    /// Smooth shading over shallow creases: where flat facets inside the cell (no curved surface's, none on a cell face) meet
+    /// at a point less than 30° apart (as <see cref="Smooth"/> allows), as a twisted loft's strips and their halves do (a strip's
+    /// two halves turn about 20° apart however many strips there are: the twist runs across it), each takes the mean of those
+    /// facets' normals there (weighted by their corner angles), so the face shades as one surface and no strip lights on its own.
+    /// Anything sharper stays a crease; a cell face stays flat, to shade as its neighbour's does.
+    /// </summary>
+    public static void SmoothCreases(IReadOnlyList<Polygon> polygons)
+    {
+        const float Within = 0.866f; // cos 30°
+        var flat = polygons.Where(p => p.Normals == null && p.Boundary == null).ToList();
+        var at = new Dictionary<Vector3, List<(Polygon P, float Angle)>>(Near);
+        foreach (Polygon p in flat)
+            for (int i = 0, n = p.Points.Length; i < n; i++)
+            {
+                Vector3 a = Vector3.Normalize(p.Points[(i + n - 1) % n] - p.Points[i]), b = Vector3.Normalize(p.Points[(i + 1) % n] - p.Points[i]);
+                if (!at.TryGetValue(p.Points[i], out var meeting)) at[p.Points[i]] = meeting = new();
+                meeting.Add((p, MathF.Acos(Math.Clamp(Vector3.Dot(a, b), -1f, 1f))));
+            }
+        foreach (Polygon p in flat)
+        {
+            Vector3[] normals = null;
+            for (int i = 0; i < p.Points.Length; i++)
+            {
+                Vector3 sum = Vector3.Zero;
+                foreach (var (q, angle) in at[p.Points[i]])
+                    if (Vector3.Dot(q.Normal, p.Normal) >= Within) sum += q.Normal * angle;
+                Vector3 m = Vector3.Normalize(sum);
+                if (Vector3.Dot(m, p.Normal) > 0.99999f) continue;
+                normals ??= Enumerable.Repeat(p.Normal, p.Points.Length).ToArray();
+                normals[i] = m;
+            }
+            p.Normals = normals;
         }
     }
 
