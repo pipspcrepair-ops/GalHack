@@ -95,6 +95,60 @@ public partial class GhostPreview : Node3D
     {
         foreach (Ghost g in _ghosts) g.Node.Visible = false;
         foreach (MeshInstance3D m in _blocked) m.Visible = false;
+        HideArc();
+    }
+
+    public void HideArc()
+    {
+        if (_arc != null) _arc.Visible = false;
+    }
+
+    MeshInstance3D _arc;
+    string _arcKey;
+
+    /// <summary>
+    /// A turret's arc shaded round the held one (owner, 12 Dec): a dome about its pivot, each bearing and pitch it can aim at clear
+    /// of its own structure lit, each it can't red. Worked out again only when the structure, the cell or the turn changes.
+    /// </summary>
+    public void ShowArc(Transform3D frame, Structure s, Int3 anchor, Block block)
+    {
+        if (_arc == null)
+        {
+            var shade = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            };
+            AddChild(_arc = new MeshInstance3D { Name = "Arc", Mesh = new ImmediateMesh(), MaterialOverride = shade, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+        string key = $"{s.Version}:{anchor}:{block.Type}:{block.Rot}";
+        if (key != _arcKey)
+        {
+            _arcKey = key;
+            var mesh = (ImmediateMesh)_arc.Mesh;
+            mesh.ClearSurfaces();
+            Aiming aim = Aiming.Of(s.LookOf(block)).Value;
+            var arc = Arcs.Arc(s, anchor, block);
+            Int3 size = Footprint.WorldSize(s.TypeOf(block), block.Rot);
+            float r = 0.5f * System.Math.Max(size.X, System.Math.Max(size.Y, size.Z)) + 1.5f, cell = s.Grid.CellSize;
+            Vector3 At(float yaw, float pitch)
+            {
+                var (from, dir) = Arcs.Line(s, anchor, block, aim, yaw, pitch);
+                System.Numerics.Vector3 p = (from + dir * r) * cell;
+                return new Vector3(p.X, p.Y, p.Z);
+            }
+            mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+            foreach (var (yaw, pitch, clear) in arc)
+            {
+                if (pitch + Arcs.Step > aim.Most + 1e-4f) continue;
+                mesh.SurfaceSetColor(clear ? new Color(Valid, 0.22f) : new Color(Invalid, 0.4f));
+                Vector3 a = At(yaw, pitch), b = At(yaw + Arcs.Step, pitch), c = At(yaw + Arcs.Step, pitch + Arcs.Step), d = At(yaw, pitch + Arcs.Step);
+                foreach (Vector3 v in new[] { a, b, c, a, c, d }) mesh.SurfaceAddVertex(v);
+            }
+            mesh.SurfaceEnd();
+        }
+        _arc.GlobalTransform = frame;
+        _arc.Visible = true;
     }
 
     /// <summary>A red cell wherever a block spanning several cells is blocked by something already there.</summary>

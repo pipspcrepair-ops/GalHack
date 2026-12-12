@@ -249,7 +249,7 @@ public partial class VesselToolsTest : Node
         Catalogue cat = _game.Zone.Data.Catalogue;
         float g = _game.Zone.Physics.Zone.Strength;
 
-        Check(rules.Working.Keys.All(id => cat.Types.Any(t => t?.Id == id)) && rules.Working.Count == 6,
+        Check(rules.Working.Keys.All(id => cat.Types.Any(t => t?.Id == id)) && rules.Working.Count == 8,
             $"slice.json's working parts are blocks of the catalogue: {string.Join(", ", rules.Working.Keys)}");
 
         foreach (int x in Drill(cat, g)) yield return x;

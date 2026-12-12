@@ -215,15 +215,18 @@ public sealed class StructureBar
 
     // ---- Guns -----------------------------------------------------------------------------------
 
-    /// <summary>A gun block's magazine and cadence (shared/Arms' Gun), its ammo taken from core storage.</summary>
+    /// <summary>
+    /// A gun block's magazine and cadence (shared/Arms' Gun), its ammo taken from core storage; a gun with no ammo (an energy weapon,
+    /// design section 15) loads from the structure's power, which it draws as it fires.
+    /// </summary>
     Gun GunAt(Int3 at, WeaponDef def)
     {
         if (_loaded.TryGetValue(at, out Gun gun)) return gun;
         var items = _v.Zone.Data.Items;
         gun = new Gun(def)
         {
-            Take = (id, n) => _v.Storage.Remove(id, n),
-            Available = id => _v.Storage.Count(id),
+            Take = (id, n) => id == "" ? n : _v.Storage.Remove(id, n),
+            Available = id => id == "" ? 1 : _v.Storage.Count(id),
             RoundsOf = id => items.TryGet(id, out var it) && it.Rounds > 0 ? it.Rounds : 1,
         };
         _loaded[at] = gun;
@@ -235,6 +238,7 @@ public sealed class StructureBar
     {
         if (f.Act != BarAct.Select || f.Type == null || _v.Zone.Data.Mounts.OfItem(f.Type.Id) is not WeaponDef def) return 0;
         int loaded = _picks.Where(g => g.Slot == f && _loaded.ContainsKey(g.At)).Sum(g => _loaded[g.At].Loaded);
+        if (def.Ammo == "") return loaded + _picks.Count(g => g.Slot == f) * def.Magazine; // its power: a magazine each to come
         var items = _v.Zone.Data.Items;
         return loaded + _v.Storage.Count(def.Ammo) * (items.TryGet(def.Ammo, out var ammo) && ammo.Rounds > 0 ? ammo.Rounds : 1);
     }
@@ -265,6 +269,11 @@ public sealed class StructureBar
             }
             Gun gun = GunAt(at, def);
             if (on && pressed && gun.Loaded == 0 && !gun.Reloading) gun.LoadNow(); // a gun aboard is kept loaded: it fires at once
+            if (on && held) // its barrels spin up while the trigger holds it (a gatling's), down once let go (Cool)
+            {
+                s.SpinInput(at, true);
+                _firing[at] = Math.Max(_firing.GetValueOrDefault(at), 0.1);
+            }
             int shots = gun.Tick(dt, on && held, on && pressed, out _);
             if (shots <= 0) continue;
             _firing[at] = def.SecondsPerShot;

@@ -239,7 +239,7 @@ public partial class SkyshipTest : Node
         Check(Freeholder(s) && BlueprintSet.All.All(d => d.Make(s.Catalogue) != Blueprint.Save(s)), "generated in the Freeholder style, no stock blueprint");
         Check(v.Stats is { CanLiftOff: true } && v.Stats.LiftMargin > 0f && v.MissingFor(CoreMode.Flight).Count == 0,
             $"on this world ({_game.Zone.Physics.Zone.Strength:F1} m/s²) it lacks nothing to fly: lift margin {v.Stats?.LiftMargin:F0} kN");
-        Check(!s.Blocks().Any(b => s.TypeOf(b.block).Function is "turret" or "weapon") && !s.Blocks().Any(b => s.TypeOf(b.block).Id is "gatling" or "rocketpod" or "turret"),
+        Check(!s.Blocks().Any(b => s.TypeOf(b.block).Function is "turret" or "weapon"),
             "it carries no weapon: it never fires");
         Check(!v.Storage.IsEmpty, "its holds carry cargo and fuel");
 

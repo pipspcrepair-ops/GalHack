@@ -104,6 +104,19 @@
       {"id": "b", "name": "B", "look": "harvester-b"},
       {"id": "c", "name": "C", "look": "harvester-c"}
     ],
+    // Weapons (T7.43): one style each, its drawn look; maker styles come with F13.
+    "gun-gatling": [{"id": "a", "name": "A", "look": "gun-gatling"}],
+    "gun-cannon": [{"id": "a", "name": "A", "look": "gun-cannon"}],
+    "gun-rocket": [{"id": "a", "name": "A", "look": "gun-rocket"}],
+    "gun-laser": [{"id": "a", "name": "A", "look": "gun-laser"}],
+    "gun-salvage": [{"id": "a", "name": "A", "look": "gun-salvage"}],
+    "turret-minigun": [{"id": "a", "name": "A", "look": "turret-minigun"}],
+    "turret-flak": [{"id": "a", "name": "A", "look": "turret-flak"}],
+    "turret-pd": [{"id": "a", "name": "A", "look": "turret-pd"}],
+    "turret-rocket": [{"id": "a", "name": "A", "look": "turret-rocket"}],
+    "turret-salvage": [{"id": "a", "name": "A", "look": "turret-salvage"}],
+    "turret-plasma": [{"id": "a", "name": "A", "look": "turret-plasma"}],
+    "turret-artillery": [{"id": "a", "name": "A", "look": "turret-artillery"}],
     "light": [
       {"id": "a", "name": "A", "look": "light-a", "front": "-y"},
       {"id": "b", "name": "B", "look": "light-b", "front": "-y"}

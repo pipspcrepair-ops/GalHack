@@ -163,6 +163,9 @@ float scratches(vec2 f, float seed) {
     /// <summary>Added to a moving piece's rate (Move1.w) when it runs on its part's own clock (<see cref="Spool"/>): rates stay far below it.</summary>
     public const float SpoolMark = 1000f;
 
+    /// <summary>A yawing piece's rate (Move1.w), and twice it a pitching one's: turned by its block's aim (<see cref="Aiming"/>), past every spin and spool.</summary>
+    public const float AimMark = 10000f;
+
     static string OpaqueCode()
     {
         var (a, b) = GlyphTables();
@@ -175,7 +178,12 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 instance uniform float powered = 1.0;
 // A part's own clock for its pieces that spin up and down (StructureMesh sets it per part from Spooling.Clock): 0, still.
 instance uniform float spool_clock = 0.0;
+// A turret's aim (StructureMesh sets it per block from Structure.AimOf): its pitch, then its yaw about its up (aim_axis, the mesh's frame).
+instance uniform float aim_yaw = 0.0;
+instance uniform float aim_pitch = 0.0;
+instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
+const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
 varying flat vec2 v_paint;
 varying vec3 v_local;
@@ -206,20 +214,33 @@ float symbol(int s, vec2 g) {
     return float((bits >> (6 - col)) & 1);
 }
 
+// p turned by a radians about the unit axis k (Rodrigues).
+vec3 turn_about(vec3 p, vec3 k, float a) {
+    float c = cos(a), s = sin(a);
+    return p * c + cross(k, p) * s + k * dot(k, p) * (1.0 - c);
+}
+
 void vertex() {
     v_paint = UV2;
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
     v_dark = CUSTOM0.r;
     // A device's moving piece (the mesher's Move1, Move2): turned about its pivot, or slid to and fro; its pattern stays on it.
-    // A rate past the spool mark runs on the part's own clock (spool_clock) rather than the shader's.
+    // A rate past the spool mark runs on the part's own clock (spool_clock) rather than the shader's; past the aim marks it is
+    // aimed by its block: a pitching piece turned about its own axis first, then every aimed piece about the block's up.
     float rate = CUSTOM1.w, clock = TIME;
+    if (rate > AIM_MARK * 0.5) {
+        vec3 o = CUSTOM1.xyz;
+        if (rate > AIM_MARK * 1.5) { VERTEX = o + turn_about(VERTEX - o, CUSTOM2.xyz, aim_pitch); NORMAL = turn_about(NORMAL, CUSTOM2.xyz, aim_pitch); }
+        VERTEX = o + turn_about(VERTEX - o, aim_axis, aim_yaw);
+        NORMAL = turn_about(NORMAL, aim_axis, aim_yaw);
+        rate = 0.0;
+    }
     if (abs(rate) > SPOOL_MARK * 0.5) { rate -= sign(rate) * SPOOL_MARK; clock = spool_clock; }
     if (rate > 0.0) {
-        float a = rate * clock + CUSTOM2.w, c = cos(a), s = sin(a);
-        vec3 k = CUSTOM2.xyz, p = VERTEX - CUSTOM1.xyz;
-        VERTEX = CUSTOM1.xyz + p * c + cross(k, p) * s + k * dot(k, p) * (1.0 - c);
-        NORMAL = NORMAL * c + cross(k, NORMAL) * s + k * dot(k, NORMAL) * (1.0 - c);
+        float a = rate * clock + CUSTOM2.w;
+        VERTEX = CUSTOM1.xyz + turn_about(VERTEX - CUSTOM1.xyz, CUSTOM2.xyz, a);
+        NORMAL = turn_about(NORMAL, CUSTOM2.xyz, a);
     } else if (rate < 0.0) {
         VERTEX += CUSTOM2.xyz * sin(-rate * clock + CUSTOM2.w);
     }

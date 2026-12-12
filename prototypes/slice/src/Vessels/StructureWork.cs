@@ -92,6 +92,11 @@ public sealed class StructureWork
     /// </summary>
     IEnumerable<(Vector3 From, Vector3 Dir)> Faces(Int3 at, Block b, BlockType t, SliceRules.WorkingPart part)
     {
+        if (Muzzle(at, b) is var (muzzle, aimed))
+        {
+            yield return (muzzle, aimed);
+            yield break;
+        }
         float cell = S.Grid.CellSize;
         Vector3 back = _v.ToWorld(S.PointOf(at, b, N.Vector3.Zero) * cell), mid = _v.ToWorld(S.PointOf(at, b, new N.Vector3(0f, 0f, -0.5f)) * cell);
         Vector3 dir = (mid - back).Normalized();
@@ -115,9 +120,23 @@ public sealed class StructureWork
     /// <summary>The living and the plants struck this pulse: each takes a part's harm or wear once a pulse, however many of its rays meet them.</summary>
     readonly HashSet<object> _struck = new();
 
-    /// <summary>The middle of a part's working face now, world (a beam starts there every rendered frame).</summary>
+    /// <summary>
+    /// An aimed part's muzzle and the way it points, world (the mining and salvage turret's: its barrels' end, half its footprint out
+    /// from its pivot along its aim), or null for a part that doesn't aim.
+    /// </summary>
+    (Vector3 From, Vector3 Dir)? Muzzle(Int3 at, in Block b)
+    {
+        if (S.AimOf(at) is not var (yaw, pitch) || Aiming.Of(S.LookOf(b)) is not Aiming aim) return null;
+        float cell = S.Grid.CellSize;
+        var (pivot, dir) = Arcs.Line(S, at, b, aim, yaw, pitch);
+        N.Vector3 end = pivot + dir * (0.5f * S.TypeOf(b).Size.Z);
+        Vector3 from = _v.ToWorld(end * cell);
+        return (from, (_v.ToWorld((end + dir) * cell) - from).Normalized());
+    }
+
+    /// <summary>The middle of a part's working face now, or an aimed part's muzzle, world (a beam starts there every rendered frame).</summary>
     Vector3 Face(Int3 at, BlockType t) =>
-        S.TryGet(at, out Block b) ? _v.ToWorld(S.PointOf(at, b, new N.Vector3(0f, 0f, -0.5f)) * S.Grid.CellSize) : Vector3.Zero;
+        !S.TryGet(at, out Block b) ? Vector3.Zero : Muzzle(at, b)?.From ?? _v.ToWorld(S.PointOf(at, b, new N.Vector3(0f, 0f, -0.5f)) * S.Grid.CellSize);
 
     /// <summary>One pulse of one ray of a part: <paramref name="seconds"/> of its work, at the share it gets, into what it met first.</summary>
     void Work(Slice.Player.Sleeper by, SliceRules.WorkingPart part, bool repair, Vector3 from, Vector3 dir, ShotHit hit, float seconds)

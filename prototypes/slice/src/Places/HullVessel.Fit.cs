@@ -528,15 +528,16 @@ public sealed partial class HullVessel
     /// <summary>Turrets on the roof and the tower's crown: a warship bristles, a hauler carries a few.</summary>
     void Turrets()
     {
-        BlockType turret = Cat.Type("turret");
-        int want = H.Role == "warship" ? 12 : H.Role == "carrier" ? 8 : 4, placed = 0;
+        BlockType turret = Cat.Type("turret-minigun");
+        int want = H.Role == "warship" ? 12 : H.Role == "carrier" ? 8 : 4, placed = 0, w = turret.Size.X;
         int every = Math.Max(6, (Math.Min(VEnd, H.L) - Math.Max(Pc.V0, H.Bz)) / Math.Max(1, want / 2));
-        for (int v = Math.Max(Pc.V0, H.Bz) + 2; v < Math.Min(VEnd, H.L - 3) && placed < want; v += every)
+        for (int v = Math.Max(Pc.V0, H.Bz) + 2; v < Math.Min(VEnd, H.L - 3 - w) && placed < want; v += every)
             foreach (int side in new[] { -1, 1 })
             {
-                int u = side * (H.Half / 2);
-                int y = H.Top + 1;
-                if (InTower(u, v) || Mask(u, H.Top, v) != 255 || Has(u, y, v)) continue;
+                int u = side * (H.Half / 2) - w / 2, y = H.Top + 1;
+                // Its whole mount plate on the roof, clear of the tower.
+                bool roofed = Enumerable.Range(0, w).All(du => Enumerable.Range(0, w).All(dv => !InTower(u + du, v + dv) && Mask(u + du, H.Top, v + dv) == 255));
+                if (!roofed || !Fits(turret, At(u, y, v), 0)) continue;
                 Device(turret, u, y, v, 0);
                 placed++;
             }

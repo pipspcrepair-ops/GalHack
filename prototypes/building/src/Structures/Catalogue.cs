@@ -166,6 +166,11 @@ public sealed class BlockType
     /// </summary>
     public string Group;
     public BlockType Head;
+    /// <summary>
+    /// Its page in the weapons' tile table (owner, 12 Dec: FIXED GUNS, TURRETS and HEAVY TURRETS), or null: a weapon has its own
+    /// item, and the table holds every weapon, a tile each, so one in hand picks any other to place in its stead.
+    /// </summary>
+    public string Page;
     /// <summary>How many of the family's item one block takes: one a cell, so a style's cost follows its size (owner, 12 Dec).</summary>
     public int Units = 1;
     public int AttachFaces = 0x3f, AirtightFaces, CoverFaces;
@@ -556,6 +561,7 @@ public sealed partial class Catalogue
             t.LegLength = Num(c, "legLength", 0);
             t.Air = Num(c, "air", 0);
             if (c.TryGetProperty("group", out JsonElement group)) t.Group = group.GetString();
+            if (c.TryGetProperty("page", out JsonElement page)) t.Page = page.GetString();
             if (c.TryGetProperty("seat", out JsonElement seat)) t.Seat = Vec(seat);
             if (c.TryGetProperty("eye", out JsonElement eye)) t.Eye = Vec(eye);
             if (c.TryGetProperty("size", out JsonElement size))

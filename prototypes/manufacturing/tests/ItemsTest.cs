@@ -324,7 +324,8 @@ public partial class ItemsTest : TestBase
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.Upgrade != null))
             Check(_items.Blocks.For(t.Upgrade.Id)["polymer"] >= _items.Blocks.For(t.Id)["polymer"], $"{t.Upgrade.Id} is the same base block under new plates as {t.Id}");
         // Weapons say what they fire.
-        Check(_items.Blocks.AmmoFor("turret") == "shells-40mm" && _items.Blocks.AmmoFor("gatling") == "belt-12mm" && _items.Blocks.AmmoFor("rocketpod") == "rocket",
+        Check(_items.Blocks.AmmoFor("turret-minigun") == "belt-12mm" && _items.Blocks.AmmoFor("gun-gatling") == "belt-12mm" && _items.Blocks.AmmoFor("gun-rocket") == "rocket"
+            && _items.Blocks.AmmoFor("turret-flak") == "shells-40mm" && _items.Blocks.AmmoFor("turret-artillery") == "artillery-shell",
             "every gun names its ammo");
     }
 

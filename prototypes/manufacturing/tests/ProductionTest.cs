@@ -511,7 +511,7 @@ public partial class ProductionTest : TestBase
             Place(-1, 0, 0, "glass");
             Place(0, 0, 1, "thruster");
             Place(1, 1, 0, "container");
-            Place(-1, 1, 0, "turret"); // on the glass block; nobody made a turret
+            Place(-1, 1, 0, "gun-gatling"); // on the glass block; nobody made a gatling
             TakeDownResult down1 = placer.Remove(s, new Int3(2, 0, 0), storage);
             TakeDownResult down2 = placer.Remove(s, new Int3(1, 1, 0), storage);
             Place(2, 0, 0, "steel");
@@ -522,7 +522,7 @@ public partial class ProductionTest : TestBase
                 Check(log[0].paid.Equals(Bill.Of((ItemOf("steel"), 1))) && log[1].paid.Equals(Bill.Of((ItemOf("steel"), 1))) && log[6].paid.Equals(Bill.Of((ItemOf("steel"), 1))),
                     "survival: a cube and a slope of steel each use one large steel block item (one family, any shape)");
                 Check(log[3].paid.Equals(Bill.Of((ItemOf("thruster"), 1))), "survival: a thruster uses one thruster item");
-                Check(log[5].status == PlaceStatus.NotEnoughMaterials, "survival: a turret with no turret item in storage is refused");
+                Check(log[5].status == PlaceStatus.NotEnoughMaterials, "survival: a gatling with no gatling item in storage is refused");
                 Check(!s.Has(new Int3(-1, 1, 0)), "survival: and isn't placed");
                 Check(down1.Refunded.Equals(Bill.Of((ItemOf("steel"), 1))) && down2.Refunded.Equals(Bill.Of((ItemOf("container"), 1))), "survival: taking a block down gives its item back");
                 Bill placedNow = Bill.Of((ItemOf("steel"), 2), (ItemOf("glass"), 1), (ItemOf("thruster"), 1));
@@ -532,7 +532,7 @@ public partial class ProductionTest : TestBase
             }
             else
             {
-                Check(log.All(l => l.status == PlaceStatus.Placed), "creative: every placement succeeds, the turret too");
+                Check(log.All(l => l.status == PlaceStatus.Placed), "creative: every placement succeeds, the gatling too");
                 Check(log.All(l => l.paid.IsEmpty) && down1.Refunded.IsEmpty && down2.Refunded.IsEmpty, "creative: nothing is used and nothing given back");
                 Check(storage.Contents.Equals(start), "creative: storage is untouched");
                 var empty = new SharedStorage(_items, "empty", 0);

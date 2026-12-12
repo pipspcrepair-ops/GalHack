@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using GalHack.Physics;
 using GalHack.Structures;
@@ -120,8 +121,8 @@ public sealed class GameData
         var mounts = GalHack.Arms.Armoury.LoadFile(SharedPath("Arms", "data", "mounted.json"));
         foreach (GalHack.Arms.WeaponDef w in mounts.All)
         {
-            if (!catalogue.TryGetType(w.Item, out BlockType t) || t.Function != "weapon") throw new InvalidDataException($"mounted gun '{w.Id}': '{w.Item}' is not a weapon block");
-            if (!items.TryGet(w.Ammo, out _)) throw new InvalidDataException($"mounted gun '{w.Id}': no ammo item '{w.Ammo}'");
+            if (!catalogue.TryGetType(w.Item, out BlockType t) || t.Function is not ("weapon" or "turret")) throw new InvalidDataException($"mounted gun '{w.Id}': '{w.Item}' is not a weapon or turret block");
+            if (w.Ammo != "" && !items.TryGet(w.Ammo, out _)) throw new InvalidDataException($"mounted gun '{w.Id}': no ammo item '{w.Ammo}'");
         }
         return mounts;
     }
@@ -204,8 +205,14 @@ public sealed class SliceRules
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
     };
 
-    public static SliceRules Parse(string json) =>
-        JsonSerializer.Deserialize<SliceRules>(json, Json) ?? throw new InvalidDataException("empty slice.json");
+    public static SliceRules Parse(string json)
+    {
+        SliceRules rules = JsonSerializer.Deserialize<SliceRules>(json, Json) ?? throw new InvalidDataException("empty slice.json");
+        foreach (var (id, part) in rules.Working.Where(w => w.Value.As != null).ToList())
+            rules.Working[id] = rules.Working.TryGetValue(part.As, out WorkingPart same) && same.As == null ? same
+                : throw new InvalidDataException($"working part '{id}': 'as' names no part of its own ('{part.As}')");
+        return rules;
+    }
 
     public sealed class PlanetRules
     {
@@ -396,6 +403,8 @@ public sealed class SliceRules
     /// <summary>A vessel's working part (a drill, a mining laser, a harvester), run from the chair bar: what it does to what it meets.</summary>
     public sealed class WorkingPart
     {
+        /// <summary>The same part as another block's, on another mount (the salvage laser and turret: the mining laser T2, owner 12 Dec).</summary>
+        public string As { get; set; }
         /// <summary>dig: wears the ground into ore (drills, a laser's mine mode); mow: chips plants and runs down the living, taking what they give (harvesters).</summary>
         public string Work { get; set; } = "dig";
         /// <summary>Its digging, on the hand tools' scale (the Sleeper tool's 1), and the cells about the centre it wears.</summary>

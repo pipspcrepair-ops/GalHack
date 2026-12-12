@@ -30,6 +30,7 @@ public partial class BuildTest
         Run("Thruster: body blocks seal, nozzle blocks don't", TestThrusterSeal);
         Run("Styles: picked per placement, sealed by their own shape, saved in a blueprint, A when none is named", TestStyles);
         Run("Drawn looks: every kind's styles, seals as the sheet labels them, and every moving piece's sweep inside its box", TestDrawnLooks);
+        Run("Ship weapons: own forms, the mount face their only seal, turrets aimed inside their box, clear arcs and lines of fire", TestWeapons);
     }
 
     IEnumerable<BlockType> Devices => _cat.Types.Skip(1).Where(t => !t.IsArmor);
@@ -80,7 +81,7 @@ public partial class BuildTest
                 if (p.Polygons.Any(q => q.Points.Any(v => MathF.Abs(v.X) > 0.5001f || MathF.Abs(v.Y) > 0.5001f || MathF.Abs(v.Z) > 0.5001f)))
                     wrong.Add($"{t.Id}: a display past its box");
             }
-            if (t.Front != null && DeviceDetail.DisplayOn(t) == null) wrong.Add($"{t.Id}: no room for a display on its front");
+            if (t.Front != null && t.Page == null && DeviceDetail.DisplayOn(t) == null) wrong.Add($"{t.Id}: no room for a display on its front"); // a weapon has none (owner, 12 Dec)
         }
         Check(noFront.Count == 0, $"every component with a display names a front that is no mount or outside face ({string.Join(", ", noFront)})");
         Check(wrong.Count == 0 && shown > 0 && bays > 0, $"{shown} display pieces and {bays} bays all on their component's front, inside the box ({string.Join("; ", wrong.Distinct())})");
@@ -264,7 +265,7 @@ public partial class BuildTest
             int m = Dirs.All.Where(d => t.SealOn(d) == Coverage.Full).Aggregate(0, (a, d) => a | Bit(d)),
                 some = Dirs.All.Where(d => t.SealOn(d) != Coverage.None).Aggregate(0, (a, d) => a | Bit(d));
             Dir back = (t.Front ?? Dir.NegZ).Opposite();
-            bool ok = t.Function switch
+            bool ok = t.Page != null ? m == Bit(Dir.NegY) && some == m : t.Function switch // a weapon: its mount face only (owner, 12 Dec)
             {
                 "solar" => m == Bit(Dir.NegY),
                 "shield" => (m & Bit(Dir.NegY)) != 0 && (some & Bit(Dir.PosY)) == 0,
@@ -288,26 +289,7 @@ public partial class BuildTest
         var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList();
         Check(still.Count == 0, $"every kind the sheet says moves has a moving piece ({string.Join(", ", still)})");
 
-        var outside = new List<string>();
-        int swept = 0;
-        foreach (BlockType t in Looks(kinds))
-            foreach (Part p in t.Parts.Concat(t.Detail).Where(p => p.Motion is { Kind: not MotionKind.Pulse }))
-            {
-                PartMotion m = p.Motion.Value;
-                N.Vector3 size = t.Size.ToVector3(), half = size * 0.5f + new N.Vector3(0.005f);
-                N.Vector3 pivot = m.Pivot * size;
-                swept++;
-                for (int k = 0; k < 32; k++)
-                {
-                    float a = MathF.Tau * k / 32;
-                    foreach (N.Vector3 q in p.Polygons.SelectMany(g => g.Points).Select(x => x * size))
-                    {
-                        N.Vector3 at = m.Kind == MotionKind.Spin ? pivot + N.Vector3.Transform(q - pivot, N.Quaternion.CreateFromAxisAngle(m.Axis, a)) : q + m.Axis * size * MathF.Sin(a);
-                        if (MathF.Abs(at.X) > half.X || MathF.Abs(at.Y) > half.Y || MathF.Abs(at.Z) > half.Z) { outside.Add($"{Named(t)} at {a:F2}"); goto next; }
-                    }
-                }
-                next:;
-            }
+        var (swept, outside) = Sweep(Looks(kinds));
         Check(swept > 0 && outside.Count == 0, $"all {swept} moving pieces stay inside their box through their whole turn or stroke ({string.Join(", ", outside.Distinct().Take(10))})");
 
         // Tools in use only (owner, 12 Dec): a drill's bits and a harvester's drums spin up and down; every other kind's work as they always do.
@@ -326,12 +308,133 @@ public partial class BuildTest
         BlockType drill = All.Type("drill-t1");
         rig.Set(Int3.Zero, Building.Make(rig, drill));
         ChunkMeshData drawn = ChunkMesher.Build(rig, Int3.Zero);
-        bool own = drawn.Spooled.TryGetValue(Int3.Zero, out MeshBuffers bits) && bits.Move1.Count > 0 && Enumerable.Range(0, bits.Move1.Count / 4).All(i => bits.Move1[i * 4 + 3] > BlockMaterials.SpoolMark / 2)
+        bool own = drawn.Own.TryGetValue(Int3.Zero, out MeshBuffers bits) && bits.Move1.Count > 0 && Enumerable.Range(0, bits.Move1.Count / 4).All(i => bits.Move1[i * 4 + 3] > BlockMaterials.SpoolMark / 2)
                    && Enumerable.Range(0, drawn.Opaque.Move1.Count / 4).All(i => drawn.Opaque.Move1[i * 4 + 3] == 0f);
         rig.SpinInput(Int3.Zero, true);
         rig.TickSpools(0.5f);
         Check(own && rig.SpoolAt(Int3.Zero) is { Speed: 0.5f, Input: true },
-            $"a drill's bits are drawn apart, on its own clock, still until its spin input is held, then spinning up ({drawn.Spooled.Count} spooled, speed {rig.SpoolAt(Int3.Zero)?.Speed})");
+            $"a drill's bits are drawn apart, on its own clock, still until its spin input is held, then spinning up ({drawn.Own.Count} spooled, speed {rig.SpoolAt(Int3.Zero)?.Speed})");
+    }
+
+    /// <summary>
+    /// Every moving piece of the looks swept through its whole turn or stroke on the block's true size, as the shader moves it (an
+    /// aimed piece through every bearing and its pitch from least to most): how many, and each look that leaves its box and where.
+    /// </summary>
+    static (int Swept, List<string> Outside) Sweep(IEnumerable<BlockType> looks)
+    {
+        var outside = new List<string>();
+        int swept = 0;
+        foreach (BlockType t in looks)
+        {
+            N.Vector3 size = t.Size.ToVector3(), half = size * 0.5f + new N.Vector3(0.005f);
+            Aiming? aim = Aiming.Of(t);
+            foreach (Part p in t.Parts.Concat(t.Detail).Where(p => p.Motion is { Kind: not MotionKind.Pulse }))
+            {
+                PartMotion m = p.Motion.Value with { Pivot = p.Motion.Value.Pivot * size };
+                bool aimed = m.Kind is MotionKind.Yaw or MotionKind.Pitch;
+                swept++;
+                for (int k = 0; k < (aimed ? 32 * 9 : 32); k++)
+                {
+                    float a = MathF.Tau * (k % 32) / 32, pitch = aimed ? aim.Value.Least + (aim.Value.Most - aim.Value.Least) * (k / 32) / 8f : 0f;
+                    foreach (N.Vector3 q in p.Polygons.SelectMany(g => g.Points).Select(x => x * size))
+                    {
+                        N.Vector3 at = m.Kind switch
+                        {
+                            MotionKind.Spin => m.Pivot + N.Vector3.Transform(q - m.Pivot, N.Quaternion.CreateFromAxisAngle(m.Axis, a)),
+                            MotionKind.Yaw or MotionKind.Pitch => m.Aimed(q, aim.Value.Yaw.Axis, a, pitch),
+                            _ => q + m.Axis * size * MathF.Sin(a),
+                        };
+                        if (MathF.Abs(at.X) > half.X || MathF.Abs(at.Y) > half.Y || MathF.Abs(at.Z) > half.Z) { outside.Add($"{Named(t)} at {a:F2}{(aimed ? $", pitch {pitch * 180 / MathF.PI:F0}°" : "")}"); goto next; }
+                    }
+                }
+                next:;
+            }
+        }
+        return (swept, outside);
+    }
+
+    /// <summary>
+    /// The ship weapons (owner, 12 Dec, option A): each weapon is its own form with one style, no tiers; it seals its mount face (its
+    /// underside) and nothing else; it has no display and no bay; a turret's head yaws and its barrels pitch, inside its box at every
+    /// bearing and pitch (the air round its head is its own), its barrels' reach at most half its footprint from the pivot; a fixed
+    /// gun's front is its muzzle end; the gatling's barrels spin up and down with use. They sit on the weapons' pages.
+    /// </summary>
+    void TestWeapons()
+    {
+        var weapons = AllDevices.Where(t => t.Page != null).ToList();
+        var pages = weapons.GroupBy(t => t.Page).ToDictionary(g => g.Key, g => g.Select(t => t.Id).ToList());
+        Check(weapons.Count == 12 && pages.Keys.OrderBy(k => k).SequenceEqual(new[] { "FIXED GUNS", "HEAVY TURRETS", "TURRETS" }) && pages["FIXED GUNS"].Count == 5,
+            $"twelve weapons on three pages: {string.Join("; ", pages.Select(p => $"{p.Key} {string.Join(" ", p.Value)}"))}");
+        var sizes = new Dictionary<string, Int3>
+        {
+            ["gun-gatling"] = new(1, 1, 4), ["gun-cannon"] = new(1, 1, 6), ["gun-rocket"] = new(1, 1, 3), ["gun-laser"] = new(1, 1, 4), ["gun-salvage"] = new(1, 1, 4),
+            ["turret-pd"] = new(2, 3, 2), ["turret-minigun"] = new(3, 3, 3), ["turret-flak"] = new(3, 3, 3), ["turret-rocket"] = new(3, 3, 3), ["turret-salvage"] = new(3, 3, 3),
+            ["turret-plasma"] = new(4, 4, 4), ["turret-artillery"] = new(5, 5, 5),
+        };
+        var wrong = weapons.Where(t => !sizes.TryGetValue(t.Id, out Int3 z) || z != t.Size || t.StyleCount != 1 || t.Front != Dir.NegZ || System.Text.RegularExpressions.Regex.IsMatch(t.Id, @"-t\d$"))
+            .Select(t => $"{t.Id} {t.Size} {t.StyleCount} styles front {t.Front}").ToList();
+        Check(wrong.Count == 0, $"each at its own size, one style, no tier, its front its muzzle end or zero bearing ({string.Join(", ", wrong)})");
+        var seals = weapons.Where(t => Dirs.All.Any(d => (t.SealOn(d) != Coverage.None) != (d == Dir.NegY) || d == Dir.NegY && t.SealOn(d) != Coverage.Full) || SealFaults(t).Any())
+            .Select(t => $"{t.Id} {string.Join(" ", Dirs.All.Select(d => $"{Dirs.Names[(int)d]}:{t.SealOn(d)}"))}").ToList();
+        Check(seals.Count == 0, $"each seals its mount face (its underside), whole, and nothing else ({string.Join("; ", seals)})");
+        // (A hollow is a window in its face: a rocket's tubes open at its muzzle end, and that is all a weapon's may be.)
+        var shown = weapons.Where(t => t.Parts.Concat(t.Detail).Any(p => p.Bay || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None }
+                                                                       || p.Window && FacesOf(p).Any(d => d != t.Front))).Select(t => t.Id).ToList();
+        Check(shown.Count == 0, $"no display or bay on any weapon, a hollow only at its muzzle end ({string.Join(", ", shown)})");
+
+        var turrets = weapons.Where(t => t.Id.StartsWith("turret-")).ToList();
+        var reach = new List<string>();
+        foreach (BlockType t in turrets)
+        {
+            if (Aiming.Of(t) is not Aiming aim) { reach.Add($"{t.Id} doesn't aim"); continue; }
+            N.Vector3 size = t.Size.ToVector3(), pivot = aim.Pitch.Pivot * size;
+            float far = t.Parts.Concat(t.Detail).Where(p => p.Motion is { Kind: MotionKind.Pitch }).SelectMany(p => p.Polygons).SelectMany(g => g.Points)
+                .Max(x => N.Vector3.Dot(x * size - pivot, new N.Vector3(0, 0, -1)));
+            if (far > 0.5f * MathF.Min(size.X, size.Z) + 0.01f) reach.Add($"{t.Id} reaches {far:F2} m");
+        }
+        Check(reach.Count == 0, $"each turret yaws and pitches, its barrels' reach from the pivot at most half its footprint ({string.Join(", ", reach)})");
+        var (swept, outside) = Sweep(turrets);
+        Check(swept >= turrets.Count * 2 && outside.Count == 0, $"every turret's head and barrels stay inside its box at every bearing and pitch: {swept} pieces ({string.Join(", ", outside.Distinct().Take(10))})");
+
+        BlockType gatling = All.Type("gun-gatling");
+        Check(Spooling.Of(gatling) == new Spool(1f, 1.5f) && weapons.Where(t => t != gatling).All(t => Spooling.Of(t) == null),
+            "the gatling's barrels spin up in a second and down in a second and a half with use; no other weapon spins");
+
+        // Drawn apart and aimed by the shader: a turret's head and barrels are drawn as an instance of their own, by the block's aim.
+        var rig = new Structure(All);
+        BlockType minigun = All.Type("turret-minigun");
+        Int3 at = new(1, 1, 1);
+        for (int x = 0; x <= 4; x++)
+            for (int z = 0; z <= 4; z++) rig.Set(new Int3(x, 0, z), Building.Make(rig, All.Type("iron-plated")));
+        rig.Set(at, Building.Make(rig, minigun));
+        ChunkMeshData drawn = ChunkMesher.Build(rig, Int3.Zero);
+        bool apart = drawn.Own.TryGetValue(at, out MeshBuffers head) && head.AimAxis is Godot.Vector3 up && up.IsEqualApprox(Godot.Vector3.Up)
+            && Enumerable.Range(0, head.Move1.Count / 4).All(i => head.Move1[i * 4 + 3] >= BlockMaterials.AimMark);
+        Check(apart, "a turret's head and barrels are drawn apart, turned by its aim about its block's up");
+        bool level = rig.AimOf(at) == (0f, 0f), aimed = rig.Aim(at, 1f, 0.5f) && rig.AimOf(at) is var (yw, pi) && MathF.Abs(yw - 1f) < 1e-5f && MathF.Abs(pi - 0.5f) < 1e-5f;
+        Block on = rig.Get(at);
+        on.Flags |= BlockFlags.Off;
+        rig.Set(at, on);
+        Check(level && aimed && rig.AimOf(at) is (1f, var parked) && parked == Aiming.Of(minigun).Value.Least,
+            "it starts level on its zero bearing, takes an aim, and parks its barrels low while switched off, keeping its bearing");
+
+        // Its clear arc: never into its own structure. A wall beside it blocks the low bearings that way, not the sky.
+        for (int y = 1; y <= 2; y++) rig.Set(new Int3(4, y, 2), Building.Make(rig, All.Type("iron-plated")));
+        on.Flags &= ~BlockFlags.Off;
+        rig.Set(at, on);
+        var arc = Arcs.Arc(rig, at, rig.Get(at));
+        bool towardWall(float yaw) => Arcs.Line(rig, at, on, Aiming.Of(minigun).Value, yaw, 0f).Dir.X > 0.9f;
+        int blocked = arc.Count(a => !a.Clear), wallLow = arc.Count(a => !a.Clear && towardWall(a.Yaw) && a.Pitch < 0.7f);
+        Check(blocked > 0 && blocked == wallLow && arc.Where(a => a.Pitch > 1.2f).All(a => a.Clear) && !rig.Aim(at, arc.First(a => !a.Clear).Yaw, arc.First(a => !a.Clear).Pitch),
+            $"its clear arc keeps out of its own structure: {blocked} of {arc.Count} directions blocked, all low toward the wall beside it; it refuses an aim into it");
+
+        // A fixed gun's line of fire runs clear of its structure, or it is blocked.
+        var line = new Structure(All);
+        for (int z = -4; z <= 4; z++) line.Set(new Int3(0, -1, z), Building.Make(line, All.Type("iron-plated")));
+        line.Set(new Int3(0, 0, 0), Building.Make(line, gatling));
+        bool clear = Arcs.LineOfFire(line, Int3.Zero, line.Get(Int3.Zero));
+        line.Set(new Int3(0, 0, -2), Building.Make(line, All.Type("iron-plated")));
+        Check(clear && !Arcs.LineOfFire(line, Int3.Zero, line.Get(Int3.Zero)), "a fixed gun's line of fire is clear ahead of it, and blocked by a block of its own in front of its muzzle");
     }
 
     /// <summary>A look's name in a report: its id, and its style past A.</summary>

@@ -153,27 +153,36 @@ public sealed partial class BuildTool
         itemId != null && Items.TryGet(itemId, out ItemDef item) && item.IsBlock && _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
 
     /// <summary>
-    /// The tile table's pages for a block: armour's shape families; a device's family, its styles (A first) in each of its group's
-    /// sizes; none for a device with one look. Each tile carries what its shape or style seals.
+    /// The tile table's pages for a block: armour's shape families; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
+    /// for each weapon in each style; a device's family, its styles (A first) in each of its group's sizes; none for a device with one
+    /// look. Each tile carries what its shape or style seals.
     /// </summary>
     public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t)
     {
         if (t.IsArmor)
             return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, "shape:" + s.Id, s.Faces)).ToList())).ToList();
+        Slice.Ui.Tile Tile(BlockType v, int style, string label)
+        {
+            BlockType look = v.Styles?[style] ?? v;
+            string key = Catalogue.StyledKey(v, style);
+            return new Slice.Ui.Tile(key, label, "block:" + key, Dirs.All.Select(look.SealOn).ToArray());
+        }
+        if (t.Page != null)
+            return _catalogue.Types.Skip(1).Where(v => v.Page != null).GroupBy(v => v.Page)
+                .Select(p => new Slice.Ui.TilePage(p.Key, p.SelectMany(v => Enumerable.Range(0, v.StyleCount).Select(k => Tile(v, k, k == 0 ? v.Name : $"{v.Name} {v.Styles[k].StyleName}"))).ToList())).ToList();
         IReadOnlyList<BlockType> sizes = _catalogue.VariantsOf(t);
         var tiles = new List<Slice.Ui.Tile>();
         for (int style = 0; style < sizes.Max(v => v.StyleCount); style++)
             foreach (BlockType v in sizes.Where(v => style < v.StyleCount))
-            {
-                BlockType look = v.Styles?[style] ?? v;
-                string key = Catalogue.StyledKey(v, style);
-                tiles.Add(new Slice.Ui.Tile(key, t.Group == null ? look.StyleName : style == 0 ? v.Name : $"{v.Name} {look.StyleName}", "block:" + key, Dirs.All.Select(look.SealOn).ToArray()));
-            }
+                tiles.Add(Tile(v, style, t.Group == null ? (v.Styles?[style] ?? v).StyleName : style == 0 ? v.Name : $"{v.Name} {v.Styles[style].StyleName}"));
         return tiles.Count > 1 ? new[] { new Slice.Ui.TilePage(t.Group ?? t.Function, tiles) } : Array.Empty<Slice.Ui.TilePage>();
     }
 
-    /// <summary>Which pages a block's table remembers its page by: armour's, or its device family's.</summary>
-    public static string TableOf(BlockType t) => t.IsArmor ? "armour" : t.Group ?? t.Function;
+    /// <summary>The table every weapon shares.</summary>
+    const string Weapons = "weapons";
+
+    /// <summary>Which pages a block's table remembers its page and pick by: armour's, the weapons', or its device family's.</summary>
+    public static string TableOf(BlockType t) => t.IsArmor ? "armour" : t.Page != null ? Weapons : t.Group ?? t.Function;
 
     /// <summary>The tile picked now for a block: its shape for armour, else its group's size in its function's style.</summary>
     public string Picked(BlockType t) => t.IsArmor ? Shape.Id : Catalogue.StyledKey(Variant(t), StyleOf(Variant(t)));
@@ -184,13 +193,13 @@ public sealed partial class BuildTool
         if (t.IsArmor) Shape = _catalogue.Shape(id);
         else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
         {
-            if (t.Group != null) _variants[t.Group] = v;
-            _styles[t.Function] = style;
+            if (t.Group != null || t.Page != null) _variants[TableOf(t)] = v;
+            _styles[v.Function] = style;
         }
     }
 
-    /// <summary>The size picked for a type's group (a door's); any other type is itself.</summary>
-    BlockType Variant(BlockType t) => t.Group != null && _variants.TryGetValue(t.Group, out BlockType v) ? v : t;
+    /// <summary>The size picked for a type's group (a door's), or the weapon picked on the weapons' table; any other type is itself.</summary>
+    BlockType Variant(BlockType t) => (t.Group != null || t.Page != null) && _variants.TryGetValue(TableOf(t), out BlockType v) ? v : t;
 
     /// <summary>The style picked for a device's function, if this type has it (A otherwise).</summary>
     int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out int style) && style < t.StyleCount ? style : 0;
@@ -323,7 +332,11 @@ public sealed partial class BuildTool
             Verdict = itemId != null && Items.TryGet(itemId, out ItemDef d) && d.Family == BlockFamily.Deco ? $"{d.Name} · NOT PLACEABLE" : "";
             return;
         }
-        type = Variant(type);
+        // A size or style picked on the table; a weapon picked there is its own item, so it goes down in place of the one in hand
+        // only in Creative (in Survival the weapon in hand is the one placed).
+        BlockType variant = Variant(type);
+        if (type.Page == null) type = variant;
+        else if (Creative && Items.BlockItem(BuildingBridge.ItemBlockOf(variant)) is ItemDef picked) (type, item) = (variant, picked);
         if (!HasTarget || TargetVessel == null)
         {
             Hide();
@@ -342,6 +355,8 @@ public sealed partial class BuildTool
         string form = type.IsArmor ? $", {Shape.Name}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
         Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
+        if (Aiming.Of(s.LookOf(b)) != null) _ghosts.ShowArc(TargetVessel.DrawTransform, s, anchor, b);
+        else _ghosts.HideArc();
         if (type.Multi) _ghosts.ShowBlocked(TargetVessel.DrawTransform, s, copies.SelectMany(c => Building.Blocked(s, c.cell, c.block)).ToList());
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(1, 1, 1, 0.8f));
         if (place)
@@ -675,7 +690,7 @@ public sealed partial class BuildTool
         foreach (Int3 chunk in ghost.Chunks.Keys)
         {
             ChunkMesher.Build(ghost, chunk, data);
-            foreach (MeshBuffers b in data.Spooled.Values.Prepend(data.Glass).Prepend(data.Opaque))
+            foreach (MeshBuffers b in data.Own.Values.Prepend(data.Glass).Prepend(data.Opaque))
                 if (b.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
         }
         _planGhost.Mesh = meshes.GetSurfaceCount() > 0 ? meshes : null;
@@ -760,6 +775,8 @@ public sealed partial class BuildTool
             _ => e.ToString(),
         };
         if (!Creative && BuildingBridge.ItemOf(Items, s, block) == null) return $"{s.TypeOf(block).Name} · NO ITEM";
+        // A fixed gun never fires into its own structure (owner, 12 Dec): its line of fire runs clear of its blocks.
+        if (s.TypeOf(block).Page != null && Aiming.Of(s.LookOf(block)) == null && !Arcs.LineOfFire(s, cell, block)) return "LINE OF FIRE · BLOCKED";
         // A blueprint's craft rests on its lowest blocks (Vessel.Settle): one going on level with them or under all of it (its
         // gear, a lift jet under the deck) is in the ground only until the craft stands up onto it, as it does once it is on.
         int lowest = v == Underway ? s.Bounds().min.Y : int.MinValue;

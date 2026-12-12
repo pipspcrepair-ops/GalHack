@@ -44,8 +44,8 @@ public partial class StructureMesh : Node3D
 
     readonly HashSet<Int3> _waiting = new();
     readonly Dictionary<Int3, MeshInstance3D> _chunks = new();
-    /// <summary>Each part's pieces that spin up and down, by anchor: an instance of its own under its chunk, turned by its part's clock.</summary>
-    readonly Dictionary<Int3, MeshInstance3D> _spooled = new();
+    /// <summary>Each part's pieces moved by its own state (a spin up and down, a turret's aim), by anchor: an instance of its own under its chunk.</summary>
+    readonly Dictionary<Int3, MeshInstance3D> _own = new();
     readonly ChunkMeshData _scratch = new();
     readonly List<Light3D> _lights = new();
 
@@ -75,7 +75,7 @@ public partial class StructureMesh : Node3D
         Structure = structure;
         foreach (MeshInstance3D m in _chunks.Values) m.QueueFree();
         _chunks.Clear();
-        _spooled.Clear();
+        _own.Clear();
         if (Fx == null)
         {
             Fx = new DamageFx { Name = "DamageFx" };
@@ -149,7 +149,7 @@ public partial class StructureMesh : Node3D
     void SetPowered(bool on)
     {
         Powered = on;
-        foreach (MeshInstance3D m in _chunks.Values.Concat(_spooled.Values).Where(IsInstanceValid)) m.SetInstanceShaderParameter("powered", on ? 1f : 0f);
+        foreach (MeshInstance3D m in _chunks.Values.Concat(_own.Values).Where(IsInstanceValid)) m.SetInstanceShaderParameter("powered", on ? 1f : 0f);
     }
 
     /// <summary>If the structure changed, floods it again and queues the chunks whose light moved.</summary>
@@ -191,32 +191,39 @@ public partial class StructureMesh : Node3D
         }
         ChunkMesher.Build(Structure, chunk, _scratch, colliders);
         _sky.Bake(_scratch.Opaque);
-        mesh.Mesh = ChunkMesher.ToMesh(_scratch, spooledApart: true);
-        foreach (var (anchor, old) in _spooled.Where(e => !IsInstanceValid(e.Value) || e.Value.GetParent() == mesh).ToList())
+        mesh.Mesh = ChunkMesher.ToMesh(_scratch, ownApart: true);
+        foreach (var (anchor, old) in _own.Where(e => !IsInstanceValid(e.Value) || e.Value.GetParent() == mesh).ToList())
         {
             if (IsInstanceValid(old)) old.QueueFree();
-            _spooled.Remove(anchor);
+            _own.Remove(anchor);
         }
-        foreach (var (anchor, buffers) in _scratch.Spooled)
+        foreach (var (anchor, buffers) in _scratch.Own)
         {
             _sky.Bake(buffers);
             var part = new MeshInstance3D { Name = $"Spool{anchor.X}_{anchor.Y}_{anchor.Z}", Mesh = ChunkMesher.ToMesh(buffers), ProcessMode = ProcessModeEnum.Disabled };
             mesh.AddChild(part);
             if (!Powered) part.SetInstanceShaderParameter("powered", 0f);
-            _spooled[anchor] = part;
+            if (buffers.AimAxis is Vector3 up) part.SetInstanceShaderParameter("aim_axis", up);
+            _own[anchor] = part;
         }
         Fx?.Smoke(chunk, _scratch.Smoking);
     }
 
-    /// <summary>Turns each spinning part's pieces by its clock (the vessel's power tick runs the spin), and sounds their whirrs.</summary>
+    /// <summary>Turns each spinning part's pieces by its clock (the vessel's power tick runs the spin) and each turret's by its aim, and sounds the whirrs.</summary>
     void Spin(float dt)
     {
-        if (_spooled.Count == 0) return;
+        if (_own.Count == 0) return;
         foreach (string f in _spin.Keys.ToList()) _spin[f] = default;
         float cell = Structure.Grid.CellSize;
-        foreach (var (anchor, part) in _spooled)
+        foreach (var (anchor, part) in _own)
         {
-            if (!IsInstanceValid(part) || Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
+            if (!IsInstanceValid(part)) continue;
+            if (Structure.AimOf(anchor) is var (yaw, pitch))
+            {
+                part.SetInstanceShaderParameter("aim_yaw", yaw);
+                part.SetInstanceShaderParameter("aim_pitch", pitch);
+            }
+            if (Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
             part.SetInstanceShaderParameter("spool_clock", (float)sp.Clock);
             string f = Structure.TypeOf(b).Function;
             var (speed, n, at) = _spin.GetValueOrDefault(f);

@@ -153,7 +153,7 @@ public partial class PowerTest
     IEnumerable<int> Armed(GameData data)
     {
         GD.Print("-- a base with a gun, a shield, a solar panel and gravity --");
-        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 0 -1 gatling", "2 0 0 shield-t1", "0 1 0 solar-t1", "-2 0 0 iron-plated", "-4 0 0 capacitor-t1");
+        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 0 -4..-1 iron-plated", "0 1 -4 gun-gatling", "2 0 0 shield-t1", "0 1 0 solar-t1", "-2 0 0 iron-plated", "-4 0 0 capacitor-t1");
         s.Name = "Armed base";
         s.GravityOn = true;
         Vector3 spot = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 50f, span: 10f);

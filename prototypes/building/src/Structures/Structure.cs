@@ -145,6 +145,31 @@ public sealed class Structure
         if (SpoolAt(anchor) is Spooling sp) sp.Input = held;
     }
 
+    readonly Dictionary<Int3, (float Yaw, float Pitch)> _aims = new();
+
+    /// <summary>
+    /// The aim of the part anchored here that aims (a turret's head and barrels, <see cref="Aiming"/>): its yaw from its zero bearing
+    /// and its pitch from level, radians; level on its zero bearing until aimed, and its barrels parked at their least while it is
+    /// switched off. Null for a part that doesn't aim.
+    /// </summary>
+    public (float Yaw, float Pitch)? AimOf(Int3 anchor)
+    {
+        if (!TryGet(anchor, out Block b) || Aiming.Of(LookOf(b)) is not Aiming aim) return null;
+        var (yaw, pitch) = _aims.GetValueOrDefault(anchor);
+        return (yaw, b.Off ? aim.Least : Math.Clamp(pitch, aim.Least, aim.Most));
+    }
+
+    /// <summary>Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).</summary>
+    public bool Aim(Int3 anchor, float yaw, float pitch)
+    {
+        if (!TryGet(anchor, out Block b) || Aiming.Of(LookOf(b)) is not Aiming aim) return false;
+        yaw = MathF.IEEERemainder(yaw, MathF.Tau);
+        pitch = Math.Clamp(pitch, aim.Least, aim.Most);
+        if (!Arcs.Clear(this, anchor, yaw, pitch)) return false;
+        _aims[anchor] = (yaw, pitch);
+        return true;
+    }
+
     /// <summary>Runs every part's spin up or down; a part no longer there is forgotten.</summary>
     public void TickSpools(float dt)
     {
@@ -243,6 +268,8 @@ public sealed class Structure
     /// </summary>
     public void Set(Int3 p, Block block)
     {
+        // A block rewritten in place (switched, painted) keeps its aim; any other goes with it (ClearBlock), a new one starts level.
+        bool keep = _aims.TryGetValue(p, out var aim) && TryGet(p, out Block before) && !before.IsFiller && before.Type == block.Type;
         bool multi = !block.IsEmpty && !block.IsFiller && Catalogue.Types[block.Type].Multi;
         if (MultiCellBlocks > 0 || _fillers > 0)
         {
@@ -258,6 +285,7 @@ public sealed class Structure
                 SetCell(cell, Footprint.Filler(block, p, cell));
             }
         SetCell(p, block);
+        if (keep) _aims[p] = aim;
     }
 
     bool InMulti(in Block b) => b.IsFiller || Catalogue.Types[b.Type].Multi;
@@ -266,6 +294,7 @@ public sealed class Structure
     void ClearBlock(Int3 anchor)
     {
         if (!TryGet(anchor, out Block a)) return;
+        _aims.Remove(anchor);
         foreach (Int3 cell in CellsOf(anchor, a))
             if (TryGet(cell, out Block f) && f.Type == a.Type && cell + f.ToAnchor == anchor) SetCell(cell, default);
     }

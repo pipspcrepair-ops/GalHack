@@ -32,6 +32,9 @@ public sealed class MeshBuffers
     /// <summary>The motion of the polygons being added, in the mesh's frame (see <see cref="Move1"/>), or null: still.</summary>
     public (System.Numerics.Vector4 A, System.Numerics.Vector4 B)? Moving;
 
+    /// <summary>The axis its aimed pieces yaw about, in the mesh's frame (its block's up), if it has any: the shader's <c>aim_axis</c>.</summary>
+    public Vector3? AimAxis;
+
     public int VertexCount => Vertices.Count;
 
     static readonly Vector3[] Rights = new Vector3[6], Ups = new Vector3[6];
@@ -64,6 +67,7 @@ public sealed class MeshBuffers
         Move1.Clear();
         Move2.Clear();
         Moving = null;
+        AimAxis = null;
     }
 
     /// <summary>
@@ -168,10 +172,12 @@ public sealed class ChunkMeshData
 {
     public readonly MeshBuffers Opaque = new(), Glass = new();
     /// <summary>
-    /// The pieces that spin up and down (<see cref="Spool"/>), a surface per part, by its anchor: each turns by its part's own clock
-    /// (the shader's <c>spool_clock</c>, set per instance), so a presentation that runs them draws each as an instance of its own.
+    /// The pieces moved by their own block's state (<see cref="PartMotion.Own"/>: those that spin up and down, and a turret's aimed
+    /// head and barrels), a surface per block, by its anchor: each moves by its block's own clock and aim (the shader's
+    /// <c>spool_clock</c>, <c>aim_yaw</c> and <c>aim_pitch</c>, set per instance), so a presentation that runs them draws each as
+    /// an instance of its own.
     /// </summary>
-    public readonly Dictionary<Int3, MeshBuffers> Spooled = new();
+    public readonly Dictionary<Int3, MeshBuffers> Own = new();
     public readonly List<(Vector3 center, Vector3 size)> Boxes = new();
     public readonly List<Vector3[]> Hulls = new();
 
@@ -184,7 +190,7 @@ public sealed class ChunkMeshData
     {
         Opaque.Clear();
         Glass.Clear();
-        Spooled.Clear();
+        Own.Clear();
         Boxes.Clear();
         Hulls.Clear();
         Smoking.Clear();
@@ -577,7 +583,7 @@ public static class ChunkMesher
                             if ((shown & (1UL << k)) == 0) continue;
                             Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
                             MeshBuffers target = part.Style == PartStyle.Glass ? data.Glass
-                                : part.Motion?.Spool != null ? data.Spooled.TryGetValue(origin + new Int3(x, y, z), out MeshBuffers own) ? own : data.Spooled[origin + new Int3(x, y, z)] = new MeshBuffers()
+                                : part.Motion is { Own: true } ? data.Own.TryGetValue(origin + new Int3(x, y, z), out MeshBuffers own) ? own : data.Own[origin + new Int3(x, y, z)] = new MeshBuffers()
                                 : data.Opaque;
                             foreach (Polygon poly in drawn[k])
                                 AddPart(s, b, c, centre, size, poly, part, target);
@@ -873,6 +879,7 @@ public static class ChunkMesher
         // A device's lights share one, so a damaged one flickers as a whole.
         if (_damage[c] > 0) look = look with { Base = WithSeed(look.Base, FaceSeed(cell, style == PartStyle.Glow ? Dir.PosX : slot)) };
         target.Moving = part.Motion is PartMotion m && m.Kind != MotionKind.Pulse ? Moved(bt, m, centre, basis, size) : null;
+        if (part.Motion is { Kind: MotionKind.Yaw } yaw) target.AimAxis = (basis * ToG(yaw.Axis)).Normalized();
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
         target.Moving = null;
@@ -883,8 +890,13 @@ public static class ChunkMesher
     {
         NVec Stretch(NVec v) => t.Multi ? Footprint.PartPoint(t, v) - Footprint.PartPoint(t, NVec.Zero) : v;
         Vector3 pivot = (centre + basis * ToG(t.Multi ? Footprint.PartPoint(t, m.Pivot) : m.Pivot)) * size;
-        float rate = m.Rate + (m.Spool != null ? BlockMaterials.SpoolMark : 0f); // past the mark: on the part's own clock
-        if (m.Kind == MotionKind.Spin)
+        float rate = m.Kind switch
+        {
+            MotionKind.Yaw => BlockMaterials.AimMark, // past the aim marks: turned by its block's aim
+            MotionKind.Pitch => 2f * BlockMaterials.AimMark,
+            _ => m.Rate + (m.Spool != null ? BlockMaterials.SpoolMark : 0f), // past the mark: on the part's own clock
+        };
+        if (m.Kind is MotionKind.Spin or MotionKind.Yaw or MotionKind.Pitch)
         {
             // A spin's axis is a direction: stretching never bends it off an axis the looks turn about.
             Vector3 axis = (basis * ToG(m.Axis)).Normalized();
@@ -1111,15 +1123,15 @@ public static class ChunkMesher
     // ---- Godot resources -----------------------------------------------------------------
 
     /// <summary>
-    /// Builds the chunk's ArrayMesh: opaque surface, glass if any, then (unless <paramref name="spooledApart"/>, for a presentation
-    /// that draws them on their own) the pieces that spin up and down, standing still. Null when empty.
+    /// Builds the chunk's ArrayMesh: opaque surface, glass if any, then (unless <paramref name="ownApart"/>, for a presentation
+    /// that draws them on their own) the pieces moved by their own block's state, standing still. Null when empty.
     /// </summary>
-    public static ArrayMesh ToMesh(ChunkMeshData data, bool spooledApart = false)
+    public static ArrayMesh ToMesh(ChunkMeshData data, bool ownApart = false)
     {
         var mesh = new ArrayMesh();
         Add(mesh, data.Opaque, BlockMaterials.Opaque);
         Add(mesh, data.Glass, BlockMaterials.Glass);
-        if (!spooledApart) foreach (MeshBuffers b in data.Spooled.Values) Add(mesh, b, BlockMaterials.Opaque);
+        if (!ownApart) foreach (MeshBuffers b in data.Own.Values) Add(mesh, b, BlockMaterials.Opaque);
         return mesh.GetSurfaceCount() > 0 ? mesh : null;
     }
 

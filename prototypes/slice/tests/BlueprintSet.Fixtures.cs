@@ -143,17 +143,17 @@ two lift jets, a down jet and three pads.");
         d.Put("container-t1", P(3, 1, -4));
         foreach (int x in new[] { -4, 4 })
             foreach (int z in new[] { -2, 2 }) d.Mount("light", P(x, 4, z), Dir.PosY);
-        // Two turrets on the roof, a gatling and a rocket pod out of the back wall.
-        d.Put("turret", P(-4, 6, -1));
-        d.Put("turret", P(3, 6, -1));
-        d.Put("gatling", P(-2, 3, -6));
-        d.Put("rocketpod", P(1, 3, -6));
+        // Two turrets on the roof, a gatling and a rocket launcher behind them firing out over the back wall.
+        d.Put("turret-minigun", P(-6, 6, -1));
+        d.Put("turret-minigun", P(3, 6, -1));
+        d.Put("gun-gatling", P(-2, 6, -5));
+        d.Put("gun-rocket", P(1, 6, -5));
         Bank(d);
         return d.Text(@"Workshop: the manufacturing prototype's base. A concrete hall 14 x 8 m and 4 m floor to
 ceiling, a double door up a step; along the back wall a generator, the fabricator, four lockers,
 the deconstructor, the blueprint factory and fuel; a command chair by the west wall. Two turrets on
-the roof, a gatling and a rocket pod out of the back wall, so the fabricator has three kinds of
-ammo to keep stocked.");
+the roof, a gatling and a rocket launcher on the roof firing out over the back wall, so the fabricator
+has three kinds of ammo to keep stocked.");
     }
 
     /// <summary>A wrecked engine pod for the salvage pad: written with a core so it loads; the scene takes it out.</summary>
@@ -325,12 +325,11 @@ the wind.");
             foreach (int z in new[] { -4, 4 }) d.Thruster("thruster-t1", P(x, -1, z), Dir.PosY);
         d.Thruster("thruster-t1", P(-1, 3, 5), Dir.NegY);
         d.Thruster("thruster-t1", P(0, 3, 5), Dir.NegY);
-        d.Put("turret", P(-1, 4, -3));
         Bank(d);
         return d.Text(@"Lancer 07: building's example ship, on building's own parts. A sealed iron cabin 6 m wide,
 3 m floor to ceiling and 8 m long, two command chairs behind the glazed nose, a door each side up
 a step; behind its back wall four lockers, two generators and their fuel; three mains, two retros,
-side jets, four lift jets, two down jets and a turret on the roof. It turns at the game's floor
+side jets, four lift jets and two down jets; no weapon (the weapons are the shared parts'). It turns at the game's floor
 rate and rests on its keel: building has no gyros and no pads.");
     }
 }

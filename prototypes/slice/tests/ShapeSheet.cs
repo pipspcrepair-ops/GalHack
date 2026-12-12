@@ -17,7 +17,7 @@ namespace Slice.Tests;
 /// with --types=id,id --name=NAME the same for block types (a device's tiers side by side), as built. With --grid as well, the
 /// types (an id or "id/style") on one sheet in rows, each alone from its own front three-quarters, as built and lit from the
 /// front; with --moving, each twice (a part that spins up and down, its input held and up to speed), at times its own motion picks (a slide at both ends of its stroke, a spin 0.2 rad on
-/// at its slowest piece, a pulse at its brightest and dimmest), and a third panel of what changed between the two, so what moves shows moving.
+/// at its slowest piece, a pulse at its brightest and dimmest; a turret level, then swung round with its barrels up), and a third panel of what changed between the two, so what moves shows moving.
 /// </summary>
 public partial class ShapeSheet : Node
 {
@@ -175,6 +175,17 @@ public partial class ShapeSheet : Node
             {
                 // On the clock the shader moves by.
                 _label.Text = _moving ? $"{ids[i]}  {(f == 0 ? "t" : $"t + {gap:F2} s")}" : ids[i];
+                // A turret: level on its zero bearing, then swung round and its barrels at their highest.
+                if (_moving && Aiming.Of(look) is Aiming aim)
+                {
+                    var (yaw, pitch) = f == 0 ? (0f, 0f) : (2.2f, aim.Most);
+                    foreach (MeshInstance3D m in _model.GetChildren().OfType<MeshInstance3D>())
+                    {
+                        m.SetInstanceShaderParameter("aim_yaw", yaw);
+                        m.SetInstanceShaderParameter("aim_pitch", pitch);
+                    }
+                    _label.Text = $"{ids[i]}  yaw {Mathf.RadToDeg(yaw):F0}°, pitch {Mathf.RadToDeg(pitch):F0}°";
+                }
                 while (BlockMaterials.LampClock < start + f * gap) yield return 0;
                 yield return 0;
                 shot[f] = _view.GetTexture().GetImage();

@@ -368,6 +368,8 @@ public partial class ShotFx : Node3D
             };
             AddChild(w.Mesh);
         }
+        // Its colour as asked now: a mining laser's beam turns from mine to repair with its mode.
+        if (w.Mesh.MaterialOverride is StandardMaterial3D m && m.AlbedoColor != (colour ?? BeamColour)) m.AlbedoColor = m.Emission = colour ?? BeamColour;
         w.From = from;
         w.To = to;
         w.Age = 0f;

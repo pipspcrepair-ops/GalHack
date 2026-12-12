@@ -1,5 +1,5 @@
 # Dart Fighter: a light fighter. A Cockpit T1 on an iron fuselage, delta wings with winglets at the
-# tips, twin tail fins and four gatlings on their leading edges; up the step onto the port wing and along the
+# tips, twin tail fins and four gatlings on their roots; up the step onto the port wing and along the
 # fuselage to the cockpit. Generators, gyro and fuel in the bay behind it, three mains, two retros,
 # three lift jets, a down jet, a side jet on each wingtip, three pads.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
@@ -80,26 +80,20 @@ block -2 0 -4 thruster-t1 rot=+y+z
 block -1 0 -4 command-chair
 block 2 0 -4 thruster-t1 rot=+y+z
 block 0 0 -2 thruster-t1 rot=+z+y
+block -4..-3 0 0 gun-gatling
 block -1..1 0 0 iron-plated paint=hull
-block -4 0 1 gatling
+block 3..4 0 0 gun-gatling
 block -1 0 1 generator-t1
 block 0 0 1 gyro-t1
 block 1 0 1 generator-t1
-block 4 0 1 gatling
 block -5 0 2 thruster-t1 rot=+z+y
-block -4 0 2 iron-plated paint=hull
 block 0 0 2 container-t1
-block 4 0 2 iron-plated paint=hull
 block 5 0 2 thruster-t1 rot=+z+y
-block -6 0 3 gatling
 block -1 0 3 iron-plated paint=hull
 block 1 0 3 iron-plated paint=hull
-block 6 0 3 gatling
-block -7 0 4 iron-plated paint=red
-block -6 0 4 iron-plated paint=hull
+block -7..-6 0 4 iron-plated paint=red
 block -1..1 0 4 iron-plated paint=hull
-block 6 0 4 iron-plated paint=hull
-block 7 0 4 iron-plated paint=red
+block 6..7 0 4 iron-plated paint=red
 block -1..1 0 5 thruster-t1
 block -1 1 0 iron-plated paint=hull
 block 0 1 0 iron-plated slope paint=hull

@@ -53,7 +53,7 @@ public sealed partial class Staging
             if (i < (int)Num("burst", 20)) continue;
             bool out_ = false;
             foreach (ref readonly GalHack.Arms.Shot shot in _game.Arms.Pool.Shots.AsSpan())
-                if (shot.Live && shot.Def.Item == "gatling" && (shot.Pos.ToGodot() - muzzle).Dot(ahead) is > 4f and < 12f) out_ = true;
+                if (shot.Live && shot.Def.Item == "gun-gatling" && (shot.Pos.ToGodot() - muzzle).Dot(ahead) is > 4f and < 12f) out_ = true;
             if (out_) break;
         }
         foreach (int x in Shot(Path.Combine(dir, "2-burst.png"))) yield return x;
@@ -67,7 +67,7 @@ public sealed partial class Staging
         foreach (int x in Shot(Path.Combine(dir, "4-core-numbers.png"))) yield return x;
         foreach (int x in _drive.ClickWidget("core:page:settings")) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
-        // The turret close up, switched on (barrels run out, its light lit) and off (parked low, dark).
+        // The turret close up, switched on (barrels up level) and off (parked low).
         Vector3 turret = v.ToWorld(v.Structure.PointOf(BarTest.Turret, v.Structure.Get(BarTest.Turret), N.Vector3.Zero) * v.Structure.Grid.CellSize);
         Vector3 look = turret + side * 2.2f + Vector3.Up * 1.0f + ahead * 1.6f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(turret - look, Vector3.Up), look);

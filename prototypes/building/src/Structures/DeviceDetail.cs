@@ -38,8 +38,6 @@ public static class DeviceDetail
             case "factory": Fabricator(k, t, DeviceSymbol.Grid); break;
             case "thruster": Thruster(k, t); break;
             case "chair": Chair(k, t); break;
-            case "weapon": Weapon(k, t); break;
-            case "turret": Turret(k); break;
             case "forecast": break; // its mast and dish are its own parts
             case "field-emitter": break; // its L and glowing strips are its own parts
             case "spotlight": break; // its housing, rim and lens are its own parts
@@ -294,32 +292,6 @@ public static class DeviceDetail
         return t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark && Vector3.Max(p.Min, screen.Min) is var lo
             && Vector3.Min(p.Max, screen.Max) is var hi && lo.X <= hi.X + e && lo.Y <= hi.Y + e && lo.Z <= hi.Z + e);
     }
-
-    /// <summary>A gun: a gatling gets its barrel cluster and an ammo box, a rocket pod a hazard band and a vent.</summary>
-    static void Weapon(Kit k, BlockType t)
-    {
-        Part barrel = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark && p.Min.Z <= -0.45f);
-        if (barrel != null && barrel.Max.X - barrel.Min.X < 0.5f)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                float a = MathF.Tau * i / 3f + 0.5f;
-                var at = new Vector3(MathF.Cos(a) * 0.1f, MathF.Sin(a) * 0.1f, 0f);
-                k.Tube(2, at, 0.032f, 0.032f, -0.56f, -0.1f, PartStyle.Dark, Bare, segments: 8);
-            }
-            k.Box(new Vector3(0.3f, -0.26f, 0.0f), new Vector3(0.44f, 0.04f, 0.36f), PartStyle.Dark, Armour(1));
-            k.Box(new Vector3(0.3f, 0.04f, 0.0f), new Vector3(0.44f, 0.08f, 0.36f), PartStyle.Accent, Hazard);
-        }
-        else
-        {
-            k.Box(new Vector3(-0.434f, -0.374f, 0.1f), new Vector3(0.434f, 0.374f, 0.2f), PartStyle.Accent, Hazard);
-            k.Box(new Vector3(-0.3f, 0.36f, 0.24f), new Vector3(0.3f, 0.372f, 0.46f), PartStyle.Dark, Vent);
-        }
-    }
-
-    /// <summary>The placeholder turret: a hazard ring round its turntable.</summary>
-    static void Turret(Kit k) =>
-        k.Tube(1, Vector3.Zero, 0.435f, 0.435f, -0.3f, -0.26f, PartStyle.Accent, Hazard, segments: 16);
 
     /// <summary>Any other device: hazard trim along its front foot and a status lamp.</summary>
     static void Fallback(Kit k)

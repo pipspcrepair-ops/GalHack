@@ -82,12 +82,8 @@ with the generator, gyro, fuel and a locker; two mains in the tail and a retro e
         d.Thruster("thruster-t1", P(0, 2, 2), Dir.NegY);
         d.Thruster("thruster-t1", P(-8, -1, 4), Dir.PosX);
         d.Thruster("thruster-t1", P(8, -1, 4), Dir.NegX);
-        // Four gatlings on the wings' leading edges, each on a small pod on the wing behind its chamfer.
-        foreach (int x in new[] { -6, -4, 4, 6 })
-        {
-            d.Fill(P(x, 0, Math.Abs(x) - 2), P(x, 0, Math.Abs(x) - 2), Iron, hull);
-            d.Put("gatling", P(x, 0, Math.Abs(x) - 3));
-        }
+        // Four gatlings, a pair on each wing's root, their muzzles at its leading edge; the walk along the port wing passes behind them.
+        foreach (int x in new[] { -4, -3, 3, 4 }) d.Put("gun-gatling", P(x, 0, 0));
         foreach (int x in new[] { -1, 1 })
         {
             d.Fill(P(x, 2, 3), P(x, 2, 4), Iron, red).Fill(P(x, 3, 3), P(x, 3, 3), Iron, red);
@@ -99,7 +95,7 @@ with the generator, gyro, fuel and a locker; two mains in the tail and a retro e
         d.Stairs(P(-5, -1, 4), Dir.NegZ, hull);
         Bank(d);
         return d.Text(@"Dart Fighter: a light fighter. A Cockpit T1 on an iron fuselage, delta wings with winglets at the
-tips, twin tail fins and four gatlings on their leading edges; up the step onto the port wing and along the
+tips, twin tail fins and four gatlings on their roots; up the step onto the port wing and along the
 fuselage to the cockpit. Generators, gyro and fuel in the bay behind it, three mains, two retros,
 three lift jets, a down jet, a side jet on each wingtip, three pads.");
     }
@@ -198,7 +194,7 @@ side jets, four lift jets, a down jet.");
             foreach (int z in new[] { -6, -2, 2, 6 }) d.Put("hover-t1", P(x, -1, z));
         // On deck: the driver's cockpit at the front, the turret behind it.
         d.Put("cockpit-t1", P(-1, 1, -6));
-        d.Put("turret", P(0, 1, 1));
+        d.Put("turret-minigun", P(-1, 1, 0));
         // Mains at the stern, retros at the sponsons' noses; a stair up the stern plate.
         d.Thruster("thruster-t2", P(-3, 0, 8), Dir.NegZ);
         d.Thruster("thruster-t2", P(3, 0, 8), Dir.NegZ);
