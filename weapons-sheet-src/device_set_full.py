@@ -288,7 +288,8 @@ def laser(s, W, H, D):
 
 def harv(style):
     """Harvester: a mount plate fills the back (the only face it seals); a shaped arm at each end runs from the plate to a
-    bearing that holds the drum's shaft. Nothing walls the ends or the top. A rings of picks, B a flail rotor, C saw discs."""
+    bearing that holds the drum's shaft. Nothing walls the ends or the top. Every drum, wheel and disc carries cutting blades
+    round its rim (owner, 12 Dec), inside the box. A bladed rings on a drum, B bladed hub wheels on a shaft, C toothed saw discs."""
     def build(s, W, H, D):
         m = H; big = 0.42 * m; cy, cz = big + 0.03 * m, D - big - 0.02 * m; pl, ak = 0.13 * m, 0.14 * m
         s.layer = -1; s.box(0, 0, 0, W, H, pl, HOUSE)                                                       # mount plate, the whole back
@@ -299,15 +300,21 @@ def harv(style):
         run = W - 2 * ak; p = {"A": 0.22 + 0.14 * m, "B": 0.4 + 0.2 * m, "C": 0.3 + 0.24 * m}[style]; cnt = int((run - 0.1 * m) / p)
         teeth = [ak + (run - (cnt - 1) * p) / 2 - 0.2 * p + p * k for k in range(cnt)]
         s.layer = 1
-        if style == "A": s.drum("x", (cy, cz), ak, W - ak, 0.72 * big, big, teeth, 0.4 * p, DK, "#c8ccd4")        # rings of picks
-        if style == "B":                                                                                     # flail rotor: crossed bars on a shaft
-            s.drum("x", (cy, cz), ak, W - ak, 0.3 * big, 0.55 * big, [t + 0.1 * p for t in teeth], 0.06 * p, DK, "#8b93a3", n=16)   # shaft and hub plates
-            for t in teeth:                                                                                  # four hammers on each hub's rim
-                for dy, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    y0, z0 = cy + dy * 0.55 * big, cz + dz * 0.55 * big; y1, z1 = cy + dy * big, cz + dz * big
-                    w = 0.16 * big
-                    s.box(t + 0.05 * p, min(y0, y1) if dy else cy - w, min(z0, z1) if dz else cz - w, t + 0.21 * p, max(y0, y1) if dy else cy + w, max(z0, z1) if dz else cz + w, "#c8ccd4")
-        if style == "C": s.drum("x", (cy, cz), ak, W - ak, 0.25 * big, big, [t + 0.12 * p for t in teeth], 0.16 * p, DK, "#c8ccd4", n=18)   # saw discs
+        def blades(x0, x1, r0, n, ph=0.0):                                                               # raked cutting teeth round a rim, fixed to it
+            for k in range(n):
+                a = ph + 2 * math.pi * k / n; d = math.pi / n
+                tri = [(cy + r0 * math.sin(a - d), cz + r0 * math.cos(a - d)), (cy + r0 * math.sin(a + d), cz + r0 * math.cos(a + d)),
+                       (cy + big * math.sin(a + 1.3 * d), cz + big * math.cos(a + 1.3 * d))]
+                s.prism(tri, x0, x1, "#e3e7ee")
+        if style == "A":                                                                                     # rings of blades on a drum
+            s.drum("x", (cy, cz), ak, W - ak, 0.6 * big, 0.8 * big, teeth, 0.4 * p, DK, "#c8ccd4")
+            for i, t in enumerate(teeth): blades(t, t + 0.4 * p, 0.78 * big, 10, i * 0.3)
+        if style == "B":                                                                                     # bladed hub wheels on a shaft
+            s.drum("x", (cy, cz), ak, W - ak, 0.3 * big, 0.55 * big, [t + 0.1 * p for t in teeth], 0.08 * p, DK, "#8b93a3", n=16)
+            for i, t in enumerate(teeth): blades(t + 0.1 * p, t + 0.18 * p, 0.53 * big, 6, i * 0.5)
+        if style == "C":                                                                                     # saw discs, toothed round the rim
+            s.drum("x", (cy, cz), ak, W - ak, 0.25 * big, 0.84 * big, [t + 0.12 * p for t in teeth], 0.16 * p, DK, "#c8ccd4", n=18)
+            for t in teeth: blades(t + 0.12 * p, t + 0.28 * p, 0.82 * big, 16)
         s.layer = 2; s.prism(arm, W - ak, W, HOUSE); s.layer = 3; s.frustum("x", (cy, cz), 0.3 * big, 0.3 * big, W - ak, W, DP, n=16, glow_cap=VIO); s.layer = 0
     return build
 
@@ -407,15 +414,15 @@ GROUPS = [
              ("T3 mining laser", N_, "Housing (18 blocks) seals fully", "barrel blocks seal nothing", laser, (3, 3, 5))),
         kind("Harvester · T1 · 3×1×1 · drum held on arms", (3, 1, 1),
              ("A · toothed drum", F_, "Seals its back (mount) face", "", harv("A")),
-             ("B · flail rotor", N_, "Seals its back (mount) face", "replaces the hooded drum", harv("B")),
+             ("B · bladed wheels", N_, "Seals its back (mount) face", "replaces the hooded drum", harv("B")),
              ("C · disc gang", F_, "Seals its back (mount) face", "", harv("C"))),
         kind("Harvester · T2 · 5×2×2 · drum held on arms", (5, 2, 2),
              ("A · toothed drum", F_, "Seals its back (mount) face", "", harv("A")),
-             ("B · flail rotor", N_, "Seals its back (mount) face", "replaces the hooded drum", harv("B")),
+             ("B · bladed wheels", N_, "Seals its back (mount) face", "replaces the hooded drum", harv("B")),
              ("C · disc gang", F_, "Seals its back (mount) face", "", harv("C"))),
         kind("Harvester · T3 · 7×3×3 · drum held on arms", (7, 3, 3),
              ("A · toothed drum", F_, "Seals its back (mount) face", "", harv("A")),
-             ("B · flail rotor", N_, "Seals its back (mount) face", "replaces the hooded drum", harv("B")),
+             ("B · bladed wheels", N_, "Seals its back (mount) face", "replaces the hooded drum", harv("B")),
              ("C · disc gang", F_, "Seals its back (mount) face", "", harv("C"))),
         kind("Light and ladder · 1×1×1", (1, 1, 1),
              ("light A · panel", K_, "Seals nothing", "", light_a), ("light B · lamp", K_, "Seals nothing", "", light_b),
@@ -432,7 +439,7 @@ MOVES = {   # what animates in the game: everything seen through a window or ope
     "A · coil channel": "coils pulse in a running wave", "C · twin bores": "rings in the bores turn", "A · crystal niche": "crystal turns, glow pulses",
     "B · caged crystal": "crystal turns, glow pulses", "A · dish": "dish turns", "B · radar bar": "bar sweeps round",
     "A · cone": "bit spins", "B · three bits": "bits spin", "C · stepped auger": "auger spins",
-    "A · toothed drum": "drum spins", "B · flail rotor": "rotor spins", "C · disc gang": "discs spin",
+    "A · toothed drum": "drum spins", "B · bladed wheels": "wheels spin", "C · disc gang": "discs spin",
     "T2 mining laser": "beam from the lens", "T3 mining laser": "beam from the lens"}
 
 def card(name, tag, seal, note, dims, fn):
