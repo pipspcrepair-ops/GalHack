@@ -157,8 +157,8 @@ One tier with styles, picked like a construction block's shape (owner, 12 Dec: "
 |---|---|---|---|---|
 | Force field | Tier sets the strength cap and regrowth (×2.5 per tier). Field and emitters keep no size ladder: a field is dragged to any size and its emitters are a third of a block (DESIGN.md "Force fields") | control field generator 1×1×1 | emitter, no size; no tiers | Planning's default (Q4) |
 | Solar panel | Flat: T1 2×1×3, T2 4×1×3, T3 4×1×6, one cell thick (owner, 12 Dec: "Solar panel is fine"). Output follows area, from today's 0.0009 a cell: 0.0054, 0.0135, 0.0338 | small panel 3×1×2, large 5×1×3 | 1 cell, 0.09 t, 0.0009 | Owner, 11 Dec: "Stay flat" |
-| Drill | T1 mechanical 1×6×1 (owner, 12 Nov, 6 cells); T2 and T3 laser turrets, sizes waiting on the owner (12 Dec, asked Empyrion's sizes) | drill attachment 1×6×1 on every grid (650 kg, 250 W); large drill attachment 3×8×3; drill turrets 3×1×3, 3×2×3 with the housing that retracts it | not built | Open: the owner's |
-| Comms array | T1 1×3×1, doubling width, then length, then height: T2 2×3×1, T3 2×3×2. Ranges stay as set on 12 Nov: a few km, the planet and orbit, the star system | antenna 1×3×1 (6,290 kg) | not built | Planning's default (Q6) |
+| Drill | T1 3×3×4, a conical mechanical drill; several fit one structure, each breaking several terrain voxels at a time. T2 2×2×4, a mining laser, faster but hungrier. T3 3×3×5, a bigger mining laser, faster still, taking clusters of voxels at a time, hungrier again (owner, 12 Dec). The one ladder that doesn't follow volume (T2 is smaller than T1): mining rate ×2.5 and draw ×2.5 a tier (Planning's figures) | drill attachment 1×6×1 on every grid (650 kg, 250 W); large drill attachment 3×8×3; drill turrets 3×1×3, 3×2×3 with the housing that retracts it | not built | Owner, 12 Dec |
+| Comms array | Empyrion's antennas (owner, 12 Dec: "lets go with Empyrions"): T1 1×3×1, T2 1×5×1, T3 3×6×3 (Planning's pick of its sizes for three tiers; its 1×4×1 and 1×8×1 masts become styles of T1 and T2). Ranges stay as set on 12 Nov: a few km, the planet and orbit, the star system | antennas 1×3×1, 1×4×1, 1×5×1, 1×8×1, 3×6×3 (6,290 kg) | not built | Owner, 12 Dec |
 
 #### Weapons: shaped per weapon
 
@@ -177,12 +177,13 @@ One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands i
 | Healing booth | 1×3×1 | medic station 2×2×1 | not built | Stood in, like the cryopod |
 | Life Support | 1×2×1 | — | 1 cell | |
 | Refrigeration | 1×2×1 | fridge 1×1×1 | not built | |
-| Harvester blades | open: the owner asked Empyrion's size | none: Empyrion has no blade block; its nearest is the harvest box 2×1×1 a harvest controller fills, and the plant harvester 1×1×1 | not built | Open: the owner's |
+| Harvester | Tiered: T1 3×1×1, T2 5×2×2, T3 7×3×3; all mechanical, front-mounted cylindrical grinders, each tier faster and hungrier (owner, 12 Dec). Output follows volume like the other tiered devices | none: Empyrion has no grinder block; its nearest is the harvest box 2×1×1 a harvest controller fills | not built | Owner, 12 Dec |
 | Teleporter | 2×3×2 | teleporter 1×1×1 (2 m) | not built | A pad a person stands on with headroom |
 | Grav lift | 2×2×2 per block, stacked | elevator 1×1×1 | not built | Owner, 12 Dec: "Grav lift blocks would be 2x2x2" |
 | Doors | variants 1×2×1, 2×2×1, 3×3×1, 4×4×1, 5×5×1 | — | the same | Owner, 12 Nov; "looks fine" (12 Dec) |
 | Ladder | 1×1×1 | ladder 1×1×1 | 1×1×1 | |
 | Light, spotlight | 1×1×1 | spotlight 1×1×1 | 1 cell | |
+| Replicator | T1 1×1×1 (survival, set down anywhere), T2 1×2×1 (galley, stands in a counter run at full height), T3 2×2×1 (advanced) | — | not built | Owner, 12 Dec: "Counter friendly replications are good" |
 | Portable fabricator | 1×2×1 | survival constructor 1×1×1 | 1 cell, speed 1.5 | Owner, 12 Dec: "Portable fab should be 2 blocks tall". Below the fabricator ladder, not a rung |
 | Deconstructor | 2×2×2 | deconstructor 2×2×2 | 2×2×2 | Fixed: Planning's default (Q10) |
 
@@ -219,12 +220,12 @@ Planning set these from the first draft's proposals (11 Dec); Q numbers are that
 
 1. **Mass and draw:** per cell ×0.9 per tier (replacing ×1.8 per tier, which assumed doubling).
 2. **Force fields:** tier sets only strength and regrowth; no size ladder.
-3. **Drills:** T1 1×6×1 (owner); T2 and T3 sizes wait on the owner.
-4. **Comms array:** T1 1×3×1, T2 2×3×1, T3 2×3×2 (not in the owner's 12 Dec list); ranges stay as set on 12 Nov.
+3. **Drills:** the owner's (12 Dec); mining rate and draw ×2.5 a tier, Planning's figures.
+4. **Comms array:** Empyrion's antennas (owner); T2 at 1×5×1 is Planning's pick; ranges stay as set on 12 Nov.
 5. **Cockpits:** withdrawn; the owner scrapped them (12 Dec).
-6. **Harvester blades:** size waits on the owner.
+6. **Harvester:** the owner's tiers (12 Dec).
 7. **Deconstructor:** fixed at 2×2×2.
-8. **Tier counts:** thrusters 5, generators 4, cargo containers 4, capacitors 4, fabricators 3, shields 3, hover plates 3, gyros 3, scanners 3, solar 3, drills 3, comms 3, warp drive 2, fold drive 2; landing gear one tier with styles.
+8. **Tier counts:** thrusters 5, generators 4, cargo containers 4, capacitors 4, fabricators 3, shields 3, hover plates 3, gyros 3, scanners 3, solar 3, drills 3, harvesters 3, comms 3, warp drive 2, fold drive 2; landing gear one tier with styles.
 9. **Warp drive reach:** T1 15 AU, from Empyrion's small-ship warp drive; T2 37.5 AU.
 
 The owner's rulings of 11 and 12 Dec settled the rest: flat parts stay flat (Q3), and on 12 Dec every ladder's sizes, output following volume, weapons shaped per weapon, landing gear as one tier of styles, seats and benches, and no cockpits.

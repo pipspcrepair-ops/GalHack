@@ -832,13 +832,13 @@ The generator checks every seed against these rules. If a guarantee fails, it ad
 | Method | Tool | Notes |
 | --- | --- | --- |
 | Hand mining | Sleeper tool, hand drill | Slow; also digs terrain |
-| Vehicle mining | Drills T1–T3 on any vehicle, on the surface or on asteroids: T1 mechanical (1×6×1, short reach), T2 and T3 laser turrets, with no separate capital-ship drill turret (owner, 12 Nov) | The main mid-game income |
+| Vehicle mining | Drills T1–T3 on any vehicle, on the surface or on asteroids: T1 mechanical, T2 and T3 mining lasers, with no separate capital-ship drill turret (owner, 12 Nov): T1 a 3×3×4 conical mechanical drill, several to a structure, breaking several terrain voxels at a time; T2 a 2×2×4 mining laser, faster and hungrier; T3 a 3×3×5 mining laser, faster still, taking clusters of voxels at a time and hungrier again (owner, 12 Dec) | The main mid-game income |
 | Auto-miners T1–T3 | Placed on a deposit; need auto-miner cores | About 100, 200 and 400 ore per hour (reference); passive income that's worth defending |
 | Salvage | Sleeper tool, vessel salvagers | Each block from a coreless wreck returns as its construction components |
 | Looting | Containers in points of interest | The only source of unique materials |
 | Harvesting | Hands, chainsaw | Organics, fibre, wood, biofuel |
 | Trading | Traders (section 18) | Converts surplus into what a world lacks |
-| Vehicle harvesting | Harvester blades on the front of a hover vessel | Mow through alien forests and run down wildlife and people, mulching whatever they hit into a bloody mist (docs/one-metre-grid.md, harvester module); once introduced (owner, 4 Dec), wood, plant matter, meat and a person's gear pour straight into the vessel's storage |
+| Vehicle harvesting | Harvesters (cylindrical grinders, T1–T3) on the front of a hover vessel | Mow through alien forests and run down wildlife and people, mulching whatever they hit into a bloody mist (docs/one-metre-grid.md, harvester module); once introduced (owner, 4 Dec), wood, plant matter, meat and a person's gear pour straight into the vessel's storage |
 
 **Digging terrain (kept simple on purpose)**
 
@@ -1030,16 +1030,16 @@ There are no cockpit parts (owner, 12 Dec: "Cockpits, let's scrap them entirely"
 | Defense | Shield generators and extenders, turrets, fixed weapons, scanner blocks T1–T3, spotlights | All (section 15) |
 | Force fields | Force field component (one block makes a field of any size, with corner emitters) | All |
 | Utility | Teleporter, grav lifts, comms array T1–T3, auto-miner, switches and sensors, displays, doors, shutters, ladders, lights | All |
-| Harvesting | Drills T1–T3 (T1 mechanical, 1×6×1 with a short reach; T2 and T3 laser turrets; no separate capital-ship drill turret); harvester blades (front-mounted mulchers that chip trees and plants and run down animals and people); salvagers | All |
+| Harvesting | Drills T1–T3 (T1 a 3×3×4 conical mechanical drill, T2 a 2×2×4 and T3 a 3×3×5 mining laser; no separate capital-ship drill turret); harvesters T1–T3 (front-mounted cylindrical grinders, all mechanical, 3×1×1, 5×2×2 and 7×3×3, each tier faster and hungrier, owner, 12 Dec, that chip trees and plants and run down animals and people); salvagers | All |
 
 Any device goes on any structure (owner, 12 Nov): the last column says only where a device needs something, never a size class. There are no repair bays (Repair, below) and no ramps for now.
 
 **Tiered and fixed devices** (owner, 12 Nov). A tiered device is bigger, heavier and hungrier at each tier, but more efficient than lower tiers filling the same space: one 2×2×2 thruster beats eight 1×1×1 ones on output per mass and per unit of power. Output follows volume (owner, 12 Dec): each tier gives more per block than the one below, so scaling up always pays in bigger parts rather than more small ones. Thrusters keep a square nozzle end and lengthen as they grow: T1 1×1×2 to T5 5×5×9. Every ladder's sizes are the owner's (12 Dec; docs/device-sizes-table.md); ranges (drive reach, scanner range) keep 2.5 times a tier, since a range isn't a sum. Lower tiers keep three things: fit (they go where a big part can't), redundancy (losing one of eight costs an eighth of the output) and price (they cost less and unlock earlier).
 
-- **Tiered:** thrusters, generators, storage containers, warp drive, fold drive, fabricators, capacitors, shield generators, force fields, hover plates, gyros, solar panels (by area), drills, scanners and the comms array.
+- **Tiered:** thrusters, generators, storage containers, drills, harvesters, warp drive, fold drive, fabricators, capacitors, shield generators, force fields, hover plates, gyros, solar panels (by area), drills, scanners and the comms array.
 - **One tier, in styles** (owner, 12 Dec), picked like a construction block's shape: landing gear and docking pads, and seats and benches (1×1×1).
 - **Weapons are shaped per weapon** (owner, 12 Dec: "They're shaped per weapon. They aren't like the other components"): no tiers and no ladder; a stronger weapon is a different weapon.
-- **Fixed, with no tiers:** the core, command chairs, cryopods, the healing booth, refrigeration, the harvester module, the teleporter, spotlights, doors, grav lifts, ladders and lights.
+- **Fixed, with no tiers:** the core, command chairs, cryopods, the healing booth, refrigeration, the teleporter, spotlights, doors, grav lifts, ladders and lights.
 - **Grav lifts** (owner, 12 Nov): a 2×2 shaft you step into to float up or down between decks, stacked as tall as you need. It costs almost nothing to run but needs power, so when the power fails it stops and anyone riding it drops.
 - **Names go by tier** (owner, 12 Nov): "Thruster T1", "Thruster T2" and so on. Model names are only for exotic or unique components found in the world.
 
