@@ -243,3 +243,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On Life Support that doesn't cover the full volume, three options drawn (12 Dec): "C, shared thin air"
 - On the core (12 Dec): "We need to remove the display from the Core blocks."
 - On thruster looks, in the designer's session (12 Dec): "The thruster nozzles are round and ribbed, like real life thrusters"
+- On the thruster's form, in the designer's session (12 Dec): "So the nozzle is at one end of the thruster, the rest if composed if a rectangular block"

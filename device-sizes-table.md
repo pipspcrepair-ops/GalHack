@@ -30,7 +30,7 @@ Fills the **(check)** marks in one-metre-grid.md's device table ("Starting point
 
 #### Thruster
 
-The owner's own ladder (12 Dec): the end face is always square (width × height), holding a round nozzle bell ribbed like a real engine's (owner, 12 Dec: "The thruster nozzles are round and ribbed, like real life thrusters"), and the jet lengthens faster than it widens, after Empyrion's jets but not its sizes. Output follows volume: thrust per cell rises 25% a tier, mass and draw per cell fall a tenth a tier, so one big thruster beats the same space of small ones on thrust per cell, per tonne and per unit of power. Empyrion: round thruster 1×2×1 (small grid 282 kg, 32 kW, 170 kN); jets 1×3×1, 2×5×2, 3×7×3, 3×13×3; large grid 1×2×1, 2×4×2, 3×6×3.
+The owner's own ladder (12 Dec): the end face is always square (width × height), holding a round nozzle bell ribbed like a real engine's at one end, the rest of the part a rectangular block (owner, 12 Dec: "So the nozzle is at one end of the thruster, the rest if composed if a rectangular block"; "The thruster nozzles are round and ribbed, like real life thrusters"), and the jet lengthens faster than it widens, after Empyrion's jets but not its sizes. Output follows volume: thrust per cell rises 25% a tier, mass and draw per cell fall a tenth a tier, so one big thruster beats the same space of small ones on thrust per cell, per tonne and per unit of power. Empyrion: round thruster 1×2×1 (small grid 282 kg, 32 kW, 170 kN); jets 1×3×1, 2×5×2, 3×7×3, 3×13×3; large grid 1×2×1, 2×4×2, 3×6×3.
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | kN thrust | Per cell | kN per t | Today |
 |---|---|---|---|---|---|---|---|---|
