@@ -104,14 +104,15 @@ public partial class Spaceflight : Node
     }
 
     /// <summary>The crossing height of the body you are near, on or over, m.</summary>
-    float Ceiling => Below.Physics.Zone.Ceiling;
+    float Ceiling => Below is { } s ? s.Physics.Zone.Ceiling : Here.Ceiling; // (a body with no ground: its own shell's)
 
-    /// <summary>The highest ground of the body you are near, on or over, m.</summary>
+    /// <summary>The highest ground of the body you are near, on or over, m (none for a body with no ground).</summary>
     public float Highest
     {
         get
         {
             SurfaceZone s = Below;
+            if (s == null) return 0f;
             if (_highest.TryGetValue(s, out float h)) return h;
             if (!s.Arrived) return 0f;
             return _highest[s] = s.Planet.Map.Elevation.Max();
@@ -361,7 +362,7 @@ public partial class Spaceflight : Node
         string steps = Enter(from, to, () => Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn)));
         GD.Print($"[crossing {(up ? "up" : "down")} into {to.Name}, ms in all by: {steps}]");
         if (up) g.Local.Progress.Discover("orbit", 60, "reached orbit");
-        else if (down && to != g.Surface) g.Local.Progress.Discover("moon", 120, "landed on the moon");
+        else if (down && to.Body is { Kind: PlanetSurface.Skies.OrbiterKind.Moon }) g.Local.Progress.Discover("moon", 120, "landed on the moon");
         N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
         Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Worlds.Ledger.Audit(Worlds.Holders(), totals)));
         Report();

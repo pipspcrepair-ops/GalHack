@@ -46,16 +46,30 @@ public partial class SliceMusic : Node
     /// <summary>The scene playing on the ground.</summary>
     public MusicScene GroundScene => _mix?.Ground ?? default;
 
+    /// <summary>The world whose music plays: in a game, the one the listener last stood on.</summary>
+    public MusicWorld Playing => _mix?.World;
+
+    /// <summary>The key of the world whose music plays (in a game).</summary>
+    WorldKey? _playing;
+
     /// <summary>The game's world is generated after this node exists, so a game's music starts when the listener has a world to read.</summary>
     bool WorldReady => Game == null || Game.Local is { Body.Zone.Planet: not null };
 
+    /// <summary>In a game, the listener's world's music once they stand on another world (with ground: in space the last one's plays on, under the sky's).</summary>
+    void Follow()
+    {
+        if (Game.Local.Body.Zone is not { Planet: not null } here || Game.Worlds.WorldKeyOf(here) == _playing) return;
+        _playing = Game.Worlds.WorldKeyOf(here);
+        _mix.World = MusicScenes.WorldOf(Game);
+    }
+
     void Start()
     {
-        World ??= MusicScenes.WorldOf(Game);
         MusicScene start = Game != null ? MusicScenes.Ground(Game) : Scene;
         _ground = new SceneDwell(start);
         _sky = new SceneDwell(new MusicScene(MusicPlace.HighOrbit));
         _mix = new DroneMix(World, Rate, Chunk) { Ground = start };
+        if (Game != null) Follow();
         _drone = new AudioStreamPlayer
         {
             Name = "Drones", Bus = "Music", VolumeDb = DroneDb,
@@ -121,6 +135,7 @@ public partial class SliceMusic : Node
             _mix.Ground = Scene;
             return;
         }
+        Follow();
         if (!Game.InSpace) _mix.Ground = _ground.Feed(MusicScenes.Ground(Game), ReadEvery);
         if (_mix.Space > 0f) _mix.Sky = _sky.Feed(MusicScenes.Sky(Game), ReadEvery);
     }

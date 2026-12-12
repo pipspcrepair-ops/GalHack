@@ -45,7 +45,7 @@ public sealed partial class MapLevels
     public MapLevels(Game.Game game) => _game = game;
 
     /// <summary>What the panel's picture depends on, so dragging and zooming redraw it at once.</summary>
-    public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.SleepersFaction.Charts.Marks.Count()}|{_game.SleepersFaction.Charts.WreckCount}|{_game.Local.Destination}|{Trail.Star}|{_game.Local.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.Surface.Sky.Days : 0.0):F3}";
+    public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.SleepersFaction.Charts.Marks.Count()}|{_game.SleepersFaction.Charts.WreckCount}|{_game.Local.Destination}|{Trail.Star}|{_game.Local.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.DaysIn(_game.Spaceflight.SystemHere) : 0.0):F3}";
 
     GalaxySky Stars => _game.Spaceflight.Stars;
 
@@ -201,10 +201,9 @@ public sealed partial class MapLevels
     /// <summary>The generator's terrain colours behind the local map: <paramref name="halfMetres"/> each way from you. False while it is still being charted.</summary>
     public bool Terrain(Gui g, Rect2 panel, float halfMetres, Vector2 pan = default)
     {
-        Paint();
-        if (_chart == null || !g.Drawing) return false;
+        if (!Paint() || _chart == null || !g.Drawing) return false;
         var (ux, uz) = You();
-        var planet = _game.Surface.Planet;
+        var planet = Shown.Planet;
         Tiles(g, panel, ux + pan.X, uz + pan.Y, 2.0 * halfMetres / panel.Size.X, planet.Width, planet.Height);
         return true;
     }
@@ -213,7 +212,7 @@ public sealed partial class MapLevels
     public Vector3 NearYou(double x, double z)
     {
         Vector3 me = _game.Survivor.WorldFeet;
-        var planet = _game.Surface.Planet;
+        var planet = Shown.Planet;
         var (ux, uz) = You();
         double dx = x - ux, dz = z - uz;
         if (dx > planet.Width / 2) dx -= planet.Width; else if (dx < -planet.Width / 2) dx += planet.Width;
@@ -234,15 +233,38 @@ public sealed partial class MapLevels
         charts.Mark(here, Planets.Gen.Mathx.WrapX(at.X, planet.Width), Planets.Gen.Mathx.Wrap(at.Z, planet.Height));
     }
 
-    (double x, double z) You()
+    /// <summary>
+    /// The world the map draws: the one the local sleeper is on; in space, the world whose orbit they are in (none round a body with
+    /// no ground: a giant, the star, a belt).
+    /// </summary>
+    public SurfaceZone Shown => _game.Local.Body.Zone is OrbitZone o ? o.Home.Surface : _game.Local.Body.Zone;
+
+    /// <summary>Where you are on the shown world's map: on its ground wrapped by its own size, in its orbit straight down onto its globe.</summary>
+    public (double x, double z) You()
     {
         Vector3 p = _game.Survivor.WorldFeet;
-        return _game.InOrbit ? _game.Orbit.Under(p) : (Planets.Gen.Mathx.WrapX(p.X, _game.Surface.Planet.Width), Planets.Gen.Mathx.Wrap(p.Z, _game.Surface.Planet.Height));
+        if (_game.Local.Body.Zone is OrbitZone o) return o.Under(p);
+        var planet = Shown.Planet;
+        return (Planets.Gen.Mathx.WrapX(p.X, planet.Width), Planets.Gen.Mathx.Wrap(p.Z, planet.Height));
     }
 
-    void Paint()
+    /// <summary>A level of the shown world with none to show (round a giant, the star or a belt).</summary>
+    void NoGround(Gui g, Rect2 panel, Rect2 side, string caption)
     {
-        var planet = _game.Surface.Planet;
+        if (g.Drawing) g.TextIn("NO GROUND", panel, C.Dim, 18, HorizontalAlignment.Center);
+        g.Caption(caption, side.Position, side.Size.X);
+    }
+
+    /// <summary>The key of the world the chart was painted for: another world shown is painted afresh, and its views start over.</summary>
+    WorldKey? _paintedFor;
+
+    /// <summary>The shown world's chart, painted once on a worker (and again for another world); false with no world shown.</summary>
+    bool Paint()
+    {
+        if (Shown is not { } shown) return false;
+        WorldKey key = _game.Worlds.WorldKeyOf(shown);
+        if (key != _paintedFor) (_paintedFor, _painting, _chart, View, _homed, _orbitX) = (key, null, null, null, false, double.NaN);
+        var planet = shown.Planet;
         _painting ??= Task.Run(() =>
         {
             ColorMap colors = ColorMap.Build(planet.Map, ArchetypeLook.For(planet.Spec), 2048);
@@ -252,13 +274,14 @@ public sealed partial class MapLevels
             return Image.CreateFromData(colors.Width, colors.Height, false, Image.Format.Rgb8, rgb);
         });
         if (_chart == null && _painting.IsCompletedSuccessfully) _chart = ImageTexture.CreateFromImage(_painting.Result);
+        return true;
     }
 
     void World(Gui g, Rect2 panel, Rect2 side)
     {
-        var planet = _game.Surface.Planet;
-        WorldKey shownWorld = _game.Worlds.WorldKeyOf(_game.Surface); // the world map's world: its chart's marks only
-        Paint();
+        if (!Paint()) { NoGround(g, panel, side, "WORLD MAP"); return; }
+        var planet = Shown.Planet;
+        WorldKey shownWorld = _paintedFor.Value; // the world map's world: its chart's marks only
         if (View == null)
         {
             // Poles at the top and bottom, the equator across the middle; east-west on you.
@@ -325,7 +348,7 @@ public sealed partial class MapLevels
             Charts charts = _game.SleepersFaction.Charts;
             foreach (ChartMark m in charts.On(shownWorld))
                 Mark(m.X, m.Z, m.Kind == "deposit" ? m.Label.ToUpperInvariant() : m.Label.ToUpperInvariant(), m.Kind switch { "mark" => C.Danger, "deposit" => C.Holo, _ => C.Accent2 }, m.Kind == "mark" ? 6f : 4f, m.Kind switch { "place" => 2, "mark" => 3, _ => 4 });
-            foreach (Vessel v in _game.Surface.Vessels)
+            foreach (Vessel v in Shown.Vessels)
             {
                 bool bunker = v == _game.Bunker?.Ruin; // (marked at its way out)
                 Vector3 p = bunker ? _game.Start : v.Body.Position.ToGodot();
@@ -399,7 +422,7 @@ public sealed partial class MapLevels
         bool yours = Trail.AtYourStar;
         string star = Catalogue != null && Trail.Star >= 0 ? Catalogue.Name(Trail.Star) : "Star";
         PlanetSurface.Skies.StarSystem sysModel = Trail.AtYourStar ? _game.Spaceflight.SystemHere : Profile.System(Trail.Star);
-        List<SystemEntry> bodies = Charts.Bodies(sysModel, _game.Spaceflight.Below.Sky.Days, star);
+        List<SystemEntry> bodies = Charts.Bodies(sysModel, _game.DaysIn(sysModel), star);
         Vector2 c = panel.GetCenter() + _sysPan;
         float unit = panel.Size.Y * 0.49f * _sysZoom;
         var places = new Dictionary<string, Vector2> { ["star"] = c };
@@ -570,8 +593,8 @@ public sealed partial class MapLevels
     /// </summary>
     void HighOrbit(Gui g, Rect2 panel, Rect2 side)
     {
-        var planet = _game.Surface.Planet;
-        Paint();
+        if (!Paint()) { NoGround(g, panel, side, "HIGH ORBIT"); return; }
+        var planet = Shown.Planet;
         var (ux, uz) = You();
         if (double.IsNaN(_orbitX)) (_orbitX, _orbitZ) = (ux, uz);
         if (!g.Drawing)
@@ -590,7 +613,7 @@ public sealed partial class MapLevels
         Vector2 c = panel.GetCenter() + _orbitPan;
         var map = new GlobeMap(planet.Width, planet.Height, R);
         PlanetSurface.Skies.StarSystem model = planet.StarSystem;
-        double days = _game.Surface.Sky.Days;
+        double days = Shown.Days;
         PlanetSurface.Skies.StarSystem.Orientation turned = model.Orient(days);
         N.Vector3 G(PlanetSurface.Skies.D3 d) => new((float)d.X, (float)d.Y, (float)d.Z);
         // Toward the star from the world's centre, and each thing round the world, in the globe's frame.

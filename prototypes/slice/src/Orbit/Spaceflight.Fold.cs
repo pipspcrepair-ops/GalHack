@@ -271,7 +271,7 @@ public partial class Spaceflight
         foreach (string w in new[] { "weather_wind", "weather_ground", "weather_flash" }) RenderingServer.GlobalShaderParameterSet(w, Vector4.Zero);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var took = new System.Text.StringBuilder();
-        foreach (SurfaceZone z in HomeZones())
+        foreach (SurfaceZone z in Worlds.Home.Zones)
         {
             if (z is OrbitZone o)
             {
@@ -288,18 +288,6 @@ public partial class Spaceflight
             watch.Restart();
         }
         GD.Print($"[fold: parked {took}]");
-    }
-
-    /// <summary>The start system's zones: its world's surface, and every orbit made in it with the surfaces in them.</summary>
-    IEnumerable<SurfaceZone> HomeZones()
-    {
-        yield return Game.Surface;
-        foreach (OrbitZone o in Worlds.Orbits)
-        {
-            yield return o;
-            foreach (Celestial c in o.Bodies)
-                if (c.Surface != null && c.Surface != Game.Surface) yield return c.Surface;
-        }
     }
 
     /// <summary>

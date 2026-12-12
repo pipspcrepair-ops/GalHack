@@ -445,29 +445,41 @@ public sealed partial class BuildTool
     }
 
     /// <summary>
+    /// Where a core in hand would seat in the wreck under the crosshair (a wreck with no core, a step past E's reach): the cell
+    /// outside the face the look meets, and that point; null with no such wreck there. The claim's one pick (tests print it).
+    /// </summary>
+    public Int3? ClaimCell(out Vessel wreck, out Vector3 at)
+    {
+        (wreck, at) = (null, default);
+        if (!Zone.Look(_survivor, Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel is not { } w || w.Structure.Core != null)
+            return null;
+        (wreck, at) = (w, look.Point);
+        N.Vector3 n = MathX.Unrotate(w.Body.Rotation, look.Normal.ToNumerics());
+        N.Vector3 a = N.Vector3.Abs(n);
+        Int3 face = a.X >= a.Y && a.X >= a.Z ? new Int3(Math.Sign(n.X), 0, 0) : a.Y >= a.Z ? new Int3(0, Math.Sign(n.Y), 0) : new Int3(0, 0, Math.Sign(n.Z));
+        return look.Cell + face;
+    }
+
+    /// <summary>
     /// A core in hand aimed at a wreck with no core (a crashed hulk, a derelict adrift, a severed section), a step past E's reach: set
     /// into it, it claims it (design: "Any wreck with no core ... can be claimed by placing a core in it"): any wreck takes the core,
     /// in any world. The one way a wreck is claimed. True while a wreck is under the crosshair.
     /// </summary>
     bool ClaimAim(NewThing what, string itemId, int slotIndex, bool place)
     {
-        if (!Zone.Look(_survivor, Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel is not { } wreck || wreck.Structure.Core != null)
-            return false;
+        if (ClaimCell(out Vessel wreck, out Vector3 at) is not Int3 cell) return false;
         Hide();
         Verdict = $"[LMB] CLAIM · {wreck.Name}";
         if (!place) return true;
         if (!Creative && !TakeHand(itemId, slotIndex)) return true;
-        N.Vector3 n = MathX.Unrotate(wreck.Body.Rotation, look.Normal.ToNumerics());
-        N.Vector3 a = N.Vector3.Abs(n);
-        Int3 face = a.X >= a.Y && a.X >= a.Z ? new Int3(Math.Sign(n.X), 0, 0) : a.Y >= a.Z ? new Int3(0, Math.Sign(n.Y), 0) : new Int3(0, 0, Math.Sign(n.Z));
-        string why = wreck.ClaimWith(new Int3(look.Cell.X + face.X, look.Cell.Y + face.Y, look.Cell.Z + face.Z));
+        string why = wreck.ClaimWith(cell);
         if (why != null)
         {
             if (!Creative) { if (FromStructure) _pack.HandSource.Add(itemId, 1); else _pack.Add(itemId, 1); }
             Said?.Invoke(why, Tones.Caution);
             return true;
         }
-        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, look.Point, 0.7f, -2f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at, 0.7f, -2f);
         Claimed?.Invoke(wreck);
         Started?.Invoke(wreck);
         return true;

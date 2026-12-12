@@ -414,7 +414,6 @@ public partial class Game : Node3D
         WireProgress();
 
         SetUpHusks();
-        SetUpAftermath();
         Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
         Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
@@ -435,10 +434,11 @@ public partial class Game : Node3D
         Paperdoll.Attach(this);
         Audio = new SliceAudio { Name = "Audio", Game = this };
         AddChild(Audio);
-        Howl = new WindHowl { Name = "Howl", Zone = Zone, Eye = () => Local.Body.WorldEye(), Quiet = () => Spaceflight.AirGone > 0.5f };
-        Zone.AddChild(Howl);
-        Exposure = new AmbientExposure { Name = "Exposure", Zone = Zone, Eye = () => Local.Body.WorldEye() };
-        Zone.AddChild(Exposure);
+        // The view's sound (rule 12), outside every world, so heard in whichever is drawn: of the world the local sleeper is in, read each survey.
+        Howl = new WindHowl { Name = "Howl", World = () => Local.Body.Zone, Eye = () => Local.Body.WorldEye(), Quiet = () => Spaceflight.AirGone > 0.5f };
+        Audio.AddChild(Howl);
+        Exposure = new AmbientExposure { Name = "Exposure", World = () => Local.Body.Zone, Eye = () => Local.Body.WorldEye() };
+        Audio.AddChild(Exposure);
         // The sleeper seen from outside (third person and screenshots); the first-person camera leaves it out.
         Figure = CharacterModel.Build();
         // Placed every drawn frame from the same interpolated transforms the eye and the vehicle draw

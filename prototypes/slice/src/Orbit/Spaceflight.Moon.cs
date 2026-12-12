@@ -28,8 +28,11 @@ public partial class Spaceflight
     public Celestial Here => Orbit == null ? null : _here ??= Orbit.Home;
     Celestial _here;
 
-    /// <summary>The surface of the body you are near, on or over: the orbit world's, or the moon's.</summary>
-    public SurfaceZone Below => Here?.Surface ?? Game.Surface;
+    /// <summary>
+    /// The surface of the body you are near, on or over: on the ground the local sleeper's own, in space the surface of the body whose
+    /// reach they are in (the orbit world's, or a moon's); none round a body with no ground (a giant, the star, a belt).
+    /// </summary>
+    public SurfaceZone Below => Game.Local.Body.Zone is OrbitZone ? Here.Surface : Game.Local.Body.Zone;
 
     /// <summary>The orbit world's nearest moon's surface zone (parked till you land there), or null.</summary>
     public SurfaceZone MoonSurface => Orbit?.Moon?.Surface;

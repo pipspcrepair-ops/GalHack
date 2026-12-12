@@ -8,7 +8,10 @@ namespace Slice.Game;
 /// <summary>The game across zones: the planet's surface and its orbit, one of them the zone you are in.</summary>
 public partial class Game
 {
-    /// <summary>The planet's surface zone. It stays in memory, as you left it, while you are in orbit.</summary>
+    /// <summary>
+    /// The start world: the world manager's (its first world) and the tests' to read, nobody else's (ARCHITECTURE.md 10: a system
+    /// reads the world of the thing it acts for).
+    /// </summary>
     public SurfaceZone Surface { get; private set; }
 
     /// <summary>The orbit round the planet, once a climb out has started it; it stays in memory while you are below.</summary>
@@ -70,6 +73,7 @@ public partial class Game
     internal void Draw(SurfaceZone zone)
     {
         if (zone == Drawn) return;
+        if (Drawn != null) Drawn.Sfx.SetLevels(0f, 0f); // the world left is no longer heard: its weather's loops stop (one still running would play on)
         Viewport view = GetViewport();
         if (!view.HasMeta(ViewsOwn)) view.SetMeta(ViewsOwn, view.World3D);
         view.World3D = _drawing = OwnWorld.Of(zone).FindWorld3D();

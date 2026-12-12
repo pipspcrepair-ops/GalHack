@@ -394,6 +394,7 @@ public partial class FoldTest : Node
         foreach (int x in OffWorld.Gathers(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.RaiderFires(_game, _drive, _rng, _game.Survivor.WorldFeet - _ship.Body.Position.ToGodot(), on)) yield return x;
         foreach (int x in OffWorld.Builds(_game, _drive, on)) yield return x;
+        foreach (int x in OffWorld.ViewReadsHere(_game, _drive, on)) yield return x;
         foreach (int x in _pilot.Board(_ship)) yield return x;
         Check(_game.Survivor.Seated == _ship, $"{on}: back in the ship's seat");
     }

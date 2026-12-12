@@ -47,7 +47,7 @@ public sealed class Lootable
     public Creature Creature;
     /// <summary>A body's: true once the body is no more (eaten, cleared away, blown apart, gathered).</summary>
     public Func<bool> Gone;
-    /// <summary>The colour of the bag what's left on a body ends up in.</summary>
+    /// <summary>A bag's colour, as it is drawn; a body's, that of the bag what's left of it ends up in.</summary>
     public Color Colour = Lootables.HideColour;
     public Node3D Node;
     public bool IsEmpty => Storage.IsEmpty;
@@ -89,9 +89,15 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>A bag came to rest.</summary>
     public event Action<Lootable> Landed;
 
-    /// <summary>A bag's slots across and down, and the colour of the sleeper's own (set by the game).</summary>
-    public int[] BagSize = { 8, 8 };
-    public Color YourColour = new("a8481a");
+    /// <summary>A bag's slots across and down: its world's rules' (set as the world makes it).</summary>
+    public int[] BagSize { get; init; }
+
+    /// <summary>The colour of a sleeper's own bag: the sleepers' clothes (every sleeper wears the one figure).</summary>
+    public static Color YourColour => BagColour(Slice.Player.CharacterModel.Sleeper.Figure);
+
+    /// <summary>The colour of someone's bag: their clothes' colour, gone toward their leather.</summary>
+    public static Color BagColour(Figure f) => f.Cloth.Lerp(f.Leather, 0.35f);
+
     /// <summary>A bag of hide: what's left of an animal once its body is gone.</summary>
     public static readonly Color HideColour = new("7f5539");
 
@@ -157,6 +163,7 @@ public partial class Lootables : Node3D, ILookTargets
     {
         Lootable bag = Create(LootKind.Bag, name, at, BagSize[0], BagSize[1], claim, items);
         bag.Owner = owner;
+        bag.Colour = colour;
         bag.Radius = BagRadius;
         bag.Node.GlobalBasis = new Basis(Vector3.Up, bag.Id * 2.4f); // (each lies its own way round)
         BagLook(bag.Node, colour);
