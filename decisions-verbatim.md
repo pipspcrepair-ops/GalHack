@@ -253,3 +253,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On seals, in the designer's session (12 Dec): "It's important that we identify which components form a seal, and which one's don't"
 - On device detail, in the designer's session (12 Dec): "You didn't mention the fabricators", then on the fabricator arm drawn outside its face: "No man, no extraneous details outside the defined block, it's shit design to do that"
 - Then, on the same rule (12 Dec): "If you want details like that, have them contained in the defined block area"
+- On in-world screens, in the designer's session (12 Dec): "This extends to the core, the core had a retarded fucking screen that hovered above the block."; "it's really shit when you are trying to build around these things"
