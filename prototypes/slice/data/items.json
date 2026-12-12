@@ -3,7 +3,8 @@
 //
 //   items          things the slice's loop needs that the catalogue doesn't have yet: the survival
 //                  tool, the suit fabricator's bare minimum (the Big Core and the Small Core are the
-//                  core block's own items in shared/Items) and what creatures leave behind
+//                  core block's own items in shared/Items), what creatures leave behind and the wood
+//                  a vessel's harvester takes off trees
 //   recipes        how they are made. Tier -1 is the suit fabricator, below the survival
 //                  constructor: it works from raw finds only, since it can't refine
 //   replaceRecipes recipes the slice makes differently: the placeable survival constructor comes
@@ -39,6 +40,8 @@
       "where": "Creatures", "uses": "Polymer substitute (later)" },
     { "id": "rare-tissue", "name": "Rare tissue", "short": "TISSUE", "category": "raw", "rarity": "uncommon", "source": "harvest", "mass": 0.2, "volume": 0.2, "stack": 50,
       "where": "Some creatures", "uses": "Research (later); grown weapons" },
+    { "id": "wood", "name": "Wood", "short": "WOOD", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.6, "volume": 1, "stack": 50, "organic": true,
+      "where": "Trees", "uses": "Biofuel (later)" },
 
     // ---- Weapons: the first twelve (docs/weapon-ideas.md section 8). Each is a row in
     // shared/Arms/data/weapons.json; here are its item, its tech-tree node (level from Empyrion's nearest hand weapon where it has one,

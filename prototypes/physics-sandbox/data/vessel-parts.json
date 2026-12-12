@@ -6,6 +6,10 @@
 //   lift        hover lift, kN; the figures' lift index x 0.2
 //   rideHeight  hover ride height, m (an estimate: 1.5 m a cell across)
 //   legLength   landing leg reach, m (today's gear behaviour, until pads become attachment points)
+// The working parts (drill, mining lasers, harvesters) follow Empyrion's drill attachment, one of its blocks a 1 m block: the
+// drill T1's 36 cells weigh its 650 kg x 8 (5.2 t), and every other part that density per cell, x0.9 a tier above T1 (the
+// owner's sizes table); each draws while it runs (power.json), the drill T1 Empyrion's 250 W on generators' 0.004 MW a W
+// (1 MW), x2.5 a tier (owner, 7 Dec: "each tier 2.5x hungrier"); a harvester T1 0.4 MW, x2.5 a tier
 {
   "schema": "galhack.components",
   "version": 1,
@@ -38,22 +42,22 @@
       "id": "gear-long", "name": "Long landing gear", "function": "gear", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.48, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "size": [2, 1, 4], "was": ["pad-t3"], "group": "gear", "power": -0.0005, "legLength": 4.0
     },
     {
-      "id": "drill-t1", "name": "Drill T1", "function": "drill", "front": "-z", "hp": 11376, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 40.32, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 3, 4]
+      "id": "drill-t1", "name": "Drill T1", "function": "drill", "front": "-z", "hp": 11376, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.2, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 3, 4], "power": -1.0
     },
     {
-      "id": "mining-laser-t2", "name": "Mining Laser T2", "function": "mining-laser", "front": "-z", "hp": 5056, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 16.128, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [2, 2, 4]
+      "id": "mining-laser-t2", "name": "Mining Laser T2", "function": "mining-laser", "front": "-z", "hp": 5056, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.08, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [2, 2, 4], "power": -2.5
     },
     {
-      "id": "mining-laser-t3", "name": "Mining Laser T3", "function": "mining-laser", "front": "-z", "hp": 14220, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 40.824, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 3, 5]
+      "id": "mining-laser-t3", "name": "Mining Laser T3", "function": "mining-laser", "front": "-z", "hp": 14220, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.265, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 3, 5], "power": -6.25
     },
     {
-      "id": "harvester-t1", "name": "Harvester T1", "function": "harvester", "front": "-z", "hp": 948, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 3.36, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 1, 1]
+      "id": "harvester-t1", "name": "Harvester T1", "function": "harvester", "front": "-z", "hp": 948, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.433, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 1, 1], "power": -0.4
     },
     {
-      "id": "harvester-t2", "name": "Harvester T2", "function": "harvester", "front": "-z", "hp": 6320, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 20.16, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [5, 2, 2]
+      "id": "harvester-t2", "name": "Harvester T2", "function": "harvester", "front": "-z", "hp": 6320, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.6, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [5, 2, 2], "power": -1.0
     },
     {
-      "id": "harvester-t3", "name": "Harvester T3", "function": "harvester", "front": "-z", "hp": 19908, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 57.1536, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [7, 3, 3]
+      "id": "harvester-t3", "name": "Harvester T3", "function": "harvester", "front": "-z", "hp": 19908, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 7.371, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [7, 3, 3], "power": -2.5
     }
   ]
 }

@@ -16,7 +16,8 @@
 //               direction), turning (the gyros' share of their turn), hovering (plates holding the
 //               craft up), lit (a light or spotlight switched on), working (a constructor with a run under way),
 //               seated (a chair someone sits in), on (whenever the structure has power), firing (a gun
-//               for a cadence after each shot; its ammo comes from core storage), up and recharging (a
+//               for a cadence after each shot, its ammo from core storage; a drill, mining laser or
+//               harvester while the chair bar's trigger runs it, and a pulse after), up and recharging (a
 //               shield holding, or filling), engaged (a drive spooling). Idle and tracking are turrets',
 //               which have no aim of their own in the slice yet. A function not listed draws nothing:
 //               cores, containers, doors, pads, ladders.
@@ -52,7 +53,10 @@
     "weapon": { "idle": 0, "firing": 1 },
     "shield": { "up": 0.1, "recharging": 1 },
     "warp-drive": { "engaged": 1 },
-    "fold-drive": { "engaged": 1 }
+    "fold-drive": { "engaged": 1 },
+    "drill": { "firing": 1 },
+    "mining-laser": { "firing": 1 },
+    "harvester": { "firing": 1 }
   },
   "drives": {
     "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 6, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },

@@ -54,8 +54,11 @@ public sealed class Part
     /// <summary>Drawn (and solid) only while its block is switched on, or only while it is off: a turret's barrels run out or parked.</summary>
     public bool OnOnly, OffOnly;
 
-    /// <summary>Is it there on this block, as the block stands (a door open, a device switched off)?</summary>
-    public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off);
+    /// <summary>Drawn only in its block's main mode, or only in its other mode (a mining laser's mode lights).</summary>
+    public bool MainOnly, AltOnly;
+
+    /// <summary>Is it there on this block, as the block stands (a door open, a device switched off, in its other mode)?</summary>
+    public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt);
 
     /// <summary>How its faces depart from the style's look (colour, pattern, a screen's symbol, a pulse), or null.</summary>
     public PartFinish Finish;

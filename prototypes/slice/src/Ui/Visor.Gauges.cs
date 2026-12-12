@@ -13,7 +13,7 @@ namespace Slice.Ui;
 public readonly record struct Gauge(string Label, string Value, double? Share, Color Tone, bool Warned, bool Harmed);
 
 /// <summary>The icons of the visor's icon rows and the structure's toolbar, each drawn by code.</summary>
-public enum HudIcon { HelmetShut, HelmetOpen, Vacuum, Core, Power, Gravity, Atmosphere, ThrustersPassive, ThrustersActive, Spotlight, Gun, Turret, Scanner, Shield, Fabricator }
+public enum HudIcon { HelmetShut, HelmetOpen, Vacuum, Core, Power, Gravity, Atmosphere, ThrustersPassive, ThrustersActive, Spotlight, Gun, Turret, Scanner, Shield, Fabricator, Drill, Laser, Harvester }
 
 /// <summary>An icon in a row: lit (on) or dim, in its tone.</summary>
 public readonly record struct IconState(HudIcon Icon, bool On, Color Tone);
@@ -309,6 +309,32 @@ public partial class Visor
                     Line(MathF.Cos(a) * 7, MathF.Sin(a) * 7, MathF.Cos(a) * 11, MathF.Sin(a) * 11);
                 }
                 _hud.DrawCircle(P(0, 0), 2 * u, ink);
+                break;
+            case HudIcon.Drill:
+                // A housing and its tapering bit, flutes across it.
+                _hud.DrawRect(new Rect2(P(-12, -5), new Vector2(8, 10) * u), ink);
+                Line(-4, -5, 12, 0);
+                Line(-4, 5, 12, 0);
+                Line(0, -4, 2, 4);
+                Line(5, -2, 6, 2);
+                break;
+            case HudIcon.Laser:
+                // A barrel and the beam from its lens.
+                _hud.DrawRect(new Rect2(P(-12, -4), new Vector2(11, 8) * u), ink);
+                Line(-1, -2, 3, -2);
+                Line(-1, 2, 3, 2);
+                Line(3, -2, 3, 2);
+                _hud.DrawLine(P(4, 0), P(13, 0), ink, 2 * w);
+                break;
+            case HudIcon.Harvester:
+                // A bladed drum on its arm.
+                Ring(2, 2, 6);
+                for (int k = 0; k < 6; k++)
+                {
+                    float a = k * Mathf.Tau / 6f;
+                    Line(2 + MathF.Cos(a) * 6, 2 + MathF.Sin(a) * 6, 2 + MathF.Cos(a + 0.6f) * 10, 2 + MathF.Sin(a + 0.6f) * 10);
+                }
+                Line(-12, -9, 2, 2);
                 break;
         }
     }

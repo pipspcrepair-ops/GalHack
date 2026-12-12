@@ -39,6 +39,7 @@ public sealed partial class Vessel
         Power.Sun = SunOnPanels();
         Power.ShieldsOn = SystemOn(StructureBar.Shields);
         Bar.Cool(dt);
+        Structure.TickSpools((float)dt); // its parts' spin, on the sim's tick (the mesh only turns them by their clocks)
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
         if (Flight != null) Flight.Power = Powered ? (float)Power.Supply : 0f;
         bool gravity = Structure.GravityOn && Powered;

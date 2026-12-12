@@ -30,7 +30,9 @@ public sealed record BarSlot(string Key, BarKind Kind, BlockType Type)
 /// functions, one slot for the kind or one per block type. Equipment fills from the left end and core systems from the
 /// right; the pilot's arrangement (<see cref="Structure.Bar"/>) wins and travels with the structure and its blueprint.
 /// A toggle switches its blocks' lamps, the core's gravity or one of the structure's systems (<see cref="Vessel.SystemOn"/>);
-/// a gun slot is picked for the trigger, and its guns fire along their blocks' facing with core storage's ammo.
+/// a gun slot is picked for the trigger, and its guns fire along their blocks' facing with core storage's ammo; a working part's
+/// slot (drills, mining lasers, harvesters) is picked the same, its key stepping through its modes, and the trigger held runs
+/// every block of it (<see cref="StructureWork"/>), spinning it up, and let go spins it down.
 /// </summary>
 public sealed class StructureBar
 {
@@ -41,9 +43,12 @@ public sealed class StructureBar
 
     readonly Vessel _v;
     List<BarSlot> _functions;
-    readonly List<(Int3 At, BarSlot Slot)> _guns = new();
+    /// <summary>Every block a picked slot would run: its guns and working parts.</summary>
+    readonly List<(Int3 At, BarSlot Slot)> _picks = new();
+    readonly List<(Int3 At, BlockType Type)> _running = new();
+    StructureWork _work;
     readonly Dictionary<Int3, Gun> _loaded = new();
-    /// <summary>Each gun block's seconds of firing left: a cadence after each shot, while it draws its power.</summary>
+    /// <summary>Each gun block's seconds of firing left (a cadence after each shot), or working part's (a pulse after the trigger), while it draws its power.</summary>
     readonly Dictionary<Int3, double> _firing = new();
     /// <summary>The switched kinds with any of their blocks on (a block switched changes the structure, so this follows).</summary>
     readonly HashSet<string> _lit = new(StringComparer.Ordinal);
@@ -91,17 +96,17 @@ public sealed class StructureBar
                 if (k.PerType) _functions.AddRange(brought.Select(t => new BarSlot($"{k.Id}.{t.Id}", k, t)));
                 else _functions.Add(new BarSlot(k.Id, k, null));
             }
-            _guns.Clear();
+            _picks.Clear();
             _lit.Clear();
             foreach (var (at, b) in s.Blocks())
             {
                 BlockType t = s.TypeOf(b);
-                if (_functions.FirstOrDefault(f => f.Act == BarAct.Select && f.Type == t) is BarSlot gun) _guns.Add((at, gun));
+                if (_functions.FirstOrDefault(f => f.Act == BarAct.Select && (f.Type == t || f.Type == null && Brings(f.Kind, t))) is BarSlot pick) _picks.Add((at, pick));
                 if (t.Switches && !b.Off)
                     foreach (BarKind k in Kinds)
                         if (Brings(k, t)) _lit.Add(k.Id);
             }
-            foreach (Int3 gone in _loaded.Keys.Where(c => !_guns.Any(g => g.At == c)).ToList()) _loaded.Remove(gone);
+            foreach (Int3 gone in _loaded.Keys.Where(c => !_picks.Any(g => g.At == c)).ToList()) _loaded.Remove(gone);
             Picked.RemoveWhere(k => _functions.All(f => f.Key != k));
             return _functions;
         }
@@ -149,14 +154,18 @@ public sealed class StructureBar
     /// <summary>A kind whose blocks have switches of their own (spotlights, turrets): its state is their Off flags.</summary>
     bool Switched(BarKind k) => _v.Structure.Catalogue.Types.Any(t => t != null && t.Switches && Brings(k, t));
 
-    /// <summary>A slot's number pressed: a toggle switches, a gun is picked or let go, a scanner scans.</summary>
+    /// <summary>A slot's number pressed: a toggle switches, a gun is picked or let go, a working part steps through its modes and back to let go, a scanner scans.</summary>
     public void Press(Game.Game game, int slot)
     {
         if (slot < 0 || slot >= Slots || Arranged()[slot] is not BarSlot f) return;
         switch (f.Act)
         {
+            case BarAct.Select when f.Kind.Modes.Count > 1 && Picked.Contains(f.Key) && Mode(f) == f.Kind.Modes[0]:
+                SetMode(f, true);
+                return;
             case BarAct.Select:
                 if (!Picked.Remove(f.Key)) Picked.Add(f.Key);
+                if (f.Kind.Modes.Count > 1) SetMode(f, false);
                 return;
             case BarAct.Run:
                 if (Powered(f.Kind)) game.Scan(_v); // the structure's scanners' scan, at their range
@@ -167,6 +176,24 @@ public sealed class StructureBar
         else if (Switched(f.Kind)) _v.SwitchBlocks(t => Brings(f.Kind, t), on);
         else _v.SetSystem(f.Kind.Id, on);
     }
+
+    /// <summary>A slot's mode, as its blocks stand (their main mode or their other), or null for a slot of one.</summary>
+    public string Mode(BarSlot f)
+    {
+        if (f.Kind.Modes.Count == 0) return null;
+        _ = Functions;
+        bool alt = _picks.Any(p => p.Slot == f && _v.Structure.TryGet(p.At, out Block b) && b.Alt);
+        return f.Kind.Modes[alt && f.Kind.Modes.Count > 1 ? 1 : 0];
+    }
+
+    /// <summary>Puts every block of a slot in its other mode, or back in its main one: only their looks change (their mode lights).</summary>
+    void SetMode(BarSlot f, bool alt) => _v.FlagBlocks(t => Brings(f.Kind, t) && (f.Type == null || f.Type == t), BlockFlags.Alt, alt, t => t.Collide != Collide.Parts);
+
+    /// <summary>Is it a gun slot (its value is its rounds)?</summary>
+    public bool Armed(BarSlot f) => f.Type != null && _v.Zone.Data.Mounts.OfItem(f.Type.Id) is WeaponDef;
+
+    /// <summary>The vessel's working parts at work, and what they have done.</summary>
+    public StructureWork Work => _work ??= new StructureWork(_v);
 
     /// <summary>Whether a kind of the bar's devices may work now: the structure has power to give (each draws its share of it as it works).</summary>
     public bool Powered(BarKind kind) => _v.Powered;
@@ -179,7 +206,11 @@ public sealed class StructureBar
     {
         if (_firing.Count == 0) return;
         foreach (Int3 at in _firing.Keys.ToList())
-            if ((_firing[at] -= dt) <= 0) _firing.Remove(at);
+            if ((_firing[at] -= dt) <= 0)
+            {
+                _firing.Remove(at);
+                _v.Structure.SpinInput(at, false); // a working part let go spins down
+            }
     }
 
     // ---- Guns -----------------------------------------------------------------------------------
@@ -202,25 +233,36 @@ public sealed class StructureBar
     /// <summary>Rounds a gun slot has to fire: in its guns' magazines and in core storage.</summary>
     public int Rounds(BarSlot f)
     {
-        if (f.Act != BarAct.Select || _v.Zone.Data.Mounts.OfItem(f.Type.Id) is not WeaponDef def) return 0;
-        int loaded = _guns.Where(g => g.Slot == f && _loaded.ContainsKey(g.At)).Sum(g => _loaded[g.At].Loaded);
+        if (f.Act != BarAct.Select || f.Type == null || _v.Zone.Data.Mounts.OfItem(f.Type.Id) is not WeaponDef def) return 0;
+        int loaded = _picks.Where(g => g.Slot == f && _loaded.ContainsKey(g.At)).Sum(g => _loaded[g.At].Loaded);
         var items = _v.Zone.Data.Items;
         return loaded + _v.Storage.Count(def.Ammo) * (items.TryGet(def.Ammo, out var ammo) && ammo.Rounds > 0 ? ammo.Rounds : 1);
     }
 
     /// <summary>
     /// One tick of the pilot's trigger: every gun of a picked slot fires along its block's facing from its muzzle, carried
-    /// at the structure's own velocity, through shared/Arms' shots (theirs); the others only finish their reloads.
+    /// at the structure's own velocity, through shared/Arms' shots (theirs); the others only finish their reloads. Held, every
+    /// working part of a picked slot runs (its spin input held, its draw on, a pulse past the trigger).
     /// </summary>
     public void Fire(Slice.Player.Sleeper pilot, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed)
     {
         _ = Functions;
-        if (_guns.Count == 0) return;
+        if (_picks.Count == 0) return;
         Structure s = _v.Structure;
-        foreach (var (at, f) in _guns)
+        _running.Clear();
+        foreach (var (at, f) in _picks)
         {
-            if (_v.Zone.Data.Mounts.OfItem(f.Type.Id) is not WeaponDef def || !s.TryGet(at, out Block b)) continue;
+            if (!s.TryGet(at, out Block b)) continue;
+            BlockType t = s.TypeOf(b);
             bool on = Picked.Contains(f.Key) && Powered(f.Kind);
+            if (_v.Zone.Data.Mounts.OfItem(t.Id) is not WeaponDef def)
+            {
+                if (!on || !held || !_v.Zone.Data.Rules.Working.ContainsKey(t.Id)) continue;
+                _firing[at] = _v.Zone.Data.Rules.Tool.DigInterval;
+                s.SpinInput(at, true);
+                _running.Add((at, t));
+                continue;
+            }
             Gun gun = GunAt(at, def);
             if (on && pressed && gun.Loaded == 0 && !gun.Reloading) gun.LoadNow(); // a gun aboard is kept loaded: it fires at once
             int shots = gun.Tick(dt, on && held, on && pressed, out _);
@@ -231,6 +273,7 @@ public sealed class StructureBar
             Vector3 from = _v.ToWorld(muzzle), dir = (from - _v.ToWorld(back)).Normalized();
             for (int k = 0; k < shots; k++) arms.FireMounted(def, from, dir, _v.Body.Velocity.ToGodot(), _v, pilot);
         }
+        if (_running.Count > 0 || _work != null) Work.Tick(pilot, arms, dt, _running);
     }
 
     /// <summary>The muzzle of every gun on it, world (tests: where its shots leave from).</summary>
@@ -238,7 +281,7 @@ public sealed class StructureBar
     {
         _ = Functions;
         Structure s = _v.Structure;
-        foreach (var (at, _) in _guns)
-            if (s.TryGet(at, out Block b)) yield return _v.ToWorld(s.PointOf(at, b, new N.Vector3(0f, 0f, -0.6f)) * s.Grid.CellSize);
+        foreach (var (at, f) in _picks)
+            if (Armed(f) && s.TryGet(at, out Block b)) yield return _v.ToWorld(s.PointOf(at, b, new N.Vector3(0f, 0f, -0.6f)) * s.Grid.CellSize);
     }
 }

@@ -98,24 +98,30 @@ public sealed partial class Vessel
     }
 
     /// <summary>Switches every block of a kind with a switch of its own (lamps, turrets) on or off: its Off flag, which its glow, its light, its parts and its draw follow.</summary>
-    public void SwitchBlocks(Func<BlockType, bool> which, bool on)
+    public void SwitchBlocks(Func<BlockType, bool> which, bool on) => FlagBlocks(t => t.Switches && which(t), BlockFlags.Off, !on, t => t.IsLight);
+
+    /// <summary>
+    /// Sets or clears a flag on every block of the types picked (a lamp switched off, a mining laser in its other mode). Where every block
+    /// changed is of a type <paramref name="looksOnly"/> says only looks different by it (nothing collides or weighs differently), only
+    /// their chunks are redrawn, within the frame's budget.
+    /// </summary>
+    public void FlagBlocks(Func<BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly)
     {
-        bool changed = false, others = Structure.DirtyChunks.Count > 0, lampsOnly = true;
+        bool changed = false, others = Structure.DirtyChunks.Count > 0, looks = true;
         foreach (var (cell, block) in Structure.Blocks().ToList())
         {
             Block b = block;
             BlockType t = Structure.TypeOf(b);
-            if (!t.Switches || !which(t) || b.Off == !on) continue;
-            b.Flags ^= BlockFlags.Off;
+            if (!which(t) || (b.Flags & flag) != 0 == set) continue;
+            b.Flags ^= flag;
             Structure.Set(cell, b);
             changed = true;
-            lampsOnly &= t.IsLight;
+            looks &= looksOnly(t);
         }
         if (!changed) return;
-        if (others || !lampsOnly) ApplyEdits();
+        if (others || !looks) ApplyEdits();
         else
         {
-            // Only lamps switched: nothing collides or weighs differently, so only their chunks are redrawn, within the frame's budget.
             View.Queue(Structure.DirtyChunks);
             Structure.DirtyChunks.Clear();
         }

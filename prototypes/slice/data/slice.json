@@ -212,11 +212,38 @@
       { "id": "guns", "functions": ["weapon"], "act": "select", "icon": "gun", "end": "left", "perType": true },
       { "id": "turrets", "label": "TURRET", "functions": ["turret"], "act": "toggle", "icon": "turret", "end": "left" },
       { "id": "scanner", "label": "SCAN", "functions": ["scanner"], "act": "run", "icon": "scanner", "end": "left" },
+      { "id": "drills", "label": "DRILL", "functions": ["drill"], "act": "select", "icon": "drill", "end": "left" },
+      { "id": "lasers", "label": "LASER", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },
+      { "id": "harvesters", "label": "HARVEST", "functions": ["harvester"], "act": "select", "icon": "harvester", "end": "left" },
       { "id": "shields", "label": "SHIELD", "functions": ["shield"], "act": "toggle", "icon": "shield", "end": "right" },
       { "id": "fabricators", "label": "FAB", "functions": ["constructor", "factory", "deconstructor"], "act": "toggle", "icon": "fabricator", "end": "right" },
       { "id": "life-support", "label": "LIFE", "functions": ["life-support"], "act": "toggle", "icon": "atmosphere", "end": "right" },
       { "id": "gravity", "label": "GRAV", "functions": ["core"], "act": "toggle", "icon": "gravity", "end": "right" }
     ]
+  },
+
+  // A vessel's working parts, by block id: picked on the chair bar, LMB runs every block of the kind, spinning it up (1 s) and
+  // down (1.5 s); each works a pulse every tool.digInterval, by its spin and the power it gets, along its front from its working
+  // face out to reach m. "dig" wears the ground as the hand tools do (rate on tool.gatherRate, the hand tiers' scale; radius
+  // cells) into ore in core storage, and harm (hit points a second) goes into anything else it meets, living, plant or block,
+  // which gives nothing. "mow" (a harvester) wears plants by wear and runs down the living by harm, all its width wide, and what
+  // they give goes into core storage: a tree's wood, a plant's biomass, a body's meat and hide or a person's things. repair (a
+  // mining laser's other mode, its bar key pressed again) mends a block it meets at so many hit points a second, paid from core
+  // storage as the Sleeper tool's cone is. A beam shows from a part's lens while it fires.
+  // Numbers: the drill T1 is the mining drill hand tool's 2.5 times Empyrion's drill attachment over its hand drill (1500 over
+  // 600 damage a second), radius 2 and reach 4 as the attachment's; harm 2.5 times the Sleeper tool's blast (60 a second); each
+  // tier above 2.5 times rate, harm, reach and repair (owner, 7 Dec), the laser T3 taking clusters (radius 3); repair from the
+  // Sleeper tool's 50 a second. Harvesters wear 20 a second (a tree of scale 1 in under a second) and harm 40, x2.5 a tier.
+  // Harvesters and mining lasers consume what they kill, people, animals and plants alike (owner, 12 Dec); a laser wears plants as
+  // its tier's harvester and consumes at 0.25 of it, harm, wear and take, so its harm into the living stays under its tier's
+  // harvester's (93.75 and 234 a second against 100 and 250). The drill consumes nothing (owner, 12 Dec): it kills at its harm.
+  "working": {
+    "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150 },
+    "mining-laser-t2": { "work": "dig", "rate": 15.6, "radius": 1.42, "reach": 10,   "harm": 375,   "wear": 50,  "consume": 0.25, "repair": 125,   "beam": true },
+    "mining-laser-t3": { "work": "dig", "rate": 39,   "radius": 3,    "reach": 25,   "harm": 937.5, "wear": 125, "consume": 0.25, "repair": 312.5, "beam": true },
+    "harvester-t1":    { "work": "mow", "wear": 20,  "harm": 40,  "reach": 1.5, "consume": 1 },
+    "harvester-t2":    { "work": "mow", "wear": 50,  "harm": 100, "reach": 2,   "consume": 1 },
+    "harvester-t3":    { "work": "mow", "wear": 125, "harm": 250, "reach": 2.5, "consume": 1 }
   },
 
   // Structure scanners: how far a scan from a structure marks places, m, by its scanner block (the

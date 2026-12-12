@@ -192,7 +192,7 @@ public partial class Alerts : CanvasLayer
     /// <summary>Held by a Husk with the helmet shut: the key to struggle free, and how far the struggle has got.</summary>
     void DrawStruggle(Vector2 size, float s)
     {
-        if (Game.Local.HeldBy == null || !Game.Suit.Sim.Player.Gear.HelmetOn) return;
+        if (Game.Local?.HeldBy == null || !Game.Suit.Sim.Player.Gear.HelmetOn) return; // (no sleeper yet while the world loads)
         string key = $"[{Slice.Game.KeyBindings.Name(Godot.Key.Space)}]";
         var cap = new Rect2(size.X / 2f - 70 * s, size.Y * 0.62f, 140 * s, 40 * s);
         bool lit = Mathf.PosMod((float)_time * 6f, 1f) < 0.5f;

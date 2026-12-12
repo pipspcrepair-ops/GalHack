@@ -865,7 +865,8 @@ public static class ChunkMesher
         else look = Look(s, b, slot, style, _damage[c]);
         if (part.Finish is PartFinish finish)
         {
-            look = Finished(look, finish);
+            // Paint on a body face is the player's coat over the body's own finish: it wins. Every other piece keeps its finish.
+            if (style != PartStyle.Body || b.Paint[slot] == 0) look = Finished(look, finish);
             if (finish.Symbol != DeviceSymbol.None) look = WithSymbol(look, finish.Symbol, _poly.AsSpan(0, points.Length), slot, size);
         }
         // Every polygon of a component carries its own seed: these faces never merge.

@@ -33,6 +33,14 @@
 //                doc's gates win (hover plates at 1, the portable fabricator at 3). A capacitor tier opens with the
 //                generator tier that fills it (1, 3, 10, 15): every device draws from the bank and a core's own charge
 //                runs only lights, so the first hover craft at level 1 needs Capacitor T1 (T4.11).
+//                Capacitor tier n costs what generator tier n does. The working parts follow Empyrion's recipes, one
+//                motor a servo, mechanical components iron plate, steel plate hardened plate, electronics a circuit
+//                board, a computer a control unit, optical fibre copper wire: the drill T1 is the drill attachment's
+//                (4, 20, 2; level 7), each tier above x2.5 (a laser's lens glass, its control a control unit then logic
+//                modules; laser T2 at 17 and T3 at 20, Empyrion's T2 drill attachment); a harvester T1 a twelfth of the
+//                drill, as its cells are (levels 3, 8, 14); comms T1 the antenna's (3 electronics, 7 steel plate,
+//                3 computers, 10 optical fibre), x2.5 a tier, on the scanner ladder (4, 10, 18). Below level 5, where
+//                hardened plate and control units open, iron plate and circuit boards stand in for them.
 //
 // No block is limited to a mode: a core's mode changes what its blocks do, never which blocks it takes.
 {
@@ -54,10 +62,10 @@
     "generator-t2": {"bill": {"iron-plate": 16, "winding": 12, "copper-wire": 12, "circuit-board": 2}, "unlock": {"level": 3, "cost": 1, "parent": "generator-t1", "tab": "structures"}},
     "generator-t3": {"bill": {"iron-plate": 24, "power-unit": 2, "winding": 12}, "unlock": {"level": 10, "cost": 1, "parent": "generator-t2", "tab": "structures"}, "was": ["generator@large"]},
     "generator-t4": {"bill": {"iron-plate": 60, "power-unit": 8, "magnet": 8, "control-unit": 2}, "unlock": {"level": 15, "cost": 3, "parent": "generator-t3", "tab": "structures"}},
-    "capacitor-t1": {"bill": {"iron-plate": 8, "winding": 6, "copper-wire": 10}, "unlock": {"level": 1, "cost": 0, "parent": "generator-t1", "tab": "structures"}},
-    "capacitor-t2": {"bill": {"iron-plate": 14, "power-unit": 1, "copper-wire": 12, "circuit-board": 2}, "unlock": {"level": 3, "cost": 1, "parent": "capacitor-t1", "tab": "structures"}},
-    "capacitor-t3": {"bill": {"iron-plate": 22, "power-unit": 3, "winding": 10}, "unlock": {"level": 10, "cost": 1, "parent": "capacitor-t2", "tab": "structures"}},
-    "capacitor-t4": {"bill": {"iron-plate": 50, "power-unit": 8, "magnet": 6, "control-unit": 2}, "unlock": {"level": 15, "cost": 3, "parent": "capacitor-t3", "tab": "structures"}},
+    "capacitor-t1": {"bill": {"iron-plate": 10, "winding": 8, "copper-wire": 8}, "unlock": {"level": 1, "cost": 0, "parent": "generator-t1", "tab": "structures"}},
+    "capacitor-t2": {"bill": {"iron-plate": 16, "winding": 12, "copper-wire": 12, "circuit-board": 2}, "unlock": {"level": 3, "cost": 1, "parent": "capacitor-t1", "tab": "structures"}},
+    "capacitor-t3": {"bill": {"iron-plate": 24, "power-unit": 2, "winding": 12}, "unlock": {"level": 10, "cost": 1, "parent": "capacitor-t2", "tab": "structures"}},
+    "capacitor-t4": {"bill": {"iron-plate": 60, "power-unit": 8, "magnet": 8, "control-unit": 2}, "unlock": {"level": 15, "cost": 3, "parent": "capacitor-t3", "tab": "structures"}},
     "container-t1": {"bill": {"iron-plate": 8}, "unlock": {"level": 1, "cost": 0, "parent": "core", "tab": "structures"}, "was": ["container@small", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warp-tank", "fold-tank", "fueltank@small", "fueltank@large", "warptank@large", "warptank@small", "foldtank@large"]},
     "container-t2": {"bill": {"iron-plate": 8, "polymer": 2}, "unlock": {"level": 3, "cost": 0, "parent": "container-t1", "tab": "structures"}},
     "container-t3": {"bill": {"iron-plate": 10, "polymer": 2, "iron-bar": 2}, "unlock": {"level": 5, "cost": 1, "parent": "container-t2", "tab": "structures"}},
@@ -73,12 +81,12 @@
     "gyro-t1": {"bill": {"iron-plate": 8, "servo": 2, "circuit-board": 2}, "unlock": {"level": 5, "cost": 1, "parent": "thruster-t1", "tab": "structures"}, "was": ["gyro@small"]},
     "gyro-t2": {"bill": {"iron-plate": 8, "servo": 2, "magnet": 4, "control-unit": 1}, "unlock": {"level": 7, "cost": 1, "parent": "gyro-t1", "tab": "structures"}, "was": ["gyro@large"]},
     "gyro-t3": {"bill": {"iron-plate": 16, "servo": 4, "magnet": 8, "control-unit": 2, "logic-module": 2}, "unlock": {"level": 10, "cost": 2, "parent": "gyro-t2", "tab": "structures"}},
-    "drill-t1": {"bill": {"iron-plate": 40, "servo": 4, "winding": 8, "power-unit": 1}, "unlock": {"level": 6, "cost": 1, "parent": "hover-t1", "tab": "structures"}},
-    "mining-laser-t2": {"bill": {"iron-plate": 20, "power-unit": 2, "glass": 4, "control-unit": 1}, "unlock": {"level": 10, "cost": 2, "parent": "drill-t1", "tab": "structures"}},
-    "mining-laser-t3": {"bill": {"iron-plate": 36, "power-unit": 4, "glass": 6, "logic-module": 1, "magnet": 4}, "unlock": {"level": 16, "cost": 2, "parent": "mining-laser-t2", "tab": "structures"}},
-    "harvester-t1": {"bill": {"iron-plate": 8, "servo": 2, "winding": 2}, "unlock": {"level": 3, "cost": 1, "parent": "hover-t1", "tab": "structures"}},
-    "harvester-t2": {"bill": {"iron-plate": 20, "servo": 4, "winding": 4, "circuit-board": 2}, "unlock": {"level": 8, "cost": 1, "parent": "harvester-t1", "tab": "structures"}},
-    "harvester-t3": {"bill": {"iron-plate": 40, "servo": 8, "power-unit": 2, "control-unit": 1}, "unlock": {"level": 14, "cost": 2, "parent": "harvester-t2", "tab": "structures"}},
+    "drill-t1": {"bill": {"servo": 4, "iron-plate": 20, "hardened-plate": 2}, "unlock": {"level": 7, "cost": 1, "parent": "hover-t1", "tab": "structures"}},
+    "mining-laser-t2": {"bill": {"servo": 10, "iron-plate": 50, "hardened-plate": 5, "glass": 4, "control-unit": 1}, "unlock": {"level": 17, "cost": 2, "parent": "drill-t1", "tab": "structures"}},
+    "mining-laser-t3": {"bill": {"servo": 25, "iron-plate": 125, "hardened-plate": 13, "glass": 10, "logic-module": 2}, "unlock": {"level": 20, "cost": 3, "parent": "mining-laser-t2", "tab": "structures"}},
+    "harvester-t1": {"bill": {"servo": 1, "iron-plate": 5}, "unlock": {"level": 3, "cost": 1, "parent": "hover-t1", "tab": "structures"}},
+    "harvester-t2": {"bill": {"servo": 3, "iron-plate": 10, "hardened-plate": 3}, "unlock": {"level": 8, "cost": 1, "parent": "harvester-t1", "tab": "structures"}},
+    "harvester-t3": {"bill": {"servo": 7, "iron-plate": 25, "hardened-plate": 7}, "unlock": {"level": 14, "cost": 2, "parent": "harvester-t2", "tab": "structures"}},
     "gear-standard": {"bill": {"iron-plate": 2, "servo": 1}, "unlock": {"level": 5, "cost": 0, "parent": "thruster-t1", "tab": "structures"}, "was": ["gear@small", "gear@large", "pad-t1", "pad-t2", "pad-t3", "pad-t4"], "item": {"name": "Landing gear", "short": "GEAR", "uses": "Any gear style · gear, heavy, long"}},
     "door-plain-1x2x1": {"bill": {"iron-plate": 2, "servo": 1}, "unlock": {"level": 1, "cost": 0, "parent": "iron-plated", "tab": "structures"}, "was": ["door@large", "door@small", "door-1x2x1"], "item": {"name": "Door", "short": "DOOR", "uses": "Any door style and size · 1×2 up to 5×5"}},
     "light": {"bill": {"glass": 1, "copper-wire": 2}, "unlock": {"level": 1, "cost": 0, "parent": "generator-t1", "tab": "structures"}, "was": ["light@large", "light@small"]},
@@ -87,9 +95,9 @@
     "scanner-t1": {"bill": {"iron-plate": 6, "circuit-board": 3, "copper-wire": 6, "servo": 1}, "unlock": {"level": 4, "cost": 0, "parent": "core", "tab": "structures"}},
     "scanner-t2": {"bill": {"iron-plate": 10, "circuit-board": 4, "control-unit": 2, "servo": 2}, "unlock": {"level": 10, "cost": 0, "parent": "scanner-t1", "tab": "structures"}},
     "scanner-t3": {"bill": {"iron-plate": 14, "logic-module": 2, "control-unit": 2, "field-emitter": 1}, "unlock": {"level": 18, "cost": 0, "parent": "scanner-t2", "tab": "structures"}},
-    "comms-t1": {"bill": {"iron-plate": 6, "circuit-board": 3, "copper-wire": 8, "servo": 1}, "unlock": {"level": 4, "cost": 0, "parent": "scanner-t1", "tab": "structures"}},
-    "comms-t2": {"bill": {"iron-plate": 10, "circuit-board": 4, "control-unit": 2, "copper-wire": 10}, "unlock": {"level": 10, "cost": 0, "parent": "comms-t1", "tab": "structures"}},
-    "comms-t3": {"bill": {"iron-plate": 20, "logic-module": 2, "control-unit": 3, "servo": 2}, "unlock": {"level": 18, "cost": 0, "parent": "comms-t2", "tab": "structures"}},
+    "comms-t1": {"bill": {"circuit-board": 6, "iron-plate": 7, "copper-wire": 10}, "unlock": {"level": 4, "cost": 0, "parent": "scanner-t1", "tab": "structures"}},
+    "comms-t2": {"bill": {"circuit-board": 8, "hardened-plate": 18, "control-unit": 8, "copper-wire": 25}, "unlock": {"level": 10, "cost": 1, "parent": "comms-t1", "tab": "structures"}},
+    "comms-t3": {"bill": {"circuit-board": 19, "hardened-plate": 44, "control-unit": 19, "copper-wire": 63}, "unlock": {"level": 18, "cost": 2, "parent": "comms-t2", "tab": "structures"}},
     "shield-t1": {"bill": {"iron-plate": 6, "field-emitter": 1, "power-unit": 2, "control-unit": 2, "copper-wire": 10}, "unlock": {"level": 12, "cost": 0, "parent": "generator-t1", "tab": "structures"}, "was": ["shield-generator"]},
     "shield-t2": {"bill": {"iron-plate": 20, "field-emitter": 3, "power-unit": 4, "control-unit": 4, "copper-wire": 20}, "unlock": {"level": 16, "cost": 2, "parent": "shield-t1", "tab": "structures"}},
     "shield-t3": {"bill": {"iron-plate": 40, "field-emitter": 6, "power-unit": 8, "logic-module": 4, "copper-wire": 40}, "unlock": {"level": 20, "cost": 3, "parent": "shield-t2", "tab": "structures"}},

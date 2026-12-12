@@ -35,7 +35,8 @@ public partial class Visor
             {
                 BarAct.Toggle when on && f.Kind.Id == StructureBar.Shields => $"{100 * v.Power.ShieldHp / System.Math.Max(1, v.Power.ShieldMaxHp):F0}%", // the shield's charge
                 BarAct.Toggle => on ? "ON" : "OFF",
-                BarAct.Select => $"{v.Bar.Rounds(f)}",
+                BarAct.Select when v.Bar.Armed(f) => $"{v.Bar.Rounds(f)}",
+                BarAct.Select => on ? v.Bar.Mode(f)?.ToUpperInvariant() ?? "ON" : "OFF", // a working part's mode
                 _ => Game.ScanWait > 0 ? $"{Game.ScanWait:F0}s" : $"{Game.ScanRangeOf(v) / 1000f:0.#}KM", // a scanner's range, or its cooldown
             };
             shown[i] = new BarShown(f.Label, value, on, IconOf(f.Kind), f.Act);

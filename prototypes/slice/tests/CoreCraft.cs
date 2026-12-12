@@ -146,17 +146,26 @@ public static class CoreCraft
             Building.Place(s, new Int3(x, 1, -4), Building.Make(s, blocks.Type("thruster")), Claim.None);
             Building.Place(s, new Int3(x, 1, 4), Building.Make(s, blocks.Type("thruster"), rot: back), Claim.None);
         }
-        BlockType plate = blocks.Type("hover");
-        // The corners first, then the middles of the sides, then down the middle.
-        var spots = new (int x, int z)[] { (-3, -5), (3, -5), (-3, 5), (3, 5), (-3, 0), (3, 0), (0, -5), (0, 5), (0, 0), (-3, -3), (3, -3), (-3, 3), (3, 3), (0, -3), (0, 3) };
-        for (int i = 0; i < spots.Length; i++)
-        {
-            float lift = s.Blocks().Where(b => s.TypeOf(b.block).Function == "hover").Sum(b => s.TypeOf(b.block).Lift);
-            if (i >= 4 && lift >= 1.5f * StructureStats.Compute(s).Mass * gravity) break;
-            Building.Place(s, new Int3(spots[i].x, belly, spots[i].z), Building.Make(s, plate), Claim.None);
-        }
+        Plates(s, blocks, gravity, belly);
         Bank(s, blocks, new[] { -3, 3, -2, 2, -1, 1 }.SelectMany(z => new[] { new Int3(-3, 1, z), new Int3(2, 1, z) }));
         return s;
+    }
+
+    /// <summary>
+    /// Hover plates under a 7 by 11 belly at <paramref name="belly"/>: the corners first, then the middles of the sides, then down the
+    /// middle (where a spot is free), the first four always, then until they lift half again its weight here.
+    /// </summary>
+    public static void Plates(Structure s, Catalogue blocks, float gravity, int belly)
+    {
+        BlockType plate = blocks.Type("hover");
+        var spots = new (int x, int z)[] { (-3, -5), (3, -5), (-3, 5), (3, 5), (-3, 0), (3, 0), (0, -5), (0, 5), (0, 0), (-3, -3), (3, -3), (-3, 3), (3, 3), (0, -3), (0, 3), (-3, 2), (3, 2), (-3, -2), (3, -2) };
+        int placed = 0;
+        foreach (var (x, z) in spots)
+        {
+            float lift = s.Blocks().Where(b => s.TypeOf(b.block).Function == "hover").Sum(b => s.TypeOf(b.block).Lift);
+            if (placed >= 4 && lift >= 1.5f * StructureStats.Compute(s).Mass * gravity) break;
+            if (Building.Place(s, new Int3(x, belly, z), Building.Make(s, plate), Claim.None) == PlaceError.None) placed++;
+        }
     }
 
     /// <summary>A rotation that points a thruster's push along <paramref name="push"/>.</summary>

@@ -208,14 +208,43 @@ public partial class StructureMesh : Node3D
         Fx?.Smoke(chunk, _scratch.Smoking);
     }
 
-    /// <summary>Runs its parts' spin up and down, and turns each part's pieces by its clock.</summary>
+    /// <summary>Turns each spinning part's pieces by its clock (the vessel's power tick runs the spin), and sounds their whirrs.</summary>
     void Spin(float dt)
     {
         if (_spooled.Count == 0) return;
-        Structure.TickSpools(dt);
+        foreach (string f in _spin.Keys.ToList()) _spin[f] = default;
+        float cell = Structure.Grid.CellSize;
         foreach (var (anchor, part) in _spooled)
-            if (IsInstanceValid(part) && Structure.SpoolAt(anchor) is Spooling sp) part.SetInstanceShaderParameter("spool_clock", (float)sp.Clock);
+        {
+            if (!IsInstanceValid(part) || Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
+            part.SetInstanceShaderParameter("spool_clock", (float)sp.Clock);
+            string f = Structure.TypeOf(b).Function;
+            var (speed, n, at) = _spin.GetValueOrDefault(f);
+            _spin[f] = (speed + sp.Speed, n + 1, at + new Vector3(anchor.X + 0.5f, anchor.Y + 0.5f, anchor.Z + 0.5f) * cell);
+        }
+        foreach (var (f, (speed, n, at)) in _spin)
+        {
+            float mean = n == 0 ? 0f : speed / n;
+            if (!_whirrs.TryGetValue(f, out AudioStreamPlayer3D p))
+            {
+                if (mean <= 0.01f) continue;
+                AddChild(p = _whirrs[f] = new AudioStreamPlayer3D { Name = $"Whirr_{f}", Stream = Wildlife.ProceduralAudio.Whirr, UnitSize = 6f, MaxDistance = 80f });
+            }
+            if (mean <= 0.01f) { if (p.Playing) p.Stop(); continue; }
+            p.Position = at / n;
+            p.PitchScale = 0.45f + 0.75f * mean;
+            p.VolumeDb = Mathf.LinearToDb(mean) - 4f;
+            if (!p.Playing) p.Play();
+        }
     }
+
+    /// <summary>Each function's spinning parts this frame: their speeds summed, how many, and their middles summed (local).</summary>
+    readonly Dictionary<string, (float Speed, int N, Vector3 At)> _spin = new(StringComparer.Ordinal);
+    /// <summary>One whirr per function of spinning part (drills, harvesters), at their middle, its pitch and loudness by their mean speed.</summary>
+    readonly Dictionary<string, AudioStreamPlayer3D> _whirrs = new(StringComparer.Ordinal);
+
+    /// <summary>Is the whirr of a function's spinning parts sounding (tests)?</summary>
+    public bool Whirring(string function) => _whirrs.TryGetValue(function, out AudioStreamPlayer3D p) && IsInstanceValid(p) && p.Playing;
 
     /// <summary>The real lights follow their glow: the same intensity and colour the shader draws, from the same clock.</summary>
     void AnimateLights()

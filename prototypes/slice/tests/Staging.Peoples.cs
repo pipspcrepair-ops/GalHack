@@ -7,7 +7,6 @@ using Godot;
 using Slice.Places;
 using Wildlife;
 using Rng = Wildlife.Rng;
-using WeatherKind = Weather.Model.WeatherKind;
 using Mood = PoiGenerator.Gen.Mood;
 
 namespace Slice.Tests;
@@ -72,18 +71,7 @@ public sealed partial class Staging
         return best;
     }
 
-    IEnumerable<int> NoonLight()
-    {
-        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        double noon = 0.5, brightest = -1;
-        for (int k = 0; k < 24; k++)
-        {
-            Harness.TimeOfDay(_game.Zone, k / 24.0);
-            yield return 0;
-            if (_game.Zone.Sky.ToSun.Y > brightest) { brightest = _game.Zone.Sky.ToSun.Y; noon = k / 24.0; }
-        }
-        Harness.TimeOfDay(_game.Zone, noon - 0.04);
-    }
+    IEnumerable<int> NoonLight() => Harness.Noon(_game.Zone);
 
     IEnumerable<int> PeoplesView()
     {

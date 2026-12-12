@@ -84,6 +84,20 @@ public sealed class Harness
     /// </summary>
     public static void TimeOfDay(SurfaceZone world, double t) => Days(world, Math.Floor(world.Days) + t);
 
+    /// <summary>TEST SHORTCUT (printed): clear weather and the sky set to a little before its brightest hour, tried a tick an hour (pictures in daylight).</summary>
+    public static IEnumerable<int> Noon(SurfaceZone world)
+    {
+        world.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
+        double noon = 0.5, brightest = -1;
+        for (int k = 0; k < 24; k++)
+        {
+            TimeOfDay(world, k / 24.0);
+            yield return 0;
+            if (world.Sky.ToSun.Y > brightest) { brightest = world.Sky.ToSun.Y; noon = k / 24.0; }
+        }
+        TimeOfDay(world, noon - 0.04);
+    }
+
     /// <summary>The same shortcut to a moment in days on its system's clock (printed).</summary>
     public static void Days(SurfaceZone world, double days)
     {

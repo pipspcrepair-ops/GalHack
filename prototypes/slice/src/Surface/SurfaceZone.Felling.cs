@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
@@ -152,6 +153,48 @@ public partial class SurfaceZone : IFloraField
         {
             _plantWorn.Remove(s.Id);
             Fell(s, away, broken: batch);
+        }
+        return dealt / max;
+    }
+
+    // ---- Shredding ----------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Trees a harvester is eating where they stand, by id (owner, 12 Dec: "the harvester's consume trees, so they shred rather than
+    /// topple"): gone from the scatter at the first bite, each drawn as itself going down through the cut until it is eaten.
+    /// </summary>
+    readonly Dictionary<long, (TerrainStreamer.PlantSighting Plant, ShreddingTree Look)> _shredding = new();
+
+    /// <summary>The trees being eaten, still there to bite.</summary>
+    public IEnumerable<TerrainStreamer.PlantSighting> Shredding => _shredding.Values.Select(e => e.Plant);
+
+    /// <summary>A plant gone for good: felled, and not still being eaten.</summary>
+    public bool Gone(long id) => Planet.Felled.Contains(id) && !_shredding.ContainsKey(id);
+
+    /// <summary>
+    /// Eats a standing plant where it stands, <paramref name="damage"/> hit points of it, a tree from <paramref name="cut"/> m up
+    /// its trunk (where the blades meet it) down; gives the share of its whole that was, as <see cref="WearPlant"/> does. Nothing
+    /// falls: a tree goes down through the cut and is gone, what stood below the cut left. Smaller plants are worn away as ever.
+    /// </summary>
+    public float Shred(in TerrainStreamer.PlantSighting s, float damage, float cut)
+    {
+        if (!TreeFx.IsTree(s.Kind)) return WearPlant(s, damage, Vector3.Zero);
+        if (damage <= 0f) return 0f;
+        if (!_shredding.TryGetValue(s.Id, out var eating))
+        {
+            if (!Fell(s.Id, s.Root)) return 0f;
+            Mesh mesh = Streamer.MeshOf(s);
+            ShreddingTree look = mesh == null ? null : Trees.Shred(s.Root, mesh, s.Turn, TreeFx.LeafOf(s.Kind, SpeciesOf(s.Plant)), s.OwnTint, cut);
+            _shredding[s.Id] = eating = (s, look);
+        }
+        float max = PlantMax(eating.Plant), done = _plantWorn.GetValueOrDefault(s.Id), dealt = Mathf.Min(damage, max - done);
+        done += dealt;
+        eating.Look?.Eat(done / max);
+        if (done < max) _plantWorn[s.Id] = done;
+        else
+        {
+            _plantWorn.Remove(s.Id);
+            _shredding.Remove(s.Id);
         }
         return dealt / max;
     }

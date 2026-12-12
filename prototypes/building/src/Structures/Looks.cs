@@ -80,10 +80,11 @@ public static class Looks
             foreach (Part p in s.Parts.Concat(s.Detail))
                 if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = spool };
         // Detail that is drawn, hidden and moved alike is one part: a type draws at most 64.
-        var detail = s.Detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.Window, p.Motion))
+        var detail = s.Detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.MainOnly, p.AltOnly, p.Window, p.Motion))
             .Select(g => g.Count() == 1 ? g.First() : new Part
             {
-                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, Window = g.Key.Window, Motion = g.Key.Motion,
+                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
+                Window = g.Key.Window, Motion = g.Key.Motion,
                 Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
             }).ToList();
         if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
@@ -266,8 +267,9 @@ public static class Looks
         s.Box(jamb, top, 0, W - jamb, H, 1, frame);
         s.Plane(0, 0, 0, W, H, 1);
         foreach (string f in new[] { "+z", "-z" }) s.Rect(f, W / 2 - 0.15f, H - 0.17f, W / 2 + 0.15f, H - 0.07f, RED, true);
-        s.Leaf = true;
+        s.Leaf = s.Coat = true;
         s.Box(jamb, sill, depth, W - jamb, top, 1 - depth, leaf);
+        s.Coat = false;
         s.Plane(0, 0, depth, W, H, 1 - depth);
         inlays("+z"); inlays("-z");
         s.Leaf = false;
@@ -591,7 +593,7 @@ public static class Looks
     /// <summary>Whole blocks of housing at the back; tier bars and trim on the flank, the front being the bit.</summary>
     static void Housing(Sheet s, float W, float H, float depth, int bars)
     {
-        s.Box(0, 0, 0, W, H, depth, HOUSE); s.Tier(bars, H, "+x"); s.Rect("+x", 0.15f, 0.2f, depth - 0.15f, 0.34f, VIO);
+        s.Coat = true; s.Box(0, 0, 0, W, H, depth, HOUSE); s.Coat = false; s.Tier(bars, H, "+x"); s.Rect("+x", 0.15f, 0.2f, depth - 0.15f, 0.34f, VIO);
     }
 
     /// <summary>
@@ -653,7 +655,13 @@ public static class Looks
         float m = W / 2, cx = W / 2, cy = H / 2;
         Housing(s, W, H, 2, (int)MathF.Round(m * 2));
         s.Rect("+x", 0.75f, 0.32f * H, 1.75f, 0.62f * H, DK);                                                    // vent panel
-        s.Rect("+x", 1.3f, 0.7f * H, 1.45f, 0.7f * H + 0.14f, VIO, true); s.Rect("+x", 1.55f, 0.7f * H, 1.7f, 0.7f * H + 0.14f, GRN); // mode lights
+        // Mode lights: violet lit in mine mode, green lit in repair (its block's other mode), the other dark.
+        foreach (bool repair in new[] { false, true })
+        {
+            s.Mode = repair;
+            s.Rect("+x", 1.3f, 0.7f * H, 1.45f, 0.7f * H + 0.14f, VIO, !repair); s.Rect("+x", 1.55f, 0.7f * H, 1.7f, 0.7f * H + 0.14f, GRN, repair);
+        }
+        s.Mode = null;
         s.Decal("+z", s.Disc("+z", cx, cy, 0.9f * m), DK);                                                              // the barrel's seat, inlaid in the front
         s.Frustum(2, cx, cy, 0.85f * m, 0.85f * m, 2.0f, 2.0f + 0.25f * m, DP, 24, keep: 2.0f);                              // collar
         float tip = D - 0.4f * m;
@@ -679,11 +687,11 @@ public static class Looks
     static void Harv(Sheet s, float W, float H, float D, char style)
     {
         float m = H, big = 0.42f * m, cy = big + 0.03f * m, cz = D - big - 0.02f * m, pl = 0.13f * m, ak = 0.14f * m;
-        s.Box(0, 0, 0, W, H, pl, HOUSE);                                                                         // mount plate, the whole back
+        s.Coat = true; s.Box(0, 0, 0, W, H, pl, HOUSE); s.Coat = false;                                          // mount plate, the whole back
         s.Rect("+y", 0.15f, 0.03f, W - 0.15f, 0.06f, VIO);
         for (int i = 0; i < (int)m; i++) s.Rect("+y", 0.15f + i * 0.24f, pl - 0.1f, 0.28f + i * 0.24f, pl - 0.07f, 0xf2f2f2); // tier bars along the plate's top
         var arm = new[] { (0.1f * m, pl), (cy - 0.5f * big, cz - 0.1f * big), (cy, cz + 0.5f * big), (cy + 0.5f * big, cz - 0.1f * big), (0.9f * m, pl) };
-        s.Prism(arm, 0, ak, HOUSE); s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, 0, ak, DP, 16, keep: 0);                 // far arm and its bearing
+        s.Coat = true; s.Prism(arm, 0, ak, HOUSE); s.Coat = false; s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, 0, ak, DP, 16, keep: 0);                 // far arm and its bearing
         float run = W - 2 * ak, p = style switch { 'A' => 0.22f + 0.14f * m, 'B' => 0.2f + 0.1f * m, _ => 0.18f + 0.1f * m };
         int cnt = (int)((run - 0.1f * m) / p);
         var teeth = Enumerable.Range(0, cnt).Select(k => ak + (run - (cnt - 1) * p) / 2 - 0.2f * p + p * k).ToArray();
@@ -715,7 +723,7 @@ public static class Looks
             foreach (float t in teeth) Blades(t + 0.12f * p, t + 0.28f * p, 0.82f * big, 16);
         }
         s.Moving = null;
-        s.Prism(arm, W - ak, W, HOUSE); s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, W - ak, W, DP, 16, glowCap: VIO, keep: W - ak);
+        s.Coat = true; s.Prism(arm, W - ak, W, HOUSE); s.Coat = false; s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, W - ak, W, DP, 16, glowCap: VIO, keep: W - ak);
     }
 
     static void LightA(Sheet s, float W, float H, float D) { s.Box(0.15f, 0, 0.15f, 0.85f, 0.08f, 0.85f, DP); s.Box(0.25f, 0.08f, 0.25f, 0.75f, 0.12f, 0.75f, LAMP, true); }
@@ -744,6 +752,10 @@ public static class Looks
         public PartMotion? Moving;
         /// <summary>Pieces made while set are a door's leaf: there only while it is closed.</summary>
         public bool Leaf;
+        /// <summary>Pieces made while set are body in their own colour (a housing, a door's leaf): they take the block's paint.</summary>
+        public bool Coat;
+        /// <summary>Pieces made while set show only in the block's main mode (false) or only in its other mode (true).</summary>
+        public bool? Mode;
 
         readonly Vector3 _drawn, _true, _ex, _ey, _ez;
         readonly Vector3 _k, _off; // sheet metres to true metres: scaled by _k, then moved by _off
@@ -820,7 +832,7 @@ public static class Looks
         Part Add(List<Polygon> polygons, uint col, bool glow, float pulse = 0f, Dir? mount = null, bool detail = false)
         {
             var points = polygons.SelectMany(p => p.Points).ToArray();
-            bool body = col == ST && !glow;
+            bool body = (col == ST || Coat) && !glow;
             bool glass = col == Glazing;
             var part = new Part
             {
@@ -829,6 +841,8 @@ public static class Looks
                 Finish = FinishOf(col, glow, pulse),
                 Motion = Moving,
                 ClosedOnly = Leaf,
+                MainOnly = Mode == false,
+                AltOnly = Mode == true,
             };
             if (Moving is { Kind: MotionKind.Pulse } m && part.Style == PartStyle.Glow) part.Finish = FinishOf(col, true, m.Rate);
             bool inside = detail || Layer < 0 || Fine;

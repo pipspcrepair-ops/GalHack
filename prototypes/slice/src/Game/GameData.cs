@@ -169,8 +169,11 @@ public sealed class SliceRules
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
+    /// <summary>A vessel's working parts, by block id (<see cref="Slice.Vessels.StructureWork"/>).</summary>
+    public Dictionary<string, WorkingPart> Working { get; set; } = new();
     /// <summary>How far a structure's scan marks places, m, by scanner block id.</summary>
     public Dictionary<string, float> Scanners { get; set; } = new();
+
     /// <summary>What a person of each trade carries besides their weapon (by role, lower case), each good by chance: what their bag holds when they fall, and what a frightened one gives up.</summary>
     public Dictionary<string, CarriedGood[]> Carried { get; set; } = new();
 
@@ -376,6 +379,34 @@ public sealed class SliceRules
         public string Icon { get; set; } = "";
         public string End { get; set; } = "left";
         public bool PerType { get; set; }
+        /// <summary>A picked slot's modes, its key stepping through them and back to unpicked (a mining laser's mine and repair; none: one); at most two, its blocks' main and other mode.</summary>
+        public List<string> Modes { get; set; } = new();
+    }
+
+    /// <summary>A vessel's working part (a drill, a mining laser, a harvester), run from the chair bar: what it does to what it meets.</summary>
+    public sealed class WorkingPart
+    {
+        /// <summary>dig: wears the ground into ore (drills, a laser's mine mode); mow: chips plants and runs down the living, taking what they give (harvesters).</summary>
+        public string Work { get; set; } = "dig";
+        /// <summary>Its digging, on the hand tools' scale (the Sleeper tool's 1), and the cells about the centre it wears.</summary>
+        public float Rate { get; set; }
+        public float Radius { get; set; } = 1.42f;
+        /// <summary>How far past its working face it works, m.</summary>
+        public float Reach { get; set; } = 2f;
+        /// <summary>Hit points a second into the living and blocks, and into plants.</summary>
+        public float Harm { get; set; }
+        public float Wear { get; set; }
+        /// <summary>
+        /// How well it consumes what it kills, a harvester's 1 (owner, 12 Dec: a mining laser does too, "but not as effective"): its
+        /// harm into the living and wear into plants, and what it takes of them, all scale by it. 0 consumes nothing (a drill: it
+        /// "can kill people, wildelife and trees, but doesn't consume them or take their stuff"): it harms them at its whole harm, and a
+        /// tree it fells falls.
+        /// </summary>
+        public float Consume { get; set; }
+        /// <summary>In its other mode: hit points a second it mends a block it meets (0: none).</summary>
+        public float Repair { get; set; }
+        /// <summary>A beam shows from its lens while it fires.</summary>
+        public bool Beam { get; set; }
     }
 
     public sealed class ContainerRules

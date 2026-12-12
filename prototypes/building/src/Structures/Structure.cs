@@ -34,6 +34,8 @@ public enum BlockFlags : byte
     Open = 1,
     /// <summary>A light (or other component) switched off.</summary>
     Off = 2,
+    /// <summary>A device in its other mode (a mining laser repairing): parts shown in one mode only follow it.</summary>
+    Alt = 4,
 }
 
 /// <summary>One placed block. A small struct so a chunk is a flat array the mesher can scan quickly.</summary>
@@ -57,6 +59,7 @@ public struct Block
     public readonly bool IsEmpty => Type == 0;
     public readonly bool Open => (Flags & BlockFlags.Open) != 0;
     public readonly bool Off => (Flags & BlockFlags.Off) != 0;
+    public readonly bool Alt => (Flags & BlockFlags.Alt) != 0;
 
     /// <summary>One cell of a block that spans several, other than its anchor: it only points back.</summary>
     public readonly bool IsFiller => Ox != 0 || Oy != 0 || Oz != 0;
