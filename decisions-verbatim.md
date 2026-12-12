@@ -263,3 +263,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, confirming in the designer's session (12 Dec): "A, inside the box" (replacing "C, retractable")
 - On the device-looks sheet, in the designer's session (12 Dec): "The command chair doesn't need redoing, neither does the core. Reduce the base of the drill to 1 tile deep to make the drill bit longer."
 - On the 3D device set with alternatives (12 Dec): "Okay, use A for each as default  while keeping the other styles as style alts."
+- On the scanner and comms styles (12 Dec): "Of note, why would any of these seal it's mount face? It looks like the base doesn't cover the whole facee"
