@@ -1307,7 +1307,7 @@ Hostile fire is deadly when it lands: a heavy turret will vaporise a player on f
 
 - **Mounts are sizes, not classes** (12 Nov): hand-held, placed (1 cell), fixed guns (what were the hover and small-vessel guns), turrets (mid-size) and heavy turrets (large). Any of them goes on any structure that fits and powers it. Ship weapons start with machine guns, rockets, lasers and railguns. Energy weapons draw from the capacitors.
 
-* **Turrets retract** (owner, 12 Dec, after Empyrion): stowed, a turret sits inside its own blocks; it rises to fire with full-length barrels, and only while its sweep is clear, so it never breaks the inside-the-box rule at rest. Footprints and fixed-gun sizes are in ship-weapons-spec.md.
+* **Turrets retract** (owner, 12 Dec, after Empyrion): stowed, a turret sits inside its own blocks; it rises to fire with full-length barrels, and only while its sweep is clear, so it never breaks the inside-the-box rule at rest. Footprints and fixed-gun sizes are in ship-weapons-spec.md. **Pending (12 Dec):** the owner said "C, retractable" to Planning and "A: all inside the box" in the designer's session; which stands is being confirmed, and slice 2d waits for it.
 * **Fixed weapons** (fixed mounts) are fired by the pilot and fire where the vessel points, and are built first; **turrets**, later, aim on their own (AI) or under a gunner's control.
 * **Ammo** is drawn from the structure's shared storage, by caliber. Running dry mid-fight is a real risk on long voyages.
 * **Turret AI** aims at the closest hostile target (owner, 2 Dec; this replaces the old priority order of players, vehicles, then devices), retargets immediately after a kill, and can be set to aim at hull or at devices.
