@@ -387,8 +387,8 @@ public partial class PowerTest : Node
         Check(Math.Abs(hovering - idle - weighs) < weighs * 0.15, $"hovering in place its lift thrusters draw about its weight's worth: {hovering - idle:F3} MW for {weighs:F3} ({stats.Weight / stats.Thrust[(int)ShipHandling.Handling.Direction.Up]:P0} of {lift:F3} MW of lift)");
         Check(Math.Abs(burnt - drawn) < drawn * 0.05 + 1e-6, $"its generator burns fuel from its storage as they draw: {burnt:F2} MJ of fuel for {drawn:F2} MJ drawn in 3 s ({v.Storage.Count("energy-cell")} cells left)");
         var gauges = Slice.Ui.StructureReadout.Of(v);
-        Check(gauges.CapUse == v.Power.Usage && gauges.CapUse > 0 && gauges.FuelSeconds == v.Power.SecondsLeft && gauges.FuelSeconds > 60 && gauges.WarpAu == null && gauges.FoldLy == null,
-            $"the chair's gauges read it: {gauges.CapUse:P0} of its generator's supply in use, {gauges.FuelSeconds / 60:F0} min of fuel, no drives");
+        Check(gauges.CapCharge == v.Power.ChargeMJ / v.Power.CapacityMJ && gauges.CapCharge > 0 && gauges.FuelSeconds == v.Power.SecondsLeft && gauges.FuelSeconds > 60 && gauges.WarpAu == null && gauges.FoldLy == null,
+            $"the chair's gauges read it: its bank {gauges.CapCharge:P0} charged, {gauges.FuelSeconds / 60:F0} min of fuel, no drives");
 
         // Run dry in the air: the fuel taken out, the bank nearly empty.
         foreach (ItemDef f in data.Power.Fuels) v.Storage.Remove(f.Id, v.Storage.Count(f.Id));

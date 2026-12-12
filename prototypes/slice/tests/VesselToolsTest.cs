@@ -110,6 +110,13 @@ public partial class VesselToolsTest : Node
     /// command chair, a container, a generator and a gyro on the deck, plates under it and a bank of capacitors that gives its
     /// full load.
     /// </summary>
+    /// <summary>Every tree, plant and boulder within <paramref name="radius"/> m of a point felled where it stands (nothing falls), but one.</summary>
+    void Clear(Vector3 at, float radius, long keep = -1)
+    {
+        foreach (var (solid, off) in _game.Zone.Streamer.SolidsNear(at, radius, canopies: true).ToList())
+            if (solid.Id != keep) _game.Zone.Fell(solid.Id, solid.Center + off);
+    }
+
     static Structure Rig(Catalogue cat, float gravity, string front = "harvester-t1", Int3[] drills = null)
     {
         var s = new Structure(cat) { Name = "Tool rig", Mode = CoreMode.Hover, GravityOn = true };
@@ -135,8 +142,21 @@ public partial class VesselToolsTest : Node
     }
 
     /// <summary>The rig set down with its origin over a point, heading so; seated, its bank full and fuel aboard.</summary>
+    /// <summary>
+    /// The sleeper on foot at a spot till the ground round it has streamed in and the wildlife's patches are laid round them (a seated
+    /// sleeper moves neither): what is put down there stands on that ground, and a creature in the patch that holds it.
+    /// </summary>
+    IEnumerable<int> Arrive(Vector3 at)
+    {
+        _game.Survivor.PlaceOutside((at + Vector3.Up * 2f).ToNumerics());
+        foreach (int x in _drive.Wait(2)) yield return x;
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        for (int t = 0; t < 60 * 30 && !_game.Zone.Wildlife.Settled; t++) yield return 0;
+    }
+
     IEnumerable<int> SetDown(Structure s, Vector3 at, float heading, Action<Vessel> got)
     {
+        foreach (int x in Arrive(at)) yield return x;
         Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), (at + Vector3.Up * 3f).ToNumerics(), heading, landed: true);
         v.Settle();
         v.Storage.Add("biofuel", 40);
@@ -236,7 +256,7 @@ public partial class VesselToolsTest : Node
         float blades = float.NaN, beam = float.NaN;
         foreach (int x in Harvest(cat, g, "harvester-t1", "harvesters", y => blades = y)) yield return x;
         if (!float.IsNaN(blades)) foreach (int x in Harvest(cat, g, "mining-laser-t2", "lasers", y => beam = y)) yield return x;
-        if (!float.IsNaN(beam)) Check(beam < blades, $"a mining laser takes less of a tree than a harvester ({beam:P0} of what it is worth, against {blades:P0})");
+        if (!float.IsNaN(beam)) Check(beam > 0f && beam < blades, $"a mining laser takes some of a tree, less than a harvester ({beam:P0} of what it is worth, against {blades:P0})");
         foreach (int x in Consume(cat, g)) yield return x;
         foreach (int x in Comms(cat)) yield return x;
         foreach (int x in Generated(cat, g)) yield return x;
@@ -261,6 +281,7 @@ public partial class VesselToolsTest : Node
         ushort hazard = s.Palette.Intern(baseCoat.WithPattern(Pattern.Hazard, 0xf2c12e)), stripes = s.Palette.Intern(baseCoat.WithPattern(Pattern.Stripes, 0xf2c12e)),
             number = s.Palette.Intern(baseCoat.WithStencil('7', 0xf2c12e)), plain = s.Palette.Intern(baseCoat);
         var paint = new FacePaint { NX = hazard, PX = hazard, PY = stripes, NZ = number, PZ = plain, NY = plain };
+        // The painted ones in a row, their unpainted twins in a row behind; a stand of plates before them to look down from (tops too).
         int x0 = 0;
         foreach (string id in ids)
         {
@@ -269,25 +290,26 @@ public partial class VesselToolsTest : Node
             var (min, _) = Footprint.Box(t, Orientations.Identity);
             foreach (bool coat in new[] { true, false })
             {
-                Int3 anchor = new Int3(x0, 1, 0) - min;
                 Block b = Building.Make(s, t);
                 if (coat) b.Paint = paint;
-                s.Set(anchor, b);
-                x0 += size.X + 1;
+                s.Set(new Int3(x0, 1, coat ? 0 : 6) - min, b);
             }
-            x0 += 1;
+            x0 += size.X + 1;
         }
-        for (int x = -2; x <= x0 + 1; x++)
-            for (int z = -21; z <= 4; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         int mid = x0 / 2;
-        s.SetCore(new Int3(x0, 1, 3), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        for (int x = -2; x <= x0 + 1; x++)
+            for (int z = -10; z <= 10; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        for (int x = mid - 1; x <= mid + 1; x++)
+            for (int y = 1; y <= 2; y++)
+                for (int z = -9; z <= -7; z++) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new Int3(x0, 1, 9), Building.Make(s, cat.CoreType), Claim.Sleepers);
         s.DirtyChunks.Clear();
         Vector3 ground = _play.FlatSpot(_game.Start, 50f, span: (x0 + 4) * 0.6f);
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Down * 0.2f).ToNumerics(), 0f);
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         foreach (int x in _drive.Wait(30)) yield return x;
-        Vector3 middle = v.ToWorld(new N.Vector3(x0 * 0.5f - 1f, 1f, 0.5f));
-        foreach (int x in Frame(middle, v.ToWorld(new N.Vector3(mid - 2f, 1.8f, -20f)))) yield return x; // on the deck, ahead and to one side: fronts and sides
+        Vector3 middle = v.ToWorld(new N.Vector3(x0 * 0.5f - 0.5f, 1f, 0.5f));
+        foreach (int x in Frame(middle, v.ToWorld(new N.Vector3(mid + 0.5f, 3.1f, -7.5f)))) yield return x; // on the stand: fronts, sides and tops
         Shot("painted-devices.png");
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
@@ -305,6 +327,7 @@ public partial class VesselToolsTest : Node
         foreach (Int3 p in scout.Blocks().Where(b => scout.TypeOf(b.block).Function == "generator").Select(b => b.pos).ToList()) scout.Clear(p);
         CoreCraft.Bank(scout, cat);
         Vector3 spot = _play.FlatSpot(_game.Start, 40f, span: 12f);
+        Clear(spot, 40f); // (open sky round it: it climbs past where a forest's crowns stand)
         Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(scout), (spot + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         v.Power.ChargeMJ = v.Power.CapacityMJ;
@@ -315,8 +338,9 @@ public partial class VesselToolsTest : Node
         for (int t = 0; t < 600 && v.AboveGround < 12f; t++) yield return 0;
         _game.Controls.Hold(Key.Space, false);
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(sat && v.Powered && v.AboveGround > 8f && !v.Structure.Blocks().Any(b => v.Structure.TypeOf(b.block).Function == "generator"),
-            $"{v.Name}, no generator aboard, flies on its {v.Power.CapacityMJ:F0} MJ bank: {v.AboveGround:F1} m up, {v.Power.ChargeMJ:F0} MJ left");
+        double? cap = Slice.Ui.StructureReadout.Of(v).CapCharge;
+        Check(sat && v.Powered && v.AboveGround > 8f && !v.Structure.Blocks().Any(b => v.Structure.TypeOf(b.block).Function == "generator") && cap is > 0 and <= 1,
+            $"{v.Name}, no generator aboard, flies on its {v.Power.CapacityMJ:F0} MJ bank: {v.AboveGround:F1} m up, {v.Power.ChargeMJ:F0} MJ left, its CAP gauge at {cap:P0}");
         Shot("capacitor-flight.png");
         _game.Survivor.StandUp();
         _game.Zone.Remove(v);
@@ -473,14 +497,19 @@ public partial class VesselToolsTest : Node
     {
         GD.Print($"-- a hover rig's {front} eats a tree into wood --");
         Vector3 feet = _game.Survivor.WorldFeet;
-        // A tree on level ground, of the narrowest crown, the nearest; on a world with none, the nearest plant (a treeless world's harvest is biomass).
+        // Any plant, on any ground: a tree first, the narrowest crown (a wide one reaches the rig's hull, which breaks it), the levelest
+        // ground, the nearest; on a world with no tree, the nearest plant (a treeless world's harvest is biomass). The rig is set down on
+        // its uphill side, so its blades and beam stand over the plant's root, never under it.
+        Vector3 Toward(int k) => new(MathF.Cos(k * MathF.Tau / 8f), 0f, MathF.Sin(k * MathF.Tau / 8f));
+        float Ground(Vector3 at) => _game.Zone.Grounds.Natural(at.X, at.Z);
+        float Rough(in TerrainStreamer.PlantSighting f) { Vector3 r = f.Root; return Enumerable.Range(0, 8).Max(k => MathF.Abs(Ground(r + Toward(k) * 6f) - r.Y)); }
         var plants = _game.Zone.Streamer.FloraNear(feet, 300f)
-            .Where(f => !SurfaceZone.IsBoulder(f.Kind) && f.Variant >= 0 && !_game.Zone.Planet.Felled.Contains(f.Id) && _game.Zone.Places.PlaceAt(f.Root) == null
-                        && Enumerable.Range(0, 8).All(k => MathF.Abs(_game.Zone.Grounds.Natural(f.Root.X + MathF.Cos(k) * 6f, f.Root.Z + MathF.Sin(k) * 6f) - f.Root.Y) < 1.2f))
-            .OrderBy(f => TreeFx.IsTree(f.Kind) ? 0 : 1).ThenBy(f => MathF.Round((_game.Zone.SpeciesOf(f.Plant)?.CrownRadius ?? 1f) * f.Scale)).ThenBy(f => f.Root.DistanceTo(feet)).ToList(); // (narrowest crowns first: a wide one reaches the rig's hull, which breaks it)
+            .Where(f => !SurfaceZone.IsBoulder(f.Kind) && f.Variant >= 0 && !_game.Zone.Planet.Felled.Contains(f.Id) && _game.Zone.Places.PlaceAt(f.Root) == null)
+            .OrderBy(f => TreeFx.IsTree(f.Kind) ? 0 : 1).ThenBy(f => MathF.Round((_game.Zone.SpeciesOf(f.Plant)?.CrownRadius ?? 1f) * f.Scale))
+            .ThenBy(f => MathF.Round(Rough(f))).ThenBy(f => f.Root.DistanceTo(feet)).ToList();
         if (plants.Count == 0)
         {
-            Check(_game.Zone.Streamer.FloraNear(feet, 300f).All(f => SurfaceZone.IsBoulder(f.Kind)), $"a plant on level ground within 300 m to mow ({_game.World}: none, though it grows some)");
+            Check(_game.Zone.Streamer.FloraNear(feet, 300f).All(f => SurfaceZone.IsBoulder(f.Kind)), $"a plant within 300 m to mow ({_game.World}: none, though it grows some)");
             GD.Print($"  (nothing grows within 300 m of this world's start ({_game.World}): no harvest to show here)");
             yield break;
         }
@@ -492,18 +521,23 @@ public partial class VesselToolsTest : Node
         Vector3 away = default;
         float trunk = 0f;
         Vessel v = null;
-        foreach (var candidate in plants.Take(5))
+        Structure shape = Rig(cat, g, front, drills: Array.Empty<Int3>());
+        var (lo, hi) = shape.Bounds();
+        float span = new Vector3(hi.X - lo.X + 1, hi.Y - lo.Y + 1, hi.Z - lo.Z + 1).Length() * shape.Grid.CellSize; // (the rig corner to corner)
+        // (three trees at most, then three smaller plants: a crown hanging low over the rig's hull breaks as it sets down, topples, and is passed)
+        foreach (var candidate in plants.Where(f => TreeFx.IsTree(f.Kind)).Take(3).Concat(plants.Where(f => !TreeFx.IsTree(f.Kind)).Take(3)))
         {
             tree = candidate;
             trunk = (_game.Zone.SpeciesOf(tree.Plant)?.TrunkRadius ?? 0.4f) * tree.Scale;
-            // Every other tree and boulder round it felled, so only this one stands in the harvester's way.
-            foreach (var (solid, off) in _game.Zone.Streamer.SolidsNear(tree.Root, face + standoff + 10f, canopies: true).ToList())
-                if (solid.Id != tree.Id) _game.Zone.Fell(solid.Id, solid.Center + off);
-            away = (feet - tree.Root) with { Y = 0f };
-            away = away.LengthSquared() > 0.01f ? away.Normalized() : Vector3.Right;
+            // Every other tree and boulder round it felled, out past the rig's far end by a crown, so only this one stands in the
+            // harvester's way and no crown reaches its hull (one broken by it topples).
+            Clear(tree.Root, face + standoff + span + 10f, tree.Id);
+            Vector3 root = tree.Root;
+            away = Toward(Enumerable.Range(0, 8).MaxBy(k => Ground(root + Toward(k) * (face + standoff))));
             float heading = MathF.Atan2(away.X, away.Z); // facing the tree: ahead is -away
             Vector3 right = GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(heading), N.Vector3.UnitX).ToGodot();
-            foreach (int x in SetDown(Rig(cat, g, front), tree.Root + away * (face + trunk + standoff) - right * lateral, heading, got => v = got)) yield return x;
+            Vector3 at = tree.Root + away * (face + trunk + standoff) - right * lateral;
+            foreach (int x in SetDown(Rig(cat, g, front, drills: Array.Empty<Int3>()), at with { Y = Ground(at) }, heading, got => v = got)) yield return x;
             if (v != null && !_game.Zone.Planet.Felled.Contains(tree.Id)) break;
             GD.Print($"  (set-up: the rig set down beside a {tree.Kind} felled it; the next)");
             _game.Survivor.StandUp();
@@ -514,7 +548,7 @@ public partial class VesselToolsTest : Node
         if (!Check(v != null, $"the rig set down beside a plant without felling it ({plants.Count} near)")) yield break;
         bool isTree = TreeFx.IsTree(tree.Kind);
         string crop = isTree ? StructureWork.Wood : StructureWork.Biomass;
-        if (!isTree) GD.Print($"  (no tree on level ground within 300 m of this world's start: a {tree.Kind} instead, for biomass)");
+        if (!isTree) GD.Print($"  (no tree within 300 m of this world's start: a {tree.Kind} instead, for biomass)");
         Vector3 nose = v.ToWorld(new N.Vector3(lateral, 0f, -face));
         float gap = new Vector2(nose.X - tree.Root.X, nose.Z - tree.Root.Z).Length() - trunk;
         Check(gap < _game.Zone.Data.Rules.Working[front].Reach, $"its {front} {gap:F1} m from the {tree.Kind}'s trunk (scale {tree.Scale:F2})");
@@ -524,11 +558,13 @@ public partial class VesselToolsTest : Node
         int lying = Lying(); // (any the rig's hull broke setting down)
         bool Toppled() => Lying() > lying;
         bool Half() => _game.Zone.Gone(tree.Id) || _game.Zone.PlantHealth(tree).Hp < _game.Zone.PlantMax(tree) * 0.5f;
-        if (_shots != null && slot == "harvesters")
+        if (_shots != null && slot == "harvesters" && !isTree) GD.Print("  (no picture: only a tree is drawn being shredded)");
+        if (_shots != null && slot == "harvesters" && isTree)
         {
-            // The picture: from beside the rig's nose, the blades spun up and the tree half eaten down where it stands.
+            // The picture: from beside the rig's nose, over the grass, the drum spun up and the whole tree half eaten down where it stands.
             Vector3 side = Vector3.Up.Cross(away).Normalized();
-            foreach (int x in Frame(tree.Root + Vector3.Up * 2f, tree.Root + side * 9f + away * 3f + Vector3.Up * 2f)) yield return x;
+            Vector3 eye = tree.Root + side * 10f + away * 2f;
+            foreach (int x in Frame(tree.Root + Vector3.Up * 2f, eye with { Y = MathF.Max(Ground(eye), tree.Root.Y) + 3f })) yield return x;
             // Fed till half eaten, then held a moment while the scatter is redrawn without the standing tree (its old drawing dissolves out).
             for (int k = 0, quiet = 0; k < 60 * 30 && quiet < 45; k++)
             {
@@ -552,11 +588,11 @@ public partial class VesselToolsTest : Node
         }
         _game.Controls.Primary = false;
         foreach (int x in _drive.Wait(10)) yield return x;
-        int got = v.Storage.Count(crop) - wood;
+        double got = v.Storage.Count(crop) - wood + v.Bar.Work.Owed(crop); // (what it earned: put in storage, and the fraction carried to its next bite)
         float worth = MathF.Max(1f, MathF.Round(_game.Zone.Data.Rules.Materials.BiomassPerPlant * Math.Clamp(tree.Scale, 0.5f, 3f))) * (isTree ? _game.Zone.Data.Rules.Plants.TreeYield : 1f);
-        Check(gone && v.Bar.Work.Felled > 0 && (got > 0 || slot != "harvesters"), $"held, it eats the {tree.Kind} ({gone}) into {crop} in core storage ({got} of the {worth:F1} it is worth; {(gone ? 0 : _game.Zone.PlantHealth(tree).Hp / _game.Zone.PlantMax(tree)):P0} of it left after {hold:F0} s)");
+        Check(gone && v.Bar.Work.Felled > 0 && (got > 0 || slot != "harvesters"), $"held, it eats the {tree.Kind} ({gone}) into {crop} in core storage ({got:0.##} of the {worth:F1} it is worth, paid and carried; {(gone ? 0 : _game.Zone.PlantHealth(tree).Hp / _game.Zone.PlantMax(tree)):P0} of it left after {hold:F0} s)");
         if (isTree) Check(standing && !Toppled(), $"it is shredded where it stands, from where it bites down: still being eaten half way ({standing}), and nothing toppled ({!Toppled()})");
-        yielded(isTree ? got / worth : float.NaN); // (a beam ahead passes over what grows low: trees only are compared)
+        yielded(isTree ? (float)got / worth : float.NaN); // (a beam ahead passes over what grows low: trees only are compared)
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
@@ -573,7 +609,7 @@ public partial class VesselToolsTest : Node
     {
         GD.Print("-- a hover rig kills and consumes --");
         WildlifePatch patch = _game.Zone.Wildlife;
-        Species kind = patch.Fauna.Species.Where(s => !s.Flies && !s.Burrows && s.Figure == null && !s.Husk && s.Rig != RigKind.Swarm && s.Drops.Meat > 0f && s.Body.Size <= 2.5f).MinBy(s => MathF.Abs(s.Body.Size - 0.8f)); // (one small enough to lie where it fell, under a laser's one beam)
+        Species kind = patch.Fauna.Species.Where(s => !s.Flies && !s.Burrows && s.Figure == null && !s.Husk && s.Rig != RigKind.Swarm && s.Drops.Meat >= 2 && s.Body.Size <= 2.5f).MinBy(s => MathF.Abs(s.Body.Size - 0.8f)); // (one small enough to lie where it fell, under a laser's one beam)
         const float Heading = 0.7f;
         Vessel v = null;
         // (flat ground away from where the drills bored before)
@@ -585,11 +621,14 @@ public partial class VesselToolsTest : Node
         string[] goods = { "iron-bar", "copper-wire" };
         int Count(Vessel on, params string[] ids) => ids.Sum(on.Storage.Count);
 
+        // One put down in the patch that holds the spot (not the one round the view, which may not reach it).
+        Creature Put(Species s, Vector3 at) { LifePatch p = patch.PatchAt(at); return p.Sim.Spawn(s, p.PatchLocal(at)); }
+
         // A person killed where they stood, twelve known things on their body.
         Creature Dead(Vector3 at)
         {
             Species folk = patch.Life.People.Person((ulong)Random.Shared.NextInt64(), PersonRole.Worker, Occupancy.Friendly);
-            Creature person = patch.Sim.Spawn(folk, patch.PatchLocal(at));
+            Creature person = Put(folk, at);
             patch.Damage(person, 9999f, _game.Local);
             Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == person) ?? _game.Corpse(person.Species, new Bill().Add("stone", 1), patch.WorldOf(person), person, () => person.Removed);
             body.Storage.TryTake(body.Storage.Contents);
@@ -601,6 +640,10 @@ public partial class VesselToolsTest : Node
         // A person's body consumed where it lies by a rig's part; what came into core storage.
         IEnumerable<int> Body(Vessel on, string slot, Creature person, Action<int> took)
         {
+            // (what the lens looks down on, should the body be missed: what its beam meets first, and how high the body's middle lies)
+            Vector3 mid = Carcass.At(_game.Zone, person), lens = Middle(on, Laser);
+            string below = _game.Arms.Sweep(lens.ToNumerics(), (lens + Vector3.Down * 15f).ToNumerics(), on, _game.Local, 0f, out var met) ? $"{met.Kind} {met.Distance:F1} m down" : "nothing";
+            float over = mid.Y - _game.Zone.Grounds.Natural(mid.X, mid.Z), wide = new Vector2(mid.X - lens.X, mid.Z - lens.Z).Length();
             int had = Count(on, goods);
             foreach (int x in Press(on, slot)) yield return x;
             for (int t = 0; t < 60 * 6 && !person.Removed; t++) { _game.Controls.Primary = true; yield return 0; }
@@ -608,14 +651,14 @@ public partial class VesselToolsTest : Node
             on.Bar.Picked.Remove(slot); // (let go)
             foreach (int x in _drive.Wait(10)) yield return x;
             int got = Count(on, goods) - had;
-            Check(person.Removed && !Lying(person), $"by its {slot}, a person's body is consumed ({person.Removed}), nothing left lying ({!Lying(person)}): {got} of their 12 things into core storage");
+            Check(person.Removed && !Lying(person), $"by its {slot}, a person's body is consumed ({person.Removed}), nothing left lying ({!Lying(person)}): {got} of their 12 things into core storage{(person.Removed ? "" : $" (its middle {over:+0.00;-0.00} m over the ground, {wide:F1} m from under the lens; the lens's beam meets {below})")}");
             took(got);
         }
 
         // A living animal under a rig's part, killed and consumed; what came into core storage.
         IEnumerable<int> Beast(Vessel on, string slot, Vector3 at, Action<int> took)
         {
-            Creature beast = patch.Sim.Spawn(kind, patch.PatchLocal(at));
+            Creature beast = Put(kind, at);
             patch.Frozen = true; // (it stands where it was put: a living one would wander off the tool before it starts)
             int had = Count(on, "meat", "hide", "rare-tissue");
             foreach (int x in Press(on, slot)) yield return x;
@@ -627,7 +670,11 @@ public partial class VesselToolsTest : Node
             on.Bar.Picked.Remove(slot);
             foreach (int x in _drive.Wait(10)) yield return x;
             int got = Count(on, "meat", "hide", "rare-tissue") - had;
-            Check(died && beast.Removed && !Lying(beast), $"by its {slot}, a living {kind.Name} is killed ({died}) and consumed whole ({beast.Removed}), nothing left lying ({!Lying(beast)}): {got} meat and hide into core storage (health {beast.Health:F0}, harmed {on.Bar.Work.Harmed - harmed:F0}, size {kind.Body.Size:F1}, its middle {Carcass.At(_game.Zone, beast).DistanceTo(at):F1} m from where it was put)");
+            // (should it live: what a ray along the rig's line meets first, from 1.5 m short of the beast's middle, and how high that lies)
+            Vector3 mid = Carcass.At(_game.Zone, beast), ahead = (on.ToWorld(-N.Vector3.UnitZ) - on.ToWorld(N.Vector3.Zero)).Normalized();
+            string meets = beast.Removed ? "" : _game.Arms.Sweep((mid - ahead * 1.5f).ToNumerics(), (mid + ahead).ToNumerics(), on, _game.Local, 0f, out var met)
+                ? $"; the line to it meets {met.Kind} {met.Distance:F1} m on, its middle {mid.Y - _game.Zone.Grounds.Natural(mid.X, mid.Z):+0.00;-0.00} m over the ground" : "; the line to it meets nothing";
+            Check(died && beast.Removed && !Lying(beast), $"by its {slot}, a living {kind.Name} is killed ({died}) and consumed whole ({beast.Removed}), nothing left lying ({!Lying(beast)}): {got} meat and hide into core storage (health {beast.Health:F0}, harmed {on.Bar.Work.Harmed - harmed:F0}, size {kind.Body.Size:F1}, its middle {mid.DistanceTo(at):F1} m from where it was put{meets})");
             took(got);
         }
 
@@ -643,7 +690,7 @@ public partial class VesselToolsTest : Node
         {
             Vector3 bit = Under(Middle(v, Drills[1]));
             Species folk = patch.Life.People.Person((ulong)Random.Shared.NextInt64(), PersonRole.Worker, Occupancy.Friendly);
-            Creature person = patch.Sim.Spawn(folk, patch.PatchLocal(bit));
+            Creature person = Put(folk, bit);
             patch.Frozen = true; // (they stand where they were put: hurt, they would run off the bit)
             foreach (int x in _drive.Wait(5)) yield return x;
             var held = new Bill(v.Storage.Contents);
@@ -673,19 +720,22 @@ public partial class VesselToolsTest : Node
         Vector3 lensOff = (Middle(v, Laser) - v.Body.WorldPosition.ToGodot()) with { Y = 0f };
         Vector3 side = GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(Heading), N.Vector3.UnitX).ToGodot();
         _game.Zone.Remove(v);
-        Creature second = Dead(Under(spot + side * 20f));
+        Vector3 aside = Under(spot + side * 20f);
+        Clear(aside, 6f); // (nothing standing over it)
+        foreach (int x in Arrive(aside + side * 4f)) yield return x;
+        Creature second = Dead(aside);
         foreach (int x in _drive.Wait(90)) yield return x; // (lying still)
         Vector3 lie = Carcass.At(_game.Zone, second);
         Vessel w = null;
         foreach (int x in SetDown(Rig(cat, g, drills: OneDrill), Under(lie - lensOff), Heading, got => w = got)) yield return x;
         if (w == null) yield break;
         foreach (int x in Body(w, "lasers", second, n => bodyBeam = n)) yield return x;
-        Check(bodyBlades == 12 && bodyBeam < bodyBlades, $"a mining laser takes less of a body than a harvester ({bodyBeam} of 12 things, against {bodyBlades})");
-        if (kind == null) GD.Print("  (no small walking animal with meat on this world: the animals are not tried)");
+        Check(bodyBlades == 12 && bodyBeam > 0 && bodyBeam < bodyBlades, $"a mining laser takes some of a body, less than a harvester ({bodyBeam} of 12 things, against {bodyBlades})");
+        if (kind == null) GD.Print("  (no small walking animal with two meat or more on this world: the animals are not tried)");
         else
         {
             foreach (int x in Beast(w, "lasers", Under(Middle(w, Laser)), n => beastBeam = n)) yield return x;
-            Check(beastBlades > 0 && beastBeam < beastBlades, $"a mining laser takes less of a {kind.Name} than a harvester ({beastBeam} meat and hide, against {beastBlades})");
+            Check(beastBeam > 0 && beastBeam < beastBlades, $"a mining laser takes some of a {kind.Name}, less than a harvester ({beastBeam} meat and hide, against {beastBlades})");
         }
         _game.Zone.Remove(w);
         foreach (int x in _drive.Wait(5)) yield return x;

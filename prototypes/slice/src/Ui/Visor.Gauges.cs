@@ -23,14 +23,17 @@ public readonly record struct IconState(HudIcon Icon, bool On, Color Tone);
 /// the capacitors supply), generator fuel's time left (s), the warp fuel's reach (AU) and the fold fuel's (LY). Null where
 /// it has none to show.
 /// </summary>
-public readonly record struct StructureReadout(double? CapUse, double? FuelSeconds, double? WarpAu, double? FoldLy)
+public readonly record struct StructureReadout(double? CapCharge, double? FuelSeconds, double? WarpAu, double? FoldLy)
 {
-    /// <summary>A structure's readouts from its live power (<see cref="GalHack.Items.Bridge.StructurePower"/>): none without a generator, or a drive.</summary>
+    /// <summary>
+    /// A structure's readouts from its live power (<see cref="GalHack.Items.Bridge.StructurePower"/>): its capacitor bank's charge (every
+    /// device draws from it, T4.11), its fuel's time while a generator burns it, its drives' reach; none where it has no such thing.
+    /// </summary>
     public static StructureReadout Of(Vessel v)
     {
         GalHack.Items.Bridge.StructurePower p = v.Power;
-        bool generator = p.GeneratorMW > 0;
-        return new(generator ? p.Usage : null, generator ? p.SecondsLeft : null, p.Range("warp-drive")?.Reach, p.Range("fold-drive")?.Reach);
+        double bank = p.CapacityMJ;
+        return new(bank > 0 ? p.ChargeMJ / bank : null, p.GeneratorMW > 0 ? p.SecondsLeft : null, p.Range("warp-drive")?.Reach, p.Range("fold-drive")?.Reach);
     }
 }
 
@@ -91,18 +94,18 @@ public partial class Visor
         };
     }
 
-    /// <summary>The structure's gauges, top to bottom: capacitor supply in use, fuel's operating time in minutes, warp AU and fold LY left.</summary>
+    /// <summary>The structure's gauges, top to bottom: the capacitor bank's charge, fuel's operating time in minutes, warp AU and fold LY left.</summary>
     public Gauge[] StructureGauges(Vessel v)
     {
         StructureReadout r = StructureReadout.Of(v);
         Gauge Row(string label, double? value, Func<double, string> shown, Color tone, double? share = null) =>
             new(label, value is double x ? shown(x) : "--", share, value == null ? C.Dim : tone, false, false);
-        double cap = r.CapUse ?? 0, fuel = r.FuelSeconds ?? 0;
+        double cap = r.CapCharge ?? 0, fuel = r.FuelSeconds ?? 0;
         // A warp under way: its spool's share, then the tunnel.
         Slice.Orbit.Jump j = Game.Spaceflight?.Jumping is { Running: true } run && run.Carrier == v && run.Drive == Slice.Orbit.Spaceflight.WarpDrive ? run : null;
         return new[]
         {
-            Row("CAP", r.CapUse, x => $"{x * 100:F0}%", cap > 1 ? C.Danger : cap > 0.9 ? C.Warn : C.Good, r.CapUse),
+            Row("CAP", r.CapCharge, x => $"{x * 100:F0}%", cap < 0.1 ? C.Danger : cap < 0.25 ? C.Warn : C.Good, r.CapCharge),
             Row("FUEL", r.FuelSeconds, x => double.IsInfinity(x) ? "IDLE" : $"{x / 60:F0} MIN", fuel <= 0 ? C.Danger : fuel < 300 ? C.Warn : C.Good),
             j == null ? Row("WARP", r.WarpAu, x => $"{x:F1} AU", r.WarpAu < 1 ? C.Danger : C.Good)
                 : new Gauge("WARP", j.Now == Slice.Orbit.Jump.Stage.Spool ? $"SPOOL {j.Spooled * 100:F0}%" : "TUNNEL", j.Now == Slice.Orbit.Jump.Stage.Spool ? j.Spooled : 1.0, C.Accent, false, false),

@@ -267,7 +267,7 @@ public sealed class SleeperTool
     /// <summary>The ground it has worn and what it has earned in fractions (shared with every tool that wears the ground).</summary>
     readonly GroundWork _ground;
     /// <summary>What has been earned and is not yet a whole item, all told (tests).</summary>
-    public double Owed => _ground.Owed;
+    public double Owed => _ground.Owed();
 
     /// <summary>Hurt cells still being remembered (tests and stats).</summary>
     public int ChippedCells => _ground.Chipped;

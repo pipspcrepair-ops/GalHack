@@ -17,7 +17,9 @@ namespace Slice.Player;
 /// wears the cell at its centre, and less the cells about it, and what the ground gives trickles in by the share of each cell
 /// worn (an ore cell its ore, rock its stone). A cell worn through is dug out (the terrain store holds a cell whole, so the
 /// ground sinks a cell at a time). Bedrock and anchored ground are passed by. It remembers the wear on the cells it has touched,
-/// and what it has earned short of a whole item, which it pays out as whole items as the fractions add up.
+/// and, item by item, how far what it has paid in whole items differs from what it has earned: each payment is rounded to the
+/// nearest whole and the difference carried, so what it pays never strays half an item from what was earned (a quarter share of
+/// a tree worth three pays one).
 /// </summary>
 public sealed class GroundWork
 {
@@ -27,7 +29,7 @@ public sealed class GroundWork
 
     /// <summary>Work done on each cell touched but not yet taken (damage units), with when it last was.</summary>
     readonly Dictionary<Int3, (float Hurt, double At)> _cellHurt = new();
-    /// <summary>Resources earned in fractions, paid out as whole items as they add up.</summary>
+    /// <summary>What was earned less what was paid, by item: within half an item either way.</summary>
     readonly Dictionary<string, double> _pool = new(StringComparer.Ordinal);
     double _clock;
 
@@ -38,8 +40,8 @@ public sealed class GroundWork
         _yields = zone.Data.Rules.Materials;
     }
 
-    /// <summary>What has been earned and is not yet a whole item, all told.</summary>
-    public double Owed => _pool.Values.Sum();
+    /// <summary>What has been earned and not paid (less what was paid ahead of being earned), of one item or all told.</summary>
+    public double Owed(string id = null) => id == null ? _pool.Values.Sum() : _pool.GetValueOrDefault(id);
 
     /// <summary>Worn cells still remembered.</summary>
     public int Chipped => _cellHurt.Count;
@@ -59,12 +61,19 @@ public sealed class GroundWork
     /// <summary>Earns a share of something: whole items go to <paramref name="give"/> as the fractions add up, and are counted in <paramref name="got"/>.</summary>
     public void Earn(string id, double amount, Action<string, int> give, SortedDictionary<string, int> got = null)
     {
-        double have = _pool.GetValueOrDefault(id) + amount;
-        int whole = (int)Math.Floor(have + 1e-9);
-        _pool[id] = have - whole;
+        int whole = Settle(id, amount);
         if (whole <= 0) return;
         give(id, whole);
         if (got != null) got[id] = got.GetValueOrDefault(id) + whole;
+    }
+
+    /// <summary>The whole items earning <paramref name="amount"/> pays now (the nearest whole to it and what is carried), the rest carried.</summary>
+    public int Settle(string id, double amount)
+    {
+        double have = _pool.GetValueOrDefault(id) + amount;
+        int whole = (int)Math.Floor(have + 0.5 + 1e-9);
+        _pool[id] = have - whole;
+        return whole;
     }
 
     /// <summary>

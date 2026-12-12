@@ -83,7 +83,7 @@ public partial class BlueprintTest : Node
         var plans = new List<(string File, Structure Plan, Structure Again)>();
         foreach (BlueprintSet.Design d in BlueprintSet.All)
         {
-            string path = Path.Combine(Repo, d.File), text = d.Make(data.Catalogue);
+            string path = Path.Combine(Repo, d.File), text = BlueprintSet.Write(d, data.Catalogue);
             if (write) File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
             else Check(File.Exists(path) && File.ReadAllText(path).Replace("\r\n", "\n") == text, $"{d.File} is what the set writes (else run with --write)");
             Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
@@ -185,8 +185,6 @@ public partial class BlueprintTest : Node
 
         // Every exhaust, plate and pad face clear (a pad's foot reaches down to attach); the lift balanced round the centre of mass.
         var blocked = new List<string>();
-        N.Vector3 liftAt = N.Vector3.Zero;
-        float liftSum = 0f;
         foreach (var (p, b) in s.Blocks())
         {
             BlockType t = s.TypeOf(b);
@@ -195,15 +193,10 @@ public partial class BlueprintTest : Node
             var cells = s.CellsOf(p, b).ToList();
             int face = cells.Max(c => Int3.Dot(c, away.Vec()));
             if (cells.Any(c => Int3.Dot(c, away.Vec()) == face && s.Has(c + away.Vec()))) blocked.Add($"{t.Id} at {p}");
-            bool lifts = hover ? t.Function == "hover" : t.IsThruster && away == Dir.NegY;
-            if (!lifts) continue;
-            float f = hover ? 1f : t.Thrust;
-            liftAt += s.CentreOf(p, b) * f;
-            liftSum += f;
         }
         Check(blocked.Count == 0, $"{name}: every exhaust{(hover ? " and plate" : " and pad")} faces open air{(blocked.Count > 0 ? ": blocked " + string.Join(", ", blocked.Take(4)) : "")}");
         N.Vector3 com = StructureBridge.Mass(s).CenterOfMass / s.Grid.CellSize;
-        liftAt /= MathF.Max(liftSum, 1e-3f);
+        N.Vector3 liftAt = BlueprintSet.LiftCentre(s);
         float off = new N.Vector2(com.X - liftAt.X, com.Z - liftAt.Z).Length() * s.Grid.CellSize;
         var pads = s.Blocks().Where(x => s.TypeOf(x.block).Function == "gear").SelectMany(x => s.CellsOf(x.pos, x.block)).ToList();
         // It rests on its pads, or on its keel where it has none (building's example has no pads).
@@ -304,6 +297,7 @@ public partial class BlueprintTest : Node
         foreach (int x in _drive.Wait(120)) yield return x;
         Check(MathF.Abs(Height(v) - held) < 1f && MathF.Abs(v.Body.Velocity.Y) < 0.5f,
             $"{name}: hands off, the climb stops in {t / 60f:F1} s and it hovers ({Height(v) - held:+0.0;-0.0} m in 2 s)");
+        Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds aloft on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
 
         c.Hold(Key.W);
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -422,6 +416,7 @@ public partial class BlueprintTest : Node
         int t = 0;
         for (; t < 900 && Flat() > 1f; t++) yield return 0;
         Check(ran > 5f && t < 60 * (fast / 5f + 3f), $"{name}: rides its plates {ran:F0} m in 2 s, up to {fast:F0} m/s, and stops within {t / 60f:F1} s (velocity {v.Body.Velocity}, {v.AboveGround:F1} m over the ground, up {MathX.Up(v.Body.Rotation).Y:F2})");
+        Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds riding on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
     }
 }
 

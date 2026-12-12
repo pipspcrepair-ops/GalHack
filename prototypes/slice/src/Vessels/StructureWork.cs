@@ -42,6 +42,8 @@ public sealed class StructureWork
     /// <summary>Cells dug out, hit points mended, plants felled and bodies taken (tests).</summary>
     public int Dug, Felled, Taken;
     public float Mended, Harmed;
+    /// <summary>What its parts have earned of an item and not yet put in core storage: a fraction carried to the next bite (tests).</summary>
+    public double Owed(string id) => _ground?.Owed(id) ?? 0.0;
 
     public StructureWork(Vessel v) => _v = v;
 
@@ -70,7 +72,7 @@ public sealed class StructureWork
             bool repair = b.Alt && part.Repair > 0, mow = part.Work == "mow";
             float seconds = share * Zone.Data.Rules.Tool.DigInterval;
             if (!pulse && !part.Beam) continue; // (a beam is laid every tick; the rest only look on a pulse)
-            if (pulse && share > 0f && mow) MowAround(at, b, part, seconds);
+            if (pulse && share > 0f && mow) MowAround(pilot, at, b, part, seconds);
             foreach (var (from, dir) in Faces(at, b, t, part))
             {
                 ShotHit hit = default;
@@ -131,7 +133,7 @@ public sealed class StructureWork
         // laser too "but not as effective"; a drill consumes nothing): a body lying in its way, or a plant nearer than what it met (a
         // harvester's own sweep takes those round it).
         bool eats = part.Consume > 0f;
-        if (eats && Carcass.Along(Zone, from, dir, reach) is { } body)
+        if (eats && Carcass.Along(Zone, from, dir, hit.Kind == HitKind.Ground ? reach + Carcass.Sunk : reach) is { } body) // (one lying on a slope sinks into it)
         {
             Consume(body, part.Consume);
             return;
@@ -148,9 +150,7 @@ public sealed class StructureWork
             case HitKind.Creature or HitKind.Person when !_struck.Add(hit.Thing):
                 return;
             case HitKind.Creature when hit.Thing is Creature { Dead: false } c:
-                Zone.Wildlife.Damage(c, living, by);
-                Harmed += living;
-                Zone.Dust.Puff(hit.Point.ToGodot(), Flesh, 0.5f);
+                Hurt(c, by, living, hit.Point.ToGodot());
                 return;
             case HitKind.Person when hit.Thing is Town.Person { Dead: false } p:
                 p.Town.Struck(p, living, DamageClass.Kinetic, by);
@@ -191,12 +191,12 @@ public sealed class StructureWork
     void Consume(object body, float share)
     {
         Vector3 lay = Carcass.At(Zone, body);
+        _ground ??= new GroundWork(Zone);
         Carcass.Take(Zone, body, (id, n) =>
         {
-            int keep = (int)MathF.Round(n * share), put = keep > 0 ? Put(id, keep) : 0;
+            int keep = Math.Min(n, _ground.Settle(id, n * share)), put = keep > 0 ? Put(id, keep) : 0;
             return n - (keep - put);
         });
-        _ground ??= new GroundWork(Zone);
         _ground.Earn(Biomass, share, Give);
         Taken++;
         Zone.Blood.Pop(lay + Vector3.Up * 0.5f, (body is Town.Person p ? p.Looks : ((Creature)body).Species)?.Blood ?? Flesh, 40);
@@ -204,9 +204,10 @@ public sealed class StructureWork
 
     /// <summary>
     /// A harvester's sweep: every plant rooted under its blades or ahead of them, its width wide and out to its reach, and no higher
-    /// than its blades' top, is eaten where it stands from the blades' height down (rocks are ridden over), however low it grows.
+    /// than its blades' top, is eaten where it stands from the blades' height down (rocks are ridden over), however low it grows; and
+    /// every animal there is harmed, or its body consumed, however small (its rays, a metre apart, pass either side of one).
     /// </summary>
-    void MowAround(Int3 at, Block b, SliceRules.WorkingPart part, float seconds)
+    void MowAround(Slice.Player.Sleeper by, Int3 at, Block b, SliceRules.WorkingPart part, float seconds)
     {
         float cell = S.Grid.CellSize;
         Vector3 Point(float x, float y, float z) => _v.ToWorld(S.PointOf(at, b, new N.Vector3(x, y, z)) * cell);
@@ -222,6 +223,26 @@ public sealed class StructureWork
             if (along < -0.5f || along > part.Reach || MathF.Abs(d.Dot(across)) > half + 0.3f || d.Dot(up) > high) continue;
             Mow(p, part.Wear * part.Consume * seconds, MathF.Max(0.2f, -d.Dot(up)), part.Consume, ahead);
         }
+        float living = part.Harm * part.Consume * seconds;
+        foreach (LifePatch patch in Zone.Wildlife.Patches)
+            foreach (Creature c in patch.Sim.Creatures.ToList())
+            {
+                if (c.Dead && c.Species.Id == CharacterModel.Sleeper.Id) continue;
+                Vector3 mid = c.Dead ? Carcass.At(Zone, c) : patch.FromPatch(c.Position), d = mid - face;
+                float along = d.Dot(ahead), r = c.Radius;
+                if (along < -0.5f - r || along > part.Reach + r || MathF.Abs(d.Dot(across)) > half + r || d.Dot(up) > high || d.Dot(up) < -MaxRows * RowGap - r) continue;
+                if (!_struck.Add(c)) continue;
+                if (c.Dead) Consume(c, part.Consume);
+                else Hurt(c, by, living, mid);
+            }
+    }
+
+    /// <summary>A living animal harmed by a part, in a spray of blood.</summary>
+    void Hurt(Creature c, Slice.Player.Sleeper by, float harm, Vector3 at)
+    {
+        Zone.Wildlife.Damage(c, harm, by);
+        Harmed += harm;
+        Zone.Dust.Puff(at, Flesh, 0.5f);
     }
 
     /// <summary>Wears the ground where a digging part's ray meets it, the ore into core storage.</summary>

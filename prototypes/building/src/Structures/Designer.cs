@@ -177,6 +177,29 @@ public sealed class Designer
     /// <summary>The cells where <see cref="Cap"/> closed a ramp end with a plain block for want of a piece that carries the line on.</summary>
     public readonly List<Int3> Frames = new();
 
+    /// <summary>The cells kept clear round a structure's doors, stairs, ladders and chairs, and along its thrusters' and hover plates' exhaust (5 cells).</summary>
+    public static HashSet<Int3> Keep(Structure s)
+    {
+        var keep = new HashSet<Int3>();
+        foreach (var (p, b) in s.Blocks())
+        {
+            BlockType t = s.TypeOf(b);
+            bool stairs = t.IsArmor && s.ShapeOf(b).IsStairs;
+            if (t.IsDoor || stairs || t.IsLadder || t.IsCommandChair)
+            {
+                int r = stairs || t.IsCommandChair ? 1 : 2;
+                foreach (Int3 c in s.CellsOf(p, b))
+                    foreach (Int3 o in Cells(c - new Int3(r, r, r), c + new Int3(r, r, r))) keep.Add(o);
+            }
+            bool jet = t.IsThruster || t.Function == "hover";
+            if (!jet) continue;
+            Dir away = Orientations.ToWorld(b.Rot, t.IsThruster ? Dir.PosZ : Dir.NegY);
+            foreach (Int3 c in s.CellsOf(p, b))
+                for (int k = 1; k <= 5; k++) keep.Add(c + away.Vec() * k);
+        }
+        return keep;
+    }
+
     /// <summary>
     /// Fills each open triangular ramp side that looks onto outside air with the corner, inverted corner, slope or 1:2 slope, in
     /// whatever turn, whose own face matches it exactly and that leaves the fewest open sides, until none are left or no piece
@@ -184,23 +207,7 @@ public sealed class Designer
     /// </summary>
     public Designer Cap()
     {
-        var keep = new HashSet<Int3>();
-        foreach (var (p, b) in S.Blocks())
-        {
-            BlockType t = S.TypeOf(b);
-            bool stairs = t.IsArmor && S.ShapeOf(b).IsStairs;
-            if (t.IsDoor || stairs || t.IsLadder || t.IsCommandChair)
-            {
-                int r = stairs || t.IsCommandChair ? 1 : 2;
-                foreach (Int3 c in S.CellsOf(p, b))
-                    foreach (Int3 o in Cells(c - new Int3(r, r, r), c + new Int3(r, r, r))) keep.Add(o);
-            }
-            bool jet = t.IsThruster || t.Function == "hover";
-            if (!jet) continue;
-            Dir away = Orientations.ToWorld(b.Rot, t.IsThruster ? Dir.PosZ : Dir.NegY);
-            foreach (Int3 c in S.CellsOf(p, b))
-                for (int k = 1; k <= 5; k++) keep.Add(c + away.Vec() * k);
-        }
+        HashSet<Int3> keep = Keep(S);
         string[] shapes = { "corner", "invcorner", "slope", "slope-2-low" };
         // Each other open side takes the piece whose face matches it, chained up to five deep, when that leaves fewer open sides.
         var whole = System.Diagnostics.Stopwatch.StartNew();

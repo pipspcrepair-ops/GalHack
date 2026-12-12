@@ -16,6 +16,9 @@ namespace Slice.Player;
 /// </summary>
 public static class Carcass
 {
+    /// <summary>How far into the ground a dead body may lie: its pose lies flat, so on a slope part of it sinks below the surface, m.</summary>
+    public const float Sunk = 0.5f;
+
     /// <summary>The first dead body along a line (a creature's or a person's, anyone's but a sleeper's), on past the living; null when none.</summary>
     public static object Along(SurfaceZone zone, Vector3 from, Vector3 dir, float reach)
     {
