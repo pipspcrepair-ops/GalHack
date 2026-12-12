@@ -161,27 +161,40 @@ public partial class SurfaceTest
     async Task ShoreChecks()
     {
         var rand = new Random();
+        // A replay: --shoreseed=N [--shorekind=Temperate] [--shorevariant=0|1] builds that one world (its kind and variant rolled when not named).
         ulong? fixedSeed = null;
+        int? fixedVariant = null;
+        Archetype archetype = Archetype.Temperate;
         foreach (string arg in OS.GetCmdlineUserArgs())
+        {
             if (arg.StartsWith("--shoreseed=")) fixedSeed = ulong.Parse(arg["--shoreseed=".Length..]);
+            else if (arg.StartsWith("--shorevariant=")) fixedVariant = int.Parse(arg["--shorevariant=".Length..]);
+            else if (arg.StartsWith("--shorekind=")) archetype = Enum.Parse<Archetype>(arg["--shorekind=".Length..], ignoreCase: true);
+        }
         var tallies = ShoreLevels.ToDictionary(l => l, _ => new ShoreTally());
         int worlds = 0, mouths = 0, ringed = 0, ringLooked = 0, mouthSteps = 0, edgeLooked = 0, edgeLifted = 0;
         float worstRing = 0f, worstMouthStep = 0f, edgeLow = float.MaxValue;
         var notes = new List<string>();
         double[] buildMs = new double[3];
         int[] builds = new int[3];
+        string matched = "no world built";
+        bool same = false;
         for (int n = 0; n < (fixedSeed == null ? 3 : 1); n++)
         {
-            var spec = PlanetSpec.Roll(fixedSeed ?? (ulong)rand.NextInt64(), Archetype.Temperate, rand.Next(2));
+            var spec = PlanetSpec.Roll(fixedSeed ?? (ulong)rand.NextInt64(), archetype, fixedVariant ?? rand.Next(Archetypes.Variants(archetype)));
             PlanetWorld w = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
+            // The first world is built again while its shores are looked at (the pool under load): two builds of one seed give the same water.
+            Task<PlanetWorld> again = n == 0 ? Task.Run(() => PlanetWorld.Build(spec, Main.Catalog)) : null;
             var sw = new ShoreWorld(w);
             worlds++;
+            // Where it is looked at is the world's own (its seed's), so a replay of the seed looks at the same places.
+            var at = new Random(unchecked((int)spec.Seed ^ (int)(spec.Seed >> 32)));
             // The land's own height along the sea's drawn edge, away from rivers: where it is under the water the
             // ground there is raised clear of it (PlanetTerrainSource.Banked), and the sea's edge is the mask's.
             var edge = new List<float>();
             for (int tries = 0; tries < 400000 && edge.Count < 2000; tries++)
             {
-                double x = rand.NextDouble() * w.Width, z = rand.NextDouble() * w.Height;
+                double x = at.NextDouble() * w.Width, z = at.NextDouble() * w.Height;
                 if (MathF.Abs(sw.SeaMask(x, z) - WorldMap.SeaFrom) > 0.05f) continue;
                 GroundSample gs = w.Source.Sampler.Sample(x, z, 1);
                 if (!gs.InRiver && float.IsNegativeInfinity(gs.Bank)) edge.Add(gs.Height);
@@ -189,7 +202,7 @@ public partial class SurfaceTest
             edgeLooked += edge.Count;
             edgeLifted += edge.Count(h => h < PlanetTerrainSource.ShoreRise);
             if (edge.Count > 0) edgeLow = MathF.Min(edgeLow, Pct(edge, 0.05f));
-            var windows = ShoreSites(w, rand);
+            var windows = ShoreSites(w, at);
             GD.Print($"      {spec}: {windows.Count(s => s.Kind == "mouth")} mouths, {windows.Count(s => s.Kind == "reach")} reaches, {windows.Count(s => s.Kind == "bank")} banks, {windows.Count(s => s.Kind == "coast")} coasts");
             foreach (var (kind, cx, cz, along, _, _, _) in windows)
             {
@@ -218,7 +231,15 @@ public partial class SurfaceTest
                 await Frames(1);
             }
             for (int l = 0; l < 3; l++) { buildMs[l] += sw.BuildMs[l]; builds[l] += sw.Builds[l]; }
+            if (again == null) continue;
+            float[] mine = WaterCells(sw, windows, out int nans), theirs = WaterCells(new ShoreWorld(await again), windows, out _);
+            int alike = Enumerable.Range(0, mine.Length).Count(k => BitConverter.SingleToInt32Bits(mine[k]) == BitConverter.SingleToInt32Bits(theirs[k]));
+            int first = Enumerable.Range(0, mine.Length).FirstOrDefault(k => BitConverter.SingleToInt32Bits(mine[k]) != BitConverter.SingleToInt32Bits(theirs[k]), -1);
+            same = first < 0 && nans == 0;
+            matched = $"{alike} of {mine.Length} values alike on {spec} over its {windows.Count} windows at {ShoreLevels.Length} levels, {nans} cells with a ground or water level that is NaN{(first < 0 ? "" : "; first unlike: " + CellName(windows, first, mine[first], theirs[first]))}";
+            GD.Print($"      water print {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(mine.AsSpan())))[..12]} ({spec})");
         }
+        Check(same, $"two builds of one seed give the same water (the ground, the water drawn and its level at every level of detail, cell for cell), none of it NaN: {matched}");
 
         GD.Print($"      far chunk builds: {string.Join(", ", Enumerable.Range(0, 3).Select(l => $"lod {l} {buildMs[l] / Math.Max(1, builds[l]):F1} ms ({builds[l]})"))}; " +
                  $"the land at the sea's drawn edge: {edgeLifted} of {edgeLooked} points under the water and raised clear of it, the lowest 5% from {edgeLow:F2} m");
@@ -250,6 +271,42 @@ public partial class SurfaceTest
             Check(t.Apart.Count > 0 && p95 <= margin, $"{name} draws the shoreline where the near ground does: 95% of {t.Apart.Count} near shoreline points within {p95:F2} m of its own (at most {margin:F0} m, its grid step)" +
                 (level > 0 ? $"; {shape}; {stands}" : ""));
         }
+    }
+
+    /// <summary>What a world draws over its windows, cell by cell (a window's half-metre grid, every level of detail): the ground, the water drawn and which, and the volume's level. Its shorelines are where the water drawn meets the ground.</summary>
+    static float[] WaterCells(ShoreWorld sw, List<ShoreSite> windows, out int nans)
+    {
+        nans = 0;
+        int n = (int)(2 * ShoreHalf / ShoreCell) + 1;
+        var cells = new float[windows.Count * ShoreLevels.Length * n * n * CellValues];
+        int k = 0;
+        foreach (ShoreSite s in windows)
+            foreach (int level in ShoreLevels)
+                for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    double x = s.X - ShoreHalf + i * ShoreCell, z = s.Z - ShoreHalf + j * ShoreCell;
+                    cells[k++] = sw.Ground(level, x, z);
+                    cells[k++] = DrawnWater(sw, level, x, z, out int drawn);
+                    cells[k++] = drawn;
+                    cells[k++] = WaterLevel(sw, x, z);
+                    // (NaN above is "no water"; a level or ground that is NaN itself is a fault.)
+                    GroundSample g = sw.S.Ground(Mathx.WrapX(x, sw.W.Width), Mathx.Wrap(z, sw.W.Height), 1);
+                    if (float.IsNaN(cells[k - 4]) || float.IsNaN(g.Height) || float.IsNaN(g.RiverLevel) || drawn != 0 && float.IsNaN(cells[k - 3])) nans++;
+                }
+        return cells;
+    }
+
+    const int CellValues = 4;
+
+    /// <summary>One value of <see cref="WaterCells"/> by where it is, as two builds have it.</summary>
+    static string CellName(List<ShoreSite> windows, int k, float a, float b)
+    {
+        int n = (int)(2 * ShoreHalf / ShoreCell) + 1, per = n * n * CellValues;
+        int w = k / (per * ShoreLevels.Length), level = ShoreLevels[k / per % ShoreLevels.Length], cell = k % per / CellValues;
+        ShoreSite s = windows[w];
+        string what = new[] { "ground", "water drawn", "which water", "water's level" }[k % CellValues];
+        return $"{what} at {(level < 0 ? "near ground" : $"far level {level}")} at {s.X - ShoreHalf + cell % n * ShoreCell:F1},{s.Z - ShoreHalf + cell / n * ShoreCell:F1} ({s.Kind}): {a:F3} then {b:F3}";
     }
 
     static float Pct(List<float> values, float q)
@@ -419,8 +476,9 @@ public partial class SurfaceTest
                     // Beside it the ground belongs to another reach lower down: where the meander folds a river's course
                     // back on itself, or two run side by side down a gorge, the generator tears the channel between them.
                     // That is the volume's own wall (Water's checks hold it to a 1% share), not the drawn edge: noted apart.
-                    // (Half a metre apart in level, half a metre apart on the ground, is no rapid of one river.)
-                    if (MathF.Abs(gq.RiverLevel - SurfaceSampler.RiverDrop - lv) > 0.3f)
+                    // (Half a metre apart in level, half a metre apart on the ground, is no rapid of one river.) The water's own level
+                    // is its volume's, or where that has none (a far level's sheet run on in under the bank), the level drawn.
+                    if (MathF.Abs(gq.RiverLevel - SurfaceSampler.RiverDrop - (float.IsNaN(lv) ? top : lv)) > 0.3f)
                     {
                         t.Torn++;
                         t.Note("torn", at);
