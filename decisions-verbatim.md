@@ -290,3 +290,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (12 Dec): "I meant people as well"
 - Then (12 Dec): "Actually, I roll back on this one. Sorry. The drills can kill people, wildelife and trees, but doesn't consume them or take their stuff. The mining drill can, however, but not as effective, as we already established"
 - On gravity, in the Director's session (12 Dec): "Gravity needs power, definitely. And, when we leave a cabin space, we leave it's gravity and are instead effected by the outer world gravity." "I noticed right now, that gravity doesn't need power, and gravity doesn't realise we've left a cabin space until I hit the jump button. This is something I've noticed in space"
+- Asked whether gravity should move off the core onto its own component (12 Dec): "Keep it to the core, but it needs power."
