@@ -155,7 +155,12 @@
     // shots and the build tool's aim meet its parts (ForceFields.EmitterAlong). Its light, one strip
     // along the whole inner side of the L, is drawn with the field (lit only while it holds).
     {
-      "id": "forcefield-emitter", "name": "Force field emitter", "function": "field-emitter", "hp": 120, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.05, "color": "2b2d42","attach": ["-x", "-y", "+z", "-z"], "collide": "none"
+      "id": "forcefield-emitter", "name": "Force field emitter", "function": "field-emitter", "hp": 120, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.05, "color": "2b2d42","attach": ["-x", "-y", "+z", "-z"], "airtight": "none", "covers": "none", "collide": "none",
+      "parts": [
+        {"box": [-0.5, -0.5, -0.087, -0.42, -0.42, 0.087], "style": "dark"},
+        {"box": [-0.42, -0.5, -0.073, 0.5, -0.42, 0.073], "style": "body"},
+        {"box": [-0.5, -0.42, -0.073, -0.42, 0.5, 0.073], "style": "body"}
+      ]
     },
     {"id": "forcefield-emitter-iron", "name": "Iron plated emitter", "base": "forcefield-emitter", "airtight": "none", "plate": "iron-plate", "plates": 2, "hp": 300, "armor": 12, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.15}, "mass": 0.09, "color": "c9c1ae", "metal": 1},
     {"id": "forcefield-emitter-hardened", "name": "Hardened plated emitter", "base": "forcefield-emitter", "airtight": "none", "plate": "hardened-plate", "plates": 2, "hp": 600, "armor": 25, "resist": {"kinetic": 0.45, "explosive": 0.2, "energy": 0.2}, "mass": 0.14, "color": "8b97a3", "metal": 2},

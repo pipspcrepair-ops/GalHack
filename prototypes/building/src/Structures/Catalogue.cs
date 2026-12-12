@@ -617,6 +617,7 @@ public sealed partial class Catalogue
     bool Restyle(BlockType t, JsonElement[] rows)
     {
         bool drawn = false;
+        Dir? front = t.Front; // the type's own, before A's row may turn it: each row's look stands on it unless the row names its own
         var looks = new List<BlockType> { t };
         foreach (JsonElement r in rows)
         {
@@ -625,7 +626,7 @@ public sealed partial class Catalogue
             if (self ? looks.Count > 1 : looks.Any(l => l.StyleId == id))
                 throw new InvalidDataException($"{t.Function}: style '{id}' twice, or A's after another");
             BlockType s = self ? t : t.Restyled(id, Str(r, "name"), r.TryGetProperty("parts", out JsonElement parts) ? parts.EnumerateArray().Select(LoadPart).ToList() : new List<Part>());
-            if (r.TryGetProperty("look", out JsonElement look)) { Draw(s, r, look.GetString(), t); drawn |= self; }
+            if (r.TryGetProperty("look", out JsonElement look)) { Draw(s, r, look.GetString(), t, front); drawn |= self; }
             else Seals(s, r);
             s.Collide = CollideOf(r, s.Collide);
             if (!self) looks.Add(s);
@@ -641,12 +642,12 @@ public sealed partial class Catalogue
     /// unless the row states one; the faces it covers those its solid parts lay whole; and, unless it fills its box, it collides
     /// by its parts (a door keeps its own: its leaf comes and goes).
     /// </summary>
-    static void Draw(BlockType s, JsonElement r, string look, BlockType of)
+    static void Draw(BlockType s, JsonElement r, string look, BlockType of, Dir? typeFront)
     {
         if (!Looks.Exists(look)) throw new InvalidDataException($"{s.Id}: no look '{look}'");
         Dir front = r.TryGetProperty("front", out JsonElement f)
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
-            : of.Front ?? Dir.NegZ;
+            : typeFront ?? Dir.NegZ;
         (s.Parts, s.Detail) = Looks.Make(look, s, front);
         s.Front = front;
         s.Redrawn();

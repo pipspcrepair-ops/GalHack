@@ -675,8 +675,8 @@ public sealed partial class BuildTool
         foreach (Int3 chunk in ghost.Chunks.Keys)
         {
             ChunkMesher.Build(ghost, chunk, data);
-            if (data.Opaque.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Opaque.ToArrays(), null, null, data.Opaque.Format);
-            if (data.Glass.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Glass.ToArrays(), null, null, data.Glass.Format);
+            foreach (MeshBuffers b in data.Spooled.Values.Prepend(data.Glass).Prepend(data.Opaque))
+                if (b.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
         }
         _planGhost.Mesh = meshes.GetSurfaceCount() > 0 ? meshes : null;
     }

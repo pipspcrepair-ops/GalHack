@@ -126,6 +126,43 @@ public sealed class Structure
     /// <summary>Its open doors hold the air (a field across each, while it is powered): the rooms read this.</summary>
     public bool DoorFields;
 
+    readonly Dictionary<Int3, Spooling> _spools = new();
+
+    /// <summary>The spin of the part anchored here whose pieces spin up and down (<see cref="Spool"/>), made at rest on first asking; null if it has none.</summary>
+    public Spooling SpoolAt(Int3 anchor)
+    {
+        if (_spools.TryGetValue(anchor, out Spooling sp)) return sp;
+        if (!TryGet(anchor, out Block b) || Spooling.Of(LookOf(b)) is not Spool spool) return null;
+        return _spools[anchor] = new Spooling(spool);
+    }
+
+    /// <summary>Holds or lets go the spin input of the part anchored here (off until set): its pieces spin up, or down to still.</summary>
+    public void SpinInput(Int3 anchor, bool held)
+    {
+        if (SpoolAt(anchor) is Spooling sp) sp.Input = held;
+    }
+
+    /// <summary>Runs every part's spin up or down; a part no longer there is forgotten.</summary>
+    public void TickSpools(float dt)
+    {
+        List<Int3> gone = null;
+        foreach (var (anchor, sp) in _spools)
+            if (TryGet(anchor, out Block b) && Spooling.Of(LookOf(b)) is Spool spool && spool == sp.Spool) sp.Tick(dt);
+            else (gone ??= new()).Add(anchor);
+        if (gone != null) foreach (Int3 a in gone) _spools.Remove(a);
+    }
+
+    /// <summary>
+    /// The cells held fields stand in, each one's sheet and its emitters' brackets: while a field holds (up and powered) they
+    /// seal and cover like a wall (owner, 12 Dec); down or unpowered, none of them does. The rooms and the sky read this.
+    /// </summary>
+    public IEnumerable<Int3> HeldCells()
+    {
+        foreach (ForceField f in Fields)
+            if (f.Holding)
+                foreach (Int3 c in f.Cells()) yield return c;
+    }
+
     /// <summary>A field went up or down, or the door fields switched: what the air does changed, no block did.</summary>
     public void AirChanged() => Version++;
 

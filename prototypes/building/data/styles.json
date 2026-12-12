@@ -81,9 +81,6 @@
       {"id": "b", "name": "B", "look": "shield-b"},
       {"id": "c", "name": "C", "look": "shield-c"}
     ],
-    "field-emitter": [
-      {"id": "a", "name": "A", "look": "field-emitter"}
-    ],
     "scanner": [
       {"id": "a", "name": "A", "look": "scanner-a"},
       {"id": "b", "name": "B", "look": "scanner-b"},

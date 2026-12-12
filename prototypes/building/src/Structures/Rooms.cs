@@ -42,7 +42,7 @@ public sealed class RoomReport
 ///    the fewest faces to fill to seal the room: a missing hull block reports its own face, an
 ///    open door reports the doorway.
 ///
-/// A force field that holds seals its cells like a wall. With door fields on, the outside is
+/// A force field that holds seals its cells like a wall, its emitters' too (<see cref="Structure.HeldCells"/>). With door fields on, the outside is
 /// flooded with every open door held shut; the ones it meets are the outer doors and keep their
 /// field, the rest open again, so air still passes between rooms through an open inner door.
 /// </summary>
@@ -261,15 +261,13 @@ public static class Rooms
                 Doors[i] = _seal[i];
                 _seal[i] = s.Catalogue.SealMask(shut);
             }
-            foreach (ForceField f in s.Fields)
-                if (f.Holding)
-                    foreach (Int3 c in f.Cells())
-                    {
-                        if (!Inside(c - min)) continue;
-                        int i = Index(c - min);
-                        _occupied[i] = true;
-                        _seal[i] = 0x3f;
-                    }
+            foreach (Int3 c in s.HeldCells())
+            {
+                if (!Inside(c - min)) continue;
+                int i = Index(c - min);
+                _occupied[i] = true;
+                _seal[i] = 0x3f;
+            }
         }
 
         /// <summary>Open doors held shut by their fields (door fields on), with the faces they seal open.</summary>

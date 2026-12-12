@@ -12,6 +12,7 @@ using PhysicsSandbox.Bridges;
 using Slice.Game;
 using Slice.Items;
 using Slice.Player;
+using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -145,7 +146,14 @@ public partial class ForceFieldTest : Node
         foreach (int x in _drive.Wait(3)) yield return x;
         FieldTier tier = rules.TierOf(T1);
         double draw = _game.Fields.Draw(v);
-        Check(f.Holding && f.Strength == tier.Strength && rig.Sealed(), $"it holds at its tier's full {f.Strength:F0} and the room is sealed ({v.Rooms.Sealed.Count()} sealed)");
+        // Its cover: the cells the sky stops at, its sheet's and its emitters' brackets (owner, 12 Dec: "while active, SEAL and COVER").
+        int Covered()
+        {
+            var stops = StructureSky.Stops(s).ToHashSet();
+            return f.Cells().Count(c => stops.Contains(new N.Vector3(c.X, c.Y, c.Z) * s.Grid.CellSize));
+        }
+        Check(f.Holding && f.Strength == tier.Strength && rig.Sealed() && Covered() == f.Tiles,
+            $"it holds at its tier's full {f.Strength:F0}: the room is sealed with its emitters standing in the opening's corners ({v.Rooms.Sealed.Count()} sealed), and all {Covered()} of its {f.Tiles} cells cover");
         Check(Math.Abs(draw - f.Tiles * rules.DrawPerTile) < 1e-9, $"it draws its tiles x the per-tile rate: {f.Tiles} x {rules.DrawPerTile} = {draw:0.###} MW");
 
         // ---- Plating an emitter hardens it ---------------------------------------------------
@@ -206,8 +214,8 @@ public partial class ForceFieldTest : Node
         _game.Fields.TimeScale = 10f; // STAGING: the waits at ten times play speed
         ForceFields.Hit(v, f, f.Strength + 100f);
         foreach (int x in _drive.Wait(2)) yield return x;
-        Check(!f.Holding && f.Strength == 0f && !rig.Sealed() && Enumerable.Range(0, 4).All(Whole) && s.Fields.Contains(f),
-            $"knocked to zero it fizzles: gone, the room leaking, its four emitters whole (wait {f.Wait:F1} s of {tier.RegrowDelay})");
+        Check(!f.Holding && f.Strength == 0f && !rig.Sealed() && Covered() == 0 && Enumerable.Range(0, 4).All(Whole) && s.Fields.Contains(f),
+            $"knocked to zero it fizzles: gone, the room leaking, none of its cells covering ({Covered()}), its four emitters whole (wait {f.Wait:F1} s of {tier.RegrowDelay})");
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(!suit.InSealedRoom && suit.Room == RoomKind.None, $"the suit inside feels it at once ({suit.Room})");
         IEnumerable<int> PlaySeconds(float seconds) => _drive.Wait((int)(seconds / _game.Fields.TimeScale * Engine.PhysicsTicksPerSecond));
@@ -215,7 +223,7 @@ public partial class ForceFieldTest : Node
         Check(!f.Holding && f.Strength == 0f, $"it stays down through its {tier.RegrowDelay:F0} s wait ({f.Wait:F1} s left)");
         foreach (int x in PlaySeconds(tier.RegrowDelay * 0.2f + tier.RegrowSeconds * 0.5f)) yield return x;
         float half = f.Strength / tier.Strength;
-        Check(f.Holding && half > 0.3f && half < 0.75f && rig.Sealed(), $"then it quietly grows back, holding the air again: {half:P0} of its cap half way through its {tier.RegrowSeconds:F0} s");
+        Check(f.Holding && half > 0.3f && half < 0.75f && rig.Sealed() && Covered() == f.Tiles, $"then it quietly grows back, holding the air and covering again: {half:P0} of its cap half way through its {tier.RegrowSeconds:F0} s");
         foreach (int x in PlaySeconds(tier.RegrowSeconds * 0.6f)) yield return x;
         Check(f.Strength == tier.Strength && f.Holding, $"and back to its cap, {f.Strength:F0}, no more");
 
@@ -233,11 +241,11 @@ public partial class ForceFieldTest : Node
         Check(Math.Abs(withDoor - draw - rules.DoorDraw) < 1e-9 && rules.DoorDraw < rules.DrawPerTile, $"and costs very little: {rules.DoorDraw} MW ({withDoor:0.####} MW with the field)");
         v.PowerOn = false;
         foreach (int x in _drive.Wait(3)) yield return x;
-        Check(!f.Holding && !s.DoorFields && v.Rooms.FieldDoors.Count == 0 && !rig.Sealed() && _game.Fields.Draw(v) == 0 && _game.Fields.DoorsShown == 0,
-            "power off: neither field holds, the room leaks, nothing is drawn");
+        Check(!f.Holding && !s.DoorFields && v.Rooms.FieldDoors.Count == 0 && !rig.Sealed() && Covered() == 0 && _game.Fields.Draw(v) == 0 && _game.Fields.DoorsShown == 0,
+            "power off: neither field holds, the room leaks, none of its cells cover, nothing is drawn");
         v.PowerOn = true;
         foreach (int x in _drive.Wait(3)) yield return x;
-        Check(f.Holding && f.Strength == tier.Strength && rig.Sealed(), "power back: both hold again at once");
+        Check(f.Holding && f.Strength == tier.Strength && rig.Sealed() && Covered() == f.Tiles, "power back: both hold and cover again at once");
         _game.Doors.Feet = was;
         for (int i = 0; i < 300 && BlockDoors.IsOpen(v, FieldRig.Door); i++) yield return 0;
 
@@ -359,18 +367,19 @@ public partial class ForceFieldTest : Node
         }
 
         int doors = 0;
-        foreach (BlockType t in s.Catalogue.Types.Where(t => t is { IsDoor: true } && t.Parts.Any(p => p.ClosedOnly && p.Style == PartStyle.Body)))
+        foreach (BlockType t in s.Catalogue.Types.Where(t => t is { IsDoor: true } && t.Parts.Any(p => p.ClosedOnly)))
         {
-            // The opening: inside the frame's posts and under its lintel, down to the sill (the cell's floor).
-            var frame = t.Parts.Where(p => p.Style == PartStyle.Dark && !p.ClosedOnly).ToList();
+            // The opening: inside the frame's posts and under its lintel, down to its sill (or the cell's floor).
+            var frame = t.Parts.Where(p => !p.ClosedOnly).ToList();
             float left = frame.Where(p => p.Min.X <= -0.5f + 1e-4f && p.Max.Y >= 0.5f - 1e-4f && p.Min.Y <= -0.5f + 1e-4f).Max(p => p.Max.X);
             float right = frame.Where(p => p.Max.X >= 0.5f - 1e-4f && p.Max.Y >= 0.5f - 1e-4f && p.Min.Y <= -0.5f + 1e-4f).Min(p => p.Min.X);
             float top = frame.Where(p => p.Max.Y >= 0.5f - 1e-4f && p.Min.X > -0.5f + 1e-4f && p.Max.X < 0.5f - 1e-4f).Min(p => p.Min.Y);
+            float bottom = frame.Where(p => p.Min.Y <= -0.5f + 1e-4f && p.Min.X > -0.5f + 1e-4f && p.Max.X < 0.5f - 1e-4f).Select(p => p.Max.Y).DefaultIfEmpty(-0.5f).Max();
             for (int rot = 0; rot < 24; rot++)
             {
                 Block b = Building.Make(s, t, null, rot);
                 var sheet = Sheet(ForceFields.DoorSheet(s, Int3.Zero, b, out Vector2 size), size);
-                var (oLo, oHi) = Box(Int3.Zero, b, new N.Vector3(left, -0.5f, 0f), new N.Vector3(right, top, 0f));
+                var (oLo, oHi) = Box(Int3.Zero, b, new N.Vector3(left, bottom, 0f), new N.Vector3(right, top, 0f));
                 string at = $"{t.Id} turned {Orientations.Name(rot)}";
                 Gap(N.Vector3.Distance(sheet.Lo, oLo), $"{at}, low corner");
                 Gap(N.Vector3.Distance(sheet.Hi, oHi), $"{at}, high corner");

@@ -353,7 +353,7 @@ public partial class ForceFields : Node3D
     public static Transform3D DoorSheet(Structure s, Int3 anchor, in Block b, out Vector2 size)
     {
         BlockType t = s.LookOf(b);
-        Part leaf = System.Linq.Enumerable.First(t.Parts, p => p.ClosedOnly && p.Style == PartStyle.Body);
+        Part leaf = System.Linq.Enumerable.First(t.Parts, p => p.ClosedOnly); // its one solid piece there only while shut
         N.Vector3 n = t.Size.ToVector3(), lo = leaf.Min * n, hi = leaf.Max * n, mid = (lo + hi) * 0.5f;
         float cell = s.Grid.CellSize;
         size = new Vector2(hi.X - lo.X, hi.Y - lo.Y) * cell;

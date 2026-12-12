@@ -167,6 +167,11 @@ public readonly record struct FaceLook(Color Base, uint Accent, int Flags);
 public sealed class ChunkMeshData
 {
     public readonly MeshBuffers Opaque = new(), Glass = new();
+    /// <summary>
+    /// The pieces that spin up and down (<see cref="Spool"/>), a surface per part, by its anchor: each turns by its part's own clock
+    /// (the shader's <c>spool_clock</c>, set per instance), so a presentation that runs them draws each as an instance of its own.
+    /// </summary>
+    public readonly Dictionary<Int3, MeshBuffers> Spooled = new();
     public readonly List<(Vector3 center, Vector3 size)> Boxes = new();
     public readonly List<Vector3[]> Hulls = new();
 
@@ -179,6 +184,7 @@ public sealed class ChunkMeshData
     {
         Opaque.Clear();
         Glass.Clear();
+        Spooled.Clear();
         Boxes.Clear();
         Hulls.Clear();
         Smoking.Clear();
@@ -570,7 +576,9 @@ public static class ChunkMesher
                         {
                             if ((shown & (1UL << k)) == 0) continue;
                             Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
-                            MeshBuffers target = part.Style == PartStyle.Glass ? data.Glass : data.Opaque;
+                            MeshBuffers target = part.Style == PartStyle.Glass ? data.Glass
+                                : part.Motion?.Spool != null ? data.Spooled.TryGetValue(origin + new Int3(x, y, z), out MeshBuffers own) ? own : data.Spooled[origin + new Int3(x, y, z)] = new MeshBuffers()
+                                : data.Opaque;
                             foreach (Polygon poly in drawn[k])
                                 AddPart(s, b, c, centre, size, poly, part, target);
                         }
@@ -874,14 +882,15 @@ public static class ChunkMesher
     {
         NVec Stretch(NVec v) => t.Multi ? Footprint.PartPoint(t, v) - Footprint.PartPoint(t, NVec.Zero) : v;
         Vector3 pivot = (centre + basis * ToG(t.Multi ? Footprint.PartPoint(t, m.Pivot) : m.Pivot)) * size;
+        float rate = m.Rate + (m.Spool != null ? BlockMaterials.SpoolMark : 0f); // past the mark: on the part's own clock
         if (m.Kind == MotionKind.Spin)
         {
             // A spin's axis is a direction: stretching never bends it off an axis the looks turn about.
             Vector3 axis = (basis * ToG(m.Axis)).Normalized();
-            return (new(pivot.X, pivot.Y, pivot.Z, m.Rate), new(axis.X, axis.Y, axis.Z, m.Phase));
+            return (new(pivot.X, pivot.Y, pivot.Z, rate), new(axis.X, axis.Y, axis.Z, m.Phase));
         }
         Vector3 reach = basis * ToG(Stretch(m.Axis)) * size;
-        return (new(pivot.X, pivot.Y, pivot.Z, -m.Rate), new(reach.X, reach.Y, reach.Z, m.Phase));
+        return (new(pivot.X, pivot.Y, pivot.Z, -rate), new(reach.X, reach.Y, reach.Z, m.Phase));
     }
 
     static Vector3 ToG(NVec v) => new(v.X, v.Y, v.Z);
@@ -1100,21 +1109,31 @@ public static class ChunkMesher
 
     // ---- Godot resources -----------------------------------------------------------------
 
-    /// <summary>Builds the chunk's ArrayMesh: opaque surface, then glass if any. Null when empty.</summary>
-    public static ArrayMesh ToMesh(ChunkMeshData data)
+    /// <summary>
+    /// Builds the chunk's ArrayMesh: opaque surface, glass if any, then (unless <paramref name="spooledApart"/>, for a presentation
+    /// that draws them on their own) the pieces that spin up and down, standing still. Null when empty.
+    /// </summary>
+    public static ArrayMesh ToMesh(ChunkMeshData data, bool spooledApart = false)
     {
-        if (data.Opaque.VertexCount == 0 && data.Glass.VertexCount == 0) return null;
         var mesh = new ArrayMesh();
-        if (data.Opaque.VertexCount > 0)
-        {
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Opaque.ToArrays(), null, null, data.Opaque.Format);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, BlockMaterials.Opaque);
-        }
-        if (data.Glass.VertexCount > 0)
-        {
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Glass.ToArrays(), null, null, data.Glass.Format);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, BlockMaterials.Glass);
-        }
+        Add(mesh, data.Opaque, BlockMaterials.Opaque);
+        Add(mesh, data.Glass, BlockMaterials.Glass);
+        if (!spooledApart) foreach (MeshBuffers b in data.Spooled.Values) Add(mesh, b, BlockMaterials.Opaque);
+        return mesh.GetSurfaceCount() > 0 ? mesh : null;
+    }
+
+    /// <summary>One part's pieces that spin up and down, as a mesh of their own.</summary>
+    public static ArrayMesh ToMesh(MeshBuffers spooled)
+    {
+        var mesh = new ArrayMesh();
+        Add(mesh, spooled, BlockMaterials.Opaque);
         return mesh;
+    }
+
+    static void Add(ArrayMesh mesh, MeshBuffers b, Material material)
+    {
+        if (b.VertexCount == 0) return;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 }

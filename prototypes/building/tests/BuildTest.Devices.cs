@@ -98,6 +98,18 @@ public partial class BuildTest
         {
             // Piece by convex piece: a drawn look's merged detail is held when every piece of it is.
             var solid = t.Parts.SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList();
+            // The solid pieces first: each held by the box's side it reaches, or by a held piece it touches.
+            static bool AtSide(Part p) => Enumerable.Range(0, 3).Any(a => Geometry.Get(p.Min, a) <= -0.5f + 1e-3f || Geometry.Get(p.Max, a) >= 0.5f - 1e-3f);
+            var stands = solid.Select(p => t.Styles == null || AtSide(p)).ToArray(); // (a drawn look's: the kept builds' parts are their data's)
+            for (bool more = true; more;)
+            {
+                more = false;
+                for (int i = 0; i < solid.Count; i++)
+                    if (!stands[i] && Enumerable.Range(0, solid.Count).Any(j => stands[j] && Touch(solid[i], solid[j])))
+                        stands[i] = more = true;
+            }
+            for (int i = 0; i < solid.Count; i++)
+                if (!stands[i]) floating.Add($"{Named(t)}: part {solid[i].Min:F2}..{solid[i].Max:F2}");
             var each = t.Detail.SelectMany((d, k) => (d.Pieces ?? new List<Part> { d }).Select(p => (k, p))).ToList();
             var held = new bool[each.Count];
             for (bool more = true; more;)
@@ -111,7 +123,7 @@ public partial class BuildTest
             var loose = Enumerable.Range(0, t.Detail.Count).Where(k => Enumerable.Range(0, each.Count).Any(i => each[i].k == k && !held[i])).ToList();
             if (loose.Count > 0) floating.Add($"{Named(t)}: {string.Join(" ", loose.Select(k => $"detail{k} {t.Detail[k].Min:F2}..{t.Detail[k].Max:F2}"))}");
         }
-        Check(floating.Count == 0 && pieces > 0, $"every one of {pieces} detail pieces touches its block ({string.Join("; ", floating)})");
+        Check(floating.Count == 0 && pieces > 0, $"every part stands on its box's side or on a part that does, and every one of {pieces} detail pieces touches its block ({string.Join("; ", floating)})");
     }
 
     /// <summary>
@@ -228,7 +240,7 @@ public partial class BuildTest
     /// <summary>
     /// The approved device sheet (owner, 12 Dec: "Alright, lets go with that"): each kind has its styles, A first; what each seals
     /// is what the sheet labels it (machines all round; a solar panel and the shields their bottom, a hover plate and gear their
-    /// mount top, a drill, laser or harvester its mount back and never its front; masts, emitters, lights and ladders nothing);
+    /// mount top, a drill, laser or harvester its mount back and never its front; masts, lights and ladders nothing);
     /// every kind the sheet says moves has a moving or pulsing piece; and every moving piece, swept through its whole turn or
     /// stroke on the block's true size as the shader moves it, stays inside its box.
     /// </summary>
@@ -237,7 +249,7 @@ public partial class BuildTest
         var styles = new Dictionary<string, int>
         {
             ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
-            ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3, ["field-emitter"] = 1,
+            ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3,
             ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 1, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1,
         };
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
@@ -260,7 +272,7 @@ public partial class BuildTest
                 "hover" or "gear" => m == Bit(Dir.PosY),
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
-                "field-emitter" or "scanner" or "comms" or "light" or "ladder" => m == 0,
+                "scanner" or "comms" or "light" or "ladder" => m == 0,
                 _ => m == all,
             };
             return ok ? null : $"{Named(t)} seals {m:x} whole, {some:x} in part";
@@ -297,6 +309,29 @@ public partial class BuildTest
                 next:;
             }
         Check(swept > 0 && outside.Count == 0, $"all {swept} moving pieces stay inside their box through their whole turn or stroke ({string.Join(", ", outside.Distinct().Take(10))})");
+
+        // Tools in use only (owner, 12 Dec): a drill's bits and a harvester's drums spin up and down; every other kind's work as they always do.
+        bool Tool(BlockType t) => t.Function is "drill" or "harvester";
+        var spooled = Looks(kinds).Where(t => t.Parts.Concat(t.Detail).Any(p => p.Motion is { Kind: not MotionKind.Pulse } m && (m.Spool != null) != Tool(t))).Select(Named).ToList();
+        Check(spooled.Count == 0 && Looks(kinds).Where(Tool).All(t => Spooling.Of(t) == new Spool(1f, 1.5f)),
+            $"a drill's and a harvester's moving pieces spin only in use, up in 1 s and down in 1.5 s; no other kind's ({string.Join(", ", spooled)})");
+        var spin = new Spooling(new Spool(1f, 1.5f)) { Input = true };
+        var clocks = new List<double>();
+        for (int i = 0; i < 40; i++) { if (i == 15) spin.Input = false; spin.Tick(0.1f); clocks.Add(spin.Clock); }
+        var steps = clocks.Zip(clocks.Skip(1), (a, b) => b - a).ToList();
+        Check(steps.Take(14).Zip(steps.Skip(1).Take(13)).All(p => p.Second >= p.First - 1e-9) && Math.Abs(steps[12] - 0.1) < 1e-6 && steps[15] > 0.05 && steps[30] < 1e-9
+              && steps.Skip(15).Take(12).Zip(steps.Skip(16).Take(12)).All(p => p.Second <= p.First + 1e-9),
+            $"held, it spins up to full in a second; let go, it coasts down to still over a second and a half, its clock never jumping (steps {string.Join(" ", steps.Select(d => d.ToString("F2")))})");
+        var rig = new Structure(All);
+        BlockType drill = All.Type("drill-t1");
+        rig.Set(Int3.Zero, Building.Make(rig, drill));
+        ChunkMeshData drawn = ChunkMesher.Build(rig, Int3.Zero);
+        bool own = drawn.Spooled.TryGetValue(Int3.Zero, out MeshBuffers bits) && bits.Move1.Count > 0 && Enumerable.Range(0, bits.Move1.Count / 4).All(i => bits.Move1[i * 4 + 3] > BlockMaterials.SpoolMark / 2)
+                   && Enumerable.Range(0, drawn.Opaque.Move1.Count / 4).All(i => drawn.Opaque.Move1[i * 4 + 3] == 0f);
+        rig.SpinInput(Int3.Zero, true);
+        rig.TickSpools(0.5f);
+        Check(own && rig.SpoolAt(Int3.Zero) is { Speed: 0.5f, Input: true },
+            $"a drill's bits are drawn apart, on its own clock, still until its spin input is held, then spinning up ({drawn.Spooled.Count} spooled, speed {rig.SpoolAt(Int3.Zero)?.Speed})");
     }
 
     /// <summary>A look's name in a report: its id, and its style past A.</summary>

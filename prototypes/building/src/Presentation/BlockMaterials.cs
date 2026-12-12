@@ -160,6 +160,9 @@ float scratches(vec2 f, float seed) {
 }
 ";
 
+    /// <summary>Added to a moving piece's rate (Move1.w) when it runs on its part's own clock (<see cref="Spool"/>): rates stay far below it.</summary>
+    public const float SpoolMark = 1000f;
+
     static string OpaqueCode()
     {
         var (a, b) = GlyphTables();
@@ -170,6 +173,9 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 // 1 while the structure has power: without it its devices' status lights and screens go dim.
 instance uniform float powered = 1.0;
+// A part's own clock for its pieces that spin up and down (StructureMesh sets it per part from Spooling.Clock): 0, still.
+instance uniform float spool_clock = 0.0;
+const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
 varying flat vec2 v_paint;
 varying vec3 v_local;
@@ -206,13 +212,16 @@ void vertex() {
     v_plane = dot(VERTEX, NORMAL);
     v_dark = CUSTOM0.r;
     // A device's moving piece (the mesher's Move1, Move2): turned about its pivot, or slid to and fro; its pattern stays on it.
-    if (CUSTOM1.w > 0.0) {
-        float a = CUSTOM1.w * TIME + CUSTOM2.w, c = cos(a), s = sin(a);
+    // A rate past the spool mark runs on the part's own clock (spool_clock) rather than the shader's.
+    float rate = CUSTOM1.w, clock = TIME;
+    if (abs(rate) > SPOOL_MARK * 0.5) { rate -= sign(rate) * SPOOL_MARK; clock = spool_clock; }
+    if (rate > 0.0) {
+        float a = rate * clock + CUSTOM2.w, c = cos(a), s = sin(a);
         vec3 k = CUSTOM2.xyz, p = VERTEX - CUSTOM1.xyz;
         VERTEX = CUSTOM1.xyz + p * c + cross(k, p) * s + k * dot(k, p) * (1.0 - c);
         NORMAL = NORMAL * c + cross(k, NORMAL) * s + k * dot(k, NORMAL) * (1.0 - c);
-    } else if (CUSTOM1.w < 0.0) {
-        VERTEX += CUSTOM2.xyz * sin(-CUSTOM1.w * TIME + CUSTOM2.w);
+    } else if (rate < 0.0) {
+        VERTEX += CUSTOM2.xyz * sin(-rate * clock + CUSTOM2.w);
     }
     v_wall = 1.0 - abs(NORMAL.y);
     // The face's across and up as the mesher lays out its UV (up is +Y on walls, -Z on floors and roofs), in view space for the normal.

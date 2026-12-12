@@ -16,7 +16,8 @@ namespace Slice.Tests;
 /// With --close=id,id --name=NAME it makes one sheet NAME.png instead: each named shape greyed, close up, from two sides;
 /// with --types=id,id --name=NAME the same for block types (a device's tiers side by side), as built. With --grid as well, the
 /// types (an id or "id/style") on one sheet in rows, each alone from its own front three-quarters, as built and lit from the
-/// front; --frames=N shoots each N times --gap=S seconds apart (0.7), so what moves shows moving.
+/// front; with --moving, each twice (a part that spins up and down, its input held and up to speed), at times its own motion picks (a slide at both ends of its stroke, a spin 0.2 rad on
+/// at its slowest piece, a pulse at its brightest and dimmest), and a third panel of what changed between the two, so what moves shows moving.
 /// </summary>
 public partial class ShapeSheet : Node
 {
@@ -30,8 +31,9 @@ public partial class ShapeSheet : Node
     string _dir = ".", _name = "close";
     string[] _close, _types;
     bool _grid;
-    int _frames = 1;
-    float _gap = 0.7f;
+    bool _moving;
+    /// <summary>The shown structure while its part spins (<see cref="Spooling"/>): ticked each frame, its clock set on the model.</summary>
+    Structure _spinning;
     DirectionalLight3D _sun;
 
     /// <summary>Where the camera looks from, toward the shape: the sheets' view (the front, -z, and the right), and the other side's.</summary>
@@ -45,8 +47,7 @@ public partial class ShapeSheet : Node
             else if (a.StartsWith("--close=")) _close = a[8..].Split(',');
             else if (a.StartsWith("--types=")) _types = a[8..].Split(',');
             else if (a == "--grid") _grid = true;
-            else if (a.StartsWith("--frames=")) _frames = int.Parse(a[9..]);
-            else if (a.StartsWith("--gap=")) _gap = float.Parse(a[6..], System.Globalization.CultureInfo.InvariantCulture);
+            else if (a == "--moving") _moving = true;
             else if (a.StartsWith("--name=")) _name = a[7..];
         System.IO.Directory.CreateDirectory(_dir);
         Boot.ResourceMount.Mount();
@@ -56,6 +57,12 @@ public partial class ShapeSheet : Node
 
     public override void _Process(double delta)
     {
+        if (_spinning != null)
+        {
+            _spinning.TickSpools((float)delta);
+            float clock = (float)_spinning.SpoolAt(Int3.Zero).Clock;
+            foreach (MeshInstance3D m in _model.GetChildren().OfType<MeshInstance3D>()) m.SetInstanceShaderParameter("spool_clock", clock);
+        }
         if (_run.MoveNext()) return;
         SetProcess(false);
         GetTree().Quit();
@@ -137,7 +144,7 @@ public partial class ShapeSheet : Node
     IEnumerable<int> Grid(string[] ids)
     {
         Catalogue cat = GameData.Shared.Catalogue;
-        int shots = ids.Length * _frames, cols = System.Math.Min(8, shots), rows = (shots + cols - 1) / cols;
+        int per = _moving ? 3 : 1, shots = ids.Length * per, cols = _moving ? 6 : System.Math.Min(8, shots), rows = (shots + cols - 1) / cols;
         var sheet = Image.CreateEmpty(Cell * cols, Cell * rows, false, Image.Format.Rgba8);
         sheet.Fill(new Color(0.16f, 0.17f, 0.19f));
         for (int i = 0; i < ids.Length; i++)
@@ -154,21 +161,70 @@ public partial class ShapeSheet : Node
             _camera.LookAtFromPosition(middle + view * 30f, middle, up);
             _sun.LookAtFromPosition(middle + (n + up * 1.4f - side * 0.6f).Normalized() * 20f, middle, Mathf.Abs(n.Y) > 0.5f ? Vector3.Back : Vector3.Up);
             for (int w = 0; w < 6; w++) yield return 0;
-            ulong start = Time.GetTicksMsec();
-            for (int f = 0; f < _frames; f++)
+            // A part whose pieces spin up and down: its input held, and up to speed first.
+            if (_moving && s.SpoolAt(Int3.Zero) is Spooling spin)
             {
-                // Each shot on the clock the shader moves by: f gaps after the first.
-                _label.Text = _frames > 1 ? $"{ids[i]}  {f * _gap:F1} s" : ids[i];
-                while (Time.GetTicksMsec() - start < (ulong)(f * _gap * 1000)) yield return 0;
-                yield return 0;
-                Image shot = _view.GetTexture().GetImage();
-                shot.Convert(Image.Format.Rgba8);
-                int k = i * _frames + f;
-                sheet.BlitRect(shot, new Rect2I(0, 0, Cell, Cell), new Vector2I(k % cols * Cell, k / cols * Cell));
+                spin.Input = true;
+                _spinning = s;
+                for (double until = BlockMaterials.LampClock + spin.Spool.Up + 0.2; BlockMaterials.LampClock < until;) yield return 0;
             }
+            var (wait, gap) = _moving ? Timing(look) : (0.0, 0.0);
+            double start = BlockMaterials.LampClock + wait;
+            var shot = new Image[2];
+            for (int f = 0; f < (_moving ? 2 : 1); f++)
+            {
+                // On the clock the shader moves by.
+                _label.Text = _moving ? $"{ids[i]}  {(f == 0 ? "t" : $"t + {gap:F2} s")}" : ids[i];
+                while (BlockMaterials.LampClock < start + f * gap) yield return 0;
+                yield return 0;
+                shot[f] = _view.GetTexture().GetImage();
+                shot[f].Convert(Image.Format.Rgba8);
+                int k = i * per + f;
+                sheet.BlitRect(shot[f], new Rect2I(0, 0, Cell, Cell), new Vector2I(k % cols * Cell, k / cols * Cell));
+            }
+            _spinning = null;
+            if (!_moving) continue;
+            // What changed between the two, four times as bright on black: nothing moved, nothing shows.
+            var diff = Image.CreateEmpty(Cell, Cell, false, Image.Format.Rgba8);
+            int changed = 0;
+            for (int y = 0; y < Cell; y++)
+                for (int x = 0; x < Cell; x++)
+                {
+                    Color a = shot[0].GetPixel(x, y), b = shot[1].GetPixel(x, y);
+                    float d = Mathf.Min(1f, 4f * (Mathf.Abs(a.R - b.R) + Mathf.Abs(a.G - b.G) + Mathf.Abs(a.B - b.B)) / 3f);
+                    if (d > 0.1f && y > 30) changed++;
+                    diff.SetPixel(x, y, new Color(d, d * 0.9f, d * 0.5f));
+                }
+            int at = i * per + 2;
+            sheet.BlitRect(diff, new Rect2I(0, 0, Cell, Cell), new Vector2I(at % cols * Cell, at / cols * Cell));
+            GD.Print($"moving {ids[i]}: {changed} pixels changed over {gap:F2} s");
         }
         string file = System.IO.Path.Combine(_dir, $"{_name}.png");
         GD.Print(sheet.SavePng(file) == Error.Ok ? $"saved {file}" : $"could not save {file}");
+    }
+
+    /// <summary>
+    /// When to shoot a moving type, from now, and how far apart: a slide at the two ends of its stroke; else a spin 0.2 rad on at
+    /// its slowest piece; else a pulse at its brightest and dimmest.
+    /// </summary>
+    static (double Wait, double Gap) Timing(BlockType t)
+    {
+        var motions = t.Parts.Concat(t.Detail).Select(p => p.Motion).OfType<PartMotion>().ToList();
+        if (motions.FirstOrDefault(m => m.Kind == MotionKind.Slide) is { Kind: MotionKind.Slide } slide)
+        {
+            // sin(rate t + phase) at 1: one end; half a turn on, the other.
+            double now = slide.Rate * BlockMaterials.LampClock + slide.Phase, to = Mathf.Pi / 2 - now % Mathf.Tau;
+            while (to < 0.05) to += Mathf.Tau;
+            return (to / slide.Rate, Mathf.Pi / slide.Rate);
+        }
+        var spins = motions.Where(m => m.Kind == MotionKind.Spin).ToList();
+        if (spins.Count > 0) return (0, 0.2 / spins.Min(m => m.Rate));
+        // A pulse (the slowest): at its brightest, then half its period on, its dimmest, as the mesher seeds the block's glow at the origin.
+        float speed = t.Parts.Concat(t.Detail).Where(p => p.Finish?.Anim == LightAnim.Pulse).Select(p => p.Finish.Speed).DefaultIfEmpty(1f).Min();
+        var glow = LightSettings.Make(0xffffff, LightAnim.Pulse, speed, (int)(ChunkMesher.FaceSeed(Int3.Zero, Dir.PosY) & 127));
+        double clock = BlockMaterials.LampClock, period = 1.0 / glow.Speed;
+        double peak = Enumerable.Range(0, 64).Select(k => 0.05 + period * k / 64).OrderByDescending(w => glow.Intensity(clock + w)).First();
+        return (peak, period / 2);
     }
 
     void Build()
