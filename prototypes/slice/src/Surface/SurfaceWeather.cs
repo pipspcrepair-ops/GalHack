@@ -705,7 +705,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         }
         foreach (FloraSolid s in _torn) TearUp(s, at, t);
         ThrowCreatures(t, at, reach);
-        Zone.Dust?.Puff(at + Vector3.Up * 0.6f, new Color(_planet.Look.Dust, 1f), 3f);
+        Zone.Dust.Puff(at + Vector3.Up * 0.6f, new Color(_planet.Look.Dust, 1f), 3f);
     }
 
     /// <summary>Trees torn up whole and thrown, snapped (a stump left), and uprooted to fall (a root hole left) (tests).</summary>

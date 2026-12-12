@@ -287,8 +287,8 @@ public partial class RespawnTest : FocusScene
         WhereTheyFell("A on the moon", A, met, moon, feet, bag, stays);
         CryoPod pod = _game.PodOf(A);
         foreach (int x in Wake("A, dead on the moon", A, pod)) yield return x;
-        Check(pod.World == start && _game.Zone == start && A.Body.Zone == start && _game.Spaceflight.Below == start && A.Suit.Beyond == null,
-            $"A wakes on the start world, the view and the seam with them, the suit breathing its air (view {_game.Zone.Name}, body {A.Body.Zone.Name}, below {_game.Spaceflight.Below?.Name}, outside {(A.Suit.Beyond == null ? "the world's air" : "space")})");
+        Check(pod.World == start && _game.Zone == start && A.Body.Zone == start && _game.Spaceflight.Below == start,
+            $"A wakes on the start world, the view and the seam with them (view {_game.Zone.Name}, body {A.Body.Zone.Name}, below {_game.Spaceflight.Below?.Name})");
         Check(met?.Item1 is { Removed: false } c && moon.Wildlife.Sim.Creatures.Contains(c) && met?.Item2 is { } b && moon.Loot.All.Contains(b),
             "and their corpse and bag stay on the moon");
     }

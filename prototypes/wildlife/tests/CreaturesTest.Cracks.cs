@@ -49,7 +49,7 @@ public partial class CreaturesTest
             rescues += sim.Rescues;
             inside = MathF.Max(inside, watch.WorstInside);
         }
-        var empty = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f));
+        var empty = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f)) { Arms = Arming.Bare };
         empty.Cracks.Add(new Crack { Id = 0, Kind = CrackKind.Crack, Position = new Vector3(28f, 9.3f, 10f), Normal = Vector3.Right, Network = 1 });
         var view = new LairView();
         view.Build(empty);

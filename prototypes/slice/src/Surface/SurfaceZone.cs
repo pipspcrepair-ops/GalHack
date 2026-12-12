@@ -78,6 +78,12 @@ public partial class SurfaceZone : Node3D
     public SurfaceWeather Weather { get => Has(_weather, "weather"); protected set => _weather = value; }
     public WildlifePatch Wildlife { get => Has(_wildlife, "wildlife"); protected set => _wildlife = value; }
     public BloodFx Blood { get => Has(_blood, "blood"); protected set => _blood = value; }
+    /// <summary>Its weapons: the shots in flight in it and what they meet, its creatures' arms, and their looks and sounds (<see cref="Slice.Arms.ArmsHost"/>).</summary>
+    public Slice.Arms.ArmsHost Arms { get => Has(_arms, "arms"); protected set => _arms = value; }
+    /// <summary>Its dust and flying debris: puffs from digging, landing, blasts and thrusters.</summary>
+    public PlanetSurface.Fx.Debris Dust { get => Has(_dust, "debris"); protected set => _dust = value; }
+    /// <summary>The pieces and the ash of the bodies that end in it.</summary>
+    public global::Wildlife.Gibs Gibs { get => Has(_gibs, "gibs"); protected set => _gibs = value; }
     public PhysicsWorld Physics { get => Has(_physics, "physics"); protected set => _physics = value; }
     public PhysicsHost Host { get => Has(_host, "physics host"); protected set => _host = value; }
 
@@ -86,12 +92,32 @@ public partial class SurfaceZone : Node3D
     SurfaceWeather _weather;
     WildlifePatch _wildlife;
     BloodFx _blood;
+    Slice.Arms.ArmsHost _arms;
+    PlanetSurface.Fx.Debris _dust;
+    global::Wildlife.Gibs _gibs;
     PhysicsWorld _physics;
     PhysicsHost _host;
     Slice.Items.Lootables _loot;
     PlanetSurface.Fx.Sfx _sfx;
 
     T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
+
+    /// <summary>
+    /// Its weapons and what they leave (ARCHITECTURE.md 8), the same on the ground and in space: its arms (made before its wildlife,
+    /// whose sims carry them), its blood, dust and debris, and the pieces and ash of bodies. Whoever fights in it fights through these.
+    /// </summary>
+    protected void MakeArms()
+    {
+        Arms = new Slice.Arms.ArmsHost { Name = "Arms", Zone = this };
+        AddChild(Arms);
+        Blood = new BloodFx { Name = "Blood" };
+        AddChild(Blood);
+        // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
+        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
+        AddChild(Dust);
+        Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
+        AddChild(Gibs);
+    }
 
     /// <summary>A fault in work done for this world (a place, a hulk, a mesh, a route), from any thread: reported once through the one fault path, naming this world and its seed.</summary>
     public void Fault(string what, Exception e) => GalHack.Testing.Checks.Fault(Name, Spec.Seed, what, e);
@@ -115,9 +141,6 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>The seas and rivers as a volume: what bodies swim in, and what the view sinks into.</summary>
     public PlanetWater Water { get; private set; }
-
-    /// <summary>The dust and flying debris (set by the game once it has them): puffs from digging, landing and thrusters.</summary>
-    public PlanetSurface.Fx.Debris Dust;
 
     /// <summary>What the camera sees under the surface.</summary>
     public UnderwaterView Underwater { get; protected set; }
@@ -299,10 +322,9 @@ public partial class SurfaceZone : Node3D
 
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
+        MakeArms();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
-        Blood = new BloodFx { Name = "Blood" };
-        AddChild(Blood);
         Underwater = new UnderwaterView { Name = "Underwater", Zone = this };
         AddChild(Underwater);
         Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };

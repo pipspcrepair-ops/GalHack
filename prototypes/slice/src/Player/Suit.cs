@@ -25,11 +25,13 @@ namespace Slice.Player;
 public sealed class Suit
 {
     public readonly SurvivalSim Sim;
-    readonly SurfaceZone _zone;
 
-    /// <summary>The world it acts on (tests' world probe reads it).</summary>
-    public SurfaceZone Zone => _zone;
-    readonly PlanetSurface.World.ClimateRules _climate;
+    /// <summary>Who wears it (set as their sleeper is made): what it feels is the world they are in.</summary>
+    public Sleeper Wearer { get; internal set; }
+
+    /// <summary>The world it acts on: its wearer's, read every time, so it goes with them across a jump (tests' world probe reads it).</summary>
+    public SurfaceZone Zone => Wearer.Body.Zone;
+    PlanetSurface.World.ClimateRules Climate => Zone.Data.Rules.Climate;
 
     public Vitals Vitals => Sim.Player.Vitals;
     public TickReport Last => Sim.Last;
@@ -59,9 +61,6 @@ public sealed class Suit
     /// <summary>The air of the room the survivor is in (a vessel's or base's sealed room, a place's shut one), held by its structure or place, or null.</summary>
     public RoomAir Air { get; private set; }
 
-    /// <summary>What is outside instead of the planet (space, in orbit), or null on the surface.</summary>
-    public Func<Pos, double, Exposure> Beyond;
-
     /// <summary>Out of a storm's reach (the game's cover check, physics step only).</summary>
     public Func<bool> UnderCover;
 
@@ -77,10 +76,8 @@ public sealed class Suit
 
     float _miningLeft;
 
-    public Suit(SurfaceZone zone, SurvivalData data, int seed)
+    public Suit(SurvivalData data, int seed)
     {
-        _zone = zone;
-        _climate = zone.Data.Rules.Climate;
         Sim = new SurvivalSim(data, seed) { Environment = Exposure };
     }
 
@@ -93,12 +90,12 @@ public sealed class Suit
     /// </summary>
     public Exposure Exposure(Pos p, double time)
     {
-        if (InSealedRoom && Room == RoomKind.Bunker) return new Exposure(_climate.SealedRoomC, _climate.SealedRoomOxygen, 0, VolumeKind.Room, "Sealed room", double.PositiveInfinity);
+        if (InSealedRoom && Room == RoomKind.Bunker) return new Exposure(Climate.SealedRoomC, Climate.SealedRoomOxygen, 0, VolumeKind.Room, "Sealed room", double.PositiveInfinity);
         if (!InSealedRoom || Air == null) return Outside(p, time, out _);
         double raw = 0;
         Exposure outside = Room == RoomKind.Closed ? Outside(p, time, out raw) : default;
         double t = Air.Temperature;
-        if (Room == RoomKind.Closed && outside.Temperature != raw) t = Math.Clamp(t, _zone.Data.Rules.ClimateNode.LowC, _zone.Data.Rules.ClimateNode.HighC);
+        if (Room == RoomKind.Closed && outside.Temperature != raw) t = Math.Clamp(t, Zone.Data.Rules.ClimateNode.LowC, Zone.Data.Rules.ClimateNode.HighC);
         // Its air while it lasts: a dead room on a world with none to breathe runs down to the world's.
         VitalsRules r = Sim.Data.Vitals;
         VolumeKind? held = r.Oxygen.FreelyBreathable(Air.Oxygen, Air.Toxic, r.Temperature.HardToBreathe(t)) ? VolumeKind.Room : null;
@@ -109,14 +106,8 @@ public sealed class Suit
     /// <summary>The world's own air at a spot, whatever room the survivor is in (a running climate node near it holding its band).</summary>
     public Exposure World(Pos p, double time) => Outside(p, time, out _);
 
-    /// <summary>The world's own air at a spot (space's, out in it), with how near lava is; raw is the temperature before a climate node.</summary>
-    Exposure Outside(Pos p, double time, out double raw)
-    {
-        if (Beyond == null) return _zone.Outside(p, time, out raw) with { LavaMetres = LavaMetres(p) };
-        Exposure beyond = Beyond(p, time);
-        raw = beyond.Temperature;
-        return beyond;
-    }
+    /// <summary>The air of the world the wearer is in at a spot (space's, out in it), with how near lava is; raw is the temperature before a climate node.</summary>
+    Exposure Outside(Pos p, double time, out double raw) => Zone.Outside(p, time, out raw) with { LavaMetres = LavaMetres(p) };
 
     static readonly float[] LavaRings = { 1f, 2f, 3f, 5f, 8f, 12f };
     bool _riding;
@@ -128,7 +119,7 @@ public sealed class Suit
     /// </summary>
     double LavaMetres(Pos p)
     {
-        PlanetWater liquid = _zone.Water;
+        PlanetWater liquid = Zone.Water;
         if (liquid == null || !liquid.IsLava || _riding) return double.PositiveInfinity;
         float x = (float)p.X, y = (float)p.Y, z = (float)p.Z;
         if (liquid.LiquidAt(x, z, out float surface) && y <= surface + 0.6f) return 0;
@@ -187,7 +178,7 @@ public sealed class Suit
     /// </summary>
     void FindRoom(Survivor survivor)
     {
-        if (Beyond == null && (Sheltered?.Invoke() ?? false))
+        if (Sheltered?.Invoke() ?? false)
         {
             (InSealedRoom, Room, Air) = (true, RoomKind.Bunker, null);
             return;
@@ -199,7 +190,7 @@ public sealed class Suit
             Room = Air == null ? RoomKind.None : v.LifeSupport ? RoomKind.Sealed : RoomKind.Unpowered;
             return;
         }
-        Air = Beyond == null ? PlaceAir?.Invoke(survivor.WorldFeet) : null;
+        Air = PlaceAir?.Invoke(survivor.WorldFeet);
         (InSealedRoom, Room) = (Air != null, Air != null ? RoomKind.Closed : RoomKind.None);
     }
 
@@ -216,7 +207,7 @@ public sealed class Suit
         Activity activity = new(PaceOf(survivor), Mining: _miningLeft > 0f, FallSpeed: survivor.ImpactSpeed);
         double before = Vitals.Health;
         TickReport report = Sim.Tick(dt, activity);
-        InVacuum = report.Exposure.OxygenPercent <= 0 && report.Exposure.Volume == null && _zone.Water?.Under(survivor.WorldEye(), out _) != true;
+        InVacuum = report.Exposure.OxygenPercent <= 0 && report.Exposure.Volume == null && Zone.Water?.Under(survivor.WorldEye(), out _) != true;
         if (Vitals.Health < before) Count(DamageKindFor(report.Harm), before - Vitals.Health);
         Outdoors(dt, survivor, report);
         foreach (Alert a in Enum.GetValues<Alert>())
@@ -232,33 +223,33 @@ public sealed class Suit
     /// </summary>
     void Outdoors(float dt, Survivor survivor, TickReport report)
     {
-        if (Dead || !_zone.HasAir) return; // no air: no weather to be out in
-        Weather.Model.WeatherSim weather = _zone.Weather.Sim;
+        if (Dead || !Zone.HasAir) return; // no air: no weather to be out in
+        Weather.Model.WeatherSim weather = Zone.Weather.Sim;
         IceWater(dt, survivor, report);
         float exposure = weather.Here.Exposure; // the region's: a blizzard that falls as rain down here does not freeze you
-        if (exposure < _climate.StormWarnFrom || InSealedRoom) return;
-        if (_zone.Water?.Under(survivor.WorldEye(), out _) == true || (UnderCover?.Invoke() ?? false)) return;
+        if (exposure < Climate.StormWarnFrom || InSealedRoom) return;
+        if (Zone.Water?.Under(survivor.WorldEye(), out _) == true || (UnderCover?.Invoke() ?? false)) return;
         bool heat = weather.Data.State(weather.Dominant).ExposureLabel == "heat";
         Alert alert = heat ? Alert.Heat : Alert.Cold;
         report.Warnings |= alert;
-        if (exposure < _climate.StormHarmFrom) return;
+        if (exposure < Climate.StormHarmFrom) return;
         report.Harm |= alert;
-        report.Damage += Hit(_climate.StormHealthPerSecond * exposure * dt, heat ? DamageKind.Heat : DamageKind.Cold);
+        report.Damage += Hit(Climate.StormHealthPerSecond * exposure * dt, heat ? DamageKind.Heat : DamageKind.Cold);
     }
 
     /// <summary>Ice water: the cold goes straight through the suit. The visor warns on going in, the health follows.</summary>
     void IceWater(float dt, Survivor survivor, TickReport report)
     {
-        if (_riding || survivor.Body.Water.Fraction < 0.35f || report.Exposure.Temperature > _climate.IceWaterC)
+        if (_riding || survivor.Body.Water.Fraction < 0.35f || report.Exposure.Temperature > Climate.IceWaterC)
         {
             _inIce = 0f;
             return;
         }
         _inIce += dt;
         report.Warnings |= Alert.Cold;
-        if (_inIce < _climate.IceWaterWarnSeconds) return;
+        if (_inIce < Climate.IceWaterWarnSeconds) return;
         report.Harm |= Alert.Cold;
-        report.Damage += Hit(_climate.IceWaterHealthPerSecond * dt, DamageKind.Cold);
+        report.Damage += Hit(Climate.IceWaterHealthPerSecond * dt, DamageKind.Cold);
     }
 
     float _inIce;

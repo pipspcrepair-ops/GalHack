@@ -464,7 +464,7 @@ public partial class CombatTest : Node
             yield return 0;
         }
         SimArms.Kit kit = game.Arms.People.KitOf(rifle);
-        GD.Print($"  (the raider: {rifle.State}, you attackable {game.Local.Target.Attackable} (dead {game.Suit.Dead}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, aboard {game.Survivor.Body.Frame != null}), its gun reaches {Arming.ShootReach(rifle, game.Local.Target):F0} m)");
+        GD.Print($"  (the raider: {rifle.State}, you attackable {game.Local.Target.Attackable} (dead {game.Suit.Dead}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, aboard {game.Survivor.Body.Frame != null}), its gun reaches {Attacks.ShootReach(sim, rifle, game.Local.Target):F0} m)");
         Check(kit?.Clip.Def.Id == "line-rifle", $"a raider with a rifle carries the line rifle ({kit?.Clip.Def.Id})");
         Check(game.Arms.People.Shots - shotsBefore >= 1 && game.Arms.OthersFired > fired, $"it shoots you from range rather than closing in ({game.Arms.People.Shots - shotsBefore} rounds, at {rifle.Position.DistanceTo(game.Local.Target.Position):F1} m)");
         Check(kit?.Model != null, $"its rifle is drawn in its hands ({game.Arms.People.Drawn} weapons drawn on the wild's people)");
@@ -486,10 +486,10 @@ public partial class CombatTest : Node
         int rallied = sim.Rallied;
         sim.Damage(band[0], 1f, game.Local.Target);
         Check(band.Skip(1).All(c => c.ProvokedBy == game.Local.Target), $"one of a band set on, the rest turn on you too ({sim.Rallied - rallied} rallied; {string.Join(", ", band.Select(c => $"{c.Species.CommonName} {(c.Dead ? "dead" : c.Removed ? "gone" : "")} {c.Position.DistanceTo(band[0].Position):F0} m {(c.ProvokedBy == game.Local.Target ? "on you" : "")}"))})");
-        Check(MathF.Abs(Attacks.BlowOf(band[0]) - game.Zone.Data.Arms.OfItem("spiked-club").Damage) < 0.01f, $"a club's blow deals the club's damage ({Attacks.BlowOf(band[0]):F0})");
+        Check(MathF.Abs(Attacks.BlowOf(sim, band[0]) - game.Zone.Data.Arms.OfItem("spiked-club").Damage) < 0.01f, $"a club's blow deals the club's damage ({Attacks.BlowOf(sim, band[0]):F0})");
         Species fists = Raider("");
         var bare = sim.Spawn(fists, patch.PatchLocal(Ground(feet + new Vector3(-40f, 0f, 20f))));
-        Check(MathF.Abs(Attacks.BlowOf(bare) - game.Zone.Data.Arms.OfItem(Weapons.Fists).Damage) < 0.01f, $"bare hands punch for the fists' damage ({Attacks.BlowOf(bare):F0})");
+        Check(MathF.Abs(Attacks.BlowOf(sim, bare) - game.Zone.Data.Arms.OfItem(Weapons.Fists).Damage) < 0.01f, $"bare hands punch for the fists' damage ({Attacks.BlowOf(sim, bare):F0})");
         foreach (Creature c in band.Append(bare)) sim.Kill(c, null);
 
         // A Husk clump hurt catches, burns down and is gone.

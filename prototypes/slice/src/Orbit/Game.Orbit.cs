@@ -44,14 +44,13 @@ public partial class Game
 
     /// <summary>
     /// The last step of a zone handover: the zone you are in is now <paramref name="zone"/>, and the view draws it. The
-    /// cockpit console and the shots' effects go with you; everything the menu, the visor and the tools ask about
-    /// (structures, containers, devices) is that zone's.
+    /// cockpit console goes with you (each world has its own shots and their effects); everything the menu, the visor and the
+    /// tools ask about (structures, containers, devices) is that zone's.
     /// </summary>
     internal void EnterZone(SurfaceZone zone)
     {
-        // The shots go with you; the console follows only if it isn't riding a hull with you.
-        foreach (Node n in new Node[] { Console, Shots })
-            if (n != null && n.GetParent() is SurfaceZone && n.GetParent() != zone) n.Reparent(zone, false);
+        // The console follows only if it isn't riding a hull with you.
+        if (Console != null && Console.GetParent() is SurfaceZone && Console.GetParent() != zone) Console.Reparent(zone, false);
         zone.Camera = Camera;
         Zone = zone;
         Draw(zone);

@@ -133,7 +133,7 @@ public partial class CreaturesTest : Node
         var nav = new NavGrid(terrain.HalfSize, 3f);
         var rng = Rng.For(seed, "rocks");
         for (int i = 0; i < 50; i++) nav.AddObstacle(new Vector3(rng.Range(-200f, 200f), 0f, rng.Range(-200f, 200f)), rng.Range(1.5f, 4f));
-        var sim = new WildSim(_data, terrain, nav) { ActivityCycles = true };
+        var sim = new WildSim(_data, terrain, nav) { Arms = Arming.Bare, ActivityCycles = true };
         var groves = new List<Vector3>();
         for (int i = 0; i < 8; i++) groves.Add(new Vector3(rng.Range(-150f, 150f), 0f, rng.Range(-150f, 150f)));
         sim.Groves.AddRange(groves);
@@ -421,7 +421,7 @@ public partial class CreaturesTest : Node
     /// <summary>The whole climb, the drop and the chase, on one bit of rock.</summary>
     void ClimbDropReach(string where, ISolidSpace space, Vector3 floor, Vector3 wall, Vector3 ceiling, Vector3 farTarget, Vector3 ceilingUp)
     {
-        var sim = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f));
+        var sim = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f)) { Arms = Arming.Bare };
         Species sp = Creeper(31);
         Creature c = sim.SpawnIn(sp, space, floor);
         var watch = new Watch { Trace = Trace };
@@ -611,7 +611,7 @@ public partial class CreaturesTest : Node
         TD.ChunkStore store = NewStore();
         var space = new VoxelSpace(store);
         var (floor, _) = CaveChamber(store, space);
-        var sim = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f));
+        var sim = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f)) { Arms = Arming.Bare };
         var fauna = new DeepFauna(_data, 31, 0.5f);
         List<Creature> made = CaveFauna.Populate(sim, space, fauna, floor + Vector3.Up, 16f, 99, depth: 1, crawlers: 3, subsisters: 5);
         var walker = new DummyTarget { Name = "Caver", Position = floor, Health = new Health(1e6f) };
@@ -1226,7 +1226,7 @@ public partial class CreaturesTest : Node
 
     void Mutations()
     {
-        var sim = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f));
+        var sim = new WildSim(_data, new Terrain(5, 40f), new NavGrid(40f, 3f)) { Arms = Arming.Bare };
         int species = 0, same0 = 0, determ = 0, extras = 0, patches = 0, quality = 0, bounded = 0, animated = 0;
         float maxAsym = 0f, maxAdded = 0f;
         string maxAddedOn = "";
@@ -1286,7 +1286,7 @@ public partial class CreaturesTest : Node
         // Spawning is suppressed in a town and its margin, and nothing roams in.
         var terrain = new Terrain(1977);
         var nav = new NavGrid(terrain.HalfSize, 3f);
-        var sim = new WildSim(_data, terrain, nav);
+        var sim = new WildSim(_data, terrain, nav) { Arms = Arming.Bare };
         Settlement town = sim.AddSettlement("Hollowmere", new Vector3(0f, 0f, -20f), 45f);
         PlanetFauna fauna = _gen.Generate(4242, 0.4f, false);
         var spawner = new Spawner(sim, fauna, new List<Vector3>(), 4242);
@@ -1316,7 +1316,7 @@ public partial class CreaturesTest : Node
             $"no wild creature spawns in a settlement or within {margin:F0} m of it ({spawner.Respawned} respawns over 15 minutes; closest {closest:F0} m from its edge)");
 
         // Herds driven at a town go round it.
-        var sim2 = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f));
+        var sim2 = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f)) { Arms = Arming.Bare };
         Settlement town2 = sim2.AddSettlement("Hollowmere", Vector3.Zero, 30f);
         Species grazer = fauna.Species[0];
         // (Put down by hand: a town's spawning margin would rightly keep a natural herd from appearing this close.)
@@ -1337,7 +1337,7 @@ public partial class CreaturesTest : Node
 
         // Predators take townsfolk outside town, never inside it.
         Species hunter = fauna.Species.Find(s => s.Behaviour == Behaviour.Predator) ?? _gen.Generate(4243, 0.4f, false).Species.Find(s => s.Behaviour == Behaviour.Predator);
-        var sim3 = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f));
+        var sim3 = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f)) { Arms = Arming.Bare };
         sim3.AddSettlement("Hollowmere", Vector3.Zero, 30f);
         var farmer = new DummyTarget { Name = "Townsperson", Position = new Vector3(60f, 0f, 0f), Health = new Health(1e6f) };
         farmer.Position = new Vector3(60f, sim3.Terrain.Height(60f, 0f), 0f); // on the road, where it can be seen
@@ -1365,7 +1365,7 @@ public partial class CreaturesTest : Node
             $"a {hunter.CommonName} takes a townsperson out on the road (telegraphed, {firstWindup:F2} s wind-up), and once they are home inside the town it stops at the edge ({predatorDeepest:F1} m from it) and gets no bite in");
 
         // A stray inside town is reported, and the guards' hook kills it.
-        var sim4 = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f));
+        var sim4 = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f)) { Arms = Arming.Bare };
         Settlement town4 = sim4.AddSettlement("Hollowmere", Vector3.Zero, 30f);
         Creature stray = null;
         sim4.StrayEntered += (c, t) => { if (t == town4) sim4.CullStray(c); stray = c; };
@@ -1399,7 +1399,7 @@ public partial class CreaturesTest : Node
             $"domestic animals of each kind are calm, plainly coloured (saturation at most {maxSat:F2}), unarmed and have no signature attack ({ok} of {total}); working beasts are the biggest and pets the smallest: {string.Join(", ", lines)}");
 
         // In a settlement: they keep to their pens, and run from a wild hunter without fighting it.
-        var sim = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f));
+        var sim = new WildSim(_data, new Terrain(1977), new NavGrid(240f, 3f)) { Arms = Arming.Bare };
         sim.AddSettlement("Hollowmere", Vector3.Zero, 40f);
         Species stockS = _gen.RollDomestic(300, DomesticKind.Stock, 0.4f), petS = _gen.RollDomestic(300, DomesticKind.Pet, 0.4f), workS = _gen.RollDomestic(300, DomesticKind.Working, 0.4f);
         var pen = new Vector3(10f, 0f, 0f);
@@ -1530,7 +1530,7 @@ public partial class CreaturesTest : Node
         var stuck = new List<string>();
         foreach (Species sp in walkers.Take(8))
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => -50f, 80f), new NavGrid(80f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => -50f, 80f), new NavGrid(80f, 3f)) { Arms = Arming.Bare };
             Creature c = sim.SpawnIn(sp, space, Point(2.5f, 0f, Wide / 2f));
             if (c == null) continue;
             tried++;
@@ -1566,7 +1566,7 @@ public partial class CreaturesTest : Node
         }
         var space = new BlockSpace((x, y, z) => cells.Contains(new Vector3I(x, y, z)), Vector3I.Zero, new Vector3I(30, 6, 12));
         var fauna = new DeepFauna(_data, 2024, 0.5f);
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f)) { Arms = Arming.Bare };
         Species sighted = fauna.For(DeepRole.Prowler, PoiTheme.Industrial, 0), blind = fauna.For(DeepRole.Prowler, PoiTheme.Industrial, 3);
         Vector3 at = new(8f, 1f, 6f);
         Creature Put(Species s, Vector3 target)
@@ -1668,7 +1668,7 @@ public partial class CreaturesTest : Node
         // Whether it senses it in the last three seconds of four, and (for the sight case) with the creature facing it behind a low wall.
         bool Senses_(float distance, bool crouched, bool moving, bool facing, bool lowWall)
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 240f), new NavGrid(240f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 240f), new NavGrid(240f, 3f)) { Arms = Arming.Bare };
             if (lowWall)
             {
                 // A wall 1.15 m high just short of the target: a standing head clears it, a crouched one doesn't.
@@ -1704,7 +1704,7 @@ public partial class CreaturesTest : Node
         float walkRange = hearing * 0.8f, stillRange = hearing * 0.35f;
         bool walker = Senses_(walkRange, false, true, false, false), creeper = Senses_(walkRange, true, true, false, false);
         bool standStill = Senses_(stillRange, false, false, false, false), crouchStill = Senses_(stillRange, true, false, false, false);
-        var probe = new WildSim(_data, new Terrain((x, z) => 0f, 240f), new NavGrid(240f, 3f));
+        var probe = new WildSim(_data, new Terrain((x, z) => 0f, 240f), new NavGrid(240f, 3f)) { Arms = Arming.Bare };
         var pace = new DummyTarget { Name = "Pace" };
         probe.Targets.Add(pace);
         for (int i = 0; i < 120; i++)
@@ -1751,7 +1751,7 @@ public partial class CreaturesTest : Node
             s.Body.Size *= k; s.Body.Width *= k; s.Body.Height *= k; s.Body.LegLength *= k; s.Body.NeckLength *= k; s.Body.HeadSize *= k;
             s.Stats.Radius *= k;
             sized++;
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
             var p = new DummyTarget { Name = "Person", Health = new Health(1e7f), Forward = Vector3.Forward };
             sim.Targets.Add(p);
             Creature c = sim.Spawn(s, new Vector3(1f, 0f, 14f)); // behind them
@@ -1783,7 +1783,7 @@ public partial class CreaturesTest : Node
     /// <summary>A hit shows: it flinches, the small ones more; blood is the species' own and stays so.</summary>
     void WoundsShow()
     {
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         PlanetFauna planet = _gen.Generate(4242, 0.3f, false);
         Species sp = planet.Species.Find(s => s.Rig == RigKind.Legged && s.Stats.MaxHealth > 10f);
         Creature c = sim.Spawn(sp, Vector3.Zero);
@@ -1798,7 +1798,7 @@ public partial class CreaturesTest : Node
     /// <summary>A big body takes its time to get going, stop and turn; a small one doesn't.</summary>
     void WeightShows()
     {
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 300f), new NavGrid(300f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 300f), new NavGrid(300f, 3f)) { Arms = Arming.Bare };
         Species Body(float size)
         {
             Species s = _gen.Generate(4242, 0.3f, false).Species.Find(x => x.Rig == RigKind.Legged && !x.Flies).Copy();

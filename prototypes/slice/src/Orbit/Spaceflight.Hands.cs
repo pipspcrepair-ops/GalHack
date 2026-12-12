@@ -1,6 +1,5 @@
 using System;
 using GalHack.Items;
-using GalHack.Items.Bridge;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -11,194 +10,40 @@ using Slice.Items;
 using Slice.Player;
 using Slice.Vessels;
 using N = System.Numerics;
-using Survivor = Slice.Player.Survivor;
 
 namespace Slice.Orbit;
 
-/// <summary>What your hands and E do in space: salvage, claiming a wreck, its doors.</summary>
+/// <summary>What your hands and E do in space: claiming a wreck, its doors (the tool and weapons work as anywhere: <see cref="SleeperTool"/>).</summary>
 public partial class Spaceflight
 {
-    /// <summary>Blocks salvaged from wrecks, and what they gave back (tests, stats).</summary>
-    public int Salvaged { get; private set; }
-    public readonly Bill SalvageTaken = new();
-
     /// <summary>A wreck was claimed by setting a core in it.</summary>
     public event Action<Vessel> Claimed;
 
     /// <summary>A wreck's door was forced open or shut.</summary>
     public event Action<Vessel, Int3, bool> DoorCycled;
 
-    Vessel _salvaging;
-    Int3 _salvageCell;
-    float _salvageTime, _sparkTime, _shotCooldown;
-    string _lastRefusal;
-
-    /// <summary>The fraction of the current block's salvage done, 0 to 1 (the visor's progress).</summary>
-    public float SalvageProgress { get; private set; }
-
     /// <summary>
-    /// The hands in space (the game asks this first, before the surface's tools): the Sleeper
-    /// tool's gather salvages the wreck block it is on and fires at anything else (repair
-    /// does nothing yet in space), a core item claims a wreck,
-    /// building waits for a later phase. False for what works the same anywhere (food, kits).
+    /// The hands in space and on another body (the game asks this first): a core item claims a wreck, and building waits for a later
+    /// phase. False for what works the same anywhere: the tool, weapons, food, kits.
     /// </summary>
-    public bool TakeHands(float dt, HandKind hand, bool primary, bool pressed)
+    public bool TakeHands(HandKind hand, bool pressed)
     {
-        _shotCooldown -= dt;
-        if (!Game.InOrbit && !OnOtherBody) return false; // on the moon as in orbit: its ground's tools come later
+        if (!Game.InOrbit && !OnOtherBody) return false;
         switch (hand)
         {
-            case HandKind.Tool:
-                if (Game.Tool.Mode == ToolMode.Gather && OnWreckBlock()) Salvage(dt, primary);
-                else
-                {
-                    Halt();
-                    if (primary && _shotCooldown <= 0f && Game.Tool.Mode == ToolMode.Gather) Shoot();
-                }
-                return true;
             case HandKind.Core:
-                Halt();
                 if (pressed) Claim();
                 return true;
             case HandKind.Block or HandKind.Device or HandKind.Blueprint:
-                Halt();
                 if (pressed) Game.Say("NO BUILDING IN ORBIT", Tones.Caution);
                 return true;
             default:
-                Halt();
                 return false;
         }
     }
 
     /// <summary>The sleeper's look in their world.</summary>
     bool Look(float reach, Mask mask, out LookHit look) => Game.Local.Body.Zone.Look(Game.Local.Body, reach, mask, out look);
-
-    /// <summary>The look is on a block of a vessel within salvage reach.</summary>
-    bool OnWreckBlock() => Look(Rules.Wrecks.SalvageReach, Mask.Hulls, out LookHit look) && look.Vessel != null && look.Vessel.Structure.Has(look.Cell);
-
-    void Halt()
-    {
-        _salvaging = null;
-        _salvageTime = 0f;
-        SalvageProgress = 0f;
-    }
-
-    void Refuse(string why)
-    {
-        if (why != _lastRefusal) Game.Say(why, Tones.Caution);
-        _lastRefusal = why;
-    }
-
-    // ---- Salvage -------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Gather mode on a wreck's block: held on one block for a moment (its mass decides how long),
-    /// it comes free and about a third of its bill goes in your bag (design: the Sleeper tool
-    /// salvages wrecks at about 33 %). Only wrecks: your own blocks come down whole with the build tool.
-    /// </summary>
-    void Salvage(float dt, bool primary)
-    {
-        if (!primary)
-        {
-            Halt();
-            _lastRefusal = null;
-            return;
-        }
-        if (!Look(Rules.Wrecks.SalvageReach, Mask.Hulls, out LookHit look) || look.Vessel == null
-            || !look.Vessel.Structure.TryGet(look.Cell, out Block block))
-        {
-            Halt();
-            return;
-        }
-        Vessel v = look.Vessel;
-        if (!v.IsDerelict)
-        {
-            Halt();
-            Refuse(v.Derelict != null ? $"{v.Name} · YOURS · USE BUILD TOOL" : "SALVAGE · WRECKS ONLY");
-            return;
-        }
-        Structure s = v.Structure;
-        BlockType type = s.TypeOf(block);
-        if (type.IsContainer && !v.Storage.IsEmpty)
-        {
-            Halt();
-            Refuse("HOLD NOT EMPTY · [E] CARGO BOX");
-            return;
-        }
-        if (v != _salvaging || look.Cell != _salvageCell)
-        {
-            _salvaging = v;
-            _salvageCell = look.Cell;
-            _salvageTime = 0f;
-        }
-        float need = MathF.Max(Rules.Wrecks.SalvageMinSeconds, s.StatsOf(block).Mass * Rules.Wrecks.SalvageSecondsPerTonne);
-        _salvageTime += dt;
-        SalvageProgress = Math.Clamp(_salvageTime / need, 0f, 1f);
-        Game.Local.Suit.Worked();
-        _sparkTime -= dt;
-        if (_sparkTime <= 0f)
-        {
-            _sparkTime = 0.18f;
-            Game.Shots?.Impact(look.Point, look.Normal, ImpactKind.Block);
-            Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Dig, look.Point, 1.6f, -10f);
-        }
-        if (_salvageTime < need) return;
-
-        ItemCatalogue items = Game.Zone.Data.Items;
-        Bill bill = BuildingBridge.Priced(items, s, block) ? BuildingBridge.BillOf(items, s, block) : new Bill();
-        Bill back = Share(bill, Rules.Wrecks.SalvageReturn);
-        s.Clear(look.Cell);
-        if (type.IsContainer) new BlockPlacer(items, Game.Settings.Rules, new CrateYard(items)).Sync(s, v.Storage, 0, 0, 0, spill: false);
-        if (s.Count == 0) TakeAway(v);
-        else v.ApplyEdits();
-        // Into the bag through the inventory's own way in; what has no room is set down, never lost.
-        var left = new Bill();
-        foreach (var (id, n) in back)
-            foreach (var (over, k) in Game.Local.Pack.Add(id, n)) left.Add(over, k);
-        if (!left.IsEmpty) Game.SetDown(left, look.Point);
-        foreach (var (id, n) in back) SalvageTaken.Add(id, n);
-        Salvaged++;
-        Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, look.Point, 0.8f, -4f);
-        Game.Local.Progress.Earn(3, "salvage");
-        Halt();
-    }
-
-    /// <summary>A share of a bill, rounded down, but never nothing for something (its biggest line keeps one).</summary>
-    static Bill Share(Bill bill, double share)
-    {
-        var back = new Bill();
-        string biggest = null;
-        int most = 0;
-        foreach (var (id, n) in bill)
-        {
-            int k = (int)Math.Floor(n * share);
-            if (k > 0) back.Add(id, k);
-            if (n > most) { most = n; biggest = id; }
-        }
-        if (back.IsEmpty && biggest != null) back.Add(biggest, 1);
-        return back;
-    }
-
-    /// <summary>The last block of a wreck salvaged: nothing is left to float there.</summary>
-    void TakeAway(Vessel v)
-    {
-        v.Zone.Remove(v);
-    }
-
-    // ---- Shooting ------------------------------------------------------------------------------
-
-    /// <summary>Shoot mode in space: a bolt and a scorch where it lands (nothing out here to hunt).</summary>
-    void Shoot()
-    {
-        _shotCooldown = 0.35f;
-        Survivor s = Game.Local.Body;
-        Vector3 eye = s.WorldEye(), dir = s.WorldLook();
-        bool hit = Look(120f, Mask.ShotStop, out LookHit look);
-        Vector3 end = hit ? look.Point : eye + dir * 120f;
-        Vector3 muzzle = eye + dir * 0.6f + s.WorldUp() * -0.25f;
-        Game.Shots?.Fire(muzzle, end, new Color("6ff2e0"), () => { if (hit) Game.Shots.Impact(look.Point, look.Normal, ImpactKind.Block); });
-        Game.Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, eye, 2.6f, -14f);
-    }
 
     // ---- Claiming ------------------------------------------------------------------------------
 

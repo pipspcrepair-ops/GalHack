@@ -361,7 +361,7 @@ public partial class IncidentalTest : Node
             var anchor = new Vector3I(cell.X * IncidentalFauna.Cell + IncidentalFauna.Cell / 2, (built.Min.Y + built.Max.Y) / 2, cell.Z * IncidentalFauna.Cell + IncidentalFauna.Cell / 2);
             var space = IncidentalFauna.Space(built, anchor);
             var terrain = new WTerrain((x, z) => 40f, 40f);
-            var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f));
+            var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
             List<IncidentalFauna.Made> made;
             lock (deep.Lock) made = IncidentalFauna.Fill(sim, built, air, space, anchor, cell, deep, planet(game).Spec.Seed ^ 0x5E3E, _ => true);
             _cells++;

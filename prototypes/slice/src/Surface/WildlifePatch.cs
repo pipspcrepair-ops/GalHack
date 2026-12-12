@@ -1105,6 +1105,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>A sim of this world's (a patch's, a cave's, a place's): what falls in it comes down under the world's pull and lands by the sleeper's rule.</summary>
     public void Rule(WildSim sim)
     {
+        sim.Arms = Zone.Arms.People.Arming; // its armed bodies fight with this world's weapons, into this world
         sim.Gravity = Zone.Physics.Zone.Strength;
         GalHack.Physics.PhysicsRules rules = Zone.Physics.Rules;
         sim.FallHurt = speed => Slice.Player.Survivor.FallShare(rules, speed);

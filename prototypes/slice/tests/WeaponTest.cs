@@ -204,14 +204,14 @@ public partial class WeaponTest : Node
             if (m.Ammo != d.Item && pack[m.Ammo] < ammoItems) pack.Storage.Add(m.Ammo, ammoItems - pack[m.Ammo]);
         pack.Grid.Reconcile();
         pack.Selected = 0;
-        Gun gun = game.Arms.GunFor(d);
+        Gun gun = game.Local.Guns.GunFor(d);
         if (gun.Loaded == 0) gun.LoadNow();
         return d;
     }
 
     WeaponDef Arm(string id, int ammoItems = 20) => Arm(_game, id, ammoItems);
 
-    Gun GunOf(WeaponDef d) => Arms.GunFor(d);
+    Gun GunOf(WeaponDef d) => _game.Local.Guns.GunFor(d);
 
     /// <summary>Lead for a lobbed shot: how far above the target to aim so it falls onto it.</summary>
     Vector3 Lead(WeaponDef d, Vector3 target)

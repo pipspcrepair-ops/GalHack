@@ -39,6 +39,18 @@ public sealed class WildSim
     public readonly NavGrid Nav;
     /// <summary>The path searches through caves and places of the world this sim is in (its zone's own; a sim on its own has its own).</summary>
     public SpaceNav SpaceNav { get; init; } = new();
+
+    /// <summary>
+    /// What its armed bodies fight with: its world's arms, given when its world makes it. A body that carries something asking a
+    /// sim given none fails loudly, never falling back to its own attack.
+    /// </summary>
+    public Arming Arms
+    {
+        get => _arms ?? throw new InvalidOperationException("an armed body asked its sim for its world's arms, and none were given (WildSim.Arms)");
+        set => _arms = value;
+    }
+    Arming _arms;
+
     public readonly DayClock Clock;
     public readonly List<Creature> Creatures = new();
     public readonly List<Herd> Herds = new();

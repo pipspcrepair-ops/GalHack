@@ -11,6 +11,7 @@ using PlanetSurface.Poi;
 using Slice.Game;
 using Slice.Places;
 using Slice.Player;
+using Slice.Surface;
 using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
@@ -100,24 +101,23 @@ public partial class FaultTest : Node
         Check(why != null && why.Contains("hover"), $"a physics rules file without its hover block fails loudly ({why ?? "read, the code's defaults standing in"})");
     }
 
-    /// <summary>The tool made with each of its collaborators left out in turn: refused every time, naming the one missing.</summary>
+    /// <summary>The tool made with its sleeper or its build tool left out: refused, naming the one missing; what it works with is its sleeper's world's.</summary>
     void ToolNeedsItsCollaborators()
     {
         Game.Game g = _game;
-        object[] all = { g.Zone.Places, g.Zone.Dust, g.Zone.Sfx, g.Shots, g.Arms, g.Builder };
-        string[] names = { "places", "debris", "sfx", "fx", "arms", "builder" };
         var let = new List<string>();
-        for (int i = 0; i < all.Length; i++)
+        foreach ((Sleeper user, Slice.Construction.BuildTool builder, string name) in new[] { ((Sleeper)null, g.Builder, "user"), (g.Local, (Slice.Construction.BuildTool)null, "builder") })
         {
-            object[] a = all.Select((c, k) => k == i ? null : c).ToArray();
             try
             {
-                _ = new SleeperTool(g.Zone, g.Local, (PoiPlaces)a[0], (PlanetSurface.Fx.Debris)a[1], (PlanetSurface.Fx.Sfx)a[2], (ShotFx)a[3], (Slice.Arms.ArmsHost)a[4], (Slice.Construction.BuildTool)a[5]);
-                let.Add($"made without its {names[i]}");
+                _ = new SleeperTool(user, builder);
+                let.Add($"made without its {name}");
             }
-            catch (ArgumentNullException e) when (e.ParamName == names[i]) { }
+            catch (ArgumentNullException e) when (e.ParamName == name) { }
+            catch (Exception e) { let.Add($"made without its {name}: {e.GetType().Name}, not naming it"); }
         }
-        Check(let.Count == 0 && all.All(c => c != null) && g.Tool.Places == g.Zone.Places && g.Tool.Arms == g.Arms && g.Tool.Builder == g.Builder,
-            $"a sleeper tool can't be made without its places, debris, sounds, effects, arms or build tool, each left out in turn ({(let.Count == 0 ? "refused every time, naming it" : string.Join(", ", let))}); the game's tool holds its own");
+        SurfaceZone w = g.Local.Body.Zone;
+        Check(let.Count == 0 && g.Tool.Zone == w && g.Tool.Places == w.Places && g.Tool.Arms == w.Arms && g.Tool.Builder == g.Builder,
+            $"a sleeper tool can't be made without its sleeper or build tool ({(let.Count == 0 ? "refused each time, naming it" : string.Join(", ", let))}); the game's tool works with its sleeper's world's places and arms");
     }
 }

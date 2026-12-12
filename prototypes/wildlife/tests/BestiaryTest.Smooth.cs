@@ -33,7 +33,7 @@ public partial class BestiaryTest
         try
         {
             var terrain = new Terrain((x, z) => 1.5f * MathF.Sin(x * 0.05f) * MathF.Cos(z * 0.04f), 400f);
-            var sim = new WildSim(_data, terrain, new NavGrid(400f, 3f));
+            var sim = new WildSim(_data, terrain, new NavGrid(400f, 3f)) { Arms = Arming.Bare };
             var you = new DummyTarget { Position = new Vector3(0f, 0f, 0f), Health = new Health(1e9f), Forward = Vector3.Forward };
             sim.Targets.Add(you);
             var kinds = new List<Species>();

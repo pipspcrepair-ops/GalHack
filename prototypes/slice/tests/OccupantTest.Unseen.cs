@@ -58,7 +58,7 @@ public partial class OccupantTest
         t.Places++;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var terrain = new Wildlife.Terrain((x, z) => -50f, 64f);
-        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f));
+        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
         BlockSpace space = PlaceFauna.SpaceOf(m);
         List<Creature> made = PoiFauna.Spawn(sim, pop, space);
         PoiFauna.PutDeferred(sim, pop, space, null);

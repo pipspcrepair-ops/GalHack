@@ -494,8 +494,8 @@ public partial class DeepSite : Node3D
         {
             if (m.Dead || m.Burning <= 0f) continue;
             Vector3 at = World(m.Middle), up = m.Normal;
-            Patch.Zone.Dust?.Sparks(at, up, new Color(1f, 0.55f, 0.18f));
-            Patch.Zone.Dust?.Puff(at + up * m.Size * 0.3f, new Color(0.12f, 0.1f, 0.09f, 0.7f), 0.6f + m.Size * 0.5f);
+            Patch.Zone.Dust.Sparks(at, up, new Color(1f, 0.55f, 0.18f));
+            Patch.Zone.Dust.Puff(at + up * m.Size * 0.3f, new Color(0.12f, 0.1f, 0.09f, 0.7f), 0.6f + m.Size * 0.5f);
         }
     }
 

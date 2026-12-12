@@ -471,6 +471,21 @@ public partial class OrbitTest : Node
         GD.Print($"  to the cargo box at {box}: {route.Count} cells from inside the door");
         foreach (int x in Along(ship, route)) yield return x;
 
+        // A block of the bulkhead, cut free with the Sleeper tool (its "steel" is iron plating on the 1 m grid), first: on the way to the box.
+        foreach (int x in _drive.Tap(Key.Key1)) yield return x;
+        _game.Tool.Mode = Slice.Player.ToolMode.Gather;
+        Vector3 eye = _game.Survivor.WorldEye();
+        Int3 wall = ship.Blocks().Where(b => ship.TypeOf(b.block).Id == "iron-plated").Select(b => b.pos)
+            .OrderBy(p => CellAt(p.X, p.Y, p.Z).DistanceTo(eye)).First();
+        Bill bag = _game.Pack.Storage.Contents;
+        foreach (int x in _drive.HoldPrimary(CellAt(wall.X, wall.Y, wall.Z), 60 * 12, () => ship.Count < blocks)) yield return x;
+        foreach (int x in _drive.Wait(4)) yield return x;
+        Check(ship.Count < blocks && _game.Pack.Storage.Contents.Total > bag.Total,
+            $"held on a wreck's block in orbit, the Sleeper tool's blast takes it away into the bag, as on the ground: {ship.Count} of {blocks} blocks left (what it held up breaks away with it), {_game.Pack.Storage.Contents.Total - bag.Total} items more in the bag");
+        _salvagedTo = ship.Count;
+        // Out of the bag again, so the hold's TAKE ALL has the room it had.
+        foreach (var (id, n) in _game.Pack.Storage.Contents.ToList()) if (n > bag[id]) _game.Pack.Remove(id, n - bag[id]);
+
         Vector3 BoxAt() => CellAt(box.X, box.Y, box.Z); // read live: a dead hull drifts
         foreach (int x in _pilot.FloatTo(BoxAt, 2.6f, 15f)) yield return x;
         foreach (int x in _pilot.Stop()) yield return x;
@@ -492,19 +507,6 @@ public partial class OrbitTest : Node
         foreach (int x in _drive.Tap(Key.Tab)) yield return x;
         Check(_wreck.Storage.IsEmpty && hold.All(kv => _game.Pack[kv.Key] == before[kv.Key] + kv.Value), "TAKE ALL: everything in its hold is in the bag");
 
-        // A block of the bulkhead, cut free with the Sleeper tool (its "steel" is iron plating on the 1 m grid).
-        foreach (int x in _drive.Tap(Key.Key1)) yield return x;
-        _game.Tool.Mode = Slice.Player.ToolMode.Gather;
-        Vector3 eye = _game.Survivor.WorldEye();
-        Int3 wall = ship.Blocks().Where(b => ship.TypeOf(b.block).Id == "iron-plated").Select(b => b.pos)
-            .OrderBy(p => CellAt(p.X, p.Y, p.Z).DistanceTo(eye)).First();
-        Bill bag = _game.Pack.Storage.Contents;
-        foreach (int x in _drive.HoldPrimary(CellAt(wall.X, wall.Y, wall.Z), 60 * 12, () => _game.Spaceflight.Salvaged > 0)) yield return x;
-        foreach (int x in _drive.Wait(4)) yield return x;
-        Bill got = _game.Spaceflight.SalvageTaken;
-        Check(_game.Spaceflight.Salvaged == 1 && ship.Count == blocks - 1 && !got.IsEmpty && got.All(kv => _game.Pack[kv.Key] == bag[kv.Key] + kv.Value),
-            $"held on a block, the Sleeper tool cuts it free: {ship.Count} blocks left, {_game.Zone.Data.Items.Describe(got, 3)} in the bag (a third of its bill)");
-        _salvagedTo = ship.Count;
         _lootedFrom = hold.Total;
 
         // Out by the way in, and claim it from outside with the Big Core.

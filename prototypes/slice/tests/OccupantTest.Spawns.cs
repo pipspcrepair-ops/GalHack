@@ -166,7 +166,7 @@ public partial class OccupantTest
                     if (pop.Silent) continue;
                     places++;
                     var terrain = new Wildlife.Terrain((x, z) => -50f, 64f);
-                    var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f));
+                    var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
                     BlockSpace space = PlaceFauna.SpaceOf(m);
                     Func<Vector3, bool> fair = null;
                     Vector3 eye = default, look = default;

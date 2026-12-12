@@ -15,9 +15,9 @@ namespace Slice.Arms;
 /// walking machine): each carries a real weapon item (<see cref="Weapons.ItemOf"/>, a machine its
 /// <see cref="Species.Mount"/>), drawn as the player's own model in the hand or on the mount, fired
 /// through <see cref="ArmsHost.FireFrom"/> from its muzzle with the row's own numbers, using up
-/// rounds it carries, and dropped with what's left where it falls. It answers the sim's
-/// <see cref="Arming"/> hooks: whether a gun reaches (rounds, range, a clear line), the shot, and a
-/// blow's damage (a hand weapon's, or bare hands').
+/// rounds it carries, and dropped with what's left where it falls. One for each world (its <see cref="ArmsHost.People"/>): it is
+/// the <see cref="Wildlife.Arming"/> every sim of that world carries, answering whether a gun reaches (rounds, range, a clear line
+/// in that world), the shot (into that world), and a blow's damage (a hand weapon's, or bare hands').
 /// </summary>
 public sealed class SimArms
 {
@@ -61,14 +61,15 @@ public sealed class SimArms
     public SimArms(ArmsHost host)
     {
         _host = host;
-        Arming.Reach = Reach;
-        Arming.Fire = Fire;
-        Arming.BlowDamage = Blow;
-        Arming.Masked = (c, t) => KitOf(c)?.Masked ?? false;
+        Arming = new Arming(Reach, Fire, Blow, (c, t) => KitOf(c)?.Masked ?? false);
     }
 
-    SurfaceZone Zone => _host.Game.Zone;
-    WildlifePatch Patch => Zone?.Wildlife;
+    /// <summary>What its world's sims fight with (<see cref="WildSim.Arms"/>, given as each is made: <see cref="WildlifePatch.Rule"/>).</summary>
+    public readonly Arming Arming;
+
+    /// <summary>The world it arms: its creatures fire into it alone, along lines through its places.</summary>
+    SurfaceZone Zone => _host.Zone;
+    WildlifePatch Patch => Zone.Wildlife;
     /// <summary>The sims' fighting clock: physics ticks, never the wall clock (two runs of one seed look at the same moments).</summary>
     float _now;
 
@@ -78,8 +79,8 @@ public sealed class SimArms
         if (c == null) return null;
         if (_kits.TryGetValue(c, out Kit k)) return k;
         Species s = c.Species;
-        string item = s.Mechanical ? s.Mount : s.Figure != null && !s.Husk ? Weapons.ItemOf(s.Figure.Prop) : null;
-        if (string.IsNullOrEmpty(item)) return null;
+        if (!Arming.Carries(s)) return null;
+        string item = s.Mechanical ? s.Mount : Weapons.ItemOf(s.Figure.Prop);
         WeaponDef def = _host.Table.OfItem(item);
         if (def == null) return null;
         var rng = Rng.For(s.Seed, "arms", c.Id);
@@ -98,7 +99,7 @@ public sealed class SimArms
 
     float Reach(Creature c, ITarget t)
     {
-        if (c.Dead || Patch == null) return 0f;
+        if (c.Dead) return 0f;
         Kit k = KitOf(c);
         if (k == null || k.Clip.Strike || k.Clip.Spent) return 0f;
         Vector3 at = WorldOf(c, out Vector3 origin);
@@ -170,7 +171,6 @@ public sealed class SimArms
     public void Tick(float dt)
     {
         _now += dt;
-        if (Patch == null) return;
         for (int i = _firing.Count - 1; i >= 0; i--)
         {
             var (c, k) = _firing[i];

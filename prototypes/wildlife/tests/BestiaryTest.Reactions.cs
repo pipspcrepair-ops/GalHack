@@ -20,15 +20,12 @@ public partial class BestiaryTest
 {
     void BandsMeetEachOther()
     {
-        var reach = Arming.Reach;
-        var fire = Arming.Fire;
-        var blow = Arming.BlowDamage;
         WildSim sim = null;
         var shots = new Dictionary<Herd, int>();
         var still = new HashSet<Creature>();
         // Guns reach 35 m along a clear line; each shot is heard along its line, and now and then hurts whoever it's at.
-        Arming.Reach = (c, t) => c.Species.Figure is { } f && Weapons.Ranged(f.Prop) && WildSim.Flat(t.Position - c.Position).Length() < 35f && sim.Nav.LineClear(c.Position, t.Position) ? 35f : 0f;
-        Arming.Fire = (w, c, t) =>
+        Func<Creature, ITarget, float> reach = (c, t) => c.Species.Figure is { } f && Weapons.Ranged(f.Prop) && WildSim.Flat(t.Position - c.Position).Length() < 35f && sim.Nav.LineClear(c.Position, t.Position) ? 35f : 0f;
+        Func<WildSim, Creature, ITarget, float> fire = (w, c, t) =>
         {
             if (c.Herd != null) shots[c.Herd] = shots.GetValueOrDefault(c.Herd) + 1;
             Vector3 muzzle = c.Position + Vector3.Up * 1.5f;
@@ -36,8 +33,7 @@ public partial class BestiaryTest
             if (t is CreatureTarget ct && !still.Contains(ct.Creature) && c.Rng.Chance(0.4f)) w.Damage(ct.Creature, 5f, c.AsTarget);
             return 1f;
         };
-        Arming.BlowDamage = null;
-        try
+        var arms = new Arming(reach, fire, blow: _ => -1f, masked: (_, _) => false);
         {
             var kinds = new List<(string Kind, Species S)>();
             Species beast = null;
@@ -56,7 +52,7 @@ public partial class BestiaryTest
             if (armed.Count < 2) { Check(false, $"armed kinds of band to try ({armed.Count})"); return; }
             WildSim Open(int rocks)
             {
-                var w = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+                var w = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = arms };
                 w.Clock.Time01 = 0.5f;
                 for (int k = 0; k < rocks; k++) w.Nav.AddObstacle(new Vector3(_fresh.Range(-45f, 45f), 0f, _fresh.Range(-25f, 25f)), _fresh.Range(0.5f, 1.2f));
                 shots.Clear();
@@ -274,12 +270,6 @@ public partial class BestiaryTest
             foreach (string n in notes) GD.Print($"    ({n})");
             Check(hurtTries >= 4 && hurtRan == hurtTries, $"badly hurt in a fight, one breaks off and runs on their own while the band fights on ({hurtRan} of {hurtTries})");
             Check(children >= 8 && childFought == 0 && childRan == children, $"no child stands against an animal, armed or not: {childFought} frames of a child at it, {childRan} of {children} ran");
-        }
-        finally
-        {
-            Arming.Reach = reach;
-            Arming.Fire = fire;
-            Arming.BlowDamage = blow;
         }
     }
 }

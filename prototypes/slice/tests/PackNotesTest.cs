@@ -142,7 +142,7 @@ public partial class PackNotesTest : Node
 
         // Firing: shots until the gun reloads from the pack (an ammo item holds many rounds): one line for the take, none per shot.
         WeaponDef d = WeaponTest.Arm(_game, "tack-pistol", 30);
-        Gun gun = _game.Arms.GunFor(d);
+        Gun gun = _game.Local.Guns.GunFor(d);
         foreach (int x in Clear()) yield return x;
         had = Pack[d.Ammo];
         Vector3 Ahead()

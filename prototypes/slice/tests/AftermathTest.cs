@@ -540,7 +540,7 @@ public partial class AftermathTest : Node
         pack.Grid[0].Count = 1;
         pack.Grid.Reconcile();
         pack.Selected = 0;
-        GalHack.Arms.Gun gun = _game.Arms.GunFor(d);
+        GalHack.Arms.Gun gun = _game.Local.Guns.GunFor(d);
         if (gun.Loaded == 0) gun.LoadNow();
     }
 

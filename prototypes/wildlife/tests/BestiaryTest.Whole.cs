@@ -83,8 +83,8 @@ public partial class BestiaryTest
         // Carried into the next patch, a person (or an animal) is the same one, so the body built for it still fits:
         // a kind of several bodies once came back as another of them, its old meshes on the new rig.
         int carried = 0, changed = 0, before = 0;
-        var source = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
-        var into = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var source = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
+        var into = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         for (int w = 0; w < 6; w++)
         {
             WorldConditions world = World(_fresh.Range(-10f, 40f));

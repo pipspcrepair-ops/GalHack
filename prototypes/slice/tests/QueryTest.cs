@@ -273,7 +273,7 @@ public partial class QueryTest : Node
             Vector3 from = arms.Muzzle(c, kit, origin);
             dummy.Position = patch.PatchLocal(chest - Vector3.Up * Arming.Chest(dummy));
             kit.LookedAt = -9f;
-            bool fires = Arming.Reach(c, dummy) > 0f;
+            bool fires = arms.Arming.Reach(c, dummy) > 0f;
             Vector3 to = dummy.Position + origin + Vector3.Up * Arming.Chest(dummy);
             return (patch.SightClear(from, to), fires, (bool)seen.Invoke(town, new object[] { town.Local(from), town.Local(to) }),
                 (bool)open.Invoke(town, new object[] { town.Local(from), town.Local(to) }), from, to);

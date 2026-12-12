@@ -284,7 +284,7 @@ public partial class ShotFeelTest : Node
         {
             raider = Stand(Raider(patch, "rifle"), 35f, tries * 1.05f);
             bool clear = false;
-            for (int i = 0; i < 40 && !clear; i++) { game.Suit.Vitals.Health = max; yield return 0; clear = Arming.ShootReach(raider, game.Local.Target) > 0f; }
+            for (int i = 0; i < 40 && !clear; i++) { game.Suit.Vitals.Health = max; yield return 0; clear = Attacks.ShootReach(patch.Sim, raider, game.Local.Target) > 0f; }
             if (clear) break;
             sim.Kill(raider, null);
         }
@@ -340,7 +340,7 @@ public partial class ShotFeelTest : Node
         }
         for (int i = 0; i < 60 * 3; i++) { game.Suit.Vitals.Health = max; drive.Face(Head()); yield return 0; }
         _watchFrames = false;
-        if (rounds == 0) GD.Print($"  (the raider: {raider.State}{(raider.Dead ? " dead" : "")}, {patch.WorldOf(raider).DistanceTo(game.Survivor.WorldFeet):F0} m off, its gun reaches {Arming.ShootReach(raider, game.Local.Target):F0} m, kit {arms.People.KitOf(raider)?.Clip.Def.Id ?? "none"}, you attackable {game.Local.Target.Attackable}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, the patch centred {patch.Origin.DistanceTo(game.Survivor.WorldFeet):F0} m off, its sim {(patch.Sim == sim ? "the same" : "swapped")})");
+        if (rounds == 0) GD.Print($"  (the raider: {raider.State}{(raider.Dead ? " dead" : "")}, {patch.WorldOf(raider).DistanceTo(game.Survivor.WorldFeet):F0} m off, its gun reaches {Attacks.ShootReach(sim, raider, game.Local.Target):F0} m, kit {arms.People.KitOf(raider)?.Clip.Def.Id ?? "none"}, you attackable {game.Local.Target.Attackable}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, the patch centred {patch.Origin.DistanceTo(game.Survivor.WorldFeet):F0} m off, its sim {(patch.Sim == sim ? "the same" : "swapped")})");
         Check(rounds >= 2, $"it fires at you ({rounds} rounds, from {nearest:F0} m)");
         if (rounds == 0) yield break;
         var flown = _flights.Values.Where(f => f.Def.Id == "line-rifle" && f.Far >= 10f).ToList(); // (not one that met something at the muzzle)
@@ -438,7 +438,7 @@ public partial class ShotFeelTest : Node
             drive.Face(patch.WorldOf(raider) + Vector3.Up * 1.4f);
             yield return 0;
             SimArms.Kit kit = arms.People.KitOf(raider);
-            bool reach = Arming.ShootReach(raider, game.Local.Target) > 0f;
+            bool reach = Attacks.ShootReach(patch.Sim, raider, game.Local.Target) > 0f;
             if (reach) inReach++;
             if (wanted < 0f && reach) wanted = i / 60f;
             string st = $"{raider.State}/{raider.Phase}";
@@ -460,7 +460,7 @@ public partial class ShotFeelTest : Node
         if (offs.Count == 0)
         {
             SimArms.Kit k0 = arms.People.KitOf(raider);
-            GD.Print($"  (no round measured: {raider.State} {raider.Phase}{(raider.Dead ? " dead" : "")}, {WildSim.Flat(game.Local.Target.Position - raider.Position).Length():F0} m off, {(patch.WorldOf(raider).Y - game.Survivor.WorldFeet.Y):F1} m above you, fired {k0?.Clip.Fired}, target {(k0?.Target == _game.Local.Target ? "you" : k0?.Target == null ? "none" : "else")}, reach {Arming.ShootReach(raider, game.Local.Target):F0}, line {(raider.Rig is HumanRig r0 ? r0.WeaponLine.Length().ToString("F2") : "no rig")}, aim error {(raider.Rig is HumanRig r1 ? r1.AimError(game.Local.Target.Position + Vector3.Up * 1.15f).ToString("F1") : "-")}, bursts dropped {arms.People.Dropped} (last held {arms.People.LastHeldOff:F1} off); its band: {Band(raider)})");
+            GD.Print($"  (no round measured: {raider.State} {raider.Phase}{(raider.Dead ? " dead" : "")}, {WildSim.Flat(game.Local.Target.Position - raider.Position).Length():F0} m off, {(patch.WorldOf(raider).Y - game.Survivor.WorldFeet.Y):F1} m above you, fired {k0?.Clip.Fired}, target {(k0?.Target == _game.Local.Target ? "you" : k0?.Target == null ? "none" : "else")}, reach {Attacks.ShootReach(patch.Sim, raider, game.Local.Target):F0}, line {(raider.Rig is HumanRig r0 ? r0.WeaponLine.Length().ToString("F2") : "no rig")}, aim error {(raider.Rig is HumanRig r1 ? r1.AimError(game.Local.Target.Position + Vector3.Up * 1.15f).ToString("F1") : "-")}, bursts dropped {arms.People.Dropped} (last held {arms.People.LastHeldOff:F1} off); its band: {Band(raider)})");
         }
         patch.Sim.Kill(raider, null);
         string Degrees(List<float> a) => a.Count == 0 ? "none" : string.Join(", ", a.Select(v => $"{v:F1}"));

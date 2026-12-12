@@ -56,7 +56,7 @@ public partial class BestiaryTest
         }
         species.AddRange(species.Where(s => s.Hosts != null).SelectMany(s => s.Hosts).ToList());
 
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 200f), new NavGrid(200f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 200f), new NavGrid(200f, 3f)) { Arms = Arming.Bare };
         int built = 0, bones = 0, dupes = 0, meshesMax = 0, bad = 0;
         foreach (Species s in species)
         {

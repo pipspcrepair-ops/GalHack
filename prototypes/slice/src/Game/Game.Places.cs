@@ -38,13 +38,14 @@ public partial class Game
 
     /// <summary>
     /// The game's hooks on a world's places, joined as the world comes into play (<see cref="Slice.Worlds.WorldManager.AddWorld"/>),
-    /// the same for every world: its towns' guns and falls, its blasts, and every shot and blow its towns hear. The world holds
+    /// the same for every world: its towns' guns and falls, its blasts, its creatures' deaths, and every shot and blow its towns hear. The world holds
     /// them (nothing of it is kept here), so they go with it.
     /// </summary>
     internal void Join(SurfaceZone world)
     {
         world.Places.TownMet += t => OnTownMet(world, t);
         world.Places.Exploded += (at, radius, damage) => OnExploded(world, at, radius, damage);
+        world.Wildlife.Died += (c, killer) => OnCreatureDied(world, c, killer);
         world.Wildlife.Loud += (at, radius, dir, by) =>
         {
             foreach (Town t in world.Places.Met) t.Gunfire(at, radius, dir, by); // every town in earshot hears it
@@ -79,8 +80,8 @@ public partial class Game
             if (v.DistanceFromHull(v.Body.ToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage);
         var rng = new RandomNumberGenerator();
         for (int i = 0; i < 5; i++)
-            world.Dust?.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);
-        world.Dust?.Sparks(at, Vector3.Up, new Color(1f, 0.62f, 0.25f));
+            world.Dust.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);
+        world.Dust.Sparks(at, Vector3.Up, new Color(1f, 0.62f, 0.25f));
         world.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Boom, at, 0.75f, 6f);
         SoundCues.Cue(at, 1.5f);
         var flash = new OmniLight3D { Name = "Blast flash", LightColor = new Color(1f, 0.72f, 0.4f), LightEnergy = 10f, OmniRange = radius * 3f };
@@ -100,20 +101,20 @@ public partial class Game
             world.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, from, 0.5f, -4f);
         };
         // Their own weapon, fired (or swung) from their own hands at you or at whatever they're fighting: the same shots and blows as the player's.
-        t.ShotFired += (who, def, muzzle, dir, unsteady, meant) => Arms?.FireFrom(def, muzzle, dir, unsteady, who, who.Now > 0.6f, who.Model, meant);
+        t.ShotFired += (who, def, muzzle, dir, unsteady, meant) => world.Arms.FireFrom(def, muzzle, dir, unsteady, who, who.Now > 0.6f, who.Model, meant);
         // Where one falls, what they carried: their weapon and what's left of its ammo, and a little besides.
-        t.Fell += who => PersonFell(t, who);
+        t.Fell += who => PersonFell(world, t, who);
     }
 
     /// <summary>A townsperson falls: their body holds their weapon, its ammo and the goods of their trade (blown apart or burned away, their bag drops from them).</summary>
-    void PersonFell(Town t, Town.Person who)
+    void PersonFell(SurfaceZone world, Town t, Town.Person who)
     {
         if (who.Looks == null) return;
         GalHack.Items.Bill drops = t.Leaves(who);
         foreach (var kv in BodyDrops(who.Looks, Wildlife.Rng.For(who.Looks.Seed, "drop", (long)t.People.IndexOf(who)))) drops.Add(kv.Key, kv.Value);
         Vector3 fell = who.Rig?.HitDir ?? Vector3.Zero;
-        if (EndPerson(t, who, out Vector3 left)) DropBag(who.Looks, drops, left, fell, who);
-        else Corpse(who.Looks, drops, t.World(who.Pos), who, () => who.Gone);
+        if (EndPerson(world, t, who, out Vector3 left)) DropBag(world, who.Looks, drops, left, fell, who);
+        else Corpse(world, who.Looks, drops, t.World(who.Pos), who, () => who.Gone);
     }
 
     /// <summary>

@@ -196,7 +196,7 @@ public sealed partial class HumanRig : Rig
         float strike = 0f;
         bool spew = false;
         // A shot isn't a blow: its wind-up is the aim, the weapon raised and on the target, never swung.
-        bool shooting = !c.Dead && c.AttackTarget != null && Attacks.Shooting(c, c.AttackTarget);
+        bool shooting = !c.Dead && c.AttackTarget != null && Attacks.Shooting(w, c, c.AttackTarget);
         if (!c.Dead && !shooting && c.Phase is AttackPhase.Windup or AttackPhase.Lunge or AttackPhase.Recover)
         {
             spew = c.Species.Husk && c.Species.Spit != SpitKind.None && Spitting.Wants(c) && !c.Seizing;

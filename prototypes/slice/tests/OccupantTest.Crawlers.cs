@@ -94,7 +94,7 @@ public partial class OccupantTest
                         // And a cave's own fill, in the place's rooms as rock.
                         if (layout.Modules.Count == 0) continue;
                         var terrain = new Wildlife.Terrain((x, z) => 0f, 64f);
-                        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f));
+                        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
                         BlockSpace space = PlaceFauna.SpaceOf(new PlaceMemory(new PoiSite { Instance = inst, Family = f, Name = "" }));
                         Int3 m = layout.Modules[_rng.Next(layout.Modules.Count)].Min;
                         var at = new Vector3(m.X + 1.5f, m.Y + 1.5f, m.Z + 1.5f);
@@ -145,7 +145,7 @@ public partial class OccupantTest
     {
         PoiPopulation pop = planned.Population;
         var terrain = new Wildlife.Terrain((x, z) => 0f, 64f);
-        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f));
+        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
         BlockSpace space = PlaceFauna.SpaceOf(new PlaceMemory(new PoiSite { Instance = inst, Family = inst.Family, Name = "" }));
         List<Creature> made = PoiFauna.Spawn(sim, pop, space).Where(c => c.Species.Passive && c.Species.Role == DeepRole.Crawler).ToList();
         PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, planned.Rooms));

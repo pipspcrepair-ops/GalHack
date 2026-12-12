@@ -53,10 +53,6 @@ public sealed class OrbitRules
         public float[] Near { get; set; } = { 260f, 1500f };
         public float[] Orbit { get; set; } = { 1500f, 4200f };
         public float MaxLatitude { get; set; } = 55f;
-        public double SalvageReturn { get; set; } = 0.33;
-        public float SalvageSecondsPerTonne { get; set; } = 0.6f;
-        public float SalvageMinSeconds { get; set; } = 1.2f;
-        public float SalvageReach { get; set; } = 4f;
         /// <summary>Per salvage grade: (item, least, most) rolls for each container block.</summary>
         public Dictionary<string, List<JsonElement[]>> Loot { get; set; } = new();
     }

@@ -117,7 +117,7 @@ public partial class CreaturesTest
     /// </summary>
     void StrikeCase(StrikeLog log, Species s, Vector3 offset, bool dodge)
     {
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 200f), new NavGrid(200f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 200f), new NavGrid(200f, 3f)) { Arms = Arming.Bare };
         var p = new DummyTarget { Name = "Sleeper", Health = new Health(1e7f), Position = offset, Forward = Vector3.Back };
         sim.Targets.Add(p);
         Creature c = sim.Spawn(s, Vector3.Zero);

@@ -301,12 +301,11 @@ public partial class Spaceflight
         if (shown)
         {
             // Branches before their twigs (each is shown once what it hangs on is): the twigs go on first, to come off last.
-            for (int i = hidden.Count - 1; i >= 0; i--) _groundWork.Push(new Piece(hidden[i], Step.Show, 0));
+            for (int i = hidden.Count - 1; i >= 0; i--) _groundWork.Push(new Piece(hidden[i], Step.Show, 0, null));
             hidden.Clear();
         }
-        _hiding = hidden;
         foreach (Node n in s.GetChildren())
-            if (n is Node3D d && n != s.Sky) _groundWork.Push(new Piece(d, shown ? Step.Show : Step.Hide, 0));
+            if (n is Node3D d && n != s.Sky) _groundWork.Push(new Piece(d, shown ? Step.Show : Step.Hide, 0, hidden));
         Game.Camera.Far = shown ? _surfaceFar : Rules.Space.CameraFar;
     }
 
@@ -318,10 +317,8 @@ public partial class Spaceflight
     /// <summary>What a piece of a turn does to its node: shown, or hidden (once its twigs are).</summary>
     enum Step { Show, Hide, Hidden }
 
-    readonly record struct Piece(Node Node, Step Step, int Depth);
-
-    /// <summary>Where the twigs hidden apart from their branches are noted, to be shown again branch first.</summary>
-    List<Node3D> _hiding;
+    /// <summary>A node's step in a turn; <paramref name="Noted"/>, hiding: its world's list where the twigs hidden apart from their branches are noted, to be shown again branch first (held by the piece, never the flight, so a world let go of isn't kept).</summary>
+    readonly record struct Piece(Node Node, Step Step, int Depth, List<Node3D> Noted);
 
     /// <summary>The land's showing or hiding, laid out a piece at a time as it goes.</summary>
     readonly Stack<Piece> _groundWork = new();
@@ -368,8 +365,8 @@ public partial class Spaceflight
                     foreach (Node k in n.GetChildren())
                         if (k is Node3D kid && kid.Visible)
                         {
-                            _hiding.Add(kid);
-                            work.Push(new Piece(kid, Step.Hide, p.Depth + 1));
+                            p.Noted.Add(kid);
+                            work.Push(new Piece(kid, Step.Hide, p.Depth + 1, p.Noted));
                         }
                 break;
             case Step.Hidden:

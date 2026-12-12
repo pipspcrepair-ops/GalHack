@@ -63,12 +63,15 @@ public static class Attacks
     /// <summary>The same for one target: someone with a gun (rounds and a clear line, <see cref="Arming"/>) shoots from as far as it reaches; a horned giant charges from far off, a heavy tail swipes at someone behind.</summary>
     public static float Range(WildSim w, Creature c, ITarget t)
     {
-        float shoot = Arming.ShootReach(c, t), near = Strikes.Reach(w, c, t, Range(c));
+        float shoot = ShootReach(w, c, t), near = Strikes.Reach(w, c, t, Range(c));
         return shoot > 0f ? MathF.Max(shoot, near) : near;
     }
 
+    /// <summary>How far it would shoot at a target rather than close in (its world's arms: <see cref="WildSim.Arms"/>), m; 0 for a body that carries nothing.</summary>
+    public static float ShootReach(WildSim w, Creature c, ITarget t) => t != null && Arming.Carries(c.Species) ? w.Arms.Reach(c, t) : 0f;
+
     /// <summary>Whether this attack is a shot: it carries a gun that reaches, and the target isn't already within its blow.</summary>
-    public static bool Shooting(Creature c, ITarget t) => t != null && Arming.ShootReach(c, t) > 0f && WildSim.Flat(t.Position - c.Position).Length() > Range(c) + 0.3f;
+    public static bool Shooting(WildSim w, Creature c, ITarget t) => ShootReach(w, c, t) > 0f && WildSim.Flat(t.Position - c.Position).Length() > Range(c) + 0.3f;
 
     /// <summary>How far a lunge's pose throws its head forward, on top of its jaws at rest.</summary>
     public static float Stretch(Creature c) => c.Species.Rig == RigKind.Legged ? c.Species.Body.Size * 0.3f : c.Species.Body.Size * 0.08f;
@@ -182,16 +185,16 @@ public static class Attacks
                 if (!c.Committed) c.AimPoint = t.Position;
                 c.FacePoint = c.AimPoint;
                 // What will be a blow squares up to them; a shot or a spit comes round its own way (the aim pose, the throat).
-                if (!(Arming.Fire != null && Shooting(c, t)) && !Spitting.Wants(c)) FaceStrike(w, c, c.AimPoint, dt);
+                if (!Shooting(w, c, t) && !Spitting.Wants(c)) FaceStrike(w, c, c.AimPoint, dt);
                 WindupPose(c, Math.Clamp(c.PhaseTime / c.PhaseLength, 0f, 1f));
                 if (c.Move == AttackMove.Swipe) Sweep(c, -0.3f * Math.Clamp(c.PhaseTime / c.PhaseLength * 2f, 0f, 1f)); // it turns a little away: the tail cocks
                 CommitIfDue(w, c, t);
                 if (c.PhaseTime >= c.PhaseLength)
                 {
-                    if (Arming.Fire != null && Shooting(c, t))
+                    if (Shooting(w, c, t))
                     {
                         // A gun, not a lunge: it fires from where it stands, and waits as its weapon makes it.
-                        float wait = Arming.Fire(w, c, t);
+                        float wait = w.Arms.Fire(w, c, t);
                         c.ShotAt = w.Time;
                         c.RememberAttack(t, w.Time);
                         c.Phase = AttackPhase.Recover;
@@ -459,7 +462,7 @@ public static class Attacks
     }
 
     /// <summary>What its blow deals: its hand weapon's (or bare hands') where it's a person or machine that carries one, else its body's own.</summary>
-    public static float BlowOf(Creature c) => Arming.BlowDamage?.Invoke(c) is float b && b >= 0f ? b : c.Stats.Damage;
+    public static float BlowOf(WildSim w, Creature c) => Arming.Carries(c.Species) && w.Arms.Blow(c) is var b && b >= 0f ? b : c.Stats.Damage;
 
     /// <summary>
     /// A blow lands or doesn't: the damage, and everyone told; whether it landed. Every blow of every kind comes through
@@ -468,7 +471,7 @@ public static class Attacks
     internal static bool Deliver(WildSim w, Creature c, ITarget t, bool hit, Vector3 part, float gap = float.NaN)
     {
         hit = hit && Reaches(w, c, t, part);
-        float dealt = 0f, blow = BlowOf(c) * Strikes.DamageShare(w, c);
+        float dealt = 0f, blow = BlowOf(w, c) * Strikes.DamageShare(w, c);
         if (hit)
         {
             // Another creature takes its wounds through the sim (it may die and be eaten).

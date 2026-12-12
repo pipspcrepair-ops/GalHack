@@ -16,19 +16,17 @@ public partial class BestiaryTest
 {
     void PeopleAndBeasts()
     {
-        var reach = Arming.Reach;
-        var fire = Arming.Fire;
         WildSim sim = null;
         // Guns reach 35 m along a clear line; each shot is heard along its line, and now and then hurts whom it's at.
-        Arming.Reach = (c, t) => c.Species.Figure is { } f && Weapons.Ranged(f.Prop) && WildSim.Flat(t.Position - c.Position).Length() < 35f ? 35f : 0f;
-        Arming.Fire = (w, c, t) =>
+        Func<Creature, ITarget, float> reach = (c, t) => c.Species.Figure is { } f && Weapons.Ranged(f.Prop) && WildSim.Flat(t.Position - c.Position).Length() < 35f ? 35f : 0f;
+        Func<WildSim, Creature, ITarget, float> fire = (w, c, t) =>
         {
             Vector3 muzzle = c.Position + Vector3.Up * 1.5f;
             w.Noise(muzzle, 90f, (t.Position + Vector3.Up * Arming.Chest(t) - muzzle).Normalized(), c.AsTarget);
             if (t is CreatureTarget ct && c.Rng.Chance(0.3f)) w.Damage(ct.Creature, 4f, c.AsTarget);
             return 1f;
         };
-        try
+        var arms = new Arming(reach, fire, blow: _ => -1f, masked: (_, _) => false);
         {
             var bands = new List<Species>();
             var hunters = new List<(Species Hunter, Species Prey)>();
@@ -46,7 +44,7 @@ public partial class BestiaryTest
             if (bands.Count < 2 || hunters.Count == 0 || beast == null || grazer == null) { Check(false, $"armed bands, hunters with prey, a beast to keep and a herd to try ({bands.Count}, {hunters.Count}, {beast?.CommonName}, {grazer?.CommonName})"); return; }
             WildSim Open()
             {
-                var w = new WildSim(_data, new Terrain((x, z) => 0f, 150f), new NavGrid(150f, 3f));
+                var w = new WildSim(_data, new Terrain((x, z) => 0f, 150f), new NavGrid(150f, 3f)) { Arms = arms };
                 w.Clock.Time01 = 0.5f;
                 return w;
             }
@@ -128,11 +126,6 @@ public partial class BestiaryTest
             sim.Damage(kept, 3f, stranger);
             Run(5f, () => kh.Party.Foe == stranger || kh.Party.Mood == PartyMood.Fleeing);
             Check(kh.Party.Mood == PartyMood.Fighting && kh.Party.Foe == stranger || kh.Party.Mood == PartyMood.Fleeing, $"hurting it is hurting them: the band {kh.Party.Mood}{(kh.Party.Foe == stranger ? " the one who did it" : "")}");
-        }
-        finally
-        {
-            Arming.Reach = reach;
-            Arming.Fire = fire;
         }
     }
 }
