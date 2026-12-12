@@ -65,6 +65,12 @@ public static class Footprint
         return p * size + (size - Vector3.One) * 0.5f;
     }
 
+    /// <summary>Which of its block's cells this cell is, in the block's own frame (the anchor's is 0, 0, 0).</summary>
+    public static Int3 LocalCell(in Block b) => Orientations.Matrix(b.Rot).Transposed().Apply(-b.ToAnchor);
+
+    /// <summary>A local cell's place in a list of the block's cells, x fastest.</summary>
+    public static int CellIndex(BlockType t, Int3 local) => local.X + t.Size.X * (local.Y + t.Size.Y * local.Z);
+
     /// <summary>
     /// The structure faces of this cell that are outer faces of its block (the next cell over is
     /// not the same block). One bit per <see cref="Dir"/>; every face of a one-cell block.
@@ -72,7 +78,7 @@ public static class Footprint
     public static byte OuterMask(BlockType t, in Block b)
     {
         if (!t.Multi) return 0x3f;
-        Int3 local = Orientations.Matrix(b.Rot).Transposed().Apply(-b.ToAnchor), size = t.Size;
+        Int3 local = LocalCell(b), size = t.Size;
         byte mask = 0;
         foreach (Dir world in Dirs.All)
         {

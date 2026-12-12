@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using GalHack.Structures;
 using Slice.Player;
+using Slice.Game;
 using SurvivalVitals.Model;
 
 namespace Slice.Vessels;
@@ -43,8 +44,23 @@ public sealed partial class Vessel
     }
 
     /// <summary>
+    /// The oxygen, %, its life support keeps every sealed room at, or null when it keeps none: full air at <see cref="AirLevel"/> 1,
+    /// else air as thin as the level is short, which leaves a breather short of breath by just that much (1 − level), so a sealed
+    /// suit spends its carried air at the airless rate times 1 − level (Breather.OxygenDrainPerSecond) and tops up only at full.
+    /// </summary>
+    double? KeptOxygen
+    {
+        get
+        {
+            double level = AirLevel;
+            if (level <= 0) return null;
+            return level >= 1 ? Zone.Data.Rules.Climate.SealedRoomOxygen : GameData.Shared.Breathing.Oxygen.PercentShortBy(1 - level);
+        }
+    }
+
+    /// <summary>
     /// The air of one of its rooms, or null for one that isn't sealed. Made the first time it is asked for, as its rooms' tick would
-    /// have it: comfortable where its life support keeps its rooms, else the outside's.
+    /// have it: what its life support keeps (<see cref="KeptOxygen"/>), else the outside's.
     /// </summary>
     public RoomAir AirOf(Room room)
     {
@@ -53,12 +69,12 @@ public sealed partial class Vessel
         if (_air.TryGetValue(key, out RoomAir air)) return air;
         Exposure outside = Outside(out double raw);
         var c = Zone.Data.Rules.Climate;
-        return _air[key] = LifeSupport ? new RoomAir(c.SealedRoomC, c.SealedRoomOxygen, _airAt) : new RoomAir(raw, outside.OxygenPercent, _airAt);
+        return _air[key] = KeptOxygen is double kept ? new RoomAir(c.SealedRoomC, kept, _airAt) : new RoomAir(raw, outside.OxygenPercent, _airAt);
     }
 
     /// <summary>
-    /// One tick of its rooms' air at <paramref name="clock"/> (the game's): every sealed room eases to comfortable while its life
-    /// support runs, else holds a while, then drifts to the outside's; a room no longer sealed (a door open with no field, a hole)
+    /// One tick of its rooms' air at <paramref name="clock"/> (the game's): every sealed room eases to what its life support keeps
+    /// (<see cref="KeptOxygen"/>) while it runs, else holds a while, then drifts to the outside's; a room no longer sealed (a door open with no field, a hole)
     /// takes the outside's at once; a room that no longer stands takes its air with it. A structure with no core (a wreck) holding
     /// no air has none to tick: its rooms are the outside's.
     /// </summary>
@@ -67,14 +83,14 @@ public sealed partial class Vessel
         _airAt = clock;
         if (Structure.Core == null && _air.Count == 0) return;
         Exposure outside = Outside(out double raw);
-        bool powered = LifeSupport;
+        double? kept = KeptOxygen;
         var climate = Zone.Data.Rules.Climate;
         _standing.Clear();
         foreach (Room room in Rooms.Rooms)
         {
             Int3 key = KeyOf(room);
             _standing.Add(key);
-            if (room.Sealed) AirOf(room).Advance(clock, powered, raw, outside.OxygenPercent, climate);
+            if (room.Sealed) AirOf(room).Advance(clock, kept, raw, outside.OxygenPercent, climate);
             else if (_air.TryGetValue(key, out RoomAir open)) open.Let(raw, outside.OxygenPercent, clock);
         }
         _gone.Clear();

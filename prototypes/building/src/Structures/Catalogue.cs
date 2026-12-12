@@ -147,6 +147,16 @@ public sealed class BlockType
     public int Units = 1;
     public int AttachFaces = 0x3f, AirtightFaces, CoverFaces;
 
+    /// <summary>
+    /// A block spanning several cells sealed cell by cell (the data's "airtight" given layer by layer along one axis: a thruster's
+    /// body blocks seal all round, its nozzle blocks not at all): each cell's local faces that seal, by <see cref="Footprint.CellIndex"/>;
+    /// null when every cell takes <see cref="AirtightFaces"/>.
+    /// </summary>
+    public byte[] AirtightCells;
+
+    /// <summary>The data says what its faces seal (a data check: every component must, with no default).</summary>
+    public bool SealStated;
+
     // A door's faces seal and hide what is behind them only while it is closed.
     public int AirtightFacesOpen, CoverFacesOpen;
     public Collide Collide = Collide.Cell;
@@ -302,6 +312,14 @@ public sealed partial class Catalogue
         byte seal = _seal[FaceIndex(b)];
         BlockType t = _types[b.Type];
         if (!t.Multi) return seal;
+        if (t.AirtightCells != null)
+        {
+            // Sealed cell by cell: each cell seals the faces its layer names, inner ones too (solid to air there).
+            byte local = t.AirtightCells[Footprint.CellIndex(t, Footprint.LocalCell(b))], world = 0;
+            foreach (Dir d in Dirs.All)
+                if ((local & (1 << (int)d)) != 0) world |= (byte)(1 << (int)Orientations.ToWorld(b.Rot, d));
+            return world;
+        }
         byte outer = Footprint.OuterMask(t, b);
         bool allRound = (b.Open ? t.AirtightFacesOpen : t.AirtightFaces) == 0x3f;
         return (byte)((seal & outer) | (allRound ? ~outer & 0x3f : 0));
@@ -418,7 +436,8 @@ public sealed partial class Catalogue
                 // A plated component is its base under plates: the same shape, faces and work, its own hit points, armour and colour.
                 BlockType b = Type(under.GetString());
                 (t.Function, t.Power, t.Size, t.Multi, t.Collide, t.Parts, t.GlowColor, t.Accent) = (b.Function, b.Power, b.Size, b.Multi, b.Collide, b.Parts, b.GlowColor, b.Accent);
-                (t.AttachFaces, t.AirtightFaces, t.CoverFaces, t.AirtightFacesOpen, t.CoverFacesOpen, t.Airtight) = (b.AttachFaces, b.AirtightFaces, b.CoverFaces, b.AirtightFacesOpen, b.CoverFacesOpen, b.Airtight);
+                (t.AttachFaces, t.CoverFaces, t.CoverFacesOpen) = (b.AttachFaces, b.CoverFaces, b.CoverFacesOpen);
+                Seals(t, c);
                 (t.Base, t.Plate, t.Plates) = (b, Str(c, "plate"), Int(c, "plates", 1));
                 t.Cost = new Dictionary<string, int>(b.Cost) { [t.Plate] = t.Plates };
                 Add(t);
@@ -436,13 +455,6 @@ public sealed partial class Catalogue
             if (c.TryGetProperty("group", out JsonElement group)) t.Group = group.GetString();
             if (c.TryGetProperty("seat", out JsonElement seat)) t.Seat = Vec(seat);
             if (c.TryGetProperty("eye", out JsonElement eye)) t.Eye = Vec(eye);
-            t.AttachFaces = Faces(c, "attach", 0x3f);
-            t.AirtightFaces = Faces(c, "airtight", 0);
-            t.CoverFaces = Faces(c, "covers", 0);
-            t.AirtightFacesOpen = Faces(c, "airtightOpen", t.AirtightFaces);
-            t.CoverFacesOpen = Faces(c, "coversOpen", t.CoverFaces);
-            t.Airtight = t.AirtightFaces != 0;
-            t.Collide = Str(c, "collide", "cell") switch { "none" => Collide.None, "parts" => Collide.Parts, _ => Collide.Cell };
             if (c.TryGetProperty("size", out JsonElement size))
             {
                 int[] n = size.EnumerateArray().Select(e => e.GetInt32()).ToArray();
@@ -451,11 +463,46 @@ public sealed partial class Catalogue
                 t.Size = new Int3(n[0], n[1], n[2]);
                 t.Multi = t.Size != Footprint.One;
             }
+            t.AttachFaces = Faces(c, "attach", 0x3f);
+            Seals(t, c);
+            t.CoverFaces = Faces(c, "covers", 0);
+            t.CoverFacesOpen = Faces(c, "coversOpen", t.CoverFaces);
+            t.Collide = Str(c, "collide", "cell") switch { "none" => Collide.None, "parts" => Collide.Parts, _ => Collide.Cell };
             if (c.TryGetProperty("parts", out JsonElement parts))
                 foreach (JsonElement p in parts.EnumerateArray())
                     t.Parts.Add(LoadPart(p));
             Add(t);
         }
+    }
+
+    /// <summary>
+    /// What a component's faces seal: "airtight" as faces every cell takes ("all", "none" or a list), or, for a block spanning
+    /// several cells, layer by layer along one axis ({"z": ["all", "all", "none"]}, one entry a cell layer: a thruster's body and
+    /// nozzle). "airtightOpen" is a door's while open.
+    /// </summary>
+    static void Seals(BlockType t, JsonElement c)
+    {
+        t.SealStated = c.TryGetProperty("airtight", out JsonElement seal);
+        t.AirtightCells = null;
+        if (t.SealStated && seal.ValueKind == JsonValueKind.Object)
+        {
+            JsonProperty layers = seal.EnumerateObject().Single();
+            int axis = AxisIndex(layers.Name);
+            JsonElement[] each = layers.Value.EnumerateArray().ToArray();
+            if (each.Length != Geometry.Get(t.Size.ToVector3(), axis))
+                throw new InvalidDataException($"{t.Id}: airtight gives {each.Length} layers along {layers.Name} for {Geometry.Get(t.Size.ToVector3(), axis)} cells");
+            t.AirtightCells = new byte[t.Cells];
+            t.AirtightFaces = 0;
+            foreach (Int3 cell in Footprint.Cells(Int3.Zero, t, Orientations.Identity))
+            {
+                int mask = FaceList(each[(int)Geometry.Get(cell.ToVector3(), axis)]);
+                t.AirtightCells[Footprint.CellIndex(t, cell)] = (byte)mask;
+                t.AirtightFaces |= mask;
+            }
+        }
+        else t.AirtightFaces = Faces(c, "airtight", 0);
+        t.AirtightFacesOpen = Faces(c, "airtightOpen", t.AirtightFaces);
+        t.Airtight = t.AirtightFaces != 0;
     }
 
     static Part LoadPart(JsonElement p)
@@ -600,9 +647,10 @@ public sealed partial class Catalogue
     static int AxisIndex(string axis) => axis switch { "x" => 0, "y" => 1, "z" => 2, _ => throw new InvalidDataException($"bad axis '{axis}'") };
 
     /// <summary>A face list: "all", "none" or local directions such as ["-y", "+z"].</summary>
-    static int Faces(JsonElement e, string name, int fallback)
+    static int Faces(JsonElement e, string name, int fallback) => e.TryGetProperty(name, out JsonElement v) ? FaceList(v) : fallback;
+
+    static int FaceList(JsonElement v)
     {
-        if (!e.TryGetProperty(name, out JsonElement v)) return fallback;
         if (v.ValueKind == JsonValueKind.String)
             return v.GetString() switch { "all" => 0x3f, "none" => 0, _ => throw new InvalidDataException($"bad face list '{v.GetString()}'") };
         int mask = 0;

@@ -9,7 +9,8 @@ public enum RoomKind { None, Bunker, Sealed, Unpowered, Closed }
 /// <summary>
 /// One room's air (a vessel's or base's sealed room, a place's closed one), held by its structure or place, keyed by the room, and
 /// advanced by its holder's tick on the game's one clock (<see cref="Game.Game.Clock"/>), whoever is in it or not; every breather in
-/// the room breathes this one air. Powered, it eases to the comfortable temperature and full oxygen; with the power off it holds a
+/// the room breathes this one air. Kept by life support, it eases to the comfortable temperature and the oxygen kept (full, or thin
+/// when the life support is short for the volume); with none kept it holds a
 /// while, then drifts to the outside's; let open, it is the outside's at once. Time between ticks is caught up on the next one, as
 /// though the power stood as it is now.
 /// </summary>
@@ -26,16 +27,16 @@ public sealed class RoomAir
 
     static double Ease(double from, double to, double dt, double tau) => tau <= 0 ? to : to + (from - to) * Math.Exp(-dt / tau);
 
-    /// <summary>Catches up to the clock: powered, toward comfortable; off, held, then toward the outside.</summary>
-    public void Advance(double clock, bool powered, double outsideC, double outsideO2, PlanetSurface.World.ClimateRules rules)
+    /// <summary>Catches up to the clock: with oxygen <paramref name="kept"/>, toward comfortable and that; with none kept, held, then toward the outside.</summary>
+    public void Advance(double clock, double? kept, double outsideC, double outsideO2, PlanetSurface.World.ClimateRules rules)
     {
         double dt = Math.Max(0, clock - _clock);
         _clock = clock;
-        if (powered)
+        if (kept is double oxygen)
         {
             Unpowered = 0;
             Temperature = Ease(Temperature, rules.SealedRoomC, dt, rules.RoomEaseSeconds);
-            Oxygen = Ease(Oxygen, rules.SealedRoomOxygen, dt, rules.RoomEaseSeconds);
+            Oxygen = Ease(Oxygen, oxygen, dt, rules.RoomEaseSeconds);
             return;
         }
         double before = Unpowered;

@@ -416,6 +416,7 @@ public sealed class StructureSection : IMenuSection
         string time = p.FuelUnits <= 0 ? "NO FUEL" : double.IsInfinity(left) ? "IDLE"
             : left >= 3600 ? $"{(int)(left / 3600)} h {(int)(left % 3600 / 60):D2} min" : $"{(int)(left / 60)} min {(int)(left % 60):D2} s";
         string burning = p.Burning is string id && v.Storage.Catalogue.TryGet(id, out ItemDef fuel) ? $" · {(fuel.Short ?? fuel.Name).ToUpperInvariant()}" : "";
+        Row("AIR", $"{v.AirLevel * 100:F0}%", v.AirLevel >= 1 ? C.Good : v.AirLevel > 0 ? C.Warn : C.Danger);
         Row("FUEL", $"{p.FuelUnits:F0} U · {time}{burning}", p.FuelUnits <= 0 ? C.Danger : left < 300 ? C.Warn : C.Text);
         // The drives' reach on the jump fuel in storage (the drives themselves come in phase 2).
         foreach (var (function, label) in new[] { ("warp-drive", "WARP"), ("fold-drive", "FOLD DRIVE") })

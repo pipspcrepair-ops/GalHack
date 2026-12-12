@@ -549,7 +549,7 @@ public static class ChunkMesher
     /// each set that shows, in the block's own frame (stretched over its cells as it is drawn), and kept on the type, so
     /// a chunk's rebuild pays nothing for it; <see cref="Cut"/> then takes only what lies across a cell's face.
     /// </summary>
-    static Polygon[][] Drawn(BlockType t, ulong shown)
+    internal static Polygon[][] Drawn(BlockType t, ulong shown)
     {
         lock (t.Drawn)
             if (t.Drawn.TryGetValue(shown, out Polygon[][] known)) return known;

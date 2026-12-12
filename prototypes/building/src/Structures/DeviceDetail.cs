@@ -267,43 +267,39 @@ public static class DeviceDetail
     }
 
     /// <summary>
-    /// A thruster: a bare metal nozzle bell flaring in three steps from its mounting flange (a type
-    /// with a shorter body has the longer bell, one that pushes harder per cell a fatter throat),
-    /// its sooty mouth with the glow inside and heat glowing round its lip, vents and a hazard band
-    /// on the body, and raised intake scoops on the flanks of a harder-pushing type (on all four
-    /// sides of the hardest).
+    /// A thruster's nozzle: inside its nozzle blocks, from the flange at the body's end (the data's dark disc, at the block
+    /// boundary) a round bell flaring to its mouth on the exhaust face (+Z), raised ribs along it (more round a wider bell: two
+    /// for each block across, and two), soot inside the mouth and a lip that glows with heat, ending at the face. Nothing stands
+    /// outside the block's box: the body's old proud band, vents and scoops are gone.
     /// </summary>
     static void Thruster(Kit k, BlockType t)
     {
         Part flange = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark);
-        float zb = flange?.Min.Z ?? 0.2f, zf = flange?.Max.Z ?? 0.26f, step = (0.5f - zf) / 3f;
+        float zf = flange?.Max.Z ?? 0.26f, step = (0.47f - zf) / 3f;
         // Thrust per cell: T1 and T2 push 300-340 kN a cell, T3 about 520, T5 over 1,000.
         float hard = Math.Clamp((t.Thrust / t.Cells - 400f) / 500f, 0f, 1f);
         // A harder-pushing bell has a fatter throat, flaring to the same mouth.
-        float throat = 0.3f + 0.08f * MathF.Min(hard * 4f, 1f), flare = (0.46f - throat) / 3f;
+        const float mouth = 0.455f;
+        float throat = 0.3f + 0.08f * MathF.Min(hard * 4f, 1f), flare = (mouth - throat) / 3f;
         // Bare metal throughout: tinted bands read as paint stripes once the bell is metres across (T4, T5).
         // The bell and its mouth open on the nozzle's face (+Z): with that face against a block they are hidden with it.
         for (int i = 0; i < 3; i++)
             k.Tube(2, Vector3.Zero, throat + flare * i, throat + flare * (i + 1), zf + step * i, zf + step * (i + 1), PartStyle.Dark, Bare, segments: 16, caps: false).Mount = Dir.PosZ;
-        k.Tube(2, Vector3.Zero, 0.455f, 0.455f, 0.48f, 0.49f, PartStyle.Dark, Coat(Soot, 0), segments: 16).Mount = Dir.PosZ;
-        // The lip, just proud of the bell's last few centimetres, glows with heat in the type's colour.
+        k.Tube(2, Vector3.Zero, 0.44f, 0.44f, 0.48f, 0.49f, PartStyle.Dark, Coat(Soot, 0), segments: 16).Mount = Dir.PosZ;
+        // The lip, round the bell's mouth to the face, glows with heat in the type's colour.
         k.Tube(2, Vector3.Zero, 0.447f, 0.463f, 0.47f, 0.5f, PartStyle.Glow, null, segments: 16, caps: false).Mount = Dir.PosZ;
-        Band(k, 2, zb - 0.15f, zb - 0.04f, 0.014f, Hazard);
-        // Vents along the body from its nose to the band (on the flanks u runs along -Z, on top and bottom v does).
-        float vent = 0.2f - zb;
-        k.Face(Dir.PosX, vent, -0.34f, 0.4f, 0.34f, 0.01f, PartStyle.Dark, Vent);
-        k.Face(Dir.NegX, -0.4f, -0.34f, -vent, 0.34f, 0.01f, PartStyle.Dark, Vent);
-        k.Face(Dir.PosY, -0.34f, vent, 0.34f, 0.4f, 0.01f, PartStyle.Dark, Vent);
-        k.Face(Dir.NegY, -0.34f, vent, 0.34f, 0.4f, 0.01f, PartStyle.Dark, Vent);
-        if (hard <= 0f) return;
-        foreach (Dir d in hard >= 0.5f ? new[] { Dir.PosX, Dir.NegX, Dir.PosY, Dir.NegY } : new[] { Dir.PosX, Dir.NegX })
+        // Ribs along the bell, from the flange to the lip: each sunk a little into the bell (no face lying on it) and standing 0.03 off it.
+        int ribs = 2 * (t.Size.X + 1);
+        const float half = 0.012f, height = 0.03f;
+        for (int i = 0; i < ribs; i++)
         {
-            // A scoop over the vents' nose end, its grille facing out.
-            float s = d == Dir.NegX ? -1f : 1f;
-            (float u0, float u1) = d.Axis() == 0 ? (s > 0 ? (0.24f, 0.46f) : (-0.46f, -0.24f)) : (-0.3f, 0.3f);
-            (float v0, float v1) = d.Axis() == 0 ? (-0.3f, 0.3f) : (0.24f, 0.46f);
-            k.Face(d, u0, v0, u1, v1, 0.035f, PartStyle.Dark, Armour(1));
-            k.Face(d, u0 + 0.03f, v0 + 0.03f, u1 - 0.03f, v1 - 0.03f, 0.006f, PartStyle.Dark, Vent, lift: 0.035f);
+            float a = MathF.Tau * (i + 0.5f) / ribs, c = MathF.Cos(a), s = MathF.Sin(a);
+            var points = new List<Vector3>();
+            foreach (var (z, r) in new[] { (zf, throat), (0.47f, mouth) })
+                foreach (float rad in new[] { r * 0.97f, r + height })
+                    foreach (float w in new[] { -half, half })
+                        points.Add(new Vector3(c * rad - s * w, s * rad + c * w, z));
+            k.Hull(points, PartStyle.Dark, Bare).Mount = Dir.PosZ;
         }
     }
 
@@ -484,6 +480,10 @@ public static class DeviceDetail
             Parts.Add(p);
             return p;
         }
+
+        /// <summary>A piece shaped as the hull round some points.</summary>
+        public Part Hull(List<Vector3> points, PartStyle style, PartFinish finish) =>
+            Add(style, finish, Geometry.ConvexHull(points), points.Aggregate(Vector3.Min), points.Aggregate(Vector3.Max), null);
 
         public Part Box(Vector3 a, Vector3 b, PartStyle style, PartFinish finish, Dir? mount = null)
         {

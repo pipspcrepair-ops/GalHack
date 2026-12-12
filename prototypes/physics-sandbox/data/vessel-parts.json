@@ -14,21 +14,21 @@
       "id": "gyro-t1", "name": "Gyro T1", "function": "gyro", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.05, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "was": ["gyro"], "power": -0.04, "torque": 4800,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.505, -0.12, -0.505, 0.505, 0.12, 0.505], "style": "glow"}
+        {"box": [-0.5, -0.12, -0.5, 0.5, 0.12, 0.5], "style": "glow"}
       ]
     },
     {
       "id": "gyro-t2", "name": "Gyro T2", "function": "gyro", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 14.76, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.288, "torque": 48000, "size": [2, 2, 2],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.505, -0.12, -0.505, 0.505, 0.12, 0.505], "style": "glow"}
+        {"box": [-0.5, -0.12, -0.5, 0.5, 0.12, 0.5], "style": "glow"}
       ]
     },
     {
       "id": "gyro-t3", "name": "Gyro T3", "function": "gyro", "hp": 4266, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 44.83, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.8748, "torque": 202500, "size": [3, 3, 3],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.505, -0.12, -0.505, 0.505, 0.12, 0.505], "style": "glow"}
+        {"box": [-0.5, -0.12, -0.5, 0.5, 0.12, 0.5], "style": "glow"}
       ]
     },
     {

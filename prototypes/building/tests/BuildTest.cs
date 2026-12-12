@@ -62,6 +62,7 @@ public partial class BuildTest : Node
         Run("Meshing performance", TestMeshing);
         Run("Device detail", TestDeviceDetail);
         MultiCellTests();
+        DeviceTests();
 
         GD.Print($"\n{Checks.Passes} passed, {Checks.Failures} failed");
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);

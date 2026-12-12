@@ -13,7 +13,8 @@ namespace Slice.Tests;
 /// unturned (slopes rise away from the viewer's left), labelled with its id; greyed (the form alone) and plated (its
 /// iron plating's look, the game's own materials). Run windowed:
 ///   godot-q.ps1 -Console --path prototypes/slice res://tests/ShapeSheet.tscn -After --dir=PATH
-/// With --close=id,id --name=NAME it makes one sheet NAME.png instead: each named shape greyed, close up, from two sides.
+/// With --close=id,id --name=NAME it makes one sheet NAME.png instead: each named shape greyed, close up, from two sides;
+/// with --types=id,id --name=NAME the same for block types (a device's tiers side by side), as built.
 /// </summary>
 public partial class ShapeSheet : Node
 {
@@ -25,7 +26,7 @@ public partial class ShapeSheet : Node
     Node3D _model;
     IEnumerator<int> _run;
     string _dir = ".", _name = "close";
-    string[] _close;
+    string[] _close, _types;
 
     /// <summary>Where the camera looks from, toward the shape: the sheets' view (the front, -z, and the right), and the other side's.</summary>
     static readonly Vector3[] Views = { new(0.75f, 0.7f, -0.9f), new(-0.9f, 0.8f, 0.55f) };
@@ -36,11 +37,12 @@ public partial class ShapeSheet : Node
         foreach (string a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--dir=")) _dir = a[6..];
             else if (a.StartsWith("--close=")) _close = a[8..].Split(',');
+            else if (a.StartsWith("--types=")) _types = a[8..].Split(',');
             else if (a.StartsWith("--name=")) _name = a[7..];
         System.IO.Directory.CreateDirectory(_dir);
         Boot.ResourceMount.Mount();
         Build();
-        _run = (_close != null ? Close() : Run()).GetEnumerator();
+        _run = (_close != null ? Close(_close, false) : _types != null ? Close(_types, true) : Run()).GetEnumerator();
     }
 
     public override void _Process(double delta)
@@ -87,27 +89,35 @@ public partial class ShapeSheet : Node
         }
     }
 
-    /// <summary>The named shapes close up, greyed, a row each: from the sheets' side and from the other.</summary>
-    IEnumerable<int> Close()
+    /// <summary>
+    /// The named shapes (greyed, on a block) or block types (as built, alone, framed to their size) close up: a column each,
+    /// a row from the sheets' side and one from the other.
+    /// </summary>
+    IEnumerable<int> Close(string[] ids, bool types)
     {
         Catalogue cat = GameData.Shared.Catalogue;
         BlockType steel = cat.Type("iron-plated");
-        var sheet = Image.CreateEmpty(Cell * Views.Length, Cell * _close.Length, false, Image.Format.Rgba8);
-        _camera.Size = 1.9f;
-        for (int i = 0; i < _close.Length; i++)
+        var sheet = Image.CreateEmpty(Cell * ids.Length, Cell * Views.Length, false, Image.Format.Rgba8);
+        for (int i = 0; i < ids.Length; i++)
         {
             var s = new Structure(cat);
-            s.Set(new Int3(0, 0, 0), Building.Make(s, steel));
-            s.Set(new Int3(0, 1, 0), Building.Make(s, steel, cat.Shape(_close[i]), Orientations.Identity));
-            _label.Text = _close[i];
-            Show(s, true);
+            if (types) s.Set(Int3.Zero, Building.Make(s, cat.Type(ids[i])));
+            else
+            {
+                s.Set(new Int3(0, 0, 0), Building.Make(s, steel));
+                s.Set(new Int3(0, 1, 0), Building.Make(s, steel, cat.Shape(ids[i]), Orientations.Identity));
+            }
+            _label.Text = ids[i];
+            Aabb box = Show(s, !types);
+            Vector3 middle = types ? box.GetCenter() : new(0, 0.8f, 0);
+            _camera.Size = types ? box.Size.Length() : 1.9f;
             for (int v = 0; v < Views.Length; v++)
             {
-                _camera.LookAtFromPosition(new Vector3(0, 1, 0) + Views[v].Normalized() * 30f, new Vector3(0, 0.8f, 0));
+                _camera.LookAtFromPosition(middle + Views[v].Normalized() * 30f, middle);
                 for (int f = 0; f < 4; f++) yield return 0;
                 Image shot = _view.GetTexture().GetImage();
                 shot.Convert(Image.Format.Rgba8);
-                sheet.BlitRect(shot, new Rect2I(0, 0, Cell, Cell), new Vector2I(v * Cell, i * Cell));
+                sheet.BlitRect(shot, new Rect2I(0, 0, Cell, Cell), new Vector2I(i * Cell, v * Cell));
             }
         }
         string file = System.IO.Path.Combine(_dir, $"{_name}.png");
@@ -146,17 +156,22 @@ public partial class ShapeSheet : Node
         _view.AddChild(_label);
     }
 
-    void Show(Structure s, bool greyed)
+    /// <summary>Builds the structure's model, greyed or as built; returns its bounds.</summary>
+    Aabb Show(Structure s, bool greyed)
     {
         _model?.QueueFree();
         _model = new Node3D { Name = "Model" };
         var data = new ChunkMeshData();
         var flat = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.63f, 0.65f), Roughness = 0.85f };
+        Aabb? box = null;
         foreach (Int3 chunk in s.Chunks.Keys)
         {
             ChunkMesher.Build(s, chunk, data);
-            _model.AddChild(new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data), MaterialOverride = greyed ? flat : null });
+            var mesh = new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data), MaterialOverride = greyed ? flat : null };
+            _model.AddChild(mesh);
+            box = box?.Merge(mesh.GetAabb()) ?? mesh.GetAabb();
         }
         _view.AddChild(_model);
+        return box ?? new Aabb();
     }
 }

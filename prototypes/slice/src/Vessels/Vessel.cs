@@ -153,11 +153,22 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// Its life support keeps its sealed rooms' air and warmth: powered, switched on, and its units' air at least its sealed interior's
-    /// volume (owner, 12 Dec: "The amount of life support needed depends on the interior volume of the ship. It doesn't care where
-    /// life support blocks are place"). Off, with no unit, or too little for the volume, they drift as they would unpowered.
+    /// How much of its sealed rooms' air its life support keeps, 0 to 1, one level shared by every sealed room: its units' air over its
+    /// sealed interior's volume, at most 1 (owner, 12 Dec: "The amount of life support needed depends on the interior volume of the
+    /// ship. It doesn't care where life support blocks are place"). None when it is off, unpowered or has no unit.
     /// </summary>
-    public bool LifeSupport => Powered && SystemOn(StructureBar.LifeSupport) && LifeSupportAir > 0 && LifeSupportAir >= Rooms.Sealed.Sum(r => r.Cells.Count);
+    public double AirLevel
+    {
+        get
+        {
+            if (!Powered || !SystemOn(StructureBar.LifeSupport) || LifeSupportAir <= 0) return 0;
+            int volume = Rooms.Sealed.Sum(r => r.Cells.Count);
+            return volume == 0 ? 1 : Math.Min(1, LifeSupportAir / volume);
+        }
+    }
+
+    /// <summary>Its life support keeps its sealed rooms' air full (<see cref="AirLevel"/> 1); short of that their air is thin, and with none they drift as they would unpowered.</summary>
+    public bool LifeSupport => AirLevel >= 1;
 
     StructureBar _bar;
 

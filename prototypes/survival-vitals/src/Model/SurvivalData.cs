@@ -133,6 +133,9 @@ public sealed class OxygenRules
     /// <summary>The air can be breathed unaided, short of breath or not.</summary>
     public bool Breathable(double oxygenPercent, bool toxic, double hardAir) => Shortness(oxygenPercent, toxic, hardAir) < 1;
 
+    /// <summary>The oxygen, %, that leaves a breather (in mild, clean air) short of breath by <paramref name="shortness"/>: <see cref="Shortness"/> turned round.</summary>
+    public double PercentShortBy(double shortness) => BreathablePercent - System.Math.Clamp(shortness, 0, 1) * (BreathablePercent - FloorPercent);
+
     /// <summary>The air is breathed freely: not short of breath at all.</summary>
     public bool FreelyBreathable(double oxygenPercent, bool toxic, double hardAir) => Shortness(oxygenPercent, toxic, hardAir) == 0;
 }
