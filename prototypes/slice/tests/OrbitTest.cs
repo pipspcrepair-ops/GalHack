@@ -32,7 +32,7 @@ namespace Slice.Tests;
 /// mapping (the map point under you and your heading), the ledger, that everything on the surface
 /// waited exactly as it was left, and the frame cost in orbit.
 ///
-/// Setting up is the one shortcut, printed when it happens: the Skiff's parts and the Big Core
+/// Setting up is the one shortcut, printed when it happens: the Skiff's parts and the core
 /// are handed over and the tech tree opened (the real-player test earns all of that). From there
 /// on, only the game's inputs: no teleports, no grants.
 ///
@@ -516,7 +516,7 @@ public partial class OrbitTest : Node
 
         _lootedFrom = hold.Total;
 
-        // Out by the way in, and claim it from outside with the Big Core.
+        // Out by the way in, and claim it from outside with the core.
         route.Reverse();
         foreach (int x in Along(ship, route)) yield return x;
         foreach (int x in _pilot.FloatTo(() => CellAt(_door.X - 2 * sx, 1, _door.Z), 1.0f, 25f)) yield return x;
@@ -532,9 +532,9 @@ public partial class OrbitTest : Node
         _game.Builder.Claimed += _ => claimed = true;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
-        GD.Print($"  (the claim: event {claimed}, core {ship.Core}, its gravity {_wreck.Body.Core?.On}, powered {_wreck.Powered}, derelict {_wreck.IsDerelict}, mode {ship.Mode}; the crosshair said '{_game.Builder.Verdict}')");
-        Check(claimed && ship.Core != null && _wreck.Body.Core?.On == true && !_wreck.IsDerelict && _game.Pack["core"] == 0,
-            $"the Big Core set into its hull claims it: it is yours, and its core holds anyone aboard to its floor (hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
+        // Gravity needs power (owner, 13 Dec): the derelict has none, so its core holds nobody to its floor; where it is gives the pull.
+        Check(claimed && ship.Core != null && _wreck.IsPlayers && !_wreck.IsDerelict && _game.Pack["core"] == 0 && !_wreck.Powered && _wreck.Body.Core is { On: false },
+            $"the core set into its hull claims it: it is yours, and unpowered its core holds nobody to its floor (claimed {claimed}, yours {_wreck.IsPlayers}, powered {_wreck.Powered}, its core's pull on {_wreck.Body.Core?.On}; hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
         foreach (int x in _drive.Tap(Key.Key1)) yield return x;
     }
 

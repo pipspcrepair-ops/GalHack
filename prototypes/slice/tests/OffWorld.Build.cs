@@ -222,27 +222,35 @@ public static partial class OffWorld
 
         // A gunpoint offer, first (before any fight here to frighten them): a trader, welcoming, 9 m off and facing the sleeper, held at the end of a pistol.
         Vector3 there = patch.PatchLocal(Ground(9f));
-        Species trader = life.People.Person((ulong)rng.NextInt64(), PersonRole.Trader, Occupancy.Friendly);
-        var band = new Herd { Home = there, Goal = there, Center = there, Spread = 3f, Party = Party.Roll(trader, (ulong)rng.NextInt64()) };
-        band.Party.Temper.Stance = Stance.Welcoming;
-        sim.Herds.Add(band);
-        Creature t = sim.Spawn(trader, sim.FreeSpot(there, new Wildlife.Rng((ulong)rng.NextInt64())), band);
+        // One with goods on them, rolled again till one has (a trader may carry nothing, and then rightly tosses nothing down).
+        int Goods(Creature c) => g.BodyDrops(c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id)).Total;
+        Creature t = null;
+        Herd band = null;
+        for (int roll = 0; roll < 12 && (t == null || Goods(t) == 0); roll++)
+        {
+            if (t != null) { sim.Remove(t); sim.Herds.Remove(band); }
+            Species trader = life.People.Person((ulong)rng.NextInt64(), PersonRole.Trader, Occupancy.Friendly);
+            band = new Herd { Home = there, Goal = there, Center = there, Spread = 3f, Party = Party.Roll(trader, (ulong)rng.NextInt64()) };
+            band.Party.Temper.Stance = Stance.Welcoming;
+            sim.Herds.Add(band);
+            t = sim.Spawn(trader, sim.FreeSpot(there, new Wildlife.Rng((ulong)rng.NextInt64())), band);
+        }
         Vector3 toYou = patch.PatchLocal(g.Survivor.WorldFeet) - t.Position;
         float from = WildSim.Flat(toYou).Length();
         t.Yaw = MathF.Atan2(-toYou.X, -toYou.Z);
         WeaponTest.Arm(g, "tack-pistol");
-        int offered = g.Offered;
+        int offered = g.Offered, offers = sim.Offers;
         Lootable bag = null;
         for (int i = 0; i < 60 * 12 && bag == null; i++)
         {
             g.Suit.Vitals.Health = max;
             (t.Noticed, band.Party.Outsider, band.Party.OutsiderSeen) = (g.Local.Target, g.Local.Target, sim.Time); // STAGING: they have seen the sleeper (on an airless moon, unheard)
-            drive.Face(patch.FromPatch(t.Position) + Vector3.Up * trader.Figure.Height * 0.6f);
+            drive.Face(patch.FromPatch(t.Position) + Vector3.Up * t.Species.Figure.Height * 0.6f);
             if (g.Offered > offered) bag = here.Loot.All.LastOrDefault(l => l.Owner == t);
             yield return 0;
         }
         g.Controls.Look = Vector2.Zero;
-        Check(bag != null, $"{where}: held at gunpoint, a trader tosses a bag down here ({g.Offered - offered} offers; it {t.State}, {WildSim.Flat(t.Position - g.Local.Target.Position).Length():F1} m off, set {from:F1} m off; drawn {g.Local.Target.Drawn})");
+        Check(bag != null, $"{where}: held at gunpoint, a trader tosses a bag down here ({g.Offered - offered} bags tossed, {sim.Offers - offers} offers, {Goods(t)} goods on it; it {t.State}, {WildSim.Flat(t.Position - g.Local.Target.Position).Length():F1} m off, set {from:F1} m off; drawn {g.Local.Target.Drawn})");
         sim.Kill(t, null);
         sim.Herds.Remove(band);
         foreach (int x in drive.Wait(10)) yield return x;

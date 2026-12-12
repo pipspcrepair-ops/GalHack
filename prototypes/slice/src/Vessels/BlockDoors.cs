@@ -94,15 +94,15 @@ public partial class BlockDoors : Node3D, ILookTargets
     public bool Use(Vessel v, Int3 cell)
     {
         if (!v.Structure.TryGetBlock(cell, out cell, out Block b) || !v.Structure.TypeOf(b).IsDoor) return false;
-        bool open = _slides.TryGetValue((v, cell), out Slide s) ? s.Target > 0.5f : b.Open;
+        bool open = Opening(v, cell);
         Set(v, cell, !open);
         if (open) _heldShut.Add((v, cell));
         else _heldShut.Remove((v, cell));
         return true;
     }
 
-    /// <summary>Open, or opening (its leaves drawing back).</summary>
-    public bool Opening(Vessel v, Int3 cell) => _slides.TryGetValue((v, cell), out Slide s) ? s.Target > 0.5f : IsOpen(v, cell);
+    /// <summary>Open, or opening (its leaves drawing back): what E, the prompt and opening for the sleepers all read. Never while the block is shut (opening flips it at once).</summary>
+    public bool Opening(Vessel v, Int3 cell) => IsOpen(v, cell) && (!_slides.TryGetValue((v, cell), out Slide s) || s.Target > 0.5f);
 
     public override void _EnterTree() => WorldQuery.Of(this).Add(this);
     public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
@@ -192,13 +192,19 @@ public partial class BlockDoors : Node3D, ILookTargets
         float dt = (float)delta;
         foreach (var (key, s) in _slides.ToList())
         {
-            // Shutting on someone: it opens again (a door never shuts on anyone).
-            if (s.Target < 0.5f && InWay(s.Vessel, s.Cell)) s.Target = 1f;
             if (!GodotObject.IsInstanceValid(s.Root) || !s.Vessel.Structure.TryGet(s.Cell, out _))
             {
                 if (GodotObject.IsInstanceValid(s.Root)) s.Root.QueueFree();
                 _slides.Remove(key);
                 continue;
+            }
+            // The block is the truth: opening flips it at once, so leaves opening on a shut block were shut from outside them (a
+            // hand on the structure, a build edit) and follow it. Shutting on someone: it opens again (a door never shuts on anyone).
+            if (s.Target > 0.5f && !IsOpen(s.Vessel, s.Cell)) s.Target = 0f;
+            if (s.Target < 0.5f && InWay(s.Vessel, s.Cell))
+            {
+                s.Target = 1f;
+                if (!IsOpen(s.Vessel, s.Cell)) Flip(s.Vessel, s.Cell);
             }
             s.Open = Mathf.MoveToward(s.Open, s.Target, dt * 2.5f);
             Pose(s, s.Vessel.Structure.Grid.CellSize);
@@ -226,7 +232,7 @@ public partial class BlockDoors : Node3D, ILookTargets
             foreach (Int3 cell in k.Doors)
             {
                 float d = Nearest(v, cell);
-                bool open = _slides.TryGetValue((v, cell), out Slide s) ? s.Target > 0.5f : IsOpen(v, cell);
+                bool open = Opening(v, cell);
                 if (d > ShutRange) _heldShut.Remove((v, cell));
                 if (d < OpenRange && !open && !_heldShut.Contains((v, cell))) Set(v, cell, true);
                 else if (d > ShutRange && open) Set(v, cell, false);
