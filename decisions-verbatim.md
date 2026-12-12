@@ -269,3 +269,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the Fable review's tall gear (12 Dec): "I reject fable's tall gear idea, too, fucking pointless"
 - On the fabricator (12 Dec): "The fabricator need not resemble a 3d printer, either. It may have other looks."
 - Then, on the fabricator (12 Dec): "These are like, science fiction self-contained factories that assemble extremely high tech equipment"
+- Then, on the fabricator (12 Dec): "Any inputs and outputs are through the cargo containers on the core structure"
