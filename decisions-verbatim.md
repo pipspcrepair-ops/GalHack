@@ -292,3 +292,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On gravity, in the Director's session (12 Dec): "Gravity needs power, definitely. And, when we leave a cabin space, we leave it's gravity and are instead effected by the outer world gravity." "I noticed right now, that gravity doesn't need power, and gravity doesn't realise we've left a cabin space until I hit the jump button. This is something I've noticed in space"
 - Asked whether gravity should move off the core onto its own component (12 Dec): "Keep it to the core, but it needs power."
 - On the device set (13 Dec): "We missed the teleporter"
+- On the teleporter looks sheet, in the designer's session (13 Dec): "A, booth"
