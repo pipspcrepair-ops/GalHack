@@ -18,7 +18,8 @@ public partial class WindHowl : Node3D
     /// <summary>Directions of the fan that must be walled for this to be somewhere closed in: not just two trees.</summary>
     const int WalledAtLeast = 7;
 
-    public SurfaceZone Zone;
+    /// <summary>The world heard: the one the listener is in, read at every survey (ARCHITECTURE.md rule 12, the drawn world's view).</summary>
+    public Func<SurfaceZone> World;
     public Func<Vector3> Eye;
 
     /// <summary>Nothing to hear (in space, out of the air).</summary>
@@ -29,6 +30,9 @@ public partial class WindHowl : Node3D
 
     /// <summary>How loud it is, 0 to 1.</summary>
     public float Level { get; private set; }
+
+    /// <summary>The wind at the eye at the last survey, m/s: the world heard's own.</summary>
+    public float Wind { get; private set; }
 
     AudioStreamPlayer3D _sound;
     readonly float[] _hits = new float[Rays];
@@ -63,14 +67,15 @@ public partial class WindHowl : Node3D
 
     void Look()
     {
-        float wind = Zone.Weather.Sim.WindAt(Eye()).Length(); // the wind HERE: gusts, ridges and woods
-        if (wind < LeastWind || Quiet() || Zone.Underwater?.CameraUnder == true)
+        SurfaceZone heard = World();
+        Vector3 eye = Eye();
+        float wind = Wind = heard.Weather.Sim.WindAt(eye).Length(); // the wind HERE: gusts, ridges and woods
+        if (wind < LeastWind || Quiet() || heard.Underwater?.CameraUnder == true)
         {
             _target = 0f;
             return;
         }
-        Vector3 eye = Eye();
-        WorldQuery world = Zone.Query;
+        WorldQuery world = heard.Query;
         for (int i = 0; i < Rays; i++)
         {
             float a = i * MathF.Tau / Rays;

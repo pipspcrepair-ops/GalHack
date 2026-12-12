@@ -269,7 +269,8 @@ public partial class SliceAudio : Node
     void UpdateWeather(bool under, float air, float dt)
     {
         Game g = Game;
-        var w = g.Zone.Weather;
+        SurfaceZone here = g.Local.Body.Zone; // the world heard, as the howl and the exposure hear it
+        var w = here.Weather;
         float wantWind = 0f, wantRain = 0f;
         if (!under && w.Sim != null && w.Camera != null)
         {
@@ -283,7 +284,7 @@ public partial class SliceAudio : Node
         }
         _windNow = Mathf.MoveToward(_windNow, wantWind, dt * 1.2f);
         _rainNow = Mathf.MoveToward(_rainNow, wantRain, dt * 1.2f);
-        g.Zone.Sfx.SetLevels(_windNow, _rainNow);
+        here.Sfx.SetLevels(_windNow, _rainNow);
     }
 
     /// <summary>A low-pass on the effects and ambience buses (the music stays clear), there once (a new game reloads the scene, the buses stay) and on only under water and in vacuum.</summary>

@@ -176,7 +176,7 @@ public partial class OrbitZone : SurfaceZone
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
         Wildlife.SetSpace();
-        Loot = new Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
+        Loot = new Lootables { Name = "Loot", Items = Data.Items, BagSize = Data.Rules.Containers.Bag, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
         MakePlaces(); // its places stack, holding nothing: no ground
         // The globe and the moons stand in the globe's frame; the sky turns with it.

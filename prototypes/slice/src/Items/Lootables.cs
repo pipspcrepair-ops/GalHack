@@ -89,9 +89,15 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>A bag came to rest.</summary>
     public event Action<Lootable> Landed;
 
-    /// <summary>A bag's slots across and down, and the colour of the sleeper's own (set by the game).</summary>
-    public int[] BagSize = { 8, 8 };
-    public Color YourColour = new("a8481a");
+    /// <summary>A bag's slots across and down: its world's rules' (set as the world makes it).</summary>
+    public int[] BagSize { get; init; }
+
+    /// <summary>The colour of a sleeper's own bag: the sleepers' clothes (every sleeper wears the one figure).</summary>
+    public static Color YourColour => BagColour(Slice.Player.CharacterModel.Sleeper.Figure);
+
+    /// <summary>The colour of someone's bag: their clothes' colour, gone toward their leather.</summary>
+    public static Color BagColour(Figure f) => f.Cloth.Lerp(f.Leather, 0.35f);
+
     /// <summary>A bag of hide: what's left of an animal once its body is gone.</summary>
     public static readonly Color HideColour = new("7f5539");
 

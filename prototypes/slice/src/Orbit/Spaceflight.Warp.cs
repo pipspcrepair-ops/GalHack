@@ -69,9 +69,9 @@ public partial class Spaceflight
     /// <summary>Where you are in the system's frame: your eye in orbit, else the body you are on.</summary>
     D3 HereInSystem()
     {
-        StarSystem model = Game.Surface.Planet.StarSystem;
+        StarSystem model = SystemHere;
         if (Game.InOrbit) return ToSystem(Orbit, Game.Camera.GlobalPosition.ToNumerics());
-        return model.Position(Game.Zone.Body ?? model.Home, Game.DaysIn(model));
+        return model.Position(Game.Local.Body.Zone.Body ?? model.Home, Game.DaysIn(model));
     }
 
     /// <summary>A warp's route to a body of the system from where you are now.</summary>
@@ -83,7 +83,7 @@ public partial class Spaceflight
     WarpRoute Route(Orbiter body, Vessel wreck)
     {
         Vessel v = WarpCarrier;
-        StarSystem model = Game.Surface.Planet.StarSystem;
+        StarSystem model = SystemHere;
         double days = Game.DaysIn(model);
         bool inOrbit = Game.InOrbit;
         bool isShort = wreck != null || inOrbit && WorldManager.Circling(body) == WorldManager.Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in

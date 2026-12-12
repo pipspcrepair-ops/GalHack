@@ -298,7 +298,7 @@ public partial class Game
             Vector3 feet = s.Body.WorldFeet, ahead = s.Body.WorldLook() with { Y = 0f };
             ahead = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward;
             // At the feet, a little ahead of them: the body goes down the other way.
-            Lootable bag = all.IsEmpty ? null : world.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", world.Loot.YourColour, Claim.Sleepers, s);
+            Lootable bag = all.IsEmpty ? null : world.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", Lootables.YourColour, Claim.Sleepers, s);
             Close(s);
             if (s == Local)
             {
@@ -395,9 +395,6 @@ public partial class Game
     /// <summary>Whether a body carries its things in a bag: a person (not a Husk, not a machine).</summary>
     public static bool BagCarrier(Species s) => s.Figure != null && !s.Husk && !s.Mechanical;
 
-    /// <summary>The colour of someone's bag: their clothes' colour, gone toward their leather.</summary>
-    public static Color BagColour(Figure f) => f.Cloth.Lerp(f.Leather, 0.35f);
-
     /// <summary>What's left of a bill once another is taken out of it.</summary>
     static Bill Less(Bill from, Bill taken)
     {
@@ -412,7 +409,7 @@ public partial class Game
         if (drops.IsEmpty) return;
         Vector3 back = new(-fell.X, 0f, -fell.Z);
         back = back.LengthSquared() > 1e-4f ? back.Normalized() : Vector3.Back;
-        world.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", BagColour(s.Figure), Claim.None, owner);
+        world.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", Lootables.BagColour(s.Figure), Claim.None, owner);
     }
 
     /// <summary>

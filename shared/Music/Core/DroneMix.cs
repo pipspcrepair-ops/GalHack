@@ -20,15 +20,13 @@ public sealed class DroneMix
     /// <summary>One scene, and the one it is leaving.</summary>
     sealed class Deck
     {
-        readonly MusicWorld _world;
         readonly int _rate;
         readonly float[] _l, _r, _oldL, _oldR;
         DroneEngine _now, _old;
         double _fade = 1.0;
 
-        public Deck(MusicWorld world, int rate, int maxFrames)
+        public Deck(int rate, int maxFrames)
         {
-            _world = world;
             _rate = rate;
             _l = new float[maxFrames];
             _r = new float[maxFrames];
@@ -45,14 +43,14 @@ public sealed class DroneMix
             _fade = 1.0;
         }
 
-        /// <summary>Adds this deck's frames at this level. A change waits for one under way, so no more than two ever run.</summary>
-        public void Render(MusicScene wanted, float[] left, float[] right, int frames, float[] gain)
+        /// <summary>Adds this deck's frames at this level, of a world's scene. A change (of scene or of world) waits for one under way, so no more than two ever run.</summary>
+        public void Render(MusicWorld world, MusicScene wanted, float[] left, float[] right, int frames, float[] gain)
         {
-            if (_now == null) _now = new DroneEngine(_world, wanted, _rate);
-            else if (_old == null && wanted != _now.Scene)
+            if (_now == null) _now = new DroneEngine(world, wanted, _rate);
+            else if (_old == null && (wanted != _now.Scene || !ReferenceEquals(world, _now.World)))
             {
                 _old = _now;
-                _now = new DroneEngine(_world, wanted, _rate);
+                _now = new DroneEngine(world, wanted, _rate);
                 _fade = 0.0;
             }
             _now.Render(_l, _r, 0, frames);
@@ -80,6 +78,7 @@ public sealed class DroneMix
     readonly Deck _ground, _sky;
     readonly float[] _groundGain, _skyGain;
     readonly object _lock = new();
+    MusicWorld _world;
     MusicScene _groundScene, _skyScene = new(MusicPlace.HighOrbit);
     float _target;
     double _at; // a double: an ease this slow moves by less than a float can hold near 1, and would stall short
@@ -87,8 +86,9 @@ public sealed class DroneMix
     public DroneMix(MusicWorld world, int sampleRate, int maxFrames)
     {
         Rate = sampleRate;
-        _ground = new Deck(world, sampleRate, maxFrames);
-        _sky = new Deck(world, sampleRate, maxFrames);
+        _world = world;
+        _ground = new Deck(sampleRate, maxFrames);
+        _sky = new Deck(sampleRate, maxFrames);
         _groundGain = new float[maxFrames];
         _skyGain = new float[maxFrames];
     }
@@ -98,6 +98,13 @@ public sealed class DroneMix
     {
         get => Volatile.Read(ref _target);
         set => Volatile.Write(ref _target, Math.Clamp(value, 0f, 1f));
+    }
+
+    /// <summary>The world played: a new one crossfades in as a new scene does (the listener gone to another world).</summary>
+    public MusicWorld World
+    {
+        get { lock (_lock) return _world; }
+        set { lock (_lock) _world = value; }
     }
 
     /// <summary>The scene on the ground.</summary>
@@ -132,9 +139,10 @@ public sealed class DroneMix
         }
         Array.Clear(left, 0, frames);
         Array.Clear(right, 0, frames);
-        if (target < 1f || _at < 0.999) _ground.Render(Ground, left, right, frames, _groundGain);
+        MusicWorld world = World;
+        if (target < 1f || _at < 0.999) _ground.Render(world, Ground, left, right, frames, _groundGain);
         else _ground.Release();
-        if (target > 0f || _at > 0.001) _sky.Render(Sky, left, right, frames, _skyGain);
+        if (target > 0f || _at > 0.001) _sky.Render(world, Sky, left, right, frames, _skyGain);
         else _sky.Release();
     }
 }

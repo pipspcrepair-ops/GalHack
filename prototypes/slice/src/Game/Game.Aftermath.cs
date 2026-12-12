@@ -32,12 +32,6 @@ public partial class Game
     readonly Dictionary<Creature, Bill> _given = new();
     int _risenTick;
 
-    void SetUpAftermath()
-    {
-        Zone.Loot.BagSize = Zone.Data.Rules.Containers.Bag;
-        Zone.Loot.YourColour = BagColour(Slice.Player.CharacterModel.Sleeper.Figure);
-    }
-
     /// <summary>
     /// A sleeper just died at <paramref name="feet"/>, going down toward <paramref name="fall"/>, in whatever world holds their body
     /// (never the view's): their corpse is left lying there, labelled with them, in the sim of whatever killed them, else the world's
@@ -93,7 +87,7 @@ public partial class Game
         foreach (var (id, n) in bundle) had.Add(id, n);
         Vector3 hands = patch.WorldOf(c) + Vector3.Up * f.Height * 0.72f + c.Forward * 0.3f;
         patch.SimOf(c, out Vector3 frame);
-        world.Loot.Toss(bundle, hands, at + frame, "Bag", BagColour(f), Claim.None, c); // given up: no one's
+        world.Loot.Toss(bundle, hands, at + frame, "Bag", Lootables.BagColour(f), Claim.None, c); // given up: no one's
         Offered++;
     }
 

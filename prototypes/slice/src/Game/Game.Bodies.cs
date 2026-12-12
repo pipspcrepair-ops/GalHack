@@ -43,7 +43,7 @@ public partial class Game
     }
 
     /// <summary>The colour of the bag what's left of a body is in: a person's clothes, an animal's hide.</summary>
-    static Color SackColour(Species s) => s.Figure != null ? BagColour(s.Figure) : Lootables.HideColour;
+    static Color SackColour(Species s) => s.Figure != null ? Lootables.BagColour(s.Figure) : Lootables.HideColour;
 
     /// <summary>
     /// A body comes apart or burns away, from its pieces where they are (world, from a rig's own space
