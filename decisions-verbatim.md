@@ -277,3 +277,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the touched-up full device sheet, in the designer's session (12 Dec): "Alright, lets go with that"
 - On harvesters, in the designer's session (12 Dec): "With the harvest blades, B and C should be more dense with wheels"
 - On parts with no behaviour yet, in the designer's session (12 Dec): "Those things can still be used on NPC's structures if we being designing them, however"
+- Then (12 Dec): "Hey, we should include hidden items as we'll need them for our blueprints!"
