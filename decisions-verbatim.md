@@ -241,3 +241,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On styles' costs (12 Dec): "Styles on things like doors and landing gear can also change the amount of materials needed, since some styles are bigger than others"
 - On doors (12 Dec): "SAme with doors, which should also come as styles"
 - On Life Support that doesn't cover the full volume, three options drawn (12 Dec): "C, shared thin air"
+- On the core (12 Dec): "We need to remove the display from the Core blocks."
