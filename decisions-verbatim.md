@@ -273,3 +273,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On mining lasers (12 Dec): "Another thing of note. The mining lasers would have the same capability as our sleeper too. As in, it serves as mining and salvager, and alt mode repairs."
 - Then (12 Dec): "Yes, together. And I would like to use the salvage laser's look."
 - On Fable's full device set (12 Dec): "Okay, I take back the mining laser look, the fable one looks shit." "The harvesters should not have a hooded option, and the sides shouldn't be the walls the block the sides, they should be shapes that hold the drum." "Keep in mind, if there are exposed windows, interiors are going to have to animated." "Okay, that's it. Give it back to the POI designer to touch up, fable it too expensive and kind of shit in its own right"
+- On harvesters (12 Dec): "The harvester blades will have blades on their wheels, too"
