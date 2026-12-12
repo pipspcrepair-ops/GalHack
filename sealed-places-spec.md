@@ -48,7 +48,7 @@ One rule, read from the world's two airs through the one breathing rule that T2.
 
 ## 2. The sealed kit
 
-Every part is a 1 m block build from the place grid, sized to place-patterns.md's floors (P1 storeys, P3 corridors, G1 to G5). Real habitats and Empyrion give the proportions (1.8). What a body uses stays true size: doors 2×2 m, headroom 4 m minimum in high tech (G1).
+Every part is a 1 m block build from the place grid, sized to place-patterns.md's floors (P1 storeys, P3 corridors, G1 to G5). Real habitats and Empyrion give the proportions (1.8). What a body uses stays true size: doors 2×2 m, headroom 4 m minimum in high tech (G1). Rooms are furnished from T7.40's living list, meeting its "What each room needs" in the builders' style; showers (2×3×2) and bunks stacked three high fit the 4 m headroom.
 
 | Part | Footprint | Height and levels | What it is | From |
 |---|---|---|---|---|

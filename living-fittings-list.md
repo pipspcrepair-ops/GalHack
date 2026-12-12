@@ -1,6 +1,6 @@
 # Living fittings: the list
 
-*Draft, 12 Dec 2026, T7.40 step 1, for the owner's review. It changes no data. Choices marked "default" are the designer's; Planning confirmed all six (12 Dec). The owner set the replicators' sizes (T7.34: 1×1×1, 1×2×1, 2×2×1) and the table, counter, shower, medical console and planter rows (12 Dec).*
+*Draft, 12 Dec 2026, T7.40 step 1, for the owner's review. It changes no data. Choices marked "default" are the designer's; Planning confirmed all six (12 Dec). The owner set the replicators' sizes (T7.34: 1×1×1, 1×2×1, 2×2×1) and the table, counter, shower, medical console and planter rows (12 Dec); the joining, room and proof text follows them.*
 
 The ask (owner, 12 Dec): "There are also interior living blocks we should be able to build, like tables, beds, toilets, wash basins, lockers etc. These would be used as flavor blocks for NPC structures, kind of important." Then: "Beds include bunks, too."
 
@@ -9,7 +9,7 @@ The ask (owner, 12 Dec): "There are also interior living blocks we should be abl
 - **One deco block, a gallery of pieces** (DESIGN.md, "Decorations"): tables, toilets, bunks and the rest are built under the one universal deco block, picking the piece from a gallery. Each piece then takes a **style**, picked like a construction block's shape (owner, 12 Dec). A style keeps its piece's cells, so a placed piece can be restyled where it stands.
 - **Real size, against a 1.8 m body.** Anything a person sits, lies or stands in is sized so a 1.8 m body visibly uses it (owner, 12 Nov; T7.34's fixed devices). Most of Empyrion's living pieces fill one 2 m cell (its bed, bunk, toilet and locker are 1×1×1). The 12 Dec halfway rule (one Empyrion block = one 1 m block) would make a bed 1 m long, so living pieces go by real size, with Empyrion as reference only.
 - **Drawn at real size, never stretched.** A piece is modelled at the size in the table, set at the bottom and front of its cells. Today's deco mesh is scaled to fill its rounded-up cells (one-metre-grid.md 8), which would make a 0.5 m nightstand 1 m tall. For living pieces, that scaling gives way (default).
-- **Pieces combine** ("Nothing bespoke", 7 Nov). Tables, counters, benches, lockers, shelves, basins, showers and curtains join with a like neighbour of the same style: one top, legs or sides only at the outer edges, ends finished where a run stops. A bed placed on a bed becomes a bunk. Nothing has a fixed "4-seat" or "2 m" size.
+- **Pieces combine** ("Nothing bespoke", 7 Nov). Benches, lockers, shelves, basins and curtains join with a like neighbour of the same style: one seat, trough or rail, sides only at the outer edges, ends finished where a run stops. A bed placed on a bed becomes a bunk. Tables and counters don't join: they come in sizes, picked like a door's size (owner, 12 Dec), and a longer run is sized units set end to end, meeting flush.
 - **Flavour, not machines** (default). No living piece adds storage, power use or a job. The working pieces stay the devices T7.34 sizes: the cryopod, the healing booth, refrigeration, the replicators and lights. In places, P8's loot may sit in a storing piece.
 - **Doors open by hand.** Locker, wardrobe and cabinet doors have no locks. Using a locker opens its contents and the door stays shut (owner, 6 Dec, the bunker locker).
 - **No text.** Screens show pictograms and graphs, books have blank spines, and there are no notice papers. Signs come from the approved set only (owner, 7 and 26 Nov).
@@ -31,12 +31,12 @@ Sizes are cells **wide × high × deep** (width across the front, depth front to
 
 | Piece | Cells | Real size (m) | Against a 1.8 m body | Styles |
 |---|---|---|---|---|
-| Table | sizes 1×1×1 up to 3×1×3, picked like a door's size (owner, 12 Dec) | top 0.75 high. Low style 0.45, standing style 1.05 | Knees fit under (0.65 m clear); a seated body reaches the middle of a 1 m top | dining, canteen, bolted steel, café (round when alone), low, standing, desk (drawers at a run's ends), map (lit top), drum, door on trestles |
-| Counter unit | sizes 1×1×1 up to 2×1×3, picked like a door's size (owner, 12 Dec); runs turn corners | 0.6 deep, top 0.9. Bar style 1.1 with a foot rail | Works standing at wrist height. Use side: front | kitchen, serving, bar, galley, lab, workbench, reception |
+| Table | sizes 1×1×1 up to 3×1×3, picked like a door's size (owner, 12 Dec) | top 0.75 high. Low style 0.45, standing style 1.05 | Knees fit under (0.65 m clear); a seated body reaches the middle of a 1 m top | dining, canteen, bolted steel, café (round top on the 1×1×1), low, standing, desk (drawers at one end), map (lit top), drum, door on trestles |
+| Counter unit | sizes 1×1×1 up to 2×1×3, picked like a door's size (owner, 12 Dec); set end to end into runs, which turn corners flush | 0.6 deep, top 0.9. Bar style 1.1 with a foot rail | Works standing at wrist height. Use side: front | kitchen, serving, bar, galley, lab, workbench, reception |
 | Sink unit | 1×1×1, in a run or alone | bowl in a counter top 0.9 | as counter | the counter's styles |
 | Hob unit | 1×1×1, in a run or alone | hob at 0.9, oven under | as counter | the counter's styles, plus a fire-pit hearth (low tech) |
 
-The refrigeration device (1×2×1) and the galley replicator stand in a counter run at the same depth.
+The refrigeration device (1×2×1) and the galley replicator (T2, 1×2×1; owner, 12 Dec: "Counter friendly replications are good") stand in a counter run at the same depth, rising above its top.
 
 ### Washing (bathroom, washroom, ship's head)
 
@@ -44,7 +44,7 @@ The refrigeration device (1×2×1) and the galley replicator stand in a counter 
 |---|---|---|---|---|
 | Toilet | 1×1×1 | 0.4 × 0.75 × 0.7, seat 0.4 | Sits facing out with feet flat. Use cell in front | ceramic, wall-hung steel, squat, long-drop, high-tech |
 | Basin | 1×1×1, wall, joins into a trough | 0.55 wide, rim 0.85 | Washes standing. Use cell in front | ceramic, steel trough, high-tech, salvage bowl |
-| Shower | 2×3×2 (owner, 12 Dec), side by side in a row | stall 2 × 2 m, head 2.1 | Stands and turns under it, room to wash. Stood in, like the cryopod | cubicle (glass door), ship stall, open row (no sides), drum and rose (low tech) |
+| Shower | 2×3×2 (owner, 12 Dec), set side by side into a row | stall 2 × 2 m, head 2.1 | Stands and turns under it, room to wash. Stood in, like the cryopod | cubicle (glass door), ship stall, open row (no sides), drum and rose (low tech) |
 | Bath | 1×1×2 | 0.75 × 0.55 × 1.7 | Lies back, knees up | tub, sunk, steel |
 
 Stalls and cubicles are built from shape-list.md's thin parts and a 1×2×1 door, never as a piece.
@@ -106,7 +106,7 @@ The least that makes a room read as its purpose. Generators add from the room's 
 | Quarters, bedroom | a bed per occupant; a locker or chest per bed |
 | Washroom, head | a toilet and a basin. A shower, for a ship's or station's crew |
 | Galley, kitchen | a counter run with a sink and a hob or replicator; refrigeration |
-| Mess, dining | a table and seats or benches, one per occupant |
+| Mess, dining | tables sized for the occupants, at most one seat per metre of table edge; a seat or bench place for each occupant |
 | Sick bay, clinic | a medical bed; a medicine cabinet; a healing booth where the maker has one |
 | Locker room | lockers along a wall; a bench |
 
@@ -141,8 +141,8 @@ Every piece goes from 0.5 m footprints to the 1 m cells above.
 | single-bed, home-bed, army-cot, floor-mattress, pallet-bunk, cryo-bed | bed or double bed, as styles: home, field cot, floor mattress, scrap pallet, capsule berth |
 | bunk-bed, prison-bunk | **replaced**: stacked beds; the cell bunk becomes the wall-hung style |
 | hospital-bed, gurney, operating-table | medical bed styles |
-| dining-table, canteen-table, cafe-table, coffee-table, cocktail-table, steel-table, drum-table, office-desk, guard-desk, map-table, nav-table | table styles, joining |
-| kitchen-unit, serving-counter, bar-counter, galley-unit, lab-bench, workbench, checkin-desk | counter styles, joining |
+| dining-table, canteen-table, cafe-table, coffee-table, cocktail-table, steel-table, drum-table, office-desk, guard-desk, map-table, nav-table | table styles, in the table's sizes |
+| kitchen-unit, serving-counter, bar-counter, galley-unit, lab-bench, workbench, checkin-desk | counter styles, in the counter's sizes |
 | kitchen-sink, cooker | sink unit, hob unit |
 | wc, cell-toilet | toilet styles |
 | washbasin | basin (today 2 m tall: it becomes 1×1×1) |
@@ -163,16 +163,15 @@ Every piece goes from 0.5 m footprints to the 1 m cells above.
 | everything else (vehicles, rail, aviation, farm, industrial machines, theme park, alien, Precursor, vending, signs) | kept as place props, outside this list. Notice and departure boards lose any text |
 
 **Gaps:**
-- **New pieces:** the shower, the chest as a piece of its own, and the medical stand. Basins, showers and curtains also gain joining.
-- **New ways to combine:** stacking beds into bunks, and joining tables, counters, benches and lockers. Today every piece is a fixed length.
+- **New pieces:** the shower, the chest as a piece of its own, and the medical stand.
+- **New ways to combine:** stacking beds into bunks, and joining benches, lockers, shelves, basins and curtains. Tables and counters gain their size ranges. Today every piece is one fixed size.
 - **New looks:** faction and culture forms. Today's sets are room themes; only Reaver, alien and Precursor have a maker's look.
-- **Not on T7.34's device list:** the galley and advanced replicators have no size there. For a counter run they want 1×1×1 or 1×2×1 at 0.6 deep.
 
 ## Proof (T7.40's, made concrete)
 
 1. A greyed sheet: every piece in its first style beside a 1.8 m figure lying, sitting, standing and reaching, as the table says, for the owner first.
 2. In a built cabin, each piece is placed, used from its use cell and walked round. A three-high stack under 4 m and a two-high under 3 m keep 0.8 m above every mattress. A three-high stack is refused under 3 m.
-3. Runs join: a 3×2 table has one top and four legs; a counter turns a corner; a bench of four has arms only at its ends.
+3. Sizes and runs: every table and counter size from 1×1×1 up stands on its own legs or plinth; counters set end to end meet flush and turn a corner flush; the T2 replicator and refrigeration stand flush in a counter run; a bench run of four has arms only at its ends.
 4. A restyle in place keeps every cell, and no style overlaps a neighbour or a wall (T1.7).
 5. A generated ship's quarters, washroom and galley meet "What each room needs", in two makers' styles, on fresh seeds.
 6. No piece shows text.

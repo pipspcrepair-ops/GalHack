@@ -151,6 +151,16 @@ One tier with styles, picked like a construction block's shape (owner, 12 Dec: "
 | Heavy | 2×1×2 | 4 | 2.74 | 316 | 2×1×2, 1.86 t, 253 hp |
 | Long | 2×1×4 | 8 | 5.48 | 632 | 1×1×2, 0.212 t, 111 hp |
 
+#### Life Support
+
+Sizes: owner, 12 Dec ("A"): T1 1×2×1, T2 2×3×2, T3 3×4×3. Output is the interior volume it keeps aired, following volume, 25% more per cell each tier. The structure's Life Support adds up across every unit and is measured against its whole interior volume, wherever the units are placed (owner, 12 Dec: "The amount of life support needed depends on the interior volume of the ship. It doesn't care where life support blocks are place"). T1's figure is Planning's, set in T7.34 step 2. Empyrion: none (its oxygen is a tank and a generator).
+
+| Tier | Size (cells) | Cells | Serves (m³ of interior) |
+|---|---|---|---|
+| T1 | 1×2×1 | 2 | set in step 2 (×1 per cell) |
+| T2 | 2×3×2 | 12 | 12 cells × 1.25 |
+| T3 | 3×4×3 | 36 | 36 cells × 1.5625 |
+
 #### Tiered devices the rule doesn't fit as written
 
 | Device | Proposed | Empyrion | Today | Status |
@@ -175,7 +185,6 @@ One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands i
 | Seats and benches | 1×1×1, many styles, picked like a construction block's shape | chairs, benches and passenger seats 1×1×1 | not built | Owner, 12 Dec: "We should have other chairs, like benches and seats that are one block with multiple styles" |
 | Cryopod | 1×3×1 | — | 1×3×1 | Owner, 25 Nov |
 | Healing booth | 1×3×1 | medic station 2×2×1 | not built | Stood in, like the cryopod |
-| Life Support | 1×2×1 | — | 1 cell | |
 | Refrigeration | 1×2×1 | fridge 1×1×1 | not built | |
 | Harvester | Tiered: T1 3×1×1, T2 5×2×2, T3 7×3×3; all mechanical, front-mounted cylindrical grinders, each tier faster and hungrier (owner, 12 Dec). Output follows volume like the other tiered devices | none: Empyrion has no grinder block; its nearest is the harvest box 2×1×1 a harvest controller fills | not built | Owner, 12 Dec |
 | Teleporter | 2×3×2 | teleporter 1×1×1 (2 m) | not built | A pad a person stands on with headroom |

@@ -193,7 +193,7 @@ Planning set these (11 Dec); they aren't put to the owner.
 
 1. **Thin plates laid flat:** allowed as roof skins, shelves and awnings. A walkable floor is always the solid block's face, and generators never lay a floor with plates.
 2. **Windows:** the window block takes every shape. Its plating makes it glass, so sloped and round canopies come with no extra parts.
-3. **Shapes on devices:** shapes are for the base and window blocks only; devices keep their own forms.
+3. **Shapes on devices:** shapes are for the base and window blocks only; devices keep their own forms. Landing gear, seats and living fittings come in styles picked the same way (owner, 12 Dec), but a style is the piece's own form, not a shape from this list.
 4. **Corridor pieces:** none. Corridors are built from these families ("Nothing bespoke").
 5. **Organic surfaces:** none for now.
 6. **Pitches:** 45°, 1:2 (26.6°), 1:3 (18.4°) and steep 2:1 (63.4°).
