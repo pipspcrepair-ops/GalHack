@@ -99,17 +99,6 @@ public partial class SystemsTest
                 $"{block}: its own ores ({Names(distinct)} beside what every world has; its warp coils' from the vacuum worlds) lie on all {heavy} high-gravity worlds ({foldShort} short)");
         }
 
-        // The map marks sit on the real deposits.
-        var foldOres = kinds["fold-drive-t1"].Except(warp).ToHashSet();
-        int marks = 0, bare = 0;
-        for (int i = 0; i < worlds.Count; i++)
-            if (worlds[i].Body.Deposits.Contains(PlanetSurface.Skies.Deposit.FoldDriveMaterials))
-            {
-                marks++;
-                if (!foldOres.IsSubsetOf(held[i])) bare++;
-            }
-        Check(marks > 0 && bare == 0, $"drives: each of the {marks} drive-material marks sits on a world whose ground holds them ({bare} do not)");
-
         // In amounts: every airless world holds the ore for the warp drive, its constructor and a first jump.
         Bill need = items.Graph.Expand(DriveBill(data, "warp-drive", "warp-drive", FirstJumpCells)).Leaves;
         int airless = 0;

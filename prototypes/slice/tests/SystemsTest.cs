@@ -90,6 +90,7 @@ public partial class SystemsTest : Node
         SunsAndGiants(systems);
         HeavyWorlds(systems);
         DriveMaterials(systems);
+        WayOut();
         List<StarSystem> mapped = systems.Take(Mapped).ToList();
         Memory("the systems made");
         List<Ground> ground = Survey(mapped);
@@ -353,14 +354,10 @@ public partial class SystemsTest : Node
 
     void DriveMaterials(List<StarSystem> systems)
     {
-        int faults = 0, foldWrong = 0;
+        int faults = 0;
         foreach (StarSystem s in systems)
-        {
             if (s.Meets(Sets[s]) is { } fault) { faults++; GD.Print($"   start fault: {fault}"); }
-            foldWrong += s.Bodies.Count(b => b.Deposits.Contains(PlanetSurface.Skies.Deposit.FoldDriveMaterials) && b.Spec is not { HighGravity: true });
-        }
-        Check(faults == 0 && foldWrong == 0,
-            $"drives: in all {systems.Count} systems a start meets what it was made to carry, and the fold drive's materials are marked on dangerous high-gravity worlds only ({faults} faults, {foldWrong} fold drive materials on a light world)");
+        Check(faults == 0, $"drives: in all {systems.Count} systems a start meets what it was made to carry ({faults} faults)");
     }
 
     // ---- 3. Suns and gas giants -----------------------------------------------------------------------
@@ -460,26 +457,29 @@ public partial class SystemsTest : Node
 
     void Fuels(List<Ground> ground)
     {
-        int warpOn = 0, warpWrong = 0, hyperOn = 0, hyperMissing = 0, hyperElsewhere = 0, bare = 0, heavy = 0;
+        int warpOn = 0, warpWrong = 0, hyperOn = 0, hyperMissing = 0, hyperElsewhere = 0, bare = 0, warpAdded = 0, heavy = 0;
         foreach (Ground g in ground)
         {
             Orbiter b = g.Body;
             bool warp = g.Ore.ContainsKey(DepositKind.WarpFuel), crystal = g.Ore.ContainsKey(DepositKind.Crystal);
             if (warp) warpOn++;
-            bool cold = b.Spec.Airless; // vacuum worlds alone, icy or not (owner, 13 Nov)
-            if (warp != cold) warpWrong++;
-            if (cold) bare++;
+            // Vacuum worlds, icy or not (owner, 13 Nov), and a world its system added it to, having none (T2.11).
+            bool added = (b.Spec.Added & DepositField.Bit(DepositKind.WarpFuel)) != 0;
+            if (warp != (b.Spec.Airless || added)) warpWrong++;
+            if (b.Spec.Airless) bare++;
+            if (added) warpAdded++;
             if (b.Spec.HighGravity)
             {
                 heavy++;
                 if (crystal) hyperOn++;
                 else hyperMissing++;
             }
-            else if (crystal && b.Spec.Archetype != Archetype.Alien) hyperElsewhere++; // only the alien crystal world's own signature, else the heavy worlds' alone
+            // Only the alien crystal world's own signature or a world its system added it to (T2.11), else the heavy worlds' alone.
+            else if (crystal && b.Spec.Archetype != Archetype.Alien && (b.Spec.Added & DepositField.Bit(DepositKind.Crystal)) == 0) hyperElsewhere++;
         }
-        Check(warpWrong == 0 && bare > 0, $"warp fuel (pentaxite): it lies on {warpOn} worlds, every vacuum one of {bare} and no other ({warpWrong} wrong)");
+        Check(warpWrong == 0 && bare > 0, $"warp fuel (pentaxite): it lies on {warpOn} worlds, every vacuum one of {bare}, plus the {warpAdded} its system added it to, and no other ({warpWrong} wrong)");
         Check(hyperMissing == 0 && heavy > 0, $"fold fuel: every one of the {heavy} dangerous high-gravity worlds holds some ({hyperMissing} did not)");
-        Check(hyperElsewhere == 0, $"fold fuel: it lies nowhere else, but on the alien crystal worlds that always had it ({hyperElsewhere} other worlds had it)");
+        Check(hyperElsewhere == 0, $"fold fuel: it lies nowhere else, but on the alien crystal worlds that always had it and any world its system added it to ({hyperElsewhere} other worlds had it)");
     }
 
     // ---- 8. Every world has what the cheapest flyer takes ------------------------------------------------------------

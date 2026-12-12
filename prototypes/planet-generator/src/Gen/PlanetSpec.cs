@@ -69,6 +69,12 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// <summary>Its sea (<see cref="Planets.Gen.Sea"/>): its level, its land share and its liquid. The generator and everything that asks where the water is read it.</summary>
     public required Sea Sea { get; init; }
 
+    /// <summary>
+    /// The deposit kinds its system added to its ground, one bit a <see cref="DepositKind"/> (T2.11: a kind on
+    /// <see cref="DepositField.WayOut"/> no body in its system held); laid with its drive kinds (<see cref="DepositField.DriveKinds"/>).
+    /// </summary>
+    public int Added { get; init; }
+
     public const int VariantCount = 2;
     public static readonly int[] Widths = { 8, 16, 32, 64 };
     public const Modifier TerrainModifiers =
