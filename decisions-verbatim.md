@@ -293,3 +293,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked whether gravity should move off the core onto its own component (12 Dec): "Keep it to the core, but it needs power."
 - On the device set (13 Dec): "We missed the teleporter"
 - On the teleporter looks sheet, in the designer's session (13 Dec): "A, booth"
+- On the 2d guns, in the designer's session (13 Dec): "For the guns, you need a hole in the barrel for bullets/rockets/projectiles to come out of. lasers don't"
