@@ -184,7 +184,7 @@ public partial class Game
         }
     }
 
-    /// <summary>E at a life support pod: a working one tops the suit's air up to full.</summary>
+    /// <summary>E at a Life Support unit: while the structure's life support works, it tops the suit's air up to full.</summary>
     public bool UseLifeSupport(Vessel v)
     {
         if (!v.LifeSupport) return false;

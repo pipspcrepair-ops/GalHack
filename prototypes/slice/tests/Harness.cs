@@ -114,7 +114,7 @@ public sealed class Harness
                 + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
             Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
             if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
-            if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
+            if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
                 throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
             // Where the sleeper can walk to it: about their own height (on a cliff's top 57 m up, boarding failed).
             Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, within: 3f, span: 12f);

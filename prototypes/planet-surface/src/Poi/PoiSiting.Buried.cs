@@ -252,8 +252,8 @@ public static partial class PoiSiting
         b.AppendLine($"block {WellHi + 1}..{RoomX} 1..{RoomTop - 1} -{RoomZ} steel paint=wall");
         b.AppendLine($"block {WellLo}..{WellHi} {RoomTop - 1} -{RoomZ} steel paint=hazard");
         b.AppendLine($"block -{RoomX}..{RoomX} {RoomTop} -{RoomZ}..{RoomZ} steel paint=wall");
-        // Its life support, high in the corner by the door, clear of the pods, the lockers and the way out.
-        b.AppendLine($"block {RoomX - 1} {RoomTop - 1} -{RoomZ - 1} life-support-pod");
+        // Its Life Support, standing to the ceiling in the corner by the door, clear of the pods, the lockers and the way out.
+        b.AppendLine($"block {RoomX - 1} {RoomTop - 2} -{RoomZ - 1} life-support-t1");
 
         // The stairwell: a landing at the door, then a stairs block up each metre (two 0.5 m steps,
         // the riser the stairs always had), the ground outside meeting the top one's upper tread.

@@ -132,16 +132,18 @@ public sealed class BlockType
     public float Power, Thrust, Storage;
     // What the handling model reads: gyro torque, hover lift (kN) and ride height (m), leg reach (m).
     public float Torque, Lift, RideHeight, LegLength;
+    /// <summary>Life Support: m³ of sealed interior one unit keeps aired; a structure's units add up, wherever they stand.</summary>
+    public float Air;
     /// <summary>Chairs: where a seated person's hips rest and where their eyes are, in the block's -0.5..0.5 box.</summary>
     public Vector3 Seat, Eye;
 
     /// <summary>
-    /// A variant family placed from one item, its size picked like a shape (doors), or null. The
-    /// first type listed in the family is its head, the one the item names.
+    /// A family of styles placed from one item, its style and size picked like a shape (doors, landing gear), or null.
+    /// The first type listed in the family is its head, the one the item names.
     /// </summary>
     public string Group;
     public BlockType Head;
-    /// <summary>How many of the family's item one block takes: its cells over the head's, rounded up.</summary>
+    /// <summary>How many of the family's item one block takes: one a cell, so a style's cost follows its size (owner, 12 Dec).</summary>
     public int Units = 1;
     public int AttachFaces = 0x3f, AirtightFaces, CoverFaces;
 
@@ -179,11 +181,11 @@ public sealed class BlockType
     public bool IsContainer => Function == "container";
     /// <summary>A weather forecast block: the structure it is on broadcasts the weather warnings.</summary>
     public bool IsForecast => Function == "forecast";
-    /// <summary>A life support pod: keeps the structure's sealed rooms' air and warmth, and tops up the suit's air when used.</summary>
+    /// <summary>Life Support: with the structure's other units, keeps its sealed rooms' air and warmth, and tops up the suit's air when used.</summary>
     public bool IsLifeSupport => Function == "life-support";
     /// <summary>A scanner: a scan from the structure marks the places within its tier's range.</summary>
     public bool IsScanner => Function == "scanner";
-    /// <summary>A seat that gives control: the command chair, or a cockpit built round one.</summary>
+    /// <summary>A seat that gives control: the command chair.</summary>
     public bool IsCommandChair => Function == "chair";
     /// <summary>A force field's corner emitter (any plating).</summary>
     public bool IsFieldEmitter => Function == "field-emitter";
@@ -242,7 +244,7 @@ public sealed class Catalogue
             if (!t.IsArmor) t.Detail = DeviceDetail.For(t);
             if (t.Group == null) continue;
             t.Head = c._types.Skip(1).First(v => v.Group == t.Group);
-            t.Units = (t.Cells + t.Head.Cells - 1) / t.Head.Cells;
+            t.Units = t.Cells;
         }
         foreach (var (old, now) in c._was)
             if (!c._typeById.TryAdd(old, c.Type(now))) throw new InvalidDataException($"'{old}' is listed as replaced but is a block id");
@@ -447,6 +449,7 @@ public sealed class Catalogue
             t.Lift = Num(c, "lift", 0);
             t.RideHeight = Num(c, "rideHeight", 0);
             t.LegLength = Num(c, "legLength", 0);
+            t.Air = Num(c, "air", 0);
             if (c.TryGetProperty("group", out JsonElement group)) t.Group = group.GetString();
             if (c.TryGetProperty("seat", out JsonElement seat)) t.Seat = Vec(seat);
             if (c.TryGetProperty("eye", out JsonElement eye)) t.Eye = Vec(eye);

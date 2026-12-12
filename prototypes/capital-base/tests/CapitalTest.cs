@@ -843,17 +843,17 @@ public partial class CapitalTest : Node
     }
 
     /// <summary>What must carry on through a mode switch: power, storage and its contents, life support and sealed air.</summary>
-    readonly record struct Health(double PowerOut, double PowerUse, double Storage, string Cargo, bool LifeSupport, bool Gravity, int SealedRooms, int SealedCells)
+    readonly record struct Health(double PowerOut, double PowerUse, double Storage, string Cargo, double LifeSupport, bool Gravity, int SealedRooms, int SealedCells)
     {
         public override string ToString() =>
-            $"power {PowerOut:F1}/{PowerUse:F1} MW, storage {Storage:F0} SU holding [{Cargo}], life support {(LifeSupport ? "on" : "off")}, core gravity {(Gravity ? "on" : "off")}, {SealedRooms} sealed rooms ({SealedCells} cells of air)";
+            $"power {PowerOut:F1}/{PowerUse:F1} MW, storage {Storage:F0} SU holding [{Cargo}], life support {LifeSupport:F0} m³, core gravity {(Gravity ? "on" : "off")}, {SealedRooms} sealed rooms ({SealedCells} cells of air)";
     }
 
     static Health HealthOf(Craft c)
     {
         StructureStats s = c.Stats;
         RoomReport rooms = Rooms.Detect(c.Structure);
-        return new Health(s.PowerOut, s.PowerUse, s.StorageCapacity, c.Cargo.ToString(), s.LifeSupport, s.GravityActive,
+        return new Health(s.PowerOut, s.PowerUse, s.StorageCapacity, c.Cargo.ToString(), s.LifeSupportAir, s.GravityActive,
             rooms.Sealed.Count(), rooms.Sealed.Sum(r => r.Cells.Count));
     }
 }

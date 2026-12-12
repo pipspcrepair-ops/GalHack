@@ -276,7 +276,7 @@ public partial class WarpTest : Node
                 {
                     if (at != null) break;
                     if (s.Has(p) || !s.Has(p + new Int3(0, -1, 0))) continue;
-                    if (Building.Place(s, p, Building.Make(s, cat.Type("warp-drive")), Claim.None) == PlaceError.None) at = p;
+                    if (Building.Place(s, p, Building.Make(s, cat.Type("warp-drive-t1")), Claim.None) == PlaceError.None) at = p;
                 }
         v.ApplyEdits();
         Check(at != null && v.Power.Range(Spaceflight.WarpDrive) != null, $"setup: a warp drive fitted on the Skiff's back at {at}");

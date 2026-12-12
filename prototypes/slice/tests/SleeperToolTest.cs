@@ -350,7 +350,7 @@ public partial class SleeperToolTest : Node
         Vessel d = Row(Claim.Of(Faction.Reavers), true, NextBearing(), out S.Int3[] cells);
         S.Catalogue cat = _game.Zone.Data.Catalogue;
         S.Int3 at = new(2, 1, 0);
-        var err = S.Building.Place(d.Structure, at, S.Building.Make(d.Structure, cat.Type("door-1x2x1")), Claim.None);
+        var err = S.Building.Place(d.Structure, at, S.Building.Make(d.Structure, cat.Type("door-plain-1x2x1")), Claim.None);
         d.ApplyEdits();
         foreach (int x in _drive.Wait(30)) yield return x;
         bool placedDoor = d.Structure.Has(at);

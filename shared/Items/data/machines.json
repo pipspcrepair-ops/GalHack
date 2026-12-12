@@ -2,7 +2,8 @@
 // come out of it and products go back in, with nothing to wire up.
 //
 //   tier     constructors only: the highest recipe tier it knows (recipes.json)
-//   speed    how fast it runs a recipe's seconds (1 = the small constructor)
+//   speed    how fast it runs a recipe's seconds (1 = the survival constructor); the fabricator ladder's
+//            follows volume, 1.25 times a cell a tier (docs/device-sizes-table.md)
 //   block    the building block that is this machine (blocks.json, building-parts.json)
 //   item     a carried machine: the item that is this machine
 //   lowestTierToBuild  checked by the tests: each machine's bill only needs recipes from below its
@@ -14,8 +15,8 @@
     { "id": "survival", "name": "Survival constructor", "tag": "FAB-0", "tier": 0, "speed": 1.0,  "item": "survival-constructor", "portable": true },
     { "id": "portable", "name": "Portable constructor", "tag": "FAB-P", "tier": 1, "speed": 1.5,  "block": "portable-fabricator" },
     { "id": "small",    "name": "Small constructor",    "tag": "FAB-1", "tier": 1, "speed": 2.0,  "block": "fabricator-t1" },
-    { "id": "large",    "name": "Large constructor",    "tag": "FAB-2", "tier": 2, "speed": 4.0,  "block": "fabricator-t2" },
-    { "id": "advanced", "name": "Advanced constructor", "tag": "FAB-3", "tier": 3, "speed": 6.0,  "block": "fabricator-t3" }
+    { "id": "large",    "name": "Large constructor",    "tag": "FAB-2", "tier": 2, "speed": 8.4375, "block": "fabricator-t2" },
+    { "id": "advanced", "name": "Advanced constructor", "tag": "FAB-3", "tier": 3, "speed": 25.0, "block": "fabricator-t3" }
   ],
   "tierNames": [ "survival", "small", "large", "advanced" ],
 

@@ -350,7 +350,7 @@ public partial class PhysicsTest
             for (int x = 0; x <= 6; x++)
                 for (int z = 0; z <= 6; z++)
                     if ((x == 0 || x == 6 || z == 0 || z == 6) && !(x == 3 && z == 6 && y <= 2)) Put(x, y, z);
-        Block door = Building.Make(s, cat.Type("door-1x2x1"));
+        Block door = Building.Make(s, cat.Type("door-plain-1x2x1"));
         door.Flags |= BlockFlags.Open;
         bool doorIn = Building.Place(s, new SInt3(3, 1, 6), door, Claim.None) == PlaceError.None;
         for (int x = 0; x <= 6; x++)

@@ -89,7 +89,7 @@ public partial class RoomAirTest : FocusScene
         }
     }
 
-    /// <summary>A sealed steel room 7 m across inside, 3 m tall: a core, a generator, a container and a life support pod in it.</summary>
+    /// <summary>A sealed steel room 7 m across inside, 3 m tall: a core, a generator, a container and Life Support in it.</summary>
     Vessel SealedRoom(Vector3 near)
     {
         var text = new System.Text.StringBuilder("schema galhack.blueprint\nversion 1\nname \"Sealed\"\ngrid 1m\nmode base\ngravity off\n");
@@ -97,7 +97,7 @@ public partial class RoomAirTest : FocusScene
         for (int z = -4; z <= 4; z++)
         for (int x = -4; x <= 4; x++)
             if (y == 0 || y == 4 || Math.Abs(x) == 4 || Math.Abs(z) == 4) text.Append($"block {x} {y} {z} iron-plated\n");
-        text.Append("block 3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 3 container-t1\nblock 2 1 3 life-support-pod\n");
+        text.Append("block 3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 2 container-t1\nblock 2 1 3 life-support-t1\n");
         Structure s = Blueprint.Load(text.ToString(), Z.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"set-up: the sealed room's blueprint: {string.Join("; ", errors)}");
         Vector3 site = ClimateTest.OpenGround(_game, near);

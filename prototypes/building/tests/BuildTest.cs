@@ -34,7 +34,7 @@ public partial class BuildTest : Node
         _thruster = _cat.Type("thruster-t1");
         _generator = _cat.Type("generator-t1");
         _container = _cat.Type("container-t1");
-        _door = _cat.Type("door-1x2x1");
+        _door = _cat.Type("door-plain-1x2x1");
         _ladder = _cat.Type("ladder");
         GD.Print($"Catalogue: {_cat}");
 
@@ -103,9 +103,11 @@ public partial class BuildTest : Node
         var lone = new Structure(_cat);
         lone.Set(Int3.Zero, Building.Make(lone, generator));
         int alone = Triangles(lone);
-        lone.Set(new Int3(1, 0, 0), Building.Make(lone, _steel));
-        lone.Set(new Int3(-1, 0, 0), Building.Make(lone, _steel));
-        int flanked = Triangles(lone) - 2 * 10;
+        var flanks = new Structure(_cat);
+        foreach (Int3 c in Footprint.Cells(Int3.Zero, generator, 0))
+            foreach (Int3 side in new[] { c + Int3.UnitX, c - Int3.UnitX })
+                if (!lone.Has(side)) { lone.Set(side, Building.Make(lone, _steel)); flanks.Set(side, Building.Make(flanks, _steel)); }
+        int flanked = Triangles(lone) - (Triangles(flanks) - 2 * flanks.Count); // less the steel's own, each with its face on the generator hidden
         Check(flanked < alone - 100, $"a generator's fins go when steel covers its flanks ({alone} triangles alone, {flanked} flanked)");
 
         foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor))
@@ -405,23 +407,17 @@ public partial class BuildTest : Node
         Check(Building.Plate(s, Int3.Zero, _steel) == UpgradeStatus.NotArmor, "devices aren't plated yet");
     }
 
-    /// <summary>Every device rung loads with its footprint; each family is one ladder, named by tier, and a door family is one item.</summary>
+    /// <summary>
+    /// Every device loads with its footprint (its size is the data's: the ladder rules are ItemsTest's device check) and sets whole;
+    /// each family is one ladder, named by tier, and a door family is one item.
+    /// </summary>
     void TestLadders()
     {
-        var sizes = new Dictionary<string, Int3>
+        foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor))
         {
-            ["thruster-t1"] = new(1, 1, 1), ["thruster-t2"] = new(1, 1, 2), ["thruster-t3"] = new(1, 1, 2), ["thruster-t4"] = new(2, 2, 4), ["thruster-t5"] = new(3, 3, 6),
-            ["generator-t1"] = new(1, 1, 1), ["generator-t2"] = new(1, 2, 1), ["generator-t3"] = new(3, 1, 1), ["generator-t4"] = new(6, 2, 2),
-            ["container-t1"] = new(1, 1, 1), ["container-t2"] = new(1, 1, 1), ["container-t3"] = new(1, 1, 1), ["container-t4"] = new(2, 1, 1),
-            ["command-chair"] = new(1, 2, 3), ["cockpit-t1"] = new(3, 2, 4), ["cockpit-t2"] = new(3, 3, 5), ["core"] = new(1, 1, 1),
-            ["door-1x2x1"] = new(1, 2, 1), ["door-2x2x1"] = new(2, 2, 1), ["door-3x3x1"] = new(3, 3, 1), ["door-4x4x1"] = new(4, 4, 1), ["door-5x5x1"] = new(5, 5, 1),
-        };
-        foreach (var (id, size) in sizes)
-        {
-            bool ok = _cat.TryGetType(id, out BlockType t) && t.Id == id && t.Size == size;
             Structure s = NewShip();
-            if (ok) s.Set(new Int3(0, 1, 0), Building.Make(s, t));
-            Check(ok && s.Count == 1 + t.Cells && s.BlockCount == 2, $"{id} loads as {size.X}x{size.Y}x{size.Z} cells and sets whole");
+            s.Set(new Int3(0, 1, 0), Building.Make(s, t));
+            Check(s.Count == 1 + t.Cells && s.BlockCount == 2, $"{t.Id} sets whole, {t.Size.X}x{t.Size.Y}x{t.Size.Z} cells");
         }
         foreach (string family in new[] { "thruster", "generator", "container" })
         {
@@ -432,12 +428,12 @@ public partial class BuildTest : Node
         Check(_cat.Types.Skip(1).All(t => !t.Name.Contains("small", StringComparison.OrdinalIgnoreCase) && !t.Name.Contains("large", StringComparison.OrdinalIgnoreCase)),
             "no block is named small or large");
         IReadOnlyList<BlockType> doors = _cat.VariantsOf(_door);
-        Check(doors.Count == 5 && doors.All(d => d.Head == _door && d.IsDoor) && doors.Select(d => d.Units).SequenceEqual(new[] { 1, 2, 5, 8, 13 }),
-            "the doors are one family under the 1x2x1 door, a bigger one taking more of its item (1, 2, 5, 8, 13)");
+        Check(doors.Count == 5 && doors.All(d => d.Head == _door && d.IsDoor) && doors.All(d => d.Units == d.Cells),
+            $"the doors are one family under the 1x2x1 door, each taking one of its item a cell ({string.Join(", ", doors.Select(d => d.Units))})");
         BlockType chair = _cat.Type("command-chair");
         Check(_cat.Types.Skip(1).Where(t => t.IsCommandChair).All(t => t.Eye.Y > t.Seat.Y && t.Seat.Y > -0.5f && t.Eye.Y < 0.5f)
               && Near((chair.Eye.Y - chair.Seat.Y) * chair.Size.Y, 0.8, 1e-3),
-            "every chair and cockpit seats a person: eyes 0.8 m over the seat, inside the block");
+            "every chair seats a person: eyes 0.8 m over the seat, inside the block");
     }
 
     // ---- Paint ----------------------------------------------------------------------------
@@ -563,7 +559,7 @@ public partial class BuildTest : Node
             ("steel", "iron-plated"), ("hardened", "hardened-plated"), ("combat", "combat-plated"), ("glass", "glass-plated"),
             ("concrete", "concrete-plated"), ("cpuext", "iron-plated"), ("cpuext3", "iron-plated"), ("cpuext4", "iron-plated"),
             ("thruster", "thruster-t1"), ("generator", "generator-t1"), ("fueltank", "container-t1"), ("container", "container-t1"),
-            ("door", "door-1x2x1"), ("chair", "command-chair"), ("cockpit", "command-chair"),
+            ("door", "door-plain-1x2x1"), ("chair", "command-chair"), ("cockpit", "command-chair"),
         };
         foreach (var (old, now) in was)
             Check(_cat.TryGetType(old, out BlockType t) && t.Id == now, $"old id '{old}' reads as {now}");

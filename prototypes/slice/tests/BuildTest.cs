@@ -303,7 +303,7 @@ public partial class BuildTest : Node
                 var spec = new StructureVessel(s, GameData.Shared.Handling);
                 double thrust = st.Thrust.Sum();
                 seen.Add(string.Join("|", st.PowerOut, st.PowerUse, st.StorageCapacity, st.Mass, thrust,
-                    st.Containers, st.Generators, st.Lights, st.LifeSupport, BuildingBridge.MachinesOn(Items, s).Count(),
+                    st.Containers, st.Generators, st.Lights, st.LifeSupportAir, BuildingBridge.MachinesOn(Items, s).Count(),
                     spec.Gyros.Sum(g => g.Torque), spec.HoverEngines.Count, spec.LandingGear.Count, s.Blocks().Count(x => s.TypeOf(x.block).IsCommandChair)));
                 if (type.IsThruster) axes.Add(Orientations.ToWorld(rot, Dir.NegZ));
             }

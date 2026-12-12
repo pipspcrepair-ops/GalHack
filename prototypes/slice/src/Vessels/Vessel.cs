@@ -139,25 +139,25 @@ public sealed partial class Vessel
         else Structure.SystemsOff.Add(system);
     }
 
-    bool _hasPod;
-    int _podVersion = -1;
+    double _lifeAir;
+    int _lifeVersion = -1;
 
-    /// <summary>A life support pod is on it.</summary>
-    public bool HasLifeSupportPod
+    /// <summary>m³ of sealed interior its Life Support units keep aired, all of them together wherever they stand.</summary>
+    public double LifeSupportAir
     {
         get
         {
-            if (_podVersion != Structure.Version)
-            {
-                _podVersion = Structure.Version;
-                _hasPod = Structure.Blocks().Any(b => Structure.TypeOf(b.block).IsLifeSupport);
-            }
-            return _hasPod;
+            if (_lifeVersion != Structure.Version) (_lifeAir, _lifeVersion) = (StructureStats.Compute(Structure).LifeSupportAir, Structure.Version);
+            return _lifeAir;
         }
     }
 
-    /// <summary>Its life support keeps its sealed rooms' air and warmth: a pod aboard, powered and switched on. Off, or with no pod, they drift as they would unpowered.</summary>
-    public bool LifeSupport => Powered && SystemOn(StructureBar.LifeSupport) && HasLifeSupportPod;
+    /// <summary>
+    /// Its life support keeps its sealed rooms' air and warmth: powered, switched on, and its units' air at least its sealed interior's
+    /// volume (owner, 12 Dec: "The amount of life support needed depends on the interior volume of the ship. It doesn't care where
+    /// life support blocks are place"). Off, with no unit, or too little for the volume, they drift as they would unpowered.
+    /// </summary>
+    public bool LifeSupport => Powered && SystemOn(StructureBar.LifeSupport) && LifeSupportAir > 0 && LifeSupportAir >= Rooms.Sealed.Sum(r => r.Cells.Count);
 
     StructureBar _bar;
 

@@ -107,7 +107,7 @@ public partial class PowerTest : Node
         GD.Print("-- the power model --");
         PowerRules rules = data.Power;
         // A core, a generator, a container, two thrusters pushing forward, a light and a constructor.
-        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 1 0 thruster-t1", "0 -1 0 thruster-t1", "0 0 -1 light", "0 0 1 fabricator-t1");
+        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 1 0 thruster-t1", "0 -1 0 thruster-t1", "0 0 -1 light", "0 0 2 fabricator-t1");
         var storage = new SharedStorage(data.Items, "test", BuildingBridge.StorageCapacity(s));
         var p = new StructurePower(rules, s, storage);
         double thrusters = s.Blocks().Where(b => s.TypeOf(b.block).IsThruster).Sum(b => -s.TypeOf(b.block).Power);
@@ -229,7 +229,7 @@ public partial class PowerTest : Node
         Check(data.Power.Drives["warp-drive"].Item == cell.Id && data.Power.Drives["fold-drive"].Item == fold.Id, "the warp drive burns warp cells and the fold drive fold crystal, three fuels apart");
 
         // A drive reads its reach from the fuel in core storage.
-        Structure s = Build(data, "1 0 0 container-t1", "-3 0 0 warp-drive");
+        Structure s = Build(data, "1 0 0 container-t1", "-3 0 0 warp-drive-t1");
         var storage = new SharedStorage(data.Items, "drive", BuildingBridge.StorageCapacity(s));
         var p = new StructurePower(data.Power, s, storage);
         storage.Add(cell.Id, 12);

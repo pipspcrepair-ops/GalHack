@@ -153,7 +153,7 @@ public sealed partial class HullVessel
 
     void PutDoor(Space s, int u, int v, Dir through, int width, (int U, int V) inside)
     {
-        BlockType t = Cat.Type(width >= 2 ? "door-2x2x1" : "door-1x2x1");
+        BlockType t = Cat.Type(width >= 2 ? "door-plain-2x2x1" : "door-plain-1x2x1");
         int rot = Turn(Dir.PosY, through);
         Device(t, u, s.Y, v, rot);
         s.Doors.Add(((u, v), inside, width));
@@ -162,7 +162,7 @@ public sealed partial class HullVessel
     /// <summary>A hall's ends: a 3 m door on the spine into the cross passage on deck 0, the catwalk's way through on deck 1.</summary>
     void HallDoors(Space hall)
     {
-        BlockType big = Cat.Type("door-3x3x1");
+        BlockType big = Cat.Type("door-plain-3x3x1");
         foreach (int wall in new[] { hall.V0 - 1, hall.V1 + 1 })
         {
             int beyond = wall < hall.V0 ? wall - 1 : wall + 1;
@@ -190,7 +190,7 @@ public sealed partial class HullVessel
             for (int u = r + 1; u <= H.Half + 1; u++)
                 for (int dv = 0; dv < 2; dv++)
                     for (int y = y0; y < y0 + 2; y++) Clear(u, y, v + dv);
-            Out.Door = Device(Cat.Type("door-2x2x1"), r + 1, y0, v, Turn(Dir.PosY, Dir.PosX));
+            Out.Door = Device(Cat.Type("door-plain-2x2x1"), r + 1, y0, v, Turn(Dir.PosY, Dir.PosX));
         }
         foreach (CapitalHull.Way w in H.Ways)
         {
@@ -377,7 +377,7 @@ public sealed partial class HullVessel
     /// <summary>
     /// What each room is fitted with, as its purpose has it: cargo stacked in the holds with aisles between, the
     /// machines of the engine room (gyros, the warp drive), the workshop's fabricator and deconstructor, the bridge's
-    /// cockpit and command chairs, cargo containers in the stores, the holds and wherever a crew keeps things, turrets
+    /// command chairs, cargo containers in the stores, the holds and wherever a crew keeps things, turrets
     /// on the roof, and the core room's empty seat. The machines and containers come to about 2.7 per 100 m² of floor,
     /// as Empyrion's wrecks have them.
     /// </summary>
@@ -478,7 +478,7 @@ public sealed partial class HullVessel
     /// <summary>The engine room: the warp drive on its centre line aft, gyros in a row down each side.</summary>
     void EngineRoom(Space s)
     {
-        if (Cat.TryGetType("warp-drive", out BlockType warp))
+        if (Cat.TryGetType("warp-drive-t1", out BlockType warp))
         {
             Int3 size = Footprint.WorldSize(warp, 0);
             int u = -size.X / 2, v = s.V1 - size.Z - 1;
@@ -494,22 +494,18 @@ public sealed partial class HullVessel
         }
     }
 
-    /// <summary>The bridge: the helm's cockpit at the forward windows on the centre line, command chairs either side of it, facing forward.</summary>
+    /// <summary>The bridge: the helm's command chair at the forward windows on the centre line, command chairs either side of it, facing forward.</summary>
     void Bridge(Space s)
     {
         int rot = Turn(Dir.PosY, Dir.NegZ);
         int front = s.V0 + 1;
         var way = new HashSet<(int, int)>(s.Doors.SelectMany(d => Around(d.Inside, 2)));
         bool Free(int x, int y, int vv) => !S.Has(new Int3(x, y, vv - Pc.V0)) && s.Floor.Contains((x, vv)) && !s.Taken.Contains((x, vv)) && !way.Contains((x, vv));
-        if (Cat.TryGetType("cockpit-t1", out BlockType cockpit))
-        {
-            Int3 size = Footprint.WorldSize(cockpit, rot);
-            // At the forward windows on the centre line, or as near it to port (away from the stair core's landing) as leaves the way clear.
-            var at = (from v in Enumerable.Range(front, 4) from du in Enumerable.Range(0, 6) select (U: -size.X / 2 - du, V: v))
-                .FirstOrDefault(c => Fits(cockpit, At(c.U, s.Y, c.V), rot, Free), (U: int.MinValue, V: 0));
-            if (at.U != int.MinValue) Device(cockpit, at.U, s.Y, at.V, rot, s);
-        }
         BlockType chair = Cat.Type("command-chair");
+        // The helm at the forward windows on the centre line, or as near it to port (away from the stair core's landing) as leaves the way clear.
+        var helm = (from v in Enumerable.Range(front, 4) from du in Enumerable.Range(0, 6) select (U: -du, V: v))
+            .FirstOrDefault(c => Fits(chair, At(c.U, s.Y, c.V), rot, Free), (U: int.MinValue, V: 0));
+        if (helm.U != int.MinValue) Device(chair, helm.U, s.Y, helm.V, rot, s);
         foreach (int u in new[] { -7, -5, 4, 6 })
             if (Fits(chair, At(u, s.Y, front), rot, Free)) Device(chair, u, s.Y, front, rot, s);
     }

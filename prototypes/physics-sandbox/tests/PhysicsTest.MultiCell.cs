@@ -24,7 +24,7 @@ public partial class PhysicsTest
     {
         Catalogue cat = Catalogue.LoadDirectory(SandboxWorld.DataPath("prototypes", "building", "data"));
         var s = new Structure(cat) { Name = "Multi-cell pad", Mode = CoreMode.Base };
-        BlockType steel = cat.Type("iron-plated"), box = cat.Type("container-t4"), door = cat.Type("door-2x2x1"), jet = cat.Type("thruster-t2");
+        BlockType steel = cat.Type("iron-plated"), box = cat.Type("container-t4"), door = cat.Type("door-plain-2x2x1"), jet = cat.Type("thruster-t2");
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++)
                 s.Set(new SInt3(x, 0, z), Building.Make(s, x == 0 && z == 0 ? cat.CoreType : steel));

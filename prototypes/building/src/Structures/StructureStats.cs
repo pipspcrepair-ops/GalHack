@@ -27,7 +27,10 @@ public sealed class StructureStats
     public double StorageRaw, StorageCapacity, CargoSu; // storage units
     public int Containers, Thrusters, Generators, Lights;
 
-    public bool HasCore, GravityActive, LifeSupport;
+    public bool HasCore, GravityActive;
+
+    /// <summary>m³ of sealed interior its Life Support units keep aired together (their air figures summed).</summary>
+    public double LifeSupportAir;
 
     public static StructureStats Compute(Structure s)
     {
@@ -50,6 +53,7 @@ public sealed class StructureStats
             if (t.Power > 0) { st.PowerOut += t.Power; st.Generators++; }
             else if (!(t.Switches && b.Off)) st.PowerUse += -t.Power;
             if (t.IsLight) st.Lights++;
+            st.LifeSupportAir += t.Air;
             if (t.IsThruster)
             {
                 st.Thrusters++;
@@ -72,9 +76,8 @@ public sealed class StructureStats
             foreach (double t in st.Thrust) st.ThrustToWeightMax = Math.Max(st.ThrustToWeightMax, t / weight);
         }
 
-        // Core gravity needs power but draws none; life support comes with the core.
+        // Core gravity needs power but draws none.
         st.GravityActive = st.HasCore && s.GravityOn && st.Powered;
-        st.LifeSupport = st.HasCore;
         return st;
     }
 }

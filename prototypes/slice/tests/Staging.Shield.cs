@@ -33,7 +33,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(20)) yield return x;
         Vessel v = BarTest.Rig(_game, site, 0f, out _);
         Structure s = v.Structure;
-        BlockType shield = s.Catalogue.Type("shield-generator");
+        BlockType shield = s.Catalogue.Type("shield-t1");
         foreach (Int3 cell in from x in Enumerable.Range(-3, 7) from z in Enumerable.Range(-3, 7) select new Int3(x, 1, z))
             if (Building.Place(s, cell, Building.Make(s, shield), Claim.None) == PlaceError.None) break;
         v.ApplyEdits();

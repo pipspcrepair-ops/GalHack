@@ -331,9 +331,9 @@ public partial class LoopTest : FocusScene
             DepositKind kind = new[] { DepositKind.Iron, DepositKind.Copper, DepositKind.Carbon }[round % 3];
             foreach (int x in Play.Gather(kind, Pack[_game.Tool.OreOf(kind).Id] + 60, 250f, retry: round < 3)) yield return x;
         }
-        foreach (string node in new[] { "hover-t1", "thruster-t1", "gyro-t1", "pad-t1" })
+        foreach (string node in new[] { "hover-t1", "thruster-t1", "gyro-t1", "gear-standard" })
             foreach (int x in Play.Unlock(node)) yield return x;
-        Step(_game.Progress.Level >= 5 && new[] { "hover-t1", "thruster-t1", "gyro-t1", "pad-t1" }.All(_game.Progress.IsUnlocked),
+        Step(_game.Progress.Level >= 5 && new[] { "hover-t1", "thruster-t1", "gyro-t1", "gear-standard" }.All(_game.Progress.IsUnlocked),
             $"level {_game.Progress.Level} earned by playing, and the vessel's tech unlocked");
         for (int tries = 0; tries < 3 && _game.Survivor.WorldFeet.DistanceTo(core) > 12f; tries++)
             foreach (int x in Drive.WalkTo(core, 6f, 60f)) yield return x;
