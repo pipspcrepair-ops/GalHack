@@ -257,3 +257,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, on survival devices (12 Dec): "It's fine for the survival components since they aren't part of building blocks"
 - On hollows and sealing, in the designer's session (12 Dec): "We can have hollowed out portions of blocks for decorating, like the warp, fold, fabricators, shields, etc, but we should be away that any hollowed out parts cannot form a seal"
 - On hollows, in the designer's session (12 Dec): "if you have a hollow out part, then for the love of god don't hover a display in mid air where the part is hollowed out"
+- On displays, in the designer's session (12 Dec): "And don't put displays on sides that are intended to be against a wall or on the outside"
