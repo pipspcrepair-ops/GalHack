@@ -277,20 +277,34 @@ public sealed class StructureBar
             int shots = gun.Tick(dt, on && held, on && pressed, out _);
             if (shots <= 0) continue;
             _firing[at] = def.SecondsPerShot;
-            float cell = s.Grid.CellSize;
-            N.Vector3 muzzle = s.PointOf(at, b, new N.Vector3(0f, 0f, -0.6f)) * cell, back = s.PointOf(at, b, N.Vector3.Zero) * cell;
-            Vector3 from = _v.ToWorld(muzzle), dir = (from - _v.ToWorld(back)).Normalized();
-            for (int k = 0; k < shots; k++) arms.FireMounted(def, from, dir, _v.Body.Velocity.ToGodot(), _v, pilot);
+            for (int k = 0; k < shots; k++)
+            {
+                var (from, behind) = MuzzleOf(at, b, _volley[at] = _volley.GetValueOrDefault(at) + 1);
+                arms.FireMounted(def, from, (from - behind).Normalized(), _v.Body.Velocity.ToGodot(), _v, pilot);
+            }
         }
         if (_running.Count > 0 || _work != null) Work.Tick(pilot, arms, dt, _running);
     }
 
-    /// <summary>The muzzle of every gun on it, world (tests: where its shots leave from).</summary>
+    /// <summary>The muzzle of every gun on it, world (tests: where its next shots leave from).</summary>
     public IEnumerable<Vector3> Muzzles()
     {
         _ = Functions;
         Structure s = _v.Structure;
         foreach (var (at, f) in _picks)
-            if (Armed(f) && s.TryGet(at, out Block b)) yield return _v.ToWorld(s.PointOf(at, b, new N.Vector3(0f, 0f, -0.6f)) * s.Grid.CellSize);
+            if (Armed(f) && s.TryGet(at, out Block b)) yield return MuzzleOf(at, b, _volley.GetValueOrDefault(at) + 1).From;
+    }
+
+    /// <summary>Shots fired by each gun, so its bores fire in turn.</summary>
+    readonly Dictionary<Int3, int> _volley = new();
+
+    /// <summary>Where a gun's kth shot leaves (the mouth of its bores in turn, as its aim has it), world, and a point behind it on its line.</summary>
+    (Vector3 From, Vector3 Behind) MuzzleOf(Int3 at, Block b, int k)
+    {
+        Structure s = _v.Structure;
+        var (yaw, pitch) = s.AimOf(at) ?? (0f, 0f);
+        var (mouth, behind) = Bores.Muzzle(s.LookOf(b), k, yaw, pitch);
+        float cell = s.Grid.CellSize;
+        return (_v.ToWorld(s.PointOf(at, b, mouth) * cell), _v.ToWorld(s.PointOf(at, b, behind) * cell));
     }
 }

@@ -79,6 +79,9 @@ public sealed class Part
     /// <summary>How it moves as the device works (a rotor turning, an arm working, a glow pulsing), or null: still. Seals and collision take it at rest.</summary>
     public PartMotion? Motion;
 
+    /// <summary>A barrel's bore (its dark tube): the middle of its mouth, box units, where a round or rocket leaves.</summary>
+    public Vector3? Mouth;
+
     /// <summary>The convex pieces a drawn look merged into it (each drawn, hidden and moved alike), or null: it is one.</summary>
     public List<Part> Pieces;
 }

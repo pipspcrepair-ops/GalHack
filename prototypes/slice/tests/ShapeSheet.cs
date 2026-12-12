@@ -17,7 +17,8 @@ namespace Slice.Tests;
 /// with --types=id,id --name=NAME the same for block types (a device's tiers side by side), as built. With --grid as well, the
 /// types (an id or "id/style") on one sheet in rows, each alone from its own front three-quarters, as built and lit from the
 /// front; with --moving, each twice (a part that spins up and down, its input held and up to speed), at times its own motion picks (a slide at both ends of its stroke, a spin 0.2 rad on
-/// at its slowest piece, a pulse at its brightest and dimmest; a turret level, then swung round with its barrels up), and a third panel of what changed between the two, so what moves shows moving.
+/// at its slowest piece, a pulse at its brightest and dimmest; a turret level, then swung round with its barrels up), and a third panel of what changed between the two, so what moves shows moving;
+/// with --muzzles, each close up on its bores' mouths, from ahead.
 /// </summary>
 public partial class ShapeSheet : Node
 {
@@ -30,7 +31,7 @@ public partial class ShapeSheet : Node
     IEnumerator<int> _run;
     string _dir = ".", _name = "close";
     string[] _close, _types;
-    bool _grid;
+    bool _grid, _muzzles;
     bool _moving;
     /// <summary>The shown structure while its part spins (<see cref="Spooling"/>): ticked each frame, its clock set on the model.</summary>
     Structure _spinning;
@@ -48,6 +49,7 @@ public partial class ShapeSheet : Node
             else if (a.StartsWith("--types=")) _types = a[8..].Split(',');
             else if (a == "--grid") _grid = true;
             else if (a == "--moving") _moving = true;
+            else if (a == "--muzzles") _muzzles = true;
             else if (a.StartsWith("--name=")) _name = a[7..];
         System.IO.Directory.CreateDirectory(_dir);
         Boot.ResourceMount.Mount();
@@ -158,6 +160,15 @@ public partial class ShapeSheet : Node
             Vector3 up = Mathf.Abs(n.Y) > 0.5f ? new Vector3(0, 0, -1) : Vector3.Up, side = n.Cross(up);
             Vector3 view = (n * 0.9f + side * 0.75f + up * 0.7f).Normalized();
             _camera.Size = box.Size.Length() * 0.9f;
+            if (_muzzles && Bores.Of(look) is { Count: > 0 } bores)
+            {
+                Block b = s.Get(Int3.Zero);
+                Vector3 Mouth(Part p) => MeshBuffers.ToGodot(s.PointOf(Int3.Zero, b, p.Mouth.Value) * s.Grid.CellSize); // (the model stands at the origin)
+                var mouths = bores.Select(Mouth).ToList();
+                middle = mouths.Aggregate(Vector3.Zero, (a, m) => a + m) / mouths.Count;
+                _camera.Size = mouths.Max(m => m.DistanceTo(middle)) * 2.4f + 0.45f;
+                view = (n * 1.2f + side * 0.45f + up * 0.35f).Normalized();
+            }
             _camera.LookAtFromPosition(middle + view * 30f, middle, up);
             _sun.LookAtFromPosition(middle + (n + up * 1.4f - side * 0.6f).Normalized() * 20f, middle, Mathf.Abs(n.Y) > 0.5f ? Vector3.Back : Vector3.Up);
             for (int w = 0; w < 6; w++) yield return 0;

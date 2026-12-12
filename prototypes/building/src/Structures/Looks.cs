@@ -20,7 +20,7 @@ public static class Looks
     // The sheet's palette.
     const uint ST = 0x9aa3b1, DK = 0x4b525e, DP = 0x30353d, HW = 0x3b414b, HB = 0x262b32, LT = 0xb9c0cb, HOUSE = 0x8b8f99,
         AMB = 0xf0a020, GRN = 0x3cbf6a, YEL = 0xf2d43a, BLU = 0x4f7dff, CYN = 0x33d0e0, ORN = 0xff6a2a, VIO = 0xb98cff, WHT = 0xe8eef5,
-        RED = 0xd8343a, GLASS = 0x7fd0ff, LAMP = 0xfff3c2, BLADE = 0xe3e7ee, BORE = 0xa8adb7;
+        RED = 0xd8343a, GLASS = 0x7fd0ff, LAMP = 0xfff3c2, BLADE = 0xe3e7ee, BORE = 0xa8adb7, BOREHOLE = 0x0c0d10;
 
     /// <summary>The glass set in a hollow's mouth (the sheet's pane).</summary>
     public const uint Glazing = 0x9fd8ff;
@@ -753,7 +753,7 @@ public static class Looks
         return (Rail + 1 - Inset) / 2;
     }
 
-    /// <summary>The gatling: a receiver two blocks long with its feed hatch inlaid, a collar, and six barrels round a hub that spin up while it fires.</summary>
+    /// <summary>The gatling: a receiver two blocks long with its feed hatch inlaid, a collar, and six open-bored barrels round a hub that spin up while it fires.</summary>
     static void GunGatling(Sheet s, float W, float H, float D)
     {
         float y = Receiver(s, W, D, 2f), x = W / 2;
@@ -761,9 +761,14 @@ public static class Looks
         s.Frustum(2, x, y, 0.3f, 0.3f, 2f, 2.2f, DP);
         s.Moving = PartMotion.Spin(s.Point(x, y, 0), s.Axis(2), 14f);
         s.Frustum(2, x, y, 0.07f, 0.07f, 2.2f, 3.85f, DK, 12);
-        for (int i = 0; i < 6; i++) s.Frustum(2, x + 0.16f * MathF.Cos(MathF.Tau * i / 6), y + 0.16f * MathF.Sin(MathF.Tau * i / 6), 0.055f, 0.055f, 2.2f, 3.85f, BORE, 12);
+        for (int i = 0; i < 6; i++)
+        {
+            float bx = x + 0.16f * MathF.Cos(MathF.Tau * i / 6), by = y + 0.16f * MathF.Sin(MathF.Tau * i / 6);
+            s.Frustum(2, bx, by, 0.055f, 0.055f, 2.2f, D, BORE, 12, runsOn: true);
+            s.Bore(2, bx, by, 0.03f, 0.055f, BORE, D, 0.3f, 12);
+        }
         s.Frustum(2, x, y, 0.25f, 0.25f, 2.9f, 2.98f, DP);
-        s.Frustum(2, x, y, 0.25f, 0.25f, 3.85f, D, DP);
+        s.Frustum(2, x, y, 0.25f, 0.25f, 3.55f, 3.65f, DP);
         s.Moving = null;
     }
 
@@ -776,11 +781,12 @@ public static class Looks
             s.Rect("+x", 3f - t - 0.12f, 0.06f, 3f - t, 0.76f, 0xb87333);
             s.Rect("-x", t, 0.06f, t + 0.12f, 0.76f, 0xb87333);
         }
-        s.Frustum(2, x, y, 0.13f, 0.13f, 3f, 5.84f, BORE);
+        s.Frustum(2, x, y, 0.13f, 0.13f, 3f, 5.84f, BORE, runsOn: true);
         s.Frustum(2, x, y, 0.2f, 0.2f, 4.3f, 4.5f, DP);
         s.Box(x - 0.06f, Rail, 4.34f, x + 0.06f, y - 0.15f, 4.46f, DP);
         s.Frustum(2, x, y, 0.2f, 0.2f, 5.6f, 5.78f, DP);
-        s.Frustum(2, x, y, 0.2f, 0.2f, 5.84f, D, DP);
+        s.Frustum(2, x, y, 0.2f, 0.2f, 5.84f, D, DP, runsOn: true);
+        s.Bore(2, x, y, 0.07f, 0.2f, DP, D, 0.5f, 24);
     }
 
     /// <summary>The rocket launcher: a box launcher with four tubes open at its front, vents at its back.</summary>
@@ -789,7 +795,7 @@ public static class Looks
         s.Box(0, 0, 0, W, Rail, D, DP);
         float x0 = Inset, y0 = Rail;
         var tubes = new[] { (0.3f, 0.3f), (0.7f, 0.3f), (0.3f, 0.72f), (0.7f, 0.72f) }
-            .Select(c => new Sheet.Hollow("+z", s.Disc("+z", c.Item1 - x0, c.Item2 - y0, 0.16f, 16), 1.4f, HB, DP)).ToArray();
+            .Select(c => new Sheet.Hollow("+z", s.Disc("+z", c.Item1 - x0, c.Item2 - y0, 0.16f, 16), 1.4f, HB, BOREHOLE, Bore: true)).ToArray();
         s.HBox(x0, y0, 0, W - Inset, 1 - Inset, D, ST, tubes);
         foreach (float t in new[] { 0.3f, 0.7f })
         {
@@ -878,10 +884,10 @@ public static class Looks
         if (r > 0) s.Frustum(0, pv, c, r, r, c - sw, c + sw, DP, 20);
     }
 
-    /// <summary>A barrel along the bearing at (x, y), r round, from z0 to z1, its bore dark, a cyan band at <paramref name="band"/>.</summary>
+    /// <summary>A barrel along the bearing at (x, y), r round, from z0 to z1 where its muzzle piece (brake, flash hider) takes over, a cyan band at <paramref name="band"/>.</summary>
     static void Barrel(Sheet s, float x, float y, float r, float z0, float z1, float band)
     {
-        s.Frustum(2, x, y, r, r, z0, z1, BORE, 14);
+        s.Frustum(2, x, y, r, r, z0, z1, BORE, 14, runsOn: true);
         s.Frustum(2, x, y, r + 0.015f, r + 0.015f, band, band + 0.06f, CYN, 14, caps: false);
     }
 
@@ -894,10 +900,15 @@ public static class Looks
         s.Frustum(2, c, pv, 0.1f, 0.1f, c, c + 0.32f, DK, 16);
         s.Moving = PartMotion.Spin(s.Point(c, pv, 0), s.Axis(2), 14f) with { Rides = MotionKind.Pitch };
         s.Frustum(2, c, pv, 0.06f, 0.06f, c + 0.32f, c + 1.36f, DK, 12);
-        for (int i = 0; i < 6; i++) s.Frustum(2, c + 0.1f * MathF.Cos(MathF.Tau * i / 6), pv + 0.1f * MathF.Sin(MathF.Tau * i / 6), 0.035f, 0.035f, c + 0.32f, c + 1.45f, BORE, 10);
+        for (int i = 0; i < 6; i++)
+        {
+            float bx = c + 0.1f * MathF.Cos(MathF.Tau * i / 6), by = pv + 0.1f * MathF.Sin(MathF.Tau * i / 6);
+            s.Frustum(2, bx, by, 0.035f, 0.035f, c + 0.32f, c + 1.45f, BORE, 10, runsOn: true);
+            s.Bore(2, bx, by, 0.018f, 0.035f, BORE, c + 1.45f, 0.15f, 10);
+        }
         s.Frustum(2, c, pv, 0.15f, 0.15f, c + 0.32f, c + 0.46f, DP, 16);
         s.Frustum(2, c, pv, 0.15f, 0.15f, c + 0.86f, c + 0.92f, CYN, 16, caps: false);
-        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 1.28f, c + 1.36f, DP, 16);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 1.2f, c + 1.28f, DP, 16);
         s.Moving = null;
     }
 
@@ -912,7 +923,8 @@ public static class Looks
             foreach (float y in new[] { -0.12f, 0.12f })
             {
                 Barrel(s, c + x, pv + y, 0.055f, c + 0.55f, c + 1.18f, c + 0.8f);
-                s.Frustum(2, c + x, pv + y, 0.08f, 0.08f, c + 1.18f, c + 1.32f, DP, 12);
+                s.Frustum(2, c + x, pv + y, 0.08f, 0.08f, c + 1.18f, c + 1.32f, DP, 12, runsOn: true);
+                s.Bore(2, c + x, pv + y, 0.03f, 0.08f, DP, c + 1.32f, 0.3f, 12);
                 s.Frustum(2, c + x, pv + y, 0.085f, 0.085f, c + 1.22f, c + 1.26f, HB, 12, caps: false);
             }
         s.Moving = null;
@@ -930,12 +942,13 @@ public static class Looks
             s.Frustum(1, c, back, r * MathF.Cos(a0), r * MathF.Cos(a1), 1.25f + r * MathF.Sin(a0), 1.25f + r * MathF.Sin(a1), i == 1 ? CYN : LT, 20);
         }
         Pitch(s, c, pv, -5, 55, 0.17f, 0.16f);
-        Barrel(s, c, pv, 0.08f, c + 0.1f, c + 0.85f, c + 0.6f);
-        s.Frustum(2, c, pv, 0.1f, 0.1f, c + 0.8f, c + 0.93f, DP, 14);
+        Barrel(s, c, pv, 0.08f, c + 0.1f, c + 0.8f, c + 0.6f);
+        s.Frustum(2, c, pv, 0.1f, 0.1f, c + 0.8f, c + 0.93f, DP, 14, runsOn: true);
+        s.Bore(2, c, pv, 0.045f, 0.1f, DP, c + 0.93f, 0.3f, 14);
         s.Moving = null;
     }
 
-    /// <summary>The rocket turret, 3 × 3 × 3: a yoke on the turntable holding a launcher pod of four tubes.</summary>
+    /// <summary>The rocket turret, 3 × 3 × 3: a yoke on the turntable holding a launcher pod of four open tubes.</summary>
     static void TurRocket(Sheet s, float W, float H, float D)
     {
         float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.15f;
@@ -943,8 +956,8 @@ public static class Looks
         s.Rect("-z", 0.2f, 0.03f, 1f, 0.12f, DK);
         foreach (float x in new[] { c - 0.6f, c + 0.45f }) s.Box(x, 0.65f, c - 0.2f, x + 0.15f, pv + 0.2f, c + 0.2f, ST);
         Pitch(s, c, pv, -10, 60, 0, 0);
-        s.Box(c - 0.45f, pv - 0.35f, c - 0.3f, c + 0.45f, pv + 0.35f, c + 1.08f, ST);
-        foreach (var (u, v) in new[] { (0.22f, 0.18f), (0.68f, 0.18f), (0.22f, 0.52f), (0.68f, 0.52f) }) s.Decal("+z", s.Disc("+z", u, v, 0.15f), HB);
+        s.HBox(c - 0.45f, pv - 0.35f, c - 0.3f, c + 0.45f, pv + 0.35f, c + 1.08f, ST, new[] { (0.22f, 0.18f), (0.68f, 0.18f), (0.22f, 0.52f), (0.68f, 0.52f) }
+            .Select(q => new Sheet.Hollow("+z", s.Disc("+z", q.Item1, q.Item2, 0.15f, 16), 0.9f, HB, BOREHOLE, Bore: true)).ToArray());
         s.Rect("+x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
         s.Rect("-x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
         s.Moving = null;
@@ -963,16 +976,17 @@ public static class Looks
         s.Moving = null;
     }
 
-    /// <summary>The plasma turret, 4 × 4 × 4: a heavy head, one fat barrel ringed with lit coils, its emitter lit at the muzzle.</summary>
+    /// <summary>The plasma turret, 4 × 4 × 4: a heavy head, one fat barrel ringed with lit coils, its charge glowing at the bottom of its bore.</summary>
     static void TurPlasma(Sheet s, float W, float H, float D)
     {
         float c = Mount(s, W, D, 0.25f, 0.6f, 1.7f), pv = 1.35f;
         Head(s, c, -1.2f, 0.9f, 0.9f, 0.6f, 2f, 0.5f, 0.9f, -0.4f, pv);
         Pitch(s, c, pv, -10, 80, 0.5f, 0.35f);
         s.Box(c - 0.45f, pv - 0.3f, c + 0.3f, c + 0.45f, pv + 0.3f, c + 0.5f, DP);
-        s.Frustum(2, c, pv, 0.2f, 0.2f, c + 0.5f, c + 1.75f, BORE, 20);
+        s.Frustum(2, c, pv, 0.2f, 0.2f, c + 0.5f, c + 1.75f, BORE, 20, runsOn: true);
         foreach (float t in new[] { 1.1f, 1.33f, 1.56f }) s.Frustum(2, c, pv, 0.24f, 0.24f, c + t, c + t + 0.08f, CYN, 20, glow: true, caps: false);
-        s.Frustum(2, c, pv, 0.225f, 0.225f, c + 1.75f, c + 1.93f, DP, 20, glowCap: CYN);
+        s.Frustum(2, c, pv, 0.225f, 0.225f, c + 1.75f, c + 1.93f, DP, 20, runsOn: true);
+        s.Bore(2, c, pv, 0.12f, 0.225f, DP, c + 1.93f, 0.45f, 20, glow: CYN);
         s.Moving = null;
     }
 
@@ -988,8 +1002,9 @@ public static class Looks
         s.Frustum(2, c, pv, 0.27f, 0.27f, c + 0.55f, c + 1.3f, ST, 20);
         s.Frustum(2, c, pv, 0.28f, 0.28f, c + 1.0f, c + 1.06f, CYN, 20, caps: false);
         Barrel(s, c, pv, 0.18f, c + 1.3f, c + 2.2f, c + 1.9f);
-        s.Frustum(2, c, pv, 0.26f, 0.26f, c + 2.2f, c + 2.42f, DP, 20);
+        s.Frustum(2, c, pv, 0.26f, 0.26f, c + 2.2f, c + 2.42f, DP, 20, runsOn: true);
         foreach (float t in new[] { 2.26f, 2.34f }) s.Frustum(2, c, pv, 0.265f, 0.265f, t, t + 0.04f, HB, 20, caps: false);
+        s.Bore(2, c, pv, 0.1f, 0.26f, DP, c + 2.42f, 0.7f, 20);
         s.Moving = null;
     }
 
@@ -1157,13 +1172,10 @@ public static class Looks
         /// ball, ring, bearing) names <paramref name="keep"/>, where along the axis it is anchored, and scales whole by the
         /// smallest factor about that anchor.
         /// </summary>
-        public Part Frustum(int axis, float c0, float c1, float r0, float r1, float t0, float t1, uint col, int n = 24, uint? glowCap = null, bool caps = true, bool glow = false, float pulse = 0f, float? keep = null)
+        public Part Frustum(int axis, float c0, float c1, float r0, float r1, float t0, float t1, uint col, int n = 24, uint? glowCap = null, bool caps = true, bool glow = false, float pulse = 0f, float? keep = null, bool runsOn = false)
         {
-            Vector3 At(float t, float a, float b) => axis switch { 0 => new Vector3(t, c0 + a, c1 + b), 1 => new Vector3(c0 + a, t, c1 + b), _ => new Vector3(c0 + a, c1 + b, t) };
-            float cross = MathF.Min(Geometry.Get(_k, (axis + 1) % 3), Geometry.Get(_k, (axis + 2) % 3));
-            Vector3 scale = keep == null ? Geometry.Set(new Vector3(cross), axis, Geometry.Get(_k, axis)) : new Vector3(MathF.Min(cross, Geometry.Get(_k, axis)));
-            Vector3 anchor = At(keep ?? 0, 0, 0);
-            Vector3 Box(float t, float a, float b) { Vector3 p = anchor + (At(t, a, b) - anchor) * scale / _k; return Point(p.X, p.Y, p.Z); }
+            Vector3 scale = RoundScale(axis, keep);
+            Vector3 Box(float t, float a, float b) => Round(axis, c0, c1, t, a, b, keep);
             var points = new List<Vector3>();
             for (int i = 0; i < n; i++)
             {
@@ -1189,10 +1201,54 @@ public static class Looks
                     }).ToArray();
             var capAt1 = polygons.Where(p => Cap(p, end1)).ToList();
             if (!caps) polygons.RemoveAll(p => Cap(p, 0) || Cap(p, end1));
-            else if (glowCap is uint g) polygons.RemoveAll(capAt1.Contains);
+            else if (glowCap != null || runsOn) polygons.RemoveAll(capAt1.Contains); // (running on into the next piece, a barrel into its brake, it has no end of its own)
             Part part = Add(polygons, col, glow, pulse);
             if (caps && glowCap is uint gc && capAt1.Count > 0) Add(capAt1, gc, true, pulse, detail: true).Mount = null;
             return part;
+        }
+
+        /// <summary>How a round piece along an axis scales (see <see cref="Frustum"/>): its cross axes by the smaller factor, its own with the block unless it keeps its proportions.</summary>
+        Vector3 RoundScale(int axis, float? keep)
+        {
+            float cross = MathF.Min(Geometry.Get(_k, (axis + 1) % 3), Geometry.Get(_k, (axis + 2) % 3));
+            return keep == null ? Geometry.Set(new Vector3(cross), axis, Geometry.Get(_k, axis)) : new Vector3(MathF.Min(cross, Geometry.Get(_k, axis)));
+        }
+
+        /// <summary>A point of a round piece along an axis centred at (c0, c1), t along it and (a, b) across it, in box units: round on any size.</summary>
+        Vector3 Round(int axis, float c0, float c1, float t, float a, float b, float? keep = null)
+        {
+            Vector3 At(float tt, float aa, float bb) => axis switch { 0 => new Vector3(tt, c0 + aa, c1 + bb), 1 => new Vector3(c0 + aa, tt, c1 + bb), _ => new Vector3(c0 + aa, c1 + bb, tt) };
+            Vector3 anchor = At(keep ?? 0, 0, 0), p = anchor + (At(t, a, b) - anchor) * RoundScale(axis, keep) / _k;
+            return Point(p.X, p.Y, p.Z);
+        }
+
+        /// <summary>
+        /// A barrel's bore: the open end of a round piece along the axis that stops short of its end (<c>runsOn</c>) at
+        /// <paramref name="mouth"/>, facing up the axis: its end face a ring from the bore's radius <paramref name="r"/> out to its own
+        /// <paramref name="rim"/> in its colour, a dark tube <paramref name="depth"/> back into it, and its bottom (lit, a plasma charge's
+        /// glow). Drawn in <paramref name="n"/> steps, the piece's own, so the ring meets its rim corner to corner (nothing is cut, no
+        /// sliver, no z-fighting); round on any size, inside the piece; it seals nothing. Nothing may cross it: a barrel runs on into its
+        /// brake, and a ring round the barrels stands behind it. Its tube names the mouth (<see cref="Part.Mouth"/>), where a round leaves.
+        /// </summary>
+        public void Bore(int axis, float c0, float c1, float r, float rim, uint rimCol, float mouth, float depth, int n, uint? glow = null)
+        {
+            Vector3 along = Axis(axis);
+            Vector3[] Ring(float radius, float t) => Enumerable.Range(0, n).Select(i => Round(axis, c0, c1, t, radius * MathF.Cos(MathF.Tau * i / n), radius * MathF.Sin(MathF.Tau * i / n))).ToArray();
+            Vector3[] lip = Ring(r, mouth), edge = Ring(rim, mouth), back = Ring(r, mouth - depth);
+            Vector3 middle = Round(axis, c0, c1, mouth - depth, 0, 0);
+            var walls = new List<Polygon>();
+            var face = new List<Polygon>();
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                Vector3[] quad = { lip[i], lip[j], back[j], back[i] };
+                Vector3 inward = middle - (quad[0] + quad[1] + quad[2] + quad[3]) / 4;
+                walls.Add(Flat(quad, inward - along * Vector3.Dot(inward, along)));
+                face.Add(Flat(new[] { edge[i], edge[j], lip[j], lip[i] }, along));
+            }
+            Add(face, rimCol, false, detail: true);
+            Add(walls, BOREHOLE, false, detail: true).Mouth = Round(axis, c0, c1, mouth, 0, 0);
+            Add(new List<Polygon> { Flat(back, along) }, glow ?? BOREHOLE, glow != null, detail: true);
         }
 
         /// <summary>A box point in true metres, in the sheet's axes.</summary>
@@ -1276,7 +1332,7 @@ public static class Looks
         // ---- hollows ----------------------------------------------------------------------------------------------------
 
         /// <summary>A hollow: its face, its convex outline in the face's (u, v) metres, its depth, its walls' and back's colours.</summary>
-        public sealed record Hollow(string Face, (float U, float V)[] Outline, float Depth, uint Wall, uint Back);
+        public sealed record Hollow(string Face, (float U, float V)[] Outline, float Depth, uint Wall, uint Back, bool Bore = false);
 
         /// <summary>A hollow as made: where its back is, for inlays on it.</summary>
         public sealed record HollowPiece(string Face, float Depth, float X0, float Y0, float Z0, float X1, float Y1, float Z1);
@@ -1302,7 +1358,7 @@ public static class Looks
                     walls.Add(Flat(quad, inward));
                 }
                 Add(new List<Polygon> { Flat(mouth, n) }, HW, false, mount: d, detail: true).Window = true;
-                Add(walls, h.Wall, false, mount: d, detail: true);
+                Add(walls, h.Wall, false, mount: d, detail: true).Mouth = h.Bore ? mouth.Aggregate(Vector3.Zero, (a, b) => a + b) / k : null;
                 Add(new List<Polygon> { Flat(back, n) }, h.Back, false, mount: d, detail: true);
                 made.Add(new HollowPiece(h.Face, h.Depth, x0, y0, z0, x1, y1, z1));
                 _hollow = d;
@@ -1414,6 +1470,28 @@ public sealed class Spooling
     /// <summary>A look's spool: the first its moving pieces name (null: none spins up).</summary>
     public static Spool? Of(BlockType look) =>
         look.Parts.Concat(look.Detail).Select(p => p.Motion?.Spool).FirstOrDefault(sp => sp != null);
+}
+
+/// <summary>A look's bores (<see cref="Part.Mouth"/>): where the rounds of a gun that fires them leave.</summary>
+public static class Bores
+{
+    public static List<Part> Of(BlockType look) =>
+        look.Parts.Concat(look.Detail).SelectMany(p => p.Pieces ?? (IEnumerable<Part>)new[] { p }).Where(p => p.Mouth != null).ToList();
+
+    /// <summary>
+    /// Where its <paramref name="k"/>th shot leaves (its bores in turn), box units, and a point behind it on its line, as its block's aim
+    /// has them (a turret's yaw and pitch); with no bore (a beam), the middle of its front face and its block's middle.
+    /// </summary>
+    public static (Vector3 Mouth, Vector3 Behind) Muzzle(BlockType look, int k, float yaw = 0f, float pitch = 0f)
+    {
+        Vector3 front = (look.Front ?? Dir.NegZ).Normal();
+        List<Part> bores = Of(look);
+        if (bores.Count == 0) return (front * 0.6f, Vector3.Zero);
+        Part p = bores[k % bores.Count];
+        Vector3 size = look.Size.ToVector3(), q = p.Mouth.Value * size, back = q - front * size;
+        if (p.Motion is { AimedBy: > 0 } m && Aiming.Of(look) is Aiming aim) (q, back) = (aim.Turn(m, q, size, yaw, pitch), aim.Turn(m, back, size, yaw, pitch));
+        return (q / size, back / size);
+    }
 }
 
 /// <summary>

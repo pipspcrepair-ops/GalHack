@@ -250,6 +250,22 @@ public partial class BuildTest
         var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
         Check(wrong.Count == 0 && styles.Keys.All(f => kinds.Any(t => t.Function == f)), $"every kind has its styles, every tier ({string.Join(", ", wrong)})");
 
+        // Bores (owner, 13 Dec: "you need a hole in the barrel for bullets/rockets/projectiles to come out of. lasers don't"): a weapon whose
+        // row fires a projectile (it has ammo: rounds, shells, rockets, a plasma charge) has an open bore, its mouth inside its box and the
+        // point its shots leave from; a beam (no ammo, or no weapon row: the lasers) has none.
+        var rows = System.Text.Json.Nodes.JsonNode.Parse(GameData.ReadText(Godot.ProjectSettings.GlobalizePath("res://../../shared/Arms/data/mounted.json")), documentOptions: new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })["weapons"].AsArray()
+            .ToDictionary(w => (string)w["item"], w => w["ammo"] != null);
+        var bored = new List<string>();
+        foreach (BlockType t in AllDevices.Where(t => t.Page != null))
+        {
+            var bores = Bores.Of(t);
+            bool fires = rows.GetValueOrDefault(t.Id);
+            bool inside = bores.All(b => MathF.Max(MathF.Abs(b.Mouth.Value.X), MathF.Max(MathF.Abs(b.Mouth.Value.Y), MathF.Abs(b.Mouth.Value.Z))) <= 0.5f + 1e-4f);
+            bool leaves = Enumerable.Range(0, bores.Count).All(k => N.Vector3.Distance(Bores.Muzzle(t, k).Mouth, bores[k].Mouth.Value) < 1e-4f);
+            if (fires != bores.Count > 0 || !inside || !leaves) bored.Add($"{t.Id} {(fires ? "fires rounds" : "a beam")}, {bores.Count} bores{(inside ? "" : ", a mouth outside its box")}{(leaves ? "" : ", shots not from its mouths")}");
+        }
+        Check(bored.Count == 0 && rows.Count(r => r.Value) >= 9, $"every weapon that fires a projectile has an open bore its shots leave from, inside its box, and no beam has one ({string.Join("; ", bored)})");
+
         const int all = 0x3f;
         int Bit(Dir d) => 1 << (int)d;
         string SealFault(BlockType t)
