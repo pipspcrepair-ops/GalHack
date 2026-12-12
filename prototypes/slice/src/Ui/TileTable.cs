@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using DiegeticUi.Theme;
 using Godot;
+using Coverage = GalHack.Structures.Coverage;
+using Dir = GalHack.Structures.Dir;
 using Palette = DiegeticUi.Theme.Palette;
 
 namespace Slice.Ui;
 
-/// <summary>One tile: what it picks, its label and its icon's key (see <see cref="ItemIcons.GetModel"/>).</summary>
-public sealed record Tile(string Id, string Label, string Icon);
+/// <summary>One tile: what it picks, its label, its icon's key (see <see cref="ItemIcons.GetModel"/>) and how much of each face (by <see cref="Dir"/>) seals.</summary>
+public sealed record Tile(string Id, string Label, string Icon, IReadOnlyList<Coverage> Seal);
 
 /// <summary>A page of tiles: one family (a shape family, a door's sizes).</summary>
 public sealed record TilePage(string Name, IReadOnlyList<Tile> Tiles);
@@ -36,6 +38,24 @@ public partial class TileTable : MenuPanel
     }
 
     public const float Side = 148, Gap = 10, TabsY = 16, TabH = 44, TilesY = 92, TabFont = 15;
+
+    /// <summary>A seal pictogram's square and where each face sits in its net (column, row): top over the front (-z), the flanks either side, the back beyond, the bottom under.</summary>
+    const float Net = 10;
+    static readonly (Dir Face, int Col, int Row)[] NetAt =
+        { (Dir.PosY, 1, 0), (Dir.NegX, 0, 1), (Dir.NegZ, 1, 1), (Dir.PosX, 2, 1), (Dir.PosZ, 3, 1), (Dir.NegY, 1, 2) };
+
+    /// <summary>The seal pictogram: the block's six faces unfolded, each filled where it seals, half where some of it does, an outline where it doesn't.</summary>
+    static void SealPictogram(Gui g, Vector2 at, IReadOnlyList<Coverage> seal, Color ink)
+    {
+        foreach (var (face, col, row) in NetAt)
+        {
+            var box = new Rect2(at + new Vector2(col, row) * Net, new Vector2(Net - 2, Net - 2));
+            Coverage c = seal[(int)face];
+            if (c == Coverage.Full) g.Fill(box, ink);
+            else if (c == Coverage.Partial) g.Fill(new Rect2(box.Position + new Vector2(0, box.Size.Y / 2f), new Vector2(box.Size.X, box.Size.Y / 2f)), ink);
+            g.Outline(box, ink, 1f);
+        }
+    }
 
     IReadOnlyList<TilePage> _pages = Array.Empty<TilePage>();
     string _table, _picked;
@@ -112,6 +132,7 @@ public partial class TileTable : MenuPanel
                 Visible = false;
             }
             g.Image(ItemIcons.Shared?.GetModel(t.Icon), new Rect2(r.Position + new Vector2((Side - Icon) / 2f, 4), new Vector2(Icon, Icon)), Colors.White);
+            SealPictogram(g, r.Position + new Vector2(Side - 4 * Net - 6, 6), t.Seal, lit ? C.Glass : C.Text);
             var (lines, size) = Label(t.Label);
             for (int k = 0; k < lines.Length; k++)
                 g.TextIn(lines[k], new Rect2(r.Position + new Vector2(6, Side - 24 - (lines.Length - 1 - k) * 18), new Vector2(Side - 12, 20)),

@@ -1,0 +1,19 @@
+// Device styles (owner, 12 Dec: "use A for each as default while keeping the other styles as style alts"). A style is a
+// per-placement choice of a device's form and seal only: its stats, size and id stay its type's, and it is picked on the tile
+// table as a shape is (the block's shape index holds it; a blueprint names it after the id, as a shape: "block 0 0 0
+// generator-t2 b"). A device's first style, A, is always its type as the components files give it, today's look, so a block or
+// blueprint that names no style is A.
+// Listed by function, past A, in tile order; every tier of the function takes them:
+//   id, name   its id in a blueprint (never "a") and its name on a tile
+//   parts      its whole form, in the components files' part format (box units, -0.5..0.5 over the whole size, so it scales
+//              over every tier); a style with its own parts takes no detail rule (DeviceDetail is A's)
+//   airtight   required, as a component's: a face seals only if its parts are solid across the whole face with no hollow in it
+//              (BuildTest works it out from the geometry)
+//   collide    optional: cell, parts or none in place of the type's (an open frame collides by its parts)
+// The looks drawn for the owner (device-looks-3d.png, the docs branch) wait on their design review before they come in.
+{
+  "schema": "galhack.styles",
+  "version": 1,
+  "styles": {
+  }
+}

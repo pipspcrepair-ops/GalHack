@@ -68,6 +68,10 @@ public static class Footprint
     /// <summary>Which of its block's cells this cell is, in the block's own frame (the anchor's is 0, 0, 0).</summary>
     public static Int3 LocalCell(in Block b) => Orientations.Matrix(b.Rot).Transposed().Apply(-b.ToAnchor);
 
+    /// <summary>Is a local cell (the block's own frame, the anchor's 0, 0, 0) one of the block's?</summary>
+    public static bool Contains(BlockType t, Int3 local) =>
+        local.X >= 0 && local.Y >= 0 && local.Z >= 0 && local.X < t.Size.X && local.Y < t.Size.Y && local.Z < t.Size.Z;
+
     /// <summary>A local cell's place in a list of the block's cells, x fastest.</summary>
     public static int CellIndex(BlockType t, Int3 local) => local.X + t.Size.X * (local.Y + t.Size.Y * local.Z);
 

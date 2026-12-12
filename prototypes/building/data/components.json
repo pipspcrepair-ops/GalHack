@@ -189,7 +189,7 @@
       ]
     },
     {
-      "id": "door-plain-1x2x1", "name": "Door 1×2", "function": "door", "hp": 76, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.04, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": "all", "airtightOpen": "none", "covers": ["+x", "-x"], "size": [1, 2, 1], "was": ["door", "door-1x2x1"], "group": "door", "power": -0.0005,
+      "id": "door-plain-1x2x1", "name": "Door 1×2", "function": "door", "hp": 76, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.04, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": ["+x", "-x", "+y", "+z", "-z"], "airtightOpen": "none", "covers": ["+x", "-x"], "size": [1, 2, 1], "was": ["door", "door-1x2x1"], "group": "door", "power": -0.0005,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, -0.44, 0.5, 0.5], "style": "dark"},
         {"box": [0.44, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
@@ -199,7 +199,7 @@
       ]
     },
     {
-      "id": "door-plain-2x2x1", "name": "Door 2×2", "function": "door", "hp": 152, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.08, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": "all", "airtightOpen": "none", "covers": ["+x", "-x"], "size": [2, 2, 1], "was": ["door-2x2x1"], "group": "door", "power": -0.0005,
+      "id": "door-plain-2x2x1", "name": "Door 2×2", "function": "door", "hp": 152, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.08, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": ["+x", "-x", "+y", "+z", "-z"], "airtightOpen": "none", "covers": ["+x", "-x"], "size": [2, 2, 1], "was": ["door-2x2x1"], "group": "door", "power": -0.0005,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, -0.47, 0.5, 0.5], "style": "dark"},
         {"box": [0.47, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
@@ -209,7 +209,7 @@
       ]
     },
     {
-      "id": "door-plain-3x3x1", "name": "Door 3×3", "function": "door", "hp": 341, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.18, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": "all", "airtightOpen": "none", "covers": ["+x", "-x"], "size": [3, 3, 1], "was": ["door-3x3x1"], "group": "door", "power": -0.0005,
+      "id": "door-plain-3x3x1", "name": "Door 3×3", "function": "door", "hp": 341, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.18, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": ["+x", "-x", "+y", "+z", "-z"], "airtightOpen": "none", "covers": ["+x", "-x"], "size": [3, 3, 1], "was": ["door-3x3x1"], "group": "door", "power": -0.0005,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, -0.48, 0.5, 0.5], "style": "dark"},
         {"box": [0.48, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
@@ -219,7 +219,7 @@
       ]
     },
     {
-      "id": "door-plain-4x4x1", "name": "Door 4×4", "function": "door", "hp": 604, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.32, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": "all", "airtightOpen": "none", "covers": ["+x", "-x"], "size": [4, 4, 1], "was": ["door-4x4x1"], "group": "door", "power": -0.0005,
+      "id": "door-plain-4x4x1", "name": "Door 4×4", "function": "door", "hp": 604, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.32, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": ["+x", "-x", "+y", "+z", "-z"], "airtightOpen": "none", "covers": ["+x", "-x"], "size": [4, 4, 1], "was": ["door-4x4x1"], "group": "door", "power": -0.0005,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, -0.485, 0.5, 0.5], "style": "dark"},
         {"box": [0.485, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
@@ -229,7 +229,7 @@
       ]
     },
     {
-      "id": "door-plain-5x5x1", "name": "Door 5×5", "function": "door", "hp": 942, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.5, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": "all", "airtightOpen": "none", "covers": ["+x", "-x"], "size": [5, 5, 1], "was": ["door-5x5x1"], "group": "door", "power": -0.0005,
+      "id": "door-plain-5x5x1", "name": "Door 5×5", "function": "door", "hp": 942, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.5, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtight": ["+x", "-x", "+y", "+z", "-z"], "airtightOpen": "none", "covers": ["+x", "-x"], "size": [5, 5, 1], "was": ["door-5x5x1"], "group": "door", "power": -0.0005,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, -0.488, 0.5, 0.5], "style": "dark"},
         {"box": [0.488, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},

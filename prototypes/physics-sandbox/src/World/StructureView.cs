@@ -80,7 +80,7 @@ public partial class StructureView : Node3D
     void EmitBlock(Buffers solid, Buffers glass, Int3 p, in Block b)
     {
         Structure s = Structure;
-        BlockType t = s.TypeOf(b);
+        BlockType t = s.LookOf(b);
         Mat3 rot = Orientations.Matrix(b.Rot);
         float cell = s.Grid.CellSize;
         N.Vector3 centre = p.ToVector3();

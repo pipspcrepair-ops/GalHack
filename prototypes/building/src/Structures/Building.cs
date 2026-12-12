@@ -88,13 +88,13 @@ public sealed class Inventory
 /// </summary>
 public static class Building
 {
-    /// <summary>A new block at full health with no paint.</summary>
-    public static Block Make(Structure s, BlockType type, ShapeDef shape = null, int rot = Orientations.Identity)
+    /// <summary>A new block at full health with no paint: armour in a shape (the cube when none), a component in a style (A when none).</summary>
+    public static Block Make(Structure s, BlockType type, ShapeDef shape = null, int rot = Orientations.Identity, int style = 0)
     {
         var b = new Block
         {
             Type = (ushort)type.Index,
-            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : 0),
+            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : style < type.StyleCount ? style : 0),
             Rot = (byte)rot,
         };
         b.Hp = s.StatsOf(b).MaxHp;

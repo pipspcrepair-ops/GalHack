@@ -67,7 +67,7 @@ public static class StructureBridge
     /// </summary>
     static N.Vector3 MassPoint(Structure s, Int3 p, Block b)
     {
-        BlockType t = s.TypeOf(b);
+        BlockType t = s.LookOf(b);
         N.Vector3 centre = BlockCenter(s, p, b);
         if (t.IsArmor || (s.IsSolid(b) && t.Collide != Collide.Parts) || t.Parts == null || t.Parts.Count == 0) return centre;
         float volume = 0f;
@@ -114,7 +114,7 @@ public static class StructureBridge
                 if (b.IsEmpty) continue;
                 var local = new Int3(i & Chunk.Mask, (i >> Chunk.Bits) & Chunk.Mask, i >> (2 * Chunk.Bits));
                 Int3 p = origin + local;
-                BlockType t = s.TypeOf(b);
+                BlockType t = s.LookOf(b);
                 Mat3 rot = Orientations.Matrix(b.Rot);
                 if (!s.IsSolid(b))
                 {
@@ -229,7 +229,7 @@ public static class StructureBridge
         foreach (var (p, b) in s.Blocks())
         {
             N.Vector3 centre = CellCenter(s, p);
-            BlockType t = s.TypeOf(b);
+            BlockType t = s.LookOf(b);
             if (s.IsSolid(b) && t.Collide != Collide.Parts)
             {
                 yield return (centre - new N.Vector3(cell * 0.5f), centre + new N.Vector3(cell * 0.5f));

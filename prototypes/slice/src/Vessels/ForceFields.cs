@@ -352,7 +352,7 @@ public partial class ForceFields : Node3D
     /// <summary>An open door's sheet: exactly the shut leaf's span, so it meets the door's frame and sill on every side.</summary>
     public static Transform3D DoorSheet(Structure s, Int3 anchor, in Block b, out Vector2 size)
     {
-        BlockType t = s.TypeOf(b);
+        BlockType t = s.LookOf(b);
         Part leaf = System.Linq.Enumerable.First(t.Parts, p => p.ClosedOnly && p.Style == PartStyle.Body);
         N.Vector3 n = t.Size.ToVector3(), lo = leaf.Min * n, hi = leaf.Max * n, mid = (lo + hi) * 0.5f;
         float cell = s.Grid.CellSize;

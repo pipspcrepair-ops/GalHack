@@ -663,7 +663,7 @@ public partial class BuildTest : Node
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated blob\n", "unknown shape", "an unknown shape"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated paint=nope\n", "unknown paint", "an unknown paint"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated rot=+y+y\n", "bad rot", "an impossible rotation"),
-            (head + "block 0 0 0 core\nblock 1 0 0 thruster-t1 slope\n", "takes no shape", "a shape on a component"),
+            (head + "block 0 0 0 core\nblock 1 0 0 thruster-t1 slope\n", "has no style", "a shape (or a style it hasn't) on a component"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated\nblock 5 5 5 iron-plated\n", "not attached", "a detached block marked as attached"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated half\nblock 1 1 0 iron-plated\n", "not attached", "a block touching only a half block's open top"),
             ("schema galhack.blueprint\nversion 9\ngrid 1m\nblock 0 0 0 core\n", "version", "an unknown version"),

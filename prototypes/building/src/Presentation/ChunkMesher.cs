@@ -510,7 +510,7 @@ public static class ChunkMesher
                     Block b = _pad[c];
                     // A block spanning several cells is drawn whole from its anchor; its fillers draw nothing.
                     if (b.IsEmpty || _cube[c] || b.IsFiller) continue;
-                    BlockType t = cat.Types[b.Type];
+                    BlockType t = cat.Look(b);
                     if (t.IsArmor != armour) continue;
                     Vector3 centre = MeshBuffers.ToGodot((origin + new Int3(x, y, z)).ToVector3());
                     if (armour)
@@ -727,7 +727,7 @@ public static class ChunkMesher
                     if (rel.X >= 0 && rel.Y >= 0 && rel.Z >= 0 && rel.X < S && rel.Y < S && rel.Z < S) continue; // drawn here
                     if (!(seen ??= new HashSet<Int3>()).Add(anchor)) continue;
                     if (b.IsFiller && !s.TryGet(anchor, out b)) continue;
-                    BlockType t = cat.Types[b.Type];
+                    BlockType t = cat.Look(b);
                     Vector3 centre = MeshBuffers.ToGodot(anchor.ToVector3());
                     Basis basis = Bases[b.Rot];
                     Block a = b;
@@ -975,7 +975,7 @@ public static class ChunkMesher
                     int c = Pad(x, y, z);
                     Block b = _pad[c];
                     if (b.IsEmpty) continue;
-                    BlockType t = cat.Types[b.Type];
+                    BlockType t = cat.Look(b);
                     // A solid block spanning several cells fills each of them, fillers too, so its
                     // cells merge into boxes in whichever chunk holds them.
                     if (_cube[c] || (t.IsDoor ? !b.Open : !t.IsArmor && t.Collide == Collide.Cell))

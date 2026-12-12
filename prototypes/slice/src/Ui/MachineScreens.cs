@@ -150,7 +150,7 @@ public partial class MachineScreens : Node3D
     public static (Transform3D Glass, Vector2 Size)? ScreenOn(Structure s, Int3 cell)
     {
         Block b = s.Get(cell);
-        BlockType t = s.TypeOf(b);
+        BlockType t = s.LookOf(b);
         if (t.Front is not Dir d || DeviceDetail.DisplayOn(t) is not var (u0, v0, u1, v1)) return null;
         float um = (u0 + u1) / 2f, vm = (v0 + v1) / 2f;
         N.Vector3 At(float u, float v) => s.PointOf(cell, b, DeviceDetail.OnFace(d, u, v, 0.5f)) * s.Grid.CellSize;

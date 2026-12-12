@@ -81,7 +81,7 @@
     // recharge and fold crystal), purple like every shield. T1 is Empyrion's small shield generator read in
     // 1 m cells. A drum standing on a plinth, two lit coil rings round it.
     {
-      "id": "shield-t1", "name": "Shield T1", "function": "shield", "hp": 500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 3.26, "color": "3c096c", "glow": "b14aed", "attach": "all", "airtight": "all", "covers": ["-y"], "collide": "parts", "size": [2, 1, 2], "power": -0.0036, "was": ["shield-generator"],
+      "id": "shield-t1", "name": "Shield T1", "function": "shield", "hp": 500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 3.26, "color": "3c096c", "glow": "b14aed", "attach": "all", "airtight": ["-y"], "covers": ["-y"], "collide": "parts", "size": [2, 1, 2], "power": -0.0036, "was": ["shield-generator"],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, -0.3, 0.5], "style": "body"},
         {"cylinder": "y", "segments": 16, "box": [-0.45, -0.3, -0.45, 0.45, 0.5, 0.45], "style": "dark"},
@@ -90,7 +90,7 @@
       ]
     },
     {
-      "id": "shield-t2", "name": "Shield T2", "function": "shield", "hp": 2250, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 13.2, "color": "3c096c", "glow": "b14aed", "attach": "all", "airtight": "all", "covers": ["-y"], "collide": "parts", "size": [3, 2, 3], "power": -0.01458,
+      "id": "shield-t2", "name": "Shield T2", "function": "shield", "hp": 2250, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 13.2, "color": "3c096c", "glow": "b14aed", "attach": "all", "airtight": ["-y"], "covers": ["-y"], "collide": "parts", "size": [3, 2, 3], "power": -0.01458,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, -0.3, 0.5], "style": "body"},
         {"cylinder": "y", "segments": 16, "box": [-0.45, -0.3, -0.45, 0.45, 0.5, 0.45], "style": "dark"},
@@ -99,7 +99,7 @@
       ]
     },
     {
-      "id": "shield-t3", "name": "Shield T3", "function": "shield", "hp": 6000, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 31.69, "color": "3c096c", "glow": "b14aed", "attach": "all", "airtight": "all", "covers": ["-y"], "collide": "parts", "size": [4, 3, 4], "power": -0.035,
+      "id": "shield-t3", "name": "Shield T3", "function": "shield", "hp": 6000, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 31.69, "color": "3c096c", "glow": "b14aed", "attach": "all", "airtight": ["-y"], "covers": ["-y"], "collide": "parts", "size": [4, 3, 4], "power": -0.035,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, -0.3, 0.5], "style": "body"},
         {"cylinder": "y", "segments": 16, "box": [-0.45, -0.3, -0.45, 0.45, 0.5, 0.45], "style": "dark"},
@@ -194,8 +194,7 @@
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.2, -0.16, -0.5, 0.44, 0.4, -0.495], "style": "dark", "bay": true},
-        {"box": [-0.36, -0.38, -0.5, 0.36, -0.26, -0.495], "style": "glow"},
-        {"box": [0.495, -0.3, -0.3, 0.5, 0.3, 0.3], "style": "dark"}
+        {"box": [-0.36, -0.38, -0.5, 0.36, -0.26, -0.495], "style": "glow"}
       ]
     },
     {
@@ -226,7 +225,7 @@
       ]
     },
     {
-      "id": "gatling", "outside": ["-z"], "name": "Gatling gun", "function": "weapon", "hp": 158, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.178, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts", "power": -0.025,
+      "id": "gatling", "outside": ["-z"], "name": "Gatling gun", "function": "weapon", "hp": 158, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.178, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+z"], "airtight": "none", "covers": ["+z"], "collide": "parts", "power": -0.025,
       "parts": [
         {"box": [-0.3, -0.3, -0.1, 0.3, 0.3, 0.5], "style": "body"},
         {"cylinder": "z", "segments": 12, "box": [-0.2, -0.2, -0.5, 0.2, 0.2, -0.1], "style": "dark"},
@@ -234,7 +233,7 @@
       ]
     },
     {
-      "id": "rocketpod", "outside": ["-z"], "name": "Rocket pod", "function": "weapon", "hp": 190, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.1, "energy": 0.15}, "mass": 0.223, "color": "4d5563", "accent": "e85d04", "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts", "power": -0.0125,
+      "id": "rocketpod", "outside": ["-z"], "name": "Rocket pod", "function": "weapon", "hp": 190, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.1, "energy": 0.15}, "mass": 0.223, "color": "4d5563", "accent": "e85d04", "attach": ["+z"], "airtight": "none", "covers": ["+z"], "collide": "parts", "power": -0.0125,
       "parts": [
         {"box": [-0.42, -0.36, -0.45, 0.42, 0.36, 0.5], "style": "body"},
         {"box": [-0.32, 0.06, -0.455, -0.06, 0.28, -0.45], "style": "dark"},

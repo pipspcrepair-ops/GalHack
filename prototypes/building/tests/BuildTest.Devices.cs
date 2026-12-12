@@ -10,31 +10,30 @@ using N = System.Numerics;
 namespace BlockBuilding;
 
 /// <summary>
-/// Every device's data against the owner's rules (12 Dec): what each block of it seals, stated for every component with no
-/// default and by the owner's classes; nothing drawn outside its box; no two of its surfaces laid on one another; no
-/// face that seals with a hollow cut into it; displays and bays on the front only; no detail piece floating. Then a
-/// thruster's seal: its body blocks seal, its nozzle blocks don't.
+/// Every device's data against the owner's rules (12 Dec), in each of its styles: what each block of it seals, stated with no
+/// default, and only where its shape is solid across the whole face with no hollow in it; nothing drawn outside its box; no two
+/// of its surfaces laid on one another; displays and bays on the front only; no detail piece floating. Then a thruster's seal:
+/// its body blocks seal, its nozzle blocks don't; and styles: picked per placement, saved in blueprints, A when none is named.
 /// </summary>
 public partial class BuildTest
 {
-    /// <summary>The owner's seal classes by function: all round, the mounting face only (its attach face), or nothing. A thruster seals by block.</summary>
-    static readonly string[] SealAll = { "core", "generator", "container", "warp-drive", "fold-drive", "life-support", "constructor", "deconstructor", "factory", "gyro", "shield", "door" },
-        SealMount = { "hover", "gear", "turret", "weapon" },
-        SealNone = { "chair", "light", "ladder", "scanner", "solar", "spotlight", "forecast", "field-emitter" };
-
     void DeviceTests()
     {
-        Run("Device data: seals", TestDeviceSeals);
-        Run("Device data: inside the box, nothing laid on anything, no hollow face sealing", () => TestDeviceForms(Devices));
-        Run("Core and machines (with the vessel and items parts): inside the box, nothing laid on anything, no hollow face sealing",
-            () => TestDeviceForms(AllDevices.Where(t => t.IsCore || t.Function is "constructor" or "deconstructor" or "factory")));
+        Run("Device data: every face that seals is solid across the whole face, with no hollow (every style)", TestDeviceSeals);
+        Run("Device data: inside the box, nothing laid on anything", () => TestDeviceForms(Looks(Devices)));
+        Run("Core and machines (with the vessel and items parts): inside the box, nothing laid on anything",
+            () => TestDeviceForms(Looks(AllDevices.Where(t => t.IsCore || t.Function is "constructor" or "deconstructor" or "factory"))));
         Run("Displays and bays on the front only", TestDisplayFaces);
         Run("Nothing floats: every detail piece touches its block", TestDetailTouches);
         Run("Blocks flush on every face of a core and a fabricator: no gap, nothing through", TestFlush);
         Run("Thruster: body blocks seal, nozzle blocks don't", TestThrusterSeal);
+        Run("Styles: picked per placement, sealed by their own shape, saved in a blueprint, A when none is named", TestStyles);
     }
 
     IEnumerable<BlockType> Devices => _cat.Types.Skip(1).Where(t => !t.IsArmor);
+
+    /// <summary>Each type in each of its styles (A, the type itself, first).</summary>
+    static IEnumerable<BlockType> Looks(IEnumerable<BlockType> types) => types.SelectMany(t => t.Styles ?? new[] { t });
 
     static Catalogue _all;
 
@@ -65,7 +64,7 @@ public partial class BuildTest
         var noFront = new List<string>();
         var wrong = new List<string>();
         int shown = 0, bays = 0;
-        foreach (BlockType t in AllDevices)
+        foreach (BlockType t in Looks(AllDevices))
         {
             var displays = t.Parts.Concat(t.Detail).Where(IsDisplay).ToList();
             if (displays.Count > 0 && (t.Front is not Dir front || BlockType.Has(t.PlainFaces, front)))
@@ -93,7 +92,7 @@ public partial class BuildTest
     {
         var floating = new List<string>();
         int pieces = 0;
-        foreach (BlockType t in AllDevices)
+        foreach (BlockType t in Looks(AllDevices))
         {
             var held = new bool[t.Detail.Count];
             for (bool more = true; more;)
@@ -105,7 +104,7 @@ public partial class BuildTest
             }
             pieces += t.Detail.Count;
             var loose = Enumerable.Range(0, t.Detail.Count).Where(k => !held[k]).ToList();
-            if (loose.Count > 0) floating.Add($"{t.Id}: {string.Join(" ", loose.Select(k => $"detail{k} {t.Detail[k].Min:F2}..{t.Detail[k].Max:F2}"))}");
+            if (loose.Count > 0) floating.Add($"{Named(t)}: {string.Join(" ", loose.Select(k => $"detail{k} {t.Detail[k].Min:F2}..{t.Detail[k].Max:F2}"))}");
         }
         Check(floating.Count == 0 && pieces > 0, $"every one of {pieces} detail pieces touches its block ({string.Join("; ", floating)})");
     }
@@ -170,25 +169,141 @@ public partial class BuildTest
         return b.Polygons.All(pb => pb.Points.All(v => N.Vector3.Dot(n, v - pa.Points[0]) > 1e-3f));
     });
 
-    void TestDeviceSeals()
+    /// <summary>
+    /// The style mechanism on a catalogue given one test style (the generators' B, an open frame that seals nothing): A is the type
+    /// itself; a block made in B keeps the type's id and stats but takes B's parts and seal (the face tables too); a blueprint
+    /// saves B after the id and loads it back; a block line naming no style is A; a style the type hasn't is refused.
+    /// </summary>
+    static void TestStyles()
     {
-        var unstated = Devices.Where(t => !t.SealStated).Select(t => t.Id).ToList();
-        Check(unstated.Count == 0, $"every component states what it seals ({string.Join(", ", unstated)})");
-        var wrong = new List<string>();
-        foreach (BlockType t in Devices)
-        {
-            bool ok = t.Function == "thruster"
-                ? t.AirtightCells != null && Thruster(t) is var (body, _) && Enumerable.Range(0, t.Cells).All(i =>
-                    t.AirtightCells[i] == (i / (t.Size.X * t.Size.Y) < body ? 0x3f : 0))
-                : SealAll.Contains(t.Function) ? t.AirtightFaces == 0x3f
-                : SealMount.Contains(t.Function) ? t.AirtightFaces == t.AttachFaces && BitCount(t.AttachFaces) == 1
-                : SealNone.Contains(t.Function) && t.AirtightFaces == 0;
-            if (!ok) wrong.Add($"{t.Id} ({t.Function})");
-        }
-        Check(wrong.Count == 0, $"every component seals by the owner's class: all round, its mounting face, nothing, or a thruster by block ({string.Join(", ", wrong)})");
+        const string Row = "{\"schema\": \"galhack.styles\", \"version\": 1, \"styles\": {\"generator\": [{\"id\": \"b\", \"name\": \"Frame\", \"airtight\": \"none\", \"collide\": \"parts\","
+            + " \"parts\": [{\"box\": [-0.5, -0.5, -0.5, -0.4, 0.5, 0.5]}, {\"box\": [0.4, -0.5, -0.5, 0.5, 0.5, 0.5]}]}]}}";
+        Catalogue cat = Catalogue.Load(name => name == Catalogue.StylesFile ? Row : GameData.ReadText($"{GameData.DataDir}/{name}"));
+        BlockType gen = cat.Type("generator-t1");
+        Check(gen.StyleCount == 2 && gen.Styles[0] == gen && gen.StyleId == "a", $"{gen.Id} has A (itself) and B ({gen.StyleCount} styles)");
+        BlockType b = gen.Styles[1];
+        Check(b.Id == gen.Id && b.Index == gen.Index && b.Mass == gen.Mass && b.Size == gen.Size && b.Parts.Count == 2 && b.Detail.Count == 0,
+            "B keeps the type's id, index, stats and size and takes its own parts, no detail rule");
+        Check(Catalogue.TryGetStyle(gen, "b", out int one) && one == 1 && !Catalogue.TryGetStyle(gen, "c", out _), "a type knows its styles by id");
+
+        var s = new Structure(cat);
+        PlaceError[] placed = { Building.Place(s, new Int3(1, 0, 0), Building.Make(s, cat.CoreType), Claim.None),
+            Building.Place(s, new Int3(0, 0, 0), Building.Make(s, gen), Claim.None), Building.Place(s, new Int3(2, 0, 0), Building.Make(s, gen, style: 1), Claim.None) };
+        Block a = s.Get(new Int3(0, 0, 0)), made = s.Get(new Int3(2, 0, 0));
+        Check(placed.All(e => e == PlaceError.None) && s.TypeOf(made) == gen && s.LookOf(made) == b && s.LookOf(a) == gen, $"a block in B is the type, drawn and sealed as B ({string.Join(", ", placed)})");
+        Check(cat.SealMask(a) != 0 && cat.SealMask(made) == 0, $"the face tables seal by the style's shape (A {cat.SealMask(a):x}, B {cat.SealMask(made):x})");
+        Check(Building.Make(s, gen, style: 9).Shape == 0, "a style the type hasn't makes A");
+
+        string text = Blueprint.Save(s);
+        Check(text.Contains($" {gen.Id} b") && !text.Contains($" {gen.Id} a"), "a blueprint names B after the id and nothing for A");
+        Structure back = Blueprint.Load(text, cat, out List<string> errors);
+        Check(errors.Count == 0 && back.LookOf(back.Get(new Int3(2, 0, 0))) == b && back.LookOf(back.Get(new Int3(0, 0, 0))) == gen,
+            $"the blueprint loads B back and A where it names none ({string.Join("; ", errors)})");
+        Blueprint.Load(text.Replace($" {gen.Id} b", $" {gen.Id} c"), cat, out List<string> wrong);
+        Check(wrong.Count > 0, $"a style the type hasn't is refused ({string.Join("; ", wrong)})");
+        Blueprint.Load(text, GameData.Catalogue, out List<string> plain);
+        Check(plain.Count > 0, "a catalogue without the style refuses it rather than guessing");
     }
 
-    static int BitCount(int m) => System.Numerics.BitOperations.PopCount((uint)m);
+    /// <summary>A look's name in a report: its id, and its style past A.</summary>
+    static string Named(BlockType t) => t.Styles == null || t.Styles[0] == t ? t.Id : $"{t.Id}/{t.StyleId}";
+
+    /// <summary>
+    /// The owner's rule (12 Dec: "why would any of these seal it's mount face? It looks like the base doesn't cover the whole face"):
+    /// every component, in every style, states what it seals, and a face it says seals is solid across the whole of it (over each
+    /// of its cells that seals it, its solid parts as it stands closed cover every point, seen along the face's normal) with no
+    /// hollow cut into it. The data can't claim a seal its shape doesn't make.
+    /// </summary>
+    void TestDeviceSeals()
+    {
+        var looks = Looks(AllDevices).ToList();
+        var unstated = looks.Where(t => !t.SealStated).Select(Named).ToList();
+        Check(unstated.Count == 0, $"every component, in every style, states what it seals ({string.Join(", ", unstated)})");
+        var open = new List<string>();
+        var hollow = new List<string>();
+        int faces = 0;
+        foreach (BlockType t in looks)
+        {
+            var (drawn, _) = AsDrawn(t);
+            foreach (Dir d in Dirs.All)
+            {
+                if (t.SealOn(d) == Coverage.None) continue;
+                faces++;
+                if (Uncovered(t, d, out string at) is int n && n > 0) open.Add($"{Named(t)} {Dirs.Names[(int)d]} ({n} cm2 open, first at {at})");
+                if (HollowIn(t, drawn, d, out string h) is int m && m > 0) hollow.Add($"{Named(t)} {Dirs.Names[(int)d]} ({m} cm2, first at {h})");
+            }
+        }
+        Check(faces > 0 && open.Count == 0, $"every one of {faces} sealing faces is solid across the whole face ({string.Join("; ", open)})");
+        Check(hollow.Count == 0, $"no face that seals has a hollow cut into it ({string.Join("; ", hollow)})");
+    }
+
+    /// <summary>Does the cell of face <paramref name="d"/> under raster point (i, j) of R (its middle) seal it (each cell of a block sealed by layer its own)?</summary>
+    static bool SealsAt(BlockType t, Dir d, int i, int j, int r)
+    {
+        if (t.AirtightCells == null) return BlockType.Has(t.AirtightFaces, d);
+        int axis = (int)d / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
+        var cell = new int[3];
+        cell[axis] = d.Sign() > 0 ? Get(t.Size, axis) - 1 : 0;
+        cell[u] = (2 * i + 1) * Get(t.Size, u) / (2 * r);
+        cell[v] = (2 * j + 1) * Get(t.Size, v) / (2 * r);
+        return (t.AirtightCells[Footprint.CellIndex(t, new Int3(cell[0], cell[1], cell[2]))] & (1 << (int)d)) != 0;
+    }
+
+    /// <summary>
+    /// How much of face <paramref name="d"/>, over the cells that seal it, no solid part covers (cm² in box units, a 1 cm raster): a
+    /// point is covered when a part that stands closed, seen along the face's normal, lies over it anywhere through the block.
+    /// </summary>
+    static int Uncovered(BlockType t, Dir d, out string first)
+    {
+        first = null;
+        int axis = (int)d / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
+        const int R = 100;
+        // Each solid part seen along the normal: a convex part's outline is the hull of its corners.
+        var outlines = t.Parts.Where(p => p.Shows(default)).Select(p => Hull2(p.Polygons.SelectMany(q => q.Points).Select(x => new N.Vector2(Geometry.Get(x, u), Geometry.Get(x, v))))).ToList();
+        int open = 0;
+        for (int i = 0; i < R; i++)
+            for (int j = 0; j < R; j++)
+            {
+                if (!SealsAt(t, d, i, j, R)) continue;
+                var at = new N.Vector2((i + 0.5f) / R - 0.5f, (j + 0.5f) / R - 0.5f);
+                if (outlines.Any(o => InHull(o, at))) continue;
+                first ??= $"{at.X:F3}, {at.Y:F3}";
+                open++;
+            }
+        return open;
+    }
+
+    /// <summary>A 2D convex hull, counter-clockwise (monotone chain).</summary>
+    static N.Vector2[] Hull2(IEnumerable<N.Vector2> points)
+    {
+        var p = points.Distinct().OrderBy(q => q.X).ThenBy(q => q.Y).ToList();
+        if (p.Count < 3) return p.ToArray();
+        static float Cross(N.Vector2 o, N.Vector2 a, N.Vector2 b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+        var hull = new List<N.Vector2>();
+        foreach (var pass in new[] { p, Enumerable.Reverse(p).ToList() })
+        {
+            int start = hull.Count;
+            foreach (N.Vector2 q in pass)
+            {
+                while (hull.Count >= start + 2 && Cross(hull[^2], hull[^1], q) <= 1e-7f) hull.RemoveAt(hull.Count - 1);
+                hull.Add(q);
+            }
+            hull.RemoveAt(hull.Count - 1);
+        }
+        return hull.ToArray();
+    }
+
+    /// <summary>Is a point inside (or on) a counter-clockwise convex outline, to a hair?</summary>
+    static bool InHull(N.Vector2[] hull, N.Vector2 at)
+    {
+        if (hull.Length < 3) return false;
+        for (int k = 0; k < hull.Length; k++)
+        {
+            N.Vector2 a = hull[k], b = hull[(k + 1) % hull.Length];
+            if ((b.X - a.X) * (at.Y - a.Y) - (b.Y - a.Y) * (at.X - a.X) < -1e-6f) return false;
+        }
+        return true;
+    }
 
     /// <summary>A thruster's body and nozzle layers along its exhaust axis (z), by tier from its length: 1 of 2, 1 of 3, 2 of 5, 2 of 7, 3 of 9.</summary>
     static (int Body, int Nozzle) Thruster(BlockType t)
@@ -211,7 +326,6 @@ public partial class BuildTest
     {
         var past = new List<string>();
         var laid = new List<string>();
-        var hollow = new List<string>();
         const float Box = 0.5f + 1e-4f;
         foreach (BlockType t in types)
         {
@@ -219,7 +333,7 @@ public partial class BuildTest
             // Nothing outside the box: data parts and detail pieces alike.
             var outside = Enumerable.Range(0, parts.Length).Where(k => parts[k].Polygons.Any(poly => poly.Points.Any(v => Math.Abs(v.X) > Box || Math.Abs(v.Y) > Box || Math.Abs(v.Z) > Box))).ToList();
             if (outside.Count > 0)
-                past.Add($"{t.Id}: {outside.Count(k => k < t.Parts.Count)} parts, {outside.Count(k => k >= t.Parts.Count)} of {t.Detail.Count} detail pieces");
+                past.Add($"{Named(t)}: {outside.Count(k => k < t.Parts.Count)} parts, {outside.Count(k => k >= t.Parts.Count)} of {t.Detail.Count} detail pieces");
 
             // Nothing laid on anything: no two drawn surfaces in one plane facing one way, in metres as built.
             var faces = new List<GalHack.Geometry.Coplanar.Face>();
@@ -235,15 +349,10 @@ public partial class BuildTest
                         }
             var pairs = GalHack.Geometry.Coplanar.Find(faces, group: group);
             if (pairs.Count > 0)
-                laid.Add($"{t.Id}: {string.Join(" ", pairs.Select(p => (faces[p.P].Source, faces[p.Q].Source)).Distinct().Take(6).Select(p => $"{Name(t, p.Item1)}/{Name(t, p.Item2)}"))}");
-
-            // No hollow in a face that seals: over the cells that seal it, nothing uncovered on the face is shut in by what covers it.
-            foreach (Dir d in Dirs.All)
-                if (HollowIn(t, drawn, d, out string at) is int n && n > 0) hollow.Add($"{t.Id} {Dirs.Names[(int)d]} ({n} cm2, first at {at})");
+                laid.Add($"{Named(t)}: {string.Join(" ", pairs.Select(p => (faces[p.P].Source, faces[p.Q].Source)).Distinct().Take(6).Select(p => $"{Name(t, p.Item1)}/{Name(t, p.Item2)}"))}");
         }
         Check(past.Count == 0, $"nothing a device draws stands outside its box ({string.Join("; ", past)})");
         Check(laid.Count == 0, $"no two surfaces of a device lie in one plane facing one way ({string.Join("; ", laid)})");
-        Check(hollow.Count == 0, $"no face that seals has a hollow cut into it ({string.Join("; ", hollow)})");
     }
 
     static string Name(BlockType t, int k) => k < t.Parts.Count ? $"part{k}" : $"detail{k - t.Parts.Count}";
@@ -253,20 +362,12 @@ public partial class BuildTest
     /// by what is drawn on the face so no edge of the face reaches it. A face only partly covered (a mount smaller than its cell, a
     /// doorway's frame) is no hollow; a pocket cut into a covered face is.
     /// </summary>
-    int HollowIn(BlockType t, Polygon[][] drawn, Dir d, out string first)
+    static int HollowIn(BlockType t, Polygon[][] drawn, Dir d, out string first)
     {
         first = null;
         int axis = (int)d / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
         const int R = 100;
-        bool Seals(int i, int j)
-        {
-            if (t.AirtightCells == null) return BlockType.Has(t.AirtightFaces, d);
-            var cell = new int[3];
-            cell[axis] = d.Vec().X + d.Vec().Y + d.Vec().Z > 0 ? Get(t.Size, axis) - 1 : 0;
-            cell[u] = i * Get(t.Size, u) / R;
-            cell[v] = j * Get(t.Size, v) / R;
-            return (t.AirtightCells[Footprint.CellIndex(t, new Int3(cell[0], cell[1], cell[2]))] & (1 << (int)d)) != 0;
-        }
+        bool Seals(int i, int j) => SealsAt(t, d, i, j, R);
         // A display's window closes the face as its pane does (never drawn, it is no gap).
         var on = drawn.Where((_, k) => k < t.Parts.Count + t.Detail.Count && (k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count]).Shows(default))
             .SelectMany(p => p).Concat(t.Detail.Where(p => p.Window).SelectMany(p => p.Polygons)).Where(p => p.Boundary == d).ToList();

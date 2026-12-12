@@ -241,10 +241,11 @@ public partial class BuildTest
         }
         Check(good == _box2.Cells, $"each of the container's {_box2.Cells} cells has 5 outer faces and an inner one that joins, covers and seals nothing apart ({good})");
 
-        // An open door's cells pass air everywhere; a shut one seals all round.
+        // An open door's cells pass air everywhere; a shut one seals all round but its foot (its leaf doesn't cover the floor face).
         Structure t = MultiDeck();
         Building.Place(t, anchor, Building.Make(t, _door2), Claim.None);
-        Check(Footprint.Cells(anchor, _door2, 0).All(c => _cat.SealMask(t.Get(c)) == 0x3f), "a shut 2x2x1 door is sealed in every cell");
+        Check(Footprint.Cells(anchor, _door2, 0).All(c => _cat.SealMask(t.Get(c)) == (Footprint.OuterMask(_door2, t.Get(c)) & _door2.AirtightFaces)) && !BlockType.Has(_door2.AirtightFaces, Dir.NegY),
+            "a shut 2x2x1 door seals every outer face of its cells but its foot");
         Building.Toggle(t, anchor + new Int3(1, 1, 0));
         Check(Footprint.Cells(anchor, _door2, 0).All(c => t.Get(c).Open && _cat.SealMask(t.Get(c)) == 0), "toggling it from a filler opens the whole door, every cell passing air");
     }

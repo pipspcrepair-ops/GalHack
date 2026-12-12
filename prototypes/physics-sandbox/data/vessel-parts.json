@@ -56,21 +56,21 @@
       ]
     },
     {
-      "id": "gear-standard", "name": "Landing gear", "function": "gear", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.37, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [1, 1, 2], "was": ["gear", "pad-t1"], "group": "gear", "power": -0.0005, "legLength": 1.4,
+      "id": "gear-standard", "name": "Landing gear", "function": "gear", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.37, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": "none", "covers": ["+y"], "size": [1, 1, 2], "was": ["gear", "pad-t1"], "group": "gear", "power": -0.0005, "legLength": 1.4,
       "parts": [
         {"box": [-0.4, -0.5, -0.4, 0.4, 0.5, 0.4], "style": "dark"},
         {"box": [-0.42, -0.2, -0.42, 0.42, -0.05, 0.42], "style": "accent"}
       ]
     },
     {
-      "id": "gear-heavy", "name": "Heavy landing gear", "function": "gear", "hp": 316, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.74, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [2, 1, 2], "was": ["pad-t2", "pad-t4"], "group": "gear", "power": -0.0005, "legLength": 1.4,
+      "id": "gear-heavy", "name": "Heavy landing gear", "function": "gear", "hp": 316, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.74, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": "none", "covers": ["+y"], "size": [2, 1, 2], "was": ["pad-t2", "pad-t4"], "group": "gear", "power": -0.0005, "legLength": 1.4,
       "parts": [
         {"box": [-0.4, -0.5, -0.4, 0.4, 0.5, 0.4], "style": "dark"},
         {"box": [-0.42, -0.2, -0.42, 0.42, -0.05, 0.42], "style": "accent"}
       ]
     },
     {
-      "id": "gear-long", "name": "Long landing gear", "function": "gear", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.48, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [2, 1, 4], "was": ["pad-t3"], "group": "gear", "power": -0.0005, "legLength": 4.0,
+      "id": "gear-long", "name": "Long landing gear", "function": "gear", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.48, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": "none", "covers": ["+y"], "size": [2, 1, 4], "was": ["pad-t3"], "group": "gear", "power": -0.0005, "legLength": 4.0,
       "parts": [
         {"box": [-0.4, -0.5, -0.4, 0.4, 0.5, 0.4], "style": "dark"},
         {"box": [-0.42, -0.2, -0.42, 0.42, -0.05, 0.42], "style": "accent"}

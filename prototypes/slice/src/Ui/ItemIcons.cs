@@ -83,7 +83,7 @@ public partial class ItemIcons : Node
 
     /// <summary>
     /// The icon of a model that is no item, once rendered: "piece:id" a deco piece, "shape:id" an armour shape
-    /// (in iron plate), "block:id" a block type (a door's size), each from its own mesh.
+    /// (in iron plate), "block:id" or "block:id/style" a block type in a style (a door's size), each from its own mesh.
     /// </summary>
     public Texture2D GetModel(string key)
     {
@@ -307,7 +307,7 @@ public partial class ItemIcons : Node
         {
             if (item.Id.StartsWith("piece:", StringComparison.Ordinal)) return PieceModel(item.Id[6..]);
             if (item.Id.StartsWith("shape:", StringComparison.Ordinal)) return BlockModel(_blocks.Type("iron-plated"), _blocks.Shape(item.Id[6..]));
-            if (item.Id.StartsWith("block:", StringComparison.Ordinal)) return BlockModel(_blocks.Type(item.Id[6..]), null);
+            if (item.Id.StartsWith("block:", StringComparison.Ordinal) && _blocks.TryGetStyled(item.Id[6..], out BlockType styled, out int style)) return BlockModel(styled, null, style);
             if (item.Id == "deco-block") return DecoBlockModel();
             if (item.IsBlock && _blocks != null && _blocks.TryGetType(item.BlockId, out BlockType type))
                 return BlockModel(type, type.IsArmor ? _blocks.TryGetShape("slope", out ShapeDef slope) ? slope : _blocks.Cube : null);
@@ -332,11 +332,11 @@ public partial class ItemIcons : Node
         }
     }
 
-    /// <summary>A block's own mesh: a type in a shape (armour), or a part.</summary>
-    Node3D BlockModel(BlockType type, ShapeDef shape)
+    /// <summary>A block's own mesh: a type in a shape (armour), or a component in a style.</summary>
+    Node3D BlockModel(BlockType type, ShapeDef shape, int style = 0)
     {
         var s = new Structure(_blocks);
-        Block b = Building.Make(s, type, shape, 0);
+        Block b = Building.Make(s, type, shape, 0, style);
         s.Set(Int3.Zero, b);
         var data = new ChunkMeshData();
         var root = new Node3D();

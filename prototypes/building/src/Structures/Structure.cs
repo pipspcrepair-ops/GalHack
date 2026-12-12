@@ -41,7 +41,7 @@ public struct Block
 {
     /// <summary>Index into <see cref="Catalogue.Types"/>; 0 means the cell is empty.</summary>
     public ushort Type;
-    /// <summary>Index into <see cref="Catalogue.Shapes"/>. Armour only; components have their own parts.</summary>
+    /// <summary>Armour: its index into <see cref="Catalogue.Shapes"/>. A component: its style (<see cref="BlockType.Styles"/>, 0 for A).</summary>
     public byte Shape;
     /// <summary>One of the 24 <see cref="Orientations"/>.</summary>
     public byte Rot;
@@ -376,6 +376,8 @@ public sealed class Structure
 
     public BlockType TypeOf(in Block b) => Catalogue.Types[b.Type];
     public ShapeDef ShapeOf(in Block b) => Catalogue.Shapes[b.Shape];
+    /// <summary>A block's look: its type in its style (<see cref="Catalogue.Look"/>).</summary>
+    public BlockType LookOf(in Block b) => Catalogue.Look(b);
     public BlockStats StatsOf(in Block b) => Catalogue.StatsFor(b);
 
     public float MaxHp(in Block b) => Catalogue.MaxHp(b);
@@ -397,7 +399,7 @@ public sealed class Structure
     /// <summary>True if a character cannot walk through the block's cell.</summary>
     public bool IsSolid(in Block b)
     {
-        BlockType t = TypeOf(b);
+        BlockType t = LookOf(b);
         if (t.IsArmor) return true;
         if (t.IsDoor) return !b.Open;
         return t.Collide != Collide.None;
@@ -412,7 +414,7 @@ public sealed class Structure
     {
         Int3 cell = Int3.Round(local);
         if (!TryGet(cell, out Block b) || !IsSolid(b)) return false;
-        BlockType t = TypeOf(b);
+        BlockType t = LookOf(b);
         if (t.IsArmor ? ShapeOf(b).IsCube : t.Collide != Collide.Parts) return true;
         const float Eps = 1e-3f;
         // In the block's own frame (unturned), from its anchor's centre.

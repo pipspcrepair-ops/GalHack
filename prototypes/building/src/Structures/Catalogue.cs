@@ -175,6 +175,20 @@ public sealed class BlockType
     /// <summary>The data says what its faces seal (a data check: every component must, with no default).</summary>
     public bool SealStated;
 
+    /// <summary>How much of a side seals (closed): all of it, some of its cells (a thruster's flank: its body, not its nozzle), or none.</summary>
+    public Coverage SealOn(Dir d)
+    {
+        if (AirtightCells == null) return Has(AirtightFaces, d) ? Coverage.Full : Coverage.None;
+        int cells = 0, sealing = 0;
+        foreach (Int3 c in Footprint.Cells(Int3.Zero, this, Orientations.Identity))
+            if (!Footprint.Contains(this, c + d.Vec()))
+            {
+                cells++;
+                if (Has(AirtightCells[Footprint.CellIndex(this, c)], d)) sealing++;
+            }
+        return sealing == 0 ? Coverage.None : sealing == cells ? Coverage.Full : Coverage.Partial;
+    }
+
     // A door's faces seal and hide what is behind them only while it is closed.
     public int AirtightFacesOpen, CoverFacesOpen;
     public Collide Collide = Collide.Cell;
@@ -190,7 +204,25 @@ public sealed class BlockType
     /// Its parts' and details' polygons as drawn, by which of them show (a bit each, parts first): where one lies on another
     /// it is cut into it (filled by the block mesher as it meets each set; lock it to use it).
     /// </summary>
-    public readonly Dictionary<ulong, Polygon[][]> Drawn = new();
+    public Dictionary<ulong, Polygon[][]> Drawn { get; private set; } = new();
+
+    /// <summary>
+    /// Its styles (owner, 12 Dec), picked per placement like armour's shapes and kept in the block's shape index: each its own
+    /// form (parts, detail) and seal, its stats, size and id this type's. The first, A, is the type itself as the data gives it;
+    /// styles.json adds the rest, by function. Null when its function lists none (its one look is A).
+    /// </summary>
+    public BlockType[] Styles;
+    /// <summary>This look's style: its id in a blueprint and its name on a tile ("a" and "A" for the type itself).</summary>
+    public string StyleId = "a", StyleName = "A";
+    public int StyleCount => Styles?.Length ?? 1;
+
+    /// <summary>A style of this type: the type with its own parts in place of the type's, and nothing else of its own yet.</summary>
+    internal BlockType Restyled(string id, string name, List<Part> parts)
+    {
+        var s = (BlockType)MemberwiseClone();
+        (s.StyleId, s.StyleName, s.Parts, s.Detail, s.Drawn) = (id, name, parts, new List<Part>(), new Dictionary<ulong, Polygon[][]>());
+        return s;
+    }
 
     public bool IsArmor => Kind == BlockKind.Armor;
     public bool IsCore => Function == "core";
@@ -229,7 +261,7 @@ public sealed class BlockType
 public sealed partial class Catalogue
 {
     public const string GridsFile = "grids.json", MaterialsFile = "materials.json",
-        ShapesFile = "shapes.json", ComponentsFile = "components.json";
+        ShapesFile = "shapes.json", ComponentsFile = "components.json", StylesFile = "styles.json";
 
     readonly List<ShapeDef> _shapes = new();
     readonly List<BlockType> _types = new() { null }; // type 0 is "empty"
@@ -244,6 +276,31 @@ public sealed partial class Catalogue
     public ShapeDef Cube => _shapes[0];
     public BlockType CoreType { get; private set; }
     public double CargoMassPerSu { get; private set; } = 0.001;
+
+    /// <summary>A placed block's look: its type in the style it was placed in (the type itself when it has no styles).</summary>
+    public BlockType Look(in Block b)
+    {
+        BlockType t = _types[b.Type];
+        return t.Styles is BlockType[] styles && b.Shape < styles.Length ? styles[b.Shape] : t;
+    }
+
+    /// <summary>A style of a type by its id: its index (0 for A, the type itself, which a type with no styles has alone).</summary>
+    public static bool TryGetStyle(BlockType t, string id, out int style)
+    {
+        style = Array.FindIndex(t.Styles ?? new[] { t }, s => s.StyleId == id);
+        return style >= 0;
+    }
+
+    /// <summary>A type and style from a key "id" or "id/style" (a tile's, an icon's): A when it names none. False for an unknown one.</summary>
+    public bool TryGetStyled(string key, out BlockType type, out int style)
+    {
+        string[] parts = key.Split('/', 2);
+        style = 0;
+        return TryGetType(parts[0], out type) && (parts.Length == 1 || TryGetStyle(type, parts[1], out style));
+    }
+
+    /// <summary>A type's key for one of its styles: its id, and "/style" past A.</summary>
+    public static string StyledKey(BlockType t, int style) => style == 0 ? t.Id : $"{t.Id}/{t.Styles[style].StyleId}";
 
     /// <summary>A variant family's types in data order, head first (just the type itself when it has no family).</summary>
     public IReadOnlyList<BlockType> VariantsOf(BlockType t) =>
@@ -282,6 +339,7 @@ public sealed partial class Catalogue
         c.LoadMaterials(Parse(readFile(MaterialsFile), "galhack.materials"));
         c.LoadComponents(Parse(readFile(ComponentsFile), "galhack.components"));
         foreach (string more in moreComponents) c.LoadComponents(Parse(more, "galhack.components"));
+        Dictionary<string, JsonElement[]> styles = LoadStyles(Parse(readFile(StylesFile), "galhack.styles"));
         foreach (BlockType t in c._types.Skip(1))
         {
             t.Base?.Platings.Add(t);
@@ -291,6 +349,8 @@ public sealed partial class Catalogue
             t.Head = c._types.Skip(1).First(v => v.Group == t.Group);
             t.Units = t.Cells;
         }
+        foreach (BlockType t in c._types.Skip(1))
+            if (!t.IsArmor && styles.TryGetValue(t.Function, out JsonElement[] rows)) c.Restyle(t, rows);
         foreach (var (old, now) in c._was)
             if (!c._typeById.TryAdd(old, c.Type(now))) throw new InvalidDataException($"'{old}' is listed as replaced but is a block id");
         foreach (var (old, shape) in c._wasShape)
@@ -332,7 +392,7 @@ public sealed partial class Catalogue
     public byte SealMask(in Block b)
     {
         byte seal = _seal[FaceIndex(b)];
-        BlockType t = _types[b.Type];
+        BlockType t = Look(b);
         if (!t.Multi) return seal;
         if (t.AirtightCells != null)
         {
@@ -357,10 +417,11 @@ public sealed partial class Catalogue
         for (int type = 1; type < _types.Count; type++)
         {
             BlockType t = _types[type];
-            for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : 1); shape++)
+            for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : t.StyleCount); shape++)
                 for (int rot = 0; rot < Orientations.Count; rot++)
                     for (int open = 0; open < 2; open++)
                     {
+                        BlockType look = t.Styles?[shape] ?? t; // a component's shape index is its style
                         var b = new Block { Type = (ushort)type, Shape = (byte)shape, Rot = (byte)rot, Flags = open == 1 ? BlockFlags.Open : BlockFlags.None };
                         int i = FaceIndex(b);
                         foreach (Dir world in Dirs.All)
@@ -373,11 +434,11 @@ public sealed partial class Catalogue
                             if (cover == Coverage.Full) _full[i] |= bit;
                             bool occludes = t.IsArmor
                                 ? !t.Transparent && cover == Coverage.Full
-                                : BlockType.Has(open == 1 ? t.CoverFacesOpen : t.CoverFaces, local) && PartsCover(t, local, open == 1);
+                                : BlockType.Has(open == 1 ? t.CoverFacesOpen : t.CoverFaces, local) && PartsCover(look, local, open == 1);
                             if (occludes) _occlude[i] |= bit;
                             bool seals = t.IsArmor
                                 ? t.Airtight && cover == Coverage.Full
-                                : BlockType.Has(open == 1 ? t.AirtightFacesOpen : t.AirtightFaces, local);
+                                : BlockType.Has(open == 1 ? look.AirtightFacesOpen : look.AirtightFaces, local);
                             if (seals) _seal[i] |= bit;
                         }
                     }
@@ -492,7 +553,7 @@ public sealed partial class Catalogue
             Seals(t, c);
             t.CoverFaces = Faces(c, "covers", 0);
             t.CoverFacesOpen = Faces(c, "coversOpen", t.CoverFaces);
-            t.Collide = Str(c, "collide", "cell") switch { "none" => Collide.None, "parts" => Collide.Parts, _ => Collide.Cell };
+            t.Collide = CollideOf(c, Collide.Cell);
             if (c.TryGetProperty("parts", out JsonElement parts))
                 foreach (JsonElement p in parts.EnumerateArray())
                     t.Parts.Add(LoadPart(p));
@@ -528,6 +589,31 @@ public sealed partial class Catalogue
         else t.AirtightFaces = Faces(c, "airtight", 0);
         t.AirtightFacesOpen = Faces(c, "airtightOpen", t.AirtightFaces);
         t.Airtight = t.AirtightFaces != 0;
+    }
+
+    /// <summary>styles.json: each function's styles past A, in tile order.</summary>
+    static Dictionary<string, JsonElement[]> LoadStyles(JsonElement root) =>
+        root.GetProperty("styles").EnumerateObject().ToDictionary(f => f.Name, f => f.Value.EnumerateArray().ToArray());
+
+    /// <summary>
+    /// A type's styles: A (itself), then each of its function's rows, its own parts (box units, so it fits every tier) and its
+    /// own seal ("airtight", required, as a component's), and optionally its own collide.
+    /// </summary>
+    void Restyle(BlockType t, JsonElement[] rows)
+    {
+        var looks = new List<BlockType> { t };
+        foreach (JsonElement r in rows)
+        {
+            string id = Str(r, "id");
+            if (looks.Any(l => l.StyleId == id)) throw new InvalidDataException($"{t.Function}: style '{id}' twice (or named a, which is the type itself)");
+            BlockType s = t.Restyled(id, Str(r, "name"), r.GetProperty("parts").EnumerateArray().Select(LoadPart).ToList());
+            Seals(s, r);
+            s.Collide = CollideOf(r, t.Collide);
+            looks.Add(s);
+        }
+        if (looks.Count > _shapes.Count) throw new InvalidDataException($"{t.Function}: more styles than the block's shape index holds");
+        BlockType[] all = looks.ToArray();
+        foreach (BlockType l in all) l.Styles = all;
     }
 
     static Part LoadPart(JsonElement p)
@@ -669,6 +755,9 @@ public sealed partial class Catalogue
         float[] f = e.EnumerateArray().Select(x => x.GetSingle()).ToArray();
         return (new Vector3(f[0], f[1], f[2]), new Vector3(f[3], f[4], f[5]));
     }
+
+    static Collide CollideOf(JsonElement e, Collide fallback) =>
+        e.TryGetProperty("collide", out JsonElement v) ? v.GetString() switch { "none" => Collide.None, "parts" => Collide.Parts, _ => Collide.Cell } : fallback;
 
     static int AxisIndex(string axis) => axis switch { "x" => 0, "y" => 1, "z" => 2, _ => throw new InvalidDataException($"bad axis '{axis}'") };
 

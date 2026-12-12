@@ -144,34 +144,56 @@ public sealed partial class BuildTool
     /// <summary>The shape armour goes down in, picked on the tile table (the cube to start).</summary>
     public ShapeDef Shape { get; private set; }
 
-    /// <summary>The size or style picked on the tile table for each variant group (a door's).</summary>
+    /// <summary>The size picked on the tile table for each variant group (a door's), and the style for each device function (A to start).</summary>
     readonly Dictionary<string, BlockType> _variants = new();
+    readonly Dictionary<string, int> _styles = new();
 
     /// <summary>The block type of an item in hand, or null.</summary>
     public BlockType TypeOf(string itemId) =>
         itemId != null && Items.TryGet(itemId, out ItemDef item) && item.IsBlock && _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
 
-    /// <summary>The tile table's pages for a block: armour's shape families, a variant group's sizes and styles; none for any other.</summary>
-    public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t) =>
-        t.IsArmor ? _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, "shape:" + s.Id)).ToList())).ToList()
-        : t.Group != null ? new[] { new Slice.Ui.TilePage(t.Group, _catalogue.VariantsOf(t).Select(v => new Slice.Ui.Tile(v.Id, v.Name, "block:" + v.Id)).ToList()) }
-        : Array.Empty<Slice.Ui.TilePage>();
+    /// <summary>
+    /// The tile table's pages for a block: armour's shape families; a device's family, its styles (A first) in each of its group's
+    /// sizes; none for a device with one look. Each tile carries what its shape or style seals.
+    /// </summary>
+    public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t)
+    {
+        if (t.IsArmor)
+            return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, "shape:" + s.Id, s.Faces)).ToList())).ToList();
+        IReadOnlyList<BlockType> sizes = _catalogue.VariantsOf(t);
+        var tiles = new List<Slice.Ui.Tile>();
+        for (int style = 0; style < sizes.Max(v => v.StyleCount); style++)
+            foreach (BlockType v in sizes.Where(v => style < v.StyleCount))
+            {
+                BlockType look = v.Styles?[style] ?? v;
+                string key = Catalogue.StyledKey(v, style);
+                tiles.Add(new Slice.Ui.Tile(key, t.Group == null ? look.StyleName : style == 0 ? v.Name : $"{v.Name} {look.StyleName}", "block:" + key, Dirs.All.Select(look.SealOn).ToArray()));
+            }
+        return tiles.Count > 1 ? new[] { new Slice.Ui.TilePage(t.Group ?? t.Function, tiles) } : Array.Empty<Slice.Ui.TilePage>();
+    }
 
-    /// <summary>Which pages a block's table remembers its page by: armour's, or its group's.</summary>
-    public static string TableOf(BlockType t) => t.IsArmor ? "armour" : t.Group;
+    /// <summary>Which pages a block's table remembers its page by: armour's, or its device family's.</summary>
+    public static string TableOf(BlockType t) => t.IsArmor ? "armour" : t.Group ?? t.Function;
 
-    /// <summary>The tile picked now for a block: its shape for armour, else its group's size or style.</summary>
-    public string Picked(BlockType t) => t.IsArmor ? Shape.Id : Variant(t).Id;
+    /// <summary>The tile picked now for a block: its shape for armour, else its group's size in its function's style.</summary>
+    public string Picked(BlockType t) => t.IsArmor ? Shape.Id : Catalogue.StyledKey(Variant(t), StyleOf(Variant(t)));
 
-    /// <summary>Picks a tile for a block: a shape for armour, a size or style for its group.</summary>
+    /// <summary>Picks a tile for a block: a shape for armour, a size and style for a device.</summary>
     public void Pick(BlockType t, string id)
     {
         if (t.IsArmor) Shape = _catalogue.Shape(id);
-        else if (t.Group != null) _variants[t.Group] = _catalogue.Type(id);
+        else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
+        {
+            if (t.Group != null) _variants[t.Group] = v;
+            _styles[t.Function] = style;
+        }
     }
 
-    /// <summary>The size or style picked for a type's group (a door's); any other type is itself.</summary>
+    /// <summary>The size picked for a type's group (a door's); any other type is itself.</summary>
     BlockType Variant(BlockType t) => t.Group != null && _variants.TryGetValue(t.Group, out BlockType v) ? v : t;
+
+    /// <summary>The style picked for a device's function, if this type has it (A otherwise).</summary>
+    int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out int style) && style < t.StyleCount ? style : 0;
     public void Rotate(int axis) => Rot = Orientations.Rotate(Rot, axis, 1);
 
     public void Hide()
@@ -317,7 +339,8 @@ public sealed partial class BuildTool
         string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();
         if (why != null) tinted = tinted.Select(t => (t.cell, t.block, GhostPreview.Invalid)).ToList();
-        Verdict = why ?? $"{item.Name}{(type.IsArmor ? $", {Shape.Name}" : type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "")} · {Available(TargetVessel, item, slotIndex)}";
+        string form = type.IsArmor ? $", {Shape.Name}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
+        Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
         if (type.Multi) _ghosts.ShowBlocked(TargetVessel.DrawTransform, s, copies.SelectMany(c => Building.Blocked(s, c.cell, c.block)).ToList());
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(1, 1, 1, 0.8f));
@@ -901,11 +924,7 @@ public sealed partial class BuildTool
 
     // ---- Helpers --------------------------------------------------------------------------------
 
-    Block Make(Structure s, BlockType type, int rot)
-    {
-        ShapeDef shape = type.IsArmor ? Shape : null;
-        return Building.Make(s, type, shape, rot);
-    }
+    Block Make(Structure s, BlockType type, int rot) => type.IsArmor ? Building.Make(s, type, Shape, rot) : Building.Make(s, type, rot: rot, style: StyleOf(type));
 
     List<(Int3 cell, Block block)> Copies(Structure s, Int3 cell, Block block)
     {

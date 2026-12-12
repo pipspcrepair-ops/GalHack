@@ -7,7 +7,7 @@ namespace GalHack.Structures.Presentation;
 /// <summary>
 /// The hologram of what a click would place: one ghost per mirror copy, coloured by whether it
 /// can go there, its front marked when it has one (where its display and bay go, to face into a room),
-/// plus an outline round the block under the crosshair. Ghosts glide to a new
+/// each face of it that seals framed, plus an outline round the block under the crosshair. Ghosts glide to a new
 /// cell in a few milliseconds and pop slightly, so the preview feels snappy without jumping.
 /// </summary>
 public partial class GhostPreview : Node3D
@@ -15,6 +15,8 @@ public partial class GhostPreview : Node3D
     public static readonly Color Valid = new(0.45f, 1f, 0.88f);
     public static readonly Color Invalid = new(1f, 0.28f, 0.22f);
     public static readonly Color Warning = new(1f, 0.74f, 0.22f);
+    /// <summary>The frame on each face of the held part that seals.</summary>
+    public static readonly Color Sealing = new(0.55f, 0.82f, 1f);
 
     const float Glide = 38f, PopScale = 0.1f;
 
@@ -23,11 +25,11 @@ public partial class GhostPreview : Node3D
     readonly Dictionary<string, ArrayMesh> _meshes = new();
     readonly Dictionary<Color, ShaderMaterial> _materials = new();
     MeshInstance3D _outline;
-    ShaderMaterial _outlineMaterial, _frontMaterial;
+    ShaderMaterial _outlineMaterial, _frontMaterial, _sealMaterial;
 
     sealed class Ghost
     {
-        public MeshInstance3D Node, Front;
+        public MeshInstance3D Node, Front, Seal;
         public Transform3D Target;
         public Int3 Cell;
         public string MeshKey;
@@ -39,6 +41,7 @@ public partial class GhostPreview : Node3D
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // moved every frame, not every tick
         _outlineMaterial = BlockMaterials.Ghost(Colors.White, fill: 0f);
         _frontMaterial = BlockMaterials.Ghost(Colors.White, fill: 0.45f);
+        _sealMaterial = BlockMaterials.Ghost(Sealing, fill: 0f);
         _outline = new MeshInstance3D { Name = "Outline", MaterialOverride = _outlineMaterial, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_outline);
     }
@@ -50,9 +53,11 @@ public partial class GhostPreview : Node3D
         {
             var node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
             var front = new MeshInstance3D { MaterialOverride = _frontMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            var seal = new MeshInstance3D { MaterialOverride = _sealMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             node.AddChild(front);
+            node.AddChild(seal);
             AddChild(node);
-            _ghosts.Add(new Ghost { Node = node, Front = front });
+            _ghosts.Add(new Ghost { Node = node, Front = front, Seal = seal });
         }
         float size = s.Grid.CellSize;
         for (int i = 0; i < _ghosts.Count; i++)
@@ -69,6 +74,7 @@ public partial class GhostPreview : Node3D
             {
                 g.Node.Mesh = MeshFor(s, block, key);
                 g.Front.Mesh = FrontFor(s, block, key);
+                g.Seal.Mesh = SealFor(s, block, key);
                 g.MeshKey = key;
                 g.Pop = 1f;
             }
@@ -188,6 +194,52 @@ public partial class GhostPreview : Node3D
         mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return _meshes["front:" + key] = mesh;
+    }
+
+    /// <summary>
+    /// A frame just off each cell face of the block that seals while closed (its look's seal, cell by cell: a thruster's body
+    /// framed, its nozzle not), the shader drawing a square's edges from its UVs; null when nothing of it seals.
+    /// </summary>
+    ArrayMesh SealFor(Structure s, Block block, string key)
+    {
+        if (_meshes.TryGetValue("seal:" + key, out ArrayMesh known)) return known;
+        BlockType t = s.LookOf(block);
+        float size = s.Grid.CellSize;
+        System.Numerics.Vector3 cells = t.Size.ToVector3();
+        var vertices = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var indices = new List<int>();
+        const float e = 0.47f, off = 0.012f;
+        foreach (Int3 c in Footprint.Cells(Int3.Zero, t, Orientations.Identity))
+            foreach (Dir d in Dirs.All)
+            {
+                int seals = t.AirtightCells?[Footprint.CellIndex(t, c)] ?? t.AirtightFaces;
+                if (Footprint.Contains(t, c + d.Vec()) || !BlockType.Has(seals, d)) continue;
+                // The cell's face in the block's -0.5..0.5 box, turned with the block and stood a little off it.
+                System.Numerics.Vector3 middle = (c.ToVector3() + System.Numerics.Vector3.One * 0.5f) / cells - System.Numerics.Vector3.One * 0.5f;
+                System.Numerics.Vector3 n = Orientations.ToWorld(block.Rot, d).Normal() * off;
+                Vector3 At(float u, float v)
+                {
+                    System.Numerics.Vector3 p = s.PointOf(Int3.Zero, block, middle + DeviceDetail.OnFace(d, u, v, 0.5f) / cells) * size + n;
+                    return new Vector3(p.X, p.Y, p.Z);
+                }
+                int first = vertices.Count;
+                vertices.AddRange(new[] { At(-e, -e), At(e, -e), At(e, e), At(-e, e) });
+                uvs.AddRange(new[] { new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 0) });
+                foreach (int i in new[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 }) indices.Add(first + i); // both ways round, as the front's
+            }
+        ArrayMesh mesh = null;
+        if (indices.Count > 0)
+        {
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+            arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+            mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        }
+        return _meshes["seal:" + key] = mesh;
     }
 
     ShaderMaterial MaterialFor(Color tint)
