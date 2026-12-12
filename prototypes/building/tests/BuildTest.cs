@@ -78,7 +78,7 @@ public partial class BuildTest : Node
     void TestDeviceDetail()
     {
         foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor && !t.IsLadder)) // ladders are no devices
-            Check(t.Detail.Count > 0, $"{t.Id} has detail from its rule ({t.Detail.Count} parts)");
+            Check(t.Detail.Count > 0 || t.Parts.Count > 1, $"{t.Id} has detail from its rule or a drawn look ({t.Detail.Count} detail, {t.Parts.Count} parts)");
 
         // A screen's symbol: pattern 7, the symbol in the stencil bits, and the accent's centre inside the polygon.
         BlockType chair = _cat.Type("command-chair");
@@ -110,7 +110,7 @@ public partial class BuildTest : Node
             foreach (Int3 side in new[] { c + Int3.UnitX, c - Int3.UnitX })
                 if (!lone.Has(side)) { lone.Set(side, Building.Make(lone, _steel)); flanks.Set(side, Building.Make(flanks, _steel)); }
         int flanked = Triangles(lone) - (Triangles(flanks) - 2 * flanks.Count); // less the steel's own, each with its face on the generator hidden
-        Check(flanked < alone - 100, $"a generator's fins go when steel covers its flanks ({alone} triangles alone, {flanked} flanked)");
+        Check(flanked < alone - 40, $"a generator's flank detail goes when steel covers its flanks ({alone} triangles alone, {flanked} flanked)");
 
         foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor))
         {

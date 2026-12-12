@@ -205,6 +205,15 @@ void vertex() {
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
     v_dark = CUSTOM0.r;
+    // A device's moving piece (the mesher's Move1, Move2): turned about its pivot, or slid to and fro; its pattern stays on it.
+    if (CUSTOM1.w > 0.0) {
+        float a = CUSTOM1.w * TIME + CUSTOM2.w, c = cos(a), s = sin(a);
+        vec3 k = CUSTOM2.xyz, p = VERTEX - CUSTOM1.xyz;
+        VERTEX = CUSTOM1.xyz + p * c + cross(k, p) * s + k * dot(k, p) * (1.0 - c);
+        NORMAL = NORMAL * c + cross(k, NORMAL) * s + k * dot(k, NORMAL) * (1.0 - c);
+    } else if (CUSTOM1.w < 0.0) {
+        VERTEX += CUSTOM2.xyz * sin(-CUSTOM1.w * TIME + CUSTOM2.w);
+    }
     v_wall = 1.0 - abs(NORMAL.y);
     // The face's across and up as the mesher lays out its UV (up is +Y on walls, -Z on floors and roofs), in view space for the normal.
     vec3 up = abs(NORMAL.y) > 0.7 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);

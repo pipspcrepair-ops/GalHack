@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace GalHack.Structures;
 
@@ -69,6 +70,12 @@ public sealed class Part
     /// face), so the display's pane behind it, or a world screen in it, shows. It closes the face as the pane does: a window seals.
     /// </summary>
     public bool Window;
+
+    /// <summary>How it moves as the device works (a rotor turning, an arm working, a glow pulsing), or null: still. Seals and collision take it at rest.</summary>
+    public PartMotion? Motion;
+
+    /// <summary>The convex pieces a drawn look merged into it (each drawn, hidden and moved alike), or null: it is one.</summary>
+    public List<Part> Pieces;
 }
 
 /// <summary>
@@ -175,6 +182,7 @@ public sealed class BlockType
     /// <summary>The data says what its faces seal (a data check: every component must, with no default).</summary>
     public bool SealStated;
 
+
     /// <summary>How much of a side seals (closed): all of it, some of its cells (a thruster's flank: its body, not its nozzle), or none.</summary>
     public Coverage SealOn(Dir d)
     {
@@ -223,6 +231,9 @@ public sealed class BlockType
         (s.StyleId, s.StyleName, s.Parts, s.Detail, s.Drawn) = (id, name, parts, new List<Part>(), new Dictionary<ulong, Polygon[][]>());
         return s;
     }
+
+    /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
+    internal void Redrawn() => Drawn = new Dictionary<ulong, Polygon[][]>();
 
     public bool IsArmor => Kind == BlockKind.Armor;
     public bool IsCore => Function == "core";
@@ -344,13 +355,14 @@ public sealed partial class Catalogue
         {
             t.Base?.Platings.Add(t);
             if (t.UpgradesTo != null) t.Upgrade = c.Type(t.UpgradesTo);
-            if (!t.IsArmor) t.Detail = DeviceDetail.For(t);
             if (t.Group == null) continue;
             t.Head = c._types.Skip(1).First(v => v.Group == t.Group);
             t.Units = t.Cells;
         }
-        foreach (BlockType t in c._types.Skip(1))
-            if (!t.IsArmor && styles.TryGetValue(t.Function, out JsonElement[] rows)) c.Restyle(t, rows);
+        // Each device's styles; a device whose A is no drawn look takes its detail from the rules.
+        foreach (BlockType t in c._types.Skip(1).Where(t => !t.IsArmor))
+            if (!((styles.TryGetValue(Regex.Replace(t.Id, @"-t\d$", ""), out JsonElement[] rows) || styles.TryGetValue(t.Function, out rows)) && c.Restyle(t, rows)))
+                t.Detail = DeviceDetail.For(t);
         foreach (var (old, now) in c._was)
             if (!c._typeById.TryAdd(old, c.Type(now))) throw new InvalidDataException($"'{old}' is listed as replaced but is a block id");
         foreach (var (old, shape) in c._wasShape)
@@ -596,24 +608,61 @@ public sealed partial class Catalogue
         root.GetProperty("styles").EnumerateObject().ToDictionary(f => f.Name, f => f.Value.EnumerateArray().ToArray());
 
     /// <summary>
-    /// A type's styles: A (itself), then each of its function's rows, its own parts (box units, so it fits every tier) and its
-    /// own seal ("airtight", required, as a component's), and optionally its own collide.
+    /// A type's styles, from its line's rows (its id less its tier: "fabricator") or else its function's: A (itself), then each
+    /// row's, each its own form and seal, and optionally its own collide. A row's form is a drawn look (<see cref="Looks"/>,
+    /// "look", optionally on its own "front"), whose seal comes from its shape unless stated, or its own "parts" (box units, so
+    /// it fits every tier), whose seal ("airtight") is required. A row with A's id restyles the type itself, and comes first.
+    /// True if it drew A.
     /// </summary>
-    void Restyle(BlockType t, JsonElement[] rows)
+    bool Restyle(BlockType t, JsonElement[] rows)
     {
+        bool drawn = false;
         var looks = new List<BlockType> { t };
         foreach (JsonElement r in rows)
         {
             string id = Str(r, "id");
-            if (looks.Any(l => l.StyleId == id)) throw new InvalidDataException($"{t.Function}: style '{id}' twice (or named a, which is the type itself)");
-            BlockType s = t.Restyled(id, Str(r, "name"), r.GetProperty("parts").EnumerateArray().Select(LoadPart).ToList());
-            Seals(s, r);
-            s.Collide = CollideOf(r, t.Collide);
-            looks.Add(s);
+            bool self = id == t.StyleId;
+            if (self ? looks.Count > 1 : looks.Any(l => l.StyleId == id))
+                throw new InvalidDataException($"{t.Function}: style '{id}' twice, or A's after another");
+            BlockType s = self ? t : t.Restyled(id, Str(r, "name"), r.TryGetProperty("parts", out JsonElement parts) ? parts.EnumerateArray().Select(LoadPart).ToList() : new List<Part>());
+            if (r.TryGetProperty("look", out JsonElement look)) { Draw(s, r, look.GetString(), t); drawn |= self; }
+            else Seals(s, r);
+            s.Collide = CollideOf(r, s.Collide);
+            if (!self) looks.Add(s);
         }
         if (looks.Count > _shapes.Count) throw new InvalidDataException($"{t.Function}: more styles than the block's shape index holds");
         BlockType[] all = looks.ToArray();
         foreach (BlockType l in all) l.Styles = all;
+        return drawn;
+    }
+
+    /// <summary>
+    /// A drawn look on a style: its parts and detail in place of any it had; its seal from its shape (<see cref="SealGeometry"/>)
+    /// unless the row states one; the faces it covers those its solid parts lay whole; and, unless it fills its box, it collides
+    /// by its parts (a door keeps its own: its leaf comes and goes).
+    /// </summary>
+    static void Draw(BlockType s, JsonElement r, string look, BlockType of)
+    {
+        if (!Looks.Exists(look)) throw new InvalidDataException($"{s.Id}: no look '{look}'");
+        Dir front = r.TryGetProperty("front", out JsonElement f)
+            ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
+            : of.Front ?? Dir.NegZ;
+        (s.Parts, s.Detail) = Looks.Make(look, s, front);
+        s.Front = front;
+        s.Redrawn();
+        if (r.TryGetProperty("airtight", out _)) Seals(s, r);
+        else
+        {
+            byte[] cells = SealGeometry.Derive(s);
+            s.AirtightCells = cells.All(m => m == cells[0]) ? null : cells;
+            s.AirtightFaces = cells.Aggregate(0, (a, m) => a | m);
+            s.Airtight = s.AirtightFaces != 0;
+            s.SealStated = true;
+        }
+        s.CoverFaces = Dirs.All.Where(d => PartsCover(s, d, false)).Aggregate(0, (a, d) => a | 1 << (int)d);
+        s.CoverFacesOpen = s.IsDoor ? Dirs.All.Where(d => PartsCover(s, d, true)).Aggregate(0, (a, d) => a | 1 << (int)d) : s.CoverFaces;
+        bool fills = s.Parts.Any(p => p.Polygons.Count == 6 && Vector3.Distance(p.Min, new Vector3(-0.5f)) < 1e-4f && Vector3.Distance(p.Max, new Vector3(0.5f)) < 1e-4f);
+        if (!fills && !s.IsDoor && of.Collide != Collide.None) s.Collide = Collide.Parts;
     }
 
     static Part LoadPart(JsonElement p)

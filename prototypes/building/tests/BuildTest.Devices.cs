@@ -29,6 +29,7 @@ public partial class BuildTest
         Run("Blocks flush on every face of a core and a fabricator: no gap, nothing through", TestFlush);
         Run("Thruster: body blocks seal, nozzle blocks don't", TestThrusterSeal);
         Run("Styles: picked per placement, sealed by their own shape, saved in a blueprint, A when none is named", TestStyles);
+        Run("Drawn looks: every kind's styles, seals as the sheet labels them, and every moving piece's sweep inside its box", TestDrawnLooks);
     }
 
     IEnumerable<BlockType> Devices => _cat.Types.Skip(1).Where(t => !t.IsArmor);
@@ -95,16 +96,19 @@ public partial class BuildTest
         int pieces = 0;
         foreach (BlockType t in Looks(AllDevices))
         {
-            var held = new bool[t.Detail.Count];
+            // Piece by convex piece: a drawn look's merged detail is held when every piece of it is.
+            var solid = t.Parts.SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList();
+            var each = t.Detail.SelectMany((d, k) => (d.Pieces ?? new List<Part> { d }).Select(p => (k, p))).ToList();
+            var held = new bool[each.Count];
             for (bool more = true; more;)
             {
                 more = false;
-                for (int k = 0; k < t.Detail.Count; k++)
-                    if (!held[k] && (t.Parts.Any(p => Touch(t.Detail[k], p)) || Enumerable.Range(0, t.Detail.Count).Any(j => held[j] && Touch(t.Detail[k], t.Detail[j]))))
-                        held[k] = more = true;
+                for (int i = 0; i < each.Count; i++)
+                    if (!held[i] && (solid.Any(p => Touch(each[i].p, p)) || Enumerable.Range(0, each.Count).Any(j => held[j] && Touch(each[i].p, each[j].p))))
+                        held[i] = more = true;
             }
             pieces += t.Detail.Count;
-            var loose = Enumerable.Range(0, t.Detail.Count).Where(k => !held[k]).ToList();
+            var loose = Enumerable.Range(0, t.Detail.Count).Where(k => Enumerable.Range(0, each.Count).Any(i => each[i].k == k && !held[i])).ToList();
             if (loose.Count > 0) floating.Add($"{Named(t)}: {string.Join(" ", loose.Select(k => $"detail{k} {t.Detail[k].Min:F2}..{t.Detail[k].Max:F2}"))}");
         }
         Check(floating.Count == 0 && pieces > 0, $"every one of {pieces} detail pieces touches its block ({string.Join("; ", floating)})");
@@ -182,7 +186,7 @@ public partial class BuildTest
     {
         static string Style(string id, string airtight, params string[] boxes) =>
             $"{{\"id\": \"{id}\", \"name\": \"{id.ToUpperInvariant()}\", \"airtight\": {airtight}, \"collide\": \"parts\", \"parts\": [{string.Join(", ", boxes.Select(x => $"{{\"box\": [{x}]}}"))}]}}";
-        string row = "{\"schema\": \"galhack.styles\", \"version\": 1, \"styles\": {\"generator\": ["
+        string row = "{\"schema\": \"galhack.styles\", \"version\": 1, \"styles\": {\"generator\": [{\"id\": \"a\", \"name\": \"A\", \"look\": \"generator-a\"}, "
             + Style("b", "\"none\"", "-0.5, -0.5, -0.5, -0.4, 0.5, 0.5", "0.4, -0.5, -0.5, 0.5, 0.5, 0.5") + ", "
             + Style("c", "\"all\"", "-0.5, -0.5, -0.2, 0.5, 0.5, 0.5", "-0.5, -0.5, -0.5, -0.3, 0.5, -0.2", "0.3, -0.5, -0.5, 0.5, 0.5, -0.2",
                 "-0.3, -0.5, -0.5, 0.3, -0.3, -0.2", "-0.3, 0.3, -0.5, 0.3, 0.5, -0.2") + ", "
@@ -192,9 +196,9 @@ public partial class BuildTest
         BlockType gen = cat.Type("generator-t1");
         Check(gen.StyleCount == 4 && gen.Styles[0] == gen && gen.StyleId == "a", $"{gen.Id} has A (itself), B, C and D ({gen.StyleCount} styles)");
         BlockType recess = gen.Styles[2], channel = gen.Styles[3];
-        Check(!Uncovering(recess).Any() && !OpenPaths(recess).Any(), $"a recess closed at its back is a dead end: C seals all round ({string.Join("; ", Uncovering(recess).Concat(OpenPaths(recess)))})");
-        var joins = OpenPaths(channel).ToList();
-        Check(!Uncovering(channel).Any() && joins.Contains("-z to +y") && joins.Contains("+y to -z"),
+        Check(!SealFaults(recess).Any(), $"a recess closed at its back is a dead end: C seals all round ({string.Join("; ", SealFaults(recess))})");
+        var joins = SealFaults(channel).ToList();
+        Check(joins.Any(f => f.EndsWith("-z to +y")) && joins.Any(f => f.EndsWith("+y to -z")),
             $"a channel covered seen straight on still breaks both faces it joins: D's front and top ({string.Join("; ", joins)})");
         BlockType b = gen.Styles[1];
         Check(b.Id == gen.Id && b.Index == gen.Index && b.Mass == gen.Mass && b.Size == gen.Size && b.Parts.Count == 2 && b.Detail.Count == 0,
@@ -203,21 +207,96 @@ public partial class BuildTest
 
         var s = new Structure(cat);
         PlaceError[] placed = { Building.Place(s, new Int3(1, 0, 0), Building.Make(s, cat.CoreType), Claim.None),
-            Building.Place(s, new Int3(0, 0, 0), Building.Make(s, gen), Claim.None), Building.Place(s, new Int3(2, 0, 0), Building.Make(s, gen, style: 1), Claim.None) };
+            Building.Place(s, new Int3(0, 0, 0), Building.Make(s, gen), Claim.None), Building.Place(s, new Int3(2, 0, 0), Building.Make(s, gen, style: 1), Claim.None),
+            Building.Place(s, new Int3(3, 0, 0), Building.Make(s, gen, style: 3), Claim.None) };
         Block a = s.Get(new Int3(0, 0, 0)), made = s.Get(new Int3(2, 0, 0));
         Check(placed.All(e => e == PlaceError.None) && s.TypeOf(made) == gen && s.LookOf(made) == b && s.LookOf(a) == gen, $"a block in B is the type, drawn and sealed as B ({string.Join(", ", placed)})");
         Check(cat.SealMask(a) != 0 && cat.SealMask(made) == 0, $"the face tables seal by the style's shape (A {cat.SealMask(a):x}, B {cat.SealMask(made):x})");
         Check(Building.Make(s, gen, style: 9).Shape == 0, "a style the type hasn't makes A");
 
         string text = Blueprint.Save(s);
-        Check(text.Contains($" {gen.Id} b") && !text.Contains($" {gen.Id} a"), "a blueprint names B after the id and nothing for A");
+        Check(text.Contains($" {gen.Id} b") && text.Contains($" {gen.Id} d") && !text.Contains($" {gen.Id} a"), "a blueprint names B and D after the id and nothing for A");
         Structure back = Blueprint.Load(text, cat, out List<string> errors);
         Check(errors.Count == 0 && back.LookOf(back.Get(new Int3(2, 0, 0))) == b && back.LookOf(back.Get(new Int3(0, 0, 0))) == gen,
             $"the blueprint loads B back and A where it names none ({string.Join("; ", errors)})");
-        Blueprint.Load(text.Replace($" {gen.Id} b", $" {gen.Id} z"), cat, out List<string> wrong);
+        Blueprint.Load(text.Replace($" {gen.Id} d", $" {gen.Id} z"), cat, out List<string> wrong);
         Check(wrong.Count > 0, $"a style the type hasn't is refused ({string.Join("; ", wrong)})");
         Blueprint.Load(text, GameData.Catalogue, out List<string> plain);
-        Check(plain.Count > 0, "a catalogue without the style refuses it rather than guessing");
+        Check(plain.Count > 0, "a catalogue without the style (D) refuses it rather than guessing");
+    }
+
+    /// <summary>
+    /// The approved device sheet (owner, 12 Dec: "Alright, lets go with that"): each kind has its styles, A first; what each seals
+    /// is what the sheet labels it (machines all round; a solar panel and the shields their bottom, a hover plate and gear their
+    /// mount top, a drill, laser or harvester its mount back and never its front; masts, emitters, lights and ladders nothing);
+    /// every kind the sheet says moves has a moving or pulsing piece; and every moving piece, swept through its whole turn or
+    /// stroke on the block's true size as the shader moves it, stays inside its box.
+    /// </summary>
+    void TestDrawnLooks()
+    {
+        var styles = new Dictionary<string, int>
+        {
+            ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
+            ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3, ["field-emitter"] = 1,
+            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 1, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1,
+        };
+        var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
+        var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
+        Check(wrong.Count == 0 && styles.Keys.All(f => kinds.Any(t => t.Function == f)), $"every kind has its styles, every tier ({string.Join(", ", wrong)})");
+
+        const int all = 0x3f;
+        int Bit(Dir d) => 1 << (int)d;
+        string SealFault(BlockType t)
+        {
+            // What its outer faces seal, wholly: a cell solid through (a dead end) may seal a face on its own.
+            int m = Dirs.All.Where(d => t.SealOn(d) == Coverage.Full).Aggregate(0, (a, d) => a | Bit(d)),
+                some = Dirs.All.Where(d => t.SealOn(d) != Coverage.None).Aggregate(0, (a, d) => a | Bit(d));
+            Dir back = (t.Front ?? Dir.NegZ).Opposite();
+            bool ok = t.Function switch
+            {
+                "solar" => m == Bit(Dir.NegY),
+                "shield" => (m & Bit(Dir.NegY)) != 0 && (some & Bit(Dir.PosY)) == 0,
+                "fold-drive" when t.StyleName == "B" => m == Bit(Dir.NegY) && (some & Bit(Dir.PosY)) == 0,
+                "hover" or "gear" => m == Bit(Dir.PosY),
+                "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
+                "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
+                "field-emitter" or "scanner" or "comms" or "light" or "ladder" => m == 0,
+                _ => m == all,
+            };
+            return ok ? null : $"{Named(t)} seals {m:x} whole, {some:x} in part";
+        }
+        var seals = Looks(kinds).Select(SealFault).Where(f => f != null).ToList();
+        Check(seals.Count == 0, $"each style seals as the sheet labels it ({string.Join(", ", seals)})");
+
+        var moves = new[] { "generator/a", "generator/c", "gyro/b", "life-support/b", "fabricator/a", "fabricator/b", "fabricator/c", "deconstructor/a", "deconstructor/b",
+            "warp-drive/a", "warp-drive/c", "fold-drive/a", "fold-drive/b", "scanner/a", "scanner/b", "drill/a", "drill/b", "drill/c", "mining-laser/a",
+            "harvester/a", "harvester/b", "harvester/c" };
+        string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
+        bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;
+        var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList();
+        Check(still.Count == 0, $"every kind the sheet says moves has a moving piece ({string.Join(", ", still)})");
+
+        var outside = new List<string>();
+        int swept = 0;
+        foreach (BlockType t in Looks(kinds))
+            foreach (Part p in t.Parts.Concat(t.Detail).Where(p => p.Motion is { Kind: not MotionKind.Pulse }))
+            {
+                PartMotion m = p.Motion.Value;
+                N.Vector3 size = t.Size.ToVector3(), half = size * 0.5f + new N.Vector3(0.005f);
+                N.Vector3 pivot = m.Pivot * size;
+                swept++;
+                for (int k = 0; k < 32; k++)
+                {
+                    float a = MathF.Tau * k / 32;
+                    foreach (N.Vector3 q in p.Polygons.SelectMany(g => g.Points).Select(x => x * size))
+                    {
+                        N.Vector3 at = m.Kind == MotionKind.Spin ? pivot + N.Vector3.Transform(q - pivot, N.Quaternion.CreateFromAxisAngle(m.Axis, a)) : q + m.Axis * size * MathF.Sin(a);
+                        if (MathF.Abs(at.X) > half.X || MathF.Abs(at.Y) > half.Y || MathF.Abs(at.Z) > half.Z) { outside.Add($"{Named(t)} at {a:F2}"); goto next; }
+                    }
+                }
+                next:;
+            }
+        Check(swept > 0 && outside.Count == 0, $"all {swept} moving pieces stay inside their box through their whole turn or stroke ({string.Join(", ", outside.Distinct().Take(10))})");
     }
 
     /// <summary>A look's name in a report: its id, and its style past A.</summary>
@@ -237,152 +316,28 @@ public partial class BuildTest
         var unstated = looks.Where(t => !t.SealStated).Select(Named).ToList();
         Check(unstated.Count == 0, $"every component, in every style, states what it seals ({string.Join(", ", unstated)})");
         int faces = looks.Sum(t => Dirs.All.Count(d => t.SealOn(d) != Coverage.None));
-        var open = looks.SelectMany(t => Uncovering(t).Select(f => $"{Named(t)} {f}")).ToList();
-        var through = looks.SelectMany(t => OpenPaths(t).Select(f => $"{Named(t)} {f}")).ToList();
-        Check(faces > 0 && open.Count == 0, $"every one of {faces} sealing faces is solid across the whole face ({string.Join("; ", open)})");
-        Check(through.Count == 0, $"no sealing face has an open path through its block to another face ({string.Join("; ", through)})");
+        var faults = looks.SelectMany(t => SealFaults(t).Select(f => $"{Named(t)} {f}")).ToList();
+        Check(faces > 0 && faults.Count == 0, $"every one of {faces} sealing faces is solid across the whole face with no open path to another ({string.Join("; ", faults.Take(12))})");
     }
 
-    /// <summary>Each face a look says seals that its solid parts don't cover whole (as "+x (n cm2 open, first at u, v)").</summary>
-    static IEnumerable<string> Uncovering(BlockType t) =>
-        Dirs.All.Where(d => t.SealOn(d) != Coverage.None).Select(d => Uncovered(t, d, out string at) is int n && n > 0 ? $"{Dirs.Names[(int)d]} ({n} cm2 open, first at {at})" : null).Where(f => f != null);
-
-    /// <summary>The voxels a block's box is cut into along each axis for <see cref="OpenPaths"/>: 5 cm a cell.</summary>
-    const int VoxelsACell = 20;
-
     /// <summary>
-    /// Each face a look says seals that empty space inside its box joins to another face (as "-z to +y"): its box cut into 5 cm
-    /// voxels, a voxel solid where a solid part (standing closed) reaches into it; from the bare voxels on the face, over the cells
-    /// that seal it, a flood through bare voxels that reaches a voxel on any other face of the box.
+    /// Each cell face a look says seals that its shape doesn't (<see cref="SealGeometry"/>): bare somewhere, seen along its normal
+    /// ("(0, 0, 1) +x: 12 cm2 bare, first at u, v"), or joined by empty space to another face ("(0, 0, 1) -z to +y").
     /// </summary>
-    static IEnumerable<string> OpenPaths(BlockType t)
+    static IEnumerable<string> SealFaults(BlockType t)
     {
-        int[] n = { t.Size.X * VoxelsACell, t.Size.Y * VoxelsACell, t.Size.Z * VoxelsACell };
-        int Index(int x, int y, int z) => x + n[0] * (y + n[1] * z);
-        var solid = new bool[n[0] * n[1] * n[2]];
-        foreach (Part p in t.Parts.Where(p => p.Shows(default)))
-        {
-            // Its planes, each turned to face out from its middle.
-            N.Vector3 middle = (p.Min + p.Max) * 0.5f;
-            var planes = p.Polygons.Select(q => (Normal: q.Normal, D: N.Vector3.Dot(q.Normal, q.Points[0])))
-                .Select(f => N.Vector3.Dot(f.Normal, middle) <= f.D ? f : (Normal: -f.Normal, D: -f.D)).ToArray();
-            int Lo(int a) => Math.Max(0, (int)MathF.Floor((Geometry.Get(p.Min, a) + 0.5f) * n[a]));
-            int Hi(int a) => Math.Min(n[a] - 1, (int)MathF.Ceiling((Geometry.Get(p.Max, a) + 0.5f) * n[a]) - 1);
-            for (int z = Lo(2); z <= Hi(2); z++)
-                for (int y = Lo(1); y <= Hi(1); y++)
-                    for (int x = Lo(0); x <= Hi(0); x++)
-                    {
-                        N.Vector3 lo = new N.Vector3((float)x / n[0], (float)y / n[1], (float)z / n[2]) - new N.Vector3(0.5f),
-                            hi = new N.Vector3((float)(x + 1) / n[0], (float)(y + 1) / n[1], (float)(z + 1) / n[2]) - new N.Vector3(0.5f);
-                        // The part reaches into the voxel unless one of its planes has the whole voxel on or past it.
-                        if (planes.All(f => N.Vector3.Dot(f.Normal, new N.Vector3(f.Normal.X < 0 ? hi.X : lo.X, f.Normal.Y < 0 ? hi.Y : lo.Y, f.Normal.Z < 0 ? hi.Z : lo.Z)) < f.D - 1e-5f))
-                            solid[Index(x, y, z)] = true;
-                    }
-        }
+        var v = new SealGeometry.Voxels(t);
         foreach (Dir d in Dirs.All)
         {
             if (t.SealOn(d) == Coverage.None) continue;
-            int axis = (int)d / 2, layer = d.Sign() > 0 ? n[axis] - 1 : 0;
-            var seen = new bool[solid.Length];
-            var todo = new Stack<(int X, int Y, int Z)>();
-            for (int z = 0; z < n[2]; z++)
-                for (int y = 0; y < n[1]; y++)
-                    for (int x = 0; x < n[0]; x++)
-                    {
-                        int[] at = { x, y, z };
-                        if (at[axis] != layer || solid[Index(x, y, z)]) continue;
-                        Int3 cell = new(x / VoxelsACell, y / VoxelsACell, z / VoxelsACell);
-                        if (t.AirtightCells != null && !BlockType.Has(t.AirtightCells[Footprint.CellIndex(t, cell)], d)) continue;
-                        seen[Index(x, y, z)] = true;
-                        todo.Push((x, y, z));
-                    }
-            Dir? reached = null;
-            while (todo.Count > 0 && reached == null)
+            var bare = SealGeometry.Uncovered(t, d);
+            foreach (Int3 c in Footprint.Cells(Int3.Zero, t, Orientations.Identity))
             {
-                var (x, y, z) = todo.Pop();
-                int[] at = { x, y, z };
-                foreach (Dir e in Dirs.All)
-                    if (e != d && at[(int)e / 2] == (e.Sign() > 0 ? n[(int)e / 2] - 1 : 0)) reached = e;
-                foreach (Dir e in Dirs.All)
-                {
-                    Int3 q = new Int3(x, y, z) + e.Vec();
-                    if (q.X < 0 || q.Y < 0 || q.Z < 0 || q.X >= n[0] || q.Y >= n[1] || q.Z >= n[2]) continue;
-                    int i = Index(q.X, q.Y, q.Z);
-                    if (solid[i] || seen[i]) continue;
-                    seen[i] = true;
-                    todo.Push((q.X, q.Y, q.Z));
-                }
+                if (Footprint.Contains(t, c + d.Vec()) || !BlockType.Has(t.AirtightCells?[Footprint.CellIndex(t, c)] ?? t.AirtightFaces, d)) continue;
+                if (bare.TryGetValue(c, out var b)) yield return $"{c} {Dirs.Names[(int)d]}: {b.Bare * 4} cm2 bare, first at {b.First.X:F3}, {b.First.Y:F3}";
+                else if (v.Leak(c, d) is Dir to) yield return $"{c} {Dirs.Names[(int)d]} to {Dirs.Names[(int)to]}";
             }
-            if (reached is Dir to) yield return $"{Dirs.Names[(int)d]} to {Dirs.Names[(int)to]}";
         }
-    }
-
-    /// <summary>Does the cell of face <paramref name="d"/> under raster point (i, j) of R (its middle) seal it (each cell of a block sealed by layer its own)?</summary>
-    static bool SealsAt(BlockType t, Dir d, int i, int j, int r)
-    {
-        if (t.AirtightCells == null) return BlockType.Has(t.AirtightFaces, d);
-        int axis = (int)d / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
-        var cell = new int[3];
-        cell[axis] = d.Sign() > 0 ? Get(t.Size, axis) - 1 : 0;
-        cell[u] = (2 * i + 1) * Get(t.Size, u) / (2 * r);
-        cell[v] = (2 * j + 1) * Get(t.Size, v) / (2 * r);
-        return (t.AirtightCells[Footprint.CellIndex(t, new Int3(cell[0], cell[1], cell[2]))] & (1 << (int)d)) != 0;
-    }
-
-    /// <summary>
-    /// How much of face <paramref name="d"/>, over the cells that seal it, no solid part covers (cm² in box units, a 1 cm raster): a
-    /// point is covered when a part that stands closed, seen along the face's normal, lies over it anywhere through the block.
-    /// </summary>
-    static int Uncovered(BlockType t, Dir d, out string first)
-    {
-        first = null;
-        int axis = (int)d / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
-        const int R = 100;
-        // Each solid part seen along the normal: a convex part's outline is the hull of its corners.
-        var outlines = t.Parts.Where(p => p.Shows(default)).Select(p => Hull2(p.Polygons.SelectMany(q => q.Points).Select(x => new N.Vector2(Geometry.Get(x, u), Geometry.Get(x, v))))).ToList();
-        int open = 0;
-        for (int i = 0; i < R; i++)
-            for (int j = 0; j < R; j++)
-            {
-                if (!SealsAt(t, d, i, j, R)) continue;
-                var at = new N.Vector2((i + 0.5f) / R - 0.5f, (j + 0.5f) / R - 0.5f);
-                if (outlines.Any(o => InHull(o, at))) continue;
-                first ??= $"{at.X:F3}, {at.Y:F3}";
-                open++;
-            }
-        return open;
-    }
-
-    /// <summary>A 2D convex hull, counter-clockwise (monotone chain).</summary>
-    static N.Vector2[] Hull2(IEnumerable<N.Vector2> points)
-    {
-        var p = points.Distinct().OrderBy(q => q.X).ThenBy(q => q.Y).ToList();
-        if (p.Count < 3) return p.ToArray();
-        static float Cross(N.Vector2 o, N.Vector2 a, N.Vector2 b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
-        var hull = new List<N.Vector2>();
-        foreach (var pass in new[] { p, Enumerable.Reverse(p).ToList() })
-        {
-            int start = hull.Count;
-            foreach (N.Vector2 q in pass)
-            {
-                while (hull.Count >= start + 2 && Cross(hull[^2], hull[^1], q) <= 1e-7f) hull.RemoveAt(hull.Count - 1);
-                hull.Add(q);
-            }
-            hull.RemoveAt(hull.Count - 1);
-        }
-        return hull.ToArray();
-    }
-
-    /// <summary>Is a point inside (or on) a counter-clockwise convex outline, to a hair?</summary>
-    static bool InHull(N.Vector2[] hull, N.Vector2 at)
-    {
-        if (hull.Length < 3) return false;
-        for (int k = 0; k < hull.Length; k++)
-        {
-            N.Vector2 a = hull[k], b = hull[(k + 1) % hull.Length];
-            if ((b.X - a.X) * (at.Y - a.Y) - (b.Y - a.Y) * (at.X - a.X) < -1e-6f) return false;
-        }
-        return true;
     }
 
     /// <summary>A thruster's body and nozzle layers along its exhaust axis (z), by tier from its length: 1 of 2, 1 of 3, 2 of 5, 2 of 7, 3 of 9.</summary>

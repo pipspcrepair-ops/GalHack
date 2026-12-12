@@ -230,7 +230,7 @@ public static class Geometry
         return points.OrderBy(p => MathF.Atan2(Vector3.Dot(p - c, v), Vector3.Dot(p - c, u))).ToList();
     }
 
-    static Polygon MakePolygon(List<Vector3> points, Vector3 n, Vector3[] normals = null)
+    internal static Polygon MakePolygon(List<Vector3> points, Vector3 n, Vector3[] normals = null)
     {
         var polygon = new Polygon { Points = points.ToArray(), Normal = n, Normals = normals };
         Dir slot = Dirs.Closest(n);

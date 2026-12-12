@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Godot;
@@ -21,6 +22,15 @@ public sealed class MeshBuffers
 
     /// <summary>How dark each vertex is, 0 open to 1 cut off from the sky: left empty unless a game bakes it. See the opaque shader's AO.</summary>
     public readonly List<float> Dark = new();
+
+    /// <summary>
+    /// How each vertex moves, for the opaque shader (<see cref="PartMotion"/>): pivot and rate (a spin's radians a second, a slide's
+    /// as minus), then axis or reach and phase, four floats a vertex each. Left empty until a moving piece comes; then every vertex has them.
+    /// </summary>
+    public readonly List<float> Move1 = new(), Move2 = new();
+
+    /// <summary>The motion of the polygons being added, in the mesh's frame (see <see cref="Move1"/>), or null: still.</summary>
+    public (System.Numerics.Vector4 A, System.Numerics.Vector4 B)? Moving;
 
     public int VertexCount => Vertices.Count;
 
@@ -51,6 +61,9 @@ public sealed class MeshBuffers
         UV2s.Clear();
         Indices.Clear();
         Dark.Clear();
+        Move1.Clear();
+        Move2.Clear();
+        Moving = null;
     }
 
     /// <summary>
@@ -86,6 +99,18 @@ public sealed class MeshBuffers
         Vector3 area = Vector3.Zero;
         for (int i = 0; i < count; i++) area += points[i].Cross(points[(i + 1) % count]);
         bool ccw = area.Dot(normal) > 0;
+        if (Moving != null || Move1.Count > 0)
+        {
+            // Still vertices before the first moving one move by nothing.
+            if (Move1.Count < start * 4) { Grow(Move1, start * 4 - Move1.Count).Clear(); Grow(Move2, start * 4 - Move2.Count).Clear(); }
+            var (a, b) = Moving ?? default;
+            Span<float> m1 = Grow(Move1, count * 4), m2 = Grow(Move2, count * 4);
+            for (int i = 0; i < count; i++)
+            {
+                (m1[4 * i], m1[4 * i + 1], m1[4 * i + 2], m1[4 * i + 3]) = (a.X, a.Y, a.Z, a.W);
+                (m2[4 * i], m2[4 * i + 1], m2[4 * i + 2], m2[4 * i + 3]) = (b.X, b.Y, b.Z, b.W);
+            }
+        }
         Span<int> indices = Grow(Indices, (count - 2) * 3);
         for (int i = 1, n = 0; i + 1 < count; i++)
         {
@@ -116,11 +141,21 @@ public sealed class MeshBuffers
         arrays[(int)Mesh.ArrayType.TexUV2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(UV2s));
         arrays[(int)Mesh.ArrayType.Index] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Indices));
         if (Dark.Count == VertexCount) arrays[(int)Mesh.ArrayType.Custom0] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Dark));
+        if (Moves)
+        {
+            arrays[(int)Mesh.ArrayType.Custom1] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Move1));
+            arrays[(int)Mesh.ArrayType.Custom2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Move2));
+        }
         return arrays;
     }
 
+    bool Moves => Move1.Count == VertexCount * 4 && VertexCount > 0;
+
     /// <summary>The surface format flags these arrays need.</summary>
-    public Mesh.ArrayFormat Format => Dark.Count == VertexCount ? (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) : 0;
+    public Mesh.ArrayFormat Format =>
+        (Dark.Count == VertexCount ? (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) : 0)
+        | (Moves ? (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift
+                                    | (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom2Shift) : 0);
 
     public static Vector3 ToGodot(NVec v) => new(v.X, v.Y, v.Z);
 }
@@ -556,34 +591,37 @@ public static class ChunkMesher
             if (t.Drawn.TryGetValue(shown, out Polygon[][] known)) return known;
         int all = Math.Min(64, t.Parts.Count + t.Detail.Count);
         Part PartAt(int k) => k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
-        var faces = new List<Coplanar.Face>();
-        var part = new List<int>();
-        var from = new List<(int Part, int Poly, int Tri)>();
-        var window = new List<bool>();
-        for (int k = 0; k < all; k++)
+        var cutOf = new Dictionary<(int, int), List<(int Tri, List<Coplanar.Piece> Pieces)>>();
+        // Pieces that move together are cut against each other only: a still face is never cut by a rotor that turns over it.
+        foreach (var group in Enumerable.Range(0, all).Where(k => (shown & (1UL << k)) != 0 && PartAt(k).Style != PartStyle.Glass) // glass blends: it never fights
+                     .GroupBy(k => PartAt(k).Motion is PartMotion m && m.Kind != MotionKind.Pulse ? m : (PartMotion?)null))
         {
-            Part p = PartAt(k);
-            // Glass blends: it never fights.
-            if ((shown & (1UL << k)) == 0 || p.Style == PartStyle.Glass) continue;
-            for (int q = 0; q < p.Polygons.Count; q++)
+            var faces = new List<Coplanar.Face>();
+            var part = new List<int>();
+            var from = new List<(int Part, int Poly, int Tri)>();
+            var window = new List<bool>();
+            foreach (int k in group)
             {
-                NVec[] pts = p.Polygons[q].Points;
-                NVec At(int i) => t.Multi ? Footprint.PartPoint(t, pts[i]) : pts[i];
-                for (int i = 1; i + 1 < pts.Length; i++)
+                Part p = PartAt(k);
+                for (int q = 0; q < p.Polygons.Count; q++)
                 {
-                    faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), p.Polygons[q].Normal, k, k));
-                    part.Add(faces.Count - 1); // a polygon's triangle is its own part: one part may lay faces on its own
-                    from.Add((k, q, i));
-                    window.Add(p.Window);
+                    NVec[] pts = p.Polygons[q].Points;
+                    NVec At(int i) => t.Multi ? Footprint.PartPoint(t, pts[i]) : pts[i];
+                    for (int i = 1; i + 1 < pts.Length; i++)
+                    {
+                        faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), p.Polygons[q].Normal, k, k));
+                        part.Add(faces.Count - 1); // a polygon's triangle is its own part: one part may lay faces on its own
+                        from.Add((k, q, i));
+                        window.Add(p.Window);
+                    }
                 }
             }
-        }
-        var cutOf = new Dictionary<(int, int), List<(int Tri, List<Coplanar.Piece> Pieces)>>();
-        foreach (var (f, pieces) in Coplanar.Cut(faces, part, flush: window))
-        {
-            var (k, q, i) = from[f];
-            if (!cutOf.TryGetValue((k, q), out var list)) cutOf[(k, q)] = list = new();
-            list.Add((i, pieces));
+            foreach (var (f, pieces) in Coplanar.Cut(faces, part, flush: window))
+            {
+                var (k, q, i) = from[f];
+                if (!cutOf.TryGetValue((k, q), out var list)) cutOf[(k, q)] = list = new();
+                list.Add((i, pieces));
+            }
         }
         var drawn = new Polygon[all][];
         for (int k = 0; k < all; k++)
@@ -825,8 +863,25 @@ public static class ChunkMesher
         // Every polygon of a component carries its own seed: these faces never merge.
         // A device's lights share one, so a damaged one flickers as a whole.
         if (_damage[c] > 0) look = look with { Base = WithSeed(look.Base, FaceSeed(cell, style == PartStyle.Glow ? Dir.PosX : slot)) };
+        target.Moving = part.Motion is PartMotion m && m.Kind != MotionKind.Pulse ? Moved(bt, m, centre, basis, size) : null;
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
+        target.Moving = null;
+    }
+
+    /// <summary>A part's motion in the mesh's frame, as the shader takes it (<see cref="MeshBuffers.Move1"/>): stretched over the block's cells and turned with it.</summary>
+    static (System.Numerics.Vector4, System.Numerics.Vector4) Moved(BlockType t, PartMotion m, Vector3 centre, Basis basis, float size)
+    {
+        NVec Stretch(NVec v) => t.Multi ? Footprint.PartPoint(t, v) - Footprint.PartPoint(t, NVec.Zero) : v;
+        Vector3 pivot = (centre + basis * ToG(t.Multi ? Footprint.PartPoint(t, m.Pivot) : m.Pivot)) * size;
+        if (m.Kind == MotionKind.Spin)
+        {
+            // A spin's axis is a direction: stretching never bends it off an axis the looks turn about.
+            Vector3 axis = (basis * ToG(m.Axis)).Normalized();
+            return (new(pivot.X, pivot.Y, pivot.Z, m.Rate), new(axis.X, axis.Y, axis.Z, m.Phase));
+        }
+        Vector3 reach = basis * ToG(Stretch(m.Axis)) * size;
+        return (new(pivot.X, pivot.Y, pivot.Z, -m.Rate), new(reach.X, reach.Y, reach.Z, m.Phase));
     }
 
     static Vector3 ToG(NVec v) => new(v.X, v.Y, v.Z);
@@ -1057,7 +1112,7 @@ public static class ChunkMesher
         }
         if (data.Glass.VertexCount > 0)
         {
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Glass.ToArrays());
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Glass.ToArrays(), null, null, data.Glass.Format);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, BlockMaterials.Glass);
         }
         return mesh;

@@ -15,7 +15,7 @@ namespace Slice.Tests;
 /// The tile table, through the game's own keys and mouse on a fresh world: with armour in hand the shape key opens it
 /// on a page per shape family, every listed shape a tile on one of them; the page key turns to the next family; a tile
 /// clicked is the shape built in and shuts the table, and the table opens again on that page with it lit. A door in
-/// hand has its sizes on it; a block with nothing to pick opens none. With --shot=FILE (run windowed, so the icons
+/// hand has its sizes in every style on it; a container its styles. With --shot=FILE (run windowed, so the icons
 /// render) it saves the table open on the slopes, rounds and connectors pages, its icons drawn: FILE-slopes.png and so on.
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/TileTableTest.tscn
 /// </summary>
@@ -133,17 +133,22 @@ public partial class TileTableTest : Node
         foreach (int x in _drive.Tap(Key.B)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         BlockType doorType = cat.Type("door-plain-1x2x1");
-        var sizes = cat.VariantsOf(doorType).Select(v => v.Id).ToList();
+        // Its sizes in A, then in each of its other styles (B, C), keyed as a blueprint names them.
+        var sizes = Enumerable.Range(0, doorType.StyleCount)
+            .SelectMany(st => cat.VariantsOf(doorType).Select(v => st == 0 ? v.Id : $"{v.Id}/{v.Styles[st].StyleId}")).ToList();
         Check(Tiles.Visible && Tiles.Pages.Count == 1 && Tiles.Pages[0].Tiles.Select(t => t.Id).SequenceEqual(sizes),
-            $"a door in hand: the table has its sizes ({string.Join(", ", Tiles.Pages.SelectMany(p => p.Tiles).Select(t => t.Id))})");
+            $"a door in hand: the table has its sizes in every style ({string.Join(", ", Tiles.Pages.SelectMany(p => p.Tiles).Select(t => t.Id))})");
         foreach (int x in _drive.ClickWidget("tile:door-plain-2x2x1")) yield return x;
         Check(!Tiles.Visible && _game.Builder.Picked(doorType) == "door-plain-2x2x1", $"and the size clicked is the one that goes down ({_game.Builder.Picked(doorType)})");
 
-        // A block with nothing to pick: no table.
+        // A device with styles and one size (a container): its styles, A first.
         foreach (int x in _play.Select(3)) yield return x;
         foreach (int x in _drive.Tap(Key.B)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
-        Check(!Tiles.Visible && !_game.Menu.IsOpen, "a block with nothing to pick (a container) opens no table");
+        Check(Tiles.Visible && Tiles.Pages.Count == 1 && Tiles.Pages[0].Tiles.Select(t => t.Label).SequenceEqual(new[] { "A", "B", "C" }),
+            $"a device with styles (a container) has them on its table, A first ({string.Join(", ", Tiles.Pages.SelectMany(p => p.Tiles).Select(t => t.Label))})");
+        foreach (int x in _drive.Tap(Key.B)) yield return x;
+        foreach (int x in _drive.Wait(2)) yield return x;
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
     }

@@ -36,27 +36,12 @@ public static class DeviceDetail
             case "core": Core(k); break;
             case "constructor": Fabricator(k, t, DeviceSymbol.Gear); break;
             case "factory": Fabricator(k, t, DeviceSymbol.Grid); break;
-            case "deconstructor": Fabricator(k, t, DeviceSymbol.Down); break;
-            case "generator": Generator(k); break;
-            case "container": Container(k); break;
-            case "gyro": Gyro(k, t); break;
             case "thruster": Thruster(k, t); break;
-            case "hover": Hover(k); break;
             case "chair": Chair(k, t); break;
-            case "door": Door(k, t); break;
-            case "light": Light(k); break;
-            case "warp-drive":
-            case "fold-drive": Drive(k, t); break;
-            case "gear": Leg(k); break;
             case "weapon": Weapon(k, t); break;
             case "turret": Turret(k); break;
             case "forecast": break; // its mast and dish are its own parts
-            case "scanner": break; // its mast, dish and coil are its own parts
-            case "field-emitter": break; // its L and glowing strips are its own parts
             case "spotlight": break; // its housing, rim and lens are its own parts
-            case "shield": break; // its drum and coil rings are its own parts
-            case "solar": break; // its frame and cells are its own parts
-            case "ladder": break;
             default: Fallback(k); break;
         }
         return k.Parts;
@@ -221,65 +206,6 @@ public static class DeviceDetail
     }
 
     /// <summary>
-    /// A generator, all of it inlaid in its block: cooling fins down both flanks, a pulsing core light in a bezel on its front over
-    /// a vent, hazard bands across the front, a vent across the back and its two exhaust mouths in the top.
-    /// </summary>
-    static void Generator(Kit k)
-    {
-        foreach (Dir d in new[] { Dir.PosX, Dir.NegX })
-            foreach (float u in new[] { -0.3f, -0.21f, -0.12f, 0.12f, 0.21f, 0.3f })
-                k.Inlay(d, u - 0.014f, -0.38f, u + 0.014f, 0.38f, PartStyle.Dark, Armour(2));
-        Dir front = Dir.NegZ;
-        k.InlayDisc(front, 0f, 0.06f, 0.2f, PartStyle.Dark, Armour());
-        k.InlayDisc(front, 0f, 0.06f, 0.13f, PartStyle.Glow, Pulse(0.6f));
-        k.Inlay(front, -0.24f, -0.3f, 0.24f, -0.18f, PartStyle.Dark, Vent);
-        k.Inlay(front, -0.5f, 0.38f, 0.5f, 0.46f, PartStyle.Accent, Hazard);
-        k.Inlay(front, -0.5f, -0.46f, 0.5f, -0.38f, PartStyle.Accent, Hazard);
-        k.Inlay(Dir.PosZ, -0.36f, -0.36f, 0.36f, 0.3f, PartStyle.Dark, Vent);
-        // On the top, u runs along +X and v along -Z: the mouths stand towards the back.
-        foreach (float u in new[] { -0.24f, 0.24f })
-        {
-            k.InlayDisc(Dir.PosY, u, -0.26f, 0.075f, PartStyle.Dark, Armour(1), segments: 10);
-            k.InlayDisc(Dir.PosY, u, -0.26f, 0.055f, PartStyle.Dark, Coat(Soot, 0), segments: 10);
-        }
-    }
-
-    /// <summary>A container, all of it inlaid in its block: bands round its top and foot, two latches, a handle, and a stencilled grid.</summary>
-    static void Container(Kit k)
-    {
-        foreach (Dir d in Sides)
-        {
-            k.Inlay(d, -0.4f, 0.37f, 0.4f, 0.44f, PartStyle.Dark, Bare);
-            k.Inlay(d, -0.4f, -0.44f, 0.4f, -0.37f, PartStyle.Dark, Bare);
-        }
-        Dir front = Dir.NegZ;
-        foreach (float u in new[] { -0.29f, 0.29f })
-        {
-            k.Inlay(front, u - 0.045f, -0.06f, u + 0.045f, 0.07f, PartStyle.Dark, Armour(2));
-            k.Inlay(front, u - 0.025f, 0.07f, u + 0.025f, 0.12f, PartStyle.Dark, Bare);
-        }
-        k.Inlay(front, -0.15f, -0.27f, 0.15f, -0.2f, PartStyle.Dark, Armour(1));
-        k.Inlay(front, -0.13f, -0.25f, 0.13f, -0.22f, PartStyle.Dark, Bare);
-        k.Inlay(front, -0.13f, 0.1f, 0.13f, 0.33f, PartStyle.Body, new PartFinish { Symbol = DeviceSymbol.Grid, Texture = FaceTexture.Smooth });
-    }
-
-    /// <summary>A gyro: its ring housing shows, a band each side of the glowing rotor and a gimbal ring through it the other way, with its display on its front.</summary>
-    static void Gyro(Kit k, BlockType t)
-    {
-        // On each flank the ring housing shows through a round port: a bright outer race, a dark gap,
-        // the glowing rotor ring turning inside, and the hub.
-        foreach (Dir d in Sides)
-        {
-            k.Disc(d, 0f, 0f, 0.42f, 0.025f, PartStyle.Dark, Bare, segments: 14);
-            k.Disc(d, 0f, 0f, 0.35f, 0.012f, PartStyle.Dark, Coat(Soot, 0), lift: 0.025f, segments: 14);
-            k.Disc(d, 0f, 0f, 0.29f, 0.004f, PartStyle.Glow, Pulse(1.2f), lift: 0.037f, segments: 14);
-            k.Disc(d, 0f, 0f, 0.21f, 0.006f, PartStyle.Dark, Coat(Soot, 0), lift: 0.037f, segments: 12);
-            k.Disc(d, 0f, 0f, 0.08f, 0.03f, PartStyle.Dark, Bare, lift: 0.037f, segments: 8);
-        }
-        Display(k, t, DeviceSymbol.Gimbal);
-    }
-
-    /// <summary>
     /// A thruster's nozzle: inside its nozzle blocks, from the flange at the body's end (the data's dark disc, at the block
     /// boundary) a round bell flaring to its mouth on the exhaust face (+Z), raised ribs along it (more round a wider bell: two
     /// for each block across, and two), soot inside the mouth and a lip that glows with heat, ending at the face. Nothing stands
@@ -317,20 +243,6 @@ public static class DeviceDetail
                         points.Add(new Vector3(c * rad - s * w, s * rad + c * w, z));
             k.Hull(points, PartStyle.Dark, Bare).Mount = Dir.PosZ;
         }
-    }
-
-    /// <summary>A hover plate: its emitter is a slotted grille with a faint glow, four small emitter pods at the corners, and a hazard band.</summary>
-    static void Hover(Kit k)
-    {
-        foreach (int sx in new[] { -1, 1 })
-            foreach (int sz in new[] { -1, 1 })
-            {
-                var at = new Vector3(sx * 0.39f, 0f, sz * 0.39f);
-                k.Tube(1, at, 0.075f, 0.075f, 0.02f, 0.1f, PartStyle.Dark, Armour(1), segments: 10);
-                k.Tube(1, at, 0.05f, 0.05f, 0.005f, 0.02f, PartStyle.Glow, Grille, segments: 10);
-            }
-        k.Box(new Vector3(-0.514f, 0.1f, -0.514f), new Vector3(0.514f, 0.19f, 0.514f), PartStyle.Accent, Hazard);
-        k.Tube(1, Vector3.Zero, 0.4f, 0.4f, -0.415f, -0.4f, PartStyle.Dark, Bare, segments: 16);
     }
 
     /// <summary>
@@ -380,73 +292,6 @@ public static class DeviceDetail
         const float e = 0.01f;
         return t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark && Vector3.Max(p.Min, screen.Min) is var lo
             && Vector3.Min(p.Max, screen.Max) is var hi && lo.X <= hi.X + e && lo.Y <= hi.Y + e && lo.Z <= hi.Z + e);
-    }
-
-    /// <summary>
-    /// A door: chunky plain jambs in the frame (hazard stripes belong on a dangerous opening, never round a person's door), a status
-    /// lamp inlaid in its jamb at head height on each face, and seams across the leaf, flush with its faces.
-    /// </summary>
-    static void Door(Kit k, BlockType t)
-    {
-        // The jamb on +X (the data's dark post reaching the box's side, through its depth); the -X one mirrors it.
-        Part jamb = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark && p.Min.X > 0f && p.Max.X >= 0.5f - 1e-4f && p.Min.Z <= -0.5f + 1e-4f && p.Max.Z >= 0.5f - 1e-4f);
-        if (jamb == null) return;
-        // The chunky stop: 5 cm against each jamb's inner face, standing 5 cm either side of the leaf.
-        float stop = jamb.Min.X - 0.05f / t.Size.X;
-        foreach (int s in new[] { -1, 1 })
-            k.Box(new Vector3(s * jamb.Min.X, -0.5f, -0.15f), new Vector3(s * stop, 0.46f, 0.15f), PartStyle.Accent, Armour(1));
-        // On +Z the jamb's face runs along u = x, on -Z along u = -x.
-        float inset = (jamb.Max.X - jamb.Min.X) * 0.2f, u0 = jamb.Min.X + inset, u1 = jamb.Max.X - inset;
-        k.Inlay(Dir.PosZ, u0, 0.4f, u1, 0.455f, PartStyle.Glow, Pulse(0.25f));
-        k.Inlay(Dir.NegZ, -u1, 0.4f, -u0, 0.455f, PartStyle.Glow, Pulse(0.25f));
-        k.ClosedOnly = true;
-        Part leaf = t.Parts.FirstOrDefault(p => p.ClosedOnly && p.Style == PartStyle.Body);
-        float z = leaf?.Max.Z ?? 0.1f, foot = leaf?.Min.Y ?? -0.5f;
-        k.Box(new Vector3(-0.007f, foot, -z), new Vector3(0.007f, 0.46f, z), PartStyle.Dark, Armour(1));
-        foreach (float y in new[] { -0.32f, 0.24f })
-            k.Box(new Vector3(-stop, y - 0.01f, -z), new Vector3(stop, y + 0.01f, z), PartStyle.Dark, Armour(1));
-        k.ClosedOnly = false;
-    }
-
-    /// <summary>A light: a bezel round the lamp, a guard of two bars across it, and screws in its plate.</summary>
-    static void Light(Kit k)
-    {
-        const float z0 = 0.38f, z1 = 0.44f, e = 0.26f, b = 0.04f;
-        k.Box(new Vector3(-e, e - b, z0), new Vector3(e, e, z1), PartStyle.Dark, Armour(1));
-        k.Box(new Vector3(-e, -e, z0), new Vector3(e, -e + b, z1), PartStyle.Dark, Armour(1));
-        k.Box(new Vector3(-e, -e + b, z0), new Vector3(-e + b, e - b, z1), PartStyle.Dark, Armour(1));
-        k.Box(new Vector3(e - b, -e + b, z0), new Vector3(e, e - b, z1), PartStyle.Dark, Armour(1));
-        foreach (float x in new[] { -0.075f, 0.075f })
-            k.Box(new Vector3(x - 0.012f, -e + b, z0 + 0.004f), new Vector3(x + 0.012f, e - b, z0 + 0.02f), PartStyle.Dark, Bare);
-    }
-
-    /// <summary>A warp drive or fold drive: field coils round it, a framed emitter on its front left of its display; heavier drives carry more coils, lit between.</summary>
-    static void Drive(Kit k, BlockType t)
-    {
-        float heft = Heft(t, 10f, 12f);
-        int coils = 2 + (int)MathF.Round(heft * 2f);
-        for (int i = 0; i < coils; i++)
-        {
-            float z = -0.3f + 0.6f * i / (coils - 1);
-            Band(k, 2, z - 0.045f, z + 0.045f, 0.02f, Armour(3), PartStyle.Dark);
-            if (heft > 0.4f && i + 1 < coils) Band(k, 2, z + 0.12f, z + 0.14f, 0.01f, Pulse(0.8f), PartStyle.Glow);
-        }
-        Dir front = Dir.NegZ;
-        // The emitter's frame, kept left of the display.
-        float right = (DisplayOn(t)?.U0 ?? 0.38f) - 0.04f, left = MathF.Max(-0.46f, right - 0.68f);
-        k.Face(front, left, 0.3f, right, 0.34f, 0.03f, PartStyle.Dark, Bare);
-        k.Face(front, left, -0.34f, right, -0.3f, 0.03f, PartStyle.Dark, Bare);
-        k.Face(front, left, -0.3f, left + 0.04f, 0.3f, 0.03f, PartStyle.Dark, Bare);
-        k.Face(front, right - 0.04f, -0.3f, right, 0.3f, 0.03f, PartStyle.Dark, Bare);
-        Display(k, t, DeviceSymbol.Crystal);
-        k.Face(front, -0.5f, -0.5f, 0.5f, -0.42f, 0.012f, PartStyle.Accent, Hazard);
-    }
-
-    /// <summary>A landing leg: a broad foot pad and a hazard band under its housing.</summary>
-    static void Leg(Kit k)
-    {
-        k.Tube(1, Vector3.Zero, 0.47f, 0.47f, -0.5f, -0.44f, PartStyle.Dark, Bare, segments: 16);
-        k.Box(new Vector3(-0.414f, 0.3f, -0.414f), new Vector3(0.414f, 0.38f, 0.414f), PartStyle.Accent, Hazard);
     }
 
     /// <summary>A gun: a gatling gets its barrel cluster and an ammo box, a rocket pod a hazard band and a vent.</summary>

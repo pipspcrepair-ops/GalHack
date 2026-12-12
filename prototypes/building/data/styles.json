@@ -1,19 +1,118 @@
-// Device styles (owner, 12 Dec: "use A for each as default while keeping the other styles as style alts"). A style is a
-// per-placement choice of a device's form and seal only: its stats, size and id stay its type's, and it is picked on the tile
-// table as a shape is (the block's shape index holds it; a blueprint names it after the id, as a shape: "block 0 0 0
-// generator-t2 b"). A device's first style, A, is always its type as the components files give it, today's look, so a block or
-// blueprint that names no style is A.
-// Listed by function, past A, in tile order; every tier of the function takes them:
-//   id, name   its id in a blueprint (never "a") and its name on a tile
-//   parts      its whole form, in the components files' part format (box units, -0.5..0.5 over the whole size, so it scales
-//              over every tier); a style with its own parts takes no detail rule (DeviceDetail is A's)
-//   airtight   required, as a component's: a face seals only if its parts are solid across the whole face and no open path
-//              runs through the block from it to another face; a dead end seals (BuildTest works it out from the geometry)
-//   collide    optional: cell, parts or none in place of the type's (an open frame collides by its parts)
-// The looks drawn for the owner (device-looks-3d.png, the docs branch) wait on their design review before they come in.
+// Device styles (owner, 12 Dec: "use A for each as default while keeping the other styles as style alts"; the looks, 12 Dec:
+// "Alright, lets go with that"). A style is a per-placement choice of a device's form and seal only: its stats, size and id stay
+// its type's, and it is picked on the tile table as a shape is (the block's shape index holds it; a blueprint names it after the
+// id, as a shape: "block 0 0 0 generator-t2 b"). A block or blueprint that names no style is A.
+// Listed by line (an id less its tier: "fabricator") or else by function, in tile order; every tier takes them:
+//   id, name   its id in a blueprint and its name on a tile; a row with id a is A, the type itself, and comes first
+//   look       a drawn look (building's Looks.cs: the approved device sheet's scripts, followed closely), the sheet's front on
+//              the type's front unless the row gives its own "front"; its seal comes from its shape (SealGeometry: a face seals
+//              where its solid parts lay it whole and no open path runs through the block from it to another face)
+//   parts      instead of a look, its whole form in the components files' part format (box units, -0.5..0.5 over the whole
+//              size), with "airtight" required as a component's
+//   collide    optional: cell, parts or none in place of the type's (a look that doesn't fill its box collides by its parts)
 {
   "schema": "galhack.styles",
   "version": 1,
   "styles": {
+    "generator": [
+      {"id": "a", "name": "A", "look": "generator-a"},
+      {"id": "b", "name": "B", "look": "generator-b"},
+      {"id": "c", "name": "C", "look": "generator-c"}
+    ],
+    "capacitor": [
+      {"id": "a", "name": "A", "look": "capacitor-a"},
+      {"id": "b", "name": "B", "look": "capacitor-b"},
+      {"id": "c", "name": "C", "look": "capacitor-c"}
+    ],
+    "solar": [
+      {"id": "a", "name": "A", "look": "solar-a"},
+      {"id": "b", "name": "B", "look": "solar-b"},
+      {"id": "c", "name": "C", "look": "solar-c"}
+    ],
+    "gyro": [
+      {"id": "a", "name": "A", "look": "gyro-a"},
+      {"id": "b", "name": "B", "look": "gyro-b"},
+      {"id": "c", "name": "C", "look": "gyro-c"}
+    ],
+    "hover": [
+      {"id": "a", "name": "A", "look": "hover-a"},
+      {"id": "b", "name": "B", "look": "hover-b"},
+      {"id": "c", "name": "C", "look": "hover-c"}
+    ],
+    "gear": [
+      {"id": "a", "name": "A", "look": "gear"}
+    ],
+    "door": [
+      {"id": "a", "name": "A", "look": "door-a"},
+      {"id": "b", "name": "B", "look": "door-b"},
+      {"id": "c", "name": "C", "look": "door-c"}
+    ],
+    "life-support": [
+      {"id": "a", "name": "A", "look": "life-support-a"},
+      {"id": "b", "name": "B", "look": "life-support-b"},
+      {"id": "c", "name": "C", "look": "life-support-c"}
+    ],
+    "container": [
+      {"id": "a", "name": "A", "look": "container-a"},
+      {"id": "b", "name": "B", "look": "container-b"},
+      {"id": "c", "name": "C", "look": "container-c"}
+    ],
+    "fabricator": [
+      {"id": "a", "name": "A", "look": "fabricator-a"},
+      {"id": "b", "name": "B", "look": "fabricator-b"},
+      {"id": "c", "name": "C", "look": "fabricator-c"}
+    ],
+    "deconstructor": [
+      {"id": "a", "name": "A", "look": "decon-a"},
+      {"id": "b", "name": "B", "look": "decon-b"}
+    ],
+    "warp-drive": [
+      {"id": "a", "name": "A", "look": "warp-a", "front": "-x"},
+      {"id": "b", "name": "B", "look": "warp-b"},
+      {"id": "c", "name": "C", "look": "warp-c"}
+    ],
+    "fold-drive": [
+      {"id": "a", "name": "A", "look": "fold-a"},
+      {"id": "b", "name": "B", "look": "fold-b"},
+      {"id": "c", "name": "C", "look": "fold-c"}
+    ],
+    "shield": [
+      {"id": "a", "name": "A", "look": "shield-a"},
+      {"id": "b", "name": "B", "look": "shield-b"},
+      {"id": "c", "name": "C", "look": "shield-c"}
+    ],
+    "field-emitter": [
+      {"id": "a", "name": "A", "look": "field-emitter"}
+    ],
+    "scanner": [
+      {"id": "a", "name": "A", "look": "scanner-a"},
+      {"id": "b", "name": "B", "look": "scanner-b"},
+      {"id": "c", "name": "C", "look": "scanner-c"}
+    ],
+    "comms": [
+      {"id": "a", "name": "A", "look": "comms-a"},
+      {"id": "b", "name": "B", "look": "comms-b"},
+      {"id": "c", "name": "C", "look": "comms-c"}
+    ],
+    "drill": [
+      {"id": "a", "name": "A", "look": "drill-a"},
+      {"id": "b", "name": "B", "look": "drill-b"},
+      {"id": "c", "name": "C", "look": "drill-c"}
+    ],
+    "mining-laser": [
+      {"id": "a", "name": "A", "look": "mining-laser"}
+    ],
+    "harvester": [
+      {"id": "a", "name": "A", "look": "harvester-a"},
+      {"id": "b", "name": "B", "look": "harvester-b"},
+      {"id": "c", "name": "C", "look": "harvester-c"}
+    ],
+    "light": [
+      {"id": "a", "name": "A", "look": "light-a", "front": "-y"},
+      {"id": "b", "name": "B", "look": "light-b", "front": "-y"}
+    ],
+    "ladder": [
+      {"id": "a", "name": "A", "look": "ladder"}
+    ]
   }
 }
