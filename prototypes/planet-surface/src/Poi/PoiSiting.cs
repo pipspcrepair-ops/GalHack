@@ -441,7 +441,7 @@ public static partial class PoiSiting
         why = null;
         PlanetSurface.Skies.Requirements set = build.Set;
         FamilyDef family = lib.Families.FirstOrDefault(f => f.Id == want.Family) ?? throw new InvalidOperationException($"a wanted place: no family {want.Family}");
-        if (family.Buried) return SeatBuried(family, map, bare, landing, build.FreeAir, sites, out why);
+        if (family.Buried) return SeatBuried(family, map, bare, landing, PlanetSurface.World.BreathingRule.Shared.FreeAir(map.Spec), sites, out why);
         if (want.Type != null && !family.Types.Contains(want.Type)) { why = $"{family.Id} is never a {want.Type}"; return null; }
         if (want.Mood != null && !family.Tags.Contains("settlement")) { why = $"{family.Id} is no settlement: only a settlement's people have a temper"; return null; }
         if (want.Variant is int asked && (asked < 0 || asked >= family.Variants.Count)) { why = $"{family.Id} has {family.Variants.Count} variants"; return null; }

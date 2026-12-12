@@ -53,10 +53,7 @@
   // land hands over to the globe's sheet just under the cap, and the air thins away to black space
   // with the world curving away below.
   "crossing": {
-    // The cap, m: orbit starts here on every world, low, on Empyrion's scale, just over the clouds
-    // (their tops are about 1,000 m). The design keeps the land under it (peaks to about 900 m).
-    // Nothing stands in the atmosphere over it.
-    "altitude": { "default": 1060 },
+    // (The cap, m, where orbit starts on every world, is slice.json's climate.airCeiling.) Nothing stands in the atmosphere over it.
     // Orbit starts being made once a climb passes this share of the cap, so it is ready long before.
     "preloadAt": 0.2,
     // The gap between the two edges, m: a climb crosses at the cap and a descent this far

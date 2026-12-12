@@ -11,7 +11,7 @@ $carries = '\bStartPlace\b|\bStartOn\b|\bGame\.Place\b|\bPlace\??\.(?:Body|Star|
 $bareHome = '(?<![.\w])Home(?![\w(])'
 
 # Allowed: file and the symbol it reads (a pattern for the code line that declares or uses it; no whole-file allows). The bunker's
-# placing; the search's rim depth default; the search's environment checks (breathing and the provisional gravity).
+# placing; the search's rim depth default; the search's environment checks (breathing and its 16 km size).
 $allowed = @(
     @{ f = 'StartPlace.cs';   s = 'record StartPlace|StartPlace (?:Of|In)\(|new StartPlace\(|Orbiter StartOn\(|StartOn\(system'; why = 'the search itself: its rim depth default and its environment checks (StartOn); the bunker its set carries' },
     @{ f = 'BuildContext.cs'; s = 'Requirements Set =>';  why = 'the share: the bunker want stands on the body the start took (Share.Ground)' },

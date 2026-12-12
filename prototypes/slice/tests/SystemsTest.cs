@@ -396,7 +396,7 @@ public partial class SystemsTest : Node
 
     void HeavyWorlds(List<StarSystem> systems)
     {
-        int without = 0, heavyHome = 0, total = 0;
+        int without = 0, wrongSizeHome = 0, total = 0;
         var sizes = new SortedDictionary<int, int>();
         foreach (StarSystem s in systems)
         {
@@ -404,10 +404,10 @@ public partial class SystemsTest : Node
             if (heavy.Count == 0) without++;
             total += heavy.Count;
             foreach (Orbiter b in heavy) sizes[b.Spec.WidthKm] = sizes.GetValueOrDefault(b.Spec.WidthKm) + 1;
-            if (StartBodies[s].Spec.HighGravity && Sets[s].WidthKm == null) heavyHome++; // provisional until the owner rules (12 Dec)
+            if (StartBodies[s].Spec.WidthKm != PlanetSpec.StartWidthKm && Sets[s].WidthKm == null) wrongSizeHome++;
         }
         Check(without == 0, $"every system has a dangerous high-gravity world ({without} of {systems.Count} had none; {total} found, by size: {string.Join(", ", sizes.Select(p => $"{p.Key} km x{p.Value}"))})");
-        Check(heavyHome == 0, $"the start world itself is never the dangerous one unless a size was asked for it ({heavyHome} were)");
+        Check(wrongSizeHome == 0, $"the start world is 16 km unless a size was asked for it ({wrongSizeHome} were not)");
     }
 
     // ---- 7. A start's moons are as any system rolls them -----------------------------------------------------

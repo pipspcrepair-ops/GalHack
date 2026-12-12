@@ -51,6 +51,9 @@
     <Compile Include="..\planet-surface\src\World\BuildContext.cs" />
     <Compile Include="..\planet-surface\src\World\Generation.cs" />
     <Compile Include="..\planet-surface\src\World\RuinGrowth.cs" />
+    <!-- The breathing rule a world's build reads (PoiSiting seats the buried start where air is free), and the body's rules it reads: as planet-surface compiles them. -->
+    <Compile Include="..\planet-surface\src\World\WorldRules.cs" />
+    <Compile Include="..\survival-vitals\src\Model\**\*.cs" />
     <!-- PlanetWorld's NearestCopy. -->
     <Compile Include="..\planet-surface\src\Terrain\TileGrid.cs" />
     <!-- What FarBuilder, CoverBuilder, ClipGround and DetailReach read of the streamer: this prototype draws a fixed patch, not a stream. -->
