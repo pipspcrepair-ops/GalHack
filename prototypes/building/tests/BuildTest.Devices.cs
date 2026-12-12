@@ -11,15 +11,16 @@ namespace BlockBuilding;
 
 /// <summary>
 /// Every device's data against the owner's rules (12 Dec), in each of its styles: what each block of it seals, stated with no
-/// default, and only where its shape is solid across the whole face with no hollow in it; nothing drawn outside its box; no two
-/// of its surfaces laid on one another; displays and bays on the front only; no detail piece floating. Then a thruster's seal:
+/// default, and only where its shape is solid across the whole face with no open path through the block to another face (a dead
+/// end seals); nothing drawn outside its box; no two of its surfaces laid on one another; displays and bays on the front only;
+/// no detail piece floating. Then a thruster's seal:
 /// its body blocks seal, its nozzle blocks don't; and styles: picked per placement, saved in blueprints, A when none is named.
 /// </summary>
 public partial class BuildTest
 {
     void DeviceTests()
     {
-        Run("Device data: every face that seals is solid across the whole face, with no hollow (every style)", TestDeviceSeals);
+        Run("Device data: every face that seals is solid across the whole face, with no open path to another (every style)", TestDeviceSeals);
         Run("Device data: inside the box, nothing laid on anything", () => TestDeviceForms(Looks(Devices)));
         Run("Core and machines (with the vessel and items parts): inside the box, nothing laid on anything",
             () => TestDeviceForms(Looks(AllDevices.Where(t => t.IsCore || t.Function is "constructor" or "deconstructor" or "factory"))));
@@ -170,21 +171,35 @@ public partial class BuildTest
     });
 
     /// <summary>
-    /// The style mechanism on a catalogue given one test style (the generators' B, an open frame that seals nothing): A is the type
+    /// The style mechanism on a catalogue given test styles for the generators: B an open frame that seals nothing, C a solid block
+    /// with a recess in its front closed at the back, D one with a channel from its front turning up out of its top. A is the type
     /// itself; a block made in B keeps the type's id and stats but takes B's parts and seal (the face tables too); a blueprint
-    /// saves B after the id and loads it back; a block line naming no style is A; a style the type hasn't is refused.
+    /// saves B after the id and loads it back; a block line naming no style is A; a style the type hasn't is refused. The seal
+    /// rule on the shapes: C's recess is a dead end and seals; D's channel is covered seen straight on, but joins its front and top,
+    /// so neither seals.
     /// </summary>
     static void TestStyles()
     {
-        const string Row = "{\"schema\": \"galhack.styles\", \"version\": 1, \"styles\": {\"generator\": [{\"id\": \"b\", \"name\": \"Frame\", \"airtight\": \"none\", \"collide\": \"parts\","
-            + " \"parts\": [{\"box\": [-0.5, -0.5, -0.5, -0.4, 0.5, 0.5]}, {\"box\": [0.4, -0.5, -0.5, 0.5, 0.5, 0.5]}]}]}}";
-        Catalogue cat = Catalogue.Load(name => name == Catalogue.StylesFile ? Row : GameData.ReadText($"{GameData.DataDir}/{name}"));
+        static string Style(string id, string airtight, params string[] boxes) =>
+            $"{{\"id\": \"{id}\", \"name\": \"{id.ToUpperInvariant()}\", \"airtight\": {airtight}, \"collide\": \"parts\", \"parts\": [{string.Join(", ", boxes.Select(x => $"{{\"box\": [{x}]}}"))}]}}";
+        string row = "{\"schema\": \"galhack.styles\", \"version\": 1, \"styles\": {\"generator\": ["
+            + Style("b", "\"none\"", "-0.5, -0.5, -0.5, -0.4, 0.5, 0.5", "0.4, -0.5, -0.5, 0.5, 0.5, 0.5") + ", "
+            + Style("c", "\"all\"", "-0.5, -0.5, -0.2, 0.5, 0.5, 0.5", "-0.5, -0.5, -0.5, -0.3, 0.5, -0.2", "0.3, -0.5, -0.5, 0.5, 0.5, -0.2",
+                "-0.3, -0.5, -0.5, 0.3, -0.3, -0.2", "-0.3, 0.3, -0.5, 0.3, 0.5, -0.2") + ", "
+            + Style("d", "[\"-z\", \"+y\"]", "-0.5, -0.5, -0.5, -0.1, 0.5, 0.5", "0.1, -0.5, -0.5, 0.5, 0.5, 0.5", "-0.1, -0.5, -0.5, 0.1, -0.1, 0.5",
+                "-0.1, -0.1, 0.1, 0.1, 0.1, 0.5", "-0.1, 0.1, -0.5, 0.1, 0.5, -0.1", "-0.1, 0.1, 0.1, 0.1, 0.5, 0.5") + "]}}";
+        Catalogue cat = Catalogue.Load(name => name == Catalogue.StylesFile ? row : GameData.ReadText($"{GameData.DataDir}/{name}"));
         BlockType gen = cat.Type("generator-t1");
-        Check(gen.StyleCount == 2 && gen.Styles[0] == gen && gen.StyleId == "a", $"{gen.Id} has A (itself) and B ({gen.StyleCount} styles)");
+        Check(gen.StyleCount == 4 && gen.Styles[0] == gen && gen.StyleId == "a", $"{gen.Id} has A (itself), B, C and D ({gen.StyleCount} styles)");
+        BlockType recess = gen.Styles[2], channel = gen.Styles[3];
+        Check(!Uncovering(recess).Any() && !OpenPaths(recess).Any(), $"a recess closed at its back is a dead end: C seals all round ({string.Join("; ", Uncovering(recess).Concat(OpenPaths(recess)))})");
+        var joins = OpenPaths(channel).ToList();
+        Check(!Uncovering(channel).Any() && joins.Contains("-z to +y") && joins.Contains("+y to -z"),
+            $"a channel covered seen straight on still breaks both faces it joins: D's front and top ({string.Join("; ", joins)})");
         BlockType b = gen.Styles[1];
         Check(b.Id == gen.Id && b.Index == gen.Index && b.Mass == gen.Mass && b.Size == gen.Size && b.Parts.Count == 2 && b.Detail.Count == 0,
             "B keeps the type's id, index, stats and size and takes its own parts, no detail rule");
-        Check(Catalogue.TryGetStyle(gen, "b", out int one) && one == 1 && !Catalogue.TryGetStyle(gen, "c", out _), "a type knows its styles by id");
+        Check(Catalogue.TryGetStyle(gen, "b", out int one) && one == 1 && !Catalogue.TryGetStyle(gen, "z", out _), "a type knows its styles by id");
 
         var s = new Structure(cat);
         PlaceError[] placed = { Building.Place(s, new Int3(1, 0, 0), Building.Make(s, cat.CoreType), Claim.None),
@@ -199,7 +214,7 @@ public partial class BuildTest
         Structure back = Blueprint.Load(text, cat, out List<string> errors);
         Check(errors.Count == 0 && back.LookOf(back.Get(new Int3(2, 0, 0))) == b && back.LookOf(back.Get(new Int3(0, 0, 0))) == gen,
             $"the blueprint loads B back and A where it names none ({string.Join("; ", errors)})");
-        Blueprint.Load(text.Replace($" {gen.Id} b", $" {gen.Id} c"), cat, out List<string> wrong);
+        Blueprint.Load(text.Replace($" {gen.Id} b", $" {gen.Id} z"), cat, out List<string> wrong);
         Check(wrong.Count > 0, $"a style the type hasn't is refused ({string.Join("; ", wrong)})");
         Blueprint.Load(text, GameData.Catalogue, out List<string> plain);
         Check(plain.Count > 0, "a catalogue without the style refuses it rather than guessing");
@@ -209,32 +224,97 @@ public partial class BuildTest
     static string Named(BlockType t) => t.Styles == null || t.Styles[0] == t ? t.Id : $"{t.Id}/{t.StyleId}";
 
     /// <summary>
-    /// The owner's rule (12 Dec: "why would any of these seal it's mount face? It looks like the base doesn't cover the whole face"):
-    /// every component, in every style, states what it seals, and a face it says seals is solid across the whole of it (over each
-    /// of its cells that seals it, its solid parts as it stands closed cover every point, seen along the face's normal) with no
-    /// hollow cut into it. The data can't claim a seal its shape doesn't make.
+    /// The owner's rules (12 Dec: "why would any of these seal it's mount face? It looks like the base doesn't cover the whole face";
+    /// "Yes, dead-ends seal"): every component, in every style, states what it seals, and a face it says seals is solid across the
+    /// whole of it (over each of its cells that seals it, its solid parts as it stands closed cover every point, seen along the
+    /// face's normal) with no open path from it through the block to another face. A recess closed at its back is a dead end and
+    /// seals; a channel, an open frame, a notch across an edge or the gap round a post doesn't. The data can't claim a seal its
+    /// shape doesn't make.
     /// </summary>
     void TestDeviceSeals()
     {
         var looks = Looks(AllDevices).ToList();
         var unstated = looks.Where(t => !t.SealStated).Select(Named).ToList();
         Check(unstated.Count == 0, $"every component, in every style, states what it seals ({string.Join(", ", unstated)})");
-        var open = new List<string>();
-        var hollow = new List<string>();
-        int faces = 0;
-        foreach (BlockType t in looks)
-        {
-            var (drawn, _) = AsDrawn(t);
-            foreach (Dir d in Dirs.All)
-            {
-                if (t.SealOn(d) == Coverage.None) continue;
-                faces++;
-                if (Uncovered(t, d, out string at) is int n && n > 0) open.Add($"{Named(t)} {Dirs.Names[(int)d]} ({n} cm2 open, first at {at})");
-                if (HollowIn(t, drawn, d, out string h) is int m && m > 0) hollow.Add($"{Named(t)} {Dirs.Names[(int)d]} ({m} cm2, first at {h})");
-            }
-        }
+        int faces = looks.Sum(t => Dirs.All.Count(d => t.SealOn(d) != Coverage.None));
+        var open = looks.SelectMany(t => Uncovering(t).Select(f => $"{Named(t)} {f}")).ToList();
+        var through = looks.SelectMany(t => OpenPaths(t).Select(f => $"{Named(t)} {f}")).ToList();
         Check(faces > 0 && open.Count == 0, $"every one of {faces} sealing faces is solid across the whole face ({string.Join("; ", open)})");
-        Check(hollow.Count == 0, $"no face that seals has a hollow cut into it ({string.Join("; ", hollow)})");
+        Check(through.Count == 0, $"no sealing face has an open path through its block to another face ({string.Join("; ", through)})");
+    }
+
+    /// <summary>Each face a look says seals that its solid parts don't cover whole (as "+x (n cm2 open, first at u, v)").</summary>
+    static IEnumerable<string> Uncovering(BlockType t) =>
+        Dirs.All.Where(d => t.SealOn(d) != Coverage.None).Select(d => Uncovered(t, d, out string at) is int n && n > 0 ? $"{Dirs.Names[(int)d]} ({n} cm2 open, first at {at})" : null).Where(f => f != null);
+
+    /// <summary>The voxels a block's box is cut into along each axis for <see cref="OpenPaths"/>: 5 cm a cell.</summary>
+    const int VoxelsACell = 20;
+
+    /// <summary>
+    /// Each face a look says seals that empty space inside its box joins to another face (as "-z to +y"): its box cut into 5 cm
+    /// voxels, a voxel solid where a solid part (standing closed) reaches into it; from the bare voxels on the face, over the cells
+    /// that seal it, a flood through bare voxels that reaches a voxel on any other face of the box.
+    /// </summary>
+    static IEnumerable<string> OpenPaths(BlockType t)
+    {
+        int[] n = { t.Size.X * VoxelsACell, t.Size.Y * VoxelsACell, t.Size.Z * VoxelsACell };
+        int Index(int x, int y, int z) => x + n[0] * (y + n[1] * z);
+        var solid = new bool[n[0] * n[1] * n[2]];
+        foreach (Part p in t.Parts.Where(p => p.Shows(default)))
+        {
+            // Its planes, each turned to face out from its middle.
+            N.Vector3 middle = (p.Min + p.Max) * 0.5f;
+            var planes = p.Polygons.Select(q => (Normal: q.Normal, D: N.Vector3.Dot(q.Normal, q.Points[0])))
+                .Select(f => N.Vector3.Dot(f.Normal, middle) <= f.D ? f : (Normal: -f.Normal, D: -f.D)).ToArray();
+            int Lo(int a) => Math.Max(0, (int)MathF.Floor((Geometry.Get(p.Min, a) + 0.5f) * n[a]));
+            int Hi(int a) => Math.Min(n[a] - 1, (int)MathF.Ceiling((Geometry.Get(p.Max, a) + 0.5f) * n[a]) - 1);
+            for (int z = Lo(2); z <= Hi(2); z++)
+                for (int y = Lo(1); y <= Hi(1); y++)
+                    for (int x = Lo(0); x <= Hi(0); x++)
+                    {
+                        N.Vector3 lo = new N.Vector3((float)x / n[0], (float)y / n[1], (float)z / n[2]) - new N.Vector3(0.5f),
+                            hi = new N.Vector3((float)(x + 1) / n[0], (float)(y + 1) / n[1], (float)(z + 1) / n[2]) - new N.Vector3(0.5f);
+                        // The part reaches into the voxel unless one of its planes has the whole voxel on or past it.
+                        if (planes.All(f => N.Vector3.Dot(f.Normal, new N.Vector3(f.Normal.X < 0 ? hi.X : lo.X, f.Normal.Y < 0 ? hi.Y : lo.Y, f.Normal.Z < 0 ? hi.Z : lo.Z)) < f.D - 1e-5f))
+                            solid[Index(x, y, z)] = true;
+                    }
+        }
+        foreach (Dir d in Dirs.All)
+        {
+            if (t.SealOn(d) == Coverage.None) continue;
+            int axis = (int)d / 2, layer = d.Sign() > 0 ? n[axis] - 1 : 0;
+            var seen = new bool[solid.Length];
+            var todo = new Stack<(int X, int Y, int Z)>();
+            for (int z = 0; z < n[2]; z++)
+                for (int y = 0; y < n[1]; y++)
+                    for (int x = 0; x < n[0]; x++)
+                    {
+                        int[] at = { x, y, z };
+                        if (at[axis] != layer || solid[Index(x, y, z)]) continue;
+                        Int3 cell = new(x / VoxelsACell, y / VoxelsACell, z / VoxelsACell);
+                        if (t.AirtightCells != null && !BlockType.Has(t.AirtightCells[Footprint.CellIndex(t, cell)], d)) continue;
+                        seen[Index(x, y, z)] = true;
+                        todo.Push((x, y, z));
+                    }
+            Dir? reached = null;
+            while (todo.Count > 0 && reached == null)
+            {
+                var (x, y, z) = todo.Pop();
+                int[] at = { x, y, z };
+                foreach (Dir e in Dirs.All)
+                    if (e != d && at[(int)e / 2] == (e.Sign() > 0 ? n[(int)e / 2] - 1 : 0)) reached = e;
+                foreach (Dir e in Dirs.All)
+                {
+                    Int3 q = new Int3(x, y, z) + e.Vec();
+                    if (q.X < 0 || q.Y < 0 || q.Z < 0 || q.X >= n[0] || q.Y >= n[1] || q.Z >= n[2]) continue;
+                    int i = Index(q.X, q.Y, q.Z);
+                    if (solid[i] || seen[i]) continue;
+                    seen[i] = true;
+                    todo.Push((q.X, q.Y, q.Z));
+                }
+            }
+            if (reached is Dir to) yield return $"{Dirs.Names[(int)d]} to {Dirs.Names[(int)to]}";
+        }
     }
 
     /// <summary>Does the cell of face <paramref name="d"/> under raster point (i, j) of R (its middle) seal it (each cell of a block sealed by layer its own)?</summary>
@@ -357,72 +437,7 @@ public partial class BuildTest
 
     static string Name(BlockType t, int k) => k < t.Parts.Count ? $"part{k}" : $"detail{k - t.Parts.Count}";
 
-    /// <summary>
-    /// How much of face <paramref name="d"/>, over the cells that seal it, is a hollow (cm² in box units, a 1 cm raster): bare, and shut in
-    /// by what is drawn on the face so no edge of the face reaches it. A face only partly covered (a mount smaller than its cell, a
-    /// doorway's frame) is no hollow; a pocket cut into a covered face is.
-    /// </summary>
-    static int HollowIn(BlockType t, Polygon[][] drawn, Dir d, out string first)
-    {
-        first = null;
-        int axis = (int)d / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
-        const int R = 100;
-        bool Seals(int i, int j) => SealsAt(t, d, i, j, R);
-        // A display's window closes the face as its pane does (never drawn, it is no gap).
-        var on = drawn.Where((_, k) => k < t.Parts.Count + t.Detail.Count && (k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count]).Shows(default))
-            .SelectMany(p => p).Concat(t.Detail.Where(p => p.Window).SelectMany(p => p.Polygons)).Where(p => p.Boundary == d).ToList();
-        var bare = new bool[R, R];
-        bool any = false;
-        for (int i = 0; i < R; i++)
-            for (int j = 0; j < R; j++)
-            {
-                if (!Seals(i, j)) continue;
-                any = true;
-                float a = (i + 0.5f) / R - 0.5f, b = (j + 0.5f) / R - 0.5f;
-                bare[i, j] = !on.Any(p => Inside(p.Points, u, v, a, b));
-            }
-        if (!any) return 0;
-        // Flood the bare from the face's edges (and from what doesn't seal: open to it): what stays unreached is shut in.
-        var open = new bool[R, R];
-        var todo = new Stack<(int, int)>();
-        for (int i = 0; i < R; i++)
-            for (int j = 0; j < R; j++)
-                if ((i == 0 || j == 0 || i == R - 1 || j == R - 1 || !Seals(i, j)) && (bare[i, j] || !Seals(i, j))) { open[i, j] = true; todo.Push((i, j)); }
-        while (todo.Count > 0)
-        {
-            var (i, j) = todo.Pop();
-            foreach (var (x, y) in new[] { (i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1) })
-                if (x >= 0 && y >= 0 && x < R && y < R && !open[x, y] && bare[x, y]) { open[x, y] = true; todo.Push((x, y)); }
-        }
-        int shut = 0;
-        for (int i = 0; i < R; i++)
-            for (int j = 0; j < R; j++)
-                if (bare[i, j] && !open[i, j])
-                {
-                    first ??= $"{(i + 0.5f) / R - 0.5f:F3}, {(j + 0.5f) / R - 0.5f:F3}";
-                    shut++;
-                }
-        return shut;
-    }
-
     static int Get(Int3 v, int axis) => axis switch { 0 => v.X, 1 => v.Y, _ => v.Z };
-
-    /// <summary>Is (a, b) inside the convex polygon, its points taken on axes u and v?</summary>
-    static bool Inside(N.Vector3[] pts, int u, int v, float a, float b)
-    {
-        int sign = 0;
-        for (int k = 0; k < pts.Length; k++)
-        {
-            N.Vector3 p = pts[k], q = pts[(k + 1) % pts.Length];
-            float pu = Geometry.Get(p, u), pv = Geometry.Get(p, v), qu = Geometry.Get(q, u), qv = Geometry.Get(q, v);
-            float cross = (qu - pu) * (b - pv) - (qv - pv) * (a - pu);
-            if (MathF.Abs(cross) < 1e-5f) continue; // on its edge (to the cut's rounding): a point two faces share is covered
-            int s = cross > 0 ? 1 : -1;
-            if (sign == 0) sign = s;
-            else if (s != sign) return false;
-        }
-        return sign != 0;
-    }
 
     /// <summary>
     /// A hull round a T3 thruster: its three body blocks stand in the room and its back wall, its two nozzle blocks outside; the room

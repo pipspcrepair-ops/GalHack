@@ -241,11 +241,10 @@ public partial class BuildTest
         }
         Check(good == _box2.Cells, $"each of the container's {_box2.Cells} cells has 5 outer faces and an inner one that joins, covers and seals nothing apart ({good})");
 
-        // An open door's cells pass air everywhere; a shut one seals all round but its foot (its leaf doesn't cover the floor face).
+        // An open door's cells pass air everywhere; a shut one seals all round.
         Structure t = MultiDeck();
         Building.Place(t, anchor, Building.Make(t, _door2), Claim.None);
-        Check(Footprint.Cells(anchor, _door2, 0).All(c => _cat.SealMask(t.Get(c)) == (Footprint.OuterMask(_door2, t.Get(c)) & _door2.AirtightFaces)) && !BlockType.Has(_door2.AirtightFaces, Dir.NegY),
-            "a shut 2x2x1 door seals every outer face of its cells but its foot");
+        Check(Footprint.Cells(anchor, _door2, 0).All(c => _cat.SealMask(t.Get(c)) == 0x3f), "a shut 2x2x1 door is sealed in every cell");
         Building.Toggle(t, anchor + new Int3(1, 1, 0));
         Check(Footprint.Cells(anchor, _door2, 0).All(c => t.Get(c).Open && _cat.SealMask(t.Get(c)) == 0), "toggling it from a filler opens the whole door, every cell passing air");
     }
@@ -360,7 +359,8 @@ public partial class BuildTest
         open.Set(new Int3(4, 4, 4), od);
         ChunkMeshData od2 = ChunkMesher.Build(open, Int3.Zero);
         float frame = od2.Boxes.Sum(x => x.size.X * x.size.Y * x.size.Z) / Mathf.Pow(open.Grid.CellSize, 3);
-        Check(od2.Boxes.Count == 3 && frame < 1f, $"open, only its frame collides: 3 boxes, stretched over the doorway ({frame:0.##} cells)");
+        int frameParts = _door2.Parts.Count(p => !p.ClosedOnly);
+        Check(od2.Boxes.Count == frameParts && frame < 1f, $"open, only its frame collides: {frameParts} boxes (jambs, lintel, sill), stretched over the doorway ({frame:0.##} cells)");
 
         // Across a chunk border: drawn once, from the anchor's chunk; the other chunk draws none of it.
         var x = new Structure(_cat);

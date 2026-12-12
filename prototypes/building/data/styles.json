@@ -7,8 +7,8 @@
 //   id, name   its id in a blueprint (never "a") and its name on a tile
 //   parts      its whole form, in the components files' part format (box units, -0.5..0.5 over the whole size, so it scales
 //              over every tier); a style with its own parts takes no detail rule (DeviceDetail is A's)
-//   airtight   required, as a component's: a face seals only if its parts are solid across the whole face with no hollow in it
-//              (BuildTest works it out from the geometry)
+//   airtight   required, as a component's: a face seals only if its parts are solid across the whole face and no open path
+//              runs through the block from it to another face; a dead end seals (BuildTest works it out from the geometry)
 //   collide    optional: cell, parts or none in place of the type's (an open frame collides by its parts)
 // The looks drawn for the owner (device-looks-3d.png, the docs branch) wait on their design review before they come in.
 {
