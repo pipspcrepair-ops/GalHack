@@ -172,7 +172,7 @@ public sealed partial class Staging
     IEnumerable<int> StairShot(Vessel v, string file)
     {
         var s = v.Structure;
-        var stairs = s.Blocks().Where(b => s.TypeOf(b.block).Function == "stairs").ToList();
+        var stairs = s.Blocks().Where(b => s.ShapeOf(b.block).IsStairs).ToList();
         int top = stairs.Max(b => b.pos.Y);
         var (pos, block) = stairs.Where(b => b.pos.Y == top).First();
         GalHack.Structures.Int3 rise = GalHack.Structures.Dirs.Vec(GalHack.Structures.Orientations.ToWorld(block.Rot, GalHack.Structures.Dir.PosZ));

@@ -562,6 +562,11 @@ public partial class Game : Node3D
         if (Menu.IsOpen && Slice.Items.ItemViews.Focused != null && (c.Typed.Length > 0 || c.Backspaces > 0))
             Slice.Items.ItemViews.Type(c.Typed, c.Backspaces);
         if (c.WasPressed(Key.Tab)) { Slice.Items.ItemViews.Focused = null; Menu.Toggle(); }
+        if (Slice.Items.ItemViews.Focused == null)
+        {
+            if (c.WasPressed(Key.B)) ToggleTiles();
+            if (c.WasPressed(Key.N) && Menu.Tiles.Visible) Menu.Tiles.TurnPage();
+        }
         if (c.WasPressed(Key.M) && Slice.Items.ItemViews.Focused == null)
         {
             if (Menu.IsOpen && Menu.Tab == Slice.Ui.MenuTab.Map) Menu.Close();
@@ -695,7 +700,7 @@ public partial class Game : Node3D
             if (c.Wheel != 0 && hand == HandKind.Block)
             {
                 if (decoInHand) Builder.NextPiece(c.Wheel);
-                else Builder.NextShape(c.Wheel);
+                else StepBar(c.Wheel);
             }
             if (decoInHand && c.WasPressed(Key.G)) Builder.NextTheme();
             if (decoInHand && c.WasPressed(Key.R)) Builder.TurnDeco();
@@ -706,7 +711,21 @@ public partial class Game : Node3D
                 Builder.MirrorX = !Builder.MirrorX;
             }
         }
-        else if (c.Wheel != 0 && !plating) Select((Local.Pack.Selected + Math.Sign(c.Wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
+        else if (c.Wheel != 0 && !plating) StepBar(c.Wheel);
+    }
+
+    void StepBar(int wheel) => Select((Local.Pack.Selected + Math.Sign(wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
+
+    /// <summary>
+    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes),
+    /// a tile clicked picked for it.
+    /// </summary>
+    public void ToggleTiles()
+    {
+        if (Menu.Tiles.Visible) { Menu.Close(); return; }
+        if (Menu.IsOpen || Local == null || Local.Pack.Hand != HandKind.Block || Builder.TypeOf(Local.Pack.HandItem) is not { } t) return;
+        var pages = Builder.Pages(t);
+        if (pages.Count > 0) Menu.OpenTiles(Slice.Construction.BuildTool.TableOf(t), pages, Builder.Picked(t), id => Builder.Pick(t, id));
     }
 
     /// <summary>How soon a number pressed again counts as a double tap, seconds.</summary>

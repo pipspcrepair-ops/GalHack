@@ -131,7 +131,7 @@ public partial class BlueprintTest : Node
         var ducks = walk.Ducks().ToList();
         Check(ducks.Count == 0, $"{name}: {WalkGrid.HeadRoom} m of head room at every cell walked, doorways and stairs too (lowest {walk.LeastHeadRoom() * 0.5f:F1} m{(ducks.Count > 0 ? $"; would duck at {ducks.Count} cells such as {ducks[0]}" : "")})");
         // Every room is walked to: a machine or locker in a room can be stood beside from outside (the core sits under the floor).
-        var shut = s.Blocks().Where(x => { BlockType t = s.TypeOf(x.block); return !t.IsArmor && !t.IsThruster && !t.IsDoor && !t.IsLight && t.Collide == Collide.Cell && t.Function != "gear" && t.Function != "stairs" && t.Id != "core"; })
+        var shut = s.Blocks().Where(x => { BlockType t = s.TypeOf(x.block); return !t.IsArmor && !t.IsThruster && !t.IsDoor && !t.IsLight && t.Collide == Collide.Cell && t.Function != "gear" && t.Id != "core"; })
             .Where(x => walk.ShutIn(x.pos, x.block)).ToList();
         Check(shut.Count == 0, $"{name}: every machine, locker and chair has a floor walked to beside it{(shut.Count > 0 ? $" ({shut.Count} shut in, such as {s.TypeOf(shut[0].block).Id} at {shut[0].pos})" : "")}");
 
@@ -452,7 +452,7 @@ public sealed class WalkGrid
                     var c = new Int3(x, y, z);
                     if (!s.TryGetBlock(c, out Int3 anchor, out Block b)) continue;
                     BlockType t = s.TypeOf(b);
-                    if (t.Function == "stairs")
+                    if (s.ShapeOf(b).IsStairs)
                     {
                         if (Fits(x, z, 2 * y, c)) Nodes.Add((x, z, 2 * y));
                         if (Fits(x, z, 2 * y + 1, c)) Nodes.Add((x, z, 2 * y + 1));
@@ -554,9 +554,9 @@ public sealed class WalkGrid
     public bool OnStairsOrDoor((int X, int Z, int H) n)
     {
         int y = (n.H + 1) / 2;
-        bool Is(Int3 c, Func<BlockType, bool> f) => _s.TryGetBlock(c, out _, out Block b) && f(_s.TypeOf(b));
-        return Is(new Int3(n.X, y, n.Z), t => t.IsDoor) || Is(new Int3(n.X, (int)MathF.Floor(n.H / 2f), n.Z), t => t.Function == "stairs")
-            || Is(new Int3(n.X, y - 1, n.Z), t => t.Function == "stairs");
+        bool Is(Int3 c, Func<Block, bool> f) => _s.TryGetBlock(c, out _, out Block b) && f(b);
+        return Is(new Int3(n.X, y, n.Z), b => _s.TypeOf(b).IsDoor) || Is(new Int3(n.X, (int)MathF.Floor(n.H / 2f), n.Z), b => _s.ShapeOf(b).IsStairs)
+            || Is(new Int3(n.X, y - 1, n.Z), b => _s.ShapeOf(b).IsStairs);
     }
 
     /// <summary>In a 2 x 2 square of places at its height (doorways and stairs are let off: a door is as wide as it is).</summary>

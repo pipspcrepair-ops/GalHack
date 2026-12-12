@@ -45,6 +45,7 @@ public partial class BuildTest : Node
         Run("One grid", TestOneGrid);
         Run("Mass, power and thrust", TestStats);
         Run("Shapes", TestShapes);
+        Run("Shape data", TestShapeData);
         Run("Upgrading in place", TestUpgrade);
         Run("Plating", TestPlating);
         Run("Device ladders", TestLadders);
@@ -75,7 +76,7 @@ public partial class BuildTest : Node
     /// </summary>
     void TestDeviceDetail()
     {
-        foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor && !t.IsLadder && t.Function != "stairs")) // ladders and stairs are no devices
+        foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor && !t.IsLadder)) // ladders are no devices
             Check(t.Detail.Count > 0, $"{t.Id} has detail from its rule ({t.Detail.Count} parts)");
 
         // A screen's symbol: pattern 7, the symbol in the stencil bits, and the accent's centre inside the polygon.
@@ -299,7 +300,7 @@ public partial class BuildTest : Node
         var volumes = new Dictionary<string, float>
         {
             ["cube"] = 1f, ["slope"] = 0.5f, ["corner"] = 1f / 6f, ["invcorner"] = 5f / 6f,
-            ["wedge"] = 0.25f, ["half"] = 0.5f, ["plate"] = 0.125f,
+            ["slope-2-low"] = 0.25f, ["half"] = 0.5f, ["plate"] = 0.125f,
         };
         foreach (var (id, v) in volumes)
             Check(Near(_cat.Shape(id).Volume, v, 1e-4), $"{id} has volume {v:0.###}");
@@ -712,25 +713,35 @@ public partial class BuildTest : Node
     {
         Structure s = NewShip();
         s.Mode = CoreMode.Base;
-        for (int x = -1; x <= 200; x++)
-            for (int z = -1; z <= 1; z++)
-                if (x != 0 || z != 0) s.Set(new Int3(x, 0, z), Block(s, _steel));
+        int floored = -2;
+        void Floor(int to)
+        {
+            for (; floored < to; floored++)
+                for (int z = -1; z <= 1; z++)
+                    if (floored + 1 != 0 || z != 0) s.Set(new Int3(floored + 1, 0, z), Block(s, _steel));
+        }
 
         Orientations.TryParse("+z+y", out int backDown); // wall-mounted parts (light, ladder) hang from their back
         int x0 = 1, placedOk = 0, tried = 0;
+        var unplaced = new List<string>();
         foreach (BlockType t in _cat.Types.Skip(1))
         {
             if (t.IsCore) continue; // the one core is already in the floor
             foreach (ShapeDef shape in t.IsArmor ? _cat.Shapes : new ShapeDef[] { null })
             {
-                int rot = t.IsArmor || BlockType.Has(t.AttachFaces, Dir.NegY) ? 0 : backDown;
+                // A shape stands on whichever of its faces reaches the floor (a beam on its end).
+                int rot = t.IsArmor ? Enumerable.Range(0, Orientations.Count).FirstOrDefault(r => shape.Face(Orientations.ToLocal(r, Dir.NegY)) != Coverage.None)
+                    : BlockType.Has(t.AttachFaces, Dir.NegY) ? 0 : backDown;
                 tried++;
                 var (lo, hi) = Footprint.Box(t, rot);
-                if (Building.Place(s, new Int3(x0 - lo.X, 1 - lo.Y, -lo.Z), Building.Make(s, t, shape, rot), Claim.None) == PlaceError.None) placedOk++;
+                Floor(x0 + hi.X - lo.X + 1); // the floor runs on as far as the row goes
+                PlaceError e = Building.Place(s, new Int3(x0 - lo.X, 1 - lo.Y, -lo.Z), Building.Make(s, t, shape, rot), Claim.None);
+                if (e == PlaceError.None) placedOk++;
+                else if (unplaced.Count < 8) unplaced.Add($"{t.Id}{(shape != null ? " " + shape.Id : "")} {e}");
                 x0 += hi.X - lo.X + 1;
             }
         }
-        Check(placedOk == tried, $"every block type and shape can be placed on a base ({placedOk}/{tried})");
+        Check(placedOk == tried, $"every block type and shape can be placed on a base ({placedOk}/{tried}){(unplaced.Count > 0 ? "; not: " + string.Join(", ", unplaced) : "")}");
 
         var before = s.Blocks().ToDictionary(x => x.pos, x => x.block);
         StructureStats statsBefore = StructureStats.Compute(s);

@@ -28,9 +28,9 @@ public sealed class ShapeFit
                 Mat3 m = Orientations.Matrix(rot);
                 int mask = 0;
                 for (int i = 0; i < 8; i++)
-                    if (shape.HullPoints.Any(p => Vector3.DistanceSquared(m.Apply(p), Corner(i)) < 1e-6f)) mask |= 1 << i;
-                // A shape whose points aren't all cell corners (a wedge's half height) can't be told by its corners.
-                if (shape.HullPoints.All(p => Enumerable.Range(0, 8).Any(i => Vector3.DistanceSquared(m.Apply(p), Corner(i)) < 1e-6f)) && fits.All(f => f.Mask != mask))
+                    if (shape.Points.Any(p => Vector3.DistanceSquared(m.Apply(p), Corner(i)) < 1e-6f)) mask |= 1 << i;
+                // A shape whose points aren't all cell corners (a 1:2 slope's half height) can't be told by its corners.
+                if (shape.Points.All(p => Enumerable.Range(0, 8).Any(i => Vector3.DistanceSquared(m.Apply(p), Corner(i)) < 1e-6f)) && fits.All(f => f.Mask != mask))
                     fits.Add((shape, rot, mask));
             }
         }

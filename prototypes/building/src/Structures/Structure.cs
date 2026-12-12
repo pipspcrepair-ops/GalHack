@@ -405,7 +405,7 @@ public sealed class Structure
 
     /// <summary>
     /// True if a point (structure frame, in cells; cell (0,0,0) is centred on the origin) is inside a block's real shape, as
-    /// it collides: an armour block's hull, a part-colliding block's parts (stretched over all its cells), a whole cell for the
+    /// it collides: an armour block's shape (its parts), a part-colliding block's parts (stretched over all its cells), a whole cell for the
     /// rest. The air over a half block or a slope, or above a stair's step, is open. A point on a face is outside.
     /// </summary>
     public bool SolidAt(System.Numerics.Vector3 local)
@@ -417,12 +417,7 @@ public sealed class Structure
         const float Eps = 1e-3f;
         // In the block's own frame (unturned), from its anchor's centre.
         System.Numerics.Vector3 q = Orientations.Matrix(b.Rot).Transposed().Apply(local - (cell + b.ToAnchor).ToVector3());
-        if (t.IsArmor)
-        {
-            foreach (Polygon f in ShapeOf(b).Polygons)
-                if (System.Numerics.Vector3.Dot(f.Normal, q - f.Points[0]) > -Eps) return false;
-            return true;
-        }
+        if (t.IsArmor) return ShapeOf(b).Contains(q, Eps);
         foreach (Part p in t.Parts)
         {
             if (!p.Shows(b)) continue;

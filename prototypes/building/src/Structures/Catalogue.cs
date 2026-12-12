@@ -198,7 +198,7 @@ public sealed class BlockType
 /// Every grid, shape, material and component, loaded from the JSON files in data/. Nothing about
 /// blocks is hard-coded: a new material or component is a new entry in a data file.
 /// </summary>
-public sealed class Catalogue
+public sealed partial class Catalogue
 {
     public const string GridsFile = "grids.json", MaterialsFile = "materials.json",
         ShapesFile = "shapes.json", ComponentsFile = "components.json";
@@ -208,6 +208,7 @@ public sealed class Catalogue
     readonly Dictionary<string, ShapeDef> _shapeById = new();
     readonly Dictionary<string, BlockType> _typeById = new();
     readonly List<(string old, string now)> _was = new(); // old ids, read as the types that replaced them
+    readonly Dictionary<string, string> _wasShape = new(); // old ids that are a type in a shape now: the shape
 
     public GridDef Grid { get; private set; }
     public IReadOnlyList<ShapeDef> Shapes => _shapes;
@@ -222,6 +223,18 @@ public sealed class Catalogue
 
     public bool TryGetShape(string id, out ShapeDef shape) => _shapeById.TryGetValue(id, out shape);
     public bool TryGetType(string id, out BlockType type) => _typeById.TryGetValue(id, out type);
+
+    /// <summary>
+    /// A saved block's type and shape, as a blueprint names them: the shape it names (the cube when none), or for an old
+    /// id that is a type in a shape now, that shape ("stairs" reads as iron-plated stairs). False for an unknown shape.
+    /// </summary>
+    public bool TryGetShape(string typeId, string shapeId, out ShapeDef shape)
+    {
+        if (shapeId == null && _wasShape.TryGetValue(typeId, out string now)) shapeId = now;
+        if (shapeId != null) return TryGetShape(shapeId, out shape);
+        shape = Cube;
+        return true;
+    }
     public BlockType Type(string id) => _typeById.TryGetValue(id, out var t) ? t : throw new KeyNotFoundException($"unknown block type '{id}'");
     public ShapeDef Shape(string id) => _shapeById.TryGetValue(id, out var s) ? s : throw new KeyNotFoundException($"unknown shape '{id}'");
 
@@ -248,6 +261,8 @@ public sealed class Catalogue
         }
         foreach (var (old, now) in c._was)
             if (!c._typeById.TryAdd(old, c.Type(now))) throw new InvalidDataException($"'{old}' is listed as replaced but is a block id");
+        foreach (var (old, shape) in c._wasShape)
+            if (!c.TryGetShape(shape, out _)) throw new InvalidDataException($"'{old}' is replaced by an unknown shape '{shape}'");
         c.CoreType = c._types.Skip(1).FirstOrDefault(t => t.IsCore) ?? throw new InvalidDataException("no core component in components.json");
         c.BuildFaceTables();
         return c;
@@ -355,7 +370,7 @@ public sealed class Catalogue
     public int PlatesOf(in Block b)
     {
         BlockType t = _types[b.Type];
-        return t.IsPlated ? Math.Max(1, (int)MathF.Round(t.Plates * VolumeOf(b))) : 0;
+        return t.IsPlated ? Math.Max(1, (int)MathF.Round(t.Plates * VolumeOf(b), MidpointRounding.AwayFromZero)) : 0;
     }
 
     static JsonElement Parse(string json, string schema)
@@ -373,38 +388,6 @@ public sealed class Catalogue
         JsonElement g = root.GetProperty("grids").EnumerateArray().Single();
         Grid = new GridDef { Id = Str(g, "id"), CellSize = Num(g, "cellSize"), StorageCap = Num(g, "storageCap") };
         CargoMassPerSu = Num(root, "cargoMassPerSu", 0.001f);
-    }
-
-    void LoadShapes(JsonElement root)
-    {
-        foreach (JsonElement s in root.GetProperty("shapes").EnumerateArray())
-        {
-            string id = Str(s, "id"), name = Str(s, "name", id);
-            ShapeDef shape;
-            if (s.TryGetProperty("box", out JsonElement box))
-            {
-                var (min, max) = Box(box);
-                shape = ShapeDef.FromHull(id, name, Geometry.BoxPoints(min, max));
-            }
-            else if (s.TryGetProperty("cylinder", out JsonElement cyl))
-            {
-                int axis = AxisIndex(Str(cyl, "axis", "y"));
-                float r = Num(cyl, "radius", 0.5f);
-                int segments = Int(cyl, "segments", 16);
-                Vector3 min = Geometry.Set(new Vector3(-r), axis, -0.5f), max = Geometry.Set(new Vector3(r), axis, 0.5f);
-                shape = ShapeDef.FromHull(id, name, Geometry.CylinderPoints(axis, min, max, segments));
-                foreach (Polygon p in shape.Polygons)
-                    if (MathF.Abs(Geometry.Get(p.Normal, axis)) < 0.5f) p.SmoothAxis = axis;
-            }
-            else
-            {
-                shape = ShapeDef.FromHull(id, name, s.GetProperty("hull").EnumerateArray().Select(Vec));
-            }
-            shape.Index = _shapes.Count;
-            _shapes.Add(shape);
-            _shapeById[id] = shape;
-        }
-        if (_shapes.Count == 0 || !_shapes[0].IsCube) throw new InvalidDataException("the first shape must be the cube");
     }
 
     void LoadMaterials(JsonElement root)
@@ -543,7 +526,13 @@ public sealed class Catalogue
             foreach (JsonProperty item in cost.EnumerateObject())
                 t.Cost[item.Name] = item.Value.GetInt32();
         if (e.TryGetProperty("was", out JsonElement was))
-            foreach (JsonElement old in was.EnumerateArray()) _was.Add((old.GetString(), t.Id));
+            foreach (JsonElement old in was.EnumerateArray())
+            {
+                // An old id, or { "id", "shape" }: an old block that is this one in a shape.
+                string id = old.ValueKind == JsonValueKind.Object ? Str(old, "id") : old.GetString();
+                _was.Add((id, t.Id));
+                if (old.ValueKind == JsonValueKind.Object) _wasShape[id] = Str(old, "shape");
+            }
         return t;
     }
 
@@ -575,7 +564,7 @@ public sealed class Catalogue
         float volume = VolumeOf(b);
         var cost = new Dictionary<string, int>();
         foreach (var (item, n) in _types[b.Type].Cost)
-            cost[item] = Math.Max(1, (int)MathF.Round(n * volume));
+            cost[item] = Math.Max(1, (int)MathF.Round(n * volume, MidpointRounding.AwayFromZero));
         return cost;
     }
 

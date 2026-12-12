@@ -56,8 +56,7 @@ public static class DeviceDetail
             case "spotlight": break; // its housing, rim and lens are its own parts
             case "shield": break; // its drum and coil rings are its own parts
             case "solar": break; // its frame and cells are its own parts
-            case "ladder":
-            case "stairs": break;
+            case "ladder": break;
             default: Fallback(k); break;
         }
         return k.Parts;
@@ -536,8 +535,8 @@ public static class DeviceDetail
             }
             List<Polygon> polygons = Geometry.ConvexHull(points);
             foreach (Polygon p in polygons)
-                if (MathF.Abs(Geometry.Get(p.Normal, axis)) < 0.9f) p.SmoothAxis = axis;
-            if (!caps) polygons.RemoveAll(p => p.SmoothAxis < 0);
+                if (MathF.Abs(Geometry.Get(p.Normal, axis)) < 0.9f) p.Normals = p.Points.Select(q => Vector3.Normalize(Geometry.Set(q - centre, axis, 0f))).ToArray();
+            if (!caps) polygons.RemoveAll(p => p.Normals == null);
             float rMax = MathF.Max(r0, r1);
             Vector3 min = Geometry.Set(centre - new Vector3(rMax), axis, a0), max = Geometry.Set(centre + new Vector3(rMax), axis, a1);
             return Add(style, finish, polygons, min, max, null);

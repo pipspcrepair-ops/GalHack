@@ -50,6 +50,7 @@ public partial class ItemIcons : Node
     public Source SourceOf(ItemDef item)
     {
         if (item.Id.StartsWith("piece:", StringComparison.Ordinal)) return Source.Piece;
+        if (item.Id.StartsWith("shape:", StringComparison.Ordinal) || item.Id.StartsWith("block:", StringComparison.Ordinal)) return Source.Block;
         if (item.Id == "deco-block") return Source.StandIn;
         if (item.IsBlock && _blocks != null && _blocks.TryGetType(item.BlockId, out _)) return Source.Block;
         if (ItemModels.Has(item, out ModelSource origin)) return origin switch { ModelSource.Held => Source.Held, ModelSource.Vehicle => Source.Vehicle, _ => Source.Placed };
@@ -80,12 +81,16 @@ public partial class ItemIcons : Node
 
     public Texture2D Get(string itemId) => _items != null && itemId != null && _items.TryGet(itemId, out ItemDef item) ? Get(item) : null;
 
-    /// <summary>The icon of a deco piece (its own mesh), once rendered.</summary>
-    public Texture2D GetPiece(string pieceId)
+    /// <summary>
+    /// The icon of a model that is no item, once rendered: "piece:id" a deco piece, "shape:id" an armour shape
+    /// (in iron plate), "block:id" a block type (a door's size), each from its own mesh.
+    /// </summary>
+    public Texture2D GetModel(string key)
     {
-        if (_done.TryGetValue("piece:" + pieceId, out Texture2D t)) return t;
-        if (!CanRender || _failed.Contains("piece:" + pieceId) || !_queued.Add("piece:" + pieceId)) return null;
-        _waiting.Enqueue(new ItemDef { Id = "piece:" + pieceId, Name = pieceId });
+        if (key == null) return null;
+        if (_done.TryGetValue(key, out Texture2D t)) return t;
+        if (!CanRender || _failed.Contains(key) || !_queued.Add(key)) return null;
+        _waiting.Enqueue(new ItemDef { Id = key, Name = key });
         return null;
     }
 
@@ -246,8 +251,11 @@ public partial class ItemIcons : Node
         try
         {
             if (item.Id.StartsWith("piece:", StringComparison.Ordinal)) return PieceModel(item.Id[6..]);
+            if (item.Id.StartsWith("shape:", StringComparison.Ordinal)) return BlockModel(_blocks.Type("iron-plated"), _blocks.Shape(item.Id[6..]));
+            if (item.Id.StartsWith("block:", StringComparison.Ordinal)) return BlockModel(_blocks.Type(item.Id[6..]), null);
             if (item.Id == "deco-block") return DecoBlockModel();
-            if (item.IsBlock && _blocks != null && _blocks.TryGetType(item.BlockId, out BlockType type)) return BlockModel(item, type);
+            if (item.IsBlock && _blocks != null && _blocks.TryGetType(item.BlockId, out BlockType type))
+                return BlockModel(type, type.IsArmor ? _blocks.TryGetShape("slope", out ShapeDef slope) ? slope : _blocks.Cube : null);
             // Anything with a real model of its own (the one in the hands, on the road or on the ground) is drawn from that.
             if (ItemModels.Build(item) is ItemModel own)
             {
@@ -269,10 +277,10 @@ public partial class ItemIcons : Node
         }
     }
 
-    Node3D BlockModel(ItemDef item, BlockType type)
+    /// <summary>A block's own mesh: a type in a shape (armour), or a part.</summary>
+    Node3D BlockModel(BlockType type, ShapeDef shape)
     {
         var s = new Structure(_blocks);
-        ShapeDef shape = type.IsArmor ? (_blocks.Shapes.FirstOrDefault(x => x.Name.Contains("Wedge", StringComparison.OrdinalIgnoreCase) || x.Name.Contains("Slope", StringComparison.OrdinalIgnoreCase)) ?? _blocks.Shapes[0]) : null;
         Block b = Building.Make(s, type, shape, 0);
         s.Set(Int3.Zero, b);
         var data = new ChunkMeshData();

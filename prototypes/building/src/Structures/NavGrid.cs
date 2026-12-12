@@ -13,8 +13,9 @@ public readonly record struct NavLink(Int3 From, Int3 To, NavKind Kind);
 /// <summary>
 /// The walkable cells of a structure and the links between them, for other systems (crew,
 /// boarders, invaders) to run A* on. Floors are the blocks' real shapes (<see cref="Structure.SolidAt"/>):
-/// a cell is walkable where there is something to stand on at its foot, or within a step above it (a
-/// half block, a slope's middle, a stair), and the character fits from there up for its height.
+/// a cell is walkable where there is something to stand on from its foot up to the next cell's (a half
+/// block, a slope's middle, a 1:2 slope's high end, a stair), and the character fits from there up for
+/// its height; each floor height belongs to one cell.
 /// Neighbours join where the surface between them rises no more than a step (a ramp of slopes, a
 /// half block, a stair; never a full block). Doors and ladders become nodes of their own kind, joined
 /// by door and ladder links.
@@ -68,8 +69,9 @@ public sealed class NavGrid
                         nav.Floor[c] = y - 0.5f;
                         continue;
                     }
-                    // Standing at the cell's foot (on the block below), or on something no taller than a step inside it.
-                    if (Surface(x, z, y - 0.5f + step, y - 0.5f - Fine) is not float floor || !Fits(x, z, floor)) continue;
+                    // Standing at the cell's foot (on the block below) or on something inside it, short of the next cell's foot
+                    // (solid there, the floor is the next cell's or it is a wall).
+                    if (Solid(new Vector3(x, y + 0.5f - Fine, z)) || Surface(x, z, y + 0.5f - Fine, y - 0.5f - Fine) is not float floor || !Fits(x, z, floor)) continue;
                     nav.Nodes[c] = hasBlock && s.TypeOf(b).IsDoor ? NavKind.Door : NavKind.Floor;
                     nav.Floor[c] = floor;
                 }

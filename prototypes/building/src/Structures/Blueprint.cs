@@ -268,12 +268,8 @@ public static class Blueprint
         {
             void Error(string what) => errors.Add($"line {b.Line}: {what}");
             if (!catalogue.TryGetType(b.Type, out BlockType type)) { Error($"unknown block id '{b.Type}'"); continue; }
-            ShapeDef shape = catalogue.Cube;
-            if (b.Shape != null)
-            {
-                if (!type.IsArmor) { Error($"'{b.Type}' is a component and takes no shape"); continue; }
-                if (!catalogue.TryGetShape(b.Shape, out shape)) { Error($"unknown shape '{b.Shape}'"); continue; }
-            }
+            if (b.Shape != null && !type.IsArmor) { Error($"'{b.Type}' is a component and takes no shape"); continue; }
+            if (!catalogue.TryGetShape(b.Type, b.Shape, out ShapeDef shape)) { Error($"unknown shape '{b.Shape}'"); continue; }
             int rot = Orientations.Identity;
             if (b.Rot != null && !Orientations.TryParse(b.Rot, out rot)) { Error($"bad rot '{b.Rot}' (up then forward, e.g. +y-z)"); continue; }
             if (b.Paint != null)
@@ -286,7 +282,8 @@ public static class Blueprint
                 Error("coordinate out of range");
 
             Block block = Building.Make(scratch, type, shape, rot);
-            if (b.Hp is float hp && (hp <= 0 || hp > block.Hp + 0.05f)) Error($"hp {hp} is outside 0..{block.Hp:0.#}");
+            // An old id's hit points were the old block's: over today's full they load full (Build caps them).
+            if (b.Hp is float hp && (hp <= 0 || hp > block.Hp + 0.05f && b.Type == type.Id)) Error($"hp {hp} is outside 0..{block.Hp:0.#}");
             // A block spanning several cells is saved at its anchor; its other cells are rebuilt here,
             // and any of them landing on another block's cell is an error, never a silent overwrite.
             int other = -1;
@@ -341,7 +338,7 @@ public static class Blueprint
         foreach (BlueprintBlock b in data.Blocks)
         {
             BlockType type = catalogue.Type(b.Type);
-            ShapeDef shape = b.Shape != null ? catalogue.Shape(b.Shape) : catalogue.Cube;
+            catalogue.TryGetShape(b.Type, b.Shape, out ShapeDef shape);
             Orientations.TryParse(b.Rot ?? "+y-z", out int rot);
             Block block = Building.Make(s, type, shape, rot);
             block.Flags = b.Flags;

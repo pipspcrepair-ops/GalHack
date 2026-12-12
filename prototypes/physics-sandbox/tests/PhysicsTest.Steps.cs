@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Structures;
 using Godot;
@@ -13,9 +14,10 @@ using static GalHack.Testing.Checks;
 namespace PhysicsSandbox;
 
 /// <summary>
-/// Stepping down (T1.9, the bunker's stairs): down a flight of stairs at a walk, as the bunker's way in is walked (a stairs block a
-/// metre up each metre, two half-metre treads each), on a base turned to three headings, the feet keep to the treads, never
-/// dropping further than a step at once. (-- --steps runs only this.)
+/// Stepping down (T1.9, the bunker's stairs): down a flight of stairs at a walk, as the bunker's way in is walked (a block of
+/// the stairs shape a metre up each metre, two half-metre treads each), on a base turned to three headings, the feet keep to
+/// the treads, never dropping further than a step at once. Then up every way up (T7.38): each shape marked a step or a slope,
+/// in the runs its pitch is built in, is walked up holding forward, never jumping. (-- --steps runs only these.)
 /// </summary>
 public partial class PhysicsTest
 {
@@ -34,7 +36,8 @@ public partial class PhysicsTest
 
             // Down the flight: from the deck at its head, W toward its foot, looking the way it goes.
             var s = new Structure(cat) { Name = "Flight", Mode = CoreMode.Base, GravityOn = true };
-            BlockType steel = cat.Type("iron-plated"), stairs = cat.Type("stairs");
+            BlockType steel = cat.Type("iron-plated");
+            ShapeDef stairs = cat.Shape("stairs");
             s.Set(new SInt3(-3, 0, 0), Building.Make(s, cat.CoreType));
             for (int x = -1; x <= 1; x++)
             {
@@ -42,7 +45,7 @@ public partial class PhysicsTest
                 for (int k = 1; k <= Flight; k++)
                 {
                     for (int y = 0; y < k; y++) s.Set(new SInt3(x, y, -k), Building.Make(s, steel));
-                    s.Set(new SInt3(x, k, -k), Building.Make(s, stairs, null, rising));
+                    s.Set(new SInt3(x, k, -k), Building.Make(s, steel, stairs, rising));
                 }
                 for (int z = Flight + 1; z <= Flight + 4; z++)
                     for (int y = 0; y <= Flight; y++) s.Set(new SInt3(x, y, -z), Building.Make(s, steel));
@@ -79,5 +82,124 @@ public partial class PhysicsTest
         Check(drops.Count == 0, $"down a flight of {Flight} stairs at a walk, at three headings: the feet keep to the treads, never dropping more than a step at once (worst {worstDrop:F2} m)");
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 10; i++) yield return 0;
+    }
+
+    /// <summary>
+    /// Every way up, as it is built: a pitch's shapes in their run (low, middle, high), a half-width one beside its mirror image.
+    /// Every shape marked a way up must be in one.
+    /// </summary>
+    static readonly string[][] WayRuns =
+    {
+        new[] { "half" }, new[] { "quarter-kerb" }, new[] { "eighth" }, new[] { "chamfer-half" }, new[] { "rounded-half" }, new[] { "cylinder-short" },
+        new[] { "stairs" }, new[] { "stairs-outer" }, new[] { "stairs-inner" }, new[] { "stairs-narrow" },
+        new[] { "slope" }, new[] { "slope-2-low", "slope-2-high" }, new[] { "slope-3-low", "slope-3-mid", "slope-3-high" }, new[] { "ridge" },
+        new[] { "slope-narrow" }, new[] { "slope-2-low-narrow", "slope-2-high-narrow" }, new[] { "slope-to-gentle" },
+        new[] { "hip-45" }, new[] { "hip-1-2-low", "hip-1-2-high" }, new[] { "hip-1-3-low", "hip-1-3-middle", "hip-1-3-high" },
+        new[] { "valley-45" }, new[] { "valley-1-2-low", "valley-1-2-high" }, new[] { "valley-1-3-low", "valley-1-3-middle", "valley-1-3-high" },
+        new[] { "pyramid-low" },
+    };
+
+    /// <summary>
+    /// Up every way up: each run on its own lane of a base, rising away from the deck it starts on, walked up holding forward along
+    /// the lane's middle, then either side of it (a valley's slopes, an outer corner stair's tread). Pass: along one of them the feet
+    /// reach the run's top on that line (within 8 cm), and the walker goes on over it, never jumping, never thrown up.
+    /// </summary>
+    IEnumerable<int> WaysUp()
+    {
+        Catalogue cat = _w.Catalogue;
+        Player p = _w.Player;
+        var listed = WayRuns.SelectMany(r => r).ToHashSet();
+        var missing = cat.ShapeFamilies.SelectMany(f => f.Shapes).Where(x => x.Way != ShapeWay.None && !listed.Contains(x.Id)).Select(x => x.Id).ToList();
+        var notWays = listed.Where(id => cat.Shape(id).Way == ShapeWay.None).ToList();
+        Check(missing.Count == 0 && notWays.Count == 0, $"every shape marked a way up is walked here ({listed.Count}){(missing.Count > 0 ? "; not: " + string.Join(", ", missing) : "")}{(notWays.Count > 0 ? "; walked but not marked: " + string.Join(", ", notWays) : "")}");
+
+        var s = new Structure(cat) { Name = "Ways up", Mode = CoreMode.Base, GravityOn = true };
+        BlockType steel = cat.Type("iron-plated");
+        Orientations.TryParse("+y+z", out int rising); // rising toward -z, the way the walker goes
+        s.Set(new SInt3(-4, 0, 0), Building.Make(s, cat.CoreType));
+        var lanes = new List<(string[] Run, int X, float[] Lines)>();
+        for (int i = 0; i < WayRuns.Length; i++)
+        {
+            string[] run = WayRuns[i];
+            int x0 = i * 4;
+            for (int x = -2; x <= 2; x++)
+                for (int z = -run.Length - 4; z <= 4; z++) s.Set(new SInt3(x0 + x, 0, z), Building.Make(s, steel));
+            for (int k = 0; k < run.Length; k++)
+            {
+                Block b = Building.Make(s, steel, cat.Shape(run[k]), rising);
+                s.Set(new SInt3(x0, 1, -1 - k), b);
+                // A half-width shape (all of it on one side of the cell) beside its mirror image: one full-width way.
+                if (cat.Shape(run[k]).Points.All(q => q.X <= 1e-4f)) s.Set(new SInt3(x0 - 1, 1, -1 - k), Building.MirrorBlock(s, b, 0));
+            }
+            // The lines across the lane, middle first (a narrow pair's joint is its middle).
+            bool pair = cat.Shape(run[0]).Points.All(q => q.X <= 1e-4f);
+            lanes.Add((run, x0, pair ? new[] { x0 - 0.5f } : new[] { x0, x0 - 0.25f, x0 + 0.25f }));
+        }
+        // An NPC routes up each one too: the nav grid (built from the shapes' own surfaces) has a node on the run's last shape, at
+        // the height of its surface there, and joins the deck in front to it, both ways.
+        NavGrid nav = NavGrid.Build(s);
+        var unrouted = new List<string>();
+        foreach (var (run, x0, _) in lanes)
+        {
+            var foot = new SInt3(x0, 1, 2);
+            float surface = TopAt(s, x0, -run.Length, 2.49f, 0.4f);
+            SInt3? top = new[] { 1, 2 }.Select(y => new SInt3(x0, y, -run.Length)).Where(nav.Floor.ContainsKey).Select(c => (SInt3?)c).FirstOrDefault();
+            if (top is not SInt3 t || MathF.Abs(nav.Floor[t] - surface) > 0.06f || nav.FindPath(foot, t) == null || nav.FindPath(t, foot) == null)
+                unrouted.Add($"{string.Join(" + ", run)} ({(top is SInt3 u ? $"node floor {nav.Floor[u]:F2}" : "no node")} on its surface at {surface:F2})");
+        }
+        Check(unrouted.Count == 0, $"an NPC routes up every way up and back, {lanes.Count} runs, on the nav grid{(unrouted.Count > 0 ? "; not: " + string.Join(", ", unrouted) : "")}");
+
+        s.DirtyChunks.Clear();
+        Ship yard = Ship.SpawnBase(_w, s, _w.Ground(-110f, -110f) + N.Vector3.UnitY * 40f, 0f); // where the flight stood
+        for (int i = 0; i < 5; i++) yield return 0;
+
+        var failed = new List<string>();
+        foreach (var (run, x0, lines) in lanes)
+        {
+            // Up the lane's lines in turn, middle first, until one goes up and over: that is a way up.
+            string name = string.Join(" + ", run), tried = "";
+            bool walked = false;
+            foreach (float line in lines)
+            {
+                float top = RunTop(s, line, run.Length);
+                p.PlaceOutside(yard.Body.ToParent(new N.Vector3(line, 0.55f, 3f)));
+                p.Yaw = 0f; // facing -z
+                p.Pitch = 0f;
+                for (int i = 0; i < 30; i++) yield return 0;
+                float high = float.MinValue;
+                int launches = 0, ticks = 0;
+                bool over = false;
+                for (; ticks < 600 && !over; ticks++)
+                {
+                    p.Legs.Move = new N.Vector2(0f, -1f);
+                    yield return 0;
+                    N.Vector3 at = yard.Body.ToLocal(p.Body.Position);
+                    if (p.Body.OnFloor) high = MathF.Max(high, at.Y);
+                    if (N.Vector3.Dot(p.Body.Velocity, p.Body.Up) > 4f) launches++;
+                    over = at.Z < -run.Length - 1.5f;
+                }
+                p.Legs.Move = N.Vector2.Zero;
+                GD.Print($"    ({name}: on the line x {line - x0:+0.00;-0.00}, the feet up to {high:F2} m of its top {top:F2} m, {(over ? "over it" : "stopped")} in {ticks} ticks{(launches > 0 ? $", thrown up {launches} ticks" : "")})");
+                tried += $"{(tried.Length > 0 ? "; " : "")}x {line - x0:+0.00;-0.00}: feet {high:F2} of {top:F2} m{(over ? "" : ", stopped")}{(launches > 0 ? ", thrown up" : "")}";
+                if (high >= top - 0.08f && over && launches == 0)
+                {
+                    walked = true;
+                    break;
+                }
+            }
+            if (!walked) failed.Add($"{name} ({tried})");
+        }
+        _w.Remove(yard);
+        Check(failed.Count == 0, $"the sleeper walks up every way up, {lanes.Count} runs, holding forward, never jumping{(failed.Count > 0 ? "; not: " + string.Join(", ", failed) : "")}");
+        p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
+        for (int i = 0; i < 10; i++) yield return 0;
+    }
+
+    /// <summary>The highest top of a run's shapes along a line (structure frame), on the deck's top at 0.5.</summary>
+    static float RunTop(Structure s, float x, int length)
+    {
+        float top = 0.5f;
+        for (float z = -0.5f; z >= -length - 0.5f; z -= 0.02f) top = MathF.Max(top, TopAt(s, x, z, 1.49f, 0.5f));
+        return top;
     }
 }

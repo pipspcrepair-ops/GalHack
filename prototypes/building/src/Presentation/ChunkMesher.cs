@@ -82,7 +82,10 @@ public sealed class MeshBuffers
             uvs[i] = new Vector2(c.Dot(right), c.Dot(up));
             uv2s[i] = uv2;
         }
-        bool ccw = (points[1] - points[0]).Cross(points[2] - points[0]).Dot(normal) > 0;
+        // The winding from the whole outline (its area vector), not its first three points: those can lie on one line.
+        Vector3 area = Vector3.Zero;
+        for (int i = 0; i < count; i++) area += points[i].Cross(points[(i + 1) % count]);
+        bool ccw = area.Dot(normal) > 0;
         Span<int> indices = Grow(Indices, (count - 2) * 3);
         for (int i = 1, n = 0; i + 1 < count; i++)
         {
@@ -585,13 +588,11 @@ public static class ChunkMesher
                 Polygon poly = polys[q];
                 if (!cutOf.TryGetValue((k, q), out var tris)) { res.Add(poly); continue; }
                 // The polygon as its fan of triangles, each cut one as its pieces.
-                NVec[] pts = poly.Points;
-                for (int i = 1; i + 1 < pts.Length; i++)
+                for (int i = 1; i + 1 < poly.Points.Length; i++)
                 {
                     int at = tris.FindIndex(x => x.Tri == i);
-                    if (at < 0) { res.Add(Piece(poly, pts[0], pts[i], pts[i + 1])); continue; }
-                    NVec Blend(NVec w) => pts[0] * w.X + pts[i] * w.Y + pts[i + 1] * w.Z;
-                    foreach (Coplanar.Piece pc in tris[at].Pieces) res.Add(Piece(poly, Blend(pc.A), Blend(pc.B), Blend(pc.C)));
+                    if (at < 0) { res.Add(Piece(poly, i, NVec.UnitX, NVec.UnitY, NVec.UnitZ)); continue; }
+                    foreach (Coplanar.Piece pc in tris[at].Pieces) res.Add(Piece(poly, i, pc.A, pc.B, pc.C));
                 }
             }
             drawn[k] = res.ToArray();
@@ -600,7 +601,18 @@ public static class ChunkMesher
         return drawn;
     }
 
-    static Polygon Piece(Polygon of, NVec a, NVec b, NVec c) => new() { Points = new[] { a, b, c }, Normal = of.Normal, Boundary = of.Boundary, SmoothAxis = of.SmoothAxis };
+    /// <summary>A piece of a polygon's fan triangle (0, i, i + 1): three points given by their weights on its corners, normals blended alike.</summary>
+    static Polygon Piece(Polygon of, int i, NVec a, NVec b, NVec c)
+    {
+        static NVec Blend(NVec[] v, int i, NVec w) => v[0] * w.X + v[i] * w.Y + v[i + 1] * w.Z;
+        return new()
+        {
+            Points = new[] { Blend(of.Points, i, a), Blend(of.Points, i, b), Blend(of.Points, i, c) },
+            Normal = of.Normal,
+            Boundary = of.Boundary,
+            Normals = of.Normals == null ? null : new[] { NVec.Normalize(Blend(of.Normals, i, a)), NVec.Normalize(Blend(of.Normals, i, b)), NVec.Normalize(Blend(of.Normals, i, c)) },
+        };
+    }
 
     /// <summary>
     /// The chunk's opaque faces through the one rule against z-fighting (<see cref="Coplanar.Cut"/>): whatever lies on a
@@ -742,7 +754,6 @@ public static class ChunkMesher
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void AddPart(Structure s, in Block b, int c, Vector3 centre, float size, Polygon poly, Part part, MeshBuffers target)
     {
-        NVec smoothCentre = part == null ? NVec.Zero : (part.Min + part.Max) * 0.5f;
         PartStyle style = part?.Style ?? PartStyle.Body;
         Basis basis = Bases[b.Rot];
         BlockType bt = s.Catalogue.Types[b.Type];
@@ -762,11 +773,7 @@ public static class ChunkMesher
             // A block spanning several cells stretches its parts over all of them (Footprint.PartPoint).
             Vector3 point = bt.Multi ? ToG(Footprint.PartPoint(bt, poly.Points[i])) : points[i];
             _poly[i] = (centre + basis * point) * size;
-            if (poly.SmoothAxis >= 0)
-            {
-                NVec radial = Geometry.Set(poly.Points[i] - smoothCentre, poly.SmoothAxis, 0f);
-                _normals[i] = (basis * ToG(NVec.Normalize(radial))).Normalized();
-            }
+            if (poly.Normals != null) _normals[i] = (basis * ToG(poly.Normals[i])).Normalized();
         }
         Int3 cell = Int3.Round(ToN(centre));
         BlockType type = s.Catalogue.Types[b.Type];
@@ -783,7 +790,7 @@ public static class ChunkMesher
         // A device's lights share one, so a damaged one flickers as a whole.
         if (_damage[c] > 0) look = look with { Base = WithSeed(look.Base, FaceSeed(cell, style == PartStyle.Glow ? Dir.PosX : slot)) };
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
-            poly.SmoothAxis >= 0 ? _normals.AsSpan(0, points.Length) : default);
+            poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
     }
 
     static Vector3 ToG(NVec v) => new(v.X, v.Y, v.Z);
@@ -945,10 +952,12 @@ public static class ChunkMesher
                     Basis basis = Bases[b.Rot];
                     if (t.IsArmor)
                     {
-                        NVec[] pts = cat.Shapes[b.Shape].HullPoints;
-                        var hull = new Vector3[pts.Length];
-                        for (int i = 0; i < hull.Length; i++) hull[i] = (centre + basis * ToG(pts[i])) * size;
-                        data.Hulls.Add(hull);
+                        foreach (ShapePart part in cat.Shapes[b.Shape].Parts)
+                        {
+                            var hull = new Vector3[part.Points.Length];
+                            for (int i = 0; i < hull.Length; i++) hull[i] = (centre + basis * ToG(part.Points[i])) * size;
+                            data.Hulls.Add(hull);
+                        }
                     }
                     else if (t.Collide == Collide.Parts || t.IsDoor)
                     {

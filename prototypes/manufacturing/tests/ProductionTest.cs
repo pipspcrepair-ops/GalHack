@@ -563,7 +563,7 @@ public partial class ProductionTest : TestBase
         var empty = new SharedStorage(_items, "empty stack", 100);
         PlaceResult none = placer.Place(s, new Int3(1, 0, 0), slope, empty);
         Check(none.Status == PlaceStatus.NotEnoughMaterials && none.Missing.Equals(Bill.Of((steel, 1))) && !s.Has(new Int3(1, 0, 0)), "an empty stack can't place: the block isn't built");
-        foreach (string shape in new[] { "cube", "slope", "corner", "invcorner", "wedge", "half", "plate" })
+        foreach (string shape in new[] { "cube", "slope", "corner", "invcorner", "slope-2-low", "half", "plate" })
         {
             if (!_blocks.TryGetShape(shape, out ShapeDef sh)) continue;
             Check(placer.Place(s, new Int3(1, 0, 0), Building.Make(s, _blocks.Type("steel"), sh), storage).Ok && placer.Remove(s, new Int3(1, 0, 0), storage).Ok,

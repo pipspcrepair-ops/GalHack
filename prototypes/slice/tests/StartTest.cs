@@ -60,7 +60,7 @@ public partial class StartTest : Node
         int narrowest = int.MaxValue;
         for (int k = 1; k <= b.Steps; k++)
             narrowest = Math.Min(narrowest, Enumerable.Range(-8, 17).Count(x =>
-                s.TryGet(new GalHack.Structures.Int3(x, k, -(4 + k)), out GalHack.Structures.Block c) && s.TypeOf(c).Id == "stairs"));
+                s.TryGet(new GalHack.Structures.Int3(x, k, -(4 + k)), out GalHack.Structures.Block c) && s.ShapeOf(c).IsStairs));
         return narrowest;
     }
 

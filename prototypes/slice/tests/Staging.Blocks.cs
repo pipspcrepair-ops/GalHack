@@ -11,7 +11,7 @@ using WeatherKind = Weather.Model.WeatherKind;
 
 namespace Slice.Tests;
 
-/// <summary>The views of blocks as items: crafting them, carrying them, the shape picker, a big storage filtered.</summary>
+/// <summary>The views of blocks as items: crafting them, carrying them, the shape in hand, a big storage filtered.</summary>
 public sealed partial class Staging
 {
     /// <summary>A constructor's panel crafting blocks: steel and a container ordered, their sub-parts under them, the list on BLOCK, a tooltip up.</summary>
@@ -66,7 +66,7 @@ public sealed partial class Staging
         GD.Print($"(the screen at {face}, facing {normal}; the prompt \"{_game.UsePrompt()}\"; {_game.Visor.Drawn.Count} markers up, {_game.Visor.ScreenBoxes(new Vector2(1920, 1080), 1f).Count} screen boxes)");
     }
 
-    /// <summary>The visor with a block family in hand: a long name, the count from the chosen source, the shape picker.</summary>
+    /// <summary>The visor with a block family in hand: a long name, the count from the chosen source, the shape picked.</summary>
     IEnumerable<int> HandView()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
@@ -79,7 +79,7 @@ public sealed partial class Staging
         foreach (int x in Play.ToToolbar(hardened, 1)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         foreach (int x in Play.Select(1)) yield return x;
-        _game.Builder.ShapeIndex = 3;
+        _game.Builder.Pick(_game.Zone.Data.Catalogue.Type("hardened-plated"), "corner");
         foreach (int x in _drive.WalkTo(b0.ToWorld(new N.Vector3(0, 0, -9f)), 1f, 20f)) yield return x;
         foreach (int x in _drive.LookAt(b0.ToWorld(new N.Vector3(0, 0, -1f)), 12)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;

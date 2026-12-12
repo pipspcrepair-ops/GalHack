@@ -65,7 +65,6 @@ public sealed partial class HullVessel
     /// </summary>
     void Stairs()
     {
-        BlockType stairs = Cat.Type("stairs");
         foreach (var (_, s, top) in _cores)
         {
             for (int k = 0; k < top; k++)
@@ -77,7 +76,7 @@ public sealed partial class HullVessel
                     {
                         int v = up ? s + j : s + 4 - j;
                         if (j < 4) Clear(u, Plan.Walk(k + 1) - 1, up ? s + j : s + 4 - j);
-                        Device(stairs, u, y0 + j, v, Turn(Dir.PosY, up ? Dir.NegZ : Dir.PosZ), null, Paint["deck"]);
+                        D.Stairs(At(u, y0 + j, v), up ? Dir.PosZ : Dir.NegZ, Paint["deck"], Plating.Id);
                     }
             }
             for (int d = 0; d <= top; d++)

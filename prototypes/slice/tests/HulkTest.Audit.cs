@@ -88,7 +88,7 @@ public sealed class WreckAudit
         }
         // Walkable floor is what joins up into a deck's worth and is got into, by a door or a stair: a cargo stack's top, a cranny
         // or the void left inside a mass of solid is not.
-        bool Stairs(Int3 p) => s.TryGet(p, out Block b) && s.TypeOf(b).Function == "stairs";
+        bool Stairs(Int3 p) => s.TryGet(p, out Block b) && s.ShapeOf(b).IsStairs;
         var seen = new HashSet<Int3>();
         foreach (Int3 start in candidates.Keys)
         {

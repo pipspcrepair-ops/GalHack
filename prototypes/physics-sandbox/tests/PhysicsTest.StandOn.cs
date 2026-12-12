@@ -18,7 +18,8 @@ namespace PhysicsSandbox;
 
 /// <summary>
 /// Standing on built shapes (docs/one-metre-grid.md, section 8): the walker goes onto, over and off
-/// every block shape in every one of its 24 orientations (each distinct one once), stairs too, on a
+/// the first block shapes (cube, slopes, corners, half block, plate, cylinder, stairs) in every one of their 24
+/// orientations (each distinct one once), on a
 /// hand-built yard at 1 m cells, on a base and aboard a vessel (its cabin world). Then a small built
 /// base: a thin-plate landing pad, a sloped roof, an open door (walked and jetpacked into), a two-cell
 /// container's edge. Pass: never inside a block and never rescued, no teleport, no bounce over 5 mm in
@@ -27,7 +28,7 @@ namespace PhysicsSandbox;
 /// </summary>
 public partial class PhysicsTest
 {
-    /// <summary>One block to try: a shape (or the stairs) in one orientation, on its own lane.</summary>
+    /// <summary>One block to try: a shape in one orientation, on its own lane.</summary>
     sealed record Lane(string Name, Block Block, SInt3 Origin);
 
     /// <summary>What happened on a structure: tallies per kind of failure, and the first few cases of each.</summary>
@@ -140,24 +141,22 @@ public partial class PhysicsTest
         Catalogue cat = _w.Catalogue;
         var lanes = new List<Lane>();
         var seen = new HashSet<string>();
-        BlockType steel = cat.Type("iron-plated"), stairs = cat.Type("stairs");
+        BlockType steel = cat.Type("iron-plated");
         void Add(string name, Block b)
         {
-            // Each distinct geometry once: the shape's turned points (or the stairs' turned boxes).
+            // Each distinct geometry once: the shape's turned points.
             Mat3 m = Orientations.Matrix(b.Rot);
-            IEnumerable<N.Vector3> pts = cat.Types[b.Type].IsArmor ? cat.Shapes[b.Shape].HullPoints.Select(m.Apply)
-                : cat.Types[b.Type].Parts.SelectMany(p => new[] { m.Apply(p.Min), m.Apply(p.Max) });
+            IEnumerable<N.Vector3> pts = cat.Shapes[b.Shape].Points.Select(m.Apply);
             string key = name.Split(' ')[0] + ":" + string.Join(";", pts.Select(p => $"{MathF.Round(p.X, 2) + 0f},{MathF.Round(p.Y, 2) + 0f},{MathF.Round(p.Z, 2) + 0f}").OrderBy(x => x));
             if (!seen.Add(key)) return;
             int k = lanes.Count;
             lanes.Add(new Lane(name, b, new SInt3((k % 16) * 4, 0, (k / 16) * 10)));
         }
         var probe = new Structure(cat);
-        foreach (ShapeDef shape in cat.Shapes)
+        // The shapes this has always stood on, in every turn (every shape's ways up are walked in Steps, its fit checked in BuildTest).
+        foreach (string id in new[] { "cube", "slope", "corner", "invcorner", "slope-2-low", "half", "plate", "cylinder", "stairs" })
             for (int rot = 0; rot < Orientations.Count; rot++)
-                Add($"{shape.Id} rot {rot}", Building.Make(probe, steel, shape, rot));
-        for (int rot = 0; rot < Orientations.Count; rot++)
-            Add($"stairs rot {rot}", Building.Make(probe, stairs, null, rot));
+                Add($"{id} rot {rot}", Building.Make(probe, steel, cat.Shape(id), rot));
         GD.Print($"  ({lanes.Count} distinct shapes and turns: {string.Join(", ", lanes.GroupBy(l => l.Name.Split(' ')[0]).Select(g => $"{g.Key} {g.Count()}"))})");
         int rescuesBefore = _w.Physics.Stuck.Rescues;
 

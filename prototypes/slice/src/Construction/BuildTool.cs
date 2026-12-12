@@ -64,7 +64,6 @@ public sealed partial class BuildTool
     /// <summary>The blueprint projector is running (started from the BLUEPRINTS tab, not the toolbar).</summary>
     public bool Projecting { get; private set; }
 
-    public int ShapeIndex;
     public int Rot = Orientations.Identity;
     public bool MirrorX;
 
@@ -121,6 +120,7 @@ public sealed partial class BuildTool
         Progress = user.Progress;
         _rules = zone.Data.Rules.Build;
         _catalogue = zone.Data.Catalogue;
+        Shape = _catalogue.Cube;
         _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));
         _ghosts = new GhostPreview { Name = "BuildGhosts" };
         zone.AddChild(_ghosts);
@@ -141,18 +141,37 @@ public sealed partial class BuildTool
     bool Creative => _zone.Settings.Rules.Creative;
     ItemCatalogue Items => _zone.Data.Items;
 
-    /// <summary>The armour shapes the wheel steps through.</summary>
-    public IReadOnlyList<ShapeDef> Shapes => _catalogue.Shapes;
-    public ShapeDef Shape => _catalogue.Shapes[Math.Clamp(ShapeIndex, 0, _catalogue.Shapes.Count - 1)];
+    /// <summary>The shape armour goes down in, picked on the tile table (the cube to start).</summary>
+    public ShapeDef Shape { get; private set; }
 
-    public void NextShape(int step) => ShapeIndex = (ShapeIndex + step + _catalogue.Shapes.Count) % _catalogue.Shapes.Count;
+    /// <summary>The size or style picked on the tile table for each variant group (a door's).</summary>
+    readonly Dictionary<string, BlockType> _variants = new();
 
-    /// <summary>The size of a variant family the wheel has picked (a door's); any other type is itself.</summary>
-    BlockType Variant(BlockType t)
+    /// <summary>The block type of an item in hand, or null.</summary>
+    public BlockType TypeOf(string itemId) =>
+        itemId != null && Items.TryGet(itemId, out ItemDef item) && item.IsBlock && _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
+
+    /// <summary>The tile table's pages for a block: armour's shape families, a variant group's sizes and styles; none for any other.</summary>
+    public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t) =>
+        t.IsArmor ? _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, "shape:" + s.Id)).ToList())).ToList()
+        : t.Group != null ? new[] { new Slice.Ui.TilePage(t.Group, _catalogue.VariantsOf(t).Select(v => new Slice.Ui.Tile(v.Id, v.Name, "block:" + v.Id)).ToList()) }
+        : Array.Empty<Slice.Ui.TilePage>();
+
+    /// <summary>Which pages a block's table remembers its page by: armour's, or its group's.</summary>
+    public static string TableOf(BlockType t) => t.IsArmor ? "armour" : t.Group;
+
+    /// <summary>The tile picked now for a block: its shape for armour, else its group's size or style.</summary>
+    public string Picked(BlockType t) => t.IsArmor ? Shape.Id : Variant(t).Id;
+
+    /// <summary>Picks a tile for a block: a shape for armour, a size or style for its group.</summary>
+    public void Pick(BlockType t, string id)
     {
-        IReadOnlyList<BlockType> all = _catalogue.VariantsOf(t);
-        return all[ShapeIndex % all.Count];
+        if (t.IsArmor) Shape = _catalogue.Shape(id);
+        else if (t.Group != null) _variants[t.Group] = _catalogue.Type(id);
     }
+
+    /// <summary>The size or style picked for a type's group (a door's); any other type is itself.</summary>
+    BlockType Variant(BlockType t) => t.Group != null && _variants.TryGetValue(t.Group, out BlockType v) ? v : t;
     public void Rotate(int axis) => Rot = Orientations.Rotate(Rot, axis, 1);
 
     public void Hide()

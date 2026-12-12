@@ -269,13 +269,13 @@ public sealed class OptionsSection : IMenuSection
                     y += 52;
                     continue;
                 }
-                for (int j = 0; j < actions.Length; j++, y += 39) KeyRow(g, new Rect2(x, y, colW, 36), actions[j], j);
+                for (int j = 0; j < actions.Length; j++, y += 37) KeyRow(g, new Rect2(x, y, colW, 34), actions[j], j);
                 y += 6;
             }
         }
         var fixedKeys = new Rect2(body.Position.X, body.End.Y - 62, body.Size.X, 58);
         g.Fill(fixedKeys, new Color(C.Panel, 0.6f));
-        g.Text("FIXED     ESC  MENU     LMB  USE · ZAP · GATHER · BUILD     RMB  TAKE DOWN     WHEEL  SLOT · SHAPE",
+        g.Text("FIXED     ESC  MENU     LMB  USE · ZAP · GATHER · BUILD     RMB  TAKE DOWN     WHEEL  SLOT · DECO PIECE",
             fixedKeys.Position + new Vector2(14, 7), C.Dim, 15);
         g.Text("IN MENUS     /  SEARCH     CTRL+A  SELECT ALL     SHIFT-CLICK  SELECT RANGE     DOUBLE-CLICK  MOVE STACK     + AND -  ZOOM MAP",
             fixedKeys.Position + new Vector2(14, 31), C.Dim, 15);

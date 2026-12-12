@@ -40,7 +40,7 @@
   "blocks": {
     "base-block": {"bill": {"polymer": 1}, "unlock": {"level": 1, "cost": 0, "parent": "core", "tab": "structures"}, "family": "armour"},
     "window-block": {"bill": {"polymer": 1}, "unlock": {"level": 1, "cost": 0, "parent": "base-block", "tab": "structures"}, "family": "armour"},
-    "iron-plated": {"bill": {"polymer": 1, "iron-plate": 4}, "unlock": {"level": 1, "cost": 0, "parent": "base-block", "tab": "structures"}, "family": "armour", "was": ["steel@large", "steel@small", "cpuext@large", "cpuext@small", "cpuext3@large", "cpuext3@small", "cpuext4@large", "cpuext4@small"]},
+    "iron-plated": {"bill": {"polymer": 1, "iron-plate": 4}, "unlock": {"level": 1, "cost": 0, "parent": "base-block", "tab": "structures"}, "family": "armour", "was": ["stairs", "steel@large", "steel@small", "cpuext@large", "cpuext@small", "cpuext3@large", "cpuext3@small", "cpuext4@large", "cpuext4@small"]},
     "hardened-plated": {"bill": {"polymer": 1, "hardened-plate": 4}, "unlock": {"level": 5, "cost": 2, "parent": "iron-plated", "tab": "structures"}, "family": "armour", "was": ["hardened@large", "hardened@small"]},
     "combat-plated": {"bill": {"polymer": 1, "combat-plate": 4}, "unlock": {"level": 10, "cost": 3, "parent": "hardened-plated", "tab": "structures"}, "family": "armour", "was": ["combat@large", "combat@small"]},
     "concrete-plated": {"bill": {"polymer": 1, "concrete-plate": 4}, "unlock": {"level": 1, "cost": 0, "parent": "base-block", "tab": "structures"}, "family": "armour", "was": ["concrete@large", "concrete@small"]},
@@ -72,7 +72,6 @@
     "light": {"bill": {"glass": 1, "copper-wire": 2}, "unlock": {"level": 1, "cost": 0, "parent": "generator-t1", "tab": "structures"}, "was": ["light@large", "light@small"]},
     "spotlight": {"bill": {"glass": 2, "copper-wire": 2, "iron-plate": 1}, "unlock": {"level": 3, "cost": 0, "parent": "light", "tab": "structures"}},
     "ladder": {"bill": {"iron-bar": 1}, "unlock": {"level": 1, "cost": 0, "parent": "iron-plated", "tab": "structures"}, "stack": 50, "was": ["ladder@large", "ladder@small"]},
-    "stairs": {"bill": {"polymer": 1, "iron-plate": 3}, "unlock": {"level": 1, "cost": 0, "parent": "base-block", "tab": "structures"}, "stack": 50},
     "scanner-t1": {"bill": {"iron-plate": 6, "circuit-board": 3, "copper-wire": 6, "servo": 1}, "unlock": {"level": 4, "cost": 0, "parent": "core", "tab": "structures"}},
     "scanner-t2": {"bill": {"iron-plate": 10, "circuit-board": 4, "control-unit": 2, "servo": 2}, "unlock": {"level": 10, "cost": 0, "parent": "scanner-t1", "tab": "structures"}},
     "scanner-t3": {"bill": {"iron-plate": 14, "logic-module": 2, "control-unit": 2, "field-emitter": 1}, "unlock": {"level": 18, "cost": 0, "parent": "scanner-t2", "tab": "structures"}},

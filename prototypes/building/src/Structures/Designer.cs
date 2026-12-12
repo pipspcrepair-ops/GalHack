@@ -151,8 +151,12 @@ public sealed class Designer
     /// <summary>A door across its doorway: the leaf spans the wall, <paramref name="through"/> is the way you walk through it.</summary>
     public Int3 Door(string type, Int3 corner, Dir through) => Put(type, corner, Rot(Dir.PosY, through));
 
-    /// <summary>A flight of stairs rising toward <paramref name="up"/> (two 0.5 m steps a cell).</summary>
-    public Int3 Stairs(Int3 at, Dir up, ushort paint = 0) => Put("stairs", at, Rot(Dir.PosY, up.Opposite()), paint);
+    /// <summary>A stair rising toward <paramref name="up"/>: armour (iron-plated unless said) in the stairs shape, two 0.5 m steps a cell.</summary>
+    public Int3 Stairs(Int3 at, Dir up, ushort paint = 0, string type = "iron-plated")
+    {
+        Fill(at, at, type, paint, "stairs", Rot(Dir.PosY, up.Opposite()));
+        return at;
+    }
 
     /// <summary>A part that hangs on a face by its back (+z): a light on a ceiling or wall, a ladder.</summary>
     public Int3 Mount(string type, Int3 at, Dir onto) => Put(type, at, Rot(onto.Axis() == 1 ? Dir.PosZ : Dir.PosY, onto.Opposite()));
@@ -174,7 +178,7 @@ public sealed class Designer
     public readonly List<Int3> Frames = new();
 
     /// <summary>
-    /// Fills each open triangular ramp side that looks onto outside air with the corner, inverted corner, slope or wedge, in
+    /// Fills each open triangular ramp side that looks onto outside air with the corner, inverted corner, slope or 1:2 slope, in
     /// whatever turn, whose own face matches it exactly and that leaves the fewest open sides, until none are left or no piece
     /// helps. Cells near doors, stairs and ladders and in line with an exhaust are left clear.
     /// </summary>
@@ -184,9 +188,10 @@ public sealed class Designer
         foreach (var (p, b) in S.Blocks())
         {
             BlockType t = S.TypeOf(b);
-            if (t.IsDoor || t.Function == "stairs" || t.IsLadder || t.IsCommandChair)
+            bool stairs = t.IsArmor && S.ShapeOf(b).IsStairs;
+            if (t.IsDoor || stairs || t.IsLadder || t.IsCommandChair)
             {
-                int r = t.Function == "stairs" || t.IsCommandChair ? 1 : 2;
+                int r = stairs || t.IsCommandChair ? 1 : 2;
                 foreach (Int3 c in S.CellsOf(p, b))
                     foreach (Int3 o in Cells(c - new Int3(r, r, r), c + new Int3(r, r, r))) keep.Add(o);
             }
@@ -196,7 +201,7 @@ public sealed class Designer
             foreach (Int3 c in S.CellsOf(p, b))
                 for (int k = 1; k <= 5; k++) keep.Add(c + away.Vec() * k);
         }
-        string[] shapes = { "corner", "invcorner", "slope", "wedge" };
+        string[] shapes = { "corner", "invcorner", "slope", "slope-2-low" };
         // Each other open side takes the piece whose face matches it, chained up to five deep, when that leaves fewer open sides.
         var whole = System.Diagnostics.Stopwatch.StartNew();
         var faceClock = System.Diagnostics.Stopwatch.StartNew();

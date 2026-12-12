@@ -174,12 +174,13 @@ public static class Building
 
     static bool Overlap(Structure s, Int3 a, Block ba, Int3 b, Block bb) => s.CellsOf(a, ba).Intersect(s.CellsOf(b, bb)).Any();
 
-    /// <summary>A block's mirror image: orientation through the shape's own symmetry, and its face paint swapped across the plane.</summary>
+    /// <summary>A block's mirror image: orientation through the shape's own symmetry (or its twin), and its face paint swapped across the plane.</summary>
     public static Block MirrorBlock(Structure s, Block b, int axis)
     {
         BlockType t = s.TypeOf(b);
         Mat3 symmetry = t.IsArmor ? s.ShapeOf(b).MirrorSymmetry : Mat3.Mirror(0); // components are left-right symmetric
         b.Rot = (byte)Orientations.Mirror(b.Rot, axis, symmetry);
+        if (t.IsArmor && s.ShapeOf(b).Twin is ShapeDef twin) b.Shape = (byte)twin.Index; // a shape no reflection keeps: its mirror image
         FacePaint mirrored = default;
         foreach (Dir d in Dirs.All) mirrored[d.Mirror(axis)] = b.Paint[d];
         b.Paint = mirrored;

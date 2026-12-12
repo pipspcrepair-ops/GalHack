@@ -81,8 +81,10 @@ public partial class PhysicsTest : Node
         }
 
         GD.Print("-- the sandbox --");
-        _w = new SandboxWorld { Visuals = false };
+        // The steps and the shapes need only the ground and a sleeper: not the scene's craft (whose blueprints wait on slice 5's refit).
+        _w = new SandboxWorld { Visuals = false, Populate = !standOnOnly && !stepsOnly };
         AddChild(_w);
+        if (!_w.Populate) _w.SpawnPlayer(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         _w.Physics.Impact += _impacts.Add;
         _w.Physics.Cratered += _craters.Add;
         _w.Physics.Rescued += _rescues.Add;
@@ -121,6 +123,8 @@ public partial class PhysicsTest : Node
         {
             GD.Print("-- stepping down a flight --");
             foreach (int x in StepsDown()) yield return x;
+            GD.Print("-- up every way up --");
+            foreach (int x in WaysUp()) yield return x;
             yield break;
         }
         if (standOnOnly)
@@ -156,6 +160,8 @@ public partial class PhysicsTest : Node
         foreach (int x in StandOnShapes()) yield return x;
         GD.Print("-- stepping down a flight --");
         foreach (int x in StepsDown()) yield return x;
+        GD.Print("-- up every way up --");
+        foreach (int x in WaysUp()) yield return x;
         GD.Print("-- Space: jetpack surfing and a held landing --");
         foreach (int x in Surf()) yield return x;
         foreach (int x in Hilltops()) yield return x;
