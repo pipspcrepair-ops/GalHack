@@ -240,3 +240,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the shape list and living set, and the picker (12 Dec): "I approve it. We'll need to improve the shape selector though. Possibly instead of having a ribbon we scroll through with shapes along the bottom of the screen we need all the shapes to appear as tiles on a table, seperated into pages with can go through using a hotkey"
 - On styles' costs (12 Dec): "Styles on things like doors and landing gear can also change the amount of materials needed, since some styles are bigger than others"
 - On doors (12 Dec): "SAme with doors, which should also come as styles"
+- On Life Support that doesn't cover the full volume, three options drawn (12 Dec): "C, shared thin air"
