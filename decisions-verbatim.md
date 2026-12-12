@@ -234,3 +234,6 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the living set drawn (12 Dec): "Table should come in 1x1 to 3x1x3 sizes. Counter 1x1x1 to 2x1x3. Shower 2x3x2. Medical console is 1x2x1 / The planeter is purely aesthetic with various plant decos sticking out of it"
 - On replicator sizes, three options drawn (12 Dec): "Counter friendly replications are good"
 - On Life Support tiers, three options drawn (12 Dec): "Oh yeah! life support, we should have tiers for those too", then "A.  The amount of life support needed depends on the interior volume of the ship. It doesn't care where life support blocks are place."
+- On F10's two questions, drawn (tall structures real height up to about 200 m or scaled with the site; colossal dead machines shells or places with rooms) (12 Dec): "1A, 2B"
+- On colossal machines (12 Dec): "Also, the colossal machines should come in varying types and sizes, including ones that are so big they define the landscape, as they are part of the terrain."
+- Asked whether the designer should start building POIs now (12 Dec): "Doesn't it need to finish the other blocks first? We just went over this stuff"
