@@ -84,7 +84,7 @@ public partial class Screenshot : Node
         // generator plans a city (or the shot's set-up misses).
         bool war = _view == "craters" && _args.GetValueOrDefault("pick", "gz") == "gz";
         if (war && world.Force?.Fall == null) world = world with { Force = (world.Force ?? new PoiGenerator.Gen.WorldForce()) with { Fall = "nuclear_war" } };
-        if (war || _view is "city" or "zfight" or "zshots" or "placesurf" || _view == "facades" && _args.ContainsKey("city"))
+        if (war || _view is "city" or "zfight" or "zshots" or "placesurf" || _view is "facades" or "incidental" && _args.ContainsKey("city"))
         {
             world = CityWorld.Of(world, $"screenshot '{_view}'");
             if (world == null) { Quit(1); return; }

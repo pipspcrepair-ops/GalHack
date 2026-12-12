@@ -25,6 +25,8 @@ public sealed class UnderTown
     public readonly Dictionary<(int X, int Z), List<PInt3>> Tiles = new();
     /// <summary>Lowest and highest occupied cell, for the dark over the whole of it.</summary>
     public int Bottom, Top;
+    /// <summary>The columns (canonical cells) where it opens to the sky: its ways in, the air round their heads and lining standing clear of the ground.</summary>
+    readonly HashSet<(int X, int Z)> _sky = new();
 
     public const int MeshTile = 48, StampTile = 32;
 
@@ -55,6 +57,15 @@ public sealed class UnderTown
         double dx = Mathx.WrapDelta(x - (_site.X + 0.5), w), dz = Mathx.WrapDelta(z - (_site.Z + 0.5), h);
         double along = dx * _site.AlongX + dz * _site.AlongZ, across = -dx * _site.AlongZ + dz * _site.AlongX;
         return _reserved.Any(k => along + reach > k.A0 && along - reach < k.A1 && across + reach > k.U0 && across - reach < k.U1);
+    }
+
+    /// <summary>Whether a spot, reaching this far round it, stands where it opens to the sky: nothing set down on the surface may stand in a way in.</summary>
+    public bool Opens(double x, double z, double reach, double w, double h)
+    {
+        for (int cz = (int)Math.Floor(z - reach); cz <= (int)Math.Floor(z + reach); cz++)
+            for (int cx = (int)Math.Floor(x - reach); cx <= (int)Math.Floor(x + reach); cx++)
+                if (_sky.Contains((WrapCell(cx, w), WrapCell(cz, h)))) return true;
+        return false;
     }
 
     /// <summary>
@@ -130,6 +141,7 @@ public sealed class UnderTown
             foreach (PInt3 c in cells) carve[((c.Y - lo) * StampTile + (c.Z - z0)) * StampTile + (c.X - x0)] = true;
             Stamps.Add(TerrainStamp.Buried("Underground", WrapCell(x0, w), WrapCell(z0, h), StampTile, StampTile, lo, height, carve, w, h));
         }
+        foreach (PInt3 c in Built.Daylight) _sky.Add((WrapCell(c.X, w), WrapCell(c.Z, h)));
         foreach (PInt3 c in Built.Blocks.Keys)
         {
             var key = (FloorDiv(c.X, MeshTile), FloorDiv(c.Z, MeshTile));
