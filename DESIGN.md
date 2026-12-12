@@ -1659,7 +1659,7 @@ GalHack's interface **looks like part of the world** without being built into it
 
 **Stats page** (owner, 10 Nov). A copy button beside the world seed puts it on the clipboard.
 
-The Tab menu is the primary way to do everything. Machines and consoles in the world also keep their own screens, as flavour you can use, each a display set into one of the block's own faces, never hung off or floating over it, so building around them is clean (the core carries none: its settings are in the Tab menu only; owner, 12 Dec): walk up to one and it works directly, with an on-screen cursor while you look at it, mounted at eye height, showing the same panel as the Tab menu.
+The Tab menu is the primary way to do everything. Machines and consoles in the world also keep their own screens, as flavour you can use, each grid block's a display set into one of its own faces, never hung off or floating over it, so building around them is clean (free-placed survival devices keep their mast screen) (the core carries none: its settings are in the Tab menu only; owner, 12 Dec): walk up to one and it works directly, with an on-screen cursor while you look at it, mounted at eye height, showing the same panel as the Tab menu.
 
 **Style rules**
 
