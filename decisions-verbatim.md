@@ -268,3 +268,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On closed-back hollows, after the Fable review (12 Dec): "Yes, dead-ends seal. Also, noticed we didn't have 3d models for the harvester grinders, and not all the devices were touched on by Fable"
 - On the Fable review's tall gear (12 Dec): "I reject fable's tall gear idea, too, fucking pointless"
 - On the fabricator (12 Dec): "The fabricator need not resemble a 3d printer, either. It may have other looks."
+- Then, on the fabricator (12 Dec): "These are like, science fiction self-contained factories that assemble extremely high tech equipment"
