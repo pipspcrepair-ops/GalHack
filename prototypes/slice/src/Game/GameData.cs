@@ -174,6 +174,16 @@ public sealed class SliceRules
     /// <summary>How far a structure's scan marks places, m, by scanner block id.</summary>
     public Dictionary<string, float> Scanners { get; set; } = new();
 
+    /// <summary>How far a structure's panels reach by its best comms block (slice.json comms), past its own area.</summary>
+    public Dictionary<string, CommsReach> Comms { get; set; } = new();
+
+    public sealed class CommsReach
+    {
+        /// <summary>zone: within <see cref="Metres"/> in the same zone; world: anywhere on its world and in its orbit; system: anywhere in its star system.</summary>
+        public string Scope { get; set; } = "zone";
+        public float Metres { get; set; }
+        public int Rank => Scope switch { "system" => 2, "world" => 1, _ => 0 };
+    }
     /// <summary>What a person of each trade carries besides their weapon (by role, lower case), each good by chance: what their bag holds when they fall, and what a frightened one gives up.</summary>
     public Dictionary<string, CarriedGood[]> Carried { get; set; } = new();
 

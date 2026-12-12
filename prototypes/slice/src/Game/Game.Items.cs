@@ -501,9 +501,9 @@ public partial class Game
         foreach (Device d in Zone.Devices) d.Grid?.Reconcile();
         AutoTransmit(dt);
         Zone.Loot.Tick();
-        // A structure's storage stays open while you are in its area; anything else within a few steps; an emptied bag is gone at once.
+        // A structure's storage stays open while you are in its reach (its area, its comms); anything else within a few steps; an emptied bag is gone at once.
         if (Opened != null && (Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
-                ? !Slice.Construction.StructureArea.Contains(Opened.Vessel, Local.Body.WorldFeet, Zone.Data.Rules.Build.Area)
+                ? !InReach(Opened.Vessel, Local.Body.Zone, Local.Body.WorldFeet)
                 : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
     }
 
@@ -511,19 +511,21 @@ public partial class Game
 
     /// <summary>
     /// Auto-transmit (capital-base's rule, at its numbers): a vessel with it on sends what its
-    /// storage holds to Home's storage every half second while Home is within 1 km, whatever
-    /// fits, never deleting anything.
+    /// storage holds to Home's storage every half second while Home is within 1 km, or within its
+    /// comms' reach, whatever fits, never deleting anything.
     /// </summary>
     void AutoTransmit(float dt)
     {
         if ((_transmitTimer -= dt) > 0f) return;
         _transmitTimer = 0.5f;
-        Vessel home = Zone.Vessels.FirstOrDefault(v => v.Home && !v.IsWreck);
+        var vessels = (Worlds?.AllZones() ?? new[] { Zone }).SelectMany(z => z.Vessels).ToList();
+        Vessel home = vessels.FirstOrDefault(v => v.Home && !v.IsWreck);
         if (home == null) return;
-        foreach (Vessel v in Zone.Vessels)
+        Vector3 there = home.Body.WorldPosition.ToGodot();
+        foreach (Vessel v in vessels)
         {
             if (!v.AutoTransmit || v == home || v.Storage.IsEmpty) continue;
-            if (v.Body.WorldPosition.ToGodot().DistanceTo(home.Body.WorldPosition.ToGodot()) > 1000f) continue;
+            if (!(v.Zone == home.Zone && v.Body.WorldPosition.ToGodot().DistanceTo(there) <= 1000f) && !InComms(v, home.Zone, there)) continue;
             foreach (var (item, n) in v.Storage.Stacks.ToList())
             {
                 int moved = home.Storage.Add(item.Id, n);

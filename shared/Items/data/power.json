@@ -56,7 +56,8 @@
     "fold-drive": { "engaged": 1 },
     "drill": { "firing": 1 },
     "mining-laser": { "firing": 1 },
-    "harvester": { "firing": 1 }
+    "harvester": { "firing": 1 },
+    "comms": { "on": 1 }
   },
   "drives": {
     "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 6, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },

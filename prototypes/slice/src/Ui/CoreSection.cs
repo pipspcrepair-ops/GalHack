@@ -49,18 +49,16 @@ public sealed class CoreSection : IMenuSection
 
     public Vector2 PreferredSize => new(1560, 790);
 
-    /// <summary>The cores near you: what you are in first, then nearest first.</summary>
+    /// <summary>The cores in reach: what you are in first, then nearest first, then those reached by their comms elsewhere.</summary>
     public List<object> Near()
     {
         var near = new List<(object thing, float d)>();
         Vector3 feet = _game.Survivor.WorldFeet;
-        // A structure's panels work inside its area (bases, capital, small and hover vessels alike).
-        var rules = _game.Zone.Data.Rules.Build.Area;
-        foreach (Vessel v in _game.Zone.Vessels)
+        // A structure's panels work inside its area (bases, capital, small and hover vessels alike), and as far as its comms reach.
+        foreach (Vessel v in _game.Zone.Vessels.Where(v => !v.IsWreck && v.Structure.Core != null && (_game.Survivor.Aboard == v || _game.Survivor.Seated == v)).Concat(_game.Reachable()).Distinct())
         {
-            if (v.IsWreck || v.Structure.Core == null) continue;
             bool aboard = _game.Survivor.Aboard == v || _game.Survivor.Seated == v;
-            if (aboard || Slice.Construction.StructureArea.Contains(v, feet, rules)) near.Add((v, aboard ? -1f : Slice.Construction.StructureArea.Distance(v, feet)));
+            near.Add((v, aboard ? -1f : v.Zone == _game.Zone ? Slice.Construction.StructureArea.Distance(v, feet) : float.MaxValue));
         }
         foreach (Device dev in _game.Zone.Devices)
         {

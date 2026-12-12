@@ -238,6 +238,7 @@ public partial class VesselToolsTest : Node
         if (!float.IsNaN(blades)) foreach (int x in Harvest(cat, g, "mining-laser-t2", "lasers", y => beam = y)) yield return x;
         if (!float.IsNaN(beam)) Check(beam < blades, $"a mining laser takes less of a tree than a harvester ({beam:P0} of what it is worth, against {blades:P0})");
         foreach (int x in Consume(cat, g)) yield return x;
+        foreach (int x in Comms(cat)) yield return x;
         foreach (int x in Generated(cat, g)) yield return x;
         foreach (int x in Painted(cat)) yield return x;
         foreach (int x in BankFlight(cat, g)) yield return x;
@@ -696,6 +697,85 @@ public partial class VesselToolsTest : Node
         Structure s = v.Structure;
         var (anchor, b) = s.Blocks().First(e => Footprint.Cells(e.pos, s.TypeOf(e.block), e.block.Rot).Contains(low));
         return v.ToWorld(s.PointOf(anchor, b, N.Vector3.Zero) * s.Grid.CellSize);
+    }
+
+    // ---- Comms ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>A small powered base: a 5 by 5 deck, its core, a generator, a container, a capacitor bank and the comms block named (none: null).</summary>
+    Vessel CommsBase(Catalogue cat, string comms, Vector3 at)
+    {
+        var s = new Structure(cat) { Name = comms ?? "No comms", Mode = CoreMode.Base };
+        for (int x = -2; x <= 2; x++)
+            for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new Int3(-2, 1, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        foreach (var (cell, id) in new[] { (new Int3(2, 1, 2), "generator-t1"), (new Int3(0, 1, 2), "container-t1"), (new Int3(2, 1, -2), comms) })
+            if (id != null && Building.Place(s, cell, Building.Make(s, cat.Type(id)), Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"the base's {id}: {why}");
+        CoreCraft.Bank(s, cat, Enumerable.Range(-2, 5).Select(x => new Int3(x, 1, 0)));
+        s.DirtyChunks.Clear();
+        Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f }).ToNumerics(), 0f);
+        v.Storage.Add("biofuel", 40);
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        return v;
+    }
+
+    /// <summary>
+    /// Comms T1 to T3: a structure's panels (its storage among them) reach you as far as its comms block, with power, and no further;
+    /// without comms only in its own area. Its auto-transmit reaches Home as far.
+    /// </summary>
+    IEnumerable<int> Comms(Catalogue cat)
+    {
+        GD.Print("-- comms: panels and auto-transmit reach as far as the comms --");
+        Vector3 feet = _game.Survivor.WorldFeet;
+        float bearing = (float)Random.Shared.NextDouble() * MathF.Tau;
+        Vector3 Out(float far, float turn) => feet + new Vector3(MathF.Cos(bearing + turn), 0f, MathF.Sin(bearing + turn)) * far;
+        var bases = new[] { null, "comms-t1", "comms-t2", "comms-t3" }.Select((id, k) => CommsBase(cat, id, Out(300f, k * 0.4f))).ToArray();
+        foreach (int x in _drive.Wait(30)) yield return x;
+        var reached = _game.Reachable().ToHashSet();
+        Check(!reached.Contains(bases[0]) && bases.Skip(1).All(reached.Contains) && bases.Skip(1).All(_game.CoresInReach.Contains),
+            $"300 m off, past every area: a base without comms is out of reach ({reached.Contains(bases[0])}); with comms T1, T2 or T3 its panels and storage are in reach ({string.Join(", ", bases.Skip(1).Select(reached.Contains))})");
+
+        // How far each reaches (the one rule the panels, a store's open panel and auto-transmit all ask).
+        Vector3 at1 = bases[1].Body.WorldPosition.ToGodot();
+        var z = _game.Zone;
+        float metres = _game.Zone.Data.Rules.Comms["comms-t1"].Metres;
+        bool t1 = _game.InComms(bases[1], z, at1 + Vector3.Right * (metres - 100f)) && !_game.InComms(bases[1], z, at1 + Vector3.Right * (metres + 100f));
+        bool far = !_game.InComms(bases[1], z, at1 + Vector3.Right * 50000f) && _game.InComms(bases[2], z, at1 + Vector3.Right * 50000f) && _game.InComms(bases[3], z, at1 + Vector3.Right * 50000f);
+        Check(t1 && far, $"T1 reaches {(metres - 100f) / 1000f:F1} km and not {(metres + 100f) / 1000f:F1} km ({t1}); 50 km over the same world, T2 and T3 do and T1 doesn't ({far})");
+        var others = (_game.Worlds?.AllZones() ?? Enumerable.Empty<SurfaceZone>()).Where(o => o != z).ToList();
+        if (others.Count == 0) GD.Print("  (no other zone in play: the orbit's and the system's reach are not tried across zones)");
+        foreach (SurfaceZone o in others)
+        {
+            bool sameWorld = (o is Slice.Orbit.OrbitZone oz ? oz.Below : o.Planet) == z.Planet, sameSystem = _game.Worlds.SystemOf(o) == _game.Worlds.SystemOf(z);
+            Check(!_game.InComms(bases[1], o, Vector3.Zero) && _game.InComms(bases[2], o, Vector3.Zero) == sameWorld && _game.InComms(bases[3], o, Vector3.Zero) == sameSystem,
+                $"from {o.Name} ({(sameWorld ? "over this world" : sameSystem ? "elsewhere in the system" : "another system")}): T1 no, T2 {(sameWorld ? "yes" : "no")}, T3 {(sameSystem ? "yes" : "no")}");
+        }
+
+        // Without power, comms don't reach.
+        bases[3].PowerOn = false;
+        foreach (int x in _drive.Wait(5)) yield return x;
+        Check(!_game.Reachable().Contains(bases[3]), "switched off, a comms T3 base is out of reach");
+        bases[3].PowerOn = true;
+
+        // Auto-transmit: a base with comms T1 1.5 km and more from Home sends its storage there; switched off, it doesn't.
+        var homes = _game.Zone.Vessels.Where(v => v.Home).ToList();
+        foreach (Vessel h in homes) h.Home = false;
+        Vessel home = CommsBase(cat, null, Out(1800f, MathF.PI));
+        home.Home = true;
+        Vessel sender = bases[1];
+        sender.AutoTransmit = true;
+        sender.Storage.Add("stone", 5);
+        int had = home.Storage.Count("stone");
+        foreach (int x in _drive.Wait(70)) yield return x;
+        int sent = home.Storage.Count("stone") - had;
+        sender.PowerOn = false;
+        sender.Storage.Add("stone", 5);
+        foreach (int x in _drive.Wait(70)) yield return x;
+        int unpowered = home.Storage.Count("stone") - had - sent;
+        float apart = sender.Body.WorldPosition.ToGodot().DistanceTo(home.Body.WorldPosition.ToGodot());
+        Check(sent == 5 && unpowered == 0, $"auto-transmit across {apart / 1000f:F1} km by comms T1: {sent} of 5 stone to Home; switched off, {unpowered} of the next 5");
+        foreach (Vessel v in bases.Append(home)) _game.Zone.Remove(v);
+        foreach (Vessel h in homes) h.Home = true;
+        foreach (int x in _drive.Wait(5)) yield return x;
     }
 
     // ---- A generated craft fitted with each part --------------------------------------------------------------------

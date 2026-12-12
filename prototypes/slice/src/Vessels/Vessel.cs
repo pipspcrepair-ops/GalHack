@@ -293,6 +293,24 @@ public sealed partial class Vessel
         }
     }
 
+    /// <summary>Its best comms block's reach (data: slice.json comms), with power to it; null with none.</summary>
+    public Slice.Game.SliceRules.CommsReach Comms
+    {
+        get
+        {
+            if (_commsVersion != Structure.Version)
+            {
+                _commsVersion = Structure.Version;
+                var reaches = Zone.Data.Rules.Comms;
+                _comms = Structure.Blocks().Select(b => reaches.GetValueOrDefault(Structure.TypeOf(b.block).Id)).Where(r => r != null).MaxBy(r => (r.Rank, r.Metres));
+            }
+            return Powered ? _comms : null;
+        }
+    }
+
+    Slice.Game.SliceRules.CommsReach _comms;
+    int _commsVersion = -1;
+
     /// <summary>Whether a working weather forecast block is on it: one aboard, and power to it.</summary>
     public bool Forecasting
     {

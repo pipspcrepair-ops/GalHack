@@ -761,7 +761,7 @@ public partial class Game : Node3D
     /// <summary>The structure you are linked to (its area holds you), or null.</summary>
     public Vessel LinkedStructure { get; private set; }
 
-    /// <summary>The cores whose area holds you, nearest first (the remote toolbar's reach).</summary>
+    /// <summary>The cores whose area holds you, nearest first, then yours whose comms reach you (the remote toolbar's reach).</summary>
     public IReadOnlyList<Vessel> CoresInReach { get; private set; } = Array.Empty<Vessel>();
 
     /// <summary>Links to the structure whose area you are in (the one you build on first), and works out which cores are in reach.</summary>
@@ -773,7 +773,7 @@ public partial class Game : Node3D
         Local.Pack.Link(v?.Storage, v?.Name);
         var reach = Slice.Construction.StructureArea.Around(Zone, Local.Body.WorldFeet, rules);
         // A structure you are aboard or seated in counts even when its area test misses (a hull far from its blocks' box).
-        foreach (Vessel p in new[] { Local.Body.Seated as Vessel, Local.Body.Aboard })
+        foreach (Vessel p in new[] { Local.Body.Seated as Vessel, Local.Body.Aboard }.Concat(Reachable()))
             if (p != null && p.IsPlayers && !reach.Contains(p)) reach.Add(p);
         CoresInReach = reach;
         Local.Pack.InRange = s => reach.Any(r => r.Storage == s);
