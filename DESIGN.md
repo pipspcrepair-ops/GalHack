@@ -832,7 +832,7 @@ The generator checks every seed against these rules. If a guarantee fails, it ad
 | Method | Tool | Notes |
 | --- | --- | --- |
 | Hand mining | Sleeper tool, hand drill | Slow; also digs terrain |
-| Vehicle mining | Drills T1–T3 on any vehicle, on the surface or on asteroids: T1 mechanical, T2 and T3 mining lasers, with no separate capital-ship drill turret (owner, 12 Nov): T1 a 3×3×4 conical mechanical drill, several to a structure, breaking several terrain voxels at a time; T2 a 2×2×4 mining laser, faster and hungrier; T3 a 3×3×5 mining laser, faster still, taking clusters of voxels at a time and hungrier again (owner, 12 Dec) | The main mid-game income |
+| Vehicle mining | The T2 and T3 mining lasers work like the Sleeper tool (owner, 12 Dec): one mode mines and salvages, the alt mode repairs; the salvage laser and the mining and salvage turret are the same laser on other mounts. Drills T1–T3 on any vehicle, on the surface or on asteroids: T1 mechanical, T2 and T3 mining lasers, with no separate capital-ship drill turret (owner, 12 Nov): T1 a 3×3×4 conical mechanical drill, several to a structure, breaking several terrain voxels at a time; T2 a 2×2×4 mining laser, faster and hungrier; T3 a 3×3×5 mining laser, faster still, taking clusters of voxels at a time and hungrier again (owner, 12 Dec) | The main mid-game income |
 | Auto-miners T1–T3 | Placed on a deposit; need auto-miner cores | About 100, 200 and 400 ore per hour (reference); passive income that's worth defending |
 | Salvage | Sleeper tool, vessel salvagers | Each block from a coreless wreck returns as its construction components |
 | Looting | Containers in points of interest | The only source of unique materials |
