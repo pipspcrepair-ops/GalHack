@@ -47,7 +47,7 @@ public sealed class Lootable
     public Creature Creature;
     /// <summary>A body's: true once the body is no more (eaten, cleared away, blown apart, gathered).</summary>
     public Func<bool> Gone;
-    /// <summary>The colour of the bag what's left on a body ends up in.</summary>
+    /// <summary>A bag's colour, as it is drawn; a body's, that of the bag what's left of it ends up in.</summary>
     public Color Colour = Lootables.HideColour;
     public Node3D Node;
     public bool IsEmpty => Storage.IsEmpty;
@@ -163,6 +163,7 @@ public partial class Lootables : Node3D, ILookTargets
     {
         Lootable bag = Create(LootKind.Bag, name, at, BagSize[0], BagSize[1], claim, items);
         bag.Owner = owner;
+        bag.Colour = colour;
         bag.Radius = BagRadius;
         bag.Node.GlobalBasis = new Basis(Vector3.Up, bag.Id * 2.4f); // (each lies its own way round)
         BagLook(bag.Node, colour);

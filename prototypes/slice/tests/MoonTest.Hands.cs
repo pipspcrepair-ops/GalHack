@@ -59,6 +59,7 @@ public partial class MoonTest
         foreach (int x in OffWorld.Bike(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.Reaches(_game, _drive, rng, on)) yield return x;
         foreach (int x in OffWorld.Doors(_game, _drive, on)) yield return x;
+        foreach (int x in OffWorld.ViewReadsHere(_game, _drive, on)) yield return x;
         _game.Survivor.PlaceOutside(stood.ToNumerics()); // (back where they stood, the Skiff's way)
     }
 }
