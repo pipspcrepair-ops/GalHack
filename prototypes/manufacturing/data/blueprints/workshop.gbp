@@ -5,7 +5,7 @@
 # ammo to keep stocked.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -22,10 +22,13 @@ paint roof base=3a3f47 grime=2
 
 block -8..7 0 -5 concrete-plated paint=wall
 block -8 0 -4 concrete-plated paint=wall
-block -7..6 0 -4 concrete-plated paint=wall,wall,deck,wall,wall,wall
+block -7..-2 0 -4 concrete-plated paint=wall,wall,deck,wall,wall,wall
+block 1..6 0 -4 concrete-plated paint=wall,wall,deck,wall,wall,wall
 block 7 0 -4 concrete-plated paint=wall
 block -8 0 -3 concrete-plated paint=wall
-block -7..6 0 -3 concrete-plated paint=wall,wall,deck,wall,wall,wall
+block -7..-2 0 -3 concrete-plated paint=wall,wall,deck,wall,wall,wall
+block -1 0 -3 capacitor-t1 rot=+x+y
+block 1..6 0 -3 concrete-plated paint=wall,wall,deck,wall,wall,wall
 block 7 0 -3 concrete-plated paint=wall
 block -8 0 -2 concrete-plated paint=wall
 block -7..6 0 -2 concrete-plated paint=wall,wall,deck,wall,wall,wall
@@ -47,15 +50,17 @@ block 7 0 2 concrete-plated paint=wall
 block -8 0 3 concrete-plated paint=wall
 block -7..6 0 3 concrete-plated paint=wall,wall,deck,wall,wall,wall
 block 7 0 3 concrete-plated paint=wall
-block -8..7 0 4 concrete-plated paint=wall
-block -1..0 0 5 stairs rot=+y+z paint=wall
+block -8..2 0 4 concrete-plated paint=wall
+block 3 0 4 capacitor-t1
+block 5..7 0 4 concrete-plated paint=wall
+block -1..0 0 5 iron-plated stairs rot=+y+z paint=wall
 block -8 1 -5 concrete-plated paint=wall
 block -7..6 1 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
 block 7 1 -5 concrete-plated paint=wall
 block -8 1 -4 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block -7 1 -4 generator-t1
 block -6 1 -4 fabricator-t1
-block -5..-4 1 -4 container-t1
+block -4 1 -4 container-t1
 block -3 1 -4 decon
 block -1..0 1 -4 container-t1
 block 1 1 -4 factory
@@ -78,8 +83,9 @@ block -8 1 3 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block 7 1 3 concrete-plated paint=wall,inner,wall,wall,wall,wall
 block -8 1 4 concrete-plated paint=wall
 block -7..-2 1 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
-block 0 1 4 door-2x2x1 rot=+y+z
-block 1..6 1 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
+block 0 1 4 door-plain-2x2x1 rot=+y+z
+block 1..2 1 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
+block 5..6 1 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
 block 7 1 4 concrete-plated paint=wall
 block -8 2 -5 concrete-plated paint=wall
 block -7..6 2 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
@@ -102,7 +108,9 @@ block -8 2 3 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block 7 2 3 concrete-plated paint=wall,inner,wall,wall,wall,wall
 block -8 2 4 concrete-plated paint=wall
 block -7..-2 2 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
-block 1..6 2 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
+block 1..2 2 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
+block 3 2 4 capacitor-t1
+block 5..6 2 4 concrete-plated paint=wall,wall,wall,wall,wall,inner
 block 7 2 4 concrete-plated paint=wall
 block -2 3 -6 gatling
 block 1 3 -6 rocketpod
@@ -123,7 +131,8 @@ block -8 3 2 concrete-plated paint=inner,wall,wall,wall,band,band
 block 7 3 2 concrete-plated paint=wall,inner,wall,wall,band,band
 block -8 3 3 concrete-plated paint=inner,wall,wall,wall,band,band
 block 7 3 3 concrete-plated paint=wall,inner,wall,wall,band,band
-block -8..7 3 4 concrete-plated paint=wall,wall,wall,wall,band,band
+block -8..2 3 4 concrete-plated paint=wall,wall,wall,wall,band,band
+block 5..7 3 4 concrete-plated paint=wall,wall,wall,wall,band,band
 block -8 4 -5 concrete-plated paint=wall
 block -7..6 4 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
 block 7 4 -5 concrete-plated paint=wall

@@ -50,6 +50,7 @@ public sealed class Designer
         int r = Turn(rot);
         foreach (Int3 p in Cells(a, b))
         {
+            Take(p, type);
             Block block = Building.Make(S, t, sh, r);
             block.Paint = FacePaint.All(paint);
             S.Set(p, block);
@@ -60,7 +61,11 @@ public sealed class Designer
     /// <summary>Clears a box (every block with a cell in it goes whole).</summary>
     public Designer Carve(Int3 a, Int3 b)
     {
-        foreach (Int3 p in Cells(a, b)) S.Clear(p);
+        foreach (Int3 p in Cells(a, b))
+        {
+            Take(p, "carve");
+            S.Clear(p);
+        }
         return this;
     }
 
@@ -137,7 +142,11 @@ public sealed class Designer
         BlockType t = _cat.Type(type);
         int r = Turn(rot);
         Int3 anchor = Footprint.AnchorFor(t, r, corner);
-        foreach (Int3 c in Footprint.Cells(anchor, t, r)) S.Clear(c);
+        foreach (Int3 c in Footprint.Cells(anchor, t, r))
+        {
+            Take(c, type);
+            S.Clear(c);
+        }
         Block block = Building.Make(S, t, null, r);
         block.Paint = FacePaint.All(paint);
         S.Set(anchor, block);
@@ -160,6 +169,17 @@ public sealed class Designer
 
     /// <summary>A part that hangs on a face by its back (+z): a light on a ceiling or wall, a ladder.</summary>
     public Int3 Mount(string type, Int3 at, Dir onto) => Put(type, at, Rot(onto.Axis() == 1 ? Dir.PosZ : Dir.PosY, onto.Opposite()));
+
+    readonly List<string> _lost = new();
+
+    /// <summary>
+    /// Notes a device (anything but armour) a later fill, carve or put is about to take away: a design that loses one is wrong, and
+    /// <see cref="Text"/> refuses it (a device grown by T7.34 once took the Tank's, Frigate's and Tender's generators out silently).
+    /// </summary>
+    void Take(Int3 c, string by)
+    {
+        if (S.TryGetBlock(c, out Int3 at, out Block old) && !S.TypeOf(old).IsArmor) _lost.Add($"{S.TypeOf(old).Id} at {at} (by {by} at {c})");
+    }
 
     int Turn(string rot)
     {
@@ -266,6 +286,7 @@ public sealed class Designer
     /// <summary>The blueprint's text: the description as comments, then the canonical blocks.</summary>
     public string Text(string description)
     {
+        if (_lost.Count > 0) throw new InvalidOperationException($"{S.Name} loses {_lost.Count} device(s) it placed: {string.Join("; ", _lost)}");
         if (Seal)
         {
             Cap();

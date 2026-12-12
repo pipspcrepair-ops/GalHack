@@ -5,7 +5,7 @@
 # its rim hazard-marked and ramped down to the ground.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -37,8 +37,8 @@ block 7 0 -5 base-block paint=pad
 block 8..17 0 -5 base-block paint=pad,pad,hazard,pad,pad,pad
 block 18 0 -5 base-block paint=pad
 block 19 0 -5 base-block slope rot=+y+x paint=pad
-block -5..-2 0 -4 concrete-plated paint=wall
-block -1..1 0 -4 concrete-plated paint=wall,wall,deck,wall,wall,wall
+block -5..-3 0 -4 concrete-plated paint=wall
+block 0..1 0 -4 concrete-plated paint=wall,wall,deck,wall,wall,wall
 block 2..6 0 -4 concrete-plated paint=wall
 block 7 0 -4 base-block paint=pad
 block 8 0 -4 base-block paint=pad,pad,hazard,pad,pad,pad
@@ -46,9 +46,10 @@ block 9..16 0 -4 base-block paint=pad
 block 17 0 -4 base-block paint=pad,pad,hazard,pad,pad,pad
 block 18 0 -4 base-block paint=pad
 block 19 0 -4 base-block slope rot=+y+x paint=pad
-block -11..-5 0 -3 concrete-plated paint=wall
-block -4..5 0 -3 concrete-plated paint=wall,wall,deck,wall,wall,wall
-block 6 0 -3 concrete-plated paint=wall
+block -11..-3 0 -3 concrete-plated paint=wall
+block -2 0 -3 capacitor-t1 rot=+x+y
+block 0..1 0 -3 concrete-plated paint=wall,wall,deck,wall,wall,wall
+block 2..6 0 -3 concrete-plated paint=wall
 block 7 0 -3 base-block paint=pad
 block 8 0 -3 base-block paint=pad,pad,hazard,pad,pad,pad
 block 9..16 0 -3 base-block paint=pad
@@ -143,13 +144,13 @@ block 8..18 0 6 base-block slope rot=+y+z paint=pad
 block 19 0 6 base-block corner rot=+y+x paint=pad
 block -1..2 0 7 concrete-plated paint=wall,wall,deck,wall,wall,wall
 block -1..2 0 8 concrete-plated paint=wall,wall,deck,wall,wall,wall
-block 0..1 0 9 stairs rot=+y+z paint=wall
+block 0..1 0 9 iron-plated stairs rot=+y+z paint=wall
 block -5 1 -6 concrete-plated paint=frame
 block -1 1 -6 concrete-plated paint=frame
 block 3 1 -6 concrete-plated paint=frame
 block 6 1 -6 concrete-plated paint=frame
-block -5..-2 1 -5 concrete-plated paint=wall
-block -1..1 1 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
+block -5..-1 1 -5 concrete-plated paint=wall
+block 0..1 1 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
 block 2..6 1 -5 concrete-plated paint=wall
 block -5 1 -4 concrete-plated paint=wall
 block -4 1 -4 generator-t1
@@ -159,8 +160,8 @@ block 2..5 1 -4 container-t1
 block 6 1 -4 concrete-plated paint=wall
 block -11 1 -3 concrete-plated paint=wall
 block -10..-6 1 -3 concrete-plated paint=wall,wall,wall,wall,inner,wall
-block -5 1 -3 concrete-plated paint=inner,wall,wall,wall,wall,wall
-block 6 1 -3 concrete-plated paint=wall,inner,wall,wall,wall,wall
+block -5 1 -3 concrete-plated paint=wall
+block 6 1 -3 concrete-plated paint=wall
 block -11 1 -2 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block -5 1 -2 concrete-plated paint=inner,inner,wall,wall,wall,wall
 block 6 1 -2 concrete-plated paint=wall,inner,wall,wall,wall,wall
@@ -169,8 +170,8 @@ block -5 1 -1 concrete-plated paint=inner,inner,wall,wall,wall,wall
 block 6 1 -1 concrete-plated paint=wall,inner,wall,wall,wall,wall
 block -11 1 0 concrete-plated paint=wall
 block -10 1 0 command-chair rot=+y-x
-block -5 1 0 door-1x2x1 rot=+y-x
-block 6 1 0 door-1x2x1 rot=+y+x
+block -5 1 0 door-plain-1x2x1 rot=+y-x
+block 6 1 0 door-plain-1x2x1 rot=+y+x
 block -11 1 1 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block -5 1 1 concrete-plated paint=inner,inner,wall,wall,wall,wall
 block 6 1 1 concrete-plated paint=wall,inner,wall,wall,wall,wall
@@ -185,7 +186,7 @@ block -5 1 4 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block 6 1 4 concrete-plated paint=wall,inner,wall,wall,wall,wall
 block -5 1 5 concrete-plated paint=wall
 block -4..-1 1 5 concrete-plated paint=wall,wall,wall,wall,wall,inner
-block 1 1 5 door-2x2x1 rot=+y+z
+block 1 1 5 door-plain-2x2x1 rot=+y+z
 block 2..5 1 5 concrete-plated paint=wall,wall,wall,wall,wall,inner
 block 6 1 5 concrete-plated paint=wall
 block -5 1 6 concrete-plated paint=frame
@@ -197,7 +198,9 @@ block -1 2 -6 concrete-plated paint=frame
 block 3 2 -6 concrete-plated paint=frame
 block 6 2 -6 concrete-plated paint=frame
 block -5 2 -5 concrete-plated paint=wall
-block -4..5 2 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
+block -4..-3 2 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
+block -2..-1 2 -5 concrete-plated paint=wall
+block 0..5 2 -5 concrete-plated paint=wall,wall,wall,wall,inner,wall
 block 6 2 -5 concrete-plated paint=wall
 block -5 2 -4 concrete-plated paint=inner,wall,wall,wall,wall,wall
 block 6 2 -4 concrete-plated paint=wall,inner,wall,wall,wall,wall
@@ -213,7 +216,7 @@ block 6 2 -2 concrete-plated paint=wall,inner,wall,wall,wall,wall
 block -11 2 -1 glass-plated paint=inner,-,-,-,-,-
 block -5 2 -1 concrete-plated paint=inner,inner,wall,wall,wall,wall
 block 6 2 -1 concrete-plated paint=wall,inner,wall,wall,wall,wall
-block -12 2 0 life-support-pod
+block -12 2 0 life-support-t1
 block -11 2 0 glass-plated
 block -11 2 1 glass-plated paint=inner,-,-,-,-,-
 block -5 2 1 concrete-plated paint=inner,inner,wall,wall,wall,wall

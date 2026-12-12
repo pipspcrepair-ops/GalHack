@@ -86,7 +86,10 @@ public partial class BlueprintTest : Node
         var plans = new List<(string File, Structure Plan, Structure Again)>();
         foreach (BlueprintSet.Design d in BlueprintSet.All)
         {
-            string path = Path.Combine(Repo, d.File), text = d.Make(data.Catalogue);
+            string path = Path.Combine(Repo, d.File), text = null;
+            try { text = d.Make(data.Catalogue); }
+            catch (InvalidOperationException e) { GD.Print("    " + e.Message); }
+            if (!Check(text != null, $"{d.File}: the design keeps every device it places")) continue;
             if (write) File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
             else Check(File.Exists(path) && File.ReadAllText(path).Replace("\r\n", "\n") == text, $"{d.File} is what the set writes (else run with --write)");
             Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
@@ -128,6 +131,7 @@ public partial class BlueprintTest : Node
         var narrow = inside.Where(n => !walk.Wide(n)).ToList();
         int heads = inside.Where(n => !walk.OnStairsOrDoor(n)).Select(walk.Clear).DefaultIfEmpty(0).Min();
         Check(low.Count == 0, $"{name}: every room and corridor walked is at least 3 m clear (lowest {heads * 0.5f:F1} m{(low.Count > 0 ? $", too low over {low.Count} cells such as {low[0]}" : "")})");
+        foreach (var n in narrow) GD.Print($"    narrow {name}: {n}");
         Check(narrow.Count == 0, $"{name}: every corridor walked is at least 2 m wide{(narrow.Count > 0 ? $" ({narrow.Count} cells narrower, such as {narrow[0]})" : "")}");
 
         // Head room: a standing body (1.9 m and a margin) never has to duck, on a stair under the deck edge either.

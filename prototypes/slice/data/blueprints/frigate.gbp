@@ -2,10 +2,11 @@
 # 4 m floor to ceiling joined by a 3 m stair: the machine room below (generators, fuel, gyros,
 # lockers) and the bridge above, two command chairs behind the brow. Aft, a hangar 10 m wide, 6 m
 # clear and 16 m deep, open at the stern, that takes the Skiff; a double door from it into the
-# machine room, a step up at its mouth. Rounded engine nacelles down both flanks; Thruster T3s throughout.
+# machine room, a step up at its mouth. Rounded engine nacelles down both flanks; Thruster T3 mains and
+# retros, Thruster T2 jets.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -26,75 +27,75 @@ block -4 0 -20 iron-plated slope rot=-x-z paint=hull,hull,hull,keel,hull,hull
 block -3..2 0 -20 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 3 0 -20 iron-plated slope rot=+x-z paint=hull,hull,hull,keel,hull,hull
 block -5 0 -19 iron-plated slope rot=-x-z paint=hull,hull,hull,keel,hull,hull
-block -4..3 0 -19 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -4..3 0 -19 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 4 0 -19 iron-plated slope rot=+x-z paint=hull,hull,hull,keel,hull,hull
 block -6 0 -18 iron-plated slope rot=-x-z paint=hull,hull,hull,keel,hull,hull
-block -5..4 0 -18 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -5..4 0 -18 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 5 0 -18 iron-plated slope rot=+x-z paint=hull,hull,hull,keel,hull,hull
 block -7 0 -17 iron-plated slope rot=-x-z paint=hull,hull,hull,keel,hull,hull
-block -6..5 0 -17 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -6..-5 0 -17 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -4..3 0 -17 iron-plated paint=hull,hull,hull,keel,hull,hull
+block 4..5 0 -17 iron-plated paint=hull,hull,deck,keel,hull,hull
 block 6 0 -17 iron-plated slope rot=+x-z paint=hull,hull,hull,keel,hull,hull
-block -8 0 -16 pad-t1
+block -8 0 -16 gear-standard
 block -7..-5 0 -16 iron-plated paint=hull,hull,deck,keel,hull,hull
-block -4..-3 0 -16 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -2..1 0 -16 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 2..3 0 -16 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -4..3 0 -16 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 4..6 0 -16 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 7 0 -16 pad-t1
+block 7 0 -16 gear-standard
 block -7..-5 0 -15 iron-plated paint=hull,hull,deck,keel,hull,hull
-block -4..-3 0 -15 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -2..1 0 -15 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 2..3 0 -15 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -4..3 0 -15 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 4..6 0 -15 iron-plated paint=hull,hull,deck,keel,hull,hull
 block -8 0 -14 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -7..-5 0 -14 iron-plated paint=hull,hull,deck,keel,hull,hull
-block -4..-3 0 -14 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -2..1 0 -14 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 2..3 0 -14 iron-plated paint=hull,hull,hull,keel,hull,hull
-block 4..6 0 -14 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -7..6 0 -14 iron-plated paint=hull,hull,deck,keel,hull,hull
 block 7 0 -14 iron-plated paint=hull,hull,hull,keel,hull,hull
 block -8 0 -13 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -7..6 0 -13 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -5..4 0 -13 iron-plated paint=hull,hull,deck,keel,hull,hull
 block 7 0 -13 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -7..2 0 -12 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -8 0 -12 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -5..2 0 -12 iron-plated paint=hull,hull,deck,keel,hull,hull
 block 3 0 -12 core
-block 4..6 0 -12 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 4 0 -12 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 7 0 -12 iron-plated paint=hull,hull,hull,keel,hull,hull
 block -8 0 -11 iron-plated paint=hull,hull,hull,keel,hull,hull
 block -7..-4 0 -11 iron-plated paint=hull,hull,deck,keel,hull,hull
 block -3..1 0 -11 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 2..6 0 -11 iron-plated paint=hull,hull,deck,keel,hull,hull
 block 7 0 -11 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -8 0 -10 iron-plated paint=hull,hull,hull,keel,hull,hull
 block -7..-4 0 -10 iron-plated paint=hull,hull,deck,keel,hull,hull
 block -3..1 0 -10 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 2..6 0 -10 iron-plated paint=hull,hull,deck,keel,hull,hull
-block -8 0 -9 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -7..-4 0 -9 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 7 0 -10 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -8..-6 0 -9 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -5..-4 0 -9 iron-plated paint=hull,hull,deck,keel,hull,hull
 block -3..1 0 -9 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 2..6 0 -9 iron-plated paint=hull,hull,deck,keel,hull,hull
 block 7 0 -9 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -8..-7 0 -8 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -6..-4 0 -8 iron-plated paint=hull,hull,deck,keel,hull,hull
+block -8..-6 0 -8 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -5..-4 0 -8 iron-plated paint=hull,hull,deck,keel,hull,hull
 block -3..1 0 -8 iron-plated paint=hull,hull,hull,keel,hull,hull
-block 2..5 0 -8 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 6..7 0 -8 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -8..-7 0 -7 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -6..-4 0 -7 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 2..6 0 -8 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 7 0 -8 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -8..-6 0 -7 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -5..-4 0 -7 iron-plated paint=hull,hull,deck,keel,hull,hull
 block -3..1 0 -7 iron-plated paint=hull,hull,hull,keel,hull,hull
-block 2..5 0 -7 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 6..7 0 -7 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -8..-7 0 -6 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -6..6 0 -6 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 7 0 -6 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -8..-7 0 -5 iron-plated paint=hull,hull,hull,keel,hull,hull
-block -6..6 0 -5 iron-plated paint=hull,hull,deck,keel,hull,hull
-block 7 0 -5 iron-plated paint=hull,hull,hull,keel,hull,hull
+block 2..6 0 -7 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 7 0 -7 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -8..-6 0 -6 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -5..4 0 -6 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 5..7 0 -6 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -8..-6 0 -5 iron-plated paint=hull,hull,hull,keel,hull,hull
+block -5..4 0 -5 iron-plated paint=hull,hull,deck,keel,hull,hull
+block 5..7 0 -5 iron-plated paint=hull,hull,hull,keel,hull,hull
 block -8..-7 0 -4 iron-plated paint=hull,hull,hull,keel,hull,hull
 block -6..5 0 -4 iron-plated paint=hull
 block 6..7 0 -4 iron-plated paint=hull,hull,hull,keel,hull,hull
 block -6 0 -3 iron-plated paint=hull
 block -5..4 0 -3 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 5 0 -3 iron-plated paint=hull
+block -6 0 -2 iron-plated paint=hull
 block -5..4 0 -2 iron-plated paint=hull,hull,deck,hull,hull,hull
+block 5 0 -2 iron-plated paint=hull
 block -6 0 -1 iron-plated paint=hull
 block -5..4 0 -1 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 5 0 -1 iron-plated paint=hull
@@ -107,7 +108,9 @@ block 5 0 1 iron-plated paint=hull
 block -6 0 2 iron-plated paint=hull
 block -5..4 0 2 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 5 0 2 iron-plated paint=hull
+block -6 0 3 iron-plated paint=hull
 block -5..4 0 3 iron-plated paint=hull,hull,deck,hull,hull,hull
+block 5 0 3 iron-plated paint=hull
 block -6 0 4 iron-plated paint=hull
 block -5..4 0 4 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 5 0 4 iron-plated paint=hull
@@ -126,9 +129,9 @@ block 5 0 8 iron-plated paint=hull
 block -6 0 9 iron-plated paint=hull
 block -5..4 0 9 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 5 0 9 iron-plated paint=hull
-block -6 0 10 pad-t1
+block -6 0 10 gear-standard
 block -5..4 0 10 iron-plated paint=hull,hull,deck,hull,hull,hull
-block 5 0 10 pad-t1
+block 5 0 10 gear-standard
 block -5..4 0 11 iron-plated paint=hull,hull,deck,hull,hull,hull
 block -6 0 12 iron-plated paint=hull
 block -5..4 0 12 iron-plated paint=hull,hull,deck,hull,hull,hull
@@ -136,7 +139,7 @@ block 5 0 12 iron-plated paint=hull
 block -6 0 13 iron-plated slope rot=-x+z paint=hull,hull,hull,hull,hazard,hull
 block -5..4 0 13 iron-plated paint=hull,hull,hull,hull,hazard,hull
 block 5 0 13 iron-plated slope rot=+x+z paint=hull,hull,hull,hull,hazard,hull
-block -1..0 0 14 stairs rot=+y+z paint=hull
+block -1..0 0 14 iron-plated stairs rot=+y+z paint=hull
 block -1 1 -23 iron-plated slope rot=-x-z paint=hull,hull,hull,keel,hull,hull
 block 0 1 -23 iron-plated slope rot=+x-z paint=hull,hull,hull,keel,hull,hull
 block -2 1 -22 iron-plated slope rot=-x-z paint=hull,hull,hull,keel,hull,hull
@@ -145,65 +148,58 @@ block 1 1 -22 iron-plated slope rot=+x-z paint=hull,hull,hull,keel,hull,hull
 block -3 1 -21 iron-plated slope rot=-x-z paint=hull,hull,hull,keel,hull,hull
 block -2..1 1 -21 iron-plated paint=hull,hull,hull,keel,hull,hull
 block 2 1 -21 iron-plated slope rot=+x-z paint=hull,hull,hull,keel,hull,hull
-block -4 1 -20 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
-block -3..2 1 -20 iron-plated paint=hull,hull,hull,hull,inner,hull
-block 3 1 -20 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
-block -5 1 -19 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 4 1 -19 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
-block -6 1 -18 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 5 1 -18 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
+block -4 1 -20 iron-plated slope rot=-x-z paint=hull
+block -3..2 1 -20 iron-plated paint=hull
+block 3 1 -20 iron-plated slope rot=+x-z paint=hull
+block -5 1 -19 iron-plated slope rot=-x-z paint=hull
+block -4 1 -19 container-t4
+block 0 1 -19 container-t4
+block 4 1 -19 iron-plated slope rot=+x-z paint=hull
+block -6 1 -18 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
+block -5 1 -18 iron-plated paint=inner
+block 4 1 -18 iron-plated paint=inner
+block 5 1 -18 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
 block -7 1 -17 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
 block 6 1 -17 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
 block -8 1 -16 iron-plated paint=inner,hull,hull,hull,hull,hull
-block -4 1 -16 container-t4
-block 2 1 -16 container-t4
 block 7 1 -16 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 1 -15 iron-plated paint=inner,hull,hull,hull,hull,hull
-block -4 1 -15 container-t4
-block 2 1 -15 container-t4
 block 7 1 -15 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 1 -14 iron-plated paint=inner,hull,hull,hull,hull,hull
-block -4 1 -14 container-t4
-block 2 1 -14 container-t4
 block 7 1 -14 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 1 -13 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 7 1 -13 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 1 -12 thruster-t3 rot=+z+y
-block 7 1 -12 thruster-t3 rot=+z+y
+block -8 1 -13 iron-plated paint=hull
+block 7 1 -13 iron-plated paint=hull
+block -8 1 -12 iron-plated paint=hull
+block 7 1 -12 iron-plated paint=hull
 block -8 1 -11 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3..1 1 -11 iron-plated paint=inner
 block 7 1 -11 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 1 -10 thruster-t3 rot=+z+y
+block -8 1 -10 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3..1 1 -10 iron-plated paint=inner
-block 7 1 -10 thruster-t3 rot=+z+y
-block -8 1 -9 iron-plated paint=inner,hull,hull,hull,hull,hull
+block 7 1 -10 iron-plated paint=hull,inner,hull,hull,hull,hull
+block -8 1 -9 iron-plated paint=hull
+block -7..-6 1 -9 container-t1
 block -3..1 1 -9 iron-plated paint=inner
 block 7 1 -9 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 1 -8 iron-plated paint=hull
-block -7 1 -8 generator-t2
 block -3..1 1 -8 iron-plated paint=inner
-block 6 1 -8 gyro-t2
-block 7 1 -8 iron-plated paint=hull
+block 7 1 -8 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 1 -7 iron-plated paint=hull
 block -7 1 -7 generator-t2
 block -3 1 -7 iron-plated paint=inner
-block -2..0 1 -7 stairs rot=+y+z paint=inner
+block -2..0 1 -7 iron-plated stairs rot=+y+z paint=inner,inner,deck,inner,inner,inner
 block 1 1 -7 iron-plated paint=inner
-block 6 1 -7 gyro-t2
-block 7 1 -7 iron-plated paint=hull
+block 7 1 -7 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 1 -6 iron-plated paint=hull
-block -7 1 -6 container-t1
-block 7 1 -6 iron-plated paint=hull,inner,hull,hull,hull,hull
+block 5 1 -6 gyro-t2
+block 7 1 -6 iron-plated paint=hull
 block -8 1 -5 iron-plated paint=hull
-block -7 1 -5 container-t1
-block 7 1 -5 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8..-7 1 -4 iron-plated paint=hull
-block -6 1 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
+block 7 1 -5 iron-plated paint=hull
+block -8..-6 1 -4 iron-plated paint=hull
 block -5..-2 1 -4 iron-plated paint=hull,hull,hull,hull,inner,inner
-block -1 1 -4 door-2x2x1
+block -1 1 -4 door-plain-2x2x1
 block 1..4 1 -4 iron-plated paint=hull,hull,hull,hull,inner,inner
-block 5..6 1 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
-block 7 1 -4 iron-plated paint=hull
+block 5..7 1 -4 iron-plated paint=hull
 block -8 1 -3 iron-plated slope rot=-y-x paint=keel
 block -7 1 -3 iron-plated paint=hull
 block -6 1 -3 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -212,8 +208,8 @@ block 6 1 -3 iron-plated paint=hull
 block 7 1 -3 iron-plated slope rot=-y+x paint=keel
 block -8 1 -2 iron-plated slope rot=-y-x paint=keel
 block -7 1 -2 iron-plated paint=hull
-block -6 1 -2 thruster-t3 rot=+z+y
-block 5 1 -2 thruster-t3 rot=+z+y
+block -6 1 -2 iron-plated paint=inner,hull,hull,hull,hull,hull
+block 5 1 -2 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6 1 -2 iron-plated paint=hull
 block 7 1 -2 iron-plated slope rot=-y+x paint=keel
 block -8 1 -1 iron-plated slope rot=-y-x paint=keel
@@ -228,22 +224,14 @@ block -6 1 0 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 1 0 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6 1 0 iron-plated paint=hull
 block 7 1 0 iron-plated slope rot=-y+x paint=keel
-block -8 1 1 iron-plated slope rot=-y-x paint=keel
-block -7 1 1 iron-plated paint=hull
 block -6 1 1 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 1 1 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 6 1 1 iron-plated paint=hull
-block 7 1 1 iron-plated slope rot=-y+x paint=keel
-block -8 1 2 iron-plated slope rot=-y-x paint=keel
-block -7 1 2 iron-plated paint=hull
 block -6 1 2 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 1 2 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 6 1 2 iron-plated paint=hull
-block 7 1 2 iron-plated slope rot=-y+x paint=keel
 block -8 1 3 iron-plated slope rot=-y-x paint=keel
 block -7 1 3 iron-plated paint=hull
-block -6 1 3 thruster-t3 rot=+z+y
-block 5 1 3 thruster-t3 rot=+z+y
+block -6 1 3 iron-plated paint=inner,hull,hull,hull,hull,hull
+block 5 1 3 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6 1 3 iron-plated paint=hull
 block 7 1 3 iron-plated slope rot=-y+x paint=keel
 block -8 1 4 iron-plated slope rot=-y-x paint=keel
@@ -300,13 +288,15 @@ block 1 2 -22 iron-plated slope rot=+x-z paint=hull
 block -3 2 -21 iron-plated slope rot=-x-z paint=hull
 block -2..1 2 -21 iron-plated paint=hull
 block 2 2 -21 iron-plated slope rot=+x-z paint=hull
-block -4 2 -20 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
-block -3..2 2 -20 iron-plated paint=hull,hull,hull,hull,inner,hull
-block 3 2 -20 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
-block -5 2 -19 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 4 2 -19 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
-block -6 2 -18 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 5 2 -18 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
+block -4 2 -20 iron-plated slope rot=-x-z paint=hull
+block -3..2 2 -20 iron-plated paint=hull
+block 3 2 -20 iron-plated slope rot=+x-z paint=hull
+block -5 2 -19 iron-plated slope rot=-x-z paint=hull
+block 4 2 -19 iron-plated slope rot=+x-z paint=hull
+block -6 2 -18 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
+block -5 2 -18 iron-plated paint=inner
+block 4 2 -18 iron-plated paint=inner
+block 5 2 -18 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
 block -7 2 -17 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
 block 6 2 -17 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
 block -8 2 -16 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -315,22 +305,27 @@ block -8 2 -15 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 7 2 -15 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 2 -14 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 7 2 -14 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 2 -13 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 7 2 -13 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 2 -12 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 7 2 -12 iron-plated paint=hull,inner,hull,hull,hull,hull
+block -8 2 -13 iron-plated paint=hull
+block -7 2 -13 thruster-t2 rot=+z+y
+block 5 2 -13 thruster-t2 rot=+z+y
+block 7 2 -13 iron-plated paint=hull
+block -9 2 -12 thruster-t2 rot=+y+x
+block -8 2 -12 iron-plated paint=hull
+block 7 2 -12 iron-plated paint=hull
 block -8 2 -11 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3..1 2 -11 iron-plated paint=inner
 block 7 2 -11 iron-plated paint=hull,inner,hull,hull,hull,hull
+block 8 2 -11 thruster-t2 rot=+y-x
 block -8 2 -10 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3..1 2 -10 iron-plated paint=inner
 block 7 2 -10 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 2 -9 iron-plated paint=inner,hull,hull,hull,hull,hull
+block -8 2 -9 iron-plated paint=hull
+block -7..-6 2 -9 container-t1
 block -3..1 2 -9 iron-plated paint=inner
 block 7 2 -9 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 2 -8 iron-plated paint=hull
 block -3 2 -8 iron-plated paint=inner
-block -2..0 2 -8 stairs rot=+y+z paint=inner
+block -2..0 2 -8 iron-plated stairs rot=+y+z paint=inner,inner,deck,inner,inner,inner
 block 1 2 -8 iron-plated paint=inner
 block 7 2 -8 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 2 -7 iron-plated paint=hull
@@ -338,17 +333,13 @@ block -3 2 -7 iron-plated paint=inner
 block 1 2 -7 iron-plated paint=inner
 block 7 2 -7 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 2 -6 iron-plated paint=hull
-block -7 2 -6 container-t1
-block 7 2 -6 iron-plated paint=hull,inner,hull,hull,hull,hull
+block 7 2 -6 iron-plated paint=hull
 block -8 2 -5 iron-plated paint=hull
-block -7 2 -5 container-t1
-block 7 2 -5 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8..-7 2 -4 iron-plated paint=hull
-block -6 2 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
+block 7 2 -5 iron-plated paint=hull
+block -8..-6 2 -4 iron-plated paint=hull
 block -5..-2 2 -4 iron-plated paint=hull,hull,hull,hull,inner,inner
 block 1..4 2 -4 iron-plated paint=hull,hull,hull,hull,inner,inner
-block 5..6 2 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
-block 7 2 -4 iron-plated paint=hull
+block 5..7 2 -4 iron-plated paint=hull
 block -8..-7 2 -3 iron-plated paint=hull
 block -6 2 -3 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 -3 iron-plated paint=hull,inner,hull,hull,hull,hull
@@ -365,18 +356,15 @@ block -8..-7 2 0 iron-plated paint=hull
 block -6 2 0 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 0 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6..7 2 0 iron-plated paint=hull
-block -8..-7 2 1 iron-plated paint=hull
 block -6 2 1 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 1 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 6..7 2 1 iron-plated paint=hull
-block -8..-7 2 2 iron-plated paint=hull
 block -6 2 2 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 2 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 6..7 2 2 iron-plated paint=hull
 block -8..-7 2 3 iron-plated paint=hull
 block -6 2 3 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 3 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6..7 2 3 iron-plated paint=hull
+block -9 2 4 thruster-t2 rot=+y+x
 block -8..-7 2 4 iron-plated paint=hull
 block -6 2 4 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 4 iron-plated paint=hull,inner,hull,hull,hull,hull
@@ -385,6 +373,7 @@ block -8..-7 2 5 iron-plated paint=hull
 block -6 2 5 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 5 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6..7 2 5 iron-plated paint=hull
+block 8 2 5 thruster-t2 rot=+y-x
 block -8..-7 2 6 iron-plated paint=hull
 block -6 2 6 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 6 iron-plated paint=hull,inner,hull,hull,hull,hull
@@ -405,8 +394,10 @@ block -8..-7 2 10 iron-plated paint=hull
 block -6 2 10 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 10 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6..7 2 10 iron-plated paint=hull
+block -9 2 11 thruster-t3
 block -6 2 11 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 11 iron-plated paint=hull,inner,hull,hull,hull,hull
+block 6 2 11 thruster-t3
 block -6 2 12 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 2 12 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 2 13 iron-plated slope rot=-x+z paint=hull,hull,hull,hull,hazard,hull
@@ -419,13 +410,15 @@ block 1 3 -22 iron-plated slope rot=+x-z paint=hull
 block -3 3 -21 iron-plated slope rot=-x-z paint=hull
 block -2..1 3 -21 iron-plated paint=hull
 block 2 3 -21 iron-plated slope rot=+x-z paint=hull
-block -4 3 -20 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
-block -3..2 3 -20 iron-plated paint=hull,hull,hull,hull,inner,hull
-block 3 3 -20 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
-block -5 3 -19 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 4 3 -19 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
-block -6 3 -18 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 5 3 -18 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
+block -4 3 -20 iron-plated slope rot=-x-z paint=hull
+block -3..2 3 -20 iron-plated paint=hull
+block 3 3 -20 iron-plated slope rot=+x-z paint=hull
+block -5 3 -19 iron-plated slope rot=-x-z paint=hull
+block 4 3 -19 iron-plated slope rot=+x-z paint=hull
+block -6 3 -18 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
+block -5 3 -18 iron-plated paint=inner
+block 4 3 -18 iron-plated paint=inner
+block 5 3 -18 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
 block -7 3 -17 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
 block 6 3 -17 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
 block -8 3 -16 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -436,10 +429,8 @@ block -8 3 -14 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 7 3 -14 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 3 -13 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 7 3 -13 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -9 3 -12 thruster-t3 rot=+y+x
 block -8 3 -12 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 7 3 -12 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 8 3 -12 thruster-t3 rot=+y-x
 block -8 3 -11 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3..1 3 -11 iron-plated paint=inner
 block 7 3 -11 iron-plated paint=hull,inner,hull,hull,hull,hull
@@ -448,26 +439,26 @@ block -3..1 3 -10 iron-plated paint=inner
 block 7 3 -10 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 3 -9 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3 3 -9 iron-plated paint=inner
-block -2..0 3 -9 stairs rot=+y+z paint=inner
+block -2..0 3 -9 iron-plated stairs rot=+y+z paint=inner,inner,deck,inner,inner,inner
 block 1 3 -9 iron-plated paint=inner
 block 7 3 -9 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 3 -8 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3 3 -8 iron-plated paint=inner
 block 1 3 -8 iron-plated paint=inner
 block 7 3 -8 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 3 -7 iron-plated paint=inner,hull,hull,hull,hull,hull
+block -8 3 -7 iron-plated paint=hull
+block -7 3 -7 generator-t2
 block -3 3 -7 iron-plated paint=inner
 block 1 3 -7 iron-plated paint=inner
 block 7 3 -7 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 3 -6 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 7 3 -6 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 3 -5 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 7 3 -5 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 3 -4 iron-plated paint=hull
-block -7..-6 3 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
+block -8 3 -6 iron-plated paint=hull
+block 5 3 -6 gyro-t2
+block 7 3 -6 iron-plated paint=hull
+block -8 3 -5 iron-plated paint=hull
+block 7 3 -5 iron-plated paint=hull
+block -8..-6 3 -4 iron-plated paint=hull
 block -5..4 3 -4 iron-plated paint=hull,hull,hull,hull,inner,inner
-block 5..6 3 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
-block 7 3 -4 iron-plated paint=hull
+block 5..7 3 -4 iron-plated paint=hull
 block -8 3 -3 iron-plated paint=hull,red,hull,hull,hull,hull
 block -7 3 -3 iron-plated paint=hull
 block -6 3 -3 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -492,32 +483,24 @@ block -6 3 0 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 0 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6 3 0 iron-plated paint=hull
 block 7 3 0 iron-plated paint=red,hull,hull,hull,hull,hull
-block -8 3 1 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7 3 1 iron-plated paint=hull
+block -8 3 1 thruster-t2 rot=+z+y
 block -6 3 1 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 1 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 6 3 1 iron-plated paint=hull
-block 7 3 1 iron-plated paint=red,hull,hull,hull,hull,hull
-block -8 3 2 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7 3 2 iron-plated paint=hull
+block 6 3 1 thruster-t2 rot=+z+y
 block -6 3 2 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 2 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 6 3 2 iron-plated paint=hull
-block 7 3 2 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 3 3 iron-plated paint=hull,red,hull,hull,hull,hull
 block -7 3 3 iron-plated paint=hull
 block -6 3 3 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 3 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6 3 3 iron-plated paint=hull
 block 7 3 3 iron-plated paint=red,hull,hull,hull,hull,hull
-block -9 3 4 thruster-t3 rot=+y+x
 block -8 3 4 iron-plated paint=hull,red,hull,hull,hull,hull
 block -7 3 4 iron-plated paint=hull
 block -6 3 4 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 4 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6 3 4 iron-plated paint=hull
 block 7 3 4 iron-plated paint=red,hull,hull,hull,hull,hull
-block 8 3 4 thruster-t3 rot=+y-x
 block -8 3 5 iron-plated paint=hull,red,hull,hull,hull,hull
 block -7 3 5 iron-plated paint=hull
 block -6 3 5 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -554,10 +537,8 @@ block -6 3 10 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 10 iron-plated paint=hull,inner,hull,hull,hull,hull
 block 6 3 10 iron-plated paint=hull
 block 7 3 10 iron-plated paint=red,hull,hull,hull,hull,hull
-block -8..-7 3 11 thruster-t3
 block -6 3 11 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 11 iron-plated paint=hull,inner,hull,hull,hull,hull
-block 6..7 3 11 thruster-t3
 block -6 3 12 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 3 12 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 3 13 iron-plated slope rot=-x+z paint=hull,hull,hull,hull,hazard,hull
@@ -570,13 +551,15 @@ block 1 4 -22 iron-plated slope rot=+x-z paint=hull
 block -3 4 -21 iron-plated slope rot=-x-z paint=hull
 block -2..1 4 -21 iron-plated paint=hull
 block 2 4 -21 iron-plated slope rot=+x-z paint=hull
-block -4 4 -20 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
-block -3..2 4 -20 iron-plated paint=hull,hull,hull,hull,inner,hull
-block 3 4 -20 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
-block -5 4 -19 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 4 4 -19 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
-block -6 4 -18 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block 5 4 -18 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
+block -4 4 -20 iron-plated slope rot=-x-z paint=hull
+block -3..2 4 -20 iron-plated paint=hull
+block 3 4 -20 iron-plated slope rot=+x-z paint=hull
+block -5 4 -19 iron-plated slope rot=-x-z paint=hull
+block 4 4 -19 iron-plated slope rot=+x-z paint=hull
+block -6 4 -18 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
+block -5 4 -18 iron-plated paint=inner
+block 4 4 -18 iron-plated paint=inner
+block 5 4 -18 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
 block -7 4 -17 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
 block 6 4 -17 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
 block -8 4 -16 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -584,8 +567,7 @@ block 7 4 -16 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 4 -15 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 7 4 -15 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 4 -14 iron-plated paint=inner,hull,hull,hull,hull,hull
-block -4 4 -14 light rot=+z-y
-block 3 4 -14 light rot=+z-y
+block -1..0 4 -14 light rot=+z-y
 block 7 4 -14 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 4 -13 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 7 4 -13 iron-plated paint=hull,inner,hull,hull,hull,hull
@@ -596,7 +578,7 @@ block -3..1 4 -11 iron-plated paint=inner
 block 7 4 -11 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 4 -10 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3 4 -10 iron-plated paint=inner
-block -2..0 4 -10 stairs rot=+y+z paint=inner
+block -2..0 4 -10 iron-plated stairs rot=+y+z paint=inner
 block 1 4 -10 iron-plated paint=inner
 block 7 4 -10 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -8 4 -9 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -607,19 +589,17 @@ block -8 4 -8 iron-plated paint=inner,hull,hull,hull,hull,hull
 block -3 4 -8 iron-plated paint=inner
 block 1 4 -8 iron-plated paint=inner
 block 7 4 -8 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 4 -7 iron-plated paint=inner,hull,hull,hull,hull,hull
+block -8 4 -7 iron-plated paint=hull
 block -3 4 -7 iron-plated paint=inner
 block 1 4 -7 iron-plated paint=inner
 block 7 4 -7 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 4 -6 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 7 4 -6 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 4 -5 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 7 4 -5 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -8 4 -4 iron-plated paint=hull
-block -7..-6 4 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
+block -8 4 -6 iron-plated paint=hull
+block 7 4 -6 iron-plated paint=hull
+block -8 4 -5 iron-plated paint=hull
+block 7 4 -5 iron-plated paint=hull
+block -8..-6 4 -4 iron-plated paint=hull
 block -5..4 4 -4 iron-plated paint=hull,hull,hull,hull,inner,inner
-block 5..6 4 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
-block 7 4 -4 iron-plated paint=hull
+block 5..7 4 -4 iron-plated paint=hull
 block -8..-7 4 -3 iron-plated paint=hull
 block -6 4 -3 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 4 -3 iron-plated paint=hull,inner,hull,hull,hull,hull
@@ -694,32 +674,36 @@ block -4 5 -20 iron-plated slope rot=-x-z paint=red
 block -3..2 5 -20 iron-plated paint=hull
 block 3 5 -20 iron-plated slope rot=+x-z paint=red
 block -5 5 -19 iron-plated slope rot=-x-z paint=red
-block -4..-2 5 -19 iron-plated paint=hull,hull,deck,inner,hull,hull
-block -1..0 5 -19 iron-plated paint=hull,hull,hull,inner,hull,hull
-block 1..3 5 -19 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -4..-2 5 -19 iron-plated paint=hull,hull,deck,hull,hull,hull
+block -1..0 5 -19 iron-plated paint=hull
+block 1..3 5 -19 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 4 5 -19 iron-plated slope rot=+x-z paint=red
 block -6 5 -18 iron-plated slope rot=-x-z paint=red
-block -5..-2 5 -18 iron-plated paint=hull,hull,deck,inner,hull,hull
-block -1..0 5 -18 iron-plated paint=hull,hull,hull,inner,hull,hull
-block 1..4 5 -18 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -5..-2 5 -18 iron-plated paint=hull,hull,deck,hull,hull,hull
+block -1..0 5 -18 iron-plated paint=hull
+block 1..4 5 -18 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 5 5 -18 iron-plated slope rot=+x-z paint=red
 block -7 5 -17 iron-plated slope rot=-x-z paint=red
-block -6..-2 5 -17 iron-plated paint=hull,hull,deck,inner,hull,hull
-block -1..0 5 -17 iron-plated paint=hull,hull,hull,inner,hull,hull
-block 1..5 5 -17 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -6..-5 5 -17 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -4..-2 5 -17 iron-plated paint=hull,hull,deck,hull,hull,hull
+block -1..0 5 -17 iron-plated paint=hull
+block 1..3 5 -17 iron-plated paint=hull,hull,deck,hull,hull,hull
+block 4..5 5 -17 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 6 5 -17 iron-plated slope rot=+x-z paint=red
 block -8 5 -16 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7..6 5 -16 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -7..-5 5 -16 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -4..3 5 -16 iron-plated paint=hull,hull,deck,hull,hull,hull
+block 4..6 5 -16 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 7 5 -16 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -15 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7..6 5 -15 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -7..-5 5 -15 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -4..3 5 -15 iron-plated paint=hull,hull,deck,hull,hull,hull
+block 4..6 5 -15 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 7 5 -15 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -14 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7..-5 5 -14 iron-plated paint=hull,hull,deck,inner,hull,hull
-block -4 5 -14 iron-plated paint=hull,hull,deck,hull,hull,hull
-block -3..2 5 -14 iron-plated paint=hull,hull,deck,inner,hull,hull
-block 3 5 -14 iron-plated paint=hull,hull,deck,hull,hull,hull
-block 4..6 5 -14 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -7..-2 5 -14 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -1..0 5 -14 iron-plated paint=hull,hull,deck,hull,hull,hull
+block 1..6 5 -14 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 7 5 -14 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -13 iron-plated paint=hull,red,hull,hull,hull,hull
 block -7..6 5 -13 iron-plated paint=hull,hull,deck,inner,hull,hull
@@ -730,7 +714,7 @@ block 7 5 -12 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -11 iron-plated paint=hull,red,hull,hull,hull,hull
 block -7..-4 5 -11 iron-plated paint=hull,hull,deck,inner,hull,hull
 block -3 5 -11 iron-plated paint=hull,hull,deck,hull,hull,hull
-block -2..0 5 -11 stairs rot=+y+z paint=inner
+block -2..0 5 -11 iron-plated stairs rot=+y+z paint=inner,inner,deck,inner,inner,inner
 block 1 5 -11 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 2..6 5 -11 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 7 5 -11 iron-plated paint=red,hull,hull,hull,hull,hull
@@ -753,17 +737,22 @@ block 1 5 -8 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 2..6 5 -8 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 7 5 -8 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -7 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7..-4 5 -7 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -7..-6 5 -7 iron-plated paint=hull,hull,deck,hull,hull,hull
+block -5..-4 5 -7 iron-plated paint=hull,hull,deck,inner,hull,hull
 block -3 5 -7 iron-plated paint=hull,hull,deck,hull,hull,hull
 block -2..0 5 -7 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 1 5 -7 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 2..6 5 -7 iron-plated paint=hull,hull,deck,inner,hull,hull
 block 7 5 -7 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -6 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7..6 5 -6 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -7..-6 5 -6 iron-plated paint=hull,hull,deck,hull,hull,hull
+block -5..4 5 -6 iron-plated paint=hull,hull,deck,inner,hull,hull
+block 5..6 5 -6 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 7 5 -6 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -5 iron-plated paint=hull,red,hull,hull,hull,hull
-block -7..6 5 -5 iron-plated paint=hull,hull,deck,inner,hull,hull
+block -7..-6 5 -5 iron-plated paint=hull,hull,deck,hull,hull,hull
+block -5..4 5 -5 iron-plated paint=hull,hull,deck,inner,hull,hull
+block 5..6 5 -5 iron-plated paint=hull,hull,deck,hull,hull,hull
 block 7 5 -5 iron-plated paint=red,hull,hull,hull,hull,hull
 block -8 5 -4 iron-plated paint=hull,red,hull,hull,hull,hull
 block -7..-6 5 -4 iron-plated paint=hull
@@ -941,8 +930,6 @@ block -6 6 12 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 6 12 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 6 13 iron-plated slope rot=-x+z paint=hull,hull,hull,hull,hazard,hull
 block 5 6 13 iron-plated slope rot=+x+z paint=hull,hull,hull,hull,hazard,hull
-block -2 7 -21 thruster-t3 rot=+y+z
-block 1 7 -21 thruster-t3 rot=+y+z
 block -4 7 -20 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
 block -3..-2 7 -20 glass-plated paint=-,-,-,-,inner,-
 block -1..0 7 -20 glass-plated
@@ -1070,15 +1057,15 @@ block -7..6 8 -4 iron-plated paint=hull,hull,hull,hull,hull,inner
 block 7 8 -4 iron-plated paint=hull
 block -6..5 8 -3 iron-plated paint=hull
 block -6..5 8 -2 iron-plated slope rot=+y+z paint=roof
-block -3 8 6 thruster-t3 rot=+z-y
-block 2 8 6 thruster-t3 rot=+z-y
+block -2 8 6 thruster-t2 rot=+z-y
+block 3 8 6 thruster-t2 rot=+z-y
 block -4 9 -20 iron-plated slope rot=-x-z paint=hull,hull,hull,hull,inner,hull
 block -3 9 -20 iron-plated paint=hull,hull,hull,hull,inner,hull
 block -2 9 -20 iron-plated paint=hull
 block -1..2 9 -20 iron-plated paint=hull,hull,hull,hull,inner,hull
 block 3 9 -20 iron-plated slope rot=+x-z paint=hull,hull,hull,hull,inner,hull
 block -5 9 -19 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
-block -2 9 -19 life-support-pod
+block -2 9 -19 life-support-t1
 block 4 9 -19 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
 block -6 9 -18 iron-plated slope rot=-x-z paint=inner,hull,hull,hull,inner,hull
 block 5 9 -18 iron-plated slope rot=+x-z paint=hull,inner,hull,hull,inner,hull
@@ -1119,7 +1106,6 @@ block -3..2 10 -20 iron-plated paint=hull,hull,roof,hull,hull,hull
 block 3 10 -20 iron-plated slope rot=+x-z paint=hull,hull,roof,hull,hull,hull
 block -5 10 -19 iron-plated slope rot=-x-z paint=hull,hull,roof,hull,hull,hull
 block -4..-3 10 -19 iron-plated paint=hull,hull,roof,inner,hull,hull
-block -2 10 -19 iron-plated paint=hull,hull,roof,hull,hull,hull
 block -1..3 10 -19 iron-plated paint=hull,hull,roof,inner,hull,hull
 block 4 10 -19 iron-plated slope rot=+x-z paint=hull,hull,roof,hull,hull,hull
 block -6 10 -18 iron-plated slope rot=-x-z paint=hull,hull,roof,hull,hull,hull
@@ -1171,7 +1157,10 @@ block 7 10 -5 iron-plated slope rot=+y+x paint=roof
 block -8 10 -4 iron-plated slope rot=+y-x paint=roof
 block -7..6 10 -4 iron-plated paint=hull,hull,roof,hull,hull,hull
 block 7 10 -4 iron-plated slope rot=+y+x paint=roof
-block -3 11 -12 thruster-t3 rot=+z-y
-block 2 11 -12 thruster-t3 rot=+z-y
+block -4 11 -12 thruster-t3 rot=+y+z
+block 5 11 -12 thruster-t3 rot=+y+z
+block -2 11 -10 thruster-t2 rot=+z-y
+block 2 11 -10 thruster-t2 rot=+z-y
 block -5 11 -7 iron-plated cylinder paint=roof
 block 4 11 -7 iron-plated cylinder paint=roof
+block -3 14 -8 capacitor-t4 rot=+x-z

@@ -36,38 +36,44 @@ public static partial class BlueprintSet
         d.Mount("light", P(-1, 4, -8), Dir.PosY);
         foreach (int z in new[] { -1, 5 })
         {
-            d.Mount("light", P(-3, 4, z), Dir.PosY);
+            d.Mount("light", P(-1, 4, z), Dir.PosY);
             d.Mount("light", P(2, 4, z), Dir.PosY);
         }
         // Engineering: lockers to port, power, fuel and gyros to starboard.
-        for (int z = -4; z <= 2; z++) d.Put("container-t4", P(-5, 1, z));
-        d.Put("generator-t2", P(4, 1, -4));
-        d.Put("generator-t2", P(4, 1, -3));
-        d.Put("container-t1", P(4, 1, -2));
-        d.Put("container-t1", P(4, 1, -1));
-        d.Put("container-t1", P(4, 1, 0));
-        d.Put("container-t1", P(4, 1, 1));
-        d.Put("gyro-t2", P(4, 1, 2));
-        d.Put("gyro-t2", P(4, 1, 3));
+        foreach (int z in new[] { -4, 1 }) d.Put("container-t4", P(-5, 1, z));
+        d.Put("generator-t2", P(3, 1, -4));
+        d.Put("generator-t2", P(3, 1, -1));
+        d.Put("gyro-t2", P(3, 1, 2));
+        d.Put("gyro-t2", P(3, 3, 2));
+        foreach (int x in new[] { 3, 4 })
+            foreach (int y in new[] { 1, 2 }) d.Put("container-t1", P(x, y, 4));
         // Nacelles either side of the hall, the mains in their tails; lift jets and pads in the keel.
         d.Fill(P(-8, 1, -4), P(-7, 3, 8), "iron-plated", chev).Fill(P(6, 1, -4), P(7, 3, 8), "iron-plated", chev);
-        foreach (int x in new[] { -8, -7, 6, 7 }) d.Thruster("thruster-t3", P(x, 2, 9), Dir.NegZ);
-        d.Thruster("thruster-t3", P(-6, 1, -15), Dir.PosZ);
-        d.Thruster("thruster-t3", P(5, 1, -15), Dir.PosZ);
-        d.Thruster("thruster-t3", P(-8, 2, -10), Dir.PosX);
-        d.Thruster("thruster-t3", P(6, 2, -10), Dir.NegX);
-        d.Thruster("thruster-t3", P(-10, 2, 2), Dir.PosX);
-        d.Thruster("thruster-t3", P(8, 2, 2), Dir.NegX);
-        foreach (var (x, z) in new[] { (-6, -10), (5, -10), (-6, -1), (5, -1), (-6, 6), (5, 6) }) d.Thruster("thruster-t3", P(x, 0, z), Dir.PosY);
-        d.Thruster("thruster-t3", P(-3, 6, -9), Dir.NegY);
-        d.Thruster("thruster-t3", P(2, 6, -9), Dir.NegY);
+        // A T3 main in each nacelle's tail and a retro ahead of each; T2 lift jets in the nacelles, side jets on them, down jets on the bridge.
+        d.Thruster("thruster-t3", P(-8, 1, 9), Dir.NegZ);
+        d.Thruster("thruster-t3", P(5, 1, 9), Dir.NegZ);
+        d.Thruster("thruster-t3", P(-9, 1, -9), Dir.PosZ);
+        d.Thruster("thruster-t3", P(6, 1, -9), Dir.PosZ);
+        foreach (int z in new[] { -4, 0, 5 })
+        {
+            d.Thruster("thruster-t2", P(-8, 1, z), Dir.PosY);
+            d.Thruster("thruster-t2", P(6, 1, z), Dir.PosY);
+        }
+        foreach (int z in new[] { -2, 4 })
+        {
+            d.Thruster("thruster-t2", P(-11, 1, z), Dir.PosX);
+            d.Thruster("thruster-t2", P(8, 1, z), Dir.NegX);
+        }
+        d.Thruster("thruster-t2", P(-3, 6, -9), Dir.NegY);
+        d.Thruster("thruster-t2", P(1, 6, -9), Dir.NegY);
         foreach (var (x, z) in new[] { (-6, -12), (5, -12), (-6, 2), (5, 2), (-6, 7), (5, 7) }) d.Put("pad-t1", P(x, 0, z));
         Bank(d);
         return d.Text(@"Bastion 7: a capital ship that lands on a planet, becomes a base and lifts off again. Two
 iron rooms 10 m wide and 4 m floor to ceiling: the bridge forward, two command chairs behind the
-glazed nose, and the engineering hall aft with seven Container T4s, two generators, their fuel and
+glazed nose, and the engineering hall aft with two Container T4s, two generators, their fuel and
 two gyros; a double door between them and one at the stern up a step. The hall's roof is a landing
-pad 12 x 14 m for a small vessel. Nacelles on the flanks; Thruster T3s; six pads.");
+pad 12 x 14 m for a small vessel. Nacelles on the flanks; Thruster T3 mains and retros, T2 jets;
+six pads.");
     }
 
     /// <summary>Prospector: a small harvester that lives on Bastion's pad (capital-base digs under its keel).</summary>
@@ -83,10 +89,10 @@ pad 12 x 14 m for a small vessel. Nacelles on the flanks; Thruster T3s; six pads
         d.Fill(P(-2, 1, -4), P(2, 1, -4), "glass-plated", 0, "slope");
         d.Fill(P(-2, 0, -3), P(-2, 0, -1), "iron-plated", saffron).Fill(P(2, 0, -3), P(2, 0, 0), "iron-plated", saffron);
         d.Put("command-chair", P(0, 0, -3));
-        // The cargo body: eight lockers round the generator, gyro and fuel; the mains in its tail.
+        // The cargo body: four lockers round the generator, gyro and fuel; the mains in its tail.
         d.Fill(P(-2, 0, 1), P(2, 1, 4), "iron-plated", teal).Face(P(-2, 0, 4), P(2, 1, 4), Dir.PosZ, hazard);
         foreach (int x in new[] { -1, 1 })
-            for (int z = 1; z <= 4; z++) d.Put("container-t1", P(x, 1, z));
+            for (int z = 1; z <= 3; z += 2) d.Put("container-t1", P(x, 1, z));
         d.Put("generator-t1", P(-1, 0, 2));
         d.Put("gyro-t1", P(0, 0, 2));
         d.Put("container-t1", P(1, 0, 2));
@@ -106,7 +112,7 @@ pad 12 x 14 m for a small vessel. Nacelles on the flanks; Thruster T3s; six pads
         Bank(d);
         return d.Text(@"Prospector 3: a small harvesting vessel that lives on Bastion's pad and digs the ground
 under its keel. An open cab behind a red nose and a glass brow, stepped into from the port step; a
-cargo body of eight lockers round the generator, gyro and fuel; two mains, two retros, side jets,
+cargo body of four lockers round the generator, gyro and fuel; two mains, two retros, side jets,
 two lift jets, a down jet and three pads.");
     }
 
@@ -128,7 +134,6 @@ two lift jets, a down jet and three pads.");
         // Along the back wall, port to starboard: power, the fabricator, lockers, the deconstructor, the factory, fuel.
         d.Put("generator-t1", P(-7, 1, -4));
         d.Put("fabricator-t1", P(-6, 1, -4));
-        d.Put("container-t1", P(-5, 1, -4));
         d.Put("container-t1", P(-4, 1, -4));
         d.Put("decon", P(-3, 1, -4));
         d.Put("container-t1", P(-1, 1, -4));
@@ -195,7 +200,7 @@ for the deconstructor to break down.");
         d.Put("generator-t1", P(-1, -1, 2));
         d.Put("gyro-t1", P(1, -1, 2));
         d.Put("container-t1", P(-2, -1, 2));
-        d.Put("container-t1", P(-2, -1, 1));
+        d.Put("container-t1", P(-2, -1, 0));
         // A stair up the port side from the ground to the deck, 2 m.
         d.Stairs(P(-6, -1, -1), Dir.PosX, hull);
         d.Fill(P(-5, -1, -1), P(-5, -1, -1), "iron-plated", hull);
@@ -239,20 +244,21 @@ deck, thrusters all round it, four pads.");
         d.Put("core", P(0, -1, 0));
         d.Put("generator-t2", P(-2, -1, -2));
         d.Put("container-t1", P(1, -1, -2));
-        d.Put("container-t1", P(1, -1, -1));
+        d.Put("container-t1", P(2, -1, -2));
         d.Put("gyro-t2", P(-1, -1, 2));
-        d.Put("gyro-t2", P(0, -1, 2));
+        d.Put("gyro-t2", P(1, -1, 2));
+        // T3 mains and retros under the deck's ends; T2 lift jets under the deck either side of the keel, side jets outboard, down jets on the deck's corners.
         foreach (int x in new[] { -4, 3 })
         {
-            d.Thruster("thruster-t3", P(x, -1, 14), Dir.NegZ);
-            d.Thruster("thruster-t3", P(x, -1, -16), Dir.PosZ);
+            d.Thruster("thruster-t3", P(x, -2, 14), Dir.NegZ);
+            d.Thruster("thruster-t3", P(x, -2, -16), Dir.PosZ);
         }
-        d.Thruster("thruster-t3", P(-6, -1, 0), Dir.PosX);
-        d.Thruster("thruster-t3", P(4, -1, 0), Dir.NegX);
-        foreach (int x in new[] { -4, 3 })
-            foreach (int z in new[] { -12, -4, 4, 12 }) d.Thruster("thruster-t3", P(x, -2, z), Dir.PosY);
+        d.Thruster("thruster-t2", P(-10, -2, 0), Dir.PosX);
+        d.Thruster("thruster-t2", P(7, -2, 0), Dir.NegX);
+        foreach (int x in new[] { -7, 6 })
+            foreach (int z in new[] { -12, -4, 4, 12 }) d.Thruster("thruster-t2", P(x, -2, z), Dir.PosY);
         foreach (int x in new[] { -9, 8 })
-            foreach (int z in new[] { -8, 8 }) d.Thruster("thruster-t3", P(x, 1, z), Dir.NegY);
+            foreach (int z in new[] { -8, 8 }) d.Thruster("thruster-t2", P(x, 1, z), Dir.NegY);
         foreach (int x in new[] { -3, 2 })
             foreach (int z in new[] { -10, 10 }) d.Put("pad-t2", P(x, -2, z));
         // A stair up the stern from the ground to the deck, 3 m.
@@ -266,7 +272,7 @@ deck, thrusters all round it, four pads.");
         Bank(d);
         return d.Text(@"Deck Tender: a capital ship with a flat iron deck 20 m wide and 32 m long for small vessels to
 land and park on; the pilot's command chair at the bow behind a windscreen; under the deck a keel
-with the generator, fuel, two gyros, eight lift jets and four pads; mains aft, retros forward, a
+with the generator, fuel, two gyros and four pads, eight lift jets beside it; mains aft, retros forward, a
 side jet each way and down jets at the deck's corners. A vessel landed on its deck parks there and
 rides it.");
     }
@@ -306,10 +312,10 @@ the wind.");
         // Behind the cabin's back wall: cargo, power and the engine room, three mains in the tail.
         d.Fill(P(-3, -1, 3), P(2, 2, 6), "iron-plated", chev).Face(P(-3, -1, 6), P(2, 2, 6), Dir.PosZ, hazard);
         for (int x = -2; x <= 1; x++) d.Put("container-t1", P(x, 0, 3));
-        d.Put("generator-t1", P(-2, 0, 4));
-        d.Put("generator-t1", P(1, 0, 4));
-        d.Put("container-t1", P(-1, 0, 4));
-        d.Put("container-t1", P(0, 0, 4));
+        d.Put("generator-t1", P(-2, 1, 3));
+        d.Put("generator-t1", P(1, 1, 3));
+        d.Put("container-t1", P(-1, 1, 3));
+        d.Put("container-t1", P(0, 1, 3));
         foreach (int x in new[] { -2, 0, 1 }) d.Thruster("thruster-t1", P(x, 1, 7), Dir.NegZ);
         d.Thruster("thruster-t1", P(-5, 1, -6), Dir.PosZ);
         d.Thruster("thruster-t1", P(4, 1, -6), Dir.PosZ);
