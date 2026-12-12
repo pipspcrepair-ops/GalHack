@@ -13,6 +13,7 @@ F2's "Sealed places generate" (owner, 11 Dec: "We'll need to start making procge
 - **Every town on a once-inhabited world has an underground** (owner, 9 Dec, F66). A ruin collapse may cut it in two (11 Dec).
 - **No written logs, no dialogue** (owner, 7 and 26 Nov): sealed places carry only the approved sign set (pressure, airlock, hazard pictograms), never text.
 - **Nothing bespoke** (owner, 7 Nov): every sealed place is rolled from parts by rule.
+- **Emitters clear of foot traffic** (owner, 12 Dec; T7.42): thrusters, generators, warp drives and fold drives give off radiation while they are on, stronger and further with their size. "When we have radiation coming for those components, the POI should be aware so it knows that the procgen musn't place radiation emitting components in foot traffic areas." Every emitter sits in its own plant room, bay or on an outer face, and its reach is kept clear of foot-traffic cells: corridors, rooms people use, stairs and doors. In a sealed place the generators sit in the plant module, never on the plaza or a link tunnel.
 
 ## What already exists to build on
 
@@ -132,6 +133,7 @@ To the owner before any dressing:
 9. No text in any place: signs from the approved set only.
 10. The redo standard's R7: no pop-in, layout cost on new-world load as the open form's.
 11. On worlds whose air went bad, all three outcomes come up, each about a third of the rolls, and every town on one world has the same one.
+12. No foot-traffic cell lies inside a running emitter's reach (T7.42's layout check).
 
 **Air checks, once T4.4's air volumes exist** (F2's own proof):
 - every room of a sealed place is a closed volume holding air, with the outside at vacuum;

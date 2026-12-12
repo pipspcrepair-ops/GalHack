@@ -10,6 +10,7 @@
 - **Shapes close the corners** (owner, 14 Nov: "Wouldn't it make sense to have corner pieces that fit in these places???"; "shouldn't this be a ramp??? Those steps are far too high to serve as stairs").
 - **Floors are never thin blocks**, in blueprints too (DESIGN.md 12).
 - **Nothing bespoke** (owner, 7 Nov): build the rules, not the one-off.
+- **Emitters clear of foot traffic** (owner, 12 Dec; T7.42): thrusters, generators, warp drives and fold drives give off radiation while they are on, stronger and further with their size. "When we have radiation coming for those components, the POI should be aware so it knows that the procgen musn't place radiation emitting components in foot traffic areas." Every emitter sits in its own plant room, bay or on an outer face, and its reach is kept clear of foot-traffic cells: corridors, rooms people use, stairs and doors. On a craft that means an engine bay or the hull's outer faces, never beside the command chair, a bunk or a corridor.
 - **Orientation** (owner, 10 Nov: "the generators keep on messing up orientation"): one facing rule for every directional block, checked over generated places and the stock blueprints (#259).
 - **Form figures**: ship-forms.md, "What Empyrion's ship blueprints show". Empyrion's stock player ships fill 23 to 33% of their bounding box, push on all six faces, put lift above its opposite, and seat the pilot at about 0.7 of the length.
 
@@ -69,7 +70,8 @@
   - full head height at every opening a body passes;
   - doors at the standard sizes;
   - chairs a body visibly fits;
-  - floors are solid blocks.
+  - floors are solid blocks;
+  - no foot-traffic cell inside a running emitter's reach (T7.42's check, once it exists; the layouts follow the rule now).
 - **Form figures inside Empyrion's stock bands:**
   - fill 15 to 35%;
   - thrust on all six faces;

@@ -26,6 +26,7 @@ All are settled; none is decided here.
   - No locks: guards and depth protect a core (owner, 9 and 13 Nov).
   - Only real enemies; ambushing behaviour is fine (owner, 9 Dec).
   - False walls and ceilings hide caches, one place in ten, never ambushes (owner, 3 Dec).
+- **Emitters clear of foot traffic** (owner, 12 Dec; T7.42): thrusters, generators, warp drives and fold drives give off radiation while they are on, stronger and further with their size. "When we have radiation coming for those components, the POI should be aware so it knows that the procgen musn't place radiation emitting components in foot traffic areas." Every emitter sits in its own plant room, bay or on an outer face, and its reach is kept clear of foot-traffic cells: corridors, rooms people use, stairs and doors. A power station's turbine and generator halls, a base's generator house and a launch site's engines all keep that reach off the walkways; T7.42's layout check covers every kind.
 - **No text anywhere:** signs come from the approved set, and boards and screens show pictograms (owner, 7 and 26 Nov).
 - **Styles change the form** (owner, 16 Nov). A kind's look by tech, maker and culture is its own body plan. Greyed forms sheets go to the owner before any dressing.
 - **Sealed form** follows sealed-places-spec.md: the same program, built from the sealed kit where the old air was unbreathable. Who lives on a world whose air went bad is rolled per world (owner, 12 Dec).
@@ -274,6 +275,7 @@ The airport and spaceports already passed their own sheets; they get a furnished
 - No two spawns of a kind are alike (PoiTest Fresh; T7.6's rule over every family).
 - Every kind rolls each of its tiers over fresh seeds.
 - Every site can still be walked after decay (lesson 9's flood fill).
+- No foot-traffic cell lies inside a running emitter's reach (T7.42).
 - Every complex closes all its sockets over a soak of fresh seeds (lesson 6).
 - Each new family stands on fresh seeds on three world types, with its sealed form on a sealed world.
 - An XL machine reads as land from orbit and from the ground, its pockets are reachable through breaches, and roads and rivers cross it.
