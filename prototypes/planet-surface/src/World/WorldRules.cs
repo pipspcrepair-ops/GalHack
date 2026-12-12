@@ -52,15 +52,18 @@ public sealed class WorldRules
     /// <summary>Its kind of air is toxic (data/slice.json climate.toxicByAir), never breathed without the helmet whatever its oxygen.</summary>
     public bool Toxic => _air is AirKind air && _scale.ToxicByAir[air];
 
+    /// <summary>Where its air ends, m: the world's crossing to space, the one cap on every world (climate.airCeiling). The physics' ceiling, the air's fade and the hunt for free air all read it here.</summary>
+    public float AirCeiling => _scale.AirCeiling;
+
     /// <summary>
     /// How thick its air is at a height, m, against a normal world's at sea level (owner, 30 Nov): its own thickness
     /// (<see cref="PlanetSpec.Air"/>) at its sea level (its record's, <see cref="PlanetSpec.Sea"/>) and below, thinning steadily with
     /// height over it (by e every climate.airScaleHeight metres) and fading smoothly to none over the last climate.airFadeMetres
-    /// under the air's ceiling.
+    /// under the air's ceiling (<see cref="AirCeiling"/>).
     /// </summary>
-    public double ThicknessAt(double height, double ceiling)
+    public double ThicknessAt(double height)
     {
-        double sea = _spec.Sea.Level, h = Math.Max(sea, height), fade = Math.Clamp((ceiling - h) / _scale.AirFadeMetres, 0, 1);
+        double sea = _spec.Sea.Level, h = Math.Max(sea, height), fade = Math.Clamp((AirCeiling - h) / _scale.AirFadeMetres, 0, 1);
         return _spec.Air.Thickness * Math.Exp(-(h - sea) / _scale.AirScaleHeight) * fade * fade * (3 - 2 * fade);
     }
 
@@ -73,6 +76,27 @@ public sealed class WorldRules
     /// </summary>
     public bool Livable(VitalsRules body) =>
         body.Oxygen.FreelyBreathable(Oxygen * Math.Min(1, _spec.Air.Thickness), Toxic, body.Temperature.HardToBreathe((ColdestC + HottestC) * 0.5));
+
+    /// <summary>
+    /// The highest a standing eye breathes freely, m, under its air (<see cref="AirCeiling"/>): the last float height the
+    /// air at a point (its oxygen at its thickness there, never above the figure: so thick air doesn't make bad air good) is free at,
+    /// by the body's one breathing rule, which only thins with height (<see cref="ThicknessAt"/>). Minus infinity where it isn't free
+    /// even as low as a standing eye over any way out of a buried site can be (toxic, or too thin). A site that wants free air
+    /// (siting buried) keeps under it wherever it can.
+    /// </summary>
+    public float FreeAir(VitalsRules body)
+    {
+        bool Free(float y) => body.Oxygen.FreelyBreathable(Oxygen * Math.Min(1, ThicknessAt(y)), Toxic, hardAir: 0);
+        float lo = _spec.Sea.Level + PlanetSurface.Poi.PoiSiting.LowestEye, hi = AirCeiling; // no air at all at the air's ceiling
+        if (!Free(lo)) return float.NegativeInfinity;
+        while (true)
+        {
+            float mid = lo + (hi - lo) * 0.5f;
+            if (mid <= lo || mid >= hi) return lo;
+            if (Free(mid)) lo = mid;
+            else hi = mid;
+        }
+    }
 }
 
 /// <summary>
@@ -93,6 +117,8 @@ public sealed class ClimateRules
     /// <summary>Air thins with height by e every this many metres, on every world, and fades to none over the last <see cref="AirFadeMetres"/> under its ceiling (<see cref="WorldRules.ThicknessAt"/>).</summary>
     public double AirScaleHeight { get; set; } = 2206.4;
     public double AirFadeMetres { get; set; } = 100;
+    /// <summary>Where every world's air ends, m: its crossing to space (<see cref="WorldRules.AirCeiling"/>). No default: the data states it.</summary>
+    public float AirCeiling { get; set; }
     public Dictionary<string, double> RadiationByArchetype { get; set; } = new();
     /// <summary>The share of a nuclear-blasted world's strongest crater reading that a dust storm's lifted fallout carries, deep inside it.</summary>
     public double DustFallout { get; set; } = 0.25;
@@ -122,8 +148,9 @@ public sealed class ClimateRules
 
 /// <summary>
 /// The breathing rule a world is read against, as every build reads it, the game's or a tool's: the body's rules (survival-vitals'
-/// data/vitals.json) and the climate (the slice's data/slice.json climate), read once where each is kept. The start's search asks it
-/// whether a world is livable (<see cref="Livable"/>).
+/// data/vitals.json) and the climate, where the air ends too (the slice's data/slice.json climate), read once where each
+/// is kept. The start's search asks it whether a world is livable (<see cref="Livable"/>), and a world's build where its air is free
+/// (<see cref="FreeAir"/>).
 /// </summary>
 public sealed record BreathingRule(VitalsRules Body, ClimateRules Climate)
 {
@@ -147,4 +174,7 @@ public sealed record BreathingRule(VitalsRules Body, ClimateRules Climate)
 
     /// <summary>Whether a sleeper lives out on a world (<see cref="WorldRules.Livable"/>).</summary>
     public bool Livable(PlanetSpec spec) => new WorldRules(spec, Climate).Livable(Body);
+
+    /// <summary>The highest a standing eye breathes freely on a world, m (<see cref="WorldRules.FreeAir"/>).</summary>
+    public float FreeAir(PlanetSpec spec) => new WorldRules(spec, Climate).FreeAir(Body);
 }

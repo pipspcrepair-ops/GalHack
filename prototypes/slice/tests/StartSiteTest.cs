@@ -91,6 +91,28 @@ public partial class StartSiteTest : Node
             Vessels.Vessel ruin = game.Bunker?.Ruin;
             Check(ruin != null && ruin.IsPlayers && ruin.IsBase && ruin.LifeSupport,
                 $"{world}: the bunker is the Sleepers' base, its core live and its life support on (ours {ruin?.IsPlayers}, base {ruin?.IsBase}, powered {ruin?.Powered}, life support {ruin?.LifeSupport})");
+            // T2.13: the world builds the same whoever builds it. Built as a tool builds one (the start's place, its context, no zone: the body of
+            // planet-surface's Main.StartOf, which this project doesn't compile), it sets the bunker where the game's build does, and the breathing
+            // ceiling the build reads (from the vitals rules, no zone's) is where the game's own air stops being free.
+            PlanetSurface.World.StartPlace place = world.Place();
+            PlanetSurface.World.PlanetWorld tool = PlanetSurface.World.PlanetWorld.Build(place.Body.Spec, Surface.SurfaceZone.PoiCatalog, place.Context(world.Force));
+            PoiSite toolSite = tool.Pois.FirstOrDefault(p => p.Buried != null);
+            Check(tool.Spec == game.Zone?.Spec && toolSite != null && toolSite.Buried.Origin == site?.Buried.Origin,
+                $"{world}: a tool's build of its start sets the bunker where the game's build does (game {site?.Buried.Origin}, tool {toolSite?.Buried.Origin})");
+            // Thick air, as a world of the biggest size class has it, is made as any world is (parked, its air read at once): the fade under the ceiling reaches where its air stops being free.
+            var thickSpec = place.Body.Spec with { Air = new Planets.Gen.Air(Planets.Gen.AirKind.Breathable, 1.2f + 1.2f * System.Random.Shared.NextSingle()) };
+            var thick = new Surface.SurfaceZone { Name = "Thick", Settings = game.Settings, Game = game, Data = game.Zone.Data, Spec = thickSpec, MakeLater = true, Visible = false };
+            AddChild(thick);
+            foreach (Surface.SurfaceZone zone in new[] { game.Zone, thick })
+            {
+                float free = PlanetSurface.World.BreathingRule.Shared.FreeAir(zone.Spec), sea = zone.Spec.Sea.Level, play = float.NegativeInfinity;
+                bool Free(float y) => zone.AirAt(new Godot.Vector3(0f, y, 0f)) is var (oxygen, toxic) && zone.Data.Breathing.Oxygen.FreelyBreathable(oxygen, toxic, hardAir: 0);
+                float lo = sea + PoiSiting.LowestEye, hi = zone.Physics.Zone.Ceiling;
+                if (Free(lo)) for (play = lo; ;) { float mid = play + (hi - play) * 0.5f; if (mid <= play || mid >= hi) break; if (Free(mid)) play = mid; else hi = mid; }
+                Check(play == free && zone.Physics.Zone.Ceiling == PlanetSurface.World.BreathingRule.Shared.Climate.AirCeiling,
+                    $"{world}: the breathing ceiling a build reads is where the zone's own air stops being free, under its own crossing ({zone.Name}, {zone.Spec.Air.Thickness:F2} thick: build {free:F2} m, play {play:F2} m, crossing {zone.Physics.Zone.Ceiling:F0} m)");
+            }
+            thick.QueueFree();
             if (tried > mostTried) (mostTried, worstTried) = (tried, world.ToString());
             game.QueueFree();
             for (int k = 0; k < 5; k++) yield return 0;

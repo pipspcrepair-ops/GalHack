@@ -311,7 +311,7 @@ public static partial class PoiSiting
         /// reach does it go without. The site in any air is found first, so a site is in hand whatever the budget leaves; the search
         /// for free air follows unless every way out the first took already breathed freely (then it would take the same ones).
         /// </summary>
-        /// <param name="free">the highest a standing eye breathes freely on the world, m (<see cref="PlanetSurface.World.BuildContext.FreeAir"/>)</param>
+        /// <param name="free">the highest a standing eye breathes freely on the world, m (<see cref="PlanetSurface.World.WorldRules.FreeAir"/>)</param>
         /// <param name="tried">how many candidates it tried, never more than <see cref="Budget"/></param>
         public BuriedPlan Find(N.Vector3 near, float free, out int tried, int maxRings = 130)
         {

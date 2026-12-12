@@ -3,9 +3,6 @@
   "planet": {
     // The world: every new game rolls a fresh seed and the player picks the planet type on the
     // start screen (Game.World, WorldChoice); tests and screenshots pin both (-- --seed N --planet type).
-    // Top of the atmosphere, m: no weight above it (the handling model's switch). Above the
-    // highest mountains any planet makes.
-    "ceiling": 4000,
     // You wake at dawn (0 midnight, 0.5 noon).
     "startTimeOfDay": 0.255,
     // The valley fog's density against planet-surface's own: thinner, so the first view reads.
@@ -50,6 +47,10 @@
     // 600 / ln(21/16). Over the last airFadeMetres under the air's ceiling it fades smoothly to nothing, never a cliff.
     "airScaleHeight": 2206.4,
     "airFadeMetres": 100,
+    // Where every world's air ends, m: the crossing to space on every world, hard-capped as in Empyrion (orbit starts here, just over
+    // the clouds, the physics' weight and the handling model's space rules end here, and the air fades to none over the metres under
+    // it), the same however tall its peaks (the design keeps the land under it: peaks to about 900 m).
+    "airCeiling": 1060,
     // Background radiation, RAD (the visor warns above 3).
     "radiationByArchetype": { "Temperate": 0, "Arid": 0.5, "Ice": 0.2, "Lava": 1.5, "Alien": 2 },
     // On a world a nuclear war blasted, a dust storm lifts the craters' fallout: deep inside one, this share of the strongest crater's reading.

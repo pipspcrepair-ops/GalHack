@@ -38,7 +38,6 @@ public sealed class OrbitRules
 
     public sealed class CrossingRules
     {
-        public Dictionary<string, float> Altitude { get; set; } = new() { ["default"] = 1060f };
         public float PreloadAt { get; set; } = 0.2f;
         public float Gap { get; set; } = 80f;
         public float FadeFrom { get; set; } = 700f;
@@ -112,10 +111,6 @@ public sealed class OrbitRules
     static OrbitRules _shared;
     /// <summary>data/orbit.json, read once.</summary>
     public static OrbitRules Shared => _shared ??= Parse(File.ReadAllText(GameData.Own("data/orbit.json")));
-
-    /// <summary>Where orbit starts on a world, m: a hard cap, the same however tall its peaks (the design keeps the land under it).</summary>
-    public float OrbitAltitude(string airKind) =>
-        Crossing.Altitude.TryGetValue(airKind, out float a) ? a : Crossing.Altitude["default"];
 
     /// <summary>The loot rolls for a salvage grade (scrap if the grade has none).</summary>
     public IEnumerable<(string item, int least, int most)> LootFor(string grade)

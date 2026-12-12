@@ -101,9 +101,8 @@ public partial class GlobeTest : Node
     /// <summary>The cap: orbit starts at 1,060 m on every world, and the land stands under it on fresh worlds of every type, tall or not.</summary>
     void TheCap()
     {
-        OrbitRules rules = OrbitRules.Shared;
-        foreach (string air in Enum.GetNames<Planets.Gen.AirKind>())
-            Check(rules.OrbitAltitude(air) == 1060f, $"globe: orbit starts at 1,060 m under {air} air ({rules.OrbitAltitude(air):F0} m), whatever the world's peaks");
+        float cap = PlanetSurface.World.BreathingRule.Shared.Climate.AirCeiling;
+        Check(cap == 1060f, $"globe: orbit starts at 1,060 m on every world ({cap:F0} m), whatever its peaks");
         Slice.Game.WorldChoice[] worlds = Slice.Game.WorldChoice.Tested.EveryKind().Take(22).ToArray();
         var highest = new float[worlds.Length];
         System.Threading.Tasks.Parallel.For(0, worlds.Length, i => highest[i] = Planets.Gen.PlanetGenerator.Generate(Starts.SystemOf(worlds[i]).Home.Spec).Elevation.Max());

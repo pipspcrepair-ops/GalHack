@@ -196,7 +196,6 @@ public sealed class SliceRules
 
     public sealed class PlanetRules
     {
-        public float Ceiling { get; set; } = 4000f;
         public double StartTimeOfDay { get; set; } = 0.27;
         public float ValleyFogScale { get; set; } = 0.45f;
     }

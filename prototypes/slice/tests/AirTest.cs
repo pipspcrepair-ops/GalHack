@@ -344,14 +344,14 @@ public partial class AirTest : Node
         WorldConditions living = WorldConditions.Of(spec);
         SkySystem sky = SkySystem.For(spec);
         GalHack.Music.DroneMood mood = MusicScenes.MoodOf(spec);
-        Check(!spec.Airless && rules.Oxygen > 0 && rules.ThicknessAt(0, 1060) > 0.99 && !living.Vacuum && sky.Density >= Slice.Surface.SurfaceWeather.NoAir && mood != GalHack.Music.DroneMood.Airless,
-            $"an ice world whose record has air, its ground cratered, has that air to every reader: airless {spec.Airless}, oxygen {rules.Oxygen:F0}%, thickness at sea level {rules.ThicknessAt(0, 1060):F2}, creatures' vacuum {living.Vacuum}, sky density {sky.Density:F2}, music {mood}");
+        Check(!spec.Airless && rules.Oxygen > 0 && rules.ThicknessAt(0) > 0.99 && !living.Vacuum && sky.Density >= Slice.Surface.SurfaceWeather.NoAir && mood != GalHack.Music.DroneMood.Airless,
+            $"an ice world whose record has air, its ground cratered, has that air to every reader: airless {spec.Airless}, oxygen {rules.Oxygen:F0}%, thickness at sea level {rules.ThicknessAt(0):F2}, creatures' vacuum {living.Vacuum}, sky density {sky.Density:F2}, music {mood}");
 
         // The air thins with height over the world's own sea level, as its record stands it (staged 50 m up).
         PlanetSpec aired = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), kind, variant, airless: false);
         PlanetSpec high = aired with { Sea = aired.Sea with { Level = 50f } };
         var highRules = new PlanetSurface.World.WorldRules(high, GameData.Shared.Rules.Climate);
-        double atSea = highRules.ThicknessAt(50, 1060);
+        double atSea = highRules.ThicknessAt(50);
         Check(Math.Abs(atSea - high.Air.Thickness) < 1e-4,
             $"a world whose record stands its sea 50 m up has its full air there: {atSea:F4} thick at 50 m against its {high.Air.Thickness:F4}");
 
@@ -364,9 +364,9 @@ public partial class AirTest : Node
                 PlanetSpec any = rolledAny with { Sea = rolledAny.Sea with { Level = (float)(rng.NextDouble() * 50) } };
                 var anyRules = new PlanetSurface.World.WorldRules(any, GameData.Shared.Rules.Climate);
                 double last = double.MaxValue;
-                for (double h = any.Sea.Level - 100; h <= 1060 && rises == null; h += 0.25)
+                for (double h = any.Sea.Level - 100; h <= anyRules.AirCeiling && rises == null; h += 0.25)
                 {
-                    double t = anyRules.ThicknessAt(h, 1060);
+                    double t = anyRules.ThicknessAt(h);
                     if (t > last) rises = $"a {any.WidthKm} km world {any.Air.Thickness:F2} thick, its sea {any.Sea.Level:F1} m up, is {t:F6} thick at {h:F2} m, over {last:F6} just under";
                     last = t;
                 }
