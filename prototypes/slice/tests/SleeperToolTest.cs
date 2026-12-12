@@ -460,7 +460,7 @@ public partial class SleeperToolTest : Node
             Lootable corpse = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == c);
             bool lying = corpse is null or { Kind: LootKind.Corpse } && !_game.Zone.Loot.All.Any(l => l.Kind == LootKind.Bag && l.Owner == c);
             var goods = new Bill().Add("stone", 10);
-            if (corpse == null) corpse = _game.Corpse(c.Species, goods, spot, c, () => c.Removed);
+            if (corpse == null) corpse = _game.Corpse(_game.Zone, c.Species, goods, spot, c, () => c.Removed);
             else
             {
                 corpse.Storage.TryTake(corpse.Storage.Contents);

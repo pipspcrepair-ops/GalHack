@@ -98,16 +98,12 @@ public partial class BestiaryTest
     /// </summary>
     void BandsMeetYouAsPeople()
     {
-        var reach = Arming.Reach;
-        var fire = Arming.Fire;
-        var blow = Arming.BlowDamage;
         WildSim sim = null;
         int shots = 0;
         // Guns that reach 35 m along a clear line, and fire without hurting anyone: enough to see who shoots, and from where.
-        Arming.Reach = (c, t) => c.Species.Figure is { } f && Weapons.Ranged(f.Prop) && WildSim.Flat(t.Position - c.Position).Length() < 35f && sim.Nav.LineClear(c.Position, t.Position) ? 35f : 0f;
-        Arming.Fire = (w, c, t) => { shots++; return 1f; };
-        Arming.BlowDamage = null;
-        try
+        Func<Creature, ITarget, float> reach = (c, t) => c.Species.Figure is { } f && Weapons.Ranged(f.Prop) && WildSim.Flat(t.Position - c.Position).Length() < 35f && sim.Nav.LineClear(c.Position, t.Position) ? 35f : 0f;
+        Func<WildSim, Creature, ITarget, float> fire = (w, c, t) => { shots++; return 1f; };
+        var arms = new Arming(reach, fire, blow: _ => -1f, masked: (_, _) => false);
         {
             var bands = new int[3];
             var fledNoThreat = new int[3];
@@ -124,7 +120,7 @@ public partial class BestiaryTest
                 var kinds = Wanderers(life).ToList();
                 if (kinds.Count == 0) continue;
                 var (kind, s) = kinds[_fresh.Int(0, kinds.Count - 1)];
-                sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+                sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = arms };
                 for (int k = 0; k < 18; k++) sim.Nav.AddObstacle(new Vector3(_fresh.Range(-45f, 45f), 0f, _fresh.Range(-45f, 45f)), _fresh.Range(0.5f, 1.3f));
                 // How much of the ground is beside cover anyway: what standing anywhere would give.
                 for (int k = 0; k < 200; k++)
@@ -261,12 +257,6 @@ public partial class BestiaryTest
             float covered = coverFrames / (float)Math.Max(1, rangedFrames), anywhere = anyNear / (float)Math.Max(1, anyFrames);
             Check(rangedFrames > 0 && covered > 2f * anywhere, $"in a fight, those with guns shoot from cover beside a rock or a trunk: {covered * 100f:F0}% of their shooting time, against {anywhere * 100f:F0}% of the ground being beside any ({shots} shots)");
         }
-        finally
-        {
-            Arming.Reach = reach;
-            Arming.Fire = fire;
-            Arming.BlowDamage = blow;
-        }
     }
 
     /// <summary>
@@ -287,7 +277,7 @@ public partial class BestiaryTest
         if (armed == null) { Check(false, "an armed friendly kind of band to try"); return; }
         (WildSim, List<Creature>, DummyTarget) Meet(float standing, int bands = 1, Stance? stance = null)
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { StandingAt = _ => standing };
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare, StandingAt = _ => standing };
             var you = new DummyTarget { Position = new Vector3(0f, 0f, 20f), Health = new Health(1e9f), Forward = Vector3.Back };
             sim.Targets.Add(you);
             var all = new List<Creature>();
@@ -317,7 +307,7 @@ public partial class BestiaryTest
         Species husk = life.People.Person(Seed(), PersonRole.Worker, Occupancy.Friendly, 0.2f, husk: true);
         Species calm = Kind((b, s) => b.Leaning == Leaning.Friendly && !(s.Hosts ?? new List<Species> { s }).Any(h => Weapons.Armed(h.Figure.Prop)));
         if (calm == null) { Check(false, "an unarmed friendly kind of band to try"); return; }
-        var sim3 = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var sim3 = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         List<Creature> folk = sim3.SpawnGroup(calm, Vector3.Zero, 3);
         folk[0].Herd.Party.Temper.Stance = Stance.Welcoming;
         sim3.Spawn(husk, new Vector3(14f, 0f, 0f));

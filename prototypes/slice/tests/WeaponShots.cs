@@ -152,7 +152,7 @@ public partial class WeaponShots : Node
             if (m.Ammo != d.Item && pack[m.Ammo] < 20) pack.Storage.Add(m.Ammo, 20);
         pack.Grid.Reconcile();
         pack.Selected = 0;
-        Gun gun = Arms.GunFor(d);
+        Gun gun = _game.Local.Guns.GunFor(d);
         if (gun.Loaded == 0) gun.LoadNow();
         return d;
     }
@@ -352,7 +352,7 @@ public partial class WeaponShots : Node
         foreach (int x in _drive.LookAt(far, 10)) yield return x;
         _game.Controls.PrimaryPressed = true;
         for (int i = 0; i < 95; i++) { _drive.Face(far); _game.Controls.Primary = true; yield return 0; }
-        GD.Print($"charge stage {Arms.InHand?.Stage}");
+        GD.Print($"charge stage {_game.Local.Guns.InHand?.Stage}");
         foreach (int x in Shot("action-charge")) yield return x;
         _game.Controls.Primary = false;
         yield return 0;

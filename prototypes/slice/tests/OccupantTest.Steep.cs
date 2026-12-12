@@ -127,7 +127,7 @@ public partial class OccupantTest
         }
         var terrain = new Wildlife.Terrain(height, half);
         var nav = new Wildlife.NavGrid(half, 3f);
-        var sim = new WildSim(_data, terrain, nav);
+        var sim = new WildSim(_data, terrain, nav) { Arms = Arming.Bare };
         s.Grounds++;
         s.Forms.Add(form);
         var walkers = life.Fauna.Species.Where(k => k.Rig == RigKind.Legged && !k.Flies && !k.Mechanical && !k.Climbs && k.Domestic == DomesticKind.None && k.Body.Size < 2.5f).ToList();
@@ -249,7 +249,7 @@ public partial class OccupantTest
         const float half = 70f, r = 5f, h = 9f;
         var rng = Wildlife.Rng.For((ulong)_rng.NextInt64(), "ledge");
         var terrain = new Wildlife.Terrain((x, z) => h * Math.Clamp((r + 1.2f - MathF.Sqrt(x * x + z * z)) / 1.2f, 0f, 1f), half);
-        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(half, 3f));
+        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(half, 3f)) { Arms = Arming.Bare };
         Species Hunter(Species s)
         {
             s = s.Resized(1.1f);

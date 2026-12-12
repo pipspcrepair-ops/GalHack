@@ -469,6 +469,8 @@ public sealed class Harness
         Part("loot", Of(() => w.Loot) as Node, w.Loot is { BodyAt: not null, DrawnOf: not null });
         Sys("placement", Of(() => w.Placement));
         Part("blood", Of(() => w.Blood) as Node);
+        Part("debris", Of(() => w.Dust) as Node);
+        Part("gibs", Of(() => w.Gibs) as Node);
         Part("sound effects", Of(() => w.Sfx) as Node);
         Part("places", Of(() => w.Places) as Node);
         if (w.HasGround) Sys("place fauna", Of(() => w.Places.Fauna)); // (from its roster, on every world with ground: space has none)
@@ -483,9 +485,9 @@ public sealed class Harness
         Sys("build tool", g.Builder, attached: g.Builder?.Zone == w);
         Sys("suit", g.Suit, attached: g.Suit?.Zone == w);
         Part("hover bikes", g.Bikes);
-        Part("arms", g.Arms);
+        Part("arms", Of(() => w.Arms) as Node);
         Part("creature bodies", w.Wildlife.Bodies);
-        Part("shots", g.Shots);
+        Part("shots", Of(() => w.Arms.Flashes) as Node);
         Part("wind howl", g.Howl);
         Part("exposure", g.Exposure);
         Part("camera", g.Camera);

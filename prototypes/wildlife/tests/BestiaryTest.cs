@@ -365,7 +365,7 @@ public partial class BestiaryTest : Node
     void AllRigsRun()
     {
         var terrain = new Terrain((x, z) => 0f, 200f);
-        var sim = new WildSim(_data, terrain, new NavGrid(200f, 3f));
+        var sim = new WildSim(_data, terrain, new NavGrid(200f, 3f)) { Arms = Arming.Bare };
         var target = new DummyTarget { Position = new Vector3(4f, 0f, 4f) };
         sim.Targets.Add(target);
         var worlds = new[] { World(-20f), World(45f), World(15f, mutagen: 0.9f), World(-60f, vacuum: true) };
@@ -454,7 +454,7 @@ public partial class BestiaryTest : Node
         Species risen = null;
         for (int t = 0; t < 6; t++)
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
             sim.Seized += _ => seized++;
             sim.Turned += _ => turned++;
             bool person = t % 2 == 0;
@@ -491,7 +491,7 @@ public partial class BestiaryTest : Node
         foreach (Species other in new[] { life.People.Person(Seed(), PersonRole.Farmer, founders: TallFolk(life)), animal })
         {
             if (other == null) { bit.Add("(no walker on this world)"); continue; }
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
             Creature b = sim.Spawn(risen, Vector3.Zero), v = sim.Spawn(other, new Vector3(5f, 0f, 0f));
             v.Health = v.Stats.MaxHealth = 10000f;
             int hits = 0;
@@ -537,7 +537,7 @@ public partial class BestiaryTest : Node
         for (int t = 0; t < 4; t++)
         {
             Species child = life.People.Person(Seed(), PersonRole.Child, Occupancy.Friendly, 0.2f, husk: true);
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
             var you = new DummyTarget { Position = new Vector3(0f, 0f, -3f), Health = new Health(1e9f), Crouched = t % 2 == 1 };
             sim.Targets.Add(you);
             bool crouched = t % 2 == 1;
@@ -556,7 +556,7 @@ public partial class BestiaryTest : Node
         var w = World(15f);
         WorldLife life = Bestiary.Roll(_data, w);
         Species husk = TallHusk(life);
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         var you = new DummyTarget { Position = new Vector3(0f, 0f, -6f), Health = new Health(1e6f) };
         sim.Targets.Add(you);
         SeizeEvent held = null, letGo = null;
@@ -580,7 +580,7 @@ public partial class BestiaryTest : Node
     {
         var w = World(15f);
         WorldLife life = Bestiary.Roll(_data, w);
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         var you = new DummyTarget { Position = Vector3.Zero, Health = new Health(1e9f) };
         sim.Targets.Add(you);
         for (int i = 0; i < 4; i++)
@@ -650,7 +650,7 @@ public partial class BestiaryTest : Node
         bool Solid(int x, int y, int z) => y < 0 || y >= 4 || x is < -8 or >= 8 || z is < -8 or >= 8
             || (x % 4 == 0 && z % 4 == 0 && y < 3) || (z == 5 && x >= 0 && y < x / 2) || (x < -5 && y < 1);
         var space = new BlockSpace(Solid, new Vector3I(-9, -2, -9), new Vector3I(9, 6, 9));
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 40f), new NavGrid(40f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 40f), new NavGrid(40f, 3f)) { Arms = Arming.Bare };
         WorldLife life = Bestiary.Roll(_data, World(15f));
         var kinds = life.Moving.Where(s => !s.Flies && s.Rig != RigKind.Swarm).Take(6).ToList();
         int made = 0;
@@ -665,7 +665,7 @@ public partial class BestiaryTest : Node
         Check(Interpenetration.Scan(sim).Count == 0 && sim.Freed == 0, $"and after 20 s none has walked into one ({sim.Freed} freed)");
 
         // Out on the surface: a block standing on the ground.
-        var open = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f));
+        var open = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f)) { Arms = Arming.Bare };
         open.SolidAt = p => MathF.Abs(p.X) < 6f && MathF.Abs(p.Z) < 6f && p.Y < 4f;
         open.Targets.Add(new DummyTarget { Position = new Vector3(9f, 0f, 0f) });
         var walkers = life.Moving.Where(s => !s.Flies && s.Rig is RigKind.Legged or RigKind.Humanoid && !s.Mechanical).ToList();
@@ -771,7 +771,7 @@ public partial class BestiaryTest : Node
             bool Front(int room) => hops.TryGetValue(room, out int h) && h <= 1;
             front += pop.Masses.Count(m => Front(m.Room)) + pop.Spawns.Count(s => s.Species.Husk && Front(s.Room))
                      + pop.VeinRoots.Count(v => plan.Rooms.Where(r => Front(r.Index)).Any(r => Inside(r, v.At)));
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 80f), new NavGrid(80f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 80f), new NavGrid(80f, 3f)) { Arms = Arming.Bare };
             PoiFauna.Spawn(sim, pop, space);
             foreach (WormMass m in sim.Masses)
             {
@@ -891,14 +891,14 @@ public partial class BestiaryTest : Node
         var felt = new List<float>();
         foreach (int n in new[] { 0, 1, 3, 6, 12 })
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Frozen = true };
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare, Frozen = true };
             for (int i = 0; i < n; i++) sim.Spawn(husk, new Vector3(_fresh.Range(-3f, 3f), 0f, 14f + _fresh.Range(-3f, 3f)));
             felt.Add(Wrongness.At(sim, Vector3.Zero));
         }
         bool rises = true;
         for (int i = 1; i < felt.Count; i++) rises &= felt[i] > felt[i - 1];
         Check(felt[0] == 0f && rises && felt[1] < 0.15f && felt[^1] > 0.5f, $"felt 14 m from 0, 1, 3, 6 and 12 Husks: {string.Join(", ", felt.Select(f => f.ToString("F2")))} (faint near one, strong near many)");
-        var near = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Frozen = true };
+        var near = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare, Frozen = true };
         for (int i = 0; i < 5; i++) near.Spawn(husk, new Vector3(i * 0.8f, 0f, 0f));
         float at5 = Wrongness.At(near, new Vector3(0f, 0f, 5f)), at20 = Wrongness.At(near, new Vector3(0f, 0f, 20f)), at40 = Wrongness.At(near, new Vector3(0f, 0f, 40f));
         near.DenSeverity = 1f;
@@ -909,7 +909,7 @@ public partial class BestiaryTest : Node
         // Animals won't go near: a herd grazing round a den's spot keeps off it; without it they wander anywhere.
         float Closest(bool den)
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
             if (den) sim.WrongPlaces.Add(Vector3.Zero);
             Species grazer = life.Moving.First(s => s.Behaviour is Behaviour.Grazer or Behaviour.Herd && s.Figure == null && !s.Flies && !s.Mechanical && !s.Husk);
             for (int i = 0; i < 6; i++) sim.Spawn(grazer, new Vector3(_fresh.Range(-12f, 12f), 0f, _fresh.Range(-12f, 12f)));
@@ -933,7 +933,7 @@ public partial class BestiaryTest : Node
     void MassesTakeHold()
     {
         HuskRules r = _data.Husks;
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f)) { Arms = Arming.Bare };
         var mass = new WormMass { Position = Vector3.Zero, Normal = Vector3.Up, Size = 1f, Seed = Seed() };
         sim.Masses.Add(mass);
         var you = new DummyTarget { Position = new Vector3(12f, 0f, 0f), Health = new Health(1e6f) };
@@ -968,7 +968,7 @@ public partial class BestiaryTest : Node
         // An animal that blunders in: held, hauled, stung; a player on its veins, nothing.
         WorldLife life = Bestiary.Roll(_data, World(15f));
         Species beast = life.Moving.First(s => s.Figure == null && !s.Flies && !s.Mechanical && s.Rig == RigKind.Legged);
-        var zoo = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f)) { Frozen = true };
+        var zoo = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f)) { Arms = Arming.Bare, Frozen = true };
         var lump = new WormMass { Position = Vector3.Zero, Normal = Vector3.Up, Size = 1f, Seed = Seed() };
         zoo.Masses.Add(lump);
         Creature c = zoo.Spawn(beast, new Vector3(WormMasses.Grab(r, lump) * 0.85f + beast.Stats.Radius * 0.8f, 0f, 0f));
@@ -981,7 +981,7 @@ public partial class BestiaryTest : Node
         var root = new WormMass { Position = Vector3.Zero, Normal = Vector3.Up, Size = 1.2f, Seed = Seed() };
         Veins.Grow(veins, floor, new List<WormMass> { root }, new(), 1f, Seed());
         var walker = new DummyTarget { Health = new Health(100f) };
-        var open = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f));
+        var open = new WildSim(_data, new Terrain((x, z) => 0f, 60f), new NavGrid(60f, 3f)) { Arms = Arming.Bare };
         open.Masses.Add(root);
         open.Targets.Add(walker);
         int touched = 0, onVeins = 0;
@@ -1026,7 +1026,7 @@ public partial class BestiaryTest : Node
         var w = World(15f);
         w.Coreward = 1f;
         WorldLife life = Bestiary.Roll(_data, w);
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         sim.Targets.Add(new DummyTarget { Position = new Vector3(0f, 0f, -30f) });
         var holder = new Node3D();
         AddChild(holder);
@@ -1094,7 +1094,7 @@ public partial class BestiaryTest : Node
 
         (bool hit, int gobs) Fight(bool dodge)
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare };
             var t = new DummyTarget { Position = new Vector3(0f, 0f, -8f) };
             sim.Targets.Add(t);
             Creature c = sim.Spawn(spitter, Vector3.Zero);
@@ -1127,7 +1127,7 @@ public partial class BestiaryTest : Node
         {
             Species s = hunter.Copy();
             s.Senses = p;
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { LightAt = _ => light };
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare, LightAt = _ => light };
             var t = new LitTarget { Position = new Vector3(0f, 0f, -35f), LampOn = lamp, Crouched = crouched };
             sim.Targets.Add(t);
             Creature c = sim.Spawn(s, Vector3.Zero);
@@ -1152,7 +1152,7 @@ public partial class BestiaryTest : Node
         {
             Species s = hunter.Copy();
             s.Senses = new SenseProfile { Sight = 0f, Hearing = 1.6f };
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f));
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare };
             var t = new LitTarget { Position = new Vector3(0f, 0f, -22f), Crouched = crouched };
             sim.Targets.Add(t);
             Creature c = sim.Spawn(s, Vector3.Zero);
@@ -1163,7 +1163,7 @@ public partial class BestiaryTest : Node
         int clicks = 0;
         Species bat = hunter.Copy();
         bat.Senses = new SenseProfile { Sight = 0f, Hearing = 1.5f, Echo = true };
-        var world = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f));
+        var world = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare };
         var prey = new LitTarget { Position = new Vector3(0f, 0f, -14f) };
         world.Targets.Add(prey);
         world.Clicked += _ => clicks++;
@@ -1193,7 +1193,7 @@ public partial class BestiaryTest : Node
         nose.Senses = new SenseProfile { Sight = 0f, Hearing = 0.1f, Scent = 1.3f };
         float Awareness(Vector3 wind)
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Wind = wind };
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare, Wind = wind };
             var t = new LitTarget { Position = new Vector3(0f, 0f, -44f) };
             sim.Targets.Add(t);
             Creature c = sim.Spawn(nose, Vector3.Zero);
@@ -1262,7 +1262,7 @@ public partial class BestiaryTest : Node
     /// <summary>Creatures near someone walking about among them change state cleanly: a state, once left, isn't flipped straight back.</summary>
     void StatesHold()
     {
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 150f), new NavGrid(150f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 150f), new NavGrid(150f, 3f)) { Arms = Arming.Bare };
         var walker = new DummyTarget { Position = new Vector3(-40f, 0f, 0f) };
         sim.Targets.Add(walker);
         WorldLife life = Bestiary.Roll(_data, World(15f));
@@ -1287,7 +1287,7 @@ public partial class BestiaryTest : Node
         Check(herd != null, "herds have young");
         if (herd == null) return;
         Check(herd.Young.Body.Size < herd.Body.Size * 0.6f && herd.Young.Body.HeadSize / herd.Young.Body.Size > herd.Body.HeadSize / herd.Body.Size && herd.Young.Stats.Damage == 0f, "young are small, big-headed for their size and harmless, from the same body");
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare };
         var group = sim.SpawnGroup(herd, Vector3.Zero, 8);
         Vector3 middle = group.Aggregate(Vector3.Zero, (a, c) => a + c.Position) / group.Count;
         float Ring(IEnumerable<Creature> l) => l.Select(c => WildSim.Flat(c.Position - middle).Length()).DefaultIfEmpty(0f).Average();
@@ -1311,7 +1311,7 @@ public partial class BestiaryTest : Node
     /// <summary>Inside a place, nothing calls out: something moving out of sight makes a small sound, through a wall a quieter one; something still makes none.</summary>
     void QuietInsidePlaces()
     {
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare };
         var you = new DummyTarget { Position = new Vector3(0f, 0f, 0f) };
         bool wall = true;
         sim.SightLine = (a, b) => !wall;
@@ -1337,7 +1337,7 @@ public partial class BestiaryTest : Node
         var gen = new FaunaGenerator(_data.Fauna, _data.Activity);
         Species s = gen.RollOne(Seed(), "strider", Behaviour.Herd, 0.2f);
         s.Young = Fit.Young(s, new Rng(Seed()));
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         var hunter = new DummyTarget { Position = new Vector3(0f, 0f, 60f) };
         sim.Targets.Add(hunter);
         var herd = sim.SpawnGroup(s, Vector3.Zero, 10);
@@ -1676,7 +1676,7 @@ public partial class BestiaryTest : Node
     {
         WorldLife life = Bestiary.Roll(_data, World(15f));
         var walkers = life.Moving.Where(s => !s.Flies && s.Rig is RigKind.Legged or RigKind.Humanoid && s.Figure == null && !s.Husk && s.Body.Size < 3f).ToList(); // (a titan is its own crowd)
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         for (int i = 0; i < 20 && walkers.Count > 0; i++) sim.Spawn(walkers[i % walkers.Count], new Vector3(_fresh.Range(-9f, 9f), 0f, _fresh.Range(-9f, 9f)));
         for (int i = 0; i < 8; i++) sim.Spawn(life.People.Person(Seed(), (PersonRole)(i % 9)), new Vector3(_fresh.Range(-4f, 4f), 0f, _fresh.Range(-4f, 4f)));
         float worst = 0f;
@@ -1805,7 +1805,7 @@ public partial class BestiaryTest : Node
         Check(breakers > 20 && breakers < 120, $"block-breakers are their own uncommon class: on {breakers} of 200 worlds");
         (Wall wall, float warnedAt, float firstBlowAt) Batter(float armour, float hp, bool isBase = false, bool bases = true)
         {
-            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { BreakBases = bases };
+            var sim = new WildSim(_data, new Terrain((x, z) => 0f, 100f), new NavGrid(100f, 3f)) { Arms = Arming.Bare, BreakBases = bases };
             var wall = new Wall { Armour = armour, Hp = hp, Base = isBase };
             sim.Blocks = wall;
             var you = new DummyTarget { Position = new Vector3(6f, 0f, 0f) };

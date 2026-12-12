@@ -117,7 +117,7 @@ public partial class OccupantTest
         PlaceFauna fauna = PlaceFauna.Plan(m, deep);
         var rooms = fauna.Rooms.Rooms.Where(r => r.Kind is not (RoomKind.Vent or RoomKind.Duct) && r.Size.Y >= 2f && r.Size.X >= 2f && r.Size.Z >= 2f).ToList();
         if (rooms.Count < 3) return false;
-        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => -50f, 64f), new Wildlife.NavGrid(64f, 3f));
+        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => -50f, 64f), new Wildlife.NavGrid(64f, 3f)) { Arms = Arming.Bare };
         BlockSpace space = PlaceFauna.SpaceOf(m);
         if (!fauna.Silent) PoiFauna.Spawn(sim, fauna.Population, space);
         var rng = Wildlife.Rng.For(inst.SpawnSeed, "paths");
@@ -183,7 +183,7 @@ public partial class OccupantTest
         float half = MathF.Max(MathF.Max(-g.Min.X, g.Min.X + g.Size.X), MathF.Max(-g.Min.Z, g.Min.Z + g.Size.Z)) + 40f;
         if (half > 140f) return false;
         var nav = new Wildlife.NavGrid(half, 3f);
-        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => 0f, half), nav);
+        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => 0f, half), nav) { Arms = Arming.Bare };
         sim.SolidAt = p =>
         {
             var c = new PInt3((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y), (int)MathF.Floor(p.Z));

@@ -975,7 +975,7 @@ public partial class WildlifeTest : Node
                 if (p.Length() > 15f) nav.AddObstacle(p, rng.Range(0.6f, 3f));
             }
         }
-        return new WildSim(_data, terrain, nav);
+        return new WildSim(_data, terrain, nav) { Arms = Arming.Bare };
     }
 
     static Vector3 Ground(WildSim w, Vector3 p) => new(p.X, w.Terrain.Height(p.X, p.Z), p.Z);

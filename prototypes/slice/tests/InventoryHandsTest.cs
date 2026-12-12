@@ -158,9 +158,9 @@ public partial class InventoryHandsTest : FocusScene
         bool Flesh(Bill b) => b["meat"] + b["hide"] > 0;
         bool Known(Bill b) => b.Ids.All(items.Has);
         Species machine = Robots.Roll(life.World, 2);
-        Lootable m = _game.Corpse(machine, _game.BodyDrops(machine, Rng.For(machine.Seed, "drop", 0)), at, null, () => false);
+        Lootable m = _game.Corpse(_game.Zone, machine, _game.BodyDrops(machine, Rng.For(machine.Seed, "drop", 0)), at, null, () => false);
         var people = Enum.GetValues<PersonRole>().Select((r, i) => life.People.Person(Rng.Mix(World.Seed, 0xB0D1 + (ulong)i), r, i % 2 == 0 ? Occupancy.Friendly : Occupancy.Raider)).ToList();
-        var bags = people.Select((p, i) => _game.Corpse(p, _game.BodyDrops(p, Rng.For(p.Seed, "drop", i)), at, null, () => false)).ToList();
+        var bags = people.Select((p, i) => _game.Corpse(_game.Zone, p, _game.BodyDrops(p, Rng.For(p.Seed, "drop", i)), at, null, () => false)).ToList();
         GD.Print($"  (set-up: a {machine.CommonName}'s body and {bags.Count(b => b != null)} people's set down beside the sleeper)");
         Bill mb = m?.Storage.Contents ?? new Bill();
         Check(m != null && mb["iron-bar"] > 0 && !Flesh(mb) && Known(mb), $"a machine's body holds salvage, no meat or hide: {items.Describe(mb)}");

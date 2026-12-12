@@ -398,7 +398,7 @@ public partial class FurnitureTest : Node
     {
         t.Tried++;
         BlockSpace space = PlaceFauna.SpaceOf(room.Memory);
-        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
         Creature c = sim.SpawnIn(b.Species, space, from + Vector3.Up * 0.05f);
         if (c == null)
         {
@@ -512,7 +512,7 @@ public partial class FurnitureTest : Node
                     float r = SpaceNav.PartRadius(sp), h = SpaceNav.PartHeight(sp);
                     if (!parts.Fits(a, r, h) || !parts.Fits(b, r, h)) continue;
                     BlockSpace space = PlaceFauna.SpaceOf(m);
-                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
                     Creature c = sim.SpawnIn(sp, space, a + Vector3.Up * 0.05f);
                     if (c == null) continue;
                     int side = Side(c.Position);
@@ -588,7 +588,7 @@ public partial class FurnitureTest : Node
                 foreach (float y in new[] { 1.2f, 1.5f })
                 {
                     Vector3 from = new(back ? 7.3f : 0.7f, y, 0.05f), to = new(back ? 0.7f : 7.3f, y, 0.05f);
-                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
                     Creature c = sim.SpawnIn(sp, space, from, Vector3.Back);
                     if (c == null) continue;
                     tried++;
@@ -658,7 +658,7 @@ public partial class FurnitureTest : Node
     {
         t.Tried++;
         BlockSpace space = PlaceFauna.SpaceOf(room.Memory);
-        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
         Creature c = sim.SpawnIn(sp, space, from, outward);
         if (c == null) { t.NoWay++; t.Failed++; return; }
         bool inside = false, passed = false, there = false;

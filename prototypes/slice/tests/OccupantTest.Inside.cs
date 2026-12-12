@@ -106,7 +106,7 @@ public partial class OccupantTest
         }
         // Into its blocks as the game puts them, each by the room it stands in (the highest floor under it).
         var terrain = new Wildlife.Terrain((x, z) => -50f, 64f);
-        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f));
+        var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
         PoiFauna.Spawn(sim, pop, PlaceFauna.SpaceOf(m));
         PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, plan));
         PoiRoom RoomOf(Vector3 p) => walkable.Where(r => p.X >= r.Min.X - 0.6f && p.X <= r.Max.X + 0.6f && p.Z >= r.Min.Z - 0.6f && p.Z <= r.Max.Z + 0.6f && r.Min.Y <= p.Y + 0.6f && p.Y < r.Max.Y + 0.6f)

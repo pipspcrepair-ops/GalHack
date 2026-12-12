@@ -337,13 +337,13 @@ public partial class WorldThingsTest : FocusScene
         if (cells == 0) Give(A, ("air-cell", 1));
         cells = A.Pack["air-cell"] + A.Pack["o2-bottle"];
         if (!suit.Sim.Player.Gear.HelmetOn) suit.Sim.ToggleHelmet();
-        suit.Beyond = (_, _) => new SurvivalVitals.Model.Exposure(-20, 0, 0, null, "Vacuum", double.PositiveInfinity);
+        suit.Zone.SpaceStandIn = (_, _) => new SurvivalVitals.Model.Exposure(-20, 0, 0, null, "Vacuum", double.PositiveInfinity);
         GD.Print("  (set-up: no air round the suit, the helmet sealed, suit air low)");
         suit.Vitals.Oxygen = suit.Sim.OxygenCapacity * 0.1;
         double low = suit.Vitals.Oxygen;
         for (int i = 0; i < 20 && A.Pack["air-cell"] + A.Pack["o2-bottle"] == cells; i++) yield return 0;
         double after = suit.Vitals.Oxygen;
-        suit.Beyond = null;
+        suit.Zone.SpaceStandIn = null;
         foreach (int x in Ticks(5)) yield return x;
         Check(A.Pack["air-cell"] + A.Pack["o2-bottle"] == cells - 1 && after > low + 50,
             $"one air item from the pack plugged in by itself ({cells} to {A.Pack["air-cell"] + A.Pack["o2-bottle"]} carried, suit air {low:F0} to {after:F0})");

@@ -359,8 +359,10 @@ public partial class FoldTest : Node
         float g = surface.Physics.Zone.Strength, wantG = _game.Surface.Physics.Zone.Strength * surface.Spec.GravityScale / _game.Surface.Spec.GravityScale;
         Check(MathF.Abs(g - wantG) < 0.02f, $"its gravity from its own size: {g:F2} m/s² ({surface.Spec.GravityScale:F2} g; the start world {_game.Surface.Physics.Zone.Strength:F2})");
         bool airless = here.Sky.Density < SurfaceWeather.NoAir;
-        Check(airless == world.Spec.Airless && (_game.Suit.Beyond != null) == airless,
-            $"its air its own: {(airless ? "none, the suit sealed against space" : $"density {here.Sky.Density:F2}, the suit on its own oxygen")}");
+        SurvivalVitals.Model.Pos suitAt = _game.Suit.Sim.Player.Position;
+        double feltO2 = _game.Suit.World(suitAt, _game.Suit.Sim.Time).OxygenPercent, ownO2 = surface.Outside(suitAt, _game.Suit.Sim.Time, out _).OxygenPercent;
+        Check(airless == world.Spec.Airless && feltO2 == ownO2 && (!airless || feltO2 <= 0),
+            $"its air its own: {(airless ? "none, the suit sealed against space" : $"density {here.Sky.Density:F2}")}, the suit feeling its {feltO2:F1}% oxygen (the world's {ownO2:F1}%)");
         int creatures = surface.Wildlife?.Sim?.Creatures.Count ?? 0;
         bool barren = here.Flora?.Book?.Barren ?? true;
         Check(here.Flora != start.Flora && (!airless || barren && creatures == 0),
@@ -370,12 +372,29 @@ public partial class FoldTest : Node
         Check(own && key != homeKey, $"its flora and fauna from its own roll (T2.4), read apart from the start world's: {rolled}; {home}");
         OnlyHere(surface, $"on {name}");
         if (Shooting) Shot("fold-5-foreign-landed");
+        foreach (int x in HandsAbroad(name)) yield return x;
 
         // Back up, and back to the star.
         foreach (int x in Climb()) yield return x;
         if (!Check(_game.Orbit == orbit && Flight.Band >= 1f, $"up off {name} into its orbit, clear of the band")) yield break;
         foreach (int x in Warp(system.Star)) yield return x;
         Check(_game.Orbit.Home.Body == system.Star && Flight.YourSystem == away && away.Orbits.Contains(_game.Orbit), $"back round {star}'s star, in its own zone ({_game.Orbit.Name})");
+    }
+
+    /// <summary>Out of the seat onto a world at another star: the suit feels its air, a pistol and the tool work on a hull and the tool on its ground, a raider fires into its own shots; and back in.</summary>
+    IEnumerable<int> HandsAbroad(string name)
+    {
+        string on = $"on {name}, at another star";
+        GD.Print($"-- hands {on} --");
+        foreach (int x in _drive.Harness.StepOut(_ship, 9f)) yield return x;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        if (!Check(_game.Survivor.Seated == null && _game.Survivor.Zone == _game.Zone, $"{on}: out of the seat onto its ground")) yield break;
+        OffWorld.SuitReadsHere(_game, on);
+        foreach (int x in OffWorld.OnHull(_game, _drive, on)) yield return x;
+        foreach (int x in OffWorld.Gathers(_game, _drive, on)) yield return x;
+        foreach (int x in OffWorld.RaiderFires(_game, _drive, _rng, _game.Survivor.WorldFeet - _ship.Body.Position.ToGodot(), on)) yield return x;
+        foreach (int x in _pilot.Board(_ship)) yield return x;
+        Check(_game.Survivor.Seated == _ship, $"{on}: back in the ship's seat");
     }
 
     /// <summary>

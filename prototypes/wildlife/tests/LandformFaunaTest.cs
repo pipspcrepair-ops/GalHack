@@ -215,7 +215,7 @@ public partial class LandformFaunaTest : Node
         }
         var terrain = new Terrain((x, z) => map.Sample(map.Elevation, cx + x, cz + z), 160f);
         var nav = new NavGrid(terrain.HalfSize, 3f);
-        var sim = new WildSim(_data, terrain, nav);
+        var sim = new WildSim(_data, terrain, nav) { Arms = Arming.Bare };
         var spawner = new Spawner(sim, fauna, Array.Empty<Vector3>(), 9) { LandformAt = p => map.LandformsAt(cx + p.X, cz + p.Z) };
         spawner.Populate();
         int creatures = 0, away = 0;
