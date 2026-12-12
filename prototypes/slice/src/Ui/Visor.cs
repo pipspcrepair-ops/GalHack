@@ -518,7 +518,7 @@ public partial class Visor : CanvasLayer
     /// <summary>Under the crosshair with a weapon in hand: reloading, out of ammo, or the charge stage reached.</summary>
     string WeaponLabel()
     {
-        GalHack.Arms.Gun gun = Game.Arms?.InHand;
+        GalHack.Arms.Gun gun = Game.Local.Guns.InHand;
         if (gun == null) return "";
         if (gun.Reloading) return "RELOADING";
         if (gun.Loaded == 0) return gun.Reserve > 0 ? "RELOAD" : "NO AMMO";
@@ -565,7 +565,7 @@ public partial class Visor : CanvasLayer
                 return "HOVER BIKE";
             case HandKind.Weapon when Game.Zone.Data.Arms.OfItem(pack.HandItem) is GalHack.Arms.WeaponDef w:
                 // The gun's name and mode, then what's in it and what's left to load.
-                GalHack.Arms.Gun held = Game.Arms?.InHand?.Base == w ? Game.Arms.InHand : null;
+                GalHack.Arms.Gun held = Game.Local.Guns.InHand?.Base == w ? Game.Local.Guns.InHand : null;
                 string mode = held != null && held.Def.Mode.Length > 0 ? $" · {held.Def.Mode}" : "";
                 string ammo = items.TryGet((held?.Def ?? w).Ammo, out var ammoItem) ? ammoItem.ShortName : "";
                 string count = held == null ? "" : w.Ammo == w.Item ? $" · {pack[w.Item]} LEFT" : $" · {held.Loaded}/{held.Def.Magazine} · {held.Reserve} {ammo}";

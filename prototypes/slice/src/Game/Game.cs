@@ -112,7 +112,6 @@ public partial class Game : Node3D
     public Progress Progress => Local?.Progress;
     public SleeperTool Tool { get; private set; }
     public BuildTool Builder { get; private set; }
-    public ShotFx Shots { get; private set; }
     public Visor Visor { get; private set; }
 
     /// <summary>Hazards and attacks as symbols, over every menu.</summary>
@@ -392,18 +391,7 @@ public partial class Game : Node3D
     void OnPlanetBuilt()
     {
         GameData data = Zone.Data;
-        Shots = new ShotFx { Name = "Shots" };
-        Zone.AddChild(Shots);
-        Arms = new Slice.Arms.ArmsHost { Name = "Arms", Game = this };
-        Zone.AddChild(Arms);
-        var debris = new PlanetSurface.Fx.Debris
-        {
-            Name = "Debris", Collector = () => Local.Body.WorldEye() + Vector3.Down * 0.5f,
-            ColorOf = (material, at) => Zone.ChipColor(material, at),
-        };
-        Zone.AddChild(debris);
-        Zone.Dust = debris;
-        Bikes = new HoverBikes(Zone) { Puff = (at, colour, size) => debris.Puff(at, colour, size) };
+        Bikes = new HoverBikes(Zone) { Puff = (at, colour, size) => Zone.Dust.Puff(at, colour, size) };
         Bikes.Bumped += at => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.8f, -6f);
         Bikes.TornOff = bike => { foreach (Sleeper s in _sleepers) if (s.Body.OnBike == bike) s.Body.Dismount(); };
         Zone.AddChild(Bikes);
@@ -422,16 +410,15 @@ public partial class Game : Node3D
         Builder.Said += Say;
         Builder.Spilled += SetDown;
         SetUpDoors();
-        Tool = new SleeperTool(Zone, Local, Zone.Places, debris, Zone.Sfx, Shots, Arms, Builder);
+        Tool = new SleeperTool(Local, Builder);
         Tool.Said += Say;
         Tool.Overflowed += left => SetDown(left, Local.Body.WorldFeet);
-        Tool.CreatureHit += c => Arms.Confirm(Local, c.Dead);
-        Tool.CreatureStruck += OnCreatureStruck;
+        Tool.CreatureHit += c => Local.Body.Zone.Arms.Confirm(Local, c.Dead);
+        Tool.CreatureStruck += (c, at, dir) => OnCreatureStruck(Local.Body.Zone, c, at, dir); // (in the world the tool is used in)
         Tool.Salvaged += () => Local.Progress.Earn(2, "salvage");
         WireProgress();
 
         SetUpHusks();
-        SetUpBodies();
         SetUpAftermath();
         Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
@@ -475,8 +462,8 @@ public partial class Game : Node3D
 
     /// <summary>
     /// The game's own hooks on a world, behind one handle (ARCHITECTURE.md 5): its creatures' and weather's events on the sleeper,
-    /// the Husks' holds and what is offered at gunpoint. On the start world only: they move onto the sleeper's world with root-fix
-    /// task T2.5 (its places' are every world's: <see cref="Join"/>).
+    /// the Husks' holds and what is offered at gunpoint. On the start world only for now (its places' and its creatures' deaths are
+    /// every world's: <see cref="Join"/>).
     /// </summary>
     Attachment Attach(SurfaceZone world)
     {
@@ -492,8 +479,6 @@ public partial class Game : Node3D
         a.OnDetach(() => life.LetGo -= OnLetGo);
         world.Wildlife.Telegraphed += OnTelegraphed;
         a.OnDetach(() => life.Telegraphed -= OnTelegraphed);
-        world.Wildlife.Died += OnCreatureDied;
-        a.OnDetach(() => life.Died -= OnCreatureDied);
         world.Wildlife.Offered += OnOffered;
         a.OnDetach(() => life.Offered -= OnOffered);
         Action<SeizeEvent> turned = e => OnTurned(world, e);
@@ -523,8 +508,10 @@ public partial class Game : Node3D
     /// <summary>Small 3D icons of items, each rendered once.</summary>
     public Slice.Ui.ItemIcons Icons { get; private set; }
 
-    /// <summary>Hand weapons: the guns in your hands and every shot in flight, stuck or set down.</summary>
-    public Slice.Arms.ArmsHost Arms { get; private set; }
+    /// <summary>The view's: the arms of the world the local sleeper is in (its shots in flight, stuck or set down, and what they meet).</summary>
+    public Slice.Arms.ArmsHost Arms => Local.Body.Zone.Arms;
+    /// <summary>The view's: the flashes, tracers and impacts of the world the local sleeper is in.</summary>
+    public ShotFx Shots => Arms.Flashes;
 
     /// <summary>The hover bikes standing in the world.</summary>
     public HoverBikes Bikes { get; private set; }
@@ -683,8 +670,8 @@ public partial class Game : Node3D
         HandKind hand = Local.Pack.Hand;
         if (hand == HandKind.Weapon)
         {
-            if (c.WasPressed(Key.Q)) Arms.NextMode();   // fire mode or shell type
-            if (c.WasPressed(Key.R)) Arms.Reload();
+            if (c.WasPressed(Key.Q)) Local.Guns.NextMode();   // fire mode or shell type
+            if (c.WasPressed(Key.R)) Local.Guns.Reload();
         }
         if (hand == HandKind.Tool && c.WasPressed(Key.Q)) Tool.Mode = Tool.Mode == ToolMode.Gather ? ToolMode.Repair : ToolMode.Gather;
         bool plating = hand == HandKind.Plater;
@@ -849,7 +836,7 @@ public partial class Game : Node3D
         if (hands && MachineScreens.Use(Controls)) hands = false;
         bool primary = hands && Controls.Primary, pressed = hands && Controls.PrimaryPressed;
         if (hand == HandKind.Tool) ToolEquipped = true;
-        if (hands && Spaceflight.TakeHands(dt, hand, primary, pressed)) hands = false; // in space: salvage, claiming
+        if (hands && Spaceflight.TakeHands(hand, pressed)) hands = false; // in space: claiming
         bool plating = hand == HandKind.Plater;
         bool building = Builder.Projecting || hand is HandKind.Block or HandKind.Core or HandKind.Device or HandKind.Blueprint;
         if (hands && Builder.Projecting) Builder.Tick(dt, HandKind.Blueprint, Local.Pack.InHand, Local.Pack.Selected, primary, pressed, Controls.SecondaryPressed);
@@ -860,7 +847,7 @@ public partial class Game : Node3D
                 Tool.ShowBeam(pv.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(pv.Structure, Builder.TargetCell)));
         }
         else if (hands && hand == HandKind.Tool) { Tool.ItemId = Local.Pack.HandItem; Tool.Tick(dt, primary); }
-        else if (hands && hand == HandKind.Weapon) Arms.Hold(dt, Local.Pack.HandItem, primary, pressed);
+        else if (hands && hand == HandKind.Weapon) Local.Guns.Hold(dt, Local.Pack.HandItem, primary, pressed);
         else if (hands && building)
             Builder.Tick(dt, hand, Local.Pack.InHand, Local.Pack.Selected, primary, pressed, hands && Controls.SecondaryPressed);
         else if (hands && hand == HandKind.Consumable && pressed) Consume(Local.Pack.Selected);
@@ -868,7 +855,7 @@ public partial class Game : Node3D
         else if (hands && hand == HandKind.Scanner && pressed) Scan();
         TickPings();
         if (!hands || !(building || plating || hand == HandKind.Tool && Tool.OnStructure)) Builder.Hide();
-        if (!hands || hand != HandKind.Weapon) Arms.Idle(dt);
+        if (!hands || hand != HandKind.Weapon) Local.Guns.Idle(dt);
         FireBar(dt);
         TickMachines(dt);
         CheckDeaths();
@@ -907,32 +894,32 @@ public partial class Game : Node3D
     {
         float near = Local.Body.WorldFeet.DistanceTo(e.Position);
         if (near < e.Reach) Hands?.Shake(e.Strength * (1f - near / e.Reach));
-        if (e.Stomp) Zone.Dust?.Puff(e.Position, Zone.Grit(e.Position), 1.2f + 3f * e.Strength);
+        if (e.Stomp) Zone.Dust.Puff(e.Position, Zone.Grit(e.Position), 1.2f + 3f * e.Strength);
     }
 
     /// <summary>A weapon's hit on a creature: the same smack and blood as the tool's.</summary>
-    public void CreatureStruck(Creature c, Vector3 point, Vector3 dir) => OnCreatureStruck(c, point, dir);
+    public void CreatureStruck(SurfaceZone world, Creature c, Vector3 point, Vector3 dir) => OnCreatureStruck(world, c, point, dir);
 
     /// <summary>The fewest seconds between a struck thing's cries (a shot's pellets cry once).</summary>
     public const float CryEvery = 0.35f;
 
-    /// <summary>A hit lands on a creature: a wet smack where it landed, its cry, its blood, and a critter of a swarm gone with a pop.</summary>
-    void OnCreatureStruck(Creature c, Vector3 point, Vector3 dir)
+    /// <summary>A hit lands on a creature in its world: a wet smack where it landed, its cry, its blood, and a critter of a swarm gone with a pop.</summary>
+    void OnCreatureStruck(SurfaceZone world, Creature c, Vector3 point, Vector3 dir)
     {
         Species s = c.Species;
         bool swarm = s.Rig == RigKind.Swarm;
-        Zone.Wildlife.SimOf(c, out Vector3 origin);
+        world.Wildlife.SimOf(c, out Vector3 origin);
         c.Struck(point - origin, dir); // the struck part snaps away from where it landed
         float pitch = Math.Clamp(1.2f / MathF.Sqrt(MathF.Max(0.3f, s.Body.Size)), 0.6f, 1.6f);
-        Zone.Wildlife.Sound(origin, a => a.Play(swarm ? "pop" : "hit", c.Position + Vector3.Up * 0.5f, pitch, -2f));
+        world.Wildlife.Sound(origin, a => a.Play(swarm ? "pop" : "hit", c.Position + Vector3.Up * 0.5f, pitch, -2f));
         float now = Time.GetTicksMsec() / 1000f;
         if (now - c.CriedAt > CryEvery)
         {
             c.CriedAt = now;
-            Zone.Wildlife.Sound(origin, a => a.Cry(s, c.Position + Vector3.Up * s.BodyHeight * 0.8f));
+            world.Wildlife.Sound(origin, a => a.Cry(s, c.Position + Vector3.Up * s.BodyHeight * 0.8f));
         }
-        if (swarm) Zone.Blood.Pop(point, s.Blood, 8);
-        else Zone.Blood.Hit(point, dir, s.Blood, s.Body.Size);
+        if (swarm) world.Blood.Pop(point, s.Blood, 8);
+        else world.Blood.Hit(point, dir, s.Blood, s.Body.Size);
     }
 
     /// <summary>Lightning or flung debris lands in a world: the thunder, and every sleeper there in its reach and out of cover hurt by it.</summary>

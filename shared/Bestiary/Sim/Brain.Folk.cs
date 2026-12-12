@@ -633,7 +633,7 @@ public static partial class Brain
             return;
         }
         c.LookAt = foe.Position + Vector3.Up * 1.4f;
-        float reach = f != null && Weapons.Ranged(f.Prop) ? Arming.ShootReach(c, foe) : 0f;
+        float reach = f != null && Weapons.Ranged(f.Prop) ? Attacks.ShootReach(w, c, foe) : 0f;
         if (reach > 0f)
         {
             c.WantAim = 1f;
@@ -641,7 +641,7 @@ public static partial class Brain
             if (!c.Attacking && c.Phase == AttackPhase.None && c.HasGoal) c.WantCrouch = 0.5f; // low at its cover between shots
         }
         // Someone in its line (one of its own, a bystander): a step or two to the side for a clear one, never a shot through them.
-        else if (f != null && Weapons.Ranged(f.Prop) && Arming.Masked?.Invoke(c, foe) == true && ClearLine(w, c, foe)) return;
+        else if (f != null && Weapons.Ranged(f.Prop) && w.Arms.Masked(c, foe) && ClearLine(w, c, foe)) return;
         else if (b.Leaning != Leaning.Hostile && foe == b.Outsider && d > PushIn + 1f)
         {
             c.SetState(CState.Guard);

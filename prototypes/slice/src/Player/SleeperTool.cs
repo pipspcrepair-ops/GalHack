@@ -42,10 +42,8 @@ public enum ToolMode { Gather, Repair }
 /// </summary>
 public sealed class SleeperTool
 {
-    readonly SurfaceZone _zone;
-
-    /// <summary>The world it acts on (tests' world probe reads it).</summary>
-    public SurfaceZone Zone => _zone;
+    /// <summary>The world it acts on: the one its sleeper is in, read on every use, so it goes with them across a jump (tests' world probe reads it).</summary>
+    public SurfaceZone Zone => _user.Body.Zone;
     /// <summary>The sleeper using it: its blasts and blows are theirs (T2.5 gives every sleeper their own tools).</summary>
     readonly Sleeper _user;
     Survivor _survivor => _user.Body;
@@ -56,15 +54,15 @@ public sealed class SleeperTool
 
     public ToolMode Mode = ToolMode.Gather;
 
-    // What it works with, all passed in when it is made (a tool without one is refused, never a quiet half of a tool).
-    /// <summary>The planet's standing places: the tool salvages their blocks and dressing and breaks their hidden walls.</summary>
-    public readonly PoiPlaces Places;
-    public readonly Debris Debris;
-    public readonly Sfx Sfx;
-    public readonly ShotFx Fx;
-    /// <summary>The shot pipeline: its hit test, its sound pool and the hit confirmation.</summary>
-    public readonly Slice.Arms.ArmsHost Arms;
-    /// <summary>The build tool: blocks that come away whole go through its take-down, destroyed ones come back through its restore.</summary>
+    // What it works with: its world's own systems, read through its world each time.
+    /// <summary>The world's standing places: the tool salvages their blocks and dressing and breaks their hidden walls.</summary>
+    public PoiPlaces Places => Zone.Places;
+    Debris Debris => Zone.Dust;
+    Sfx Sfx => Zone.Sfx;
+    ShotFx Fx => Zone.Arms.Flashes;
+    /// <summary>The world's shot pipeline: its hit test, its sound pool and the hit confirmation.</summary>
+    public Slice.Arms.ArmsHost Arms => Zone.Arms;
+    /// <summary>The build tool: blocks that come away whole go through its take-down, destroyed ones come back through its restore (passed in when it is made).</summary>
     public readonly Slice.Construction.BuildTool Builder;
 
     /// <summary>Every bolt the tool throws, on the tick it is drawn: a sharper jolt on top of the tool's shake (a gathering pulse's lighter, by this share of a blast's).</summary>
@@ -150,20 +148,14 @@ public sealed class SleeperTool
     float _cooldown;
     double _thunderAt = -10;
 
-    public SleeperTool(SurfaceZone zone, Sleeper user,
-        PoiPlaces places, Debris debris, Sfx sfx, ShotFx fx, Slice.Arms.ArmsHost arms, Slice.Construction.BuildTool builder)
+    public SleeperTool(Sleeper user, Slice.Construction.BuildTool builder)
     {
         static T Given<T>(T it, string name) where T : class => it ?? throw new ArgumentNullException(name, $"a sleeper tool is made with its {name}");
-        _zone = Given(zone, nameof(zone));
         _user = Given(user, nameof(user));
-        Places = Given(places, nameof(places));
-        Debris = Given(debris, nameof(debris));
-        Sfx = Given(sfx, nameof(sfx));
-        Fx = Given(fx, nameof(fx));
-        Arms = Given(arms, nameof(arms));
         Builder = Given(builder, nameof(builder));
-        _rules = zone.Data.Rules.Tool;
-        _yields = zone.Data.Rules.Materials;
+        SliceRules rules = user.Body.Zone.Data.Rules; // (the game's rules: the same in every world)
+        _rules = rules.Tool;
+        _yields = rules.Materials;
     }
 
     SliceRules.LightningRules Bolt => _rules.Lightning;
@@ -189,7 +181,7 @@ public sealed class SleeperTool
 
     (float, float)? HealthOn(float range)
     {
-        if (!_zone.Look(_survivor, range, Mask.Work, out LookHit look)) return PlantOn();
+        if (!Zone.Look(_survivor, range, Mask.Work, out LookHit look)) return PlantOn();
         if (look.Vessel is Slice.Vessels.Vessel v)
             return v.Structure.TryGetBlock(look.Cell, out _, out GalHack.Structures.Block b) ? (b.Hp, v.Structure.StatsOf(b).MaxHp) : null;
         if (Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return Places.Health(h);
@@ -198,13 +190,13 @@ public sealed class SleeperTool
 
     /// <summary>The plant the gather blast would wear (<see cref="CutPlant"/>'s), as its hit points.</summary>
     (float, float)? PlantOn() =>
-        Mode == ToolMode.Gather && PlantAimed(out TerrainStreamer.PlantSighting s) && !_zone.Planet.Felled.Contains(s.Id) ? _zone.PlantHealth(s) : null;
+        Mode == ToolMode.Gather && PlantAimed(out TerrainStreamer.PlantSighting s) && !Zone.Planet.Felled.Contains(s.Id) ? Zone.PlantHealth(s) : null;
 
     /// <summary>The plant the look meets within the cut's reach (a plant reaches half a metre past it).</summary>
     bool PlantAimed(out TerrainStreamer.PlantSighting plant)
     {
         plant = default;
-        if (!_zone.Look(_survivor, _rules.CutReach + 0.5f, Mask.Plants, out LookHit look) || look.Thing is not TerrainStreamer.PlantSighting s) return false;
+        if (!Zone.Look(_survivor, _rules.CutReach + 0.5f, Mask.Plants, out LookHit look) || look.Thing is not TerrainStreamer.PlantSighting s) return false;
         plant = s;
         return true;
     }
@@ -214,14 +206,15 @@ public sealed class SleeperTool
     void Aim()
     {
         Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
-        GalHack.Terrain.Ground terrain = _zone.Planet.Terrain;
-        HasTarget = terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out GroundHit met);
+        GalHack.Terrain.Ground terrain = Zone.HasGround ? Zone.Planet.Terrain : null; // (space has no ground to dig)
+        GroundHit met = default;
+        HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out met);
         Int3 cell = met.Cell;
         float ground = met.Distance;
         // The nearest thing the beam meets: a structure's block (the one you are in, from inside) or a device nearer than the
         // ground blocks the dig; a place's block or piece, a wreck or an ore rock is worked instead.
-        bool seen = _zone.Look(_survivor, _rules.Reach, Mask.Work, out LookHit p);
-        OnBlock = seen && (p.OnBlock || _zone.Devices.Exists(d => d.Collider == p.Collider)) && (!HasTarget || p.Distance < ground);
+        bool seen = Zone.Look(_survivor, _rules.Reach, Mask.Work, out LookHit p);
+        OnBlock = seen && (p.OnBlock || Zone.Devices.Exists(d => d.Collider == p.Collider)) && (!HasTarget || p.Distance < ground);
         TargetLabel = "";
         _placeHit = null;
         _wreck = null;
@@ -231,7 +224,7 @@ public sealed class SleeperTool
             _placePoint = p.Point;
             if (Places.Resolve(p.Collider, p.Point, p.Normal, out PoiPlaces.Hit h, p.Shape)) _placeHit = h;
             else _wreck = Places.SalvageOf(p.Collider);
-            if (!OnPlace && p.Collider is Node solid && _zone.Infra.IsAncestorOf(solid)) _tell = TellAt(p.Point); // the rock itself: a trunk or the ground over a deposit is no tell
+            if (!OnPlace && Zone.HasGround && p.Collider is Node solid && Zone.Infra.IsAncestorOf(solid)) _tell = TellAt(p.Point); // the rock itself: a trunk or the ground over a deposit is no tell
             if (OnPlace)
             {
                 TargetLabel = _placeHit is PoiPlaces.Hit ph ? Places.Label(ph) : _wreck.Name.ToUpperInvariant();
@@ -247,13 +240,13 @@ public sealed class SleeperTool
         TargetVerdict = terrain.Check(cell, EditKind.Tool);
         CellMaterial m = terrain.Material(cell);
         // Only ore is named by the crosshair: something you can take (plain ground says nothing).
-        TargetLabel = m == CellMaterial.Ore && TargetVerdict != Verdict.Bedrock ? (OreOf(_zone.Planet.Source.OreKindAt(cell))?.Name ?? "Ore").ToUpperInvariant() : "";
+        TargetLabel = m == CellMaterial.Ore && TargetVerdict != Verdict.Bedrock ? (OreOf(Zone.Planet.Source.OreKindAt(cell))?.Name ?? "Ore").ToUpperInvariant() : "";
     }
 
     // ---- Gather --------------------------------------------------------------------------------
 
     /// <summary>The raw item a deposit kind gives (shared/Items' deposit field).</summary>
-    public ItemDef OreOf(DepositKind kind) => SliceItems.OreFor(_zone.Data.Items, kind.ToString());
+    public ItemDef OreOf(DepositKind kind) => SliceItems.OreFor(Zone.Data.Items, kind.ToString());
 
     /// <summary>The hand tool in hand (the item id), which sets how fast and how wide it gathers; Game sets it each tick.</summary>
     public string ItemId = "sleeper-tool";
@@ -303,7 +296,7 @@ public sealed class SleeperTool
     {
         if (!HasTarget) return null;
         _cooldown = _rules.DigInterval;
-        GalHack.Terrain.Ground terrain = _zone.Planet.Terrain;
+        GalHack.Terrain.Ground terrain = Zone.Planet.Terrain;
         Vector3 at = new(Target.X + 0.5f, Target.Y + 0.5f, Target.Z + 0.5f);
         Verdict verdict = terrain.Check(Target, EditKind.Tool);
         if (verdict != Verdict.Removable)
@@ -332,14 +325,14 @@ public sealed class SleeperTool
             float dealt = MathF.Min(power * weight, durability - hurt);
             if (dealt <= 0f) dealt = 0f;
             double share = dealt / durability;
-            if (m == CellMaterial.Ore && OreOf(_zone.Planet.Source.OreKindAt(cell)) is ItemDef item) Earn(item.Id, _yields.OrePerCell * share, got);
+            if (m == CellMaterial.Ore && OreOf(Zone.Planet.Source.OreKindAt(cell)) is ItemDef item) Earn(item.Id, _yields.OrePerCell * share, got);
             else if (m is CellMaterial.Rock or CellMaterial.DeepRock && _yields.StonePerRockCell > 0) Earn("stone", _yields.StonePerRockCell * share, got);
             hurt += power * weight;
             if (hurt >= durability) { finished.Add(cell); _cellHurt.Remove(cell); }
             else _cellHurt[cell] = (hurt, _clock);
         }
         PruneHurt();
-        PlanetEdit edit = finished.Count > 0 ? _zone.Edits.DigCells(finished) : new PlanetEdit(EditKind.Tool);
+        PlanetEdit edit = finished.Count > 0 ? Zone.Edits.DigCells(finished) : new PlanetEdit(EditKind.Tool);
         int ore = 0;
         foreach (RemovedCell r in edit.Removed) if (r.Material == CellMaterial.Ore) ore++;
         if (edit.Removed.Count > 0)
@@ -353,7 +346,7 @@ public sealed class SleeperTool
         else
         {
             // Still chipping: a puff of grit and a low scrape.
-            Debris.Puff(at, _zone.Grit(at), 0.35f);
+            Debris.Puff(at, Zone.Grit(at), 0.35f);
             Sfx.Play(Sfx.Sound.Dig, at, 0.8f, -9f);
         }
         return edit;
@@ -369,7 +362,7 @@ public sealed class SleeperTool
     /// <summary>The deposit whose tell rock stands at a point (its outcrop or scree, within the ore body's radius), if it still has rock to break.</summary>
     Deposit? TellAt(Vector3 point)
     {
-        var world = _zone.Planet;
+        var world = Zone.Planet;
         double px = Mathx.WrapX(point.X, world.Width), pz = Mathx.Wrap(point.Z, world.Height);
         foreach (Deposit d in world.Map.Deposits.InRect(px - 8, pz - 8, px + 8, pz + 8))
         {
@@ -393,14 +386,14 @@ public sealed class SleeperTool
         _tellsWorked[(d.X, d.Y)] = worked + pulses;
         Vector3 at = _placePoint;
         Sfx.Play(Sfx.Sound.Clank, at, 1.1f, -8f);
-        Debris.Puff(at, _zone.Grit(at), 0.5f);
+        Debris.Puff(at, Zone.Grit(at), 0.5f);
         if (OreOf(d.Kind) is ItemDef item)
         {
             Give(item.Id, TellOrePerPulse * pulses);
             TellOre += TellOrePerPulse * pulses;
         }
         // Worked through: the rock and its collider go, and the tool digs on into the ground under it.
-        if (_tellsWorked[(d.X, d.Y)] >= TellPulses) _zone.Infra.BreakTell(d);
+        if (_tellsWorked[(d.X, d.Y)] >= TellPulses) Zone.Infra.BreakTell(d);
     }
 
     /// <summary>One pulse on a place's block or piece, or a wreck: it comes away once worked through, its materials into the pack.</summary>
@@ -428,7 +421,7 @@ public sealed class SleeperTool
     }
 
     /// <summary>What felled trees leave (the zone's).</summary>
-    public TreeFx Trees => _zone.Trees;
+    public TreeFx Trees => Zone.Trees;
 
     /// <summary>Trees that have fallen to the tool (tests).</summary>
     public int TreesFelled { get; private set; }
@@ -442,16 +435,16 @@ public sealed class SleeperTool
     public bool CutPlant(out Vector3 struck)
     {
         struck = default;
-        if (!PlantAimed(out TerrainStreamer.PlantSighting sighting) || _zone.Planet.Felled.Contains(sighting.Id))
+        if (!PlantAimed(out TerrainStreamer.PlantSighting sighting) || Zone.Planet.Felled.Contains(sighting.Id))
             return false;
         Vector3 plant = sighting.Root;
         float scale = sighting.Scale, size = Math.Clamp(scale, 0.5f, 3f);
         Flora kind = sighting.Kind;
-        GalHack.Plants.Plant species = _zone.SpeciesOf(sighting.Plant);
+        GalHack.Plants.Plant species = Zone.SpeciesOf(sighting.Plant);
         bool tree = TreeFx.IsTree(kind), boulder = SurfaceZone.IsBoulder(kind);
         _suit.Worked();
-        double share = _zone.WearPlant(sighting, BlastWear, plant - _survivor.WorldEye());
-        SliceRules.PlantRules rules = _zone.Data.Rules.Plants;
+        double share = Zone.WearPlant(sighting, BlastWear, plant - _survivor.WorldEye());
+        SliceRules.PlantRules rules = Zone.Data.Rules.Plants;
         var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
         if (boulder) Earn("stone", rules.BoulderStone * size * share, got);
         else
@@ -461,10 +454,10 @@ public sealed class SleeperTool
         }
         Vector3 crown = plant + Vector3.Up * (tree ? Math.Min(6f, species == null ? 2.2f * size + 1f : species.Height * scale * 0.5f) : 0.6f * size);
         struck = boulder ? plant + Vector3.Up * 0.4f : plant.Lerp(crown, 0.5f);
-        if (boulder) Debris.Puff(plant + Vector3.Up * 0.4f, _zone.Grit(plant), 0.7f);
+        if (boulder) Debris.Puff(plant + Vector3.Up * 0.4f, Zone.Grit(plant), 0.7f);
         else Trees.Leaves(crown, TreeFx.LeafOf(kind, species), tree ? 14 : 8, tree ? 1.2f : 0.4f);
         Sfx.Play(Sfx.Sound.Dig, plant, tree ? 0.8f : 1.4f, -9f);
-        if (_zone.Planet.Felled.Contains(sighting.Id))
+        if (Zone.Planet.Felled.Contains(sighting.Id))
         {
             PlantsCut++;
             PlantCut?.Invoke();
@@ -513,7 +506,7 @@ public sealed class SleeperTool
         if (Seizer?.Invoke() is { Dead: false } husk)
         {
             // A Husk's face against yours can't be missed: straight into it, at the head. Enough and it lets go.
-            Vector3 face = _zone.Wildlife.WorldOf(husk) + Vector3.Up * husk.Species.Figure.Height * 0.88f;
+            Vector3 face = Zone.Wildlife.WorldOf(husk) + Vector3.Up * husk.Species.Figure.Height * 0.88f;
             Hurt(husk, damage * 1.5f);
             SeizerHit?.Invoke(husk);
             CreatureHit?.Invoke(husk);
@@ -535,7 +528,7 @@ public sealed class SleeperTool
                 return;
             case HitKind.Creature:
                 var c = (Creature)hit.Thing;
-                Hurt(c, damage * _zone.Wildlife.HitScale(c, at));
+                Hurt(c, damage * Zone.Wildlife.HitScale(c, at));
                 CreatureHit?.Invoke(c);
                 CreatureStruck?.Invoke(c, at, dir);
                 Fx.Impact(at, -dir, ImpactKind.Creature, lit: false);
@@ -583,7 +576,7 @@ public sealed class SleeperTool
             // A door or a piece of dressing: worn at the blast's rate, giving up its bill's share as it goes.
             var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
             foreach (var (id, n) in Places.Wear(dressed, BlastWear))
-                if (_zone.Data.Items.Has(id)) Earn(id, n * Bolt.ExtractShare, got);
+                if (Zone.Data.Items.Has(id)) Earn(id, n * Bolt.ExtractShare, got);
             Sfx.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
             Strike(_placePoint, Vector3.One * 0.35f, 4, attack: true);
         }
@@ -654,15 +647,15 @@ public sealed class SleeperTool
         float from = 0f;
         for (int k = 0; k < 4 && owner == null && from < reach; k++)
         {
-            if (!_zone.Look(eye + dir * from, dir, reach - from, Mask.Bodies, out LookHit b)) break;
+            if (!Zone.Look(eye + dir * from, dir, reach - from, Mask.Bodies, out LookHit b)) break;
             if (b.Thing is Creature { Dead: true } c && c.Species.Id != CharacterModel.Sleeper.Id || b.Thing is Town.Person { Dead: true }) owner = b.Thing;
             else from += b.Distance + 0.5f;
         }
         if (owner == null) return false;
         Town.Person person = owner as Town.Person;
         Creature body = owner as Creature;
-        Vector3 at = person != null ? person.Town.World(person.Pos) : _zone.Wildlife.WorldOf(body);
-        if (_zone.Loot.All.FirstOrDefault(l => l.Kind == LootKind.Corpse && l.Owner == owner) is Lootable loot)
+        Vector3 at = person != null ? person.Town.World(person.Pos) : Zone.Wildlife.WorldOf(body);
+        if (Zone.Loot.All.FirstOrDefault(l => l.Kind == LootKind.Corpse && l.Owner == owner) is Lootable loot)
         {
             var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
             foreach (var (id, n) in loot.Storage.Contents)
@@ -680,7 +673,7 @@ public sealed class SleeperTool
     void Hurt(Creature c, float amount)
     {
         float was = c.Health;
-        _zone.Wildlife.Damage(c, amount, _user);
+        Zone.Wildlife.Damage(c, amount, _user);
         if (c.Health < was) Bio();
     }
 
@@ -688,7 +681,7 @@ public sealed class SleeperTool
     void Bio()
     {
         Give(Biomass, 1);
-        Said?.Invoke($"+1 {_zone.Data.Items.Item(Biomass).Name}", Tones.Good);
+        Said?.Invoke($"+1 {Zone.Data.Items.Item(Biomass).Name}", Tones.Good);
     }
 
     public const string Biomass = "biomass";
@@ -738,7 +731,7 @@ public sealed class SleeperTool
         {
             v.Hits.Shot(cell, at.ToNumerics(), normal.ToNumerics(), amount, GalHack.Structures.DamageType.Energy, wear: true);
             if (max > 0f && dealt > 0f)
-                foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.BillOf(_zone.Data.Items, s, b))
+                foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, s, b))
                     Earn(id, n * Bolt.ExtractShare * dealt / max, got);
         }
         Extracted++;
@@ -769,7 +762,7 @@ public sealed class SleeperTool
         }
         if (!attack) return; // (gathering works the suit itself)
         _suit.Worked();
-        _zone.Wildlife.Noise(_survivor.WorldEye(), ShotHeard);
+        Zone.Wildlife.Noise(_survivor.WorldEye(), ShotHeard);
     }
 
     // ---- Repair: the green cone ------------------------------------------------------------------
@@ -791,15 +784,15 @@ public sealed class SleeperTool
             Arms.Sounds.Play(CombatSound.Mend, Muzzle(), 0.95f + 0.1f * (float)Random.Shared.NextDouble(), -10f);
         }
         Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
-        if (_zone.Look(_survivor, r.Range, Mask.Work, out LookHit look) && look.OnBlock
+        if (Zone.Look(_survivor, r.Range, Mask.Work, out LookHit look) && look.OnBlock
             && look.Vessel.Structure.TryGetBlock(look.Cell, out SInt3 anchor, out GalHack.Structures.Block b) && b.Hp < look.Vessel.Structure.StatsOf(b).MaxHp - 0.01f)
         {
             Slice.Vessels.Vessel v = look.Vessel;
             float max = v.Structure.StatsOf(b).MaxHp, gain = MathF.Min(r.Rate * dt, max - b.Hp);
             if (!Pay(v, anchor, b, gain / max))
             {
-                LastMend = $"short of {_zone.Data.Items.Describe(BillOf(v, b), 3)} for {anchor}";
-                if (pulse) Said?.Invoke($"REPAIR · {_zone.Data.Items.Describe(BillOf(v, b), 3)} NEEDED", Tones.Caution);
+                LastMend = $"short of {Zone.Data.Items.Describe(BillOf(v, b), 3)} for {anchor}";
+                if (pulse) Said?.Invoke($"REPAIR · {Zone.Data.Items.Describe(BillOf(v, b), 3)} NEEDED", Tones.Caution);
                 return;
             }
             v.Hits.Heal(anchor, b.Hp + gain);
@@ -815,7 +808,7 @@ public sealed class SleeperTool
         foreach (var (v, cell, fallen) in FallenInCone(eye, dir, r.Range, cos))
         {
             if (v.Structure.Has(cell)) { v.Hits.Fallen.Remove(cell); continue; }
-            if (!Pay(v, cell, fallen, r.RestoreShare, commit: false)) { why = $"REPAIR · {_zone.Data.Items.Describe(BillOf(v, fallen), 3)} NEEDED"; continue; }
+            if (!Pay(v, cell, fallen, r.RestoreShare, commit: false)) { why = $"REPAIR · {Zone.Data.Items.Describe(BillOf(v, fallen), 3)} NEEDED"; continue; }
             why = Builder.Restore(v, cell, fallen, v.Structure.StatsOf(fallen).MaxHp * r.RestoreShare);
             if (why != null) continue;
             Pay(v, cell, fallen, r.RestoreShare);
@@ -830,7 +823,7 @@ public sealed class SleeperTool
     public Bill BillOf(Slice.Vessels.Vessel v, GalHack.Structures.Block b)
     {
         GalHack.Structures.BlockType t = v.Structure.TypeOf(b);
-        return t.IsPlated ? Bill.Of((t.Plate, v.Structure.Catalogue.PlatesOf(b))) : GalHack.Items.Bridge.BuildingBridge.BillOf(_zone.Data.Items, v.Structure, b);
+        return t.IsPlated ? Bill.Of((t.Plate, v.Structure.Catalogue.PlatesOf(b))) : GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, v.Structure, b);
     }
 
     /// <summary>What the block being mended owes so far, item by item (below zero: paid ahead, an item's worth not yet used).</summary>
@@ -845,7 +838,7 @@ public sealed class SleeperTool
     /// </summary>
     bool Pay(Slice.Vessels.Vessel v, SInt3 cell, GalHack.Structures.Block b, float share, bool commit = true)
     {
-        if (_zone.Settings.Rules.Creative) return true;
+        if (Zone.Settings.Rules.Creative) return true;
         if (_owedFor != (v, cell)) { _owed.Clear(); _owedFor = (v, cell); }
         var due = new Bill();
         var next = new Dictionary<string, double>(_owed, StringComparer.Ordinal);
@@ -869,7 +862,7 @@ public sealed class SleeperTool
     List<(Slice.Vessels.Vessel, SInt3, GalHack.Structures.Block)> FallenInCone(Vector3 eye, Vector3 dir, float range, float cos)
     {
         var found = new List<(float, Slice.Vessels.Vessel, SInt3, GalHack.Structures.Block)>();
-        foreach (Slice.Vessels.Vessel v in _zone.Vessels)
+        foreach (Slice.Vessels.Vessel v in Zone.Vessels)
             foreach (var (cell, b) in v.Hits.Fallen)
             {
                 Vector3 to = v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.BlockCenter(v.Structure, cell, b)) - eye;

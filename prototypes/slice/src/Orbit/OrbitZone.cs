@@ -171,11 +171,10 @@ public partial class OrbitZone : SurfaceZone
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
         Weather.SetWorld();
+        MakeArms();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
         Wildlife.SetSpace();
-        Blood = new BloodFx { Name = "Blood" };
-        AddChild(Blood);
         Loot = new Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
         MakePlaces(); // its places stack, holding nothing: no ground

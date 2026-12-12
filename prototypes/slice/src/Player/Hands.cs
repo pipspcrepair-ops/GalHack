@@ -193,7 +193,7 @@ public partial class Hands : Node3D
             foreach (ShaderMaterial lens in _shown.Lenses) lens.SetShaderParameter("tint", tint);
         }
         // A gun in hand: its charge rings light by stage and a reload dips it out of line.
-        if (hand == HandKind.Weapon) Slice.Arms.GunModel.Animate(_shown.Root, g.Arms?.InHand, dt);
+        if (hand == HandKind.Weapon) Slice.Arms.GunModel.Animate(_shown.Root, g.Local.Guns.InHand, dt);
         float speed = g.Survivor.Body.OnFloor ? new Vector2(g.Survivor.Body.Velocity.X, g.Survivor.Body.Velocity.Z).Length() : 0f;
         _bob += dt * speed * 1.6f;
         float sway = MathF.Min(speed, 6f) / 6f;

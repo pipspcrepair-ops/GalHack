@@ -348,13 +348,13 @@ public partial class Game
     // ---- Creatures' bodies ---------------------------------------------------------------------
 
     /// <summary>
-    /// A creature died: its body holds its drops (wildlife's drop table: meat by size, hide, and a rare part
+    /// A creature died in a world: its body holds its drops (wildlife's drop table: meat by size, hide, and a rare part
     /// by chance; a person's weapon, ammo and goods) and is searched as a body (owner). Blown apart or
     /// burned away, a person's bag drops from them, and what an animal had is in a bag where it was. A
     /// sleeper's kill is worth experience to that sleeper (<see cref="Credit"/>). The sleeper's own body is
     /// none of this: its things are in its bag already.
     /// </summary>
-    void OnCreatureDied(Creature c, ITarget killer)
+    void OnCreatureDied(SurfaceZone world, Creature c, ITarget killer)
     {
         Species s = c.Species;
         Sleeper by = SleeperTarget.Of(killer);
@@ -363,24 +363,24 @@ public partial class Game
         if (s.Rig == RigKind.Swarm)
         {
             // A swarm doesn't lie down and leave a body: the last of it goes in a burst.
-            Zone.Wildlife.SimOf(c, out Vector3 origin);
-            Zone.Blood.Pop(c.Position + origin + Vector3.Up * c.Altitude, s.Blood, 40);
-            Zone.Wildlife.Sound(origin, a => a.Play("pop", c.Position + Vector3.Up, 0.7f, 2f));
+            world.Wildlife.SimOf(c, out Vector3 origin);
+            world.Blood.Pop(c.Position + origin + Vector3.Up * c.Altitude, s.Blood, 40);
+            world.Wildlife.Sound(origin, a => a.Play("pop", c.Position + Vector3.Up, 0.7f, 2f));
             c.Removed = true;
             Credit(by, s);
             return;
         }
         Bill drops = BodyDrops(s, Wildlife.Rng.For(s.Seed, "drop", c.Id));
-        Arms?.People?.Drops(c, drops); // the weapon it carried, and the ammo it had left for it
+        world.Arms.People.Drops(c, drops); // the weapon it carried, and the ammo it had left for it
         if (_given.Remove(c, out Bill given)) drops = Less(drops, given); // (what it tossed you is on the ground already)
-        if (!EndCreature(c, out Vector3 left)) Corpse(s, drops, Zone.Wildlife.WorldOf(c), c, () => c.Removed);
-        else if (BagCarrier(s)) DropBag(s, drops, left, c.HitDir, c);
-        else Zone.Loot.Leftovers(drops, left, SackColour(s), Claim.None, c);
+        if (!EndCreature(world, c, out Vector3 left)) Corpse(world, s, drops, world.Wildlife.WorldOf(c), c, () => c.Removed);
+        else if (BagCarrier(s)) DropBag(world, s, drops, left, c.HitDir, c);
+        else world.Loot.Leftovers(drops, left, SackColour(s), Claim.None, c);
         if (by == null) return;
         Credit(by, s);
         // One of a band out on a town's ground that never came for them: its people hear of it.
         if (s.Behaviour == Behaviour.Folk && c.Herd?.Party?.Temper.Stance is { } rolled && rolled != Stance.Hostile)
-            Zone.Places.TownHolding(Zone.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill, by.Body.WorldFeet);
+            world.Places.TownHolding(world.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill, by.Body.WorldFeet);
     }
 
     /// <summary>A kill is worth its experience to the sleeper who made it (none: nobody's); the Stats tab counts the local sleeper's.</summary>
@@ -409,12 +409,12 @@ public partial class Game
     }
 
     /// <summary>A person blown apart or burned away: their bag drops from their hip as they go, onto the ground where they were, on the side they didn't fall to.</summary>
-    void DropBag(Species s, Bill drops, Vector3 feet, Vector3 fell, object owner)
+    void DropBag(SurfaceZone world, Species s, Bill drops, Vector3 feet, Vector3 fell, object owner)
     {
         if (drops.IsEmpty) return;
         Vector3 back = new(-fell.X, 0f, -fell.Z);
         back = back.LengthSquared() > 1e-4f ? back.Normalized() : Vector3.Back;
-        Zone.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", BagColour(s.Figure), Claim.None, owner);
+        world.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", BagColour(s.Figure), Claim.None, owner);
     }
 
     /// <summary>

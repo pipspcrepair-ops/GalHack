@@ -87,12 +87,6 @@
     "orbit": [ 2600, 5400 ],
     // Sites keep within this latitude of the globe's equator, degrees.
     "maxLatitude": 55,
-    // What the Sleeper tool's gather mode gets back from a wreck's block (design: about 33 %),
-    // and how long it takes to cut one free, seconds per tonne (a light block a second or two).
-    "salvageReturn": 0.33,
-    "salvageSecondsPerTonne": 0.6,
-    "salvageMinSeconds": 1.2,
-    "salvageReach": 4.0,
     // A wreck's hold, by its salvage grade: item, least, most (each container block holds one roll); and once in a hold, the table of
     // each drive it had (orbit.txt's and families.txt's warp_drive and fold_drive tags): no grade's table holds a drive's materials (#746).
     "loot": {

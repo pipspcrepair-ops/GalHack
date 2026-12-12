@@ -85,7 +85,6 @@ public partial class Spaceflight : Node
 
 
     float _surfaceFar = 12000f;
-    Func<Pos, double, Exposure> _surfaceAir;
 
     public override void _Ready()
     {
@@ -373,7 +372,7 @@ public partial class Spaceflight : Node
     /// a pod on another world (<see cref="WakeIn"/>). The world gone to is drawn, and the points settled once the sleeper is in it (it
     /// runs, and the one left parks as it was unless a point stays on it); the seam
     /// follows (a surface left keeps its look, the body below is the one entered, an orbit entered is the one flown in); the suit
-    /// breathes the world it is in. <paramref name="move"/> puts what goes into the world entered. Returns its steps' times, ms.
+    /// breathes the world it is in (its own: <see cref="Suit.Zone"/>). <paramref name="move"/> puts what goes into the world entered. Returns its steps' times, ms.
     /// </summary>
     string Enter(SurfaceZone from, SurfaceZone to, Action move)
     {
@@ -383,7 +382,6 @@ public partial class Spaceflight : Node
         if (up)
         {
             _surfaceFar = g.Camera.Far;
-            if (from == g.Surface) _surfaceAir ??= g.Local.Suit.Sim.Environment;
             HoldSurfaceBehind();
         }
         if (down && to != Below) Toward(to); // straight from one body's ground or space onto another's (waking again)
@@ -396,7 +394,6 @@ public partial class Spaceflight : Node
         Worlds.Settle(); // the world entered runs and the one left parks, as it was (the surface's sky still on screen: the seam lends it), unless a point stays on it
         string settled = Ms(watch);
         if (!up) from.Visible = false;
-        Breathe(g.Local.Suit, to);
         return $"laid out {laid}, moved {moved}, settled {settled}, left {Ms(watch)}";
     }
 
@@ -408,26 +405,6 @@ public partial class Spaceflight : Node
         if (o != Orbit) InOrbitOf(o);
         _here = o.Bodies.Find(c => c.Surface == to);
         _sky = null;
-    }
-
-    /// <summary>A suit breathes the world it is in: nothing in space or on an airless world, else that world's air.</summary>
-    void Breathe(Suit suit, SurfaceZone world)
-    {
-        if (world is OrbitZone)
-        {
-            suit.Sim.Environment = Vacuum;
-            suit.Beyond = Space;
-        }
-        else if (world == Game.Surface)
-        {
-            if (_surfaceAir != null) suit.Sim.Environment = _surfaceAir;
-            suit.Beyond = null;
-        }
-        else
-        {
-            suit.Sim.Environment = Vacuum;
-            suit.Beyond = world.Planet.Sky.Density < SurfaceWeather.NoAir ? Space : null;
-        }
     }
 
     /// <summary>
@@ -541,13 +518,6 @@ public partial class Spaceflight : Node
     }
 
     // ---- The suit in space ---------------------------------------------------------------------
-
-    /// <summary>
-    /// Space as the suit feels it: the air of the room it is in, its structure's (following its life
-    /// support, as on the surface), with <see cref="Space"/> outside. A chair in an open hull is still
-    /// in vacuum.
-    /// </summary>
-    Exposure Vacuum(Pos p, double time) => Game.Local.Suit.Exposure(p, time);
 
     /// <summary>Space itself: no air (the helmet seals, the suit's oxygen runs down), a sealed suit's slow chill, background radiation.</summary>
     public Exposure Space(Pos p, double time) => Rules.Space.Vacuum;

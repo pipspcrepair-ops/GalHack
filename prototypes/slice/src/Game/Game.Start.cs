@@ -75,7 +75,7 @@ public partial class Game
         SurfaceZone world = pod.World;
         GameData data = world.Data;
         Sleeper sleeper = null;
-        var suit = new Suit(world, data.Survival(), (int)world.Spec.Seed)
+        var suit = new Suit(data.Survival(), (int)world.Spec.Seed)
         {
             Sheltered = () => Bunker.Inside(sleeper.Body.WorldFeet, sleeper.Body.Zone),
             PlaceAir = feet => sleeper.Body.Zone.Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,

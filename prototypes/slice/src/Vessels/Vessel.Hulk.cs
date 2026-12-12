@@ -213,7 +213,6 @@ public sealed partial class Vessel : ILiftHull
     /// <summary>The ground falls away from the hull in grit and dust as it is cut.</summary>
     void Crumble(GalHack.Terrain.PlanetEdit edit)
     {
-        if (Zone.Dust == null) return;
         int every = Math.Max(1, edit.Removed.Count / 8);
         for (int i = 0; i < edit.Removed.Count; i += every)
         {

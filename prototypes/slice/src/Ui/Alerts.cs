@@ -166,7 +166,7 @@ public partial class Alerts : CanvasLayer
                 DrawArrow(at, from, a.Attack ? C.Danger : C.Warn, 0.55f * s);
             }
         }
-        DrawStruggle(size, s);
+        if (Game.Local is { } who) DrawStruggle(who, size, s); // (none yet while the world is still being made)
     }
 
     void DrawSign(string name, Rect2 r, float alpha)
@@ -189,16 +189,16 @@ public partial class Alerts : CanvasLayer
         _view.DrawColoredPolygon(new[] { tip, at - dir * r * 0.35f + side * r * 0.5f, at - dir * r * 0.35f - side * r * 0.5f }, colour);
     }
 
-    /// <summary>Held by a Husk with the helmet shut: the key to struggle free, and how far the struggle has got.</summary>
-    void DrawStruggle(Vector2 size, float s)
+    /// <summary>The sleeper it draws for held by a Husk with the helmet shut: the key to struggle free, and how far the struggle has got.</summary>
+    void DrawStruggle(Slice.Player.Sleeper who, Vector2 size, float s)
     {
-        if (Game.Local.HeldBy == null || !Game.Suit.Sim.Player.Gear.HelmetOn) return;
+        if (who.HeldBy == null || !who.Suit.Sim.Player.Gear.HelmetOn) return;
         string key = $"[{Slice.Game.KeyBindings.Name(Godot.Key.Space)}]";
         var cap = new Rect2(size.X / 2f - 70 * s, size.Y * 0.62f, 140 * s, 40 * s);
         bool lit = Mathf.PosMod((float)_time * 6f, 1f) < 0.5f;
         _view.Block(cap, new Color(lit ? C.Danger : C.Glass, 0.85f));
         _view.Frame(cap, C.Danger, 2f * s);
         _view.TextIn(UiTheme.Display, (int)(20 * s), cap, key, lit ? C.Glass : C.Danger, HorizontalAlignment.Center);
-        _view.Segments(new Rect2(cap.Position.X, cap.End.Y + 6 * s, cap.Size.X, 10 * s), Math.Clamp(Game.Local.Struggle, 0, 1), 1, C.Good, count: 10, gap: 2 * s);
+        _view.Segments(new Rect2(cap.Position.X, cap.End.Y + 6 * s, cap.Size.X, 10 * s), Math.Clamp(who.Struggle, 0, 1), 1, C.Good, count: 10, gap: 2 * s);
     }
 }

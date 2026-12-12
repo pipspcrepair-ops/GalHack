@@ -32,18 +32,19 @@ namespace Slice.Arms;
 /// </summary>
 public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
 {
-    public Game.Game Game;
-    SurfaceZone Zone => Game.Zone;
+    /// <summary>The world it is the arms of (one each, made with it: <see cref="SurfaceZone.Arms"/>): its shots fly and land there alone.</summary>
+    public SurfaceZone Zone;
+    Game.Game Game => Zone.Game;
 
     public Armoury Table { get; private set; }
     /// <summary>The shots of the world they fly in (<see cref="SurfaceZone.Shots"/>): it holds them, and moves them as it wraps.</summary>
     public ShotPool Pool => Zone.Shots;
     public readonly Afflictions Effects = new(64);
     public ArmsFx Fx { get; private set; }
+    /// <summary>Its muzzle flashes, tracers, beams and impacts: drawn where its shots are, in its world.</summary>
+    public ShotFx Flashes { get; private set; }
     public GunSounds Sounds { get; private set; }
 
-    readonly Dictionary<string, Gun> _guns = new(StringComparer.Ordinal);
-    readonly List<SharedStorage> _nearby = new();
     /// <summary>A sound's pitch, heard only (a round's spread is its shooter's own: <see cref="SpreadOf"/>).</summary>
     readonly Random _rng = new();
 
@@ -59,9 +60,6 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Town.Person p when p.Spread != null => p.Spread,
         _ => Rng.For(0, "a shot no one fired"),
     };
-
-    /// <summary>The gun in the player's hands now, or null.</summary>
-    public Gun InHand { get; private set; }
 
     // ---- For tests: what has happened so far ----
     public int Fired, Hits, CreatureHits, BlockHits, GroundHits, PlayerHits, PersonHits, Blasts, Bounces, Sticks, Placements, Trips, ArcJumps, ConeHits, DotTicks, Releases, Refused;
@@ -80,12 +78,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Fx = new ArmsFx { Name = "ShotLooks" };
         AddChild(Fx);
         var rows = Table.All.Concat(Zone.Data.Mounts.All).ToList();
-        Fx.Setup(() => Game.Zone.Shots, rows); // the drawn world's
+        Fx.Setup(() => Zone.Shots, rows);
+        Flashes = new ShotFx { Name = "Shots" };
+        AddChild(Flashes);
         Sounds = new GunSounds { Name = "GunSounds" };
         AddChild(Sounds);
         Sounds.Make(rows);
         _passed = new int[Pool.Shots.Length];
-        People = new SimArms(this);
     }
 
     bool _warmed;
@@ -99,143 +98,33 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         _warmed = true;
         WeaponDef d = Table.All.First(w => w.Delivery == Delivery.Bolt && w.Item != null);
         var far = new Vector3(0f, 20000f, 0f); // (far over everything: nothing there for the round to meet, past every far plane)
-        AimPoint(Game.Local);
+        Sweep(far.ToNumerics(), (far + Vector3.Up).ToNumerics(), null, null, 0f, out _);
         int slot = Pool.Spawn(d, null, far.ToNumerics(), (Vector3.Up * d.Speed).ToNumerics(), 0f);
         if (slot >= 0) Pool.Shots[slot].Life = 0.1f;
-        Game.Shots.Warm(d.Feel, far);
+        Flashes.Warm(d.Feel, far);
         Sounds.Warm(d, far);
         Zone.Wildlife.Noise(far, 0f);
     }
 
-    /// <summary>The weapons of the wildlife sims' people and machines.</summary>
-    public SimArms People { get; private set; }
+    /// <summary>The weapons of its wildlife sims' people and machines (every sim of its world carries their <see cref="SimArms.Arming"/>).</summary>
+    public SimArms People { get; }
 
-
+    public ArmsHost() => People = new SimArms(this);
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Game.Local == null) return;
+        if (!Zone.Arrived) return; // (its world still being made: nothing in it yet to fire or be hit)
         if (!_warmed) Warm();
         float dt = (float)delta;
 
         long bytes = GC.GetAllocatedBytesForCurrentThread();
         long start = Stopwatch.GetTimestamp();
         Pool.Step(dt, this);
-        Passing(dt);
+        if (Zone == Game.Drawn) Passing(dt); // (heard by the view's ear, in the world it draws)
         Effects.Tick(dt, this);
         LastStepMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
         LastStepBytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
-        People?.Tick(dt); // (not the shots' own step: a body first seen gets its kit and model made)
-    }
-
-    // ---- The gun in hand -------------------------------------------------------------------------
-
-    /// <summary>The player's gun for a weapon (made the first time; its magazine stays with it).</summary>
-    public Gun GunFor(WeaponDef def)
-    {
-        if (_guns.TryGetValue(def.Item, out Gun gun)) return gun;
-        gun = new Gun(def);
-        bool self = def.Ammo == def.Item; // a mine is its own ammo: each throw takes one from the stack
-        ItemCatalogue items = Zone.Data.Items;
-        gun.RoundsOf = id => items.TryGet(id, out ItemDef it) && it.Rounds > 0 ? it.Rounds : 1;
-        if (self)
-        {
-            gun.Take = (id, n) => Math.Min(n, Math.Max(0, Game.Local.Pack[id] - gun.Loaded));
-            gun.Available = id => Math.Max(0, Game.Local.Pack[id] - gun.Loaded);
-        }
-        else
-        {
-            gun.Take = (id, n) => Game.Local.Pack.TakeAmmo(id, n, Nearby());
-            gun.Available = Available;
-        }
-        gun.Did += (e, n) => OnGun(gun, e, n);
-        _guns[def.Item] = gun;
-        return gun;
-    }
-
-    /// <summary>
-    /// One tick with a weapon in the local sleeper's hand (their guns and magazines are T2.5's to move): the trigger held or not,
-    /// pressed on this tick. It fires what the gun says, from the barrel tip toward what the crosshair is on.
-    /// </summary>
-    public void Hold(float dt, string itemId, bool held, bool pressed)
-    {
-        WeaponDef def = Table.OfItem(itemId);
-        if (def == null) { Idle(dt); return; }
-        if (def.Delivery == Delivery.Strike)
-        {
-            // A hand weapon: no rounds, a blow as often as its rate lets, from the eye along the look.
-            Idle(dt);
-            _swingIn -= dt;
-            if (!pressed || _swingIn > 0f) return;
-            _swingIn = def.SecondsPerShot;
-            Swing(def, Game.Local.Body.WorldEye(), Game.Local.Body.WorldLook(), Game.Local);
-            return;
-        }
-        Gun gun = GunFor(def);
-        if (InHand != gun) InHand?.Tick(dt, false, false, out _); // the one put away lets go of its trigger
-        InHand = gun;
-        if (pressed && gun.Def.Placed != null && Pool.Placed(gun.Def) >= gun.Def.Placed.Limit)
-        {
-            Refused++;
-            Game.Say($"PLACED · {gun.Def.Placed.Limit}/{gun.Def.Placed.Limit}", Tones.Caution);
-            pressed = false;
-        }
-        int shots = gun.Tick(dt, held, pressed, out int stage);
-        if (shots > 0) Fire(Game.Local, gun.Def, shots, stage);
-    }
-
-    /// <summary>No weapon in hand (or hands busy): a charge in progress is let go without firing.</summary>
-    public void Idle(float dt)
-    {
-        if (InHand == null) return;
-        InHand.Tick(dt, false, false, out _);
-        InHand = null;
-    }
-
-    public void Reload() => InHand?.StartReload();
-
-    public void NextMode()
-    {
-        if (InHand == null || InHand.Base.Modes.Count < 2) return;
-        InHand.NextMode();
-        Game.Say($"{InHand.Base.Name} · {InHand.Def.Mode}", Tones.Text);
-    }
-
-    /// <summary>Ammo containers in reach, nearest first: the linked structures' storage.</summary>
-    IEnumerable<SharedStorage> Nearby()
-    {
-        _nearby.Clear();
-        foreach (Vessel v in Game.CoresInReach) _nearby.Add(v.Storage);
-        return _nearby;
-    }
-
-    /// <summary>Ammo items within reach: your own, then the gun's origin (a remote slot's), then what's in the containers in range.</summary>
-    int Available(string id)
-    {
-        PlayerInventory pack = Game.Local.Pack;
-        int n = pack[id];
-        if (pack.OnRemoteBar && pack.HandRemote is RemoteSlot r && pack.InRange(r.Source)) n += r.Source.Count(id);
-        foreach (Vessel v in Game.CoresInReach)
-            if (v.Storage != pack.Storage && pack.InRange(v.Storage) && !(pack.HandRemote?.Source == v.Storage && pack.OnRemoteBar)) n += v.Storage.Count(id);
-        return n;
-    }
-
-    void OnGun(Gun gun, GunEvent e, int n)
-    {
-        Vector3 at = Muzzle(Game.Local);
-        WeaponDef d = gun.Def;
-        switch (e)
-        {
-            case GunEvent.Fired:
-                if (d.Ammo == d.Item) Game.Local.Pack.Remove(d.Item, n); // it is what was thrown
-                break;
-            case GunEvent.Dry: Sounds.Play(d, VoiceKind.Mechanism, at, 1.7f, -10f); break;
-            case GunEvent.Pumped: Sounds.Play(d, VoiceKind.Mechanism, at); break;
-            case GunEvent.ReloadStarted: Sounds.Play(d, VoiceKind.Reload, at); break;
-            case GunEvent.ReloadRound: Sounds.Play(d, VoiceKind.Mechanism, at, 1.3f, -8f); break;
-            case GunEvent.Stage: Sounds.Play(d, VoiceKind.Stage, at, 1f + 0.18f * n); break;
-            case GunEvent.ModeChanged: Sounds.Play(d, VoiceKind.Mechanism, at, 1.2f, -6f); break;
-        }
+        People.Tick(dt); // (not the shots' own step: a body first seen gets its kit and model made)
     }
 
     /// <summary>
@@ -243,6 +132,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// when it shows (the view's), so a round leaves the barrel seen.
     /// </summary>
     public Vector3 Muzzle(Sleeper by) => by == Game.Local ? Game.Hands?.BarrelTip ?? Game.Tool.Muzzle() : SleeperTool.MuzzleOf(by.Body);
+
+    /// <summary>What a sleeper's flash follows: the local sleeper's held barrel tip (the view's hands), else nothing.</summary>
+    Func<Vector3?> HeldBy(Sleeper by) => by == Game.Local ? Game.Tool.HeldMuzzle : null;
 
     /// <summary>The point a sleeper's crosshair is on (a shot from their muzzle flies to it).</summary>
     public Vector3 AimPoint(Sleeper by, float range = 300f)
@@ -268,7 +160,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by, by.Spread);
             Sounds.Hold(d, muzzle);
-            if (Fired % 6 < shots) Game.Shots.Muzzle(d.Feel, muzzle, dir, default, 1f, Game.Tool.HeldMuzzle);
+            if (Fired % 6 < shots) Flashes.Muzzle(d.Feel, muzzle, dir, default, 1f, HeldBy(by));
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, by);
             return;
         }
@@ -286,13 +178,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             }
         if (d.Backblast != null) Backblast(d, muzzle, dir, by);
         Color tint = GunModel.ColourOf(d.Tracer.Colour);
-        Game.Shots.Muzzle(d.Feel, muzzle, dir, tint, 1f + stage * 0.3f, Game.Tool.HeldMuzzle);
+        Flashes.Muzzle(d.Feel, muzzle, dir, tint, 1f + stage * 0.3f, HeldBy(by));
         if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Recoil * (1f + stage * 0.35f)); // (the view's kick)
         Sounds.Play(d, VoiceKind.Report, muzzle, (0.96f + 0.08f * (float)_rng.NextDouble()) * (1f - stage * 0.06f));
         Zone.Wildlife.Noise(muzzle, d.Noise * (1f + stage * 0.25f), dir, by);
     }
-
-    float _swingIn;
 
     /// <summary>Shots someone else fired: people, machines (tests).</summary>
     public int OthersFired;
@@ -337,7 +227,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         }
         Vector3 flash = drawn ?? muzzle;
         float far = Game.Camera != null ? Game.Camera.GlobalPosition.DistanceTo(flash) : 0f;
-        Game.Shots.Muzzle(d.Feel, flash, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
+        Flashes.Muzzle(d.Feel, flash, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
         if (model != null) GunModel.Kick(model, d);
         Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * (float)_rng.NextDouble());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, shooter);
@@ -363,7 +253,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         }
         MountedFired++;
         Fired++;
-        Game.Shots.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), 1.6f);
+        Flashes.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), 1.6f);
         Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * (float)_rng.NextDouble());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, pilot);
     }
@@ -818,7 +708,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 p.Town.Struck(p, damage, d.Class, s.Source);
                 PersonHits++;
                 Dealt?.Invoke(HitKind.Person, p, damage);
-                if (!tick) Game.Shots.Impact(at, n, ImpactKind.Creature);
+                if (!tick) Flashes.Impact(at, n, ImpactKind.Creature);
                 if (!tick) Confirm(by, p.Dead);
                 break;
             case HitKind.Player:
@@ -833,24 +723,24 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                     BlockHits++;
                     Dealt?.Invoke(HitKind.Block, v, block);
                 }
-                if (!tick) Game.Shots.Impact(at, n, ImpactKind.Block, v.Node);
+                if (!tick) Flashes.Impact(at, n, ImpactKind.Block, v.Node);
                 break;
             case HitKind.Field:
                 var (fv, ff) = (FieldHit)hit.Thing;
                 ForceFields.Hit(fv, ff, damage * d.Blocks);
-                if (!tick) Game.Shots.Impact(at, n, ImpactKind.Nothing);
+                if (!tick) Flashes.Impact(at, n, ImpactKind.Nothing);
                 break;
             default:
                 if (hit.Thing is WormMass wm)
                 {
                     HurtMass(wm, damage);
-                    if (!tick) Game.Shots.Impact(at, n, ImpactKind.Creature);
+                    if (!tick) Flashes.Impact(at, n, ImpactKind.Creature);
                     if (!tick) Confirm(by, wm.Dead);
                     break;
                 }
                 GroundHits++;
                 HarmWorld(hit, at, n, dir, damage * d.Blocks);
-                if (!tick) Game.Shots.Impact(at, n, ImpactKind.Ground);
+                if (!tick) Flashes.Impact(at, n, ImpactKind.Ground);
                 break;
         }
         if (tick) return;
@@ -934,7 +824,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Zone.Wildlife.Damage(c, amount, source);
         CreatureHits++;
         Dealt?.Invoke(HitKind.Creature, c, amount);
-        if (!quiet) Game.CreatureStruck(c, at, dir);
+        if (!quiet) Game.CreatureStruck(Zone, c, at, dir);
     }
 
     static DamageType TypeOf(DamageClass c) => c switch
@@ -1019,11 +909,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         BlastWorld(p, n, blast, hulls);
         if (caught > 0) Confirm(s.Source as Sleeper, killed > 0);
         Fx.Blast(p, r * 0.55f);
-        Game.Shots.Impact(p, n, ImpactKind.Ground);
-        Zone.Dust?.Puff(p, Zone.Grit(p), 1.4f);
+        Flashes.Impact(p, n, ImpactKind.Ground);
+        Zone.Dust.Puff(p, Zone.Grit(p), 1.4f);
         Sounds.Play(s.Def, VoiceKind.Impact, p);
         Zone.Wildlife.Noise(p, 150f, default, s.Source);
-        Game.Hands?.Shake(Mathf.Clamp(1f - Game.Camera.GlobalPosition.DistanceTo(p) / 40f, 0f, 0.8f)); // (the view's)
+        if (Zone == Game.Drawn) Game.Hands?.Shake(Mathf.Clamp(1f - Game.Camera.GlobalPosition.DistanceTo(p) / 40f, 0f, 0.8f)); // (the view's, in the world it draws)
     }
 
     // ---- Holding on: stuck worms, set mines ---------------------------------------------------------

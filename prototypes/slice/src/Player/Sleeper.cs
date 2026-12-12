@@ -31,6 +31,8 @@ public sealed class Sleeper : IDamageSink
     public Progress Progress { get; }
     public SleeperTarget Target { get; }
     public RespawnChoices Respawn { get; }
+    /// <summary>Their weapons in hand, magazines and all: theirs wherever they go.</summary>
+    public Slice.Arms.HeldGuns Guns { get; }
 
     /// <summary>The container open beside their bag (E on it), or null.</summary>
     public Slice.Game.OpenContainer Opened;
@@ -56,9 +58,11 @@ public sealed class Sleeper : IDamageSink
     public Sleeper(Survivor body, Suit suit, PlayerInventory pack, Progress progress, RespawnChoices respawn, Func<Vector3, bool> sheltered)
     {
         Suit = suit;
+        suit.Wearer = this;
         Pack = pack;
         Progress = progress;
         Respawn = respawn;
+        Guns = new Slice.Arms.HeldGuns(this);
         Target = new SleeperTarget(this, sheltered);
         Rebody(body);
     }
