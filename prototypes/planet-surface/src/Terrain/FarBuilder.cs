@@ -585,12 +585,14 @@ public static class FarBuilder
             vertexOf[s] = v;
             return v;
         }
-        // Never over a place's opening dug down from the bank: the sheet would hang over it. (Only round a place
-        // that digs: the voxels' ground under a far sample isn't open anywhere else, steep channel sides and all.)
+        // Never over an opening a stamp digs down from the bank (a place's, a town underground's): the sheet would hang
+        // over it. Asked of the stamps, at the voxels' own top cell there: the voxels' density read at a far sample's
+        // height found steep channel sides open beside a town's sewers, and the river there drew no water (T2.12b).
         bool Opened(int i, int j)
         {
-            double x = x0 + i * step, z = z0 + j * step;
-            return job.Lod == 0 && NearDug(source, x, z, 0f) && FarBuilder.Opened(source, x, z, height[grid.Sample(i, j)]);
+            int x = (int)Math.Floor(x0 + i * step), z = (int)Math.Floor(z0 + j * step);
+            if (job.Lod != 0 || source.StampsAt(x + 0.5, z + 0.5).Length == 0) return false;
+            return source.Dug(x, (int)MathF.Floor(source.SurfaceHeight(x + 0.5, z + 0.5) - 0.6f), z);
         }
         bool Wet(int i, int j) => i >= 0 && j >= 0 && i < grid.Nx && j < grid.Nz && river[grid.Sample(i, j)];
         for (int j = 0; j < grid.Nz - 1; j++)
