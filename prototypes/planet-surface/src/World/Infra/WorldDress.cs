@@ -222,7 +222,7 @@ public sealed class WorldDress
             list.Add((x, z, r, solid));
         }
 
-        /// <summary>Open ground: no water, no place's pad, no house, no wreck, not too steep under it.</summary>
+        /// <summary>Open ground: no water, no place's pad, no house, no wreck, no way into an underground, not too steep under it.</summary>
         bool Ground(double x, double z, float r)
         {
             PlanetTerrainSource src = _w.Source;
@@ -236,6 +236,8 @@ public sealed class WorldDress
                 if (Math.Abs(Mathx.WrapDelta(fx - x, _width)) > 60 || Math.Abs(Mathx.WrapDelta(fz - z, _height)) > 60) continue;
                 if (InBuilding(f, x, z, r + 0.6f)) return false;
             }
+            foreach (UnderTown u in _net.Undergrounds)
+                if (u.Opens(wx, wz, r, _width, _height)) return false;
             foreach (WreckSite w in _net.Wrecks)
             {
                 var (mx, mz) = w.World(w.Width / 2, w.Length / 2);
