@@ -38,6 +38,8 @@ public sealed class GridDef
     public string Id;
     public float CellSize;
     public double StorageCap;
+    /// <summary>A capacitor bank gives out at most its whole charge over this many seconds: its output, MW, is its charge over this.</summary>
+    public double BankSeconds;
 }
 
 public sealed class Part
@@ -146,6 +148,8 @@ public sealed class BlockType
     public bool Multi;
     public string Function = "";
     public float Power, Thrust, Storage;
+    /// <summary>MJ it adds to the structure's capacitor bank (the core's own meagre charge, a capacitor's).</summary>
+    public float Charge;
     // What the handling model reads: gyro torque, hover lift (kN) and ride height (m), leg reach (m).
     public float Torque, Lift, RideHeight, LegLength;
     /// <summary>Life Support: m³ of sealed interior one unit keeps aired; a structure's units add up, wherever they stand.</summary>
@@ -499,7 +503,7 @@ public sealed partial class Catalogue
     void LoadGrids(JsonElement root)
     {
         JsonElement g = root.GetProperty("grids").EnumerateArray().Single();
-        Grid = new GridDef { Id = Str(g, "id"), CellSize = Num(g, "cellSize"), StorageCap = Num(g, "storageCap") };
+        Grid = new GridDef { Id = Str(g, "id"), CellSize = Num(g, "cellSize"), StorageCap = Num(g, "storageCap"), BankSeconds = Num(g, "bankSeconds") };
         CargoMassPerSu = Num(root, "cargoMassPerSu", 0.001f);
     }
 
@@ -530,7 +534,7 @@ public sealed partial class Catalogue
             {
                 // A plated component is its base under plates: the same shape, faces and work, its own hit points, armour and colour.
                 BlockType b = Type(under.GetString());
-                (t.Function, t.Power, t.Size, t.Multi, t.Collide, t.Parts, t.GlowColor, t.Accent) = (b.Function, b.Power, b.Size, b.Multi, b.Collide, b.Parts, b.GlowColor, b.Accent);
+                (t.Function, t.Power, t.Charge, t.Size, t.Multi, t.Collide, t.Parts, t.GlowColor, t.Accent) = (b.Function, b.Power, b.Charge, b.Size, b.Multi, b.Collide, b.Parts, b.GlowColor, b.Accent);
                 (t.AttachFaces, t.CoverFaces, t.CoverFacesOpen, t.Front, t.OutsideFaces) = (b.AttachFaces, b.CoverFaces, b.CoverFacesOpen, b.Front, b.OutsideFaces);
                 Seals(t, c);
                 (t.Base, t.Plate, t.Plates) = (b, Str(c, "plate"), Int(c, "plates", 1));
@@ -540,6 +544,7 @@ public sealed partial class Catalogue
             }
             t.Function = Str(c, "function", "");
             t.Power = Num(c, "power", 0);
+            t.Charge = Num(c, "charge", 0);
             t.Thrust = Num(c, "thrust", 0);
             t.Storage = Num(c, "storage", 0);
             t.Torque = Num(c, "torque", 0);

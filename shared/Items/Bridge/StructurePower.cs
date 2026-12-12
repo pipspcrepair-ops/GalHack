@@ -24,7 +24,7 @@ public sealed record DriveFuel(string Item, double Per, string Unit, double Spoo
 public readonly record struct ShieldBlock(double Hp, double Recharge);
 
 /// <summary>
-/// shared/Items/data/power.json: the energy in a unit of fuel, the core's built-in capacitor, what makes each
+/// shared/Items/data/power.json: the energy in a unit of fuel, the capacitor bank's leak, what makes each
 /// function draw, the drives' jump fuels, the shields and the solar panels. Generator fuel is every item with fuel units,
 /// burnt in <see cref="Fuels"/> order.
 /// </summary>
@@ -33,7 +33,9 @@ public sealed class PowerRules
     public const string FileName = "power.json";
 
     public double FuelUnitMJ { get; private init; }
-    public double CoreMJ { get; private init; }
+
+    /// <summary>The share of a capacitor bank's full charge it loses an hour, whatever it is doing.</summary>
+    public double LeakPerHour { get; private init; }
 
     /// <summary>By block function: each state it draws in, and the share of the block's power it draws there.</summary>
     public IReadOnlyDictionary<string, (PowerState State, double Share)[]> Draw { get; private init; }
@@ -85,7 +87,7 @@ public sealed class PowerRules
         return new PowerRules
         {
             FuelUnitMJ = DataJson.Num(root, "fuelUnitMJ"),
-            CoreMJ = DataJson.Num(root, "coreMJ"),
+            LeakPerHour = DataJson.Num(root, "leakPerHour"),
             Draw = draw,
             Drives = drives,
             ShieldFuel = items.Has(DataJson.Str(shield, "fuel")) ? DataJson.Str(shield, "fuel") : throw new InvalidDataException("power.json: the shield burns an unknown item"),
@@ -99,11 +101,13 @@ public sealed class PowerRules
 }
 
 /// <summary>
-/// One structure's live power (design section 13): a capacitor charge, solar panels and generators that keep it
-/// charged (the sun first, then fuel burnt from core storage, up to their output), and every device drawing from it
-/// by what it is doing right now. They fill what the capacitor lacks, so the burn follows the load and an idle
-/// structure burns nothing. Its shield and its drives are in StructurePower.Shield.cs.
-/// Short of power, every device gets the same share (<see cref="Supply"/>); with the capacitor empty and no fuel,
+/// One structure's live power (design section 13, T4.11): a capacitor bank (its core's meagre charge and its capacitor
+/// blocks'), solar panels and generators that top it up (the sun first, then fuel burnt from core storage, up to their
+/// output), and every device drawing from the bank, never straight from a generator, by what it is doing right now. The
+/// bank gives out at most its output (<see cref="BankMW"/>), so a core alone keeps lights on but lifts nothing. Generators
+/// fill what the bank lacks and pause once it is full until a device draws again, so the burn follows the load; the bank
+/// leaks all the while. Its shield and its drives are in StructurePower.Shield.cs.
+/// Short of power, every device gets the same share (<see cref="Supply"/>); with the bank empty and no fuel,
 /// it is nothing, and everything stops. Whoever holds the structure says what its devices are doing.
 /// </summary>
 public sealed partial class StructurePower
@@ -127,11 +131,18 @@ public sealed partial class StructurePower
 
     public PowerRules Rules => _rules;
 
-    /// <summary>The capacitor's charge, MJ.</summary>
+    /// <summary>The bank's charge, MJ.</summary>
     public double ChargeMJ { get; set; }
 
-    /// <summary>The capacitor: the one built into the core (none without a core).</summary>
-    public double CapacityMJ => _s.Core != null ? _rules.CoreMJ : 0;
+    /// <summary>The bank: its core's charge and its capacitors' (none without a core).</summary>
+    public double CapacityMJ { get { Refresh(); return _bankMJ; } }
+
+    /// <summary>The most the bank gives out at once, MW: its charge over the grid's bank seconds.</summary>
+    public double BankMW => CapacityMJ / _s.Grid.BankSeconds;
+    double _bankMJ;
+
+    /// <summary>The generators wait: the bank came to full, and nothing has drawn on it since.</summary>
+    public bool GeneratorsPaused { get; private set; }
 
     /// <summary>What the generators can give, MW.</summary>
     public double GeneratorMW { get { Refresh(); return _generators; } }
@@ -220,20 +231,23 @@ public sealed partial class StructurePower
             demand += _extra;
         }
         _extra = 0;
-        double cap = CapacityMJ, need = demand * dt, made = 0;
-        ChargeMJ = Math.Min(ChargeMJ, cap);
-        // The sun, then the generators, make what the draw takes and the capacitor lacks, up to their output.
-        if (on) made = Math.Min(SolarNowMW * dt, need + cap - ChargeMJ);
-        if (on && _generators > 0)
+        double cap = CapacityMJ, need = demand * dt, drawn = Math.Min(need, BankMW * dt), made = 0;
+        // The leak, all the while; then the sun, then the generators, fill what the draw takes and the bank lacks, up to their output.
+        ChargeMJ = Math.Max(0, Math.Min(ChargeMJ, cap) - cap * _rules.LeakPerHour * dt / 3600);
+        if (need > 1e-12) GeneratorsPaused = false; // a device draws on it: they run again
+        if (on) made = Math.Min(SolarNowMW * dt, drawn + cap - ChargeMJ);
+        if (on && _generators > 0 && !GeneratorsPaused)
         {
-            double want = Math.Min(_generators * dt, need + cap - ChargeMJ - made);
+            double want = Math.Min(_generators * dt, drawn + cap - ChargeMJ - made);
             made += free ? want : Burn(want);
         }
-        double given = Math.Min(need, ChargeMJ + made);
+        // Every device draws from the bank, never past its output.
+        double given = Math.Min(drawn, ChargeMJ + made);
         ChargeMJ = Math.Min(cap, ChargeMJ + made - given);
+        if (cap > 0 && ChargeMJ >= cap - 1e-9) GeneratorsPaused = true;
         DrawMW = demand;
         OutputMW = dt > 0 ? made / dt : 0;
-        bool source = on && (ChargeMJ > 1e-9 || SolarNowMW > 1e-12 || _generators > 0 && (free || BurningUnits > 1e-9 || HasFuel()));
+        bool source = on && cap > 0 && (ChargeMJ > 1e-9 || SolarNowMW > 1e-12 || _generators > 0 && (free || BurningUnits > 1e-9 || HasFuel()));
         Supply = need > 1e-12 ? given / need : source ? 1 : 0;
         TickShield(dt, on);
         TickDrive(dt, on);
@@ -276,12 +290,13 @@ public sealed partial class StructurePower
         _loads.Clear();
         _functions.Clear();
         _blockIds.Clear();
-        _generators = _solar = ShieldMaxHp = _shieldRecharge = 0;
+        _generators = _solar = _bankMJ = ShieldMaxHp = _shieldRecharge = 0;
         foreach (var (cell, b) in _s.Blocks())
         {
             BlockType t = _s.TypeOf(b);
             _functions.Add(t.Function);
             _blockIds.Add(t.Id);
+            if (_s.Core != null) _bankMJ += t.Charge;
             if (_rules.Shields.TryGetValue(t.Id, out ShieldBlock sb)) (ShieldMaxHp, _shieldRecharge) = (ShieldMaxHp + sb.Hp, _shieldRecharge + sb.Recharge);
             if (t.Power > 0 && t.Function == "solar") _solar += t.Power;
             else if (t.Power > 0) _generators += t.Power;

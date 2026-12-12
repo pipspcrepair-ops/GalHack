@@ -26,8 +26,8 @@ public sealed record CraftStyle(Claim Claim, uint[] Coats, uint[] Marks, int Gri
 /// <summary>
 /// What a generated craft must manage on the world it flies, by the player's own numbers (StructureStats, which
 /// HandlingModel reads the same way): lift as a share of its weight, push in each direction (m/s²), turn (gyro torque
-/// over mass, °/s), generation over full-load use (its core's capacitor is drawn only for what the generators can't
-/// keep up with), and hours of generator fuel at full load, carried in core storage (power.json: there are no fuel tanks;
+/// over mass, °/s), generation over full-load use, a capacitor bank that gives its full load (every device draws from the
+/// bank, never straight from a generator, and the core's own charge runs only lights), and hours of generator fuel at full load, carried in core storage (power.json: there are no fuel tanks;
 /// <see cref="FuelMJPerSu"/> is the energy its fuel packs into a storage unit). One place for the sizing.
 /// </summary>
 public sealed record CraftNeeds(float Lift = 1.5f, float Forward = 6f, float Back = 5f, float Side = 3f, float Down = 3f,
@@ -91,7 +91,8 @@ public static partial class SmallCraft
         double m = Math.Max(st.Mass, 1e-3), use = Math.Max(st.PowerUse, 1e-6);
         if (!st.HasCore) return "no core";
         if (!s.Blocks().Any(b => s.TypeOf(b.block).IsCommandChair)) return "no command chair";
-        if (!st.Powered || st.PowerOut < needs.Power * use) return $"power {st.PowerOut:F2} of {needs.Power * use:F2} MW";
+        if (st.PowerOut < needs.Power * use) return $"power {st.PowerOut:F2} of {needs.Power * use:F2} MW";
+        if (st.BankMW < st.PowerUse) return $"capacitors {st.BankMW:F2} of {st.PowerUse:F2} MW";
         if (st.StorageCapacity < needs.FuelSu(st) * 1.5) return $"room for fuel {st.StorageCapacity:0} of {needs.FuelSu(st) * 1.5:0} SU";
         if (st.Thrust[(int)Dir.PosY] < needs.Lift * m * gravity) return $"lift {st.Thrust[(int)Dir.PosY]:0} of {needs.Lift * m * gravity:0} kN";
         if (st.Thrust[(int)Dir.NegZ] / m < needs.Forward) return "forward thrust";
@@ -320,6 +321,7 @@ public static partial class SmallCraft
             double m = st.Mass, use = Math.Max(st.PowerUse, 1e-6);
             bool added;
             if (st.PowerOut < needs.Power * use) added = Device(l, "generator-t1");
+            else if (st.BankMW < st.PowerUse) added = Device(l, "capacitor-t1"); // every device draws from the bank: it gives the full load
             else if (st.StorageCapacity < needs.FuelSu(st) * 1.5) added = Device(l, "container-t1");
             else if (Torque(l.S) / m < needs.Turn) added = Device(l, "gyro-t1");
             else if (st.Thrust[(int)Dir.PosY] < needs.Lift * m * gravity) added = Thrust(l, Dir.PosY, "thruster-t1", pair: true);

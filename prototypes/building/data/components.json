@@ -17,6 +17,8 @@
 //   group      a family of styles placed from one item, its style and size picked like a shape (doors,
 //              landing gear): ids are family-style or family-style-size, one tier, and a block takes one
 //              of the family's item per cell it fills
+//   charge     MJ it adds to the structure's capacitor bank: the core's own meagre charge, and capacitors, whose charge
+//              follows volume (T1 30 MJ, per cell 1.25 times a tier); its output is the charge over grids.json bankSeconds
 //   air        Life Support: m³ of sealed interior one unit keeps aired (a structure's units add up)
 //   seat, eye  chairs: where a seated person's hips rest and where their eyes are, in the
 //              block's -0.5..0.5 box
@@ -48,7 +50,7 @@
   "version": 1,
   "components": [
     {
-      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.0025,
+      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.0025, "charge": 1.8,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.5, -0.11, -0.5, 0.5, 0.11, 0.5], "style": "glow"},
@@ -118,16 +120,16 @@
       "id": "generator-t4", "name": "Generator T4", "function": "generator", "hp": 31600, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 68.82, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [4, 4, 5], "power": 437.5
     },
     {
-      "id": "capacitor-t1", "name": "Capacitor T1", "function": "capacitor", "hp": 1580, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 1, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [2, 2, 1]
+      "id": "capacitor-t1", "name": "Capacitor T1", "function": "capacitor", "hp": 1580, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 1, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [2, 2, 1], "charge": 30
     },
     {
-      "id": "capacitor-t2", "name": "Capacitor T2", "function": "capacitor", "hp": 7110, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 4.05, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 3, 2]
+      "id": "capacitor-t2", "name": "Capacitor T2", "function": "capacitor", "hp": 7110, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 4.05, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 3, 2], "charge": 168.75
     },
     {
-      "id": "capacitor-t3", "name": "Capacitor T3", "function": "capacitor", "hp": 18960, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 9.72, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 4, 4]
+      "id": "capacitor-t3", "name": "Capacitor T3", "function": "capacitor", "hp": 18960, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 9.72, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 4, 4], "charge": 562.5
     },
     {
-      "id": "capacitor-t4", "name": "Capacitor T4", "function": "capacitor", "hp": 39500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 18.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [4, 5, 5]
+      "id": "capacitor-t4", "name": "Capacitor T4", "function": "capacitor", "hp": 39500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 18.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [4, 5, 5], "charge": 1464.84
     },
     {
       "id": "container-t1", "name": "Container T1", "function": "container", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.88, "color": "f4a100", "texture": "ribbed", "attach": "all", "was": ["container", "fueltank", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warptank", "warp-tank", "foldtank", "fold-tank"], "storage": 2000, "size": [1, 1, 2]

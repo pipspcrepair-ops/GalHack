@@ -340,34 +340,44 @@ public sealed partial class HullVessel
     }
 
     /// <summary>
-    /// Generators enough for everything that draws power, a fifth over: the reactor's stacked to its ceiling from its middle
-    /// out, a walk round them, then the generator rooms' along their walls; each the catalogue's generator for what is still
-    /// wanted (<see cref="Sized"/>).
+    /// Generators enough for everything that draws power, a fifth over, then capacitors whose bank gives that full load (every
+    /// device draws from the bank, never straight from a generator): the reactor's stacked to its ceiling from its middle out, a
+    /// walk round them, then the generator rooms' along their walls; each the catalogue's part for what is still wanted
+    /// (<see cref="Sized"/>).
     /// </summary>
     void Power()
     {
         var all = S.Blocks().Where(b => !b.block.IsFiller).Select(b => S.TypeOf(b.block).Power).ToList();
-        double made = all.Sum(p => Math.Max(0f, p)), want = all.Sum(p => -Math.Min(0f, p)) * 1.2 + 4;
+        double use = all.Sum(p => -Math.Min(0f, p));
+        Stack("generator", t => t.Power, all.Sum(p => Math.Max(0f, p)), use * 1.2 + 4, 2);
+        Stack("capacitor", t => t.Charge, StructureStats.Compute(S).BankMJ, use * S.Grid.BankSeconds, 1);
+    }
+
+    /// <summary>
+    /// Parts of one function stood in the reactor and generator rooms until their output comes to what is wanted, at least
+    /// <paramref name="least"/> of them: the first sized for its share of what's wanted, each next for what's left.
+    /// </summary>
+    void Stack(string function, Func<BlockType, float> output, double made, double want, int least)
+    {
         int rot = Turn(Dir.PosY, Dir.NegZ), placed = 0;
-        // At least two, a spare among them: the first sized for half of what's wanted, each next for what's left.
         foreach (Space room in Live.Where(s => s.Purpose is "reactor" or "generator-room").OrderBy(s => s.Purpose == "reactor" ? 0 : 1).ToList())
         {
             bool reactor = room.Purpose == "reactor";
             double cu = (room.U0 + room.U1) / 2.0, cv = (room.V0 + room.V1) / 2.0;
             var spots = reactor ? room.Floor.OrderBy(c => Math.Abs(c.U - cu) + Math.Abs(c.V - cv)).ThenBy(c => c.V).ThenBy(c => c.U).ToList() : WallCells(room, 2).ToList();
             foreach (var (u, v) in spots)
-                for (int y = room.Y; made < want || placed < 2;)
+                for (int y = room.Y; made < want || placed < least;)
                 {
                     int at = y;
                     // On the room's floor (in the reactor a walk round), on nothing kept clear, under its 4 m ceiling.
                     bool Free(int x, int yy, int vv) => !S.Has(new Int3(x, yy, vv - Pc.V0)) && yy < room.Y + 4 && room.Floor.Contains((x, vv))
                         && (!reactor || Around((x, vv), 1).All(room.Floor.Contains)) && (at > room.Y || !room.Taken.Contains((x, vv)));
-                    BlockType gen = Sized("generator", t => t.Power, Math.Max(0, want - made) / Math.Max(1, 2 - placed)).FirstOrDefault(t => Fits(t, At(u, at, v), rot, Free));
-                    if (gen == null) break;
-                    Device(gen, u, y, v, rot, room, Paint["machine"]);
-                    made += gen.Power;
+                    BlockType part = Sized(function, output, Math.Max(0, want - made) / Math.Max(1, least - placed)).FirstOrDefault(t => Fits(t, At(u, at, v), rot, Free));
+                    if (part == null) break;
+                    Device(part, u, y, v, rot, room, Paint["machine"]);
+                    made += output(part);
                     placed++;
-                    y += Footprint.WorldSize(gen, rot).Y;
+                    y += Footprint.WorldSize(part, rot).Y;
                 }
         }
     }

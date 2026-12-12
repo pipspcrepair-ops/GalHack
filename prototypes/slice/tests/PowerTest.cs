@@ -19,10 +19,12 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// Structure power, phase 1 (design section 13, owner 15 Nov): generators charge capacitors and every device draws from the
-/// capacitors by what it is doing; idle draws nothing; the burn follows the load; generators take their fuel from core
-/// storage, the least efficient first; with the capacitor empty and no fuel, everything stops. First on the model alone,
-/// then on fresh random worlds: the starter Skiff, unpowered until fuel goes in its storage, climbs and hovers on it, its
+/// Structure power, phase 1 (design section 13, owner 15 Nov) and T4.11's capacitors: generators charge a capacitor bank (the
+/// core's meagre charge and capacitor blocks') and every device draws from the bank by what it is doing, never past its output;
+/// idle draws nothing; the burn follows the load, the generators waiting while the bank is full; the bank leaks; generators take
+/// their fuel from core storage, the least efficient first; with the bank empty and no fuel, everything stops. First on the model
+/// alone, then on fresh random worlds: a generated scout (the stock flight blueprints no longer load) on its core's charge alone keeps its lights and can't lift; with a T1
+/// bank, unpowered until fuel goes in its storage, it climbs and hovers on it, its
 /// thrusters drawing by throttle and its fuel burning as they draw; run dry in the air, it goes dark and falls; a hover
 /// craft run dry sinks onto the ground. The jump fuels: gathered, refined, in core storage, a drive's reach read from it.
 /// The start: the first core, generator, storage and fuel come before a climate node needs them.
@@ -106,27 +108,32 @@ public partial class PowerTest : Node
     {
         GD.Print("-- the power model --");
         PowerRules rules = data.Power;
-        // A core, a generator, a container, two thrusters pushing forward, a light and a constructor.
-        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 1 0 thruster-t1", "0 -1 0 thruster-t1", "0 0 -1 light", "0 0 2 fabricator-t1");
+        // A core, a capacitor, a generator, a container, two thrusters pushing forward, a light and a constructor.
+        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "-3 0 0 capacitor-t1", "0 1 0 thruster-t1", "0 -1 0 thruster-t1", "0 0 -1 light", "0 0 2 fabricator-t1");
         var storage = new SharedStorage(data.Items, "test", BuildingBridge.StorageCapacity(s));
         var p = new StructurePower(rules, s, storage);
         double thrusters = s.Blocks().Where(b => s.TypeOf(b.block).IsThruster).Sum(b => -s.TypeOf(b.block).Power);
         double light = -data.Catalogue.Type("light").Power, fab = -data.Catalogue.Type("fabricator-t1").Power;
+        double core = data.Catalogue.CoreType.Charge, bank = data.Catalogue.Type("capacitor-t1").Charge;
+        double Leak(double seconds) => p.CapacityMJ * rules.LeakPerHour * seconds / 3600;
         double Idle(PowerState st, Int3 c, Block b) => 0;
 
-        Check(p.CapacityMJ == rules.CoreMJ && rules.CoreMJ > 0, $"the core holds a capacitor of {p.CapacityMJ} MJ, and it starts empty ({p.ChargeMJ} MJ)");
+        Check(core > 0 && bank > core && Math.Abs(p.CapacityMJ - core - bank) < 1e-9 && p.ChargeMJ == 0 && Math.Abs(p.BankMW - p.CapacityMJ / s.Grid.BankSeconds) < 1e-12,
+            $"its bank is the core's {core} MJ and the capacitor's {bank} MJ, giving out at most {p.BankMW:F2} MW; it starts empty");
         Run(p, 1, Idle);
-        Check(p.Supply == 0 && p.ChargeMJ == 0 && p.OutputMW == 0, "no fuel in its storage and the capacitor empty: no power at all");
+        Check(p.Supply == 0 && p.ChargeMJ == 0 && p.OutputMW == 0, "no fuel in its storage and the bank empty: no power at all");
 
         storage.Add("biofuel", 10);
         Run(p, 20, Idle);
         double full = Units(storage, rules) + p.BurningUnits;
-        Check(Math.Abs(p.ChargeMJ - p.CapacityMJ) < 1e-6 && p.Supply == 1 && p.DrawMW == 0,
-            $"biofuel in its storage: the generator burns it from there and charges the capacitor full ({p.ChargeMJ:F1} MJ), nothing drawing ({storage.Count("biofuel")} biofuel left, {p.BurningUnits:F1} units in the one burning)");
+        Check(p.GeneratorsPaused && p.ChargeMJ < p.CapacityMJ && p.CapacityMJ - p.ChargeMJ <= Leak(20) + 1e-9 && p.Supply == 1 && p.DrawMW == 0,
+            $"biofuel in its storage: the generator burns it from there and charges the bank full, then waits while it leaks ({p.ChargeMJ:F3} of {p.CapacityMJ:F1} MJ; {storage.Count("biofuel")} biofuel left, {p.BurningUnits:F1} units in the one burning)");
         double filled = (100 - full) * rules.FuelUnitMJ;
-        Check(Math.Abs(filled - p.CapacityMJ) < 1e-6, $"filling it took exactly its {p.CapacityMJ} MJ of fuel ({filled:F2} MJ)");
+        Check(filled >= p.CapacityMJ - 1e-6 && filled <= p.CapacityMJ + Leak(20) + 1e-6, $"filling it took its {p.CapacityMJ:F1} MJ of fuel and what leaked meanwhile ({filled:F3} MJ)");
+        double was = p.ChargeMJ;
         Run(p, 60, Idle);
-        Check(Math.Abs(Units(storage, rules) + p.BurningUnits - full) < 1e-9 && p.OutputMW == 0, "idle, a minute later it has burnt nothing more");
+        Check(Math.Abs(Units(storage, rules) + p.BurningUnits - full) < 1e-9 && p.OutputMW == 0 && Math.Abs(was - p.ChargeMJ - Leak(60)) < 1e-9,
+            $"idle with the bank full, a minute later the generator has burnt nothing; the bank lost {Leak(60) * 1000:F1} kJ to its leak");
 
         // What a device draws follows what it is doing.
         Run(p, 1, (st, c, b) => st == PowerState.Throttle ? 0.5 : 0);
@@ -136,28 +143,34 @@ public partial class PowerTest : Node
         Run(p, 1, Idle);
         Check(p.DrawMW == 0, "the light off and the constructor idle: nothing");
 
-        // The burn follows the load: at full throttle for a minute, the fuel gone is the energy drawn.
-        double before = Units(storage, rules) + p.BurningUnits;
+        // The burn follows the load: at full throttle for a minute, the fuel gone is the energy drawn, and what the bank leaked and lacked.
+        double before = Units(storage, rules) + p.BurningUnits, lacked = p.CapacityMJ - p.ChargeMJ;
         Run(p, 60, (st, c, b) => st == PowerState.Throttle ? 1 : 0);
         double burnt = (before - Units(storage, rules) - p.BurningUnits) * rules.FuelUnitMJ, drawn = thrusters * 60;
-        Check(Math.Abs(burnt - drawn) < 1e-6 && Math.Abs(p.ChargeMJ - p.CapacityMJ) < 1e-6,
-            $"full throttle for a minute burns what it draws: {burnt:F2} MJ of fuel for {drawn:F2} MJ, the capacitor kept full");
+        Check(Math.Abs(burnt - drawn - lacked - Leak(60)) < 1e-6 && Math.Abs(p.ChargeMJ - p.CapacityMJ) < 1e-6,
+            $"a device drawing wakes the generator: full throttle for a minute burns what it draws, {burnt:F2} MJ of fuel for {drawn:F2} MJ, the bank kept full");
 
-        // More than the generators make: the capacitor carries the rest, then everything gets its share.
-        p.AddLoad(p.GeneratorMW * 2);
+        // Every device draws from the bank, never past what it gives out, however much the generators make.
+        p.AddLoad(p.BankMW * 2);
         p.Tick(1.0 / 60, true, false, Idle);
-        Check(p.Supply == 1 && p.ChargeMJ < p.CapacityMJ && Math.Abs(p.Usage - 2) < 1e-9, $"a load of twice the generator's {p.GeneratorMW:F2} MW: the capacitor makes up the difference ({p.ChargeMJ:F2} MJ left)");
-        for (int i = 0; i < 60 * 60 && p.ChargeMJ > 0; i++) { p.AddLoad(p.GeneratorMW * 2); p.Tick(1.0 / 60, true, false, Idle); }
-        p.AddLoad(p.GeneratorMW * 2);
-        p.Tick(1.0 / 60, true, false, Idle);
-        Check(Math.Abs(p.Supply - 0.5) < 1e-6 && p.ChargeMJ == 0, $"emptied, every device gets the share the generators can give ({p.Supply:P0})");
+        Check(Math.Abs(p.Supply - 0.5) < 1e-9 && Math.Abs(p.ChargeMJ - p.CapacityMJ) < 1e-6 && p.GeneratorMW > p.BankMW * 2,
+            $"a load of twice the bank's {p.BankMW:F2} MW gets half ({p.Supply:P0}), though its generator makes {p.GeneratorMW:F1} MW");
 
-        // Run dry: the capacitor empties and nothing works.
+        // Run dry: the constructor works on the bank's charge alone, then at full throttle the bank empties and nothing works.
         foreach (ItemDef f in rules.Fuels) storage.Remove(f.Id, storage.Count(f.Id));
+        p.BurningUnits = 0;
+        Run(p, 10, (st, c, b) => st == PowerState.Working ? 1 : 0);
+        Check(p.Supply == 1 && Math.Abs(p.CapacityMJ - p.ChargeMJ - fab * 10 - Leak(10)) < 1e-9,
+            $"no fuel left: the constructor at work runs on the bank's charge, {fab * 10 * 1000:F0} kJ in 10 s ({p.ChargeMJ:F3} MJ left)");
         for (int i = 0; i < 60 * 600 && p.Supply > 0; i++) p.Tick(1.0 / 60, true, false, (st, c, b) => st == PowerState.Throttle ? 1 : 0);
-        Check(p.Supply == 0 && p.ChargeMJ == 0 && p.FuelUnits < 1e-9 && p.SecondsLeft < 1e-6, $"out of fuel at full throttle, the fuel burning burns out, the capacitor empties and every device stops ({p.Supply:P0})");
+        Check(p.Supply == 0 && p.ChargeMJ == 0 && p.FuelUnits < 1e-9 && p.SecondsLeft < 1e-6, $"out of fuel at full throttle, the bank empties and every device stops ({p.Supply:P0})");
         Run(p, 1, Idle);
         Check(p.Supply == 0, "and stays stopped, drawing or not");
+
+        // A bank left idle loses charge by the leak, an hour's share an hour.
+        p.ChargeMJ = p.CapacityMJ; // STAGING: charged
+        Run(p, 3600, Idle);
+        Check(Math.Abs(p.ChargeMJ - p.CapacityMJ * (1 - rules.LeakPerHour)) < 1e-6, $"left idle an hour with no fuel, the bank leaks {rules.LeakPerHour:P0} of its charge ({p.ChargeMJ:F2} of {p.CapacityMJ:F1} MJ left)");
 
         // Generators take the least efficient fuel first, the dense fuel last.
         storage.Add("fusion-cell", 1);
@@ -187,6 +200,19 @@ public partial class PowerTest : Node
         var q = new StructurePower(rules, bare, bareStore);
         Run(q, 5, (st, c, b) => st == PowerState.Lit ? 1 : 0);
         Check(q.Supply == 0 && bareStore.Count("biofuel") == 5, "with no generator, fuel in storage gives no power");
+
+        // A core alone: its own meagre charge keeps its light lit for a while, and moves nothing.
+        Structure lit = Build(data, "0 0 -1 light", "0 1 0 thruster-t1");
+        var r = new StructurePower(rules, lit, new SharedStorage(data.Items, "lit", BuildingBridge.StorageCapacity(lit)));
+        r.ChargeMJ = r.CapacityMJ; // STAGING: charged
+        Run(r, 1800, (st, c, b) => st == PowerState.Lit ? 1 : 0);
+        Check(r.CapacityMJ == core && r.Supply == 1 && r.ChargeMJ > 0, $"a core, a light and no capacitor or generator: its {core} MJ keeps the light lit half an hour on ({r.ChargeMJ:F2} MJ left)");
+        Run(r, 1, (st, c, b) => st == PowerState.Lit || st == PowerState.Throttle ? 1 : 0);
+        double thruster = -data.Catalogue.Type("thruster-t1").Power;
+        Check(r.Supply < 0.5 && r.BankMW < thruster, $"but a thruster at full throttle gets {r.Supply:P0} of its {thruster * 1000:F0} kW: the core gives out {r.BankMW * 1000:F0} kW at most");
+        StructureStats bare1 = StructureStats.Compute(lit), banked = StructureStats.Compute(s);
+        Check(bare1.Powered && bare1.BankMW < bare1.PowerUse && banked.BankMW >= banked.PowerUse && banked.BankMJ == core + bank,
+            $"its stats read the same: the core's {bare1.BankMW * 1000:F0} kW short of a {bare1.PowerUse * 1000:F0} kW load, a T1 capacitor's bank giving {banked.BankMW:F2} MW of {banked.PowerUse:F2}");
 
         // Phase 2's devices: their costs are in the data, drawing nothing while idle.
         Check(rules.Draw.TryGetValue("turret", out var turret) && turret.Any(r => r.State == PowerState.Idle && r.Share == 0) && turret.Any(r => r.State == PowerState.Firing && r.Share == 1)
@@ -255,10 +281,24 @@ public partial class PowerTest : Node
 
     // ---- In the world ------------------------------------------------------------------------------------
 
-    /// <summary>A stock blueprint set down landed on flat ground near the start.</summary>
-    Vessel SetDown(GameData data, string file, float distance)
+    /// <summary>
+    /// A generated flight craft (sky traffic's scout, its capacitors sized for its full load: the stock flight blueprints no longer
+    /// load), on a fresh seed; without its capacitor blocks when not <paramref name="banked"/>.
+    /// </summary>
+    Structure Craft(GameData data, int seed, bool banked)
     {
-        Structure s = data.Blueprint(file);
+        float g = _game.Zone.Physics.Zone.Strength;
+        Structure s = null;
+        for (int i = 0; i < 8 && s == null; i++) s = SmallCraft.Roll(data.Catalogue, CraftRole.Scout, CraftStyle.Freeholder, seed + i, g);
+        if (s == null) throw new InvalidOperationException("no scout rolled");
+        if (!banked)
+            foreach (Int3 p in s.Blocks().Where(b => s.TypeOf(b.block).Function == "capacitor").Select(b => b.pos).ToList()) s.Clear(p);
+        return s;
+    }
+
+    /// <summary>A structure set down landed on flat ground near the start.</summary>
+    Vessel SetDown(Structure s, float distance)
+    {
         var (lo, hi) = s.Bounds();
         float span = 0.5f * new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length();
         Vector3 spot = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, distance, span: MathF.Max(10f, span));
@@ -283,11 +323,29 @@ public partial class PowerTest : Node
 
     IEnumerable<int> Flight(GameData data)
     {
-        GD.Print("-- the Skiff on fuel in its storage --");
-        Vessel v = SetDown(data, "starter.gbp", 40f);
-        foreach (int x in _drive.Wait(30)) yield return x;
-        Check(!v.Powered && !v.View.Powered, $"{v.Name}: set down with nothing in its storage, no power and its lights dark");
+        GD.Print("-- a generated scout on its core's charge alone --");
         Controls c = _game.Controls;
+        int seed = Random.Shared.Next();
+        Vessel bare = SetDown(Craft(data, seed, banked: false), 40f);
+        bare.Storage.Add("energy-cell", 30);
+        _game.Survivor.PlaceOutside((bare.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.Sit(bare);
+        foreach (int x in _drive.Wait(60 * 2)) yield return x;
+        float rest = Height(bare);
+        c.Hold(Key.Space);
+        foreach (int x in _drive.Wait(60 * 3)) yield return x;
+        c.Hold(Key.Space, false);
+        Check(bare.Powered && bare.View.Powered && Height(bare) < rest + 1f && bare.MissingFor(CoreMode.Flight).Any(m => m.Contains("CAPACITOR")),
+            $"{bare.Name} with no capacitor block, fuel in its storage: its lights lit on the core's {bare.Power.CapacityMJ:F1} MJ, but Space lifts it {Height(bare) - rest:F1} m: {ModeFit.Warning(CoreMode.Flight, bare.MissingFor(CoreMode.Flight))}");
+        _game.Survivor.StandUp();
+        _game.Zone.Remove(bare);
+        foreach (int x in _drive.Wait(5)) yield return x;
+
+        GD.Print("-- the same scout with its T1 capacitors, on fuel in its storage --");
+        Vessel v = SetDown(Craft(data, seed, banked: true), 40f);
+        int caps = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).Function == "capacitor");
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Check(caps > 0 && !v.Powered && !v.View.Powered, $"{v.Name} with its {caps} Capacitor T1: set down with nothing in its storage, no power and its lights dark");
         _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         bool sat = _game.Survivor.Sit(v);
         c.Hold(Key.Space);
@@ -297,8 +355,8 @@ public partial class PowerTest : Node
 
         int cells = v.Storage.Add("energy-cell", 30);
         foreach (int x in _drive.Wait(20)) yield return x; // past the view's quarter-second look at its power
-        Check(cells == 30 && v.Powered && v.View.Powered && v.Power.ChargeMJ > 0, $"30 energy cells in its storage: its generator charges the capacitor ({v.Power.ChargeMJ:F1} MJ) and its lights come on");
-        foreach (int x in _drive.Wait(60 * 12)) yield return x; // the capacitor full
+        Check(cells == 30 && v.Powered && v.View.Powered && v.Power.ChargeMJ > 0, $"30 energy cells in its storage: its generator charges the bank ({v.Power.ChargeMJ:F1} MJ) and its lights come on");
+        foreach (int x in _drive.Wait(60 * 12)) yield return x; // the bank full
         double ground = Height(v), climbing = 0, hovering = 0, idle = v.Power.DrawMW; // seated on the ground: the chair and lights alone
         c.Hold(Key.Space);
         for (int t = 0; t < 900 && Height(v) < ground + 16f; t++) yield return 0;
@@ -328,7 +386,7 @@ public partial class PowerTest : Node
         Check(gauges.CapUse == v.Power.Usage && gauges.CapUse > 0 && gauges.FuelSeconds == v.Power.SecondsLeft && gauges.FuelSeconds > 60 && gauges.WarpAu == null && gauges.FoldLy == null,
             $"the chair's gauges read it: {gauges.CapUse:P0} of its generator's supply in use, {gauges.FuelSeconds / 60:F0} min of fuel, no drives");
 
-        // Run dry in the air: the fuel taken out, the capacitor nearly empty.
+        // Run dry in the air: the fuel taken out, the bank nearly empty.
         foreach (ItemDef f in data.Power.Fuels) v.Storage.Remove(f.Id, v.Storage.Count(f.Id));
         v.Power.BurningUnits = 0;
         v.Power.ChargeMJ = 0.5; // STAGING: run down to its last half megajoule, so the test needn't wait it out
@@ -337,8 +395,8 @@ public partial class PowerTest : Node
         bool dark = !v.Powered;
         foreach (int x in _drive.Wait(45)) yield return x;
         float fell = top - Height(v), g = _game.Zone.Physics.Zone.Strength, freeFall = g * 0.75f * 0.75f / 2;
-        Check(dark && !v.View.Powered && v.Power.ChargeMJ == 0, "its capacitor empty and no fuel: no power, its lights dark");
-        // Its world's own gravity: a falling Skiff covers half of free fall's drop and gains 40% of its speed or more.
+        Check(dark && !v.View.Powered && v.Power.ChargeMJ == 0, "its bank empty and no fuel: no power, its lights dark");
+        // Its world's own gravity: a falling craft covers half of free fall's drop and gains 40% of its speed or more.
         Check(fell > freeFall * 0.5f && v.Body.Velocity.Y < -g * 0.75f * 0.4f && v.Flight.Throttle.All(th => th == 0f),
             $"it loses thrust and falls under its world's gravity: {fell:F1} m in 0.75 s ({freeFall:F1} in free fall at {g:F1} m/s²), {-v.Body.Velocity.Y:F1} m/s down, its thrusters idle");
         // Fuel back before it lands hard: the assist catches it.
@@ -348,7 +406,7 @@ public partial class PowerTest : Node
         _game.Survivor.StandUp();
         _game.Zone.Remove(v); // taken away the moment the sleeper stands up (destroyed, or claimed)
         foreach (int x in _drive.Wait(5)) yield return x;
-        Check(SetOut(), "the Skiff taken away just as the sleeper stands up: they are set out of it, their body their own");
+        Check(SetOut(), "the scout taken away just as the sleeper stands up: they are set out of it, their body their own");
     }
 
     /// <summary>The sleeper's body is whole and in the world, in no vessel's cabin, and the world goes on ticking.</summary>
@@ -358,7 +416,11 @@ public partial class PowerTest : Node
     IEnumerable<int> Hover(GameData data)
     {
         GD.Print("-- a hover craft on fuel in its storage --");
-        Vessel v = SetDown(data, "rover.gbp", 70f);
+        Structure tank = CoreCraft.HoverTank(data.Catalogue, 20f, _game.Zone.Physics.Zone.Strength); // generated: the stock rover no longer loads
+        // Core storage for its fuel: a container on its deck, at the first spot it goes on.
+        Enumerable.Range(-5, 11).SelectMany(z => Enumerable.Range(-3, 7).Select(x => new Int3(x, 1, z)))
+            .First(at => Building.Place(tank, at, Building.Make(tank, data.Catalogue.Type("container-t1")), GalHack.Claims.Claim.None) == PlaceError.None);
+        Vessel v = SetDown(tank, 70f);
         if (!Check(v.Structure.Mode == CoreMode.Hover, $"{v.Name}: a hover craft")) yield break;
         v.Storage.Add("energy-cell", 30);
         _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
@@ -379,6 +441,6 @@ public partial class PowerTest : Node
         Check(!v.Powered && v.AboveGround < riding - 0.3f, $"run dry, the plates let it down onto the ground under its world's gravity ({riding:F1} to {v.AboveGround:F1} m at {g:F1} m/s²)");
         _game.Zone.Remove(v); // taken away with the sleeper still seated in it
         foreach (int x in _drive.Wait(5)) yield return x;
-        Check(SetOut(), "the rover taken away with the sleeper in its chair: they get up and are set out first, their body their own");
+        Check(SetOut(), "the hover tank taken away with the sleeper in its chair: they get up and are set out first, their body their own");
     }
 }

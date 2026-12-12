@@ -1,14 +1,16 @@
-// Structure power (design section 13, owner 15 Nov): generators charge capacitors, and every device
-// draws from the capacitors by what it is doing right now; idle draws nothing. Generators burn fuel
-// from core storage (the cargo containers: there are no fuel tanks) to keep the capacitors charged,
-// up to their output, so the burn follows the load. Empty capacitors and no fuel: everything stops,
+// Structure power (design section 13, owner 15 Nov and 7 Dec): generators charge capacitors, and every device
+// draws from the capacitors by what it is doing right now, never straight from a generator; idle draws nothing.
+// Generators burn fuel from core storage (the cargo containers: there are no fuel tanks) to keep the capacitors
+// charged, up to their output, so the burn follows the load. Empty capacitors and no fuel: everything stops,
 // the core's gravity with it.
 //
 //   fuelUnitMJ  the energy in one unit of generator fuel (items.json "fuel"), MJ. A unit is Empyrion's
 //               kWh: an hour at 1 kW, and 1 kW is 0.0005 MW on components.json's scale, so 1.8 MJ.
 //               Empyrion's fuel values and burn rates read straight across.
-//   coreMJ      the capacitor built into every core, MJ: about a minute of the Skiff at full thrust,
-//               hours of a few lights. It fills from the solar panels and generators and is drawn on first.
+//   leakPerHour the share of a capacitor bank's full charge it loses an hour, whatever it is doing (owner, 12 Nov:
+//               capacitors leak). The bank itself is the blocks' (components.json "charge": the core's own meagre
+//               1.8 MJ, an hour of a light; capacitors T1 to T4), and it gives out at most its charge over grids.json
+//               bankSeconds a second. Generators top it up and pause once it is full until a device draws (T4.11).
 //   draw        what makes a device of each function draw, as shares of its block's power (MW at full
 //               load, components.json). The live measures: throttle (its share of the thrust in its
 //               direction), turning (the gyros' share of their turn), hovering (plates holding the
@@ -35,7 +37,7 @@
   "schema": "galhack.power",
   "version": 1,
   "fuelUnitMJ": 1.8,
-  "coreMJ": 30,
+  "leakPerHour": 0.1,
   "draw": {
     "thruster": { "throttle": 1 },
     "gyro": { "turning": 1 },

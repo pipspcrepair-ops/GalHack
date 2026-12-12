@@ -17,7 +17,15 @@ public sealed class StructureStats
     public double BlockMass, CargoMass, Mass; // tonnes
 
     public double PowerOut, PowerUse; // MW, generation and full-load use
-    public bool Powered => PowerOut > 0;
+
+    /// <summary>
+    /// Its capacitor bank (only with a core): the MJ its core and capacitors hold, and the most it gives out at once, MW (its charge
+    /// over the grid's bank seconds). Every device draws from the bank, so this, not the generators, is what it can run at once.
+    /// </summary>
+    public double BankMJ, BankMW;
+
+    /// <summary>Something to power it: a generator or solar panel, or a bank to draw on.</summary>
+    public bool Powered => PowerOut > 0 || BankMJ > 0;
 
     /// <summary>kN of thrust pushing the structure towards each direction.</summary>
     public readonly double[] Thrust = new double[6];
@@ -50,6 +58,7 @@ public sealed class StructureStats
                 st.Containers++;
                 st.StorageRaw += t.Storage;
             }
+            st.BankMJ += t.Charge;
             if (t.Power > 0) { st.PowerOut += t.Power; st.Generators++; }
             else if (!(t.Switches && b.Off)) st.PowerUse += -t.Power;
             if (t.IsLight) st.Lights++;
@@ -62,6 +71,8 @@ public sealed class StructureStats
             }
         }
 
+        if (!st.HasCore) st.BankMJ = 0;
+        st.BankMW = st.BankMJ / s.Grid.BankSeconds;
         st.CargoMass = s.CargoSu * s.Catalogue.CargoMassPerSu;
         st.Mass = st.BlockMass + st.CargoMass;
         st.StorageCapacity = Math.Min(st.StorageRaw, s.Grid.StorageCap);

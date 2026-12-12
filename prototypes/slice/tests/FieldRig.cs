@@ -48,6 +48,7 @@ public sealed class FieldRig
         s.Set(Door, Building.Make(s, cat.Type("door-plain-1x2x1"), null, rot));
         s.SetCore(new Int3(4, 1, 3), Building.Make(s, cat.CoreType), Claim.Sleepers); // a sleeper's, as a base the player founds is
         s.Set(new Int3(2, 1, 3), Building.Make(s, cat.Type("generator-t1")));
+        s.Set(new Int3(1, 3, 4), Building.Make(s, cat.Type("capacitor-t1"))); // the bank the field draws from: every device draws from capacitors (T4.11)
         s.Set(new Int3(5, 1, 3), Building.Make(s, cat.Type("container-t1"))); // core storage, for the generator's fuel
         s.Set(new Int3(6, 1, 3), Building.Make(s, cat.Type("life-support-t1"))); // a sealed room's air and comfort come from Life Support, not the core (owner, 23 Nov)
         s.DirtyChunks.Clear();

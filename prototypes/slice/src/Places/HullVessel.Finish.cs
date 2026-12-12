@@ -78,7 +78,7 @@ public sealed partial class HullVessel
                      .GroupBy(b => S.TypeOf(b.block).Function).ToList())
         {
             var all = kind.Select(b => b.pos).OrderBy(_ => Rng.Next()).ToList();
-            int keep = kind.Key is "thruster" or "generator" or "chair" ? Math.Max(1, all.Count / 3) : 0;
+            int keep = kind.Key is "thruster" or "generator" or "capacitor" or "chair" ? Math.Max(1, all.Count / 3) : 0;
             foreach (Int3 p in all.Take(Math.Max(0, Math.Min(all.Count - keep, (int)MathF.Round(all.Count * devices))))) S.Clear(p);
         }
         // Holes in the shell, a few blocks round each.

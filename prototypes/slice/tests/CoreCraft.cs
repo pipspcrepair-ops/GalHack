@@ -84,12 +84,33 @@ public static class CoreCraft
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++)
                 if (z != 0) spots.Add(new Int3(x, 1, z));
+        var banks = new[] { -2, -1, 0, 1, 2 }.SelectMany(z => new[] { new Int3(3, 0, z), new Int3(-4, 0, z) }).ToList();
         foreach (Int3 p in spots)
         {
+            Bank(s, blocks, banks);
             if (enough(s)) break;
             Building.Place(s, p, Building.Make(s, blocks.Type("thruster"), rot: up), Claim.None);
         }
+        Bank(s, blocks, banks);
         return s;
+    }
+
+    /// <summary>
+    /// Capacitor T1s at the first of <paramref name="spots"/> they go on at (by default on its roof, from its middle out) until its
+    /// bank gives its full load (every device draws from the bank, never straight from a generator, and a core's own charge runs
+    /// only lights: T4.11).
+    /// </summary>
+    public static void Bank(Structure s, Catalogue blocks, IEnumerable<Int3> spots = null)
+    {
+        var (min, max) = s.Bounds();
+        spots ??= s.Blocks().Where(b => !b.block.IsFiller).Select(b => b.pos + Int3.UnitY).Where(p => !s.Has(p))
+            .OrderByDescending(p => p.Y).ThenBy(p => Math.Abs(2 * p.X - min.X - max.X) + Math.Abs(2 * p.Z - min.Z - max.Z)).ToList();
+        foreach (Int3 p in spots)
+        {
+            StructureStats st = StructureStats.Compute(s);
+            if (st.BankMW >= st.PowerUse) return;
+            Building.Place(s, p, Building.Make(s, blocks.Type("capacitor-t1")), Claim.None);
+        }
     }
 
     /// <summary>
@@ -134,6 +155,7 @@ public static class CoreCraft
             if (i >= 4 && lift >= 1.5f * StructureStats.Compute(s).Mass * gravity) break;
             Building.Place(s, new Int3(spots[i].x, belly, spots[i].z), Building.Make(s, plate), Claim.None);
         }
+        Bank(s, blocks, new[] { -3, 3, -2, 2, -1, 1 }.SelectMany(z => new[] { new Int3(-3, 1, z), new Int3(2, 1, z) }));
         return s;
     }
 

@@ -7,14 +7,14 @@ using ShipHandling.Handling;
 namespace Slice.Vessels;
 
 /// <summary>
-/// A structure's live power (shared/Items' <see cref="StructurePower"/>): its devices draw from the core's capacitor by
-/// what they are doing, and its generators burn fuel from its storage to keep it charged. Out of power, its machines
+/// A structure's live power (shared/Items' <see cref="StructurePower"/>): its devices draw from its capacitor bank (its
+/// core's and its capacitors') by what they are doing, and its generators burn fuel from its storage to keep it charged. Out of power, its machines
 /// stop, its lights go dark, its sealed rooms stop holding their air, its core's gravity fails, its shield drops, and a
 /// flying ship loses thrust and falls. Its solar panels charge it by the sun on them before any fuel burns.
 /// </summary>
 public sealed partial class Vessel
 {
-    /// <summary>Its capacitor, generators and draw.</summary>
+    /// <summary>Its capacitor bank, generators and draw.</summary>
     public StructurePower Power { get; private set; }
 
     /// <summary>Power to its devices: switched on, and power to give (charge, or a generator with fuel).</summary>
