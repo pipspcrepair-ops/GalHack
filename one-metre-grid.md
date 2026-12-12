@@ -119,16 +119,16 @@ There are no separate armour blocks per material. Every structural block starts 
 **Tier ladders.** Today's two versions of each device are not kept as a pair. They are reference points on that device's tier ladder:
 - **Today's small part**, scaled up to 1 m, gives roughly the bottom rung: one cell, with stats × 8 from the small grid.
 - **Today's large part** gives a higher rung, filling its real 2 m space as 2×2×2 cells, with today's stats.
-- The rungs between and above, and each one's footprint, come from Empyrion's device data **(check)**. They are not invented here.
+- The rungs between and above, and each one's footprint, come from Empyrion's device data. They are not invented here. Superseded: sizes are in device-sizes-table.md (owner, 12 Dec).
 
 The shape of a ladder, using the thruster as the example. The numbers below are placeholders until they're checked against the Empyrion data:
 
 | Device | Footprint (cells) | Thrust | From |
 | --- | --- | --- | --- |
 | Thruster T1 | 1×1×1 | about 300 kN | today's small thruster × 8 |
-| Thruster T2 | 1×1×2 | **(check)** | |
+| Thruster T2 | 1×1×2 |  | Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
 | Thruster T3 | 2×2×2 | 1200 kN | today's large thruster |
-| Thruster T4 | for example 2×2×3 or 3×3×4 | **(check)** | |
+| Thruster T4 | for example 2×2×3 or 3×3×4 |  | Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
 
 Footprints don't have to be cubes or even. A thruster can be long, a hover plate flat.
 
@@ -148,21 +148,21 @@ Footprints don't have to be cubes or even. A thruster can be long, a hover plate
 | Device | Bottom rung (from today's small part) | Today's large part becomes | Notes |
 | --- | --- | --- | --- |
 | Core | 1×1×1 | — | **One core**, with today's large core's stats. See [section 4](#4-one-core-three-modes). |
-| Command chair, cockpits | whole 1 m blocks, Empyrion proportions **(check)** | — | **Owner, 12 Nov (agreed with the project director on the other device):** today's small-grid pilot seat is 1×1 (0.5 m). That is far too small: the character doesn't sit in it, they just disappear. Command chairs take Empyrion's proportions as guidance, sized in whole 1 m blocks, with a footprint the seated character visibly fits in **(check)**. **Cockpits come back** as parts several blocks in size, which reverses `docs/DESIGN.md:843` ("there's no cockpit component") and the note in `Catalogue.cs:142`; update both. Test: the seated pose shows the character in every chair and cockpit, with the camera at their eyes. |
-| Door | 1×2×1 | 2×2×1 | Owner: one door item, with its size picked from the block's variant list, the same way you pick a shape. These two are standard, and bigger sizes are more entries in the list. There's no 1×1 door. Wide vehicle openings use forcefield portals instead (section 10). |
+| Command chair | 1×2×3 | — | Settled (owner, 12 Dec): cockpits are scrapped and every craft is flown from the command chair; other seats and benches are 1×1×1 in styles. The 12 Nov ruling stands behind it: the old 0.5 m pilot seat was far too small, so chairs are whole 1 m blocks the seated character fits. Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
+| Door | 1×2×1 | 2×2×1 | Superseded (owner, 12 Dec): doors come in styles, each in the sizes 1×2×1 up to 5×5×1, cost by cells (device-sizes-table.md). Owner: one door item, with its size picked from the block's variant list, the same way you pick a shape. These two are standard, and bigger sizes are more entries in the list. There's no 1×1 door. Wide vehicle openings use forcefield portals instead (section 10). |
 | Thruster | 1×1×1 | 2×2×2 | The ladder above. |
-| Generator | 1×1×1 | 2×2×2 | **(check)** |
+| Generator | 1×1×1 | 2×2×2 | Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
 | Fuel tank | 1×1×1 | 2×2×2 | Removed; fuel is in core storage (15 Nov, 4 Dec). |
 | Container | 1×1×1 | 2×2×2 | Storage goes with volume: 1000 SU at 1×1×1, 8000 SU at 2×2×2. |
-| Gyro | 1×1×1 | 2×2×2 | Torque is 5000 large and 600 small today (`handling.json`) **(check)**. |
-| Hover plate | 1×1×1 | 2×1×2 | Lift 400 kN and ride height 3 m at 2×1×2; ride height 1.5 m at 1×1×1 **(check)**. |
-| Landing gear and docking pads | 1×1×1, plus longer versions | higher tiers are bigger pads **(check)** | **Tiered, like the other scaling devices (owner, 12 Nov): bigger pads at higher tiers.** Length versions within a tier are for nesting. **An attachment point, not a load-bearing part: in effect a docking pad** (owner, 12 Nov). It marks where a craft sets down and attaches: to the ground, or to another vessel to park on it. **It extends and retracts by itself, with no button.** Today it drops below 15 m and under 20 m/s, and G overrides it (`ToggleGear` in `shared/Physics/Core/VesselController.cs:188`, bound in `slice/src/Game/Game.cs:649`, `ship-handling/src/Presentation/Main.cs:145` and `physics-sandbox/src/World/Main.cs:100`). Keep the automatic rule and remove the override and the G binding. It carries no load and has no leg-count or mass check. A telescoping leg is optional, and it is for function as well as looks: it extends until it reaches the surface below, so the gear touches down and attaches on uneven ground or a host's deck, each foot reaching its own ground as in capital-base. Gear without one attaches only where its own face touches. **Length versions** (for example 1×1×1, 1×2×1, 1×3×1) are for gear nested up inside the hull in a gear bay, where the leg has to reach past the hull to touch down. They differ only in length, not tier. **A weak point:** low hit points, so gear breaks first on a hard landing and can be shot off. Broken gear loses its attachment point until it is repaired or replaced. Today's gear is a load-bearing suspension with legs reaching 1.4 m (small) and 4 m (large), set in the first ship-handling commit (`cb67319`) with no stated reason. That 4 m drop is why the physics-sandbox README says to use the jetpack to get in. Replace it with the attachment rule. |
-| Turret, gatling, rocket pod | 1×1×1 | 2×2×2 | **(check)** |
-| Warp drive, warp tank | 1×1×1 | 2×2×2 | **(check)** sizes. Any Flight structure that fits it and can power it may carry one (owner, 22 Nov). |
-| Constructors (portable, small, large, advanced), deconstructor | already tiers | already tiers | One part per tier, each with its own footprint. The tier names stop meaning grid size **(check)**. |
+| Gyro | 1×1×1 | 2×2×2 | Torque is 5000 large and 600 small today (`handling.json`). Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
+| Hover plate | 1×1×1 | 2×1×2 | Lift 400 kN and ride height 3 m at 2×1×2; ride height 1.5 m at 1×1×1. Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
+| Landing gear and docking pads | one tier in styles: gear 1×1×2, heavy 2×1×2, long 2×1×4 | — | Settled (owner, 12 Dec: one tier with styles, like a construction block; the 12 Nov tiering is withdrawn); cost follows the cells filled. **An attachment point, not a load-bearing part: in effect a docking pad** (owner, 12 Nov). It marks where a craft sets down and attaches: to the ground, or to another vessel to park on it. **It extends and retracts by itself, with no button.** Today it drops below 15 m and under 20 m/s, and G overrides it (`ToggleGear` in `shared/Physics/Core/VesselController.cs:188`, bound in `slice/src/Game/Game.cs:649`, `ship-handling/src/Presentation/Main.cs:145` and `physics-sandbox/src/World/Main.cs:100`). Keep the automatic rule and remove the override and the G binding. It carries no load and has no leg-count or mass check. A telescoping leg is optional, and it is for function as well as looks: it extends until it reaches the surface below, so the gear touches down and attaches on uneven ground or a host's deck, each foot reaching its own ground as in capital-base. Gear without one attaches only where its own face touches. **Length versions** (for example 1×1×1, 1×2×1, 1×3×1) are for gear nested up inside the hull in a gear bay, where the leg has to reach past the hull to touch down. They differ only in length, not tier. **A weak point:** low hit points, so gear breaks first on a hard landing and can be shot off. Broken gear loses its attachment point until it is repaired or replaced. Today's gear is a load-bearing suspension with legs reaching 1.4 m (small) and 4 m (large), set in the first ship-handling commit (`cb67319`) with no stated reason. That 4 m drop is why the physics-sandbox README says to use the jetpack to get in. Replace it with the attachment rule. |
+| Turret, gatling, rocket pod | 1×1×1 | 2×2×2 | Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
+| Warp drive, warp tank | 1×1×1 | 2×2×2 | sizes. Any Flight structure that fits it and can power it may carry one (owner, 22 Nov). Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
+| Constructors (portable, small, large, advanced), deconstructor | already tiers | already tiers | One part per tier, each with its own footprint. The tier names stop meaning grid size. Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
 | Light | 1×1×1 | — | A floodlight can be a bigger part later. |
 | Ladder | 1×1×1 | — | Stack them. |
-| Fold drive T1 and T2, fold tank | — | 2×2×2 | Was Large-only. Now any Flight structure that fits it and can power it may carry one (owner, 22 Nov: "Yes, any that fits"). Fold drives might be longer, for example 2×2×4 **(check)**. |
+| Fold drive T1 and T2, fold tank | — | 2×2×2 | Was Large-only. Now any Flight structure that fits it and can power it may carry one (owner, 22 Nov: "Yes, any that fits"). Fold drives might be longer, for example 2×2×4. Superseded: sizes are in device-sizes-table.md (owner, 12 Dec). |
 | Factory (blueprint factory) | — | — | **Replaced by the blueprint gun** (section 10). |
 
 **Ids and names go by tier, not size**, for example `thruster-t1` ("Thruster T1") and `thruster-t3`. Each item's `was` list maps the old ids across, so old saves and tests still load:
