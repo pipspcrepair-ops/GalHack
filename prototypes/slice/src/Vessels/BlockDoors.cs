@@ -13,20 +13,23 @@ namespace Slice.Vessels;
 
 
 /// <summary>
-/// One door system with the places' doors: door blocks on bases and vessels open and shut with E,
-/// the same two leaves sliding apart, the same prompt, and on your own structures they open for you
-/// as you come up and shut behind you ("doors open for the player faction on their own"). The
-/// block's own Open flag (building's) stays the truth for rooms, pathing and collision: opening
-/// flips it at once so the way is clear while the leaves draw back; shutting flips it as the
-/// leaves meet, so nobody is shut inside one.
+/// One door system with the places' doors, one a world (<see cref="SurfaceZone.Doors"/>): door blocks on its bases, vessels and
+/// wrecks open and shut with E, the same two leaves sliding apart, the same prompt (a wreck's dead door forced by hand), and on
+/// structures that aren't wrecks they open for the sleepers in the world as they come up and shut behind them ("doors open for
+/// the player faction on their own"). The block's own Open flag (building's) stays the truth for rooms, pathing and collision:
+/// opening flips it at once so the way is clear while the leaves draw back; shutting flips it as the leaves meet, so nobody is
+/// shut inside one.
 /// </summary>
 public partial class BlockDoors : Node3D, ILookTargets
 {
     /// <summary>A door block a look met: its structure and its cell.</summary>
     public sealed record Door(Vessel Vessel, Int3 Cell);
 
+    /// <summary>The world whose doors these are.</summary>
     public SurfaceZone Zone;
-    public Func<Vector3> Feet;
+
+    /// <summary>Where the sleepers in its world stand (feet): doors open for them and never shut on them.</summary>
+    public Func<IEnumerable<Vector3>> Feet;
 
     public const float OpenRange = 2.6f, ShutRange = 3.4f;
 
@@ -51,9 +54,17 @@ public partial class BlockDoors : Node3D, ILookTargets
     /// <summary>Doors you shut by hand while beside them: they stay shut until you have stepped away.</summary>
     readonly HashSet<(Vessel, Int3)> _heldShut = new();
 
-    /// <summary>Whether you are in a door's doorway or its leaves' way.</summary>
-    static bool InWay(Vessel v, Int3 cell, Vector3 feet) =>
-        v.ToWorld(Centre(v, cell)).DistanceTo(feet + Vector3.Up * 0.9f) < Reach(v, cell) + Slice.Player.Survivor.Radius + 0.1f;
+    /// <summary>How near the nearest sleeper's middle is to a door's, m (infinity with nobody in the world).</summary>
+    float Nearest(Vessel v, Int3 cell)
+    {
+        Vector3 c = v.ToWorld(Centre(v, cell));
+        float d = float.PositiveInfinity;
+        foreach (Vector3 feet in Feet()) d = MathF.Min(d, c.DistanceTo(feet + Vector3.Up * 0.9f));
+        return d;
+    }
+
+    /// <summary>Whether anyone is in a door's doorway or its leaves' way.</summary>
+    bool InWay(Vessel v, Int3 cell) => Nearest(v, cell) < Reach(v, cell) + Slice.Player.Survivor.Radius + 0.1f;
 
     /// <summary>A door's middle, structure metres: all of it, when it spans several cells.</summary>
     static N.Vector3 Centre(Vessel v, Int3 cell) =>
@@ -77,7 +88,9 @@ public partial class BlockDoors : Node3D, ILookTargets
 
     public static bool IsOpen(Vessel v, Int3 cell) => v.Structure.TryGet(cell, out Block b) && v.Structure.TypeOf(b).IsDoor && b.Open;
 
-    /// <summary>E on a door block: open or shut it. True if it was a door.</summary>
+    public override void _Ready() => Feet ??= () => Zone.Sleepers.Select(s => s.Body.WorldFeet);
+
+    /// <summary>E on a door block: open or shut it (a wreck's dead door forced by hand). True if it was a door.</summary>
     public bool Use(Vessel v, Int3 cell)
     {
         if (!v.Structure.TryGetBlock(cell, out cell, out Block b) || !v.Structure.TypeOf(b).IsDoor) return false;
@@ -176,13 +189,11 @@ public partial class BlockDoors : Node3D, ILookTargets
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Feet == null) return;
         float dt = (float)delta;
-        Vector3 you = Feet();
         foreach (var (key, s) in _slides.ToList())
         {
-            // Shutting on you: it opens again (a door never shuts on anyone).
-            if (s.Target < 0.5f && InWay(s.Vessel, s.Cell, you)) s.Target = 1f;
+            // Shutting on someone: it opens again (a door never shuts on anyone).
+            if (s.Target < 0.5f && InWay(s.Vessel, s.Cell)) s.Target = 1f;
             if (!GodotObject.IsInstanceValid(s.Root) || !s.Vessel.Structure.TryGet(s.Cell, out _))
             {
                 if (GodotObject.IsInstanceValid(s.Root)) s.Root.QueueFree();
@@ -197,13 +208,13 @@ public partial class BlockDoors : Node3D, ILookTargets
             _slides.Remove(key);
         }
         if (++_tick % 6 != 0) return;
-        Vector3 feet = Feet();
         foreach (Vessel v in Zone.Vessels)
         {
             if (v.Body.Kind == BodyKind.Wreck || v.Structure.Count == 0) continue; // your own bases and vessels, and hulks on the ground
             var (min, max) = v.Structure.Bounds();
             float reach = (max - min).ToVector3().Length() * v.Structure.Grid.CellSize * 0.6f + ShutRange + 2f;
-            if (v.Body.WorldPosition.ToGodot().DistanceTo(feet) > reach) continue;
+            Vector3 at = v.Body.WorldPosition.ToGodot();
+            if (!Feet().Any(f => at.DistanceTo(f) <= reach)) continue;
             if (!_known.TryGetValue(v, out Known k)) _known[v] = k = new Known();
             if (k.Version != v.Structure.Version)
             {
@@ -214,7 +225,7 @@ public partial class BlockDoors : Node3D, ILookTargets
             }
             foreach (Int3 cell in k.Doors)
             {
-                float d = v.ToWorld(Centre(v, cell)).DistanceTo(feet + Vector3.Up * 0.9f);
+                float d = Nearest(v, cell);
                 bool open = _slides.TryGetValue((v, cell), out Slide s) ? s.Target > 0.5f : IsOpen(v, cell);
                 if (d > ShutRange) _heldShut.Remove((v, cell));
                 if (d < OpenRange && !open && !_heldShut.Contains((v, cell))) Set(v, cell, true);
@@ -223,7 +234,7 @@ public partial class BlockDoors : Node3D, ILookTargets
         }
     }
 
-    /// <summary>Is any door on a structure near you standing open? Only then are its outer doors' force fields worked out (the rooms' <see cref="RoomReport.FieldDoors"/>).</summary>
+    /// <summary>Is any door on a structure near a sleeper standing open? Only then are its outer doors' force fields worked out (the rooms' <see cref="RoomReport.FieldDoors"/>).</summary>
     public bool AnyOpen(Vessel v)
     {
         if (!_known.TryGetValue(v, out Known k)) return false;

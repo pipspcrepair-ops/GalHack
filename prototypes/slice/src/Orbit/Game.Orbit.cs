@@ -2,7 +2,6 @@ using GalHack.Physics.Engine;
 using Godot;
 using Slice.Orbit;
 using Slice.Surface;
-using Slice.Vessels;
 
 namespace Slice.Game;
 
@@ -32,14 +31,6 @@ public partial class Game
         AddChild(Spaceflight);
         AddChild(new JumpView { Name = "Jump", Flight = Spaceflight }); // in from the start: its shader is ready before any spool
         Zone.Built += Worlds.PlanetBuilt;
-    }
-
-    /// <summary>Sets the chair within reach as the one to sit in.</summary>
-    static bool TakeNearestChair(Vessel vessel, Vector3 eye)
-    {
-        vessel.NearestChair(eye, out GalHack.Structures.Int3 chair);
-        vessel.TakeChair(chair);
-        return true;
     }
 
     /// <summary>

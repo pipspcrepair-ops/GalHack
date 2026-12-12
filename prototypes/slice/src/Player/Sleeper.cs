@@ -33,6 +33,8 @@ public sealed class Sleeper : IDamageSink
     public RespawnChoices Respawn { get; }
     /// <summary>Their weapons in hand, magazines and all: theirs wherever they go.</summary>
     public Slice.Arms.HeldGuns Guns { get; }
+    /// <summary>Their suit's ore scanner: the nearest deposits round them, in the world they are in (what they find is theirs).</summary>
+    public DepositFinder Deposits { get; } = new();
 
     /// <summary>The container open beside their bag (E on it), or null.</summary>
     public Slice.Game.OpenContainer Opened;
@@ -119,6 +121,9 @@ public sealed class Sleeper : IDamageSink
     public bool OpenHelmet, CrouchedWhenSeized;
     /// <summary>How far through breaking a sealed-helmet hold they are, 0 to 1.</summary>
     public float Struggle;
+
+    /// <summary>The worm mass whose worms have them by the legs and body this tick (Game.Husks' tangle), or null.</summary>
+    public WormMass Worms;
 }
 
 /// <summary>A sleeper as wildlife sees them: where they stand (in the frame of the patch of their world that has them), where they look, how hurt they are.</summary>

@@ -51,13 +51,15 @@ public partial class Device : Node3D, IEnergySource
 
     /// <summary>Fuel units left in what is alight now, not counting the slot.</summary>
     double _units;
-    SurfaceZone _zone;
+
+    /// <summary>Fuel units a climate pod burns a second (the game's rules, the same in every world it stands in).</summary>
+    double _burn;
 
     /// <summary>Fuel units it holds: what is alight and what the slot holds.</summary>
     public double FuelLeft => _units + Grid.Storage.Stacks.Sum(s => (double)s.Item.FuelUnits * s.Count);
 
     /// <summary>A climate pod's seconds of burn left.</summary>
-    public double SecondsLeft => FuelLeft / _zone.Data.Rules.ClimateNode.BurnPerSecond;
+    public double SecondsLeft => FuelLeft / _burn;
 
     /// <summary>
     /// A survival kit device set down (its item's <see cref="ItemDef.Kit"/>), with an empty fuel slot: a fuel item in it is lit one at
@@ -67,7 +69,7 @@ public partial class Device : Node3D, IEnergySource
     {
         if (item.Kit == DeviceKit.None) throw new ArgumentException($"{item.Id} is no survival kit device");
         var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom);
-        var d = new Device { Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _zone = zone, Grid = new ItemGrid(storage, 1, 1) };
+        var d = new Device { Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _burn = zone.Data.Rules.ClimateNode.BurnPerSecond, Grid = new ItemGrid(storage, 1, 1) };
         if (item.Kit == DeviceKit.Replicator) d.Replicator = new Replicator { Tier = zone.Data.Food.Portable, Energy = d };
         zone.AddChild(d);
         d.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), at);
@@ -175,7 +177,7 @@ public partial class Device : Node3D, IEnergySource
         switch (Kit)
         {
             case DeviceKit.Climate:
-                Take(_zone.Data.Rules.ClimateNode.BurnPerSecond * dt);
+                Take(_burn * dt);
                 _panelMaterial.EmissionEnergyMultiplier = Running ? 2.2f : 0.15f;
                 return;
             case DeviceKit.Replicator:

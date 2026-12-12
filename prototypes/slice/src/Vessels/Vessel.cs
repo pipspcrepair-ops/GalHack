@@ -508,7 +508,7 @@ public sealed partial class Vessel
     /// <summary>
     /// A landed vessel rests on its lowest point (its legs' feet, or its lowest block) on the
     /// highest ground under it: so one being built stands on the ground as it grows, instead of
-    /// hanging where its finished legs will one day reach.
+    /// hanging where its finished legs will one day reach. With no ground under it (space) it holds where it is.
     /// </summary>
     public void Settle()
     {
@@ -517,7 +517,7 @@ public sealed partial class Vessel
         if (Spec != null)
             foreach (ShipHandling.Handling.GearSpec g in Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
         var (min, max) = Structure.Bounds();
-        float cell = Structure.Grid.CellSize, top = float.MinValue;
+        float cell = Structure.Grid.CellSize, top = float.NegativeInfinity;
         Basis basis = new(Body.Rotation.ToGodot());
         for (int i = 0; i < 9; i++)
         {
@@ -529,6 +529,7 @@ public sealed partial class Vessel
         foreach (var (cellAt, _) in Structure.Cells())
             if (cellAt.Y == min.Y && Body.ToParent(StructureBridge.CellCenter(Structure, cellAt)) is var under)
                 top = MathF.Max(top, Zone.Grounds.Top(under.X, under.Z));
+        if (float.IsNegativeInfinity(top)) return;
         float y = top + feet + 0.02f;
         if (MathF.Abs(y - Body.Position.Y) < 0.01f) return;
         c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), MathX.Heading(Body.Rotation));

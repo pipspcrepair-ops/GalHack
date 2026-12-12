@@ -70,12 +70,12 @@ public partial class Game
         world.Loot.All.Where(l => l.Kind == LootKind.Bag && l.Owner == s).OrderBy(l => l.Position.DistanceSquaredTo(near)).FirstOrDefault();
 
     /// <summary>
-    /// One held at gunpoint tossed down a bundle of their goods to make you leave: a share of what they carry
+    /// One held at gunpoint in a world tossed down a bundle of their goods to make you leave: a share of what they carry
     /// by how frightened they are, never all of it, thrown from their hands to land on the ground between you.
     /// </summary>
-    void OnOffered(Creature c, ITarget to, Vector3 at, float fear)
+    void OnOffered(SurfaceZone world, Creature c, Vector3 at, float fear)
     {
-        WildlifePatch patch = Zone.Wildlife;
+        WildlifePatch patch = world.Wildlife;
         if (c.Species.Figure is not { } f) return;
         Bill goods = BodyDrops(c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id));
         int total = goods.Sum(kv => kv.Value);
@@ -93,7 +93,7 @@ public partial class Game
         foreach (var (id, n) in bundle) had.Add(id, n);
         Vector3 hands = patch.WorldOf(c) + Vector3.Up * f.Height * 0.72f + c.Forward * 0.3f;
         patch.SimOf(c, out Vector3 frame);
-        Zone.Loot.Toss(bundle, hands, at + frame, "Bag", BagColour(f), Claim.None, c); // given up: no one's
+        world.Loot.Toss(bundle, hands, at + frame, "Bag", BagColour(f), Claim.None, c); // given up: no one's
         Offered++;
     }
 

@@ -99,6 +99,26 @@ public partial class SurfaceZone : Node3D
     PhysicsHost _host;
     Slice.Items.Lootables _loot;
     PlanetSurface.Fx.Sfx _sfx;
+    BlockDoors _doors;
+    ForceFields _fields;
+    Slice.Vehicles.HoverBikes _bikes;
+
+    /// <summary>Its structures' door blocks: E and the sliding leaves, and opening for the sleepers in it (<see cref="BlockDoors"/>).</summary>
+    public BlockDoors Doors { get => Has(_doors, "block doors"); protected set => _doors = value; }
+    /// <summary>Its structures' force fields, placed ones and the open outer doors' own, each run on its own structure's power.</summary>
+    public ForceFields Fields { get => Has(_fields, "force fields"); protected set => _fields = value; }
+    /// <summary>The hover bikes standing in it, and the ground they ride on.</summary>
+    public Slice.Vehicles.HoverBikes Bikes { get => Has(_bikes, "hover bikes"); protected set => _bikes = value; }
+
+    /// <summary>Every sleeper whose world this is (connected or not), in the game's order.</summary>
+    public IEnumerable<Slice.Player.Sleeper> Sleepers
+    {
+        get
+        {
+            foreach (Slice.Player.Sleeper s in Game.Sleepers)
+                if (s.Body.Zone == this) yield return s;
+        }
+    }
 
     T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
 
@@ -117,6 +137,20 @@ public partial class SurfaceZone : Node3D
         AddChild(Dust);
         Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
         AddChild(Gibs);
+    }
+
+    /// <summary>
+    /// What its structures and riders work with (ARCHITECTURE.md 8), the same on the ground and in space: their doors, their force
+    /// fields and the hover bikes standing in it. Each acts on this world and for the sleepers in it.
+    /// </summary>
+    protected void MakeStructureSystems()
+    {
+        Doors = new BlockDoors { Name = "BlockDoors", Zone = this };
+        AddChild(Doors);
+        Fields = new ForceFields { Name = "ForceFields", Zone = this };
+        AddChild(Fields);
+        Bikes = new Slice.Vehicles.HoverBikes(this);
+        AddChild(Bikes);
     }
 
     /// <summary>A fault in work done for this world (a place, a hulk, a mesh, a route), from any thread: reported once through the one fault path, naming this world and its seed.</summary>
@@ -323,6 +357,7 @@ public partial class SurfaceZone : Node3D
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
         MakeArms();
+        MakeStructureSystems();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
         Underwater = new UnderwaterView { Name = "Underwater", Zone = this };

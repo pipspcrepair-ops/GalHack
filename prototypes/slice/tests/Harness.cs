@@ -479,12 +479,12 @@ public sealed class Harness
         Part("sky traffic", Of(() => w.Traffic) as Node);
         Part("caves", Of(() => w.Caves) as Node);
         Part("underworld", Of(() => w.Underworld) as Node);
-        Part("block doors", g.Doors);
-        Sys("force fields", g.Fields, g.Fields?.CanProcess() == true, g.Fields?.ZoneOf?.Invoke() == w);
+        Part("block doors", Of(() => w.Doors) as Node);
+        Part("force fields", Of(() => w.Fields) as Node);
         Sys("sleeper tool", g.Tool, attached: g.Tool?.Zone == w);
         Sys("build tool", g.Builder, attached: g.Builder?.Zone == w);
         Sys("suit", g.Suit, attached: g.Suit?.Zone == w);
-        Part("hover bikes", g.Bikes);
+        Part("hover bikes", Of(() => w.Bikes) as Node);
         Part("arms", Of(() => w.Arms) as Node);
         Part("creature bodies", w.Wildlife.Bodies);
         Part("shots", Of(() => w.Arms.Flashes) as Node);

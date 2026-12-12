@@ -222,9 +222,9 @@ public partial class ForceFieldTest : Node
         _game.Fields.TimeScale = 1f;
 
         // ---- The door's own field --------------------------------------------------------------
-        Func<Vector3> was = _game.Doors.Feet;
+        var was = _game.Doors.Feet;
         Vector3 inDoor = rig.World(FieldRig.Door.X, FieldRig.Door.Y, FieldRig.Door.Z) - Vector3.Up * 0.9f;
-        _game.Doors.Feet = () => inDoor; // STAGING: held open as if someone stood in it
+        _game.Doors.Feet = () => new[] { inDoor }; // STAGING: held open as if someone stood in it
         _game.Doors.Use(v, FieldRig.Door);
         foreach (int x in _drive.Wait(40)) yield return x;
         double withDoor = _game.Fields.Draw(v);

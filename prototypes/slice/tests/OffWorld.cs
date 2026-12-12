@@ -22,7 +22,7 @@ namespace Slice.Tests;
 /// shots fly, step and land in that world's own arms, its creatures fire into it, and the suit feels its air. MoonTest checks them
 /// in orbit and on a moon, FoldTest at another star.
 /// </summary>
-public static class OffWorld
+public static partial class OffWorld
 {
     /// <summary>
     /// A raiders' row of hull set beside the sleeper: a pistol's bolts fly in this world's shots and land on it (none fired on the
@@ -156,12 +156,7 @@ public static class OffWorld
     /// <summary>The Sleeper tool in hand, in a mode.</summary>
     static IEnumerable<int> ToolIn(Game.Game g, Driver drive, ToolMode mode)
     {
-        PlayerInventory pack = g.Pack;
-        if (!pack.Has("sleeper-tool")) pack.Add("sleeper-tool", 1);
-        int slot = Enumerable.Range(0, PlayerInventory.ToolbarSlots).FirstOrDefault(i => pack.Grid[i].Item == "sleeper-tool");
-        if (pack.Grid[slot].Item != "sleeper-tool") { pack.Grid[slot].Item = "sleeper-tool"; pack.Grid[slot].Count = 1; pack.Grid.Reconcile(); }
-        pack.Selected = slot;
-        foreach (int x in drive.Wait(2)) yield return x;
+        foreach (int x in InHand(g, drive, "sleeper-tool")) yield return x;
         for (int i = 0; i < 3 && g.Tool.Mode != mode; i++) foreach (int x in drive.Tap(Key.Q)) yield return x;
         foreach (int x in drive.Wait(2)) yield return x;
     }

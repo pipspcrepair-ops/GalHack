@@ -82,14 +82,16 @@ public partial class SeatedTest : Node
     /// <summary>The chair's anchor on its test floor.</summary>
     public static readonly S.Int3 Anchor = new(0, 1, 0);
 
-    /// <summary>A floor of base blocks round a core with the chair on it, turned this many quarter turns, stood clear of the ground near a site (also the screenshots').</summary>
+    /// <summary>A floor of base blocks round a sleeper's core with the chair on it, turned this many quarter turns, stood clear of the ground near a site (also the screenshots').</summary>
     public static Vessel Floor(Game.Game game, S.BlockType type, Vector3 site, int turns)
     {
         S.Catalogue cat = game.Zone.Data.Catalogue;
         var s = new S.Structure(cat) { Name = $"Seat {type.Id}" };
         S.BlockType floor = cat.Type("base-block");
         for (int x = -6; x <= 6; x++)
-            for (int z = -6; z <= 6; z++) s.Set(new S.Int3(x, 0, z), S.Building.Make(s, x == -6 && z == -6 ? cat.CoreType : floor));
+            for (int z = -6; z <= 6; z++)
+                if (x != -6 || z != -6) s.Set(new S.Int3(x, 0, z), S.Building.Make(s, floor));
+        s.SetCore(new S.Int3(-6, 0, -6), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers); // a sleeper's, as a base they found is: its chairs theirs to sit in
         s.Set(Anchor, S.Building.Make(s, type, null, S.Orientations.Rotate(S.Orientations.Identity, 1, turns)));
         s.DirtyChunks.Clear();
         float highest = float.MinValue;

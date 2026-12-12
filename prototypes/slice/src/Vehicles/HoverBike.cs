@@ -312,7 +312,7 @@ public sealed class HoverBike
                     wall = wall || _owner.Blocked(Position + Vector3.Up * h + side * s, dir, reach + step + 0.15f);
             if (cliff || wall)
             {
-                if (Speed > 6f && Ridden) _owner.Bumped?.Invoke(Position + dir);
+                if (Speed > 6f && Ridden) _owner.Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, Position + dir, 0.8f, -6f); // struck at speed
                 vf = -vf * 0.2f;
                 vs = 0f;
                 move = fwd * vf;
@@ -397,7 +397,7 @@ public sealed class HoverBike
         {
             _spray = 0.07f;
             Vector3 at = new(Position.X - fwd.X * 0.9f, surface + 0.1f, Position.Z - fwd.Z * 0.9f);
-            _owner.Puff?.Invoke(at, water ? new Color(0.82f, 0.92f, 1f, 0.55f) : new Color(0.56f, 0.5f, 0.42f, 0.45f), 0.7f + Speed * 0.03f);
+            _owner.Zone.Dust.Puff(at, water ? new Color(0.82f, 0.92f, 1f, 0.55f) : new Color(0.56f, 0.5f, 0.42f, 0.45f), 0.7f + Speed * 0.03f);
         }
     }
 
@@ -424,24 +424,27 @@ public sealed class HoverBike
     public void Free() => Node.QueueFree();
 }
 
-/// <summary>The hover bikes standing in the zone, and the ground they ride on.</summary>
+/// <summary>
+/// The hover bikes standing in a world (one a world, <see cref="SurfaceZone.Bikes"/>), and the ground they ride on: each acts on
+/// its world (its ground, its weather, its dust and sound) and steps with it, after its physics (a parked world's bikes wait).
+/// </summary>
 public sealed partial class HoverBikes : Node3D, ILookTargets
 {
-    readonly SurfaceZone _zone;
+    /// <summary>The world they stand in.</summary>
+    public readonly SurfaceZone Zone;
     readonly List<HoverBike> _bikes = new();
-
-    /// <summary>Spray and dust (position, colour, size), when something draws them.</summary>
-    public Action<Vector3, Color, float> Puff;
-
-    /// <summary>It struck something at speed (where).</summary>
-    public Action<Vector3> Bumped;
 
     public IReadOnlyList<HoverBike> All => _bikes;
 
-    public HoverBikes(SurfaceZone zone) { _zone = zone; Name = "HoverBikes"; }
+    public HoverBikes(SurfaceZone zone)
+    {
+        Zone = zone;
+        Name = "HoverBikes";
+        ProcessPhysicsPriority = 1; // after the physics host (-10) and the world's logic (0), before the game's after-step (5) turns a rider with their bike
+    }
 
     /// <summary>The hover cushion's rules, shared with the hover vessels.</summary>
-    internal PhysicsRules.HoverData Rules => _zone.Physics.Rules.Hover;
+    internal PhysicsRules.HoverData Rules => Zone.Physics.Rules.Hover;
 
     /// <summary>Sets a bike down on the ground at a point.</summary>
     public HoverBike Place(Vector3 at, float yaw)
@@ -459,13 +462,19 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
         bike.Free();
     }
 
-    /// <summary>A tornado has caught a ridden bike: the rider is torn off it (and is caught on their own).</summary>
-    public Action<HoverBike> TornOff;
-
-    public void Tick(float dt)
+    /// <summary>A tornado has caught a ridden bike: its rider is torn off it (and is caught on their own).</summary>
+    internal void TornOff(HoverBike bike)
     {
+        foreach (Slice.Player.Sleeper s in Zone.Sleepers)
+            if (s.Body.OnBike == bike) s.Body.Dismount();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_bikes.Count == 0) return; // (none standing: nothing to tick, and a world still being made has no weather yet)
+        float dt = (float)delta;
         // The weather reaches every bike as it does every other body: drag by mass, a tornado's grip and fling.
-        Weather.Forces.ForceModule forces = _zone.Weather.Bridge.Forces;
+        Weather.Forces.ForceModule forces = Zone.Weather.Bridge.Forces;
         foreach (HoverBike b in _bikes)
         {
             if (b.Weather == forces) continue;
@@ -478,7 +487,7 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     }
 
     /// <summary>Is a point out of the weather (a place's roof, a deep hole): the zone's own shelter rule.</summary>
-    internal bool Sheltered(Vector3 at) => _zone.Weather.ShelteredAt(at);
+    internal bool Sheltered(Vector3 at) => Zone.Weather.ShelteredAt(at);
 
     /// <summary>The nearest bike whose seat is within reach of a point, and how far.</summary>
     public HoverBike Nearest(Vector3 from, float reach, out float distance)
@@ -531,8 +540,10 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
         float ground = SolidAt(x, z, from);
         // Any water's surface over the column, the sea, a lake or a river, as swimming reads it (and a lava sea's
         // top too: a hover cushion rides any liquid), not just the sea level.
-        PlanetSurface.World.PlanetWorld planet = _zone.Planet;
-        water = planet.Source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(x, planet.Width), Planets.Gen.Mathx.Wrap(z, planet.Height), out float surface) && surface > ground;
+        // (Space has no planet, so no water.)
+        PlanetSurface.World.PlanetWorld planet = Zone.Planet;
+        float surface = ground;
+        water = Zone.HasGround && planet.Source.WaterSurfaceAt(Planets.Gen.Mathx.WrapX(x, planet.Width), Planets.Gen.Mathx.Wrap(z, planet.Height), out surface) && surface > ground;
         return water ? surface : ground;
     }
 
@@ -540,11 +551,11 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     // A contact probe (Director, 6 Dec, T2.3 slice 3): the ride height stays on physics; the drawn ground under it is the Ground service's.
     public float SolidAt(float x, float z, float from)
     {
-        float ground = _zone.Grounds.Top(x, z, from);
+        float ground = Zone.Grounds.Top(x, z, from);
         if (float.IsNegativeInfinity(ground)) ground = from - 40f;
         // A base's hull, a place's floor or roof, or the ground's own collision under it (the hull layer alone let it ride through a place's blocks).
         // Faces seen from behind (the underside of a bridge or a roof over it, a block it is already in) are not ground under it.
-        if (_zone.Query.Ray(new Vector3(x, MathF.Max(from, ground) + 0.5f, z), new Vector3(x, ground - 0.5f, z), Mask.Solid, out QueryHit hit, backFaces: false))
+        if (Zone.Query.Ray(new Vector3(x, MathF.Max(from, ground) + 0.5f, z), new Vector3(x, ground - 0.5f, z), Mask.Solid, out QueryHit hit, backFaces: false))
             ground = MathF.Max(ground, hit.Point.Y);
         return ground;
     }
@@ -560,7 +571,7 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     {
         _hull ??= new BoxShape3D { Size = HoverBike.HullMax - HoverBike.HullMin };
         var at = new Transform3D(attitude, position + attitude * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f));
-        Godot.Collections.Array<Vector3> points = _zone.Query.Collide(_hull, at, Mask.Rules(Layers.VesselMask), 16);
+        Godot.Collections.Array<Vector3> points = Zone.Query.Collide(_hull, at, Mask.Rules(Layers.VesselMask), 16);
         // Out the top first: sunk into a floor or a roof (set down in it, dropped on it) it comes up onto it, not out
         // through the side of the block it is in (a mesh of blocks offers a short way out sideways at every seam).
         Vector3 push = Vector3.Zero, up = Vector3.Zero;
@@ -583,7 +594,7 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     /// <summary>Is something solid in the way along a direction (a trunk, a rock, a wall)?</summary>
     public bool Blocked(Vector3 from, Vector3 dir, float length)
     {
-        if (!_zone.Query.Ray(from, from + dir * length, Mask.Rules(Layers.PlayerMask), out QueryHit hit)) return false;
+        if (!Zone.Query.Ray(from, from + dir * length, Mask.Rules(Layers.PlayerMask), out QueryHit hit)) return false;
         // A gentle slope is ridden up, not a wall.
         return hit.Normal.Y < 0.55f;
     }
@@ -651,7 +662,7 @@ internal sealed class BikeBody : Weather.Forces.IForceBody
     public void ApplyForce(Vector3 force)
     {
         if (_owner.Sheltered(_bike.Position)) return;
-        if (_bike.Ridden && _bike.Weather?.PhaseOf(this) == Weather.Forces.VortexPhase.Caught) _owner.TornOff?.Invoke(_bike);
+        if (_bike.Ridden && _bike.Weather?.PhaseOf(this) == Weather.Forces.VortexPhase.Caught) _owner.TornOff(_bike);
         _bike.Push(force);
     }
 

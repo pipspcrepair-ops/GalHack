@@ -444,10 +444,13 @@ public partial class OrbitTest : Node
         foreach (int x in _pilot.FloatTo(() => Door + Outward * 2.4f + Lift, 0.7f, 40f)) yield return x;
         Check(_game.Survivor.WorldEye().DistanceTo(Door) < 4f, $"floated across on the suit's thrusters to its hull door ({_game.Survivor.WorldEye().DistanceTo(Door):F1} m off)");
         bool shut = !ship.Get(_door).Open;
+        _game.Builder.Project(); // a blueprint in hand: E reaches the door and the box all the same (what is held never takes E)
         foreach (int x in _drive.LookAt(Door, 6)) yield return x;
+        GD.Print($"  (a blueprint in hand: projecting {_game.Builder.Projecting})");
         Check(_game.UsePrompt() == "E  Force the door", $"the crosshair offers the door: '{_game.UsePrompt()}'");
         foreach (int x in _drive.Tap(Key.E)) yield return x;
         Check(shut && ship.Get(_door).Open, "E forces its dead door open by hand");
+        _game.Builder.StopProjecting();
         int sx = Math.Sign(_door.X);
         // Lined up square on the opening first: a suit has a tenth of a metre to spare in a hull door, and thrusters only push it where it looks.
         foreach (int x in _pilot.FloatTo(() => BodyAt(_door.X + 2 * sx, _door.Y, _door.Z), 0.25f, 15f)) yield return x;
@@ -498,14 +501,18 @@ public partial class OrbitTest : Node
             foreach (int x in _drive.LookAt(BoxAt(), 8)) yield return x;
         }
         Bill hold = _wreck.Storage.Contents;
+        _game.Builder.Project();
+        foreach (int x in _drive.Wait(2)) yield return x;
         string boxPrompt = _game.UsePrompt();
         foreach (int x in _drive.Tap(Key.E)) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
+        GD.Print($"  (a blueprint in hand: projecting {_game.Builder.Projecting})");
         Check(_game.Opened?.Vessel == _wreck && !hold.IsEmpty, $"E on a cargo box ('{boxPrompt}', {_game.Survivor.WorldEye().DistanceTo(BoxAt()):F1} m off) opens the wreck's hold beside the bag: {_game.Zone.Data.Items.Describe(hold, 5)}");
         Bill before = _game.Pack.Storage.Contents;
         foreach (int x in _drive.ClickWidget("box:take-all")) yield return x;
         foreach (int x in _drive.Tap(Key.Tab)) yield return x;
         Check(_wreck.Storage.IsEmpty && hold.All(kv => _game.Pack[kv.Key] == before[kv.Key] + kv.Value), "TAKE ALL: everything in its hold is in the bag");
+        _game.Builder.StopProjecting();
 
         _lootedFrom = hold.Total;
 
@@ -522,9 +529,10 @@ public partial class OrbitTest : Node
         Vector3 hull = CellAt(_door.X, 1, _door.Z + 2); // the flat of the hull beside the door
         foreach (int x in _drive.LookAt(hull, 8)) yield return x;
         bool claimed = false;
-        _game.Spaceflight.Claimed += _ => claimed = true;
+        _game.Builder.Claimed += _ => claimed = true;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
+        GD.Print($"  (the claim: event {claimed}, core {ship.Core}, its gravity {_wreck.Body.Core?.On}, powered {_wreck.Powered}, derelict {_wreck.IsDerelict}, mode {ship.Mode}; the crosshair said '{_game.Builder.Verdict}')");
         Check(claimed && ship.Core != null && _wreck.Body.Core?.On == true && !_wreck.IsDerelict && _game.Pack["core"] == 0,
             $"the Big Core set into its hull claims it: it is yours, and its core holds anyone aboard to its floor (hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
         foreach (int x in _drive.Tap(Key.Key1)) yield return x;
