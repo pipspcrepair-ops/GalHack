@@ -117,6 +117,30 @@ public static partial class BlueprintSet
         foreach (var (c, b) in took) s.Set(c, b);
     }
 
+    /// <summary>
+    /// The guns' kick a design is sized to hold (F58, owner 2 and 13 Dec): every gun firing along its barrels at its rest aim, its
+    /// sustained push (recoil times rounds a second, back along its barrel at its muzzle), N, and that push's turn about the centre of
+    /// mass, N·m, in the structure's frame. On a flyer its guns go round the centre of mass unless the design wants the turn, and its
+    /// thrusters and gyros hold the kick alongside its lift and bank (the blueprint test checks both against the flight model's limits).
+    /// </summary>
+    public static (System.Numerics.Vector3 Push, System.Numerics.Vector3 Turn) Kick(Structure s, GalHack.Arms.Armoury mounts)
+    {
+        var push = System.Numerics.Vector3.Zero;
+        var turn = System.Numerics.Vector3.Zero;
+        System.Numerics.Vector3 com = PhysicsSandbox.Bridges.StructureBridge.Mass(s).CenterOfMass;
+        float cell = s.Grid.CellSize;
+        foreach (var (p, b) in s.Blocks())
+        {
+            if (mounts.OfItem(s.TypeOf(b).Id) is not GalHack.Arms.WeaponDef def || def.Recoil <= 0f) continue;
+            var (mouth, behind) = Bores.Muzzle(s.LookOf(b), 1);
+            System.Numerics.Vector3 at = s.PointOf(p, b, mouth) * cell, back = System.Numerics.Vector3.Normalize(s.PointOf(p, b, behind) * cell - at);
+            System.Numerics.Vector3 f = back * def.Recoil / def.SecondsPerShot;
+            push += f;
+            turn += System.Numerics.Vector3.Cross(at - com, f);
+        }
+        return (push, turn);
+    }
+
     /// <summary>Where a craft's lift acts across, in cells: its hover plates' middle, or its downward thrusters' by their thrust (a base's core).</summary>
     public static System.Numerics.Vector3 LiftCentre(Structure s)
     {

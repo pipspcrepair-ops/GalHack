@@ -51,7 +51,7 @@ public static class StructureBridge
         float cargo = Units.Kilograms((float)(s.CargoSu * s.Catalogue.CargoMassPerSu));
         if (cargo > 0f && containers.Count > 0)
             foreach (N.Vector3 c in containers) points.Add((c, cargo / containers.Count));
-        return MassProperties.Of(points);
+        return MassProperties.Of(points, s.Grid.CellSize);
     }
 
     /// <summary>

@@ -189,6 +189,20 @@ public partial class BlueprintTest : Node
         float side = MathF.Min(h.Accel(Direction.Left), h.Accel(Direction.Right));
         Check(h.Accel(Direction.Forward) >= 5f && h.Accel(Direction.Back) >= 5f && (hover || side >= 2f) && h.TurnRate >= data.Handling.Turning.Floor,
             $"{name}: pushes {h.Accel(Direction.Forward):F1}, brakes {h.Accel(Direction.Back):F1}, slides {side:F1} m/s², turns {h.TurnRate:F0}°/s");
+        // Its guns' kick held: the sustained push within half of what its thrusters (or the assist's floor) brake against it, and on a
+        // flyer the turn within half of what its gyros hold (a hover craft's plates keep it level: it never turns).
+        var (kick, twist) = BlueprintSet.Kick(s, data.Mounts);
+        if (kick != N.Vector3.Zero || twist != N.Vector3.Zero)
+        {
+            Direction against = MathF.Abs(kick.Z) >= MathF.Max(MathF.Abs(kick.X), MathF.Abs(kick.Y)) ? (kick.Z > 0f ? Direction.Forward : Direction.Back)
+                : MathF.Abs(kick.X) >= MathF.Abs(kick.Y) ? (kick.X > 0f ? Direction.Left : Direction.Right) : (kick.Y > 0f ? Direction.Down : Direction.Up);
+            float pushed = kick.Length() / (h.Mass * 1000f), braked = MathF.Max(h.Accel(against), data.Handling.Assist.MinBrake);
+            N.Vector3 inertia = StructureBridge.Mass(s).Inertia;
+            float turned = hover ? 0f : new N.Vector3(twist.X / inertia.X, twist.Y / inertia.Y, twist.Z / inertia.Z).Length();
+            float gyros = Mathf.DegToRad(h.TurnRate) / data.Handling.Turning.SpinUpTime;
+            Check(pushed <= 0.5f * braked && turned <= 0.5f * gyros,
+                $"{name}: its guns' kick is held: {pushed:F3} m/s² of push against {braked:F1} braked, {turned:F3} rad/s² of turn against {gyros:F2} its gyros hold");
+        }
         if (file.EndsWith("starter.gbp")) Check(ore <= StarterOre, $"{name}: the cheapest flyer costs {ore:0} ore (its affordability bar {StarterOre})");
 
         // Every exhaust, plate and pad face clear (a pad's foot reaches down to attach); the lift balanced round the centre of mass.

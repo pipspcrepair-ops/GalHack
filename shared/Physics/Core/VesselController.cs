@@ -402,6 +402,25 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.Velocity = new Vector3(v.X * 0.3f, 0f, v.Z * 0.3f);
     }
 
+    /// <summary>
+    /// This tick's impulse, N·s, and its turn about the centre of mass, N·m·s (world): the one way a recoil, a hit or a blast reaches
+    /// a flown vessel (owner, 2 Dec). It is real, never cancelled or damped: the velocity and spin it leaves are what the flight
+    /// model's thrusters and gyros work off by their own limits from the next tick, as against anything, so a ship with thrust and
+    /// gyros to spare holds its line and heading and one at its margin is driven back and turned. Flight: pushed, and turned by
+    /// how its mass is spread (<see cref="Body.Inertia"/>). Hover: its plates hold it level, so the push lies flat along the ground
+    /// and nothing turns it. A base is fixed and never gets here.
+    /// </summary>
+    public void Take(Body body, ref Vector3 impulse, Vector3 turn)
+    {
+        if (Stats.IsHover)
+        {
+            impulse.Y = 0f;
+            return;
+        }
+        Vector3 local = MathX.Unrotate(body.Rotation, turn), inertia = body.Inertia;
+        LocalSpin += new Vector3(inertia.X > 0f ? local.X / inertia.X : 0f, inertia.Y > 0f ? local.Y / inertia.Y : 0f, inertia.Z > 0f ? local.Z / inertia.Z : 0f);
+    }
+
     /// <summary>Nothing is silently immune to weather: a landed ship a tornado pulls hard enough is knocked loose.</summary>
     public void React(PhysicsWorld world, Body body, float dt)
     {

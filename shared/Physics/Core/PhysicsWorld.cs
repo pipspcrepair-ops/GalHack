@@ -101,6 +101,7 @@ public sealed class PhysicsWorld
             DragArea = spec.DragArea,
             DragBox = spec.DragBox,
             CenterOfMass = spec.CenterOfMass,
+            Inertia = spec.Inertia,
             Position = spec.Position,
             Rotation = spec.Rotation,
             Velocity = spec.Velocity,
@@ -197,15 +198,15 @@ public sealed class PhysicsWorld
     }
 
     /// <summary>
-    /// An impulse at a point (an explosion pushing a severed section away). Free bodies also
-    /// spin from it; kinematic bodies take only the push, since hits never spin a flown ship.
+    /// An impulse at a point (a gun's recoil, a hit, a blast, an explosion pushing a severed section away): it pushes, and off
+    /// the centre of mass it turns, a free body and a flown vessel alike (the vessel through its controller, which holds it by
+    /// its own thrusters and gyros: <see cref="VesselController.Take"/>). A base takes none.
     /// </summary>
     public void AddImpulseAt(Body body, Vector3 impulse, Vector3 point, ForceKind kind)
     {
         if (kind == ForceKind.Weather && IsSheltered(body)) return;
         AddImpulse(body, impulse, kind);
-        if (body.Motion == Motion.Free)
-            body.PendingAngularImpulse += Vector3.Cross(point - body.CenterOfMassPosition, impulse);
+        body.PendingAngularImpulse += Vector3.Cross(point - body.CenterOfMassPosition, impulse);
     }
 
     /// <summary>
@@ -407,13 +408,18 @@ public sealed class PhysicsWorld
     }
 
 
-    /// <summary>Kinematic bodies: velocity += ΣF/m·dt + ΣJ/m. Free bodies are integrated by the engine from the same sums.</summary>
+    /// <summary>
+    /// Kinematic bodies: velocity += ΣF/m·dt + ΣJ/m, a flown vessel's impulses taken by its controller first (its mode's rule, and
+    /// the turn). Free bodies are integrated by the engine from the same sums.
+    /// </summary>
     public void Integrate(float dt)
     {
         foreach (Body b in _bodies)
         {
             if (b.Motion != Motion.Kinematic || b.Asleep) continue;
-            b.Velocity += b.PendingForce / b.Mass * dt + b.PendingImpulse / b.Mass;
+            Vector3 impulse = b.PendingImpulse;
+            (b.Controller as VesselController)?.Take(b, ref impulse, b.PendingAngularImpulse);
+            b.Velocity += b.PendingForce / b.Mass * dt + impulse / b.Mass;
         }
     }
 

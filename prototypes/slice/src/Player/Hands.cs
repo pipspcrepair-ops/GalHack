@@ -55,7 +55,7 @@ public partial class Hands : Node3D
     /// <summary>The biggest kick and camera tilt since <see cref="ResetPeaks"/> (tests: a tick can fall between drawn frames).</summary>
     public float PeakKick { get; private set; }
     public float PeakTilt { get; private set; }
-    public void ResetPeaks() => PeakKick = PeakTilt = PeakBuzz = 0f;
+    public void ResetPeaks() => PeakKick = PeakTilt = PeakBuzz = PeakShake = 0f;
 
     /// <summary>The Sleeper tool's shake with a bolt: a short tight vibration of the tool in the hand; the view doesn't move.</summary>
     void ToolShake(float strength)
@@ -65,7 +65,21 @@ public partial class Hands : Node3D
         _buzzLeft = Game.Zone.Data.Rules.Tool.Lightning.ShakeSeconds;
     }
 
-    /// <summary>A light camera shake for a pilot whose vessel gun fired (strength 0..1); it dies away on its own.</summary>
+    /// <summary>How far the view swings each way at a shake of strength 1, radians.</summary>
+    public const float ShakeRadians = 0.012f;
+
+    /// <summary>
+    /// A structure's gun shakes the view of whoever is aboard by its kick, the shot's recoil over the structure's mass (owner, 13 Dec:
+    /// "proportionate the kick of the weapon and the mass of the structure"): degrees per m/s of kick, up to <see cref="MostShake"/>
+    /// degrees. A heavy gun on a light craft shakes hard; on a heavy ship, or a base, it barely does.
+    /// </summary>
+    public const float ShakePerKick = 4f, MostShake = 5f;
+
+    /// <summary>The shake (strength, in <see cref="ShakeRadians"/>) a gun's <paramref name="recoil"/>, N·s, gives on a structure of <paramref name="mass"/> kg.</summary>
+    public static float KickShake(float recoil, float mass) =>
+        mass > 0f ? MathF.Min(recoil / mass * ShakePerKick, MostShake) * MathF.PI / 180f / ShakeRadians : 0f;
+
+    /// <summary>A camera shake (a gun fired aboard, by the gun; a blast or a stomp near), its strength in <see cref="ShakeRadians"/>; it dies away on its own.</summary>
     public void Shake(float strength)
     {
         _shake = MathF.Max(_shake, strength);
@@ -218,7 +232,7 @@ public partial class Hands : Node3D
         Camera3D cam = Game?.Camera;
         if (cam == null) return;
         float up = _kick * _kick * _camKick * Mathf.DegToRad(1f);
-        float sx = _shake * 0.012f * MathF.Sin(_shakeTime * 1.7f), sy = _shake * 0.012f * MathF.Sin(_shakeTime * 2.3f + 1f);
+        float sx = _shake * ShakeRadians * MathF.Sin(_shakeTime * 1.7f), sy = _shake * ShakeRadians * MathF.Sin(_shakeTime * 2.3f + 1f);
         CameraTilt = up + MathF.Abs(sx) + MathF.Abs(sy);
         PeakKick = MathF.Max(PeakKick, _kick);
         PeakTilt = MathF.Max(PeakTilt, CameraTilt);

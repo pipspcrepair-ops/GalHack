@@ -24,20 +24,31 @@ public sealed class ChunkColliders
     public bool IsEmpty => Boxes.Count == 0 && Hulls.Count == 0;
 }
 
-/// <summary>Total mass and centre of mass, in a structure's own frame.</summary>
-public readonly record struct MassProperties(float Mass, Vector3 CenterOfMass)
+/// <summary>
+/// Total mass, centre of mass and how the mass is spread round it, in a structure's own frame: <see cref="Inertia"/> is its moments
+/// of inertia about the centre of mass along its own x, y and z, kg·m² (each point a cube <c>cell</c> wide), what a push off the
+/// centre turns it against.
+/// </summary>
+public readonly record struct MassProperties(float Mass, Vector3 CenterOfMass, Vector3 Inertia = default)
 {
-    public static MassProperties Of(IEnumerable<(Vector3 position, float mass)> points)
+    public static MassProperties Of(IEnumerable<(Vector3 position, float mass)> points, float cell)
     {
-        double m = 0, x = 0, y = 0, z = 0;
+        double m = 0, x = 0, y = 0, z = 0, xx = 0, yy = 0, zz = 0;
         foreach (var (p, mass) in points)
         {
             m += mass;
             x += p.X * (double)mass;
             y += p.Y * (double)mass;
             z += p.Z * (double)mass;
+            xx += p.X * (double)p.X * mass;
+            yy += p.Y * (double)p.Y * mass;
+            zz += p.Z * (double)p.Z * mass;
         }
-        return m > 0 ? new MassProperties((float)m, new Vector3((float)(x / m), (float)(y / m), (float)(z / m))) : default;
+        if (m <= 0) return default;
+        double cx = x / m, cy = y / m, cz = z / m, own = m * cell * cell / 6.0;
+        // Second moments about the centre (parallel axes), and each cube's own.
+        double sx = xx - m * cx * cx, sy = yy - m * cy * cy, sz = zz - m * cz * cz;
+        return new MassProperties((float)m, new Vector3((float)cx, (float)cy, (float)cz), new Vector3((float)(sy + sz + own), (float)(sx + sz + own), (float)(sx + sy + own)));
     }
 }
 

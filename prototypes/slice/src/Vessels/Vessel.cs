@@ -346,6 +346,7 @@ public sealed partial class Vessel
             Label = s.Name,
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
+            Inertia = mass.Inertia,
             DragArea = s.Count > 0 ? StructureBridge.DragArea(s) : 1f,
             Shape = s.Count > 0 ? StructureBridge.ShapeOf(s) : new StuckShape(0.5f, 0.25f, 0.25f),
             Position = at,
@@ -383,6 +384,7 @@ public sealed partial class Vessel
             Label = s.Name,
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
+            Inertia = mass.Inertia,
             DragArea = 1f,
             Integrity = HullPoints(zone, mass.Mass), // a base's blocks are as tough as a ship's
             Shape = StructureBridge.ShapeOf(s),
@@ -522,6 +524,7 @@ public sealed partial class Vessel
             MassProperties mass = StructureBridge.Mass(Structure);
             Body.Mass = mass.Mass;
             Body.CenterOfMass = mass.CenterOfMass;
+            Body.Inertia = mass.Inertia;
             Body.Shape = StructureBridge.ShapeOf(Structure);
             Body.DragArea = StructureBridge.DragArea(Structure);
             // Hull points follow what was built (a vessel starts as one core), and don't shrink as it's shot away.
@@ -762,10 +765,14 @@ public sealed partial class Vessel
     // ---- Helpers ----------------------------------------------------------------------------
 
     /// <summary>How far a structure-frame point is from the nearest solid block, m, looking no farther than <paramref name="max"/>.</summary>
-    public float DistanceFromHull(N.Vector3 local, float max)
+    public float DistanceFromHull(N.Vector3 local, float max) => DistanceFromHull(local, max, out _);
+
+    /// <summary>The same, and the nearest point of its hull (its own frame; <paramref name="local"/> itself when nothing is within <paramref name="max"/>).</summary>
+    public float DistanceFromHull(N.Vector3 local, float max, out N.Vector3 nearest)
     {
         float cell = Structure.Grid.CellSize, best = max;
         var half = new N.Vector3(cell * 0.5f);
+        nearest = local;
         Int3 c = StructureBridge.CellAt(Structure, local);
         int r = (int)System.MathF.Ceiling(max / cell);
         for (int z = -r; z <= r; z++)
@@ -774,8 +781,11 @@ public sealed partial class Vessel
                 {
                     var p = new Int3(c.X + x, c.Y + y, c.Z + z);
                     if (!Structure.TryGet(p, out Block b) || !Structure.IsSolid(b)) continue;
-                    N.Vector3 d = N.Vector3.Max(N.Vector3.Abs(local - StructureBridge.CellCenter(Structure, p)) - half, N.Vector3.Zero);
-                    best = System.MathF.Min(best, d.Length());
+                    N.Vector3 centre = StructureBridge.CellCenter(Structure, p), on = N.Vector3.Clamp(local, centre - half, centre + half);
+                    float d = N.Vector3.Distance(local, on);
+                    if (d >= best) continue;
+                    best = d;
+                    nearest = on;
                 }
         return best;
     }

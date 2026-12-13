@@ -16,6 +16,7 @@ using Slice.Surface;
 using Slice.Vessels;
 using Wildlife;
 using HitKind = GalHack.Arms.HitKind;
+using ForceKind = GalHack.Physics.ForceKind;
 using Layers = GalHack.Physics.Layers;
 using N = System.Numerics;
 
@@ -363,6 +364,12 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         }
         MountedFired++;
         Fired++;
+        if (from != null)
+        {
+            // Its recoil: a push at the muzzle, back along the barrel (F58); and the view of whoever is aboard shakes by its kick.
+            Zone.Physics.AddImpulseAt(from.Body, (-dir * d.Recoil).ToNumerics(), muzzle.ToNumerics(), ForceKind.Other);
+            if (Game.Survivor?.Seated == from || Game.Survivor?.Aboard == from) Game.Hands?.Shake(Hands.KickShake(d.Recoil, from.Body.Mass));
+        }
         Game.Shots.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), 1.6f);
         Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * (float)_rng.NextDouble());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, pilot);
@@ -830,6 +837,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 if (block > 0f && GodotObject.IsInstanceValid(v.Node))
                 {
                     v.Hits.Shot(new Int3(hit.CellX, hit.CellY, hit.CellZ), hit.Point, hit.Normal, block, TypeOf(d.Class));
+                    if (!tick && d.Recoil > 0f) Zone.Physics.AddImpulseAt(v.Body, (dir * d.Recoil).ToNumerics(), hit.Point, ForceKind.Other); // its round's push lands where it hits
                     BlockHits++;
                     Dealt?.Invoke(HitKind.Block, v, block);
                 }
@@ -1001,7 +1009,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             if (!GodotObject.IsInstanceValid(v.Node)) continue;
             ForceFields.Blast(v, at, r, blast.Damage * blast.Blocks);
-            if (v.DistanceFromHull(v.Body.ToLocal(at), r) >= r) continue;
+            float gap = v.DistanceFromHull(v.Body.ToLocal(at), r, out N.Vector3 near);
+            if (gap >= r) continue;
+            // Its round's push, by the blast's falloff, at the hull nearest it and away from it (on the hull, into its face).
+            N.Vector3 nearWorld = v.Body.ToParent(near), away = gap > 1e-3f ? N.Vector3.Normalize(nearWorld - at) : -normal;
+            if (s.Def.Recoil > 0f) Zone.Physics.AddImpulseAt(v.Body, away * s.Def.Recoil * (1f - gap / r), nearWorld, ForceKind.Other);
             hulls = true;
             v.Hits.Blast(at, r, blast.Damage * blast.Blocks, DamageType.Explosive);
             BlockHits++;
