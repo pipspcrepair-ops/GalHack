@@ -33,7 +33,7 @@ public partial class BestiaryTest
             PeopleGenerator g = Folks(World(_fresh.Range(-25f, 40f), alien: _fresh.Range(0f, 1f)));
             for (int n = 0; n < 22; n++)
             {
-                Species s = g.Person(Seed(), roles[_fresh.Int(0, roles.Length - 1)], founders: g.FoundersOf(Seed()));
+                Species s = g.Person(Seed(), roles[_fresh.Between(0, roles.Length - 1)], founders: g.FoundersOf(Seed()));
                 Figure f = s.Figure;
                 if (s.Mechanical || f.Husk) continue;
                 f.Prop = Arms[(w * 22 + n) % Arms.Length];
@@ -197,7 +197,7 @@ public partial class BestiaryTest
             {
                 WorldConditions world = World(_fresh.Range(-20f, 35f), alien: _fresh.Range(0f, 0.8f));
                 world.Now = era == "low" ? 0 : era == "mid" ? 1 : 2;
-                world.Before = era == "low" ? 0 : _fresh.Int(0, 2);
+                world.Before = era == "low" ? 0 : _fresh.Between(0, 2);
                 PeopleGenerator g = Bestiary.Roll(_data, world).People;
                 for (int n = 0; n < 60; n++)
                 {

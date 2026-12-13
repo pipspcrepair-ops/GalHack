@@ -84,7 +84,7 @@ public sealed class LandformLayer
 
         // Prevailing wind for the dunes: east-west give or take, per world.
         var wrng = new Rng(Hash.Of(_seed, 0x57494E44));
-        float windAngle = wrng.Range(-0.6f, 0.6f) + (wrng.NextFloat() < 0.5f ? 0f : MathF.PI);
+        float windAngle = wrng.Range(-0.6f, 0.6f) + (wrng.Float() < 0.5f ? 0f : MathF.PI);
         WindX = MathF.Cos(windAngle);
         WindY = MathF.Sin(windAngle);
 

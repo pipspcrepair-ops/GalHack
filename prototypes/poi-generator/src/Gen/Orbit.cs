@@ -132,7 +132,7 @@ public static class OrbitPlacement
     public static List<OrbitPoi> Place(PoiLibrary lib, ulong systemSeed, Starport port = Starport.None)
     {
         var theme = Theme(lib);
-        var rng = new Rng(Hash.Combine(systemSeed, 0x0B17UL));
+        var rng = new Rng(Hash.Of(systemSeed, 0x0B17UL));
         var set = theme.Set.Select(s => (Site: lib.SpaceSites.FirstOrDefault(d => d.Id == s.Site), s.Weight))
             .Where(s => s.Site != null && s.Site.Danger <= theme.DangerMax && s.Site.Port == Starport.None).Select(s => (Site: s.Site!, s.Weight)).ToList();
         int n = rng.Between(theme.SitesMin, theme.SitesMax);
@@ -147,16 +147,16 @@ public static class OrbitPlacement
             PoiState state = site.IsWreck ? (rng.Chance(0.1f) ? PoiState.Infested : PoiState.Abandoned)
                 : site.Held && rng.Chance(0.7f) ? PoiState.Active
                 : rng.Chance(0.5f) ? PoiState.Abandoned : PoiState.Ruined;
-            string zone = site.Zones.Count == 0 ? "orbit" : site.Zones[rng.Range(0, site.Zones.Count)];
+            string zone = site.Zones.Count == 0 ? "orbit" : site.Zones[rng.Below(site.Zones.Count)];
             float radius = zone switch
             {
-                "near" => rng.Float(200f, 2000f),
-                "orbit" => rng.Float(1000f, 30000f),
-                "moon" => rng.Float(150000f, 600000f),
-                "belt" => rng.Float(2e6f, 9e6f),
-                _ => rng.Float(1e7f, 5e7f),
+                "near" => rng.Range(200f, 2000f),
+                "orbit" => rng.Range(1000f, 30000f),
+                "moon" => rng.Range(150000f, 600000f),
+                "belt" => rng.Range(2e6f, 9e6f),
+                _ => rng.Range(1e7f, 5e7f),
             };
-            result.Add(new OrbitPoi { Site = site, Zone = zone, RadiusKm = radius, Bearing = rng.Float(0f, 360f), State = state, Seed = rng.NextU64() });
+            result.Add(new OrbitPoi { Site = site, Zone = zone, RadiusKm = radius, Bearing = rng.Range(0f, 360f), State = state, Seed = rng.Next() });
         }
         var wreckSet = set.Where(s => s.Site.IsWreck).ToList();
         var otherSet = set.Where(s => !s.Site.IsWreck).ToList();

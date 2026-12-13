@@ -39,7 +39,7 @@ public sealed partial class Staging
 
         // Raiders on an armed band of the world's own, 20-odd m ahead (nearer each other than you: it's them they go for): they meet, and it's a fight.
         // STAGING: both sides carry what their era shoots with, so the fight shows as shots.
-        var raiders = Enumerable.Range(0, 4).Select(i => patch.Life.People.Person(Wildlife.Rng.Mix(patch.Life.World.Seed, 911 + (ulong)i), PersonRole.Raider, Occupancy.Raider)).ToList();
+        var raiders = Enumerable.Range(0, 4).Select(i => patch.Life.People.Person(Hash.Of(patch.Life.World.Seed, 911 + (ulong)i), PersonRole.Raider, Occupancy.Raider)).ToList();
         raiders[0].Hosts = raiders;
         Species other = BandKind(patch.Life, armed: true);
         foreach (Species r in raiders.Concat(other.Hosts ?? new List<Species> { other })) r.Figure.Prop = Shooting(patch.Life.World.Now, r.Seed);
@@ -182,7 +182,7 @@ public sealed partial class Staging
     /// <summary>What someone of an era shoots with: its weapon table's first ranged pick (a bow or crossbow low, a gun mid and high).</summary>
     static string Shooting(int era, ulong seed)
     {
-        var rng = Wildlife.Rng.For(seed, "staged");
+        var rng = Rng.For(seed, "staged");
         for (int i = 0; i < 20; i++) if (Weapons.ForEra(era, era, rng) is var p && Weapons.Ranged(p)) return p;
         return era <= 0 ? "bow" : "rifle";
     }
@@ -197,7 +197,7 @@ public sealed partial class Staging
         Herd herd = band.Count > 0 ? band[0].Herd : null;
         if (herd == null)
         {
-            herd = new Herd { Home = at, Goal = at, Center = at, Spread = 3f, Party = Party.Roll(s, Wildlife.Rng.Mix(s.Seed, (ulong)sim.Herds.Count)) };
+            herd = new Herd { Home = at, Goal = at, Center = at, Spread = 3f, Party = Party.Roll(s, Hash.Of(s.Seed, (ulong)sim.Herds.Count)) };
             sim.Herds.Add(herd);
         }
         for (int i = band.Count; i < count; i++) band.Add(sim.Spawn(s, at + new Vector3(i * 1.6f - 2.4f, 0f, (i % 2) * 1.2f), herd));

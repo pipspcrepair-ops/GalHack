@@ -227,7 +227,7 @@ public partial class PoiLayer : Node3D
             // (Its glow seen from off is its far point: FarLights.)
             if (spot.Style is { } style) _styled.Add((light, spot.Energy, style));
             else if (spot.Mode is LightMode.Flicker or LightMode.Beacon or LightMode.Pulse or LightMode.Bloom)
-                _animated.Add((light, spot.Energy, spot.Mode, (float)(Hash.Cell(spot.Cell, 7) % 1000) / 160f));
+                _animated.Add((light, spot.Energy, spot.Mode, (float)(Hash.Of(7, spot.Cell.X, spot.Cell.Y, spot.Cell.Z) % 1000) / 160f));
         }
         // Glowing paint: strips and panels that only glow.
         PoiLitFaces.Build(node, inst);
@@ -272,7 +272,7 @@ public partial class PoiLayer : Node3D
             for (int i = 0; i < spots.Count; i++)
             {
                 Int3 c = spots[i].Cell;
-                uint h = Hash.Cell(c, 0xC40);
+                uint h = (uint)Hash.Of(0xC40, c.X, c.Y, c.Z);
                 float turn = (h % 628) / 100f, scale = 0.85f + (h >> 10) % 30 / 100f;
                 var basis = new Basis(Vector3.Up, turn).Scaled(Vector3.One * scale);
                 double x = node.Position.X + c.X + 0.5, z = node.Position.Z + c.Z + 0.5;

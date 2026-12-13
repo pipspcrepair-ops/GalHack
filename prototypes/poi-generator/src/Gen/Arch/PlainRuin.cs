@@ -56,14 +56,14 @@ public static partial class StateTransforms
         inst.Fallen.AddRange(fallen.Select(f => f.Cell));
         // The glass goes, a pane or a window at a time.
         foreach (var (p, b) in g.Blocks().ToList())
-            if (b.Role == Role.Window && Hash.Cell(new Int3(p.X / 2, p.Y / 2, p.Z / 2), 93 + (uint)inst.SpawnSeed % 7) % 100 < 70) g.Set(p, Block.Air);
+            if (b.Role == Role.Window && Hash.Of(93 + (uint)inst.SpawnSeed % 7, p.X / 2, p.Y / 2, p.Z / 2) % 100 < 70) g.Set(p, Block.Air);
         Sag(inst, rng);
         if (walls) Joists(inst, rng);
         Stains(inst);
         if (walls) Remains(inst, rng);
         // Boards rot where the rain has got to them, leaving the ground to the weeds.
         foreach (var (p, b) in g.Blocks().ToList())
-            if (b.Type == BlockType.Plate && b.Role == Role.Floor && OpenToSky(g, p) && Hash.Cell(new Int3(p.X / 2, 0, p.Z / 2), 95) % 100 < 60) g.Set(p, Block.Air);
+            if (b.Type == BlockType.Plate && b.Role == Role.Floor && OpenToSky(g, p) && Hash.Of(95, p.X / 2, 0, p.Z / 2) % 100 < 60) g.Set(p, Block.Air);
         // What lay loose on what the later passes took or tipped (a pane, a board, a slab gone to a slope) drops to the floor under it.
         Debris.Settle(inst);
     }
@@ -76,12 +76,12 @@ public static partial class StateTransforms
     {
         var g = inst.Blocks;
         CellMask occ = inst.Layout.Occupied;
-        Dir side = rng.Chance(0.3f) ? b.Front : Dirs.Horizontal[rng.Range(0, 4)];
+        Dir side = rng.Chance(0.3f) ? b.Front : Dirs.Horizontal[rng.Below(4)];
         Int3 o = side.Vec();
         bool alongX = o.X == 0;
         int lo = alongX ? b.Min.X : b.Min.Z, hi = alongX ? b.Max.X : b.Max.Z;
-        int span = Math.Max(4, (int)((hi - lo) * rng.Float(0.3f, 0.7f)));
-        int from = lo + rng.Range(0, Math.Max(1, hi - lo - span));
+        int span = Math.Max(4, (int)((hi - lo) * rng.Range(0.3f, 0.7f)));
+        int from = lo + rng.Below(Math.Max(1, hi - lo - span));
         for (int z = b.Min.Z; z <= b.Max.Z; z++)
             for (int x = b.Min.X; x <= b.Max.X; x++)
             {
@@ -116,10 +116,10 @@ public static partial class StateTransforms
         int drop = yF - yL - 1;
         if (drop < 1 || drop > 8 || !BlockInfo.IsFullCube(g.Get(new Int3(mx, yL, mz)).Type)) return;
         bool alongX = rng.Chance(0.5f);
-        int sign = rng.Chance(0.5f) ? 1 : -1, len = drop + 2 + rng.Range(0, 3), wide = rng.Range(3, 7);
+        int sign = rng.Chance(0.5f) ? 1 : -1, len = drop + 2 + rng.Below(3), wide = rng.Between(3, 6);
         int a0 = (alongX ? b.Min.X : b.Min.Z) + 2, a1 = (alongX ? b.Max.X : b.Max.Z) - 2, c0 = (alongX ? b.Min.Z : b.Min.X) + 2, c1 = (alongX ? b.Max.Z : b.Max.X) - 2;
         if (a1 - a0 < len || c1 - c0 < wide) return;
-        int hinge = sign > 0 ? rng.Range(a0, a1 - len + 1) : rng.Range(a0 + len, a1 + 1), across = rng.Range(c0, c1 - wide + 2);
+        int hinge = sign > 0 ? rng.Between(a0, a1 - len) : rng.Between(a0 + len, a1), across = rng.Between(c0, c1 - wide + 2 - 1);
         Int3 At(int t, int w, int y) => alongX ? new Int3(hinge + sign * t, y, across + w) : new Int3(across + w, y, hinge + sign * t);
         // Only where nothing that matters stands, and the slab is really there along its whole run.
         for (int t = 0; t < len; t++)
@@ -156,8 +156,8 @@ public static partial class StateTransforms
     static void RoofHole(PoiInstance inst, PlainBox b, Rng rng, List<(Int3, Block)> fallen)
     {
         int w = b.Max.X - b.Min.X, d = b.Max.Z - b.Min.Z;
-        float cx = b.Min.X + w * rng.Float(0.25f, 0.75f), cz = b.Min.Z + d * rng.Float(0.25f, 0.75f);
-        Cut(inst, b, cx, cz, rng.Float(2.6f, 3.2f) + w * rng.Float(0.08f, 0.2f), rng.Float(2.6f, 3.2f) + d * rng.Float(0.08f, 0.2f), b.Eave, fallen);
+        float cx = b.Min.X + w * rng.Range(0.25f, 0.75f), cz = b.Min.Z + d * rng.Range(0.25f, 0.75f);
+        Cut(inst, b, cx, cz, rng.Range(2.6f, 3.2f) + w * rng.Range(0.08f, 0.2f), rng.Range(2.6f, 3.2f) + d * rng.Range(0.08f, 0.2f), b.Eave, fallen);
     }
 
     /// <summary>A stretch of wall or a corner gone, with the roof above it; mostly at the back or the side, so the front still tells you what it was.</summary>
@@ -166,13 +166,13 @@ public static partial class StateTransforms
         Int3 toFront = b.Front.Vec(), toSide = new(-toFront.Z, 0, toFront.X);
         float mx = (b.Min.X + b.Max.X) * 0.5f, mz = (b.Min.Z + b.Max.Z) * 0.5f, hx = (b.Max.X - b.Min.X) * 0.5f, hz = (b.Max.Z - b.Min.Z) * 0.5f;
         float halfFront = Math.Abs(toFront.X) * hx + Math.Abs(toFront.Z) * hz, halfSide = Math.Abs(toSide.X) * hx + Math.Abs(toSide.Z) * hz;
-        float along = rng.Float(-1f, 1f), out_ = rng.Chance(0.75f) ? -1f : rng.Float(-0.5f, 0.6f);
+        float along = rng.Range(-1f, 1f), out_ = rng.Chance(0.75f) ? -1f : rng.Range(-0.5f, 0.6f);
         if (rng.Chance(0.3f)) along = rng.Chance(0.5f) ? 1f : -1f;
         float cx = mx + toFront.X * out_ * halfFront + toSide.X * along * halfSide, cz = mz + toFront.Z * out_ * halfFront + toSide.Z * along * halfSide;
         // Upper storeys fall first; a ground floor keeps its sills.
         int low = b.Eave > 6 ? 5 : rng.Between(2, 3);
         float big = MathF.Min(b.Max.X - b.Min.X, b.Max.Z - b.Min.Z) * 0.14f;
-        Cut(inst, b, cx, cz, rng.Float(4f, 7f) + big, rng.Float(4f, 7f) + big, low, fallen);
+        Cut(inst, b, cx, cz, rng.Range(4f, 7f) + big, rng.Range(4f, 7f) + big, low, fallen);
     }
 
     /// <summary>Takes everything above a smooth bowl: <paramref name="low"/> at its centre, rising to clear the roof at its rim, ragged by a metre or two a column.</summary>
@@ -186,7 +186,7 @@ public static partial class StateTransforms
                 int bx = x >> 1, bz = z >> 1;
                 float dx = (bx * 2 + 1 - cx) / rx, dz = (bz * 2 + 1 - cz) / rz, d = dx * dx + dz * dz;
                 if (d >= 1f) continue;
-                int keep = Math.Max(1, low + (int)(d * d * 16f) + 2 * (int)(Hash.Cell(new Int3(bx, 0, bz), 91) % 2));
+                int keep = Math.Max(1, low + (int)(d * d * 16f) + 2 * (int)(Hash.Of(91, bx, 0, bz) % 2));
                 keep += keep & 1;
                 for (int y = keep; y <= b.Max.Y + 2; y++)
                 {
@@ -305,13 +305,13 @@ public static partial class StateTransforms
             foreach (Dir d in Dirs.Horizontal)
             {
                 Int3 c = p + d.Vec();
-                if (Firm(c) && !inst.Protected[c] && Hash.Cell(new Int3(c.X / 3, 0, c.Z / 3), 97) % 100 < 45 && rng.Chance(0.08f + 0.45f * inst.Ruin.Wear)) Put(inst, c, BlockType.Plant, Material.Plant, Weed(), Role.Debris);
+                if (Firm(c) && !inst.Protected[c] && Hash.Of(97, c.X / 3, 0, c.Z / 3) % 100 < 45 && rng.Chance(0.08f + 0.45f * inst.Ruin.Wear)) Put(inst, c, BlockType.Plant, Material.Plant, Weed(), Role.Debris);
             }
         foreach (var (p, _) in g.Blocks())
         {
             ref Block b = ref g.At(p);
             if (b.IsAir || b.Role is not (Role.Roof or Role.Wall) || !g.Get(p + Int3.Up).IsAir) continue;
-            if (Hash.Cell(new Int3(p.X / 4, 0, p.Z / 4), 99) % 100 < 45 * inst.Ruin.Wear) b.Color = b.Color.Lerp(Moss, 0.32f);
+            if (Hash.Of(99, p.X / 4, 0, p.Z / 4) % 100 < 45 * inst.Ruin.Wear) b.Color = b.Color.Lerp(Moss, 0.32f);
         }
     }
 }

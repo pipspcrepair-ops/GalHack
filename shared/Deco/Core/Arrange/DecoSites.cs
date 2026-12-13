@@ -20,7 +20,7 @@ public sealed class DecoSites
     DecoCatalogue Cat => _forge.Catalogue;
     DecoRoom _room;
     DecoPlan _plan;
-    DecoRng _rng;
+    Rng _rng;
     DecoRaster _raster;
     int _assemblies;
     DecoCover _drift;
@@ -69,10 +69,10 @@ public sealed class DecoSites
     {
         _room = room;
         _plan = new DecoPlan { Room = room };
-        _rng = new DecoRng(DecoHash.Combine(room.Seed, DecoHash.Fnv(room.Site)));
+        _rng = new Rng(Hash.Of(room.Seed, Hash.Of(room.Site)));
         _raster = new DecoRaster(room.Width, room.Depth, 0.5f);
         _assemblies = 0;
-        _drift = room.Drift ?? (DecoHash.Mix(room.Seed ^ 0x5A4D) % 2 == 0 ? DecoCover.Sand : DecoCover.Snow);
+        _drift = room.Drift ?? (Hash.Mix(room.Seed ^ 0x5A4D) % 2 == 0 ? DecoCover.Sand : DecoCover.Snow);
         switch (room.Site)
         {
             case "evacuation-jam": Jam(); break;
@@ -107,7 +107,7 @@ public sealed class DecoSites
         var own = _room.Tech == null ? list : list.Where(p => p.Tech == _room.Tech).ToList();
         var older = list.Where(p => !own.Contains(p)).ToList();
         var from = own.Count > 0 && (older.Count == 0 || _rng.Chance(0.8f)) ? own : older;
-        return from[_rng.Int(from.Count)];
+        return from[_rng.Below(from.Count)];
     }
 
     static readonly string[] Paints = { "paint-red", "paint-blue", "paint-cream", "paint-green", "paint-teal", "paint-grey", "paint-yellow", "paint-white" };
@@ -162,8 +162,8 @@ public sealed class DecoSites
     DecoPlacement PutVehicle(DecoPiece p, float x, float z, float yaw, float violence = 0, float flipChance = 0)
     {
         if (p == null) return null;
-        string paint = p.Palette == "vehicles" ? Paints[_rng.Int(Paints.Length)] : p.Palette;
-        DecoFall fall = p.Falls.Count > 0 && _rng.Chance(flipChance) ? p.Falls[_rng.Int(p.Falls.Count)] : DecoFall.None;
+        string paint = p.Palette == "vehicles" ? Paints[_rng.Below(Paints.Length)] : p.Palette;
+        DecoFall fall = p.Falls.Count > 0 && _rng.Chance(flipChance) ? p.Falls[_rng.Below(p.Falls.Count)] : DecoFall.None;
         return Put(p, x, z, yaw, 0, fall, -1, true, violence, paint)
             ?? (fall != DecoFall.None ? Put(p, x, z, yaw, 0, DecoFall.None, -1, true, violence, paint) : null);
     }
@@ -399,7 +399,7 @@ public sealed class DecoSites
         {
             stock.Add(Cat.Piece("diesel-loco"));
             string[] cars = freight || _room.Tech == DecoTech.Low ? new[] { "box-wagon", "tank-wagon", "flat-wagon", "log-wagon" } : new[] { "passenger-coach" };
-            for (int i = 0; i < 3; i++) stock.Add(Cat.Piece(cars[_rng.Int(cars.Length)]));
+            for (int i = 0; i < 3; i++) stock.Add(Cat.Piece(cars[_rng.Below(cars.Length)]));
         }
         return (stock, track, high ? GuideTop : RailTop);
     }
@@ -484,7 +484,7 @@ public sealed class DecoSites
             float z = 2.6f;
             while (z < _room.Depth - 8f)
             {
-                DecoPiece w = Cat.Piece(_room.Tech == DecoTech.High ? "maglev-coach" : wagons[_rng.Int(wagons.Length)]);
+                DecoPiece w = Cat.Piece(_room.Tech == DecoTech.High ? "maglev-coach" : wagons[_rng.Below(wagons.Length)]);
                 if (_rng.Chance(0.25f)) { z += 6f; continue; }
                 if (Put(w, tx, z + w.Depth / 2, 0, top, assembly: asm) != null) z += w.Depth + 0.5f;
                 else z += 2f;
@@ -502,8 +502,8 @@ public sealed class DecoSites
         string[] junk = _room.Site is "airliner-crash" ? new[] { "suitcase", "crash-debris" } : new[] { "suitcase", "oil-barrel", "cargo-crate", "ammo-crate", "feed-sacks" };
         for (int i = 0, tries = 0; i < count && tries < count * 4; tries++)
         {
-            DecoPiece p = Cat.Piece(junk[_rng.Int(junk.Length)]);
-            DecoFall fall = p.Falls.Count > 0 && _rng.Chance(0.5f) ? p.Falls[_rng.Int(p.Falls.Count)] : DecoFall.None;
+            DecoPiece p = Cat.Piece(junk[_rng.Below(junk.Length)]);
+            DecoFall fall = p.Falls.Count > 0 && _rng.Chance(0.5f) ? p.Falls[_rng.Below(p.Falls.Count)] : DecoFall.None;
             if (Put(p, _rng.Range(1, _room.Width - 1), _rng.Range(1, _room.Depth - 1), _rng.Range(0, 360), 0, fall) != null) i++;
         }
     }

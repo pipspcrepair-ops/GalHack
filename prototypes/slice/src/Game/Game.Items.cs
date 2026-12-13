@@ -369,9 +369,9 @@ public partial class Game
             Credit(by, s);
             return;
         }
-        Bill drops = BodyDrops(world, s, Wildlife.Rng.For(s.Seed, "drop", c.Id));
+        Bill drops = BodyDrops(world, s, c.Born);
         world.Arms.People.Drops(c, drops); // the weapon it carried, and the ammo it had left for it
-        if (_given.Remove(c, out Bill given)) drops = Less(drops, given); // (what it tossed you is on the ground already)
+        if (_given.Remove(c.Born, out Bill given)) drops = Less(drops, given); // (what it tossed you is on the ground already)
         if (!EndCreature(world, c, out Vector3 left)) Corpse(world, s, drops, world.Wildlife.WorldOf(c), c, () => c.Removed);
         else if (BagCarrier(s)) DropBag(world, s, drops, left, c.HitDir, c);
         else world.Loot.Leftovers(drops, left, SackColour(s), Claim.None, c);
@@ -418,10 +418,12 @@ public partial class Game
     /// size: metal, wiring, and a board or plate by chance. A person carries the goods of their trade
     /// (its world's rules' "carried", each by chance) and what their hands held besides a weapon (their weapon
     /// and its ammo are added from what they really had), never meat or hide. An animal, a Husk or a
-    /// Hollow leaves meat and hide (no coat has a material of its own yet) and its rare part by chance.
+    /// Hollow leaves meat and hide (no coat has a material of its own yet) and its rare part by chance. Rolled from the world and
+    /// whose body it is (<paramref name="born"/>: a creature's <see cref="Creature.Born"/>), so asking again gives the same.
     /// </summary>
-    public Bill BodyDrops(SurfaceZone world, Species s, Wildlife.Rng rng)
+    public Bill BodyDrops(SurfaceZone world, Species s, ulong born)
     {
+        var rng = new Rng(Seeds.Seed(Worlds.WorldKeyOf(world), born, Roll.Drops));
         var drops = new Bill();
         if (s.Mechanical)
         {
@@ -443,7 +445,7 @@ public partial class Game
             }
             if (world.Data.Rules.Carried.TryGetValue(s.Figure.Role.ToString().ToLowerInvariant(), out var goods))
                 foreach (SliceRules.CarriedGood g in goods)
-                    if (rng.Chance(g.Chance) && world.Data.Items.Has(g.Item)) drops.Add(g.Item, rng.Int(1, Math.Max(1, g.Most)));
+                    if (rng.Chance(g.Chance) && world.Data.Items.Has(g.Item)) drops.Add(g.Item, rng.Between(1, Math.Max(1, g.Most)));
             return drops;
         }
         if (s.Drops.Meat > 0) drops.Add("meat", s.Drops.Meat);

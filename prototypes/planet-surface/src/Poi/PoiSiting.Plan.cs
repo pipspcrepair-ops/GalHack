@@ -5,8 +5,6 @@ using System.Threading.Tasks;
 using GalHack.Terrain;
 using Planets.Gen;
 using PoiGenerator.Gen;
-using PRng = PoiGenerator.Gen.Rng;
-using GHash = Planets.Gen.Hash;
 
 namespace PlanetSurface.Poi;
 
@@ -62,7 +60,7 @@ public static partial class PoiSiting
     /// <summary>The sites a plan asks for, built side by side and seated in order. Empty if the plan found no land.</summary>
     static List<PoiSite> SetDown(PoiLibrary lib, RegionPlan plan, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, List<PoiSite> sites)
     {
-        var rng = new PRng(GHash.Of(map.Spec.Seed, 0x5E7D0));
+        var rng = new Rng(Hash.Of(map.Spec.Seed, 0x5E7D0));
         var jobs = new List<(PlannedPlace Place, FamilyDef Family, PoiState State, int Variant, ulong Spawn, OccupancyRoll Occ)>();
         int living = 0, cap = profile.LivingCap;
         // Where people survive, a home standing whole is usually lived in.
@@ -91,7 +89,7 @@ public static partial class PoiSiting
                 else living++;
             }
             int variant = profile.Variant(f, state, rng, p.Port);
-            ulong spawn = rng.NextU64();
+            ulong spawn = rng.Next();
             OccupancyRoll occ = OccupancyLayer.Applies(f, state) ? OccupancyLayer.Roll(roll.Occupancy, f, spawn, null, peopled && OccupancyLayer.Livable(f, state)) with { Tags = roll.Tags } : null;
             jobs.Add((p, f, state, variant, spawn, occ));
         }

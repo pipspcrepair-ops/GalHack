@@ -27,7 +27,7 @@ public static class PoiLights
     static uint Hex(Rgb c) => (uint)(c.R << 16 | c.G << 8 | c.B);
 
     /// <summary>The settings a mood gives a light at a cell (the cell varies the animation so neighbours don't move in step).</summary>
-    public static LightSettings Style(LightMood mood, Rgb kitLight, Int3 cell) => Style(mood, kitLight, Hash(cell));
+    public static LightSettings Style(LightMood mood, Rgb kitLight, Int3 cell) => Style(mood, kitLight, (int)(Hash.Of(0, cell.X, cell.Y, cell.Z) % 127));
 
     public static LightSettings Style(LightMood mood, Rgb kitLight, int seed) => mood switch
     {
@@ -111,6 +111,4 @@ public static class PoiLights
                 }
         return n;
     }
-
-    static int Hash(Int3 c) => (int)(((uint)c.X * 73856093u ^ (uint)c.Y * 19349663u ^ (uint)c.Z * 83492791u) % 127u);
 }

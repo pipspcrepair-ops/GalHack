@@ -34,7 +34,7 @@ public static class DecoOreTells
     /// </summary>
     public static DecoMeshData Build(DecoTellKind kind, DecoRgb ore, float glow, bool glints, ulong seed, float radius, DecoRgb? rock = null, int shape = -1, DecoRgb? growth = null)
     {
-        var rng = new DecoRng(DecoHash.Combine(seed, (ulong)kind * 977UL + 13));
+        var rng = new Rng(Hash.Of(seed, (ulong)kind * 977UL + 13));
         DecoRgb stone = rock ?? DefaultRock;
         var parts = new List<(DecoPart part, bool solid)>();
         var b = new DecoBuilder(radius * 2, radius * 2, radius * 2, seed);
@@ -63,12 +63,12 @@ public static class DecoOreTells
         {
             case DecoTellKind.Outcrop:
             {
-                int form = shape >= 0 ? shape % 3 : rng.Int(3);
+                int form = shape >= 0 ? shape % 3 : rng.Below(3);
                 float s = radius;
                 if (form == 0)
                 {
                     // Jutting slabs, tipped up out of the ground, leaning together.
-                    int n = 2 + rng.Int(3);
+                    int n = 2 + rng.Below(3);
                     for (int i = 0; i < n; i++)
                     {
                         float x = rng.Range(-0.4f, 0.4f) * s, z = (i - (n - 1) / 2f) * s * 0.45f;
@@ -95,7 +95,7 @@ public static class DecoOreTells
                 else
                 {
                     // A cluster of angular boulders.
-                    int n = 4 + rng.Int(4);
+                    int n = 4 + rng.Below(4);
                     for (int i = 0; i < n; i++)
                     {
                         float a = rng.Range(0, MathF.Tau), d = rng.Range(0, 0.65f) * s;
@@ -148,7 +148,7 @@ public static class DecoOreTells
                     var c = new Vector3(MathF.Cos(a) * d, 0, MathF.Sin(a) * d);
                     crust.Add(b.Frustum(0, c.X - sz, c.X + sz * 0.8f, c.Z - sz * 0.7f, c.Z + sz * 0.9f, 0.025f, c.X - sz * 0.8f, c.X + sz * 0.6f, c.Z - sz * 0.5f, c.Z + sz * 0.7f, DecoSlot.Node));
                 }
-                for (int i = 0; growth != null && i < 2 + rng.Int(3); i++)
+                for (int i = 0; growth != null && i < 2 + rng.Below(3); i++)
                 {
                     float a = rng.Range(0, MathF.Tau), d = rng.Range(0.2f, 0.85f) * radius;
                     var c = new Vector3(MathF.Cos(a) * d, 0, MathF.Sin(a) * d);
@@ -171,7 +171,7 @@ public static class DecoOreTells
         float veinGlow = Math.Clamp(glow, 0, 1);
         DecoRgb veinCol = ore; // the ore's own colour on every world, never the rock's (owner, 23 Nov)
         foreach (DecoPart p in b.Model.Parts.Where(p => !crust.Contains(p)))
-            DecoEmit.Part(mesh, p, (at, n, _) => (crust.Contains(p) ? tinted : stone).Scale(0.82f + 0.3f * DecoHash.At(at, seed) + (n.Y > 0.6f ? 0.08f : 0)).Lerp(ore, 0.03f), _ => DecoSurface.Matte, v => v.Y < 0 ? v with { Y = 0 } : v);
+            DecoEmit.Part(mesh, p, (at, n, _) => (crust.Contains(p) ? tinted : stone).Scale(0.82f + 0.3f * DecoGeo.Speckle(at, seed) + (n.Y > 0.6f ? 0.08f : 0)).Lerp(ore, 0.03f), _ => DecoSurface.Matte, v => v.Y < 0 ? v with { Y = 0 } : v);
         var tris = mesh.AllTriangles().ToList();
         DecoSurface veinSurface = veinGlow > 0.45f ? DecoSurface.Glow : DecoSurface.Matte;
         var glintAt = new List<Vector3>();
@@ -181,7 +181,7 @@ public static class DecoOreTells
             for (int i = 0; i + 1 < path.Count; i++)
             {
                 var strip = new DecoPart { Kind = DecoPrim.Cylinder, Segments = 4, Slot = DecoSlot.Node, M = DecoGeo.Along(path[i], path[i + 1], width * 0.8f, width * 0.35f) };
-                DecoEmit.Part(mesh, strip, (at, n, _) => veinSurface == DecoSurface.Glow ? veinCol.Scale(0.45f + 0.4f * veinGlow) : veinCol.Scale(0.9f + 0.2f * DecoHash.At(at, seed + 3)), _ => veinSurface, v => v.Y < 0 ? v with { Y = 0 } : v);
+                DecoEmit.Part(mesh, strip, (at, n, _) => veinSurface == DecoSurface.Glow ? veinCol.Scale(0.45f + 0.4f * veinGlow) : veinCol.Scale(0.9f + 0.2f * DecoGeo.Speckle(at, seed + 3)), _ => veinSurface, v => v.Y < 0 ? v with { Y = 0 } : v);
                 if (glints && rng.Chance(0.12f)) glintAt.Add(path[i]);
             }
         }
@@ -194,10 +194,10 @@ public static class DecoOreTells
         foreach (DecoPart crack in hairlines)
             DecoEmit.Part(mesh, crack, (_, _, _) => veinCol.Scale(0.35f + 0.35f * veinGlow), _ => veinGlow > 0.45f ? DecoSurface.Glow : DecoSurface.Matte);
         foreach (DecoPart p in crust)
-            DecoEmit.Part(mesh, p, (at, n, _) => (p.Slot == DecoSlot.Node ? stone.Lerp(ore, 0.2f).Lerp(new DecoRgb(0.9f, 0.88f, 0.84f), 0.06f) : tinted).Scale(0.85f + 0.3f * DecoHash.At(at, seed + 5)),
+            DecoEmit.Part(mesh, p, (at, n, _) => (p.Slot == DecoSlot.Node ? stone.Lerp(ore, 0.2f).Lerp(new DecoRgb(0.9f, 0.88f, 0.84f), 0.06f) : tinted).Scale(0.85f + 0.3f * DecoGeo.Speckle(at, seed + 5)),
                 _ => p.Slot == DecoSlot.Node && glints ? DecoSurface.Metal : DecoSurface.Matte, v => v.Y < 0 ? v with { Y = 0 } : v);
         foreach (DecoPart p in plants)
-            DecoEmit.Part(mesh, p, (at, _, _) => growth.Value.Scale(0.8f + 0.3f * DecoHash.At(at, seed + 9)), _ => DecoSurface.Leaf);
+            DecoEmit.Part(mesh, p, (at, _, _) => growth.Value.Scale(0.8f + 0.3f * DecoGeo.Speckle(at, seed + 9)), _ => DecoSurface.Leaf);
         mesh.RecomputeBounds();
         DecoEmit.Collision(mesh, parts.Where(x => x.solid).Select(x => x.part), 8);
         if (!parts.Any(x => x.solid)) mesh.Boxes.Clear();
@@ -205,7 +205,7 @@ public static class DecoOreTells
     }
 
     /// <summary>Small stones scattered in a disc, each a little low-poly lump on the ground.</summary>
-    static void Pebbles(DecoBuilder b, DecoRng rng, List<DecoPart> into, float radius, int count, float min, float max, DecoSlot slot)
+    static void Pebbles(DecoBuilder b, Rng rng, List<DecoPart> into, float radius, int count, float min, float max, DecoSlot slot)
     {
         for (int i = 0; i < count; i++)
         {

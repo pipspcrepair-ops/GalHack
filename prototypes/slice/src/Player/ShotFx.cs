@@ -182,7 +182,7 @@ public partial class ShotFx : Node3D
 
         s.StarMaterial.AlbedoTexture = f.Style == FlashStyle.Star ? _starTexture : _bloomTexture;
         s.StarMaterial.AlbedoColor = new Color(col.R * dim, col.G * dim, col.B * dim);
-        float flicker = 0.85f + 0.3f * (float)(_fired * 2654435761UL % 1000UL / 1000.0);
+        float flicker = 0.85f + 0.3f * Hash.Unit((ulong)_fired);
         float wide = f.Style == FlashStyle.Star ? 2.4f : f.Style == FlashStyle.Bloom ? 2.0f : 1.5f;
         s.Star.Scale = Vector3.One * size * wide * flicker;
         s.Star.Position = Vector3.Forward * size * 0.15f;

@@ -6,6 +6,7 @@ using GalHack.Items;
 using Godot;
 using PlanetSurface.Infra;
 using PoiGenerator.Gen;
+using Slice.Game;
 using Slice.Items;
 using Slice.Surface;
 
@@ -67,17 +68,13 @@ public partial class RuinLoot : Node
 
     void Make(FlavourRuin ruin, PoiInstance inst)
     {
-        ItemCatalogue items = Zone.Data.Items;
+        WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
         int[] size = Zone.Data.Rules.Containers.Corpse;
         var (cx, cz) = ruin.Center;
         Vector3 point = Places.NearestPoint(new Vector3((float)cx, 0f, (float)cz));
         foreach (LootCache c in inst.Caches)
         {
-            var bill = new Bill();
-            int k = 0;
-            foreach (LootItem li in c.Items)
-                if (items.TryGet(li.Id, out ItemDef def)) bill.Add(def.Id, PoiPlaces.CountOf(def, c.Tier, Hash.Cell(c.Cell, (uint)(++k * 31))));
-            Slice.Arms.ArmsLoot.Add(bill, inst.Family.Tags, c.Tier, c.Secret, (int)inst.Tech, Hash.Cell(c.Cell, 0xA77u), Zone.Data.Arms, items); // weapons by place and rarity
+            Bill bill = PoiPlaces.CacheBill(world, inst.SpawnSeed, inst, c, Zone.Data.Items, Zone.Data.Arms);
             Vector3 at = Zone.Planet.NearestCopy(new Vector3(ruin.OriginX + c.Cell.X + 0.5f, ruin.OriginY + c.Cell.Y + 0.05f, ruin.OriginZ + c.Cell.Z + 0.5f), point);
             Lootable loot = Zone.Loot.Create(LootKind.Cache, "Cache", at, Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill);
             loot.Radius = 0.55f;

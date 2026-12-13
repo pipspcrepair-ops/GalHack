@@ -8,6 +8,9 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
     <Compile Include="..\..\shared\Testing\Checks.cs" />
     <Compile Include="..\..\shared\Testing\Rolls.cs" />
     <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->

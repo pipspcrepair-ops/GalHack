@@ -104,7 +104,7 @@ public partial class CreatureShotTest : FocusScene
         var wings = Wings(fauna);
         for (ulong k = 1; k <= 8 && wings.Count == 0; k++)
         {
-            wings = Wings(new FaunaGenerator(_game.Zone.Data.Wildlife.Fauna).Generate(_game.Zone.Planet.Spec.Seed ^ (k * 0x9E3779B97F4A7C15UL), 0.25f, bloom: false));
+            wings = Wings(new FaunaGenerator(_game.Zone.Data.Wildlife.Fauna).Generate(Hash.Of(_game.Zone.Planet.Spec.Seed, k), 0.25f, bloom: false));
             if (wings.Count > 0) GD.Print($"  (TEST: no flyer in this world's fauna: one of a fauna rolled for another seed, the {k}th tried)");
         }
         if (wings.Count == 0) { new Wanted("flyer in the world's fauna or 8 others rolled").Lacked(World.ToString()); yield break; }

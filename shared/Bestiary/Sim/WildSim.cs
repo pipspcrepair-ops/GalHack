@@ -474,11 +474,12 @@ public sealed class WildSim
             Home = position,
             Yaw = 0f,
         };
-        c.Rng = new Rng(Rng.Mix(species.Seed, (ulong)c.Id));
+        c.Born = Hash.Of(species.Seed, (ulong)c.Id);
+        c.Rng = new Rng(c.Born);
         // A kind drawn from several bodies (a world's Husks) is one of them each time.
         if (!asIs && species.Hosts is { Count: > 0 } hosts)
         {
-            species = hosts[c.Rng.Int(0, hosts.Count - 1)];
+            species = hosts[c.Rng.Between(0, hosts.Count - 1)];
             c.Species = species;
             c.Health = species.Stats.MaxHealth;
         }
@@ -533,7 +534,7 @@ public sealed class WildSim
         {
             herd = new Herd { Home = center, Goal = center, Center = center, Spread = HerdSpread(species, count) };
             // People go about as a band: its stance rolled now, from who they are and their world.
-            if (species.Behaviour == Behaviour.Folk) herd.Party = Party.Roll(species, Rng.Mix(species.Seed, (ulong)_nextId));
+            if (species.Behaviour == Behaviour.Folk) herd.Party = Party.Roll(species, Hash.Of(species.Seed, (ulong)_nextId));
             Herds.Add(herd);
         }
         Pack pack = null;
@@ -582,7 +583,7 @@ public sealed class WildSim
     void Kennel(Herd band, Vector3 at, Rng rng, Func<Vector3, bool> allow)
     {
         if (Beasts.Count == 0 || !rng.Chance(Data.People.Keeps(band.Party.Raids ? "raiders" : "band"))) return;
-        Species s = Beasts[rng.Int(0, Beasts.Count - 1)];
+        Species s = Beasts[rng.Between(0, Beasts.Count - 1)];
         for (int i = rng.Chance(0.4f) ? 2 : 1; i > 0; i--)
         {
             Vector3 p = FreeSpot(at + new Vector3(rng.Range(-4f, 4f), 0f, rng.Range(-4f, 4f)), rng);

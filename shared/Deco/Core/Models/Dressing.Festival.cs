@@ -34,7 +34,7 @@ public static partial class DecoDressing
                 bool broken = b.Rng.Chance(a.Wear * 0.4f);
                 if (broken && b.Rng.Chance(0.5f)) (a0, a1) = (a1, a0);
                 float slack = 0.04f + 0.03f * k + a.Wear * 0.03f, w = prayer ? 0.42f : 0.4f, len = prayer ? 0.48f : 0.5f;
-                int offset = b.Rng.Int(4);
+                int offset = b.Rng.Below(4);
                 Line(b, a0, a1, slack, 0.008f, prayer ? DecoSlot.Linen : DecoSlot.Dark, broken, prayer ? 0.38f : 0.36f,
                     (at, dir, i) =>
                     {
@@ -185,10 +185,10 @@ public static partial class DecoDressing
             b.Box(-w / 2, 0.86f, -d / 2 - 0.05f, w / 2, 0.92f, -d / 2 + 0.55f, a.Era == DecoTech.Low ? DecoSlot.Wood : DecoSlot.Body);
             b.Box(-w / 2 + 0.06f, 0.05f, -d / 2 - 0.03f, w / 2 - 0.06f, 0.86f, -d / 2, a.Era == DecoTech.Low ? DecoSlot.Wood : DecoSlot.Trim);
             // What it sold, gone hard on the counter.
-            for (int i = 0, n = 3 + b.Rng.Int(4); i < n; i++)
+            for (int i = 0, n = 3 + b.Rng.Below(4); i < n; i++)
             {
                 float x = R(b, -w / 2 + 0.25f, w / 2 - 0.25f), z = R(b, -d / 2 + 0.1f, -d / 2 + 0.4f);
-                switch (b.Rng.Int(3))
+                switch (b.Rng.Below(3))
                 {
                     case 0: b.Cyl(x, 0.92f, z, R(b, 0.08f, 0.13f), R(b, 0.06f, 0.12f), i % 2 == 0 ? DecoSlot.Linen : DecoSlot.Paper, 10).Rots(); break;
                     case 1: b.Cyl(x, 0.92f, z, 0.14f, 0.12f, a.Era == DecoTech.Low ? DecoSlot.Wood : DecoSlot.Plastic, 10); break;
@@ -285,9 +285,9 @@ public static partial class DecoDressing
                 }
             }
             // What the crowd left on the seats.
-            for (int i = 0, n = 2 + b.Rng.Int(4); i < n; i++)
+            for (int i = 0, n = 2 + b.Rng.Below(4); i < n; i++)
             {
-                int row = b.Rng.Int(rows);
+                int row = b.Rng.Below(rows);
                 float y = rise * (row + 1) + (a.Era == DecoTech.High ? 0f : 0.05f), z = z0 + row * step + 0.55f, x = R(b, -w / 2 + 0.3f, w / 2 - 0.3f);
                 if (a.Era == DecoTech.High) { y = rise * (row + 1); z = z0 + row * step + 0.1f; }
                 if (b.Rng.Chance(0.5f)) b.Cyl(x, y, z, 0.04f, 0.1f, DecoSlot.Paper, 8).Ghost();
@@ -426,7 +426,7 @@ public static partial class DecoDressing
             }
             // Its figure: a great head, a flower, an arch of rings, or the emblem on a disc.
             float cz = (z0 + z1) / 2;
-            int kind = b.Rng.Int(4);
+            int kind = b.Rng.Below(4);
             Vector3 fall = new(w / 2 + 1.3f, 0, cz + R(b, -1f, 1f));
             float fy = lost ? 0f : bed;
             float fx = lost ? fall.X : 0f;
@@ -502,7 +502,7 @@ public static partial class DecoDressing
                 using (b.Turn(new Vector3(x, 0, z), 0, R(b, 0, 90)))
                     b.Box(x - s / 2, 0, z - s / 2, x + s / 2, 0.004f, z + s / 2, i % 5 == 4 ? DecoSlot.Paper : ClothOf(i)).Soft().Ghost().As(DecoFinish.Paper);
             }
-            for (int k = 0, m = 2 + b.Rng.Int(4); k < m; k++)
+            for (int k = 0, m = 2 + b.Rng.Below(4); k < m; k++)
             {
                 var p = new Vector3(R(b, -spread, spread), 0.004f, R(b, -spread, spread));
                 float an = R(b, 0, MathF.Tau);
@@ -514,7 +514,7 @@ public static partial class DecoDressing
                     p = q;
                 }
             }
-            for (int k = 0, m = b.Rng.Int(3); k < m; k++)
+            for (int k = 0, m = b.Rng.Below(3); k < m; k++)
             {
                 float x = R(b, -spread, spread), z = R(b, -spread, spread), an = R(b, 0, MathF.Tau);
                 b.Tube(new Vector3(x, 0.045f, z), new Vector3(x + MathF.Cos(an) * 0.1f, 0.045f, z + MathF.Sin(an) * 0.1f), 0.045f, DecoSlot.Paper, 8, 0.75f).Ghost();
@@ -523,12 +523,12 @@ public static partial class DecoDressing
 
         r["instruments"] = (b, a) =>
         {
-            int n = 2 + b.Rng.Int(3);
+            int n = 2 + b.Rng.Below(3);
             for (int i = 0; i < n; i++)
             {
                 float x = R(b, -0.9f, 0.9f), z = R(b, -0.9f, 0.9f), yaw = R(b, 0, 360);
                 using (b.Turn(new Vector3(x, 0, z), 0, yaw))
-                    switch ((i + b.Rng.Int(4)) % 4)
+                    switch ((i + b.Rng.Below(4)) % 4)
                     {
                         case 0:
                             // A drum on its side.
@@ -578,12 +578,12 @@ public static partial class DecoDressing
 
         r["costumes"] = (b, a) =>
         {
-            int n = 2 + b.Rng.Int(3);
+            int n = 2 + b.Rng.Below(3);
             for (int i = 0; i < n; i++)
             {
                 float x = R(b, -0.9f, 0.9f), z = R(b, -0.9f, 0.9f);
                 using (b.Turn(new Vector3(x, 0, z), 0, R(b, 0, 360)))
-                    switch (b.Rng.Int(5))
+                    switch (b.Rng.Below(5))
                     {
                         case 0:
                             // A tall hat, fallen on its side, its brim on the ground.
@@ -631,7 +631,7 @@ public static partial class DecoDressing
                 case DecoTech.Mid: b.Tube(-w / 2, y, 0, w / 2, y, 0, 0.03f, DecoSlot.Metal, 8); break;
                 default: b.Box(-w / 2, y - 0.04f, -0.04f, w / 2, y + 0.04f, 0.04f, DecoSlot.Plastic); b.Box(-w / 2, y - 0.045f, -0.045f, w / 2, y - 0.03f, 0.045f, DecoSlot.Lamp).Lit().Ghost(); break;
             }
-            int n = 2 + b.Rng.Int(4);
+            int n = 2 + b.Rng.Below(4);
             for (int i = 0; i < n; i++)
             {
                 float x = -w / 2 + 0.3f + (w - 0.6f) * (i + 0.5f) / n + R(b, -0.1f, 0.1f);
@@ -644,7 +644,7 @@ public static partial class DecoDressing
                 }
                 b.Box(x - 0.08f, y + 0.03f, -0.05f, x + 0.08f, y + 0.06f, 0.05f, DecoSlot.Fabric).Soft().Ghost();
             }
-            for (int i = 0, m = 1 + b.Rng.Int(3); i < m; i++)
+            for (int i = 0, m = 1 + b.Rng.Below(3); i < m; i++)
             {
                 float x = R(b, -w / 2, w / 2), z = R(b, -0.9f, -0.4f), lean = R(b, -15, 15);
                 using (b.Turn(new Vector3(x, 0, z), lean, 0, R(b, -10, 10)))
@@ -697,7 +697,7 @@ public static partial class DecoDressing
         r["belongings"] = (b, a) =>
         {
             string style = a.Style;
-            int n = 2 + b.Rng.Int(3);
+            int n = 2 + b.Rng.Below(3);
             for (int i = 0; i < n; i++)
             {
                 float x = R(b, -1f, 1f), z = R(b, -1f, 1f);
@@ -759,10 +759,10 @@ public static partial class DecoDressing
                                 for (int k = 0; k < 6; k++) b.Box(x - 0.35f + (k % 3) * 0.24f, by + 0.05f, z - 0.4f + (k / 3) * 0.4f, x - 0.15f + (k % 3) * 0.24f, by + 0.05f + R(b, 0.15f, 0.35f), z - 0.1f + (k / 3) * 0.4f, ClothOf(k)).As(DecoFinish.Paper);
                                 break;
                             }
-                            for (int k = 0, m = 2 + b.Rng.Int(4); k < m; k++) b.Box(x - 0.12f, k * 0.04f, z - 0.17f, x + 0.12f, k * 0.04f + 0.035f, z + 0.17f, ClothOf(k + i)).Ghost().As(DecoFinish.Paper);
+                            for (int k = 0, m = 2 + b.Rng.Below(4); k < m; k++) b.Box(x - 0.12f, k * 0.04f, z - 0.17f, x + 0.12f, k * 0.04f + 0.035f, z + 0.17f, ClothOf(k + i)).Ghost().As(DecoFinish.Paper);
                             break;
                         default:
-                            switch ((i + b.Rng.Int(4)) % 4)
+                            switch ((i + b.Rng.Below(4)) % 4)
                             {
                                 case 0:
                                     // A seat, knocked over now and then.

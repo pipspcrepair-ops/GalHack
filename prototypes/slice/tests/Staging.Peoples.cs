@@ -6,7 +6,6 @@ using GalHack.Physics.Engine;
 using Godot;
 using Slice.Places;
 using Wildlife;
-using Rng = Wildlife.Rng;
 using WeatherKind = Weather.Model.WeatherKind;
 using Mood = PoiGenerator.Gen.Mood;
 
@@ -107,14 +106,14 @@ public sealed partial class Staging
         var line = new List<Species>();
         foreach (Folk f in folks)
         {
-            Founders founders = g.FoundersOf(rng.NextU64());
+            Founders founders = g.FoundersOf(rng.Next());
             founders.Folk = f;
             founders.Second = null;
             founders.Outsiders = 0f;
             founders.SkinHue = rng.Range(f.SkinHue);
             founders.SkinSat = rng.Range(f.SkinSat);
             founders.SkinValue = rng.Range(f.SkinVal);
-            Species s = g.Person(rng.NextU64(), f.Id == "vharn" ? PersonRole.Guard : PersonRole.Worker, founders: founders);
+            Species s = g.Person(rng.Next(), f.Id == "vharn" ? PersonRole.Guard : PersonRole.Worker, founders: founders);
             line.Add(s);
             GD.Print($"  {f.Id}: {f.Covering}, crown {f.Crown}, mouth {f.Mouth}{(f.Tusks ? "+tusks" : "")}, eyes {f.Eyes}, ears {f.Ears}, tail {f.Tail}, back {f.Back}; {s.Figure.Height:F2} m (top {s.Figure.Top:F2}); [{string.Join(", ", s.Figure.Wear)}]");
         }
@@ -140,7 +139,7 @@ public sealed partial class Staging
         foreach (int x in Shot(Path.Combine(dir, "at-30m.png"))) yield return x;
         // The same folk taken by the worms: the worms read on every head.
         foreach (Node n in stage.GetChildren()) n.QueueFree();
-        var husks = line.Select(s => Husks.Turn(s, rng.NextU64(), g.HuskRules)).ToList();
+        var husks = line.Select(s => Husks.Turn(s, rng.Next(), g.HuskRules)).ToList();
         Row(stage, husks, spot, 1.6f);
         Look(spot + new Vector3(1.2f, 1.45f, 6.4f), spot + Vector3.Up * 1.1f);
         foreach (int x in _drive.Wait(10)) yield return x;
@@ -165,14 +164,14 @@ public sealed partial class Staging
         var line = new List<Species>();
         foreach (var (name, cw) in climates)
         {
-            cw.Seed = rng.NextU64();
+            cw.Seed = rng.Next();
             cw.Alienness = 0f;
             cw.Backdrop = life.World.Backdrop;
             var g = new PeopleGenerator(life.Data.People, cw);
             foreach (PersonRole r in new[] { PersonRole.Worker, PersonRole.Trader })
             {
-                Species s = g.Person(rng.NextU64(), r);
-                if (s.Figure.Folk != null && !s.Figure.Folk.Human) s = g.Person(rng.NextU64(), r);
+                Species s = g.Person(rng.Next(), r);
+                if (s.Figure.Folk != null && !s.Figure.Folk.Human) s = g.Person(rng.Next(), r);
                 line.Add(s);
                 GD.Print($"  {name} {r}: {s.Figure.Dress}, layers [{string.Join(", ", s.Figure.Layered)}], wear [{string.Join(", ", s.Figure.Wear)}], warmth {s.Figure.Warmth:F1}, worn {s.Figure.Worn:F2}");
             }
@@ -192,21 +191,21 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(5)) yield return x;
         foreach (int x in Shot(Path.Combine(dir, "hot-close.png"))) yield return x;
         // Humidity is regional: two regions of one world side by side, in the same heat, then the same cold.
-        var one = new PeopleGenerator(life.Data.People, new WorldConditions { Seed = rng.NextU64(), Alienness = 0f, TempC = 15f, Backdrop = life.World.Backdrop });
+        var one = new PeopleGenerator(life.Data.People, new WorldConditions { Seed = rng.Next(), Alienness = 0f, TempC = 15f, Backdrop = life.World.Backdrop });
         foreach (var (name, temp) in new[] { ("hot", 34f), ("cold", 0f) })
         {
             foreach (Node n in stage.GetChildren()) n.QueueFree();
             var pair = new List<Species>();
             foreach (float wet in new[] { 0.72f, 0.12f })
             {
-                Founders f = one.FoundersOf(rng.NextU64());
+                Founders f = one.FoundersOf(rng.Next());
                 f.Folk = one.Folk;
                 f.Second = null;
                 f.Outsiders = 0f;
                 f.Locale = new Locale { TempC = temp, Humidity = wet };
                 foreach (PersonRole r in new[] { PersonRole.Worker, PersonRole.Farmer, PersonRole.Trader })
                 {
-                    Species s = one.Person(rng.NextU64(), r, founders: f);
+                    Species s = one.Person(rng.Next(), r, founders: f);
                     pair.Add(s);
                     GD.Print($"  {name}, humidity {wet:F2}, {r}: {s.Figure.Dress} [{string.Join(", ", s.Figure.Wear)}] layers [{string.Join(", ", s.Figure.Layered)}] {s.Figure.Prop}");
                 }

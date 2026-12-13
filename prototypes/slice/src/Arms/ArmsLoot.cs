@@ -17,11 +17,10 @@ public static class ArmsLoot
     static readonly string[] Armed = { "military", "fort", "police", "bunker", "barracks", "armory", "armoury", "garrison", "outpost", "security", "prison", "checkpoint", "gang", "raider" };
     static readonly string[] Homes = { "house", "farmstead", "settlement", "civilian", "farm", "home", "shop", "wayside" };
 
-    /// <summary>Weapons (with ammo) put in one cache: the place's tags, the cache's tier, whether it's deep (a vault, a hidden stash), the era (0 low, 1 mid, 2 high), and a hash for the rolls.</summary>
-    public static void Add(Bill bill, IReadOnlyCollection<string> tags, int tier, bool deep, int era, uint hash, Armoury table, ItemCatalogue items)
+    /// <summary>Weapons (with ammo) put in one cache: the place's tags, the cache's tier, whether it's deep (a vault, a hidden stash), the era (0 low, 1 mid, 2 high), and the cache's own rolls.</summary>
+    public static void Add(Bill bill, IReadOnlyCollection<string> tags, int tier, bool deep, int era, Rng rng, Armoury table, ItemCatalogue items)
     {
         if (table == null || items == null) return;
-        var rng = Rng.For(hash, "arms-loot");
         bool armed = Any(tags, Armed), home = Any(tags, Homes);
         string item = null;
         if (deep && era >= 1 && rng.Chance(0.25f + 0.1f * tier)) item = rng.Chance(0.5f) ? "break-launcher" : "shoulder-tube";
@@ -34,7 +33,7 @@ public static class ArmsLoot
         WeaponDef w = table.OfItem(item);
         if (w == null) return;
         bill.Add(item, 1);
-        if (w.Ammo != "" && w.Ammo != w.Item && items.Has(w.Ammo)) bill.Add(w.Ammo, rng.Int(1, 2 + tier));
+        if (w.Ammo != "" && w.Ammo != w.Item && items.Has(w.Ammo)) bill.Add(w.Ammo, rng.Between(1, 2 + tier));
     }
 
     static string LongGun(int era, Rng rng) => era switch

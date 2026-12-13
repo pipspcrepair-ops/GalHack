@@ -51,7 +51,7 @@ public sealed class SandboxTerrain : ITerrainSource
     public SandboxTerrain(int seed)
     {
         Seed = seed;
-        var rng = new SplitMix64((ulong)(uint)seed * 0x9E3779B97F4A7C15ul + 41);
+        var rng = new Rng(Hash.Of((uint)seed, 41));
         _hills = (uint)rng.Next();
         _ridge = (uint)rng.Next();
         _soil = (uint)rng.Next();

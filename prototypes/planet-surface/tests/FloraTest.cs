@@ -9,7 +9,6 @@ using PlanetSurface.Poi;
 using PlanetSurface.Skies;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
-using Rng = Planets.Gen.Rng;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
 
@@ -30,7 +29,7 @@ public partial class FloraTest : Node
     const int NearBudget = 400, FarBudget = 160, CoverBudget = 75, CropBudget = 240;
 
 
-    ulong Fresh() => _seeds = Planets.Gen.Hash.Mix(_seeds + 0x9E37);
+    ulong Fresh() => _seeds = Hash.Mix(_seeds + 0x9E37);
 
     public override void _Ready()
     {
@@ -380,7 +379,7 @@ public partial class FloraTest : Node
         var rng = new Rng(Fresh());
         for (int i = 0; i < spots; i++)
         {
-            double x = rng.NextFloat() * m.WidthMeters, z = rng.NextFloat() * m.HeightMeters;
+            double x = rng.Float() * m.WidthMeters, z = rng.Float() * m.HeightMeters;
             float a = f.RegionAt(x, z), b = f.RegionAt(x + 40, z);
             low = Math.Min(low, a);
             high = Math.Max(high, a);
@@ -403,7 +402,7 @@ public partial class FloraTest : Node
             var rng = new Rng(Fresh());
             for (int i = 0; i < 8; i++)
             {
-                int fx = (int)(rng.NextFloat() * (m.WidthMeters / FarBuilder.Size)), fz = (int)(rng.NextFloat() * (m.HeightMeters / FarBuilder.Size));
+                int fx = (int)(rng.Float() * (m.WidthMeters / FarBuilder.Size)), fz = (int)(rng.Float() * (m.HeightMeters / FarBuilder.Size));
                 var job = new FarJob { Fx = fx, Fz = fz, Lod = 0 };
                 FarBuilder.Build(job, source, pal, new HashSet<long>());
                 if (job.Error != null) throw job.Error;
@@ -506,7 +505,7 @@ public partial class FloraTest : Node
             int covered = 0, coverOnBuilt = 0, coverProud = 0;
             for (int i = 0; i < 40; i++)
             {
-                int fx = (int)(rng.NextFloat() * tiles.CountX), fz = (int)(rng.NextFloat() * tiles.CountZ);
+                int fx = (int)(rng.Float() * tiles.CountX), fz = (int)(rng.Float() * tiles.CountZ);
                 var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
                 FarBuilder.Build(job, w.Source, w.Palette, new HashSet<long>());
                 if (job.Error != null) throw job.Error;
@@ -540,7 +539,7 @@ public partial class FloraTest : Node
                     if (Drawn(cut) != Drawn(job) - 1 || cut.Solids.Any(s => s.Id == tree.Id)) unfelled++;
                 }
                 unset += job.Solids.Count(s => s.Fellable && s.Plant < 0);
-                int cx = fx * 8 + (int)(rng.NextFloat() * 8), cz = fz * 8 + (int)(rng.NextFloat() * 8);
+                int cx = fx * 8 + (int)(rng.Float() * 8), cz = fz * 8 + (int)(rng.Float() * 8);
                 CoverCell cell = CoverBuilder.Build(cx, cz, w.Source, w.Palette, new HashSet<long>());
                 foreach (var (plant, buffer, count) in cell.Plants)
                 {

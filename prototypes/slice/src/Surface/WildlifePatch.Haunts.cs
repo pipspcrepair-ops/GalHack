@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Godot;
 using PlanetSurface.Poi;
 using Wildlife;
-using Rng = Wildlife.Rng;
 
 namespace Slice.Surface;
 
@@ -112,8 +111,8 @@ public partial class WildlifePatch
                 if (!c.Removed && !c.Dead && h.Kinds.Contains(c.Species.Adult ?? c.Species) && WildSim.Flat(c.Position - at).Length() < h.Radius + HauntReach + 20f) there++;
             if (there >= h.Want) continue;
             var rng = Rng.For(Life.Seed, "haunt", ++_hauntRolls);
-            Species s = h.Kinds[rng.Int(0, h.Kinds.Count - 1)];
-            int count = Math.Min(h.Want - there, Math.Max(1, rng.Int(Math.Min(s.GroupMin, 3), Math.Min(3, s.GroupMax))));
+            Species s = h.Kinds[rng.Between(0, h.Kinds.Count - 1)];
+            int count = Math.Min(h.Want - there, Math.Max(1, rng.Between(Math.Min(s.GroupMin, 3), Math.Min(3, s.GroupMax))));
             if (PutAt(p, s, count, at, h.Radius, h.Radius + HauntReach, rng) is { Count: > 0 } group)
             {
                 foreach (Creature c in group) c.Home = at;

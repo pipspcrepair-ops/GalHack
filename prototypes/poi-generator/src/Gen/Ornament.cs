@@ -42,19 +42,19 @@ public static class Ornament
         ulong world = 0;
         if (inst.World is { } w)
         {
-            world = Hash.Combine((ulong)w.Before, (ulong)w.Now, (ulong)w.Trade);
+            world = Hash.Of((ulong)w.Before, (ulong)w.Now, (ulong)w.Trade);
             if (w.Paint is { } p)
-                foreach (Rgb c in new[] { p.Main, p.Accent, p.Roof, p.Cloth }) world = Hash.Combine(world, (ulong)(c.R | c.G << 8 | c.B << 16));
+                foreach (Rgb c in new[] { p.Main, p.Accent, p.Roof, p.Cloth }) world = Hash.Of(world, (ulong)(c.R | c.G << 8 | c.B << 16));
         }
         TechLevel tech = inst.Tech ?? inst.Layout.Tech ?? TechLevel.Mid;
         bool alien = inst.Layout.Family.Style?.StartsWith("alien", System.StringComparison.Ordinal) ?? false;
-        return Hash.Combine(world, (ulong)tech + 1, Hash.Combine((ulong)inst.Layout.Family.Faction + 7, alien ? 1UL : 2UL));
+        return Hash.Of(world, (ulong)tech + 1, Hash.Of((ulong)inst.Layout.Family.Faction + 7, alien ? 1UL : 2UL));
     }
 
     /// <summary>The vocabulary a builder rolls, the same for every place it builds.</summary>
     public static Vocab For(PoiInstance inst)
     {
-        var r = new Rng(Hash.Combine(Builder(inst), 0x0A11A3UL));
+        var r = new Rng(Hash.Of(Builder(inst), 0x0A11A3UL));
         TechLevel tech = inst.Tech ?? inst.Layout.Tech ?? TechLevel.Mid;
         bool high = Shaping.High(inst);
         // (Low tech leans to chimneys and bracketed eaves, high tech to framed halls and spires; each world picks among them.)

@@ -72,7 +72,7 @@ public sealed class Spawner
             int total = 0;
             for (int g = 0; g < groups; g++)
             {
-                int count = Math.Max(1, _rng.Int(s.GroupMin, s.GroupMax));
+                int count = Math.Max(1, _rng.Between(s.GroupMin, s.GroupMax));
                 total += count;
                 Place(s, Habitat(s, g), count, respawn: false);
             }
@@ -106,7 +106,7 @@ public sealed class Spawner
             _wait[s] = _wait.GetValueOrDefault(s, _rules.RespawnSeconds) - elapsed;
             if (_wait[s] > 0f) continue;
             if (stayed) continue;
-            int count = s.Rig == RigKind.Swarm ? 1 : Math.Clamp(_rng.Int(s.GroupMin, s.GroupMax), 1, missing);
+            int count = s.Rig == RigKind.Swarm ? 1 : Math.Clamp(_rng.Between(s.GroupMin, s.GroupMax), 1, missing);
             int placed = Place(s, Habitat(s, 1), count, respawn: true);
             if (placed == 0) continue; // nowhere it may go right now: try again next check
             Respawned += placed;
@@ -187,7 +187,7 @@ public sealed class Spawner
             }
         }
         if (s.Behaviour == Behaviour.Herd && group == 0) return new Vector3(_rng.Range(-15f, 15f), 0f, _rng.Range(-30f, -15f));
-        if (s.Behaviour == Behaviour.Ambusher && _groves.Count > 0) return _groves[_rng.Int(0, _groves.Count - 1)] + Ring(_rng, 14f, 24f);
+        if (s.Behaviour == Behaviour.Ambusher && _groves.Count > 0) return _groves[_rng.Between(0, _groves.Count - 1)] + Ring(_rng, 14f, 24f);
         if (s.Plan == BodyPlan.Giant) return group == 0 ? new Vector3(_rng.Range(30f, 60f), 0f, _rng.Range(-110f, -80f)) : Ring(_rng, 90f, 180f);
         if (s.Behaviour is Behaviour.Predator or Behaviour.PackHunter) return Ring(_rng, 50f, 120f);
         return Ring(_rng, group == 0 ? 25f : 40f, 170f);

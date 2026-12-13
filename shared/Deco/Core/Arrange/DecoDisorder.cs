@@ -21,7 +21,7 @@ public sealed class DecoDisorder
     DecoPlan _plan;
     DecoRoom _room;
     DecoRaster _raster;
-    DecoRng _rng;
+    Rng _rng;
     List<DecoRect> _aprons;
 
     DecoDisorder(DecoForge forge, DecoArrangements arr)
@@ -37,7 +37,7 @@ public sealed class DecoDisorder
     {
         _plan = plan;
         _room = plan.Room;
-        _rng = new DecoRng(DecoHash.Combine(_room.Seed, 0xD150DE7UL));
+        _rng = new Rng(Hash.Of(_room.Seed, 0xD150DE7UL));
         DecoDisorderRules rules = _arr.Disorder.TryGetValue(_room.State, out var r) ? r : _arr.Disorder["abandoned"];
         DecoAge age = _room.AgeOrDefault;
         // Nothing is pushed, dropped or left out onto a doorway's apron or a patch of floor that can't take it.
@@ -68,7 +68,7 @@ public sealed class DecoDisorder
         int touches = _rng.Between(rules.TouchesMin, rules.TouchesMax);
         var moments = new List<Func<bool>> { PushBack, DropTray, LeaveOut, LeaveOpen };
         for (int i = 0, tries = 0; i < touches && tries < 12; tries++)
-            if (moments[_rng.Int(moments.Count)]()) i++;
+            if (moments[_rng.Below(moments.Count)]()) i++;
 
         // Gone: carried off or destroyed. What the room is arranged round, and anything too big to carry off, stays where it
         // stood however bad the years: a ruined bedroom still has its bed, a ward its beds, so the room still reads as what it was.
@@ -77,7 +77,7 @@ public sealed class DecoDisorder
             if (_plan.Placements[i].Support < 0 && !Stays(_plan.Placements[i]) && _rng.Chance(rules.Missing)) Remove(i, "gone");
 
         // Fire spreads from one or two points; growth creeps in from one side.
-        var fires = Enumerable.Range(0, rules.Burn > 0 ? 1 + _rng.Int(2) : 0).Select(_ => new Vector2(_rng.Range(0, _room.Width), _rng.Range(0, _room.Depth))).ToList();
+        var fires = Enumerable.Range(0, rules.Burn > 0 ? 1 + _rng.Below(2) : 0).Select(_ => new Vector2(_rng.Range(0, _room.Width), _rng.Range(0, _room.Depth))).ToList();
         Vector2 growthFrom = new(_rng.Range(0, _room.Width), _rng.Chance(0.5f) ? 0 : _room.Depth);
         float reach = MathF.Max(_room.Width, _room.Depth);
 
@@ -232,7 +232,7 @@ public sealed class DecoDisorder
         {
             float a = _rng.Range(0, MathF.Tau), d = ur.U.Length() + ur.V.Length() * 0.5f + _rng.Range(0.2f, 0.9f);
             var at = ur.Centre + new Vector2(MathF.Cos(a), MathF.Sin(a)) * d;
-            DecoFall fall = p.Has(DecoState.Knocked) ? p.Falls[_rng.Int(p.Falls.Count)] : DecoFall.None;
+            DecoFall fall = p.Has(DecoState.Knocked) ? p.Falls[_rng.Below(p.Falls.Count)] : DecoFall.None;
             int support = top.Support;
             if (Try(t, x => { x.X = at.X; x.Z = at.Y; x.Y = 0; x.Support = -1; x.Fall = fall; x.Yaw = _rng.Range(0, 360); }, "dropped mid-aisle"))
                 return true;
@@ -249,7 +249,7 @@ public sealed class DecoDisorder
     {
         var chairs = Enumerable.Range(0, _plan.Placements.Count).Where(i => _plan.Placements[i].Role is "chair" or "stool" or "bench-seat" && _plan.Placements[i].Group >= 0 && _plan.Placements[i].Fall == DecoFall.None).ToList();
         if (chairs.Count == 0) return false;
-        int c = chairs[_rng.Int(chairs.Count)];
+        int c = chairs[_rng.Below(chairs.Count)];
         DecoPlacement pl = _plan.Placements[c];
         Vector2 back = DecoGeo.Yaw(new Vector2(0, 1), pl.Yaw);
         float d = _rng.Range(0.3f, 0.55f), turn = _rng.Range(-25, 25);
@@ -260,7 +260,7 @@ public sealed class DecoDisorder
     bool DropTray()
     {
         var trays = Enumerable.Range(0, _plan.Placements.Count).Where(i => _plan.Placements[i].Support >= 0).ToList();
-        return trays.Count > 0 && Drop(trays[_rng.Int(trays.Count)]);
+        return trays.Count > 0 && Drop(trays[_rng.Below(trays.Count)]);
     }
 
     /// <summary>A gurney, cart or wheelchair left out in the room at an angle, never across the way through.</summary>
@@ -272,7 +272,7 @@ public sealed class DecoDisorder
             return _plan.Placements[i].Support < 0 && (p.Has("gurney") || p.Has("cart") || p.Has("wheelchair") || p.Has("luggage") || p.Has("trailer"));
         }).ToList();
         if (movers.Count == 0) return false;
-        int m = movers[_rng.Int(movers.Count)];
+        int m = movers[_rng.Below(movers.Count)];
         for (int k = 0; k < 8; k++)
         {
             float x = _rng.Range(1, _room.Width - 1), z = _rng.Range(1, _room.Depth - 1), yaw = _rng.Range(0, 360);
@@ -286,7 +286,7 @@ public sealed class DecoDisorder
     {
         var doors = Enumerable.Range(0, _plan.Placements.Count).Where(i => !_plan.Placements[i].Doors && _forge.Model(_plan.Placements[i].Piece).Parts.Any(p => p.Is(PartFlags.Door))).ToList();
         if (doors.Count == 0) return false;
-        int d = doors[_rng.Int(doors.Count)];
+        int d = doors[_rng.Below(doors.Count)];
         return Try(d, x => x.Doors = true, "door left open");
     }
 }

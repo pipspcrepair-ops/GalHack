@@ -116,9 +116,9 @@ public static class SleeperFace
     sealed class Canvas
     {
         readonly float[] _px = new float[W * H * 3];
-        uint _s;
+        ulong _s;
         public Canvas(uint seed) => _s = seed;
-        public float Rnd() { _s = unchecked(_s * 1664525u + 1013904223u); return _s / 4294967296f; }
+        public float Rnd() => Rng.Float(ref _s);
 
         void Over(int x, int y, Color c, float cov)
         {

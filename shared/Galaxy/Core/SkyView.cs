@@ -15,7 +15,7 @@ public static class SkyFrame
     /// <summary>How a system's frame stands against the galaxy: seeded, so its band crosses its sky its own way.</summary>
     public static Quaternion Tilt(ulong seed)
     {
-        var rng = new GalaxyRng(Mix.Of(seed, 0x54494C54));
+        var rng = new Rng(Hash.Of(seed, 0x54494C54));
         return rng.Turn();
     }
 
@@ -310,7 +310,7 @@ public sealed class SkyView
             Vector3 tint = Vector3.Lerp(Colour(g.Stars[i].Kind), Vector3.One, 0.35f) * amount;
             Vector3 dir = Direction[i];
             Vector3 a = Vector3.Normalize(Vector3.Cross(dir, MathF.Abs(dir.Y) > 0.8f ? Vector3.UnitX : Vector3.UnitY)), b = Vector3.Cross(dir, a);
-            var rng = new GalaxyRng(Mix.Of(g.Seed, 0x534F4654, i));
+            var rng = new Rng(Hash.Of(g.Seed, 0x534F4654, i));
             for (int k = 0; k < Samples; k++)
             {
                 // A pair of normal numbers, for a round soft patch; the second half reach further.
@@ -455,7 +455,7 @@ public sealed class SkyView
         for (int x = 0; x < GlowSize; x++)
         {
             Vector3 dir = Through(face, (x + 0.5f) / GlowSize * 2f - 1f, (y + 0.5f) / GlowSize * 2f - 1f);
-            Sight sight = Column(g, Eye, dir, offset: Mix.Unit(Mix.Of(g.Seed, face * GlowSize + x, y)));
+            Sight sight = Column(g, Eye, dir, offset: Hash.Unit(Hash.Of(g.Seed, face * GlowSize + x, y)));
             if (sight.Spread <= 0f) continue;
             // Too many to tell apart, not too many to give the light a grain.
             float grain = 0.62f + 0.76f * LatticeNoise.Value(dir * 260f + g.BulgeOffset);

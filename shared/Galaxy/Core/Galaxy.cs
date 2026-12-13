@@ -54,7 +54,7 @@ public sealed class Galaxy
             if (InBulge(s.Position)) BulgeStars++;
         }
         Hole = Heart.Of(seed, stars[HoleId].Position);
-        var rng = new GalaxyRng(Mix.Of(seed, 0x42554C47));
+        var rng = new Rng(Hash.Of(seed, 0x42554C47));
         BulgeOffset = new Vector3(rng.Range(0f, 32f), rng.Range(0f, 32f), rng.Range(0f, 32f));
     }
 
@@ -146,7 +146,7 @@ public sealed class Galaxy
     public static Galaxy Make(ulong seed) => GalaxyGen.Make(seed);
 
     /// <summary>The seed a star's system is generated from, the first time anyone visits it.</summary>
-    public ulong SystemSeed(int id) => Mix.Of(Seed, 0x53595354, id);
+    public ulong SystemSeed(int id) => Hash.Of(Seed, 0x53595354, id);
 
     /// <summary>A star's name, worked out when asked for: names take no room in the catalogue.</summary>
     public string Name(int id) => GalaxyNames.Star(Seed, id);
@@ -250,7 +250,7 @@ public sealed class Galaxy
         foreach (ref readonly Star s in Stars.AsSpan())
             if ((kinds.Length == 0 || Array.IndexOf(kinds, s.Kind) >= 0) && s.Region != Region.Satellite && Vector3.Distance(s.Position, Hole.Position) > Heart.Reach) left.Add(s.Id);
         if (left.Count == 0) throw new InvalidOperationException($"galaxy {Seed} has no star of {string.Join(", ", kinds)}");
-        ulong pick = Mix.Hash(key ^ 0x46494E44);
+        ulong pick = Hash.Mix(key ^ 0x46494E44);
         for (float within = 0.02f; left.Count > 0; within *= 2f)
         {
             var near = left.FindAll(id => MathF.Abs(DepthOf(id) - depth) <= within);
@@ -287,7 +287,7 @@ public readonly record struct Heart(Vector3 Position, Vector3 Axis, Vector3 Zero
     /// <summary>The disc's tilt to the galaxy's plane, its own for each seed: seen from out in the plane it shows as an open ellipse.</summary>
     public static Heart Of(ulong seed, Vector3 at)
     {
-        var rng = new GalaxyRng(Mix.Of(seed, 0x48454152));
+        var rng = new Rng(Hash.Of(seed, 0x48454152));
         float tilt = rng.Range(0.42f, 1.05f), round = rng.Range(0f, MathF.Tau);
         var hinge = new Vector3(MathF.Cos(round), 0f, MathF.Sin(round));
         Vector3 axis = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(hinge, tilt)));
@@ -394,7 +394,7 @@ public sealed class Nebula
     /// <summary>Points of its own density, the same every time: how the map draws it.</summary>
     public (Vector3 at, float density, float size, Vector3 colour)[] Wisps(int count)
     {
-        var rng = new GalaxyRng(Mix.Of(0x57495350, (long)(Offset.X * 1000f), Id));
+        var rng = new Rng(Hash.Of(0x57495350, (long)(Offset.X * 1000f), Id));
         var list = new System.Collections.Generic.List<(Vector3, float, float, Vector3)>(count);
         for (int tries = 0; tries < count * 600 && list.Count < count; tries++)
         {
@@ -406,62 +406,31 @@ public sealed class Nebula
     }
 }
 
-/// <summary>The catalogue's hashing and random numbers (SplitMix64): its own, so nothing outside can shift a galaxy.</summary>
-public static class Mix
+/// <summary>The catalogue's draws in space: points, directions and turns from the one <see cref="Rng"/>.</summary>
+public static class SpaceDraws
 {
-    public static ulong Hash(ulong z)
-    {
-        z += 0x9E3779B97F4A7C15UL;
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        return z ^ (z >> 31);
-    }
-
-    public static ulong Of(ulong seed, long a, long b = 0) => Hash(seed ^ Hash((ulong)a ^ Hash((ulong)b + 0x632BE59BD9B4E019UL)));
-
-    public static float Unit(ulong hash) => (Hash(hash) >> 40) * (1f / (1 << 24));
-}
-
-public struct GalaxyRng
-{
-    ulong _state;
-
-    public GalaxyRng(ulong seed) => _state = seed;
-
-    public ulong Next() => Mix.Hash(_state += 0x9E3779B97F4A7C15UL);
-
-    /// <summary>Uniform in [0, 1).</summary>
-    public float Float() => (Next() >> 40) * (1f / (1 << 24));
-
-    public float Range(float a, float b) => a + (b - a) * Float();
-
-    public int Int(int count) => (int)((Next() >> 33) % (ulong)count);
-
-    /// <summary>Uniform between two values on a log scale.</summary>
-    public float Log(float a, float b) => a * MathF.Pow(b / a, Float());
-
-    public Vector3 InBall()
+    public static Vector3 InBall(this Rng rng)
     {
         while (true)
         {
-            var v = new Vector3(Float() * 2f - 1f, Float() * 2f - 1f, Float() * 2f - 1f);
+            var v = new Vector3(rng.Float() * 2f - 1f, rng.Float() * 2f - 1f, rng.Float() * 2f - 1f);
             if (v.LengthSquared() <= 1f) return v;
         }
     }
 
-    public Vector3 Direction()
+    public static Vector3 Direction(this Rng rng)
     {
         while (true)
         {
-            Vector3 v = InBall();
+            Vector3 v = rng.InBall();
             float l = v.Length();
             if (l > 1e-3f) return v / l;
         }
     }
 
-    public Quaternion Turn()
+    public static Quaternion Turn(this Rng rng)
     {
-        var q = new Quaternion(Float() * 2f - 1f, Float() * 2f - 1f, Float() * 2f - 1f, Float() * 2f - 1f);
+        var q = new Quaternion(rng.Float() * 2f - 1f, rng.Float() * 2f - 1f, rng.Float() * 2f - 1f, rng.Float() * 2f - 1f);
         return Quaternion.Normalize(q.LengthSquared() > 1e-4f ? q : Quaternion.Identity);
     }
 }
@@ -475,7 +444,7 @@ public static class LatticeNoise
     static float[] Make()
     {
         var v = new float[N * N * N];
-        for (int i = 0; i < v.Length; i++) v[i] = Mix.Unit(0x4E4F495345UL + (ulong)i);
+        for (int i = 0; i < v.Length; i++) v[i] = Hash.Unit(0x4E4F495345UL + (ulong)i);
         return v;
     }
 

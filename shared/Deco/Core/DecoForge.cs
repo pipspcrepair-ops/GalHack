@@ -69,7 +69,7 @@ public sealed class DecoForge
         if (_models.TryGetValue(id, out DecoModel m)) return m;
         DecoPiece piece = Catalogue.Piece(id);
         if (!DecoModels.All.TryGetValue(id, out Action<DecoBuilder> build)) throw new KeyNotFoundException($"no model builder for deco piece '{id}'");
-        var b = new DecoBuilder(piece.Width, piece.Height, piece.Depth, DecoHash.Fnv(id));
+        var b = new DecoBuilder(piece.Width, piece.Height, piece.Depth, Hash.Of(id));
         build(b);
         return _models.GetOrAdd(id, b.Model);
     }
@@ -106,7 +106,7 @@ public sealed class DecoForge
         if (_shapes.TryGetValue((id, state, fall, doors, age, exposed), out Shape s)) return s;
         DecoPiece piece = Catalogue.Piece(id);
         DecoSet set = Catalogue.Set(piece.Set);
-        var rng = new DecoRng(DecoHash.Combine(DecoHash.Fnv(id), (ulong)state * 7919UL));
+        var rng = new Rng(Hash.Of(Hash.Of(id), (ulong)state * 7919UL));
         DecoModel model = Model(id).Clone();
         s = new Shape { Model = model };
         // What stood on what before anything came off: a part that loses what held it falls onto what's under it.
@@ -114,7 +114,7 @@ public sealed class DecoForge
         // Doors swing open first, as the piece was left, and lean, sag or burn with it after: opened after a lean, a gate
         // would swing on its tilted hinge into the floor. A piece knocked over lies with them shut: the fall slams them.
         if ((doors || state == DecoState.Open) && fall == DecoFall.None) OpenDoors(model, rng);
-        if (age == DecoAge.OldWorld) Weather(piece, model, s, exposed, new DecoRng(DecoHash.Combine(DecoHash.Fnv(id), exposed ? 77UL : 78UL)));
+        if (age == DecoAge.OldWorld) Weather(piece, model, s, exposed, new Rng(Hash.Of(Hash.Of(id), exposed ? 77UL : 78UL)));
         switch (state)
         {
             case DecoState.Broken:
@@ -248,7 +248,7 @@ public sealed class DecoForge
     /// and that end drops; a span whose anchor part is missing hangs from the end still held; a cable
     /// with nothing left to hold it is removed. Returns how many had to be re-hung for lost anchors.
     /// </summary>
-    static int HangCables(DecoModel m, DecoState state, DecoRng rng)
+    static int HangCables(DecoModel m, DecoState state, Rng rng)
     {
         if (state == DecoState.Burnt) m.Cables.RemoveAll(c => c.Slot is DecoSlot.Canvas or DecoSlot.Fabric or DecoSlot.Linen or DecoSlot.Plant);
         if (state == DecoState.Broken)
@@ -293,7 +293,7 @@ public sealed class DecoForge
         return problems;
     }
 
-    void Break(DecoPiece piece, DecoModel m, Shape s, DecoRng rng, bool crush)
+    void Break(DecoPiece piece, DecoModel m, Shape s, Rng rng, bool crush)
     {
         var parts = m.Parts;
         // Screens go dark and crack; loose panes shatter away.
@@ -303,14 +303,14 @@ public sealed class DecoForge
         var loose = parts.Where(p => p.Is(PartFlags.Loose)).ToList();
         if (loose.Count > 0)
         {
-            int n = crush ? Math.Max(1, loose.Count / 2) : Math.Min(loose.Count, 1 + rng.Int(2));
+            int n = crush ? Math.Max(1, loose.Count / 2) : Math.Min(loose.Count, 1 + rng.Below(2));
             rng.Shuffle(loose);
             foreach (DecoPart p in loose.Take(n)) parts.Remove(p);
         }
         else if (parts.Count > 4)
         {
             var small = parts.Where(p => !p.Is(PartFlags.Screen)).OrderBy(p => p.Volume).Take(Math.Max(1, parts.Count / 3)).ToList();
-            parts.Remove(small[rng.Int(small.Count)]);
+            parts.Remove(small[rng.Below(small.Count)]);
         }
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (Vector3 v in parts.SelectMany(DecoEmit.Vertices)) { min = Vector3.Min(min, v); max = Vector3.Max(max, v); }
@@ -344,7 +344,7 @@ public sealed class DecoForge
     /// with a stain where they lay. Sturdy soft things indoors survive worn and sagging; exposed to
     /// the weather they rot away. Exposed timber rots and falls in. Outdoor vehicles are hulks.
     /// </summary>
-    static void Weather(DecoPiece piece, DecoModel m, Shape s, bool exposed, DecoRng rng)
+    static void Weather(DecoPiece piece, DecoModel m, Shape s, bool exposed, Rng rng)
     {
         foreach (DecoPart p in m.Parts.Where(p => p.Is(PartFlags.Perishable)).ToList())
         {
@@ -410,13 +410,13 @@ public sealed class DecoForge
         var panes = m.Parts.Where(p => p.Is(PartFlags.Pane) && !p.Is(PartFlags.Screen)).ToList();
         for (int i = 0; i < panes.Count; i++)
         {
-            if (share < 1f && DecoHash.Unit((ulong)i * 31 + 7) > share) continue;
+            if (share < 1f && Hash.Unit((ulong)i * 31 + 7) > share) continue;
             m.Parts.Remove(panes[i]);
             s.Shattered.Add(panes[i].Centre with { Y = 0 });
         }
     }
 
-    static void Burn(DecoModel m, DecoRng rng)
+    static void Burn(DecoModel m, Rng rng)
     {
         // Cloth, cushions, paper and leaves burn away, or shrivel to half.
         foreach (DecoPart p in m.Parts.Where(p => p.Is(PartFlags.Soft)).ToList())
@@ -454,7 +454,7 @@ public sealed class DecoForge
     }
 
     /// <summary>Doors swing open on their hinges, each a little differently; the parts of one door (a gate's rails, a lid's glass and its frost) swing as one.</summary>
-    static void OpenDoors(DecoModel m, DecoRng rng)
+    static void OpenDoors(DecoModel m, Rng rng)
     {
         var swing = new Dictionary<(Vector3, Vector3), float>();
         foreach (DecoPart p in m.Parts.Where(p => p.Is(PartFlags.Door)))
@@ -595,9 +595,9 @@ public sealed class DecoForge
         bool damaged = look.State is not (DecoState.Intact or DecoState.Knocked);
         bool powered = (look.Powered && !damaged) || set.SelfLit;
         bool selfLitDim = set.SelfLit && damaged;
-        ulong salt = DecoHash.Combine(DecoHash.Fnv(look.Piece), (ulong)look.State + 1);
+        ulong salt = Hash.Of(Hash.Of(look.Piece), (ulong)look.State + 1);
         var mesh = new DecoMeshData { SelfLit = set.SelfLit, Wear = DecoFinishes.WearOf(look.State, look.Age, look.Exposed, piece.Outdoor) };
-        var rng = new DecoRng(salt);
+        var rng = new Rng(salt);
 
         // The box the piece must stay inside when it stands (its declared footprint).
         var boxMin = new Vector3(-piece.Width / 2, 0, -piece.Depth / 2);
@@ -617,8 +617,8 @@ public sealed class DecoForge
                 if (crush && v.Y > crushAt) v.Y = crushAt + (v.Y - crushAt) * crushBy;
                 if (dent > 0)
                 {
-                    float jx = (DecoHash.At(v, salt) - 0.5f) * 2 * dent, jz = (DecoHash.At(v, salt + 1) - 0.5f) * 2 * dent;
-                    float jy = v.Y < 0.01f ? 0 : (DecoHash.At(v, salt + 2) - 0.5f) * 2 * dent;
+                    float jx = (DecoGeo.Speckle(v, salt) - 0.5f) * 2 * dent, jz = (DecoGeo.Speckle(v, salt + 1) - 0.5f) * 2 * dent;
+                    float jy = v.Y < 0.01f ? 0 : (DecoGeo.Speckle(v, salt + 2) - 0.5f) * 2 * dent;
                     v += new Vector3(jx, jy, jz);
                 }
                 if (v.Y < 0) v.Y = 0;
@@ -635,9 +635,9 @@ public sealed class DecoForge
                 else if (!powered) col = col.Scale(0.3f).Lerp(pal[DecoSlot.Dead], 0.4f);
                 else if (selfLitDim) col = col.Scale(0.75f);
             }
-            float noise = DecoHash.At(at, salt + 7);
+            float noise = DecoGeo.Speckle(at, salt + 7);
             // Big patches (rust blooms, scorches) read from a distance: noise on a coarse lattice.
-            float patch = DecoHash.At(new Vector3(MathF.Floor(at.X * 2.2f), MathF.Floor(at.Y * 2.2f), MathF.Floor(at.Z * 2.2f)), salt + 9);
+            float patch = DecoGeo.Speckle(new Vector3(MathF.Floor(at.X * 2.2f), MathF.Floor(at.Y * 2.2f), MathF.Floor(at.Z * 2.2f)), salt + 9);
             DecoSurface surface = DecoPalette.SurfaceOf(slot);
             switch (look.State)
             {
@@ -780,12 +780,12 @@ public sealed class DecoForge
         switch (look.State)
         {
             case DecoState.Broken when onFloor:
-                Debris(mesh, rng, floorMin, floorMax, Free, pal[DecoSlot.Body].Lerp(pal[DecoSlot.Debris], 0.4f), (int)((3 + rng.Int(3)) * scale), low, size: scale);
+                Debris(mesh, rng, floorMin, floorMax, Free, pal[DecoSlot.Body].Lerp(pal[DecoSlot.Debris], 0.4f), (int)((3 + rng.Below(3)) * scale), low, size: scale);
                 break;
             case DecoState.Burnt:
                 // Under a piece still standing: one lying on the floor lies where its scorch would be.
                 if (onFloor && upright) Scorch(mesh, rng, floorMin, floorMax, pal[DecoSlot.Char], low);
-                if (onFloor) Debris(mesh, rng, floorMin, floorMax, Free, pal[DecoSlot.Ash], (int)((2 + rng.Int(2)) * scale), low, flat: true, size: scale);
+                if (onFloor) Debris(mesh, rng, floorMin, floorMax, Free, pal[DecoSlot.Ash], (int)((2 + rng.Below(2)) * scale), low, flat: true, size: scale);
                 break;
             case DecoState.Overgrown:
                 Overgrow(mesh, rng, cover, pal, floorMin, floorMax, onFloor, Free, clampBox ? boxMin : (Vector3?)null, clampBox ? boxMax : (Vector3?)null, scale);
@@ -812,7 +812,7 @@ public sealed class DecoForge
     }
 
     /// <summary>Two or three pale cracks across a dead screen, from one point of impact.</summary>
-    static void Cracks(DecoMeshData mesh, DecoPart screen, DecoPalette pal, DecoRng rng)
+    static void Cracks(DecoMeshData mesh, DecoPart screen, DecoPalette pal, Rng rng)
     {
         Vector3 ex = new(screen.M.M11, screen.M.M12, screen.M.M13), ey = new(screen.M.M21, screen.M.M22, screen.M.M23), ez = new(screen.M.M31, screen.M.M32, screen.M.M33);
         float sx = ex.Length(), sy = ey.Length();
@@ -820,7 +820,7 @@ public sealed class DecoForge
         Vector3 nx = ex / sx, ny = ey / sy, n = -Vector3.Normalize(ez);
         Vector3 face = Vector3.Transform(new Vector3(0, 0, -0.5f), screen.M) + n * 0.003f;
         Vector3 hit = face + nx * sx * rng.Range(-0.25f, 0.25f) + ny * sy * rng.Range(-0.25f, 0.25f);
-        int count = 3 + rng.Int(2);
+        int count = 3 + rng.Below(2);
         for (int i = 0; i < count; i++)
         {
             float a = rng.Range(0, MathF.Tau);
@@ -851,7 +851,7 @@ public sealed class DecoForge
     const float ScorchLift = 0.004f, StainLift = 0.009f, ShardLift = 0.014f;
 
     /// <summary>Glass shards on the floor below where panes were, none lying over another.</summary>
-    static void Shards(DecoMeshData mesh, DecoRng rng, List<Vector3> at, Vector3 min, Vector3 max, DecoRgb glass, List<(float X0, float Z0, float X1, float Z1, float Y)> low)
+    static void Shards(DecoMeshData mesh, Rng rng, List<Vector3> at, Vector3 min, Vector3 max, DecoRgb glass, List<(float X0, float Z0, float X1, float Z1, float Y)> low)
     {
         var laid = new List<(float X, float Z, float R)>();
         foreach (Vector3 p in at.Take(12))
@@ -905,7 +905,7 @@ public sealed class DecoForge
     /// Broken bits on the floor: small battered fragments in the piece's colour (or flat ash), each lying
     /// on the floor clear of the others, never one inside or over another.
     /// </summary>
-    static void Debris(DecoMeshData mesh, DecoRng rng, Vector3 min, Vector3 max, Func<float, float, float, bool> free, DecoRgb col, int count, List<(float X0, float Z0, float X1, float Z1, float Y)> low, bool flat = false, float size = 1f)
+    static void Debris(DecoMeshData mesh, Rng rng, Vector3 min, Vector3 max, Func<float, float, float, bool> free, DecoRgb col, int count, List<(float X0, float Z0, float X1, float Z1, float Y)> low, bool flat = false, float size = 1f)
     {
         var laid = new List<(float X, float Z, float R)>();
         for (int i = 0, tries = 0; i < count && tries < 60; tries++)
@@ -930,12 +930,12 @@ public sealed class DecoForge
             laid.Add((x, z, reach));
             low.Add((x - reach, z - reach, x + reach, z + reach, top));
             i++;
-            DecoEmit.Part(mesh, part, (at, n, _) => col.Scale(0.85f + 0.3f * DecoHash.At(at, 99)), _ => DecoSurface.Matte);
+            DecoEmit.Part(mesh, part, (at, n, _) => col.Scale(0.85f + 0.3f * DecoGeo.Speckle(at, 99)), _ => DecoSurface.Matte);
         }
     }
 
     /// <summary>A scorch mark under a burnt piece.</summary>
-    static void Scorch(DecoMeshData mesh, DecoRng rng, Vector3 min, Vector3 max, DecoRgb col, List<(float X0, float Z0, float X1, float Z1, float Y)> low)
+    static void Scorch(DecoMeshData mesh, Rng rng, Vector3 min, Vector3 max, DecoRgb col, List<(float X0, float Z0, float X1, float Z1, float Y)> low)
     {
         // At the first of a few heights that no face of the piece over it shares.
         float lift = new[] { ScorchLift, ScorchLift * 0.5f, ScorchLift * 1.6f }.FirstOrDefault(y => !Clashes(low, min.X, min.Z, max.X, max.Z, y), -1f);
@@ -953,7 +953,7 @@ public sealed class DecoForge
     }
 
     /// <summary>A half-buried piece's drift: a low mound over its sunken base and dunes banked against one side.</summary>
-    static void Drift(DecoMeshData mesh, DecoRng rng, DecoCover cover, DecoPalette pal, Shape shape)
+    static void Drift(DecoMeshData mesh, Rng rng, DecoCover cover, DecoPalette pal, Shape shape)
     {
         DecoSlot slot = cover == DecoCover.Snow ? DecoSlot.Snow : DecoSlot.Sand;
         Vector3 min = shape.Min, max = shape.Max;
@@ -964,7 +964,7 @@ public sealed class DecoForge
         // Dunes banked on the windward side, higher up the piece.
         bool alongX = rx > rz;
         float side = rng.Chance(0.5f) ? 1 : -1;
-        int n = 3 + rng.Int(3);
+        int n = 3 + rng.Below(3);
         for (int i = 0; i < n; i++)
         {
             float t = (i + 0.5f) / n * 2 - 1;
@@ -974,12 +974,12 @@ public sealed class DecoForge
             mounds.Add(new DecoPart { Kind = DecoPrim.Sphere, Segments = 10, Slot = slot, M = Matrix4x4.CreateScale(r * 2.6f, (h + rng.Range(0.1f, 0.4f) * shape.Sink) * 2, r * 2) * DecoGeo.RotY(alongX ? 0 : 90) * DecoGeo.Move(at) });
         }
         foreach (DecoPart m in mounds)
-            DecoEmit.Part(mesh, m, (p, nrm, s) => pal[s].Scale(0.9f + 0.12f * DecoHash.At(p, 41) + (nrm.Y > 0.7f ? 0.05f : -0.04f)), _ => DecoSurface.Matte,
+            DecoEmit.Part(mesh, m, (p, nrm, s) => pal[s].Scale(0.9f + 0.12f * DecoGeo.Speckle(p, 41) + (nrm.Y > 0.7f ? 0.05f : -0.04f)), _ => DecoSurface.Matte,
                 v => v.Y < 0 ? v with { Y = 0 } : Vector3.Clamp(v, min, max with { Y = 99 }));
     }
 
     /// <summary>Moss tufts and grass (or the Bloom's low fleshy mounds) round a piece's foot.</summary>
-    static void Tufts(DecoMeshData mesh, DecoRng rng, DecoPalette pal, Vector3 floorMin, Vector3 floorMax, Func<float, float, float, bool> free, bool bloom, int tufts, bool grassOnly = false)
+    static void Tufts(DecoMeshData mesh, Rng rng, DecoPalette pal, Vector3 floorMin, Vector3 floorMax, Func<float, float, float, bool> free, bool bloom, int tufts, bool grassOnly = false)
     {
         for (int i = 0, tries = 0; i < tufts && tries < 60; tries++)
         {
@@ -991,7 +991,7 @@ public sealed class DecoForge
             if (!grassOnly)
             {
                 var tuft = new DecoPart { Kind = DecoPrim.Sphere, Segments = 6, Slot = bloom ? DecoSlot.Bloom : DecoSlot.Moss, M = Matrix4x4.CreateScale(s * 2, s * 0.7f, s * 1.6f) * DecoGeo.RotY(rng.Range(0, 180)) * DecoGeo.Move(x, 0, z) };
-                DecoEmit.Part(mesh, tuft, (p, _, slot) => pal[slot].Lerp(bloom ? pal[DecoSlot.BloomVein] : pal[DecoSlot.Leaf], DecoHash.At(p, 17) * 0.5f), slot => DecoPalette.SurfaceOf(slot) == DecoSurface.Flesh ? DecoSurface.Flesh : DecoSurface.Matte, v => v.Y < 0 ? v with { Y = 0 } : v);
+                DecoEmit.Part(mesh, tuft, (p, _, slot) => pal[slot].Lerp(bloom ? pal[DecoSlot.BloomVein] : pal[DecoSlot.Leaf], DecoGeo.Speckle(p, 17) * 0.5f), slot => DecoPalette.SurfaceOf(slot) == DecoSurface.Flesh ? DecoSurface.Flesh : DecoSurface.Matte, v => v.Y < 0 ? v with { Y = 0 } : v);
             }
             if (bloom) continue;
             int blades = grassOnly ? 5 : 3;
@@ -999,7 +999,7 @@ public sealed class DecoForge
             {
                 float gx = x + rng.Range(-s, s), gz = z + rng.Range(-s, s), hgt = rng.Range(0.1f, grassOnly ? 0.32f : 0.2f), lean = rng.Range(-0.05f, 0.05f);
                 var bot0 = new Vector3(gx - 0.014f, 0, gz); var bot1 = new Vector3(gx + 0.014f, 0, gz); var top = new Vector3(gx + lean, hgt, gz + lean);
-                mesh.AddTriangle(DecoSurface.Leaf, bot0, bot1, top, pal[DecoSlot.Leaf].Lerp(pal[DecoSlot.Canvas], grassOnly ? 0.35f : 0).Scale(0.85f + 0.25f * DecoHash.At(top, 21)));
+                mesh.AddTriangle(DecoSurface.Leaf, bot0, bot1, top, pal[DecoSlot.Leaf].Lerp(pal[DecoSlot.Canvas], grassOnly ? 0.35f : 0).Scale(0.85f + 0.25f * DecoGeo.Speckle(top, 21)));
             }
         }
     }
@@ -1027,7 +1027,7 @@ public sealed class DecoForge
     /// with leaves; moss tufts and grass at its foot. In an infested place the growth is the
     /// Bloom's: thicker fleshy tendrils with nodules.
     /// </summary>
-    static void Overgrow(DecoMeshData mesh, DecoRng rng, DecoCover cover, DecoPalette pal, Vector3 floorMin, Vector3 floorMax, bool onFloor,
+    static void Overgrow(DecoMeshData mesh, Rng rng, DecoCover cover, DecoPalette pal, Vector3 floorMin, Vector3 floorMax, bool onFloor,
         Func<float, float, float, bool> free, Vector3? clampMin, Vector3? clampMax, float scale)
     {
         var tris = mesh.AllTriangles().ToList();
@@ -1062,7 +1062,7 @@ public sealed class DecoForge
         // Each leaf's base lies on the face it grew on (a hair off it), never held out from it.
         const float LeafLift = 0.004f;
         var leaves = new List<(Vector3 at, Vector3 n, float size)>();
-        int vines = (int)((3 + rng.Int(3)) * MathF.Min(scale, 2.5f));
+        int vines = (int)((3 + rng.Below(3)) * MathF.Min(scale, 2.5f));
         float height = max.Y - min.Y;
         float step = 0.11f * MathF.Max(1f, height / 1.5f);
         for (int v = 0; v < vines; v++)
@@ -1104,7 +1104,7 @@ public sealed class DecoForge
                     stems.Add(new DecoPart { Kind = DecoPrim.Cylinder, Segments = 4, Slot = stem, M = OnEdge(path[i].At, path[i + 1].At, path[i].N, r) });
         }
         foreach (DecoPart s in stems)
-            DecoEmit.Part(mesh, s, (at, n, slot) => pal[slot].Scale(0.85f + 0.3f * DecoHash.At(at, 5)), slot => DecoPalette.SurfaceOf(slot), v => Clamp(v));
+            DecoEmit.Part(mesh, s, (at, n, slot) => pal[slot].Scale(0.85f + 0.3f * DecoGeo.Speckle(at, 5)), slot => DecoPalette.SurfaceOf(slot), v => Clamp(v));
         var laid = new List<(Vector3 At, float Size)>();
         foreach (var (at, n, size) in leaves)
         {
@@ -1114,18 +1114,18 @@ public sealed class DecoForge
             if (bloom)
             {
                 var nod = new DecoPart { Kind = DecoPrim.Sphere, Segments = 6, Slot = DecoSlot.Bloom, M = Matrix4x4.CreateScale(size * 0.9f) * DecoGeo.Move(Clamp(at)) };
-                DecoEmit.Part(mesh, nod, (p, _, slot) => pal[slot].Lerp(pal[DecoSlot.BloomVein], DecoHash.At(p, 3) * 0.5f), _ => DecoSurface.Flesh, v => Clamp(v));
+                DecoEmit.Part(mesh, nod, (p, _, slot) => pal[slot].Lerp(pal[DecoSlot.BloomVein], DecoGeo.Speckle(p, 3) * 0.5f), _ => DecoSurface.Flesh, v => Clamp(v));
                 continue;
             }
             Vector3 t1 = Vector3.Normalize(Vector3.Cross(n, MathF.Abs(n.Y) > 0.9f ? Vector3.UnitX : Vector3.UnitY));
-            float tw = DecoHash.At(at, 11) * MathF.Tau;
+            float tw = DecoGeo.Speckle(at, 11) * MathF.Tau;
             Vector3 t2 = Vector3.Cross(n, t1);
             Vector3 dir = t1 * MathF.Cos(tw) + t2 * MathF.Sin(tw), side = Vector3.Cross(n, dir);
             Vector3 a = Clamp(at), b = Clamp(at + dir * size + n * 0.01f), c = Clamp(at + dir * size * 0.5f + side * size * 0.35f), d = Clamp(at + dir * size * 0.5f - side * size * 0.35f);
-            DecoRgb col = pal[DecoSlot.Leaf].Lerp(pal[DecoSlot.Moss], DecoHash.At(at, 13) * 0.6f);
+            DecoRgb col = pal[DecoSlot.Leaf].Lerp(pal[DecoSlot.Moss], DecoGeo.Speckle(at, 13) * 0.6f);
             mesh.AddTriangle(DecoSurface.Leaf, a, c, b, col);
             mesh.AddTriangle(DecoSurface.Leaf, a, b, d, col);
         }
-        if (onFloor) Tufts(mesh, rng, pal, floorMin, floorMax, free, bloom, (int)((4 + rng.Int(4)) * scale));
+        if (onFloor) Tufts(mesh, rng, pal, floorMin, floorMax, free, bloom, (int)((4 + rng.Below(4)) * scale));
     }
 }

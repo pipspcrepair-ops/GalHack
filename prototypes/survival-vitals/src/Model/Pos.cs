@@ -47,19 +47,3 @@ public sealed class PosJson : JsonConverter<Pos>
         JsonSerializer.Serialize(writer, new[] { value.X, value.Y, value.Z }, options);
 }
 
-/// <summary>
-/// Stateless seeded randomness: the same seed and index always give the same number, so
-/// weather and fresh-start sites never depend on how often anything was asked.
-/// </summary>
-public static class SeededHash
-{
-    /// <summary>A number in [0, 1) for this seed, index and purpose.</summary>
-    public static double Unit(int seed, long index, int salt)
-    {
-        ulong x = (ulong)(uint)seed * 0x9E3779B97F4A7C15UL ^ (ulong)index * 0xBF58476D1CE4E5B9UL ^ (ulong)salt * 0x94D049BB133111EBUL;
-        x ^= x >> 30; x *= 0xBF58476D1CE4E5B9UL;
-        x ^= x >> 27; x *= 0x94D049BB133111EBUL;
-        x ^= x >> 31;
-        return (x >> 11) * (1.0 / (1UL << 53));
-    }
-}

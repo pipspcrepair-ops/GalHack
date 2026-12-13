@@ -485,9 +485,9 @@ public sealed class StarSystem
     public static StarSystem Generate(StarKind kind, ulong seed, Requirements set)
     {
         var rng = new Rng(Hash.Of(seed, 0x535953));
-        float next() => rng.NextFloat();
+        float next() => rng.Float();
         StarModel model = StarModel.Of(kind);
-        (Archetype Type, int Variant)? anchorKind = set.Archetype is Archetype fixedType ? (fixedType, set.Variant ?? rng.Next(PlanetSpec.VariantCount)) : null;
+        (Archetype Type, int Variant)? anchorKind = set.Archetype is Archetype fixedType ? (fixedType, set.Variant ?? rng.Below(PlanetSpec.VariantCount)) : null;
         int anchorWidth = set.WidthKm ?? PlanetSpec.RollWidthKm(Hash.Of(seed, 0x414E43));
         double L = model.Brightness, homeRadius = RadiusOf(anchorWidth * 1000.0), spread = SpreadOf(L);
         var s = new StarSystem { Kind = kind, Luminosity = L, StarKey = seed, Spread = spread, DayMinutes = 18f + 14f * next() };
@@ -565,7 +565,7 @@ public sealed class StarSystem
         var outer = new List<double>();
         // Past the home world, and with the belt that comes of it clear of any home outside the temperate band.
         double oh = Math.Max(3.4 + 2.1 * next(), homeH > 1.7 ? homeH * 2.75 : homeH * LeastOrbitStep);
-        for (int i = 0, n = 1 + rng.Next(model.OuterMost); i < n && oh <= 18.0; i++, oh *= 1.5 + 0.7 * next()) outer.Add(oh);
+        for (int i = 0, n = 1 + rng.Below(model.OuterMost); i < n && oh <= 18.0; i++, oh *= 1.5 + 0.7 * next()) outer.Add(oh);
         // The first outer slot is a giant at its star's chance (step 5), and the later ones only after it.
         bool firstGiant = next() < model.GiantChance;
 
@@ -687,13 +687,13 @@ public sealed class StarSystem
         void giantMoons(Orbiter giant)
         {
             double radii = 3.0 + next();
-            for (int m = 0, n = 2 + rng.Next(4); m < n && radii <= 30.0; m++, radii *= 1.4 + 0.5 * next())
+            for (int m = 0, n = 2 + rng.Below(4); m < n && radii <= 30.0; m++, radii *= 1.4 + 0.5 * next())
                 moonsOfMoon(moonOf(giant, radii, giantMonth(radii)));
         }
         void rockMoons(Orbiter parent)
         {
             if (parent.Zone == 1 || !PlanetSpec.HoldsMoons(widths[parent])) return;
-            int n = parent.Zone == 2 ? (next() < 0.25f ? 1 : 0) : (new[] { 0, 0, 1, 1, 2 })[rng.Next(5)];
+            int n = parent.Zone == 2 ? (next() < 0.25f ? 1 : 0) : (new[] { 0, 0, 1, 1, 2 })[rng.Below(5)];
             for (int m = 0; m < n; m++)
             {
                 double radii = 12.0 + 28.0 * next();
@@ -738,8 +738,8 @@ public sealed class StarSystem
         if (rockWorlds.Count > 0 && !widths.Any(p => p.Key != home && PlanetSpec.Heavy(p.Value)))
         {
             var heavyRng = new Rng(Hash.Of(seed, 0x4856));
-            Orbiter heavy = rockWorlds[heavyRng.Next(rockWorlds.Count)];
-            widths[heavy] = heavyRng.NextFloat() < 0.1f ? 64 : 32;
+            Orbiter heavy = rockWorlds[heavyRng.Below(rockWorlds.Count)];
+            widths[heavy] = heavyRng.Float() < 0.1f ? 64 : 32;
             heavy.Radius = RadiusOf(widths[heavy] * 1000.0);
         }
         foreach (Orbiter w in rockWorlds) rockMoons(w);
@@ -766,7 +766,7 @@ public sealed class StarSystem
         var hosts = holders.FindAll(b => b.Habitable >= hostsFrom);
         while (worlds() < 8)
         {
-            Orbiter round = hosts[rng.Next(hosts.Count)];
+            Orbiter round = hosts[rng.Below(hosts.Count)];
             double radii = 12.0 + 28.0 * next();
             moonOf(round, radii, round.Kind == OrbiterKind.GasGiant ? giantMonth(radii) : rockMonth(radii));
         }
@@ -823,7 +823,7 @@ public sealed class StarSystem
     public static D3 GiantAxis(ulong seed)
     {
         var rng = new Rng(Hash.Of(seed, 0x41584953));
-        double tilt = (5.0 + 25.0 * rng.NextFloat()) * Math.PI / 180.0, toward = rng.NextFloat() * Math.Tau;
+        double tilt = (5.0 + 25.0 * rng.Float()) * Math.PI / 180.0, toward = rng.Float() * Math.Tau;
         return new D3(Math.Sin(tilt) * Math.Cos(toward), Math.Cos(tilt), Math.Sin(tilt) * Math.Sin(toward));
     }
 
@@ -866,8 +866,8 @@ public sealed class StarSystem
     public static (Archetype Type, int Variant) TypeOf(Orbiter b)
     {
         var rng = new Rng(Hash.Of(b.Seed, 0x54595045));
-        float roll = rng.NextFloat();
-        int variant = rng.NextFloat() < 0.5f ? 0 : 1;
+        float roll = rng.Float();
+        int variant = rng.Float() < 0.5f ? 0 : 1;
         if (b.Kind == OrbiterKind.Moon)
         {
             if (TidallyHeated(b)) return b.Orbit / b.Parent.Radius < 6.0 ? (Archetype.Lava, variant) : (Archetype.Ice, 1); // tides; farther out, warmed ice with geysers and hot springs

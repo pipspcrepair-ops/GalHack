@@ -1316,7 +1316,7 @@ public sealed partial class Town : IKeeper
         _moodBefore = Memory.Mood;
         Memory.Mood = Mood.Hostile;
         // Each takes it in in their own time: the bold and the near first, children and the old later.
-        var roll = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "provoked", (long)(_clock * 100f));
+        var roll = Rng.For(Memory.Inst.SpawnSeed, "provoked", (long)(_clock * 100f));
         foreach (Person p in People)
         {
             if (p.Run != null) continue; // (out on a run, nobody tells them: they find out coming home)
@@ -1385,7 +1385,7 @@ public sealed partial class Town : IKeeper
     Action RollPeople(WorldLife life)
     {
         bool raiders = Memory.Mood == Mood.Hostile, farm = Memory.Inst.Family.Tags.Contains("farm");
-        var roll = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "townsfolk");
+        var roll = Rng.For(Memory.Inst.SpawnSeed, "townsfolk");
         // The place's founders: most here share a look; trade hubs and spaceports mix more.
         var tags = Memory.Inst.Family.Tags;
         Founders founders = life.People.FoundersOf(Memory.Inst.SpawnSeed, tags.Contains("spaceport") || tags.Contains("trade") || tags.Contains("market"), Memory.Inst.Family.Faction == Faction.Vharn);
@@ -1413,7 +1413,7 @@ public sealed partial class Town : IKeeper
             float mutation = life.World.Mutagen * twist * twist * 1.4f;
             // Now and then, where the world forces it, the one doing this job is a child.
             bool young = role is not (PersonRole.Child or PersonRole.Elder or PersonRole.Drunk) && roll.Chance(hardened);
-            looks[i] = life.People.Person(Wildlife.Rng.Mix(Memory.Inst.SpawnSeed, (ulong)i + 1), role, raider ? Occupancy.Raider : Occupancy.Friendly, mutation < 0.05f ? 0f : mutation, young: young, founders: founders);
+            looks[i] = life.People.Person(Hash.Of(Memory.Inst.SpawnSeed, (ulong)i + 1), role, raider ? Occupancy.Raider : Occupancy.Friendly, mutation < 0.05f ? 0f : mutation, young: young, founders: founders);
             jobs[i] = role;
             nerve[i] = roll.Float();
         }
@@ -1506,7 +1506,7 @@ public sealed partial class Town : IKeeper
     {
         WildSim sim = _life?.Sim;
         if (sim == null || p.Gone || p.Dead) return;
-        Creature h = Seizing.Rise(sim, p, Wildlife.Rng.Mix(Memory.Inst.SpawnSeed, (ulong)(People.IndexOf(p) + 1) * 7919UL));
+        Creature h = Seizing.Rise(sim, p, Hash.Of(Memory.Inst.SpawnSeed, (ulong)(People.IndexOf(p) + 1) * 7919UL));
         if (h == null) return;
         p.Carrier = false;
         Risen++;
@@ -1599,7 +1599,7 @@ public sealed partial class Town : IKeeper
             p.Greeted = true;
             p.ActHeld = 0f;
             // The first to react sets the tone; the rest mostly follow, each a little their own.
-            var own = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "stance", People.IndexOf(p));
+            var own = Rng.For(Memory.Inst.SpawnSeed, "stance", People.IndexOf(p));
             Stance stance = _setTone ?? _temper?.PersonStance(own) ?? Stance.Welcoming;
             // How you stand with them colours it: cold to one they've cause to fear, warm to a friend; one you robbed never warms.
             stance = Temper.ByStanding(stance, p.Robbed ? MathF.Min(Standing, StandingWary - 1f) : Standing, p.Figure.Role is PersonRole.Guard or PersonRole.Lawman);

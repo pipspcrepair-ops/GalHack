@@ -239,7 +239,7 @@ public sealed partial class Building
                 var spots = DoorSpots(plan, r, (x, z) => K[x, z] == Corr);
                 if (spots.Count == 0) continue;
                 var mid = r.Mid;
-                var spot = spots.OrderBy(s => Math.Abs(s.a.x + 0.5f - mid.x) + Math.Abs(s.a.z + 0.5f - mid.z) + Rng.Float(0f, 1.5f)).First();
+                var spot = spots.OrderBy(s => Math.Abs(s.a.x + 0.5f - mid.x) + Math.Abs(s.a.z + 0.5f - mid.z) + Rng.Range(0f, 1.5f)).First();
                 r.Door = MakeDoor(plan, spot, plan.Corridor, r.Module);
                 reached.Add(r);
             }
@@ -571,7 +571,7 @@ public sealed partial class Building
         // Islands: rows of pods or beds with aisles, tables in the middle.
         if (def.Island.Count > 0 && r.Width >= 6 && r.Depth >= 5)
         {
-            string island = def.Island[Rng.Range(0, def.Island.Count)];
+            string island = def.Island[Rng.Below(def.Island.Count)];
             foreach (var c in interior.OrderBy(c => c.z).ThenBy(c => c.x))
             {
                 bool deep = true;
@@ -680,7 +680,7 @@ public sealed partial class Building
                 if (k == 0) C.X.CorridorCells.Remove(p);
             }
         int len = Rng.Between(12, 20);
-        float phase = Rng.Float(0f, 6.28f);
+        float phase = Rng.Range(0f, 6.28f);
         for (int t = 2; t < len; t++)
         {
             float u = t / (float)len;
@@ -790,14 +790,14 @@ public sealed partial class Building
             {
                 Int3 lip = L(x, -1, z0 + dz);
                 var b = C.Get(lip);
-                if (b.Role == Role.Floor && Hash.Cell(lip, 91) % 3 == 0)
+                if (b.Role == Role.Floor && Hash.Of(91, lip.X, lip.Y, lip.Z) % 3 == 0)
                 {
                     b.Color = b.Color.Lerp(new Rgb(0x2a, 0x24, 0x20), 0.5f);
                     C.Set(lip, b);
                 }
                 Int3 top = lip + Int3.Up;
                 bool onSlope = dz is 0 or 1 && x >= x0 - 1 && x <= x0 + rise + 1;
-                if (!onSlope && C.Get(top).IsAir && !C.Occ.Contains(top) && !C.Get(lip).IsAir && Hash.Cell(top, 92) % 5 == 0 && !breach.Cells.Contains(lip))
+                if (!onSlope && C.Get(top).IsAir && !C.Occ.Contains(top) && !C.Get(lip).IsAir && Hash.Of(92, top.X, top.Y, top.Z) % 5 == 0 && !breach.Cells.Contains(lip))
                     C.Set(top, new Block(BlockType.Rubble, Material.Rock, rubble, Role.Debris));
             }
         breach.SurfaceCell = L(x0 + rise, 0, z0);
@@ -872,7 +872,7 @@ public sealed partial class Building
                 {
                     if (InFoot(s, x, z) || !InFoot(s - 1, x, z)) continue;
                     bool edge = InFoot(s, x + 1, z) || InFoot(s, x - 1, z) || InFoot(s, x, z + 1) || InFoot(s, x, z - 1);
-                    uint h = Hash.Cell(new Int3(x, s, z), 617);
+                    uint h = (uint)Hash.Of(617, x, s, z);
                     if (!(edge && h % 3 == 0) && h % 11 != 0) continue;
                     Int3 at = L(x, WalkY(s), z);
                     if (C.Get(at - Int3.Up).IsAir || !C.Get(at).IsAir || C.Occ.Contains(at)) continue;
@@ -889,7 +889,7 @@ public sealed partial class Building
     void BrokenCrown(int y)
     {
         var steel = new Rgb(0x4a, 0x4c, 0x50);
-        float slope = Rng.Float(-0.8f, 0.8f), cut = Rng.Float(0.3f, 0.55f) * Wm;
+        float slope = Rng.Range(-0.8f, 0.8f), cut = Rng.Range(0.3f, 0.55f) * Wm;
         bool west = Rng.Chance(0.5f);
         bool Torn(int x, int z) => (west ? Wm - 1 - x : x) + slope * (z - Zm) > cut;
         bool Clear(int x, int z) => !(x >= Cx - 3 && x <= CoreEnd + 3 && z <= Zs + 4) && !(P.Roof == "pad" && Math.Abs(x - Math.Min(Wm - 6, Wm * 3 / 4)) <= 5 && Math.Abs(z - (Zs + 4)) <= 5)
@@ -901,7 +901,7 @@ public sealed partial class Building
                 Int3 roof = L(x, y - 1, z);
                 if (C.Get(roof).IsAir) continue;
                 bool edge = !InFoot(Top, x - 1, z) || !InFoot(Top, x + 1, z) || !InFoot(Top, x, z - 1) || !InFoot(Top, x, z + 1);
-                uint h = Hash.Cell(new Int3(x, Top, z), 501);
+                uint h = (uint)Hash.Of(501, x, Top, z);
                 if (x % 4 == 0 && z % 4 == 0)
                 {
                     // A girder, taller the further into the torn side, with a stub of slab at its head.

@@ -38,9 +38,9 @@ public partial class BestiaryTest
     {
         var w = World(_fresh.Range(-15f, 35f), mutagen: _fresh.Chance(0.3f) ? _fresh.Range(0.2f, 0.9f) : 0f);
         List<string> falls = _data.Signature.Falls.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
-        w.Fall = falls[_fresh.Int(0, falls.Count - 1)];
-        w.Now = _fresh.Int(0, 2);
-        w.Before = Math.Max(w.Now, _fresh.Int(0, 2));
+        w.Fall = falls[_fresh.Between(0, falls.Count - 1)];
+        w.Now = _fresh.Between(0, 2);
+        w.Before = Math.Max(w.Now, _fresh.Between(0, 2));
         w.Radiation = _fresh.Chance(0.2f) ? _fresh.Range(1f, 4f) : 0f;
         return w;
     }
@@ -119,7 +119,7 @@ public partial class BestiaryTest
                 WorldLife life = Bestiary.Roll(_data, StoryWorld());
                 var kinds = Wanderers(life).ToList();
                 if (kinds.Count == 0) continue;
-                var (kind, s) = kinds[_fresh.Int(0, kinds.Count - 1)];
+                var (kind, s) = kinds[_fresh.Between(0, kinds.Count - 1)];
                 sim = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = arms };
                 for (int k = 0; k < 18; k++) sim.Nav.AddObstacle(new Vector3(_fresh.Range(-45f, 45f), 0f, _fresh.Range(-45f, 45f)), _fresh.Range(0.5f, 1.3f));
                 // How much of the ground is beside cover anyway: what standing anywhere would give.
@@ -129,7 +129,7 @@ public partial class BestiaryTest
                     anyFrames++;
                     if (sim.Nav.Obstacles.Any(o => WildSim.Flat(o.Position - p).Length() - o.Radius < 1.5f)) anyNear++;
                 }
-                List<Creature> band = sim.SpawnGroup(s, Vector3.Zero, _fresh.Int(Math.Max(2, s.GroupMin), Math.Max(2, s.GroupMax)));
+                List<Creature> band = sim.SpawnGroup(s, Vector3.Zero, _fresh.Between(Math.Max(2, s.GroupMin), Math.Max(2, s.GroupMax)));
                 if (band.Count == 0) continue;
                 Herd h = band[0].Herd;
                 Party b = h.Party;

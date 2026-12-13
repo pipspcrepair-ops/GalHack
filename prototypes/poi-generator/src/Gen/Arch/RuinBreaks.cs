@@ -59,15 +59,15 @@ public static partial class StateTransforms
     static void Notch(PoiInstance inst, PlainBox b, Rng rng, List<(Int3, Block)> fallen)
     {
         var g = inst.Blocks;
-        Int3 o = (rng.Chance(0.35f) ? b.Front : Dirs.Horizontal[rng.Range(0, 4)]).Vec();
+        Int3 o = (rng.Chance(0.35f) ? b.Front : Dirs.Horizontal[rng.Below(4)]).Vec();
         bool alongX = o.X == 0;
         int lo = alongX ? b.Min.X : b.Min.Z, hi = alongX ? b.Max.X : b.Max.Z, edge = o.X + o.Z > 0 ? (alongX ? b.Max.Z : b.Max.X) : (alongX ? b.Min.Z : b.Min.X);
         if (hi - lo < 8) return;
-        int c = rng.Range(lo + 3, hi - 2), half = rng.Range(3, Math.Min(7, (hi - lo) / 2)), floor = b.Eave > 6 ? 5 : 2;
-        int low = rng.Range(floor, Math.Max(floor + 1, b.Eave - 1));
+        int c = rng.Between(lo + 3, hi - 2 - 1), half = rng.Between(3, Math.Min(7, (hi - lo) / 2) - 1), floor = b.Eave > 6 ? 5 : 2;
+        int low = rng.Between(floor, Math.Max(floor + 1, b.Eave - 1) - 1);
         for (int a = c - half; a <= c + half; a++)
         {
-            int cut = low + Math.Abs(a - c) + (int)(Hash.Cell(new Int3(a >> 1, 0, edge), 17) % 2);
+            int cut = low + Math.Abs(a - c) + (int)(Hash.Of(17, a >> 1, 0, edge) % 2);
             for (int depth = 0; depth < 4; depth++)
                 for (int y = cut; y <= b.Max.Y + 2; y++)
                 {
@@ -140,7 +140,7 @@ public static partial class StateTransforms
             Int3 up = p + Int3.Up;
             Block above = g.Get(up);
             if (!(above.IsAir || above.Role is Role.Window)) continue;
-            uint h = Hash.Cell(new Int3(p.X, 0, p.Z), 311 + (uint)inst.SpawnSeed % 5);
+            uint h = (uint)Hash.Of(311 + (uint)inst.SpawnSeed % 5, p.X, 0, p.Z);
             if (h % 100 >= 90 * wear) continue;
             Rgb tint = wet > 0.6f ? Mould : wet < 0.25f ? Dust : Streak;
             for (int k = 0; k < 3 + (int)(h % 3); k++)
@@ -174,7 +174,7 @@ public static partial class StateTransforms
         for (int i = 0; i < Math.Min(left.Length, spots.Count); i++)
         {
             Rgb c = left[i] == BlockType.Tank ? Debris.Rust.Scale(0.8f) : new Rgb(0x5a, 0x4a, 0x38).Lerp(Dust, 0.3f * inst.Ruin.Wear);
-            g.Set(spots[i], new Block(left[i], left[i] == BlockType.Tank ? Material.Steel : Material.Timber, c, Role.Prop, Dirs.Horizontal[rng.Range(0, 4)]));
+            g.Set(spots[i], new Block(left[i], left[i] == BlockType.Tank ? Material.Steel : Material.Timber, c, Role.Prop, Dirs.Horizontal[rng.Below(4)]));
         }
     }
 }

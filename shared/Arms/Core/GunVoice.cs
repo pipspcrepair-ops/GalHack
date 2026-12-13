@@ -30,7 +30,7 @@ public static class GunVoice
     public static Traits Of(WeaponDef d) => new(
         Math.Clamp(d.Look.Calibre, 0f, 1f), d.Class == DamageClass.Energy && (d.Tags & HarmTags.Fire) == 0, d.Look.Band == Band.Living,
         d.Blast != null || d.Class == DamageClass.Explosive, (d.Tags & HarmTags.Fire) != 0, (d.Tags & HarmTags.Shock) != 0,
-        d.Pellets?.Count ?? 1, d.Placed != null, Strung(d), Hash(d.Id));
+        d.Pellets?.Count ?? 1, d.Placed != null, Strung(d), (uint)Hash.Of(d.Id));
 
     /// <summary>A bow or crossbow: a plain shaft that sticks where it lands (a living gun's worm sticks too, but bites).</summary>
     public static bool Strung(WeaponDef d) => d.Stick != null && d.Look.Band != Band.Living && d.Class == DamageClass.Kinetic && d.Tags == HarmTags.None;
@@ -290,29 +290,16 @@ public static class GunVoice
 
     static float Frac(float x) => x - MathF.Floor(x);
 
-    static uint Hash(string s)
-    {
-        uint h = 2166136261;
-        foreach (char c in s) h = (h ^ c) * 16777619;
-        return h;
-    }
-
     /// <summary>A small running noise source with one-pole filters (low, high and a resonant band), so each sound is its own.</summary>
     sealed class Noise
     {
-        uint _s;
+        ulong _s;
         float _low, _high, _prev, _b1, _b2;
         int _lowAt = -1, _highAt = -1, _bandAt = -1;
 
-        public Noise(uint seed) => _s = seed == 0 ? 1u : seed;
+        public Noise(uint seed) => _s = seed;
 
-        public float Next()
-        {
-            _s ^= _s << 13;
-            _s ^= _s >> 17;
-            _s ^= _s << 5;
-            return (_s & 0xffffff) / (float)0x1000000;
-        }
+        public float Next() => Rng.Float(ref _s);
 
         float White() => Next() * 2f - 1f;
 

@@ -52,7 +52,7 @@ public sealed class SpaceFaunaGenerator
     {
         SpaceFormDef form = _t.Form(formId) ?? throw new ArgumentException($"no space form '{formId}'");
         var rng = Rng.For(regionSeed, "space-species:" + form.Id, (long)habitat);
-        var names = new NameGen(Rng.Mix(regionSeed, Rng.Hash("space-names")), _t.Syllables);
+        var names = new NameGen(Hash.Of(regionSeed, Hash.Of("space-names")), _t.Syllables);
         var s = new Species
         {
             Plan = BodyPlan.Voidborne,
@@ -62,7 +62,7 @@ public sealed class SpaceFaunaGenerator
             Habitat = habitat,
             Behaviour = form.Behaviour,
             Flies = true,
-            Seed = Rng.Mix(regionSeed, Rng.Hash(form.Id)),
+            Seed = Hash.Of(regionSeed, Hash.Of(form.Id)),
             Id = $"space-{regionSeed:x}-{form.Id}",
             Name = names.Make(rng),
         };
@@ -88,7 +88,7 @@ public sealed class SpaceFaunaGenerator
             _ => "Deep",
         };
         var rng = Rng.For(seed, "region-name");
-        var names = new NameGen(Rng.Mix(seed, Rng.Hash("space-names")), new SyllableTables());
+        var names = new NameGen(Hash.Of(seed, Hash.Of("space-names")), new SyllableTables());
         return $"the {names.Make(rng)} {word}";
     }
 
@@ -109,7 +109,7 @@ public sealed class SpaceFaunaGenerator
         b.Height = b.Size * rng.Range(form.Height);
         b.HeadSize = b.Size * rng.Range(form.HeadSize);
         b.TailLength = b.Size * rng.Range(form.Tail);
-        b.Segments = rng.Int(form.Segments);
+        b.Segments = rng.Between(form.Segments);
         b.LegThickness = b.Width * 0.1f;
     }
 
@@ -135,15 +135,15 @@ public sealed class SpaceFaunaGenerator
     {
         SpacePalette p = form.Palette;
         Palette c = s.Colors;
-        float[] hues = p.Hues[rng.Int(0, p.Hues.Length - 1)];
+        float[] hues = p.Hues[rng.Between(0, p.Hues.Length - 1)];
         float hue = rng.Range(hues) / 360f, sat = rng.Range(p.Saturation), val = rng.Range(p.Value);
         c.Base = Color.FromHsv(Wrap(hue), sat, val);
         // Accents run darker and richer: bands, plates and the leading edges of fins.
         c.Accent = Color.FromHsv(Wrap(hue + rng.Range(-0.06f, 0.06f)), Math.Min(1f, sat + 0.2f), val * rng.Range(0.45f, 0.7f));
         c.Belly = Color.FromHsv(Wrap(hue), sat * 0.6f, Math.Min(1f, val * 1.5f + 0.08f));
-        c.Glow = Color.FromHtml(p.Glow[rng.Int(0, p.Glow.Length - 1)]);
+        c.Glow = Color.FromHtml(p.Glow[rng.Between(0, p.Glow.Length - 1)]);
         c.GlowStrength = rng.Range(p.GlowStrength);
-        c.Pattern = p.Patterns[rng.Int(0, p.Patterns.Length - 1)];
+        c.Pattern = p.Patterns[rng.Between(0, p.Patterns.Length - 1)];
         c.PatternScale = rng.Range(0.7f, 1.4f);
     }
 
@@ -226,7 +226,7 @@ public static class SpaceDrops
     {
         var loot = new List<Loot>();
         foreach (MaterialDrop d in s.Drops.Materials)
-            if (rng.Chance(d.Chance)) loot.Add(new Loot(d.Material, d.Rarity, rng.Int(d.Amount)));
+            if (rng.Chance(d.Chance)) loot.Add(new Loot(d.Material, d.Rarity, rng.Between(d.Amount)));
         return loot;
     }
 }

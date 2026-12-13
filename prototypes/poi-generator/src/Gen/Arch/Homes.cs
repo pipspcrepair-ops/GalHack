@@ -454,7 +454,7 @@ public static partial class Homes
 
     public static void Compose(Canvas c, SiteDef site, FamilyDef fam, Rng rng, LayoutHints? hints)
     {
-        var tech = hints?.Tech ?? (TechLevel)rng.Range(0, 3);
+        var tech = hints?.Tech ?? (TechLevel)rng.Below(3);
         var l = new Lot { C = c, R = rng, Tech = tech, S = Stuff.For(tech, rng), F = new Frame((int)(hints?.Front ?? Dir.North), 0, 0), Home = hints?.Home };
         c.ExitCells = new List<Int3>();
         c.X.PlainDoor = l.S.Door;
@@ -470,13 +470,13 @@ public static partial class Homes
             case "toolshed": case "machineshed": case "leanto": ShedLot(l, what); break;
             case "coachinn": Inn(l, 2); break;
             case "cartstop": Inn(l, 1); break;
-            case "fuelstop": Fuel(l, 16 + 2 * rng.Range(0, 3), 1, false); break;
-            case "truckstop": Fuel(l, 22 + 2 * rng.Range(0, 2), 2, true); break;
-            case "chargedepot": Fuel(l, 20 + 2 * rng.Range(0, 3), 2, true, depot: true); break;
+            case "fuelstop": Fuel(l, 16 + 2 * rng.Below(3), 1, false); break;
+            case "truckstop": Fuel(l, 22 + 2 * rng.Below(2), 2, true); break;
+            case "chargedepot": Fuel(l, 20 + 2 * rng.Below(3), 2, true, depot: true); break;
             case "waystone": Waystone(l); break;
-            case "cornershop": ShopLot(l, 12 + 2 * rng.Range(0, 4), false); break;
-            case "shoprow": ShopLot(l, 20 + 2 * rng.Range(0, 4), false); break;
-            case "shophall": ShopLot(l, 14 + 2 * rng.Range(0, 4), true); break;
+            case "cornershop": ShopLot(l, 12 + 2 * rng.Below(4), false); break;
+            case "shoprow": ShopLot(l, 20 + 2 * rng.Below(4), false); break;
+            case "shophall": ShopLot(l, 14 + 2 * rng.Below(4), true); break;
             default: throw new ArgumentException($"site {site.Id}: no plain plan '{what}'");
         }
         if (l.Loot < 0) throw new InvalidOperationException($"site {site.Id}: no loot room");
@@ -544,7 +544,7 @@ public static partial class Homes
         l.C.X.Gate = f.At(HouseU + door, 0, -1);
         // A working farm's yard and fields at the size of one (a farm lot is about 60 m by 60 and more): the barn well across
         // the yard, the field out to the silo's far side and twenty-odd rows deep.
-        int bu = HouseU + hw + 24 + 2 * r.Range(0, 3), bv = 6 + 2 * r.Range(0, 3), bw = 14 + 2 * r.Range(0, 2), bd = 20 + 2 * r.Range(0, 3);
+        int bu = HouseU + hw + 24 + 2 * r.Below(3), bv = 6 + 2 * r.Below(3), bw = 14 + 2 * r.Below(2), bd = 20 + 2 * r.Below(3);
         Barn(l, f.Shift(bu, bv), bw, bd);
         Silo(l, f.At(bu + bw + 7, 0, bv + 6), layout == 2 ? 16 : 12);
         // The field the place served, its rows gone to weeds, an old rail along it.
@@ -554,10 +554,10 @@ public static partial class Homes
             for (int u = 0; u < run; u++)
             {
                 Int3 p = f.At(HouseU + u, 0, fieldV + k);
-                if ((Hash.Cell(p, 83) & 3) != 0) l.C.Blocks.TryAdd(p, new Block(BlockType.Plant, Material.Plant, weed, Role.Debris));
+                if ((Hash.Of(83, p.X, p.Y, p.Z) & 3) != 0) l.C.Blocks.TryAdd(p, new Block(BlockType.Plant, Material.Plant, weed, Role.Debris));
             }
         for (int u = 0; u < run; u++)
-            if (Hash.Cell(new Int3(u / 2, 0, 0), 85) % 100 > 25) l.C.Blocks.TryAdd(f.At(HouseU + u, 0, fieldV - 2), new Block(BlockType.Rail, Material.Timber, l.S.Door, Role.Decor));
+            if (Hash.Of(85, u / 2, 0, 0) % 100 > 25) l.C.Blocks.TryAdd(f.At(HouseU + u, 0, fieldV - 2), new Block(BlockType.Rail, Material.Timber, l.S.Door, Role.Decor));
         if (layout == 0) return;
         // The shed far enough behind the house that its eaves never close the way between them overhead.
         var shed = new Hut(l, f.Shift(HouseU, Math.Max(HouseV + 22, back + 6)), l.S) { Open = true };
@@ -597,15 +597,15 @@ public static partial class Homes
         switch (kind)
         {
             case "toolshed":
-                w = 8 + 2 * r.Range(0, 3); d = 6 + 2 * r.Range(0, 3); mouth = w / 2 / 2 * 2 - 2; wide = 4;
+                w = 8 + 2 * r.Below(3); d = 6 + 2 * r.Below(3); mouth = w / 2 / 2 * 2 - 2; wide = 4;
                 h.Wings.Add(new Wing(0, 0, w - 1, d - 1));
                 break;
             case "machineshed":
-                w = 12 + 2 * r.Range(0, 3); d = 10 + 2 * r.Range(0, 3); mouth = w / 2 / 2 * 2 - 2; wide = 4; h.Height = 5;
+                w = 12 + 2 * r.Below(3); d = 10 + 2 * r.Below(3); mouth = w / 2 / 2 * 2 - 2; wide = 4; h.Height = 5;
                 h.Wings.Add(new Wing(0, 0, w - 1, d - 1, false));
                 break;
             default:
-                w = 10 + 2 * r.Range(0, 3); d = 6 + 2 * r.Range(0, 2); mouth = 2; wide = 4;
+                w = 10 + 2 * r.Below(3); d = 6 + 2 * r.Below(2); mouth = 2; wide = 4;
                 h.Wings.Add(new Wing(0, 0, w - 1, d - 1, true, RoofKind.Lean));
                 break;
         }
@@ -671,7 +671,7 @@ public static partial class Homes
     static void ShopLot(Lot l, int width, bool upper)
     {
         Frame f = l.F.Shift(4, 8);
-        Shop(l, f, width, 12 + 2 * l.R.Range(0, 3), upper);
+        Shop(l, f, width, 12 + 2 * l.R.Below(3), upper);
         var pale = l.S.Base.Scale(1.1f);
         for (int u = 0; u < width + 8; u++)
             for (int v = 0; v < 6; v++) l.Plate(l.F, u, v, pale);
@@ -688,7 +688,7 @@ public static partial class Homes
     {
         Rng r = l.R;
         Frame f = l.F.Shift(8, 14);
-        int w = 20 + 2 * r.Range(0, 3), d = 12, tapW = 11, door = 6;
+        int w = 20 + 2 * r.Below(3), d = 12, tapW = 11, door = 6;
         var h = new Hut(l, f) { Storeys = storeys };
         h.Wings.Add(new Wing(0, 0, w - 1, d - 1));
         Room tap = h.Add("mess", 0, 1, 1, tapW, d - 2, ModuleKind.Hall);
@@ -742,7 +742,7 @@ public static partial class Homes
             for (int v = 3; v <= sd - 2; v++) l.C.Blocks[f.At(w + 8 + u, 0, v)] = new Block(BlockType.Rail, Material.Timber, wood, Role.Decor);
         // The yard: a hitching rail along the road, a well with its little roof, a cart.
         for (int u = -4; u < w + 4; u++)
-            if ((u < door - 3 || u > door + 4) && Hash.Cell(new Int3(u / 2, 0, 1), 71) % 100 > 20) l.C.Set(f.At(u, 0, -8), new Block(BlockType.Rail, Material.Timber, wood, Role.Decor));
+            if ((u < door - 3 || u > door + 4) && Hash.Of(71, u / 2, 0, 1) % 100 > 20) l.C.Set(f.At(u, 0, -8), new Block(BlockType.Rail, Material.Timber, wood, Role.Decor));
         int wu = w + 2, wv = -6;
         for (int du = -1; du <= 1; du++)
             for (int dv = -1; dv <= 1; dv++)
@@ -852,7 +852,7 @@ public static partial class Homes
                         if (dist > 3.6f && dist <= 4.8f) l.Plate(f, pu + du, cv + canopyD / 2 + dv, new Rgb(0x8a, 0xb4, 0xc0));
                     }
         // The shop behind the forecourt.
-        int shopW = diner ? 20 : 12 + 2 * l.R.Range(0, 2), shopD = diner ? 16 : 12 + 2 * l.R.Range(0, 2), su = cu + (canopyW - shopW) / 2 / 2 * 2, sv = cv + canopyD + 8;
+        int shopW = diner ? 20 : 12 + 2 * l.R.Below(2), shopD = diner ? 16 : 12 + 2 * l.R.Below(2), su = cu + (canopyW - shopW) / 2 / 2 * 2, sv = cv + canopyD + 8;
         Shop(l, f.Shift(su, sv), shopW, shopD, false);
         // The slab over the underground tanks: fillers in a row, two vent pipes at its corner.
         int tu = su + shopW + 4, tv = cv + canopyD + 2, tw = 10, td = 6;

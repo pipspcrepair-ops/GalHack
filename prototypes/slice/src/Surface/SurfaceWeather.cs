@@ -523,7 +523,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         WeatherSim sim = null;
         for (ulong k = 0; k < 1024; k++)
         {
-            sim = new WeatherSim(data, archetype, planet.Spec.Seed + k * 0x9E3779B9UL, WeatherKind.Clouds, world);
+            sim = new WeatherSim(data, archetype, Hash.Of(planet.Spec.Seed, k), WeatherKind.Clouds, world);
             sim.EnsureTimeline(CalmOpening);
             bool calm = true;
             foreach (Segment s in sim.Timeline)

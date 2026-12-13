@@ -62,7 +62,7 @@ public partial class BloodFx : Node3D
     {
         const int Size = 64;
         var image = Image.CreateEmpty(Size, Size, false, Image.Format.Rgba8);
-        var rng = new Wildlife.Rng(5);
+        var rng = new Rng(5);
         var lumps = new Vector3[9];
         for (int i = 0; i < lumps.Length; i++)
         {

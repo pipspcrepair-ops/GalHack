@@ -7,7 +7,6 @@ using Godot;
 using Planets.Gen;
 using PlanetSurface.World;
 using Wildlife;
-using Rng = Wildlife.Rng;
 using Terrain = Wildlife.Terrain;
 
 namespace Slice.Surface;
@@ -786,6 +785,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 sim.Packs.Add(pack);
             }
             Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null); // the same one, not another of its kind
+            next.Born = c.Born; // the same one: its drops stay its own
             next.Home = c.Home + shift;
             next.Health = c.Health;
             next.Yaw = c.Yaw;
@@ -874,7 +874,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     int MostRound => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(PatchHalf, Zone.Data.Rules.Wildlife.PatchHalfSize));
 
     /// <summary>How many go about together: the species' own group, smaller on a harsher world.</summary>
-    int GroupSize(Species s, Rng rng) => Math.Max(1, (int)MathF.Round(rng.Int(s.GroupMin, s.GroupMax) * Mathf.Lerp(0.5f, 1f, Math.Min(1f, Livable))));
+    int GroupSize(Species s, Rng rng) => Math.Max(1, (int)MathF.Round(rng.Between(s.GroupMin, s.GroupMax) * Mathf.Lerp(0.5f, 1f, Math.Min(1f, Livable))));
 
     /// <summary>A spot a group may start at (patch frame): out of a base's zone, and for anything that walks, on dry land and off any place's ground (never inside its walls).</summary>
     bool Open(LifePatch p, Species s, Vector3 at, float spread) => !p.Sim.InBaseZone(at, spread) && (s.Flies || !p.Sim.Nav.Blocked(at) && !OnPlace(p.FromPatch(at), 3f) && !InHome(p.FromPatch(at) with { Y = float.MinValue }, 1.5f));
@@ -936,12 +936,12 @@ public partial class WildlifePatch : Node3D, ILookTargets
         foreach (Species s in Fauna.Species) total += Weight(s);
         if (total <= 0f) return;
         long slot = (long)((Zone.Game?.Clock ?? 0.0) / spawning.CheckSeconds);
-        ulong roll = Rng.Mix((ulong)CellKey(_planet.Canonical(here)), (ulong)slot);
+        ulong roll = Hash.Of((ulong)CellKey(_planet.Canonical(here)), (ulong)slot);
         // A few groups a check at most: the land fills in over the next stretch, not all at once.
         for (int g = 0; g < 3 && WildAlive(p, you, AroundYou) < want; g++)
         {
             if (WildAlive(p) >= MostOf(p) && !RetireFarthest(p)) return;
-            var rng = Rng.For(Fauna.Seed, "refill", (long)Rng.Mix(roll, (ulong)g));
+            var rng = Rng.For(Fauna.Seed, "refill", (long)Hash.Of(roll, (ulong)g));
             float pick = rng.Range(0f, total);
             Species s = Fauna.Species[^1];
             foreach (Species kind in Fauna.Species)

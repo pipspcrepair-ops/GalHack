@@ -37,7 +37,7 @@ public static partial class DecoDressing
     /// <summary>A dressing model, drawn: its parts, cables and lights (an unknown model draws nothing).</summary>
     public static DecoModel Build(string model, DressArgs a)
     {
-        var b = new DecoBuilder(4f, 4f, 4f, DecoHash.Combine(a.Seed, DecoHash.Fnv(model)));
+        var b = new DecoBuilder(4f, 4f, 4f, Hash.Of(a.Seed, Hash.Of(model)));
         if (All.TryGetValue(model, out var build)) build(b, a);
         return b.Model;
     }
@@ -213,7 +213,7 @@ public static partial class DecoDressing
     }
 
     static readonly string[] Emblems = { "disc", "ring", "star", "triangle", "sun", "eye", "stripes", "wave", "spiral", "wheel" };
-    static string Emblem(DecoBuilder b) => Emblems[b.Rng.Int(Emblems.Length)];
+    static string Emblem(DecoBuilder b) => Emblems[b.Rng.Below(Emblems.Length)];
 
     // ---- street furniture, by era ---------------------------------------------------------------
 
@@ -284,7 +284,7 @@ public static partial class DecoDressing
                 {
                     // A fingerpost: carved boards pointing off, an arrow cut into each.
                     Vector3 top = Post(b, a.Era, 0, 0, 0, 2.6f, 1.2f);
-                    int n = 1 + b.Rng.Int(3);
+                    int n = 1 + b.Rng.Below(3);
                     for (int i = 0; i < n; i++)
                     {
                         float y = top.Y - 0.3f - i * 0.38f, yaw = b.Rng.Range(-70, 250);
@@ -302,13 +302,13 @@ public static partial class DecoDressing
                 {
                     // Enamel plates on a steel post: a disc, a triangle, an oblong.
                     Vector3 top = Post(b, a.Era, 0, 0, 0, 2.7f);
-                    int n = 1 + b.Rng.Int(2);
+                    int n = 1 + b.Rng.Below(2);
                     for (int i = 0; i < n; i++)
                     {
                         float y = top.Y - 0.35f - i * 0.7f;
                         b.Tube(0, y, -0.05f, 0, y, -0.08f, 0.3f, i == 0 ? DecoSlot.Trim : DecoSlot.Body, 16);
                         b.Tube(0, y, -0.08f, 0, y, -0.085f, 0.24f, DecoSlot.Linen, 16).Ghost();
-                        if (!blank) Symbol(b, kinds[b.Rng.Int(kinds.Length)], 0, y, -0.085f, 0.32f, DecoSlot.Dark);
+                        if (!blank) Symbol(b, kinds[b.Rng.Below(kinds.Length)], 0, y, -0.085f, 0.32f, DecoSlot.Dark);
                     }
                     break;
                 }
@@ -317,7 +317,7 @@ public static partial class DecoDressing
                     // A slim pylon with a holo-panel: a lit pictogram if the cells hold.
                     b.Frustum(0, -0.18f, 0.18f, -0.12f, 0.12f, 2.9f, -0.1f, 0.1f, -0.08f, 0.08f, DecoSlot.Plastic);
                     b.Box(-0.42f, 1.7f, -0.16f, 0.42f, 2.55f, -0.12f, DecoSlot.Screen).Lit();
-                    if (!blank) Symbol(b, kinds[b.Rng.Int(kinds.Length)], 0, 2.12f, -0.16f, 0.5f, DecoSlot.Linen);
+                    if (!blank) Symbol(b, kinds[b.Rng.Below(kinds.Length)], 0, 2.12f, -0.16f, 0.5f, DecoSlot.Linen);
                     b.Light(0, 2.1f, -0.5f, DecoSlot.Screen);
                     break;
                 }
@@ -373,7 +373,7 @@ public static partial class DecoDressing
         {
             // A sign standing out from the wall beside the door: what the shop sold, as a picture.
             string[] goods = { "cup", "key", "wheel", "disc", "star", "cross" };
-            string what = goods[b.Rng.Int(goods.Length)];
+            string what = goods[b.Rng.Below(goods.Length)];
             float y = 2.9f;
             switch (a.Era)
             {

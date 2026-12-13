@@ -426,7 +426,7 @@ public partial class GenTest : Node
                 var rng = new Rng((ulong)(s + 1) * 977);
                 for (int p = 0, tries = 0; p < 300 && tries < 20000; tries++)
                 {
-                    double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+                    double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
                     if (!DepositField.Usable(map, map.CellAt(x, y))) continue;
                     p++;
                     for (int kind = 0; kind < DepositField.CommonKinds; kind++)

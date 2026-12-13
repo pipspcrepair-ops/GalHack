@@ -112,7 +112,7 @@ public static partial class PlaceTypes
         {
             _t = type;
             _fit = fit;
-            _r = new Rng(Hash.Combine(seed, Hash.Of(type.Id)));
+            _r = new Rng(Hash.Of(seed, Hash.Of(type.Id)));
             S = new Sketch { Type = type, Seed = seed, Fitted = fit };
         }
 
@@ -265,8 +265,8 @@ public static partial class PlaceTypes
             TypePart hub = Part("terminal")!, spoke = Part("spoke")!, pad = Part("pad")!;
             // The ways out: the road first, then the taxiways, spread round evenly and jittered; the tower faces the road.
             int n = Math.Max(2, Count(spoke, r.Fork("spokes")));
-            double a = r.Float(0f, MathF.Tau), gap = Math.Tau / (n + 1);
-            var ways = Enumerable.Range(0, n + 1).Select(k => a + k * gap + r.Float(-0.2f, 0.2f) * gap).ToList();
+            double a = r.Range(0f, MathF.Tau), gap = Math.Tau / (n + 1);
+            var ways = Enumerable.Range(0, n + 1).Select(k => a + k * gap + r.Range(-0.2f, 0.2f) * gap).ToList();
             var (tfx, tfz) = Facing((float)Math.Cos(ways[0]), (float)Math.Sin(ways[0]));
             SketchItem tower = Building(hub, 0f, 0f, tfx, tfz, r.Fork("tower"), 0f)!;
             // (Clear of the tower's box at its corners, wherever it sits on the lattice.)
@@ -317,7 +317,7 @@ public static partial class PlaceTypes
             }
             // Pads either side of every taxiway, shared out by length: one or both sides at each stop.
             float total = spokes.Sum(sp => MathF.Abs(sp.X1 - sp.X0) + MathF.Abs(sp.Z1 - sp.Z0));
-            float pitch = 2f * Even(pad.Get("r", 26f).Lo) + r.Float(14f, 24f);
+            float pitch = 2f * Even(pad.Get("r", 26f).Lo) + r.Range(14f, 24f);
             int placed = 0;
             foreach (var (x0, z0, x1, z1, dx, dz, half) in spokes.OrderBy(_ => r.Float()))
             {
@@ -358,7 +358,7 @@ public static partial class PlaceTypes
         public void Rosettes()
         {
             Rng r = _r.Fork("rosettes");
-            var (gx, gz) = new[] { (0, -1), (1, 0), (0, 1), (-1, 0) }[r.Range(0, 4)];
+            var (gx, gz) = new[] { (0, -1), (1, 0), (0, 1), (-1, 0) }[r.Below(4)];
             SketchItem hq = Building(Part("terminal")!, 0f, 0f, gx, gz, r.Fork("authority"), 0f)!;
             float reach = hq.Box.W / 2f;
             var (rx0, rz0) = Edge(hq.Box, gx, gz);
@@ -369,11 +369,11 @@ public static partial class PlaceTypes
             for (int k = 0; k < 3; k++)
             {
                 var rr = r.Fork("rosette" + k);
-                double a = gate + Math.PI / 3 + k * Math.Tau / 3 + rr.Float(-0.12f, 0.12f);
+                double a = gate + Math.PI / 3 + k * Math.Tau / 3 + rr.Range(-0.12f, 0.12f);
                 float dx = (float)Math.Cos(a), dz = (float)Math.Sin(a);
-                float bigR = Even(big.Get("r", 50f).Roll(rr)), ringR = bigR + MathF.Max(sink * RampRun, 12f) + rr.Float(12f, 24f) + padR;
+                float bigR = Even(big.Get("r", 50f).Roll(rr)), ringR = bigR + MathF.Max(sink * RampRun, 12f) + rr.Range(12f, 24f) + padR;
                 // Out far enough to clear the building and the other rosettes: the nearest that is clear of all.
-                float d = reach * 1.42f + ringR + padR + rr.Float(16f, 40f);
+                float d = reach * 1.42f + ringR + padR + rr.Range(16f, 40f);
                 for (; d < 1500f; d += 10f)
                     if (Free(Shape.Disc(dx * d, dz * d, ringR + padR + 10f), false, 0f)) break;
                 float cx = Even(dx * d), cz = Even(dz * d);
@@ -517,12 +517,12 @@ public static partial class PlaceTypes
         {
             Rng r = _r.Fork("grid");
             TypePart spine = Part("spine")!, pad = Part("pad")!;
-            float padR = Even(pad.Get("r", 30f).Lo), sink = pad.Get("sink", 0f).Hi, link = MathF.Max(sink * RampRun, 10f) + r.Float(4f, 10f);
+            float padR = Even(pad.Get("r", 30f).Lo), sink = pad.Get("sink", 0f).Hi, link = MathF.Max(sink * RampRun, 10f) + r.Range(4f, 10f);
             var ss = Sizes(spine, r.Fork("spine"));
-            float half = ss["w"] / 2f, pitch = 2f * padR + r.Float(10f, 18f);
+            float half = ss["w"] / 2f, pitch = 2f * padR + r.Range(10f, 18f);
             int n = Math.Max(2, Count(spine, r.Fork("spines"))), per = Math.Max(2, Count(pad, r.Fork("per")));
             int stops = (per + 1) / 2;
-            float len = MathF.Max(ss["len"], stops * pitch + 2f * padR), across = 2f * (half + link + 2f * padR) + r.Float(10f, 20f);
+            float len = MathF.Max(ss["len"], stops * pitch + 2f * padR), across = 2f * (half + link + 2f * padR) + r.Range(10f, 20f);
             float z0 = -len / 2f, z1 = len / 2f;
             float x0 = -(n - 1) * across / 2f;
             for (int k = 0; k < n; k++)
@@ -567,7 +567,7 @@ public static partial class PlaceTypes
                         var sizes = Sizes(hangar, hr);
                         if (x + sizes["len"] > east) break;
                         float hz = face + side * (sizes["depth"] / 2f + 8f);
-                        if (Building(hangar, x + sizes["len"] / 2f, hz, 0, -side, hr) is { } h) x = h.Box.X1 + hr.Float(8f, 20f);
+                        if (Building(hangar, x + sizes["len"] / 2f, hz, 0, -side, hr) is { } h) x = h.Box.X1 + hr.Range(8f, 20f);
                         else x += 20f;
                     }
                 }
@@ -628,7 +628,7 @@ public static partial class PlaceTypes
                 for (int k = 0; k < count; k++)
                 {
                     var hr = tr.Fork("hut" + k);
-                    float side = k % 2 == 0 ? 1f : -1f, along = out0 + 24f + k / 2 * hr.Float(18f, 30f), off = w / 2f + hr.Float(6f, 18f) + town.Get("r", 6f).Hi;
+                    float side = k % 2 == 0 ? 1f : -1f, along = out0 + 24f + k / 2 * hr.Range(18f, 30f), off = w / 2f + hr.Range(6f, 18f) + town.Get("r", 6f).Hi;
                     var (fx, fz) = Facing(dz * side, -dx * side);
                     if (Building(town, rx + dx * along + dz * side * off, rz + dz * along - dx * side * off, fx, fz, hr) is { } hut) townLen = MathF.Max(townLen, along + hut.Box.Long / 2f - out0);
                 }

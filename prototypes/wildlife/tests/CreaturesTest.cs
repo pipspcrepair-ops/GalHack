@@ -666,7 +666,7 @@ public partial class CreaturesTest : Node
         var rng = new Rng(4);
         for (int i = 0; i < 2000; i++)
         {
-            int x = rng.Int(0, place.Size.X - 1), y = rng.Int(0, place.Size.Y - 1), z = rng.Int(0, place.Size.Z - 1);
+            int x = rng.Between(0, place.Size.X - 1), y = rng.Between(0, place.Size.Y - 1), z = rng.Between(0, place.Size.Z - 1);
             if (moved.SolidCell(x + 100, y - 5, z + 20) != place.Space.SolidCell(x, y, z)) disagree++;
             var p = new Vector3(x + rng.Float(), y + rng.Float(), z + rng.Float());
             if (MathF.Abs(moved.Density(p + new Vector3(100f, -5f, 20f)) - place.Space.Density(p)) > 1e-4f) disagree++;
@@ -680,14 +680,14 @@ public partial class CreaturesTest : Node
     /// <summary>Random places of every kind and state, as the POI generator would describe them.</summary>
     static PoiPlan RandomPlan(Rng rng, ulong seed, PlaceState state, bool derelict)
     {
-        var plan = new PoiPlan { Seed = seed, State = state, Derelict = derelict, Theme = (PoiTheme)rng.Int(0, 2) };
-        int rooms = rng.Int(5, 14), maxDepth = rng.Int(0, 4);
+        var plan = new PoiPlan { Seed = seed, State = state, Derelict = derelict, Theme = (PoiTheme)rng.Between(0, 2) };
+        int rooms = rng.Between(5, 14), maxDepth = rng.Between(0, 4);
         float y = 0f;
         for (int i = 0; i < rooms; i++)
         {
             RoomKind kind = i == 0 ? RoomKind.Entrance
-                : derelict ? (RoomKind)new[] { (int)RoomKind.Hold, (int)RoomKind.Duct, (int)RoomKind.EngineRoom, (int)RoomKind.Corridor }[rng.Int(0, 3)]
-                : (RoomKind)new[] { (int)RoomKind.Corridor, (int)RoomKind.Corridor, (int)RoomKind.Room, (int)RoomKind.Hall, (int)RoomKind.Vault, (int)RoomKind.Vent }[rng.Int(0, 5)];
+                : derelict ? (RoomKind)new[] { (int)RoomKind.Hold, (int)RoomKind.Duct, (int)RoomKind.EngineRoom, (int)RoomKind.Corridor }[rng.Between(0, 3)]
+                : (RoomKind)new[] { (int)RoomKind.Corridor, (int)RoomKind.Corridor, (int)RoomKind.Room, (int)RoomKind.Hall, (int)RoomKind.Vault, (int)RoomKind.Vent }[rng.Between(0, 5)];
             int depth = Math.Min(maxDepth, i * (maxDepth + 1) / rooms);
             var min = new Vector3(i * 12f, -depth * 4f, 0f);
             Vector3 size = kind == RoomKind.Corridor ? new Vector3(10f, 3f, 2f) : kind is RoomKind.Vent or RoomKind.Duct ? new Vector3(6f, 1f, 1f) : new Vector3(rng.Range(5f, 10f), 4f, rng.Range(5f, 10f));

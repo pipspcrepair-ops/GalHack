@@ -125,7 +125,7 @@ public sealed partial class HullVessel
             var room = new DecoRoom
             {
                 Width = x1 - x0 + 1, Depth = z1 - z0 + 1, Height = s.Height, RoomId = "ship-" + s.Purpose, Tags = new List<string> { "ship", "wreck" },
-                State = state, Tech = tech, Seed = Hash.Combine(H.Seed, (ulong)(Pc.V0 * 977 + i)),
+                State = state, Tech = tech, Seed = Hash.Of(H.Seed, (ulong)(Pc.V0 * 977 + i)),
             };
             foreach (var (wall, _, width) in s.Doors)
             {

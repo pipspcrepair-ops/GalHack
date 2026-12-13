@@ -107,7 +107,7 @@ public static class OccupancyLayer
     /// </summary>
     public static OccupancyRoll Roll(IReadOnlyDictionary<string, float> mix, FamilyDef family, ulong seed, IReadOnlyDictionary<string, float>? lean = null, bool lived = false)
     {
-        var rng = new Rng(Hash.Combine(seed, 0x0CC0FAUL));
+        var rng = new Rng(Hash.Of(seed, 0x0CC0FAUL));
         var keys = mix.Keys.Where(k => Code(k) != null).OrderBy(k => k, StringComparer.Ordinal).ToList();
         // A home on a world where people survive is someone's: the survivors move in, if the world names none of its own.
         if (lived && !keys.Any(Dwellers.Contains)) keys = keys.Append("SQT").OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -246,7 +246,7 @@ public static class OccupancyLayer
         IReadOnlyList<string> tags = x.Inst.Occupancy?.Tags ?? Array.Empty<string>();
         // How they sleep: the world's own leaning first, then what its people could build.
         int how = tags.Contains("pod_rows") ? 0 : tags.Contains("sleep_wards") ? 1 : x.R.Chance(0.3f) ? 2 : x.Inst.Tech is TechLevel.Low ? 1 : 0;
-        Dir facing = Dirs.Horizontal[x.R.Range(0, 4)];
+        Dir facing = Dirs.Horizontal[x.R.Below(4)];
         foreach (PlacedModule m in Settled(x, rooms, full ? 3 : 1))
         {
             var rows = Floor(x, m).Where(c => c.X % 3 == 0 && c.Z % 2 == 0).Take(16).ToList();
@@ -261,7 +261,7 @@ public static class OccupancyLayer
                         x.Put(c + facing.Vec(), BlockType.Remains, Material.Cloth, body, Role.Story, facing);
                         break;
                     default:
-                        x.Put(c, BlockType.Statue, Material.Cloth, body.Scale(x.R.Float(0.85f, 1.15f)), Role.Story, facing);
+                        x.Put(c, BlockType.Statue, Material.Cloth, body.Scale(x.R.Range(0.85f, 1.15f)), Role.Story, facing);
                         break;
                 }
             if (rows.Count > 0)
@@ -327,14 +327,14 @@ public static class OccupancyLayer
             x.Put(mid, BlockType.Crystal, Material.Crystal, heart);
             x.Inst.Lights.Add(new LightSpot { Cell = mid + Int3.Up * 2, Color = heart, Mode = LightMode.Pulse, Energy = 1f, Range = 10f, Module = m.Index });
             // Each mark on a wall at the height it hangs, never in the air.
-            foreach (Int3 c in floor.Where(c => Dirs.Horizontal.Any(d => BlockInfo.Collides(x.Inst.Blocks.Get(c + Int3.Up + d.Vec()).Type)) && Hash.Cell(c, 0x61) % 5 == 0).Take(8).ToList())
+            foreach (Int3 c in floor.Where(c => Dirs.Horizontal.Any(d => BlockInfo.Collides(x.Inst.Blocks.Get(c + Int3.Up + d.Vec()).Type)) && Hash.Of(0x61, c.X, c.Y, c.Z) % 5 == 0).Take(8).ToList())
             {
                 Dir wall = Dirs.Horizontal.First(d => BlockInfo.Collides(x.Inst.Blocks.Get(c + Int3.Up + d.Vec()).Type));
                 x.Put(c + Int3.Up, BlockType.Sign, Material.Glyph, glyph, Role.Story, wall.Opposite());
             }
             x.Inst.Markers.Add(new Marker("guardian_ring", mid));
             if (full && frames.Count > 0)
-                foreach (Int3 c in floor.Where(c => MathF.Abs(c.FlatDistance(mid) - ring - 1f) < 0.5f).OrderBy(c => Hash.Cell(c, 0x67)).Take(first ? 2 : 1).ToList())
+                foreach (Int3 c in floor.Where(c => MathF.Abs(c.FlatDistance(mid) - ring - 1f) < 0.5f).OrderBy(c => Hash.Of(0x67, c.X, c.Y, c.Z)).Take(first ? 2 : 1).ToList())
                     x.Enemy(x.R.Pick(frames), EnemyKind.Guard, c, m.Index, 2);
             first = false;
         }
@@ -395,7 +395,7 @@ public static class OccupancyLayer
     {
         var floor = Floor(x, m);
         if (floor.Count < 8) return null;
-        Int3 mid = floor[x.R.Range(0, floor.Count)];
+        Int3 mid = floor[x.R.Below(floor.Count)];
         return (mid, floor.Where(c => c.FlatDistance(mid) <= radius && Math.Abs(c.Y - mid.Y) <= 1).ToList());
     }
 
@@ -453,7 +453,7 @@ public static class OccupancyLayer
             }
             if (Patch(x, m, 3f) is { } p)
                 foreach (Int3 c in p.Near.Where(_ => x.R.Chance(0.3f)))
-                    x.Put(c, BlockType.Barricade, Material.Timber, timber, Role.Story, Dirs.Horizontal[x.R.Range(0, 4)]);
+                    x.Put(c, BlockType.Barricade, Material.Timber, timber, Role.Story, Dirs.Horizontal[x.R.Below(4)]);
             foreach (Int3 c in floor.Where(_ => x.R.Chance(0.02f))) x.Put(c, BlockType.Scorch, Material.Ash, scorch);
         }
     }
@@ -471,7 +471,7 @@ public static class OccupancyLayer
             {
                 float d = c.FlatDistance(p.Mid);
                 if (d < 1.5f) x.Put(c, BlockType.Scorch, Material.Ash, new Rgb(0x28, 0x24, 0x22));
-                else if (d < 3.5f && x.R.Chance(0.22f)) x.Put(c, BlockType.Plate, Material.Cloth, cloth.Scale(x.R.Float(0.8f, 1.2f)), Role.Story);
+                else if (d < 3.5f && x.R.Chance(0.22f)) x.Put(c, BlockType.Plate, Material.Cloth, cloth.Scale(x.R.Range(0.8f, 1.2f)), Role.Story);
                 else if (x.R.Chance(0.14f)) x.Put(c, BlockType.Scatter, Material.Scrap, can);
                 else if (d > 3f && x.R.Chance(0.06f)) x.Put(c, BlockType.Crate, Material.Timber, new Rgb(0x6a, 0x58, 0x44));
             }
@@ -503,7 +503,7 @@ public static class OccupancyLayer
     /// </summary>
     static void People(Ctx x, Int3 mid, List<Int3> near, int module, Mood mood, int count, bool lookout)
     {
-        var free = near.Where(c => x.Inst.Blocks.Get(c) is { IsAir: true } or { Type: BlockType.Plate } && x.Nav.Standable(c) && c.FlatDistance(mid) > 1.5f).OrderBy(c => Hash.Cell(c, 211)).ToList();
+        var free = near.Where(c => x.Inst.Blocks.Get(c) is { IsAir: true } or { Type: BlockType.Plate } && x.Nav.Standable(c) && c.FlatDistance(mid) > 1.5f).OrderBy(c => Hash.Of(211, c.X, c.Y, c.Z)).ToList();
         if (free.Count < 3) return;
         Survivors.Settle(x.Inst, free, module, count, lookout);
         if (mood > x.Inst.Mood) x.Inst.Mood = mood;
@@ -617,7 +617,7 @@ public static class OccupancyLayer
     {
         var husk = new EnemyDef("Turned", EnemyKind.Corrupted, ShooterClass.None, "claws");
         Rgb pale = new(0xb8, 0xb4, 0xa8), stain = new(0x2a, 0x1e, 0x2e);
-        Dir one = Dirs.Horizontal[x.R.Range(0, 4)];
+        Dir one = Dirs.Horizontal[x.R.Below(4)];
         foreach (PlacedModule m in Settled(x, rooms, full ? 3 : 1))
         {
             if (Patch(x, m, 5f) is not { } p) continue;
@@ -649,7 +649,7 @@ public static class OccupancyLayer
             foreach (Int3 c in floor.Where(_ => x.R.Chance(0.05f))) x.Put(c, BlockType.Puddle, Material.Flesh, blood);
             if (Patch(x, m, 3f) is { } p)
                 foreach (Int3 c in p.Near.Where(_ => x.R.Chance(0.5f))) x.Put(c, BlockType.Rubble, Material.Cloth, torn);
-            if (full && fauna.Count > 0) x.Enemy(x.R.Pick(fauna), EnemyKind.Fauna, floor[x.R.Range(0, floor.Count)], m.Index, 3);
+            if (full && fauna.Count > 0) x.Enemy(x.R.Pick(fauna), EnemyKind.Fauna, floor[x.R.Below(floor.Count)], m.Index, 3);
         }
     }
 

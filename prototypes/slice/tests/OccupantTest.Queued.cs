@@ -108,7 +108,7 @@ public partial class OccupantTest
         }
         bool lava = !Schools.Clean(Archetype.Lava, new WorldConditions(), null);
         var water = new PlanetTerrainSource(PlanetGenerator.Generate(PlanetSpec.Roll(Seed(), Slice.Game.WorldChoice.TestedType.Archetype, Slice.Game.WorldChoice.TestedType.Variant) with { Modifiers = Modifier.None }));
-        var r = Wildlife.Rng.For(Seed(), "fish-test");
+        var r = Rng.For(Seed(), "fish-test");
         int placed = 0, inWater = 0;
         for (int i = 0; i < 4000 && placed < 40; i++)
         {

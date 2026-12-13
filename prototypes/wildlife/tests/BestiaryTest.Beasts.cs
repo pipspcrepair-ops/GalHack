@@ -70,7 +70,7 @@ public partial class BestiaryTest
 
             // A predator goes for one of a band out in the open, no player anywhere.
             sim = Open();
-            Species band = bands[_fresh.Int(0, bands.Count - 1)];
+            Species band = bands[_fresh.Between(0, bands.Count - 1)];
             List<Creature> people = sim.SpawnGroup(band, new Vector3(10f, 0f, 0f), 3);
             Stay(people);
             Creature hunter = sim.Spawn(hunters[0].Hunter, new Vector3(10f - MathF.Min(20f, hunters[0].Hunter.Stats.Perception * 0.7f), 0f, 0f)); // (within its senses: a short-sighted one never saw them at 20 m)
@@ -111,7 +111,7 @@ public partial class BestiaryTest
 
             // A kept beast, collared, by a band: it never goes for its own; hurt, its people turn on whoever did it.
             sim = Open();
-            List<Creature> keepers = sim.SpawnGroup(bands[_fresh.Int(0, bands.Count - 1)], Vector3.Zero, 3);
+            List<Creature> keepers = sim.SpawnGroup(bands[_fresh.Between(0, bands.Count - 1)], Vector3.Zero, 3);
             Stay(keepers);
             Herd kh = keepers[0].Herd;
             Creature kept = sim.Keep(sim.Spawn(beast, new Vector3(3f, 0f, 2f)), kh);

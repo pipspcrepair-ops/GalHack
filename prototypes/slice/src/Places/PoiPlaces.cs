@@ -8,6 +8,7 @@ using GalHack.Physics;
 using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator.Gen;
+using Slice.Game;
 using Slice.Items;
 using Slice.Player;
 using Slice.Surface;
@@ -639,19 +640,12 @@ public partial class PoiPlaces : Node3D
     IEnumerable<int> MakeCaches(Place p)
     {
         PlaceMemory m = p.Memory;
-        ItemCatalogue items = Zone.Data.Items;
+        WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
         int[] size = Zone.Data.Rules.Containers.Corpse;
         foreach (LootCache c in m.Inst.Caches)
         {
             if (m.Caches.ContainsKey(c)) continue;
-            var bill = new Bill();
-            int k = 0;
-            foreach (LootItem li in c.Items)
-            {
-                if (!items.TryGet(li.Id, out ItemDef def)) continue;
-                bill.Add(def.Id, CountOf(def, c.Tier, Hash.Cell(c.Cell, (uint)(++k * 31))));
-            }
-            Slice.Arms.ArmsLoot.Add(bill, m.Inst.Family.Tags, c.Tier, c.InVault || c.Secret, (int)m.Inst.Tech, Hash.Cell(c.Cell, 0xA77u), Zone.Data.Arms, items); // weapons by place and rarity
+            Bill bill = CacheBill(world, m.Inst.SpawnSeed, m.Inst, c, Zone.Data.Items, Zone.Data.Arms);
             string name = c.Secret ? "Hidden stash" : c.InVault ? "Vault cache" : "Cache";
             Lootable loot = Zone.Loot.Create(LootKind.Cache, name, p.WorldOf(c.Cell, 0.05f), Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill);
             loot.Radius = 0.55f;
@@ -660,10 +654,24 @@ public partial class PoiPlaces : Node3D
         }
     }
 
-    /// <summary>How many of an item one roll gives: a handful of materials, a few parts, one tool or weapon.</summary>
-    internal static int CountOf(ItemDef def, int tier, uint hash)
+    /// <summary>
+    /// What one cache holds: the generator's items counted out, and weapons by place and rarity, rolled from the world and this copy of
+    /// the layout (<paramref name="site"/>: the place's spawn seed), so two copies of one layout hold different loot.
+    /// </summary>
+    internal static Bill CacheBill(WorldKey world, ulong site, PoiInstance inst, LootCache c, ItemCatalogue items, GalHack.Arms.Armoury arms)
     {
-        int roll = (int)(hash % 1000);
+        var bill = new Bill();
+        var rng = new Rng(Seeds.Seed(world, site, Roll.Loot, c.Cell.X, c.Cell.Y, c.Cell.Z));
+        foreach (LootItem li in c.Items)
+            if (items.TryGet(li.Id, out ItemDef def)) bill.Add(def.Id, CountOf(def, c.Tier, rng));
+        Slice.Arms.ArmsLoot.Add(bill, inst.Family.Tags, c.Tier, c.InVault || c.Secret, (int)inst.Tech, rng, arms, items);
+        return bill;
+    }
+
+    /// <summary>How many of an item one roll gives: a handful of materials, a few parts, one tool or weapon.</summary>
+    static int CountOf(ItemDef def, int tier, Rng rng)
+    {
+        int roll = rng.Below(1000);
         return def.Category switch
         {
             ItemCategory.Raw or ItemCategory.Refined => Math.Min(def.StackSize, 4 + roll % 9 + tier * 2),

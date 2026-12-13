@@ -176,13 +176,13 @@ public static class CapitalHull
         {
             if (Break >= 0 && y >= 1)
             {
-                int reach = 3 + (int)(Hash.Cell(new Int3(u >> 1, y >> 1, 0), 37) % 3) + (y > Top - 4 ? 1 : 0);
+                int reach = 3 + (int)(Hash.Of(37, u >> 1, y >> 1, 0) % 3) + (y > Top - 4 ? 1 : 0);
                 if (MathF.Abs(v - Break + 0.5f) < reach) return true;
             }
             if (Cut >= 0 && y >= Walk(1) && v >= Cut - 4 && v < Cut + 6)
             {
                 int edge = v < Cut ? Cut - 1 - v : v - Cut - 2;
-                if (edge < (int)(Hash.Cell(new Int3(u >> 1, y >> 1, 1), 53) % 4)) return true;
+                if (edge < (int)(Hash.Of(53, u >> 1, y >> 1, 1) % 4)) return true;
             }
             return Cut >= 0 && v >= Cut && v < Cut + 2;
         }
@@ -235,7 +235,7 @@ sealed class Hulk
         H.Size = S.Size;
         H.Crash = S.Crash;
         H.Tech = P.Tech;
-        H.Seed = R.NextU64();
+        H.Seed = R.Next();
         H.Faction = P.C.Kit.Faction;
         Livery();
         Bays();
@@ -283,7 +283,7 @@ sealed class Hulk
         if (S.Size == "huge" && R.Chance(0.15f)) target = R.Between(250, 270);
         // Each bay its own proportions about the hull's length; the crew's and the power bays hold a stair core and a full
         // set of rooms beside it on every deck.
-        int Len(int share, int lo, int hi) => Math.Clamp(Math.Max(target / share, lo) + R.Range(-3, 6), lo, hi);
+        int Len(int share, int lo, int hi) => Math.Clamp(Math.Max(target / share, lo) + R.Between(-3, 5), lo, hi);
         int bow = Len(6, 14, 34), engine = Len(8, 12, 24), power = Len(7, 22, 32), crew = Len(6, 22, 32);
         string[] middle = S.Role switch
         {
@@ -304,7 +304,7 @@ sealed class Hulk
         // The role's bays share what is left of the length, each a little longer or shorter than its share.
         for (int i = 0; i < n; i++)
         {
-            int share = i == n - 1 ? left - (v - bow - crew) : Math.Max(left / n, 14) + R.Range(-3, 6);
+            int share = i == n - 1 ? left - (v - bow - crew) : Math.Max(left / n, 14) + R.Between(-3, 5);
             Add(kinds[i], Math.Clamp(share, 14, 34));
         }
         Add("power", power);
@@ -324,7 +324,7 @@ sealed class Hulk
         H.TU0 = -tw;
         H.TU1 = tw;
         H.TV0 = bay.V0;
-        H.TV1 = Math.Min(bay.V1 - 2, H.TV0 + Math.Clamp(H.Half + R.Range(-2, 3), 14, 22));
+        H.TV1 = Math.Min(bay.V1 - 2, H.TV0 + Math.Clamp(H.Half + R.Between(-2, 2), 14, 22));
         // Nacelles off the stern, two or three by the beam.
         int n = H.Half >= 17 ? 3 : 2, span = (2 * H.Half + 1 - 6) / n, w = Math.Max(5, span - 2);
         for (int i = 0; i < n; i++)
@@ -332,7 +332,7 @@ sealed class Hulk
             int c = -H.Half + 3 + span * i + span / 2;
             H.Nacelles.Add((c - w / 2, c - w / 2 + w - 1));
         }
-        H.Nac = Math.Clamp(H.L / 12 + R.Range(-1, 3), 8, 18);
+        H.Nac = Math.Clamp(H.L / 12 + R.Between(-1, 2), 8, 18);
         H.NY0 = 2;
         H.NY1 = Math.Min(H.Top - 2, CapitalHull.HullPlan.Walk(2) + 1);
     }
@@ -356,7 +356,7 @@ sealed class Hulk
         {
             case "nose":
                 // Nose down: the bow ploughed in deep, the stern up on it at about four degrees, the bow crushed.
-                Poses.Add(Make(0, L, 0, 0.075f, -9f - R.Range(0, 2)));
+                Poses.Add(Make(0, L, 0, 0.075f, -9f - R.Below(2)));
                 H.Impact = H.Bz / 2;
                 H.Crush = H.Bz;
                 break;
@@ -366,9 +366,9 @@ sealed class Hulk
                 // the power and the engines tumbled further on down the furrow, the cargo strewn between.
                 CapitalHull.Bay bay = H.Bays.FirstOrDefault(b => b.Kind == "hangar") ?? H.Bays.Last(b => b.Hall && b.Kind != "engine");
                 H.Cut = bay.V0;
-                int gap = 34 + 2 * R.Range(0, 5), side = R.Chance(0.5f) ? 1 : -1;
+                int gap = 34 + 2 * R.Below(5), side = R.Chance(0.5f) ? 1 : -1;
                 Poses.Add(Make(0, H.Cut, H.Cut, 0.03f, -2f));
-                Poses.Add(Make(H.Cut + 2, L, H.Cut + 2, -0.05f, -2f, side * (6 + 2 * R.Range(0, 3)), gap));
+                Poses.Add(Make(H.Cut + 2, L, H.Cut + 2, -0.05f, -2f, side * (6 + 2 * R.Below(3)), gap));
                 H.Impact = H.Cut;
                 H.Crush = 10;
                 break;
@@ -635,36 +635,36 @@ sealed class Hulk
         Rgb[] cargo = { H.Paints["orange"], H.Paints["teal"], H.Paints["hazard"] };
         var spots = new List<(int U, int V, int R)>();
         // Down the furrow behind it.
-        for (int i = 0; i < 26; i++) spots.Add((last.OffU + rng.Range(-half, half), stern + 6 + rng.Range(0, 60), 2));
+        for (int i = 0; i < 26; i++) spots.Add((last.OffU + rng.Between(-half, half - 1), stern + 6 + rng.Below(60), 2));
         // Along both flanks.
         for (int i = 0; i < 24; i++)
         {
-            int v = rng.Range(0, H.L);
+            int v = rng.Below(H.L);
             if (PoseOf(v) is not { } p) continue;
             int s = rng.Chance(0.5f) ? 1 : -1;
-            spots.Add((p.OffU + s * (half + 3 + rng.Range(0, 18)), v + p.OffV, 1));
+            spots.Add((p.OffU + s * (half + 3 + rng.Below(18)), v + p.OffV, 1));
         }
         // Where it broke: the spill between the pieces, or out of the broken back.
         if (H.Cut >= 0)
-            for (int i = 0; i < 30; i++) spots.Add((first.OffU + rng.Range(-half, half), H.Cut + first.OffV + rng.Range(2, last.OffV - first.OffV), 3));
+            for (int i = 0; i < 30; i++) spots.Add((first.OffU + rng.Between(-half, half - 1), H.Cut + first.OffV + rng.Between(2, last.OffV - first.OffV - 1), 3));
         if (H.Break >= 0)
-            for (int i = 0; i < 20; i++) spots.Add((first.OffU + (rng.Chance(0.5f) ? 1 : -1) * (half + 2 + rng.Range(0, 14)), H.Break + first.OffV + rng.Range(-12, 12), 3));
+            for (int i = 0; i < 20; i++) spots.Add((first.OffU + (rng.Chance(0.5f) ? 1 : -1) * (half + 2 + rng.Below(14)), H.Break + first.OffV + rng.Between(-12, 11), 3));
         foreach (var (u, v, kind) in spots)
         {
-            int n = 1 + rng.Range(0, kind + 1);
+            int n = 1 + rng.Below(kind + 1);
             for (int k = 0; k < n; k++)
             {
-                int cu = u + rng.Range(-2, 3), cv = v + rng.Range(-2, 3);
+                int cu = u + rng.Between(-2, 2), cv = v + rng.Between(-2, 2);
                 if (clear.Contains((cu, cv)) || P.C.Occ.Contains(P.Cell(cu, 0, cv)) || P.C.Blocks.ContainsKey(P.Cell(cu, 0, cv)) || UnderHull(cu, cv)) continue;
                 if (P.C.Occ.Contains(P.Cell(cu, -1, cv))) continue;
-                int pick = rng.Range(0, 10);
+                int pick = rng.Below(10);
                 Block b = pick switch
                 {
-                    < 3 => new Block(BlockType.Ramp, Material.Steel, plate.Scale(rng.Float(0.6f, 0.9f)), Role.Debris, Dirs.Horizontal[rng.Range(0, 4)]),
-                    < 5 => new Block(BlockType.Corner, Material.Steel, plate.Scale(rng.Float(0.5f, 0.85f)), Role.Debris, Dirs.Horizontal[rng.Range(0, 4)]),
-                    < 7 => new Block(BlockType.Rubble, Material.Scrap, new Rgb(0x5a, 0x50, 0x48), Role.Debris, Dir.North, (byte)rng.Range(0, 4)),
-                    < 9 when kind == 3 => new Block(BlockType.Cube, Material.Steel, cargo[rng.Range(0, 3)].Scale(0.8f), Role.Debris),
-                    _ => new Block(BlockType.Crate, Material.Scrap, new Rgb(0x6a, 0x5a, 0x48), Role.Debris, Dirs.Horizontal[rng.Range(0, 4)], 1),
+                    < 3 => new Block(BlockType.Ramp, Material.Steel, plate.Scale(rng.Range(0.6f, 0.9f)), Role.Debris, Dirs.Horizontal[rng.Below(4)]),
+                    < 5 => new Block(BlockType.Corner, Material.Steel, plate.Scale(rng.Range(0.5f, 0.85f)), Role.Debris, Dirs.Horizontal[rng.Below(4)]),
+                    < 7 => new Block(BlockType.Rubble, Material.Scrap, new Rgb(0x5a, 0x50, 0x48), Role.Debris, Dir.North, (byte)rng.Below(4)),
+                    < 9 when kind == 3 => new Block(BlockType.Cube, Material.Steel, cargo[rng.Below(3)].Scale(0.8f), Role.Debris),
+                    _ => new Block(BlockType.Crate, Material.Scrap, new Rgb(0x6a, 0x5a, 0x48), Role.Debris, Dirs.Horizontal[rng.Below(4)], 1),
                 };
                 P.Lay(cu, 0, cv, b);
             }

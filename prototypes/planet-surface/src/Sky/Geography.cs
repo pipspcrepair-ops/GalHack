@@ -20,14 +20,14 @@ public sealed record Geography(float BandPhase, float BandCount, IReadOnlyList<M
     {
         if (b.Kind is not (OrbiterKind.GasGiant or OrbiterKind.Star)) return null;
         var rng = new Rng(Hash.Of(b.Seed, 0x4F56));
-        float phase = rng.NextFloat() * 6f, count = b.Kind == OrbiterKind.GasGiant ? 15f + rng.NextFloat() * 10f : 0f;
+        float phase = rng.Float() * 6f, count = b.Kind == OrbiterKind.GasGiant ? 15f + rng.Float() * 10f : 0f;
         var marks = new List<Mark>();
         // A giant's great storm is the first mark and the biggest; a star has only its spots.
-        int n = b.Kind == OrbiterKind.GasGiant ? 1 + rng.Next(3) : 2 + rng.Next(5);
+        int n = b.Kind == OrbiterKind.GasGiant ? 1 + rng.Below(3) : 2 + rng.Below(5);
         for (int i = 0; i < n; i++)
         {
-            double size = b.Kind == OrbiterKind.GasGiant ? (i == 0 ? 0.1 + 0.1 * rng.NextFloat() : 0.03 + 0.04 * rng.NextFloat()) : 0.04 + 0.06 * rng.NextFloat();
-            marks.Add(new Mark((rng.NextFloat() - 0.5f) * 1.1, rng.NextFloat() * Math.Tau, size));
+            double size = b.Kind == OrbiterKind.GasGiant ? (i == 0 ? 0.1 + 0.1 * rng.Float() : 0.03 + 0.04 * rng.Float()) : 0.04 + 0.06 * rng.Float();
+            marks.Add(new Mark((rng.Float() - 0.5f) * 1.1, rng.Float() * Math.Tau, size));
         }
         return new Geography(phase, count, marks);
     }

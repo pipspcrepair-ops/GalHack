@@ -95,7 +95,7 @@ public partial class PoiTest : Node
         foreach (FamilyDef f in Large)
             foreach (VariantDef v in f.Variants.Concat(f.Variants))
             {
-                ulong seed = Hash.Combine(fresh, Hash.Of(f.Id), (ulong)Random.Shared.NextInt64());
+                ulong seed = Hash.Of(fresh, Hash.Of(f.Id), (ulong)Random.Shared.NextInt64());
                 Layout layout;
                 var t0 = sw.ElapsedMilliseconds;
                 // Every way round: a place is turned to face what it served.
@@ -162,7 +162,7 @@ public partial class PoiTest : Node
         foreach (FamilyDef f in families)
             for (int k = 0; k < (f.Id == "vharn_outpost" ? 1500 : 120); k++)
             {
-                ulong seed = Hash.Combine(fresh, Hash.Of(f.Id), (ulong)k);
+                ulong seed = Hash.Of(fresh, Hash.Of(f.Id), (ulong)k);
                 // Each pick from its own bits, so every turn meets every variant, tech and rarity.
                 var hints = new LayoutHints(Dirs.Horizontal[(int)(seed % 4)], (TechLevel)(seed / 4 % 3));
                 int variant = (int)(seed / 12 % (ulong)f.Variants.Count);
@@ -212,22 +212,22 @@ public partial class PoiTest : Node
             for (int k = 0; k < 40; k++)
             {
                 float fall = rng.Float();
-                int Step() => rng.Chance(0.4f) ? rng.Range(1, 6) : 0;
+                int Step() => rng.Chance(0.4f) ? rng.Between(1, 5) : 0;
                 var lot = kind switch
                 {
-                    "tower" => new CityLot(kind, rng.Range(17, 19), 17, rng.Range(2, 31), rng.Range(0, 1000), fall, Lean: rng.Chance(0.3f), Toppled: rng.Chance(0.2f)),
-                    "midrise" => new CityLot(kind, rng.Range(12, 16), 17, rng.Range(2, 9), rng.Range(0, 1000), fall, Lean: rng.Chance(0.2f)),
-                    "terrace" => new CityLot(kind, new[] { 9, 10, 13, 14, 17 }[rng.Range(0, 5)], 17, rng.Range(1, 4), rng.Range(0, 1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
-                    "house" => new CityLot(kind, rng.Range(10, 13), 17, rng.Range(1, 3), rng.Range(0, 1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
-                    "works" => new CityLot(kind, rng.Range(17, 21), 17, 1, rng.Range(0, 1000), fall),
-                    "police" or "fire" => new CityLot(kind, rng.Range(15, 21), 17, 2, rng.Range(0, 1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
-                    _ => new CityLot(kind, 34, 34, 1, rng.Range(0, 1000), fall),
+                    "tower" => new CityLot(kind, rng.Between(17, 18), 17, rng.Between(2, 30), rng.Below(1000), fall, Lean: rng.Chance(0.3f), Toppled: rng.Chance(0.2f)),
+                    "midrise" => new CityLot(kind, rng.Between(12, 15), 17, rng.Between(2, 8), rng.Below(1000), fall, Lean: rng.Chance(0.2f)),
+                    "terrace" => new CityLot(kind, new[] { 9, 10, 13, 14, 17 }[rng.Below(5)], 17, rng.Between(1, 3), rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+                    "house" => new CityLot(kind, rng.Between(10, 12), 17, rng.Between(1, 2), rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+                    "works" => new CityLot(kind, rng.Between(17, 20), 17, 1, rng.Below(1000), fall),
+                    "police" or "fire" => new CityLot(kind, rng.Between(15, 20), 17, 2, rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+                    _ => new CityLot(kind, 34, 34, 1, rng.Below(1000), fall),
                 };
                 rolls++;
                 Dir front = Dirs.Horizontal[k % 4];
                 try
                 {
-                    Layout layout = PoiFactory.BuildLayout(_lib, f, k % f.Variants.Count, f.Rarity, rng.NextU64(), new LayoutHints(front, (TechLevel)(k % 3), lot));
+                    Layout layout = PoiFactory.BuildLayout(_lib, f, k % f.Variants.Count, f.Rarity, rng.Next(), new LayoutHints(front, (TechLevel)(k % 3), lot));
                     // The lot in the place's own cells: u along the front, v back from it, turned to its front (Plot.Cell).
                     int w = 2 * lot.W, d = 2 * lot.D;
                     (int U, int V) Frame(Int3 c) => front switch { Dir.North => (c.X, c.Z), Dir.South => (-1 - c.X, -1 - c.Z), Dir.East => (c.Z, -1 - c.X), _ => (-1 - c.Z, c.X) };
@@ -288,7 +288,7 @@ public partial class PoiTest : Node
         ulong baseSeed = (ulong)Random.Shared.NextInt64();
         for (ulong i = 0; i < 2000; i++)
         {
-            ulong seed = Hash.Combine(baseSeed, i);
+            ulong seed = Hash.Of(baseSeed, i);
             string w = worlds[i % 5];
             WorldProfile profile = WorldProfile.Roll(seed, w);
             if (!profile.Inhabited) continue;
@@ -325,14 +325,14 @@ public partial class PoiTest : Node
             var kindOf = Enum.GetValues<LayerKind>().ToDictionary(k => k.ToString().ToLowerInvariant());
             foreach (var part in old.Parts.Select(p => p.Split('.')).Where(p => kindOf.ContainsKey(p[0])).GroupBy(p => kindOf[p[0]]))
                 given.Set(part.Key, part.Select(p => p[1]).ToArray());
-            WorldRoll r = WorldRoll.Roll(_lib, Hash.Combine(baseSeed, Hash.Of(id)), "Temperate", mid, given)!;
+            WorldRoll r = WorldRoll.Roll(_lib, Hash.Of(baseSeed, Hash.Of(id)), "Temperate", mid, given)!;
             bool holds = old.Parts.Where(p => !p.StartsWith("scar.") && !p.StartsWith("pre.") && !p.StartsWith("post.") && !p.StartsWith("unsettled.")).All(p => r.Rolled.Any(l => $"{l.Kind.ToString().ToLowerInvariant()}.{l.Id}" == p));
             var table = r.Poi.Keys.Concat(r.Hub.Keys).Concat(r.Industry.Keys).Concat(r.Farm.Keys).ToHashSet();
             Check(holds && (family == "" || table.Contains(family)), $"{id}: its parts make a world, theme {r.Theme.Id}, {string.Join(", ", r.Occupancy.OrderByDescending(o => o.Value).Take(4).Select(o => $"{o.Key} {o.Value:F0}"))}, places {string.Join(" ", table.Take(6))}");
         }
 
         // Layers add up: a presence changes who's in places, and leaves the rest of the mix as it was.
-        ulong one = Hash.Combine(baseSeed, 77);
+        ulong one = Hash.Of(baseSeed, 77);
         WorldRoll quiet = WorldRoll.Roll(_lib, one, "Temperate", mid, new WorldRoll.Given().Set(LayerKind.Presence, "hermits").Set(LayerKind.Theme, "long_queue"))!;
         WorldRoll gangs = WorldRoll.Roll(_lib, one, "Temperate", mid, new WorldRoll.Given().Set(LayerKind.Presence, "hermits", "gangs").Set(LayerKind.Theme, "long_queue"))!;
         Check(gangs.Occupancy.GetValueOrDefault("GNG") > quiet.Occupancy.GetValueOrDefault("GNG"), $"layers add up: a gang presence takes gangs from {quiet.Occupancy.GetValueOrDefault("GNG")} to {gangs.Occupancy.GetValueOrDefault("GNG")}");
@@ -420,7 +420,7 @@ public partial class PoiTest : Node
         int empty = 0, n = 4000, two = 0, traces = 0;
         for (ulong i = 0; i < (ulong)n; i++)
         {
-            OccupancyRoll r = OccupancyLayer.Roll(mix, sewage, Hash.Combine(seed, i));
+            OccupancyRoll r = OccupancyLayer.Roll(mix, sewage, Hash.Of(seed, i));
             if (r.Main == Occupant.Empty) empty++;
             if (r.Second != null) two++;
             if (r.Trace != null) traces++;
@@ -449,7 +449,7 @@ public partial class PoiTest : Node
         ulong baseSeed = (ulong)Random.Shared.NextInt64();
         for (ulong i = 0; i < 24; i++)
         {
-            ulong seed = Hash.Combine(baseSeed, i);
+            ulong seed = Hash.Of(baseSeed, i);
             WorldProfile profile = WorldProfile.Roll(seed, "Temperate");
             if (!profile.Inhabited) continue;
             WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile)!;
@@ -577,9 +577,9 @@ public partial class PoiTest : Node
     {
         ulong h = 1469598103934665603UL;
         foreach (var (c, b) in p.Blocks.Blocks())
-            h = Hash.Combine(h, (ulong)(uint)(c.X * 73856093 ^ c.Y * 19349663 ^ c.Z * 83492791), (ulong)b.Type << 32 | (ulong)b.Color.R << 16 | (ulong)b.Color.G << 8 | b.Color.B);
-        foreach (var e in p.Enemies) h = Hash.Combine(h, Hash.Of(e.Name), (ulong)(uint)e.Cell.GetHashCode());
-        foreach (var c in p.Caches) h = Hash.Combine(h, (ulong)c.Value);
+            h = Hash.Of(h, (ulong)(uint)(c.X * 73856093 ^ c.Y * 19349663 ^ c.Z * 83492791), (ulong)b.Type << 32 | (ulong)b.Color.R << 16 | (ulong)b.Color.G << 8 | b.Color.B);
+        foreach (var e in p.Enemies) h = Hash.Of(h, Hash.Of(e.Name), (ulong)(uint)e.Cell.GetHashCode());
+        foreach (var c in p.Caches) h = Hash.Of(h, (ulong)c.Value);
         return h;
     }
 
@@ -611,7 +611,7 @@ public partial class PoiTest : Node
             var f = kits[i % kits.Count];
             var rarity = (Rarity)(i / kits.Count % 5);
             var state = (PoiState)(i / 3 % 4);
-            ulong seed = Hash.Combine(0xBEEFUL, (ulong)i);
+            ulong seed = Hash.Of(0xBEEFUL, (ulong)i);
             try
             {
                 var p = PoiFactory.Generate(_lib, f, i % f.Variants.Count, rarity, state, (ulong)i, customSeed: seed);
@@ -675,7 +675,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 100; i++)
             {
-                ulong seed = Hash.Combine(Hash.Of(f.Id), (ulong)i + 1);
+                ulong seed = Hash.Of(Hash.Of(f.Id), (ulong)i + 1);
                 var r = (Rarity)(i % 5);
                 Layout layout;
                 try { layout = PoiFactory.BuildLayout(_lib, f, i, r, seed); }
@@ -711,7 +711,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 12; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, (Rarity)(i % 5), Hash.Combine(0xC0DEUL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, (Rarity)(i % 5), Hash.Of(0xC0DEUL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 cells += layout.Extras.CorridorCells.Count;
                 doorways += layout.Doorways.Count;
@@ -736,7 +736,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 10; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Uncommon, Hash.Combine(0x5E45EUL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Uncommon, Hash.Of(0x5E45EUL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 foreach (var n in layout.Extras.Rooms)
                 {
@@ -927,7 +927,7 @@ public partial class PoiTest : Node
         string[] kinds = { "temperate", "arid", "ice", "lava", "alien" };
         for (ulong s = 0; s < 4000; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5]);
+            WorldProfile w = WorldProfile.Roll(Hash.Of(0x70F7UL, s), kinds[s % 5]);
             rolled++;
             if (!w.Inhabited) { if (w.Starport != Starport.None) wrongClass++; continue; }
             inhabited++;
@@ -957,7 +957,7 @@ public partial class PoiTest : Node
         int living = 0, livingTooBig = 0, emptyLiving = 0, emptyWorlds = 0;
         for (ulong s = 0; s < 400; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5]);
+            WorldProfile w = WorldProfile.Roll(Hash.Of(0x70F7UL, s), kinds[s % 5]);
             if (!w.Inhabited) continue;
             if (w.Current == PopulationNow.None) emptyWorlds++;
             foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
@@ -1006,7 +1006,7 @@ public partial class PoiTest : Node
             var patterns = new Dictionary<string, int>();
             for (int i = 0; i < 20; i++)
             {
-                var l = PoiFactory.BuildLayout(_lib, f, 0, Rarity.Uncommon, Hash.Combine(0x7A21EUL, (ulong)i, Hash.Of(f.Id)));
+                var l = PoiFactory.BuildLayout(_lib, f, 0, Rarity.Uncommon, Hash.Of(0x7A21EUL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 full.Add(Signature(l) + "#" + string.Join("|", l.Extras.Plans.Select(p => p.Signature)));
                 coarse.Add(string.Join("|", l.Extras.Plans.OrderBy(p => p.Building).ThenBy(p => p.Storey).Select(p => Topology(p.Signature))));
@@ -1227,7 +1227,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 6; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Rare, Hash.Combine(0x5EC2E7UL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Rare, Hash.Of(0x5EC2E7UL, (ulong)i, Hash.Of(f.Id)));
                 var nav = new NavGrid(layout.Blocks, layout.Occupied, layout.Extras.Lifts, layout.Extras.InSpace);
                 var reach = nav.Reachable(layout.EntranceCell);
                 foreach (var s in layout.Extras.Secrets)
@@ -1261,7 +1261,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch.Where(f => f.Program != null && _lib.Programs[f.Program].Breach > 0 || below.Contains(f.Id)))
             for (int i = 0; i < 20; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Common, Hash.Combine(0xB2EAC4UL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Common, Hash.Of(0xB2EAC4UL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 foreach (var b in layout.Extras.Breaches)
                 {
@@ -1285,7 +1285,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 6; i++)
             {
-                var p = PoiFactory.Generate(_lib, f, i, Rarity.Rare, (PoiState)(i % 4), (ulong)Random.Shared.NextInt64(), Hash.Combine(fresh, (ulong)i, Hash.Of(f.Id)));
+                var p = PoiFactory.Generate(_lib, f, i, Rarity.Rare, (PoiState)(i % 4), (ulong)Random.Shared.NextInt64(), Hash.Of(fresh, (ulong)i, Hash.Of(f.Id)));
                 places++;
                 var layout = p.Layout;
                 var reach = p.Nav().Reachable(layout.EntranceCell);
@@ -1437,8 +1437,8 @@ public partial class PoiTest : Node
         for (ulong s = 0; s < 40; s++)
         {
             string kind = s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid";
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind);
-            if (WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), kind) == w) same++;
+            WorldProfile w = WorldProfile.Roll(Hash.Of(0x9F0FUL, s), kind);
+            if (WorldProfile.Roll(Hash.Of(0x9F0FUL, s), kind) == w) same++;
             worlds++;
             foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
                 for (int st = 0; st < f.StateWeights.Length; st++)

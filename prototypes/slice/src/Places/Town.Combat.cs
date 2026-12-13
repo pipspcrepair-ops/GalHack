@@ -31,7 +31,7 @@ public sealed partial class Town
         /// <summary>The weapon in their hands (a hand weapon or fists included) with its rounds; a gun they emptied and carry still (it drops with them).</summary>
         public Clip Kit, Emptied;
         /// <summary>The stream their rounds spread by, their own (seeded from the world, as their arms are).</summary>
-        public Wildlife.Rng Spread;
+        public Rng Spread;
         /// <summary>How far ahead of the shoulder their weapon's muzzle stands as they aim, metres: the hand's reach and the weapon's own, at their arm scale.</summary>
         public float Reach = 0.55f;
         /// <summary>The model of it in their hand (the player's own), and the node it hangs on.</summary>
@@ -93,9 +93,9 @@ public sealed partial class Town
         if (p.Kit != null || p.Looks == null || _places?.Zone?.Data?.Arms is not Armoury table) return;
         WeaponDef def = table.OfItem(Weapons.ItemOf(p.Figure.Prop)) ?? table.OfItem(Weapons.Fists);
         if (def == null) return;
-        var rng = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "arms", (long)People.IndexOf(p));
-        p.Kit = Clip.Of(def, _places.Zone.Data.Items, def.Delivery == Delivery.Strike ? 0 : rng.Int(1, 3));
-        p.Spread = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "spread", (long)People.IndexOf(p));
+        var rng = Rng.For(Memory.Inst.SpawnSeed, "arms", (long)People.IndexOf(p));
+        p.Kit = Clip.Of(def, _places.Zone.Data.Items, def.Delivery == Delivery.Strike ? 0 : rng.Between(1, 3));
+        p.Spread = Rng.For(Memory.Inst.SpawnSeed, "spread", (long)People.IndexOf(p));
         p.Reach = HumanBody.ArmScale(p.Figure) * (HandAhead + (def.Delivery == Delivery.Strike ? 0.1f : -GunLook.Build(def).Muzzle.Z));
     }
 
@@ -394,7 +394,7 @@ public sealed partial class Town
             }
             p.Aim -= dt;
             if (p.Aim > 0f) return;
-            p.Pending = Math.Min(p.Kit.Burst(Wildlife.Rng.For(Memory.Inst.SpawnSeed, "burst", (long)(_clock * 10f) + People.IndexOf(p))), p.Kit.Loaded);
+            p.Pending = Math.Min(p.Kit.Burst(Rng.For(Memory.Inst.SpawnSeed, "burst", (long)(_clock * 10f) + People.IndexOf(p))), p.Kit.Loaded);
             p.NextRound = 0f;
             if (you != null && p.Role == "guard") GuardShots++;
         }

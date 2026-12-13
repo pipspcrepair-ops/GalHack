@@ -75,7 +75,7 @@ public static class Wrecks
         var sites = new List<WreckSite>();
         WorldProfile profile = net.Profile;
         if (profile == null || !profile.Inhabited) return sites;
-        var rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(seed, 0x3EC5UL));
+        var rng = new Rng(Hash.Of(seed, 0x3EC5UL));
         // A city's avenues: traffic stalled down the widest of them where it was left.
         if (net.City is { } city)
             foreach (InfraRoute avenue in city.Streets.Where(s => s.HalfWidth >= CityPlan.Avenue).OrderByDescending(s => s.Count).Take(4))
@@ -151,7 +151,7 @@ public static class Wrecks
     /// The roads people tried to leave by: walking out from each port along every road that reaches it,
     /// a jam of abandoned vehicles every so often, the gap growing with the distance from the port.
     /// </summary>
-    static void ExodusJams(InfraNetwork net, PlanetTerrainSource source, List<WreckSite> sites, PoiGenerator.Gen.Rng rng)
+    static void ExodusJams(InfraNetwork net, PlanetTerrainSource source, List<WreckSite> sites, Rng rng)
     {
         const double Reach = 2400;
         foreach (InfraRoute r in net.Routes)
@@ -174,7 +174,7 @@ public static class Wrecks
         }
     }
 
-    static bool TryOnRoute(InfraRoute r, int i, string site, PlanetTerrainSource source, InfraNetwork net, PoiGenerator.Gen.Rng rng, TechLevel tech, out WreckSite w, float steep = 0.04f, bool town = false)
+    static bool TryOnRoute(InfraRoute r, int i, string site, PlanetTerrainSource source, InfraNetwork net, Rng rng, TechLevel tech, out WreckSite w, float steep = 0.04f, bool town = false)
     {
         w = null;
         var (W, L, lane, laneX) = Size(site);
@@ -190,14 +190,14 @@ public static class Wrecks
         w = new WreckSite
         {
             Site = site, X = r.X[i] - ax * align, Z = r.Z[i] - az * align, Y = r.Y[i], DirX = ux, DirZ = uz,
-            Width = W, Length = L, Lane = lane, LaneX = laneX, Tech = tech, Seed = rng.NextU64(), Route = r, First = i, Last = i + n,
+            Width = W, Length = L, Lane = lane, LaneX = laneX, Tech = tech, Seed = rng.Next(), Route = r, First = i, Last = i + n,
         };
         // A town street runs between its houses' lots: the cars stay on it, the lots are the street's own.
         return town || OffPads(w, source, net);
     }
 
     /// <summary>A site beside the route at point i (a car park off to one side, its lane parallel to the road).</summary>
-    static bool TryBeside(InfraRoute r, int i, string site, PlanetTerrainSource source, InfraNetwork net, PoiGenerator.Gen.Rng rng, TechLevel tech, out WreckSite w)
+    static bool TryBeside(InfraRoute r, int i, string site, PlanetTerrainSource source, InfraNetwork net, Rng rng, TechLevel tech, out WreckSite w)
     {
         w = null;
         var (W, L, lane, laneX) = Size(site);
@@ -215,10 +215,10 @@ public static class Wrecks
     }
 
     /// <summary>A site on open ground with its corner at a point: level enough (within 1.2 m over it), dry, off every pad and road bed.</summary>
-    static WreckSite Field(string site, double x, double z, float ux, float uz, PlanetTerrainSource source, PoiGenerator.Gen.Rng rng, TechLevel tech)
+    static WreckSite Field(string site, double x, double z, float ux, float uz, PlanetTerrainSource source, Rng rng, TechLevel tech)
     {
         var (W, L, lane, laneX) = Size(site);
-        var w = new WreckSite { Site = site, X = x, Z = z, DirX = ux, DirZ = uz, Width = W, Length = L, Lane = lane, LaneX = laneX, Tech = tech, Seed = rng.NextU64() };
+        var w = new WreckSite { Site = site, X = x, Z = z, DirX = ux, DirZ = uz, Width = W, Length = L, Lane = lane, LaneX = laneX, Tech = tech, Seed = rng.Next() };
         float lo = float.MaxValue, hi = float.MinValue;
         for (float sz = 0; sz <= L; sz += L / 4)
         for (float sx = 0; sx <= W; sx += W / 4)

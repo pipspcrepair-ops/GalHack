@@ -50,7 +50,7 @@ public static partial class DecoModels
     static void Books(DecoBuilder b, float x0, float x1, float y, float z0, float z1, float maxH)
     {
         DecoSlot[] covers = { DecoSlot.Trim, DecoSlot.Fabric, DecoSlot.Paper, DecoSlot.Alert, DecoSlot.Dark, DecoSlot.Wood };
-        DecoSlot Cover() => covers[b.Rng.Int(covers.Length)];
+        DecoSlot Cover() => covers[b.Rng.Below(covers.Length)];
         float x = x0;
         // What a leaning book would rest on: its face and how tall it stands. The side to begin with, then
         // the last upright book; nothing (0) after a gap or a stack.
@@ -62,7 +62,7 @@ public static partial class DecoModels
             if (b.Rng.Chance(0.05f) && x + maxH + 0.02f < x1)
             {
                 // A stack lying flat, each on the one below.
-                int n = 2 + b.Rng.Int(3);
+                int n = 2 + b.Rng.Below(3);
                 float sy = y, len = maxH * b.Rng.Range(0.65f, 0.95f), x2 = x + 0.01f + len;
                 for (int i = 0; i < n; i++)
                 {
@@ -82,7 +82,7 @@ public static partial class DecoModels
                 // Its top corner touches a support that reaches that high; a shorter one it rests on by its top edge.
                 if (holdH < h * MathF.Cos(angle)) angle = MathF.Atan2(gap, holdH);
                 float foot = holdX + (holdH < h * MathF.Cos(angle) ? holdH * MathF.Tan(angle) : h * MathF.Sin(angle));
-                int run = 1 + b.Rng.Int(3);
+                int run = 1 + b.Rng.Below(3);
                 for (int i = 0; i < run; i++)
                 {
                     float bw = i == 0 ? w : b.Rng.Range(0.025f, 0.06f), bh = i == 0 ? h : MathF.Min(h, maxH * b.Rng.Range(0.65f, 1f));
@@ -124,7 +124,7 @@ public static partial class DecoModels
         float m = MathF.Min(x1 - x0, y1 - y0) * 0.08f;
         b.Box(x0 + m, y0 + m, z - 0.006f, x1 - m, y1 - m, z, DecoSlot.Screen).Screen();
         if (!lines) return;
-        int n = 3 + b.Rng.Int(2);
+        int n = 3 + b.Rng.Below(2);
         for (int i = 0; i < n; i++)
         {
             float ly = y1 - m - (i + 1) * (y1 - y0 - 2 * m) / (n + 1);
@@ -176,7 +176,7 @@ public static partial class DecoModels
         for (int i = 0; i < cols; i++)
             for (int j = 0; j < rows; j++)
             {
-                DecoSlot s = slots[(i * 7 + j * 3 + b.Rng.Int(2)) % slots.Length];
+                DecoSlot s = slots[(i * 7 + j * 3 + b.Rng.Below(2)) % slots.Length];
                 float cx = x0 + sx * (i + 0.5f), cy = y0 + sy * (j + 0.5f);
                 DecoPart p = b.Box(cx - sx * 0.3f, cy - sy * 0.3f, z - 0.012f, cx + sx * 0.3f, cy + sy * 0.3f, z, s).Ghost();
                 if (DecoPalette.Glows(s)) p.Lit();

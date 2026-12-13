@@ -32,7 +32,7 @@ public sealed class SimpleTerrainSource : ITerrainSource
     public SimpleTerrainSource(int seed)
     {
         Seed = seed;
-        var rng = new SplitMix64((ulong)(uint)seed * 0x9E3779B97F4A7C15ul + 17);
+        var rng = new Rng(Hash.Of((uint)seed, 17));
         _hills = (uint)rng.Next();
         _mesa = (uint)rng.Next();
         _soil = (uint)rng.Next();
@@ -209,7 +209,7 @@ public sealed class SimpleTerrainSource : ITerrainSource
             }
         }
 
-        public static Cave Wind(SimpleTerrainSource source, ref SplitMix64 rng, Vector2 mouth, float heading, int segments)
+        public static Cave Wind(SimpleTerrainSource source, ref Rng rng, Vector2 mouth, float heading, int segments)
         {
             var points = new Vector3[segments + 1];
             var radii = new float[segments + 1];

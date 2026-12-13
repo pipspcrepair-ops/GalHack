@@ -47,7 +47,7 @@ public static partial class Homes
         /// </summary>
         public void Interior(Rng r, TechLevel tech, Dictionary<string, int> used)
         {
-            int paint = r.Range(0, WallPaints.Length);
+            int paint = r.Below(WallPaints.Length);
             Rgb ceiling = tech == TechLevel.Low ? new Rgb(0xd8, 0xcc, 0xb4) : new Rgb(0xe8, 0xe4, 0xda);
             C.X.Ceiling ??= ceiling;
             foreach (Room room in Rooms.Where(x => x.Module >= 0 && x.Kind != ModuleKind.Stair))
@@ -57,7 +57,7 @@ public static partial class Homes
                 Rgb[] floors = FloorColours.GetValueOrDefault(room.Purpose) ?? new[] { S.Floor };
                 int k = used.GetValueOrDefault(room.Purpose);
                 used[room.Purpose] = k + 1;
-                Rgb floor = floors[(k + r.Range(0, 2)) % floors.Length];
+                Rgb floor = floors[(k + r.Below(2)) % floors.Length];
                 foreach (var (u, v) in room.Cells())
                 {
                     if (_stair.Contains((u, v, room.Storey))) continue;

@@ -29,7 +29,7 @@ public partial class Game
     public int Offered { get; private set; }
 
     /// <summary>What each one gave up at gunpoint: their bag on death holds only the rest.</summary>
-    readonly Dictionary<Creature, Bill> _given = new();
+    readonly Dictionary<ulong, Bill> _given = new(); // by Creature.Born: one carried across a patch move is the same one
     int _risenTick;
 
     /// <summary>
@@ -71,7 +71,7 @@ public partial class Game
     {
         WildlifePatch patch = world.Wildlife;
         if (c.Species.Figure is not { } f) return;
-        Bill goods = BodyDrops(world, c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id));
+        Bill goods = BodyDrops(world, c.Species, c.Born);
         int total = goods.Sum(kv => kv.Value);
         if (total == 0) return;
         int give = Math.Clamp((int)MathF.Ceiling(total * (0.25f + 0.5f * fear)), 1, Math.Max(1, total - 1));
@@ -83,7 +83,7 @@ public partial class Game
             bundle.Add(id, k);
             give -= k;
         }
-        if (!_given.TryGetValue(c, out Bill had)) _given[c] = had = new Bill();
+        if (!_given.TryGetValue(c.Born, out Bill had)) _given[c.Born] = had = new Bill();
         foreach (var (id, n) in bundle) had.Add(id, n);
         Vector3 hands = patch.WorldOf(c) + Vector3.Up * f.Height * 0.72f + c.Forward * 0.3f;
         patch.SimOf(c, out Vector3 frame);
@@ -120,7 +120,7 @@ public partial class Game
             }
             Vector3 bag = held.PatchLocal(Zone.NearestCopy(l.Position, held.Origin));
             if (!sim.Terrain.Inside(bag, 30f)) continue;
-            var rng = new Wildlife.Rng(l.Risen.Seed ^ (ulong)_risenTick);
+            var rng = new Rng(l.Risen.Seed ^ (ulong)_risenTick);
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(4f, 14f);
             Creature h = sim.Spawn(l.Risen, sim.FreeSpot(bag + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * r, rng));
             h.Home = bag;

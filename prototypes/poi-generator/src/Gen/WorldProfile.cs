@@ -196,7 +196,7 @@ public sealed record WorldProfile
             int best = Math.Abs((int)bySize[0].Port!.Value - (int)wanted);
             fitting = bySize.Where(v => Math.Abs((int)v.Port!.Value - (int)wanted) == best).ToList();
         }
-        return fitting[rng.Range(0, fitting.Count)].Index;
+        return fitting[rng.Below(fitting.Count)].Index;
     }
 
     /// <summary>
@@ -221,9 +221,9 @@ public sealed record WorldProfile
     /// </summary>
     public static WorldProfile Roll(ulong seed, string archetype, int? forcePopulation = null, PopulationNow? forceCurrent = null)
     {
-        var rng = new Rng(Hash.Combine(seed, 0x50F11EUL));
+        var rng = new Rng(Hash.Of(seed, 0x50F11EUL));
         string a = archetype.ToLowerInvariant();
-        int D6() => rng.Range(1, 7);
+        int D6() => rng.Between(1, 6);
         // Harsh worlds were settled less often and less densely.
         int harsh = a switch { "temperate" => 0, "arid" => 1, "ice" => 2, "lava" => 3, "alien" => 2, _ => 1 };
         float never = a switch { "temperate" => 0.06f, "arid" => 0.12f, "ice" => 0.2f, "lava" => 0.3f, "alien" => 0.4f, _ => 0.15f };
@@ -264,13 +264,13 @@ public sealed record WorldProfile
         {
             Starport.None or Starport.E => 0,
             Starport.D => rng.Chance(0.2f) ? 1 : 0,
-            Starport.C => rng.Range(0, 2),
-            Starport.B => rng.Range(0, 3),
-            _ => pop >= 9 ? rng.Range(3, 8) : rng.Range(1, 4),
+            Starport.C => rng.Below(2),
+            Starport.B => rng.Below(3),
+            _ => pop >= 9 ? rng.Between(3, 7) : rng.Between(1, 3),
         };
-        int scrappy = exodus ? rng.Range(6, 12) : 0, camps = exodus ? rng.Range(3, 6) : 0;
+        int scrappy = exodus ? rng.Between(6, 11) : 0, camps = exodus ? rng.Between(3, 5) : 0;
         // Who lives here now. Once-busy worlds usually sit at the low end, and an exodus emptied its world.
-        int left = rng.Range(0, 10) - (pop >= 8 ? 3 : 0);
+        int left = rng.Below(10) - (pop >= 8 ? 3 : 0);
         PopulationNow current = left switch { < 1 => PopulationNow.None, < 3 => PopulationNow.Survivors, < 5 => PopulationNow.Outposts, _ => PopulationNow.Settled };
         if (exodus) current = rng.Pick(new[] { PopulationNow.None, PopulationNow.None, PopulationNow.None, PopulationNow.Survivors, PopulationNow.Survivors, PopulationNow.Outposts });
         // Nobody ever settled here, so whoever's here came lately: outposts at most.
@@ -278,7 +278,7 @@ public sealed record WorldProfile
         if (forceCurrent is PopulationNow picked) current = picked;
         // The living: survivors usually fall a level or two below the ruins; now and then a faction
         // brings stellar tech to a world whose ruins are older.
-        int drop = rng.Range(0, 3);
+        int drop = rng.Below(3);
         TechLevel now = (TechLevel)Math.Max(0, (int)old - drop);
         if (rng.Chance(0.15f)) now = TechLevel.High;
         if (!inhabited) now = rng.Chance(0.35f) ? TechLevel.High : TechLevel.Low;

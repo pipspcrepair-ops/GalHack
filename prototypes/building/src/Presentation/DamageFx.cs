@@ -58,7 +58,7 @@ public partial class DamageFx : Node3D
     BoxMesh _sparkMesh;
     QuadMesh _smokeMesh;
     static ImageTexture _markTexture;
-    uint _rng = 0x9e3779b9;
+    ulong _rng;
     bool _vacuum;
     static ImageTexture _puffTexture;
 
@@ -104,11 +104,7 @@ public partial class DamageFx : Node3D
         AddChild(_pieces);
     }
 
-    float Random()
-    {
-        _rng = unchecked(_rng * 1664525u + 1013904223u);
-        return ((_rng >> 8) & 0xffff) / 65536f;
-    }
+    float Random() => Rng.Float(ref _rng);
 
     public override void _Process(double delta)
     {

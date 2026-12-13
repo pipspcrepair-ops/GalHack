@@ -195,7 +195,7 @@ public static class StrikeSites
     /// <summary>A bridge inside a blast's flattened ring loses its spans between piers, never its ends (as decay drops them).</summary>
     static void DropBridges(InfraNetwork net, List<Strike> strikes, double w, double h, ulong seed)
     {
-        var rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(seed, 0xB21D6EUL));
+        var rng = new Rng(Hash.Of(seed, 0xB21D6EUL));
         const int SpanLen = 5;   // stretches between piers (20 m), as the network lays them
         foreach (InfraStructure s in net.Structures.Where(s => s.Kind == RoadSpan.Bridge))
         {

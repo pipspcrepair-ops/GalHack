@@ -247,7 +247,7 @@ public static partial class OffWorld
         // sleeper, held at the end of a pistol (set at arm's length of a drawn gun, anyone runs, and offers nothing).
         Vector3 there = patch.PatchLocal(Open(9f));
         // One with goods on them, rolled again till one has (a trader may carry nothing, and then rightly tosses nothing down).
-        int Goods(Creature c) => g.BodyDrops(here, c.Species, Wildlife.Rng.For(c.Species.Seed, "drop", c.Id)).Total;
+        int Goods(Creature c) => g.BodyDrops(here, c.Species, c.Born).Total;
         Creature t = null;
         Herd band = null;
         for (int roll = 0; roll < 12 && (t == null || Goods(t) == 0); roll++)

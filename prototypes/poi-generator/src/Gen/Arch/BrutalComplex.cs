@@ -49,9 +49,9 @@ public static class BrutalComplex
         // ---- the towers, the stack, the cooling tower, and the pipes between them --------------------
         // Its skyline its own (its own seed): the office tower, the stack and the crane each their own height.
         var sky = p.R.Fork("skyline");
-        int lobby = Tower(p, 58, 86, 14, 38 + 2 * sky.Range(0, 9));
+        int lobby = Tower(p, 58, 86, 14, 38 + 2 * sky.Below(9));
         c.Link(p.Yard, lobby);
-        Stack(p, 122, 92, 6, 34 + 2 * sky.Range(0, 9));
+        Stack(p, 122, 92, 6, 34 + 2 * sky.Below(9));
         int cooling = CoolingTower(p, 166, 118);
         c.Link(p.Yard, cooling);
         TankFarm(p, 16, 112);
@@ -200,17 +200,17 @@ public static class BrutalComplex
         for (int k = K0 + 2; k < K1 - 4; k += 4)
             foreach (int i in new[] { I0 + 1, I1 - 4 })
             {
-                int stack = 1 + (int)(Hash.Cell(new Int3(i, 0, k), 401) % 3);
+                int stack = 1 + (int)(Hash.Of(401, i, 0, k) % 3);
                 for (int h = 0; h < stack; h++)
                 {
-                    Rgb c = paint[Hash.Cell(new Int3(i, h, k), 403) % 4];
+                    Rgb c = paint[Hash.Of(403, i, h, k) % 4];
                     p.Fill(i, h, k, i + 3, h, k + 2, new Block(BlockType.Crate, Material.Steel, c, Role.Prop));
                 }
             }
         // The crane bridge across the bay, its rails along the walls.
         foreach (int i in new[] { I0 + 1, I1 - 1 })
             p.Fill(i, 6, K0 + 1, i, 6, K1 - 1, Plot.Cube(f.Rust.Scale(0.8f), Role.Decor));
-        int craneK = K0 + 8 + p.R.Range(0, 4) * 2;
+        int craneK = K0 + 8 + p.R.Below(4) * 2;
         p.Fill(I0 + 1, 6, craneK, I1 - 1, 6, craneK + 1, Plot.Cube(new Stuff2(f.Steel.M, f.Hazard), Role.Decor));
         for (int y = 11; y >= 4; y--) p.Put(2 * 94, y, 2 * craneK, new Block(BlockType.Cable, Material.Steel, f.Black, Role.Decor));
         for (int k = K0 + 3; k < K1 - 2; k += 6) p.Lamp(2 * 94, 2 * 7 - 1, 2 * k, room, 2.2f, 20f);
@@ -553,7 +553,7 @@ public static class BrutalComplex
         // Packing rotted down to a heap of grey in the bottom.
         for (int v = 2 * (ck - 12); v < 2 * (ck + 12); v++)
             for (int u = 2 * (ci - 12); u < 2 * (ci + 12); u++)
-                if (Hash.Cell(new Int3(u, 0, v), 407) % 100 < 16 && Plot.In(ci, ck, 11, u >> 1, v >> 1)) p.Lay(u, 0, v, new Block(BlockType.Ash, Material.Ash, new Rgb(0x5c, 0x60, 0x5c), Role.Decor));
+                if (Hash.Of(407, u, 0, v) % 100 < 16 && Plot.In(ci, ck, 11, u >> 1, v >> 1)) p.Lay(u, 0, v, new Block(BlockType.Ash, Material.Ash, new Rgb(0x5c, 0x60, 0x5c), Role.Decor));
         return room;
     }
 

@@ -354,7 +354,7 @@ public partial class OccupantTest
                 Town town = Town.For(m, new Slice.Player.FactionRecord());
                 if (town == null) continue;
                 towns++;
-                var roll = Wildlife.Rng.For(Seed(), "test");
+                var roll = Rng.For(Seed(), "test");
                 Backstop.Stage($"{at}: its people (Rehearse)");
                 town.Rehearse(0f, 0.1f, _ => false, (p, i) =>
                 {

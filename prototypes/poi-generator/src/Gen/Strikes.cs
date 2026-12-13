@@ -280,7 +280,7 @@ public static class StrikePlan
         var falls = roll.All(LayerKind.Fall).ToList();
         for (int f = 0; f < falls.Count; f++)
             if (book.For(falls[f].Id) is { } kind)
-                Strikes(kind, f > 0, reading, before, targets, land, Hash.Combine(seed, Hash.Of(kind.Id + (f > 0 ? ".scar" : ""))), strikes);
+                Strikes(kind, f > 0, reading, before, targets, land, Hash.Of(seed, Hash.Of(kind.Id + (f > 0 ? ".scar" : ""))), strikes);
         return strikes;
     }
 
@@ -542,13 +542,13 @@ public static class StrikePlan
             if (roll < 0.25f && roads.Count > 0)
             {
                 // Down an approach road, beside it.
-                var p = roads[rng.Range(0, roads.Count)];
+                var p = roads[rng.Below(roads.Count)];
                 (cx, cz) = (p.X, p.Z);
             }
             else if (roll < 0.55f && fronts.Count > 0)
             {
                 // Along a front, either side of its line.
-                var (a, b) = fronts[rng.Range(0, fronts.Count)];
+                var (a, b) = fronts[rng.Below(fronts.Count)];
                 double f = rng.Float(), dx = Wrap(b.X - a.X, w), dz = Wrap(b.Z - a.Z, h), len = Math.Max(1, Math.Sqrt(dx * dx + dz * dz)), off = (rng.Float() - 0.5) * 2 * (60 + 200 * rng.Float());
                 cx = a.X + dx * f - dz / len * off;
                 cz = a.Z + dz * f + dx / len * off;

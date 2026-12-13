@@ -73,7 +73,7 @@ public static partial class PoiFauna
         var any = walkable.Count > 0 ? walkable : poi.Yards;
         for (int i = 0; i < 4 && any.Count > 0 && !pop.Spawns.Exists(s => !s.Species.Passive); i++)
         {
-            PoiRoom vermin = i == 0 ? any.Find(r => Food(r.Purpose)) ?? any[rng.Int(0, any.Count - 1)] : any[rng.Int(0, any.Count - 1)];
+            PoiRoom vermin = i == 0 ? any.Find(r => Food(r.Purpose)) ?? any[rng.Between(0, any.Count - 1)] : any[rng.Between(0, any.Count - 1)];
             Subsisters(pop, fauna, theme, vermin, rng, infested, 4f, pr);
         }
         if (walkable.Count == 0) return;
@@ -117,7 +117,7 @@ public static partial class PoiFauna
         {
             PoiRoom room = rooms[i % Math.Min(rooms.Count, most)];
             float volume = room.Size.X * room.Size.Y * room.Size.Z;
-            int group = volume < 150f ? 1 : volume < 3000f ? rng.Int(1, 2) : rng.Int(2, 4);
+            int group = volume < 150f ? 1 : volume < 3000f ? rng.Between(1, 2) : rng.Between(2, 4);
             Species sp = (room.Lit ? null : Dark(poi, fauna, theme, DeepRole.Lurker, room.Width, room.Size.Y, rng)) ?? Fits(fauna, DeepRole.Lurker, theme, room, infested);
             if (sp == null) continue;
             for (int k = 0; k < group && have < want; k++, have++) Lurker(pop, fauna, theme, room, rng, infested, sp);
@@ -163,7 +163,7 @@ public static partial class PoiFauna
                 && (best == null || r.Size.X * r.Size.Z > best.Size.X * best.Size.Z)) best = r;
         if (best == null || Foe(fauna, fauna.Holding(poi.Armed, DeepRole.Lurker, theme), best.Width, best.Size.Y) is not { } sp) return;
         // Facing the nest's doorway, at the far side of their room.
-        for (int i = 0, n = rng.Int(2, 3); i < n; i++)
+        for (int i = 0, n = rng.Between(2, 3); i < n; i++)
             pop.Spawns.Add(new PoiSpawn { Role = DeepRole.Lurker, Species = sp, Position = FloorPoint(best, rng, 1f), Room = best.Index });
         pop.Clash = (best.Index, nest.Index);
     }
@@ -185,7 +185,7 @@ public static partial class PoiFauna
         var close = pop.Spawns.FindAll(s => Movable(s) && Near(s, 1));
         if (close.Count > 1)
         {
-            int keep = close[rng.Int(0, close.Count - 1)].Room;
+            int keep = close[rng.Between(0, close.Count - 1)].Room;
             pop.Spawns.RemoveAll(s => close.Contains(s) && s.Room != keep);
         }
         var rooms = poi.Rooms.FindAll(r => r.Kind is not (RoomKind.Vent or RoomKind.Duct));
@@ -234,7 +234,7 @@ public static partial class PoiFauna
         if (where.Count == 0) return;
         Species Hollowed(float width, float height)
         {
-            int first = rng.Int(0, poi.Hollows.Count - 1);
+            int first = rng.Between(0, poi.Hollows.Count - 1);
             for (int i = 0; i < poi.Hollows.Count; i++)
             {
                 Species h = fauna.Holding(poi.Hollows[(first + i) % poi.Hollows.Count], DeepRole.Lurker, theme);

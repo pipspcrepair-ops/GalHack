@@ -185,7 +185,7 @@ public partial class BestiaryTest : Node
     }
 
 
-    ulong Seed() => _fresh.NextU64();
+    ulong Seed() => _fresh.Next();
 
     WorldConditions World(float tempC, bool vacuum = false, bool badAir = false, float mutagen = 0f, float alien = 0.25f) => new()
     {
@@ -693,7 +693,7 @@ public partial class BestiaryTest : Node
         foreach (bool shared in new[] { false, true })
             for (int i = 0; i < 40; i++)
             {
-                var plan = new PoiPlan { Seed = Seed(), State = (PlaceState)_fresh.Int(1, 3), Theme = (PoiTheme)_fresh.Int(0, 2), Husks = true, Shared = shared, Derelict = _fresh.Chance(0.2f) };
+                var plan = new PoiPlan { Seed = Seed(), State = (PlaceState)_fresh.Between(1, 3), Theme = (PoiTheme)_fresh.Between(0, 2), Husks = true, Shared = shared, Derelict = _fresh.Chance(0.2f) };
                 for (int r = 0; r < 9; r++)
                 {
                     int depth = r / 3;
@@ -722,11 +722,11 @@ public partial class BestiaryTest : Node
     /// <summary>A den's rooms on fresh seeds: a way in, then rooms branching off it, some a level or two down, each its own box of open air.</summary>
     PoiPlan DenPlan(float severity, out BlockSpace space)
     {
-        var plan = new PoiPlan { Seed = Seed(), State = PlaceState.Abandoned, Theme = (PoiTheme)_fresh.Int(0, 2), Husks = true, Severity = severity };
-        int rooms = _fresh.Int(7, 13);
+        var plan = new PoiPlan { Seed = Seed(), State = PlaceState.Abandoned, Theme = (PoiTheme)_fresh.Between(0, 2), Husks = true, Severity = severity };
+        int rooms = _fresh.Between(7, 13);
         for (int r = 0; r < rooms; r++)
         {
-            int parent = r == 0 ? -1 : _fresh.Int(Math.Max(0, r - 3), r - 1);
+            int parent = r == 0 ? -1 : _fresh.Between(Math.Max(0, r - 3), r - 1);
             int depth = parent < 0 ? 0 : plan.Rooms[parent].Depth + (_fresh.Chance(0.25f) ? 1 : 0);
             RoomKind kind = r == 0 ? RoomKind.Entrance : _fresh.Chance(0.3f) ? RoomKind.Corridor : _fresh.Chance(0.3f) ? RoomKind.Hall : RoomKind.Room;
             var min = new Vector3((r % 5) * 14f, -depth * 5f, (r / 5) * 14f);

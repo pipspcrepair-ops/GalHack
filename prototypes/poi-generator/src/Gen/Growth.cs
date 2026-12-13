@@ -60,12 +60,12 @@ public static class Growth
             var grey = new Rgb((byte)l, (byte)l, (byte)l);
             if (b.Type == BlockType.Plant)
             {
-                if (weed is Rgb w) b.Color = w.Scale(0.82f + 0.08f * (Hash.Cell(p, 117) % 4));
+                if (weed is Rgb w) b.Color = w.Scale(0.82f + 0.08f * (Hash.Of(117, p.X, p.Y, p.Z) % 4));
                 else g.Set(p, Block.Air); // the finish it grew through, if any, shows again
             }
             // What a building dropped keeps its own stuff's colour under the dust; loose stone is the planet's rock.
             else if (b.Type == BlockType.Rubble && b.Variant != Debris.Lumps) b.Color = b.Color.Lerp(grey, 0.2f).Lerp(rock, 0.1f);
-            else if (b.Type == BlockType.Rubble || b.Material == Material.Rock) b.Color = rock.Scale(0.78f + 0.1f * (Hash.Cell(p, 113) % 4)).Lerp(grey, 0.22f);
+            else if (b.Type == BlockType.Rubble || b.Material == Material.Rock) b.Color = rock.Scale(0.78f + 0.1f * (Hash.Of(113, p.X, p.Y, p.Z) % 4)).Lerp(grey, 0.22f);
             else b.Color = b.Color.Lerp(grey, 0.55f);
         }
     }

@@ -141,7 +141,7 @@ public static partial class PlaceTypes
     static IEnumerable<TypePiece> FenceRuns(Sketch s, SketchItem fence, int turn)
     {
         SketchBox b = Turn(fence.Box, turn);
-        var r = new Rng(Hash.Combine(s.Seed, 0xFE9CEUL));
+        var r = new Rng(Hash.Of(s.Seed, 0xFE9CEUL));
         var (gx, gz) = Turn(s.GateX, s.GateZ, turn);
         var crossing = Grounds(s, turn).Where(g => g.Item.Part.Kind is "road" or "surface" or "rail" && g.Lay.HalfU > g.Lay.HalfV).Select(g => g.Lay).ToList();
         // The long sides run corner to corner, the short ones between them.
@@ -170,7 +170,7 @@ public static partial class PlaceTypes
                 float a = (alongX ? g.X + g.UX * t : g.Z + g.UZ * t) - (alongX ? x0 : z0);
                 if (a > 0 && a < len && at.All(o => MathF.Abs(o - a) > 10f)) at.Add(a);
             }
-            if (len > 600f && r.Chance(0.7f)) at.Add(r.Float(0.2f, 0.8f) * len);
+            if (len > 600f && r.Chance(0.7f)) at.Add(r.Range(0.2f, 0.8f) * len);
             int runs = (int)MathF.Ceiling(len / FenceRun);
             // Where one run ends and the next begins, never at a gate (a gate stays whole in one run).
             var cuts = Enumerable.Range(0, runs + 1).Select(k => MathF.Round(len * k / runs / 2f) * 2f).ToArray();

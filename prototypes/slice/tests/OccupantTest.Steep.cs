@@ -36,7 +36,7 @@ public partial class OccupantTest
     void SteepWalk(WorldLife life, PathTally t, SteepTally s, int world)
     {
         const float half = 90f;
-        var rng = Wildlife.Rng.For((ulong)_rng.NextInt64(), "steep");
+        var rng = Rng.For((ulong)_rng.NextInt64(), "steep");
         string form = new[] { "mesa", "canyon", "mountains", "generated" }[world % 4]; // (each form every run, its own shape rolled fresh)
         Func<float, float, float> height;
         Vector3 top, foot;
@@ -142,9 +142,9 @@ public partial class OccupantTest
             }
             return at;
         }
-        Species grazer = walkers[rng.Int(0, walkers.Count - 1)].Resized(1f);
+        Species grazer = walkers[rng.Between(0, walkers.Count - 1)].Resized(1f);
         grazer.Behaviour = Behaviour.Grazer;
-        Species hunter = walkers[rng.Int(0, walkers.Count - 1)].Resized(1.2f);
+        Species hunter = walkers[rng.Between(0, walkers.Count - 1)].Resized(1.2f);
         hunter.Behaviour = Behaviour.Predator;
         hunter.Temperament = Temperament.Aggressive;
         hunter.Stats.Hunts = true;
@@ -247,7 +247,7 @@ public partial class OccupantTest
     void Ledge(WorldLife life)
     {
         const float half = 70f, r = 5f, h = 9f;
-        var rng = Wildlife.Rng.For((ulong)_rng.NextInt64(), "ledge");
+        var rng = Rng.For((ulong)_rng.NextInt64(), "ledge");
         var terrain = new Wildlife.Terrain((x, z) => h * Math.Clamp((r + 1.2f - MathF.Sqrt(x * x + z * z)) / 1.2f, 0f, 1f), half);
         var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(half, 3f)) { Arms = Arming.Bare };
         Species Hunter(Species s)
@@ -262,14 +262,14 @@ public partial class OccupantTest
         if (walkers.Count == 0) return;
         // A wall climber: the world's own, or (a world without one) one of its walkers made a climber, so this is always looked at.
         Species climber = life.Fauna.Species.FirstOrDefault(k => k.Climbs && k.Rig == RigKind.Legged && !k.Flies && !k.Mechanical && k.Domestic == DomesticKind.None);
-        if (climber == null) (climber = walkers[rng.Int(0, walkers.Count - 1)].Resized(1f)).Climbs = true;
+        if (climber == null) (climber = walkers[rng.Between(0, walkers.Count - 1)].Resized(1f)).Climbs = true;
         var you = new DummyTarget { Name = "intruder", Position = new Vector3(0f, h, 0f) };
         sim.Targets.Add(you);
         var hunters = new List<Creature>();
         for (int i = 0; i < 3; i++)
         {
             float a = i * MathF.Tau / 3f + rng.Range(-0.4f, 0.4f);
-            hunters.Add(sim.Spawn(Hunter(walkers[rng.Int(0, walkers.Count - 1)]), new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * 22f));
+            hunters.Add(sim.Spawn(Hunter(walkers[rng.Between(0, walkers.Count - 1)]), new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * 22f));
         }
         Creature up = climber != null ? sim.Spawn(Hunter(climber), new Vector3(0f, 0f, -20f)) : null;
         var gaveAt = new Dictionary<Creature, float>();
