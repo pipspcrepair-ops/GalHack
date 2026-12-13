@@ -366,3 +366,6 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the maps study (14 Dec): "I thought we would use layouts as a guide to making procgen room chunks"; on a task for it: "Yes, place it"
 - On the stock craft's looks (14 Dec): "It's why I had Empyrion ship lessons and assets inspectable, so we can learn how to layout ships in a way that's please to the eye while being utilitarian."
 - On emitters in stock craft (14 Dec): "The thing is, will the designer know not to place a thruster or warp drive that's going to emit a radioactive field around it to close to a foot traffic area?"
+- On devices inside ships (14 Dec): "Generally, things like fabricators, life support units, anything like that we might interact with directly, should have their decorative side FACING the correct direction and placed properly inside ships. It's important that these are placed in any fucking retarded places facing retarded directions."
+- Corrected straight after (14 Dec): "It's important that these AREN'T placed in any fucking retarded places facing retarded directions."
+- Then: "Like, a fabricator would have it's decorative side face AWAY from a wall"
