@@ -1033,7 +1033,7 @@ There are no cockpit parts (owner, 12 Dec: "Cockpits, let's scrap them entirely"
 | Storage | Cargo containers (tiered), all adding to one shared storage | All, with one volume cap |
 | Defense | Shield generators and extenders, turrets, fixed weapons, scanner blocks T1–T3, spotlights | All (section 15) |
 | Force fields | Force field component (one block makes a field of any size, with corner emitters) | All |
-| Utility | Teleporter, grav lifts, comms array T1–T3, auto-miner, switches and sensors, displays, doors, shutters, ladders, lights | All |
+| Utility | Teleporter, grav lifts, comms array T1–T3, auto-miner, Weather Forecast block (warnings within its structure's broadcast range, section 4), switches and sensors, displays, doors, shutters, ladders, lights | All |
 | Harvesting | Drills T1–T3 (T1 a 3×3×4 conical mechanical drill, T2 a 2×2×4 and T3 a 3×3×5 mining laser; no separate capital-ship drill turret); harvesters T1–T3 (front-mounted cylindrical grinders, all mechanical, 3×1×1, 5×2×2 and 7×3×3, each tier faster and hungrier, owner, 12 Dec, that chip trees and plants and run down animals and people); salvagers | All |
 
 Any device goes on any structure (owner, 12 Nov): the last column says only where a device needs something, never a size class. There are no repair bays (Repair, below) and no ramps for now.
