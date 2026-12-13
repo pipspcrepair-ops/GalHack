@@ -348,3 +348,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (13 Dec): "Since the husk ship will have to crash into another ship, and be embedded in it"
 - On the seated tests (13 Dec, in the designer's session): "I think for these tests, use a regular default human npc model. The current sleeper model is going to be replaced at some point by a model that matches npc models"
 - Then (13 Dec, in the designer's session): "Like, maybe we should redesign the sleeper now, before we continue with deco tests"; on where it goes: "put it to the planner, please"
+- On T7.2 (13 Dec): "It should be pretty straight forward. At the moment when a sleeper is taken by a husk, the sleeper model is replaced with an NPC version", "so we can just use that", "as a basis"
