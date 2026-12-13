@@ -313,3 +313,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (13 Dec): "Dropping a bomb on a settled city and leaving a crater behid"
 - Then (13 Dec): "Not to mention buildings collapsing and such"
 - Then (13 Dec): "And there's the matter of a disintegration effect, so from a disintegration weapon, or the epicenter of a nuclear blast, or the complete area of an anti-matter explosion. Bodies would be vaporised, along with anything they posess, same with containers."
+- Asked whether buildings collapse only once fully cut off from the ground or also buckle under load (13 Dec): "no load buckle. That would be insanely processor heavy"
