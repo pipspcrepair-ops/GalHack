@@ -305,3 +305,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On late-game weapons, with a FreeSpace 2 screenshot (13 Dec): "Would there be the possibility of late game weapons found on precursor ships with mega-lasers like in Freespace 2?" Then: "the sort that can bore holes right through craft"
 - On shooting down projectiles (13 Dec): "is it possible to destroy incoming rockets, grenades, and similar physical projectile objects?" Asked whether any shot can or only flak and point defence: "Any shot can"
 - Then (13 Dec): "This opens up countermeasures for serious mid to late game weapons, including nuclear and anti-matter bombs"
+- Asked, in the designer's session, "Switch recoil strength to a per-shot target of about 3° of pitch?" (13 Dec): "Yes, per-shot target"
