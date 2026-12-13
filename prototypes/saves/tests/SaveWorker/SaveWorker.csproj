@@ -16,5 +16,7 @@
     <Compile Include="../../src/Persistence/**/*.cs" LinkBase="Persistence" />
     <Compile Include="../../src/Records/**/*.cs" LinkBase="Records" />
     <Compile Include="../Shared/**/*.cs" LinkBase="Shared" />
+    <Compile Include="../../../../shared/Core/**/*.cs" LinkBase="Core" />
+    <Using Include="GalHack" />
   </ItemGroup>
 </Project>

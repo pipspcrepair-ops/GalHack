@@ -42,6 +42,7 @@ public sealed class DecoForge
     readonly ConcurrentDictionary<string, DecoModel> _models = new(StringComparer.Ordinal);
     readonly Dictionary<DecoLook, DecoMeshData> _meshes = new();
     readonly ConcurrentDictionary<(string, DecoState, DecoFall, bool, DecoAge, bool), Shape> _shapes = new();
+    readonly ConcurrentDictionary<(string, DecoState, DecoFall, bool, DecoAge, bool), bool> _gone = new();
     readonly ConcurrentDictionary<string, DecoPalette> _palettes = new(StringComparer.Ordinal);
     readonly ConcurrentDictionary<DecoLook, (Vector3 Min, Vector3 Max)> _bounds = new();
 
@@ -105,39 +106,9 @@ public sealed class DecoForge
     {
         if (_shapes.TryGetValue((id, state, fall, doors, age, exposed), out Shape s)) return s;
         DecoPiece piece = Catalogue.Piece(id);
-        DecoSet set = Catalogue.Set(piece.Set);
-        var rng = new Rng(Hash.Of(Hash.Of(id), (ulong)state * 7919UL));
-        DecoModel model = Model(id).Clone();
-        s = new Shape { Model = model };
-        // What stood on what before anything came off: a part that loses what held it falls onto what's under it.
-        var held = piece.Mount is DecoMount.Floor or DecoMount.Top ? new HashSet<DecoPart>(model.Parts.Where(p => Held(p, model.Parts))) : null;
-        // Doors swing open first, as the piece was left, and lean, sag or burn with it after: opened after a lean, a gate
-        // would swing on its tilted hinge into the floor. A piece knocked over lies with them shut: the fall slams them.
-        if ((doors || state == DecoState.Open) && fall == DecoFall.None) OpenDoors(model, rng);
-        if (age == DecoAge.OldWorld) Weather(piece, model, s, exposed, new Rng(Hash.Of(Hash.Of(id), exposed ? 77UL : 78UL)));
-        switch (state)
-        {
-            case DecoState.Broken:
-                Break(piece, model, s, rng, set.Crush);
-                break;
-            case DecoState.Burnt:
-                Burn(model, rng);
-                Shatter(model, s, 1f);
-                FlatTyres(model, 0.45f);
-                break;
-            case DecoState.Rusted when piece.Outdoor:
-                // A rusted hulk: tyres rotted off (it sits on its hubs), seats and trim gone, most glass gone.
-                Hulk(model, s);
-                break;
-            case DecoState.Rusted:
-                FlatTyres(model, 0.22f);
-                if (rng.Chance(0.4f)) Shatter(model, s, 0.35f);
-                break;
-            case DecoState.Open:
-                Shatter(model, s, 1f);
-                break;
-        }
-        if (held != null) Drop(model, held);
+        Rng rng = StateRoll(id, state);
+        s = Worn(piece, state, fall, doors, age, exposed, rng);
+        DecoModel model = s.Model;
         s.Repaired = HangCables(model, state, rng);
 
         List<Vector3> verts = model.Parts.SelectMany(DecoEmit.Vertices).ToList();
@@ -171,6 +142,56 @@ public sealed class DecoForge
             s.Max += new Vector3(s.Drift, 0, s.Drift);
         }
         return _shapes.GetOrAdd((id, state, fall, doors, age, exposed), s);
+    }
+
+    /// <summary>
+    /// Whether the years and a state leave nothing of a piece (hay rotted, then burnt): a piece with no parts left is gone, so it
+    /// is never set down, or left, as that. Worn as <see cref="ShapeOf"/> wears it, by the same rolls.
+    /// </summary>
+    public bool Gone(string id, DecoState state, DecoFall fall, bool doors, DecoAge age, bool exposed) =>
+        _gone.GetOrAdd((id, state, fall, doors, age, exposed), k => Worn(Catalogue.Piece(k.Item1), k.Item2, k.Item3, k.Item4, k.Item5, k.Item6, StateRoll(k.Item1, k.Item2)).Model.Parts.Count == 0);
+
+    /// <summary>Whether nothing is left of a placed piece as it stands (<see cref="Gone(string, DecoState, DecoFall, bool, DecoAge, bool)"/>).</summary>
+    public bool Gone(DecoPlacement pl) => Gone(pl.Piece, pl.State, pl.Fall, pl.Doors, pl.Age, pl.Exposed);
+
+    static Rng StateRoll(string id, DecoState state) => new(Hash.Of(Hash.Of(id), (ulong)state * 7919UL));
+
+    /// <summary>A piece's parts as its years and its state left them, before its cables are hung and it settles.</summary>
+    Shape Worn(DecoPiece piece, DecoState state, DecoFall fall, bool doors, DecoAge age, bool exposed, Rng rng)
+    {
+        DecoSet set = Catalogue.Set(piece.Set);
+        DecoModel model = Model(piece.Id).Clone();
+        var s = new Shape { Model = model };
+        // What stood on what before anything came off: a part that loses what held it falls onto what's under it.
+        var held = piece.Mount is DecoMount.Floor or DecoMount.Top ? new HashSet<DecoPart>(model.Parts.Where(p => Held(p, model.Parts))) : null;
+        // Doors swing open first, as the piece was left, and lean, sag or burn with it after: opened after a lean, a gate
+        // would swing on its tilted hinge into the floor. A piece knocked over lies with them shut: the fall slams them.
+        if ((doors || state == DecoState.Open) && fall == DecoFall.None) OpenDoors(model, rng);
+        if (age == DecoAge.OldWorld) Weather(piece, model, s, exposed, new Rng(Hash.Of(Hash.Of(piece.Id), exposed ? 77UL : 78UL)));
+        switch (state)
+        {
+            case DecoState.Broken:
+                Break(piece, model, s, rng, set.Crush);
+                break;
+            case DecoState.Burnt:
+                Burn(model, rng);
+                Shatter(model, s, 1f);
+                FlatTyres(model, 0.45f);
+                break;
+            case DecoState.Rusted when piece.Outdoor:
+                // A rusted hulk: tyres rotted off (it sits on its hubs), seats and trim gone, most glass gone.
+                Hulk(model, s);
+                break;
+            case DecoState.Rusted:
+                FlatTyres(model, 0.22f);
+                if (rng.Chance(0.4f)) Shatter(model, s, 0.35f);
+                break;
+            case DecoState.Open:
+                Shatter(model, s, 1f);
+                break;
+        }
+        if (held != null) Drop(model, held);
+        return s;
     }
 
     /// <summary>A part's box.</summary>

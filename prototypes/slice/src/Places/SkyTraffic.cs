@@ -61,7 +61,7 @@ public partial class SkyTraffic : Node
 
     List<PoiSite> _settled, _looks, _stops;
     StandIn _standIn;
-    Random _rng;
+    Rng _rng;
     bool _settledOnCollision, _night;
     int _tick;
     Vector3 _start;
@@ -129,15 +129,14 @@ public partial class SkyTraffic : Node
     void Spawn()
     {
         Rolled = true;
-        ulong seed = Zone.Spec.Seed;
-        _rng = new Random(unchecked((int)(seed ^ (seed >> 32)) ^ 0x5c1f7));
+        _rng = new Rng(Slice.Game.Seeds.Seed(Zone.Game.Worlds.WorldKeyOf(Zone), 0, Slice.Game.Roll.Traffic)); // the world's own: site 0
         _start = Zone.Places.NearestPoint(Zone.Start); // where the world's sleeper is (its start's own point before play)
         Stops();
         if (!Zone.Planet.Reading.Settled || _stops.Count < 2) return; // none: a valid answer
-        CraftRole role = _rng.Next(2) == 0 ? CraftRole.Trader : CraftRole.Scout;
+        CraftRole role = _rng.Below(2) == 0 ? CraftRole.Trader : CraftRole.Scout;
         float gravity = Zone.Physics.Zone.Strength;
         Structure s = null;
-        for (int i = 0; i < 8 && s == null; i++) s = SmallCraft.Roll(Zone.Data.Catalogue, role, CraftStyle.Freeholder, _rng.Next(), gravity);
+        for (int i = 0; i < 8 && s == null; i++) s = SmallCraft.Roll(Zone.Data.Catalogue, role, CraftStyle.Freeholder, _rng.Below(int.MaxValue), gravity);
         if (s == null) { Missing = "no roll met its needs"; return; }
         // Its home: the nearest inhabited place to the start that isn't on top of it.
         PoiSite home = _stops.OrderBy(p => (_settled.Contains(p) ? 0f : 1500f) + (Distance(p, _start) < 400f ? 1e6f : Distance(p, _start))).First();
@@ -145,7 +144,7 @@ public partial class SkyTraffic : Node
         q.Now = true;
         Advance(q, int.MaxValue);
         if (q.Spot is not N.Vector3 at) { Missing = "no clear ground by its home"; return; }
-        Vessel v = Vessel.Spawn(Zone, s, at + N.Vector3.UnitY * 3f, (float)(_rng.NextDouble() * Math.Tau), landed: true);
+        Vessel v = Vessel.Spawn(Zone, s, at + N.Vector3.UnitY * 3f, (float)(_rng.Float() * Math.Tau), landed: true);
         v.Settle();
         v.Roles.Sat(PilotName, v.Chairs.First());
         Stock(v, role);
@@ -168,7 +167,7 @@ public partial class SkyTraffic : Node
         var bill = new GalHack.Items.Bill();
         for (int i = 0; i < (role == CraftRole.Trader ? 4 : 1); i++)
             foreach (var (item, least, most) in Slice.Orbit.OrbitRules.Shared.LootFor(i % 2 == 0 ? "scrap" : "salvage"))
-                if (items.Has(item) && _rng.Next(least, most + 1) is int n && n > 0) bill.Add(item, n);
+                if (items.Has(item) && _rng.Between(least, most) is int n && n > 0) bill.Add(item, n);
         if (items.TryGet("fuel-pack", out var pack) && pack.FuelUnits > 0)
             bill.Add(pack.Id, (int)Math.Ceiling(CraftNeeds.Default.FuelMJ(StructureStats.Compute(v.Structure)) / (pack.FuelUnits * v.Power.Rules.FuelUnitMJ)));
         v.Storage.AddAll(bill);
@@ -242,7 +241,7 @@ public partial class SkyTraffic : Node
             if (awayFromThreat) score -= MathX.Flat(c - threat).Length() * 0.5f;
             return (s, score);
         }).OrderBy(x => x.score).Take(4).ToList();
-        return ranked.Count == 0 ? null : ranked[_rng.Next(ranked.Count)].s;
+        return ranked.Count == 0 ? null : ranked[_rng.Below(ranked.Count)].s;
     }
 
     /// <summary>A search for a clear spot to put down by a place, worked a little each tick (<see cref="Advance"/>) so no frame pays for all of it.</summary>
@@ -286,7 +285,7 @@ public partial class SkyTraffic : Node
     {
         N.Vector3 c = CentreOf(site, self?.Body.Position ?? _start.ToNumerics());
         float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f;
-        float turn = (float)(_rng.NextDouble() * Math.Tau);
+        float turn = (float)(_rng.Float() * Math.Tau);
         for (float ring = half + r + 10f; ring < half + 260f; ring += 14f)
             for (int k = 0; k < 16; k++)
             {

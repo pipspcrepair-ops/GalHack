@@ -14,7 +14,7 @@ namespace Slice.Player;
 public sealed partial class TreeFx : Node3D
 {
     readonly Node3D _stumps = new() { Name = "Stumps" };
-    readonly Random _rng = new(11);
+    readonly Rng _rng = new(11);
 
     public TreeFx() { Name = "TreeFx"; }
 
@@ -74,7 +74,7 @@ public sealed partial class TreeFx : Node3D
             ScaleAmountMax = 1.5f,
             Emitting = true,
             ColorRamp = new Gradient { Colors = new[] { Colors.White, new Color(1f, 1f, 1f, 0f) }, Offsets = new[] { 0.6f, 1f } },
-            Color = new Color(colour.R * (0.8f + (float)_rng.NextDouble() * 0.4f), colour.G, colour.B),
+            Color = new Color(colour.R * (0.8f + _rng.Float() * 0.4f), colour.G, colour.B),
         };
         AddChild(p);
         GetTree().CreateTimer(2.2).Timeout += p.QueueFree;

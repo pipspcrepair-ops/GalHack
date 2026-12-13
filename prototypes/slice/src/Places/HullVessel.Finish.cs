@@ -77,7 +77,7 @@ public sealed partial class HullVessel
         foreach (var kind in S.Blocks().Where(b => !b.block.IsFiller && S.TypeOf(b.block) is var t && !t.IsArmor && t.Function is not ("stairs" or "core" or "container") && b.pos != Out.Door)
                      .GroupBy(b => S.TypeOf(b.block).Function).ToList())
         {
-            var all = kind.Select(b => b.pos).OrderBy(_ => Rng.Next()).ToList();
+            var all = kind.Select(b => b.pos).OrderBy(_ => Draw.Next()).ToList();
             int keep = kind.Key is "thruster" or "generator" or "chair" ? Math.Max(1, all.Count / 3) : 0;
             foreach (Int3 p in all.Take(Math.Max(0, Math.Min(all.Count - keep, (int)MathF.Round(all.Count * devices))))) S.Clear(p);
         }
@@ -86,7 +86,7 @@ public sealed partial class HullVessel
         int holes = (int)(skin.Count * shell / 6f);
         for (int h = 0; h < holes && skin.Count > 0; h++)
         {
-            Int3 at = skin[Rng.Next(skin.Count)];
+            Int3 at = skin[Draw.Below(skin.Count)];
             for (int dz = -1; dz <= 1; dz++)
                 for (int dy = -1; dy <= 1; dy++)
                     for (int dx = -1; dx <= 1; dx++)

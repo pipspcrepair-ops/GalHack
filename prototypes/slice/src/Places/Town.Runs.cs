@@ -458,7 +458,7 @@ public sealed partial class Town
         if (r.Home) { if (_place is { Ready: true, Dormant: false } || (player - p.Pos).Length() > _places.Zone.Wildlife.PeopleFar + 50f) Back(p); else p.Now = 0f; return; }
         // At the find, or the next spot round it: search there.
         r.Searching = r.Spot;
-        r.SearchFor = SearchEach * (0.7f + 0.6f * (float)_rng.NextDouble());
+        r.SearchFor = SearchEach * (0.7f + 0.6f * _rng.Float());
     }
 
     /// <summary>Too little of their day left to get home in at a walk (with room to spare).</summary>

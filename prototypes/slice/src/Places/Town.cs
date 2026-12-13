@@ -45,7 +45,7 @@ public sealed partial class Town : IKeeper
     Node3D _view;
     Settlement _settlement;
     readonly List<(Creature Creature, DomesticKind Kind, Vector3 Pen)> _animals = new();
-    readonly Random _rng;
+    readonly Rng _rng;
 
     /// <summary>Shots the guards have fired at you, and their aims shown before each (tests).</summary>
     public int GuardShots { get; private set; }
@@ -54,12 +54,12 @@ public sealed partial class Town : IKeeper
     /// <summary>The Sleepers' record, which holds this place's standing with them.</summary>
     readonly FactionRecord _faction;
 
-    Town(PlaceMemory m, Townsfolk data, FactionRecord sleepers)
+    Town(PlaceMemory m, Townsfolk data, FactionRecord sleepers, ulong seed)
     {
         Memory = m;
         Data = data;
         _faction = sleepers;
-        _rng = new Random((int)(m.Inst.SpawnSeed & 0x7fffffff));
+        _rng = new Rng(seed);
     }
 
     public sealed partial class Person : IHost
@@ -190,12 +190,15 @@ public sealed partial class Town : IKeeper
     /// <summary>One of a town's people a sim's creature has hold of or goes for: as the patch sees them, or as a place's own sim does (<see cref="HostFrame"/>).</summary>
     public static Person Of(ITarget t) => t switch { Person p => p, FrameTarget { Inner: Person p } => p, _ => null };
 
-    /// <summary>A place's town (worker-safe), or null where nobody lives: walking routes worked out once round the room dressing.</summary>
-    public static Town For(PlaceMemory m, FactionRecord sleepers, PlanetSurface.World.PlanetWorld planet = null)
+    /// <summary>
+    /// A place's town (worker-safe), or null where nobody lives: walking routes worked out once round the room dressing. Its rolls come
+    /// from <paramref name="seed"/> (in play, the world's <see cref="Slice.Game.Seeds.Seed"/> for the place).
+    /// </summary>
+    public static Town For(PlaceMemory m, FactionRecord sleepers, ulong seed, PlanetSurface.World.PlanetWorld planet = null)
     {
         Townsfolk data = m.Inst.Townsfolk;
         if (data == null || data.People.Count == 0 || data.Spots.Count < 2) return null;
-        var town = new Town(m, data, sleepers ?? throw new ArgumentNullException(nameof(sleepers)));
+        var town = new Town(m, data, sleepers ?? throw new ArgumentNullException(nameof(sleepers)), seed);
         town._tech = m.Inst.Layout.Variant?.Tech is { Length: > 0 } t ? t : m.Inst.Family.Tags.Contains("settlement") ? "low" : "mid";
         town._nav = Place.FootNavOf(m, planet);
         town._parts = PlaceParts.Of(m);
@@ -385,11 +388,11 @@ public sealed partial class Town : IKeeper
         if (People.Count > 0) return;
         foreach (CitizenSpawn s in Data.People)
         {
-            var p = new Person { Town = this, Spawn = s, Pos = At(s.Spot), Spot = s.Spot, Yaw = (float)_rng.NextDouble() * MathF.Tau };
+            var p = new Person { Town = this, Spawn = s, Pos = At(s.Spot), Spot = s.Spot, Yaw = _rng.Float() * MathF.Tau };
             p.ProgressAt = p.Pos;
             p.Home = _homes.Length > 0 ? _homes.OrderBy(h => Spots[h].Cell.Manhattan(s.Cell)).First() : s.Spot;
             p.Speed = s.Gait switch { "hurry" => 3.0f, "amble" => 1.1f, "patrol" => 1.3f, _ => 1.3f };
-            p.Wait = (float)_rng.NextDouble() * 6f;
+            p.Wait = _rng.Float() * 6f;
             People.Add(p);
             Bed(p);
         }
@@ -885,7 +888,7 @@ public sealed partial class Town : IKeeper
             if (p.Refuge < 0) p.Refuge = p.Fleeing ? Refuge(p, _clock - p.FleeAt < 2f ? p.FleeFrom : player) : NightSpot(p);
             if (p.Spot != p.Refuge || p.Path == null) GoTo(p, p.Refuge);
             // No way there from here (the floor gone between, say): another of the homes.
-            if (p.Asked < 0 && p.Path is { Count: 0 } && (p.Pos - At(p.Refuge)).Length() > 1.5f && _homes.Length > 1) p.Refuge = _homes[_rng.Next(_homes.Length)];
+            if (p.Asked < 0 && p.Path is { Count: 0 } && (p.Pos - At(p.Refuge)).Length() > 1.5f && _homes.Length > 1) p.Refuge = _homes[_rng.Below(_homes.Length)];
             p.Speed = p.Fleeing ? 3.4f : MathF.Max(p.Speed, 1.5f); // home before dark: a brisk walk
             Arrive(p, dt, offDuty && !p.Fleeing);
             Pose(p, who, away, dt);
@@ -1111,8 +1114,8 @@ public sealed partial class Town : IKeeper
         if (tags == null || tags.Length == 0) return null;
         // In a room their job is done in, most of the time (Town.Placement).
         if (Fitting(p, tags) is int fit) return fit;
-        var near = Spots.Select((s, i) => (s, i)).Where(t => Array.IndexOf(tags, t.s.Tag) >= 0).OrderBy(t => t.s.Cell.Manhattan(Spots[p.Spot].Cell) + _rng.Next(12)).Take(3).ToList();
-        return near.Count == 0 ? null : near[_rng.Next(near.Count)].i;
+        var near = Spots.Select((s, i) => (s, i)).Where(t => Array.IndexOf(tags, t.s.Tag) >= 0).OrderBy(t => t.s.Cell.Manhattan(Spots[p.Spot].Cell) + _rng.Below(12)).Take(3).ToList();
+        return near.Count == 0 ? null : near[_rng.Below(near.Count)].i;
     }
 
     /// <summary>
@@ -1141,9 +1144,9 @@ public sealed partial class Town : IKeeper
                 // From the checkpoint to a far spot and back: the streets walked, the way in kept.
                 int post = p.Spawn.Spot;
                 var routes = Data.Routes.Select(r => r.A == p.Spot ? r.B : r.B == p.Spot ? r.A : -1).Where(i => i >= 0).ToList();
-                int far = routes.Count > 0 ? routes[_rng.Next(routes.Count)] : linked.Count > 0 ? linked[_rng.Next(linked.Count)] : post;
+                int far = routes.Count > 0 ? routes[_rng.Below(routes.Count)] : linked.Count > 0 ? linked[_rng.Below(linked.Count)] : post;
                 GoTo(p, p.Spot != post ? post : far);
-                p.Wait = p.Spot == post ? 10f + (float)_rng.NextDouble() * 10f : 3f + (float)_rng.NextDouble() * 3f;
+                p.Wait = p.Spot == post ? 10f + _rng.Float() * 10f : 3f + _rng.Float() * 3f;
                 return;
             }
             case "work":
@@ -1151,7 +1154,7 @@ public sealed partial class Town : IKeeper
                 {
                     GoTo(p, task);
                     p.Working = true;
-                    p.Wait = 12f + (float)_rng.NextDouble() * 16f;
+                    p.Wait = 12f + _rng.Float() * 16f;
                     return;
                 }
                 break;
@@ -1159,16 +1162,16 @@ public sealed partial class Town : IKeeper
             {
                 // To someone out and about, to look them over; between rounds, their own place.
                 Person who = People.Where(o => o != p && !o.Dead && !o.Asleep && o.Job != PersonRole.Guard && o.Job != PersonRole.Lawman).OrderBy(_ => _rng.Next()).FirstOrDefault();
-                if (who != null && _rng.NextDouble() < 0.6)
+                if (who != null && _rng.Float() < 0.6)
                 {
                     GoTo(p, who.Spot);
                     p.Partner = who;
                     p.Working = true;
-                    p.Wait = 6f + (float)_rng.NextDouble() * 6f;
+                    p.Wait = 6f + _rng.Float() * 6f;
                     return;
                 }
                 if (Haunt(p, day.Haunts) is int base_) GoTo(p, base_);
-                p.Wait = 5f + (float)_rng.NextDouble() * 6f;
+                p.Wait = 5f + _rng.Float() * 6f;
                 return;
             }
             case "sit":
@@ -1176,22 +1179,22 @@ public sealed partial class Town : IKeeper
                 if (Haunt(p, day.Haunts) is int seat)
                 {
                     GoTo(p, seat);
-                    p.Wait = moves == "sit" ? 20f + (float)_rng.NextDouble() * 25f : 6f + (float)_rng.NextDouble() * 14f;
+                    p.Wait = moves == "sit" ? 20f + _rng.Float() * 25f : 6f + _rng.Float() * 14f;
                     return;
                 }
                 break;
             case "leave":
                 // Out by the way in to somewhere worth picking over and back with what they found, on foot all the way (Town.Runs).
                 int gate = Gate;
-                if (p.Spot == gate && (_planFor == p || _rng.NextDouble() < 0.7) && SetOut(p))
+                if (p.Spot == gate && (_planFor == p || _rng.Float() < 0.7) && SetOut(p))
                 {
                     p.Wait = 1f;
                     return;
                 }
-                if (p.Spot != gate && _rng.NextDouble() < 0.5)
+                if (p.Spot != gate && _rng.Float() < 0.5)
                 {
                     GoTo(p, gate);
-                    p.Wait = 1f + (float)_rng.NextDouble() * 2f;
+                    p.Wait = 1f + _rng.Float() * 2f;
                     return;
                 }
                 break;
@@ -1202,41 +1205,41 @@ public sealed partial class Town : IKeeper
             case "worker":
                 // They stay at their stall or their work; now and then a step and back.
                 p.Working = p.Role == "worker";
-                p.Wait = 8f + (float)_rng.NextDouble() * 10f;
+                p.Wait = 8f + _rng.Float() * 10f;
                 // Now and then to a bench or a counter in the rooms round them, and back.
-                if (_rng.NextDouble() < 0.4 && Haunt(p, p.Role == "vendor" ? Keep : Bench) is int at && at != p.Spot) { GoTo(p, at); p.Working = true; }
+                if (_rng.Float() < 0.4 && Haunt(p, p.Role == "vendor" ? Keep : Bench) is int at && at != p.Spot) { GoTo(p, at); p.Working = true; }
                 return;
             case "guard":
                 // A short beat: to a spot nearby and back to the post; unwelcome, you, they keep the post.
                 int post = p.Spawn.Spot;
                 if (Unwelcome) { GoTo(p, post); p.Wait = 4f; return; }
-                GoTo(p, p.Spot != post ? post : linked.Count > 0 ? linked[_rng.Next(linked.Count)] : post);
-                p.Wait = 6f + (float)_rng.NextDouble() * 8f;
+                GoTo(p, p.Spot != post ? post : linked.Count > 0 ? linked[_rng.Below(linked.Count)] : post);
+                p.Wait = 6f + _rng.Float() * 8f;
                 return;
             case "rusher":
                 var routes = Data.Routes.Where(r => r.A == p.Spot || r.B == p.Spot).ToList();
-                int far = routes.Count > 0 ? (routes[_rng.Next(routes.Count)] is var r && r.A == p.Spot ? r.B : r.A)
-                    : linked.Count > 0 ? linked[_rng.Next(linked.Count)] : p.Spot;
+                int far = routes.Count > 0 ? (routes[_rng.Below(routes.Count)] is var r && r.A == p.Spot ? r.B : r.A)
+                    : linked.Count > 0 ? linked[_rng.Below(linked.Count)] : p.Spot;
                 GoTo(p, far);
-                p.Wait = 2f + (float)_rng.NextDouble() * 4f;
+                p.Wait = 2f + _rng.Float() * 4f;
                 return;
             default:
                 if (p.Figure?.Playful == true)
                 {
                     // Children run about: after another child, round a grown-up, off somewhere and back, in quick bursts with sudden stops.
                     Person other = People.Where(o => o != p && !o.Dead && !o.Asleep && o.Pos.DistanceSquaredTo(p.Pos) < 400f).OrderBy(_ => _rng.Next()).FirstOrDefault();
-                    int dash = other != null && _rng.NextDouble() < 0.6 ? other.Spot : linked.Count > 0 ? linked[_rng.Next(linked.Count)] : p.Spot;
+                    int dash = other != null && _rng.Float() < 0.6 ? other.Spot : linked.Count > 0 ? linked[_rng.Below(linked.Count)] : p.Spot;
                     GoTo(p, dash);
-                    p.Speed = 2.4f + (float)_rng.NextDouble() * 1.4f;
-                    p.Wait = 0.3f + (float)_rng.NextDouble() * 1.6f;
+                    p.Speed = 2.4f + _rng.Float() * 1.4f;
+                    p.Wait = 0.3f + _rng.Float() * 1.6f;
                     return;
                 }
                 // A child goes where a grown-up is.
                 Person minder = p.Figure?.Stage == LifeStage.Child ? People.Where(o => o != p && !o.Dead && !o.Asleep && o.Figure?.Stage != LifeStage.Child).OrderBy(o => o.Pos.DistanceSquaredTo(p.Pos)).FirstOrDefault() : null;
                 if (minder != null) GoTo(p, minder.Spot);
-                else if (_rng.NextDouble() < 0.35 && Haunt(p, Seat) is int seat_) GoTo(p, seat_); // a sit down in one of the rooms
-                else if (linked.Count > 0) GoTo(p, linked[_rng.Next(linked.Count)]);
-                p.Wait = 4f + (float)_rng.NextDouble() * 9f;
+                else if (_rng.Float() < 0.35 && Haunt(p, Seat) is int seat_) GoTo(p, seat_); // a sit down in one of the rooms
+                else if (linked.Count > 0) GoTo(p, linked[_rng.Below(linked.Count)]);
+                p.Wait = 4f + _rng.Float() * 9f;
                 // Someone else already at this spot: they stop and chat.
                 p.Partner = People.FirstOrDefault(o => o != p && !o.Dead && !o.Asleep && o.Spot == p.Spot && o.Partner == null && o.Role is "wanderer" or "rusher");
                 if (p.Partner != null) { p.Partner.Partner = p; p.Partner.Wait = p.Wait; }
@@ -1615,7 +1618,7 @@ public sealed partial class Town : IKeeper
         // Under way, never a slump: one on the run from a fright panics, anyone else drops it, and quickly.
         bool running = p.Now > Afoot, slumped = running && p.Act is BodyAct.Cower or BodyAct.Grieve or BodyAct.Startle;
         if (running && want is BodyAct.Cower or BodyAct.Grieve or BodyAct.Startle) want = p.Fleeing ? BodyAct.Panic : BodyAct.None;
-        if (want == BodyAct.HandsUp && p.Wanted != BodyAct.HandsUp) Speak(p, _rng.NextDouble() < 0.5 ? VoiceMood.Whisper : VoiceMood.Cry);
+        if (want == BodyAct.HandsUp && p.Wanted != BodyAct.HandsUp) Speak(p, _rng.Float() < 0.5 ? VoiceMood.Whisper : VoiceMood.Cry);
         // A new act waits for the old one to have held, then the old eases out before the new eases in.
         if (want != p.Wanted && (p.ActHeld >= ActHold || p.Wanted == BodyAct.None || want is BodyAct.Panic or BodyAct.Startle || slumped)) p.Wanted = want;
         p.ActHeld += dt;
@@ -1658,19 +1661,19 @@ public sealed partial class Town : IKeeper
     void Voices(Vector3 player, float dt)
     {
         if ((_voiceIn -= dt) > 0f) return;
-        _voiceIn = 0.9f + (float)_rng.NextDouble() * 2.4f;
+        _voiceIn = 0.9f + _rng.Float() * 2.4f;
         Person who = null;
         float best = 26f * 26f;
         foreach (Person p in People)
         {
             if (p.Dead || p.Asleep || p.Looks == null) continue;
-            float d = (player - p.Pos).LengthSquared() * (0.6f + (float)_rng.NextDouble());
+            float d = (player - p.Pos).LengthSquared() * (0.6f + _rng.Float());
             if (d < best) { best = d; who = p; }
         }
         if (who == null) return;
         if (Vocalise(who)) return;
         VoiceMood mood = who.Aim >= 0f ? VoiceMood.Shout
-            : who.Fleeing ? (_rng.NextDouble() < 0.5 ? VoiceMood.Cry : VoiceMood.Whisper)
+            : who.Fleeing ? (_rng.Float() < 0.5 ? VoiceMood.Cry : VoiceMood.Whisper)
             : Memory.Mood == Mood.Hostile ? VoiceMood.Shout : VoiceMood.Murmur;
         if (mood == VoiceMood.Shout && who.Figure.Stage == LifeStage.Child) mood = VoiceMood.Cry;
         Vector3 at = World(who.Pos + Vector3.Up * who.Figure.Height * 0.9f);

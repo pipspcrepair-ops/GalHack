@@ -99,13 +99,18 @@ public sealed class DecoDisorder
             else if (p.Has(DecoState.Broken) && _rng.Chance(rules.Break)) s = DecoState.Broken;
             else if (p.Has(DecoState.Overgrown) && _rng.Chance(grow)) s = DecoState.Overgrown;
             else if (p.Has(DecoState.Rusted) && age == DecoAge.OldWorld && (_room.Exposed || p.Outdoor) && _rng.Chance(0.6f)) s = DecoState.Rusted;
-            if (s != DecoState.Intact) Restate(i, s, rules.Growth);
+            if (s != DecoState.Intact && !Restate(i, s, rules.Growth)) i--; // gone: the next piece is at i now
         }
-        foreach (DecoPlacement pl in _plan.Placements.Where(p => p.Support >= 0))
+        for (int i = 0; i < _plan.Placements.Count; i++) // in order: a cup on a tray on a table takes the tray's state as the tray took the table's
         {
+            DecoPlacement pl = _plan.Placements[i];
+            if (pl.Support < 0) continue;
             DecoPlacement under = _plan.Placements[pl.Support];
             DecoPiece p = _forge.Catalogue.Piece(pl.Piece);
-            if (under.State != DecoState.Intact && p.Has(under.State)) { pl.State = under.State; pl.Cover = under.Cover; }
+            if (under.State == DecoState.Intact || !p.Has(under.State)) continue;
+            if (_forge.Gone(pl.Piece, under.State, pl.Fall, pl.Doors, pl.Age, pl.Exposed)) { Remove(i--, $"{under.State}: nothing left of it"); continue; }
+            pl.State = under.State;
+            pl.Cover = under.Cover;
         }
         _plan.Notes.Add($"disorder: {_room.State}, {age}{(_room.Exposed ? ", exposed" : "")}, {touches} touches");
     }
@@ -216,9 +221,17 @@ public sealed class DecoDisorder
         Try(i, x => { x.X += dx; x.Z += dz; x.Yaw += dyaw; }, "scattered");
     }
 
-    void Restate(int i, DecoState s, DecoCover growth)
+    /// <summary>Puts a piece in a state, or takes it away where the state leaves nothing of it (hay burnt): false when it went.</summary>
+    bool Restate(int i, DecoState s, DecoCover growth)
     {
+        DecoPlacement pl = _plan.Placements[i];
+        if (_forge.Gone(pl.Piece, s, pl.Fall, pl.Doors, pl.Age, pl.Exposed))
+        {
+            Remove(i, $"{s}: nothing left of it");
+            return false;
+        }
         Try(i, x => { x.State = s; x.Cover = s == DecoState.Overgrown ? growth : x.Cover; });
+        return true;
     }
 
     /// <summary>Something on a table or desk ends up on the floor beside it.</summary>

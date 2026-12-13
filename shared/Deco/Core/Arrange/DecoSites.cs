@@ -138,6 +138,7 @@ public sealed class DecoSites
         if (state is DecoState s) { pl.State = p.Has(s) ? s : DecoState.Intact; pl.Age = Age; }
         else if (weather) Weather(pl, p, violence);
         if (fall != DecoFall.None && !p.Has(DecoState.Knocked)) pl.Fall = DecoFall.None;
+        if (_forge.Gone(pl)) return Skip(pl, "nothing left of it");
         DecoRect r = DecoLayout.Footprint(_forge, pl);
         if (!DecoLayout.Inside(_room, r)) { pl.State = DecoState.Intact; pl.Doors = false; r = DecoLayout.Footprint(_forge, pl); if (!DecoLayout.Inside(_room, r)) return Skip(pl, "outside the site"); }
         DecoPlacement hit = _plan.Placements.FirstOrDefault(o => DecoLayout.Clash(_forge, o, pl));

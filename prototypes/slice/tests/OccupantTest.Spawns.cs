@@ -351,7 +351,7 @@ public partial class OccupantTest
                 Backstop.Stage($"{at}: dressed (Decor.Plan)");
                 m.Rooms = decor.Plan(m);
                 Backstop.Stage($"{at}: its town (Town.For)");
-                Town town = Town.For(m, new Slice.Player.FactionRecord());
+                Town town = Town.For(m, new Slice.Player.FactionRecord(), Slice.Game.Seeds.Seed(default, m.Inst.SpawnSeed, Slice.Game.Roll.Town));
                 if (town == null) continue;
                 towns++;
                 var roll = Rng.For(Seed(), "test");

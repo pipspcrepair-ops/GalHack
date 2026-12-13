@@ -461,8 +461,8 @@ public sealed partial class HullVessel
                             for (int du = 0; du < w; du++) s.Taken.Add((u0 + du, v + dv));
                         continue;
                     }
-                    int high = s.Hall ? Rng.Next(2, 4) * 2 + (s.Purpose == "ore-hold" ? -2 : 0) : 3;
-                    ushort paint = cargo ? Paint[colours[Rng.Next(colours.Length)]] : Paint["machine"];
+                    int high = s.Hall ? Draw.Between(2, 3) * 2 + (s.Purpose == "ore-hold" ? -2 : 0) : 3;
+                    ushort paint = cargo ? Paint[colours[Draw.Below(colours.Length)]] : Paint["machine"];
                     for (int dv = 0; dv < length; dv++)
                         for (int du = 0; du < w; du++)
                         {

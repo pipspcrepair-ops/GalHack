@@ -358,11 +358,12 @@ public partial class PoiPlaces : Node3D
         PlanetSurface.World.PlanetWorld planet = Zone.Planet;
         FactionRecord sleepers = Sleepers;
         WildlifePatch wild = Zone.Wildlife;
+        WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
         return Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("place build", () =>
         {
             GalHack.Testing.AllocMeter.Measure("  its instance", () => memory.Site.Build()); // (its blocks built here if the builder hasn't yet)
             GalHack.Testing.AllocMeter.Measure("  its world's life", () => wild.Life); // (an airless world rolls it here, on first need, not on arrival)
-            Prepare(memory, decor, deep, seen, planet, sleepers);
+            Prepare(memory, decor, deep, seen, planet, sleepers, world);
             BlockGrid g = memory.Inst.Blocks;
             return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
                 GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingFaces(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
@@ -377,7 +378,7 @@ public partial class PoiPlaces : Node3D
     }
 
     /// <summary>What a place needs worked out once, off the main thread: its rooms' dressing (clearing the generic props there) and its creatures.</summary>
-    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlaceFauna.Deep.Sight seen, PlanetSurface.World.PlanetWorld planet, FactionRecord sleepers)
+    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlaceFauna.Deep.Sight seen, PlanetSurface.World.PlanetWorld planet, FactionRecord sleepers, WorldKey world)
     {
         if (memory.Prepared)
         {
@@ -398,7 +399,7 @@ public partial class PoiPlaces : Node3D
             if (deep != null) memory.Fauna = PlaceFauna.Plan(memory, deep);
             memory.Fauna?.Populate(memory, deep, seen);
         });
-        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, planet));
+        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, Seeds.Seed(world, memory.Inst.SpawnSeed, Roll.Town), planet));
         memory.Prepared = true;
     }
 

@@ -103,7 +103,7 @@ public sealed partial class Town
         {
             if (k.Dead) continue;
             foreach (Person q in People)
-                if (!_knows.Contains(q) && !q.Dead && (q.Pos - k.Pos).Length() < 6f && _rng.NextDouble() < 0.35) told.Add(q);
+                if (!_knows.Contains(q) && !q.Dead && (q.Pos - k.Pos).Length() < 6f && _rng.Float() < 0.35) told.Add(q);
         }
         foreach (Person q in told) Learn(q);
     }

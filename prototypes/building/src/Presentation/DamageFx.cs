@@ -393,12 +393,12 @@ public partial class DamageFx : Node3D
     {
         const int n = 64;
         var image = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
-        var rng = new Random(11);
+        var rng = new Rng(11);
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
-                float r = MathF.Sqrt(dx * dx + dy * dy) * (0.85f + 0.3f * (float)rng.NextDouble());
+                float r = MathF.Sqrt(dx * dx + dy * dy) * (0.85f + 0.3f * rng.Float());
                 float a = Mathf.Clamp(1.05f - r * 1.2f, 0f, 1f);
                 image.SetPixel(x, y, new Color(0.03f, 0.028f, 0.025f, a * a));
             }

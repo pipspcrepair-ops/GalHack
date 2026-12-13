@@ -145,8 +145,7 @@ public partial class Hulks : Node
         Down[site] = list;
         var o = new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z);
         Vector3 origin = Zone.Planet.NearestCopy(o, Places.NearestPoint(o));
-        ulong seed = site.Layout.Seed;
-        var rng = new Random(unchecked((int)(seed ^ (seed >> 32))));
+        var rng = new Rng(Slice.Game.Seeds.Seed(Zone.Game.Worlds.WorldKeyOf(Zone), site.Layout.Seed, Slice.Game.Roll.Hulk)); // the site: its layout's seed
         var clock = System.Diagnostics.Stopwatch.StartNew();
         foreach (HullVessel.Result r in pieces)
         {
@@ -166,7 +165,7 @@ public partial class Hulks : Node
     }
 
     /// <summary>The holds' salvage: a few rolls of the wreck tables for the containers that came through, fewer the worse its state, its drives' materials with them (<see cref="Slice.Orbit.OrbitRules.Hold"/>).</summary>
-    static void Stock(Vessel v, Random rng, PoiSite site)
+    static void Stock(Vessel v, Rng rng, PoiSite site)
     {
         int containers = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).IsContainer);
         int rolls = Math.Min(24, containers / 12 + 2) * (site.State == PoiState.Ruined ? 1 : 2) / 2;

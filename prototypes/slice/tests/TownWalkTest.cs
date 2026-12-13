@@ -105,7 +105,7 @@ public partial class TownWalkTest : Node
                 catch (Exception) { continue; }
                 var memory = new PlaceMemory(new PoiSite { Instance = inst, Family = inst.Family, Name = inst.Family.Id });
                 memory.Rooms = decor.Plan(memory);
-                Town town = Town.For(memory, new Slice.Player.FactionRecord());
+                Town town = Town.For(memory, new Slice.Player.FactionRecord(), Slice.Game.Seeds.Seed(default, memory.Inst.SpawnSeed, Slice.Game.Roll.Town));
                 if (town == null) continue;
                 places++;
                 beds += town.Spots.Count(s => s.Tag == "bed");

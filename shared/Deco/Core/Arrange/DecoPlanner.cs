@@ -150,7 +150,7 @@ public sealed class DecoPlanner
     // ---- piece choice ----------------------------------------------------------------------------
 
     bool Allowed(DecoPiece p) =>
-        !p.Outdoor && (_room.Tech == null || p.Tech <= _room.Tech) &&
+        !p.Outdoor && (_room.Tech == null || p.Tech <= _room.Tech) && !_forge.Gone(p.Id, DecoState.Intact, DecoFall.None, false, _room.AgeOrDefault, _room.Exposed) &&
         (p.Mount == DecoMount.Ceiling || p.Height <= _room.Height - 0.3f || p.Mount == DecoMount.Wall && p.MountY + p.Height <= _room.Height - 0.1f);
 
     /// <summary>A piece of the room's set (or one it borrows) with one of the roles; the same one each time in a room, so rows match.</summary>

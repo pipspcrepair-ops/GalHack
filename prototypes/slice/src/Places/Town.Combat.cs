@@ -122,7 +122,7 @@ public sealed partial class Town
         {
             if (q.Dead || q.Gone || q.Engaged) continue;
             float d = (q.Pos - at).Length();
-            q.EngageAt = _clock + 0.25f + d / 45f + (1f - q.Nerve) * 0.5f + (float)_rng.NextDouble() * 0.3f;
+            q.EngageAt = _clock + 0.25f + d / 45f + (1f - q.Nerve) * 0.5f + _rng.Float() * 0.3f;
         }
     }
 
@@ -211,7 +211,7 @@ public sealed partial class Town
         if (_alert && p.EngageAt >= 0f && _clock >= p.EngageAt) return true;
         if (p.Asleep) return false;
         if ((p.LookIn -= dt) > 0f) return false;
-        p.LookIn = LookEvery + (float)_rng.NextDouble() * 0.2f;
+        p.LookIn = LookEvery + _rng.Float() * 0.2f;
         Vector3 to = player - p.Pos;
         float d = to.Length();
         if (d > NoticeRange) return false;
@@ -284,7 +284,7 @@ public sealed partial class Town
             p.Rethink = 0f;
         }
         if (p.Rethink > 0f) return;
-        p.Rethink = ThinkEvery * (0.8f + 0.4f * (float)_rng.NextDouble());
+        p.Rethink = ThinkEvery * (0.8f + 0.4f * _rng.Float());
         if (p.Part == FightPart.Rush) return;
         int spot = Position(p, you, meant);
         // Nowhere in reach with a line, and none from here a while (walls between, it beyond the edge): up to the spot nearest it.
@@ -387,7 +387,7 @@ public sealed partial class Town
             if (p.Aim < 0f)
             {
                 // The aim: where you can see it, a beat before the first round of each burst.
-                p.Aim = Spotted * (p.Part == FightPart.Pin ? 0.7f : 1f) * (0.8f + 0.4f * (float)_rng.NextDouble());
+                p.Aim = Spotted * (p.Part == FightPart.Pin ? 0.7f : 1f) * (0.8f + 0.4f * _rng.Float());
                 if (you != null && p.Role == "guard") GuardAims++;
                 if (you != null) Aimed?.Invoke(World(p.Pos + Vector3.Up * Height(p) * 0.85f));
                 return;
@@ -436,7 +436,7 @@ public sealed partial class Town
         {
             p.Aim = -1f;
             // The one pinning you keeps at it; the rest take a breath.
-            p.Pause = (p.Part == FightPart.Pin ? 0.35f : 0.8f) + (float)_rng.NextDouble() * 0.7f + d.Pump;
+            p.Pause = (p.Part == FightPart.Pin ? 0.35f : 0.8f) + _rng.Float() * 0.7f + d.Pump;
             if (p.Kit.Loaded <= 0 && !p.Kit.Spent) p.Reloading = d.Reload;
         }
     }

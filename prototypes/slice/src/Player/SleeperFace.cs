@@ -48,7 +48,7 @@ public static class SleeperFace
     static (Image, Image, Image) DrawHelmet()
     {
         Image face = Draw(7);
-        var rnd = new Random(11);
+        var rnd = new Rng(11);
         byte[] col = new byte[TW * TH * 3], rough = new byte[TW * TH], metal = new byte[TW * TH];
         int fx0 = TW / 2 - W / 2, fy0 = TH / 2 - H / 2;
         for (int y = 0; y < TH; y++)
@@ -89,7 +89,7 @@ public static class SleeperFace
     /// opening, dark grey-blue, puffed in the middle and creased at their seams, a stitch line beside
     /// each seam and a piped cord against the face; the top half in the helmet's shadow; grain.
     /// </summary>
-    static Color Padding(float ax, float ay, Random rnd)
+    static Color Padding(float ax, float ay, Rng rnd)
     {
         // Across the band: 0 at the face's edge, 1 at the opening's, found between the two outlines.
         float lo = 0f, hi = 1f;
@@ -107,7 +107,7 @@ public static class SleeperFace
         else if (seg < 0.05f || seg > 0.95f) c = new Color("0b0c11");                                               // the crease
         else if ((seg is > 0.08f and < 0.12f) && (int)(across * 40f) % 2 == 0) c = new Color("7a7fa0");             // stitches
         c *= ay < 0f ? Mathf.Lerp(1f, 0.6f, Math.Clamp(-ay / OpenB, 0f, 1f)) : 1f;
-        float g = (float)(rnd.NextDouble() - 0.5) * 0.08f + (rnd.NextDouble() < 0.03 ? -0.08f : 0f);
+        float g = (float)(rnd.Float() - 0.5) * 0.08f + (rnd.Float() < 0.03 ? -0.08f : 0f);
         return new Color(c.R + g, c.G + g, c.B + g);
     }
 
