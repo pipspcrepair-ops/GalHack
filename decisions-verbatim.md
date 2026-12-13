@@ -399,3 +399,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 
 - On T7.49, the hazard stripes wrapped round the command chair base's corners (14 Dec, in the designer's session): "This looks worse, forget I asked."
 - On force fields in structure designs (14 Dec): "Another thing for core structure designs - force fields. We can use them for plugging big openings into a hangar and similar."
+- On a side shot of a person in everyday dress seated in the command chair (14 Dec, in the designer's session): "This is fine to be hones[t]"
