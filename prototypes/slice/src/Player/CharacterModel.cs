@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Godot;
 using Wildlife;
@@ -15,6 +17,8 @@ public struct SleeperMotion
     public bool Riding, Seated;
     /// <summary>In a chair: how far its seat stands above the floor the feet rest on, m (the figure's origin is on that floor).</summary>
     public float SeatDrop;
+    /// <summary>In a chair: how high the hips sit over its seat, m (<see cref="CharacterModel.SitRise"/>).</summary>
+    public float SitRise;
     /// <summary>The view's pitch, radians (pointing).</summary>
     public float Pitch;
 }
@@ -192,35 +196,92 @@ public static class CharacterModel
         foreach (Node c in n.GetChildren()) OwnLayer(c, layer);
     }
 
-    /// <summary>
-    /// How far the hips sit above the seat, m: the suit's pelvis reaches 0.08 m under them and the
-    /// thighs' 0.08 m round sits under a hip joint a little lower, so the seat meets both about here.
-    /// </summary>
-    public const float SitBones = 0.09f;
+    /// <summary>The gap a seated body keeps off the seat under it and the backrest behind it, m: none of it passes into the seat.</summary>
+    const float SitGap = 0.005f;
 
-    /// <summary>How far a seated sleeper, body and worn gear (the pack), reaches behind the point its hips sit over, m: from its bounds.</summary>
+    /// <summary>How far a seated sleeper, body and worn gear (the pack), reaches behind the point its hips sit over, m: from its triangles, with <see cref="SitGap"/> to spare.</summary>
     public static float SeatedBack => _seatedBack.Value;
     static readonly Lazy<float> _seatedBack = new(() =>
     {
         Node3D figure = Build();
-        Drive(figure, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = 0.45f }, null, 0f, 0f);
-        float back = Rear(figure, Transform3D.Identity);
+        Drive(figure, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = 0.45f, SitRise = 0.09f }, null, 0f, 0f);
+        float back = Triangles(figure).SelectMany(v => v).Max(v => v.Z);
         figure.Free();
-        return back;
+        return back + SitGap;
     });
 
-    /// <summary>The furthest +Z (behind, the figure facing -Z) any mesh under <paramref name="n"/> reaches, in the frame <paramref name="to"/> maps from.</summary>
-    static float Rear(Node n, Transform3D to)
+    /// <summary>
+    /// How high a seated sleeper's hips sit over its seat, m: as posed on a seat <paramref name="drop"/> m over the floor under its
+    /// feet, its own underside (thighs, seat bone, from its triangles) over each part of <paramref name="seat"/> (the boxes whose top
+    /// is the seat's, in the figure's frame) rests <see cref="SitGap"/> over that part's top: one rule for every seat.
+    /// Measured, raised by what is missing and measured again until it holds.
+    /// </summary>
+    public static float SitRise(float drop, IReadOnlyList<Aabb> seat)
     {
-        float rear = float.MinValue;
-        foreach (Node c in n.GetChildren())
-            if (c is Node3D c3)
+        Node3D figure = Build();
+        float rise = 0.09f;
+        for (int i = 0; i < 24; i++)
+        {
+            Drive(figure, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = drop, SitRise = rise }, null, 0f, 0f);
+            float gap = float.MaxValue;
+            foreach (Vector3[] tri in Triangles(figure, Underside))
+                foreach (Aabb box in seat)
+                    if (Lowest(tri, box) is float low) gap = MathF.Min(gap, low - box.End.Y);
+            if (gap == float.MaxValue || gap >= SitGap && gap < SitGap + 0.0005f) break;
+            rise += SitGap + 0.0002f - gap;
+        }
+        figure.Free();
+        return rise;
+    }
+
+    /// <summary>The lowest point of a triangle over a box's footprint (its x and z) and above its bottom, or null where it passes beside or under it.</summary>
+    static float? Lowest(Vector3[] tri, Aabb box)
+    {
+        var poly = new List<Vector3>(tri);
+        foreach (var (axis, at, keep) in new[] { (0, box.Position.X, 1f), (0, box.End.X, -1f), (2, box.Position.Z, 1f), (2, box.End.Z, -1f), (1, box.Position.Y, 1f) })
+        {
+            var cut = new List<Vector3>(poly.Count + 2);
+            for (int k = 0; k < poly.Count; k++)
             {
-                Transform3D t = to * c3.Transform;
-                if (c3 is MeshInstance3D m) rear = MathF.Max(rear, (t * m.GetAabb()).End.Z);
-                rear = MathF.Max(rear, Rear(c3, t));
+                Vector3 a = poly[k], b = poly[(k + 1) % poly.Count];
+                float da = (a[axis] - at) * keep, db = (b[axis] - at) * keep;
+                if (da >= 0f) cut.Add(a);
+                if (da >= 0f != db >= 0f) cut.Add(a.Lerp(b, da / (da - db)));
             }
-        return rear;
+            if ((poly = cut).Count == 0) return null;
+        }
+        return poly.Min(v => v.Y);
+    }
+
+    /// <summary>The pieces a seated body rests on: the body (its seat bone) and the thighs.</summary>
+    static readonly string[] Underside = { "body", "leg0u", "leg1u" };
+
+    /// <summary>Every triangle of the figure as posed, in its own frame (feet at the origin, -Z ahead); only those of the named pieces if given.</summary>
+    public static List<Vector3[]> Triangles(Node3D figure, string[] pieces = null)
+    {
+        var all = new List<Vector3[]>();
+        void Walk(Node n, Transform3D to, bool keep)
+        {
+            foreach (Node c in n.GetChildren())
+            {
+                if (c is not Node3D c3) continue;
+                Transform3D t = to * c3.Transform;
+                bool kept = keep || pieces.Contains(c3.Name.ToString());
+                if (kept && c3 is MeshInstance3D { Mesh: Mesh mesh })
+                    for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                    {
+                        var arrays = mesh.SurfaceGetArrays(s);
+                        Vector3[] v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                        int[] index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                        int n3 = index.Length > 0 ? index.Length : v.Length;
+                        for (int k = 0; k + 2 < n3; k += 3)
+                            all.Add(index.Length > 0 ? new[] { t * v[index[k]], t * v[index[k + 1]], t * v[index[k + 2]] } : new[] { t * v[k], t * v[k + 1], t * v[k + 2] });
+                    }
+                Walk(c3, t, kept);
+            }
+        }
+        Walk(figure, Transform3D.Identity, pieces == null);
+        return all;
     }
 
     /// <summary>How long a gesture plays on the body, seconds.</summary>
@@ -270,8 +331,8 @@ public static class CharacterModel
         BodyAct act = w > 0f ? Act(gesture) : BodyAct.None;
         // In the air the hips stay where they were and the feet come up to them.
         float lift = f.LegLength * 0.42f * b.Air;
-        // In a chair the hips go onto its seat (the rig sits them at the lower leg's height over the feet), the feet on its floor.
-        if (m.Seated) lift += (m.SeatDrop + SitBones - (f.LowerLeg + 0.05f)) * b.Seat;
+        // In a chair the hips go onto its seat (the rig sits them at the lower leg's height over the feet); the feet below.
+        if (m.Seated) lift += (m.SeatDrop + m.SitRise - (f.LowerLeg + 0.05f)) * b.Seat;
         Vector3 aim = new Vector3(0f, 1.45f, 0f) + new Vector3(0f, MathF.Sin(m.Pitch), -MathF.Cos(m.Pitch)) * 5f;
         b.Rig.Drive(new Gesture
         {
@@ -295,8 +356,20 @@ public static class CharacterModel
         }
         else if (m.Seated && b.Seat > 0.5f && b.Foot0 >= 0 && b.Foot1 >= 0)
         {
-            Vector3 l = b.Rig.Pose[b.Foot0].Origin, r = b.Rig.Pose[b.Foot1].Origin;
-            Stand(b, f, l with { Y = 0f }, r with { Y = 0f });
+            // The thighs lie on the seat as the rig lays them. Each shin swings from its knee to put its foot flat on the floor where
+            // it reaches, and hangs at the rig's own bend where it doesn't: nothing is pulled down through the seat.
+            Transform3D[] p = b.Rig.Pose;
+            for (int i = 0; i < 2; i++)
+            {
+                int l = i == 0 ? b.LegL0 : b.LegL1, ft = i == 0 ? b.Foot0 : b.Foot1;
+                if (l < 0) continue;
+                Vector3 knee = p[l].Origin, shin = p[ft].Origin - knee, along = shin with { Y = 0f };
+                float drop = knee.Y - f.Ankle, reach = shin.Length();
+                if (drop > reach) continue;
+                Vector3 ankle = knee + Vector3.Down * drop + (along.LengthSquared() > 1e-6f ? along.Normalized() : Vector3.Forward) * MathF.Sqrt(reach * reach - drop * drop);
+                p[l] = Geo.Segment(knee, ankle, Vector3.Right);
+                p[ft] = new Transform3D(Basis.Identity, ankle);
+            }
         }
         else if (m.Ladder)
         {

@@ -23,7 +23,8 @@ namespace Slice.Tests;
 /// point; its head is inside the part and under its top, and nothing of it pokes out of the part's
 /// cells. Nothing of the chair floats: its parts, detail and console screen all reach the floor
 /// through what they touch. From outside (third person) the head is drawn too. The hands stay down: the figure's
-/// own arms rest on its lap.
+/// own arms rest on its lap. Nothing of the sitter passes into any chair or living seat: its triangles against the seat's
+/// part boxes, none overlapping (owner: nothing passes through shapes).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/SeatedTest.tscn
 /// </summary>
@@ -77,6 +78,63 @@ public partial class SeatedTest : Node
             site += new Vector3(18f, 0f, 0f);
             foreach (int x in Sit(chair, site, rng.Next(4))) yield return x;
         }
+        foreach (S.BlockType seat in cat.Types.Where(t => t?.Living?.Roles.Contains("seat") == true)) Bare(cat, seat, rng.Next(4));
+    }
+
+    /// <summary>
+    /// A living seat on its own, turned this many quarter turns, its sitter placed by the chairs' own rule (<see cref="Vessel.Sitting"/>;
+    /// nothing seats a sleeper in one in play yet): nothing of the body passes into it.
+    /// </summary>
+    static void Bare(S.Catalogue cat, S.BlockType type, int turns)
+    {
+        var s = new S.Structure(cat) { Name = type.Id };
+        var (anchor, block) = LivingTest.At(s, type, Anchor, S.Orientations.Rotate(S.Orientations.Identity, 1, turns));
+        s.Set(anchor, block);
+        var (sit, drop, rise) = Vessel.Sitting(s, block);
+        Basis turn = VesselRoles.BasisOf(s, anchor);
+        var place = new Transform3D(turn, (s.PointOf(anchor, block, sit) * s.Grid.CellSize).ToGodot() - turn.Y * drop);
+        Node3D figure = CharacterModel.Build();
+        CharacterModel.Drive(figure, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = drop, SitRise = rise }, null, 0f, 0f);
+        var tris = CharacterModel.Triangles(figure).Select(t => t.Select(p => place * p).ToArray()).ToList();
+        float sole = CharacterModel.Triangles(figure, new[] { "leg0f", "leg1f" }).SelectMany(t => t).Min(p => p.Y);
+        figure.Free();
+        Check(sole >= -0.0001f, $"-- {type.Name}: its feet are on the floor {drop:F2} m under the seat, or hang clear of it ({sole * 100f:F1} cm over it)");
+        var boxes = s.LookOf(block).Parts.Select((p, i) => (name: $"part {i}", box: PartBox(s, anchor, block, p))).ToList();
+        Passes(tris, boxes, $"-- {type.Name}, turned {turns * 90} degrees: nothing of the sitter passes into it", rise);
+    }
+
+    /// <summary>A part's box, structure-local metres (the tightest box a part has: its own bounds).</summary>
+    static Aabb PartBox(S.Structure s, S.Int3 anchor, S.Block block, S.Part p) => BoxOf(Enumerable.Range(0, 8)
+        .Select(c => s.PointOf(anchor, block, new System.Numerics.Vector3((c & 1) == 0 ? p.Min.X : p.Max.X, (c & 2) == 0 ? p.Min.Y : p.Max.Y, (c & 4) == 0 ? p.Min.Z : p.Max.Z)).ToGodot() * s.Grid.CellSize));
+
+    /// <summary>
+    /// Nothing passes through shapes (owner): not one of the body's triangles passes into any of the seat's part boxes, by
+    /// separating axes; touching is not passing in, so the overlap allowed is none.
+    /// </summary>
+    static void Passes(List<Vector3[]> tris, List<(string name, Aabb box)> boxes, string what, float rise)
+    {
+        var into = boxes.Where(q => tris.Any(t => Into(t, q.box))).Select(q => q.name).ToList();
+        Check(into.Count == 0, $"{what}: {tris.Count} triangles against {boxes.Count} boxes, hips {rise:F3} m over the seat{(into.Count > 0 ? "; into " + string.Join(", ", into) : "")}");
+    }
+
+    /// <summary>Whether a triangle passes into a box: no separating axis among the box's faces, the triangle's and their edges' crossings.</summary>
+    static bool Into(Vector3[] tri, Aabb box)
+    {
+        Vector3 c = box.GetCenter(), h = box.Size / 2f, a = tri[0] - c, b = tri[1] - c, d = tri[2] - c;
+        bool Apart(Vector3 axis)
+        {
+            if (axis.LengthSquared() < 1e-12f) return false;
+            float p0 = a.Dot(axis), p1 = b.Dot(axis), p2 = d.Dot(axis);
+            float r = h.X * MathF.Abs(axis.X) + h.Y * MathF.Abs(axis.Y) + h.Z * MathF.Abs(axis.Z);
+            return MathF.Min(p0, MathF.Min(p1, p2)) >= r || MathF.Max(p0, MathF.Max(p1, p2)) <= -r;
+        }
+        foreach (Vector3 u in new[] { Vector3.Right, Vector3.Up, Vector3.Back })
+        {
+            if (Apart(u)) return false;
+            foreach (Vector3 e in new[] { b - a, d - b, a - d })
+                if (Apart(u.Cross(e))) return false;
+        }
+        return !Apart((b - a).Cross(d - a));
     }
 
     /// <summary>The chair's anchor on its test floor.</summary>
@@ -155,11 +213,11 @@ public partial class SeatedTest : Node
         Check(MathF.Abs(pelvis) < Near && across.Length() < Near, $"its hips are on the seat: the pelvis {pelvis * 100f:F1} cm off it, {across.Length() * 100f:F0} cm to the side of its point");
         var feet = meshes.Where(m => m.GetParent()?.Name.ToString().EndsWith("f") == true && m.GetParent()?.Name.ToString().StartsWith("leg") == true).ToList();
         float sole = feet.SelectMany(Corners).Min(Height) + v.SeatDrop;
-        Check(feet.Count == 2 && MathF.Abs(sole) < Near, $"its feet are on the chair's floor {v.SeatDrop:F2} m under the seat ({sole * 100f:F1} cm)");
+        Check(feet.Count == 2 && sole >= -0.0001f, $"its feet are on the chair's floor {v.SeatDrop:F2} m under the seat, or hang clear of it ({sole * 100f:F1} cm over it)");
         Vector3 eye = v.DrawTransform * v.Eye.ToGodot();
         // Over the chest's front, not behind it: the padded suit's chest would hide the lap from an eye over the spine.
         float ahead = (hips - toLocal * cam.GlobalPosition).Dot(chair.Z);
-        Check(ahead > 0.1f, $"the eye stands {ahead:F2} m ahead of the hips, so the view down passes the chest to the lap");
+        Check(ahead > 0.1f, $"the eye stands {ahead:F3} m ahead of the hips, so the view down passes the chest to the lap");
         Check(cam.GlobalPosition.DistanceTo(eye) < Near, $"the camera is at the chair's eye point ({cam.GlobalPosition.DistanceTo(eye) * 100f:F1} cm off)");
 
         bool Inside(Vector3 p, float margin) => Mathf.Abs(p.X - centre.X) <= half.X + margin && Mathf.Abs(p.Y - centre.Y) <= half.Y + margin && Mathf.Abs(p.Z - centre.Z) <= half.Z + margin;
@@ -181,8 +239,7 @@ public partial class SeatedTest : Node
             $"{-before:F2} m ahead of the eye and turned to it ({facing:F3}), inside the chair's cells");
         // Nothing floats in a seat (owner, 13 Nov): every part and detail piece of the chair and the console screen
         // reaches the floor through pieces it touches; the block's bottom stands on the test floor.
-        var pieces = type.Parts.Concat(type.Detail).Select((p, i) => (name: $"{(i < type.Parts.Count ? "part" : "detail")} {i} {p.Style}", box: BoxOf(Enumerable.Range(0, 8)
-            .Select(c => s.PointOf(anchor, block, new System.Numerics.Vector3((c & 1) == 0 ? p.Min.X : p.Max.X, (c & 2) == 0 ? p.Min.Y : p.Max.Y, (c & 4) == 0 ? p.Min.Z : p.Max.Z)).ToGodot() * cell))))
+        var pieces = type.Parts.Concat(type.Detail).Select((p, i) => (name: $"{(i < type.Parts.Count ? "part" : "detail")} {i} {p.Style}", box: PartBox(s, anchor, block, p)))
             .Append((name: "console screen", box: BoxOf(bezel))).ToList();
         float bottom = (centre - half).Y;
         var grounded = pieces.Where(q => q.box.Position.Y < bottom + 0.005f).ToList();
@@ -200,6 +257,8 @@ public partial class SeatedTest : Node
         var out_ = meshes.Where(m => Corners(m).Any(p => !Inside(p, 0.01f))).Select(m => m.GetParent().Name.ToString()).Distinct().ToList();
         Check(out_.Count == 0, $"nothing of the figure pokes out of the part's {type.Size.X}x{type.Size.Y}x{type.Size.Z} cells{(out_.Count > 0 ? ": " + string.Join(", ", out_) : "")}");
         Check(!_game.Hands.Visible, "the first-person hands stay down: the figure's own arms rest on its lap");
+        Transform3D drawn = toLocal * figure.GlobalTransform;
+        Passes(CharacterModel.Triangles(figure).Select(t => t.Select(p => drawn * p).ToArray()).ToList(), pieces, "nothing of the sitter passes into the chair", v.SitRise);
 
         _game.ThirdPerson = true;
         foreach (int x in _drive.Wait(2)) yield return x;
