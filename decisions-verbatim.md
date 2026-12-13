@@ -311,3 +311,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (13 Dec): "I mean don't use procedural animation where we don't have to."
 - On weapons of mass destruction (13 Dec): "One thing we'll need to address when it comes to weapons of mass destruction, is how to manage massive amounts of simultaneous block, flora and npc destruction."
 - Then (13 Dec): "Dropping a bomb on a settled city and leaving a crater behid"
+- Then (13 Dec): "Not to mention buildings collapsing and such"
