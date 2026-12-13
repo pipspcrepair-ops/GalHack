@@ -380,3 +380,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On shield bubbles frying (14 Dec): "It's only if the shields bubble overlaps." then "like, as in the bubbles touch each other."
 - On docked craft (14 Dec): "I don't see why a docked ship can't fire (except for turrets on a ship contained and completely incapsulated inside a bigger ship where they cant see enemies), or why it can't have a shield active. Of course, neither of these could function if a docked ship is turned off."
 - On shields switching on (14 Dec): "One thing that would be interesting, is as shields activate, the bubble expands outwards from the unit until it reaches its full size. If it intersects other shield in the process, the shield unit fries."
+- On nested bubbles (14 Dec): "Only when edges meet."
+- On shield colour (14 Dec): "I'm not sure if it's documented, but shield bubbles are a translucent transparent pinkish purple"

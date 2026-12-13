@@ -353,7 +353,7 @@ These came up while planning the grid. Where they conflict with anything above, 
 - **It uses energy to build up.** Switched on, a 500 hp shield climbs rapidly from 1 to 500. A hit subtracts and it keeps rebuilding: at 250, a 50-damage shot takes it to 200, and it carries on from there.
 - **Hitting 0 or below fries the generator,** which must be repaired before it works again.
 - **It stops lasers, rockets and similar fast projectiles.** It doesn't stop shots fired inside the bubble, or collisions with ships and structures.
-- **Several shields per ship, as long as their bubbles don't touch.** One fried generator only exposes its own area. **Bubbles that touch fry every shield generator involved,** so they can't be stacked. This applies wherever the bubbles meet: two on your own ship, or yours and another ship's.
+- **Several shields per ship, as long as their bubbles don't touch.** One fried generator only exposes its own area. **Bubbles that touch fry every shield generator involved,** so they can't be stacked side by side. Only edges meeting count: a bubble wholly inside another lives (owner, 14 Dec: "Only when edges meet."). This applies wherever the bubbles meet: two on your own ship, or yours and another ship's.
 
 **Dismantling wrecks.** The tool dismantles coreless wrecks anywhere, returning each base block plus its plating's worth in hit points, rounded down. The build tool skips wrecks entirely (`slice/src/Construction/BuildTool.cs:324`; claiming one with a core is `:402-419`), and only orbit has a salvage action (`Spaceflight.Hands.cs`), so this extends it to the ground.
 
