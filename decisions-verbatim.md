@@ -342,3 +342,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On dropping the desks (13 Dec): "I took back the instruction"; then: "I was just frustrated by the bad desks"; in the designer's session: "look, I take it back", then "just do fucking desks that aren't shit"
 - On the bedd7265 desks (13 Dec, in the designer's session, with a photo of an industrial L corner desk): "Still quite bad. Use this as reference. No drawers."
 - On the 9b8ee462 desks (13 Dec), circling the leg at the L's inner front corner: "This front leg here should be removed, too"
+- On the desk L (13 Dec): "Well, the desk does seem instanely long in both directions. Three meters including the corner! reduce it to two meters each length, and it will look more reasonable"
