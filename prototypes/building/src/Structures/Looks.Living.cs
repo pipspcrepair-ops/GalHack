@@ -158,35 +158,40 @@ public static partial class Looks
 
     // ==================================================================== WORKING
     /// <summary>
-    /// A desk: top 0.75, 0.7 deep; a drawer pedestal at the end away from any join, an end panel only at a free end, a back panel,
-    /// knee room. Joined at a corner (forms 4 and 5), the corner unit's top turns an L.
+    /// A desk: top 0.75, 0.7 deep, carried by a modesty panel down the whole back (just under the top to 0.1 off the floor) and its
+    /// ends. A run of desks (<see cref="Joins"/>) is one desk (owner, 13 Dec: "The corner desks are pretty fucking bad"): its top runs
+    /// on, a drawer pedestal stands only at each free end of the run, and the knee room runs its whole length between them. A lone
+    /// desk has its pedestal at +x and an end panel at -x. The corner unit (forms 4 and 5) is open beneath (<see cref="DeskCorner"/>).
     /// </summary>
     static void Desk(Sheet s, float W, float H, float D)
     {
         if (s.Form >= 4) { s.Frame(mirror: s.Form == 4); DeskCorner(s); s.Frame(); return; }
         var (minus, plus) = Run(s);
-        bool right = !(plus && !minus), leg = !minus && !plus;
         s.Box(0, 0.72f, 0, W, 0.75f, 0.7f, TOP);
-        float p0 = right ? W - 0.42f : 0, p1 = right ? W : 0.42f;
-        s.Box(p0, 0, 0, p1, 0.72f, 0.66f, BODY);
-        foreach (float v in new[] { 0.24f, 0.48f }) s.Rect("+z", 0.02f, v - 0.006f, 0.4f, v + 0.006f, DARK);
-        foreach (float v in new[] { 0.12f, 0.36f, 0.6f }) s.Box(p0 + 0.17f, v - 0.015f, 0.66f, p0 + 0.25f, v + 0.015f, 0.68f, DARK);
-        float k0 = right ? 0 : p1, k1 = right ? p0 : W;
-        if (leg)
-        {
-            float l0 = right ? 0 : W - 0.04f;
-            s.Box(l0, 0, 0, l0 + 0.04f, 0.72f, 0.66f, FRAME);
-            (k0, k1) = right ? (0.04f, p0) : (p1, W - 0.04f);
-        }
-        s.Box(k0, 0.15f, 0.02f, k1, 0.72f, 0.04f, FRAME);
+        float k0 = 0, k1 = W; // the knee room, between whatever ends this unit draws
+        if (!plus) k1 = Pedestal(s, W - 0.42f);
+        if (!minus && plus) k0 = Pedestal(s, 0) + 0.42f;
+        else if (!minus) { s.Box(0, 0, 0, 0.04f, 0.72f, 0.66f, FRAME); k0 = 0.04f; } // a lone desk's end panel
+        s.Box(k0, 0.1f, 0, k1, 0.72f, 0.02f, FRAME); // the modesty panel
     }
 
-    /// <summary>The joined unit where desks meet at +x and in front: the top turns an L along the back and -x walls.</summary>
+    /// <summary>A desk's drawer pedestal from x0, 0.42 wide, under the top and against the back: three drawers. Returns x0.</summary>
+    static float Pedestal(Sheet s, float x0)
+    {
+        s.Box(x0, 0, 0, x0 + 0.42f, 0.72f, 0.66f, BODY);
+        foreach (float v in new[] { 0.24f, 0.48f }) s.Rect("+z", 0.02f, v - 0.006f, 0.4f, v + 0.006f, DARK);
+        foreach (float v in new[] { 0.12f, 0.36f, 0.6f }) s.Box(x0 + 0.17f, v - 0.015f, 0.66f, x0 + 0.25f, v + 0.015f, 0.68f, DARK);
+        return x0;
+    }
+
+    /// <summary>
+    /// The corner unit where desks meet at +x and in front: open beneath, the knee room carrying round. Its top turns the L square
+    /// and its modesty panel turns with it along the back and -x walls, holding the top; no pedestal.
+    /// </summary>
     static void DeskCorner(Sheet s)
     {
         s.Box(0, 0.72f, 0, 1, 0.75f, 0.7f, TOP); s.Box(0, 0.72f, 0.7f, 0.7f, 0.75f, 1.0f, TOP);
-        s.Box(0, 0, 0, 0.06f, 0.72f, 0.06f, FRAME);
-        s.Box(0.06f, 0.15f, 0.02f, 1, 0.72f, 0.04f, FRAME); s.Box(0.02f, 0.15f, 0.06f, 0.04f, 0.72f, 1.0f, FRAME);
+        s.Box(0, 0.1f, 0, 1, 0.72f, 0.02f, FRAME); s.Box(0, 0.1f, 0.02f, 0.02f, 0.72f, 1.0f, FRAME);
     }
 
     /// <summary>A console: a cabinet with a sloped panel at 1.0 and a row of keys; no text.</summary>

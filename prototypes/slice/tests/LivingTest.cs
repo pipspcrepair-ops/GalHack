@@ -171,8 +171,11 @@ public partial class LivingTest : Node
                     if (look.Parts.Concat(look.Detail).Any(p => p.Finish?.Symbol is not (null or DeviceSymbol.None) || p.Finish?.Pattern == DetailPattern.Symbol)) texts.Add(name);
                     if (look.Parts.Count + look.Detail.Count > 64) heavy.Add($"{name} {look.Parts.Count + look.Detail.Count}");
                     if (!Grounded(t, look)) floating.Add(name);
-                    // A piece set on the floor stands on it: some solid part reaches the bottom of its box (a locker's body, a table's legs).
-                    if (BlockType.Has(t.AttachFaces, Dir.NegY) && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
+                    // A piece set on the floor stands on it: some solid part reaches the bottom of its box (a locker's body, a table's legs),
+                    // unless its run carries it: a run's middle or its corner unit, held between the units at the run's ends (a desk's top
+                    // on its back panel between the end pedestals).
+                    bool carried = t.Living.Join is JoinKind.Run or JoinKind.Corner && form is 3 or 4 or 5;
+                    if (BlockType.Has(t.AttachFaces, Dir.NegY) && !carried && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
                 }
         Check(outside.Count == 0, $"every look of every piece ({looks}) lies inside its box: {string.Join(", ", outside.Take(6))}");
         Check(floating.Count == 0, $"every part stands on what the piece attaches to, through the parts it touches (nothing floats): {string.Join(", ", floating.Take(8))}");
@@ -299,7 +302,30 @@ public partial class LivingTest : Node
             }
             Check(Flush(new Int3(1, 1, 4), new Int3(2, 1, 4)) && Flush(new Int3(2, 1, 4), new Int3(3, 1, 4)), $"{id}: end to end, their tops meet flush");
             Check(Flush(corner, new Int3(1, 1, 4)) && Flush(corner, new Int3(0, 1, 3)), $"{id}: the corner unit's top meets both runs flush");
+            if (id.StartsWith("desk")) Knees(s, new[] { corner, new Int3(1, 1, 4), new Int3(2, 1, 4), new Int3(3, 1, 4), new Int3(0, 1, 2), new Int3(0, 1, 3) });
         }
+    }
+
+    /// <summary>
+    /// Every desk cell in a run, its corner too, leaves a sitter's knees room (owner, 13 Dec): at least 0.6 m clear along the run and
+    /// 0.6 m clear under its top, measured 0.35 m out from its back wall through the cell's middle.
+    /// </summary>
+    void Knees(Structure s, Int3[] cells)
+    {
+        var boxes = cells.SelectMany(c => Boxes(s, c)).ToList();
+        bool Free(N.Vector3 p) => !boxes.Any(b => p.X > b.Min.X - 1e-3f && p.X < b.Max.X + 1e-3f && p.Y > b.Min.Y - 1e-3f && p.Y < b.Max.Y + 1e-3f && p.Z > b.Min.Z - 1e-3f && p.Z < b.Max.Z + 1e-3f);
+        float Span(N.Vector3 p, N.Vector3 d) { float r = 0; while (r < 3 && Free(p + d * (r + 0.01f))) r += 0.01f; return r; }
+        var tight = new List<string>();
+        foreach (Int3 c in cells)
+        {
+            s.TryGetBlock(c, out _, out Block b);
+            N.Vector3 f = Orientations.ToWorld(b.Rot, s.LookOf(b).Front ?? Dir.NegZ).Normal(), x = N.Vector3.Cross(N.Vector3.UnitY, f);
+            N.Vector3 floor = c.ToVector3() - f * 0.15f - N.Vector3.UnitY * 0.5f;
+            float high = Span(floor, N.Vector3.UnitY);
+            float wide = new[] { 0.15f, 0.4f, 0.59f }.Min(h => { N.Vector3 p = floor + N.Vector3.UnitY * h; return Free(p) ? Span(p, x) + Span(p, -x) : 0; });
+            if (high < 0.6f || wide < 0.6f) tight.Add($"{c} form {Form(s, c)}: {wide:0.00} m wide, {high:0.00} m clear");
+        }
+        Check(tight.Count == 0, $"desk: every cell in the run and its corner has 0.6 m of knee room each way ({string.Join("; ", tight)})");
     }
 
     /// <summary>A bench run of four has arms only at its ends, a wall screen bank of three a frame only at its ends; a middle taken out re-forms both runs.</summary>
