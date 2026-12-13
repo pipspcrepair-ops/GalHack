@@ -24,10 +24,10 @@ namespace Slice.Tests;
 /// - Aim: landed facing a wall, the visor's cursor (<see cref="StructureBar.AimPoint"/>) lies on the wall in first person and in the
 ///   chase camera alike (one point, from the guns), and the picked cannons' shots, fired from the bar, hit it in both views.
 /// - Recoil is a real push at the gun (its round's momentum times mounted.json's recoilScale), held by the ship's own thrusters and
-///   gyros (owner, 13 Dec: "against the force of thrusters"): one volley of two cannons on the roof of a one-gyro deck pitches it up
-///   at least 2° and pushes it back, and its gyros stop the turn; spread above and below its centre they push it back with near no
-///   turn. With thrust and gyros to spare the same volley moves it little; at its margin a burst climbs its nose and drives it back.
-/// - A minigun turret's fire input driven directly (<see cref="StructureBar.Shoot"/>) pushes its deck back along its barrel and
+///   gyros (owner, 13 Dec: "against the force of thrusters"): one shot of a cannon on the roof of a one-gyro deck pitches it up 2 to
+///   5° and pushes it back, and its gyros stop the turn; a volley spread above and below its centre pushes it back with near no
+///   turn. With thrust and gyros to spare a volley drifts it under 1°; at its margin a burst turns it far more.
+/// - A flak turret's fire input driven directly (<see cref="StructureBar.Shoot"/>) pushes its deck back along its barrel and
 ///   pitches it.
 /// - The same turret deck on hover plates in Hover Mode, the turret aimed to the side: pushed flat along the ground away from the
 ///   shot, and never turned. Switched to Base Mode and anchored, it doesn't move at all.
@@ -78,7 +78,7 @@ public partial class RecoilTest : Node
     /// <summary>How a deck is fitted: its thrusters' tier and how many each way, its gyros, its lift over its weight, on plates or jets.</summary>
     sealed record Fit(string Thruster, int Each, int Gyros, float Lift, bool Hover = false);
 
-    static readonly Fit Spare = new("thruster-t2", 2, 2, 1.5f), Margin = new("thruster-t1", 1, 0, 1.05f), Plain = new("thruster-t1", 1, 1, 1.5f);
+    static readonly Fit Spare = new("thruster-t2", 3, 4, 1.3f), Margin = new("thruster-t1", 1, 0, 1.05f), Plain = new("thruster-t1", 1, 1, 1.5f);
 
     float Gravity => _game.Zone.Physics.Zone.Strength;
 
@@ -142,8 +142,8 @@ public partial class RecoilTest : Node
         d.Put("gun-cannon", P(1, -3, -4));
     }
 
-    /// <summary>A minigun turret on the deck's roof.</summary>
-    static void Turret(Designer d) => d.Put("turret-minigun", TurretAt);
+    /// <summary>A flak turret on the deck's roof.</summary>
+    static void Turret(Designer d) => d.Put("turret-flak", TurretAt);
 
     IEnumerable<int> Scenario()
     {
@@ -153,6 +153,11 @@ public partial class RecoilTest : Node
         var play = new Playthrough(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
         GD.Print($"-- {_game.World} --");
+        if (_shots != null)
+        {
+            _game.ClockScale = 0; // pictures in daylight
+            foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        }
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         Vector3 site = play.FlatSpot(_game.Start, 40f, span: 34f);
@@ -163,22 +168,24 @@ public partial class RecoilTest : Node
         foreach (int x in Aim(site, heading)) yield return x;
         Vector3 sky = site + Vector3.Up * 40f;
 
-        // ---- Fixed cannons on the roof, and spread round the centre: one volley each ----------------------
+        // ---- Fixed cannons on the roof: one shot, then a volley spread round the centre ---------------------
         // (A flown vessel never levels itself, FlightModel.Turn: its gyros stop the turn and it keeps its new attitude.)
         Kick roof = default, spread = default, spare = default, margin = default;
-        foreach (int x in Flown(Deck("Roof guns", Plain, Roof), sky, Volley, k => roof = k, "roof-cannons-pitched.png")) yield return x;
+        foreach (int x in OneShot(Deck("Roof guns", Plain, Roof), sky, k => roof = k, "roof-cannons-pitched.png")) yield return x;
+        Check(roof.Shots == 1 && roof.Peak >= 2f && roof.Peak <= 5f && roof.Spin < 0.5f && roof.Back > 0.05f,
+            $"one shot of a cannon on its roof pitches the one-gyro deck up {roof.Peak:F1}°, its gyros stop the turn ({roof.Spin:F2}°/s left) and it is pushed {roof.Back:F2} m back ({roof})");
         foreach (int x in Flown(Deck("Spread guns", Plain, Spread), sky, Volley, k => spread = k)) yield return x;
-        Check(roof.Shots == 2 && roof.Peak >= 2f && roof.Spin < 0.5f && roof.Back > 0.1f,
-            $"one volley of the cannons on its roof pitches the one-gyro deck up {roof.Peak:F1}°, its gyros stop the turn ({roof.Spin:F2}°/s left) and it is pushed {roof.Back:F2} m back ({roof})");
-        Check(spread.Shots == roof.Shots && MathF.Abs(spread.Peak) < 0.2f * roof.Peak && spread.Back > 0.1f,
-            $"the same volley spread round its centre: pushed {spread.Back:F2} m back, near no turn ({spread.Peak:F2}°, the roof's {roof.Peak:F1}°) ({spread})");
+        Check(spread.Shots == 2 && MathF.Abs(spread.Peak) < 0.2f * roof.Peak && spread.Back > 0.05f,
+            $"a volley of the same cannons spread round its centre: pushed {spread.Back:F2} m back, near no turn ({spread.Peak:F2}°) ({spread})");
 
         // ---- The same roof cannons, thrust and gyros to spare or at the margin -------------------------------
         foreach (int x in Flown(Deck("Spare deck", Spare, Roof), sky, Volley, k => spare = k)) yield return x;
-        Check(spare.Peak < 0.5f * roof.Peak && spare.Back < roof.Back && spare.Spin < 0.5f,
-            $"with thrust and gyros to spare the volley moves it only {spare.Peak:F2}° and {spare.Back:F2} m ({spare})");
+        // (Over 100 t its gyros hold at most 30°/s, handling.json's mass bands, however many it carries: about 1° is the least
+        // this deck can drift.)
+        Check(spare.Shots == 2 && MathF.Abs(spare.Peak) < 1.1f && spare.Spin < 0.5f,
+            $"with thrust and gyros to spare a volley drifts it only {spare.Peak:F2}° and {spare.Back:F2} m ({spare})");
         foreach (int x in Flown(Deck("Margin deck", Margin, Roof), sky, Burst, k => margin = k)) yield return x;
-        Check(MathF.Abs(margin.Peak) > roof.Peak && margin.Moved > spare.Moved,
+        Check(MathF.Abs(margin.Peak) > 3f * roof.Peak && margin.Moved > spare.Moved,
             $"at its margin a burst turns it {margin.Peak:F1}° and drives it {margin.Moved:F2} m ({margin})");
 
         // ---- A turret's fire input, driven directly ------------------------------------------------------
@@ -187,7 +194,7 @@ public partial class RecoilTest : Node
         Int3 turret = TurretAnchor(v);
         Check(v.Structure.Aim(turret, 0f, 0f), "the turret aims forward, level");
         Kick driven = default;
-        foreach (int x in Measure(v, Turret(v, turret, 10), k => driven = k)) yield return x;
+        foreach (int x in Measure(v, Turret(v, turret, 2), k => driven = k)) yield return x;
         Check(driven.Shots > 0 && driven.Back > 0.1f && driven.Pitch > 0.1f,
             $"its turret's fire input driven: {driven.Shots} shots push it {driven.Back:F2} m back along the barrel and pitch it up {driven.Pitch:F2}° ({driven})");
         Leave(v);
@@ -327,6 +334,24 @@ public partial class RecoilTest : Node
         Leave(v);
     }
 
+    /// <summary>A deck flown in the sky, one of its roof cannons fired once, straight into the one shot path.</summary>
+    IEnumerable<int> OneShot(Structure s, Vector3 at, Action<Kick> result, string shot)
+    {
+        Vessel v = Spawn(s, at);
+        foreach (int x in Seat(v)) yield return x;
+        Int3 gun = v.Structure.Blocks().First(b => v.Structure.TypeOf(b.block).Id == "gun-cannon").pos;
+        IEnumerable<int> Once()
+        {
+            for (int t = 0; t < 20; t++)
+            {
+                v.Bar.Shoot(gun, _game.Local, _game.Arms, 1f / 60f, t == 0, t == 0);
+                yield return 0;
+            }
+        }
+        foreach (int x in Measure(v, Once(), result, shot, 12)) yield return x;
+        Leave(v);
+    }
+
     /// <summary>A turret's fire input held so many shots' worth, straight into the one shot path.</summary>
     IEnumerable<int> Turret(Vessel v, Int3 at, int shots)
     {
@@ -339,7 +364,7 @@ public partial class RecoilTest : Node
         }
     }
 
-    static Int3 TurretAnchor(Vessel v) => v.Structure.Blocks().First(b => v.Structure.TypeOf(b.block).Id == "turret-minigun").pos;
+    static Int3 TurretAnchor(Vessel v) => v.Structure.Blocks().First(b => v.Structure.TypeOf(b.block).Id == "turret-flak").pos;
 
     /// <summary>
     /// Runs a burst, lets it settle a second and a half, and says how the vessel moved: along the line back from its first shot, its
@@ -413,7 +438,7 @@ public partial class RecoilTest : Node
         Transform3D eye = Frame(v, "hover-before.png", astern: true);
         foreach (int x in _drive.Wait(2)) yield return x;
         Kick hover = default;
-        foreach (int x in Measure(v, Turret(v, turret, 10), k => hover = k)) yield return x;
+        foreach (int x in Measure(v, Turret(v, turret, 2), k => hover = k)) yield return x;
         if (_shots != null)
         {
             Frame(v, "hover-after.png", from: eye);
@@ -430,9 +455,9 @@ public partial class RecoilTest : Node
         Check(v.IsBase, "switched to Base Mode, it comes to rest and anchors");
         Kick fixedKick = default;
         _game.Hands.ResetPeaks();
-        foreach (int x in Measure(v, Turret(v, turret, 10), k => fixedKick = k)) yield return x;
-        WeaponDef minigun = _game.Zone.Data.Mounts.Get("turret-minigun");
-        float shake = _game.Hands.PeakShake, rule = Slice.Player.Hands.KickShake(minigun.Recoil, v.Body.Mass);
+        foreach (int x in Measure(v, Turret(v, turret, 2), k => fixedKick = k)) yield return x;
+        WeaponDef flak = _game.Zone.Data.Mounts.Get("turret-flak");
+        float shake = _game.Hands.PeakShake, rule = Slice.Player.Hands.KickShake(flak.Recoil, v.Body.Mass);
         Check(shake > 0f && MathF.Abs(shake - rule) < 1e-3f, $"its crew still feel its shots: a shake of {shake:F2}, its kick over its {v.Body.Mass / 1000f:F1} t ({rule:F2})");
         Check(fixedKick.Shots > 0 && fixedKick.Moved < 1e-4f && fixedKick.Turn < 1e-3f, $"as a base its turret's {fixedKick.Shots} shots move it not at all ({fixedKick.Moved:F6} m, {fixedKick.Turn:F5}°)");
         Leave(v);
@@ -476,7 +501,7 @@ public partial class RecoilTest : Node
     {
         Vector3 c = v.Body.CenterOfMassPosition.ToGodot();
         Vector3 right = MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot(), ahead = MathX.Rotate(v.Body.Rotation, -N.Vector3.UnitZ).ToGodot();
-        Vector3 eye = astern ? c - ahead * 26f + right * 4f + Vector3.Up * 9f : c + right * 22f + ahead * 2f + Vector3.Up * 1f;
+        Vector3 eye = astern ? c - ahead * 26f + right * 4f + Vector3.Up * 9f : c + right * 13f + ahead * 1f + Vector3.Up * 2f;
         Transform3D at = from ?? new Transform3D(Basis.LookingAt(c - eye, Vector3.Up), eye);
         if (_shots == null) return at;
         _game.FixedCamera = at;

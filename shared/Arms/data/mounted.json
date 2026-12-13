@@ -17,16 +17,17 @@
 //   turret-flak       TurretMSFlakWeapon (ROF 0.6 s, 585 m, 50 rounds, reload 5 s), FlakRocketMS (450, blast 3 m 450, 625 m/s, 10.1 kg from FlakRocket)
 //   turret-rocket     TurretMSRocketWeapon (ROF 4 s, 600 m, 8 rounds, reload 8 s), FastRocketMS (5400, blast 4 m 5400, 145 m/s, 49 kg)
 //   turret-plasma     TurretMSPlasmaWeapon (ROF 8 s, 635 m, 8 rounds, reload 10 s), TurretMSPlasmaCharge (14400, blast 3 m 14400, 400 m/s, 50 kg)
-//   turret-artillery  TurretMSArtilleryWeapon (ROF 6.5 s, 575 m, 5 rounds, reload 13 s), LargeRocketMS (14625, blast 4 m 16875, 165 m/s, 840 kg)
+//   turret-artillery  TurretMSArtilleryWeapon (ROF 6.5 s, 575 m, 5 rounds, reload 13 s), LargeRocketMS (14625, blast 4 m 16875, 165 m/s; its round taken as 50 kg, in line with the
+//                     other heavy turret rounds at 10 to 50 kg: Empyrion's 840 kg dropped, owner 13 Dec, to be revisited)
 {
   "schema": "galhack.weapons",
   "version": 1,
-  // One factor on every row's recoil, so the guns keep their order (owner, 13 Dec: a heavy fixed gun fired without a break from a
-  // fighter uses about a third of its braking and gyro reserve). The Dart Fighter, 54.3 t, brakes against a push from behind at
-  // 16.6 m/s²; a cannon (8755 N·s a shot, one each 1.5 s) pushes it 5837 N / 54300 kg = 0.1075 m/s² at factor 1; a third of
-  // 16.6 is 5.53, so 5.53 / 0.1075 = 51.5, taken as 50 (5.37 m/s², 32%). Its gyros hold 4.19 rad/s²: a cannon in its gun line
-  // turns it far less than that. Gyros and thrusters are as they were.
-  "recoilScale": 50,
+  // One factor on every row's recoil, so the guns keep their order (owner, 13 Dec: "per-shot target": one shot of a fixed roof
+  // cannon pitches a one-gyro fighter-class deck about 3° and it recovers). Measured at 50: one volley of two roof cannons pitched
+  // RecoilTest's Plain deck (55.9 t, one gyro, 60°/s) 47.6°. Its gyros stop a turn at a fixed rate, so the pitch goes with the
+  // square of the kick: one cannon (half the volley) gives 47.6 / 4 = 11.9° at 50, and 3° wants 50 × √(3 / 11.9) = 25.1, taken
+  // as 25. Gyros and thrusters are as they were.
+  "recoilScale": 25,
   "weapons": [
     { "id": "mount-gatling", "code": "SV-G", "name": "Gatling gun", "item": "gun-gatling",
       "trigger": "auto", "delivery": "bolt", "class": "kin",
@@ -93,7 +94,7 @@
     { "id": "turret-artillery", "code": "CV-A", "name": "Artillery turret", "item": "turret-artillery",
       "trigger": "auto", "delivery": "bolt", "class": "exp",
       "damage": 14625, "rpm": 9.2, "magazine": 5, "reload": 13.0, "speed": 165, "life": 3.48,
-      "spread": 0.2, "spreadMoving": 0.2, "recoil": 138600, "noise": 200, "blocks": 1.0,
+      "spread": 0.2, "spreadMoving": 0.2, "recoil": 8250, "noise": 200, "blocks": 1.0,
       "ammo": { "item": "artillery-shell" }, "blast": { "radius": 4, "damage": 16875, "blocks": 1 },
       "feel": "rocket", "tracer": { "colour": "ffb04a", "width": 0.14, "length": 0.0, "body": "rocket", "light": true },
       "look": { "band": "mid", "calibre": 1.0, "barrel": 1.0, "body": 0.6, "stock": "none", "mag": "none", "sight": "none", "vents": 0, "accent": "33d0e0" } }

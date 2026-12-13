@@ -73,7 +73,7 @@ public partial class Hands : Node3D
     /// "proportionate the kick of the weapon and the mass of the structure"): degrees per m/s of kick, up to <see cref="MostShake"/>
     /// degrees. A heavy gun on a light craft shakes hard; on a heavy ship, or a base, it barely does.
     /// </summary>
-    public const float ShakePerKick = 0.2f, MostShake = 5f;
+    public const float ShakePerKick = 0.4f, MostShake = 5f;
 
     /// <summary>The shake (strength, in <see cref="ShakeRadians"/>) a gun's <paramref name="recoil"/>, N·s, gives on a structure of <paramref name="mass"/> kg.</summary>
     public static float KickShake(float recoil, float mass) =>
