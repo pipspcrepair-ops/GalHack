@@ -54,6 +54,9 @@ public sealed partial class Town : IKeeper
     /// <summary>The Sleepers' record, which holds this place's standing with them.</summary>
     readonly FactionRecord _faction;
 
+    /// <summary>Its world's key, which its people's and animals' IDs are made under (default for a bare test's town).</summary>
+    Slice.Game.WorldKey _world;
+
     Town(PlaceMemory m, Townsfolk data, FactionRecord sleepers, ulong seed)
     {
         Memory = m;
@@ -64,6 +67,8 @@ public sealed partial class Town : IKeeper
 
     public sealed partial class Person : IHost
     {
+        /// <summary>Their ID: from their town's place and their slot among its people (<see cref="Slice.Game.Roll.Person"/>); 0 for a test's walker.</summary>
+        public ulong Id;
         /// <summary>Seized by a Husk and turned: one of them now, out in the wild sim; this one is gone.</summary>
         public bool Gone;
         /// <summary>A silent carrier: the worms are in them, and nothing shows until they are alone with someone (<see cref="Carriers"/>).</summary>
@@ -192,13 +197,14 @@ public sealed partial class Town : IKeeper
 
     /// <summary>
     /// A place's town (worker-safe), or null where nobody lives: walking routes worked out once round the room dressing. Its rolls come
-    /// from <paramref name="seed"/> (in play, the world's <see cref="Slice.Game.Seeds.Seed"/> for the place).
+    /// from <paramref name="seed"/> (in play, the world's <see cref="Slice.Game.Seeds.Seed"/> for the place); its people's and
+    /// animals' IDs from <paramref name="world"/>'s.
     /// </summary>
-    public static Town For(PlaceMemory m, FactionRecord sleepers, ulong seed, PlanetSurface.World.PlanetWorld planet = null)
+    public static Town For(PlaceMemory m, FactionRecord sleepers, ulong seed, PlanetSurface.World.PlanetWorld planet = null, Slice.Game.WorldKey world = default)
     {
         Townsfolk data = m.Inst.Townsfolk;
         if (data == null || data.People.Count == 0 || data.Spots.Count < 2) return null;
-        var town = new Town(m, data, sleepers ?? throw new ArgumentNullException(nameof(sleepers)), seed);
+        var town = new Town(m, data, sleepers ?? throw new ArgumentNullException(nameof(sleepers)), seed) { _world = world };
         town._tech = m.Inst.Layout.Variant?.Tech is { Length: > 0 } t ? t : m.Inst.Family.Tags.Contains("settlement") ? "low" : "mid";
         town._nav = Place.FootNavOf(m, planet);
         town._parts = PlaceParts.Of(m);
@@ -386,9 +392,10 @@ public sealed partial class Town : IKeeper
     void Populate()
     {
         if (People.Count > 0) return;
-        foreach (CitizenSpawn s in Data.People)
+        for (int i = 0; i < Data.People.Count; i++)
         {
-            var p = new Person { Town = this, Spawn = s, Pos = At(s.Spot), Spot = s.Spot, Yaw = _rng.Float() * MathF.Tau };
+            CitizenSpawn s = Data.People[i];
+            var p = new Person { Id = Slice.Game.Seeds.Seed(_world, Memory.Site.Id, Slice.Game.Roll.Person, i), Town = this, Spawn = s, Pos = At(s.Spot), Spot = s.Spot, Yaw = _rng.Float() * MathF.Tau };
             p.ProgressAt = p.Pos;
             p.Home = _homes.Length > 0 ? _homes.OrderBy(h => Spots[h].Cell.Manhattan(s.Cell)).First() : s.Spot;
             p.Speed = s.Gait switch { "hurry" => 3.0f, "amble" => 1.1f, "patrol" => 1.3f, _ => 1.3f };
@@ -517,11 +524,17 @@ public sealed partial class Town : IKeeper
             {
                 if (c.Dead || c.Removed) continue;
                 Vector3 at = c.Position + was.Origin - now.Origin;
-                _animals.Add((sim.SpawnDomestic(c.Species, at, now.PatchLocal(pen), c.PenRadius, c.Owner), kind, pen));
+                _animals.Add((sim.SpawnDomestic(c.Species, at, now.PatchLocal(pen), c.PenRadius, c.Owner, c.Born), kind, pen)); // the same one, by its ID
             }
             return;
         }
-        WorldLife life = patch.Life;
+        // Each one's ID from the town's place and its slot among its animals.
+        sim.Generate(k => Slice.Game.Seeds.Seed(_world, Memory.Site.Id, Slice.Game.Roll.Kept, k), () => Kennel(sim, patch.Life, now));
+    }
+
+    /// <summary>The town's animals put down in their pens, in the patch it stands in, the first time.</summary>
+    int Kennel(WildSim sim, WorldLife life, LifePatch now)
+    {
         int n = 0;
         foreach (var (kindName, cell) in Data.Animals)
         {
@@ -541,6 +554,7 @@ public sealed partial class Town : IKeeper
                 _animals.Add((sim.SpawnDomestic(s, now.PatchLocal(at), now.PatchLocal(pen), kind == DomesticKind.Stock ? 5f : 3f, owner), kind, pen));
             }
         }
+        return _animals.Count;
     }
 
     /// <summary>The patches were laid out again: the town moves into the patch at its middle now, if that is another.</summary>

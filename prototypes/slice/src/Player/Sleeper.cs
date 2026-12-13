@@ -21,8 +21,11 @@ public sealed class Sleeper : IDamageSink
 {
     public Survivor Body { get; private set; }
 
-    /// <summary>Who they are in the game, from 0 in the order they woke (<see cref="Slice.Game.Game.AddSleeper"/>): kept as others come and go.</summary>
-    public int Id { get; init; }
+    /// <summary>
+    /// Their ID (ARCHITECTURE.md 4), made in play in the world they woke on (<see cref="Slice.Game.Game.AddSleeper"/>): their ledger
+    /// record's, and what a shot they fire names them by. Kept as others come and go, and across deaths and worlds.
+    /// </summary>
+    public ulong Id { get; init; }
 
     /// <summary>The stream their rounds spread by, theirs alone (seeded from the world they woke on and who they are).</summary>
     public Rng Spread { get; init; }

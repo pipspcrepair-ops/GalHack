@@ -32,12 +32,19 @@ public partial class WorldManager
     /// </summary>
     public ulong Made(SurfaceZone zone) => Made(WorldKeyOf(zone));
 
+    /// <summary>A world's maker of IDs for its wildlife sims (<see cref="Wildlife.WildSim.Made"/>), its key taken now, on the main thread.</summary>
+    public Func<ulong> MadeIn(SurfaceZone zone)
+    {
+        Slice.Game.WorldKey world = WorldKeyOf(zone);
+        return () => Made(world);
+    }
+
     /// <inheritdoc cref="Made(SurfaceZone)"/>
     public ulong Made(Slice.Game.WorldKey world)
     {
-        long n = _made.GetValueOrDefault(world) + 1;
-        _made[world] = n;
-        return Slice.Game.Seeds.Seed(world, 0, Slice.Game.Roll.Made, n);
+        long n;
+        lock (_made) _made[world] = n = _made.GetValueOrDefault(world) + 1; // (a creature born in a sim stepped or filled off the main thread asks too)
+        return GalHack.Hash.Made(Slice.Game.Seeds.Base(world), n);
     }
 
     /// <summary>
@@ -62,11 +69,13 @@ public partial class WorldManager
     /// <summary>Everything that holds items or blocks, in every zone, with where it is (the ledger's view).</summary>
     public IEnumerable<Holder> Holders()
     {
-        Game.Game g = Game;
-        Survivor s = g.Local.Body;
-        Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
-        Slice.Game.WorldKey sleeperZone = aboard != null ? CabinKeyOf(aboard) : WorldKeyOf(s.Zone);
-        yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? Slice.Game.Seeds.Record(aboard.Id) : null, "Sleeper", g.Local.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers);
+        foreach (Slice.Player.Sleeper sleeper in Game.Sleepers) // each its own holder, by its ID
+        {
+            Survivor s = sleeper.Body;
+            Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
+            Slice.Game.WorldKey sleeperZone = aboard != null ? CabinKeyOf(aboard) : WorldKeyOf(s.Zone);
+            yield return new Holder(Slice.Game.Seeds.Record(sleeper.Id), "sleeper", sleeperZone, aboard != null ? Slice.Game.Seeds.Record(aboard.Id) : null, "Sleeper", sleeper.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers);
+        }
         foreach (SurfaceZone zone in AllZones())
         {
             if (zone == null || !zone.IsNodeReady()) continue; // not set up yet: nothing in it

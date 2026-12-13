@@ -162,6 +162,37 @@ public sealed class WildSim
     int _nextId;
 
     /// <summary>
+    /// Where a creature made in play takes its ID (<see cref="Creature.Born"/>): its world's next made one, which the game sets for
+    /// every sim of a world. A sim with no world (the bestiary's, a test's bare sim) is world 0, counting its own through the same
+    /// maker (<see cref="Hash.Made"/>).
+    /// </summary>
+    public Func<ulong> Made
+    {
+        get => _made ??= () => Hash.Made(0, System.Threading.Interlocked.Increment(ref _madeCount));
+        set => _made = value;
+    }
+    Func<ulong> _made;
+    long _madeCount;
+
+    Func<int, ulong> _generated;
+    int _slot;
+
+    /// <summary>
+    /// A generated population put down (<paramref name="spawn"/>: a place's, a ground cell's group, a town's animals): each creature
+    /// in it takes the ID of its slot, its place in the generation (<paramref name="slot"/>, from the world's seed helper), so the
+    /// same population made again has the same IDs. A group's slot is its member's, whether or not that one is put down.
+    /// </summary>
+    public T Generate<T>(Func<int, ulong> slot, Func<T> spawn)
+    {
+        (_generated, _slot) = (slot, 0);
+        try { return spawn(); }
+        finally { _generated = null; }
+    }
+
+    /// <summary>The next creature's ID: its slot's in a generation, else a made one.</summary>
+    ulong NextId() => _generated != null ? _generated(_slot++) : Made();
+
+    /// <summary>
     /// Stops every brain and attack: creatures stand where they are and only idle (breathe,
     /// look about, fliers hover). For the bestiary lineup screenshot.
     /// </summary>
@@ -427,9 +458,9 @@ public sealed class WildSim
     /// A settlement's own animal, kept to an area: stock in a pen or field, a working beast by
     /// its cart, a pet with its owner (it follows them about, or lies around near home).
     /// </summary>
-    public Creature SpawnDomestic(Species species, Vector3 at, Vector3 penCenter, float penRadius, ITarget owner = null)
+    public Creature SpawnDomestic(Species species, Vector3 at, Vector3 penCenter, float penRadius, ITarget owner = null, ulong id = 0)
     {
-        Creature c = Spawn(species, at);
+        Creature c = Spawn(species, at, null, null, false, null, id);
         c.PenCenter = penCenter;
         c.PenRadius = penRadius;
         c.Owner = owner;
@@ -461,11 +492,14 @@ public sealed class WildSim
     /// A creature of a species here. <paramref name="asIs"/>: exactly this body, as when one is
     /// carried from another sim (no fresh pick among a kind's bodies or sexes: it stays who it was).
     /// <paramref name="rig"/>: its body made ahead (<see cref="Rig.Create"/> for this species), or null to make it now.
+    /// <paramref name="id"/>: its ID (<see cref="Creature.Born"/>) when it has one already (carried, or a group's slot), else 0 for the next.
     /// </summary>
-    public Creature Spawn(Species species, Vector3 position, Herd herd, Pack pack, bool asIs, Rig rig = null)
+    public Creature Spawn(Species species, Vector3 position, Herd herd, Pack pack, bool asIs, Rig rig = null, ulong id = 0)
     {
+        if (id == 0) id = NextId();
         var c = new Creature
         {
+            Born = id,
             Id = _nextId++,
             Species = species,
             Herd = herd,
@@ -474,7 +508,6 @@ public sealed class WildSim
             Home = position,
             Yaw = 0f,
         };
-        c.Born = Hash.Of(species.Seed, (ulong)c.Id);
         c.Rng = new Rng(c.Born);
         // A kind drawn from several bodies (a world's Husks) is one of them each time.
         if (!asIs && species.Hosts is { Count: > 0 } hosts)
@@ -491,7 +524,7 @@ public sealed class WildSim
             c.Health = species.Stats.MaxHealth;
         }
         c.Yaw = c.Rng.Range(-MathF.PI, MathF.PI);
-        c.Nerve = species.Mechanical ? 1f : Rng.For(species.Seed, "nerve", c.Id).Float(); // its own stream: nothing else it rolls changes
+        c.Nerve = species.Mechanical ? 1f : Rng.For(species.Seed, "nerve", (long)c.Born).Float(); // its own stream: nothing else it rolls changes
         c.Position = c.GoodAt = c.Behind = c.ProgressAt = new Vector3(position.X, Terrain.Height(position.X, position.Z), position.Z);
         if (WaterAt?.Invoke(position.X, position.Z) is float top && top > c.Position.Y) c.ShorewardReach = Shore.Reach * 0.5f; // (put down in water: awake till it is out, its first look for a bank at the usual reach)
         c.SwarmAlive = species.Body.Members;
@@ -529,12 +562,16 @@ public sealed class WildSim
     public List<Creature> SpawnGroup(Species species, Vector3 center, int count, Func<Vector3, bool> allow = null)
     {
         var list = new List<Creature>();
+        if (count <= 0) return list;
+        // Each member's ID first (its slot's, put down or not): the group's own rolls come from its first, so the same group made again rolls the same.
+        var ids = new ulong[count];
+        for (int i = 0; i < count; i++) ids[i] = NextId();
         Herd herd = null;
         if (species.Behaviour is Behaviour.Herd or Behaviour.Folk)
         {
             herd = new Herd { Home = center, Goal = center, Center = center, Spread = HerdSpread(species, count) };
             // People go about as a band: its stance rolled now, from who they are and their world.
-            if (species.Behaviour == Behaviour.Folk) herd.Party = Party.Roll(species, Hash.Of(species.Seed, (ulong)_nextId));
+            if (species.Behaviour == Behaviour.Folk) herd.Party = Party.Roll(species, Hash.Of(species.Seed, ids[0]));
             Herds.Add(herd);
         }
         Pack pack = null;
@@ -543,7 +580,7 @@ public sealed class WildSim
             pack = new Pack { Home = center, Center = center };
             Packs.Add(pack);
         }
-        var rng = Rng.For(species.Seed, "spawn", _nextId);
+        var rng = Rng.For(species.Seed, "spawn", (long)ids[0]);
         float spread = herd?.Spread ?? (pack != null ? Data.Fauna.Pack.Spacing * MathF.Sqrt(count) : species.Body.Size * 3f);
         // A herd keeps its young in the middle, where the spiral starts: the adults stand round them.
         int young = herd != null && species.Young != null && count >= 3 ? Math.Max(1, count / 4) : 0;
@@ -558,7 +595,7 @@ public sealed class WildSim
             for (int k = 0; k < 8 && list.Exists(o => Flat(o.Position - p).Length() < o.Radius + kind.Stats.Radius + gap); k++)
                 p = FreeSpot(p + new Vector3(MathF.Cos(a + k * 0.8f), 0f, MathF.Sin(a + k * 0.8f)) * (kind.Stats.Radius * 2f + gap), rng);
             if (InBaseZone(p) || (allow != null && !allow(p)) || Interpenetration.SolidSurface(this, p, species) || list.Exists(o => Flat(o.Position - p).Length() < o.Radius + kind.Stats.Radius)) continue;
-            list.Add(Spawn(kind, p, herd, pack));
+            list.Add(Spawn(kind, p, herd, pack, false, null, ids[i]));
         }
         if (ActivityCycles && list.Count > 0) Rests.Assign(this, list);
         if (herd?.Party != null && list.Count > 0) Kennel(herd, center, rng, allow);
@@ -1145,7 +1182,7 @@ public sealed class WildSim
         if (c.PreyLookAt <= 0f)
         {
             // Hungry or not from the start, by its own stream (nothing else it rolls changes).
-            c.Hunger = Rng.For(c.Species.Seed, "hunger", c.Id).Float();
+            c.Hunger = Rng.For(c.Species.Seed, "hunger", (long)c.Born).Float();
             c.PreyLookAt = Time + 0.1f + c.Id % 9 * 0.35f;
         }
         if (c.Hunger < PreyHunger) { c.Prey = null; return; }

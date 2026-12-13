@@ -312,7 +312,7 @@ public partial class Spaceflight : Node
     void Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity)
     {
         Handover.Move(from, to, s, carrier, at, rotation, velocity);
-        Worlds.Ledger.Moved(carrier != null ? Seeds.Record(carrier.Id) : ZoneLedger.Sleeper, Worlds.WorldKeyOf(to));
+        Worlds.Ledger.Moved(Crosser(carrier), Worlds.WorldKeyOf(to));
         Game.EnterZone(to);
     }
 
@@ -409,7 +409,7 @@ public partial class Spaceflight : Node
     internal void WakeIn(SurfaceZone from, SurfaceZone to, Action wake) => Enter(from, to, () =>
     {
         wake();
-        Worlds.Ledger.Moved(ZoneLedger.Sleeper, Worlds.WorldKeyOf(to));
+        Worlds.Ledger.Moved(Crosser(null), Worlds.WorldKeyOf(to));
         Game.EnterZone(to);
     });
 
@@ -450,11 +450,13 @@ public partial class Spaceflight : Node
 
     // ---- The record, and the crossing's report -------------------------------------------------
 
+    /// <summary>The record that crosses: the structure carrying the local sleeper, or the sleeper's own (one crossing at a time until T3.3a).</summary>
+    string Crosser(Vessel carrier) => Seeds.Record(carrier?.Id ?? Game.Local.Id);
+
     /// <summary>Everything's record and the crosser's new zone start for the disk; the crossing happens once they've landed.</summary>
     void BeginCrossing(Vessel carrier, SurfaceZone to)
     {
-        string id = carrier != null ? Seeds.Record(carrier.Id) : ZoneLedger.Sleeper;
-        if (Worlds.Ledger.Begin(Worlds.Holders(), id, Worlds.WorldKeyOf(to))) _pending = new Pending(carrier, to);
+        if (Worlds.Ledger.Begin(Worlds.Holders(), Crosser(carrier), Worlds.WorldKeyOf(to))) _pending = new Pending(carrier, to);
         else Refused();
     }
 

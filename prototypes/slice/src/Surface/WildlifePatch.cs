@@ -784,8 +784,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 packs[c.Pack] = pack;
                 sim.Packs.Add(pack);
             }
-            Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null); // the same one, not another of its kind
-            next.Born = c.Born; // the same one: its drops stay its own
+            Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null, c.Born); // the same one, by its ID, not another of its kind
             next.Home = c.Home + shift;
             next.Health = c.Health;
             next.Yaw = c.Yaw;
@@ -800,7 +799,6 @@ public partial class WildlifePatch : Node3D, ILookTargets
             carried.Add(next);
             mine.Add((c, next));
             across[c] = next;
-            if (Kept(c)) _kept.Add(next);
         }
         foreach (Creature c in carried) sim.AssignRest(new List<Creature> { c });
         // A kept beast comes across with its band (or stays its place's people's).
@@ -829,7 +827,9 @@ public partial class WildlifePatch : Node3D, ILookTargets
             foreach (LifePatch o in before) held |= o.Holds(Nearest(middle, o));
             if (held) continue;
             Vector3 canon = _planet.Canonical(middle);
-            var rng = Rng.For(Fauna.Seed, "population", CellKey(canon));
+            long cell = CellKey(canon);
+            var rng = Rng.For(Fauna.Seed, "population", cell);
+            Slice.Game.WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
             foreach (Species s in Fauna.Species)
             {
                 int groups = SpawnRules.Groups((s.Plan == BodyPlan.Giant ? 1 : 2) * density * s.Scarcity, rng);
@@ -847,7 +847,10 @@ public partial class WildlifePatch : Node3D, ILookTargets
                         found = FarFrom(p.FromPatch(at), min) && Open(p, s, at, spread) && (!carriedOver || Clear(p, at, spread)) && (attempt == 5 || Keep(s, p.FromPatch(at), rng));
                     }
                     if (!found) continue;
-                    p.Sim.SpawnGroup(s, p.Sim.FreeSpot(at, rng), count, carriedOver ? q => Clear(p, q, 0f) : null);
+                    // Each one's ID from its spawn key: the cell, its kind, its group and its place in it.
+                    int group = g;
+                    p.Sim.Generate(n => Slice.Game.Seeds.Seed(world, 0, Slice.Game.Roll.Creature, cell, (long)s.Seed, group * 1024L + n),
+                        () => p.Sim.SpawnGroup(s, p.Sim.FreeSpot(at, rng), count, carriedOver ? q => Clear(p, q, 0f) : null));
                 }
             }
         }
@@ -1106,6 +1109,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     public void Rule(WildSim sim)
     {
         sim.Arms = Zone.Arms.People.Arming; // its armed bodies fight with this world's weapons, into this world
+        sim.Made = Zone.Game.Worlds.MadeIn(Zone); // a creature born in it takes this world's next made ID
         sim.Gravity = Zone.Physics.Zone.Strength;
         GalHack.Physics.PhysicsRules rules = Zone.Physics.Rules;
         sim.FallHurt = speed => Slice.Player.Survivor.FallShare(rules, speed);

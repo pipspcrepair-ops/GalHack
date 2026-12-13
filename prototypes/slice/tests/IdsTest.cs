@@ -12,6 +12,11 @@ using Slice.Orbit;
 using Slice.Places;
 using Slice.Vessels;
 using Slice.Worlds;
+using Slice.Arms;
+using Slice.Surface;
+using WeaponDef = GalHack.Arms.WeaponDef;
+using Delivery = GalHack.Arms.Delivery;
+using Wildlife;
 using static GalHack.Testing.Checks;
 using SInt3 = GalHack.Structures.Int3;
 using Structure = GalHack.Structures.Structure;
@@ -25,7 +30,10 @@ namespace Slice.Tests;
 /// standing with you are found by its ID once the place is made again (a new object at its cell; the map is keyed by ID, and root-fix
 /// task T3.2 keeps the map itself when a world is freed). Structures: one moved and built onto keeps its ID and its cabin's key; a
 /// section cut off it is a structure of its own, with a new ID. Discoveries: a deposit, a landing and a wreck on a second world of
-/// the system are discoveries of their own.
+/// the system are discoveries of their own. Creatures: a place's creatures put down twice have the same IDs, and those of a copy of
+/// its layout at another cell others; one born in play takes a made ID; one the world keeps is still kept, by its ID, once a patch
+/// move has made it again. Sleepers: two are two ledger holders, each found by its ID. Shots: a shot names its shooter by ID, and
+/// once the shooter is gone the ID answers "not here".
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/IdsTest.tscn [-Extra '--seed=N']
 /// </summary>
@@ -42,6 +50,10 @@ public partial class IdsTest : FocusScene
         Memory(game);
         foreach (int x in Structures(game)) yield return x;
         SecondWorld(game);
+        Creatures(game);
+        foreach (int x in KeptById(game)) yield return x;
+        foreach (int x in TwoSleepers(game)) yield return x;
+        Shooter(game);
         game.QueueFree();
         yield return 0;
     }
@@ -112,6 +124,114 @@ public partial class IdsTest : FocusScene
         var ids = worlds.Holders().Where(h => h.Type == "structure").Select(h => h.Id).ToList();
         Check(cut.Count == 1 && cut[0].Id != 0 && cut[0].Id != id && v.Id == id && worlds.CabinKeyOf(cut[0]) != cabin && ids.Distinct().Count() == ids.Count,
             $"a section cut off it is a structure of its own with a new ID: {cut.Count} cut off ({string.Join(", ", cut.Select(c => Seeds.Record(c.Id)))}), the rest {Seeds.Record(v.Id)}, {ids.Count} structures on record, {ids.Distinct().Count()} IDs");
+    }
+
+    /// <summary>A place's creatures put down twice, then a copy of its layout at another cell's; and one born in play.</summary>
+    void Creatures(Game.Game game)
+    {
+        WorldKey world = game.Worlds.WorldKeyOf(game.Zone);
+        PlaceFauna.Deep deep = game.Zone.Places.Fauna;
+        List<ulong> Put(PoiSite site)
+        {
+            var m = new PlaceMemory(site);
+            PlaceFauna fauna = PlaceFauna.Plan(m, deep);
+            if (fauna == null || fauna.Silent) return null;
+            fauna.Populate(m, deep, deep.Seen, world);
+            return fauna.Sim?.Creatures.Select(c => c.Born).ToList();
+        }
+        PoiSite site = null;
+        List<ulong> first = null;
+        foreach (PoiSite s in Shuffled(game).Where(s => s.Instance != null).Take(16))
+            if (Put(s) is { Count: > 0 } ids) { (site, first) = (s, ids); break; }
+        var wanted = new Wanted("place with creatures");
+        if (site == null) wanted.Lacked($"{World}");
+        else
+        {
+            List<ulong> again = Put(site);
+            var cell = new TerrainDigging.Terrain.Int3(site.Origin.X + 64 + Rolled.Next(512), site.Origin.Y, site.Origin.Z + 64 + Rolled.Next(512));
+            var copy = new PoiSite { Origin = cell, Family = site.Family, Name = site.Name, Instance = site.Instance };
+            copy.Id = WorldManager.PlaceId(world, copy);
+            List<ulong> copied = Put(copy) ?? new();
+            int shared = copied.Intersect(first).Count();
+            GD.Print($"  the {site.Family?.Id}'s {first.Count} creatures: {string.Join(", ", first.Take(3).Select(Seeds.Record))}…; again {again?.Count}; its copy's {copied.Count}, {shared} shared");
+            Check(again != null && again.SequenceEqual(first) && first.Distinct().Count() == first.Count && copied.Count > 0 && shared == 0,
+                $"a place's {first.Count} creatures put down twice have the same IDs ({(again != null && again.SequenceEqual(first) ? "the same" : "not the same")}), each its own, and the {copied.Count} of a copy of the {site.Family?.Id}'s layout at another cell others ({shared} shared)");
+        }
+        WildlifePatch patch = game.Zone.Wildlife;
+        Species kind = patch.Fauna?.Species.FirstOrDefault(s => !s.Flies && s.Domestic == DomesticKind.None && s.Figure == null);
+        if (kind == null) { new Wanted("wild kind").Lacked($"{World}"); return; }
+        Creature born = patch.Sim.Spawn(kind, patch.PatchLocal(game.Start + new Vector3(Rolled.Next(20), 0f, Rolled.Next(20))));
+        long made = 0;
+        for (long n = 1; n <= 1_000_000 && made == 0; n++) if (GalHack.Hash.Made(Seeds.Base(world), n) == born.Born) made = n;
+        patch.Sim.Remove(born);
+        Check(made > 0, $"a {kind.CommonName} born in play takes its world's made ID {Seeds.Record(born.Born)} ({(made > 0 ? $"its {made}th" : "none of its first million")})");
+    }
+
+    /// <summary>Creatures the world keeps put down round the sleeper, who then moves on till a patch move makes some of them again.</summary>
+    IEnumerable<int> KeptById(Game.Game game)
+    {
+        WildlifePatch patch = game.Zone.Wildlife;
+        List<Species> wild = patch.Fauna?.Species.Where(s => !s.Flies && s.Domestic == DomesticKind.None && s.Figure == null).ToList() ?? new();
+        if (wild.Count == 0) { new Wanted("wild kind").Lacked($"{World}"); yield break; }
+        Vector3 from = game.Survivor.WorldFeet, here = patch.PatchLocal(from);
+        float r = patch.Sim.Terrain.HalfSize * 0.45f;
+        var group = new List<Creature>();
+        for (int i = 0; i < 12; i++)
+            group.Add(patch.Sim.Spawn(wild[i % wild.Count], here + new Vector3(Mathf.Cos(i * Mathf.Tau / 12f), 0f, Mathf.Sin(i * Mathf.Tau / 12f)) * r));
+        patch.Keep(group);
+        GD.Print($"  (set-up: 12 of the world's {wild.Count} wild kinds put down {r:F0} m round the sleeper, kept by the world)");
+        HashSet<ulong> ids = group.Select(c => c.Born).ToHashSet();
+        List<Creature> Again() => patch.Patches.SelectMany(p => p.Sim.Creatures).Where(c => !c.Removed && ids.Contains(c.Born) && !group.Contains(c)).ToList();
+        int swaps = 0;
+        void Swapped() => swaps++;
+        patch.Swapped += Swapped;
+        for (int move = 1; move <= 6 && Again().Count == 0; move++)
+        {
+            Vector3 to = Play.FlatSpot(from, patch.Sim.Terrain.HalfSize * 0.75f * move, Rolled.Next(6));
+            game.Survivor.PlaceOutside((to + Vector3.Up * 0.3f).ToNumerics());
+            int swapped = swaps;
+            for (int i = 0; i < 900 && swaps == swapped; i++)
+            {
+                yield return 0;
+                patch.FinishFollowing();
+            }
+        }
+        patch.Swapped -= Swapped;
+        List<Creature> again = Again();
+        Check(again.Count > 0 && again.All(patch.Kept),
+            $"a creature the world keeps is still kept once a patch move has made it again, by its ID: {again.Count(patch.Kept)} of {again.Count} made again kept ({swaps} swaps)");
+    }
+
+    /// <summary>A second sleeper woken, with something in their pack: each sleeper their own ledger holder.</summary>
+    IEnumerable<int> TwoSleepers(Game.Game game)
+    {
+        Slice.Player.Sleeper b = null;
+        foreach (int x in Play.Drive.Harness.AddSleeper(game.Worlds.WorldKeyOf(game.Zone), game.Survivor.WorldFeet + new Vector3(4f, 0f, 3f), s => b = s)) yield return x;
+        int n = 2 + Rolled.Next(6);
+        b.Pack.Add("biomass", n);
+        b.Pack.Grid.Reconcile();
+        List<Holder> holders = game.Worlds.Holders().Where(h => h.Type == "sleeper").ToList();
+        bool Own(Slice.Player.Sleeper s) => holders.Count(h => h.Id == Seeds.Record(s.Id) && h.Items.Equals(s.Pack.Storage.Contents)) == 1;
+        Check(holders.Count == 2 && b.Id != game.Local.Id && Own(game.Local) && Own(b),
+            $"two sleepers are two ledger holders, each found by its ID with their own pack ({n} biomass in the second's): {holders.Count} sleeper holders ({string.Join(", ", holders.Select(h => h.Id))}), the first's {Own(game.Local)}, the second's {Own(b)}");
+    }
+
+    /// <summary>A creature fires a round: the round names it by ID, until it is gone.</summary>
+    void Shooter(Game.Game game)
+    {
+        WildlifePatch patch = game.Zone.Wildlife;
+        Species kind = patch.Fauna?.Species.FirstOrDefault(s => !s.Flies && s.Domestic == DomesticKind.None && s.Figure == null);
+        if (kind == null) { new Wanted("wild kind").Lacked($"{World}"); return; }
+        Creature c = patch.Sim.Spawn(kind, patch.PatchLocal(game.Survivor.WorldFeet + new Vector3(12f + Rolled.Next(10), 0f, 12f)));
+        ArmsHost arms = game.Zone.Arms;
+        WeaponDef d = arms.Table.All.First(w => w.Delivery == Delivery.Bolt && w.Item != null);
+        arms.FireFrom(d, patch.WorldOf(c) + Vector3.Up * 40f, Vector3.Up, 0f, c);
+        int slot = System.Array.FindIndex(arms.Pool.Shots, s => s.Live && s.Source == c.Born);
+        object named = slot >= 0 ? game.Zone.Whose(arms.Pool.Shots[slot].Source) : null;
+        patch.Sim.Remove(c);
+        object gone = slot >= 0 ? game.Zone.Whose(arms.Pool.Shots[slot].Source) : "no round";
+        Check(slot >= 0 && named == c && gone == null,
+            $"a {kind.CommonName}'s round names it by ID ({(slot >= 0 ? Seeds.Record(arms.Pool.Shots[slot].Source) : "no round")}: {(named == c ? "found" : "not found")}), and once it is gone the ID answers not here ({(gone == null ? "not here" : "a stale one")})");
     }
 
     /// <summary>A deposit, a landing and a wreck on the world and on another body of its system, each found once.</summary>

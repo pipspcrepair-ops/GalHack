@@ -54,7 +54,7 @@ public partial class ZoneTest : Node
 
     static List<Holder> World(WorldKey shipZone) => new()
     {
-        new Holder(ZoneLedger.Sleeper, "sleeper", Skiff, "skiff", "Sleeper", Bill.Of(("air-cell", 2), ("hull-plate", 7)), 0, Claim.Sleepers),
+        new Holder("sleeper", "sleeper", Skiff, "skiff", "Sleeper", Bill.Of(("air-cell", 2), ("hull-plate", 7)), 0, Claim.Sleepers),
         new Holder("skiff", "structure", shipZone, null, "Skiff", Bill.Of(("iron-bar", 3)), 174, Claim.Sleepers),
         new Holder("bunker", "structure", Surface, null, "Cryo Bunker", Bill.Of(("trail-ration", 4)), 400, Claim.Sleepers),
         new Holder("wreck-one", "structure", Orbit, null, "Derelict", Bill.Of(("circuit-board", 5)), 377, Claim.None),
@@ -106,7 +106,7 @@ public partial class ZoneTest : Node
             var (items, blocks) = ZoneLedger.Totals(World(Surface));
             AuditCounts counts = AuditCounts.Of(load.Table.All);
             if (counts.Items == items && counts.Blocks == blocks) totals++;
-            if (load.Table.Get(ZoneLedger.Sleeper).ZoneId == Skiff.Record) riders++;
+            if (load.Table.Get("sleeper").ZoneId == Skiff.Record) riders++;
         }
         int n = trace.Count;
         Check(oneZone == n, $"crashed at each of {n} points, the crosser is in exactly one zone on disk ({oneZone} of {n})");

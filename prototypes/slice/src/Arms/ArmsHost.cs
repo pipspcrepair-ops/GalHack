@@ -98,8 +98,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         _warmed = true;
         WeaponDef d = Table.All.First(w => w.Delivery == Delivery.Bolt && w.Item != null);
         var far = new Vector3(0f, 20000f, 0f); // (far over everything: nothing there for the round to meet, past every far plane)
-        Sweep(far.ToNumerics(), (far + Vector3.Up).ToNumerics(), null, null, 0f, out _);
-        int slot = Pool.Spawn(d, null, far.ToNumerics(), (Vector3.Up * d.Speed).ToNumerics(), 0f);
+        Sweep(far.ToNumerics(), (far + Vector3.Up).ToNumerics(), null, 0, 0f, out _);
+        int slot = Pool.Spawn(d, 0, far.ToNumerics(), (Vector3.Up * d.Speed).ToNumerics(), 0f);
         if (slot >= 0) Pool.Shots[slot].Life = 0.1f;
         Flashes.Warm(d.Feel, far);
         Sounds.Warm(d, far);
@@ -140,7 +140,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public Vector3 AimPoint(Sleeper by, float range = 300f)
     {
         Vector3 eye = by.Body.WorldEye(), look = by.Body.WorldLook();
-        return Sweep(eye.ToNumerics(), (eye + look * range).ToNumerics(), by, by, 0f, out ShotHit h) ? h.Point.ToGodot() : eye + look * range;
+        return Sweep(eye.ToNumerics(), (eye + look * range).ToNumerics(), by, by.Id, 0f, out ShotHit h) ? h.Point.ToGodot() : eye + look * range;
     }
 
     /// <summary>A sleeper fires so many shots of a row (at a charge stage) from their muzzle, toward their crosshair: the shots are theirs.</summary>
@@ -174,7 +174,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             {
                 Vector3 v = Jitter(dir, spread + wide, by.Spread) * speed;
                 if (d.Delivery == Delivery.Placed) v += sv.WorldUp() * 2.5f; // an underarm throw arcs up
-                Pool.Spawn(d, by, muzzle.ToNumerics(), v.ToNumerics(), damage, pierce);
+                Pool.Spawn(d, by.Id, muzzle.ToNumerics(), v.ToNumerics(), damage, pierce);
             }
         if (d.Backblast != null) Backblast(d, muzzle, dir, by);
         Color tint = GunModel.ColourOf(d.Tracer.Colour);
@@ -219,7 +219,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int p = 0; p < count; p++)
         {
             Vector3 v = Jitter(dir, spread + wide, rounds) * d.Speed;
-            int slot = Pool.Spawn(d, shooter, muzzle.ToNumerics(), v.ToNumerics(), d.Damage);
+            int slot = Pool.Spawn(d, SurfaceZone.IdOf(shooter), muzzle.ToNumerics(), v.ToNumerics(), d.Damage);
             if (slot < 0) continue;
             Pool.Shots[slot].LastHit = shooter;
             Pool.Shots[slot].Meant = meant;
@@ -248,7 +248,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int p = 0; p < count; p++)
         {
             Vector3 v = Jitter(dir, d.Spread + (count > 1 ? d.Pellets.Spread : 0f), rounds) * d.Speed + carry;
-            int slot = Pool.Spawn(d, pilot, muzzle.ToNumerics(), v.ToNumerics(), d.Damage);
+            int slot = Pool.Spawn(d, SurfaceZone.IdOf(pilot), muzzle.ToNumerics(), v.ToNumerics(), d.Damage);
             if (slot >= 0) Pool.Shots[slot].LastHit = from;
         }
         MountedFired++;
@@ -268,8 +268,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float reach = MathF.Max(0.5f, d.Reach);
         // Every swing whooshes, heavier and lower for a longer reach; one that lands thuds (Strike).
         Sounds.Play(CombatSound.Whoosh, from + dir * reach * 0.5f, (1.25f - 0.15f * reach) * (0.92f + 0.16f * _rng.Float()), -2f);
-        if (!Sweep(from.ToNumerics(), (from + dir * reach).ToNumerics(), attacker, attacker, 1f, out ShotHit hit)) return;
-        var blow = new Shot { Live = true, Def = d, Source = attacker, Pos = from.ToNumerics(), Vel = (dir * 6f).ToNumerics(), Damage = d.Damage, State = ShotState.Flying };
+        ulong by = SurfaceZone.IdOf(attacker);
+        if (!Sweep(from.ToNumerics(), (from + dir * reach).ToNumerics(), attacker, by, 1f, out ShotHit hit)) return;
+        var blow = new Shot { Live = true, Def = d, Source = by, Pos = from.ToNumerics(), Vel = (dir * 6f).ToNumerics(), Damage = d.Damage, State = ShotState.Flying };
         Strike(ref blow, hit, d.Damage);
         Zone.Wildlife.Noise(from, d.Noise, dir, attacker);
     }
@@ -294,6 +295,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     void ConeTick(WeaponDef d, Vector3 origin, Vector3 dir, object source, Rng spread)
     {
         ConePart cone = d.Cone;
+        ulong by = SurfaceZone.IdOf(source);
         float cos = MathF.Cos(Mathf.DegToRad(cone.Angle));
         N.Vector3 o = origin.ToNumerics(), nd = dir.ToNumerics();
         WildlifePatch w = Zone.Wildlife;
@@ -312,7 +314,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 Harm(c, d.Damage, centre, dir, source, kill: d.Kill);
                 if (d.Dot != null)
                 {
-                    Effects.Add(c, d.Dot.PerSecond, d.Dot.Seconds, d.Class, d.Tags, source);
+                    Effects.Add(c, d.Dot.PerSecond, d.Dot.Seconds, d.Class, d.Tags, by);
                     if (d.Dot.Flee > 0f) sim.Scare(c, origin - so, d.Dot.Flee);
                 }
             }
@@ -341,13 +343,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             Sleeper s = Game.Sleepers[si];
             if (s == source || s.Suit.Dead || s.Body.Zone != Zone) continue;
             Vector3 chest = s.Body.WorldFeet + s.Body.WorldUp() * 1.1f;
-            if (ShotPool.InCone(o, nd, cos, cone.Range, chest.ToNumerics()) && !SolidBetween(origin, chest)) HurtSleeper(s, new HitInfo(d.Damage, d.Class, d.Tags, source), origin);
+            if (ShotPool.InCone(o, nd, cos, cone.Range, chest.ToNumerics()) && !SolidBetween(origin, chest)) HurtSleeper(s, new HitInfo(d.Damage, d.Class, d.Tags, by), origin);
         }
         // The look: short licks of flame thrown along the wedge.
         for (int k = 0; k < 4; k++)
         {
             Vector3 v = Jitter(dir, cone.Angle * 0.7f, spread) * d.Speed * (0.8f + 0.4f * spread.Float());
-            int slot = Pool.Spawn(d, source, o, v.ToNumerics(), 0f);
+            int slot = Pool.Spawn(d, by, o, v.ToNumerics(), 0f);
             if (slot >= 0)
             {
                 Pool.Shots[slot].Visual = true;
@@ -384,7 +386,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// the voxel ground where nothing is loaded, creatures' and people's hit spheres, and every sleeper (their own shot once it
     /// has left the muzzle).
     /// </summary>
-    public bool Sweep(N.Vector3 from, N.Vector3 to, object ignore, object source, float age, out ShotHit hit)
+    public bool Sweep(N.Vector3 from, N.Vector3 to, object ignore, ulong source, float age, out ShotHit hit)
     {
         hit = default;
         Vector3 a = from.ToGodot(), b = to.ToGodot();
@@ -445,11 +447,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// The solid part of a sweep: what stops a shot (<see cref="Mask.ShotStop"/>), by the zone's look (the creatures' and
     /// people's blockers passed: a shot meets their own hit spheres), then the voxel ground where colliders aren't loaded.
     /// </summary>
-    bool SolidHit(Vector3 a, Vector3 dir, float len, object source, ref ShotHit hit, int ghosts = 0, Vessel skip = null)
+    bool SolidHit(Vector3 a, Vector3 dir, float len, ulong source, ref ShotHit hit, int ghosts = 0, Vessel skip = null)
     {
         // A structure's own gun's shot passes its structure, so it meets the world rather than the cabin it was fired from.
         // Aboard, the cabin answers for the structure the sleeper firing is in (the look's rule).
-        Vessel aboard = source is Sleeper by && skip == null ? by.Body.Aboard : null;
+        Vessel aboard = skip == null && Zone.Whose(source) is Sleeper by ? by.Body.Aboard : null;
         if (Zone.Look(a, dir, len, Mask.ShotStop, out LookHit look, aboard))
         {
             Vector3 point = look.Point, normal = look.Normal;
@@ -504,7 +506,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Vector3 seg = b - a;
         float len = seg.Length();
         ShotHit h = default;
-        if (len < 0.05f || !SolidHit(a, seg / len, len - 0.3f, null, ref h)) return "clear";
+        if (len < 0.05f || !SolidHit(a, seg / len, len - 0.3f, 0, ref h)) return "clear";
         string what = Zone.Query.Ray(a, b, Mask.ShotStop, out QueryHit q) && q.Collider is Node n ? $"{n.Name} ({n.GetClass()}, layer {(n as CollisionObject3D)?.CollisionLayer})" : "voxel ground";
         return $"{h.Kind} at {h.Distance:F2} of {len:F2} m: {what}";
     }
@@ -516,7 +518,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float len = seg.Length();
         if (len < 0.05f) return false;
         ShotHit h = default;
-        return SolidHit(a, seg / len, len - 0.3f, null, ref h);
+        return SolidHit(a, seg / len, len - 0.3f, 0, ref h);
     }
 
     /// <summary>How far along a line (zone frame, unit direction) it leaves a creature's body: the furthest exit from its hit spheres.</summary>
@@ -540,7 +542,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// A shot's line against every sleeper's body in this world (a capsule from the knees to the eye), the nearest met: never
     /// <paramref name="ignore"/>, nor the sleeper who fired it while it is still leaving their muzzle (its first 0.12 s).
     /// </summary>
-    bool SleeperAlong(Vector3 a, Vector3 dir, float reach, object ignore, object source, float age, out Sleeper met, out float distance)
+    bool SleeperAlong(Vector3 a, Vector3 dir, float reach, object ignore, ulong source, float age, out Sleeper met, out float distance)
     {
         met = null;
         distance = reach;
@@ -548,7 +550,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             Sleeper s = Game.Sleepers[si];
             Survivor b = s.Body;
-            if (s == ignore || s == source && age <= 0.12f || s.Suit.Dead || b.Seated != null || b.Zone != Zone) continue;
+            if (s == ignore || s.Id == source && age <= 0.12f || s.Suit.Dead || b.Seated != null || b.Zone != Zone) continue;
             Vector3 p = b.WorldFeet + b.WorldUp() * 0.3f, q = b.WorldEye();
             if (!SegmentNear(a, a + dir * reach, p, q, out float t, out float dist) || dist > 0.36f || t * reach >= distance) continue;
             distance = t * reach;
@@ -579,7 +581,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
 
     // ---- Seekers ----------------------------------------------------------------------------------
 
-    public bool Seek(Seek kind, N.Vector3 from, N.Vector3 dir, float range, float coneCos, object source, out object target)
+    public bool Seek(Seek kind, N.Vector3 from, N.Vector3 dir, float range, float coneCos, ulong source, out object target)
     {
         target = null;
         Vector3 o = from.ToGodot(), d = dir.ToGodot();
@@ -691,21 +693,22 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         bool tick = s.State == ShotState.Stuck;
         if (tick) DotTicks++;
         else Hits++;
-        if (!tick && s.Source is not Sleeper && s.Meant != null && hit.Kind is HitKind.Creature or HitKind.Person or HitKind.Player && !FireLine.SameSide(s.Meant, hit.Thing))
+        object shooter = Zone.Whose(s.Source); // (null: the world's, or gone)
+        Sleeper by = shooter as Sleeper;
+        if (!tick && by == null && s.Meant != null && hit.Kind is HitKind.Creature or HitKind.Person or HitKind.Player && !FireLine.SameSide(s.Meant, hit.Thing))
             Strays++;
-        Sleeper by = s.Source as Sleeper;
         switch (hit.Kind)
         {
             case HitKind.Creature:
                 var c = (Creature)hit.Thing;
-                Harm(c, damage * Zone.Wildlife.HitScale(c, at), at, dir, s.Source, quiet: tick, kill: d.Kill);
+                Harm(c, damage * Zone.Wildlife.HitScale(c, at), at, dir, shooter, quiet: tick, kill: d.Kill);
                 if (!tick && d.Dot != null && d.Stick == null) Effects.Add(c, d.Dot.PerSecond, d.Dot.Seconds, d.Class, d.Tags, s.Source);
                 if (!tick) Confirm(by, c.Dead);
                 break;
             case HitKind.Person:
                 var p = (Town.Person)hit.Thing;
                 p.Town.Hit(p, at, dir, 0.3f, Slice.Game.Game.EndOf(d.Kill));
-                p.Town.Struck(p, damage, d.Class, s.Source);
+                p.Town.Struck(p, damage, d.Class, shooter);
                 PersonHits++;
                 Dealt?.Invoke(HitKind.Person, p, damage);
                 if (!tick) Flashes.Impact(at, n, ImpactKind.Creature);
@@ -745,7 +748,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         }
         if (tick) return;
         // Where it landed is heard too, a little way: those it lands by take it as a shot at them.
-        Zone.Wildlife.Noise(at, MathF.Min(d.Noise, ImpactHeard), default, s.Source);
+        Zone.Wildlife.Noise(at, MathF.Min(d.Noise, ImpactHeard), default, shooter);
         // What it struck, heard: a blow thuds, a round into anything living slaps, the rest is the row's own impact.
         float pitch = 0.9f + 0.2f * _rng.Float();
         bool living = hit.Kind is HitKind.Creature or HitKind.Person or HitKind.Player || hit.Thing is WormMass;
@@ -790,7 +793,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int i = 0; i < shots.Length; i++)
         {
             ref Shot s = ref shots[i];
-            if (!s.Live || s.Source == Game.Local || s.Visual || s.State != ShotState.Flying || _passed[i] == s.Id) continue;
+            if (!s.Live || s.Source == Game.Local.Id || s.Visual || s.State != ShotState.Flying || _passed[i] == s.Id) continue;
             N.Vector3 step = s.Vel * dt;
             float len2 = step.LengthSquared();
             if (len2 < 1e-4f || s.Age * s.Speed < 4f) continue; // barely moving, or still at a muzzle beside you
@@ -842,8 +845,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// </summary>
     public void HurtSleeper(Sleeper s, in HitInfo hit, Vector3 from)
     {
-        if (hit.Source == s && !Table.Rules.SelfHarm) return;
-        if (hit.Source is Sleeper other && other != s && !Table.Rules.FriendlyFire) return;
+        if (hit.Source == s.Id && !Table.Rules.SelfHarm) return;
+        if (hit.Source != s.Id && Zone.Whose(hit.Source) is Sleeper && !Table.Rules.FriendlyFire) return;
         if (s.Suit.Dead || hit.Amount <= 0f) return;
         double max = s.Suit.Sim.Data.Vitals.Health.Max;
         var kind = (hit.Tags & HarmTags.Fire) != 0 ? SurvivalVitals.Model.DamageKind.Heat : SurvivalVitals.Model.DamageKind.Hit;
@@ -857,6 +860,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     {
         Blasts++;
         int caught = 0, killed = 0;
+        object shooter = Zone.Whose(s.Source);
         if (s.State == ShotState.Armed) Trips++;
         Vector3 p = at.ToGodot(), n = normal.ToGodot();
         float r = blast.Radius;
@@ -873,7 +877,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 float d = Gap(c, so, p);
                 if (d < r)
                 {
-                    Harm(c, blast.Damage * (1f - d / r), centre, (centre - p).Normalized(), s.Source, kill: s.Def.Kill);
+                    Harm(c, blast.Damage * (1f - d / r), centre, (centre - p).Normalized(), shooter, kill: s.Def.Kill);
                     c.HitHeavy = MathF.Max(c.HitHeavy, 1f - d / r); // a blast staggers
                     caught++;
                     if (c.Dead) killed++;
@@ -903,16 +907,16 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             {
                 if (person.Dead) continue;
                 float d = t.World(person.Pos).DistanceTo(p);
-                if (d < r) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), 1f - d / r, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * (1f - d / r), DamageClass.Explosive, s.Source); PersonHits++; caught++; if (person.Dead) killed++; }
+                if (d < r) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), 1f - d / r, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * (1f - d / r), DamageClass.Explosive, shooter); PersonHits++; caught++; if (person.Dead) killed++; }
             }
         }
         BlastWorld(p, n, blast, hulls);
-        if (caught > 0) Confirm(s.Source as Sleeper, killed > 0);
+        if (caught > 0) Confirm(shooter as Sleeper, killed > 0);
         Fx.Blast(p, r * 0.55f);
         Flashes.Impact(p, n, ImpactKind.Ground);
         Zone.Dust.Puff(p, Zone.Grit(p), 1.4f);
         Sounds.Play(s.Def, VoiceKind.Impact, p);
-        Zone.Wildlife.Noise(p, 150f, default, s.Source);
+        Zone.Wildlife.Noise(p, 150f, default, shooter);
         if (Zone == Game.Drawn) Game.Hands?.Shake(Mathf.Clamp(1f - Game.Camera.GlobalPosition.DistanceTo(p) / 40f, 0f, 0.8f)); // (the view's, in the world it draws)
     }
 
@@ -1105,7 +1109,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         if (target is Creature c)
         {
             Zone.Wildlife.SimOf(c, out Vector3 so);
-            Harm(c, hit.Amount, Centre(c, so), Vector3.Down, hit.Source, quiet: true);
+            Harm(c, hit.Amount, Centre(c, so), Vector3.Down, Zone.Whose(hit.Source), quiet: true);
         }
         else if (target is Sleeper s) HurtSleeper(s, hit, s.Body.WorldEye());
     }
