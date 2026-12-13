@@ -192,7 +192,7 @@ One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands i
 | Refrigeration | 1×2×1 | fridge 1×1×1 | not built | |
 | Harvester | Tiered: T1 3×1×1, T2 5×2×2, T3 7×3×3; all mechanical, front-mounted cylindrical grinders, each tier faster and hungrier (owner, 12 Dec). Output follows volume like the other tiered devices | none: Empyrion has no grinder block; its nearest is the harvest box 2×1×1 a harvest controller fills | not built | Owner, 12 Dec |
 | Teleporter | 2×3×2 | teleporter 1×1×1 (2 m) | not built | A pad a person stands on with headroom |
-| Grav lift | 2×2×2 per block, stacked; a zero-g volume, no power (owner, 14 Dec) | elevator 1×1×1 | greyboxed | Owner, 12 Dec: "Grav lift blocks would be 2x2x2" |
+| Grav lift | 2×2×2 per block, stacked; a zero-g volume, off when the power goes out (owner, 14 Dec) | elevator 1×1×1 | greyboxed | Owner, 12 Dec: "Grav lift blocks would be 2x2x2" |
 | Doors | one tier, in styles (owner, 12 Dec: "SAme with doors, which should also come as styles"), each style in the sizes 1×2×1, 2×2×1, 3×3×1, 4×4×1, 5×5×1; cost follows the cells filled | — | the same | Owner, 12 Nov; "looks fine" and styles (12 Dec) |
 | Ladder | 1×1×1 | ladder 1×1×1 | 1×1×1 | |
 | Light, spotlight | 1×1×1 | spotlight 1×1×1 | 1 cell | |
