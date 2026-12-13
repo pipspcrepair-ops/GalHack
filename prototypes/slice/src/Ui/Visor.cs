@@ -200,6 +200,7 @@ public partial class Visor : CanvasLayer
         if (survivor.Seated is Vessel v)
         {
             DrawFlight(v);
+            DrawAim(v);
             DrawStructure(layout, v);
             DrawBar(layout, v);
         }
@@ -490,6 +491,18 @@ public partial class Visor : CanvasLayer
             _hud.TextIn(UiTheme.Label, (int)(18 * s), new Rect2(0, PromptBox(_hud.Size, UiScale, label).Position.Y, _hud.Size.X, 24 * s), label, C.Text, HorizontalAlignment.Center);
         if (BlockHealth() is string hp)
             _hud.TextIn(UiTheme.Label, (int)(16 * s), new Rect2(0, c.Y - 34 * s, _hud.Size.X, 20 * s), hp, C.Text, HorizontalAlignment.Center);
+    }
+
+    /// <summary>In a vessel, the aim cursor where its picked guns' shots land (<see cref="StructureBar.AimPoint"/>): a ring with a dot, the hit ring round it.</summary>
+    void DrawAim(Vessel v)
+    {
+        Camera3D cam = Game.Camera;
+        if (v.Bar.AimPoint(Game.Arms) is not Vector3 point || cam.IsPositionBehind(point)) return;
+        float s = S;
+        Vector2 c = cam.UnprojectPosition(point);
+        _hud.DrawArc(c, 11f * s, 0f, MathF.Tau, 32, new Color(C.Text, 0.85f), 1.5f * s, true);
+        _hud.DrawCircle(c, 2f * s, new Color(C.Text, 0.85f));
+        DrawHitRing(c, s);
     }
 
     /// <summary>The block the Sleeper tool is on: its hit points over its most, shown just above the reticle; null when it's on none.</summary>

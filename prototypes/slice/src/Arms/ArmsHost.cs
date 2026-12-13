@@ -287,7 +287,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         if (d.Backblast != null) Backblast(d, muzzle, dir, by);
         Color tint = GunModel.ColourOf(d.Tracer.Colour);
         Game.Shots.Muzzle(d.Feel, muzzle, dir, tint, 1f + stage * 0.3f, Game.Tool.HeldMuzzle);
-        if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Recoil * (1f + stage * 0.35f)); // (the view's kick)
+        if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Shake * (1f + stage * 0.35f)); // (the view's kick)
         Sounds.Play(d, VoiceKind.Report, muzzle, (0.96f + 0.08f * (float)_rng.NextDouble()) * (1f - stage * 0.06f));
         Zone.Wildlife.Noise(muzzle, d.Noise * (1f + stage * 0.25f), dir, by);
     }

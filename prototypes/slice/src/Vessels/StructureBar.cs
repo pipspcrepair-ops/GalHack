@@ -244,9 +244,8 @@ public sealed class StructureBar
     }
 
     /// <summary>
-    /// One tick of the pilot's trigger: every gun of a picked slot fires along its block's facing from its muzzle, carried
-    /// at the structure's own velocity, through shared/Arms' shots (theirs); the others only finish their reloads. Held, every
-    /// working part of a picked slot runs (its spin input held, its draw on, a pulse past the trigger).
+    /// One tick of the pilot's trigger: every gun of a picked slot fires (<see cref="Shoot"/>); the others only finish their
+    /// reloads. Held, every working part of a picked slot runs (its spin input held, its draw on, a pulse past the trigger).
     /// </summary>
     public void Fire(Slice.Player.Sleeper pilot, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed)
     {
@@ -259,31 +258,74 @@ public sealed class StructureBar
             if (!s.TryGet(at, out Block b)) continue;
             BlockType t = s.TypeOf(b);
             bool on = Picked.Contains(f.Key) && Powered(f.Kind);
-            if (_v.Zone.Data.Mounts.OfItem(t.Id) is not WeaponDef def)
+            if (_v.Zone.Data.Mounts.OfItem(t.Id) is WeaponDef)
             {
-                if (!on || !held || !_v.Zone.Data.Rules.Working.ContainsKey(t.Id)) continue;
-                _firing[at] = _v.Zone.Data.Rules.Tool.DigInterval;
-                s.SpinInput(at, true);
-                _running.Add((at, t));
+                Shoot(at, pilot, arms, dt, on && held, on && pressed);
                 continue;
             }
-            Gun gun = GunAt(at, def);
-            if (on && pressed && gun.Loaded == 0 && !gun.Reloading) gun.LoadNow(); // a gun aboard is kept loaded: it fires at once
-            if (on && held) // its barrels spin up while the trigger holds it (a gatling's), down once let go (Cool)
-            {
-                s.SpinInput(at, true);
-                _firing[at] = Math.Max(_firing.GetValueOrDefault(at), 0.1);
-            }
-            int shots = gun.Tick(dt, on && held, on && pressed, out _);
-            if (shots <= 0) continue;
-            _firing[at] = def.SecondsPerShot;
-            for (int k = 0; k < shots; k++)
-            {
-                var (from, behind) = MuzzleOf(at, b, _volley[at] = _volley.GetValueOrDefault(at) + 1);
-                arms.FireMounted(def, from, (from - behind).Normalized(), _v.Body.Velocity.ToGodot(), _v, pilot);
-            }
+            if (!on || !held || !_v.Zone.Data.Rules.Working.ContainsKey(t.Id)) continue;
+            _firing[at] = _v.Zone.Data.Rules.Tool.DigInterval;
+            s.SpinInput(at, true);
+            _running.Add((at, t));
         }
         if (_running.Count > 0 || _work != null) Work.Tick(pilot, arms, dt, _running);
+    }
+
+    /// <summary>
+    /// The one shot path of every weapon block on the structure, a fixed gun on the pilot's trigger or a turret on its own fire input
+    /// (its gunner or its aim, F58 slice 3): one tick of its trigger, held or just pressed. While powered and switched on it fires along
+    /// its barrels from its muzzle (a turret's as aimed), carried at the structure's own velocity, through shared/Arms' shots (whoever
+    /// is <paramref name="by"/>'s), with core storage's ammo; its recoil and shake go with each shot (<see cref="Slice.Arms.ArmsHost.FireMounted"/>).
+    /// Its barrels spin up while held, down once let go (<see cref="Cool"/>).
+    /// </summary>
+    public void Shoot(Int3 at, Slice.Player.Sleeper by, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed)
+    {
+        Structure s = _v.Structure;
+        if (!s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) return;
+        bool on = _v.Powered && !b.Off;
+        held &= on;
+        pressed &= on;
+        Gun gun = GunAt(at, def);
+        if (pressed && gun.Loaded == 0 && !gun.Reloading) gun.LoadNow(); // a gun aboard is kept loaded: it fires at once
+        if (held)
+        {
+            s.SpinInput(at, true);
+            _firing[at] = Math.Max(_firing.GetValueOrDefault(at), 0.1);
+        }
+        int shots = gun.Tick(dt, held, pressed, out _);
+        if (shots <= 0) return;
+        _firing[at] = def.SecondsPerShot;
+        for (int k = 0; k < shots; k++)
+        {
+            var (from, behind) = MuzzleOf(at, b, _volley[at] = _volley.GetValueOrDefault(at) + 1);
+            arms.FireMounted(def, from, (from - behind).Normalized(), _v.Body.Velocity.ToGodot(), _v, by);
+        }
+    }
+
+    /// <summary>
+    /// Where the picked fixed guns' shots land (the visor's aim cursor): from the middle of their muzzles along their barrels, on the
+    /// first thing a shot would meet within their reach, or at their reach. Null when none is picked.
+    /// </summary>
+    public Vector3? AimPoint(Slice.Arms.ArmsHost arms)
+    {
+        _ = Functions;
+        Structure s = _v.Structure;
+        Vector3 from = Vector3.Zero, along = Vector3.Zero;
+        float reach = 0f;
+        int n = 0;
+        foreach (var (at, f) in _picks)
+        {
+            if (!Picked.Contains(f.Key) || !s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) continue;
+            var (mouth, behind) = MuzzleOf(at, b, _volley.GetValueOrDefault(at) + 1);
+            from += mouth;
+            along += (mouth - behind).Normalized();
+            reach = MathF.Max(reach, def.Speed * def.Life);
+            n++;
+        }
+        if (n == 0) return null;
+        from /= n;
+        along = along.Normalized();
+        return arms.Sweep(from.ToNumerics(), (from + along * reach).ToNumerics(), _v, null, 0f, out var hit) ? hit.Point.ToGodot() : from + along * reach;
     }
 
     /// <summary>The muzzle of every gun on it, world (tests: where its next shots leave from).</summary>

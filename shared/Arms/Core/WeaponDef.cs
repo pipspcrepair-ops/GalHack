@@ -108,8 +108,13 @@ public sealed class WeaponDef
     public float Life { get; init; } = 2f;
     public float Spread { get; init; } = 0.5f;
     public float SpreadMoving { get; init; } = 1.5f;
-    /// <summary>Degrees the camera kicks per shot.</summary>
-    public float Recoil { get; init; } = 0.5f;
+    /// <summary>Degrees a hand gun kicks the view up each shot (a mounted gun's shake comes from its <see cref="Recoil"/> over its structure's mass).</summary>
+    public float Shake { get; init; } = 0.5f;
+    /// <summary>
+    /// N·s each shot pushes back on the structure that fires it, at the muzzle along the barrel (F58); the same lands where it hits. Over
+    /// the structure's mass it is the kick that shakes the view of whoever is aboard.
+    /// </summary>
+    public float Recoil { get; init; }
     /// <summary>How far the shot is heard, metres: creatures in earshot turn to it.</summary>
     public float Noise { get; init; } = 40f;
     /// <summary>A multiplier on hits to blocks (0: blocks are unharmed).</summary>
@@ -275,7 +280,8 @@ public sealed class Armoury
             Life = Num(e, "life", 2f),
             Spread = Num(e, "spread", 0.5f),
             SpreadMoving = Num(e, "spreadMoving", 1.5f),
-            Recoil = Num(e, "recoil", 0.5f),
+            Shake = Num(e, "shake", 0.5f),
+            Recoil = Num(e, "recoil", 0f),
             Noise = Num(e, "noise", 40f),
             Blocks = Num(e, "blocks", 1f),
             Gravity = Num(e, "gravity", 0f),

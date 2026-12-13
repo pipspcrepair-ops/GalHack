@@ -103,15 +103,15 @@ public partial class BarTest : Node
 
     /// <summary>
     /// A target wall of iron plates eight deep on a base, <paramref name="wall"/> metres from a site along a heading, from under the
-    /// ground at its foot to 6 m over the site's, wherever the ground between falls away.
+    /// ground at its foot to <paramref name="rise"/> m over the site's, wherever the ground between falls away.
     /// </summary>
-    public static Vessel Wall(Game.Game game, Vector3 site, float heading, float wall)
+    public static Vessel Wall(Game.Game game, Vector3 site, float heading, float wall, float rise = 6f)
     {
         Catalogue cat = game.Zone.Data.Catalogue;
         Vector3 at = site + Ahead(heading) * wall;
         float siteY = game.Zone.Grounds.Natural(site.X, site.Z);
         at.Y = MathF.Min(game.Zone.Grounds.Natural(at.X, at.Z), siteY) - 2f;
-        int top = (int)MathF.Ceiling((siteY + 6f - at.Y) / cat.Grid.CellSize);
+        int top = (int)MathF.Ceiling((siteY + rise - at.Y) / cat.Grid.CellSize);
         var w = new Structure(cat) { Name = "Bar Target" };
         // Eight deep: a gatling's round takes an iron plated block (160 against 158), and the next goes on through the hole.
         for (int x = -6; x <= 6; x++)
