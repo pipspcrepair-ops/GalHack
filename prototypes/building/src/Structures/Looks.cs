@@ -649,7 +649,9 @@ public static class Looks
 
     /// <summary>
     /// B, the glass tube between a plinth and a cap on four posts; its two glass doors stand slid round behind it, so its front is the
-    /// way in (glass draws still). Air runs round the tube between the posts: it seals its top and bottom. A ring of light rises while it sends.
+    /// way in (glass can't move in the block shader). The doors are solid, a collider a flat step, so nothing walks through them from
+    /// behind and the pad stays clear. Air runs round the tube between the posts: it seals its top and bottom. A ring of light rises
+    /// while it sends.
     /// </summary>
     static void TpB(Sheet s, float W, float H, float D)
     {
@@ -657,8 +659,10 @@ public static class Looks
         s.Box(0, 2.65f, 0, W, H, D, ST); s.Rect("+z", 0.3f, 0.13f, 1.7f, 0.22f, VIO, true);
         foreach (var (x, z) in new[] { (0f, 0f), (W - 0.2f, 0f), (0f, D - 0.2f), (W - 0.2f, D - 0.2f) }) s.Box(x, 0.25f, z, x + 0.2f, 2.65f, z + 0.2f, DP);
         Pad(s, 1.0f, 1.0f, 0.7f, 0.25f, 0.29f);
+        const int Steps = 16;
+        for (int i = 0; i < Steps; i++)                                                              // the two doors, parked round the back
+            s.Band(1, 1.0f, 1.0f, 0.9f, 0.25f, 2.65f, MathF.PI * (1 + i / (float)Steps), MathF.PI * (1 + (i + 1) / (float)Steps), Glazing, 1);
         s.Layer = -1;
-        foreach (float a in new[] { MathF.PI, 1.5f * MathF.PI }) s.Band(1, 1.0f, 1.0f, 0.9f, 0.25f, 2.65f, a, a + 0.5f * MathF.PI, Glazing, 8);
         s.Moving = PartMotion.Slide(s.Vector(0, 1.0f, 0), 2.4f, 0f);
         s.Frustum(1, 1.0f, 1.0f, 0.85f, 0.85f, 1.42f, 1.48f, TPG, 32, caps: false, glow: true);
         s.Moving = null; s.Layer = 0;
@@ -675,9 +679,10 @@ public static class Looks
         s.Box(0, 2.9f, 0.85f, W, 3.0f, 1.15f, DP);                                                         // crossbar
         Pad(s, 1.0f, 1.0f, 0.7f, 0.2f, 0.24f);
         s.Layer = -1;
-        foreach (float y in new[] { 0.9f, 1.7f, 2.5f })
+        // Over a 1.8 m sleeper's head standing on the pad (its top 0.24 m), with headroom; each touching both posts, under the crossbar.
+        foreach (var (y, rate) in new[] { (2.15f, 1.2f), (2.45f, -1.6f), (2.75f, 2f) })
         {
-            s.Moving = PartMotion.Spin(s.Point(1.0f, y, 1.0f), s.Axis(1), y < 1.5f ? 1.2f : y < 2f ? -1.6f : 2f);
+            s.Moving = PartMotion.Spin(s.Point(1.0f, y, 1.0f), s.Axis(1), rate);
             s.Frustum(1, 1.0f, 1.0f, 0.85f, 0.85f, y, y + 0.1f, LT, 32, caps: false);
             s.Frustum(1, 1.0f, 1.0f, 0.84f, 0.84f, y + 0.03f, y + 0.07f, TPG, 32, caps: false, glow: true);
         }

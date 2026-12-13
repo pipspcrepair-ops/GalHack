@@ -73,7 +73,7 @@ public partial class TeleportTest : FocusScene
         float stood = Off(_b.Body, s, InWall);
         Check(Flight.PadUnder(_b.Body) is var (bv, bc) && bv == s && bc == InWall && stood < 0.3f,
             $"a sleeper stands on the booth's pad, under its roof: {stood:F2} m from it after two seconds");
-        foreach (int x in Lit(s, () => Shot("in-booth"), s.ToWorld(Pad(s, InWall) + N.Vector3.UnitY))) yield return x;
+        foreach (int x in InBooth(s)) yield return x;
 
         // Idle, a teleporter draws nothing: S's bank holds but for its leak.
         double was = s.Power.ChargeMJ;
@@ -89,6 +89,7 @@ public partial class TeleportTest : FocusScene
         Vessel ship = null;
         foreach (int x in _drive.Harness.Ship(v => ship = v)) yield return x;
         Vessel o = Platform(_game.Zone, ship, "Orbit pad");
+        double oCharged = _game.Clock;
         int home = Flight.StarHere;
         int star = Flight.Stars.Galaxy.Neighbours(home, (float)ship.Power.JumpReach(Spaceflight.FoldDrive)).OrderBy(_ => Rolled.Next()).First();
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
@@ -116,11 +117,19 @@ public partial class TeleportTest : FocusScene
         Check(Math.Abs(s.Power.ChargeMJ - sWas) <= Leak(s, 30), $"S's bank, the end arrived at, pays nothing: {sWas:F4} -> {s.Power.ChargeMJ:F4} MJ");
         foreach (int x in Lit(s, () => Shot("arrival"), s.ToWorld(Pad(s, InWall) + new N.Vector3(0f, -0.2f, -1.6f)))) yield return x;
 
-        // S to O: up to the orbit (O's bank isn't checked: its gravity draws on it; S's, above, is the end arrived at).
+        // S to O: up to the orbit. O's core gravity off first (printed set-up): woken, a parked structure's power catches up the time it
+        // stood as it stands now, and its gravity's draw would hide what the arrival costs its bank; its leak alone is left.
+        o.SetGravity(false);
+        GD.Print("  (set-up: O's core gravity switched off, so its bank shows the arrival's cost alone)");
+        double oWas = o.Power.ChargeMJ;
         sWas = s.Power.ChargeMJ;
         Check(Flight.Teleport(Flight.Pads().First(q => q.Id == idO)) == null && Math.Abs(sWas - s.Power.ChargeMJ - sendMJ) < 1e-3,
             $"S to O: S's bank pays {sWas - s.Power.ChargeMJ:F4} MJ");
         foreach (int x in Arrived(Flight.Jumping, o, OnDeck, "S to O, the start world's orbit")) yield return x;
+        double oLeak = Leak(o, _game.Clock - oCharged);
+        Check(o.Power.ChargeMJ <= oWas + 1e-6 && oWas - o.Power.ChargeMJ <= oLeak,
+            $"O's bank, the end arrived at in orbit, pays nothing: {oWas:F4} -> {o.Power.ChargeMJ:F4} MJ (its leak since it was charged {oLeak:F4}; a send is {sendMJ} MJ)");
+        o.SetGravity(true);
 
         // O to P: P's star out of play now, its system made again and P put back from the ledger.
         TeleportPad far = Flight.Pads().FirstOrDefault(q => q.Id == idP);
@@ -144,6 +153,27 @@ public partial class TeleportTest : FocusScene
         foreach (int x in _drive.Wait(2)) yield return x;
         p.Structure.TryGet(OnDeck, out block);
         Check(!block.Alt, "charged again, the pad's CAP goes");
+    }
+
+    /// <summary>
+    /// The shot of a sleeper standing in A's booth (windowed runs only). Only the local sleeper has a figure (another draws nothing but
+    /// its collider), so the local sleeper stands on the pad for it, seen from the room by a fixed camera; the second sleeper steps
+    /// aside meanwhile and back onto the pad after.
+    /// </summary>
+    IEnumerable<int> InBooth(Vessel room)
+    {
+        if (DisplayServer.GetName() == "headless") yield break;
+        N.Vector3 inRoom = new(0.5f, 0.55f, 0f), pad = Pad(room, InWall);
+        _b.Body.PlaceAboard(room, new N.Vector3(-2f, 0.55f, 0f));
+        A.Body.PlaceAboard(room, pad);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Vector3 eye = room.ToWorld(new N.Vector3(0.5f, 1.9f, -1.2f)), at = room.ToWorld(pad + N.Vector3.UnitY * 0.9f);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
+        foreach (int x in Lit(room, () => Shot("in-booth"), at)) yield return x;
+        _game.FixedCamera = null;
+        A.Body.PlaceAboard(room, inRoom);
+        _b.Body.PlaceAboard(room, pad);
+        foreach (int x in _drive.Wait(60)) yield return x;
     }
 
     /// <summary>The room's light on, a look at a point, a shot, and the light off again (windowed runs only).</summary>
