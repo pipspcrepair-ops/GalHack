@@ -365,3 +365,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On infected masses (13 Dec): "the body parts sticking out of infected masses would reflect the npcs you would encounter in that world"
 - On the maps study (14 Dec): "I thought we would use layouts as a guide to making procgen room chunks"; on a task for it: "Yes, place it"
 - On the stock craft's looks (14 Dec): "It's why I had Empyrion ship lessons and assets inspectable, so we can learn how to layout ships in a way that's please to the eye while being utilitarian."
+- On emitters in stock craft (14 Dec): "The thing is, will the designer know not to place a thruster or warp drive that's going to emit a radioactive field around it to close to a foot traffic area?"
