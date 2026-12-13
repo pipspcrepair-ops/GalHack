@@ -382,3 +382,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On shields switching on (14 Dec): "One thing that would be interesting, is as shields activate, the bubble expands outwards from the unit until it reaches its full size. If it intersects other shield in the process, the shield unit fries."
 - On nested bubbles (14 Dec): "Only when edges meet."
 - On shield colour (14 Dec): "I'm not sure if it's documented, but shield bubbles are a translucent transparent pinkish purple"
+- On Planning's nine systems points (14 Dec): "Yes, add all nine. Anything else?"
