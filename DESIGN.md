@@ -1304,7 +1304,7 @@ Hostile fire is deadly when it lands: a heavy turret will vaporise a player on f
 | Gatling and cannon | Fixed gun | Short | Dogfighting, ground attack |
 | Rocket launcher | Fixed gun or turret | 735–900 m | Anti-armor, anti-device |
 | Minigun turret | Turret | 600–850 m | Anti-fighter, anti-infantry |
-| Flak and point defense | Turret | Medium | Shoots down rockets and small craft |
+| Flak and point defense | Turret | Medium | Shoots down rockets and small craft (any shot can hit a projectile, owner, 13 Dec; these are best at it) |
 | Plasma turret | Heavy turret | 900 m | Shield-stripping main battery |
 | Artillery turret | Heavy turret | 1,100 m | Long-range siege |
 | Mining and salvage lasers | Fixed gun or turret | Short | Tools that double as weak weapons |
