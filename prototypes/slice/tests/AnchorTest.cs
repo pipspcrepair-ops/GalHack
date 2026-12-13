@@ -6,6 +6,7 @@ using Godot;
 using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Surface;
 using Slice.Vessels;
 using Slice.Worlds;
 using static GalHack.Testing.Checks;
