@@ -328,3 +328,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the poles (13 Dec): "On a seperate note, we'll need to look at putting caps on the north and south poles, like in Empyrion. Our current method isn't very good."
 - Asked whether players can build inside the polar caps (13 Dec): "No building there. We can do one better than empyrion by being able to decorate it a bit, I think."
 - Asked whether to set a 60-second target for building a new world on the minimum spec (13 Dec): "Yes, 60 s"
+- Then (13 Dec): "We're really going to have to tighten up generation of large worlds quite a bit."
