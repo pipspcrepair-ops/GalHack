@@ -1001,7 +1001,7 @@ Any wreck with no core (shot down, crashed, severed in combat or found as a POI)
 
 - **Parking** (12 Nov): a craft whose landing gear attaches to any structure is parked on it and rides along, with no size or class limit. The parked craft becomes a passenger.
 - Docking happens by landing gear contact (about 1 s) or a docking pad. Moving at all under its own power unparks a craft. Parking nests to any depth: a craft that carries another can itself park on a larger one, so a shuttle can sit inside a frigate inside a carrier (owner, 26 Nov: "A cabin can be inside a cabin can be inside a cabin"). Chains carry down: with A parked on B and B on C, when C moves all three come along on C's thrust; when B moves, it detaches from C and takes A with it. Parking is one way only: two craft can't be parked on each other.
-- Docked craft add their mass to the carrier, don't fire or shield, and aren't covered by the carrier's shield.
+- Docked craft add their mass to the carrier and aren't covered by the carrier's shield. While powered on, a docked craft can fire and run its shield like any other (owner, 14 Dec); turned off, it can do neither. A turret on a craft sealed completely inside a bigger ship can't see a target, so it doesn't fire; a docked craft's bubble follows the usual rule, so one that touches the carrier's fries.
 - A capital vessel carrying a hover rover and a small shuttle is the signature explorer loadout: land the shuttle, deploy the rover, scout the surface.
 
 **Seats and stations**
@@ -1323,6 +1323,7 @@ Hostile fire is deadly when it lands: a heavy turret will vaporise a player on f
 Shield generators come in tech tiers, never by size class (owner, 4 Dec: "They become heavier, but more energy efficient and cover a wider area"). Each tier is heavier than the one below, draws less power for what it holds, and its bubble covers a wider area. The capacity of each tier is still to be set.
 
 - **Shield bubbles** (owner, 12 Nov; one-metre-grid.md, Shields). A shield generator puts an ovaloid bubble around itself, and the bubble takes hits before the plating. Switched on, it builds up rapidly on power; a hit subtracts and it keeps rebuilding. Reaching 0 or below **fries the generator**, which must be repaired before it works again. It stops lasers, rockets and similar fast projectiles, but not shots fired inside the bubble or collisions with ships and structures.
+- **A bubble grows from its generator** (owner, 14 Dec): switched on, it expands outward from the unit to its full size; if it meets another shield's bubble while growing, that generator fries.
 - **Several shields per ship, as long as their bubbles don't touch** (owner, 12 Nov). Big ships carry several to cover their length; parts outside every bubble are unprotected, and one fried generator exposes only its own area. **Bubbles that touch fry every shield generator involved**, wherever they meet: two on your own ship, or yours and another ship's.
 - Recharging burns fold crystal (shared/Items/data/power.json). The 15 s cooldown after a shield breaks, and no recharge under fire, are replaced by the 12 Nov rule above: a shield keeps rebuilding under fire, and at 0 its generator is fried until repaired.
 - Every weapon has a shield-damage multiplier: plasma strips shields, rockets punish hull and devices.
