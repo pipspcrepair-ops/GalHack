@@ -383,3 +383,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On nested bubbles (14 Dec): "Only when edges meet."
 - On shield colour (14 Dec): "I'm not sure if it's documented, but shield bubbles are a translucent transparent pinkish purple"
 - On Planning's nine systems points (14 Dec): "Yes, add all nine. Anything else?"
+- On stock blueprint availability (14 Dec): "Just have all the blueprints available to the player, dude. If they can build them, they'd have the things required to do so."

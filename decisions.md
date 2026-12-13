@@ -75,6 +75,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 ### Devices, tiers and unlocks
 
 - **Starter blueprints are hand-made**: the stock blueprint library is designed by hand through the Designer, not rolled by the ship generator. "Hand-made" (12 Dec) → T7.39
+- **Every stock blueprint is open to the player from the start** (14 Dec): no gating by stage; building one already needs its devices and materials, so a stock craft needs no tech-stage rule. "Just have all the blueprints available to the player, dude. If they can build them, they'd have the things required to do so." → T7.39
 - **Tiers grow by one block each way**: each tier is one block bigger in width, height and length than the one below, heavier, draws more power, and is 2.5 times as powerful; Fabricator T1 2×2×2, cargo container T1 1×1×2; the fold drive's reach (30, 75 LY) and the scanner block's range (2.5, 6.25, 15.6 km) follow it too: "Actually, yeah 2.5 to keep in consistent". "they increase size with tiers by one block in width, height and length with each tier" (7 Dec) → §11, root-fix-tasks.md T7.34
 - **Tech tiers, not size classes**: higher tiers are heavier, more efficient and cover a wider area. "They become heavier, but more energy efficient and cover a wider area" (4 Dec) → §12, §15
 - **Scanner blocks**: "Tier 1, 2, 3 scanners. They cover a wider area" (4 Dec) → §12
