@@ -358,3 +358,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then: "Or not, depends on culture"
 - On squat-lander seating (13 Dec, in the designer's session): "Squat-lander chairs could be stools or benches, no armrests"
 - On the seated pose (13 Dec, in the designer's session): "Okay, problem with arms in the sitting pose. The elbows should go out, NOT in"
+- On the command chair (13 Dec, in the designer's session): "Get rid of these goofy joysticks built into the command chair armrests, too."
