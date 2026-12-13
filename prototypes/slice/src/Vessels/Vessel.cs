@@ -676,23 +676,33 @@ public sealed partial class Vessel
     static N.Vector3 SitOf(Structure s, in Block chair) => Sitting(s, chair).Sit;
 
     /// <summary>
-    /// How a sleeper sits in a seat, by its look: where its hips go in the seat's -0.5..0.5 box (against the backrest, see
-    /// <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor under the feet, m, and how the body sits on its
-    /// pan (<see cref="Slice.Player.CharacterModel.SitOn"/>). Worked out once a look.
+    /// How a body sits in a seat, by the seat's look (the sleeper unless <paramref name="who"/> is given): where its hips go in the
+    /// seat's -0.5..0.5 box (against the backrest, see <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor
+    /// under the feet, m, and how the body sits on its pan (<see cref="Slice.Player.Sitter.SitOn"/>). Worked out once a look and body.
     /// </summary>
-    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose) Sitting(Structure s, in Block seat)
+    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null)
     {
+        who ??= Slice.Player.CharacterModel.Sitter;
         BlockType look = s.LookOf(seat);
-        if (_sitting.TryGetValue(look, out var known)) return known;
+        if (_sitting.TryGetValue((look, who), out var known)) return known;
         float cell = s.Grid.CellSize;
-        N.Vector3 sit = look.SitPoint(Slice.Player.CharacterModel.SeatedBack), size = look.Size.ToVector3() * cell;
-        float drop = FloorUnder(look, sit, cell);
-        // Its pan, the parts whose top is the seat's, in the figure's frame: feet on the floor under the hips, -z ahead as the seat's.
-        var pan = look.Parts.Where(p => MathF.Abs((p.Max.Y - sit.Y) * size.Y) < 0.01f)
-            .Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
-        return _sitting[look] = (sit, drop, Slice.Player.CharacterModel.SitOn(drop, pan));
+        N.Vector3 seatAt = look.Seat, size = look.Size.ToVector3() * cell, sit = seatAt;
+        float drop = 0f;
+        var pose = new Slice.Player.SitPose(0.09f, 0f);
+        // Back against what is behind it as high as it sits, and how it sits on its pan as far back as that: once more, settled.
+        for (int pass = 0; pass < 2; pass++)
+        {
+            float rise = pose.Rise;
+            sit = look.SitPoint(p => who.Behind((p.Min.X - seatAt.X) * size.X, (p.Max.X - seatAt.X) * size.X, (p.Min.Y - seatAt.Y) * size.Y, (p.Max.Y - seatAt.Y) * size.Y, rise));
+            drop = FloorUnder(look, sit, cell);
+            // Its pan, the parts whose top is the seat's, in the figure's frame: feet on the floor under the hips, -z ahead as the seat's.
+            var pan = look.Parts.Where(p => MathF.Abs((p.Max.Y - sit.Y) * size.Y) < 0.01f)
+                .Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
+            pose = who.SitOn(drop, pan);
+        }
+        return _sitting[(look, who)] = (sit, drop, pose);
     }
-    static readonly Dictionary<BlockType, (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose)> _sitting = new();
+    static readonly Dictionary<(BlockType, Slice.Player.Sitter), (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose)> _sitting = new();
 
     /// <summary>Where a sleeper's hips rest in a chair, structure frame, m (<see cref="SitOf"/>).</summary>
     public static N.Vector3 SitPoint(Structure s, Int3 anchor, in Block chair) => s.PointOf(anchor, chair, SitOf(s, chair)) * s.Grid.CellSize;

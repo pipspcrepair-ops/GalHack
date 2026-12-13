@@ -164,16 +164,18 @@ public sealed class BlockType
     public Vector3 Seat, Eye;
 
     /// <summary>
-    /// Where a sitter's hips go, in the block's -0.5..0.5 box: over <see cref="Seat"/>, drawn forward (or back) so its body and worn
-    /// gear, reaching <paramref name="back"/> m behind its hips (its stand-off included), rest against the backrest's front face: the nearest face of the
-    /// parts behind the seat point that rise over the seat. A seat with no back keeps its point. Cells are a metre.
+    /// Where a sitter's hips go, in the block's -0.5..0.5 box: over <see cref="Seat"/>, drawn forward (or back) until the sitter
+    /// rests against what is behind it: each part or detail behind the seat point that rises over the seat, met by the sitter as far
+    /// as it reaches behind its hips within that part's height and width (<paramref name="back"/>, m, its stand-off included; not
+    /// at all, -infinity). A seat with nothing behind keeps its point. Cells are a metre.
     /// </summary>
-    public Vector3 SitPoint(float back)
+    public Vector3 SitPoint(Func<Part, float> back)
     {
-        float face = float.MaxValue;
-        foreach (Part p in Parts)
-            if (p.Min.Z > Seat.Z && p.Max.Y > Seat.Y + 0.01f) face = MathF.Min(face, p.Min.Z);
-        return face == float.MaxValue ? Seat : Seat with { Z = face - back / Size.Z };
+        float z = float.MaxValue;
+        foreach (Part p in Parts.Concat(Detail))
+            if (p.Min.Z > Seat.Z && p.Max.Y > Seat.Y + 0.01f && back(p) is float reach && reach > float.NegativeInfinity)
+                z = MathF.Min(z, p.Min.Z - reach / Size.Z);
+        return z == float.MaxValue ? Seat : Seat with { Z = z };
     }
 
     /// <summary>
