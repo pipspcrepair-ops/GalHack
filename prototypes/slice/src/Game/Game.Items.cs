@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -82,7 +82,7 @@ public partial class Game
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
-                : type.IsLight ? UseKind.Light : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
+                : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
         if (Zone.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
@@ -143,6 +143,10 @@ public partial class Game
                 foreach (var cell in m.Machines.Keys) { if (cell.Equals(look.Cell)) at = k; k++; }
                 Menu.OpenCore(m, at);
                 break;
+            case UseKind.Teleporter:
+                var sender = (Vessel)aim.Thing;
+                Menu.OpenCore(sender, sender.Machines.Count); // its send page, after its machines
+                break;
             case UseKind.Place:
                 UsePlace((PoiPlaces.Hit)aim.Thing);
                 break;
@@ -177,6 +181,7 @@ public partial class Game
                 ((Vessel)aim.Thing).Structure.TryGet(aim.Look.Cell, out Block b);
                 return (b.Off ? "E  Light on" : "E  Light off") + "   ·   Shift+E  Colour";
             case UseKind.Machine: return "E  Machine";
+            case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return $"LOCKER {((Slice.Start.BunkerLocker)aim.Thing).Number} · SEALED";
             case UseKind.Rob: return "E  Rob";

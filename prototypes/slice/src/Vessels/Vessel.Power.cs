@@ -41,6 +41,7 @@ public sealed partial class Vessel
         Bar.Cool(dt);
         Structure.TickSpools((float)dt); // its parts' spin, on the sim's tick (the mesh only turns them by their clocks)
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
+        ShowSends();
         if (Flight != null) Flight.Power = Powered ? (float)Power.Supply : 0f;
         bool gravity = GravityHolds;
         if (Body.Core != null && Body.Core.On != gravity)
@@ -60,6 +61,35 @@ public sealed partial class Vessel
         double sun = System.Math.Clamp(Zone.ToSunAt(Body.WorldPosition.ToGodot()).Y, 0, 1); // the world's sun on it, not the sky's at the eye
         Weather.Model.Conditions air = Slice.Surface.SurfaceWeather.AirAt(Zone.Weather.Sim, Body.WorldPosition.ToGodot());
         return sun * System.Math.Min(1 - Power.Rules.SolarCloudCut * System.Math.Clamp(air.CloudCover, 0, 1), System.Math.Clamp(air.Solar, 0, 1));
+    }
+
+    int _sendsAt = -1;
+    double _sendMW;
+    bool? _short;
+
+    /// <summary>A send's power from its teleporters (their block's power, power.json "send"), MW; 0 with none.</summary>
+    public double SendMW
+    {
+        get
+        {
+            if (_sendsAt == Structure.Version) return _sendMW;
+            _sendsAt = Structure.Version;
+            _sendMW = 0;
+            foreach (var (_, b) in Structure.Blocks())
+                if (Structure.TypeOf(b) is { IsTeleporter: true } t) _sendMW = System.Math.Max(_sendMW, -t.Power);
+            return _sendMW;
+        }
+    }
+
+    /// <summary>Its teleporters can send now: switched on, and its bank pays a send at once (no generator or sun pays it).</summary>
+    public bool CanSend => PowerOn && !IsWreck && SendMW > 0 && Power.CanSend(SendMW);
+
+    /// <summary>Its teleporters' pads show its bank short of a send (their other mode: red, a bolt lit), changed only as that does.</summary>
+    void ShowSends()
+    {
+        if (SendMW <= 0 || _short == !CanSend) return;
+        _short = !CanSend;
+        FlagBlocks(t => t.IsTeleporter, BlockFlags.Alt, !CanSend, _ => true);
     }
 
     /// <summary>

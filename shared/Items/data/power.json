@@ -33,6 +33,9 @@
 //               fold crystal from core storage only while it recharges (crystal per hit point, owner 15 Nov;
 //               "recharging only is fine"). Switched off or unpowered, it is down. Empyrion's small shield
 //               generator, 4,000 points and 500 a second over two cells, read per cell for T1 (2x1x2): 8,000 and 1,000.
+//   send        a teleporter's send: paid once, at the moment of sending, off the sending structure's bank, its block's
+//               power (Empyrion's capital teleporter, 6,000 kW, x1/8 as a capital part) for these seconds: all of it or
+//               nothing, and no faster than the bank gives out. Idle it draws nothing, and the receiving end none (owner, 12 Nov).
 //   solar       solar panels (function "solar", their power the most they give in full sun) charge the
 //               capacitors before any fuel burns: their share is the sun's height (day, night and latitude)
 //               times what the cloud lets through (1 - cloudCut x cover).
@@ -67,5 +70,6 @@
     "fold-drive": { "fuel": "fold-crystal", "per": 1, "unit": "LY", "spool": 15, "reach": { "fold-drive-t1": 30, "fold-drive-t2": 75 } }
   },
   "shield": { "fuel": "fold-crystal", "foldPerHp": 0.0002, "cooldown": 15, "blocks": { "shield-t1": { "hp": 8000, "recharge": 1000 }, "shield-t2": { "hp": 45000, "recharge": 5625 }, "shield-t3": { "hp": 150000, "recharge": 18750 } } },
+  "send": 2,
   "solar": { "cloudCut": 0.75 }
 }

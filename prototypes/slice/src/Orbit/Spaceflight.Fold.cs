@@ -104,11 +104,7 @@ public partial class Spaceflight
     {
         readonly Spaceflight _f;
         readonly int _star;
-        Task<StarSystem> _system;
-        WorldManager.SystemInPlay _away;
-        Making _making;
-        OrbitZone _zone;
-        bool _arrived, _asked, _made, _warmed;
+        AwayMaking _making;
 
         public FoldDestination(Spaceflight flight, int star)
         {
@@ -118,15 +114,67 @@ public partial class Spaceflight
 
         public string Name => _f.Stars.Galaxy.Name(_star);
 
-        public SurfaceZone Zone => _zone ?? _making?.Orbit;
+        public SurfaceZone Zone => _making?.Zone;
 
-        /// <summary>What letting go of the system left took on the main thread, ms (tests read it).</summary>
-        public double LeftMs { get; private set; }
+        public void Begin(Spaceflight flight) => _making = new AwayMaking(flight, _star, system => system.Star);
 
-        public void Begin(Spaceflight flight)
+        public bool Step(Spaceflight flight) => _making.Step(flight);
+
+        /// <summary>In the star's high orbit, at its zone's centre (on the side of it its world's seed picks), facing the star.</summary>
+        public JumpArrival Arrival(Spaceflight flight, Vessel carrier)
         {
+            OrbitZone o = _making.Orbit;
+            o.Move();
+            Celestial star = o.Home;
+            N.Vector3 centre = star.Centre.ToNumerics();
+            N.Vector3 at = flight.ClearOf(o, centre, Spaceflight.Toward(o), flight.HighOrbit(o, star), star);
+            N.Quaternion turn = N.Quaternion.Normalize(Between(N.Vector3.Transform(-N.Vector3.UnitZ, carrier.Body.Rotation), N.Vector3.Normalize(centre - at)) * carrier.Body.Rotation);
+            return new JumpArrival(o, at, turn);
+        }
+
+        public void Left(Spaceflight flight, SurfaceZone from)
+        {
+            _making.Left(flight, from);
+            flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
+            _making = null; // the jump's record keeps no hold on a system once it is let go of
+        }
+
+        public void Dropped(Spaceflight flight)
+        {
+            _making?.Dropped(flight);
+            _making = null;
+        }
+    }
+
+    /// <summary>
+    /// A star's system and the world of one of its bodies made for a jump there (a fold's to its star, a teleport's to a pad out among the
+    /// stars), a piece a tick from the moment it starts: the system's model off the main thread, then, for a system not in play, its sky and
+    /// light and its far looks' array, then the body's world by the world manager's one making of it, and its far looks drawn once behind
+    /// the tunnel's cover. Arrived, the system left goes as a fold's does (<see cref="Left"/>).
+    /// </summary>
+    sealed class AwayMaking
+    {
+        readonly int _star;
+        readonly Func<StarSystem, Orbiter> _body;
+        readonly Task<StarSystem> _system;
+        WorldManager.SystemInPlay _away;
+        Making _making;
+        bool _arrived, _asked, _made, _warmed;
+
+        /// <summary>The body's orbit world, once made.</summary>
+        public OrbitZone Orbit { get; private set; }
+
+        /// <summary>The zone it arrives in, once known: the body's orbit world, made or being made.</summary>
+        public OrbitZone Zone => Orbit ?? _making?.Orbit;
+
+        /// <summary>The body it goes to, once the system's model is made.</summary>
+        public Orbiter Body => _system.IsCompletedSuccessfully ? _body(_system.Result) : null;
+
+        public AwayMaking(Spaceflight flight, int star, Func<StarSystem, Orbiter> body)
+        {
+            _star = star;
+            _body = body;
             StarProfile profile = flight.Worlds.Profile;
-            int star = _star;
             _system = Task.Run(() => profile.System(star));
         }
 
@@ -134,6 +182,7 @@ public partial class Spaceflight
         public double WorstStageMs { get; private set; }
         public string WorstStage { get; private set; } = "";
 
+        /// <summary>One piece of making it, on the main thread: true once it can be entered.</summary>
         public bool Step(Spaceflight flight)
         {
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -151,9 +200,9 @@ public partial class Spaceflight
             if (!_asked)
             {
                 if (!_system.IsCompleted) return false;
-                if (_system.IsFaulted) throw new InvalidOperationException($"{Name}'s system failed to build", _system.Exception);
+                if (_system.IsFaulted) throw new InvalidOperationException($"star {_star}'s system failed to build", _system.Exception);
                 stage = _away == null ? "its sky and light" : _away.Surfaces == null ? "its far looks' array" : "its zone";
-                MakeSpace(flight, _system.Result); // a piece a tick: its sky, its far looks' array, then the star's zone asked for
+                MakeSpace(flight, _system.Result); // a piece a tick: its sky, its far looks' array, then the body's zone asked for
                 return false;
             }
             // One thing a tick: the sky's textures go up one a tick, and nothing else rides on that tick.
@@ -166,12 +215,12 @@ public partial class Spaceflight
             }
             stage = "a far look";
             _away?.Surfaces?.Pump();
-            if (_zone == null)
+            if (Orbit == null)
             {
                 bool made = _making.Step();
                 stage = flight.Worlds.Doing ?? "its zone";
                 if (!made) return false;
-                _zone = _making.Orbit;
+                Orbit = _making.Orbit;
             }
             if (!_warmed && flight.Jumping is { Holding: true, InTunnel: >= CoverFrom })
             {
@@ -179,14 +228,14 @@ public partial class Spaceflight
                 // (it compiled 26 of them there: 100 ms on the minimum spec).
                 _warmed = true;
                 stage = "warming its looks";
-                _zone.Space.ShowBodies(true);
+                Orbit.Space.ShowBodies(true);
             }
             return (_away?.Stars.Ready ?? true) && _warmed;
         }
 
         /// <summary>
-        /// The space round the star, by the world manager's one making of it: a system in play's (the start system's, a warp's to the
-        /// star), else a new system's, made a piece a tick (its sky and light, its far looks' array) and into play first.
+        /// The space round the body, by the world manager's one making of it: in a system in play (the start system, a warp's to the
+        /// star), else in a new system, made a piece a tick (its sky and light, its far looks' array) and into play first.
         /// </summary>
         void MakeSpace(Spaceflight flight, StarSystem system)
         {
@@ -201,7 +250,7 @@ public partial class Spaceflight
                     Star = _star, System = system, Light = light, Share = worlds.Profile.Share(_star, system.Home),
                     Stars = new GalaxySky(galaxy, _star, galaxy.SystemSeed(_star)), // baked on a worker from now
                 };
-                worlds.Add(_away); // in play from now, its things put back once the fold arrives
+                worlds.Add(_away); // in play from now, its things put back once the jump arrives
                 return;
             }
             if (_away is { Surfaces: null })
@@ -210,39 +259,23 @@ public partial class Spaceflight
                 return;
             }
             _asked = true;
-            _making = worlds.Make(inPlay.System.Star, out _made);
-            if (_making == null) _zone = worlds.OrbitOf(inPlay.System.Star);
+            Orbiter body = _body(inPlay.System);
+            _making = worlds.Make(body, out _made);
+            if (_making == null) Orbit = worlds.OrbitOf(body);
         }
 
-        /// <summary>In the star's high orbit, at its zone's centre (on the side of it its world's seed picks), facing the star.</summary>
-        public JumpArrival Arrival(Spaceflight flight, Vessel carrier)
-        {
-            OrbitZone o = _zone;
-            o.Move();
-            Celestial star = o.Home;
-            N.Vector3 centre = star.Centre.ToNumerics();
-            N.Vector3 at = flight.ClearOf(o, centre, Spaceflight.Toward(o), flight.HighOrbit(o, star), star);
-            N.Quaternion turn = N.Quaternion.Normalize(Between(N.Vector3.Transform(-N.Vector3.UnitZ, carrier.Body.Rotation), N.Vector3.Normalize(centre - at)) * carrier.Body.Rotation);
-            return new JumpArrival(o, at, turn);
-        }
+        /// <summary>What letting go of the system left took on the main thread, ms (tests read it).</summary>
+        public double LeftMs { get; private set; }
 
+        /// <summary>Arrived: the system left goes as any other star's arrival has it go (<see cref="IntoSystem"/>).</summary>
         public void Left(Spaceflight flight, SurfaceZone from)
         {
             _arrived = true;
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            WorldManager worlds = flight.Worlds;
-            WorldManager.SystemInPlay left = worlds.SystemOf(from), here = worlds.SystemOf(_zone);
-            here.Arrived = true;
-            bool home = left == worlds.Home;
-            if (home) flight.ParkHome(); // the start system: parked as it was
-            worlds.FreeUnheld(); // every star's system out there that no sleeper is on: freed whole
-            if (here == worlds.Home) worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
-            else worlds.Restore(here);
-            flight.Game.SleepersFaction.Charts.Visited.Add(_star);
-            flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
+            string fate = flight.IntoSystem(from, Orbit);
             LeftMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            GD.Print($"[fold: the system left {(home ? here != worlds.Home ? "parked" : "in play again" : worlds.Systems.Contains(left) ? "kept, a sleeper on it" : "freed")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
-            (_away, _making, _zone) = (null, null, null); // the jump's record keeps no hold on a system once it is let go of
+            GD.Print($"[away: the system left {fate} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
+            (_away, _making, Orbit) = (null, null, null);
         }
 
         public void Dropped(Spaceflight flight)
@@ -250,9 +283,27 @@ public partial class Spaceflight
             if (_arrived) return;
             WorldManager worlds = flight.Worlds;
             if (_away != null) worlds.FreeSystem(_away); // a new system: it goes whole, what was still being made with it too
-            else if (_made) worlds.Unmake(_making); // the star's zone started for this fold: it goes with it
-            (_away, _making, _zone) = (null, null, null);
+            else if (_made) worlds.Unmake(_making); // the body's zone started for this jump: it goes with it
+            (_away, _making, Orbit) = (null, null, null);
         }
+    }
+
+    /// <summary>
+    /// The local sleeper has arrived from one star's system in another's (a fold, a teleport): the system arrived in is in play (its
+    /// things put back from the ledger), and the system left goes: the start system parked as it was, any other freed whole unless a
+    /// sleeper is still on it. What became of the system left, for the log.
+    /// </summary>
+    string IntoSystem(SurfaceZone from, SurfaceZone to)
+    {
+        WorldManager.SystemInPlay left = Worlds.SystemOf(from), here = Worlds.SystemOf(to);
+        here.Arrived = true;
+        bool home = left == Worlds.Home && here != left;
+        if (home) ParkHome(); // the start system: parked as it was
+        Worlds.FreeUnheld(); // every star's system out there that no sleeper is on: freed whole
+        if (here == Worlds.Home) Worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
+        else Worlds.Restore(here);
+        Charts.Visited.Add(here.Star);
+        return home ? "parked" : here == Worlds.Home ? "in play again" : Worlds.Systems.Contains(left) ? "kept, a sleeper on it" : "freed";
     }
 
     /// <summary>The seed the system's frame stands against the galaxy by (<see cref="SkyFrame.Tilt"/>): the start world's at home, the star's own elsewhere.</summary>

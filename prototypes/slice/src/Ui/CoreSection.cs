@@ -119,7 +119,11 @@ public sealed class CoreSection : IMenuSection
         _structure.Build(g, new Rect2(body.Position, new Vector2(400, body.Size.Y)));
         float barH = BarStrip(g, v2, body.Position + new Vector2(420, 0), 620);
         var machines = new Rect2(body.Position + new Vector2(420, barH), new Vector2(620, body.Size.Y - barH));
-        if (v2.Machines.Count == 0)
+        bool sends = v2.SendMW > 0;
+        if (sends && g.Tab("core:teleport", new Rect2(machines.Position + new Vector2(v2.Machines.Count * 140, 0), new Vector2(130, 30)), "TELEPORT", _machine == v2.Machines.Count, C.Accent2))
+            _machine = v2.Machines.Count;
+        if (sends && _machine == v2.Machines.Count) Teleports(g, new Rect2(machines.Position + new Vector2(0, 40), new Vector2(machines.Size.X, machines.Size.Y - 40)), v2);
+        else if (v2.Machines.Count == 0)
         {
             g.Caption("MANUFACTURING", machines.Position, machines.Size.X);
             g.Text("NONE", machines.Position + new Vector2(0, 40), C.Dim, 15);
@@ -139,6 +143,39 @@ public sealed class CoreSection : IMenuSection
         {
             Title = $"{v2.Name} storage", Grid = v2.StorageGrid, Vessel = v2, Where = () => v2.Body.Position.ToGodot(),
         }));
+    }
+
+    List<Slice.Orbit.TeleportPad> _pads = new();
+    ulong _padsAt;
+
+    /// <summary>
+    /// The teleport page: every teleporter the sleepers have built, a row each (structure, world, how far), and the send's state: CAP
+    /// while the bank can't pay a send. A row sends you, standing on one of this structure's pads.
+    /// </summary>
+    void Teleports(Gui g, Rect2 r, Vessel v)
+    {
+        Slice.Orbit.Spaceflight flight = _game.Spaceflight;
+        if (Time.GetTicksMsec() - _padsAt > 1000 || _padsAt == 0)
+        {
+            _pads = flight.Pads();
+            _padsAt = Time.GetTicksMsec();
+        }
+        var here = flight.PadUnder(_game.Local.Body);
+        string state = flight.Jumping?.Running == true ? "SENDING" : !v.PowerOn ? "POWER OFF" : !v.CanSend ? "CAP" : here?.Vessel != v ? "OFF PAD" : "READY";
+        g.Text($"{state}   {v.SendMW * v.Power.Rules.SendSeconds:F2} MJ", r.Position, state is "READY" or "SENDING" ? C.Accent2 : C.Danger, 15);
+        float y = r.Position.Y + 30, rowH = 36;
+        for (int i = 0; i < _pads.Count && y + rowH <= r.End.Y; i++, y += rowH + 4)
+        {
+            Slice.Orbit.TeleportPad pad = _pads[i];
+            bool self = pad.Vessel != null && here is var (hv, hc) && hv == pad.Vessel && hc == pad.Cell;
+            var row = new Rect2(r.Position.X, y, r.Size.X, rowH);
+            if (g.Button($"core:teleport:{i}", row, "", C.Accent2, enabled: !self && state == "READY"))
+                flight.Teleport(pad);
+            Color text = self ? C.Dim : C.Text;
+            g.TextIn(HudLayout.Fit(UiTheme.Label, 16, pad.Name.ToUpperInvariant(), 220), new Rect2(row.Position + new Vector2(14, 6), new Vector2(220, 24)), text, 16);
+            g.TextIn(HudLayout.Fit(UiTheme.Label, 16, pad.World, 180), new Rect2(row.Position + new Vector2(244, 6), new Vector2(180, 24)), text, 16);
+            g.TextIn(flight.Away(pad), new Rect2(row.Position + new Vector2(430, 6), new Vector2(row.Size.X - 440, 24)), text, 16, HorizontalAlignment.Right);
+        }
     }
 
     /// <summary>A slot of the structure's bar picked up in the strip.</summary>

@@ -234,7 +234,8 @@ public partial class BuildTest
     /// <summary>
     /// The approved device sheet (owner, 12 Dec: "Alright, lets go with that"): each kind has its styles, A first; what each seals
     /// is what the sheet labels it (machines all round; a solar panel and the shields their bottom, a hover plate and gear their
-    /// mount top, a drill, laser or harvester its mount back and never its front; masts, lights and ladders nothing);
+    /// mount top, a drill, laser or harvester its mount back and never its front; masts, lights and ladders nothing; a teleporter's
+    /// booth all round, its glass tube its top and bottom, its ring gate its bottom);
     /// every kind the sheet says moves has a moving or pulsing piece; and every moving piece, swept through its whole turn or
     /// stroke on the block's true size as the shader moves it, stays inside its box.
     /// </summary>
@@ -244,7 +245,7 @@ public partial class BuildTest
         {
             ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
             ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3,
-            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 1, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1,
+            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 1, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3,
         };
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
         var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
@@ -279,6 +280,8 @@ public partial class BuildTest
                 "solar" => m == Bit(Dir.NegY),
                 "shield" => (m & Bit(Dir.NegY)) != 0 && (some & Bit(Dir.PosY)) == 0,
                 "fold-drive" when t.StyleName == "B" => m == Bit(Dir.NegY) && (some & Bit(Dir.PosY)) == 0,
+                "teleporter" when t.StyleName == "B" => m == (Bit(Dir.NegY) | Bit(Dir.PosY)),
+                "teleporter" when t.StyleName == "C" => m == Bit(Dir.NegY),
                 "hover" or "gear" => m == Bit(Dir.PosY),
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
@@ -292,7 +295,7 @@ public partial class BuildTest
 
         var moves = new[] { "generator/a", "generator/c", "gyro/b", "life-support/b", "fabricator/a", "fabricator/b", "fabricator/c", "deconstructor/a", "deconstructor/b",
             "warp-drive/a", "warp-drive/c", "fold-drive/a", "fold-drive/b", "scanner/a", "scanner/b", "drill/a", "drill/b", "drill/c", "mining-laser/a",
-            "harvester/a", "harvester/b", "harvester/c" };
+            "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
         bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;
         var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList();
@@ -302,10 +305,11 @@ public partial class BuildTest
         Check(swept > 0 && outside.Count == 0, $"all {swept} moving pieces stay inside their box through their whole turn or stroke ({string.Join(", ", outside.Distinct().Take(10))})");
 
         // Tools in use only (owner, 12 Dec): a drill's bits and a harvester's drums spin up and down; every other kind's work as they always do.
+        // A teleporter's lights run only while it sends (and on the pad it sends to), up in half a second, down in one.
         bool Tool(BlockType t) => t.Function is "drill" or "harvester";
-        var spooled = Looks(kinds).Where(t => t.Parts.Concat(t.Detail).Any(p => p.Motion is { Kind: not MotionKind.Pulse } m && (m.Spool != null) != Tool(t))).Select(Named).ToList();
-        Check(spooled.Count == 0 && Looks(kinds).Where(Tool).All(t => Spooling.Of(t) == new Spool(1f, 1.5f)),
-            $"a drill's and a harvester's moving pieces spin only in use, up in 1 s and down in 1.5 s; no other kind's ({string.Join(", ", spooled)})");
+        var spooled = Looks(kinds).Where(t => t.Parts.Concat(t.Detail).Any(p => p.Motion is { Kind: not MotionKind.Pulse } m && (m.Spool != null) != (Tool(t) || t.IsTeleporter))).Select(Named).ToList();
+        Check(spooled.Count == 0 && Looks(kinds).Where(Tool).All(t => Spooling.Of(t) == new Spool(1f, 1.5f)) && Looks(kinds).Where(t => t.IsTeleporter).All(t => Spooling.Of(t) == new Spool(0.5f, 1f)),
+            $"a drill's and a harvester's moving pieces spin only in use, up in 1 s and down in 1.5 s, a teleporter's only as it sends, up in 0.5 s and down in 1 s; no other kind's ({string.Join(", ", spooled)})");
         var spin = new Spooling(new Spool(1f, 1.5f)) { Input = true };
         var clocks = new List<double>();
         for (int i = 0; i < 40; i++) { if (i == 15) spin.Input = false; spin.Tick(0.1f); clocks.Add(spin.Clock); }

@@ -263,6 +263,9 @@ public sealed class ZoneLedger
         return (items, blocks);
     }
 
+    /// <summary>Every zone the ledger has a record in.</summary>
+    public IEnumerable<string> Zones() => Table.All.Select(r => r.ZoneId).Distinct();
+
     /// <summary>What the ledger holds in a zone with its place: each record's id, type, claim, place and items (to be put back there).</summary>
     public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items)> KeptIn(string zone)
     {

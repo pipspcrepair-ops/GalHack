@@ -14,6 +14,11 @@
   "schema": "galhack.styles",
   "version": 1,
   "styles": {
+    "teleporter": [
+      {"id": "a", "name": "A", "look": "teleporter-a"},
+      {"id": "b", "name": "B", "look": "teleporter-b"},
+      {"id": "c", "name": "C", "look": "teleporter-c"}
+    ],
     "generator": [
       {"id": "a", "name": "A", "look": "generator-a"},
       {"id": "b", "name": "B", "look": "generator-b"},

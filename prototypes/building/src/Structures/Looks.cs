@@ -40,6 +40,9 @@ public static class Looks
     /// <summary>A tool's bits and drums, in use only while worked (owner, 12 Dec): a second up to speed, a second and a half to coast still.</summary>
     static readonly Spool Worked = new(1f, 1.5f);
 
+    /// <summary>A teleporter's lights run while it sends, and on the pad it arrives at: up in half a second, still again over one. (Before All: statics start in order.)</summary>
+    static readonly Spool Sending = new(0.5f, 1f);
+
     static Look At(Builder fn, float w, float h, float d) => new(fn, new Vector3(w, h, d));
     static Look Own(Builder fn) => new(fn, Vector3.One, true);
 
@@ -69,6 +72,8 @@ public static class Looks
         ["gun-salvage"] = Own(GunSalvage), ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
+        ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
+        ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
     };
 
     public static bool Exists(string look) => All.ContainsKey(look);
@@ -590,6 +595,95 @@ public static class Looks
         for (int i = 1; i < 4; i++) s.Rect("+z", i * 0.21f - 0.015f, 0.05f, i * 0.21f + 0.015f, 1.05f, DK);
         for (int j = 1; j < 5; j++) s.Rect("+z", 0.05f, j * 0.22f - 0.015f, 0.79f, j * 0.22f + 0.015f, DK);
         Tip(s);
+    }
+
+    // ==================================================================== TELEPORTER (violet)
+    // The owner picked A, the booth (13 Dec); B and C are its other styles (weapons-sheet-src/teleporter_sheet.py). Each has a pad a
+    // person stands on with headroom, a collider only where something stands, so the way in is open.
+
+    /// <summary>The pad's and the lights' violet.</summary>
+    const uint TPG = 0xc9a6ff;
+
+
+    /// <summary>
+    /// A teleporter's lit pad, round (cx, cz) from t0 to t1 up: violet, and in its block's other mode (its bank can't pay a send) red
+    /// with a bolt lit on it.
+    /// </summary>
+    static void Pad(Sheet s, float cx, float cz, float r, float t0, float t1)
+    {
+        foreach (bool cap in new[] { false, true })
+        {
+            s.Mode = cap;
+            s.Frustum(1, cx, cz, r, r, t0, t1, cap ? RED : TPG, 28, glowCap: cap ? RED : TPG);
+        }
+        float h = 0.18f;
+        s.Plane(cx - h, t0, cz - h, cx + h, t1, cz + h);
+        s.Rect("+y", 0, 0, 2 * h, 2 * h, RED, true).Finish = new PartFinish { Color = RED, Texture = FaceTexture.Smooth, Symbol = DeviceSymbol.Bolt };
+        s.Mode = null;
+    }
+
+    /// <summary>
+    /// A, the booth: an alcove open at the front, its walls each a box of their own so the alcove is open to walk into (a hollowed body
+    /// collides whole). Closed at its back, the alcove is a dead end: it seals every face. Its wall strips run down while it sends.
+    /// </summary>
+    static void TpA(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.2f, D, ST); s.Rect("+y", 0.15f, 0, 1.85f, 1.8f, HW);                   // floor
+        s.Box(0, 2.6f, 0, W, H, D, ST); s.Rect("-y", 0.15f, 0.2f, 1.85f, D, HW);                  // roof
+        s.Rect("+z", 0.15f, 0.12f, 1.85f, 0.26f, VIO, true);                                      // accent over the mouth
+        s.Box(0, 0.2f, 0, 0.15f, 2.6f, D, ST); s.Rect("+x", 0, 0, 1.8f, 2.4f, HW);                // flanks
+        s.Box(1.85f, 0.2f, 0, W, 2.6f, D, ST); s.Rect("-x", 0.2f, 0, D, 2.4f, HW);
+        s.Box(0.15f, 0.2f, 0, 1.85f, 2.6f, 0.2f, ST); s.Rect("+z", 0, 0, 1.7f, 2.4f, HB);        // back
+        s.Frustum(1, 1.0f, 1.1f, 0.7f, 0.7f, 0.2f, 0.26f, DK, 28);
+        Pad(s, 1.0f, 1.1f, 0.58f, 0.26f, 0.28f);
+        s.Layer = -1;
+        s.Frustum(1, 1.0f, 1.1f, 0.5f, 0.5f, 2.6f, 2.52f, TPG, 28, glowCap: TPG);                // emitter, lit face down
+        for (int row = 0; row < 3; row++)
+        {
+            float y = 0.7f + 0.6f * row;
+            s.Moving = PartMotion.Slide(s.Vector(0, -0.25f, 0), 3f, -2.1f * row);                  // each row a third behind the one above: they run down
+            foreach (var (x0, x1) in new[] { (0.15f, 0.21f), (1.79f, 1.85f) }) s.Box(x0, y, 0.5f, x1, y + 0.08f, 1.8f, TPG, true);
+        }
+        s.Moving = null; s.Layer = 0;
+    }
+
+    /// <summary>
+    /// B, the glass tube between a plinth and a cap on four posts; its two glass doors stand slid round behind it, so its front is the
+    /// way in (glass draws still). Air runs round the tube between the posts: it seals its top and bottom. A ring of light rises while it sends.
+    /// </summary>
+    static void TpB(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.25f, D, ST); s.Rect("+z", 0.3f, 0.08f, 1.7f, 0.17f, VIO, true);
+        s.Box(0, 2.65f, 0, W, H, D, ST); s.Rect("+z", 0.3f, 0.13f, 1.7f, 0.22f, VIO, true);
+        foreach (var (x, z) in new[] { (0f, 0f), (W - 0.2f, 0f), (0f, D - 0.2f), (W - 0.2f, D - 0.2f) }) s.Box(x, 0.25f, z, x + 0.2f, 2.65f, z + 0.2f, DP);
+        Pad(s, 1.0f, 1.0f, 0.7f, 0.25f, 0.29f);
+        s.Layer = -1;
+        foreach (float a in new[] { MathF.PI, 1.5f * MathF.PI }) s.Band(1, 1.0f, 1.0f, 0.9f, 0.25f, 2.65f, a, a + 0.5f * MathF.PI, Glazing, 8);
+        s.Moving = PartMotion.Slide(s.Vector(0, 1.0f, 0), 2.4f, 0f);
+        s.Frustum(1, 1.0f, 1.0f, 0.85f, 0.85f, 1.42f, 1.48f, TPG, 32, caps: false, glow: true);
+        s.Moving = null; s.Layer = 0;
+    }
+
+    /// <summary>
+    /// C, the ring gate: three halos on two side posts over an open pad, each halo touching both posts. Open on four sides: it seals its
+    /// bottom. Its halos spin and a ring of light runs up while it sends.
+    /// </summary>
+    static void TpC(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.2f, D, ST); s.Rect("+z", 0.3f, 0.06f, 1.7f, 0.14f, VIO, true);
+        s.Box(0, 0.2f, 0.85f, 0.15f, 2.9f, 1.15f, DP); s.Box(W - 0.15f, 0.2f, 0.85f, W, 2.9f, 1.15f, DP);  // side posts
+        s.Box(0, 2.9f, 0.85f, W, 3.0f, 1.15f, DP);                                                         // crossbar
+        Pad(s, 1.0f, 1.0f, 0.7f, 0.2f, 0.24f);
+        s.Layer = -1;
+        foreach (float y in new[] { 0.9f, 1.7f, 2.5f })
+        {
+            s.Moving = PartMotion.Spin(s.Point(1.0f, y, 1.0f), s.Axis(1), y < 1.5f ? 1.2f : y < 2f ? -1.6f : 2f);
+            s.Frustum(1, 1.0f, 1.0f, 0.85f, 0.85f, y, y + 0.1f, LT, 32, caps: false);
+            s.Frustum(1, 1.0f, 1.0f, 0.84f, 0.84f, y + 0.03f, y + 0.07f, TPG, 32, caps: false, glow: true);
+        }
+        s.Moving = PartMotion.Slide(s.Vector(0, 1.1f, 0), 2.4f, 0f);
+        s.Frustum(1, 1.0f, 1.0f, 0.6f, 0.6f, 1.42f, 1.48f, TPG, 32, caps: false, glow: true);
+        s.Moving = null; s.Layer = 0;
     }
 
     // ==================================================================== UTILITY (violet)
@@ -1205,6 +1299,22 @@ public static class Looks
             Part part = Add(polygons, col, glow, pulse);
             if (caps && glowCap is uint gc && capAt1.Count > 0) Add(capAt1, gc, true, pulse, detail: true).Mount = null;
             return part;
+        }
+
+        /// <summary>
+        /// A curved band of a round piece's side along an axis (see <see cref="Frustum"/>), radius r from t0 to t1, from angle a0 to a1
+        /// (radians, from the first cross axis toward the second), in n flat steps facing out: a door of glass round a tube.
+        /// </summary>
+        public Part Band(int axis, float c0, float c1, float r, float t0, float t1, float a0, float a1, uint col, int n)
+        {
+            var polygons = new List<Polygon>();
+            Vector3 At(float t, float a) => Round(axis, c0, c1, t, r * MathF.Cos(a), r * MathF.Sin(a));
+            for (int i = 0; i < n; i++)
+            {
+                float u = a0 + (a1 - a0) * i / n, w = a0 + (a1 - a0) * (i + 1) / n, m = (u + w) / 2;
+                polygons.Add(Flat(new[] { At(t0, u), At(t0, w), At(t1, w), At(t1, u) }, At(t0, m) - Round(axis, c0, c1, t0, 0, 0)));
+            }
+            return Add(polygons, col, false);
         }
 
         /// <summary>How a round piece along an axis scales (see <see cref="Frustum"/>): its cross axes by the smaller factor, its own with the block unless it keeps its proportions.</summary>

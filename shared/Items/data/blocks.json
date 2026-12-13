@@ -47,6 +47,9 @@
 //                level and parent (gatling 3 and rocket launcher 7 as before, railgun 15, pulse laser 20; turrets 5,
 //                rocket and flak 12, plasma 20, artillery 25; point defence 17, the design's anti-air row); the salvage
 //                laser is the mining laser T2's bill and node, its turret Empyrion's tool turret, at 20.
+//                The teleporter takes Empyrion's capital teleporter's recipe the same way, an energy matrix a control
+//                unit and a pentaxid element a warp cell; its level 15 and cost 3 are generator T4's (Empyrion puts both
+//                at level 15 for 20 points), under comms T2 (it links the structures comms reach).
 //
 // No block is limited to a mode: a core's mode changes what its blocks do, never which blocks it takes.
 {
@@ -113,6 +116,7 @@
     "life-support-t1": {"bill": {"iron-plate": 6, "copper-wire": 4, "winding": 1}, "unlock": {"level": 2, "cost": 0, "parent": "generator-t1", "tab": "structures"}, "was": ["life-support-pod"]},
     "life-support-t2": {"bill": {"iron-plate": 16, "copper-wire": 10, "winding": 4, "circuit-board": 2}, "unlock": {"level": 8, "cost": 1, "parent": "life-support-t1", "tab": "structures"}},
     "life-support-t3": {"bill": {"iron-plate": 40, "copper-wire": 20, "winding": 8, "control-unit": 2}, "unlock": {"level": 14, "cost": 2, "parent": "life-support-t2", "tab": "structures"}},
+    "teleporter": {"bill": {"control-unit": 4, "copper-wire": 10, "winding": 12, "power-unit": 5, "warp-cell": 50}, "unlock": {"level": 15, "cost": 3, "parent": "comms-t2", "tab": "structures"}},
     "weather-forecast": {"bill": {"iron-plate": 6, "circuit-board": 4, "copper-wire": 6, "servo": 1}, "unlock": {"level": 7, "cost": 2, "parent": "generator-t1", "tab": "structures"}},
     "portable-fabricator": {"bill": {"iron-plate": 6, "winding": 2, "copper-wire": 4}, "unlock": {"level": 3, "cost": 2, "parent": "core", "tab": "structures"}, "was": ["portfab@large", "portfab@small"]},
     "fabricator-t1": {"bill": {"iron-plate": 12, "winding": 4, "copper-wire": 8, "glass": 2}, "unlock": {"level": 3, "cost": 1, "parent": "core", "tab": "structures"}, "was": ["smallfab@large", "smallfab@small"]},

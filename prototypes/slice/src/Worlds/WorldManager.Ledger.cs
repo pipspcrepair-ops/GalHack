@@ -78,6 +78,14 @@ public partial class WorldManager
         return id;
     }
 
+    /// <summary>The thing in play under a record id, or null.</summary>
+    public object Find(string id)
+    {
+        foreach (var (thing, known) in _ids)
+            if (known == id) return thing;
+        return null;
+    }
+
     // ---- What was left out among the stars --------------------------------------------------------
 
     /// <summary>Whether a ledger zone is one of a system out among the stars.</summary>

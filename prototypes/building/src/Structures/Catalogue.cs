@@ -275,6 +275,8 @@ public sealed class BlockType
     public bool IsCommandChair => Function == "chair";
     /// <summary>A force field's corner emitter (any plating).</summary>
     public bool IsFieldEmitter => Function == "field-emitter";
+    /// <summary>A teleporter: a pad a sleeper stands on to be sent to any other teleporter the sleepers have built.</summary>
+    public bool IsTeleporter => Function == "teleporter";
     public int Cells => Size.X * Size.Y * Size.Z;
 
     public static bool Has(int mask, Dir d) => (mask & (1 << (int)d)) != 0;

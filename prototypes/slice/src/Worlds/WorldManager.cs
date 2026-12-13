@@ -178,6 +178,16 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
         return AbroadPrefix(of.Star) + (z is OrbitZone o ? ZoneLedger.Orbit + "/" + KeyOf(o.Home.Body) : ZoneLedger.Surface + "/" + KeyOf(z.Body ?? of.Share.Body));
     }
 
+    /// <summary>A zone's name in the records read back (<see cref="NameOf"/>): its star, whether it is a surface, and its body's place in the system's list; null if it names none.</summary>
+    public static (int Star, bool Surface, int Body)? Parse(string zone)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(zone ?? "", $@"^{ZoneLedger.Star}(\d+)/({ZoneLedger.Orbit}|{ZoneLedger.Surface})/s\d+b(\d+)$");
+        return m.Success ? (int.Parse(m.Groups[1].Value), m.Groups[2].Value == ZoneLedger.Surface, int.Parse(m.Groups[3].Value)) : null;
+    }
+
+    /// <summary>A world's body: an orbit's own, a surface's, the start's for the start world.</summary>
+    public Orbiter BodyOf(SurfaceZone z) => z is OrbitZone o ? o.Home.Body : z.Body ?? (SystemOf(z) ?? Home).Share.Body;
+
     /// <summary>A wreck's record id carries its orbit's body key (every orbit's sites are numbered alike).</summary>
     string WreckPrefix(Vessel v) => v.Zone is OrbitZone o ? KeyOf(o.Home.Body) + "-" : "";
 }

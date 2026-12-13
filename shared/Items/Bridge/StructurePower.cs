@@ -54,6 +54,9 @@ public sealed class PowerRules
     /// <summary>The share of the sun a full cloud cover takes from the solar panels.</summary>
     public double SolarCloudCut { get; private init; }
 
+    /// <summary>A teleporter's send: seconds of its block's power, paid at once off the sending structure's bank.</summary>
+    public double SendSeconds { get; private init; }
+
     /// <summary>
     /// Generator fuels in the order a generator takes them from core storage: the least efficient first (fewest
     /// units per storage unit, then per item). The bulkiest fuel goes first, which frees the most room in the hold
@@ -95,6 +98,7 @@ public sealed class PowerRules
             ShieldCooldown = DataJson.Num(shield, "cooldown"),
             Shields = shields,
             SolarCloudCut = DataJson.Num(root.GetProperty("solar"), "cloudCut"),
+            SendSeconds = DataJson.Num(root, "send"),
             Fuels = items.Items.Where(i => i.FuelUnits > 0).OrderBy(i => i.FuelUnits / i.VolumeSu).ThenBy(i => i.FuelUnits).ToList(),
         };
     }
@@ -187,6 +191,24 @@ public sealed partial class StructurePower
 
     /// <summary>Power drawn from outside its blocks this tick (a force field), MW.</summary>
     public void AddLoad(double mw) => _extra += mw;
+
+    /// <summary>What a send of a block of so much power costs (power.json "send"): its power, MW, for the send's seconds, MJ.</summary>
+    public double SendMJ(double mw) => mw * _rules.SendSeconds;
+
+    /// <summary>The bank can pay a send of a block of so much power now: it holds the energy and gives out that power.</summary>
+    public bool CanSend(double mw) => mw <= BankMW + 1e-12 && ChargeMJ >= SendMJ(mw) - 1e-12;
+
+    /// <summary>
+    /// A teleporter's send (power.json "send"), paid at once off the bank: all of it, or nothing taken when it can't (<see cref="CanSend"/>).
+    /// Nothing else pays it, the generators and the sun only refill the bank after.
+    /// </summary>
+    public bool Send(double mw)
+    {
+        if (!CanSend(mw)) return false;
+        ChargeMJ -= SendMJ(mw);
+        GeneratorsPaused = false; // drawn on: they run again
+        return true;
+    }
 
     /// <summary>A drive's reach for one jump (AU or LY, per its rule): what the jump fuel in core storage takes it, no further than its best block jumps; null if none is fitted.</summary>
     public (double Reach, string Unit)? Range(string function)

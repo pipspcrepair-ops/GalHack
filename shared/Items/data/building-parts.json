@@ -77,6 +77,9 @@
       "id": "life-support-t3", "name": "Life Support T3", "function": "life-support", "hp": 5400, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.748, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.08748, "size": [3, 4, 3], "air": 84375
     },
     {
+      "id": "teleporter", "name": "Teleporter", "function": "teleporter", "hp": 111, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.3125, "color": "4d5563", "glow": "c9a6ff", "attach": "all", "power": -0.375, "size": [2, 3, 2]
+    },
+    {
       "id": "weather-forecast", "name": "Weather Forecast", "function": "forecast", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.06, "color": "4d5563", "glow": "7fd4ff", "attach": ["-y"], "airtight": "none", "covers": "none", "collide": "parts", "power": -0.004,
       "parts": [
         {"box": [-0.32, -0.5, -0.32, 0.32, -0.3, 0.32], "style": "body"},
