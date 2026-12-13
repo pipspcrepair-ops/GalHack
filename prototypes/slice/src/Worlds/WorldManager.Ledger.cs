@@ -32,12 +32,12 @@ public partial class WorldManager
         Game.Game g = Game;
         Survivor s = g.Local.Body;
         Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
-        string sleeperZone = aboard != null ? ZoneLedger.Cabin(IdOf(aboard)) : NameOf(s.Zone);
+        Slice.Game.WorldKey sleeperZone = aboard != null ? CabinKeyOf(aboard) : WorldKeyOf(s.Zone);
         yield return new Holder(ZoneLedger.Sleeper, "sleeper", sleeperZone, aboard != null ? IdOf(aboard) : null, "Sleeper", g.Local.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers);
         foreach (SurfaceZone zone in AllZones())
         {
             if (zone == null || !zone.IsNodeReady()) continue; // not set up yet: nothing in it
-            string name = NameOf(zone);
+            Slice.Game.WorldKey name = WorldKeyOf(zone);
             bool freed = SystemOf(zone) != Home; // freed when its system is left: where each thing is goes in its record, to be put back
             foreach (Vessel v in zone.Vessels)
             {
@@ -61,6 +61,9 @@ public partial class WorldManager
         foreach (var (id, n) in from) to.Add(id, n);
     }
 
+    /// <summary>A structure's cabin's key: the structure's ID alone (<see cref="IdOf"/>), so it stays with the structure wherever it goes.</summary>
+    public Slice.Game.WorldKey CabinKeyOf(Vessel v) => Slice.Game.WorldKey.CabinOf(IdOf(v));
+
     /// <summary>A record id that stays with a thing for the game.</summary>
     public string IdOf(object thing)
     {
@@ -80,14 +83,8 @@ public partial class WorldManager
 
     // ---- What was left out among the stars --------------------------------------------------------
 
-    /// <summary>Whether a ledger zone is one of a system out among the stars.</summary>
-    public static bool IsStarZone(string zone) => zone != null && zone.StartsWith(ZoneLedger.Star, StringComparison.Ordinal);
-
-    /// <summary>The ledger's zone name prefix for a system out among the stars.</summary>
-    static string AbroadPrefix(int star) => ZoneLedger.StarZoneOf(star) + "/";
-
-    /// <summary>The ledger keeps the records of every system out among the stars but those in play.</summary>
-    bool KeptInLedger(string zone) => IsStarZone(zone) && !_systems.Exists(s => s.Arrived && zone.StartsWith(AbroadPrefix(s.Star), StringComparison.Ordinal));
+    /// <summary>The ledger keeps the records of every world in a system out of play (its anchor's system is none that has arrived).</summary>
+    bool KeptInLedger(Slice.Game.WorldKey zone) => zone.Kind == Slice.Game.WorldKind.Anchored && !_systems.Exists(s => s.Arrived && s.System.Root.Key == zone.Anchor.System);
 
     /// <summary>The totals of what is held: in play now, and kept in the ledger for systems out of play.</summary>
     internal (int Items, int Blocks) TotalsKept()
@@ -105,7 +102,7 @@ public partial class WorldManager
     {
         if (a == null) return;
         foreach (SurfaceZone zone in a.Zones.ToList())
-        foreach (var (id, type, claim, kept, items) in Ledger.KeptIn(NameOf(zone)).ToList())
+        foreach (var (id, type, claim, kept, items) in Ledger.KeptIn(WorldKeyOf(zone)).ToList())
         {
             if (_ids.ContainsValue(id)) continue; // there already
             // Its place and turn were kept in its zone's frame body's own (an orbit's world moves when it is entered again).

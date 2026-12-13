@@ -70,12 +70,16 @@ public sealed class Harness
         Game.FreePower = true;
         AirCells.Give(Game);
         GD.Print("  (setup: free power for the ship's generators, as in Creative)");
-        if (key.Star != Flight.StarHere) foreach (int x in FoldTo(key.Star)) yield return x;
-        Orbiter body = Flight.SystemHere.Bodies[key.Body];
+        if (key.Anchor.System != Flight.SystemHere.Root.Key) foreach (int x in FoldTo(StarOf(Game.Place.Galaxy, key))) yield return x;
+        Orbiter body = Flight.SystemHere.Bodies.First(b => b.Anchor == key.Anchor);
         if (key.Layer == Layer.Orbit && body != Flight.SystemHere.Home) throw new InvalidOperationException($"harness: no travel to another body's orbit ({key})");
         IEnumerable<int> trip = key.Layer == Layer.Orbit ? ToOrbit() : Arrive(body);
         foreach (int x in trip) yield return x;
     }
+
+    /// <summary>The catalogue star whose system holds a key's anchor: searched for, as a key never carries a catalogue index.</summary>
+    public static int StarOf(GalHack.Stars.Galaxy galaxy, WorldKey key) =>
+        Enumerable.Range(0, galaxy.Stars.Length).First(i => Anchor.Root(galaxy.SystemSeed(i)).Key == key.Anchor.System);
 
     /// <summary>
     /// TEST SHORTCUT (printed): the galaxy clock's start (<see cref="Game.Game.StartTimeOfDay"/>) moved so <paramref name="world"/>

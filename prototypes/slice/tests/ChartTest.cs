@@ -43,7 +43,8 @@ public partial class ChartTest : Node
     void Discovery()
     {
         var charts = new Charts();
-        WorldKey here = WorldKey.At(1, 0, 3, Layer.Surface), moon = WorldKey.At(1, 0, 4, Layer.Surface);
+        Anchor world = Anchor.Root(1).Child(AnchorKind.Star, Slot.Star).Child(AnchorKind.Planet, Slot.Inner, 3);
+        WorldKey here = WorldKey.At(1, world, Layer.Surface), moon = WorldKey.At(1, world.Child(AnchorKind.Moon, Slot.Moon), Layer.Surface);
         var places = new[] { ("ruin", "Ruined Mill", 1000.0, 1000.0), ("seam", "Seam Camp", 15900.0, 7900.0) };
         charts.LookAround(here, places, 3000, 3000, W, H);
         Check(!charts.Marks.Any(), "from far off, no place is on the chart");

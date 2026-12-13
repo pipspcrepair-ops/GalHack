@@ -7,6 +7,8 @@ using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Persistence;
 using Godot;
+using PlanetSurface.Skies;
+using Slice.Game;
 using Slice.Orbit;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -27,10 +29,16 @@ public partial class ZoneTest : Node
 {
     string _root;
 
+    /// <summary>A world's ground and its orbit, of a planet of the system the run's seed makes, and the Skiff's cabin.</summary>
+    static readonly ulong Seed = WorldChoice.Tested.Seed;
+    static readonly Anchor Planet = Anchor.Root(Seed).Child(AnchorKind.Star, Slot.Star).Child(AnchorKind.Planet, Slot.Inner, 1);
+    static readonly WorldKey Surface = WorldKey.At(Seed, Planet, Layer.Surface), Orbit = WorldKey.At(Seed, Planet, Layer.Orbit), Skiff = WorldKey.CabinOf("skiff");
+
     public override void _Ready()
     {
         var clock = Stopwatch.StartNew();
         _root = Path.Combine(OS.GetUserDataDir(), "zone-test");
+        GD.Print($"zones: {Surface} and its orbit");
         if (Directory.Exists(_root)) Directory.Delete(_root, true);
         try
         {
@@ -44,19 +52,19 @@ public partial class ZoneTest : Node
         GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    static List<Holder> World(string shipZone) => new()
+    static List<Holder> World(WorldKey shipZone) => new()
     {
-        new Holder(ZoneLedger.Sleeper, "sleeper", ZoneLedger.Cabin("skiff"), "skiff", "Sleeper", Bill.Of(("air-cell", 2), ("hull-plate", 7)), 0, Claim.Sleepers),
+        new Holder(ZoneLedger.Sleeper, "sleeper", Skiff, "skiff", "Sleeper", Bill.Of(("air-cell", 2), ("hull-plate", 7)), 0, Claim.Sleepers),
         new Holder("skiff", "structure", shipZone, null, "Skiff", Bill.Of(("iron-bar", 3)), 174, Claim.Sleepers),
-        new Holder("bunker", "structure", ZoneLedger.Surface, null, "Cryo Bunker", Bill.Of(("trail-ration", 4)), 400, Claim.Sleepers),
-        new Holder("wreck-one", "structure", ZoneLedger.Orbit, null, "Derelict", Bill.Of(("circuit-board", 5)), 377, Claim.None),
+        new Holder("bunker", "structure", Surface, null, "Cryo Bunker", Bill.Of(("trail-ration", 4)), 400, Claim.Sleepers),
+        new Holder("wreck-one", "structure", Orbit, null, "Derelict", Bill.Of(("circuit-board", 5)), 377, Claim.None),
     };
 
     string Fresh(string name)
     {
         string folder = Path.Combine(_root, name);
         var ledger = new ZoneLedger(folder);
-        Check(ledger.Snapshot(World(ZoneLedger.Surface)), $"a fresh ledger commits ({name})");
+        Check(ledger.Snapshot(World(Surface)), $"a fresh ledger commits ({name})");
         return folder;
     }
 
@@ -66,7 +74,7 @@ public partial class ZoneTest : Node
         string folder = Fresh("trace");
         var ledger = new ZoneLedger(folder, fresh: false);
         var faults = new FaultInjector { Trace = new List<string>() };
-        ledger.Cross("skiff", ZoneLedger.Orbit, faults);
+        ledger.Cross("skiff", Orbit, faults);
         return faults.Trace.ToList();
     }
 
@@ -82,7 +90,7 @@ public partial class ZoneTest : Node
             var ledger = new ZoneLedger(folder, fresh: false);
             var faults = new FaultInjector { CrashAt = i };
             bool crashed = false;
-            try { ledger.Cross("skiff", ZoneLedger.Orbit, faults); }
+            try { ledger.Cross("skiff", Orbit, faults); }
             catch (SimulatedCrash) { crashed = true; }
             Check(crashed, $"the crossing crashed at '{trace[i]}'");
             LoadResult load = new SaveStore(folder, ZoneLedger.Schemas()).Load();
@@ -91,13 +99,14 @@ public partial class ZoneTest : Node
                 Check(false, $"the save loads after a crash at '{trace[i]}': {string.Join("; ", load.Problems)}");
                 continue;
             }
-            SaveRecord ship = load.Table.Get("skiff");
-            if (ship.ZoneId is ZoneLedger.Surface or ZoneLedger.Orbit) oneZone++;
-            if (ship.ZoneId == (i >= commitAt ? ZoneLedger.Orbit : ZoneLedger.Surface)) rightZone++;
-            var (items, blocks) = ZoneLedger.Totals(World(ZoneLedger.Surface));
+            // Read back from the disk by its fields: its zone's key, and the zone id made from that key alone.
+            WorldKey? ship = new ZoneLedger(folder, fresh: false).ZoneOf("skiff");
+            if ((ship == Surface || ship == Orbit) && load.Table.Get("skiff").ZoneId == ship?.Record) oneZone++;
+            if (ship == (i >= commitAt ? Orbit : Surface)) rightZone++;
+            var (items, blocks) = ZoneLedger.Totals(World(Surface));
             AuditCounts counts = AuditCounts.Of(load.Table.All);
             if (counts.Items == items && counts.Blocks == blocks) totals++;
-            if (load.Table.Get(ZoneLedger.Sleeper).ZoneId == ZoneLedger.Cabin("skiff")) riders++;
+            if (load.Table.Get(ZoneLedger.Sleeper).ZoneId == Skiff.Record) riders++;
         }
         int n = trace.Count;
         Check(oneZone == n, $"crashed at each of {n} points, the crosser is in exactly one zone on disk ({oneZone} of {n})");
@@ -110,28 +119,28 @@ public partial class ZoneTest : Node
     void OffThreadCommit()
     {
         var ledger = new ZoneLedger(Path.Combine(_root, "worker"));
-        ledger.Snapshot(World(ZoneLedger.Surface));
-        Check(ledger.Begin(World(ZoneLedger.Surface), "skiff", ZoneLedger.Orbit), "a crossing's commit starts on a worker thread");
+        ledger.Snapshot(World(Surface));
+        Check(ledger.Begin(World(Surface), "skiff", Orbit), "a crossing's commit starts on a worker thread");
         while (ledger.Committing) System.Threading.Thread.Sleep(1);
-        Check(ledger.Finish() && ledger.ZoneOf("skiff") == ZoneLedger.Orbit, $"and lands: the Skiff is in orbit, {ledger.LastCommit.Written} record written");
+        Check(ledger.Finish() && ledger.ZoneOf("skiff") == Orbit, $"and lands: the Skiff is in orbit, {ledger.LastCommit.Written} record written");
         LoadResult load = new SaveStore(Path.Combine(_root, "worker"), ZoneLedger.Schemas()).Load();
-        Check(load.Ok && load.Table.Get("skiff").ZoneId == ZoneLedger.Orbit, "the disk agrees");
+        Check(load.Ok && load.Table.Get("skiff").ZoneId == Orbit.Record, "the disk agrees");
     }
 
     void Audit()
     {
         var ledger = new ZoneLedger(Path.Combine(_root, "audit"));
-        List<Holder> world = World(ZoneLedger.Surface);
+        List<Holder> world = World(Surface);
         ledger.Snapshot(world);
         var totals = ZoneLedger.Totals(world);
         Check(ledger.Audit(world, totals).Count == 0, "the audit passes a clean move");
-        List<Holder> lost = World(ZoneLedger.Surface);
+        List<Holder> lost = World(Surface);
         lost[1] = lost[1] with { Items = Bill.Of(("iron-bar", 2)) };
         Check(ledger.Audit(lost, totals).Any(p => p.Contains("items")), "it catches an item lost");
-        List<Holder> doubled = World(ZoneLedger.Surface);
+        List<Holder> doubled = World(Surface);
         doubled[3] = doubled[3] with { Blocks = 378 };
         Check(ledger.Audit(doubled, totals).Any(p => p.Contains("blocks")), "and a block from nowhere");
-        List<Holder> wrong = World(ZoneLedger.Orbit);
+        List<Holder> wrong = World(Orbit);
         Check(ledger.Audit(wrong, totals).Any(p => p.Contains("record says")), "and something in a zone its record doesn't say");
     }
 
