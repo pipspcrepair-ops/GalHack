@@ -88,16 +88,17 @@ public partial class LivingTest : Node
     IEnumerable<BlockType> Living => _cat.Types.Skip(1).Where(t => t.Living != null);
 
     /// <summary>The turn that sets a piece's front facing <paramref name="front"/>, upright.</summary>
-    static int Facing(Dir front) => Enumerable.Range(0, Orientations.Count)
+    internal static int Facing(Dir front) => Enumerable.Range(0, Orientations.Count)
         .First(o => Orientations.ToWorld(o, Dir.NegZ) == front && Orientations.ToWorld(o, Dir.PosY) == Dir.PosY);
 
     /// <summary>A block made with its footprint's low corner at <paramref name="low"/>: its anchor, and the block.</summary>
-    (Int3 Anchor, Block Block) At(Structure s, string id, Int3 low, Dir front = Dir.NegZ, int style = 0)
+    (Int3 Anchor, Block Block) At(Structure s, string id, Int3 low, Dir front = Dir.NegZ, int style = 0) => At(s, _cat.Type(id), low, Facing(front), style);
+
+    /// <summary>A block of <paramref name="t"/> turned by <paramref name="rot"/>, made with its footprint's low corner at <paramref name="low"/>: its anchor, and the block.</summary>
+    internal static (Int3 Anchor, Block Block) At(Structure s, BlockType t, Int3 low, int rot, int style = 0, ShapeDef shape = null)
     {
-        BlockType t = _cat.Type(id);
-        int rot = Facing(front);
         var (min, _) = Footprint.Box(t, rot);
-        return (low - min, Building.Make(s, t, rot: rot, style: style));
+        return (low - min, Building.Make(s, t, shape, rot, style));
     }
 
     /// <summary>Places a piece by the building rules (its footprint's low corner at <paramref name="low"/>) and says why not.</summary>
@@ -186,10 +187,13 @@ public partial class LivingTest : Node
     }
 
     /// <summary>Every part of a look reaches an attach face of its box through parts it touches (2 mm).</summary>
-    static bool Grounded(BlockType t, BlockType look)
+    static bool Grounded(BlockType t, BlockType look) => Grounded(t, look.Parts);
+
+    static bool Grounded(BlockType t, IReadOnlyList<Part> parts) => parts.Count > 0 && Floating(t, parts).Count == 0;
+
+    /// <summary>Which of <paramref name="parts"/> reach no attach face of <paramref name="t"/>'s box through parts they touch (2 mm): what floats.</summary>
+    internal static List<int> Floating(BlockType t, IReadOnlyList<Part> parts)
     {
-        var parts = look.Parts;
-        if (parts.Count == 0) return false;
         var on = new bool[parts.Count];
         var todo = new Queue<int>();
         for (int i = 0; i < parts.Count; i++)
@@ -215,7 +219,7 @@ public partial class LivingTest : Node
                 }
             }
         }
-        return on.All(x => x);
+        return Enumerable.Range(0, parts.Count).Where(i => !on[i]).ToList();
     }
 
     /// <summary>Bunks: two high under a 3 m ceiling, three under a 4 m one, 1.0 m clear above each lower mattress; three refused under 3 m.</summary>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -1111,9 +1111,14 @@ public static partial class Looks
     static void LightB(Sheet s, float W, float H, float D) { s.Box(0.3f, 0, 0.3f, 0.7f, 0.1f, 0.7f, DP); s.Frustum(1, 0.5f, 0.5f, 0.17f, 0.17f, 0.1f, 0.45f, LAMP, glow: true, glowCap: LAMP, keep: 0.1f); }
 
     /// <summary>A ladder, against the back (mount) side of its block.</summary>
+    /// <summary>Two rails standing off the wall it hangs on, each held to it by two brackets, and four rungs between them.</summary>
     static void Ladder(Sheet s, float W, float H, float D)
     {
-        foreach (float x in new[] { 0.12f, 0.8f }) s.Box(x, 0, 0.04f, x + 0.08f, 1, 0.12f, DK);
+        foreach (float x in new[] { 0.12f, 0.8f })
+        {
+            s.Box(x, 0, 0.04f, x + 0.08f, 1, 0.12f, DK);
+            foreach (float y in new[] { 0.08f, 0.85f }) s.Box(x + 0.01f, y, 0, x + 0.07f, y + 0.06f, 0.04f, DK);
+        }
         foreach (float y in new[] { 0.12f, 0.37f, 0.62f, 0.87f }) s.Box(0.2f, y, 0.05f, 0.8f, y + 0.05f, 0.11f, DK);
     }
 

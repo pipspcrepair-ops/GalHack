@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
@@ -285,19 +285,29 @@ public partial class ShapeSheet : Node
     Aabb Show(Structure s, bool greyed)
     {
         _model?.QueueFree();
-        _model = new Node3D { Name = "Model" };
+        (_model, Aabb box) = Model(s, greyed ? new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.63f, 0.65f), Roughness = 0.85f } : null);
+        _view.AddChild(_model);
+        return box;
+    }
+
+    /// <summary>
+    /// A structure's model as the game meshes it (<see cref="ChunkMesher"/>), at the origin: as built, or with <paramref name="over"/>
+    /// laid over every surface (a greyed sheet's one matte material: no glow, no animation); and its bounds.
+    /// </summary>
+    internal static (Node3D Model, Aabb Box) Model(Structure s, Material over)
+    {
+        var model = new Node3D { Name = "Model" };
         var data = new ChunkMeshData();
-        var flat = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.63f, 0.65f), Roughness = 0.85f };
         Aabb? box = null;
         foreach (Int3 chunk in s.Chunks.Keys)
         {
             ChunkMesher.Build(s, chunk, data);
-            var mesh = new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data), MaterialOverride = greyed ? flat : null };
+            if (ChunkMesher.ToMesh(data) is not ArrayMesh built) continue;
+            var mesh = new MeshInstance3D { Mesh = built, MaterialOverride = over };
             foreach (MeshBuffers own in data.Own.Values) BlockMaterials.SetAim(mesh, own);
-            _model.AddChild(mesh);
+            model.AddChild(mesh);
             box = box?.Merge(mesh.GetAabb()) ?? mesh.GetAabb();
         }
-        _view.AddChild(_model);
-        return box ?? new Aabb();
+        return (model, box ?? new Aabb());
     }
 }
