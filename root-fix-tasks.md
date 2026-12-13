@@ -2063,11 +2063,11 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
   - Every weapon block on a vessel fires through the one shot path, and its count shows by F45's ammo count.
 - **Slice 2, recoil:**
   - **A flown vessel takes a push at a point,** turn included, through its `VesselController`: the one way a recoil, a hit or a blast reaches a flown ship. Hits and blasts turn it too, by the same rule (owner, 2 Dec: "Yes!"), so the "hits never spin a flown ship" rule in `AddImpulseAt` goes.
-  - **Each weapon row has a recoil force** in data, beside its camera shake, which is its own field.
+  - **Each weapon row has a recoil force** in data. Camera shake is not its own field: it is worked out from the recoil and the mass of the structure the gun is on (owner, 13 Dec: "The camera shake should be proportionate the kick of the weapon and the mass of the structure attached to it.").
   - **Flight mode:** each shot's recoil is an impulse at the gun, along its barrel, backwards. Pushed off the centre of mass (the owner's "center point"), it turns the ship about that centre as well as pushing it back. Heavy guns on one side firing the same way turn it hard; the same guns spread evenly round the centre push it straight back with little turn (owner). Planning's proposal: gyros fight the turn as they fight any other.
   - **Hover mode:** the recoil pushes it flat along the ground, away from where the gun fires, with no turn: a gun firing sideways pushes it sideways (owner, 2 Dec: "Yes!").
   - **Base mode:** nothing moves.
-  - **Camera shake** for whoever is aboard, by the weapon (owner; DESIGN: "heavy guns shake the command chair"): more for heavier guns.
+  - **Camera shake** for whoever is aboard, in proportion to the gun's kick over the mass of the structure it's on (owner, 13 Dec), base mode included: a base doesn't move but its crew still feel a heavy gun.
 - **Slice 3, turrets** (later, after slices 1 and 2): a turret aims itself at the closest hostile target, or is aimed and fired by a sleeper who takes the gunner role from a command chair (F40's gunner station). The pilot doesn't aim them. Their recoil is the same push at the turret, along its barrel, pushing and turning the ship by the same rule (owner, 2 Dec: "Yes, absolutely").
 - **Proof:**
   - In a vessel the cursor shows where the shots land: shots fired at a target under the cursor hit it.

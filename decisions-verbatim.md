@@ -297,3 +297,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked whether weapon recoil is data only for now or built on the blocks branch (13 Dec): "Data and F58 now, as it may effect how ships are procgenned or handcrafted."
 - Then, on recoil (13 Dec): "Remember, it's against the force of thrusters, too."
 - On the vessel aiming cursor (13 Dec): "When piloting a core structure the aiming reticle should appear while in third-person camera view."
+- On vessel camera shake (13 Dec): "The camera shake should be proportionate the kick of the weapon and the mass of the structure attached to it."
