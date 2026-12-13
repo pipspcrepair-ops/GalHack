@@ -331,3 +331,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (13 Dec): "We're really going to have to tighten up generation of large worlds quite a bit."
 - On the bunker's siting (13 Dec): "Look, for bunker sites, can't we apply it pre-enclosed it a block of terrain, so it can be placed anywhere?" Asked whether to switch the bunker to carry its own block of terrain: "Yes, switch it"
 - On the galley shot of the first-style hob unit (13 Dec, in the designer's session): "We wouldn't see ovens like that in high tech btw, it would only appear in modern era places."
+- In the designer's session (13 Dec): "Since high tech as replicators. Have we modelled replicators yet?" Then, on galley-devices-sheet.png: "Yes, build them"
