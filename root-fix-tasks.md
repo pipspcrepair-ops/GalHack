@@ -2059,7 +2059,7 @@ Fire (planned, not started) uses up a volume's oxygen through T4.4's air volumes
 - **Slices 1 and 2 moved to the blocks branch** (owner, 13 Dec: "Data and F58 now, as it may effect how ships are procgenned or handcrafted."): the procgen designer builds the aiming cursor, fixed mounts through the one shot path, each weapon's recoil force in data, and the push at a point, on proto/blocks; its ship designer then places guns with their kick in mind (spread round the centre of mass on flyers unless a design wants the turn). Turrets fired by hand take the same push. Slice 3's turret AI and gunner role stay here, after F40.
 - **Slice 1, aim and fire:**
   - **Fixed mounts only,** fired by the pilot.
-  - **An aiming cursor in a vessel:** where the picked fixed mounts' shots will land, drawn on the visor.
+  - **An aiming cursor in a vessel:** where the picked fixed mounts' shots will land, drawn on the visor, in the third-person camera as well as first person (owner, 13 Dec: "When piloting a core structure the aiming reticle should appear while in third-person camera view.").
   - Every weapon block on a vessel fires through the one shot path, and its count shows by F45's ammo count.
 - **Slice 2, recoil:**
   - **A flown vessel takes a push at a point,** turn included, through its `VesselController`: the one way a recoil, a hit or a blast reaches a flown ship. Hits and blasts turn it too, by the same rule (owner, 2 Dec: "Yes!"), so the "hits never spin a flown ship" rule in `AddImpulseAt` goes.
