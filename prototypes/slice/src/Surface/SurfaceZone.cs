@@ -500,6 +500,9 @@ public partial class SurfaceZone : Node3D
         return true;
     }
 
+    /// <summary>Its build's phase: the worker's (<see cref="PlanetSurface.World.BuildContext.Phase"/>), then being set up here, then built.</summary>
+    public string BuildPhase => Planet == null ? Context.Phase : Arrived ? "built" : "setting up";
+
     /// <summary>What each piece of a stepped arrival took (tests print it).</summary>
     public string ArriveSteps { get; private set; } = "";
 

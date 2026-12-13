@@ -47,7 +47,7 @@ public sealed class Driver
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (!Game.Playing)
         {
-            if (watch.Elapsed.TotalSeconds > timeout) throw new TimeoutException($"still {Game.Phase} after {timeout} s");
+            if (watch.Elapsed.TotalSeconds > timeout) throw new TimeoutException($"still {Game.Phase} after {timeout} s ({Game.Making})");
             yield return 0;
         }
         while (!Game.Zone.Streamer.ReadyAround(Game.Survivor.WorldFeet, 1, needCollision: true))

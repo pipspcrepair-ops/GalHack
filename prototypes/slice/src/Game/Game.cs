@@ -299,6 +299,9 @@ public partial class Game : Node3D
         _finding = System.Threading.Tasks.Task.Run(world.Place);
     }
 
+    /// <summary>What a game still generating is on: finding its start, then its surface build's phase (a test's timeout names it).</summary>
+    public string Making => _finding != null ? "finding its start" : Zone is { } zone ? $"surface build: {zone.BuildPhase}" : "no start";
+
     /// <summary>The start found (<see cref="Place"/>): its world generated there, and everything that lives in it.</summary>
     void Made()
     {
