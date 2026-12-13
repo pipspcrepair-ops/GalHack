@@ -3,8 +3,9 @@
 Reuses device_set_full.py's scene, card and checks (everything inside the box); edits no other file.
 
     python teleporter_sheet.py out.png"""
-import sys
+import math, sys
 import device_set_full as D
+from iso3d import Piece
 from device_set_full import GScene, rc, body, card, R, ST, DK, DP, LT, HW, HB, VIO, PANE
 
 GLOW = "#c9a6ff"
@@ -20,6 +21,13 @@ def tp_a(s, W, H, D_):                                                  # booth:
         for y in (0.7, 1.3, 1.9): s.box(x0, y, 0.5, x1, y + 0.08, 1.8, GLOW, glow=True)
     s.layer = 0
 
+def band(s, c, r, t0, t1, a0, a1, col, n):                              # a curved strip of a tube's side about y, both faces drawn
+    pc = Piece(); P = lambda t, a: (c[0] + r * math.cos(a), t, c[1] + r * math.sin(a))
+    for i in range(n):
+        u, w = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        q = [P(t0, u), P(t0, w), P(t1, w), P(t1, u)]; pc.faces += [(q, col, False), (q[::-1], col, False)]
+    pc.layer = s.layer; s.pieces.append(pc); return pc
+
 def tp_b(s, W, H, D_):                                                  # glass tube between a plinth and a cap, on four posts
     s.box(0, 0, 0, W, 0.25, D_, ST); rc(s, "+z", 0.3, 0.08, 1.7, 0.17, VIO, True)
     s.box(0, 2.65, 0, W, H, D_, ST); rc(s, "+z", 0.3, 0.13, 1.7, 0.22, VIO, True)
@@ -27,7 +35,7 @@ def tp_b(s, W, H, D_):                                                  # glass 
     s.layer = -1
     s.frustum("y", (1.0, 1.0), 0.7, 0.7, 0.25, 0.29, GLOW, n=28, glow_cap=GLOW)    # pad, on the plinth
     s.layer = 1
-    s.frustum("y", (1.0, 1.0), 0.9, 0.9, 0.25, 2.65, PANE, n=32, caps=False)        # the tube: two glass doors, closed
+    band(s, (1.0, 1.0), 0.9, 0.25, 2.65, math.pi, 2 * math.pi, PANE, 16)              # the two glass doors, parked open round the back
     s.layer = 0
 
 def tp_c(s, W, H, D_):                                                  # ring gate: three halos on two side posts over an open pad
@@ -36,13 +44,13 @@ def tp_c(s, W, H, D_):                                                  # ring g
     s.box(0, 2.9, 0.85, W, 3.0, 1.15, DP)                                                             # crossbar, post to post
     s.frustum("y", (1.0, 1.0), 0.7, 0.7, 0.2, 0.24, GLOW, n=28, glow_cap=GLOW)                      # pad
     s.layer = 1
-    for y in (0.9, 1.7, 2.5):                                                                          # halos, each touching both posts
+    for y in (2.15, 2.45, 2.75):                                                         # halos over a 1.8 m head on the pad, each touching both posts
         s.frustum("y", (1.0, 1.0), 0.85, 0.85, y, y + 0.1, LT, n=32, caps=False)
         s.frustum("y", (1.0, 1.0), 0.84, 0.84, y + 0.03, y + 0.07, GLOW, n=32, caps=False)
     s.layer = 0
 
 D.MOVES.update({"A · booth": "pad and roof emitter glow; the wall strips run down when sending",
-                "B · glass tube": "doors slide open; a light column rises when sending",
+                "B · glass tube": "light column rises when sending",
                 "C · ring gate": "halos spin and run up when sending"})
 CARDS = [("A · booth", D.N_, "Seals fully", "a closed-back alcove: the front is a dead end", (2, 3, 2), tp_a),
          ("B · glass tube", D.N_, "Seals its top and bottom faces", "air runs round the tube between the posts", (2, 3, 2), tp_b),
