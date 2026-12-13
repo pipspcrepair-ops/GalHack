@@ -35,15 +35,26 @@ public sealed partial class BuildTool
     MeshInstance3D _decoGhost;
     string _decoGhostPiece;
 
-    /// <summary>The pieces the gallery offers: those unlocked (every one in Creative), in the chosen theme.</summary>
-    public List<DecoPiece> DecoChoices()
+    /// <summary>One gallery entry: a living fitting (a block type, its sizes and styles on the tile table) or a deco piece.</summary>
+    public sealed record DecoChoice(string Id, string Name, string Icon, DecoPiece Piece, BlockType Living);
+
+    /// <summary>
+    /// What the gallery offers: the living fittings first (every theme's), then the deco pieces unlocked (every one in Creative)
+    /// in the chosen theme, less those a living fitting stands for.
+    /// </summary>
+    public List<DecoChoice> DecoChoices()
     {
         Decor decor = Decor.Shared;
-        return decor.Catalogue.Pieces
-            .Where(p => (DecoTheme == null || p.InSet(DecoTheme))
+        var heads = _catalogue.Types.Skip(1).Where(t => t.Living != null && (t.Head ?? t) == t).ToList();
+        var replaced = _catalogue.Types.Skip(1).Where(t => t.Living != null).SelectMany(t => t.Living.Replaces).ToHashSet();
+        var living = heads.Select(t => new DecoChoice("block:" + t.Id, t.Group == null ? t.Name : Cap(t.Group), "block:" + t.Id, null, t));
+        return living.Concat(decor.Catalogue.Pieces
+            .Where(p => !replaced.Contains(p.Id) && (DecoTheme == null || p.InSet(DecoTheme))
                         && (Creative || Progress == null || (Items.BlockItem(p.Id) is ItemDef i && Progress.ItemAllowed(i))))
             .OrderBy(p => p.Set != DecoTheme).ThenBy(p => p.Set, StringComparer.Ordinal).ThenBy(p => p.Name, StringComparer.Ordinal)
+            .Select(p => new DecoChoice(p.Id, p.Name, "piece:" + p.Id, p, null)))
             .ToList();
+        static string Cap(string s) => char.ToUpperInvariant(s[0]) + s[1..];
     }
 
     /// <summary>The themes that have any piece to offer on a grid.</summary>
@@ -52,15 +63,15 @@ public sealed partial class BuildTool
         Decor decor = Decor.Shared;
         string was = DecoTheme;
         DecoTheme = null;
-        var offered = DecoChoices().Select(p => p.Set).ToHashSet();
+        var offered = DecoChoices().Where(p => p.Piece != null).Select(p => p.Piece.Set).ToHashSet();
         DecoTheme = was;
         return decor.Catalogue.Sets.Where(s => offered.Contains(s.Id)).ToList();
     }
 
     /// <summary>The gallery's current piece (the first on offer if none is chosen yet).</summary>
-    public DecoPiece CurrentDeco()
+    public DecoChoice CurrentDeco()
     {
-        List<DecoPiece> choices = DecoChoices();
+        List<DecoChoice> choices = DecoChoices();
         if (choices.Count == 0) return null;
         return choices.FirstOrDefault(p => p.Id == DecoPieceId) ?? choices[0];
     }
@@ -68,7 +79,7 @@ public sealed partial class BuildTool
     /// <summary>Wheel: the next or previous piece in the gallery.</summary>
     public void NextPiece(int step)
     {
-        List<DecoPiece> choices = DecoChoices();
+        List<DecoChoice> choices = DecoChoices();
         if (choices.Count == 0) return;
         int at = Math.Max(0, choices.FindIndex(p => p.Id == DecoPieceId));
         DecoPieceId = choices[(at + (step > 0 ? 1 : -1) + choices.Count) % choices.Count].Id;
@@ -81,7 +92,7 @@ public sealed partial class BuildTool
         if (themes.Count == 0) return;
         int at = DecoTheme == null ? -1 : themes.FindIndex(t => t.Id == DecoTheme);
         DecoTheme = at + 1 >= themes.Count ? null : themes[at + 1].Id;
-        DecoPieceId = DecoChoices().FirstOrDefault()?.Id;
+        DecoPieceId = DecoChoices().FirstOrDefault(p => p.Piece != null)?.Id;
     }
 
     public void TurnDeco() => DecoYaw = (DecoYaw + 1) & 3;
@@ -155,7 +166,7 @@ public sealed partial class BuildTool
         _deviceGhost.Visible = false;
         _ghosts.HideGhosts();
         Aim();
-        DecoPiece piece = CurrentDeco();
+        DecoPiece piece = CurrentDeco()?.Piece;
         if (piece == null)
         {
             HideDeco();

@@ -17,6 +17,10 @@ public enum PlaceError
     StartWithCore,
     OneCoreOnly,
     NotEnoughMaterials,
+    /// <summary>A living fitting needs clear cells above it (a bed's headroom: a bunk three high under a 3 m ceiling).</summary>
+    NoHeadroom,
+    /// <summary>A stack already as high as it goes.</summary>
+    StackFull,
 }
 
 public enum RemoveStatus { Removed, Empty, CoreHoldsStructure }
@@ -94,7 +98,7 @@ public static class Building
         var b = new Block
         {
             Type = (ushort)type.Index,
-            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : style < type.StyleCount ? style : 0),
+            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : (style < type.StyleCount ? style : 0) * type.FormCount),
             Rot = (byte)rot,
         };
         b.Hp = s.StatsOf(b).MaxHp;
@@ -111,6 +115,7 @@ public static class Building
         BlockType t = s.TypeOf(b);
         if (s.Count == 0) return t.IsCore ? PlaceError.None : PlaceError.StartWithCore;
         if (t.IsCore && s.Core != null) return PlaceError.OneCoreOnly;
+        if (Joins.Refuse(s, p, b) is var refused and not PlaceError.None) return refused;
 
         bool touching = false;
         foreach (Int3 cell in s.CellsOf(p, b))

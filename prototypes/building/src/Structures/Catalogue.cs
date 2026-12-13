@@ -239,6 +239,13 @@ public sealed class BlockType
     public string StyleId = "a", StyleName = "A";
     public int StyleCount => Styles?.Length ?? 1;
 
+    /// <summary>A living fitting's rules (T7.40): the room roles it fills, its use faces, how it joins like neighbours; null for any other block.</summary>
+    public Living Living;
+    /// <summary>A joining fitting's looks, one a form (<see cref="Joins"/>), the first this look itself; null for a block that never joins.</summary>
+    public BlockType[] Forms;
+    /// <summary>Forms a joining fitting's shape index holds a style (shape = style × forms + form): one for any other block.</summary>
+    public int FormCount => Living?.Forms ?? 1;
+
     /// <summary>A style of this type: the type with its own parts in place of the type's, and nothing else of its own yet.</summary>
     internal BlockType Restyled(string id, string name, List<Part> parts)
     {
@@ -309,7 +316,9 @@ public sealed partial class Catalogue
     public BlockType Look(in Block b)
     {
         BlockType t = _types[b.Type];
-        return t.Styles is BlockType[] styles && b.Shape < styles.Length ? styles[b.Shape] : t;
+        int f = t.FormCount, style = b.Shape / f;
+        BlockType look = t.Styles is BlockType[] styles && style < styles.Length ? styles[style] : t;
+        return look.Forms?[b.Shape % f] ?? look;
     }
 
     /// <summary>A style of a type by its id: its index (0 for A, the type itself, which a type with no styles has alone).</summary>
@@ -358,7 +367,7 @@ public sealed partial class Catalogue
     /// The game's one parts list, from the repository root, appended to building's own in this order: the vessel
     /// parts (gyros, hover plates, landing gear) and the items' building parts (production machines, weapons).
     /// </summary>
-    public static readonly string[] PartsFiles = { "prototypes/physics-sandbox/data/vessel-parts.json", "shared/Items/data/building-parts.json" };
+    public static readonly string[] PartsFiles = { "prototypes/physics-sandbox/data/vessel-parts.json", "shared/Items/data/building-parts.json", "prototypes/building/data/living.json" };
 
     /// <summary>Plating building's materials don't have, from the repository root (precursor armour).</summary>
     public static readonly string[] MoreMaterialsFiles = { "shared/Items/data/building-materials.json" };
@@ -394,7 +403,7 @@ public sealed partial class Catalogue
             if (t.UpgradesTo != null) t.Upgrade = c.Type(t.UpgradesTo);
             if (t.Group == null) continue;
             t.Head = c._types.Skip(1).First(v => v.Group == t.Group);
-            t.Units = t.Cells;
+            t.Units = t.Living != null ? 1 : t.Cells; // a living fitting of any size is one deco block
         }
         // Each device's styles; a device whose A is no drawn look takes its detail from the rules.
         foreach (BlockType t in c._types.Skip(1).Where(t => !t.IsArmor))
@@ -466,12 +475,12 @@ public sealed partial class Catalogue
         for (int type = 1; type < _types.Count; type++)
         {
             BlockType t = _types[type];
-            for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : t.StyleCount); shape++)
+            for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : t.StyleCount * t.FormCount); shape++)
                 for (int rot = 0; rot < Orientations.Count; rot++)
                     for (int open = 0; open < 2; open++)
                     {
-                        BlockType look = t.Styles?[shape] ?? t; // a component's shape index is its style
                         var b = new Block { Type = (ushort)type, Shape = (byte)shape, Rot = (byte)rot, Flags = open == 1 ? BlockFlags.Open : BlockFlags.None };
+                        BlockType look = Look(b); // a component's shape index is its style (and a joining fitting's, its form)
                         int i = FaceIndex(b);
                         foreach (Dir world in Dirs.All)
                         {
@@ -558,8 +567,12 @@ public sealed partial class Catalogue
         }
     }
 
+    /// <summary>What each room purpose needs of the living fittings in it (<see cref="RoomUse"/>), in the order they are tried.</summary>
+    public readonly List<RoomUse> RoomUses = new();
+
     void LoadComponents(JsonElement root)
     {
+        if (root.TryGetProperty("rooms", out JsonElement rooms)) RoomUses.AddRange(rooms.EnumerateArray().Select(RoomUse.Load));
         foreach (JsonElement c in root.GetProperty("components").EnumerateArray())
         {
             BlockType t = Common(c, BlockKind.Component);
@@ -608,6 +621,7 @@ public sealed partial class Catalogue
             if (c.TryGetProperty("parts", out JsonElement parts))
                 foreach (JsonElement p in parts.EnumerateArray())
                     t.Parts.Add(LoadPart(p));
+            if (c.TryGetProperty("living", out JsonElement living)) t.Living = Living.Load(t, living);
             Add(t);
         }
     }
@@ -665,14 +679,22 @@ public sealed partial class Catalogue
             if (self ? looks.Count > 1 : looks.Any(l => l.StyleId == id))
                 throw new InvalidDataException($"{t.Function}: style '{id}' twice, or A's after another");
             BlockType s = self ? t : t.Restyled(id, Str(r, "name"), r.TryGetProperty("parts", out JsonElement parts) ? parts.EnumerateArray().Select(LoadPart).ToList() : new List<Part>());
-            if (r.TryGetProperty("look", out JsonElement look)) { Draw(s, r, look.GetString(), t, front); drawn |= self; }
+            if (r.TryGetProperty("look", out JsonElement look))
+            {
+                Draw(s, r, look.GetString(), t, front);
+                drawn |= self;
+                // A joining fitting draws each of its forms, each its own seal and cover, on a copy of the style.
+                if (t.FormCount > 1)
+                    s.Forms = Enumerable.Range(0, t.FormCount).Select(f => f == 0 ? s : Draw(s.Restyled(s.StyleId, s.StyleName, new List<Part>()), r, look.GetString(), t, front, f)).ToArray();
+            }
             else Seals(s, r);
             s.Collide = CollideOf(r, s.Collide);
+            foreach (BlockType form in s.Forms ?? Array.Empty<BlockType>()) form.Collide = s.Collide;
             if (!self) looks.Add(s);
         }
-        if (looks.Count > _shapes.Count) throw new InvalidDataException($"{t.Function}: more styles than the block's shape index holds");
+        if (looks.Count * t.FormCount > _shapes.Count) throw new InvalidDataException($"{t.Function}: more styles and forms than the block's shape index holds");
         BlockType[] all = looks.ToArray();
-        foreach (BlockType l in all) l.Styles = all;
+        foreach (BlockType l in all.SelectMany(l => l.Forms ?? new[] { l })) l.Styles = all;
         return drawn;
     }
 
@@ -681,13 +703,13 @@ public sealed partial class Catalogue
     /// unless the row states one; the faces it covers those its solid parts lay whole; and, unless it fills its box, it collides
     /// by its parts (a door keeps its own: its leaf comes and goes).
     /// </summary>
-    static void Draw(BlockType s, JsonElement r, string look, BlockType of, Dir? typeFront)
+    static BlockType Draw(BlockType s, JsonElement r, string look, BlockType of, Dir? typeFront, int form = 0)
     {
         if (!Looks.Exists(look)) throw new InvalidDataException($"{s.Id}: no look '{look}'");
         Dir front = r.TryGetProperty("front", out JsonElement f)
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
             : typeFront ?? Dir.NegZ;
-        (s.Parts, s.Detail) = Looks.Make(look, s, front);
+        (s.Parts, s.Detail) = Looks.Make(look, s, front, form);
         s.Front = front;
         s.Redrawn();
         if (r.TryGetProperty("airtight", out _)) Seals(s, r);
@@ -703,6 +725,7 @@ public sealed partial class Catalogue
         s.CoverFacesOpen = s.IsDoor ? Dirs.All.Where(d => PartsCover(s, d, true)).Aggregate(0, (a, d) => a | 1 << (int)d) : s.CoverFaces;
         bool fills = s.Parts.Any(p => p.Polygons.Count == 6 && Vector3.Distance(p.Min, new Vector3(-0.5f)) < 1e-4f && Vector3.Distance(p.Max, new Vector3(0.5f)) < 1e-4f);
         if (!fills && !s.IsDoor && of.Collide != Collide.None) s.Collide = Collide.Parts;
+        return s;
     }
 
     static Part LoadPart(JsonElement p)

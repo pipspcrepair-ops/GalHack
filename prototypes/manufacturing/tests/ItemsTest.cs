@@ -239,7 +239,7 @@ public partial class ItemsTest : TestBase
         Check(_blocks.Type("fabricator-t1").Size == new Int3(2, 2, 2) && _blocks.Type("container-t1").Size == new Int3(1, 1, 2), "Fabricator T1 is 2x2x2 and Container T1 1x1x2");
 
         // Style families: one tier, a block costing one of the family's item per cell it fills; every door style in the same five sizes.
-        var families = devices.Where(t => t.Group != null).GroupBy(t => t.Group).ToList();
+        var families = devices.Where(t => t.Group != null && t.Living == null).GroupBy(t => t.Group).ToList(); // (a living fitting of any size is one deco block)
         Check(families.Select(f => f.Key).OrderBy(k => k).SequenceEqual(new[] { "door", "gear" }) && families.SelectMany(f => f).All(t => t.Units == t.Cells && t.Id.StartsWith(t.Group + "-")),
             $"doors and landing gear are style families, each block costing a unit a cell ({string.Join(", ", families.SelectMany(f => f).Select(t => $"{t.Id} {t.Units}"))})");
         var doorStyles = families.First(f => f.Key == "door").Select(t => (Match: Regex.Match(t.Id, @"^door-([a-z]+)-(\d+)x(\d+)x(\d+)$"), Type: t)).ToList();
@@ -310,7 +310,7 @@ public partial class ItemsTest : TestBase
     void TestBlocksHavePaths()
     {
         int checkedBlocks = 0, uniqueOnly = 0;
-        foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.Head == null || t.Head == t)) // a door of any size is placed from the family's one item
+        foreach (BlockType t in _blocks.Types.Skip(1).Where(t => BuildingBridge.ItemBlockOf(t) == t.Id)) // a door of any size is placed from the family's one item, a living fitting from the deco block
         {
             bool hasBill = Check(_items.Blocks.TryGet(t.Id, out BlockBill bill), $"{t.Id} has a bill");
             if (!hasBill) continue;

@@ -15,7 +15,7 @@ namespace GalHack.Structures;
 /// is a solid part (it collides and seals); what is drawn inside a hollow (the sheet's negative layers), on a face, or as fine
 /// blades is detail. A hollow is a window cut in its face, walls facing in and a back; it is a dead end, so it seals.
 /// </summary>
-public static class Looks
+public static partial class Looks
 {
     // The sheet's palette.
     const uint ST = 0x9aa3b1, DK = 0x4b525e, DP = 0x30353d, HW = 0x3b414b, HB = 0x262b32, LT = 0xb9c0cb, HOUSE = 0x8b8f99,
@@ -76,13 +76,13 @@ public static class Looks
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
     };
 
-    public static bool Exists(string look) => All.ContainsKey(look);
+    public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
 
-    /// <summary>A look's parts and detail for a type, its sheet front set on <paramref name="front"/>.</summary>
-    public static (List<Part> Parts, List<Part> Detail) Make(string look, BlockType t, Dir front)
+    /// <summary>A look's parts and detail for a type, its sheet front set on <paramref name="front"/>; a living fitting's in one of its forms (<see cref="Joins"/>).</summary>
+    public static (List<Part> Parts, List<Part> Detail) Make(string look, BlockType t, Dir front, int form = 0)
     {
-        Look l = All[look];
-        var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even);
+        Look l = All.TryGetValue(look, out Look device) ? device : Living[look];
+        var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even) { Form = form };
         l.Fn(s, s.W, s.H, s.D);
         if (l.Spool is Spool spool)
             foreach (Part p in s.Parts.Concat(s.Detail))
@@ -1137,6 +1137,28 @@ public static class Looks
         public bool Coat;
         /// <summary>Pieces made while set show only in the block's main mode (false) or only in its other mode (true).</summary>
         public bool? Mode;
+        /// <summary>A living fitting's form: how it joins its like neighbours (<see cref="Joins"/>), which its builder draws.</summary>
+        public int Form;
+
+        // Where a builder's own frame lies in the look's (the sheet's put): turned by quarter turns about y (1 faces -x), moved,
+        // then mirrored in x across the box. An island's two runs, a wall piece set against the back of its cells, a corner's mirror.
+        int _turn;
+        float _tw, _td;
+        Vector3 _move;
+        bool _mirror;
+
+        /// <summary>Sets where the builder's frame lies from here on: a piece <paramref name="w"/> by <paramref name="d"/> turned, moved by (x, z) and mirrored.</summary>
+        public void Frame(int turn = 0, float w = 0, float d = 0, float x = 0, float z = 0, bool mirror = false) =>
+            (_turn, _tw, _td, _move, _mirror) = (turn & 3, w, d, new Vector3(x, 0, z), mirror);
+
+        Vector3 Framed(Vector3 p)
+        {
+            var (x, z) = _turn switch { 1 => (_td - p.Z, p.X), 2 => (_tw - p.X, _td - p.Z), 3 => (p.Z, _tw - p.X), _ => (p.X, p.Z) };
+            Vector3 q = new Vector3(x, p.Y, z) + _move;
+            return _mirror ? q with { X = W - q.X } : q;
+        }
+
+        Vector3 FramedVector(Vector3 v) => Framed(v) - Framed(Vector3.Zero);
 
         readonly Vector3 _drawn, _true, _ex, _ey, _ez;
         readonly Vector3 _k, _off; // sheet metres to true metres: scaled by _k, then moved by _off
@@ -1167,14 +1189,14 @@ public static class Looks
         /// <summary>A sheet point in the type's box units.</summary>
         public Vector3 Point(float x, float y, float z)
         {
-            Vector3 q = (new Vector3(x, y, z) * _k + _off) / _true - new Vector3(0.5f);
+            Vector3 q = (Framed(new Vector3(x, y, z)) * _k + _off) / _true - new Vector3(0.5f);
             return _ex * q.X + _ey * q.Y + _ez * q.Z;
         }
 
         /// <summary>A sheet displacement (metres) in box units.</summary>
         public Vector3 Vector(float x, float y, float z)
         {
-            Vector3 q = new Vector3(x, y, z) * _k / _true;
+            Vector3 q = FramedVector(new Vector3(x, y, z)) * _k / _true;
             return _ex * q.X + _ey * q.Y + _ez * q.Z;
         }
 
@@ -1192,7 +1214,8 @@ public static class Looks
 
         Dir FaceDir(string face)
         {
-            Vector3 n = Axis(face[1] - 'x') * (face[0] == '+' ? 1 : -1);
+            Vector3 f = FramedVector(Geometry.Set(Vector3.Zero, face[1] - 'x', face[0] == '+' ? 1 : -1));
+            Vector3 n = _ex * f.X + _ey * f.Y + _ez * f.Z;
             return Dirs.Closest(n);
         }
 

@@ -150,7 +150,8 @@ public sealed partial class BuildTool
 
     /// <summary>The block type of an item in hand, or null.</summary>
     public BlockType TypeOf(string itemId) =>
-        itemId != null && Items.TryGet(itemId, out ItemDef item) && item.IsBlock && _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
+        itemId == null || !Items.TryGet(itemId, out ItemDef item) || !item.IsBlock ? null
+        : item.IsUniversalDeco ? CurrentDeco()?.Living : _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
 
     /// <summary>
     /// The tile table's pages for a block: armour's shape families; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
@@ -317,16 +318,23 @@ public sealed partial class BuildTool
 
     void TickBlock(string itemId, int slotIndex, bool place, bool remove)
     {
-        if (itemId != null && Items.TryGet(itemId, out ItemDef deco) && deco.IsUniversalDeco)
+        // The deco block in hand places the gallery's piece: a living fitting as a block like any other (T7.40), else a deco piece.
+        BlockType type = null;
+        ItemDef item = null;
+        if (itemId != null && Items.TryGet(itemId, out item) && item.IsUniversalDeco)
         {
-            TickDeco(deco, slotIndex, place, remove);
-            return;
+            if (CurrentDeco()?.Living is not BlockType living)
+            {
+                TickDeco(item, slotIndex, place, remove);
+                return;
+            }
+            type = living;
         }
         if (_decoGhost != null) _decoGhost.Visible = false;
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         Aim();
-        if (itemId == null || !Items.TryGet(itemId, out ItemDef item) || !item.IsBlock || !_catalogue.TryGetType(item.BlockId, out BlockType type))
+        if (type == null && (itemId == null || !Items.TryGet(itemId, out item) || !item.IsBlock || !_catalogue.TryGetType(item.BlockId, out type)))
         {
             Hide();
             Verdict = itemId != null && Items.TryGet(itemId, out ItemDef d) && d.Family == BlockFamily.Deco ? $"{d.Name} · NOT PLACEABLE" : "";
@@ -962,7 +970,7 @@ public sealed partial class BuildTool
         if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
         var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
-        bool upright = type.IsLadder && wanted.Axis() != Dir.PosY.Axis();
+        bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
         bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
         if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
         Mat3 pref = Orientations.Matrix(preferred);

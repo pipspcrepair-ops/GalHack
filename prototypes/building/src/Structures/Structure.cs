@@ -271,6 +271,10 @@ public sealed class Structure
         // A block rewritten in place (switched, painted) keeps its aim; any other goes with it (ClearBlock), a new one starts level.
         bool keep = _aims.TryGetValue(p, out var aim) && TryGet(p, out Block before) && !before.IsFiller && before.Type == block.Type;
         bool multi = !block.IsEmpty && !block.IsFiller && Catalogue.Types[block.Type].Multi;
+        // A living fitting that joins (or the one it replaces) re-forms its like neighbours once it is written (Joins).
+        List<Int3> joins = null;
+        if (TryGetBlock(p, out Int3 was, out Block gone) && Joining(gone)) (joins ??= new()).AddRange(CellsOf(was, gone));
+        if (!block.IsEmpty && !block.IsFiller && Joining(block)) (joins ??= new()).AddRange(CellsOf(p, block));
         if (MultiCellBlocks > 0 || _fillers > 0)
         {
             // Whatever block held this cell goes first, whole, unless this rewrites that same block's cell.
@@ -286,6 +290,17 @@ public sealed class Structure
             }
         SetCell(p, block);
         if (keep) _aims[p] = aim;
+        if (joins != null) Joins.Reform(this, joins);
+    }
+
+    bool Joining(in Block b) => Catalogue.Types[b.Type].Living is { Join: not JoinKind.None };
+
+    /// <summary>Rewrites a block's shape index in every cell it fills, nothing else (a joining fitting's form: <see cref="Joins"/>).</summary>
+    internal void Reshape(Int3 anchor, byte shape)
+    {
+        if (!TryGet(anchor, out Block a)) return;
+        foreach (Int3 cell in CellsOf(anchor, a))
+            if (TryGet(cell, out Block c) && cell + c.ToAnchor == anchor) { c.Shape = shape; SetCell(cell, c); }
     }
 
     bool InMulti(in Block b) => b.IsFiller || Catalogue.Types[b.Type].Multi;

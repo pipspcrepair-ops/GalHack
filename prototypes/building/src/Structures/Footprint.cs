@@ -99,6 +99,7 @@ public static class Footprint
         return new Block
         {
             Type = anchorBlock.Type,
+            Shape = anchorBlock.Shape, // each cell resolves the block's own look (its style, its form) for its faces and seals
             Rot = anchorBlock.Rot,
             Flags = anchorBlock.Flags,
             Ox = (sbyte)d.X,

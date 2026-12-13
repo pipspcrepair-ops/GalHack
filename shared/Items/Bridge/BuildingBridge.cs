@@ -14,8 +14,11 @@ namespace GalHack.Items.Bridge;
 /// </summary>
 public static class BuildingBridge
 {
-    /// <summary>The block id a type is priced and carried as: a style family's head (every door is a door, every gear a gear).</summary>
-    public static string ItemBlockOf(BlockType t) => (t.Head ?? t).Id;
+    /// <summary>
+    /// The block id a type is priced and carried as: a style family's head (every door is a door, every gear a gear), and the
+    /// universal deco block for every living fitting (T7.40: one block each, whatever the piece).
+    /// </summary>
+    public static string ItemBlockOf(BlockType t) => t.Living != null ? DecoCatalogue.UniversalBlock : (t.Head ?? t).Id;
 
     /// <summary>A structure's blocks as a build list, by item: a style family counts its blocks' units.</summary>
     public static List<BlockCount> BlocksOf(Structure s) =>

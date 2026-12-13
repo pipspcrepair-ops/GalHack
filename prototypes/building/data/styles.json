@@ -128,6 +128,31 @@
     ],
     "ladder": [
       {"id": "a", "name": "A", "look": "ladder"}
-    ]
+    ],
+    "bed": [{"id": "a", "name": "A", "look": "bed-a"}],
+    "double-bed": [{"id": "a", "name": "A", "look": "double-bed-a"}],
+    "table": [{"id": "a", "name": "A", "look": "table-a"}],
+    "desk": [{"id": "a", "name": "A", "look": "desk-a"}],
+    "counter": [{"id": "a", "name": "A", "look": "counter-a"}],
+    "sink": [{"id": "a", "name": "A", "look": "sink-a"}],
+    "hob": [{"id": "a", "name": "A", "look": "hob-a"}],
+    "toilet": [{"id": "a", "name": "A", "look": "toilet-a"}],
+    "basin": [{"id": "a", "name": "A", "look": "basin-a"}],
+    "shower": [{"id": "a", "name": "A", "look": "shower-a"}],
+    "bath": [{"id": "a", "name": "A", "look": "bath-a"}],
+    "locker": [{"id": "a", "name": "A", "look": "locker-a"}],
+    "cabinet": [{"id": "a", "name": "A", "look": "cabinet-a"}],
+    "chest": [{"id": "a", "name": "A", "look": "chest-a"}],
+    "shelf": [{"id": "a", "name": "A", "look": "shelf-a"}],
+    "seat": [{"id": "a", "name": "A", "look": "seat-a"}],
+    "bench": [{"id": "a", "name": "A", "look": "bench-a"}],
+    "console": [{"id": "a", "name": "A", "look": "console-a"}],
+    "screen": [{"id": "a", "name": "A", "look": "screen-a"}],
+    "medical-bed": [{"id": "a", "name": "A", "look": "medical-bed-a"}],
+    "medical-stand": [{"id": "a", "name": "A", "look": "medical-stand-a"}],
+    "curtain": [{"id": "a", "name": "A", "look": "curtain-a"}],
+    "rug": [{"id": "a", "name": "A", "look": "rug-a"}],
+    "planter": [{"id": "a", "name": "A", "look": "planter-a"}],
+    "bin": [{"id": "a", "name": "A", "look": "bin-a"}]
   }
 }

@@ -145,7 +145,7 @@ public sealed partial class BuildTool
     /// Fells every plant rooted under a structure's footprint where it will stand (a metre round it too), and every tree
     /// whose trunk or crown reaches into that box or the head room over it (vessels collide with flora). Returns how many.
     /// </summary>
-    int FellUnder(Structure plan, Transform3D frame)
+    internal int FellUnder(Structure plan, Transform3D frame)
     {
         if (!_zone.HasGround) return 0; // nothing grows without ground
         var (min, max) = plan.Bounds();

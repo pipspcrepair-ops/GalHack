@@ -681,7 +681,7 @@ public partial class Visor : CanvasLayer
             var box = new Rect2(r.Position + new Vector2(98 * s + i * (cw + gap), 0), new Vector2(cw, r.Size.Y));
             bool on = p.Id == cur.Id;
             _hud.Block(box, new Color(on ? C.Accent2 : C.Glass, on ? 0.92f : 0.55f));
-            Texture2D icon = ItemIcons.Shared?.GetModel("piece:" + p.Id);
+            Texture2D icon = ItemIcons.Shared?.GetModel(p.Icon);
             float side = r.Size.Y - 16 * s;
             if (icon != null) _hud.DrawTextureRect(icon, new Rect2(box.Position + new Vector2((cw - side) / 2, 1 * s), new Vector2(side, side)), false);
             _hud.TextIn(UiTheme.Label, (int)(8 * s), new Rect2(box.Position + new Vector2(1, r.Size.Y - 14 * s), new Vector2(cw - 2, 13 * s)),
