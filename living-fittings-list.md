@@ -121,7 +121,7 @@ The least that makes a room read as its purpose. Generators add from the room's 
 
 ## Styles: whose look
 
-A style is its maker's own form, never today's piece recoloured (owner, 16 Nov, "Styles change the form"). The looks come from DESIGN.md 5's faction table.
+A style is its maker's own form, never today's piece recoloured (owner, 16 Nov, "Styles change the form"). The looks come from DESIGN.md 5's faction table. Each style carries its maker or tech era in data, and whatever furnishes a place (stock blueprints, generated ships, POI dressing) picks only styles matching the place's maker; players can build every style. So the coil hob over a front oven is the mid-tech (modern era) style only; high-tech makers' galleys use their own hob or the galley replicator (owner, 13 Dec: "We wouldn't see ovens like that in high tech btw, it would only appear in modern era places.").
 
 | Maker | Living pieces | Form |
 |---|---|---|
