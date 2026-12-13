@@ -392,3 +392,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On a docking indicator and sound (14 Dec): "Do we have an indicator in the hud and a sound effect when a ship or hovercraft is docked to something?" then "Yes, add it"
 - On grav lifts and power (14 Dec): "Actually, yeah disable grave lifts when the power go out. This means something like ladders have emergency importance"
 - On when ship designs start (14 Dec): "Look, we can't start making ship designs until all the components for them are ready."
+- On who builds the components the stock blueprints need (14 Dec): "Get designer working on them, since they're needed for it to do its fucking job."
