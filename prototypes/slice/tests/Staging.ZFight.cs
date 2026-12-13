@@ -86,8 +86,9 @@ public sealed partial class Staging
 
         // The start's own place.
         PoiSite home = Named();
-        if (home != null) foreach (int x in AtPlace(home, $"the start's place ({home.Family.Id})")) yield return x;
-        else GD.Print($"ZFIGHT the start's place: nothing to test ({_game.World} has no place)");
+        var homed = new Wanted("place near the start");
+        if (home != null) { homed.Have(); foreach (int x in AtPlace(home, $"the start's place ({home.Family.Id})")) yield return x; }
+        else homed.Lacked(_game.World.ToString());
 
         // Places: a city lot, the hulk, then the nearest of other families, one each, in whatever state they rolled; nearest
         // to the start's gate, so a seed visits the same places every run.
