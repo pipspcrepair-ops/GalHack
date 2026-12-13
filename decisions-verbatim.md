@@ -396,3 +396,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the grav lift's look (14 Dec): "Fine, the grav lift is a wireframe, 2x2x2 in size. It would have LED lights along its struts to shows its active."
 - On a doc for the craft design rules (14 Dec): "Okay, and put the ship/hovercraft/base design points we discussed into it's own document so it doesn't get fucking forgotten"
 - On the three open items (14 Dec): "1. Yes please. Keep in mind that not every ship needs everything! Small scouts don't need shit like teleporters or grave lifts!" / "2. Agreed, break down into logical merges." / "3. Agreed. It's sad that previous cleanup attempts didn't pick these up." / "Yes push the design rules"
+
+- On T7.49, the hazard stripes wrapped round the command chair base's corners (14 Dec, in the designer's session): "This looks worse, forget I asked."

@@ -52,7 +52,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
 4. **Lights and markings:**
    - navigation lights: red port, green starboard, white tail;
    - landing lights under the hull and a light over the door;
-   - hazard stripes round thrusters, the ramp and hatches (lined up round corners, T7.49);
+   - hazard stripes round thrusters, the ramp and hatches (the corner line-up, T7.49, was dropped by the owner on 14 Dec: "This looks worse, forget I asked.");
    - hull numbers.
 5. **Room to grow,** while looking complete (section 1).
 6. **Hovercraft and bases:**
@@ -161,7 +161,7 @@ By role, on top of section 6:
 (owner, 14 Dec: "2. Agreed, break down into logical merges.")
 
 proto/blocks merges to test-build in logical pieces, each through the Director with the quick gate, in this order:
-1. **Slices 1–4:** the sleeper's one body (T7.2), the elbows fix and hazard stripes (T7.49).
+1. **Slices 1–4:** the sleeper's one body (T7.2), and the elbows fix, plus the seating work (T7.49 dropped by the owner, 14 Dec).
 2. **One placement check:** with RecoilTest's legal decks, and T7.34 step 2's leftovers (grav lift, Weather Forecast block, shield reach).
 3. **F8:** buildable cryopod and healing booth.
 4. **F32:** shields.
