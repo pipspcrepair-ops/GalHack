@@ -233,8 +233,8 @@ public sealed partial class Vessel
     /// <summary>How far the seat stands above the floor its sitter's feet rest on, m (the figure's legs reach down to it).</summary>
     public float SeatDrop { get; private set; }
 
-    /// <summary>How high its sitter's hips sit over the seat, m (<see cref="Sitting"/>).</summary>
-    public float SitRise { get; private set; }
+    /// <summary>How its sitter sits on the seat (<see cref="Sitting"/>).</summary>
+    public Slice.Player.SitPose Sitter { get; private set; }
 
     string _legsKey = "";
 
@@ -626,7 +626,7 @@ public sealed partial class Vessel
         N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
-        (_, SeatDrop, SitRise) = Sitting(Structure, chair);
+        (_, SeatDrop, Sitter) = Sitting(Structure, chair);
     }
 
     /// <summary>
@@ -677,10 +677,10 @@ public sealed partial class Vessel
 
     /// <summary>
     /// How a sleeper sits in a seat, by its look: where its hips go in the seat's -0.5..0.5 box (against the backrest, see
-    /// <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor under the feet, m, and how high the hips sit over
-    /// the seat, m (on its pan, see <see cref="Slice.Player.CharacterModel.SitRise"/>). Worked out once a look.
+    /// <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor under the feet, m, and how the body sits on its
+    /// pan (<see cref="Slice.Player.CharacterModel.SitOn"/>). Worked out once a look.
     /// </summary>
-    public static (N.Vector3 Sit, float Drop, float Rise) Sitting(Structure s, in Block seat)
+    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose) Sitting(Structure s, in Block seat)
     {
         BlockType look = s.LookOf(seat);
         if (_sitting.TryGetValue(look, out var known)) return known;
@@ -690,9 +690,9 @@ public sealed partial class Vessel
         // Its pan, the parts whose top is the seat's, in the figure's frame: feet on the floor under the hips, -z ahead as the seat's.
         var pan = look.Parts.Where(p => MathF.Abs((p.Max.Y - sit.Y) * size.Y) < 0.01f)
             .Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
-        return _sitting[look] = (sit, drop, Slice.Player.CharacterModel.SitRise(drop, pan));
+        return _sitting[look] = (sit, drop, Slice.Player.CharacterModel.SitOn(drop, pan));
     }
-    static readonly Dictionary<BlockType, (N.Vector3 Sit, float Drop, float Rise)> _sitting = new();
+    static readonly Dictionary<BlockType, (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose)> _sitting = new();
 
     /// <summary>Where a sleeper's hips rest in a chair, structure frame, m (<see cref="SitOf"/>).</summary>
     public static N.Vector3 SitPoint(Structure s, Int3 anchor, in Block chair) => s.PointOf(anchor, chair, SitOf(s, chair)) * s.Grid.CellSize;

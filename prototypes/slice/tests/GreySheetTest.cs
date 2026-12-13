@@ -489,8 +489,8 @@ public partial class GreySheetTest : Node
         var (a, b) = LivingTest.At(office, _cat.Type("seat"), new Int3(11, 0, 1), LivingTest.Facing(Dir.PosZ));
         office.Set(a, b);
         Show(office, greyed: false);
-        var (sit, drop, rise) = Slice.Vessels.Vessel.Sitting(office, b);
-        Seated(office.PointOf(a, b, sit).ToGodot(), drop, rise, Vector3.Back);
+        var (sit, drop, pose) = Slice.Vessels.Vessel.Sitting(office, b);
+        Seated(office.PointOf(a, b, sit).ToGodot(), drop, pose, Vector3.Back);
         foreach (var (name, from, at, fov) in new[]
         {
             ("desks-seated-34", new Vector3(9.5f, -0.5f + 1.62f, -0.4f), new Vector3(11.8f, -0.1f, 1.8f), 58f),
@@ -502,14 +502,14 @@ public partial class GreySheetTest : Node
             for (int f = 0; f < 7; f++) yield return 0;
             Save(_view.GetTexture().GetImage(), name + ".png");
         }
-        // The command chair by the same rule, from the side: a seat higher than the knee, so the feet hang clear.
+        // The command chair by the same rule, from the side.
         var deck = new Structure(_cat) { Name = "Chair", Mode = CoreMode.Base };
         deck.Set(new Int3(30, 0, 30), Building.Make(deck, _cat.CoreType)); // out of the view
         (a, b) = LivingTest.At(deck, _cat.Type("command-chair"), new Int3(11, 0, 0), LivingTest.Facing(Dir.NegZ));
         deck.Set(a, b);
         Show(deck, greyed: false);
-        (sit, drop, rise) = Slice.Vessels.Vessel.Sitting(deck, b);
-        Seated(deck.PointOf(a, b, sit).ToGodot(), drop, rise, Vector3.Forward);
+        (sit, drop, pose) = Slice.Vessels.Vessel.Sitting(deck, b);
+        Seated(deck.PointOf(a, b, sit).ToGodot(), drop, pose, Vector3.Forward);
         _cam.Fov = 45f;
         _cam.LookAtFromPosition(new Vector3(8.2f, 1.0f, 0.4f), new Vector3(11f, 0.1f, 0.6f), Vector3.Up);
         for (int f = 0; f < 7; f++) yield return 0;
@@ -518,12 +518,12 @@ public partial class GreySheetTest : Node
     }
 
     /// <summary>The sleeper's body sitting in a seat whose top is at <paramref name="seat"/>, facing <paramref name="facing"/>, as Game.Gestures places one in a chair (<see cref="Slice.Vessels.Vessel.Sitting"/>).</summary>
-    void Seated(Vector3 seat, float drop, float rise, Vector3 facing)
+    void Seated(Vector3 seat, float drop, SitPose pose, Vector3 facing)
     {
         Node3D body = CharacterModel.Build();
         _stage.AddChild(body);
         body.GlobalTransform = new Transform3D(Basis.LookingAt(facing, Vector3.Up), seat - Vector3.Up * drop);
-        CharacterModel.Drive(body, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = drop, SitRise = rise }, null, 0f, 0f);
+        CharacterModel.Drive(body, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = drop, Sit = pose }, null, 0f, 0f);
     }
 
     // ---- the studio --------------------------------------------------------------------------------------------------

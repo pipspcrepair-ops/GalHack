@@ -16,7 +16,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The seated body (owner, 12 Nov: the character vanished in a chair). On a fresh random world,
-/// every chair and cockpit in the catalogue goes on a small floor of its own, turned a random way,
+/// every chair in the catalogue goes on a small floor of its own, turned a random way,
 /// and the sleeper sits in it. Then: the figure is drawn for the player's own first-person camera
 /// with only its head left out, the lap in view and the eye clear of everything drawn; its hips
 /// are on the chair's seat and its feet on the chair's floor; the camera is at the chair's eye
@@ -70,7 +70,7 @@ public partial class SeatedTest : Node
         _game.Zone.Wildlife.Frozen = true;
         S.Catalogue cat = _game.Zone.Data.Catalogue;
         var chairs = cat.Types.Where(t => t != null && Vessel.IsChair(t)).ToList();
-        Check(chairs.Count >= 3, $"chairs in the catalogue: {string.Join(", ", chairs.Select(t => t.Id))}");
+        Check(chairs.Count >= 1, $"chairs in the catalogue (a structure is flown from its command chair; no cockpits, owner 12 Dec): {string.Join(", ", chairs.Select(t => t.Id))}");
         Vector3 site = new Playthrough(_game).FlatSpot(_game.Start, 40f, span: 14f);
         var rng = new Random();
         foreach (S.BlockType chair in chairs)
@@ -90,17 +90,17 @@ public partial class SeatedTest : Node
         var s = new S.Structure(cat) { Name = type.Id };
         var (anchor, block) = LivingTest.At(s, type, Anchor, S.Orientations.Rotate(S.Orientations.Identity, 1, turns));
         s.Set(anchor, block);
-        var (sit, drop, rise) = Vessel.Sitting(s, block);
+        var (sit, drop, pose) = Vessel.Sitting(s, block);
         Basis turn = VesselRoles.BasisOf(s, anchor);
         var place = new Transform3D(turn, (s.PointOf(anchor, block, sit) * s.Grid.CellSize).ToGodot() - turn.Y * drop);
         Node3D figure = CharacterModel.Build();
-        CharacterModel.Drive(figure, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = drop, SitRise = rise }, null, 0f, 0f);
+        CharacterModel.Drive(figure, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = drop, Sit = pose }, null, 0f, 0f);
         var tris = CharacterModel.Triangles(figure).Select(t => t.Select(p => place * p).ToArray()).ToList();
         float sole = CharacterModel.Triangles(figure, new[] { "leg0f", "leg1f" }).SelectMany(t => t).Min(p => p.Y);
         figure.Free();
         Check(sole >= -0.0001f, $"-- {type.Name}: its feet are on the floor {drop:F2} m under the seat, or hang clear of it ({sole * 100f:F1} cm over it)");
         var boxes = s.LookOf(block).Parts.Select((p, i) => (name: $"part {i}", box: PartBox(s, anchor, block, p))).ToList();
-        Passes(tris, boxes, $"-- {type.Name}, turned {turns * 90} degrees: nothing of the sitter passes into it", rise);
+        Passes(tris, boxes, $"-- {type.Name}, turned {turns * 90} degrees: nothing of the sitter passes into it", pose);
     }
 
     /// <summary>A part's box, structure-local metres (the tightest box a part has: its own bounds).</summary>
@@ -111,10 +111,10 @@ public partial class SeatedTest : Node
     /// Nothing passes through shapes (owner): not one of the body's triangles passes into any of the seat's part boxes, by
     /// separating axes; touching is not passing in, so the overlap allowed is none.
     /// </summary>
-    static void Passes(List<Vector3[]> tris, List<(string name, Aabb box)> boxes, string what, float rise)
+    static void Passes(List<Vector3[]> tris, List<(string name, Aabb box)> boxes, string what, SitPose pose)
     {
         var into = boxes.Where(q => tris.Any(t => Into(t, q.box))).Select(q => q.name).ToList();
-        Check(into.Count == 0, $"{what}: {tris.Count} triangles against {boxes.Count} boxes, hips {rise:F3} m over the seat{(into.Count > 0 ? "; into " + string.Join(", ", into) : "")}");
+        Check(into.Count == 0, $"{what}: {tris.Count} triangles against {boxes.Count} boxes, hips {pose.Rise:F3} m over the seat, thighs down {pose.Tilt * 180f / MathF.PI:F1} degrees{(into.Count > 0 ? "; into " + string.Join(", ", into) : "")}");
     }
 
     /// <summary>Whether a triangle passes into a box: no separating axis among the box's faces, the triangle's and their edges' crossings.</summary>
@@ -258,7 +258,7 @@ public partial class SeatedTest : Node
         Check(out_.Count == 0, $"nothing of the figure pokes out of the part's {type.Size.X}x{type.Size.Y}x{type.Size.Z} cells{(out_.Count > 0 ? ": " + string.Join(", ", out_) : "")}");
         Check(!_game.Hands.Visible, "the first-person hands stay down: the figure's own arms rest on its lap");
         Transform3D drawn = toLocal * figure.GlobalTransform;
-        Passes(CharacterModel.Triangles(figure).Select(t => t.Select(p => drawn * p).ToArray()).ToList(), pieces, "nothing of the sitter passes into the chair", v.SitRise);
+        Passes(CharacterModel.Triangles(figure).Select(t => t.Select(p => drawn * p).ToArray()).ToList(), pieces, "nothing of the sitter passes into the chair", v.Sitter);
 
         _game.ThirdPerson = true;
         foreach (int x in _drive.Wait(2)) yield return x;

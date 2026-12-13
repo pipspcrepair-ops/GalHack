@@ -111,7 +111,7 @@ public partial class Game
             Riding = s.OnBike != null,
             Seated = s.Seated != null,
             SeatDrop = s.Seated?.SeatDrop ?? 0f,
-            SitRise = s.Seated?.SitRise ?? 0f,
+            Sit = s.Seated?.Sitter ?? default,
             Pitch = s.Pitch,
         };
         Transform3D place;
