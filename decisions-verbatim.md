@@ -349,3 +349,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the seated tests (13 Dec, in the designer's session): "I think for these tests, use a regular default human npc model. The current sleeper model is going to be replaced at some point by a model that matches npc models"
 - Then (13 Dec, in the designer's session): "Like, maybe we should redesign the sleeper now, before we continue with deco tests"; on where it goes: "put it to the planner, please"
 - On T7.2 (13 Dec): "It should be pretty straight forward. At the moment when a sleeper is taken by a husk, the sleeper model is replaced with an NPC version", "so we can just use that", "as a basis"
+- On seated feet (13 Dec, in the designer's session): "Not all people have to have their feet tough the ground, dude. Think about it, there are big people, small people, and children of varying heights and sizes!"
