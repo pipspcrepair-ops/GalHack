@@ -353,3 +353,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (13 Dec, in the designer's session): "Slide people forward on the seat makes sense if they have a backpack on, like the default sleep had"
 - On high-gravity folk (13 Dec, in the designer's session): "Okay, consider this. We're in a high gravity planet, so it's a place where the residents avoid stairs in all their buildings. They are squat-landers, all short and stocky. How do chairs work for them?"; on the designer's rule: "Yes, send it"
 - Then (13 Dec): "Well, on high-grav planets, it would also exclude ladders"
+- On naming (13 Dec, in the designer's session): "The official name for high-grav folk is squat-landers"

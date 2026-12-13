@@ -481,7 +481,7 @@ The existing rules (`data/wildlife.json`, `fit`, and `Figure.Measure`) steer wil
 - **Dry, desert:** fat tail, pale tan colours, ear fans, nostril slits, wraps.
 - **Mutagen:** mutation lumps and asymmetry go on top, from the existing layer. Symmetric tidy parts versus lopsided growths keep native and mutant apart.
 
-**Not in `WorldConditions` today:** gravity. If it is added, high gravity gives short thick folk, and low gravity gives tall thin ones. I did not check whether a planet's gravity is available there.
+**Not in `WorldConditions` today:** gravity. If it is added, high gravity gives short thick folk (squat-landers, the official name, owner 13 Dec), and low gravity gives tall thin ones. I did not check whether a planet's gravity is available there.
 
 **Visitors keep their own body.** An outsider from a hot world in a cold town keeps big ears and thin limbs, wrapped in furs. You can read where they are from. It costs nothing.
 

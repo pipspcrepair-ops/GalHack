@@ -21,6 +21,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 - **Corpse where you die**: the corpse and bag stay in whatever world the sleeper is in, a cabin world included; any bag goes once emptied. "any world they're currently in, including cabin world" (6 Dec) → root-fix-tasks.md T2.3, T2.7; DESIGN 705
 - **Sleepers, never castaways**: the player is a sleeper, the faction the Sleepers (13 Nov) → §1
+- **Squat-landers**: the official name for the short, stocky people of high-gravity worlds. "The official name for high-grav folk is squat-landers" (13 Dec) → §1 "Alien peoples"
 - **Death drop**: the bag holds everything not on the Belt. "Everything that isn't in the players belt is dropped" (4 Dec) → §8, §19
 - **The Belt**: the personal toolbar is called the Belt; "bag" means only the death drop (4 Dec) → §8, §13
 - **One Home flag**: Home is the structure holding your home cryopod; auto-transmit sends there (4 Dec, agreed) → §18 "Home and auto-transmit"
@@ -209,7 +210,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Places and doors
 
-- **Fittings are sized to the makers' body; high-gravity folk build without stairs or ladders** (13 Dec): "Okay, consider this. We're in a high gravity planet, so it's a place where the residents avoid stairs in all their buildings. They are squat-landers, all short and stocky. How do chairs work for them?" The designer's rule, sent on with "Yes, send it": seat, desk and counter sizes come from the makers' body, frame stoutness from gravity; squat-landers use ramps, one level and lift platforms, never ladders ("Well, on high-grav planets, it would also exclude ladders"); waits on #536 → T7.40, F2
+- **Fittings are sized to the makers' body; squat-landers build without stairs or ladders** (13 Dec): "Okay, consider this. We're in a high gravity planet, so it's a place where the residents avoid stairs in all their buildings. They are squat-landers, all short and stocky. How do chairs work for them?" The designer's rule, sent on with "Yes, send it": seat, desk and counter sizes come from the makers' body, frame stoutness from gravity; squat-landers use ramps, one level and lift platforms, never ladders ("Well, on high-grav planets, it would also exclude ladders"); waits on #536 → T7.40, F2
 - **Escape pods stay as an orbit place** (13 Dec): the orbit Escape Pod Cluster and the old start pod's leftovers stay in the code; the cluster is a POI still to be designed. "We can keep the Escape Pod Cluster from orbit along with the leftovers, but that's a POI that will have to be designed anyway" → F10
 - **Who lives on a world whose air went bad**: any of three, by the world's roll: sealed settlements, survivors masked in the open ruins, or nobody. "All of those options are equally valid." (12 Dec) → §5, F2
 - **Bunker locker door**: using a locker opens its contents only; the door stays shut. "it should remain closed when we use it" (6 Dec) → root-fix-tasks.md T7.23
