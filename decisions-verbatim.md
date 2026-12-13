@@ -363,3 +363,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On stripes (13 Dec, in the designer's session): "Also, with the stripes at the base of the command chair, and this applies for other blocks that I've seen that use this paint, don't line up on the rear and probably the front face"
 - On the old helmet face and visor lift (13 Dec): "the old face and visor-lift is out of date, I believe"
 - On infected masses (13 Dec): "the body parts sticking out of infected masses would reflect the npcs you would encounter in that world"
+- On the maps study (14 Dec): "I thought we would use layouts as a guide to making procgen room chunks"; on a task for it: "Yes, place it"
