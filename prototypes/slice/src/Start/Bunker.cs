@@ -61,8 +61,8 @@ public sealed class Bunker : ILookTargets
     /// <summary>Whether a point (at any height) is over the bunker's chamber or stairwell, or within a margin of them.</summary>
     public bool Over(Vector3 p, float margin) => Plan.Over(p.ToNumerics(), margin);
 
-    /// <summary>Whether a point (at any height) is on the bunker's block of ground or within a margin of it (<see cref="BuriedPlan.OnBlock"/>).</summary>
-    public bool OnBlock(Vector3 p, float margin) => Plan.OnBlock(p.ToNumerics(), margin);
+    /// <summary>Whether a point (at any height) is on the bunker's block of ground or within a margin of it (<see cref="BuriedPlan.OnMound"/>).</summary>
+    public bool OnMound(Vector3 p, float margin) => Plan.OnMound(p.ToNumerics(), margin);
 
     /// <summary>
     /// The bunker's footprint as a flat rectangle (chamber and stairwell together): its middle, the direction of its own X, and its
