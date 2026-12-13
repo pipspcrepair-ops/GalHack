@@ -375,3 +375,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On designing craft (14 Dec): "I know AI has no taste, but please please please try and see things from the perspective of a human wanting to make a cool functional ship, base or hovercraft with an eye for intent and aesthetics."
 - On Planning's six builder points (14 Dec): "Agreed." On room to grow: "agreed, but the ships should still look complete." "look and feel complete"
 - Then (14 Dec): "fyi, fuel is contained in the cargo containers"
+- On Life Support in stock craft (14 Dec): "Also, it knows about each individual life support unit covering a certain amount of sealed volume, right?"
