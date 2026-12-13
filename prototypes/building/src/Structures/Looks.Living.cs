@@ -59,7 +59,8 @@ public static partial class Looks
     /// <summary>
     /// A bed, or one level of a stack (<see cref="Joins"/>: form 0 alone, then 1 the bottom, 2 a middle level, 3 the top of two,
     /// 4 the top of three): the sheet's bunk cut cell by cell, each level's posts, frame and mattress, the guard rail on the top
-    /// one and the ladder up the use side through them all.
+    /// one, and the ladder up the foot end (owner, 13 Dec: "move the bunk ladder to the foot of the bed"): rungs across the end
+    /// face, post to post, the foot posts its rails, so the top level stays open to climb onto over its foot.
     /// </summary>
     static void Bed(Sheet s, float W, float H, float D)
     {
@@ -70,9 +71,8 @@ public static partial class Looks
         Posts(s, ptop);
         BedLevel(s, mt);
         if (top) s.Box(0.05f, mt + 0.05f, 0.05f, 0.09f, mt + 0.12f, 1.95f, FRAME); // guard rail, post to post
-        foreach (float z in new[] { 1.4f, 1.86f }) s.Box(0.95f, 0, z, 0.99f, ptop, z + 0.04f, DARK); // the ladder on the use side
         for (float y = 0.28f; y < level + 1 && y < Tops[top ? level : 2] - 0.1f; y += 0.3f)
-            if (y >= level) s.Box(0.96f, y - level, 1.44f, 0.98f, y - level + 0.03f, 1.86f, DARK);
+            if (y >= level) s.Box(0.1f, y - level, 1.955f, 0.9f, y - level + 0.03f, 1.995f, DARK); // a rung, foot post to foot post
     }
 
     static void DoubleBed(Sheet s, float W, float H, float D) { Posts(s, 0.5f, 0.25f, 1.75f); BedLevel(s, 0.5f, 0.25f, 1.75f); }

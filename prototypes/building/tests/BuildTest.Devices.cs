@@ -245,10 +245,10 @@ public partial class BuildTest
         {
             ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
             ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3,
-            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 1, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3,
+            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3,
         };
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
-        var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
+        var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
         Check(wrong.Count == 0 && styles.Keys.All(f => kinds.Any(t => t.Function == f)), $"every kind has its styles, every tier ({string.Join(", ", wrong)})");
 
         // Bores (owner, 13 Dec: "you need a hole in the barrel for bullets/rockets/projectiles to come out of. lasers don't"): a weapon whose
@@ -293,8 +293,8 @@ public partial class BuildTest
         var seals = Looks(kinds).Select(SealFault).Where(f => f != null).ToList();
         Check(seals.Count == 0, $"each style seals as the sheet labels it ({string.Join(", ", seals)})");
 
-        var moves = new[] { "generator/a", "generator/c", "gyro/b", "life-support/b", "fabricator/a", "fabricator/b", "fabricator/c", "deconstructor/a", "deconstructor/b",
-            "warp-drive/a", "warp-drive/c", "fold-drive/a", "fold-drive/b", "scanner/a", "scanner/b", "drill/a", "drill/b", "drill/c", "mining-laser/a",
+        var moves = new[] { "generator/a", "generator/c", "gyro/b", "gyro/c", "life-support/b", "fabricator/a", "fabricator/b", "fabricator/c", "deconstructor/a", "deconstructor/b",
+            "warp-drive/a", "warp-drive/c", "fold-drive/a", "fold-drive/b", "scanner/a", "scanner/b", "drill/a", "drill/b", "drill/c", "mining-laser/a", "mining-laser/b",
             "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
         bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;

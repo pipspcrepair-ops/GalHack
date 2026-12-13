@@ -51,7 +51,7 @@ public static partial class Looks
         ["generator-a"] = At(GenA, 2, 2, 3), ["generator-b"] = At(GenB, 2, 2, 3), ["generator-c"] = At(GenC, 2, 2, 3),
         ["capacitor-a"] = At(CapA, 3, 3, 2), ["capacitor-b"] = At(CapB, 3, 3, 2), ["capacitor-c"] = At(CapC, 3, 3, 2),
         ["solar-a"] = At(SolarA, 2, 1, 3), ["solar-b"] = At(SolarB, 2, 1, 3), ["solar-c"] = At(SolarC, 2, 1, 3),
-        ["gyro-a"] = At(GyroA, 2, 2, 2), ["gyro-b"] = At(GyroB, 2, 2, 2), ["gyro-c"] = At(GyroC, 2, 2, 2),
+        ["gyro-a"] = At(GyroA, 2, 2, 2), ["gyro-b"] = At(GyroB, 2, 2, 2),
         ["hover-a"] = At(HovA, 2, 1, 2), ["hover-b"] = At(HovB, 2, 1, 2), ["hover-c"] = At(HovC, 2, 1, 2),
         ["gear"] = Own(Gear),
         ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
@@ -65,7 +65,7 @@ public static partial class Looks
         ["scanner-a"] = At(ScanA, 1, 1, 1) with { Even = "xz" }, ["scanner-b"] = At(ScanB, 1, 1, 1) with { Even = "xz" }, ["scanner-c"] = At(ScanC, 1, 1, 1) with { Even = "xz" },
         ["comms-a"] = At(CommsA, 1, 3, 1), ["comms-b"] = At(CommsB, 1, 3, 1), ["comms-c"] = At(CommsC, 1, 3, 1),
         ["drill-a"] = At(DrillA, 3, 3, 4) with { Spool = Worked }, ["drill-b"] = At(DrillB, 3, 3, 4) with { Spool = Worked }, ["drill-c"] = At(DrillC, 3, 3, 4) with { Spool = Worked },
-        ["mining-laser"] = Own(Laser),
+        ["mining-laser"] = Own(Laser), ["mining-laser-b"] = Own(LaserSalvage),
         ["harvester-a"] = Own((s, W, H, D) => Harv(s, W, H, D, 'A')) with { Spool = Worked }, ["harvester-b"] = Own((s, W, H, D) => Harv(s, W, H, D, 'B')) with { Spool = Worked },
         ["harvester-c"] = Own((s, W, H, D) => Harv(s, W, H, D, 'C')) with { Spool = Worked },
         ["gun-gatling"] = Own(GunGatling) with { Spool = Worked }, ["gun-cannon"] = Own(GunCannon), ["gun-rocket"] = Own(GunRocket), ["gun-laser"] = Own(GunLaser),
@@ -206,6 +206,10 @@ public static partial class Looks
         }
     }
 
+    /// <summary>
+    /// The hollow gyro: an octagon well in its front, a flywheel spinning on the axle across it. B stands on the gyro's front (its
+    /// top); C is the same drawing stood on a side (styles.json: front -z; owner, 13 Dec: "rotate the gyro so its hollow faces outwards").
+    /// </summary>
     static void GyroB(Sheet s, float W, float H, float D)
     {
         s.Body(Hole("+z", Octagon(0.3f, 0.2f, 1.7f, 1.4f, 0.2f), 0.92f)); s.Tier(2, H); s.Rect("+z", 0.8f, 1.6f, 1.85f, 1.74f, ORN);
@@ -217,13 +221,6 @@ public static partial class Looks
         s.Moving = null;
         s.Frustum(1, 1, 1.55f, 0.07f, 0.07f, 0.72f, 1.4f, LT, 10);                                     // axle, wheel to roof
         s.Layer = 0;
-    }
-
-    static void GyroC(Sheet s, float W, float H, float D)
-    {
-        s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0.85f, 2, 1.15f, ORN, true); s.Rect("+x", 0, 0.85f, 2, 1.15f, ORN);
-        foreach (string f in new[] { "+z", "+x" }) { s.Rect(f, 0.1f, 0.2f, 1.9f, 0.6f, DK); s.Rect(f, 0.7f, 1.4f, 1.9f, 1.8f, DK); }
-        s.Rect("+y", 0.3f, 0.3f, 1.7f, 1.7f, DK); s.Rect("+y", 0.75f, 0.75f, 1.25f, 1.25f, ORN);
     }
 
     /// <summary>A hover plate's plate, filling the top (mount) face.</summary>
@@ -916,15 +913,31 @@ public static partial class Looks
         s.Frustum(2, x, y, 0.17f, 0.17f, 3.75f, D, DK, glowCap: CYN);
     }
 
-    /// <summary>The salvage laser, the mining laser on a fixed mount: a housing with its mode lights, twin prongs, the beam between them.</summary>
-    static void GunSalvage(Sheet s, float W, float H, float D)
+    /// <summary>The salvage laser, the mining laser on a fixed mount: a receiver two blocks long, then its working end.</summary>
+    static void GunSalvage(Sheet s, float W, float H, float D) => SalvageEnd(s, 1, W / 2, Receiver(s, W, D, 2f), 2f, D);
+
+    /// <summary>
+    /// The mining laser's style B (owner, 13 Dec: "have the scavenger laser look as an alter to the mining laser"): the salvage
+    /// laser at its size, a housing filling the back half (its mount face), then the salvage laser's working end, as many times
+    /// the gun's as the laser is wide.
+    /// </summary>
+    static void LaserSalvage(Sheet s, float W, float H, float D)
     {
-        float y = Receiver(s, W, D, 2f), x = W / 2;
-        ModeLights(s, "+x", 0.3f, 0.6f);
-        s.Box(0.3f, Rail, 2f, 0.7f, Rail + 0.13f, D, DP);
-        s.Box(0.3f, 0.79f, 2f, 0.7f, 0.92f, D, DP);
-        s.Frustum(2, x, y, 0.15f, 0.15f, 2f, 2.45f, DK, glowCap: VIO);
-        Beam(s, x, y, 2.45f, D - 0.02f);
+        Housing(s, W, H, D / 2, (int)MathF.Round(W));
+        SalvageEnd(s, W, W / 2, H / 2, D / 2, D);
+    }
+
+    /// <summary>
+    /// The salvage laser's working end, k times the fixed gun's (1 m across), on the front of the box just drawn: its mode lights on
+    /// that box's flank, twin prongs from z0 to the front above and below the bore line (x, y), the emitter between them, and its
+    /// beam to the prongs' tips.
+    /// </summary>
+    static void SalvageEnd(Sheet s, float k, float x, float y, float z0, float D)
+    {
+        ModeLights(s, "+x", 0.3f * k, 0.6f * k);
+        foreach (float dy in new[] { -0.41f, 0.28f }) s.Box(x - 0.2f * k, y + dy * k, z0, x + 0.2f * k, y + (dy + 0.13f) * k, D, DP);
+        s.Frustum(2, x, y, 0.15f * k, 0.15f * k, z0, z0 + 0.45f * k, DK, glowCap: VIO);
+        Beam(s, x, y, z0 + 0.45f * k, D - 0.02f);
     }
 
     /// <summary>A laser's beam, from its emitter to the prongs' tips: fine and lit, pulsing.</summary>

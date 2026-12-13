@@ -39,7 +39,7 @@
     "gyro": [
       {"id": "a", "name": "A", "look": "gyro-a"},
       {"id": "b", "name": "B", "look": "gyro-b"},
-      {"id": "c", "name": "C", "look": "gyro-c"}
+      {"id": "c", "name": "C", "look": "gyro-b", "front": "-z"}
     ],
     "hover": [
       {"id": "a", "name": "A", "look": "hover-a"},
@@ -104,7 +104,8 @@
       {"id": "c", "name": "C", "look": "drill-c"}
     ],
     "mining-laser": [
-      {"id": "a", "name": "A", "look": "mining-laser"}
+      {"id": "a", "name": "A", "look": "mining-laser"},
+      {"id": "b", "name": "B", "look": "mining-laser-b"}
     ],
     "harvester": [
       {"id": "a", "name": "A", "look": "harvester-a"},
