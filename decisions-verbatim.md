@@ -294,3 +294,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the device set (13 Dec): "We missed the teleporter"
 - On the teleporter looks sheet, in the designer's session (13 Dec): "A, booth"
 - On the 2d guns, in the designer's session (13 Dec): "For the guns, you need a hole in the barrel for bullets/rockets/projectiles to come out of. lasers don't"
+- Asked whether weapon recoil is data only for now or built on the blocks branch (13 Dec): "Data and F58 now, as it may effect how ships are procgenned or handcrafted."
