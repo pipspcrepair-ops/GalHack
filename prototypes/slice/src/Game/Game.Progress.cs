@@ -54,8 +54,7 @@ public partial class Game
         foreach (var (kind, at) in s.Deposits.Near(world, feet))
         {
             if (new Vector2(at.X - feet.X, at.Z - feet.Z).Length() > xp.DepositRadius) continue;
-            string key = $"deposit:{Mathf.RoundToInt((float)Planets.Gen.Mathx.WrapX(at.X, world.Planet.Width))},{Mathf.RoundToInt((float)Planets.Gen.Mathx.Wrap(at.Z, world.Planet.Height))}";
-            if (s.Progress.Discover(key, xp.Deposit, $"{kind} deposit found")) Stats.DepositsFound++;
+            if (s.Progress.Discover(Discoveries.Deposit(Worlds.WorldKeyOf(world), world, at), xp.Deposit, $"{kind} deposit found")) Stats.DepositsFound++;
         }
         LifePatch near = world.Wildlife.PatchAt(feet);
         if (near != null)
@@ -78,6 +77,20 @@ public partial class Game
             }
         }
     }
+}
+
+/// <summary>
+/// What a discovery is keyed by (offworld audit items 21 to 24), each by the world or system it is in, so the same on another world is
+/// another discovery: a deposit (its ID, from its cell under its world's key), an orbit reached and a world landed on (their world's
+/// key), a star folded to (its system's root). A species is met by its ID, which carries its world (each world's bestiary prefixes
+/// its species with its own seed). A deposit's key is its chart key too.
+/// </summary>
+public static class Discoveries
+{
+    public static string Deposit(WorldKey world, SurfaceZone zone, Vector3 at) => Seeds.Record(Slice.Worlds.WorldManager.DepositId(world, zone, at));
+    public static string Orbit(WorldKey world) => "orbit " + world.Record;
+    public static string Landing(WorldKey world) => "landed " + world.Record;
+    public static string Fold(ulong system) => "fold " + Seeds.Record(system);
 }
 
 /// <summary>The game's own numbers for the Stats tab: what you have done since the crash.</summary>

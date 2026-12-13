@@ -18,7 +18,6 @@ public partial class WorldManager
     /// <summary>A star system with worlds made: its star, model, light, sky, far looks and the zones made in it.</summary>
     public sealed class SystemInPlay
     {
-        public int Star { get; init; }
         public StarSystem System { get; init; }
         public SystemShare Share { get; init; }
         public SkySystem Light;
@@ -76,7 +75,7 @@ public partial class WorldManager
     public SystemInPlay SystemOf(Orbiter body) => body == null ? null : _systems.Find(s => s.System.Root.Key == body.Anchor.System);
 
     /// <summary>The system in play round a star of the catalogue, or null.</summary>
-    public SystemInPlay SystemAt(int star) => _systems.Find(s => s.Star == star);
+    public SystemInPlay SystemAt(ulong system) => _systems.Find(s => s.System.Root.Key == system);
 
     /// <summary>A system into play, from its first world (a fold makes one as it spools).</summary>
     internal void Add(SystemInPlay system) => _systems.Add(system);
@@ -108,7 +107,6 @@ public partial class WorldManager
                 o.Space.Show(false, 0f);
                 o.Space.Release();
             }
-            foreach (object dead in _ids.Keys.Where(k => k is Vessel w && w.Zone == z || k is Slice.Items.Lootable l && z.IsNodeReady() && z.Loot.All.Contains(l)).ToList()) _ids.Remove(dead);
             Free(z);
         }
         a.Orbits.Clear();

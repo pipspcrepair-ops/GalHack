@@ -30,9 +30,8 @@ public sealed record StarEntry(int Id, string Name, StarKind Kind, float X, floa
 public sealed class Charts
 {
     readonly Dictionary<(WorldKey, string), ChartMark> _marks = new();
-    readonly Dictionary<int, List<SystemEntry>> _wrecks = new();
-    readonly HashSet<(int, string)> _seenWrecks = new();
-    int _nextMark;
+    readonly Dictionary<ulong, List<SystemEntry>> _wrecks = new();
+    readonly HashSet<(ulong, string)> _seenWrecks = new();
 
     /// <summary>How near you must be to find a place on the planet, m, and to make out a wreck in space.</summary>
     public const float PlaceRange = 500f, WreckRange = 3000f;
@@ -49,25 +48,21 @@ public sealed class Charts
     /// <summary>Whether something is on a world's chart.</summary>
     public bool Has(WorldKey world, string key) => _marks.ContainsKey((world, key));
 
-    /// <summary>The wrecks found so far at a star, on its system map (each names the body whose orbit it is in as its parent).</summary>
-    public IReadOnlyList<SystemEntry> WrecksAt(int star) => _wrecks.TryGetValue(star, out var list) ? list : Array.Empty<SystemEntry>();
+    /// <summary>The wrecks found so far in a system (its root's key), on its system map (each names the body whose orbit it is in as its parent).</summary>
+    public IReadOnlyList<SystemEntry> WrecksAt(ulong system) => _wrecks.TryGetValue(system, out var list) ? list : Array.Empty<SystemEntry>();
 
     /// <summary>How many wrecks are charted, at every star.</summary>
     public int WreckCount => _wrecks.Values.Sum(l => l.Count);
 
-    /// <summary>A wreck's key on the charts: the orbit it is in (its body's key in the system) and its own id, which only that orbit numbers.</summary>
-    public static string WreckKey(StarSystem model, Orbiter orbitBody, string id) => KeyOf(model, orbitBody) + "-" + id;
+    /// <summary>A wreck's key on the charts: its own ID's (made under its orbit world's key, so no two wrecks anywhere share one).</summary>
+    public static string WreckKey(Vessel wreck) => Seeds.Record(wreck.Id);
 
-    /// <summary>The stars been to, whose neighbours are charted.</summary>
-    public readonly HashSet<int> Visited = new();
+    /// <summary>The systems been to (their roots' keys), whose neighbours are charted.</summary>
+    public readonly HashSet<ulong> Visited = new();
 
-    /// <summary>Whether a star is charted: been to, or one jump from somewhere you have been.</summary>
-    public bool Charted(Galaxy galaxy, int star)
-    {
-        foreach (int v in Visited)
-            if (v == star || System.Numerics.Vector3.Distance(galaxy.Stars[v].Position, galaxy.Stars[star].Position) <= Lanes.Range) return true;
-        return false;
-    }
+    /// <summary>Whether a catalogue star is charted: its system been to, or one jump from one that has.</summary>
+    public bool Charted(Galaxy galaxy, int star) =>
+        Visited.Contains(Anchor.Root(galaxy, star).Key) || galaxy.Neighbours(star, Lanes.Range).Exists(n => Visited.Contains(Anchor.Root(galaxy, n).Key));
 
     /// <summary>Finds something on a world's map. True the first time.</summary>
     public bool Find(WorldKey world, string key, string label, double x, double z, string kind)
@@ -77,10 +72,10 @@ public sealed class Charts
         return true;
     }
 
-    /// <summary>Your own mark on a world's map, shared with every sleeper.</summary>
-    public ChartMark Mark(WorldKey world, double x, double z)
+    /// <summary>Your own mark on a world's map, shared with every sleeper: <paramref name="id"/> is its ID, made in play (its world's next count).</summary>
+    public ChartMark Mark(WorldKey world, double x, double z, ulong id)
     {
-        var m = new ChartMark($"mark{++_nextMark}", $"MARK {_nextMark}", x, z, "mark", world);
+        var m = new ChartMark(Seeds.Record(id), $"MARK {OfKind("mark", world).Count() + 1}", x, z, "mark", world);
         _marks[(world, m.Key)] = m;
         return m;
     }
@@ -101,10 +96,10 @@ public sealed class Charts
     }
 
     /// <summary>A wreck comes onto the system map once you are within sight of it.</summary>
-    public bool SeeWreck(int star, string key, string label, float distance, float orbit, float bearing, string kind, string parent)
+    public bool SeeWreck(ulong system, string key, string label, float distance, float orbit, float bearing, string kind, string parent)
     {
-        if (distance > WreckRange || !_seenWrecks.Add((star, key))) return false;
-        if (!_wrecks.TryGetValue(star, out var list)) _wrecks[star] = list = new List<SystemEntry>();
+        if (distance > WreckRange || !_seenWrecks.Add((system, key))) return false;
+        if (!_wrecks.TryGetValue(system, out var list)) _wrecks[system] = list = new List<SystemEntry>();
         list.Add(new SystemEntry(key, label, kind, 0.02f, orbit, bearing, Parent: parent));
         return true;
     }
@@ -181,11 +176,16 @@ public sealed class Charts
         return $"{where}, {b.Temperature:0} K{held}";
     }
 
-    /// <summary>Every star on the galaxy map: those been to, and their neighbours in jump range.</summary>
+    /// <summary>Every catalogue star on the galaxy map: those whose systems have been to, and their neighbours in jump range.</summary>
     public List<int> Shown(Galaxy galaxy)
     {
-        var shown = new HashSet<int>(Visited);
-        foreach (int v in Visited) shown.UnionWith(galaxy.Neighbours(v, Lanes.Range));
+        var shown = new HashSet<int>();
+        for (int i = 0; i < galaxy.Stars.Length; i++)
+            if (Visited.Contains(Anchor.Root(galaxy, i).Key))
+            {
+                shown.Add(i);
+                shown.UnionWith(galaxy.Neighbours(i, Lanes.Range));
+            }
         return shown.ToList();
     }
 

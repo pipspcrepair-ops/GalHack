@@ -15,7 +15,12 @@ namespace Slice.Orbit;
 /// <summary>One wreck (or one piece of a wreck) to be set adrift in orbit: its blocks, where it floats, and what its hold carries.</summary>
 public sealed class DerelictPlan
 {
-    public string Id;
+    /// <summary>
+    /// Its generation key in its orbit: its site's (the placement's seed for it) and which of the site's pieces it is. Its ID is made
+    /// from these under its orbit world's key as it is set adrift (<see cref="Slice.Game.Roll.Wreck"/>), never from a count of sites.
+    /// </summary>
+    public ulong SiteKey;
+    public int Piece;
     public string Name;
     /// <summary>The POI generator's site (poi-generator/data/orbit.txt) it comes from.</summary>
     public SpaceSiteDef Site;
@@ -52,32 +57,34 @@ public sealed class DerelictPlan
 /// </summary>
 public static class Derelicts
 {
+    /// <summary>A wreck's ID: its plan's generation key under its orbit world's key, so the same plan round another body is another wreck.</summary>
+    public static ulong IdOf(Slice.Game.WorldKey orbit, DerelictPlan p) => Slice.Game.Seeds.Seed(orbit, 0, Slice.Game.Roll.Wreck, (long)p.SiteKey, p.Piece);
+
     public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, GlobeMap globe, double atmosphereRadius,
         OrbitRules rules, Catalogue catalogue, ItemCatalogue items)
     {
         var plans = new List<DerelictPlan>();
-        int site = 0;
         foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed))
         {
             if (poi.Zone is not ("near" or "orbit")) continue; // moons, belts and deep space are other zones
-            site++;
             var rng = new Rng(poi.Seed); // planned from its orbit's seed, which its body's anchor keys (OrbitZone.OrbitSeed)
             // The bearing is its longitude; its latitude from its seed, within the band.
             double latitude = (rng.Float() * 2 - 1) * rules.Wrecks.MaxLatitude;
             double x = poi.Bearing / 360.0 * globe.Width, z = (90 - latitude) / 180 * globe.Height;
             float above = Altitude(poi, rules.Wrecks);
             N.Vector3 centre = globe.Direction(x, z) * (float)(atmosphereRadius + above);
-            string id = $"site{site}-{poi.Site.Id.Replace('_', '-')}";
-            List<DerelictPlan> pieces = poi.Site.Hull != null && library.Sites.TryGetValue(poi.Site.Hull, out SiteDef hull) ? Capital(library, hull, poi, id, catalogue, items, rules) : poi.Site.Kind switch
+            List<DerelictPlan> pieces = poi.Site.Hull != null && library.Sites.TryGetValue(poi.Site.Hull, out SiteDef hull) ? Capital(library, hull, poi, catalogue, items, rules) : poi.Site.Kind switch
             {
-                "field" when poi.Site.Id.Contains("pod") => Pods(rng, poi, id, catalogue),
-                "field" => Field(rng, poi, id, catalogue),
-                _ => Station(rng, poi, id, catalogue),
+                "field" when poi.Site.Id.Contains("pod") => Pods(rng, poi, catalogue),
+                "field" => Field(rng, poi, catalogue),
+                _ => Station(rng, poi, catalogue),
             };
             // Pieces were laid out round the site's centre in its own frame: turn the whole site.
             N.Quaternion siteTurn = RandomTurn(rng);
-            foreach (DerelictPlan p in pieces)
+            for (int i = 0; i < pieces.Count; i++)
             {
+                DerelictPlan p = pieces[i];
+                (p.SiteKey, p.Piece) = (poi.Seed, i);
                 p.Site = poi.Site;
                 p.State = poi.State;
                 p.Zone = poi.Zone;
@@ -125,7 +132,7 @@ public static class Derelicts
     /// dressed and lit, damaged as its state says, no core; its pieces float apart as the break left them. Its holds
     /// carry a few rolls of its salvage grade.
     /// </summary>
-    static List<DerelictPlan> Capital(PoiLibrary library, SiteDef site, OrbitPoi poi, string id, Catalogue catalogue, ItemCatalogue items, OrbitRules rules)
+    static List<DerelictPlan> Capital(PoiLibrary library, SiteDef site, OrbitPoi poi, Catalogue catalogue, ItemCatalogue items, OrbitRules rules)
     {
         SitePart part = site.Parts[0];
         CapitalHull.HullPlan plan = CapitalHull.Plan(library.Kits[site.Style], WorldProfile.Parse(part.Arg("tech", "mid")), CapitalHull.SpecOf(part), poi.Seed);
@@ -140,7 +147,7 @@ public static class Derelicts
             s.Name = poi.Site.Name + hull.Piece.Name;
             var p = new DerelictPlan
             {
-                Id = plan.Pieces.Count == 1 ? id : $"{id}-{i + 1}", Name = s.Name, Structure = s,
+                Name = s.Name, Structure = s,
                 Position = hull.Piece.Origin - first, Rotation = hull.Piece.Rotation, Door = hull.Door, Hull = hull,
             };
             int containers = s.Blocks().Count(b => s.TypeOf(b.block).IsContainer);
@@ -150,7 +157,7 @@ public static class Derelicts
         return pieces;
     }
     /// <summary>A broken station: a hub with an airlock, modules out on truss tubes, one module torn off and drifting.</summary>
-    static List<DerelictPlan> Station(Rng rng, OrbitPoi poi, string id, Catalogue catalogue)
+    static List<DerelictPlan> Station(Rng rng, OrbitPoi poi, Catalogue catalogue)
     {
         var hub = new Cells(rng, "d8d4c8", accent: "1b263b");
         hub.Box(-3, 0, -3, 3, 4, 3, "hull", hollow: true);
@@ -168,7 +175,7 @@ public static class Derelicts
         hub.Tube(4, 2, 0, 1, 0, 0, 3); // torn off at its far end: a way in from open space
         hub.Set(3, 2, 0, "door", open: true);
         hub.Scars(8);
-        DerelictPlan main = hub.Plan(id, poi.Site.Name, catalogue);
+        DerelictPlan main = hub.Plan(poi.Site.Name, catalogue);
         // The torn-off module, its stub of tube open to space.
         var torn = new Cells(rng, "d8d4c8", accent: "1b263b");
         torn.Box(-2, -2, -2, 2, 2, 2, "hull", hollow: true);
@@ -176,14 +183,14 @@ public static class Derelicts
         torn.Clear(-2, 0, 0, -2, 0, 0);
         torn.Set(1, -1, 1, "container", paint: "cargo");
         torn.Scars(4);
-        DerelictPlan off = torn.Plan(id + "-module", poi.Site.Name + " (module)", catalogue);
+        DerelictPlan off = torn.Plan(poi.Site.Name + " (module)", catalogue);
         off.Position = new N.Vector3(26f, 6f, 9f);
         off.Rotation = N.Quaternion.CreateFromYawPitchRoll(0.6f, 0.4f, -0.3f);
         return new List<DerelictPlan> { main, off };
     }
 
     /// <summary>A wreck field: hull fragments and loose cargo boxes, scattered and tumbling apart.</summary>
-    static List<DerelictPlan> Field(Rng rng, OrbitPoi poi, string id, Catalogue catalogue)
+    static List<DerelictPlan> Field(Rng rng, OrbitPoi poi, Catalogue catalogue)
     {
         var pieces = new List<DerelictPlan>();
         int n = 5 + rng.Between(0, 3);
@@ -194,7 +201,7 @@ public static class Derelicts
             int size = 6 + rng.Between(0, 21);
             f.Clump(size);
             if (i % 2 == 0) f.Set(0, 1, 0, "container", paint: "cargo");
-            DerelictPlan p = f.Plan($"{id}-{i + 1}", $"{poi.Site.Name}: fragment {i + 1}", catalogue);
+            DerelictPlan p = f.Plan($"{poi.Site.Name}: fragment {i + 1}", catalogue);
             double a = i * Math.Tau / n + rng.Float() * 0.5, r = 25 + rng.Float() * 70;
             p.Position = new N.Vector3((float)(Math.Cos(a) * r), (float)((rng.Float() - 0.5) * 40), (float)(Math.Sin(a) * r));
             p.Rotation = RandomTurn(rng);
@@ -204,7 +211,7 @@ public static class Derelicts
     }
 
     /// <summary>An escape pod cluster: a ring of pods, each a seat, a locker and a hatch.</summary>
-    static List<DerelictPlan> Pods(Rng rng, OrbitPoi poi, string id, Catalogue catalogue)
+    static List<DerelictPlan> Pods(Rng rng, OrbitPoi poi, Catalogue catalogue)
     {
         var pods = new List<DerelictPlan>();
         int n = 4 + rng.Between(0, 2);
@@ -216,7 +223,7 @@ public static class Derelicts
             p.Set(0, 1, 0, "cockpit");
             p.Set(0, 1, 1, "container", paint: "cargo");
             p.Scars(1);
-            DerelictPlan plan = p.Plan($"{id}-{i + 1}", $"Escape pod {i + 1}", catalogue);
+            DerelictPlan plan = p.Plan($"Escape pod {i + 1}", catalogue);
             plan.Door = new Int3(0, 1, -2);
             double a = i * Math.Tau / n;
             plan.Position = new N.Vector3((float)(Math.Cos(a) * 22), (float)((rng.Float() - 0.5) * 8), (float)(Math.Sin(a) * 22));
@@ -341,7 +348,7 @@ public static class Derelicts
             }
         }
 
-        public DerelictPlan Plan(string id, string name, Catalogue catalogue)
+        public DerelictPlan Plan(string name, Catalogue catalogue)
         {
             var text = new StringBuilder();
             text.AppendLine("schema galhack.blueprint");
@@ -364,7 +371,7 @@ public static class Derelicts
             if (errors.Count > 0) throw new InvalidOperationException($"wreck '{name}': " + string.Join("; ", errors.Take(5)));
             Structure s = Blueprint.Build(data, catalogue);
             s.DirtyChunks.Clear();
-            return new DerelictPlan { Id = id, Name = name, Structure = s, Rotation = N.Quaternion.Identity, Door = _door };
+            return new DerelictPlan { Name = name, Structure = s, Rotation = N.Quaternion.Identity, Door = _door };
         }
     }
 }

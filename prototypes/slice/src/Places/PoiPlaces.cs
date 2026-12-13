@@ -78,14 +78,15 @@ public partial class PoiPlaces : Node3D
     public readonly List<(string Name, double Seconds, int Chunks)> BuildLog = new();
 
     public readonly List<Place> Standing = new();
-    readonly Dictionary<PoiSite, PlaceMemory> _memory = new();
+    /// <summary>What each place remembers, by its ID: the same place's, however often it is asked for or its world made again.</summary>
+    readonly Dictionary<ulong, PlaceMemory> _memory = new();
     readonly Dictionary<PoiSite, Place> _placeOf = new();
     readonly Dictionary<ulong, Place> _byBody = new();
     int _scanIn;
 
     public PlaceMemory MemoryOf(PoiSite site)
     {
-        if (!_memory.TryGetValue(site, out PlaceMemory m)) _memory[site] = m = new PlaceMemory(site);
+        if (!_memory.TryGetValue(site.Id, out PlaceMemory m)) _memory[site.Id] = m = new PlaceMemory(site);
         return m;
     }
 
@@ -399,7 +400,7 @@ public partial class PoiPlaces : Node3D
             if (deep != null) memory.Fauna = PlaceFauna.Plan(memory, deep);
             memory.Fauna?.Populate(memory, deep, seen);
         });
-        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, Seeds.Seed(world, memory.Inst.SpawnSeed, Roll.Town), planet));
+        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, Seeds.Seed(world, memory.Site.Id, Roll.Town), planet));
         memory.Prepared = true;
     }
 
@@ -645,19 +646,22 @@ public partial class PoiPlaces : Node3D
         int[] size = Zone.Data.Rules.Containers.Corpse;
         foreach (LootCache c in m.Inst.Caches)
         {
-            if (m.Caches.ContainsKey(c)) continue;
-            Bill bill = CacheBill(world, m.Inst.SpawnSeed, m.Inst, c, Zone.Data.Items, Zone.Data.Arms);
+            if (m.Caches.ContainsKey(c.Cell)) continue;
+            Bill bill = CacheBill(world, m.Site.Id, m.Inst, c, Zone.Data.Items, Zone.Data.Arms);
             string name = c.Secret ? "Hidden stash" : c.InVault ? "Vault cache" : "Cache";
-            Lootable loot = Zone.Loot.Create(LootKind.Cache, name, p.WorldOf(c.Cell, 0.05f), Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill);
+            Lootable loot = Zone.Loot.Create(LootKind.Cache, name, p.WorldOf(c.Cell, 0.05f), Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill, CacheId(world, m.Site.Id, c));
             loot.Radius = 0.55f;
-            m.Caches[c] = loot;
+            m.Caches[c.Cell] = loot;
             yield return 0;
         }
     }
 
+    /// <summary>A cache's ID, its container's too: from its place's (a place's or a ruin's) and its cell, under its world's key.</summary>
+    internal static ulong CacheId(WorldKey world, ulong site, LootCache c) => Seeds.Seed(world, site, Roll.Cache, c.Cell.X, c.Cell.Y, c.Cell.Z);
+
     /// <summary>
     /// What one cache holds: the generator's items counted out, and weapons by place and rarity, rolled from the world and this copy of
-    /// the layout (<paramref name="site"/>: the place's spawn seed), so two copies of one layout hold different loot.
+    /// the layout (<paramref name="site"/>: the place's ID), so two copies of one layout hold different loot.
     /// </summary>
     internal static Bill CacheBill(WorldKey world, ulong site, PoiInstance inst, LootCache c, ItemCatalogue items, GalHack.Arms.Armoury arms)
     {

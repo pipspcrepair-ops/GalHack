@@ -16,7 +16,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The persistent rolls of the one seed helper (T3.1a), on a fresh world. Loot: two copies of one layout (a place's stocked caches as
-/// laid out, rolled for its own spawn seed and for the next place's) hold different loot, and one copy asked again holds the same.
+/// laid out, rolled for its own ID and for the next place's) hold different loot, and one copy asked again holds the same.
 /// Drops: a creature's drops asked twice are the same, and the same once the wildlife patches move and carry it into a new patch.
 /// Creatures held still (printed).
 ///
@@ -39,24 +39,24 @@ public partial class SeedsTest : FocusScene
         yield return 0;
     }
 
-    /// <summary>Each stocked place's caches rolled for its own spawn seed, again, and for the next place's: a second copy of its layout.</summary>
+    /// <summary>Each stocked place's caches rolled for its own ID, again, and for the next place's: a second copy of its layout.</summary>
     void Loot(Game.Game game)
     {
         WorldKey world = game.Worlds.WorldKeyOf(game.Zone);
-        List<PoiInstance> places = Shuffled(game).Select(s => s.Instance).Where(i => i != null && i.Caches.Any(c => c.Items.Count > 0)).Take(Stocked).ToList();
+        List<PoiSite> places = Shuffled(game).Where(s => s.Instance is { } i && i.Caches.Any(c => c.Items.Count > 0)).Take(Stocked).ToList();
         if (places.Count < 2) { new Wanted("two places with a stocked cache").Lacked($"{World}, {places.Count} found"); return; }
         int caches = 0, differ = 0;
         bool again = true;
         string shown = "";
         for (int k = 0; k < places.Count; k++)
         {
-            PoiInstance inst = places[k];
-            ulong copy = places[(k + 1) % places.Count].SpawnSeed;
+            PoiInstance inst = places[k].Instance;
+            ulong id = places[k].Id, copy = places[(k + 1) % places.Count].Id;
             foreach (LootCache c in inst.Caches.Where(c => c.Items.Count > 0))
             {
                 Bill Roll(ulong site) => PoiPlaces.CacheBill(world, site, inst, c, game.Zone.Data.Items, game.Zone.Data.Arms);
-                Bill mine = Roll(inst.SpawnSeed), other = Roll(copy);
-                again &= mine.Equals(Roll(inst.SpawnSeed));
+                Bill mine = Roll(id), other = Roll(copy);
+                again &= mine.Equals(Roll(id));
                 caches++;
                 if (mine.Equals(other)) continue;
                 differ++;

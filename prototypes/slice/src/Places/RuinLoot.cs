@@ -29,7 +29,7 @@ public partial class RuinLoot : Node
         if (Zone == null) throw new InvalidOperationException($"{Name} was made without its world");
     }
 
-    readonly HashSet<FlavourRuin> _done = new();
+    readonly HashSet<ulong> _done = new(); // by the ruin's ID
     Task<(FlavourRuin Ruin, PoiInstance Inst)> _spawn;
     double _scan;
 
@@ -54,12 +54,12 @@ public partial class RuinLoot : Node
         float reach = Zone.Settings.SpawnDistance;
         foreach (FlavourRuin ruin in Zone.Planet.Infra.Ruins)
         {
-            if (_done.Contains(ruin)) continue;
+            if (_done.Contains(ruin.Id)) continue;
             var (cx, cz) = ruin.Center;
             var middle = new Vector3((float)cx, 0f, (float)cz);
             Vector3 point = Places.NearestPoint(middle);
             if (new Vector2(point.X - middle.X, point.Z - middle.Z).Length() > reach) continue;
-            _done.Add(ruin);
+            _done.Add(ruin.Id);
             WorldProfile profile = Zone.Planet.Profile;
             _spawn = Zone.Generation.Run(_ => (ruin, ruin.Spawn(profile)));
             return;
@@ -74,9 +74,9 @@ public partial class RuinLoot : Node
         Vector3 point = Places.NearestPoint(new Vector3((float)cx, 0f, (float)cz));
         foreach (LootCache c in inst.Caches)
         {
-            Bill bill = PoiPlaces.CacheBill(world, inst.SpawnSeed, inst, c, Zone.Data.Items, Zone.Data.Arms);
+            Bill bill = PoiPlaces.CacheBill(world, ruin.Id, inst, c, Zone.Data.Items, Zone.Data.Arms);
             Vector3 at = Zone.Planet.NearestCopy(new Vector3(ruin.OriginX + c.Cell.X + 0.5f, ruin.OriginY + c.Cell.Y + 0.05f, ruin.OriginZ + c.Cell.Z + 0.5f), point);
-            Lootable loot = Zone.Loot.Create(LootKind.Cache, "Cache", at, Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill);
+            Lootable loot = Zone.Loot.Create(LootKind.Cache, "Cache", at, Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill, PoiPlaces.CacheId(world, ruin.Id, c));
             loot.Radius = 0.55f;
             loot.Node.Visible = false; // the drawn ruin has the crate
             Made++;

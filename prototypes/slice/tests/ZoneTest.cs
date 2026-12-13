@@ -32,7 +32,7 @@ public partial class ZoneTest : Node
     /// <summary>A world's ground and its orbit, of a planet of the system the run's seed makes, and the Skiff's cabin.</summary>
     static readonly ulong Seed = WorldChoice.Tested.Seed;
     static readonly Anchor Planet = Anchor.Root(Seed).Child(AnchorKind.Star, Slot.Star).Child(AnchorKind.Planet, Slot.Inner, 1);
-    static readonly WorldKey Surface = WorldKey.At(Seed, Planet, Layer.Surface), Orbit = WorldKey.At(Seed, Planet, Layer.Orbit), Skiff = WorldKey.CabinOf("skiff");
+    static readonly WorldKey Surface = WorldKey.At(Seed, Planet, Layer.Surface), Orbit = WorldKey.At(Seed, Planet, Layer.Orbit), Skiff = WorldKey.CabinOf(1);
 
     public override void _Ready()
     {

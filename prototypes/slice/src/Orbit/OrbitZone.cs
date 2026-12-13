@@ -230,7 +230,8 @@ public partial class OrbitZone : SurfaceZone
         foreach (DerelictPlan p in wrecks)
         {
             yield return 0;
-            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater);
+            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater,
+                Derelicts.IdOf(Game.Worlds.WorldKeyOf(this), p));
             wreck.Derelict = p;
             foreach (int x in wreck.DressSteps(p.Hull?.Decor)) yield return x;
             if (!p.Loot.IsEmpty)

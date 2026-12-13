@@ -190,14 +190,8 @@ public partial class Spaceflight : Node
     {
         if (Game.Bunker is not { Poi: { } seen, Landmark: not null } bunker) return;
         SurfaceZone world = bunker.Pods[0].World;
-        var planet = world.Planet;
-        for (int i = 0; i < planet.Pois.Count; i++)
-            if (planet.Pois[i] == seen)
-            {
-                 Charts.Find(Worlds.WorldKeyOf(world), $"poi{i}", seen.Name, seen.Origin.X, seen.Origin.Z, "place");
-                StartPlaceKey = $"poi{i}";
-                return;
-            }
+        StartPlaceKey = Seeds.Record(seen.Id);
+        Charts.Find(Worlds.WorldKeyOf(world), StartPlaceKey, seen.Name, seen.Origin.X, seen.Origin.Z, "place");
     }
 
     /// <summary>A couple of times a second: what is near you comes onto the charts.</summary>
@@ -206,7 +200,7 @@ public partial class Spaceflight : Node
         GameNode g = Game;
         Vector3 at = g.Local.Body.WorldFeet;
         // Where you are is charted, and with it everything a jump away.
-        if (Stars is { Here: >= 0 } stars) Charts.Visited.Add(stars.Here);
+        Charts.Visited.Add(SystemHere.Root.Key);
         if (g.InOrbit)
         {
             OrbitZone o = Orbit;
@@ -216,7 +210,7 @@ public partial class Spaceflight : Node
             {
                 Vector3 p = w.Body.Position.ToGodot();
                 N.Vector3 q = o.ToGlobe(p.ToNumerics());
-                Charts.SeeWreck(StarHere, Charts.WreckKey(model, o.Home.Body, w.Derelict.Id), w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind, parent);
+                Charts.SeeWreck(model.Root.Key, Charts.WreckKey(w), w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind, parent);
             }
             return;
         }
@@ -226,13 +220,13 @@ public partial class Spaceflight : Node
         if (planet == null) return;
         WorldKey on = Worlds.WorldKeyOf(zone);
         double x = Mathx.WrapX(at.X, planet.Width), z = Mathx.Wrap(at.Z, planet.Height);
-        Charts.LookAround(on, planet.Pois.Select((p, i) => ($"poi{i}", p.Name, (double)p.Origin.X, (double)p.Origin.Z)), x, z, planet.Width, planet.Height);
+        Charts.LookAround(on, planet.Pois.Select(p => (Seeds.Record(p.Id), p.Name, (double)p.Origin.X, (double)p.Origin.Z)), x, z, planet.Width, planet.Height);
         // The place in view from the bunker's way out is known from the first moment; every other place waits to be come near (or pinged).
         ChartStartPlace();
         // A deposit is charted once you have been near it (a ping only marks it for a while).
         float near = zone.Data.Progress.Xp.DepositRadius;
         foreach (var (kind, d) in _deposits.Near(zone, at))
-            if (new Vector2(d.X - at.X, d.Z - at.Z).Length() <= near) Charts.Find(on, $"deposit:{Mathf.RoundToInt(d.X)},{Mathf.RoundToInt(d.Z)}", kind, Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Z, planet.Height), "deposit");
+            if (new Vector2(d.X - at.X, d.Z - at.Z).Length() <= near) Charts.Find(on, Discoveries.Deposit(on, zone, d), kind, Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Z, planet.Height), "deposit");
     }
 
     /// <summary>
@@ -318,7 +312,7 @@ public partial class Spaceflight : Node
     void Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity)
     {
         Handover.Move(from, to, s, carrier, at, rotation, velocity);
-        Worlds.Ledger.Moved(carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper, Worlds.WorldKeyOf(to));
+        Worlds.Ledger.Moved(carrier != null ? Seeds.Record(carrier.Id) : ZoneLedger.Sleeper, Worlds.WorldKeyOf(to));
         Game.EnterZone(to);
     }
 
@@ -361,8 +355,8 @@ public partial class Spaceflight : Node
         if (up) _leftAt[Here] = p.ToGodot();
         string steps = Enter(from, to, () => Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn)));
         GD.Print($"[crossing {(up ? "up" : "down")} into {to.Name}, ms in all by: {steps}]");
-        if (up) g.Local.Progress.Discover("orbit", 60, "reached orbit");
-        else if (down && to.Body is { Kind: PlanetSurface.Skies.OrbiterKind.Moon }) g.Local.Progress.Discover("moon", 120, "landed on the moon");
+        if (up) g.Local.Progress.Discover(Discoveries.Orbit(Worlds.WorldKeyOf(to)), 60, "reached orbit");
+        else if (down) g.Local.Progress.Discover(Discoveries.Landing(Worlds.WorldKeyOf(to)), 120, to.Body is { Kind: PlanetSurface.Skies.OrbiterKind.Moon } ? "landed on a moon" : "landed on a world");
         N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
         Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Worlds.Ledger.Audit(Worlds.Holders(), totals)));
         Report();
@@ -459,7 +453,7 @@ public partial class Spaceflight : Node
     /// <summary>Everything's record and the crosser's new zone start for the disk; the crossing happens once they've landed.</summary>
     void BeginCrossing(Vessel carrier, SurfaceZone to)
     {
-        string id = carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper;
+        string id = carrier != null ? Seeds.Record(carrier.Id) : ZoneLedger.Sleeper;
         if (Worlds.Ledger.Begin(Worlds.Holders(), id, Worlds.WorldKeyOf(to))) _pending = new Pending(carrier, to);
         else Refused();
     }

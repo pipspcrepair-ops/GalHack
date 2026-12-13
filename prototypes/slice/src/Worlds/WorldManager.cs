@@ -54,7 +54,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     /// <summary>The start world: its system's first world, the start of the list (made once its start is found).</summary>
     internal void AddStart(SurfaceZone start)
     {
-        _systems.Add(new SystemInPlay { Star = HomeStar, System = HomeSystem, Share = Game.Place.Share(Game.Place.Body), First = start, Arrived = true });
+        _systems.Add(new SystemInPlay { System = HomeSystem, Share = Game.Place.Share(Game.Place.Body), First = start, Arrived = true });
         AddWorld(start);
     }
 
@@ -153,7 +153,4 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
         Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? (SystemOf(z) ?? Home).Share.Body;
         return Slice.Game.WorldKey.At(Game.World.Seed, body.Anchor, z is OrbitZone ? Layer.Orbit : Layer.Surface);
     }
-
-    /// <summary>A wreck's record id carries its orbit's anchor (every orbit's sites are numbered alike).</summary>
-    static string WreckPrefix(Vessel v) => v.Zone is OrbitZone o ? $"{o.Home.Body.Anchor.Key:x16}-" : "";
 }

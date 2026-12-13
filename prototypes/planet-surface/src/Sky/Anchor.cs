@@ -47,6 +47,12 @@ public readonly record struct Anchor
         return new Anchor { System = key, Key = key, Kind = AnchorKind.System, Round = AnchorKind.System };
     }
 
+    /// <summary>
+    /// The root of the system the galaxy's catalogue lists at an entry, from that system's seed. The catalogue lists stars to draw the
+    /// galaxy; what lasts keys a system by this root's key, never by its entry.
+    /// </summary>
+    public static Anchor Root(GalHack.Stars.Galaxy galaxy, int star) => Root(galaxy.SystemSeed(star));
+
     /// <summary>The anchor made under this one in <paramref name="slot"/>; <paramref name="n"/> says which of that slot's places.</summary>
     public Anchor Child(AnchorKind kind, Slot slot, int n = 0) => new() { System = System, Key = Hash.Of(Key, (long)slot, n), Kind = kind, Round = Kind };
 

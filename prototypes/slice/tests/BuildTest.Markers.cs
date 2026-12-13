@@ -36,7 +36,7 @@ public partial class BuildTest
         Vector3 start = s.WorldFeet;
         // A map mark 70 m off, and a ping, beside the bunker and the place.
         Vector3 markAt = start + new Vector3(50f, 0f, -50f);
-        _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), markAt.X, markAt.Z);
+        _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), markAt.X, markAt.Z, _game.Worlds.Made(_game.Zone));
         _game.Scan();
         foreach (int x in _drive.Wait(2)) yield return x;
         var kinds = visor.Markers().Select(m => m.Kind).Distinct().ToList();

@@ -371,7 +371,7 @@ public partial class OrbitTest : Node
         PlanetSurface.Skies.StarSystem system = _game.Worlds.HomeSystem;
         ulong own = OrbitZone.OrbitSeed(system, system.Home);
         var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
-        Check(planned.Select(p => p.Id).SequenceEqual(orbit.Plans.Select(p => p.Id)), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
+        Check(planned.Select(p => (p.SiteKey, p.Piece)).SequenceEqual(orbit.Plans.Select(p => (p.SiteKey, p.Piece))), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
         Vector3 from = v.Body.Position.ToGodot();
         _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
         if (_wreck == null)
@@ -380,7 +380,7 @@ public partial class OrbitTest : Node
             yield break;
         }
         _door = _wreck.Derelict.Door.Value;
-        GD.Print($"  flying to {_wreck.Name} ({_wreck.Derelict.Id}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.Position.ToGodot()):F0} m off; its door faces {Mathf.RadToDeg(Outward.AngleTo(from - Door)):F0} degrees from the Skiff's side)");
+        GD.Print($"  flying to {_wreck.Name} ({Slice.Game.Seeds.Record(_wreck.Id)}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.Position.ToGodot()):F0} m off; its door faces {Mathf.RadToDeg(Outward.AngleTo(from - Door)):F0} degrees from the Skiff's side)");
         double oxygen = _game.Suit.Vitals.Oxygen;
         foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.Position.ToGodot(), Door + Outward * 11f))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;

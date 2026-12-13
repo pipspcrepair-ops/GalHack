@@ -35,7 +35,8 @@ public enum LootKind
 /// <summary>A container on the ground: a grid of slots over its own storage, at a place in the zone.</summary>
 public sealed class Lootable
 {
-    public int Id { get; init; }
+    /// <summary>Its ID (ARCHITECTURE.md 4): a cache's from its place and cell, one made in play its world's next count.</summary>
+    public ulong Id { get; init; }
     public LootKind Kind { get; init; }
     public string Name { get; init; }
     /// <summary>Where it is: a bag's or a body's bottom, a cache's floor.</summary>
@@ -78,7 +79,6 @@ public partial class Lootables : Node3D, ILookTargets
 {
     public ItemCatalogue Items;
     public readonly List<Lootable> All = new();
-    int _nextId = 1;
 
     /// <summary>The containers sleepers have open right now (a body isn't taken away while open).</summary>
     public readonly HashSet<Lootable> Open = new();
@@ -105,12 +105,14 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>How fast things fall here, m/s²: the zone's own gravity (none in orbit; a bag made outside any zone, a test's, a start world's).</summary>
     float Fall => GetParent() is Slice.Surface.SurfaceZone zone ? zone.Physics.Zone.Strength : GalHack.Physics.Units.StandardGravity;
 
-    public Lootable Create(LootKind kind, string name, Vector3 at, int columns, int rows, Claim claim, Bill contents = null)
+    /// <param name="id">its generated ID (a cache's) or the one it had (put back from its record); 0 for one made in play, which takes its world's next count</param>
+    public Lootable Create(LootKind kind, string name, Vector3 at, int columns, int rows, Claim claim, Bill contents = null, ulong id = 0)
     {
         var storage = SharedStorage.Unbounded(Items, name);
+        var zone = (Slice.Surface.SurfaceZone)GetParent();
         var loot = new Lootable
         {
-            Id = _nextId++, Kind = kind, Name = name, Position = at, Claim = claim,
+            Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Kind = kind, Name = name, Position = at, Claim = claim,
             Grid = new ItemGrid(storage, columns, rows, growable: true),
         };
         if (contents != null) storage.AddAll(contents);
@@ -123,9 +125,9 @@ public partial class Lootables : Node3D, ILookTargets
     }
 
     /// <summary>A bag set down on what is under a point, holding the items: its bottom flat on that face, upright to it.</summary>
-    public Lootable Bag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner)
+    public Lootable Bag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner, ulong id = 0)
     {
-        Lootable bag = NewBag(items, at, name, colour, claim, owner);
+        Lootable bag = NewBag(items, at, name, colour, claim, owner, id);
         Rest(bag, at);
         return bag;
     }
@@ -153,19 +155,23 @@ public partial class Lootables : Node3D, ILookTargets
     {
         if (items == null || items.IsEmpty) return null;
         Lootable near = All.Where(l => l.Kind == LootKind.Bag && l.Claim == claim && Equals(l.Owner, owner) && l.Flying == null && l.Position.DistanceTo(at) < 2.5f).OrderBy(l => l.Position.DistanceTo(at)).FirstOrDefault();
-        if (near == null) return claim.Ours ? Bag(items, at, "Your bag", YourColour, claim, owner) : Bag(items, at, "Bag", HideColour, claim, owner);
+        if (near == null) return Kept(items, at, claim, owner, 0);
         near.Storage.AddAll(items);
         near.Grid.Reconcile();
         return near;
     }
 
-    Lootable NewBag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner)
+    /// <summary>A bag of its own (never one it joins) with its claim's look: a spilt one's, or one put back from its record with its ID.</summary>
+    public Lootable Kept(Bill items, Vector3 at, Claim claim, object owner, ulong id) =>
+        claim.Ours ? Bag(items, at, "Your bag", YourColour, claim, owner, id) : Bag(items, at, "Bag", HideColour, claim, owner, id);
+
+    Lootable NewBag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner, ulong id = 0)
     {
-        Lootable bag = Create(LootKind.Bag, name, at, BagSize[0], BagSize[1], claim, items);
+        Lootable bag = Create(LootKind.Bag, name, at, BagSize[0], BagSize[1], claim, items, id);
         bag.Owner = owner;
         bag.Colour = colour;
         bag.Radius = BagRadius;
-        bag.Node.GlobalBasis = new Basis(Vector3.Up, bag.Id * 2.4f); // (each lies its own way round)
+        bag.Node.GlobalBasis = new Basis(Vector3.Up, bag.Id % 64 * 2.4f); // (each lies its own way round)
         BagLook(bag.Node, colour);
         return bag;
     }
