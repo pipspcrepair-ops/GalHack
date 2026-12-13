@@ -364,3 +364,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the old helmet face and visor lift (13 Dec): "the old face and visor-lift is out of date, I believe"
 - On infected masses (13 Dec): "the body parts sticking out of infected masses would reflect the npcs you would encounter in that world"
 - On the maps study (14 Dec): "I thought we would use layouts as a guide to making procgen room chunks"; on a task for it: "Yes, place it"
+- On the stock craft's looks (14 Dec): "It's why I had Empyrion ship lessons and assets inspectable, so we can learn how to layout ships in a way that's please to the eye while being utilitarian."

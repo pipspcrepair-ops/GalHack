@@ -44,6 +44,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Cores, modes and vessels
 
+- **Stock craft are laid out to please the eye and work, learned from Empyrion's ships** (14 Dec): "It's why I had Empyrion ship lessons and assets inspectable, so we can learn how to layout ships in a way that's please to the eye while being utilitarian." → T7.39
 - **Hover can't lift from depth**: a hull in Hover keyed in deeper than its plates' ride height is trapped: in Hover nothing is cut, it reads 0 m/s, and the console says so; it is dug out by hand or lifted in Flight. Within its ride height it lifts off as before. "It's trapped, hover is a soft force." (7 Dec) → root-fix-tasks.md T1.16, DESIGN "Clean liftoff"
 - **Lift-off cuts only with lift**: switching to ship or Hover mode (owner, 7 Dec: "same applied if it was set to Hover mode") leaves a buried hull keyed in and the ground whole; the ground crumbles only when the hull has lift (Planning reads it as upward thrust past its weight), and a hull with no thrust never shows movement. "Like, the ground above shouldn't disintegrate automatical when switched to ship mode, it should disintegrate when there's lift!" (7 Dec) → root-fix-tasks.md T1.16, DESIGN "Clean liftoff"
 - **Lift-off destroys the decos over it**: decos and props in the cut, or resting on ground it removes, are destroyed with it; nothing hovers or blocks the climb. "In this instance the decos should get destroyed too" (7 Dec) → root-fix-tasks.md T1.16, DESIGN "Clean liftoff"
