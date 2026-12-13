@@ -463,8 +463,8 @@ public sealed class TerrainStamp
     /// </summary>
     public readonly record struct Rise(double X, double Z, float AlongX, float AlongZ, float HalfX, float HalfZ, float Y, bool Level, float Most)
     {
-        /// <summary>Metres out per metre up or down where it eases back to the land (21 degrees at its steepest).</summary>
-        public const float Run = 4f;
+        /// <summary>Metres out per metre up or down where it eases back to the land (21 degrees at its steepest, <see cref="Ease"/>).</summary>
+        public const float Run = 5.2f;
 
         /// <summary>How far past its box's edge a point is, given its offset from the middle.</summary>
         float Out(double dx, double dz)
@@ -480,8 +480,14 @@ public sealed class TerrainStamp
             float off = Y - height;
             if (!Level && off <= 0f) return height;
             float run = Math.Clamp(Run * MathF.Abs(off), 1f, Most), d = Out(dx, dz);
-            return d >= run ? height : height + off * (1f - Smooth(d / run));
+            return d >= run ? height : height + off * (1f - Ease(d / run));
         }
+
+        /// <summary>
+        /// Its ease back to the land, 0 to 1 over its run: two parabolas, the least bend a rise over its run can have (a third
+        /// less than a smoothstep's), so ground read off a 2 m grid between its points (the creatures' own) sags under it the least.
+        /// </summary>
+        static float Ease(float t) => t < 0.5f ? 2f * t * t : 1f - 2f * (1f - t) * (1f - t);
 
         /// <summary>Whether it can change the ground at an offset from its middle, or comes within a margin of it.</summary>
         public bool Reaches(double dx, double dz, float margin = 0f) => Out(dx, dz) < Most + margin;
