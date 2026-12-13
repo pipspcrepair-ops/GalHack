@@ -329,3 +329,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked whether players can build inside the polar caps (13 Dec): "No building there. We can do one better than empyrion by being able to decorate it a bit, I think."
 - Asked whether to set a 60-second target for building a new world on the minimum spec (13 Dec): "Yes, 60 s"
 - Then (13 Dec): "We're really going to have to tighten up generation of large worlds quite a bit."
+- On the bunker's siting (13 Dec): "Look, for bunker sites, can't we apply it pre-enclosed it a block of terrain, so it can be placed anywhere?" Asked whether to switch the bunker to carry its own block of terrain: "Yes, switch it"
