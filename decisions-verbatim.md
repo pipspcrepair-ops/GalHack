@@ -333,3 +333,6 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the galley shot of the first-style hob unit (13 Dec, in the designer's session): "We wouldn't see ovens like that in high tech btw, it would only appear in modern era places."
 - In the designer's session (13 Dec): "Since high tech as replicators. Have we modelled replicators yet?" Then, on galley-devices-sheet.png: "Yes, build them"
 - From the early bridge prototype (13 Dec, in the designer's session): "Any other things we could borrow from the bridge prototype?" Offered the alarm beacon and screens going red on alarm: "Yes, send both"
+- On the bridge prototype (13 Dec), after the shots: "Don't. We don't need lessons from the prototype, I regret asking. Only the holo projector was worth taking" and "We can figure out alarms later, and how they trigger later"
+- Then (13 Dec), told settlement lights already have red pulse and strobe moods but nothing switches them on an alarm: "Okay, yeah our lights turning red and strobing would be something to at as suggested"
+- Asked whether the two alarm tasks stay in the fix list or the commit stays unpushed (13 Dec): "Keep the tasks"
