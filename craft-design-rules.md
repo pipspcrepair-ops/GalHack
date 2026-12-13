@@ -137,14 +137,33 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
 - **Small NPC craft** meet every rule here, the same as player blueprints (owner, 13 Dec: "They must meet the same requirements as a player blueprint, or any other NPC craft.").
 - **One placement check.** Blueprints, generated craft and hand building all pass the same check, so a design that breaks a build rule can't load or be saved. Nothing may float (owner, 13 Dec, the thruster fixed where it couldn't be).
 
-## 9. Waiting on the owner
+## 9. Every catalogue row, by role
 
-- **The component-by-component row in T7.39** (Planning, 14 Dec, added without the owner's yes): it walks every row of DESIGN's component catalogue. On top of section 6 it would require, by role:
-  - a command chair at the forward view;
-  - a fabricator on bases, capitals and long-range craft, and a deconstructor on bases;
-  - a comms array on bases and capitals;
-  - harvesting devices: mining lasers T2–T3 (which also salvage) or the T1 drill, and harvesters T1–T3;
-  - spotlights on craft that land or work on surfaces at night;
-  - solar panels where the role sits still in light.
+Approved by the owner on 14 Dec: "1. Yes please. Keep in mind that not every ship needs everything! Small scouts don't need shit like teleporters or grave lifts!"
 
-  Kept or stripped on the owner's word.
+**Not every craft needs everything.** Each craft carries only what its role needs. A small scout has no teleporter or grav lift, and "not needed for this role" is the usual entry on a small craft's sheet.
+
+The systems sheet has one line per catalogue row: Control, Power, Life support, Food, Propulsion, Travel, Production, Storage, Defense, Sensors, Force fields, Utility, Harvesting. Each line gives what the role needs, what the craft carries and whether that's enough; a blank line fails.
+
+By role, on top of section 6:
+- **Command chair:** every craft that moves has one, at the forward view. On a base, the core's panel is reachable.
+- **Production:** a fabricator on bases, capitals and long-range craft; a deconstructor on bases.
+- **Comms array:** on bases and capitals.
+- **Harvesting:**
+  - mining lasers T2–T3 (which also salvage) or the T1 drill, on miners and salvage craft;
+  - harvesters T1–T3 on harvesting craft.
+- **Spotlights:** on craft that land or work on surfaces at night.
+- **Solar panels:** where the role sits still in light, such as bases and outposts.
+- **Optional:** teleporters, displays, shutters and the remote-control console go where a builder would want them on craft big enough to use them; none is ever required.
+
+## 10. How the work merges
+
+(owner, 14 Dec: "2. Agreed, break down into logical merges.")
+
+proto/blocks merges to test-build in logical pieces, each through the Director with the quick gate, in this order:
+1. **Slices 1–4:** the sleeper's one body (T7.2), the elbows fix and hazard stripes (T7.49).
+2. **One placement check:** with RecoilTest's legal decks, and T7.34 step 2's leftovers (grav lift, Weather Forecast block, shield reach).
+3. **F8:** buildable cryopod and healing booth.
+4. **F32:** shields.
+5. **F58:** aiming.
+6. **Slice 5 (T7.39):** the stock blueprints and the small NPC craft.
