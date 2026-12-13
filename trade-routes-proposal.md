@@ -177,6 +177,8 @@ Arrows only point down. Nothing below step 2 writes to the layer.
 
 ## 5. Open questions for the owner
 
+**Answered** (owner, 13 Dec: "I agree with the proposals answers"): each question below is settled as its Proposal says.
+
 1. **When does a lane show on the star map?** Proposal: a system's own lanes show as stubs once the player has been in it, and a hop shows whole once both its ends are visited. Or should some be known from the start, as if charted?
 2. **How long can a hop be?** Proposal: no longer than the first fold drive's reach, so a player with a T1 fold drive can follow any lane, and void crossings become chokepoints only by bunching. Or allow longer hops across voids that only higher tiers can follow?
 3. **Can the player change a lane?** Proposal: no. The layer is static; destroying a haven or a Ledger station stays destroyed as a POI state, but flows and traffic elsewhere don't change. Or should cutting a lane (or clearing a choke) change traffic on the worlds along it?
