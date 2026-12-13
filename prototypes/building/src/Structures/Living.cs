@@ -29,9 +29,14 @@ public sealed class Living
     public int Headroom;
     /// <summary>The deco pieces it stands for: the gallery offers it in their place.</summary>
     public string[] Replaces = Array.Empty<string>();
+    /// <summary>A run's support (the data's "brace"; 0 none): the joint before every n-th unit of a run carries one (a desk's back leg).</summary>
+    public int Brace;
 
-    /// <summary>Its forms (see <see cref="Joins"/>): a run's four (a like neighbour at its -x side, its +x, both, neither), a stack's five, a corner's six.</summary>
-    public int Forms => Join switch { JoinKind.Run => 4, JoinKind.Stack => 5, JoinKind.Corner => 6, _ => 1 };
+    /// <summary>
+    /// Its forms (see <see cref="Joins"/>): a run's four (a like neighbour at its -x side, its +x, both, neither), a stack's five, a
+    /// corner's six; a braced corner run two more, its units that carry the support at their -x joint.
+    /// </summary>
+    public int Forms => Join switch { JoinKind.Run => 4, JoinKind.Stack => 5, JoinKind.Corner => Brace > 0 ? 8 : 6, _ => 1 };
 
     internal static Living Load(BlockType t, JsonElement e)
     {
@@ -41,6 +46,7 @@ public sealed class Living
             With = e.TryGetProperty("with", out JsonElement w) ? w.GetString() : t.Function,
             Most = e.TryGetProperty("most", out JsonElement m) ? m.GetInt32() : 1,
             Headroom = e.TryGetProperty("headroom", out JsonElement h) ? h.GetInt32() : 0,
+            Brace = e.TryGetProperty("brace", out JsonElement b) ? b.GetInt32() : 0,
         };
         if (e.TryGetProperty("replaces", out JsonElement was)) l.Replaces = was.EnumerateArray().Select(r => r.GetString()).ToArray();
         if (e.TryGetProperty("roles", out JsonElement roles)) l.Roles = roles.EnumerateArray().Select(r => r.GetString()).ToArray();
@@ -59,7 +65,8 @@ public sealed class Living
 /// <item>Run: bit 1 a like neighbour at its sheet's -x side, bit 2 at its +x, each the same way round or facing it (a corner
 /// unit beside the run): sides only at a run's ends.</item>
 /// <item>Stack: 0 alone; 1 the bottom of a stack; 2 its middle; 3 the top of two; 4 the top of three.</item>
-/// <item>Corner: its run bits, or 4 and 5, the corner unit: a like neighbour in front turned across it, facing its -x or +x.</item>
+/// <item>Corner: its run bits, or 4 and 5, the corner unit: a like neighbour in front turned across it, facing its -x or +x; with a
+/// brace every n units, 6 and 7: run bits 1 and 3 on a unit whose -x joint carries the support (n, 2n... units before it in its run).</item>
 /// </list>
 /// </summary>
 public static class Joins
@@ -107,14 +114,24 @@ public static class Joins
                     int dot = Int3.Dot(Axes(s, across).Front, x);
                     if (dot != 0) return dot < 0 ? 4 : 5;
                 }
-        int form = 0;
-        for (int side = 0; side < 2; side++)
+        int form = (Next(s, anchor, b, -x, out _) ? 1 : 0) | (Next(s, anchor, b, x, out _) ? 2 : 0);
+        if (l.Brace > 0 && (form & 1) != 0)
         {
-            Int3 d = side == 0 ? -x : x;
-            foreach (Int3 n in Beside(s, anchor, b, up, d))
-                if (Like(s, n, anchor, b, out _, out Block nb) && Axes(s, nb).Front is var f && (f == front || f == -d)) { form |= 1 << side; break; }
+            int before = 0;
+            for (Int3 at = anchor; before < 64 && s.TryGetBlock(at, out _, out Block o) && Next(s, at, o, -x, out at); ) before++;
+            if (before % l.Brace == 0) form = form == 1 ? 6 : 7;
         }
         return form;
+    }
+
+    /// <summary>The like neighbour in its run past the block's side <paramref name="d"/>: the same way round, or facing it (a corner unit).</summary>
+    static bool Next(Structure s, Int3 anchor, in Block b, Int3 d, out Int3 at)
+    {
+        Int3 front = Axes(s, b).Front, up = Axes(s, b).Up;
+        foreach (Int3 n in Beside(s, anchor, b, up, d))
+            if (Like(s, n, anchor, b, out at, out Block nb) && Axes(s, nb).Front is var f && (f == front || f == -d)) return true;
+        at = anchor;
+        return false;
     }
 
     /// <summary>Like blocks stacked straight above (+1) or below (-1) this one, the same way round.</summary>
@@ -147,17 +164,23 @@ public static class Joins
         var lo = new Int3(cells.Min(c => c.X), cells.Min(c => c.Y), cells.Min(c => c.Z));
         var hi = new Int3(cells.Max(c => c.X), cells.Max(c => c.Y), cells.Max(c => c.Z));
         var seen = new HashSet<Int3>();
+        var todo = new Queue<Int3>();
         const int reach = 3; // a stack's most levels, whichever way it stands; a run's neighbour is one away
         for (int x = lo.X - reach; x <= hi.X + reach; x++)
             for (int y = lo.Y - reach; y <= hi.Y + reach; y++)
                 for (int z = lo.Z - reach; z <= hi.Z + reach; z++)
-                {
-                    if (!s.TryGetBlock(new Int3(x, y, z), out Int3 anchor, out Block b) || !seen.Add(anchor)) continue;
-                    BlockType t = s.TypeOf(b);
-                    if (t.Living is not { Join: not JoinKind.None }) continue;
-                    int shape = StyleOf(s, b) * t.FormCount + FormOf(s, anchor, b);
-                    if (shape != b.Shape) s.Reshape(anchor, (byte)shape);
-                }
+                    if (s.TryGetBlock(new Int3(x, y, z), out Int3 anchor, out _) && seen.Add(anchor)) todo.Enqueue(anchor);
+        while (todo.TryDequeue(out Int3 anchor))
+        {
+            if (!s.TryGetBlock(anchor, out _, out Block b)) continue;
+            BlockType t = s.TypeOf(b);
+            if (t.Living is not { Join: not JoinKind.None }) continue;
+            if (t.Living.Brace > 0) // a braced run counts its units from its end: the whole run re-forms
+                foreach (Int3 d in new[] { Axes(s, b).X, -Axes(s, b).X })
+                    if (Next(s, anchor, b, d, out Int3 n) && seen.Add(n)) todo.Enqueue(n);
+            int shape = StyleOf(s, b) * t.FormCount + FormOf(s, anchor, b);
+            if (shape != b.Shape) s.Reshape(anchor, (byte)shape);
+        }
     }
 }
 

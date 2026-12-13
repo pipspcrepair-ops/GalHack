@@ -211,7 +211,7 @@ public partial class GreySheetTest : Node
             GD.Print($"bunk {high} high: forms {string.Join(" ", Enumerable.Range(0, high).Select(y => s.Get(LivingTest.At(s, Type("bed"), o + new Int3(0, y, 0), Orientations.Identity).Anchor).Shape))}");
         });
         Piece Run(string id, int n) => new($"{id} x{n}", n, 1, (s, o) => { for (int x = 0; x < n; x++) Put(s, id, o + new Int3(x, 0, 0)); });
-        yield return new Ladder("joins", new List<Piece> { Corner("counter-1x1x1"), Corner("desk-1x1x1"), Run("desk-1x1x1", 3), Bunk(2), Bunk(3) });
+        yield return new Ladder("joins", new List<Piece> { Corner("counter-1x1x1"), Corner("desk-1x1x1"), Run("desk-1x1x1", 5), Bunk(2), Bunk(3) });
     }
 
     // ---- strips into sheets ----------------------------------------------------------------------------------------
@@ -401,7 +401,7 @@ public partial class GreySheetTest : Node
         var (shut, _) = Furnished(true);
         Show(shut);
         _lamp.Visible = true;
-        _cam.Fov = 70f;
+        _cam.Fov = 58f;
         Vector3 eye = new(2.5f, 0.5f + 1.62f, -0.35f);
         _cam.LookAtFromPosition(eye, new Vector3(2.5f, 1.1f, 3.0f), Vector3.Up);
         for (int f = 0; f < 2; f++) yield return 0;
@@ -411,9 +411,9 @@ public partial class GreySheetTest : Node
     }
 
     /// <summary>
-    /// The desks close up (owner, 13 Dec: "just do fucking desks that aren't shit"): a lone 1 x 1, a lone 2 x 1, a run of three and
-    /// an L of two, the corner and two, each set from the front three-quarters and from above the front, greyed, a person beside;
-    /// then the L furnished as an office corner against its two walls with seats drawn up, in colour, from 1.62 m.
+    /// The desks close up (owner, 13 Dec, from a reference photo of an industrial L desk): a lone 1 x 1, a lone 2 x 1, a run of five
+    /// (its back leg at the third joint) and an L of two, the corner and two, each from the front three-quarters and from above the
+    /// front, greyed, a person beside; then the L in a room corner against its two walls, in colour, from 1.62 m.
     /// </summary>
     IEnumerable<int> Desks()
     {
@@ -435,7 +435,7 @@ public partial class GreySheetTest : Node
             {
                 P("desk-1x1x1", new Int3(0, 0, 0), caption: "desk-1x1x1");
                 P("desk-2x1x1", new Int3(2, 0, 0), caption: "desk-2x1x1");
-                for (int x = 5; x <= 7; x++) P("desk-1x1x1", new Int3(x, 0, 0), caption: x == 6 ? "desk-1x1x1 x3" : null);
+                for (int x = 5; x <= 9; x++) P("desk-1x1x1", new Int3(x, 0, 0), caption: x == 7 ? "desk-1x1x1 x5" : null);
                 return s;
             }
             for (int x = 10; x <= 11; x++) P("desk-1x1x1", new Int3(x, 0, 2), caption: !office && x == 11 ? "desk-1x1x1 2 + corner + 2" : null);
@@ -447,15 +447,13 @@ public partial class GreySheetTest : Node
                     for (int y = 0; y <= 2; y++) s.Set(new Int3(x, y, 3), Building.Make(s, _iron));
                 for (int z = -2; z <= 2; z++)
                     for (int y = 0; y <= 2; y++) s.Set(new Int3(13, y, z), Building.Make(s, _iron));
-                P("seat", new Int3(10, 0, 1), Dir.PosZ);
-                P("seat", new Int3(11, 0, 0), Dir.PosX);
             }
             return s;
         }
         var views = new (string Name, Vector3 At, Vector3 From, float Fov)[]
         {
-            ("greyed-desks-front", new(3.2f, 0.2f, 0.1f), new(-0.45f, 0.38f, -1f), 40f),
-            ("greyed-desks-above", new(3.2f, 0.2f, 0.1f), new(-0.3f, 1.3f, -1f), 40f),
+            ("greyed-desks-front", new(4.2f, 0.2f, 0.1f), new(-0.45f, 0.38f, -1f), 40f),
+            ("greyed-desks-above", new(4.2f, 0.2f, 0.1f), new(-0.3f, 1.3f, -1f), 40f),
             ("greyed-desks-l-front", new(11.3f, 0.2f, 1.2f), new(-0.6f, 0.42f, -1f), 34f),
             ("greyed-desks-l-above", new(11.3f, 0.2f, 1.2f), new(-0.45f, 1.4f, -1f), 34f),
         };
@@ -466,7 +464,7 @@ public partial class GreySheetTest : Node
             Show(Desks(!l, false));
             Person(l ? new Vector3(13.9f, -0.5f, 0.4f) : new Vector3(-1.3f, -0.5f, 0.3f));
             _cam.Fov = fov;
-            _cam.LookAtFromPosition(at + from.Normalized() * (l ? 7.5f : 9f), at, Vector3.Up);
+            _cam.LookAtFromPosition(at + from.Normalized() * (l ? 7.5f : 10.5f), at, Vector3.Up);
             for (int f = 0; f < 2; f++) yield return 0;
             Captions(labels);
             for (int f = 0; f < 5; f++) yield return 0;
@@ -476,8 +474,8 @@ public partial class GreySheetTest : Node
         Show(Desks(false, true), greyed: false);
         _lamp.Position = new Vector3(10.5f, 2.6f, 0.5f);
         _lamp.Visible = true;
-        _cam.Fov = 70f;
-        _cam.LookAtFromPosition(new Vector3(8.6f, -0.5f + 1.62f, -1.9f), new Vector3(11.6f, 0.1f, 1.8f), Vector3.Up);
+        _cam.Fov = 58f;
+        _cam.LookAtFromPosition(new Vector3(9.1f, -0.5f + 1.62f, -1.0f), new Vector3(11.7f, 0.0f, 1.7f), Vector3.Up);
         for (int f = 0; f < 2; f++) yield return 0;
         Captions(new List<(string, Vector3, bool)>());
         for (int f = 0; f < 5; f++) yield return 0;

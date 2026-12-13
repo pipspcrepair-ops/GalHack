@@ -171,8 +171,10 @@ public partial class LivingTest : Node
                     if (look.Parts.Concat(look.Detail).Any(p => p.Finish?.Symbol is not (null or DeviceSymbol.None) || p.Finish?.Pattern == DetailPattern.Symbol)) texts.Add(name);
                     if (look.Parts.Count + look.Detail.Count > 64) heavy.Add($"{name} {look.Parts.Count + look.Detail.Count}");
                     if (!Grounded(t, look)) floating.Add(name);
-                    // A piece set on the floor stands on it: some solid part reaches the bottom of its box (a locker's body, a table's legs).
-                    if (BlockType.Has(t.AttachFaces, Dir.NegY) && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
+                    // A piece set on the floor stands on it: some solid part reaches the bottom of its box (a locker's body, a table's legs),
+                    // unless it is a run's middle unit, carried by the units either side (a desk's legs stand only where its top ends).
+                    bool carried = t.Living.Join is JoinKind.Run or JoinKind.Corner && form == 3;
+                    if (BlockType.Has(t.AttachFaces, Dir.NegY) && !carried && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
                 }
         Check(outside.Count == 0, $"every look of every piece ({looks}) lies inside its box: {string.Join(", ", outside.Take(6))}");
         Check(floating.Count == 0, $"every part stands on what the piece attaches to, through the parts it touches (nothing floats): {string.Join(", ", floating.Take(8))}");
@@ -305,7 +307,9 @@ public partial class LivingTest : Node
 
     /// <summary>
     /// Every desk cell in a run, its corner too, leaves a sitter's knees room (owner, 13 Dec): at least 0.6 m clear along the run and
-    /// 0.6 m clear under its top, measured 0.35 m out from its back wall through the cell's middle.
+    /// 0.6 m clear under its top, measured 0.35 m out from its back wall through the cell's middle; and the space under its top is
+    /// open (owner: "minimal blockage of the legs under the desk"), nothing from the floor to the apron in front of the back
+    /// stretcher, away from the legs at the run's ends.
     /// </summary>
     void Knees(Structure s, Int3[] cells)
     {
@@ -321,8 +325,14 @@ public partial class LivingTest : Node
             float high = Span(floor, N.Vector3.UnitY);
             float wide = new[] { 0.15f, 0.4f, 0.59f }.Min(h => { N.Vector3 p = floor + N.Vector3.UnitY * h; return Free(p) ? Span(p, x) + Span(p, -x) : 0; });
             if (high < 0.6f || wide < 0.6f) tight.Add($"{c} form {Form(s, c)}: {wide:0.00} m wide, {high:0.00} m clear");
+            int shut = 0;
+            for (float u = 0.1f; u < 0.95f; u += 0.1f)
+                for (float d = 0.1f; d < 0.65f; d += 0.1f)
+                    foreach (float h in new[] { 0.02f, 0.2f, 0.4f, 0.6f, 0.64f })
+                        if (!Free(c.ToVector3() + x * (u - 0.5f) - f * (0.5f - d) + N.Vector3.UnitY * (h - 0.5f))) shut++;
+            if (shut > 0) tight.Add($"{c} form {Form(s, c)}: {shut} points under its top blocked");
         }
-        Check(tight.Count == 0, $"desk: every cell in the run and its corner has 0.6 m of knee room each way ({string.Join("; ", tight)})");
+        Check(tight.Count == 0, $"desk: every cell in the run and its corner has 0.6 m of knee room each way, open beneath ({string.Join("; ", tight)})");
     }
 
     /// <summary>A bench run of four has arms only at its ends, a wall screen bank of three a frame only at its ends; a middle taken out re-forms both runs.</summary>

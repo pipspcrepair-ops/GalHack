@@ -157,93 +157,55 @@ public static partial class Looks
     }
 
     // ==================================================================== WORKING
-    // Steel-framed office desks (owner, 13 Dec: "just do fucking desks that aren't shit"): a thin top on loop-leg side frames, a
-    // short modesty panel between them, a drawer hung under the top or a drawer pedestal set back under one end. Side by side they
-    // bench: one frame at each joint, half drawn by each desk, the top running on with a hairline seam.
+    // Industrial desks (owner, 13 Dec, from a reference photo: "No drawers"; "See how there is minimal blockage of the legs under
+    // the desk?"): a thick square-edged wooden top on a black square-tube frame, an apron under the top round its outside, legs only
+    // where the top ends or turns, a low stretcher along the back and across the ends, nothing else beneath. A run is one desk.
+    const uint WOOD = 0xa8743f, STEEL = HB; // a warm oak, the first wood tone in the palette
+    const float Lip = 0.02f, Tube = 0.04f, Under = 0.70f, Low = 0.10f;
 
     /// <summary>
-    /// A desk, top 0.75 and 0.7 deep against the back: a frame at each end (half of a shared one where a like desk joins), the
-    /// panel between them, and its storage: a wide desk with a free end a pedestal there, any other a drawer hung under the top at
-    /// its +x side. The corner unit (forms 4 and 5) is <see cref="DeskCorner"/>.
+    /// A desk, top 0.75 and 0.7 deep against the back: at a free end a front and back leg, an end apron and an end stretcher; along
+    /// the run the front and back aprons and the back stretcher run on through its joints; a braced unit (forms 6 and 7) a back leg
+    /// at its -x joint. The corner unit (forms 4 and 5) is <see cref="DeskCorner"/>.
     /// </summary>
     static void Desk(Sheet s, float W, float H, float D)
     {
-        if (s.Form >= 4) { s.Frame(mirror: s.Form == 4); DeskCorner(s); s.Frame(); return; }
-        var (minus, plus) = Run(s);
-        DeskTop(s, W, minus, plus);
-        float a = minus ? 0.02f : 0.06f, b = plus ? W - 0.02f : W - 0.06f; // the frames' inner faces
-        LegFrame(s, a - 0.04f + (minus ? 0.02f : 0), a, false);
-        LegFrame(s, b, b + 0.04f - (plus ? 0.02f : 0), false);
-        s.Box(a, 0.4f, 0.04f, b, 0.725f, 0.055f, FRAME); // the modesty panel, 0.4 up to the top, 0.04 in from the back
-        if (W > 1.5f && !(minus && plus)) Pedestal(s, plus ? a : b - 0.42f);
-        else HungDrawer(s, b - 0.4f, b);
+        if (s.Form is 4 or 5) { s.Frame(mirror: s.Form == 4); DeskCorner(s); s.Frame(); return; }
+        bool braced = s.Form >= 6, minus = s.Form is 1 or 3 or 6 or 7, plus = s.Form is 2 or 3 or 7;
+        s.Box(0, Under, 0, W, 0.75f, 0.7f, WOOD);
+        const float f0 = 0.7f - Lip - Tube, b0 = 0; // the front tubes' inner z, the back ones' (against the wall: the top's back is flush)
+        float lo = minus ? braced ? Tube : 0 : Lip + Tube, hi = plus ? W : W - Lip - Tube;
+        if (braced) Steel(s, 0, 0, b0, Tube, Under, b0 + Tube);
+        foreach (float x in new[] { minus ? -1 : Lip, plus ? -1 : W - Lip - Tube })
+        {
+            if (x < 0) continue;
+            Steel(s, x, 0, b0, x + Tube, Under, b0 + Tube); Steel(s, x, 0, f0, x + Tube, Under, f0 + Tube); // its legs
+            Steel(s, x, Under - Tube, b0 + Tube, x + Tube, Under, f0); Steel(s, x, Low, b0 + Tube, x + Tube, Low + Tube, f0); // end apron, end stretcher
+        }
+        Steel(s, lo, Under - Tube, b0, hi, Under, b0 + Tube); Steel(s, minus ? 0 : lo, Under - Tube, f0, hi, Under, f0 + Tube); // back and front aprons
+        Steel(s, lo, Low, b0, hi, Low + Tube, b0 + Tube); // the back stretcher
     }
 
-    /// <summary>A desk's top: 0.025 thick, a dark band along its front edge, a hairline at each joined side (its half of the seam).</summary>
-    static void DeskTop(Sheet s, float W, bool minus, bool plus)
-    {
-        s.Box(0, 0.725f, 0, W, 0.75f, 0.69f, TOP);
-        if (minus) s.Rect("+y", 0, 0, 0.002f, 0.69f, DARK);
-        if (plus) s.Rect("+y", W - 0.002f, 0, W, 0.69f, DARK);
-        s.Box(0, 0.725f, 0.69f, W, 0.75f, 0.7f, DARK);
-    }
-
-    /// <summary>
-    /// A loop-leg side frame of 0.04 square tube across the desk's depth, from x0 to x1 (half its width at a joint, the other half
-    /// the neighbour's): front and back uprights 0.05 in from the top's edges, a foot rail on the floor and a top rail under the top.
-    /// Across: the same with the sheet's x and z swapped (a corner's joint in front of it).
-    /// </summary>
-    static void LegFrame(Sheet s, float x0, float x1, bool across)
-    {
-        void B(float y0, float z0, float y1, float z1) { if (across) s.Box(z0, y0, x0, z1, y1, x1, DARK); else s.Box(x0, y0, z0, x1, y1, z1, DARK); }
-        B(0, 0.05f, 0.725f, 0.09f); B(0, 0.61f, 0.725f, 0.65f);
-        B(0, 0.09f, 0.04f, 0.61f); B(0.685f, 0.09f, 0.725f, 0.61f);
-    }
-
-    /// <summary>A drawer front from (x0, y0) to (x1, y1) standing 0.012 proud of z, a bar handle across its upper middle.</summary>
-    static void Drawer(Sheet s, float x0, float y0, float x1, float y1, float z)
-    {
-        s.Box(x0, y0, z, x1, y1, z + 0.012f, BODY);
-        float m = (x0 + x1) / 2, h = y1 - MathF.Min(0.045f, (y1 - y0) / 2);
-        s.Box(m - 0.07f, h - 0.006f, z + 0.012f, m + 0.07f, h + 0.006f, z + 0.026f, DARK);
-    }
-
-    /// <summary>One slim drawer hung under the top from x0 to x1, 0.11 deep, clear of the knees below 0.615.</summary>
-    static void HungDrawer(Sheet s, float x0, float x1)
-    {
-        s.Box(x0, 0.615f, 0.1f, x1, 0.725f, 0.65f, FRAME);
-        Drawer(s, x0 + 0.005f, 0.62f, x1 - 0.005f, 0.72f, 0.65f);
-    }
-
-    /// <summary>A drawer pedestal from x0, 0.42 wide: 0.04 under the top, its front 0.03 back from the top's, on a 0.06 toe-kick recess; three drawers.</summary>
-    static void Pedestal(Sheet s, float x0)
-    {
-        float x1 = x0 + 0.42f;
-        s.Box(x0 + 0.02f, 0, 0.1f, x1 - 0.02f, 0.06f, 0.595f, DARK);
-        s.Box(x0, 0.06f, 0.1f, x1, 0.685f, 0.655f, FRAME);
-        for (int i = 0; i < 3; i++) Drawer(s, x0 + 0.005f, 0.065f + i * 0.207f, x1 - 0.005f, 0.267f + i * 0.207f, 0.655f);
-    }
+    /// <summary>A length of the frame's black square tube.</summary>
+    static void Steel(Sheet s, float x0, float y0, float z0, float x1, float y1, float z1) => s.Box(x0, y0, z0, x1, y1, z1, STEEL);
 
     /// <summary>
-    /// The corner unit where desks meet at +x and in front: its top fills the corner, the inner front edge a quarter round (0.3)
-    /// joining the two runs' fronts, banded like them; a round post under the back corner, the shared frames at its two joints, the
-    /// modesty panel turning along both backs, and the knee room open round the corner.
+    /// The corner unit where desks meet at +x and in front: the top turns square, a leg at the inner front corner under the junction
+    /// and one at the back corner, the apron round the outside and along both inner fronts to the junction leg, the stretchers meeting
+    /// along the two back walls; the front open.
     /// </summary>
     static void DeskCorner(Sheet s)
     {
-        const float r = 0.3f, e = 0.01f, c = 1f;
-        s.Box(0, 0.725f, 0, 1, 0.75f, 0.69f, TOP); s.Rect("+y", 0.998f, 0, 1, 0.69f, DARK);
-        s.Box(0, 0.725f, 0.69f, 0.69f, 0.75f, 1, TOP); s.Rect("+y", 0, 0, 0.69f, 0.002f, DARK);
-        const int n = 8;
-        Vector3 At(float rad, int i, float y) => new(c - rad * MathF.Sin(MathF.PI / 2 * i / n), y, c - rad * MathF.Cos(MathF.PI / 2 * i / n));
-        for (int i = 0; i < n; i++)
-        {
-            s.Hull(TOP, new Vector3(0.69f, 0.725f, 0.69f), new Vector3(0.69f, 0.75f, 0.69f), At(r + e, i, 0.725f), At(r + e, i, 0.75f), At(r + e, i + 1, 0.725f), At(r + e, i + 1, 0.75f));
-            s.Hull(DARK, At(r + e, i, 0.725f), At(r + e, i, 0.75f), At(r + e, i + 1, 0.725f), At(r + e, i + 1, 0.75f), At(r, i, 0.725f), At(r, i, 0.75f), At(r, i + 1, 0.725f), At(r, i + 1, 0.75f));
-        }
-        s.Frustum(1, 0.12f, 0.12f, 0.025f, 0.025f, 0, 0.725f, DARK, 12);
-        LegFrame(s, 0.98f, 1, false); LegFrame(s, 0.98f, 1, true);
-        s.Box(0, 0.4f, 0.04f, 0.98f, 0.725f, 0.055f, FRAME); s.Box(0.04f, 0.4f, 0.055f, 0.055f, 0.725f, 0.98f, FRAME);
+        const float f0 = 0.7f - Lip - Tube, b0 = 0;
+        s.Box(0, Under, 0, 1, 0.75f, 0.7f, WOOD); s.Box(0, Under, 0.7f, 0.7f, 0.75f, 1, WOOD);
+        Steel(s, b0, 0, b0, b0 + Tube, Under, b0 + Tube);                 // the back corner leg
+        Steel(s, f0, 0, f0, f0 + Tube, Under, f0 + Tube);                 // the inner front leg, under the junction
+        Steel(s, b0 + Tube, Under - Tube, b0, 1, Under, b0 + Tube);       // apron along the back
+        Steel(s, b0, Under - Tube, b0 + Tube, b0 + Tube, Under, 1);       // and along the side wall
+        Steel(s, f0 + Tube, Under - Tube, f0, 1, Under, f0 + Tube);       // the inner fronts, to the junction leg
+        Steel(s, f0, Under - Tube, f0 + Tube, f0 + Tube, Under, 1);
+        Steel(s, b0 + Tube, Low, b0, 1, Low + Tube, b0 + Tube);           // the stretchers, meeting along the back walls
+        Steel(s, b0, Low, b0 + Tube, b0 + Tube, Low + Tube, 1);
     }
 
     /// <summary>A console: a cabinet with a sloped panel at 1.0 and a row of keys; no text.</summary>
