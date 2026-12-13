@@ -298,3 +298,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, on recoil (13 Dec): "Remember, it's against the force of thrusters, too."
 - On the vessel aiming cursor (13 Dec): "When piloting a core structure the aiming reticle should appear while in third-person camera view."
 - On vessel camera shake (13 Dec): "The camera shake should be proportionate the kick of the weapon and the mass of the structure attached to it."
+- On temperature in space (13 Dec): "On a different note - when it space, the temperature should be relative to the distance of the sun, and whether in shade or not. For instance, in earth orbit, when exposed to the sun surfaces reach about 120 c, while in shade the heat dissipates to −100°C to −157°C"
