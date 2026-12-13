@@ -273,6 +273,25 @@ public sealed partial class Staging
     }
 
     /// <summary>
+    /// T1.13: the bunker from outside, in daylight and its world's own weather: the ground round its chamber and its way out, from off
+    /// the front quarter of its way out (--side, --back, --up: metres across, out and up; 16, 28 and 6).
+    /// </summary>
+    IEnumerable<int> BunkerGround()
+    {
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
+        _game.Visor.Visible = false;
+        Slice.Start.Bunker b = _game.Bunker;
+        Vector3 look = b.At(new Vector3(0f, b.Steps * 1f + 0.5f, -5f));
+        Vector3 stand = b.At(new Vector3((float)Num("side", 16), 0f, -(float)Num("back", 28)));
+        for (int i = 0; i < 1800 && !(_game.Zone.Streamer.ReadyAround(b.Outside, 1, true) && _game.Zone.Streamer.ReadyAround(stand, 1, true)); i++) yield return 0;
+        foreach (int x in _drive.Wait(240)) yield return x;
+        Vector3 eye = _game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * (float)Num("up", 6);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
+        GD.Print($"bunkerground: {_game.World}; the way out at {b.Outside}, heading {b.Heading:F2}, {b.Steps} steps");
+        foreach (int x in _drive.Wait(90)) yield return x;
+    }
+
+    /// <summary>
     /// Issue 657: a standing eye inside the bunker, on its floor 3 to 6 m off the worst water standing in the open room or stairwell
     /// (StartTest.WaterOver) and looking at it; with water only over the roof (in its earth), from the top step looking at that; with
     /// none, from the room's back corner out of the door. --eye=x,y,z and --look=x,y,z (the bunker's own frame, as printed) pin the
