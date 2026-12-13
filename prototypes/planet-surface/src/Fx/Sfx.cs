@@ -192,18 +192,12 @@ public partial class Sfx : Node3D
     /// <summary>Deterministic white noise with a one-pole low-pass, for the noisy parts.</summary>
     sealed class Noise
     {
-        uint _state;
+        ulong _state;
         float _low;
 
         public Noise(uint seed) => _state = seed;
 
-        public float White()
-        {
-            _state ^= _state << 13;
-            _state ^= _state >> 17;
-            _state ^= _state << 5;
-            return _state / (float)uint.MaxValue * 2f - 1f;
-        }
+        public float White() => Rng.Float(ref _state) * 2f - 1f;
 
         public float LowPass(float amount)
         {

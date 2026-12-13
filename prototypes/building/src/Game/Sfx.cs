@@ -15,7 +15,7 @@ public partial class Sfx : Node
     readonly List<AudioStreamPlayer3D> _voices = new();
     AudioStreamPlayer _ui;
     int _next;
-    readonly Random _rng = new(5);
+    readonly Rng _rng = new(5);
 
     public override void _Ready()
     {
@@ -48,7 +48,7 @@ public partial class Sfx : Node
         _next = (_next + 1) % _voices.Count;
         voice.Stream = stream;
         voice.GlobalPosition = at;
-        voice.PitchScale = pitch * (0.94f + 0.12f * (float)_rng.NextDouble());
+        voice.PitchScale = pitch * (0.94f + 0.12f * _rng.Float());
         voice.VolumeDb = volumeDb;
         voice.Play();
     }
@@ -64,7 +64,7 @@ public partial class Sfx : Node
 
     // ---- Recipes -------------------------------------------------------------------------
 
-    float Noise() => (float)_rng.NextDouble() * 2f - 1f;
+    float Noise() => _rng.Float() * 2f - 1f;
     static float Square(float phase) => Mathf.PosMod(phase, 1f) < 0.5f ? 1f : -1f;
 
     /// <summary>A solid clunk: a falling low tone, a metal ping and a click of contact.</summary>

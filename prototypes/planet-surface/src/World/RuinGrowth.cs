@@ -10,7 +10,6 @@ using PlanetSurface.Poi;
 using PlanetSurface.Terrain;
 using PoiGenerator.Gen;
 using Biome = Planets.Gen.Biome;
-using Hash = Planets.Gen.Hash;
 using Int3 = PoiGenerator.Gen.Int3;
 
 namespace PlanetSurface.World;

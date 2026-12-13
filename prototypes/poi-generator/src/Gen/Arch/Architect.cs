@@ -35,7 +35,7 @@ public static class Architect
         string? last = null;
         for (int attempt = 0; attempt < MaxAttempts; attempt++)
         {
-            var rng = new Rng(Hash.Combine(seed, (ulong)rarity + 1, 0xA2C417EUL + (ulong)attempt * 0x9E37UL));
+            var rng = new Rng(Hash.Of(seed, (ulong)rarity + 1, 0xA2C417EUL + (ulong)attempt * 0x9E37UL));
             // The family's own style kit re-skins its program or site (a flavour, such as alien).
             // A part of a typed place brings its own plan (PlaceTypes.Piece); otherwise the variant's or the family's.
             SiteDef? site = hints?.Site ?? ((variant.Site ?? family.Site) is { } id ? lib.Sites[id] : null);

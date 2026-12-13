@@ -4,7 +4,6 @@ using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator.Gen;
 using Wildlife;
-using Rng = Wildlife.Rng;
 
 namespace Slice.Surface;
 
@@ -198,7 +197,7 @@ public partial class WildlifePatch
             if ((pick -= one.Weight) <= 0f) { kind = one; break; }
         _anchors ??= MakeAnchors();
         Species s = kind.Species;
-        int count = rng.Int(s.GroupMin, s.GroupMax);
+        int count = rng.Between(s.GroupMin, s.GroupMax);
         // Its haunts near you, by the kind's own leaning; the open always is.
         var choices = new List<(string Haunt, float W)>();
         foreach (var (haunt, w) in kind.Kind.Haunts)
@@ -283,7 +282,7 @@ public partial class WildlifePatch
         // Ahead of you first: what you will walk up to.
         var ahead = found.FindAll(a => heading != Vector3.Zero && heading.Dot(WildSim.Flat(_planet.NearestCopy(a.At, youZone) - youZone).Normalized()) > 0.35f);
         var from = ahead.Count > 0 ? ahead : found;
-        return from[rng.Int(0, from.Count - 1)];
+        return from[rng.Between(0, from.Count - 1)];
     }
 
     /// <summary>A group put down round you, out of your way and sight, on ground that suits it (the refill's way); the group, or null.</summary>

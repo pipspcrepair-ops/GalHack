@@ -25,7 +25,7 @@ internal sealed class Arc
     /// <summary>Level, 1 unless the piece has fallen quiet.</summary>
     public float Presence { get; private set; } = 1f;
 
-    public Arc(float pace, float rest, DroneRng rng)
+    public Arc(float pace, float rest, Rng rng)
     {
         _pace = pace;
         _rest = rest;
@@ -35,7 +35,7 @@ internal sealed class Arc
         Density = Aim(_section);
     }
 
-    float Length(Section s, DroneRng rng) => _pace * s switch
+    float Length(Section s, Rng rng) => _pace * s switch
     {
         Section.Thin => rng.Range(120f, 240f),
         Section.Rise => rng.Range(100f, 200f),
@@ -53,7 +53,7 @@ internal sealed class Arc
         _ => 0.1f,
     };
 
-    public void Control(float dt, DroneRng rng)
+    public void Control(float dt, Rng rng)
     {
         _left -= dt;
         if (_left <= 0f)

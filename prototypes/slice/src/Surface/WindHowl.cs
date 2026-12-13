@@ -143,12 +143,12 @@ public partial class WindHowl : Node3D
         const float Seconds = 4f;
         int n = (int)(Seconds * Rate);
         var data = new byte[n * 2];
-        var rng = new Random(23);
+        var rng = new Rng(23);
         float y1 = 0f, y2 = 0f, z1 = 0f, z2 = 0f;
         for (int i = 0; i < n; i++)
         {
             float t = (float)i / Rate;
-            float x = (float)rng.NextDouble() * 2f - 1f;
+            float x = rng.Float() * 2f - 1f;
             float f = 330f + 90f * MathF.Sin(MathF.Tau * 0.5f * t) + 45f * MathF.Sin(MathF.Tau * 1.25f * t);
             float r = 0.996f, w = MathF.Tau * f / Rate;
             float y = x * 0.02f + 2f * r * MathF.Cos(w) * y1 - r * r * y2;

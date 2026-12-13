@@ -246,7 +246,7 @@ public static class WormMasses
         var p = new Piece("mass") { Shadow = true };
         float S = m.Size;
         Color flesh = new Color(0.66f, 0.42f, 0.4f).Lerp(new Color(0.8f, 0.64f, 0.56f), rng.Float());
-        int lobes = rng.Int(5, 9);
+        int lobes = rng.Between(5, 9);
         var tops = new List<(Vector3 at, float r)>();
         for (int i = 0; i < lobes; i++)
         {
@@ -259,10 +259,10 @@ public static class WormMasses
         // A wet sheen of darker tissue in the folds.
         for (int i = 0; i < 3; i++)
             p.Add(Shape.Sphere, new Vector3(S * 0.5f, S * 0.08f, S * 0.4f), new Vector3(rng.Range(-0.25f, 0.25f) * S, 0.02f, rng.Range(-0.25f, 0.25f) * S), flesh.Darkened(0.45f), 0f, 0f, new Basis(Vector3.Up, rng.Range(0f, 3f)), 8, Mat.Membrane);
-        int worms = rng.Int(24, 40);
+        int worms = rng.Between(24, 40);
         for (int i = 0; i < worms; i++)
         {
-            var (at, r) = tops[rng.Int(0, tops.Count - 1)];
+            var (at, r) = tops[rng.Between(0, tops.Count - 1)];
             var dir = new Vector3(rng.Range(-1f, 1f), rng.Range(0.2f, 1.2f), rng.Range(-1f, 1f)).Normalized();
             Vector3 root = at + dir * r * 0.8f;
             Color c = new Color(0.8f, 0.68f, 0.6f).Lerp(new Color(0.45f, 0.15f, 0.17f), rng.Range(0f, 1f));
@@ -273,7 +273,7 @@ public static class WormMasses
     }
 
     /// <summary>What kind of remnant a mass shows, for a seed: 0 a hand, 1 a foot, 2 part of a face (tests).</summary>
-    public static int RemnantKind(WormMass m) => Rng.For(m.Seed, "remnant").Int(0, 2);
+    public static int RemnantKind(WormMass m) => Rng.For(m.Seed, "remnant").Between(0, 2);
 
     /// <summary>
     /// What is left of the one it was made of, sticking out of the lobes: their own hand (a
@@ -288,12 +288,12 @@ public static class WormMasses
         int first = RemnantKind(m);
         for (int k = 0; k < n; k++)
         {
-            var (at, r) = tops[rng.Int(0, tops.Count - 1)];
+            var (at, r) = tops[rng.Between(0, tops.Count - 1)];
             // Out of the lobe, leaning off upright, turned any way.
             Vector3 out_ = new Vector3(rng.Range(-0.8f, 0.8f), 1f, rng.Range(-0.8f, 0.8f)).Normalized();
             Vector3 surface = at + out_ * r * 0.55f;
             int kind = (first + k) % 3;
-            string name = kind switch { 0 => $"arm{rng.Int(0, 1)}l", 1 => $"leg{rng.Int(0, 1)}f", _ => "head" };
+            string name = kind switch { 0 => $"arm{rng.Between(0, 1)}l", 1 => $"leg{rng.Between(0, 1)}f", _ => "head" };
             Piece part = body.Pieces.Find(q => q.Name == name);
             if (part == null) continue;
             Transform3D t;

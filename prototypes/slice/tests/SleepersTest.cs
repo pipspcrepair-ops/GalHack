@@ -99,7 +99,7 @@ public partial class SleepersTest : FocusScene
         foreach (Sleeper s in _game.Sleepers) s.Hurts += h => { if (h.From != null) hurt[s]++; };
 
         PlanetFauna fauna = CreatureShotTest.FaunaOf(_game);
-        for (ulong k = 1; k <= 8 && (Hunter(fauna) == null || !Walkers(fauna).Any()); k++) fauna = new FaunaGenerator(Z.Data.Wildlife.Fauna).Generate(Z.Planet.Spec.Seed ^ (k * 0x9E3779B97F4A7C15UL), 0.25f, bloom: false);
+        for (ulong k = 1; k <= 8 && (Hunter(fauna) == null || !Walkers(fauna).Any()); k++) fauna = new FaunaGenerator(Z.Data.Wildlife.Fauna).Generate(Hash.Of(Z.Planet.Spec.Seed, k), 0.25f, bloom: false);
         Species hunter = Hunter(fauna), small = Walkers(fauna).OrderBy(s => s.Body.Size).FirstOrDefault();
         if (hunter == null || small == null) { Fail("no walking hunter and walker in this world's fauna or 8 others rolled"); yield break; }
 

@@ -72,11 +72,11 @@ public partial class BestiaryTest
             var notes = new List<string>();
             for (int tries = 0; tries < 300 && pairs < 8; tries++)
             {
-                var (ka, sa) = armed[_fresh.Int(0, armed.Count - 1)];
-                var (kb, sb) = armed[_fresh.Int(0, armed.Count - 1)];
+                var (ka, sa) = armed[_fresh.Between(0, armed.Count - 1)];
+                var (kb, sb) = armed[_fresh.Between(0, armed.Count - 1)];
                 if (sa == sb || Raid(sa) && Raid(sb)) continue;
                 sim = Open(14);
-                List<Creature> a = sim.SpawnGroup(sa, new Vector3(-32f, 0f, 0f), _fresh.Int(3, 5)), b = sim.SpawnGroup(sb, new Vector3(32f, 0f, 0f), _fresh.Int(3, 5));
+                List<Creature> a = sim.SpawnGroup(sa, new Vector3(-32f, 0f, 0f), _fresh.Between(3, 5)), b = sim.SpawnGroup(sb, new Vector3(32f, 0f, 0f), _fresh.Between(3, 5));
                 if (a.Count < 2 || b.Count < 2) continue;
                 Party pa = a[0].Herd.Party, pb = b[0].Herd.Party;
                 pa.Temper.Stance = Stance.Hostile;
@@ -101,11 +101,11 @@ public partial class BestiaryTest
             int passes = 0, fought = 0;
             for (int tries = 0; tries < 200 && passes < 8 && peaceful.Count >= 2; tries++)
             {
-                var (_, sa) = peaceful[_fresh.Int(0, peaceful.Count - 1)];
-                var (_, sb) = peaceful[_fresh.Int(0, peaceful.Count - 1)];
+                var (_, sa) = peaceful[_fresh.Between(0, peaceful.Count - 1)];
+                var (_, sb) = peaceful[_fresh.Between(0, peaceful.Count - 1)];
                 if (sa == sb) continue;
                 sim = Open(6);
-                List<Creature> a = sim.SpawnGroup(sa, new Vector3(-35f, 0f, -3f), _fresh.Int(2, 5)), b = sim.SpawnGroup(sb, new Vector3(35f, 0f, 3f), _fresh.Int(2, 5));
+                List<Creature> a = sim.SpawnGroup(sa, new Vector3(-35f, 0f, -3f), _fresh.Between(2, 5)), b = sim.SpawnGroup(sb, new Vector3(35f, 0f, 3f), _fresh.Between(2, 5));
                 if (a.Count == 0 || b.Count == 0) continue;
                 a[0].Herd.Party.Temper.Stance = _fresh.Pick(new[] { Stance.Welcoming, Stance.Bargaining, Stance.Indifferent });
                 b[0].Herd.Party.Temper.Stance = _fresh.Pick(new[] { Stance.Welcoming, Stance.Bargaining, Stance.Indifferent });
@@ -127,11 +127,11 @@ public partial class BestiaryTest
             notes.Clear();
             for (int tries = 0; tries < 200 && meets < 8 && peaceful.Count >= 2; tries++)
             {
-                var (_, sa) = peaceful[_fresh.Int(0, peaceful.Count - 1)];
-                var (_, sb) = peaceful[_fresh.Int(0, peaceful.Count - 1)];
+                var (_, sa) = peaceful[_fresh.Between(0, peaceful.Count - 1)];
+                var (_, sb) = peaceful[_fresh.Between(0, peaceful.Count - 1)];
                 if (sa == sb) continue;
                 sim = Open(6);
-                List<Creature> a = sim.SpawnGroup(sa, new Vector3(-35f, 0f, -2f), _fresh.Int(2, 5)), b = sim.SpawnGroup(sb, new Vector3(35f, 0f, 2f), _fresh.Int(2, 5));
+                List<Creature> a = sim.SpawnGroup(sa, new Vector3(-35f, 0f, -2f), _fresh.Between(2, 5)), b = sim.SpawnGroup(sb, new Vector3(35f, 0f, 2f), _fresh.Between(2, 5));
                 if (a.Count == 0 || b.Count == 0) continue;
                 a[0].Herd.Party.Temper.Stance = _fresh.Pick(new[] { Stance.Wary, Stance.Guarded, Stance.Superstitious });
                 b[0].Herd.Party.Temper.Stance = _fresh.Pick(new[] { Stance.Welcoming, Stance.Indifferent, Stance.Wary });
@@ -158,10 +158,10 @@ public partial class BestiaryTest
             var stuck = new List<string>();
             for (int tries = 0; tries < 300 && berths.Count < 10; tries++)
             {
-                var (_, s) = kinds[_fresh.Int(0, kinds.Count - 1)];
+                var (_, s) = kinds[_fresh.Between(0, kinds.Count - 1)];
                 sim = Open(0);
                 float side = _fresh.Range(-3f, 3f);
-                List<Creature> g = sim.SpawnGroup(s, new Vector3(-50f, 0f, side), _fresh.Int(2, 5));
+                List<Creature> g = sim.SpawnGroup(s, new Vector3(-50f, 0f, side), _fresh.Between(2, 5));
                 if (g.Count == 0) continue;
                 Herd h = g[0].Herd;
                 h.Party.Temper.Stance = Stance.Welcoming;
@@ -200,7 +200,7 @@ public partial class BestiaryTest
             for (int i = 0; i < 12; i++)
             {
                 WorldLife life = Bestiary.Roll(_data, StoryWorld());
-                Species who = life.People.Person(Seed(), nobodies[_fresh.Int(0, nobodies.Length - 1)]);
+                Species who = life.People.Person(Seed(), nobodies[_fresh.Between(0, nobodies.Length - 1)]);
                 if (who.Figure.Stage == LifeStage.Child) continue;
                 who.Figure.Prop = _fresh.Pick(new[] { "rifle", "shotgun", "bow", "pistol" });
                 bool brave = i % 2 == 0;
@@ -225,7 +225,7 @@ public partial class BestiaryTest
             notes.Clear();
             for (int tries = 0; tries < 100 && hurtTries < 6; tries++)
             {
-                var (_, s) = armed[_fresh.Int(0, armed.Count - 1)];
+                var (_, s) = armed[_fresh.Between(0, armed.Count - 1)];
                 sim = Open(0);
                 List<Creature> g = sim.SpawnGroup(s, new Vector3(-16f, 0f, 0f), 4);
                 if (g.Count < 3) continue;

@@ -51,6 +51,7 @@ public sealed class SleeperTool
     PlayerInventory _pack => _user.Pack;
     readonly SliceRules.ToolRules _rules;
     readonly SliceRules.MaterialRules _yields;
+    readonly Rng _pitch = new(19); // its sounds' spread (an effect)
 
     public ToolMode Mode = ToolMode.Gather;
 
@@ -752,7 +753,7 @@ public sealed class SleeperTool
         Fx.Lightning(Muzzle, to, blue, Bolt);
         Shook?.Invoke(attack ? 1f : Bolt.GatherShakeShare);
         if (arcs > 0) Fx.ArcOver(to, half, blue, arcs, Bolt);
-        float pitch = 0.9f + 0.2f * (float)Random.Shared.NextDouble();
+        float pitch = 0.9f + 0.2f * _pitch.Float();
         Arms.Sounds.Play(CombatSound.Crackle, to, pitch, attack ? 0f : -6f);
         double now = Time.GetTicksMsec() / 1000.0;
         if (now - _thunderAt >= Bolt.ThunderGap)
@@ -781,7 +782,7 @@ public sealed class SleeperTool
         if (pulse)
         {
             _cooldown = r.Interval;
-            Arms.Sounds.Play(CombatSound.Mend, Muzzle(), 0.95f + 0.1f * (float)Random.Shared.NextDouble(), -10f);
+            Arms.Sounds.Play(CombatSound.Mend, Muzzle(), 0.95f + 0.1f * _pitch.Float(), -10f);
         }
         Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
         if (Zone.Look(_survivor, r.Range, Mask.Work, out LookHit look) && look.OnBlock

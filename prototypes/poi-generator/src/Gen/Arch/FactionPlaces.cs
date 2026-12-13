@@ -76,7 +76,7 @@ public static class FactionPlaces
     {
         const int I0 = 4, K0 = 10, K1 = 17, H = 3;
         // Each spawn its own length of wing (its own seed).
-        int I1 = 41 + 2 * p.R.Fork("size").Range(0, 7), T1 = I1 + 9;
+        int I1 = 41 + 2 * p.R.Fork("size").Below(7), T1 = I1 + 9;
         Fab f = p.F;
         Stuff2 teal = K(p, 't', f.Accent), orange = K(p, 'k', f.Accent), slate = K(p, '%', f.Panel);
         p.Approach(25, 4, Dir.North);
@@ -123,7 +123,7 @@ public static class FactionPlaces
         p.Cache(2 * (I1 + 3), 0, 2 * 10, server);
         p.Lamp(2 * (I1 + 4) + 1, 3, 2 * 13 + 1, server, 1.6f, 12f);
         Core(p, server, 2 * (I1 + 6), 0, 2 * 15);
-        int Top = 11 + 2 * p.R.Fork("tower").Range(0, 3);
+        int Top = 11 + 2 * p.R.Fork("tower").Below(3);
         for (int k = 8; k <= 19; k++)
             for (int i = I1; i <= T1; i++)
                 if (i == I1 || i == T1 || k == 8 || k == 19) p.Fill(i, 3, k, i, Top, k, Cube(f.Wall));
@@ -177,7 +177,7 @@ public static class FactionPlaces
         for (int i = Gap0; i <= Gap1; i++)
             for (int k = K0; k <= K1; k++)
             {
-                int from = 2 + (int)(Hash.Cell(new Int3(i, 0, k), 41) % 3);
+                int from = 2 + (int)(Hash.Of(41, i, 0, k) % 3);
                 p.Dig(i, from, k, i, H, k);
             }
         // Inside: a corridor down the spine, holds to port, quarters to starboard, the bridge forward, the engines aft.
@@ -244,7 +244,7 @@ public static class FactionPlaces
         for (int d = 0; d < domes.Length; d++)
         {
             var (gi, gk, gr, gh, gw) = domes[d];
-            domes[d] = (gi, gk, gr, Math.Max(2, gh + grow.Range(-1, 2)), gw);
+            domes[d] = (gi, gk, gr, Math.Max(2, gh + grow.Between(-1, 1)), gw);
         }
         int gateI = (int)domes[0].I, gateK = (int)(domes[0].K - domes[0].R);
         p.Approach(gateI, gateK - 4, Dir.North);
@@ -343,7 +343,7 @@ public static class FactionPlaces
         const int C0 = 24, C1 = 35, MH = 5;
         // Each spawn its own core height and spire (its own seed).
         var tall = p.R.Fork("spire");
-        int CH = 5 + tall.Range(0, 3);
+        int CH = 5 + tall.Below(3);
         p.Shell(C0, C0, C1, C1, 0, CH, f.Wall, f.Roof);
         p.Plinth(C0, C0, C1, C1, 0);
         p.Weathers(C0 - 1, 0, C0 - 1, C1 + 1, CH + 1, C1 + 1, CH);
@@ -399,7 +399,7 @@ public static class FactionPlaces
         }
         p.Cache(2 * 27, 0, 2 * 45, rooms[2]);
         // The spire: four lattice legs off the core's roof, rings every four levels, a dish and a mast with its status light.
-        int Spire = 18 + 2 * tall.Range(0, 5);
+        int Spire = 18 + 2 * tall.Below(5);
         foreach (var (i, k) in new[] { (26, 26), (33, 26), (26, 33), (33, 33) }) p.Fill(i, CH + 1, k, i, Spire, k, new Block(BlockType.Lattice, lattice.M, lattice.C, Role.Wall));
         for (int j = CH + 4; j <= Spire; j += 4)
             for (int t = 26; t <= 33; t++)
@@ -486,7 +486,7 @@ public static class FactionPlaces
         const int F0 = 4, G0 = 26;
         // Each spawn its own field (its own seed).
         var field = p.R.Fork("field");
-        int F1 = 49 + 2 * field.Range(0, 3) /* never shorter than the old fixed 49: a large place stands 100 m on its long side */, G1 = 36 + 2 * field.Range(0, 5);
+        int F1 = 49 + 2 * field.Below(3) /* never shorter than the old fixed 49: a large place stands 100 m on its long side */, G1 = 36 + 2 * field.Below(5);
         for (int k = 2 * G0; k <= 2 * G1 + 1; k++)
             for (int u = 2 * F0; u <= 2 * F1 + 1; u++)
             {
@@ -510,7 +510,7 @@ public static class FactionPlaces
         Stuff2 ore = new(Material.Rock, new Rgb(0x8a, 0x6a, 0x3e));
         // Each spawn sunk to its own depth, its stopes driven where its own seed says.
         var mine = p.R.Fork("mine");
-        int J = -5 - mine.Range(0, 4);
+        int J = -5 - mine.Below(4);
         p.Approach(13, 5, Dir.North);
         Gabled(p, 8, 10, 19, 17, 2, true, timber, roof);
         int house = p.Room(ModuleKind.Hall, "winding-house", 0, 9, 0, 11, 18, 1, 16);
@@ -546,14 +546,14 @@ public static class FactionPlaces
             foreach (int k in new[] { 12, 15 })
                 for (int y = 2 * J; y < 2 * J + 6; y++) p.Put(2 * i, y, 2 * k + (k == 12 ? 0 : 1), new Block(BlockType.Rib, post.M, post.C, Role.Decor));
         for (int i = 21; i < 48; i += 7) p.Lamp(2 * i, 2 * J + 5, 2 * 13 + 1, drift, 1f, 11f);
-        foreach (var (k0, k1, mouthK, at) in new[] { (4, 10, 11, 28 + mine.Range(-3, 4)), (17, 23, 16, 38 + mine.Range(-3, 4)) })
+        foreach (var (k0, k1, mouthK, at) in new[] { (4, 10, 11, 28 + mine.Between(-3, 3)), (17, 23, 16, 38 + mine.Between(-3, 3)) })
         {
             int stope = p.Tunnel("stope", -1, at - 3, k0, at + 3, k1, J, 3, timber);
             p.Mouth(at, J, mouthK, at + 1, J + 1, mouthK, drift, stope);
             // Ore in the stope's face: the rock a player can work.
             for (int i = at - 3; i <= at + 3; i++)
                 foreach (int k in new[] { k0 - 1, k1 + 1 })
-                    if (k != mouthK && Hash.Cell(new Int3(i, 0, k), 57) % 3 != 0) p.Fill(i, J, k, i, J + 1, k, Cube(ore, Role.Rock));
+                    if (k != mouthK && Hash.Of(57, i, 0, k) % 3 != 0) p.Fill(i, J, k, i, J + 1, k, Cube(ore, Role.Rock));
             p.Prop(2 * at, 2 * J, 2 * ((k0 + k1) / 2), BlockType.Crate, Material.Timber, timber.C);
             p.Lamp(2 * at, 2 * J + 5, 2 * ((k0 + k1) / 2), stope, 0.9f, 9f);
         }

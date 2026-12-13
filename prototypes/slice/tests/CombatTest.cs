@@ -268,7 +268,7 @@ public partial class CombatTest : Node
         for (int e = 0; e < 3; e++)
             for (int i = 0; i < 40; i++)
             {
-                string prop = Weapons.ForEra(e, e, Wildlife.Rng.For((ulong)_rng.NextInt64(), "w"));
+                string prop = Weapons.ForEra(e, e, Rng.For((ulong)_rng.NextInt64(), "w"));
                 if (table.OfItem(Weapons.ItemOf(prop)) == null) era.Add(prop);
             }
         Check(era.Count == 0, $"every era's weapon table gives a weapon row ({string.Join(", ", era.Distinct())})");

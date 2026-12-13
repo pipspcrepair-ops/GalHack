@@ -61,9 +61,9 @@ public static class Derelicts
         {
             if (poi.Zone is not ("near" or "orbit")) continue; // moons, belts and deep space are other zones
             site++;
-            var rng = new Random(unchecked((int)(poi.Seed ^ (poi.Seed >> 32))));
+            var rng = new Rng(poi.Seed); // planned from the system's seed, which keys the world until the WorldKey anchor (T3.1a slice 2)
             // The bearing is its longitude; its latitude from its seed, within the band.
-            double latitude = (rng.NextDouble() * 2 - 1) * rules.Wrecks.MaxLatitude;
+            double latitude = (rng.Float() * 2 - 1) * rules.Wrecks.MaxLatitude;
             double x = poi.Bearing / 360.0 * globe.Width, z = (90 - latitude) / 180 * globe.Height;
             float above = Altitude(poi, rules.Wrecks);
             N.Vector3 centre = globe.Direction(x, z) * (float)(atmosphereRadius + above);
@@ -102,16 +102,16 @@ public static class Derelicts
         return r.Orbit[0] + (r.Orbit[1] - r.Orbit[0]) * u;
     }
 
-    static N.Quaternion RandomTurn(Random rng)
+    static N.Quaternion RandomTurn(Rng rng)
     {
         // A uniformly random orientation (Shoemake).
-        double u1 = rng.NextDouble(), u2 = rng.NextDouble() * Math.Tau, u3 = rng.NextDouble() * Math.Tau;
+        double u1 = rng.Float(), u2 = rng.Float() * Math.Tau, u3 = rng.Float() * Math.Tau;
         double a = Math.Sqrt(1 - u1), b = Math.Sqrt(u1);
         return N.Quaternion.Normalize(new N.Quaternion((float)(a * Math.Sin(u2)), (float)(a * Math.Cos(u2)), (float)(b * Math.Sin(u3)), (float)(b * Math.Cos(u3))));
     }
 
     /// <summary>Fills a plan's hold (<see cref="OrbitRules.Hold"/>): a roll of its grade's table for each container block.</summary>
-    static void Stock(DerelictPlan p, Random rng, SpaceSiteDef site, OrbitRules rules, ItemCatalogue items)
+    static void Stock(DerelictPlan p, Rng rng, SpaceSiteDef site, OrbitRules rules, ItemCatalogue items)
     {
         int containers = p.Structure.Blocks().Count(b => p.Structure.TypeOf(b.block).IsContainer);
         rules.Hold(p.Loot, containers, _ => site.Salvage, site.Tags, rng, items);
@@ -130,7 +130,7 @@ public static class Derelicts
         SitePart part = site.Parts[0];
         CapitalHull.HullPlan plan = CapitalHull.Plan(library.Kits[site.Style], WorldProfile.Parse(part.Arg("tech", "mid")), CapitalHull.SpecOf(part), poi.Seed);
         var pieces = new List<DerelictPlan>();
-        var rng = new Random(unchecked((int)(poi.Seed ^ (poi.Seed >> 17))));
+        var rng = new Rng(Hash.Of(poi.Seed, 0x17));
         N.Vector3 first = plan.Pieces[0].Origin;
         List<Slice.Places.HullVessel.Result> built = Slice.Places.Hulks.Build(plan, catalogue, poi.State, poi.Seed, Slice.Places.Decor.Shared.Poi);
         for (int i = 0; i < built.Count; i++)
@@ -150,7 +150,7 @@ public static class Derelicts
         return pieces;
     }
     /// <summary>A broken station: a hub with an airlock, modules out on truss tubes, one module torn off and drifting.</summary>
-    static List<DerelictPlan> Station(Random rng, OrbitPoi poi, string id, Catalogue catalogue)
+    static List<DerelictPlan> Station(Rng rng, OrbitPoi poi, string id, Catalogue catalogue)
     {
         var hub = new Cells(rng, "d8d4c8", accent: "1b263b");
         hub.Box(-3, 0, -3, 3, 4, 3, "hull", hollow: true);
@@ -183,20 +183,20 @@ public static class Derelicts
     }
 
     /// <summary>A wreck field: hull fragments and loose cargo boxes, scattered and tumbling apart.</summary>
-    static List<DerelictPlan> Field(Random rng, OrbitPoi poi, string id, Catalogue catalogue)
+    static List<DerelictPlan> Field(Rng rng, OrbitPoi poi, string id, Catalogue catalogue)
     {
         var pieces = new List<DerelictPlan>();
-        int n = 5 + rng.Next(0, 4);
+        int n = 5 + rng.Between(0, 3);
         string colour = HullColour(rng);
         for (int i = 0; i < n; i++)
         {
             var f = new Cells(rng, colour);
-            int size = 6 + rng.Next(0, 22);
+            int size = 6 + rng.Between(0, 21);
             f.Clump(size);
             if (i % 2 == 0) f.Set(0, 1, 0, "container", paint: "cargo");
             DerelictPlan p = f.Plan($"{id}-{i + 1}", $"{poi.Site.Name}: fragment {i + 1}", catalogue);
-            double a = i * Math.Tau / n + rng.NextDouble() * 0.5, r = 25 + rng.NextDouble() * 70;
-            p.Position = new N.Vector3((float)(Math.Cos(a) * r), (float)((rng.NextDouble() - 0.5) * 40), (float)(Math.Sin(a) * r));
+            double a = i * Math.Tau / n + rng.Float() * 0.5, r = 25 + rng.Float() * 70;
+            p.Position = new N.Vector3((float)(Math.Cos(a) * r), (float)((rng.Float() - 0.5) * 40), (float)(Math.Sin(a) * r));
             p.Rotation = RandomTurn(rng);
             pieces.Add(p);
         }
@@ -204,10 +204,10 @@ public static class Derelicts
     }
 
     /// <summary>An escape pod cluster: a ring of pods, each a seat, a locker and a hatch.</summary>
-    static List<DerelictPlan> Pods(Random rng, OrbitPoi poi, string id, Catalogue catalogue)
+    static List<DerelictPlan> Pods(Rng rng, OrbitPoi poi, string id, Catalogue catalogue)
     {
         var pods = new List<DerelictPlan>();
-        int n = 4 + rng.Next(0, 3);
+        int n = 4 + rng.Between(0, 2);
         for (int i = 0; i < n; i++)
         {
             var p = new Cells(rng, "e85d04", accent: "2b2d42");
@@ -219,26 +219,26 @@ public static class Derelicts
             DerelictPlan plan = p.Plan($"{id}-{i + 1}", $"Escape pod {i + 1}", catalogue);
             plan.Door = new Int3(0, 1, -2);
             double a = i * Math.Tau / n;
-            plan.Position = new N.Vector3((float)(Math.Cos(a) * 22), (float)((rng.NextDouble() - 0.5) * 8), (float)(Math.Sin(a) * 22));
+            plan.Position = new N.Vector3((float)(Math.Cos(a) * 22), (float)((rng.Float() - 0.5) * 8), (float)(Math.Sin(a) * 22));
             plan.Rotation = RandomTurn(rng);
             pods.Add(plan);
         }
         return pods;
     }
 
-    static string HullColour(Random rng) => new[] { "8d99ae", "a3a380", "6c757d", "b08968", "7f8c8d" }[rng.Next(0, 5)];
+    static string HullColour(Rng rng) => new[] { "8d99ae", "a3a380", "6c757d", "b08968", "7f8c8d" }[rng.Between(0, 4)];
 
     // ---- Building a layout as blueprint text ---------------------------------------------------
 
     /// <summary>A layout in progress: cells to block statements, written out as building's blueprint text and built by its own loader.</summary>
     sealed class Cells
     {
-        readonly Random _rng;
+        readonly Rng _rng;
         readonly SortedDictionary<(int y, int z, int x), string> _cells = new();
         readonly string _hull, _accent;
         Int3? _door;
 
-        public Cells(Random rng, string hull, string accent = "2b2d42")
+        public Cells(Rng rng, string hull, string accent = "2b2d42")
         {
             _rng = rng;
             _hull = hull;
@@ -318,7 +318,7 @@ public static class Derelicts
             var shell = _cells.Where(c => c.Value.StartsWith("steel") && c.Value.Contains("paint=hull")).Select(c => c.Key).ToList();
             for (int i = 0; i < count && shell.Count > 0; i++)
             {
-                int k = _rng.Next(0, shell.Count);
+                int k = _rng.Between(0, shell.Count - 1);
                 _cells.Remove(shell[k]);
                 shell.RemoveAt(k);
             }
@@ -331,12 +331,12 @@ public static class Derelicts
             Set(0, 0, 0, "steel", "hull");
             while (_cells.Count < size)
             {
-                var (x, y, z) = at[_rng.Next(0, at.Count)];
-                int d = _rng.Next(0, 6);
+                var (x, y, z) = at[_rng.Between(0, at.Count - 1)];
+                int d = _rng.Between(0, 5);
                 (x, y, z) = d switch { 0 => (x + 1, y, z), 1 => (x - 1, y, z), 2 => (x, y + 1, z), 3 => (x, y - 1, z), 4 => (x, y, z + 1), _ => (x, y, z - 1) };
                 if (Math.Abs(y) > 1) continue;
                 if (_cells.ContainsKey((y, z, x))) continue;
-                Set(x, y, z, _rng.Next(0, 4) == 0 ? "hardened" : "steel", _rng.Next(0, 3) == 0 ? "trim" : "hull");
+                Set(x, y, z, _rng.Between(0, 3) == 0 ? "hardened" : "steel", _rng.Between(0, 2) == 0 ? "trim" : "hull");
                 at.Add((x, y, z));
             }
         }

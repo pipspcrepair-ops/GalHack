@@ -12,8 +12,6 @@ using PBiome = PoiGenerator.Gen.Biome;
 using GBiome = Planets.Gen.Biome;
 using PInt3 = PoiGenerator.Gen.Int3;
 using TInt3 = TerrainDigging.Terrain.Int3;
-using PRng = PoiGenerator.Gen.Rng;
-using GHash = Planets.Gen.Hash;
 
 namespace PlanetSurface.Poi;
 
@@ -364,7 +362,7 @@ public static partial class PoiSiting
     {
         if (lib == null || profile == null) return null;
         PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, Given(lib, spec, map.Def.VariantName, build), depth);
+        return WorldRoll.Roll(lib, Hash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, Given(lib, spec, map.Def.VariantName, build), depth);
     }
 
     /// <summary>
@@ -374,7 +372,7 @@ public static partial class PoiSiting
     static Rarity Deeper(Rarity r, float depth, ulong seed)
     {
         if (depth <= 0f || r >= Rarity.Exotic) return r;
-        return new PRng(GHash.Of(seed, 0x44454550)).Chance(depth * 0.35f) ? r + 1 : r;
+        return new Rng(Hash.Of(seed, 0x44454550)).Chance(depth * 0.35f) ? r + 1 : r;
     }
 
     /// <param name="profile">the world's profile as its roll has it (<see cref="WorldProfile.With"/>)</param>
@@ -389,11 +387,11 @@ public static partial class PoiSiting
         PlanetSpec spec = map.Spec;
         // The whole planet as the planner sees it.
         int cellsX = Math.Max(8, (int)(map.WidthMeters / WorldCell)), cellsZ = Math.Max(4, (int)(map.HeightMeters / WorldCell));
-        PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, GHash.Of(spec.Seed, 0x504F49));
+        PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, Hash.Of(spec.Seed, 0x504F49));
         // Every world is laid out by the plan of its own roll, lived on or not.
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();
-        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y));
+        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, Hash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y));
         LastPlanMs = planClock.Elapsed.TotalMilliseconds;
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();
@@ -452,13 +450,13 @@ public static partial class PoiSiting
         bool InBand(PoiSite p) => Away(p) >= (want.From ?? 0) && Away(p) <= want.To;
         PoiState state = want.State ?? (family.Core == CoreRule.Owned || family.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned);
         // Its spawn from a salt of its own; the first of that and its next rolls with the temper asked.
-        ulong spawn = GHash.Of(map.Spec.Seed, 0xF0CE + n);
+        ulong spawn = Hash.Of(map.Spec.Seed, 0xF0CE + n);
         if (want.Mood is Mood mood)
         {
-            for (ulong k = 1; k < 64 && Dressing.MoodFor(spawn) != mood; k++) spawn = PoiGenerator.Gen.Hash.Combine(GHash.Of(map.Spec.Seed, 0xF0CE + n), k);
+            for (ulong k = 1; k < 64 && Dressing.MoodFor(spawn) != mood; k++) spawn = Hash.Of(Hash.Of(map.Spec.Seed, 0xF0CE + n), k);
             if (Dressing.MoodFor(spawn) != mood) { why = $"no spawn of temper {mood} in 64 rolls"; return null; }
         }
-        int variant = want.Variant ?? (profile != null && family.Variants.Count > 1 ? profile.Variant(family, state, new PRng(spawn)) : 0);
+        int variant = want.Variant ?? (profile != null && family.Variants.Count > 1 ? profile.Variant(family, state, new Rng(spawn)) : 0);
         if (family.Types.Count > 0)
         {
             // (A typed place is built by people and served by their roads: never on a world nobody lived on, which lays none.)
@@ -477,7 +475,7 @@ public static partial class PoiSiting
             return null;
         }
         TechLevel? age = profile == null || WorldProfile.Unbuilt(family) ? null : profile.LevelFor(family, state);
-        Layout layout = PoiFactory.SpawnLayout(lib, family, variant, family.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out why);
+        Layout layout = PoiFactory.SpawnLayout(lib, family, variant, family.Rarity, Hash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out why);
         if (layout == null) return null;
         // Rings 240 m apart from the band's near edge, twelve spots round each, out to its far edge or half the world; a spot taken
         // is one whose middle stands in the band (a seat moves a little to fit).
@@ -534,7 +532,7 @@ public static partial class PoiSiting
                         double dx = Mathx.WrapDelta(ox + x - by.X, width), dz = Mathx.WrapDelta(oz + z - by.Z, height);
                         return by.Strength((float)Math.Sqrt(dx * dx + dz * dz));
                     });
-                StateTransforms.Blast(inst, bx, bz, best, new PRng(PoiGenerator.Gen.Hash.Combine(inst.SpawnSeed, 0xB1A57UL)));
+                StateTransforms.Blast(inst, bx, bz, best, new Rng(Hash.Of(inst.SpawnSeed, 0xB1A57UL)));
             });
         }
     }
@@ -548,12 +546,12 @@ public static partial class PoiSiting
             Name = map.Spec.ToString(), Size = PlanetSize.Large, Width = width, Height = height, CellSize = cell,
             Biomes = new PBiome[width * height], Territory = new string[width * height], Deposit = new bool[width * height],
         };
-        var rng = new PRng(seed);
+        var rng = new Rng(seed);
         string[] factions = { "vharn", "meridian", "freeholders", "kessari" };
         var capitals = new List<(float x, float y, string f)>();
         foreach (string f in factions)
             for (int i = rng.Between(1, 2); i > 0; i--)
-                capitals.Add((rng.Float(0.1f, 0.9f) * width, rng.Float(0.1f, 0.9f) * height, f));
+                capitals.Add((rng.Range(0.1f, 0.9f) * width, rng.Range(0.1f, 0.9f) * height, f));
         float reach = side * 0.32f;
 
         for (int y = 0; y < height; y++)
@@ -702,7 +700,7 @@ public static partial class PoiSiting
         // building sinks into it toward the back. Every room stays open (carved up to the tilt's top).
         PInt3 outward = layout.EntranceFacing.Vec();
         bool ruin = state == PoiState.Ruined && family.Faction == GalHack.Claims.Faction.None && family.Site == null;
-        float tilt = ruin ? 0.08f + (PoiGenerator.Gen.Hash.Cell(new PInt3(origin.X, 0, origin.Z), 77) % 100) / 1000f : 0f;
+        float tilt = ruin ? 0.08f + (Hash.Of(77, origin.X, 0, origin.Z) % 100) / 1000f : 0f;
         double depthAlong = Math.Abs(outward.X) * (lx1 - lx0) + Math.Abs(outward.Z) * (lz1 - lz0);
         int buryTop = ruin ? (int)Math.Ceiling(tilt * depthAlong) + 1 : 0;
         // Rooms below the pad (and the floor layer, which sits in the ground) stay open.

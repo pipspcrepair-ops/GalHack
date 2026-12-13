@@ -20,8 +20,8 @@ public static class DepositGrower
 
     public static DepositBody Grow(DepositSeed seed, Func<double, double, double> surface, DepositRules rules)
     {
-        var dice = new Dice(Rng.Of(seed.Seed, 0xDE905, (long)Math.Round(seed.X * 8), (long)Math.Round(seed.Z * 8)));
-        DepositShape shape = seed.Shape ?? rules.PickShape(seed.Ore, dice.Next());
+        var dice = new Rng(Hash.Of(seed.Seed, 0xDE905, (long)Math.Round(seed.X * 8), (long)Math.Round(seed.Z * 8)));
+        DepositShape shape = seed.Shape ?? rules.PickShape(seed.Ore, dice.Float());
         ShapeRule rule = rules.Shape(shape);
         double amount = Math.Clamp(seed.Amount, 0.2, 3);
         var ground = new HeightGrid(surface, seed.X - Reach, seed.Z - Reach, seed.X + Reach, seed.Z + Reach, 2);
@@ -34,11 +34,11 @@ public static class DepositGrower
             X = seed.X,
             Z = seed.Z,
             TargetVolume = rule.Volume * amount,
-            BaseGrade = rules.PickBaseGrade(dice.Next()),
+            BaseGrade = rules.PickBaseGrade(dice.Float()),
         };
         body.Ground = ground;
         body.MaxDepth = rules.MaxDepth;
-        body.Lumps = new Lumps(Rng.Of(seed.Seed, 0x1A3B), 2.2);
+        body.Lumps = new Lumps(Hash.Of(seed.Seed, 0x1A3B), 2.2);
         body.SetYields(rules);
 
         double top = dice.Range(rule.TopDepthMin, rule.TopDepthMax);
@@ -59,9 +59,9 @@ public static class DepositGrower
     // ---- Shapes -----------------------------------------------------------------------------
 
     /// <summary>Three to five pockets, each joined to the last by a thin mineralised passage.</summary>
-    static void Pockets(DepositBody body, Dice dice, HeightGrid ground, double x, double z, double top)
+    static void Pockets(DepositBody body, Rng dice, HeightGrid ground, double x, double z, double top)
     {
-        int n = dice.Int(3, 5);
+        int n = dice.Between(3, 5);
         Blob previous = null, largest = null;
         for (int i = 0; i < n; i++)
         {
@@ -82,9 +82,9 @@ public static class DepositGrower
     }
 
     /// <summary>A winding tube that swells and pinches as it dips into the ground, sometimes splaying a branch.</summary>
-    static void Vein(DepositBody body, Dice dice, HeightGrid ground, double x, double z, double top, double maxDepth)
+    static void Vein(DepositBody body, Rng dice, HeightGrid ground, double x, double z, double top, double maxDepth)
     {
-        int n = dice.Int(6, 8);
+        int n = dice.Between(6, 8);
         double seg = dice.Range(2.0, 2.8);
         double azimuth = dice.Range(0, Math.Tau), dip = dice.Range(0.25, 0.6);
         double half = n * seg * 0.5;
@@ -94,8 +94,8 @@ public static class DepositGrower
         nodes[0] = (px, py, pz, r);
         for (int i = 1; i <= n; i++)
         {
-            azimuth += (dice.Next() - 0.5) * 0.9;
-            dip = Math.Clamp(dip + (dice.Next() - 0.5) * 0.5, -0.15, 0.9);
+            azimuth += (dice.Float() - 0.5) * 0.9;
+            dip = Math.Clamp(dip + (dice.Float() - 0.5) * 0.5, -0.15, 0.9);
             px += Math.Cos(azimuth) * seg * Math.Cos(dip);
             pz += Math.Sin(azimuth) * seg * Math.Cos(dip);
             py -= seg * Math.Sin(dip);
@@ -116,44 +116,44 @@ public static class DepositGrower
             });
 
         // A splay: a thinner branch leaving from somewhere along the middle.
-        if (dice.Next() < 0.6)
+        if (dice.Float() < 0.6)
         {
-            int k = dice.Int(2, n - 2);
+            int k = dice.Between(2, n - 2);
             var (bx, by, bz, br) = nodes[k];
-            double ba = azimuth + (dice.Next() < 0.5 ? -1 : 1) * dice.Range(0.6, 1.1);
-            for (int s = 0, m = dice.Int(2, 3); s < m; s++)
+            double ba = azimuth + (dice.Float() < 0.5 ? -1 : 1) * dice.Range(0.6, 1.1);
+            for (int s = 0, m = dice.Between(2, 3); s < m; s++)
             {
                 double nx = Math.Clamp(bx + Math.Cos(ba) * seg, x - Reach + 3, x + Reach - 3), nz = Math.Clamp(bz + Math.Sin(ba) * seg, z - Reach + 3, z + Reach - 3);
                 double ny = Math.Clamp(by - seg * dice.Range(-0.2, 0.5), ground.At(nx, nz) - (maxDepth - 2), ground.At(nx, nz) - 0.8);
                 double nr = Math.Max(0.5, br * 0.75);
                 body.Parts.Add(new Capsule { Ax = bx, Ay = by, Az = bz, Ra = br * 0.8, Bx = nx, By = ny, Bz = nz, Rb = nr });
                 (bx, by, bz, br) = (nx, ny, nz, nr);
-                ba += (dice.Next() - 0.5) * 0.6;
+                ba += (dice.Float() - 0.5) * 0.6;
             }
         }
 
-        foreach (var node in nodes.OrderByDescending(v => v.R).Take(dice.Int(1, 2)))
+        foreach (var node in nodes.OrderByDescending(v => v.R).Take(dice.Between(1, 2)))
             body.Hot.Add(new HotSpot(node.X, node.Y, node.Z, node.R * 2.6));
     }
 
     /// <summary>A layered bed lying a set depth under the ground, now and then split into a second sheet below.</summary>
-    static void Bed(DepositBody body, Dice dice, HeightGrid ground, double x, double z, double top)
+    static void Bed(DepositBody body, Rng dice, HeightGrid ground, double x, double z, double top)
     {
         double turn = dice.Range(0, Math.PI), half = dice.Range(0.45, 0.6);
-        var warp = new Lumps(Rng.Of(Rng.OfText(body.Ore), (long)(x * 4), (long)(z * 4)), 9);
+        var warp = new Lumps(Hash.Of(Hash.Of(body.Ore), (long)(x * 4), (long)(z * 4)), 9);
         var sheet = new Sheet
         {
             Cx = x, Cz = z, Rx = dice.Range(4.5, 6.5), Rz = dice.Range(3.0, 4.5), Turn = turn,
             Depth = top + half, Half = half, Warp = 0.8, WarpNoise = warp,
         };
         AddSheet(body, ground, sheet);
-        if (dice.Next() < 0.35)
+        if (dice.Float() < 0.35)
             AddSheet(body, ground, new Sheet
             {
                 Cx = x + dice.Range(-1.5, 1.5), Cz = z + dice.Range(-1.5, 1.5), Rx = sheet.Rx * dice.Range(0.55, 0.8), Rz = sheet.Rz * dice.Range(0.55, 0.8),
                 Turn = turn + dice.Range(-0.3, 0.3), Depth = sheet.Depth + dice.Range(2.2, 3.2), Half = half * 0.8, Warp = 0.6, WarpNoise = warp,
             });
-        for (int i = 0, n = dice.Int(1, 2); i < n; i++)
+        for (int i = 0, n = dice.Between(1, 2); i < n; i++)
         {
             double a = dice.Range(0, Math.Tau), d = dice.Range(0, 0.6);
             double hx = x + Math.Cos(a) * sheet.Rx * d, hz = z + Math.Sin(a) * sheet.Rz * d;
@@ -181,7 +181,7 @@ public static class DepositGrower
     /// rising from it towards the surface, ending in cracked rock a player can follow down.
     /// Returns where the stringer tops out.
     /// </summary>
-    static (double X, double Z, double Y) Deep(DepositBody body, Dice dice, HeightGrid ground, double x, double z, double top)
+    static (double X, double Z, double Y) Deep(DepositBody body, Rng dice, HeightGrid ground, double x, double z, double top)
     {
         double cx = x + dice.Range(-1, 1), cz = z + dice.Range(-1, 1);
         var core = new Blob
@@ -190,7 +190,7 @@ public static class DepositGrower
             Rx = dice.Range(1.7, 2.2), Rz = dice.Range(1.7, 2.2), Ry = dice.Range(1.2, 1.6), Turn = dice.Range(0, Math.PI),
         };
         body.Parts.Add(core);
-        for (int i = 0, n = dice.Int(2, 3); i < n; i++)
+        for (int i = 0, n = dice.Between(2, 3); i < n; i++)
         {
             double a = dice.Range(0, Math.Tau), d = dice.Range(2.6, 4.0);
             var sat = new Blob

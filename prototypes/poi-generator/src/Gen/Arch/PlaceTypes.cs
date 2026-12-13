@@ -9,7 +9,7 @@ namespace PoiGenerator.Gen;
 /// <summary>A size range of a place type's part, metres (or a count): each spawn rolls its own within it.</summary>
 public readonly record struct Span(float Lo, float Hi)
 {
-    public float Roll(Rng r) => Hi > Lo ? r.Float(Lo, Hi) : Lo;
+    public float Roll(Rng r) => Hi > Lo ? r.Range(Lo, Hi) : Lo;
     public bool Holds(float v, float slack = 0.5f) => v >= Lo - slack && v <= Hi + slack;
     public static Span Parse(string s)
     {

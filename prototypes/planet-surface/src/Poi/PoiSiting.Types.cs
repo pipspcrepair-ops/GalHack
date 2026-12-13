@@ -291,7 +291,7 @@ public static partial class PoiSiting
         // Its parts: each a place of its own at its box, laid out when first wanted, from its own seed.
         foreach (TypePiece piece in PlaceTypes.Pieces(sketch, best.Turn))
         {
-            ulong seed = PoiGenerator.Gen.Hash.Combine(spawn, PoiGenerator.Gen.Hash.Of(piece.Plan.Id), (ulong)(piece.OffsetX * 7919 + piece.OffsetZ));
+            ulong seed = Hash.Of(spawn, Hash.Of(piece.Plan.Id), (ulong)(piece.OffsetX * 7919 + piece.OffsetZ));
             // (A recessed pad's wall stands on its pit's floor; its pit is cut after the place's grading, which the main
             // building, first of the parts, holds.)
             int sink = (int)PlaceTypes.Sink(piece.Item);

@@ -195,7 +195,7 @@ public static class PoiFactory
     {
         why = null;
         for (ulong k = 0; k < 3; k++)
-            try { return BuildLayout(lib, family, variant, rarity, Hash.Combine(spawn, 0x6A11UL, k), hints); }
+            try { return BuildLayout(lib, family, variant, rarity, Hash.Of(spawn, 0x6A11UL, k), hints); }
             catch (System.Exception e) { why ??= e.Message; System.Threading.Interlocked.Increment(ref Skipped); }
         Layout? authored = TryLayout(lib, family, variant, rarity, null, hints, out string? whyAuthored);
         if (authored == null) why ??= whyAuthored;
@@ -234,7 +234,7 @@ public static class PoiFactory
         for (int attempt = 1; attempt <= 3 && !Reaches(inst); attempt++)
         {
             System.Threading.Interlocked.Increment(ref Respawns);
-            inst = SpawnOnce(lib, layout, state, Hash.Combine(spawnSeed, (ulong)attempt, 0x5EEDUL), world, occupancy);
+            inst = SpawnOnce(lib, layout, state, Hash.Of(spawnSeed, (ulong)attempt, 0x5EEDUL), world, occupancy);
         }
         return inst;
     }
@@ -283,7 +283,7 @@ public static class PoiFactory
         {
             var keep = vaultCaches[0];
             var room = inst.Layout.Modules[keep.Module];
-            foreach (Int3 cell in room.Cells.Where(c => c.Y == room.Min.Y && inst.Blocks.Get(c).IsAir && reach.Contains(c)).OrderBy(c => Hash.Cell(c, 433)))
+            foreach (Int3 cell in room.Cells.Where(c => c.Y == room.Min.Y && inst.Blocks.Get(c).IsAir && reach.Contains(c)).OrderBy(c => Hash.Of(433, c.X, c.Y, c.Z)))
             {
                 var block = inst.Blocks.Get(keep.Cell);
                 inst.Blocks.Set(keep.Cell, Block.Air);
@@ -306,7 +306,7 @@ public static class PoiFactory
         var nav = inst.Nav();
         var rooms = inst.Layout.Modules.Where(m => m.Kind is ModuleKind.Room or ModuleKind.Hall).OrderByDescending(m => m.Cells.Count()).Take(6);
         foreach (var m in rooms)
-            foreach (Int3 c in m.Cells.Where(c => c.Y == m.Min.Y && g.Get(c).IsAir && nav.Standable(c)).OrderBy(c => Hash.Cell(c, 401)).Take(8))
+            foreach (Int3 c in m.Cells.Where(c => c.Y == m.Min.Y && g.Get(c).IsAir && nav.Standable(c)).OrderBy(c => Hash.Of(401, c.X, c.Y, c.Z)).Take(8))
             {
                 g.Set(c, core);
                 inst.CoreCell = c;
@@ -335,7 +335,7 @@ public static class PoiFactory
         };
         inst.Age = PoiInstance.AgeFor(layout.Family, state, layout.Extras.InSpace);
         inst.Ruin = world?.Ruin ?? RuinAge.Fallback;
-        var rng = new Rng(Hash.Combine(layout.Seed ^ (ulong)layout.Rarity, spawnSeed, (ulong)state + 11));
+        var rng = new Rng(Hash.Of(layout.Seed ^ (ulong)layout.Rarity, spawnSeed, (ulong)state + 11));
 
         using (Prof.Time("fixtures")) Fixtures.Place(inst, rng.Fork("fixtures"));
         ClearPath(inst);
@@ -370,7 +370,7 @@ public static class PoiFactory
         Structure.DropUntethered(inst.Blocks);
         inst.Growth.RemoveAll(s => !Growth.Rootable(inst, s.Cell));
         foreach (CropSpot c in layout.Extras.Crops)
-            if (inst.Blocks.Get(c.Cell).IsAir && (state == PoiState.Active || Hash.Cell(c.Cell, 0xC409) % 3 == 0)) inst.Crops.Add(c);
+            if (inst.Blocks.Get(c.Cell).IsAir && (state == PoiState.Active || Hash.Of(0xC409, c.Cell.X, c.Cell.Y, c.Cell.Z) % 3 == 0)) inst.Crops.Add(c);
         // Who's in it comes last, on the place as the years left it: the layout is whoever's.
         if (occupancy != null) OccupancyLayer.Apply(lib, inst, occupancy, rng.Fork("occupancy"));
         // Loose things come to rest, and nothing is left in the rock; then every directional piece faces as its spot says, whoever set it down.

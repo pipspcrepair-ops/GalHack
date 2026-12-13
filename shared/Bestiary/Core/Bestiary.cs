@@ -102,9 +102,9 @@ public sealed partial class WorldLife
             }
         }
         Layered();
-        if (rng.Chance(t.MachineWorld) && Robots.Allowed(World)) species.Add(Robots.Roll(World, rng.Int(0, 2)));
+        if (rng.Chance(t.MachineWorld) && Robots.Allowed(World)) species.Add(Robots.Roll(World, rng.Between(0, 2)));
         // Now and then a world has something that breaks blocks.
-        if (rng.Chance(t.BreakerWorld) && Breaker((BreakerKind)rng.Int(1, 4), rng) is { } breaker) species.Add(breaker);
+        if (rng.Chance(t.BreakerWorld) && Breaker((BreakerKind)rng.Between(1, 4), rng) is { } breaker) species.Add(breaker);
         // Where the world has twisted its people far enough, some have gone wild.
         if (World.Mutagen >= 0.3f) species.Add(Feral(rng));
         // Off a Hollow world the fungus is scarce: now and then one local kind has a few taken by it.
@@ -144,7 +144,7 @@ public sealed partial class WorldLife
         }
         if (rng.Chance(World.Predators))
         {
-            ulong seed = Rng.Mix(Seed, 0x7EED);
+            ulong seed = Hash.Of(Seed, 0x7EED);
             Species s = _generator.RollOne(seed, "stalker", Behaviour.Predator, Alienness);
             s.Index = 520;
             s.Id = $"{Seed:x}-twisted";
@@ -177,12 +177,12 @@ public sealed partial class WorldLife
         if (!rng.Chance(c.ScarceChance)) return;
         List<Species> hosts = Fauna.Species.FindAll(s => !s.Mechanical && s.Figure == null && !s.Corrupted && s.Breaker == BreakerKind.None && s.Domestic == DomesticKind.None);
         if (hosts.Count == 0) return;
-        Species host = hosts[rng.Int(0, hosts.Count - 1)];
+        Species host = hosts[rng.Between(0, hosts.Count - 1)];
         Species hollow = host.Copy();
         hollow.Mate = null;
         hollow.Young = null;
         hollow.Index = 300 + host.Index;
-        _generator.CorruptSpecies(hollow, Rng.Mix(host.Seed, 0x4011));
+        _generator.CorruptSpecies(hollow, Hash.Of(host.Seed, 0x4011));
         hollow.Scarcity = host.Scarcity * c.ScarceShare;
         Fauna.Species.Add(hollow);
     }
@@ -205,7 +205,7 @@ public sealed partial class WorldLife
         string form = kind switch { BreakerKind.Siege => "colossus", BreakerKind.Burrower => "burrower", BreakerKind.Ram => "strider", _ => "stalker" };
         FormDef def = Data.Fauna.Forms.Find(f => f.Id == form);
         if (def == null || !Fit.Allows(Data.Fit, World, def)) form = "stalker";
-        ulong seed = Rng.Mix(Seed, 0xB4EA + (ulong)kind);
+        ulong seed = Hash.Of(Seed, 0xB4EA + (ulong)kind);
         Species s = _generator.RollOne(seed, form, Behaviour.Predator, Alienness);
         s.Breaker = kind;
         s.Index = 400 + (int)kind;
@@ -225,8 +225,8 @@ public sealed partial class WorldLife
     /// <summary>People gone wild: the same people, feral, with the same world in them. Both sexes run together.</summary>
     Species Feral(Rng rng)
     {
-        Species a = Wild(rng, Rng.Mix(Seed, 0xFE4A), PersonRole.Worker, World.Mutagen * rng.Range(0.5f, 1f));
-        Species b = Wild(rng, Rng.Mix(Seed, 0xFE4B), PersonRole.Scavenger, World.Mutagen * rng.Range(0.5f, 1f));
+        Species a = Wild(rng, Hash.Of(Seed, 0xFE4A), PersonRole.Worker, World.Mutagen * rng.Range(0.5f, 1f));
+        Species b = Wild(rng, Hash.Of(Seed, 0xFE4B), PersonRole.Scavenger, World.Mutagen * rng.Range(0.5f, 1f));
         a.Mate = b;
         b.Mate = a;
         return a;
@@ -246,8 +246,8 @@ public sealed partial class WorldLife
         var hosts = new List<Species>();
         for (int i = 0; i < Math.Max(1, r.Hosts); i++)
         {
-            ulong seed = Rng.Mix(Seed, 0x4057 + (ulong)i * 7919);
-            Species h = People.Person(seed, HuskJobs[rng.Int(0, HuskJobs.Length - 1)], Occupancy.Friendly, rng.Range(r.Mutation), husk: true);
+            ulong seed = Hash.Of(Seed, 0x4057 + (ulong)i * 7919);
+            Species h = People.Person(seed, HuskJobs[rng.Between(0, HuskJobs.Length - 1)], Occupancy.Friendly, rng.Range(r.Mutation), husk: true);
             hosts.Add(h);
         }
         Species lead = hosts[0];

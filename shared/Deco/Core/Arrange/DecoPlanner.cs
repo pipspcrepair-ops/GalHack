@@ -34,7 +34,7 @@ public sealed class DecoPlanner
     readonly List<DecoLayout.Body> _bodies = new();
     /// <summary>The one wall a narrow room is lined along (null: a room wide enough to furnish all round).</summary>
     DecoWall? _lining;
-    DecoRng _rng;
+    Rng _rng;
     List<DecoRect> _reserved;
     /// <summary>Of <see cref="_reserved"/>, those whose boxes reach into each metre square of the floor (a hall's floor can't take a thousand and more patches).</summary>
     List<int>[] _reservedAt;
@@ -97,7 +97,7 @@ public sealed class DecoPlanner
         _room = room;
         _plan = new DecoPlan { Room = room };
         _raster = new DecoRaster(room.Width, room.Depth, Cell);
-        _rng = new DecoRng(DecoHash.Combine(room.Seed, DecoHash.Fnv(room.Set ?? "")));
+        _rng = new Rng(Hash.Of(room.Seed, Hash.Of(room.Set ?? "")));
         string named = room.Recipe ?? room.RoomId;
         DecoSetPlan mix = (named != null && _arr.Recipes.TryGetValue(named, out var recipe)) ? recipe : _arr.Sets.TryGetValue(room.Set, out var sp) ? sp : new DecoSetPlan { Set = room.Set };
         Reserve();
@@ -150,7 +150,7 @@ public sealed class DecoPlanner
     // ---- piece choice ----------------------------------------------------------------------------
 
     bool Allowed(DecoPiece p) =>
-        !p.Outdoor && (_room.Tech == null || p.Tech <= _room.Tech) &&
+        !p.Outdoor && (_room.Tech == null || p.Tech <= _room.Tech) && !_forge.Gone(p.Id, DecoState.Intact, DecoFall.None, false, _room.AgeOrDefault, _room.Exposed) &&
         (p.Mount == DecoMount.Ceiling || p.Height <= _room.Height - 0.3f || p.Mount == DecoMount.Wall && p.MountY + p.Height <= _room.Height - 0.1f);
 
     /// <summary>A piece of the room's set (or one it borrows) with one of the roles; the same one each time in a room, so rows match.</summary>
@@ -830,9 +830,9 @@ public sealed class DecoPlanner
             for (float s = 0.35f; s < len - 0.3f; s += 0.5f)
             {
                 if (!_rng.Chance(share)) continue;
-                string role = roles[_rng.Int(roles.Length)];
+                string role = roles[_rng.Below(roles.Length)];
                 if (role == "support") continue; // set across the way by Supports, never against a wall
-                DecoPiece p = Pick(new[] { role }, "fill:" + role + ":" + _rng.Int(2));
+                DecoPiece p = Pick(new[] { role }, "fill:" + role + ":" + _rng.Below(2));
                 if (p == null || p.Mount == DecoMount.Ceiling || p.Mount == DecoMount.Top) continue;
                 var mem = new List<Member> { new() { Piece = p, Role = role } };
                 var (x, z) = WallOrigin(w, s + p.Width / 2, p.Depth / 2 + 0.02f);

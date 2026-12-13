@@ -407,7 +407,7 @@ public partial class InfraLayer : Node3D
                 // A little overlap so stretches meet without a gap.
                 b.Box(mid, dir * (len * 0.5f + 0.05f), up * (thick * 0.5f), side * half, deck, surface, collide: true);
                 // Parapets or rails along both edges, broken here and there on a neglected bridge.
-                ulong h = Planets.Gen.Hash.Of((ulong)r.Id * 7919UL + (ulong)K, 0xB41D);
+                ulong h = Hash.Of((ulong)r.Id * 7919UL + (ulong)K, 0xB41D);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     if (!r.Kept && (h >> (s > 0 ? 3 : 9) & 7) == 0) continue;
@@ -807,7 +807,7 @@ public partial class InfraLayer : Node3D
             bool concrete = r.Tech != TechLevel.Low;
             for (int i = 0; i < 6; i++)
             {
-                ulong h = Planets.Gen.Hash.Of((ulong)r.Id * 104729UL + (ulong)(K * 6 + i), 0x51EE);
+                ulong h = Hash.Of((ulong)r.Id * 104729UL + (ulong)(K * 6 + i), 0x51EE);
                 if (r.Wear > 0.6f && h % 9 == 0) continue;
                 NV p = a + dir * (len * (i + 0.5f) / 6f) + NV.UnitY * 0.12f;
                 b.Box(p, dir * 0.13f, NV.UnitY * 0.09f, side * 1.3f, concrete ? SleeperConcrete : Sleeper, DecoSurface.Matte, collide: false);

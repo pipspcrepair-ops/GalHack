@@ -26,7 +26,7 @@ public sealed class Dialect
     public static Dialect For(ulong worldSeed)
     {
         var rng = Rng.For(worldSeed, "dialect");
-        int n = rng.Int(4, 6);
+        int n = rng.Between(4, 6);
         var vowels = new (float, float)[n];
         var pool = new System.Collections.Generic.List<(float, float)>(All);
         rng.Shuffle(pool);
@@ -109,7 +109,7 @@ public sealed partial class Voice
             VoiceMood.Cry => (2, 4, 0.5f, 1.45f, 1.1f),
             _ => (4, 8, 1f, 0.92f, 0.85f),
         };
-        int syllables = rng.Int(lo, hi);
+        int syllables = rng.Between(lo, hi);
         float rate = Dialect.Rate * Pace * speed;
         int total = (int)((syllables + 0.5f) / rate * Rate) + Rate / 8;
         var out_ = new short[total];
@@ -117,11 +117,11 @@ public sealed partial class Voice
         float phase = 0f, noiseLow = 0f, peak = 0.001f;
         var buffer = new float[total];
         int at = Rate / 40;
-        (float F1, float F2) from = Dialect.Vowels[rng.Int(0, Dialect.Vowels.Length - 1)];
+        (float F1, float F2) from = Dialect.Vowels[rng.Between(0, Dialect.Vowels.Length - 1)];
         float f0 = Pitch * lift;
         for (int s = 0; s < syllables; s++)
         {
-            (float F1, float F2) to = Dialect.Vowels[rng.Int(0, Dialect.Vowels.Length - 1)];
+            (float F1, float F2) to = Dialect.Vowels[rng.Between(0, Dialect.Vowels.Length - 1)];
             int length = (int)(Rate / rate * rng.Range(0.8f, 1.2f));
             // Consonant: a short stop, a hiss, or a run straight into the vowel.
             float kind = rng.Float();

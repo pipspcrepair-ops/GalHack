@@ -21,7 +21,7 @@ public partial class GenTest
     static PlanetSpec RandomSpec(ulong seed, int widthKm)
     {
         var rng = new Rng(Hash.Of(seed, 0x535045));
-        int a = rng.Next(5), v = rng.Next(PlanetSpec.VariantCount);
+        int a = rng.Below(5), v = rng.Below(PlanetSpec.VariantCount);
         return PlanetSpec.Roll(seed, (Archetype)a, v, widthKm);
     }
 
@@ -63,7 +63,7 @@ public partial class GenTest
         var rng = new Rng(99);
         for (int k = 0; k < 400; k++)
         {
-            double x = rng.NextFloat() * a.Width, y = rng.NextFloat() * a.Height;
+            double x = rng.Float() * a.Width, y = rng.Float() * a.Height;
             LandformBlend p = a.Landforms.At(x, y), q = b.Landforms.At(x, y);
             if (p.Count != q.Count || p.Dominant != q.Dominant || p.W0 != q.W0) mismatched++;
         }
@@ -264,7 +264,7 @@ public partial class GenTest
         int water = 0, tried = 0;
         for (int t = 0; t < 400000 && spots.Count < points; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             if (map.LandformsAt(x, y).Weight(l) < 0.85f) continue;
             if (!coastal && layer.CoastDistance(x, y) < 250f) continue;
             tried++;
@@ -442,7 +442,7 @@ public partial class GenTest
         int profiles = 0;
         for (int t = 0; t < 40000 && profiles < 16; t++)
         {
-            double x0 = rng.NextFloat() * map.WidthMeters, y0 = rng.NextFloat() * map.HeightMeters;
+            double x0 = rng.Float() * map.WidthMeters, y0 = rng.Float() * map.HeightMeters;
             const int N = 300;
             const double Step = 4;
             bool ok = true;
@@ -543,7 +543,7 @@ public partial class GenTest
         int gentle = 0, n = 0;
         for (int t = 0; t < points * 20 && n < points; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             if (map.Sample(map.Elevation, x, y) < 0.3f) continue;
             if (sampler.HeightAt(x, y, 1) < 0.3f) continue;
             n++;
@@ -588,7 +588,7 @@ public partial class GenTest
         var counted = new int[LandformInfo.Count];
         for (int t = 0; t < 6000; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             if (sampler.HeightAt(x, y, 1) < 0.3f) continue;
             int l = (int)map.LandformsAt(x, y).Dominant;
             counted[l]++;
@@ -603,7 +603,7 @@ public partial class GenTest
         int shown = 0;
         for (int t = 0; t < 200000 && shown < 4; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             Landform dom = map.LandformsAt(x, y).Dominant;
             if (dom != Landform.Hills || map.LandformsAt(x, y).W0 < 0.95f || map.Landforms.CoastDistance(x, y) < 300) continue;
             float lo = float.MaxValue, hi = float.MinValue;

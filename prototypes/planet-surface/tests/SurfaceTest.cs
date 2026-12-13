@@ -215,14 +215,14 @@ public partial class SurfaceTest : Node
         PlanetWorld w = _main.World;
         ChunkStore store = w.Terrain.Store;
         Vector3 p = _main.Player.GlobalPosition;
-        var rng = new Planets.Gen.Rng(99);
+        var rng = new Rng(99);
         int compared = 0, skipped = 0;
         double worstField = 0, sumField = 0, worstMesh = 0, sumMesh = 0;
         int meshCompared = 0;
         var space = _main.GetWorld3D().DirectSpaceState;
         for (int k = 0; k < 300; k++)
         {
-            float x = p.X + (rng.NextFloat() - 0.5f) * 140f, z = p.Z + (rng.NextFloat() - 0.5f) * 140f;
+            float x = p.X + (rng.Float() - 0.5f) * 140f, z = p.Z + (rng.Float() - 0.5f) * 140f;
             int cx = (int)MathF.Floor(x), cz = (int)MathF.Floor(z);
             double wx = Mathx.WrapX(cx + 0.5, w.Width), wz = Mathx.Wrap(cz + 0.5, w.Height);
             // Compare natural ground only: pads, cave mouths and river channels are meant to differ.

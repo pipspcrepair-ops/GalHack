@@ -129,7 +129,7 @@ public static class Seizing
     static void Turn(WildSim w, Creature c, ITarget t)
     {
         Creature made = null;
-        ulong seed = Rng.Mix(c.Species.Seed, (ulong)(w.Frame * 31 + c.Id));
+        ulong seed = Hash.Of(c.Species.Seed, (ulong)(w.Frame * 31 + c.Id));
         if (t is CreatureTarget ct)
         {
             Creature v = ct.Creature;

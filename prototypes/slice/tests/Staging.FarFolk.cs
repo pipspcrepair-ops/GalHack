@@ -5,7 +5,6 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
 using Wildlife;
-using Rng = Wildlife.Rng;
 using WeatherKind = Weather.Model.WeatherKind;
 
 namespace Slice.Tests;
@@ -106,7 +105,7 @@ public sealed partial class Staging
         Vector3 side = new Vector3(-away.Z, 0f, away.X);
         for (int i = 0; i < count; i++)
         {
-            Species s = life.People.Person(Rng.Mix(salt, (ulong)i), roles[i % roles.Length]);
+            Species s = life.People.Person(Hash.Of(salt, (ulong)i), roles[i % roles.Length]);
             var f = new Walker { Rig = new HumanRig(s), Yaw = (float)rng.NextDouble() * MathF.Tau };
             Figure fig = s.Figure;
             f.Speed = fig.Stage == LifeStage.Child ? 2.6f : fig.Stage == LifeStage.Elder || fig.Role == PersonRole.Drunk ? 0.9f : i % 7 == 0 ? 3.0f : 1.1f + (float)rng.NextDouble() * 0.5f;

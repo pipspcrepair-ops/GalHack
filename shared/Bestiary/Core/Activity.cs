@@ -74,7 +74,7 @@ public static class ActivityCycle
     }
 
     /// <summary>A creature's own shift of its hours: a stable share of the stagger from its id.</summary>
-    public static float Offset(ActivityRules rules, int id) => rules.Stagger * (((id * 2654435761u) >> 8) % 1000 / 999f * 2f - 1f);
+    public static float Offset(ActivityRules rules, int id) => rules.Stagger * (Hash.Unit((ulong)id) * 2f - 1f);
 
     public static string Label(Activity a) => a switch
     {

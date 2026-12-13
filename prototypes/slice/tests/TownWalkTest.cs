@@ -105,7 +105,7 @@ public partial class TownWalkTest : Node
                 catch (Exception) { continue; }
                 var memory = new PlaceMemory(new PoiSite { Instance = inst, Family = inst.Family, Name = inst.Family.Id });
                 memory.Rooms = decor.Plan(memory);
-                Town town = Town.For(memory, new Slice.Player.FactionRecord());
+                Town town = Town.For(memory, new Slice.Player.FactionRecord(), Slice.Game.Seeds.Seed(default, memory.Inst.SpawnSeed, Slice.Game.Roll.Town));
                 if (town == null) continue;
                 places++;
                 beds += town.Spots.Count(s => s.Tag == "bed");
@@ -124,12 +124,12 @@ public partial class TownWalkTest : Node
                 var rooms = new HashSet<int>(inst.Layout.Modules.Where(m => m.Kind == ModuleKind.Room).Select(m => m.Index));
                 var last = new Dictionary<Town.Person, (int Module, float Since, Vector3 At, float Still, bool InRoom, bool WasIn)>();
                 var used = new HashSet<Town.Person>();
-                var roles = Wildlife.Rng.For(inst.SpawnSeed, "walk-test");
+                var roles = Rng.For(inst.SpawnSeed, "walk-test");
                 town.Rehearse(300f, 0.1f, t => t >= 110f && t < 220f,
                     (p, i) =>
                     {
                         PersonRole job = PeopleGenerator.RoleFor(p.Role, f.Tags.Contains("farm"), roles);
-                        return (life.People.Person(Wildlife.Rng.Mix(inst.SpawnSeed, (ulong)i + 1), job, Occupancy.Friendly), job);
+                        return (life.People.Person(Hash.Of(inst.SpawnSeed, (ulong)i + 1), job, Occupancy.Friendly), job);
                     },
                     (p, t) =>
                     {

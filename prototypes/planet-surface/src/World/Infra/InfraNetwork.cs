@@ -175,7 +175,7 @@ public sealed class InfraNetwork
     double _w, _h;
     ulong _seed;
     Router _router;
-    PoiGenerator.Gen.Rng _rng;
+    Rng _rng;
 
     // ---- per kind ---------------------------------------------------------------------------
 
@@ -257,7 +257,7 @@ public sealed class InfraNetwork
         net.Places.AddRange(pois.Where(Served));
         net.RegionPlan = pois.FirstOrDefault(p => p.Plan != null)?.Plan;
         var router = new Router(map, bare, pois);
-        var rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(seed, 0x1AF7AUL));
+        var rng = new Rng(Hash.Of(seed, 0x1AF7AUL));
         net._router = router;
         net._rng = rng;
 
@@ -427,7 +427,7 @@ public sealed class InfraNetwork
     /// </summary>
     public void Record(StreetGrid grid)
     {
-        grid.Under = UnderTown.Reserve(grid, Profile, Profile?.Ruin ?? PoiGenerator.Gen.RuinAge.Default, PoiGenerator.Gen.Hash.Combine(_seed, 0x5E3E0000UL + (ulong)Grids.Count));
+        grid.Under = UnderTown.Reserve(grid, Profile, Profile?.Ruin ?? PoiGenerator.Gen.RuinAge.Default, Hash.Of(_seed, 0x5E3E0000UL + (ulong)Grids.Count));
         Grids.Add(grid);
     }
 
@@ -510,7 +510,7 @@ public sealed class InfraNetwork
     }
 
     /// <summary>Routes one link: from a gate of one place to a gate of the other, merging into roads already laid.</summary>
-    bool Link(Router router, PoiSite a, PoiSite b, RouteKind kind, PoiGenerator.Gen.Rng rng)
+    bool Link(Router router, PoiSite a, PoiSite b, RouteKind kind, Rng rng)
     {
         var ga = WayOut(a, b.Center);
         var gb = WayOut(b, a.Center);
@@ -638,7 +638,7 @@ public sealed class InfraNetwork
     /// already runs gate to gate between them; and a place no road reached gets a lane out to the nearest road.
     /// Each lane is laid like any other link (round bends, merging where it meets a road), at a lane's width.
     /// </summary>
-    void JoinNeighbours(Router router, PoiGenerator.Gen.Rng rng)
+    void JoinNeighbours(Router router, Rng rng)
     {
         if (NoLanes) return;
         RouteKind lane = Profile.Before == TechLevel.Low ? RouteKind.Track : RouteKind.Road;
@@ -696,7 +696,7 @@ public sealed class InfraNetwork
     /// roads off the highway, tracks off the roads, at junctions, instead of a star of lanes back to a
     /// town's gate. A place no road reaches goes the whole way to whatever it served.
     /// </summary>
-    void Branches(Router router, List<(int A, int B, double D, RouteKind Kind)> wanted, PoiGenerator.Gen.Rng rng)
+    void Branches(Router router, List<(int A, int B, double D, RouteKind Kind)> wanted, Rng rng)
     {
         bool Joined(PoiSite p) => Routes.Any(r => r.From == p || r.To == p);
         var waiting = wanted.OrderBy(l => l.Kind).ToList();
@@ -744,7 +744,7 @@ public sealed class InfraNetwork
     }
 
     /// <summary>A way out of a place's gate to the nearest road it may join, ending in a junction on it (or on the first such road it meets). False if there's none, or no way there.</summary>
-    bool Branch(Router router, PoiSite p, RouteKind kind, PoiGenerator.Gen.Rng rng)
+    bool Branch(Router router, PoiSite p, RouteKind kind, Rng rng)
     {
         NearestRoad(p.Center, kind, out InfraRoute near, out int at);
         if (near == null) return false;
@@ -797,7 +797,7 @@ public sealed class InfraNetwork
     /// keeps its gentle grade whatever the land does, through cuttings and over embankments, and where
     /// that won't do on bridges and through tunnels. A line the land won't take was never built.
     /// </summary>
-    bool LinkRail(Router router, PoiSite a, PoiSite b, PoiGenerator.Gen.Rng rng)
+    bool LinkRail(Router router, PoiSite a, PoiSite b, Rng rng)
     {
         var ga = GateToward(a, b.Center);
         var gb = GateToward(b, a.Center);
@@ -1572,7 +1572,7 @@ public sealed class InfraNetwork
     }
 
     /// <summary>Gives a path its deck (smoothed ground held to the kind's grade, meeting the pins), its spans and its look.</summary>
-    InfraRoute Build(Router router, List<(double X, double Z)> path, List<(int Index, float Y)> pins, RouteKind kind, PoiSite a, PoiSite b, int gateA, int gateB, PoiGenerator.Gen.Rng rng)
+    InfraRoute Build(Router router, List<(double X, double Z)> path, List<(int Index, float Y)> pins, RouteKind kind, PoiSite a, PoiSite b, int gateA, int gateB, Rng rng)
     {
         if (kind != RouteKind.Rail) Unkink(path);
         int n = path.Count;

@@ -178,7 +178,8 @@ public sealed partial class WeatherSim
     double _calmTime = -1;
     readonly List<WeatherEvent> _events = new();
     readonly List<(HazardKind kind, Vector3 center)> _queued = new();
-    readonly Rng _timelineRng, _hazardRng;
+    readonly Rng _hazardRng;
+    Rng _timelineRng;
     readonly uint _gustSeed;
     float _groundCheck;
 
@@ -239,7 +240,7 @@ public sealed partial class WeatherSim
         World = world ?? WorldWeather.Neutral;
         _timelineRng = new Rng(TimelineKey(0));
         _hazardRng = new Rng(seed ^ 0xA5A5_5A5A_C3C3_3C3CUL);
-        _gustSeed = (uint)(seed * 2654435761UL);
+        _gustSeed = (uint)Hash.Of(seed, 0x6057);
 
         WeatherKind kind = start ?? PickNext(null);
         float heading = _timelineRng.Range(0f, MathF.Tau);
@@ -386,7 +387,7 @@ public sealed partial class WeatherSim
     {
         while (_segments[^1].End < until)
         {
-            _timelineRng.Reset(TimelineKey(_segments.Count));
+            _timelineRng = new Rng(TimelineKey(_segments.Count));
             Segment last = _segments[^1];
             WeatherKind kind = PickNext(last.Kind);
             WeatherState state = Data.State(kind);
@@ -408,7 +409,7 @@ public sealed partial class WeatherSim
     static double WarningAtFor(WeatherState state, double start) => state.Severe ? start - state.WarningLead : double.MaxValue;
 
     /// <summary>Each segment's rolls are its own, by its place in the timeline: the weather after a forced one is the same however far ahead it had been rolled.</summary>
-    ulong TimelineKey(int index) => Rng.Key(Seed, 0x71E1, index);
+    ulong TimelineKey(int index) => Hash.Of(Seed, 0x71E1, index);
 
     /// <summary>A segment onto the end of the timeline, its front planned.</summary>
     void Add(Segment s)
@@ -423,7 +424,7 @@ public sealed partial class WeatherSim
         float total = 0f;
         foreach (var (kind, weight) in Archetype.Weights)
             if (kind != previous) total += Weight(kind, weight);
-        float pick = _timelineRng.NextFloat() * total;
+        float pick = _timelineRng.Float() * total;
         WeatherKind chosen = previous ?? WeatherKind.Clear;
         foreach (var (kind, weight) in Archetype.Weights)
         {
@@ -481,7 +482,7 @@ public sealed partial class WeatherSim
         else current.Duration = Time - current.Start;
 
         WeatherState state = Data.State(kind);
-        _timelineRng.Reset(TimelineKey(_segments.Count));
+        _timelineRng = new Rng(TimelineKey(_segments.Count));
         float heading = MathF.Atan2(now[Param.WindZ], now[Param.WindX]) + _timelineRng.Range(-0.5f, 0.5f);
         var to = Conditions.FromState(state, Archetype.BaseTemperature, heading);
         float transition = snap ? 0f : MathF.Max(Data.Transitions.MinSeconds, Conditions.RequiredSeconds(now, to, Data.MaxRates));
@@ -831,7 +832,7 @@ public sealed partial class WeatherSim
     static Vector3 RandomOffset(Rng rng, float radius)
     {
         float angle = rng.Range(0f, MathF.Tau);
-        float distance = MathF.Sqrt(rng.NextFloat()) * radius;
+        float distance = MathF.Sqrt(rng.Float()) * radius;
         return new Vector3(MathF.Cos(angle) * distance, 0f, MathF.Sin(angle) * distance);
     }
 
@@ -940,7 +941,7 @@ public sealed partial class WeatherSim
             StormCell cell = null;
             int strong = 0;
             foreach (StormCell c in ReadCells())
-                if (c.Strength >= rules.MinCell && DustStorm.Apart(c.Position, observer, WorldSize).Length() < Data.Cells.Range * 0.8f && rng.NextFloat() * ++strong < 1f) cell = c;
+                if (c.Strength >= rules.MinCell && DustStorm.Apart(c.Position, observer, WorldSize).Length() < Data.Cells.Range * 0.8f && rng.Float() * ++strong < 1f) cell = c;
             if (cell == null) return;
             Vector3 at = NearCopy(cell.Position, observer) + RandomOffset(rng, cell.Radius * 0.55f);
             if (Flat(at - observer).Length() < rules.MinDistance) continue;
@@ -949,7 +950,7 @@ public sealed partial class WeatherSim
                 if (SpoutGroups() < 2) SpawnSpouts(at, storm: true);
                 return;
             }
-            if (rng.NextFloat() >= Regions.TornadoGround(Data.Regions, Land, at)) continue;
+            if (rng.Float() >= Regions.TornadoGround(Data.Regions, Land, at)) continue;
             // Natural tornadoes do not chase the player: a random heading, no homing, a slow wander.
             Tornado born = SpawnTornado(at, observer, Roll(Current.WindSpeed));
             born.Homing = false;
@@ -972,7 +973,7 @@ public sealed partial class WeatherSim
         float life = (b.LifeSlow + (b.LifeFast - b.LifeSlow) * fast) * (1f + _hazardRng.Range(-b.LifeJitter, b.LifeJitter));
         float total = 0f;
         foreach (TornadoShapeRules s in b.Shapes) total += ShapeOdds(s, fast);
-        float pick = _hazardRng.NextFloat() * total;
+        float pick = _hazardRng.Float() * total;
         TornadoShapeRules shape = b.Shapes[^1];
         foreach (TornadoShapeRules s in b.Shapes)
         {
@@ -1000,7 +1001,7 @@ public sealed partial class WeatherSim
     {
         t.Shape = shape.Shape;
         t.Look = _hazardRng.Range(shape.LookMin, shape.LookMax);
-        t.Smooth = _hazardRng.NextFloat() < shape.Smooth;
+        t.Smooth = _hazardRng.Float() < shape.Smooth;
     }
 
     /// <summary>
@@ -1024,7 +1025,7 @@ public sealed partial class WeatherSim
         if (t.Kind != TornadoKind.Tornado) return;
         if (OpenWater != null && OpenWater(t.Position.X, t.Position.Z))
         {
-            if (t.Strength > 0.7f && _hazardRng.NextFloat() < 0.5f)
+            if (t.Strength > 0.7f && _hazardRng.Float() < 0.5f)
             {
                 t.Kind = TornadoKind.Waterspout;
                 t.Ashore = false;
@@ -1037,7 +1038,7 @@ public sealed partial class WeatherSim
         Ground g = GroundAt(t.Position);
         if (Regions.Barred(r, g) || !Regions.Stands(r, Land, t.Position)) t.Dissipate();
         else if (Deflect(t)) { }
-        else if (g.Forest >= r.Tornado.DenseForest && _hazardRng.NextFloat() < 0.25f * dt) t.Dissipate();
+        else if (g.Forest >= r.Tornado.DenseForest && _hazardRng.Float() < 0.25f * dt) t.Dissipate();
     }
 
     /// <summary>
@@ -1145,7 +1146,7 @@ public sealed partial class WeatherSim
     public IReadOnlyList<Tornado> SpawnSpouts(Vector3 at, bool storm)
     {
         var made = new List<Tornado>();
-        int n = 2 + Math.Min(2, (int)(_hazardRng.NextFloat() * 3f));
+        int n = 2 + Math.Min(2, (int)(_hazardRng.Float() * 3f));
         int group = _nextId++;
         Vector2 wind = Current.Wind;
         float heading = wind.LengthSquared() > 0.01f ? MathF.Atan2(wind.Y, wind.X) : _hazardRng.Range(0f, MathF.Tau);
@@ -1159,7 +1160,7 @@ public sealed partial class WeatherSim
             var spout = new Tornado(_nextId++, rules, new Vector3(p.X, GroundHeight(p.X, p.Z), p.Z), heading, homing: false, _hazardRng.Range(0f, MathF.Tau))
             {
                 Kind = TornadoKind.Waterspout, Group = group, Storm = storm,
-                Reach = k > 0 && _hazardRng.NextFloat() < 0.45f ? _hazardRng.Range(0.3f, 0.75f) : 1f,
+                Reach = k > 0 && _hazardRng.Float() < 0.45f ? _hazardRng.Range(0.3f, 0.75f) : 1f,
                 WanderRate = 0.1f,
             };
             spout.Delay(k == 0 ? 0f : _hazardRng.Range(4f, 30f));
@@ -1177,7 +1178,7 @@ public sealed partial class WeatherSim
         t.Ashore = true;
         // Only onto land a tornado could stand on.
         bool land = Land == null || Regions.TornadoPoint(Data.Regions, GroundAt(t.Position)) > 0.2f;
-        if (land && t.Storm && t.Strength > 0.6f && t.Reach >= 1f && _hazardRng.NextFloat() < 0.35f)
+        if (land && t.Storm && t.Strength > 0.6f && t.Reach >= 1f && _hazardRng.Float() < 0.35f)
         {
             t.Kind = TornadoKind.Tornado;
             var (rules, shape) = Roll(Current.WindSpeed);

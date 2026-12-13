@@ -24,13 +24,13 @@ public partial class BestiaryTest
             PeopleGenerator g = Folks(world);
             for (int n = 0; n < 8 && list.Count < people; n++)
             {
-                Species s = g.Person(Seed(), roles[_fresh.Int(0, roles.Length - 1)], _fresh.Chance(0.3f) ? Occupancy.Raider : Occupancy.Friendly, founders: g.FoundersOf(Seed()));
+                Species s = g.Person(Seed(), roles[_fresh.Between(0, roles.Length - 1)], _fresh.Chance(0.3f) ? Occupancy.Raider : Occupancy.Friendly, founders: g.FoundersOf(Seed()));
                 if (n == 7 && Husks.CanTurn(s)) s = Husks.Turn(s, Seed(), _data.Husks);
                 list.Add(s);
             }
             for (int n = 0; n < 6; n++)
             {
-                Species r = Robots.Roll(world, _fresh.Int(0, 30));
+                Species r = Robots.Roll(world, _fresh.Between(0, 30));
                 if (r.Rig == RigKind.Humanoid) { list.Add(r); break; }
             }
         }
@@ -297,7 +297,7 @@ public partial class BestiaryTest
             s.Figure = s0.Figure.Clone();
             Figure f = s.Figure;
             foreach (string w in slung) f.Wear.Remove(w);
-            for (int k = _fresh.Int(1, 2); k > 0; k--) f.Wear.Add(_fresh.Pick(slung));
+            for (int k = _fresh.Between(1, 2); k > 0; k--) f.Wear.Add(_fresh.Pick(slung));
             var rig = new HumanRig(s);
             people++;
             Piece body = rig.Layout.Pieces.Find(p => p.Name == "body");

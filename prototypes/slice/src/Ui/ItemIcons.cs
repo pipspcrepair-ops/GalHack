@@ -368,9 +368,7 @@ public partial class ItemIcons : Node
     /// <summary>A stable colour for an item: a hue from its id, brightened by rarity.</summary>
     static Color Tone(ItemDef item)
     {
-        uint h = 2166136261;
-        foreach (char c in item.Id) h = (h ^ c) * 16777619;
-        float hue = (h % 360) / 360f;
+        float hue = Hash.Of(item.Id) % 360 / 360f;
         return Color.FromHsv(hue, 0.45f + 0.1f * (int)item.Rarity, 0.62f + 0.07f * (int)item.Rarity);
     }
 }

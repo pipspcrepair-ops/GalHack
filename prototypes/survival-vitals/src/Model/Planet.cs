@@ -56,7 +56,7 @@ public sealed class Planet
         long index = (long)Math.Floor(time / Data.Weather.IntervalSeconds);
         double total = 0;
         foreach (WeatherKind k in kinds) total += k.Weight;
-        double pick = SeededHash.Unit(Seed, index, salt: 1) * total;
+        double pick = Hash.Unit(Hash.Of((uint)Seed, index, 1)) * total;
         foreach (WeatherKind k in kinds)
         {
             pick -= k.Weight;

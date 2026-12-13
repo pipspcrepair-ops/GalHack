@@ -245,7 +245,7 @@ public static partial class PoiFauna
     public static PoiPopulation Populate(PoiPlan poi, DeepFauna fauna, DeepTables rules)
     {
         // Each place draws its own of the world's kinds for each job.
-        fauna.Variant = (int)(Rng.Mix(poi.Seed, 0x7A41) % 3);
+        fauna.Variant = (int)(Hash.Of(poi.Seed, 0x7A41) % 3);
         try
         {
             PoiPopulation pop = PopulateHeld(poi, fauna, rules);
@@ -276,7 +276,7 @@ public static partial class PoiFauna
         int before = pop.Spawns.Count;
         for (int i = 0; i < n; i++)
         {
-            PoiRoom room = rooms[rng.Int(0, rooms.Count - 1)];
+            PoiRoom room = rooms[rng.Between(0, rooms.Count - 1)];
             if (Fits(fauna, DeepRole.Crawler, theme, room, false) is not { Passive: true } big) continue;
             // Their size goes by the air (owner, 24 Nov): small bugs mostly, 7 to 15 cm (smaller doesn't read on a wall from a few metres); the odd big one up to the
             // place's own size where the air is rich enough to feed it, none where it is poor (as Earth's insects in its high-oxygen eras).
@@ -327,7 +327,7 @@ public static partial class PoiFauna
     {
         var part = new PoiPlan
         {
-            Seed = kept ? poi.Seed : Rng.Mix(poi.Seed, 0x4E5B), Theme = poi.Theme, State = poi.State, Holder = kept ? poi.Holder : PlaceHolder.Empty,
+            Seed = kept ? poi.Seed : Hash.Of(poi.Seed, 0x4E5B), Theme = poi.Theme, State = poi.State, Holder = kept ? poi.Holder : PlaceHolder.Empty,
             Armed = poi.Armed, Derelict = poi.Derelict, Livable = poi.Livable, Husks = poi.Husks && kept, Shared = poi.Shared, Severity = poi.Severity, Danger = poi.Danger,
         };
         if (kept)
@@ -396,11 +396,11 @@ public static partial class PoiFauna
         foreach (PoiRoom room in poi.Rooms)
         {
             // The cracks are still rolled and dropped, so every place's other rolls stay as they were.
-            for (int i = rng.Int(pr.Cracks); i > 0; i--) WallCrack(room, rng, 1, -1);
+            for (int i = rng.Between(pr.Cracks); i > 0; i--) WallCrack(room, rng, 1, -1);
             foreach (var (at, n) in room.Vents)
                 pop.Cracks.Add(new Crack { Id = pop.Cracks.Count, Kind = CrackKind.Vent, Position = at, Normal = n, Network = 2, Size = 0.45f });
             if (room.Kind is RoomKind.Vent or RoomKind.Duct) continue;
-            int food = rng.Int(pr.Food);
+            int food = rng.Between(pr.Food);
             // Food for its grazers; where the world keeps none it is still rolled and dropped, as the cracks are.
             Species grazer = fauna.For(DeepRole.Subsister, theme, room.Depth, infested);
             for (int i = 0; i < food; i++)
@@ -501,7 +501,7 @@ public static partial class PoiFauna
             int prowlers = Math.Max(corridors.Count >= 2 ? 1 : 0, (int)MathF.Round(corridors.Count * pr.Prowler * density));
             for (int i = 0; i < prowlers; i++)
             {
-                PoiRoom start = corridors[rng.Int(0, corridors.Count - 1)];
+                PoiRoom start = corridors[rng.Between(0, corridors.Count - 1)];
                 List<Vector3> route = Beat(poi, start, rng, out float width, out float height);
                 Species sp = (owned ? Own(poi, fauna, theme, DeepRole.Prowler, width, height, rng) : rng.Chance(0.5f) ? Dark(poi, fauna, theme, DeepRole.Prowler, width, height, rng) : null)
                     ?? Foe(fauna, fauna.For(DeepRole.Prowler, theme, start.Depth, infested), width, height);
@@ -559,7 +559,7 @@ public static partial class PoiFauna
                 List<PoiSpawn> from = here.FindAll(s => s.Nest < 0 && s.Role == DeepRole.Subsister);
                 if (from.Count == 0) from = here.FindAll(Spare);
                 if (from.Count == 0) break;
-                PoiSpawn drop = from[rng.Int(0, from.Count - 1)];
+                PoiSpawn drop = from[rng.Between(0, from.Count - 1)];
                 here.Remove(drop);
                 pop.Spawns.Remove(drop);
             }
@@ -580,7 +580,7 @@ public static partial class PoiFauna
             int shallowest = int.MaxValue;
             foreach (PoiSpawn s in from) shallowest = Math.Min(shallowest, Far(s));
             from = from.FindAll(s => Far(s) == shallowest);
-            pop.Spawns.Remove(from[rng.Int(0, from.Count - 1)]);
+            pop.Spawns.Remove(from[rng.Between(0, from.Count - 1)]);
         }
     }
 
@@ -634,7 +634,7 @@ public static partial class PoiFauna
         void Fill(PoiRoom room, float husksAt, float massesAt)
         {
             bool hall = room.Kind is RoomKind.Hall or RoomKind.Hold or RoomKind.Vault;
-            int husks = (int)MathF.Round((rng.Int(0, 2) + (room.Depth >= 1 ? 1 : 0) + (hall ? 1 : 0)) * share * husksAt);
+            int husks = (int)MathF.Round((rng.Between(0, 2) + (room.Depth >= 1 ? 1 : 0) + (hall ? 1 : 0)) * share * husksAt);
             for (int i = 0; i < husks; i++)
             {
                 bool corridor = room.Kind == RoomKind.Corridor;
@@ -648,13 +648,13 @@ public static partial class PoiFauna
                 else pop.Spawns.Add(new PoiSpawn { Role = DeepRole.Lurker, Species = sp, Position = FloorPoint(room, rng, 0.8f), Room = room.Index, Hide = HideKind.Dark });
             }
             // Light, a mass is rare and small; severe, every room has its share.
-            int masses = (int)MathF.Round((rng.Int(1, 2) + (room.Depth >= 1 ? 1 : 0) + (hall ? 1 : 0)) * MathF.Max(share, 0.6f) * massesAt * massesAt);
+            int masses = (int)MathF.Round((rng.Between(1, 2) + (room.Depth >= 1 ? 1 : 0) + (hall ? 1 : 0)) * MathF.Max(share, 0.6f) * massesAt * massesAt);
             for (int i = 0; i < masses; i++)
             {
                 float size = MathF.Min(rng.Range(0.6f, 1.25f) * (hall ? 1.3f : 1f) * (1f + 0.15f * room.Depth) * (0.6f + 0.4f * massesAt), room.Width * 0.45f);
-                var m = new WormMass { Size = size, Seed = Rng.Mix(poi.Seed, (ulong)(pop.Masses.Count * 7919 + room.Index)), Room = room.Index };
+                var m = new WormMass { Size = size, Seed = Hash.Of(poi.Seed, (ulong)(pop.Masses.Count * 7919 + room.Index)), Room = room.Index };
                 // Who it was made of: one of the world's Husks' bodies, a hand or a foot or a face still showing.
-                if (lurker?.Hosts is { Count: > 0 } hosts && rng.Chance(0.75f)) m.Host = hosts[rng.Int(0, hosts.Count - 1)];
+                if (lurker?.Hosts is { Count: > 0 } hosts && rng.Chance(0.75f)) m.Host = hosts[rng.Between(0, hosts.Count - 1)];
                 if (rng.Chance(0.6f) || room.Size.Y < 2.5f)
                 {
                     m.Position = FloorPoint(room, rng, MathF.Max(0.5f, size * 0.6f));
@@ -761,7 +761,7 @@ public static partial class PoiFauna
     {
         if (!rng.Chance(MathF.Min(0.95f, pr.Subsister * density))) return;
         if (Fits(fauna, DeepRole.Subsister, theme, room, infested) is not { } sp) return;
-        int n = Math.Max(1, (int)MathF.Round(rng.Int(sp.GroupMin, sp.GroupMax) * MathF.Min(1.5f, density)));
+        int n = Math.Max(1, (int)MathF.Round(rng.Between(sp.GroupMin, sp.GroupMax) * MathF.Min(1.5f, density)));
         FoodPatch patch = pop.Food.Find(f => InRoom(room, f.Position));
         Vector3 around = patch?.Position ?? room.FloorCenter;
         for (int i = 0; i < n; i++)
@@ -806,7 +806,7 @@ public static partial class PoiFauna
     static Species Dark(PoiPlan poi, DeepFauna fauna, PoiTheme theme, DeepRole role, float width, float height, Rng rng)
     {
         if (poi.Dark.Count == 0) return null;
-        int first = rng.Int(0, poi.Dark.Count - 1);
+        int first = rng.Between(0, poi.Dark.Count - 1);
         for (int i = 0; i < poi.Dark.Count; i++)
             if (Foe(fauna, fauna.Holding(poi.Dark[(first + i) % poi.Dark.Count], role, theme), width, height) is { } fit) return fit;
         return null;
@@ -817,10 +817,10 @@ public static partial class PoiFauna
     {
         var packs = poi.Dark.FindAll(s => s.Behaviour is Behaviour.PackHunter or Behaviour.Herd || s.GroupMax >= 3);
         if (packs.Count == 0) return;
-        Species kind = packs[rng.Int(0, packs.Count - 1)];
+        Species kind = packs[rng.Between(0, packs.Count - 1)];
         if (Foe(fauna, fauna.Holding(kind, DeepRole.Lurker, theme), room.Width, room.Size.Y) is not { } sp) return;
         Vector3 at = FloorPoint(room, rng, MathF.Max(1.2f, sp.TurnCircle * 0.5f));
-        for (int i = 0, n = rng.Int(2, 4); i < n; i++)
+        for (int i = 0, n = rng.Between(2, 4); i < n; i++)
             pop.Spawns.Add(new PoiSpawn { Role = DeepRole.Lurker, Species = sp, Position = Clamp(room, at + new Vector3(rng.Range(-1.5f, 1.5f), 0f, rng.Range(-1.5f, 1.5f)), 0.5f), Room = room.Index, Hide = HideKind.Dark });
     }
 
@@ -832,7 +832,7 @@ public static partial class PoiFauna
             if (r.Kind is RoomKind.Room or RoomKind.Hall or RoomKind.Vault && (r.Dark && !below || r.Depth >= 1) && r.Width >= 3f && r.Size.Y >= 2.2f
                 && (best == null || r.Depth > best.Depth || r.Depth == best.Depth && r.Size.X * r.Size.Z > best.Size.X * best.Size.Z)) best = r;
         if (best == null || Foe(fauna, fauna.Holding(poi.Armed, DeepRole.Lurker, theme), best.Width, best.Size.Y) is not { } sp) return;
-        for (int i = 0, n = rng.Int(2, 4); i < n; i++)
+        for (int i = 0, n = rng.Between(2, 4); i < n; i++)
             pop.Spawns.Add(new PoiSpawn { Role = DeepRole.Lurker, Species = sp, Position = FloorPoint(best, rng, 1f), Room = best.Index, Hide = HideKind.Dark });
     }
 
@@ -840,7 +840,7 @@ public static partial class PoiFauna
     static Species Own(PoiPlan poi, DeepFauna fauna, PoiTheme theme, DeepRole role, float width, float height, Rng rng)
     {
         if (poi.Holders.Count == 0) return null;
-        int first = rng.Int(0, poi.Holders.Count - 1);
+        int first = rng.Between(0, poi.Holders.Count - 1);
         for (int i = 0; i < poi.Holders.Count; i++)
             if (Foe(fauna, fauna.Holding(poi.Holders[(first + i) % poi.Holders.Count], role, theme), width, height) is { } fit) return fit;
         return null;
@@ -865,7 +865,7 @@ public static partial class PoiFauna
             // On their rounds: each its own beat, through the rooms either side (where a frame can turn round).
             for (int i = 0, placed = 0; i < n * 4 && placed < n; i++)
             {
-                PoiRoom start = i % 2 == 0 ? from[rng.Int(0, from.Count - 1)] : walkable[rng.Int(0, walkable.Count - 1)];
+                PoiRoom start = i % 2 == 0 ? from[rng.Between(0, from.Count - 1)] : walkable[rng.Between(0, walkable.Count - 1)];
                 List<Vector3> route = Beat(poi, start, rng, out float width, out float height);
                 if (Own(poi, fauna, theme, DeepRole.Prowler, width, height, rng) is not { } sp) continue;
                 pop.Spawns.Add(new PoiSpawn { Role = DeepRole.Prowler, Species = sp, Position = route[0], Room = start.Index, Route = route });
@@ -888,7 +888,7 @@ public static partial class PoiFauna
             if (den != null && Own(poi, fauna, theme, DeepRole.Lurker, den.Width, den.Size.Y, rng) is { } keeper)
             {
                 Vector3 lair = FloorPoint(den, rng, MathF.Min(1.6f, den.Width * 0.3f));
-                for (int i = 0, guards = rng.Int(2, 3); i < guards; i++)
+                for (int i = 0, guards = rng.Between(2, 3); i < guards; i++)
                 {
                     float a = i * MathF.Tau / guards + rng.Range(-0.3f, 0.3f);
                     pop.Spawns.Add(new PoiSpawn { Role = DeepRole.Lurker, Species = keeper, Position = Clamp(den, lair + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * 1.6f, 0.5f), Room = den.Index, Hide = HideKind.Dark });
@@ -899,10 +899,10 @@ public static partial class PoiFauna
         // About the place: lying up in the dark rooms and walking between them.
         for (int i = 0; i < n; i++)
         {
-            PoiRoom room = walkable[rng.Int(0, walkable.Count - 1)];
+            PoiRoom room = walkable[rng.Between(0, walkable.Count - 1)];
             if (i % 2 == 1 && from.Count > 0)
             {
-                PoiRoom start = from[rng.Int(0, from.Count - 1)];
+                PoiRoom start = from[rng.Between(0, from.Count - 1)];
                 List<Vector3> route = Beat(poi, start, rng, out float width, out float height);
                 if (Own(poi, fauna, theme, DeepRole.Prowler, width, height, rng) is { } walker)
                     pop.Spawns.Add(new PoiSpawn { Role = DeepRole.Prowler, Species = walker, Position = route[0], Room = start.Index, Route = route });
@@ -959,7 +959,7 @@ public static partial class PoiFauna
                 if (r != null && !seen.Contains(r.Index) && r.Depth == start.Depth && r.Kind is not (RoomKind.Vent or RoomKind.Duct)) next.Add(r);
             }
             if (next.Count == 0) break;
-            at = next[rng.Int(0, next.Count - 1)];
+            at = next[rng.Between(0, next.Count - 1)];
             seen.Add(at.Index);
             route.Add(at.FloorCenter);
             width = MathF.Min(width, at.Width);
@@ -994,7 +994,7 @@ public static partial class PoiFauna
     /// <summary>A crack low in one of a room's walls, facing into the room.</summary>
     static Crack WallCrack(PoiRoom room, Rng rng, int network, int id)
     {
-        int side = rng.Int(0, 3);
+        int side = rng.Between(0, 3);
         float y = room.Min.Y + rng.Range(0.1f, 0.5f);
         Vector3 p, n;
         switch (side)

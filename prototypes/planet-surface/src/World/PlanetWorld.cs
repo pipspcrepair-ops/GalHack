@@ -308,7 +308,7 @@ public sealed partial class PlanetWorld
         context.Force.Apply(ProfileFor(spec, context.Force));
 
     public static WorldProfile ProfileFor(PlanetSpec spec, PoiGenerator.Gen.WorldForce force = null) =>
-        WorldProfile.Roll(Planets.Gen.Hash.Of(spec.Seed, 0x50F1), spec.Archetype.ToString(), force?.Population, force?.PopulationNow);
+        WorldProfile.Roll(Hash.Of(spec.Seed, 0x50F1), spec.Archetype.ToString(), force?.Population, force?.PopulationNow);
 
     /// <summary>
     /// The folder planets' saves go in. Tests give each run a folder of its own: user:// is shared

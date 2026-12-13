@@ -34,7 +34,7 @@ public partial class PlacePerf
         WorldLife life = patch.Life;
         var kinds = life.Signature.Kinds.Select(k => k.Species).Concat(life.RuinCast.Select(r => r.Species)).Append(life.Settlers)
             .Where(s => s is { Behaviour: Behaviour.Folk }).ToList();
-        if (kinds.Count == 0) kinds.Add(life.People.Person(Wildlife.Rng.Mix(life.World.Seed, 901), PersonRole.Guard)); // (a world nobody lives on: some of its people anyway)
+        if (kinds.Count == 0) kinds.Add(life.People.Person(Hash.Of(life.World.Seed, 901), PersonRole.Guard)); // (a world nobody lives on: some of its people anyway)
         Vector3 feet = _game.Survivor.WorldFeet;
         Vector3 Ground(Vector3 at) => _game.Zone.Grounds.NaturalAt(at.X, at.Z);
         int n = int.Parse(_args["bands"]), people = 0;

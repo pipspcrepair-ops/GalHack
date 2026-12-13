@@ -46,7 +46,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public GunSounds Sounds { get; private set; }
 
     /// <summary>A sound's pitch, heard only (a round's spread is its shooter's own: <see cref="SpreadOf"/>).</summary>
-    readonly Random _rng = new();
+    readonly Rng _rng = new(3); // its sounds' spread (an effect)
 
     /// <summary>
     /// The stream a shooter's rounds and flame licks spread by: their own, seeded from their world (a creature's kit's, a
@@ -180,7 +180,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Color tint = GunModel.ColourOf(d.Tracer.Colour);
         Flashes.Muzzle(d.Feel, muzzle, dir, tint, 1f + stage * 0.3f, HeldBy(by));
         if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Recoil * (1f + stage * 0.35f)); // (the view's kick)
-        Sounds.Play(d, VoiceKind.Report, muzzle, (0.96f + 0.08f * (float)_rng.NextDouble()) * (1f - stage * 0.06f));
+        Sounds.Play(d, VoiceKind.Report, muzzle, (0.96f + 0.08f * _rng.Float()) * (1f - stage * 0.06f));
         Zone.Wildlife.Noise(muzzle, d.Noise * (1f + stage * 0.25f), dir, by);
     }
 
@@ -229,7 +229,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         float far = Game.Camera != null ? Game.Camera.GlobalPosition.DistanceTo(flash) : 0f;
         Flashes.Muzzle(d.Feel, flash, dir, GunModel.ColourOf(d.Tracer.Colour), ShotFx.SeenScale(far));
         if (model != null) GunModel.Kick(model, d);
-        Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * (float)_rng.NextDouble());
+        Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * _rng.Float());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, shooter);
     }
 
@@ -254,7 +254,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         MountedFired++;
         Fired++;
         Flashes.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), 1.6f);
-        Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * (float)_rng.NextDouble());
+        Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * _rng.Float());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, pilot);
     }
 
@@ -267,7 +267,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         dir = dir.LengthSquared() > 1e-6f ? dir.Normalized() : Vector3.Forward;
         float reach = MathF.Max(0.5f, d.Reach);
         // Every swing whooshes, heavier and lower for a longer reach; one that lands thuds (Strike).
-        Sounds.Play(CombatSound.Whoosh, from + dir * reach * 0.5f, (1.25f - 0.15f * reach) * (0.92f + 0.16f * (float)_rng.NextDouble()), -2f);
+        Sounds.Play(CombatSound.Whoosh, from + dir * reach * 0.5f, (1.25f - 0.15f * reach) * (0.92f + 0.16f * _rng.Float()), -2f);
         if (!Sweep(from.ToNumerics(), (from + dir * reach).ToNumerics(), attacker, attacker, 1f, out ShotHit hit)) return;
         var blow = new Shot { Live = true, Def = d, Source = attacker, Pos = from.ToNumerics(), Vel = (dir * 6f).ToNumerics(), Damage = d.Damage, State = ShotState.Flying };
         Strike(ref blow, hit, d.Damage);
@@ -747,7 +747,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         // Where it landed is heard too, a little way: those it lands by take it as a shot at them.
         Zone.Wildlife.Noise(at, MathF.Min(d.Noise, ImpactHeard), default, s.Source);
         // What it struck, heard: a blow thuds, a round into anything living slaps, the rest is the row's own impact.
-        float pitch = 0.9f + 0.2f * (float)_rng.NextDouble();
+        float pitch = 0.9f + 0.2f * _rng.Float();
         bool living = hit.Kind is HitKind.Creature or HitKind.Person or HitKind.Player || hit.Thing is WormMass;
         if (d.Delivery == Delivery.Strike) Sounds.Play(CombatSound.Blow, at, pitch, 2f);
         else if (living) Sounds.Play(CombatSound.Flesh, at, pitch, 2f);
@@ -802,7 +802,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             _passed[i] = s.Id;
             NearMisses++;
             bool round = s.Def.Class != DamageClass.Energy && !GunVoice.Strung(s.Def) && s.Speed > 60f;
-            Sounds.Play(round ? CombatSound.Crack : CombatSound.Whiz, near.ToGodot(), 0.9f + 0.2f * (float)_rng.NextDouble(), 0f);
+            Sounds.Play(round ? CombatSound.Crack : CombatSound.Whiz, near.ToGodot(), 0.9f + 0.2f * _rng.Float(), 0f);
         }
     }
 

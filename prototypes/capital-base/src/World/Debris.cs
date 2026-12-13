@@ -59,12 +59,11 @@ public partial class Debris : Node3D
         foreach (RemovedCell r in cells)
         {
             owed += per;
-            uint h = (uint)(r.Cell.X * 73856093 ^ r.Cell.Y * 19349663 ^ r.Cell.Z * 83492791);
             Color c = planet.Palette.Vertex(r.Material, r.Cell.X, r.Cell.Z, r.Cell.Y, out _);
             for (int n = 0; owed >= 1f && _clods.Count < MaxClods; n++, owed -= 1f)
             {
-                uint seed = h + (uint)n * 2246822519u;
-                float Rand(int k) => ((seed * (uint)(2654435761 + k * 40503)) >> 8) / 16777216f;
+                ulong seed = Hash.Of(0, r.Cell.X, r.Cell.Y, r.Cell.Z, n);
+                float Rand(int k) => Hash.Unit(seed, k);
                 _clods.Add(new Clod
                 {
                     Position = new Vector3(r.Cell.X + Rand(1), r.Cell.Y + Rand(2), r.Cell.Z + Rand(3)),

@@ -113,7 +113,7 @@ public partial class Game
     {
         if (who.Looks == null) return;
         GalHack.Items.Bill drops = t.Leaves(who);
-        foreach (var kv in BodyDrops(world, who.Looks, Wildlife.Rng.For(who.Looks.Seed, "drop", (long)t.People.IndexOf(who)))) drops.Add(kv.Key, kv.Value);
+        foreach (var kv in BodyDrops(world, who.Looks, Hash.Of(who.Looks.Seed, (long)t.People.IndexOf(who)))) drops.Add(kv.Key, kv.Value);
         Vector3 fell = who.Rig?.HitDir ?? Vector3.Zero;
         if (EndPerson(world, t, who, out Vector3 left)) DropBag(world, who.Looks, drops, left, fell, who);
         else Corpse(world, who.Looks, drops, t.World(who.Pos), who, () => who.Gone);

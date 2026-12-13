@@ -55,7 +55,7 @@ public static class GunLook
         LookSpec l = def.Look;
         var parts = new List<LookPart>();
         Palette p = PaletteOf(l.Band, l.Accent);
-        uint seed = Hash(def.Id);
+        uint seed = (uint)Hash.Of(def.Id);
         float cal = Math.Clamp(l.Calibre, 0f, 1f);
 
         if (def.Delivery == Delivery.Placed) return Puck(def, p, parts);
@@ -317,12 +317,5 @@ public static class GunLook
             Add(PartShape.Box, new Vector3(MathF.Cos(a) * 0.05f, 0.002f, -0.06f + MathF.Sin(a) * 0.05f), new Vector3(0.014f, 0.006f, 0.014f), Vector3.Zero, p.Dark, Role.Fin, i);
         }
         return new GunModelSpec(parts, new Vector3(0f, 0.03f, -0.13f), 0.14f, def.Look.Band);
-    }
-
-    static uint Hash(string s)
-    {
-        uint h = 2166136261;
-        foreach (char c in s) h = (h ^ c) * 16777619;
-        return h;
     }
 }

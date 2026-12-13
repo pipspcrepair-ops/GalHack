@@ -3,28 +3,6 @@ using System.Runtime.CompilerServices;
 
 namespace GalHack.Music;
 
-/// <summary>The seeded random numbers behind every choice a drone makes: its own, so one seed always gives one piece.</summary>
-public sealed class DroneRng
-{
-    ulong _state;
-
-    public DroneRng(ulong seed) => _state = seed;
-
-    public ulong Next()
-    {
-        ulong z = _state += 0x9E3779B97F4A7C15UL;
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        return z ^ (z >> 31);
-    }
-
-    public float Float() => (float)((Next() >> 40) * (1.0 / (1UL << 24)));
-    public float Range(float low, float high) => low + (high - low) * Float();
-    public int Int(int count) => (int)(Next() % (ulong)count);
-    public bool Chance(float odds) => Float() < odds;
-    public T Pick<T>(T[] from) => from[Int(from.Length)];
-}
-
 /// <summary>
 /// One cycle of each timbre, band-limited by construction (a few dozen harmonics, each at a fixed
 /// random phase, so a low note reads as a soft reed rather than a buzzing saw). Looked up with a
@@ -62,7 +40,7 @@ internal static class Wavetable
     static float[] Build(int harmonics, Func<int, float> amp)
     {
         var table = new float[Size + 1];
-        var rng = new DroneRng(0x5EED0 + (ulong)harmonics);
+        var rng = new Rng(0x5EED0 + (ulong)harmonics);
         for (int n = 1; n <= harmonics; n++)
         {
             float a = amp(n), phase = n == 1 ? 0f : rng.Float() * MathF.Tau;
@@ -135,14 +113,14 @@ internal struct Drift
 {
     float _from, _to, _t, _step, _minSeconds, _maxSeconds;
 
-    public static Drift Over(float minSeconds, float maxSeconds, DroneRng rng)
+    public static Drift Over(float minSeconds, float maxSeconds, Rng rng)
     {
         var d = new Drift { _from = rng.Range(-1f, 1f), _to = rng.Range(-1f, 1f), _t = rng.Float(), _minSeconds = minSeconds, _maxSeconds = maxSeconds };
         d._step = 1f / rng.Range(minSeconds, maxSeconds);
         return d;
     }
 
-    public float Tick(float dt, DroneRng rng)
+    public float Tick(float dt, Rng rng)
     {
         _t += dt * _step;
         if (_t >= 1f)
@@ -160,22 +138,19 @@ internal struct Drift
 /// <summary>Fast noise, pinked (about -3 dB an octave): closer to wind and water than a white hiss.</summary>
 internal struct PinkNoise
 {
-    uint _state;
+    ulong _state;
     float _b0, _b1, _b2;
 
     public PinkNoise(uint seed)
     {
-        _state = seed | 1u;
+        _state = seed;
         _b0 = _b1 = _b2 = 0f;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float Tick()
     {
-        _state ^= _state << 13;
-        _state ^= _state >> 17;
-        _state ^= _state << 5;
-        float white = (int)_state * 4.656613e-10f;
+        float white = Rng.Float(ref _state) * 2f - 1f;
         _b0 = 0.99765f * _b0 + white * 0.0990460f;
         _b1 = 0.96300f * _b1 + white * 0.2965164f;
         _b2 = 0.57000f * _b2 + white * 1.0526913f;
@@ -212,7 +187,7 @@ internal sealed class DiffuseRoom
     readonly float _damp, _bassCut, _modDepth;
     int _write, _preWrite;
 
-    public DiffuseRoom(float rt60, float size, float dampHz, float predelayMs, float rate, DroneRng rng)
+    public DiffuseRoom(float rt60, float size, float dampHz, float predelayMs, float rate, Rng rng)
     {
         for (int i = 0; i < Lines; i++)
         {

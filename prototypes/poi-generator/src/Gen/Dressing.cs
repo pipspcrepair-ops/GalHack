@@ -32,7 +32,7 @@ public static class Dressing
     /// <summary>A settlement's temper, from its spawn seed: mostly peaceful, some wary, a few hostile.</summary>
     public static Mood MoodFor(ulong spawnSeed)
     {
-        uint h = (uint)(Hash.Combine(spawnSeed, 0x300DUL) % 10);
+        uint h = (uint)(Hash.Of(spawnSeed, 0x300DUL) % 10);
         return h < 5 ? Mood.Peaceful : h < 8 ? Mood.Wary : Mood.Hostile;
     }
 
@@ -71,7 +71,7 @@ public static class Dressing
         {
             string? tag = SpotTag(m.Purpose) ?? (m.Kind == ModuleKind.Corridor ? "chat" : m.Kind == ModuleKind.Outdoor && m.Index == 0 ? "chat" : null);
             if (tag == null) continue;
-            var cells = m.Cells.Where(c => c.Y == m.Min.Y && reach.Contains(c) && g(c).IsAir).OrderBy(c => Hash.Cell(c, 151)).ToList();
+            var cells = m.Cells.Where(c => c.Y == m.Min.Y && reach.Contains(c) && g(c).IsAir).OrderBy(c => Hash.Of(151, c.X, c.Y, c.Z)).ToList();
             int n = Math.Min(cells.Count / 12 + 1, tag == "chat" ? 4 : 3);
             foreach (Int3 c in cells.Take(n)) town.Spots.Add(new ActivitySpot(tag, c, m.Index));
         }
@@ -99,12 +99,12 @@ public static class Dressing
         {
             town.People.Add(new CitizenSpawn("guard", "patrol", s.Cell, i));
             if (inst.Mood == Mood.Hostile && raiders.Count > 0)
-                inst.Enemies.Add(new EnemySpawn(s.Cell, "Settlement guard", EnemyKind.Guard, raiders[rng.Range(0, raiders.Count)], s.Module, true));
+                inst.Enemies.Add(new EnemySpawn(s.Cell, "Settlement guard", EnemyKind.Guard, raiders[rng.Below(raiders.Count)], s.Module, true));
         }
         int crowd = Math.Max(3, town.Spots.Count / 2);
         for (int k = 0; k < crowd; k++)
         {
-            int i = rng.Range(0, town.Spots.Count);
+            int i = rng.Below(town.Spots.Count);
             town.People.Add(rng.Chance(0.3f) ? new CitizenSpawn("rusher", "hurry", town.Spots[i].Cell, i) : new CitizenSpawn("wanderer", "amble", town.Spots[i].Cell, i));
         }
         // Animals by tech level: working beasts only where tech is low; stock where tech is low or
@@ -395,7 +395,7 @@ public static class Dressing
             props.Remove(meal);
             // Long after the fall: indoors the table and plates survive faded and dusty; out in the weather nothing is left on it.
             bool weathered = inst.AgeOf(meal.Module) == Age.OldWorld && inst.ExposureOf(meal.Module) != Exposure.Indoors;
-            g.Set(meal.Cell, new Block(quiet && !weathered ? BlockType.Meal : BlockType.Table, Material.Timber, wood, Role.Story, Dir.North, (byte)rng.Range(0, 3)));
+            g.Set(meal.Cell, new Block(quiet && !weathered ? BlockType.Meal : BlockType.Table, Material.Timber, wood, Role.Story, Dir.North, (byte)rng.Below(3)));
             if (quiet && !weathered) Add("abandoned meal", meal.Cell, inst.AgeOf(meal.Module) == Age.OldWorld
                 ? "Plates still out, chairs pushed back in a hurry. Whatever was on them went to dust long ago."
                 : "Plates still out, half eaten. The chairs were pushed back in a hurry.");
@@ -421,14 +421,14 @@ public static class Dressing
             var m = layout.Modules[rng.Pick(keyRooms)];
             var floor = StateTransforms.FloorCells(inst, m, nav);
             var line = floor.Where(c => !inst.Protected[c]).OrderBy(_ => rng.Float()).Take(rng.Between(2, 4)).ToList();
-            foreach (Int3 c in line) g.Set(c, new Block(BlockType.Barricade, Material.Timber, wood.Lerp(Soot, 0.6f), Role.Story, Dirs.Horizontal[rng.Range(0, 4)]));
+            foreach (Int3 c in line) g.Set(c, new Block(BlockType.Barricade, Material.Timber, wood.Lerp(Soot, 0.6f), Role.Story, Dirs.Horizontal[rng.Below(4)]));
             foreach (Int3 c in floor.Where(c => g.Get(c).IsAir).OrderBy(_ => rng.Float()).Take(5))
                 g.Set(c, new Block(BlockType.Scorch, Material.Ash, Soot, Role.Story));
             foreach (Int3 c in m.Cells)
             {
                 if (!g.InBounds(c)) continue;
                 ref Block w = ref g.At(c);
-                if (!w.IsAir && w.Role == Role.Wall && Hash.Cell(new Int3(c.X >> 2, c.Y >> 2, c.Z >> 2), 109) % 100 < 35) w.Color = w.Color.Lerp(Soot, 0.65f);
+                if (!w.IsAir && w.Role == Role.Wall && Hash.Of(109, c.X >> 2, c.Y >> 2, c.Z >> 2) % 100 < 35) w.Color = w.Color.Lerp(Soot, 0.65f);
             }
             if (line.Count > 0) Add("scorched barricade", line[0], "Bunks and crates stacked against the door, burned from this side.");
         }
@@ -439,7 +439,7 @@ public static class Dressing
             if (!rng.Chance(0.6f)) continue;
             if (nav.AccessCell(t.Cell) is Int3 c && g.Get(c).IsAir && !inst.Protected[c])
             {
-                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x8a, 0x84, 0x70), Role.Story, Dirs.Horizontal[rng.Range(0, 4)]));
+                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x8a, 0x84, 0x70), Role.Story, Dirs.Horizontal[rng.Below(4)]));
                 Add("remains", c, "A suit slumped against the console. The screen is still on.");
                 break;
             }
@@ -448,7 +448,7 @@ public static class Dressing
         // Drag marks toward somewhere deeper.
         if (inst.CriticalPath.Count > 12 && rng.Chance(inst.State == PoiState.Ruined ? 0.3f : 0.7f))
         {
-            int start = rng.Range(inst.CriticalPath.Count / 3, inst.CriticalPath.Count - 6);
+            int start = rng.Between(inst.CriticalPath.Count / 3, inst.CriticalPath.Count - 6 - 1);
             for (int i = start; i < start + 5; i++)
             {
                 Int3 c = inst.CriticalPath[i];
@@ -465,7 +465,7 @@ public static class Dressing
             if (around.Count > 0)
             {
                 var c = rng.Pick(around);
-                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x7a, 0x70, 0x60), Role.Story, Dirs.Horizontal[rng.Range(0, 4)], 1));
+                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x7a, 0x70, 0x60), Role.Story, Dirs.Horizontal[rng.Below(4)], 1));
                 Add("last stand", c, inst.HasCore ? "They held the core room. The core is still here." : "They held the vault door to the end.");
             }
         }

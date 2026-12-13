@@ -35,7 +35,7 @@ public partial class PaletteTest : Node
     ulong _seeds = RunSeed;
 
 
-    ulong Fresh() => _seeds = Planets.Gen.Hash.Mix(_seeds + 0x9E37);
+    ulong Fresh() => _seeds = Hash.Mix(_seeds + 0x9E37);
 
     public override void _Ready()
     {

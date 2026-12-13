@@ -55,7 +55,7 @@ public sealed partial class Staging
             .ThenByDescending(s => Armed(s) == armed ? 1 : 0).FirstOrDefault();
         if (pick != null) return pick;
         // Nobody lives here: some of the world's people anyway (STAGING).
-        var hosts = Enumerable.Range(0, 5).Select(i => life.People.Person(Wildlife.Rng.Mix(life.World.Seed, 900 + (ulong)i), i % 2 == 0 ? PersonRole.Guard : PersonRole.Farmer)).ToList();
+        var hosts = Enumerable.Range(0, 5).Select(i => life.People.Person(Hash.Of(life.World.Seed, 900 + (ulong)i), i % 2 == 0 ? PersonRole.Guard : PersonRole.Farmer)).ToList();
         hosts[0].Hosts = hosts;
         GD.Print("(STAGING: no people of the world's own live here; a band of its people made for the frame)");
         return hosts[0];

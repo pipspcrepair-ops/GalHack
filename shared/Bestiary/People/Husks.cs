@@ -64,7 +64,7 @@ public static class Husks
         f.Wrongs = Wrong.None;
         for (int i = 0; i < n; i++) f.Wrongs |= pool[i];
         if (f.Wrongs.HasFlag(Wrong.Jaw)) f.JawDrop = rng.Range(0.4f, 0.7f);
-        if (f.Wrongs.HasFlag(Wrong.Arm)) { f.LongArm = rng.Int(0, 1); f.ArmStretch = rng.Range(1.22f, 1.38f); }
+        if (f.Wrongs.HasFlag(Wrong.Arm)) { f.LongArm = rng.Between(0, 1); f.ArmStretch = rng.Range(1.22f, 1.38f); }
         if (f.Wrongs.HasFlag(Wrong.Hunch)) f.Stoop = rng.Range(0.55f, 0.8f);
         if (f.Wrongs.HasFlag(Wrong.Head)) { f.HeadTilt = rng.Range(0.38f, 0.62f) * (rng.Chance(0.5f) ? 1f : -1f); f.HeadDroop = rng.Range(0.04f, 0.14f); }
         f.Measure();
@@ -190,7 +190,7 @@ public static class Husks
         }
         Vector3 mouth = tip + new Vector3(0f, -R * 0.3f, R * 0.25f);
         head.Add(Shape.Sphere, new Vector3(R * 0.7f, R * 0.4f, R * 0.4f), mouth, new Color(0.07f, 0.03f, 0.03f), 0f, 0f, null, 7);
-        for (int i = 0, n = rng.Int(4, 6); i < n; i++)
+        for (int i = 0, n = rng.Between(4, 6); i < n; i++)
             Worm(head, mouth + new Vector3((i / (n - 1f) - 0.5f) * R * 0.5f, 0f, 0f), new Vector3((i / (n - 1f) - 0.5f) * 1.2f + rng.Range(-0.2f, 0.2f), rng.Range(-0.7f, 0f), -1f), R * rng.Range(1.1f, 1.7f), R, ++worm, rng);
         for (int side = -1; side <= 1; side += 2)
             Worm(head, tip + new Vector3(side * R * 0.12f, R * 0.12f, R * 0.1f), new Vector3(side * 0.3f, -0.5f, -0.8f), R * rng.Range(0.6f, 0.9f), R, ++worm, rng);

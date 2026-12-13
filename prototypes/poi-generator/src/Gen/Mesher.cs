@@ -592,13 +592,13 @@ public static class Mesher
 
             // The years: wear in patches, damp low and underground, fire where the fall burned.
             float w = _look.Wear * (indoors ? 0.75f : 1f);
-            float j = Hash.Cell(new Int3(p.X >> 1, p.Y >> 1, p.Z >> 1), 0x3EA1u) % 1000 / 1000f;
+            float j = Hash.Of(0x3EA1u, p.X >> 1, p.Y >> 1, p.Z >> 1) % 1000 / 1000f;
             int wear = _o.Merged ? (int)MathF.Round(w * 3f) : Math.Clamp((int)MathF.Floor(w * 3f + (j - 0.5f) * 1.2f + 0.35f), 0, 3);
             bool damp = n.Y < 0 || (indoors ? _look.Water > 0.7f : _look.Water > 0.5f && h == 0);
             int scorch = 0;
             if (_look.Fire > 0f)
             {
-                float j2 = Hash.Cell(new Int3(p.X / 6, p.Y / 4, p.Z / 6), 0x5C0Cu) % 1000 / 1000f;
+                float j2 = Hash.Of(0x5C0Cu, p.X / 6, p.Y / 4, p.Z / 6) % 1000 / 1000f;
                 scorch = Math.Clamp((int)(_look.Fire * (j2 * 1.6f - 0.2f) * 2.6f), 0, 3);
             }
             bool painted = fin switch
@@ -895,7 +895,7 @@ public static class Mesher
             var chunk = Chunk(p);
             bool glass = BlockInfo.IsTransparent(b.Material);
             Surface surf = Shapes.SurfaceOf(b.Material);
-            float jitter = 1f + ((Hash.Cell(p, 3) % 1000) / 1000f * 0.1f - 0.06f) * _o.Mottle;
+            float jitter = 1f + ((Hash.Of(3, p.X, p.Y, p.Z) % 1000) / 1000f * 0.1f - 0.06f) * _o.Mottle;
             // Glyph stone is black, with the glyph inlaid as thin glowing lines.
             bool glyph = b.Material == Material.Glyph;
             Rgb body = glyph ? b.Color.Lerp(new Rgb(0x1a, 0x1b, 0x22), 0.88f) : b.Color;
@@ -929,7 +929,7 @@ public static class Mesher
         void Glyph(ChunkMesh chunk, Int3 p, int f, Rgb color, Surface surface = Surface.Glow, bool crack = false, float code = 0f)
         {
             const float t = 0.07f, lift = 0.012f;
-            uint h = Hash.Cell(p, (uint)(41 + f));
+            uint h = (uint)Hash.Of((uint)(41 + f), p.X, p.Y, p.Z);
             var lines = new List<(float u0, float v0, float u1, float v1)>(3);
             if (crack)
             {
@@ -983,7 +983,7 @@ public static class Mesher
         public void Rock(Int3 p)
         {
             var chunk = Chunk(p);
-            float jitter = 0.95f + (Hash.Cell(p, 9) % 1000) / 1000f * 0.08f;
+            float jitter = 0.95f + (Hash.Of(9, p.X, p.Y, p.Z) % 1000) / 1000f * 0.08f;
             for (int f = 0; f < 6; f++)
             {
                 Int3 n = p + Dirs.All[f].Vec();
@@ -1192,7 +1192,7 @@ public static class Mesher
             if (surf == Surface.Glass) return PlainCode(Shapes.IsFence(b) ? Finish.Mesh : Finish.Glass);
             FinishPick pick = Pick(b, side, false, 0);
             if (pick.Finish == Finish.Plain) return 0f;
-            float j = Hash.Cell(p, 0x3EA2u) % 1000 / 1000f;
+            float j = Hash.Of(0x3EA2u, p.X, p.Y, p.Z) % 1000 / 1000f;
             int wear = Math.Clamp((int)MathF.Floor(_look.Wear * 3f + (j - 0.5f) * 1.2f + 0.35f), 0, 3);
             bool painted = Surfaces.Coated(pick.Finish) && pick.Finish != Finish.Precast && Surfaces.Painted(b.Color, b.Material);
             return Surfaces.Code(pick.Finish, _look.ParamOf(pick), wear, 3, false, p.Y < 0, 0, painted, Surfaces.Under.None, 0);
@@ -1207,7 +1207,7 @@ public static class Mesher
             V3 lowL = new(0, 0, 1), lowR = new(1, 0, 1), highL = new(0, 1, 0), highR = new(1, 1, 0), backL = new(0, 0, 0), backR = new(1, 0, 0);
             Surface rs = Shapes.SurfaceOf(b.Material);
             var buf = chunk.Surfaces[(int)rs];
-            float j = 1f + ((Hash.Cell(p, 5) % 100) / 1000f - 0.05f) * _o.Mottle;
+            float j = 1f + ((Hash.Of(5, p.X, p.Y, p.Z) % 100) / 1000f - 0.05f) * _o.Mottle;
             V3 sLL = R(lowL), sLR = R(lowR), sHL = R(highL), sHR = R(highR), sBL = R(backL), sBR = R(backR);
             // The slope, its back and its sides are the roof's covering (a verge shows its edge); the underside an eave or a ceiling.
             float slopeCode = draw ? FaceCode(p, b, V3.Cross(sLR - sLL, sHR - sLL).Normalized() is var sn && sn.Y < 0 ? sn * -1f : V3.Cross(sLR - sLL, sHR - sLL).Normalized(), true, rs) : 0f;
@@ -1262,7 +1262,7 @@ public static class Mesher
             V3 R(float x, float y, float z) => o + Shapes.Turn(new V3(x, hung ? 1f - y : y, z), b.Facing);
             Surface cs = Shapes.SurfaceOf(b.Material);
             var buf = chunk.Surfaces[(int)cs];
-            float j = 1f + ((Hash.Cell(p, 5) % 100) / 1000f - 0.05f) * _o.Mottle;
+            float j = 1f + ((Hash.Of(5, p.X, p.Y, p.Z) % 100) / 1000f - 0.05f) * _o.Mottle;
             V3 centre = outer ? R(0.25f, 0.25f, 0.25f) : R(0.45f, 0.45f, 0.45f);
             void Face(V3[] pts, Int3? side, float shade)
             {
@@ -1320,7 +1320,7 @@ public static class Mesher
             V3 o = V3.Of(p);
             Surface s = Shapes.SurfaceOf(b.Material);
             var buf = chunk.Surfaces[(int)s];
-            float j = 1f + ((Hash.Cell(p, 5) % 100) / 1000f - 0.05f) * _o.Mottle;
+            float j = 1f + ((Hash.Of(5, p.X, p.Y, p.Z) % 100) / 1000f - 0.05f) * _o.Mottle;
             void Face(V3[] pts, V3 n, bool shown, bool solid, float shade)
             {
                 if (shown)
@@ -1384,7 +1384,7 @@ public static class Mesher
             V3 o = V3.Of(p);
             Surface s = Shapes.SurfaceOf(b.Material);
             var buf = chunk.Surfaces[(int)s];
-            float j = 1f + ((Hash.Cell(p, 5) % 100) / 1000f - 0.05f) * _o.Mottle;
+            float j = 1f + ((Hash.Of(5, p.X, p.Y, p.Z) % 100) / 1000f - 0.05f) * _o.Mottle;
             foreach (Round.SlopeFace f in Round.Pieces(body, p))
             {
                 if (f.Side == Round.Seam) continue;
@@ -1579,7 +1579,7 @@ public static class Shapes
                 break;
             case BlockType.Crate:
             {
-                uint h = Hash.Cell(p, 77);
+                uint h = (uint)Hash.Of(77, p.X, p.Y, p.Z);
                 float R(int k) => ((h >> (k * 4)) & 15) / 15f;
                 float lift = b.Variant == 1 ? 0.05f : 0f, sz = 0.55f + R(0) * 0.3f, ox = (1 - sz) * R(1), oz = (1 - sz) * R(2);
                 Add(ox, 0, oz, ox + sz, sz * 0.9f + lift, oz + sz);
@@ -2087,7 +2087,7 @@ public static class Shapes
         var l = new List<ShapeBox>(6);
         Rgb c = b.Color;
         Surface s = SurfaceOf(b.Material);
-        uint h = Hash.Cell(p, 77);
+        uint h = (uint)Hash.Of(77, p.X, p.Y, p.Z);
         float R(int k) => ((h >> (k * 4)) & 15) / 15f;
         Rgb dark = c.Scale(0.6f);
 

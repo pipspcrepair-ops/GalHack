@@ -131,7 +131,7 @@ public sealed class RegionPlan
     public static RegionPlan Make(PoiLibrary lib, ILand land, WorldRoll roll, WorldProfile profile, ulong seed, (double X, double Z) landing)
     {
         var plan = new RegionPlan { Roll = roll, _w = land.Width, _h = land.Depth };
-        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Combine(seed, 0x4E610AUL)), landing).Run();
+        new Planner(plan, lib, land, roll, profile, new Rng(Hash.Of(seed, 0x4E610AUL)), landing).Run();
         return plan;
     }
 
@@ -239,7 +239,7 @@ public sealed class RegionPlan
         {
             if (capped && _p.Places.Count >= MaxPlaces) return null;
             // A place whose tech the world never had gives way to its age's own (a launch field to a caravan camp).
-            if (_profile.ForAge(_lib, _lib.Family(family), Hash.Combine((ulong)_p.Places.Count, (ulong)(x * 7 + z))) is not { } aged) return null;
+            if (_profile.ForAge(_lib, _lib.Family(family), Hash.Of((ulong)_p.Places.Count, (ulong)(x * 7 + z))) is not { } aged) return null;
             family = aged.Id;
             var place = new PlannedPlace { Index = _p.Places.Count, Family = family, X = x, Z = z, Region = region?.Index ?? -1, Role = role, Why = why, Serves = serves };
             _p.Places.Add(place);
@@ -473,7 +473,7 @@ public sealed class RegionPlan
                 }
                 for (int k = 0; k < _profile.SecondaryPorts; k++)
                 {
-                    Starport lesser = (Starport)Math.Max((int)Starport.E, (int)_profile.Starport - _r.Range(1, 3));
+                    Starport lesser = (Starport)Math.Max((int)Starport.E, (int)_profile.Starport - _r.Between(1, 2));
                     FamilyDef lesserFam = _profile.LesserPort(_lib, port);
                     if (Spot(at.X, at.Z, 2400, 7000, lesserFam.Id) is { } s && Add(lesserFam.Id, s.X, s.Z, null, "port", "a lesser port") is { } p)
                     {
@@ -524,7 +524,7 @@ public sealed class RegionPlan
         {
             for (int k = 0, n = Count("wreck_field"); k < n; k++)
             {
-                var o = _open[_r.Range(0, _open.Count)];
+                var o = _open[_r.Below(_open.Count)];
                 if (Spot(o.X, o.Z, 0, 1400, "crashed_freighter") is { } s)
                     Add("crashed_freighter", s.X, s.Z, null, "wreck", "it came down here");
             }
@@ -597,7 +597,7 @@ public sealed class RegionPlan
                     float roll = _r.Float();
                     string? id = roll < 0.45f ? Choose(_roll.Poi) : roll < 0.6f && wet ? Choose(_roll.Farm) : null;
                     if (id != null && Blast(id)) id = null;
-                    if (id == null && small.Count > 0) id = small[_r.Range(0, small.Count)];
+                    if (id == null && small.Count > 0) id = small[_r.Below(small.Count)];
                     if (id == null) break;
                     double r1 = k < 3 ? 1200 : 2200;
                     if (Spot(cx, cz, 0, r1, id) is { } s)
@@ -606,7 +606,7 @@ public sealed class RegionPlan
                 // Rough country: a small place on the least rough ground going.
                 for (int k = 0; k < 3 && placed == null && small.Count > 0; k++)
                 {
-                    string id = small[_r.Range(0, small.Count)];
+                    string id = small[_r.Below(small.Count)];
                     if (Spot(cx, cz, 0, 2400, id, null, 40) is { } s)
                         placed = Add(id, s.X, s.Z, null, "cover", "up in the rough country", capped: false);
                 }
@@ -634,7 +634,7 @@ public sealed class RegionPlan
             if (strangers.Count == 0) return;
             for (int k = 0; k < count; k++)
             {
-                var o = _open[_r.Range(0, _open.Count)];
+                var o = _open[_r.Below(_open.Count)];
                 var w = strangers.Select(f => 1f + (int)f.Rarity * 0.8f + f.Ominous * 2f).ToList();
                 FamilyDef f = strangers[Math.Max(0, _r.PickWeighted(w))];
                 if (_p.RegionAt(o.X, o.Z) != null) continue;

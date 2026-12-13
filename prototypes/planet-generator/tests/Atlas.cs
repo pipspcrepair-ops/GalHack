@@ -30,12 +30,12 @@ public partial class Atlas : Node
         for (int a = 0; a < 5; a++)
         for (int s = 0; s < 4; s++)
         {
-            ulong seed = 3000 + rng.NextULong() % 100000;
+            ulong seed = 3000 + rng.Next() % 100000;
             specs.Add(PlanetSpec.Roll(seed, (Archetype)a, s % PlanetSpec.VariantCount, 16));
         }
         for (int i = specs.Count - 1; i > 0; i--) // shuffle so position gives nothing away
         {
-            int j = rng.Next(i + 1);
+            int j = rng.Below(i + 1);
             (specs[i], specs[j]) = (specs[j], specs[i]);
         }
 

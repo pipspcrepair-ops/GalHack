@@ -35,3 +35,19 @@ public readonly record struct WorldKey
         _ => $"seed {Seed}, star {Star}, body {Body}, {Layer.ToString().ToLowerInvariant()}",
     };
 }
+
+/// <summary>What a persistent roll is for: each purpose its own stream under one world and site.</summary>
+public enum Roll { Loot, Drops, Town, Hulk, Traffic }
+
+/// <summary>The one seed helper (ARCHITECTURE.md 4).</summary>
+public static class Seeds
+{
+    /// <summary>
+    /// The seed of a persistent roll: its world, the site it belongs to, what it is for and up to three numbers inside the site (a
+    /// cache's cell). The same arguments give the same roll on every run and machine, however often it is asked for; two sites, or
+    /// one layout's two copies, never share one. Until opaque IDs (root-fix task T3.1a's third slice), <paramref name="site"/> is
+    /// what identifies the site today: a place's spawn seed, a hulk's layout seed, a creature's birth key, 0 for the world itself.
+    /// </summary>
+    public static ulong Seed(WorldKey world, ulong site, Roll purpose, long a = 0, long b = 0, long c = 0) =>
+        Hash.Of(Hash.Of(Hash.Of(Hash.Of(world.Seed, (long)world.Kind, world.Star, world.Body, (long)world.Layer), world.Holder), site), (long)purpose, a, b, c);
+}

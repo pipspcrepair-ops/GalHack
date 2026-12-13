@@ -444,8 +444,6 @@ public sealed record WorldChoice(ulong Seed, Archetype? Archetype, int Variant, 
     {
         text = text?.Trim() ?? "";
         if (ulong.TryParse(text, out ulong n)) return n;
-        ulong h = 1469598103934665603UL;
-        foreach (char c in text) h = (h ^ c) * 1099511628211UL;
-        return h & long.MaxValue;
+        return Hash.Of(text) & long.MaxValue;
     }
 }

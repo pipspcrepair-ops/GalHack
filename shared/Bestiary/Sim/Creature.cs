@@ -58,6 +58,11 @@ public sealed class DummyTarget : ITarget
 public sealed class Creature
 {
     public int Id;
+    /// <summary>
+    /// The key it was born with (its species' seed and its first sim's count), kept when it is carried to another sim, where its
+    /// <see cref="Id"/> is new: what its persistent rolls (its drops) are seeded by, so they are the same however often asked for.
+    /// </summary>
+    public ulong Born;
     /// <summary>Whose body this is when it is someone else's (a sleeper's corpse: the sleeper), its label like a bag's; null for a creature's own. It claims nothing.</summary>
     public object BodyOf;
     public Species Species;

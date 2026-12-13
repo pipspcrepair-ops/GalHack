@@ -30,7 +30,7 @@ public static class PlaceLights
         Rgb kit = inst.Layout.Lamp ?? inst.Kit.Light;
         bool named = inst.Kit.Mood.Length > 0;
         bool high = (inst.Tech ?? inst.Layout.Family.Techs.Select(WorldProfile.Parse).DefaultIfEmpty(TechLevel.Mid).Max()) == TechLevel.High;
-        var rng = new Rng(Hash.Combine(inst.SpawnSeed, 0x11647UL));
+        var rng = new Rng(Hash.Of(inst.SpawnSeed, 0x11647UL));
         int strips = 0;
         // A plain building's lamps hang from its ceilings: where the ceiling over one came down, the lamp hangs from what
         // is left of its room's ceiling, nearest first, or is gone with it.

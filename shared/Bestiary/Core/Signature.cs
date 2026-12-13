@@ -231,7 +231,7 @@ public sealed partial class WorldLife
     public Species MakeKind(string id, SignatureKind k, int n)
     {
         SignatureTables t = Data.Signature;
-        ulong seed = Rng.Mix(Seed, Rng.Hash("signature/" + id));
+        ulong seed = Hash.Of(Seed, Hash.Of("signature/" + id));
         var rng = Rng.For(seed, "signature");
         int era = k.Body == "machine" ? Math.Max(World.Before, World.Now) : World.Now;
         Species s;
@@ -247,7 +247,7 @@ public sealed partial class WorldLife
                 var hosts = Fauna.Species.FindAll(x => Walks(x) && !x.Corrupted && (k.From == "herd" ? x.Behaviour is Behaviour.Herd or Behaviour.Grazer : Hunter(x) > 0));
                 if (hosts.Count == 0) hosts = Fauna.Species.FindAll(x => Walks(x) && !x.Corrupted);
                 if (hosts.Count == 0) return null;
-                Species host = hosts[rng.Int(0, hosts.Count - 1)];
+                Species host = hosts[rng.Between(0, hosts.Count - 1)];
                 s = _generator.Mutate(host, rng.Range(k.Mutation[0], MathF.Max(k.Mutation[0], k.Mutation[1])));
                 if (ReferenceEquals(s, host)) s = host.Copy();
                 s.Mate = null;
@@ -260,7 +260,7 @@ public sealed partial class WorldLife
                 var hosts = new List<Species>();
                 for (int i = 0; i < 5; i++)
                 {
-                    ulong one = Rng.Mix(seed, (ulong)i + 1);
+                    ulong one = Hash.Of(seed, (ulong)i + 1);
                     Species h = Person(id, k, one, Rng.For(one, "signature"), era, t);
                     Finish(h, k, n, one, $"{Seed:x}-own-{id}-{i}");
                     hosts.Add(h);
@@ -302,7 +302,7 @@ public sealed partial class WorldLife
     /// <summary>One of the world's people as the story left them: mutated, wrong-shaped, dressed and armed for it.</summary>
     Species Person(string id, SignatureKind k, ulong seed, Rng rng, int era, SignatureTables t)
     {
-        PersonRole role = Enum.TryParse(k.Roles[rng.Int(0, k.Roles.Length - 1)], out PersonRole r) ? r : PersonRole.Worker;
+        PersonRole role = Enum.TryParse(k.Roles[rng.Between(0, k.Roles.Length - 1)], out PersonRole r) ? r : PersonRole.Worker;
         Occupancy occ = Enum.TryParse(k.Occupancy, out Occupancy o) ? o : Occupancy.Feral;
         float mutation = rng.Range(k.Mutation[0], MathF.Max(k.Mutation[0], k.Mutation[1]));
         Species s = People.Person(seed, role, occ, mutation);
@@ -326,7 +326,7 @@ public sealed partial class WorldLife
         f.Stagger = MathF.Max(f.Stagger, k.Look.Stagger);
         f.Build = Math.Clamp(f.Build + k.Look.Build, 0f, 1f);
         // Their clothes: one colour for a uniform, bright for a costume (faded with the years), or their own.
-        var cloth = Rng.For(Rng.Mix(Seed, Rng.Hash("cloth/" + id)), "cloth");
+        var cloth = Rng.For(Hash.Of(Seed, Hash.Of("cloth/" + id)), "cloth");
         switch (k.Cloth)
         {
             case "uniform":
@@ -366,14 +366,14 @@ public sealed partial class WorldLife
         }
         if (k.Torn) f.Torn = true;
         // The wrong shapes, from the same parts the worms use: a jaw hanging, an arm too long, a hunch, a head on one side.
-        int wrongs = rng.Int(k.Wrongs[0], Math.Max(k.Wrongs[0], k.Wrongs.Length > 1 ? k.Wrongs[1] : k.Wrongs[0]));
+        int wrongs = rng.Between(k.Wrongs[0], Math.Max(k.Wrongs[0], k.Wrongs.Length > 1 ? k.Wrongs[1] : k.Wrongs[0]));
         if (wrongs > 0)
         {
             var pool = new List<Wrong> { Wrong.Jaw, Wrong.Arm, Wrong.Hunch, Wrong.Head };
             rng.Shuffle(pool);
             for (int i = 0; i < Math.Min(wrongs, pool.Count); i++) f.Wrongs |= pool[i];
             if (f.Wrongs.HasFlag(Wrong.Jaw)) f.JawDrop = rng.Range(0.3f, 0.6f);
-            if (f.Wrongs.HasFlag(Wrong.Arm)) { f.LongArm = rng.Int(0, 1); f.ArmStretch = rng.Range(1.18f, 1.34f); }
+            if (f.Wrongs.HasFlag(Wrong.Arm)) { f.LongArm = rng.Between(0, 1); f.ArmStretch = rng.Range(1.18f, 1.34f); }
             if (f.Wrongs.HasFlag(Wrong.Hunch)) f.Stoop = MathF.Max(f.Stoop, rng.Range(0.5f, 0.75f));
             if (f.Wrongs.HasFlag(Wrong.Head)) { f.HeadTilt = rng.Range(0.3f, 0.55f) * (rng.Chance(0.5f) ? 1f : -1f); f.HeadDroop = rng.Range(0.04f, 0.12f); }
         }

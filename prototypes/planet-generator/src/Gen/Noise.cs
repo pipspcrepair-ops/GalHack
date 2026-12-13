@@ -45,9 +45,9 @@ public readonly struct Torus
 /// </summary>
 public sealed class Noise
 {
-    readonly uint _seed;
+    readonly ulong _seed;
 
-    public Noise(ulong seed) { _seed = (uint)Hash.Mix(seed); }
+    public Noise(ulong seed) { _seed = seed; }
 
     /// <summary>Roughly in [-1, 1].</summary>
     public float Sample(double x, double y, double z)
@@ -130,15 +130,7 @@ public sealed class Noise
         return t * t * (gr[0] * x + gr[1] * y + gr[2] * z + gr[3] * w);
     }
 
-    uint Lattice4(int x, int y, int z, int w)
-    {
-        uint h = _seed ^ (uint)x * 0x8DA6B343u ^ (uint)y * 0xD8163841u ^ (uint)z * 0xCB1AB31Fu ^ (uint)w * 0x9E3779B1u;
-        h ^= h >> 15;
-        h *= 0x2C1B3C6Du;
-        h ^= h >> 12;
-        h *= 0x297A2D39u;
-        return h ^ (h >> 15);
-    }
+    uint Lattice4(int x, int y, int z, int w) => (uint)Hash.Of(_seed, x, y, z, w);
 
     /// <summary>The 32 edge midpoints of a 4D hypercube: one zero and three ±1s.</summary>
     static ReadOnlySpan<float> Gradients4 => new float[]
@@ -149,15 +141,7 @@ public sealed class Noise
         1, 1, 1, 0, 1, 1, -1, 0, 1, -1, 1, 0, 1, -1, -1, 0, -1, 1, 1, 0, -1, 1, -1, 0, -1, -1, 1, 0, -1, -1, -1, 0,
     };
 
-    uint Lattice(int x, int y, int z)
-    {
-        uint h = _seed ^ (uint)x * 0x8DA6B343u ^ (uint)y * 0xD8163841u ^ (uint)z * 0xCB1AB31Fu;
-        h ^= h >> 15;
-        h *= 0x2C1B3C6Du;
-        h ^= h >> 12;
-        h *= 0x297A2D39u;
-        return h ^ (h >> 15);
-    }
+    uint Lattice(int x, int y, int z) => (uint)Hash.Of(_seed, x, y, z);
 
     static float Fade(float t) => t * t * t * (t * (t * 6 - 15) + 10);
 

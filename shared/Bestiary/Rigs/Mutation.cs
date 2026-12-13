@@ -60,7 +60,7 @@ public static class Mutation
             // Never so much growth that the body underneath stops reading: a fifth of its bulk at most.
             if (report.BodyVolume > 0f && report.AddedVolume > report.BodyVolume * 0.11f) break;
             float roll = rng.Float();
-            Piece on = roll < 0.6f || (head == null && limbs.Count == 0) ? body : roll < 0.8f && head != null ? head : limbs.Count > 0 ? limbs[rng.Int(0, limbs.Count - 1)] : body;
+            Piece on = roll < 0.6f || (head == null && limbs.Count == 0) ? body : roll < 0.8f && head != null ? head : limbs.Count > 0 ? limbs[rng.Between(0, limbs.Count - 1)] : body;
             // Sized by its width, or by the body piece's bulk where the animal's width isn't that piece's (a gas bag's).
             float across = MathF.Min(s.Body.Width, report.BodyVolume > 0f ? MathF.Cbrt(report.BodyVolume) * 0.75f : s.Body.Width);
             report.AddedVolume += Growth(on, paint, rng, k, across * (on == body ? 1f : 0.6f));
@@ -82,7 +82,7 @@ public static class Mutation
         if (k >= 0.3f && rng.Chance(0.35f + 0.65f * k))
         {
             var tendrils = layout.Pieces.FindAll(p => p.Name.StartsWith("tendril") || p.Name.StartsWith("whisker") || p.Name.StartsWith("feel"));
-            int pick = rng.Int(0, 2);
+            int pick = rng.Between(0, 2);
             if (pick == 2 && tendrils.Count > 0)
             {
                 foreach (Piece t in tendrils) if (LastInChain(layout, t)) Split(t, paint, rng);
@@ -131,11 +131,11 @@ public static class Mutation
         float size = s.Figure != null ? W * 1.05f : MathF.Min(W, H) * 0.9f;
         body.Add(Shape.Sphere, new Vector3(size, size * 0.9f, size), hump, flesh, 0.1f, 0f, null, 12, Mat.Membrane);
         body.Add(Shape.Sphere, Vector3.One * size * 0.5f, hump + new Vector3(-side * size * 0.4f, size * 0.3f, 0f), flesh.Darkened(0.1f), 0.1f, 0f, null, 9, Mat.Membrane);
-        int more = rng.Int(5, 9);
+        int more = rng.Between(5, 9);
         var parts = layout.Pieces.FindAll(p => p.Name is "body" or "head" || p.Name.StartsWith("arm") || p.Name.StartsWith("leg") && p.Name.EndsWith("u") || p.Name.StartsWith("neck") || p.Name.StartsWith("up"));
         for (int i = 0; i < more; i++)
         {
-            Piece on = parts[rng.Int(0, parts.Count - 1)];
+            Piece on = parts[rng.Between(0, parts.Count - 1)];
             float across = on == body ? W : on == head ? s.Body.HeadSize * 0.5f : W * 0.5f;
             report.AddedVolume += Growth(on, paint, rng, k, across);
             report.Growths++;
@@ -206,7 +206,7 @@ public static class Mutation
         {
             case Shape.Loft when m.Loft != null && m.Loft.Count > 2:
             {
-                int i = rng.Int(m.Loft.Count / 5, m.Loft.Count * 4 / 5);
+                int i = rng.Between(m.Loft.Count / 5, m.Loft.Count * 4 / 5);
                 float w = m.Loft.W[i], h = m.Loft.H[i];
                 var local = new Vector3(w * MathF.Cos(theta), m.Loft.Y[i] + h * MathF.Sin(theta), m.Loft.Z[i]);
                 var n = new Vector3(MathF.Cos(theta) / MathF.Max(1e-3f, w), MathF.Sin(theta) / MathF.Max(1e-3f, h), 0f).Normalized();
@@ -253,7 +253,7 @@ public static class Mutation
         var basis = Geo.AlongY(n);
         p.Add(Shape.Sphere, new Vector3(r * 2f, r * 1.5f, r * 1.8f), at + n * r * 0.3f, c, 0.2f, 0f, basis, 12, Mat.Membrane);
         float vol = r * r * r * 0.63f;
-        int satellites = rng.Int(1, 3);
+        int satellites = rng.Between(1, 3);
         for (int j = 0; j < satellites; j++)
         {
             float r2 = r * rng.Range(0.35f, 0.6f), a = rng.Range(0f, MathF.Tau);
@@ -295,7 +295,7 @@ public static class Mutation
     static void EyeCluster(Piece head, Paint k, Rng rng, float side, float hs)
     {
         var center = new Vector3(side * 0.34f, 0.32f, -0.22f) * hs;
-        int n = rng.Int(3, 4);
+        int n = rng.Between(3, 4);
         for (int i = 0; i < n; i++)
         {
             Vector3 at = center + new Vector3(rng.Range(-0.08f, 0.08f), rng.Range(-0.06f, 0.06f), rng.Range(-0.08f, 0.08f)) * hs;

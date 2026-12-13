@@ -195,7 +195,7 @@ public sealed class PlaceLook
             KitRooms = kit.KeepRooms,
             Tech = inst.Tech ?? TechLevel.Mid,
             Alien = kit.Alien || kit.Id.StartsWith("alien") || kit.Faction is Faction.Vharn or Faction.Kessari || kit.Id == "precursor",
-            Seed = (int)(Hash.Combine(inst.Layout.Seed, 0x5EAFUL) & 0xFFF),
+            Seed = (int)(Hash.Of(inst.Layout.Seed, 0x5EAFUL) & 0xFFF),
         };
         RuinAge age = inst.Ruin;
         bool ruined = inst.State == PoiState.Ruined;
@@ -320,7 +320,7 @@ public sealed class PlaceLook
     public int ParamOf(FinishPick p)
     {
         if (p.Param >= 0) return p.Param;
-        uint h = Hash.Cell(new Int3((int)p.Finish, Seed, 7), 0xF1);
+        uint h = (uint)Hash.Of(0xF1, (int)p.Finish, Seed, 7);
         return p.Finish switch
         {
             // Stretcher bond most of all; Flemish and English on older streets.

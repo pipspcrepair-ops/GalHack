@@ -104,7 +104,7 @@ public sealed class PlaceFauna
             plan.Shared = occ.Main != who || occ.Second != null || occ.How != Sharing.Alone;
             // How far gone it is goes by how they hold it: alone (severe), sharing, second, or only a trace (light).
             plan.Severity = deep.Data.Husks.SeverityOf(occ.Main == who, !plan.Shared, occ.Main != who && occ.Second != who,
-                Wildlife.Rng.For(inst.SpawnSeed, "den-severity").Float()) * (turned ? 1f : 0.4f);
+                Rng.For(inst.SpawnSeed, "den-severity").Float()) * (turned ? 1f : 0.4f);
         }
         HoldersOf(inst.Occupancy, inst.State, inst.Townsfolk is { People.Count: > 0 }, deep.Life, plan);
         // A working place nobody lives in or holds (no faction's) has no garrison to keep it clear: it holds what any place does.
@@ -712,7 +712,7 @@ public partial class Caves : Node3D
         var cave = new Cave { Anchor = planet.Canonical(anchor) };
         var terrain = new WTerrain(Height, 40f);
         cave.Sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths };
-        ulong seed = (ulong)(key.Item1 * 73856093L ^ key.Item2 * 19349663L ^ key.Item3 * 83492791L) ^ planet.Spec.Seed;
+        ulong seed = Hash.Of(planet.Spec.Seed, key.Item1, key.Item2, key.Item3);
         int depth = Math.Max(1, (int)((surface - (anchor.Y + floor.Y)) / 12f) + 1);
         List<Creature> made;
         lock (deep.Lock) made = CaveFauna.Populate(cave.Sim, space, deep.Fauna, floor + Vector3.Up, 16f, seed, depth, crawlers: 1, subsisters: (int)MathF.Round(3f * deep.Livable), allow: unseen, dark: deep.Life.Dark);

@@ -72,9 +72,9 @@ public sealed class Clip
     }
 
     /// <summary>Rounds a pull of the trigger lets go: a burst for an automatic, its own burst, else one.</summary>
-    public int Burst(Wildlife.Rng rng) => Def.Trigger switch
+    public int Burst(Rng rng) => Def.Trigger switch
     {
-        Trigger.Auto => rng.Int(3, 5),
+        Trigger.Auto => rng.Between(3, 5),
         Trigger.Burst => Math.Max(1, Def.Burst),
         _ => 1,
     };

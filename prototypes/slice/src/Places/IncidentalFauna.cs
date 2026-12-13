@@ -4,7 +4,6 @@ using System.Linq;
 using Godot;
 using PoiGenerator.Gen;
 using Wildlife;
-using Rng = Wildlife.Rng;
 using PInt3 = PoiGenerator.Gen.Int3;
 
 namespace Slice.Places;
@@ -67,7 +66,7 @@ public static class IncidentalFauna
     public static List<Made> Fill(WildSim sim, UnderBuilt b, HashSet<PInt3> air, ISolidSpace space, Vector3I anchor, (int X, int Z) cell, PlaceFauna.Deep deep, ulong seed, Func<Vector3, bool> allow)
     {
         var made = new List<Made>();
-        var rng = Rng.For(seed ^ (ulong)(cell.X * 73856093L ^ cell.Z * 19349663L), "incidental");
+        var rng = new Rng(Hash.Of(seed, cell.X, cell.Z));
         var floors = new List<(PInt3 C, UnderSpace Room)>();
         var ceilings = new List<PInt3>();
         UnderSpace RoomOf(PInt3 p) => b.Spaces.FirstOrDefault(s => s.Kind is UnderSpaceKind.Junction or UnderSpaceKind.Sump or UnderSpaceKind.Hall && p.X >= s.Min.X && p.X <= s.Max.X && p.Y >= s.Min.Y && p.Y <= s.Max.Y && p.Z >= s.Min.Z && p.Z <= s.Max.Z);
@@ -94,10 +93,10 @@ public static class IncidentalFauna
             var spots = ceiling ? ceilings.Select(c => (C: c, Room: (UnderSpace)null)).ToList() : where.Where(f => CaveFauna.Roomy(space, Local(f.C, anchor), sp)).ToList();
             var group = new List<Creature>();
             if (spots.Count == 0) return group;
-            var home = spots[rng.Int(0, spots.Count - 1)];
+            var home = spots[rng.Between(0, spots.Count - 1)];
             for (int i = 0; i < n && left > 0; i++)
             {
-                var spot = spots.OrderBy(s => (s.C.X - home.C.X) * (s.C.X - home.C.X) + (s.C.Z - home.C.Z) * (s.C.Z - home.C.Z)).Skip(Math.Min(spots.Count - 1, rng.Int(0, 6))).First();
+                var spot = spots.OrderBy(s => (s.C.X - home.C.X) * (s.C.X - home.C.X) + (s.C.Z - home.C.Z) * (s.C.Z - home.C.Z)).Skip(Math.Min(spots.Count - 1, rng.Between(0, 6))).First();
                 Vector3 centre = Local(spot.C, anchor);
                 Creature c = ceiling ? sim.SpawnIn(sp, space, centre, Vector3.Down) : sim.SpawnIn(sp, space, centre + new Vector3(i * 0.7f, 0.3f, 0f));
                 if (c == null) continue;
@@ -116,7 +115,7 @@ public static class IncidentalFauna
         if (life.World.Peopled && folk.Count > 0 && rng.Chance(peopleChance))
         {
             Species who = rng.Weighted(folk, k => k.Weight).Species;
-            Put(who, Math.Min(PeopleMax, rng.Int(who.GroupMin, who.GroupMax)), chambers.Count > 0 ? chambers : floors, Role.People);
+            Put(who, Math.Min(PeopleMax, rng.Between(who.GroupMin, who.GroupMax)), chambers.Count > 0 ? chambers : floors, Role.People);
         }
         // Then what is dangerous: the world's dark, the old machines of a high-tech world, a crawler on the roof of a chamber.
         if (rng.Chance(danger))
@@ -125,8 +124,8 @@ public static class IncidentalFauna
             foreach (Species k in life.Dark.Concat(tech == TechLevel.High ? life.Machines : Array.Empty<Species>()))
                 if (fauna.Indoor(fauna.Holding(k, DeepRole.Lurker, PoiTheme.Industrial)) is { } sized && fauna.Fitted(sized, 4f, 3.2f) is { } fit && (fit.Figure != null || fit.BodyHeight >= DeepFauna.IndoorMin - 0.05f)) pool.Add(fit);
             Species crawler = fauna.For(DeepRole.Crawler, PoiTheme.Industrial, 1);
-            int n = rng.Int(1, ThreatMax);
-            if (pool.Count > 0 && rng.Chance(0.5f)) Put(pool[rng.Int(0, pool.Count - 1)], n, chambers.Count > 0 ? chambers : floors, Role.Threat);
+            int n = rng.Between(1, ThreatMax);
+            if (pool.Count > 0 && rng.Chance(0.5f)) Put(pool[rng.Between(0, pool.Count - 1)], n, chambers.Count > 0 ? chambers : floors, Role.Threat);
             else Put(crawler, n, null, Role.Threat, ceiling: true);
         }
         // Last and cheapest: vermin, a few, wherever there is damp.

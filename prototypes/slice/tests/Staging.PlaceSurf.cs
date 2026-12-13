@@ -351,7 +351,7 @@ public sealed partial class Staging
                         if (BlockInfo.IsFullCube(g.Get(c + side).Type)) s++;
                     }
                 for (int k = 1; k <= 4; k++) if (!g.Get(c + d.Vec() * k).IsAir) s -= 6;
-                s += (int)(Hash.Cell(c, 99) % 3);
+                s += (int)(Hash.Of(99, c.X, c.Y, c.Z) % 3);
                 if (s > score) { score = s; best = (c, d); }
             }
         }

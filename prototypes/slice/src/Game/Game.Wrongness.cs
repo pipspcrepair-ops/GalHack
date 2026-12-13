@@ -86,7 +86,7 @@ public partial class Game
         const float seconds = 3.2f;
         int n = (int)(seconds * rate);
         var data = new byte[n * 2];
-        var rng = new Random(29);
+        var rng = new Rng(29);
         float hiss = 0f;
         for (int i = 0; i < n; i++)
         {
@@ -94,7 +94,7 @@ public partial class Game
             // In slowly, out slowly: a swell, not a sting.
             float env = MathF.Sin(MathF.PI * MathF.Pow(k, 0.6f));
             env *= env;
-            hiss += 0.02f * ((float)rng.NextDouble() * 2f - 1f - hiss);
+            hiss += 0.02f * (rng.Float() * 2f - 1f - hiss);
             float s = 0.5f * MathF.Sin(MathF.Tau * 49f * time) + 0.42f * MathF.Sin(MathF.Tau * 52.5f * time + 0.6f)
                       + 0.06f * MathF.Sin(MathF.Tau * 1870f * time) * (0.5f + 0.5f * MathF.Sin(MathF.Tau * 0.7f * time)) + hiss * 1.4f;
             short v = (short)(Math.Clamp(s * env * 0.8f, -1f, 1f) * 32767);

@@ -34,11 +34,11 @@ public sealed class PaletteEntry
         // Trim of several colours is a painted stripe, regular enough to read as meant.
         if (Type == BlockType.Cube && Role == Role.Decor)
             return Colors[((p.X + p.Y + p.Z) >> 1 & 0xffff) % Colors.Length];
-        if (Role is not (Role.Wall or Role.Roof or Role.Floor)) return Colors[Hash.Cell(p, 17) % (uint)Colors.Length];
+        if (Role is not (Role.Wall or Role.Roof or Role.Floor)) return Colors[Hash.Of(17, p.X, p.Y, p.Z) % (uint)Colors.Length];
         int w = Kit?.PanelWidth ?? 8, h = Kit?.PanelHeight ?? 4;
         int course = Across(p.Y, h);
-        int shift = (int)(Hash.Cell(new Int3(course, 0, 0), 19) % (uint)w); // courses don't line up, like laid sheets
-        uint sheet = Hash.Cell(new Int3(Across(p.X + shift, w), course, Across(p.Z + shift, w)), 17);
+        int shift = (int)(Hash.Of(19, course, 0, 0) % (uint)w); // courses don't line up, like laid sheets
+        uint sheet = (uint)Hash.Of(17, Across(p.X + shift, w), course, Across(p.Z + shift, w));
         if (sheet % 1000 >= (Kit?.PanelShare ?? 0.2f) * 1000f) return Colors[0];
         return Colors[1 + (sheet >> 10) % (uint)(Colors.Length - 1)];
     }

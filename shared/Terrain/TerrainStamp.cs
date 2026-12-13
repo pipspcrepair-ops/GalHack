@@ -444,12 +444,7 @@ public sealed class TerrainStamp
         float tx = (float)(gx - ix), tz = (float)(gz - iz);
         tx = tx * tx * (3 - 2 * tx);
         tz = tz * tz * (3 - 2 * tz);
-        float L(int i, int k)
-        {
-            ulong h = (ulong)(((i % nx + nx) % nx) * 73856093L ^ ((k % nz + nz) % nz) * 19349663L ^ 0x5EAL);
-            h ^= h >> 33; h *= 0xff51afd7ed558ccdUL; h ^= h >> 33;
-            return (h & 0xFFFF) / 65535f;
-        }
+        float L(int i, int k) => Hash.Unit(Hash.Of(0x5EA, (i % nx + nx) % nx, (k % nz + nz) % nz));
         float a = L(ix, iz), b = L(ix + 1, iz), c = L(ix, iz + 1), d = L(ix + 1, iz + 1);
         return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
     }

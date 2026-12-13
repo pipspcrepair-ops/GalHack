@@ -31,34 +31,6 @@ public readonly record struct Tone(float R, float G, float B)
     internal Vector4 Own() => new(R, G, B, 0f);
 }
 
-/// <summary>A small deterministic random source (SplitMix64): world seeds never touch System.Random.</summary>
-public sealed class Dice
-{
-    ulong _state;
-    public Dice(ulong seed) { _state = seed; }
-
-    public static ulong Mix(ulong z)
-    {
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        return z ^ (z >> 31);
-    }
-
-    public static ulong Of(ulong seed, long a, long b = 0) => Mix(seed ^ Mix((ulong)a + 0x9E3779B97F4A7C15UL ^ Mix((ulong)b + 0x632BE59BD9B4E019UL)));
-
-    public ulong Next()
-    {
-        _state += 0x9E3779B97F4A7C15UL;
-        return Mix(_state);
-    }
-
-    public float Unit() => (Next() >> 40) * (1f / (1 << 24));
-    public float Range(float min, float max) => min + (max - min) * Unit();
-    public int Int(int min, int max) => min + (int)((Next() >> 33) % (ulong)(max - min + 1));
-    public bool Chance(float p) => Unit() < p;
-    public T Pick<T>(IReadOnlyList<T> list) => list[(int)((Next() >> 33) % (ulong)list.Count)];
-}
-
 /// <summary>What a plant is for. Every family is a starting point for many forms, on any world.</summary>
 public enum PlantFamily
 {

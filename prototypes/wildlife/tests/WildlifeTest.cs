@@ -744,7 +744,7 @@ public partial class WildlifeTest : Node
                 List<Creature> alive = w.Creatures.Where(c => !c.Removed && c.Alive).ToList();
                 if (alive.Count > 0)
                 {
-                    Creature victim = alive[rng.Int(0, alive.Count - 1)];
+                    Creature victim = alive[rng.Between(0, alive.Count - 1)];
                     w.Kill(victim, null);
                     victim.Removed = true;
                     kills++;

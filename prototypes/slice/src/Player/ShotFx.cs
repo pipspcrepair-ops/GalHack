@@ -182,7 +182,7 @@ public partial class ShotFx : Node3D
 
         s.StarMaterial.AlbedoTexture = f.Style == FlashStyle.Star ? _starTexture : _bloomTexture;
         s.StarMaterial.AlbedoColor = new Color(col.R * dim, col.G * dim, col.B * dim);
-        float flicker = 0.85f + 0.3f * (float)(_fired * 2654435761UL % 1000UL / 1000.0);
+        float flicker = 0.85f + 0.3f * Hash.Unit((ulong)_fired);
         float wide = f.Style == FlashStyle.Star ? 2.4f : f.Style == FlashStyle.Bloom ? 2.0f : 1.5f;
         s.Star.Scale = Vector3.One * size * wide * flicker;
         s.Star.Position = Vector3.Forward * size * 0.15f;
@@ -494,12 +494,12 @@ public partial class ShotFx : Node3D
     {
         const int n = 64;
         var image = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
-        var rng = new Random(7);
+        var rng = new Rng(7);
         for (int y = 0; y < n; y++)
         for (int x = 0; x < n; x++)
         {
             float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
-            float r = MathF.Sqrt(dx * dx + dy * dy) * (0.9f + 0.2f * (float)rng.NextDouble());
+            float r = MathF.Sqrt(dx * dx + dy * dy) * (0.9f + 0.2f * rng.Float());
             float a = Mathf.Clamp(1.1f - r * 1.15f, 0f, 1f);
             float hot = Mathf.Clamp(1f - MathF.Abs(r - 0.18f) * 9f, 0f, 1f) * 0.6f;
             image.SetPixel(x, y, new Color(0.05f + hot * 0.9f, 0.04f + hot * 0.35f, 0.03f, a * a));

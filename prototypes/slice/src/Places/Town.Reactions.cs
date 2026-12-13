@@ -161,13 +161,13 @@ public sealed partial class Town
         if (_kennelled || People.Count == 0) return;
         _kennelled = true;
         WildSim wild = _life.Sim;
-        var rng = Wildlife.Rng.For(Memory.Inst.SpawnSeed, "kennel");
+        var rng = Rng.For(Memory.Inst.SpawnSeed, "kennel");
         if (wild.Beasts.Count == 0 || !rng.Chance(wild.Data.People.Keeps(Memory.Inst.Occupancy?.Main.ToString().ToLowerInvariant()))) return;
-        Species s = wild.Beasts[rng.Int(0, wild.Beasts.Count - 1)];
+        Species s = wild.Beasts[rng.Between(0, wild.Beasts.Count - 1)];
         Slice.Surface.DeepSite site = Memory.Fauna?.Site;
         for (int i = Math.Min(3, 1 + People.Count / 6); i > 0; i--)
         {
-            Vector3 at = World(At(People[rng.Int(0, People.Count - 1)].Spawn.Spot));
+            Vector3 at = World(At(People[rng.Between(0, People.Count - 1)].Spawn.Spot));
             Creature c = site != null ? site.Sim.SpawnIn(s, Memory.Fauna.Space, site.Local(at)) : wild.Spawn(s, _life.PatchLocal(at));
             if (!c.Removed) (site?.Sim ?? wild).Keep(c, this);
         }

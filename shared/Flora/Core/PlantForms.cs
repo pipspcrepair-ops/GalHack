@@ -27,7 +27,7 @@ internal static class PlantForms
 {
     const float Under = -1f;
 
-    public static void Build(Plant p, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    public static void Build(Plant p, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         Genome g = p.Genome;
         switch (p.Form)
@@ -77,7 +77,7 @@ internal static class PlantForms
     static Vector3 Ring(float angle, float radius, float y = 0f) => new(MathF.Cos(angle) * radius, y, MathF.Sin(angle) * radius);
 
     /// <summary>A trunk: flared into the ground, tapering, leaning and bending by the genome.</summary>
-    static (Vector3[] Path, float[] Radii) Trunk(Genome g, Dice d, float height, float radius, float top, int nodes, Anatomy a)
+    static (Vector3[] Path, float[] Radii) Trunk(Genome g, Rng d, float height, float radius, float top, int nodes, Anatomy a)
     {
         var path = new Vector3[nodes + 2];
         var radii = new float[nodes + 2];
@@ -105,7 +105,7 @@ internal static class PlantForms
     }
 
     /// <summary>A limb rising from a point to a point, with a kick in the middle.</summary>
-    static void Limb(Sculptor s, Dice d, Vector3 from, Vector3 to, float radius, float tip, int sides, Vector4 low, Vector4 high)
+    static void Limb(Sculptor s, Rng d, Vector3 from, Vector3 to, float radius, float tip, int sides, Vector4 low, Vector4 high)
     {
         Vector3 mid = Vector3.Lerp(from, to, 0.5f) + new Vector3(d.Range(-1f, 1f), d.Range(0f, 1.4f), d.Range(-1f, 1f)) * (to - from).Length() * 0.09f;
         s.Tube(new[] { from - Vector3.Normalize(to - from) * radius, mid, to }, new[] { radius, (radius + tip) * 0.5f, tip }, sides, low, high);
@@ -114,7 +114,7 @@ internal static class PlantForms
     // ---- Needle and stacked forms -------------------------------------------------------------
 
     /// <summary>Tiers of toothed skirts on a straight trunk; a pagoda's are flat and far apart.</summary>
-    static void Spire(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a, bool pagoda)
+    static void Spire(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a, bool pagoda)
     {
         float H = g.Height, R = H * g.Crown;
         int tiers = far ? Math.Max(2, g.Layers / 2 + 1) : g.Layers, sides = far ? 5 : 9;
@@ -135,7 +135,7 @@ internal static class PlantForms
     }
 
     /// <summary>A tall, narrow flame of billowing masses up a stem that shows at the foot.</summary>
-    static void Spindle(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Spindle(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown * 0.46f, first = H * MathF.Max(g.Stem * 0.5f, 0.1f);
         var (path, radii) = Trunk(g, d, H * 0.8f, g.TrunkRadius, g.TrunkRadius * 0.4f, far ? 2 : 3, a);
@@ -155,7 +155,7 @@ internal static class PlantForms
     }
 
     /// <summary>A central column threaded through lens-shaped layers, each turned a little off the last.</summary>
-    static void Stacked(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Stacked(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown * 0.8f;
         var (path, radii) = Trunk(g, d, H, g.TrunkRadius, g.TrunkRadius * 0.45f, far ? 2 : 3, a);
@@ -177,7 +177,7 @@ internal static class PlantForms
     // ---- Crowned trees ------------------------------------------------------------------------
 
     /// <summary>A trunk forked into limbs, each carrying a faceted mass of leaves: the broad, rounded crown.</summary>
-    static void Domed(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Domed(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, stemH = H * g.Stem, R = H * g.Crown;
         var (path, radii) = Trunk(g, d, stemH, g.TrunkRadius, g.TrunkRadius * 0.68f, far ? 1 : 2, a);
@@ -207,7 +207,7 @@ internal static class PlantForms
     }
 
     /// <summary>Limbs fanning up from a bare trunk to one or more wide, flat canopies.</summary>
-    static void Umbrella(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Umbrella(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, stemH = H * g.Stem, R = H * g.Crown * 1.25f;
         var (path, radii) = Trunk(g, d, stemH, g.TrunkRadius, g.TrunkRadius * 0.62f, far ? 1 : 2, a);
@@ -232,7 +232,7 @@ internal static class PlantForms
     }
 
     /// <summary>A dome with long curtains of leaves hanging from its rim nearly to the ground.</summary>
-    static void Weeping(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Weeping(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, stemH = H * g.Stem, R = H * g.Crown;
         float crown = H - stemH, centre = stemH + crown * 0.45f;
@@ -269,7 +269,7 @@ internal static class PlantForms
     }
 
     /// <summary>A crooked trunk holding flat pads of foliage out on side limbs.</summary>
-    static void CloudPads(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void CloudPads(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown * 0.72f;
         var (path, radii) = Trunk(g, d, H * 0.86f, g.TrunkRadius, g.TrunkRadius * 0.4f, far ? 2 : 4, a);
@@ -288,7 +288,7 @@ internal static class PlantForms
     }
 
     /// <summary>A swollen water-storing trunk and a small, thin crown.</summary>
-    static void Bottle(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Bottle(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, stemH = H * MathF.Max(g.Stem, 0.55f), r = g.TrunkRadius * 2.2f;
         (float, float)[] p = far
@@ -311,7 +311,7 @@ internal static class PlantForms
     }
 
     /// <summary>A tall scaled pole that forks only at the very top into hanging tufts.</summary>
-    static void Pole(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Pole(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, stemH = H * MathF.Max(g.Stem, 0.62f);
         var (path, radii) = Trunk(g, d, stemH, g.TrunkRadius, g.TrunkRadius * 0.7f, far ? 2 : 3, a);
@@ -348,7 +348,7 @@ internal static class PlantForms
     // ---- Fronded forms ------------------------------------------------------------------------
 
     /// <summary>A slender ringed stem with a head of long, arching, folded fronds.</summary>
-    static void Palm(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Palm(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height;
         var (path, radii) = Trunk(g, d, H * 0.92f, g.TrunkRadius, g.TrunkRadius * 0.62f, far ? 2 : 4, a);
@@ -366,7 +366,7 @@ internal static class PlantForms
     }
 
     /// <summary>Great paddle leaves spread in one flat fan on a short stem.</summary>
-    static void FanPalm(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void FanPalm(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, stemH = H * g.Stem * 0.7f;
         var (path, radii) = Trunk(g, d, stemH, g.TrunkRadius, g.TrunkRadius * 0.78f, far ? 1 : 2, a);
@@ -388,7 +388,7 @@ internal static class PlantForms
     }
 
     /// <summary>A forked woody stem, every tip a stiff burst of spikes.</summary>
-    static void SpikeTree(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void SpikeTree(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, stemH = H * g.Stem;
         var (path, radii) = Trunk(g, d, stemH, g.TrunkRadius, g.TrunkRadius * 0.7f, far ? 1 : 2, a);
@@ -414,7 +414,7 @@ internal static class PlantForms
     // ---- Strange forms ------------------------------------------------------------------------
 
     /// <summary>A leafless, forking growth, like coral or antler, its tips swelling into bright knobs.</summary>
-    static void Antler(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Antler(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height;
         var (path, radii) = Trunk(g, d, H * g.Stem, g.TrunkRadius, g.TrunkRadius * 0.76f, 1, a);
@@ -437,7 +437,7 @@ internal static class PlantForms
     }
 
     /// <summary>Stems arching out from one base, each hanging a seed pod like a lantern.</summary>
-    static void Lantern(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Lantern(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown;
         var (path, radii) = Trunk(g, d, H * g.Stem * 0.7f, g.TrunkRadius, g.TrunkRadius * 0.7f, 1, a);
@@ -463,7 +463,7 @@ internal static class PlantForms
     }
 
     /// <summary>A dead, drowned trunk: snapped limbs and no leaves.</summary>
-    static void Snag(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Snag(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height * 0.72f;
         var (path, radii) = Trunk(g, d, H, g.TrunkRadius, g.TrunkRadius * 0.34f, far ? 2 : 3, a);
@@ -480,7 +480,7 @@ internal static class PlantForms
     // ---- Fungal forms -------------------------------------------------------------------------
 
     /// <summary>A stalk under a turned cap: dome, cone, plate, bell or inverted funnel, its gills showing below.</summary>
-    static void Cap(Sculptor s, Dice d, Paints c, Vector3 at, float r, float h, int shape, bool far, Vector3 tilt)
+    static void Cap(Sculptor s, Rng d, Paints c, Vector3 at, float r, float h, int shape, bool far, Vector3 tilt)
     {
         (float, float)[] p = shape switch
         {
@@ -496,7 +496,7 @@ internal static class PlantForms
     }
 
     /// <summary>One or a few stalks, each under a great cap.</summary>
-    static void Capped(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Capped(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown * 1.05f;
         int stems = far ? 1 : g.Clump, shape = g.Layers % 5;
@@ -517,7 +517,7 @@ internal static class PlantForms
     }
 
     /// <summary>A tall stalk with caps set up it one above another, shrinking toward the top.</summary>
-    static void Parasol(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Parasol(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown;
         var (path, radii) = Trunk(g, d, H * 0.94f, g.TrunkRadius, g.TrunkRadius * 0.55f, far ? 2 : 3, a);
@@ -532,7 +532,7 @@ internal static class PlantForms
     }
 
     /// <summary>A single flaring trumpet, hollow at the top.</summary>
-    static void Trumpet(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Trumpet(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown * 0.8f, r = g.TrunkRadius;
         int bells = far ? 1 : g.Clump;
@@ -552,7 +552,7 @@ internal static class PlantForms
     }
 
     /// <summary>A cluster of upright tubes, open at the top, like organ pipes.</summary>
-    static void Organ(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Organ(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, r = g.TrunkRadius;
         int n = far ? 3 : Math.Max(3, g.Clump + 2);
@@ -575,7 +575,7 @@ internal static class PlantForms
     // ---- Dry-country forms --------------------------------------------------------------------
 
     /// <summary>A ribbed column with arms that turn up at the elbow.</summary>
-    static void Candelabra(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Candelabra(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, r = g.TrunkRadius;
         Rib(s, d, Vector3.Zero, Vector3.UnitY, H, r, g, c, far);
@@ -594,7 +594,7 @@ internal static class PlantForms
         }
     }
 
-    static void Rib(Sculptor s, Dice d, Vector3 at, Vector3 axis, float h, float r, Genome g, Paints c, bool far)
+    static void Rib(Sculptor s, Rng d, Vector3 at, Vector3 axis, float h, float r, Genome g, Paints c, bool far)
     {
         (float, float)[] p = far
             ? new[] { (r, Under), (r, h * 0.8f), (r * 0.6f, h), (0.02f, h * 1.04f) }
@@ -604,7 +604,7 @@ internal static class PlantForms
     }
 
     /// <summary>Squat ribbed globes, sitting close together, a few flowers on the crown.</summary>
-    static void Barrel(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Barrel(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height * 0.55f, r = H * 0.5f;
         int n = far ? 1 : g.Clump;
@@ -627,7 +627,7 @@ internal static class PlantForms
     }
 
     /// <summary>Tall thin wands rising from one crown, flecked with leaves, red at the tips.</summary>
-    static void Whips(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Whips(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height;
         int n = far ? 5 : g.Fronds;
@@ -651,7 +651,7 @@ internal static class PlantForms
     }
 
     /// <summary>Flat oval pads growing edge to edge from a stout base.</summary>
-    static void Paddles(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Paddles(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height, size = H * 0.25f;
         void Pad(Vector3 at, Vector3 dir, float k, int depth)
@@ -689,7 +689,7 @@ internal static class PlantForms
     /// a loose, jagged mass that is all tips, and nothing solid to mistake for a stone. Any bright colour
     /// is small flowers sitting on the sprays; the plant itself stays the world's green.
     /// </summary>
-    static void Bush(Genome g, Sculptor s, Dice d, Paints c, Anatomy a)
+    static void Bush(Genome g, Sculptor s, Rng d, Paints c, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown * 1.2f;
         int stems = g.Forks + 1;
@@ -716,7 +716,7 @@ internal static class PlantForms
             for (int k = 0; k < n; k++)
             {
                 Vector3 dir = Ring(spin + k * MathF.Tau / n + d.Range(-0.2f, 0.2f), 1f, d.Range(0.02f, 0.5f));
-                s.Leaf(at - dir * length * 0.1f, dir, Vector3.UnitY, length, g.FrondWidth, c.Under, Vector4.Lerp(c.Mid, c.Top, d.Unit() * 0.6f));
+                s.Leaf(at - dir * length * 0.1f, dir, Vector3.UnitY, length, g.FrondWidth, c.Under, Vector4.Lerp(c.Mid, c.Top, d.Float() * 0.6f));
             }
             for (int k = 0; k < n - 2; k++)
             {
@@ -740,7 +740,7 @@ internal static class PlantForms
     }
 
     /// <summary>Arching fronds from a rooted crown, each a folded, narrow leaf.</summary>
-    static void Fern(Genome g, Sculptor s, Dice d, Paints c, Anatomy a)
+    static void Fern(Genome g, Sculptor s, Rng d, Paints c, Anatomy a)
     {
         s.Tube(new[] { new Vector3(0f, Under * 0.5f, 0f), new Vector3(0f, g.Height * 0.14f, 0f) }, new[] { g.Height * 0.1f, g.Height * 0.06f }, 4, c.BarkLow, c.Bark);
         Vector3 crown = new(0f, g.Height * 0.12f, 0f);
@@ -754,7 +754,7 @@ internal static class PlantForms
     }
 
     /// <summary>A dry, wiry bush: bare forking twigs and only a few small leaves.</summary>
-    static void Thorn(Genome g, Sculptor s, Dice d, Paints c, Anatomy a)
+    static void Thorn(Genome g, Sculptor s, Rng d, Paints c, Anatomy a)
     {
         float H = g.Height, R = H * g.Crown;
         int stems = g.Forks + 3;
@@ -775,7 +775,7 @@ internal static class PlantForms
     }
 
     /// <summary>A rosette of stiff sword leaves, sometimes with a tall flower spike.</summary>
-    static void Rosette(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Rosette(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         float H = g.Height;
         s.Tube(new[] { new Vector3(0f, Under * 0.5f, 0f), new Vector3(0f, H * 0.1f, 0f) }, new[] { H * 0.11f, H * 0.08f }, 5, c.BarkLow, c.Bark);
@@ -799,7 +799,7 @@ internal static class PlantForms
     // ---- Mineral growths ----------------------------------------------------------------------
 
     /// <summary>A cluster of leaning faceted shards.</summary>
-    static void Shards(Genome g, Sculptor s, Dice d, Paints c, bool far, Anatomy a)
+    static void Shards(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
     {
         int n = far ? 2 : g.Clump + 1;
         float H = g.Height, r = g.TrunkRadius, phase = d.Range(0f, MathF.Tau);
@@ -818,23 +818,23 @@ internal static class PlantForms
     // ---- Ground cover -------------------------------------------------------------------------
 
     /// <summary>A tuft of wide blades, dark at the root and light at the tip, curving out from one spot.</summary>
-    static void Tussock(Genome g, Sculptor s, Dice d, Paints c)
+    static void Tussock(Genome g, Sculptor s, Rng d, Paints c)
     {
         float spread = g.Spread;
         for (int i = 0; i < g.Fronds; i++)
         {
-            Vector3 foot = Ring(d.Range(0f, MathF.Tau), spread * MathF.Sqrt(d.Unit()), -0.14f);
+            Vector3 foot = Ring(d.Range(0f, MathF.Tau), spread * MathF.Sqrt(d.Float()), -0.14f);
             Vector3 dir = Ring(d.Range(0f, MathF.Tau), g.Flare * d.Range(0.4f, 1f), 1f);
             s.Blade(foot, dir, g.Height * d.Range(0.68f, 1.1f), g.FrondWidth, g.Arch, 2, c.Under, c.Top, 0f, 0.14f);
         }
     }
 
     /// <summary>A little patch of leaves with small flowers on thin stalks above it.</summary>
-    static void Flowers(Genome g, Sculptor s, Dice d, Paints c)
+    static void Flowers(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
         {
-            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Unit()), -0.1f);
+            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Float()), -0.1f);
             float h = g.Height * d.Range(0.7f, 1.05f);
             Vector3 top = foot + new Vector3(d.Range(-0.1f, 0.1f), h + 0.1f, d.Range(-0.1f, 0.1f));
             s.Tube(new[] { foot, top }, new[] { 0.011f, 0.008f }, 3, c.Under, c.Stalk, false);
@@ -845,7 +845,7 @@ internal static class PlantForms
     }
 
     /// <summary>Low dry scrub: a few wiry twigs from one point, tipped with small leaves.</summary>
-    static void Twigs(Genome g, Sculptor s, Dice d, Paints c)
+    static void Twigs(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
         {
@@ -858,11 +858,11 @@ internal static class PlantForms
     }
 
     /// <summary>Tall stiff stems at the water's edge, with seed heads.</summary>
-    static void Reeds(Genome g, Sculptor s, Dice d, Paints c)
+    static void Reeds(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
         {
-            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Unit()), -0.5f);
+            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Float()), -0.5f);
             float h = g.Height * d.Range(0.75f, 1.08f);
             Vector3 top = foot + new Vector3(d.Range(-0.14f, 0.14f), h, d.Range(-0.14f, 0.14f));
             s.Blade(foot, top - foot, h, g.FrondWidth, 0f, 1, c.Under, c.Top, 0f, 0.1f);
@@ -872,21 +872,21 @@ internal static class PlantForms
     }
 
     /// <summary>Cold-country growth: low overlapping leaf scales hugging the ground, never a dome.</summary>
-    static void Lichen(Genome g, Sculptor s, Dice d, Paints c)
+    static void Lichen(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
         {
-            Vector3 at = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Unit()), -0.08f);
+            Vector3 at = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Float()), -0.08f);
             s.Leaf(at, Ring(d.Range(0f, MathF.Tau), 1f, d.Range(0.3f, 1.3f)), Vector3.UnitY, g.Height * d.Range(0.8f, 1.3f), g.FrondWidth, c.Under, c.Top);
         }
     }
 
     /// <summary>Thin stalks each ending in a small bright head: a fungal lawn.</summary>
-    static void PinStalks(Genome g, Sculptor s, Dice d, Paints c)
+    static void PinStalks(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
         {
-            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Unit()), -0.1f);
+            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Float()), -0.1f);
             float h = g.Height * d.Range(0.6f, 1.1f), r = g.FrondLength * d.Range(0.8f, 1.2f);
             Vector3 top = foot + new Vector3(d.Range(-0.06f, 0.06f), h + 0.1f, d.Range(-0.06f, 0.06f));
             s.Tube(new[] { foot, top }, new[] { g.FrondWidth, g.FrondWidth * 0.7f }, 3, c.Stalk, c.Stalk, false);
@@ -897,11 +897,11 @@ internal static class PlantForms
     // ---- Crops --------------------------------------------------------------------------------
 
     /// <summary>A stand of grain: stiff stalks with heavy heads.</summary>
-    static void GrainCrop(Genome g, Sculptor s, Dice d, Paints c)
+    static void GrainCrop(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
         {
-            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Unit()), -0.2f);
+            Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Float()), -0.2f);
             float h = g.Height * d.Range(0.88f, 1.06f);
             Vector3 top = foot + new Vector3(d.Range(-0.08f, 0.08f), h, d.Range(-0.08f, 0.08f));
             s.Blade(foot, top - foot, h, g.FrondWidth, 0f, 1, c.Under, c.Mid, 0f, 0.1f);
@@ -910,7 +910,7 @@ internal static class PlantForms
     }
 
     /// <summary>A low head of broad, overlapping leaves.</summary>
-    static void LeafCrop(Genome g, Sculptor s, Dice d, Paints c)
+    static void LeafCrop(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
         {
@@ -921,7 +921,7 @@ internal static class PlantForms
     }
 
     /// <summary>A vine on a pole, leaves up its length and fruit hanging from it.</summary>
-    static void VineCrop(Genome g, Sculptor s, Dice d, Paints c)
+    static void VineCrop(Genome g, Sculptor s, Rng d, Paints c)
     {
         float H = g.Height;
         s.Tube(new[] { new Vector3(0f, -0.4f, 0f), new Vector3(0f, H, 0f) }, new[] { 0.03f, 0.02f }, 3, c.BarkLow, c.Bark);

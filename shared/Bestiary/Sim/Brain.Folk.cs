@@ -31,7 +31,7 @@ public static partial class Brain
     static void Folk(WildSim w, Creature c, float dt)
     {
         Herd h = c.Herd ?? Alone(w, c);
-        Party b = h.Party ??= Party.Roll(c.Species, Rng.Mix(c.Species.Seed, (ulong)c.Id));
+        Party b = h.Party ??= Party.Roll(c.Species, Hash.Of(c.Species.Seed, (ulong)c.Id));
         UpdateHerd(w, h, dt);
         Creature lead = Leader(h) ?? c;
         UpdateBand(w, h, b, lead);

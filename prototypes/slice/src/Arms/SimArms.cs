@@ -84,7 +84,7 @@ public sealed class SimArms
         WeaponDef def = _host.Table.OfItem(item);
         if (def == null) return null;
         var rng = Rng.For(s.Seed, "arms", c.Id);
-        k = new Kit { Clip = Clip.Of(def, Zone.Data.Items, def.Delivery == Delivery.Strike ? 0 : rng.Int(1, 3)), Mounted = s.Mechanical, Rng = rng };
+        k = new Kit { Clip = Clip.Of(def, Zone.Data.Items, def.Delivery == Delivery.Strike ? 0 : rng.Between(1, 3)), Mounted = s.Mechanical, Rng = rng };
         k.Reach = def.Delivery == Delivery.Strike || s.Figure == null ? 0.1f : -GunLook.Build(def).Muzzle.Z * HumanBody.ArmScale(s.Figure);
         _kits.Add(c, k);
         return k;

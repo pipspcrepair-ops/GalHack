@@ -247,7 +247,7 @@ public sealed partial class Building
         Lift = Rng.Chance(P.Lift) && Floors + Levels >= 3 && Wm - 13 >= 6;
         if (Lift) maxCx = Wm - 13;
         // The stair sits a third of the way along, away from any wing that would cut the north band.
-        Cx = Math.Clamp((int)(Wm * Rng.Float(0.22f, 0.4f)), 6, Math.Max(6, maxCx));
+        Cx = Math.Clamp((int)(Wm * Rng.Range(0.22f, 0.4f)), 6, Math.Max(6, maxCx));
         Lx = Cx + 5;
         CoreEnd = Lift ? Cx + 7 : Cx + 4;
         if ((Rng.Chance(P.SecondStair) || Wm >= 40) && Wm - (CoreEnd + 1) >= 18 && !Hut) Cx2 = Wm - 10;
@@ -296,7 +296,7 @@ public sealed partial class Building
         {
             if (!Rng.Chance(P.Setback * 0.7f)) continue;
             int nx = Rng.Between(5, Math.Max(5, Math.Min(10, Wm / 3))), nz = Rng.Between(4, Math.Max(4, Math.Min(8, Dm / 3)));
-            int pick = corners[Rng.Range(0, corners.Count)];
+            int pick = corners[Rng.Below(corners.Count)];
             corners.Remove(pick);
             bool east = (pick & 1) != 0, south = (pick & 2) != 0;
             int x0 = east ? Wm - nx : 0, x1 = east ? Wm - 1 : nx - 1;
@@ -324,7 +324,7 @@ public sealed partial class Building
             return f;
         }
         var bars = _bars.ToList();
-        bool setback = s >= 2 && P.Setback > 0f && Hash.Cell(new Int3(s, (int)Spec.X, (int)Spec.Z), (uint)(Wm * 7 + Dm)) % 1000 / 1000f < P.Setback;
+        bool setback = s >= 2 && P.Setback > 0f && Hash.Of((uint)(Wm * 7 + Dm), s, (int)Spec.X, (int)Spec.Z) % 1000 / 1000f < P.Setback;
         if (s < 0 && Basement == "bar") bars = bars.Where(b => !b.Wing).ToList();
         if (setback && s >= 2) bars = bars.Where(b => !b.Wing || b.Z1 - b.Z0 < 12).ToList();
         foreach (var b in bars)
@@ -341,7 +341,7 @@ public sealed partial class Building
                 for (int x = 0; x < W; x++)
                 {
                     int u = eastCorner ? W - 1 - x : x, v = Zm + Dm - 1 - z;
-                    if (u + v * 1.2f < k + (Hash.Cell(new Int3(x, s, z), 613) % 3)) f[x, z] = false;
+                    if (u + v * 1.2f < k + (Hash.Of(613, x, s, z) % 3)) f[x, z] = false;
                 }
         }
         foreach (var n in _notches.Where(n => s >= n.From))
@@ -755,7 +755,7 @@ public sealed partial class Building
             var positions = Enumerable.Range(lo, hi - lo + 1).ToList();
             rng.Shuffle(positions);
             // Prefer cuts near the middle, so rooms come out even.
-            positions = positions.OrderBy(p => Math.Abs(p - (lo + hi) / 2) + rng.Float(0f, 3f)).ToList();
+            positions = positions.OrderBy(p => Math.Abs(p - (lo + hi) / 2) + rng.Range(0f, 3f)).ToList();
             foreach (int pos in positions)
             {
                 var line = comp.Where(c => (alongX ? c.x : c.z) == pos).ToList();
@@ -877,7 +877,7 @@ public sealed partial class Building
                     int along = runsX ? x : z, bay = along % Bay;
                     bool pilaster = above && !corner && open == 1 && bay == 0 && !(Hut && s == 0);
                     bool glazed = above && !corner && open == 1 && bay is 2 or 3 && k >= 1
-                                  && (Hash.Cell(new Int3(along / Bay, s, runsX ? z : x), 31) % 1000) / 1000f < 1f - (1f - P.Windows) * (1f - P.Windows);
+                                  && (Hash.Of(31, along / Bay, s, runsX ? z : x) % 1000) / 1000f < 1f - (1f - P.Windows) * (1f - P.Windows);
                     if (P.Cab && s == Top && above && !corner && !pilaster) C.Set(p, S.Window.Make(p));
                     else if (pilaster)
                     {
@@ -1252,7 +1252,7 @@ public sealed partial class Building
         {
             int z = placed % 2 == 0 ? Zm + 2 : Zm + Dm - 3;
             if (!InFoot(-1, x, z) || NearBreach(L(x, 0, z)) || C.Get(L(x, -1, z)).Role != Role.Floor || C.Get(L(x, -1, z)).Type != BlockType.Cube || !C.Get(L(x, 0, z)).IsAir) continue;
-            int h = 3 + (int)(Hash.Cell(new Int3(x, 0, z), 71) % 3);
+            int h = 3 + (int)(Hash.Of(71, x, 0, z) % 3);
             for (int k = 0; k < h; k++) C.Blocks[L(x, k, z)] = new Block(BlockType.Cube, Material.Steel, vent.Scale(0.85f + 0.05f * (k % 2)), Role.Decor);
             C.Blocks[L(x, h, z)] = new Block(BlockType.Tank, Material.Steel, vent.Scale(0.7f), Role.Decor);
             C.X.Markers.Add(new Marker("vent", L(x, h + 1, z), "a thin breath of air from below"));

@@ -516,7 +516,7 @@ public static class HumanBody
             bool along = open.MouthAlong != Vector3.Right;
             p.Add(Shape.Sphere, along ? new Vector3(R * 0.3f, R * (0.3f + drop * 0.6f), open.Gape * 1.1f) : new Vector3(open.Gape * 1.3f, R * (0.34f + drop * 0.6f), R * 0.24f), mouth, new Color(0.07f, 0.03f, 0.03f), 0f, 0f, null, 7);
             // (A face with no ear holes puts more out of the mouth: never fewer than the human count.)
-            int many = Math.Min(husk.Int(5, 8) + (open.EarHoles ? 0 : 3), 14 - worms); // (sixteen in all at most, two for the nose)
+            int many = Math.Min(husk.Between(5, 8) + (open.EarHoles ? 0 : 3), 14 - worms); // (sixteen in all at most, two for the nose)
             for (int i = 0; i < many; i++)
             {
                 float spread = many == 1 ? 0f : i / (many - 1f) - 0.5f;
@@ -530,7 +530,7 @@ public static class HumanBody
                 Worm(p, f, open.Nose + new Vector3(s * R * 0.08f, 0f, 0f), new Vector3(s * 0.25f, -0.6f, -0.7f), husk.Range(0.5f, 0.75f), 12 + s);
                 worms++;
                 if (!open.EarHoles) continue;
-                int ear = husk.Int(1, 2);
+                int ear = husk.Between(1, 2);
                 for (int i = 0; i < ear && worms < 16; i++, worms++)
                     Worm(p, f, c + new Vector3(s * R * 0.94f, R * 0.04f * i, R * 0.08f), new Vector3(s * 0.9f, -0.2f + 0.35f * i, 0.15f - 0.3f * i), husk.Range(0.55f, 0.9f), 15 + s * 3 + i);
             }
@@ -562,7 +562,7 @@ public static class HumanBody
     {
         var rng = new Rng((ulong)(f.Height * 1000f) ^ 0x7E47UL ^ (ulong)(f.Cloth.R * 997f));
         float T = f.Torso, u = Scale(f), pad = f.Padding, d = f.ChestD * pad;
-        int n = rng.Int(4, 7);
+        int n = rng.Between(4, 7);
         for (int i = 0; i < n; i++)
         {
             float t = rng.Range(0.42f, 0.9f);

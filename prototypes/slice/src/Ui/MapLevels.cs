@@ -458,7 +458,7 @@ public sealed partial class MapLevels
                     // A belt: a broad scatter of rock, with what it is at its own place on it.
                     float across = MathF.Max(e.Width * unit, 3f);
                     ArcIn(g, panel, c, e.Orbit * unit, new Color(C.Accent2, 0.05f), across);
-                    var rocks = new GalaxyRng((ulong)e.Key.GetHashCode(StringComparison.Ordinal) ^ 0x524F434BUL);
+                    var rocks = new Rng((ulong)e.Key.GetHashCode(StringComparison.Ordinal) ^ 0x524F434BUL);
                     for (int i = 0; i < 320; i++)
                     {
                         float a = rocks.Range(0f, Mathf.Tau), r = e.Orbit * unit + (rocks.Float() + rocks.Float() - 1f) * across * 0.5f;
