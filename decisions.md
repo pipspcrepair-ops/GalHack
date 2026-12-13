@@ -192,6 +192,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Husks
 
+- **A Husk mass is made of its world's people** (13 Dec): the hands, feet, faces and other parts sticking out of an infected mass are those of the people you meet on that world. "the body parts sticking out of infected masses would reflect the npcs you would encounter in that world" → playtest-list BestiaryTest entry
 - **Husks are the threat**: worm-hijacked people behind the collapse; Hollows are a lesser fungal infection (8 Nov) → §1 "Husks."
 - **Husks take animals too**: "might as well have husks antagonistic to all life" (17 Nov) → §1
 - **Takeover bands**: five bands rim to core, 1-5%, 1-10%, 1-20%, 1-40%, 1-80% (4 Dec) → §1 "Husk worlds", root-fix-tasks.md
