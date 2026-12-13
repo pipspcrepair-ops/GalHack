@@ -325,3 +325,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked what happens to someone who drifts past the bubble's edge mid-jump (13 Dec): "You can't leave it, the bubble is a sky box."
 - Asked whether the jump bubble is only a look during spool-up or takes what's inside it (13 Dec, after "The question is, what about when jump is winding up?"): "Take what's inside of it, if that's not too much trouble"
 - On trade-routes-proposal.md's five open questions (13 Dec, after "Get an agent to do it now, as an exception."): "I agree with the proposals answers"
+- On the poles (13 Dec): "On a seperate note, we'll need to look at putting caps on the north and south poles, like in Empyrion. Our current method isn't very good."
