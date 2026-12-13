@@ -385,3 +385,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On Planning's nine systems points (14 Dec): "Yes, add all nine. Anything else?"
 - On stock blueprint availability (14 Dec): "Just have all the blueprints available to the player, dude. If they can build them, they'd have the things required to do so."
 - On sensors in stock craft (14 Dec): "Have we got sensors and weather sensors included to?"
+- On switches and sensors (14 Dec): "We don't have switches or sensors..." then "Just add the weather forecast to the sensors"
