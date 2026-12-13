@@ -72,14 +72,12 @@ public partial class Spaceflight
     {
         if (Jumping?.Running == true) return Jumping.Holding ? "IN FOLD" : "SPOOLING";
         if (v == null) return "NOT PILOTING";
-        if (v.Power.Range(FoldDrive) is not { } range) return "NOT FITTED";
+        if (v.Power.Range(FoldDrive) == null) return "NOT FITTED";
         if (v.Structure.Mode != CoreMode.Flight) return "NOT IN FLIGHT";
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
         if (star < 0 || star == StarHere) return "HERE";
         if (v.Power.ShieldUp) return "SHIELDS UP";
-        float ly = LightYearsTo(star);
-        if (v.Power.JumpReach(FoldDrive) < ly) return "OUT OF RANGE";
-        if (range.Reach < ly) return "NO FUEL";
+        if (v.Power.JumpFault(FoldDrive, LightYearsTo(star)) is string far) return far;
         if (v.Power.Supply <= 0) return "NO POWER";
         return null;
     }

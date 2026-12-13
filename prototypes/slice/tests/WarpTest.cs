@@ -381,13 +381,20 @@ public partial class WarpTest : Node
         string saved = Flight.Route(Model.Star).Refusal;
         Check(saved is null or "SHIELDS UP", $"with no shield on the Skiff, the shield switch can't stop it ({saved ?? "clear"})");
         int cells = _ship.Storage.Count("warp-cell");
+        double reach = _ship.Power.JumpReach(Spaceflight.WarpDrive);
+        // The farthest world one jump of the drive reaches, and the farthest of all (past its reach, in a wide system).
+        var round = Model.Bodies.Where(b => b.Parent == Model.Star && b.Kind != OrbiterKind.Belt).OrderByDescending(b => b.Orbit).ToList();
+        Orbiter far = round.FirstOrDefault(b => Flight.Route(b).Au <= reach) ?? round.Last(), farthest = round[0];
+        WarpRoute past = Flight.Route(farthest);
+        Check(past.Au <= reach ? past.Refusal == null : past.Refusal == "OUT OF RANGE",
+            $"one jump goes no further than the drive's reach ({reach:0.#} AU): {Charts.Tidy(farthest.Name)} at {past.Au:0.0} AU says {past.Refusal ?? "clear"}");
         _ship.Storage.Remove("warp-cell", cells);
-        Orbiter far = Model.Bodies.Where(b => b.Parent == Model.Star && b.Kind != OrbiterKind.Belt).OrderByDescending(b => b.Orbit).First();
         Check(Flight.Route(far).Refusal == "NO FUEL", $"with no warp cells the drive won't spool ({Flight.Route(far).Refusal}, {Flight.Route(far).Cells} cells to {Charts.Tidy(far.Name)})");
         _ship.Storage.Add("warp-cell", cells);
         WarpRoute r = Flight.Route(far);
         Check(r.Refusal == null && r.Cells == (int)Math.Ceiling(r.Au - 1e-9) && Math.Abs(r.TripSeconds - Math.Max(2, r.Au * 6)) < 0.01, $"the route to {r.Name}: {r.Au:F2} AU, {r.Cells} cells, {r.SpoolSeconds:F0} + {r.TripSeconds:F0} s");
-        Check(_game.Visor != null && _ship.Power.Range(Spaceflight.WarpDrive)?.Reach == cells, $"the WARP gauge's reach is the cells' ({_ship.Power.Range(Spaceflight.WarpDrive)?.Reach:F0} AU)");
+        double gauge = _ship.Power.Range(Spaceflight.WarpDrive)?.Reach ?? -1;
+        Check(_game.Visor != null && gauge == Math.Min(cells, reach), $"the WARP gauge's reach is the cells', no further than the drive's: the reach warp itself allows ({gauge:0.#} AU; {cells} cells, the drive {reach:0.#} AU)");
     }
 
     /// <summary>

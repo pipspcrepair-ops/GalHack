@@ -493,13 +493,8 @@ public partial class LivingTest : Node
         }
         Check(blocked.Count == 0, $"every piece has a use side open to the room: {string.Join(", ", blocked)}");
 
-        Vector3 site = play.FlatSpot(_game.Start, 40f, span: 16f);
-        float ground = _game.Zone.Grounds.Natural(site.X, site.Z);
-        s.DirtyChunks.Clear();
-        _game.Builder.FellUnder(s, new Transform3D(Basis.Identity, new Vector3(site.X, ground + 0.5f, site.Z))); // no tree grows through the cabin
-        Vessel v = Vessel.SpawnBase(_game.Zone, s, new N.Vector3(site.X, ground + 0.5f, site.Z), 0f);
+        Vessel v = Stage(s, play.FlatSpot(_game.Start, 40f, span: 16f));
         v.Storage.Add("biofuel", 40);
-        foreach (Int3 c in s.Blocks().Select(b => b.pos).ToList()) v.ClearGround(c);
         // Doors open, and walk the rooms.
         foreach (var (p, b) in s.Blocks().Where(x => s.TypeOf(x.block).IsDoor).ToList())
         {
@@ -572,17 +567,8 @@ public partial class LivingTest : Node
         string purpose = rooms.FirstOrDefault(r => r.Cells.Contains(new Int3(0, 1, -3))) is Room room ? RoomUse.Of(s, room) : null;
         Check(purpose == "bridge", $"a room with a holo-table is read as a bridge ({purpose ?? "none"})");
 
-        Vector3 site = play.FlatSpot(_game.Start, 70f, startAngle: 2.6f, span: 16f);
-        float ground = _game.Zone.Grounds.Natural(site.X, site.Z);
-        s.DirtyChunks.Clear();
-        _game.Builder.FellUnder(s, new Transform3D(Basis.Identity, new Vector3(site.X, ground + 0.5f, site.Z)));
-        Vessel v = _bridge = Vessel.SpawnBase(_game.Zone, s, new N.Vector3(site.X, ground + 0.5f, site.Z), 0f);
+        Vessel v = _bridge = Stage(s, play.FlatSpot(_game.Start, 70f, startAngle: 2.6f, span: 16f));
         v.Storage.Add("biofuel", 40);
-        var (lo, hi) = s.Bounds();
-        for (int x = lo.X; x <= hi.X; x++) // its blocks and the air in it: no ground left inside on a slope
-            for (int y = lo.Y; y <= hi.Y; y++)
-                for (int z = lo.Z; z <= hi.Z; z++) v.ClearGround(new Int3(x, y, z));
-        v.ApplyEdits();
         Vector3 World(Int3 c) => v.ToWorld(StructureBridge.CellCenter(s, c));
         _game.Survivor.PlaceOutside(World(new Int3(0, 1, -3)).ToNumerics());
         foreach (int x in _drive.Wait(40)) yield return x;
@@ -618,6 +604,25 @@ public partial class LivingTest : Node
         string refusal = body == null ? "NO TARGET" : _game.Spaceflight.Route((PlanetSurface.Skies.Orbiter)body.Key, v).Refusal;
         Check(prompt == "E  Jump" && said != null && said == refusal && _game.Spaceflight.Jumping == null,
             $"E on the pedestal is the jump key for the base, refused as J refuses a structure with no warp drive ({prompt}: {said ?? "nothing said"}; the route says {refusal})");
+    }
+
+    /// <summary>
+    /// Sets a base down on the ground at <paramref name="spot"/>: no tree through it, and no ground left anywhere in its bounds, its
+    /// blocks' cells and the air in its rooms alike (on a slope or a rough world the ground would rise through its floors).
+    /// </summary>
+    Vessel Stage(Structure s, Vector3 spot)
+    {
+        float ground = _game.Zone.Grounds.Natural(spot.X, spot.Z);
+        var frame = new Transform3D(Basis.Identity, new Vector3(spot.X, ground + 0.5f, spot.Z));
+        s.DirtyChunks.Clear();
+        _game.Builder.FellUnder(s, frame);
+        Vessel v = Vessel.SpawnBase(_game.Zone, s, frame.Origin.ToNumerics(), 0f);
+        var (lo, hi) = s.Bounds();
+        for (int x = lo.X; x <= hi.X; x++)
+            for (int y = lo.Y; y <= hi.Y; y++)
+                for (int z = lo.Z; z <= hi.Z; z++) v.ClearGround(new Int3(x, y, z));
+        v.ApplyEdits();
+        return v;
     }
 
     // ---- pictures --------------------------------------------------------------------------------------
@@ -668,17 +673,7 @@ public partial class LivingTest : Node
                 var (a, b) = At(line, t.Id, low);
                 line.Set(a, b);
             }
-            Vector3 spot = new Playthrough(_game).FlatSpot(_game.Start, 60f, startAngle: r * 1.1f, span: 24f);
-            float ground = _game.Zone.Grounds.Natural(spot.X, spot.Z);
-            var frame = new Transform3D(Basis.Identity, new Vector3(spot.X, ground + 0.5f, spot.Z));
-            line.DirtyChunks.Clear();
-            _game.Builder.FellUnder(line, frame);
-            Vessel lv = Vessel.SpawnBase(_game.Zone, line, frame.Origin.ToNumerics(), 0f);
-            var (lo, hi) = line.Bounds();
-            for (int x = lo.X; x <= hi.X; x++) // its blocks and the air over its floor: no ground left on a slope
-                for (int y = lo.Y; y <= hi.Y; y++)
-                    for (int z = lo.Z; z <= hi.Z; z++) lv.ClearGround(new Int3(x, y, z));
-            lv.ApplyEdits();
+            Vessel lv = Stage(line, new Playthrough(_game).FlatSpot(_game.Start, 60f, startAngle: r * 1.1f, span: 24f));
             Vector3 L(float x, float y, float z) => lv.ToWorld(StructureBridge.CellCenter(line, Int3.Zero) + new N.Vector3(x, y, z));
             _game.Survivor.PlaceOutside(L(-1.2f, 1f, -1.5f).ToNumerics());
             Vector3 eye = L(6.5f, 4f, -13f), at = L(6.5f, 1.0f, -0.5f);

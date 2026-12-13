@@ -93,21 +93,21 @@ public partial class Spaceflight
         int cells = isShort ? 0 : (int)Math.Ceiling(au * per - 1e-9);
         double trip = Math.Max(Warping.LeastTripSeconds, isShort ? 0 : au * Warping.TripSecondsPerAu);
         string name = wreck != null ? wreck.Name : Charts.Tidy(body.Name);
-        return new WarpRoute(body, wreck, name, isShort, au, cells, spool, trip, Refusal(v, body, wreck, isShort, cells), v);
+        return new WarpRoute(body, wreck, name, isShort, au, cells, spool, trip, Refusal(v, body, wreck, isShort, isShort ? 0 : au), v);
     }
 
     /// <summary>What stops a warp now, as the console shows it, or null.</summary>
-    string Refusal(Vessel v, Orbiter body, Vessel wreck, bool isShort, int cells)
+    string Refusal(Vessel v, Orbiter body, Vessel wreck, bool isShort, double au)
     {
         if (Jumping?.Running == true) return Jumping.Holding ? "IN WARP" : "SPOOLING";
         if (v == null) return "NOT PILOTING";
-        if (v.Power.Range(WarpDrive) is not { } range) return "NOT FITTED";
+        if (v.Power.Range(WarpDrive) == null) return "NOT FITTED";
         if (v.Structure.Mode != CoreMode.Flight) return "NOT IN FLIGHT";
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
         if (wreck == null && Here.Body == body && v.Body.Position.ToGodot().DistanceTo(Here.Centre) < HighOrbit(Orbit, Here) + 500f) return "HERE";
         if (isShort && v.Body.Velocity.Length() < Warping.ShortRangeSpeed) return $"UNDER {Warping.ShortRangeSpeed:F0} M/S";
         if (v.Power.ShieldUp) return "SHIELDS UP";
-        if (range.Reach < cells) return "NO FUEL";
+        if (v.Power.JumpFault(WarpDrive, au) is string far) return far;
         if (v.Power.Supply <= 0) return "NO POWER";
         return null;
     }
