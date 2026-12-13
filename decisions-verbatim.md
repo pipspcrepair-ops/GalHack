@@ -339,3 +339,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the greyed sheets (13 Dec, in the designer's session): "I'd move the bunker ladder to the foot of the bed. Also, the gyro alt appears featureless. I'd rotate the gyro so it's hollow faces outwards, and have the scavenger laser look as an alter to the mining laser"
 - On the greyed joins row (13 Dec, in the designer's session): "The corner desks are pretty fucking bad."
 - On the redone desk joins (13 Dec, in the designer's session): "These desks are awful. Stop making them, lets not at them at all"
+- On dropping the desks (13 Dec): "I took back the instruction"; then: "I was just frustrated by the bad desks"; in the designer's session: "look, I take it back", then "just do fucking desks that aren't shit"

@@ -190,6 +190,28 @@ def counter_corner(s):
     B(s, 0, 0.86, 0, 1, 0.9, 0.6, TOP); B(s, 0.4, 0.86, 0.6, 1, 0.9, 1.0, TOP)
     B(s, 0.2, 0.62, 0.57, 0.24, 0.72, 0.59, DARK); B(s, 0.41, 0.62, 0.8, 0.43, 0.72, 0.84, DARK)
 
+def desk(W, ped="+x", leg=True):
+    """Top 0.75, 0.7 deep; a drawer pedestal at one end, an end panel at the other (none where it joins), a back panel, knee room."""
+    def build(s):
+        B(s, 0, 0.72, 0, W, 0.75, 0.7, TOP)
+        px = (W - 0.42, W) if ped == "+x" else (0, 0.42)
+        B(s, px[0], 0, 0, px[1], 0.72, 0.66, BODY)
+        s._box = (px[0], 0, 0, px[1], 0.72, 0.66); s._last = s.pieces[-1]
+        for v in (0.24, 0.48): rc(s, "+z", 0.02, v - 0.006, 0.4, v + 0.006, DARK)
+        for v in (0.12, 0.36, 0.6): B(s, px[0] + 0.17, v - 0.015, 0.66, px[0] + 0.25, v + 0.015, 0.68, DARK)
+        k0, k1 = (0, px[0]) if ped == "+x" else (px[1], W)
+        if leg:
+            lx = (0, 0.04) if ped == "+x" else (W - 0.04, W); B(s, lx[0], 0, 0, lx[1], 0.72, 0.66, FRAME)
+            k0, k1 = (0.04, px[0]) if ped == "+x" else (px[1], W - 0.04)
+        B(s, k0, 0.15, 0.02, k1, 0.72, 0.04, FRAME)
+    return build
+
+def desk_corner(s):
+    """The joined unit where desks meet on two perpendicular sides (+x and +z): the top turns an L along the back and -x walls."""
+    B(s, 0, 0.72, 0, 1, 0.75, 0.7, TOP); B(s, 0, 0.72, 0.7, 0.7, 0.75, 1.0, TOP)
+    B(s, 0, 0, 0, 0.06, 0.72, 0.06, FRAME)
+    B(s, 0.06, 0.15, 0.02, 1, 0.72, 0.04, FRAME); B(s, 0.02, 0.15, 0.06, 0.04, 0.72, 1.0, FRAME)
+
 def screen(n):
     """Wall screens joined into one bank: one panel, a frame only round the outside; pictograms and graphs, no text."""
     def build(s):
@@ -536,6 +558,11 @@ def cards():
         C("Bench · 1×1×1", "seat 0.45 · 0.5 deep").put(bench(1), (1, 1, 1)).use(0, 1).fig(sit(0.45), (0.5, 0.72), FZ),
     ]
     work = [
+        C("Desk · 1×1×1", "top 0.75 · 0.7 deep").put(desk(1), (1, 1, 1), wall=True).put(seat, (1, 1, 1), at=(-0.19, 0.7), rot=2, box=False).use(0, 1).fig(sit(0.45, hands={"r": (0.2, 0.8, 0.6), "l": (-0.2, 0.8, 0.6)}), (0.31, 1.04), BZ),
+        C("Desk · 2×1×1", "top 0.75 · 0.7 deep").put(desk(2), (2, 1, 1), wall=True).put(seat, (1, 1, 1), at=(0.29, 0.7), rot=2, box=False).use(0, 1).use(1, 1).fig(sit(0.45, hands={"r": (0.2, 0.8, 0.6), "l": (-0.2, 0.8, 0.6)}), (0.79, 1.04), BZ),
+        C("Desk · corner", "two desks joined into an L").put(desk_corner, (1, 1, 1), wall=True).slab(-0.06, -0.06, 0, 1, 1).put(desk(1, ped="+x", leg=False), (1, 1, 1), at=(1, 0), wall=True)
+            .put(desk(1, ped="-x", leg=False), (1, 1, 1), at=(0, 1), rot=3, wall=True)
+            .put(seat, (1, 1, 1), at=(0.6, 0.7), rot=2, box=False).use(1, 1).fig(sit(0.45, hands={"r": (0.2, 0.8, 0.6), "l": (-0.2, 0.8, 0.6)}), (1.1, 1.04), BZ),
         C("Wall screen · 1×1", "centre 1.4 · 0.045 proud").slab(0, -0.06, 1, 0, 2.2).put(screen(1), (1, 2, 0.05), box=False).on_wall().fig(stand(), (0.5, 0.62), BZ),
         C("Wall screen · bank of 3", "centre 1.4 · 0.045 proud").slab(0, -0.06, 3, 0, 2.2).put(screen(3), (3, 2, 0.05), box=False).on_wall().fig(stand(), (1.5, 0.62), BZ),
         C("Console · 1×1×1", "sloped panel at 0.94").put(console, (1, 1, 1), wall=True).use(0, 1).fig(stand(hands={"r": (0.15, 0.99, 0.42), "l": (-0.15, 0.99, 0.42)}), (0.5, 0.72), BZ)]
