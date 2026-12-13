@@ -23,6 +23,10 @@ public sealed class BuildContext
     public WorldForce Force { get => _force; init => _force = value ?? new WorldForce(); }
     WorldForce _force = new();
 
+    /// <summary>What its build is doing now (terrain, places, siting a wanted place, infrastructure, finishing; built), read from any thread.</summary>
+    public string Phase { get => _phase; set => _phase = value; }
+    volatile string _phase = "waiting for a worker";
+
     /// <summary>This world's load: what was laid out or built unasked while it loaded.</summary>
     public readonly PlaceLoad Load = new();
 

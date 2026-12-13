@@ -48,6 +48,9 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// <summary>How many candidates its search put to the site's checks (never more than <see cref="PoiSiting.Budget"/>).</summary>
     public int Tried { get; init; }
 
+    /// <summary>How many of its search's fits repeated one it had already made (none: it fits each spot and heading once).</summary>
+    public int Refits { get; init; }
+
     /// <summary>The z of a step's middle (step 0 is the landing at the door).</summary>
     public static float StepZ(int k) => -(RoomZ + 1 + k) * Cell;
 
@@ -115,7 +118,7 @@ public static partial class PoiSiting
         why = null;
         var ways = new List<N.Vector3>();
         world.WalkableWays(plan, new Hunt(), out _, ways);
-        plan = plan with { Blueprint = Blueprint(plan.Steps, k => world.Roofed(plan, k)), Ways = ways, Tried = tried };
+        plan = plan with { Blueprint = Blueprint(plan.Steps, k => world.Roofed(plan, k)), Ways = ways, Tried = tried, Refits = world.Refits };
         var (stamp, footprint) = world.Carve(plan, family.Name);
         var lo = new TInt3((int)MathF.Floor(plan.Origin.X), (int)MathF.Floor(plan.Origin.Y), (int)MathF.Floor(plan.Origin.Z));
         N.Vector3 exit = plan.Exit;
@@ -379,7 +382,7 @@ public static partial class PoiSiting
                     foreach (float turn in new[] { 0f, 0.6f, -0.6f })
                     {
                         if (!hunt.Take()) return null;
-                        if (Fit(p, toward + turn, strict: false) is not (N.Vector3 origin, int steps)) continue;
+                        if (Fitted(p, toward + turn, strict: false) is not (N.Vector3 origin, int steps)) continue;
                         var site = new BuriedPlan(origin, toward + turn, steps, target, poi, new N.Vector2(p.X - near.X, p.Z - near.Z).Length());
                         if (Keeps(site, hunt).All(k => k.Kept)) return hunt.Took(site);
                     }
@@ -407,7 +410,7 @@ public static partial class PoiSiting
                         {
                             if (!hunt.Take()) break;
                             float heading = toward + turn;
-                            if (Fit(p, heading, strict) is not (N.Vector3 origin, int steps)) continue;
+                            if (Fitted(p, heading, strict) is not (N.Vector3 origin, int steps)) continue;
                             var site = new BuriedPlan(origin, heading, steps, target, poi, r);
                             if (!Keeps(site, hunt).All(k => k.Kept)) continue;
                             WalkableWays(site, hunt, out bool towardPlace);
@@ -574,9 +577,23 @@ public static partial class PoiSiting
             return floor - BuriedPlan.Floor < AboveSea(strict) ? null : floor;
         }
 
+        /// <summary>
+        /// A spot and heading's fit (<see cref="Fit"/>), made once a search: the ladder's rungs and the free-air pass come back to the
+        /// same spots and headings, and ask other walks and air of a fit, never another fit. Each still takes a candidate.
+        /// </summary>
+        (N.Vector3 origin, int steps)? Fitted(N.Vector3 p, float heading, bool strict) =>
+            _fitted.TryGetValue((p, heading, strict), out var fit) ? fit : _fitted[(p, heading, strict)] = Fit(p, heading, strict);
+
+        readonly Dictionary<(N.Vector3, float, bool), (N.Vector3 origin, int steps)?> _fitted = new();
+        int _fits;
+
+        /// <summary>How many fits repeated one already made (<see cref="Fitted"/>: none).</summary>
+        public int Refits => _fits - _fitted.Count;
+
         /// <summary>The room's floor height and the steps to the surface for a spot and a heading, if the ground there will do.</summary>
         (N.Vector3 origin, int steps)? Fit(N.Vector3 p, float heading, bool strict)
         {
+            _fits++;
             float aboveSea = AboveSea(strict), uneven = strict ? 3f : RoughUneven;
             N.Quaternion turn = MathX.Yaw(heading);
             N.Vector3 At(float x, float z) => p + MathX.Rotate(turn, new N.Vector3(x, 0f, z));

@@ -401,9 +401,11 @@ public static partial class PoiSiting
         bool Buried(PlanetSurface.Skies.PlaceWant want) => lib.Families.FirstOrDefault(f => f.Id == want.Family)?.Buried == true;
         void Want(int n)
         {
+            build.Phase = $"places: siting {set.Places[n].Family}";
             List<PoiSite> made = SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out string why) ?? throw new PlaceWantUnmet(spec, set.Places[n], why);
             foreach (PoiSite s in made) s.Want = set.Places[n];
             sites.AddRange(made);
+            build.Phase = "places";
         }
         for (int n = 0; n < set.Places.Length; n++)
             if (!Buried(set.Places[n])) Want(n);
