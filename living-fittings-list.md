@@ -8,7 +8,7 @@ The ask (owner, 12 Dec): "There are also interior living blocks we should be abl
 
 - **One deco block, a gallery of pieces** (DESIGN.md, "Decorations"): tables, toilets, bunks and the rest are built under the one universal deco block, picking the piece from a gallery. Each piece then takes a **style**, picked like a construction block's shape (owner, 12 Dec). A style keeps its piece's cells, so a placed piece can be restyled where it stands.
 - **Real size, against a 1.8 m body.** Anything a person sits, lies or stands in is sized so a 1.8 m body visibly uses it (owner, 12 Nov; T7.34's fixed devices). Most of Empyrion's living pieces fill one 2 m cell (its bed, bunk, toilet and locker are 1×1×1). The 12 Dec halfway rule (one Empyrion block = one 1 m block) would make a bed 1 m long, so living pieces go by real size, with Empyrion as reference only.
-- **Drawn at real size, never stretched.** A piece is modelled at the size in the table, set at the bottom and front of its cells. Today's deco mesh is scaled to fill its rounded-up cells (one-metre-grid.md 8), which would make a 0.5 m nightstand 1 m tall. For living pieces, that scaling gives way (default).
+- **Drawn at real size, never stretched.** A piece is modelled at the size in the table, set at the bottom of its cells: a wall piece (counter, sink, hob, locker, shelf, cabinet, console, basin) against the back of its cells with its use side at the front, a free-standing piece (table, bed, bath, chest, bin, planter, medical stand) at the front as before (designer, 13 Dec: front-set wall pieces stood 0.4 to 0.6 m off the wall). Today's deco mesh is scaled to fill its rounded-up cells (one-metre-grid.md 8), which would make a 0.5 m nightstand 1 m tall. For living pieces, that scaling gives way (default).
 - **Pieces combine** ("Nothing bespoke", 7 Nov). Benches, lockers, shelves, basins and curtains join with a like neighbour of the same style: one seat, trough or rail, sides only at the outer edges, ends finished where a run stops. A bed placed on a bed becomes a bunk. Tables and counters don't join: they come in sizes, picked like a door's size (owner, 12 Dec), and a longer run is sized units set end to end, meeting flush.
 - **Flavour, not machines** (default). No living piece adds storage, power use or a job. The working pieces stay the devices T7.34 sizes: the cryopod, the healing booth, refrigeration, the replicators and lights. In places, P8's loot may sit in a storing piece.
 - **Doors open by hand.** Locker, wardrobe and cabinet doors have no locks. Using a locker opens its contents and the door stays shut (owner, 6 Dec, the bunker locker).
@@ -16,6 +16,13 @@ The ask (owner, 12 Dec): "There are also interior living blocks we should be abl
 - **A use cell.** Each piece names its use side: one clear cell there, plus DESIGN.md's 0.9 m walk from every door to each use side (owner, 15 Nov).
 
 Sizes are cells **wide × high × deep** (width across the front, depth front to back), then the real size in metres.
+
+- **Settled with the greyed sheet** (designer, 13 Dec, living-fittings-sheet-1 to -4.png, from the list's own rules):
+  - A counter corner is a join, not a piece: a counter unit with like neighbours on two perpendicular sides becomes the corner unit, its top an L, so both runs meet it flush.
+  - Stacked beds keep 1.0 m clear above each lower mattress (a seated 1.8 m body needs about 0.94 m): tops at 0.45, 1.6 and 2.75 m, in 1×2×2 and 1×3×2.
+  - The planter's pot is 1×1×1; its plants are separate plant pieces set into it, which may rise above it.
+  - The curtain's rail sits at 1.95 m, inside 1×2×1.
+  - Open with the owner: whether the counter's 2×1×3 is an island 3 cells long, two 0.6 m runs back to back worked from both sides (as the sheet draws it).
 
 ## The pieces, by what a room is for
 
