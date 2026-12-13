@@ -307,3 +307,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (13 Dec): "This opens up countermeasures for serious mid to late game weapons, including nuclear and anti-matter bombs"
 - Asked, in the designer's session, "Switch recoil strength to a per-shot target of about 3° of pitch?" (13 Dec): "Yes, per-shot target"
 - On NPCs and flora vanishing in places (13 Dec): "An unrelated issue I've noticed, is the aggressive hiding of NPCs and flora in POI's based on height-positioning. It's easily observed that one we move sufficiently away from an NPC's height, they'll disappear while we still see them. This can be through a window, or even at the foot of stairs we're at the top of, looking down at an enemy"
+- Then (13 Dec): "My understanding is that we employed this method, as it was the massive amount of procedural animation being done. Perhaps, we really should consider limiting procedural animation for the sake of this issue"
