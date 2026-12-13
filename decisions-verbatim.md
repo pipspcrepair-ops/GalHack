@@ -356,3 +356,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On naming (13 Dec, in the designer's session): "The official name for high-grav folk is squat-landers"
 - On squat-landers' stairs (13 Dec, in the designer's session): "If the the squat-landers are high tech, and use core structures, the interior of those is fine to have ladders and stairs."
 - Then: "Or not, depends on culture"
+- On squat-lander seating (13 Dec, in the designer's session): "Squat-lander chairs could be stools or benches, no armrests"
