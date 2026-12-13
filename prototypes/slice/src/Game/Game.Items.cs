@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -60,7 +60,11 @@ public partial class Game
     /// </summary>
     public Aimed Aim()
     {
-        if (Zone.Look(Local.Body, UseReach, Mask.Use, out LookHit look) && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
+        bool hit = Zone.Look(Local.Body, UseReach, Mask.Use, out LookHit look);
+        // A world of a holo-table's projection (light, no shape: nothing else the look could meet), if nothing solid is nearer.
+        if (ChartAimed(Local.Body.WorldEye(), Local.Body.WorldLook()) is var (table, body)
+            && (!hit || look.Distance > table.Shown(body).DistanceTo(Local.Body.WorldEye()))) return new Aimed(UseKind.Chart, (table, body), default);
+        if (hit && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
         if (Local.Body.Zone.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
         return default;
     }
@@ -82,7 +86,7 @@ public partial class Game
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
-                : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
+                : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
         if (Zone.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
@@ -147,6 +151,12 @@ public partial class Game
                 var sender = (Vessel)aim.Thing;
                 Menu.OpenCore(sender, sender.Machines.Count); // its send page, after its machines
                 break;
+            case UseKind.Chart when aim.Thing is (GalHack.Orrery.HoloTable table, GalHack.Orrery.OrreryBody body):
+                table.Map.Select(body); // the jump target, as the map sets it
+                break;
+            case UseKind.Chart:
+                SayJump((Vessel)aim.Thing); // the jump key, for the structure the table stands in
+                break;
             case UseKind.Place:
                 UsePlace((PoiPlaces.Hit)aim.Thing);
                 break;
@@ -182,6 +192,7 @@ public partial class Game
                 return (b.Off ? "E  Light on" : "E  Light off") + "   ·   Shift+E  Colour";
             case UseKind.Machine: return "E  Machine";
             case UseKind.Teleporter: return "E  Teleport";
+            case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return $"LOCKER {((Slice.Start.BunkerLocker)aim.Thing).Number} · SEALED";
             case UseKind.Rob: return "E  Rob";

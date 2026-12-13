@@ -73,12 +73,12 @@ public static class Joins
 
     static int StyleOf(Structure s, in Block b) => b.Shape / s.TypeOf(b).FormCount;
 
-    /// <summary>The like block at a cell, if any: same join key and style as <paramref name="b"/>.</summary>
+    /// <summary>The like block at a cell, if any: a joining fitting of the same join key and style as <paramref name="b"/> (a sink in a counter run).</summary>
     static bool Like(Structure s, Int3 cell, Int3 anchor, in Block b, out Int3 at, out Block other)
     {
         if (!s.TryGetBlock(cell, out at, out other) || at == anchor) return false;
         Living mine = s.TypeOf(b).Living, theirs = s.TypeOf(other).Living;
-        return theirs != null && theirs.Join == mine.Join && theirs.With == mine.With && StyleOf(s, other) == StyleOf(s, b);
+        return theirs is { Join: not JoinKind.None } && theirs.With == mine.With && StyleOf(s, other) == StyleOf(s, b);
     }
 
     /// <summary>The cells just past the block's bottom row, out along <paramref name="d"/>.</summary>

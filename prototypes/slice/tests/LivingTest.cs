@@ -79,6 +79,7 @@ public partial class LivingTest : Node
         Joined();
         Runs();
         Priced();
+        Eras();
         foreach (int x in Cabin(play)) yield return x;
     }
 
@@ -91,18 +92,18 @@ public partial class LivingTest : Node
         .First(o => Orientations.ToWorld(o, Dir.NegZ) == front && Orientations.ToWorld(o, Dir.PosY) == Dir.PosY);
 
     /// <summary>A block made with its footprint's low corner at <paramref name="low"/>: its anchor, and the block.</summary>
-    (Int3 Anchor, Block Block) At(Structure s, string id, Int3 low, Dir front = Dir.NegZ)
+    (Int3 Anchor, Block Block) At(Structure s, string id, Int3 low, Dir front = Dir.NegZ, int style = 0)
     {
         BlockType t = _cat.Type(id);
         int rot = Facing(front);
         var (min, _) = Footprint.Box(t, rot);
-        return (low - min, Building.Make(s, t, rot: rot));
+        return (low - min, Building.Make(s, t, rot: rot, style: style));
     }
 
     /// <summary>Places a piece by the building rules (its footprint's low corner at <paramref name="low"/>) and says why not.</summary>
-    PlaceError Put(Structure s, string id, Int3 low, Dir front = Dir.NegZ)
+    PlaceError Put(Structure s, string id, Int3 low, Dir front = Dir.NegZ, int style = 0)
     {
-        var (a, b) = At(s, id, low, front);
+        var (a, b) = At(s, id, low, front, style);
         return Building.Place(s, a, b, GalHack.Claims.Claim.None);
     }
 
@@ -140,8 +141,8 @@ public partial class LivingTest : Node
     void Pieces()
     {
         GD.Print("-- the pieces --");
-        string[] wanted = { "bed", "double-bed", "table", "desk", "counter", "sink", "hob", "toilet", "basin", "shower", "bath", "locker", "cabinet",
-            "chest", "shelf", "seat", "bench", "console", "screen", "medical-bed", "medical-stand", "curtain", "rug", "planter", "bin" };
+        string[] wanted = { "bed", "double-bed", "table", "desk", "counter", "sink", "hob", "replicator", "refrigeration", "fridge", "toilet", "basin", "shower", "bath", "locker", "cabinet",
+            "chest", "shelf", "seat", "bench", "console", "screen", "medical-bed", "medical-stand", "curtain", "rug", "planter", "bin", "holo-table" };
         var functions = Living.Select(t => t.Function).ToHashSet();
         Check(wanted.All(functions.Contains), $"the living set is in the catalogue: missing {string.Join(", ", wanted.Where(f => !functions.Contains(f)))}");
         var sizes = new Dictionary<string, string[]>
@@ -157,6 +158,7 @@ public partial class LivingTest : Node
         var floating = new List<string>();
         var texts = new List<string>();
         var heavy = new List<string>();
+        var raised = new List<string>();
         foreach (BlockType t in Living)
             foreach (BlockType style in t.Styles ?? new[] { t })
                 foreach (var (look, form) in (style.Forms ?? new[] { style }).Select((l, i) => (l, i)))
@@ -168,12 +170,19 @@ public partial class LivingTest : Node
                     if (look.Parts.Concat(look.Detail).Any(p => p.Finish?.Symbol is not (null or DeviceSymbol.None) || p.Finish?.Pattern == DetailPattern.Symbol)) texts.Add(name);
                     if (look.Parts.Count + look.Detail.Count > 64) heavy.Add($"{name} {look.Parts.Count + look.Detail.Count}");
                     if (!Grounded(t, look)) floating.Add(name);
+                    // A piece set on the floor stands on it: some solid part reaches the bottom of its box (a locker's body, a table's legs).
+                    if (BlockType.Has(t.AttachFaces, Dir.NegY) && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
                 }
         Check(outside.Count == 0, $"every look of every piece ({looks}) lies inside its box: {string.Join(", ", outside.Take(6))}");
         Check(floating.Count == 0, $"every part stands on what the piece attaches to, through the parts it touches (nothing floats): {string.Join(", ", floating.Take(8))}");
+        Check(raised.Count == 0, $"every piece set on the floor touches it (lockers' bodies, legs, plinths): {string.Join(", ", raised.Take(8))}");
         Check(texts.Count == 0, $"no piece carries a symbol or text: {string.Join(", ", texts)}");
         Check(heavy.Count == 0, $"every look keeps within the 64 drawn pieces: {string.Join(", ", heavy)}");
-        Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && t.Power == 0 && t.Storage == 0), "each names its room roles and use faces, and is flavour only: no power, no storage");
+        string[] devices = { "replicator", "refrigeration", "fridge" };
+        Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && t.Storage == 0 && (t.Power < 0) == devices.Contains(t.Function)),
+            "each names its room roles and use faces; no storage; only the galley devices draw power");
+        Check(new[] { "replicator-galley", "replicator-advanced", "refrigeration" }.All(id => Dirs.All.Where(d => BlockType.Has(_cat.Type(id).AirtightFaces, d)).SequenceEqual(new[] { Dir.PosZ })) && _cat.Type("fridge").AirtightFaces == 0,
+            "the replicators and refrigeration seal their back face only; the fridge seals nothing");
     }
 
     /// <summary>Every part of a look reaches an attach face of its box through parts it touches (2 mm).</summary>
@@ -343,14 +352,45 @@ public partial class LivingTest : Node
         _game.Progress.AllOpen = false;
     }
 
+    // ---- whose places: the era of each style ---------------------------------------------------------------
+
+    /// <summary>The makers whose places are furnished: the old civilisation's three tech levels, then the factions.</summary>
+    static readonly string[] Makers = { "old-low", "old-mid", "old-high", "freeholders", "meridian", "exchange", "reavers", "vharn", "kessari" };
+
+    /// <summary>
+    /// Furnishing picks a style only of the place's maker (Catalogue.StyleFor, the one pick): a high-tech room never gets a mid-tech
+    /// style, and its galley cooks with a replicator, not the oven; the gaps (a room's need with no style of a maker) are printed.
+    /// </summary>
+    void Eras()
+    {
+        GD.Print("-- whose places: eras --");
+        Check(Living.All(t => (t.Styles ?? new[] { t }).All(st => st.Makers.Length > 0)), "every living style names whose places it furnishes");
+        var roles = Living.SelectMany(t => t.Living.Roles).Distinct().ToList();
+        var wrong = roles.SelectMany(r => _cat.Furnishing(r, "old-high")).Where(p => !(p.Type.Styles ?? new[] { p.Type })[p.Style].Makers.Contains("old-high")).Select(p => p.Type.Id).ToList();
+        Check(wrong.Count == 0, $"a high-tech place is never furnished with another era's style: {string.Join(", ", wrong)}");
+        var highCook = _cat.Furnishing("cook", "old-high").Select(p => p.Type.Function).ToHashSet();
+        var midCook = _cat.Furnishing("cook", "old-mid").Select(p => p.Type.Function).ToHashSet();
+        Check(highCook.Contains("replicator") && !highCook.Contains("hob") && midCook.Contains("hob") && !midCook.Contains("replicator"),
+            $"a high-tech galley cooks with a replicator, never the oven ({string.Join(", ", highCook)}); a modern one with the hob ({string.Join(", ", midCook)})");
+        RoomUse galley = _cat.RoomUses.First(u => u.Purpose == "galley");
+        Check(galley.Needs.All(n => _cat.Furnishing(n.Role, "old-high").Any()), $"a high-tech galley's needs are met: {string.Join(", ", galley.Needs.Select(n => $"{n.Role} {string.Join("/", _cat.Furnishing(n.Role, "old-high").Select(p => p.Type.Id))}"))}");
+        Check(Catalogue.StyleFor(_cat.Type("hob"), "old-high") < 0 && Catalogue.StyleFor(_cat.Type("hob"), "old-mid") == 0, "the hob and front oven is modern only (old civilisation, mid tech)");
+        foreach (string maker in Makers)
+        {
+            var gaps = _cat.RoomUses.SelectMany(u => u.Needs.Where(n => !_cat.Furnishing(n.Role, maker).Any()).Select(n => $"{u.Purpose}: {n.Role}")).ToList();
+            GD.Print($"  gaps, {maker}: {(gaps.Count == 0 ? "none" : string.Join("; ", gaps))}");
+        }
+    }
+
     // ---- the cabin -------------------------------------------------------------------------------------
 
     static readonly Int3 Quarters = new(-3, 1, -2), Washroom = new(2, 1, -2), Galley = new(-3, 1, 2), Mess = new(1, 1, 3);
 
     /// <summary>
     /// A cabin on a base, 13 by 11 cells, 3 m inside, walled into four rooms with doors: quarters (a bunk two high, two lockers, a
-    /// chest), a washroom (toilet, two basins, shower), a galley (a counter run turning a corner, sink, hob) and a mess (a table, a run
-    /// of four benches, a bank of three wall screens). Each room lit; the core, a generator and its fuel outside the east wall.
+    /// chest), a washroom (toilet, two basins, shower), a high-tech galley (a counter run turning a corner, sink, T2 replicator,
+    /// refrigeration, fridge) and a mess (a table, a run
+    /// of two benches and two seats at it, a bank of three wall screens). Each room lit; the core, a generator and its fuel outside the east wall.
     /// </summary>
     Structure Furnished()
     {
@@ -378,7 +418,14 @@ public partial class LivingTest : Node
         foreach (Int3 c in new[] { new Int3(-3, 3, -3), new Int3(3, 3, -3), new Int3(-3, 3, 3), new Int3(3, 3, 2) }) s.Set(c, Make("light", up));
 
         var refused = new List<string>();
-        void P(string id, Int3 low, Dir front = Dir.NegZ) { if (Put(s, id, low, front) is var e and not PlaceError.None) refused.Add($"{id} at {low}: {e}"); }
+        // Each piece in a style of its room's maker, by the one pick (the cabin is modern; its galley high tech).
+        string maker = "old-mid";
+        void P(string id, Int3 low, Dir front = Dir.NegZ)
+        {
+            int style = Catalogue.StyleFor(_cat.Type(id), maker);
+            if (style < 0) refused.Add($"{id}: no style of {maker}'s");
+            else if (Put(s, id, low, front, style) is var e and not PlaceError.None) refused.Add($"{id} at {low}: {e}");
+        }
         // Quarters: a bunk two high against the west wall (used from the room side), two lockers on the north wall, a chest.
         P("bed", new Int3(-5, 1, -4), Dir.PosZ); P("bed", new Int3(-5, 2, -4), Dir.PosZ);
         P("locker", new Int3(-3, 1, -4), Dir.PosZ); P("locker", new Int3(-2, 1, -4), Dir.PosZ);
@@ -386,12 +433,16 @@ public partial class LivingTest : Node
         // Washroom: toilet and two basins on the north wall, the shower in the corner.
         P("toilet", new Int3(1, 1, -4), Dir.PosZ); P("basin", new Int3(2, 1, -4), Dir.PosZ); P("basin", new Int3(3, 1, -4), Dir.PosZ);
         P("shower", new Int3(4, 1, -4), Dir.PosZ);
-        // Galley: a run on the south wall (counter, sink, hob, counter), its corner unit, and a run up the west wall.
-        P("counter-1x1x1", new Int3(-5, 1, 4)); P("counter-1x1x1", new Int3(-4, 1, 4)); P("sink", new Int3(-3, 1, 4)); P("hob", new Int3(-2, 1, 4)); P("counter-1x1x1", new Int3(-1, 1, 4));
-        P("counter-1x1x1", new Int3(-5, 1, 3), Dir.PosX); P("counter-1x1x1", new Int3(-5, 1, 2), Dir.PosX);
-        // Mess: a table, a run of four benches along it, a bank of three screens on the south wall.
-        P("table-3x1x2", new Int3(2, 1, 2));
-        for (int x = 1; x <= 4; x++) P("bench", new Int3(x, 1, 1), Dir.PosZ);
+        // Galley, high tech: a run on the south wall (counter, sink, replicator, refrigeration), its corner unit, and a run up the
+        // west wall (a counter, the fridge under it).
+        maker = "old-high";
+        P("counter-1x1x1", new Int3(-5, 1, 4)); P("counter-1x1x1", new Int3(-4, 1, 4)); P("sink", new Int3(-3, 1, 4)); P("replicator-galley", new Int3(-2, 1, 4)); P("refrigeration", new Int3(-1, 1, 4));
+        P("counter-1x1x1", new Int3(-5, 1, 3), Dir.PosX); P("fridge", new Int3(-5, 1, 2), Dir.PosX);
+        maker = "old-mid";
+        // Mess: a table, a run of two benches along it, two seats at its end, a bank of three screens on the south wall.
+        P("table-2x1x2", new Int3(3, 1, 2));
+        for (int x = 3; x <= 4; x++) P("bench", new Int3(x, 1, 1), Dir.PosZ);
+        P("seat", new Int3(2, 1, 2), Dir.PosX); P("seat", new Int3(2, 1, 3), Dir.PosX);
         for (int x = 2; x <= 4; x++) P("screen", new Int3(x, 1, 4));
         Check(refused.Count == 0, $"every piece goes in by the building rules: {string.Join("; ", refused)}");
         return s;
@@ -412,6 +463,17 @@ public partial class LivingTest : Node
         var read = new[] { Quarters, Washroom, Galley, Mess }.Select(PurposeAt).ToArray();
         Check(read.SequenceEqual(new[] { "quarters", "washroom", "galley", "mess" }), $"each room is read for its purpose from its fittings: {string.Join(", ", read.Select(r => r ?? "none"))}");
         Check(Form(s, new Int3(-5, 1, 4)) is 4 or 5, "the galley's run turns the corner at its corner unit");
+        // The skirting connects: along the run each unit's foot (the parts on the floor) reaches the face it shares with its neighbour.
+        var joints = new (Int3 A, Int3 B)[] { (new(-5, 1, 4), new(-4, 1, 4)), (new(-4, 1, 4), new(-3, 1, 4)), (new(-3, 1, 4), new(-2, 1, 4)),
+            (new(-2, 1, 4), new(-1, 1, 4)), (new(-5, 1, 4), new(-5, 1, 3)), (new(-5, 1, 3), new(-5, 1, 2)) };
+        bool Reaches(Int3 c, Int3 toward)
+        {
+            N.Vector3 d = (toward - c).ToVector3();
+            float face = N.Vector3.Dot(c.ToVector3(), d) + 0.5f;
+            return Boxes(s, c).Any(b => b.Min.Y < c.Y - 0.5f + 0.002f && MathF.Max(N.Vector3.Dot(b.Max, d), N.Vector3.Dot(b.Min, d)) >= face - 0.002f);
+        }
+        var gaps = joints.Where(j => !Reaches(j.A, j.B) || !Reaches(j.B, j.A)).Select(j => $"{j.A}-{j.B}").ToList();
+        Check(gaps.Count == 0, $"the plinth runs on through every joint of the run, the replicator and refrigeration flush in it: gaps at {string.Join(", ", gaps)}");
         // Every piece can be used: on a use side, open air, or a piece used from this side (a bench drawn up to a table). A corner
         // unit is used where its L opens.
         var blocked = new List<string>();
@@ -465,7 +527,97 @@ public partial class LivingTest : Node
             Check(off < 1.2f, $"walked through the doors to the room at {room} ({off:0.0} m off)");
         }
         Check(v.Powered, $"the cabin's generator runs its lamps ({v.Power.Supply:0.###} MW)");
+        foreach (int x in Bridge(play)) yield return x;
         if (_shots != null) foreach (int x in Pictures(v)) yield return x;
+    }
+
+    Vessel _bridge;
+
+    /// <summary>
+    /// A high-tech bridge on a base (9 by 9 cells, 3 m inside): the holo-table in its middle, a bank of wall screens. Read as a
+    /// bridge; the table shows the sky's system; E on a world of it sets the map's target and the visor marks it; E on its pedestal
+    /// is the jump key for the base, refused as J refuses a structure with no warp drive.
+    /// </summary>
+    IEnumerable<int> Bridge(Playthrough play)
+    {
+        GD.Print("-- a bridge: the holo-table --");
+        var s = new Structure(_cat) { Name = "Bridge", Mode = CoreMode.Base };
+        Block Make(string id, int rot = Orientations.Identity) => Building.Make(s, _cat.Type(id), rot: rot);
+        for (int x = -5; x <= 6; x++)
+            for (int z = -5; z <= 5; z++)
+            {
+                s.Set(new Int3(x, 0, z), Make("iron-plated"));
+                if (x == 6) continue;
+                s.Set(new Int3(x, 4, z), Make("iron-plated"));
+                for (int y = 1; y <= 3; y++)
+                    if (Math.Abs(x) == 5 || Math.Abs(z) == 5) s.Set(new Int3(x, y, z), Make("iron-plated"));
+            }
+        s.Set(new Int3(6, 1, 4), Building.Make(s, _cat.CoreType));
+        s.Set(new Int3(6, 1, 1), Make("generator-t1"));
+        s.Set(new Int3(6, 1, -2), Make("container-t1"));
+        s.Set(new Int3(6, 1, -4), Make("capacitor-t1"));
+        int up = Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.PosZ) == Dir.PosY);
+        foreach (Int3 c in new[] { new Int3(-2, 3, -2), new Int3(2, 3, -2), new Int3(-2, 3, 2), new Int3(2, 3, 2) }) s.Set(c, Make("light", up));
+        var refused = new List<string>();
+        void P(string id, Int3 low, Dir front = Dir.NegZ)
+        {
+            int style = Catalogue.StyleFor(_cat.Type(id), "old-high");
+            if (style < 0) refused.Add($"{id}: no high-tech style");
+            else if (Put(s, id, low, front, style) is var e and not PlaceError.None) refused.Add($"{id} at {low}: {e}");
+        }
+        P("holo-table", new Int3(-1, 1, -1));
+        for (int x = -2; x <= 2; x++) P("screen", new Int3(x, 1, -4), Dir.PosZ);
+        Check(refused.Count == 0, $"the bridge is furnished in high-tech styles by the one pick: {string.Join("; ", refused)}");
+        var rooms = Rooms.Detect(s).Rooms;
+        string purpose = rooms.FirstOrDefault(r => r.Cells.Contains(new Int3(0, 1, -3))) is Room room ? RoomUse.Of(s, room) : null;
+        Check(purpose == "bridge", $"a room with a holo-table is read as a bridge ({purpose ?? "none"})");
+
+        Vector3 site = play.FlatSpot(_game.Start, 70f, startAngle: 2.6f, span: 16f);
+        float ground = _game.Zone.Grounds.Natural(site.X, site.Z);
+        s.DirtyChunks.Clear();
+        _game.Builder.FellUnder(s, new Transform3D(Basis.Identity, new Vector3(site.X, ground + 0.5f, site.Z)));
+        Vessel v = _bridge = Vessel.SpawnBase(_game.Zone, s, new N.Vector3(site.X, ground + 0.5f, site.Z), 0f);
+        v.Storage.Add("biofuel", 40);
+        var (lo, hi) = s.Bounds();
+        for (int x = lo.X; x <= hi.X; x++) // its blocks and the air in it: no ground left inside on a slope
+            for (int y = lo.Y; y <= hi.Y; y++)
+                for (int z = lo.Z; z <= hi.Z; z++) v.ClearGround(new Int3(x, y, z));
+        v.ApplyEdits();
+        Vector3 World(Int3 c) => v.ToWorld(StructureBridge.CellCenter(s, c));
+        _game.Survivor.PlaceOutside(World(new Int3(0, 1, -3)).ToNumerics());
+        foreach (int x in _drive.Wait(40)) yield return x;
+        GalHack.Orrery.HoloTable table = _game.HoloTables.FirstOrDefault(t => t.Carrier == v).Table;
+        Check(table != null, "the holo-table's light hangs over its block");
+        if (table == null) yield break;
+        HoloTableChecks.MatchesSky(_game, table, "on a base");
+
+        // E on a world of the projection: the map's target, marked on the visor.
+        _game.Spaceflight.Target = null;
+        // A world the sky draws (the visor can mark it), the first along its own look from here (no other in front of it).
+        Vector3 eye = _game.Survivor.WorldEye();
+        var body = HoloTableChecks.DrawnAll(_game, table).FirstOrDefault(b => table.Pick(eye, table.Shown(b) - eye) == b);
+        if (body == null) Fail("the sky draws no world of the system to pick");
+        else
+        {
+            foreach (int x in _drive.LookAt(table.Shown(body), 6)) yield return x;
+            Check(_game.UsePrompt() == "E  Set course", $"looking at a world of the projection, E sets course ({_game.UsePrompt()})");
+            foreach (int x in _drive.Tap(Key.E)) yield return x;
+            foreach (int x in _drive.Wait(3)) yield return x;
+            HoloTableChecks.Picked(_game, body, "on a base");
+        }
+
+        // E on the pedestal: the jump key, for the base: refused, as J refuses it.
+        string said = null;
+        void Heard(string text, Color _) => said = text;
+        _game.Said += Heard;
+        foreach (int x in _drive.LookAt(table.ToGlobal(new Vector3(0, 0.45f, 0.75f)), 6)) yield return x;
+        string prompt = _game.UsePrompt();
+        foreach (int x in _drive.Tap(Key.E)) yield return x;
+        foreach (int x in _drive.Wait(3)) yield return x;
+        _game.Said -= Heard;
+        string refusal = body == null ? "NO TARGET" : _game.Spaceflight.Route((PlanetSurface.Skies.Orbiter)body.Key, v).Refusal;
+        Check(prompt == "E  Jump" && said != null && said == refusal && _game.Spaceflight.Jumping == null,
+            $"E on the pedestal is the jump key for the base, refused as J refuses a structure with no warp drive ({prompt}: {said ?? "nothing said"}; the route says {refusal})");
     }
 
     // ---- pictures --------------------------------------------------------------------------------------
@@ -481,7 +633,7 @@ public partial class LivingTest : Node
             ("quarters", new(-0.9f, 2.1f, -0.9f), new(-4.5f, 1.1f, -3.5f)),
             ("washroom", new(1.1f, 2.1f, -0.9f), new(4f, 1.3f, -3.8f)),
             ("galley", new(-1.2f, 2.1f, 1.2f), new(-4.8f, 0.9f, 3.8f)),
-            ("mess", new(1.0f, 2.3f, 1.4f), new(4.5f, 1.3f, 4.2f)),
+            ("mess", new(5.3f, 2.6f, 1.2f), new(2.4f, 0.7f, 3.0f)),
         };
         foreach (var (name, eye, at) in views)
         {
@@ -533,6 +685,21 @@ public partial class LivingTest : Node
             _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
             foreach (int x in _drive.Wait(40)) yield return x;
             Shot($"living-pieces-{r + 1}.png");
+            foreach (int x in _drive.Wait(3)) yield return x;
+        }
+        if (_bridge != null)
+        {
+            Structure b = _bridge.Structure;
+            Vector3 B(float x, float y, float z) => _bridge.ToWorld(StructureBridge.CellCenter(b, Int3.Zero) + new N.Vector3(x, y, z) * b.Grid.CellSize);
+            Vector3 eye = B(3.6f, 2.5f, 3.4f), at = B(-0.3f, 1.0f, -1.0f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
+            foreach (int x in _drive.Wait(30)) yield return x;
+            Shot("living-bridge.png");
+            foreach (int x in _drive.Wait(3)) yield return x;
+            eye = B(0f, 2.3f, -3.6f); at = B(0f, 1.1f, -0.2f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
+            foreach (int x in _drive.Wait(20)) yield return x;
+            Shot("living-bridge-rim.png");
             foreach (int x in _drive.Wait(3)) yield return x;
         }
         _game.FixedCamera = null;

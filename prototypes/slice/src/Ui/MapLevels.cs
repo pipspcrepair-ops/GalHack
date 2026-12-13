@@ -983,7 +983,7 @@ public sealed partial class MapLevels
         g.Text(state, at + new Vector2(0, 24), fault == null || folding ? C.Good : C.Warn, 15, UiTheme.Mono);
         if (g.Button("map:fold", new Rect2(at + new Vector2(160, 18), new Vector2(146, 30)), spooling ? $"[{key}] CANCEL" : $"[{key}] FOLD", spooling ? C.Danger : C.Holo,
                 enabled: spooling || fault == null, size: 15))
-            _game.SayJump();
+            _game.SayJump(_game.Spaceflight.WarpCarrier);
     }
 
     Vector2[] _cloudAt;

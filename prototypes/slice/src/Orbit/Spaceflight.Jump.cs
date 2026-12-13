@@ -98,7 +98,7 @@ public partial class Spaceflight
     /// target body or the fold to the target star starts. The readout, as the console says it: CANCELLED, the spool and
     /// its time left from the drive, or what stops it. <see cref="Spooling"/> tells the two apart.
     /// </summary>
-    public string JumpKey()
+    public string JumpKey(Vessel carrier)
     {
         if (Jumping?.Now == Jump.Stage.Spool)
         {
@@ -108,8 +108,8 @@ public partial class Spaceflight
         string no = Target switch
         {
             null => "NO TARGET",
-            { Body: { } body } => Warp(body),
-            _ => FoldTo(Target.Star),
+            { Body: { } body } => Warp(body, carrier),
+            _ => FoldTo(Target.Star, carrier),
         };
         return no ?? $"SPOOLING {Jumping.Carrier.Power.SpoolLeft:F0} S";
     }

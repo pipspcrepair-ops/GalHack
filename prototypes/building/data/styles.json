@@ -10,6 +10,8 @@
 //   parts      instead of a look, its whole form in the components files' part format (box units, -0.5..0.5 over the whole
 //              size), with "airtight" required as a component's
 //   collide    optional: cell, parts or none in place of the type's (a look that doesn't fill its box collides by its parts)
+//   makers     a living fitting's: whose places it furnishes (old-low, old-mid, old-high: the old civilisation's tech; or a
+//              faction's id). Furnishing picks only a style of the place's maker (Catalogue.StyleFor); players build every style
 {
   "schema": "galhack.styles",
   "version": 1,
@@ -129,30 +131,34 @@
     "ladder": [
       {"id": "a", "name": "A", "look": "ladder"}
     ],
-    "bed": [{"id": "a", "name": "A", "look": "bed-a"}],
-    "double-bed": [{"id": "a", "name": "A", "look": "double-bed-a"}],
-    "table": [{"id": "a", "name": "A", "look": "table-a"}],
-    "desk": [{"id": "a", "name": "A", "look": "desk-a"}],
-    "counter": [{"id": "a", "name": "A", "look": "counter-a"}],
-    "sink": [{"id": "a", "name": "A", "look": "sink-a"}],
-    "hob": [{"id": "a", "name": "A", "look": "hob-a"}],
-    "toilet": [{"id": "a", "name": "A", "look": "toilet-a"}],
-    "basin": [{"id": "a", "name": "A", "look": "basin-a"}],
-    "shower": [{"id": "a", "name": "A", "look": "shower-a"}],
-    "bath": [{"id": "a", "name": "A", "look": "bath-a"}],
-    "locker": [{"id": "a", "name": "A", "look": "locker-a"}],
-    "cabinet": [{"id": "a", "name": "A", "look": "cabinet-a"}],
-    "chest": [{"id": "a", "name": "A", "look": "chest-a"}],
-    "shelf": [{"id": "a", "name": "A", "look": "shelf-a"}],
-    "seat": [{"id": "a", "name": "A", "look": "seat-a"}],
-    "bench": [{"id": "a", "name": "A", "look": "bench-a"}],
-    "console": [{"id": "a", "name": "A", "look": "console-a"}],
-    "screen": [{"id": "a", "name": "A", "look": "screen-a"}],
-    "medical-bed": [{"id": "a", "name": "A", "look": "medical-bed-a"}],
-    "medical-stand": [{"id": "a", "name": "A", "look": "medical-stand-a"}],
-    "curtain": [{"id": "a", "name": "A", "look": "curtain-a"}],
-    "rug": [{"id": "a", "name": "A", "look": "rug-a"}],
-    "planter": [{"id": "a", "name": "A", "look": "planter-a"}],
-    "bin": [{"id": "a", "name": "A", "look": "bin-a"}]
+    "bed": [{"id": "a", "name": "A", "look": "bed-a", "makers": ["old-mid"]}],
+    "double-bed": [{"id": "a", "name": "A", "look": "double-bed-a", "makers": ["old-mid"]}],
+    "table": [{"id": "a", "name": "A", "look": "table-a", "makers": ["old-mid"]}],
+    "desk": [{"id": "a", "name": "A", "look": "desk-a", "makers": ["old-mid"]}],
+    "counter": [{"id": "a", "name": "A", "look": "counter-a", "makers": ["old-mid", "old-high"]}],
+    "sink": [{"id": "a", "name": "A", "look": "sink-a", "makers": ["old-mid", "old-high"]}],
+    "hob": [{"id": "a", "name": "A", "look": "hob-a", "makers": ["old-mid"]}],
+    "toilet": [{"id": "a", "name": "A", "look": "toilet-a", "makers": ["old-mid"]}],
+    "basin": [{"id": "a", "name": "A", "look": "basin-a", "makers": ["old-mid"]}],
+    "shower": [{"id": "a", "name": "A", "look": "shower-a", "makers": ["old-mid"]}],
+    "bath": [{"id": "a", "name": "A", "look": "bath-a", "makers": ["old-mid"]}],
+    "locker": [{"id": "a", "name": "A", "look": "locker-a", "makers": ["old-mid"]}],
+    "cabinet": [{"id": "a", "name": "A", "look": "cabinet-a", "makers": ["old-mid"]}],
+    "chest": [{"id": "a", "name": "A", "look": "chest-a", "makers": ["old-mid"]}],
+    "shelf": [{"id": "a", "name": "A", "look": "shelf-a", "makers": ["old-mid"]}],
+    "seat": [{"id": "a", "name": "A", "look": "seat-a", "makers": ["old-mid"]}],
+    "bench": [{"id": "a", "name": "A", "look": "bench-a", "makers": ["old-mid"]}],
+    "console": [{"id": "a", "name": "A", "look": "console-a", "makers": ["old-mid"]}],
+    "screen": [{"id": "a", "name": "A", "look": "screen-a", "makers": ["old-mid", "old-high"]}],
+    "medical-bed": [{"id": "a", "name": "A", "look": "medical-bed-a", "makers": ["old-mid"]}],
+    "medical-stand": [{"id": "a", "name": "A", "look": "medical-stand-a", "makers": ["old-mid"]}],
+    "curtain": [{"id": "a", "name": "A", "look": "curtain-a", "makers": ["old-low", "old-mid"]}],
+    "rug": [{"id": "a", "name": "A", "look": "rug-a", "makers": ["old-low", "old-mid"]}],
+    "planter": [{"id": "a", "name": "A", "look": "planter-a", "makers": ["old-low", "old-mid"]}],
+    "bin": [{"id": "a", "name": "A", "look": "bin-a", "makers": ["old-mid"]}],
+    "replicator": [{"id": "a", "name": "A", "look": "replicator-a", "makers": ["old-high"]}],
+    "refrigeration": [{"id": "a", "name": "A", "look": "refrigeration-a", "makers": ["old-high"]}],
+    "fridge": [{"id": "a", "name": "A", "look": "fridge-a", "makers": ["old-high"]}],
+    "holo-table": [{"id": "a", "name": "A", "look": "holo-table-a", "makers": ["old-high"]}]
   }
 }

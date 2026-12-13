@@ -56,7 +56,7 @@ public partial class WarpTest : Node
     /// "home" (landed, always last). WarpTest.tscn flies them all; WarpLevelTest.tscn world and home; WarpLevelFarTest.tscn
     /// the moon, giant, star and home.
     /// </summary>
-    [Export] public string[] Legs = { "refusals", "calloff", "world", "moon", "giant", "star", "home", "made" };
+    [Export] public string[] Legs = { "refusals", "calloff", "table", "world", "moon", "giant", "star", "home", "made" };
 
     const int WatchdogMinutes = 14;
     Game.Game _game;
@@ -82,6 +82,7 @@ public partial class WarpTest : Node
             _args[kv[0]] = kv.Length > 1 ? kv[1] : "1";
         }
         _shots = _args.GetValueOrDefault("shots");
+        if (_args.TryGetValue("legs", out string legs)) Legs = legs.Split(','); // --legs=refusals,table: those steps alone
         MinSpec.Apply(_args);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
@@ -153,9 +154,12 @@ public partial class WarpTest : Node
         if (Legs.Contains("refusals")) Refusals();
         if (Legs.Contains("calloff"))
             foreach (int x in CallOff(planet, moon, giant)) yield return x;
+        if (Legs.Contains("table") && _ok)
+            foreach (int x in Table(planet)) yield return x;
 
         var levels = new List<(string When, Level At)>();
         int loops = _args.TryGetValue("loops", out string given) ? int.Parse(given) : Loops;
+        if (!Legs.Any(l => l is "world" or "moon" or "giant" or "star" or "home")) loops = 0; // no trip asked for
         for (int loop = 1; loop <= loops; loop++)
         {
             _loop = loop;
@@ -262,6 +266,81 @@ public partial class WarpTest : Node
     static float Lift(params Orbiter[] bodies) => 9.81f * (float)bodies.Where(b => b?.Spec != null).Select(b => (double)b.Spec.GravityScale).DefaultIfEmpty(1.0).Max();
 
     /// <summary>The setup shortcut: a warp drive on the Skiff's back, and lift jets beside it till it climbs off the heaviest world of the trip.</summary>
+    /// <summary>
+    /// A holo-table set on the Skiff's back, in orbit: it shows the sky's system; a world picked on it is the map's target, marked on
+    /// the visor; its jump key (what E on its pedestal does, LivingTest walks it) spools the Skiff's drive and calls it off, then
+    /// warps it with its nose turned away, never turning it before it goes; and warps it home again.
+    /// </summary>
+    IEnumerable<int> Table(Orbiter target)
+    {
+        GD.Print("-- the holo-table, in orbit --");
+        Structure s = _ship.Structure;
+        var (lo, hi) = Bounds(s);
+        Block made = Building.Make(s, _game.Zone.Data.Catalogue.Type("holo-table"));
+        Int3? at = null;
+        for (int y = hi.Y + 1; y >= lo.Y && at == null; y--)
+            for (int z = lo.Z - 1; z <= hi.Z && at == null; z++)
+                for (int x = lo.X - 1; x <= hi.X && at == null; x++)
+                    if (Building.Place(s, new Int3(x, y, z), made, Claim.None) == PlaceError.None) at = new Int3(x, y, z);
+        _ship.ApplyEdits();
+        foreach (int x in _drive.Wait(10)) yield return x;
+        var table = _game.HoloTables.FirstOrDefault(t => t.Carrier == _ship).Table;
+        Check(at != null && table != null, $"setup: a holo-table on the Skiff at {at}, its light up");
+        if (table == null) { _ok = false; yield break; }
+        HoloTableChecks.MatchesSky(_game, table, "in orbit");
+        var drawn = HoloTableChecks.Drawn(_game, table);
+        if (drawn == null) Fail("in orbit: the sky draws no world of the system to pick");
+        else
+        {
+            table.Map.Select(drawn); // what E on a world of the projection does
+            HoloTableChecks.Picked(_game, drawn, "in orbit");
+        }
+        var world = table.Map.Bodies.First(b => b.Key == target);
+        table.Map.Select(world);
+
+        // Started at the table, called off there: nothing burnt.
+        foreach (int x in TurnAway(target)) yield return x;
+        _game.Controls.ReleaseAll();
+        Vector3 nose = Forward(_ship);
+        int cells = _ship.Storage.Count("warp-cell");
+        _game.SayJump(_ship);
+        Check(Flight.Spooling && Flight.Jumping?.Carrier == _ship, $"the table's jump key spools the drive of the structure it stands in ({Flight.Jumping?.Carrier?.Structure.Name ?? Flight.Route(target, _ship).Refusal})");
+        for (int i = 0; i < 60; i++) yield return 0;
+        _game.SayJump(_ship);
+        foreach (int x in _drive.Wait(5)) yield return x;
+        Check(!Flight.Spooling && Flight.Jumping?.Running != true && _ship.Storage.Count("warp-cell") == cells, $"and called off at the table, nothing burnt ({cells} cells kept)");
+
+        // A warp from the table, the nose turned away: it goes without turning to its target first.
+        float away = Mathf.RadToDeg(Forward(_ship).AngleTo(Toward(target)));
+        WarpRoute route = Flight.Route(target, _ship);
+        int riders = _ship.Zone.Physics.Bodies.Count(b => b.Frame == _ship.Body);
+        _game.SayJump(_ship);
+        Jump j = Flight.Jumping;
+        if (j == null || !Flight.Spooling) { Fail($"the table's warp to {route.Name} didn't spool: {route.Refusal}"); _ok = false; yield break; }
+        float turned = 0;
+        while (j.Now == Jump.Stage.Spool) { yield return 0; turned = MathF.Max(turned, Mathf.RadToDeg(Forward(_ship).AngleTo(nose))); }
+        Check(away > 90f && turned < 1f, $"warped from the table with its nose {away:0}° off its target, never turned toward it as it spooled ({turned:0.0}° at most)");
+        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        foreach (int x in _drive.Wait(90)) yield return x; // settled in, as every warp of the trip
+        foreach (int x in UntilParked()) yield return x;
+        if (j.Now != Jump.Stage.Done) { Fail($"the table's warp to {route.Name} ended {j.Now}: {j.Trouble}"); _ok = false; yield break; }
+        Arrived(j, route, cells, riders);
+        if (_shots != null) Shot("table-arrived");
+
+        // Home again from the table, for the trips after.
+        table.Map.Select(table.Map.Bodies.First(b => b.Key == Model.Home));
+        cells = _ship.Storage.Count("warp-cell");
+        route = Flight.Route(Model.Home, _ship);
+        _game.SayJump(_ship);
+        Jump back = Flight.Jumping == j ? null : Flight.Jumping;
+        for (int i = 0; i < 60 * 240 && back?.Running == true; i++) yield return 0;
+        foreach (int x in _drive.Wait(90)) yield return x;
+        foreach (int x in UntilParked()) yield return x;
+        Check(back?.Now == Jump.Stage.Done, $"and home again from the table ({back?.Now.ToString() ?? route.Refusal})");
+        if (back?.Now == Jump.Stage.Done) Arrived(back, route, cells, riders);
+        else _ok = false;
+    }
+
     void FitDrive(Vessel v, float g)
     {
         Structure s = v.Structure;

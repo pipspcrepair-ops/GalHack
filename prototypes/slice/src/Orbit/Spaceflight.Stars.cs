@@ -19,4 +19,21 @@ public partial class Spaceflight
 
     /// <summary>The direction to look, in the world, to see a catalogue star.</summary>
     public Vector3 LookToward(int star) => LookAlong(Stars.View.Direction[star]);
+
+    /// <summary>The direction to look, in the world, to see a body of the system where the sky draws it; null where it draws it not.</summary>
+    public Vector3? LookToward(Orbiter body)
+    {
+        var drawn = Game.Zone is OrbitZone o && o.Space != null ? o.Space.Drawn : Game.Surface?.Sky?.Drawn;
+        foreach (var (b, direction, _) in drawn ?? System.Linq.Enumerable.Empty<(Orbiter, Vector3, float)>())
+            if (b == body) return direction;
+        return null;
+    }
+
+    /// <summary>Where the jump target (a star or a body: the one target) stands in the sky from here, or null.</summary>
+    public Vector3? TargetDirection => Target switch
+    {
+        null => null,
+        { Body: { } body } => LookToward(body),
+        _ => Stars?.View == null ? null : LookToward(Target.Star),
+    };
 }

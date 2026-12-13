@@ -380,10 +380,13 @@ public partial class Game : Node3D
 
     public void Say(string text, Color colour) => Said?.Invoke(text, colour);
 
-    /// <summary>The jump key pressed: its readout said, good while a drive spools, a warning otherwise.</summary>
-    public void SayJump()
+    /// <summary>
+    /// The jump key pressed (J: the structure you pilot; a holo-table: the structure it stands in): its readout said, good while a
+    /// drive spools, a warning otherwise.
+    /// </summary>
+    public void SayJump(Vessel carrier)
     {
-        string readout = Spaceflight.JumpKey();
+        string readout = Spaceflight.JumpKey(carrier);
         Say(readout, Spaceflight.Spooling ? Tones.Good : Tones.Warning);
     }
 
@@ -805,7 +808,7 @@ public partial class Game : Node3D
         vessel.Flight.Input = hands;
         if (c.WasPressed(Key.C)) vessel.Flight.ToggleCruise();
         if (c.WasPressed(Key.I)) vessel.Flight.ToggleAssist();
-        if (c.WasPressed(Key.J)) SayJump(); // the map may be open: pick, then J
+        if (c.WasPressed(Key.J)) SayJump(Spaceflight.WarpCarrier); // the map may be open: pick, then J
     }
 
     void ToggleTorch()
@@ -1065,6 +1068,7 @@ public partial class Game : Node3D
         Worlds.ShareUploads(Pacer.Room); // what the frame's pace leaves room for, shared by the worlds that draw (collision arrives on ticks)
         if (Local == null) return;
         LoadAhead(delta);
+        KeepHoloTables();
         Local.Body.ViewLead = ViewLead();
         PoseFigure(delta);
         // Seen from outside, the whole figure; in first person only seated (its lap under the view), and never the head the eye is in.

@@ -45,7 +45,7 @@ public sealed class WarpRules
 /// A warp's route as the console shows it: to what, short-range (free, in the orbit you are in) or not, its chart AU, the
 /// warp cells it burns, its seconds (spool and trip), and what stops it (null: nothing).
 /// </summary>
-public sealed record WarpRoute(Orbiter Body, Vessel Wreck, string Name, bool Short, double Au, int Cells, double SpoolSeconds, double TripSeconds, string Refusal)
+public sealed record WarpRoute(Orbiter Body, Vessel Wreck, string Name, bool Short, double Au, int Cells, double SpoolSeconds, double TripSeconds, string Refusal, Vessel Carrier)
 {
     public double Seconds => SpoolSeconds + TripSeconds;
 }
@@ -63,26 +63,25 @@ public partial class Spaceflight
 
     public WarpRules Warping = WarpRules.Shared;
 
-    /// <summary>The structure a warp would carry: the Flight structure you pilot, or null.</summary>
-    Vessel WarpCarrier => Game.Local?.Body.Seated is { Flight: not null, IsDerelict: false } v ? v : null;
+    /// <summary>The structure the jump key's warp carries: the Flight structure you pilot, or null. A holo-table gives its own structure.</summary>
+    public Vessel WarpCarrier => Game.Local?.Body.Seated is { Flight: not null, IsDerelict: false } v ? v : null;
 
     /// <summary>Where you are in the system's frame: your eye in orbit, else the body you are on.</summary>
-    D3 HereInSystem()
+    public D3 HereInSystem()
     {
         StarSystem model = Game.Surface.Planet.StarSystem;
         if (Game.InOrbit) return ToSystem(Orbit, Game.Camera.GlobalPosition.ToNumerics());
         return model.Position(Game.Zone.Body ?? model.Home, Game.DaysIn(model));
     }
 
-    /// <summary>A warp's route to a body of the system from where you are now.</summary>
-    public WarpRoute Route(Orbiter body) => Route(body, null);
+    /// <summary>A warp's route to a body of the system from where you are now, carried by <paramref name="carrier"/> (the pilot's structure if none is given).</summary>
+    public WarpRoute Route(Orbiter body, Vessel carrier = null) => Route(body, null, carrier ?? WarpCarrier);
 
     /// <summary>A short-range warp's route to a wreck of the orbit you are in.</summary>
-    public WarpRoute Route(Vessel wreck) => Route(null, wreck);
+    public WarpRoute Route(Vessel wreck) => Route(null, wreck, WarpCarrier);
 
-    WarpRoute Route(Orbiter body, Vessel wreck)
+    WarpRoute Route(Orbiter body, Vessel wreck, Vessel v)
     {
-        Vessel v = WarpCarrier;
         StarSystem model = Game.Surface.Planet.StarSystem;
         double days = Game.DaysIn(model);
         bool inOrbit = Game.InOrbit;
@@ -94,7 +93,7 @@ public partial class Spaceflight
         int cells = isShort ? 0 : (int)Math.Ceiling(au * per - 1e-9);
         double trip = Math.Max(Warping.LeastTripSeconds, isShort ? 0 : au * Warping.TripSecondsPerAu);
         string name = wreck != null ? wreck.Name : Charts.Tidy(body.Name);
-        return new WarpRoute(body, wreck, name, isShort, au, cells, spool, trip, Refusal(v, body, wreck, isShort, cells));
+        return new WarpRoute(body, wreck, name, isShort, au, cells, spool, trip, Refusal(v, body, wreck, isShort, cells), v);
     }
 
     /// <summary>What stops a warp now, as the console shows it, or null.</summary>
@@ -113,8 +112,8 @@ public partial class Spaceflight
         return null;
     }
 
-    /// <summary>Starts a warp to a body of the system. Null once it spools; else what stops it.</summary>
-    public string Warp(Orbiter body) => Warp(Route(body));
+    /// <summary>Starts a warp to a body of the system, carried by <paramref name="carrier"/> (the pilot's if none). Null once it spools; else what stops it.</summary>
+    public string Warp(Orbiter body, Vessel carrier = null) => Warp(Route(body, carrier));
 
     /// <summary>Starts a short-range warp to a wreck of the orbit you are in.</summary>
     public string Warp(Vessel wreck) => Warp(Route(wreck));
@@ -122,7 +121,7 @@ public partial class Spaceflight
     string Warp(WarpRoute r)
     {
         if (r.Refusal != null) return r.Refusal;
-        return StartJump(WarpCarrier, WarpDrive, r.Short ? 0 : r.Au, r.TripSeconds, new WarpTo(this, r, HereInSystem()));
+        return StartJump(r.Carrier, WarpDrive, r.Short ? 0 : r.Au, r.TripSeconds, new WarpTo(this, r, HereInSystem()));
     }
 
     /// <summary>

@@ -14,8 +14,8 @@
 //   draw        what makes a device of each function draw, as shares of its block's power (MW at full
 //               load, components.json). The live measures: throttle (its share of the thrust in its
 //               direction), turning (the gyros' share of their turn), hovering (plates holding the
-//               craft up), lit (a light or spotlight switched on), working (a constructor with a run under way),
-//               seated (a chair someone sits in), on (whenever the structure has power), firing (a gun
+//               craft up), lit (a light or spotlight switched on), working (a constructor with a run under way; a
+//               replicator making food, F36's), seated (a chair someone sits in), on (whenever the structure has power), firing (a gun
 //               for a cadence after each shot, its ammo from core storage; a drill, mining laser or
 //               harvester while the chair bar's trigger runs it, and a pulse after), up and recharging (a
 //               shield holding, or filling), engaged (a drive spooling), gravity (a core's gravity switched on;
@@ -51,6 +51,9 @@
     "light": { "lit": 1 },
     "spotlight": { "lit": 1 },
     "constructor": { "working": 1 },
+    "replicator": { "working": 1 },
+    "refrigeration": { "on": 1 },
+    "fridge": { "on": 1 },
     "chair": { "seated": 1 },
     "forecast": { "on": 1 },
     "life-support": { "on": 1 },

@@ -88,9 +88,9 @@ public partial class Spaceflight
     /// Starts a fold to a star: the drive spools and the destination starts being made. Null once it spools; else what
     /// stops it. By the jump key (<see cref="JumpKey"/>), with a star the one target (section 8 item 16).
     /// </summary>
-    public string FoldTo(int star)
+    public string FoldTo(int star, Vessel v = null)
     {
-        Vessel v = Folder();
+        v ??= Folder();
         string fault = FoldFault(v, star);
         if (fault != null) return fault;
         return StartJump(v, FoldDrive, LightYearsTo(star), Rules.Fold.Tunnel, new FoldDestination(this, star));

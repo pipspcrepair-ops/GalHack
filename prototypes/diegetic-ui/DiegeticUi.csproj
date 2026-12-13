@@ -11,5 +11,7 @@
     <Compile Include="..\..\shared\Physics\Core\Layers.cs" />
     <Compile Include="..\..\shared\Physics\Engine\WorldQuery.cs" />
     <Compile Include="..\..\shared\Physics\Engine\OwnWorld.cs" />
+    <!-- The holo-table, one copy for the game and this prototype. -->
+    <Compile Include="..\..\shared\Orrery\**\*.cs" />
   </ItemGroup>
 </Project>

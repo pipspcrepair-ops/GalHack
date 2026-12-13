@@ -25,7 +25,8 @@ public static partial class Looks
         ["locker-a"] = Own(Locker), ["cabinet-a"] = Own(Cabinet), ["chest-a"] = Own(Chest), ["shelf-a"] = Own(Shelf),
         ["seat-a"] = Own(Seat), ["bench-a"] = Own(Bench), ["console-a"] = Own(Console), ["screen-a"] = Own(Screen),
         ["medical-bed-a"] = Own(MedBed), ["medical-stand-a"] = Own(MedStand), ["curtain-a"] = Own(Curtain),
-        ["rug-a"] = Own(Rug), ["planter-a"] = Own(Planter), ["bin-a"] = Own(Bin),
+        ["rug-a"] = Own(Rug), ["planter-a"] = Own(Planter), ["bin-a"] = Own(Bin), ["holo-table-a"] = Own(HoloPedestal),
+        ["replicator-a"] = Own(Replicator), ["refrigeration-a"] = Own(Refrigeration), ["fridge-a"] = Own(Fridge),
     };
 
     /// <summary>A run's form (<see cref="Joins"/>): a like neighbour at the sheet's -x, at its +x.</summary>
@@ -104,11 +105,15 @@ public static partial class Looks
         Wall(s, 0.4f, () => CounterUnit(s, W, 1));
     }
 
-    /// <summary>The sheet's counter(W, D): plinth, carcass, top, a door each half metre; a sink's bowl let into the top, or a hob and oven.</summary>
+    /// <summary>
+    /// The sheet's counter(W, D): plinth, carcass, top, a door each half metre; a sink's bowl let into the top, or a hob and oven.
+    /// Joined in a run (counters, sinks and hobs alike), the plinth runs on through each joint: it returns only at the run's ends.
+    /// </summary>
     static void CounterUnit(Sheet s, float W, float D, bool sink = false, bool hob = false)
     {
         float z0 = D - 0.6f, body = sink ? 0.7f : 0.86f;
-        s.Box(0.03f, 0, z0, W - 0.03f, 0.1f, D - 0.09f, DARK);
+        var (minus, plus) = Run(s);
+        s.Box(minus ? 0 : 0.03f, 0, z0, plus ? W : W - 0.03f, 0.1f, D - 0.09f, DARK);
         s.Box(0, 0.1f, z0, W, body, D - 0.03f, BODY);
         if (!sink) s.Box(0, 0.86f, z0, W, 0.9f, D, TOP);
         else
@@ -340,6 +345,96 @@ public static partial class Looks
         if (!plus) s.Box(0.90f, 0, 0.5f, 0.96f, 0.65f, 1.0f, FRAME);
         if (minus) s.Box(0, 0, 0.55f, 0.02f, 0.40f, 0.95f, FRAME);
         if (plus) s.Box(0.98f, 0, 0.55f, 1, 0.40f, 0.95f, FRAME);
+    }
+
+    // ==================================================================== GALLEY DEVICES (galley_sheet.py: high tech)
+    const uint SHELL = 0xc3c9d1, SEAM = 0x8f97a3, LIT = 0xe6f3ff;
+
+    /// <summary>The sheet's pictograms on the last box's front: a bowl, a level bar, a drop. No text.</summary>
+    static void Pictos(Sheet s, float u0, float v0)
+    {
+        s.Decal("+z", new[] { (u0, v0 + 0.08f), (u0 + 0.14f, v0 + 0.08f), (u0 + 0.11f, v0 + 0.01f), (u0 + 0.03f, v0 + 0.01f) }, DARK);
+        s.Rect("+z", u0 + 0.2f, v0 + 0.03f, u0 + 0.42f, v0 + 0.06f, DARK);
+        s.Rect("+z", u0 + 0.2f, v0 + 0.03f, u0 + 0.33f, v0 + 0.06f, LIT, true);
+        s.Decal("+z", s.Disc("+z", u0 + 0.5f, v0 + 0.045f, 0.03f, 12), DARK);
+    }
+
+    /// <summary>Lit edges up both sides of the last box's front, <paramref name="h"/> tall.</summary>
+    static void LitEdges(Sheet s, float W, float h)
+    {
+        s.Rect("+z", 0.02f, 0, 0.05f, h, LIT, true);
+        s.Rect("+z", W - 0.05f, 0, W - 0.02f, h, LIT, true);
+    }
+
+    /// <summary>
+    /// A replicator (T2 1×2×1 in a counter run, T3 2×2×1): a sealed built-in unit 2 m tall against the back of its cells (0.6 m deep
+    /// in a run, flush with the counters' fronts; T3 0.8), a closed-back delivery bay at 1.0 to 1.25 m, lit edges, pictograms.
+    /// What moves: the bay light pulses, the bay door's lip slides in its roof slot.
+    /// </summary>
+    static void Replicator(Sheet s, float W, float H, float D)
+    {
+        float deep = W > 1 ? 0.8f : 0.6f, b0 = 1.0f, b1 = 1.25f, x0 = 0.2f, x1 = W - 0.2f, bd = 0.3f;
+        s.Box(0, 0, 0, W, b0, deep, SHELL);                                    // lower body: the bay's floor is its top
+        LitEdges(s, W, b0);
+        s.Rect("+z", 0.08f, 0.06f, W - 0.08f, 0.1f, DARK);                     // plinth seam
+        for (int i = 1; i < W; i++) s.Rect("+z", i - 0.005f, 0.1f, i + 0.005f, b0 - 0.04f, SEAM);
+        s.Box(0, b1, 0, W, 2.0f, deep, SHELL);                                 // upper body
+        LitEdges(s, W, 2.0f - b1 - 0.02f);
+        s.Rect("+z", 0.02f, 2.0f - b1 - 0.05f, W - 0.02f, 2.0f - b1 - 0.02f, LIT, true);
+        Pictos(s, 0.2f, 0.1f);
+        s.Box(0, b0, 0, x0, b1, deep, SHELL); s.Box(x1, b0, 0, W, b1, deep, SHELL); // bay cheeks
+        s.Box(x0, b0, 0, x1, b1, deep - bd, DARK);                              // bay back: a closed-back recess
+        s.Moving = PartMotion.Pulse(0.8f);
+        s.Box(x0 + 0.05f, b1 - 0.025f, deep - bd + 0.04f, x1 - 0.05f, b1, deep - 0.06f, VIO, glow: true); // bay light, in its roof
+        s.Moving = PartMotion.Slide(s.Vector(0, 0.02f, 0), 0.9f, 0);
+        s.Box(x0, b1 - 0.07f, deep - 0.03f, x1, b1 - 0.025f, deep - 0.01f, VIO); // bay door's lip, sliding up into the roof
+        s.Moving = null;
+        for (int k = 0; k < W; k++)                                            // food delivered, on the bay floor
+            s.Frustum(1, W == 1 ? 0.5f : 0.55f + k * 0.9f, deep - 0.16f, 0.08f, 0.1f, b0, b0 + 0.05f, TOP, 14);
+    }
+
+    /// <summary>Refrigeration, 1×2×1: a sealed tall unit 0.6 deep, flush with the counters' fronts; its door (the leaf: gone while open) opened by hand.</summary>
+    static void Refrigeration(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, 1, 2.0f, 0.57f, SHELL);
+        s.Leaf = true;
+        s.Box(0, 0, 0.57f, 1, 2.0f, 0.6f, SHELL);                              // the door, the unit's whole front
+        LitEdges(s, 1, 2.0f);
+        s.Rect("+z", 0.08f, 0.06f, 0.92f, 0.1f, DARK);
+        s.Rect("+z", 0.08f, 1.2f, 0.92f, 1.21f, SEAM);
+        Pictos(s, 0.2f, 1.7f);
+        s.Rect("+z", 0.8f, 0.45f, 0.86f, 1.15f, VIO); s.Rect("+z", 0.8f, 1.27f, 0.86f, 1.6f, VIO); // door pulls, inlaid
+        s.Leaf = false;
+    }
+
+    /// <summary>The fridge, 1×1×1: under the counter, its plinth, body and top flush with a counter's and running on through a run.</summary>
+    static void Fridge(Sheet s, float W, float H, float D)
+    {
+        var (minus, plus) = Run(s);
+        s.Box(minus ? 0 : 0.03f, 0, 0, plus ? 1 : 0.97f, 0.1f, 0.51f, DARK);
+        s.Box(0, 0.1f, 0, 1, 0.86f, 0.54f, SHELL);
+        s.Leaf = true;
+        s.Box(0, 0.1f, 0.54f, 1, 0.86f, 0.57f, SHELL);                         // the door
+        LitEdges(s, 1, 0.76f);
+        Pictos(s, 0.2f, 0.62f);
+        s.Rect("+z", 0.12f, 0.5f, 0.88f, 0.55f, VIO);
+        s.Leaf = false;
+        s.Box(0, 0.86f, 0, 1, 0.9f, 0.6f, TOP);
+    }
+
+    /// <summary>
+    /// The holo-table's pedestal (shared/Orrery/HoloTable.cs's, its radii and heights): the solid part, drawn and colliding as a block.
+    /// The table's light (emitter rings, column, projection) is the node the game hangs over it.
+    /// </summary>
+    static void HoloPedestal(Sheet s, float W, float H, float D)
+    {
+        const uint cream = 0xe9dfc4, orange = 0xe85d04, glass = 0x23252e;
+        float cx = W / 2, cz = D / 2;
+        s.Frustum(1, cx, cz, 0.92f, 0.92f, 0, 0.08f, glass, 40);
+        s.Frustum(1, cx, cz, 0.9f, 0.6875f, 0, 0.81f, cream, 40);       // the column, into the flare
+        s.Frustum(1, cx, cz, 0.8f, 1.05f, 0.8f, 0.96f, cream, 40);
+        s.Frustum(1, cx, cz, 1.09f, 1.09f, 0.955f, 1.025f, orange, 40);
+        s.Frustum(1, cx, cz, 0.92f, 0.92f, 1.015f, 1.035f, glass, 40);
     }
 
     // ==================================================================== MEDICAL

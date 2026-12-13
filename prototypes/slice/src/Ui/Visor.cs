@@ -185,7 +185,7 @@ public partial class Visor : CanvasLayer
         DrawHurtEdge();
         DrawMarkers();
         DrawCompass(survivor);
-        DrawChosenStar();
+        DrawTarget();
         DrawLines();
         DrawProgress();
         DrawPeople();
@@ -213,17 +213,18 @@ public partial class Visor : CanvasLayer
     }
 
     /// <summary>The star picked on the galaxy map, bracketed where it stands in the sky.</summary>
-    void DrawChosenStar()
+    /// <summary>The jump target, a star or a body of the system (picked on the map or at a holo-table), framed where the sky shows it.</summary>
+    void DrawTarget()
     {
-        GalHack.Stars.GalaxySky stars = Game.Spaceflight.Stars;
-        if (Game.Local.ChosenStar < 0 || stars?.View == null) return;
+        Slice.Orbit.JumpTarget target = Game.Spaceflight.Target;
+        if (target == null || Game.Spaceflight.TargetDirection is not Vector3 toward) return;
         Camera3D camera = Game.Camera;
-        Vector3 point = camera.GlobalPosition + Game.Spaceflight.LookToward(Game.Local.ChosenStar) * 1000f;
+        Vector3 point = camera.GlobalPosition + toward * 1000f;
         if (camera.IsPositionBehind(point)) return;
         float s = S;
         Vector2 at = camera.UnprojectPosition(point), r = new(13f * s, 13f * s);
         _hud.Frame(new Rect2(at - r, r * 2f), C.Holo, 1.5f);
-        string name = stars.Galaxy.Name(Game.Local.ChosenStar).ToUpperInvariant();
+        string name = (target.Body != null ? Slice.Orbit.Charts.Tidy(target.Body.Name) : Game.Spaceflight.Stars.Galaxy.Name(target.Star)).ToUpperInvariant();
         _hud.TextIn(UiTheme.Label, (int)(15 * s), new Rect2(at + new Vector2(18f * s, -10f * s), new Vector2(260f * s, 22f * s)), name, C.Holo, HorizontalAlignment.Left);
     }
 

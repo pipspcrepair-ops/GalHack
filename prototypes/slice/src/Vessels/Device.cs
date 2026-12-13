@@ -134,9 +134,11 @@ public partial class Device : Node3D, IEnergySource
         panelMaterial = new StandardMaterial3D { AlbedoColor = new Color("f4a100"), EmissionEnabled = true, Emission = new Color("f4a100"), EmissionEnergyMultiplier = 0.6f };
         if (kit == DeviceKit.Replicator)
         {
-            Add(new BoxMesh { Size = new Vector3(0.6f, 0.9f, 0.5f) }, Vector3.Up * 0.45f, shell);
+            // The shell in two, above and below its band, both standing on the plinth: nothing passes through anything.
+            Add(new BoxMesh { Size = new Vector3(0.6f, 0.58f, 0.5f) }, Vector3.Up * 0.35f, shell);
+            Add(new BoxMesh { Size = new Vector3(0.6f, 0.14f, 0.5f) }, Vector3.Up * 0.83f, shell);
             panel = Add(new BoxMesh { Size = new Vector3(0.62f, 0.12f, 0.52f) }, Vector3.Up * 0.7f, panelMaterial);
-            Add(new BoxMesh { Size = new Vector3(0.34f, 0.22f, 0.02f) }, new Vector3(0f, 0.42f, -0.26f), dark);
+            Add(new BoxMesh { Size = new Vector3(0.34f, 0.22f, 0.02f) }, new Vector3(0f, 0.42f, -0.261f), dark); // stood 1 mm off the shell's front
             Add(new BoxMesh { Size = new Vector3(0.66f, 0.06f, 0.56f) }, Vector3.Up * 0.03f, dark); // its plinth
             return root;
         }

@@ -237,6 +237,8 @@ public sealed class BlockType
     public BlockType[] Styles;
     /// <summary>This look's style: its id in a blueprint and its name on a tile ("a" and "A" for the type itself).</summary>
     public string StyleId = "a", StyleName = "A";
+    /// <summary>A living fitting's style: whose places it furnishes (styles.json "makers": old-low, old-mid, old-high, or a faction's id).</summary>
+    public string[] Makers = Array.Empty<string>();
     public int StyleCount => Styles?.Length ?? 1;
 
     /// <summary>A living fitting's rules (T7.40): the room roles it fills, its use faces, how it joins like neighbours; null for any other block.</summary>
@@ -567,6 +569,18 @@ public sealed partial class Catalogue
         }
     }
 
+    /// <summary>
+    /// The one style pick for anything that furnishes a place (stock blueprints, room dressing, a room's needs): the first style of
+    /// <paramref name="t"/> whose makers include the place's <paramref name="maker"/>, or -1 when it has none. Never another era's.
+    /// </summary>
+    public static int StyleFor(BlockType t, string maker) =>
+        Array.FindIndex(t.Styles ?? new[] { t }, s => Array.IndexOf(s.Makers, maker) >= 0);
+
+    /// <summary>What a place by <paramref name="maker"/> furnishes a room role with: each living fitting filling it and its style there.</summary>
+    public IEnumerable<(BlockType Type, int Style)> Furnishing(string role, string maker) =>
+        _types.Skip(1).Where(t => t.Living != null && Array.IndexOf(t.Living.Roles, role) >= 0)
+            .Select(t => (t, StyleFor(t, maker))).Where(p => p.Item2 >= 0);
+
     /// <summary>What each room purpose needs of the living fittings in it (<see cref="RoomUse"/>), in the order they are tried.</summary>
     public readonly List<RoomUse> RoomUses = new();
 
@@ -689,6 +703,10 @@ public sealed partial class Catalogue
             }
             else Seals(s, r);
             s.Collide = CollideOf(r, s.Collide);
+            if (t.Living != null)
+                s.Makers = r.TryGetProperty("makers", out JsonElement makers) && makers.GetArrayLength() > 0
+                    ? makers.EnumerateArray().Select(m => m.GetString()).ToArray()
+                    : throw new InvalidDataException($"{t.Function}: style '{id}' names no makers");
             foreach (BlockType form in s.Forms ?? Array.Empty<BlockType>()) form.Collide = s.Collide;
             if (!self) looks.Add(s);
         }
