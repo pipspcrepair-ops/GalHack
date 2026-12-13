@@ -359,3 +359,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On squat-lander seating (13 Dec, in the designer's session): "Squat-lander chairs could be stools or benches, no armrests"
 - On the seated pose (13 Dec, in the designer's session): "Okay, problem with arms in the sitting pose. The elbows should go out, NOT in"
 - On the command chair (13 Dec, in the designer's session): "Get rid of these goofy joysticks built into the command chair armrests, too."
+- Then: "Unless you plan to have the pilot gripping them with their hand or somethingm that is"
+- On stripes (13 Dec, in the designer's session): "Also, with the stripes at the base of the command chair, and this applies for other blocks that I've seen that use this paint, don't line up on the rear and probably the front face"
