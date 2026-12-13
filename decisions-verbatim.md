@@ -402,3 +402,6 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On a side shot of a person in everyday dress seated in the command chair (14 Dec, in the designer's session): "This is fine to be hones[t]"
 - On a bulky coat body at the desk seat, hands hunched before the belly, elbows splayed at shoulder height (14 Dec, in the designer's session): "this is bad"
 - On a bulky body seated with its arms hanging straight down at its sides (14 Dec, in the designer's session): "good"
+- On seated hands (14 Dec, in the designer's session): "palms would be face down when sitting."
+- On a seated thumb standing up on the armrest (14 Dec, in the designer's session): "What's he holding in his hands?"
+- On a side-only seated shot (14 Dec, in the designer's session): "This might be okay, hard to tell from that cmaera angle."
