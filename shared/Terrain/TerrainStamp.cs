@@ -483,8 +483,8 @@ public sealed class TerrainStamp
             return d >= run ? height : height + off * (1f - Smooth(d / run));
         }
 
-        /// <summary>Whether it can change the ground at an offset from its middle.</summary>
-        public bool Reaches(double dx, double dz) => Out(dx, dz) < Most;
+        /// <summary>Whether it can change the ground at an offset from its middle, or comes within a margin of it.</summary>
+        public bool Reaches(double dx, double dz, float margin = 0f) => Out(dx, dz) < Most + margin;
     }
 
     /// <summary>The ground with its rises laid over it in order (a site's plan reads it so, before its stamp is made).</summary>

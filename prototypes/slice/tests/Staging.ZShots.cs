@@ -69,9 +69,12 @@ public sealed partial class Staging
                 GD.Print($"ZSHOT looked at {stop}: {string.Join(", ", best.Keys)}");
             }
             PoiSite home = Named();
-            foreach (int x in GoTo(home, Gate(home) + Vector3.Up * 0.1f)) yield return x;
-            foreach (int x in Stood(home)) yield return x;
-            Look(home.Family.Id, false);
+            if (home != null)
+            {
+                foreach (int x in GoTo(home, Gate(home) + Vector3.Up * 0.1f)) yield return x;
+                foreach (int x in Stood(home)) yield return x;
+                Look(home.Family.Id, false);
+            }
             var planet = _game.Zone.Planet;
             Vector3 from = _game.Survivor.WorldFeet;
             var stops = new List<PoiSite>();

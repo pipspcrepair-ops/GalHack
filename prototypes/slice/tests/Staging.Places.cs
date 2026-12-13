@@ -34,7 +34,8 @@ public sealed partial class Staging
         Vector3 from = _game.Survivor.WorldFeet;
         if (_args.TryGetValue("family", out string family))
             return _game.Zone.Planet.Pois.Where(s => s.Family.Id == family).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First();
-        return _game.Bunker.Poi;
+        // The start's place: the nearest standing place to the bunker's way out (its stairs face one only where one is in view); null on a world with none.
+        return _game.Zone.Planet.Pois.Where(s => s.Instance != null && s != _game.Zone.StartSite).OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Bunker.Outside)).FirstOrDefault();
     }
 
     Vector3 Gate(PoiSite site) => _game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), _game.Survivor.WorldFeet);

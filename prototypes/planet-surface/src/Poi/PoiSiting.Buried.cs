@@ -77,6 +77,9 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// <summary>Whether a point (at any height) is over its chamber or stairwell, or within a margin of them.</summary>
     public bool Over(N.Vector3 p, float margin) => PoiSiting.OverSite(Origin, Heading, Steps, p, margin);
 
+    /// <summary>Whether a point (at any height) is on the ground its block brings (its mound and the level ground at its way out, out to where they ease into the land), or within a margin of it.</summary>
+    public bool OnBlock(N.Vector3 p, float margin) => PoiSiting.RisesOf(this).Any(r => r.Reaches(p.X - r.X, p.Z - r.Z, margin));
+
     /// <summary>The middle of each of its floor's cells (the room's, the stairwell's: a step's lower tread), in the world.</summary>
     public IEnumerable<N.Vector3> Floors() => PoiSiting.FloorsOf(Origin, Heading, Steps);
 }

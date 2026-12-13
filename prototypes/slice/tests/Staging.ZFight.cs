@@ -86,12 +86,13 @@ public sealed partial class Staging
 
         // The start's own place.
         PoiSite home = Named();
-        foreach (int x in AtPlace(home, $"the start's place ({home.Family.Id})")) yield return x;
+        if (home != null) foreach (int x in AtPlace(home, $"the start's place ({home.Family.Id})")) yield return x;
+        else GD.Print($"ZFIGHT the start's place: nothing to test ({_game.World} has no place)");
 
         // Places: a city lot, the hulk, then the nearest of other families, one each, in whatever state they rolled; nearest
         // to the start's gate, so a seed visits the same places every run.
         var planet = _game.Zone.Planet;
-        Vector3 from = Gate(home);
+        Vector3 from = home != null ? Gate(home) : _game.Survivor.WorldFeet;
         var stops = new List<(PoiSite Site, string Name)>();
         var lot = new Wanted("city lot");
         if (planet.Infra?.City is { Sites.Count: > 0 } city) { stops.Add((city.Sites.OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First(), "a city lot")); lot.Have(); }
