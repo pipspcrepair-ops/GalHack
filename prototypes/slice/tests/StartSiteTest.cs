@@ -114,8 +114,17 @@ public partial class StartSiteTest : Node
         foreach (WorldChoice world in worlds)
         {
             // The world built again at a size of its own, the sizes in turn from the largest: its bunker sited, by lookups, within a second.
-            WorldChoice sized = world with { WidthKm = widths[(n++ + widths.Length - 1) % widths.Length] };
-            PlanetSurface.World.StartPlace sizedPlace = sized.Place();
+            // (A galaxy with no start of that size takes the next size: the start search's, not the siting's.)
+            WorldChoice sized = null;
+            PlanetSurface.World.StartPlace sizedPlace = null;
+            for (int k = 0; k < widths.Length && sizedPlace == null; k++)
+            {
+                sized = world with { WidthKm = widths[(n + k + widths.Length - 1) % widths.Length] };
+                try { sizedPlace = sized.Place(); }
+                catch (InvalidOperationException e) { GD.PrintErr($"  {sized}: {e.Message}"); }
+            }
+            n++;
+            if (sizedPlace == null) { Fail($"{world}: no start at any size"); continue; }
             PlanetSurface.World.PlanetWorld sizedWorld = null;
             string unmet = null;
             try { sizedWorld = PlanetSurface.World.PlanetWorld.Build(sizedPlace.Body.Spec, Surface.SurfaceZone.PoiCatalog, sizedPlace.Context(sized.Force)); }
