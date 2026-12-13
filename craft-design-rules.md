@@ -1,0 +1,150 @@
+# Ship, hovercraft and base design rules
+
+Every rule for designing a ship, hovercraft or base is in this file: the stock blueprints (T7.39), the small NPC craft, and the generators that build craft and stations (F13). Each rule gives the owner ruling it comes from. The build task is T7.39 in root-fix-tasks.md. If a rule changes, change it here and in T7.39 on the same day.
+
+## 0. When design starts
+
+- **Not before every component is ready** (owner, 14 Dec: "Look, we can't start making ship designs until all the components for them are ready."). No craft is designed until every device it carries is built and working.
+  - **Still to build, all on proto/blocks:**
+    - the grav lift, Weather Forecast block and shield reach (T7.34 step 2's leftovers);
+    - the buildable cryopod and healing booth (F8);
+    - shields (F32);
+    - turret and vehicle aiming (F58).
+  - **Who builds them:** the procgen designer (owner, 14 Dec: "Get designer working on them, since they're needed for it to do its fucking job.").
+- **Hand-made** (owner, 12 Dec). The stock set is designed by hand in the Designer, not rolled by a generator. Each craft is still built from shared rules and parts.
+- **All open to the player** (owner, 14 Dec: "Just have all the blueprints available to the player, dude. If they can build them, they'd have the things required to do so."). There is no tech-stage gate; the only gate is having the devices and materials.
+
+## 1. Intent and looks
+
+- **Design as a human builder would** (owner, 14 Dec: "please please please try and see things from the perspective of a human wanting to make a cool functional ship, base or hovercraft with an eye for intent and aesthetics").
+  - **Intent first:** before any block, write a few lines on what the craft is for, who uses it, and how it should feel to approach, board and use.
+  - **Walk-through:** every sheet comes with one, from a person's eye: approach it on the pad, board, walk to the chair, look out, use each device, fire, land, leave.
+  - **Judged against the references:** a design that passes the data checks but wouldn't make a player proud goes back. The checks are the floor, not the finish.
+- **Learned from Empyrion's ships** (owner, 14 Dec: "It's why I had Empyrion ship lessons and assets inspectable, so we can learn how to layout ships in a way that's please to the eye while being utilitarian.").
+  - **Sources:** floorplan-refs/09-empyrion-ship-plans.md, the asset viewer, empyrion-refs and ship-forms.md.
+  - **Style:** DESIGN's chunky, asymmetric Foss-style hulls, heavy industrial detail, oversized engines and bold livery.
+  - **Form first:** shaped blocks, never a plain box.
+- **Two owner gates:**
+  - greyed silhouettes, before any detail;
+  - a detail and livery sheet, before the merge.
+- **Complete as it stands** (owner, 14 Dec: "agreed, but the ships should still look complete." "look and feel complete"). There is room to add a device, a bigger thruster or another turret without tearing the craft apart. Every craft still looks and feels finished.
+
+## 2. What a human builder would never accept
+
+Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
+
+- The pilot can't see where they're going.
+- Exhaust hits the doors, ramp or gear.
+- It doesn't land level on its gear, or its way in can't be reached from the ground.
+- It has sealed dead space, or a corridor to nowhere.
+- A room is unlit.
+- Its collision doesn't match what is seen.
+
+## 3. What a builder does without thinking
+
+(Planning's list, owner: "Agreed.")
+
+1. **Silhouette:** role and front read at a glance from a distance, with cues of size: windows, doors, ladders, the ramp.
+2. **Windows match the rooms behind them.** Cockpit and quarters get them; the hold and engineering get few or none. There's never a window onto a wall, cupboard or void.
+3. **Vitals protected:** the core, generators and cargo containers sit inside, behind armour.
+   - Cargo containers count as vitals because they hold the fuel; there are no fuel tanks (owner, 14 Dec: "fyi, fuel is contained in the cargo containers").
+   - What's outside is outside by choice: thrusters, gear, turrets.
+4. **Lights and markings:**
+   - navigation lights: red port, green starboard, white tail;
+   - landing lights under the hull and a light over the door;
+   - hazard stripes round thrusters, the ramp and hatches (lined up round corners, T7.49);
+   - hull numbers.
+5. **Room to grow,** while looking complete (section 1).
+6. **Hovercraft and bases:**
+   - Hovercraft sit low and wide on hover engines at the corners, with a way in at the side or back.
+   - Bases sit properly on uneven ground (foundations or stilts on slopes, never floating or buried). The entrance is at ground level, turrets cover the approaches, and the core is deep inside.
+
+## 4. Rooms, corridors and devices
+
+- **Rooms have a purpose** (owner, 14 Dec: "Rooms have a purpose. We can have a cargo bay, engineering bay, cockpit."). Every space is a room laid out by its job, never a leftover cell.
+- **Corridors are dressed cheaply** (owner, 14 Dec, with sketches ship-forms/corridor-bare.png and corridor-dressed.png):
+  - low slope blocks along the four corners;
+  - a light on the ceiling, flush with it;
+  - full head height and clear floor width kept.
+- **Rooms are dressed too** (owner, 14 Dec: "Rooms can have dressing too."): slopes, lights and trim by purpose.
+- **Used devices face their user and sit where their job is** (owner, 14 Dec: "It's important that these AREN'T placed in any fucking retarded places facing retarded directions." "Like, a fabricator would have it's decorative side face AWAY from a wall").
+  - **Which devices:** fabricators, Life Support, replicators, cryopods, healing booths, consoles and the like.
+  - **Facing:** the decorated front faces a clear, reachable space where a person stands to use it.
+  - **Placement:** each sits in the room of its job, never turned to a wall, backed into a corridor or stuck in a doorway.
+- **Every device can be walked up to for repair.**
+
+## 5. Emitters and weapons
+
+- **Emitters clear of foot traffic** (owner, 14 Dec: "will the designer know not to place a thruster or warp drive that's going to emit a radioactive field around it to close to a foot traffic area?").
+  - **Where they go:** thrusters, generators, warp drives and fold drives sit in their own plant room or engine bay, or on an outer face.
+  - **Where they never go:** beside the command chair, a bunk, a corridor, stairs or a door.
+  - **Reach:** each emitter's reach is set once in the device data, as T7.42's starting values.
+- **Fixed guns balance their kick** (owner, 14 Dec: "Weapons placed on the ship should be placed where it makes sense - balancing out kick on ships."). Firing them together doesn't spin the ship.
+- **Turrets have a clear view** (owner, 14 Dec: "Turrets placed where they don't obstruct and have good field of view."). They block no way, door, window or other gun, and their wide arc of fire misses the craft's own hull.
+- **Bases carry turrets only** (owner, 14 Dec: "Guns on base blueprints should be turrets only, since they can turn in different directions to shoot things.").
+- **Turrets turn smoothly** (owner, 14 Dec: "Turrets lerp when they turn to face something to shoot, no instant transforms.").
+- **Docked craft fight** (owner, 14 Dec). A docked craft that is switched on can fire and run its shield like any other; switched off, it can do neither. Turrets on a craft sealed completely inside a bigger ship can't see a target, so they don't fire.
+
+## 6. Systems: enough of each
+
+Each craft has a systems sheet. It lists each system, what the craft carries and whether that's enough, and a missing or short line fails the craft (owner, 14 Dec: "Yes, add all nine.").
+
+1. **Power:** generators and capacitors cover full thrust, shields recharging, Life Support and weapons firing, all together.
+2. **Cargo containers** for fuel and cargo, sized to the role.
+3. **Gyros** enough for the craft's mass and length.
+4. **Lift:** upward thrust to hover and take off on the heaviest worlds its role should reach. Hovercraft get enough hover plates for their mass.
+5. **Drives by role:** a warp drive where the role travels between planets; a fold drive, with shields, on a capital. All are powered and fuelled.
+6. **Air that holds:** every room meant to hold air is airtight. Every hatch, hangar and cargo opening has an airlock or a force field.
+7. **Crew needs by role:**
+   - a seat for every crew member;
+   - a berth for every crew member and passenger;
+   - a replicator and refrigeration (the 1×2×1 unit or the counter fridge) wherever people live;
+   - a washroom;
+   - a healing booth and a cryopod on bases and larger ships, once F8 builds them.
+8. **Repair access** to every device.
+9. **The systems sheet itself.**
+
+**Life Support covers the sealed volume** (owner, 14 Dec: "it knows about each individual life support unit covering a certain amount of sealed volume, right?"). Each unit airs a set volume by tier, and the units add up against the whole sealed volume. Cover must be at least that volume, so every room reads 100% air.
+
+**Sensors** (owner, 14 Dec: "Have we got sensors and weather sensors included to?" then "Just add the weather forecast to the sensors"):
+- **Scanners:** T1–T3, ranges 2.5, 6.25 and 15.6 km, fitted to the role; scouts and capitals get the higher tiers.
+- **Weather Forecast block:** on bases and on ships people live on. It's a 1×2×1 mast open to the sky with a 5 km range.
+- **Nothing else:** there are no motion or proximity sensors (owner, 14 Dec: "I NEVER FUCKING ASKED FOR THEM!"), and switches aren't built.
+
+**Shields** (owner, 12 Nov and 14 Dec; DESIGN.md 15):
+- **The bubble:** an oval centred on its generator, stretched along the craft, 0.6 as wide as it is long. Parts outside every bubble are unprotected.
+- **Reach by tier** (the long half-length): T1 12 m, T2 30 m, T3 75 m.
+- **Switching on:** the bubble grows outward from the generator. If it meets another bubble on the way, that generator fries.
+- **Touching:** bubbles fry when their edges meet, on one craft or two. A bubble wholly inside another, such as a docked craft's inside its carrier's, lives (owner, 14 Dec: "Only when edges meet.").
+- **At zero:** a bubble at 0 fries its generator until it's repaired.
+- **Colour:** translucent pinkish purple.
+- **Placement:** on a shielded craft, the bubbles cover the vitals and the crew spaces, and no two of its own bubbles' edges meet. A long craft carries several along its length, with gaps.
+
+## 7. Moving about, docking and decks
+
+- **Landing gear is the docking pad** (owner, 14 Dec: "The landing gear serve as docking pads."). Every craft that lands has enough gear for its mass. Carriers and bases give parked craft a surface to set their gear on.
+- **Grav lifts** (owner, 14 Dec).
+  - **What they are:** zero-g volumes, in which a person moves up, down and sideways freely without the jetpack. They're for big bases and ships with a lot of verticality.
+  - **Look:** each block is an open 2×2×2 wireframe with LED lights along its struts, lit while active. Blocks are 0.08 t and 1 kW each.
+  - **Power:** when the power goes out, the zero g stops and anyone inside falls ("Actually, yeah disable grave lifts when the power go out. This means something like ladders have emergency importance").
+  - **Ladders:** every grav lift has ladders beside it as the way out.
+- **A way between every deck** a person uses: ladders, or grav lifts with ladders.
+- **A walkable way in from outside to every command chair.** You can't sit in a chair through a window or any other barrier (owner, 13 Dec).
+- **Docking shows and sounds** (owner, 14 Dec; F70): a HUD indicator while docked, a clunk on docking and a release sound on undocking.
+
+## 8. Small NPC craft and one placement check
+
+- **Small NPC craft** meet every rule here, the same as player blueprints (owner, 13 Dec: "They must meet the same requirements as a player blueprint, or any other NPC craft.").
+- **One placement check.** Blueprints, generated craft and hand building all pass the same check, so a design that breaks a build rule can't load or be saved. Nothing may float (owner, 13 Dec, the thruster fixed where it couldn't be).
+
+## 9. Waiting on the owner
+
+- **The component-by-component row in T7.39** (Planning, 14 Dec, added without the owner's yes): it walks every row of DESIGN's component catalogue. On top of section 6 it would require, by role:
+  - a command chair at the forward view;
+  - a fabricator on bases, capitals and long-range craft, and a deconstructor on bases;
+  - a comms array on bases and capitals;
+  - harvesting devices: mining lasers T2–T3 (which also salvage) or the T1 drill, and harvesters T1–T3;
+  - spotlights on craft that land or work on surfaces at night;
+  - solar panels where the role sits still in light.
+
+  Kept or stripped on the owner's word.
