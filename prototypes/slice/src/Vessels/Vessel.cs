@@ -625,8 +625,8 @@ public sealed partial class Vessel
         N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
-        (_, SeatDrop, Sitter, _) = Sitting(Structure, chair);
-        // The eye is the sleeper's own as it sits there: at its face.
+        (_, SeatDrop, Sitter, _) = Sitting(Structure, chair, at: anchor);
+        // The eye is the sleeper's own as it sits there: at its face (the chair's old eye point is in the drawn chest, SeatedTest).
         Slice.Player.Sitter who = Slice.Player.CharacterModel.Sitter;
         who.Pose(SeatDrop, Sitter);
         Vector3 eye = who.Eye + Vector3.Down * SeatDrop;
@@ -686,11 +686,11 @@ public sealed partial class Vessel
     /// seated, passes into any part of the seat (<see cref="Slice.Player.Sitter.Clear"/>). A body that doesn't fit a seat never sits in it.
     /// Worked out once a look and body.
     /// </summary>
-    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null)
+    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null, Int3? at = null)
     {
         who ??= Slice.Player.CharacterModel.Sitter;
         BlockType look = s.LookOf(seat);
-        if (_sitting.TryGetValue((look, who), out var known)) return known;
+        if (at == null && _sitting.TryGetValue((look, who), out var known)) return known;
         float cell = s.Grid.CellSize;
         N.Vector3 seatAt = look.Seat, size = look.Size.ToVector3() * cell, sit = seatAt;
         float drop = 0f;
@@ -707,13 +707,48 @@ public sealed partial class Vessel
             pose = who.SitOn(drop, pan);
         }
         var parts = look.Parts.Concat(look.Detail).Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
+        // Where it stands in a structure, what stands round it too (a desk drawn up to it: the forearms rest on its top).
+        if (at is Int3 anchor) parts.AddRange(Beside(s, anchor, seat, sit, drop));
+        pose = who.Rested(drop, pose, parts);
         who.Pose(drop, pose);
-        return _sitting[(look, who)] = (sit, drop, pose, who.Clear(parts));
+        var sitting = (sit, drop, pose, who.Clear(parts));
+        return at == null ? _sitting[(look, who)] = sitting : sitting;
     }
+
+    /// <summary>The parts of the blocks next to a seat above its floor, as boxes in its sitter's frame (feet at the origin, -z ahead), m.</summary>
+    static IEnumerable<Aabb> Beside(Structure s, Int3 anchor, Block seat, N.Vector3 sit, float drop)
+    {
+        float cell = s.Grid.CellSize;
+        Basis turn = VesselRoles.BasisOf(s, anchor);
+        Transform3D frame = new Transform3D(turn, (s.PointOf(anchor, seat, sit) * cell).ToGodot() - turn.Y * drop).AffineInverse();
+        var near = new HashSet<Int3>();
+        foreach (Int3 c in s.CellsOf(anchor, seat))
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (s.TryGetBlock(new Int3(c.X + dx, c.Y + dy, c.Z + dz), out Int3 a, out _) && a != anchor) near.Add(a);
+        foreach (Int3 a in near)
+        {
+            Block b = s.Get(a);
+            BlockType look = s.LookOf(b);
+            foreach (Part p in look.Parts.Concat(look.Detail))
+            {
+                Vector3 lo = Vector3.Inf, hi = -Vector3.Inf;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 v = frame * (s.PointOf(a, b, new N.Vector3((k & 1) == 0 ? p.Min.X : p.Max.X, (k & 2) == 0 ? p.Min.Y : p.Max.Y, (k & 4) == 0 ? p.Min.Z : p.Max.Z)) * cell).ToGodot();
+                    lo = lo.Min(v);
+                    hi = hi.Max(v);
+                }
+                if (hi.Y > FloorTop) yield return new Aabb(lo, hi - lo); // (not the floor its feet stand on: SeatedTest checks them on it)
+            }
+        }
+    }
+    const float FloorTop = 0.01f;
     static readonly Dictionary<(BlockType, Slice.Player.Sitter), (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits)> _sitting = new();
 
     /// <summary>Whether a body fits a seat (<see cref="Sitting"/>): whatever picks a seat for someone asks, and takes another or stands if not.</summary>
-    public static bool Fits(Structure s, in Block seat, Slice.Player.Sitter who) => Sitting(s, seat, who).Fits;
+    public static bool Fits(Structure s, in Block seat, Slice.Player.Sitter who, Int3? at = null) => Sitting(s, seat, who, at).Fits;
 
     /// <summary>Where a sleeper's hips rest in a chair, structure frame, m (<see cref="SitOf"/>).</summary>
     public static N.Vector3 SitPoint(Structure s, Int3 anchor, in Block chair) => s.PointOf(anchor, chair, SitOf(s, chair)) * s.Grid.CellSize;

@@ -13,7 +13,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// --view=sleeperbody (T7.2, one body for the sleeper): the sleeper's figure, its corpse and the Husk it becomes, side by side
-/// from 3.5 m (helmet on, then off); seated in the command chair from its own eyes and from the chase view; its paperdoll; and
+/// from 3.5 m (helmet on, then off); seated in the command chair from its own eyes, from behind a quarter round and from the side; its paperdoll; and
 /// a second sleeper 4 m off, seen from each one's eyes. --dir=DIR is the folder; --out the last shot.
 /// </summary>
 public sealed partial class Staging
@@ -81,11 +81,15 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(40)) yield return x;
         foreach (int x in Shot(Path.Combine(dirOut, "first-person-seated.png"))) yield return x;
         s.Pitch = pitch;
-        // From outside, 2.5 m off its front quarter (the chase view is the same figure from further back).
+        // From outside, 2.5 m off its back quarter (as the chase view sees it, nearer).
         Vector3 hips = fig.GlobalPosition + Vector3.Up * 0.6f, front = v.ChairBasis.Z;
         _game.FixedCamera = new Transform3D(Basis.Identity, hips + (front + v.ChairBasis.X * 0.6f).Normalized() * 2.5f + Vector3.Up * 0.6f).LookingAt(hips, Vector3.Up);
         foreach (int x in _drive.Wait(3)) yield return x;
         foreach (int x in Shot(Path.Combine(dirOut, "third-person-seated.png"))) yield return x;
+        // And square from its side, at the armrest's height: the forearm on it.
+        _game.FixedCamera = new Transform3D(Basis.Identity, hips + v.ChairBasis.X * 1.8f + Vector3.Up * 0.1f).LookingAt(hips + Vector3.Up * 0.1f, Vector3.Up);
+        foreach (int x in _drive.Wait(3)) yield return x;
+        foreach (int x in Shot(Path.Combine(dirOut, "side-seated.png"))) yield return x;
         _game.FixedCamera = null;
         s.StandUp();
         foreach (int x in _drive.Wait(20)) yield return x;

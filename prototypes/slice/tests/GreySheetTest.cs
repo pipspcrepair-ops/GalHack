@@ -493,14 +493,16 @@ public partial class GreySheetTest : Node
         // (Seated as anyone of the world is, owner 13 Dec: "use a regular default human npc model".)
         // (One that fits the seat: a body that doesn't is never seated, Vessel.Fits.)
         var rng = new System.Random();
+        // (In a padded coat where one fits, owner 13 Dec: the elbows go out from a bulky coat, not into it.)
         Sitter person = Sitter.Of(SeatedTest.Person(rng));
-        while (!Slice.Vessels.Vessel.Fits(office, b, person)) person = Sitter.Of(SeatedTest.Person(rng));
+        for (int tries = 0; !Slice.Vessels.Vessel.Fits(office, b, person, a) || tries < 60 && person.Rig.Species.Figure.Padding < 1.2f; tries++) person = Sitter.Of(SeatedTest.Person(rng));
         office.TryGetBlock(new Int3(11, 0, 2), out Int3 da, out Block db);
         Seated(person, SeatedTest.Seat(office, a, b, person, "the desk seat in desks-seated", (da, db)));
         foreach (var (name, from, at, fov) in new[]
         {
             ("desks-seated-34", new Vector3(9.5f, -0.5f + 1.62f, -0.4f), new Vector3(11.8f, -0.1f, 1.8f), 58f),
             ("desks-seated-side", new Vector3(8.6f, -0.5f + 1.9f, 0.85f), new Vector3(11.1f, -0.15f, 1.75f), 42f),
+            ("desks-seated-arm", new Vector3(9.9f, 0.3f, 1.1f), new Vector3(10.95f, -0.1f, 1.3f), 40f),
         })
         {
             _cam.Fov = fov;
@@ -514,7 +516,7 @@ public partial class GreySheetTest : Node
         (a, b) = LivingTest.At(deck, _cat.Type("command-chair"), new Int3(11, 0, 0), LivingTest.Facing(Dir.NegZ));
         deck.Set(a, b);
         Show(deck, greyed: false);
-        while (!Slice.Vessels.Vessel.Fits(deck, b, person)) person = Sitter.Of(SeatedTest.Person(rng));
+        while (!Slice.Vessels.Vessel.Fits(deck, b, person, a)) person = Sitter.Of(SeatedTest.Person(rng));
         Seated(person, SeatedTest.Seat(deck, a, b, person, "the command chair in desks-chair-after"));
         _cam.Fov = 45f;
         _cam.LookAtFromPosition(new Vector3(8.2f, 1.0f, 0.4f), new Vector3(11f, 0.1f, 0.6f), Vector3.Up);

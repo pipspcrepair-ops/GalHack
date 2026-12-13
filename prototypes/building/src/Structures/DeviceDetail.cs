@@ -24,7 +24,7 @@ public static class DeviceDetail
 {
     // A small palette shared by every rule.
     const uint Gunmetal = 0x3b404a, Steel = 0x8d949c, HazardYellow = 0xf2b705, HazardBlack = 0x17181c,
-        VentBody = 0x2a2e36, VentSlot = 0x07080a, Soot = 0x141417, ValveRed = 0xc1121f;
+        VentBody = 0x2a2e36, VentSlot = 0x07080a, Soot = 0x141417;
 
     static readonly Dir[] Sides = { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ };
 
@@ -247,7 +247,7 @@ public static class DeviceDetail
     /// <summary>
     /// A chair or cockpit seat, read off the type's own parts so every piece stands on one: a
     /// headrest on the backrest's top, an armrest each side of the seat pan on a post from its side
-    /// with a stick on it, a lamp each side on the console's top and a hazard ring round the
+    /// (bare on top: a seated body's forearm rests on it; owner, 13 Dec: no sticks in it), a lamp each side on the console's top and a hazard ring round the
     /// pedestal's foot. Sizes are metres, so a stretched cockpit's pieces stay a person's size.
     /// </summary>
     static void Chair(Kit k, BlockType t)
@@ -265,12 +265,9 @@ public static class DeviceDetail
         }
         foreach (int s in new[] { -1, 1 })
         {
-            float x0 = s > 0 ? pan.Max.X : pan.Min.X, x1 = x0 + s * 0.07f * m.X, pad = pan.Max.Y + 0.17f * m.Y, mid = 0.5f * (x0 + x1);
+            float x0 = s > 0 ? pan.Max.X : pan.Min.X, x1 = x0 + s * 0.07f * m.X, pad = pan.Max.Y + 0.17f * m.Y;
             k.Box(new Vector3(x0, pan.Min.Y, pan.Max.Z - 0.08f * m.Z), new Vector3(x1, pad, pan.Max.Z), PartStyle.Dark, Armour(1));
             k.Box(new Vector3(x0, pad, pan.Min.Z), new Vector3(x1, pad + 0.05f * m.Y, pan.Max.Z), PartStyle.Dark, Armour(1));
-            float z = pan.Min.Z + 0.12f * m.Z, top = pad + 0.05f * m.Y;
-            k.Box(new Vector3(mid - 0.017f * m.X, top, z - 0.017f * m.Z), new Vector3(mid + 0.017f * m.X, top + 0.09f * m.Y, z + 0.017f * m.Z), PartStyle.Dark, Bare);
-            k.Box(new Vector3(mid - 0.024f * m.X, top + 0.09f * m.Y, z - 0.024f * m.Z), new Vector3(mid + 0.024f * m.X, top + 0.115f * m.Y, z + 0.024f * m.Z), PartStyle.Accent, Coat(ValveRed));
         }
         if (Desk(t) is Part desk)
             foreach (int s in new[] { -1, 1 })

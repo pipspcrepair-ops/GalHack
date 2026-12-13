@@ -222,7 +222,7 @@ public static class CharacterModel
         else if (m.Seated && b.Seat > 0.5f && foot0 >= 0 && foot1 >= 0)
         {
             Sitter.Legs(b.Rig, f, m.Sit.Tilt, m.Sit.Swing);
-            Sitter.Arms(b.Rig);
+            Sitter.Arms(b.Rig, m.SeatDrop, m.Sit);
         }
         else if (m.Ladder)
         {
