@@ -130,6 +130,7 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
   - **Ladders:** every grav lift has ladders beside it as the way out.
 - **A way between every deck** a person uses: ladders, or grav lifts with ladders.
 - **A walkable way in from outside to every command chair.** You can't sit in a chair through a window or any other barrier (owner, 13 Dec).
+- **Force fields plug big openings** (owner, 14 Dec: "Another thing for core structure designs - force fields. We can use them for plugging big openings into a hangar and similar."): a hangar mouth, a cargo bay or any opening too big for a door gets a force field. People, vessels and objects pass through and the air stays in (DESIGN.md "Force fields hold the air at open doors"). Like every field, it fails when the power goes out.
 - **Docking shows and sounds** (owner, 14 Dec; F70): a HUD indicator while docked, a clunk on docking and a release sound on undocking.
 
 ## 8. Small NPC craft and one placement check
