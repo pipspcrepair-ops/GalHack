@@ -171,11 +171,8 @@ public partial class LivingTest : Node
                     if (look.Parts.Concat(look.Detail).Any(p => p.Finish?.Symbol is not (null or DeviceSymbol.None) || p.Finish?.Pattern == DetailPattern.Symbol)) texts.Add(name);
                     if (look.Parts.Count + look.Detail.Count > 64) heavy.Add($"{name} {look.Parts.Count + look.Detail.Count}");
                     if (!Grounded(t, look)) floating.Add(name);
-                    // A piece set on the floor stands on it: some solid part reaches the bottom of its box (a locker's body, a table's legs),
-                    // unless its run carries it: a run's middle or its corner unit, held between the units at the run's ends (a desk's top
-                    // on its back panel between the end pedestals).
-                    bool carried = t.Living.Join is JoinKind.Run or JoinKind.Corner && form is 3 or 4 or 5;
-                    if (BlockType.Has(t.AttachFaces, Dir.NegY) && !carried && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
+                    // A piece set on the floor stands on it: some solid part reaches the bottom of its box (a locker's body, a table's legs).
+                    if (BlockType.Has(t.AttachFaces, Dir.NegY) && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
                 }
         Check(outside.Count == 0, $"every look of every piece ({looks}) lies inside its box: {string.Join(", ", outside.Take(6))}");
         Check(floating.Count == 0, $"every part stands on what the piece attaches to, through the parts it touches (nothing floats): {string.Join(", ", floating.Take(8))}");

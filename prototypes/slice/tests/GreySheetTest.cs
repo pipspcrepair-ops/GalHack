@@ -98,6 +98,7 @@ public partial class GreySheetTest : Node
         foreach (int x in Sheets("greyed-shapes", Shapes())) yield return x;
         foreach (int x in Sheets("greyed-living", Living())) yield return x;
         foreach (int x in Cabin()) yield return x;
+        foreach (int x in Desks()) yield return x;
     }
 
     /// <summary>
@@ -409,6 +410,81 @@ public partial class GreySheetTest : Node
         Save(_view.GetTexture().GetImage(), "greyed-cabin-inside.png");
     }
 
+    /// <summary>
+    /// The desks close up (owner, 13 Dec: "just do fucking desks that aren't shit"): a lone 1 x 1, a lone 2 x 1, a run of three and
+    /// an L of two, the corner and two, each set from the front three-quarters and from above the front, greyed, a person beside;
+    /// then the L furnished as an office corner against its two walls with seats drawn up, in colour, from 1.62 m.
+    /// </summary>
+    IEnumerable<int> Desks()
+    {
+        _view.Size = new Vector2I(W, H);
+        _cam.Projection = Camera3D.ProjectionType.Perspective;
+        _lamp.Visible = false;
+        var labels = new List<(string, Vector3, bool)>();
+        Structure Desks(bool singles, bool office)
+        {
+            var s = new Structure(_cat) { Name = "Desks", Mode = CoreMode.Base };
+            s.Set(new Int3(30, 0, 30), Building.Make(s, _cat.CoreType)); // out of every view
+            void P(string id, Int3 low, Dir front = Dir.NegZ, string caption = null)
+            {
+                var (a, b) = LivingTest.At(s, _cat.Type(id), low, LivingTest.Facing(front));
+                s.Set(a, b);
+                if (caption != null) labels.Add((caption, new Vector3(low.X, -0.5f, low.Z - 0.6f), false));
+            }
+            if (singles)
+            {
+                P("desk-1x1x1", new Int3(0, 0, 0), caption: "desk-1x1x1");
+                P("desk-2x1x1", new Int3(2, 0, 0), caption: "desk-2x1x1");
+                for (int x = 5; x <= 7; x++) P("desk-1x1x1", new Int3(x, 0, 0), caption: x == 6 ? "desk-1x1x1 x3" : null);
+                return s;
+            }
+            for (int x = 10; x <= 11; x++) P("desk-1x1x1", new Int3(x, 0, 2), caption: !office && x == 11 ? "desk-1x1x1 2 + corner + 2" : null);
+            P("desk-1x1x1", new Int3(12, 0, 2));
+            for (int z = 0; z <= 1; z++) P("desk-1x1x1", new Int3(12, 0, z), Dir.NegX);
+            if (office)
+            {
+                for (int x = 8; x <= 13; x++)
+                    for (int y = 0; y <= 2; y++) s.Set(new Int3(x, y, 3), Building.Make(s, _iron));
+                for (int z = -2; z <= 2; z++)
+                    for (int y = 0; y <= 2; y++) s.Set(new Int3(13, y, z), Building.Make(s, _iron));
+                P("seat", new Int3(10, 0, 1), Dir.PosZ);
+                P("seat", new Int3(11, 0, 0), Dir.PosX);
+            }
+            return s;
+        }
+        var views = new (string Name, Vector3 At, Vector3 From, float Fov)[]
+        {
+            ("greyed-desks-front", new(3.2f, 0.2f, 0.1f), new(-0.45f, 0.38f, -1f), 40f),
+            ("greyed-desks-above", new(3.2f, 0.2f, 0.1f), new(-0.3f, 1.3f, -1f), 40f),
+            ("greyed-desks-l-front", new(11.3f, 0.2f, 1.2f), new(-0.6f, 0.42f, -1f), 34f),
+            ("greyed-desks-l-above", new(11.3f, 0.2f, 1.2f), new(-0.45f, 1.4f, -1f), 34f),
+        };
+        foreach (var (name, at, from, fov) in views)
+        {
+            labels.Clear();
+            bool l = name.Contains("-l-");
+            Show(Desks(!l, false));
+            Person(l ? new Vector3(13.9f, -0.5f, 0.4f) : new Vector3(-1.3f, -0.5f, 0.3f));
+            _cam.Fov = fov;
+            _cam.LookAtFromPosition(at + from.Normalized() * (l ? 7.5f : 9f), at, Vector3.Up);
+            for (int f = 0; f < 2; f++) yield return 0;
+            Captions(labels);
+            for (int f = 0; f < 5; f++) yield return 0;
+            Save(_view.GetTexture().GetImage(), name + ".png");
+        }
+        // The office corner, in its own colours: from 1.62 m over the floor, standing back from the L.
+        Show(Desks(false, true), greyed: false);
+        _lamp.Position = new Vector3(10.5f, 2.6f, 0.5f);
+        _lamp.Visible = true;
+        _cam.Fov = 70f;
+        _cam.LookAtFromPosition(new Vector3(8.6f, -0.5f + 1.62f, -1.9f), new Vector3(11.6f, 0.1f, 1.8f), Vector3.Up);
+        for (int f = 0; f < 2; f++) yield return 0;
+        Captions(new List<(string, Vector3, bool)>());
+        for (int f = 0; f < 5; f++) yield return 0;
+        Save(_view.GetTexture().GetImage(), "desks-office-corner.png");
+        _lamp.Position = new Vector3(2.5f, 3.3f, 1.5f);
+    }
+
     // ---- the studio --------------------------------------------------------------------------------------------------
 
     void Studio()
@@ -462,12 +538,12 @@ void fragment() {
         _view.AddChild(_ui);
     }
 
-    /// <summary>Shows a structure greyed (its glass a clear grey), alone on the stage; its bounds.</summary>
-    Aabb Show(Structure s)
+    /// <summary>Shows a structure greyed (its glass a clear grey), or in its own colours, alone on the stage; its bounds.</summary>
+    Aabb Show(Structure s, bool greyed = true)
     {
         foreach (Node n in _stage.GetChildren()) { _stage.RemoveChild(n); n.QueueFree(); }
         var (model, box) = ShapeSheet.Model(s, null);
-        foreach (MeshInstance3D m in model.GetChildren().OfType<MeshInstance3D>())
+        foreach (MeshInstance3D m in model.GetChildren().OfType<MeshInstance3D>().Where(_ => greyed))
             for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
                 m.SetSurfaceOverrideMaterial(i, m.Mesh.SurfaceGetMaterial(i) == BlockMaterials.Glass ? _clear : _grey);
         _stage.AddChild(model);
