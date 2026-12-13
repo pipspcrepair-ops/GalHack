@@ -343,3 +343,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the bedd7265 desks (13 Dec, in the designer's session, with a photo of an industrial L corner desk): "Still quite bad. Use this as reference. No drawers."
 - On the 9b8ee462 desks (13 Dec), circling the leg at the L's inner front corner: "This front leg here should be removed, too"
 - On the desk L (13 Dec): "Well, the desk does seem instanely long in both directions. Three meters including the corner! reduce it to two meters each length, and it will look more reasonable"
+- On escape pods still being in the code (13 Dec, in the Director's session): "We haven't had escape pods since the very beginning for the project where they were removed", then "We can keep the Escape Pod Cluster from orbit along with the leftovers, but that's a POI that will have to be designed anyway"

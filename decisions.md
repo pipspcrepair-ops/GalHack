@@ -205,6 +205,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Places and doors
 
+- **Escape pods stay as an orbit place** (13 Dec): the orbit Escape Pod Cluster and the old start pod's leftovers stay in the code; the cluster is a POI still to be designed. "We can keep the Escape Pod Cluster from orbit along with the leftovers, but that's a POI that will have to be designed anyway" → F10
 - **Who lives on a world whose air went bad**: any of three, by the world's roll: sealed settlements, survivors masked in the open ruins, or nobody. "All of those options are equally valid." (12 Dec) → §5, F2
 - **Bunker locker door**: using a locker opens its contents only; the door stays shut. "it should remain closed when we use it" (6 Dec) → root-fix-tasks.md T7.23
 - **No locks**: every door opens by hand; no key cards; guards and depth protect a core (9 and 13 Nov) → §16 "No locks"
