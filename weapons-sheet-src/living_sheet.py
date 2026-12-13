@@ -190,6 +190,43 @@ def counter_corner(s):
     B(s, 0, 0.86, 0, 1, 0.9, 0.6, TOP); B(s, 0.4, 0.86, 0.6, 1, 0.9, 1.0, TOP)
     B(s, 0.2, 0.62, 0.57, 0.24, 0.72, 0.59, DARK); B(s, 0.41, 0.62, 0.8, 0.43, 0.72, 0.84, DARK)
 
+def desk(W, ped="+x", leg=True):
+    """Top 0.75, 0.7 deep; a drawer pedestal at one end, an end panel at the other (none where it joins), a back panel, knee room."""
+    def build(s):
+        B(s, 0, 0.72, 0, W, 0.75, 0.7, TOP)
+        px = (W - 0.42, W) if ped == "+x" else (0, 0.42)
+        B(s, px[0], 0, 0, px[1], 0.72, 0.66, BODY)
+        s._box = (px[0], 0, 0, px[1], 0.72, 0.66); s._last = s.pieces[-1]
+        for v in (0.24, 0.48): rc(s, "+z", 0.02, v - 0.006, 0.4, v + 0.006, DARK)
+        for v in (0.12, 0.36, 0.6): B(s, px[0] + 0.17, v - 0.015, 0.66, px[0] + 0.25, v + 0.015, 0.68, DARK)
+        k0, k1 = (0, px[0]) if ped == "+x" else (px[1], W)
+        if leg:
+            lx = (0, 0.04) if ped == "+x" else (W - 0.04, W); B(s, lx[0], 0, 0, lx[1], 0.72, 0.66, FRAME)
+            k0, k1 = (0.04, px[0]) if ped == "+x" else (px[1], W - 0.04)
+        B(s, k0, 0.15, 0.02, k1, 0.72, 0.04, FRAME)
+    return build
+
+def desk_corner(s):
+    """The joined unit where desks meet on two perpendicular sides (+x and +z): the top turns an L along the back and -x walls."""
+    B(s, 0, 0.72, 0, 1, 0.75, 0.7, TOP); B(s, 0, 0.72, 0.7, 0.7, 0.75, 1.0, TOP)
+    B(s, 0, 0, 0, 0.06, 0.72, 0.06, FRAME)
+    B(s, 0.06, 0.15, 0.02, 1, 0.72, 0.04, FRAME); B(s, 0.02, 0.15, 0.06, 0.04, 0.72, 1.0, FRAME)
+
+def screen(n):
+    """Wall screens joined into one bank: one panel, a frame only round the outside; pictograms and graphs, no text."""
+    def build(s):
+        W = n; y0, y1 = 0.92, 1.88
+        B(s, 0.02, y0, 0, W - 0.02, y1, 0.035, DARK)
+        for i in range(n):
+            u = i + 0.06 - 0.02
+            if i: rc(s, "+z", i - 0.02 - 0.004, 0.02, i - 0.02 + 0.004, y1 - y0 - 0.02, FRAME)
+            for k, h in enumerate((0.18, 0.32, 0.24, 0.42, 0.3)): rc(s, "+z", u + 0.06 + k * 0.08, 0.1, u + 0.11 + k * 0.08, 0.1 + h, SOFT)
+            s.decal("+z", "poly", [(u + 0.5, 0.12), (u + 0.62, 0.3), (u + 0.72, 0.22), (u + 0.86, 0.5), (u + 0.86, 0.54), (u + 0.72, 0.27), (u + 0.62, 0.35), (u + 0.5, 0.17)], TOP)
+            s.decal("+z", "disc", (u + 0.25 + 0.4 * (i % 2), 0.72, 0.11), BODY); s.decal("+z", "disc", (u + 0.25 + 0.4 * (i % 2), 0.72, 0.05), DARK)
+            rc(s, "+z", u + 0.5 - 0.4 * (i % 2), 0.66, u + 0.82 - 0.4 * (i % 2), 0.7, SOFT); rc(s, "+z", u + 0.5 - 0.4 * (i % 2), 0.75, u + 0.72 - 0.4 * (i % 2), 0.79, SOFT)
+        for a in ((0, y0 - 0.02, 0, W, y0, 0.045), (0, y1, 0, W, y1 + 0.02, 0.045), (0, y0, 0, 0.02, y1, 0.045), (W - 0.02, y0, 0, W, y1, 0.045)): B(s, *a, FRAME)
+    return build
+
 def toilet(s):
     B(s, 0.3, 0, 0.3, 0.7, 0.75, 0.48, BODY)                                # cistern
     B(s, 0.38, 0, 0.48, 0.62, 0.2, 0.85, BODY); B(s, 0.3, 0.2, 0.48, 0.7, 0.37, 1.0, BODY)   # pedestal, bowl
@@ -311,7 +348,7 @@ def bin_(s):
 # ================================================================== cards
 class Card:
     def __init__(self, name, value):
-        self.name, self.value, self.s, self.boxes, self.uses = name, value, LScene(), [], []
+        self.name, self.value, self.s, self.boxes, self.uses, self.lines = name, value, LScene(), [], [], []
     def put(self, build, dims, at=(0, 0), rot=0, box=True, wall=False):
         """Build a piece in its own cell box, check it lies inside, then turn it (quarter turns: 1 faces -x, 2 faces -z) and set it down.
         wall: the piece stands against the back of its cells, on a thin wall slab drawn just outside the box."""
@@ -338,6 +375,10 @@ class Card:
         return self
     def slab(self, x0, z0, x1, z1, H):
         self.s.box(x0, 0, z0, x1, H, z1, WALL).top = H; return self
+    def on_wall(self):
+        """A wall-hung piece: it must touch the wall slab (the screen's back face lies on the wall's face at z = 0)."""
+        assert any(abs(min(p[2] for f in pc.faces for p in f[0])) < 1e-9 for pc in self.s.pieces if pc.faces[0][1] != WALL), self.name
+        return self
     def box(self, at, dims): self.boxes.append((at, dims)); return self
     def use(self, x, z): self.uses.append((x, z)); return self
     def fig(self, J, at, facing): figure(self.s, J, at, facing); return self
@@ -392,6 +433,7 @@ def check(card):
                 errs.append(f"figure part at {tuple(round(v, 2) for v in f.centroid())} passes through a part near {tuple(round(v, 2) for v in b.centroid())}")
     groups = {}                                                             # 3: no coplanar overlapping faces
     for k, pc in enumerate(solid):
+        if getattr(pc, "asbuilt", False): continue                       # an existing game model is drawn as built, not re-checked here
         for pts, *_ in pc.faces:
             n = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))
             if dot(n, n) < 1e-14: continue
@@ -463,8 +505,9 @@ def render(card):
     for at, (W, H, D) in card.boxes: pts += [(at[0] + x, y, at[1] + z) for x in (0, W) for y in (0, H) for z in (0, D)]
     for x, z in card.uses: pts += [(x + a, 0, z + b) for a in (0, 1) for b in (0, 1)]
     q = [scr(p) for p in pts]; x0, x1, y0, y1 = min(a for a, _ in q), max(a for a, _ in q), min(b for _, b in q), max(b for _, b in q)
-    wpx = max(x1 - x0 + 36, 7.4 * len(card.name) + 24, 6.4 * len(card.value) + 24); hpx = y1 - y0 + 66
-    body, P = s.svg(wpx / 2 - (x0 + x1) / 2, 50 - y0)
+    top = 50 + 15 * len(card.lines)
+    wpx = max([x1 - x0 + 36, 7.4 * len(card.name) + 24, 6.4 * len(card.value) + 24] + [6.6 * len(t) + 24 for t, _ in card.lines]); hpx = y1 - y0 + top + 16
+    body, P = s.svg(wpx / 2 - (x0 + x1) / 2, top - y0)
     use = ""
     for x, z in card.uses:
         c = [P((x + a, 0, z + b)) for a, b in ((0.04, 0.04), (0.96, 0.04), (0.96, 0.96), (0.04, 0.96))]
@@ -472,6 +515,7 @@ def render(card):
     out = (f'<rect width="{wpx:.0f}" height="{hpx:.0f}" fill="#fff" stroke="#c9ced6"/>'
            f'<text x="10" y="19" font-size="13" font-weight="bold" fill="{INK}">{card.name}</text>'
            f'<text x="10" y="35" font-size="11" fill="#6b7280">{card.value}</text>'
+           + "".join(f'<text x="10" y="{50 + 15 * i}" font-size="11.5" font-weight="bold" fill="{c}">{t}</text>' for i, (t, c) in enumerate(card.lines))
            + use + "".join(dashed(P, at, d) for at, d in card.boxes) + body)
     return wpx, hpx, out
 
@@ -513,7 +557,15 @@ def cards():
         C("Seat · 1×1×1", "seat 0.45").put(seat, (1, 1, 1)).use(0, 1).fig(sit(0.45), (0.5, 0.66), FZ),
         C("Bench · 1×1×1", "seat 0.45 · 0.5 deep").put(bench(1), (1, 1, 1)).use(0, 1).fig(sit(0.45), (0.5, 0.72), FZ),
     ]
-    work = [C("Console · 1×1×1", "sloped panel at 0.94").put(console, (1, 1, 1), wall=True).use(0, 1).fig(stand(hands={"r": (0.15, 0.99, 0.42), "l": (-0.15, 0.99, 0.42)}), (0.5, 0.72), BZ)]
+    work = [
+        C("Desk · 1×1×1", "top 0.75 · 0.7 deep").put(desk(1), (1, 1, 1), wall=True).put(seat, (1, 1, 1), at=(-0.19, 0.7), rot=2, box=False).use(0, 1).fig(sit(0.45, hands={"r": (0.2, 0.8, 0.6), "l": (-0.2, 0.8, 0.6)}), (0.31, 1.04), BZ),
+        C("Desk · 2×1×1", "top 0.75 · 0.7 deep").put(desk(2), (2, 1, 1), wall=True).put(seat, (1, 1, 1), at=(0.29, 0.7), rot=2, box=False).use(0, 1).use(1, 1).fig(sit(0.45, hands={"r": (0.2, 0.8, 0.6), "l": (-0.2, 0.8, 0.6)}), (0.79, 1.04), BZ),
+        C("Desk · corner", "two desks joined into an L").put(desk_corner, (1, 1, 1), wall=True).slab(-0.06, -0.06, 0, 1, 1).put(desk(1, ped="+x", leg=False), (1, 1, 1), at=(1, 0), wall=True)
+            .put(desk(1, ped="-x", leg=False), (1, 1, 1), at=(0, 1), rot=3, wall=True)
+            .put(seat, (1, 1, 1), at=(0.6, 0.7), rot=2, box=False).use(1, 1).fig(sit(0.45, hands={"r": (0.2, 0.8, 0.6), "l": (-0.2, 0.8, 0.6)}), (1.1, 1.04), BZ),
+        C("Wall screen · 1×1", "centre 1.4 · 0.045 proud").slab(0, -0.06, 1, 0, 2.2).put(screen(1), (1, 2, 0.05), box=False).on_wall().fig(stand(), (0.5, 0.62), BZ),
+        C("Wall screen · bank of 3", "centre 1.4 · 0.045 proud").slab(0, -0.06, 3, 0, 2.2).put(screen(3), (3, 2, 0.05), box=False).on_wall().fig(stand(), (1.5, 0.62), BZ),
+        C("Console · 1×1×1", "sloped panel at 0.94").put(console, (1, 1, 1), wall=True).use(0, 1).fig(stand(hands={"r": (0.15, 0.99, 0.42), "l": (-0.15, 0.99, 0.42)}), (0.5, 0.72), BZ)]
     med = [
         C("Medical bed · 1×1×2", "ward · top 0.7").put(med_bed, (1, 1, 2)).use(1, 1).fig(lie(0.705), (0.5, 0.1), FZ),
         C("Medical stand · 1×2×1", "drip stand · 0.58 base · 1.89").put(med_stand, (1, 2, 1)).use(0, 1).fig(stand(hands={"r": (0.06, 1.2, 0.47)}), (0.5, 1.2), BZ),
