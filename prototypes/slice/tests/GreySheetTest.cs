@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
@@ -487,7 +488,7 @@ public partial class GreySheetTest : Node
         var (a, b) = LivingTest.At(office, _cat.Type("seat"), new Int3(11, 0, 1), LivingTest.Facing(Dir.PosZ));
         office.Set(a, b);
         Show(office, greyed: false);
-        Seated(new Vector3(11f, -0.05f, 1.255f), Vector3.Back); // the seat's top, 0.245 m in from its front face
+        Seated(Slice.Vessels.Vessel.SitPoint(office, a, b).ToGodot(), Vector3.Back);
         foreach (var (name, from, at, fov) in new[]
         {
             ("desks-seated-34", new Vector3(9.5f, -0.5f + 1.62f, -0.4f), new Vector3(11.8f, -0.1f, 1.8f), 58f),

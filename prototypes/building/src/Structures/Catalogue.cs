@@ -160,8 +160,21 @@ public sealed class BlockType
     public float Torque, Lift, RideHeight, LegLength;
     /// <summary>Life Support: m³ of sealed interior one unit keeps aired; a structure's units add up, wherever they stand.</summary>
     public float Air;
-    /// <summary>Chairs: where a seated person's hips rest and where their eyes are, in the block's -0.5..0.5 box.</summary>
+    /// <summary>Chairs and seats: where a seated person's hips rest and where their eyes are, in the block's -0.5..0.5 box.</summary>
     public Vector3 Seat, Eye;
+
+    /// <summary>
+    /// Where a sitter's hips go, in the block's -0.5..0.5 box: over <see cref="Seat"/>, drawn forward (or back) so its body and worn
+    /// gear, reaching <paramref name="back"/> m behind its hips, rest 0.01 m off the backrest's front face: the nearest face of the
+    /// parts behind the seat point that rise over the seat. A seat with no back keeps its point. Cells are a metre.
+    /// </summary>
+    public Vector3 SitPoint(float back)
+    {
+        float face = float.MaxValue;
+        foreach (Part p in Parts)
+            if (p.Min.Z > Seat.Z && p.Max.Y > Seat.Y + 0.01f) face = MathF.Min(face, p.Min.Z);
+        return face == float.MaxValue ? Seat : Seat with { Z = face - (back + 0.01f) / Size.Z };
+    }
 
     /// <summary>
     /// A family of styles placed from one item, its style and size picked like a shape (doors, landing gear), or null.

@@ -161,10 +161,10 @@ public static partial class Looks
     // the desk?"): a thick square-edged wooden top on a black square-tube frame, an apron under the top round its outside, legs only
     // at its free ends and the back of a turn, a low stretcher along the back and across the ends, nothing else beneath. A run is one desk.
     const uint WOOD = 0xa8743f, STEEL = HB; // a warm oak, the first wood tone in the palette
-    const float Lip = 0.02f, Tube = 0.04f, Under = 0.70f, Low = 0.10f;
+    const float Deep = 0.8f, Lip = 0.02f, Tube = 0.04f, Under = 0.70f, Low = 0.10f; // Deep: a sitter's knees go 0.1 m under (owner, 13 Dec)
 
     /// <summary>
-    /// A desk, top 0.75 and 0.7 deep against the back: at a free end a front and back leg, an end apron and an end stretcher; along
+    /// A desk, top 0.75 and 0.8 deep against the back: at a free end a front and back leg, an end apron and an end stretcher; along
     /// the run the front and back aprons and the back stretcher run on through its joints; a braced unit (forms 6 and 7) a back leg
     /// at its -x joint. The corner unit (forms 4 and 5) is <see cref="DeskCorner"/>.
     /// </summary>
@@ -172,8 +172,8 @@ public static partial class Looks
     {
         if (s.Form is 4 or 5) { s.Frame(mirror: s.Form == 4); DeskCorner(s); s.Frame(); return; }
         bool braced = s.Form >= 6, minus = s.Form is 1 or 3 or 6 or 7, plus = s.Form is 2 or 3 or 7;
-        s.Box(0, Under, 0, W, 0.75f, 0.7f, WOOD);
-        const float f0 = 0.7f - Lip - Tube, b0 = 0; // the front tubes' inner z, the back ones' (against the wall: the top's back is flush)
+        s.Box(0, Under, 0, W, 0.75f, Deep, WOOD);
+        const float f0 = Deep - Lip - Tube, b0 = 0; // the front tubes' inner z, the back ones' (against the wall: the top's back is flush)
         float lo = minus ? braced ? Tube : 0 : Lip + Tube, hi = plus ? W : W - Lip - Tube;
         if (braced) Steel(s, 0, 0, b0, Tube, Under, b0 + Tube);
         foreach (float x in new[] { minus ? -1 : Lip, plus ? -1 : W - Lip - Tube })
@@ -196,8 +196,8 @@ public static partial class Looks
     /// </summary>
     static void DeskCorner(Sheet s)
     {
-        const float f0 = 0.7f - Lip - Tube, b0 = 0;
-        s.Box(0, Under, 0, 1, 0.75f, 0.7f, WOOD); s.Box(0, Under, 0.7f, 0.7f, 0.75f, 1, WOOD);
+        const float f0 = Deep - Lip - Tube, b0 = 0;
+        s.Box(0, Under, 0, 1, 0.75f, Deep, WOOD); s.Box(0, Under, Deep, Deep, 0.75f, 1, WOOD);
         Steel(s, b0, 0, b0, b0 + Tube, Under, b0 + Tube);                 // the back corner leg
         Steel(s, b0 + Tube, Under - Tube, b0, 1, Under, b0 + Tube);       // apron along the back
         Steel(s, b0, Under - Tube, b0 + Tube, b0 + Tube, Under, 1);       // and along the side wall

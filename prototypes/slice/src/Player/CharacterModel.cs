@@ -198,6 +198,31 @@ public static class CharacterModel
     /// </summary>
     public const float SitBones = 0.09f;
 
+    /// <summary>How far a seated sleeper, body and worn gear (the pack), reaches behind the point its hips sit over, m: from its bounds.</summary>
+    public static float SeatedBack => _seatedBack.Value;
+    static readonly Lazy<float> _seatedBack = new(() =>
+    {
+        Node3D figure = Build();
+        Drive(figure, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = 0.45f }, null, 0f, 0f);
+        float back = Rear(figure, Transform3D.Identity);
+        figure.Free();
+        return back;
+    });
+
+    /// <summary>The furthest +Z (behind, the figure facing -Z) any mesh under <paramref name="n"/> reaches, in the frame <paramref name="to"/> maps from.</summary>
+    static float Rear(Node n, Transform3D to)
+    {
+        float rear = float.MinValue;
+        foreach (Node c in n.GetChildren())
+            if (c is Node3D c3)
+            {
+                Transform3D t = to * c3.Transform;
+                if (c3 is MeshInstance3D m) rear = MathF.Max(rear, (t * m.GetAabb()).End.Z);
+                rear = MathF.Max(rear, Rear(c3, t));
+            }
+        return rear;
+    }
+
     /// <summary>How long a gesture plays on the body, seconds.</summary>
     public const float GestureSeconds = 1.7f;
 

@@ -615,7 +615,7 @@ public sealed partial class Vessel
 
     void SitAt(Int3 anchor, in Block chair)
     {
-        Seat = StructureBridge.SeatPoint(Structure, anchor, chair);
+        Seat = SitPoint(Structure, anchor, chair);
         Eye = StructureBridge.EyePoint(Structure, anchor, chair);
         BlockType type = Structure.TypeOf(chair);
         Part desk = DeviceDetail.Desk(type);
@@ -623,7 +623,7 @@ public sealed partial class Vessel
         N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
-        SeatDrop = FloorUnder(Structure.TypeOf(chair), Structure.Grid.CellSize);
+        SeatDrop = FloorUnder(Structure.TypeOf(chair), SitOf(Structure, chair), Structure.Grid.CellSize);
     }
 
     /// <summary>
@@ -636,7 +636,7 @@ public sealed partial class Vessel
     /// </summary>
     public static N.Vector3[] StandSpotsOf(Structure s, Int3 anchor, in Block chair)
     {
-        N.Vector3 seat = s.TypeOf(chair).Seat, from = s.PointOf(anchor, chair, seat);
+        N.Vector3 seat = SitOf(s, chair), from = s.PointOf(anchor, chair, seat);
         var turn = Orientations.Matrix(chair.Rot);
         var spots = new List<N.Vector3>(5);
         foreach (N.Vector3 face in new[] { N.Vector3.UnitZ, N.Vector3.UnitX, -N.Vector3.UnitX, -N.Vector3.UnitZ })
@@ -669,6 +669,12 @@ public sealed partial class Vessel
         return true;
     }
 
+    /// <summary>Where a sleeper's hips rest in a chair, in its -0.5..0.5 box: on its seat, the seated body and its pack against the backrest.</summary>
+    static N.Vector3 SitOf(Structure s, in Block chair) => s.LookOf(chair).SitPoint(Slice.Player.CharacterModel.SeatedBack);
+
+    /// <summary>Where a sleeper's hips rest in a chair, structure frame, m (<see cref="SitOf"/>).</summary>
+    public static N.Vector3 SitPoint(Structure s, Int3 anchor, in Block chair) => s.PointOf(anchor, chair, SitOf(s, chair)) * s.Grid.CellSize;
+
     /// <summary>Where a seated person's feet come down, m ahead of the seat point: past the seat's front edge, short of a console.</summary>
     const float FeetAhead = 0.4f;
 
@@ -677,9 +683,9 @@ public sealed partial class Vessel
     /// parts under the feet and below the seat (a cockpit's floor), or the bottom of its box (an open
     /// chair stands on the block under it). The chair faces -z in its own frame.
     /// </summary>
-    static float FloorUnder(BlockType t, float cell)
+    static float FloorUnder(BlockType t, N.Vector3 seat, float cell)
     {
-        N.Vector3 size = t.Size.ToVector3() * cell, seat = t.Seat;
+        N.Vector3 size = t.Size.ToVector3() * cell;
         float z = seat.Z - FeetAhead / size.Z, floor = -0.5f;
         foreach (Part p in t.Parts)
             if (!p.ClosedOnly && p.Max.Y < seat.Y - 0.02f && p.Min.X <= seat.X && p.Max.X >= seat.X && p.Min.Z <= z && p.Max.Z >= z)
