@@ -377,3 +377,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (14 Dec): "fyi, fuel is contained in the cargo containers"
 - On Life Support in stock craft (14 Dec): "Also, it knows about each individual life support unit covering a certain amount of sealed volume, right?"
 - On shields in stock craft (14 Dec): "And about how shields work, what areas they can cover"
+- On shield bubbles frying (14 Dec): "It's only if the shields bubble overlaps." then "like, as in the bubbles touch each other."
