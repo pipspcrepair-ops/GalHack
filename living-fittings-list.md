@@ -23,7 +23,7 @@ Sizes are cells **wide × high × deep** (width across the front, depth front to
   - The planter's pot is 1×1×1; its plants are separate plant pieces set into it, which may rise above it.
   - The curtain's rail sits at 1.95 m, inside 1×2×1.
   - The counter's 2×1×3 is an island 3 cells long, two 0.6 m runs back to back worked from both sides; the sheet approved (owner, 13 Dec: "Yes, looks good. Desk shaped tables should exist, too. As well as things like wall mounted screens that can be placed on walls.").
-  - Desk: top at 0.75 m, a drawer pedestal at one end, a back panel, knee room for a seated body; 1×1×1 and 2×1×1; two desks meeting at a corner join into an L, by the counters' rule.
+  - No desks (owner, 13 Dec, after the joined desk runs: "These desks are awful. Stop making them, lets not at them at all"): a room that needs a desk takes a table and a seat.
   - Wall screen: a thin panel hung on a wall face like a light, no cell of its own, centre about 1.4 m; like screens side by side join into one bank; pictograms and graphs only, never text.
 
 ## The pieces, by what a room is for
@@ -82,9 +82,9 @@ The command chair (1×2×3) stays the one working seat.
 
 | Piece | Cells | Real size (m) | Against a 1.8 m body | Styles |
 |---|---|---|---|---|
-| Console | 1×1×1, joins | sloped panel at 1.0, or a wall screen at 1.2 to 1.6 | Worked standing, or seated at a desk-style table | helm, control panel, screen bank, lab |
+| Console | 1×1×1, joins | sloped panel at 1.0, or a wall screen at 1.2 to 1.6 | Worked standing, or seated at a table | helm, control panel, screen bank, lab |
 
-Desks, workbenches and map tables are table and counter styles.
+Workbenches and map tables are table and counter styles. There are no desks (owner, 13 Dec).
 
 ### Medical (clinic, ward, sick bay)
 
