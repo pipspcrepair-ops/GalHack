@@ -47,7 +47,7 @@ public partial class Spaceflight
     public WorldManager.SystemInPlay YourSystem => Worlds.SystemOf(Game.Local.Body.Zone);
 
     /// <summary>The star whose system you are in.</summary>
-    public int StarHere => YourSystem.Star;
+    public int StarHere => YourSystem.Stars.Here;
 
     /// <summary>The system you are in.</summary>
     public StarSystem SystemHere => YourSystem.System;
@@ -191,14 +191,14 @@ public partial class Spaceflight
         void MakeSpace(Spaceflight flight, StarSystem system)
         {
             WorldManager worlds = flight.Worlds;
-            WorldManager.SystemInPlay inPlay = _away ?? worlds.SystemAt(_star);
+            WorldManager.SystemInPlay inPlay = _away ?? worlds.SystemAt(system.Root.Key);
             if (inPlay == null)
             {
                 Galaxy galaxy = flight.Stars.Galaxy;
                 SkySystem light = SkySystem.For(system.Home.Spec);
                 _away = new WorldManager.SystemInPlay
                 {
-                    Star = _star, System = system, Light = light, Share = worlds.Profile.Share(_star, system.Home),
+                    System = system, Light = light, Share = worlds.Profile.Share(_star, system.Home),
                     Stars = new GalaxySky(galaxy, _star, galaxy.SystemSeed(_star)), // baked on a worker from now
                 };
                 worlds.Add(_away); // in play from now, its things put back once the fold arrives
@@ -238,8 +238,9 @@ public partial class Spaceflight
             worlds.FreeUnheld(); // every star's system out there that no sleeper is on: freed whole
             if (here == worlds.Home) worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
             else worlds.Restore(here);
-            flight.Game.SleepersFaction.Charts.Visited.Add(_star);
-            flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
+            ulong system = here.System.Root.Key;
+            flight.Game.SleepersFaction.Charts.Visited.Add(system);
+            flight.Game.Local.Progress.Discover(Slice.Game.Discoveries.Fold(system), 200, "folded to another star");
             LeftMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             GD.Print($"[fold: the system left {(home ? here != worlds.Home ? "parked" : "in play again" : worlds.Systems.Contains(left) ? "kept, a sleeper on it" : "freed")} in {LeftMs:F1} ms; the longest tick making it {WorstStageMs:F1} ms, {WorstStage}]");
             (_away, _making, _zone) = (null, null, null); // the jump's record keeps no hold on a system once it is let go of

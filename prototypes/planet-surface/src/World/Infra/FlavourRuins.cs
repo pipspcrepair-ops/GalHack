@@ -18,6 +18,8 @@ namespace PlanetSurface.Infra;
 /// </summary>
 public sealed class FlavourRuin
 {
+    /// <summary>Its ID (ARCHITECTURE.md 4), like a place's (<see cref="PlanetSurface.Poi.PoiSite.Id"/>): from its cell under its world's key, given as its world arrives.</summary>
+    public ulong Id;
     public FamilyDef Family;
     public Layout Layout;
     public PoiLibrary Library;

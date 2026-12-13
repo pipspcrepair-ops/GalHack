@@ -44,7 +44,7 @@ public sealed partial class Town
     /// <summary>Moves the place's standing with the Sleepers by what one of them did, where (world: where they stood).</summary>
     public void Shift(float by, Deed why, Vector3 at)
     {
-        _faction.SetStanding(Memory.Site, Math.Clamp(Standing + by, StandingMin, StandingMax));
+        _faction.SetStanding(Memory.Site.Id, Math.Clamp(Standing + by, StandingMin, StandingMax));
         StandingChanged?.Invoke(why, by);
         if (_view != null) MoodOf(why, at);
         if (Standing <= StandingHostile && Memory.Mood != Mood.Hostile) Provoked(at);

@@ -539,7 +539,7 @@ public partial class FoldTest : Node
         StarSystem system = Flight.SystemHere;
 
         // The right star, and its own system.
-        Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(star),
+        Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(system.Root.Key),
             $"arrived round {Catalogue.Name(star)}: the space round its star, its sky and the charts agree");
         StarSystem catalogue = StarSystem.Of(Catalogue, star, Worlds.Profile.Carried(star));
         Check(system.StarKey == Catalogue.SystemSeed(star) && Same(system, catalogue), $"its system is the catalogue star's own, built again from its seed the same: {Describe(system)}");

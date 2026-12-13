@@ -24,7 +24,7 @@ public sealed partial class Vessel
     /// its floor), its hull and cabin world like any structure's, so it is boarded, walked or floated
     /// through, looted and taken apart the same way.
     /// </summary>
-    public static Vessel SpawnDerelict(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, System.Collections.Generic.List<GalHack.Physics.ChunkColliders> colliders = null, bool drawLater = false)
+    public static Vessel SpawnDerelict(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, System.Collections.Generic.List<GalHack.Physics.ChunkColliders> colliders = null, bool drawLater = false, ulong id = 0)
     {
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -39,7 +39,7 @@ public sealed partial class Vessel
             Position = at,
             Rotation = rotation,
         });
-        var vessel = new Vessel(zone, s, body);
+        var vessel = new Vessel(zone, s, body, id);
         var hull = new CharacterBody3D { Name = s.Name.Replace(" ", "").Replace("(", "").Replace(")", "").Replace(":", "") };
         zone.AddChild(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull));

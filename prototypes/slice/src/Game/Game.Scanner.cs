@@ -95,11 +95,10 @@ public partial class Game
             Vector3 at = planet.NearestCopy(new Vector3(x, feet.Y, z), feet);
             if (new Vector2(at.X - feet.X, at.Z - feet.Z).Length() <= range) marks.Add(new Ping(null, at, until, icon, key));
         }
-        for (int i = 0; i < planet.Pois.Count; i++)
+        foreach (var p in planet.Pois)
         {
-            var p = planet.Pois[i];
             if (p.Family.Space || city?.Sites.Contains(p) == true || p.Whole != null && p != (p.Whole.Anchor ?? p.Whole.Parts[0])) continue;
-            Add(p.Origin.X, p.Origin.Z, p.Family.Tier == PoiTier.Wreck ? "wreck" : p.State == PoiState.Ruined ? "ruin" : "place", $"poi{i}");
+            Add(p.Origin.X, p.Origin.Z, p.Family.Tier == PoiTier.Wreck ? "wreck" : p.State == PoiState.Ruined ? "ruin" : "place", Seeds.Record(p.Id));
         }
         if (city != null) Add((float)city.CenterX, (float)city.CenterZ, "place", "city");
         return marks;

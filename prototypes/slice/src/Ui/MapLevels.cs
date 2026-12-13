@@ -68,7 +68,7 @@ public sealed partial class MapLevels
         if (galaxy != null && Stars.Here >= 0 && Trail.You != Stars.Here)
         {
             Trail.You = Trail.Star = Stars.Here;
-            _game.SleepersFaction.Charts.Visited.Add(Stars.Here);
+            _game.SleepersFaction.Charts.Visited.Add(_game.Spaceflight.SystemHere.Root.Key);
         }
         MapLevel[] levels = { MapLevel.Local, MapLevel.World, MapLevel.HighOrbit, MapLevel.System, MapLevel.Galaxy };
         for (int i = 0; i < levels.Length; i++)
@@ -230,7 +230,7 @@ public sealed partial class MapLevels
         if (hit != null) { charts.Unmark(hit); return; }
         Vector3 at = unproject(mouse);
         var planet = _game.Zone.Planet;
-        charts.Mark(here, Planets.Gen.Mathx.WrapX(at.X, planet.Width), Planets.Gen.Mathx.Wrap(at.Z, planet.Height));
+        charts.Mark(here, Planets.Gen.Mathx.WrapX(at.X, planet.Width), Planets.Gen.Mathx.Wrap(at.Z, planet.Height), _game.Worlds.Made(here));
     }
 
     /// <summary>
@@ -329,7 +329,7 @@ public sealed partial class MapLevels
                 else
                 {
                     var (mx, mz) = View.FromView(g.Mouse.X - c.X, g.Mouse.Y - c.Y);
-                    if (!View.Past(mz)) own.Mark(shownWorld, mx, mz);
+                    if (!View.Past(mz)) own.Mark(shownWorld, mx, mz, _game.Worlds.Made(shownWorld));
                 }
             }
         }
@@ -491,7 +491,7 @@ public sealed partial class MapLevels
             }
             if (yours && places.TryGetValue(HereKey(sysModel) ?? "world", out Vector2 here) && panel.HasPoint(here)) g.Canvas.DrawArc(here, DotOf(byKey[HereKey(sysModel) ?? "world"]) + 5f, 0, Mathf.Tau, 32, C.Accent, 2f);
             if (yours)
-            foreach (SystemEntry w in charts.WrecksAt(Trail.Star))
+            foreach (SystemEntry w in charts.WrecksAt(PlanetSurface.Skies.Anchor.Root(Catalogue, Trail.Star).Key))
             {
                 Vector2 q = (places.TryGetValue(w.Parent ?? "world", out Vector2 round) ? round : world) + new Vector2(MathF.Cos(w.Bearing), MathF.Sin(w.Bearing)) * (20f + w.Orbit * 16f);
                 places[w.Key] = q;
@@ -512,13 +512,13 @@ public sealed partial class MapLevels
         }
         float y = 112;
         if (yours)
-        foreach (SystemEntry e in charts.WrecksAt(Trail.Star).Take(6))
+        foreach (SystemEntry e in charts.WrecksAt(PlanetSurface.Skies.Anchor.Root(Catalogue, Trail.Star).Key).Take(6))
         {
             bool picked = _game.Local.Destination == e.Key;
             if (g.Button($"map:go:{e.Key}", new Rect2(side.Position + new Vector2(0, y), new Vector2(310, 28)), e.Label.ToUpperInvariant(), C.Accent2, lit: picked, size: 13)) _game.Local.Destination = picked ? null : e.Key;
             y += 30;
         }
-        if (yours && charts.WrecksAt(Trail.Star).Count == 0) g.Text("NONE FOUND", side.Position + new Vector2(0, y), C.Dim, 14);
+        if (yours && charts.WrecksAt(PlanetSurface.Skies.Anchor.Root(Catalogue, Trail.Star).Key).Count == 0) g.Text("NONE FOUND", side.Position + new Vector2(0, y), C.Dim, 14);
         if (yours && g.Drawing && _game.Local.Destination != null && places.TryGetValue(_game.Local.Destination, out Vector2 to))
         {
             if (panel.HasPoint(world) && panel.HasPoint(to))
@@ -730,8 +730,8 @@ public sealed partial class MapLevels
                 g.Canvas.DrawCircle(at, 5f, C.Text);
                 labels.Add(at, 5f, Charts.Tidy(m.Name).ToUpperInvariant(), C.Text, 1);
             }
-            foreach (DerelictPlan w in _game.Orbit?.Plans ?? Array.Empty<DerelictPlan>())
-                if (_game.SleepersFaction.Charts.WrecksAt(_game.Spaceflight.StarHere).Any(e => e.Key == Charts.WreckKey(_game.Orbit.Home.Seen, _game.Orbit.Home.Body, w.Id)) && Place(w.Position, out Vector2 at, out bool behind) && !behind)
+            foreach (Vessel w in _game.Orbit?.Wrecks ?? Enumerable.Empty<Vessel>())
+                if (_game.SleepersFaction.Charts.WrecksAt(_game.Spaceflight.SystemHere.Root.Key).Any(e => e.Key == Charts.WreckKey(w)) && Place(w.Derelict.Position, out Vector2 at, out bool behind) && !behind)
                 {
                     g.Canvas.DrawCircle(at, 2.5f, C.Danger);
                     labels.Add(at, 2.5f, null, C.Danger, 6);

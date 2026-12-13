@@ -36,6 +36,12 @@ public sealed class PoiCatalog
 /// <summary>One point of interest placed on a planet and seated in its terrain.</summary>
 public sealed class PoiSite
 {
+    /// <summary>
+    /// Its ID (ARCHITECTURE.md 4): opaque, carrying no location, made from its cell under its world's key by the world it is set
+    /// down in as that world arrives (<c>WorldManager.Identify</c>); 0 for a place no world holds (a test's). What it remembers, how it
+    /// stands with you and what its caches roll are keyed by it.
+    /// </summary>
+    public ulong Id;
     public string Name = "";
     /// <summary>The world's main starport: the network's main node.</summary>
     public bool Primary;

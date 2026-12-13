@@ -432,8 +432,8 @@ public partial class WarpTest : Node
         _ship.Body.Velocity = System.Numerics.Vector3.Zero;
         _ship.Binding.Teleport();
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(_game.SleepersFaction.Charts.WrecksAt(Flight.StarHere).Any(e => e.Key == Charts.WreckKey(o.Home.Seen, o.Home.Body, wreck.Derelict.Id)),
-            $"the wreck {wreck.Derelict.Name} the ship is among in the orbit round {Charts.Tidy(target.Name)} is charted: {_game.SleepersFaction.Charts.WrecksAt(Flight.StarHere).Count} charted at this star");
+        Check(_game.SleepersFaction.Charts.WrecksAt(Flight.SystemHere.Root.Key).Any(e => e.Key == Charts.WreckKey(wreck)),
+            $"the wreck {wreck.Derelict.Name} the ship is among in the orbit round {Charts.Tidy(target.Name)} is charted: {_game.SleepersFaction.Charts.WrecksAt(Flight.SystemHere.Root.Key).Count} charted at this star");
     }
 
     double _staticWas, _staticAtOnce;

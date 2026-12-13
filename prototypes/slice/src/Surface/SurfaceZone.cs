@@ -433,6 +433,7 @@ public partial class SurfaceZone : Node3D
     {
         Planet = _building.Result;
         _building = null;
+        Game.Worlds.Identify(this);
         if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
 
         Edits = new PlanetEdits(Planet.Terrain, Streamer, Physics);

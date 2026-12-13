@@ -98,7 +98,7 @@ public partial class PlaceLootTest : FocusScene
         LootCache cache = Stocked(seat.Game, site);
         foreach (int x in seat.Put(place.Nav().AccessCell(cache.Cell).Value)) yield return x;
         Game.Game game = seat.Game;
-        Slice.Items.Lootable loot = place.Memory.Caches[cache];
+        Slice.Items.Lootable loot = place.Memory.Caches[cache.Cell];
         int before = game.Pack.Storage.Contents.Total;
         (bool opened, int had, string prompt) = (false, 0, "");
         foreach (int x in Take(seat.Drive, play, place.WorldOf(cache.Cell, 0.4f), loot, (o, h, p) => (opened, had, prompt) = (o, h, p))) yield return x;
@@ -147,7 +147,7 @@ public partial class PlaceLootTest : FocusScene
         if (!broken) yield break;
         // In through the hole to the stash, and looted.
         LootCache stash = inst.Caches.First(c => c.Secret && c.Module == secret.Module);
-        Slice.Items.Lootable loot = place.Memory.Caches[stash];
+        Slice.Items.Lootable loot = place.Memory.Caches[stash.Cell];
         bool there = place.Nav().AccessCell(stash.Cell) is Int3;
         if (there) foreach (int x in walk.CutWay(place, place.Nav().AccessCell(stash.Cell).Value, v => there = v)) yield return x;
         (bool opened, int had, string said) = (false, 0, "");

@@ -145,14 +145,15 @@ public partial class Hulks : Node
         Down[site] = list;
         var o = new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z);
         Vector3 origin = Zone.Planet.NearestCopy(o, Places.NearestPoint(o));
-        var rng = new Rng(Slice.Game.Seeds.Seed(Zone.Game.Worlds.WorldKeyOf(Zone), site.Layout.Seed, Slice.Game.Roll.Hulk)); // the site: its layout's seed
+        Slice.Game.WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
+        var rng = new Rng(Slice.Game.Seeds.Seed(world, site.Id, Slice.Game.Roll.Hulk));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         foreach (HullVessel.Result r in pieces)
         {
             CapitalHull.HullPiece piece = r.Piece;
             var at = (origin + new Vector3(piece.Origin.X, piece.Origin.Y, piece.Origin.Z)).ToNumerics();
-            Vessel v = Vessel.SpawnGroundWreck(Zone, r.Structure, at, piece.Rotation, r.Colliders);
-            v.Derelict = new Slice.Orbit.DerelictPlan { Id = $"hulk-{site.Origin.X}-{site.Origin.Z}-{list.Count}", Name = r.Structure.Name, Structure = r.Structure, Position = at, Rotation = piece.Rotation, Door = r.Door, Hull = r };
+            Vessel v = Vessel.SpawnGroundWreck(Zone, r.Structure, at, piece.Rotation, r.Colliders, Slice.Game.Seeds.Seed(world, site.Id, Slice.Game.Roll.Wreck, list.Count)); // the site's piece
+            v.Derelict = new Slice.Orbit.DerelictPlan { Name = r.Structure.Name, Structure = r.Structure, Position = at, Rotation = piece.Rotation, Door = r.Door, Hull = r };
             _dressing.Enqueue(v.DressSteps(r.Decor).GetEnumerator());
             Stock(v, rng, site);
             list.Add(v);

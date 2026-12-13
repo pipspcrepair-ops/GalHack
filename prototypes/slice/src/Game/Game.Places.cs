@@ -221,12 +221,7 @@ public partial class Game
     }
 
     /// <summary>The cache a hit is on, if it was one.</summary>
-    static Slice.Items.Lootable CacheAt(PoiPlaces.Hit h)
-    {
-        foreach (var (c, loot) in h.Place.Memory.Caches)
-            if (c.Cell == h.Cell) return loot;
-        return null;
-    }
+    static Slice.Items.Lootable CacheAt(PoiPlaces.Hit h) => h.Place.Memory.Caches.GetValueOrDefault(h.Cell);
 
     /// <summary>What E would do on a place's door or cache, for the prompt.</summary>
     string PlacePrompt(PoiPlaces.Hit h)

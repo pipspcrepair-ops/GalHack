@@ -28,6 +28,13 @@ public sealed partial class Vessel
 {
     /// <summary>The zone it is in (the planet's surface, or its orbit): set by <see cref="Attach"/>, so it changes only at a zone handover.</summary>
     public SurfaceZone Zone { get; private set; }
+
+    /// <summary>
+    /// Its structure's ID (ARCHITECTURE.md 4): opaque, carrying no location, and its cabin's key (<see cref="Slice.Worlds.WorldManager.CabinKeyOf"/>).
+    /// It keeps it when it moves, crosses to another world or is built onto; a section severed off it is a structure of its own,
+    /// with an ID of its own.
+    /// </summary>
+    public ulong Id { get; }
     public readonly Structure Structure;
     public readonly Body Body;
     public readonly InteriorMap Interior;
@@ -218,8 +225,10 @@ public sealed partial class Vessel
 
     string _legsKey = "";
 
-    Vessel(SurfaceZone zone, Structure structure, Body body)
+    /// <param name="id">its generated ID (a wreck's, a hulk's) or the one it had (put back from its record); 0 for one made in play, which takes its world's next count</param>
+    Vessel(SurfaceZone zone, Structure structure, Body body, ulong id)
     {
+        Id = id != 0 ? id : zone.Game.Worlds.Made(zone);
         Zone = zone;
         Structure = structure;
         Body = body;
@@ -301,7 +310,8 @@ public sealed partial class Vessel
 
     /// <summary>A structure as a vessel: one kinematic hull swept through the world, landed (asleep) or flying.</summary>
     /// <param name="drawLater">Its look is drawn over the next frames, within their budget (a big structure set down whole).</param>
-    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false)
+    /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
+    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0)
     {
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -317,7 +327,7 @@ public sealed partial class Vessel
             Rotation = MathX.Yaw(heading),
         });
         body.Core = new CoreGravity { On = s.GravityOn }; // 1 g on any world (design: core gravity)
-        var vessel = new Vessel(zone, s, body);
+        var vessel = new Vessel(zone, s, body, id);
         vessel._legsKey = vessel.LegsKey();
         body.Controller = vessel.NewController();
 
@@ -337,7 +347,7 @@ public sealed partial class Vessel
     /// A structure in base mode set down on the ground: one fixed body (shared physics' base:
     /// nothing ever moves it, no gravity, wind or rescue), walked on in the zone's own world.
     /// </summary>
-    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false)
+    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0)
     {
         s.Mode = CoreMode.Base;
         MassProperties mass = MassOf(s);
@@ -355,7 +365,7 @@ public sealed partial class Vessel
             Rotation = MathX.Yaw(heading),
         });
         body.Core = new CoreGravity { On = s.GravityOn }; // 1 g on any world (design: core gravity)
-        var vessel = new Vessel(zone, s, body);
+        var vessel = new Vessel(zone, s, body, id);
         var node = new StaticBody3D { Name = s.Name.Replace(" ", "") };
         zone.AddChild(node);
         vessel.Binding = zone.Host.Bind(body, new FixedBinding(node));
@@ -369,7 +379,7 @@ public sealed partial class Vessel
     /// <summary>A section severed off another structure: a free rigid body with the parent's motion.</summary>
     static Vessel SpawnWreck(SurfaceZone zone, Structure s, Body body)
     {
-        var wreck = new Vessel(zone, s, body);
+        var wreck = new Vessel(zone, s, body, 0); // a structure of its own: its world's next count
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         zone.AddChild(rigid);
         wreck.HullShapes = new StructureShapes(rigid);

@@ -1269,7 +1269,7 @@ public sealed partial class Town : IKeeper
     }
 
     /// <summary>The place's standing with the Sleepers, held by their record (<see cref="FactionRecord"/>); below this they treat you as a wary place would.</summary>
-    public float Standing => _faction.StandingWith(Memory.Site);
+    public float Standing => _faction.StandingWith(Memory.Site.Id);
     public const float StandingWary = Temper.StandingWary;
 
     /// <summary>Checkpoint warnings and gun holds, outside a hostile place (tests).</summary>
