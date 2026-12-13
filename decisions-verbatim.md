@@ -405,3 +405,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On seated hands (14 Dec, in the designer's session): "palms would be face down when sitting."
 - On a seated thumb standing up on the armrest (14 Dec, in the designer's session): "What's he holding in his hands?"
 - On a side-only seated shot (14 Dec, in the designer's session): "This might be okay, hard to tell from that cmaera angle."
+- On robe and coat seating (14 Dec): "The problem with robes and coat is that the are one long single shape, rather than several shapes that can bend"
