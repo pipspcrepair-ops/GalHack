@@ -54,6 +54,22 @@ public partial class StartSiteTest : Node
         Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
     }
 
+    /// <summary>A world's air thinned till it breathes freely only to 5 m over the lowest a way out's standing eye can be (<see cref="PoiSiting.LowestEye"/>): the highest it breathes freely, m.</summary>
+    static float ThinAir(Planets.Gen.PlanetSpec spec, out Planets.Gen.PlanetSpec thin)
+    {
+        float most = spec.Sea.Level + PoiSiting.LowestEye + 5f;
+        Planets.Gen.PlanetSpec With(double t) => spec with { Air = new Planets.Gen.Air(Planets.Gen.AirKind.Breathable, (float)t) };
+        double lo = 0, hi = 2;
+        for (int i = 0; i < 40; i++)
+        {
+            double mid = (lo + hi) * 0.5;
+            if (PlanetSurface.World.BreathingRule.Shared.FreeAir(With(mid)) > most) hi = mid;
+            else lo = mid;
+        }
+        thin = With(lo);
+        return PlanetSurface.World.BreathingRule.Shared.FreeAir(thin);
+    }
+
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
@@ -99,6 +115,12 @@ public partial class StartSiteTest : Node
             PoiSite toolSite = tool.Pois.FirstOrDefault(p => p.Buried != null);
             Check(tool.Spec == game.Zone?.Spec && toolSite != null && toolSite.Buried.Origin == site?.Buried.Origin,
                 $"{world}: a tool's build of its start sets the bunker where the game's build does (game {site?.Buried.Origin}, tool {toolSite?.Buried.Origin})");
+            // T1.13: on thin air the free-air pass follows the search in any air, rung by rung, back over the same spots and headings
+            // (rainforest 8472518470724184250 breathed freely to 8 m: 568,712 candidates, 176 s). Each is fitted to its ground once.
+            float thinFree = ThinAir(place.Body.Spec, out Planets.Gen.PlanetSpec thinSpec);
+            BuriedPlan thinSite = PlanetSurface.World.PlanetWorld.Build(thinSpec, Surface.SurfaceZone.PoiCatalog, place.Context(world.Force)).Pois.FirstOrDefault(p => p.Buried != null)?.Buried;
+            Check(thinSite is { Refits: 0 },
+                $"{world}: a search on thin air (free to {thinFree:F1} m, the sea at {thinSpec.Sea.Level:F1} m) fits each spot and heading once ({thinSite?.Refits} refits in {thinSite?.Tried} candidates)");
             // Thick air, as a world of the biggest size class has it, is made as any world is (parked, its air read at once): the fade under the ceiling reaches where its air stops being free.
             var thickSpec = place.Body.Spec with { Air = new Planets.Gen.Air(Planets.Gen.AirKind.Breathable, 1.2f + 1.2f * System.Random.Shared.NextSingle()) };
             var thick = new Surface.SurfaceZone { Name = "Thick", Settings = game.Settings, Game = game, Data = game.Zone.Data, Spec = thickSpec, MakeLater = true, Visible = false };

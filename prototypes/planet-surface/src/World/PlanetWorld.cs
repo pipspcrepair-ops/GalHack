@@ -235,6 +235,7 @@ public sealed partial class PlanetWorld
     public static PlanetWorld Build(PlanetSpec spec, PoiCatalog catalog, BuildContext context = null)
     {
         context ??= new BuildContext();
+        context.Phase = "terrain";
         var watch = Stopwatch.StartNew();
         WorldProfile profile = ProfileOf(spec, context);
         // Where its star lies in the galaxy is part of what the world rolls from; a lone world's zone is rolled by the odds.
@@ -245,6 +246,7 @@ public sealed partial class PlanetWorld
         LandingSite landing = Planets.Gen.Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
         var bare = new PlanetTerrainSource(map, bare: true);
         // Every world's one roll, lived on or not: its places, flora, creatures, sky and sound all read it.
+        context.Phase = "places";
         PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth);
         profile = profile.With(roll);
         List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, context, profile, roll);
@@ -264,6 +266,7 @@ public sealed partial class PlanetWorld
         // A war's strikes are planned there too, on its targets, with the craters they punched.
         object around = null;
         List<PoiGenerator.Gen.Strike> blasts = PoiSiting.SiteBlasts(pois);
+        context.Phase = "infrastructure";
         PlanAround(spec, catalog, map, bare, pois, profile, landing, stamps, roll, blasts, context, ref around);
         // A ground burst in a town's middle took the places in its bowl: nothing holds the ground for them now.
         if (pois.Count != seated.Count || !seated.TrueForAll(pois.Contains))
@@ -275,6 +278,7 @@ public sealed partial class PlanetWorld
         }
         // Every place inside a blast's reach takes it, the city's buildings with the rest.
         double tAround = Lap();
+        context.Phase = "finishing";
         PoiSiting.Blast(pois, blasts, map.WidthMeters, map.HeightMeters);
         var source = new PlanetTerrainSource(map, stamps, anchors);
         FinishAround(spec, source, pois, around);
@@ -289,6 +293,7 @@ public sealed partial class PlanetWorld
         var world = new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(roll), blasts) { Depth = depth, Layers = roll, Library = catalog?.Library, Context = context };
         // Its clock is its system's, whichever world of it this is.
         if (context.Share != null) world.Sky = world.Sky with { DayMinutes = context.Share.System.DayMinutes };
+        context.Phase = "built";
         return world;
     }
 
