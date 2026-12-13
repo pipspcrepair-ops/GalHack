@@ -199,11 +199,12 @@ public partial class GreySheetTest : Node
             Hold(s, Type(id), a, b);
         }
         // A run along a back wall (fronts -z) turning a corner at its L unit to a run along a side wall (fronts toward the run's open side).
-        Piece Corner(string id) => new($"{id} run, L corner", 4, 3, (s, o) =>
+        // An L: a run of a units, the corner unit, and b more turned across.
+        Piece Corner(string id, int a, int b) => new($"{id} {a} + corner + {b}", a + 1, b + 1, (s, o) =>
         {
-            for (int x = 0; x <= 2; x++) Put(s, id, o + new Int3(x, 0, 2));
-            Put(s, id, o + new Int3(3, 0, 2));
-            for (int z = 0; z <= 1; z++) Put(s, id, o + new Int3(3, 0, z), Dir.NegX);
+            for (int x = 0; x < a; x++) Put(s, id, o + new Int3(x, 0, b));
+            Put(s, id, o + new Int3(a, 0, b));
+            for (int z = 0; z < b; z++) Put(s, id, o + new Int3(a, 0, z), Dir.NegX);
         });
         Piece Bunk(int high) => new($"bed x{high} (bunk)", 1, 2, (s, o) =>
         {
@@ -211,7 +212,7 @@ public partial class GreySheetTest : Node
             GD.Print($"bunk {high} high: forms {string.Join(" ", Enumerable.Range(0, high).Select(y => s.Get(LivingTest.At(s, Type("bed"), o + new Int3(0, y, 0), Orientations.Identity).Anchor).Shape))}");
         });
         Piece Run(string id, int n) => new($"{id} x{n}", n, 1, (s, o) => { for (int x = 0; x < n; x++) Put(s, id, o + new Int3(x, 0, 0)); });
-        yield return new Ladder("joins", new List<Piece> { Corner("counter-1x1x1"), Corner("desk-1x1x1"), Run("desk-1x1x1", 5), Bunk(2), Bunk(3) });
+        yield return new Ladder("joins", new List<Piece> { Corner("counter-1x1x1", 3, 2), Corner("desk-1x1x1", 1, 1), Run("desk-1x1x1", 5), Bunk(2), Bunk(3) });
     }
 
     // ---- strips into sheets ----------------------------------------------------------------------------------------
@@ -412,7 +413,7 @@ public partial class GreySheetTest : Node
 
     /// <summary>
     /// The desks close up (owner, 13 Dec, from a reference photo of an industrial L desk): a lone 1 x 1, a lone 2 x 1, a run of five
-    /// (its back leg at the third joint) and an L of two, the corner and two, each from the front three-quarters and from above the
+    /// (its back leg at the third joint) and an L of one, the corner and one (each arm 2 m), each from the front three-quarters and from above the
     /// front, greyed, a person beside; then the L in a room corner against its two walls, in colour, from 1.62 m.
     /// </summary>
     IEnumerable<int> Desks()
@@ -438,9 +439,9 @@ public partial class GreySheetTest : Node
                 for (int x = 5; x <= 9; x++) P("desk-1x1x1", new Int3(x, 0, 0), caption: x == 7 ? "desk-1x1x1 x5" : null);
                 return s;
             }
-            for (int x = 10; x <= 11; x++) P("desk-1x1x1", new Int3(x, 0, 2), caption: !office && x == 11 ? "desk-1x1x1 2 + corner + 2" : null);
+            P("desk-1x1x1", new Int3(11, 0, 2), caption: office ? null : "desk-1x1x1 1 + corner + 1"); // each arm 2 m (owner, 13 Dec)
             P("desk-1x1x1", new Int3(12, 0, 2));
-            for (int z = 0; z <= 1; z++) P("desk-1x1x1", new Int3(12, 0, z), Dir.NegX);
+            P("desk-1x1x1", new Int3(12, 0, 1), Dir.NegX);
             if (office)
             {
                 for (int x = 8; x <= 13; x++)
@@ -454,8 +455,8 @@ public partial class GreySheetTest : Node
         {
             ("greyed-desks-front", new(4.2f, 0.2f, 0.1f), new(-0.45f, 0.38f, -1f), 40f),
             ("greyed-desks-above", new(4.2f, 0.2f, 0.1f), new(-0.3f, 1.3f, -1f), 40f),
-            ("greyed-desks-l-front", new(11.3f, 0.2f, 1.2f), new(-0.6f, 0.42f, -1f), 34f),
-            ("greyed-desks-l-above", new(11.3f, 0.2f, 1.2f), new(-0.45f, 1.4f, -1f), 34f),
+            ("greyed-desks-l-front", new(11.7f, 0.2f, 1.6f), new(-0.6f, 0.42f, -1f), 34f),
+            ("greyed-desks-l-above", new(11.7f, 0.2f, 1.6f), new(-0.45f, 1.4f, -1f), 34f),
         };
         foreach (var (name, at, from, fov) in views)
         {
@@ -464,7 +465,7 @@ public partial class GreySheetTest : Node
             Show(Desks(!l, false));
             Person(l ? new Vector3(13.9f, -0.5f, 0.4f) : new Vector3(-1.3f, -0.5f, 0.3f));
             _cam.Fov = fov;
-            _cam.LookAtFromPosition(at + from.Normalized() * (l ? 7.5f : 10.5f), at, Vector3.Up);
+            _cam.LookAtFromPosition(at + from.Normalized() * (l ? 5.5f : 10.5f), at, Vector3.Up);
             for (int f = 0; f < 2; f++) yield return 0;
             Captions(labels);
             for (int f = 0; f < 5; f++) yield return 0;
@@ -472,15 +473,43 @@ public partial class GreySheetTest : Node
         }
         // The office corner, in its own colours: from 1.62 m over the floor, standing back from the L.
         Show(Desks(false, true), greyed: false);
-        _lamp.Position = new Vector3(10.5f, 2.6f, 0.5f);
+        _lamp.Position = new Vector3(11.2f, 2.6f, 0.8f);
         _lamp.Visible = true;
         _cam.Fov = 58f;
-        _cam.LookAtFromPosition(new Vector3(9.1f, -0.5f + 1.62f, -1.0f), new Vector3(11.7f, 0.0f, 1.7f), Vector3.Up);
+        _cam.LookAtFromPosition(new Vector3(9.7f, -0.5f + 1.62f, -0.3f), new Vector3(12.0f, 0.0f, 1.9f), Vector3.Up);
         for (int f = 0; f < 2; f++) yield return 0;
         Captions(new List<(string, Vector3, bool)>());
         for (int f = 0; f < 5; f++) yield return 0;
         Save(_view.GetTexture().GetImage(), "desks-office-corner.png");
+        // People at it (owner, 13 Dec: "How would it look with a person sitting at it?"): a seat drawn up at one arm (the
+        // other's only cell is the same one), a sleeper in it in the game's own seated pose; from 1.62 m, three-quarters and along the arm.
+        Structure office = Desks(false, true);
+        var (a, b) = LivingTest.At(office, _cat.Type("seat"), new Int3(11, 0, 1), LivingTest.Facing(Dir.PosZ));
+        office.Set(a, b);
+        Show(office, greyed: false);
+        Seated(new Vector3(11f, -0.05f, 1.255f), Vector3.Back); // the seat's top, 0.245 m in from its front face
+        foreach (var (name, from, at, fov) in new[]
+        {
+            ("desks-seated-34", new Vector3(9.5f, -0.5f + 1.62f, -0.4f), new Vector3(11.8f, -0.1f, 1.8f), 58f),
+            ("desks-seated-side", new Vector3(8.4f, -0.5f + 1.62f, 1.6f), new Vector3(11.1f, -0.2f, 1.65f), 40f),
+        })
+        {
+            _cam.Fov = fov;
+            _cam.LookAtFromPosition(from, at, Vector3.Up);
+            for (int f = 0; f < 7; f++) yield return 0;
+            Save(_view.GetTexture().GetImage(), name + ".png");
+        }
         _lamp.Position = new Vector3(2.5f, 3.3f, 1.5f);
+    }
+
+    /// <summary>The sleeper's body sitting with its hips on a seat's top at <paramref name="seat"/>, facing <paramref name="facing"/>, as Game.Gestures places one in a chair.</summary>
+    void Seated(Vector3 seat, Vector3 facing)
+    {
+        Node3D body = CharacterModel.Build();
+        _stage.AddChild(body);
+        float drop = seat.Y + 0.5f;
+        body.GlobalTransform = new Transform3D(Basis.LookingAt(facing, Vector3.Up), seat - Vector3.Up * drop);
+        CharacterModel.Drive(body, new SleeperMotion { Grounded = true, Seated = true, SeatDrop = drop }, null, 0f, 0f);
     }
 
     // ---- the studio --------------------------------------------------------------------------------------------------

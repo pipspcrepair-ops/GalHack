@@ -159,7 +159,7 @@ public static partial class Looks
     // ==================================================================== WORKING
     // Industrial desks (owner, 13 Dec, from a reference photo: "No drawers"; "See how there is minimal blockage of the legs under
     // the desk?"): a thick square-edged wooden top on a black square-tube frame, an apron under the top round its outside, legs only
-    // where the top ends or turns, a low stretcher along the back and across the ends, nothing else beneath. A run is one desk.
+    // at its free ends and the back of a turn, a low stretcher along the back and across the ends, nothing else beneath. A run is one desk.
     const uint WOOD = 0xa8743f, STEEL = HB; // a warm oak, the first wood tone in the palette
     const float Lip = 0.02f, Tube = 0.04f, Under = 0.70f, Low = 0.10f;
 
@@ -190,19 +190,18 @@ public static partial class Looks
     static void Steel(Sheet s, float x0, float y0, float z0, float x1, float y1, float z1) => s.Box(x0, y0, z0, x1, y1, z1, STEEL);
 
     /// <summary>
-    /// The corner unit where desks meet at +x and in front: the top turns square, a leg at the inner front corner under the junction
-    /// and one at the back corner, the apron round the outside and along both inner fronts to the junction leg, the stretchers meeting
-    /// along the two back walls; the front open.
+    /// The corner unit where desks meet at +x and in front: the top turns square on one leg at the back corner (owner, 13 Dec: no leg
+    /// at the inner front corner), the apron round the outside and unbroken round the inner corner carrying the top, the stretchers
+    /// meeting along the two back walls; the front open.
     /// </summary>
     static void DeskCorner(Sheet s)
     {
         const float f0 = 0.7f - Lip - Tube, b0 = 0;
         s.Box(0, Under, 0, 1, 0.75f, 0.7f, WOOD); s.Box(0, Under, 0.7f, 0.7f, 0.75f, 1, WOOD);
         Steel(s, b0, 0, b0, b0 + Tube, Under, b0 + Tube);                 // the back corner leg
-        Steel(s, f0, 0, f0, f0 + Tube, Under, f0 + Tube);                 // the inner front leg, under the junction
         Steel(s, b0 + Tube, Under - Tube, b0, 1, Under, b0 + Tube);       // apron along the back
         Steel(s, b0, Under - Tube, b0 + Tube, b0 + Tube, Under, 1);       // and along the side wall
-        Steel(s, f0 + Tube, Under - Tube, f0, 1, Under, f0 + Tube);       // the inner fronts, to the junction leg
+        Steel(s, f0, Under - Tube, f0, 1, Under, f0 + Tube);              // the inner fronts, round the corner
         Steel(s, f0, Under - Tube, f0 + Tube, f0 + Tube, Under, 1);
         Steel(s, b0 + Tube, Low, b0, 1, Low + Tube, b0 + Tube);           // the stretchers, meeting along the back walls
         Steel(s, b0, Low, b0 + Tube, b0 + Tube, Low + Tube, 1);
