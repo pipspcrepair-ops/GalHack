@@ -149,12 +149,12 @@ public sealed class Charts
         return list;
     }
 
-    /// <summary>Every body's key on the system map: "star", "world" (the orbit world), then "body2" on in the system's order.</summary>
+    /// <summary>Every body's key on the system map: "star", "world" (the orbit world), every other body its anchor's key.</summary>
     public static Dictionary<Orbiter, string> Keys(StarSystem system)
     {
         var keys = new Dictionary<Orbiter, string> { [system.Star] = "star", [system.Home] = "world" };
         foreach (Orbiter b in system.Bodies)
-            if (!keys.ContainsKey(b)) keys[b] = $"body{keys.Count}";
+            keys.TryAdd(b, $"{b.Anchor.Key:x16}");
         return keys;
     }
 
@@ -164,14 +164,12 @@ public sealed class Charts
     /// <summary>A body's key on the system map, or null.</summary>
     public static string KeyOf(StarSystem system, Orbiter body) => body != null && Keys(system).TryGetValue(body, out string key) ? key : null;
 
-    /// <summary>A body's name for a chart: the model's "moon 2 of 3" is just Moon 2 there.</summary>
+    /// <summary>A body's name for a chart: its name without its article, capitalised ("a moon of world 2" is Moon of world 2).</summary>
     public static string Tidy(string name)
     {
         string n = name;
         foreach (string lead in new[] { "the ", "a " })
             if (n.StartsWith(lead, StringComparison.Ordinal)) n = n[lead.Length..];
-        int of = n.IndexOf(" of ", StringComparison.Ordinal);
-        if (of > 0 && !n.StartsWith("moon of", StringComparison.Ordinal)) n = n[..of];
         return char.ToUpperInvariant(n[0]) + n[1..];
     }
 

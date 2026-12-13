@@ -318,7 +318,7 @@ public partial class Spaceflight : Node
     void Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity)
     {
         Handover.Move(from, to, s, carrier, at, rotation, velocity);
-        Worlds.Ledger.Moved(carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper, Worlds.NameOf(to));
+        Worlds.Ledger.Moved(carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper, Worlds.WorldKeyOf(to));
         Game.EnterZone(to);
     }
 
@@ -415,7 +415,7 @@ public partial class Spaceflight : Node
     internal void WakeIn(SurfaceZone from, SurfaceZone to, Action wake) => Enter(from, to, () =>
     {
         wake();
-        Worlds.Ledger.Moved(ZoneLedger.Sleeper, Worlds.NameOf(to));
+        Worlds.Ledger.Moved(ZoneLedger.Sleeper, Worlds.WorldKeyOf(to));
         Game.EnterZone(to);
     });
 
@@ -460,7 +460,7 @@ public partial class Spaceflight : Node
     void BeginCrossing(Vessel carrier, SurfaceZone to)
     {
         string id = carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper;
-        if (Worlds.Ledger.Begin(Worlds.Holders(), id, Worlds.NameOf(to))) _pending = new Pending(carrier, to);
+        if (Worlds.Ledger.Begin(Worlds.Holders(), id, Worlds.WorldKeyOf(to))) _pending = new Pending(carrier, to);
         else Refused();
     }
 
