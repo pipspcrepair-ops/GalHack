@@ -192,7 +192,7 @@ Fuel is the crystal of section 4.4.
 
 Raw tank capacity is 200 L (small ship) and 600 L (capital); converted 1,600 and 75 L, so the capital tank is the smaller per cell, a rule violation. Set the fold tank at 1.1 times the warp tank per cell (800 L per cell): about 1,760 L at 1x2x1. A full tank must cover several maximum jumps: the capital T1 drive's longest jump (30 LY) costs 30 crystals and 24 AU costs 48, and one tank holds 83 (small ship) or 250 (capital) crystals raw.
 
-#### Landing gear and docking pads
+#### Landing gear (also the docking pad, owner, 14 Dec)
 
 Footprints are Empyrion's, counted in 1 m cells. The plan's gear is an attachment point, not a load-bearing part, so only mass and hit points matter. Length versions for nesting exist in Empyrion (small ship, level 5): 1x1x2 (171 kg raw, 50 hp), 1x2x2 (150, 120), 1x3x1 (150 to 200, 120), 1x2x4 (240, 175), 1x3x3 (171, 50). Capital gear: 1x1x2 and 1x2x2 (1700 kg, 350 hp), 1x2x4 (2800, 650), 1x2x1 (1830, 644), 1x2x2 retracting (2980, 945).
 
