@@ -351,3 +351,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On T7.2 (13 Dec): "It should be pretty straight forward. At the moment when a sleeper is taken by a husk, the sleeper model is replaced with an NPC version", "so we can just use that", "as a basis"
 - On seated feet (13 Dec, in the designer's session): "Not all people have to have their feet tough the ground, dude. Think about it, there are big people, small people, and children of varying heights and sizes!"
 - Then (13 Dec, in the designer's session): "Slide people forward on the seat makes sense if they have a backpack on, like the default sleep had"
+- On high-gravity folk (13 Dec, in the designer's session): "Okay, consider this. We're in a high gravity planet, so it's a place where the residents avoid stairs in all their buildings. They are squat-landers, all short and stocky. How do chairs work for them?"; on the designer's rule: "Yes, send it"
