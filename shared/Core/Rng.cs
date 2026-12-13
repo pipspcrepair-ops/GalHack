@@ -27,6 +27,14 @@ public static class Hash
     /// <summary>The same key, from numbers that are already 64-bit keys.</summary>
     public static ulong Of(ulong seed, ulong a, ulong b = 0, ulong c = 0, ulong d = 0) => Of(seed, (long)a, (long)b, (long)c, (long)d);
 
+    /// <summary>
+    /// The ID of the <paramref name="n"/>-th thing made in play in a world (ARCHITECTURE.md 4): the one way a made-in-play ID is made.
+    /// <paramref name="world"/> is the world's base (the game's seed helper gives it for a world's key); a sim with no world is world 0.
+    /// </summary>
+    public static ulong Made(ulong world, long n) => Of(world, MadeTag, n);
+
+    const long MadeTag = 0x4D414445; // "MADE": made IDs' own stream under a world's base
+
     /// <summary>A text's key (FNV-1a, mixed).</summary>
     public static ulong Of(string text)
     {

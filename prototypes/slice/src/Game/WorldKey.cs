@@ -55,9 +55,10 @@ public readonly record struct WorldKey
 /// What a persistent roll is for: each purpose its own stream under one world and site. An ID is a roll too (ARCHITECTURE.md 4):
 /// a generated thing's from its generation key (<see cref="Place"/>, <see cref="Ruin"/>, <see cref="Cache"/>, <see cref="Wreck"/>,
 /// <see cref="Deposit"/>; a creature from its ground cell's or place's slot, <see cref="Creature"/>; a town's people and kept animals
-/// from the town's slot, <see cref="Person"/> and <see cref="Kept"/>), and one made in play from its world's count (<see cref="Made"/>).
+/// from the town's slot, <see cref="Person"/> and <see cref="Kept"/>). One made in play takes its world's count through
+/// <see cref="GalHack.Hash.Made"/> under its world's <see cref="Seeds.Base"/>.
 /// </summary>
-public enum Roll { Loot, Drops, Town, Hulk, Traffic, Place, Ruin, Cache, Wreck, Deposit, Made, Creature, Person, Kept }
+public enum Roll { Loot, Drops, Town, Hulk, Traffic, Place, Ruin, Cache, Wreck, Deposit, Creature, Person, Kept }
 
 /// <summary>The one seed helper (ARCHITECTURE.md 4), and so the one maker of IDs.</summary>
 public static class Seeds
@@ -74,7 +75,12 @@ public static class Seeds
     /// </para>
     /// </summary>
     public static ulong Seed(WorldKey world, ulong site, Roll purpose, long a = 0, long b = 0, long c = 0) =>
-        Hash.Of(Hash.Of(Hash.Of(world.Seed, (long)world.Kind, (long)world.Anchor.Key, (long)world.Layer), world.Holder, site), (long)purpose, a, b, c);
+        Hash.Of(Hash.Of(Key(world), world.Holder, site), (long)purpose, a, b, c);
+
+    /// <summary>A world's base for the IDs of things made in play in it (<see cref="Hash.Made"/>, the one maker of those).</summary>
+    public static ulong Base(WorldKey world) => Hash.Of(Key(world), world.Holder);
+
+    static ulong Key(WorldKey world) => Hash.Of(world.Seed, (long)world.Kind, (long)world.Anchor.Key, (long)world.Layer);
 
     /// <summary>An ID's one string form on disk (a record's id, a chart's key): written, never read back.</summary>
     public static string Record(ulong id) => id.ToString("x16");

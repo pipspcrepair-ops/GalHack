@@ -44,7 +44,7 @@ public partial class WorldManager
     {
         long n;
         lock (_made) _made[world] = n = _made.GetValueOrDefault(world) + 1; // (a creature born in a sim stepped or filled off the main thread asks too)
-        return Slice.Game.Seeds.Seed(world, 0, Slice.Game.Roll.Made, n);
+        return GalHack.Hash.Made(Slice.Game.Seeds.Base(world), n);
     }
 
     /// <summary>

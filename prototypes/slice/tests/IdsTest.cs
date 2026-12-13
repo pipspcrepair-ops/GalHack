@@ -162,7 +162,7 @@ public partial class IdsTest : FocusScene
         if (kind == null) { new Wanted("wild kind").Lacked($"{World}"); return; }
         Creature born = patch.Sim.Spawn(kind, patch.PatchLocal(game.Start + new Vector3(Rolled.Next(20), 0f, Rolled.Next(20))));
         long made = 0;
-        for (long n = 1; n <= 1_000_000 && made == 0; n++) if (Seeds.Seed(world, 0, Roll.Made, n) == born.Born) made = n;
+        for (long n = 1; n <= 1_000_000 && made == 0; n++) if (GalHack.Hash.Made(Seeds.Base(world), n) == born.Born) made = n;
         patch.Sim.Remove(born);
         Check(made > 0, $"a {kind.CommonName} born in play takes its world's made ID {Seeds.Record(born.Born)} ({(made > 0 ? $"its {made}th" : "none of its first million")})");
     }
