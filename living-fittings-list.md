@@ -22,7 +22,9 @@ Sizes are cells **wide × high × deep** (width across the front, depth front to
   - Stacked beds keep 1.0 m clear above each lower mattress (a seated 1.8 m body needs about 0.94 m): tops at 0.45, 1.6 and 2.75 m, in 1×2×2 and 1×3×2.
   - The planter's pot is 1×1×1; its plants are separate plant pieces set into it, which may rise above it.
   - The curtain's rail sits at 1.95 m, inside 1×2×1.
-  - Open with the owner: whether the counter's 2×1×3 is an island 3 cells long, two 0.6 m runs back to back worked from both sides (as the sheet draws it).
+  - The counter's 2×1×3 is an island 3 cells long, two 0.6 m runs back to back worked from both sides; the sheet approved (owner, 13 Dec: "Yes, looks good. Desk shaped tables should exist, too. As well as things like wall mounted screens that can be placed on walls.").
+  - Desk: top at 0.75 m, a drawer pedestal at one end, a back panel, knee room for a seated body; 1×1×1 and 2×1×1; two desks meeting at a corner join into an L, by the counters' rule.
+  - Wall screen: a thin panel hung on a wall face like a light, no cell of its own, centre about 1.4 m; like screens side by side join into one bank; pictograms and graphs only, never text.
 
 ## The pieces, by what a room is for
 
