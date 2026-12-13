@@ -640,7 +640,7 @@ public partial class OrbitTest : Node
         if (_left == null) yield break;
         var now = _game.Worlds.Holders().ToList();
         var missing = new List<string>();
-        foreach (Holder h in _left.Where(h => h.Zone == _game.Worlds.WorldKeyOf(_game.Surface) && h.Id != "sleeper"))
+        foreach (Holder h in _left.Where(h => h.Zone == _game.Worlds.WorldKeyOf(_game.Surface) && h.Type != "sleeper"))
         {
             Holder back = now.FirstOrDefault(n => n.Id == h.Id);
             if (back.Id == null || back.Blocks != h.Blocks || back.Zone != h.Zone || !back.Items.Equals(h.Items)) missing.Add(h.Name);

@@ -253,7 +253,7 @@ public partial class ShotFeelTest : Node
             float a = (k + 1) / 2 * (k % 2 == 0 ? 1f : -1f) * MathF.Tau / 16f;
             if (MathF.Abs(a) > most) break;
             Vector3 p = mark + heading.Rotated(Vector3.Up, a) * far;
-            if (!_game.Arms.Sweep(p.ToNumerics(), mark.ToNumerics(), null, null, 1f, out GalHack.Arms.ShotHit h) || h.Kind == HitKind.Player) return p;
+            if (!_game.Arms.Sweep(p.ToNumerics(), mark.ToNumerics(), null, 0, 1f, out GalHack.Arms.ShotHit h) || h.Kind == HitKind.Player) return p;
         }
         return mark + heading * far;
     }
@@ -265,7 +265,7 @@ public partial class ShotFeelTest : Node
         at = Ground(_game.Survivor.WorldFeet + new Vector3(MathF.Cos(bearing), 0f, MathF.Sin(bearing)) * far);
         if (_game.Zone.Water.LiquidAt(at.X, at.Z, out _)) return false;
         foreach (float h in new[] { 0.3f, 0.8f, 1.4f })
-            if (_game.Arms.Sweep(eye.ToNumerics(), (at + Vector3.Up * h).ToNumerics(), _game.Local, _game.Local, 1f, out _)) return false;
+            if (_game.Arms.Sweep(eye.ToNumerics(), (at + Vector3.Up * h).ToNumerics(), _game.Local, _game.Local.Id, 1f, out _)) return false;
         return true;
     }
 
@@ -309,7 +309,7 @@ public partial class ShotFeelTest : Node
             for (int k = 0; k < shots.Length; k++)
             {
                 ref Shot s = ref shots[k];
-                if (!s.Live || s.Source is null or Slice.Player.Sleeper || s.State != ShotState.Flying || s.Visual) continue; // (an NPC's)
+                if (!s.Live || s.Source == 0 || game.Zone.Whose(s.Source) is Slice.Player.Sleeper || s.State != ShotState.Flying || s.Visual) continue; // (an NPC's)
                 if (!_flights.TryGetValue(s.Id, out Flight f))
                 {
                     _flights[s.Id] = f = new Flight { Slot = k, Def = s.Def, From = s.Pos, Last = s.Pos };
@@ -506,7 +506,7 @@ public partial class ShotFeelTest : Node
             Vector3 eye = game.Survivor.WorldEye();
             for (int k = 0; k < shots.Length; k++)
             {
-                if (!shots[k].Live || shots[k].Source != raider) continue;
+                if (!shots[k].Live || shots[k].Source != raider.Born) continue;
                 float gone = shots[k].Pos.ToGodot().DistanceTo(muzzle) / MathF.Max(1f, muzzle.DistanceTo(eye));
                 if (gone is > 0.35f and < 0.7f && OnYou()) { Shoot("bolt-in-flight.png"); bolt = true; break; }
             }
@@ -543,7 +543,7 @@ public partial class ShotFeelTest : Node
             {
                 Vector3 eye0 = game.Survivor.WorldEye();
                 Vector3 mid0 = arms.Where(c, out N.Vector3 m0) ? m0.ToGodot() : patch.WorldOf(c);
-                if (arms.Sweep(eye0.ToNumerics(), (eye0 + (mid0 - eye0) * 1.05f).ToNumerics(), game.Local, game.Local, 1f, out GalHack.Arms.ShotHit first) && first.Thing == c) break;
+                if (arms.Sweep(eye0.ToNumerics(), (eye0 + (mid0 - eye0) * 1.05f).ToNumerics(), game.Local, game.Local.Id, 1f, out GalHack.Arms.ShotHit first) && first.Thing == c) break;
                 c.Position = patch.PatchLocal(Clear(30f, 1.1f * (tries + 1)));
                 for (int i = 0; i < 10; i++) { game.Suit.Vitals.Health = max; yield return 0; }
             }
@@ -563,7 +563,7 @@ public partial class ShotFeelTest : Node
                     if (arms.Where(c, out N.Vector3 now)) at = now.ToGodot();
                     // The sleeper's round, met on its way a few metres short (the ground between is the world's, not the test's).
                     Vector3 way = (at - eye).Normalized();
-                    arms.Pool.Spawn(rifle, game.Local, (at - way * 3f).ToNumerics(), (way * rifle.Speed).ToNumerics(), kill == 1 ? 99999f : 1f);
+                    arms.Pool.Spawn(rifle, game.Local.Id, (at - way * 3f).ToNumerics(), (way * rifle.Speed).ToNumerics(), kill == 1 ? 99999f : 1f);
                     for (int i = 0; i < 60 && arms.Confirms == confirms; i++) { game.Suit.Vitals.Health = max; yield return 0; }
                 }
                 bool rang, killRing;

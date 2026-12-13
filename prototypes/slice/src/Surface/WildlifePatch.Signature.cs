@@ -68,16 +68,27 @@ public partial class WildlifePatch
     readonly List<Patrol> _patrols = new();
     long _ownRolls;
 
-    /// <summary>What the world's own haunts and homes put down: kept apart from the wild's numbers, never let go to make room for animals.</summary>
-    readonly HashSet<Creature> _kept = new();
+    /// <summary>
+    /// What the world's own haunts and homes put down, by ID: kept apart from the wild's numbers, never let go to make room for
+    /// animals, wherever it is carried (each patch it comes into makes it again under its ID).
+    /// </summary>
+    readonly HashSet<ulong> _kept = new();
 
-    bool Kept(Creature c) => _kept.Contains(c);
+    internal bool Kept(Creature c) => _kept.Contains(c.Born);
 
-    void Keep(List<Creature> group)
+    internal void Keep(List<Creature> group)
     {
         if (group == null) return;
-        foreach (Creature c in group) _kept.Add(c);
-        if (_kept.Count > 400) _kept.RemoveWhere(c => c.Removed || c.Dead);
+        foreach (Creature c in group) _kept.Add(c.Born);
+        if (_kept.Count > 400) _kept.IntersectWith(Living());
+    }
+
+    /// <summary>The IDs of every creature alive in the world's patches.</summary>
+    IEnumerable<ulong> Living()
+    {
+        foreach (LifePatch p in _patches)
+        foreach (Creature c in p.Sim.Creatures)
+            if (!c.Removed && !c.Dead) yield return c.Born;
     }
 
     /// <summary>How far the nearest haunt of each kind is from you, m (tests).</summary>

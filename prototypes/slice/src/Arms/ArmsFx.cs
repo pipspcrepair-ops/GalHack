@@ -211,8 +211,8 @@ public partial class ArmsFx : Node3D
         RoundDrawn?.Invoke(s.Source, DrawnAt(slot, ref s), muzzle);
     }
 
-    /// <summary>A round from a drawn gun: who fired it, where its drawing starts, and the drawn muzzle (tests).</summary>
-    public event Action<object, Vector3, Vector3> RoundDrawn;
+    /// <summary>A round from a drawn gun: who fired it (by ID), where its drawing starts, and the drawn muzzle (tests).</summary>
+    public event Action<ulong, Vector3, Vector3> RoundDrawn;
 
     /// <summary>Where a round is drawn (world): the sim's, eased off its drawn gun's muzzle over its first metres.</summary>
     Vector3 DrawnAt(int i, ref Shot s)

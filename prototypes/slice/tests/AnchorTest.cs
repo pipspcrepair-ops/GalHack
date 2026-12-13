@@ -117,7 +117,7 @@ public partial class AnchorTest : FocusScene
         GD.Print($"  the Skiff's cabin: {grounded} on the ground, {climbing?.ToString() ?? "not seen"} 30 m up, {up} in orbit");
         Check(climbing == grounded && up == grounded && grounded.Kind == WorldKind.Cabin,
             "the Skiff's cabin keeps its key as the Skiff moves: off the ground, over its world and into orbit");
-        WorldKey? sleeper = worlds.Ledger.ZoneOf(ZoneLedger.Sleeper), skiff = worlds.Ledger.ZoneOf(Seeds.Record(ship.Id));
+        WorldKey? sleeper = worlds.Ledger.ZoneOf(Seeds.Record(game.Local.Id)), skiff = worlds.Ledger.ZoneOf(Seeds.Record(ship.Id));
         Check(sleeper == grounded && skiff == worlds.WorldKeyOf(game.Orbit),
             $"and on disk, the crossing committed before anything moved, the sleeper is in that cabin and the Skiff in orbit ({sleeper}; {skiff}; {worlds.Ledger.LastCommit?.Written} record written)");
     }

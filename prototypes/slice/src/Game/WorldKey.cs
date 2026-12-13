@@ -54,9 +54,10 @@ public readonly record struct WorldKey
 /// <summary>
 /// What a persistent roll is for: each purpose its own stream under one world and site. An ID is a roll too (ARCHITECTURE.md 4):
 /// a generated thing's from its generation key (<see cref="Place"/>, <see cref="Ruin"/>, <see cref="Cache"/>, <see cref="Wreck"/>,
-/// <see cref="Deposit"/>), and one made in play from its world's count (<see cref="Made"/>).
+/// <see cref="Deposit"/>; a creature from its ground cell's or place's slot, <see cref="Creature"/>; a town's people and kept animals
+/// from the town's slot, <see cref="Person"/> and <see cref="Kept"/>), and one made in play from its world's count (<see cref="Made"/>).
 /// </summary>
-public enum Roll { Loot, Drops, Town, Hulk, Traffic, Place, Ruin, Cache, Wreck, Deposit, Made }
+public enum Roll { Loot, Drops, Town, Hulk, Traffic, Place, Ruin, Cache, Wreck, Deposit, Made, Creature, Person, Kept }
 
 /// <summary>The one seed helper (ARCHITECTURE.md 4), and so the one maker of IDs.</summary>
 public static class Seeds

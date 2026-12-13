@@ -162,6 +162,30 @@ public sealed class WildSim
     int _nextId;
 
     /// <summary>
+    /// Where a creature made in play takes its ID (<see cref="Creature.Born"/>): its world's next made one, which the game sets for
+    /// every sim of a world. A sim with no world (the bestiary's, a test's bare sim) numbers its own.
+    /// </summary>
+    public Func<ulong> Made;
+
+    Func<int, ulong> _generated;
+    int _slot;
+
+    /// <summary>
+    /// A generated population put down (<paramref name="spawn"/>: a place's, a ground cell's group, a town's animals): each creature
+    /// in it takes the ID of its slot, its place in the generation (<paramref name="slot"/>, from the world's seed helper), so the
+    /// same population made again has the same IDs. A group's slot is its member's, whether or not that one is put down.
+    /// </summary>
+    public T Generate<T>(Func<int, ulong> slot, Func<T> spawn)
+    {
+        (_generated, _slot) = (slot, 0);
+        try { return spawn(); }
+        finally { _generated = null; }
+    }
+
+    /// <summary>The next creature's ID: its slot's in a generation, else a made one.</summary>
+    ulong NextId(Species species) => _generated != null ? _generated(_slot++) : Made?.Invoke() ?? Hash.Of(species.Seed, (ulong)_nextId);
+
+    /// <summary>
     /// Stops every brain and attack: creatures stand where they are and only idle (breathe,
     /// look about, fliers hover). For the bestiary lineup screenshot.
     /// </summary>
@@ -427,9 +451,9 @@ public sealed class WildSim
     /// A settlement's own animal, kept to an area: stock in a pen or field, a working beast by
     /// its cart, a pet with its owner (it follows them about, or lies around near home).
     /// </summary>
-    public Creature SpawnDomestic(Species species, Vector3 at, Vector3 penCenter, float penRadius, ITarget owner = null)
+    public Creature SpawnDomestic(Species species, Vector3 at, Vector3 penCenter, float penRadius, ITarget owner = null, ulong id = 0)
     {
-        Creature c = Spawn(species, at);
+        Creature c = Spawn(species, at, null, null, false, null, id);
         c.PenCenter = penCenter;
         c.PenRadius = penRadius;
         c.Owner = owner;
@@ -461,11 +485,14 @@ public sealed class WildSim
     /// A creature of a species here. <paramref name="asIs"/>: exactly this body, as when one is
     /// carried from another sim (no fresh pick among a kind's bodies or sexes: it stays who it was).
     /// <paramref name="rig"/>: its body made ahead (<see cref="Rig.Create"/> for this species), or null to make it now.
+    /// <paramref name="id"/>: its ID (<see cref="Creature.Born"/>) when it has one already (carried, or a group's slot), else 0 for the next.
     /// </summary>
-    public Creature Spawn(Species species, Vector3 position, Herd herd, Pack pack, bool asIs, Rig rig = null)
+    public Creature Spawn(Species species, Vector3 position, Herd herd, Pack pack, bool asIs, Rig rig = null, ulong id = 0)
     {
+        if (id == 0) id = NextId(species);
         var c = new Creature
         {
+            Born = id,
             Id = _nextId++,
             Species = species,
             Herd = herd,
@@ -474,7 +501,6 @@ public sealed class WildSim
             Home = position,
             Yaw = 0f,
         };
-        c.Born = Hash.Of(species.Seed, (ulong)c.Id);
         c.Rng = new Rng(c.Born);
         // A kind drawn from several bodies (a world's Husks) is one of them each time.
         if (!asIs && species.Hosts is { Count: > 0 } hosts)
@@ -557,8 +583,9 @@ public sealed class WildSim
             float gap = herd != null ? Brain.GrazeKeep(kind.Stats.Radius) : 0.1f;
             for (int k = 0; k < 8 && list.Exists(o => Flat(o.Position - p).Length() < o.Radius + kind.Stats.Radius + gap); k++)
                 p = FreeSpot(p + new Vector3(MathF.Cos(a + k * 0.8f), 0f, MathF.Sin(a + k * 0.8f)) * (kind.Stats.Radius * 2f + gap), rng);
+            ulong id = NextId(kind); // (the member's, put down or not)
             if (InBaseZone(p) || (allow != null && !allow(p)) || Interpenetration.SolidSurface(this, p, species) || list.Exists(o => Flat(o.Position - p).Length() < o.Radius + kind.Stats.Radius)) continue;
-            list.Add(Spawn(kind, p, herd, pack));
+            list.Add(Spawn(kind, p, herd, pack, false, null, id));
         }
         if (ActivityCycles && list.Count > 0) Rests.Assign(this, list);
         if (herd?.Party != null && list.Count > 0) Kennel(herd, center, rng, allow);

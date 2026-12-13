@@ -350,7 +350,7 @@ public partial class CombatTest : Node
         };
         // Each round a drawn townsperson fires: how far its drawing starts from the muzzle of the gun in their hands.
         var drawnFrom = new List<float>();
-        game.Arms.Fx.RoundDrawn += (by, start, muzzle) => { if (by is Town.Person q && q.Town == town) drawnFrom.Add(start.DistanceTo(muzzle)); };
+        game.Arms.Fx.RoundDrawn += (by, start, muzzle) => { if (game.Zone.Whose(by) is Town.Person q && q.Town == town) drawnFrom.Add(start.DistanceTo(muzzle)); };
         game.Arms.Dealt += (kind, thing, amount) => { if (kind == HitKind.Player) dealt.Add(amount); };
         int rounds = armed.Sum(p => p.Kit?.Rounds ?? 0);
         // Among them at their camp, and they know you're there.

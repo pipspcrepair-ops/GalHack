@@ -656,7 +656,7 @@ public partial class FoldTest : Node
     }
 
     Dictionary<string, (WorldKey Zone, int Items, int Blocks)> Home() => Worlds.Holders()
-        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && h.Zone.Kind == WorldKind.Anchored && h.Zone.Anchor.System == Worlds.HomeSystem.Root.Key && h.Id != IdOfShip())
+        .Where(h => h.Type != "sleeper" && h.Ship == null && h.Zone.Kind == WorldKind.Anchored && h.Zone.Anchor.System == Worlds.HomeSystem.Root.Key && h.Id != IdOfShip())
         .ToDictionary(h => h.Id, h => (h.Zone, h.Items.Total, h.Blocks));
 
     string IdOfShip() => Worlds.Holders().FirstOrDefault(h => h.Type == "structure" && h.Name == _ship.Name && h.Blocks == _ship.Structure.Count).Id;

@@ -516,7 +516,7 @@ public sealed class SleeperTool
             return;
         }
         ShotHit hit = default;
-        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _user, _user, 0f, out hit);
+        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _user, _user.Id, 0f, out hit);
         Vector3 at = met ? hit.Point.ToGodot() : eye + dir * Bolt.Range;
         if (Harvest(eye, dir, met ? hit.Distance : Bolt.Range)) return;
         switch (met ? hit.Kind : HitKind.Ground)

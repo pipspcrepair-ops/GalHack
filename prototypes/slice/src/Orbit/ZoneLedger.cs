@@ -32,8 +32,6 @@ public readonly record struct Holder(string Id, string Type, WorldKey Zone, stri
 /// </summary>
 public sealed class ZoneLedger
 {
-    public const string Sleeper = "sleeper";
-
     /// <summary>
     /// Where a holder in a freed zone was, to be put back with its ID: a structure's blueprint and its turn (x, y, z, w), its place in
     /// its zone's world, and its rooms' air. The ID is kept as a number, field by field like the zone's key: the record's id is only

@@ -186,7 +186,7 @@ public partial class Underworld : Node3D
         {
             // The sim and its ground are made here too: its terrain reads the planet at hundreds of points.
             var terrain = new WTerrain(Height, 40f);
-            var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths };
+            var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths, Made = deep.Made };
             List<IncidentalFauna.Made> made;
             lock (deep.Lock) made = IncidentalFauna.Fill(sim, b, air, space, anchor, key, deep, seed, unseen);
             return (sim, made);

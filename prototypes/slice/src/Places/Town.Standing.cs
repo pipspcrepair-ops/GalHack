@@ -38,7 +38,8 @@ public sealed partial class Town
     /// <summary>Robberies here, and how many of the place have heard of yours (tests).</summary>
     public int Robberies { get; private set; }
     public int HeardOf => _knows.Count;
-    readonly HashSet<Person> _knows = new();
+    /// <summary>Who of them knows of your robberies, by ID.</summary>
+    readonly HashSet<ulong> _knows = new();
     float _wordIn;
 
     /// <summary>Moves the place's standing with the Sleepers by what one of them did, where (world: where they stood).</summary>
@@ -86,7 +87,7 @@ public sealed partial class Town
 
     void Learn(Person q)
     {
-        if (!_knows.Add(q)) return;
+        if (!_knows.Add(q.Id)) return;
         // Each new mouth costs a little, up to the first ten: by then it's the talk of the place.
         if (_knows.Count > 1 && _knows.Count <= 11) Did(Deed.Word, World(q.Pos));
         // A guard who knows comes for you, gun up.
@@ -99,11 +100,11 @@ public sealed partial class Town
         if (_knows.Count == 0 || (_wordIn -= dt) > 0f) return;
         _wordIn = 1f;
         var told = new List<Person>();
-        foreach (Person k in _knows)
+        foreach (Person k in People)
         {
-            if (k.Dead) continue;
+            if (k.Dead || !_knows.Contains(k.Id)) continue;
             foreach (Person q in People)
-                if (!_knows.Contains(q) && !q.Dead && (q.Pos - k.Pos).Length() < 6f && _rng.Float() < 0.35) told.Add(q);
+                if (!_knows.Contains(q.Id) && !q.Dead && (q.Pos - k.Pos).Length() < 6f && _rng.Float() < 0.35) told.Add(q);
         }
         foreach (Person q in told) Learn(q);
     }

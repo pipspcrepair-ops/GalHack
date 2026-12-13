@@ -398,9 +398,9 @@ public partial class PoiPlaces : Node3D
         GalHack.Testing.AllocMeter.Measure("  its creatures", () =>
         {
             if (deep != null) memory.Fauna = PlaceFauna.Plan(memory, deep);
-            memory.Fauna?.Populate(memory, deep, seen);
+            memory.Fauna?.Populate(memory, deep, seen, world);
         });
-        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, Seeds.Seed(world, memory.Site.Id, Roll.Town), planet));
+        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, Seeds.Seed(world, memory.Site.Id, Roll.Town), planet, world));
         memory.Prepared = true;
     }
 
