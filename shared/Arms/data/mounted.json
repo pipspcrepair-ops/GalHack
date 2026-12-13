@@ -7,7 +7,7 @@
 // Figures are Empyrion's (ItemsConfig.ecf), damage never scaled (design section 15), rpm 60 over its ROF,
 // life its range over its speed; shots fly at its projectile's speed, guns without one at about 600 m/s.
 // Recoil (F58, owner 2 Dec) is the push back on the structure per shot, N·s: the momentum its round carries off, the round's
-// mass (Empyrion's ammo item, ItemsConfig.ecf) times its speed here; a laser's light carries none. The view of whoever is aboard
+// mass (Empyrion's ammo item, ItemsConfig.ecf) times its speed here, times recoilScale below; a laser's light carries none. The view of whoever is aboard
 // shakes by the kick over the structure's mass (owner, 13 Dec; Hands.ShakePerKick), so a mounted gun has no shake of its own:
 //   mount-gatling     MinigunSSWeapon (ROF 0.2 s, 400 m, 160, 300 rounds, reload 2 s), 15mmBullet (0.2 kg)
 //   mount-cannon      RailgunSSWeapon (ROF 1.5 s, 525 m, 20 rounds, reload 4 s), RailgunBullet (2780, 425 m/s, 20.6 kg)
@@ -21,6 +21,12 @@
 {
   "schema": "galhack.weapons",
   "version": 1,
+  // One factor on every row's recoil, so the guns keep their order (owner, 13 Dec: a heavy fixed gun fired without a break from a
+  // fighter uses about a third of its braking and gyro reserve). The Dart Fighter, 54.3 t, brakes against a push from behind at
+  // 16.6 m/s²; a cannon (8755 N·s a shot, one each 1.5 s) pushes it 5837 N / 54300 kg = 0.1075 m/s² at factor 1; a third of
+  // 16.6 is 5.53, so 5.53 / 0.1075 = 51.5, taken as 50 (5.37 m/s², 32%). Its gyros hold 4.19 rad/s²: a cannon in its gun line
+  // turns it far less than that. Gyros and thrusters are as they were.
+  "recoilScale": 50,
   "weapons": [
     { "id": "mount-gatling", "code": "SV-G", "name": "Gatling gun", "item": "gun-gatling",
       "trigger": "auto", "delivery": "bolt", "class": "kin",

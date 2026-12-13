@@ -112,7 +112,8 @@ public sealed class WeaponDef
     public float Shake { get; init; } = 0.5f;
     /// <summary>
     /// N·s each shot pushes back on the structure that fires it, at the muzzle along the barrel (F58); the same lands where it hits. Over
-    /// the structure's mass it is the kick that shakes the view of whoever is aboard.
+    /// the structure's mass it is the kick that shakes the view of whoever is aboard. The row's figure (its round's momentum) times
+    /// its file's <c>recoilScale</c>, one factor for every gun.
     /// </summary>
     public float Recoil { get; init; }
     /// <summary>How far the shot is heard, metres: creatures in earshot turn to it.</summary>
@@ -202,11 +203,12 @@ public sealed class Armoury
         if (root["schema"]?.GetValue<string>() != Schema) throw new InvalidDataException($"weapons: not a {Schema} file");
         JsonObject r = root["rules"]?.AsObject() ?? new JsonObject();
         var rules = new ArmsRules(Bool(r, "selfHarm", true), Bool(r, "friendlyFire", false), Num(r, "playerEffectSeconds", 4f), Num(r, "groundGraze", 1.5f), Num(r, "crater", 0.18f), Num(r, "plantRound", 0.15f));
+        float recoilScale = Num(root, "recoilScale", 1f);
         var list = new List<WeaponDef>();
         foreach (JsonNode n in root["weapons"]?.AsArray() ?? new JsonArray())
         {
             JsonObject row = n.AsObject();
-            WeaponDef def = Read(row, "");
+            WeaponDef def = Read(row, "", recoilScale);
             var modes = new List<WeaponDef>();
             if (row["modes"] is JsonArray ms && ms.Count > 0)
             {
@@ -216,7 +218,7 @@ public sealed class Armoury
                     merged.Remove("modes");
                     foreach (var (k, v) in m.AsObject())
                         if (k != "name") merged[k] = Merge(merged[k], v);
-                    WeaponDef md = Read(merged, m["name"]?.GetValue<string>() ?? "");
+                    WeaponDef md = Read(merged, m["name"]?.GetValue<string>() ?? "", recoilScale);
                     md.Base = def;
                     modes.Add(md);
                 }
@@ -247,7 +249,7 @@ public sealed class Armoury
         return over?.DeepClone();
     }
 
-    static WeaponDef Read(JsonObject e, string mode)
+    static WeaponDef Read(JsonObject e, string mode, float recoilScale)
     {
         string id = Str(e, "id", null) ?? throw new InvalidDataException("weapons: a row has no id");
         string where = $"weapon '{id}'";
@@ -281,7 +283,7 @@ public sealed class Armoury
             Spread = Num(e, "spread", 0.5f),
             SpreadMoving = Num(e, "spreadMoving", 1.5f),
             Shake = Num(e, "shake", 0.5f),
-            Recoil = Num(e, "recoil", 0f),
+            Recoil = Num(e, "recoil", 0f) * recoilScale,
             Noise = Num(e, "noise", 40f),
             Blocks = Num(e, "blocks", 1f),
             Gravity = Num(e, "gravity", 0f),
