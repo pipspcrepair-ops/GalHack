@@ -131,6 +131,10 @@ Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyri
 | T2 | 2×2×2 | 8 | 14.8 | 0.288 | 48,000 | 6,000 | 1×1×1, 2.0 t, 0.0016, 7,500 |
 | T3 | 3×3×3 | 27 | 44.8 | 0.875 | 202,500 | 7,500 | 1×1×1, 2.4 t, 0.0031, 112,800 |
 
+#### Weather Forecast block
+
+Fixed, no tiers, Utility (designer's proposal, set by Planning 14 Dec, for T7.34 step 2; Empyrion has no weather device): 1×2×1, a mast of instruments; its top face open to the sky, or it reads nothing; 0.25 t, draw 0.002; `forecastRange` 5 km in data beside the comms array's ranges, its own figure, so a structure without a comms array still warns those near it (DESIGN.md 4's "broadcast range of such a structure" is this range). Researchable (DESIGN.md 4).
+
 #### Scanner block
 
 Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5 a tier (7 Dec); mass and draw follow volume. Empyrion: detector 1×1×1 on every grid (2.5 to 3.5 km small, 6 km large).
