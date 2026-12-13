@@ -1194,6 +1194,7 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
   - #748 was held as possibly T2.9 slice 3's night-cloud family. Slice 3 merged (a40ed018), and the night check still fails the same on test-build 4c6c6821 (Director, 2 Dec), so it is this task's.
   - Both fail the same way on test-build. The known-failures row ("THE NIGHT UNDER THIN BROKEN CLOUD") had no task until now.
 - **Builds:** the night sky under cloud is the clear night times what the cloud lets through at that point, by one rule. It is never darker than that, and never brighter than a clear sky.
+- **Also in the tests: a line and pinch in the sky at one probe** (Director, 13 Dec, from T3.1a slice 2; pre-existing): test-build f7c87734 fails the nebula world's midnight sky at edge -1,0,1 (pinch 216.8, unlisted until now); slice 2's branch fails the heavy-cloud day sky at axis 0,0,1 instead, because probes with a body in view are left out and the layout picks which one trips. The same sky fault shows wherever a probe lands, so it is traced at the sky's edges and fixed at the root, and SkyTest's line and pinch check covers every edge and axis probe, a body in view or not (Planning's placement).
 - **Proof:** SkyTest's night check passes on both seeds above and on fresh night seeds, red first on both.
 
 **T7.9 Far ground follows steep land** [#796](https://github.com/pipspcrepair-ops/GalHack/issues/796) (S, medium effort; no dependencies)
