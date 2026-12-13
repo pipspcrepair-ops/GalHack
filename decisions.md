@@ -150,6 +150,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Sizes from Empyrion, halfway**: an Empyrion block (0.5 m small grid, 2 m capital grid) counts as one 1 m block, so capital parts scale down to 1 m blocks and small-ship parts up. "Remember how we were compromising between 0.5m to 2m? Scaling capital ship components to 1m blocks." (12 Dec, confirming one-metre-grid.md 10) → T7.34
 - **Each tier doubles the volume of the one below** (replaces 7 Dec's "one block in width, height and length"; the 2.5x output stays): one dimension doubles per tier, width, height and length in turn; flat parts double their area. So each tier gives 25% more per block. "Yes, double it" (11 Dec) → T7.34
 - **Weapons are fixed, one size per mount**: placed guns, turrets and capital heavies each have one size; a stronger weapon is a different weapon, not a tier. "Fixed, one size per mount" (11 Dec) → T7.34
+- **Screens go red on alarm, and an alarm beacon** (13 Dec, in the designer's session, from the early bridge prototype): each structure has one alarm; every screen on it turns its status strip red together when it goes off (`WorldScreen.SetAlert`), and the prototype's rotating red beacon (Siren.cs) becomes a ceiling light fitting, dark until the alarm, spinning faster as it rises. Two small jobs of their own. "Any other things we could borrow from the bridge prototype?" … "Yes, send both" → T7.47, T7.48
 
 ### Travel, warp, fold and maps
 
