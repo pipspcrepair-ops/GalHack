@@ -320,3 +320,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked in the designer's session, "Is the 2×1×3 counter a kitchen island, two runs back to back?" (13 Dec): "Yes, looks good. Desk shaped tables should exist, too. As well as things like wall mounted screens that can be placed on walls."
 - On the bridge holo-table (13 Dec): "And there's something we could use from one of the early prototypes that depicted the interior of a capital ships bridge - a cylindrical holographic projection table that showed an interactive orrery of the the system the ship was currently in."
 - Asked whether picking a world on the holo-table also sets the ship's course (13 Dec): "Yes, sets course"
+- Then (13 Dec): "Can set course, and trigger warp from it, too. We don't need to face the object to warp to it, right?"
