@@ -301,3 +301,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On temperature in space (13 Dec): "On a different note - when it space, the temperature should be relative to the distance of the sun, and whether in shade or not. For instance, in earth orbit, when exposed to the sun surfaces reach about 120 c, while in shade the heat dissipates to −100°C to −157°C"
 - Then, on temperature (13 Dec): "Vacuum surfaces too. Atmospheric density effects the temperature"
 - On recoil strength, in the designer's session, agreeing to its proposal (13 Dec): "I agree with your suggestion"
+- On small NPC craft (13 Dec): "On thing of note, is that the small NPC craft will need redesigning, too. They must meet the same requirements as a player blueprint, or any other NPC craft. There should be a means to enter the craft to sit in the command chair. It should not be possible to sit in a command chair through a window or similar barrier"
