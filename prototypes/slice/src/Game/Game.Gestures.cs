@@ -93,8 +93,33 @@ public partial class Game
     {
         SinceGesture += (float)delta;
         if (Figure == null || Local == null) return;
-        Figure.Visible = !Local.Suit.Dead; // (dead, the body lies where it fell: Game.Aftermath)
-        Slice.Player.Survivor s = Local.Body;
+        foreach (Slice.Player.Sleeper who in Sleepers)
+        {
+            if (!_figures.TryGetValue(who, out Node3D figure))
+            {
+                figure = who == Local ? Figure : Slice.Player.CharacterModel.Build(own: false);
+                figure.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+                figure.TopLevel = true;
+                if (who != Local) AddChild(figure);
+                _figures[who] = figure;
+            }
+            Pose(who, figure, delta);
+        }
+    }
+
+    /// <summary>Every sleeper's figure (the local one's is <see cref="Figure"/>): teammates are drawn as the local sleeper is.</summary>
+    readonly System.Collections.Generic.Dictionary<Slice.Player.Sleeper, Node3D> _figures = new();
+
+    /// <summary>A sleeper's figure, or null before it is first posed.</summary>
+    public Node3D FigureOf(Slice.Player.Sleeper who) => _figures.TryGetValue(who, out Node3D f) ? f : null;
+
+    void Pose(Slice.Player.Sleeper who, Node3D figure, double delta)
+    {
+        bool local = who == Local;
+        // (Dead, the body lies where it fell: Game.Aftermath. Another world's sleeper is drawn there, not here.)
+        figure.Visible = !who.Suit.Dead && (local || who.Body.Zone == Local.Body.Zone);
+        if (!figure.Visible) return;
+        Slice.Player.Survivor s = who.Body;
         var legs = s.Legs;
         System.Numerics.Vector3 v = s.Body.Velocity, up = System.Numerics.Vector3.Normalize(s.Body.Up);
         float climb = System.Numerics.Vector3.Dot(v, up);
@@ -104,7 +129,7 @@ public partial class Game
             Climb = climb,
             Grounded = s.Body.OnFloor,
             Crouched = s.Crouched,
-            Jetting = legs.JetpackFiring || Spaceflight?.EvaThrusting == true,
+            Jetting = legs.JetpackFiring || local && Spaceflight?.EvaThrusting == true,
             Swimming = legs.Swimming,
             Floating = legs.Floating,
             Ladder = legs.Climb != GalHack.Physics.ClimbMode.None && !legs.LetGo,
@@ -128,11 +153,11 @@ public partial class Game
             // Swimming, it lies out along the way it faces, the head clear of the water.
             if (m.Swimming) place *= new Transform3D(Basis.Identity, Vector3.Up * 1.1f) * new Transform3D(new Basis(Vector3.Right, -1.2f), Vector3.Zero) * new Transform3D(Basis.Identity, Vector3.Down * 1.1f);
         }
-        Figure.GlobalTransform = place;
+        figure.GlobalTransform = place;
         // Crouched, it squats with the eye.
         float squat = Mathf.Clamp((s.EyeAbove - Slice.Player.Survivor.CrouchEyeHeight) / (Slice.Player.Survivor.EyeHeight - Slice.Player.Survivor.CrouchEyeHeight), 0f, 1f);
-        Figure.Scale = new Vector3(1f, Mathf.Lerp(Slice.Player.Survivor.CrouchHeight / Slice.Player.Survivor.Height, 1f, squat), 1f);
-        Slice.Player.CharacterModel.Drive(Figure, m, LastGesture, SinceGesture, (float)delta);
-        Slice.Player.CharacterModel.SetHelmet(Figure, !Local.Suit.Sim.Player.Gear.HelmetOn, (float)delta);
+        figure.Scale = new Vector3(1f, Mathf.Lerp(Slice.Player.Survivor.CrouchHeight / Slice.Player.Survivor.Height, 1f, squat), 1f);
+        Slice.Player.CharacterModel.Drive(figure, m, local ? LastGesture : null, local ? SinceGesture : 99f, (float)delta);
+        Slice.Player.CharacterModel.SetHelmet(figure, !who.Suit.Sim.Player.Gear.HelmetOn);
     }
 }

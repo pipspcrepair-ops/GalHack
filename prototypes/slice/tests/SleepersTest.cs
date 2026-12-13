@@ -76,6 +76,27 @@ public partial class SleepersTest : FocusScene
 
     Vector3 Ground(Vector3 p) => Z.Grounds.NaturalAt(p.X, p.Z);
 
+    /// <summary>
+    /// Every sleeper is drawn (T7.2; designer, 13 Dec: teammates were invisible capsules): from each one's eyes, looking at the other,
+    /// the other's figure is drawn, its body and head in the view and on layers that view draws.
+    /// </summary>
+    IEnumerable<int> Seen()
+    {
+        foreach ((Sleeper from, Sleeper to) in new[] { (A, _b), (_b, A) })
+        {
+            Vector3 eye = from.Body.Eye().Origin, at = to.Body.Eye().Origin;
+            _game.FixedCamera = from == A ? null : new Transform3D(Basis.Identity, eye).LookingAt(at, Vector3.Up); // (only A's own eyes are a camera here)
+            if (from == A) foreach (int x in _drive.LookAt(at - Vector3.Up * 0.6f)) yield return x;
+            for (int i = 0; i < 5; i++) yield return 0;
+            Camera3D cam = _game.Camera;
+            Node3D figure = _game.FigureOf(to);
+            var drawn = figure == null ? new List<MeshInstance3D>() : figure.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList();
+            int shown = drawn.Count(m => (m.Layers & cam.CullMask) != 0 && m.IsVisibleInTree() && cam.IsPositionInFrustum(m.GlobalTransform * m.GetAabb().GetCenter()));
+            Check(drawn.Count > 0 && shown == drawn.Count, $"sleeper {from.Id} sees sleeper {to.Id}'s figure: {shown} of {drawn.Count} pieces drawn in its view");
+        }
+        _game.FixedCamera = null;
+    }
+
     Creature Set(Species s, Vector3 at) => W.Sim.Spawn(s, W.PatchLocal(Ground(at)));
 
     IEnumerable<int> Cases(PoiSite works)
@@ -94,6 +115,8 @@ public partial class SleepersTest : FocusScene
         foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), A.Body.WorldFeet + Side * 5f, s => _b = s)) yield return x;
         for (int i = 0; i < 30; i++) { TopUp(); yield return 0; }
         GD.Print($"  (set-up: sleeper A on open ground at {A.Body.WorldFeet}, {WildSim.Flat(A.Body.WorldFeet - worksAt).Length():F0} m off the gang's works; B {A.Body.WorldFeet.DistanceTo(_b.Body.WorldFeet):F1} m from A)");
+
+        foreach (int x in Seen()) yield return x;
 
         var hurt = new Dictionary<Sleeper, int> { [A] = 0, [_b] = 0 };
         foreach (Sleeper s in _game.Sleepers) s.Hurts += h => { if (h.From != null) hurt[s]++; };

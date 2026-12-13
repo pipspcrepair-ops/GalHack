@@ -116,6 +116,7 @@ public sealed partial class Staging
             "seated" => SeatedView(),
             "sleeper" => SleeperView(),
             "sleeperface" => SleeperFaceView(),
+            "sleeperbody" => SleeperBodyView(),
             "folk" => FolkView(),
             "crowd" => CrowdView(),
             "flee" => FleeView(),

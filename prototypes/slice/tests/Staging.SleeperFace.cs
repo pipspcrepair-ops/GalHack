@@ -6,7 +6,7 @@ using Godot;
 namespace Slice.Tests;
 
 /// <summary>
-/// --view=sleeperface: the sleeper's head from the front, helmet shut, half way up, and open, at 0.45 m and 3 m.
+/// --view=sleeperface: the sleeper's head from the front, helmet on and off, at 0.45 m and 3 m.
 /// --out=DIR is the folder.
 /// </summary>
 public sealed partial class Staging
@@ -20,7 +20,7 @@ public sealed partial class Staging
         s.PlaceOutside((Play.FlatSpot(s.WorldFeet, 25f, span: 12f) + Vector3.Up * 0.2f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         var gear = _game.Suit.Sim.Player.Gear;
-        foreach ((string state, int wait) in new[] { ("closed", 20), ("lifting", 6), ("open", 30) })
+        foreach ((string state, int wait) in new[] { ("closed", 20), ("open", 30) })
         {
             gear.HelmetOn = state == "closed";
             foreach (int x in _drive.Wait(wait)) yield return x;

@@ -161,7 +161,9 @@ public static partial class Looks
     // the desk?"): a thick square-edged wooden top on a black square-tube frame, an apron under the top round its outside, legs only
     // at its free ends and the back of a turn, a low stretcher along the back and across the ends, nothing else beneath. A run is one desk.
     const uint WOOD = 0xa8743f, STEEL = HB; // a warm oak, the first wood tone in the palette
-    const float Deep = 0.8f, Lip = 0.02f, Tube = 0.04f, Under = 0.70f, Low = 0.10f; // Deep: a sitter's knees go 0.1 m under (owner, 13 Dec)
+    // Deep: a sitter's knees go 0.1 m under (owner, 13 Dec); Under and Bar: the top 4 cm thick on a flat 2 cm apron, so the tallest
+    // sitter's knees clear it (PLANNING, 13 Dec: at least 1 cm over the tallest knee, SeatedTest).
+    const float Deep = 0.8f, Lip = 0.02f, Tube = 0.04f, Bar = 0.02f, Under = 0.71f, Low = 0.10f;
 
     /// <summary>
     /// A desk, top 0.75 and 0.8 deep against the back: at a free end a front and back leg, an end apron and an end stretcher; along
@@ -180,9 +182,9 @@ public static partial class Looks
         {
             if (x < 0) continue;
             Steel(s, x, 0, b0, x + Tube, Under, b0 + Tube); Steel(s, x, 0, f0, x + Tube, Under, f0 + Tube); // its legs
-            Steel(s, x, Under - Tube, b0 + Tube, x + Tube, Under, f0); Steel(s, x, Low, b0 + Tube, x + Tube, Low + Tube, f0); // end apron, end stretcher
+            Steel(s, x, Under - Bar, b0 + Tube, x + Tube, Under, f0); Steel(s, x, Low, b0 + Tube, x + Tube, Low + Tube, f0); // end apron, end stretcher
         }
-        Steel(s, lo, Under - Tube, b0, hi, Under, b0 + Tube); Steel(s, minus ? 0 : lo, Under - Tube, f0, hi, Under, f0 + Tube); // back and front aprons
+        Steel(s, lo, Under - Bar, b0, hi, Under, b0 + Tube); Steel(s, minus ? 0 : lo, Under - Bar, f0, hi, Under, f0 + Tube); // back and front aprons
         Steel(s, lo, Low, b0, hi, Low + Tube, b0 + Tube); // the back stretcher
     }
 
@@ -199,10 +201,10 @@ public static partial class Looks
         const float f0 = Deep - Lip - Tube, b0 = 0;
         s.Box(0, Under, 0, 1, 0.75f, Deep, WOOD); s.Box(0, Under, Deep, Deep, 0.75f, 1, WOOD);
         Steel(s, b0, 0, b0, b0 + Tube, Under, b0 + Tube);                 // the back corner leg
-        Steel(s, b0 + Tube, Under - Tube, b0, 1, Under, b0 + Tube);       // apron along the back
-        Steel(s, b0, Under - Tube, b0 + Tube, b0 + Tube, Under, 1);       // and along the side wall
-        Steel(s, f0, Under - Tube, f0, 1, Under, f0 + Tube);              // the inner fronts, round the corner
-        Steel(s, f0, Under - Tube, f0 + Tube, f0 + Tube, Under, 1);
+        Steel(s, b0 + Tube, Under - Bar, b0, 1, Under, b0 + Tube);        // apron along the back
+        Steel(s, b0, Under - Bar, b0 + Tube, b0 + Tube, Under, 1);        // and along the side wall
+        Steel(s, f0, Under - Bar, f0, 1, Under, f0 + Tube);               // the inner fronts, round the corner
+        Steel(s, f0, Under - Bar, f0 + Tube, f0 + Tube, Under, 1);
         Steel(s, b0 + Tube, Low, b0, 1, Low + Tube, b0 + Tube);           // the stretchers, meeting along the back walls
         Steel(s, b0, Low, b0 + Tube, b0 + Tube, Low + Tube, 1);
     }

@@ -148,7 +148,7 @@ public sealed partial class Vessel
     double _lifeAir;
     int _lifeVersion = -1;
 
-    /// <summary>m³ of sealed interior its Life Support units keep aired, all of them together wherever they stand.</summary>
+    /// <summary>mÂ³ of sealed interior its Life Support units keep aired, all of them together wherever they stand.</summary>
     public double LifeSupportAir
     {
         get
@@ -619,14 +619,18 @@ public sealed partial class Vessel
     void SitAt(Int3 anchor, in Block chair)
     {
         Seat = SitPoint(Structure, anchor, chair);
-        Eye = StructureBridge.EyePoint(Structure, anchor, chair);
         BlockType type = Structure.TypeOf(chair);
         Part desk = DeviceDetail.Desk(type);
         // No console of its own: the chair's front edge at the seat's height.
         N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
-        (_, SeatDrop, Sitter) = Sitting(Structure, chair);
+        (_, SeatDrop, Sitter, _) = Sitting(Structure, chair);
+        // The eye is the sleeper's own as it sits there: at its face.
+        Slice.Player.Sitter who = Slice.Player.CharacterModel.Sitter;
+        who.Pose(SeatDrop, Sitter);
+        Vector3 eye = who.Eye + Vector3.Down * SeatDrop;
+        Eye = Seat.Value + Orientations.Matrix(chair.Rot).Apply(new N.Vector3(eye.X, eye.Y, eye.Z));
     }
 
     /// <summary>
@@ -678,9 +682,11 @@ public sealed partial class Vessel
     /// <summary>
     /// How a body sits in a seat, by the seat's look (the sleeper unless <paramref name="who"/> is given): where its hips go in the
     /// seat's -0.5..0.5 box (against the backrest, see <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor
-    /// under the feet, m, and how the body sits on its pan (<see cref="Slice.Player.Sitter.SitOn"/>). Worked out once a look and body.
+    /// under the feet, m, how the body sits on its pan (<see cref="Slice.Player.Sitter.SitOn"/>), and whether it fits: nothing of it, so
+    /// seated, passes into any part of the seat (<see cref="Slice.Player.Sitter.Clear"/>). A body that doesn't fit a seat never sits in it.
+    /// Worked out once a look and body.
     /// </summary>
-    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null)
+    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null)
     {
         who ??= Slice.Player.CharacterModel.Sitter;
         BlockType look = s.LookOf(seat);
@@ -700,9 +706,14 @@ public sealed partial class Vessel
                 .Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
             pose = who.SitOn(drop, pan);
         }
-        return _sitting[(look, who)] = (sit, drop, pose);
+        var parts = look.Parts.Concat(look.Detail).Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
+        who.Pose(drop, pose);
+        return _sitting[(look, who)] = (sit, drop, pose, who.Clear(parts));
     }
-    static readonly Dictionary<(BlockType, Slice.Player.Sitter), (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose)> _sitting = new();
+    static readonly Dictionary<(BlockType, Slice.Player.Sitter), (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits)> _sitting = new();
+
+    /// <summary>Whether a body fits a seat (<see cref="Sitting"/>): whatever picks a seat for someone asks, and takes another or stands if not.</summary>
+    public static bool Fits(Structure s, in Block seat, Slice.Player.Sitter who) => Sitting(s, seat, who).Fits;
 
     /// <summary>Where a sleeper's hips rest in a chair, structure frame, m (<see cref="SitOf"/>).</summary>
     public static N.Vector3 SitPoint(Structure s, Int3 anchor, in Block chair) => s.PointOf(anchor, chair, SitOf(s, chair)) * s.Grid.CellSize;

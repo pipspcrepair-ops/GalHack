@@ -87,8 +87,9 @@ public partial class GreySheetTest : Node
         }
         if (more) return;
         SetProcess(false);
-        GD.Print(_saved == _wanted ? $"ALL PASSED ({_saved} sheets saved)" : $"{_wanted - _saved} SHEET(S) NOT SAVED ({_saved} saved)");
-        GetTree().Quit(_saved == _wanted ? 0 : 1);
+        bool ok = _saved == _wanted && GalHack.Testing.Checks.Failures == 0;
+        GD.Print(ok ? $"ALL PASSED ({_saved} sheets saved)" : $"{_wanted - _saved} SHEET(S) NOT SAVED ({_saved} saved), {GalHack.Testing.Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(ok ? 0 : 1);
     }
 
     IEnumerable<int> Run()
@@ -490,9 +491,12 @@ public partial class GreySheetTest : Node
         office.Set(a, b);
         Show(office, greyed: false);
         // (Seated as anyone of the world is, owner 13 Dec: "use a regular default human npc model".)
-        Sitter person = Sitter.Of(SeatedTest.Person(new System.Random()));
-        var (sit, drop, pose) = Slice.Vessels.Vessel.Sitting(office, b, person);
-        Seated(person, office.PointOf(a, b, sit).ToGodot(), drop, pose, Vector3.Back);
+        // (One that fits the seat: a body that doesn't is never seated, Vessel.Fits.)
+        var rng = new System.Random();
+        Sitter person = Sitter.Of(SeatedTest.Person(rng));
+        while (!Slice.Vessels.Vessel.Fits(office, b, person)) person = Sitter.Of(SeatedTest.Person(rng));
+        office.TryGetBlock(new Int3(11, 0, 2), out Int3 da, out Block db);
+        Seated(person, SeatedTest.Seat(office, a, b, person, "the desk seat in desks-seated", (da, db)));
         foreach (var (name, from, at, fov) in new[]
         {
             ("desks-seated-34", new Vector3(9.5f, -0.5f + 1.62f, -0.4f), new Vector3(11.8f, -0.1f, 1.8f), 58f),
@@ -510,8 +514,8 @@ public partial class GreySheetTest : Node
         (a, b) = LivingTest.At(deck, _cat.Type("command-chair"), new Int3(11, 0, 0), LivingTest.Facing(Dir.NegZ));
         deck.Set(a, b);
         Show(deck, greyed: false);
-        (sit, drop, pose) = Slice.Vessels.Vessel.Sitting(deck, b, person);
-        Seated(person, deck.PointOf(a, b, sit).ToGodot(), drop, pose, Vector3.Forward);
+        while (!Slice.Vessels.Vessel.Fits(deck, b, person)) person = Sitter.Of(SeatedTest.Person(rng));
+        Seated(person, SeatedTest.Seat(deck, a, b, person, "the command chair in desks-chair-after"));
         _cam.Fov = 45f;
         _cam.LookAtFromPosition(new Vector3(8.2f, 1.0f, 0.4f), new Vector3(11f, 0.1f, 0.6f), Vector3.Up);
         for (int f = 0; f < 7; f++) yield return 0;
@@ -519,15 +523,14 @@ public partial class GreySheetTest : Node
         _lamp.Position = new Vector3(2.5f, 3.3f, 1.5f);
     }
 
-    /// <summary>A body sitting in a seat whose top is at <paramref name="seat"/>, facing <paramref name="facing"/>, by the one rule (<see cref="Slice.Vessels.Vessel.Sitting"/>), drawn as the people are.</summary>
-    void Seated(Sitter who, Vector3 seat, float drop, SitPose pose, Vector3 facing)
+    /// <summary>A body sitting by the one rule, posed and placed as SeatedTest checked it (<see cref="SeatedTest.Seat"/>), drawn as the people are.</summary>
+    void Seated(Sitter who, (Transform3D place, List<Vector3[]> tris, float drop, SitPose pose, bool fits) seated)
     {
         var view = new Wildlife.PersonView();
         _stage.AddChild(view);
         view.Build(who.Rig);
-        who.Pose(drop, pose);
         view.Sync();
-        view.GlobalTransform = new Transform3D(Basis.LookingAt(facing, Vector3.Up), seat - Vector3.Up * drop);
+        view.GlobalTransform = seated.place;
     }
 
     // ---- the studio --------------------------------------------------------------------------------------------------
