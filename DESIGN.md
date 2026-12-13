@@ -950,7 +950,7 @@ Each material in the table is a plating (owner, 12 Nov): plates of it sprayed on
 - **Blueprints:** any owned structure can be saved as a blueprint. The blueprint gun replaces the blueprint factory (owner, 12 Nov): point it where the blueprint goes, pick the storage near the core to draw from, and manage the build with the gun. It builds for a resource cost paid in refined materials, not ore; if you're short of plates, it builds bare base blocks for you to plate later. Blueprints containing devices the player hasn't unlocked can't be produced.
 - Blueprints can be shared through an in-game library on the same server and between players. This is content sharing, not modding.
 
-Toggles and triggers (switches, sensors, device groups) are covered in section 18.
+Toggles (switches, device groups) are covered in section 18.
 
 ## 12. Structure classes and components
 
@@ -1032,7 +1032,7 @@ There are no cockpit parts (owner, 12 Dec: "Cockpits, let's scrap them entirely"
 | Production | Portable constructor, Fabricator T1–T3, deconstructor; whole structures are built with the blueprint gun (section 11) | All |
 | Storage | Cargo containers (tiered), all adding to one shared storage | All, with one volume cap |
 | Defense | Shield generators and extenders, turrets, fixed weapons, spotlights | All (section 15) |
-| Sensors | Scanner blocks T1–T3, Weather Forecast block (warnings within its forecast range, section 4; owner, 14 Dec: "Just add the weather forecast to the sensors"), motion and proximity sensors (section 18) | All |
+| Sensors | Scanner blocks T1–T3, Weather Forecast block (warnings within its forecast range, section 4; owner, 14 Dec: "Just add the weather forecast to the sensors") | All |
 | Force fields | Force field component (one block makes a field of any size, with corner emitters) | All |
 | Utility | Teleporter, grav lifts, comms array T1–T3, auto-miner, switches, displays, doors, shutters, ladders, lights | All |
 | Harvesting | Drills T1–T3 (T1 a 3×3×4 conical mechanical drill, T2 a 2×2×4 and T3 a 3×3×5 mining laser; no separate capital-ship drill turret); harvesters T1–T3 (front-mounted cylindrical grinders, all mechanical, 3×1×1, 5×2×2 and 7×3×3, each tier faster and hungrier, owner, 12 Dec, that chip trees and plants and run down animals and people); salvagers | All |
@@ -1572,7 +1572,6 @@ Builders control devices with simple toggles, not circuits: there are no logic g
 
 - **Device groups:** any set of devices (doors, lights, turrets, hangar doors, energy barriers) can be grouped and named.
 - **Switches and buttons** toggle a group on or off. Groups also appear on the ship's systems console and can be bound to hotkeys.
-- **Sensors:** a motion or proximity sensor can toggle one group when something enters its area, which covers automatic hangar doors or an alarm light. One sensor drives one group, with no chaining.
 - **Built in:** doors open for the player faction on their own and their force fields hold the air, so the common cases need no setup.
 - Traps in NPC points of interest come from the place generator's rules, never from per-place scripts (nothing bespoke), and every door opens by hand outside lockdown (no locks or key cards; section 16).
 

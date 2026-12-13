@@ -387,3 +387,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On sensors in stock craft (14 Dec): "Have we got sensors and weather sensors included to?"
 - On switches and sensors (14 Dec): "We don't have switches or sensors..." then "Just add the weather forecast to the sensors"
 - On the stock craft's components (14 Dec): "Man, have a thing about the core structure components. Have we got everything or are you being fucking stupid?"
+- On motion and proximity sensors (14 Dec): "And we don't need motion and proximity sensors! I NEVER FUCKING ASKED FOR THEM!"
