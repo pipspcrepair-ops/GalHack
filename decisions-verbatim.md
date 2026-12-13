@@ -336,3 +336,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the bridge prototype (13 Dec), after the shots: "Don't. We don't need lessons from the prototype, I regret asking. Only the holo projector was worth taking" and "We can figure out alarms later, and how they trigger later"
 - Then (13 Dec), told settlement lights already have red pulse and strobe moods but nothing switches them on an alarm: "Okay, yeah our lights turning red and strobing would be something to at as suggested"
 - Asked whether the two alarm tasks stay in the fix list or the commit stays unpushed (13 Dec): "Keep the tasks"
+- On the greyed sheets (13 Dec, in the designer's session): "I'd move the bunker ladder to the foot of the bed. Also, the gyro alt appears featureless. I'd rotate the gyro so it's hollow faces outwards, and have the scavenger laser look as an alter to the mining laser"
