@@ -302,3 +302,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, on temperature (13 Dec): "Vacuum surfaces too. Atmospheric density effects the temperature"
 - On recoil strength, in the designer's session, agreeing to its proposal (13 Dec): "I agree with your suggestion"
 - On small NPC craft (13 Dec): "On thing of note, is that the small NPC craft will need redesigning, too. They must meet the same requirements as a player blueprint, or any other NPC craft. There should be a means to enter the craft to sit in the command chair. It should not be possible to sit in a command chair through a window or similar barrier"
+- On late-game weapons, with a FreeSpace 2 screenshot (13 Dec): "Would there be the possibility of late game weapons found on precursor ships with mega-lasers like in Freespace 2?" Then: "the sort that can bore holes right through craft"

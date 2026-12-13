@@ -749,6 +749,8 @@ In the long run weapons come from a generator that builds them from parts, the w
 | Melee (energy blade, combat knife) | Silent takedowns; costs stamina | None |
 | Faction reward weapons | Unique effects, such as a crossbow that harms only living targets | Special; can't be crafted |
 
+**Precursor mega-beams** (owner, 13 Dec). The deepest finds include capital beam weapons from precursor ships in the deep core: a sustained beam that bores straight through a craft, destroying every block along its line and out the far side. Recovering one reveals its branch; its nodes still cost skill points. Each is one fixed size on its own capital mount, in the precursors' look: cold geometry and faint inner light.
+
 **The owner's own weapons** (owner, 7 Nov) are in the arsenal too: a pump shotgun, a lightning gun whose bolt forks to nearby targets, hornets and worms as living weapons, homing rounds that curve toward what you aim near, and hand railguns, alongside the flame family. Living weapons use biomass as plain ammo, with no feeding or upkeep. All of these are among the first 12 weapons to build (weapon-ideas.md section 8).
 
 **Armor and boosters**
