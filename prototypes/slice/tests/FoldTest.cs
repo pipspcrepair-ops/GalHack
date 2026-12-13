@@ -235,7 +235,7 @@ public partial class FoldTest : Node
         foreach (int x in Settle()) yield return x;
         Levels atB = Measure($"at {Catalogue.Name(b)}");
         Level(atA, atB, "A to B");
-        var crateRecord = Worlds.Ledger.Table.All.FirstOrDefault(r => r.ZoneId.StartsWith(ZoneLedger.StarZoneOf(a) + "/") && r.Type == "container");
+        var crateRecord = Worlds.Ledger.Table.All.FirstOrDefault(r => r.Type == "container" && Worlds.Ledger.ZoneOf(r.Id)?.Anchor.System == Worlds.Profile.System(a).Root.Key);
         Check(crateRecord != null && crateRecord.Items == 10, $"what was left at A waits in the ledger, in A's zone, with its place ({crateRecord?.Id ?? "no record"} in {crateRecord?.ZoneId})");
 
         // Back to A from B: from another side than the first time, into the same frame.
@@ -648,20 +648,20 @@ public partial class FoldTest : Node
     // ---- What was left -----------------------------------------------------------------------
 
     /// <summary>Everything held at home but the sleeper and the ship (and what rides it): id, zone, items, blocks.</summary>
-    Dictionary<string, (string Zone, int Items, int Blocks)> Left()
+    Dictionary<string, (WorldKey Zone, int Items, int Blocks)> Left()
     {
         // A bag of our own by the bunker's way out.
         _game.Surface.Loot.Spill(Bill.Of(("stone", 5)), _game.Start + new Vector3(3f, 1f, 3f), Claim.Sleepers, _game.Local);
         return Home();
     }
 
-    Dictionary<string, (string Zone, int Items, int Blocks)> Home() => Worlds.Holders()
-        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && h.Zone.StartsWith(ZoneLedger.StarZoneOf(Worlds.HomeStar) + "/") && !h.Zone.StartsWith("cabin/") && h.Id != IdOfShip())
+    Dictionary<string, (WorldKey Zone, int Items, int Blocks)> Home() => Worlds.Holders()
+        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && h.Zone.Kind == WorldKind.Anchored && h.Zone.Anchor.System == Worlds.HomeSystem.Root.Key && h.Id != IdOfShip())
         .ToDictionary(h => h.Id, h => (h.Zone, h.Items.Total, h.Blocks));
 
     string IdOfShip() => Worlds.Holders().FirstOrDefault(h => h.Type == "structure" && h.Name == _ship.Name && h.Blocks == _ship.Structure.Count).Id;
 
-    bool SameAsLeft(Dictionary<string, (string Zone, int Items, int Blocks)> left, out string changed)
+    bool SameAsLeft(Dictionary<string, (WorldKey Zone, int Items, int Blocks)> left, out string changed)
     {
         var now = Home();
         var diff = left.Where(kv => !now.TryGetValue(kv.Key, out var n) || n != kv.Value).Select(kv => $"{kv.Key} {kv.Value} now {(now.TryGetValue(kv.Key, out var n) ? n.ToString() : "gone")}")
@@ -748,7 +748,7 @@ public partial class FoldTest : Node
         for (int i = 0; i < x.Bodies.Count; i++)
         {
             Orbiter p = x.Bodies[i], q = y.Bodies[i];
-            if (p.Kind != q.Kind || p.Orbit != q.Orbit || p.Radius != q.Radius || p.Seed != q.Seed || p.Spec?.Archetype != q.Spec?.Archetype || p.Spec?.WidthKm != q.Spec?.WidthKm) return false;
+            if (p.Kind != q.Kind || p.Orbit != q.Orbit || p.Radius != q.Radius || p.Anchor != q.Anchor || p.Spec?.Archetype != q.Spec?.Archetype || p.Spec?.WidthKm != q.Spec?.WidthKm) return false;
         }
         return true;
     }

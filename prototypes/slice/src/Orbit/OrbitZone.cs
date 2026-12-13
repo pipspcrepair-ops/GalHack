@@ -109,7 +109,7 @@ public partial class OrbitZone : SurfaceZone
     IEnumerator<int> _building;
 
     /// <summary>The seed a world's orbit is made from, its wrecks among it: its system's and its body's, one rule for every orbit (A-5.3).</summary>
-    public static ulong OrbitSeed(PlanetSurface.Skies.StarSystem system, PlanetSurface.Skies.Orbiter body) => Hash.Of(system.StarKey, body.Seed);
+    public static ulong OrbitSeed(PlanetSurface.Skies.StarSystem system, PlanetSurface.Skies.Orbiter body) => Hash.Of(system.StarKey, body.Anchor.Key);
 
     /// <summary>Starts making the orbit round a world of a system (its share's), on worker threads. It enters the scene when that's done.</summary>
     public OrbitZone(PlanetWorld below, GameData data, OrbitRules rules, float ceiling, Func<float, float, float> cloudCoverage = null)

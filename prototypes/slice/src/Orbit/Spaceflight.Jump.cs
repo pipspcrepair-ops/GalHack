@@ -192,7 +192,7 @@ public partial class Spaceflight
             return;
         }
         _jumpTotals = Worlds.TotalsKept();
-        if (!Worlds.Ledger.Begin(Worlds.Holders(), Worlds.IdOf(j.Carrier), Worlds.NameOf(a.Zone)))
+        if (!Worlds.Ledger.Begin(Worlds.Holders(), Worlds.IdOf(j.Carrier), Worlds.WorldKeyOf(a.Zone)))
         {
             Refused();
             Stop(j, "REFUSED");

@@ -253,11 +253,9 @@ public sealed record WorldChoice(ulong Seed, Archetype? Archetype, int Variant, 
     /// </summary>
     public static WorldKey KeyOf(StartAt at, StartPlace start, ulong seed)
     {
-        StarSystem s = start.System;
-        int Index(StarSystem system, Orbiter b) => system.Bodies.ToList().IndexOf(b);
-        if (at == StartAt.Moon) return WorldKey.At(seed, start.Star, Index(s, MoonOf(start) ?? throw new InvalidOperationException($"NoMoon: star {start.Star}'s start system has no moon in the start world's orbit world")), Layer.Surface);
-        if (at == StartAt.Orbit) return WorldKey.At(seed, start.Star, Index(s, start.Body), Layer.Orbit);
-        if (at != StartAt.Star) return WorldKey.At(seed, start.Star, Index(s, start.Body), Layer.Surface);
+        if (at == StartAt.Moon) return WorldKey.At(seed, (MoonOf(start) ?? throw new InvalidOperationException($"NoMoon: star {start.Star}'s start system has no moon in the start world's orbit world")).Anchor, Layer.Surface);
+        if (at == StartAt.Orbit) return WorldKey.At(seed, start.Body.Anchor, Layer.Orbit);
+        if (at != StartAt.Star) return WorldKey.At(seed, start.Body.Anchor, Layer.Surface);
         GalHack.Stars.Galaxy galaxy = start.Galaxy;
         List<int> near = galaxy.Neighbours(start.Star, GalHack.Stars.Galaxy.JumpT1);
         if (near.Count == 0) throw new InvalidOperationException($"star {start.Star} has no neighbour in the fold drive's first reach");
@@ -267,7 +265,7 @@ public sealed record WorldChoice(ulong Seed, Archetype? Archetype, int Variant, 
         Orbiter world = there.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).MinBy(o => o.Orbit)
             ?? there.Bodies.Where(o => o.Kind == OrbiterKind.Moon && Light(o)).MinBy(o => o.Orbit)
             ?? throw new InvalidOperationException($"{galaxy.Name(star)} has no world a ship can come down on");
-        return WorldKey.At(seed, star, Index(there, world), Layer.Surface);
+        return WorldKey.At(seed, world.Anchor, Layer.Surface);
     }
 
     /// <summary>A fresh seed: one of about 9 quintillion, different for every new game (stays positive as a long, so saves can hold it).</summary>

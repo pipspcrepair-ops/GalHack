@@ -61,7 +61,7 @@ public static class Derelicts
         {
             if (poi.Zone is not ("near" or "orbit")) continue; // moons, belts and deep space are other zones
             site++;
-            var rng = new Rng(poi.Seed); // planned from the system's seed, which keys the world until the WorldKey anchor (T3.1a slice 2)
+            var rng = new Rng(poi.Seed); // planned from its orbit's seed, which its body's anchor keys (OrbitZone.OrbitSeed)
             // The bearing is its longitude; its latitude from its seed, within the band.
             double latitude = (rng.Float() * 2 - 1) * rules.Wrecks.MaxLatitude;
             double x = poi.Bearing / 360.0 * globe.Width, z = (90 - latitude) / 180 * globe.Height;

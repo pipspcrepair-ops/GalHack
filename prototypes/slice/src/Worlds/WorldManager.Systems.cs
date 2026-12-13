@@ -73,7 +73,7 @@ public partial class WorldManager
     public SystemInPlay SystemOf(SurfaceZone z) => _systems.Find(s => s.Zones.Contains(z));
 
     /// <summary>The system in play a body is of, or null.</summary>
-    public SystemInPlay SystemOf(Orbiter body) => _systems.Find(s => IndexOf(s.System, body) >= 0);
+    public SystemInPlay SystemOf(Orbiter body) => body == null ? null : _systems.Find(s => s.System.Root.Key == body.Anchor.System);
 
     /// <summary>The system in play round a star of the catalogue, or null.</summary>
     public SystemInPlay SystemAt(int star) => _systems.Find(s => s.Star == star);
@@ -98,7 +98,7 @@ public partial class WorldManager
     /// <summary>A system let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
     internal void FreeSystem(SystemInPlay a)
     {
-        foreach (Making m in _making.Values.Where(m => IndexOf(a.System, m.Root) >= 0).ToList())
+        foreach (Making m in _making.Values.Where(m => m.Root.Anchor.System == a.System.Root.Key).ToList())
             if (m.Ready) _making.Remove(m.Root); // made: its world goes with the rest below
             else Unmake(m); // still being made: it goes, made so far
         foreach (SurfaceZone z in a.Zones.ToList())

@@ -144,40 +144,16 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     // ---- Names and keys -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A world's key (ARCHITECTURE.md 4): the game's seed, the star whose system holds it, its body there and its layer. A world with
-    /// no body of its own is its system's first world (the start world, in the start system).
+    /// A world's key (ARCHITECTURE.md 4): the game's seed, its body's anchor in its system's tree and its layer. A world with no
+    /// body of its own is its system's first world (the start world, in the start system). The one key the ledger keeps a world's
+    /// records under, too.
     /// </summary>
     public Slice.Game.WorldKey WorldKeyOf(SurfaceZone z)
     {
-        SystemInPlay of = SystemOf(z) ?? Home;
-        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? of.Share.Body;
-        return Slice.Game.WorldKey.At(Game.World.Seed, of.Star, IndexOf(of.System, body), z is OrbitZone ? Slice.Game.Layer.Orbit : Slice.Game.Layer.Surface);
+        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? (SystemOf(z) ?? Home).Share.Body;
+        return Slice.Game.WorldKey.At(Game.World.Seed, body.Anchor, z is OrbitZone ? Layer.Orbit : Layer.Surface);
     }
 
-    /// <summary>A body's short name in the records: its star and its place in the system's list.</summary>
-    string KeyOf(Orbiter body)
-    {
-        SystemInPlay of = SystemOf(body);
-        return of == null ? "b-1" : $"s{of.Star}b{IndexOf(of.System, body)}";
-    }
-
-    static int IndexOf(StarSystem model, Orbiter body)
-    {
-        for (int i = 0; i < (model?.Bodies.Count ?? 0); i++)
-            if (model.Bodies[i] == body) return i;
-        return -1;
-    }
-
-    /// <summary>
-    /// Each zone's name in the records: its star's zone, then its orbit or surface by its body's key. One rule for every system,
-    /// the start's too.
-    /// </summary>
-    public string NameOf(SurfaceZone z)
-    {
-        SystemInPlay of = SystemOf(z) ?? Home;
-        return AbroadPrefix(of.Star) + (z is OrbitZone o ? ZoneLedger.Orbit + "/" + KeyOf(o.Home.Body) : ZoneLedger.Surface + "/" + KeyOf(z.Body ?? of.Share.Body));
-    }
-
-    /// <summary>A wreck's record id carries its orbit's body key (every orbit's sites are numbered alike).</summary>
-    string WreckPrefix(Vessel v) => v.Zone is OrbitZone o ? KeyOf(o.Home.Body) + "-" : "";
+    /// <summary>A wreck's record id carries its orbit's anchor (every orbit's sites are numbered alike).</summary>
+    static string WreckPrefix(Vessel v) => v.Zone is OrbitZone o ? $"{o.Home.Body.Anchor.Key:x16}-" : "";
 }

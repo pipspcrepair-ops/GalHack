@@ -19,7 +19,7 @@ public sealed record Geography(float BandPhase, float BandCount, IReadOnlyList<M
     public static Geography Of(Orbiter b)
     {
         if (b.Kind is not (OrbiterKind.GasGiant or OrbiterKind.Star)) return null;
-        var rng = new Rng(Hash.Of(b.Seed, 0x4F56));
+        var rng = new Rng(Hash.Of(b.Anchor.Key, 0x4F56));
         float phase = rng.Float() * 6f, count = b.Kind == OrbiterKind.GasGiant ? 15f + rng.Float() * 10f : 0f;
         var marks = new List<Mark>();
         // A giant's great storm is the first mark and the biggest; a star has only its spots.
