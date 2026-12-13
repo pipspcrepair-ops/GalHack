@@ -348,7 +348,7 @@ Converted the same way as the ladders. A device with no `SizeInBlocks` is 1x1x1.
 | teleporter | `TeleporterBA` (MS) | 1x1x1 | 400 | 111 | 1,500 | 12,000 kW raw at the moment of sending; `TeleporterBAT1` 1,200 kW and 320 kg is the cheap form; capital `TeleporterCV` 6,000 kW, 2,500 kg. Idle draw none | 15 | 152 items: machinery 13%, electronics 11%, advanced 76% |
 | spotlight | `SpotlightBlocks` (X) | 1x1x1 | 85 | - | 5 | both grids; level 1 | 1 | 8 items: plates 25%, electronics 62%, glass 12% |
 | ladder | `LadderBlocks` (X) | 1x1x1 | 30 | 100 | 0 | raw 30 kg per 2 m block, so 15 kg per 1 m piece (estimate) | 1 | 4 items: plates 100% |
-| grav-lift | `ElevatorMS` (MS) | 2x2x1 | 40 | - | 0.5 | estimate: Empyrion `ElevatorMS` is 1x1x1 (80 kg raw, 1 kW, level 5); a 2x2x1 piece is half the volume of that 2 m block, so 40 kg and 0.5 kW | 5 | 7 items: plates 29%, electronics 71% |
+| grav-lift | `ElevatorMS` (MS) | 2x2x2 | 80 | - | 1 | Empyrion `ElevatorMS` is one 2 m block, 8 m³, 80 kg, 1 kW, the same volume as the 2x2x2 grav lift block (designer, 14 Dec, replacing the 2x2x1 estimate) |
 | light | `LightMS01` (X) | 1x1x1 | 0.4 | - | 1 | one recipe for all lamps | 1 | 8 items: plates 25%, electronics 62%, glass 12% |
 
 Notes. The harvester module has no Empyrion counterpart; the nearest is the saw attachment (`SawAttachment`, 5x2x1, 220 kg raw, 150 hp, 70 kW, level 3). The auto miner (`AutoMiningDeviceT1`, 3x6x3 on terrain, 1,835 kg raw, 200 hp, 80 kW, 100 items per hour, storage 1,750; T2 and T3 double each) is not on the plan's lists. Empyrion's `RepairBay`, water and O2 generators are not carried, as the plan says.
