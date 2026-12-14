@@ -827,6 +827,36 @@ def a_recycler():
     return half + [group(half, rotate=180)]
 
 
+def a_quarters():
+    # A body lying on a bed, under a roof: at rest, under cover.
+    return [poly([(-92, -26), (0, -76), (92, -26), (92, -8), (0, -58), (-92, -8)]),
+            rect(-70, 2, 140, 30), rect(-84, 40, 168, 20), rect(-84, 60, 20, 22), rect(64, 60, 20, 22)]
+
+
+def a_washroom():
+    # A body under a bar that water falls from.
+    ops = [rect(-84, -76, 168, 24), rect(-44, 12, 88, 70)]
+    for x in (-54, -6, 42):
+        ops.append(rect(x, -40, 12, 42))
+    return ops
+
+
+def a_lab():
+    # Something alive, half inside a vessel: it swaps colour where it goes in.
+    return [rect(-92, -62, 122, 124), circ(30, 0, 64), path("M30 -64 A64 64 0 0 0 30 64 Z", cut=True)]
+
+
+def a_cells():
+    # A body held behind upright bars on a floor; the bars swap colour where they cross it.
+    ops = [rect(-84, 62, 168, 18)]
+    for x in (-66, -22, 22, 66):
+        ops.append(rect(x - 7, -78, 14, 140))
+    ops.append(rect(-46, -30, 92, 84))
+    for x in (-22, 22):
+        ops.append(rect(x - 7, -30, 14, 84, cut=True))
+    return ops
+
+
 def a_explosives():
     # An uneven burst: nine points, none of them matching.
     return [_star([120, 58, 96, 62, 118, 54, 104, 60, 92, 56, 122, 62, 98, 54, 112, 60, 100, 58], rot=-90),
@@ -1044,6 +1074,7 @@ SIGNS = [
     ("do_not_open",      "Do not open",            "Order",   2, s_do_not_open),
     ("armoury",          "Armoury",                "Order",   0, s_armoury),
     ("ammo_store",       "Ammunition store",       "Order",   1, a_ammo_store),
+    ("cells",            "Cells",                  "Order",   0, a_cells),
     ("radiation",        "Radiation",              "Energy",  1, s_radiation),
     ("high_radiation",   "High radiation",         "Energy",  3, s_high_radiation),
     ("high_voltage",     "High voltage",           "Energy",  2, s_high_voltage),
@@ -1063,6 +1094,8 @@ SIGNS = [
     ("water",            "Water",                  "Life",    0, a_water),
     ("life_support",     "Life support",           "Life",    0, a_life_support),
     ("clone",            "Clone chamber",          "Life",    0, a_clone),
+    ("quarters",         "Quarters",               "Life",    0, a_quarters),
+    ("washroom",         "Washroom",               "Life",    0, a_washroom),
     ("storage",          "General storage",        "Systems", 0, s_storage),
     ("terminal",         "Computer terminal",      "Systems", 0, s_terminal),
     ("command",          "Command / bridge",       "Systems", 0, s_command),
@@ -1071,6 +1104,7 @@ SIGNS = [
     ("comms",            "Comms",                  "Systems", 0, a_comms),
     ("recycler",         "Recycler",               "Systems", 0, a_recycler),
     ("trade_post",       "Trade post",             "Systems", 0, a_trade_post),
+    ("lab",              "Laboratory",             "Systems", 0, a_lab),
     ("arrow",            "Direction",              "Route",   0, s_arrow),
     ("ladder",           "Ladder",                 "Route",   0, s_ladder),
     ("stairs",           "Stairs",                 "Route",   0, a_stairs),
