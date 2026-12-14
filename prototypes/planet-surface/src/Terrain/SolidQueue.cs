@@ -10,7 +10,7 @@ namespace PlanetSurface.Terrain;
 /// the clock). Every streamed solid (the ground's columns, the far chunks' trees and rocks, the roads' ruins, wrecks and bridges) is
 /// asked for on a tick, from the world's interest points' simulation positions, and built on a worker from what stood on that tick.
 /// It goes live a fixed number of ticks after it was asked for (<see cref="Lead"/>, or its kind's), in the order asked, at most
-/// <see cref="PerTick"/> in a tick: so the tick a solid turns up on is the seed's, never the frame rate's, a thread's or the machine's.
+/// <see cref="PerTick"/> in a tick in play (<see cref="Loading"/>): so the tick a solid turns up on is the seed's, never the frame rate's, a thread's or the machine's.
 /// </summary>
 public sealed class SolidQueue
 {
@@ -115,11 +115,19 @@ public sealed class SolidQueue
         Latency.Clear();
     }
 
-    /// <summary>Asks for a solid on this tick: it goes live on the first tick its lead on with room, in the order asked.</summary>
+    /// <summary>
+    /// The world is loading: nothing of it is drawn or played yet (a new game's start, its sleeper not yet able to move), so no frame
+    /// has a budget to keep and nothing is reaching for a solid. What is asked for goes live on the next tick, whole, its build waited
+    /// for, however many are due then: the leads and the cap a tick are for frames in play. Still on the world's ticks, so the tick each
+    /// goes live on is still the seed's.
+    /// </summary>
+    public bool Loading;
+
+    /// <summary>Asks for a solid on this tick: it goes live on the first tick its lead on with room, in the order asked (loading: the next tick).</summary>
     public void Request(Item item)
     {
-        long due = Tick + item.Lead;
-        while (_onTick.GetValueOrDefault(due) >= PerTick) due++;
+        long due = Tick + (Loading ? 1 : item.Lead);
+        while (!Loading && _onTick.GetValueOrDefault(due) >= PerTick) due++;
         _onTick[due] = _onTick.GetValueOrDefault(due) + 1;
         item.Due = due;
         WorstLate = Math.Max(WorstLate, (int)(due - Tick - item.Lead));
@@ -150,14 +158,16 @@ public sealed class SolidQueue
             }
             _late.Clear();
         }
-        for (int applied = 0; applied < PerTick && _queue.TryPeek(out Item item, out _) && item.Due <= Tick;)
+        for (int applied = 0; (Loading || applied < PerTick) && _queue.TryPeek(out Item item, out _) && item.Due <= Tick;)
         {
             if (item.Dropped)
             {
                 _queue.Dequeue();
                 continue;
             }
-            if (Put(item)) _queue.Dequeue();
+            if (Loading) while (!Put(item)) { } // part by part, till all of it is live
+            else if (!Put(item)) { applied++; continue; }
+            _queue.Dequeue();
             applied++;
         }
     }

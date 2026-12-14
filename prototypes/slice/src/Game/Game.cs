@@ -314,6 +314,7 @@ public partial class Game : Node3D
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Game = this, Spec = Place.Body.Spec, Context = Place.Context(World.Force), SetDown = SetDownBunker };
         Zone.Context.Times.Add("start: its search", _findingFor.Elapsed.TotalMilliseconds);
         Worlds.AddStart(Zone);
+        Zone.Streamer.Arrivals.Loading = true; // till its sleeper can move: nothing of it is drawn or played (Waking)
         StartTimeOfDay = Zone.Data.Rules.Planet.StartTimeOfDay;
         Draw(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
