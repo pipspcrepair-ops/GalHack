@@ -333,26 +333,17 @@ public static partial class PoiSiting
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
-    /// <summary>A body's air as the layers name it (open, thin, foul or none); null for an exotic air, which no type rules out.</summary>
-    public static string AirOf(PlanetSpec spec) => spec.Air.Kind switch
-    {
-        Planets.Gen.AirKind.Thin => "thin",
-        Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
-        Planets.Gen.AirKind.Exotic => null,
-        Planets.Gen.AirKind.None => "none",
-        _ => "open",
-    };
-
     /// <summary>The layer type a world's kind links to (its <c>arch</c>: the generator's kind and variant, a barren body's by what it is made of).</summary>
     public static WorldLayer LinkedType(PoiLibrary lib, PlanetSpec spec, string variant) =>
         lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}");
 
-    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its record has.</summary>
+    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and its air by the breathing rule.</summary>
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
-        string air = AirOf(spec);
-        if (air != null) given.Set(LayerKind.Air, air);
+        // Its air by the one breathing rule (open, thin, foul or none: sealed-places-spec 1, the rule decides, not the kind's word).
+        string air = PlanetSurface.World.BreathingRule.Shared.AirWord(spec);
+        given.Set(LayerKind.Air, air);
         // Its type is the one its kind links to, unless its body's air rules that out (a heated moon with none): then rolled.
         if (LinkedType(lib, spec, variant) is { } type && type.Allowing("air", air)) given.Set(LayerKind.Type, type.Id);
         // What a new game or a test forces (the theme, the fall, mid-collapse or not).

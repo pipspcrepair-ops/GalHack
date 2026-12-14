@@ -24,7 +24,8 @@ namespace Slice.Tests;
 /// share of places that don't belong (Director, 9 Dec). Different rolls give different mixes. Every world's type is the one its kind
 /// links to, or, where its body's air rules that one out, one whose air its body has: an airless moon is never a rainforest. And
 /// on a world whose old air bars open building (none or foul: DESIGN, ruins fit their world's air), nothing open-air stands: no
-/// city street or lot, street house, market, farm or shanty, whichever placer set it down (the plan, the city, the roadside ruins). Each world's places are printed, a line
+/// city street or lot, street house, market, farm or shanty, whichever placer set it down (the plan, the city, the roadside ruins). Every world's air0 is what the one breathing rule says of its air at sea level, on the worlds built and on sought cases
+/// (<see cref="AirWords"/>). Each world's places are printed, a line
 /// a world ("places |"), for the places-per-kind table. Fresh worlds every run.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlacesRollTest.tscn
@@ -75,8 +76,8 @@ public partial class PlacesRollTest : Node
             asked.Add(("plain", PlanetSpec.Roll(w.Seed, w.Type.Archetype, w.Type.Variant), new BuildContext()));
 
         var mixes = new List<(string Roll, string Mix)>();
-        int places = 0, judged = 0, wrong = 0, breaksOver = 0, airless = 0, typeWrong = 0, sealedWorlds = 0, sealedPlaces = 0, openOnSealed = 0;
-        string firstWrong = null, firstOver = null, firstType = null, firstOpen = null;
+        int places = 0, judged = 0, wrong = 0, breaksOver = 0, airless = 0, typeWrong = 0, sealedWorlds = 0, sealedPlaces = 0, openOnSealed = 0, airWrong = 0;
+        string firstWrong = null, firstOver = null, firstType = null, firstOpen = null, firstAir = null;
         // A world whose old air bars open building is wanted too: past the run's own worlds, other systems' airless and foul-aired
         // bodies are rolled until one comes up (each judged as the rest, and counted with them).
         var sealedWanted = new Wanted("world whose old air bars open building", tries: 12);
@@ -87,7 +88,7 @@ public partial class PlacesRollTest : Node
             foreach (WorldChoice other in WorldChoice.Tested.Rerolls().Skip(3).Take(30))
             {
                 StartPlace sys = other.Place();
-                foreach (Orbiter b in sys.System.Bodies.Where(b => b != sys.Body && b.Spec != null && b.Kind is OrbiterKind.Planet or OrbiterKind.Moon && PoiSiting.AirOf(b.Spec) is "none" or "foul"))
+                foreach (Orbiter b in sys.System.Bodies.Where(b => b != sys.Body && b.Spec != null && b.Kind is OrbiterKind.Planet or OrbiterKind.Moon && Ruled(b.Spec) is "none" or "foul"))
                 {
                     if (sealedWorlds > 0 || !sealedWanted.Again) yield break;
                     var more = ($"other {b.Kind.ToString().ToLowerInvariant()}", b.Spec, new BuildContext { Share = sys.Share(b) });
@@ -103,13 +104,18 @@ public partial class PlacesRollTest : Node
             PlanetWorld w = build.Result;
             WorldRoll roll = w.Layers;
             // Its type: the one its kind links to where that one's air fits its body, else one whose air does.
-            string air = PoiSiting.AirOf(spec);
+            string air = Ruled(spec);
             WorldLayer linked = PoiSiting.LinkedType(lib, spec, w.Map.Def.VariantName);
             if (air == "none") airless++;
+            if (!AirMatches(spec, roll))
+            {
+                airWrong++;
+                firstAir ??= $"{body} {KindOf(spec)} (seed {spec.Seed}, {spec.Air.Kind} air {spec.Air.Thickness:F2} thick): air0 {roll.Fact("air0")}, the rule says {air}";
+            }
             if (!(linked != null && linked.Allowing("air", air) ? roll.Type == linked : roll.Type != null && roll.Type.Allowing("air", air)))
             {
                 typeWrong++;
-                firstType ??= $"{body} {KindOf(spec)} {w.Map.Def.VariantName} (seed {spec.Seed}, air {air ?? "exotic"}): type {roll.Type?.Id ?? "none"}, its kind's {linked?.Id ?? "none"}";
+                firstType ??= $"{body} {KindOf(spec)} {w.Map.Def.VariantName} (seed {spec.Seed}, air {air}): type {roll.Type?.Id ?? "none"}, its kind's {linked?.Id ?? "none"}";
             }
             var named = roll.Named.ToHashSet();
             foreach (string n in roll.Named) named.UnionWith(lib.Family(n).Instead);
@@ -189,6 +195,8 @@ public partial class PlacesRollTest : Node
         Check(sealedWorlds > 0 && openOnSealed == 0, sealedWorlds == 0 ? $"SET-UP MISS, no world whose old air bars open building among the {asked.Count} the run built"
             : $"nothing open-air stands where the old air bars it: {sealedWorlds} such worlds, {sealedPlaces} places and roadside ruins, {openOnSealed} open-air or city streets{(firstOpen != null ? ", first " + firstOpen : "")}");
         Check(typeWrong == 0, $"every world's type is the one its kind links to, or one whose air its body has where its air rules that out ({typeWrong} of {asked.Count} not, {airless} airless{(firstType != null ? ", first " + firstType : "")})");
+        Check(airWrong == 0, $"every world's air0 is what the breathing rule says at its sea level: freely breathable open, short of breath thin, no breath foul or none ({airWrong} of {asked.Count} not{(firstAir != null ? ", first " + firstAir : "")})");
+        foreach (int step in AirWords(lib)) yield return step;
         int rolls = mixes.Select(m => m.Roll).Distinct().Count(), mixed = mixes.Select(m => m.Mix).Distinct().Count();
         Check(rolls >= 2 && mixed >= 2, $"different rolls give different mixes: {rolls} rolls, {mixed} mixes of places on {mixes.Count} worlds");
     }
