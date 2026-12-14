@@ -330,7 +330,7 @@ public static partial class PoiSiting
     const float WorldCell = 160f;
     const float Apron = 4f;
     const float MaxCutFill = 16f;
-    const double SearchRadius = 140;
+    const double SearchRadius = RegionPlan.Settle;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
     /// <summary>The layer type a world's kind links to (its <c>arch</c>: the generator's kind and variant, a barren body's by what it is made of).</summary>

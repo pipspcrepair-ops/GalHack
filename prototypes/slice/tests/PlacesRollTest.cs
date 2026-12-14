@@ -35,8 +35,8 @@ public partial class PlacesRollTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    /// <summary>The roles a plan gives a place drawn from a family its roll names (hub, need, industry, plant, depot, farm, fill, cover).</summary>
-    static readonly HashSet<string> NamedRoles = new() { "hub", "fill", "cover", "industry", "plant", "farm", "need", "depot" };
+    /// <summary>The roles a plan gives a place drawn from a family its roll names (hub, need, industry, plant, depot, farm, fill, wild).</summary>
+    static readonly HashSet<string> NamedRoles = new() { "hub", "fill", "wild", "industry", "plant", "farm", "need", "depot" };
 
     public override void _Ready()
     {

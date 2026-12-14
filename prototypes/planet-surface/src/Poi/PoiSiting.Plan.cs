@@ -151,11 +151,17 @@ public static partial class PoiSiting
             }
             if (made[i] == null) continue;
             PoiSite site = Seat(made[i], carvings[i], j.State, j.Family, bare, map, x, z, landing, sites);
+            // Missing its spot, it is tried again where the plan would have it: a satellite round its seat at the same distance, so it stays
+            // in its ring and its zone (L38, L40), anything else close round its spot.
             int retries = j.Place.Primary ? 64 : j.Place.Role is "hub" or "port" or "need" or "industry" or "plant" ? 12 : 4;
+            PlannedPlace seat = j.Place.Serves >= 0 ? plan.Places[j.Place.Serves] : null;
+            double ox = seat?.X ?? x, oz = seat?.Z ?? z, dx = Mathx.WrapDelta(x - ox, map.WidthMeters), dz = Mathx.WrapDelta(z - oz, map.HeightMeters);
+            double round = Math.Sqrt(dx * dx + dz * dz), from = Math.Atan2(dz, dx);
             for (int k = 0; site == null && k < retries; k++)
             {
-                double a = k * 2.399963, r = 300 + (j.Place.Primary ? 90 : 60) * k;
-                site = Seat(made[i], carvings[i], j.State, j.Family, bare, map, Mathx.WrapX(x + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(z + Math.Sin(a) * r, map.HeightMeters), landing, sites);
+                double step = (k / 2 + 1) * (k % 2 == 0 ? 1 : -1);
+                (double a, double r) = seat != null ? (from + step * Math.Min(0.5, 120 / Math.Max(round, 1)), round) : (k * 2.399963, (j.Place.Primary ? 90 : 60) * (k + 1.0));
+                site = Seat(made[i], carvings[i], j.State, j.Family, bare, map, Mathx.WrapX(ox + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(oz + Math.Sin(a) * r, map.HeightMeters), landing, sites);
             }
             if (site == null) { LastUnseated++; continue; }
             site.Primary = j.Place.Primary;
