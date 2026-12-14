@@ -551,7 +551,7 @@ public sealed class Playthrough
     }
 
     /// <summary>Whether a straight walk from a point to another goes over no drop (2.3 m in 3 m, what the walker climbs) and ends on gentle ground.</summary>
-    bool Walkable(Vector3 from, Vector3 to)
+    public bool Walkable(Vector3 from, Vector3 to)
     {
         SurfaceZone zone = Game.Zone;
         Vector3 flat = new(to.X - from.X, 0f, to.Z - from.Z);
@@ -1024,6 +1024,9 @@ public sealed class Playthrough
         throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
             + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug or in a ruin)");
     }
+
+    /// <summary>Where a walk from a point starts: down in the bunker, at the top of its way out (the walk climbs out first, <see cref="Driver.WalkTo"/>).</summary>
+    public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Inside(p, Game.Zone) ? b.Outside : p;
 
     /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, and not dug into.</summary>
     bool Clear(Vector3 g, float span) =>
