@@ -37,6 +37,17 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 
 ## Briefing agents
 
+**How anything gets made** (owner, 14 Dec: "Would it help to establish flow when making things? Like, we first ask what is it … what was/is it's purpose … and then what's the size and scale"; "We should take lessons from what we learned, too. I had agents do this for a reason."; "Like, if we ignore our lessons, than what is the point of it? just going to make more trash"). Every POI, dungeon, NPC base, ship, hovercraft or base, hand-made or generated, goes through these steps in order. A brief shows its answer to steps 1 to 6 before anyone builds; a generator follows the same order.
+1. **What is it?** A POI, dungeon, NPC base, ship, hovercraft or base. This picks the rule set: craft-design-rules.md for core structures; poi-kinds-spec.md and place-patterns.md for places; sealed-places-spec.md where the air is bad.
+2. **What was or is it for?** Its role: a mining, cargo, fighter or utility ship, a frigate, a carrier, a player's flying base; a dark-site lab, a precursor temple, an office tower. The role sets the spec sheet's lines (craft-design-rules.md 9) or the room programme.
+3. **What did our studies teach about it?** Read the lesson for this kind in full, at its section, not a summary: floorplan-refs 01 to 18 (12-layout-digest.md has "Rules for the generator" per building type), ship-forms, 09-empyrion-ship-plans.md, reference-photos. Cite the section in the brief. A summary that drops a lesson's rules is how the lesson gets lost.
+4. **Who made it, and where does it stand?** Faction or people, tech level, era, and the world (gravity, air, danger), from world-layers.md and decisions.md. This changes the form: no skyscrapers on high-gravity worlds, sealed forms where the air is bad, squat-landers building without stairs.
+5. **How big?** The scale rule (poi-kinds-spec.md "One scale rule"), tiers, and the lesson's own size ranges.
+6. **What must it contain?** The spec sheet walked against the component directory, or the room programme from the lesson, filled in line by line.
+7. **Greyed form, to the owner;** then **detail and livery, to the owner.**
+**The proof measures the build against the lesson's numbers** (room sizes and counts, floor character, circulation, entrances), not against a summary of them.
+
+
 - **Brief the point as a requirement**: find what the feature is for and make that a hard requirement with a proving check. "Where it can" lets agents skip the point (9 Nov 2026).
 - **Agent effort**: low effort or a cheaper model for mechanical jobs, high for core systems and creative work. Owner: "the agent should be thinking deeper" (6 and 7 Nov 2026).
 - **Two agents at once**: at most two agents run at a time, so the week's quota lasts and the owner can test and report through the week (owner, 7 Dec 2026: "I'd actually cap it to two agents rather than four. The quota is a cap"; replaces 8 Nov's "no caps"). Never let two agents edit the same files.
