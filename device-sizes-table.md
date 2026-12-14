@@ -4,6 +4,56 @@
 
 Fills the **(check)** marks in one-metre-grid.md's device table ("Starting points per device") and gives every tiered device its full ladder by T7.34's rule.
 
+## Component directory
+
+Every component in DESIGN.md 12's catalogue, one row each, with its ids in the device data. This is the list every core structure spec sheet (craft-design-rules.md 9) walks, so nothing is left out by memory. `python tools/components.py` checks it against the data on proto/blocks and test-build: an id that is gone, or a data component missing here, fails. Change DESIGN.md 12's catalogue and this table the same day.
+
+| Catalogue row | Component | Data ids | Not built, or left to do |
+| --- | --- | --- | --- |
+| Control | Core | `core` | — |
+| Control | Command chair | `command-chair` | — |
+| Control | Seats and benches | `seat` `bench` | — |
+| Control | Remote-control console | — | not built |
+| Power | Generators T1–T4 | `generator-t1` `generator-t2` `generator-t3` `generator-t4` | — |
+| Power | Capacitors T1–T4 | `capacitor-t1` `capacitor-t2` `capacitor-t3` `capacitor-t4` | — |
+| Power | Solar panels T1–T3 | `solar-t1` `solar-t2` `solar-t3` | — |
+| Life support | Life Support T1–T3 | `life-support-t1` `life-support-t2` `life-support-t3` | — |
+| Life support | Healing booth | — | F8 |
+| Life support | Cryopod (buildable) | — | F8; the bunker's pod is deco only (cryo-pod) |
+| Food | Replicators T1–T3 | `survival-replicator` `replicator-galley` `replicator-advanced` | — |
+| Food | Fridge, refrigeration | `fridge` `refrigeration` | — |
+| Propulsion | Thrusters T1–T5 | `thruster-t1` `thruster-t2` `thruster-t3` `thruster-t4` `thruster-t5` | — |
+| Propulsion | RCS gyros T1–T3 | `gyro-t1` `gyro-t2` `gyro-t3` | — |
+| Propulsion | Hover plates T1–T3 | `hover-t1` `hover-t2` `hover-t3` | — |
+| Propulsion | Landing gear (the docking pad) | `gear-standard` `gear-heavy` `gear-long` | F70 for the docking HUD and sound |
+| Travel | Warp drive T1–T2 | `warp-drive-t1` `warp-drive-t2` | — |
+| Travel | Fold drive T1–T2 | `fold-drive-t1` `fold-drive-t2` | — |
+| Production | Portable constructor, Fabricator T1–T3 | `portable-fabricator` `fabricator-t1` `fabricator-t2` `fabricator-t3` | — |
+| Production | Deconstructor | `decon` | — |
+| Production | Factory | `factory` | — |
+| Storage | Cargo containers T1–T4 | `container-t1` `container-t2` `container-t3` `container-t4` | — |
+| Defense | Shield generators T1–T3 | `shield-t1` `shield-t2` `shield-t3` | F32 for the bubbles |
+| Defense | Shield extenders | — | not built |
+| Defense | Turrets | `turret-minigun` `turret-flak` `turret-pd` `turret-rocket` `turret-plasma` `turret-artillery` | F58 for aiming |
+| Defense | Fixed weapons | `gun-gatling` `gun-cannon` `gun-rocket` `gun-laser` | F58 for aiming |
+| Defense | Spotlights | `spotlight` | — |
+| Sensors | Scanner blocks T1–T3 | `scanner-t1` `scanner-t2` `scanner-t3` | — |
+| Sensors | Weather Forecast block | `weather-forecast` | — |
+| Force fields | Force field emitter | `forcefield-emitter` `forcefield-emitter-iron` `forcefield-emitter-hardened` `forcefield-emitter-combat` | — |
+| Utility | Teleporter | `teleporter` | — |
+| Utility | Grav lifts | `grav-lift` | — |
+| Utility | Comms array T1–T3 | `comms-t1` `comms-t2` `comms-t3` | — |
+| Utility | Auto-miner | — | F33 |
+| Utility | Switches | — | not built |
+| Utility | Displays | — | not built as a device |
+| Utility | Doors | `door-plain-1x2x1` `door-plain-2x2x1` `door-plain-3x3x1` `door-plain-4x4x1` `door-plain-5x5x1` | — |
+| Utility | Shutters | — | not built |
+| Utility | Ladders | `ladder` | — |
+| Utility | Lights | `light` | — |
+| Harvesting | Drill T1 | `drill-t1` | — |
+| Harvesting | Mining lasers T2–T3 (also salvage) | `gun-salvage` `turret-salvage` | tiers not in data yet |
+| Harvesting | Harvesters T1–T3 | `harvester-t1` `harvester-t2` `harvester-t3` | — |
+
 ## The rules this follows
 
 - **Sizes are the owner's, device by device** (12 Dec), replacing 11 Dec's doubling: most ladders grow one block each way a tier, from a first size the owner set. Thrusters keep a square end face, holding a round, ribbed nozzle that fills whole blocks, so a hull seals against the body's full faces (owner, 12 Dec, "It's important that the nozzle is whole blocks since it's important for sealing hulls"; approved as drawn; T1 1 of 2, T2 1 of 3, T3 2 of 5, T4 2 of 7, T5 3 of 9, Planning's figures), and lengthen (1×1×2 to 5×5×9).

@@ -153,10 +153,10 @@ def prompt_mode():
             e[1].update(t for t in keep if re.search(t, text, re.I))
             e[2] += 1
     ranked = sorted(secs.items(), key=lambda kv: (-len(kv[1][1]), kv[0][0] not in FIRST[:2], -kv[1][2]))
-    words = ", ".join(k.replace(chr(92), "").lstrip("b") for k in keep)
+    words = ", ".join(k[2:] for k in keep)
     print(f"[docfind] The docs already cover: {words}. Read the sections below before saying what is or isn't documented, or proposing anything.")
     for (d, sec), (n, ts, c) in ranked[:10]:
-        print(f"  {d}:{n}  {sec[-90:]}  ({c} lines; {', '.join(sorted(t.replace(chr(92), '').lstrip('b') for t in ts))})")
+        print(f"  {d}:{n}  {sec[-90:]}  ({c} lines; {', '.join(sorted(t[2:] for t in ts))})")
     named = []
     for d in docs():
         for n, line in enumerate(lines_of(d), 1):
@@ -164,7 +164,7 @@ def prompt_mode():
                 named.append(f"{d}:{n}  {line.strip('#*- ').split('**')[0][:80]}")
     if named:
         print("  Headings and rulings naming it: " + " | ".join(named[:12]) + (f" | ... {len(named) - 12} more" if len(named) > 12 else ""))
-    print(f"  Full list: python G:/GalHack-wt/docs-staging/tools/docfind.py {' '.join(k.replace(chr(92), '').lstrip('b') for k in keep)}")
+    print(f"  Full list: python G:/GalHack-wt/docs-staging/tools/docfind.py {' '.join(k[2:] for k in keep)}")
 
 if __name__ == "__main__":
     a = sys.argv[1:]

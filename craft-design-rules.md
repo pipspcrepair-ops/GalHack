@@ -144,7 +144,14 @@ Approved by the owner on 14 Dec: "1. Yes please. Keep in mind that not every shi
 
 **Not every craft needs everything.** Each craft carries only what its role needs. A small scout has no teleporter or grav lift, and "not needed for this role" is the usual entry on a small craft's sheet.
 
-The systems sheet has one line per catalogue row: Control, Power, Life support, Food, Propulsion, Travel, Production, Storage, Defense, Sensors, Force fields, Utility, Harvesting. Each line gives what the role needs, what the craft carries and whether that's enough; a blank line fails.
+**The core structure spec sheet** (owner, 14 Dec: "We should have a ship spec sheet", "core structure spec sheet, rather"). Every ship, hovercraft and base design has one, and it is the systems sheet. It has one line for every component in device-sizes-table.md's component directory, in catalogue order (Control, Power, Life support, Food, Propulsion, Travel, Production, Storage, Defense, Sensors, Force fields, Utility, Harvesting), so no component is left out by memory. A component added to the directory adds a line to every sheet.
+
+| Catalogue row | Component | Role needs | Carries (id, count, tier) | Enough? |
+| --- | --- | --- | --- | --- |
+| Control | Command chair | 1, at the forward view | command-chair ×1 | yes |
+| Utility | Grav lifts | not needed for this role | — | yes |
+
+"Not needed for this role" is an entry; a blank line, or a needed line short of what the role needs, fails the craft. The sheet also gives the figures section 6 checks: power drawn against generated and stored, thrust against mass per axis on the heaviest world the role reaches, Life Support cover against sealed volume, and storage against the role's needs.
 
 By role, on top of section 6:
 - **Command chair:** every craft that moves has one, at the forward view. On a base, the core's panel is reachable.

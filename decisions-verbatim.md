@@ -412,3 +412,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the segmented robe shots (14 Dec, in the designer's session): "Ship, fix robe next"
 - Asked whether coreless megastructures fall under the gravity height cap or are exempt (14 Dec): "Exempt"
 - Asked whether coreless buildings on 0.2 g worlds may stand taller than the 1 g maximum of 30 storeys (14 Dec): "Yes, taller"
+- On agents missing components in craft talk (14 Dec): "Yes, build it. We should have a ship spec sheet" / "core structure spec sheet, rather" / "This would be part of core structure design principles we already discussed"

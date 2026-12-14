@@ -4,6 +4,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 
 ## Asking the owner
 
+- **Components come from the directory, never memory** (owner, 14 Dec, after components were forgotten in craft talk). Any answer, brief or design about what a core structure carries walks device-sizes-table.md's component directory row by row and uses craft-design-rules.md 9's spec sheet. Run `python tools/components.py` before saying a component is or isn't built.
 - **Run docfind before any claim about the docs** (owner, 14 Dec: "If it's so fucking difficult for you to keep track of things, then MAKE a fucking mechanism to assist you"). `python tools/docfind.py <words>` lists every doc section and owner ruling on a topic; a hook runs it on every owner message in GalHack sessions. Nothing is called "not documented", "new" or "missing" until docfind and the sections it names have been read. `docs-map.md` lists every doc's headings; rerun `python tools/docfind.py --map` after restructuring a doc.
 
 - **Read decisions first**: before briefing, calling something new, or asking, search all of the docs for the topic and quote what is settled. Owner: "We talk about these things extensibly and THEN YOU FUCKING FORGET" (7 Nov 2026), repeated 15 Nov.
