@@ -258,7 +258,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             // Its recoil: a push at the muzzle, back along the barrel (F58); and the view of whoever is aboard shakes by its kick.
             Zone.Physics.AddImpulseAt(from.Body, (-dir * d.Recoil).ToNumerics(), muzzle.ToNumerics(), ForceKind.Other);
-            if (Game.Survivor?.Seated == from || Game.Survivor?.Aboard == from) Game.Hands?.Shake(Hands.KickShake(d.Recoil, from.Body.Mass));
+            if (Game.Local?.Body is { } local && (local.Seated == from || local.Aboard == from)) Game.Hands?.Shake(Hands.KickShake(d.Recoil, from.Body.Mass));
         }
         Flashes.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), 1.6f);
         Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * _rng.Float());

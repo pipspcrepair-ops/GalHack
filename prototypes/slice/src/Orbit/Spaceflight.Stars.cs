@@ -23,7 +23,7 @@ public partial class Spaceflight
     /// <summary>The direction to look, in the world, to see a body of the system where the sky draws it; null where it draws it not.</summary>
     public Vector3? LookToward(Orbiter body)
     {
-        var drawn = Game.Zone is OrbitZone o && o.Space != null ? o.Space.Drawn : Game.Surface?.Sky?.Drawn;
+        var drawn = Game.Drawn is OrbitZone o && o.Space != null ? o.Space.Drawn : Game.Drawn?.Sky?.Drawn; // the drawn world's sky
         foreach (var (b, direction, _) in drawn ?? System.Linq.Enumerable.Empty<(Orbiter, Vector3, float)>())
             if (b == body) return direction;
         return null;
