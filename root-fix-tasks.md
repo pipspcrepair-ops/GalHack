@@ -1582,6 +1582,16 @@ This comes after Tiers 1 to 6 (owner, 26 Nov): nothing in the core needs it, and
 - **Cause, to find first:** the Legged rig's pose (root offset, body stretch or the gait's placement) moving the drawn body away from the sim's position. The fix keeps the drawn body on the sim's, whatever the pose.
 - **Proof:** on several world types, every Legged creature within 14 m is drawn within a metre of its sim position, and every blow comes from something drawn there; red first on today's build.
 
+**T7.50 Plants sway visibly in the world's wind** (S, medium effort, Planning's estimate; owner, 14 Dec: "we need to add wind sway to vegetation. We have wind calculated by vegetation doesn't take advantage of it")
+
+- **Today (checked in code on test-build e34fd6fd, Planning):** sway is there but far too weak to see.
+  - `flora.gdshader` (trees and shrubs, lines 69-75) bends each vertex by (height / 12 m)², so a 4 m tree's top gets 0.11 of the push. At 10 m/s the top moves a few centimetres.
+  - `flora_cover.gdshader` (grass, flowers, low scrub, lines 36-39) pushes by `high²` at 0.016 × speed: millimetres.
+  - Both read `weather_wind`, set by `WeatherRig` (WeatherRig.cs:237) from the weather's `c.Wind`. The job first checks that this is the same wind that pushes players, crates and vessels (DESIGN.md "Who the wind moves"), with one source of truth; if two winds exist, they become one.
+- **The rule:** every plant bends with the wind it stands in, scaled to its own height, not to a fixed 12 m. Grass and reeds lean and ripple in waves that travel downwind with the gusts. Shrubs bob. Trees bend from the trunk with the canopy tossing more than the trunk. In calm air there is a faint breath of movement, and in storms there is a strong lean. Stiff kinds (cacti, crystals, rocks, dead trunks) stay still or nearly so. Fallen and scorched flora stays still. Alien flora sways by its kind (fronds and tendrils more, shells and crystals not).
+- **Rules kept:** no z-fighting or passing through shapes (sway stays inside each plant's bounds plus its lean, never through the ground or a wall). The frame budget is 16.7 ms on the 4-core stand-in at the lowest preset (vertex-only, no new passes). No weather telegraphs.
+- **Proof:** a reproduce shot first, from where the owner saw it, on several fresh worlds. Then short captures at calm, breezy and storm wind on three world types, with plants of every size moving visibly and in step with the wind's direction and gusts. Frame time before and after on the walk route. A check that the plants' wind and the physics wind are the same value.
+
 ## Test upkeep, off the loop's path
 
 (owner, 2 Dec: "You have the director wasting time on non-essential bug fixes"). A gate line or a test fault is placed here with a known-failure row and is not worked, unless it blocks the journey (then it goes with the task it blocks) or the owner pulls it forward. A gate line from a game bug goes to that bug's own task, not here.
