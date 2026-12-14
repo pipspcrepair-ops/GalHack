@@ -266,18 +266,16 @@ public partial class BuildTest
         MachineScreens.Mounted m = _game.MachineScreens.Screens.TryGetValue((_base, cell), out var mm) ? mm : null;
         Vector3 room = (_base.Node.GlobalBasis * front.Normal().ToGodot()).Normalized();
         Check(m != null && m.Screen.GlobalBasis.Z.Normalized().Dot(room) > 0.99f, $"walled in behind and along its flanks, the constructor shows its display to the room ({(m == null ? "no screen" : $"facing {m.Screen.GlobalBasis.Z.Normalized()}, the room {room}")})");
-        if (m != null)
-        {
-            string steel = Item("steel");
-            _base.Storage.TryAdd(Bill.Of(("iron-ore", 60), ("carbon-ore", 60), ("stone", 10)));
-            int had = _base.Storage.Count(steel);
-            foreach (int x in StandAt(m.Screen.GlobalPosition + room * 1.3f)) yield return x;
-            foreach (int x in _drive.LookAt(m.Screen.GlobalPosition, 10)) yield return x;
-            foreach (int x in _drive.Wait(30)) yield return x; // seen, its panel draws
-            foreach (int x in _play.ScreenClick(m, $"order:screen:{steel}:1", "screen:down")) yield return x;
-            bool taken = c.Orders.Any(j => j.Item.Id == steel) || _base.Storage.Count(steel) > had;
-            Check(taken, $"looking at its display, an order picked there is taken ({c.Orders.Count} orders, {c.Status}; the cursor on {(_game.MachineScreens.Pointer.Target == m.Screen ? "its glass" : _game.MachineScreens.Pointer.Target?.Name ?? "nothing")})");
-        }
+        if (m == null) yield break; // (failed above: no display to order from)
+        string steel = Item("steel");
+        _base.Storage.TryAdd(Bill.Of(("iron-ore", 60), ("carbon-ore", 60), ("stone", 10)));
+        int had = _base.Storage.Count(steel);
+        foreach (int x in StandAt(m.Screen.GlobalPosition + room * 1.3f)) yield return x;
+        foreach (int x in _drive.LookAt(m.Screen.GlobalPosition, 10)) yield return x;
+        foreach (int x in _drive.Wait(30)) yield return x; // seen, its panel draws
+        foreach (int x in _play.ScreenClick(m, $"order:screen:{steel}:1", "screen:down")) yield return x;
+        bool taken = c.Orders.Any(j => j.Item.Id == steel) || _base.Storage.Count(steel) > had;
+        Check(taken, $"looking at its display, an order picked there is taken ({c.Orders.Count} orders, {c.Status}; the cursor on {(_game.MachineScreens.Pointer.Target == m.Screen ? "its glass" : _game.MachineScreens.Pointer.Target?.Name ?? "nothing")})");
 
         // A block against its front puts the screen down; taken away, it is back.
         Int3 shut = own.First(o => !own.Contains(o + front.Vec()) && !s.Has(o + front.Vec())) + front.Vec();

@@ -82,6 +82,8 @@ public partial class TileTableTest : Node
 
         // Every shape is a tile: page by page with the page key, each tile is on the table to click.
         var reached = new HashSet<string>();
+        var turns = new List<string>();
+        var stuck = new List<string>();
         for (int k = 0; k < pages.Count; k++)
         {
             foreach (int x in _drive.Wait(1)) yield return x;
@@ -90,13 +92,12 @@ public partial class TileTableTest : Node
             int before = Tiles.Page;
             foreach (int x in _drive.Tap(Key.N)) yield return x;
             foreach (int x in _drive.Wait(1)) yield return x;
-            if (k == 0)
-            {
-                string first = pages[Tiles.Page].Tiles[0].Id;
-                Check(Tiles.Page == (before + 1) % pages.Count && _game.Menu.RectOf($"tile:{first}") != null && _game.Menu.RectOf($"tile:{pages[before].Tiles[0].Id}") == null,
-                    $"the page key turns to the next family ({pages[before].Name} to {pages[Tiles.Page].Name}), its tiles on the table");
-            }
+            string first = pages[Tiles.Page].Tiles[0].Id, turn = $"{pages[before].Name} to {pages[Tiles.Page].Name}";
+            turns.Add(turn);
+            if (Tiles.Page != (before + 1) % pages.Count || _game.Menu.RectOf($"tile:{first}") == null || _game.Menu.RectOf($"tile:{pages[before].Tiles[0].Id}") != null) stuck.Add(turn);
         }
+        Check(pages.Count > 1 && turns.Count == pages.Count && stuck.Count == 0,
+            $"the page key turns to the next family every time, its tiles on the table ({turns.Count} turns: {string.Join(", ", turns)}){(stuck.Count > 0 ? "; not: " + string.Join(", ", stuck) : "")}");
         var listed = families.SelectMany(f => f.Shapes).Select(s => s.Id).ToList();
         Check(listed.Count > 0 && listed.All(reached.Contains),
             $"every listed shape is a tile on the table ({reached.Count} of {listed.Count}){(listed.Any(id => !reached.Contains(id)) ? "; not: " + string.Join(", ", listed.Where(id => !reached.Contains(id))) : "")}");

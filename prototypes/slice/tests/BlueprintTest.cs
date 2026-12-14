@@ -53,6 +53,12 @@ public partial class BlueprintTest : Node
     /// <summary>Generator fuel each craft flies on, in its storage: energy cells.</summary>
     const int FuelCells = 40;
 
+    /// <summary>The crafts whose guns' kick was judged against their brakes and gyros (a set with no gunned craft fails).</summary>
+    int _kicked;
+
+    /// <summary>The starter's name and ore cost, set as its standards are read (a set without starter.gbp fails).</summary>
+    (string Name, double Ore)? _starter;
+
     public override void _Ready()
     {
         Designer.OnFrames = m => GD.Print("    frame blocks " + m);
@@ -98,6 +104,9 @@ public partial class BlueprintTest : Node
             if (!d.Fixture) plans.Add((d.File, s, Blueprint.Load(text, data.Catalogue, out _)));
         }
         foreach (var (file, plan, again) in plans) Standards(data, file, plan, again);
+        Check(_kicked > 0, $"the set has a craft with guns, its kick judged against its brakes and gyros ({_kicked} crafts)");
+        Check(_starter is { } st && st.Ore <= StarterOre,
+            $"{_starter?.Name ?? "starter.gbp (not in the set)"}: the cheapest flyer costs {_starter?.Ore ?? double.NaN:0} ore (its affordability bar {StarterOre})");
         if (OS.GetCmdlineUserArgs().Contains("--pure")) yield break; // the files and standards alone, quickly
 
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
@@ -189,21 +198,8 @@ public partial class BlueprintTest : Node
         float side = MathF.Min(h.Accel(Direction.Left), h.Accel(Direction.Right));
         Check(h.Accel(Direction.Forward) >= 5f && h.Accel(Direction.Back) >= 5f && (hover || side >= 2f) && h.TurnRate >= data.Handling.Turning.Floor,
             $"{name}: pushes {h.Accel(Direction.Forward):F1}, brakes {h.Accel(Direction.Back):F1}, slides {side:F1} m/s², turns {h.TurnRate:F0}°/s");
-        // Its guns' kick held: the sustained push within half of what its thrusters (or the assist's floor) brake against it, and on a
-        // flyer the turn within half of what its gyros hold (a hover craft's plates keep it level: it never turns).
-        var (kick, twist) = BlueprintSet.Kick(s, data.Mounts);
-        if (kick != N.Vector3.Zero || twist != N.Vector3.Zero)
-        {
-            Direction against = MathF.Abs(kick.Z) >= MathF.Max(MathF.Abs(kick.X), MathF.Abs(kick.Y)) ? (kick.Z > 0f ? Direction.Forward : Direction.Back)
-                : MathF.Abs(kick.X) >= MathF.Abs(kick.Y) ? (kick.X > 0f ? Direction.Left : Direction.Right) : (kick.Y > 0f ? Direction.Down : Direction.Up);
-            float pushed = kick.Length() / (h.Mass * 1000f), braked = MathF.Max(h.Accel(against), data.Handling.Assist.MinBrake);
-            N.Vector3 inertia = StructureBridge.Mass(s).Inertia;
-            float turned = hover ? 0f : new N.Vector3(twist.X / inertia.X, twist.Y / inertia.Y, twist.Z / inertia.Z).Length();
-            float gyros = Mathf.DegToRad(h.TurnRate) / data.Handling.Turning.SpinUpTime;
-            Check(pushed <= 0.5f * braked && turned <= 0.5f * gyros,
-                $"{name}: its guns' kick is held: {pushed:F3} m/s² of push against {braked:F1} braked, {turned:F3} rad/s² of turn against {gyros:F2} its gyros hold");
-        }
-        if (file.EndsWith("starter.gbp")) Check(ore <= StarterOre, $"{name}: the cheapest flyer costs {ore:0} ore (its affordability bar {StarterOre})");
+        Kick(data, s, h, hover, name);
+        if (file.EndsWith("starter.gbp")) _starter = (name, ore); // (checked once the set is read: Scenario)
 
         // Every exhaust, plate and pad face clear (a pad's foot reaches down to attach); the lift balanced round the centre of mass.
         var blocked = new List<string>();
@@ -228,6 +224,26 @@ public partial class BlueprintTest : Node
     }
 
     // ---- In the world ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Its guns' kick held: the sustained push within half of what its thrusters (or the assist's floor) brake against it, and on a
+    /// flyer the turn within half of what its gyros hold (a hover craft's plates keep it level: it never turns). A craft with no guns
+    /// has no kick; the set's gunned crafts are counted (<see cref="_kicked"/>, checked in Scenario).
+    /// </summary>
+    void Kick(GameData data, Structure s, HandlingStats h, bool hover, string name)
+    {
+        var (kick, twist) = BlueprintSet.Kick(s, data.Mounts);
+        if (kick == N.Vector3.Zero && twist == N.Vector3.Zero) return;
+        _kicked++;
+        Direction against = MathF.Abs(kick.Z) >= MathF.Max(MathF.Abs(kick.X), MathF.Abs(kick.Y)) ? (kick.Z > 0f ? Direction.Forward : Direction.Back)
+            : MathF.Abs(kick.X) >= MathF.Abs(kick.Y) ? (kick.X > 0f ? Direction.Left : Direction.Right) : (kick.Y > 0f ? Direction.Down : Direction.Up);
+        float pushed = kick.Length() / (h.Mass * 1000f), braked = MathF.Max(h.Accel(against), data.Handling.Assist.MinBrake);
+        N.Vector3 inertia = StructureBridge.Mass(s).Inertia;
+        float turned = hover ? 0f : new N.Vector3(twist.X / inertia.X, twist.Y / inertia.Y, twist.Z / inertia.Z).Length();
+        float gyros = Mathf.DegToRad(h.TurnRate) / data.Handling.Turning.SpinUpTime;
+        Check(pushed <= 0.5f * braked && turned <= 0.5f * gyros,
+            $"{name}: its guns' kick is held: {pushed:F3} m/s² of push against {braked:F1} braked, {turned:F3} rad/s² of turn against {gyros:F2} its gyros hold");
+    }
 
     IEnumerable<int> InWorld(Structure plan, bool starter)
     {
