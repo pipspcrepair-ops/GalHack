@@ -52,13 +52,13 @@ public static partial class PoiSiting
     /// <summary>The last world's planned places that never stood: no layout (skipped with a warning), or no ground found to seat them (tests read it).</summary>
     public static int LastSkipped, LastUnseated, LastPlanned;
 
-    /// <summary>The last world's place timings, ms: its region plan, setting it down, the seating part of that, and the typed places' part of the seating (tests print them).</summary>
-    public static double LastPlanMs, LastSetDownMs, LastSeatMs, LastSeatTypedMs;
+    /// <summary>The last world's place timings, ms: its region plan, setting it down, and the seating part of that (tests print them).</summary>
+    public static double LastPlanMs, LastSetDownMs, LastSeatMs;
 
     static Dir Toward(double dx, double dz) => Math.Abs(dx) >= Math.Abs(dz) ? (dx > 0 ? Dir.East : Dir.West) : (dz > 0 ? Dir.South : Dir.North);
 
-    /// <summary>The sites a plan asks for, built side by side and seated in order. Empty if the plan found no land.</summary>
-    static List<PoiSite> SetDown(PoiLibrary lib, RegionPlan plan, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, List<PoiSite> sites)
+    /// <summary>The sites a plan asks for, built side by side and seated in order, its parts timed in <paramref name="times"/>. Empty if the plan found no land.</summary>
+    static List<PoiSite> SetDown(PoiLibrary lib, RegionPlan plan, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, List<PoiSite> sites, Planets.Gen.BuildTimes times)
     {
         var rng = new Rng(Hash.Of(map.Spec.Seed, 0x5E7D0));
         var jobs = new List<(PlannedPlace Place, FamilyDef Family, PoiState State, int Variant, ulong Spawn, OccupancyRoll Occ)>();
@@ -130,7 +130,7 @@ public static partial class PoiSiting
         LastSkipped = made.Where((m, i) => m == null && jobs[i].Family.Types.Count == 0).Count();
         LastUnseated = 0;
         var seatClock = System.Diagnostics.Stopwatch.StartNew();
-        LastSeatTypedMs = 0;
+        double seatTypedMs = 0;
         int mark = sites.Count, stood = 0, broke = 0;
         for (int i = 0; i < jobs.Count; i++)
         {
@@ -141,7 +141,7 @@ public static partial class PoiSiting
             {
                 long typedFrom = System.Diagnostics.Stopwatch.GetTimestamp();
                 TypedPlace typed = SeatTypeNear(lib, j.Family, j.Variant, j.State, j.Spawn, profile, bare, map, x, z, landing, sites);
-                LastSeatTypedMs += System.Diagnostics.Stopwatch.GetElapsedTime(typedFrom).TotalMilliseconds;
+                seatTypedMs += System.Diagnostics.Stopwatch.GetElapsedTime(typedFrom).TotalMilliseconds;
                 if (typed == null) { LastUnseated++; continue; }
                 foreach (PoiSite part in typed.Parts) { part.Planned = j.Place; part.Plan = plan; sites.Add(part); }
                 typed.Anchor.Primary = j.Place.Primary;
@@ -169,6 +169,9 @@ public static partial class PoiSiting
             if (j.Place.Breaks) broke++; else stood++;
         }
         LastSeatMs = seatClock.Elapsed.TotalMilliseconds;
+        times.Add("places: layouts", LastLayoutMs);
+        times.Add("places: seats typed", seatTypedMs);
+        times.Add("places: seats whole", LastSeatMs - seatTypedMs);
         return sites.Skip(mark).ToList();
     }
 }

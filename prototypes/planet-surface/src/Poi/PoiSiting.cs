@@ -421,11 +421,8 @@ public static partial class PoiSiting
         if (plan != null)
         {
             var setDown = System.Diagnostics.Stopwatch.StartNew();
-            SetDown(lib, plan, roll, map, bare, landing, profile, sites);
+            SetDown(lib, plan, roll, map, bare, landing, profile, sites, build.Times);
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
-            build.Times.Add("places: layouts", LastLayoutMs);
-            build.Times.Add("places: seats typed", LastSeatTypedMs);
-            build.Times.Add("places: seats whole", LastSeatMs - LastSeatTypedMs);
             build.Times.Add("places: set down rest", LastSetDownMs - LastLayoutMs - LastSeatMs);
         }
         for (int n = 0; n < set.Places.Length; n++)
