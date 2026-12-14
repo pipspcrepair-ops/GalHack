@@ -38,9 +38,10 @@ public static class DeviceDetail
             case "factory": Fabricator(k, t, DeviceSymbol.Grid); break;
             case "thruster": Thruster(k, t); break;
             case "chair": Chair(k, t); break;
-            case "forecast": break; // its mast and dish are its own parts
+            case "forecast": break; // its mast and instruments are its own parts
             case "field-emitter": break; // its L and glowing strips are its own parts
             case "spotlight": break; // its housing, rim and lens are its own parts
+            case "grav-lift": break; // an open frame: its struts and LEDs are its own parts, nothing on its open sides
             default: Fallback(k); break;
         }
         return k.Parts;

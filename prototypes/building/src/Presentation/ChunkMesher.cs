@@ -974,7 +974,8 @@ public static class ChunkMesher
         uint colour = finish?.Color ?? t.GlowColor;
         if (damage >= 3 || off) // wrecked, or switched off (a spotlight, a turret): dark
             return new FaceLook(Rgb(0x3a3a3a), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, false, 0, 0, false, t.DamageLook, false));
-        int flags = Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, BlockMaterials.StatusMetal, 0, false, t.DamageLook, false);
+        int flags = Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, BlockMaterials.StatusMetal, 0, false, t.DamageLook, false)
+            | (finish?.Dark == true ? 1 << BlockMaterials.DarkShift : 0);
         if (finish == null || finish.Anim == LightAnim.Steady || finish.Symbol != DeviceSymbol.None)
             return new FaceLook(Rgb(colour), Paint.DefaultAccent, flags);
         // Each device keeps its own time, so neighbouring devices don't blink in step.

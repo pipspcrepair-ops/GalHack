@@ -249,7 +249,7 @@ public static class Blueprint
 
     /// <summary>
     /// Rejects bad data: syntax errors, a missing or second core, overlapping blocks, unknown
-    /// ids, and blocks that claim to belong to the structure but are not attached to its core.
+    /// ids, and blocks the one placement check refuses (<see cref="Building.Refusals"/>), each with its rule.
     /// An old grid's data is first made to fit the 1 m grid, in place: see <see cref="OldGrids"/>.
     /// </summary>
     public static List<string> Validate(BlueprintData data, Catalogue catalogue)
@@ -303,20 +303,20 @@ public static class Blueprint
 
         if (cores == 0) errors.Add("no core: every structure needs exactly one core block");
         if (cores > 1) errors.Add($"{cores} cores: a structure has exactly one");
-        if (cores == 1 && scratch.Core is Int3 core)
+        if (cores == 1)
         {
-            HashSet<Int3> attached = Connectivity.Reachable(scratch, core);
-            var detached = lineOf.Keys.Where(p => !attached.Contains(p)).OrderBy(p => lineOf[p]).ToList();
+            // The one placement check (Building.Refusals), each refused block with its rule.
+            var refused = Building.Refusals(scratch).OrderBy(r => lineOf[r.At]).ToList();
             // An old grid's block may have hung on one that gave way to a bigger block (OldCellsMakeRoom): it goes with it.
             if (old)
             {
-                var gone = detached.ToHashSet();
+                var gone = refused.Where(r => r.Rule is PlaceError.NotAttached or PlaceError.NoSharedFace or PlaceError.NoPathToCore).Select(r => r.At).ToHashSet();
                 data.Blocks.RemoveAll(b => gone.Contains(b.Pos));
-                detached.Clear();
+                refused.RemoveAll(r => gone.Contains(r.At));
             }
-            foreach (Int3 p in detached.Take(8))
-                errors.Add($"line {lineOf[p]}: block at {p} is not attached to the core");
-            if (detached.Count > 8) errors.Add($"... and {detached.Count - 8} more detached blocks");
+            foreach (var (p, rule) in refused.Take(8))
+                errors.Add($"line {lineOf[p]}: {scratch.TypeOf(scratch.Get(p)).Id} at {p} is refused: {rule}");
+            if (refused.Count > 8) errors.Add($"... and {refused.Count - 8} more refused blocks");
         }
         return errors;
     }

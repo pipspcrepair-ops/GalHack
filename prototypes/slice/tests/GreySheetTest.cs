@@ -101,6 +101,77 @@ public partial class GreySheetTest : Node
         foreach (int x in Sheets("greyed-living", Living())) yield return x;
         foreach (int x in Cabin()) yield return x;
         foreach (int x in Desks()) yield return x;
+        foreach (int x in Lifts()) yield return x;
+    }
+
+    /// <summary>
+    /// The grav lift (owner, 14 Dec: "a wireframe, 2x2x2 in size", "LED lights along its struts to show its active"), both its styles
+    /// for the owner to pick between: A, open (four struts and four top rails; a stacked block's struts stand on the rails below) and
+    /// B, the full twelve-edge frame. Each as one block and a stack of three on a deck, someone walking into each stack, greyed; the same
+    /// in colour with power (the LEDs lit) and without (out); close up, greyed, where each stack's first and second frames meet; and
+    /// lit, from inside the open shaft at eye height looking up.
+    /// </summary>
+    IEnumerable<int> Lifts()
+    {
+        _view.Size = new Vector2I(W, H);
+        _cam.Projection = Camera3D.ProjectionType.Perspective;
+        _lamp.Visible = false;
+        var s = new Structure(_cat) { Name = "Lifts", Mode = CoreMode.Base };
+        BlockType lift = _cat.Type("grav-lift");
+        for (int x = -1; x <= 14; x++)
+            for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, _iron));
+        // Each style, one block and a stack of three: A (open: four struts and four top rails) and B (the full twelve-edge frame).
+        foreach (var (x0, style) in new[] { (0, 0), (8, 1) })
+        {
+            s.Set(Footprint.AnchorFor(lift, Orientations.Identity, new Int3(x0, 1, 0)), Building.Make(s, lift, style: style));
+            for (int k = 0; k < 3; k++) s.Set(Footprint.AnchorFor(lift, Orientations.Identity, new Int3(x0 + 3, 1 + 2 * k, 0)), Building.Make(s, lift, style: style));
+        }
+        s.Set(new Int3(6, 1, 1), Building.Make(s, _cat.CoreType)); // their power, on the plinth between them
+        Building.Legal(s);
+        var labels = new List<(string, Vector3, bool)>
+        {
+            ("open", new Vector3(0.5f, 0.5f, -2.2f), false), ("open x3", new Vector3(3.5f, 0.5f, -2.2f), false),
+            ("full frame", new Vector3(8.5f, 0.5f, -2.2f), false), ("full frame x3", new Vector3(11.5f, 0.5f, -2.2f), false),
+        };
+        Vector3 at = new(6.5f, 2.6f, 0.5f);
+        foreach (var (name, greyed, powered) in new[] { ("greyed-lift", true, true), ("greyed-lift-lit", false, true), ("greyed-lift-dark", false, false) })
+        {
+            Show(s, greyed);
+            foreach (MeshInstance3D m in _stage.GetChildren().SelectMany(n => n.GetChildren()).OfType<MeshInstance3D>())
+                m.SetInstanceShaderParameter("powered", powered ? 1f : 0f);
+            // Someone stepping into each stack from the deck, through its front, facing in.
+            Person(new Vector3(3.5f, 0.5f, -0.35f), turned: true);
+            Person(new Vector3(11.5f, 0.5f, -0.35f), turned: true);
+            _cam.Fov = 40f;
+            _cam.LookAtFromPosition(at + new Vector3(-0.35f, 0.3f, -1f).Normalized() * 19f, at, Vector3.Up);
+            for (int f = 0; f < 2; f++) yield return 0;
+            Captions(labels);
+            for (int f = 0; f < 5; f++) yield return 0;
+            Save(_view.GetTexture().GetImage(), name + ".png");
+        }
+        // Where each stack's first frame meets the second, 2 m over the deck (its top at 0.5): its -x -z corner, from outside.
+        foreach (var (name, x) in new[] { ("greyed-lift-join", 2.5f), ("greyed-lift-join-full", 10.5f) })
+        {
+            Show(s);
+            Vector3 join = new(x, 2.5f, -0.5f);
+            _cam.Fov = 30f;
+            _cam.LookAtFromPosition(join + new Vector3(-1f, 0.25f, -1f).Normalized() * 0.7f, join, Vector3.Up);
+            for (int f = 0; f < 2; f++) yield return 0;
+            Captions(new List<(string, Vector3, bool)>());
+            for (int f = 0; f < 5; f++) yield return 0;
+            Save(_view.GetTexture().GetImage(), name + ".png");
+        }
+        // Lit, from inside the open stack's bottom block at eye height (1.62 m over the deck), looking up the shaft.
+        Show(s, false);
+        foreach (MeshInstance3D m in _stage.GetChildren().SelectMany(n => n.GetChildren()).OfType<MeshInstance3D>())
+            m.SetInstanceShaderParameter("powered", 1f);
+        Vector3 eye = new(3.5f, 0.5f + 1.62f, 0.5f); // the bottom block's middle
+        _cam.Fov = 75f;
+        _cam.LookAtFromPosition(eye, eye + new Vector3(0.35f, 1f, 0.2f), Vector3.Forward);
+        for (int f = 0; f < 2; f++) yield return 0;
+        Captions(new List<(string, Vector3, bool)>());
+        for (int f = 0; f < 5; f++) yield return 0;
+        Save(_view.GetTexture().GetImage(), "greyed-lift-up.png");
     }
 
     /// <summary>
@@ -689,11 +760,12 @@ void fragment() {
         return box;
     }
 
-    /// <summary>The sleeper's body (1.8 m), greyed, standing with its feet on <paramref name="feet"/>, facing -z; its bounds.</summary>
-    Aabb Person(Vector3 feet)
+    /// <summary>The sleeper's body (1.8 m), greyed, standing with its feet on <paramref name="feet"/>, facing -z (+z turned); its bounds.</summary>
+    Aabb Person(Vector3 feet, bool turned = false)
     {
         Node3D body = CharacterModel.Build();
         _stage.AddChild(body);
+        if (turned) body.RotateY(Mathf.Pi);
         var meshes = new List<MeshInstance3D>();
         void Walk(Node n)
         {
