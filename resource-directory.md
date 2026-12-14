@@ -70,7 +70,7 @@ words: dungeon, dungeons, poi, pois, dark site, lab, laboratory, temple, shrine,
 
 ### Alien places: grown, machine, Precursor and native
 words: alien, aliens, vharn, kessari, precursor, hive, nest, nests, mound, mounds, reef, grown, carapace, lattice, temple, shrine, cathedral, library
-- rules: poi-kinds-spec.md > Alien and Precursor; decisions.md > Truly alien structures get their own study; world-layers.md > 4.5 The surface: what you meet; ship-forms.md > Body plans by faction
+- rules: poi-kinds-spec.md > 2. The redo of existing kinds, in order; decisions.md > Truly alien structures get their own study; world-layers.md > 4.5 The surface: what you meet; ship-forms.md > Body plans by faction
 - lessons: floorplan-refs/20-alien-structures-lessons.md > What every alien kind shares; floorplan-refs/20-alien-structures-lessons.md > Builders' bodies and societies; floorplan-refs/20-alien-structures-lessons.md > World physics; floorplan-refs/20-alien-structures-lessons.md > Grown faction places (Vharn carapace); floorplan-refs/20-alien-structures-lessons.md > Machine-built places (Kessari lattice); floorplan-refs/20-alien-structures-lessons.md > Ancient Precursor places; floorplan-refs/20-alien-structures-lessons.md > Native creature-built places; floorplan-refs/20-alien-structures-lessons.md > Generator checks; floorplan-refs/20-alien-structures-stats.csv; place-patterns.md > 1.3 High-tech categories (Empyrion, planet places)
 - references: alien-peoples.md; lessons-check.md
 
