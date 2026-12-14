@@ -27,8 +27,8 @@ public static partial class BlueprintSet
         d.Door("door-2x2x1", P(-1, 1, 9), Dir.PosZ);
         d.Stairs(P(-1, 0, 10), Dir.NegZ, hull);
         d.Stairs(P(0, 0, 10), Dir.NegZ, hull);
-        // The hall's roof is the pad: hazard round its rim.
-        d.Face(P(-6, 5, -4), P(5, 5, 9), Dir.PosY, hazard).Face(P(-5, 5, -3), P(4, 5, 8), Dir.PosY, pad);
+        // The hall's roof is the pad: hazard round its rim, and the air over it kept clear for the vessel it carries (Prospector, 4 m tall).
+        d.Face(P(-6, 5, -4), P(5, 5, 9), Dir.PosY, hazard).Face(P(-5, 5, -3), P(4, 5, 8), Dir.PosY, pad).Bay(P(-6, 6, -4), P(5, 10, 9));
         d.Put("core", P(0, 0, -9));
         d.Put("command-chair", P(-2, 1, -12));
         d.Put("command-chair", P(1, 1, -12));

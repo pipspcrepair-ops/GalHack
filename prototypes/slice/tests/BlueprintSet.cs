@@ -43,7 +43,8 @@ public static partial class BlueprintSet
     /// <summary>
     /// T4.11 (owner, 7 Dec: every device draws from capacitors): a structure whose devices draw carries a bank that gives its full
     /// load. One tier for all of it, the one whose blocks weigh least for the charge wanted (then the fewer blocks, then the lower
-    /// tier); each placed by <see cref="Place"/>. Called by each design before its text, its lift sized with the bank's mass in it.
+    /// tier) that goes on whole and keeps a craft's lift over its mass (<see cref="LiftReach"/>, or no farther off than it was); each placed
+    /// by <see cref="Place"/>. Called by each design before its text, its lift sized with the bank's mass in it.
     /// </summary>
     static void Bank(Designer d)
     {
@@ -51,6 +52,7 @@ public static partial class BlueprintSet
         StructureStats st = StructureStats.Compute(s);
         double need = (st.PowerUse - st.BankMW) * s.Grid.BankSeconds; // MJ
         if (need <= 1e-9) return;
+        float reach = s.Mode == CoreMode.Base ? float.PositiveInfinity : MathF.Max(LiftReach, LiftOff(s)); // (a base has no lift to keep)
         var tiers = s.Catalogue.Types.Where(t => t?.Function == "capacitor" && t.Charge > 0)
             .Select(t => (Type: t, Count: (int)Math.Ceiling(need / t.Charge - 1e-9)))
             .OrderBy(o => o.Count * o.Type.Mass).ThenBy(o => o.Count).ThenBy(o => o.Type.Charge);
@@ -58,9 +60,19 @@ public static partial class BlueprintSet
         {
             var undo = new List<(Int3 At, List<(Int3 At, Block Block)> Took)>();
             while (undo.Count < count && Place(s, t, d.Bays) is { } put) undo.Add(put);
-            if (undo.Count == count) return;
-            foreach (var (at, took) in Enumerable.Reverse(undo)) Restore(s, at, took); // (no room for so many: the next tier)
+            if (undo.Count == count && LiftOff(s) <= reach) return;
+            foreach (var (at, took) in Enumerable.Reverse(undo)) Restore(s, at, took); // (no room for so many, or its weight off the lift: the next tier)
         }
+    }
+
+    /// <summary>The blueprint standard: a craft's lift acts within this of its centre of mass, across the ground, m.</summary>
+    public const float LiftReach = 0.75f;
+
+    /// <summary>How far a craft's lift acts from its centre of mass across the ground, m.</summary>
+    public static float LiftOff(Structure s)
+    {
+        System.Numerics.Vector3 com = PhysicsSandbox.Bridges.StructureBridge.Mass(s).CenterOfMass / s.Grid.CellSize, lift = LiftCentre(s);
+        return new System.Numerics.Vector2(com.X - lift.X, com.Z - lift.Z).Length() * s.Grid.CellSize;
     }
 
     /// <summary>
