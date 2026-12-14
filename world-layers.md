@@ -326,6 +326,8 @@ build concrete_slab | name brutalist concrete slab | kit concrete | weight 5 | i
 build corporate_block | name clean corporate blocks | kit meridian | weight 4 | is mid | off nothing reads it
 build glass_tower | name glass towers and skyways | kit urban | weight 3 | is high open | off nothing reads it
 build arcology | name arcologies the size of towns | kit meridian | weight 2 | is high | off nothing reads it
+build welded_stack | name towers grown into one another, roof to roof | kit new | weight 2 | is high mid | off nothing reads it
+build podium_decks | name towers on shop podiums joined by bridges | kit new | weight 2 | is high | off nothing reads it
 build white_clinical | name white clinical halls | kit clinic | weight 2 | is mid | off nothing reads it
 build resort_curve | name sweeping resort curves | kit resort | weight 2 | is open mid | off nothing reads it
 build container_stack | name stacked containers | kit industrial | weight 4 | is mid | off nothing reads it
@@ -989,6 +991,7 @@ marks strike_banners | name banners and painted fists | weight 2 | is settled
 marks prayer_flags | name prayer flags | weight 2 | is settled outdoors
 marks faded_bunting | name faded bunting | weight 1 | is settled outdoors
 marks brand_ghosts | name the ghosts of dead brands | weight 3 | is settled mid
+marks sign_forest | name blade signs over every street | weight 2 | is settled mid high | off nothing reads it
 marks stamped_plates | name stamped numbered plates | weight 3 | is settled
 marks warning_stripes | name warning stripes and chevrons | weight 3 | is settled mid
 marks hand_signs | name hand-sign boards | weight 1 | is settled

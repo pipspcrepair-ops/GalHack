@@ -11,7 +11,7 @@ Research and design only: nothing here is built. The hard rules hold throughout:
 
 ## 1. Summary
 
-- **15 independent axes**, each a small layer with 3 to 7 values, in a new `Culture` group of `world-layers.txt`. The ids are `space self sexes arms fierce young garb caste labour rite rule roam guest elders manner`, plus a rolled fact `lead`, which says which sex is side A.
+- **16 independent axes** (`aug` added 14 Dec), each a small layer with 3 to 7 values, in a new `Culture` group of `world-layers.txt`. The ids are `space self sexes arms fierce young garb caste labour rite rule roam guest elders manner`, plus a rolled fact `lead`, which says which sex is side A.
 - **The culture follows the community, never the body.** It rolls per world, drifts per town or region from the town seed that already exists (`FlavourRuins.CultureAt`), and is fixed per faction. Folk and appearance never set it, which keeps the design doc's rule that appearance is never tied to role, faction or behaviour.
 - **Every sex-asymmetric value is symmetric in the data.** It names side A or side B, and each world rolls which sex is A, 50/50. Role groups are also assigned to sides by roll, so the generator holds no "men do X" rule.
 - **What exists already and is reused:**
@@ -259,6 +259,20 @@ These feed the wanderers job (playtest list, 13 Nov) and the signature `Always` 
 
 The body-language doc's greeting form, beckon form and signature gesture roll alongside `manner` (section 3.3 of that doc, not yet built). **Nod means yes and shake means no on every world**: they join the universal signals, because the player must read them. The owner's nod, shake and laugh job supplies the acts, and culture sets only their rates and triggers.
 
+
+### 3.16 `aug`: why a people augments (owner, 14 Dec: adopted from floorplan-refs/24, rules 55 to 58)
+
+One reason per world, rolled with the culture. It picks the implant parts, their finish and how the augment bands' shares lean (up to 20 points either way). Anyone may carry implants, friendly or not; the cyborg occupant (CYB) stays the heavy end, band 3 or 4 (owner, 14 Dec). Bands follow the tech now (`post`); old parts follow the tech before (`pre`).
+
+| Value | What it leans |
+| --- | --- |
+| work | tool hands, load limbs and spine braces on workers |
+| war | weapon arms, plated torsos and sealed heads on fighters |
+| mending | replaced limbs and organs, skinned finish, spread through everyone |
+| status | visible lit parts on the high caste |
+| faith | parts as marks of devotion, by the rite |
+| ownership | stamped plates on the bonded and clone labour |
+| none | band 0 for nearly everyone |
 ## 4. Rolling culture
 
 ### 4.1 Per world
