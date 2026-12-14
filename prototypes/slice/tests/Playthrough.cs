@@ -862,6 +862,12 @@ public sealed class Playthrough
     /// </summary>
     public static readonly (string block, Int3 on, Dir face, Dir? push)[] VesselLayout = DeckLayout();
 
+    /// <summary>The toolbar slots <see cref="VesselLayout"/>'s blocks go on (the core goes on 3).</summary>
+    public static readonly Dictionary<string, int> VesselSlots = new()
+    {
+        ["chair"] = 4, ["generator"] = 5, ["container"] = 6, ["gyro"] = 7, ["thruster"] = 8, ["steel"] = 1, ["gear"] = 2, ["capacitor-t1"] = 0,
+    };
+
     static (string block, Int3 on, Dir face, Dir? push)[] DeckLayout()
     {
         Int3 deck = new(0, 2, 0);
@@ -881,6 +887,9 @@ public sealed class Playthrough
             // Under the deck, from beside: lift jets and three legs.
             ("thruster", at(1, 0), Dir.NegY, Dir.PosY), ("thruster", at(-1, 0), Dir.NegY, Dir.PosY),
             ("gear", at(1, 1), Dir.NegY, null), ("gear", at(0, -2), Dir.NegY, null), ("gear", at(-1, 1), Dir.NegY, null),
+            // Last, its bank, off the deck's side across from the generator (after the hops onto the deck, so never under the hopper's feet):
+            // a core's own charge keeps lights on but never lifts it (decisions.md, "Capacitor tiers, meagre core").
+            ("capacitor-t1", at(-1, 0), Dir.NegX, null),
         };
     }
 
