@@ -418,3 +418,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On rules reaching makers (14 Dec): "Make sure you set it up some ANYTHING that needs to make a place or core structure can see our lessons and requirements and rules, so they don't get ignored"
 - On lesson sources (14 Dec): "At this point we should have some lessons for ships, bases, hover craft and dungeon from Empyrion, and everything else from the other games that were looked at. This should include lessons taken from SpaceEngine"
 - On the directory (14 Dec): "I guess it's part of a broader design guide, that include our symbols" / "we need a proper directory that points agents to resources they need when discussing it."
+- Asked how a seated tail should lie (14 Dec, designer's session, after "what about tails?"): "Side, then lap, else refuse"
