@@ -445,3 +445,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the cyberpunk study (14 Dec): implants on ordinary people: "Anyone can"; pink neon on signs: "No pink on signs"; the four layer values: "Adopt all four"
 - On implants (14 Dec): "animals could have implants, too. Imagine, an animal with an implant that boosts intelligence so it behaves like a regular npc"
 - On the robe (14 Dec, via the procgen designer): "the robe can wait, just ship it"
+- On seating (14 Dec): "I think we're done with chair sitting"
