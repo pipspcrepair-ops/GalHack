@@ -178,7 +178,7 @@ def print_resources(text):
     except Exception:
         return
     if tops:
-        print("[resources] resource-directory.md lists the rules, lessons (Empyrion, 7 Days to Die, Zomboid, KCD, DF, Underrail, SpaceEngine, real plans), references and our signs for: " + " | ".join(tops))
+        print("[resources] resource-directory.md lists the rules, lessons (Empyrion, 7 Days to Die, Zomboid, KCD, DF, Underrail, RimWorld, SpaceEngine, real plans), references and our signs for: " + " | ".join(tops))
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
