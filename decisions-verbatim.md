@@ -421,3 +421,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked how a seated tail should lie (14 Dec, designer's session, after "what about tails?"): "Side, then lap, else refuse"
 - On RimWorld (14 Dec): "Can we learn from rimworld?"; asked whether to study it from its local data files as with Empyrion: "Yes, study it"
 - On build rules (14 Dec): "Now that we have all the lessons, can we derive from all the lessons rules about how we built things?"; offered extending place-patterns.md from every lessons file: "Yes, start it"
+- On alien places (14 Dec): "I suppose what is lacking is truly alien locations", "truly alien structures"; offered a study: "Yes, go ahead"
