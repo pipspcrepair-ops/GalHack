@@ -424,3 +424,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On alien places (14 Dec): "I suppose what is lacking is truly alien locations", "truly alien structures"; offered a study: "Yes, go ahead"
 - On the two place-patterns questions (14 Dec): tall towers' stairs, "1. Can't we have both?"; summit caches, "2. Both. Variety! secrets! Reward exploration!"
 - On signs (14 Dec): "One thing should be considered, are signs and their correct placement. Signs with symbols that mark passage to facilities, like symbols on a corridors wall marking the route to the teleporter room, hospital signs marking routes to departments, number signs that show what level of the building you are in, trade symbol signs showing trader shops, things like that. They serve a purpose and haven't been touched on. It makes places feel real and serve a purpose of guiding a player."
+- On T1.13 (14 Dec, in the Director's session): "Perhaps 1.13 can be left till later, after POI reworks that apply correct POI's to world types and layers?"
+- On signs (14 Dec): "It's vital that signs are placed correctly"
