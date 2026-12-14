@@ -20,7 +20,7 @@ type dune | name a dune world | was 7 | arch arid.dunes | zones Z2 Z3 | weight 8
 type canyon | name a canyon world | was 8 | arch arid.canyon | zones Z2 Z3 | weight 8 | air open thin | temp hot mild | water dry | life low | land canyonlands mesas badlands plateau | settle 0.78
 type salt_flat | name a salt flat world | was 9 | arch new | zones Z2 Z3 | weight 4 | air open thin | temp hot mild | water dry | life low | land salt_pan plateau rocky_desert | settle 0.7 | bias dry 0.7
 type scorched | name a scorched world | was 10 | arch new | zones Z1 Z2 | weight 4 | air thin foul none | temp scorch | water none dry | life none low | land basalt_plains badlands crater_field | settle 0.5 | bias dry 0.7 sparse 0.4
-type glacier | name a glacier world | was 11 | arch ice.glacier | zones Z5 Z6 | weight 8 | air open thin | temp frozen cold | water some | life low | land ice_plain mountains fjords | settle 0.7
+type glacier | name a glacier world | was 11 | arch ice.glacier | zones Z5 Z6 | weight 8 | air foul | temp frozen cold | water some | life low | land ice_plain mountains fjords | settle 0.7
 type tundra | name a tundra world | was 12 | arch new | zones Z5 | weight 8 | air open thin | temp cold | water dry some | life mid | land steppe hills lake_district ice_plain | settle 0.85
 type hot_spring_ice | name a hot-spring ice world | was 13 | arch ice.hot_spring | zones Z5 Z6 | weight 4 | air open thin | temp cold frozen | water some | life mid low | land ice_plain volcanic_field fjords | settle 0.72
 type deep_freeze | name a deep-freeze world | was 14 | arch new | zones Z7 Z8 | weight 4 | air thin none | temp frozen | water none | life none | land ice_plain crater_field | settle 0.3
