@@ -260,32 +260,35 @@ public partial class PlaceWalkInTest : FocusScene
         game.Survivor.PlaceOutside((game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in drive.UntilSettled()) yield return x;
         GD.Print("-- a door on a base (set-up: its wall set down whole by the bunker, not built by hand) --");
-        // On level ground along the way through: where it rises past the gate, your head meets the lintel in the doorway.
-        Vector3 ahead = game.Bunker.Ahead(14f), start = game.Survivor.WorldFeet with { Y = 0f };
-        Vector3 forward = (ahead with { Y = 0f } - start).Normalized(), side = forward.Cross(Vector3.Up);
-        float gateHeading = game.Bunker.Heading, rise = float.MaxValue;
-        Vector3 through = new Vector3(-MathF.Sin(gateHeading), 0f, -MathF.Cos(gateHeading));
-        foreach (float d in new[] { 10f, 14f, 18f, 22f })
-            for (float o = -12f; o <= 12f; o += 4f)
+        // Out along a way the bunker's site walks 60 m from its way out (the one nearest straight ahead), off the ground its block
+        // brings, on level ground along the way through: where it rises past the gate, your head meets the lintel in the doorway.
+        Vector3 start = game.Survivor.WorldFeet with { Y = 0f }, ahead = Vector3.Zero, straight = (game.Bunker.Ahead(14f) with { Y = 0f } - start).Normalized();
+        Vector3 through = game.Bunker.Ways.OrderByDescending(w => w.Dot(straight)).First() with { Y = 0f };
+        through = through.Normalized();
+        float gateHeading = MathF.Atan2(-through.X, -through.Z), rise = float.MaxValue;
+        for (float d = 10f; d <= PoiSiting.WalkOut - 10f; d += 2f)
+        {
+            Vector3 p = start + through * d;
+            if (game.Bunker.OnMound(p, 8f)) continue; // (its wall's ends and the walk through, 8 m either way, off it)
+            float low = float.MaxValue, high = float.MinValue;
+            for (float k = -7f; k <= 8f; k += 1f)
             {
-                Vector3 p = start + forward * d + side * o;
-                float low = float.MaxValue, high = float.MinValue;
-                for (float k = -7f; k <= 8f; k += 1f)
-                {
-                    float g = game.Zone.Grounds.Natural(p.X + through.X * k, p.Z + through.Z * k);
-                    low = MathF.Min(low, g);
-                    high = MathF.Max(high, g);
-                }
-                if (high - low < rise) { rise = high - low; ahead = p; }
+                float g = game.Zone.Grounds.Natural(p.X + through.X * k, p.Z + through.Z * k);
+                low = MathF.Min(low, g);
+                high = MathF.Max(high, g);
             }
-        GD.Print($"  (the gate stands where the ground rises {rise:F2} m along the way through)");
+            if (high - low < rise) { rise = high - low; ahead = p; }
+        }
+        Check(rise < float.MaxValue, $"the gate has ground off the bunker's within {PoiSiting.WalkOut - 10f:F0} m along its way out");
+        if (rise == float.MaxValue) yield break;
+        GD.Print($"  (the gate stands {(ahead - start).Length():F0} m out, where the ground rises {rise:F2} m along the way through)");
         ahead.Y = game.Zone.Grounds.Natural(ahead.X, ahead.Z) + 0.5f; // its lowest cells' feet on the ground
         string plan = "schema galhack.blueprint\nversion 1\nname \"Gate\"\ngrid 1m\nmode base\ngravity off\nblock -3..-1 0..1 0 iron-plated\nblock 1..3 0..1 0 iron-plated\nblock -3..3 2 0 iron-plated\nblock 0 0 0 door-1x2x1\nblock 4 0 0 core\n";
         var s = GalHack.Structures.Blueprint.Load(plan, game.Zone.Data.Catalogue, out List<string> errors);
         Check(s != null && errors.Count == 0, $"the gate's blueprint loads {string.Join("; ", errors)}");
         if (s == null) yield break;
         s.DirtyChunks.Clear();
-        var gate = Slice.Vessels.Vessel.SpawnBase(game.Zone, TestRows.Ours(s), ahead.ToNumerics(), game.Bunker.Heading);
+        var gate = Slice.Vessels.Vessel.SpawnBase(game.Zone, TestRows.Ours(s), ahead.ToNumerics(), gateHeading);
         foreach (int x in drive.Wait(60)) yield return x; // (a second, the doors' own updates run: shut it stays)
         var cell = new GalHack.Structures.Int3(0, 0, 0);
         Vector3 door = gate.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, cell));
