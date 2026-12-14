@@ -21,32 +21,43 @@ words: sign, signs, symbol, symbols, sigil, sigils, emblem, flag, flags, banner,
 ### Looks, palette and era
 words: look, looks, palette, colour, color, style, styles, livery, era, eras, 70s, foss, greyed, detail
 - rules: DESIGN.md > 1. Overview; decisions.md > Styles change the form; craft-design-rules.md > 1. Intent and looks; place-patterns.md > 3. Tech level
-- references: reference-photos/palette-70s-scifi; reference-photos/eras; reference-photos/places-look; reference-photos/shaping; reference-photos/shadows
+- references: reference-photos/palette-70s-scifi; reference-photos/eras; reference-photos/places-look; reference-photos/shaping; reference-photos/shadows; floorplan-refs/05-photos-and-concepts.md > 1970s concept art; floorplan-refs/05-photos-and-concepts.md > Pre-modern reference photos; floorplan-refs/08-chrome-pass.md (photos only, no numbers)
 
 ### House rules for anything made
 words: overlap, float, floats, z-fighting, door, doors, scale
 - rules: working-rules.md > Working rules; poi-kinds-spec.md > Rules every kind follows; place-patterns.md > 7. The standard a redone place must pass; craft-design-rules.md > 2. What a human builder would never accept; one-metre-grid.md
 - tools: python G:/GalHack-wt/docs-staging/tools/docfind.py <terms>
 
+### World layers: who made it and where it stands
+words: world layer, world layers, layer, layers, people, fall, present, surface, theme, themes, tech level, era, gravity, air, danger, faction, factions, culture
+- rules: world-layers.md > 2. The stack at a glance; world-layers.md > 3. Rules kept; world-layers.md > 4.1 The body: what the world is; world-layers.md > 4.2 The people: who lived here and how; world-layers.md > 4.3 The fall: what happened; world-layers.md > 4.4 The present: who and what is here now; world-layers.md > 4.5 The surface: what you meet; world-layers.md > 4.6 Room dressing sets; world-layers.md > 5. Themes: what's left; world-layers.md > 7. Compatibility rules; world-layers.md > 11. Owner's decisions; world-themes.md; DESIGN.md > 4. World generation
+- references: layer-coverage.md > 5. The 15 missing references with the most weight; layer-coverage.md > 2. Themes
+- tools: G:/GalHack-wt/docs-staging/world-layers-tools/roll_worlds.py
+
+### The owner's words and where things stand
+words: owner, decision, decisions, ruling, rulings, playtest, bug, bugs, built, state
+- rules: decisions.md; decisions-verbatim.md; DESIGN.md > 2. Design pillars; root-fix-tasks.md
+- references: playtest-list.md; decided-vs-built.md; lessons-check.md; README.md; computer-notes.md; reference-photos/playtest-1108; reference-photos/playtest-1114
+
 ## Core structures (lessons from Empyrion)
 
 ### Ships and stations
 words: ship, ships, vessel, craft, frigate, carrier, fighter, freighter, corvette, cruiser, shuttle, lander, capital, station, hulk, blueprint, cockpit, deck, decks
-- rules: craft-design-rules.md; ship-forms.md; stock-blueprints-proposal.md; root-fix-tasks.md > T7.39 The stock blueprint library, rebuilt; ship-weapons-spec.md
-- lessons: floorplan-refs/09-empyrion-ship-plans.md > Hull dimensions per class, blocks; floorplan-refs/09-empyrion-ship-plans.md > Interior spans; floorplan-refs/09-empyrion-ship-plans.md > Third pass: interiors per craft class and deck-slice plans; floorplan-refs/09-empyrion-ship-plans.md > Rooms and corridors; floorplan-refs/09-empyrion-ship-plans.md > Stock blueprints and ship figures; ship-forms.md > What Empyrion's ship blueprints show; ship-forms.md > Rules for every big ship; ship-forms.md > Interiors that work; floorplan-refs/04-sealed-ships-eras.md > 5. Ships (general arrangement); floorplan-refs/04-sealed-ships-eras.md > 6. Space station modules; floorplan-refs/12-layout-digest.md > shipyard / spaceport (6 Empyrion references)
+- rules: craft-design-rules.md; ship-forms.md; stock-blueprints-proposal.md; root-fix-tasks.md > T7.39 The stock blueprint library, rebuilt; ship-weapons-spec.md; DESIGN.md > 12. Structure classes and components; DESIGN.md > 13. Power, fuel and mass; DESIGN.md > 14. Movement, flight and travel; DESIGN.md > 16. Boarding and core hijacking
+- lessons: floorplan-refs/09-empyrion-ship-plans.md > Hull dimensions per class, blocks; floorplan-refs/09-empyrion-ship-plans.md > Interior spans; floorplan-refs/09-empyrion-ship-plans.md > Third pass: interiors per craft class and deck-slice plans; floorplan-refs/09-empyrion-ship-plans.md > Rooms and corridors; floorplan-refs/09-empyrion-ship-plans.md > Stock blueprints and ship figures; ship-forms.md > What Empyrion's ship blueprints show; ship-forms.md > Rules for every big ship; ship-forms.md > Interiors that work; floorplan-refs/04-sealed-ships-eras.md > 5. Ships (general arrangement); floorplan-refs/04-sealed-ships-eras.md > 6. Space station modules; floorplan-refs/12-layout-digest.md > shipyard / spaceport (6 Empyrion references); grid-figures.md > 6. Interiors per craft class
 - references: ship-forms; reference-photos/ships; floorplan-refs/images/09-empyrion; research/Book_2_Starships.pdf; Empyrion configs at Z:/Steam/steamapps/common/Empyrion - Galactic Survival (read only)
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
 
 ### Hovercraft
 words: hovercraft, hover, hv, bike, hoverbike
-- rules: craft-design-rules.md; decisions.md > Design ships, bases and hovercraft as a human builder would
+- rules: craft-design-rules.md; decisions.md > Design ships, bases and hovercraft as a human builder would; DESIGN.md > 12. Structure classes and components; DESIGN.md > 14. Movement, flight and travel
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Hull dimensions per class, blocks; floorplan-refs/09-empyrion-ship-plans.md > Third pass: interiors per craft class and deck-slice plans; floorplan-refs/09-empyrion-ship-plans.md > Extra deck plans; ship-forms.md > Small craft
 - references: floorplan-refs/images/09-empyrion; reference-photos/ships
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
 
 ### Bases (player and NPC)
 words: base, bases, npc base, enemy base, player base, flying base, outpost, compound, headquarters, command
-- rules: craft-design-rules.md; poi-kinds-spec.md; place-patterns.md > 1. Per place category; root-fix-tasks.md > F13
+- rules: craft-design-rules.md; poi-kinds-spec.md; place-patterns.md > 1. Per place category; root-fix-tasks.md > F13; DESIGN.md > 11. Building system; DESIGN.md > 12. Structure classes and components; DESIGN.md > 17. NPCs, factions and threats
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Hull dimensions per class, blocks; floorplan-refs/09-empyrion-ship-plans.md > Third pass: interiors per craft class and deck-slice plans; floorplan-refs/09-empyrion-ship-plans.md > Extra deck plans; floorplan-refs/12-layout-digest.md > military / command (6 Empyrion references); floorplan-refs/12-layout-digest.md > outpost (6 Empyrion references); floorplan-refs/12-layout-digest.md > city / colony (6 Empyrion references); floorplan-refs/01-civic-institutional.md > 9. Bunker and military base
 - references: floorplan-refs/images/09-empyrion; reference-photos/bunker
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
@@ -55,7 +66,7 @@ words: base, bases, npc base, enemy base, player base, flying base, outpost, com
 words: dungeon, dungeons, poi, pois, dark site, lab, laboratory, temple, shrine, ruin, ruins, vault, precursor, derelict, wreck, crash site, prison, mine, refinery
 - rules: poi-kinds-spec.md; place-patterns.md > 2. Encounters; place-patterns.md > 6. Generator checklist; space-pois.md; sealed-places-spec.md; decisions.md > False walls hide caches
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Largest POIs; floorplan-refs/12-layout-digest.md > dark site / lab (6 Empyrion references); floorplan-refs/12-layout-digest.md > ruin / abandoned (6 Empyrion references); floorplan-refs/12-layout-digest.md > temple / shrine (6 Empyrion references); floorplan-refs/12-layout-digest.md > prison (3 Empyrion references); floorplan-refs/12-layout-digest.md > mine / refinery (6 Empyrion references); floorplan-refs/12-layout-digest.md > medical (4 Empyrion references); floorplan-refs/12-layout-digest.md > comms / radar (6 Empyrion references); floorplan-refs/12-layout-digest.md > factory / production (6 Empyrion references); floorplan-refs/12-layout-digest.md > farm / hydroponics (6 Empyrion references); floorplan-refs/12-layout-digest.md > trade station / market (6 Empyrion references); floorplan-refs/16-underrail-lessons.md > Entrances, locks and choke points
-- references: floorplan-refs/images/09-empyrion; empyrion-refs
+- references: floorplan-refs/images/09-empyrion; empyrion-refs; sci-fi-inspirations.md > POI families and ruins; layer-coverage.md > 5. The 15 missing references with the most weight
 
 ## Places on the ground (lessons from 7 Days to Die, Project Zomboid, Kingdom Come, Dwarf Fortress, Cataclysm, Underrail and real plans)
 
@@ -63,7 +74,7 @@ words: dungeon, dungeons, poi, pois, dark site, lab, laboratory, temple, shrine,
 words: building, buildings, tower, towers, skyscraper, office, apartment, hotel, motel, house, houses, church, factory, warehouse, farm, hospital, clinic, school, library, shop, store, market, mall, restaurant, bar, police, fire station, garage, gas station, fuel station, parking, utility works, power plant, steelworks, water works, sewage, airport, spaceport, launch site, port, dock, shipyard, rail
 - rules: poi-kinds-spec.md; place-patterns.md > 1. Per place category; place-patterns.md > 7. The standard a redone place must pass
 - lessons: floorplan-refs/12-layout-digest.md > Modern; floorplan-refs/10-7dtd-prefabs.md > Size by category (POIs; name/tag/theme match), median [min-max] x,y,z m; floorplan-refs/14-zomboid-lessons.md > Footprints and storeys by kind; floorplan-refs/14-zomboid-lessons.md > Room programmes and sizes; floorplan-refs/14-zomboid-lessons.md > Doors and windows; floorplan-refs/01-civic-institutional.md; floorplan-refs/02-housing-commerce.md; floorplan-refs/03-industry-transport.md; floorplan-refs/06-fuel-stations.md; floorplan-refs/07-ports-docks-shipyards.md
-- references: reference-photos/places-look; reference-photos/places-yard; reference-photos/airports; reference-photos/spaceports; floorplan-refs/images
+- references: reference-photos/places-look; reference-photos/places-yard; reference-photos/airports; reference-photos/spaceports; floorplan-refs/images; sci-fi-inspirations.md; layer-coverage.md > 5. The 15 missing references with the most weight
 
 ### Towns, cities and villages
 words: town, towns, city, cities, village, villages, settlement, settlements, street, streets, lot, lots, district, districts, block, colony
@@ -87,13 +98,13 @@ words: underground, sealed, bunker, bunkers, metro, tunnel, tunnels, sewer, habi
 
 ### Planets, terrain, water and weather
 words: planet, planets, world, worlds, moon, moons, terrain, landform, landforms, water, ocean, ice, lava, gravity, atmosphere, air, weather, biome, biomes, climate
-- rules: world-layers.md; DESIGN.md > 4. World generation; decisions.md > No weather telegraphs
+- rules: world-layers.md; DESIGN.md > 4. World generation; decisions.md > No weather telegraphs; world-themes.md; offworld-audit.md
 - lessons: floorplan-refs/15-spaceengine-lessons.md > Classing: the world's facts first; floorplan-refs/15-spaceengine-lessons.md > Water, ice and lava; floorplan-refs/15-spaceengine-lessons.md > Landforms; floorplan-refs/15-spaceengine-lessons.md > Looks; floorplan-refs/15-spaceengine-lessons.md > The parameter list in short
-- references: empyrion-refs; reference-photos/terrain; reference-photos/landforms; reference-photos/weather; the exoplanet weather paper (A&A 2023)
+- references: empyrion-refs; reference-photos/terrain; reference-photos/landforms; reference-photos/weather; the exoplanet weather paper (A&A 2023); unprocessed-empyrion-methods.md (raw notes, unchecked)
 
 ### Stars, systems and space
 words: star, stars, sun, suns, system, systems, galaxy, nebula, nebulae, black hole, cluster, asteroid, asteroids, ring, rings, comet, orbit, space
-- rules: solar-systems.md; space-pois.md; decisions.md > Celestial bodies are real
+- rules: solar-systems.md; space-pois.md; decisions.md > Celestial bodies are real; offworld-audit.md; DESIGN.md > 14. Movement, flight and travel
 - lessons: floorplan-refs/18-spaceengine-space-lessons.md > Stars; floorplan-refs/18-spaceengine-space-lessons.md > Black holes; floorplan-refs/18-spaceengine-space-lessons.md > Nebulae; floorplan-refs/18-spaceengine-space-lessons.md > Star clusters; floorplan-refs/18-spaceengine-space-lessons.md > Galaxy structure; floorplan-refs/18-spaceengine-space-lessons.md > Small bodies and rings
 - references: reference-photos/blackhole; mockups (galaxy-*, sky-*)
 
@@ -101,14 +112,14 @@ words: star, stars, sun, suns, system, systems, galaxy, nebula, nebulae, black h
 
 ### Devices, parts and blocks
 words: device, devices, part, parts, block, blocks, component, components, generator, thruster, turret, weapon, weapons, door, chair, container, constructor, shield, furniture, fitting, fittings
-- rules: device-sizes-table.md > Component directory; one-metre-grid.md; shape-list.md; living-fittings-list.md; ship-weapons-spec.md; craft-design-rules.md > 4. Rooms, corridors and devices
+- rules: device-sizes-table.md > Component directory; one-metre-grid.md; shape-list.md; living-fittings-list.md; ship-weapons-spec.md; craft-design-rules.md > 4. Rooms, corridors and devices; grid-figures.md; weapon-ideas.md; DESIGN.md > 11. Building system; DESIGN.md > 12. Structure classes and components; DESIGN.md > 15. Combat
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Device footprints; floorplan-refs/09-empyrion-ship-plans.md > Shapes and rotation
-- references: G:/GalHack/asset-notes (the owner's notes); Empyrion configs at Z:/Steam/steamapps/common/Empyrion - Galactic Survival (read only)
+- references: G:/GalHack/asset-notes (the owner's notes); Empyrion configs at Z:/Steam/steamapps/common/Empyrion - Galactic Survival (read only); G:/GalHack-docs/weapons-sheet-src
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
 
 ### People, creatures and peoples
 words: people, person, sleeper, sleepers, npc, npcs, creature, creatures, animal, animals, husk, husks, hollow, hollows, alien, aliens, species, faction, factions, culture, pose, poses, body, bodies
-- rules: alien-peoples.md; body-language-and-sound.md; DESIGN.md > 17. NPCs, factions and threats
+- rules: alien-peoples.md; body-language-and-sound.md; DESIGN.md > 17. NPCs, factions and threats; DESIGN.md > 16. Boarding and core hijacking
 - lessons: research/culture.md
 - references: reference-photos/people-poses; mockups (beast-*); G:/GalHack-docs/pose-bench
 
@@ -119,6 +130,20 @@ words: ui, hud, menu, menus, screen, screens, tab menu, toolbar, alert, alerts
 
 ### Costs, stats and pacing
 words: cost, costs, price, mass, thrust, power, fuel, stats, balance, tier, tiers, unlock, unlocks, tech tree, trade, token
-- rules: tech-tree-pacing.md; DESIGN.md > 22. Technology and production; trade-routes-proposal.md
+- rules: tech-tree-pacing.md; DESIGN.md > 22. Technology and production; trade-routes-proposal.md; DESIGN.md > 10. Resources, mining and crafting; DESIGN.md > 18. Economy, trading and logistics; DESIGN.md > 13. Power, fuel and mass
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Blueprint counts
 - references: Empyrion configs at Z:/Steam/steamapps/common/Empyrion - Galactic Survival (read only); Empyrion wiki and forums
+
+## Code and structure
+
+### How the code is built
+words: code, generator, architecture, test, tests, prototype, refactor, merge
+- rules: ARCHITECTURE.md; working-rules.md > Code standards; DESIGN.md > 21. Design risks and what to prototype first
+- references: code-audit.md; structure-audit.md; silent-failure-audit.md; test-audit.md; test-coverage-audit.md; offworld-audit.md; decided-vs-built.md
+
+## Every doc
+
+Every file and folder below must be named somewhere in this directory; `tools/maker.py --check` fails on any doc, lessons file or reference folder that is not. When a doc is added, place it under its topics above and here.
+- docs: DESIGN.md; ARCHITECTURE.md; README.md; decisions.md; decisions-verbatim.md; working-rules.md; root-fix-tasks.md; playtest-list.md; docs-map.md; resource-directory.md; computer-notes.md
+- generated: docs-map.md (tools/docfind.py --map)
+- sound: G:/GalHack-docs/music-samples (reference-music shortlist: music-shortlist.html)

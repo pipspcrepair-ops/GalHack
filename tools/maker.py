@@ -113,7 +113,19 @@ def check():
                     bad += 1
                     print("%s / %s: %s" % (e[1], f, text))
     print("%d unresolved" % bad)
-    return bad
+    text = io.open(DIRECTORY, encoding="utf-8").read()
+    want = [f for f in os.listdir(DOCS) if f.endswith(".md")]
+    want += ["research/" + f for f in os.listdir(os.path.join(DOCS, "research")) if f.endswith(".md")]
+    refs = os.path.join(DOCS2, "floorplan-refs")
+    want += ["floorplan-refs/" + f for f in os.listdir(refs) if re.match(r"\d\d-.*\.md$", f)]
+    photos = os.path.join(DOCS2, "reference-photos")
+    want += ["reference-photos/" + f for f in os.listdir(photos) if os.path.isdir(os.path.join(photos, f))]
+    want += [f for f in os.listdir(DOCS2) if os.path.isdir(os.path.join(DOCS2, f)) and not f.startswith(".")]
+    missing = [w for w in want if w not in text]
+    for w in missing:
+        print("NOT IN THE DIRECTORY: " + w)
+    print("%d docs, lessons files or reference folders not in the directory" % len(missing))
+    return bad + len(missing)
 
 
 # ---------- the packet ----------
@@ -147,6 +159,28 @@ def check_verdicts(terms):
             if re.search(r"LOST|THIN|NO LESSON", l) and any(p.search(l) for p in pats)][:8]
 
 
+def heading_sweep(terms, es):
+    """Headings in every doc (docs branch and lessons) naming the topic's words, minus those already listed."""
+    listed = set()
+    for e in es:
+        for f in FIELDS:
+            for item in e[3].get(f, []):
+                listed.add(resolve(item)[0].split("  ")[0])
+    pats = [word_re(t) for t in dict.fromkeys(terms) if len(t) > 3]
+    if not pats:
+        return []
+    files = [os.path.join(DOCS, f) for f in sorted(os.listdir(DOCS)) if f.endswith(".md") and f not in ("docs-map.md", "resource-directory.md", "decisions-verbatim.md")]
+    refs = os.path.join(DOCS2, "floorplan-refs")
+    files += [os.path.join(refs, f) for f in sorted(os.listdir(refs)) if re.match(r"\d\d-.*\.md$", f)]
+    out = []
+    for path in files:
+        p = path.replace("\\", "/")
+        for i, l in enumerate(read(path), 1):
+            if l.startswith("#") and any(q.search(l) for q in pats) and "%s:%d" % (p, i) not in listed:
+                out.append("%s:%d  %s" % (p, i, l.lstrip("# ").strip()[:90]))
+    return out[:25] + (["... %d more: python G:/GalHack-wt/docs-staging/tools/docfind.py %s" % (len(out) - 25, " ".join(list(dict.fromkeys(terms))[:4]))] if len(out) > 25 else [])
+
+
 def rulings(terms):
     keys = list(dict.fromkeys(terms))[:4]
     if not keys:
@@ -177,6 +211,9 @@ def packet(text, making=True):
     ver = check_verdicts(terms)
     if ver:
         out += ["", "## lessons-check verdicts (a LOST or THIN lesson is restored, not repeated)"] + ["- " + v for v in ver]
+    sweep = heading_sweep(terms, es)
+    if sweep:
+        out += ["", "## Every other doc section whose heading names it (from all docs; skim each)"] + ["- " + x for x in sweep]
     rul = rulings(terms)
     if rul:
         out += ["", "## Owner rulings naming it (decisions.md wins over everything)"] + ["- " + r for r in rul]
