@@ -7,7 +7,6 @@ using Godot;
 using Planets.Gen;
 using PlanetSurface.World;
 using Wildlife;
-using Rng = Wildlife.Rng;
 using Terrain = Wildlife.Terrain;
 
 namespace Slice.Surface;
@@ -609,7 +608,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
         sim.LightAt = q => Zone.Light?.LightAt(p.FromPatch(q)) ?? 1f;
         // Its sounds are heard from its own frame (only the drawn world's are heard at all).
         sim.Clicked += c => Sound(p.Origin, a => a.Click(c));
-        sim.Blocks = new Vessels.HullBlocks(Zone, () => p.Origin);
+        sim.Blocks = new Vessels.HullBlocks(this, () => p.Origin);
         sim.BreakBases = Zone.Data.Rules.Wildlife.BreakBases;
         sim.Battering += (c, b) => Sound(p.Origin, a => a.Batter(c, b.Point));
         sim.Broke += (c, b) => Sound(p.Origin, a => a.Batter(c, b.Point, landed: true));
@@ -788,7 +787,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 packs[c.Pack] = pack;
                 sim.Packs.Add(pack);
             }
-            Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null); // the same one, not another of its kind
+            Creature next = sim.Spawn(c.Species, local, herd, pack, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null, c.Born); // the same one, by its ID, not another of its kind
             next.Home = c.Home + shift;
             next.Health = c.Health;
             next.Yaw = c.Yaw;
@@ -803,7 +802,6 @@ public partial class WildlifePatch : Node3D, ILookTargets
             carried.Add(next);
             mine.Add((c, next));
             across[c] = next;
-            if (Kept(c)) _kept.Add(next);
         }
         foreach (Creature c in carried) sim.AssignRest(new List<Creature> { c });
         // A kept beast comes across with its band (or stays its place's people's).
@@ -832,7 +830,9 @@ public partial class WildlifePatch : Node3D, ILookTargets
             foreach (LifePatch o in before) held |= o.Holds(Nearest(middle, o));
             if (held) continue;
             Vector3 canon = _planet.Canonical(middle);
-            var rng = Rng.For(Fauna.Seed, "population", CellKey(canon));
+            long cell = CellKey(canon);
+            var rng = Rng.For(Fauna.Seed, "population", cell);
+            Slice.Game.WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
             foreach (Species s in Fauna.Species)
             {
                 int groups = SpawnRules.Groups((s.Plan == BodyPlan.Giant ? 1 : 2) * density * s.Scarcity, rng);
@@ -850,7 +850,10 @@ public partial class WildlifePatch : Node3D, ILookTargets
                         found = FarFrom(p.FromPatch(at), min) && Open(p, s, at, spread) && (!carriedOver || Clear(p, at, spread)) && (attempt == 5 || Keep(s, p.FromPatch(at), rng));
                     }
                     if (!found) continue;
-                    p.Sim.SpawnGroup(s, p.Sim.FreeSpot(at, rng), count, carriedOver ? q => Clear(p, q, 0f) : null);
+                    // Each one's ID from its spawn key: the cell, its kind, its group and its place in it.
+                    int group = g;
+                    p.Sim.Generate(n => Slice.Game.Seeds.Seed(world, 0, Slice.Game.Roll.Creature, cell, (long)s.Seed, group * 1024L + n),
+                        () => p.Sim.SpawnGroup(s, p.Sim.FreeSpot(at, rng), count, carriedOver ? q => Clear(p, q, 0f) : null));
                 }
             }
         }
@@ -877,7 +880,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     int MostRound => (int)MathF.Ceiling(Zone.Data.Rules.Wildlife.MostPerPatch * Livable * HoldScale(PatchHalf, Zone.Data.Rules.Wildlife.PatchHalfSize));
 
     /// <summary>How many go about together: the species' own group, smaller on a harsher world.</summary>
-    int GroupSize(Species s, Rng rng) => Math.Max(1, (int)MathF.Round(rng.Int(s.GroupMin, s.GroupMax) * Mathf.Lerp(0.5f, 1f, Math.Min(1f, Livable))));
+    int GroupSize(Species s, Rng rng) => Math.Max(1, (int)MathF.Round(rng.Between(s.GroupMin, s.GroupMax) * Mathf.Lerp(0.5f, 1f, Math.Min(1f, Livable))));
 
     /// <summary>A spot a group may start at (patch frame): out of a base's zone, and for anything that walks, on dry land and off any place's ground (never inside its walls).</summary>
     bool Open(LifePatch p, Species s, Vector3 at, float spread) => !p.Sim.InBaseZone(at, spread) && (s.Flies || !p.Sim.Nav.Blocked(at) && !OnPlace(p.FromPatch(at), 3f) && !InHome(p.FromPatch(at) with { Y = float.MinValue }, 1.5f));
@@ -939,12 +942,12 @@ public partial class WildlifePatch : Node3D, ILookTargets
         foreach (Species s in Fauna.Species) total += Weight(s);
         if (total <= 0f) return;
         long slot = (long)((Zone.Game?.Clock ?? 0.0) / spawning.CheckSeconds);
-        ulong roll = Rng.Mix((ulong)CellKey(_planet.Canonical(here)), (ulong)slot);
+        ulong roll = Hash.Of((ulong)CellKey(_planet.Canonical(here)), (ulong)slot);
         // A few groups a check at most: the land fills in over the next stretch, not all at once.
         for (int g = 0; g < 3 && WildAlive(p, you, AroundYou) < want; g++)
         {
             if (WildAlive(p) >= MostOf(p) && !RetireFarthest(p)) return;
-            var rng = Rng.For(Fauna.Seed, "refill", (long)Rng.Mix(roll, (ulong)g));
+            var rng = Rng.For(Fauna.Seed, "refill", (long)Hash.Of(roll, (ulong)g));
             float pick = rng.Range(0f, total);
             Species s = Fauna.Species[^1];
             foreach (Species kind in Fauna.Species)
@@ -1108,6 +1111,8 @@ public partial class WildlifePatch : Node3D, ILookTargets
     /// <summary>A sim of this world's (a patch's, a cave's, a place's): what falls in it comes down under the world's pull and lands by the sleeper's rule.</summary>
     public void Rule(WildSim sim)
     {
+        sim.Arms = Zone.Arms.People.Arming; // its armed bodies fight with this world's weapons, into this world
+        sim.Made = Zone.Game.Worlds.MadeIn(Zone); // a creature born in it takes this world's next made ID
         sim.Gravity = Zone.Physics.Zone.Strength;
         GalHack.Physics.PhysicsRules rules = Zone.Physics.Rules;
         sim.FallHurt = speed => Slice.Player.Survivor.FallShare(rules, speed);

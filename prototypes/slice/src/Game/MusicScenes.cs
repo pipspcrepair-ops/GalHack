@@ -74,7 +74,7 @@ public static class MusicScenes
         var star = planet.StarSystem.Star.Color;
         WorldProfile profile = planet.Profile;
         WorldReading layers = planet.Reading;
-        return new MusicWorld(MoodOf(planet.Spec, bloom: layers.HollowWorld), game.World.Seed)
+        return new MusicWorld(MoodOf(planet.Spec, bloom: layers.HollowWorld), planet.Spec.Seed) // its own voice, from its own seed
         {
             Heat = heat / Math.Max(1, count),
             Damp = damp / Math.Max(1, count),
@@ -101,7 +101,7 @@ public static class MusicScenes
     {
         var s = g.Survivor;
         Vector3 eye = s.WorldEye();
-        SurfaceZone w = g.Zone; // the world they are on
+        SurfaceZone w = s.Zone; // the world they are on
         var planet = w.Planet;
         WorldMap map = planet.Map;
         int cell = map.Index((int)(eye.X / map.WidthMeters * map.Width), (int)(eye.Z / map.HeightMeters * map.Height));
@@ -119,7 +119,7 @@ public static class MusicScenes
 
         MusicPlace place = MusicPlace.Open;
         Vessel aboard = s.Aboard;
-        if (g.Bunker != null && g.Bunker.Inside(eye, g.Surface)) place = MusicPlace.Bunker;
+        if (g.Bunker != null && g.Bunker.Inside(eye, w)) place = MusicPlace.Bunker;
         else if (aboard != null && !s.OnOuterHull) place = aboard.IsBase ? MusicPlace.Base : MusicPlace.Ship;
         else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;

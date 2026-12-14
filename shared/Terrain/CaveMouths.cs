@@ -71,10 +71,10 @@ public sealed partial class PlanetTerrainSource
     {
         ulong seed = Hash.Of(Map.Spec.Seed, cx, cz, 0xCA4E);
         var rng = new Rng(seed);
-        if (rng.NextFloat() >= MouthChance) return null;
+        if (rng.Float() >= MouthChance) return null;
         for (int attempt = 0; attempt < 6; attempt++)
         {
-            double x = (cx + rng.NextFloat()) * MouthCell, z = (cz + rng.NextFloat()) * MouthCell;
+            double x = (cx + rng.Float()) * MouthCell, z = (cz + rng.Float()) * MouthCell;
             if (TryMouth(x, z) is { } m) return m;
         }
         return null;
@@ -170,19 +170,4 @@ public sealed partial class PlanetTerrainSource
         return d;
     }
 
-    /// <summary>A small fixed sequence of numbers from a seed: a mouth's spot is a pure function of its cell.</summary>
-    struct Rng
-    {
-        ulong _s;
-        public Rng(ulong seed) => _s = seed;
-        public float NextFloat()
-        {
-            _s += 0x9E3779B97F4A7C15UL;
-            ulong z = _s;
-            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-            z ^= z >> 31;
-            return (z >> 40) / (float)(1UL << 24);
-        }
-    }
 }

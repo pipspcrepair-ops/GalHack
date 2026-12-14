@@ -32,7 +32,7 @@ public static class Robots
     public static Species Roll(WorldConditions w, int n, int era)
     {
         era = Math.Clamp(era, 1, 2);
-        ulong seed = Rng.Mix(w.Seed, 0xB07 + (ulong)n + 0x100UL * (ulong)(era + 1));
+        ulong seed = Hash.Of(w.Seed, 0xB07 + (ulong)n + 0x100UL * (ulong)(era + 1));
         var rng = Rng.For(seed, "robot");
         int legs = n % 2 == 1 ? 2 : era == 1 ? 4 : 6;
         var s = new Species

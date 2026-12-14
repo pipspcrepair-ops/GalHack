@@ -6,6 +6,9 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
     <Compile Include="..\..\shared\Testing\Checks.cs" />
     <!-- Every ray and shape query goes through its world's WorldQuery (ARCHITECTURE.md section 6), on the one layer table. -->
     <Compile Include="..\..\shared\Physics\Core\Layers.cs" />

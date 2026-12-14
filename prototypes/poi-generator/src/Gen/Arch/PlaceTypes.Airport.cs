@@ -72,10 +72,10 @@ public static partial class PlaceTypes
             // where that runs on past them.
             TypePart? tp = Has("taxiway", r) ? Part("taxiway") : null;
             var ts = tp != null ? Sizes(tp, r.Fork("taxiway")) : null;
-            float taxi = ts?["off"] ?? -1f, line = ts != null ? taxi + ts["w"] / 2f : r.Float(50f, 70f);
+            float taxi = ts?["off"] ?? -1f, line = ts != null ? taxi + ts["w"] / 2f : r.Range(50f, 70f);
             var (lo, hi) = ApronLine(len, line, taxi, e, r.Fork("line"));
             if (tp == null || ts == null) return;
-            float t0 = -len / 2f + r.Float(10f, 40f), t1 = len / 2f - r.Float(10f, 40f);
+            float t0 = -len / 2f + r.Range(10f, 40f), t1 = len / 2f - r.Range(10f, 40f);
             var (ax, az) = At(MathF.Min(t0, lo + 10f), taxi);
             var (bx, bz) = At(MathF.Max(t1, hi - 10f), taxi);
             Lay(tp, Shape.Strip(ax, az, bx, bz, ts["w"] / 2f), ts);
@@ -93,13 +93,13 @@ public static partial class PlaceTypes
             var xs = Sizes(p, r);
             float len = xs["len"], half = xs["w"] / 2f + xs.GetValueOrDefault("shoulder");
             bool tee = r.Chance(0.4f), square = r.Chance(0.3f), stemLand = r.Chance(0.4f);
-            float a = (square ? 90f : tee ? r.Float(78f, 89f) : r.Float(50f, 85f)) * MathF.PI / 180f;
+            float a = (square ? 90f : tee ? r.Range(78f, 89f) : r.Range(50f, 85f)) * MathF.PI / 180f;
             // The way its landside arm runs in (x, v): exactly square where it is (its lights stand square to the axes).
             float ux = square ? 0f : e * MathF.Cos(a), uv = square ? 1f : MathF.Sin(a);
             // The junction well clear of the main's widened end.
-            float xj = e * MathF.Min(r.Float(0.25f, 0.38f) * main, main / 2f - 40f - (half + 3f) / uv);
+            float xj = e * MathF.Min(r.Range(0.25f, 0.38f) * main, main / 2f - 40f - (half + 3f) / uv);
             // Its reach either side of the junction: a T's end on the main's far edge.
-            float through = mainHalf / uv, land = tee ? (stemLand ? len - through : through) : len * r.Float(0.3f, 0.5f), air = len - land;
+            float through = mainHalf / uv, land = tee ? (stemLand ? len - through : through) : len * r.Range(0.3f, 0.5f), air = len - land;
             var (ax, az) = At(xj - ux * air, -uv * air);
             var (bx, bz) = At(xj + ux * land, uv * land);
             xs["tee"] = tee ? 1f : 0f;
@@ -132,8 +132,8 @@ public static partial class PlaceTypes
             var sizes = blocks.ToDictionary(b => b, b => Sizes(Part(b)!, r.Fork(b)));
             // How deep each block reaches back from the line: an apron and what stands behind it, or the fire station itself.
             float Deep(string b) => b == "fire" ? sizes[b]["depth"] + 4f : sizes[b]["depth"] + 3f + (b == "apron" ? new[] { "terminal", "hangar", "tower" } : new[] { "gahangar" }).Max(q => Part(q)?.Get("depth", 0f).Hi ?? 0f);
-            float deepest = blocks.Max(Deep), gap = r.Float(10f, 22f);
-            float start = -e * (len / 2f + r.Float(0f, 30f)), room = 0f;
+            float deepest = blocks.Max(Deep), gap = r.Range(10f, 22f);
+            float start = -e * (len / 2f + r.Range(0f, 30f)), room = 0f;
             // The room before the second runway (or the main's other end): the first probe along the line that isn't clear.
             for (; room < len + 80f; room += 8f)
                 if (!OffRunways(Shape.Of(Box(start + e * (room + 4f), line + 1f + deepest / 2f, 8f, deepest)), 12f)) break;
@@ -170,12 +170,12 @@ public static partial class PlaceTypes
             float w = sizes["len"], d = sizes["depth"];
             SketchItem apron = Lay(Part("apron")!, Shape.Of(Box(cx, line + d / 2f, w, d)), sizes);
             SketchBox ab = apron.Box;
-            if (taxi >= 0f) Stub(Part("link"), cx + r.Float(-0.25f, 0.25f) * w, taxi, 0f);
-            else foreach (int side in new[] { -1, 1 }) Stub(Part("link"), cx + side * (w / 2f - 20f), line, side * r.Float(0f, 0.7f) * line);
+            if (taxi >= 0f) Stub(Part("link"), cx + r.Range(-0.25f, 0.25f) * w, taxi, 0f);
+            else foreach (int side in new[] { -1, 1 }) Stub(Part("link"), cx + side * (w / 2f - 20f), line, side * r.Range(0f, 0.7f) * line);
             // The terminal somewhere along the apron's back.
             TypePart tp = Part("terminal")!;
             var ts = Sizes(tp, r.Fork("terminal"));
-            float back = Back(ab) + 3f, tx = cx + r.Float(-0.6f, 0.6f) * MathF.Max(0f, w - ts["len"] - 40f) / 2f;
+            float back = Back(ab) + 3f, tx = cx + r.Range(-0.6f, 0.6f) * MathF.Max(0f, w - ts["len"] - 40f) / 2f;
             SketchItem? terminal = Building(tp, tx, _s * (back + ts["depth"] / 2f), 0, -_s, r, 0.5f, ts);
             if (terminal == null) return null;
             // The tower beside it, its foot on the apron's edge too; the big hangars outward from both, as far as the apron goes.
@@ -200,7 +200,7 @@ public static partial class PlaceTypes
                     int s = (k % 2 == 0) == r.Chance(0.5f) ? 1 : -1;
                     foreach (int way in new[] { s, -s })
                     {
-                        float hx = way > 0 ? hi + r.Float(6f, 14f) + hs["len"] / 2f : lo - r.Float(6f, 14f) - hs["len"] / 2f;
+                        float hx = way > 0 ? hi + r.Range(6f, 14f) + hs["len"] / 2f : lo - r.Range(6f, 14f) - hs["len"] / 2f;
                         // (Its door on the apron: no further past its end than a quarter of its own width.)
                         if (hx - hs["len"] / 4f > ab.X1 || hx + hs["len"] / 4f < ab.X0) continue;
                         if (Building(hangar, hx, _s * (back + hs["depth"] / 2f), 0, -_s, r, 0.5f, hs) is not { } h) continue;
@@ -217,16 +217,16 @@ public static partial class PlaceTypes
         {
             float w = sizes["len"], d = sizes["depth"];
             SketchItem apron = Lay(Part("ga")!, Shape.Of(Box(cx, line + d / 2f, w, d)), sizes);
-            if (taxi < 0f) Stub(Part("link"), cx, line, r.Float(-0.5f, 0.5f) * line);
+            if (taxi < 0f) Stub(Part("link"), cx, line, r.Range(-0.5f, 0.5f) * line);
             if (Part("gahangar") is not { } hangar) return;
             int most = Count(hangar, r.Fork("count"));
-            float x = apron.Box.X0 + r.Float(0f, 8f);
+            float x = apron.Box.X0 + r.Range(0f, 8f);
             for (int k = 0; k < most; k++)
             {
                 var hs = Sizes(hangar, r.Fork("ga" + k));
                 if (x + hs["len"] > apron.Box.X1) break;
                 Building(hangar, x + hs["len"] / 2f, _s * (Back(apron.Box) + 3f + hs["depth"] / 2f), 0, -_s, r, 0.5f, hs);
-                x += hs["len"] + r.Float(4f, 10f);
+                x += hs["len"] + r.Range(4f, 10f);
             }
         }
 
@@ -246,7 +246,7 @@ public static partial class PlaceTypes
                 {
                     var cs = Sizes(carpark, r.Fork("carpark" + k));
                     float x = terminal.Box.Cx + (k % 2 == 0 ? 1 : -1) * along;
-                    SketchBox b = Box(x, Back(terminal.Box) + r.Float(6f, 12f) + cs["depth"] / 2f, cs["len"], cs["depth"]);
+                    SketchBox b = Box(x, Back(terminal.Box) + r.Range(6f, 12f) + cs["depth"] / 2f, cs["len"], cs["depth"]);
                     if (Free(Shape.Of(b), false, 3f)) built.Add(Lay(carpark, Shape.Of(b), cs));
                     if (k % 2 == 0) along += cs["len"] / 2f + 6f + carpark.Get("len", 60f).Hi / 2f;
                 }
@@ -270,7 +270,7 @@ public static partial class PlaceTypes
                     for (; e > 0 ? x + ws["len"] < x1 : x - ws["len"] > x0; x += e * 8f)
                         if (Building(works, x + e * ws["len"] / 2f, _s * (rv + rw / 2f + 6f + ws["depth"] / 2f), 0, -_s, r, 3f, ws) is { } done)
                         {
-                            x = e > 0 ? done.Box.X1 + r.Float(10f, 30f) : done.Box.X0 - r.Float(10f, 30f);
+                            x = e > 0 ? done.Box.X1 + r.Range(10f, 30f) : done.Box.X0 - r.Range(10f, 30f);
                             break;
                         }
                 }
@@ -289,10 +289,10 @@ public static partial class PlaceTypes
             }
             // The access road: out from the service road near the terminal, round a bend, then straight on to the gate.
             if (Part("access") is not { } access) return;
-            float aw = access.Get("w", 8f).Hi / 2f, ax = Math.Clamp(terminal?.Box.Cx ?? (x0 + x1) / 2f, x0 + 20f, x1 - 20f), bend = r.Float(25f, 45f) * MathF.PI / 180f;
+            float aw = access.Get("w", 8f).Hi / 2f, ax = Math.Clamp(terminal?.Box.Cx ?? (x0 + x1) / 2f, x0 + 20f, x1 - 20f), bend = r.Range(25f, 45f) * MathF.PI / 180f;
             for (int k = 0; k < 9; k++)
             {
-                float x = ax + (k % 2 == 0 ? 1 : -1) * (k + 1) / 2 * 16f, v1 = rv + r.Float(10f, 20f), run = r.Float(30f, 60f);
+                float x = ax + (k % 2 == 0 ? 1 : -1) * (k + 1) / 2 * 16f, v1 = rv + r.Range(10f, 20f), run = r.Range(30f, 60f);
                 Shape first = Shape.Run(x, _s * rv, x, _s * v1, aw);
                 if (x < x0 || x > x1 || !Free(first, true, 2f)) continue;
                 foreach (int side in new[] { -e, e, 0 })

@@ -228,7 +228,7 @@ public sealed class HarvesterBlades
                 {
                     // Into the hopper: all the meat that's left, and maybe a rare part.
                     tick.Meat += storage.Add(Items.Meat, (int)MathF.Ceiling(c.MeatLeft));
-                    var rng = Rng.For(c.Species.Seed, "drop", c.Id);
+                    var rng = Rng.For(c.Species.Seed, "drop", (long)c.Born);
                     if (c.Species.Drops.RarePart != "" && rng.Chance(c.Species.Drops.RareChance))
                         storage.Add(c.Species.Drops.RarePart, 1);
                     c.MeatLeft = 0f;

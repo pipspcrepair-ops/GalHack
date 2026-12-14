@@ -956,7 +956,7 @@ internal sealed partial class Depths
     {
         var face = Face(host, d, lv.J);
         if (face.Count == 0) return null;
-        var start = fromAnywhere ? face[R.Range(0, face.Count)] : face[face.Count / 2];
+        var start = fromAnywhere ? face[R.Below(face.Count)] : face[face.Count / 2];
         var (di, dk) = V(d);
         var (li, lk) = Lat(d);
         for (int l = len; l >= 4; l -= 3)
@@ -992,14 +992,14 @@ internal sealed partial class Depths
             var s = NewSpace("stope", "stope", ModuleKind.Hall, lv.J, 3, lv);
             s.Raw = true;
             int ci = c.I + (r + 1) * di, ck = c.K + (r + 1) * dk;
-            float phase = R.Float(0f, 6.28f);
+            float phase = R.Range(0f, 6.28f);
             for (int k = ck - r - 1; k <= ck + r + 1; k++)
                 for (int i = ci - r - 1; i <= ci + r + 1; i++)
                 {
                     float ang = MathF.Atan2(k - ck, i - ci), dist = MathF.Sqrt((i - ci) * (i - ci) + (k - ck) * (k - ck));
                     float edge = r + 0.6f * MathF.Sin(ang * 3f + phase) + 0.4f * MathF.Sin(ang * 5f - phase);
                     if (dist > edge) continue;
-                    int h = Math.Min(lv.H, Math.Max(2, (int)MathF.Round(3 + 2 * (1 - dist / Math.Max(1f, edge))) - (Hash.Cell(new Int3(i, 0, k), 77) % 3 == 0 ? 1 : 0)));
+                    int h = Math.Min(lv.H, Math.Max(2, (int)MathF.Round(3 + 2 * (1 - dist / Math.Max(1f, edge))) - (Hash.Of(77, i, 0, k) % 3 == 0 ? 1 : 0)));
                     s.Column(i, k, lv.J, h);
                 }
             if (!s.Has(c.I + di, c.K + dk)) continue;
@@ -1032,11 +1032,11 @@ internal sealed partial class Depths
             else
             {
                 var (_, pi, pk) = R.Pick(chambers);
-                float ang = R.Float(0f, 6.28f), dist = R.Float(11f, 17f);
+                float ang = R.Range(0f, 6.28f), dist = R.Range(11f, 17f);
                 ci = pi + MathF.Cos(ang) * dist;
                 ck = pk + MathF.Sin(ang) * dist;
             }
-            var s = Blob(lv, ci, ck, R.Float(3f, 5.5f), R.Float(2.5f, 4.5f), R.Float(0f, 3.14f));
+            var s = Blob(lv, ci, ck, R.Range(3f, 5.5f), R.Range(2.5f, 4.5f), R.Range(0f, 3.14f));
             if (s == null) continue;
             chambers.Add((s, ci, ck));
         }
@@ -1092,7 +1092,7 @@ internal sealed partial class Depths
     {
         for (int attempt = 0; attempt < 4; attempt++)
         {
-            float bow = R.Float(-0.45f, 0.45f);
+            float bow = R.Range(-0.45f, 0.45f);
             float mx = (a.I + b.I) / 2f + (b.K - a.K) * bow, mk = (a.K + b.K) / 2f - (b.I - a.I) * bow;
             var s = NewSpace("tunnel", "corridor", ModuleKind.Corridor, lv.J, Math.Min(lv.H, 3), lv);
             s.Raw = Def.Raw > 0.5f;

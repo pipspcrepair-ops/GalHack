@@ -18,7 +18,6 @@ public partial class WorldManager
     /// <summary>A star system with worlds made: its star, model, light, sky, far looks and the zones made in it.</summary>
     public sealed class SystemInPlay
     {
-        public int Star { get; init; }
         public StarSystem System { get; init; }
         public SystemShare Share { get; init; }
         public SkySystem Light;
@@ -73,10 +72,10 @@ public partial class WorldManager
     public SystemInPlay SystemOf(SurfaceZone z) => _systems.Find(s => s.Zones.Contains(z));
 
     /// <summary>The system in play a body is of, or null.</summary>
-    public SystemInPlay SystemOf(Orbiter body) => _systems.Find(s => IndexOf(s.System, body) >= 0);
+    public SystemInPlay SystemOf(Orbiter body) => body == null ? null : _systems.Find(s => s.System.Root.Key == body.Anchor.System);
 
     /// <summary>The system in play round a star of the catalogue, or null.</summary>
-    public SystemInPlay SystemAt(int star) => _systems.Find(s => s.Star == star);
+    public SystemInPlay SystemAt(ulong system) => _systems.Find(s => s.System.Root.Key == system);
 
     /// <summary>A system into play, from its first world (a fold makes one as it spools).</summary>
     internal void Add(SystemInPlay system) => _systems.Add(system);
@@ -98,7 +97,7 @@ public partial class WorldManager
     /// <summary>A system let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
     internal void FreeSystem(SystemInPlay a)
     {
-        foreach (Making m in _making.Values.Where(m => IndexOf(a.System, m.Root) >= 0).ToList())
+        foreach (Making m in _making.Values.Where(m => m.Root.Anchor.System == a.System.Root.Key).ToList())
             if (m.Ready) _making.Remove(m.Root); // made: its world goes with the rest below
             else Unmake(m); // still being made: it goes, made so far
         foreach (SurfaceZone z in a.Zones.ToList())
@@ -108,7 +107,6 @@ public partial class WorldManager
                 o.Space.Show(false, 0f);
                 o.Space.Release();
             }
-            foreach (object dead in _ids.Keys.Where(k => k is Vessel w && w.Zone == z || k is Slice.Items.Lootable l && z.IsNodeReady() && z.Loot.All.Contains(l)).ToList()) _ids.Remove(dead);
             Free(z);
         }
         a.Orbits.Clear();

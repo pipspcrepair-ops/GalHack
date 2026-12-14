@@ -36,7 +36,7 @@ public static class Decay
             var lvl = levels.FirstOrDefault(l => l.Storey == m.Storey);
             if (lvl == null || lvl.Wrongness < 0.45f || !rng.Chance(0.6f)) continue;
             // Find a stretch of the corridor's side wall with rock behind it.
-            foreach (Int3 cell in m.Cells.Where(p => p.Y == lvl.WalkY).OrderBy(p => Hash.Cell(p, 7)))
+            foreach (Int3 cell in m.Cells.Where(p => p.Y == lvl.WalkY).OrderBy(p => Hash.Of(7, p.X, p.Y, p.Z)))
             {
                 foreach (Dir h in Dirs.Horizontal)
                 {
@@ -57,7 +57,7 @@ public static class Decay
         {
             var lvl = levels.FirstOrDefault(l => p.Y >= l.WalkY - 1 && p.Y <= l.WalkY + 3);
             if (lvl == null || lvl.Wrongness < 0.7f || b.Role != Role.Wall) continue;
-            if (Hash.Cell(p, 13) % 100 > (lvl.Wrongness - 0.6f) * 120f) continue;
+            if (Hash.Of(13, p.X, p.Y, p.Z) % 100 > (lvl.Wrongness - 0.6f) * 120f) continue;
             var nb = b;
             nb.Color = b.Color.Lerp(StateTransforms.BloomDark, 0.45f + 0.3f * lvl.Wrongness);
             c.Blocks[p] = nb;
@@ -127,7 +127,7 @@ public static class Decay
             {
                 int top = windows.Max(w => w.Y);
                 var high = windows.Where(w => w.Y >= top - 4).ToList();
-                Int3 lit = high[rng.Range(0, high.Count)];
+                Int3 lit = high[rng.Below(high.Count)];
                 // The whole window, pane by pane: one lit tile reads as a fault, not a window.
                 var window = new HashSet<Int3> { lit };
                 var next = new Queue<Int3>(window);
@@ -174,7 +174,7 @@ public static class Decay
         {
             var roofs = layout.Modules.Where(m => !m.Underground && m.Kind is ModuleKind.Room or ModuleKind.Hall or ModuleKind.Corridor)
                 .Select(m => StateTransforms.TopOf(inst, m)).Where(t => t != null).Select(t => t!.Value).ToList();
-            if (roofs.Count > 0) inst.Markers.Add(new Marker("smoke", roofs[rng.Range(0, roofs.Count)], inst.State == PoiState.Infested ? "spores" : "smoke"));
+            if (roofs.Count > 0) inst.Markers.Add(new Marker("smoke", roofs[rng.Below(roofs.Count)], inst.State == PoiState.Infested ? "spores" : "smoke"));
         }
         inst.Markers.AddRange(x.Markers);
 
@@ -185,7 +185,7 @@ public static class Decay
             float w = lvl.Wrongness;
             if (w < 0.35f || inst.State == PoiState.Ruined && w < 0.6f) continue;
             if (m.Kind is ModuleKind.Stair or ModuleKind.Lift) continue;
-            int seeds = (int)MathF.Round((w - 0.3f) * (m.Kind == ModuleKind.Cave ? 6f : 2.5f) + rng.Float(0f, 0.8f));
+            int seeds = (int)MathF.Round((w - 0.3f) * (m.Kind == ModuleKind.Cave ? 6f : 2.5f) + rng.Range(0f, 0.8f));
             var roots = m.Cells.Where(c => inst.Blocks.Get(c).IsAir && !inst.Protected[c] && Touches(inst.Blocks, c)).ToList();
             rng.Shuffle(roots);
             foreach (Int3 r in inst.State == PoiState.Infested ? roots.Take(seeds) : Enumerable.Empty<Int3>())

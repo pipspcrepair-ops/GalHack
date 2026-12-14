@@ -46,11 +46,11 @@ public struct Shot
     public int Id;
     public WeaponDef Def;
     /// <summary>
-    /// Who fired it: a sleeper (a mounted gun's is its pilot), a creature or a town's person; null the world. Whom what it hits
-    /// turns on, who is credited, and what it must not meet as it leaves the muzzle. An object reference until root-fix tasks
-    /// T3.1a and T3.1b make it an ID (a known exception to ARCHITECTURE.md rule 7 till then).
+    /// Who fired it, by ID: a sleeper (a mounted gun's is its pilot), a creature or a town's person; 0 the world. Whom what it hits
+    /// turns on, who is credited, and what it must not meet as it leaves the muzzle. The world it flies in looks the ID up when it
+    /// needs the shooter; one that is gone is not there.
     /// </summary>
-    public object Source;
+    public ulong Source;
     public ShotState State;
     public Vector3 Pos, Vel;
     public float Age, Life, Damage, Speed;
@@ -80,9 +80,9 @@ public interface IShotWorld
     /// <summary>Acceleration of gravity here, m/sÂ².</summary>
     Vector3 Gravity(Vector3 at);
     /// <summary>The nearest thing along a segment, never <paramref name="ignore"/>; <paramref name="age"/> lets a shot leaving the muzzle pass its <paramref name="source"/>.</summary>
-    bool Sweep(Vector3 from, Vector3 to, object ignore, object source, float age, out ShotHit hit);
+    bool Sweep(Vector3 from, Vector3 to, object ignore, ulong source, float age, out ShotHit hit);
     /// <summary>A target for a seeker: what is nearest the aim line inside the cone, or the nearest living thing in range.</summary>
-    bool Seek(Seek kind, Vector3 from, Vector3 dir, float range, float coneCos, object source, out object target);
+    bool Seek(Seek kind, Vector3 from, Vector3 dir, float range, float coneCos, ulong source, out object target);
     /// <summary>Where a target is now (its middle), or false if it is gone or dead.</summary>
     bool Where(object target, out Vector3 at);
     /// <summary>Harm to what was hit: damage by class and tags, the noise and the look.</summary>
@@ -128,7 +128,7 @@ public sealed class ShotPool
     }
 
     /// <summary>Starts a shot; returns its slot, or -1 if the pool is full (the oldest flying one gives way first).</summary>
-    public int Spawn(WeaponDef def, object source, Vector3 at, Vector3 vel, float damage, int stagePierce = 0)
+    public int Spawn(WeaponDef def, ulong source, Vector3 at, Vector3 vel, float damage, int stagePierce = 0)
     {
         int slot = -1;
         for (int i = 0; i < Shots.Length; i++)

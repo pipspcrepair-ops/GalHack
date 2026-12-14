@@ -138,7 +138,8 @@ public partial class OrbitTest
     /// </summary>
     void WatchCloudHandOver()
     {
-        if (_game?.Spaceflight?.Below?.Sky?.Environment?.Sky?.SkyMaterial is not ShaderMaterial sky) return;
+        // (Only while playing: before then there is no sleeper, and no world they are on or over; no ground below, no sky of its own.)
+        if (_game?.Playing != true || _game.Spaceflight.Below?.Sky?.Environment?.Sky?.SkyMaterial is not ShaderMaterial sky) return;
         Vector3 eye = _game.Camera.GlobalPosition;
         float height = _game.InOrbit && _game.Spaceflight.Here is { } here ? here.Height(eye) : eye.Y;
         Variant set = sky.GetShaderParameter("clouds_shown");

@@ -92,6 +92,8 @@ public partial class MoonTest : Node
         if (_skiff == null) yield break;
         foreach (int x in ClimbOut()) yield return x;
         if (!_game.InOrbit) yield break;
+        foreach (int x in HandsInOrbit()) yield return x;
+        if (_game.Survivor.Seated != _skiff) yield break;
         Celestial moon = null;
         foreach (int x in ToTheMoon()) yield return x;
         if (_game.Spaceflight.Here != (moon = _game.Orbit.Moon)) yield break;
@@ -540,7 +542,7 @@ public partial class MoonTest : Node
         float sized = home * surface.Spec.GravityScale / _game.Surface.Spec.GravityScale; // the owner's ladder by size (22 Nov): 0.2 g at 8 km
         Check(MathF.Abs(g - sized) < 0.01f, $"its gravity comes from its size: {g:F1} m/s² on a {surface.Planet.Width / 1000:F0} km moon, the world's {home:F1} on {_game.Surface.Planet.Width / 1000:F0} km");
         if (moon.Body.Spec.Airless)
-            Check(surface.Weather.Sim.IsStill && surface.Planet.Sky.Density < SurfaceWeather.NoAir && _game.Suit.Beyond != null && _game.Suit.InVacuum && _game.Visor.SleeperIcons()[1].On,
+            Check(surface.Weather.Sim.IsStill && surface.Planet.Sky.Density < SurfaceWeather.NoAir && _game.Suit.InVacuum && _game.Visor.SleeperIcons()[1].On,
                 "no air: no weather, a black sky, the suit on its own oxygen and the visor's vacuum icon lit");
         else Check(surface.Planet.Sky.Density >= SurfaceWeather.NoAir, $"air of its own: its sky's density {surface.Planet.Sky.Density:F2}");
         var seen = surface.Planet.StarSystem;
@@ -568,6 +570,7 @@ public partial class MoonTest : Node
         Check(slid < MathF.Max(1f, 2f * _worldStride),
             $"a stride let go stops as on a planet in {g:F1} m/s²: let go at {speed:F1} m/s it carries on {slid:F2} m ({_worldStride:F2} m on the world at {s.Legs.WalkSpeed:F1} m/s)");
         MarkedHere(moon);
+        if (moon == _game.Orbit.Moon) foreach (int x in HandsOnMoon(moon)) yield return x;
         foreach (int x in _pilot.Board(v)) yield return x;
         Check(s.Seated == v, "and back into the Skiff's seat");
     }

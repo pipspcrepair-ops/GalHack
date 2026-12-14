@@ -49,7 +49,7 @@ public partial class ShotFx
 
     readonly List<Spark> _sparks = new();
     readonly List<Glow> _glows = new();
-    readonly Random _rng = new();
+    readonly Rng _rng = new(7); // bolts' shapes (an effect)
 
     /// <summary>For tests and pictures: bolts thrown (main and arcs), lightning flashes, and whether the repair cone shows.</summary>
     public int LightningBolts { get; private set; }
@@ -104,7 +104,7 @@ public partial class ShotFx
         {
             Vector3 a = centre + OnBox(half), b = centre + OnBox(half);
             LightningArcs++;
-            Throw(() => a, b, colour, look, 0.8f + 0.5f * (float)_rng.NextDouble(), 0.25f, 0.6f, forks: 0);
+            Throw(() => a, b, colour, look, 0.8f + 0.5f * _rng.Float(), 0.25f, 0.6f, forks: 0);
         }
     }
 
@@ -155,9 +155,9 @@ public partial class ShotFx
     /// <summary>A point on the surface of a box (half-sizes), any face.</summary>
     Vector3 OnBox(Vector3 half)
     {
-        float R() => (float)_rng.NextDouble() * 2f - 1f;
+        float R() => _rng.Float() * 2f - 1f;
         var p = new Vector3(R() * half.X, R() * half.Y, R() * half.Z);
-        switch (_rng.Next(3))
+        switch (_rng.Below(3))
         {
             case 0: p.X = MathF.Sign(R()) * half.X; break;
             case 1: p.Y = MathF.Sign(R()) * half.Y; break;
@@ -181,7 +181,7 @@ public partial class ShotFx
         _channels.Add(new BoltDraw.Channel(main, width, 1f));
         for (int f = 0; f < s.Forks && main.Count > 4; f++)
         {
-            Vector3 root = main[_rng.Next(1, main.Count * 2 / 3)], dir = b - root;
+            Vector3 root = main[_rng.Between(1, (main.Count * 2 / 3) - 1)], dir = b - root;
             float left = dir.Length();
             if (left < 0.3f) continue;
             Vector3 side = dir.Cross(MathF.Abs(dir.Y / left) > 0.9f ? Vector3.Right : Vector3.Up).Normalized().Rotated(dir / left, Random01() * MathF.Tau);
@@ -197,7 +197,7 @@ public partial class ShotFx
     const float BoltWidth = 0.11f;
 
     readonly List<BoltDraw.Channel> _channels = new();
-    float Random01() => (float)_rng.NextDouble();
+    float Random01() => _rng.Float();
 
     void TickLightning(float dt)
     {

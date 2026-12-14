@@ -106,7 +106,7 @@ public static class FarmEstate
         for (int i = i0 + 2; i < mid - 5; i += 3)
             foreach (int k in new[] { k0 + 2, k0 + 4, k1 - 4, k1 - 2 })
             {
-                int stack = k >= k1 - 6 ? 1 : 1 + (int)(Hash.Cell(new Int3(i, 0, k), 301) % 3);
+                int stack = k >= k1 - 6 ? 1 : 1 + (int)(Hash.Of(301, i, 0, k) % 3);
                 for (int h = 0; h < stack; h++)
                     p.Fill(i, h, k, i + 1, h, k + 1, new Block(BlockType.Crate, Material.Plant, (i + h) % 2 == 0 ? hay : old, Role.Prop));
             }
@@ -179,7 +179,7 @@ public static class FarmEstate
                 {
                     p.Lay(u, 0, 2 * k, new Block(BlockType.Bench, Material.Alloy, f.Steel.C, Role.Prop));
                     p.Lay(u, 0, 2 * k + 2, new Block(BlockType.Bench, Material.Alloy, f.Steel.C, Role.Prop));
-                    if (Hash.Cell(new Int3(u, n, k), 307) % 100 < 60)
+                    if (Hash.Of(307, u, n, k) % 100 < 60)
                         p.Lay(u, 1, 2 * k, new Block(BlockType.Plant, Material.Plant, new Rgb(0x4e, 0x6a, 0x3a), Role.Debris));
                 }
             p.Pipe(2 * i0 + 2, 3, 2 * ki + 9, Dir.East, 2 * (i1 - i0) - 3, f.Pipe);
@@ -292,7 +292,7 @@ public static class FarmEstate
             {
                 if (!p.Get(u, 0, v).IsAir) continue;
                 int row = (alongI ? v : u) % 6;
-                uint h = Hash.Cell(new Int3(u, kind, v), 311);
+                uint h = (uint)Hash.Of(311, u, kind, v);
                 if (row < 2) p.Lay(u, 0, v, new Block(BlockType.Plate, Material.Soil, soil, Role.Floor));
                 else if (row is 3 or 4 && (h % 100 < 34)) p.Sow(u, 0, v, kind);
             }
@@ -337,7 +337,7 @@ public static class FarmEstate
             {
                 int u = u0 + Math.Sign(u1 - u0) * t, v = v0 + Math.Sign(v1 - v0) * t;
                 if (!p.Get(u, 0, v).IsAir && p.Get(u, 0, v).Type != BlockType.Plate) continue;
-                if (Hash.Cell(new Int3(u / 8, 0, v / 8), 313) % 100 < 16) continue;
+                if (Hash.Of(313, u / 8, 0, v / 8) % 100 < 16) continue;
                 if (t % 4 == 0) p.Put(u, 0, v, new Block(BlockType.Pillar, Material.Timber, post, Role.Decor));
                 else p.Put(u, 0, v, wire);
             }

@@ -49,7 +49,7 @@ public partial class LandingTest : FocusScene
         Harness harness = Play.Drive.Harness;
         StartPlace start = game.Place;
         ulong seed = game.World.Seed;
-        WorldKey Key(int star, StarSystem system, Orbiter body) => WorldKey.At(seed, star, system.Bodies.ToList().IndexOf(body), Layer.Surface);
+        WorldKey Key(Orbiter body) => WorldKey.At(seed, body.Anchor, Layer.Surface);
         static string Say(Orbiter o) => $"{Charts.Tidy(o.Name)}, {o.Spec.GravityScale:F1} g, {o.Spec.WidthKm} km{(o.Spec.Airless ? ", airless" : "")}";
 
         // The four bodies. A moon light enough to land on (a start system may have none: that case then lacks its body, as the heavy one does); another star's world, as
@@ -57,16 +57,18 @@ public partial class LandingTest : FocusScene
         List<Orbiter> moons = start.System.Bodies.Where(o => o.Kind == OrbiterKind.Moon && o.Spec is { HighGravity: false } && o.Spec.GravityScale <= start.Body.Spec.GravityScale * 1.05f).ToList();
         Orbiter moon = moons.Count == 0 ? null : Pick(moons);
         WorldKey far = WorldChoice.KeyOf(StartAt.Star, start, seed);
-        StarSystem there = StarSystem.Of(start.Galaxy, far.Star, Requirements.None);
-        (StarSystem heavyIn, int heavyStar) = there.Bodies.Any(Heavy) ? (there, far.Star) : (start.System, start.Star);
+        int farStar = Harness.StarOf(start.Galaxy, far);
+        StarSystem there = StarSystem.Of(start.Galaxy, farStar, Requirements.None);
+        Orbiter farBody = there.Bodies.First(b => b.Anchor == far.Anchor);
+        StarSystem heavyIn = there.Bodies.Any(Heavy) ? there : start.System;
         List<Orbiter> heavies = heavyIn.Bodies.Where(Heavy).ToList();
         Orbiter heavy = heavies.Count == 0 ? null : Pick(heavies.Where(o => o.Spec.GravityScale == heavies.Min(h => h.Spec.GravityScale)).ToList());
         var cases = new List<(string Name, string Where, WorldKey? To, Orbiter Body)>
         {
             ("start", $"on the start world ({Say(start.Body)})", null, start.Body),
-            ("moon", moon == null ? null : $"on a moon ({Say(moon)})", moon == null ? null : Key(start.Star, start.System, moon), moon),
-            ("star", $"on another star's world, a new zone ({Say(there.Bodies[far.Body])})", far, there.Bodies[far.Body]),
-            ("heavy", heavy == null ? null : $"on a high-gravity world ({Say(heavy)})", heavy == null ? null : Key(heavyStar, heavyIn, heavy), heavy),
+            ("moon", moon == null ? null : $"on a moon ({Say(moon)})", moon == null ? null : Key(moon), moon),
+            ("star", $"on another star's world, a new zone ({Say(farBody)})", far, farBody),
+            ("heavy", heavy == null ? null : $"on a high-gravity world ({Say(heavy)})", heavy == null ? null : Key(heavy), heavy),
         };
         string only = Arg("case");
         if (only != null && cases.All(c => c.Name != only)) throw new ArgumentException($"--case={only}: one of {string.Join(", ", cases.Select(c => c.Name))}");
@@ -81,7 +83,7 @@ public partial class LandingTest : FocusScene
         {
             if (body == null)
             {
-                new GalHack.Testing.Wanted($"{(name == "moon" ? "light moon" : "high-gravity world")} in the systems of {start.Galaxy.Name(start.Star)}{(name == "moon" ? "" : $" or {start.Galaxy.Name(far.Star)}")}").Lacked(World.ToString());
+                new GalHack.Testing.Wanted($"{(name == "moon" ? "light moon" : "high-gravity world")} in the systems of {start.Galaxy.Name(start.Star)}{(name == "moon" ? "" : $" or {start.Galaxy.Name(farStar)}")}").Lacked(World.ToString());
                 continue;
             }
             GD.Print($"-- {name}: {where} --");

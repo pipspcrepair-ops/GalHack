@@ -178,8 +178,8 @@ public sealed class TerrainModel
                 if (a * a + c * c > reach * reach) return;
                 if (walked >= next && depth < 4 && width > 8f)
                 {
-                    float side = rng.NextFloat() < 0.5f ? -1f : 1f;
-                    bool dies = rng.NextFloat() < 0.3f;
+                    float side = rng.Float() < 0.5f ? -1f : 1f;
+                    bool dies = rng.Float() < 0.3f;
                     Grow(a, c, angle + side * rng.Range(0.5f, 1.1f), width * rng.Range(0.42f, 0.68f), depth + 1, dies ? f.Radius * rng.Range(0.2f, 0.45f) : float.MaxValue);
                     width *= rng.Range(0.76f, 0.92f);
                     heading -= side * rng.Range(0.08f, 0.28f); // the main channel leans the other way
@@ -936,7 +936,7 @@ public sealed class TerrainModel
         public ulong CellHash(int ix, int iy) => Hash.Of(_seed, Around(ix, _nx), Around(iy, _ny), _salt);
 
         /// <summary>A crater cell's hash, from the cell wrapped onto the planet (<see cref="Crater"/>): one mix of the grid's key, as the hot path's sample reads hundreds.</summary>
-        public ulong CraterCell(int ix, int iy) => Hash.Mix(_key ^ (ulong)Around(ix, _nx) * 0x9E3779B97F4A7C15UL ^ (ulong)Around(iy, _ny) * 0xC2B2AE3D27D4EB4FUL);
+        public ulong CraterCell(int ix, int iy) => Hash.Of(_key, Around(ix, _nx), Around(iy, _ny));
 
         /// <summary>
         /// The <paramref name="k"/>-th crater a cell may hold, from the cell's hash (<see cref="CraterCell"/>): whether it is there and its

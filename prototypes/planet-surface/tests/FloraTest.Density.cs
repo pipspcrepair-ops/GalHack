@@ -5,7 +5,6 @@ using Planets.Gen;
 using Planets.Look;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
-using Rng = Planets.Gen.Rng;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
 
@@ -31,7 +30,7 @@ public partial class FloraTest
                 int trees = 0, chunks = 60;
                 for (int i = 0; i < chunks; i++)
                 {
-                    int fx = (int)(rng.NextFloat() * tiles.CountX), fz = (int)(rng.NextFloat() * tiles.CountZ);
+                    int fx = (int)(rng.Float() * tiles.CountX), fz = (int)(rng.Float() * tiles.CountZ);
                     var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
                     FarBuilder.Build(job, w.Source, w.Palette, new HashSet<long>());
                     if (job.Error != null) throw job.Error;

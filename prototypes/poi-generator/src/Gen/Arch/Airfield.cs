@@ -86,12 +86,12 @@ public static class Airfield
         }
         var passages = new HashSet<int> { bays.Count / 3, bays.Count * 2 / 3 };
         var doors = new HashSet<int>();
-        if (bays.Count > 8) passages.Add(r.Range(0, bays.Count));
+        if (bays.Count > 8) passages.Add(r.Below(bays.Count));
         string[] kinds = { "baggage", "office", "shop", "cafe", "staff", "toilets", "shop", "office" };
         // One bay walled off behind its neighbour, its only way in a breakable panel in the wall between (found by
         // exploring, never by a lock).
         var walled = Enumerable.Range(1, bays.Count - 1).Where(b => !passages.Contains(b) && !passages.Contains(b - 1)).ToList();
-        int hidden = walled.Count > 0 ? walled[r.Range(0, walled.Count)] : -1, beside = -1;
+        int hidden = walled.Count > 0 ? walled[r.Below(walled.Count)] : -1, beside = -1;
         for (int b = 0; b < bays.Count; b++)
         {
             var (a0, a1) = bays[b];
@@ -112,7 +112,7 @@ public static class Airfield
                 p.Lamp(2 * at, 2 * H - 1, 2 * band0 + 5, pass, 1f, 10f);
                 continue;
             }
-            string what = kinds[r.Range(0, kinds.Length)];
+            string what = kinds[r.Below(kinds.Length)];
             bool toHall = what is "baggage" or "office" or "staff" ? true : r.Chance(0.4f);
             int room = beside = p.Room(ModuleKind.Room, what, 0, a0, 0, band0, a1, H - 1, band1);
             p.Door((a0 + a1) / 2, 0, toHall ? band1 + 1 : band0 - 1, true, room, toHall ? hall : concourse);
@@ -179,7 +179,7 @@ public static class Airfield
             p.Fill(1, j, K1 - 4, I1 - 1, j + H - 1, K1 - 4, Solid(f.Panel, Role.Wall));
             p.Glazed(2, j + 1, K1, I1 - 2, K1);
             p.Glazed(2, j + 1, 0, I1 - 2, 0);
-            int vault = s == storeys - 1 ? r.Range(0, 2) : -1;
+            int vault = s == storeys - 1 ? r.Below(2) : -1;
             for (int i = 1; i <= I1 - 1;)
             {
                 int w = Math.Min(r.Between(5, 9), I1 - i);
@@ -221,7 +221,7 @@ public static class Airfield
         p.Plinth(0, 0, I1, K1, 0);
         p.Weathers(-1, 0, -1, I1 + 1, H + 1, K1 + 1, H);
         p.Approach(mid, K1 + 2, Dir.South);
-        int ow = Math.Clamp(I1 / 4 + p.R.Range(-1, 2), 2, Math.Max(2, I1 - 6));
+        int ow = Math.Clamp(I1 / 4 + p.R.Between(-1, 1), 2, Math.Max(2, I1 - 6));
         int office = p.Room(ModuleKind.Vault, "office", 0, 1, 0, 1, ow, H - 1, K1 - 1);
         p.Fill(ow + 1, 0, 1, ow + 1, H - 1, K1 - 1, Solid(f.Panel, Role.Wall));
         int hall = p.Room(ModuleKind.Hall, "hall", 0, ow + 2, 0, 1, I1 - 1, H - 1, K1 - 1);
@@ -339,7 +339,7 @@ public static class Airfield
             below = room;
         }
         // The cab: a block over the shaft on every side, glazed between corner posts.
-        int jc = n * P, o = Math.Max(1, (part.Int("cab", 10) / 2 - (S1 + 1)) / 2 + 1) + p.R.Range(0, 2);
+        int jc = n * P, o = Math.Max(1, (part.Int("cab", 10) / 2 - (S1 + 1)) / 2 + 1) + p.R.Below(2);
         int c0 = -o, c1 = S1 + o, e0 = -o, e1 = T1 + o;
         p.Shell(c0, e0, c1, e1, jc, H, f.Wall, f.Roof);
         for (int y = jc; y <= jc + 1; y++)
@@ -396,7 +396,7 @@ public static class Airfield
         for (int k = 3; k < K1 - (deep ? 7 : 1); k += 2)
             foreach (int u in new[] { 2, 2 * I1 - 1 })
             {
-                int pick = rng.Range(0, 4);
+                int pick = rng.Below(4);
                 if (pick == 0) continue;
                 p.Prop(u, 0, 2 * k, pick == 1 ? BlockType.Bench : pick == 2 ? BlockType.Crate : BlockType.Machine, Material.Steel, pick == 2 ? f.Rust.C : f.Steel.C);
             }

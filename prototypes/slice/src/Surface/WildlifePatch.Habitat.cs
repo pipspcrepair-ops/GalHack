@@ -2,7 +2,6 @@ using System;
 using Godot;
 using Planets.Gen;
 using Wildlife;
-using Rng = Wildlife.Rng;
 
 namespace Slice.Surface;
 

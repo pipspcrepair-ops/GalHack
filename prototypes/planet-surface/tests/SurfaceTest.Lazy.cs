@@ -22,7 +22,7 @@ public partial class SurfaceTest
         var spec = PlanetSpec.Roll((ulong)new Random().NextInt64(), Archetype.Temperate, 0);
         PlanetWorld a = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
         int builtAtLoad = a.Pois.Count(p => p.Built != null);
-        GD.Print($"      {spec}: {a.Pois.Count} places; {PlanetWorld.LastTimes}");
+        GD.Print($"      {spec}: {a.Pois.Count} places; {a.Context.Times}");
         PlanetWorld b = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
         await Task.Run(() => { foreach (var p in a.Pois) p.Build(); });
         await Task.Run(() => Parallel.ForEach(b.Pois.Reverse(), p => p.Build()));

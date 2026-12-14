@@ -158,16 +158,16 @@ public partial class PoiTest
     static CityLot RollLot(string kind, Rng rng)
     {
         float fall = rng.Float();
-        int Step() => rng.Chance(0.4f) ? rng.Range(1, 6) : 0;
+        int Step() => rng.Chance(0.4f) ? rng.Between(1, 5) : 0;
         return kind switch
         {
-            "tower" => new CityLot(kind, rng.Range(17, 19), 17, rng.Range(2, 31), rng.Range(0, 1000), fall, Lean: rng.Chance(0.3f), Toppled: rng.Chance(0.2f)),
-            "midrise" => new CityLot(kind, rng.Range(12, 16), 17, rng.Range(2, 9), rng.Range(0, 1000), fall, Lean: rng.Chance(0.2f)),
-            "terrace" => new CityLot(kind, new[] { 9, 10, 13, 14, 17 }[rng.Range(0, 5)], 17, rng.Range(1, 4), rng.Range(0, 1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
-            "house" => new CityLot(kind, rng.Range(10, 13), 17, rng.Range(1, 3), rng.Range(0, 1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
-            "works" => new CityLot(kind, rng.Range(17, 21), 17, 1, rng.Range(0, 1000), fall),
-            "police" or "fire" => new CityLot(kind, rng.Range(15, 21), 17, 2, rng.Range(0, 1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
-            _ => new CityLot(kind, 34, 34, 1, rng.Range(0, 1000), fall),
+            "tower" => new CityLot(kind, rng.Between(17, 18), 17, rng.Between(2, 30), rng.Below(1000), fall, Lean: rng.Chance(0.3f), Toppled: rng.Chance(0.2f)),
+            "midrise" => new CityLot(kind, rng.Between(12, 15), 17, rng.Between(2, 8), rng.Below(1000), fall, Lean: rng.Chance(0.2f)),
+            "terrace" => new CityLot(kind, new[] { 9, 10, 13, 14, 17 }[rng.Below(5)], 17, rng.Between(1, 3), rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+            "house" => new CityLot(kind, rng.Between(10, 12), 17, rng.Between(1, 2), rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+            "works" => new CityLot(kind, rng.Between(17, 20), 17, 1, rng.Below(1000), fall),
+            "police" or "fire" => new CityLot(kind, rng.Between(15, 20), 17, 2, rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+            _ => new CityLot(kind, 34, 34, 1, rng.Below(1000), fall),
         };
     }
 

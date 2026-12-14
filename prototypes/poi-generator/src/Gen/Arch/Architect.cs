@@ -35,7 +35,7 @@ public static class Architect
         string? last = null;
         for (int attempt = 0; attempt < MaxAttempts; attempt++)
         {
-            var rng = new Rng(Hash.Combine(seed, (ulong)rarity + 1, 0xA2C417EUL + (ulong)attempt * 0x9E37UL));
+            var rng = new Rng(Hash.Of(seed, (ulong)rarity + 1, 0xA2C417EUL + (ulong)attempt * 0x9E37UL));
             // The family's own style kit re-skins its program or site (a flavour, such as alien).
             // A part of a typed place brings its own plan (PlaceTypes.Piece); otherwise the variant's or the family's.
             SiteDef? site = hints?.Site ?? ((variant.Site ?? family.Site) is { } id ? lib.Sites[id] : null);
@@ -191,15 +191,13 @@ public static class LayoutCheck
             if (room.Cells.Any(reach.Contains)) { problems.Add($"hidden room at {room.Min} is reachable without breaking in"); continue; }
             var broken = g.Clone();
             foreach (Int3 w in s.WallCells) broken.Set(w, Block.Air);
-            var reach2 = new NavGrid(broken, layout.Occupied, x.Lifts, x.InSpace).Reachable(layout.EntranceCell);
-            if (!room.Cells.Any(reach2.Contains)) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
+            if (!new NavGrid(broken, layout.Occupied, x.Lifts, x.InSpace).Reaches(layout.EntranceCell, new HashSet<Int3>(room.Cells))) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
         }
 
         // Breaches are alternative ways in: from the lip, down the slope, into the room.
         foreach (var b in x.Breaches)
         {
-            var fromLip = nav.Reachable(b.SurfaceCell);
-            if (!layout.Modules[b.Module].Cells.Any(fromLip.Contains)) problems.Add($"breach at {b.SurfaceCell} doesn't lead into its room");
+            if (!nav.Reaches(b.SurfaceCell, new HashSet<Int3>(layout.Modules[b.Module].Cells))) problems.Add($"breach at {b.SurfaceCell} doesn't lead into its room");
         }
 
         var floating = Structure.Floating(g, layout.Occupied, x.InSpace ? StationAnchors(layout) : null);

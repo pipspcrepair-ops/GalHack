@@ -325,7 +325,7 @@ public sealed class StructureBar
         if (n == 0) return null;
         from /= n;
         along = along.Normalized();
-        return arms.Sweep(from.ToNumerics(), (from + along * reach).ToNumerics(), _v, null, 0f, out var hit) ? hit.Point.ToGodot() : from + along * reach;
+        return arms.Sweep(from.ToNumerics(), (from + along * reach).ToNumerics(), _v, 0, 0f, out var hit) ? hit.Point.ToGodot() : from + along * reach;
     }
 
     /// <summary>The muzzle of every gun on it, world (tests: where its next shots leave from).</summary>

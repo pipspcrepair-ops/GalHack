@@ -92,7 +92,7 @@ public sealed partial class Voice
             }
             case VocalKind.Laugh:
             {
-                int ha = rng.Int(3, 6);
+                int ha = rng.Between(3, 6);
                 for (int i = 0; i < ha; i++)
                 {
                     float k = i / (float)ha;
@@ -103,7 +103,7 @@ public sealed partial class Voice
             }
             case VocalKind.Cry:
             {
-                int wails = rng.Int(2, 4);
+                int wails = rng.Between(2, 4);
                 for (int i = 0; i < wails; i++)
                 {
                     parts.Add(V(rng.Range(0.45f, 0.65f) / tempo, t => 1.15f + 0.35f * MathF.Sin(t * MathF.PI) - 0.2f * t + 0.05f * MathF.Sin(t * 40f), (700f, 1100f), (450f, 1500f), t => Attack(t, 0.12f, 0.3f), 0.2f));

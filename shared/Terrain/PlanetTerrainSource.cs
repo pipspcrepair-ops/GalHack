@@ -699,7 +699,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
 
     // ---- Chunks ---------------------------------------------------------------------------
 
-    public void GenerateChunk(Int3 chunk, Span<float> density, Span<CellMaterial> material)
+    public void GenerateChunk(Int3 chunk, ChunkCells cells, Span<float> density, Span<CellMaterial> material)
     {
         Column column = ColumnAt(chunk.X, chunk.Z);
         int ox = chunk.X * S, oy = chunk.Y * S, oz = chunk.Z * S;
@@ -707,16 +707,21 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
         // Above everything in the column: open sky, no work.
         if (oy > column.Max + Limit + 1)
         {
-            density.Fill(-Limit);
-            material.Fill(CellMaterial.Air);
+            for (int ly = cells.From.Y; ly < cells.To.Y; ly++)
+            for (int lz = cells.From.Z; lz < cells.To.Z; lz++)
+            for (int lx = cells.From.X; lx < cells.To.X; lx++)
+            {
+                density[cells.Index(lx, ly, lz)] = -Limit;
+                material[cells.Index(lx, ly, lz)] = CellMaterial.Air;
+            }
             return;
         }
 
         List<OreBody> deposits = OreBodiesNear(ox, oz);
         List<TerrainStamp> stamps = StampsNear(ox, oz);
         List<CaveMouth> mouths = MouthsNear(ox, oz);
-        for (int lz = 0; lz < S; lz++)
-        for (int lx = 0; lx < S; lx++)
+        for (int lz = cells.From.Z; lz < cells.To.Z; lz++)
+        for (int lx = cells.From.X; lx < cells.To.X; lx++)
         {
             int x = ox + lx, z = oz + lz;
             int hi = lx + 1 + P * (lz + 1);
@@ -742,9 +747,9 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
                     padded |= t.Weight(x + 0.5, z + 0.5) > 0f;
             if (padded) caves = 0f; // a place's foundations are never undercut by a cave
 
-            for (int ly = 0; ly < S; ly++)
+            for (int ly = cells.From.Y; ly < cells.To.Y; ly++)
             {
-                int i = lx + S * (lz + S * ly);
+                int i = cells.Index(lx, ly, lz);
                 int y = oy + ly;
                 float depth = h - (y + 0.5f);
                 float dist = depth * slopeScale;

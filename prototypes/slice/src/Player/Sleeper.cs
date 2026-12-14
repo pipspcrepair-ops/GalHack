@@ -21,16 +21,23 @@ public sealed class Sleeper : IDamageSink
 {
     public Survivor Body { get; private set; }
 
-    /// <summary>Who they are in the game, from 0 in the order they woke (<see cref="Slice.Game.Game.AddSleeper"/>): kept as others come and go.</summary>
-    public int Id { get; init; }
+    /// <summary>
+    /// Their ID (ARCHITECTURE.md 4), made in play in the world they woke on (<see cref="Slice.Game.Game.AddSleeper"/>): their ledger
+    /// record's, and what a shot they fire names them by. Kept as others come and go, and across deaths and worlds.
+    /// </summary>
+    public ulong Id { get; init; }
 
     /// <summary>The stream their rounds spread by, theirs alone (seeded from the world they woke on and who they are).</summary>
-    public Wildlife.Rng Spread { get; init; }
+    public Rng Spread { get; init; }
     public Suit Suit { get; }
     public PlayerInventory Pack { get; }
     public Progress Progress { get; }
     public SleeperTarget Target { get; }
     public RespawnChoices Respawn { get; }
+    /// <summary>Their weapons in hand, magazines and all: theirs wherever they go.</summary>
+    public Slice.Arms.HeldGuns Guns { get; }
+    /// <summary>Their suit's ore scanner: the nearest deposits round them, in the world they are in (what they find is theirs).</summary>
+    public DepositFinder Deposits { get; } = new();
 
     /// <summary>The container open beside their bag (E on it), or null.</summary>
     public Slice.Game.OpenContainer Opened;
@@ -56,9 +63,11 @@ public sealed class Sleeper : IDamageSink
     public Sleeper(Survivor body, Suit suit, PlayerInventory pack, Progress progress, RespawnChoices respawn, Func<Vector3, bool> sheltered)
     {
         Suit = suit;
+        suit.Wearer = this;
         Pack = pack;
         Progress = progress;
         Respawn = respawn;
+        Guns = new Slice.Arms.HeldGuns(this);
         Target = new SleeperTarget(this, sheltered);
         Rebody(body);
     }
@@ -115,6 +124,9 @@ public sealed class Sleeper : IDamageSink
     public bool OpenHelmet, CrouchedWhenSeized;
     /// <summary>How far through breaking a sealed-helmet hold they are, 0 to 1.</summary>
     public float Struggle;
+
+    /// <summary>The worm mass whose worms have them by the legs and body this tick (Game.Husks' tangle), or null.</summary>
+    public WormMass Worms;
 }
 
 /// <summary>A sleeper as wildlife sees them: where they stand (in the frame of the patch of their world that has them), where they look, how hurt they are.</summary>

@@ -81,7 +81,7 @@ public partial class ArrangeTest : TestBase
     {
         foreach (var (roomId, set) in _arr.Rooms)
         {
-            var room = new DecoRoom { Width = 9, Depth = 7, RoomId = roomId, Doors = { new DecoDoor(DecoWall.South, 4.5f, 2f) }, Seed = DecoHash.Fnv(roomId), State = "abandoned" };
+            var room = new DecoRoom { Width = 9, Depth = 7, RoomId = roomId, Doors = { new DecoDoor(DecoWall.South, 4.5f, 2f) }, Seed = Hash.Of(roomId), State = "abandoned" };
             DecoPlan plan = _poi.Dress(room);
             // A room may name a recipe: it furnishes from the recipe's own set.
             string expect = _arr.Recipes.TryGetValue(set, out DecoSetPlan recipe) ? recipe.Set : set;
@@ -338,7 +338,7 @@ public partial class ArrangeTest : TestBase
                         {
                             DecoRoom room = MakeRoom(set, recipe, w, d, doors, state, seed * 1000 + (ulong)(w * 10 + d));
                             DecoPlan plan = _poi.Dress(room);
-                            _print = unchecked(_print * 1099511628211UL ^ GalHack.Deco.DecoHash.Fnv(plan.Fingerprint()));
+                            _print = unchecked(_print * 1099511628211UL ^ Hash.Of(plan.Fingerprint()));
                             _rooms++;
                             _placements += plan.Placements.Count;
                             List<string> bad = Audit(plan);
@@ -424,7 +424,7 @@ public partial class ArrangeTest : TestBase
             foreach (DecoTech tech in new[] { DecoTech.Low, DecoTech.Mid, DecoTech.High })
                 foreach (string state in new[] { "active", "abandoned", "ruined" })
                 {
-                    DecoRoom room = _poi.SiteRoom(site, DecoHash.Fnv(site) + (ulong)tech * 17, tech, state);
+                    DecoRoom room = _poi.SiteRoom(site, Hash.Of(site) + (ulong)tech * 17, tech, state);
                     DecoPlan plan = _poi.DressSite(room);
                     sites++;
                     var bad = Audit(plan);

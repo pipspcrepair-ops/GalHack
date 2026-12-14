@@ -40,7 +40,7 @@ public sealed partial class WorldLife
             h.Young = null;
             h.Index = 300 + hosts[i].Index;
             h.Id = hosts[i].Id + "-hollow";
-            _generator.CorruptSpecies(h, Rng.Mix(hosts[i].Seed, 0x4011));
+            _generator.CorruptSpecies(h, Hash.Of(hosts[i].Seed, 0x4011));
             Aggressive(h, 8f);
             list.Add(h);
         }
@@ -48,13 +48,13 @@ public sealed partial class WorldLife
         // beasts, a stalker of the world's make taken by it, so a place it took always holds them.
         if (list.Count == 0)
         {
-            ulong seed = Rng.Mix(Seed, 0x4012);
+            ulong seed = Hash.Of(Seed, 0x4012);
             Species h = _generator.RollOne(seed, "stalker", Behaviour.Predator, Alienness);
             h.Mate = null;
             h.Young = null;
             h.Index = 299;
             h.Id = $"{Seed:x}-stalker-hollow";
-            _generator.CorruptSpecies(h, Rng.Mix(seed, 0x4011));
+            _generator.CorruptSpecies(h, Hash.Of(seed, 0x4011));
             Aggressive(h, 8f);
             list.Add(h);
         }
@@ -116,7 +116,7 @@ public sealed partial class WorldLife
         if (!Robots.Allowed(World)) return list;
         for (int i = 0; i < 2; i++)
         {
-            ulong seed = Rng.Mix(Seed, 0xC7B0 + (ulong)i);
+            ulong seed = Hash.Of(Seed, 0xC7B0 + (ulong)i);
             var rng = Rng.For(seed, "graft");
             Species s = People.Person(seed, i == 0 ? PersonRole.Guard : PersonRole.Raider, Occupancy.Raider);
             Figure f = s.Figure;
@@ -128,7 +128,7 @@ public sealed partial class WorldLife
             f.Wear.RemoveWhere(w => HumanBody.Slot(w) is "head" or "mouth" or "eyes" or "over");
             f.Wear.Add("suit_helmet");
             f.Accent = Color.FromHsv(rng.Pick(new[] { 0f, 0.08f, 0.5f }), 0.9f, 1f);
-            f.LongArm = rng.Int(0, 1);
+            f.LongArm = rng.Between(0, 1);
             f.ArmStretch = rng.Range(1.12f, 1.24f);
             f.Wrongs |= Wrong.Arm;
             f.Measure();

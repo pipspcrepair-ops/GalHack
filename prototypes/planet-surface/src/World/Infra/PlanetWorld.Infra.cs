@@ -33,15 +33,20 @@ public sealed partial class PlanetWorld
         }
     }
 
+    // The roads' ground, on a world that was lived on: the cores but the one the build runs on.
+    static partial void ReadAhead(WorldMap map, PlanetTerrainSource bare, WorldProfile profile, ref object ahead)
+    {
+        if (profile is { Inhabited: true }) ahead = new RoadGround(map, bare, System.Math.Max(1, PlanetSurface.Terrain.TerrainStreamer.Cores - 1));
+    }
+
     static partial void PlanAround(PlanetSpec spec, PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile, LandingSite landing, List<TerrainStamp> stamps,
-        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, ref object around)
+        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, object ahead, ref object around)
     {
         // The roads, railways, bridges and tunnels between the places, laid after the places' own stamps.
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var laps = new List<string>();
-        void Lap(string what) { laps.Add($"{what} {clock.Elapsed.TotalSeconds:F1}"); clock.Restart(); }
-        var infra = InfraNetwork.Plan(map, bare, pois, profile, Hash.Of(spec.Seed, 0x1AF7));
-        Lap("roads");
+        void Lap(string what) { context.Times.Add($"infrastructure: {what}", clock.Elapsed.TotalMilliseconds); clock.Restart(); }
+        var infra = InfraNetwork.Plan(map, ahead as RoadGround, pois, profile, Hash.Of(spec.Seed, 0x1AF7), context.Times);
+        clock.Restart();
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
         infra.City = CityPlan.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0xC171));
         if (infra.City != null)
@@ -90,16 +95,15 @@ public sealed partial class PlanetWorld
         // The ground each place's people made round it, painted by the terrain shader: its pads are marked so the mesh leaves them to it.
         infra.Grounds = MadeGrounds.Plan(infra, pois, stamps, profile, map.WidthMeters, map.HeightMeters);
         Lap("grounds");
-        LastAroundTimes = string.Join(", ", laps);
         around = infra;
     }
 
-    static partial void FinishAround(PlanetSpec spec, PlanetTerrainSource source, List<PoiSite> pois, object around)
+    static partial void FinishAround(PlanetSpec spec, PlanetTerrainSource source, List<PoiSite> pois, object around, BuildTimes times)
     {
         if (around is not InfraNetwork infra) return;
         source.Grounds = infra.Grounds;
         // Power lines and wrecked traffic stand on the finished ground, beside the roads.
-        infra.Power = PowerLines.Plan(infra, source, Hash.Of(spec.Seed, 0x90E7));
-        infra.Wrecks = Wrecks.Plan(infra, source, pois, Hash.Of(spec.Seed, 0x3EC5));
+        infra.Power = times.Time("finishing: power lines", () => PowerLines.Plan(infra, source, Hash.Of(spec.Seed, 0x90E7)));
+        infra.Wrecks = times.Time("finishing: wrecks", () => Wrecks.Plan(infra, source, pois, Hash.Of(spec.Seed, 0x3EC5)));
     }
 }

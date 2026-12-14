@@ -235,7 +235,7 @@ public partial class FoldTest : Node
         foreach (int x in Settle()) yield return x;
         Levels atB = Measure($"at {Catalogue.Name(b)}");
         Level(atA, atB, "A to B");
-        var crateRecord = Worlds.Ledger.Table.All.FirstOrDefault(r => r.ZoneId.StartsWith(ZoneLedger.StarZoneOf(a) + "/") && r.Type == "container");
+        var crateRecord = Worlds.Ledger.Table.All.FirstOrDefault(r => r.Type == "container" && Worlds.Ledger.ZoneOf(r.Id)?.Anchor.System == Worlds.Profile.System(a).Root.Key);
         Check(crateRecord != null && crateRecord.Items == 10, $"what was left at A waits in the ledger, in A's zone, with its place ({crateRecord?.Id ?? "no record"} in {crateRecord?.ZoneId})");
 
         // Back to A from B: from another side than the first time, into the same frame.
@@ -359,8 +359,10 @@ public partial class FoldTest : Node
         float g = surface.Physics.Zone.Strength, wantG = _game.Surface.Physics.Zone.Strength * surface.Spec.GravityScale / _game.Surface.Spec.GravityScale;
         Check(MathF.Abs(g - wantG) < 0.02f, $"its gravity from its own size: {g:F2} m/s² ({surface.Spec.GravityScale:F2} g; the start world {_game.Surface.Physics.Zone.Strength:F2})");
         bool airless = here.Sky.Density < SurfaceWeather.NoAir;
-        Check(airless == world.Spec.Airless && (_game.Suit.Beyond != null) == airless,
-            $"its air its own: {(airless ? "none, the suit sealed against space" : $"density {here.Sky.Density:F2}, the suit on its own oxygen")}");
+        SurvivalVitals.Model.Pos suitAt = _game.Suit.Sim.Player.Position;
+        double feltO2 = _game.Suit.World(suitAt, _game.Suit.Sim.Time).OxygenPercent, ownO2 = surface.Outside(suitAt, _game.Suit.Sim.Time, out _).OxygenPercent;
+        Check(airless == world.Spec.Airless && feltO2 == ownO2 && (!airless || feltO2 <= 0),
+            $"its air its own: {(airless ? "none, the suit sealed against space" : $"density {here.Sky.Density:F2}")}, the suit feeling its {feltO2:F1}% oxygen (the world's {ownO2:F1}%)");
         int creatures = surface.Wildlife?.Sim?.Creatures.Count ?? 0;
         bool barren = here.Flora?.Book?.Barren ?? true;
         Check(here.Flora != start.Flora && (!airless || barren && creatures == 0),
@@ -370,12 +372,31 @@ public partial class FoldTest : Node
         Check(own && key != homeKey, $"its flora and fauna from its own roll (T2.4), read apart from the start world's: {rolled}; {home}");
         OnlyHere(surface, $"on {name}");
         if (Shooting) Shot("fold-5-foreign-landed");
+        foreach (int x in HandsAbroad(name)) yield return x;
 
         // Back up, and back to the star.
         foreach (int x in Climb()) yield return x;
         if (!Check(_game.Orbit == orbit && Flight.Band >= 1f, $"up off {name} into its orbit, clear of the band")) yield break;
         foreach (int x in Warp(system.Star)) yield return x;
         Check(_game.Orbit.Home.Body == system.Star && Flight.YourSystem == away && away.Orbits.Contains(_game.Orbit), $"back round {star}'s star, in its own zone ({_game.Orbit.Name})");
+    }
+
+    /// <summary>Out of the seat onto a world at another star: the suit feels its air, a pistol and the tool work on a hull and the tool on its ground, a raider fires into its own shots, it is built on; and back in.</summary>
+    IEnumerable<int> HandsAbroad(string name)
+    {
+        string on = $"on {name}, at another star";
+        GD.Print($"-- hands {on} --");
+        foreach (int x in _drive.Harness.StepOut(_ship, 9f)) yield return x;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        if (!Check(_game.Survivor.Seated == null && _game.Survivor.Zone == _game.Zone, $"{on}: out of the seat onto its ground")) yield break;
+        OffWorld.SuitReadsHere(_game, on);
+        foreach (int x in OffWorld.OnHull(_game, _drive, on)) yield return x;
+        foreach (int x in OffWorld.Gathers(_game, _drive, on)) yield return x;
+        foreach (int x in OffWorld.RaiderFires(_game, _drive, _rng, _game.Survivor.WorldFeet - _ship.Body.Position.ToGodot(), on)) yield return x;
+        foreach (int x in OffWorld.Builds(_game, _drive, on)) yield return x;
+        foreach (int x in OffWorld.ViewReadsHere(_game, _drive, on)) yield return x;
+        foreach (int x in _pilot.Board(_ship)) yield return x;
+        Check(_game.Survivor.Seated == _ship, $"{on}: back in the ship's seat");
     }
 
     /// <summary>
@@ -518,7 +539,7 @@ public partial class FoldTest : Node
         StarSystem system = Flight.SystemHere;
 
         // The right star, and its own system.
-        Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(star),
+        Check(Flight.StarHere == star && Flight.Stars.Here == star && here.Home.Body == system.Star && !here.HasGlobe && _game.SleepersFaction.Charts.Visited.Contains(system.Root.Key),
             $"arrived round {Catalogue.Name(star)}: the space round its star, its sky and the charts agree");
         StarSystem catalogue = StarSystem.Of(Catalogue, star, Worlds.Profile.Carried(star));
         Check(system.StarKey == Catalogue.SystemSeed(star) && Same(system, catalogue), $"its system is the catalogue star's own, built again from its seed the same: {Describe(system)}");
@@ -627,20 +648,20 @@ public partial class FoldTest : Node
     // ---- What was left -----------------------------------------------------------------------
 
     /// <summary>Everything held at home but the sleeper and the ship (and what rides it): id, zone, items, blocks.</summary>
-    Dictionary<string, (string Zone, int Items, int Blocks)> Left()
+    Dictionary<string, (WorldKey Zone, int Items, int Blocks)> Left()
     {
         // A bag of our own by the bunker's way out.
         _game.Surface.Loot.Spill(Bill.Of(("stone", 5)), _game.Start + new Vector3(3f, 1f, 3f), Claim.Sleepers, _game.Local);
         return Home();
     }
 
-    Dictionary<string, (string Zone, int Items, int Blocks)> Home() => Worlds.Holders()
-        .Where(h => h.Id != ZoneLedger.Sleeper && h.Ship == null && h.Zone.StartsWith(ZoneLedger.StarZoneOf(Worlds.HomeStar) + "/") && !h.Zone.StartsWith("cabin/") && h.Id != IdOfShip())
+    Dictionary<string, (WorldKey Zone, int Items, int Blocks)> Home() => Worlds.Holders()
+        .Where(h => h.Type != "sleeper" && h.Ship == null && h.Zone.Kind == WorldKind.Anchored && h.Zone.Anchor.System == Worlds.HomeSystem.Root.Key && h.Id != IdOfShip())
         .ToDictionary(h => h.Id, h => (h.Zone, h.Items.Total, h.Blocks));
 
     string IdOfShip() => Worlds.Holders().FirstOrDefault(h => h.Type == "structure" && h.Name == _ship.Name && h.Blocks == _ship.Structure.Count).Id;
 
-    bool SameAsLeft(Dictionary<string, (string Zone, int Items, int Blocks)> left, out string changed)
+    bool SameAsLeft(Dictionary<string, (WorldKey Zone, int Items, int Blocks)> left, out string changed)
     {
         var now = Home();
         var diff = left.Where(kv => !now.TryGetValue(kv.Key, out var n) || n != kv.Value).Select(kv => $"{kv.Key} {kv.Value} now {(now.TryGetValue(kv.Key, out var n) ? n.ToString() : "gone")}")
@@ -651,7 +672,7 @@ public partial class FoldTest : Node
 
     // ---- Levels ------------------------------------------------------------------------------
 
-    sealed record Levels(string Where, int Nodes, int StarNodes, int Objects, int Bodies, long Managed, long Static, long Textures, long Video);
+    sealed record Levels(string Where, int Nodes, int StarNodes, int HeldNodes, int Objects, int Bodies, long Managed, long Static, long Textures, long Video);
 
     IEnumerable<int> Settle()
     {
@@ -671,20 +692,23 @@ public partial class FoldTest : Node
     {
         // The space round a star (any body with no ground): its own nodes go with its system's bodies, counted apart.
         int star = Zones().OfType<OrbitZone>().Where(o => !o.HasGlobe).Sum(o => o.FindChildren("*", "", true, false).Count + 1);
-        var l = new Levels(where, (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), star, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount),
+        // The view's held models, each made the first time its item is in hand and kept (Hands.Held): the sleeper's, not a world's.
+        int held = _game.Hands.FindChildren("*", "", true, false).Count;
+        var l = new Levels(where, (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), star, held, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount),
             Zones().Sum(z => z.Physics?.Bodies.Count ?? 0), GC.GetTotalMemory(false), (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic),
             (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed), (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed));
-        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone), {l.Objects} objects, {l.Bodies} physics bodies, {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
+        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone, {l.HeldNodes} the view's hands), {l.Objects} objects, {l.Bodies} physics bodies, {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
         return l;
     }
 
     /// <summary>
-    /// A swap leaves things level: what isn't the star zone's own counts the same; memory and textures grow by no more than a
-    /// little (back home from out among the stars they drop by that system's own sky and far looks: 30 MB of textures).
+    /// A swap leaves things level: what isn't the star zone's own or the view's held models counts the same; memory and textures
+    /// grow by no more than a little (back home from out among the stars they drop by that system's own sky and far looks: 30 MB of
+    /// textures).
     /// </summary>
     void Level(Levels was, Levels now, string swap)
     {
-        int nodes = (now.Nodes - now.StarNodes) - (was.Nodes - was.StarNodes);
+        int nodes = (now.Nodes - now.StarNodes - now.HeldNodes) - (was.Nodes - was.StarNodes - was.HeldNodes);
         long managed = now.Managed - was.Managed, statics = now.Static - was.Static, textures = now.Textures - was.Textures;
         Check(Math.Abs(nodes) <= 40 && now.Bodies == was.Bodies && managed < 96L << 20 && statics < 96L << 20 && textures < 24L << 20,
             $"{swap}: level after the swap: {nodes:+0;-0;0} nodes outside the star's zone, bodies {was.Bodies} → {now.Bodies}, managed {managed / 1048576.0:+0.0;-0.0} MB, static {statics / 1048576.0:+0.0;-0.0} MB, textures {textures / 1048576.0:+0.0;-0.0} MB");
@@ -724,7 +748,7 @@ public partial class FoldTest : Node
         for (int i = 0; i < x.Bodies.Count; i++)
         {
             Orbiter p = x.Bodies[i], q = y.Bodies[i];
-            if (p.Kind != q.Kind || p.Orbit != q.Orbit || p.Radius != q.Radius || p.Seed != q.Seed || p.Spec?.Archetype != q.Spec?.Archetype || p.Spec?.WidthKm != q.Spec?.WidthKm) return false;
+            if (p.Kind != q.Kind || p.Orbit != q.Orbit || p.Radius != q.Radius || p.Anchor != q.Anchor || p.Spec?.Archetype != q.Spec?.Archetype || p.Spec?.WidthKm != q.Spec?.WidthKm) return false;
         }
         return true;
     }

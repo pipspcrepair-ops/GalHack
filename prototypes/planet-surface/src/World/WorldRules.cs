@@ -69,13 +69,37 @@ public sealed class WorldRules
 
     /// <summary>
     /// Whether a sleeper lives out on it (owner, 9 Dec: a non-hostile world, breathable air and a climate a person survives outside
-    /// in): its air at sea level (its oxygen at its thickness there, never above the figure) breathed freely, not short of breath at
-    /// all, at the middle of its sea-level range, by the body's one breathing rule (<see cref="OxygenRules.FreelyBreathable"/> with
-    /// <see cref="TemperatureRules.HardToBreathe"/>; Director, 12 Dec). A lava world fails it on its air, a frozen one on its cold
-    /// air, a vacuum or barren one on having none.
+    /// in): its air at sea level breathed freely, not short of breath at all, at its most breathable sea-level temperature
+    /// (<see cref="BreathingC"/>), by the body's one breathing rule (<see cref="AirWord"/> is <c>open</c>; Director, 12 Dec). A lava
+    /// world fails it on its air, a frozen one on its cold air, a vacuum or barren one on having none.
     /// </summary>
-    public bool Livable(VitalsRules body) =>
-        body.Oxygen.FreelyBreathable(Oxygen * Math.Min(1, _spec.Air.Thickness), Toxic, body.Temperature.HardToBreathe((ColdestC + HottestC) * 0.5));
+    public bool Livable(VitalsRules body) => AirWord(body) == "open";
+
+    /// <summary>
+    /// Its air as the layers name it (world-layers.md, the air layer), by the body's one breathing rule
+    /// (<see cref="OxygenRules.FreelyBreathable"/> and <see cref="OxygenRules.Breathable"/> with <see cref="TemperatureRules.HardToBreathe"/>):
+    /// its air at sea level (its mix's breathable share at its thickness there, never above the figure, and whether it is toxic) at
+    /// its most breathable sea-level temperature (<see cref="BreathingC"/>). <c>open</c> breathed freely, <c>thin</c> breathable but
+    /// short of breath, <c>none</c> no air at all, <c>foul</c> any other air that can't be breathed (toxic, too thin or poor, too hot
+    /// or cold everywhere at sea level).
+    /// </summary>
+    public string AirWord(VitalsRules body)
+    {
+        if (_air is null) return "none";
+        double share = Oxygen * Math.Min(1, _spec.Air.Thickness), hard = body.Temperature.HardToBreathe(BreathingC(body));
+        return body.Oxygen.FreelyBreathable(share, Toxic, hard) ? "open" : body.Oxygen.Breathable(share, Toxic, hard) ? "thin" : "foul";
+    }
+
+    /// <summary>
+    /// Its temperature for breathing, °C (Director, 14 Dec: people live and build where they can breathe): the most breathable it has
+    /// at sea level, the point of its range (<see cref="ColdestC"/> to <see cref="HottestC"/>) nearest the body's ambient comfort
+    /// (<see cref="TemperatureRules.AmbientComfort"/>), so inside the band wherever the two overlap.
+    /// </summary>
+    double BreathingC(VitalsRules body)
+    {
+        Band comfort = body.Temperature.AmbientComfort;
+        return Math.Clamp((comfort.Low + comfort.High) * 0.5, ColdestC, HottestC);
+    }
 
     /// <summary>
     /// The highest a standing eye breathes freely, m, under its air (<see cref="AirCeiling"/>): the last float height the
@@ -174,6 +198,9 @@ public sealed record BreathingRule(VitalsRules Body, ClimateRules Climate)
 
     /// <summary>Whether a sleeper lives out on a world (<see cref="WorldRules.Livable"/>).</summary>
     public bool Livable(PlanetSpec spec) => new WorldRules(spec, Climate).Livable(Body);
+
+    /// <summary>A world's air as the layers name it: open, thin, foul or none (<see cref="WorldRules.AirWord"/>).</summary>
+    public string AirWord(PlanetSpec spec) => new WorldRules(spec, Climate).AirWord(Body);
 
     /// <summary>The highest a standing eye breathes freely on a world, m (<see cref="WorldRules.FreeAir"/>).</summary>
     public float FreeAir(PlanetSpec spec) => new WorldRules(spec, Climate).FreeAir(Body);

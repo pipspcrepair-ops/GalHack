@@ -50,7 +50,7 @@ public partial class PoiLayer
             var room = new DecoRoom
             {
                 Width = x1 - x0 + 1, Depth = z1 - z0 + 1, Height = 3f, Set = "alien", RoomId = m.Purpose, State = state,
-                Seed = PoiGenerator.Gen.Hash.Combine(inst.SpawnSeed, (ulong)m.Index + 1),
+                Seed = Hash.Of(inst.SpawnSeed, (ulong)m.Index + 1),
             };
             foreach (var d in layout.Doorways.Where(d => d.ModuleA == m.Index || d.ModuleB == m.Index))
             {

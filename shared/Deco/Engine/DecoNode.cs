@@ -33,7 +33,7 @@ public partial class DecoNode : Node3D
         DecoPiece piece = cache.Forge.Catalogue.Piece(look.Piece);
         DecoMeshData data = cache.Data(look);
         var node = new DecoNode { Look = look, Transform = at, Name = piece.BlockId(look.State) };
-        node._seed = DecoHash.Fnv(look.Piece) ^ (ulong)at.Origin.X.GetHashCode() ^ ((ulong)at.Origin.Z.GetHashCode() << 1);
+        node._seed = Hash.Of(look.Piece) ^ (ulong)at.Origin.X.GetHashCode() ^ ((ulong)at.Origin.Z.GetHashCode() << 1);
         // Drawn out to where it is a pixel or two (its longest side over 600: a cup to 40 m, a chair to 600): a street of
         // dressed rooms and a roadside wreck's hundred pieces cost the renderer nothing from far off.
         Mesh mesh = cache.Mesh(look);
@@ -112,11 +112,7 @@ public partial class DecoNode : Node3D
         _next = 0.5f + (_seed % 7) * 0.3f;
     }
 
-    float Rand()
-    {
-        _seed = DecoHash.Mix(_seed + 0x9E3779B97F4A7C15UL);
-        return (_seed >> 40) / (float)(1UL << 24);
-    }
+    float Rand() => Rng.Float(ref _seed);
 
     /// <summary>One step of the animation, <paramref name="delta"/> seconds on from the last (the animator calls it; a farther piece is stepped seldom, and by a longer time).</summary>
     internal void Animate(float delta)

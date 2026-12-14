@@ -56,7 +56,7 @@ public sealed class DecoPoi
         if (!Arrangements.Props.TryGetValue(prop, out var map)) return null;
         var candidates = Forge.Catalogue.InSet(set).Where(p => !p.Outdoor && p.Mount is DecoMount.Floor or DecoMount.Wall && map.Roles.Any(p.Has)).ToList();
         if (candidates.Count == 0) return Forge.Catalogue.Piece(map.Fallback);
-        return candidates[(int)(DecoHash.Mix(seed ^ DecoHash.Fnv(prop)) % (ulong)candidates.Count)];
+        return candidates[(int)(Hash.Mix(seed ^ Hash.Of(prop)) % (ulong)candidates.Count)];
     }
 
     /// <summary>The POI room library's generic props.</summary>

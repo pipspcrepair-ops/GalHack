@@ -112,7 +112,6 @@ public partial class Game : Node3D
     public Progress Progress => Local?.Progress;
     public SleeperTool Tool { get; private set; }
     public BuildTool Builder { get; private set; }
-    public ShotFx Shots { get; private set; }
     public Visor Visor { get; private set; }
 
     /// <summary>Hazards and attacks as symbols, over every menu.</summary>
@@ -300,6 +299,9 @@ public partial class Game : Node3D
         _finding = System.Threading.Tasks.Task.Run(world.Place);
     }
 
+    /// <summary>What a game still generating is on: finding its start, then its surface build's phase (a test's timeout names it).</summary>
+    public string Making => _finding != null ? "finding its start" : Zone is { } zone ? $"surface build: {zone.BuildPhase}" : "no start";
+
     /// <summary>The start found (<see cref="Place"/>): its world generated there, and everything that lives in it.</summary>
     void Made()
     {
@@ -310,7 +312,9 @@ public partial class Game : Node3D
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Game = this, Spec = Place.Body.Spec, Context = Place.Context(World.Force), SetDown = SetDownBunker };
+        Zone.Context.Times.Add("start: its search", _findingFor.Elapsed.TotalMilliseconds);
         Worlds.AddStart(Zone);
+        Zone.Streamer.Arrivals.Loading = true; // till its sleeper can move: nothing of it is drawn or played (Waking)
         StartTimeOfDay = Zone.Data.Rules.Planet.StartTimeOfDay;
         Draw(Zone);
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
@@ -395,21 +399,6 @@ public partial class Game : Node3D
     void OnPlanetBuilt()
     {
         GameData data = Zone.Data;
-        Shots = new ShotFx { Name = "Shots" };
-        Zone.AddChild(Shots);
-        Arms = new Slice.Arms.ArmsHost { Name = "Arms", Game = this };
-        Zone.AddChild(Arms);
-        var debris = new PlanetSurface.Fx.Debris
-        {
-            Name = "Debris", Collector = () => Local.Body.WorldEye() + Vector3.Down * 0.5f,
-            ColorOf = (material, at) => Zone.ChipColor(material, at),
-        };
-        Zone.AddChild(debris);
-        Zone.Dust = debris;
-        Bikes = new HoverBikes(Zone) { Puff = (at, colour, size) => debris.Puff(at, colour, size) };
-        Bikes.Bumped += at => Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.8f, -6f);
-        Bikes.TornOff = bike => { foreach (Sleeper s in _sleepers) if (s.Body.OnBike == bike) s.Body.Dismount(); };
-        Zone.AddChild(Bikes);
         WakeInBunker();
         // The view's: the local sleeper's harm, the suit's lines and every gain and use from here on.
         Local.Hurts += OnHurt;
@@ -421,21 +410,18 @@ public partial class Game : Node3D
         Icons.Setup(data.Items, data.Catalogue);
         Slice.Ui.ItemIcons.Shared = Icons;
         Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules);
-        Builder = new BuildTool(Zone, Local);
+        Builder = new BuildTool(Local, this);
         Builder.Said += Say;
         Builder.Spilled += SetDown;
-        SetUpDoors();
-        Tool = new SleeperTool(Zone, Local, Zone.Places, debris, Zone.Sfx, Shots, Arms, Builder);
+        Tool = new SleeperTool(Local, Builder);
         Tool.Said += Say;
         Tool.Overflowed += left => SetDown(left, Local.Body.WorldFeet);
-        Tool.CreatureHit += c => Arms.Confirm(Local, c.Dead);
-        Tool.CreatureStruck += OnCreatureStruck;
+        Tool.CreatureHit += c => Local.Body.Zone.Arms.Confirm(Local, c.Dead);
+        Tool.CreatureStruck += (c, at, dir) => OnCreatureStruck(Local.Body.Zone, c, at, dir); // (in the world the tool is used in)
         Tool.Salvaged += () => Local.Progress.Earn(2, "salvage");
         WireProgress();
 
         SetUpHusks();
-        SetUpBodies();
-        SetUpAftermath();
         Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
         Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
@@ -456,10 +442,11 @@ public partial class Game : Node3D
         Paperdoll.Attach(this);
         Audio = new SliceAudio { Name = "Audio", Game = this };
         AddChild(Audio);
-        Howl = new WindHowl { Name = "Howl", Zone = Zone, Eye = () => Local.Body.WorldEye(), Quiet = () => Spaceflight.AirGone > 0.5f };
-        Zone.AddChild(Howl);
-        Exposure = new AmbientExposure { Name = "Exposure", Zone = Zone, Eye = () => Local.Body.WorldEye() };
-        Zone.AddChild(Exposure);
+        // The view's sound (rule 12), outside every world, so heard in whichever is drawn: of the world the local sleeper is in, read each survey.
+        Howl = new WindHowl { Name = "Howl", World = () => Local.Body.Zone, Eye = () => Local.Body.WorldEye(), Quiet = () => Spaceflight.AirGone > 0.5f };
+        Audio.AddChild(Howl);
+        Exposure = new AmbientExposure { Name = "Exposure", World = () => Local.Body.Zone, Eye = () => Local.Body.WorldEye() };
+        Audio.AddChild(Exposure);
         // The sleeper seen from outside (third person and screenshots); the first-person camera leaves it out.
         Figure = CharacterModel.Build();
         // Placed every drawn frame from the same interpolated transforms the eye and the vehicle draw
@@ -469,50 +456,14 @@ public partial class Game : Node3D
         Figure.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Figure.TopLevel = true;
         AddChild(Figure);
-        Hooks = Attach(Zone);
         Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
     }
 
-    /// <summary>The game's own hooks on the start world (<see cref="Attach"/>), undone by their Detach.</summary>
-    public Attachment Hooks { get; private set; }
-
-    /// <summary>
-    /// The game's own hooks on a world, behind one handle (ARCHITECTURE.md 5): its creatures' and weather's events on the sleeper,
-    /// the Husks' holds and what is offered at gunpoint. On the start world only: they move onto the sleeper's world with root-fix
-    /// task T2.5 (its places' are every world's: <see cref="Join"/>).
-    /// </summary>
-    Attachment Attach(SurfaceZone world)
-    {
-        var a = new Attachment();
-        WildlifePatch life = world.Wildlife;
-        world.Wildlife.Attacked += OnBitten;
-        a.OnDetach(() => life.Attacked -= OnBitten);
-        world.Wildlife.Quaked += OnQuake;
-        a.OnDetach(() => life.Quaked -= OnQuake);
-        world.Wildlife.Seized += OnSeized;
-        a.OnDetach(() => life.Seized -= OnSeized);
-        world.Wildlife.LetGo += OnLetGo;
-        a.OnDetach(() => life.LetGo -= OnLetGo);
-        world.Wildlife.Telegraphed += OnTelegraphed;
-        a.OnDetach(() => life.Telegraphed -= OnTelegraphed);
-        world.Wildlife.Died += OnCreatureDied;
-        a.OnDetach(() => life.Died -= OnCreatureDied);
-        world.Wildlife.Offered += OnOffered;
-        a.OnDetach(() => life.Offered -= OnOffered);
-        Action<SeizeEvent> turned = e => OnTurned(world, e);
-        world.Wildlife.Turned += turned;
-        a.OnDetach(() => life.Turned -= turned);
-        Action<WeatherEvent> weather = e => OnWeather(world, e);
-        world.Weather.Happened += weather;
-        a.OnDetach(() => world.Weather.Happened -= weather);
-        return a;
-    }
-
-    /// <summary>A creature winds up at the local sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
-    void OnTelegraphed(AttackEvent e)
+    /// <summary>A creature of a world winds up at the local sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
+    void OnTelegraphed(SurfaceZone world, AttackEvent e)
     {
         if (SleeperTarget.Of(e.Target) != Local) return;
-        Vector3 from = Zone.Wildlife.WorldOf(e.Creature);
+        Vector3 from = world.Wildlife.WorldOf(e.Creature);
         Visor.Threat(from);
         if (!e.Creature.Species.Husk) Alerts.Attack(Alerts.SignFor(e.Creature.Species), from);
     }
@@ -526,11 +477,13 @@ public partial class Game : Node3D
     /// <summary>Small 3D icons of items, each rendered once.</summary>
     public Slice.Ui.ItemIcons Icons { get; private set; }
 
-    /// <summary>Hand weapons: the guns in your hands and every shot in flight, stuck or set down.</summary>
-    public Slice.Arms.ArmsHost Arms { get; private set; }
+    /// <summary>The view's: the arms of the world the local sleeper is in (its shots in flight, stuck or set down, and what they meet).</summary>
+    public Slice.Arms.ArmsHost Arms => Local.Body.Zone.Arms;
+    /// <summary>The view's: the flashes, tracers and impacts of the world the local sleeper is in.</summary>
+    public ShotFx Shots => Arms.Flashes;
 
-    /// <summary>The hover bikes standing in the world.</summary>
-    public HoverBikes Bikes { get; private set; }
+    /// <summary>The view's: the hover bikes standing in the world the local sleeper is in.</summary>
+    public HoverBikes Bikes => Local.Body.Zone.Bikes;
 
 
     // ---- Each tick: input in, before the physics steps ------------------------------------------
@@ -639,14 +592,15 @@ public partial class Game : Node3D
     /// <summary>Sets the hover bike in hand down on the ground in front of you.</summary>
     void PlaceBike()
     {
-        if (!Zone.Look(Local.Body, 9f, Mask.Solid, out LookHit look) || look.Normal.Y < 0.5f)
+        SurfaceZone world = Local.Body.Zone;
+        if (!world.Look(Local.Body, 9f, Mask.Solid, out LookHit look) || look.Normal.Y < 0.5f)
         {
             Say("NEEDS OPEN GROUND", Tones.Caution);
             return;
         }
         if (Local.Pack.Remove("hover-bike", 1) < 1) return;
         Local.Pack.Grid.Reconcile();
-        Bikes.Place(Zone.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
+        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
@@ -654,7 +608,7 @@ public partial class Game : Node3D
     {
         Bill left = Local.Pack.Add("hover-bike", 1);
         if (!left.IsEmpty) SetDown(left, bike.Position);
-        Bikes.Remove(bike);
+        Local.Body.Zone.Bikes.Remove(bike);
     }
 
     void Walk(Controls c)
@@ -670,7 +624,7 @@ public partial class Game : Node3D
         s.Legs.Jump = !typing && c.IsHeld(Key.Space);
         s.Legs.Jetpack = !typing && c.IsHeld(Key.Space);
         s.Legs.Vertical = typing ? 0f : c.Axis(Key.Space, Key.Ctrl);
-        Tangled(Local);
+        Tangled(Local, (float)GetPhysicsProcessDeltaTime());
         Climb(c); // a ladder or a lift shaft at the feet
         if (Menu.IsOpen) return;
 
@@ -691,8 +645,8 @@ public partial class Game : Node3D
         HandKind hand = Local.Pack.Hand;
         if (hand == HandKind.Weapon)
         {
-            if (c.WasPressed(Key.Q)) Arms.NextMode();   // fire mode or shell type
-            if (c.WasPressed(Key.R)) Arms.Reload();
+            if (c.WasPressed(Key.Q)) Local.Guns.NextMode();   // fire mode or shell type
+            if (c.WasPressed(Key.R)) Local.Guns.Reload();
         }
         if (hand == HandKind.Tool && c.WasPressed(Key.Q)) Tool.Mode = Tool.Mode == ToolMode.Gather ? ToolMode.Repair : ToolMode.Gather;
         bool plating = hand == HandKind.Plater;
@@ -770,11 +724,12 @@ public partial class Game : Node3D
     /// <summary>Links to the structure whose area you are in (the one you build on first), and works out which cores are in reach.</summary>
     public void LinkStructure()
     {
-        var rules = Zone.Data.Rules.Build.Area;
-        Vessel v = Slice.Construction.StructureArea.Linked(Zone, Local.Body.WorldFeet, rules, Builder.TargetVessel, Local.Body.Seated, Local.Body.Aboard);
+        SurfaceZone world = Local.Body.Zone;
+        var rules = world.Data.Rules.Build.Area;
+        Vessel v = Slice.Construction.StructureArea.Linked(world, Local.Body.WorldFeet, rules, Builder.TargetVessel, Local.Body.Seated, Local.Body.Aboard);
         LinkedStructure = v;
         Local.Pack.Link(v?.Storage, v?.Name);
-        var reach = Slice.Construction.StructureArea.Around(Zone, Local.Body.WorldFeet, rules);
+        var reach = Slice.Construction.StructureArea.Around(world, Local.Body.WorldFeet, rules);
         // A structure you are aboard or seated in counts even when its area test misses (a hull far from its blocks' box).
         foreach (Vessel p in new[] { Local.Body.Seated as Vessel, Local.Body.Aboard }.Concat(Reachable()))
             if (p != null && p.IsPlayers && !reach.Contains(p)) reach.Add(p);
@@ -817,24 +772,23 @@ public partial class Game : Node3D
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, Camera.GlobalPosition, Torch.Visible ? 2.2f : 1.8f, -18f);
     }
 
-    /// <summary>F on foot: the nearest command chair within reach.</summary>
+    /// <summary>F on foot: the nearest command chair within reach (one on a core not the Sleepers' refuses them), or a bike nearer.</summary>
     void TrySit()
     {
+        SurfaceZone world = Local.Body.Zone;
         Vector3 eye = Local.Body.WorldEye();
         Vessel best = null;
+        GalHack.Structures.Int3 chair = default;
         float bestDistance = 3.2f;
-        foreach (Vessel v in Zone.Vessels)
+        foreach (Vessel v in world.Vessels)
         {
             if (v.IsWreck) continue;
-            float d = v.NearestChair(eye, out _);
-            if (d < bestDistance) { best = v; bestDistance = d; }
+            float d = v.NearestChair(eye, out GalHack.Structures.Int3 c);
+            if (d < bestDistance) (best, chair, bestDistance) = (v, c, d);
         }
-        HoverBike bike = Bikes.Nearest(eye, bestDistance, out _);
-        if (bike != null && Local.Body.Mount(bike))
-        {
-            return;
-        }
-        if (best != null && TakeNearestChair(best, eye)) Local.Body.Sit(best);
+        HoverBike bike = world.Bikes.Nearest(eye, bestDistance, out _);
+        if (bike != null && Local.Body.Mount(bike)) return;
+        if (best != null && !Local.Body.Sit(best, chair)) Say("NOT YOUR CORE", Tones.Caution);
     }
 
     void Report(Outcome o) { if (!o.Ok) Say(o.Message, Tones.Caution); } // what worked shows for itself
@@ -850,7 +804,6 @@ public partial class Game : Node3D
             return;
         }
         Clock += dt * ClockScale;
-        Bikes.Tick(dt);
         if (Local.Body.OnBike is HoverBike ridden) Local.Body.Yaw += ridden.LastTurn;
         // Every sleeper's body, suit and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
         foreach (Sleeper s in _sleepers)
@@ -859,7 +812,7 @@ public partial class Game : Node3D
             s.Suit.Tick(dt, s.Body);
             if (s.Suit.Sim.WantsAir) PlugAir(s);
             s.Target.Sync();
-            if (s != Local) Held(s, null, dt);
+            if (s != Local && !Held(s, null, dt)) Tangled(s, dt); // (theirs is driven by whoever moves them, before this)
         }
         Local.Pack.Grid.Reconcile();
         LinkStructure();
@@ -871,7 +824,6 @@ public partial class Game : Node3D
         if (hands && MachineScreens.Use(Controls)) hands = false;
         bool primary = hands && Controls.Primary, pressed = hands && Controls.PrimaryPressed;
         if (hand == HandKind.Tool) ToolEquipped = true;
-        if (hands && Spaceflight.TakeHands(dt, hand, primary, pressed)) hands = false; // in space: salvage, claiming
         bool plating = hand == HandKind.Plater;
         bool building = Builder.Projecting || hand is HandKind.Block or HandKind.Core or HandKind.Device or HandKind.Blueprint;
         if (hands && Builder.Projecting) Builder.Tick(dt, HandKind.Blueprint, Local.Pack.InHand, Local.Pack.Selected, primary, pressed, Controls.SecondaryPressed);
@@ -882,7 +834,7 @@ public partial class Game : Node3D
                 Tool.ShowBeam(pv.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(pv.Structure, Builder.TargetCell)));
         }
         else if (hands && hand == HandKind.Tool) { Tool.ItemId = Local.Pack.HandItem; Tool.Tick(dt, primary); }
-        else if (hands && hand == HandKind.Weapon) Arms.Hold(dt, Local.Pack.HandItem, primary, pressed);
+        else if (hands && hand == HandKind.Weapon) Local.Guns.Hold(dt, Local.Pack.HandItem, primary, pressed);
         else if (hands && building)
             Builder.Tick(dt, hand, Local.Pack.InHand, Local.Pack.Selected, primary, pressed, hands && Controls.SecondaryPressed);
         else if (hands && hand == HandKind.Consumable && pressed) Consume(Local.Pack.Selected);
@@ -890,7 +842,7 @@ public partial class Game : Node3D
         else if (hands && hand == HandKind.Scanner && pressed) Scan();
         TickPings();
         if (!hands || !(building || plating || hand == HandKind.Tool && Tool.OnStructure)) Builder.Hide();
-        if (!hands || hand != HandKind.Weapon) Arms.Idle(dt);
+        if (!hands || hand != HandKind.Weapon) Local.Guns.Idle(dt);
         FireBar(dt);
         TickMachines(dt);
         CheckDeaths();
@@ -924,37 +876,38 @@ public partial class Game : Node3D
         if (h.Sign != null) Alerts.Attack(h.Sign, from);
     }
 
-    /// <summary>The ground shakes under a stomp or a heavy charge: the view shakes, harder close in, and a stomp kicks up dust round the foot.</summary>
-    void OnQuake(QuakeEvent e)
+    /// <summary>The ground of a world shakes under a stomp or a heavy charge: a stomp kicks up dust round the foot, and the local sleeper's view shakes there, harder close in.</summary>
+    void OnQuake(SurfaceZone world, QuakeEvent e)
     {
+        if (e.Stomp) world.Dust.Puff(e.Position, world.Grit(e.Position), 1.2f + 3f * e.Strength);
+        if (Local?.Body.Zone != world) return;
         float near = Local.Body.WorldFeet.DistanceTo(e.Position);
         if (near < e.Reach) Hands?.Shake(e.Strength * (1f - near / e.Reach));
-        if (e.Stomp) Zone.Dust?.Puff(e.Position, Zone.Grit(e.Position), 1.2f + 3f * e.Strength);
     }
 
     /// <summary>A weapon's hit on a creature: the same smack and blood as the tool's.</summary>
-    public void CreatureStruck(Creature c, Vector3 point, Vector3 dir) => OnCreatureStruck(c, point, dir);
+    public void CreatureStruck(SurfaceZone world, Creature c, Vector3 point, Vector3 dir) => OnCreatureStruck(world, c, point, dir);
 
     /// <summary>The fewest seconds between a struck thing's cries (a shot's pellets cry once).</summary>
     public const float CryEvery = 0.35f;
 
-    /// <summary>A hit lands on a creature: a wet smack where it landed, its cry, its blood, and a critter of a swarm gone with a pop.</summary>
-    void OnCreatureStruck(Creature c, Vector3 point, Vector3 dir)
+    /// <summary>A hit lands on a creature in its world: a wet smack where it landed, its cry, its blood, and a critter of a swarm gone with a pop.</summary>
+    void OnCreatureStruck(SurfaceZone world, Creature c, Vector3 point, Vector3 dir)
     {
         Species s = c.Species;
         bool swarm = s.Rig == RigKind.Swarm;
-        Zone.Wildlife.SimOf(c, out Vector3 origin);
+        world.Wildlife.SimOf(c, out Vector3 origin);
         c.Struck(point - origin, dir); // the struck part snaps away from where it landed
         float pitch = Math.Clamp(1.2f / MathF.Sqrt(MathF.Max(0.3f, s.Body.Size)), 0.6f, 1.6f);
-        Zone.Wildlife.Sound(origin, a => a.Play(swarm ? "pop" : "hit", c.Position + Vector3.Up * 0.5f, pitch, -2f));
+        world.Wildlife.Sound(origin, a => a.Play(swarm ? "pop" : "hit", c.Position + Vector3.Up * 0.5f, pitch, -2f));
         float now = Time.GetTicksMsec() / 1000f;
         if (now - c.CriedAt > CryEvery)
         {
             c.CriedAt = now;
-            Zone.Wildlife.Sound(origin, a => a.Cry(s, c.Position + Vector3.Up * s.BodyHeight * 0.8f));
+            world.Wildlife.Sound(origin, a => a.Cry(s, c.Position + Vector3.Up * s.BodyHeight * 0.8f));
         }
-        if (swarm) Zone.Blood.Pop(point, s.Blood, 8);
-        else Zone.Blood.Hit(point, dir, s.Blood, s.Body.Size);
+        if (swarm) world.Blood.Pop(point, s.Blood, 8);
+        else world.Blood.Hit(point, dir, s.Blood, s.Body.Size);
     }
 
     /// <summary>Lightning or flung debris lands in a world: the thunder, and every sleeper there in its reach and out of cover hurt by it.</summary>

@@ -72,10 +72,11 @@ public partial class PlacesStackTest : FocusScene
     {
         StartPlace place = world.Place();
         WorldKey key = WorldChoice.KeyOf(to, place, world.Seed);
-        bool home = key.Star == place.Star;
-        StarSystem system = home ? place.System : StarSystem.Of(place.Galaxy, key.Star, Requirements.None);
-        Orbiter body = system.Bodies[key.Body];
-        SystemShare share = home ? place.Share(body) : new SystemShare(place.Galaxy, key.Star, system, body, Requirements.None, null);
+        bool home = key.Anchor.System == place.System.Root.Key;
+        int star = home ? place.Star : Harness.StarOf(place.Galaxy, key);
+        StarSystem system = home ? place.System : StarSystem.Of(place.Galaxy, star, Requirements.None);
+        Orbiter body = system.Bodies.First(b => b.Anchor == key.Anchor);
+        SystemShare share = home ? place.Share(body) : new SystemShare(place.Galaxy, star, system, body, Requirements.None, null);
         return (body, PlanetWorld.Build(body.Spec, SurfaceZone.PoiCatalog, new BuildContext { Share = share }));
     }
 

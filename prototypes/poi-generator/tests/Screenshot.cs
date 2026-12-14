@@ -274,12 +274,12 @@ public partial class Screenshot : Node
             var rng = new Rng(_seed);
             string kind = a[1];
             FamilyDef f = m.Library.Families.First(x => x.Id == "city_" + kind);
-            var lot = new CityLot(kind, kind == "terrace" ? 17 : 18, 17, int.Parse(a[4]), rng.Range(0, 1000), float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture));
-            Layout layout = PoiFactory.BuildLayout(m.Library, f, 0, f.Rarity, rng.NextU64(), new LayoutHints(Dir.North, TechLevel.Mid, lot));
+            var lot = new CityLot(kind, kind == "terrace" ? 17 : 18, 17, int.Parse(a[4]), rng.Below(1000), float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture));
+            Layout layout = PoiFactory.BuildLayout(m.Library, f, 0, f.Rarity, rng.Next(), new LayoutHints(Dir.North, TechLevel.Mid, lot));
             // An optional seventh part, wear/violence/water[/falling], is the world's fall as decay reads it.
             float[] w = a.Length > 6 ? a[6].Split('/').Take(3).Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray() : null;
             var world = w == null ? null : new WorldProfile { Ruin = new RuinAge(w[0], a[6].EndsWith("/falling"), w[1], w[2]) };
-            m.Show(PoiFactory.Spawn(m.Library, layout, System.Enum.Parse<PoiState>(a[2], true), rng.NextU64(), world));
+            m.Show(PoiFactory.Spawn(m.Library, layout, System.Enum.Parse<PoiState>(a[2], true), rng.Next(), world));
             m.HideHud(true);
             Frame(a[5]);
             return;
@@ -400,8 +400,8 @@ public partial class Screenshot : Node
             Trade trade = a.Length > 5 && System.Enum.TryParse(a[5], true, out Trade tr) ? tr : Trade.Industrial;
             var world = tech is TechLevel lv ? new WorldProfile { Before = lv, Now = lv, Trade = trade } : w == null ? null : new WorldProfile { Ruin = new RuinAge(w[0], a[4].EndsWith("/falling"), w[1], w[2]) };
             Shaping.Enabled = !OS.GetCmdlineUserArgs().Contains("--plain");
-            int variant = rng.Range(0, f.Variants.Count);
-            ulong spawn = rng.NextU64();
+            int variant = rng.Below(f.Variants.Count);
+            ulong spawn = rng.Next();
             PoiInstance Make() => PoiFactory.Generate(m.Library, f, variant, f.Rarity, System.Enum.Parse<PoiState>(a[2], true), spawn, world: world);
             // (piece-<kind>: framed on its biggest ornament of that kind; --no-ornament shows the same place and frame without it.)
             var made = Make();

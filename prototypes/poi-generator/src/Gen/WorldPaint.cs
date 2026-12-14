@@ -47,7 +47,7 @@ public sealed record WorldPaint(Rgb Main, Rgb Accent, Rgb Roof, Rgb Cloth, Rgb L
     {
         inst.Paint = this;
         if ((inst.Family.Style ?? "").StartsWith("alien_", StringComparison.Ordinal) || inst.Family.Faction == Faction.Hollow) return;
-        uint pick = (uint)(Hash.Combine(seed, 0x9A1A7) & 0xffff);
+        uint pick = (uint)(Hash.Of(seed, 0x9A1A7) & 0xffff);
         BlockGrid g = inst.Blocks;
         foreach (Int3 c in g.Cells())
         {
@@ -57,7 +57,7 @@ public sealed record WorldPaint(Rgb Main, Rgb Accent, Rgb Roof, Rgb Cloth, Rgb L
                     or Material.Bone or Material.Chitin or Material.Resin or Material.Ash || b.Type is BlockType.Remains or BlockType.Plant or BlockType.Vine)
                 continue;
             // One shade per building-sized patch, so neighbours differ and a wall reads as one wall.
-            uint h = (uint)Hash.Cell(new Int3(c.X >> 3, 0, c.Z >> 3), 0x2A1) + pick;
+            uint h = (uint)Hash.Of(0x2A1, c.X >> 3, 0, c.Z >> 3) + pick;
             if (b.Type == BlockType.Sign) b.Color = Made(b.Color, Shade(Accent, h), 0.8f);
             else if (b.Material == Material.Cloth) b.Color = Made(b.Color, Shade(h % 3 == 0 ? Accent : Cloth, h), 0.7f);
             else if (b.Role == Role.Roof) b.Color = Made(b.Color, Shade(Roof, h), 0.55f);

@@ -265,11 +265,11 @@ public sealed partial class PeopleGenerator
     public Founders FoundersOf(ulong place, bool crossroads = false, bool vharn = false)
     {
         var world = Rng.For(_w.Seed, "founders");
-        var here = Rng.For(Rng.Mix(_w.Seed, place), "founders");
+        var here = Rng.For(Hash.Of(_w.Seed, place), "founders");
         float lean = world.Float();
         // Who founded it: one of the world's folk by their shares (the Vharn hold their own places);
         // about a third of places on a world of several folk are mixed, and crossroads mix more.
-        var who = Rng.For(Rng.Mix(_w.Seed, place), "founding folk");
+        var who = Rng.For(Hash.Of(_w.Seed, place), "founding folk");
         Folk folk = vharn ? Vharn : PickFolk(who);
         Folk second = null;
         float share = 0f;

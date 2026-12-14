@@ -54,23 +54,24 @@ public partial class Game
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
 
     /// <summary>
-    /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the zone's look on
-    /// <see cref="Mask.Use"/>, in the world you are in: a bag, a body or a cache, a door, a device, a structure's block, a place's door,
-    /// a bike, a sealed locker), else someone close by with their hands up to you. What is in your hands has no say.
+    /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the world's look on
+    /// <see cref="Mask.Use"/>, in the world the local sleeper is in: a bag, a body or a cache, a door, a device, a structure's block, a
+    /// place's door, a bike, a sealed locker), else someone close by with their hands up to them. What is in their hands has no say.
     /// </summary>
     public Aimed Aim()
     {
-        bool hit = Zone.Look(Local.Body, UseReach, Mask.Use, out LookHit look);
+        SurfaceZone world = Local.Body.Zone;
+        bool hit = world.Look(Local.Body, UseReach, Mask.Use, out LookHit look);
         // A world of a holo-table's projection (light, no shape: nothing else the look could meet), if nothing solid is nearer.
         if (ChartAimed(Local.Body.WorldEye(), Local.Body.WorldLook()) is var (table, body)
             && (!hit || look.Distance > table.Shown(body).DistanceTo(Local.Body.WorldEye()))) return new Aimed(UseKind.Chart, (table, body), default);
-        if (hit && Usable(look) is { Kind: not UseKind.None } aimed) return aimed;
-        if (Local.Body.Zone.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
+        if (hit && Usable(world, look) is { Kind: not UseKind.None } aimed) return aimed;
+        if (world.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
         return default;
     }
 
-    /// <summary>What E does with what a look met, or nothing.</summary>
-    Aimed Usable(LookHit look)
+    /// <summary>What E does with what a look in a world met, or nothing.</summary>
+    static Aimed Usable(SurfaceZone world, LookHit look)
     {
         switch (look.Thing)
         {
@@ -79,25 +80,23 @@ public partial class Game
             case BlockDoors.Door d: return Door(d.Vessel, d.Cell, look);
             case Slice.Start.BunkerLocker s: return new Aimed(UseKind.Sealed, s, look);
         }
-        if (Zone.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
-        if (look.Collider is Node sack && sack.GetParent() is Node held && Zone.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
+        if (world.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
+        if (look.Collider is Node sack && sack.GetParent() is Node held && world.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
         if (look.Vessel is Vessel v && v.Structure.TryGet(look.Cell, out Block b))
         {
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
-                : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : Zone.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
+                : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
-        if (Zone.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
+        if (world.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
             return new Aimed(UseKind.Place, h, look);
         return default;
     }
 
-
-    /// <summary>A door block: forced by hand in orbit, opened or shut by the doors elsewhere (a wreck's lying on a planet stays as it fell).</summary>
-    Aimed Door(Vessel v, Int3 cell, LookHit look) =>
-        InOrbit || Doors != null && v.Body.Kind != BodyKind.Wreck ? new Aimed(UseKind.Door, new BlockDoors.Door(v, cell), look) : default;
+    /// <summary>A door block, on any structure: its world's doors open or shut it (a wreck's dead door forced by hand).</summary>
+    static Aimed Door(Vessel v, Int3 cell, LookHit look) => new(UseKind.Door, new BlockDoors.Door(v, cell), look);
 
     /// <summary>E: what <see cref="Aim"/> is on.</summary>
     void Use()
@@ -116,8 +115,7 @@ public partial class Game
                 break;
             case UseKind.Door:
                 var door = (BlockDoors.Door)aim.Thing;
-                if (InOrbit) Spaceflight.ForceDoor(door.Vessel, door.Cell);
-                else Doors.Use(door.Vessel, door.Cell);
+                door.Vessel.Zone.Doors.Use(door.Vessel, door.Cell);
                 break;
             case UseKind.Device:
                 // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699); a climate pod's fuel slot
@@ -178,7 +176,7 @@ public partial class Game
             case UseKind.Bike: return "F  Ride  ·  E  Pick up";
             case UseKind.Door:
                 var door = (BlockDoors.Door)aim.Thing;
-                return InOrbit ? "E  Force the door" : Doors.Opening(door.Vessel, door.Cell) ? "E  Shut the door" : "E  Open the door";
+                return door.Vessel.IsWreck ? "E  Force the door" : door.Vessel.Zone.Doors.Opening(door.Vessel, door.Cell) ? "E  Shut the door" : "E  Open the door";
             case UseKind.Device:
                 var device = (Device)aim.Thing;
                 return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
@@ -254,7 +252,7 @@ public partial class Game
         bool remote = Local.Pack.OnRemoteBar && slot == Local.Pack.Selected;
         Slot s = remote ? Local.Pack.InHand : Local.Pack.Grid[slot];
         if (remote && !Local.Pack.HandUsable) return false;
-        if (s.Item == null || !Zone.Data.Consumables.TryGetValue(s.Item, out ConsumableEffect e)) return false;
+        if (s.Item == null || !Local.Body.Zone.Data.Consumables.TryGetValue(s.Item, out ConsumableEffect e)) return false;
         Vitals v = Local.Suit.Vitals;
         VitalsRules r = Local.Suit.Sim.Data.Vitals;
         if (e.Food > 0 && v.Food >= r.Food.Max - 0.5 && e.Health <= 0 && e.Oxygen <= 0)
@@ -262,7 +260,7 @@ public partial class Game
             Say("NOT HUNGRY", Tones.Text);
             return false;
         }
-        string name = Zone.Data.Items.Item(s.Item).Name;
+        string name = Local.Body.Zone.Data.Items.Item(s.Item).Name;
         if (remote ? Local.Pack.HandSource.Remove(s.Item, 1) != 1 : !Local.Pack.Grid.TakeOne(slot)) return false;
         if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * r.Food.Max);
         if (e.Health > 0) v.Heal(e.Health);
@@ -275,8 +273,9 @@ public partial class Game
     public void SetDown(Bill items, Vector3 at)
     {
         if (items == null || items.IsEmpty) return;
-        Zone.Loot.Spill(items, at, Claim.Sleepers, Local);
-        Say($"BAG FULL · DROPPED {Zone.Data.Items.Describe(items, 3)}", Tones.Caution);
+        SurfaceZone world = Local.Body.Zone;
+        world.Loot.Spill(items, at, Claim.Sleepers, Local);
+        Say($"BAG FULL · DROPPED {world.Data.Items.Describe(items, 3)}", Tones.Caution);
     }
 
     /// <summary>Drops a stack from the bag onto the ground in front of you (dragged out of the inventory window): into your bag there (in space it floats where it was let go).</summary>
@@ -290,7 +289,7 @@ public partial class Game
         s.Clear();
         from.Reconcile();
         Vector3 look = Local.Body.WorldLook();
-        Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f, Claim.Sleepers, Local);
+        Local.Body.Zone.Loot.Spill(bill, Local.Body.WorldFeet + new Vector3(look.X, 0f, look.Z).Normalized() * 1.2f, Claim.Sleepers, Local);
     }
 
     // ---- Death and the bag ----------------------------------------------------------------------
@@ -316,7 +315,7 @@ public partial class Game
             Vector3 feet = s.Body.WorldFeet, ahead = s.Body.WorldLook() with { Y = 0f };
             ahead = ahead.LengthSquared() > 1e-4f ? ahead.Normalized() : Vector3.Forward;
             // At the feet, a little ahead of them: the body goes down the other way.
-            Lootable bag = all.IsEmpty ? null : world.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", world.Loot.YourColour, Claim.Sleepers, s);
+            Lootable bag = all.IsEmpty ? null : world.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", Lootables.YourColour, Claim.Sleepers, s);
             Close(s);
             if (s == Local)
             {
@@ -364,13 +363,13 @@ public partial class Game
     // ---- Creatures' bodies ---------------------------------------------------------------------
 
     /// <summary>
-    /// A creature died: its body holds its drops (wildlife's drop table: meat by size, hide, and a rare part
+    /// A creature died in a world: its body holds its drops (wildlife's drop table: meat by size, hide, and a rare part
     /// by chance; a person's weapon, ammo and goods) and is searched as a body (owner). Blown apart or
     /// burned away, a person's bag drops from them, and what an animal had is in a bag where it was. A
     /// sleeper's kill is worth experience to that sleeper (<see cref="Credit"/>). The sleeper's own body is
     /// none of this: its things are in its bag already.
     /// </summary>
-    void OnCreatureDied(Creature c, ITarget killer)
+    void OnCreatureDied(SurfaceZone world, Creature c, ITarget killer)
     {
         Species s = c.Species;
         Sleeper by = SleeperTarget.Of(killer);
@@ -379,24 +378,24 @@ public partial class Game
         if (s.Rig == RigKind.Swarm)
         {
             // A swarm doesn't lie down and leave a body: the last of it goes in a burst.
-            Zone.Wildlife.SimOf(c, out Vector3 origin);
-            Zone.Blood.Pop(c.Position + origin + Vector3.Up * c.Altitude, s.Blood, 40);
-            Zone.Wildlife.Sound(origin, a => a.Play("pop", c.Position + Vector3.Up, 0.7f, 2f));
+            world.Wildlife.SimOf(c, out Vector3 origin);
+            world.Blood.Pop(c.Position + origin + Vector3.Up * c.Altitude, s.Blood, 40);
+            world.Wildlife.Sound(origin, a => a.Play("pop", c.Position + Vector3.Up, 0.7f, 2f));
             c.Removed = true;
             Credit(by, s);
             return;
         }
-        Bill drops = BodyDrops(s, Wildlife.Rng.For(s.Seed, "drop", c.Id));
-        Arms?.People?.Drops(c, drops); // the weapon it carried, and the ammo it had left for it
-        if (_given.Remove(c, out Bill given)) drops = Less(drops, given); // (what it tossed you is on the ground already)
-        if (!EndCreature(c, out Vector3 left)) Corpse(s, drops, Zone.Wildlife.WorldOf(c), c, () => c.Removed);
-        else if (BagCarrier(s)) DropBag(s, drops, left, c.HitDir, c);
-        else Zone.Loot.Leftovers(drops, left, SackColour(s), Claim.None, c);
+        Bill drops = BodyDrops(world, s, c.Born);
+        world.Arms.People.Drops(c, drops); // the weapon it carried, and the ammo it had left for it
+        if (_given.Remove(c.Born, out Bill given)) drops = Less(drops, given); // (what it tossed you is on the ground already)
+        if (!EndCreature(world, c, out Vector3 left)) Corpse(world, s, drops, world.Wildlife.WorldOf(c), c, () => c.Removed);
+        else if (BagCarrier(s)) DropBag(world, s, drops, left, c.HitDir, c);
+        else world.Loot.Leftovers(drops, left, SackColour(s), Claim.None, c);
         if (by == null) return;
         Credit(by, s);
         // One of a band out on a town's ground that never came for them: its people hear of it.
         if (s.Behaviour == Behaviour.Folk && c.Herd?.Party?.Temper.Stance is { } rolled && rolled != Stance.Hostile)
-            Zone.Places.TownHolding(Zone.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill, by.Body.WorldFeet);
+            world.Places.TownHolding(world.Wildlife.WorldOf(c), BandReach)?.Did(Slice.Places.Deed.Kill, by.Body.WorldFeet);
     }
 
     /// <summary>A kill is worth its experience to the sleeper who made it (none: nobody's); the Stats tab counts the local sleeper's.</summary>
@@ -413,9 +412,6 @@ public partial class Game
     /// <summary>Whether a body carries its things in a bag: a person (not a Husk, not a machine).</summary>
     public static bool BagCarrier(Species s) => s.Figure != null && !s.Husk && !s.Mechanical;
 
-    /// <summary>The colour of someone's bag: their clothes' colour, gone toward their leather.</summary>
-    public static Color BagColour(Figure f) => f.Cloth.Lerp(f.Leather, 0.35f);
-
     /// <summary>What's left of a bill once another is taken out of it.</summary>
     static Bill Less(Bill from, Bill taken)
     {
@@ -425,23 +421,25 @@ public partial class Game
     }
 
     /// <summary>A person blown apart or burned away: their bag drops from their hip as they go, onto the ground where they were, on the side they didn't fall to.</summary>
-    void DropBag(Species s, Bill drops, Vector3 feet, Vector3 fell, object owner)
+    void DropBag(SurfaceZone world, Species s, Bill drops, Vector3 feet, Vector3 fell, object owner)
     {
         if (drops.IsEmpty) return;
         Vector3 back = new(-fell.X, 0f, -fell.Z);
         back = back.LengthSquared() > 1e-4f ? back.Normalized() : Vector3.Back;
-        Zone.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", BagColour(s.Figure), Claim.None, owner);
+        world.Loot.Toss(drops, feet + Vector3.Up * s.Figure.Height * 0.5f, feet + back * 0.45f, "Bag", Lootables.BagColour(s.Figure), Claim.None, owner);
     }
 
     /// <summary>
     /// What a body holds follows what it was. A machine (robot, drone, cyborg) leaves salvage by its
     /// size: metal, wiring, and a board or plate by chance. A person carries the goods of their trade
-    /// (slice.json "carried", each by chance) and what their hands held besides a weapon (their weapon
+    /// (its world's rules' "carried", each by chance) and what their hands held besides a weapon (their weapon
     /// and its ammo are added from what they really had), never meat or hide. An animal, a Husk or a
-    /// Hollow leaves meat and hide (no coat has a material of its own yet) and its rare part by chance.
+    /// Hollow leaves meat and hide (no coat has a material of its own yet) and its rare part by chance. Rolled from the world and
+    /// whose body it is (<paramref name="born"/>: a creature's <see cref="Creature.Born"/>), so asking again gives the same.
     /// </summary>
-    public Bill BodyDrops(Species s, Wildlife.Rng rng)
+    public Bill BodyDrops(SurfaceZone world, Species s, ulong born)
     {
+        var rng = new Rng(Seeds.Seed(Worlds.WorldKeyOf(world), born, Roll.Drops));
         var drops = new Bill();
         if (s.Mechanical)
         {
@@ -461,9 +459,9 @@ public partial class Game
                 case "hoe" or "cane": if (rng.Chance(0.5f)) drops.Add("iron-bar", 1); break;
                 case "umbrella": drops.Add("polymer", 1); break;
             }
-            if (Zone.Data.Rules.Carried.TryGetValue(s.Figure.Role.ToString().ToLowerInvariant(), out var goods))
+            if (world.Data.Rules.Carried.TryGetValue(s.Figure.Role.ToString().ToLowerInvariant(), out var goods))
                 foreach (SliceRules.CarriedGood g in goods)
-                    if (rng.Chance(g.Chance) && Zone.Data.Items.Has(g.Item)) drops.Add(g.Item, rng.Int(1, Math.Max(1, g.Most)));
+                    if (rng.Chance(g.Chance) && world.Data.Items.Has(g.Item)) drops.Add(g.Item, rng.Between(1, Math.Max(1, g.Most)));
             return drops;
         }
         if (s.Drops.Meat > 0) drops.Add("meat", s.Drops.Meat);

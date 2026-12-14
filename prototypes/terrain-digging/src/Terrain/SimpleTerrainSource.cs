@@ -32,7 +32,7 @@ public sealed class SimpleTerrainSource : ITerrainSource
     public SimpleTerrainSource(int seed)
     {
         Seed = seed;
-        var rng = new SplitMix64((ulong)(uint)seed * 0x9E3779B97F4A7C15ul + 17);
+        var rng = new Rng(Hash.Of((uint)seed, 17));
         _hills = (uint)rng.Next();
         _mesa = (uint)rng.Next();
         _soil = (uint)rng.Next();
@@ -91,7 +91,7 @@ public sealed class SimpleTerrainSource : ITerrainSource
         return MathF.Sqrt(dx * dx + dz * dz);
     }
 
-    public void GenerateChunk(Int3 chunk, Span<float> density, Span<CellMaterial> material)
+    public void GenerateChunk(Int3 chunk, ChunkCells cells, Span<float> density, Span<CellMaterial> material)
     {
         const int S = ChunkStore.Size, P = S + 2;
         int ox = chunk.X * S, oy = chunk.Y * S, oz = chunk.Z * S;
@@ -102,9 +102,9 @@ public sealed class SimpleTerrainSource : ITerrainSource
             for (int px = 0; px < P; px++)
                 heights[px + P * pz] = SurfaceHeight(ox + px - 0.5f, oz + pz - 0.5f);
 
-        for (int lz = 0; lz < S; lz++)
+        for (int lz = cells.From.Z; lz < cells.To.Z; lz++)
         {
-            for (int lx = 0; lx < S; lx++)
+            for (int lx = cells.From.X; lx < cells.To.X; lx++)
             {
                 float x = ox + lx + 0.5f, z = oz + lz + 0.5f;
                 int hi = lx + 1 + P * (lz + 1);
@@ -122,9 +122,9 @@ public sealed class SimpleTerrainSource : ITerrainSource
                 float rockDepth = 13f + 3f * Noise.Value2(x * 0.03f, z * 0.03f, _soil + 1u);
                 float richness = OreRichness(x, z);
 
-                for (int ly = 0; ly < S; ly++)
+                for (int ly = cells.From.Y; ly < cells.To.Y; ly++)
                 {
-                    int i = lx + S * (lz + S * ly);
+                    int i = cells.Index(lx, ly, lz);
                     float y = oy + ly + 0.5f;
                     float depth = h - y;
 
@@ -209,7 +209,7 @@ public sealed class SimpleTerrainSource : ITerrainSource
             }
         }
 
-        public static Cave Wind(SimpleTerrainSource source, ref SplitMix64 rng, Vector2 mouth, float heading, int segments)
+        public static Cave Wind(SimpleTerrainSource source, ref Rng rng, Vector2 mouth, float heading, int segments)
         {
             var points = new Vector3[segments + 1];
             var radii = new float[segments + 1];

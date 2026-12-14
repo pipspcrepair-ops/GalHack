@@ -201,7 +201,7 @@ public partial class ForceFieldTest : Node
 
         // ---- Shots stop on it ------------------------------------------------------------------
         Vector3 outward = rig.World(3.5f, 2f, -4f);
-        bool swept = _game.Arms.Sweep(_game.Survivor.WorldEye().ToNumerics(), outward.ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit shot);
+        bool swept = _game.Arms.Sweep(_game.Survivor.WorldEye().ToNumerics(), outward.ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit shot);
         Check(swept && shot.Kind == HitKind.Field && shot.Thing is FieldHit fh && fh.Field == f, $"a shot's sweep out through the opening meets the field ({shot.Kind} at {shot.Distance:F1} m)");
         float strength = f.Strength;
         int hits = ForceFields.Hits;
@@ -230,9 +230,9 @@ public partial class ForceFieldTest : Node
         _game.Fields.TimeScale = 1f;
 
         // ---- The door's own field --------------------------------------------------------------
-        Func<Vector3> was = _game.Doors.Feet;
+        var was = _game.Doors.Feet;
         Vector3 inDoor = rig.World(FieldRig.Door.X, FieldRig.Door.Y, FieldRig.Door.Z) - Vector3.Up * 0.9f;
-        _game.Doors.Feet = () => inDoor; // STAGING: held open as if someone stood in it
+        _game.Doors.Feet = () => new[] { inDoor }; // STAGING: held open as if someone stood in it
         _game.Doors.Use(v, FieldRig.Door);
         foreach (int x in _drive.Wait(40)) yield return x;
         double withDoor = _game.Fields.Draw(v);
@@ -257,7 +257,7 @@ public partial class ForceFieldTest : Node
         foreach (int x in _drive.LookAt(rig.World(1.54f, 0.54f, 0.09f), 8)) yield return x;
         said = builder.Verdict;
         Vector3 eyeAt = _game.Survivor.WorldEye(), lookAt = _game.Survivor.WorldLook();
-        _game.Arms.Sweep(eyeAt.ToNumerics(), (eyeAt + lookAt * 9f).ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit met);
+        _game.Arms.Sweep(eyeAt.ToNumerics(), (eyeAt + lookAt * 9f).ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit met);
         string aimed = $"the blast meets {met.Kind} {met.CellX} {met.CellY} {met.CellZ} at {met.Distance:F1} m; the tool on our structure {_game.Tool.OnStructure}, the take-down on {builder.TargetCell}, corners {string.Join(" ", Enumerable.Range(0, 4).Select(i => f.Corner(i)))}";
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(3)) yield return x;
@@ -288,7 +288,7 @@ public partial class ForceFieldTest : Node
         foreach (int x in _drive.Wait(10)) yield return x;
         Int3 target = f.Corner(2);
         Vector3 hub2 = rig.World(5.46f, 3.46f, 0.09f); // corner 2's hub, from inside
-        swept = _game.Arms.Sweep(_game.Survivor.WorldEye().ToNumerics(), (hub2 + (hub2 - _game.Survivor.WorldEye()).Normalized()).ToNumerics(), _game.Local, _game.Local, 0f, out shot);
+        swept = _game.Arms.Sweep(_game.Survivor.WorldEye().ToNumerics(), (hub2 + (hub2 - _game.Survivor.WorldEye()).Normalized()).ToNumerics(), _game.Local, _game.Local.Id, 0f, out shot);
         Check(swept && shot.Kind == HitKind.Block && new Int3(shot.CellX, shot.CellY, shot.CellZ) == target, $"a shot meets the emitter it is aimed at ({shot.Kind}, block {shot.CellX} {shot.CellY} {shot.CellZ})");
         int bolts = 0;
         for (; bolts < 20 && s.Has(target); bolts++)

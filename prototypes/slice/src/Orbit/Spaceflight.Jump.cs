@@ -206,7 +206,7 @@ public partial class Spaceflight
             return;
         }
         _jumpTotals = Worlds.TotalsKept();
-        if (!Worlds.Ledger.Begin(Worlds.Holders(), j.Carrier != null ? Worlds.IdOf(j.Carrier) : ZoneLedger.Sleeper, Worlds.NameOf(a.Zone)))
+        if (!Worlds.Ledger.Begin(Worlds.Holders(), Crosser(j.Carrier), Worlds.WorldKeyOf(a.Zone)))
         {
             Refused();
             Stop(j, "REFUSED");
@@ -244,7 +244,7 @@ public partial class Spaceflight
         {
             if (a.Aboard is not { } on) return;
             s.PlaceAboard(on, on.Body.ToLocal(a.Position));
-            Worlds.Ledger.Moved(ZoneLedger.Sleeper, ZoneLedger.Cabin(Worlds.IdOf(on)));
+            Worlds.Ledger.Moved(Crosser(null), Worlds.CabinKeyOf(on));
         }
         if (v == null)
         {

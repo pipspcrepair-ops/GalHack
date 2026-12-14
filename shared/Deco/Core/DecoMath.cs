@@ -5,96 +5,6 @@ using System.Numerics;
 
 namespace GalHack.Deco;
 
-/// <summary>
-/// A seeded random stream (SplitMix64). Never <c>System.Random</c> or <c>string.GetHashCode</c>,
-/// which differ between runs: the same seed must dress a room the same way every time.
-/// </summary>
-public sealed class DecoRng
-{
-    ulong _state;
-
-    public DecoRng(ulong seed) => _state = seed ^ 0x6A09E667F3BCC909UL;
-
-    public ulong Next()
-    {
-        ulong z = _state += 0x9E3779B97F4A7C15UL;
-        return DecoHash.Mix(z);
-    }
-
-    /// <summary>A uniform float in [0, 1).</summary>
-    public float Float() => (Next() >> 40) / (float)(1UL << 24);
-    public float Range(float min, float max) => min + (max - min) * Float();
-    /// <summary>A uniform int in [0, n).</summary>
-    public int Int(int n) => n <= 1 ? 0 : (int)(Next() % (ulong)n);
-    /// <summary>A uniform int in [min, max], both included.</summary>
-    public int Between(int min, int max) => max <= min ? min : min + Int(max - min + 1);
-    public bool Chance(float p) => p > 0 && Float() < p;
-    public T Pick<T>(IReadOnlyList<T> items) => items[Int(items.Count)];
-    /// <summary>A new stream for one purpose, so adding draws to one never shifts another.</summary>
-    public DecoRng Fork(string tag) => new(DecoHash.Mix(Next() ^ DecoHash.Fnv(tag)));
-    public DecoRng Fork(ulong tag) => new(DecoHash.Mix(Next() ^ tag));
-
-    public int PickWeighted(IReadOnlyList<float> weights)
-    {
-        float total = 0f;
-        foreach (float w in weights) total += Math.Max(0f, w);
-        if (total <= 0f) return -1;
-        float r = Float() * total;
-        for (int i = 0; i < weights.Count; i++)
-        {
-            r -= Math.Max(0f, weights[i]);
-            if (r < 0f) return i;
-        }
-        return weights.Count - 1;
-    }
-
-    public void Shuffle<T>(IList<T> list)
-    {
-        for (int i = list.Count - 1; i > 0; i--)
-        {
-            int j = Int(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
-    }
-}
-
-public static class DecoHash
-{
-    /// <summary>FNV-1a, stable across runs and machines.</summary>
-    public static ulong Fnv(string s)
-    {
-        ulong h = 14695981039346656037UL;
-        foreach (char c in s)
-        {
-            h ^= c;
-            h *= 1099511628211UL;
-        }
-        return h;
-    }
-
-    public static ulong Mix(ulong z)
-    {
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        return z ^ (z >> 31);
-    }
-
-    public static ulong Combine(ulong a, ulong b) => Mix(a ^ (b + 0x9E3779B97F4A7C15UL + (a << 6) + (a >> 2)));
-
-    /// <summary>A float in [0, 1) from a hash.</summary>
-    public static float Unit(ulong h) => (Mix(h) >> 40) / (float)(1UL << 24);
-
-    /// <summary>A stable value in [0, 1) for a point in space (quantised to a millimetre).</summary>
-    public static float At(Vector3 p, ulong salt)
-    {
-        ulong h = salt;
-        h = Combine(h, (ulong)(long)MathF.Round(p.X * 1000f));
-        h = Combine(h, (ulong)(long)MathF.Round(p.Y * 1000f));
-        h = Combine(h, (ulong)(long)MathF.Round(p.Z * 1000f));
-        return Unit(h);
-    }
-}
-
 /// <summary>An sRGB colour, 0..1 per channel. Kept free of engine types.</summary>
 public readonly record struct DecoRgb(float R, float G, float B)
 {
@@ -112,6 +22,10 @@ public readonly record struct DecoRgb(float R, float G, float B)
 
 public static class DecoGeo
 {
+    /// <summary>A stable value in [0, 1) for a point in space (quantised to a millimetre).</summary>
+    public static float Speckle(Vector3 p, ulong salt) =>
+        Hash.Unit(Hash.Of(salt, (long)MathF.Round(p.X * 1000f), (long)MathF.Round(p.Y * 1000f), (long)MathF.Round(p.Z * 1000f)));
+
     public const float Deg = MathF.PI / 180f;
 
     public static Matrix4x4 RotX(float deg) => Matrix4x4.CreateRotationX(deg * Deg);

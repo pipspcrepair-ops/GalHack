@@ -9,6 +9,9 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
     <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
     <Compile Include="..\..\shared\Factions\**\*.cs" />
@@ -83,6 +86,7 @@
     <Compile Include="..\planet-surface\src\Terrain\GroundPalette.cs" />
     <Compile Include="..\planet-surface\src\Sky\SkySystem.cs" />
     <Compile Include="..\planet-surface\src\Sky\StarSystem.cs" />
+    <Compile Include="..\planet-surface\src\Sky\Anchor.cs" />
     <Compile Include="..\planet-surface\src\Sky\Requirements.cs" />
     <Compile Include="..\planet-surface\src\Sky\Geography.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.cs" />

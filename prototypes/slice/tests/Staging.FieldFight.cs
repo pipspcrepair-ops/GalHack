@@ -63,7 +63,7 @@ public sealed partial class Staging
             var band = new List<Creature>();
             for (int i = 0; i < 2; i++)
             {
-                Species p = patch.Life.People.Person(Wildlife.Rng.Mix(patch.Life.World.Seed, 4400 + (ulong)(k * 4 + i)), PersonRole.Raider, Occupancy.Raider);
+                Species p = patch.Life.People.Person(Hash.Of(patch.Life.World.Seed, 4400 + (ulong)(k * 4 + i)), PersonRole.Raider, Occupancy.Raider);
                 p.Figure.Prop = Shooting(era, p.Seed);
                 Creature c = patch.Sim.Spawn(p, patch.PatchLocal(Ground(mid - side * 12f + fwd * (i * 3f))));
                 c.Nerve = 1f;
@@ -138,7 +138,7 @@ public sealed partial class Staging
         // The cost, with 48 more of the world's people about out past where life is drawn (420 to 900 m, in sight): alternated passes, drawn out in the field and not (as before), three each.
         for (int k = 0; k < 12; k++)
         {
-            Species p = patch.Life.People.Person(Wildlife.Rng.Mix(patch.Life.World.Seed, 5500 + (ulong)k), PersonRole.Raider, Occupancy.Raider);
+            Species p = patch.Life.People.Person(Hash.Of(patch.Life.World.Seed, 5500 + (ulong)k), PersonRole.Raider, Occupancy.Raider);
             p.Figure.Prop = Shooting(era, p.Seed);
             PutBand(patch.Sim, p, patch.PatchLocal(Ground(feet + fwd * (420f + k * 40f) + side * ((k % 3) - 1) * (60f + k * 8f))), 4);
         }

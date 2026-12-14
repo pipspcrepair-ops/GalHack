@@ -175,7 +175,7 @@ public sealed class InfraNetwork
     double _w, _h;
     ulong _seed;
     Router _router;
-    PoiGenerator.Gen.Rng _rng;
+    Rng _rng;
 
     // ---- per kind ---------------------------------------------------------------------------
 
@@ -245,9 +245,12 @@ public sealed class InfraNetwork
 
     // ---- planning ---------------------------------------------------------------------------
 
-    public static InfraNetwork Plan(WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed)
+    public static InfraNetwork Plan(WorldMap map, RoadGround ground, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed, BuildTimes times = null)
     {
         var watch = Stopwatch.StartNew();
+        times ??= new BuildTimes();
+        double lapped = 0;
+        void Lap(string part) { double t = watch.Elapsed.TotalMilliseconds; times.Add($"infrastructure: roads {part}", t - lapped); lapped = t; }
         var net = new InfraNetwork { Profile = profile, _w = map.WidthMeters, _h = map.HeightMeters, _seed = seed };
         if (profile == null || !profile.Inhabited)
         {
@@ -256,8 +259,9 @@ public sealed class InfraNetwork
         }
         net.Places.AddRange(pois.Where(Served));
         net.RegionPlan = pois.FirstOrDefault(p => p.Plan != null)?.Plan;
-        var router = new Router(map, bare, pois);
-        var rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(seed, 0x1AF7AUL));
+        var router = new Router(ground, pois);
+        Lap("router");
+        var rng = new Rng(Hash.Of(seed, 0x1AF7AUL));
         net._router = router;
         net._rng = rng;
 
@@ -308,6 +312,7 @@ public sealed class InfraNetwork
             foreach (PoiSite hub in places.Where(p => p.Planned != null).ToList())
                 if (net.RegionPlan.GridOf(hub.Planned) is { } size)
                     net.TownGrid(router, hub, size);
+        Lap("town grids");
         // On a planned world only the spine goes place to place; everything else comes off what's laid (below).
         var branches = new List<(int A, int B, double D, RouteKind Kind)>();
         foreach (var l in all)
@@ -324,8 +329,11 @@ public sealed class InfraNetwork
                 else net.Unrouted++;
             }
         }
+        Lap("links");
         if (net.RegionPlan != null) net.Branches(router, branches, rng);
+        Lap("branches");
         net.JoinNeighbours(router, rng);
+        Lap("neighbours");
         foreach (PoiSite p in places)
             if (!net.Routes.Any(r => r.From == p || r.To == p)) net.Isolated.Add(p);
 
@@ -336,6 +344,7 @@ public sealed class InfraNetwork
             foreach (PlannedLink l in net.RegionPlan.Links.Where(l => l.Kind == "rail"))
                 if (net.RegionPlan.Places[l.A].Seated is PoiSite sa && net.RegionPlan.Places[l.B].Seated is PoiSite sb && net.LinkRail(router, sa, sb, rng))
                     net.PlannedRoutes.Add((sa, sb, l.Why));
+            Lap("rail");
             net.PlanMs = watch.Elapsed.TotalMilliseconds;
             return net;
         }
@@ -427,7 +436,7 @@ public sealed class InfraNetwork
     /// </summary>
     public void Record(StreetGrid grid)
     {
-        grid.Under = UnderTown.Reserve(grid, Profile, Profile?.Ruin ?? PoiGenerator.Gen.RuinAge.Default, PoiGenerator.Gen.Hash.Combine(_seed, 0x5E3E0000UL + (ulong)Grids.Count));
+        grid.Under = UnderTown.Reserve(grid, Profile, Profile?.Ruin ?? PoiGenerator.Gen.RuinAge.Default, Hash.Of(_seed, 0x5E3E0000UL + (ulong)Grids.Count));
         Grids.Add(grid);
     }
 
@@ -510,7 +519,7 @@ public sealed class InfraNetwork
     }
 
     /// <summary>Routes one link: from a gate of one place to a gate of the other, merging into roads already laid.</summary>
-    bool Link(Router router, PoiSite a, PoiSite b, RouteKind kind, PoiGenerator.Gen.Rng rng)
+    bool Link(Router router, PoiSite a, PoiSite b, RouteKind kind, Rng rng)
     {
         var ga = WayOut(a, b.Center);
         var gb = WayOut(b, a.Center);
@@ -638,7 +647,7 @@ public sealed class InfraNetwork
     /// already runs gate to gate between them; and a place no road reached gets a lane out to the nearest road.
     /// Each lane is laid like any other link (round bends, merging where it meets a road), at a lane's width.
     /// </summary>
-    void JoinNeighbours(Router router, PoiGenerator.Gen.Rng rng)
+    void JoinNeighbours(Router router, Rng rng)
     {
         if (NoLanes) return;
         RouteKind lane = Profile.Before == TechLevel.Low ? RouteKind.Track : RouteKind.Road;
@@ -696,7 +705,7 @@ public sealed class InfraNetwork
     /// roads off the highway, tracks off the roads, at junctions, instead of a star of lanes back to a
     /// town's gate. A place no road reaches goes the whole way to whatever it served.
     /// </summary>
-    void Branches(Router router, List<(int A, int B, double D, RouteKind Kind)> wanted, PoiGenerator.Gen.Rng rng)
+    void Branches(Router router, List<(int A, int B, double D, RouteKind Kind)> wanted, Rng rng)
     {
         bool Joined(PoiSite p) => Routes.Any(r => r.From == p || r.To == p);
         var waiting = wanted.OrderBy(l => l.Kind).ToList();
@@ -744,7 +753,7 @@ public sealed class InfraNetwork
     }
 
     /// <summary>A way out of a place's gate to the nearest road it may join, ending in a junction on it (or on the first such road it meets). False if there's none, or no way there.</summary>
-    bool Branch(Router router, PoiSite p, RouteKind kind, PoiGenerator.Gen.Rng rng)
+    bool Branch(Router router, PoiSite p, RouteKind kind, Rng rng)
     {
         NearestRoad(p.Center, kind, out InfraRoute near, out int at);
         if (near == null) return false;
@@ -797,7 +806,7 @@ public sealed class InfraNetwork
     /// keeps its gentle grade whatever the land does, through cuttings and over embankments, and where
     /// that won't do on bridges and through tunnels. A line the land won't take was never built.
     /// </summary>
-    bool LinkRail(Router router, PoiSite a, PoiSite b, PoiGenerator.Gen.Rng rng)
+    bool LinkRail(Router router, PoiSite a, PoiSite b, Rng rng)
     {
         var ga = GateToward(a, b.Center);
         var gb = GateToward(b, a.Center);
@@ -1572,7 +1581,7 @@ public sealed class InfraNetwork
     }
 
     /// <summary>Gives a path its deck (smoothed ground held to the kind's grade, meeting the pins), its spans and its look.</summary>
-    InfraRoute Build(Router router, List<(double X, double Z)> path, List<(int Index, float Y)> pins, RouteKind kind, PoiSite a, PoiSite b, int gateA, int gateB, PoiGenerator.Gen.Rng rng)
+    InfraRoute Build(Router router, List<(double X, double Z)> path, List<(int Index, float Y)> pins, RouteKind kind, PoiSite a, PoiSite b, int gateA, int gateB, Rng rng)
     {
         if (kind != RouteKind.Rail) Unkink(path);
         int n = path.Count;
@@ -2008,12 +2017,12 @@ public sealed class InfraNetwork
     /// </summary>
     sealed class Router
     {
-        public const float Cell = 16f;
+        public const float Cell = RoadGround.Cell;
         public readonly PlanetTerrainSource Bare;
         readonly int _nx, _nz;
         readonly double _w, _h;
         readonly float[] _height;
-        readonly byte[] _water;     // 0 unknown, 1 dry, 2 river or lake, 3 sea
+        readonly byte[] _water;     // 1 dry, 2 river or lake, 3 sea
         readonly bool[] _blocked;
         readonly int[] _road, _rail;   // route id + 1 laid through a cell
         readonly float[] _cost;
@@ -2021,16 +2030,11 @@ public sealed class InfraNetwork
         readonly bool[] _closed;
         readonly List<int> _touched = new();
 
-        public Router(WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois)
+        public Router(RoadGround ground, IReadOnlyList<PoiSite> pois)
         {
-            Bare = bare;
-            _w = map.WidthMeters;
-            _h = map.HeightMeters;
-            _nx = (int)Math.Ceiling(_w / Cell);
-            _nz = (int)Math.Ceiling(_h / Cell);
-            _height = new float[_nx * _nz];
-            Array.Fill(_height, float.NaN);
-            _water = new byte[_nx * _nz];
+            ground.Complete();
+            Bare = ground.Bare;
+            (_w, _h, _nx, _nz, _height, _water) = (ground.Width, ground.Height, ground.Nx, ground.Nz, ground.Heights, ground.Water);
             _blocked = new bool[_nx * _nz];
             _road = new int[_nx * _nz];
             _rail = new int[_nx * _nz];
@@ -2063,65 +2067,12 @@ public sealed class InfraNetwork
 
         public (double X, double Z) CellCentre(int k) => ((k % _nx + 0.5) * Cell, (k / _nx + 0.5) * Cell);
 
-        /// <summary>
-        /// Reads the ground along the way a route will likely go, side by side, before the search walks it one cell
-        /// at a time: a band round the straight line between its ends. The same heights as read one by one, only sooner.
-        /// </summary>
-        void Prefetch(int start, int goal)
-        {
-            int sx = start % _nx, sz = start / _nx;
-            int dx = goal % _nx - sx, dz = goal / _nx - sz;
-            if (Math.Abs(dx) > _nx / 2) dx -= Math.Sign(dx) * _nx;
-            if (Math.Abs(dz) > _nz / 2) dz -= Math.Sign(dz) * _nz;
-            double length = Math.Sqrt(dx * dx + dz * dz);
-            int half = (int)(40 + length * 0.1);
-            int x0 = Math.Min(0, dx) - half, x1 = Math.Max(0, dx) + half, z0 = Math.Min(0, dz) - half, z1 = Math.Max(0, dz) + half;
-            System.Threading.Tasks.Parallel.For(z0, z1 + 1, oz =>
-            {
-                for (int ox = x0; ox <= x1; ox++)
-                {
-                    // Distance from the straight line, in cells.
-                    double t = length < 1e-6 ? 0 : Math.Clamp((ox * dx + oz * dz) / (length * length), 0, 1);
-                    double ex = ox - dx * t, ez = oz - dz * t;
-                    if (ex * ex + ez * ez > half * half) continue;
-                    int k = ((sz + oz) % _nz + _nz) % _nz * _nx + ((sx + ox) % _nx + _nx) % _nx;
-                    if (float.IsNaN(_height[k])) Fill(k);
-                }
-            });
-        }
+        float HeightAt(int k) => _height[k];
 
-        /// <summary>A cell's ground and its water: dry, a river, or open sea (the sea's own surface, its record's level, over ground 1.5 m under it).</summary>
-        void Fill(int k)
-        {
-            var (x, z) = CellCentre(k);
-            float h = Ground(x, z, 16, out bool wet, out float surface), sea = Bare.WaterLevel;
-            _water[k] = (byte)(!wet ? 1 : surface <= sea + 0.01f && h < sea - 1.5f ? 3 : 2);
-            _height[k] = h;
-        }
+        /// <inheritdoc cref="RoadGround.Read"/>
+        public float Ground(double x, double z, double spacing, out bool wet, out float surface) => RoadGround.Read(Bare, x, z, spacing, out wet, out surface);
 
-        float HeightAt(int k)
-        {
-            if (float.IsNaN(_height[k])) Fill(k);
-            return _height[k];
-        }
-
-        /// <summary>
-        /// The bare ground's height at a point at a sample spacing (coarser is cheaper), and the water
-        /// over it as <see cref="PlanetTerrainSource.WaterSurfaceAt"/> decides it: a river in its
-        /// channel, or the sea where the map lies below sea level.
-        /// </summary>
-        public float Ground(double x, double z, double spacing, out bool wet, out float surface)
-        {
-            GroundSample g = Bare.Sampler.Sample(x, z, spacing);
-            wet = Bare.WaterOver(g, x, z, out surface);
-            return g.Height;
-        }
-
-        byte WaterAt(int k)
-        {
-            if (_water[k] == 0) HeightAt(k);
-            return _water[k];
-        }
+        byte WaterAt(int k) => _water[k];
 
         /// <summary>Whether a point lies on a place's footprint or apron.</summary>
         public bool Blocked(double x, double z) => _blocked[Index(x, z)];
@@ -2164,7 +2115,6 @@ public sealed class InfraNetwork
         {
             int start = Free(from, to), goal = Free(to, from);
             if (start < 0 || goal < 0) return null;
-            Prefetch(start, goal);
             foreach (int t in _touched) { _cost[t] = float.PositiveInfinity; _closed[t] = false; }
             _touched.Clear();
             var open = new PriorityQueue<int, float>();
@@ -2231,23 +2181,11 @@ public sealed class InfraNetwork
             return path;
         }
 
-        bool _allRead;
-
         /// <summary>Whether the sea parts two points: no way between them over land (rivers can be bridged).</summary>
         public bool SeaBetween((double X, double Z) a, (double X, double Z) b)
         {
             int start = Free(a, b), goal = Free(b, a);
             if (start < 0 || goal < 0) return false;
-            // The walk below may cross a whole continent: the ground is read everywhere once, side by side, rather than cell by cell on the way.
-            if (!_allRead)
-            {
-                System.Threading.Tasks.Parallel.For(0, _nz, z =>
-                {
-                    for (int x = 0, k = z * _nx; x < _nx; x++, k++)
-                        if (float.IsNaN(_height[k])) Fill(k);
-                });
-                _allRead = true;
-            }
             var seen = new bool[_nx * _nz];
             var queue = new Queue<int>();
             queue.Enqueue(start);
@@ -2296,5 +2234,69 @@ public sealed class InfraNetwork
             }
             return best;
         }
+    }
+}
+
+/// <summary>
+/// The bare ground the roads are routed over, a height and its water (dry, a river or lake, open sea: the sea's own surface, its
+/// record's level, over ground 1.5 m under it) for each 16 m cell of the whole world. Read from the moment the world's roll says
+/// it was lived on, on threads below the build's own (<see cref="System.Threading.ThreadPriority.BelowNormal"/>) so they take only cores the places
+/// leave idle; the roads join in at their start for whatever is left (<see cref="Complete"/>), side by side. Each cell is the bare
+/// ground's alone, so the same whichever thread reads it, or when.
+/// </summary>
+public sealed class RoadGround
+{
+    public const float Cell = 16f;
+    public readonly PlanetTerrainSource Bare;
+    public readonly double Width, Height;
+    public readonly int Nx, Nz;
+    public readonly float[] Heights;
+    public readonly byte[] Water;
+    int _next;
+    readonly System.Threading.CountdownEvent _left;
+
+    public RoadGround(WorldMap map, PlanetTerrainSource bare, int threads)
+    {
+        Bare = bare;
+        (Width, Height) = (map.WidthMeters, map.HeightMeters);
+        Nx = (int)Math.Ceiling(Width / Cell);
+        Nz = (int)Math.Ceiling(Height / Cell);
+        Heights = new float[Nx * Nz];
+        Water = new byte[Nx * Nz];
+        _left = new System.Threading.CountdownEvent(Nz);
+        for (int t = 0; t < threads; t++)
+            new System.Threading.Thread(Rows) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "road ground" }.Start();
+    }
+
+    /// <summary>Rows read until none is left to take.</summary>
+    void Rows()
+    {
+        for (int z; (z = System.Threading.Interlocked.Increment(ref _next) - 1) < Nz;)
+        {
+            for (int x = 0, k = z * Nx; x < Nx; x++, k++)
+            {
+                Heights[k] = Read(Bare, (x + 0.5) * Cell, (z + 0.5) * Cell, Cell, out bool wet, out float surface);
+                Water[k] = (byte)(!wet ? 1 : surface <= Bare.WaterLevel + 0.01f && Heights[k] < Bare.WaterLevel - 1.5f ? 3 : 2);
+            }
+            _left.Signal();
+        }
+    }
+
+    /// <summary>The rows not yet taken read side by side, and every row being read waited for: then all of it is read.</summary>
+    public void Complete()
+    {
+        System.Threading.Tasks.Parallel.For(0, Math.Max(1, PlanetSurface.Terrain.TerrainStreamer.Cores), _ => Rows());
+        _left.Wait();
+    }
+
+    /// <summary>
+    /// The bare ground's height at a point at a sample spacing (coarser is cheaper), and the water over it as
+    /// <see cref="PlanetTerrainSource.WaterSurfaceAt"/> decides it: a river in its channel, or the sea where the map lies below sea level.
+    /// </summary>
+    public static float Read(PlanetTerrainSource bare, double x, double z, double spacing, out bool wet, out float surface)
+    {
+        GroundSample g = bare.Sampler.Sample(x, z, spacing);
+        wet = bare.WaterOver(g, x, z, out surface);
+        return g.Height;
     }
 }

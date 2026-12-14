@@ -39,8 +39,6 @@ public partial class Visor : CanvasLayer
     readonly List<(Vector3 from, Vector3 to, bool hit, double until)> _tracers = new();
     double _threatUntil = -1, _hurtUntil = -1;
     Vector3 _threatFrom;
-    /// <summary>The ore scanner the compass and the map read.</summary>
-    public readonly DepositFinder Deposits = new();
     readonly List<(string text, double until)> _xp = new();
     double _levelUntil = -1, _hitAt = -9;
     bool _hitKill;
@@ -391,11 +389,11 @@ public partial class Visor : CanvasLayer
     {
         if (wrong < 0.05f || text.Length == 0) return text;
         int beat = (int)(_time * 9.0);
-        var roll = new Random(beat * 7919 + text.Length);
-        if (roll.NextDouble() > wrong * 0.22) return text;
+        var roll = new Rng(Hash.Of((ulong)beat, (ulong)text.Length));
+        if (roll.Float() > wrong * 0.22) return text;
         char[] c = text.ToCharArray();
         int at = c.Length - 1; // the last digit only, so it still reads as a heading
-        if (char.IsDigit(c[at])) c[at] = (char)('0' + (c[at] - '0' + 3 + roll.Next(6)) % 10);
+        if (char.IsDigit(c[at])) c[at] = (char)('0' + (c[at] - '0' + 3 + roll.Below(6)) % 10);
         return new string(c);
     }
 
@@ -532,7 +530,7 @@ public partial class Visor : CanvasLayer
     /// <summary>Under the crosshair with a weapon in hand: reloading, out of ammo, or the charge stage reached.</summary>
     string WeaponLabel()
     {
-        GalHack.Arms.Gun gun = Game.Arms?.InHand;
+        GalHack.Arms.Gun gun = Game.Local.Guns.InHand;
         if (gun == null) return "";
         if (gun.Reloading) return "RELOADING";
         if (gun.Loaded == 0) return gun.Reserve > 0 ? "RELOAD" : "NO AMMO";
@@ -579,7 +577,7 @@ public partial class Visor : CanvasLayer
                 return "HOVER BIKE";
             case HandKind.Weapon when Game.Zone.Data.Arms.OfItem(pack.HandItem) is GalHack.Arms.WeaponDef w:
                 // The gun's name and mode, then what's in it and what's left to load.
-                GalHack.Arms.Gun held = Game.Arms?.InHand?.Base == w ? Game.Arms.InHand : null;
+                GalHack.Arms.Gun held = Game.Local.Guns.InHand?.Base == w ? Game.Local.Guns.InHand : null;
                 string mode = held != null && held.Def.Mode.Length > 0 ? $" · {held.Def.Mode}" : "";
                 string ammo = items.TryGet((held?.Def ?? w).Ammo, out var ammoItem) ? ammoItem.ShortName : "";
                 string count = held == null ? "" : w.Ammo == w.Item ? $" · {pack[w.Item]} LEFT" : $" · {held.Loaded}/{held.Def.Magazine} · {held.Reserve} {ammo}";

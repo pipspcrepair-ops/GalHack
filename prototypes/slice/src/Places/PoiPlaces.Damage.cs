@@ -117,7 +117,7 @@ public partial class PoiPlaces
         if (loose.Count > 0)
         {
             Vector3 mid = p.WorldOf(loose[loose.Count / 2]);
-            Zone.Dust?.Puff(mid, new Color(0.45f, 0.42f, 0.38f, 0.8f), 1f + MathF.Min(3f, loose.Count * 0.05f));
+            Zone.Dust.Puff(mid, new Color(0.45f, 0.42f, 0.38f, 0.8f), 1f + MathF.Min(3f, loose.Count * 0.05f));
         }
         foreach (Place.Door door in p.Doors.ToList())
             if (door.Lift < 0 && door.Cells.Any(c => p.Inst.Blocks.Get(c).IsAir)) p.TakeDoor(door);

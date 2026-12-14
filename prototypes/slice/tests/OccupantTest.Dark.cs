@@ -116,7 +116,7 @@ public partial class OccupantTest
             Places++;
             BlockGrid g = inst.Blocks;
             var terrain = new Wildlife.Terrain((x, z) => -50f, 64f);
-            var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f));
+            var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
             var space = new BlockSpace((x, y, z) => PlaceFauna.Solid(inst, x, y, z),
                 new Vector3I(g.Min.X, g.Min.Y, g.Min.Z), new Vector3I(g.Min.X + g.Size.X, g.Min.Y + g.Size.Y, g.Min.Z + g.Size.Z));
             List<Creature> bugs = PoiFauna.Spawn(sim, pop, space).Where(c => c.Species.Passive).ToList();

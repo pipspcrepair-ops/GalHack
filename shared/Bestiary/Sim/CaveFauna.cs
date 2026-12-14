@@ -46,7 +46,7 @@ public static class CaveFauna
             var food = new List<FoodPatch>();
             for (int i = 0; i < patches; i++)
             {
-                Vector3I f = floors[rng.Int(0, floors.Count - 1)];
+                Vector3I f = floors[rng.Between(0, floors.Count - 1)];
                 float? y = SpaceMath.FloorBelow(space, f.X + 0.5f, f.Y + 0.5f, f.Z + 0.5f, 2f);
                 var patch = new FoodPatch { Position = new Vector3(f.X + 0.5f, y ?? f.Y, f.Z + 0.5f), Kind = grazer.Diet, Amount = rng.Range(0.6f, 1f) };
                 sim.Food.Add(patch);
@@ -71,8 +71,8 @@ public static class CaveFauna
         for (int i = 0; i < crawlers && ceilings.Count > 0; i++)
         {
             // Spread out over the ceiling: each keeps its own patch.
-            Vector3I k = ceilings[rng.Int(0, ceilings.Count - 1)];
-            for (int tries = 0; tries < 12 && taken.Exists(t => (t - SpaceMath.Center(k)).Length() < 3.5f); tries++) k = ceilings[rng.Int(0, ceilings.Count - 1)];
+            Vector3I k = ceilings[rng.Between(0, ceilings.Count - 1)];
+            for (int tries = 0; tries < 12 && taken.Exists(t => (t - SpaceMath.Center(k)).Length() < 3.5f); tries++) k = ceilings[rng.Between(0, ceilings.Count - 1)];
             taken.Add(SpaceMath.Center(k));
             Creature c = sim.SpawnIn(crawler, space, SpaceMath.Center(k), Vector3.Down);
             c.Hunger = rng.Range(0.3f, 0.8f);
@@ -82,17 +82,17 @@ public static class CaveFauna
         // And most caves have something of the world's dark lying up in them: a pack, a big hunter, the changed, machines, Hollows.
         if (dark is { Count: > 0 } && rng.Chance(0.7f))
         {
-            Species kind = dark[rng.Int(0, dark.Count - 1)];
+            Species kind = dark[rng.Between(0, dark.Count - 1)];
             if (fauna.Indoor(fauna.Holding(kind, DeepRole.Lurker, PoiTheme.Natural)) is { } sized && fauna.Fitted(sized, 4f, 3.2f) is { } sp && (sp.Figure != null || sp.BodyHeight >= DeepFauna.IndoorMin - 0.05f))
             {
                 var room = floors.FindAll(f => Roomy(space, SpaceMath.Center(f), sp));
                 if (room.Count > 0)
                 {
-                    Vector3I at = room[rng.Int(0, room.Count - 1)];
-                    int n = sp.Behaviour is Behaviour.PackHunter or Behaviour.Herd ? rng.Int(2, 3) : 1;
+                    Vector3I at = room[rng.Between(0, room.Count - 1)];
+                    int n = sp.Behaviour is Behaviour.PackHunter or Behaviour.Herd ? rng.Between(2, 3) : 1;
                     for (int i = 0; i < n; i++)
                     {
-                        Vector3I f = room[rng.Int(0, room.Count - 1)];
+                        Vector3I f = room[rng.Between(0, room.Count - 1)];
                         if ((SpaceMath.Center(f) - SpaceMath.Center(at)).Length() > 6f) f = at;
                         Creature c = sim.SpawnIn(sp, space, SpaceMath.Center(f) + new Vector3(i * 0.7f, 0.3f, 0f));
                         c.Home = SpaceMath.Center(at);

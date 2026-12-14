@@ -157,7 +157,7 @@ public sealed class Plot
             for (int i = 2 * i0; i <= 2 * i1 + 1; i++)
             {
                 Int3 c = Cell(i, y, k);
-                C.Blocks.Pave(c, new Block(BlockType.Plate, s.M, s.C.Scale(0.94f + (Hash.Cell(new Int3(i / 4, 0, k / 4), 141) % 12) / 100f), role));
+                C.Blocks.Pave(c, new Block(BlockType.Plate, s.M, s.C.Scale(0.94f + (Hash.Of(141, i / 4, 0, k / 4) % 12) / 100f), role));
             }
     }
 

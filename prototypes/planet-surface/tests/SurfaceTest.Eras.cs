@@ -23,7 +23,7 @@ public partial class SurfaceTest
     {
         ulong h = 1469598103934665603UL;
         foreach (var (p, b) in l.Blocks.Blocks())
-            h = PoiGenerator.Gen.Hash.Combine(h, PoiGenerator.Gen.Hash.Combine((ulong)PoiGenerator.Gen.Hash.Cell(p), (ulong)b.Type << 8 | (ulong)b.Material));
+            h = Hash.Of(h, Hash.Of((ulong)Hash.Of(0, p.X, p.Y, p.Z), (ulong)b.Type << 8 | (ulong)b.Material));
         return h;
     }
 

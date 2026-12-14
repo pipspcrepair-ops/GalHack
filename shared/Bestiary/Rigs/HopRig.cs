@@ -188,7 +188,7 @@ public sealed class HopRig : Rig
         {
             // A living boulder: lumps of rock, moss in the cracks, a slit of light where it sees.
             body.Add(Shape.Sphere, new Vector3(W, H, L * 0.9f), Vector3.Zero, k.Base.Lerp(new Color(0.5f, 0.48f, 0.45f), 0.5f), 1f, 0f, null, 12, Mat.Carapace);
-            int lumps = rng.Int(5, 8);
+            int lumps = rng.Between(5, 8);
             for (int i = 0; i < lumps; i++)
             {
                 Vector3 dir = new Vector3(rng.Range(-1f, 1f), rng.Range(-0.4f, 1f), rng.Range(-1f, 1f)).Normalized();

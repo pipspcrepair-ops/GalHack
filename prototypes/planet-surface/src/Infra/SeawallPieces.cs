@@ -66,7 +66,7 @@ public partial class InfraLayer
             NV along = tc - ta;
             float len = new NV(along.X, 0, along.Z).Length();
             if (len < 1e-3f) return;
-            ulong hash = Planets.Gen.Hash.Of(Wall.Seed + (ulong)K * 7919UL, 0x5EA);
+            ulong hash = Hash.Of(Wall.Seed + (ulong)K * 7919UL, 0x5EA);
             float roll = (hash % 1000) / 1000f, roll2 = (hash >> 12) % 1000 / 1000f;
             // A breach: the sea got in and took the section. Its neighbours stand.
             if (roll < Wall.Fall * 0.08f) return;
@@ -109,7 +109,7 @@ public partial class InfraLayer
                 for (int c = 0; c < courses; c++)
                 {
                     float y = foot + (c + 0.5f) * course, back = Batter * (c + 0.5f) / courses;
-                    ulong ch = Planets.Gen.Hash.Of(hash, c);
+                    ulong ch = Hash.Of(hash, c);
                     DecoRgb tone = Timber.Scale(0.82f + (ch % 100) / 400f);
                     // The waterline courses rot darker and greener.
                     if (waterA is float lv && y < lv + 0.4f) tone = tone.Lerp(Weed, 0.45f);

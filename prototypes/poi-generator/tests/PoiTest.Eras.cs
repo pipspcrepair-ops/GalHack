@@ -20,7 +20,7 @@ public partial class PoiTest
     {
         ulong h = 1469598103934665603UL;
         foreach (var (p, b) in l.Blocks.Blocks())
-            h = Hash.Combine(h, Hash.Combine((ulong)(uint)Hash.Cell(p), (ulong)b.Type << 8 | (ulong)b.Material));
+            h = Hash.Of(h, Hash.Of((ulong)(uint)Hash.Of(0, p.X, p.Y, p.Z), (ulong)b.Type << 8 | (ulong)b.Material));
         return h;
     }
 
@@ -130,7 +130,7 @@ public partial class PoiTest
         ulong baseSeed = (ulong)rand.NextInt64();
         for (ulong i = 0; i < 60; i++)
         {
-            ulong seed = Hash.Combine(baseSeed, i);
+            ulong seed = Hash.Of(baseSeed, i);
             TechLevel before = (TechLevel)(i % 3);
             WorldProfile profile = WorldProfile.Roll(seed, "Temperate");
             if (!profile.Inhabited) continue;

@@ -79,6 +79,12 @@ public partial class SurfaceZone : Node3D
     public SurfaceWeather Weather { get => Has(_weather, "weather"); protected set => _weather = value; }
     public WildlifePatch Wildlife { get => Has(_wildlife, "wildlife"); protected set => _wildlife = value; }
     public BloodFx Blood { get => Has(_blood, "blood"); protected set => _blood = value; }
+    /// <summary>Its weapons: the shots in flight in it and what they meet, its creatures' arms, and their looks and sounds (<see cref="Slice.Arms.ArmsHost"/>).</summary>
+    public Slice.Arms.ArmsHost Arms { get => Has(_arms, "arms"); protected set => _arms = value; }
+    /// <summary>Its dust and flying debris: puffs from digging, landing, blasts and thrusters.</summary>
+    public PlanetSurface.Fx.Debris Dust { get => Has(_dust, "debris"); protected set => _dust = value; }
+    /// <summary>The pieces and the ash of the bodies that end in it.</summary>
+    public global::Wildlife.Gibs Gibs { get => Has(_gibs, "gibs"); protected set => _gibs = value; }
     public PhysicsWorld Physics { get => Has(_physics, "physics"); protected set => _physics = value; }
     public PhysicsHost Host { get => Has(_host, "physics host"); protected set => _host = value; }
 
@@ -87,12 +93,66 @@ public partial class SurfaceZone : Node3D
     SurfaceWeather _weather;
     WildlifePatch _wildlife;
     BloodFx _blood;
+    Slice.Arms.ArmsHost _arms;
+    PlanetSurface.Fx.Debris _dust;
+    global::Wildlife.Gibs _gibs;
     PhysicsWorld _physics;
     PhysicsHost _host;
     Slice.Items.Lootables _loot;
     PlanetSurface.Fx.Sfx _sfx;
+    BlockDoors _doors;
+    ForceFields _fields;
+    Slice.Vehicles.HoverBikes _bikes;
+
+    /// <summary>Its structures' door blocks: E and the sliding leaves, and opening for the sleepers in it (<see cref="BlockDoors"/>).</summary>
+    public BlockDoors Doors { get => Has(_doors, "block doors"); protected set => _doors = value; }
+    /// <summary>Its structures' force fields, placed ones and the open outer doors' own, each run on its own structure's power.</summary>
+    public ForceFields Fields { get => Has(_fields, "force fields"); protected set => _fields = value; }
+    /// <summary>The hover bikes standing in it, and the ground they ride on.</summary>
+    public Slice.Vehicles.HoverBikes Bikes { get => Has(_bikes, "hover bikes"); protected set => _bikes = value; }
+
+    /// <summary>Every sleeper whose world this is (connected or not), in the game's order.</summary>
+    public IEnumerable<Slice.Player.Sleeper> Sleepers
+    {
+        get
+        {
+            foreach (Slice.Player.Sleeper s in Game.Sleepers)
+                if (s.Body.Zone == this) yield return s;
+        }
+    }
 
     T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
+
+    /// <summary>
+    /// Its weapons and what they leave (ARCHITECTURE.md 8), the same on the ground and in space: its arms (made before its wildlife,
+    /// whose sims carry them), its blood, dust and debris, and the pieces and ash of bodies. Whoever fights in it fights through these.
+    /// </summary>
+    protected void MakeArms()
+    {
+        Arms = new Slice.Arms.ArmsHost { Name = "Arms", Zone = this };
+        AddChild(Arms);
+        Blood = new BloodFx { Name = "Blood" };
+        AddChild(Blood);
+        // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
+        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
+        AddChild(Dust);
+        Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
+        AddChild(Gibs);
+    }
+
+    /// <summary>
+    /// What its structures and riders work with (ARCHITECTURE.md 8), the same on the ground and in space: their doors, their force
+    /// fields and the hover bikes standing in it. Each acts on this world and for the sleepers in it.
+    /// </summary>
+    protected void MakeStructureSystems()
+    {
+        Doors = new BlockDoors { Name = "BlockDoors", Zone = this };
+        AddChild(Doors);
+        Fields = new ForceFields { Name = "ForceFields", Zone = this };
+        AddChild(Fields);
+        Bikes = new Slice.Vehicles.HoverBikes(this);
+        AddChild(Bikes);
+    }
 
     /// <summary>A fault in work done for this world (a place, a hulk, a mesh, a route), from any thread: reported once through the one fault path, naming this world and its seed.</summary>
     public void Fault(string what, Exception e) => GalHack.Testing.Checks.Fault(Name, Spec.Seed, what, e);
@@ -116,9 +176,6 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>The seas and rivers as a volume: what bodies swim in, and what the view sinks into.</summary>
     public PlanetWater Water { get; private set; }
-
-    /// <summary>The dust and flying debris (set by the game once it has them): puffs from digging, landing and thrusters.</summary>
-    public PlanetSurface.Fx.Debris Dust;
 
     /// <summary>What the camera sees under the surface.</summary>
     public UnderwaterView Underwater { get; protected set; }
@@ -304,13 +361,13 @@ public partial class SurfaceZone : Node3D
 
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
+        MakeArms();
+        MakeStructureSystems();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
-        Blood = new BloodFx { Name = "Blood" };
-        AddChild(Blood);
         Underwater = new UnderwaterView { Name = "Underwater", Zone = this };
         AddChild(Underwater);
-        Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
+        Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items, BagSize = Data.Rules.Containers.Bag, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
 
         // Places collide on the world layer: walkers, vessels, E and the tool meet them (planet-surface's own layer is its own).
@@ -342,12 +399,14 @@ public partial class SurfaceZone : Node3D
         // A build that throws is named as it throws, before anyone sees it fail, whether or not its world runs (a parked one doesn't).
         string name = Name;
         _buildingOf = Generation.Now;
+        long asked = System.Diagnostics.Stopwatch.GetTimestamp();
         _building = Generation.Run(_ =>
         {
             try
             {
+                context.Times.Add("start: waiting for a worker", System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
                 PlanetWorld w = PlanetWorld.Build(spec, catalog, context);
-                PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
+                context.Times.Time("finishing: rock look", () => PlanetSurface.Terrain.RockLook.Of(w)); // its cliffs' look made here, not on the frame its ground is set up
                 return w;
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -371,9 +430,15 @@ public partial class SurfaceZone : Node3D
     void Arrive()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        foreach (string _ in Arriving()) { }
+        double lap = 0;
+        foreach (string part in Arriving())
+        {
+            double t = watch.Elapsed.TotalMilliseconds;
+            Planet.Context.Times.Add($"arriving: {part}", t - lap);
+            lap = t;
+        }
         ArriveMs = watch.Elapsed.TotalMilliseconds;
-        Built?.Invoke();
+        Planet.Context.Times.Time("arriving: its sleeper woken", () => Built?.Invoke());
     }
 
     /// <summary>Setting the world up on the main thread, a piece at a time (each piece's name as it is done).</summary>
@@ -381,6 +446,7 @@ public partial class SurfaceZone : Node3D
     {
         Planet = _building.Result;
         _building = null;
+        Game.Worlds.Identify(this);
         if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
 
         Edits = new PlanetEdits(Planet.Terrain, Streamer, Physics);
@@ -446,6 +512,9 @@ public partial class SurfaceZone : Node3D
         Built?.Invoke();
         return true;
     }
+
+    /// <summary>Its build's phase: the worker's (<see cref="PlanetSurface.World.BuildContext.Phase"/>), then being set up here, then built.</summary>
+    public string BuildPhase => Planet == null ? Context.Phase : Arrived ? "built" : "setting up";
 
     /// <summary>What each piece of a stepped arrival took (tests print it).</summary>
     public string ArriveSteps { get; private set; } = "";

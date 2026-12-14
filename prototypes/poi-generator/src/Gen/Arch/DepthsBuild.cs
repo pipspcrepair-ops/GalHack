@@ -537,7 +537,7 @@ internal sealed partial class Depths
                     var (di, dk) = V(d);
                     int ni = i + di, nk = k + dk;
                     if (!c.Has(ni, nk) || cols.Contains((ni, nk))) continue;
-                    if (Hash.Cell(new Int3(ni, 0, nk), 0xC011) % 2 == 0) P.Put(2 * ni + ((di + 1) / 2 == 1 ? 0 : 1), 2 * c.J, 2 * nk + (dk > 0 ? 0 : 1), new Block(BlockType.Rubble, Material.Rock, Rubble, Role.Debris));
+                    if (Hash.Of(0xC011, ni, 0, nk) % 2 == 0) P.Put(2 * ni + ((di + 1) / 2 == 1 ? 0 : 1), 2 * c.J, 2 * nk + (dk > 0 ? 0 : 1), new Block(BlockType.Rubble, Material.Rock, Rubble, Role.Debris));
                 }
             var (mi, mk) = cols[cols.Count / 2];
             P.C.X.Story.Add(new StoryProp("collapse", P.Cell(2 * mi, 2 * c.J, 2 * mk), "The roof came down here. Whoever came after went round."));
@@ -563,8 +563,8 @@ internal sealed partial class Depths
             {
                 var (di, dk) = V(d);
                 int ni = i + di, nk = k + dk;
-                if (b.Slope.Has(ni, nk) || G.Interior(ni, -1, nk) || Hash.Cell(new Int3(ni, 0, nk), 0xB2EA) % 3 != 0) continue;
-                int u = 2 * ni + (Hash.Cell(new Int3(ni, 1, nk), 5) % 2 == 0 ? 0 : 1), v = 2 * nk + (Hash.Cell(new Int3(ni, 2, nk), 5) % 2 == 0 ? 0 : 1);
+                if (b.Slope.Has(ni, nk) || G.Interior(ni, -1, nk) || Hash.Of(0xB2EA, ni, 0, nk) % 3 != 0) continue;
+                int u = 2 * ni + (Hash.Of(5, ni, 1, nk) % 2 == 0 ? 0 : 1), v = 2 * nk + (Hash.Of(5, ni, 2, nk) % 2 == 0 ? 0 : 1);
                 if (P.Get(u, 0, v).IsAir && !P.Claimed(u, 0, v)) P.Lay(u, 0, v, new Block(BlockType.Rubble, Material.Rock, Rubble, Role.Debris));
             }
         P.C.X.Sounds.Add(new SoundHook("wind", P.Cell(2 * b.Slope.I0, 2 * b.Room.J + 2, 2 * b.Slope.K0), 0.7f, b.Room.Storey));
@@ -583,7 +583,7 @@ internal sealed partial class Depths
                 case "cave":
                     P.C.X.Story.Add(new StoryProp("breakthrough", at, "The wall was smashed through into a cave nobody planned for."));
                     P.C.X.Sounds.Add(new SoundHook("drip", at + Int3.Up * 2, 0.6f, s.Storey));
-                    foreach (var c in s.Foot.Where(c => Hash.Cell(new Int3(c.I, 3, c.K), 0xCA7E) % 11 == 0).Take(4))
+                    foreach (var c in s.Foot.Where(c => Hash.Of(0xCA7E, c.I, 3, c.K) % 11 == 0).Take(4))
                         if (P.Get(2 * c.I, 2 * s.FloorAt(c.I, c.K), 2 * c.K).IsAir)
                             P.Put(2 * c.I, 2 * s.FloorAt(c.I, c.K), 2 * c.K, new Block(BlockType.Rubble, Material.Rock, Rubble.Scale(0.9f), Role.Debris));
                     break;
@@ -677,7 +677,7 @@ internal sealed partial class Depths
             blocked.Remove(c);
             return false;
         }
-        var perimeter = floor.Where(Perimeter).OrderBy(c => Hash.Cell(new Int3(c.U, 7, c.V), (uint)s.Id)).ToList();
+        var perimeter = floor.Where(Perimeter).OrderBy(c => Hash.Of((uint)s.Id, c.U, 7, c.V)).ToList();
         var corners = perimeter.OrderByDescending(c => Dirs.Horizontal.Count(d => { var (di, dk) = V(d); return !floor.Contains((c.U + di, c.V + dk)); })).ToList();
         int loot = R.Between(def.LootMin, def.LootMax) + (def.Id == "vault" ? Math.Max(1, Math.Min(3, (int)Rarity)) : 0);
         foreach (var c in corners)
@@ -718,7 +718,7 @@ internal sealed partial class Depths
         // Rows across the middle of a big room: pods, beds, tables, cells.
         if (def.Island.Count > 0 && s.W >= 3 && s.D >= 3)
         {
-            string island = def.Island[R.Range(0, def.Island.Count)];
+            string island = def.Island[R.Below(def.Island.Count)];
             bool rowsAlongI = s.W >= s.D;
             foreach (var c in floor.OrderBy(c => c.V).ThenBy(c => c.U))
             {
@@ -732,7 +732,7 @@ internal sealed partial class Depths
                 P.Put(c.U, y, c.V, Prop(island, rowsAlongI ? (across % 3 == 1 ? Dir.North : Dir.South) : (across % 3 == 1 ? Dir.West : Dir.East)));
             }
         }
-        var free = floor.Where(c => !blocked.Contains(c) && !keep.Contains(c)).OrderBy(c => Hash.Cell(new Int3(c.U, 9, c.V), (uint)s.Id)).ToList();
+        var free = floor.Where(c => !blocked.Contains(c) && !keep.Contains(c)).OrderBy(c => Hash.Of((uint)s.Id, c.U, 9, c.V)).ToList();
         int spawns = R.Between(def.SpawnMin, def.SpawnMax);
         foreach (var c in free.Take(spawns)) P.Spawn(c.U, y, c.V, s.Mod);
         var story = free.Skip(spawns).FirstOrDefault(Perimeter);

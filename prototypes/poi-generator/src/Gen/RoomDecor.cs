@@ -53,7 +53,7 @@ public static class RoomDecor
             Exposed = inst.ExposureOf(m.Index) != Exposure.Indoors,
             Tech = TechOf(inst),
             Set = alien ? "alien" : null,
-            Seed = Hash.Combine(inst.SpawnSeed, (ulong)m.Index + 1),
+            Seed = Hash.Of(inst.SpawnSeed, (ulong)m.Index + 1),
             // Its pieces' trim in the world's own paint, as worn as the place.
             KitTrim = inst.Paint is { } paint && !alien ? DecoRgb.Hex(paint.Weather(paint.Accent).ToString()) : null,
         };

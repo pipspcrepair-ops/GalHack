@@ -67,7 +67,7 @@ public static class BarrenViews
                     sky.TimeOfDay = t;
                     sky.Track();
                     float sun = Mathf.RadToDeg(MathF.Asin(sky.ToSun.Y));
-                    var (_, toParent, _) = sky.Drawn.FirstOrDefault(d => d.Body.Seed == body.Parent.Seed);
+                    var (_, toParent, _) = sky.Drawn.FirstOrDefault(d => d.Body.Anchor == body.Parent.Anchor);
                     float over = toParent == Vector3.Zero ? -90f : Mathf.RadToDeg(MathF.Asin(toParent.Y));
                     // And its face to us lit: the sun well round from it.
                     double score = -Math.Abs(sun - 24f) - (body.Kind == OrbiterKind.Moon ? Math.Abs(over - 40f) + 20f * Math.Max(0f, sky.ToSun.Dot(toParent)) : 0f);
@@ -100,7 +100,7 @@ public static class BarrenViews
         GD.Print($"barren view field: a {field.Radius:F0} m crater at {field.X:F0},{field.Y:F0}, the eye at {eye}; sun {Mathf.RadToDeg(MathF.Asin(toSun.Y)):F0}° up at {time:F3}");
 
         // Up at the body it circles, from the same place.
-        if (body.Kind == OrbiterKind.Moon && sky.Drawn.FirstOrDefault(d => d.Body.Seed == body.Parent.Seed) is { Body: not null } parent && parent.Direction.Y > 0.1f)
+        if (body.Kind == OrbiterKind.Moon && sky.Drawn.FirstOrDefault(d => d.Body.Anchor == body.Parent.Anchor) is { Body: not null } parent && parent.Direction.Y > 0.1f)
         {
             Vector3 d = parent.Direction;
             float up = MathF.Asin(d.Y);

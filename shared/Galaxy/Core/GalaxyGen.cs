@@ -49,9 +49,9 @@ static class GalaxyGen
 
     public static Galaxy Make(ulong seed)
     {
-        var rng = new GalaxyRng(Mix.Of(seed, 0x47414C41));
-        var shape = new Shape { Arms = 2 + rng.Int(3), Twist = rng.Range(1.1f, 1.9f), Phase = rng.Range(0f, MathF.Tau) };
-        var voids = new (Vector2, float)[4 + rng.Int(4)];
+        var rng = new Rng(Hash.Of(seed, 0x47414C41));
+        var shape = new Shape { Arms = 2 + rng.Below(3), Twist = rng.Range(1.1f, 1.9f), Phase = rng.Range(0f, MathF.Tau) };
+        var voids = new (Vector2, float)[4 + rng.Below(4)];
         for (int i = 0; i < voids.Length; i++)
         {
             float r = rng.Range(150f, 345f), a = rng.Range(0f, MathF.Tau);
@@ -64,7 +64,7 @@ static class GalaxyGen
         // The central black hole is the first star of every galaxy.
         stars.Add(Vector3.Zero, Region.Core, StarKind.BlackHole, StarModel.Of(StarKind.BlackHole).Brightness, ref rng);
 
-        int total = 21000 + rng.Int(13000);
+        int total = 21000 + rng.Below(13000);
         var satellites = MakeSatellites(seed, ref rng, stars);
         Clusters(ref rng, stars);
         Born(ref rng, stars, nebulae);
@@ -129,12 +129,12 @@ static class GalaxyGen
 
     // ---- Nebulae --------------------------------------------------------------------------------
 
-    static Nebula[] MakeNebulae(ulong seed, ref GalaxyRng rng, Shape shape)
+    static Nebula[] MakeNebulae(ulong seed, ref Rng rng, Shape shape)
     {
-        int count = 38 + rng.Int(24);
+        int count = 38 + rng.Below(24);
         var list = new Nebula[count];
         // A share of them lie out on the rim at the arms' tips, where every game begins: the rest along the arms.
-        int rim = 8 + rng.Int(5);
+        int rim = 8 + rng.Below(5);
         for (int i = 0; i < count; i++)
         {
             NebulaKind kind = rng.Float() switch { < 0.4f => NebulaKind.Emission, < 0.68f => NebulaKind.Dark, < 0.86f => NebulaKind.Reflection, _ => NebulaKind.Remnant };
@@ -156,7 +156,7 @@ static class GalaxyGen
                 NebulaKind.Reflection => rng.Range(11f, 30f),
                 _ => rng.Range(9f, 24f),
             };
-            var lobes = new (Vector3, float)[3 + rng.Int(4)];
+            var lobes = new (Vector3, float)[3 + rng.Below(4)];
             for (int l = 0; l < lobes.Length; l++)
             {
                 float size = rng.Range(0.4f, 0.75f);
@@ -193,7 +193,7 @@ static class GalaxyGen
     }
 
     /// <summary>The stars born in each nebula (with a pulsar or magnetar at a remnant's heart): a nebula always has systems to go to.</summary>
-    static void Born(ref GalaxyRng rng, StarField stars, Nebula[] nebulae)
+    static void Born(ref Rng rng, StarField stars, Nebula[] nebulae)
     {
         foreach (Nebula n in nebulae)
         {
@@ -234,15 +234,15 @@ static class GalaxyGen
     // ---- Dense places ---------------------------------------------------------------------------
 
     /// <summary>Globular clusters: dense balls of ancient stars near the core.</summary>
-    static void Clusters(ref GalaxyRng rng, StarField stars)
+    static void Clusters(ref Rng rng, StarField stars)
     {
-        int n = 3 + rng.Int(4);
+        int n = 3 + rng.Below(4);
         for (int c = 0; c < n; c++)
         {
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(95f, 210f);
             var centre = new Vector3(MathF.Cos(a) * r, rng.Range(-70f, 70f), MathF.Sin(a) * r);
             float radius = rng.Range(7f, 13f);
-            int want = 110 + rng.Int(140);
+            int want = 110 + rng.Below(140);
             for (int i = 0, tries = 0; i < want && tries < want * 30; tries++)
             {
                 Vector3 p = centre + rng.Direction() * (radius * MathF.Pow(rng.Float(), 0.8f) * 1.5f);
@@ -253,15 +253,15 @@ static class GalaxyGen
     }
 
     /// <summary>A few small satellite galaxies, off past the disc.</summary>
-    static Satellite[] MakeSatellites(ulong seed, ref GalaxyRng rng, StarField stars)
+    static Satellite[] MakeSatellites(ulong seed, ref Rng rng, StarField stars)
     {
-        var list = new Satellite[3 + rng.Int(3)];
+        var list = new Satellite[3 + rng.Below(3)];
         for (int s = 0; s < list.Length; s++)
         {
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(640f, 900f);
             var centre = new Vector3(MathF.Cos(a) * r, rng.Range(-220f, 220f), MathF.Sin(a) * r);
             float radius = rng.Range(32f, 62f);
-            int want = 170 + rng.Int(300), first = stars.Count;
+            int want = 170 + rng.Below(300), first = stars.Count;
             for (int i = 0, tries = 0; i < want && tries < want * 30; tries++)
             {
                 Vector3 p = centre + rng.Direction() * (-MathF.Log(1f - rng.Float() * 0.95f) * radius * 0.4f) * new Vector3(1f, 0.7f, 1f);
@@ -312,7 +312,7 @@ static class GalaxyGen
         return t;
     }
 
-    static StarKind KindIn(Region r, ref GalaxyRng rng)
+    static StarKind KindIn(Region r, ref Rng rng)
     {
         (StarKind kind, float weight)[] table = Kinds[(int)r];
         float total = 0f;
@@ -324,7 +324,7 @@ static class GalaxyGen
     }
 
     /// <summary>A star's brightness, suns: its kind's (<see cref="StarModel"/>) times its own scatter.</summary>
-    static float LightOf(StarKind k, ref GalaxyRng rng) => StarModel.Of(k).Brightness * rng.Log(StarModel.Least, StarModel.Most);
+    static float LightOf(StarKind k, ref Rng rng) => StarModel.Of(k).Brightness * rng.Log(StarModel.Least, StarModel.Most);
 
     /// <summary>The stars as they are placed: no two closer than a set spacing, each given its place's class.</summary>
     sealed class StarField
@@ -355,20 +355,20 @@ static class GalaxyGen
             return true;
         }
 
-        public bool TryAdd(Vector3 p, Region region, ref GalaxyRng rng)
+        public bool TryAdd(Vector3 p, Region region, ref Rng rng)
         {
             StarKind kind = KindIn(region, ref rng);
             return TryAdd(p, region, kind, LightOf(kind, ref rng), ref rng);
         }
 
-        public bool TryAdd(Vector3 p, Region region, StarKind kind, float light, ref GalaxyRng rng, float spacing = Spacing)
+        public bool TryAdd(Vector3 p, Region region, StarKind kind, float light, ref Rng rng, float spacing = Spacing)
         {
             if (!Free(p, spacing)) return false;
             Add(p, region, kind, light, ref rng);
             return true;
         }
 
-        public void Add(Vector3 p, Region region, StarKind kind, float light, ref GalaxyRng rng)
+        public void Add(Vector3 p, Region region, StarKind kind, float light, ref Rng rng)
         {
             // Double stars, and now and then a third: one catalogue entry, one system, their light together.
             byte companions = 0;

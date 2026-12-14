@@ -180,7 +180,7 @@ public sealed class DeepFauna
         DeepTables t = _data.Deep;
         DeepRoleDef rd = t.Role(role);
         ThemeDef td = t.Theme(theme);
-        ulong seed = Rng.Mix(_seed, Rng.Hash($"deep/{role}/{theme}/{band}/{(infested ? "bloom" : "")}{(Variant > 0 ? "/" + Variant : "")}"));
+        ulong seed = Hash.Of(_seed, Hash.Of($"deep/{role}/{theme}/{band}/{(infested ? "bloom" : "")}{(Variant > 0 ? "/" + Variant : "")}"));
         var rng = Rng.For(seed, "deep");
 
         var forms = new List<string>(rd.Forms.Keys);
@@ -261,7 +261,7 @@ public sealed class DeepFauna
         s.Stats.AttackRange = b.Stats.AttackRange * grow;
         s.WarnRadius = b.WarnRadius + over * 0.5f;
         s.DefendRadius = b.DefendRadius + over * 0.25f;
-        s.Seed = Rng.Mix(b.Seed, (ulong)depth);
+        s.Seed = Hash.Of(b.Seed, (ulong)depth);
         return s;
     }
 

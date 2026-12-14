@@ -168,7 +168,7 @@ public partial class FarLights : Node3D
             float mode = spot.Mode switch { LightMode.Beacon => 2f, LightMode.Flicker => 1f, LightMode.Pulse or LightMode.Bloom => 3f, _ => 0f };
             float size = spot.Mode == LightMode.Beacon ? 4f : 1.75f; // half the old halo's width
             float bright = Math.Clamp(spot.Energy / 1.4f, 0.5f, 3f);
-            float phase = (float)(Hash.Cell(spot.Cell, 7) % 1000) / 160f;
+            float phase = (float)(Hash.Of(7, spot.Cell.X, spot.Cell.Y, spot.Cell.Z) % 1000) / 160f;
             float x = site.Origin.X + spot.Cell.X + 0.5f, y = site.Origin.Y + spot.Cell.Y + 0.5f, z = site.Origin.Z + spot.Cell.Z + 0.5f;
             _pointData.AddRange(new[] { size, 0f, 0f, x, 0f, size, 0f, y, 0f, 0f, size, z, c.R, c.G, c.B, bright, mode, phase, lived ? 1f : 0f, outward ? 0f : 1f });
             _fresh.Add(PointCount - 1);
@@ -179,7 +179,7 @@ public partial class FarLights : Node3D
             foreach (Marker m in inst.Markers)
                 if (m.Kind == "campfire")
                 {
-                    float phase = (float)(Hash.Cell(m.Cell, 11) % 1000) / 160f;
+                    float phase = (float)(Hash.Of(11, m.Cell.X, m.Cell.Y, m.Cell.Z) % 1000) / 160f;
                     float x = site.Origin.X + m.Cell.X + 0.5f, y = site.Origin.Y + m.Cell.Y + 0.6f, z = site.Origin.Z + m.Cell.Z + 0.5f;
                     _pointData.AddRange(new[] { 1.4f, 0f, 0f, x, 0f, 1.4f, 0f, y, 0f, 0f, 1.4f, z, 1f, 0.55f, 0.22f, 1.4f, 4f, phase, 1f, 0f });
                     _fresh.Add(PointCount - 1);

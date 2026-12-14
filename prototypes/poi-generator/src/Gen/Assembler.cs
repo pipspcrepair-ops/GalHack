@@ -127,7 +127,7 @@ public static class Assembler
     public static Layout Build(PoiLibrary lib, FamilyDef family, VariantDef? variant, Rarity rarity, ulong seed)
     {
         variant ??= family.Variants[0];
-        var root = new Rng(Hash.Combine(seed, (ulong)rarity + 1, 0xA55E4B1EUL));
+        var root = new Rng(Hash.Of(seed, (ulong)rarity + 1, 0xA55E4B1EUL));
         List<KindRef> steps = ExpandPath(variant, rarity, root.Fork("path"));
 
         for (int attempt = 0; attempt < MaxAttempts; attempt++)
@@ -180,7 +180,7 @@ public static class Assembler
         // The entrance sits at the origin, floor layer on the ground.
         var entrances = s.Lib.Modules(s.Family, steps[0].Alias, ModuleKind.Entrance);
         var tmpl = rng.WeightedOrder(entrances, m => m.Weight)[0];
-        int rot = rng.Range(0, 4);
+        int rot = rng.Below(4);
         var shape = tmpl.Rotations[rot];
         var entrance = new PlacedModule
         {

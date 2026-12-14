@@ -239,7 +239,7 @@ public partial class FurnitureTest : Node
         foreach (Room r in rooms) GD.Print($"    {r.Name}: {r.Parts} pieces over {r.Cells.Count} floor cells ({r.Density:F2} a cell)");
         Check(rooms.Count >= 6, $"{rooms.Count} crowded rooms picked from {made} places on 3 fresh worlds");
         // How wide and tall the worlds' people are (the walking grid is worked out for one body).
-        var folk = rooms.Select(r => r.Life).Distinct().SelectMany(l => Enumerable.Range(0, 120).Select(i => l.People.Person(Wildlife.Rng.Mix((ulong)i, 77), (PersonRole)(i % 12), Occupancy.Friendly))).Where(s => s != null).ToList();
+        var folk = rooms.Select(r => r.Life).Distinct().SelectMany(l => Enumerable.Range(0, 120).Select(i => l.People.Person(Hash.Of((ulong)i, 77), (PersonRole)(i % 12), Occupancy.Friendly))).Where(s => s != null).ToList();
         var widths = folk.Select(s => s.Stats.Radius * 0.78f).OrderBy(x => x).ToList();
         var heights = folk.Select(s => s.Figure?.Height ?? 0f).OrderBy(x => x).ToList();
         if (widths.Count > 0) GD.Print($"    people: radius {widths[0]:F2} / {widths[widths.Count / 2]:F2} / {widths[(int)(widths.Count * 0.95f)]:F2} / {widths[^1]:F2}, height {heights[0]:F2} / {heights[heights.Count / 2]:F2} / {heights[^1]:F2} (least / middle / 95th / most)");
@@ -272,7 +272,7 @@ public partial class FurnitureTest : Node
         }
         WallPieces(climbers);
         var bodies = new List<Body>();
-        Species person = rooms.Count > 0 ? rooms[0].Life.People.Person(Wildlife.Rng.Mix(1, (ulong)_rng.Next()), PersonRole.Worker, Occupancy.Friendly) : null;
+        Species person = rooms.Count > 0 ? rooms[0].Life.People.Person(Hash.Of(1, (ulong)_rng.Next()), PersonRole.Worker, Occupancy.Friendly) : null;
         if (person != null) bodies.Add(new Body("a person", PlaceParts.PersonRadius, PlaceParts.PersonHeight, PlaceParts.PersonRadius, person, true));
         foreach (Species s in pickW) bodies.Add(new Body($"{s.CommonName} ({s.BodyHeight:F2} m tall, r {SpaceNav.PartRadius(s):F2})", SpaceNav.PartRadius(s), SpaceNav.PartHeight(s), Crawl.ClearanceFor(s), s, false));
         Check(bodies.Count >= 3 && pickW.Count >= 2, $"walkers: {string.Join("; ", bodies.Select(b => b.Name))}");
@@ -398,7 +398,7 @@ public partial class FurnitureTest : Node
     {
         t.Tried++;
         BlockSpace space = PlaceFauna.SpaceOf(room.Memory);
-        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
         Creature c = sim.SpawnIn(b.Species, space, from + Vector3.Up * 0.05f);
         if (c == null)
         {
@@ -512,7 +512,7 @@ public partial class FurnitureTest : Node
                     float r = SpaceNav.PartRadius(sp), h = SpaceNav.PartHeight(sp);
                     if (!parts.Fits(a, r, h) || !parts.Fits(b, r, h)) continue;
                     BlockSpace space = PlaceFauna.SpaceOf(m);
-                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
                     Creature c = sim.SpawnIn(sp, space, a + Vector3.Up * 0.05f);
                     if (c == null) continue;
                     int side = Side(c.Position);
@@ -588,7 +588,7 @@ public partial class FurnitureTest : Node
                 foreach (float y in new[] { 1.2f, 1.5f })
                 {
                     Vector3 from = new(back ? 7.3f : 0.7f, y, 0.05f), to = new(back ? 0.7f : 7.3f, y, 0.05f);
-                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+                    var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
                     Creature c = sim.SpawnIn(sp, space, from, Vector3.Back);
                     if (c == null) continue;
                     tried++;
@@ -658,7 +658,7 @@ public partial class FurnitureTest : Node
     {
         t.Tried++;
         BlockSpace space = PlaceFauna.SpaceOf(room.Memory);
-        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f));
+        var sim = new WildSim(_data, new WTerrain((x, z) => -80f, 400f), new WNav(400f, 3f)) { Arms = Arming.Bare };
         Creature c = sim.SpawnIn(sp, space, from, outward);
         if (c == null) { t.NoWay++; t.Failed++; return; }
         bool inside = false, passed = false, there = false;

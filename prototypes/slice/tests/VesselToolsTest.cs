@@ -458,7 +458,7 @@ public partial class VesselToolsTest : Node
         foreach (var (p, _) in ts.Blocks().Where(b => ts.TypeOf(b.block).IsArmor).ToList()) target.Hits.Heal(p, max * 0.4f); // (its health set: here, worn to 40%)
         float Hp() => ts.Blocks().Where(b => ts.TypeOf(b.block).IsArmor).Sum(b => b.block.Hp);
         Check(Hp() < 9 * max * 0.41f, $"the slab under it worn to 40% ({Hp():F0} of {9 * max:F0})");
-        Bill bill = new Mending(_game.Zone).BillOf(target, ts.Get(Int3.Zero));
+        Bill bill = new Mending(() => _game.Zone).BillOf(target, ts.Get(Int3.Zero));
         foreach (var (id, n) in bill) v.Storage.Add(id, n * 9);
         Bill held = v.Storage.Contents;
         foreach (int x in Press(v, "lasers")) yield return x;
@@ -630,7 +630,7 @@ public partial class VesselToolsTest : Node
             Species folk = patch.Life.People.Person((ulong)Random.Shared.NextInt64(), PersonRole.Worker, Occupancy.Friendly);
             Creature person = Put(folk, at);
             patch.Damage(person, 9999f, _game.Local);
-            Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == person) ?? _game.Corpse(person.Species, new Bill().Add("stone", 1), patch.WorldOf(person), person, () => person.Removed);
+            Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == person) ?? _game.Corpse(_game.Zone, person.Species, new Bill().Add("stone", 1), patch.WorldOf(person), person, () => person.Removed);
             body.Storage.TryTake(body.Storage.Contents);
             body.Storage.AddAll(new Bill().Add("iron-bar", 8).Add("copper-wire", 4));
             body.Grid.Reconcile();
@@ -642,7 +642,7 @@ public partial class VesselToolsTest : Node
         {
             // (what the lens looks down on, should the body be missed: what its beam meets first, and how high the body's middle lies)
             Vector3 mid = Carcass.At(_game.Zone, person), lens = Middle(on, Laser);
-            string below = _game.Arms.Sweep(lens.ToNumerics(), (lens + Vector3.Down * 15f).ToNumerics(), on, _game.Local, 0f, out var met) ? $"{met.Kind} {met.Distance:F1} m down" : "nothing";
+            string below = _game.Arms.Sweep(lens.ToNumerics(), (lens + Vector3.Down * 15f).ToNumerics(), on, _game.Local.Id, 0f, out var met) ? $"{met.Kind} {met.Distance:F1} m down" : "nothing";
             float over = mid.Y - _game.Zone.Grounds.Natural(mid.X, mid.Z), wide = new Vector2(mid.X - lens.X, mid.Z - lens.Z).Length();
             int had = Count(on, goods);
             foreach (int x in Press(on, slot)) yield return x;
@@ -672,7 +672,7 @@ public partial class VesselToolsTest : Node
             int got = Count(on, "meat", "hide", "rare-tissue") - had;
             // (should it live: what a ray along the rig's line meets first, from 1.5 m short of the beast's middle, and how high that lies)
             Vector3 mid = Carcass.At(_game.Zone, beast), ahead = (on.ToWorld(-N.Vector3.UnitZ) - on.ToWorld(N.Vector3.Zero)).Normalized();
-            string meets = beast.Removed ? "" : _game.Arms.Sweep((mid - ahead * 1.5f).ToNumerics(), (mid + ahead).ToNumerics(), on, _game.Local, 0f, out var met)
+            string meets = beast.Removed ? "" : _game.Arms.Sweep((mid - ahead * 1.5f).ToNumerics(), (mid + ahead).ToNumerics(), on, _game.Local.Id, 0f, out var met)
                 ? $"; the line to it meets {met.Kind} {met.Distance:F1} m on, its middle {mid.Y - _game.Zone.Grounds.Natural(mid.X, mid.Z):+0.00;-0.00} m over the ground" : "; the line to it meets nothing";
             Check(died && beast.Removed && !Lying(beast), $"by its {slot}, a living {kind.Name} is killed ({died}) and consumed whole ({beast.Removed}), nothing left lying ({!Lying(beast)}): {got} meat and hide into core storage (health {beast.Health:F0}, harmed {on.Bar.Work.Harmed - harmed:F0}, size {kind.Body.Size:F1}, its middle {mid.DistanceTo(at):F1} m from where it was put{meets})");
             took(got);

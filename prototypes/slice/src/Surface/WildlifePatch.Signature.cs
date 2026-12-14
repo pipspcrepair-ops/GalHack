@@ -4,7 +4,6 @@ using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator.Gen;
 using Wildlife;
-using Rng = Wildlife.Rng;
 
 namespace Slice.Surface;
 
@@ -69,16 +68,27 @@ public partial class WildlifePatch
     readonly List<Patrol> _patrols = new();
     long _ownRolls;
 
-    /// <summary>What the world's own haunts and homes put down: kept apart from the wild's numbers, never let go to make room for animals.</summary>
-    readonly HashSet<Creature> _kept = new();
+    /// <summary>
+    /// What the world's own haunts and homes put down, by ID: kept apart from the wild's numbers, never let go to make room for
+    /// animals, wherever it is carried (each patch it comes into makes it again under its ID).
+    /// </summary>
+    readonly HashSet<ulong> _kept = new();
 
-    bool Kept(Creature c) => _kept.Contains(c);
+    internal bool Kept(Creature c) => _kept.Contains(c.Born);
 
-    void Keep(List<Creature> group)
+    internal void Keep(List<Creature> group)
     {
         if (group == null) return;
-        foreach (Creature c in group) _kept.Add(c);
-        if (_kept.Count > 400) _kept.RemoveWhere(c => c.Removed || c.Dead);
+        foreach (Creature c in group) _kept.Add(c.Born);
+        if (_kept.Count > 400) _kept.IntersectWith(Living());
+    }
+
+    /// <summary>The IDs of every creature alive in the world's patches.</summary>
+    IEnumerable<ulong> Living()
+    {
+        foreach (LifePatch p in _patches)
+        foreach (Creature c in p.Sim.Creatures)
+            if (!c.Removed && !c.Dead) yield return c.Born;
     }
 
     /// <summary>How far the nearest haunt of each kind is from you, m (tests).</summary>
@@ -198,7 +208,7 @@ public partial class WildlifePatch
             if ((pick -= one.Weight) <= 0f) { kind = one; break; }
         _anchors ??= MakeAnchors();
         Species s = kind.Species;
-        int count = rng.Int(s.GroupMin, s.GroupMax);
+        int count = rng.Between(s.GroupMin, s.GroupMax);
         // Its haunts near you, by the kind's own leaning; the open always is.
         var choices = new List<(string Haunt, float W)>();
         foreach (var (haunt, w) in kind.Kind.Haunts)
@@ -283,7 +293,7 @@ public partial class WildlifePatch
         // Ahead of you first: what you will walk up to.
         var ahead = found.FindAll(a => heading != Vector3.Zero && heading.Dot(WildSim.Flat(_planet.NearestCopy(a.At, youZone) - youZone).Normalized()) > 0.35f);
         var from = ahead.Count > 0 ? ahead : found;
-        return from[rng.Int(0, from.Count - 1)];
+        return from[rng.Between(0, from.Count - 1)];
     }
 
     /// <summary>A group put down round you, out of your way and sight, on ground that suits it (the refill's way); the group, or null.</summary>

@@ -492,8 +492,10 @@ public partial class RoundTripTest : Node
         Check(space ? far == orbit.Rules.Space.CameraFar : far < orbit.Rules.Space.CameraFar, $"{step}: the camera sees as far as {(space ? "space" : "a surface")} does ({far:F0} m)");
         Check(_skiff.Zone == here && _game.Survivor.Zone == here && _game.Survivor.Seated == _skiff && (space ? here.Physics.Zone.Strength == 0f : here.Physics.Zone.Strength > 0f),
             $"{step}: the Skiff and the sleeper in it are in this zone, under its gravity ({here.Physics.Zone.Strength:F1} m/s²)");
-        bool vacuum = space || here.Planet.Sky.Density < SurfaceWeather.NoAir;
-        Check(vacuum == (_game.Suit.Beyond != null), $"{step}: the suit breathes {(vacuum ? "vacuum" : "the world's air")} outside ({(_game.Suit.Beyond != null ? "space" : "air")})");
+        SurvivalVitals.Model.Pos at = _game.Suit.Sim.Player.Position;
+        SurvivalVitals.Model.Exposure felt = _game.Suit.World(at, _game.Suit.Sim.Time), own = here.Outside(at, _game.Suit.Sim.Time, out _);
+        Check(felt.OxygenPercent == own.OxygenPercent && felt.Temperature == own.Temperature && (here.HasAir || felt.OxygenPercent <= 0),
+            $"{step}: the suit reads this zone's air outside: {felt.OxygenPercent:F1}% oxygen, {felt.Temperature:F0} °C (the zone's {own.OxygenPercent:F1}%, {own.Temperature:F0} °C{(here.HasAir ? "" : ", none to breathe")})");
         double days = here.Sky?.Days ?? orbit.Days;
         var clocks = Zones().Where(z => z.Sky != null && z.Arrived).Select(z => z.Sky.Days).ToList();
         Check(clocks.All(d => Math.Abs(d - days) < 1e-6), $"{step}: one clock in every sky ({string.Join(", ", clocks.Select(d => d.ToString("F5")))})");

@@ -11,28 +11,6 @@ namespace TerrainDigging.Terrain;
 /// </summary>
 public static class Noise
 {
-    public static uint Hash(int x, int y, int z, uint seed)
-    {
-        unchecked
-        {
-            uint h = seed ^ 0x9E3779B9u;
-            h ^= (uint)x * 0x27D4EB2Du;
-            h = Rotl(h, 15) * 0x85EBCA6Bu;
-            h ^= (uint)y * 0x165667B1u;
-            h = Rotl(h, 13) * 0xC2B2AE35u;
-            h ^= (uint)z * 0x9E3779B1u;
-            h = Rotl(h, 17) * 0x27D4EB2Fu;
-            h ^= h >> 15;
-            h *= 0x2C1B3C6Du;
-            h ^= h >> 12;
-            h *= 0x297A2D39u;
-            h ^= h >> 15;
-            return h;
-        }
-    }
-
-    static uint Rotl(uint v, int r) => (v << r) | (v >> (32 - r));
-
     /// <summary>Maps a hash to [-1, 1).</summary>
     public static float Signed(uint h) => (h >> 8) * (2f / 16777216f) - 1f;
 
@@ -53,8 +31,8 @@ public static class Noise
     {
         int x0 = (int)MathF.Floor(x), z0 = (int)MathF.Floor(z);
         float u = Quintic(x - x0), v = Quintic(z - z0);
-        float a = Signed(Hash(x0, 0, z0, seed)), b = Signed(Hash(x0 + 1, 0, z0, seed));
-        float c = Signed(Hash(x0, 0, z0 + 1, seed)), d = Signed(Hash(x0 + 1, 0, z0 + 1, seed));
+        float a = Signed((uint)Hash.Of(seed, x0, 0, z0)), b = Signed((uint)Hash.Of(seed, x0 + 1, 0, z0));
+        float c = Signed((uint)Hash.Of(seed, x0, 0, z0 + 1)), d = Signed((uint)Hash.Of(seed, x0 + 1, 0, z0 + 1));
         return Lerp(Lerp(a, b, u), Lerp(c, d, u), v);
     }
 
@@ -79,14 +57,14 @@ public static class Noise
         float fx = x - x0, fy = y - y0, fz = z - z0;
         float u = Quintic(fx), v = Quintic(fy), w = Quintic(fz);
 
-        float n000 = Grad(Hash(x0, y0, z0, seed), fx, fy, fz);
-        float n100 = Grad(Hash(x0 + 1, y0, z0, seed), fx - 1f, fy, fz);
-        float n010 = Grad(Hash(x0, y0 + 1, z0, seed), fx, fy - 1f, fz);
-        float n110 = Grad(Hash(x0 + 1, y0 + 1, z0, seed), fx - 1f, fy - 1f, fz);
-        float n001 = Grad(Hash(x0, y0, z0 + 1, seed), fx, fy, fz - 1f);
-        float n101 = Grad(Hash(x0 + 1, y0, z0 + 1, seed), fx - 1f, fy, fz - 1f);
-        float n011 = Grad(Hash(x0, y0 + 1, z0 + 1, seed), fx, fy - 1f, fz - 1f);
-        float n111 = Grad(Hash(x0 + 1, y0 + 1, z0 + 1, seed), fx - 1f, fy - 1f, fz - 1f);
+        float n000 = Grad((uint)Hash.Of(seed, x0, y0, z0), fx, fy, fz);
+        float n100 = Grad((uint)Hash.Of(seed, x0 + 1, y0, z0), fx - 1f, fy, fz);
+        float n010 = Grad((uint)Hash.Of(seed, x0, y0 + 1, z0), fx, fy - 1f, fz);
+        float n110 = Grad((uint)Hash.Of(seed, x0 + 1, y0 + 1, z0), fx - 1f, fy - 1f, fz);
+        float n001 = Grad((uint)Hash.Of(seed, x0, y0, z0 + 1), fx, fy, fz - 1f);
+        float n101 = Grad((uint)Hash.Of(seed, x0 + 1, y0, z0 + 1), fx - 1f, fy, fz - 1f);
+        float n011 = Grad((uint)Hash.Of(seed, x0, y0 + 1, z0 + 1), fx, fy - 1f, fz - 1f);
+        float n111 = Grad((uint)Hash.Of(seed, x0 + 1, y0 + 1, z0 + 1), fx - 1f, fy - 1f, fz - 1f);
 
         float x00 = Lerp(n000, n100, u), x10 = Lerp(n010, n110, u);
         float x01 = Lerp(n001, n101, u), x11 = Lerp(n011, n111, u);
@@ -110,28 +88,3 @@ public static class Noise
     };
 }
 
-/// <summary>SplitMix64: a tiny deterministic PRNG for laying out generator features from the seed.</summary>
-public struct SplitMix64
-{
-    ulong _state;
-
-    public SplitMix64(ulong seed) => _state = seed;
-
-    public ulong Next()
-    {
-        unchecked
-        {
-            ulong z = _state += 0x9E3779B97F4A7C15ul;
-            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ul;
-            z = (z ^ (z >> 27)) * 0x94D049BB133111EBul;
-            return z ^ (z >> 31);
-        }
-    }
-
-    /// <summary>A float in [0, 1).</summary>
-    public float NextFloat() => (Next() >> 40) * (1f / 16777216f);
-
-    public float Range(float min, float max) => min + (max - min) * NextFloat();
-
-    public int Range(int min, int maxExclusive) => min + (int)(Next() % (ulong)(maxExclusive - min));
-}

@@ -224,7 +224,7 @@ public partial class InsideTest
         {
             Vector3 p = origin + (c.Rig is { HitCount: > 0 } rig ? new Vector3(rig.Hits[i].X, rig.Hits[i].Y, rig.Hits[i].Z) : Interpenetration.Middle(c));
             Vector3 to = p + (p - eye).Normalized() * 0.5f;
-            if (!game.Arms.Sweep(eye.ToNumerics(), to.ToNumerics(), game.Local, game.Local, 0f, out ShotHit hit)) continue;
+            if (!game.Arms.Sweep(eye.ToNumerics(), to.ToNumerics(), game.Local, game.Local.Id, 0f, out ShotHit hit)) continue;
             if (hit.Thing == c || hit.Kind is HitKind.Creature or HitKind.Person) return true; // (another body in the way is no wall)
             met = $"{hit.Kind} {hit.Distance:F1} m out ({(p - eye).Length():F1} m to it)";
         }

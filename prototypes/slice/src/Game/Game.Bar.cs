@@ -21,6 +21,6 @@ public partial class Game
     {
         if (Local.Body.Seated is not Vessel v || Local.Suit.Dead) return;
         bool trigger = !Menu.IsOpen && v.Roles.Pilot == Vessel.Player;
-        v.Bar.Fire(Local, Arms, dt, trigger && Controls.Primary, trigger && Controls.PrimaryPressed);
+        v.Bar.Fire(Local, v.Zone.Arms, dt, trigger && Controls.Primary, trigger && Controls.PrimaryPressed);
     }
 }

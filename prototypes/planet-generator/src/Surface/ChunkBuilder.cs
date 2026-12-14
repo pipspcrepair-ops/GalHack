@@ -181,8 +181,8 @@ static class ChunkBuilder
         for (int gj = 0; gj < cells; gj++)
         for (int gi = 0; gi < cells; gi++)
         {
-            float lx = (gi + rng.NextFloat()) * ScatterCell, lz = (gj + rng.NextFloat()) * ScatterCell;
-            float pick = rng.NextFloat(), chance = rng.NextFloat(), size = rng.NextFloat(), turn = rng.NextFloat(), shade = rng.NextFloat();
+            float lx = (gi + rng.Float()) * ScatterCell, lz = (gj + rng.Float()) * ScatterCell;
+            float pick = rng.Float(), chance = rng.Float(), size = rng.Float(), turn = rng.Float(), shade = rng.Float();
             double x = x0 + lx, z = z0 + lz;
 
             Biome biome = pal.BiomeAt(x, z);

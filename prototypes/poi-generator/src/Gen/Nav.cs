@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PoiGenerator.Gen;
 
@@ -216,8 +217,47 @@ public sealed class NavGrid
         return path;
     }
 
+    /// <summary>
+    /// Whether any of the targets is reachable on foot from start: <see cref="Reachable"/>'s answer, the walk led toward the targets' box
+    /// (nearest first) and stopped at the first it reaches. Unreachable, it has walked everywhere <see cref="Reachable"/> does.
+    /// </summary>
+    public bool Reaches(Int3 start, HashSet<Int3> targets)
+    {
+        if (!Standable(start) || targets.Count == 0) return false;
+        Int3 lo = targets.Aggregate(Int3.Min), hi = targets.Aggregate(Int3.Max);
+        static int Gap(int v, int a, int b) => v < a ? a - v : v > b ? v - b : 0;
+        int Off(Int3 c) => Gap(c.X, lo.X, hi.X) + Gap(c.Y, lo.Y, hi.Y) + Gap(c.Z, lo.Z, hi.Z);
+        var seen = new HashSet<Int3> { start };
+        var open = new PriorityQueue<Int3, int>();
+        open.Enqueue(start, Off(start));
+        var next = new List<Int3>(8);
+        while (open.TryDequeue(out Int3 cur, out _))
+        {
+            if (targets.Contains(cur)) return true;
+            NeighboursInto(cur, next);
+            foreach (Int3 n in next)
+                if (seen.Add(n)) open.Enqueue(n, Off(n));
+        }
+        return false;
+    }
+
     /// <summary>Every cell reachable on foot from start (breadth first).</summary>
-    public HashSet<Int3> Reachable(Int3 start) => new(Tree(start).Keys);
+    public HashSet<Int3> Reachable(Int3 start)
+    {
+        var seen = new HashSet<Int3>();
+        if (!Standable(start)) return seen;
+        seen.Add(start);
+        var queue = new Queue<Int3>();
+        queue.Enqueue(start);
+        var next = new List<Int3>(8);
+        while (queue.TryDequeue(out Int3 cur))
+        {
+            NeighboursInto(cur, next);
+            foreach (Int3 n in next)
+                if (seen.Add(n)) queue.Enqueue(n);
+        }
+        return seen;
+    }
 
     /// <summary>
     /// A breadth-first tree from start: each reachable cell maps to the cell it was reached

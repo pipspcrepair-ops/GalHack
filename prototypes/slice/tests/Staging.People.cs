@@ -8,7 +8,6 @@ using PoiGenerator.Gen;
 using Slice.Places;
 using Slice.Surface;
 using Wildlife;
-using Rng = Wildlife.Rng;
 using WeatherKind = Weather.Model.WeatherKind;
 using Mood = PoiGenerator.Gen.Mood;
 
@@ -78,9 +77,9 @@ public sealed partial class Staging
         ulong seed = (ulong)Num("seed2", 41);
         var line = new List<Species>();
         foreach (PersonRole r in new[] { PersonRole.Trader, PersonRole.Guard, PersonRole.Farmer, PersonRole.Medic, PersonRole.Scavenger, PersonRole.Elder, PersonRole.Child, PersonRole.Drunk, PersonRole.Worker })
-            line.Add(life.People.Person(Rng.Mix(seed, (ulong)r), r));
-        line.Add(life.People.Person(Rng.Mix(seed, 100), PersonRole.Raider, Occupancy.Raider));
-        line.Add(life.People.Person(Rng.Mix(seed, 101), PersonRole.Raider, Occupancy.Raider));
+            line.Add(life.People.Person(Hash.Of(seed, (ulong)r), r));
+        line.Add(life.People.Person(Hash.Of(seed, 100), PersonRole.Raider, Occupancy.Raider));
+        line.Add(life.People.Person(Hash.Of(seed, 101), PersonRole.Raider, Occupancy.Raider));
         var people = new List<(HumanRig rig, Vector3 at, PersonView view)>();
         for (int i = 0; i < line.Count; i++)
         {
@@ -161,7 +160,7 @@ public sealed partial class Staging
         var jobs = Enum.GetValues<PersonRole>();
         for (int i = 0; i < 12; i++)
         {
-            Species one = life.People.Person(Rng.Mix(seed, 500 + (ulong)i), jobs[(i * 7 + 3) % jobs.Length], founders: founders);
+            Species one = life.People.Person(Hash.Of(seed, 500 + (ulong)i), jobs[(i * 7 + 3) % jobs.Length], founders: founders);
             var rig = new HumanRig(one);
             Vector3 at = Ground(spot + new Vector3((i - 5.5f) * 1.05f, 0f, (i % 3) * 0.4f));
             rig.Drive(new Gesture { Feet = at, Yaw = MathF.PI, Clock = i * 1.3f });
@@ -179,11 +178,11 @@ public sealed partial class Staging
         foreach (Node n in stage.GetChildren()) n.QueueFree();
         var ones = new[]
         {
-            life.People.Person(Rng.Mix(seed, 200), PersonRole.Worker, Occupancy.Friendly, 0.25f),
-            life.People.Person(Rng.Mix(seed, 201), PersonRole.Scavenger, Occupancy.Friendly, 0.6f),
-            life.People.Person(Rng.Mix(seed, 202), PersonRole.Raider, Occupancy.Raider, 0.95f),
-            life.People.Person(Rng.Mix(seed, 203), PersonRole.Worker, Occupancy.Feral, 1f),
-            life.People.Person(Rng.Mix(seed, 204), PersonRole.Worker, Occupancy.Feral, 0.3f, husk: true),
+            life.People.Person(Hash.Of(seed, 200), PersonRole.Worker, Occupancy.Friendly, 0.25f),
+            life.People.Person(Hash.Of(seed, 201), PersonRole.Scavenger, Occupancy.Friendly, 0.6f),
+            life.People.Person(Hash.Of(seed, 202), PersonRole.Raider, Occupancy.Raider, 0.95f),
+            life.People.Person(Hash.Of(seed, 203), PersonRole.Worker, Occupancy.Feral, 1f),
+            life.People.Person(Hash.Of(seed, 204), PersonRole.Worker, Occupancy.Feral, 0.3f, husk: true),
         };
         for (int i = 0; i < ones.Length; i++)
         {
@@ -407,7 +406,7 @@ public sealed partial class Staging
             foreach (Node n in stage.GetChildren()) n.QueueFree();
             var crowd = new List<(HumanRig rig, PersonView view, float phase)>();
             // What the game does on a worker (who they are, their meshes) is left out: the main thread's share is timed.
-            var rigs = Enumerable.Range(0, count).Select(i => new HumanRig(life.People.Person(Rng.Mix(77, (ulong)i), (PersonRole)(i % 10)))).ToList();
+            var rigs = Enumerable.Range(0, count).Select(i => new HumanRig(life.People.Person(Hash.Of(77, (ulong)i), (PersonRole)(i % 10)))).ToList();
             var ready = rigs.Select(rg => merged ? PersonView.Prepare(rg) : null).ToList();
             long built = System.Diagnostics.Stopwatch.GetTimestamp();
             for (int i = 0; i < count; i++)

@@ -66,7 +66,7 @@ public sealed record SkySystem
         };
         AirMix mix = spec.Airless ? AirMix.None : new AirMix(density, particles, aerosol * spec.Air.Thickness, air is AirKind.Breathable or AirKind.Humid);
         WorldPalette palette = WorldPalette.Make(spec, StarModel.Of(sun).Kelvin, mix);
-        float hue = rng.NextFloat(); // a dusty or exotic sky's own shade in today's look
+        float hue = rng.Float(); // a dusty or exotic sky's own shade in today's look
         if (palette.Today) palette = TodaySky(palette, sun, air, hue, spec.Variant);
         Rgb starColor = palette.Star;
         Rgb zenith = palette.Zenith, horizon = palette.Horizon, haze = palette.Haze, sunset = palette.Sunset, cloudTint = palette.CloudTint;

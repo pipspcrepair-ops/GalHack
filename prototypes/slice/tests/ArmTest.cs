@@ -158,14 +158,14 @@ public partial class ArmTest : Node
             PersonRole[] roles = { PersonRole.Scavenger, PersonRole.Guard, PersonRole.Elder, PersonRole.Child, PersonRole.Raider, PersonRole.Drunk, PersonRole.Farmer, PersonRole.Trader };
             for (int i = 0; i < Props.Length; i++)
             {
-                Species s0 = life.People.Person(pick.NextU64(), roles[i % roles.Length], i % 3 == 2 ? Occupancy.Raider : Occupancy.Friendly);
+                Species s0 = life.People.Person(pick.Next(), roles[i % roles.Length], i % 3 == 2 ? Occupancy.Raider : Occupancy.Friendly);
                 Species s = s0.Copy();
                 s.Figure = s0.Figure.Clone();
                 s.Figure.Prop = Props[i];
                 bodies.Add(s);
             }
-            bodies.Add(life.People.Person(pick.NextU64(), PersonRole.Scavenger, Occupancy.Feral, husk: true));
-            bodies.Add(life.People.Person(pick.NextU64(), PersonRole.Worker, Occupancy.Feral, husk: true));
+            bodies.Add(life.People.Person(pick.Next(), PersonRole.Scavenger, Occupancy.Feral, husk: true));
+            bodies.Add(life.People.Person(pick.Next(), PersonRole.Worker, Occupancy.Feral, husk: true));
             for (int n = 0; n < 4; n++)
                 if (Robots.Roll(w, n) is { Rig: RigKind.Humanoid } robot) { bodies.Add(robot); break; }
             GD.Print($"-- world {seed}: {bodies.Count} bodies ({string.Join(", ", bodies.Select(Who))}) --");

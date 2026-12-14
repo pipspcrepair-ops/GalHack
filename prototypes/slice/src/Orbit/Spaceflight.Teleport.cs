@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
+using Slice.Game;
 using Slice.Surface;
 using Slice.Vessels;
 using Slice.Worlds;
@@ -76,29 +77,41 @@ public partial class Spaceflight
     public List<TeleportPad> Pads()
     {
         var pads = new List<TeleportPad>();
-        var inPlay = new HashSet<string>();
+        var inPlay = new HashSet<WorldKey>();
         foreach (SurfaceZone z in Worlds.AllZones())
         {
-            inPlay.Add(Worlds.NameOf(z));
+            inPlay.Add(Worlds.WorldKeyOf(z));
             if (!z.IsNodeReady()) continue;
             string world = WorldName(Worlds.BodyOf(z), z is OrbitZone);
             foreach (Vessel v in z.Vessels)
                 if (v.IsPlayers && v.SendMW > 0)
                     foreach (var (cell, b) in v.Structure.Blocks())
-                        if (v.Structure.TypeOf(b).IsTeleporter) pads.Add(new TeleportPad(Worlds.IdOf(v), cell, v.Name, world, Worlds.SystemOf(z).Star, v));
+                        if (v.Structure.TypeOf(b).IsTeleporter) pads.Add(new TeleportPad(Seeds.Record(v.Id), cell, v.Name, world, Worlds.SystemOf(z).Stars.Here, v));
         }
-        foreach (string zone in Worlds.Ledger.Zones())
+        foreach (WorldKey zone in Worlds.Ledger.Zones())
         {
-            if (inPlay.Contains(zone) || WorldManager.Parse(zone) is not var (star, surface, body)) continue;
+            if (zone.Kind != WorldKind.Anchored || inPlay.Contains(zone) || StarOf(zone.Anchor.System) is not (>= 0 and var star)) continue;
+            var system = Worlds.Profile.System(star);
+            int body = Enumerable.Range(0, system.Bodies.Count).FirstOrDefault(i => system.Bodies[i].Anchor == zone.Anchor, -1);
+            if (body < 0) continue;
+            bool surface = zone.Layer == PlanetSurface.Skies.Layer.Surface;
             foreach (var (id, type, claim, place, _) in Worlds.Ledger.KeptIn(zone))
             {
                 if (type != "structure" || !claim.Ours || place.Blueprint == null || Worlds.Find(id) != null) continue;
                 BlueprintData kept = KeptBlueprint(id, place.Blueprint);
                 foreach (BlueprintBlock k in kept.Blocks)
-                    if (k.Type == Teleporter) pads.Add(new TeleportPad(id, k.Pos, kept.Name, WorldName(Worlds.Profile.System(star).Bodies[body], !surface), star, null, body, surface));
+                    if (k.Type == Teleporter) pads.Add(new TeleportPad(id, k.Pos, kept.Name, WorldName(system.Bodies[body], !surface), star, null, body, surface));
             }
         }
         return pads;
+    }
+
+    /// <summary>The galaxy catalogue's entry for a system's root key (what lasts keys a system by), or -1.</summary>
+    int StarOf(ulong system)
+    {
+        for (int i = 0; i < Stars.Galaxy.Stars.Length; i++)
+            if (PlanetSurface.Skies.Anchor.Root(Stars.Galaxy, i).Key == system) return i;
+        return -1;
     }
 
     /// <summary>How far a pad is from the sleeper, for the panel: metres on the same world, light years to another star, none to another world of this one.</summary>
@@ -216,7 +229,7 @@ public partial class Spaceflight
                 WorldManager.SystemInPlay here = flight.Worlds.SystemOf(_zone);
                 here.Arrived = true;
                 flight.Worlds.Restore(here);
-                _vessel = flight.Worlds.Find(_pad.Id) as Vessel ?? throw new InvalidOperationException($"teleport: {_pad.Id} didn't come back from the ledger");
+                _vessel = flight.Worlds.Find(_pad.Id) ?? throw new InvalidOperationException($"teleport: {_pad.Id} didn't come back from the ledger");
             }
             return !flight.Occupied(_vessel, _pad.Cell);
         }

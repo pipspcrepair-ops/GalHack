@@ -440,8 +440,8 @@ public static partial class Homes
             Material m = earth ? Material.Plant : glass ? Material.Glass : S.RoofM;
             Rgb grass = new(0x5c, 0x74, 0x3c);
             Func<int, int, Rgb>? paint = glass ? (u, v) => (u % 4 == 0 || v % 4 == 0) ? new Rgb(0x8c, 0x98, 0xa0) : S.Roof
-                : spotted ? (u, v) => Hash.Cell(new Int3(u, 1, v), 0x5B07u) % 9 == 0 ? new Rgb(0xec, 0xe8, 0xdc) : S.Roof
-                : earth ? (u, v) => grass.Scale(0.9f + (Hash.Cell(new Int3(u, 2, v), 0xE47u) % 20) / 100f) : null;
+                : spotted ? (u, v) => Hash.Of(0x5B07u, u, 1, v) % 9 == 0 ? new Rgb(0xec, 0xe8, 0xdc) : S.Roof
+                : earth ? (u, v) => grass.Scale(0.9f + (Hash.Of(0xE47u, u, 2, v) % 20) / 100f) : null;
             // Never down over the way to the door, under the door's headroom: an earth dome's passage, a low cap's notch over the path.
             int head = Walk(0) + DoorSize.Headroom;
             Func<int, int, int, bool> skip = earth ? (u, y, v) => u >= doorU - 1 && u <= doorU + 2 && v < doorV && y <= head
@@ -468,7 +468,7 @@ public static partial class Homes
         {
             var grass = new Rgb(0x5c, 0x74, 0x3c);
             foreach (var (u, v) in Foot)
-                if (!Edge(u, v)) Put(u, TopEave + 1, v, new Block(BlockType.Cube, Material.Plant, grass.Scale(0.9f + (Hash.Cell(new Int3(u, 3, v), 0x7E4u) % 20) / 100f), Role.Roof));
+                if (!Edge(u, v)) Put(u, TopEave + 1, v, new Block(BlockType.Cube, Material.Plant, grass.Scale(0.9f + (Hash.Of(0x7E4u, u, 3, v) % 20) / 100f), Role.Roof));
         }
 
         /// <summary>
@@ -486,7 +486,7 @@ public static partial class Homes
             var grass = new Rgb(0x5c, 0x74, 0x3c);
             int fv = frontV + 1;
             var cols = over.Where(c => !Foot.Contains(c) && c.V >= fv).ToList();
-            Surface(new List<Hut> { this }, H, cols, 0, Material.Plant, grass, (u, v) => grass.Scale(0.88f + (Hash.Cell(new Int3(u, 4, v), 0xBE4u) % 22) / 100f),
+            Surface(new List<Hut> { this }, H, cols, 0, Material.Plant, grass, (u, v) => grass.Scale(0.88f + (Hash.Of(0xBE4u, u, 4, v) % 22) / 100f),
                 solid: true, fillM: Material.Soil, fillC: soil, walls: false);
             // The cheek where the earth is cut off at the front.
             foreach (var (u, v) in cols.Where(c => c.V == fv))
@@ -494,7 +494,7 @@ public static partial class Homes
                 {
                     Block b = C.Get(P(u, y, v));
                     if (b.IsAir) break;
-                    Put(u, y, v, new Block(BlockType.Cube, Material.Rock, S.Base.Scale(1f + (Hash.Cell(new Int3(u, y, v), 9) % 10) / 100f), Role.Wall));
+                    Put(u, y, v, new Block(BlockType.Cube, Material.Rock, S.Base.Scale(1f + (Hash.Of(9, u, y, v) % 10) / 100f), Role.Wall));
                 }
             if (extra > 0) Turf();
         }

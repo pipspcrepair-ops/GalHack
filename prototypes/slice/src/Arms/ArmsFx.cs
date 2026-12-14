@@ -211,8 +211,8 @@ public partial class ArmsFx : Node3D
         RoundDrawn?.Invoke(s.Source, DrawnAt(slot, ref s), muzzle);
     }
 
-    /// <summary>A round from a drawn gun: who fired it, where its drawing starts, and the drawn muzzle (tests).</summary>
-    public event Action<object, Vector3, Vector3> RoundDrawn;
+    /// <summary>A round from a drawn gun: who fired it (by ID), where its drawing starts, and the drawn muzzle (tests).</summary>
+    public event Action<ulong, Vector3, Vector3> RoundDrawn;
 
     /// <summary>Where a round is drawn (world): the sim's, eased off its drawn gun's muzzle over its first metres.</summary>
     Vector3 DrawnAt(int i, ref Shot s)
@@ -418,7 +418,7 @@ public partial class ArmsFx : Node3D
     }
 
     readonly List<ArcFx> _arcs = new();
-    readonly Random _rng = new(5);
+    readonly Rng _rng = new(5);
 
     ArcFx MakeArc()
     {
@@ -449,7 +449,7 @@ public partial class ArmsFx : Node3D
         channels.Add(new(main, 0.3f, 1f));
         for (int f = 0; f < 2; f++)
         {
-            Vector3 p = main[1 + _rng.Next(main.Count - 2)];
+            Vector3 p = main[1 + _rng.Below(main.Count - 2)];
             Vector3 off = new Vector3(Random01() - 0.5f, Random01() - 0.3f, Random01() - 0.5f) * len * 0.35f;
             var fork = new List<Vector3>();
             PlanetSurface.Fx.Bolts.Jag(fork, p, p + off, 0.15f, 2, Random01);
@@ -461,7 +461,7 @@ public partial class ArmsFx : Node3D
         a.Light.Visible = true;
     }
 
-    float Random01() => (float)_rng.NextDouble();
+    float Random01() => _rng.Float();
 
     void TickArcs(float dt)
     {

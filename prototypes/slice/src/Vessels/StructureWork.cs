@@ -76,9 +76,9 @@ public sealed class StructureWork
             foreach (var (from, dir) in Faces(at, b, t, part))
             {
                 ShotHit hit = default;
-                bool met = arms.Sweep(from.ToNumerics(), (from + dir * part.Reach).ToNumerics(), _v, pilot, 0f, out hit);
+                bool met = arms.Sweep(from.ToNumerics(), (from + dir * part.Reach).ToNumerics(), _v, pilot?.Id ?? 0, 0f, out hit);
                 Vector3 end = met ? hit.Point.ToGodot() : from + dir * part.Reach;
-                if (part.Beam) arms.Game.Shots.Beam(() => Face(at, t), end, (_v, at), repair ? RepairBeam : MineBeam);
+                if (part.Beam) arms.Flashes.Beam(() => Face(at, t), end, (_v, at), repair ? RepairBeam : MineBeam);
                 if (pulse && share > 0f) Work(pilot, part, repair, from, dir, met ? hit : default, seconds);
             }
         }
@@ -197,7 +197,7 @@ public sealed class StructureWork
     {
         if (hit.Thing is not Vessel v || !v.Structure.TryGetBlock(new Int3(hit.CellX, hit.CellY, hit.CellZ), out Int3 anchor, out Block b)) return;
         if (b.Hp >= v.Structure.StatsOf(b).MaxHp - 0.01f) return;
-        _mending ??= new Mending(Zone);
+        _mending ??= new Mending(() => Zone);
         float was = b.Hp;
         if (_mending.Mend(v, anchor, b, part.Repair * seconds, new[] { _v.Storage }, out _) != null)
             Mended += (v.Structure.TryGet(anchor, out Block now) ? now.Hp : was) - was;
@@ -210,7 +210,7 @@ public sealed class StructureWork
     void Consume(object body, float share)
     {
         Vector3 lay = Carcass.At(Zone, body);
-        _ground ??= new GroundWork(Zone);
+        _ground ??= new GroundWork(() => Zone);
         Carcass.Take(Zone, body, (id, n) =>
         {
             int keep = Math.Min(n, _ground.Settle(id, n * share)), put = keep > 0 ? Put(id, keep) : 0;
@@ -269,7 +269,7 @@ public sealed class StructureWork
     {
         Ground terrain = Zone.Planet.Terrain;
         if (!terrain.Ray(from.ToNumerics(), dir.ToNumerics(), reach, out GroundHit met) || terrain.Check(met.Cell, EditKind.Tool) != Verdict.Removable) return;
-        _ground ??= new GroundWork(Zone);
+        _ground ??= new GroundWork(() => Zone);
         PlanetEdit edit = _ground.Wear(met.Cell, Zone.Data.Rules.Tool.GatherRate * part.Rate * seconds, part.Radius, Give);
         Vector3 at = new(met.Cell.X + 0.5f, met.Cell.Y + 0.5f, met.Cell.Z + 0.5f);
         if (edit.Removed.Count > 0)
@@ -294,7 +294,7 @@ public sealed class StructureWork
         double eaten = share > 0f ? Zone.Shred(plant, wear, MathF.Max(0.2f, cut)) : Zone.WearPlant(plant, wear, dir);
         SliceRules.PlantRules rules = Zone.Data.Rules.Plants;
         float size = Math.Clamp(plant.Scale, 0.5f, 3f);
-        _ground ??= new GroundWork(Zone);
+        _ground ??= new GroundWork(() => Zone);
         double whole = Math.Max(1.0, Math.Round(Zone.Data.Rules.Materials.BiomassPerPlant * size));
         _ground.Earn(tree ? Wood : Biomass, whole * (tree ? rules.TreeYield : 1f) * eaten * share, Give);
         Vector3 spray = plant.Root + Vector3.Up * MathF.Max(0.2f, cut);

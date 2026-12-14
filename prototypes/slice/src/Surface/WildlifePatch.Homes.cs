@@ -4,7 +4,6 @@ using Godot;
 using PlanetSurface.Infra;
 using PoiGenerator.Gen;
 using Wildlife;
-using Rng = Wildlife.Rng;
 
 namespace Slice.Surface;
 
@@ -115,11 +114,11 @@ public partial class WildlifePatch
             foreach (Creature c in p.Sim.Creatures)
                 if (!c.Removed && !c.Dead && WildSim.Flat(c.Position - at).Length() < radius + 20f && (Kept(c) || c.Species.Figure != null)) { someone = true; break; }
             if (someone) continue;
-            float pick = Rng.For(Rng.Mix(Life.Seed, (ulong)(ruin.X * 31f + ruin.Z * 7f)), "who").Range(0f, total);
+            float pick = Rng.For(Hash.Of(Life.Seed, (ulong)(ruin.X * 31f + ruin.Z * 7f)), "who").Range(0f, total);
             Species s = cast[^1].Species;
             foreach (var (k, w) in cast)
                 if ((pick -= w) <= 0f) { s = k; break; }
-            if (PutAt(p, s, rng.Int(s.GroupMin, s.GroupMax), at, radius + 2f, radius + 14f, rng) is not { Count: > 0 } group) continue;
+            if (PutAt(p, s, rng.Between(s.GroupMin, s.GroupMax), at, radius + 2f, radius + 14f, rng) is not { Count: > 0 } group) continue;
             foreach (Creature c in group) c.Home = at;
             p.Sim.AssignRest(group);
             Keep(group);
@@ -149,7 +148,7 @@ public partial class WildlifePatch
             foreach (Creature c in p.Sim.Creatures)
                 if (!c.Removed && !c.Dead && c.Species.Figure != null && WildSim.Flat(c.Position - at).Length() < ring + 24f) { home = true; break; }
             if (home) continue;
-            int count = rng.Int(settlers.GroupMin, settlers.GroupMax);
+            int count = rng.Between(settlers.GroupMin, settlers.GroupMax);
             if (PutAt(p, settlers, count, at, ring + 2f, ring + 9f, rng) is not { Count: > 0 } group) continue;
             foreach (Creature c in group) c.Home = c.Position;
             p.Sim.AssignRest(group);

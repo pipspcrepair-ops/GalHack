@@ -164,13 +164,13 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     }
 
     /// <summary>Whether a body of this size has no air, rolled from its seed (owner, 22 Nov: <see cref="VacuumChances"/>, the smallest almost all vacuum, the largest never).</summary>
-    public static bool RollsAirless(ulong seed, int widthKm) => new Rng(Hash.Of(seed, 0x564143)).NextFloat() < VacuumChances[ClassOf(widthKm)];
+    public static bool RollsAirless(ulong seed, int widthKm) => new Rng(Hash.Of(seed, 0x564143)).Float() < VacuumChances[ClassOf(widthKm)];
 
     /// <summary>Its air's thickness at sea level, rolled from its seed inside its size class's range (owner, 30 Nov): the same seed, the same air.</summary>
     static float ThicknessOf(ulong seed, int widthKm)
     {
         var (low, high) = AirThicknessRanges[ClassOf(widthKm)];
-        return low + (high - low) * new Rng(Hash.Of(seed, 0x41495254)).NextFloat();
+        return low + (high - low) * new Rng(Hash.Of(seed, 0x41495254)).Float();
     }
 
     /// <summary>A world's kind of air, from its type and variant.</summary>
@@ -189,7 +189,7 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// <summary>The star a world of this type is found under, rolled from its seed (until the galaxy gives every body its system's: T2.9 S3).</summary>
     static GalHack.Stars.StarKind StarFor(ulong seed, Archetype archetype, int variant)
     {
-        float r = new Rng(Hash.Of(seed, 0x534B59, (long)archetype, variant)).NextFloat();
+        float r = new Rng(Hash.Of(seed, 0x534B59, (long)archetype, variant)).Float();
         return archetype switch
         {
             Archetype.Temperate => r < 0.7f ? GalHack.Stars.StarKind.YellowDwarf : GalHack.Stars.StarKind.OrangeDwarf,
@@ -211,7 +211,7 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     {
         int last = kind == WorldKind.Moon ? Array.FindLastIndex(Widths, w => w < parentWidthKm) : Widths.Length - 1;
         if (last < 0) throw new ArgumentException($"no world is small enough to be a moon of a {parentWidthKm} km one");
-        float roll = new Rng(Hash.Of(seed, 0x53495A45)).NextFloat() * SizeOdds.Take(last + 1).Sum();
+        float roll = new Rng(Hash.Of(seed, 0x53495A45)).Float() * SizeOdds.Take(last + 1).Sum();
         for (int i = 0; i < last; i++)
             if ((roll -= SizeOdds[i]) < 0f) return Widths[i];
         return Widths[last];
@@ -237,11 +237,11 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
         var pool = new List<Modifier>();
         foreach (Modifier m in all) if (m != Modifier.None) pool.Add(m);
 
-        int count = rng.NextFloat() < 0.55f ? 1 : 2;
+        int count = rng.Float() < 0.55f ? 1 : 2;
         Modifier result = Modifier.None;
         for (int i = 0; i < count; i++)
         {
-            int pick = rng.Next(pool.Count);
+            int pick = rng.Below(pool.Count);
             result |= pool[pick];
             pool.RemoveAt(pick);
         }
@@ -250,7 +250,7 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
         if ((result & off) != 0)
         {
             result &= ~off;
-            result |= pool[rng.Next(pool.Count)];
+            result |= pool[rng.Below(pool.Count)];
         }
         return none ? result | Modifier.Cratered : result;
     }

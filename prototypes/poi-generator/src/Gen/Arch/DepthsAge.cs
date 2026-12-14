@@ -214,14 +214,14 @@ internal sealed partial class Depths
                 int r = R.Between(4, 6);
                 var cave = NewSpace("cave", "cavern", ModuleKind.Cave, host.J, 4, lv);
                 cave.Raw = true;
-                float ci = mid.I + (r + 2) * di + 0.5f, ck = mid.K + (r + 2) * dk + 0.5f, phase = R.Float(0f, 6.28f);
+                float ci = mid.I + (r + 2) * di + 0.5f, ck = mid.K + (r + 2) * dk + 0.5f, phase = R.Range(0f, 6.28f);
                 for (int k = (int)ck - r - 2; k <= (int)ck + r + 2; k++)
                     for (int i = (int)ci - r - 2; i <= (int)ci + r + 2; i++)
                     {
                         float x = i + 0.5f - ci, z = k + 0.5f - ck, ang = MathF.Atan2(z, x), dist = MathF.Sqrt(x * x + z * z);
                         float edge = r + 0.8f * MathF.Sin(ang * 2f + phase) + 0.6f * MathF.Sin(ang * 5f - phase * 2f);
                         if (dist > edge) continue;
-                        int h = Math.Clamp((int)MathF.Round(2 + 3 * (1 - dist / edge)) + (int)(Hash.Cell(new Int3(i, 1, k), 31) % 2), 2, 5);
+                        int h = Math.Clamp((int)MathF.Round(2 + 3 * (1 - dist / edge)) + (int)(Hash.Of(31, i, 1, k) % 2), 2, 5);
                         cave.Column(i, k, host.J, h);
                     }
                 if (!cave.Has(mid.I + 2 * di, mid.K + 2 * dk) || !Take(cave, lv)) continue;
@@ -230,9 +230,9 @@ internal sealed partial class Depths
                 // Sometimes the cave runs on: a second chamber down a natural passage.
                 if (R.Chance(0.5f))
                 {
-                    float ang = R.Float(0f, 6.28f);
+                    float ang = R.Range(0f, 6.28f);
                     float c2i = ci + MathF.Cos(ang) * (r + 8), c2k = ck + MathF.Sin(ang) * (r + 8);
-                    var two = Blob(lv, c2i, c2k, R.Float(3f, 5f), R.Float(3f, 5f), R.Float(0f, 3f));
+                    var two = Blob(lv, c2i, c2k, R.Range(3f, 5f), R.Range(3f, 5f), R.Range(0f, 3f));
                     if (two != null)
                     {
                         two.Raw = true;

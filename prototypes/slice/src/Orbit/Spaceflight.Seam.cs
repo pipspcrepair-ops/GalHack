@@ -161,7 +161,7 @@ public partial class Spaceflight
     {
         SurfaceZone drawn = Game.Drawn; // the sleeper's, drawn from the moment they entered it (Game.EnterZone)
         SurfaceZone s = Below;
-        Node sky = s != drawn && s.Sky != null && SurfaceShown ? s.Sky : null;
+        Node sky = s != null && s != drawn && s.Sky != null && SurfaceShown ? s.Sky : null; // (no surface below a body with no ground)
         foreach (var (n, _) in Lent.Nodes.ToList())
             if (n != sky) Lent.Return(n);
         if (sky != null) Lent.Lend(sky, OwnWorld.Of(drawn).FindWorld3D());
@@ -178,7 +178,7 @@ public partial class Spaceflight
         N.Vector3 q = c.ToGlobe(eye.ToNumerics()), h = o.Home.ToGlobe(eye.ToNumerics());
         var inHome = ViewFrom ?? new PlanetSurface.Skies.D3(h.X, h.Y, h.Z);
         var inHere = c.IsOrbitBody ? inHome : new PlanetSurface.Skies.D3(q.X, q.Y, q.Z);
-        if (s.Arrived && c.Surface == s)
+        if (s != null && s.Arrived)
         {
             // Worked out in the local frame of the place under the eye, as on the ground, and turned into the orbit's axes where it is drawn in them.
             var (x, z) = c.Map.MapPoint(q);
@@ -275,7 +275,7 @@ public partial class Spaceflight
     void ShowSurface(bool shown)
     {
         SurfaceZone s = Below;
-        if (shown == SurfaceShown) return;
+        if (s == null || shown == SurfaceShown) return; // (none below a body with no ground)
         _surfaceShownOf[s] = shown;
         s.Visible = shown;
         s.Light.Active = shown;
@@ -284,16 +284,16 @@ public partial class Spaceflight
     }
 
     /// <summary>Whether the surface below is drawn, and its land, as each was left (the orbit world's are, to begin with).</summary>
-    bool SurfaceShown => _surfaceShownOf.TryGetValue(Below, out bool shown) ? shown : true;
-    bool GroundShown => _groundShownOf.TryGetValue(Below, out bool shown) ? shown : true;
+    bool SurfaceShown => Below is { } s && _surfaceShownOf.TryGetValue(s, out bool shown) ? shown : true;
+    bool GroundShown => Below is { } s && _groundShownOf.TryGetValue(s, out bool shown) ? shown : true;
     readonly Dictionary<SurfaceZone, bool> _surfaceShownOf = new(), _groundShownOf = new();
     readonly Dictionary<SurfaceZone, List<Node3D>> _hiddenKidsOf = new();
 
     /// <summary>The land, the sea and everything on them, drawn or not: the sky stays. Over the cap there is none of it.</summary>
     void ShowGround(bool shown)
     {
-        if (shown == GroundShown) return;
         SurfaceZone s = Below;
+        if (s == null || shown == GroundShown) return;
         _groundShownOf[s] = shown;
         if (!_hiddenKidsOf.TryGetValue(s, out List<Node3D> hidden)) _hiddenKidsOf[s] = hidden = new List<Node3D>();
         // A turn left unfinished ends now, then this one is laid out a piece at a time (see TurnGround).
@@ -301,12 +301,11 @@ public partial class Spaceflight
         if (shown)
         {
             // Branches before their twigs (each is shown once what it hangs on is): the twigs go on first, to come off last.
-            for (int i = hidden.Count - 1; i >= 0; i--) _groundWork.Push(new Piece(hidden[i], Step.Show, 0));
+            for (int i = hidden.Count - 1; i >= 0; i--) _groundWork.Push(new Piece(hidden[i], Step.Show, 0, null));
             hidden.Clear();
         }
-        _hiding = hidden;
         foreach (Node n in s.GetChildren())
-            if (n is Node3D d && n != s.Sky) _groundWork.Push(new Piece(d, shown ? Step.Show : Step.Hide, 0));
+            if (n is Node3D d && n != s.Sky) _groundWork.Push(new Piece(d, shown ? Step.Show : Step.Hide, 0, hidden));
         Game.Camera.Far = shown ? _surfaceFar : Rules.Space.CameraFar;
     }
 
@@ -318,10 +317,8 @@ public partial class Spaceflight
     /// <summary>What a piece of a turn does to its node: shown, or hidden (once its twigs are).</summary>
     enum Step { Show, Hide, Hidden }
 
-    readonly record struct Piece(Node Node, Step Step, int Depth);
-
-    /// <summary>Where the twigs hidden apart from their branches are noted, to be shown again branch first.</summary>
-    List<Node3D> _hiding;
+    /// <summary>A node's step in a turn; <paramref name="Noted"/>, hiding: its world's list where the twigs hidden apart from their branches are noted, to be shown again branch first (held by the piece, never the flight, so a world let go of isn't kept).</summary>
+    readonly record struct Piece(Node Node, Step Step, int Depth, List<Node3D> Noted);
 
     /// <summary>The land's showing or hiding, laid out a piece at a time as it goes.</summary>
     readonly Stack<Piece> _groundWork = new();
@@ -368,8 +365,8 @@ public partial class Spaceflight
                     foreach (Node k in n.GetChildren())
                         if (k is Node3D kid && kid.Visible)
                         {
-                            _hiding.Add(kid);
-                            work.Push(new Piece(kid, Step.Hide, p.Depth + 1));
+                            p.Noted.Add(kid);
+                            work.Push(new Piece(kid, Step.Hide, p.Depth + 1, p.Noted));
                         }
                 break;
             case Step.Hidden:

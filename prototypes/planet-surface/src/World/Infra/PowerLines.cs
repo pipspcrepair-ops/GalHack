@@ -120,7 +120,7 @@ public sealed class PowerLines
         var lines = new PowerLines { _w = net.Width, _h = net.Height };
         WorldProfile profile = net.Profile;
         if (profile == null || !profile.Inhabited) return lines;
-        var rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(seed, 0x90E7UL));
+        var rng = new Rng(Hash.Of(seed, 0x90E7UL));
         // A world's plan says who had power: nobody, only the port, or its towns, from the plants that fed them.
         string style = net.RegionPlan?.Roll.Power;
         if (style == "none") return lines;
@@ -191,7 +191,7 @@ public sealed class PowerLines
     /// drop runs to a fixing on the wall of every house that would have had power. A house past the town's
     /// lines gets a spur of poles of its own across the land.
     /// </summary>
-    void Grid(InfraNetwork net, PlanetTerrainSource source, PoiGenerator.Gen.Rng rng)
+    void Grid(InfraNetwork net, PlanetTerrainSource source, Rng rng)
     {
         double w = net.Width, h = net.Height;
         Func<double, double, float> ground = (x, z) => source.SurfaceHeight(Mathx.WrapX(x, w), Mathx.Wrap(z, h));
@@ -517,7 +517,7 @@ public sealed class PowerLines
     }
 
     /// <summary>Strings a pole line's wires between two nodes and links them: strung, or hanging from whichever still stands.</summary>
-    void String(int prev, int idx, PoiGenerator.Gen.Rng rng, float wear, bool kept)
+    void String(int prev, int idx, Rng rng, float wear, bool kept)
     {
         PowerPole a = Poles[prev], pole = Poles[idx];
         Links.Add((prev, idx));
@@ -540,7 +540,7 @@ public sealed class PowerLines
     /// every span or nearer, each on a spot that takes one (nudged aside off a road or a pad), each span's wires
     /// clear of the ground. The last pole's index, or -1 if the land would not take it.
     /// </summary>
-    int Spur(int from, double tx, double tz, double shortOf, InfraNetwork net, PlanetTerrainSource source, Func<double, double, float> ground, PoiGenerator.Gen.Rng rng, float wear, bool kept, bool toHouse = false)
+    int Spur(int from, double tx, double tz, double shortOf, InfraNetwork net, PlanetTerrainSource source, Func<double, double, float> ground, Rng rng, float wear, bool kept, bool toHouse = false)
     {
         double w = net.Width, h = net.Height;
         int prev = from;
@@ -595,7 +595,7 @@ public sealed class PowerLines
     /// a span reaches, nudged aside onto a spot that takes one, its wires clear of the ground; it stops
     /// <paramref name="shortOf"/> from the end. The last pole's index, or -1.
     /// </summary>
-    int SpurWay(int from, double tx, double tz, double shortOf, InfraNetwork net, PlanetTerrainSource source, Func<double, double, float> ground, PoiGenerator.Gen.Rng rng, float wear, bool kept, bool toHouse)
+    int SpurWay(int from, double tx, double tz, double shortOf, InfraNetwork net, PlanetTerrainSource source, Func<double, double, float> ground, Rng rng, float wear, bool kept, bool toHouse)
     {
         double w = net.Width, h = net.Height;
         PowerPole start = Poles[from];
@@ -790,7 +790,7 @@ public sealed class PowerLines
     /// from beside a substation's tall gantry, straight across the land, or by one bend where the land asks for
     /// it, with pylons spaced evenly from end to end. True if it reached, every span strung.
     /// </summary>
-    bool Line(int from, int to, InfraNetwork net, PlanetTerrainSource source, PoiGenerator.Gen.Rng rng)
+    bool Line(int from, int to, InfraNetwork net, PlanetTerrainSource source, Rng rng)
     {
         PowerPole na = Poles[from], nb = Poles[to];
         Func<double, double, float> ground = (x, z) => source.SurfaceHeight(Mathx.WrapX(x, net.Width), Mathx.Wrap(z, net.Height));
@@ -928,7 +928,7 @@ public sealed class PowerLines
     }
 
     /// <summary>Strings a pylon span's six wires (from the pylon, when the other end is a substation's gantry) and links the two.</summary>
-    void Pylons(int prev, int idx, PoiGenerator.Gen.Rng rng)
+    void Pylons(int prev, int idx, Rng rng)
     {
         Links.Add((prev, idx));
         PowerPole p0 = Poles[prev], pole = Poles[idx];
@@ -950,7 +950,7 @@ public sealed class PowerLines
     /// on from the last as its spacing allows while every wire between them still clears the ground
     /// (a hump in the land brings the next pole closer).
     /// </summary>
-    void Lay(InfraRoute r, PlanetTerrainSource source, InfraNetwork net, bool pylons, PoiGenerator.Gen.Rng rng, int from = 0, int to = -1)
+    void Lay(InfraRoute r, PlanetTerrainSource source, InfraNetwork net, bool pylons, Rng rng, int from = 0, int to = -1)
     {
         if (to < 0) to = r.Count - 1;
         float spacing = pylons ? 110f : 42f, offset = r.HalfWidth + (pylons ? 18f : 3.5f), clearance = pylons ? 7f : 2.5f;

@@ -8,6 +8,7 @@ using GalHack.Physics;
 using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator.Gen;
+using Slice.Game;
 using Slice.Items;
 using Slice.Player;
 using Slice.Surface;
@@ -77,14 +78,15 @@ public partial class PoiPlaces : Node3D
     public readonly List<(string Name, double Seconds, int Chunks)> BuildLog = new();
 
     public readonly List<Place> Standing = new();
-    readonly Dictionary<PoiSite, PlaceMemory> _memory = new();
+    /// <summary>What each place remembers, by its ID: the same place's, however often it is asked for or its world made again.</summary>
+    readonly Dictionary<ulong, PlaceMemory> _memory = new();
     readonly Dictionary<PoiSite, Place> _placeOf = new();
     readonly Dictionary<ulong, Place> _byBody = new();
     int _scanIn;
 
     public PlaceMemory MemoryOf(PoiSite site)
     {
-        if (!_memory.TryGetValue(site, out PlaceMemory m)) _memory[site] = m = new PlaceMemory(site);
+        if (!_memory.TryGetValue(site.Id, out PlaceMemory m)) _memory[site.Id] = m = new PlaceMemory(site);
         return m;
     }
 
@@ -357,11 +359,12 @@ public partial class PoiPlaces : Node3D
         PlanetSurface.World.PlanetWorld planet = Zone.Planet;
         FactionRecord sleepers = Sleepers;
         WildlifePatch wild = Zone.Wildlife;
+        WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
         return Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("place build", () =>
         {
             GalHack.Testing.AllocMeter.Measure("  its instance", () => memory.Site.Build()); // (its blocks built here if the builder hasn't yet)
             GalHack.Testing.AllocMeter.Measure("  its world's life", () => wild.Life); // (an airless world rolls it here, on first need, not on arrival)
-            Prepare(memory, decor, deep, seen, planet, sleepers);
+            Prepare(memory, decor, deep, seen, planet, sleepers, world);
             BlockGrid g = memory.Inst.Blocks;
             return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
                 GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingFaces(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
@@ -376,7 +379,7 @@ public partial class PoiPlaces : Node3D
     }
 
     /// <summary>What a place needs worked out once, off the main thread: its rooms' dressing (clearing the generic props there) and its creatures.</summary>
-    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlaceFauna.Deep.Sight seen, PlanetSurface.World.PlanetWorld planet, FactionRecord sleepers)
+    internal static void Prepare(PlaceMemory memory, Decor decor, PlaceFauna.Deep deep, PlaceFauna.Deep.Sight seen, PlanetSurface.World.PlanetWorld planet, FactionRecord sleepers, WorldKey world)
     {
         if (memory.Prepared)
         {
@@ -395,9 +398,9 @@ public partial class PoiPlaces : Node3D
         GalHack.Testing.AllocMeter.Measure("  its creatures", () =>
         {
             if (deep != null) memory.Fauna = PlaceFauna.Plan(memory, deep);
-            memory.Fauna?.Populate(memory, deep, seen);
+            memory.Fauna?.Populate(memory, deep, seen, world);
         });
-        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, planet));
+        memory.Town = GalHack.Testing.AllocMeter.Measure("  its town", () => Town.For(memory, sleepers, Seeds.Seed(world, memory.Site.Id, Roll.Town), planet, world));
         memory.Prepared = true;
     }
 
@@ -639,31 +642,41 @@ public partial class PoiPlaces : Node3D
     IEnumerable<int> MakeCaches(Place p)
     {
         PlaceMemory m = p.Memory;
-        ItemCatalogue items = Zone.Data.Items;
+        WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
         int[] size = Zone.Data.Rules.Containers.Corpse;
         foreach (LootCache c in m.Inst.Caches)
         {
-            if (m.Caches.ContainsKey(c)) continue;
-            var bill = new Bill();
-            int k = 0;
-            foreach (LootItem li in c.Items)
-            {
-                if (!items.TryGet(li.Id, out ItemDef def)) continue;
-                bill.Add(def.Id, CountOf(def, c.Tier, Hash.Cell(c.Cell, (uint)(++k * 31))));
-            }
-            Slice.Arms.ArmsLoot.Add(bill, m.Inst.Family.Tags, c.Tier, c.InVault || c.Secret, (int)m.Inst.Tech, Hash.Cell(c.Cell, 0xA77u), Zone.Data.Arms, items); // weapons by place and rarity
+            if (m.Caches.ContainsKey(c.Cell)) continue;
+            Bill bill = CacheBill(world, m.Site.Id, m.Inst, c, Zone.Data.Items, Zone.Data.Arms);
             string name = c.Secret ? "Hidden stash" : c.InVault ? "Vault cache" : "Cache";
-            Lootable loot = Zone.Loot.Create(LootKind.Cache, name, p.WorldOf(c.Cell, 0.05f), Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill);
+            Lootable loot = Zone.Loot.Create(LootKind.Cache, name, p.WorldOf(c.Cell, 0.05f), Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill, CacheId(world, m.Site.Id, c));
             loot.Radius = 0.55f;
-            m.Caches[c] = loot;
+            m.Caches[c.Cell] = loot;
             yield return 0;
         }
     }
 
-    /// <summary>How many of an item one roll gives: a handful of materials, a few parts, one tool or weapon.</summary>
-    internal static int CountOf(ItemDef def, int tier, uint hash)
+    /// <summary>A cache's ID, its container's too: from its place's (a place's or a ruin's) and its cell, under its world's key.</summary>
+    internal static ulong CacheId(WorldKey world, ulong site, LootCache c) => Seeds.Seed(world, site, Roll.Cache, c.Cell.X, c.Cell.Y, c.Cell.Z);
+
+    /// <summary>
+    /// What one cache holds: the generator's items counted out, and weapons by place and rarity, rolled from the world and this copy of
+    /// the layout (<paramref name="site"/>: the place's ID), so two copies of one layout hold different loot.
+    /// </summary>
+    internal static Bill CacheBill(WorldKey world, ulong site, PoiInstance inst, LootCache c, ItemCatalogue items, GalHack.Arms.Armoury arms)
     {
-        int roll = (int)(hash % 1000);
+        var bill = new Bill();
+        var rng = new Rng(Seeds.Seed(world, site, Roll.Loot, c.Cell.X, c.Cell.Y, c.Cell.Z));
+        foreach (LootItem li in c.Items)
+            if (items.TryGet(li.Id, out ItemDef def)) bill.Add(def.Id, CountOf(def, c.Tier, rng));
+        Slice.Arms.ArmsLoot.Add(bill, inst.Family.Tags, c.Tier, c.InVault || c.Secret, (int)inst.Tech, rng, arms, items);
+        return bill;
+    }
+
+    /// <summary>How many of an item one roll gives: a handful of materials, a few parts, one tool or weapon.</summary>
+    static int CountOf(ItemDef def, int tier, Rng rng)
+    {
+        int roll = rng.Below(1000);
         return def.Category switch
         {
             ItemCategory.Raw or ItemCategory.Refined => Math.Min(def.StackSize, 4 + roll % 9 + tier * 2),

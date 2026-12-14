@@ -130,7 +130,7 @@ public sealed partial class Town
     {
         PersonMood m = who.Feel.Mood;
         bool child = who.Figure.Stage == LifeStage.Child;
-        double roll = _rng.NextDouble();
+        double roll = _rng.Float();
         VocalKind? kind = m switch
         {
             PersonMood.Scared => roll < 0.4 ? VocalKind.Call : roll < 0.7 ? VocalKind.Breath : child || roll < 0.85 ? VocalKind.Cry : VocalKind.Pain,

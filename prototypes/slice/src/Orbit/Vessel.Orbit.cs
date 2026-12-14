@@ -24,7 +24,7 @@ public sealed partial class Vessel
     /// its floor), its hull and cabin world like any structure's, so it is boarded, walked or floated
     /// through, looted and taken apart the same way.
     /// </summary>
-    public static Vessel SpawnDerelict(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, System.Collections.Generic.List<GalHack.Physics.ChunkColliders> colliders = null, bool drawLater = false)
+    public static Vessel SpawnDerelict(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, System.Collections.Generic.List<GalHack.Physics.ChunkColliders> colliders = null, bool drawLater = false, ulong id = 0)
     {
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -39,7 +39,7 @@ public sealed partial class Vessel
             Position = at,
             Rotation = rotation,
         });
-        var vessel = new Vessel(zone, s, body);
+        var vessel = new Vessel(zone, s, body, id);
         var hull = new CharacterBody3D { Name = s.Name.Replace(" ", "").Replace("(", "").Replace(")", "").Replace(":", "") };
         zone.AddChild(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull));
@@ -52,15 +52,15 @@ public sealed partial class Vessel
 
     /// <summary>
     /// A core placed in a wreck claims it (design: any wreck with no core can be claimed): it is
-    /// yours, and its core's gravity holds whoever is aboard to its floor once it has power. A wreck claimed in orbit
-    /// is a craft in Flight Mode, ready to fly; a grounded one a base where it lies.
+    /// yours, and its core's gravity holds whoever is aboard to its floor once it has power. A hulk adrift is a craft in Flight
+    /// Mode, ready to fly; one lying where it fell (on a world's ground, or pinned in space as a base is) a base where it lies.
     /// </summary>
-    public void Claimed(bool inOrbit)
+    void Claimed()
     {
         Structure.GravityOn = true;
         Body.Core = new CoreGravity { On = GravityHolds }; // its core's 1 g, whatever the world pulls, with power (a dark wreck gives none)
         Cabin.SetGravity(Body.Core);
-        if (inOrbit)
+        if (!GroundWreck)
         {
             Structure.Mode = CoreMode.Flight;
             TakeFlight();
