@@ -262,13 +262,15 @@ public partial class VesselToolsTest : Node
         foreach (int x in Painted(cat)) yield return x;
         foreach (int x in BankFlight(cat, g)) yield return x;
 
-        // A tree, for the harvester to shred where it stands and the mining laser to be compared with it: on a world with none near its
-        // start, more of its kind are rolled (WorldChoice.Rerolls), each played fresh till one has a tree; none in TreeTries, it fails.
+        // A tree, for the harvester to shred where it stands and the mining laser to be compared with it: on a world with nothing growing
+        // near its start (an airless one), a fresh world of another kind (WorldChoice.EveryKind, each kind once, never the run's own again),
+        // played till one has a plant.
+        string[] others = WorldChoice.Kinds.Where(k => k != WorldChoice.Search && k != WorldChoice.Tested.Kind).ToArray();
         int rolled = 0;
-        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Skip(1).Take(float.IsNaN(beam) ? TreeTries : 0))
+        foreach (WorldChoice world in WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Where(w => others.Contains(w.Kind)).Take(float.IsNaN(beam) ? others.Length : 0))
         {
             rolled++;
-            GD.Print($"  (set-up: no tree harvested on {_game.World}; another of its kind, {world})");
+            GD.Print($"  (set-up: nothing harvested on {_game.World}; a world of another kind, {world})");
             _game.QueueFree();
             foreach (int x in _drive.Wait(5)) yield return x;
             _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
@@ -283,12 +285,9 @@ public partial class VesselToolsTest : Node
             if (!float.IsNaN(blades)) foreach (int x in Harvest(_game.Zone.Data.Catalogue, _game.Zone.Physics.Zone.Strength, "mining-laser-t2", "lasers", y => beam = y)) yield return x;
             if (!float.IsNaN(beam)) break;
         }
-        if (float.IsNaN(beam)) Fail($"SET-UP MISS: no tree near the start of the run's world or of {rolled} more of its kind, so no tree was shredded where it stands and the mining laser was never compared with a harvester");
-        else Check(beam > 0f && beam < blades, $"a mining laser takes some of a tree, less than a harvester ({beam:P0} of what it is worth, against {blades:P0}{(rolled > 0 ? $"; on another world of its kind, {rolled} rolled" : "")})");
+        if (float.IsNaN(beam)) Fail($"SET-UP MISS: nothing grows near the start of the run's world or of a world of any of the {rolled} other kinds, so no tree was shredded where it stands and the mining laser was never compared with a harvester");
+        else Check(beam > 0f && beam < blades, $"a mining laser takes some of a tree, less than a harvester ({beam:P0} of what it is worth, against {blades:P0}{(rolled > 0 ? $"; on a world of another kind, {_game.World.Kind}" : "")})");
     }
-
-    /// <summary>How many more worlds of the run's kind are played for a tree to harvest, when the run's own has none near its start.</summary>
-    const int TreeTries = 3;
 
     // ---- Painted devices -------------------------------------------------------------------------------------------
 
