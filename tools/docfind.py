@@ -116,7 +116,8 @@ def prompt_mode():
     except Exception:
         text = raw
     if len(text.split()) < 5:
-        return  # "Yes, push", "Exempt": answers, not topics
+        return
+    asked = text  # "Yes, push", "Exempt": answers, not topics
     words = re.findall(r"[A-Za-z][A-Za-z_\-]{2,}", text)
     seen, terms = set(), []
     for w in words:
@@ -143,6 +144,7 @@ def prompt_mode():
             scored.append((3 * h + r, t))
     keep = [t for _, t in sorted(scored, reverse=True)[:6]]
     if not keep:
+        print_resources(asked)
         return
     # score each section by how many different topic words meet in it: that is where the topic lives
     secs = OrderedDict()
@@ -165,6 +167,18 @@ def prompt_mode():
     if named:
         print("  Headings and rulings naming it: " + " | ".join(named[:12]) + (f" | ... {len(named) - 12} more" if len(named) > 12 else ""))
     print(f"  Full list: python G:/GalHack-wt/docs-staging/tools/docfind.py {' '.join(k[2:] for k in keep)}")
+    print_resources(asked)
+
+
+def print_resources(text):
+    """The resource-directory.md entries this message names: rules, lessons, references and tools."""
+    try:
+        import maker
+        tops = maker.topics(text)
+    except Exception:
+        return
+    if tops:
+        print("[resources] resource-directory.md lists the rules, lessons (Empyrion, 7 Days to Die, Zomboid, KCD, DF, Underrail, SpaceEngine, real plans), references and our signs for: " + " | ".join(tops))
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
