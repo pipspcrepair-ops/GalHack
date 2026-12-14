@@ -858,7 +858,7 @@ public sealed class Playthrough
             // The deck round the column's top, from its sides.
             ("generator", deck, Dir.PosX, null), ("steel", deck, Dir.NegX, null), ("steel", deck, Dir.NegZ, null),
             ("steel", at(0, -1), Dir.NegZ, null), ("gyro", deck, Dir.PosZ, null), ("thruster", at(0, 1), Dir.PosZ, Dir.NegZ),
-            ("steel", at(0, 1), Dir.PosX, null), ("steel", at(0, 1), Dir.NegX, null),
+            ("steel", at(0, 1), Dir.NegX, null), // (at(1, 1) is the generator's other cell)
             // A retro at the nose, to brake.
             ("thruster", at(0, -2), Dir.NegZ, Dir.PosZ),
             // On top, from hops: the seat, a container (its core storage, for its fuel), and a jet pushing down, to come down under control.
