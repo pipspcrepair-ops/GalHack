@@ -172,7 +172,7 @@ public partial class CapitalTest : Node
         _w.SetAutoTransmit(Prospector, true);
         for (int i = 0; i < 3; i++) yield return 0;
         Check(Outpost.State == CraftState.Anchored && Bastion.State == CraftState.Flying && Prospector.State == CraftState.Docked,
-            $"Outpost 2 set into the ground as a base ({Outpost.Structure.Count} blocks), Bastion 7 flying ({Bastion.Structure.Count} blocks, {Bastion.Tonnes:F0} t), Prospector 3 parked on its pad");
+            $"Outpost 2 set into the ground as a base ({Outpost.Structure.BlockCount} blocks), Bastion 7 flying ({Bastion.Structure.BlockCount} blocks, {Bastion.Tonnes:F0} t), Prospector 3 parked on its pad");
         Conserved("spawned");
         foreach (int x in Reload("the start")) yield return x;
 
