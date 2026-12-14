@@ -371,7 +371,7 @@ infra deep_tunnels | name tunnels with few ways up | net tunnel | weight 3 | sty
 
 The setting is fixed: the collapse was fast, galaxy-wide and a century or two ago, and each fall is how it played out here. None is ever explained as the one true cause.
 
-**Phase.** How far along the fall is. There is no mid-collapse phase (owner, 1 Dec); a world that fell lately is `fallen` with `age fresh`. `state` is the planner's table (active, abandoned, infested, ruined). `spared` is the frontier world that barely noticed: Horse and Diesel's "did not need a collapse", which the old stack had no way to say.
+**Phase.** How far along the fall is. There is no mid-collapse phase (owner, 1 Dec; `phase falling` is kept `off` until F46 removes the code that forces it); a world that fell lately is `fallen` with `age fresh`. `state` is the planner's table (active, abandoned, infested, ruined). `spared` is the frontier world that barely noticed: Horse and Diesel's "did not need a collapse", which the old stack had no way to say.
 
 ```layers
 phase fallen | name still in ruins | weight 62 | blank yes | state active 1 abandoned 6 infested 1 ruined 3 | break 0.1 | occ EMP 26 SCV 8 NST 8 | bias severity 0.6 desolate 0.3 ferals 0.3
@@ -379,15 +379,17 @@ phase mending | name mending, slowly | weight 14 | req people=survivors,outposts
 phase recovered | name recovered, the fall showing only in spots | weight 60 | is mended | req post=M,H people=settled drop=0,1,up | state active 7 abandoned 2 infested 0 ruined 1 | break 0.15 | occ EMP 12 SQT 20 FAC 8 MCH 8 | tags memorials | bias severity 0.15 living 0.6
 phase spared | name barely touched | weight 20 | is spared | req pre=L,M post=L,M people=survivors,settled,outposts drop=0,1,up | only fall.mild | state active 5 abandoned 3 infested 0 ruined 1 | break 0.1 | occ SQT 24 EMP 22 SCV 8 | bias severity 0.1 living 0.5
 phase untouched | name never settled | weight 0 | req settled=no | occ EMP 70 NST 30
+phase falling | name falling right now | weight 12 | is falling rough | req drop=0,1,up people=settled | only fall.now | state active 6 abandoned 3 infested 1 ruined 1 | break 0.08 | occ SQT 14 GNG 12 FAC 8 EMP 8 | tags front_barricades | bias severity 0.9 strife 0.7 | off no world is mid-collapse (owner, 1 Dec); F46 removes it with the code that forces it
 ```
 
 **Time since the fall.** Wear, overgrowth, power and lights, who holds places and the dressing all come from this (owner, 1 Dec). Today POIs have four fixed ages (`RuinAge.Of`), so `wear` is what replaces them. `fresh` is the rare world that fell only lately: about 4 in every hundred settled worlds (weight 1.3 against the others' 12, on fallen worlds only), the aftermath, never the fall in progress; it takes only falls tagged `now` (falls that can come late), and its places are mostly held by survivors and gangs, some still lit, dressed with barricades.
 
 ```layers
+age now | name in the last few months | wear 0 | req phase=falling | weight 1 | bias age 0
 age fresh | name weeks to a few years ago | wear 0 | req phase=fallen people=settled | only fall.now | weight 1.3 | state active 4 abandoned 4 infested 1 ruined 1 | occ SQT 14 GNG 12 FAC 8 EMP 8 | tags front_barricades | bias age 0 severity 0.8 | off not built yet (F46): the wear, state and dressing of a world that fell lately
-age recent | name within a generation, after holding on | wear 1 | weight 2 | bias age 0.3
-age century | name about 110 years ago | wear 2 | weight 5 | bias age 0.65 overgrown 0.25
-age long | name about 170 years ago | wear 3 | weight 5 | bias age 1 overgrown 0.45
+age recent | name within a generation, after holding on | wear 1 | req phase!=falling | weight 2 | bias age 0.3
+age century | name about 110 years ago | wear 2 | req phase!=falling | weight 5 | bias age 0.65 overgrown 0.25
+age long | name about 170 years ago | wear 3 | req phase!=falling | weight 5 | bias age 1 overgrown 0.45
 ```
 
 **The fall.** The apocalypse layer: all 70 keep their ids and their entries in `docs/world-themes.md`, which stay the reference for what each leaves behind. Three groups of changes were needed. Requirements moved from `needs pre` to the general tags. `poi`, `occ`, `like` and `tags` hold the data form of each entry. `now` marks falls that can come late (a freshly fallen world takes only these), `mild` marks those a spared world can have, and `stamp` says what it writes into the terrain. Z71 to Z85 at the end are new, from the gaps in section 10.
@@ -499,6 +501,7 @@ moment signing_day | name on the day a treaty was signed | weight 2 | is struck 
 moment launch_day | name on launch day | weight 2 | is struck port | tags luggage
 moment drill | name in the middle of a drill nobody knew was real | weight 2 | is struck mid | like marks.warning_stripes*2 | later tags:alarm_rooms
 moment over_decades | name over months and decades | weight 6 | is gradual | blank yes | later tags:one_open_street
+moment still_going | name and it's still going | weight 1 | req phase=falling
 ```
 
 ### 4.4 The present: who and what is here now
@@ -1068,11 +1071,11 @@ dress sealed_houses | shows sealed houses, stuffed door gaps, painted marks
 dress field_hospitals | shows field hospitals, shattered bridges, boots in rows
 dress mess_halls | shows mess halls set for hundreds, weapon racks locked, a roll board with every peg moved
 dress cells | shows cells, chains, a warden's desk, tiers of gantries
-dress tip_heaps | shows slopes of dumped goods sorted by pickers, burrows in the heaps, a weighing shed, nests of wire | off not built yet (F10)
-dress caste_quarters | shows tall clean towers and low rows beneath them, a gate between with one guard chair, different shoes on each side | off not built yet (F10)
-dress public_toilets | shows rows of stalls, tiled floors, a cistern pipe, mirrors gone dark, an attendant's chair, a coin tray | off not built yet (F10)
-dress grave_rows | shows rows of markers worn to plain shapes, a keeper's hut, dried flowers gone to wire, tools propped on a wall | off not built yet (F10)
-dress mass_graves | shows long filled trenches with stakes at both ends, lime-streaked earth, a row of tally stones, a gate kept shut | off not built yet (F10)
+dress tip_heaps | shows slopes of dumped goods sorted by pickers, burrows in the heaps, a weighing shed, nests of wire
+dress caste_quarters | shows tall clean towers and low rows beneath them, a gate between with one guard chair, different shoes on each side
+dress public_toilets | shows rows of stalls, tiled floors, a cistern pipe, mirrors gone dark, an attendant's chair, a coin tray
+dress grave_rows | shows rows of markers worn to plain shapes, a keeper's hut, dried flowers gone to wire, tools propped on a wall
+dress mass_graves | shows long filled trenches with stakes at both ends, lime-streaked earth, a row of tally stones, a gate kept shut
 dress dugouts | shows dugouts, boots in rows, a gas shelter
 dress cockpits | shows stalled walkers with cracked cockpits, ammo dumps, a tent with a map and two flags
 dress last_gun | shows gutted tanks in rows, tool lockers, the last gun in a display case
@@ -1458,8 +1461,8 @@ rule hollow | soft yes | req zone=inner,core | why Hollow growth is rare near th
 rule deep | soft yes | req zone=inner,core | why the greatest old works lie deep in the galaxy
 rule nearcore | soft yes | req zone=core | why the incomprehensible is seen near the core
 rule mended | req phase=mending,recovered | why reclaimers need something to reclaim from
-rule struck | req speed=instant,quick | why a moment needs a fall fast enough to have one
-rule gradual | req speed=season,slow | why slow falls have no moment
+rule struck | req speed=instant,quick phase!=falling | why a moment needs a fall fast enough to have one
+rule gradual | req speed=season,slow phase!=falling | why slow falls have no moment
 clash sealed outdoors | why a world of domes doesn't have open pilgrim roads
 clash sealed open | why one world doesn't mix open streets and sealed tubes as its main network
 clash spared rough | why a barely touched world isn't a hostile one
@@ -1574,7 +1577,7 @@ Orbit reads, it never rolls. An orbit takes the finished roll of its parent as r
 | `type` | `world_type` | 39 values here. Ten old ones are now `mod`, `feature`, `land` or `fall` values, so read those too |
 | `theme`, and `echo` below | `world_theme` | See below |
 | `fall`, `scar` | `apocalypse` | Same ids, plus Z71 to Z82 |
-| `phase` | `world_phase` | `fallen`, `mending` (its recovering), `recovered`, plus `spared` and `untouched` (no mid-collapse phase since 1 Dec; a lately fallen world is `age fresh`) |
+| `phase` | `world_phase` | `fallen`, `mending` (its recovering), `recovered`, plus `spared` and `untouched` (no mid-collapse phase since 1 Dec, `falling` kept off until F46; a lately fallen world is `age fresh`) |
 | `pre`, `post` | `pre_tech`, `post_tech` | `drop` is the difference. Rises are allowed, and its L > M and M > H rows need them |
 | `port` | `port_class` | A to E, 0 |
 | `people` | `people_below` | `none`, `survivors`, `outposts`, `settled` for its empty, scattered, towns and cities |
