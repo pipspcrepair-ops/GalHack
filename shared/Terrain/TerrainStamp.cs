@@ -106,7 +106,7 @@ public sealed class TerrainStamp
     public float Weight(double x, double z)
     {
         if (Shape == StampShape.Road) return RoadWeight(x, z);
-        if (Shape == StampShape.Buried) return OverCarve(x, z) ? 0.01f : 0f;
+        if (Shape == StampShape.Buried) return OverCarve(x, z) || Raises(x, z) ? 0.01f : 0f;
         Offset(x, z, out double dx, out double dz);
         double ox = Math.Max(0, Math.Abs(dx) - _halfX), oz = Math.Max(0, Math.Abs(dz) - _halfZ);
         if (ox > Apron + Blend || oz > Apron + Blend) return 0f;
@@ -249,7 +249,7 @@ public sealed class TerrainStamp
         StampShape.Furrow => Math.Max(_halfX, _halfZ) + Length + Width + StripBlend,
         StampShape.Pit => Radius + Length + Width + Depth * 2,
         StampShape.Road => Math.Max(_halfX, _halfZ) + HalfWidth + BankMax + StripBlend,
-        _ => Clear > 0f ? Clear + ClearReach : 0,
+        _ => Math.Max(Clear > 0f ? Clear + ClearReach : 0, RisesReach()),
     };
 
     /// <summary>
@@ -284,7 +284,7 @@ public sealed class TerrainStamp
     /// <summary>The height this stamp wants at a point and how much it applies there, given the height so far.</summary>
     float Shaped(float height, double x, double z, float padWeight = 0f)
     {
-        if (Shape == StampShape.Buried) return height;
+        if (Shape == StampShape.Buried) return Raised(height, x, z);
         if (Shape != StampShape.Pad && Kept(x, z)) return height;
         switch (Shape)
         {
@@ -449,19 +449,87 @@ public sealed class TerrainStamp
         return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
     }
 
-    // ---- buried: cells taken out of the ground, nothing changed on its surface -------------------
+    // ---- buried: cells taken out of the ground, and the ground it brings with it -----------------
 
     bool[] _columns;
+    Rise[] _rises;
 
     /// <summary>
-    /// Cells opened underground with the surface left as it is: a stretch of sewer, a station. carve
-    /// holds height layers of sizeZ rows of sizeX cells. Its weight is the merest trace over a column
-    /// it opens, and nothing elsewhere, so chunks look for its cells and the ground, flora and made
-    /// surfaces above go on as they were. <paramref name="clear"/> (m, 0 none) keeps that far round its cells clear: its
+    /// A box of ground a buried stamp brings with it, turned to any heading: raised to its height wherever the land is lower (the
+    /// mound over rooms dug below), or, <see cref="Level"/>, cut and filled to it (the ground at a way out). Round the box it eases
+    /// back to the land, <see cref="Run"/> metres out for each metre it stands off the land there, and never further than
+    /// <see cref="Most"/>. Its middle (<see cref="X"/>, <see cref="Z"/>) is in world metres; its own x runs along
+    /// (<see cref="AlongX"/>, <see cref="AlongZ"/>), a unit vector, and its own z a quarter turn on from that, as a yaw turns them.
+    /// </summary>
+    public readonly record struct Rise(double X, double Z, float AlongX, float AlongZ, float HalfX, float HalfZ, float Y, bool Level, float Most)
+    {
+        /// <summary>Metres out per metre up or down where it eases back to the land (21 degrees at its steepest, <see cref="Ease"/>).</summary>
+        public const float Run = 5.2f;
+
+        /// <summary>How far past its box's edge a point is, given its offset from the middle.</summary>
+        float Out(double dx, double dz)
+        {
+            float lx = (float)(dx * AlongX + dz * AlongZ), lz = (float)(dz * AlongX - dx * AlongZ);
+            float ox = MathF.Max(0f, MathF.Abs(lx) - HalfX), oz = MathF.Max(0f, MathF.Abs(lz) - HalfZ);
+            return MathF.Sqrt(ox * ox + oz * oz);
+        }
+
+        /// <summary>The ground at an offset from its middle, given the height so far.</summary>
+        public float Apply(float height, double dx, double dz)
+        {
+            float off = Y - height;
+            if (!Level && off <= 0f) return height;
+            float run = Math.Clamp(Run * MathF.Abs(off), 1f, Most), d = Out(dx, dz);
+            return d >= run ? height : height + off * (1f - Ease(d / run));
+        }
+
+        /// <summary>
+        /// Its ease back to the land, 0 to 1 over its run: two parabolas, the least bend a rise over its run can have (a third
+        /// less than a smoothstep's), so ground read off a 2 m grid between its points (the creatures' own) sags under it the least.
+        /// </summary>
+        static float Ease(float t) => t < 0.5f ? 2f * t * t : 1f - 2f * (1f - t) * (1f - t);
+
+        /// <summary>Whether it can change the ground at an offset from its middle, or comes within a margin of it.</summary>
+        public bool Reaches(double dx, double dz, float margin = 0f) => Out(dx, dz) < Most + margin;
+    }
+
+    /// <summary>The ground with its rises laid over it in order (a site's plan reads it so, before its stamp is made).</summary>
+    public static float Raised(System.Collections.Generic.IReadOnlyList<Rise> rises, float height, double x, double z, double planetWidth, double planetHeight)
+    {
+        foreach (Rise r in rises) height = r.Apply(height, Wrap(x - r.X, planetWidth), Wrap(z - r.Z, planetHeight));
+        return height;
+    }
+
+    float Raised(float height, double x, double z) => _rises == null ? height : Raised(_rises, height, x, z, _width, _height);
+
+    bool Raises(double x, double z)
+    {
+        if (_rises == null) return false;
+        foreach (Rise r in _rises)
+            if (r.Reaches(Wrap(x - r.X, _width), Wrap(z - r.Z, _height))) return true;
+        return false;
+    }
+
+    /// <summary>How far from its middle its rises reach.</summary>
+    double RisesReach()
+    {
+        double most = 0;
+        if (_rises != null)
+            foreach (Rise r in _rises)
+                most = Math.Max(most, Math.Sqrt(Math.Pow(Wrap(r.X - _cx, _width), 2) + Math.Pow(Wrap(r.Z - _cz, _height), 2)) + Math.Sqrt(r.HalfX * r.HalfX + r.HalfZ * r.HalfZ) + r.Most);
+        return most;
+    }
+
+    /// <summary>
+    /// Cells opened underground: a stretch of sewer, a station, the sleepers' bunker. carve holds height layers of sizeZ rows of
+    /// sizeX cells. With no <paramref name="rises"/> the surface is left as it is: its weight is the merest trace over a column it
+    /// opens, and nothing elsewhere, so chunks look for its cells and the ground, flora and made surfaces above go on as they were.
+    /// Its <paramref name="rises"/> are the ground it brings with it (<see cref="Rise"/>), the same trace of weight wherever they
+    /// reach, so no cave undercuts them. <paramref name="clear"/> (m, 0 none) keeps that far round its cells clear: its
     /// <see cref="Clear"/> circle round them, and its footprint the square round that circle, so what is planned round places
     /// (which keeps off their footprints) keeps off it.
     /// </summary>
-    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight, int clear = 0)
+    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight, int clear = 0, Rise[] rises = null)
     {
         // (The circle's square: about the cells' middle, a whole number of metres each way.)
         int reach = clear > 0 ? (int)Math.Ceiling(Math.Sqrt((double)sizeX * sizeX + (double)sizeZ * sizeZ) * 0.5 + clear) : 0;
@@ -472,6 +540,7 @@ public sealed class TerrainStamp
             Shape = StampShape.Buried,
             Clear = reach,
         };
+        t._rises = rises;
         var columns = new bool[sizeX * sizeZ];
         for (int y = 0; y < height; y++)
             for (int z = 0; z < sizeZ; z++)

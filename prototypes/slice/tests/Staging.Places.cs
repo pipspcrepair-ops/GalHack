@@ -34,7 +34,8 @@ public sealed partial class Staging
         Vector3 from = _game.Survivor.WorldFeet;
         if (_args.TryGetValue("family", out string family))
             return _game.Zone.Planet.Pois.Where(s => s.Family.Id == family).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First();
-        return _game.Bunker.Poi;
+        // The start's place: the nearest standing place to the bunker's way out (its stairs face one only where one is in view); null on a world with none.
+        return _game.Zone.Planet.Pois.Where(s => s.Instance != null && s != _game.Zone.StartSite).OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Bunker.Outside)).FirstOrDefault();
     }
 
     Vector3 Gate(PoiSite site) => _game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), _game.Survivor.WorldFeet);
@@ -270,6 +271,25 @@ public sealed partial class Staging
         };
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>
+    /// T1.13: the bunker from outside, in daylight and its world's own weather: the ground round its chamber and its way out, from off
+    /// the front quarter of its way out (--side, --back, --up: metres across, out, and up from the higher of the ground there and the way out; 16, 28 and 6).
+    /// </summary>
+    IEnumerable<int> BunkerGround()
+    {
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
+        _game.Visor.Visible = false;
+        Slice.Start.Bunker b = _game.Bunker;
+        Vector3 look = b.At(new Vector3(0f, b.Steps * 1f + 0.5f, -5f));
+        Vector3 stand = b.At(new Vector3((float)Num("side", 16), 0f, -(float)Num("back", 28)));
+        for (int i = 0; i < 1800 && !(_game.Zone.Streamer.ReadyAround(b.Outside, 1, true) && _game.Zone.Streamer.ReadyAround(stand, 1, true)); i++) yield return 0;
+        foreach (int x in _drive.Wait(240)) yield return x;
+        Vector3 eye = new Vector3(stand.X, MathF.Max(_game.Zone.Grounds.Natural(stand.X, stand.Z), b.Outside.Y) + (float)Num("up", 6), stand.Z);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
+        GD.Print($"bunkerground: {_game.World}; the way out at {b.Outside}, heading {b.Heading:F2}, {b.Steps} steps");
+        foreach (int x in _drive.Wait(90)) yield return x;
     }
 
     /// <summary>

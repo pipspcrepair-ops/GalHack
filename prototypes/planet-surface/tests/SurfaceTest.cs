@@ -220,35 +220,38 @@ public partial class SurfaceTest : Node
         double worstField = 0, sumField = 0, worstMesh = 0, sumMesh = 0;
         int meshCompared = 0;
         var space = _main.GetWorld3D().DirectSpaceState;
+        // Natural ground only: pads, cave mouths and river channels are meant to differ (a stamp changes the ground there: a pad, its
+        // blend, a road's bed and banks, the bunker's block).
+        bool Natural(int cx, int cz, out float natural)
+        {
+            double wx = Mathx.WrapX(cx + 0.5, w.Width), wz = Mathx.Wrap(cz + 0.5, w.Height);
+            natural = w.Source.NaturalHeight(wx, wz);
+            bool stamped = w.Source.StampWeight(wx, wz) > 0f || Math.Abs(w.Source.SurfaceHeight(wx, wz) - natural) > 0.001f;
+            return !stamped && !w.Source.Sampler.Sample(wx, wz, 1).InRiver && w.Source.CellDensity(cx, (int)MathF.Floor(natural - 0.5f), cz) > 0f;
+        }
         for (int k = 0; k < 300; k++)
         {
-            float x = p.X + (rng.Float() - 0.5f) * 140f, z = p.Z + (rng.Float() - 0.5f) * 140f;
-            int cx = (int)MathF.Floor(x), cz = (int)MathF.Floor(z);
-            double wx = Mathx.WrapX(cx + 0.5, w.Width), wz = Mathx.Wrap(cz + 0.5, w.Height);
-            // Compare natural ground only: pads, cave mouths and river channels are meant to differ.
-            float natural = w.Source.NaturalHeight(wx, wz);
-            GroundSample g = w.Source.Sampler.Sample(wx, wz, 1);
-            // (A stamp changes the ground there: a pad, its blend, a road's bed and banks.)
-            bool stamped = w.Source.StampWeight(wx, wz) > 0f || Math.Abs(w.Source.SurfaceHeight(wx, wz) - natural) > 0.001f;
-            if (stamped || g.InRiver || w.Source.CellDensity(cx, (int)MathF.Floor(natural - 0.5f), cz) <= 0f) { skipped++; continue; }
+            int cx = (int)MathF.Floor(p.X + (rng.Float() - 0.5f) * 140f), cz = (int)MathF.Floor(p.Z + (rng.Float() - 0.5f) * 140f);
+            if (!Natural(cx, cz, out float natural)) { skipped++; continue; }
             float field = FieldSurface(store, cx, cz, (int)MathF.Ceiling(natural) + 6, (int)MathF.Floor(natural) - 6);
             if (float.IsNaN(field)) { skipped++; continue; }
             double d = Math.Abs(field - natural);
             worstField = Math.Max(worstField, d);
             sumField += d;
             compared++;
-            // The mesh players walk on: ray down onto the collision within reach of the player.
-            if (Math.Abs(x - p.X) < 28 && Math.Abs(z - p.Z) < 28)
-            {
-                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(cx + 0.5f, natural + 20f, cz + 0.5f), new Vector3(cx + 0.5f, natural - 20f, cz + 0.5f), Layers.World));
-                if (hit.Count > 0)
-                {
-                    double m = Math.Abs(((Vector3)hit["position"]).Y - natural);
-                    worstMesh = Math.Max(worstMesh, m);
-                    sumMesh += m;
-                    meshCompared++;
-                }
-            }
+        }
+        // The mesh players walk on: rays down onto the collision within reach of the player, drawn there on their own, so a pad or
+        // the bunker's block beside the landing leaves enough natural ground among them.
+        for (int k = 0; k < 300; k++)
+        {
+            int cx = (int)MathF.Floor(p.X + (rng.Float() - 0.5f) * 56f), cz = (int)MathF.Floor(p.Z + (rng.Float() - 0.5f) * 56f);
+            if (!Natural(cx, cz, out float natural)) { skipped++; continue; }
+            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(cx + 0.5f, natural + 20f, cz + 0.5f), new Vector3(cx + 0.5f, natural - 20f, cz + 0.5f), Layers.World));
+            if (hit.Count == 0) continue;
+            double m = Math.Abs(((Vector3)hit["position"]).Y - natural);
+            worstMesh = Math.Max(worstMesh, m);
+            sumMesh += m;
+            meshCompared++;
         }
         Check(compared > 150 && worstField < 0.05 && meshCompared > 20 && sumMesh / Math.Max(1, meshCompared) < 0.15 && worstMesh < 0.6,
             $"streamed heights match the planet generator: {compared} columns (density surface off by {sumField / Math.Max(1, compared):F4} m mean, " +

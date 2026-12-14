@@ -37,7 +37,7 @@ public partial class Game
         Bunker = Bunker.SetDown(Zone, site);
         PlanetSurface.Poi.BuriedPlan plan = site.Buried;
         Vector3 exit = Bunker.Outside;
-        GD.Print($"start site: {World}; {plan.FromLanding:F0} m from the landing site, {plan.Steps} steps up to {exit.Y:F0} m ({Zone.AirAt(exit + Vector3.Up * Survivor.EyeHeight).Oxygen:F1}% oxygen){(Bunker.Landmark is Vector3 l ? $", facing {Bunker.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}; {plan.Tried} of {PlanetSurface.Poi.PoiSiting.Budget} candidates tried");
+        GD.Print($"start site: {World}; {plan.FromLanding:F0} m from the landing site, {plan.Steps} steps up to {exit.Y:F0} m ({Zone.AirAt(exit + Vector3.Up * Survivor.EyeHeight).Oxygen:F1}% oxygen){(Bunker.Landmark is Vector3 l ? $", facing {Bunker.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}; sited in {plan.SitingMs:F0} ms");
     }
 
     /// <summary>Creative: every player weapon (guns and the rest) and the ammo each mode takes, in the locker.</summary>
