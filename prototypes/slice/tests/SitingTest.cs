@@ -104,7 +104,8 @@ public partial class SitingTest : Node
         {
             int km = Sizes[n];
             var (choice, type) = kinds[n % kinds.Count];
-            var inhabited = new Wanted($"{km} km world people lived on ({type.Archetype} {type.Variant})", tries: 6);
+            // (A world of two settlements or more: one their clumping, Clark-Evans' R, is measured on.)
+            var inhabited = new Wanted($"{km} km world of two settlements or more ({type.Archetype} {type.Variant})", tries: 10);
             foreach (WorldChoice c in choice.Rerolls())
             {
                 if (!inhabited.Again) break;
@@ -124,7 +125,7 @@ public partial class SitingTest : Node
                     Task dump = Task.Run(() => Dump(built, catalog.Library, Path.Combine(_out, $"world{lived.Count + never.Count - 1}")));
                     while (!dump.IsCompleted) yield return 0;
                 }
-                if (m.Inhabited) inhabited.Have();
+                if (m.Settlements >= 2) inhabited.Have();
                 else inhabited.Lacked(m.Tag);
             }
         }

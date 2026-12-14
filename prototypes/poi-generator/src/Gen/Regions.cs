@@ -546,7 +546,9 @@ public sealed class RegionPlan
             int rolled = Count("town"), all = rolled + Count("hamlet"), shanties = ShantiesWanted(_roll, _profile);
             if (all == 0) return;
             double town = GridReach(RegionKind.Town), hamlet = GridReach(RegionKind.Hamlet);
-            int settlements = all + shanties;
+            // (With the settlements among the theme's places, the rest Fill sets round the towns as villages: their share of its picks.)
+            double picks = _roll.Poi.Values.Sum(), gathered = picks > 0 ? Math.Max(2, all) * _roll.Poi.Where(kv => _lib.Family(kv.Key).Tags.Contains("settlement")).Sum(kv => kv.Value) / picks : 0;
+            double settlements = all + shanties + gathered;
             // Clark-Evans: a settlement's nearest at random is half the square root of the land each has; in a cluster a town's nearest
             // is the next town (Spacing), a village's its town's ring or the next village (L39: 0.4 to 1 km); a lone town's, the nearest
             // other zone as the zones would be seeded.
@@ -575,7 +577,7 @@ public sealed class RegionPlan
             {
                 int ct = Clustered(l), g = Groups(ct);
                 var at = Seed(g + l);
-                double sum = ct * inTown + (all - l - ct + shanties) * inVillage;
+                double sum = ct * inTown + (all - l - ct + shanties + gathered) * inVillage;
                 for (int k = g; k < at.Count; k++)
                     sum += at.Where((_, i) => i != k).Select(c => _p.Dist(c.X, c.Z, at[k].X, at[k].Z)).DefaultIfEmpty(random).Min();
                 double o = Math.Abs(sum / (settlements * random) - Clump);
