@@ -684,16 +684,17 @@ public static partial class PoiSiting
             foreach (TerrainStamp o in close)
                 crowded |= Dist(cx, cz, (o.MinX + o.MaxX) * 0.5, (o.MinZ + o.MaxZ) * 0.5, width, height) < Gap(o, Math.Max(halfX, halfZ));
             if (crowded) return;
-            // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
-            bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;
-
             // Ground across the footprint and apron.
+            // (Its cut is at least half the ground's rise across it, whatever the pad: past twice the most, no seat.)
             var samples = new List<float>(16);
+            float low = float.MaxValue, high = float.MinValue;
             for (double sz = -halfZ - Apron; sz <= halfZ + Apron + 0.01; sz += (halfZ + Apron) / 3)
             for (double sx = -halfX - Apron; sx <= halfX + Apron + 0.01; sx += (halfX + Apron) / 3)
             {
                 GroundSample g = bare.Sampler.Sample(cx + sx, cz + sz, 2);
                 if (bare.Wet(g, 2.5f)) return; // no seat where water stands
+                (low, high) = (MathF.Min(low, g.Height), MathF.Max(high, g.Height));
+                if (high - low > 2 * MaxCutFill) return;
                 samples.Add(g.Height);
             }
             samples.Sort();
@@ -701,6 +702,8 @@ public static partial class PoiSiting
             int pad = (int)MathF.Round(median);
             float cut = MathF.Max(samples[^1] - pad, pad - samples[0]);
             if (cut > MaxCutFill) return;
+            // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
+            bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;
 
             // Prominence: higher than the ground 80 m around (a ridge) or lower (a valley).
             float ring = 0f;

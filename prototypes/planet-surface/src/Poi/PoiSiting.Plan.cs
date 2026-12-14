@@ -100,7 +100,10 @@ public static partial class PoiSiting
         var made = new Layout[jobs.Count];
         var carvings = new Carving[jobs.Count];
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        Parallel.For(0, jobs.Count, i =>
+        // The biggest begun first (whole sites, then by tier), each taken as a thread comes free, so a long works doesn't finish alone at
+        // the end; each layout is its own job's, whatever the order.
+        var biggestFirst = Enumerable.Range(0, jobs.Count).OrderByDescending(i => jobs[i].Family.Site != null).ThenByDescending(i => jobs[i].Family.Tier).ToArray();
+        Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(biggestFirst, System.Collections.Concurrent.EnumerablePartitionerOptions.NoBuffering), i =>
         {
             var j = jobs[i];
             // A place type is sited from its sketch alone: no layout at load.

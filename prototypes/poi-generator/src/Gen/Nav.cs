@@ -21,6 +21,9 @@ public sealed class NavGrid
     readonly HashSet<Int3>? _liftNodes;
     readonly Dictionary<Int3, List<Int3>>? _liftLinks;
     readonly bool _space;
+    readonly IReadOnlySet<Int3>? _opened;
+
+    Block At(Int3 p) => _opened != null && _opened.Contains(p) ? Block.Air : _grid.Get(p);
 
     /// <summary>
     /// Where some of a cell is taken by things that fill only part of it (furniture, clutter): whether a
@@ -31,9 +34,11 @@ public sealed class NavGrid
     /// <summary>And whether it gets from one cell to the next, its body clear all the way (null: always).</summary>
     public Func<Int3, Int3, bool>? Passes;
 
-    public NavGrid(IBlockStructure grid, CellMask occupied, IReadOnlyList<LiftShaft>? lifts = null, bool space = false)
+    /// <param name="opened">cells read as air whatever stands in them: walls broken through, the grid left as it is</param>
+    public NavGrid(IBlockStructure grid, CellMask occupied, IReadOnlyList<LiftShaft>? lifts = null, bool space = false, IReadOnlySet<Int3>? opened = null)
     {
         _grid = grid;
+        _opened = opened;
         _occupied = occupied;
         _space = space;
         if (lifts == null || lifts.Count == 0) return;
@@ -59,7 +64,7 @@ public sealed class NavGrid
 
     public bool Solid(Int3 p)
     {
-        var b = _grid.Get(p);
+        var b = At(p);
         return b.IsAir ? IsRock(p) : BlockInfo.Collides(b.Type);
     }
 
@@ -67,18 +72,18 @@ public sealed class NavGrid
 
     bool SupportsStanding(Int3 p)
     {
-        var b = _grid.Get(p);
+        var b = At(p);
         return b.IsAir ? IsRock(p) : BlockInfo.Supports(b.Type);
     }
 
     public bool RampAt(Int3 p, out Dir rises)
     {
-        var b = _grid.Get(p);
+        var b = At(p);
         rises = b.Facing;
         return BlockInfo.IsSlope(b.Type);
     }
 
-    public bool LadderAt(Int3 p) => _grid.Get(p).Type == BlockType.Ladder;
+    public bool LadderAt(Int3 p) => At(p).Type == BlockType.Ladder;
     public bool LiftAt(Int3 p) => _liftNodes != null && _liftNodes.Contains(p);
 
     public bool Standable(Int3 f) => StandsOn(f) && (Fits == null || RampAt(f, out _) || LadderAt(f) || LiftAt(f) || Fits(f));
