@@ -25,13 +25,13 @@ namespace Slice.Tests;
 /// and 64 km, built as the game builds them (<see cref="PlanetWorld.Build"/>, no wanted places), each slot rolled again (up to 6
 /// times) until people lived on it. The worlds nobody ever lived on are measured apart, and only for what any world keeps: nothing
 /// civil outside a zone (they have none). On the worlds people lived on (place-patterns 8.7):
-/// - L38: settlements clump (Clark-Evans R 0.45 to 0.8 at the median world), their zones hold 25 to 30% of the dry land pooled and
-///   20 to 35% on each world with settlements, 75 to 85% of the minor places stand within 1.5 km of a settlement, and no civil place
-///   the plan sets down stands outside a zone;
+/// - L38: settlements clump (Clark-Evans R 0.45 to 0.8 pooled, and on each world with settlements enough for its R to mean something),
+///   their zones hold 25 to 30% of the dry land pooled and 20 to 35% on each world with settlements, 75 to 85% of the civil minor places
+///   stand within 1.5 km of a settlement, no civil place the plan sets down stands outside a zone and no wild one inside one;
 /// - L39: neighbouring settlements in a zone stand at least 0.75 footprints apart; towns in a zone 0.7 to 1.3 km from the nearest
 ///   (median), villages 0.4 to 1 km;
 /// - L40: every major place (a town, or a port on its own) has 2 to 10 satellites, each 100 to 500 m from its edge (further for a big seat:
-///   <see cref="RegionPlan.Ring"/>; seating may move it by its search), and every hamlet names its seat;
+///   <see cref="RegionPlan.Ring"/>, from the reaches the plan has for them), and every hamlet names its town;
 /// - L43: the roads still keep their rules: deck grade median at most 6%, loops between towns, and the places they serve reached.
 /// Each world's line and the pooled table are printed for the before-and-after table, with each world's build time. With
 /// <c>--out=DIR</c> each world is also dumped for tests/siting_maps.py, which draws its map.
@@ -75,11 +75,13 @@ public partial class SitingTest : Node
     {
         public string Tag;
         public bool Inhabited;
-        public double BuildMs, DryKm2, R = double.NaN;
+        public double BuildMs, DryKm2, ZoneKm2, R = double.NaN, NnSum, NnRandom;
         public int Places, Settlements, Towns, Hamlets, Minor, MinorNear, DryCells, ZoneCells, Civil, Wild, Unrouted, Served, Alone, Loops = -1;
-        public readonly List<string> TypedOut = new(), CivilOut = new(), Crowded = new(), Unnamed = new(), BadCount = new(), OutOfRing = new();
+        public readonly List<string> TypedOut = new(), CivilOut = new(), WildIn = new(), Crowded = new(), Unnamed = new(), BadCount = new(), OutOfRing = new();
         public readonly List<double> TownNn = new(), VillageNn = new(), Grades = new(), SatGaps = new();
         public int Km, Majors, Satellites;
+        /// <summary>The planned places that never stood, by role.</summary>
+        public string Unseated = "";
         public double ZoneShare => DryCells == 0 ? 0 : ZoneCells / (double)DryCells;
     }
 
@@ -132,39 +134,47 @@ public partial class SitingTest : Node
     static void Print(World m) =>
         GD.Print($"siting | {m.Tag} | {(m.Inhabited ? "inhabited" : "never inhabited")} | built {m.BuildMs / 1000:F1} s | {m.Places} places, {m.Settlements} settlements " +
                  $"({m.Towns} towns, {m.Hamlets} hamlets), {m.Wild} wild | R {m.R:F2} | zones {m.ZoneShare:P0} of {m.DryKm2:F0} km² dry | minor near " +
-                 $"{(m.Minor == 0 ? "n/a" : $"{m.MinorNear / (double)m.Minor:P0}")} of {m.Minor} | civil out of zones {m.CivilOut.Count}/{m.Civil} (typed {m.TypedOut.Count}) | town nn " +
+                 $"{(m.Minor == 0 ? "n/a" : $"{m.MinorNear / (double)m.Minor:P0}")} of {m.Minor} | civil out of zones {m.CivilOut.Count}/{m.Civil} (typed {m.TypedOut.Count}), wild in {m.WildIn.Count}/{m.Wild} | town nn " +
                  $"{Median(m.TownNn):F0} m, village nn {Median(m.VillageNn):F0} m, under 0.75 footprints {m.Crowded.Count} | majors {m.Majors}, satellites " +
                  $"{m.Satellites}, gap median {Median(m.SatGaps):F0} m, out of ring {m.OutOfRing.Count}, count out {m.BadCount.Count}, hamlets unnamed " +
-                 $"{m.Unnamed.Count} | roads: grade median {Median(m.Grades) * 100:F1}%, loops {m.Loops}, unrouted {m.Unrouted}, alone {m.Alone} of {m.Served}");
+                 $"{m.Unnamed.Count} | never stood: {m.Unseated} | roads: grade median {Median(m.Grades) * 100:F1}%, loops {m.Loops}, unrouted {m.Unrouted}, alone {m.Alone} of {m.Served}");
 
     void Judge(List<World> lived, List<World> never)
     {
         // Zones are measured on the worlds with settlements to hold them (a world people lived on may have rolled none).
         var settled = lived.Where(m => m.Settlements > 0).ToList();
-        double pooledDry = settled.Sum(m => (double)m.DryCells), pooledZone = settled.Sum(m => (double)m.ZoneCells);
+        // (By area: a big world's land counts for more than a small one's.)
+        double pooledDry = settled.Sum(m => m.DryKm2), pooledZone = settled.Sum(m => m.ZoneKm2);
         double zones = pooledDry == 0 ? 0 : pooledZone / pooledDry;
         var rs = lived.Where(m => !double.IsNaN(m.R)).Select(m => m.R).ToList();
+        // Clark-Evans pooled: every settlement's distance to its nearest over what it would be were they spread at random, summed.
+        double pooledR = lived.Sum(m => m.NnSum) / lived.Sum(m => m.NnRandom);
+        // A world's own R means something where its standard error (Clark-Evans: 0.5227 / sqrt n) puts 95% of its R within half the
+        // band's width (0.175) of where it lies.
+        int least = (int)Math.Ceiling(Math.Pow(1.96 * 0.5227 / 0.175, 2));
+        var counted = lived.Where(m => m.Settlements >= least).ToList();
         int minor = lived.Sum(m => m.Minor), near = lived.Sum(m => m.MinorNear);
         double nearShare = minor == 0 ? 0 : near / (double)minor;
         var towns = lived.SelectMany(m => m.TownNn).ToList();
         var villages = lived.SelectMany(m => m.VillageNn).ToList();
         var grades = lived.SelectMany(m => m.Grades).ToList();
         double buildMs = lived.Concat(never).Sum(m => m.BuildMs);
-        GD.Print($"siting | pooled over {lived.Count} inhabited worlds ({never.Count} never inhabited) | R median {Median(rs):F2} ({string.Join(", ", rs.Select(r => r.ToString("F2")))}) | " +
+        GD.Print($"siting | pooled over {lived.Count} inhabited worlds ({never.Count} never inhabited) | R pooled {pooledR:F2}, by world {string.Join(", ", rs.Select(r => r.ToString("F2")))} | " +
                  $"zones {zones:P1} | minor near {nearShare:P0} ({near}/{minor}) | town nn median {Median(towns):F0} m ({towns.Count}), village {Median(villages):F0} m ({villages.Count}) | " +
                  $"satellites {lived.Sum(m => m.Satellites)} to {lived.Sum(m => m.Majors)} majors, gap median {Median(lived.SelectMany(m => m.SatGaps).ToList()):F0} m | grade median " +
                  $"{Median(grades) * 100:F1}% | build {buildMs / 1000:F1} s");
         string Worst(Func<World, IEnumerable<string>> of) => string.Join("; ", lived.SelectMany(m => of(m).Select(s => $"{s} on {m.Tag}")).Take(4));
 
-        Check(lived.Count >= 4 && rs.Count >= 4 && Median(rs) is >= 0.45 and <= 0.8,
-            $"L38 settlements clump: Clark-Evans R at the median world 0.45 to 0.8 ({Median(rs):F2} over {rs.Count} worlds: {string.Join(", ", rs.Select(r => r.ToString("F2")))})");
+        Check(rs.Count >= 4 && pooledR is >= 0.45 and <= 0.8 && counted.All(m => m.R is >= 0.45 and <= 0.8),
+            $"L38 settlements clump: Clark-Evans R 0.45 to 0.8 pooled over the inhabited worlds ({pooledR:F2} over {lived.Sum(m => m.Settlements)} settlements on {rs.Count} worlds), " +
+            $"and on each of {least} settlements or more, where its standard error puts 95% of its R within 0.175 ({string.Join(", ", counted.Select(m => $"{m.R:F2} of {m.Settlements}"))})");
         // Each world's own share from 16 km up: on an 8 km world one town and its ring are a third of the land or more.
         var sized = settled.Where(m => m.Km >= 16).ToList();
         Check(settled.Count >= 4 && zones is >= 0.25 and <= 0.30 && sized.Count >= 3 && sized.All(m => m.ZoneShare is >= 0.20 and <= 0.35),
             $"L38 settlement zones hold 25 to 30% of the dry land pooled ({zones:P1}), 20 to 35% on each world of 16 km and up with settlements " +
             $"({string.Join(", ", sized.Select(m => m.ZoneShare.ToString("P1")))})");
         Check(minor > 0 && nearShare is >= 0.75 and <= 0.85,
-            $"L38 75 to 85% of the minor places stand within 1.5 km of a settlement ({nearShare:P0}, {near} of {minor} on {lived.Count} worlds)");
+            $"L38 75 to 85% of the civil minor places stand within 1.5 km of a settlement ({nearShare:P0}, {near} of {minor} on {lived.Count} worlds)");
         // On every world, lived on or not: a world nobody lived on has no zone, so nothing civil.
         var all = lived.Concat(never).ToList();
         int civil = all.Sum(m => m.Civil), civilOut = all.Sum(m => m.CivilOut.Count), typedOut = all.Sum(m => m.TypedOut.Count);
@@ -172,6 +182,10 @@ public partial class SitingTest : Node
             $"L38 no civil place the plan sets down stands outside a settlement zone, on any world lived on or not ({civilOut} of {civil}" +
             $"{(civilOut > 0 ? ": " + string.Join("; ", all.SelectMany(m => m.CivilOut.Select(s => $"{s} on {m.Tag}")).Take(4)) : "")}; typed places, sited by their own rule, " +
             $"{typedOut} out{(typedOut > 0 ? ": " + string.Join("; ", all.SelectMany(m => m.TypedOut.Select(s => $"{s} on {m.Tag}")).Take(4)) : "")})");
+        int wild = all.Sum(m => m.Wild), wildIn = all.Sum(m => m.WildIn.Count);
+        Check(wild > 0 && wildIn == 0,
+            $"L38 no wild place (a wreck, an alien or Precursor place, one that breaks from the theme) stands in a settlement zone ({wildIn} of {wild}" +
+            $"{(wildIn > 0 ? ": " + string.Join("; ", all.SelectMany(m => m.WildIn.Select(s => $"{s} on {m.Tag}")).Take(4)) : "")})");
         int crowded = lived.Sum(m => m.Crowded.Count);
         Check(towns.Count > 0 && villages.Count > 0 && crowded == 0 && Median(towns) is >= 700 and <= 1300 && Median(villages) is >= 400 and <= 1000,
             $"L39 neighbouring settlements in a zone stand at least 0.75 footprints apart ({crowded} nearer{(crowded > 0 ? ": " + Worst(m => m.Crowded) : "")}); the median town " +
@@ -181,9 +195,9 @@ public partial class SitingTest : Node
         Check(majors > 0 && badCount == 0,
             $"L40 every major place has 2 to 10 satellites ({badCount} of {majors} not{(badCount > 0 ? ": " + Worst(m => m.BadCount) : "")})");
         Check(satellites > 0 && outRing == 0,
-            $"L40 each satellite stands 100 to 500 m from its seat's edge, further for a big seat, give or take seating's search ({outRing} of {satellites} not" +
+            $"L40 each satellite stands 100 to 500 m from its seat's edge, further for a big seat, where its seat stood ({outRing} of {satellites} not" +
             $"{(outRing > 0 ? ": " + Worst(m => m.OutOfRing) : "")})");
-        Check(hamlets > 0 && unnamed == 0, $"L40 every hamlet names its seat ({unnamed} of {hamlets} not{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
+        Check(hamlets > 0 && unnamed == 0, $"L40 every hamlet names its seat, a town ({unnamed} of {hamlets} not{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
         // L43: a tree plus a few loops, grade median 6% (pooled); the loops are between towns, so on every world of two towns or more.
         int loopless = lived.Count(m => m.Loops == 0 && m.Towns >= 2), served = lived.Sum(m => m.Served), alone = lived.Sum(m => m.Alone);
         Check(grades.Count > 0 && Median(grades) <= 0.06 && loopless == 0 && alone * 20 <= served,
@@ -228,9 +242,11 @@ public partial class SitingTest : Node
         m.DryCells = dry.Count(d => d);
         m.ZoneCells = zoned.Count(d => d);
         m.DryKm2 = m.DryCells * cell * cell / 1e6;
+        m.ZoneKm2 = m.ZoneCells * cell * cell / 1e6;
 
         var one = w.Pois.Where(One).ToList();
         m.Places = one.Count;
+        m.Unseated = plan == null ? "" : string.Join(", ", plan.Places.Where(p => p.Seated == null).GroupBy(p => p.Role).Select(g => $"{g.Count()} {g.Key}"));
         Region RegionOf(PoiSite p) => p.Planned is { Region: >= 0 } pl && plan != null ? plan.Regions[pl.Region] : null;
         string Kind(PoiSite p) => p.Planned?.Role switch
         {
@@ -240,11 +256,11 @@ public partial class SitingTest : Node
             _ when p.Family.Tags.Contains("settlement") => "settlement",
             _ => "minor",
         };
-        // A place's reach from its middle: its ground, or for a town's or a hamlet's hub the street grid it lays.
-        // A place's reach: its own ground, or the ground its plan kept for it (a hub's street grid, a place's half), whichever is wider.
-        double Rad(PoiSite p) => Math.Max(Math.Max(p.Stamp.MaxX - p.Stamp.MinX, p.Stamp.MaxZ - p.Stamp.MinZ) * 0.5,
-                                          p.Planned == null ? 0 : plan.GridOf(p.Planned) is { } g ? g.Reach : RegionPlan.HalfOf(p.Family));
-        var settle = one.Where(p => Kind(p) is "town" or "hamlet" or "shanty" or "settlement").Select(p => (X: p.Center.X, Z: p.Center.Z, R: Rad(p), Kind: Kind(p), Site: p)).ToList();
+        // A place's reach from its middle, as the plan has it (a hub's street grid, else its family's ground: PoiLibrary.Reach); its middle,
+        // a typed place's the whole of it.
+        double Rad(PoiSite p) => p.Planned?.Reach ?? Math.Max(p.Stamp.MaxX - p.Stamp.MinX, p.Stamp.MaxZ - p.Stamp.MinZ) * 0.5;
+        (double X, double Z) Mid(PoiSite p) => p.Whole != null ? (p.Whole.X, p.Whole.Z) : p.Center;
+        var settle = one.Where(p => Kind(p) is "town" or "hamlet" or "shanty" or "settlement").Select(p => (X: Mid(p).X, Z: Mid(p).Z, R: Rad(p), Kind: Kind(p), Site: p)).ToList();
         if (w.Infra.City is { Sites.Count: > 0 } city) settle.Add((city.CenterX, city.CenterZ, city.Radius, "city", null));
         m.Settlements = settle.Count;
         m.Towns = settle.Count(s => s.Kind == "town");
@@ -252,22 +268,29 @@ public partial class SitingTest : Node
         double land = m.DryKm2 * 1e6;
         if (settle.Count >= 3)
         {
-            double mean = settle.Average(a => settle.Where(b => b != a).Min(b => Dist(a.X, a.Z, b.X, b.Z)));
-            m.R = mean / (0.5 / Math.Sqrt(settle.Count / land));
+            m.NnSum = settle.Sum(a => settle.Where(b => b != a).Min(b => Dist(a.X, a.Z, b.X, b.Z)));
+            m.NnRandom = settle.Count * 0.5 / Math.Sqrt(settle.Count / land);
+            m.R = m.NnSum / m.NnRandom;
         }
-        var minor = one.Where(p => Kind(p) == "minor").ToList();
-        m.Minor = minor.Count;
-        m.MinorNear = minor.Count(p => settle.Any(s => Dist(s.X, s.Z, p.Center.X, p.Center.Z) <= 1500));
-
         // Civil places the plan set down: not wild (a wreck, an alien or Precursor place), not one of the share that breaks from the theme.
         bool Wild(PoiSite p) => WorldProfile.Unbuilt(p.Family) || p.Planned?.Breaks == true;
+        var minor = one.Where(p => Kind(p) == "minor" && !Wild(p)).ToList();
+        m.Minor = minor.Count;
+        m.MinorNear = minor.Count(p => settle.Any(s => Dist(s.X, s.Z, Mid(p).X, Mid(p).Z) <= 1500));
+
         Region ZoneOf(double x, double z) => zonesList.Where(r => Dist(r.X, r.Z, x, z) <= r.Radius).OrderBy(r => Dist(r.X, r.Z, x, z)).FirstOrDefault();
         foreach (PoiSite p in one.Where(p => p.Planned != null))
         {
-            if (Wild(p)) { m.Wild++; continue; }
+            bool inZone = ZoneOf(Mid(p).X, Mid(p).Z) != null;
+            if (Wild(p))
+            {
+                m.Wild++;
+                if (inZone) m.WildIn.Add($"{p.Family.Id} ({p.Planned.Role})");
+                continue;
+            }
             m.Civil++;
             // A typed place (an airport, a spaceport) is sited by its own rule over the whole world's ground (PoiSiting.Types), counted apart.
-            if (ZoneOf(p.Center.X, p.Center.Z) == null) (p.Whole != null ? m.TypedOut : m.CivilOut).Add($"{p.Family.Id} ({p.Planned.Role})");
+            if (!inZone) (p.Whole != null ? m.TypedOut : m.CivilOut).Add($"{p.Family.Id} ({p.Planned.Role})");
         }
 
         // L39: each settlement's nearest in its own zone, against their footprints; towns to towns, villages to villages.
@@ -286,28 +309,26 @@ public partial class SitingTest : Node
         }
 
         // L40: a major place (a town, or a port that stands on its own: a port by a town is its satellite) has as satellites those that
-        // name it; each one's edge 100 to 500 m from the seat's (further for a big seat), but a typed place's, sited by its own rule.
+        // name it; each one's edge 100 to 500 m from the seat's (further for a big seat), where the seat stood; but a typed satellite's,
+        // sited by its own rule.
         foreach (PoiSite seat in one.Where(p => Kind(p) == "town" || Kind(p) == "port" && p.Planned.Serves < 0))
         {
             m.Majors++;
             var sats = one.Where(q => q != seat && q.Planned != null && q.Planned.Serves == seat.Planned.Index).ToList();
             if (sats.Count is < 2 or > 10) m.BadCount.Add($"{seat.Family.Id} ({Kind(seat)}) with {sats.Count}");
-            // (A typed seat or satellite is sited by its own rule over the whole world's ground: its ring isn't the plan's to keep.)
-            foreach (PoiSite q in sats.Where(q => q.Whole == null && seat.Whole == null))
+            // (A typed satellite is sited by its own rule over the whole world's ground: its ring isn't the plan's to keep.)
+            foreach (PoiSite q in sats.Where(q => q.Whole == null))
             {
                 m.Satellites++;
-                double gap = Dist(seat.Center.X, seat.Center.Z, q.Center.X, q.Center.Z) - Rad(seat) - Rad(q);
-                m.SatGaps.Add(gap);
+                double d = Dist(Mid(seat).X, Mid(seat).Z, Mid(q).X, Mid(q).Z);
+                m.SatGaps.Add(d - Rad(seat) - Rad(q));
                 var (lo, hi) = RegionPlan.Ring(Rad(seat), Rad(q));
-                double d = gap + Rad(seat) + Rad(q);
-                // Give or take how far seating looks round its planned spot (twice as far for a place over 200 m across).
-                double slack = RegionPlan.Settle * (Rad(q) > 100 ? 2 : 1);
-                if (d < lo - slack || d > hi + slack) m.OutOfRing.Add($"{q.Family.Id} {gap:F0} m off its {Kind(seat)}'s edge");
+                if (d < lo || d > hi) m.OutOfRing.Add($"{q.Family.Id} {d - Rad(seat) - Rad(q):F0} m off its {Kind(seat)}'s edge (ring {lo - Rad(seat) - Rad(q):F0} to {hi - Rad(seat) - Rad(q):F0})");
             }
         }
-        // A hamlet names its seat, unless it is its zone's own seat (a zone whose settlements are all hamlets).
-        foreach (PoiSite h in one.Where(p => Kind(p) == "hamlet" && !plan.Regions.Any(r => r.Kind == RegionKind.Zone && r.Town == p.Planned.Region)))
-            if (h.Planned.Serves < 0 || plan.Places[h.Planned.Serves].Role != "hub" || RegionOf(h).Town < 0 || RegionOf(h).Town == h.Planned.Region)
+        // A hamlet names its seat, a town.
+        foreach (PoiSite h in one.Where(p => Kind(p) == "hamlet"))
+            if (h.Planned.Serves < 0 || plan.Places[h.Planned.Serves].Region is var r && (r < 0 || plan.Regions[r].Kind != RegionKind.Town))
                 m.Unnamed.Add($"{h.Family.Id} at {h.Center.X:F0}, {h.Center.Z:F0}");
 
         // L43: the roads.

@@ -385,13 +385,7 @@ public static partial class PoiSiting
         // The whole planet as the planner sees it.
         int cellsX = Math.Max(8, (int)(map.WidthMeters / WorldCell)), cellsZ = Math.Max(4, (int)(map.HeightMeters / WorldCell));
         PlanetMap pmap = build.Times.Time("places: placement map", () => BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, Hash.Of(spec.Seed, 0x504F49)));
-        // Every world is laid out by the plan of its own roll, lived on or not.
-        RegionPlan plan = null;
-        var planClock = System.Diagnostics.Stopwatch.StartNew();
-        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, Hash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y));
-        LastPlanMs = planClock.Elapsed.TotalMilliseconds;
-        build.Times.Add("places: plan", LastPlanMs);
-        LastSetDownMs = 0;
+        LastPlanMs = LastSetDownMs = 0;
         var sites = new List<PoiSite>();
         // The places its set wants (a start's, a test's), each by its family's own rule, before the plan's: the roll and plan drew
         // nothing for them, so the plan's places only keep clear of them. A want whose rule needs what stands (siting buried) is sited
@@ -408,12 +402,16 @@ public static partial class PoiSiting
         }
         for (int n = 0; n < set.Places.Length; n++)
             if (!Buried(set.Places[n])) Want(n);
-        // Every world is set down from its own roll's plan, lived on or not (T2.6): a plan with few places sets down those, and none is a world with none.
-        if (plan != null)
+        // Every world is laid out by the plan of its own roll, lived on or not (T2.6), and set down as it is planned (a plan with few
+        // places sets down those, and none is a world with none).
+        if (roll != null)
         {
-            var setDown = System.Diagnostics.Stopwatch.StartNew();
-            SetDown(lib, plan, roll, map, bare, landing, profile, sites, build.Times);
-            LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
+            var settler = new Settler(lib, roll, map, bare, landing, profile, sites, build.Times);
+            var planClock = System.Diagnostics.Stopwatch.StartNew();
+            RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, Hash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y), settler.Settle);
+            LastSetDownMs = settler.Ms;
+            LastPlanMs = planClock.Elapsed.TotalMilliseconds - LastSetDownMs;
+            build.Times.Add("places: plan", LastPlanMs);
             build.Times.Add("places: set down rest", LastSetDownMs - LastLayoutMs - LastSeatMs);
         }
         for (int n = 0; n < set.Places.Length; n++)
@@ -652,8 +650,9 @@ public static partial class PoiSiting
         double width = map.WidthMeters, height = map.HeightMeters;
 
         // A big place looks further for its ground, a wider step at a time.
-        bool wide = Math.Max(halfX, halfZ) > 100;
-        double search = wide ? SearchRadius * 2 : SearchRadius, step = wide ? 20 : 10;
+        double search = RegionPlan.Shift(Math.Max(halfX, halfZ));
+        bool wide = search > SearchRadius;
+        double step = wide ? 20 : 10;
         // Only the places that could crowd this one are looked at, and every spot is weighed side by side.
         // (A typed place crowds by its whole graded ground, once.)
         var close = others.Select(o => o.Whole?.Stamp ?? o.Stamp).Distinct().Where(t => Dist(wantX, wantZ, (t.MinX + t.MaxX) * 0.5, (t.MinZ + t.MaxZ) * 0.5, width, height)
