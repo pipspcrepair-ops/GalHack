@@ -100,11 +100,13 @@ public partial class PlaceScanTest : Node
         foreach (int x in ScanHere(drive, range, "a second scan")) yield return x;
         Check(PlaceMarks().Count == marked, $"a second scan: the same {marked} marks back ({PlaceMarks().Count})");
 
-        // A structure's scanner: each tier a block with its item, its range from data within the design's 2.5 to 10 km.
+        // A structure's scanner: each tier a block with its item, its range from data on the tier rule (owner, 7 Dec, decisions.md
+        // "Tiers grow by one block each way"): T1 reaches 2.5 km and each tier 2.5 times the one below.
         var tiers = new[] { "scanner-t1", "scanner-t2", "scanner-t3" };
         var ranges = tiers.Select(t => _game.Zone.Data.Rules.Scanners.GetValueOrDefault(t)).ToList();
         Check(tiers.All(t => _game.Zone.Data.Catalogue.Type(t) is { IsScanner: true } && _game.Zone.Data.Items.TryGet(t, out ItemDef i) && i.Recipe != null && i.Unlock != null)
-            && ranges[0] >= 2500f && ranges[2] <= 10000f && ranges[0] < ranges[1] && ranges[1] < ranges[2], $"three scanner blocks, each made and unlocked, reaching {string.Join(", ", ranges)} m");
+            && ranges[0] == 2500f && Enumerable.Range(1, ranges.Count - 1).All(k => MathF.Abs(ranges[k] - ranges[k - 1] * 2.5f) < 1f),
+            $"three scanner blocks, each made and unlocked, reaching {string.Join(", ", ranges)} m (T1 2500, each tier 2.5 times the one below)");
         foreach (int x in play.WaitFor(() => _game.ScanWait <= 0, 5)) yield return x;
         Vector3 site = play.FlatSpot(_game.Survivor.WorldFeet, 30f, 0.6f, 0.4f, span: 8f);
         Vessel plain = SpawnBase(site + Vector3.Right * 14f, null);
