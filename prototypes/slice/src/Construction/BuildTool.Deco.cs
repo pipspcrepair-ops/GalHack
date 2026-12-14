@@ -206,7 +206,7 @@ public sealed partial class BuildTool
         v.AddDeco(piece.Id, PlaceCell, DecoYaw, cells, local);
         Count(Bill.Of((item.Id, 1)));
         Placed++;
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.CellCenter(v.Structure, PlaceCell)), 1.3f, -6f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.CellCenter(v.Structure, PlaceCell)), 1.3f, -6f);
     }
 
     /// <summary>Does a survivor stand in one of these cells?</summary>
@@ -228,7 +228,7 @@ public sealed partial class BuildTool
             GiveBack(back, v, at);
             Said?.Invoke($"+1 {block.Name}", Tones.Text);
         }
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(StructureBridge.CellCenter(v.Structure, d.Anchor)), 0.9f, -6f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(StructureBridge.CellCenter(v.Structure, d.Anchor)), 0.9f, -6f);
         return true;
     }
 
@@ -253,7 +253,7 @@ public sealed partial class BuildTool
         if (_decoGhost == null)
         {
             _decoGhost = new MeshInstance3D { Name = "DecoGhost", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off };
-            _zone.AddChild(_decoGhost);
+            _view.AddChild(_decoGhost);
         }
         if (_decoGhostPiece != piece.Id)
         {

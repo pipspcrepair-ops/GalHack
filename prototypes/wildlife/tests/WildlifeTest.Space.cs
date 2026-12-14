@@ -73,7 +73,7 @@ public partial class WildlifeTest
         foreach (SpaceFormDef form in _space.Forms)
         {
             Species s = _spaceGen.Roll(5, form.Id, form.Habitats[0]);
-            var rng = new Rng(Rng.Hash(form.Id));
+            var rng = new Rng(Hash.Of(form.Id));
             int kills = 4000, empty = 0, exotic = 0, unique = 0, low = 0, offLadder = 0;
             for (int k = 0; k < kills; k++)
             {

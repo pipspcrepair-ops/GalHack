@@ -61,7 +61,7 @@ public static class Civic
     {
         const int I0 = 4, K0 = 6, K1 = 37, H = 7;
         // Each spawn its own length (its own seed).
-        int I1 = 51 + 2 * rng.Fork("size").Range(0, 4); // never shorter than the old fixed 51: a large place stands 100 m on its long side
+        int I1 = 51 + 2 * rng.Fork("size").Below(4); // never shorter than the old fixed 51: a large place stands 100 m on its long side
         var p = new Plot(c, rng, tech, hints?.Front ?? Dir.North);
         Wear(p);
         Fab f = p.F;
@@ -177,7 +177,7 @@ public static class Civic
         // Each spawn its own length and depth of wings (its own seed), so no two hospitals are one building.
         var size = rng.Fork("size");
         // (Whole bays of wards: the length steps by a ward.)
-        int I1 = 54 + 7 * size.Range(0, 3), K1 = 25 + 2 * size.Range(0, 3);
+        int I1 = 54 + 7 * size.Below(3), K1 = 25 + 2 * size.Below(3);
         const int CorridorK0 = 17, CorridorK1 = 18;
         var p = new Plot(c, rng, tech, hints?.Front ?? Dir.North);
         Wear(p);
@@ -332,7 +332,7 @@ public static class Civic
         const int PumpI0 = 8, PumpK0 = K1 + 6;
         // Each spawn its own pump house (its own seed).
         var pumpSize = p.R.Fork("pumps");
-        int PumpI1 = 22 + 2 * pumpSize.Range(0, 5), PumpK1 = PumpK0 + 12 + 2 * pumpSize.Range(0, 3);
+        int PumpI1 = 22 + 2 * pumpSize.Below(5), PumpK1 = PumpK0 + 12 + 2 * pumpSize.Below(3);
         int pumps = p.Hall("pump-house", ModuleKind.Hall, 0, PumpI0, PumpK0, PumpI1, PumpK1, 0, H, f.Wall, f.Roof);
         p.Mouth(14, 0, PumpK0, 17, 2, PumpK0, pumps, p.Yard);
         for (int i = PumpI0 + 3; i < PumpI1 - 3; i += 5)
@@ -425,7 +425,7 @@ public static class Civic
         const int Hood0 = 6, Hood1 = 15, StairI = 19, StairK = Hood1 + 10, MainI0 = 18, MainI1 = 21, MainK0 = StairK + 1;
         // Each spawn dug to its own depth, its main tunnel its own length (its own seed).
         var size = rng.Fork("size");
-        int J = -13 - 2 * size.Range(0, 3), MainK1 = 60 + 2 * size.Range(0, 9), Bottom = 2 * J;
+        int J = -13 - 2 * size.Below(3), MainK1 = 60 + 2 * size.Below(9), Bottom = 2 * J;
         var p = new Plot(c, rng, tech, hints?.Front ?? Dir.North);
         Wear(p);
         Fab f = p.F;

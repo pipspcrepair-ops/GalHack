@@ -47,14 +47,14 @@ public sealed partial class BuildTool
     public bool Drawing => _drag != null;
     public bool DrawnCanGo { get; private set; }
 
-    SliceRules.FieldRules FieldRules => _zone.Data.Rules.ForceFields;
+    SliceRules.FieldRules FieldRules => Zone.Data.Rules.ForceFields;
 
     void TickField(ItemDef item, int slotIndex, bool held, bool pressed, bool cancel)
     {
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         if (_decoGhost != null) _decoGhost.Visible = false;
-        if (_drag != null && (cancel || _drag.Vessel.IsWreck || !_zone.Vessels.Contains(_drag.Vessel))) EndDrag();
+        if (_drag != null && (cancel || _drag.Vessel.IsWreck || !Zone.Vessels.Contains(_drag.Vessel))) EndDrag();
         if (_drag == null)
         {
             Aim();
@@ -135,7 +135,7 @@ public sealed partial class BuildTool
         {
             (_fieldCan, _fieldCant) = (ForceFields.Material(ForceFields.Blue), ForceFields.Material(GhostPreview.Invalid));
             _fieldGhost = new MeshInstance3D { Name = "FieldGhost", Mesh = new QuadMesh(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off };
-            _zone.AddChild(_fieldGhost);
+            _view.AddChild(_fieldGhost);
         }
         Structure s = v.Structure;
         Transform3D frame = ForceFields.Frame(s.Grid.CellSize, f.Min, f.Max, f.Axis, out Vector2 size);
@@ -166,7 +166,7 @@ public sealed partial class BuildTool
         v.ApplyEdits();
         Count(Bill.Of((f.Tier, 1)));
         FieldsPlaced++;
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(Middle(s, f)), 0.8f, -4f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(Middle(s, f)), 0.8f, -4f);
         BlockPlaced?.Invoke(v, XpOf(s, EmitterAt(s, f, 0)) * 4);
     }
 
@@ -192,7 +192,7 @@ public sealed partial class BuildTool
             if (!s.TryGet(c, out Block b) || !s.TypeOf(b).IsFieldEmitter) continue;
             if (!Creative) foreach (var (id, n) in Building.PlatingWorth(s, b)) back.Add(id, n);
             RemoveResult r = Building.Remove(s, c, null);
-            if (v.IsBase) _zone.Edits.ReleaseStructure(v.GroundKey(c));
+            v.ReleaseGround(c);
             foreach (Structure piece in r.Wrecks) v.Sever(piece);
         }
         s.Fields.Remove(f);
@@ -202,7 +202,7 @@ public sealed partial class BuildTool
         TakenDown++;
         Vector3 at = v.ToWorld(Middle(s, f));
         GiveBack(back, v, at);
-        _zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 }

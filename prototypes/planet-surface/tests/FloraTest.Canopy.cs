@@ -8,7 +8,6 @@ using Planets.Gen;
 using Planets.Look;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
-using Rng = Planets.Gen.Rng;
 using Layers = GalHack.Physics.Layers;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -93,7 +92,7 @@ public partial class FloraTest
                 {
                     var (lo, hi) = flora.ScaleRange(p.Family).Value;
                     float scale = lo + (hi - lo) * unit;
-                    int variant = (int)(rng.NextFloat() * p.Near.Length);
+                    int variant = (int)(rng.Float() * p.Near.Length);
                     var at = new Vector3((placed % 12) * 90f, 3000f, (placed / 12) * 90f);
                     placed++;
                     var solids = new List<FloraSolid>();
@@ -172,14 +171,14 @@ public partial class FloraTest
             Plant p = pool[i % pool.Length];
             var (lo, hi) = fl.ScaleRange(p.Family).Value;
             var one = new List<FloraSolid>();
-            rules.MakeAll(TreeKindOf(p.Family), p, i % p.Near.Length, 100000 + i, Vector3.Zero, lo + (hi - lo) * rng.NextFloat(), rng.NextFloat() * 6f, one);
+            rules.MakeAll(TreeKindOf(p.Family), p, i % p.Near.Length, 100000 + i, Vector3.Zero, lo + (hi - lo) * rng.Float(), rng.Float() * 6f, one);
             many += one.Count(s => s.IsCanopy);
             cost.Add(CanopyBody(space, one, new Vector3(-4000f + (i % 20) * 12f, 3000f, -4000f + (i / 20) * 12f), shapes, cache, fl.Book.Plants.ToArray()));
         }
         double buildMs = sw.Elapsed.TotalMilliseconds;
         for (int i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         state = PhysicsServer3D.SpaceGetDirectState(space);
-        Vector3 Spot() => new(-4000f + rng.NextFloat() * 240f, 3000f + 25f, -4000f + rng.NextFloat() * 240f);
+        Vector3 Spot() => new(-4000f + rng.Float() * 240f, 3000f + 25f, -4000f + rng.Float() * 240f);
         sw.Restart();
         for (int i = 0; i < 2000; i++)
         {

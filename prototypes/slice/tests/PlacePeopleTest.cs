@@ -291,7 +291,7 @@ public partial class PlacePeopleTest : FocusScene
         var sim = game.Zone.Wildlife.Sim;
         Town.Person near = town.People.Where(q => !q.Dead && !q.Gone && q.Looks != null).OrderBy(q => q.Pos.DistanceTo(place.FromWorld(game.Survivor.WorldFeet))).First();
         game.Zone.Wildlife.Frozen = false;
-        Wildlife.Creature h = sim.Spawn(game.Zone.Wildlife.Life.People.Person(Wildlife.Rng.Mix(place.Inst.SpawnSeed, 77), Wildlife.PersonRole.Worker, Wildlife.Occupancy.Friendly, 0.2f, husk: true), near.Position + new Vector3(11f, 0f, 0f));
+        Wildlife.Creature h = sim.Spawn(game.Zone.Wildlife.Life.People.Person(Hash.Of(place.Inst.SpawnSeed, 77), Wildlife.PersonRole.Worker, Wildlife.Occupancy.Friendly, 0.2f, husk: true), near.Position + new Vector3(11f, 0f, 0f));
         GD.Print("  (TEST: a Husk set down 11 m from one of them, the wild let loose for it)");
         int answered = town.Fought + town.FledFrom + town.Barricades;
         foreach (int x in drive.Wait(100)) { TopUp(game); yield return x; }

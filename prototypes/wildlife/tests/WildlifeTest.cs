@@ -744,7 +744,7 @@ public partial class WildlifeTest : Node
                 List<Creature> alive = w.Creatures.Where(c => !c.Removed && c.Alive).ToList();
                 if (alive.Count > 0)
                 {
-                    Creature victim = alive[rng.Int(0, alive.Count - 1)];
+                    Creature victim = alive[rng.Between(0, alive.Count - 1)];
                     w.Kill(victim, null);
                     victim.Removed = true;
                     kills++;
@@ -975,7 +975,7 @@ public partial class WildlifeTest : Node
                 if (p.Length() > 15f) nav.AddObstacle(p, rng.Range(0.6f, 3f));
             }
         }
-        return new WildSim(_data, terrain, nav);
+        return new WildSim(_data, terrain, nav) { Arms = Arming.Bare };
     }
 
     static Vector3 Ground(WildSim w, Vector3 p) => new(p.X, w.Terrain.Height(p.X, p.Z), p.Z);

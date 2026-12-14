@@ -61,6 +61,9 @@ public sealed class Bunker : ILookTargets
     /// <summary>Whether a point (at any height) is over the bunker's chamber or stairwell, or within a margin of them.</summary>
     public bool Over(Vector3 p, float margin) => Plan.Over(p.ToNumerics(), margin);
 
+    /// <summary>Whether a point (at any height) is on the bunker's block of ground or within a margin of it (<see cref="BuriedPlan.OnMound"/>).</summary>
+    public bool OnMound(Vector3 p, float margin) => Plan.OnMound(p.ToNumerics(), margin);
+
     /// <summary>
     /// The bunker's footprint as a flat rectangle (chamber and stairwell together): its middle, the direction of its own X, and its
     /// half sizes along X and Z.
@@ -72,9 +75,10 @@ public sealed class Bunker : ILookTargets
         return (mid, At(new Vector3(1f, 0f, (z0 + z1) * 0.5f)) - mid, hx, (z1 - z0) * 0.5f);
     }
 
-    /// <summary>Whether a point is down in the bunker: its chamber or its stairwell, below the ground's surface.</summary>
+    /// <summary>Whether a point of a world is down in the bunker: in the bunker's own world, in its chamber or its stairwell, below the ground's surface.</summary>
     public bool Inside(Vector3 p, SurfaceZone zone)
     {
+        if (zone != Ruin.Zone) return false;
         N.Vector3 l = MathX.Unrotate(MathX.Yaw(Heading), p.ToNumerics() - Origin);
         bool room = MathF.Abs(l.X) <= RoomX * Cell + Floor && MathF.Abs(l.Z) <= RoomZ * Cell + Floor && l.Y > -0.5f && l.Y < RoomTop * Cell + Floor;
         bool stairs = MathF.Abs(l.X - WellMid) <= WellOuter && l.Z < -RoomZ * Cell && l.Z > StepZ(Steps) - 0.5f && l.Y > -0.5f

@@ -421,7 +421,7 @@ public partial class RecoilTest : Node
         float cell = v.Structure.Grid.CellSize;
         N.Vector3 side = MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX);
         N.Vector3 at = v.Body.ToParent(new N.Vector3(3.5f, 0.5f, -3.5f) * cell) + side * 0.8f;
-        var s = new Shot { Live = true, Def = rocket, Source = _game.Local, Pos = at, Vel = -side, Damage = rocket.Damage, State = ShotState.Flying };
+        var s = new Shot { Live = true, Def = rocket, Source = _game.Local.Id, Pos = at, Vel = -side, Damage = rocket.Damage, State = ShotState.Flying };
         _game.Arms.Blast(ref s, at, side, rocket.Blast);
         yield return 0;
     }

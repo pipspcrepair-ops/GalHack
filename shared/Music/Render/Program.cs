@@ -112,7 +112,7 @@ static void WriteWav(string path, float[] left, float[] right, int rate)
     f.Write((short)16);
     f.Write("data"u8);
     f.Write(bytes);
-    var rng = new Random(1);
+    var rng = new Rng(1);
     for (int i = 0; i < left.Length; i++)
     {
         f.Write(Sample(left[i], rng));
@@ -121,8 +121,8 @@ static void WriteWav(string path, float[] left, float[] right, int rate)
 }
 
 // Triangular dither: the quiet tails stay smooth at 16 bits.
-static short Sample(float x, Random rng)
+static short Sample(float x, Rng rng)
 {
-    double dither = (rng.NextDouble() - rng.NextDouble()) / 32768.0;
+    double dither = (rng.Float() - rng.Float()) / 32768.0;
     return (short)Math.Round(Math.Clamp(x + dither, -1.0, 1.0) * 32767.0);
 }

@@ -97,6 +97,7 @@ public sealed partial class Staging
             "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
             "bunkerwater" => BunkerWaterView(),
+            "bunkerground" => BunkerGround(),
             "remotebar" => RemoteBarView(),
             "shipbar" => ShipBarView(),
             "shield" => ShieldView(),

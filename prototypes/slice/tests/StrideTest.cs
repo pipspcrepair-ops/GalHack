@@ -332,7 +332,7 @@ public partial class StrideTest : Node
     void Pen(WorldLife life, WildlifeData data, Tally wild, Tally folk)
     {
         var rng = new System.Random(_rng.Next());
-        var sim = new WildSim(data, new Wildlife.Terrain((x, z) => 0f, 40f), new Wildlife.NavGrid(40f, 3f));
+        var sim = new WildSim(data, new Wildlife.Terrain((x, z) => 0f, 40f), new Wildlife.NavGrid(40f, 3f)) { Arms = Arming.Bare };
         sim.SolidAt = p => p.Y < 3f && (MathF.Abs(p.X) > 6f || MathF.Abs(p.Z) > 6f) && MathF.Abs(p.X) < 9f && MathF.Abs(p.Z) < 9f;
         Vector3 Inside() => new((float)rng.NextDouble() * 9f - 4.5f, 0f, (float)rng.NextDouble() * 9f - 4.5f);
         var beasts = life.Fauna.Species.Where(s => s.Rig == RigKind.Legged && !s.Flies && s.Body.Size < 2.5f).OrderBy(_ => rng.Next()).Take(3).ToList();

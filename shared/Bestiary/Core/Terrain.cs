@@ -154,11 +154,5 @@ public sealed class Terrain
         return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
     }
 
-    float Lattice(int x, int z)
-    {
-        uint h = (uint)x * 374761393u + (uint)z * 668265263u + _seed * 2246822519u;
-        h = (h ^ (h >> 13)) * 1274126177u;
-        h ^= h >> 16;
-        return (h & 0xFFFFFF) / (float)0xFFFFFF * 2f - 1f;
-    }
+    float Lattice(int x, int z) => Hash.Unit(Hash.Of(_seed, x, z)) * 2f - 1f;
 }

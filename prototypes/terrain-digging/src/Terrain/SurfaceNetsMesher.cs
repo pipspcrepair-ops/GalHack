@@ -16,6 +16,9 @@ public sealed class ChunkNeighborhood
     readonly BaseCache _base;
     readonly ulong[][] _masks;
 
+    /// <summary>The ground undug, generated cell by cell as it is read (<see cref="Undug"/>), or null: its base chunks, kept.</summary>
+    readonly ITerrainSource _undug;
+
     /// <summary>Structure volumes within <see cref="ChunkStore.VolumeReach"/> cells of the chunk, in key order. Usually none.</summary>
     public readonly StructureVolume[] Volumes;
 
@@ -27,6 +30,20 @@ public sealed class ChunkNeighborhood
         _base = baseCache;
         _masks = masks;
         Volumes = volumes ?? Array.Empty<StructureVolume>();
+    }
+
+    /// <summary>
+    /// A chunk's neighbourhood with nothing dug or built in it, its cells generated as they are read: the chunk's and the one-cell
+    /// border of its neighbours', and no more. For what only looks at the ground as it lies (worker-safe; nothing is kept): it meshes
+    /// exactly as the chunk does from its kept base chunks, since a cell is the same however many are generated with it.
+    /// </summary>
+    public static ChunkNeighborhood Undug(Int3 chunk, ITerrainSource source) => new(chunk, source);
+
+    ChunkNeighborhood(Int3 chunk, ITerrainSource undug)
+    {
+        Chunk = chunk;
+        _undug = undug;
+        Volumes = Array.Empty<StructureVolume>();
     }
 
     public static int NeighborIndex(int dx, int dy, int dz) => (dx + 1) + 3 * ((dz + 1) + 3 * (dy + 1));
@@ -117,7 +134,16 @@ public sealed class ChunkNeighborhood
                 for (int rx = 0; rx < 3; rx++)
                 {
                     int x0 = rx == 0 ? 0 : rx == 1 ? 1 : N - 1, x1 = rx == 0 ? 1 : rx == 1 ? N - 1 : N;
-                    BaseChunk b = _base.Get(new Int3(Chunk.X + rx - 1, Chunk.Y + ry - 1, Chunk.Z + rz - 1));
+                    var neighbour = new Int3(Chunk.X + rx - 1, Chunk.Y + ry - 1, Chunk.Z + rz - 1);
+                    if (_undug != null)
+                    {
+                        // Sample a is the neighbour's cell (a - 1) & 15, as below.
+                        var from = new Int3((x0 - 1) & ChunkStore.LocalMask, (y0 - 1) & ChunkStore.LocalMask, (z0 - 1) & ChunkStore.LocalMask);
+                        var to = new Int3(from.X + x1 - x0, from.Y + y1 - y0, from.Z + z1 - z0);
+                        _undug.GenerateChunk(neighbour, new ChunkCells(from, to, x0 - from.X + N * (z0 - from.Z) + N * N * (y0 - from.Y), N, N * N), density, material);
+                        continue;
+                    }
+                    BaseChunk b = _base.Get(neighbour);
                     ulong[] mask = _masks[rx + 3 * (rz + 3 * ry)];
 
                     for (int ay = y0; ay < y1; ay++)

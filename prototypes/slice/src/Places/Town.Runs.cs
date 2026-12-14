@@ -116,7 +116,7 @@ public sealed partial class Town
             Exit = Outside(gate),
             Budget = seconds * 0.85f,
             Speed = MathF.Max(p.Speed, Brisk),
-            Seed = Wildlife.Rng.Mix(Memory.Inst.SpawnSeed, (ulong)(People.IndexOf(p) + 1) * 131UL + (ulong)RunsOut),
+            Seed = Hash.Of(Memory.Inst.SpawnSeed, (ulong)(People.IndexOf(p) + 1) * 131UL + (ulong)RunsOut),
             Gait = Brain.GaitOf(p.Looks),
             Trunks = Trunks(),
             Taken = People.Where(q => q.Run != null).Select(q => q.Run.Find + _origin).ToList(),
@@ -161,7 +161,7 @@ public sealed partial class Town
     {
         PlanetWorld planet = a.Planet;
         Vector3 exit = a.Origin + a.Exit;
-        var rng = Wildlife.Rng.For(a.Seed, "run");
+        var rng = Rng.For(a.Seed, "run");
         // Everything built round: ruins by the roads and in the country, and the places (the abandoned and ruined worth a look).
         var built = new List<Footing>();
         void Add(double minX, double maxX, double minZ, double maxZ, string what, bool worth)
@@ -458,7 +458,7 @@ public sealed partial class Town
         if (r.Home) { if (_place is { Ready: true, Dormant: false } || (player - p.Pos).Length() > _places.Zone.Wildlife.PeopleFar + 50f) Back(p); else p.Now = 0f; return; }
         // At the find, or the next spot round it: search there.
         r.Searching = r.Spot;
-        r.SearchFor = SearchEach * (0.7f + 0.6f * (float)_rng.NextDouble());
+        r.SearchFor = SearchEach * (0.7f + 0.6f * _rng.Float());
     }
 
     /// <summary>Too little of their day left to get home in at a walk (with room to spare).</summary>
@@ -592,7 +592,7 @@ public sealed partial class Town
         if (!p.Laden || p.View == null || p.Rig == null) return;
         if (p.Sack == null || !GodotObject.IsInstanceValid(p.Sack) || p.Sack.GetParent() != p.View)
         {
-            p.Sack = Sack(Wildlife.Rng.Mix(Memory.Inst.SpawnSeed, (ulong)People.IndexOf(p) + 7UL), p.Figure);
+            p.Sack = Sack(Hash.Of(Memory.Inst.SpawnSeed, (ulong)People.IndexOf(p) + 7UL), p.Figure);
             p.View.AddChild(p.Sack);
         }
         int body = p.Rig.Layout.Pieces.FindIndex(x => x.Name == "body");
@@ -605,7 +605,7 @@ public sealed partial class Town
     /// <summary>A bundle of salvage made of simple parts: a cloth sack, tied at the neck, with a length of pipe and a plate of scrap lashed to it.</summary>
     static Node3D Sack(ulong seed, Figure f)
     {
-        var rng = Wildlife.Rng.For(seed, "sack");
+        var rng = Rng.For(seed, "sack");
         var root = new Node3D { Name = "Sack" };
         float s = Math.Clamp(f.Height / 1.75f, 0.6f, 1.3f);
         Color cloth = Color.FromHsv(rng.Range(0.05f, 0.14f), rng.Range(0.2f, 0.45f), rng.Range(0.3f, 0.5f));

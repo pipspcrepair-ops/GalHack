@@ -462,12 +462,7 @@ public sealed class GroundPalette
         return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
     }
 
-    static float Lattice(long x, long z, int salt)
-    {
-        ulong h = (ulong)(x * 73856093L ^ z * 19349663L ^ salt * 83492791L);
-        h ^= h >> 33; h *= 0xff51afd7ed558ccdUL; h ^= h >> 33; h *= 0xc4ceb9fe1a85ec53UL; h ^= h >> 33;
-        return (h & 0xFFFFFF) / (float)0xFFFFFF;
-    }
+    static float Lattice(long x, long z, int salt) => Hash.Unit(Hash.Of((ulong)salt, x, z));
 
     void Around(double gx, double gz, ref Rgb c, ref float g, ref float total)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using GalHack.Physics;
@@ -9,15 +10,16 @@ using PoiGenerator.Gen;
 using N = System.Numerics;
 using TInt3 = TerrainDigging.Terrain.Int3;
 using CellBox = TerrainDigging.Terrain.CellBox;
-using Verdict = TerrainDigging.Terrain.Verdict;
 
 namespace PlanetSurface.Poi;
 
 /// <summary>
-/// A place its siting rule makes where it finds its site (siting buried: the sleepers' bunker): a small chamber buried in the ground,
-/// its stairwell climbing from the chamber's door to the surface, the top end fallen open to the sky, and turned to face a place in
-/// view 300 to 1,200 m off (a call to adventure). Its structure is blueprint text, the slice's own format (<see cref="Blueprint"/>),
-/// which whoever plays the world sets down as the Sleepers' base; its stamp carves its rooms out of the ground (<see cref="PoiSite.Stamp"/>).
+/// A place its siting rule makes where it finds its site (siting buried: the sleepers' bunker): a small chamber buried in a block of
+/// ground it brings with it (owner, 13 Dec: "pre-enclosed in a block of terrain, so it can be placed anywhere"), its stairwell climbing
+/// from the chamber's door to the open, the top end fallen open to the sky, and turned to face the nearest place nobody holds 300 to
+/// 1,200 m off (a call to adventure). Its structure is blueprint text, the slice's own format (<see cref="Blueprint"/>), which whoever
+/// plays the world sets down as the Sleepers' base; its stamp carves its rooms out of the ground and lays its block round them, a low
+/// mound of the world's own ground (<see cref="PoiSite.Stamp"/>, <see cref="PoiSiting.RisesOf"/>).
 /// In its own frame, metres in 1 m cells: x starboard, y up from the floor block's centre, -z out of the door.
 /// </summary>
 public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Vector3? Landmark, PoiSite Facing, float FromLanding)
@@ -39,14 +41,26 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// <summary>A standing eye over the floor, m (a sleeper's: the slice's Survivor.EyeHeight).</summary>
     public const float Eye = 1.6f;
 
+    /// <summary>
+    /// The steps up from the chamber's door to its way out: the chamber is sunk this far into the ground, its roof level with the
+    /// ground outside, and the rest of its earth is the mound it brings with it.
+    /// </summary>
+    public const int StepsUp = RoomTop;
+
+    /// <summary>
+    /// How far the top tread stands over the ground's level at the way out, a whole metre (the terrain's cells are whole metres, so
+    /// the ground levelled outside it meets it flush; a tread between two cell levels left a lip or a slot in front of it).
+    /// </summary>
+    public const float TreadAbove = 0.02f;
+
     /// <summary>Its structure as blueprint text (the slice's format): the chamber, the stairwell roofed where earth stands over it, the sleepers' core and life support.</summary>
     public string Blueprint { get; init; } = "";
 
     /// <summary>The directions from the way out a person can walk 60 m (<see cref="PoiSiting.WalkOut"/>), each a unit vector.</summary>
     public IReadOnlyList<N.Vector3> Ways { get; init; } = Array.Empty<N.Vector3>();
 
-    /// <summary>How many candidates its search put to the site's checks (never more than <see cref="PoiSiting.Budget"/>).</summary>
-    public int Tried { get; init; }
+    /// <summary>How long its siting took, ms: a measure of the build, never read by it.</summary>
+    public double SitingMs { get; init; }
 
     /// <summary>The z of a step's middle (step 0 is the landing at the door).</summary>
     public static float StepZ(int k) => -(RoomZ + 1 + k) * Cell;
@@ -54,11 +68,17 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// <summary>A point in its own frame, in the world.</summary>
     public N.Vector3 At(N.Vector3 local) => Origin + MathX.Rotate(MathX.Yaw(Heading), local);
 
+    /// <summary>The ground's level at its way out, a whole metre: the top tread stands <see cref="TreadAbove"/> over it.</summary>
+    public float Level => Origin.Y + Floor + Steps * Cell - TreadAbove;
+
     /// <summary>Where its stairs come out: on the ground a few metres beyond the top step.</summary>
     public N.Vector3 Exit => At(new N.Vector3(WellMid, Floor + Steps * Cell, StepZ(Steps) - 4f));
 
     /// <summary>Whether a point (at any height) is over its chamber or stairwell, or within a margin of them.</summary>
     public bool Over(N.Vector3 p, float margin) => PoiSiting.OverSite(Origin, Heading, Steps, p, margin);
+
+    /// <summary>Whether a point (at any height) is on the ground its block brings (its mound and the level ground at its way out, out to where they ease into the land), or within a margin of it.</summary>
+    public bool OnMound(N.Vector3 p, float margin) => PoiSiting.RisesOf(this).Any(r => r.Reaches(p.X - r.X, p.Z - r.Z, margin));
 
     /// <summary>The middle of each of its floor's cells (the room's, the stairwell's: a step's lower tread), in the world.</summary>
     public IEnumerable<N.Vector3> Floors() => PoiSiting.FloorsOf(Origin, Heading, Steps);
@@ -67,56 +87,98 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
 public static partial class PoiSiting
 {
     // ---- The buried rule: a want whose site needs what stands (the sleepers' bunker) --------------------------------------
-    // Sited on the bare ground once the world's other places are seated: dry, above the sea, deep enough for earth over the roof,
-    // nothing standing on it or over its way out, walkable ground round the way out, and the stairs turned to face a place in view
-    // from their top. What is planned round the places after it (roads, towns, ruins, strikes, undergrounds, ore tells, the dressing)
-    // keeps clear of it as of any place: its stamp's reach and clear circle (TerrainStamp.Clear).
+    // Sited on the bare ground once the world's other places are seated, by lookups alone (owner, 13 Dec: "each a lookup, not a fit"):
+    // spots in rings out from the landing site over the whole world, in a fixed order, the first that keeps every rule taken. Its
+    // chamber is sunk a room's height into the ground and brings the rest of its block with it, a low mound of the world's own ground
+    // (its rises), so any spot that is dry land, under the free air, off the caps and places, not steep and walked out from will do;
+    // a world with none is no start (Game.NextStart passes it over). What is planned round the places after it (roads, towns, ruins,
+    // strikes, undergrounds, ore tells, the dressing) keeps clear of it as of any place: its stamp's reach and clear circle
+    // (TerrainStamp.Clear).
 
-    /// <summary>Earth over the roof, at least, m; on the rough rung, the earth and how uneven the ground over the room may be (lowest to highest), m.</summary>
-    const float Cover = 1.75f, RoughCover = 1.2f, RoughUneven = 4.5f;
-
-    /// <summary>The stairs come up this far over the sea at least, m, and the top tread stands at most this far under the ground there.</summary>
-    const float StairsOverSea = 1.5f, TreadUnder = 0.3f;
-
-    /// <summary>How far the top tread stands over a whole metre (the ground dug level outside it lies on one).</summary>
-    const float TreadAbove = 0.02f;
-
-    /// <summary>The lowest a standing eye over any way out can be, over the sea: the world's free air is asked from there up.</summary>
-    public const float LowestEye = StairsOverSea - TreadUnder + BuriedPlan.Eye;
+    /// <summary>Earth over the roof, m: the mound's top over it, and how far its top runs on past the room's back and side walls.</summary>
+    public const float Cover = 1.75f;
 
     /// <summary>
-    /// The most candidates one search puts to the site's checks (each a spot and a heading tried by <see cref="Fit"/>), over every rung
-    /// and round every place, in both passes: its work has this bound on every world. When they run out, the best site found so far
-    /// wins. Set from the most the unbounded search tried on 50 fresh worlds (989,153; T1.13, 2 Dec).
+    /// The mound's flat top in the site's own frame, m: across the room's outer walls and the cover past them, and from the room's front
+    /// wall (the door's, where the stairwell leaves it) back over its back wall and the cover past that.
     /// </summary>
-    public const int Budget = 1_000_000;
+    const float MoundX = BuriedPlan.RoomX * BuriedPlan.Cell + BuriedPlan.Floor + Cover, MoundFront = -(BuriedPlan.RoomZ * BuriedPlan.Cell + BuriedPlan.Floor),
+        MoundZ = BuriedPlan.RoomZ * BuriedPlan.Cell + BuriedPlan.Floor + Cover;
 
-    /// <summary>How far a walk out from a way out must reach in a direction to count, m.</summary>
+    /// <summary>The ground levelled at the way out: this long beyond the top step, and this far either side of the stairwell's walls, m.</summary>
+    const float Yard = 5f, YardSide = 1f;
+
+    /// <summary>The far end of the levelled ground at the way out, in the site's own z.</summary>
+    const float YardEnd = -(BuriedPlan.RoomZ + 1 + BuriedPlan.StepsUp) * BuriedPlan.Cell - BuriedPlan.Floor - Yard;
+
+    /// <summary>Not steep: the land under it (its mound's top and its way out's ground) stands at most this far off its way out's level, m.</summary>
+    const float Steep = 2.5f;
+
+    /// <summary>Dry land: its way out's ground stands this far over the sea at least, m.</summary>
+    const float StairsOverSea = 1.5f;
+
+    /// <summary>The lowest a standing eye over any way out can be, over the sea: the world's free air is asked from there up.</summary>
+    public const float LowestEye = StairsOverSea + BuriedPlan.TreadAbove + BuriedPlan.Eye;
+
+    /// <summary>
+    /// The spots it looks at: rings out from the landing site over the whole world, each ring's spots and the next ring this far apart
+    /// near it, and a twentieth of the ring's radius farther out (so a ring has some 126 spots however far out it is).
+    /// </summary>
+    const float RingStep = 14f, RingSpread = 0.05f;
+
+    /// <summary>How far a walk out from a way out must reach in a direction to count, m, and the steepest rise or fall over 2 m on it (31 degrees).</summary>
     public const float WalkOut = 60f;
+    const float Climb = 1.2f;
 
-    /// <summary>How far a site keeps from anything the world stands on the ground, round the chamber and its way out, m: its stamp's clear margin.</summary>
+    /// <summary>How far a site keeps from anything the world stands on the ground, round its block's reach, m: its stamp's clear margin.</summary>
     const int ClearBy = 12;
 
     /// <summary>
-    /// A wanted place of a family whose rule is siting buried, on the bare ground among the places seated so far: the search
-    /// (<see cref="Within"/>) out from the landing site, as every want stands nearest the landing site its rule allows, its site's
-    /// carve as its stamp, its structure as blueprint text. Its one site, or null (with why) where none stands.
+    /// The block a site brings with it, laid over the land in order (<see cref="TerrainStamp.Rise"/>): the mound over its chamber,
+    /// raised to <see cref="Cover"/> over the roof (<see cref="MoundX"/>, <see cref="MoundFront"/>, <see cref="MoundZ"/>), easing back
+    /// to the land as far as the most it may stand off it there; then its way out's ground, cut and filled to the way out's level from
+    /// the top step out, easing back no further than the stairwell's length, so it never cuts into the earth over the chamber.
+    /// </summary>
+    public static TerrainStamp.Rise[] RisesOf(BuriedPlan site)
+    {
+        N.Vector3 along = MathX.Rotate(MathX.Yaw(site.Heading), N.Vector3.UnitX);
+        N.Vector3 room = site.At(new N.Vector3(0f, 0f, (MoundFront + MoundZ) * 0.5f));
+        float top = site.Origin.Y + BuriedPlan.RoomTop * BuriedPlan.Cell + BuriedPlan.Floor + Cover, most = TerrainStamp.Rise.Run * (top - site.Level + Steep);
+        float front = BuriedPlan.StepZ(site.Steps) - BuriedPlan.Floor;
+        N.Vector3 apron = site.At(new N.Vector3(BuriedPlan.WellMid, 0f, (front + YardEnd) * 0.5f));
+        return new[]
+        {
+            new TerrainStamp.Rise(room.X, room.Z, along.X, along.Z, MoundX, (MoundZ - MoundFront) * 0.5f, top, false, most),
+            new TerrainStamp.Rise(apron.X, apron.Z, along.X, along.Z, BuriedPlan.WellOuter + YardSide, (front - YardEnd) * 0.5f, site.Level, true, MathF.Min(most, MoundFront - front)),
+        };
+    }
+
+    /// <summary>How far from its room's middle a site's block reaches at most, m (the same for every site).</summary>
+    static readonly float Reach = RisesOf(new BuriedPlan(N.Vector3.Zero, 0f, BuriedPlan.StepsUp, null, null, 0f))
+        .Max(r => MathF.Sqrt((float)(r.X * r.X + r.Z * r.Z)) + MathF.Sqrt(r.HalfX * r.HalfX + r.HalfZ * r.HalfZ) + r.Most);
+
+    /// <summary>
+    /// A wanted place of a family whose rule is siting buried, on the bare ground among the places seated so far: the first spot out
+    /// from the landing site that keeps every rule (<see cref="BuriedGround.Find"/>), its site's carve and block as its stamp, its
+    /// structure as blueprint text. Its one site, or null (with why) where none stands.
     /// </summary>
     static List<PoiSite> SeatBuried(FamilyDef family, WorldMap map, PlanetTerrainSource bare, LandingSite landing, float freeAir, List<PoiSite> sites, out string why)
     {
-        var world = new BuriedGround(map, bare, sites);
+        var clock = Stopwatch.StartNew();
+        var world = new BuriedGround(map, bare, sites, freeAir);
         var near = new N.Vector3((float)landing.X, 0f, (float)landing.Y);
-        BuriedPlan plan = world.Find(near, freeAir, out int tried);
+        BuriedPlan plan = world.Find(near, out string tally);
         if (plan == null)
         {
-            why = $"no ground for it within {130 * 14} m of {near.X:F0}, {near.Z:F0} ({tried} of {Budget} candidates tried)";
+            why = $"no ground for it anywhere on the world, out from {near.X:F0}, {near.Z:F0} ({tally})";
             return null;
         }
         why = null;
         var ways = new List<N.Vector3>();
-        world.WalkableWays(plan, new Hunt(), out _, ways);
-        plan = plan with { Blueprint = Blueprint(plan.Steps, k => world.Roofed(plan, k)), Ways = ways, Tried = tried };
+        world.WalkableWays(plan, ways);
+        plan = plan with { Blueprint = Blueprint(plan.Steps, k => world.Roofed(plan, k)), Ways = ways };
         var (stamp, footprint) = world.Carve(plan, family.Name);
+        plan = plan with { SitingMs = clock.Elapsed.TotalMilliseconds };
         var lo = new TInt3((int)MathF.Floor(plan.Origin.X), (int)MathF.Floor(plan.Origin.Y), (int)MathF.Floor(plan.Origin.Z));
         N.Vector3 exit = plan.Exit;
         var site = new PoiSite
@@ -130,62 +192,15 @@ public static partial class PoiSiting
     }
 
     /// <summary>
-    /// Every site rule a buried site of a world keeps, each named with what it read (tests): its ground fits it as <see cref="Fit"/>
-    /// fitted it (on the strict rung or the rough one), and <see cref="BuriedGround.Keeps"/> on the ladder's last rung, in any air;
-    /// read on the world's bare ground among its other places, as it was sited.
+    /// Every site rule a buried site of a world keeps, each named with what it read (tests): read on the world's bare ground among its
+    /// other places, as it was sited.
     /// </summary>
     public static IEnumerable<(string Rule, bool Kept)> BuriedRules(PlanetSurface.World.PlanetWorld world, PoiSite site)
     {
-        var ground = new BuriedGround(world.Map, new PlanetTerrainSource(world.Map, bare: true), world.Pois.Where(p => p != site).ToList());
-        return ground.Rules(site.Buried);
+        var ground = new BuriedGround(world.Map, new PlanetTerrainSource(world.Map, bare: true), world.Pois.Where(p => p != site).ToList(),
+            PlanetSurface.World.BreathingRule.Shared.FreeAir(world.Map.Spec));
+        return ground.Keeps(site.Buried);
     }
-
-    /// <summary>
-    /// One search under way: the height a standing eye over a way out must keep to, the candidates left, the highest such eye over a
-    /// way out it took, and the ladder's rung it is on (how steep a walkable way may climb, and whether it may run along steep sides).
-    /// </summary>
-    sealed class Hunt
-    {
-        public float Ceiling = float.PositiveInfinity, Highest = float.NegativeInfinity;
-        public int Left = Budget;
-
-        /// <summary>The steepest rise or fall a walkable way may have over 2 m, m (31 degrees; 38 on rough worlds).</summary>
-        public float Climb = 1.2f;
-
-        /// <summary>The last resort: a way may run along a slope too steep to stand on.</summary>
-        public bool AlongSides;
-
-        /// <summary>No place in view: the stairs face any way, with no place to face (a world may have no places).</summary>
-        public bool Unseen;
-
-        /// <summary>Takes a candidate from what is left of the budget, if anything is.</summary>
-        public bool Take()
-        {
-            if (Left == 0) return false;
-            Left--;
-            return true;
-        }
-
-        /// <summary>Whether the air at a way out does: a standing eye over it no higher than the ceiling.</summary>
-        public bool Breathes(N.Vector3 exit) => exit.Y + BuriedPlan.Eye <= Ceiling;
-
-        /// <summary>A site taken at its spot (every check passed): the standing eye over its way out counts toward the highest taken.</summary>
-        public BuriedPlan Took(BuriedPlan site)
-        {
-            Highest = MathF.Max(Highest, site.Exit.Y + BuriedPlan.Eye);
-            return site;
-        }
-    }
-
-    /// <summary>The ladder's last rung: ways that climb up to 38 degrees, along steep sides, facing any way; in any air.</summary>
-    static Hunt Loosest => new() { Climb = 1.6f, AlongSides = true, Unseen = true };
-
-    /// <summary>
-    /// The deepest a way out can stand under its spot's ground, m (<see cref="Fit"/>): the room's ground falling away round the spot as
-    /// far as the rough rung lets it, the rough rung's earth over the roof (with its unevenness, deeper than the strict rung's), the room
-    /// less the first step up out of it, and the top tread rounded down and set a metre lower.
-    /// </summary>
-    const float Sunk = RoughUneven + RoughCover + (BuriedPlan.RoomTop - 1) * BuriedPlan.Cell + 1.5f;
 
     /// <summary>Whether a point (at any height) is over a site's chamber or stairwell, or within a margin of them.</summary>
     internal static bool OverSite(N.Vector3 origin, float heading, int steps, N.Vector3 p, float margin)
@@ -277,20 +292,21 @@ public static partial class PoiSiting
     }
 
     /// <summary>
-    /// The bare ground a buried site is searched on, among the places seated so far: heights, the sea, what is dug and flooded, and
-    /// what stands (each seated place's stamps, as far as they reach).
+    /// The bare ground a buried site is sited on, among the places seated so far: heights, the sea, rivers and the air's free height,
+    /// and what stands (each seated place's stamps, as far as they reach).
     /// </summary>
     sealed class BuriedGround
     {
+        readonly WorldMap _map;
         readonly PlanetTerrainSource _bare;
         readonly IReadOnlyList<PoiSite> _sites;
         readonly double _w, _h;
-        readonly float _sea;
-        Ground _ground;
+        readonly float _sea, _free;
 
-        public BuriedGround(WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> sites)
+        /// <param name="free">the highest a standing eye breathes freely on the world, m, or minus infinity where it nowhere does (<see cref="PlanetSurface.World.WorldRules.FreeAir"/>)</param>
+        public BuriedGround(WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> sites, float free)
         {
-            (_bare, _sites) = (bare, sites);
+            (_map, _bare, _sites, _free) = (map, bare, sites, free);
             (_w, _h) = (map.WidthMeters, map.HeightMeters);
             _sea = bare.WaterLevel;
         }
@@ -298,178 +314,128 @@ public static partial class PoiSiting
         /// <summary>The bare ground's height at a point (any copy: it wraps).</summary>
         public float Height(float x, float z) => _bare.SurfaceHeight(Mathx.WrapX(x, _w), Mathx.Wrap(z, _h));
 
-        /// <summary>Its cells' rules (bedrock, the world's edge), made when first asked.</summary>
-        Ground Terrain => _ground ??= new Ground(_bare);
-
-        N.Vector3 OnGround(N.Vector3 p) => new(p.X, Height(p.X, p.Z), p.Z);
+        /// <summary>The ground at a point once a site's block is laid over it (<see cref="RisesOf"/>).</summary>
+        float Ground(BuriedPlan site, float x, float z) => TerrainStamp.Raised(RisesOf(site), Height(x, z), x, z, _w, _h);
 
         /// <summary>
-        /// Searches outward from a point for a site: the first ring that has one wins, and on it the stairs that face a place in view
-        /// best. A place in view outranks the ladder, and only with no such site in reach does it go without (<see cref="Within"/>).
-        /// Wherever its world's air breathes freely, a standing eye over the way out does too (DESIGN: a start site is chosen where the
-        /// air breathes freely wherever its world's air allows it): free air outranks the whole ladder, and only with no such site in
-        /// reach does it go without. The site in any air is found first, so a site is in hand whatever the budget leaves; the search
-        /// for free air follows unless every way out the first took already breathed freely (then it would take the same ones).
+        /// The first spot, out from a point in rings over the whole world (the nearest first, each ring in a fixed order), whose site
+        /// keeps every rule (<see cref="Keeps"/>); its stairs face the nearest place nobody holds 300 to 1,200 m off, else straight out
+        /// from the point. Null where none does, with how many spots each rule turned away (<paramref name="tally"/>).
         /// </summary>
-        /// <param name="free">the highest a standing eye breathes freely on the world, m (<see cref="PlanetSurface.World.WorldRules.FreeAir"/>)</param>
-        /// <param name="tried">how many candidates it tried, never more than <see cref="Budget"/></param>
-        public BuriedPlan Find(N.Vector3 near, float free, out int tried, int maxRings = 130)
+        public BuriedPlan Find(N.Vector3 near, out string tally)
         {
-            var hunt = new Hunt();
-            BuriedPlan site = Within(near, maxRings, hunt);
-            if (site != null && free > float.NegativeInfinity && hunt.Highest > free)
+            var failed = new int[Rules.Length];
+            float farthest = (float)Math.Sqrt(_w * _w + _h * _h) * 0.5f;
+            for (float r = 0f; r <= farthest; r += MathF.Max(RingStep, r * RingSpread))
             {
-                hunt.Ceiling = free;
-                site = Within(near, maxRings, hunt) ?? site;
-            }
-            tried = Budget - hunt.Left;
-            return site;
-        }
-
-        /// <summary>
-        /// Whether no way out dug at a spot can bring a standing eye under the ceiling: its ground, less the deepest a way out stands
-        /// under it (<see cref="Sunk"/>), plus a standing eye, is over it. Read from the ground alone, before anything is fitted there.
-        /// </summary>
-        bool Over(Hunt hunt, N.Vector3 spot) => hunt.Ceiling < float.PositiveInfinity && Height(spot.X, spot.Z) - Sunk + BuriedPlan.Eye > hunt.Ceiling;
-
-        /// <summary>
-        /// A site by the search's ladder (strict, rough, knife-edge), a standing eye over its way out under the hunt's ceiling: facing a
-        /// place in view, then, where no site on the ladder sees one, the ladder again facing any way.
-        /// </summary>
-        BuriedPlan Within(N.Vector3 near, int maxRings, Hunt hunt)
-        {
-            foreach (bool unseen in new[] { false, true })
-            {
-                hunt.Unseen = unseen;
-                if (Ladder(near, maxRings, hunt) is { } site) return site;
-            }
-            return null;
-        }
-
-        BuriedPlan Ladder(N.Vector3 near, int maxRings, Hunt hunt)
-        {
-            // Strict first (deep under even ground, well above the sea); then, on low wet worlds (a swamp), shallower under rougher ground.
-            (hunt.Climb, hunt.AlongSides) = (1.2f, false);
-            BuriedPlan site = Search(near, maxRings, strict: true, hunt) ?? Search(near, maxRings, strict: false, hunt) ?? AroundPlaces(near, hunt);
-            if (site != null) return site;
-            // Rough country all round: walkable ways that climb up to 38 degrees (still well inside what a person walks up).
-            hunt.Climb = Loosest.Climb;
-            site = Search(near, maxRings, strict: false, hunt) ?? AroundPlaces(near, hunt);
-            if (site != null) return site;
-            // Knife-edge country: better ways along steep sides than no site at all.
-            hunt.AlongSides = Loosest.AlongSides;
-            return Search(near, maxRings, strict: false, hunt) ?? AroundPlaces(near, hunt);
-        }
-
-        /// <summary>
-        /// The last resort, for a world whose places are all out of sight from round the start: round each place itself (nearest first),
-        /// 400 to 1,100 m off it, on any side, wherever a site fits with that place in view.
-        /// </summary>
-        BuriedPlan AroundPlaces(N.Vector3 near, Hunt hunt)
-        {
-            if (hunt.Unseen) return null;
-            foreach (var (poi, target) in PoisNear(near, 0f, 12000f))
-                for (float r = 350f; r <= 1150f; r += 100f)
-                for (int i = 0; i < 36; i++)
+                int around = r == 0f ? 1 : (int)MathF.Ceiling(MathF.Tau * r / MathF.Max(RingStep, r * RingSpread));
+                for (int i = 0; i < around; i++)
                 {
-                    float a = i * MathF.Tau / 36f;
-                    var p = new N.Vector3(target.X + MathF.Cos(a) * r, 0f, target.Z + MathF.Sin(a) * r);
-                    if (!Open(p, strict: false, hunt)) continue;
-                    float toward = MathF.Atan2(-(target.X - p.X), -(target.Z - p.Z));
-                    foreach (float turn in new[] { 0f, 0.6f, -0.6f })
+                    float a = i * MathF.Tau / around + r * 0.0264f;
+                    var spot = new N.Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
+                    int no = Open(spot);
+                    if (no < 0)
                     {
-                        if (!hunt.Take()) return null;
-                        if (Fit(p, toward + turn, strict: false) is not (N.Vector3 origin, int steps)) continue;
-                        var site = new BuriedPlan(origin, toward + turn, steps, target, poi, new N.Vector2(p.X - near.X, p.Z - near.Z).Length());
-                        if (Keeps(site, hunt).All(k => k.Kept)) return hunt.Took(site);
+                        BuriedPlan site = At(spot, near, r);
+                        no = Keeps(site).TakeWhile(k => k.Kept).Count();
+                        if (no == Rules.Length) { tally = null; return Seen(site); }
                     }
+                    failed[no]++;
                 }
-            return null;
-        }
-
-        BuriedPlan Search(N.Vector3 near, int maxRings, bool strict, Hunt hunt)
-        {
-            for (int ring = 0; ring < maxRings && hunt.Left > 0; ring++)
-            {
-                float r = ring * 14f;
-                int around = ring == 0 ? 1 : 8 + ring * 2;
-                BuriedPlan best = null;
-                float bestScore = float.MaxValue;
-                for (int i = 0; i < around && hunt.Left > 0; i++)
-                {
-                    float a = i * MathF.Tau / around + ring * 0.37f;
-                    var p = new N.Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
-                    if (!Open(p, strict, hunt)) continue;
-                    foreach (var (poi, target, toward) in Facing(p, hunt))
-                    {
-                        BuriedPlan found = null;
-                        foreach (float turn in new[] { 0f, 0.6f, -0.6f, 1.3f, -1.3f })
-                        {
-                            if (!hunt.Take()) break;
-                            float heading = toward + turn;
-                            if (Fit(p, heading, strict) is not (N.Vector3 origin, int steps)) continue;
-                            var site = new BuriedPlan(origin, heading, steps, target, poi, r);
-                            if (!Keeps(site, hunt).All(k => k.Kept)) continue;
-                            WalkableWays(site, hunt, out bool towardPlace);
-                            float score = steps + MathF.Abs(turn) * 6f + (towardPlace ? 0f : 8f);
-                            if (score < bestScore)
-                            {
-                                bestScore = score;
-                                best = site;
-                            }
-                            found = hunt.Took(site);
-                            break;
-                        }
-                        if (found != null || hunt.Left == 0) break;
-                    }
-                }
-                if (best != null) return best;
             }
+            tally = string.Join(", ", Rules.Select((rule, k) => $"{failed[k]} {rule}"));
             return null;
         }
 
-        /// <summary>
-        /// The ways the stairs may face from a spot, each turned a little either way. A call to adventure: a place in view from the way
-        /// out, 300 to 1,200 m off, nearest first; with the hunt <see cref="Hunt.Unseen"/>, the eight compass points, facing nothing.
-        /// </summary>
-        IEnumerable<(PoiSite poi, N.Vector3? target, float toward)> Facing(N.Vector3 p, Hunt hunt) => hunt.Unseen
-            ? Enumerable.Range(0, 8).Select(k => ((PoiSite)null, (N.Vector3?)null, k * MathF.Tau / 8f))
-            : PoisNear(p, 260f, 1260f).Select(f => (f.poi, (N.Vector3?)f.target, MathF.Atan2(-(f.target.X - p.X), -(f.target.Z - p.Z))));
+        /// <summary>The site rules in <see cref="Keeps"/>'s order, named shortly (what turned spots away).</summary>
+        static readonly string[] Rules = { "in a polar cap", "by the sea", "over the free air", "among places", "steep or wet", "flooding", "with no way out" };
 
         /// <summary>
-        /// Whether a spot is worth any candidate, read from its ground alone before anything is fitted there: the ground over the room is
-        /// never higher than the spot's own (the room's middle), so ground too low for the room to stand over the sea rules out every
-        /// heading (<see cref="RoomFloor"/>, as <see cref="Fit"/> reads it); and no way out dug there may bring a standing eye under the
-        /// hunt's ceiling (<see cref="Over"/>).
+        /// The first rule (<see cref="Rules"/>) a spot breaks of those read before its heading is chosen, or -1: off the caps and places,
+        /// and its own ground (the room's middle, within <see cref="Steep"/> of its way out's level) no lower than the sea's rule and no
+        /// higher than the air's allows.
         /// </summary>
-        bool Open(N.Vector3 spot, bool strict, Hunt hunt) => RoomFloor(Height(spot.X, spot.Z), strict) != null && !Over(hunt, spot);
+        int Open(N.Vector3 spot)
+        {
+            if (Landing.Polar(_map, Mathx.Wrap(spot.Z, _h))) return 0;
+            float h = Height(spot.X, spot.Z);
+            if (h < _sea + StairsOverSea - Steep) return 1;
+            if (!float.IsNegativeInfinity(_free) && h - Steep + BuriedPlan.TreadAbove + BuriedPlan.Eye > _free) return 2;
+            return Crowded(spot) ? 3 : -1;
+        }
 
         /// <summary>
-        /// The site rules a site fitted to its ground keeps besides <see cref="Fit"/>'s, in order, each read only once the one before it
-        /// is kept: the place in view 300 to 1,200 m from the way out (none, with the hunt <see cref="Hunt.Unseen"/>), a standing eye there
-        /// under the hunt's ceiling, the place in clear view, nothing in the way of digging it, and somewhere to go (walkable 60 m in three
-        /// directions at the hunt's rung).
+        /// The site a spot takes: its room's middle there, its stairs facing the nearest place nobody holds 300 to 1,200 m off (else
+        /// straight out from the point the rings go round), the way out's ground level at the whole metre nearest the land there.
         /// </summary>
-        IEnumerable<(string Rule, bool Kept)> Keeps(BuriedPlan site, Hunt hunt)
+        BuriedPlan At(N.Vector3 spot, N.Vector3 near, float fromNear)
+        {
+            var (poi, target) = PoisNear(spot, 260f, 1260f).FirstOrDefault();
+            N.Vector3 to = poi != null ? target - spot : spot - near;
+            float heading = to.X == 0f && to.Z == 0f ? 0f : MathF.Atan2(-to.X, -to.Z);
+            N.Vector3 exit = spot + MathX.Rotate(MathX.Yaw(heading), new N.Vector3(BuriedPlan.WellMid, 0f, BuriedPlan.StepZ(BuriedPlan.StepsUp) - 4f));
+            float level = MathF.Round(Height(exit.X, exit.Z));
+            var origin = new N.Vector3(spot.X, level + BuriedPlan.TreadAbove - BuriedPlan.Floor - BuriedPlan.StepsUp * BuriedPlan.Cell, spot.Z);
+            return new BuriedPlan(origin, heading, BuriedPlan.StepsUp, poi != null ? target : null, poi, fromNear);
+        }
+
+        /// <summary>A site found: the place it faces kept as its landmark only where it is in clear view from the way out, 300 to 1,200 m off.</summary>
+        BuriedPlan Seen(BuriedPlan site)
         {
             N.Vector3 exit = site.Exit;
-            bool unseen = hunt.Unseen && site.Landmark == null;
-            float d = site.Landmark is N.Vector3 target ? new N.Vector2(target.X - exit.X, target.Z - exit.Z).Length() : float.NaN;
-            yield return (unseen ? "facing no place" : $"a place 300 to 1,200 m from the way out ({d:F0} m)", unseen || d is >= 300f and <= 1200f);
-            yield return ($"a standing eye over the way out under the air's ceiling ({exit.Y + BuriedPlan.Eye:F1} m, ceiling {hunt.Ceiling:F1} m)", hunt.Breathes(exit));
-            yield return ("the place in clear view from the way out", unseen || site.Landmark is N.Vector3 place && LineOfSight(Height, exit + N.Vector3.UnitY * BuriedPlan.Eye, place));
-            yield return ("nothing in the way of digging it (bedrock, the world's edge, water over it)", Diggable(site));
-            int ways = WalkableWays(site, hunt, out _);
-            yield return ($"walkable {WalkOut:F0} m in three directions ({ways}, climbing {hunt.Climb} m in 2 m{(hunt.AlongSides ? ", along steep sides" : "")})", ways >= 3);
+            bool seen = site.Landmark is N.Vector3 place && new N.Vector2(place.X - exit.X, place.Z - exit.Z).Length() is >= 300f and <= 1200f
+                        && LineOfSight(Height, exit + N.Vector3.UnitY * BuriedPlan.Eye, place);
+            return seen ? site : site with { Landmark = null, Facing = null };
         }
 
-        /// <summary>Every site rule a found site keeps (<see cref="BuriedRules"/>).</summary>
-        public IEnumerable<(string Rule, bool Kept)> Rules(BuriedPlan site)
+        /// <summary>
+        /// Every rule a site keeps, in order, each read only once the one before it is kept, each a lookup on what the world already
+        /// knows: off the polar caps; dry land, its way out over the sea; its way out under the free-air ceiling; off places and the
+        /// streets their towns will lay; not steep, with no water on its ground; no water within reach of its floors; and a way out a
+        /// person walks from (<see cref="WalkOut"/>), one way at least.
+        /// </summary>
+        public IEnumerable<(string Rule, bool Kept)> Keeps(BuriedPlan site)
         {
-            var spot = new N.Vector3(site.Origin.X, 0f, site.Origin.Z);
-            bool fits = new[] { true, false }.Any(strict => Fit(spot, site.Heading, strict) is (N.Vector3 origin, int steps) && origin == site.Origin && steps == site.Steps);
-            yield return ($"its ground fits a bunker of {site.Steps} steps: dry, over the sea, earth over the roof, a level way out, nothing of the planet's on it", fits);
-            foreach (var rule in Keeps(site, Loosest)) yield return rule;
+            float level = site.Level, eye = site.Exit.Y + BuriedPlan.Eye;
+            yield return ("off the polar caps", !Landing.Polar(_map, Mathx.Wrap(site.Origin.Z, _h)));
+            yield return ($"dry land: its way out {level - _sea:F1} m over the sea, at least {StairsOverSea} m", level >= _sea + StairsOverSea);
+            yield return (float.IsNegativeInfinity(_free) ? "its world's air is free nowhere: any air will do" : $"its way out under the free-air ceiling (a standing eye at {eye:F1} m, the ceiling {_free:F1} m)",
+                float.IsNegativeInfinity(_free) || eye <= _free);
+            yield return ("off places and the streets their towns will lay, by its block's reach and its clear margin", !Crowded(site.At(N.Vector3.Zero)));
+            var (worst, wet) = Lie(site);
+            yield return ($"not steep: the land under it within {Steep} m of its way out's level ({worst:F1} m{(wet ? ", and water on it" : "")})", !wet && worst <= Steep);
+            yield return ("dry land: no water within reach of its floors", !_bare.Floods(site.Floors()));
+            yield return ($"a way out a person walks {WalkOut:F0} m from, one way at least", Directions.Any(dir => Walkable(site, dir)));
+        }
+
+        /// <summary>
+        /// How far the land under a site (its mound's top and its way out's ground, the corners and middle first, then every 2 m)
+        /// stands off its way out's level at most, m, and whether water lies on it; read until the first point past <see cref="Steep"/>
+        /// or under water.
+        /// </summary>
+        (float Worst, bool Wet) Lie(BuriedPlan site)
+        {
+            static IEnumerable<(float X, float Z)> Points()
+            {
+                yield return (0f, 0f);
+                foreach (float x in new[] { -MoundX, MoundX })
+                foreach (float z in new[] { MoundZ, YardEnd })
+                    yield return (x, z);
+                for (float x = -MoundX; x <= MoundX + 0.01f; x += 2f)
+                for (float z = YardEnd; z <= MoundZ + 0.01f; z += 2f)
+                    yield return (x, z);
+            }
+            float worst = 0f;
+            foreach (var (x, z) in Points())
+            {
+                N.Vector3 p = site.At(new N.Vector3(x, 0f, z));
+                double wx = Mathx.WrapX(p.X, _w), wz = Mathx.Wrap(p.Z, _h);
+                GroundSample g = _bare.Ground(wx, wz, 1);
+                if (_bare.WaterOver(g, wx, wz, out _)) return (worst, true);
+                worst = MathF.Max(worst, MathF.Abs(g.Height - site.Level));
+                if (worst > Steep) break;
+            }
+            return (worst, false);
         }
 
         /// <summary>The places seated so far that nobody holds (ruins, wrecks, abandoned places) within a distance band of a point, nearest first, each with the point to look at (most of the way up it).</summary>
@@ -491,46 +457,29 @@ public static partial class PoiSiting
         }
 
         /// <summary>
-        /// In how many of eight directions a person can walk 60 m out from a site's way out: over ground that is really there (no
-        /// cave), no slope or step too steep to walk up and no drop to fall down (the rung's climb over 2 m, along the way and to
-        /// either side of it unless the rung lets a way run along steep sides: a line level along a cliff's face is no path), no sea or
-        /// lava, no water deeper than wading, and not back over the site. Also whether one of them heads within 50 degrees of the place
-        /// in view; each direction added to <paramref name="ways"/> if given.
+        /// The directions of eight from a site's way out a person can walk 60 m in, added to <paramref name="ways"/>: over ground that is
+        /// really there (no cave), no slope or step steeper than <see cref="Climb"/> over 2 m along the way or to either side of it, no
+        /// sea or lava, no water deeper than wading, and not back over the site; on the ground as its block leaves it.
         /// </summary>
-        public int WalkableWays(BuriedPlan site, Hunt rung, out bool towardPlace, List<N.Vector3> ways = null)
-        {
-            towardPlace = false;
-            N.Vector3 exit = site.Exit;
-            int count = 0;
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * MathF.Tau / 8f;
-                var dir = new N.Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
-                if (!Walkable(site, exit, dir, rung)) continue;
-                count++;
-                ways?.Add(dir);
-                if (site.Landmark is N.Vector3 l)
-                {
-                    var to = new N.Vector3(l.X - exit.X, 0f, l.Z - exit.Z);
-                    if (to.LengthSquared() > 1f && N.Vector3.Dot(dir, N.Vector3.Normalize(to)) > MathF.Cos(50f * MathF.PI / 180f)) towardPlace = true;
-                }
-            }
-            return count;
-        }
+        public void WalkableWays(BuriedPlan site, List<N.Vector3> ways) => ways.AddRange(Directions.Where(dir => Walkable(site, dir)));
 
-        bool Walkable(BuriedPlan site, N.Vector3 exit, N.Vector3 dir, Hunt rung)
+        /// <summary>The eight directions a walk out is tried in, in order.</summary>
+        static readonly N.Vector3[] Directions = Enumerable.Range(0, 8).Select(i => new N.Vector3(MathF.Cos(i * MathF.Tau / 8f), 0f, MathF.Sin(i * MathF.Tau / 8f))).ToArray();
+
+        bool Walkable(BuriedPlan site, N.Vector3 dir)
         {
-            float last = exit.Y, climb = rung.Climb;
+            N.Vector3 exit = site.Exit;
+            float last = exit.Y;
             var side = new N.Vector3(-dir.Z, 0f, dir.X) * 2f;
             for (float d = 2f; d <= WalkOut; d += 2f)
             {
                 N.Vector3 p = exit + dir * d;
-                float h = Height(p.X, p.Z);
-                if (h < _sea + 1.5f || MathF.Abs(h - last) > climb) return false;
-                if (!rung.AlongSides && (MathF.Abs(Height(p.X + side.X, p.Z + side.Z) - h) > climb || MathF.Abs(Height(p.X - side.X, p.Z - side.Z) - h) > climb)) return false;
+                float bare = Height(p.X, p.Z), h = Ground(site, p.X, p.Z);
+                if (h < _sea + 1.5f || MathF.Abs(h - last) > Climb) return false;
+                if (MathF.Abs(Ground(site, p.X + side.X, p.Z + side.Z) - h) > Climb || MathF.Abs(Ground(site, p.X - side.X, p.Z - side.Z) - h) > Climb) return false;
                 if (_bare.WaterSurfaceAt(Mathx.WrapX(p.X, _w), Mathx.Wrap(p.Z, _h), out float surface) && surface - h > 0.5f) return false;
-                // The ground isn't really there (a cave under it).
-                if (_bare.CellDensity((int)Mathx.WrapX(MathF.Floor(p.X), _w), (int)MathF.Floor(h - 0.6f), (int)Mathx.Wrap(MathF.Floor(p.Z), _h)) <= 0f) return false;
+                // The ground isn't really there (a cave under it; none undercuts the block's own ground).
+                if (h == bare && _bare.CellDensity((int)Mathx.WrapX(MathF.Floor(p.X), _w), (int)MathF.Floor(h - 0.6f), (int)Mathx.Wrap(MathF.Floor(p.Z), _h)) <= 0f) return false;
                 if (site.Over(p, 2f)) return false;
                 last = h;
             }
@@ -538,109 +487,34 @@ public static partial class PoiSiting
         }
 
         /// <summary>
-        /// What of the places seated so far stands on or by a site of this many steps, given its frame (a point on its axis, by z), or the
-        /// street grid a town's or a hamlet's hub among them lays later (<see cref="TownGridSize"/>): kept off as a place is, so no street moves for it.
+        /// What of the places seated so far stands within a site's block's reach and its clear margin round its room's middle, or the
+        /// street grid a town's or a hamlet's hub among them lays later (<see cref="TownGridSize"/>): kept off as a place is, so no
+        /// street moves for it.
         /// </summary>
-        bool Crowded(Func<float, N.Vector3> onAxis, int steps)
+        bool Crowded(N.Vector3 room)
         {
-            var (mid, radius) = Circle(onAxis, steps);
+            float radius = Reach + ClearBy;
             foreach (PoiSite p in _sites)
             {
                 double grid = p.Planned != null && p.Plan?.GridOf(p.Planned) is { } size ? size.Reach : 0;
                 foreach (TerrainStamp s in p.Stamps)
                 {
-                    double dx = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinX + s.MaxX) * 0.5 - mid.X, _w)) - s.ReachX - grid, 0);
-                    double dz = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinZ + s.MaxZ) * 0.5 - mid.Z, _h)) - s.ReachZ - grid, 0);
+                    double dx = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinX + s.MaxX) * 0.5 - room.X, _w)) - s.ReachX - grid, 0);
+                    double dz = Math.Max(Math.Abs(Mathx.WrapDelta((s.MinZ + s.MaxZ) * 0.5 - room.Z, _h)) - s.ReachZ - grid, 0);
                     if (dx * dx + dz * dz < (double)radius * radius) return true;
                 }
             }
             return false;
         }
 
-        /// <summary>The circle round the chamber, the stairwell and 5 m of the way out (and the sky over them), with the margin.</summary>
-        static (N.Vector3 Mid, float Radius) Circle(Func<float, N.Vector3> onAxis, int steps)
-        {
-            float z0 = BuriedPlan.StepZ(steps) - 5f, z1 = BuriedPlan.RoomZ * BuriedPlan.Cell + BuriedPlan.Floor;
-            return (onAxis((z0 + z1) * 0.5f), MathF.Sqrt(MathF.Pow(BuriedPlan.RoomX * BuriedPlan.Cell + BuriedPlan.Floor, 2) + MathF.Pow((z1 - z0) * 0.5f, 2)) + ClearBy);
-        }
-
-        /// <summary>How far over the sea the room's floor stands at least, m (lower on the rough rung).</summary>
-        float AboveSea(bool strict) => _sea + (strict ? 2f : 0.6f);
-
-        /// <summary>The room's floor block's centre under ground this low over the room (the earth over the roof, then the room), or null where that floor would not stand over the sea.</summary>
-        float? RoomFloor(float lo, bool strict)
-        {
-            float floor = lo - (strict ? Cover : RoughCover) - BuriedPlan.RoomTop * BuriedPlan.Cell - BuriedPlan.Floor;
-            return floor - BuriedPlan.Floor < AboveSea(strict) ? null : floor;
-        }
-
-        /// <summary>The room's floor height and the steps to the surface for a spot and a heading, if the ground there will do.</summary>
-        (N.Vector3 origin, int steps)? Fit(N.Vector3 p, float heading, bool strict)
-        {
-            float aboveSea = AboveSea(strict), uneven = strict ? 3f : RoughUneven;
-            N.Quaternion turn = MathX.Yaw(heading);
-            N.Vector3 At(float x, float z) => p + MathX.Rotate(turn, new N.Vector3(x, 0f, z));
-            // The ground over the room: no lower than the sea allows, not too uneven.
-            float lo = float.MaxValue, hi = float.MinValue;
-            for (float x = -BuriedPlan.RoomX * BuriedPlan.Cell; x <= BuriedPlan.RoomX * BuriedPlan.Cell + 0.01f; x += 1f)
-            for (float z = -BuriedPlan.RoomZ * BuriedPlan.Cell; z <= BuriedPlan.RoomZ * BuriedPlan.Cell + 0.01f; z += 1f)
-            {
-                N.Vector3 g = At(x, z);
-                float h = Height(g.X, g.Z);
-                lo = MathF.Min(lo, h);
-                hi = MathF.Max(hi, h);
-            }
-            if (hi - lo > uneven || RoomFloor(lo, strict) is not float floor) return null;
-            // Steps up until the tread is at the ground's height where it stands.
-            for (int k = 1; k <= 30; k++)
-            {
-                N.Vector3 g = At(0f, BuriedPlan.StepZ(k));
-                float ground = Height(g.X, g.Z);
-                float tread = floor + BuriedPlan.Floor + k * BuriedPlan.Cell;
-                if (ground < _sea + StairsOverSea) return null; // the stairs would come up in water
-                if (tread < ground - TreadUnder) continue;
-                // The top tread a hair over a whole metre: the terrain's cells are whole metres, so the ground dug level outside it meets
-                // it flush (a tread between two cell levels left a lip or a slot in front of it). Raised or lowered, whichever still fits.
-                foreach (float top in new[] { MathF.Round(tread) + TreadAbove, MathF.Round(tread) + (MathF.Round(tread) + TreadAbove > tread ? -1f : 1f) + TreadAbove })
-                {
-                    float shifted = floor + (top - tread);
-                    if (shifted - BuriedPlan.Floor < aboveSea || top < ground - TreadUnder) continue;
-                    // Out: the ground beyond the top is open, not a wall of earth, and not a drop.
-                    bool level = true;
-                    for (float d = 1f; d <= 4f && level; d += 1f)
-                    {
-                        N.Vector3 b = At(0f, BuriedPlan.StepZ(k) - d);
-                        float beyond = Height(b.X, b.Z);
-                        // Level with the top step, so you walk out, and back in, without a climb.
-                        level = MathF.Abs(beyond - top) <= 0.5f && beyond >= 1.5f;
-                    }
-                    if (!level) continue;
-                    // Nothing seated stands on it or over its way out.
-                    if (Crowded(z => At(0f, z), k)) continue;
-                    N.Vector3 c = At(0f, 0f);
-                    return (new N.Vector3(c.X, shifted, c.Z), k);
-                }
-                return null;
-            }
-            return null;
-        }
-
         float GroundOver(BuriedPlan site, int k)
         {
             N.Vector3 g = site.At(new N.Vector3(0f, 0f, BuriedPlan.StepZ(k)));
-            return Height(g.X, g.Z);
+            return Ground(site, g.X, g.Z);
         }
 
         /// <summary>A step is roofed while there is earth over its roof; nearer the top its roof has fallen in.</summary>
         public bool Roofed(BuriedPlan site, int k) => site.Origin.Y + (k + BuriedPlan.RoofAbove) * BuriedPlan.Cell + BuriedPlan.Floor + 0.6f < GroundOver(site, k) - 0.5f;
-
-        /// <summary>No bedrock or world's edge anywhere the site is dug, and no water standing over it (the one site check for rooms below ground).</summary>
-        bool Diggable(BuriedPlan site)
-        {
-            foreach (TInt3 c in CellsFor(site))
-                if (Terrain.Check(c, TerrainDigging.Terrain.EditKind.Tool) is Verdict.Bedrock or Verdict.OutsideWorld) return false;
-            return !_bare.Floods(site.Floors());
-        }
 
         /// <summary>
         /// The terrain cells the site takes: the structure's whole volume (walls too) and a hair round it, so no ground pokes into a
@@ -691,8 +565,8 @@ public static partial class PoiSiting
         }
 
         /// <summary>
-        /// The site's stamp: its cells carved out of the ground (<see cref="CellsFor"/>), the surface over them left as it is, and its
-        /// clear circle (<see cref="ClearBy"/> round them) that nothing set down as the ground streams in reaches into.
+        /// The site's stamp: its cells carved out of the ground (<see cref="CellsFor"/>), its block laid round them (<see cref="RisesOf"/>),
+        /// and its clear circle (<see cref="ClearBy"/> round its cells) that nothing set down as the ground streams in reaches into.
         /// </summary>
         public (TerrainStamp Stamp, CellBox Footprint) Carve(BuriedPlan site, string name)
         {
@@ -702,7 +576,7 @@ public static partial class PoiSiting
             var carve = new bool[sx * sy * sz];
             foreach (TInt3 c in cells) carve[((c.Y - y0) * sz + c.Z - z0) * sx + c.X - x0] = true;
             int cx = (int)Mathx.WrapX(x0, _w), cz = (int)Mathx.Wrap(z0, _h);
-            return (TerrainStamp.Buried(name, cx, cz, sx, sz, y0, sy, carve, _w, _h, ClearBy), new CellBox(new TInt3(cx, y0, cz), new TInt3(cx + sx, y0 + sy, cz + sz)));
+            return (TerrainStamp.Buried(name, cx, cz, sx, sz, y0, sy, carve, _w, _h, ClearBy, RisesOf(site)), new CellBox(new TInt3(cx, y0, cz), new TInt3(cx + sx, y0 + sy, cz + sz)));
         }
     }
 }

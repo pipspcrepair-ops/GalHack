@@ -768,7 +768,7 @@ public partial class Screenshot : Node
         GD.Print($"LABEL {System.IO.Path.GetFileNameWithoutExtension(file)}|{Label(_main.World)}");
         GD.Print($"PARTS {System.IO.Path.GetFileNameWithoutExtension(file)}|{PartColours(_main.World)}");
         // The system the seed makes (its star, and each body's kind, seed, orbit and size): the palette must never change it.
-        GD.Print($"SYSTEM {System.IO.Path.GetFileNameWithoutExtension(file)}|{_main.World.Sky.Star} " + string.Join(" ", _main.World.StarSystem.Bodies.Select(b => $"{b.Kind}:{b.Seed % 1000000}:{b.Orbit:F4}:{b.Radius:F5}")));
+        GD.Print($"SYSTEM {System.IO.Path.GetFileNameWithoutExtension(file)}|{_main.World.Sky.Star} " + string.Join(" ", _main.World.StarSystem.Bodies.Select(b => $"{b.Kind}:{b.Anchor.Key % 1000000}:{b.Orbit:F4}:{b.Radius:F5}")));
         // A series: on to its next frame, the world kept.
         if (result == Error.Ok && _series != null && ++_shot < _series.Count)
         {

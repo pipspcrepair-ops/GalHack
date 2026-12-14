@@ -43,7 +43,8 @@ public partial class ChartTest : Node
     void Discovery()
     {
         var charts = new Charts();
-        WorldKey here = WorldKey.At(1, 0, 3, Layer.Surface), moon = WorldKey.At(1, 0, 4, Layer.Surface);
+        Anchor world = Anchor.Root(1).Child(AnchorKind.Star, Slot.Star).Child(AnchorKind.Planet, Slot.Inner, 3);
+        WorldKey here = WorldKey.At(1, world, Layer.Surface), moon = WorldKey.At(1, world.Child(AnchorKind.Moon, Slot.Moon), Layer.Surface);
         var places = new[] { ("ruin", "Ruined Mill", 1000.0, 1000.0), ("seam", "Seam Camp", 15900.0, 7900.0) };
         charts.LookAround(here, places, 3000, 3000, W, H);
         Check(!charts.Marks.Any(), "from far off, no place is on the chart");
@@ -53,9 +54,9 @@ public partial class ChartTest : Node
         Check(charts.OfKind("place", here).Count() == 2, "and a place just across the torus's corner counts as near: distance wraps both ways");
         Check(!charts.Find(here, "ruin", "Ruined Mill", 1000, 1000, "place"), "a place is only found once");
         Check(charts.Find(here, "iron-1", "iron", 400, 400, "deposit") && charts.OfKind("deposit", here).Count() == 1, "a deposit the compass found is marked");
-        ChartMark m = charts.Mark(here, 5000, 2000);
+        ChartMark m = charts.Mark(here, 5000, 2000, 1);
         Check(charts.OfKind("mark", here).Single() == m && m.Label == "MARK 1", "your own mark stands on the chart");
-        ChartMark there = charts.Mark(moon, 5000, 2000);
+        ChartMark there = charts.Mark(moon, 5000, 2000, 2);
         Check(charts.On(moon).SequenceEqual(new[] { there }) && !charts.On(here).Contains(there) && charts.OfKind("mark", here).SequenceEqual(new[] { m }),
             "a mark made on another world is on that world's chart only, the same spot on this one unmarked");
         Check(charts.Unmark(there) && !charts.On(moon).Any() && charts.OfKind("mark", here).SequenceEqual(new[] { m }), "taking it down there leaves this world's mark");
@@ -208,7 +209,7 @@ public partial class ChartTest : Node
         Check(one.Count(s => s.Home) == 1 && one.Count >= 2 && one.Where(s => !s.Home).All(s => s.Light is > 0f and <= 30f),
             $"home and {one.Count - 1} neighbours, each within a jump (30 LY)");
         var charts = new Charts();
-        charts.Visited.Add(home);
+        charts.Visited.Add(Anchor.Root(galaxy, home).Key);
         Check(charts.Charted(galaxy, one[1].Id) && !charts.Charted(galaxy, 0), "the neighbours are charted; the far core isn't");
     }
 

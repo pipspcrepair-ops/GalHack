@@ -84,7 +84,7 @@ public partial class VesselFx : Node3D
     void Kick(float dt, float lift)
     {
         lift = Mathf.Max(lift, Burn);
-        if (lift < 0.15f || (_kick -= dt) > 0f || _vessel.Zone?.Dust == null || _vessel.AboveGround > 9f) return;
+        if (lift < 0.15f || (_kick -= dt) > 0f || _vessel.Zone is not { HasGround: true } || _vessel.AboveGround > 9f) return;
         _kick = 0.09f;
         Vector3 at = _vessel.Body.WorldPosition.ToGodot();
         float angle = Scatter.Randf() * Mathf.Tau, reach = 2f + Scatter.Randf() * 3f;

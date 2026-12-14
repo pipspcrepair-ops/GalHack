@@ -327,7 +327,7 @@ public static class Underground
         }
 
         // How the years kept it: chambers standing flooded on a wet world, roofs come in on an old one (the one decay reading every place uses).
-        var years = new Rng(Hash.Combine(s.Seed, 0xC011A95EUL));
+        var years = new Rng(Hash.Of(s.Seed, 0xC011A95EUL));
         bool Floods() => years.Chance(s.Ruin.Water * 0.6f);
 
         // The main sewer: follows the main street at its cover, a ramp at a time, level through each node and where each
@@ -823,7 +823,7 @@ public static class Underground
             var (mat, wall, floor, roof) = Lining(k, u.Plan.Tech);
             Rgb col = role switch { Role.Floor => floor, Role.Roof => roof, _ => wall };
             // Courses of brick or the shutter lines of poured concrete, and a century of damp.
-            float course = 0.92f + 0.1f * ((n.Y + ((n.X + n.Z) & 1) * (mat == Material.Ceramic ? 1 : 0)) & 1) + 0.03f * (Hash.Cell(n, 71) % 4);
+            float course = 0.92f + 0.1f * ((n.Y + ((n.X + n.Z) & 1) * (mat == Material.Ceramic ? 1 : 0)) & 1) + 0.03f * (Hash.Of(71, n.X, n.Y, n.Z) % 4);
             u.Blocks[n] = new Block(BlockType.Cube, mat, col.Scale(course), role);
         }
         // Floors and roofs first, so a corner cell takes the role of what it mostly is.
@@ -900,10 +900,10 @@ public static class Underground
         foreach (var (c, b0) in u.Blocks.ToList())
         {
             if (b0.Type is not (BlockType.Cube or BlockType.Chamfer) || b0.Role is not (Role.Wall or Role.Roof) || b0.Material is Material.Alloy) continue;
-            uint h = Hash.Cell(c, 87);
+            uint h = (uint)Hash.Of(87, c.X, c.Y, c.Z);
             Block b = b0;
             // A streak runs down a few metres of wall from a joint; salts bloom pale.
-            if (h % 11 == 0 || Hash.Cell(new Int3(c.X, 0, c.Z), 89) % 9 == 0 && c.Y % 5 != 0) b.Color = b.Color.Scale(0.8f);
+            if (h % 11 == 0 || Hash.Of(89, c.X, 0, c.Z) % 9 == 0 && c.Y % 5 != 0) b.Color = b.Color.Scale(0.8f);
             else if (h % 29 == 1) b.Color = b.Color.Lerp(new Rgb(0xc4, 0xc0, 0xb0), 0.35f);
             else continue;
             u.Blocks[c] = b;
@@ -950,7 +950,7 @@ public static class Underground
             {
                 Int3 c = new(x + lx * w, y, z + lz * w);
                 if (!u.Open.Contains(c) || u.Blocks.ContainsKey(c)) continue;
-                uint h = Hash.Cell(c, 73);
+                uint h = (uint)Hash.Of(73, c.X, c.Y, c.Z);
                 if (r.Kind is UnderKind.Sewer or UnderKind.Drain)
                 {
                     if (w == 0 || low || (Math.Abs(w) == 1 && h % 3 == 0)) Water(u, c, r.Kind);
@@ -971,7 +971,7 @@ public static class Underground
             if (r.Kind == UnderKind.Service && r.HalfWidth == 1)
             {
                 Int3 tray = new(x + lx * 1, y + 2, z + lz * 1);
-                if (u.Open.Contains(tray) && !u.Blocks.ContainsKey(tray) && Hash.Cell(new Int3(i / 7, 0, r.X), 75) % 4 != 0)
+                if (u.Open.Contains(tray) && !u.Blocks.ContainsKey(tray) && Hash.Of(75, i / 7, 0, r.X) % 4 != 0)
                     u.Blocks[tray] = new Block(BlockType.Sign, Material.Steel, new Rgb(0x44, 0x46, 0x4a), Role.Decor, FacingOf(-lx, -lz));
                 Int3 pipe = new(x - lx * 1, y + 2, z - lz * 1);
                 if (u.Open.Contains(pipe) && !u.Blocks.ContainsKey(pipe))
@@ -1034,7 +1034,7 @@ public static class Underground
                     continue;
                 }
                 if (u.Blocks.ContainsKey(c)) continue;
-                uint h = Hash.Cell(c, 77);
+                uint h = (uint)Hash.Of(77, c.X, c.Y, c.Z);
                 if (r.Flooded || h % 3 != 0) Water(u, c, r.Network);
             }
     }
@@ -1067,7 +1067,7 @@ public static class Underground
                     Int3 c = At(a, side * (UnderStation.HalfSpan + 1), v);
                     if (u.Blocks.TryGetValue(c, out Block w) && w.Type == BlockType.Cube)
                     {
-                        uint h = Hash.Cell(c, 79);
+                        uint h = (uint)Hash.Of(79, c.X, c.Y, c.Z);
                         w.Material = h % 5 == 0 ? mat : Material.Ceramic;
                         w.Color = h % 5 == 0 ? wall.Scale(0.8f) : tile.Scale(0.7f + 0.2f * (v == 2 ? 1 : 0) + 0.03f * (h % 4));
                         u.Blocks[c] = w;
@@ -1092,7 +1092,7 @@ public static class Underground
                 // Stopped short of the hall's ends, so a walker can cross the beds round the platform's end.
                 if (u.Plan.Tech == TechLevel.High && Math.Abs(a) < top) u.Blocks[c] = new Block(BlockType.Cube, Material.Alloy, new Rgb(0x6c, 0x74, 0x7a), Role.Floor);
                 Int3 c2 = At(a, side * UnderStation.HalfSpan, 0);
-                if (Hash.Cell(c2, 81) % 11 == 0 && !u.Blocks.ContainsKey(c2))
+                if (Hash.Of(81, c2.X, c2.Y, c2.Z) % 11 == 0 && !u.Blocks.ContainsKey(c2))
                     u.Blocks[c2] = new Block(BlockType.Rubble, Material.Concrete, wall.Scale(0.7f), Role.Debris);
             }
     }
@@ -1158,7 +1158,7 @@ public static class Underground
             {
                 Int3 c = At(a, w, -1);
                 u.Blocks[c] = new Block(BlockType.Cube, mat, floor.Scale(0.9f + 0.06f * ((a + w) & 1)), Role.Floor);
-                if (Math.Abs(w) <= 1 || Hash.Cell(c, 83) % 4 == 0) Water(u, At(a, w, 0), UnderKind.Drain);
+                if (Math.Abs(w) <= 1 || Hash.Of(83, c.X, c.Y, c.Z) % 4 == 0) Water(u, At(a, w, 0), UnderKind.Drain);
             }
             foreach (int side in new[] { -1, 1 })
                 for (int v = 0; v < UnderOutfall.Height + 2 - a / 2; v++)
@@ -1187,7 +1187,7 @@ public static class Underground
                 {
                     if (v > a + 3) continue;
                     Int3 p = new(c.X + c.DirX * a + lx * w, c.Y + v, c.Z + c.DirZ * a + lz * w);
-                    if (u.Open.Contains(p)) u.Blocks[p] = new Block(BlockType.Rubble, Material.Rock, col.Scale(0.85f + 0.05f * (Hash.Cell(p, 85) % 4)), Role.Debris);
+                    if (u.Open.Contains(p)) u.Blocks[p] = new Block(BlockType.Rubble, Material.Rock, col.Scale(0.85f + 0.05f * (Hash.Of(85, p.X, p.Y, p.Z) % 4)), Role.Debris);
                 }
     }
 

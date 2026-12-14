@@ -57,7 +57,7 @@ public sealed class InfraDeco
 public partial class InfraLayer
 {
     /// <summary>A vehicle of a wreck site's id among <see cref="PlanetWorld.Felled"/>: one taken apart stays gone, as felled trees do.</summary>
-    public static long WreckId(WreckSite site, int index) => long.MinValue | (long)(Planets.Gen.Hash.Of(site.Seed, index, 0x3EC5) >> 2);
+    public static long WreckId(WreckSite site, int index) => long.MinValue | (long)(Hash.Of(site.Seed, index, 0x3EC5) >> 2);
 
     /// <summary>A site of abandoned vehicles, dressed by the library and set on the ground piece by piece, its lane down the road. Each vehicle is solid on the world's ticks, a body of its own (InfraLayer.Solids.cs).</summary>
     sealed class WreckPiece : Piece

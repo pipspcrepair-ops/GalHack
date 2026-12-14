@@ -303,7 +303,7 @@ public partial class PoiTest
     /// <summary>A sketch's piece laid out as the world lays it out (its front, its world's age, its own plan).</summary>
     Layout BuildPiece(PlaceType t, TypePiece p, ulong seed, TechLevel tech)
     {
-        try { return PoiFactory.BuildLayout(_lib, _lib.Families.First(f => f.Types.Contains(t.Id)), 0, Rarity.Rare, Hash.Combine(seed, Hash.Of(p.Plan.Id), (ulong)(p.OffsetX * 7919 + p.OffsetZ)), new LayoutHints(p.Front, tech, Site: p.Plan)); }
+        try { return PoiFactory.BuildLayout(_lib, _lib.Families.First(f => f.Types.Contains(t.Id)), 0, Rarity.Rare, Hash.Of(seed, Hash.Of(p.Plan.Id), (ulong)(p.OffsetX * 7919 + p.OffsetZ)), new LayoutHints(p.Front, tech, Site: p.Plan)); }
         catch (InvalidOperationException e) { throw new InvalidOperationException($"{p.Plan.Parts[0].Arg("what")} facing {p.Front} ({string.Join(" ", p.Plan.Parts[0].Args.Select(a => a.Key + " " + a.Value))}): {e.Message}"); }
     }
 
@@ -448,7 +448,7 @@ public partial class PoiTest
                     int line = l.Blocks.Blocks().Where(q => Shapes.IsFence(q.Block) && (q.Block.Variant & Shapes.FenceLeaf) == 0).GroupBy(q => alongX ? q.Cell.Z : q.Cell.X).OrderByDescending(r => r.Count()).Select(r => r.Key).FirstOrDefault();
                     foreach (PoiState state in new[] { PoiState.Active, PoiState.Abandoned, PoiState.Ruined })
                     {
-                        PoiInstance inst = PoiFactory.Spawn(_lib, l, state, Hash.Combine(seed, (ulong)state, (ulong)runs));
+                        PoiInstance inst = PoiFactory.Spawn(_lib, l, state, Hash.Of(seed, (ulong)state, (ulong)runs));
                         var g = inst.Blocks;
                         string at = $"{t.Id} {state} fence ({p.Front})";
                         var cells = g.Blocks().Where(q => BlockInfo.Collides(q.Block.Type) && q.Cell.Y >= 0).ToList();

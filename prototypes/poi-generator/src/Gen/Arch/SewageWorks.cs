@@ -247,7 +247,7 @@ public static class SewageWorks
         {
             for (int i = 9; i <= 43; i++) p.Fill(i, 5, k, i, 5, k, Plot.Cube(f.Rust.Scale(0.8f), Role.Decor));
         }
-        int craneI = 18 + p.R.Range(0, 3) * 4;
+        int craneI = 18 + p.R.Below(3) * 4;
         p.Fill(craneI, 6, 21, craneI + 1, 6, 40, Plot.Cube(new Stuff2(f.Steel.M, f.Hazard), Role.Decor));
         for (int y = 11; y >= 5; y--) p.Put(2 * craneI + 1, y, 62, new Block(BlockType.Cable, Material.Steel, f.Black, Role.Decor));
         for (int i = 11; i <= 41; i += 6) p.Lamp(2 * i, 13, 60, hall, 2.2f, 18f);
@@ -280,7 +280,7 @@ public static class SewageWorks
             {
                 if (!Plot.In(ci, ck, r - 1.0, u >> 1, v >> 1)) continue;
                 for (int y = -4; y <= -2; y++) basin.Add((u, y, v));
-                uint h = Hash.Cell(new Int3(u, ci, v), 211);
+                uint h = (uint)Hash.Of(211, u, ci, v);
                 p.Wet(u, -4, v);
                 if (h % 100 is >= 55 and < 62) p.Put(u, -4, v, new Block(BlockType.Plant, Material.Plant, new Rgb(0x5a, 0x66, 0x38), Role.Debris));
             }
@@ -450,7 +450,7 @@ public static class SewageWorks
         p.Fill(ci - 1, 0, ck - 1, ci, h - 2, ck, new Block(BlockType.Rib, f.Rust.M, f.Rust.C, Role.Prop));
         for (int v = 2 * (ck - rr); v < 2 * (ck + rr); v++)
             for (int u = 2 * (ci - rr); u < 2 * (ci + rr); u++)
-                if (Plot.In(ci, ck, r - 2.0, u >> 1, v >> 1) && !Plot.In(ci, ck, 2, u >> 1, v >> 1) && Hash.Cell(new Int3(u, 0, v), 223) % 100 < 80)
+                if (Plot.In(ci, ck, r - 2.0, u >> 1, v >> 1) && !Plot.In(ci, ck, 2, u >> 1, v >> 1) && Hash.Of(223, u, 0, v) % 100 < 80)
                     p.Lay(u, 0, v, new Block(BlockType.Plate, Material.Rock, new Rgb(0x36, 0x30, 0x28), Role.Floor));
         p.Lamp(2 * ci, 2 * (h - 1) - 1, 2 * (ck + 4), m, 0.8f, 10f, LightMode.Emergency);
         return m;

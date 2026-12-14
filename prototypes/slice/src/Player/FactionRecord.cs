@@ -1,5 +1,4 @@
-using System.Runtime.CompilerServices;
-using PlanetSurface.Poi;
+using System.Collections.Generic;
 
 namespace Slice.Player;
 
@@ -11,14 +10,14 @@ namespace Slice.Player;
 public sealed class FactionRecord
 {
     /// <summary>
-    /// Standing by settlement, -100 to 100 (<see cref="Slice.Places.Town"/>'s rules), none yet being 0. Keyed by the place's site, an object
-    /// until T3.1a gives places IDs, and held weakly: a freed world's places go with it, as their memory does.
+    /// Standing by settlement, -100 to 100 (<see cref="Slice.Places.Town"/>'s rules), none yet being 0, keyed by the place's ID: it
+    /// outlasts the place's world being freed and made again.
     /// </summary>
-    readonly ConditionalWeakTable<PoiSite, StrongBox<float>> _standing = new();
+    readonly Dictionary<ulong, float> _standing = new();
 
-    public float StandingWith(PoiSite site) => _standing.TryGetValue(site, out StrongBox<float> s) ? s.Value : 0f;
+    public float StandingWith(ulong place) => _standing.GetValueOrDefault(place);
 
-    public void SetStanding(PoiSite site, float standing) => _standing.GetOrCreateValue(site).Value = standing;
+    public void SetStanding(ulong place, float standing) => _standing[place] = standing;
 
     /// <summary>What the Sleepers have charted, shared by every sleeper.</summary>
     public readonly Slice.Orbit.Charts Charts = new();

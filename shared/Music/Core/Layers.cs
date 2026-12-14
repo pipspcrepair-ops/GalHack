@@ -29,7 +29,7 @@ internal sealed class Stratum
     uint _subPhase, _subInc;
     float _hz, _pending, _fade, _fadeStep, _gain, _gainNext;
 
-    public Stratum(float hz, Wave wave, float gain, float bright, float sweep, float sweepMin, float sweepMax, float detune, float depth, float sag, float sub, float width, float rate, DroneRng rng)
+    public Stratum(float hz, Wave wave, float gain, float bright, float sweep, float sweepMin, float sweepMax, float detune, float depth, float sag, float sub, float width, float rate, Rng rng)
     {
         _hz = hz;
         _table = Wavetable.Of(wave);
@@ -69,7 +69,7 @@ internal sealed class Stratum
 
     float _returnSeconds;
 
-    public void Control(float dt, float wrong, float density, DroneRng rng)
+    public void Control(float dt, float wrong, float density, Rng rng)
     {
         if (_fadeStep != 0f)
         {
@@ -142,7 +142,7 @@ internal sealed class PadVoice
 
     public bool Active { get; private set; }
 
-    public void Start(Wave wave, float hz, float bright, float level, float attack, float release, float rate, DroneRng rng)
+    public void Start(Wave wave, float hz, float bright, float level, float attack, float release, float rate, Rng rng)
     {
         Active = true;
         _table = Wavetable.Of(wave);
@@ -223,7 +223,7 @@ internal sealed class Overtones
     readonly float _gainAll, _rate;
     readonly int _low, _high;
 
-    public Overtones(float gain, int low, int high, float rate, DroneRng rng)
+    public Overtones(float gain, int low, int high, float rate, Rng rng)
     {
         _gainAll = gain;
         _low = low;
@@ -232,7 +232,7 @@ internal sealed class Overtones
         for (int i = 0; i < Count; i++) _t[i] = -rng.Range(0f, 34f); // negative is resting
     }
 
-    public void Control(float dt, float root, DroneRng rng)
+    public void Control(float dt, float root, Rng rng)
     {
         for (int i = 0; i < Count; i++)
         {
@@ -241,7 +241,7 @@ internal sealed class Overtones
             if (_t[i] < 0f) continue;
             if (wasResting)
             {
-                int h = _low + rng.Int(_high - _low + 1);
+                int h = _low + rng.Below(_high - _low + 1);
                 float hz = root * h;
                 while (hz > _rate * 0.2f) hz *= 0.5f;
                 _inc[i] = Wavetable.Step(hz, _rate);
@@ -309,7 +309,7 @@ internal sealed class NoiseBed
     float _wave, _waveStep, _waveHeight = 0.8f, _panL = 0.7f, _panR = 0.7f, _panFromL = 0.7f, _panFromR = 0.7f, _panToL = 0.7f, _panToR = 0.7f;
     float _hzA, _hzB;
 
-    public NoiseBed(MoodProfile p, float root, float rate, DroneRng rng)
+    public NoiseBed(MoodProfile p, float root, float rate, Rng rng)
     {
         _kind = p.Bed;
         _gain = p.BedGain;
@@ -329,14 +329,14 @@ internal sealed class NoiseBed
         _waveStep = 1f / rng.Range(9f, 17f);
     }
 
-    static float Harmonic(float root, DroneRng rng)
+    static float Harmonic(float root, Rng rng)
     {
-        float hz = root * (8 + rng.Int(16));
+        float hz = root * (8 + rng.Below(16));
         while (hz > 1800f) hz *= 0.5f;
         return hz;
     }
 
-    public void Control(float dt, float root, DroneRng rng)
+    public void Control(float dt, float root, Rng rng)
     {
         float gust = 0.5f + 0.5f * _gust.Tick(dt, rng), level = 0.5f + 0.5f * _level.Tick(dt, rng), wander = _wander.Tick(dt, rng);
         float lowCut, highCut, q = 0.8f;
@@ -454,27 +454,27 @@ internal sealed class HollowBreath
     int _from, _to;
     float _t, _inhale, _exhale, _pause, _level, _levelNext;
 
-    public HollowBreath(float gain, float rate, DroneRng rng)
+    public HollowBreath(float gain, float rate, Rng rng)
     {
         _gain = gain;
         _rate = rate;
         _noise = new PinkNoise((uint)rng.Next());
         _vowelDrift = Drift.Over(7f, 18f, rng);
-        _to = rng.Int(Vowels.GetLength(0));
+        _to = rng.Below(Vowels.GetLength(0));
         Next(rng);
     }
 
-    void Next(DroneRng rng)
+    void Next(Rng rng)
     {
         _t = 0f;
         _inhale = rng.Range(3.2f, 5.4f);
         _exhale = rng.Range(4.2f, 7.5f);
         _pause = rng.Range(1.4f, 6f);
         _from = _to;
-        _to = rng.Int(Vowels.GetLength(0));
+        _to = rng.Below(Vowels.GetLength(0));
     }
 
-    public void Control(float dt, float wrong, DroneRng rng)
+    public void Control(float dt, float wrong, Rng rng)
     {
         _t += dt;
         if (_t >= _inhale + _exhale + _pause) Next(rng);

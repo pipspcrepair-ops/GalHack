@@ -368,7 +368,7 @@ public partial class PoiView : Node3D
         {
             var fig = Figures.Make(e, Poi.Family.Faction, Poi.Family.Roster);
             fig.Position = new Vector3(e.Cell.X + 0.5f, e.Cell.Y, e.Cell.Z + 0.5f);
-            fig.RotationDegrees = new Vector3(0, (Hash.Cell(e.Cell) % 360), 0);
+            fig.RotationDegrees = new Vector3(0, (Hash.Of(0, e.Cell.X, e.Cell.Y, e.Cell.Z) % 360), 0);
             AddChild(fig);
         }
     }

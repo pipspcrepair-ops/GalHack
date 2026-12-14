@@ -262,7 +262,7 @@ public partial class GalaxyTest : Node
         for (int i = 0; i < 64 && met.Count < 3; i++)
         {
             ulong at = (ulong)rng.NextInt64();
-            foreach (var site in Derelicts.Plan(WorldChoice.Library, at, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).GroupBy(p => p.Id.Split('-')[0]))
+            foreach (var site in Derelicts.Plan(WorldChoice.Library, at, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).GroupBy(p => p.SiteKey))
             {
                 var hold = new GalHack.Items.Bill();
                 foreach (DerelictPlan piece in site) hold.Add(piece.Loot);
@@ -534,10 +534,10 @@ public partial class GalaxyTest : Node
         Check(Angle(b.Direction[home], back) < 1e-3 && b.Resolved[home], "the star you left is in the sky behind you, just where it should be");
         Check(!b.Resolved[to], "and the star you came to is the sun now, not a point in the sky");
         var charts = new Charts();
-        charts.Visited.Add(home);
+        charts.Visited.Add(PlanetSurface.Skies.Anchor.Root(g, home).Key);
         var shown = charts.Shown(g);
         Check(shown.Count == g.Neighbours(home).Count + 1 && !shown.Contains(0), "the map shows where you have been and its neighbours, not the rest of the galaxy");
-        charts.Visited.Add(to);
+        charts.Visited.Add(PlanetSurface.Skies.Anchor.Root(g, to).Key);
         Check(charts.Shown(g).Count > shown.Count, "and each jump reveals more");
     }
 

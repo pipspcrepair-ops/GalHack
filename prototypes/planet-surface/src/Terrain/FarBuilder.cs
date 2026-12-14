@@ -635,8 +635,8 @@ public static class FarBuilder
         for (int gi = 0; gi < cellsX; gi++)
         {
             current = gj * cellsX + gi;
-            float lx = (gi + rng.NextFloat()) * ScatterCell, lz = (gj + rng.NextFloat()) * ScatterCell;
-            float pick = rng.NextFloat(), chance = rng.NextFloat(), size = rng.NextFloat(), turn = rng.NextFloat(), shade = rng.NextFloat(), kin = rng.NextFloat();
+            float lx = (gi + rng.Float()) * ScatterCell, lz = (gj + rng.Float()) * ScatterCell;
+            float pick = rng.Float(), chance = rng.Float(), size = rng.Float(), turn = rng.Float(), shade = rng.Float(), kin = rng.Float();
             double x = x0 + lx, z = z0 + lz;
             long id = ScatterId(job.Fx, job.Fz, gi, gj);
             if (felled != null && felled.Contains(id)) continue; // felled: gone, at every level of detail

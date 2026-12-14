@@ -109,7 +109,7 @@ public partial class OrbitZone : SurfaceZone
     IEnumerator<int> _building;
 
     /// <summary>The seed a world's orbit is made from, its wrecks among it: its system's and its body's, one rule for every orbit (A-5.3).</summary>
-    public static ulong OrbitSeed(PlanetSurface.Skies.StarSystem system, PlanetSurface.Skies.Orbiter body) => PoiGenerator.Gen.Hash.Combine(system.StarKey, body.Seed);
+    public static ulong OrbitSeed(PlanetSurface.Skies.StarSystem system, PlanetSurface.Skies.Orbiter body) => Hash.Of(system.StarKey, body.Anchor.Key);
 
     /// <summary>Starts making the orbit round a world of a system (its share's), on worker threads. It enters the scene when that's done.</summary>
     public OrbitZone(PlanetWorld below, GameData data, OrbitRules rules, float ceiling, Func<float, float, float> cloudCoverage = null)
@@ -171,12 +171,12 @@ public partial class OrbitZone : SurfaceZone
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
         Weather.SetWorld();
+        MakeArms();
+        MakeStructureSystems();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
         Wildlife.SetSpace();
-        Blood = new BloodFx { Name = "Blood" };
-        AddChild(Blood);
-        Loot = new Lootables { Name = "Loot", Items = Data.Items, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
+        Loot = new Lootables { Name = "Loot", Items = Data.Items, BagSize = Data.Rules.Containers.Bag, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
         MakePlaces(); // its places stack, holding nothing: no ground
         // The globe and the moons stand in the globe's frame; the sky turns with it.
@@ -230,7 +230,8 @@ public partial class OrbitZone : SurfaceZone
         foreach (DerelictPlan p in wrecks)
         {
             yield return 0;
-            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater);
+            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater,
+                Derelicts.IdOf(Game.Worlds.WorldKeyOf(this), p));
             wreck.Derelict = p;
             foreach (int x in wreck.DressSteps(p.Hull?.Decor)) yield return x;
             if (!p.Loot.IsEmpty)

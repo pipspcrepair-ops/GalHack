@@ -98,12 +98,12 @@ public partial class WeaponTest : Node
                 worst = MathF.Max(worst, MathF.Abs(Zone.Grounds.Natural(p.X, p.Z) - Feet.Y));
             }
             Vector3 end = Zone.Grounds.NaturalAt(Feet.X + d.X * distance, Feet.Z + d.Z * distance) + Vector3.Up * 1.2f;
-            bool blocked = Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block && h.Distance < Eye.DistanceTo(end) - 1f;
+            bool blocked = Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block && h.Distance < Eye.DistanceTo(end) - 1f;
             float score = worst + (blocked ? 100f : 0f);
             if (both)
             {
                 Vector3 back = Zone.Grounds.NaturalAt(Feet.X - d.X * 4f, Feet.Z - d.Z * 4f) + Vector3.Up * 1.2f;
-                if (Arms.Sweep(Eye.ToNumerics(), back.ToNumerics(), _game.Local, _game.Local, 0f, out ShotHit hb) && hb.Kind is HitKind.Ground or HitKind.Block) score += 100f;
+                if (Arms.Sweep(Eye.ToNumerics(), back.ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit hb) && hb.Kind is HitKind.Ground or HitKind.Block) score += 100f;
             }
             if (score < bestScore) { bestScore = score; best = d; }
         }
@@ -204,14 +204,14 @@ public partial class WeaponTest : Node
             if (m.Ammo != d.Item && pack[m.Ammo] < ammoItems) pack.Storage.Add(m.Ammo, ammoItems - pack[m.Ammo]);
         pack.Grid.Reconcile();
         pack.Selected = 0;
-        Gun gun = game.Arms.GunFor(d);
+        Gun gun = game.Local.Guns.GunFor(d);
         if (gun.Loaded == 0) gun.LoadNow();
         return d;
     }
 
     WeaponDef Arm(string id, int ammoItems = 20) => Arm(_game, id, ammoItems);
 
-    Gun GunOf(WeaponDef d) => Arms.GunFor(d);
+    Gun GunOf(WeaponDef d) => _game.Local.Guns.GunFor(d);
 
     /// <summary>Lead for a lobbed shot: how far above the target to aim so it falls onto it.</summary>
     Vector3 Lead(WeaponDef d, Vector3 target)

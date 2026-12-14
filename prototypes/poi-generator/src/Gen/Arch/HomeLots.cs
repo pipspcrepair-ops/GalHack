@@ -8,7 +8,7 @@ namespace PoiGenerator.Gen;
 /// <summary>The ground round a house: its plot, fence and gate on a street, on a farm or on a city lot.</summary>
 public static partial class Homes
 {
-    static HomeHints Loose(Rng rng) => new((int)(rng.NextU64() >> 33), (Climate)rng.Range(0, 4), rng.Float());
+    static HomeHints Loose(Rng rng) => new((int)(rng.Next() >> 33), (Climate)rng.Below(4), rng.Float());
 
     /// <summary>A house of its street's culture on a roadside lot: set back behind its garden, its drive and path out to the lot's front, fenced.</summary>
     static void HouseLot(Lot l, Rng rng, LayoutHints? hints, string? family)
@@ -17,10 +17,10 @@ public static partial class Homes
         var culture = HomeCulture.Of(HomeBook.Current, home, l.Tech);
         HouseStyle s = HouseStyle.Roll(culture, rng, family ?? home.Family, force: family == null && home.Family != null);
         const int Side = 6;
-        int front = 10 + 2 * rng.Range(0, 2);
+        int front = 10 + 2 * rng.Below(2);
         Built b = Dwelling(l, l.F, s, Side, front);
         // A house on a street owns one side line, its neighbour the next; a house on its own owns both.
-        Grounds(l, l.F, b, s, b.U1 + 1 + Side, b.V1 + 8 + 2 * rng.Range(0, 2), hints?.Home == null);
+        Grounds(l, l.F, b, s, b.U1 + 1 + Side, b.V1 + 8 + 2 * rng.Below(2), hints?.Home == null);
     }
 
     /// <summary>
@@ -129,7 +129,7 @@ public static partial class Homes
         Block Body(int u, int y, int v, bool alongU) => k.Body switch
         {
             "wall" => new Block(BlockType.Cube, k.Stuff, body.Scale(y == tall - 1 && tall > 1 ? 0.94f : 1f), Role.Wall, Dir.North, finish),
-            "hedge" => new Block(BlockType.Cube, Material.Plant, body.Scale(1f + ((int)(Hash.Cell(f.At(u, y, v), 0xFE7u) % 7) - 3) / 100f), Role.Decor),
+            "hedge" => new Block(BlockType.Cube, Material.Plant, body.Scale(1f + ((int)(Hash.Of(0xFE7u, u, y, v) % 7) - 3) / 100f), Role.Decor),
             "railing" => y == 0 ? new Block(BlockType.Cube, k.Stuff, body, Role.Wall, Dir.North, finish)
                 : new Block(BlockType.Ladder, Material.Steel, iron, Role.Decor, f.Turn(alongU ? Dir.North : Dir.East)),
             "edging" => new Block(BlockType.Plate, k.Stuff, body, Role.Floor),
@@ -248,7 +248,7 @@ public static partial class Homes
                 if (s.W + beside > maxW) s.Garage = s.W >= 12 && l.Tech != TechLevel.Low && s.Plan is "rect" or "ell" ? "front" : "none";
             }
         }
-        int front = Math.Min(8 + 2 * p.R.Range(0, 2), lotD / 4);
+        int front = Math.Min(8 + 2 * p.R.Below(2), lotD / 4);
         Built b = Dwelling(l, frame, s, 3, front, maxW);
         p.C.X.Gate = frame.At(b.DriveU0 is int d0 ? (d0 + b.DriveU1!.Value) / 2 : b.PathU, 0, 0);
         p.C.VaultModule = l.Loot;
@@ -263,7 +263,7 @@ public static partial class Homes
     {
         Rng r = l.R;
         l.S = StuffOf(s, l.Tech, r);
-        int storeys = Math.Clamp(s.Storeys, 3, 4), tw = 8, top = 12 + 2 * r.Range(0, 2), off = (top - tw) / 2, margin = off + 2;
+        int storeys = Math.Clamp(s.Storeys, 3, 4), tw = 8, top = 12 + 2 * r.Below(2), off = (top - tw) / 2, margin = off + 2;
         Frame f = lot.Shift(side + margin, front + margin);
         var shaft = new Hut(l, f) { Storeys = storeys };
         var concrete = new Rgb(0x9c, 0x98, 0x90);
@@ -289,7 +289,7 @@ public static partial class Homes
         flights.Add(shaft.Stair(col, 2, last));
         for (int v = 2; v <= 5; v++) house.Mark(col, v, false, 0, 1);
         house.Reserve(col, 2, 4);
-        house.Gap(split, tw - 2 + r.Range(0, off), false, 0, DoorSize.Wide, DoorSize.Tall);
+        house.Gap(split, tw - 2 + r.Below(off), false, 0, DoorSize.Wide, DoorSize.Tall);
         shaft.Gap(tw / 2 - 1, 0, true, 0, DoorSize.Wide, DoorSize.Tall);
         shaft.Modules();
         house.Modules();

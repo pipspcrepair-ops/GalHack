@@ -24,8 +24,8 @@ public partial class BestiaryTest
         for (int w = 0; w < 10; w++)
         {
             WorldConditions world = World(_fresh.Range(-30f, 50f), alien: _fresh.Range(0f, 1f));
-            world.Now = _fresh.Int(0, 2);
-            world.Before = _fresh.Int(world.Now, 2);
+            world.Now = _fresh.Between(0, 2);
+            world.Before = _fresh.Between(world.Now, 2);
             if (falls.Length > 0) world.Fall = _fresh.Pick(falls);
             WorldLife life = Bestiary.Roll(_data, world);
             for (int n = 0; n < 16; n++) people.Add(life.People.Person(Seed(), roles[n % roles.Length], founders: life.People.FoundersOf(Seed())));
@@ -83,12 +83,12 @@ public partial class BestiaryTest
         // Carried into the next patch, a person (or an animal) is the same one, so the body built for it still fits:
         // a kind of several bodies once came back as another of them, its old meshes on the new rig.
         int carried = 0, changed = 0, before = 0;
-        var source = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
-        var into = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f));
+        var source = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
+        var into = new WildSim(_data, new Terrain((x, z) => 0f, 120f), new NavGrid(120f, 3f)) { Arms = Arming.Bare };
         for (int w = 0; w < 6; w++)
         {
             WorldConditions world = World(_fresh.Range(-10f, 40f));
-            world.Now = _fresh.Int(0, 2);
+            world.Now = _fresh.Between(0, 2);
             if (falls.Length > 0) world.Fall = _fresh.Pick(falls);
             WorldLife life = Bestiary.Roll(_data, world);
             var kinds = life.Signature.Kinds.Select(k => k.Species).Concat(life.Moving.Where(s => s.Mate != null).Take(3)).Where(s => s.Hosts is { Count: > 1 } || s.Mate != null);

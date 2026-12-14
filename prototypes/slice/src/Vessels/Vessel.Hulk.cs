@@ -72,7 +72,7 @@ public sealed partial class Vessel : ILiftHull
     /// A wreck lying where it came down on a planet: one fixed body, as a base is (nothing moves it, it walks like a
     /// base, the ground meets it), turned as it lies, with no core. Its colliders may come already worked out, off the main thread.
     /// </summary>
-    public static Vessel SpawnGroundWreck(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, List<ChunkColliders> colliders = null)
+    public static Vessel SpawnGroundWreck(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, List<ChunkColliders> colliders = null, ulong id = 0)
     {
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -88,7 +88,7 @@ public sealed partial class Vessel : ILiftHull
             Position = at,
             Rotation = rotation,
         });
-        var vessel = new Vessel(zone, s, body) { GroundWreck = true };
+        var vessel = new Vessel(zone, s, body, id) { GroundWreck = true };
         var node = new StaticBody3D { Name = s.Name.Replace(" ", "").Replace("(", "").Replace(")", "") };
         zone.AddChild(node);
         vessel.Binding = zone.Host.Bind(body, new FixedBinding(node));
@@ -110,7 +110,7 @@ public sealed partial class Vessel : ILiftHull
         PlaceError e = Building.Place(Structure, cell, core, Claim.Sleepers);
         if (e != PlaceError.None) return $"CORE WON'T SEAT · {e}";
         ApplyEdits();
-        Claimed(inOrbit: false);
+        Claimed();
         return null;
     }
 
@@ -213,7 +213,6 @@ public sealed partial class Vessel : ILiftHull
     /// <summary>The ground falls away from the hull in grit and dust as it is cut.</summary>
     void Crumble(GalHack.Terrain.PlanetEdit edit)
     {
-        if (Zone.Dust == null) return;
         int every = Math.Max(1, edit.Removed.Count / 8);
         for (int i = 0; i < edit.Removed.Count; i += every)
         {
@@ -226,19 +225,19 @@ public sealed partial class Vessel : ILiftHull
     void TickLift(float dt)
     {
         if (!LiftingOff || Flight == null) return;
-        Lifting.Step(_ground ??= new SurfaceGround(Zone), dt);
+        Lifting.Step(_ground ??= new SurfaceGround(this), dt);
     }
 
     SurfaceGround _ground;
 
-    /// <summary>The surface as the ground a hull lifts off: the terrain still rebuilding round the cut, the climb speed.</summary>
+    /// <summary>The surface as the ground a hull lifts off (its world's, read as it climbs): the terrain still rebuilding round the cut, the climb speed.</summary>
     sealed class SurfaceGround : ILiftGround
     {
-        readonly SurfaceZone _zone;
-        public SurfaceGround(SurfaceZone zone) => _zone = zone;
+        readonly Vessel _hull;
+        public SurfaceGround(Vessel hull) => _hull = hull;
         int _ticks;
         /// <summary>The terrain streamer's queue, settling after the cut; it never empties while the land streams round a moving eye, so a second and a half at most.</summary>
-        public int Pending => ++_ticks > 90 ? 0 : _zone.Streamer?.Pending ?? 0;
+        public int Pending => ++_ticks > 90 ? 0 : _hull.Zone.Streamer?.Pending ?? 0;
         public float ClimbSpeed => LiftRules.ClimbSpeed;
         public float TopSpeed(ILiftHull hull) => hull.Flight.Stats?.TopSpeed is float top && top > 0f ? top : 100f;
         public void Settle(ILiftHull hull) { }

@@ -104,10 +104,10 @@ public partial class BuildTest
 
         // Vacuum: space outside instead of the planet, the helmet shut; and back.
         bool before = shut[1].On;
-        suit.Beyond = _game.Spaceflight.Space;
+        suit.Zone.SpaceStandIn = _game.Spaceflight.Space;
         foreach (int x in _drive.Wait(4)) yield return x;
         bool inSpace = _game.Visor.SleeperIcons()[1].On;
-        suit.Beyond = null;
+        suit.Zone.SpaceStandIn = null;
         foreach (int x in _drive.Wait(4)) yield return x;
         Check(!before && inSpace && !_game.Visor.SleeperIcons()[1].On, $"the vacuum icon is dark on the planet's air, lit with space outside, dark again on the way back");
 

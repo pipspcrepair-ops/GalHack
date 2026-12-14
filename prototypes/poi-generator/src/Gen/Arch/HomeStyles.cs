@@ -300,14 +300,14 @@ public sealed class HomeCulture
 
     static HomeCulture Make(HomeBook book, HomeHints hints, TechLevel tech)
     {
-        var r = new Rng(Hash.Combine((ulong)(uint)hints.Culture, 0xC0175UL + (ulong)hints.Climate * 31 + (ulong)tech));
+        var r = new Rng(Hash.Of((ulong)(uint)hints.Culture, 0xC0175UL + (ulong)hints.Climate * 31 + (ulong)tech));
         var c = new HomeCulture { Climate = hints.Climate, Tech = tech, Wealth = hints.Wealth, Seed = hints.Culture };
         float age = r.Float();
         float Weight(HouseFamily f) => f.Weight * (f.Era == "old" ? 0.4f + 1.2f * age : f.Era == "new" ? 1.6f - 1.2f * age : 1f);
         // A strange people builds only strange houses, and a regular one never does: the two never share a
         // street, a town or a stretch of country (the culture is the region's).
         var strange = book.Families.Where(f => f.Odd && f.Techs.Contains(tech)).ToList();
-        c.Strange = strange.Count > 0 && new Rng(Hash.Combine((ulong)(uint)hints.Culture, 0x0DD5UL)).Chance(StrangeShare);
+        c.Strange = strange.Count > 0 && new Rng(Hash.Of((ulong)(uint)hints.Culture, 0x0DD5UL)).Chance(StrangeShare);
         var fit = book.Families.Where(f => f.Odd == c.Strange && f.Techs.Contains(tech) && f.Climates.Contains(hints.Climate)).ToList();
         if (fit.Count == 0) fit = book.Families.Where(f => f.Odd == c.Strange && f.Techs.Contains(tech)).ToList();
         if (fit.Count == 0) fit = book.Families.Where(f => f.Odd == c.Strange).ToList();
@@ -318,7 +318,7 @@ public sealed class HomeCulture
         c.Age = age;
         // Its fences, by street: what its families put round their plots, what suits the weather, the tech, the
         // street's purse and its age. A neighbourhood better or worse off than the next picks again.
-        var rf = new Rng(Hash.Combine((ulong)(uint)hints.Culture, 0xFE7CE5UL + (ulong)hints.Climate * 31 + (ulong)tech * 7 + (ulong)(int)(hints.Wealth * 8) * 131));
+        var rf = new Rng(Hash.Of((ulong)(uint)hints.Culture, 0xFE7CE5UL + (ulong)hints.Climate * 31 + (ulong)tech * 7 + (ulong)(int)(hints.Wealth * 8) * 131));
         var votes = new Dictionary<string, float>();
         foreach (var (fam, w) in c.Families)
         {
@@ -330,7 +330,7 @@ public sealed class HomeCulture
         float total = votes.Values.Sum();
         c.Bare = total > 0 ? Math.Clamp(votes.GetValueOrDefault("none") / total * 0.7f + 0.04f, 0.04f, 0.5f) : 0.3f;
         var fitting = book.Fences.Select(k => (Kind: k, W: k.Fit(hints.Climate, tech, hints.Wealth, age))).Where(x => x.W > 0.05f).ToList();
-        var voted = fitting.Where(x => votes.ContainsKey(x.Kind.Id)).Select(x => (x.Kind, W: x.W * votes[x.Kind.Id] * rf.Float(0.5f, 1.5f))).ToList();
+        var voted = fitting.Where(x => votes.ContainsKey(x.Kind.Id)).Select(x => (x.Kind, W: x.W * votes[x.Kind.Id] * rf.Range(0.5f, 1.5f))).ToList();
         if (voted.Count == 0) voted = fitting;
         if (voted.Count > 0)
         {
@@ -394,7 +394,7 @@ public sealed class HouseStyle
         if (family != null && book.Find(family) is { } named && (force || named.Odd == c.Strange)) f = named;
         else if (c.Odd.Count > 0 && r.Chance(0.05f)) f = r.Pick(c.Odd);
         else f = c.Families[r.PickWeighted(c.Families.Select(x => x.Weight).ToList())].Family;
-        var s = new HouseStyle { Family = f, Wealth = Math.Clamp(c.Wealth + r.Float(-0.25f, 0.25f), 0f, 1f) };
+        var s = new HouseStyle { Family = f, Wealth = Math.Clamp(c.Wealth + r.Range(-0.25f, 0.25f), 0f, 1f) };
         string Pick(string key, string fallback, Func<string, bool>? ok = null)
         {
             if (c.Favoured.TryGetValue(key, out string? fav) && f.Allows(key, fav) && (ok == null || ok(fav)) && r.Chance(0.45f)) return fav;
@@ -445,9 +445,9 @@ public sealed class HouseStyle
         s.Fence = s.FenceKind?.Id ?? "none";
         var (w0, w1) = f.Size("width", (12, 16));
         var (d0, d1) = f.Size("depth", (10, 14));
-        float rich = Math.Clamp(s.Wealth + r.Float(-0.3f, 0.3f), 0f, 1f);
+        float rich = Math.Clamp(s.Wealth + r.Range(-0.3f, 0.3f), 0f, 1f);
         s.W = Even(w0 + (int)MathF.Round((w1 - w0) * rich / 2) * 2);
-        s.D = Even(d0 + (int)MathF.Round((d1 - d0) * Math.Clamp(rich + r.Float(-0.3f, 0.3f), 0f, 1f) / 2) * 2);
+        s.D = Even(d0 + (int)MathF.Round((d1 - d0) * Math.Clamp(rich + r.Range(-0.3f, 0.3f), 0f, 1f) / 2) * 2);
         if (aframe)
         {
             s.Storeys = 1;
@@ -460,9 +460,9 @@ public sealed class HouseStyle
         var (u0, u1) = f.Size("units", (3, 4));
         s.Units = r.Between(u0, u1);
         var (n0, n1) = f.Size("unit", (8, 8));
-        s.UnitW = Even(n0 + 2 * r.Range(0, (n1 - n0) / 2 + 1));
+        s.UnitW = Even(n0 + 2 * r.Below((n1 - n0) / 2 + 1));
         // Paints.
-        Rgb Jit(Rgb x, float k = 0.06f) => x.Scale(1f + r.Float(-k, k));
+        Rgb Jit(Rgb x, float k = 0.06f) => x.Scale(1f + r.Range(-k, k));
         Rgb Skin(string wall) => wall switch
         {
             "brick" => Jit(r.Pick(c.Brick)),

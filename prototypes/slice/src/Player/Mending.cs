@@ -17,12 +17,14 @@ namespace Slice.Player;
 /// </summary>
 public sealed class Mending
 {
-    readonly SurfaceZone _zone;
+    /// <summary>The world it mends in, read on every use (a sleeper or a vessel goes on to another world with it).</summary>
+    readonly Func<SurfaceZone> _world;
+    SurfaceZone _zone => _world();
     /// <summary>What the block being mended owes so far, item by item (below zero: paid ahead, an item's worth not yet used).</summary>
     readonly Dictionary<string, double> _owed = new(StringComparer.Ordinal);
     (Vessel, SInt3) _for;
 
-    public Mending(SurfaceZone zone) => _zone = zone;
+    public Mending(Func<SurfaceZone> world) => _world = world;
 
     /// <summary>What a whole block costs to mend from nothing: its bill (a plated block, its plates).</summary>
     public Bill BillOf(Vessel v, Block b)

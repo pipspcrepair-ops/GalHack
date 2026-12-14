@@ -115,7 +115,7 @@ internal sealed partial class Depths
             TechLevel.High => new[] { 1.5f, 1.5f, 0.8f, 0.4f },
             _ => new[] { 1.2f, 1f, 1f, 0.8f },
         };
-        if (culture is int c) rng = new Rng(Hash.Combine((ulong)c, 0xC417UL));
+        if (culture is int c) rng = new Rng(Hash.Of((ulong)c, 0xC417UL));
         return names[Math.Max(0, rng.PickWeighted(w.ToList()))];
     }
 

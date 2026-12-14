@@ -269,7 +269,8 @@ public partial class SliceAudio : Node
     void UpdateWeather(bool under, float air, float dt)
     {
         Game g = Game;
-        var w = g.Zone.Weather;
+        SurfaceZone here = g.Local.Body.Zone; // the world heard, as the howl and the exposure hear it
+        var w = here.Weather;
         float wantWind = 0f, wantRain = 0f;
         if (!under && w.Sim != null && w.Camera != null)
         {
@@ -283,7 +284,7 @@ public partial class SliceAudio : Node
         }
         _windNow = Mathf.MoveToward(_windNow, wantWind, dt * 1.2f);
         _rainNow = Mathf.MoveToward(_rainNow, wantRain, dt * 1.2f);
-        g.Zone.Sfx.SetLevels(_windNow, _rainNow);
+        here.Sfx.SetLevels(_windNow, _rainNow);
     }
 
     /// <summary>A low-pass on the effects and ambience buses (the music stays clear), there once (a new game reloads the scene, the buses stay) and on only under water and in vacuum.</summary>
@@ -332,11 +333,11 @@ public partial class SliceAudio : Node
     {
         int n = (int)(seconds * Rate);
         var data = new byte[n * 2];
-        var rng = new Random(11);
+        var rng = new Rng(11);
         float a = Mathf.Clamp(cutoff / Rate * Mathf.Tau, 0.001f, 1f), y = 0f;
         for (int i = 0; i < n; i++)
         {
-            y += a * ((float)rng.NextDouble() * 2f - 1f - y);
+            y += a * (rng.Float() * 2f - 1f - y);
             // Ends meet: fade the last 5% into the first.
             float fade = i > n * 0.95f ? (n - i) / (n * 0.05f) : 1f;
             short s = (short)(Math.Clamp(y * gain * 3f * fade, -1f, 1f) * 32767);
@@ -353,12 +354,12 @@ public partial class SliceAudio : Node
     {
         int n = (int)(0.09f * Rate);
         var data = new byte[n * 2];
-        var rng = new Random(5);
+        var rng = new Rng(5);
         float y = 0f;
         for (int i = 0; i < n; i++)
         {
             float t = (float)i / Rate;
-            y += 0.12f * ((float)rng.NextDouble() * 2f - 1f - y);
+            y += 0.12f * (rng.Float() * 2f - 1f - y);
             short s = (short)(Math.Clamp(y * MathF.Exp(-t * 45f) * 2.2f, -1f, 1f) * 32767);
             data[2 * i] = (byte)s;
             data[2 * i + 1] = (byte)(s >> 8);

@@ -285,7 +285,7 @@ public partial class WorldManager
         var orbit = new OrbitZone(body, system.System, system.Light, Game.Surface.Data, Rules)
         {
             Centre = SideOf(system.System, body) * high,
-            Name = $"OrbitStar{system.Star}" + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
+            Name = $"Orbit{system.System.Root.Key:x16}" + Charts.Tidy(body.Name).Replace(" ", ""), Settings = Game.Settings,
             Game = Game, Visible = false, Surfaces = system.Surfaces,
         };
         system.Orbits.Add(orbit);
@@ -295,8 +295,8 @@ public partial class WorldManager
     /// <summary>The side of a body, in its own frame, its orbit world is centred on: a direction its world's seed picks, evenly over the sphere.</summary>
     static N.Vector3 SideOf(StarSystem system, Orbiter body)
     {
-        ulong seed = Planets.Gen.Hash.Of(OrbitZone.OrbitSeed(system, body), 0x5157); // "side"
-        float y = 2f * Planets.Gen.Hash.Unit(seed, 0) - 1f, round = MathF.Tau * Planets.Gen.Hash.Unit(seed, 1), across = MathF.Sqrt(1f - y * y);
+        ulong seed = Hash.Of(OrbitZone.OrbitSeed(system, body), 0x5157); // "side"
+        float y = 2f * Hash.Unit(seed, 0) - 1f, round = MathF.Tau * Hash.Unit(seed, 1), across = MathF.Sqrt(1f - y * y);
         return new N.Vector3(across * MathF.Cos(round), y, across * MathF.Sin(round));
     }
 

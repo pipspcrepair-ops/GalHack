@@ -2,14 +2,16 @@ using GalHack.Physics.Engine;
 using Godot;
 using Slice.Orbit;
 using Slice.Surface;
-using Slice.Vessels;
 
 namespace Slice.Game;
 
 /// <summary>The game across zones: the planet's surface and its orbit, one of them the zone you are in.</summary>
 public partial class Game
 {
-    /// <summary>The planet's surface zone. It stays in memory, as you left it, while you are in orbit.</summary>
+    /// <summary>
+    /// The start world: the world manager's (its first world) and the tests' to read, nobody else's (ARCHITECTURE.md 10: a system
+    /// reads the world of the thing it acts for).
+    /// </summary>
     public SurfaceZone Surface { get; private set; }
 
     /// <summary>The orbit round the planet, once a climb out has started it; it stays in memory while you are below.</summary>
@@ -34,24 +36,15 @@ public partial class Game
         Zone.Built += Worlds.PlanetBuilt;
     }
 
-    /// <summary>Sets the chair within reach as the one to sit in.</summary>
-    static bool TakeNearestChair(Vessel vessel, Vector3 eye)
-    {
-        vessel.NearestChair(eye, out GalHack.Structures.Int3 chair);
-        vessel.TakeChair(chair);
-        return true;
-    }
-
     /// <summary>
     /// The last step of a zone handover: the zone you are in is now <paramref name="zone"/>, and the view draws it. The
-    /// cockpit console and the shots' effects go with you; everything the menu, the visor and the tools ask about
-    /// (structures, containers, devices) is that zone's.
+    /// cockpit console goes with you (each world has its own shots and their effects); everything the menu, the visor and the
+    /// tools ask about (structures, containers, devices) is that zone's.
     /// </summary>
     internal void EnterZone(SurfaceZone zone)
     {
-        // The shots go with you; the console follows only if it isn't riding a hull with you.
-        foreach (Node n in new Node[] { Console, Shots })
-            if (n != null && n.GetParent() is SurfaceZone && n.GetParent() != zone) n.Reparent(zone, false);
+        // The console follows only if it isn't riding a hull with you.
+        if (Console != null && Console.GetParent() is SurfaceZone && Console.GetParent() != zone) Console.Reparent(zone, false);
         zone.Camera = Camera;
         Zone = zone;
         Draw(zone);
@@ -80,6 +73,7 @@ public partial class Game
     internal void Draw(SurfaceZone zone)
     {
         if (zone == Drawn) return;
+        if (Drawn != null) Drawn.Sfx.SetLevels(0f, 0f); // the world left is no longer heard: its weather's loops stop (one still running would play on)
         Viewport view = GetViewport();
         if (!view.HasMeta(ViewsOwn)) view.SetMeta(ViewsOwn, view.World3D);
         view.World3D = _drawing = OwnWorld.Of(zone).FindWorld3D();

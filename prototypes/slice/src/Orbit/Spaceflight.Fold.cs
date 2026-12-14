@@ -47,7 +47,7 @@ public partial class Spaceflight
     public WorldManager.SystemInPlay YourSystem => Worlds.SystemOf(Game.Local.Body.Zone);
 
     /// <summary>The star whose system you are in.</summary>
-    public int StarHere => YourSystem.Star;
+    public int StarHere => YourSystem.Stars.Here;
 
     /// <summary>The system you are in.</summary>
     public StarSystem SystemHere => YourSystem.System;
@@ -132,8 +132,9 @@ public partial class Spaceflight
 
         public void Left(Spaceflight flight, SurfaceZone from)
         {
+            ulong system = flight.Worlds.SystemOf(_making.Orbit).System.Root.Key;
             _making.Left(flight, from);
-            flight.Game.Local.Progress.Discover("fold", 200, "folded to another star");
+            flight.Game.Local.Progress.Discover(Slice.Game.Discoveries.Fold(system), 200, "folded to another star");
             _making = null; // the jump's record keeps no hold on a system once it is let go of
         }
 
@@ -238,14 +239,14 @@ public partial class Spaceflight
         void MakeSpace(Spaceflight flight, StarSystem system)
         {
             WorldManager worlds = flight.Worlds;
-            WorldManager.SystemInPlay inPlay = _away ?? worlds.SystemAt(_star);
+            WorldManager.SystemInPlay inPlay = _away ?? worlds.SystemAt(system.Root.Key);
             if (inPlay == null)
             {
                 Galaxy galaxy = flight.Stars.Galaxy;
                 SkySystem light = SkySystem.For(system.Home.Spec);
                 _away = new WorldManager.SystemInPlay
                 {
-                    Star = _star, System = system, Light = light, Share = worlds.Profile.Share(_star, system.Home),
+                    System = system, Light = light, Share = worlds.Profile.Share(_star, system.Home),
                     Stars = new GalaxySky(galaxy, _star, galaxy.SystemSeed(_star)), // baked on a worker from now
                 };
                 worlds.Add(_away); // in play from now, its things put back once the jump arrives
@@ -300,7 +301,7 @@ public partial class Spaceflight
         Worlds.FreeUnheld(); // every star's system out there that no sleeper is on: freed whole
         if (here == Worlds.Home) Worlds.HomeParked = false; // home's star: the start system's zones in play again (each still parked till you go to it)
         else Worlds.Restore(here);
-        Charts.Visited.Add(here.Star);
+        Charts.Visited.Add(here.System.Root.Key);
         return home ? "parked" : here == Worlds.Home ? "in play again" : Worlds.Systems.Contains(left) ? "kept, a sleeper on it" : "freed";
     }
 
@@ -320,7 +321,7 @@ public partial class Spaceflight
         foreach (string w in new[] { "weather_wind", "weather_ground", "weather_flash" }) RenderingServer.GlobalShaderParameterSet(w, Vector4.Zero);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var took = new System.Text.StringBuilder();
-        foreach (SurfaceZone z in HomeZones())
+        foreach (SurfaceZone z in Worlds.Home.Zones)
         {
             if (z is OrbitZone o)
             {
@@ -337,18 +338,6 @@ public partial class Spaceflight
             watch.Restart();
         }
         GD.Print($"[fold: parked {took}]");
-    }
-
-    /// <summary>The start system's zones: its world's surface, and every orbit made in it with the surfaces in them.</summary>
-    IEnumerable<SurfaceZone> HomeZones()
-    {
-        yield return Game.Surface;
-        foreach (OrbitZone o in Worlds.Orbits)
-        {
-            yield return o;
-            foreach (Celestial c in o.Bodies)
-                if (c.Surface != null && c.Surface != Game.Surface) yield return c.Surface;
-        }
     }
 
     /// <summary>

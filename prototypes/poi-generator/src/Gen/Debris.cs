@@ -61,7 +61,7 @@ public static class Debris
         if (Soft(b.Material)) return Lumps;
         if (b.Material == Material.Glass) return Glass;
         if (b.Material == Material.Timber) return Timber;
-        return Hash.Cell(p, 131) % 3 == 0 ? Slab : Chunks;
+        return Hash.Of(131, p.X, p.Y, p.Z) % 3 == 0 ? Slab : Chunks;
     }
 
     /// <summary>How high it stands: what a body bumps into.</summary>
@@ -81,13 +81,13 @@ public static class Debris
     /// <summary>The boxes a rubble block is drawn with, in cell units, each resting on the floor or a piece under it.</summary>
     public static void Shape(List<ShapeBox> l, Block b, Int3 p)
     {
-        var r = new Pick(Hash.Cell(p, 151) ^ (ulong)b.Variant << 40);
+        var r = new Rng(Hash.Of(151, p.X, p.Y, p.Z) ^ (ulong)b.Variant << 40);
         Rgb c = b.Color;
         Surface s = b.Material == Material.Glass ? Surface.Glass : Shapes.SurfaceOf(b.Material) == Surface.Metal ? Surface.Metal : Surface.Matte;
         switch (Look(b, p))
         {
             case Slab: SlabPiece(l, r, c, s, b.Material); break;
-            case Chunks: ChunkPile(l, r, c, s, 0.18f, 3 + r.Int(3)); break;
+            case Chunks: ChunkPile(l, r, c, s, 0.18f, 3 + r.Below(3)); break;
             case Heap: HeapPile(l, r, c, s, b.Material); break;
             case Tiles: TileFall(l, r, c); break;
             case Timber: Timbers(l, r, c); break;
@@ -95,26 +95,26 @@ public static class Debris
             default:
                 for (int i = 0; i < 4; i++)
                 {
-                    float sz = 0.25f + r.F() * 0.3f, x = r.F() * (1 - sz), z = r.F() * (1 - sz);
-                    l.Add(new ShapeBox(new V3(x, 0, z), new V3(x + sz, sz * 0.8f, z + sz), c.Scale(0.8f + r.F() * 0.3f), Surface.Matte));
+                    float sz = 0.25f + r.Float() * 0.3f, x = r.Float() * (1 - sz), z = r.Float() * (1 - sz);
+                    l.Add(new ShapeBox(new V3(x, 0, z), new V3(x + sz, sz * 0.8f, z + sz), c.Scale(0.8f + r.Float() * 0.3f), Surface.Matte));
                 }
                 break;
         }
     }
 
     /// <summary>Hard stuff breaks to a pale core: concrete shows its grey aggregate, brick its paler body.</summary>
-    static Rgb Broken(Rgb c, Pick r, Material m) => m is Material.Concrete or Material.Rock or Material.Basalt or Material.Ceramic ? c.Lerp(Core, 0.25f + r.F() * 0.3f) : c.Scale(0.85f + r.F() * 0.2f);
+    static Rgb Broken(Rgb c, Rng r, Material m) => m is Material.Concrete or Material.Rock or Material.Basalt or Material.Ceramic ? c.Lerp(Core, 0.25f + r.Float() * 0.3f) : c.Scale(0.85f + r.Float() * 0.2f);
 
     static bool Reinforced(Material m) => m is Material.Concrete or Material.Rock or Material.Basalt or Material.Ceramic or Material.Armour or Material.Fused;
 
     /// <summary>A slab of floor or roof cracked off, one end on the floor and the other up on a chunk, bars bent out of its broken edge.</summary>
-    static void SlabPiece(List<ShapeBox> l, Pick r, Rgb c, Surface s, Material m)
+    static void SlabPiece(List<ShapeBox> l, Rng r, Rgb c, Surface s, Material m)
     {
-        float len = 0.62f + r.F() * 0.22f, wide = 0.42f + r.F() * 0.2f, thick = 0.09f + r.F() * 0.05f;
-        float yaw = r.F() * MathF.Tau, pitch = 0.2f + r.F() * 0.42f;
+        float len = 0.62f + r.Float() * 0.22f, wide = 0.42f + r.Float() * 0.2f, thick = 0.09f + r.Float() * 0.05f;
+        float yaw = r.Float() * MathF.Tau, pitch = 0.2f + r.Float() * 0.42f;
         // The chunk it fell on, then the slab leaning on it.
-        Piece(l, new V3(0.5f + MathF.Sin(yaw) * 0.2f, 0, 0.5f + MathF.Cos(yaw) * 0.2f), new V3(0.13f, 0.08f + r.F() * 0.06f, 0.12f), new V3(r.S(0.3f), r.F() * 6f, r.S(0.3f)), Broken(c, r, m), s, 0f);
-        Piece(l, new V3(0.5f, 0, 0.5f), new V3(wide / 2, thick / 2, len / 2), new V3(pitch, yaw, r.S(0.12f)), c.Scale(0.92f + r.F() * 0.12f), s, 0f);
+        Piece(l, new V3(0.5f + MathF.Sin(yaw) * 0.2f, 0, 0.5f + MathF.Cos(yaw) * 0.2f), new V3(0.13f, 0.08f + r.Float() * 0.06f, 0.12f), new V3(r.Range(-0.3f, 0.3f), r.Float() * 6f, r.Range(-0.3f, 0.3f)), Broken(c, r, m), s, 0f);
+        Piece(l, new V3(0.5f, 0, 0.5f), new V3(wide / 2, thick / 2, len / 2), new V3(pitch, yaw, r.Range(-0.12f, 0.12f)), c.Scale(0.92f + r.Float() * 0.12f), s, 0f);
         if (Reinforced(m))
         {
             // The raised end is the broken one: its bars come out of it, bent down where they snapped.
@@ -122,38 +122,38 @@ public static class Debris
             V3 end = new V3(0.5f, 0.02f, 0.5f) + along * (len * 0.48f);
             end = Inside(end, 0.08f);
             V3 side = new V3(MathF.Cos(yaw), 0, -MathF.Sin(yaw));
-            int bars = 2 + r.Int(2);
+            int bars = 2 + r.Below(2);
             for (int i = 0; i < bars; i++)
             {
                 V3 from = Inside(end + side * ((i - (bars - 1) / 2f) * wide / bars), 0.06f);
-                Bar(l, r, from, along, 0.1f + r.F() * 0.16f);
+                Bar(l, r, from, along, 0.1f + r.Float() * 0.16f);
             }
         }
         ChunkPile(l, r, c, s, 0.07f, 3); // the bits that broke off it
     }
 
     /// <summary>A few chunks of what fell, each lying as it landed, in a little of its own dust.</summary>
-    static void ChunkPile(List<ShapeBox> l, Pick r, Rgb c, Surface s, float size, int count)
+    static void ChunkPile(List<ShapeBox> l, Rng r, Rgb c, Surface s, float size, int count)
     {
         for (int i = 0; i < count; i++)
         {
-            float a = size * (0.5f + r.F() * 0.9f);
-            var half = new V3(a * (0.7f + r.F() * 0.6f), a * (0.45f + r.F() * 0.35f), a * (0.7f + r.F() * 0.6f));
+            float a = size * (0.5f + r.Float() * 0.9f);
+            var half = new V3(a * (0.7f + r.Float() * 0.6f), a * (0.45f + r.Float() * 0.35f), a * (0.7f + r.Float() * 0.6f));
             // A chunk lies on one of its faces as it landed (a little off level), never balanced on a corner.
-            Piece(l, new V3(0.15f + r.F() * 0.7f, 0, 0.15f + r.F() * 0.7f), half, new V3(r.S(0.1f), r.F() * 6f, r.S(0.1f)), Broken(c, r, Material.Concrete).Lerp(c, 0.5f), s, 0f);
+            Piece(l, new V3(0.15f + r.Float() * 0.7f, 0, 0.15f + r.Float() * 0.7f), half, new V3(r.Range(-0.1f, 0.1f), r.Float() * 6f, r.Range(-0.1f, 0.1f)), Broken(c, r, Material.Concrete).Lerp(c, 0.5f), s, 0f);
         }
         DustPatch(l, r, c);
     }
 
     /// <summary>A little of its own dust round it: two small turned drifts in the pieces' own colour, not a pale square pad.</summary>
-    static void DustPatch(List<ShapeBox> l, Pick r, Rgb c)
+    static void DustPatch(List<ShapeBox> l, Rng r, Rgb c)
     {
         for (int i = 0; i < 2; i++)
-            Piece(l, new V3(0.25f + r.F() * 0.5f, 0, 0.25f + r.F() * 0.5f), new V3(0.1f + r.F() * 0.12f, 0.004f, 0.08f + r.F() * 0.1f), new V3(0, r.F() * 6f, 0), c.Lerp(Dust, 0.25f).Scale(0.85f + r.F() * 0.1f), Surface.Matte, 0.014f);
+            Piece(l, new V3(0.25f + r.Float() * 0.5f, 0, 0.25f + r.Float() * 0.5f), new V3(0.1f + r.Float() * 0.12f, 0.004f, 0.08f + r.Float() * 0.1f), new V3(0, r.Float() * 6f, 0), c.Lerp(Dust, 0.25f).Scale(0.85f + r.Float() * 0.1f), Surface.Matte, 0.014f);
     }
 
     /// <summary>Where a lot came down at once: a mound of chunks over its dust, a slab across it, bars sticking out at angles.</summary>
-    static void HeapPile(List<ShapeBox> l, Pick r, Rgb c, Surface s, Material m)
+    static void HeapPile(List<ShapeBox> l, Rng r, Rgb c, Surface s, Material m)
     {
         l.Add(new ShapeBox(new V3(0.04f, 0, 0.04f), new V3(0.96f, 0.05f, 0.96f), c.Lerp(Dust, 0.45f), Surface.Matte, true));
         // Layers, each a little smaller and resting on the one under it.
@@ -164,63 +164,63 @@ public static class Debris
             int n = 5 - layer;
             for (int i = 0; i < n; i++)
             {
-                float ang = (i + r.F() * 0.6f) / n * MathF.Tau, d = reach * (0.45f + r.F() * 0.55f);
-                var half = new V3(a * (0.7f + r.F() * 0.5f), a * (0.5f + r.F() * 0.3f), a * (0.7f + r.F() * 0.5f));
-                var (_, t) = Piece(l, new V3(0.5f + MathF.Cos(ang) * d, 0, 0.5f + MathF.Sin(ang) * d), half, new V3(r.S(0.5f), r.F() * 6f, r.S(0.5f)), Broken(c, r, m), s, y);
+                float ang = (i + r.Float() * 0.6f) / n * MathF.Tau, d = reach * (0.45f + r.Float() * 0.55f);
+                var half = new V3(a * (0.7f + r.Float() * 0.5f), a * (0.5f + r.Float() * 0.3f), a * (0.7f + r.Float() * 0.5f));
+                var (_, t) = Piece(l, new V3(0.5f + MathF.Cos(ang) * d, 0, 0.5f + MathF.Sin(ang) * d), half, new V3(r.Range(-0.5f, 0.5f), r.Float() * 6f, r.Range(-0.5f, 0.5f)), Broken(c, r, m), s, y);
                 top = MathF.Max(top, t);
             }
             y = MathF.Min(y + (top - y) * 0.6f, 0.75f); // the slab across the top stays in its cell
         }
         // A slab caught across the top of it.
-        Piece(l, new V3(0.5f + r.S(0.1f), 0, 0.5f + r.S(0.1f)), new V3(0.26f, 0.05f, 0.34f), new V3(0.25f + r.F() * 0.3f, r.F() * 6f, r.S(0.2f)), c.Scale(0.95f), s, y - 0.06f);
+        Piece(l, new V3(0.5f + r.Range(-0.1f, 0.1f), 0, 0.5f + r.Range(-0.1f, 0.1f)), new V3(0.26f, 0.05f, 0.34f), new V3(0.25f + r.Float() * 0.3f, r.Float() * 6f, r.Range(-0.2f, 0.2f)), c.Scale(0.95f), s, y - 0.06f);
         if (Reinforced(m))
-            for (int i = 0; i < 2 + r.Int(2); i++)
+            for (int i = 0; i < 2 + r.Below(2); i++)
             {
-                float ang = r.F() * MathF.Tau;
-                var dir = new V3(MathF.Cos(ang), 0.35f + r.F() * 0.6f, MathF.Sin(ang)).Normalized();
-                Bar(l, r, Inside(new V3(0.5f + MathF.Cos(ang) * 0.12f, y * 0.7f, 0.5f + MathF.Sin(ang) * 0.12f), 0.15f), dir, 0.18f + r.F() * 0.2f);
+                float ang = r.Float() * MathF.Tau;
+                var dir = new V3(MathF.Cos(ang), 0.35f + r.Float() * 0.6f, MathF.Sin(ang)).Normalized();
+                Bar(l, r, Inside(new V3(0.5f + MathF.Cos(ang) * 0.12f, y * 0.7f, 0.5f + MathF.Sin(ang) * 0.12f), 0.15f), dir, 0.18f + r.Float() * 0.2f);
             }
     }
 
     /// <summary>The ceiling come down: its tiles lying where they dropped, one propped on another, in a drift of plaster dust.</summary>
-    static void TileFall(List<ShapeBox> l, Pick r, Rgb c)
+    static void TileFall(List<ShapeBox> l, Rng r, Rgb c)
     {
         // The dust lies in drifts, not a sheet: a few small turned patches, greyed by the years.
         Rgb plaster = c.Lerp(Dust, 0.45f).Scale(0.78f);
-        for (int i = 0; i < 2 + r.Int(2); i++)
-            Piece(l, new V3(0.2f + r.F() * 0.6f, 0, 0.2f + r.F() * 0.6f), new V3(0.08f + r.F() * 0.14f, 0.004f, 0.06f + r.F() * 0.12f), new V3(0, r.F() * 6f, 0), plaster.Scale(0.9f + r.F() * 0.15f), Surface.Matte, 0.014f);
-        int n = 2 + r.Int(3);
+        for (int i = 0; i < 2 + r.Below(2); i++)
+            Piece(l, new V3(0.2f + r.Float() * 0.6f, 0, 0.2f + r.Float() * 0.6f), new V3(0.08f + r.Float() * 0.14f, 0.004f, 0.06f + r.Float() * 0.12f), new V3(0, r.Float() * 6f, 0), plaster.Scale(0.9f + r.Float() * 0.15f), Surface.Matte, 0.014f);
+        int n = 2 + r.Below(3);
         V3 last = default;
         for (int i = 0; i < n; i++)
         {
             // The last of three or more is propped on the one before it, its low edge on the floor beside it: laid across
             // that tile, not leaning on nothing.
             bool propped = i == n - 1 && n > 2;
-            float tilt = propped ? 0.2f : r.S(0.03f);
-            Rgb t = Tile.Lerp(new Rgb(0x8a, 0x7a, 0x5a), r.F() * 0.35f); // stained by the water that brought them down
-            V3 at = propped ? new V3(last.X + 0.06f, 0, last.Z) : new V3(0.2f + r.F() * 0.6f, 0, 0.2f + r.F() * 0.6f);
-            var (centre, _) = Piece(l, at, new V3(0.1f + r.F() * 0.05f, 0.008f, 0.1f + r.F() * 0.05f), new V3(tilt, propped ? 0f : r.F() * 6f, r.S(0.03f)), t.Scale(0.8f), Surface.Matte, 0f);
+            float tilt = propped ? 0.2f : r.Range(-0.03f, 0.03f);
+            Rgb t = Tile.Lerp(new Rgb(0x8a, 0x7a, 0x5a), r.Float() * 0.35f); // stained by the water that brought them down
+            V3 at = propped ? new V3(last.X + 0.06f, 0, last.Z) : new V3(0.2f + r.Float() * 0.6f, 0, 0.2f + r.Float() * 0.6f);
+            var (centre, _) = Piece(l, at, new V3(0.1f + r.Float() * 0.05f, 0.008f, 0.1f + r.Float() * 0.05f), new V3(tilt, propped ? 0f : r.Float() * 6f, r.Range(-0.03f, 0.03f)), t.Scale(0.8f), Surface.Matte, 0f);
             last = centre;
         }
     }
 
     /// <summary>Joists and boards down at angles across each other.</summary>
-    static void Timbers(List<ShapeBox> l, Pick r, Rgb c)
+    static void Timbers(List<ShapeBox> l, Rng r, Rgb c)
     {
         Rgb w = c.Lerp(Wood, 0.3f);
         float y = 0f;
-        for (int i = 0; i < 2 + r.Int(2); i++)
+        for (int i = 0; i < 2 + r.Below(2); i++)
         {
-            var (_, top) = Piece(l, new V3(0.5f + r.S(0.12f), 0, 0.5f + r.S(0.12f)), new V3(0.05f + r.F() * 0.03f, 0.04f + r.F() * 0.03f, 0.4f + r.F() * 0.05f), new V3(r.S(0.25f), r.F() * 6f, r.S(0.1f)), w.Scale(0.75f + r.F() * 0.3f), Surface.Matte, y);
+            var (_, top) = Piece(l, new V3(0.5f + r.Range(-0.12f, 0.12f), 0, 0.5f + r.Range(-0.12f, 0.12f)), new V3(0.05f + r.Float() * 0.03f, 0.04f + r.Float() * 0.03f, 0.4f + r.Float() * 0.05f), new V3(r.Range(-0.25f, 0.25f), r.Float() * 6f, r.Range(-0.1f, 0.1f)), w.Scale(0.75f + r.Float() * 0.3f), Surface.Matte, y);
             y = MathF.Min(top - 0.04f, 0.2f);
         }
         DustPatch(l, r, c.Scale(0.7f));
     }
 
-    static void Shards(List<ShapeBox> l, Pick r, Rgb c)
+    static void Shards(List<ShapeBox> l, Rng r, Rgb c)
     {
         for (int i = 0; i < 5; i++)
-            Piece(l, new V3(0.15f + r.F() * 0.7f, 0, 0.15f + r.F() * 0.7f), new V3(0.03f + r.F() * 0.08f, 0.004f, 0.02f + r.F() * 0.06f), new V3(r.S(0.15f), r.F() * 6f, r.S(0.15f)), c.Scale(0.9f + r.F() * 0.3f), Surface.Glass, 0f);
+            Piece(l, new V3(0.15f + r.Float() * 0.7f, 0, 0.15f + r.Float() * 0.7f), new V3(0.03f + r.Float() * 0.08f, 0.004f, 0.02f + r.Float() * 0.06f), new V3(r.Range(-0.15f, 0.15f), r.Float() * 6f, r.Range(-0.15f, 0.15f)), c.Scale(0.9f + r.Float() * 0.3f), Surface.Glass, 0f);
     }
 
     /// <summary>
@@ -230,7 +230,7 @@ public static class Debris
     /// </summary>
     public static void Bars(List<ShapeBox> l, Block b, Int3 p)
     {
-        var r = new Pick(Hash.Cell(p, 157));
+        var r = new Rng(Hash.Of(157, p.X, p.Y, p.Z));
         Int3 f = b.Facing.Vec();
         var into = new V3(-f.X, -f.Y, -f.Z); // away from the face, into this cell: the way the bar ran inside the slab or wall
         bool up = f.Y != 0;
@@ -242,21 +242,21 @@ public static class Debris
         foreach (float a in new[] { 0.2f, 0.4f, 0.6f, 0.8f })
             foreach (float c in up ? new[] { 0.35f, 0.65f } : new[] { 0.5f })
             {
-                if (r.F() < 0.25f) continue;
-                V3 from = face + u * (a - 0.5f + r.S(0.04f)) + v * (c - 0.5f + r.S(0.04f)) + into * 0.004f;
-                V3 dir = (into + u * r.S(0.06f) + v * r.S(0.06f)).Normalized();
-                Bar(l, r, from, dir, 0.4f + r.F() * 0.6f, up, 0.04f);
+                if (r.Float() < 0.25f) continue;
+                V3 from = face + u * (a - 0.5f + r.Range(-0.04f, 0.04f)) + v * (c - 0.5f + r.Range(-0.04f, 0.04f)) + into * 0.004f;
+                V3 dir = (into + u * r.Range(-0.06f, 0.06f) + v * r.Range(-0.06f, 0.06f)).Normalized();
+                Bar(l, r, from, dir, 0.4f + r.Float() * 0.6f, up, 0.04f);
                 if (++n >= 5) return;
             }
     }
 
     /// <summary>A bar of reinforcing out of a broken edge: a straight run the way it was cast, then bent where it gave (down under its weight when it ran level, over to one side when it stood up).</summary>
-    public static void Bar(List<ShapeBox> l, Pick r, V3 from, V3 dir, float length, bool upright = false, float T = 0.022f)
+    public static void Bar(List<ShapeBox> l, Rng r, V3 from, V3 dir, float length, bool upright = false, float T = 0.022f)
     {
-        float first = Fit(from, dir, length * (0.5f + r.F() * 0.25f));
-        Rgb rust = Rust.Lerp(new Rgb(0x8a, 0x52, 0x30), r.F());
+        float first = Fit(from, dir, length * (0.5f + r.Float() * 0.25f));
+        Rgb rust = Rust.Lerp(new Rgb(0x8a, 0x52, 0x30), r.Float());
         V3 mid = Rod(l, from, dir, first, T, rust);
-        var bent = upright ? (dir * 0.8f + new V3(r.S(1f), 0, r.S(1f)).Normalized() * 0.7f).Normalized() : (dir + new V3(r.S(0.2f), -0.7f - r.F() * 0.5f, r.S(0.2f))).Normalized();
+        var bent = upright ? (dir * 0.8f + new V3(r.Range(-1f, 1f), 0, r.Range(-1f, 1f)).Normalized() * 0.7f).Normalized() : (dir + new V3(r.Range(-0.2f, 0.2f), -0.7f - r.Float() * 0.5f, r.Range(-0.2f, 0.2f))).Normalized();
         // (A bent end that would reach the floor stops short of it: a bar hangs, it never lies along a face.)
         float rest = Fit(mid, bent, length - first);
         if (rest > 0.03f) Rod(l, mid, bent, rest, T, rust.Scale(0.85f));
@@ -318,21 +318,6 @@ public static class Debris
         var centre = new V3(cx, cy, cz);
         l.Add(new ShapeBox(centre - half, centre + half, c, s, false, tilt));
         return (centre, cy + y1);
-    }
-
-    /// <summary>A cell's own small stream of numbers, so a pile looks the same every time it is drawn.</summary>
-    public struct Pick
-    {
-        ulong _s;
-        public Pick(ulong seed) => _s = seed | 1;
-        ulong Next()
-        {
-            _s ^= _s << 13; _s ^= _s >> 7; _s ^= _s << 17;
-            return _s;
-        }
-        public float F() => (Next() >> 40) / (float)(1 << 24);
-        public float S(float k) => (F() * 2f - 1f) * k;
-        public int Int(int n) => (int)(Next() % (ulong)n);
     }
 
     // ---- where it lies ------------------------------------------------------------------------

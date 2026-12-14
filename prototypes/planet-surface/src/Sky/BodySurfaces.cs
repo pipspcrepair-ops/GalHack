@@ -190,8 +190,8 @@ public sealed class BodySurfaces
     /// <summary>A giant: its colour and band, in bands that wander and shear, with its great storm and the lesser ones (its <see cref="Geography"/>).</summary>
     static byte[] Giant(Orbiter b)
     {
-        var drift = new Fractal(Hash.Of(b.Seed, 0x5752), 0.8, 4);
-        var streaks = new Fractal(Hash.Of(b.Seed, 0x5354), 0.3, 4, 0.55f);
+        var drift = new Fractal(Hash.Of(b.Anchor.Key, 0x5752), 0.8, 4);
+        var streaks = new Fractal(Hash.Of(b.Anchor.Key, 0x5354), 0.3, 4, 0.55f);
         Geography geo = b.Geography;
         float phase = geo.BandPhase, count = geo.BandCount;
         var pixels = new byte[Width * Height * 4];

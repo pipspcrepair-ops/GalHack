@@ -13,7 +13,7 @@ public partial class Spaceflight
     {
         // Round a body with no ground no surface's sky stands under you: the zone's own frame, turned into the system's.
         if (Game.InOrbit && !Orbit.HasGlobe) return GalaxySky.Basis(N.Quaternion.Conjugate(WorldToSystem(Orbit))) * (Stars.Field.Inverse() * new Vector3(catalogue.X, catalogue.Y, catalogue.Z));
-        SkyRig sky = Game.Surface.Sky;
+        SkyRig sky = Below.Sky; // the sky of the world you are on, or over
         return (sky.Stars.Field * sky.SkyToStars).Inverse() * new Vector3(catalogue.X, catalogue.Y, catalogue.Z);
     }
 

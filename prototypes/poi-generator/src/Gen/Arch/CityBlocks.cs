@@ -41,7 +41,7 @@ public static class CityBlocks
 
     public static void Compose(Canvas c, Rng rng, LayoutHints? hints, TechLevel tech, SitePart part)
     {
-        CityLot lot = hints?.Lot ?? new CityLot(part.Arg("kind", "tower"), part.Int("w", 18), part.Int("d", 17), part.Int("storeys", 12), (int)(rng.NextU64() % 64), 0f);
+        CityLot lot = hints?.Lot ?? new CityLot(part.Arg("kind", "tower"), part.Int("w", 18), part.Int("d", 17), part.Int("storeys", 12), (int)(rng.Next() % 64), 0f);
         var p = new Plot(c, rng, tech, hints?.Front ?? Dir.North);
         // A city's lot is the whole place (a works shed on an airfield is a piece of a bigger one).
         if (hints?.Lot != null)
@@ -118,7 +118,7 @@ public static class CityBlocks
             foreach (var (u, v) in cells)
             {
                 if (!Open(u, rise, v) || rise > 0 && !Open(u, rise - 1, v) && p.Get(u, rise - 1, v).Type != BlockType.Cube) continue;
-                if (Hash.Cell(new Int3(u / 2, rise, v / 2), 0xFE7u + (uint)lot.Style) % 100 < down) continue;
+                if (Hash.Of(0xFE7u + (uint)lot.Style, u / 2, rise, v / 2) % 100 < down) continue;
                 p.Put(u, rise, v, b);
             }
         }
@@ -156,8 +156,8 @@ public static class CityBlocks
         for (int n = 0; n < count; n++)
         {
             bool alongI = p.R.Chance(0.5f);
-            int len = p.R.Range(2, 5);
-            int i = p.R.Range(i0, Math.Max(i0 + 1, i1 - (alongI ? len : 0) + 1)), k = p.R.Range(k0, Math.Max(k0 + 1, k1 - (alongI ? 0 : len) + 1));
+            int len = p.R.Between(2, 4);
+            int i = p.R.Between(i0, Math.Max(i0 + 1, i1 - (alongI ? len : 0) + 1) - 1), k = p.R.Between(k0, Math.Max(k0 + 1, k1 - (alongI ? 0 : len) + 1) - 1);
             bool clear = true;
             for (int t = 0; t < len && clear; t++)
             {
@@ -312,7 +312,7 @@ public static class CityBlocks
         int holes = (int)(lot.Fall * 6);
         for (int n = 0; n < holes; n++)
         {
-            int i = i0 + 2 + p.R.Range(0, Math.Max(1, i1 - i0 - 4)), k = k0 + 2 + p.R.Range(0, Math.Max(1, k1 - k0 - 4));
+            int i = i0 + 2 + p.R.Below(Math.Max(1, i1 - i0 - 4)), k = k0 + 2 + p.R.Below(Math.Max(1, k1 - k0 - 4));
             p.Dig(i, roofJ, k, Math.Min(i1 - 2, i + 1), roofJ, Math.Min(k1 - 2, k + 1));
         }
     }
@@ -324,9 +324,9 @@ public static class CityBlocks
         int notches = 1 + (int)(lot.Fall * 5);
         for (int n = 0; n < notches; n++)
         {
-            int side = p.R.Range(0, 4), wide = p.R.Range(1, 3), deep = p.R.Range(1, 3);
-            int a = side < 2 ? p.R.Range(i0 + 1, Math.Max(i0 + 2, i1 - wide)) : side == 2 ? i0 : i1;
-            int b = side >= 2 ? p.R.Range(k0 + 1, Math.Max(k0 + 2, k1 - wide)) : side == 0 ? k0 : k1;
+            int side = p.R.Below(4), wide = p.R.Between(1, 2), deep = p.R.Between(1, 2);
+            int a = side < 2 ? p.R.Between(i0 + 1, Math.Max(i0 + 2, i1 - wide) - 1) : side == 2 ? i0 : i1;
+            int b = side >= 2 ? p.R.Between(k0 + 1, Math.Max(k0 + 2, k1 - wide) - 1) : side == 0 ? k0 : k1;
             int a1 = side < 2 ? a + wide - 1 : a, b1 = side >= 2 ? b + wide - 1 : b;
             p.Dig(a, roofJ + 1 - deep, b, a1, roofJ + 1, b1);
         }

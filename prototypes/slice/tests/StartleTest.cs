@@ -349,7 +349,7 @@ public partial class StartleTest : Node
         var notes = new List<string>();
         foreach (Species s in kinds)
         {
-            var sim = new WildSim(data, new Terrain((x, z) => 0f, 120f), new Wildlife.NavGrid(120f, 3f));
+            var sim = new WildSim(data, new Terrain((x, z) => 0f, 120f), new Wildlife.NavGrid(120f, 3f)) { Arms = Arming.Bare };
             var you = new DummyTarget { Position = new Vector3(0f, 0f, 10f), Health = new Health(1e9f), Forward = Vector3.Back };
             sim.Targets.Add(you);
             List<Creature> band = sim.SpawnGroup(s, Vector3.Zero, 4);

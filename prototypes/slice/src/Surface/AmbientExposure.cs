@@ -12,7 +12,8 @@ namespace Slice.Surface;
 /// </summary>
 public partial class AmbientExposure : Node3D
 {
-    public SurfaceZone Zone;
+    /// <summary>The world measured: the one the listener is in, read at every survey (ARCHITECTURE.md rule 12, the drawn world's view).</summary>
+    public Func<SurfaceZone> World;
     public Func<Vector3> Eye;
 
     /// <summary>Roof over the eye, 0 (open sky) to 1 (solid above).</summary>
@@ -43,7 +44,7 @@ public partial class AmbientExposure : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Held || Zone == null || Eye == null) return;
+        if (Held || World == null || Eye == null) return;
         if ((_timer -= (float)delta) > 0f) return;
         _timer = Poll;
         Survey();
@@ -52,8 +53,9 @@ public partial class AmbientExposure : Node3D
     /// <summary>Measures now (from a physics step).</summary>
     public void Survey()
     {
+        SurfaceZone here = World();
         Vector3 eye = Eye();
-        WorldQuery world = Zone.Query;
+        WorldQuery world = here.Query;
         bool Blocked(Vector3 to) => !world.Clear(eye, to, Mask.Cover);
 
         // Roof: straight up counts most, four slanted rays catch an overhang or a doorway's lintel.
@@ -72,20 +74,24 @@ public partial class AmbientExposure : Node3D
                 walled += Mathf.Clamp((WallReach - hit.Distance) / (WallReach - 4f), 0f, 1f) / Round;
         }
         float lee = 0f;
-        Vector3 wind = Zone.Weather.Sim.WindAt(eye);
+        Vector3 wind = here.Weather.Sim.WindAt(eye);
         if (wind.Length() > 0.5f)
         {
             Vector3 upwind = -wind.Normalized();
             foreach (float h in new[] { 0f, 3f, 8f })
                 if (Blocked(eye + upwind * 40f + Vector3.Up * h)) lee += 1f / 3f;
         }
-        float ground = Zone.Grounds.Natural(eye.X, eye.Z), ring = 0f;
-        for (int i = 0; i < Round; i++)
+        float relief = 0f; // (none with no ground under you: space)
+        if (here.HasGround)
         {
-            float a = i * MathF.Tau / Round;
-            ring += Zone.Grounds.Natural(eye.X + MathF.Cos(a) * 60f, eye.Z + MathF.Sin(a) * 60f) / Round;
+            float ground = here.Grounds.Natural(eye.X, eye.Z), ring = 0f;
+            for (int i = 0; i < Round; i++)
+            {
+                float a = i * MathF.Tau / Round;
+                ring += here.Grounds.Natural(eye.X + MathF.Cos(a) * 60f, eye.Z + MathF.Sin(a) * 60f) / Round;
+            }
+            relief = Mathf.Clamp(ground - ring, -40f, 40f);
         }
-        float relief = Mathf.Clamp(ground - ring, -40f, 40f);
         const float K = 0.5f; // eased: a step through a door is not a click
         Cover += (cover - Cover) * K;
         Walled += (walled - Walled) * K;

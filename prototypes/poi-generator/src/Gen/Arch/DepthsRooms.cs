@@ -107,7 +107,7 @@ internal sealed partial class Depths
             if (def.Id == "vault" || def.Prefer == "end") score += (far - d) * 0.6f;
             if (def.Prefer == "entrance") score += d * 0.6f;
             if (def.Id == "vault" && Joints.Count(j => j.A == s || j.B == s) == 1) score -= 3f;
-            score += R.Float(0f, 1.5f);
+            score += R.Range(0f, 1.5f);
             if (score < bestScore) { bestScore = score; best = s; }
         }
         return best;

@@ -293,7 +293,7 @@ public sealed class WorldRoll
             _breakLeft = Fork("break").Chance(0.04f) ? 1 : 0;
         }
 
-        public Rng Fork(string name) => new(Hash.Combine(_seed, Hash.Of(name)));
+        public Rng Fork(string name) => new(Hash.Of(_seed, Hash.Of(name)));
 
         IEnumerable<WorldLayer> Table(LayerKind k) => _lib.Layers.Where(l => l.Kind == k);
 
@@ -441,7 +441,7 @@ public sealed class WorldRoll
         var roll = new WorldRoll { Depth = depth };
         // A world whose place in the galaxy is known lies in that place's zone.
         if (depth >= 0f && given.First(LayerKind.Zone) == null) given.Set(LayerKind.Zone, WorldForce.ZoneAt(depth));
-        var w = new Roller(lib, roll, Hash.Combine(seed, 0x7EEEA5UL), given);
+        var w = new Roller(lib, roll, Hash.Of(seed, 0x7EEEA5UL), given);
         string a = archetype.ToLowerInvariant() + ".";
 
         // The body.

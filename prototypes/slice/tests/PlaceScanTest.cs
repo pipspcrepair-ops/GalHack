@@ -145,7 +145,7 @@ public partial class PlaceScanTest : Node
         for (int i = 0; i < planet.Pois.Count; i++)
             if (!planet.Pois[i].Family.Space && city?.Sites.Contains(planet.Pois[i]) != true 
                 && (planet.Pois[i].Whole is not { } whole || (whole.Anchor ?? whole.Parts[0]) == planet.Pois[i]))
-                all.Add(($"poi{i}", planet.NearestCopy(new Vector3(planet.Pois[i].Origin.X, feet.Y, planet.Pois[i].Origin.Z), feet)));
+                all.Add((Slice.Game.Seeds.Record(planet.Pois[i].Id), planet.NearestCopy(new Vector3(planet.Pois[i].Origin.X, feet.Y, planet.Pois[i].Origin.Z), feet)));
         if (city != null) all.Add(("city", planet.NearestCopy(new Vector3((float)city.CenterX, feet.Y, (float)city.CenterZ), feet)));
         return all.Where(e => Flat(e.Item2, feet) <= range).ToList();
     }

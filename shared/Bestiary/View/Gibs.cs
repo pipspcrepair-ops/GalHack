@@ -64,7 +64,7 @@ public partial class Gibs : Node3D
             Throw(mesh, material, box, at, middle, from, force, rng);
         }
         // What was inside: lumps of flesh, or a machine's works.
-        int bits = 4 + rng.Int(0, 3);
+        int bits = 4 + rng.Between(0, 3);
         float size = MathF.Max(0.06f, s.Figure != null ? s.Figure.Height * 0.05f : s.Body.Size * 0.06f);
         for (int k = 0; k < bits; k++)
         {
@@ -156,7 +156,7 @@ public partial class Gibs : Node3D
         float w = Math.Clamp(width, 0.3f, 3f);
         root.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(w * 2.4f, w * 2.4f), Orientation = PlaneMesh.OrientationEnum.Y, Material = _scorch }, Position = Vector3.Up * 0.012f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // The heap: a low mound and a few clumps round it, sitting on the ground (their bottoms flat on it).
-        int clumps = 3 + rng.Int(0, 3);
+        int clumps = 3 + rng.Between(0, 3);
         for (int k = 0; k <= clumps; k++)
         {
             float r = k == 0 ? w * 0.42f : w * rng.Range(0.1f, 0.2f);

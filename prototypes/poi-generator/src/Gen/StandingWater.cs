@@ -55,7 +55,7 @@ public static class StandingWater
             float x0 = c.X, z0 = c.Z, x1 = c.X + 1, z1 = c.Z + 1, y = c.Y + Depth;
             if (!Dirs.Horizontal.Any(d => wet.Contains(c + d.Vec())))
             {
-                uint h = Hash.Cell(c, 57);
+                uint h = (uint)Hash.Of(57, c.X, c.Y, c.Z);
                 x0 += 0.05f + h % 97 / 97f * 0.2f; z0 += 0.05f + h / 97 % 89 / 89f * 0.2f;
                 x1 -= 0.05f + h / 8633 % 83 / 83f * 0.2f; z1 -= 0.05f + h / 688_939 % 79 / 79f * 0.2f;
             }

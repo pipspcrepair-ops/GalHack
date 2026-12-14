@@ -5,7 +5,6 @@ using Planets.Gen;
 using PlanetSurface.World;
 using PoiGenerator.Gen;
 using Wildlife;
-using Rng = Wildlife.Rng;
 
 namespace Slice.Surface;
 
@@ -144,7 +143,7 @@ public partial class Schools : Node3D
             if (_schools.Count < MostSchools && Place(Planet.Terrain, eye, Near, Keep, rng) is { } spot)
                 _schools.Add(new School
                 {
-                    Center = spot.At, Bed = spot.Bed, Surface = spot.Surface, Count = rng.Int(8, 24), Radius = rng.Range(0.8f, 2.2f), Phase = rng.Range(0f, 10f),
+                    Center = spot.At, Bed = spot.Bed, Surface = spot.Surface, Count = rng.Between(8, 24), Radius = rng.Range(0.8f, 2.2f), Phase = rng.Range(0f, 10f),
                     Drift = new Vector3(rng.Range(-1f, 1f), 0f, rng.Range(-1f, 1f)).Normalized() * rng.Range(0.3f, 0.8f),
                 });
         }

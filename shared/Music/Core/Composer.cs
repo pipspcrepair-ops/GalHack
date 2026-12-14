@@ -114,7 +114,7 @@ public sealed class WorldVoice
     public static WorldVoice Of(MusicWorld w)
     {
         MoodProfile home = MoodProfile.Of(w.Type);
-        var rng = new DroneRng(w.Seed * 0x9E3779B97F4A7C15UL ^ ((ulong)w.Type + 1) * 0xD1B54A32D192ED03UL);
+        var rng = new Rng(Hash.Of(w.Seed, (long)w.Type + 1));
 
         // A red sun sits a little lower than a blue one, on any world.
         float root = MathF.Exp(rng.Range(MathF.Log(home.RootLow), MathF.Log(home.RootHigh)));
@@ -124,7 +124,7 @@ public sealed class WorldVoice
         scale.AddRange(Uppers[rng.Pick(home.Upper)]);
         if (scale.Count >= 6 && rng.Chance(0.5f))
         {
-            int drop = 1 + rng.Int(scale.Count - 1);
+            int drop = 1 + rng.Below(scale.Count - 1);
             if (MathF.Abs(scale[drop] - 1.5f) > 0.02f && MathF.Abs(scale[drop] - 4f / 3f) > 0.02f) scale.RemoveAt(drop);
         }
 
@@ -134,7 +134,7 @@ public sealed class WorldVoice
             : w.Tech < 0.67f ? new[] { ToneKind.Bowed, ToneKind.Horn, ToneKind.Bell, ToneKind.Choir }
             : new[] { ToneKind.Glass, ToneKind.Choir, ToneKind.Wire, ToneKind.Bowed };
 
-        int length = 3 + rng.Int(4), at = 0;
+        int length = 3 + rng.Below(4), at = 0;
         var motif = new int[length];
         var lengths = new float[length];
         float[] beats = { 1f, 1f, 2f, 2f, 3f, 4f };
@@ -152,7 +152,7 @@ public sealed class WorldVoice
         for (int i = 0; i < draws.Length; i++)
         {
             draws[i] = rng.Float();
-            replacements[i] = rng.Int(1000);
+            replacements[i] = rng.Below(1000);
         }
 
         return new WorldVoice

@@ -117,9 +117,9 @@ public sealed partial class WeatherSim
     {
         if (s.FrontRun != null) return ShapeOf(s.FrontRun);
         if (s.FrontShape != null && s.FrontSpan == WorldSize) return s.FrontShape;
-        var rng = new Rng(Rng.Key(Seed, 0xF50E7, s.Index));
+        var rng = new Rng(Hash.Of(Seed, 0xF50E7, s.Index));
         Vector2 span = Span, from = SpanFrom;
-        Vector3 anchor = s.Anchor ?? new Vector3(from.X + rng.NextFloat() * span.X, 0f, from.Y + rng.NextFloat() * span.Y);
+        Vector3 anchor = s.Anchor ?? new Vector3(from.X + rng.Float() * span.X, 0f, from.Y + rng.Float() * span.Y);
         float speed = FrontSpeed(s.To.WindSpeed);
         Front f = MakeFront(anchor, 0f, s.To.Wind, speed, rng, FrontIds + s.Index);
         f.Origin = f.Centre;
@@ -188,13 +188,13 @@ public sealed partial class WeatherSim
         var (heading, period, spacing, shear) = Front.Lattice(wind, WorldSize, MinFrontSpacing);
         float bow = MathF.Min(rng.Range(500f, 1400f), spacing * 0.12f);
         float reach = spacing * 0.5f - bow;
-        float seed = rng.NextFloat(), along = rng.Range(0f, period);
+        float seed = rng.Float(), along = rng.Range(0f, period);
         var f = new Front
         {
             Id = id, Kind = FrontKind.Storm, Heading = heading, Speed = speed, Period = period, Spacing = spacing, Shear = shear, Bow = bow,
             Bows = Math.Max(1, (int)MathF.Round(period / 22000f)), Bays = Math.Max(2, (int)MathF.Round(period / 5000f)),
             Depth = MathF.Min(rng.Range(7000f, 14000f), reach * 0.85f),
-            Severity = rng.Range(0.5f, 1f), Roll = roll ?? rng.NextFloat() < 0.3f,
+            Severity = rng.Range(0.5f, 1f), Roll = roll ?? rng.Float() < 0.3f,
             Seed = seed,
         };
         // Its edge passes the point's stretch of it `distance` upwind of it.
@@ -213,7 +213,7 @@ public sealed partial class WeatherSim
     public Front StartFront(FrontKind kind, Vector3 observer, float distance, Vector2? wind = null, bool? roll = null)
     {
         int id = _nextId++;
-        Front f = MakeFront(observer, distance, wind ?? Current.Wind, FrontSpeed(Current.WindSpeed), new Rng(Rng.Key(Seed, 0x57A27, id)), id, roll);
+        Front f = MakeFront(observer, distance, wind ?? Current.Wind, FrontSpeed(Current.WindSpeed), new Rng(Hash.Of(Seed, 0x57A27, id)), id, roll);
         (f.Origin, f.Since) = (f.Centre, Time);
         _placedFront = (f, Due(Time, Data.Cells.FrontSight / 7f));
         Reread();
@@ -283,7 +283,7 @@ public sealed partial class WeatherSim
         for (int k = 0; k < slots; k++)
         {
             float u = (k + 0.5f) * spacing - f.Period * 0.5f + (Fract(MathF.Sin(k * 12.9898f + f.Id * 78.233f) * 43758.547f) - 0.5f) * spacing * 0.35f;
-            ulong key = Rng.Key(Seed, 0xCE11F, f.Id, k);
+            ulong key = Hash.Of(Seed, 0xCE11F, f.Id, k);
             float radius = Rng.Range(ref key, r.RadiusMin, r.RadiusMax);
             Cell((int)(key >> 33), f.EdgeAt(u, f.Centre) - back * radius * Rng.Range(ref key, 0.55f, 0.85f), radius, f.Strength, true);
         }
@@ -302,7 +302,7 @@ public sealed partial class WeatherSim
             if (s.Start + r.LifeSeconds < Time) break;
             if (!Snapped(s) || s.Anchor is not Vector3 at || s.Start < _cellsCut || (!FrontsOff && !double.IsNaN(s.FrontFrom)) || Storminess(s.To) < 0.7f) continue;
             double age = Time - s.Start;
-            ulong key = Rng.Key(Seed, 0xCE1F, s.Index);
+            ulong key = Hash.Of(Seed, 0xCE1F, s.Index);
             Vector2 drift = s.To.Wind * r.DriftShare * (float)age;
             Cell((int)(key >> 33), at + new Vector3(drift.X, 0f, drift.Y), Rng.Range(ref key, r.RadiusMin, r.RadiusMax), Clamp01((r.LifeSeconds - age) / r.GrowSeconds), false);
         }
@@ -335,11 +335,11 @@ public sealed partial class WeatherSim
             for (int i = 0; i < nx; i++)
             for (int j = 0; j < nz; j++)
             {
-                ulong key = Rng.Key(Seed, 0xCE11, i * 4096 + j, (long)k, phase);
-                float needs = Rng.Unit(ref key);
+                ulong key = Hash.Of(Seed, 0xCE11, i * 4096 + j, (long)k, phase);
+                float needs = Rng.Float(ref key);
                 float strength = envelope * Front.Smooth(needs, needs + 0.15f, stands);
                 if (strength < 0.005f) continue;
-                float x = from.X + (i + Rng.Unit(ref key)) * size.X + drift.X, z = from.Y + (j + Rng.Unit(ref key)) * size.Y + drift.Y;
+                float x = from.X + (i + Rng.Float(ref key)) * size.X + drift.X, z = from.Y + (j + Rng.Float(ref key)) * size.Y + drift.Y;
                 Cell((int)(key >> 33), new Vector3(x, 0f, z), Rng.Range(ref key, r.RadiusMin, r.RadiusMax), strength, false);
             }
         }
@@ -449,16 +449,16 @@ public sealed partial class WeatherSim
             for (int slot = 0; s.Start + slot * every < s.End; slot++)
             for (int q = 0; q < nx * nz; q++)
             {
-                ulong key = Rng.Key(Seed, 0xD057, q, s.Index * 1024L + slot);
+                ulong key = Hash.Of(Seed, 0xD057, q, s.Index * 1024L + slot);
                 if (!_storms.TryGetValue(key, out Rolled known))
                 {
                     ulong roll = key;
                     float life = Rng.Range(ref roll, r.LifeMin, r.LifeMax);
-                    double opens = s.Start + slot * every, born = opens + Rng.Unit(ref roll) * Math.Min(every, s.End - opens);
+                    double opens = s.Start + slot * every, born = opens + Rng.Float(ref roll) * Math.Min(every, s.End - opens);
                     if (born > Time) continue; // not born yet: nothing to keep
                     Vector3 at = default;
                     for (int tries = 0; tries < 4 && (tries == 0 || DustGroundAt(at) < r.FormGround); tries++)
-                        at = new Vector3(from.X + (q % nx + Rng.Unit(ref roll)) * size.X, 0f, from.Y + (q / nx + Rng.Unit(ref roll)) * size.Y);
+                        at = new Vector3(from.X + (q % nx + Rng.Float(ref roll)) * size.X, 0f, from.Y + (q / nx + Rng.Float(ref roll)) * size.Y);
                     GroundCover g = born < cut ? default : CoverAt(born);
                     known = born < cut || g.Wetness >= 0.4f || g.Snow >= 0.3f || DustGroundAt(at) < r.FormGround
                         ? new Rolled(null, at, born, born) // none forms in this square this time
@@ -479,7 +479,7 @@ public sealed partial class WeatherSim
             if (s.Start + s.Transition * 0.5 + r.LifeMax + r.FadeSeconds < Time) break;
             if (s.Kind != WeatherKind.DustStorm || s.Anchor is not Vector3 at) continue;
             double born = s.Start + s.Transition * 0.5;
-            ulong key = Rng.Key(Seed, 0xD0F0, s.Index);
+            ulong key = Hash.Of(Seed, 0xD0F0, s.Index);
             if (born > Time) continue;
             if (!_storms.TryGetValue(key, out Rolled known))
             {
@@ -501,7 +501,7 @@ public sealed partial class WeatherSim
         {
             Id = id, Position = Canon(at), Heading = heading, Speed = MathF.Max(3f, wind.Length() * r.DriftShare),
             HalfWidth = half, HalfLength = half * Rng.Range(ref roll, r.LengthMin, r.LengthMax), Height = Rng.Range(ref roll, r.HeightMin, r.HeightMax),
-            Edge = r.Edge, Life = life, Seed = Rng.Unit(ref roll),
+            Edge = r.Edge, Life = life, Seed = Rng.Float(ref roll),
             Air = Conditions.FromState(state, Archetype.BaseTemperature, MathF.Atan2(heading.Y, heading.X)),
         };
         double fed = born + life;
@@ -530,7 +530,7 @@ public sealed partial class WeatherSim
     {
         WeatherState state = Data.State(WeatherKind.DustStorm);
         Vector2 w = wind ?? (Current.WindSpeed > 0.01f ? Current.Wind.Normalized() : new Vector2(1f, 0f)) * state.WindSpeed;
-        ulong roll = Rng.Key(Seed, 0xD0AD, _placedStorms.Count); // the n-th placed since the last clear: the same storm each time
+        ulong roll = Hash.Of(Seed, 0xD0AD, _placedStorms.Count); // the n-th placed since the last clear: the same storm each time
         DustStorm d = Storm(_nextId++, Flat(at), w, Data.DustStorms.LifeMax, ref roll, Time).Storm;
         _placedStorms.Add(new Placed<DustStorm>(d, Flat(at), Time, new Vector2(d.Velocity.X, d.Velocity.Z), strength));
         _stormsAt = double.NaN;

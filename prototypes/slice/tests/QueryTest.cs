@@ -273,7 +273,7 @@ public partial class QueryTest : Node
             Vector3 from = arms.Muzzle(c, kit, origin);
             dummy.Position = patch.PatchLocal(chest - Vector3.Up * Arming.Chest(dummy));
             kit.LookedAt = -9f;
-            bool fires = Arming.Reach(c, dummy) > 0f;
+            bool fires = arms.Arming.Reach(c, dummy) > 0f;
             Vector3 to = dummy.Position + origin + Vector3.Up * Arming.Chest(dummy);
             return (patch.SightClear(from, to), fires, (bool)seen.Invoke(town, new object[] { town.Local(from), town.Local(to) }),
                 (bool)open.Invoke(town, new object[] { town.Local(from), town.Local(to) }), from, to);
@@ -356,8 +356,8 @@ public partial class QueryTest : Node
 
     /// <summary>
     /// A wreck's door in orbit: a bag lying in front of it, the door shut and then open, looked at through the bag's reach (the
-    /// line over the sack meets the door behind it): E takes the bag. Then the door alone at 3 m, with the tool in hand and with a
-    /// blueprint projected: the prompt offers the door and E forces it.
+    /// line over the sack meets the door behind it): E takes the bag. Then the door alone, 3 m off (nearer where the body would
+    /// touch the hull), with the tool in hand and with a blueprint projected: the prompt offers the door and E forces it.
     /// </summary>
     IEnumerable<int> UseInOrbit()
     {
@@ -374,16 +374,32 @@ public partial class QueryTest : Node
         }
         if (!Check(ship != null, $"a derelict with a door in orbit ({_game.Zone.Vessels.Count} vessels, {_game.Zone.Vessels.Count(v => v.Derelict != null)} derelicts, {_game.Zone.Vessels.Count(v => v.Derelict?.Door != null)} with a door)")) yield break;
         Int3 cell = ship.Derelict.Door.Value;
-        Vector3 Door() => ship.ToWorld(StructureBridge.CellCenter(ship.Structure, cell));
-        Vector3 Out() => MathX.Rotate(ship.Body.Rotation, N.Vector3.UnitX * Math.Sign(cell.X)).ToGodot();
-        Vector3 Up() { Vector3 o = Out(), u = Vector3.Up - o * Vector3.Up.Dot(o); return u.LengthSquared() > 0.01f ? u.Normalized() : o.Cross(Vector3.Right).Normalized(); }
+        // The door's leaf: its middle, its up and its normal, the normal turned to the side that leads out of the hull's bounds
+        // without meeting a block (a door can sit at the inner end of a tunnel through the shell: inwards lies the passage, then the
+        // far wall).
+        Transform3D leaf = ForceFields.DoorSheet(ship.Structure, cell, ship.Structure.Get(cell), out Vector2 span);
+        var (lo, hi) = ship.Structure.Bounds();
+        Int3 step = new((int)MathF.Round(leaf.Basis.Z.X), (int)MathF.Round(leaf.Basis.Z.Y), (int)MathF.Round(leaf.Basis.Z.Z));
+        bool Leads(Int3 d)
+        {
+            for (Int3 p = cell + d; p.X >= lo.X && p.Y >= lo.Y && p.Z >= lo.Z && p.X <= hi.X && p.Y <= hi.Y && p.Z <= hi.Z; p += d)
+                if (ship.Structure.Has(p) && ship.Structure.AnchorOf(p) != cell) return false;
+            return true;
+        }
+        N.Vector3 outward = (Leads(step) ? leaf.Basis.Z : -leaf.Basis.Z).ToNumerics();
+        Vector3 Door() => ship.ToWorld(leaf.Origin.ToNumerics());
+        Vector3 Out() => MathX.Rotate(ship.Body.Rotation, outward).ToGodot();
+        Vector3 Up() => MathX.Rotate(ship.Body.Rotation, leaf.Basis.Y.ToNumerics()).ToGodot();
         bool Shut() => !ship.Structure.Get(cell).Open;
         void SetDoor(bool shut) { if (Shut() != shut) { Building.Toggle(ship.Structure, cell); ship.ApplyEdits(); } }
+        // Floating upright on the door's own up, off out from the leaf's middle and the feet a hand over its sill (clear of the walls
+        // of a tunnel through the shell): the eye's distance to the door, as E measures it, printed.
         IEnumerable<int> Stand(float off)
         {
-            Vector3 eye = Door() + Out() * off;
-            _game.Survivor.PlaceOutside((eye - Vector3.Up * Slice.Player.Survivor.EyeHeight).ToNumerics());
+            _game.Survivor.PlaceOutside((Door() - Up() * (span.Y / 2f - 0.1f) + Out() * off).ToNumerics());
+            Riding.SetUp(_game.Survivor.Body, Up().ToNumerics());
             for (int i = 0; i < 6; i++) yield return 0;
+            GD.Print($"  (staged: the eye {_game.Survivor.WorldEye().DistanceTo(Door()):F2} m from the door's middle, {(_game.Survivor.Aboard == null ? "floating clear" : $"on {_game.Survivor.Aboard.Name}")}; E reaches {Game.Game.UseReach} m)");
         }
         var items = new Bill();
         items.Add("stone", 1);
@@ -415,7 +431,7 @@ public partial class QueryTest : Node
             if (blueprint) _game.Builder.Project();
             foreach (int x in _drive.LookAt(Door(), 6)) yield return x;
             string hand = blueprint ? $"a blueprint projected (projecting {_game.Builder.Projecting})" : $"the {_game.Pack.Hand} in hand";
-            foreach (int x in E($"{hand}, a wreck door 3 m off", "E  Force the door", () => !Shut(), "forces it open")) yield return x;
+            foreach (int x in E($"{hand}, a wreck door {_game.Survivor.WorldEye().DistanceTo(Door()):F1} m off", "E  Force the door", () => !Shut(), "forces it open")) yield return x;
             if (blueprint) _game.Builder.StopProjecting();
         }
     }

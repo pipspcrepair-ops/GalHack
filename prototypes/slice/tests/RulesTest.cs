@@ -81,7 +81,7 @@ public partial class RulesTest : Node
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying(600)) yield return x;
         GD.Print($"world: {_game.World}");
-        if (_game.World.Start is WorldKey start && start.Star != _game.Place.Star)
+        if (_game.World.Start is WorldKey start && start.Anchor.System != _game.Place.System.Root.Key)
         {
             AtAnotherStar();
             yield break;

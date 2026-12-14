@@ -194,7 +194,7 @@ public static class Ports
             for (int a = 2; a < length - 2; a += 2)
                 foreach (int s in new[] { -1, 1 })
                 {
-                    int pick = p.R.Range(0, 4);
+                    int pick = p.R.Below(4);
                     if (pick == 0) continue;
                     int u = alongI ? 2 * (i0 + a) : 2 * (m + s * (hw - 1)) + (s > 0 ? 1 : 0), v = alongI ? 2 * (m + s * (hw - 1)) + (s > 0 ? 1 : 0) : 2 * (k0 + a);
                     p.Prop(u, 0, v, pick == 1 ? BlockType.Bench : pick == 2 ? BlockType.Crate : BlockType.Machine, Material.Steel, pick == 2 ? f.Rust.C : f.Steel.C);

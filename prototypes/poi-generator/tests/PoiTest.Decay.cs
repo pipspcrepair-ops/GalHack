@@ -33,10 +33,10 @@ public partial class PoiTest
         {
             FamilyDef f = _lib.Families.First(x => x.Id == "city_" + kind);
             var rng = new Rng((ulong)rand.NextInt64());
-            var lot = new CityLot(kind, kind == "terrace" ? 17 : 18, 17, kind is "tower" or "midrise" ? rng.Range(3, 9) : rng.Range(1, 4), rng.Range(0, 1000), rng.Float());
-            Layout layout = PoiFactory.BuildLayout(_lib, f, 0, f.Rarity, rng.NextU64(), new LayoutHints(Dirs.Horizontal[rng.Range(0, 4)], TechLevel.Mid, lot));
+            var lot = new CityLot(kind, kind == "terrace" ? 17 : 18, 17, kind is "tower" or "midrise" ? rng.Between(3, 8) : rng.Between(1, 3), rng.Below(1000), rng.Float());
+            Layout layout = PoiFactory.BuildLayout(_lib, f, 0, f.Rarity, rng.Next(), new LayoutHints(Dirs.Horizontal[rng.Below(4)], TechLevel.Mid, lot));
             foreach (float wear in new[] { 0.3f, 0.92f })
-                spawns.Add(PoiFactory.Spawn(_lib, layout, PoiState.Ruined, rng.NextU64(), new WorldProfile { Ruin = new RuinAge(wear, false, rng.Float(), rng.Float()) }));
+                spawns.Add(PoiFactory.Spawn(_lib, layout, PoiState.Ruined, rng.Next(), new WorldProfile { Ruin = new RuinAge(wear, false, rng.Float(), rng.Float()) }));
         }
         // Furnished and plumbed places as they were left: tables on tiles, the water a works was built with.
         foreach (string id in new[] { "flavour_farmstead", "water_works", "sewage_works" })

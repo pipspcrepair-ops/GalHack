@@ -130,7 +130,7 @@ public sealed class SpaceSim
             Home = position,
             Position = position,
         };
-        c.Rng = new Rng(Rng.Mix(species.Seed, (ulong)c.Id));
+        c.Rng = new Rng(Hash.Of(species.Seed, (ulong)c.Id));
         Vector3 f = forward ?? new Vector3(c.Rng.Range(-1f, 1f), c.Rng.Range(-0.25f, 0.25f), c.Rng.Range(-1f, 1f));
         c.Facing = Look(f, Vector3.Up);
         c.Yaw = MathF.Atan2(-f.X, -f.Z);

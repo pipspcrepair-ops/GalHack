@@ -73,7 +73,7 @@ public static partial class Homes
         else
         {
             int rest = width - hw;
-            if (rest >= 9 && r.Chance(0.6f)) { a = Math.Max(3, (rest - 2) / 2 + r.Range(-1, 2)); b = rest - 2 - a; }
+            if (rest >= 9 && r.Chance(0.6f)) { a = Math.Max(3, (rest - 2) / 2 + r.Between(-1, 1)); b = rest - 2 - a; }
             else if (rest >= 4) { if (r.Chance(0.5f)) (a, b) = (rest - 1, 0); else (a, b) = (0, rest - 1); }
             else { a = 0; b = 0; hw = width; }
             if (b > 0 && b < 3) { a += b + 1; b = 0; }
@@ -87,7 +87,7 @@ public static partial class Homes
         PlanRoom? behind = null;
         if (!through && len >= 9)
         {
-            int hl = Math.Clamp(3 + r.Range(0, 3), 3, len - 4);
+            int hl = Math.Clamp(3 + r.Below(3), 3, len - 4);
             hv1 = v0 + hl - 1;
             behind = new PlanRoom("kitchen", hu0, hv1 + 2, hu1, v1);
         }
@@ -112,7 +112,7 @@ public static partial class Homes
             }
             if (len >= 8 && r.Chance(0.85f))
             {
-                int fl = Math.Clamp(len / 2 + r.Range(-1, 2), 3, len - 4);
+                int fl = Math.Clamp(len / 2 + r.Between(-1, 1), 3, len - 4);
                 p.Rooms.Add(new PlanRoom("bedroom", su0, v0, su1, v0 + fl - 1));
                 p.Rooms.Add(new PlanRoom("bedroom", su0, v0 + fl + 1, su1, v1));
             }
@@ -129,7 +129,7 @@ public static partial class Homes
         int len = alongU ? u1 - u0 + 1 : v1 - v0 + 1;
         if (len >= 9 && r.Chance(0.7f))
         {
-            int cut = Math.Clamp(len / 2 + r.Range(-1, 2), 3, len - 4);
+            int cut = Math.Clamp(len / 2 + r.Between(-1, 1), 3, len - 4);
             if (alongU) { p.Rooms.Add(new PlanRoom("bedroom", u0, v0, u0 + cut - 1, v1)); p.Rooms.Add(new PlanRoom("bedroom", u0 + cut + 1, v0, u1, v1)); }
             else { p.Rooms.Add(new PlanRoom("bedroom", u0, v0, u1, v0 + cut - 1)); p.Rooms.Add(new PlanRoom("bedroom", u0, v0 + cut + 1, u1, v1)); }
         }
@@ -261,7 +261,7 @@ public static partial class Homes
                     case "wing":
                     {
                         // A lower-ridged wing off one side, set back from the front.
-                        int back = 2 * r.Range(1, 3), wd = Math.Min(D - back, 8);
+                        int back = 2 * r.Between(1, 2), wd = Math.Min(D - back, 8);
                         if (left) { p.Wings.Add(new Wing(-ww + 1, back, 0, back + wd - 1)); WingRooms(p, r, -ww + 2, back + 1, -1, back + wd - 2); }
                         else { p.Wings.Add(new Wing(W - 1, back, W - 2 + ww, back + wd - 1)); WingRooms(p, r, W, back + 1, W - 3 + ww, back + wd - 2); }
                         break;
@@ -504,10 +504,10 @@ public static partial class Homes
         // The garage beside the house, on the side away from any wing.
         bool garageRight = plan.Wings.All(w => w.U0 >= bu0) ? r.Chance(0.5f) : plan.Wings.Any(w => w.U0 < 0);
         if (plan.Wings.Any(w => w.U1 > s.W - 1) && plan.Wings.All(w => w.U0 >= 0)) garageRight = false;
-        int gd = 8 + 2 * r.Range(0, 2), gOuter = gw + 2;
+        int gd = 8 + 2 * r.Below(2), gOuter = gw + 2;
         // A garage of its own stands clear of the house's eaves and its own.
-        int gSet = s.Garage == "detached" ? 2 * s.Over + 2 + 2 * r.Range(0, 2) : 0;
-        int gv0 = s.Garage switch { "attached" => Ev(r.Range(-2, 3)), "detached" => Ev(Math.Max(0, bv1 - gd - 2 * r.Range(0, 3))), "carport" => r.Chance(0.5f) ? 0 : 2, _ => 0 };
+        int gSet = s.Garage == "detached" ? 2 * s.Over + 2 + 2 * r.Below(2) : 0;
+        int gv0 = s.Garage switch { "attached" => Ev(r.Between(-2, 2)), "detached" => Ev(Math.Max(0, bv1 - gd - 2 * r.Below(3))), "carport" => r.Chance(0.5f) ? 0 : 2, _ => 0 };
         if (s.Garage == "attached") gv0 = Math.Clamp(gv0, Math.Max(bv0, -2), Math.Max(bv0, s.D - 4));
         int gu0 = 0;
         bool hasGarage = s.Garage is "attached" or "detached" or "carport";
@@ -907,7 +907,7 @@ public static partial class Homes
                 var tries = new List<(int U, int V, int DU, int DV)>
                 {
                     (m.U0, (m.V0 + m.V1) / 2 - 1, 0, 1), (m.U1, (m.V0 + m.V1) / 2 - 1, 0, 1),
-                    ((m.U0 + m.U1) / 2 - 1 + 2 * r.Range(-1, 2), m.V1, 1, 0), (m.U0, m.V1 - 3, 0, 1), (m.U1, m.V1 - 3, 0, 1),
+                    ((m.U0 + m.U1) / 2 - 1 + 2 * r.Between(-1, 1), m.V1, 1, 0), (m.U0, m.V1 - 3, 0, 1), (m.U1, m.V1 - 3, 0, 1),
                 };
                 r.Shuffle(tries);
                 foreach (Room lr in h.Rooms.Where(x => x.Purpose == "living-room" && x.Storey == 0 && x.Shape == null))

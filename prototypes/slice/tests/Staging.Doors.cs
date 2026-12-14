@@ -166,9 +166,9 @@ public partial class Staging
         string shut = _args.GetValueOrDefault("out", "doorblock.png");
         foreach (int x in Shot(shut)) yield return x;
         // Your own doors open as you come up and shut behind you: held open as if someone stood in it.
-        Func<Vector3> feet = _game.Doors.Feet;
+        var feet = _game.Doors.Feet;
         Vector3 inDoor = v.ToWorld(StructureBridge.CellCenter(s, foot)) - Vector3.Up * 0.9f;
-        _game.Doors.Feet = () => inDoor;
+        _game.Doors.Feet = () => new[] { inDoor };
         _game.Doors.Use(v, foot);
         foreach (int x in _drive.Wait(120)) yield return x;
         GD.Print($"(door block open: {s.Get(foot).Open})");

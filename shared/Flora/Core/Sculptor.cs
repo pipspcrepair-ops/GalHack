@@ -123,7 +123,7 @@ internal sealed class Sculptor
     /// one is about as near), and a lobe of leaves that no wood touches is joined to the nearest wood. The
     /// branch runs from the wood into the mass, <see cref="PlantAudit"/>'s own rule deciding what counts as joined.
     /// </summary>
-    public void Weld(Dice d, Vector4 bark, float radius, Vector3? stemTop = null)
+    public void Weld(Rng d, Vector4 bark, float radius, Vector3? stemTop = null)
     {
         for (int pass = 0; pass < 40; pass++)
         {
@@ -203,7 +203,7 @@ internal sealed class Sculptor
     }
 
     /// <summary>A trunk's top that nothing meets: a branch from it into the nearest other part, and on into that part. False when it is met.</summary>
-    bool JoinStem(PlantMesh m, Vector3 top, Dice d, Vector4 bark, float radius)
+    bool JoinStem(PlantMesh m, Vector3 top, Rng d, Vector4 bark, float radius)
     {
         float best = float.MaxValue;
         Vector3 at = default;
@@ -317,7 +317,7 @@ internal sealed class Sculptor
     /// A shape turned round an axis. The profile (radius, height) runs from the bottom, out and up
     /// the outside, to the top: so a lens, a cap with a skirt or a bottle all read outward.
     /// </summary>
-    public void Lathe(Vector3 at, Vector3 axis, (float R, float Y)[] profile, int sides, Func<int, Vector4> band, float ribs = 0f, float wobble = 0f, Dice dice = null, float squash = 1f, float phase = 0f)
+    public void Lathe(Vector3 at, Vector3 axis, (float R, float Y)[] profile, int sides, Func<int, Vector4> band, float ribs = 0f, float wobble = 0f, Rng dice = null, float squash = 1f, float phase = 0f)
     {
         Begin(PartKind.Body);
         LatheCore(at, axis, profile, sides, band, ribs, wobble, dice, squash, phase);
@@ -333,7 +333,7 @@ internal sealed class Sculptor
         End();
     }
 
-    void LatheCore(Vector3 at, Vector3 axis, (float R, float Y)[] profile, int sides, Func<int, Vector4> band, float ribs = 0f, float wobble = 0f, Dice dice = null, float squash = 1f, float phase = 0f)
+    void LatheCore(Vector3 at, Vector3 axis, (float R, float Y)[] profile, int sides, Func<int, Vector4> band, float ribs = 0f, float wobble = 0f, Rng dice = null, float squash = 1f, float phase = 0f)
     {
         axis = Vector3.Normalize(axis);
         Vector3 u = Perpendicular(axis), v = Vector3.Cross(axis, u);
@@ -388,14 +388,14 @@ internal sealed class Sculptor
     }
 
     /// <summary>A faceted mass of leaves: nudged out of round, flatter underneath as a real crown is, light on top and dark below.</summary>
-    public void Lump(Vector3 centre, Vector3 radii, Dice dice, Vector4 top, Vector4 under, float jitter = 0.18f, float flatBelow = 0.55f)
+    public void Lump(Vector3 centre, Vector3 radii, Rng dice, Vector4 top, Vector4 under, float jitter = 0.18f, float flatBelow = 0.55f)
     {
         Begin(PartKind.Lobe);
         LumpCore(centre, radii, dice, top, under, jitter, flatBelow);
         End();
     }
 
-    void LumpCore(Vector3 centre, Vector3 radii, Dice dice, Vector4 top, Vector4 under, float jitter = 0.18f, float flatBelow = 0.55f)
+    void LumpCore(Vector3 centre, Vector3 radii, Rng dice, Vector4 top, Vector4 under, float jitter = 0.18f, float flatBelow = 0.55f)
     {
         var v = new Vector3[Ico.Length];
         for (int i = 0; i < v.Length; i++)
@@ -414,18 +414,18 @@ internal sealed class Sculptor
     }
 
     /// <summary>A hanging skirt of foliage round a trunk: a cone with a toothed, drooping hem.</summary>
-    public void Skirt(Vector3 at, float radius, float height, int sides, float jag, float droop, Dice dice, Vector4 top, Vector4 hem, Vector4 under)
+    public void Skirt(Vector3 at, float radius, float height, int sides, float jag, float droop, Rng dice, Vector4 top, Vector4 hem, Vector4 under)
     {
         Begin(PartKind.Body);
         SkirtCore(at, radius, height, sides, jag, droop, dice, top, hem, under);
         End();
     }
 
-    void SkirtCore(Vector3 at, float radius, float height, int sides, float jag, float droop, Dice dice, Vector4 top, Vector4 hem, Vector4 under)
+    void SkirtCore(Vector3 at, float radius, float height, int sides, float jag, float droop, Rng dice, Vector4 top, Vector4 hem, Vector4 under)
     {
         Vector3 apex = at + Vector3.UnitY * height;
         var rim = new Vector3[sides];
-        float phase = dice.Unit() * MathF.Tau;
+        float phase = dice.Float() * MathF.Tau;
         for (int k = 0; k < sides; k++)
         {
             float a = phase + k * MathF.Tau / sides;

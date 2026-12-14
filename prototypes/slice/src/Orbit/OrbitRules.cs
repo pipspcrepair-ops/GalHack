@@ -53,10 +53,6 @@ public sealed class OrbitRules
         public float[] Near { get; set; } = { 260f, 1500f };
         public float[] Orbit { get; set; } = { 1500f, 4200f };
         public float MaxLatitude { get; set; } = 55f;
-        public double SalvageReturn { get; set; } = 0.33;
-        public float SalvageSecondsPerTonne { get; set; } = 0.6f;
-        public float SalvageMinSeconds { get; set; } = 1.2f;
-        public float SalvageReach { get; set; } = 4f;
         /// <summary>Per salvage grade: (item, least, most) rolls for each container block.</summary>
         public Dictionary<string, List<JsonElement[]>> Loot { get; set; } = new();
     }
@@ -128,18 +124,18 @@ public sealed class OrbitRules
     /// table (the nth roll's grade <paramref name="grade"/>(n)), and where it has a hold, one of the table of each drive its kind had
     /// (<see cref="Drives"/>: starsilver for a warp drive, fold crystal for a fold drive; #746).
     /// </summary>
-    public void Hold(GalHack.Items.Bill into, int rolls, Func<int, string> grade, IEnumerable<string> tags, Random rng, GalHack.Items.ItemCatalogue items)
+    public void Hold(GalHack.Items.Bill into, int rolls, Func<int, string> grade, IEnumerable<string> tags, Rng rng, GalHack.Items.ItemCatalogue items)
     {
         for (int i = 0; i < rolls; i++) Table(into, grade(i), rng, items);
         if (rolls > 0) foreach (string drive in tags.Where(Drives.Contains)) Table(into, drive, rng, items);
     }
 
-    void Table(GalHack.Items.Bill into, string table, Random rng, GalHack.Items.ItemCatalogue items)
+    void Table(GalHack.Items.Bill into, string table, Rng rng, GalHack.Items.ItemCatalogue items)
     {
         foreach (var (item, least, most) in LootFor(table))
         {
             if (!items.Has(item)) continue;
-            int n = rng.Next(least, most + 1);
+            int n = rng.Between(least, most);
             if (n > 0) into.Add(item, n);
         }
     }

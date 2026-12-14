@@ -9,7 +9,6 @@ using PlanetSurface.Poi;
 using PoiGenerator.Gen;
 using TInt3 = TerrainDigging.Terrain.Int3;
 using CellBox = TerrainDigging.Terrain.CellBox;
-using Rng = PoiGenerator.Gen.Rng;
 
 namespace PlanetSurface.Infra;
 
@@ -119,7 +118,7 @@ public sealed class CityPlan
         var families = Standing(lib, profile);
         var watch = Stopwatch.StartNew();
         double w = map.WidthMeters, h = map.HeightMeters;
-        var rng = new Rng(PoiGenerator.Gen.Hash.Combine(seed, 0xC171UL));
+        var rng = new Rng(Hash.Of(seed, 0xC171UL));
         var city = new CityPlan();
 
         GroundSample G(double x, double z) => bare.Sampler.Sample(Mathx.WrapX(x, w), Mathx.Wrap(z, h), 2);
@@ -343,7 +342,7 @@ public sealed class CityPlan
         var edge = blocks.Where(k => k.District is "homes" or "works" && k.R > 0.6 && laid.Contains((k.A, k.B, true))).OrderBy(k => side(k.X + Block / 2, k.Z + Block / 2)).ToList();
         if (edge.FirstOrDefault(Takes) is { District: not null } station) special[(station.A, station.B)] = "station";
         // Schools among the houses, about one to every eight blocks of them; a university only in a big city.
-        var homeBlocks = blocks.Where(k => k.District == "homes" && !special.ContainsKey((k.A, k.B))).OrderBy(k => PoiGenerator.Gen.Hash.Combine(seed, (ulong)(k.A * 7919 + k.B * 104729 + 1 << 20))).ToList();
+        var homeBlocks = blocks.Where(k => k.District == "homes" && !special.ContainsKey((k.A, k.B))).OrderBy(k => Hash.Of(seed, (ulong)(k.A * 7919 + k.B * 104729 + 1 << 20))).ToList();
         foreach (var k in homeBlocks.Where(Takes).Take(Math.Max(homeBlocks.Count > 0 ? 1 : 0, homeBlocks.Count / 8))) special[(k.A, k.B)] = "school";
         if (radius >= 640 && blocks.Where(k => k.District == "midrise" && !special.ContainsKey((k.A, k.B))).OrderBy(k => k.R).Skip(1).FirstOrDefault(Takes) is { District: not null } campus)
             special[(campus.A, campus.B)] = "university";
@@ -416,7 +415,7 @@ public sealed class CityPlan
                         "terrace" => new[] { 18.0, 26.0, 34.0 },
                         _ => new[] { 20.0, 22.0, 24.0 },
                     };
-                    double lw = widths[rng.Range(0, widths.Length)];
+                    double lw = widths[rng.Below(widths.Length)];
                     if (along + lw > end + 0.01) lw = widths.Where(x => along + x <= end + 0.01).DefaultIfEmpty(0).Min();
                     if (lw <= 0) break;
                     double lx0 = along, lx1 = along + lw;
@@ -487,7 +486,7 @@ public sealed class CityPlan
         // ---- the buildings, laid out side by side, then set on their lots; each is spawned when it is first wanted.
         var made = new (Layout Layout, PoiState State, ulong Seed, OccupancyRoll Occ)?[city.Lots.Count];
         var fams = new FamilyDef[city.Lots.Count];
-        ulong lightSeed = PoiGenerator.Gen.Hash.Combine(seed, 0x117UL);
+        ulong lightSeed = Hash.Of(seed, 0x117UL);
         // A world still lived in, or one only half fallen, keeps the lights on in a district or two.
         bool anyLit = lived || city.Fall is > 0.3f and < 0.62f;
         double litAngle = (lightSeed % 360) * Math.PI / 180;
@@ -495,7 +494,7 @@ public sealed class CityPlan
         {
             CityLotPlan lot = city.Lots[i];
             if (!families.TryGetValue("city_" + lot.Kind, out FamilyDef f)) return;
-            ulong s = PoiGenerator.Gen.Hash.Combine(seed, (ulong)i * 0x9E37UL + 0xC17UL);
+            ulong s = Hash.Of(seed, (ulong)i * 0x9E37UL + 0xC17UL);
             Layout layout = PoiFactory.TryLayout(lib, f, (int)(s % (ulong)f.Variants.Count), f.Rarity, s, new LayoutHints(lot.Front, tech, lot.Lot), out string why);
             if (layout == null) { Godot.GD.PushWarning($"city lot left empty: {why}"); return; }
             double ang = Math.Atan2((lot.Z0 + lot.Z1) / 2 - cz, (lot.X0 + lot.X1) / 2 - cx);
@@ -561,19 +560,19 @@ public sealed class CityPlan
         int storeys = kind switch
         {
             "tower" => (int)Math.Round(8 + 22 * Math.Pow(Math.Clamp(1 - r / 0.38, 0, 1), 0.8) * (0.4 + 0.6 * rng.Float())),
-            "midrise" => rng.Range(4, 9),
-            "terrace" => rng.Range(2, 4),
-            "house" => rng.Range(1, 3),
+            "midrise" => rng.Between(4, 8),
+            "terrace" => rng.Between(2, 3),
+            "house" => rng.Between(1, 2),
             _ => 1,
         };
         // A few landmarks downtown stand well over the rest.
-        if (kind == "tower" && r < 0.22 && rng.Chance(0.25f)) storeys = Math.Min(30, storeys + rng.Range(6, 11));
+        if (kind == "tower" && r < 0.22 && rng.Chance(0.25f)) storeys = Math.Min(30, storeys + rng.Between(6, 10));
         float f = Math.Clamp(city.Fall * (0.5f + rng.Float()), 0f, 1f);
         // The most fallen towers came down onto their stumps; others lean over their lots; the rest lose their tops.
         bool toppled = storeys > 6 && f > 0.75f && rng.Chance(0.35f), lean = !toppled && storeys > 6 && f > 0.5f && rng.Chance(0.3f);
         if (toppled) storeys = Math.Max(2, storeys / 4);
         else if (storeys > 3 && f > 0.6f && !lean) storeys = Math.Max(2, (int)(storeys * (1f - (f - 0.6f))));
-        lot.Lot = new CityLot(kind, wBlocks, dBlocks, Math.Max(1, storeys), rng.Range(0, 1 << 12), f, lean, toppled);
+        lot.Lot = new CityLot(kind, wBlocks, dBlocks, Math.Max(1, storeys), rng.Below(1 << 12), f, lean, toppled);
         city.Lots.Add(lot);
         return lot;
     }
@@ -902,7 +901,7 @@ public sealed class CityPlan
             }
             for (int i = 1; i < road.Count; i++) road.Y[i] = Math.Max(road.Y[i], road.Y[i - 1] - step);
             for (int i = road.Count - 2; i >= 0; i--) road.Y[i] = Math.Max(road.Y[i], road.Y[i + 1] - step);
-            city.Waterfront.Add(new Seawall { Road = road, Tech = tech, Fall = city.Fall, Seed = PoiGenerator.Gen.Hash.Combine(seed, (ulong)road.Id), Quay = main && tech != TechLevel.Low });
+            city.Waterfront.Add(new Seawall { Road = road, Tech = tech, Fall = city.Fall, Seed = Hash.Of(seed, (ulong)road.Id), Quay = main && tech != TechLevel.Low });
             if (main)
             {
                 city.Bank = road;

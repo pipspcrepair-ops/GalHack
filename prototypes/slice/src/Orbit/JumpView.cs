@@ -169,20 +169,14 @@ public sealed class WarpVoice : ISynth
 
     volatile int _thumps;
     int _heard;
-    uint _rng = 0x9E3779B9u;
+    ulong _rng;
     float _level, _pitch = 50f, _low, _band, _thump, _thumpPitch;
     double _a, _b, _c, _d, _e;
 
     /// <summary>An arrival: one thump.</summary>
     public void Thump() => _thumps++;
 
-    float Noise()
-    {
-        _rng ^= _rng << 13;
-        _rng ^= _rng >> 17;
-        _rng ^= _rng << 5;
-        return (_rng >> 8) * (2f / 16777216f) - 1f;
-    }
+    float Noise() => Rng.Float(ref _rng) * 2f - 1f;
 
     public void Render(float[] mono, int count, int offset = 0)
     {

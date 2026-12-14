@@ -117,14 +117,14 @@ public partial class OccupantTest
         PlaceFauna fauna = PlaceFauna.Plan(m, deep);
         var rooms = fauna.Rooms.Rooms.Where(r => r.Kind is not (RoomKind.Vent or RoomKind.Duct) && r.Size.Y >= 2f && r.Size.X >= 2f && r.Size.Z >= 2f).ToList();
         if (rooms.Count < 3) return false;
-        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => -50f, 64f), new Wildlife.NavGrid(64f, 3f));
+        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => -50f, 64f), new Wildlife.NavGrid(64f, 3f)) { Arms = Arming.Bare };
         BlockSpace space = PlaceFauna.SpaceOf(m);
         if (!fauna.Silent) PoiFauna.Spawn(sim, fauna.Population, space);
-        var rng = Wildlife.Rng.For(inst.SpawnSeed, "paths");
+        var rng = Rng.For(inst.SpawnSeed, "paths");
         // Something to flee and something to hunt it: vermin and a prowler of the place's own kinds, fitted to the room they're put in.
         for (int i = 0; i < 6; i++)
         {
-            PoiRoom r = rooms[rng.Int(0, rooms.Count - 1)];
+            PoiRoom r = rooms[rng.Between(0, rooms.Count - 1)];
             Species s = deep.Fauna.For(i < 4 ? DeepRole.Subsister : DeepRole.Prowler, fauna.Rooms.Theme, r.Depth);
             s = s == null ? null : deep.Fauna.Fitted(s, MathF.Min(r.Size.X, r.Size.Z), r.Size.Y);
             // (These vermin run for it through the rooms, never into a crack: the flights watched.)
@@ -149,7 +149,7 @@ public partial class OccupantTest
             if (next >= way.Count)
             {
                 next = 0;
-                if (Floor(space, rooms[rng.Int(0, rooms.Count - 1)], person, rng) is { } goal) sim.SpaceNav.FindPath(space, you.Position + Vector3.Up * 0.5f, goal, person, way, 8000);
+                if (Floor(space, rooms[rng.Between(0, rooms.Count - 1)], person, rng) is { } goal) sim.SpaceNav.FindPath(space, you.Position + Vector3.Up * 0.5f, goal, person, way, 8000);
                 for (int k = 0; k < way.Count; k++) way[k] -= Vector3.Up * 0.5f;
             }
             if (next < way.Count)
@@ -183,7 +183,7 @@ public partial class OccupantTest
         float half = MathF.Max(MathF.Max(-g.Min.X, g.Min.X + g.Size.X), MathF.Max(-g.Min.Z, g.Min.Z + g.Size.Z)) + 40f;
         if (half > 140f) return false;
         var nav = new Wildlife.NavGrid(half, 3f);
-        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => 0f, half), nav);
+        var sim = new WildSim(_data, new Wildlife.Terrain((x, z) => 0f, half), nav) { Arms = Arming.Bare };
         sim.SolidAt = p =>
         {
             var c = new PInt3((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y), (int)MathF.Floor(p.Z));
@@ -195,7 +195,7 @@ public partial class OccupantTest
             for (int z = g.Min.Z; z < g.Min.Z + g.Size.Z; z++)
                 if (sim.SolidAt(new Vector3(x + 0.5f, 0.5f, z + 0.5f))) walls++;
         if (walls < 60) return false;
-        var rng = Wildlife.Rng.For(inst.SpawnSeed, "paths-out");
+        var rng = Rng.For(inst.SpawnSeed, "paths-out");
         Vector3 Open(float r)
         {
             for (int k = 0; k < 400; k++)
@@ -213,9 +213,9 @@ public partial class OccupantTest
         }
         var walkers = life.Fauna.Species.Where(s => s.Rig == RigKind.Legged && !s.Flies && !s.Mechanical && s.Domestic == DomesticKind.None && s.Body.Size < 2.5f).ToList();
         if (walkers.Count == 0) return false;
-        Species grazer = walkers[rng.Int(0, walkers.Count - 1)].Resized(1f);
+        Species grazer = walkers[rng.Between(0, walkers.Count - 1)].Resized(1f);
         grazer.Behaviour = Behaviour.Grazer;
-        Species hunter = walkers[rng.Int(0, walkers.Count - 1)].Resized(1.2f);
+        Species hunter = walkers[rng.Between(0, walkers.Count - 1)].Resized(1.2f);
         hunter.Behaviour = Behaviour.Predator;
         hunter.Temperament = Temperament.Aggressive;
         hunter.Stats.Hunts = true;
@@ -423,7 +423,7 @@ public partial class OccupantTest
     }
 
     /// <summary>A walkable floor point in a room for a body, if it has one.</summary>
-    static Vector3? Floor(ISolidSpace space, PoiRoom r, SpaceNav.Body body, Wildlife.Rng rng)
+    static Vector3? Floor(ISolidSpace space, PoiRoom r, SpaceNav.Body body, Rng rng)
     {
         for (int k = 0; k < 12; k++)
         {

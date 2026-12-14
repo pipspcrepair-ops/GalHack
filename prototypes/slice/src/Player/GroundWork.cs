@@ -23,7 +23,9 @@ namespace Slice.Player;
 /// </summary>
 public sealed class GroundWork
 {
-    readonly SurfaceZone _zone;
+    /// <summary>The world it works, read on every use (a sleeper or a vessel goes on to another world with it).</summary>
+    readonly Func<SurfaceZone> _world;
+    SurfaceZone _zone => _world();
     readonly SliceRules.ToolRules _rules;
     readonly SliceRules.MaterialRules _yields;
 
@@ -33,11 +35,12 @@ public sealed class GroundWork
     readonly Dictionary<string, double> _pool = new(StringComparer.Ordinal);
     double _clock;
 
-    public GroundWork(SurfaceZone zone)
+    public GroundWork(Func<SurfaceZone> world)
     {
-        _zone = zone;
-        _rules = zone.Data.Rules.Tool;
-        _yields = zone.Data.Rules.Materials;
+        _world = world;
+        SliceRules rules = world().Data.Rules; // (the game's rules: the same in every world)
+        _rules = rules.Tool;
+        _yields = rules.Materials;
     }
 
     /// <summary>What has been earned and not paid (less what was paid ahead of being earned), of one item or all told.</summary>

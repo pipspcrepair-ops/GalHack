@@ -96,11 +96,11 @@ public sealed partial class Staging
             foreach (int x in FlyRound(Skiff, at + up * 200f, 200f, 90f)) yield return x;
             Hurry(1);
             for (int i = 0; i < 70; i++) yield return 0;
-            _game.Local.Destination = _game.SleepersFaction.Charts.WrecksAt(_game.Spaceflight.StarHere).FirstOrDefault()?.Key;
+            _game.Local.Destination = _game.SleepersFaction.Charts.WrecksAt(_game.Spaceflight.SystemHere.Root.Key).FirstOrDefault()?.Key;
         }
         else
         {
-            _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), _game.Start.X + 900, _game.Start.Z - 500);
+            _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), _game.Start.X + 900, _game.Start.Z - 500, _game.Worlds.Made(_game.Zone));
             for (int i = 0; i < 70; i++) yield return 0;
         }
         foreach (int x in _drive.Tap(Key.Tab)) yield return x;
@@ -477,10 +477,10 @@ public sealed partial class Staging
         Vessel piece = NearestWreck(w => w.Derelict.Site.Kind == "field" && !w.Derelict.Site.Id.Contains("pod"));
         if (piece == null) yield break;
         Vector3 centre = piece.Body.Position.ToGodot();
-        // Its own pieces (a site's kind can stand in more than one place): "site3-debris-1" and so on.
-        string field = piece.Derelict.Id[..piece.Derelict.Id.LastIndexOf('-')];
-        foreach (Vessel w in _game.Orbit.Wrecks.Where(w => w.Derelict.Id.StartsWith(field + "-"))) centre += w.Body.Position.ToGodot();
-        centre /= 1 + _game.Orbit.Wrecks.Count(w => w.Derelict.Id.StartsWith(field + "-"));
+        // Its own pieces (a site's kind can stand in more than one place): those of its site.
+        ulong field = piece.Derelict.SiteKey;
+        foreach (Vessel w in _game.Orbit.Wrecks.Where(w => w != piece && w.Derelict.SiteKey == field)) centre += w.Body.Position.ToGodot();
+        centre /= _game.Orbit.Wrecks.Count(w => w.Derelict.SiteKey == field);
         Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot();
         Vector3 up = (centre - world).Normalized();
         Hurry(3);

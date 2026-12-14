@@ -55,7 +55,7 @@ public partial class SurfaceZone
     /// </summary>
     void PlacesLive()
     {
-        Places.Fauna = new PlaceFauna.Deep(Wildlife.Life, Planet, Wildlife.Livable) { Paths = Paths };
+        Places.Fauna = new PlaceFauna.Deep(Wildlife.Life, Planet, Wildlife.Livable) { Paths = Paths, Made = Game.Worlds.MadeIn(this) };
         Places.Fauna.See(Game.Worlds.SleepersOn(this), Wildlife.Bases(c => c));
     }
 }

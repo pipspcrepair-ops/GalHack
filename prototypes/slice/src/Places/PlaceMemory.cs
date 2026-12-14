@@ -26,8 +26,8 @@ public sealed class PlaceMemory
         Mood = site.Build().Mood; // a place remembered is one standing or about to: built here, asked
     }
 
-    /// <summary>Each cache as a container in the zone (made the first time the place stands).</summary>
-    public readonly Dictionary<LootCache, Lootable> Caches = new();
+    /// <summary>Each cache as a container in the zone (made the first time the place stands), by its cell in the place: its generation key, as its ID's (<see cref="PoiPlaces.CacheId"/>).</summary>
+    public readonly Dictionary<Int3, Lootable> Caches = new();
     /// <summary>Doors left open, by doorway index (-1 is the way in).</summary>
     public readonly Dictionary<int, bool> DoorsOpen = new();
     public readonly Dictionary<SecretRoom, float> WallDamage = new();

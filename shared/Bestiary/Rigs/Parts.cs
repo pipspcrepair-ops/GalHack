@@ -487,7 +487,7 @@ public static class Parts
             }
             case "crystals":
             {
-                int n = rng.Int(6, 10);
+                int n = rng.Between(6, 10);
                 Color crystal = (k.GlowStrength > 0f ? k.Glow : k.Accent).Lerp(Colors.White, 0.25f);
                 for (int i = 0; i < n; i++)
                 {
@@ -502,7 +502,7 @@ public static class Parts
             }
             case "bubbles":
             {
-                int n = rng.Int(6, 11);
+                int n = rng.Between(6, 11);
                 for (int i = 0; i < n; i++)
                 {
                     float z = rng.Range(-0.35f, 0.35f) * L, x = rng.Range(-0.3f, 0.3f) * W, d = W * rng.Range(0.16f, 0.36f);
@@ -512,7 +512,7 @@ public static class Parts
             }
             case "vents":
             {
-                int n = rng.Int(3, 5);
+                int n = rng.Between(3, 5);
                 for (int i = 0; i < n; i++)
                 {
                     float z = Mathf.Lerp(-0.25f, 0.3f, n == 1 ? 0.5f : i / (float)(n - 1)) * L, x = rng.Range(-0.2f, 0.2f) * W;
@@ -525,7 +525,7 @@ public static class Parts
             }
             case "fronds":
             {
-                int n = rng.Int(6, 9);
+                int n = rng.Between(6, 9);
                 for (int i = 0; i < n; i++)
                 {
                     float a = i * MathF.Tau / n + rng.Range(-0.2f, 0.2f);
@@ -558,7 +558,7 @@ public static class Parts
         Color mould = k.Veins, gill = k.Veins.Darkened(0.35f);
         // The caps: domes on stalks, tilted out from the surface, each its own size; one big one.
         Color cap = k.Bone.Lerp(new Color(0.62f, 0.42f, 0.24f), rng.Range(0.3f, 0.8f));
-        int caps = rng.Int(3, 6);
+        int caps = rng.Between(3, 6);
         for (int i = 0; i < caps; i++)
         {
             float z = rng.Range(-0.38f, 0.32f) * L, side = rng.Range(-0.32f, 0.32f);
@@ -572,19 +572,19 @@ public static class Parts
             p.Add(Shape.Sphere, new Vector3(r * 1.8f, r * 0.3f, r * 1.8f), top - up * r * 0.05f, gill, 0f, 0.25f, Geo.AlongY(up), 10, Mat.Membrane);
         }
         // Mould: flat pale patches lying on the hide.
-        int patches = rng.Int(3, 5);
+        int patches = rng.Between(3, 5);
         for (int i = 0; i < patches; i++)
         {
             float z = rng.Range(-0.45f, 0.4f) * L, x = rng.Range(-0.3f, 0.3f) * W, d = W * rng.Range(0.25f, 0.45f);
             p.Add(Shape.Sphere, new Vector3(d, d * 0.18f, d * rng.Range(0.8f, 1.4f)), new Vector3(x, TopAt(z) * rng.Range(0.82f, 1f), z), mould.Lerp(k.Base, rng.Range(0.1f, 0.35f)), 0.6f, 0f, null, 10, Mat.Membrane);
         }
         // Fruiting bodies: a few clusters of thin stalks, a knob on each, the knobs faintly lit.
-        int clusters = rng.Int(1, 3);
+        int clusters = rng.Between(1, 3);
         for (int c = 0; c < clusters; c++)
         {
             float z = rng.Range(-0.3f, 0.3f) * L, x = rng.Range(-0.25f, 0.25f) * W;
             var at = new Vector3(x, TopAt(z) * 0.95f, z);
-            int stalks = rng.Int(4, 7);
+            int stalks = rng.Between(4, 7);
             for (int i = 0; i < stalks; i++)
             {
                 var dir = new Vector3(rng.Range(-0.45f, 0.45f), 1f, rng.Range(-0.45f, 0.45f)).Normalized();

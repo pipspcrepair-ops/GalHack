@@ -5,8 +5,6 @@ using System.Threading.Tasks;
 using GalHack.Terrain;
 using Planets.Gen;
 using PoiGenerator.Gen;
-using PRng = PoiGenerator.Gen.Rng;
-using GHash = Planets.Gen.Hash;
 
 namespace PlanetSurface.Poi;
 
@@ -59,10 +57,10 @@ public static partial class PoiSiting
 
     static Dir Toward(double dx, double dz) => Math.Abs(dx) >= Math.Abs(dz) ? (dx > 0 ? Dir.East : Dir.West) : (dz > 0 ? Dir.South : Dir.North);
 
-    /// <summary>The sites a plan asks for, built side by side and seated in order. Empty if the plan found no land.</summary>
-    static List<PoiSite> SetDown(PoiLibrary lib, RegionPlan plan, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, List<PoiSite> sites)
+    /// <summary>The sites a plan asks for, built side by side and seated in order, its parts timed in <paramref name="times"/>. Empty if the plan found no land.</summary>
+    static List<PoiSite> SetDown(PoiLibrary lib, RegionPlan plan, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, List<PoiSite> sites, Planets.Gen.BuildTimes times)
     {
-        var rng = new PRng(GHash.Of(map.Spec.Seed, 0x5E7D0));
+        var rng = new Rng(Hash.Of(map.Spec.Seed, 0x5E7D0));
         var jobs = new List<(PlannedPlace Place, FamilyDef Family, PoiState State, int Variant, ulong Spawn, OccupancyRoll Occ)>();
         int living = 0, cap = profile.LivingCap;
         // Where people survive, a home standing whole is usually lived in.
@@ -91,7 +89,7 @@ public static partial class PoiSiting
                 else living++;
             }
             int variant = profile.Variant(f, state, rng, p.Port);
-            ulong spawn = rng.NextU64();
+            ulong spawn = rng.Next();
             OccupancyRoll occ = OccupancyLayer.Applies(f, state) ? OccupancyLayer.Roll(roll.Occupancy, f, spawn, null, peopled && OccupancyLayer.Livable(f, state)) with { Tags = roll.Tags } : null;
             jobs.Add((p, f, state, variant, spawn, occ));
         }
@@ -100,8 +98,12 @@ public static partial class PoiSiting
         jobs = jobs.OrderBy(j => j.Place.Breaks).ToList();
         // Whole works take a moment each: they're laid out side by side, then seated in order; each is spawned when it is first wanted.
         var made = new Layout[jobs.Count];
+        var carvings = new Carving[jobs.Count];
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        Parallel.For(0, jobs.Count, i =>
+        // The biggest begun first (whole sites, then by tier), each taken as a thread comes free, so a long works doesn't finish alone at
+        // the end; each layout is its own job's, whatever the order.
+        var biggestFirst = Enumerable.Range(0, jobs.Count).OrderByDescending(i => jobs[i].Family.Site != null).ThenByDescending(i => jobs[i].Family.Tier).ToArray();
+        Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(biggestFirst, System.Collections.Concurrent.EnumerablePartitionerOptions.NoBuffering), i =>
         {
             var j = jobs[i];
             // A place type is sited from its sketch alone: no layout at load.
@@ -121,12 +123,14 @@ public static partial class PoiSiting
             if (layout == null) { Godot.GD.PushWarning($"place skipped: {why}"); return; }
             layout.Name = j.Family.Variants[j.Variant].Name;
             made[i] = layout;
+            carvings[i] = new Carving(layout);
         });
         LastLayoutMs = clock.Elapsed.TotalMilliseconds;
         LastPlanned = jobs.Count;
         LastSkipped = made.Where((m, i) => m == null && jobs[i].Family.Types.Count == 0).Count();
         LastUnseated = 0;
         var seatClock = System.Diagnostics.Stopwatch.StartNew();
+        double seatTypedMs = 0;
         int mark = sites.Count, stood = 0, broke = 0;
         for (int i = 0; i < jobs.Count; i++)
         {
@@ -135,7 +139,9 @@ public static partial class PoiSiting
             double x = Mathx.WrapX(j.Place.X, map.WidthMeters), z = Mathx.Wrap(j.Place.Z, map.HeightMeters);
             if (j.Family.Types.Count > 0)
             {
+                long typedFrom = System.Diagnostics.Stopwatch.GetTimestamp();
                 TypedPlace typed = SeatTypeNear(lib, j.Family, j.Variant, j.State, j.Spawn, profile, bare, map, x, z, landing, sites);
+                seatTypedMs += System.Diagnostics.Stopwatch.GetElapsedTime(typedFrom).TotalMilliseconds;
                 if (typed == null) { LastUnseated++; continue; }
                 foreach (PoiSite part in typed.Parts) { part.Planned = j.Place; part.Plan = plan; sites.Add(part); }
                 typed.Anchor.Primary = j.Place.Primary;
@@ -144,12 +150,12 @@ public static partial class PoiSiting
                 continue;
             }
             if (made[i] == null) continue;
-            PoiSite site = Seat(made[i], j.State, j.Family, bare, map, x, z, landing, sites);
+            PoiSite site = Seat(made[i], carvings[i], j.State, j.Family, bare, map, x, z, landing, sites);
             int retries = j.Place.Primary ? 64 : j.Place.Role is "hub" or "port" or "need" or "industry" or "plant" ? 12 : 4;
             for (int k = 0; site == null && k < retries; k++)
             {
                 double a = k * 2.399963, r = 300 + (j.Place.Primary ? 90 : 60) * k;
-                site = Seat(made[i], j.State, j.Family, bare, map, Mathx.WrapX(x + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(z + Math.Sin(a) * r, map.HeightMeters), landing, sites);
+                site = Seat(made[i], carvings[i], j.State, j.Family, bare, map, Mathx.WrapX(x + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(z + Math.Sin(a) * r, map.HeightMeters), landing, sites);
             }
             if (site == null) { LastUnseated++; continue; }
             site.Primary = j.Place.Primary;
@@ -163,6 +169,9 @@ public static partial class PoiSiting
             if (j.Place.Breaks) broke++; else stood++;
         }
         LastSeatMs = seatClock.Elapsed.TotalMilliseconds;
+        times.Add("places: layouts", LastLayoutMs);
+        times.Add("places: seats typed", seatTypedMs);
+        times.Add("places: seats whole", LastSeatMs - seatTypedMs);
         return sites.Skip(mark).ToList();
     }
 }

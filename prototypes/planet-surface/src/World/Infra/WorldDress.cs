@@ -92,7 +92,7 @@ public sealed class WorldDress
         readonly WorldRoll _roll;
         readonly WorldDress _d;
         readonly double _width, _height;
-        readonly PoiGenerator.Gen.Rng _rng;
+        readonly Rng _rng;
         readonly Dictionary<(int, int), List<(double X, double Z, float R, bool Solid)>> _claims = new();
         readonly HashSet<InfraRoute> _streets = new();
         readonly float _wear;
@@ -108,7 +108,7 @@ public sealed class WorldDress
             _d = d;
             _width = w.Width;
             _height = w.Height;
-            _rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(w.Spec.Seed, 0xD7E55UL));
+            _rng = new Rng(Hash.Of(w.Spec.Seed, 0xD7E55UL));
             RuinAge ruin = w.Profile.Ruin ?? RuinAge.Default;
             _falling = ruin.Falling;
             _wear = ruin.Falling ? 0.05f : ruin.Wear;
@@ -130,8 +130,8 @@ public sealed class WorldDress
             bool Has(string id) => _roll.Rolled.Any(l => l.Id == id);
             _d.Emblem = Has("strike_banners") || Has("general_stoppage") || Has("mutiny") ? "fist"
                 : Has("faith_takeover") || Has("pilgrim_roads") || Has("coreward_leaners") ? (_rng.Chance(0.5f) ? "sun" : "eye")
-                : Emblems[(int)(_rng.NextU64() % (ulong)Emblems.Length)];
-            do _d.Rival = Emblems[(int)(_rng.NextU64() % (ulong)Emblems.Length)]; while (_d.Rival == _d.Emblem);
+                : Emblems[(int)(_rng.Next() % (ulong)Emblems.Length)];
+            do _d.Rival = Emblems[(int)(_rng.Next() % (ulong)Emblems.Length)]; while (_d.Rival == _d.Emblem);
             if (_parts.Count == 0) return;
 
             Gather();
@@ -184,13 +184,41 @@ public sealed class WorldDress
             }
             foreach (PoiSite p in _w.Pois)
                 if (p.Tier is PoiTier.Town or PoiTier.City or PoiTier.Spaceport || p.Family.Tags.Contains("settlement")) _d.Towns.Add(p.Center);
+            _tnx = Math.Max(1, (int)Math.Ceiling(_width / TownSquare));
+            _tnz = Math.Max(1, (int)Math.Ceiling(_height / TownSquare));
+            _townSquares = new List<(double X, double Z)>[_tnx * _tnz];
+            foreach (var t in _d.Towns) (_townSquares[TownSquareOf(t.X, t.Z)] ??= new()).Add(t);
+        }
+
+        /// <summary>The towns by kilometre square (<see cref="Gather"/>): the nearest is looked for round a point, not among them all.</summary>
+        List<(double X, double Z)>[] _townSquares;
+        int _tnx, _tnz;
+        const double TownSquare = 1000;
+
+        int TownSquareOf(double x, double z) =>
+            Math.Min(_tnz - 1, (int)(Mathx.Wrap(z, _height) / TownSquare)) * _tnx + Math.Min(_tnx - 1, (int)(Mathx.WrapX(x, _width) / TownSquare));
+
+        /// <summary>
+        /// How far the nearest town is (none: the most a double holds): the squares round the point's, ring by ring, until the next ring
+        /// can hold none nearer: ring r's towns lie at least r - 2 squares off (whole squares between, one of them perhaps cut short by
+        /// the world's edge). So the same nearest as weighing every town.
+        /// </summary>
+        double NearestTown(double x, double z)
+        {
+            double d = double.MaxValue;
+            int at = TownSquareOf(x, z), gx = at % _tnx, gz = at / _tnx, most = Math.Max(_tnx, _tnz) / 2 + 1;
+            for (int r = 0; r <= most && d > (r - 2) * TownSquare; r++)
+                for (int dz = -r; dz <= r; dz++)
+                    for (int dx = -r; dx <= r; dx += Math.Abs(dz) == r ? 1 : 2 * r)
+                        if (_townSquares[((gz + dz) % _tnz + _tnz) % _tnz * _tnx + ((gx + dx) % _tnx + _tnx) % _tnx] is { } towns)
+                            foreach (var (tx, tz) in towns) d = Math.Min(d, Dist(x, z, tx, tz));
+            return d;
         }
 
         /// <summary>How thick a part lies this far from where people lived: whole in a town, a third at its <c>far</c>.</summary>
         float Fade(double x, double z, DressPart p)
         {
-            double d = double.MaxValue;
-            foreach (var (tx, tz) in _d.Towns) d = Math.Min(d, Dist(x, z, tx, tz));
+            double d = NearestTown(x, z);
             if (d <= 250) return 1f;
             return (float)Math.Pow(1.0 / 3.0, (d - 250) / Math.Max(50, p.Far));
         }
@@ -291,7 +319,7 @@ public sealed class WorldDress
             else if (p.Model == "two_flags") style = _d.Emblem + ":" + _d.Rival;
             else if (p.Model == "picket") style = _d.Emblem == "fist" ? "fist" : _d.Emblem;
             else if (p.Model == "bell_post" && _roll.Rolled.Any(l => l.Id == "silence")) style = "silent";
-            ulong seed = PoiGenerator.Gen.Hash.Combine(_rng.NextU64(), PoiGenerator.Gen.Hash.Of(p.Id));
+            ulong seed = Hash.Of(_rng.Next(), Hash.Of(p.Id));
             return new DressItem
             {
                 Part = p, Model = p.Model, Style = style, Site = site, X = Mathx.WrapX(x, _width), Z = Mathx.Wrap(z, _height), Yaw = yaw,
@@ -377,7 +405,7 @@ public sealed class WorldDress
                         // In one lane, the other kept clear; a float or a barricade only where the street is wide enough to pass.
                         if (p.Solid && r.HalfWidth < 3.4f) return;
                         int side = _rng.Chance(0.5f) ? 1 : -1;
-                        double off = p.Solid ? r.HalfWidth * 0.5 : _rng.Float(-r.HalfWidth * 0.7f, r.HalfWidth * 0.7f);
+                        double off = p.Solid ? r.HalfWidth * 0.5 : _rng.Range(-r.HalfWidth * 0.7f, r.HalfWidth * 0.7f);
                         double x = cx + nx * off * side, z = cz + nz * off * side;
                         if (_net.Nearest(x, z, r.HalfWidth + p.Reach + 6, out _, out _, new[] { r }) != null) return;
                         if (!Free(x, z, p.Reach, p.Solid) || !Ground(x, z, p.Solid ? 1f : 0.3f)) return;
@@ -408,7 +436,7 @@ public sealed class WorldDress
                     if (!_rng.Chance(Math.Min(0.95f, p.Chance * s * f / 1.5f))) continue;
                     for (int tries = 0; tries < 14; tries++)
                     {
-                        double a = _rng.Float() * Math.PI * 2, d = _rng.Float(9f + p.Reach, 26f + p.Reach);
+                        double a = _rng.Float() * Math.PI * 2, d = _rng.Range(9f + p.Reach, 26f + p.Reach);
                         double x = jx + Math.Cos(a) * d, z = jz + Math.Sin(a) * d;
                         if (!OffRoads(x, z, p.Reach + 0.8f) || !Free(x, z, p.Reach, p.Solid) || !Ground(x, z, p.Reach)) continue;
                         // Facing the crossing.
@@ -439,7 +467,7 @@ public sealed class WorldDress
                     if (!_rng.Chance(Math.Min(0.95f, p.Chance * s * near))) continue;
                     DressItem it = Make(p, DressSite.Wall, doorX, doorZ, YawOf(v.X, v.Z) + MathF.PI);
                     it.Ruin = f;
-                    it.Along = p.Only != null ? 0f : (marks == 0 ? 1 : -1) * _rng.Float(1.1f, 1.8f);
+                    it.Along = p.Only != null ? 0f : (marks == 0 ? 1 : -1) * _rng.Range(1.1f, 1.8f);
                     if (p.Model == "shop_sign") it.Along = 1.6f;
                     if (p.Only == null) marks++;
                     if (!_d.OnHouse.TryGetValue(f, out var list)) _d.OnHouse[f] = list = new();
@@ -452,7 +480,7 @@ public sealed class WorldDress
                     if (!_rng.Chance(Math.Min(0.9f, p.Chance * s * near))) continue;
                     for (int tries = 0; tries < 6; tries++)
                     {
-                        double out_ = _rng.Float(2.5f + p.Reach, 5f + p.Reach), side = _rng.Float(-4f, 4f);
+                        double out_ = _rng.Range(2.5f + p.Reach, 5f + p.Reach), side = _rng.Range(-4f, 4f);
                         double x = doorX + v.X * out_ - v.Z * side, z = doorZ + v.Z * out_ + v.X * side;
                         if (!OffRoads(x, z, p.Reach + 0.4f) || !Free(x, z, p.Reach, p.Solid) || !Ground(x, z, p.Reach)) continue;
                         DressItem it = Make(p, DressSite.Garden, x, z, YawOf(v.X, v.Z) + (p.Model == "tape" ? MathF.PI / 2 : 0f));
@@ -481,8 +509,8 @@ public sealed class WorldDress
                 {
                     case DressSite.Road:
                         if (p.Solid && r.HalfWidth < 3.4f) return;
-                        off = p.Solid ? r.HalfWidth * 0.5 : _rng.Float(0f, r.HalfWidth * 0.7f);
-                        yaw = YawOf(dx, dz) + (_rng.Chance(0.5f) ? MathF.PI : 0f) + _rng.Float(-0.15f, 0.15f);
+                        off = p.Solid ? r.HalfWidth * 0.5 : _rng.Range(0f, r.HalfWidth * 0.7f);
+                        yaw = YawOf(dx, dz) + (_rng.Chance(0.5f) ? MathF.PI : 0f) + _rng.Range(-0.15f, 0.15f);
                         break;
                     case DressSite.Verge:
                         off = r.HalfWidth + 1.3 + p.Reach * 0.8;
@@ -490,8 +518,8 @@ public sealed class WorldDress
                         if (p.Model is "wire" or "fence") yaw = YawOf(nx, nz);
                         break;
                     default:
-                        off = r.HalfWidth + _rng.Float(7f, 22f) + p.Reach;
-                        yaw = _rng.Float(0f, MathF.Tau);
+                        off = r.HalfWidth + _rng.Range(7f, 22f) + p.Reach;
+                        yaw = _rng.Range(0f, MathF.Tau);
                         if (p.Model is "wire" or "survey_stakes" or "fence") yaw = YawOf(nx, nz);
                         break;
                 }
@@ -522,7 +550,7 @@ public sealed class WorldDress
                     if (!_rng.Chance(Math.Min(0.9f, p.Chance * s * Fade(gx, gz, p) * 0.8f))) continue;
                     for (int tries = 0; tries < 8; tries++)
                     {
-                        double out_ = _rng.Float(5f + p.Reach, 14f + p.Reach), side = _rng.Float(-7f, 7f);
+                        double out_ = _rng.Range(5f + p.Reach, 14f + p.Reach), side = _rng.Range(-7f, 7f);
                         double x = gx + g.OutX * out_ - g.OutZ * side, z = gz + g.OutZ * out_ + g.OutX * side;
                         if (!OffRoads(x, z, p.Reach + 0.5f) || !Free(x, z, p.Reach, p.Solid) || !Ground(x, z, p.Reach)) continue;
                         DressItem it = Make(p, DressSite.Gate, x, z, YawOf(g.OutX, g.OutZ) + (p.Model == "tape" ? MathF.PI / 2 : 0f));

@@ -115,10 +115,10 @@ public sealed partial class Town
     /// <summary>A spot of these tags in a room this person's job is done in, most of the time (null: go by the tags alone).</summary>
     int? Fitting(Person p, string[] tags)
     {
-        if (_rng.NextDouble() > 0.7) return null;
-        if (_station.TryGetValue(p, out int own) && _rng.NextDouble() < 0.5) return own;
+        if (_rng.Float() > 0.7) return null;
+        if (_station.TryGetValue(p, out int own) && _rng.Float() < 0.5) return own;
         var fit = Spots.Select((s, i) => (s, i)).Where(t => (tags == null || Array.IndexOf(tags, t.s.Tag) >= 0) && ForJob(p, t.i)).Select(t => t.i).ToList();
-        return fit.Count == 0 ? null : fit[_rng.Next(fit.Count)];
+        return fit.Count == 0 ? null : fit[_rng.Below(fit.Count)];
     }
 
     /// <summary>Evening: a while before bed (each job's own day permitting).</summary>
@@ -135,7 +135,7 @@ public sealed partial class Town
     /// </summary>
     bool Gather(Person p)
     {
-        if (!Evening() || p.Job is PersonRole.Guard or PersonRole.Lawman || p.Role == "guard" || _rng.NextDouble() > 0.6) return false;
+        if (!Evening() || p.Job is PersonRole.Guard or PersonRole.Lawman || p.Role == "guard" || _rng.Float() > 0.6) return false;
         int? at = null;
         var fires = Memory.Inst.Markers.Where(m => m.Kind == "campfire").ToList();
         if (fires.Count > 0)
@@ -147,11 +147,11 @@ public sealed partial class Town
         if (at == null)
         {
             var common = Spots.Select((s, i) => (s, i)).Where(t => t.s.Tag == "sit" && Array.IndexOf(Common, PurposeOf(t.i)) >= 0).Select(t => t.i).ToList();
-            if (common.Count > 0) at = common[_rng.Next(common.Count)];
+            if (common.Count > 0) at = common[_rng.Below(common.Count)];
         }
         if (at == null) return false;
         GoTo(p, at.Value);
-        p.Wait = 20f + (float)_rng.NextDouble() * 25f;
+        p.Wait = 20f + _rng.Float() * 25f;
         // Someone else gathered here already: they talk.
         p.Partner = People.FirstOrDefault(o => o != p && !o.Dead && !o.Asleep && o.Spot == at && o.Partner == null);
         if (p.Partner != null) { p.Partner.Partner = p; p.Partner.Wait = MathF.Max(p.Partner.Wait, p.Wait); }

@@ -209,14 +209,14 @@ public sealed class DecoBuilder
     /// <summary>The footprint: width (x), height (y) and depth (z) in metres.</summary>
     public readonly float W, H, D;
     /// <summary>Per-piece random stream for small variations (book colours, can positions).</summary>
-    public readonly DecoRng Rng;
+    public readonly Rng Rng;
     readonly Stack<Matrix4x4> _stack = new();
     Matrix4x4 _xf = Matrix4x4.Identity;
 
     public DecoBuilder(float w, float h, float d, ulong seed)
     {
         W = w; H = h; D = d;
-        Rng = new DecoRng(seed);
+        Rng = new Rng(seed);
     }
 
     public float X0 => -W / 2; public float X1 => W / 2;

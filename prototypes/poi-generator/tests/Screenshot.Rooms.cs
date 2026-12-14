@@ -39,12 +39,12 @@ public partial class Screenshot
         for (ulong place = 0; place < (purpose != null ? 8UL : 1UL); place++)
         {
             var rng = new Rng(_seed + place);
-            int variant = rng.Range(0, f.Variants.Count);
+            int variant = rng.Below(f.Variants.Count);
             TechLevel? tech = f.Variants[variant].Tech switch { "low" => TechLevel.Low, "mid" => TechLevel.Mid, "high" => TechLevel.High, _ => null };
-            HomeHints home = f.Tags.Contains("house") ? new HomeHints(rng.Range(0, 1 << 16), (Climate)rng.Range(0, 4), rng.Float()) : null;
-            Layout layout = PoiFactory.SpawnLayout(lib, f, variant, f.Rarity, rng.NextU64(), new LayoutHints(Dir.North, tech, Home: home), out string why);
+            HomeHints home = f.Tags.Contains("house") ? new HomeHints(rng.Below(1 << 16), (Climate)rng.Below(4), rng.Float()) : null;
+            Layout layout = PoiFactory.SpawnLayout(lib, f, variant, f.Rarity, rng.Next(), new LayoutHints(Dir.North, tech, Home: home), out string why);
             if (layout == null) { GD.PrintErr($"no layout: {why}"); continue; }
-            PoiInstance poi = PoiFactory.Spawn(lib, layout, state, rng.NextU64());
+            PoiInstance poi = PoiFactory.Spawn(lib, layout, state, rng.Next());
             _main.Show(poi);
             _main.HideHud(true);
             _main.Player.Lamp.Visible = false;

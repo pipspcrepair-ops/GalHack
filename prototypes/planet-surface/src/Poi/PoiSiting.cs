@@ -12,8 +12,6 @@ using PBiome = PoiGenerator.Gen.Biome;
 using GBiome = Planets.Gen.Biome;
 using PInt3 = PoiGenerator.Gen.Int3;
 using TInt3 = TerrainDigging.Terrain.Int3;
-using PRng = PoiGenerator.Gen.Rng;
-using GHash = Planets.Gen.Hash;
 
 namespace PlanetSurface.Poi;
 
@@ -38,6 +36,12 @@ public sealed class PoiCatalog
 /// <summary>One point of interest placed on a planet and seated in its terrain.</summary>
 public sealed class PoiSite
 {
+    /// <summary>
+    /// Its ID (ARCHITECTURE.md 4): opaque, carrying no location, made from its cell under its world's key by the world it is set
+    /// down in as that world arrives (<c>WorldManager.Identify</c>); 0 for a place no world holds (a test's). What it remembers, how it
+    /// stands with you and what its caches roll are keyed by it.
+    /// </summary>
+    public ulong Id;
     public string Name = "";
     /// <summary>The world's main starport: the network's main node.</summary>
     public bool Primary;
@@ -329,26 +333,17 @@ public static partial class PoiSiting
     const double SearchRadius = 140;
     const double SeamMargin = 320;           // keeps POIs clear of the ghost band either side of a seam
 
-    /// <summary>A body's air as the layers name it (open, thin, foul or none); null for an exotic air, which no type rules out.</summary>
-    public static string AirOf(PlanetSpec spec) => spec.Air.Kind switch
-    {
-        Planets.Gen.AirKind.Thin => "thin",
-        Planets.Gen.AirKind.Ash or Planets.Gen.AirKind.Sulfurous => "foul",
-        Planets.Gen.AirKind.Exotic => null,
-        Planets.Gen.AirKind.None => "none",
-        _ => "open",
-    };
-
     /// <summary>The layer type a world's kind links to (its <c>arch</c>: the generator's kind and variant, a barren body's by what it is made of).</summary>
     public static WorldLayer LinkedType(PoiLibrary lib, PlanetSpec spec, string variant) =>
         lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}");
 
-    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and the air its record has.</summary>
+    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and its air by the breathing rule.</summary>
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
-        string air = AirOf(spec);
-        if (air != null) given.Set(LayerKind.Air, air);
+        // Its air by the one breathing rule (open, thin, foul or none: sealed-places-spec 1, the rule decides, not the kind's word).
+        string air = PlanetSurface.World.BreathingRule.Shared.AirWord(spec);
+        given.Set(LayerKind.Air, air);
         // Its type is the one its kind links to, unless its body's air rules that out (a heated moon with none): then rolled.
         if (LinkedType(lib, spec, variant) is { } type && type.Allowing("air", air)) given.Set(LayerKind.Type, type.Id);
         // What a new game or a test forces (the theme, the fall, mid-collapse or not).
@@ -364,7 +359,7 @@ public static partial class PoiSiting
     {
         if (lib == null || profile == null) return null;
         PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, GHash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, Given(lib, spec, map.Def.VariantName, build), depth);
+        return WorldRoll.Roll(lib, Hash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, Given(lib, spec, map.Def.VariantName, build), depth);
     }
 
     /// <summary>
@@ -374,7 +369,7 @@ public static partial class PoiSiting
     static Rarity Deeper(Rarity r, float depth, ulong seed)
     {
         if (depth <= 0f || r >= Rarity.Exotic) return r;
-        return new PRng(GHash.Of(seed, 0x44454550)).Chance(depth * 0.35f) ? r + 1 : r;
+        return new Rng(Hash.Of(seed, 0x44454550)).Chance(depth * 0.35f) ? r + 1 : r;
     }
 
     /// <param name="profile">the world's profile as its roll has it (<see cref="WorldProfile.With"/>)</param>
@@ -389,12 +384,13 @@ public static partial class PoiSiting
         PlanetSpec spec = map.Spec;
         // The whole planet as the planner sees it.
         int cellsX = Math.Max(8, (int)(map.WidthMeters / WorldCell)), cellsZ = Math.Max(4, (int)(map.HeightMeters / WorldCell));
-        PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, GHash.Of(spec.Seed, 0x504F49));
+        PlanetMap pmap = build.Times.Time("places: placement map", () => BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, Hash.Of(spec.Seed, 0x504F49)));
         // Every world is laid out by the plan of its own roll, lived on or not.
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();
-        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, GHash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y));
+        if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, Hash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y));
         LastPlanMs = planClock.Elapsed.TotalMilliseconds;
+        build.Times.Add("places: plan", LastPlanMs);
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();
         // The places its set wants (a start's, a test's), each by its family's own rule, before the plan's: the roll and plan drew
@@ -403,9 +399,12 @@ public static partial class PoiSiting
         bool Buried(PlanetSurface.Skies.PlaceWant want) => lib.Families.FirstOrDefault(f => f.Id == want.Family)?.Buried == true;
         void Want(int n)
         {
-            List<PoiSite> made = SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out string why) ?? throw new PlaceWantUnmet(spec, set.Places[n], why);
+            build.Phase = $"places: siting {set.Places[n].Family}";
+            string why = null;
+            List<PoiSite> made = build.Times.Time($"places: siting {set.Places[n].Family}", () => SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out why)) ?? throw new PlaceWantUnmet(spec, set.Places[n], why);
             foreach (PoiSite s in made) s.Want = set.Places[n];
             sites.AddRange(made);
+            build.Phase = "places";
         }
         for (int n = 0; n < set.Places.Length; n++)
             if (!Buried(set.Places[n])) Want(n);
@@ -413,8 +412,9 @@ public static partial class PoiSiting
         if (plan != null)
         {
             var setDown = System.Diagnostics.Stopwatch.StartNew();
-            SetDown(lib, plan, roll, map, bare, landing, profile, sites);
+            SetDown(lib, plan, roll, map, bare, landing, profile, sites, build.Times);
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
+            build.Times.Add("places: set down rest", LastSetDownMs - LastLayoutMs - LastSeatMs);
         }
         for (int n = 0; n < set.Places.Length; n++)
             if (Buried(set.Places[n])) Want(n);
@@ -452,13 +452,13 @@ public static partial class PoiSiting
         bool InBand(PoiSite p) => Away(p) >= (want.From ?? 0) && Away(p) <= want.To;
         PoiState state = want.State ?? (family.Core == CoreRule.Owned || family.Tags.Contains("settlement") ? PoiState.Active : PoiState.Abandoned);
         // Its spawn from a salt of its own; the first of that and its next rolls with the temper asked.
-        ulong spawn = GHash.Of(map.Spec.Seed, 0xF0CE + n);
+        ulong spawn = Hash.Of(map.Spec.Seed, 0xF0CE + n);
         if (want.Mood is Mood mood)
         {
-            for (ulong k = 1; k < 64 && Dressing.MoodFor(spawn) != mood; k++) spawn = PoiGenerator.Gen.Hash.Combine(GHash.Of(map.Spec.Seed, 0xF0CE + n), k);
+            for (ulong k = 1; k < 64 && Dressing.MoodFor(spawn) != mood; k++) spawn = Hash.Of(Hash.Of(map.Spec.Seed, 0xF0CE + n), k);
             if (Dressing.MoodFor(spawn) != mood) { why = $"no spawn of temper {mood} in 64 rolls"; return null; }
         }
-        int variant = want.Variant ?? (profile != null && family.Variants.Count > 1 ? profile.Variant(family, state, new PRng(spawn)) : 0);
+        int variant = want.Variant ?? (profile != null && family.Variants.Count > 1 ? profile.Variant(family, state, new Rng(spawn)) : 0);
         if (family.Types.Count > 0)
         {
             // (A typed place is built by people and served by their roads: never on a world nobody lived on, which lays none.)
@@ -477,8 +477,9 @@ public static partial class PoiSiting
             return null;
         }
         TechLevel? age = profile == null || WorldProfile.Unbuilt(family) ? null : profile.LevelFor(family, state);
-        Layout layout = PoiFactory.SpawnLayout(lib, family, variant, family.Rarity, GHash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out why);
+        Layout layout = PoiFactory.SpawnLayout(lib, family, variant, family.Rarity, Hash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out why);
         if (layout == null) return null;
+        var carving = new Carving(layout);
         // Rings 240 m apart from the band's near edge, twelve spots round each, out to its far edge or half the world; a spot taken
         // is one whose middle stands in the band (a seat moves a little to fit).
         double most = Math.Min(want.To, h / 2);
@@ -486,7 +487,7 @@ public static partial class PoiSiting
             for (int k = 0; k < 12; k++)
             {
                 double a = k * Math.PI / 6;
-                if (Seat(layout, state, family, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites) is not { } site || !InBand(site)) continue;
+                if (Seat(layout, carving, state, family, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites) is not { } site || !InBand(site)) continue;
                 site.Occupancy = want.Occupancy;
                 site.Make = () => PoiFactory.Spawn(lib, layout, state, spawn, profile, want.Occupancy);
                 return new List<PoiSite> { site };
@@ -534,7 +535,7 @@ public static partial class PoiSiting
                         double dx = Mathx.WrapDelta(ox + x - by.X, width), dz = Mathx.WrapDelta(oz + z - by.Z, height);
                         return by.Strength((float)Math.Sqrt(dx * dx + dz * dz));
                     });
-                StateTransforms.Blast(inst, bx, bz, best, new PRng(PoiGenerator.Gen.Hash.Combine(inst.SpawnSeed, 0xB1A57UL)));
+                StateTransforms.Blast(inst, bx, bz, best, new Rng(Hash.Of(inst.SpawnSeed, 0xB1A57UL)));
             });
         }
     }
@@ -548,12 +549,12 @@ public static partial class PoiSiting
             Name = map.Spec.ToString(), Size = PlanetSize.Large, Width = width, Height = height, CellSize = cell,
             Biomes = new PBiome[width * height], Territory = new string[width * height], Deposit = new bool[width * height],
         };
-        var rng = new PRng(seed);
+        var rng = new Rng(seed);
         string[] factions = { "vharn", "meridian", "freeholders", "kessari" };
         var capitals = new List<(float x, float y, string f)>();
         foreach (string f in factions)
             for (int i = rng.Between(1, 2); i > 0; i--)
-                capitals.Add((rng.Float(0.1f, 0.9f) * width, rng.Float(0.1f, 0.9f) * height, f));
+                capitals.Add((rng.Range(0.1f, 0.9f) * width, rng.Range(0.1f, 0.9f) * height, f));
         float reach = side * 0.32f;
 
         for (int y = 0; y < height; y++)
@@ -599,7 +600,46 @@ public static partial class PoiSiting
     /// <summary>How far from the spot it was asked at a place's seat can feel another's ground: its widest search, half again, and the gap.</summary>
     public static double Felt(TerrainStamp o, double half) => SearchRadius * 3 + Gap(o, half);
 
-    static PoiSite Seat(Layout layout, PoiState state, FamilyDef family, PlanetTerrainSource bare, WorldMap map, double wantX, double wantZ,
+    /// <summary>
+    /// Where a layout opens the ground (<see cref="PoiGenerator.Gen.Structure.Opens"/>) and where its outer walls hold the ground back
+    /// (<see cref="PoiGenerator.Gen.Structure.OuterWall"/>), layer by layer up from the lowest it may open at (<see cref="PoiGenerator.Gen.Structure.OpensFrom"/>), each
+    /// layer z by x. Every seat a layout is tried at reads its layers below ground (the flooding check) and the one it takes reads them
+    /// for its stamp's carve, so they are worked out once a layout, beside the other layouts, not once a try; a half-buried ruin's
+    /// layers over the pad only when it is seated (<see cref="Reach"/>).
+    /// </summary>
+    sealed class Carving
+    {
+        readonly Layout _layout;
+        public bool[] Opens = Array.Empty<bool>(), Walls = Array.Empty<bool>();
+
+        /// <summary>Its layers below the pad.</summary>
+        public readonly int Below;
+
+        public Carving(Layout layout)
+        {
+            _layout = layout;
+            Below = Math.Max(0, -PoiGenerator.Gen.Structure.OpensFrom(layout.Occupied));
+            Reach(Below);
+        }
+
+        /// <summary>Works out its first <paramref name="layers"/>, those not yet.</summary>
+        public void Reach(int layers)
+        {
+            CellMask occupied = _layout.Occupied;
+            int per = occupied.Size.Z * occupied.Size.X, had = Opens.Length, from = PoiGenerator.Gen.Structure.OpensFrom(occupied);
+            if (layers * per <= had) return;
+            Array.Resize(ref Opens, layers * per);
+            Array.Resize(ref Walls, layers * per);
+            for (int i = had; i < Opens.Length; i++)
+            {
+                var cell = new PInt3(occupied.Min.X + i % occupied.Size.X, from + i / per, occupied.Min.Z + i / occupied.Size.X % occupied.Size.Z);
+                Opens[i] = PoiGenerator.Gen.Structure.Opens(_layout.Blocks, occupied, cell);
+                Walls[i] = PoiGenerator.Gen.Structure.OuterWall(_layout.Blocks, occupied, cell);
+            }
+        }
+    }
+
+    static PoiSite Seat(Layout layout, Carving carving, PoiState state, FamilyDef family, PlanetTerrainSource bare, WorldMap map, double wantX, double wantZ,
         LandingSite landing, List<PoiSite> others)
     {
         // Local extents: the occupied box (rooms above and below ground) on x and z.
@@ -632,25 +672,26 @@ public static partial class PoiSiting
             foreach (TerrainStamp o in close)
                 crowded |= Dist(cx, cz, (o.MinX + o.MaxX) * 0.5, (o.MinZ + o.MaxZ) * 0.5, width, height) < Gap(o, Math.Max(halfX, halfZ));
             if (crowded) return;
-            // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
-            bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;
-
             // Ground across the footprint and apron.
+            // (Its cut is at least half the ground's rise across it, whatever the pad: past twice the most, no seat.)
             var samples = new List<float>(16);
-            bool wet = false;
+            float low = float.MaxValue, high = float.MinValue;
             for (double sz = -halfZ - Apron; sz <= halfZ + Apron + 0.01; sz += (halfZ + Apron) / 3)
             for (double sx = -halfX - Apron; sx <= halfX + Apron + 0.01; sx += (halfX + Apron) / 3)
             {
                 GroundSample g = bare.Sampler.Sample(cx + sx, cz + sz, 2);
-                if (bare.Wet(g, 2.5f)) wet = true;
+                if (bare.Wet(g, 2.5f)) return; // no seat where water stands
+                (low, high) = (MathF.Min(low, g.Height), MathF.Max(high, g.Height));
+                if (high - low > 2 * MaxCutFill) return;
                 samples.Add(g.Height);
             }
-            if (wet) return;
             samples.Sort();
             float median = samples[samples.Count / 2];
             int pad = (int)MathF.Round(median);
             float cut = MathF.Max(samples[^1] - pad, pad - samples[0]);
             if (cut > MaxCutFill) return;
+            // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
+            bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;
 
             // Prominence: higher than the ground 80 m around (a ridge) or lower (a valley).
             float ring = 0f;
@@ -678,14 +719,11 @@ public static partial class PoiSiting
         string bestKind = "";
         // The first best in the old order (row by row), so the same spot wins however the work was split; and none where water
         // stands over a floor of its rooms below ground (the one site check for rooms below ground, T7.3), carved as its stamp will be.
-        int below = Math.Max(0, -PoiGenerator.Gen.Structure.OpensFrom(occupied));
-        var dug = new bool[below * occupied.Size.Z * occupied.Size.X];
-        for (int i = 0; i < dug.Length; i++)
-            dug[i] = PoiGenerator.Gen.Structure.Opens(layout.Blocks, occupied, new PInt3(occupied.Min.X + i % occupied.Size.X, i / (occupied.Size.X * occupied.Size.Z) - below, occupied.Min.Z + i / occupied.Size.X % occupied.Size.Z));
+        int below = carving.Below;
         foreach (var f in found.Where(f => f.Score < double.MaxValue).OrderBy(f => f.Score))
         {
             int fx = (int)Math.Floor(f.X - (lx0 + halfX)) + lx0, fz = (int)Math.Floor(f.Z - (lz0 + halfZ)) + lz0;
-            if (bare.Floods(TerrainStamp.DugFloors(dug, fx, f.Pad - below, fz, occupied.Size.X, below, occupied.Size.Z, f.Pad))) continue;
+            if (bare.Floods(TerrainStamp.DugFloors(carving.Opens, fx, f.Pad - below, fz, occupied.Size.X, below, occupied.Size.Z, f.Pad))) continue;
             (bestScore, bestX, bestZ, bestPad, bestCut, bestKind) = f;
             break;
         }
@@ -702,7 +740,7 @@ public static partial class PoiSiting
         // building sinks into it toward the back. Every room stays open (carved up to the tilt's top).
         PInt3 outward = layout.EntranceFacing.Vec();
         bool ruin = state == PoiState.Ruined && family.Faction == GalHack.Claims.Faction.None && family.Site == null;
-        float tilt = ruin ? 0.08f + (PoiGenerator.Gen.Hash.Cell(new PInt3(origin.X, 0, origin.Z), 77) % 100) / 1000f : 0f;
+        float tilt = ruin ? 0.08f + (Hash.Of(77, origin.X, 0, origin.Z) % 100) / 1000f : 0f;
         double depthAlong = Math.Abs(outward.X) * (lx1 - lx0) + Math.Abs(outward.Z) * (lz1 - lz0);
         int buryTop = ruin ? (int)Math.Ceiling(tilt * depthAlong) + 1 : 0;
         // Rooms below the pad (and the floor layer, which sits in the ground) stay open.
@@ -713,23 +751,11 @@ public static partial class PoiSiting
         // From the place as it is laid out, under the pad and over it (a half-buried ruin): where decay took an outer wall the ground it
         // held back comes up to where the wall stood and shows in the gap (carved by what stands, that gap opened a pit in the ground
         // outside, down into the rooms); its rooms stay open. (A place is built when it is wanted, long after its ground is laid.)
-        void Carve()
-        {
-            for (int y = 0; y < carveH; y++)
-            for (int z = 0; z < occupied.Size.Z; z++)
-            for (int x = 0; x < occupied.Size.X; x++)
-            {
-                var cell = new PInt3(occupied.Min.X + x, carveMin + y, occupied.Min.Z + z);
-                int i = (y * occupied.Size.Z + z) * occupied.Size.X + x;
-                carve[i] = PoiGenerator.Gen.Structure.Opens(layout.Blocks, occupied, cell);
-                walls[i] = PoiGenerator.Gen.Structure.OuterWall(layout.Blocks, occupied, cell);
-            }
-        }
         if (carveH > 0)
         {
-            carve = new bool[carveH * occupied.Size.Z * occupied.Size.X];
-            walls = new bool[carve.Length];
-            Carve();
+            carving.Reach(carveH);
+            carve = carving.Opens.AsSpan(0, carveH * occupied.Size.Z * occupied.Size.X).ToArray();
+            walls = carving.Walls.AsSpan(0, carve.Length).ToArray();
         }
         // Wide enough that cut and fill slopes stay walkable: the further the ground round the pad is
         // from the pad's height (a slope rising behind it, a drop below it), the longer the blend.

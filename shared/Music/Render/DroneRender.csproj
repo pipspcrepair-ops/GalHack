@@ -10,5 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Core\**\*.cs" />
+    <!-- The one random stream and hash (shared/Core). -->
+    <Compile Include="..\..\Core\**\*.cs" />
+    <Using Include="GalHack" />
   </ItemGroup>
 </Project>

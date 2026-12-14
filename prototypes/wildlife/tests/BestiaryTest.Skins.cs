@@ -37,7 +37,7 @@ public partial class BestiaryTest
         var species = new List<Species>();
         foreach (FormDef f in _data.Fauna.Forms)
             for (int n = 0; n < 8; n++)
-                try { species.Add(gen.RollOne(Seed(), f.Id, Enum.GetValues<Behaviour>()[_fresh.Int(0, Enum.GetValues<Behaviour>().Length - 1)], _fresh.Range(0f, 1f))); } catch (Exception) { }
+                try { species.Add(gen.RollOne(Seed(), f.Id, Enum.GetValues<Behaviour>()[_fresh.Between(0, Enum.GetValues<Behaviour>().Length - 1)], _fresh.Range(0f, 1f))); } catch (Exception) { }
         for (int w = 0; w < 6; w++)
         {
             WorldConditions world = World(_fresh.Range(-30f, 45f), alien: _fresh.Range(0f, 1f), mutagen: w % 2 * 0.8f);
@@ -49,14 +49,14 @@ public partial class BestiaryTest
             PeopleGenerator g = life.People;
             for (int n = 0; n < 6; n++)
             {
-                Species p = g.Person(Seed(), Enum.GetValues<PersonRole>()[_fresh.Int(0, Enum.GetValues<PersonRole>().Length - 1)], founders: g.FoundersOf(Seed()));
+                Species p = g.Person(Seed(), Enum.GetValues<PersonRole>()[_fresh.Between(0, Enum.GetValues<PersonRole>().Length - 1)], founders: g.FoundersOf(Seed()));
                 species.Add(n == 5 && Husks.CanTurn(p) ? Husks.Turn(p, Seed(), _data.Husks) : p);
             }
-            for (int n = 0; n < 4; n++) species.Add(Robots.Roll(world, _fresh.Int(0, 30)));
+            for (int n = 0; n < 4; n++) species.Add(Robots.Roll(world, _fresh.Between(0, 30)));
         }
         species.AddRange(species.Where(s => s.Hosts != null).SelectMany(s => s.Hosts).ToList());
 
-        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 200f), new NavGrid(200f, 3f));
+        var sim = new WildSim(_data, new Terrain((x, z) => 0f, 200f), new NavGrid(200f, 3f)) { Arms = Arming.Bare };
         int built = 0, bones = 0, dupes = 0, meshesMax = 0, bad = 0;
         foreach (Species s in species)
         {

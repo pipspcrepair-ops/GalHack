@@ -108,7 +108,7 @@ public partial class WeaponShots : Node
         {
             float a = i * 2.39996f, y = 1f - 2f * (i + 0.5f) / 26f, r = MathF.Sqrt(1f - y * y);
             var d = new N.Vector3(MathF.Cos(a) * r, y, MathF.Sin(a) * r);
-            if (Arms.Sweep(e, e + d * 1.2f, _game.Local, _game.Local, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block) return false;
+            if (Arms.Sweep(e, e + d * 1.2f, _game.Local, _game.Local.Id, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block) return false;
         }
         return true;
     }
@@ -152,7 +152,7 @@ public partial class WeaponShots : Node
             if (m.Ammo != d.Item && pack[m.Ammo] < 20) pack.Storage.Add(m.Ammo, 20);
         pack.Grid.Reconcile();
         pack.Selected = 0;
-        Gun gun = Arms.GunFor(d);
+        Gun gun = _game.Local.Guns.GunFor(d);
         if (gun.Loaded == 0) gun.LoadNow();
         return d;
     }
@@ -234,7 +234,7 @@ public partial class WeaponShots : Node
             float worst = 0f;
             for (float r = 2f; r < 20f; r += 2f) worst = MathF.Max(worst, MathF.Abs(_game.Zone.Grounds.Natural(Feet.X + d.X * r, Feet.Z + d.Z * r) - Feet.Y));
             Vector3 end = Eye + d * 18f;
-            if (Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local, 0f, out _)) worst += 50f;
+            if (Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local.Id, 0f, out _)) worst += 50f;
             if (worst < score) { score = worst; best = d; }
         }
         return best;
@@ -352,7 +352,7 @@ public partial class WeaponShots : Node
         foreach (int x in _drive.LookAt(far, 10)) yield return x;
         _game.Controls.PrimaryPressed = true;
         for (int i = 0; i < 95; i++) { _drive.Face(far); _game.Controls.Primary = true; yield return 0; }
-        GD.Print($"charge stage {Arms.InHand?.Stage}");
+        GD.Print($"charge stage {_game.Local.Guns.InHand?.Stage}");
         foreach (int x in Shot("action-charge")) yield return x;
         _game.Controls.Primary = false;
         yield return 0;

@@ -153,7 +153,7 @@ public sealed partial class Staging
     IEnumerable<int> Chips(Vector3 at, string name)
     {
         at = at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.3f };
-        var debris = _game.Tool.Debris;
+        var debris = _game.Tool.Zone.Dust;
         int before = debris.Bursts;
         foreach (int x in _drive.HoldPrimary(at, 300, () => debris.Bursts > before)) yield return x;
         _game.Controls.Primary = true;

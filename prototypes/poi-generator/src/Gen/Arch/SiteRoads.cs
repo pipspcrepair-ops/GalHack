@@ -272,7 +272,7 @@ public static class SiteRoads
         {
             if ((on ?? x.G).Clear(c) == 0 || x.C.Blocks.ContainsKey(c) || x.Plan.Road.Contains(c) || x.Plan.Path.Contains(c) || x.Plan.Apron.Contains(c) || !done.Add(c)) continue;
             into.Add(c);
-            uint h = Hash.Cell(c, 44);
+            uint h = (uint)Hash.Of(44, c.X, c.Y, c.Z);
             if ((h % 1000) / 1000f < x.Cracks)
             {
                 if (h % 3 == 0 && !x.C.Blocks.ContainsKey(c + Int3.Up)) x.C.Blocks[c + Int3.Up] = new Block(BlockType.Plant, Material.Plant, new Rgb(0x5a, 0x6a, 0x30), Role.Debris);
@@ -310,7 +310,7 @@ public static class SiteRoads
             {
                 Int3 c = At(i, j);
                 cells.Add(c);
-                uint h = Hash.Cell(c, 44);
+                uint h = (uint)Hash.Of(44, c.X, c.Y, c.Z);
                 if ((h % 1000) / 1000f < x.Cracks)
                 {
                     if (h % 3 == 0) x.C.Blocks[c + Int3.Up] = new Block(BlockType.Plant, Material.Plant, new Rgb(0x5a, 0x6a, 0x30), Role.Debris);

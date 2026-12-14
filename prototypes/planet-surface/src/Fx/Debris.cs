@@ -201,7 +201,7 @@ public partial class Debris : Node3D
     public override void _Process(double delta)
     {
         float dt = Mathf.Min((float)delta, 0.05f);
-        Vector3 collector = Collector?.Invoke() ?? Vector3.Zero;
+        Vector3? collector = null; // (asked for only while something homes in on it)
 
         for (int i = 0; i < MaxChunks; i++)
         {
@@ -215,7 +215,8 @@ public partial class Debris : Node3D
             if (p.Homing && p.Age > 0.3f)
             {
                 // Pulled in by the tool: accelerate towards the player, then count it.
-                Vector3 to = collector - p.Position;
+                collector ??= Collector?.Invoke() ?? Vector3.Zero;
+                Vector3 to = collector.Value - p.Position;
                 float distance = to.Length();
                 if (distance < 0.6f)
                 {

@@ -136,10 +136,10 @@ public static partial class StateTransforms
         {
             var floor = FloorCells(inst, m, nav);
             foreach (Int3 c in floor)
-                if (rng.Chance(0.07f)) Put(inst, c, BlockType.Scatter, Material.Cloth, rng.Chance(0.5f) ? Paper : inst.Kit.Palette[0].Colors[0], Role.Debris, Dirs.Horizontal[rng.Range(0, 4)]);
+                if (rng.Chance(0.07f)) Put(inst, c, BlockType.Scatter, Material.Cloth, rng.Chance(0.5f) ? Paper : inst.Kit.Palette[0].Colors[0], Role.Debris, Dirs.Horizontal[rng.Below(4)]);
             int crates = m.Kind is ModuleKind.Room or ModuleKind.Hall ? rng.Between(0, 2) : 0;
             foreach (Int3 c in floor.Where(c => !inst.Protected[c] && NextToWall(inst, c)).OrderBy(_ => rng.Float()).Take(crates))
-                Put(inst, c, BlockType.Crate, Material.Scrap, new Rgb(0x6a, 0x5a, 0x48), Role.Debris, Dirs.Horizontal[rng.Range(0, 4)], 1);
+                Put(inst, c, BlockType.Crate, Material.Scrap, new Rgb(0x6a, 0x5a, 0x48), Role.Debris, Dirs.Horizontal[rng.Below(4)], 1);
         }
         // Nature starts at the door.
         foreach (Int3 c in FloorCells(inst, inst.Layout.Modules[0], nav))
@@ -168,11 +168,11 @@ public static partial class StateTransforms
         var wood = new Rgb(0x6a, 0x54, 0x3c);
         foreach (Int3 c in spots.Take(count))
         {
-            switch (rng.Range(0, 5))
+            switch (rng.Below(5))
             {
-                case 0: case 1: Put(inst, c, BlockType.Crate, Material.Scrap, wood.Lerp(inst.Kit.Palette[0].Colors[0], 0.4f), Role.Debris, Dirs.Horizontal[rng.Range(0, 4)], 1); break;
+                case 0: case 1: Put(inst, c, BlockType.Crate, Material.Scrap, wood.Lerp(inst.Kit.Palette[0].Colors[0], 0.4f), Role.Debris, Dirs.Horizontal[rng.Below(4)], 1); break;
                 case 2: if (!inst.Protected[c]) inst.Blocks.Set(c, Debris.Of(Material.Concrete, inst.Kit.Palette[0].Colors[0].Scale(0.8f), Debris.Chunks)); break;
-                case 3: Put(inst, c, BlockType.Barricade, Material.Timber, wood.Scale(0.7f), Role.Debris, Dirs.Horizontal[rng.Range(0, 4)]); break;
+                case 3: Put(inst, c, BlockType.Barricade, Material.Timber, wood.Scale(0.7f), Role.Debris, Dirs.Horizontal[rng.Below(4)]); break;
                 default: Put(inst, c, BlockType.Plant, Material.Plant, Moss, Role.Debris); break;
             }
         }
@@ -264,14 +264,14 @@ public static partial class StateTransforms
         int grown = 0;
         while (frontier.Count > 0 && grown < size)
         {
-            int i = rng.Range(0, frontier.Count);
+            int i = rng.Below(frontier.Count);
             Int3 c = frontier[i];
             frontier.RemoveAt(i);
             if (!g.InBounds(c) || !g.Get(c).IsAir || inst.Protected[c] || !TouchesSolid(g, c)) continue;
             if (insideOnly && !inst.Layout.Occupied[c]) continue;
             if (!insideOnly && (inst.Layout.Occupied[c] || c.Y <= Assembler.GroundY)) continue; // not into the rock
             var color = rng.Float() switch { < 0.5f => BloomFlesh, < 0.92f => BloomBruise, _ => BloomBone };
-            Put(inst, c, BlockType.Growth, Material.Bloom, color, Role.Growth, Dir.North, (byte)rng.Range(0, 4));
+            Put(inst, c, BlockType.Growth, Material.Bloom, color, Role.Growth, Dir.North, (byte)rng.Below(4));
             inst.Growths.Add(c);
             grown++;
             foreach (Dir d in Dirs.All) frontier.Add(c + d.Vec());
@@ -307,7 +307,7 @@ public static partial class StateTransforms
     {
         var g = inst.Blocks;
         Int3 prev = baseCell;
-        float phase = rng.Float(0f, 6.28f);
+        float phase = rng.Range(0f, 6.28f);
         for (int k = 0; k < height && prev.Y < g.Max.Y; k++)
         {
             float r = 1.6f * (1f - k / (float)height) + 0.4f;
@@ -409,7 +409,7 @@ public static partial class StateTransforms
         foreach (var (p, _) in g.Blocks())
         {
             ref Block b = ref g.At(p);
-            if (b.Role is Role.Roof or Role.Wall && g.Get(p + Int3.Up).IsAir && Hash.Cell(new Int3(p.X >> 2, p.Y >> 2, p.Z >> 2), 103 + (uint)inst.SpawnSeed % 7) % 100 < 45 * wear)
+            if (b.Role is Role.Roof or Role.Wall && g.Get(p + Int3.Up).IsAir && Hash.Of(103 + (uint)inst.SpawnSeed % 7, p.X >> 2, p.Y >> 2, p.Z >> 2) % 100 < 45 * wear)
                 b.Color = b.Color.Lerp(Moss, 0.55f);
         }
     }
@@ -429,7 +429,7 @@ public static partial class StateTransforms
             Int3 a = rng.Pick(candidates), b = rng.Pick(candidates);
             Int3 c = a.Y >= b.Y ? a : b;
             if (g.Get(c).IsAir) continue;
-            float r = rng.Float(rMin, rMax);
+            float r = rng.Range(rMin, rMax);
             foreach (Int3 p in Sphere(c, r))
             {
                 if (!Removable(inst, p)) continue;
@@ -568,7 +568,7 @@ public static partial class StateTransforms
             foreach (Int3 c in m.Cells.Where(c => c.Y == m.Min.Y))
             {
                 if (!g.Get(c).IsAir || inst.Protected[c] || g.Get(c + Int3.Down).IsAir) continue;
-                uint h = Hash.Cell(c, 211);
+                uint h = (uint)Hash.Of(211, c.X, c.Y, c.Z);
                 if (h % 100 < 25 * strength) g.Set(c, new Block(BlockType.Scorch, Material.Ash, new Rgb(0x1e, 0x1a, 0x18), Role.Debris));
                 else if (h % 100 < 40 * strength) g.Set(c, new Block(BlockType.Ash, Material.Ash, new Rgb(0x3a, 0x34, 0x30), Role.Debris));
             }
@@ -595,12 +595,12 @@ public static partial class StateTransforms
             if (!columns.TryGetValue((p.X, p.Z), out var col))
             {
                 float s = strength(p.X, p.Z);
-                columns[(p.X, p.Z)] = col = (s, Cap(s, Hash.Cell(new Int3(p.X, 0, p.Z), 233)));
+                columns[(p.X, p.Z)] = col = (s, Cap(s, (uint)Hash.Of(233, p.X, 0, p.Z)));
             }
             if (col.S < ShellFrom) continue;
             if (p.Y > col.Cap) { gone.Add(p); continue; }
             // A gutted shell: open to the sky, its upper floors fallen through, not a pane left.
-            uint h = Hash.Cell(p, 239);
+            uint h = (uint)Hash.Of(239, p.X, p.Y, p.Z);
             if (b.Role is Role.Roof or Role.Window
                 || b.Role == Role.Floor && h % 100 < 100 * Math.Clamp((col.S - ShellFrom) / (StumpFrom - ShellFrom), 0f, 1f)) gone.Add(p);
         }
@@ -643,11 +643,11 @@ public static partial class StateTransforms
         int pieces = rng.Between(8, 18);
         for (int i = 0; i < pieces * 6 && pieces > 0; i++)
         {
-            var p = new Int3(rng.Range(g.Min.X + 1, g.Max.X), 0, rng.Range(g.Min.Z + 1, g.Max.Z));
+            var p = new Int3(rng.Between(g.Min.X + 1, g.Max.X - 1), 0, rng.Between(g.Min.Z + 1, g.Max.Z - 1));
             if (inst.Layout.Occupied[p] || inst.Protected[p] || !g.Get(p).IsAir) continue;
             if (p.FlatDistance(inst.Layout.EntranceCell) < 4f) continue;
             g.Set(p, hull.Make(p, Dir.North));
-            g.At(p).Color = g.At(p).Color.Lerp(Soot, rng.Float(0.2f, 0.7f));
+            g.At(p).Color = g.At(p).Color.Lerp(Soot, rng.Range(0.2f, 0.7f));
             g.At(p).Role = Role.Debris;
             pieces--;
         }

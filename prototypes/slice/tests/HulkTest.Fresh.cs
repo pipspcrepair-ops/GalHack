@@ -173,7 +173,7 @@ public partial class HulkTest
         if (!Check(ship != null, "a start system with a derelict capital ship in its near orbit")) yield break;
         // A save keeps what play changed on top of the seed (DESIGN 21: edits stored as differences), so the seed must build it again block for block.
         DerelictPlan again = Of(seed);
-        Check(again?.Id == ship.Id && Blueprint.Save(again.Structure) == Blueprint.Save(ship.Structure) && again.Loot.Equals(ship.Loot) && again.Hull.Decor.Count == ship.Hull.Decor.Count,
+        Check(again != null && (again.SiteKey, again.Piece) == (ship.SiteKey, ship.Piece) && Blueprint.Save(again.Structure) == Blueprint.Save(ship.Structure) && again.Loot.Equals(ship.Loot) && again.Hull.Decor.Count == ship.Hull.Decor.Count,
             $"{ship.Name} built again from its system's seed block for block, its hold and its dressing the same (what a save keeps its changes against)");
         WreckAudit a = WreckAudit.Of(ship.Structure);
         GD.Print($"      {ship.Name}: {a}; {ship.Hull.Decor.Count} pieces of dressing");

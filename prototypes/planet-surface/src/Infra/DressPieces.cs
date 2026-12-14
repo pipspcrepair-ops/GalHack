@@ -34,7 +34,7 @@ public partial class InfraLayer
     }
 
     /// <summary>A piece of dressing's id among <see cref="PlanetWorld.Felled"/> (negative, and apart from a tell's): dressing taken away stays gone.</summary>
-    public static long DressId(DressItem it) => long.MinValue | (long)(Planets.Gen.Hash.Of(it.Seed, (long)(it.X * 10), (long)(it.Z * 10), 0xD7E55) >> 2);
+    public static long DressId(DressItem it) => long.MinValue | (long)(Hash.Of(it.Seed, (long)(it.X * 10), (long)(it.Z * 10), 0xD7E55) >> 2);
 
     /// <summary>The world's dressing taken away with its ground, by where it stood (the world's frame): each piece's foot.</summary>
     public event Action<Godot.Vector3> Broke;

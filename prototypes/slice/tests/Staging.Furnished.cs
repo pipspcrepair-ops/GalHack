@@ -45,7 +45,7 @@ public sealed partial class Staging
         GD.Print($"FURNISHED room {room.Room.RoomId}: windows {room.Room.Windows.Count}, chimney breasts {room.Room.Flues.Count}, pieces {string.Join(" ", room.Plan.Placements.Select(x => x.Piece))}");
         float floor = room.Corner.Y + room.Floor;
         Town town = Town.Walking(p.Memory);
-        Species looks = _game.Zone.Wildlife.Life.People.Person(Wildlife.Rng.Mix(site.Instance.SpawnSeed, 9), PersonRole.Worker, Occupancy.Friendly);
+        Species looks = _game.Zone.Wildlife.Life.People.Person(Hash.Of(site.Instance.SpawnSeed, 9), PersonRole.Worker, Occupancy.Friendly);
         // Two points far across the room a person fits at, with a way between them.
         var rng = new Random((int)(site.Instance.SpawnSeed & 0x7fffffff));
         Town.Person person = null;

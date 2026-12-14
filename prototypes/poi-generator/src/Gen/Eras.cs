@@ -146,7 +146,7 @@ public static class EraPass
         // A house is put together in its age already (its cladding, roof and windows, its fixings): it takes only its age's lamps.
         bool house = !Applies(layout);
         layout.Lamp = era.Lamp;
-        var rng = new Rng(Hash.Combine(layout.Seed, 0xE7A5UL + (ulong)tech));
+        var rng = new Rng(Hash.Of(layout.Seed, 0xE7A5UL + (ulong)tech));
         BlockGrid g = layout.Blocks;
         // The 2 m works keep to the player's large blocks: their shapes move in whole blocks.
         int lattice = layout.Family.Tags.Contains("grand") ? 2 : 1;
@@ -226,7 +226,7 @@ public static class EraPass
         if (era.Windows < 1f && !house)
             foreach (var (p, b) in g.Blocks().Where(x => x.Block.Type == BlockType.Pane && x.Block.Material == Material.Glass && x.Block.Role == Role.Window).ToList())
             {
-                uint h = Hash.Cell(new Int3(Floor(p.X, lattice), 0, Floor(p.Z, lattice)), 0x3A11);
+                uint h = (uint)Hash.Of(0x3A11, Floor(p.X, lattice), 0, Floor(p.Z, lattice));
                 if (h / (float)uint.MaxValue < era.Windows) continue;
                 // Walled in with the wall round it: over or under it first (a band of glass has glass either side).
                 Block? fill = null;
@@ -243,7 +243,7 @@ public static class EraPass
                     Int3 along = d.Vec(), across = d.RotateCw(1).Vec();
                     // The wall runs this way: glass or wall either side along it, open either side across it.
                     if (!Clear(p + across) || !Clear(p - across)) continue;
-                    if (Hash.Cell(p with { X = d == Dir.East ? 0 : p.X, Z = d == Dir.South ? 0 : p.Z }, 0x81BB) / (float)uint.MaxValue >= era.Ribbon) continue;
+                    if (Hash.Unit(Hash.Of(0x81BB, d == Dir.East ? 0 : p.X, p.Y, d == Dir.South ? 0 : p.Z)) >= era.Ribbon) continue;
                     foreach (int sign in new[] { 1, -1 })
                         for (int k = 1; k <= 8; k++)
                         {
@@ -350,7 +350,7 @@ public static class EraPass
             bool ridgeAlongX = w >= d;
             Block below = g.Get(new Int3(x0, y, z0));
             Material cover = roofing?.M ?? below.Material;
-            Rgb coverC = era.Tones.TryGetValue(cover, out var ts) && ts.Length > 0 ? ts[(int)(Hash.Combine(layout.Seed, 0x60AB1EUL) % (ulong)ts.Length)].Scale(0.82f) : below.Color.Scale(0.8f);
+            Rgb coverC = era.Tones.TryGetValue(cover, out var ts) && ts.Length > 0 ? ts[(int)(Hash.Of(layout.Seed, 0x60AB1EUL) % (ulong)ts.Length)].Scale(0.82f) : below.Color.Scale(0.8f);
             byte variant = roofing is { } r && r.F != Finish.Plain ? (byte)(1 + (int)r.F) : (byte)0;
             foreach (var (x, z) in part)
             {

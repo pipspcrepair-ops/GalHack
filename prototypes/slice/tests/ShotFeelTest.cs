@@ -253,7 +253,7 @@ public partial class ShotFeelTest : Node
             float a = (k + 1) / 2 * (k % 2 == 0 ? 1f : -1f) * MathF.Tau / 16f;
             if (MathF.Abs(a) > most) break;
             Vector3 p = mark + heading.Rotated(Vector3.Up, a) * far;
-            if (!_game.Arms.Sweep(p.ToNumerics(), mark.ToNumerics(), null, null, 1f, out GalHack.Arms.ShotHit h) || h.Kind == HitKind.Player) return p;
+            if (!_game.Arms.Sweep(p.ToNumerics(), mark.ToNumerics(), null, 0, 1f, out GalHack.Arms.ShotHit h) || h.Kind == HitKind.Player) return p;
         }
         return mark + heading * far;
     }
@@ -265,7 +265,7 @@ public partial class ShotFeelTest : Node
         at = Ground(_game.Survivor.WorldFeet + new Vector3(MathF.Cos(bearing), 0f, MathF.Sin(bearing)) * far);
         if (_game.Zone.Water.LiquidAt(at.X, at.Z, out _)) return false;
         foreach (float h in new[] { 0.3f, 0.8f, 1.4f })
-            if (_game.Arms.Sweep(eye.ToNumerics(), (at + Vector3.Up * h).ToNumerics(), _game.Local, _game.Local, 1f, out _)) return false;
+            if (_game.Arms.Sweep(eye.ToNumerics(), (at + Vector3.Up * h).ToNumerics(), _game.Local, _game.Local.Id, 1f, out _)) return false;
         return true;
     }
 
@@ -284,7 +284,7 @@ public partial class ShotFeelTest : Node
         {
             raider = Stand(Raider(patch, "rifle"), 35f, tries * 1.05f);
             bool clear = false;
-            for (int i = 0; i < 40 && !clear; i++) { game.Suit.Vitals.Health = max; yield return 0; clear = Arming.ShootReach(raider, game.Local.Target) > 0f; }
+            for (int i = 0; i < 40 && !clear; i++) { game.Suit.Vitals.Health = max; yield return 0; clear = Attacks.ShootReach(patch.Sim, raider, game.Local.Target) > 0f; }
             if (clear) break;
             sim.Kill(raider, null);
         }
@@ -309,7 +309,7 @@ public partial class ShotFeelTest : Node
             for (int k = 0; k < shots.Length; k++)
             {
                 ref Shot s = ref shots[k];
-                if (!s.Live || s.Source is null or Slice.Player.Sleeper || s.State != ShotState.Flying || s.Visual) continue; // (an NPC's)
+                if (!s.Live || s.Source == 0 || game.Zone.Whose(s.Source) is Slice.Player.Sleeper || s.State != ShotState.Flying || s.Visual) continue; // (an NPC's)
                 if (!_flights.TryGetValue(s.Id, out Flight f))
                 {
                     _flights[s.Id] = f = new Flight { Slot = k, Def = s.Def, From = s.Pos, Last = s.Pos };
@@ -340,7 +340,7 @@ public partial class ShotFeelTest : Node
         }
         for (int i = 0; i < 60 * 3; i++) { game.Suit.Vitals.Health = max; drive.Face(Head()); yield return 0; }
         _watchFrames = false;
-        if (rounds == 0) GD.Print($"  (the raider: {raider.State}{(raider.Dead ? " dead" : "")}, {patch.WorldOf(raider).DistanceTo(game.Survivor.WorldFeet):F0} m off, its gun reaches {Arming.ShootReach(raider, game.Local.Target):F0} m, kit {arms.People.KitOf(raider)?.Clip.Def.Id ?? "none"}, you attackable {game.Local.Target.Attackable}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, the patch centred {patch.Origin.DistanceTo(game.Survivor.WorldFeet):F0} m off, its sim {(patch.Sim == sim ? "the same" : "swapped")})");
+        if (rounds == 0) GD.Print($"  (the raider: {raider.State}{(raider.Dead ? " dead" : "")}, {patch.WorldOf(raider).DistanceTo(game.Survivor.WorldFeet):F0} m off, its gun reaches {Attacks.ShootReach(sim, raider, game.Local.Target):F0} m, kit {arms.People.KitOf(raider)?.Clip.Def.Id ?? "none"}, you attackable {game.Local.Target.Attackable}, sheltered {game.Sheltered(game.Survivor.WorldFeet)}, the patch centred {patch.Origin.DistanceTo(game.Survivor.WorldFeet):F0} m off, its sim {(patch.Sim == sim ? "the same" : "swapped")})");
         Check(rounds >= 2, $"it fires at you ({rounds} rounds, from {nearest:F0} m)");
         if (rounds == 0) yield break;
         var flown = _flights.Values.Where(f => f.Def.Id == "line-rifle" && f.Far >= 10f).ToList(); // (not one that met something at the muzzle)
@@ -438,7 +438,7 @@ public partial class ShotFeelTest : Node
             drive.Face(patch.WorldOf(raider) + Vector3.Up * 1.4f);
             yield return 0;
             SimArms.Kit kit = arms.People.KitOf(raider);
-            bool reach = Arming.ShootReach(raider, game.Local.Target) > 0f;
+            bool reach = Attacks.ShootReach(patch.Sim, raider, game.Local.Target) > 0f;
             if (reach) inReach++;
             if (wanted < 0f && reach) wanted = i / 60f;
             string st = $"{raider.State}/{raider.Phase}";
@@ -460,7 +460,7 @@ public partial class ShotFeelTest : Node
         if (offs.Count == 0)
         {
             SimArms.Kit k0 = arms.People.KitOf(raider);
-            GD.Print($"  (no round measured: {raider.State} {raider.Phase}{(raider.Dead ? " dead" : "")}, {WildSim.Flat(game.Local.Target.Position - raider.Position).Length():F0} m off, {(patch.WorldOf(raider).Y - game.Survivor.WorldFeet.Y):F1} m above you, fired {k0?.Clip.Fired}, target {(k0?.Target == _game.Local.Target ? "you" : k0?.Target == null ? "none" : "else")}, reach {Arming.ShootReach(raider, game.Local.Target):F0}, line {(raider.Rig is HumanRig r0 ? r0.WeaponLine.Length().ToString("F2") : "no rig")}, aim error {(raider.Rig is HumanRig r1 ? r1.AimError(game.Local.Target.Position + Vector3.Up * 1.15f).ToString("F1") : "-")}, bursts dropped {arms.People.Dropped} (last held {arms.People.LastHeldOff:F1} off); its band: {Band(raider)})");
+            GD.Print($"  (no round measured: {raider.State} {raider.Phase}{(raider.Dead ? " dead" : "")}, {WildSim.Flat(game.Local.Target.Position - raider.Position).Length():F0} m off, {(patch.WorldOf(raider).Y - game.Survivor.WorldFeet.Y):F1} m above you, fired {k0?.Clip.Fired}, target {(k0?.Target == _game.Local.Target ? "you" : k0?.Target == null ? "none" : "else")}, reach {Attacks.ShootReach(patch.Sim, raider, game.Local.Target):F0}, line {(raider.Rig is HumanRig r0 ? r0.WeaponLine.Length().ToString("F2") : "no rig")}, aim error {(raider.Rig is HumanRig r1 ? r1.AimError(game.Local.Target.Position + Vector3.Up * 1.15f).ToString("F1") : "-")}, bursts dropped {arms.People.Dropped} (last held {arms.People.LastHeldOff:F1} off); its band: {Band(raider)})");
         }
         patch.Sim.Kill(raider, null);
         string Degrees(List<float> a) => a.Count == 0 ? "none" : string.Join(", ", a.Select(v => $"{v:F1}"));
@@ -506,7 +506,7 @@ public partial class ShotFeelTest : Node
             Vector3 eye = game.Survivor.WorldEye();
             for (int k = 0; k < shots.Length; k++)
             {
-                if (!shots[k].Live || shots[k].Source != raider) continue;
+                if (!shots[k].Live || shots[k].Source != raider.Born) continue;
                 float gone = shots[k].Pos.ToGodot().DistanceTo(muzzle) / MathF.Max(1f, muzzle.DistanceTo(eye));
                 if (gone is > 0.35f and < 0.7f && OnYou()) { Shoot("bolt-in-flight.png"); bolt = true; break; }
             }
@@ -543,7 +543,7 @@ public partial class ShotFeelTest : Node
             {
                 Vector3 eye0 = game.Survivor.WorldEye();
                 Vector3 mid0 = arms.Where(c, out N.Vector3 m0) ? m0.ToGodot() : patch.WorldOf(c);
-                if (arms.Sweep(eye0.ToNumerics(), (eye0 + (mid0 - eye0) * 1.05f).ToNumerics(), game.Local, game.Local, 1f, out GalHack.Arms.ShotHit first) && first.Thing == c) break;
+                if (arms.Sweep(eye0.ToNumerics(), (eye0 + (mid0 - eye0) * 1.05f).ToNumerics(), game.Local, game.Local.Id, 1f, out GalHack.Arms.ShotHit first) && first.Thing == c) break;
                 c.Position = patch.PatchLocal(Clear(30f, 1.1f * (tries + 1)));
                 for (int i = 0; i < 10; i++) { game.Suit.Vitals.Health = max; yield return 0; }
             }
@@ -563,7 +563,7 @@ public partial class ShotFeelTest : Node
                     if (arms.Where(c, out N.Vector3 now)) at = now.ToGodot();
                     // The sleeper's round, met on its way a few metres short (the ground between is the world's, not the test's).
                     Vector3 way = (at - eye).Normalized();
-                    arms.Pool.Spawn(rifle, game.Local, (at - way * 3f).ToNumerics(), (way * rifle.Speed).ToNumerics(), kill == 1 ? 99999f : 1f);
+                    arms.Pool.Spawn(rifle, game.Local.Id, (at - way * 3f).ToNumerics(), (way * rifle.Speed).ToNumerics(), kill == 1 ? 99999f : 1f);
                     for (int i = 0; i < 60 && arms.Confirms == confirms; i++) { game.Suit.Vitals.Health = max; yield return 0; }
                 }
                 bool rang, killRing;

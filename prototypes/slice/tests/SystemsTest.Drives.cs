@@ -193,7 +193,7 @@ public partial class SystemsTest
             for (int cx = Floor(x - r); cx <= Floor(x + r); cx++)
             {
                 var chunk = new Int3((cx % ground.ChunksX + ground.ChunksX) % ground.ChunksX, cy, (cz % ground.ChunksZ + ground.ChunksZ) % ground.ChunksZ);
-                ground.GenerateChunk(chunk, density, material);
+                ground.GenerateChunk(chunk, ChunkCells.All, density, material);
                 for (int i = 0; i < material.Length; i++)
                 {
                     var cell = new Int3(chunk.X * S + i % S, chunk.Y * S + i / (S * S), chunk.Z * S + i / S % S);

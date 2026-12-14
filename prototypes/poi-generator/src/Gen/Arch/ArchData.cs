@@ -100,7 +100,7 @@ public sealed class SitePart
         {
             int at = v.IndexOf("..", StringComparison.Ordinal);
             if (at < 0) { p.Args[k] = v; continue; }
-            int n = rng.Range(int.Parse(v[..at], CultureInfo.InvariantCulture), int.Parse(v[(at + 2)..], CultureInfo.InvariantCulture) + 1);
+            int n = rng.Between(int.Parse(v[..at], CultureInfo.InvariantCulture), int.Parse(v[(at + 2)..], CultureInfo.InvariantCulture));
             if (k == "@x") p.X = n;
             else if (k == "@z") p.Z = n;
             else p.Args[k] = n.ToString(CultureInfo.InvariantCulture);

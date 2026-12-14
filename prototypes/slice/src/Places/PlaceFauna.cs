@@ -58,6 +58,9 @@ public sealed class PlaceFauna
         /// <summary>Its world's path searches through caves and places (its zone's own: <see cref="SurfaceZone.Paths"/>).</summary>
         public Wildlife.SpaceNav Paths { get; init; } = new();
 
+        /// <summary>Its world's maker of IDs for creatures born in play (<see cref="WildSim.Made"/>), for every place's and cave's sim; null for a bare test's.</summary>
+        public Func<ulong> Made { get; init; }
+
         public Deep(WorldLife life, PlanetSurface.World.PlanetWorld planet, float livable = 1f)
         {
             Life = life;
@@ -104,7 +107,7 @@ public sealed class PlaceFauna
             plan.Shared = occ.Main != who || occ.Second != null || occ.How != Sharing.Alone;
             // How far gone it is goes by how they hold it: alone (severe), sharing, second, or only a trace (light).
             plan.Severity = deep.Data.Husks.SeverityOf(occ.Main == who, !plan.Shared, occ.Main != who && occ.Second != who,
-                Wildlife.Rng.For(inst.SpawnSeed, "den-severity").Float()) * (turned ? 1f : 0.4f);
+                Rng.For(inst.SpawnSeed, "den-severity").Float()) * (turned ? 1f : 0.4f);
         }
         HoldersOf(inst.Occupancy, inst.State, inst.Townsfolk is { People.Count: > 0 }, deep.Life, plan);
         // A working place nobody lives in or holds (no faction's) has no garrison to keep it clear: it holds what any place does.
@@ -468,7 +471,7 @@ public sealed class PlaceFauna
     /// Its sim, made once (worker-safe): the place's ground round it for anything that wanders
     /// out, and its creatures put in its blocks, each in its den, ambush, nest or beat.
     /// </summary>
-    public void Populate(PlaceMemory memory, Deep deep, Deep.Sight seen)
+    public void Populate(PlaceMemory memory, Deep deep, Deep.Sight seen, Slice.Game.WorldKey world)
     {
         if (Silent || Sim != null) return;
         PoiInstance inst = memory.Inst;
@@ -477,11 +480,13 @@ public sealed class PlaceFauna
         var o = new Vector3(memory.Site.Origin.X, memory.Site.Origin.Y, memory.Site.Origin.Z);
         PlanetSurface.World.PlanetWorld planet = deep.Planet;
         var terrain = new WTerrain((x, z) => planet.Terrain.Natural(o.X + x, o.Z + z) - o.Y, half);
-        var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { SpaceNav = deep.Paths };
+        var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { SpaceNav = deep.Paths, Made = deep.Made };
         Cells cells = CellsOf(inst);
         _cells = new SolidCells(inst, cells);
         var space = new BlockSpace(_cells.Get, cells.Min, cells.Max) { Slope = _cells.Slope, Parts = PlaceParts.Of(memory) };
-        lock (deep.Lock) PoiFauna.Spawn(sim, Population, space, Fair(deep, seen, planet, o, space));
+        // Each one's ID from its place's and its slot in the place's population.
+        ulong site = memory.Site.Id;
+        lock (deep.Lock) sim.Generate(n => Slice.Game.Seeds.Seed(world, site, Slice.Game.Roll.Creature, n), () => PoiFauna.Spawn(sim, Population, space, Fair(deep, seen, planet, o, space)));
         _reaches = Reach(inst, Rooms);
         CullUnreached(sim, _reaches);
         Sim = sim;
@@ -711,12 +716,12 @@ public partial class Caves : Node3D
         if (_caves.ContainsKey(key)) return (null, default);
         var cave = new Cave { Anchor = planet.Canonical(anchor) };
         var terrain = new WTerrain(Height, 40f);
-        cave.Sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths };
-        ulong seed = (ulong)(key.Item1 * 73856093L ^ key.Item2 * 19349663L ^ key.Item3 * 83492791L) ^ planet.Spec.Seed;
+        cave.Sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { Time = time, SpaceNav = deep.Paths, Made = deep.Made };
+        ulong seed = Hash.Of(planet.Spec.Seed, key.Item1, key.Item2, key.Item3);
         int depth = Math.Max(1, (int)((surface - (anchor.Y + floor.Y)) / 12f) + 1);
-        List<Creature> made;
-        lock (deep.Lock) made = CaveFauna.Populate(cave.Sim, space, deep.Fauna, floor + Vector3.Up, 16f, seed, depth, crawlers: 1, subsisters: (int)MathF.Round(3f * deep.Livable), allow: unseen, dark: deep.Life.Dark);
-        if (made.Count == 0) return (null, default); // nowhere out of anyone's sight: the next search may do better
+        List<Creature> put;
+        lock (deep.Lock) put = CaveFauna.Populate(cave.Sim, space, deep.Fauna, floor + Vector3.Up, 16f, seed, depth, crawlers: 1, subsisters: (int)MathF.Round(3f * deep.Livable), allow: unseen, dark: deep.Life.Dark);
+        if (put.Count == 0) return (null, default); // nowhere out of anyone's sight: the next search may do better
         return (cave, key);
     }
 

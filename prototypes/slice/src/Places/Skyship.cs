@@ -48,18 +48,18 @@ public sealed class Skyship
     public static float WaitScale = 1f;
 
     readonly SkyTraffic _traffic;
-    readonly Random _rng;
+    readonly Rng _rng;
     float _wait, _altitude, _altitudeIn, _circled, _fleeFor;
     int _struck, _bumps, _leg, _retries;
     float _heading;
 
-    public Skyship(SkyTraffic traffic, Vessel vessel, CraftRole role, PoiSite home, int seed)
+    public Skyship(SkyTraffic traffic, Vessel vessel, CraftRole role, PoiSite home, ulong seed)
     {
         _traffic = traffic;
         Vessel = vessel;
         Role = role;
         At = home;
-        _rng = new Random(seed);
+        _rng = new Rng(seed);
         _wait = Wait() * 0.5f;
         _heading = MathX.Heading(vessel.Body.Rotation);
         Spot = vessel.Body.Position;
@@ -67,7 +67,7 @@ public sealed class Skyship
 
     float Cruise => MathF.Min((Vessel.Stats?.TopSpeed ?? 40f) * 0.7f, Role == CraftRole.Scout ? 46f : 36f);
     float Clearance => Role == CraftRole.Scout ? 65f : 80f;
-    float Wait() => (Role == CraftRole.Scout ? 25f : 45f) * (1f + (float)_rng.NextDouble()) * WaitScale;
+    float Wait() => (Role == CraftRole.Scout ? 25f : 45f) * (1f + _rng.Float()) * WaitScale;
 
     /// <summary>Landed, it stays at least this much longer (tests and shots).</summary>
     public void Stay(float seconds) => _wait = MathF.Max(_wait, seconds);

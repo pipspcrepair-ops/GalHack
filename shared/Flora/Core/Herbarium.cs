@@ -74,7 +74,7 @@ public sealed class Herbarium
 
     public static Herbarium Roll(FloraClimate c, IEnumerable<Habitat> habitats)
     {
-        var dice = new Dice(Dice.Of(c.Seed, 0x464C4F52));
+        var dice = new Rng(Hash.Of(c.Seed, 0x464C4F52));
         var book = new Herbarium(c, RollStyle(c, dice));
         if (c.Life <= 0f || c.Air <= 0f) return book;
 
@@ -90,15 +90,15 @@ public sealed class Herbarium
 
         foreach (var (family, homes) in wanted)
         {
-            var d = new Dice(Dice.Of(c.Seed, 0x53504543, (long)family));
+            var d = new Rng(Hash.Of(c.Seed, 0x53504543, (long)family));
             // A world keeps only some of a family's body plans: the heart of why two worlds differ.
             (PlantForm Form, float Weight)[] open = Forms(family, c);
-            var kept = open.Select(o => (o.Form, Weight: o.Weight * (0.15f + 3f * d.Unit() * d.Unit()))).OrderByDescending(o => o.Weight).Take(Math.Max(2, open.Length / 2 + 1)).ToList();
+            var kept = open.Select(o => (o.Form, Weight: o.Weight * (0.15f + 3f * d.Float() * d.Float()))).OrderByDescending(o => o.Weight).Take(Math.Max(2, open.Length / 2 + 1)).ToList();
             int size = Math.Max(2, (int)MathF.Round(PoolSize(family) * MathF.Min(1f, 0.5f + c.Life * 0.7f)));
             var used = new List<PlantForm>();
             for (int i = 0; i < size; i++)
             {
-                Habitat home = homes.Count == 0 ? null : homes[d.Int(0, homes.Count - 1)];
+                Habitat home = homes.Count == 0 ? null : homes[d.Between(0, homes.Count - 1)];
                 float warm = Math.Clamp((home?.Warmth ?? c.Warmth) + d.Range(-0.08f, 0.08f), 0f, 1f);
                 float wet = Math.Clamp((home?.Wetness ?? c.Wetness) + d.Range(-0.08f, 0.08f), 0f, 1f);
                 PlantForm form = PickForm(kept, used, warm, wet, d);
@@ -110,7 +110,7 @@ public sealed class Herbarium
         return book;
     }
 
-    static PlantForm PickForm(List<(PlantForm Form, float Weight)> kept, List<PlantForm> used, float warm, float wet, Dice d)
+    static PlantForm PickForm(List<(PlantForm Form, float Weight)> kept, List<PlantForm> used, float warm, float wet, Rng d)
     {
         float total = 0f;
         var weights = new float[kept.Count];
@@ -120,7 +120,7 @@ public sealed class Herbarium
             weights[i] = kept[i].Weight * Fit(kept[i].Form, warm, wet) * (used.Contains(kept[i].Form) ? 0.06f : 1f);
             total += weights[i];
         }
-        float roll = d.Unit() * total;
+        float roll = d.Float() * total;
         for (int i = 0; i < kept.Count; i++)
             if ((roll -= weights[i]) < 0f) return kept[i].Form;
         return kept[^1].Form;
@@ -181,11 +181,11 @@ public sealed class Herbarium
     /// <summary>A habitat keeps up to three of a family's species, the nearest its own climate, each with a place on the region axis.</summary>
     void Settle(Habitat home, PlantFamily family)
     {
-        var d = new Dice(Dice.Of(Climate.Seed, 0x53544E44, home.Id * 64L + (long)family));
+        var d = new Rng(Hash.Of(Climate.Seed, 0x53544E44, home.Id * 64L + (long)family));
         Plant[] chosen = _plants.Where(p => p.Family == family)
-            .OrderBy(p => MathF.Abs(p.Warmth - home.Warmth) + MathF.Abs(p.Wetness - home.Wetness) + d.Unit() * 0.5f - (p.Flowers ? 0.3f : 0f))
+            .OrderBy(p => MathF.Abs(p.Warmth - home.Warmth) + MathF.Abs(p.Wetness - home.Wetness) + d.Float() * 0.5f - (p.Flowers ? 0.3f : 0f))
             .Take(3).ToArray();
-        float start = d.Unit();
+        float start = d.Float();
         var centre = new float[chosen.Length];
         for (int i = 0; i < chosen.Length; i++) centre[i] = (start + i / (float)chosen.Length) % 1f;
         _stands[(home.Id, family)] = new Stand { Plants = chosen, Centre = centre };
@@ -241,7 +241,7 @@ public sealed class Herbarium
     /// they turn pale; a world that suits life as we know it stays green under any ordinary sun, in a wide range of greens,
     /// warmer under a warm star; alien chemistry may be anything.
     /// </summary>
-    static (float H, float S, float V) TodayPigment(FloraClimate c, Dice d, Tone light)
+    static (float H, float S, float V) TodayPigment(FloraClimate c, Rng d, Tone light)
     {
         float warmLight = light.R - light.B;
         (float H, float S, float V)[] pigments =
@@ -260,7 +260,7 @@ public sealed class Herbarium
         return c.Alien > 0.4f ? (d.Range(0f, 360f), d.Range(0.34f, 0.62f), d.Range(0.34f, 0.56f)) : p;
     }
 
-    static FloraStyle RollStyle(FloraClimate c, Dice d)
+    static FloraStyle RollStyle(FloraClimate c, Rng d)
     {
         // Leaves take the pigment the world's light evolved (the planet's palette works it out from its star, its air and the
         // kit its plants gather light with, alien worlds' too: blue, violet, crimson, gold, silver or black as readily as green);
@@ -269,10 +269,10 @@ public sealed class Herbarium
         if (c.Light == null)
         {
             // The rolls the old pigment tables took, so every world's plants keep the forms and sizes they had.
-            if (Familiar(c)) d.Unit();
-            d.Unit();
+            if (Familiar(c)) d.Float();
+            d.Float();
             p.H += d.Range(-9f, 9f);
-            if (c.Alien > 0.4f) { d.Unit(); d.Unit(); d.Unit(); }
+            if (c.Alien > 0.4f) { d.Float(); d.Float(); d.Float(); }
         }
         // Cold dulls and darkens them a little; drought bleaches them; thick wet air deepens them; thin air pales them. Gently:
         // the pigment already holds the light, and each species dulls again by its own dryness (Make). Nothing greys a whole
@@ -293,7 +293,7 @@ public sealed class Herbarium
         };
 
         // Bark: each world's trees share a family of it.
-        (float H, float S, float V) bark = d.Int(0, 5) switch
+        (float H, float S, float V) bark = d.Between(0, 5) switch
         {
             0 => (d.Range(20f, 32f), d.Range(0.35f, 0.5f), d.Range(0.26f, 0.36f)),   // warm brown
             1 => (d.Range(14f, 24f), d.Range(0.28f, 0.42f), d.Range(0.16f, 0.24f)),  // dark
@@ -338,15 +338,15 @@ public sealed class Herbarium
 
     // ---- A species ----------------------------------------------------------------------------
 
-    static Plant Make(Herbarium book, PlantFamily family, PlantForm form, float warm, float wet, Dice d)
+    static Plant Make(Herbarium book, PlantFamily family, PlantForm form, float warm, float wet, Rng d)
     {
         FloraStyle st = book.Style;
         var p = new Plant { Index = book._plants.Count, Family = family, Form = form, Warmth = warm, Wetness = wet };
         p.Genome = RollGenome(family, form, warm, wet, st, d);
 
         bool fungal = family is PlantFamily.Fungus or PlantFamily.GiantFungus or PlantFamily.Pins;
-        Tone leaf = fungal ? d.Pick(st.Caps) : st.Leaves[d.Int(0, family == PlantFamily.Crop ? 3 : 2)];
-        leaf = Tone.Lerp(leaf, leaf * (0.86f + d.Unit() * 0.3f), 0.8f);
+        Tone leaf = fungal ? d.Pick(st.Caps) : st.Leaves[d.Between(0, family == PlantFamily.Crop ? 3 : 2)];
+        leaf = Tone.Lerp(leaf, leaf * (0.86f + d.Float() * 0.3f), 0.8f);
         // A plant's own climate shows in it: dry country is duller, wet country deeper.
         float grey = leaf.Luma;
         float dull = book.Climate.Light != null ? 2f : 1f; // today's look dulled them twice as much
@@ -383,7 +383,7 @@ public sealed class Herbarium
         for (int i = 0; i < meshes; i++)
         {
             var s = new Sculptor();
-            PlantForms.Build(p, s, new Dice(Dice.Of(seed, i)), paints, false, i == 0 ? body : new Anatomy());
+            PlantForms.Build(p, s, new Rng(Hash.Of(seed, i)), paints, false, i == 0 ? body : new Anatomy());
             p.Near[i] = s.Finish();
             p.Columns[i] = s.Columns.ToArray();
             if (p.Tree) (p.Canopy ??= new Vector3[meshes][][])[i] = PlantCanopy.Hulls(p.Near[i], p.Columns[i]);
@@ -391,7 +391,7 @@ public sealed class Herbarium
         if (p.Large)
         {
             var s = new Sculptor();
-            PlantForms.Build(p, s, new Dice(Dice.Of(seed, 0)), paints, true, new Anatomy());
+            PlantForms.Build(p, s, new Rng(Hash.Of(seed, 0)), paints, true, new Anatomy());
             p.Far = s.Finish();
         }
         else p.Far = p.Near[0];
@@ -399,7 +399,7 @@ public sealed class Herbarium
         return p;
     }
 
-    static Paints PaintsOf(Plant p, FloraStyle st, Dice d)
+    static Paints PaintsOf(Plant p, FloraStyle st, Rng d)
     {
         // Multiplied into the plant's tint: warm light on top, cool shade below.
         var paints = new Paints
@@ -459,7 +459,7 @@ public sealed class Herbarium
         p.TrunkRadius = MathF.Max(body.StemRadius * 0.92f, 0.12f);
     }
 
-    static Genome RollGenome(PlantFamily family, PlantForm form, float warm, float wet, FloraStyle st, Dice d)
+    static Genome RollGenome(PlantFamily family, PlantForm form, float warm, float wet, FloraStyle st, Rng d)
     {
         float H = family switch
         {
@@ -488,63 +488,63 @@ public sealed class Herbarium
             Spread = d.Range(0.2f, 0.7f),
             Arch = d.Range(0.12f, 0.5f) * (0.6f + st.Droop * 0.5f),
             Ribs = d.Range(0.05f, 0.14f),
-            Layers = d.Int(3, 7),
-            Forks = d.Int(2, 4),
-            Lobes = d.Int(3, 6),
-            Fronds = d.Int(8, 12),
-            Sides = d.Int(5, 7),
-            Clump = d.Int(1, 3),
+            Layers = d.Between(3, 7),
+            Forks = d.Between(2, 4),
+            Lobes = d.Between(3, 6),
+            Fronds = d.Between(8, 12),
+            Sides = d.Between(5, 7),
+            Clump = d.Between(1, 3),
         };
         g.FrondLength = H * d.Range(0.3f, 0.46f);
         g.FrondWidth = g.FrondLength * d.Range(0.14f, 0.26f);
 
         switch (form)
         {
-            case PlantForm.Spire: g.Crown = d.Range(0.18f, 0.3f); g.Stem = d.Range(0.08f, 0.24f); g.Layers = d.Int(4, 6); g.Flat = d.Range(0.2f, 0.8f); break;
-            case PlantForm.Pagoda: g.Crown = d.Range(0.25f, 0.4f); g.Stem = d.Range(0.2f, 0.36f); g.Layers = d.Int(3, 6); g.Taper = d.Range(0.2f, 0.42f); g.Droop *= 0.7f; break;
+            case PlantForm.Spire: g.Crown = d.Range(0.18f, 0.3f); g.Stem = d.Range(0.08f, 0.24f); g.Layers = d.Between(4, 6); g.Flat = d.Range(0.2f, 0.8f); break;
+            case PlantForm.Pagoda: g.Crown = d.Range(0.25f, 0.4f); g.Stem = d.Range(0.2f, 0.36f); g.Layers = d.Between(3, 6); g.Taper = d.Range(0.2f, 0.42f); g.Droop *= 0.7f; break;
             case PlantForm.Spindle: g.Crown = d.Range(0.22f, 0.34f); g.Stem = d.Range(0.1f, 0.3f); break;
-            case PlantForm.Stacked: g.Crown = d.Range(0.26f, 0.42f); g.Stem = d.Range(0.2f, 0.4f); g.Layers = d.Int(3, 6); break;
-            case PlantForm.Domed: g.Stem = d.Range(0.3f, 0.5f); g.Flat = d.Range(0.68f, 1.05f); g.Lobes = d.Int(4, 7); break;
+            case PlantForm.Stacked: g.Crown = d.Range(0.26f, 0.42f); g.Stem = d.Range(0.2f, 0.4f); g.Layers = d.Between(3, 6); break;
+            case PlantForm.Domed: g.Stem = d.Range(0.3f, 0.5f); g.Flat = d.Range(0.68f, 1.05f); g.Lobes = d.Between(4, 7); break;
             case PlantForm.Umbrella: g.Stem = d.Range(0.52f, 0.7f); g.Crown = d.Range(0.3f, 0.44f); g.Flat = d.Range(0.2f, 0.8f); break;
-            case PlantForm.Weeping: g.Stem = d.Range(0.36f, 0.52f); g.Crown = d.Range(0.3f, 0.42f); g.Fronds = d.Int(9, 13); break;
+            case PlantForm.Weeping: g.Stem = d.Range(0.36f, 0.52f); g.Crown = d.Range(0.3f, 0.42f); g.Fronds = d.Between(9, 13); break;
             case PlantForm.CloudPads: g.Stem = d.Range(0.25f, 0.42f); g.Bend = d.Range(-0.14f, 0.14f); g.Lean += d.Range(0.03f, 0.1f); break;
             case PlantForm.Bottle: g.Height = H *= 0.68f; g.TrunkRadius = H * d.Range(0.07f, 0.1f); g.Crown = d.Range(0.28f, 0.44f); g.Stem = d.Range(0.58f, 0.74f); break;
             case PlantForm.Pole: g.Stem = d.Range(0.64f, 0.8f); g.FrondLength = H * d.Range(0.16f, 0.24f); g.FrondWidth = g.FrondLength * 0.3f; break;
             case PlantForm.Palm: g.TrunkRadius = H * d.Range(0.018f, 0.03f); g.FrondLength = H * d.Range(0.28f, 0.44f); g.FrondWidth = g.FrondLength * d.Range(0.18f, 0.3f); g.Bend = d.Range(0.02f, 0.18f); g.Arch = d.Range(0.2f, 0.62f); break;
-            case PlantForm.FanPalm: g.TrunkRadius = H * d.Range(0.028f, 0.04f); g.Stem = d.Range(0.4f, 0.62f); g.FrondWidth = H * d.Range(0.1f, 0.16f); g.Fronds = d.Int(8, 12); break;
+            case PlantForm.FanPalm: g.TrunkRadius = H * d.Range(0.028f, 0.04f); g.Stem = d.Range(0.4f, 0.62f); g.FrondWidth = H * d.Range(0.1f, 0.16f); g.Fronds = d.Between(8, 12); break;
             case PlantForm.SpikeTree: g.Stem = d.Range(0.34f, 0.56f); g.FrondLength = H * d.Range(0.2f, 0.32f); g.FrondWidth = g.FrondLength * 0.3f; g.Crown = d.Range(0.24f, 0.4f); break;
-            case PlantForm.Antler: g.Stem = d.Range(0.14f, 0.3f); g.Forks = d.Int(2, 3); break;
-            case PlantForm.Lantern: g.Stem = d.Range(0.3f, 0.5f); g.Crown = d.Range(0.34f, 0.5f); g.Forks = d.Int(2, 4); break;
-            case PlantForm.Snag: g.Forks = d.Int(2, 3); break;
+            case PlantForm.Antler: g.Stem = d.Range(0.14f, 0.3f); g.Forks = d.Between(2, 3); break;
+            case PlantForm.Lantern: g.Stem = d.Range(0.3f, 0.5f); g.Crown = d.Range(0.34f, 0.5f); g.Forks = d.Between(2, 4); break;
+            case PlantForm.Snag: g.Forks = d.Between(2, 3); break;
             case PlantForm.Capped: g.TrunkRadius = H * d.Range(0.05f, 0.09f); g.Crown = d.Range(0.28f, 0.48f); g.Flat = d.Range(0.6f, 1.3f); break;
-            case PlantForm.Parasol: g.TrunkRadius = H * d.Range(0.035f, 0.06f); g.Crown = d.Range(0.2f, 0.34f); g.Layers = d.Int(2, 4); break;
+            case PlantForm.Parasol: g.TrunkRadius = H * d.Range(0.035f, 0.06f); g.Crown = d.Range(0.2f, 0.34f); g.Layers = d.Between(2, 4); break;
             case PlantForm.Trumpet: g.TrunkRadius = H * d.Range(0.05f, 0.09f); g.Crown = d.Range(0.3f, 0.5f); g.Ribs = d.Range(0f, 0.08f); break;
-            case PlantForm.Organ: g.TrunkRadius = H * d.Range(0.07f, 0.12f); g.Clump = d.Int(2, 4); g.Crown = d.Range(0.1f, 0.3f); break;
-            case PlantForm.Candelabra: g.TrunkRadius = H * d.Range(0.07f, 0.12f); g.Forks = d.Int(2, 4); break;
-            case PlantForm.Barrel: g.Height = H *= 0.7f; g.Clump = d.Int(1, 3); g.Bloom = d.Chance(0.6f) ? d.Range(0.3f, 0.8f) : 0f; break;
-            case PlantForm.Whips: g.TrunkRadius = H * d.Range(0.03f, 0.05f); g.Fronds = d.Int(5, 9); break;
-            case PlantForm.Paddles: g.Forks = d.Int(2, 3); break;
+            case PlantForm.Organ: g.TrunkRadius = H * d.Range(0.07f, 0.12f); g.Clump = d.Between(2, 4); g.Crown = d.Range(0.1f, 0.3f); break;
+            case PlantForm.Candelabra: g.TrunkRadius = H * d.Range(0.07f, 0.12f); g.Forks = d.Between(2, 4); break;
+            case PlantForm.Barrel: g.Height = H *= 0.7f; g.Clump = d.Between(1, 3); g.Bloom = d.Chance(0.6f) ? d.Range(0.3f, 0.8f) : 0f; break;
+            case PlantForm.Whips: g.TrunkRadius = H * d.Range(0.03f, 0.05f); g.Fronds = d.Between(5, 9); break;
+            case PlantForm.Paddles: g.Forks = d.Between(2, 3); break;
             case PlantForm.Bush:
                 g.Crown = d.Range(0.42f, 0.6f);
                 g.FrondLength = H * d.Range(0.2f, 0.27f);
                 g.FrondWidth = g.FrondLength * d.Range(0.5f, 0.68f);
-                g.Forks = d.Int(2, 3);
-                g.Lobes = d.Int(2, 5);
+                g.Forks = d.Between(2, 3);
+                g.Lobes = d.Between(2, 5);
                 g.Bloom = d.Chance(0.85f) ? d.Range(0.1f, 0.9f) : 0f;
                 break;
-            case PlantForm.Fern: g.Height = H *= 0.9f; g.FrondLength = H * d.Range(0.8f, 1.2f); g.FrondWidth = g.FrondLength * d.Range(0.18f, 0.28f); g.Fronds = d.Int(7, 11); g.Arch = d.Range(0.28f, 0.6f); break;
-            case PlantForm.Thorn: g.FrondLength = H * d.Range(0.08f, 0.14f); g.FrondWidth = g.FrondLength * 0.5f; g.Crown = d.Range(0.4f, 0.65f); g.Forks = d.Int(2, 4); break;
-            case PlantForm.Rosette: g.FrondWidth = H * d.Range(0.08f, 0.13f); g.Fronds = d.Int(8, 12); g.Arch = d.Range(0.05f, 0.4f); g.Bloom = d.Chance(0.5f) ? d.Range(0.4f, 1f) : 0f; break;
-            case PlantForm.Shards: g.TrunkRadius = H * d.Range(0.08f, 0.13f); g.Clump = d.Int(2, 4); g.Sides = d.Int(4, 6); g.Spread = d.Range(0.2f, 0.7f); g.Lean = d.Range(0.04f, 0.3f); break;
-            case PlantForm.Tussock: g.Height = d.Range(0.5f, 0.95f); g.Fronds = d.Int(6, 8); g.FrondWidth = d.Range(0.1f, 0.18f); g.Arch = d.Range(0.05f, 0.28f); g.Spread = d.Range(0.12f, 0.24f); g.Flare = d.Range(0.25f, 0.6f); break;
-            case PlantForm.Flowers: g.Height = d.Range(0.2f, 0.42f); g.Fronds = d.Int(3, 4); g.FrondLength = d.Range(0.03f, 0.05f); g.FrondWidth = d.Range(0.06f, 0.1f); g.Spread = d.Range(0.25f, 0.45f); g.Bloom = 1f; break;
-            case PlantForm.Twigs: g.Height = d.Range(0.28f, 0.6f); g.Fronds = d.Int(3, 4); g.FrondLength = 0.1f; g.FrondWidth = 0.05f; g.Spread = d.Range(0.25f, 0.5f); break;
-            case PlantForm.Reeds: g.Height = d.Range(1.2f, 2.2f); g.Fronds = d.Int(6, 8); g.FrondWidth = d.Range(0.06f, 0.1f); g.Spread = d.Range(0.28f, 0.45f); break;
-            case PlantForm.Lichen: g.Height = d.Range(0.16f, 0.28f); g.Fronds = d.Int(7, 10); g.FrondWidth = d.Range(0.09f, 0.14f); g.Spread = d.Range(0.3f, 0.5f); break;
-            case PlantForm.PinStalks: g.Height = d.Range(0.22f, 0.5f); g.Fronds = d.Int(3, 4); g.FrondLength = d.Range(0.05f, 0.1f); g.FrondWidth = d.Range(0.012f, 0.02f); g.Spread = d.Range(0.25f, 0.45f); break;
-            case PlantForm.GrainCrop: g.Height = d.Range(0.8f, 1.5f); g.Fronds = d.Int(6, 9); g.FrondWidth = d.Range(0.04f, 0.07f); g.Spread = 0.32f; break;
-            case PlantForm.LeafCrop: g.Height = d.Range(0.3f, 0.6f); g.Fronds = d.Int(8, 12); g.FrondWidth = d.Range(0.14f, 0.26f); break;
-            case PlantForm.VineCrop: g.Height = d.Range(1.2f, 2f); g.Fronds = d.Int(7, 10); g.FrondLength = 0.22f; g.FrondWidth = 0.12f; break;
+            case PlantForm.Fern: g.Height = H *= 0.9f; g.FrondLength = H * d.Range(0.8f, 1.2f); g.FrondWidth = g.FrondLength * d.Range(0.18f, 0.28f); g.Fronds = d.Between(7, 11); g.Arch = d.Range(0.28f, 0.6f); break;
+            case PlantForm.Thorn: g.FrondLength = H * d.Range(0.08f, 0.14f); g.FrondWidth = g.FrondLength * 0.5f; g.Crown = d.Range(0.4f, 0.65f); g.Forks = d.Between(2, 4); break;
+            case PlantForm.Rosette: g.FrondWidth = H * d.Range(0.08f, 0.13f); g.Fronds = d.Between(8, 12); g.Arch = d.Range(0.05f, 0.4f); g.Bloom = d.Chance(0.5f) ? d.Range(0.4f, 1f) : 0f; break;
+            case PlantForm.Shards: g.TrunkRadius = H * d.Range(0.08f, 0.13f); g.Clump = d.Between(2, 4); g.Sides = d.Between(4, 6); g.Spread = d.Range(0.2f, 0.7f); g.Lean = d.Range(0.04f, 0.3f); break;
+            case PlantForm.Tussock: g.Height = d.Range(0.5f, 0.95f); g.Fronds = d.Between(6, 8); g.FrondWidth = d.Range(0.1f, 0.18f); g.Arch = d.Range(0.05f, 0.28f); g.Spread = d.Range(0.12f, 0.24f); g.Flare = d.Range(0.25f, 0.6f); break;
+            case PlantForm.Flowers: g.Height = d.Range(0.2f, 0.42f); g.Fronds = d.Between(3, 4); g.FrondLength = d.Range(0.03f, 0.05f); g.FrondWidth = d.Range(0.06f, 0.1f); g.Spread = d.Range(0.25f, 0.45f); g.Bloom = 1f; break;
+            case PlantForm.Twigs: g.Height = d.Range(0.28f, 0.6f); g.Fronds = d.Between(3, 4); g.FrondLength = 0.1f; g.FrondWidth = 0.05f; g.Spread = d.Range(0.25f, 0.5f); break;
+            case PlantForm.Reeds: g.Height = d.Range(1.2f, 2.2f); g.Fronds = d.Between(6, 8); g.FrondWidth = d.Range(0.06f, 0.1f); g.Spread = d.Range(0.28f, 0.45f); break;
+            case PlantForm.Lichen: g.Height = d.Range(0.16f, 0.28f); g.Fronds = d.Between(7, 10); g.FrondWidth = d.Range(0.09f, 0.14f); g.Spread = d.Range(0.3f, 0.5f); break;
+            case PlantForm.PinStalks: g.Height = d.Range(0.22f, 0.5f); g.Fronds = d.Between(3, 4); g.FrondLength = d.Range(0.05f, 0.1f); g.FrondWidth = d.Range(0.012f, 0.02f); g.Spread = d.Range(0.25f, 0.45f); break;
+            case PlantForm.GrainCrop: g.Height = d.Range(0.8f, 1.5f); g.Fronds = d.Between(6, 9); g.FrondWidth = d.Range(0.04f, 0.07f); g.Spread = 0.32f; break;
+            case PlantForm.LeafCrop: g.Height = d.Range(0.3f, 0.6f); g.Fronds = d.Between(8, 12); g.FrondWidth = d.Range(0.14f, 0.26f); break;
+            case PlantForm.VineCrop: g.Height = d.Range(1.2f, 2f); g.Fronds = d.Between(7, 10); g.FrondLength = 0.22f; g.FrondWidth = 0.12f; break;
         }
         return g;
     }

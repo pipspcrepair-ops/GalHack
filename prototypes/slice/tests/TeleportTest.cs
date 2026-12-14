@@ -94,7 +94,7 @@ public partial class TeleportTest : FocusScene
         int star = Flight.Stars.Galaxy.Neighbours(home, (float)ship.Power.JumpReach(Spaceflight.FoldDrive)).OrderBy(_ => Rolled.Next()).First();
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
         Vessel p = Platform(_game.Zone, ship, "Far pad");
-        string idS = _game.Worlds.IdOf(s), idO = _game.Worlds.IdOf(o), idP = _game.Worlds.IdOf(p);
+        string idS = Seeds.Record(s.Id), idO = Seeds.Record(o.Id), idP = Seeds.Record(p.Id);
         A.Body.PlaceAboard(p, Pad(p, OnDeck));
         foreach (int x in _drive.Wait(30)) yield return x;
         List<TeleportPad> pads = Flight.Pads();
@@ -138,7 +138,7 @@ public partial class TeleportTest : FocusScene
         Check(Flight.Teleport(far) == null, "O to P, at the other star");
         foreach (int x in Arrived(Flight.Jumping, null, OnDeck, "O to P, its star system made again")) yield return x;
         p = A.Body.Aboard;
-        Check(Flight.StarHere == star && p != null && _game.Worlds.IdOf(p) == idP, $"arrived at {Flight.Stars.Galaxy.Name(star)}, aboard {p?.Name}");
+        Check(Flight.StarHere == star && p != null && Seeds.Record(p.Id) == idP, $"arrived at {Flight.Stars.Galaxy.Name(star)}, aboard {p?.Name}");
         if (p == null) yield break;
 
         // P's bank short of a send: CAP on its pad, the send refused, nothing taken.

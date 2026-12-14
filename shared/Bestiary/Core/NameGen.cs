@@ -24,7 +24,7 @@ public sealed class NameGen
 
     public string Make(Rng rng)
     {
-        int syllables = rng.Int(_t.Count);
+        int syllables = rng.Between(_t.Count);
         var sb = new StringBuilder();
         for (int i = 0; i < syllables; i++)
         {

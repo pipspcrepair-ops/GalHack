@@ -33,9 +33,9 @@ public partial class GibsTest : Node3D
         AddChild(_gibs);
         var rng = new Rng((ulong)DateTime.UtcNow.Ticks);
         WildlifeData data = DataFiles.LoadWildlife();
-        var w = new WorldConditions { Seed = rng.NextU64(), Alienness = rng.Range(0f, 0.8f), TempC = rng.Range(-10f, 30f), Coreward = 1f };
+        var w = new WorldConditions { Seed = rng.Next(), Alienness = rng.Range(0f, 0.8f), TempC = rng.Range(-10f, 30f), Coreward = 1f };
         WorldLife life = Bestiary.Roll(data, w);
-        var bodies = new List<Species> { life.People.Person(rng.NextU64(), PersonRole.Guard), life.People.Person(rng.NextU64(), PersonRole.Worker) };
+        var bodies = new List<Species> { life.People.Person(rng.Next(), PersonRole.Guard), life.People.Person(rng.Next(), PersonRole.Worker) };
         bodies.AddRange(life.Moving.Where(s => s.Husk).Take(1));
         for (int n = 0; n < 30 && !bodies.Any(s => s.Mechanical && s.Rig == RigKind.Humanoid); n++) { Species r = Robots.Roll(w, n); if (r.Rig == RigKind.Humanoid) bodies.Add(r); }
         int k = 0;
@@ -46,7 +46,7 @@ public partial class GibsTest : Node3D
             rig.Drive(new Gesture { Feet = at, Clock = 1f });
             _gibs.Burst(s, rig.Layout, rig.Pose, at + new Vector3(rng.Range(-1f, 1f), -0.3f, rng.Range(-1f, 1f)), 7f);
         }
-        _gibs.Ash(new Vector3(-4f, 0f, 4f), Vector3.Up, 0.55f, rng.NextU64());
+        _gibs.Ash(new Vector3(-4f, 0f, 4f), Vector3.Up, 0.55f, rng.Next());
         GD.Print($"(burst {bodies.Count} bodies: {_gibs.Thrown} pieces)");
     }
 

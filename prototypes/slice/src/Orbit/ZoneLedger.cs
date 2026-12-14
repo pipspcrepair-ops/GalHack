@@ -6,6 +6,7 @@ using System.Text.Json;
 using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Persistence;
+using Slice.Game;
 
 namespace Slice.Orbit;
 
@@ -14,7 +15,7 @@ namespace Slice.Orbit;
 /// record's owner: nothing claimed is ever cleaned up). In a zone that is freed when it is left (a star's), where it is too
 /// (<see cref="ZoneLedger.Placing"/>), so it can be put back.
 /// </summary>
-public readonly record struct Holder(string Id, string Type, string Zone, string Ship, string Name, Bill Items, int Blocks, Claim Claim, ZoneLedger.Placing Place = null);
+public readonly record struct Holder(string Id, string Type, WorldKey Zone, string Ship, string Name, Bill Items, int Blocks, Claim Claim, ZoneLedger.Placing Place = null);
 
 /// <summary>
 /// Where everything is, on disk, kept with saves' persistence core (prototypes/saves,
@@ -31,25 +32,18 @@ public readonly record struct Holder(string Id, string Type, string Zone, string
 /// </summary>
 public sealed class ZoneLedger
 {
-    public const string Surface = "surface", Orbit = "orbit", Moon = "moon";
-    public const string Sleeper = "sleeper";
-
-    /// <summary>The zone round a catalogue star (<c>StarZone</c>): one per star, freed when it is left.</summary>
-    public const string Star = "star";
-
-    public static string StarZoneOf(int star) => Star + star;
-
-    /// <summary>Where a holder in a freed zone was, to be put back: a structure's blueprint and its turn (x, y, z, w), its place in its zone's world, and its rooms' air.</summary>
-    public sealed record Placing(string Blueprint, float[] At, float[] Turn, Slice.Vessels.Vessel.AirRecord[] Air = null);
+    /// <summary>
+    /// Where a holder in a freed zone was, to be put back with its ID: a structure's blueprint and its turn (x, y, z, w), its place in
+    /// its zone's world, and its rooms' air. The ID is kept as a number, field by field like the zone's key: the record's id is only
+    /// its string form (<see cref="Seeds.Record"/>), never read back.
+    /// </summary>
+    public sealed record Placing(ulong Id, string Blueprint, float[] At, float[] Turn, Slice.Vessels.Vessel.AirRecord[] Air = null);
 
     /// <summary>
     /// Records in zones out of play now (a star's zone folded away from), by zone: kept as they are, never taken for
     /// gone, and counted in the totals, until their zone is in play again.
     /// </summary>
-    public Func<string, bool> Kept = _ => false;
-
-    /// <summary>The zone of anything riding in a vessel's cabin (saves' convention).</summary>
-    public static string Cabin(string shipId) => "cabin/" + shipId;
+    public Func<WorldKey, bool> Kept = _ => false;
 
     public static readonly string[] Types = { "sleeper", "structure", "container", "device" };
 
@@ -84,6 +78,8 @@ public sealed class ZoneLedger
     sealed class Payload
     {
         public string Name { get; set; }
+        /// <summary>Its zone's key, field by field: the record's zone id is only this key's <see cref="WorldKey.Record"/>.</summary>
+        public WorldKey Zone { get; set; }
         public Dictionary<string, int> Items { get; set; } = new();
         public int Blocks { get; set; }
         public Placing Place { get; set; }
@@ -97,13 +93,26 @@ public sealed class ZoneLedger
         return (p.Items.Values.Sum(), p.Blocks);
     }
 
+    static Payload Read(SaveRecord r) => JsonSerializer.Deserialize<Payload>(r.Payload, Json);
+
+    /// <summary>A record's zone, read from its fields.</summary>
+    static WorldKey ZoneOf(SaveRecord r) => Read(r).Zone;
+
+    /// <summary>A record moved to another zone, not aboard anything: its key and the zone id made from it, together.</summary>
+    static SaveRecord Placed(SaveRecord r, WorldKey zone)
+    {
+        Payload p = Read(r);
+        p.Zone = zone;
+        return r with { ZoneId = zone.Record, ShipId = null, Payload = JsonSerializer.Serialize(p, Json) };
+    }
+
     static SaveRecord Make(Holder h)
     {
-        var p = new Payload { Name = h.Name, Blocks = h.Blocks, Place = h.Place };
+        var p = new Payload { Name = h.Name, Zone = h.Zone, Blocks = h.Blocks, Place = h.Place };
         foreach (var (id, n) in h.Items) if (n > 0) p.Items[id] = n;
         return new SaveRecord
         {
-            Id = h.Id, Type = h.Type, ZoneId = h.Zone, ShipId = h.Ship, Owner = h.Claim.Key,
+            Id = h.Id, Type = h.Type, ZoneId = h.Zone.Record, ShipId = h.Ship, Owner = h.Claim.Key,
             Items = p.Items.Values.Sum(), Blocks = h.Blocks, Payload = JsonSerializer.Serialize(p, Json),
         };
     }
@@ -128,7 +137,7 @@ public sealed class ZoneLedger
         // Holders that are gone (a body emptied, a wreck taken apart) are removed empty; those in a zone out of play wait.
         foreach (SaveRecord r in Table.All.Where(r => !seen.Contains(r.Id)).ToList())
         {
-            if (Kept(r.ZoneId))
+            if (Kept(ZoneOf(r)))
             {
                 items += r.Items;
                 blocks += r.Blocks;
@@ -153,11 +162,11 @@ public sealed class ZoneLedger
     /// a worker thread so no frame waits on the disk. Nothing moves until <see cref="Finish"/> says
     /// it landed. False if the ledger refused outright.
     /// </summary>
-    public bool Begin(IEnumerable<Holder> holders, string id, string zone)
+    public bool Begin(IEnumerable<Holder> holders, string id, WorldKey zone)
     {
         Refresh(holders);
         _before = Table.Get(id);
-        Table.Put(_before with { ZoneId = zone, ShipId = null });
+        Table.Put(Placed(_before, zone));
         try { _plan = Table.PrepareCommit(); }
         catch (SaveRefusedException e)
         {
@@ -174,7 +183,7 @@ public sealed class ZoneLedger
     /// A move (ARCHITECTURE.md 4c): the holder's record takes its new zone in memory at once and is marked dirty for the next
     /// commit. Nothing waits on the disk.
     /// </summary>
-    public void Moved(string id, string zone) => Table.Put(Table.Get(id) with { ZoneId = zone, ShipId = null });
+    public void Moved(string id, WorldKey zone) => Table.Put(Placed(Table.Get(id), zone));
 
     /// <summary>A crossing's commit is still on its way to the disk.</summary>
     public bool Committing => _commit != null && !_commit.IsCompleted;
@@ -208,10 +217,10 @@ public sealed class ZoneLedger
     /// its cabin, unwritten). Committed before anything moves; if the commit fails the record is
     /// put back and the crossing doesn't happen.
     /// </summary>
-    public bool Cross(string id, string zone, FaultInjector faults = null)
+    public bool Cross(string id, WorldKey zone, FaultInjector faults = null)
     {
         SaveRecord before = Table.Get(id);
-        Table.Put(before with { ZoneId = zone, ShipId = null });
+        Table.Put(Placed(before, zone));
         if (Commit("crossing", faults)) return true;
         Table.Put(before);
         return false;
@@ -240,7 +249,7 @@ public sealed class ZoneLedger
     public (int Items, int Blocks) Committed => Table.ExpectedTotals;
 
     /// <summary>Where the ledger says a record is.</summary>
-    public string ZoneOf(string id) => Table.TryGet(id, out SaveRecord r) ? r.ZoneId : null;
+    public WorldKey? ZoneOf(string id) => Table.TryGet(id, out SaveRecord r) ? ZoneOf(r) : null;
 
     /// <summary>The totals of what is held (items, blocks).</summary>
     public static (int Items, int Blocks) Totals(IEnumerable<Holder> holders)
@@ -259,19 +268,19 @@ public sealed class ZoneLedger
     {
         int items = 0, blocks = 0;
         foreach (SaveRecord r in Table.All)
-            if (Kept(r.ZoneId)) (items, blocks) = (items + r.Items, blocks + r.Blocks);
+            if (Kept(ZoneOf(r))) (items, blocks) = (items + r.Items, blocks + r.Blocks);
         return (items, blocks);
     }
 
     /// <summary>Every zone the ledger has a record in.</summary>
-    public IEnumerable<string> Zones() => Table.All.Select(r => r.ZoneId).Distinct();
+    public IEnumerable<WorldKey> Zones() => Table.All.Select(ZoneOf).Distinct();
 
     /// <summary>What the ledger holds in a zone with its place: each record's id, type, claim, place and items (to be put back there).</summary>
-    public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items)> KeptIn(string zone)
+    public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items)> KeptIn(WorldKey zone)
     {
-        foreach (SaveRecord r in Table.InZone(zone))
+        foreach (SaveRecord r in Table.InZone(zone.Record))
         {
-            Payload p = JsonSerializer.Deserialize<Payload>(r.Payload, Json);
+            Payload p = Read(r);
             if (p.Place == null) continue;
             if (!Claim.TryParse(r.Owner, out Claim claim)) throw new InvalidDataException($"{r.Id}: its owner '{r.Owner}' names no faction");
             var bill = new Bill();
@@ -293,8 +302,8 @@ public sealed class ZoneLedger
         foreach (Holder h in list)
         {
             if (!Table.TryGet(h.Id, out SaveRecord r)) problems.Add($"{h.Id} has no record");
-            else if (r.ZoneId != h.Zone && !(h.Zone.StartsWith("cabin/") && r.ZoneId.StartsWith("cabin/")))
-                problems.Add($"{h.Id} is in {h.Zone} but its record says {r.ZoneId}");
+            else if (ZoneOf(r) is var at && at != h.Zone && !(h.Zone.Kind == WorldKind.Cabin && at.Kind == WorldKind.Cabin))
+                problems.Add($"{h.Id} is in {h.Zone} but its record says {at}");
         }
         var (items, blocks) = now ?? Totals(list);
         if (items != before.Items) problems.Add($"{items} items where there were {before.Items}");

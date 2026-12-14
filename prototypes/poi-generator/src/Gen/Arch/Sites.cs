@@ -160,7 +160,7 @@ public static class Sites
                 float d = MathF.Sqrt(dx * dx + dz * dz);
                 if (d > r + 0.3f) continue;
                 Int3 c = new(p.X + dx, -1, p.Z + dz);
-                Rgb col = d > r - 1.2f || (d > r * 0.5f - 0.6f && d < r * 0.5f + 0.6f) ? Hazard : Concrete.Scale(0.85f + (Hash.Cell(c, 3) % 100) / 700f);
+                Rgb col = d > r - 1.2f || (d > r * 0.5f - 0.6f && d < r * 0.5f + 0.6f) ? Hazard : Concrete.Scale(0.85f + (Hash.Of(3, c.X, c.Y, c.Z) % 100) / 700f);
                 x.C.Set(c, new Block(BlockType.Cube, Material.Concrete, col, Role.Floor));
                 pad.Add(c);
             }
@@ -306,7 +306,7 @@ public static class Sites
                 for (int layer = 0; layer < high; layer++)
                 {
                     x.C.Begin(); // (each one its own object: its shape is its own)
-                    var col = colours[(int)(Hash.Cell(new Int3(ox, layer, oz), 5) % colours.Length)];
+                    var col = colours[(int)(Hash.Of(5, ox, layer, oz) % (ulong)colours.Length)];
                     bool open = layer == 0 && x.Rng.Chance(0.3f);
                     var inside = new List<Int3>();
                     for (int i = 0; i < 7; i++)
@@ -350,7 +350,7 @@ public static class Sites
         }
         for (int i = 0; i < len; i++)
         {
-            if (Math.Abs(i - gapAt) <= 2 || (Hash.Cell(At(i, 0, 0), 61) % 1000) / 1000f < p.Num("breaches", 0.08f)) continue;
+            if (Math.Abs(i - gapAt) <= 2 || (Hash.Of(61, p.X, p.Z, i) % 1000) / 1000f < p.Num("breaches", 0.08f)) continue;
             for (int y = 0; y < h; y++) x.C.Blocks.TryAdd(At(i, y, 0), new Block(BlockType.Cube, Material.Concrete, Concrete.Scale(0.8f + 0.1f * (y % 2)), Role.Wall));
         }
     }
@@ -502,7 +502,7 @@ public static class Sites
                         bowl.Add(c);
                     }
                     Int3 f = new(cx, floorY, cz);
-                    var h = Hash.Cell(f, 77);
+                    var h = Hash.Of(77, f.X, f.Y, f.Z);
                     x.C.Set(f, new Block(BlockType.Cube, Material.Fused, glass.Scale(0.8f + (h % 100) / 400f).Lerp(new Rgb(0x60, 0x80, 0x50), (h % 7) / 14f), Role.Floor));
                 }
                 else if (d <= r + 4 && !RimGap(MathF.Atan2(dz, dx)))
@@ -516,7 +516,7 @@ public static class Sites
             }
         // Three ramped paths from the rim gaps straight down to the middle, along the axes.
         var axes = new List<(int ux, int uz)> { (1, 0), (0, -1), (-1, 0), (0, 1) };
-        axes.RemoveAt(x.Rng.Range(0, 4));
+        axes.RemoveAt(x.Rng.Below(4));
         int FloorAt(int dx, int dz)
         {
             float d = MathF.Sqrt(dx * dx + dz * dz);
@@ -645,7 +645,7 @@ public static class Sites
                 x.C.Doorways.Add(new Doorway { Cells = doorCells, Facing = Dir.East, ModuleA = x.Yard, ModuleB = m, Hazard = true }); // the lander's airlock
             }
             prev = m;
-            var floor = cells.Where(c => c.Y == baseY + d * 4 + 1 && Math.Abs(c.X - p.X) + Math.Abs(c.Z - p.Z) >= 2).OrderBy(c => Hash.Cell(c, (uint)d)).ToList();
+            var floor = cells.Where(c => c.Y == baseY + d * 4 + 1 && Math.Abs(c.X - p.X) + Math.Abs(c.Z - p.Z) >= 2).OrderBy(c => Hash.Of((uint)d, c.X, c.Y, c.Z)).ToList();
             if (floor.Count > 2)
             {
                 x.C.AddSlot(SlotKind.Loot, floor[0], m);
@@ -902,7 +902,7 @@ public static class Sites
         bool line = p.Arg("line", "no") == "yes";
         if (line) ProductionLine(x, W, w, h, mz);
         var floor = hall.Where(c => c.Y == 0 && c.Z - p.Z > 2 && c.Z - p.Z < mz - 2 && c.X - p.X > 3 && c.X - p.X < w - 3
-                                    && !x.C.Blocks.ContainsKey(c) && !x.C.Blocks.ContainsKey(c + Int3.Up)).OrderBy(c => Hash.Cell(c, 31)).ToList();
+                                    && !x.C.Blocks.ContainsKey(c) && !x.C.Blocks.ContainsKey(c + Int3.Up)).OrderBy(c => Hash.Of(31, c.X, c.Y, c.Z)).ToList();
         foreach (var c in floor.Take(line ? 2 : 6)) x.C.Set(c, new Block(BlockType.Crate, Material.Scrap, new Rgb(0x6e, 0x5a, 0x40), Role.Prop));
         foreach (var c in floor.Skip(6).Take(2)) x.C.Set(c, new Block(BlockType.Machine, Material.Alloy, new Rgb(0x5a, 0x60, 0x66), Role.Prop));
         x.C.AddSlot(SlotKind.Loot, floor[8], floorModule);
@@ -930,7 +930,7 @@ public static class Sites
             if ((i - 4) % 9 == 8) continue;   // a gap to cross the line
             Int3 belt = W(i, 0, lj);
             x.C.Set(belt, new Block(BlockType.Bench, Material.Steel, metal, Role.Prop));
-            if (Hash.Cell(belt, 41) % 3 == 0) x.C.Set(belt + Int3.Up, new Block(BlockType.Crate, Material.Alloy, new Rgb(0x8a, 0x7a, 0x5a), Role.Prop));
+            if (Hash.Of(41, belt.X, belt.Y, belt.Z) % 3 == 0) x.C.Set(belt + Int3.Up, new Block(BlockType.Crate, Material.Alloy, new Rgb(0x8a, 0x7a, 0x5a), Role.Prop));
             if ((i - 4) % 9 != 3) continue;
             // A robot arm: a post beside the belt, its arm reaching over it.
             Int3 post = W(i, 0, lj + 1);
@@ -973,13 +973,13 @@ public static class Sites
         // Wall stubs: short tangential runs, taller with distance (nearer in, everything was flattened).
         for (int k = 0; k < 40; k++)
         {
-            float a = k / 40f * MathF.Tau + (Hash.Cell(new Int3(k, 0, 0), 91) % 100) / 400f;
-            float d = r + 6 + (Hash.Cell(new Int3(k, 1, 0), 93) % 1000) / 1000f * (outer - r - 8);
-            if (Hash.Cell(new Int3(k, 2, 0), 95) % 100 < 40) continue;
+            float a = k / 40f * MathF.Tau + (Hash.Of(91, k, 0, 0) % 100) / 400f;
+            float d = r + 6 + (Hash.Of(93, k, 1, 0) % 1000) / 1000f * (outer - r - 8);
+            if (Hash.Of(95, k, 2, 0) % 100 < 40) continue;
             int h = 1 + (int)MathF.Floor((d - r - 6) / (outer - r - 6) * 3f);
             Int3 at = new(p.X + (int)MathF.Round(MathF.Cos(a) * d), 0, p.Z + (int)MathF.Round(MathF.Sin(a) * d));
             // Tangential run of 2 to 4 cells.
-            int run = 2 + (int)(Hash.Cell(at, 97) % 3);
+            int run = 2 + (int)(Hash.Of(97, at.X, at.Y, at.Z) % 3);
             Int3 step = MathF.Abs(MathF.Sin(a)) > MathF.Abs(MathF.Cos(a)) ? new Int3(1, 0, 0) : new Int3(0, 0, 1);
             Dir toward = MathF.Abs(MathF.Cos(a)) > MathF.Abs(MathF.Sin(a)) ? (MathF.Cos(a) > 0 ? Dir.West : Dir.East) : (MathF.Sin(a) > 0 ? Dir.North : Dir.South);
 
@@ -997,7 +997,7 @@ public static class Sites
         {
             float a = line / 8f * MathF.Tau + 0.2f;
             if (line % 2 == 0) Hulk(a);
-            for (float d = r + 4; d < outer; d += 3f + (Hash.Cell(new Int3(line, (int)d, 3), 99) % 3))
+            for (float d = r + 4; d < outer; d += 3f + (Hash.Of(99, line, (int)d, 3) % 3))
             {
                 Int3 c = new(p.X + (int)MathF.Round(MathF.Cos(a) * d), 0, p.Z + (int)MathF.Round(MathF.Sin(a) * d));
                 if (Clear(c)) x.C.Set(c, new Block(BlockType.Rubble, Material.Rock, burnt.Scale(1.4f), Role.Debris));
@@ -1097,7 +1097,7 @@ public static class Sites
         for (int k = 0; k < n; k++)
         {
             x.C.Begin(); // (each one its own object: its shape is its own)
-            int w = 5 + (int)(Hash.Cell(new Int3(p.X, k, p.Z), 161) % 2), d = 5;
+            int w = 5 + (int)(Hash.Of(161, p.X, k, p.Z) % 2), d = 5;
             Int3 W(int i, int y, int j) => new(p.X + at + i, y, p.Z + j);
             var inside = new List<Int3>();
             var col = scrapCols[(k + p.X) % scrapCols.Length];
@@ -1111,7 +1111,7 @@ public static class Sites
                     {
                         Int3 c = W(i, y, j);
                         // One sheet to a wall, a plinth of darker stuff, and a window each side of the door.
-                        bool sheet = Hash.Cell(new Int3(k + p.X, j == 0 || j == d - 1 ? j : -1, i == 0 || i == w - 1 ? i : -1), 163) % 3 == 0;
+                        bool sheet = Hash.Of(163, k + p.X, j == 0 || j == d - 1 ? j : -1, i == 0 || i == w - 1 ? i : -1) % 3 == 0;
                         if (y == 1 && j == 0 && !door && (i == 1 || i == w - 2)) x.C.Set(c, new Block(BlockType.Pane, Material.Glass, new Rgb(0x7a, 0x70, 0x60), Role.Window));
                         else if (edge && !(door && y < DoorSize.Tall)) x.C.Set(c, new Block(BlockType.Cube, Material.Scrap, y == 0 ? col.Scale(0.62f) : col.Scale(sheet ? 1.08f : 0.9f), Role.Wall));
                         else { x.C.Clear(c); if (!edge) inside.Add(c); }
@@ -1190,7 +1190,7 @@ public static class Sites
             {
                 Int3 c = new(p.X + i, 0, p.Z + j);
                 if (x.C.Blocks.ContainsKey(c)) continue;
-                uint hsh = Hash.Cell(c, 71);
+                uint hsh = (uint)Hash.Of(71, c.X, c.Y, c.Z);
                 bool row = j % 3 != 2;
                 if (row && hsh % 100 < 55) x.C.Blocks[c] = new Block(BlockType.Plant, Material.Plant, hsh % 3 == 0 ? weed : crop, Role.Decor);
                 else if (!row && hsh % 100 < 12) x.C.Blocks[c] = new Block(BlockType.Plant, Material.Plant, weed, Role.Decor);
@@ -1250,10 +1250,10 @@ public static class Sites
                 {
                     float d = MathF.Sqrt(dx * dx + dz * dz);
                     if (d > r) continue;
-                    int top = (int)MathF.Round(h * (1f - d / r) * (0.85f + 0.3f * (Hash.Cell(new Int3(cx + dx, 0, cz + dz), 93) % 100) / 100f));
+                    int top = (int)MathF.Round(h * (1f - d / r) * (0.85f + 0.3f * (Hash.Of(93, cx + dx, 0, cz + dz) % 100) / 100f));
                     for (int y = 0; y < top; y++)
                         x.C.Set(new Int3(cx + dx, y, cz + dz), new Block(BlockType.Cube, Material.Basalt, coal.Scale(0.85f + 0.06f * ((dx + dz + y) & 3)), Role.Debris));
-                    if (top == 0 && Hash.Cell(new Int3(cx + dx, 1, cz + dz), 95) % 4 == 0)
+                    if (top == 0 && Hash.Of(95, cx + dx, 1, cz + dz) % 4 == 0)
                         x.C.Set(new Int3(cx + dx, 0, cz + dz), new Block(BlockType.Rubble, Material.Basalt, coal, Role.Debris));
                 }
         }
@@ -1298,7 +1298,7 @@ public static class Sites
         int r = p.Int("r", 14), wall = p.Int("wall", 6), breaches = p.Int("breach", 0);
         var col = new Rgb(0xa8, 0xa4, 0x9a);
         var wedges = new List<float>();
-        for (int i = 0; i < breaches; i++) wedges.Add(x.Rng.Float(0.3f, MathF.Tau - 0.3f));
+        for (int i = 0; i < breaches; i++) wedges.Add(x.Rng.Range(0.3f, MathF.Tau - 0.3f));
         bool Breached(int dx, int dz, int y)
         {
             float a = MathF.Atan2(dz, dx);
@@ -1356,7 +1356,7 @@ public static class Sites
             {
                 // The rest of the tower lies across the ground where it fell.
                 for (int t = 4; t < h - 6; t++)
-                    if (Hash.Cell(new Int3(cx, t, cz), 97) % 11 != 0)
+                    if (Hash.Of(97, cx, t, cz) % 11 != 0)
                         x.C.Set(new Int3(cx, 0, cz + t), new Block(BlockType.Cube, Material.Alloy, white.Scale(0.8f), Role.Debris));
                 continue;
             }
@@ -1364,7 +1364,7 @@ public static class Sites
                 for (int dz = -1; dz <= 2; dz++)
                     for (int y = h; y < h + 2; y++)
                         x.C.Set(new Int3(cx + dx, y, cz + dz), new Block(BlockType.Cube, Material.Alloy, white.Scale(0.85f), Role.Wall));
-            float a0 = x.Rng.Float(0f, 2.1f);
+            float a0 = x.Rng.Range(0f, 2.1f);
             for (int k = 0; k < 3; k++)
             {
                 float a = a0 + k * MathF.Tau / 3f;
@@ -1399,7 +1399,7 @@ public static class Sites
                 // The frame: a low steel rail under the front edge, a higher one under the back.
                 x.C.Set(new Int3(cx, 0, z), new Block(BlockType.Cube, Material.Steel, steel, Role.Wall));
                 for (int y = 0; y < 2; y++) x.C.Set(new Int3(cx, y, z + 1), new Block(BlockType.Cube, Material.Steel, steel.Scale(0.9f), Role.Wall));
-                if (Hash.Cell(new Int3(cx / 4, r, 3), 99) % 6 == 0)
+                if (Hash.Of(99, cx / 4, r, 3) % 6 == 0)
                 {
                     if (t % 4 == 1) x.C.Set(new Int3(cx, 0, z + 2), new Block(BlockType.Rubble, Material.Glass, glass, Role.Debris));
                     continue;
@@ -1505,14 +1505,14 @@ public static class Sites
                 Int3 c = W(i, 0, j);
                 if (j == 1 && Math.Abs(i - (w / 2 - 0.5f)) < 1.6f) continue;   // keep the doorway clear
                 x.C.Set(c, new Block(hydro ? BlockType.Shelf : BlockType.Bench, hydro ? Material.Alloy : Material.Timber, hydro ? new Rgb(0xa0, 0xa8, 0xac) : new Rgb(0x6a, 0x50, 0x38), Role.Prop));
-                if (Hash.Cell(c, 73) % 3 != 0) x.C.Set(c + Int3.Up, new Block(BlockType.Plant, Material.Plant, new Rgb(0x5a, 0x7a, 0x3a), Role.Decor));
+                if (Hash.Of(73, c.X, c.Y, c.Z) % 3 != 0) x.C.Set(c + Int3.Up, new Block(BlockType.Plant, Material.Plant, new Rgb(0x5a, 0x7a, 0x3a), Role.Decor));
                 inside.Remove(c);
                 inside.Remove(c + Int3.Up);
             }
         int m = x.C.AddModule(ModuleKind.Room, hydro ? "hydroponic shed" : "greenhouse", 0, inside);
         x.C.Link(x.Yard, m);
         x.C.Doorways.Add(new Doorway { Cells = Enumerable.Range(0, DoorSize.Tall).SelectMany(y => new[] { W(w / 2 - 1, y, 0), W(w / 2, y, 0) }).ToList(), Facing = Dir.South, ModuleA = x.Yard, ModuleB = m });
-        var floor = inside.Where(c => c.Y == 0 && !x.C.Blocks.ContainsKey(c)).OrderBy(c => Hash.Cell(c, 79)).ToList();
+        var floor = inside.Where(c => c.Y == 0 && !x.C.Blocks.ContainsKey(c)).OrderBy(c => Hash.Of(79, c.X, c.Y, c.Z)).ToList();
         if (floor.Count > 1) x.C.AddSlot(SlotKind.Loot, floor[0], m);
     }
 
@@ -1545,7 +1545,7 @@ public static class Sites
         for (int i = 0; i < n; i++)
         {
             x.C.Begin(); // (each one its own object: its shape is its own)
-            float t = i / (float)n * MathF.Tau + x.Rng.Float(0f, 0.6f);
+            float t = i / (float)n * MathF.Tau + x.Rng.Range(0f, 0.6f);
             float d = spread * (0.4f + 0.6f * x.Rng.Float());
             int ox = p.X + (int)(MathF.Cos(t) * d), oz = p.Z + (int)(MathF.Sin(t) * d);
             int hh = h + x.Rng.Between(-4, 6);

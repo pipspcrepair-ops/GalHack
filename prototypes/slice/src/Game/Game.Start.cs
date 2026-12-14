@@ -37,7 +37,7 @@ public partial class Game
         Bunker = Bunker.SetDown(Zone, site);
         PlanetSurface.Poi.BuriedPlan plan = site.Buried;
         Vector3 exit = Bunker.Outside;
-        GD.Print($"start site: {World}; {plan.FromLanding:F0} m from the landing site, {plan.Steps} steps up to {exit.Y:F0} m ({Zone.AirAt(exit + Vector3.Up * Survivor.EyeHeight).Oxygen:F1}% oxygen){(Bunker.Landmark is Vector3 l ? $", facing {Bunker.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}; {plan.Tried} of {PlanetSurface.Poi.PoiSiting.Budget} candidates tried");
+        GD.Print($"start site: {World}; {plan.FromLanding:F0} m from the landing site, {plan.Steps} steps up to {exit.Y:F0} m ({Zone.AirAt(exit + Vector3.Up * Survivor.EyeHeight).Oxygen:F1}% oxygen){(Bunker.Landmark is Vector3 l ? $", facing {Bunker.Poi?.Name} {l.DistanceTo(exit):F0} m off" : "")}; sited in {plan.SitingMs:F0} ms");
     }
 
     /// <summary>Creative: every player weapon (guns and the rest) and the ammo each mode takes, in the locker.</summary>
@@ -75,7 +75,7 @@ public partial class Game
         SurfaceZone world = pod.World;
         GameData data = world.Data;
         Sleeper sleeper = null;
-        var suit = new Suit(world, data.Survival(), (int)world.Spec.Seed)
+        var suit = new Suit(data.Survival(), (int)world.Spec.Seed)
         {
             Sheltered = () => Bunker.Inside(sleeper.Body.WorldFeet, sleeper.Body.Zone),
             PlaceAir = feet => sleeper.Body.Zone.Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,
@@ -89,7 +89,7 @@ public partial class Game
             pack.Grid[i].Count = 1;
         }
         pack.Grid.Reconcile();
-        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered) { Id = _sleepers.Count, Spread = Wildlife.Rng.For((ulong)world.Spec.Seed, "spread", _sleepers.Count) };
+        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered) { Id = Worlds.Made(world), Spread = Rng.For((ulong)world.Spec.Seed, "spread", _sleepers.Count) };
         _sleepers.Add(sleeper);
 
         int[] size = data.Rules.Containers.Corpse;
@@ -111,7 +111,6 @@ public partial class Game
     {
         Vector3 feet = world.Placement.Spot(inFront ? pod.Front : pod.Stand, pod.Bunker.Ruin, new GalHack.Physics.StuckShape(Survivor.Height, Survivor.Radius));
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
-        body.Bikes = Bikes;
         Vector3 outward = pod.Front - pod.Stand;
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
         return body;
@@ -131,7 +130,7 @@ public partial class Game
 
     /// <summary>The longest the loading screen holds the world for what is drawn round the start, seconds (the world doesn't tick meanwhile).</summary>
     const double MostWait = 30;
-    System.Diagnostics.Stopwatch _waiting;
+    System.Diagnostics.Stopwatch _streaming, _waiting;
 
     /// <summary>Tests: how long the loading screen held the world, once its solids were in, for the places, the roads' tiles and orbit, seconds.</summary>
     public double WaitedPlaces, WaitedInfra, WaitedOrbit;
@@ -147,7 +146,9 @@ public partial class Game
     /// </summary>
     void Waking()
     {
+        _streaming ??= System.Diagnostics.Stopwatch.StartNew();
         if (Local == null || !Zone.Streamer.ReadyAround(Local.Body.WorldFeet, 1, needCollision: true) || Zone.Streamer.Arrivals.Pending > 0) return;
+        if (_waiting == null) Zone.Planet.Context.Times.Add("waking: the solids round the start", _streaming.Elapsed.TotalMilliseconds);
         _waiting ??= System.Diagnostics.Stopwatch.StartNew();
         Zone.Infra.Hurry = !WorldStanding;
         bool orbit = Spaceflight.LoadOrbit();
@@ -159,6 +160,8 @@ public partial class Game
         Holding = waiting;
         if (waiting) return;
         Zone.Infra.Hurry = false;
+        Zone.Streamer.Arrivals.Loading = false;
+        Zone.Planet.Context.Times.Add("waking: what is drawn round the start", _waiting.Elapsed.TotalMilliseconds);
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
         Zone.Planet.Context.Load.End();   // the rest of the places are built from here on, nearest first (PoiBuilds)
         Phase = Phase.Playing;

@@ -133,6 +133,7 @@ public partial class StormyMoonTest : Node
         _moonTwin.At(sky.Time);
         string moonOff = Differs(sky, _moonTwin);
         Check(moonOff == null, $"a function of seed and clock: the moon's weather, its world come to and running, is its twin's at the same clock ({moonOff ?? $"the same at {sky.Time:F0} s"})");
+        foreach (int x in OffWorld.ViewReadsHere(_game, _drive, $"on {Charts.Tidy(_moonBody.Name)}, a moon with air")) yield return x;
 
         // The start world ran the whole way under the second sleeper: the clock run fast till a storm stands in its sky.
         WeatherSim home = start.Weather.Sim;

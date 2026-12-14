@@ -166,7 +166,7 @@ public partial class OccupantTest
                     if (pop.Silent) continue;
                     places++;
                     var terrain = new Wildlife.Terrain((x, z) => -50f, 64f);
-                    var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f));
+                    var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
                     BlockSpace space = PlaceFauna.SpaceOf(m);
                     Func<Vector3, bool> fair = null;
                     Vector3 eye = default, look = default;
@@ -351,10 +351,10 @@ public partial class OccupantTest
                 Backstop.Stage($"{at}: dressed (Decor.Plan)");
                 m.Rooms = decor.Plan(m);
                 Backstop.Stage($"{at}: its town (Town.For)");
-                Town town = Town.For(m, new Slice.Player.FactionRecord());
+                Town town = Town.For(m, new Slice.Player.FactionRecord(), Slice.Game.Seeds.Seed(default, m.Inst.SpawnSeed, Slice.Game.Roll.Town));
                 if (town == null) continue;
                 towns++;
-                var roll = Wildlife.Rng.For(Seed(), "test");
+                var roll = Rng.For(Seed(), "test");
                 Backstop.Stage($"{at}: its people (Rehearse)");
                 town.Rehearse(0f, 0.1f, _ => false, (p, i) =>
                 {

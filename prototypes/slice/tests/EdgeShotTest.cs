@@ -102,7 +102,7 @@ public partial class EdgeShotTest : FocusScene
     IEnumerable<int> Cases(float z)
     {
         PlanetFauna fauna = CreatureShotTest.FaunaOf(_game);
-        for (ulong k = 1; k <= 8 && !Walkers(fauna).Any(); k++) fauna = new FaunaGenerator(Z.Data.Wildlife.Fauna).Generate(Z.Planet.Spec.Seed ^ (k * 0x9E3779B97F4A7C15UL), 0.25f, bloom: false);
+        for (ulong k = 1; k <= 8 && !Walkers(fauna).Any(); k++) fauna = new FaunaGenerator(Z.Data.Wildlife.Fauna).Generate(Hash.Of(Z.Planet.Spec.Seed, k), 0.25f, bloom: false);
         List<Species> walkers = Walkers(fauna).OrderBy(s => s.Body.Size).ToList();
         if (walkers.Count == 0) { Fail("no walker in this world's fauna or 8 others rolled to set down past the edge"); yield break; }
         Species target = walkers[walkers.Count / 2], small = walkers[0];

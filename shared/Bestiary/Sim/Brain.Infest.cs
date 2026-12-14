@@ -72,7 +72,7 @@ public static partial class Brain
         c.Infests = null;
         c.InfestFor = 0f;
         c.SetState(CState.Wander);
-        Species s = w.TurnHost(body.Species, Rng.Mix(body.Species.Seed, (ulong)(w.Frame * 31 + body.Id)));
+        Species s = w.TurnHost(body.Species, Hash.Of(body.Species.Seed, (ulong)(w.Frame * 31 + body.Id)));
         Creature made = body.Space != null ? w.SpawnIn(s, body.Space, body.Position) : w.Spawn(s, body.Position);
         made.Yaw = body.Yaw;
         made.Home = body.Position;

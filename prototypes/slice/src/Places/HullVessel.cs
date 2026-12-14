@@ -79,7 +79,7 @@ public sealed partial class HullVessel
     readonly Designer D;
     readonly Structure S;
     readonly Result Out = new();
-    readonly Random Rng;
+    readonly Rng Draw;
     readonly bool Intact;
     readonly PoiState State;
     readonly ShapeFit Fit;
@@ -96,7 +96,7 @@ public sealed partial class HullVessel
         Cat = cat;
         State = state;
         Intact = intact;
-        Rng = new Random(unchecked((int)(seed ^ (seed >> 29))));
+        Draw = new Rng(seed); // the hull is its plan's (built once for whoever asks, place or set-down): its piece's seed, not a world roll
         D = new Designer(cat, "hulk", CoreMode.Flight);
         S = D.S;
         Out.Structure = S;

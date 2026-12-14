@@ -18,6 +18,8 @@ namespace PlanetSurface.Infra;
 /// </summary>
 public sealed class FlavourRuin
 {
+    /// <summary>Its ID (ARCHITECTURE.md 4), like a place's (<see cref="PlanetSurface.Poi.PoiSite.Id"/>): from its cell under its world's key, given as its world arrives.</summary>
+    public ulong Id;
     public FamilyDef Family;
     public Layout Layout;
     public PoiLibrary Library;
@@ -60,7 +62,7 @@ public sealed class FlavourRuin
                 return f.Strength((float)Math.Sqrt(dx * dx + dz * dz));
             });
         }
-        if (Blast > 0.02f) StateTransforms.Blast(inst, BlastX, BlastZ, Blast, new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(SpawnSeed, 0xB1A57UL)));
+        if (Blast > 0.02f) StateTransforms.Blast(inst, BlastX, BlastZ, Blast, new Rng(Hash.Of(SpawnSeed, 0xB1A57UL)));
         if (ground != null)
             StateTransforms.Settle(inst, (x, z) => ground.SurfaceHeight(Mathx.WrapX(OriginX + x + 0.5, ground.Width), Mathx.Wrap(OriginZ + z + 0.5, ground.Height)) - OriginY, -1);
         return inst;
@@ -129,7 +131,7 @@ public static class FlavourRuins
     }
 
     /// <summary>A house's culture where it stands, the region's (<see cref="CultureAt"/>); its purse is its own.</summary>
-    static HomeHints Home(PoiGenerator.Gen.Rng rng, WorldMap map, RegionPlan plan, double x, double z) =>
+    static HomeHints Home(Rng rng, WorldMap map, RegionPlan plan, double x, double z) =>
         new(CultureAt(plan, map, x, z), ClimateAt(map, x, z), rng.Float());
 
     /// <summary>How far a stretch of open country reaches that one people built in, metres.</summary>
@@ -146,9 +148,9 @@ public static class FlavourRuins
         x = Mathx.WrapX(x, map.WidthMeters);
         z = Mathx.Wrap(z, map.HeightMeters);
         if (plan?.RegionAt(x, z) is { } region)
-            return (int)(PoiGenerator.Gen.Hash.Combine(map.Spec.Seed, 0xC0175UL, (ulong)(region.Town >= 0 ? region.Town : region.Index)) >> 33);
+            return (int)(Hash.Of(map.Spec.Seed, 0xC0175UL, (ulong)(region.Town >= 0 ? region.Town : region.Index)) >> 33);
         long px = (long)Math.Floor(x / CountryPatch), pz = (long)Math.Floor(z / CountryPatch);
-        return (int)(PoiGenerator.Gen.Hash.Combine(map.Spec.Seed, 0xC0A7UL, (ulong)(px * 73856093L ^ pz * 19349663L)) >> 33);
+        return (int)(Hash.Of(map.Spec.Seed, 0xC0A7, px, pz) >> 33);
     }
 
     /// <summary>
@@ -169,7 +171,7 @@ public static class FlavourRuins
     /// Which of a family's layouts a world of a tech level builds: its own, or any that fit all. A family's
     /// odd ones out (tech "unique": what the alien or Precursor road kept) turn up now and then.
     /// </summary>
-    public static int VariantFor(FamilyDef f, TechLevel tech, PoiGenerator.Gen.Rng rng)
+    public static int VariantFor(FamilyDef f, TechLevel tech, Rng rng)
     {
         var odd = f.Variants.Where(v => v.Tech == "unique").ToList();
         if (odd.Count > 0 && rng.Chance(0.08f)) return rng.Pick(odd).Index;
@@ -192,7 +194,7 @@ public static class FlavourRuins
         // Through the one filter every place goes through (its tech, the world's old air, what the roll bars).
         var families = lib.Families.Where(f => f.Tags.Contains("flavour") && profile.StateWeights(f).Any(x => x > 0f)).ToList();
         if (families.Count == 0) return ruins;
-        var rng = new PoiGenerator.Gen.Rng(PoiGenerator.Gen.Hash.Combine(seed, 0xF1A7UL));
+        var rng = new Rng(Hash.Of(seed, 0xF1A7UL));
         FamilyDef Pick(string kind) => families.FirstOrDefault(f => f.Tags.Contains(kind));
         double w = map.WidthMeters, h = map.HeightMeters;
         // On a planned world the small places stand where the plan's towns and farmland are, and the land between stays empty.
@@ -205,10 +207,10 @@ public static class FlavourRuins
         double Dist(double ax, double az, double bx, double bz) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(ax - bx, w), 2) + Math.Pow(Mathx.WrapDelta(az - bz, h), 2));
         // A house off on its own, or a farm's, is of the people of the region it stands in, in the weather there.
         Layout Lot(FamilyDef f, Dir front, double x = 0, double z = 0) => f.Tags.Contains("house")
-            ? LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, HouseSalts), Home(rng, map, plan, x, z))
+            ? LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Below(HouseSalts), Home(rng, map, plan, x, z))
             : f.Tags.Contains("farmstead")
-                ? LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, Salts), Home(rng, map, plan, x, z) with { Wealth = 0.5f })
-                : LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Range(0, Salts));
+                ? LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Below(Salts), Home(rng, map, plan, x, z) with { Wealth = 0.5f })
+                : LayoutFor(context, lib, f, VariantFor(f, profile.Before, rng), front, profile.Before, rng.Below(Salts));
 
         double roadKm = net.Routes.Where(r => r.Kind is RouteKind.Highway or RouteKind.Road).Sum(r => r.Count * InfraNetwork.Spacing) / 1000;
         double trackKm = net.Routes.Where(r => r.Kind == RouteKind.Track).Sum(r => r.Count * InfraNetwork.Spacing) / 1000;
@@ -237,7 +239,7 @@ public static class FlavourRuins
             double px = r.X[i], pz = r.Z[i];
             if (built.Any(b => Dist(b.X, b.Z, px, pz) < (plan != null ? 420 : 1100))) continue;
             if (r.Span[Math.Min(i, r.Span.Length - 1)] != RoadSpan.Ground) continue;
-            int length = 3 + rng.Range(0, 4);
+            int length = 3 + rng.Below(4);
             if (Street(context, px, pz, r, length, net, lib, bare, pois, ruins, w, h, rng, Pick("house"), Pick("shed"), Pick("shop"), profile.Before, CultureAt(plan, map, px, pz))) built.Add((px, pz));
         }
 
@@ -278,7 +280,7 @@ public static class FlavourRuins
                 if (j > 0 && j < r.Count && Fuel(r, j)) got++;
             }
             foreach (InfraRoute r in net.Routes.Where(r => r.Kind == RouteKind.Highway))
-                for (int i = 40 + rng.Range(0, 60); i < r.Count && got < want; i += 25)
+                for (int i = 40 + rng.Below(60); i < r.Count && got < want; i += 25)
                     if (Fuel(r, i)) { got++; i += 300; }
             if (got < Math.Min(want, 2))
                 foreach (InfraRoute r in net.Routes.Where(r => r.Kind == RouteKind.Road))
@@ -294,8 +296,8 @@ public static class FlavourRuins
             int want = plan != null ? plan.Regions.Count(r => r.Kind == RegionKind.Farmland) * 3 : farmland ? Math.Clamp((int)((roadKm + trackKm) / 4), 4, 12) : Math.Clamp((int)((roadKm + trackKm) / 16), 1, 3);
             for (int tries = 0, got = 0; tries < want * 40 && got < want; tries++)
             {
-                InfraRoute r = feeders[rng.Range(0, feeders.Count)];
-                int i = rng.Range(2, r.Count - 2);
+                InfraRoute r = feeders[rng.Below(feeders.Count)];
+                int i = rng.Between(2, r.Count - 2 - 1);
                 if (r.Span[i] != RoadSpan.Ground) continue;
                 double dx = r.X[i + 1] - r.X[i - 1], dz = r.Z[i + 1] - r.Z[i - 1], len = Math.Sqrt(dx * dx + dz * dz);
                 if (len < 1e-6) continue;
@@ -350,7 +352,7 @@ public static class FlavourRuins
             FamilyDef f = Pick(!rough && (farmland || rng.Chance(0.5f)) ? "farmstead" : "house") ?? Pick("house");
             if (f == null) break;
             double lx = rng.Float() * w, lz = rng.Float() * h;
-            Layout layout = Lot(f, Dirs.Horizontal[rng.Range(0, 4)], lx, lz);
+            Layout layout = Lot(f, Dirs.Horizontal[rng.Below(4)], lx, lz);
             if (layout == null) continue;
             FlavourRuin ruin = Try(lib, f, layout, lx, lz, bare, net, pois, ruins, w, h, rng, maxCut: rough ? 8f : 4.5f);
             if (ruin != null) ruins.Add(ruin);
@@ -360,7 +362,7 @@ public static class FlavourRuins
             foreach (PoiSite p in pois.Where(p => p.Family.Id == "survivor_town" && p.State == PoiState.Active))
             {
                 if (!rng.Chance(0.7f)) continue;
-                Layout layout = LayoutFor(context, lib, clearing, rng.Range(0, clearing.Variants.Count));
+                Layout layout = LayoutFor(context, lib, clearing, rng.Below(clearing.Variants.Count));
                 if (layout == null) continue;
                 // Clear of the town's square reach whichever way round it lands.
                 double start = rng.Float() * Math.PI * 2, reach = (Math.Max(p.Stamp.ReachX, p.Stamp.ReachZ) + 50) * 1.45;
@@ -390,7 +392,7 @@ public static class FlavourRuins
                 double a = rng.Float() * Math.PI * 2, d = inner + (outer - inner) * rng.Float();
                 FamilyDef f = Pick("house");
                 if (f == null) break;
-                Layout layout = Lot(f, Dirs.Horizontal[rng.Range(0, 4)], gx + Math.Cos(a) * d, gz + Math.Sin(a) * d);
+                Layout layout = Lot(f, Dirs.Horizontal[rng.Below(4)], gx + Math.Cos(a) * d, gz + Math.Sin(a) * d);
                 if (layout == null) continue;
                 var ruin = Try(lib, f, layout, gx + Math.Cos(a) * d, gz + Math.Sin(a) * d, bare, net, pois, ruins, w, h, rng);
                 if (ruin == null) continue;
@@ -441,7 +443,7 @@ public static class FlavourRuins
     /// only if the ground takes a fair few lots. False if it doesn't, in any of the ways it could run.
     /// </summary>
     static bool Street(BuildContext context, double px, double pz, InfraRoute road, int pairs, InfraNetwork net, PoiLibrary lib, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, List<FlavourRuin> ruins,
-        double w, double h, PoiGenerator.Gen.Rng rng, FamilyDef house, FamilyDef shed, FamilyDef shop, TechLevel tech, int culture)
+        double w, double h, Rng rng, FamilyDef house, FamilyDef shed, FamilyDef shop, TechLevel tech, int culture)
     {
         if (house == null) return false;
         const float StreetHalf = 4f;
@@ -467,8 +469,8 @@ public static class FlavourRuins
                     FamilyDef f = shopFront ? shop : shed != null && rng.Chance(0.1f) ? shed : house;
                     Dir front = Facing(-sx * side, -sz * side);
                     // Every house on a street of one culture, each put together afresh, so no two neighbours are one model.
-                    Layout layout = f == house ? LayoutFor(context, lib, f, VariantFor(f, tech, rng), front, tech, rng.Range(0, HouseSalts), home)
-                        : LayoutFor(context, lib, f, VariantFor(f, tech, rng), front, tech, rng.Range(0, Salts));
+                    Layout layout = f == house ? LayoutFor(context, lib, f, VariantFor(f, tech, rng), front, tech, rng.Below(HouseSalts), home)
+                        : LayoutFor(context, lib, f, VariantFor(f, tech, rng), front, tech, rng.Below(Salts));
                     if (layout == null) continue;
                     var (wide, deep) = LotSize(layout, front);
                     along += wide * 0.5;
@@ -573,7 +575,7 @@ public static class FlavourRuins
     /// centre where the caller knows its lot lies square to the street.
     /// </summary>
     public static FlavourRuin Try(PoiLibrary lib, FamilyDef f, Layout layout, double cx, double cz, PlanetTerrainSource bare, InfraNetwork net, IReadOnlyList<PoiSite> pois,
-        List<FlavourRuin> ruins, double w, double h, PoiGenerator.Gen.Rng rng, double roadGap = 14, double spacing = 18, float maxCut = 4.5f, double? clearance = null)
+        List<FlavourRuin> ruins, double w, double h, Rng rng, double roadGap = 14, double spacing = 18, float maxCut = 4.5f, double? clearance = null)
     {
         cx = Mathx.WrapX(cx, w);
         cz = Mathx.Wrap(cz, h);
@@ -659,7 +661,7 @@ public static class FlavourRuins
         if (bare.Floods(stamp.DugFloors())) return null;
         return new FlavourRuin
         {
-            Family = f, Layout = layout, Library = lib, OriginX = ox, OriginY = pad, OriginZ = oz, SpawnSeed = rng.NextU64(), Stamp = stamp,
+            Family = f, Layout = layout, Library = lib, OriginX = ox, OriginY = pad, OriginZ = oz, SpawnSeed = rng.Next(), Stamp = stamp,
             State = rng.Chance(0.75f) ? PoiState.Ruined : PoiState.Abandoned,
         };
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -16,9 +17,9 @@ namespace Slice.Vessels;
 public sealed record FieldHit(Vessel Vessel, ForceField Field);
 
 /// <summary>
-/// Force fields at work (design section 12), on every structure: each placed field's strength and
-/// regrowth (building's <see cref="ForceField"/> rule, its tier's numbers from slice.json), and the
-/// field across every open outer door while the structure is powered. Both hold the air (building's
+/// Force fields at work (design section 12), on every structure of its world (one a world, <see cref="SurfaceZone.Fields"/>):
+/// each placed field's strength and regrowth (building's <see cref="ForceField"/> rule, its tier's numbers from slice.json), and
+/// the field across every open outer door while the structure is powered (on its own power). Both hold the air (building's
 /// rooms read them) and neither has a collider: people, vessels and objects pass through. Shots and
 /// blasts meet a placed field (<see cref="Along"/>, <see cref="Blast"/>). Each is drawn as one sheet
 /// with a generated shimmer, blue; shields, a different tech, are purple.
@@ -28,12 +29,8 @@ public sealed record FieldPart(Vessel Vessel, Int3 Cell);
 
 public partial class ForceFields : Node3D
 {
-    /// <summary>The zone you are in (the planet's surface or its orbit), and your feet: door fields are drawn near you.</summary>
-    public Func<SurfaceZone> ZoneOf;
-    public Func<Vector3> Feet;
-    /// <summary>The structures' doors: only one with a door open has its outer doors' fields worked out.</summary>
-    public BlockDoors Doors;
-    SurfaceZone Zone => ZoneOf?.Invoke();
+    /// <summary>The world whose structures' fields these are: door fields are worked out near the sleepers in it, by its doors (only a structure with a door open has its outer doors' fields worked out).</summary>
+    public SurfaceZone Zone;
 
     /// <summary>A force field's colour (shields, later, are purple).</summary>
     public static readonly Color Blue = new(0.3f, 0.66f, 1f);
@@ -63,7 +60,6 @@ public partial class ForceFields : Node3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta * TimeScale;
-        Vector3 feet = Feet?.Invoke() ?? Vector3.Zero;
         foreach (Look l in _fields.Values) l.Seen = false;
         foreach (Look l in _doors.Values) l.Seen = false;
         _doorFields.Clear();
@@ -79,7 +75,7 @@ public partial class ForceFields : Node3D
             }
             for (int i = s.Fields.Count - 1; i >= 0; i--) Run(v, s.Fields[i], dt, powered);
             int held = 0;
-            if (powered && Doors != null && Doors.AnyOpen(v) && v.Body.WorldPosition.ToGodot().DistanceTo(feet) < Reach(v))
+            if (powered && Zone.Doors.AnyOpen(v) && Near(v))
                 foreach (Int3 door in v.Rooms.FieldDoors) held += ShowDoor(v, door, dt) ? 1 : 0;
             _doorFields[v] = held;
             if (powered) v.Power.AddLoad(Draw(v)); // from its capacitors, like every device
@@ -103,10 +99,13 @@ public partial class ForceFields : Node3D
         return mw;
     }
 
-    static float Reach(Vessel v)
+    /// <summary>Is a sleeper of its world near a structure (within its size and 60 m)?</summary>
+    bool Near(Vessel v)
     {
         var (min, max) = v.Structure.Bounds();
-        return (max - min).ToVector3().Length() * v.Structure.Grid.CellSize * 0.6f + 60f;
+        float reach = (max - min).ToVector3().Length() * v.Structure.Grid.CellSize * 0.6f + 60f;
+        Vector3 at = v.Body.WorldPosition.ToGodot();
+        return Zone.Doors.Feet().Any(f => at.DistanceTo(f) < reach);
     }
 
     static Catalogue _emitterOf;
@@ -134,7 +133,7 @@ public partial class ForceFields : Node3D
                 if (s.TryGet(f.Corner(i), out Block b) && s.TypeOf(b).IsFieldEmitter)
                 {
                     Building.Remove(s, f.Corner(i), null);
-                    if (v.IsBase) v.Zone.Edits.ReleaseStructure(v.GroundKey(f.Corner(i)));
+                    v.ReleaseGround(f.Corner(i));
                 }
             s.Fields.Remove(f);
             s.AirChanged();

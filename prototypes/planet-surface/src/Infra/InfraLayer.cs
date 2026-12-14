@@ -152,8 +152,9 @@ public partial class InfraLayer : Node3D
     public static Dictionary<long, List<Piece>> Plan(PlanetWorld world)
     {
         var pieces = new List<Piece>();
-        pieces.AddRange(NetworkPieces(world));
-        foreach (var source in Sources) pieces.AddRange(source(world));
+        Planets.Gen.BuildTimes times = world.Context?.Times ?? new Planets.Gen.BuildTimes();
+        times.Time("infra pieces: network", () => pieces.AddRange(NetworkPieces(world)));
+        foreach (var source in Sources) times.Time($"infra pieces: {source.Method.DeclaringType?.Name}.{source.Method.Name}", () => pieces.AddRange(source(world)));
         var grid = new PlanetSurface.Terrain.TileGrid(TileSize, world.Width, world.Height);
         var byTile = new Dictionary<long, List<Piece>>();
         foreach (Piece p in pieces)
@@ -333,11 +334,12 @@ public partial class InfraLayer : Node3D
             var (mx, mz) = w.World(w.Width / 2, w.Length / 2);
             yield return new WreckPiece { Site = w, X = mx, Z = mz };
         }
-        foreach (Piece p in RuinPieces(world)) yield return p;
-        foreach (Piece p in OrePieces(world)) yield return p;
-        foreach (Piece p in UnderPieces(world)) yield return p;
-        foreach (Piece p in SeawallPieces(world)) yield return p;
-        foreach (Piece p in DressPieces(world)) yield return p;
+        Planets.Gen.BuildTimes times = world.Context?.Times ?? new Planets.Gen.BuildTimes();
+        foreach (Piece p in times.Time("infra pieces: ruins", () => RuinPieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: ores", () => OrePieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: under", () => UnderPieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: seawalls", () => SeawallPieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: dress", () => DressPieces(world).ToList())) yield return p;
         PowerLines power = net.Power;
         for (int i = 0; i < power.Poles.Count; i++)
             if (power.Poles[i].Role != PowerRole.Plant) yield return new PolePiece { Lines = power, Index = i, X = power.Poles[i].X, Z = power.Poles[i].Z };
@@ -407,7 +409,7 @@ public partial class InfraLayer : Node3D
                 // A little overlap so stretches meet without a gap.
                 b.Box(mid, dir * (len * 0.5f + 0.05f), up * (thick * 0.5f), side * half, deck, surface, collide: true);
                 // Parapets or rails along both edges, broken here and there on a neglected bridge.
-                ulong h = Planets.Gen.Hash.Of((ulong)r.Id * 7919UL + (ulong)K, 0xB41D);
+                ulong h = Hash.Of((ulong)r.Id * 7919UL + (ulong)K, 0xB41D);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     if (!r.Kept && (h >> (s > 0 ? 3 : 9) & 7) == 0) continue;
@@ -807,7 +809,7 @@ public partial class InfraLayer : Node3D
             bool concrete = r.Tech != TechLevel.Low;
             for (int i = 0; i < 6; i++)
             {
-                ulong h = Planets.Gen.Hash.Of((ulong)r.Id * 104729UL + (ulong)(K * 6 + i), 0x51EE);
+                ulong h = Hash.Of((ulong)r.Id * 104729UL + (ulong)(K * 6 + i), 0x51EE);
                 if (r.Wear > 0.6f && h % 9 == 0) continue;
                 NV p = a + dir * (len * (i + 0.5f) / 6f) + NV.UnitY * 0.12f;
                 b.Box(p, dir * 0.13f, NV.UnitY * 0.09f, side * 1.3f, concrete ? SleeperConcrete : Sleeper, DecoSurface.Matte, collide: false);
@@ -964,7 +966,7 @@ public sealed partial class TileBuilder
         var from = new NV((float)OriginX, 0f, (float)OriginZ);
         foreach (var (chunk, inChunk) in near)
         {
-            TerrainDigging.Terrain.ChunkMesh m = Terrain.VoxelMeshing.Undug(World.Terrain.Store.Base, chunk);
+            TerrainDigging.Terrain.ChunkMesh m = Terrain.VoxelMeshing.Undug(World.Terrain.Store.Base.Source, chunk);
             for (int i = 0; i + 2 < m.Indices.Length; i += 3)
             {
                 NV a = m.Positions[m.Indices[i]] - from, b = m.Positions[m.Indices[i + 1]] - from, c = m.Positions[m.Indices[i + 2]] - from;

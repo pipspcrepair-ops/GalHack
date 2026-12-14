@@ -74,7 +74,7 @@ public static partial class StateTransforms
             var floor = m.Cells.Where(c => c.Y == m.Min.Y && g.Get(c).IsAir && nav.Standable(c) && !inst.Protected[c] && (BlockInfo.Supports(g.Get(c + Int3.Down).Type) || nav.IsRock(c + Int3.Down))).ToList();
             if (floor.Count == 0) continue;
             // The ceiling lets go in a few places, more the older it is: tiles and plaster under each, the wires hanging.
-            int falls = (int)(floor.Count / 40f * wear * (ruined ? 1.6f : 1f) + rng.Float(0f, 0.9f) * wear);
+            int falls = (int)(floor.Count / 40f * wear * (ruined ? 1.6f : 1f) + rng.Range(0f, 0.9f) * wear);
             for (int k = 0; k < falls; k++)
             {
                 Int3 at = rng.Pick(floor);
@@ -84,7 +84,7 @@ public static partial class StateTransforms
                 // an even sprinkle across the room.
                 Block ceiling = g.Get(at with { Y = top });
                 bool tiled = ceiling.Material is Material.Concrete or Material.Alloy or Material.Steel && rng.Chance(0.5f);
-                Block Fallen(Int3 c) => tiled ? Debris.Of(Material.Ceramic, Plaster, Debris.Tiles, Dirs.Horizontal[rng.Range(0, 4)])
+                Block Fallen(Int3 c) => tiled ? Debris.Of(Material.Ceramic, Plaster, Debris.Tiles, Dirs.Horizontal[rng.Below(4)])
                     : Debris.Of(ceiling, c == at ? Debris.KindOf(ceiling) : Debris.Chunks);
                 Dir toWall = Dirs.Horizontal.OrderBy(d => { int n = 1; while (n < 6 && !BlockInfo.IsFullCube(g.Get(at + d.Vec() * n).Type)) n++; return n; }).First();
                 foreach (Int3 c in floor)
@@ -99,7 +99,7 @@ public static partial class StateTransforms
                 }
                 for (int n = 0; n < 3; n++)
                 {
-                    Int3 hang = new(at.X + rng.Range(-1, 2), top - 1, at.Z + rng.Range(-1, 2));
+                    Int3 hang = new(at.X + rng.Between(-1, 1), top - 1, at.Z + rng.Between(-1, 1));
                     if (!g.Get(hang).IsAir || !BlockInfo.Collides(g.Get(hang + Int3.Up).Type) || inst.Protected[hang] || doorways.Contains(hang)) continue;
                     g.Set(hang, new Block(BlockType.Cable, Material.Steel, Wire, Role.Debris));
                     if (rng.Chance(0.5f) && g.Get(hang + Int3.Down).IsAir && g.Get(hang + Int3.Down * 2).IsAir && !inst.Protected[hang + Int3.Down] && !doorways.Contains(hang + Int3.Down))
@@ -112,7 +112,7 @@ public static partial class StateTransforms
                 if (!g.Get(c).IsAir) continue;
                 int walls = Dirs.Horizontal.Count(d => g.Get(c + d.Vec()) is var w && !w.IsAir && w.Role is Role.Wall);
                 if (walls >= 2 && rng.Chance((damp ? 0.5f : 0.2f) * wear)) g.Set(c, new Block(BlockType.Scatter, Material.Plant, Moss.Lerp(new Rgb(0x5a, 0x7a, 0x30), rng.Float()), Role.Debris));
-                else if (Opening(g, inst.Layout.Occupied, c) && rng.Chance(0.35f * wear)) g.Set(c, new Block(BlockType.Scatter, Material.Plant, Leaf.Lerp(new Rgb(0x9a, 0x6a, 0x30), rng.Float()).Scale(0.8f + rng.Float(0f, 0.3f)), Role.Debris));
+                else if (Opening(g, inst.Layout.Occupied, c) && rng.Chance(0.35f * wear)) g.Set(c, new Block(BlockType.Scatter, Material.Plant, Leaf.Lerp(new Rgb(0x9a, 0x6a, 0x30), rng.Float()).Scale(0.8f + rng.Range(0f, 0.3f)), Role.Debris));
             }
             Walls(inst, m, wear, damp);
         }
@@ -155,7 +155,7 @@ public static partial class StateTransforms
                     Int3 p = w + Int3.Up * h;
                     ref Block b = ref g.At(p);
                     if (b.IsAir || b.Role != Role.Wall || !BlockInfo.IsFullCube(b.Type) || BlockInfo.IsTransparent(b.Material) || b.Material is Material.Lumen or Material.Glyph) break;
-                    uint n = Hash.Cell(new Int3(p.X >> 1, p.Y, p.Z >> 1), 211 + (uint)inst.SpawnSeed % 5);
+                    uint n = (uint)Hash.Of(211 + (uint)inst.SpawnSeed % 5, p.X >> 1, p.Y, p.Z >> 1);
                     float creep = rise - h + (n % 100) / 100f * 0.8f;
                     if (creep > 0f) b.Color = b.Color.Lerp(damp && n % 3 == 0 ? Mould : Stain, Math.Clamp(creep * 0.28f, 0.08f, 0.55f));
                     else if (h >= 1 && n % 100 < 30 * wear) b.Color = b.Color.Lerp(Plaster, 0.35f); // paint gone, the plaster under it

@@ -65,8 +65,8 @@ public static class CoverBuilder
         for (int j = 0; j < PerSide; j++)
         for (int i = 0; i < PerSide; i++)
         {
-            float lx = (i + rng.NextFloat()) * Step, lz = (j + rng.NextFloat()) * Step;
-            float pick = rng.NextFloat(), kin = rng.NextFloat(), size = rng.NextFloat(), turn = rng.NextFloat(), roll = rng.NextFloat(), lean = rng.NextFloat();
+            float lx = (i + rng.Float()) * Step, lz = (j + rng.Float()) * Step;
+            float pick = rng.Float(), kin = rng.Float(), size = rng.Float(), turn = rng.Float(), roll = rng.Float(), lean = rng.Float();
             double x = x0 + lx, z = z0 + lz;
             Biome biome = pal.BiomeAt(x, z);
             CoverMix mix = PlanetFlora.CoverOf(biome);

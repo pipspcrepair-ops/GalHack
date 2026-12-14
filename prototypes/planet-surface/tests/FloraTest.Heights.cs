@@ -6,7 +6,6 @@ using Godot;
 using Planets.Gen;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
-using Rng = Planets.Gen.Rng;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
 
@@ -42,7 +41,7 @@ public partial class FloraTest
             var ratio = new Dictionary<(int, int), (float Lo, float Hi)>();
             for (int i = 0; i < 60; i++)
             {
-                int fx = (int)(rng.NextFloat() * tiles.CountX), fz = (int)(rng.NextFloat() * tiles.CountZ);
+                int fx = (int)(rng.Float() * tiles.CountX), fz = (int)(rng.Float() * tiles.CountZ);
                 var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
                 // The same chunk at the coarsest level too: it draws every tree as the finest does.
                 var coarse = new FarJob { Fx = fx, Fz = fz, Lod = 2, SpanX = job.SpanX, SpanZ = job.SpanZ };

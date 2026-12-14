@@ -243,7 +243,7 @@ public partial class AftermathTest : Node
         else
         {
             float meat = body.MeatLeft;
-            Creature eater = sim.Spawn(hunter, sim.FreeSpot(spot - east * 18f, new Wildlife.Rng((ulong)_rng.NextInt64())));
+            Creature eater = sim.Spawn(hunter, sim.FreeSpot(spot - east * 18f, new Rng((ulong)_rng.NextInt64())));
             eater.Hunger = 1f;
             bool ate = false;
             for (int i = 0; i < 60 * 60 && !ate; i++)
@@ -306,7 +306,7 @@ public partial class AftermathTest : Node
         Vector3 b = bag.Position, line = Flat(thrower - me);
         float d = WildSim.Flat(thrower - me).Length(), along = (b - me).Dot(line), off = WildSim.Flat(b - me - line * along).Length();
         Check(along > 0.8f && along < d - 0.8f && off < 1.5f, $"it lands on the ground in front of the sleeper, between them ({along:F1} of {d:F1} m along, {off:F2} m to the side)");
-        Bill all = _game.BodyDrops(trader.Species, Wildlife.Rng.For(trader.Species.Seed, "drop", trader.Id));
+        Bill all = _game.BodyDrops(_game.Zone, trader.Species, trader.Born);
         int given = bag.Storage.Contents.Sum(kv => kv.Value), had = all.Sum(kv => kv.Value);
         Check(given >= 1 && (given < had || had == 1), $"a share of their goods, never all ({given} of {had}: {Describe(bag.Storage.Contents)})");
         bool atBag = seen.Any(s => s.Act == BodyAct.Point && WildSim.Flat(s.At - b).Length() < 1.2f);
@@ -474,7 +474,7 @@ public partial class AftermathTest : Node
         h.Party.Temper.Stance = stance;
         sim.Herds.Add(h);
         for (int i = 0; i < n; i++)
-            sim.Spawn(i == 0 ? first : Person(), sim.FreeSpot(local + new Vector3(MathF.Cos(i * 2.4f), 0f, MathF.Sin(i * 2.4f)) * (i == 0 ? 0f : 2.2f), new Wildlife.Rng((ulong)_rng.NextInt64())), h);
+            sim.Spawn(i == 0 ? first : Person(), sim.FreeSpot(local + new Vector3(MathF.Cos(i * 2.4f), 0f, MathF.Sin(i * 2.4f)) * (i == 0 ? 0f : 2.2f), new Rng((ulong)_rng.NextInt64())), h);
         return h;
     }
 
@@ -540,7 +540,7 @@ public partial class AftermathTest : Node
         pack.Grid[0].Count = 1;
         pack.Grid.Reconcile();
         pack.Selected = 0;
-        GalHack.Arms.Gun gun = _game.Arms.GunFor(d);
+        GalHack.Arms.Gun gun = _game.Local.Guns.GunFor(d);
         if (gun.Loaded == 0) gun.LoadNow();
     }
 

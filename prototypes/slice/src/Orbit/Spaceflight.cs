@@ -85,7 +85,6 @@ public partial class Spaceflight : Node
 
 
     float _surfaceFar = 12000f;
-    Func<Pos, double, Exposure> _surfaceAir;
 
     public override void _Ready()
     {
@@ -105,14 +104,15 @@ public partial class Spaceflight : Node
     }
 
     /// <summary>The crossing height of the body you are near, on or over, m.</summary>
-    float Ceiling => Below.Physics.Zone.Ceiling;
+    float Ceiling => Below is { } s ? s.Physics.Zone.Ceiling : Here.Ceiling; // (a body with no ground: its own shell's)
 
-    /// <summary>The highest ground of the body you are near, on or over, m.</summary>
+    /// <summary>The highest ground of the body you are near, on or over, m (none for a body with no ground).</summary>
     public float Highest
     {
         get
         {
             SurfaceZone s = Below;
+            if (s == null) return 0f;
             if (_highest.TryGetValue(s, out float h)) return h;
             if (!s.Arrived) return 0f;
             return _highest[s] = s.Planet.Map.Elevation.Max();
@@ -191,14 +191,8 @@ public partial class Spaceflight : Node
     {
         if (Game.Bunker is not { Poi: { } seen, Landmark: not null } bunker) return;
         SurfaceZone world = bunker.Pods[0].World;
-        var planet = world.Planet;
-        for (int i = 0; i < planet.Pois.Count; i++)
-            if (planet.Pois[i] == seen)
-            {
-                 Charts.Find(Worlds.WorldKeyOf(world), $"poi{i}", seen.Name, seen.Origin.X, seen.Origin.Z, "place");
-                StartPlaceKey = $"poi{i}";
-                return;
-            }
+        StartPlaceKey = Seeds.Record(seen.Id);
+        Charts.Find(Worlds.WorldKeyOf(world), StartPlaceKey, seen.Name, seen.Origin.X, seen.Origin.Z, "place");
     }
 
     /// <summary>A couple of times a second: what is near you comes onto the charts.</summary>
@@ -207,7 +201,7 @@ public partial class Spaceflight : Node
         GameNode g = Game;
         Vector3 at = g.Local.Body.WorldFeet;
         // Where you are is charted, and with it everything a jump away.
-        if (Stars is { Here: >= 0 } stars) Charts.Visited.Add(stars.Here);
+        Charts.Visited.Add(SystemHere.Root.Key);
         if (g.InOrbit)
         {
             OrbitZone o = Orbit;
@@ -217,7 +211,7 @@ public partial class Spaceflight : Node
             {
                 Vector3 p = w.Body.Position.ToGodot();
                 N.Vector3 q = o.ToGlobe(p.ToNumerics());
-                Charts.SeeWreck(StarHere, Charts.WreckKey(model, o.Home.Body, w.Derelict.Id), w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind, parent);
+                Charts.SeeWreck(model.Root.Key, Charts.WreckKey(w), w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind, parent);
             }
             return;
         }
@@ -227,13 +221,13 @@ public partial class Spaceflight : Node
         if (planet == null) return;
         WorldKey on = Worlds.WorldKeyOf(zone);
         double x = Mathx.WrapX(at.X, planet.Width), z = Mathx.Wrap(at.Z, planet.Height);
-        Charts.LookAround(on, planet.Pois.Select((p, i) => ($"poi{i}", p.Name, (double)p.Origin.X, (double)p.Origin.Z)), x, z, planet.Width, planet.Height);
+        Charts.LookAround(on, planet.Pois.Select(p => (Seeds.Record(p.Id), p.Name, (double)p.Origin.X, (double)p.Origin.Z)), x, z, planet.Width, planet.Height);
         // The place in view from the bunker's way out is known from the first moment; every other place waits to be come near (or pinged).
         ChartStartPlace();
         // A deposit is charted once you have been near it (a ping only marks it for a while).
         float near = zone.Data.Progress.Xp.DepositRadius;
         foreach (var (kind, d) in _deposits.Near(zone, at))
-            if (new Vector2(d.X - at.X, d.Z - at.Z).Length() <= near) Charts.Find(on, $"deposit:{Mathf.RoundToInt(d.X)},{Mathf.RoundToInt(d.Z)}", kind, Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Z, planet.Height), "deposit");
+            if (new Vector2(d.X - at.X, d.Z - at.Z).Length() <= near) Charts.Find(on, Discoveries.Deposit(on, zone, d), kind, Mathx.WrapX(d.X, planet.Width), Mathx.Wrap(d.Z, planet.Height), "deposit");
     }
 
     /// <summary>
@@ -319,7 +313,7 @@ public partial class Spaceflight : Node
     void Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity)
     {
         Handover.Move(from, to, s, carrier, at, rotation, velocity);
-        Worlds.Ledger.Moved(carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper, Worlds.NameOf(to));
+        Worlds.Ledger.Moved(Crosser(carrier), Worlds.WorldKeyOf(to));
         Game.EnterZone(to);
     }
 
@@ -362,8 +356,8 @@ public partial class Spaceflight : Node
         if (up) _leftAt[Here] = p.ToGodot();
         string steps = Enter(from, to, () => Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn)));
         GD.Print($"[crossing {(up ? "up" : "down")} into {to.Name}, ms in all by: {steps}]");
-        if (up) g.Local.Progress.Discover("orbit", 60, "reached orbit");
-        else if (down && to != g.Surface) g.Local.Progress.Discover("moon", 120, "landed on the moon");
+        if (up) g.Local.Progress.Discover(Discoveries.Orbit(Worlds.WorldKeyOf(to)), 60, "reached orbit");
+        else if (down) g.Local.Progress.Discover(Discoveries.Landing(Worlds.WorldKeyOf(to)), 120, to.Body is { Kind: PlanetSurface.Skies.OrbiterKind.Moon } ? "landed on a moon" : "landed on a world");
         N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
         Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Worlds.Ledger.Audit(Worlds.Holders(), totals)));
         Report();
@@ -374,7 +368,7 @@ public partial class Spaceflight : Node
     /// a pod on another world (<see cref="WakeIn"/>). The world gone to is drawn, and the points settled once the sleeper is in it (it
     /// runs, and the one left parks as it was unless a point stays on it); the seam
     /// follows (a surface left keeps its look, the body below is the one entered, an orbit entered is the one flown in); the suit
-    /// breathes the world it is in. <paramref name="move"/> puts what goes into the world entered. Returns its steps' times, ms.
+    /// breathes the world it is in (its own: <see cref="Suit.Zone"/>). <paramref name="move"/> puts what goes into the world entered. Returns its steps' times, ms.
     /// </summary>
     string Enter(SurfaceZone from, SurfaceZone to, Action move)
     {
@@ -384,7 +378,6 @@ public partial class Spaceflight : Node
         if (up)
         {
             _surfaceFar = g.Camera.Far;
-            if (from == g.Surface) _surfaceAir ??= g.Local.Suit.Sim.Environment;
             HoldSurfaceBehind();
         }
         if (down && !(Here != null ? Here.Surface == to : to == Below)) Toward(to); // straight from one body's ground or space onto another's (waking again, a teleport)
@@ -397,7 +390,6 @@ public partial class Spaceflight : Node
         Worlds.Settle(); // the world entered runs and the one left parks, as it was (the surface's sky still on screen: the seam lends it), unless a point stays on it
         string settled = Ms(watch);
         if (!up) from.Visible = false;
-        Breathe(g.Local.Suit, to);
         return $"laid out {laid}, moved {moved}, settled {settled}, left {Ms(watch)}";
     }
 
@@ -411,26 +403,6 @@ public partial class Spaceflight : Node
         _sky = null;
     }
 
-    /// <summary>A suit breathes the world it is in: nothing in space or on an airless world, else that world's air.</summary>
-    void Breathe(Suit suit, SurfaceZone world)
-    {
-        if (world is OrbitZone)
-        {
-            suit.Sim.Environment = Vacuum;
-            suit.Beyond = Space;
-        }
-        else if (world == Game.Surface)
-        {
-            if (_surfaceAir != null) suit.Sim.Environment = _surfaceAir;
-            suit.Beyond = null;
-        }
-        else
-        {
-            suit.Sim.Environment = Vacuum;
-            suit.Beyond = world.Planet.Sky.Density < SurfaceWeather.NoAir ? Space : null;
-        }
-    }
-
     /// <summary>
     /// The local sleeper wakes again in a pod on another world of this system (<see cref="Game.Game.Respawn"/>): <paramref name="wake"/>
     /// gives them their new body there, their record's world is that one, and the view goes with them.
@@ -438,7 +410,7 @@ public partial class Spaceflight : Node
     internal void WakeIn(SurfaceZone from, SurfaceZone to, Action wake) => Enter(from, to, () =>
     {
         wake();
-        Worlds.Ledger.Moved(ZoneLedger.Sleeper, Worlds.NameOf(to));
+        Worlds.Ledger.Moved(Crosser(null), Worlds.WorldKeyOf(to));
         Game.EnterZone(to);
     });
 
@@ -479,11 +451,13 @@ public partial class Spaceflight : Node
 
     // ---- The record, and the crossing's report -------------------------------------------------
 
+    /// <summary>The record that crosses: the structure carrying the local sleeper, or the sleeper's own (one crossing at a time until T3.3a).</summary>
+    string Crosser(Vessel carrier) => Seeds.Record(carrier?.Id ?? Game.Local.Id);
+
     /// <summary>Everything's record and the crosser's new zone start for the disk; the crossing happens once they've landed.</summary>
     void BeginCrossing(Vessel carrier, SurfaceZone to)
     {
-        string id = carrier != null ? Worlds.IdOf(carrier) : ZoneLedger.Sleeper;
-        if (Worlds.Ledger.Begin(Worlds.Holders(), id, Worlds.NameOf(to))) _pending = new Pending(carrier, to);
+        if (Worlds.Ledger.Begin(Worlds.Holders(), Crosser(carrier), Worlds.WorldKeyOf(to))) _pending = new Pending(carrier, to);
         else Refused();
     }
 
@@ -542,13 +516,6 @@ public partial class Spaceflight : Node
     }
 
     // ---- The suit in space ---------------------------------------------------------------------
-
-    /// <summary>
-    /// Space as the suit feels it: the air of the room it is in, its structure's (following its life
-    /// support, as on the surface), with <see cref="Space"/> outside. A chair in an open hull is still
-    /// in vacuum.
-    /// </summary>
-    Exposure Vacuum(Pos p, double time) => Game.Local.Suit.Exposure(p, time);
 
     /// <summary>Space itself: no air (the helmet seals, the suit's oxygen runs down), a sealed suit's slow chill, background radiation.</summary>
     public Exposure Space(Pos p, double time) => Rules.Space.Vacuum;

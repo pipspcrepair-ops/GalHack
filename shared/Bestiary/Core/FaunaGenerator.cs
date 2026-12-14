@@ -54,9 +54,9 @@ public sealed class FaunaGenerator
         var rng = Rng.For(planetSeed, "fauna");
         var names = new NameGen(planetSeed, _t.Syllables);
         var fauna = new PlanetFauna { Seed = planetSeed, Alienness = alienness, Bloom = bloom };
-        fauna.PlanetName = names.Make(Rng.For(planetSeed, "planet-name")) + " " + Roman(Rng.For(planetSeed, "planet-number").Int(2, 9));
+        fauna.PlanetName = names.Make(Rng.For(planetSeed, "planet-name")) + " " + Roman(Rng.For(planetSeed, "planet-number").Between(2, 9));
 
-        int count = rng.Int(_t.SpeciesCount);
+        int count = rng.Between(_t.SpeciesCount);
         List<(FormDef form, Behaviour? role)> picks = PickForms(rng, Rng.For(planetSeed, "roles"), count, alienness);
 
         var takenNames = new HashSet<string>();
@@ -66,7 +66,7 @@ public sealed class FaunaGenerator
             var srng = Rng.For(planetSeed, "species", i);
             Species s = Roll(srng, picks[i].form, picks[i].role, alienness, signatures);
             s.Index = i;
-            s.Seed = Rng.Mix(planetSeed, (ulong)i);
+            s.Seed = Hash.Of(planetSeed, (ulong)i);
             s.Id = $"{planetSeed:x}-{i}";
             s.Name = names.MakeUnique(srng, takenNames);
             s.CommonName = CommonName(s);
@@ -103,7 +103,7 @@ public sealed class FaunaGenerator
         alienness = Math.Clamp(alienness, 0f, 1f);
         var names = new NameGen(planetSeed, _t.Syllables);
         var fauna = new PlanetFauna { Seed = planetSeed, Alienness = alienness, Bloom = bloom };
-        fauna.PlanetName = names.Make(Rng.For(planetSeed, "planet-name")) + " " + Roman(Rng.For(planetSeed, "planet-number").Int(2, 9));
+        fauna.PlanetName = names.Make(Rng.For(planetSeed, "planet-name")) + " " + Roman(Rng.For(planetSeed, "planet-number").Between(2, 9));
         var takenNames = new HashSet<string>();
         var signatures = new HashSet<string>();
         List<Landform> mix = LandformFauna.Distinct(landforms);
@@ -130,7 +130,7 @@ public sealed class FaunaGenerator
             int count = lrng.Chance(0.6f) ? 3 : 2;
             for (int i = 0; i < count && i < niches.Length; i++)
             {
-                ulong seed = Rng.Mix(Rng.Mix(planetSeed, (ulong)l + 1000), (ulong)i);
+                ulong seed = Hash.Of(Hash.Of(planetSeed, (ulong)l + 1000), (ulong)i);
                 var srng = Rng.For(seed, "niche");
                 Species s = RollFor(srng, niches[i], alienness, signatures);
                 if (s == null) continue;
@@ -150,9 +150,9 @@ public sealed class FaunaGenerator
         foreach (var (habitat, homes) in byHabitat)
         {
             if (homes.Count < 2) continue;
-            ulong seed = Rng.Mix(planetSeed, 0xBA5E + (ulong)habitat);
+            ulong seed = Hash.Of(planetSeed, 0xBA5E + (ulong)habitat);
             var srng = Rng.For(seed, "ranging");
-            LandformFauna.Niche niche = LandformFauna.Niches(habitat)[srng.Int(0, 1)];
+            LandformFauna.Niche niche = LandformFauna.Niches(habitat)[srng.Between(0, 1)];
             Species s = RollFor(srng, niche, alienness, signatures);
             if (s != null) Add(s, seed, $"{planetSeed:x}-{habitat}-ranging", homes.ToArray(), niche, srng);
         }
@@ -312,7 +312,7 @@ public sealed class FaunaGenerator
     {
         FormDef form = _t.Forms.Find(f => f.Id == formId) ?? throw new ArgumentException($"unknown form {formId}");
         alienness = Math.Clamp(alienness, 0f, 1f);
-        var rng = Rng.For(seed, "one", (long)Rng.Hash(formId));
+        var rng = Rng.For(seed, "one", (long)Hash.Of(formId));
         Species s = Roll(rng, form, behaviour, alienness, new HashSet<string>());
         s.Seed = seed;
         s.CommonName = CommonName(s);
@@ -352,8 +352,8 @@ public sealed class FaunaGenerator
         };
         var options = new List<string>();
         foreach (string f in forms) if (_t.Forms.Exists(x => x.Id == f)) options.Add(f);
-        string form = options[rng.Int(0, options.Count - 1)];
-        ulong seed = Rng.Mix(planetSeed, Rng.Hash($"domestic/{kind}"));
+        string form = options[rng.Between(0, options.Count - 1)];
+        ulong seed = Hash.Of(planetSeed, Hash.Of($"domestic/{kind}"));
         Species s = RollOne(seed, form, kind == DomesticKind.Stock ? Behaviour.Herd : Behaviour.Grazer, alienness * 0.4f);
         s.Domestic = kind;
 
@@ -386,12 +386,12 @@ public sealed class FaunaGenerator
         // Natural, quiet colours: browns, ochres, greys and creams; a plain coat or soft spots.
         PaletteRules pr = _t.Palette;
         // Earthy hues only (the first three of the familiar ranges: ochres, browns, olives), never slate or a bright colour.
-        float[] hues = pr.FamiliarHues[rng.Int(0, Math.Min(2, pr.FamiliarHues.Length - 1))];
+        float[] hues = pr.FamiliarHues[rng.Between(0, Math.Min(2, pr.FamiliarHues.Length - 1))];
         float hue = rng.Range(hues) / 360f, sat = rng.Range(0.18f, 0.42f), val = rng.Range(0.35f, 0.7f);
         s.Colors.Base = Color.FromHsv(hue, sat, val);
         s.Colors.Accent = Color.FromHsv(hue, MathF.Min(1f, sat + 0.1f), val * 0.6f);
         s.Colors.Belly = Color.FromHsv(hue, sat * 0.4f, MathF.Min(1f, val * 1.3f + 0.1f));
-        s.Colors.Pattern = new[] { Pattern.Plain, Pattern.Countershade, Pattern.Spots, Pattern.Mottle }[rng.Int(0, 3)];
+        s.Colors.Pattern = new[] { Pattern.Plain, Pattern.Countershade, Pattern.Spots, Pattern.Mottle }[rng.Between(0, 3)];
         s.Colors.GlowStrength = 0f;
 
         // Calm, and harmless: no signature attack; it runs.
@@ -555,7 +555,7 @@ public sealed class FaunaGenerator
         }
 
         b.Size = rng.Range(form.Size);
-        b.LegStyle = form.LegStyles[rng.Int(0, form.LegStyles.Length - 1)];
+        b.LegStyle = form.LegStyles[rng.Between(0, form.LegStyles.Length - 1)];
         b.Width = b.Size * Prop(form.Width);
         b.Height = b.Size * Prop(form.Height);
         b.LegLength = b.Size * Prop(form.LegLength);
@@ -565,16 +565,16 @@ public sealed class FaunaGenerator
         if (form.Neck[1] <= 0f) b.NeckLength = 0f;
         if (form.Tail[1] <= 0f) b.TailLength = 0f;
 
-        b.Legs = rng.Int(form.Legs);
+        b.Legs = rng.Between(form.Legs);
         // Odd leg counts only where the form is built round them (a tripod): a seven-legged
         // walker limps, and reads as broken rather than strange.
         if (b.Legs % 2 == 1 && form.Legs[0] != form.Legs[1]) b.Legs = b.Legs + 1 <= form.Legs[1] ? b.Legs + 1 : b.Legs - 1;
         if (b.LegStyle == LegStyle.Stilt) b.LegLength *= 1.35f;
 
-        b.Segments = rng.Int(form.Segments);
-        b.Wings = rng.Int(form.Wings);
-        b.Bags = rng.Int(form.Bags);
-        b.Members = rng.Int(form.Members);
+        b.Segments = rng.Between(form.Segments);
+        b.Wings = rng.Between(form.Wings);
+        b.Bags = rng.Between(form.Bags);
+        b.Members = rng.Between(form.Members);
         b.Extremity = rolls > 0 ? Math.Clamp(extremity / rolls, 0f, 1f) : 0f;
         FaunaQuality.Clamp(form, b);
 
@@ -643,7 +643,7 @@ public sealed class FaunaGenerator
 
         // Off-palette hues are common on alien worlds and rare on familiar ones.
         bool alienHue = rng.Chance(a * a);
-        float[] familiar = p.FamiliarHues[rng.Int(0, p.FamiliarHues.Length - 1)];
+        float[] familiar = p.FamiliarHues[rng.Between(0, p.FamiliarHues.Length - 1)];
         float hue = (alienHue ? rng.Range(0f, 360f) : rng.Range(familiar)) / 360f;
         float sat = Mathf.Lerp(rng.Range(p.FamiliarSaturation), rng.Range(p.AlienSaturation), a);
         float val = Mathf.Lerp(rng.Range(p.FamiliarValue), rng.Range(p.AlienValue), a);
@@ -652,7 +652,7 @@ public sealed class FaunaGenerator
         // The accent drives stripes, spots and plates. Temperate accents stay near the base hue;
         // alien ones jump to a complement or a triad.
         float[] jumps = { 0.5f, 0.33f, -0.33f, 0.25f, 0.42f };
-        float shift = Mathf.Lerp(rng.Range(-0.08f, 0.08f), jumps[rng.Int(0, jumps.Length - 1)], a);
+        float shift = Mathf.Lerp(rng.Range(-0.08f, 0.08f), jumps[rng.Between(0, jumps.Length - 1)], a);
         float accentVal = val > 0.5f ? val * rng.Range(0.3f, 0.5f) : Math.Min(1f, val * rng.Range(1.6f, 2.1f));
         c.Accent = Color.FromHsv(Wrap(hue + shift), Math.Min(1f, sat + 0.15f), accentVal);
         c.Belly = Color.FromHsv(hue, sat * 0.45f, Math.Min(1f, val * 1.35f + 0.1f));
@@ -661,7 +661,7 @@ public sealed class FaunaGenerator
         bool glowPart = HasGlowPart(s);
         c.GlowStrength = glowPart || rng.Chance(glowChance) ? rng.Range(0.5f, 1f) * (0.55f + 0.45f * alienness) : 0f;
         if (glowPart) c.GlowStrength = MathF.Max(c.GlowStrength, 0.6f);
-        c.Glow = Color.FromHtml(p.GlowColors[rng.Int(0, p.GlowColors.Length - 1)]);
+        c.Glow = Color.FromHtml(p.GlowColors[rng.Between(0, p.GlowColors.Length - 1)]);
 
         var patterns = _t.Patterns.FindAll(x => x.Id != Pattern.Veins || alienness > 0.6f);
         c.Pattern = rng.Weighted(patterns, x => Affinity(x.Weirdness, alienness * 0.9f)).Id;
@@ -698,7 +698,7 @@ public sealed class FaunaGenerator
         }
 
         BehaviourDef def = _t.Behaviour(s.Behaviour);
-        if (rng.Chance(surprise)) s.Temperament = (Temperament)rng.Int(0, 3); // a skittish giant, a herd that hunts
+        if (rng.Chance(surprise)) s.Temperament = (Temperament)rng.Between(0, 3); // a skittish giant, a herd that hunts
         else
         {
             var keys = new List<string>(def.Temperaments.Keys);

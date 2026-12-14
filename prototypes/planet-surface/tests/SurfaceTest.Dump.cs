@@ -51,7 +51,7 @@ public partial class SurfaceTest
                 var sb = new StringBuilder($"{spec.Seed} {km} km {spec.Archetype} {mode}: {w.Profile} | ");
                 foreach (WorldPrint.Part part in WorldPrint.Of(w)) sb.Append($"{part.Name}[{part.Count}]={part.Hash} ");
                 lines.Add(sb.ToString());
-                GD.Print($"      dumped {lines[^1][..Math.Min(lines[^1].Length, 120)]} ... {secs:F1} s ({PlanetWorld.LastTimes})");
+                GD.Print($"      dumped {lines[^1][..Math.Min(lines[^1].Length, 120)]} ... {secs:F1} s ({w.Context.Times})");
             }
         File.WriteAllLines(file, lines);
     }

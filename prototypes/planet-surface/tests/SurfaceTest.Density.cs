@@ -67,7 +67,7 @@ public partial class SurfaceTest
                         gap = Math.Max(gap, best / 1000.0);
                     }
                 GD.Print($"      {km}x{km / 2} km {spec.Archetype}, {w.Profile}: {places} places ({per * 100:F1} per 100 km2, {lots} city lots), {ruins} roadside ruins, " +
-                         $"planned {PoiSiting.LastPlanned}, skipped {PoiSiting.LastSkipped}, unseated {PoiSiting.LastUnseated}, farthest dry land from a place {gap:F1} km, {watch.Elapsed.TotalSeconds:F0} s ({PlanetWorld.LastTimes})");
+                         $"planned {PoiSiting.LastPlanned}, skipped {PoiSiting.LastSkipped}, unseated {PoiSiting.LastUnseated}, farthest dry land from a place {gap:F1} km, {watch.Elapsed.TotalSeconds:F0} s ({w.Context.Times})");
                 // Never lived on: sparse, but never a 20 km hole.
                 if (!w.Profile.Inhabited) { Check(places == 0 || gap <= 18, $"{km} km world nobody lived on: the farthest spot is {gap:F1} km from any place"); continue; }
                 // A peopled world of millions has a place every 17 km2 at least; fewer people, fewer places, but never an empty map.

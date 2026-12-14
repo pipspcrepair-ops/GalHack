@@ -91,12 +91,12 @@ public static class StarterWorld
             new TerrainData { Scorches = { new[] { 0.0, 0, 9 } } }, touched: true));
 
         // More crates for the stress tests, spread around the base.
-        var rng = new Random(seed);
+        var rng = new Rng((ulong)seed);
         for (int i = 0; i < extraContainers; i++)
         {
             t.Put(Crate($"crate-x{i}", ZoneIds.Surface, null, $"Crate {i}",
-                new[] { Math.Round(rng.NextDouble() * 40 - 20, 2), 0, Math.Round(30 + rng.NextDouble() * 20, 2) },
-                Stack(ItemKinds.All[rng.Next(4)], 1 + rng.Next(30)), Stack(ItemKinds.All[rng.Next(4)], 1 + rng.Next(30))));
+                new[] { Math.Round(rng.Float() * 40 - 20, 2), 0, Math.Round(30 + rng.Float() * 20, 2) },
+                Stack(ItemKinds.All[rng.Below(4)], 1 + rng.Below(30)), Stack(ItemKinds.All[rng.Below(4)], 1 + rng.Below(30))));
         }
     }
 
