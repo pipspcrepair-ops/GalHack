@@ -221,11 +221,11 @@ public partial class StartSiteTest : Node
             if (game.Fault is { } f) GD.PrintErr($"  {world}: {f.Message}");
             Planets.Gen.BuildTimes times = game.Zone?.Context.Times;
             Whole(world.ToString(), whole, times);
-            // Judged on the 4-core stand-in alone (--minspec=1, a run of its own): anywhere else (the gate's runs, four at once) the times
-            // are only printed (Whole, above).
-            if (MinSpec.On)
-                Check(game.Phase == Phase.Playing && whole < WholeBuild,
-                    $"{world}: a whole start build, from the new game to its sleeper able to move, is done within {WholeBuild:F0} s on the 4-core stand-in ({whole:F1} s; {(times == null ? game.Making : Phases(times))})");
+            // The 60 s is judged on the 4-core stand-in alone (--minspec=1, a run of its own); anywhere else (the gate's runs, four at once)
+            // the times are only printed (Whole, above) and the build is held to the longest it is waited for.
+            double most = MinSpec.On ? WholeBuild : MostWhole;
+            Check(game.Phase == Phase.Playing && whole < most,
+                $"{world}: a whole start build, from the new game to its sleeper able to move, is done within {most:F0} s on {(MinSpec.On ? "the 4-core stand-in" : "this machine, its times printed")} ({whole:F1} s; {(times == null ? game.Making : Phases(times))})");
             PoiSite site = game.Zone?.Planet?.Pois.FirstOrDefault(p => p.Buried != null);
             Sited(world.ToString(), game.Zone?.Planet, site);
             Check(site != null && game.Bunker?.Site == site, $"{world}: the game sets its bunker down at that site");
