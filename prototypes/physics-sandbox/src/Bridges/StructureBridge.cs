@@ -274,7 +274,6 @@ public sealed class StructureVessel : IVesselStructure
     readonly Structure _s;
     readonly Tunables _t;
     readonly CoreMode? _as;
-    readonly bool _banked;
     int _version = -1;
     CoreMode _mode;
 
@@ -287,14 +286,11 @@ public sealed class StructureVessel : IVesselStructure
     GVector3 _cockpit;
 
     /// <param name="asMode">Reads the structure as if its core were in this mode, to ask what that mode would do; null: its own mode.</param>
-    /// <param name="banked">Its capacitor bank (its core's and its capacitors' charge) runs its devices, as where a charge is kept
-    /// (the slice's StructurePower); false where none is (the physics sandbox): only what makes power, a generator or a solar panel, does.</param>
-    public StructureVessel(Structure structure, Tunables tunables, CoreMode? asMode = null, bool banked = true)
+    public StructureVessel(Structure structure, Tunables tunables, CoreMode? asMode = null)
     {
         _s = structure;
         _t = tunables;
         _as = asMode;
-        _banked = banked;
         Refresh();
     }
 
@@ -333,9 +329,9 @@ public sealed class StructureVessel : IVesselStructure
         _mass = (float)stats.Mass;
         float cell = _s.Grid.CellSize;
         // Base Mode leaves its thrusters idle; hover plates lift in Hover Mode and do nothing in any other. Both need a
-        // powered core: with its generator gone (and, where no charge is kept, its bank with it) a hover vessel has no lift and goes
-        // down (into water by its density).
-        bool running = mode != CoreMode.Base && stats.HasCore && (_banked ? stats.Powered : stats.PowerOut > 0);
+        // core with power that can fly it (StructureStats.PoweredForFlight: never the core's own charge): with its generator gone and
+        // no capacitor a hover vessel has no lift and goes down (into water by its density).
+        bool running = mode != CoreMode.Base && stats.HasCore && stats.PoweredForFlight;
         bool hovering = mode == CoreMode.Hover;
         _cockpit = GVector3.Zero;
 

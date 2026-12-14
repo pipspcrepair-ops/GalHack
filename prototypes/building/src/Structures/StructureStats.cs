@@ -24,8 +24,17 @@ public sealed class StructureStats
     /// </summary>
     public double BankMJ, BankMW;
 
+    /// <summary>MJ of its bank held by capacitor blocks: all of it but the core's own charge.</summary>
+    public double CapacitorMJ;
+
     /// <summary>Something to power it: a generator or solar panel, or a bank to draw on.</summary>
     public bool Powered => PowerOut > 0 || BankMJ > 0;
+
+    /// <summary>
+    /// Power that can fly it: a generator or solar panel, or capacitors' charge. The core's own charge runs lights, never flight
+    /// (owner, decisions.md "Capacitor tiers, meagre core"), so with its generator gone and no capacitor a craft has no lift.
+    /// </summary>
+    public bool PoweredForFlight => PowerOut > 0 || CapacitorMJ > 0;
 
     /// <summary>kN of thrust pushing the structure towards each direction.</summary>
     public readonly double[] Thrust = new double[6];
@@ -59,6 +68,7 @@ public sealed class StructureStats
                 st.StorageRaw += t.Storage;
             }
             st.BankMJ += t.Charge;
+            if (!t.IsCore) st.CapacitorMJ += t.Charge;
             if (t.Power > 0) { st.PowerOut += t.Power; st.Generators++; }
             else if (!(t.Switches && b.Off)) st.PowerUse += -t.Power;
             if (t.IsLight) st.Lights++;
@@ -71,14 +81,14 @@ public sealed class StructureStats
             }
         }
 
-        if (!st.HasCore) st.BankMJ = 0;
+        if (!st.HasCore) st.BankMJ = st.CapacitorMJ = 0;
         st.BankMW = st.BankMJ / s.Grid.BankSeconds;
         st.CargoMass = s.CargoSu * s.Catalogue.CargoMassPerSu;
         st.Mass = st.BlockMass + st.CargoMass;
         st.StorageCapacity = Math.Min(st.StorageRaw, s.Grid.StorageCap);
 
         // Only Base Mode doesn't fly: its thrusters sit idle until the core is switched.
-        st.Flies = st.HasCore && s.Mode != CoreMode.Base && st.Powered;
+        st.Flies = st.HasCore && s.Mode != CoreMode.Base && st.PoweredForFlight;
         for (int i = 0; i < 6; i++) st.Thrust[i] = st.Flies ? thrust[i] : 0;
         double weight = st.Mass * G; // kN
         if (weight > 0)
