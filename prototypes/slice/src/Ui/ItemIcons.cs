@@ -13,6 +13,15 @@ using Structure = GalHack.Structures.Structure;
 
 namespace Slice.Ui;
 
+/// <summary>What kind of model an <see cref="IconModel"/> is.</summary>
+public enum IconModelKind { Piece, Shape, Block }
+
+/// <summary>
+/// A model that is no item, for an icon: a deco piece, an armour shape (in iron plate), or a block type in a style
+/// (its <see cref="Catalogue.StyledKey"/>: a door's size), each from its own mesh.
+/// </summary>
+public sealed record IconModel(IconModelKind Kind, string Id);
+
 /// <summary>
 /// Small 3D icons for items: each object's own model (a block's real mesh from building's mesher, a deco
 /// piece's from the decorations library, and whatever <see cref="ItemModels"/> has a model for: the
@@ -30,11 +39,12 @@ public partial class ItemIcons : Node
     /// <summary>The game's icon cache (set when the game builds).</summary>
     public static ItemIcons Shared;
 
-    readonly Dictionary<string, Texture2D> _done = new(StringComparer.Ordinal);
-    readonly HashSet<string> _failed = new(StringComparer.Ordinal);
-    readonly Queue<ItemDef> _waiting = new();
-    readonly HashSet<string> _queued = new(StringComparer.Ordinal);
-    readonly List<(ItemDef item, SubViewport view, int frames)> _active = new();
+    // Keyed by an item's id or an IconModel: a string never equals an IconModel, so the two never collide.
+    readonly Dictionary<object, Texture2D> _done = new();
+    readonly HashSet<object> _failed = new();
+    readonly Queue<(object key, object of)> _waiting = new(); // of: the ItemDef or IconModel to render
+    readonly HashSet<object> _queued = new();
+    readonly List<(object key, SubViewport view, int frames)> _active = new();
     Catalogue _blocks;
     ItemCatalogue _items;
 
@@ -49,13 +59,14 @@ public partial class ItemIcons : Node
     /// <summary>Where an item's icon model comes from, without rendering it (tests, the icon sheet).</summary>
     public Source SourceOf(ItemDef item)
     {
-        if (item.Id.StartsWith("piece:", StringComparison.Ordinal)) return Source.Piece;
-        if (item.Id.StartsWith("shape:", StringComparison.Ordinal) || item.Id.StartsWith("block:", StringComparison.Ordinal)) return Source.Block;
         if (item.Id == "deco-block") return Source.StandIn;
         if (item.IsBlock && _blocks != null && _blocks.TryGetType(item.BlockId, out _)) return Source.Block;
         if (ItemModels.Has(item, out ModelSource origin)) return origin switch { ModelSource.Held => Source.Held, ModelSource.Vehicle => Source.Vehicle, _ => Source.Placed };
         return Source.StandIn;
     }
+
+    /// <summary>Where a model's icon comes from.</summary>
+    public static Source SourceOf(IconModel model) => model.Kind == IconModelKind.Piece ? Source.Piece : Source.Block;
 
     /// <summary>An icon that has been rendered, or null (tests and the icon sheet).</summary>
     public Texture2D Rendered(string itemId) => itemId != null && _done.TryGetValue(itemId, out Texture2D t) ? t : null;
@@ -70,27 +81,18 @@ public partial class ItemIcons : Node
     }
 
     /// <summary>The icon of an item once it is rendered, else null (and it is queued to be).</summary>
-    public Texture2D Get(ItemDef item)
-    {
-        if (item == null) return null;
-        if (_done.TryGetValue(item.Id, out Texture2D t)) return t;
-        if (!CanRender || _failed.Contains(item.Id) || !_queued.Add(item.Id)) return null;
-        _waiting.Enqueue(item);
-        return null;
-    }
+    public Texture2D Get(ItemDef item) => item == null ? null : Want(item.Id, item);
 
     public Texture2D Get(string itemId) => _items != null && itemId != null && _items.TryGet(itemId, out ItemDef item) ? Get(item) : null;
 
-    /// <summary>
-    /// The icon of a model that is no item, once rendered: "piece:id" a deco piece, "shape:id" an armour shape
-    /// (in iron plate), "block:id" or "block:id/style" a block type in a style (a door's size), each from its own mesh.
-    /// </summary>
-    public Texture2D GetModel(string key)
+    /// <summary>The icon of a model that is no item once it is rendered, else null (and it is queued to be).</summary>
+    public Texture2D GetModel(IconModel model) => model == null ? null : Want(model, model);
+
+    Texture2D Want(object key, object of)
     {
-        if (key == null) return null;
         if (_done.TryGetValue(key, out Texture2D t)) return t;
         if (!CanRender || _failed.Contains(key) || !_queued.Add(key)) return null;
-        _waiting.Enqueue(new ItemDef { Id = key, Name = key });
+        _waiting.Enqueue((key, of));
         return null;
     }
 
@@ -99,19 +101,19 @@ public partial class ItemIcons : Node
         // Harvest viewports that have had their frames.
         for (int i = _active.Count - 1; i >= 0; i--)
         {
-            var (item, view, frames) = _active[i];
-            if (frames < 3) { _active[i] = (item, view, frames + 1); continue; }
+            var (key, view, frames) = _active[i];
+            if (frames < 3) { _active[i] = (key, view, frames + 1); continue; }
             Image img = view.GetTexture()?.GetImage();
-            if (img != null && !img.IsEmpty() && !IsBlank(img)) _done[item.Id] = ImageTexture.CreateFromImage(img);
-            else _failed.Add(item.Id);
+            if (img != null && !img.IsEmpty() && !IsBlank(img)) _done[key] = ImageTexture.CreateFromImage(img);
+            else _failed.Add(key);
             view.QueueFree();
             _active.RemoveAt(i);
         }
         while (_waiting.Count > 0 && _active.Count < 4)
         {
-            ItemDef item = _waiting.Dequeue();
-            if (Render(item) is { } view) _active.Add((item, view, 0));
-            else _failed.Add(item.Id);
+            var (key, of) = _waiting.Dequeue();
+            if ((of is IconModel m ? Render(m) : Render((ItemDef)of)) is { } view) _active.Add((key, view, 0));
+            else _failed.Add(key);
         }
     }
 
@@ -145,10 +147,14 @@ public partial class ItemIcons : Node
     static readonly Vector3 BlockCameraAt = new Vector3(1f, 1.25f, 0.65f).Normalized() * 2.95f;
 
     /// <summary>An item's icon set up to draw: its model in a tiny viewport of its own under this node (tests too), or null when it has none.</summary>
-    public SubViewport Render(ItemDef item)
+    public SubViewport Render(ItemDef item) => Render(ModelOf(item, out ModelSource? source), source, SourceOf(item) == Source.Block);
+
+    /// <summary>A model's icon set up to draw, or null when it has none.</summary>
+    SubViewport Render(IconModel model) => Render(ModelOf(model), null, SourceOf(model) == Source.Block);
+
+    SubViewport Render(Node3D model, ModelSource? source, bool block)
     {
-        if (ModelOf(item, out ModelSource? source) is not { } model) return null;
-        bool block = SourceOf(item) == Source.Block;
+        if (model == null) return null;
         var view = new SubViewport
         {
             Size = new Vector2I(Size, Size), TransparentBg = true, OwnWorld3D = true,
@@ -305,9 +311,6 @@ public partial class ItemIcons : Node
         origin = null;
         try
         {
-            if (item.Id.StartsWith("piece:", StringComparison.Ordinal)) return PieceModel(item.Id[6..]);
-            if (item.Id.StartsWith("shape:", StringComparison.Ordinal)) return BlockModel(_blocks.Type("iron-plated"), _blocks.Shape(item.Id[6..]));
-            if (item.Id.StartsWith("block:", StringComparison.Ordinal) && _blocks.TryGetStyled(item.Id[6..], out BlockType styled, out int style)) return BlockModel(styled, null, style);
             if (item.Id == "deco-block") return DecoBlockModel();
             if (item.IsBlock && _blocks != null && _blocks.TryGetType(item.BlockId, out BlockType type))
                 return BlockModel(type, type.IsArmor ? _blocks.TryGetShape("slope", out ShapeDef slope) ? slope : _blocks.Cube : null);
@@ -328,6 +331,25 @@ public partial class ItemIcons : Node
         catch (Exception e)
         {
             GD.PushWarning($"icon for {item.Id}: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The model a model's icon shows, or null.</summary>
+    Node3D ModelOf(IconModel model)
+    {
+        try
+        {
+            return model.Kind switch
+            {
+                IconModelKind.Piece => PieceModel(model.Id),
+                IconModelKind.Shape => BlockModel(_blocks.Type("iron-plated"), _blocks.Shape(model.Id)),
+                _ => _blocks.TryGetStyled(model.Id, out BlockType styled, out int style) ? BlockModel(styled, null, style) : null,
+            };
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"icon for {model}: {e.Message}");
             return null;
         }
     }

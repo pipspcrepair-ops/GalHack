@@ -23,7 +23,7 @@ public sealed class SystemOrrery : IOrrery
 
     public SystemOrrery(Slice.Game.Game game) => _game = game;
 
-    StarSystem Model => _game.Surface?.Planet?.StarSystem;
+    StarSystem Model => _game.Worlds.SystemOf(_game.Drawn)?.System;
     double Days => _game.DaysIn(_model);
 
     public IReadOnlyList<OrreryBody> Bodies
