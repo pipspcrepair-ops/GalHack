@@ -625,6 +625,7 @@ In slices, each merged on its own, within the budgets T0.4 set.
   4. encounters planned room by room along the route: size by volume (E2), quiet rooms with no run of three (E3), toughness not count rising with depth (E7, L59), the hardest fight one room short of the best cache (E9); `Dense`, `Quiet` and `Cap`'s order go;
   5. guard posts as a spot kind at the gate, counter gaps, stair heads and hubs, filled first, growing with the place (L60);
   6. E8 clean-up: vent parking goes (PoiFauna.cs:444–449, 482–483); a deferred spawn stands where it was planned.
+     - **A crawler stands 2 cm inside a block** (Director, 14 Dec, OccupantTest volcanic 6974212897645612960; the same creeper at the same spot on try 5215b5c0, so not T2.13's): a spawn point isn't checked clear against the place's blocks. Every planned spot stands clear of solid blocks (the owner's zero-overlap rule), checked where the spot is planned. — open (placed 14 Dec)
 - **For the owner:** the role sets per kind (audit section "Roles": port, garrison, civilian place, settlement, lab, mine), and whether cave life seeded per chamber as the player nears counts as "there from the start".
 - **Proof:** the audit's measuring scene (floorplan-refs/tools-23-placement) rerun on fresh worlds of several types, every rule at 80% or more in band; an active garrison with guards at the way in, its turrets and a patrol; a port with its staff at their stations; before and after plans for the owner.
 
