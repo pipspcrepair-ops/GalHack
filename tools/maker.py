@@ -96,11 +96,23 @@ def resolve(item):
     return (p + item[len(path):], True) if p else (item + "   [MISSING]", False)
 
 
+def sections(path):
+    """A doc named whole opens into its top sections, so none of it is skipped."""
+    out = []
+    for i, l in enumerate(read(path), 1):
+        if l.startswith("## "):
+            out.append("%s:%d  %s" % (path, i, l[3:].strip()[:80]))
+    return out[:30] + (["... %d more sections" % (len(out) - 30)] if len(out) > 30 else [])
+
+
 def show_entry(e, out):
     out.append("## " + e[1] + ("  (" + e[0] + ")" if e[0] else ""))
     for f in FIELDS:
         for item in e[3].get(f, []):
-            out.append("- %s: %s" % (f, resolve(item)[0]))
+            text, ok = resolve(item)
+            out.append("- %s: %s" % (f, text))
+            if ok and f in ("rules", "lessons") and " > " not in item and text.endswith(".md"):
+                out.extend("    " + x for x in sections(text))
 
 
 def check():
@@ -277,6 +289,12 @@ def start():
             f.write("".join(p + "\n\x00\n" for p in rest))
     else:
         os.remove(path)
+    if len(first) > 9000:
+        # Claude Code shows only a ~2,000-character preview of longer context, plus the file it saved.
+        first = ("READ THIS WHOLE PACKET FIRST. It is %d characters; if you see only a preview, open the saved file "
+                 "named with it and read every line before any other work. Its sections: the make flow, the rules, "
+                 "lessons and references for your topic, every other doc section naming it, and the owner's rulings.\n\n"
+                 % len(first)) + first
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": first}}))
 
 
