@@ -410,3 +410,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the summary "those worlds never roll a city" (14 Dec, in the Director's session): "I said it wouldn't have cities like we know it, wither skyscrapers"
 - Asked what a high-gravity city is instead (14 Dec, in the Director's session): "Literally any combination, why would you suggest limiting ourselves. As I've mention before POI's built from core structures that have their own gravity are exempt"
 - On the segmented robe shots (14 Dec, in the designer's session): "Ship, fix robe next"
+- Asked whether coreless megastructures fall under the gravity height cap or are exempt (14 Dec): "Exempt"
