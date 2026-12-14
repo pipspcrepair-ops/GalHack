@@ -33,13 +33,19 @@ public sealed partial class PlanetWorld
         }
     }
 
+    // The roads' ground, on a world that was lived on: the cores but the one the build runs on.
+    static partial void ReadAhead(WorldMap map, PlanetTerrainSource bare, WorldProfile profile, ref object ahead)
+    {
+        if (profile is { Inhabited: true }) ahead = new RoadGround(map, bare, System.Math.Max(1, PlanetSurface.Terrain.TerrainStreamer.Cores - 1));
+    }
+
     static partial void PlanAround(PlanetSpec spec, PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile, LandingSite landing, List<TerrainStamp> stamps,
-        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, ref object around)
+        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, object ahead, ref object around)
     {
         // The roads, railways, bridges and tunnels between the places, laid after the places' own stamps.
         var clock = System.Diagnostics.Stopwatch.StartNew();
         void Lap(string what) { context.Times.Add($"infrastructure: {what}", clock.Elapsed.TotalMilliseconds); clock.Restart(); }
-        var infra = InfraNetwork.Plan(map, bare, pois, profile, Hash.Of(spec.Seed, 0x1AF7), context.Times);
+        var infra = InfraNetwork.Plan(map, ahead as RoadGround, pois, profile, Hash.Of(spec.Seed, 0x1AF7), context.Times);
         clock.Restart();
         // A city on a world whose layers built one: its streets are the network's, its buildings places of their own.
         infra.City = CityPlan.Plan(infra, catalog?.Library, map, bare, pois, profile, landing, Hash.Of(spec.Seed, 0xC171));

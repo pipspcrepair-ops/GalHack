@@ -248,6 +248,9 @@ public sealed partial class PlanetWorld
         context.Phase = "places";
         PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : times.Time("places: roll", () => PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth));
         profile = profile.With(roll);
+        // What the world round the places reads of the bare land alone, read meanwhile on the cores the places leave idle.
+        object ahead = null;
+        ReadAhead(map, bare, profile, ref ahead);
         List<PoiSite> pois = catalog == null ? new List<PoiSite>() : PoiSiting.Place(catalog, map, bare, landing, context, profile, roll);
         // From here until the game first plays there, a place laid out or built because something read it unasked counts on this world's load.
         foreach (PoiSite p in pois) p.Load = context.Load;
@@ -265,7 +268,7 @@ public sealed partial class PlanetWorld
         object around = null;
         List<PoiGenerator.Gen.Strike> blasts = PoiSiting.SiteBlasts(pois);
         context.Phase = "infrastructure";
-        PlanAround(spec, catalog, map, bare, pois, profile, landing, stamps, roll, blasts, context, ref around);
+        PlanAround(spec, catalog, map, bare, pois, profile, landing, stamps, roll, blasts, context, ahead, ref around);
         // A ground burst in a town's middle took the places in its bowl: nothing holds the ground for them now.
         if (pois.Count != seated.Count || !seated.TrueForAll(pois.Contains))
         {
@@ -294,7 +297,9 @@ public sealed partial class PlanetWorld
 
     /// <param name="blasts">the world's blasts so far (its blast sites'); a war's strikes are added to it</param>
     static partial void PlanAround(PlanetSpec spec, PoiCatalog catalog, WorldMap map, PlanetTerrainSource bare, List<PoiSite> pois, WorldProfile profile, LandingSite landing, List<TerrainStamp> stamps,
-        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, ref object around);
+        PoiGenerator.Gen.WorldRoll roll, List<PoiGenerator.Gen.Strike> blasts, BuildContext context, object ahead, ref object around);
+    /// <summary>Starts reading what the world round the places reads of the bare land (<paramref name="ahead"/>, given to <see cref="PlanAround"/>).</summary>
+    static partial void ReadAhead(WorldMap map, PlanetTerrainSource bare, WorldProfile profile, ref object ahead);
     static partial void FinishAround(PlanetSpec spec, PlanetTerrainSource source, List<PoiSite> pois, object around, BuildTimes times);
 
     /// <summary>A world's profile as it is built: its roll, as its set and what a new game forced have it.</summary>
