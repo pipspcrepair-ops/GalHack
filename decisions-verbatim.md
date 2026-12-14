@@ -447,3 +447,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the robe (14 Dec, via the procgen designer): "the robe can wait, just ship it"
 - On seating (14 Dec): "I think we're done with chair sitting"
 - On the one seated hand-on-hand overlap, parked with the rest (14 Dec): "Leave it and continue"
+- On the test bar for merge piece 1 (14 Dec): "The 30-40 runs"
