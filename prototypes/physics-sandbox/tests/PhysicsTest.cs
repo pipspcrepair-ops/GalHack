@@ -722,6 +722,27 @@ public partial class PhysicsTest : Node
     /// <summary>Spots on the Shuttle, in its own frame: on its roof over its middle (clear of the down jet), at the roof's starboard edge, behind its hatch on the step.</summary>
     static readonly N.Vector3 OnRoof = new(0.5f, 3.53f, 0.5f), RoofEdge = new(1.5f, 3.53f, -3f), OnStep = new(-0.5f, -0.47f, 6.9f);
 
+    /// <summary>
+    /// Where a person stands aboard nearest a point in a structure's own frame: on top of a block with room over it for their
+    /// height, read off the structure as it is built, so a block grown or moved never stands them inside it.
+    /// </summary>
+    static N.Vector3 StandNear(Structure s, N.Vector3 wanted)
+    {
+        float cell = s.Grid.CellSize;
+        int room = (int)MathF.Ceiling(Player.Height / cell);
+        N.Vector3 best = wanted;
+        float nearest = float.PositiveInfinity;
+        foreach (var (c, _) in s.Cells())
+        {
+            bool clear = true;
+            for (int k = 1; k <= room && clear; k++) clear = !s.Has(c + SInt3.UnitY * k);
+            N.Vector3 feet = StructureBridge.CellCenter(s, c) + N.Vector3.UnitY * (cell * 0.5f);
+            float d = N.Vector3.Distance(feet, wanted);
+            if (clear && d < nearest) (best, nearest) = (feet, d);
+        }
+        return best;
+    }
+
     IEnumerable<int> HullRider()
     {
         Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(0f, 70f, -30f), 0f, landed: false);
@@ -871,9 +892,9 @@ public partial class PhysicsTest : Node
             $"{worst * 100f:F2} cm from where they stood, because the cabin world never moves and the core's gravity points at the floor");
 
         // Walking in the cabin while it flies: the walk is in ship-local metres. Down the
-        // starboard side, clear of the seat, toward the windscreen.
+        // starboard side, clear of the seat, toward the windscreen: on its deck, where a person stands.
         ship.Flight.Input = PilotInput.Hands(Vector3.Forward);
-        p.PlaceAboard(ship, new N.Vector3(1.0f, 0.3f, 0.5f));
+        p.PlaceAboard(ship, StandNear(ship.Structure, new N.Vector3(1.0f, 0f, 0.5f)));
         p.Yaw = 0f; // facing the windscreen
         p.Pitch = 0f;
         for (int i = 0; i < 10; i++) yield return 0;
