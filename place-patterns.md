@@ -1,6 +1,6 @@
 # Place patterns: rules and ranges for generated places
 
-GalHack's own rules for its place generator (`prototypes/poi-generator`), drawn from measurements of two reference games' hand-made places: Empyrion (blueprints, playfield placement rules) and 7 Days to Die (prefabs, sleeper volumes, world placement). We took their **numbers and habits**, never their layouts. Nothing from either install is copied here: no files, names of their content, tables or plans. File names are cited so a reader can check a figure.
+GalHack's own rules for its place generator (`prototypes/poi-generator`). Sections 1 to 7 were drawn from measurements of two reference games' hand-made places, Empyrion (blueprints, playfield placement rules) and 7 Days to Die (prefabs, sleeper volumes, world placement), with a Cataclysm cross-check. Sections 8 to 11 extend them from all 19 lessons files in the floor-plan reference folder: the real plans (01 to 07), the Empyrion ship and 7 Days to Die prefab passes (09, 10), the layout digest (12), and the maps studies of Kingdom Come, Project Zomboid, SpaceEngine, Underrail, Dwarf Fortress and RimWorld (13 to 19), plus the Cataclysm mapgen notes. Owner rulings in decisions.md win over any lesson (section 10). We took their **numbers and habits**, never their layouts. Nothing from any source is copied here: no files, names of their content, tables or plans. File names are cited so a reader can check a figure.
 
 **Who this is for**
 - The places agent (`proto/places`), for generator ranges and checks.
@@ -11,7 +11,7 @@ GalHack's own rules for its place generator (`prototypes/poi-generator`), drawn 
 
 **Method, in one paragraph.** Scripts (kept outside the repo, in the floor-plan reference folder's tools and a scratch folder) read every 7 Days to Die POI prefab's settings (`Data/Prefabs/POIs/*.xml`, 1,105 POIs, 887 with sleeper volumes) and block grid (`*.tts`, `*.blocks.nim`), every Empyrion blueprint that is a place, not a player ship (`Content/Prefabs/*.epb`, 2,091 read: 1,097 planet bases, 358 space bases, 103 ruins and junk, 55 wrecks, 406 capital vessels), and every Empyrion playfield's placement rules (`Content/Playfields/*/playfield_static.yaml`, `space_dynamic.yaml`; 108 planets and moons parsed). Pockets of air were found by flood fill, so a "closet" is a sealed air pocket of 12 m³ or less and a "ceiling cavity" is a pocket at most 2 m tall with a room directly under its floor.
 
-Sections: [1 Per place category](#1-per-place-category) · [2 Encounters](#2-encounters) · [3 Tech level](#3-tech-level) · [4 Map layout](#4-map-layout) · [5 Space](#5-space) · [6 Generator checklist](#6-generator-checklist)
+Sections: [1 Per place category](#1-per-place-category) · [2 Encounters](#2-encounters) · [3 Tech level](#3-tech-level) · [4 Map layout](#4-map-layout) · [5 Space](#5-space) · [6 Generator checklist](#6-generator-checklist) · [7 Redo standard](#7-the-standard-a-redone-place-must-pass) · [8 Rules from all the lessons](#8-rules-from-all-the-lessons) · [9 Disagreements](#9-disagreements-side-by-side) · [10 Dropped by owner rulings](#10-dropped-by-owner-rulings) · [11 For the owner](#11-for-the-owner)
 
 ---
 
@@ -537,7 +537,7 @@ GalHack's list is in `docs/space-pois.md` (on `proto/batch2`) and `prototypes/po
 | Wreck share | about 1 in 8 of all space places | 35% | Ours is richer in wrecks, which suits salvage play; keep |
 | Faction share | most bases and stations held | faction stations and pickets in `orbit.txt` | Matches |
 
-**Rule S1.** Space places follow the high-tech room and corridor rules (P1 to P3, P5) with tighter service spaces: corridors 33 to 40% of floor in stations, 55% in asteroid bases, 60 to 70% in pickets and derelicts; headroom 4 m in stations, 2 m only in crawlways. **Rule S2.** Every held space place has turrets (median 2 to 6, p90 16 to 19 on stations) and spawners (median 6 to 8); derelicts have none inside but may carry a nest (section 2). **Rule S3.** Count markers and minor objects (beacons, buoys, junk) separately from destinations; in a busy orbit a real destination lies within 2 to 3 km of another.
+**Rule S1.** Space places follow the high-tech room and corridor rules (P1 to P3, P5) with tighter service spaces: corridors 33 to 40% of floor in stations, 55% in asteroid bases, 60 to 70% in pickets and derelicts; headroom 4 m in stations, 2 m only in crawlways. For stations, section 9 (D8) now takes Underrail's share instead: median 20%, 10 to 35% (L68). **Rule S2.** Every held space place has turrets (median 2 to 6, p90 16 to 19 on stations) and spawners (median 6 to 8); derelicts have none inside but may carry a nest (section 2). **Rule S3.** Count markers and minor objects (beacons, buoys, junk) separately from destinations; in a busy orbit a real destination lies within 2 to 3 km of another.
 
 ---
 
@@ -552,7 +552,7 @@ Ranges for the places agent to turn into generator settings and `LayoutCheck`-st
 | G3 | Room area (median, band) | about 24 m²; 9 to 110 m² | about 90 m²; 36 to 400 m² | about 80 m²; 30 to 400 m² |
 | G4 | Room narrowest span | 3 m minimum (bathrooms 2 m) | 6 m (closets and stores less) | 4 m |
 | G5 | Corridor clear width | 2 m | 2 to 4 m | 2 to 4 m |
-| G6 | Corridor share of floor | homes and shops 7 to 21%, rooms may open into each other (1.7); institutions 10 to 28% | 23 to 38% | 33 to 70% |
+| G6 | Corridor share of floor | homes and shops 7 to 21%, rooms may open into each other (1.7); institutions 10 to 28% | 23 to 38% | stations 10 to 35%, median 20 (L68, D8); asteroid bases 55%; pickets and derelicts 60 to 70% |
 | G7 | Big halls (over 100 m²) | 1 to 4 per civic place | 1+ per place | 1+ per station |
 | G8 | Ways in | 2 to 4 homes, 3 to 6 offices and schools, 8 to 12 hospitals and police | 1 main, 1 vehicle, 1 to 2 service | 1 to 3 docks plus airlocks |
 | G9 | Shape shares | cube 35 to 55%; slopes 15 to 20% with pitched roofs, 4 to 8% flat; thin parts 20 to 30% | cube 50 to 67%; slopes 15 to 23%; corners 4 to 10% | as high tech |
@@ -569,6 +569,24 @@ Ranges for the places agent to turn into generator settings and `LayoutCheck`-st
 | G20 | Creatures in the plan (1.7) | none in plain homes, shops, industry and settlements (occupants come from the world's mix); special sites (labs, mines, military, hospitals, police) may carry their own | | |
 | G21 | Loot by purpose (1.7) | richest in armouries and homes, then police, industry and settlements; offices, hospitals and labs about a third of a home's; schools the least | | |
 | G22 | Vehicle spots (1.7) | only where the place's job had vehicles: about 2 at a fire station, up to 6 at a hospital, 1 at a house; none elsewhere | | |
+| G23 | Room role (L1) | the role read from each room's contents equals the plan's role in 100% of rooms | same | same |
+| G24 | Room size by kind (L6, L7) | inside the L6 pick band; nothing under 9 m² but closets, washrooms, cells and cabins | L6 bands grown by T1 | L6; cabins 10 to 15 m² |
+| G25 | Tree and loops (L8) | 45 to 65% of rooms have one door; about 1 link in 10 closes a loop; at most 1 loop a level under 1,000 m² | same | same |
+| G26 | Walk distances (L10) | every room within 25 m walk of a stair or way out; dead ends 20 m at most; no run over 50 m without a junction | same | same; corridor segments 9 to 15 m |
+| G27 | Second way out (L12) | when any room is over 25 m from the first; at least half the plan's length away | same | a lock at each end of the spine |
+| G28 | Depth in doors from the entry (L14) | guards and public rooms 0 to 1; quarters 1 or more; best cache 3 or more | same | quarters 2 or more |
+| G29 | Adjacency (L15) | kitchen touches dining and a service door; mess within 20 m of quarters; store beside its workshop; armoury never beside cells | same, plus plant and emitters never beside quarters, corridors, stairs or doors | as high tech |
+| G30 | Public share (L3) | 55 to 80% of depth where the public is served; 1 to 2 openings in the counter line | same | same |
+| G31 | Vertical cores (L16, L18) | stairs at the same x and y on every floor, lowest to roof; core 15 to 30% of tall plates | one 2 x 2 m central shaft, plus one per wing or tower | short lifts between levels |
+| G32 | Reach (L19, L20) | every level reached without a jump or building; squat-lander places by ramp or lift only | same | same |
+| G33 | Furniture and paths (L22 to L24) | 0.12 to 0.4 pieces per m² in lived rooms; 1 m clear door to door; nothing within 1 m of a door; containers on walls in groups of 2 to 4 | same | same |
+| G34 | Lights (L26) | lived rooms one each, or one per 10 to 15 m²; halls and stores one per 25 to 50 m²; corridors one every 6 to 12 m | same | same |
+| G35 | Settlement layout (L28 to L34) | form by kind; plaza 20 to 40 m (hamlets), 40 to 80 m (towns); lanes 6 to 10 m, main streets 10 to 16 m; 90% of buildings or more within 20 m of a road, 6 to 12 m apart; cover 15 to 28%; wall towers 25 to 50 m apart | colonies as low tech | |
+| G36 | Siting (L37 to L43) | settlement ground 3.5 to 15% slope, water in reach; neighbours at least 0.75 footprints apart, usually 1 to 2; 2 to 10 satellites within 1.5 to 2 footprints; road grade 12% at most | same | |
+| G37 | Complex integrity (L45 to L50) | every open port capped; every room reached after damage (flood fill); dead ends end in rooms; in hub plans every route reaches the hub within 2 turns | same | same |
+| G38 | Loot by depth (L55 to L58) | 60 to 80% of loot value in the farthest third by walk (markets and trade stations: no zone over 40%); about 1 container per 10 to 15 m²; lobbies, corridors, stairs and yards 2 at most | same; density by G11 | same |
+| G39 | Encounters by depth (L59 to L61) | per m², the deepest third holds 60 to 100% of the first third's count; its tough share is twice the place's; 1 room in 5 quiet | same | same |
+| G40 | Space modules (L65 to L68) | | | one node per 2 to 4 modules; levels about 650 m² with 6 to 9 rooms of one programme; lock rooms 4 to 9 m²; corridors 10 to 35% |
 
 ## 7. The standard a redone place must pass
 
@@ -583,5 +601,213 @@ A place type is redone from `data/place-types.txt` (what it has, its size ranges
 | R5 | Nothing bespoke: every spawn its own arrangement, counts, sizes and room plans; no fixed coordinates, no text | PoiTest Fresh |
 | R6 | Takes plating and welds on the 1 m grid | BuildTest on the place |
 | R7 | Holds the frame budget (16.7 ms) and doesn't pop in: its layout's share of new-world load is zero (a sketch only), its buildings stand up off the main thread | PoiTest TypeSizes (sketch cost), StartTest load line, PlacePerf |
+| R8 | Rooms read as their purpose: a programme first, the role read from contents, sizes in band (L1 to L7) | G23, G24, G30, measured in the redo's proof (lessons-check.md) |
+| R9 | Circulation a person would build: a tree with few loops, short walks, two ways out, depth by role, stacked cores, every level on foot (L8 to L21) | G25 to G29, G31, G32 |
+| R10 | Dressed and lit by purpose, with clear paths (L22 to L27) | G33, G34 |
+| R11 | Settlements laid out and sited by kind (settlement kinds only; L28 to L44) | G35, G36 |
+| R12 | Depth pays: loot and toughness rise with depth, nothing cut off (L45 to L62) | G37 to G39 |
+| R13 | Section 9's picks followed, nothing section 10 drops, space places by L65 to L69 | G40 and a read of the place against sections 9 and 10 |
 
-**Sources (all read-only, nothing copied):** 7 Days to Die `Data/Prefabs/POIs/*.xml`, `*.tts`, `*.blocks.nim`, `Data/Prefabs/RWGTiles/*.xml`, `Data/Config/rwgmixer.xml`, `Data/Config/biomes.xml`, `Data/Worlds/*/prefabs.xml`, `map_info.xml`, `biomes.png`. Empyrion `Content/Prefabs/*.epb`, `Content/Configuration/BlocksConfig.ecf`, `Content/Playfields/*/playfield_static.yaml`, `space_dynamic.yaml`, and the `+ExamplePlanet` and `+ExampleSpace` templates. The readers and scripts behind these figures live in the floor-plan reference folder (`docs/floorplan-refs/tools-09`, outside git) and a scratch folder.
+---
+
+## 8. Rules from all the lessons
+
+Added 14 Dec 2026 on the owner's word ("Yes, start it"; decisions.md, "Build rules come from every lesson"). Each rule gives the range its sources share, cites each source, and says whether it has several sources, one, or rests on an owner ruling. Sections 1 to 7 still stand; a rule here that refines one of them says so. Owner rulings win over any lesson (section 10). Where sources differ, section 9 gives both figures and Planning's pick.
+
+**How sources are cited.** Lessons files by number, all in the floor-plan reference folder: 01 civic, 02 housing and commerce, 03 industry and transport, 04 sealed places, ships and eras, 06 fuel stations, 07 ports, 09 Empyrion ship plans, 10 7 Days to Die prefabs, 12 layout digest (by place type and its generator rule, as "12 school r5"), 13 Kingdom Come, 14 Project Zomboid, 15 and 18 SpaceEngine, 16 Underrail, 17 Dwarf Fortress, 19 RimWorld (by rule, as "19 r11"). § is a section of a real-plan file. "cdda" is `research/cdda-mapgen.md` with `floorplan-refs/cdda-poi/README.md`. "lc" is lessons-check.md. 05, 08 and 11 hold pictures, image lists and data pointers and give no rules; 15 gives world classes only and bears on places through slope and water.
+
+### 8.1 Room programmes and room roles
+
+- **L1. A room is what stands in it.** Its role is read from its fittings, never from a label. The highest-ranked fitting decides; a bed decides outright. Proof: the role computed from the contents equals the role the plan meant, in every room. Several sources: 19 r1–3; 1.7 and cdda (rooms named by their furniture); owner (decisions.md, "Rooms have a purpose").
+- **L2. A programme comes before a plan.** Every place type lists the rooms it needs, how many, and which must touch, before any room is placed. Rooms are drawn by weight with caps. Several sources: cdda (no programmes is its gap); 19 r24; 16 r8; the room table of every type in 12; owner (decisions.md, "Layouts guide the room recipes").
+- **L3. Public in front, service behind.** Where a place serves the public, the public part takes 55 to 80% of the depth from the front door. A counter line divides it from the staff side, with 1 or 2 openings. Several sources: 02 §6 (sales 75–80%), 02 §8 (front of house 60%), 12 shop r5 (55–75%), 12 restaurant r2 (55–65%), 12 gas station r5 (60–75%), 12 office r6 (one pass-through).
+- **L4. Three zones.** Public, staff and secure. Public never touches secure. The way into secure runs through staff space, by 1 or 2 doorways. Several sources: 01 shared rules; 12 prison r3 (at most 2 doorways, each past a control station); 12 office r6–r11; lc city_police (cells never off the lobby).
+- **L5. Crews sleep together, leaders alone.** Bunk rooms or cell rows for crews and workers; single rooms for leaders. About 3 m² of quarters per 1 m² of mess, and one shared washroom per quarters block, never one per cell. Several sources: 19 r7–8; 16 r8; 01 §6 and 12 prison r5–6 (cells round a dayroom).
+
+### 8.2 Room sizes
+
+**L6. Room sizes by kind.** Each kind falls in the shared band. Sizes are floors, never caps; high-tech rooms grow by T1. Rows marked * have one source or no agreement; section 9 settles those.
+
+| Room | What the sources say | Shared band | Pick |
+|---|---|---|---|
+| Bedroom, quarters | 14 m² (14 r15); 16–30 (12 house); 15–36 (16 r7); 25 target, 16–30 by rank (19 r7, r10) | 14–30 m² | 14–20 homes; 16–30 leaders (D5) |
+| Two-bunk cabin | 10.5 (04 §1); 7.5–12 (04 §5); 15 residential cell (16 r7) | 8–15 m² | 10–15 m² |
+| Bathroom, private | 6 (14 r15); 6–12 (12 house) | 6–12 m² | 6–9 m² |
+| Washroom, shared | 21–32 (16 r7); 24 (12 prison) | 21–32 m² | 21–32 m² |
+| Kitchen, home | 18 (14 r15); 20–42 (12 house) | 18–42 m² | 18–30 m² |
+| Living room | 31 (14 r15); 30–49 (12 house) | 30–49 m² | 30–42 m² |
+| Office | 30 (14 r15); 18–48 (16 r7); 9–36 (12 office) | 12–48 m² | 16–30 m² |
+| Mess, dining hall | 24–81 (16 r7); 24–80 (19 r7); 100–144 (12 prison) | 24–81 m²; institutions to 144 | 24–81 m² |
+| Classroom | 55–62 (01 §3); 36–70, usually 64 (12 school); 97 (14 r15) | 55–97 m² | 56–64 m² (D3) |
+| Prison cell | 7 (01 §6); 12 (12 prison); 15 (14 r15) | 7–15 m² | 9–12 m² (D4) |
+| Clinic, ward | 30 per bed bay (19 r10); 30–63 (16 r7); ward 30, exam 20 (12 hospital) | 20–63 m² | 20–36 m² |
+| Store | 15–76 (16 r7); 12–24 (12 military); 20–120 stockroom (12 shop) | 12–76 m² | 12–64 m² |
+| Workshop | 28–83 (16 r7); 30–128 annex (12 utility); 25 or more (19 r22) | 28–83 m² | 28–83 m² |
+| Plant, power* | 17–27 (16 r7); 100 (19 r22); 36 (12 military) | none | by emitter (D17) |
+| Lab* | 32 module (03 §10); 81 (19 r22) | none | 32 m² modules, joined (D17) |
+
+- **L7. Nothing under 9 m² but closets, washrooms, cells and cabins.** Under 9 m² a room reads cramped. No lived room has a side under 3 m. Several sources: 19 r5 (cramped under 9, ordinary from about 21, spacious from about 40); P2 (low-tech median 24); 12 house r8; G4.
+
+### 8.3 Adjacency and circulation
+
+- **L8. A tree with few loops.** Most rooms are leaves off a spine. 45 to 65% of rooms have one door; the mean stays 1.4 to 2 doors a room (G18). About 1 link in 10 closes a loop; a place under 1,000 m² has at most 1 loop a level. A corridor over 30 m gets a cross link. Several sources: 16 r4 (53% one door; one loop a level at most); cdda (1 edge in 10); 12 house r6 (one door each, no loops); 12 hospital r6; 12 school r4 (loop past 30 m); 12 military (buried plans are dead-end trees); 1.7.
+- **L9. Corridor widths.** Walked corridors are 2 m clear at least (our door; G5). Public buildings' halls 3 m. Station and high-tech spines 3 to 4 m. Several sources: 01 (1.8–2.4; hospitals 2.4–3.0); 12 school r3 (3 m, 2–4); 12 hospital r3 (3 m); 16 r5 (2.4, 3.2, 4.1); 12 futuristic types (2–4; spines 4). Narrower real figures fall under our door (D1).
+- **L10. Short walks.** Every room lies within 25 m walk of a stair or way out. Dead-end corridors run 20 m at most. No corridor runs over 50 m without a junction. Station corridor segments run 9 to 15 m between junctions. Several sources: 12 school r4, r7 (25 m; 50 m); 12 hospital r7 (a stair every 25–30 m); 02 §2 (dead end 20 m); 16 r5.
+- **L11. Circulation share.** Corridors take about 20% of floor in homes, shops and stations, in a band of 10 to 35%. High-tech planet places keep 23 to 38% (G6). Several sources: P3; 16 r5 (0–50%, median 20); 1.7 (7–28%).
+- **L12. Two ways out, far apart.** A place with any room over 25 m from its first way out has a second, at least half the plan's length from the first. A sealed place has a lock at each end. Several sources: 16 r10; 04 §1 (2 exits a module), §2, §5 (two stair towers on opposite sides); 01 §9 (far-end escape shaft); 02 §1 (2 stairs far apart); 12 school r7; 12 military r11 (escape hatch 15 m off or more).
+- **L13. Ways in by kind.** Homes have 2 to 3 outside doors. A public building has one public door and at least one service door; an institution adds a staff door. Several sources: 14 r19 (2); 12 house r10 (2–3); 01 shared rules (public, staff, service); 12 shop r7, r13 and 12 restaurant r7 (main plus rear service). Agrees with P4 and G8.
+- **L14. Depth by role, counted in doors from the entry.** Several sources: 16 r9, r12; 19 r11; 12 office r11 (3 doors to the vault); 12 prison r3; 01 §1.
+  - Guards, checkpoint, armoury: 0 to 1.
+  - Public rooms: 0 to 1.
+  - Quarters: 1 or more; 2 or more in stations.
+  - Clinic and cells: central, in the middle third.
+  - Best cache: 3 or more, in the farthest third (L55).
+- **L15. Rooms that touch, and rooms that never do.** Several sources on each line.
+  - The kitchen touches the dining room and a service door (12 house r8, 12 restaurant r4–5, 02 §8, 12 prison r10).
+  - The mess lies within 20 m of quarters (19 r11; 16 r8).
+  - A store sits beside the workshop or process it serves (19 r11; 03 process line; 12 utility r11).
+  - Service routes never cross living or clean rooms; the galley stays off through-traffic (19 r11; 01 §2, §5).
+  - Plant and emitters never sit beside quarters (04 §4; decisions.md, "Drives and generators give off radiation").
+  - The armoury sits far from cells (19 r11; 12 prison r10).
+
+### 8.4 Storeys and vertical links
+
+- **L16. Vertical cores first, stacked.** Stairs and shafts are placed before rooms, at the same x and y on every floor, each running lowest floor to roof. On tall plates the core takes 15 to 30% of the floor. Several sources: cdda; 12 house r7; 12 office r8; 12 hospital r7; 02 §1 (core 20–30%); 12 skyscraper r4 (10–14 m core on 30–40 m plates).
+- **L17. Ground floors that serve the public stand taller.** 5 to 6 m there; 4 m above. Our 4 m storey covers every source's homes. Several sources: 02 (shops 3.3–3.6, offices 3.9–4.2, homes 2.7–3.0); 12 shop r3 (4–6); 12 precinct r5 (4–5); 12 restaurant r2 (4). Agrees with G2.
+- **L18. High-tech places climb by shafts.** One central 2 × 2 m shaft with a ladder or lift, plus one per wing or tower. Station levels join by short lifts. Several sources: 12 comms, dark site, factory, military and shipyard; 16 r1, r15.
+- **L19. Every level is reached on foot.** By stair, ladder, ramp or lift; never by a jump or a gap the player must build across. Several sources: 12 mine and 12 farm (both flag references that fail this); 12 ruin (one reference needs a jump). Section 11 asks about summit caches.
+- **L20. Gravity sets the climb and the height.** Squat-lander places use ramps, single levels and lift platforms, never stairs or ladders; inside their core structures the culture decides. Height follows gravity: no skyscraper cities on high-gravity worlds, taller buildings on light worlds, megastructures exempt. Owner rulings (decisions.md: "Fittings are sized to the makers' body", "High-gravity worlds have no cities as we know them", "Megastructures are exempt", "Low gravity lets buildings stand taller").
+- **L21. Tall towers change floor by floor.** Partitioned floors carry 8 to 16 units of 5–7 × 4–8 m round a 2 to 3 m ring corridor, with 7 to 8 m corner suites. Every 3 to 6 storeys an open-plan floor replaces them. The best loot is at the top. One source (12 skyscraper r5, r7, r12; lc city_tower). Stair breaks: section 11.
+
+### 8.5 Dressing density
+
+- **L22. Furniture density.** Lived rooms carry 0.12 to 0.4 pieces per m² of floor, one piece per 2.5 to 8 m². Several sources: P7 (0.2–0.5 lived); 19 r33 (a sixth to two-fifths of cells); 12 precinct r19 and 12 military r16 (1 per 8 m²).
+- **L23. Clear paths.** A path at least 1 m clear runs from every door to every other door in a room. Nothing stands within 1 m of a door. Corridors stay clear at full width. Several sources: 12 precinct r19; 12 house r15; 12 hospital r17; 12 gas station r23.
+- **L24. Containers stand against walls.** In groups of 2 to 4, at room ends and corners. Never mid-room, in corridors or on open floor. Several sources: 12 house r15; 12 utility r14; 12 military r15; 12 outpost, trade station and shipyard.
+- **L25. Corridors get cheap dressing.** Under 0.1 pieces per m² (P7): low slopes along the four corners, a light flush with the ceiling, full clear width kept. P7 and an owner ruling (decisions.md, "Rooms have a purpose; corridors get cheap dressing"; craft-design-rules.md §4).
+- **L26. Lights.** Lived rooms: one a room, or one per 10 to 15 m². Halls, works and stores: one per 25 to 50 m². Corridors: one every 6 to 12 m. Several sources: P7 and G12; 12 house r13; 12 skyscraper r13 (1 per 10–12 m²); 12 school r16 (corridors every 8 m, big rooms 1 per 40 m²); 12 factory (25 and 40 m²); 12 utility r17 (20–50 m²); 12 military r17 (6–8 m underground); 12 mine (12 m on spines).
+- **L27. Wall pieces and floor pieces.** Pieces against walls come as a count per 10 m of wall; free-standing pieces as a count per 100 m². A place is made of rooms first; each room then picks its pieces. One source (19 r32–35).
+
+### 8.6 Settlement layout
+
+- **L28. The form follows the kind.** Several sources; 19's own comparison agrees (D7).
+  - Hamlets, colonies and market towns: plaza first, buildings round it (01 Addendum A; 13 r11–16; lc survivor_hamlet; 12 city/colony).
+  - Villages: one street, buildings along it (13 r11).
+  - Modern towns: a street grid (14 r1–4; 4.1).
+  - Faction bases and camps: blocks first (19 r12–14).
+- **L29. Plazas.** Hamlets and outposts 20 to 40 m on the short side; towns 40 to 80 m; cities up to 80 × 120 m. Market stalls 3 × 3 m on 3 m aisles. Several sources: 01 Addendum A (40 × 60 to 80 × 120; stalls); 03 city forms (market squares 40–80 m, colonial plazas 100–130 m); 02 Castles (caravanserai courts 20–50 m).
+- **L30. Streets.** Town lanes 6 to 10 m; main streets 10 to 16 m; roads between places 4 to 6 m; paths 2 m. Several sources: 14 r1–4 (6, 8, 10–16); 12 city/colony and lc survivor_hamlet (6–10, paths 2); 13 r7–10 (4.5); 19 r46 (1.6–6); 03 city forms (6–12).
+- **L31. Blocks and lots.** Town blocks run 70 to 115 m by 35 to 115 m. Dense lots are about 16 × 26 m; outskirts and rural lots about 42 × 42 m (D6). Buildings cover 15 to 28% of a lot or village. Front setbacks run 4 to 12 m. Several sources: 14 r1–8 (blocks 113 × 68; lots 16 × 26; 20% cover; 9 m setback); 03 city forms (blocks 70–113 m); 10 (42 m lots); 12 house r1 (15–25%; 8–12 m); 12 school r1 (4–6 m); 13 (17–28% cover).
+- **L32. Buildings face the street.** 90% or more stand within 20 m of a road, 6 to 12 m apart. Several sources: 13 r11–16 (95% within 20 m; 9–12 m apart); 12 city/colony (lanes 6–10 m); 14 r5–8.
+- **L33. Settlement sizes.** A hamlet has 7 to 14 buildings; a village about 47 over about 240 m; a market town 106 to 153 over 440 to 550 m. One source for villages and towns (13 settlement ladder); lc survivor_hamlet for hamlets.
+- **L34. Walls and gates.** Where a settlement or compound is walled, its towers stand 25 to 50 m apart. One main gate faces the road, 2 to 6 m wide; an inner gate sits offset from the outer. About 1 hamlet in 3 is walled; market towns are. Several sources: 02 Castles (30–50 m); 12 prison r13 (25–35 m); 04 §8 (offset gate); 12 military r3 (4–6 m); 12 utility r2; 13 r11–16; lc survivor_hamlet.
+- **L35. Faction bases build in blocks.** About half the blocks are buildings, a third farms and a sixth power. Defences stand on the edge; one open path is kept through. Outposts are about 30 × 30 m. One source (19 r12–20); it agrees with Empyrion's turret rings (S2, 1.3) in putting the defence outside.
+- **L36. Towns have an underground.** Sewer mains run under the streets with an access every 30 to 50 m. Under bigger towns, metro tunnels have a junction about 1 segment in 3 and a dead end about 1 in 7. Several sources: owner (decisions.md, "Every town on a once-inhabited world has an underground"); 03 §6b, §12 and drainage (inlets every 30–50 m); 16 r13–14.
+
+### 8.7 Siting and spacing on the map
+
+- **L37. Gentle ground near water.** Settlements sit on slopes of 3.5 to 15%, within reach of water. Several sources: 13 r1–6; 17 r2, r4; 15 (water and slope by world class).
+- **L38. Clusters with real wilderness between.** Settlement zones take 25 to 30% of the land and clump (Clark-Evans R about 0.6). 75 to 80% of minor places sit in or by a settlement. Several sources: 17 r6; 4.1; 13 (dense inside a cluster; D15).
+- **L39. Spacing scales with size.** Neighbouring settlements stand at least 0.75 footprints apart, usually 1 to 2. On our worlds that puts villages 0.4 to 1 km apart and towns 0.7 to 1.3 km. Several sources: 17 r5; 13 r6 (357–956 m, median 672); 4.1 M3.
+- **L40. A seat and its satellites.** Each major place has 2 to 10 satellites within 1.5 to 2 footprints, or 100 to 500 m. Several sources: 17 r7 (1:4 to 1:10; 1.5–2 footprints); 4.2 M7 (2–6 at 100–500 m).
+- **L41. Hostile ground keeps settlements away.** Ground held by enemies or dangerous wildlife blocks civil sites above a set level. Several sources: 17 r3; 4.2 M8.
+- **L42. Big things first.** The biggest and most important places go first, then satellites, then roads, then scatter. A place that fails its checks is thrown away and rolled again. Several sources: 19 r44; cdda (pass order); 13 (largest first); 4.2; 17 r12–13.
+- **L43. Roads.** A tree plus a few loops. Grade median 6%, never over 12%. Every settlement is a junction. Several sources: 13 r7–10; 17 r9–11; cdda.
+- **L44. Landing clearings.** 9 to 25 m across, paved at bases. One source (19 r40); pads in 12 shipyard and 12 city/colony agree.
+
+### 8.8 Dungeons and complexes
+
+- **L45. One of four plans, picked by the plot.** Spine, ring, hub, or a compound of detached blocks; a cross only on large plots. Several sources: 12 factory (spine 3 in 6, ring, compound, cross); 12 military (spine, hub, ring, hall); 12 outpost (radial or linear, 3 and 3); 12 shipyard (loop or spine); lc complex plan pattern.
+- **L46. Built from a kit at typed ports.** A complex is a kit of room modules in a few sizes, joined at typed ports along a spine. Every open port is capped. Several sources: 04 common pattern; cdda (typed sockets; shells with nested chunks); 16 r3 (one repeated module shell); 19 r23–24 (rooms split by weight, 10% pruned, neighbours merged into halls).
+- **L47. Complex rooms are 5 × 5 m clear at least.** One source for the figure (19 r22); G4's 6 m high-tech span agrees.
+- **L48. Routes funnel to the centre.** In a hub plan every route reaches the hub within 2 turns. Several sources: lc vharn_outpost; 12 military (every route through one centre); 12 dark site (movement funnels inward).
+- **L49. Dead ends end in a room.** Never in a blank wall. Several sources: 12 dark site; 12 military r14; 12 office r10; cdda (every open end capped).
+- **L50. Nothing is cut off.** After ruin damage every room is still reached: flood-fill every site, and damage never removes the last route. The one allowed cut is a collapse splitting a town's underground (decisions.md). Several sources: cdda (decay never on circulation; flood fill); 19 r25; 12 office r17 (stair kept whole); 12 parking r16 (re-roll a hole that breaks a route).
+- **L51. A sealed entry is a chain.** Entry, dogleg, a lock or decontamination room of 6 to 9 m² between two doors, then the spine; an escape shaft at the far end. Several sources: 01 §9; 04 §4; 12 military r11; lc bunker.
+- **L52. A sanctum ends one approach.** One 2 m route of 10 to 34 m with at most 2 bends, dead-end branches off it. One source (12 temple; lc precursor_vault).
+- **L53. Alien warrens are radial.** Chambers round a central void, 3 to 6 m apart, on tunnels widened to 2 m for our door; shafts every 20 to 30 m. One source (02 alien and analogue; lc alien).
+- **L54. Mines.** Levels every 30 to 60 m. Drifts 3.5 to 5 m wide. Crosscuts every 30 to 60 m. A second shaft 100 to 300 m off. One source (03 §9; lc abandoned_mine).
+
+### 8.9 Encounters and loot by depth
+
+- **L55. The best loot is deepest.** 60 to 80% of a place's loot value lies in its farthest third by walk from the entry. The best cache is a dead-end room one past the hardest fight (E9). Markets and trade stations may spread it instead, with no zone over 40% (D9). Several sources: 12 church (basement 50–90%), farm (cellar), factory (farthest from the gate), military r14–15 (60–70% in the farthest 2 rooms), office r11, outpost (70–80% deep), dark site (value rises inward), temple; lc vharn_outpost; E9.
+- **L56. Depth or height, one per site.** The farthest point is either the deepest room below ground or the top of the highest climb. Each site picks one. Several sources: 12 utility r15; 12 ruin (summit cache in 4 of 6); 12 gas station r18; 12 skyscraper r12; E7.
+- **L57. Where loot never goes.** Lobbies, plaza floors, corridors, stairs, open yards and planting beds hold 2 containers at most. Stores are densest, one container per 3 to 4 m². Several sources: 12 office, hospital, medical, trade station, farm and school; 12 shop (1 per 3 m²); 12 precinct and military (1 per 4 m²).
+- **L58. Low-tech loot density.** About one container per 10 to 15 m² of floor. Several sources: 12 school, hospital, precinct and restaurant; 12 military (surface 1 per 15). Within G11.
+- **L59. Deeper means tougher, not busier.** Encounters per m² stay level or fall by up to 40% with depth; the tough share doubles in the deepest third (E7). Several sources: 16 r16; E7; 12 military r18 (D12).
+- **L60. Guards hold the way in.** Guard posts sit 0 to 1 doors from the entry, at counter gaps, stair heads, wing entrances and hubs. A turret post of 3 to 4 m holds 1 guard. Several sources: 16 r9, r12; 19 r11, r21; 12 prison r9; 12 office r18.
+- **L61. Quiet rooms.** At least 1 room in 5 holds no threat (E3); threats are set per room. Several sources: E3; 19 r27.
+- **L62. Real enemies may lie in wait.** A threat may rest in the next room, there from the start; it wakes by sight, noise or harm, never by a trigger. 19 r28, r31 and an owner ruling (decisions.md, "Only real enemies").
+
+### 8.10 Tech level and era
+
+- **L63. Era picks the kinds and the materials; the programme rules hold.** The same zones, depth and adjacency rules serve a farmstead and a hydroponics block. Room sizes grow with tech (T1; D11). Several sources: 19 r17; 02 §3 (houses by era); 04 §7 (medieval village); 13; T1.
+- **L64. High-tech halls are ribbed.** Big halls take columns, ribs or pillars every 4 to 8 m in place of walls. Several sources: 12 city/colony (column grids), outpost (ribs 4–6 m), medical (pillars 6–8 m), temple (4–6 m), parking garage (4–7 m).
+
+### 8.11 Space places
+
+- **L65. Stations are trees of modules.** Nodes are 5 to 7 m with up to 6 ports; one node per 2 to 4 modules. Each level or ring holds one programme round one lift: about 650 m² and 6 to 9 rooms. Several sources: 04 §6 (one node per about 3 modules); 16 r1–3; lc space row.
+- **L66. A lock between outside and spine.** Every sealed place enters through a lock room of 4 to 9 m², between the arrival hall and the spine, with a second lock at the far end (L12). Locks open by hand. Several sources: 16 r10–11; 04 §1 (cold lobby), §2; 01 §9 (decontamination 6–9 m²); 1.8.
+- **L67. Station sizes.** An outpost 1,400 to 3,600 m²; a town 4,900 to 8,200 m²; a city 15,000 to 22,000 m². One source (16 r2).
+- **L68. Station circulation.** Corridors take about 20% of floor (10 to 35%); the central passage is 2 m at least. Several sources: 16 r5; 04 §6 (1 m passage, under our door) (D8).
+- **L69. Where space places sit.** Deep-space sites lie in the outer disc and among clumps of small bodies; rogue bodies are rare. One source (18 r28, r31); applies within S3.
+
+### 8.12 Ship and station interiors
+
+Craft follow craft-design-rules.md: rooms, corridors and devices in its section 4; moving about, docking and decks in its section 7. These are the figures the place lessons add, for that file to weigh. They are not craft rules here.
+- Bulkheads every 10 to 25 m; two stair towers on opposite sides; engine rooms 8 to 12 m high (04 §5).
+- Capital-vessel interiors run corridor-like, with 4 m corridors and 6 m wide rooms; small craft are cramped at 1.5 m (09). Our 2 m door is the floor.
+- Crew cabins 2.5 × 3 to 3 × 4 m (04 §5); two-bunk cabins 3 × 3.5 m (04 §1); quarters 15 to 36 m² (16 r7). Bunk rooms for crews, single rooms for leaders (19 r8). The mess within 20 m of the bunks (19 r11).
+- Engines and generators stay out of foot traffic (decisions.md, "Drives and generators give off radiation"; craft-design-rules.md §5).
+
+## 9. Disagreements side by side
+
+Planning's picks lean on the source closest to that kind of place: real plans for real building types, Underrail for stations, Kingdom Come for villages, Zomboid for modern towns. None of these goes to the owner.
+
+| # | Topic | Figures | Pick | Reason |
+|---|---|---|---|---|
+| D1 | Corridor floor | 1.2–1.5 m (02 §2); 1.8 m (01, 04 §1); 1.2–2 m (04 §5); 1 m (04 §6); 2.4–4.1 m (16 r5) | 2 m (G5, L9) | Our door is 2 m wide; one width rule |
+| D2 | Hospital corridors | 2.4–3.0 m (01 §5); 3 m (12 hospital) | 3 m | The real plan's top, on our 1 m grid |
+| D3 | Classroom | 55–62 m² (01 §3); 64 (12 school); 97 (14 r15) | 56–64 m² | Real plans |
+| D4 | Prison cell | 7 m² (01 §6); 12 (12 prison); 15 (14 r15) | 9–12 m² | Real plan, raised to our 3 m span |
+| D5 | Bedroom | 14 m² (14 r15); 16–30 (12 house); 25 (19 r10) | 14–20 homes; 16–30 leaders | Zomboid's town is real-scaled; RimWorld's figure is a rank target |
+| D6 | Lots | 16 × 26 m (14 r5); 42 × 42 m (10) | 14 in town cores; 10 at the edges and in the country | Zomboid matches real towns; 42 m suits open ground |
+| D7 | Settlement form | plaza first (01, 13 towns, lc, 12 city/colony); street (13 r11); grid (14); blocks (19 r12) | by kind (L28) | Each source is closest to its own kind |
+| D8 | Station circulation | 33–40% (S1, Empyrion); median 20% (16 r5) | 16 for stations; S1 for asteroid bases, pickets and derelicts | Underrail is the station source |
+| D9 | Loot spread | one deep cache (E9; most 12 types; lc); spread with the best item walled in (19 r26); spread or hoard (12 trade station) | deep by default; spread for markets and trade stations; a walled-in best item is a hidden room | Most sources agree with E9; hidden rooms stay (decisions.md) |
+| D10 | High-tech loot | 2–3 per 100 m² of floor (G11); 0.3–1.7 (12 dark site, mine, outpost, medical, military) | G11 on enclosed floor | G11 counts floor in 1,097 bases; the digest counts whole sites with pads and yards |
+| D11 | Tech and plan | tech changes room sizes (T1, P2); materials only (19 r17) | T1 for sizes; 19 r17 for programme and adjacency | Each holds for what it measured |
+| D12 | Encounters with depth | fewer per m² (16 r16); denser (12 military r18) | level to 40% fewer, tough share doubled (L59) | Keeps E7; Underrail is the only measured source |
+| D13 | Armoury | by the entrance (19 r11); deep in the core (12 prison r10) | by the guard post on the way in, never beside cells | Both keep it from cells; guards and depth protect |
+| D14 | Tower stairs | one corner stair tower (12 skyscraper, one reference); a central stacked core (the others; 02 §1) | central core plus a second stair far off | Real plans; two ways out (L12) |
+| D15 | Settlement density | dense country, all land near a village (13); clusters with wilderness (17 r6) | clusters (17), Kingdom Come's spacing inside them | Dwarf Fortress models whole worlds; Kingdom Come one county |
+| D16 | Doors per area | 1 per 15–25 m² (12 house, 14 r19, 12 utility); 1 per 70 m² (16 r6) | homes 1 per 15–25 m²; stations 1 per 70 m² | Each is its own kind |
+| D17 | Plant and lab rooms | plant 17–27 m² (16 r7), 100 (19 r22); lab 32 m² module (03 §10), 81 (19 r22) | plant room sized by its emitters' keep-out; labs as 32 m² modules joined | Emitter reach sets plant rooms (T7.42); real lab plans |
+
+## 10. Dropped by owner rulings
+
+What a lesson suggests, and the ruling that drops it.
+- **Locked doors** (16: 18% of station doors; one 12 skyscraper reference): dropped. No locks; Lockdown is the one exception; a settlement that won't have you may bar its doors.
+- **Triggered wake-ups, spawns from nowhere and delayed threats** (19 r27–29: ambushes, infestations, orbital drops, 25% of threats held back; 7 Days to Die trigger volumes): dropped. Only real enemies (E8).
+- **Proximity wake, including a 12.9 m sensor** (19 r31, r41): dropped. No motion or proximity sensors.
+- **Written warnings before danger** (19 r31): dropped. No written logs, no dialogue; the place must look dangerous. Signs and labels stay.
+- **A terminal that calls in raiders** (19 r27, r31): dropped as a trigger. The structure's one alarm, its screens and lights going red, is the only alarm.
+- **Ambushes from false walls or closets** (12 several types): dropped. False walls hide caches (2.8).
+- **Plant rooms off the arrival hall** (16 r9): dropped. Emitters stay out of foot traffic (T7.42).
+- **Fuel tanks that blow on damage** (19 r27–28; r31 would keep them): dropped. Not an owner-asked feature.
+- **A doorless sealed hall** (19 r36): given an ordinary door. Doors open by hand; hidden rooms stay.
+- **Stairs and ladders in squat-lander places** (any lesson): replaced by ramps, single levels and lifts.
+- **Skyscraper cities on high-gravity worlds** (12 skyscraper, lc city_tower): not rolled there.
+- **Size and door caps on barns, pens and stables** (12 farm, 13): none. People caps never apply to animals.
+- **Fixed layouts and copied plans** (any lesson): dropped. Nothing bespoke; layouts guide room recipes only.
+- **Kinds, fittings and systems a lesson names that the owner hasn't asked for**: not added. Only owner-asked features.
+- **Free-hanging floor fragments and props** (12 ruin, spiral of fragments): kept only where each rests on a support. Nothing floats, nothing passes through shapes, no z-fighting.
+- **Warnings of weather or hits** (any lesson): none. Weather is never telegraphed.
+
+## 11. For the owner
+
+True conflicts of intent, which only the owner can settle. Planning's pick holds until the owner answers.
+1. Tall towers: should the main stair break every 3 to 5 floors, so the climb crosses each floor (12 skyscraper r9), or run unbroken top to bottom as in real towers (02 §1), with only ruin damage cutting it? Planning's pick: unbroken.
+2. Summit caches: may a few ruins put their best cache where only building or a jump reaches it (12 ruin), or must every cache be reached on foot (L19)? Planning's pick: on foot.
+
+**Sources (all read-only, nothing copied):** 7 Days to Die `Data/Prefabs/POIs/*.xml`, `*.tts`, `*.blocks.nim`, `Data/Prefabs/RWGTiles/*.xml`, `Data/Config/rwgmixer.xml`, `Data/Config/biomes.xml`, `Data/Worlds/*/prefabs.xml`, `map_info.xml`, `biomes.png`. Empyrion `Content/Prefabs/*.epb`, `Content/Configuration/BlocksConfig.ecf`, `Content/Playfields/*/playfield_static.yaml`, `space_dynamic.yaml`, and the `+ExamplePlanet` and `+ExampleSpace` templates. The readers and scripts behind these figures live in the floor-plan reference folder (`docs/floorplan-refs/tools-09`, outside git) and a scratch folder. Sections 8 to 11 cite our own lessons files in the floor-plan reference folder (01 to 19, `cdda-poi/README.md`), `research/cdda-mapgen.md`, lessons-check.md and decisions.md; the sources behind each lessons file are listed in that file.
