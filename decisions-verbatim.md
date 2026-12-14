@@ -427,3 +427,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On T1.13 (14 Dec, in the Director's session): "Perhaps 1.13 can be left till later, after POI reworks that apply correct POI's to world types and layers?"
 - On signs (14 Dec): "It's vital that signs are placed correctly"
 - On signs (14 Dec): "So have the agent identify ideal places for signs"
+- On signs (14 Dec): "Any new symbols and signs go in our existing catalog"
