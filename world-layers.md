@@ -193,11 +193,11 @@ land sinkhole_country | name sinkhole country
 land terraces | name hillsides carved into terraces and canals | was 39
 ```
 
-**Modifiers.** The owner's day length, seasons and terraforming variables live here, and so do seven old world types, because each is true of many bodies rather than being a body of its own. Up to two. Gravity, spin and rings really come from the system generator (superseded for gravity: it comes from size alone, owner, 22 Nov, DESIGN section 8, so `low_gravity` and `high_gravity` below should not roll); here they roll after the profile, because the terraforming values need a people to have done it.
+**Modifiers.** The owner's day length, seasons and terraforming variables live here, and so do seven old world types, because each is true of many bodies rather than being a body of its own. Up to two. Gravity, spin and rings really come from the system generator (superseded for gravity: it comes from size alone, owner, 22 Nov, DESIGN section 8, so `low_gravity` and `high_gravity` below should not roll: they are given by size, low at 8 km and high at 32 and 64 km). Gravity sets how tall a coreless building stands (owner, 14 Dec): no skyscraper cities on high-gravity worlds, which build in any combination of forms that suit the gravity; taller than 30 storeys allowed on light worlds; core-built places and megastructures exempt. See section 11, 9 to 11, and decisions.md; here they roll after the profile, because the terraforming values need a people to have done it.
 
 ```layers
 mod low_gravity | name low gravity | was 23 | weight 3
-mod high_gravity | name high gravity, squat and heavy | was 27 | weight 3
+mod high_gravity | name high gravity | was 27 | weight 3
 mod tidally_locked | name one face to the sun, life in the twilight ring | was 29 | weight 2 | req type!=arc,rogue | later like:sky.stuck_sun*30
 mod ringed | name rings overhead | was 30 | weight 2 | req type!=arc | later like:sky.ring_arc*30
 mod giant_moon | name a moon of a giant | was 31 | weight 3 | req type!=arc,rogue | like hazard.radiation*3 | later like:sky.giant_overhead*30
@@ -1855,3 +1855,6 @@ Decided. These stand.
 6. ~~Husks need mid or high tech.~~ Dropped (owner, 26 Nov): that rule was about the old nanite Husks; the worm-parasite Husks can reach any world.
 7. The 112-row occupancy table is a record, not data: mixes come from adding layers.
 8. The Husks are the threat, and the names move with them (8 November). `bloom` now means the Hollow: fungal growth, and Hollow worlds, which remain as before, overrun by the growth, but rare (`flora.hollow_overrun` sets `hollow=world`, behind the soft `hollow` rule). What was `hollow` or `HOL`, "something wrong here", is the Husks' warping: the tag `warped` and the occupant `WRP` (the code `HOL` still reads as it). Value ids moved with them: `fall.hollow_front`, `feature.hollow_basin`, `feature.hollow_patch`, `presence.hollow_shore`, `orbit hollow`. Theme ids (`eye_bloom`, `hollow_orchards`) and POI family ids stay as they were.
+9. High-gravity worlds (32 km and up) have no cities as we know them, with skyscrapers; their cities take any combination of forms that suit the gravity, never one fixed style (owner, 14 Dec).
+10. Places built from core structures, which have their own gravity, and megastructures, core or not, are exempt from the gravity height cap (owner, 14 Dec: "Exempt").
+11. On light worlds (0.2 g), coreless buildings may stand taller than the 1 g maximum of 30 storeys (owner, 14 Dec: "Yes, taller").

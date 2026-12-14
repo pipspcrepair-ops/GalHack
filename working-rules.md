@@ -4,6 +4,8 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 
 ## Asking the owner
 
+- **Run docfind before any claim about the docs** (owner, 14 Dec: "If it's so fucking difficult for you to keep track of things, then MAKE a fucking mechanism to assist you"). `python tools/docfind.py <words>` lists every doc section and owner ruling on a topic; a hook runs it on every owner message in GalHack sessions. Nothing is called "not documented", "new" or "missing" until docfind and the sections it names have been read. `docs-map.md` lists every doc's headings; rerun `python tools/docfind.py --map` after restructuring a doc.
+
 - **Read decisions first**: before briefing, calling something new, or asking, search all of the docs for the topic and quote what is settled. Owner: "We talk about these things extensibly and THEN YOU FUCKING FORGET" (7 Nov 2026), repeated 15 Nov.
 - **Check answers before asking**: a finding becomes a question only after a search of the docs and the saved owner answers shows no answer. Owner: "These have been particularly bad questions as these have already been answered" (4 Dec 2026). Apply the old answer and say it was settled.
 - **Record answers the same day**: an answer given in chat goes into the docs that day (4 Dec 2026).
