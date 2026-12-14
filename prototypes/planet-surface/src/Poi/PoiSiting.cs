@@ -393,12 +393,13 @@ public static partial class PoiSiting
         PlanetSpec spec = map.Spec;
         // The whole planet as the planner sees it.
         int cellsX = Math.Max(8, (int)(map.WidthMeters / WorldCell)), cellsZ = Math.Max(4, (int)(map.HeightMeters / WorldCell));
-        PlanetMap pmap = BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, Hash.Of(spec.Seed, 0x504F49));
+        PlanetMap pmap = build.Times.Time("places: placement map", () => BuildPlacementMap(map, 0, 0, cellsX, cellsZ, WorldCell, Hash.Of(spec.Seed, 0x504F49)));
         // Every world is laid out by the plan of its own roll, lived on or not.
         RegionPlan plan = null;
         var planClock = System.Diagnostics.Stopwatch.StartNew();
         if (roll != null) plan = RegionPlan.Make(lib, new PlanetLand(map, bare, pmap), roll, profile, Hash.Of(spec.Seed, 0x4E41), (landing.X, landing.Y));
         LastPlanMs = planClock.Elapsed.TotalMilliseconds;
+        build.Times.Add("places: plan", LastPlanMs);
         LastSetDownMs = 0;
         var sites = new List<PoiSite>();
         // The places its set wants (a start's, a test's), each by its family's own rule, before the plan's: the roll and plan drew
@@ -408,7 +409,8 @@ public static partial class PoiSiting
         void Want(int n)
         {
             build.Phase = $"places: siting {set.Places[n].Family}";
-            List<PoiSite> made = SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out string why) ?? throw new PlaceWantUnmet(spec, set.Places[n], why);
+            string why = null;
+            List<PoiSite> made = build.Times.Time($"places: siting {set.Places[n].Family}", () => SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out why)) ?? throw new PlaceWantUnmet(spec, set.Places[n], why);
             foreach (PoiSite s in made) s.Want = set.Places[n];
             sites.AddRange(made);
             build.Phase = "places";
@@ -421,6 +423,10 @@ public static partial class PoiSiting
             var setDown = System.Diagnostics.Stopwatch.StartNew();
             SetDown(lib, plan, roll, map, bare, landing, profile, sites);
             LastSetDownMs = setDown.Elapsed.TotalMilliseconds;
+            build.Times.Add("places: layouts", LastLayoutMs);
+            build.Times.Add("places: seats typed", LastSeatTypedMs);
+            build.Times.Add("places: seats whole", LastSeatMs - LastSeatTypedMs);
+            build.Times.Add("places: set down rest", LastSetDownMs - LastLayoutMs - LastSeatMs);
         }
         for (int n = 0; n < set.Places.Length; n++)
             if (Buried(set.Places[n])) Want(n);

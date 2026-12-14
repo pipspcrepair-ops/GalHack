@@ -245,9 +245,12 @@ public sealed class InfraNetwork
 
     // ---- planning ---------------------------------------------------------------------------
 
-    public static InfraNetwork Plan(WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed)
+    public static InfraNetwork Plan(WorldMap map, PlanetTerrainSource bare, IReadOnlyList<PoiSite> pois, WorldProfile profile, ulong seed, BuildTimes times = null)
     {
         var watch = Stopwatch.StartNew();
+        times ??= new BuildTimes();
+        double lapped = 0;
+        void Lap(string part) { double t = watch.Elapsed.TotalMilliseconds; times.Add($"infrastructure: roads {part}", t - lapped); lapped = t; }
         var net = new InfraNetwork { Profile = profile, _w = map.WidthMeters, _h = map.HeightMeters, _seed = seed };
         if (profile == null || !profile.Inhabited)
         {
@@ -257,6 +260,7 @@ public sealed class InfraNetwork
         net.Places.AddRange(pois.Where(Served));
         net.RegionPlan = pois.FirstOrDefault(p => p.Plan != null)?.Plan;
         var router = new Router(map, bare, pois);
+        Lap("router");
         var rng = new Rng(Hash.Of(seed, 0x1AF7AUL));
         net._router = router;
         net._rng = rng;
@@ -308,6 +312,7 @@ public sealed class InfraNetwork
             foreach (PoiSite hub in places.Where(p => p.Planned != null).ToList())
                 if (net.RegionPlan.GridOf(hub.Planned) is { } size)
                     net.TownGrid(router, hub, size);
+        Lap("town grids");
         // On a planned world only the spine goes place to place; everything else comes off what's laid (below).
         var branches = new List<(int A, int B, double D, RouteKind Kind)>();
         foreach (var l in all)
@@ -324,8 +329,11 @@ public sealed class InfraNetwork
                 else net.Unrouted++;
             }
         }
+        Lap("links");
         if (net.RegionPlan != null) net.Branches(router, branches, rng);
+        Lap("branches");
         net.JoinNeighbours(router, rng);
+        Lap("neighbours");
         foreach (PoiSite p in places)
             if (!net.Routes.Any(r => r.From == p || r.To == p)) net.Isolated.Add(p);
 
@@ -336,6 +344,7 @@ public sealed class InfraNetwork
             foreach (PlannedLink l in net.RegionPlan.Links.Where(l => l.Kind == "rail"))
                 if (net.RegionPlan.Places[l.A].Seated is PoiSite sa && net.RegionPlan.Places[l.B].Seated is PoiSite sb && net.LinkRail(router, sa, sb, rng))
                     net.PlannedRoutes.Add((sa, sb, l.Why));
+            Lap("rail");
             net.PlanMs = watch.Elapsed.TotalMilliseconds;
             return net;
         }

@@ -130,7 +130,7 @@ public partial class Game
 
     /// <summary>The longest the loading screen holds the world for what is drawn round the start, seconds (the world doesn't tick meanwhile).</summary>
     const double MostWait = 30;
-    System.Diagnostics.Stopwatch _waiting;
+    System.Diagnostics.Stopwatch _streaming, _waiting;
 
     /// <summary>Tests: how long the loading screen held the world, once its solids were in, for the places, the roads' tiles and orbit, seconds.</summary>
     public double WaitedPlaces, WaitedInfra, WaitedOrbit;
@@ -146,7 +146,9 @@ public partial class Game
     /// </summary>
     void Waking()
     {
+        _streaming ??= System.Diagnostics.Stopwatch.StartNew();
         if (Local == null || !Zone.Streamer.ReadyAround(Local.Body.WorldFeet, 1, needCollision: true) || Zone.Streamer.Arrivals.Pending > 0) return;
+        if (_waiting == null) Zone.Planet.Context.Times.Add("waking: the solids round the start", _streaming.Elapsed.TotalMilliseconds);
         _waiting ??= System.Diagnostics.Stopwatch.StartNew();
         Zone.Infra.Hurry = !WorldStanding;
         bool orbit = Spaceflight.LoadOrbit();
@@ -158,6 +160,7 @@ public partial class Game
         Holding = waiting;
         if (waiting) return;
         Zone.Infra.Hurry = false;
+        Zone.Planet.Context.Times.Add("waking: what is drawn round the start", _waiting.Elapsed.TotalMilliseconds);
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
         Zone.Planet.Context.Load.End();   // the rest of the places are built from here on, nearest first (PoiBuilds)
         Phase = Phase.Playing;

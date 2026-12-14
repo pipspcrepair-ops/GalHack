@@ -52,8 +52,8 @@ public static partial class PoiSiting
     /// <summary>The last world's planned places that never stood: no layout (skipped with a warning), or no ground found to seat them (tests read it).</summary>
     public static int LastSkipped, LastUnseated, LastPlanned;
 
-    /// <summary>The last world's place timings, ms: its region plan, setting it down, and the seating part of that (tests print them).</summary>
-    public static double LastPlanMs, LastSetDownMs, LastSeatMs;
+    /// <summary>The last world's place timings, ms: its region plan, setting it down, the seating part of that, and the typed places' part of the seating (tests print them).</summary>
+    public static double LastPlanMs, LastSetDownMs, LastSeatMs, LastSeatTypedMs;
 
     static Dir Toward(double dx, double dz) => Math.Abs(dx) >= Math.Abs(dz) ? (dx > 0 ? Dir.East : Dir.West) : (dz > 0 ? Dir.South : Dir.North);
 
@@ -125,6 +125,7 @@ public static partial class PoiSiting
         LastSkipped = made.Where((m, i) => m == null && jobs[i].Family.Types.Count == 0).Count();
         LastUnseated = 0;
         var seatClock = System.Diagnostics.Stopwatch.StartNew();
+        LastSeatTypedMs = 0;
         int mark = sites.Count, stood = 0, broke = 0;
         for (int i = 0; i < jobs.Count; i++)
         {
@@ -133,7 +134,9 @@ public static partial class PoiSiting
             double x = Mathx.WrapX(j.Place.X, map.WidthMeters), z = Mathx.Wrap(j.Place.Z, map.HeightMeters);
             if (j.Family.Types.Count > 0)
             {
+                long typedFrom = System.Diagnostics.Stopwatch.GetTimestamp();
                 TypedPlace typed = SeatTypeNear(lib, j.Family, j.Variant, j.State, j.Spawn, profile, bare, map, x, z, landing, sites);
+                LastSeatTypedMs += System.Diagnostics.Stopwatch.GetElapsedTime(typedFrom).TotalMilliseconds;
                 if (typed == null) { LastUnseated++; continue; }
                 foreach (PoiSite part in typed.Parts) { part.Planned = j.Place; part.Plan = plan; sites.Add(part); }
                 typed.Anchor.Primary = j.Place.Primary;

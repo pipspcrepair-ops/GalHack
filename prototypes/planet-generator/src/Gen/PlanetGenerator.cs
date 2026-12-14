@@ -20,9 +20,13 @@ public static class PlanetGenerator
     /// <summary>The lowest ground of a world with no air, m: nothing dips under the waterline, so no pool can fill.</summary>
     public const float BareFloor = 5f;
 
-    public static WorldMap Generate(PlanetSpec spec, float cellSize = DefaultCellSize)
+    /// <param name="times">its build's times, which the map's parts are added to ("terrain: ..."); none given: not kept</param>
+    public static WorldMap Generate(PlanetSpec spec, float cellSize = DefaultCellSize, BuildTimes times = null)
     {
+        times ??= new BuildTimes();
         var watch = Stopwatch.StartNew();
+        double lap = 0;
+        void Lap(string part) { double t = watch.Elapsed.TotalMilliseconds; times.Add($"terrain: {part}", t - lap); lap = t; }
         ArchetypeDef def = Archetypes.For(spec);
         var model = new TerrainModel(spec, def);
         var map = new WorldMap(spec, def, model, cellSize);
@@ -39,6 +43,7 @@ public static class PlanetGenerator
                 raw[k] = model.Raw(map.CellX(i), y, cellSize, out map.Special[k]);
             }
         });
+        Lap("raw");
 
         // Sea level: the quantile that leaves its record's share of the planet above water. A world with no liquid (no air:
         // no seas, lakes or rivers; its ice stays as ore) is all land. Everything here works round its own waterline, 0;
@@ -64,6 +69,7 @@ public static class PlanetGenerator
         }
         float lost = sampled > 0 ? (wasLand - isLand) / (float)sampled : 0f;
         if (!bare && Math.Abs(lost) > 0.002f) model.SeaOffset = Quantile(sorted, 1f - Math.Clamp(map.LandTarget + lost, 0.02f, 0.98f));
+        Lap("sea level");
 
         // Landform by landform, the final height; and what each cell's landform means for its
         // rivers (plains and wetlands gather many, deserts few), its rain and how dry its air is.
@@ -85,10 +91,14 @@ public static class PlanetGenerator
                 else rain[k] = bare ? 0f : model.Rain(x, y) * def.Rain * wet;
             }
         });
+        Lap("landforms");
 
         Hydrology.Run(map, rain, riverArea);
+        Lap("hydrology");
         Climate.Run(map, dry);
+        Lap("climate");
         BiomeRules.Run(map);
+        Lap("biomes");
 
         // Its heights in the world's frame: its waterline at its record's sea level (the sampler stands its fine ground there too).
         float level = spec.Sea.Level;
@@ -101,6 +111,7 @@ public static class PlanetGenerator
         }
         map.LandFraction = land / (float)n;
         map.Deposits = new DepositField(map);
+        Lap("deposits");
         map.GenerationMs = watch.Elapsed.TotalMilliseconds;
         return map;
     }

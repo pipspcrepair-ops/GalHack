@@ -312,6 +312,7 @@ public partial class Game : Node3D
         GD.Print($"start: star {Place.Star} (a {Place.System.Kind}, depth {Place.Galaxy.DepthOf(Place.Star):F2}), {Place.Body.Spec}, found in {_findingFor.Elapsed.TotalMilliseconds:F0} ms on a worker");
         Wildlife.Weapons.GameDraws = _ => true; // people hold the player's own weapon models (Slice.Arms), not the body's
         Zone = new SurfaceZone { Name = "Surface", Settings = Settings, Game = this, Spec = Place.Body.Spec, Context = Place.Context(World.Force), SetDown = SetDownBunker };
+        Zone.Context.Times.Add("start: its search", _findingFor.Elapsed.TotalMilliseconds);
         Worlds.AddStart(Zone);
         StartTimeOfDay = Zone.Data.Rules.Planet.StartTimeOfDay;
         Draw(Zone);
