@@ -146,15 +146,15 @@ public partial class LoopTest : FocusScene
 
     // ==== A core ==================================================================================
 
-    static readonly (string block, int n)[] BaseBlocks =
-    {
-        // Two containers: one T1 holds 1000 SU, and the ore stored for the vessel's parts can fill it,
-        // leaving the constructor no room for what it makes.
-        ("container", 2), ("generator", 1), ("smallfab", 1), ("steel", 2),
-    };
+    /// <summary>The base's blocks, as items: two containers (one T1 holds 1000 SU, and the ore stored for the vessel's parts can fill it, leaving the constructor no room for what it makes).</summary>
+    static (string block, int n)[] BaseBlocks => Items(new[] { ("container", 2), ("generator", 1), ("smallfab", 1), ("steel", 2) });
 
-    static readonly (string block, int n)[] VesselBlocks =
-        Playthrough.VesselLayout.GroupBy(b => b.block).Select(g => (g.Key, g.Count())).ToArray();
+    /// <summary>The vessel's blocks (<see cref="Playthrough.VesselLayout"/>), as items.</summary>
+    static (string block, int n)[] VesselBlocks => Items(Playthrough.VesselLayout.Select(b => (b.block, 1)));
+
+    /// <summary>Blocks as the items they take: a family's block its units of the family's item, one a cell (<see cref="BuildingBridge.BillOf"/>).</summary>
+    static (string block, int n)[] Items(IEnumerable<(string block, int n)> blocks) =>
+        blocks.GroupBy(b => b.block).Select(g => (g.Key, g.Sum(b => b.n) * GameData.Shared.Catalogue.Type(g.Key).Units)).ToArray();
 
     /// <summary>The toolbar slots the vessel's blocks go on.</summary>
     static readonly Dictionary<string, int> Slots = new()
