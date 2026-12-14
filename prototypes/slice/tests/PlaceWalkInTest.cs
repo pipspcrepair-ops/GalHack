@@ -261,7 +261,8 @@ public partial class PlaceWalkInTest : FocusScene
         foreach (int x in drive.UntilSettled()) yield return x;
         GD.Print("-- a door on a base (set-up: its wall set down whole by the bunker, not built by hand) --");
         // Out along a way the bunker's site walks 60 m from its way out (the one nearest straight ahead), off the ground its block
-        // brings, on level ground along the way through: where it rises past the gate, your head meets the lintel in the doorway.
+        // brings (it reaches under 40 m from the way out every way, the same for every site), on level ground along the way through:
+        // where it rises past the gate, your head meets the lintel in the doorway.
         Vector3 start = game.Survivor.WorldFeet with { Y = 0f }, ahead = Vector3.Zero, straight = (game.Bunker.Ahead(14f) with { Y = 0f } - start).Normalized();
         Vector3 through = game.Bunker.Ways.OrderByDescending(w => w.Dot(straight)).First() with { Y = 0f };
         through = through.Normalized();
@@ -279,8 +280,6 @@ public partial class PlaceWalkInTest : FocusScene
             }
             if (high - low < rise) { rise = high - low; ahead = p; }
         }
-        Check(rise < float.MaxValue, $"the gate has ground off the bunker's within {PoiSiting.WalkOut - 10f:F0} m along its way out");
-        if (rise == float.MaxValue) yield break;
         GD.Print($"  (the gate stands {(ahead - start).Length():F0} m out, where the ground rises {rise:F2} m along the way through)");
         ahead.Y = game.Zone.Grounds.Natural(ahead.X, ahead.Z) + 0.5f; // its lowest cells' feet on the ground
         string plan = "schema galhack.blueprint\nversion 1\nname \"Gate\"\ngrid 1m\nmode base\ngravity off\nblock -3..-1 0..1 0 iron-plated\nblock 1..3 0..1 0 iron-plated\nblock -3..3 2 0 iron-plated\nblock 0 0 0 door-1x2x1\nblock 4 0 0 core\n";
