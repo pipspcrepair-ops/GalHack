@@ -45,8 +45,8 @@ def draw(stem):
     for g in d["regions"]:
         zone = g["kind"] == "Zone"
         c = {"Zone": "#ffffff", "Town": "#c0392b", "Hamlet": "#e67e22", "Port": "#8e44ad", "Industry": "#2c3e50", "Farmland": "#27ae60"}.get(g["kind"], "#999")
-        ax.add_patch(plt.Circle((g["x"] / 1000, g["z"] / 1000), g["r"] / 1000, fill=zone, fc=(1, 1, 1, 0.12) if zone else None, ls="-" if zone else "--",
-                                lw=1.6 if zone else 0.6, ec=c, alpha=0.9 if zone else 0.6))
+        ax.add_patch(plt.Circle((g["x"] / 1000, g["z"] / 1000), g["r"] / 1000, fill=zone, fc=(1, 1, 1, 0.15), ls="-" if zone else "--",
+                                lw=1.6 if zone else 0.6, ec=(*matplotlib.colors.to_rgb(c), 0.9 if zone else 0.6)))
     for rt in d["routes"]:
         xs, zs = np.array(rt["x"]) / 1000, np.array(rt["z"]) / 1000
         cut = np.where((np.abs(np.diff(xs)) > W / 2) | (np.abs(np.diff(zs)) > H / 2))[0] + 1

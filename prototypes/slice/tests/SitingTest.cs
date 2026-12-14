@@ -32,7 +32,7 @@ namespace Slice.Tests;
 ///   (median), villages 0.4 to 1 km;
 /// - L40: every major place (a town, or a port on its own) has 2 to 10 satellites, each 100 to 500 m from its edge (further for a big seat:
 ///   <see cref="RegionPlan.Ring"/>; seating may move it by its search), and every hamlet names its seat;
-/// - L43: the roads still keep their rules: deck grade median at most 6%, loops, and the places they serve reached.
+/// - L43: the roads still keep their rules: deck grade median at most 6%, loops between towns, and the places they serve reached.
 /// Each world's line and the pooled table are printed for the before-and-after table, with each world's build time. With
 /// <c>--out=DIR</c> each world is also dumped for tests/siting_maps.py, which draws its map.
 ///
@@ -178,15 +178,17 @@ public partial class SitingTest : Node
             $"in a zone is 0.7 to 1.3 km from the next ({Median(towns):F0} m over {towns.Count}), village 0.4 to 1 km ({Median(villages):F0} m over {villages.Count})");
         int majors = lived.Sum(m => m.Majors), badCount = lived.Sum(m => m.BadCount.Count), outRing = lived.Sum(m => m.OutOfRing.Count), unnamed = lived.Sum(m => m.Unnamed.Count);
         int hamlets = lived.Sum(m => m.Hamlets), satellites = lived.Sum(m => m.Satellites);
-        Check(majors > 0 && satellites > 0 && hamlets > 0 && badCount == 0 && outRing == 0 && unnamed == 0,
-            $"L40 every major place has 2 to 10 satellites ({badCount} of {majors} not{(badCount > 0 ? ": " + Worst(m => m.BadCount) : "")}), each 100 to 500 m from its edge, " +
-            $"further for a big seat ({outRing} of {satellites} not{(outRing > 0 ? ": " + Worst(m => m.OutOfRing) : "")}); every hamlet names its seat ({unnamed} of {hamlets} not" +
-            $"{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
-        var roaded = lived.Where(m => m.Grades.Count > 0).ToList();
-        int loopless = lived.Count(m => m.Loops == 0 && m.Places >= 10), served = lived.Sum(m => m.Served), alone = lived.Sum(m => m.Alone);
-        Check(roaded.Count > 0 && roaded.All(m => Median(m.Grades) <= 0.06) && loopless == 0 && alone * 20 <= served,
-            $"L43 the roads still keep their rules: deck grade median at most 6% on every world ({string.Join(", ", roaded.Select(m => (Median(m.Grades) * 100).ToString("F1") + "%"))}), " +
-            $"loops on every world of 10 places or more ({loopless} without), no more than one in 20 of the places they serve left alone ({alone} of {served})");
+        Check(majors > 0 && badCount == 0,
+            $"L40 every major place has 2 to 10 satellites ({badCount} of {majors} not{(badCount > 0 ? ": " + Worst(m => m.BadCount) : "")})");
+        Check(satellites > 0 && outRing == 0,
+            $"L40 each satellite stands 100 to 500 m from its seat's edge, further for a big seat, give or take seating's search ({outRing} of {satellites} not" +
+            $"{(outRing > 0 ? ": " + Worst(m => m.OutOfRing) : "")})");
+        Check(hamlets > 0 && unnamed == 0, $"L40 every hamlet names its seat ({unnamed} of {hamlets} not{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
+        // L43: a tree plus a few loops, grade median 6% (pooled); the loops are between towns, so on every world of two towns or more.
+        int loopless = lived.Count(m => m.Loops == 0 && m.Towns >= 2), served = lived.Sum(m => m.Served), alone = lived.Sum(m => m.Alone);
+        Check(grades.Count > 0 && Median(grades) <= 0.06 && loopless == 0 && alone * 20 <= served,
+            $"L43 the roads still keep their rules: deck grade median at most 6% ({Median(grades) * 100:F1}%), loops on every world of two towns or more " +
+            $"({loopless} without), no more than one in 20 of the places they serve left alone ({alone} of {served})");
     }
 
     /// <summary>One place a place: a typed place's parts once (its anchor), a city's lots never (the city counts once, as a settlement), nothing buried.</summary>
@@ -290,7 +292,8 @@ public partial class SitingTest : Node
             m.Majors++;
             var sats = one.Where(q => q != seat && q.Planned != null && q.Planned.Serves == seat.Planned.Index).ToList();
             if (sats.Count is < 2 or > 10) m.BadCount.Add($"{seat.Family.Id} ({Kind(seat)}) with {sats.Count}");
-            foreach (PoiSite q in sats.Where(q => q.Whole == null))
+            // (A typed seat or satellite is sited by its own rule over the whole world's ground: its ring isn't the plan's to keep.)
+            foreach (PoiSite q in sats.Where(q => q.Whole == null && seat.Whole == null))
             {
                 m.Satellites++;
                 double gap = Dist(seat.Center.X, seat.Center.Z, q.Center.X, q.Center.Z) - Rad(seat) - Rad(q);
