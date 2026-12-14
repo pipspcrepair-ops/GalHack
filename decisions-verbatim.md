@@ -435,3 +435,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On where places stand (14 Dec): "Are our POI locations sensical? You said it is, but from what I seen they're not clustered in a realistic way"; "Have an agent look at how we place POI's now, and consider real life maps and locations."; "And yes, do what you suggested too"
 - On wind and plants (14 Dec): "On another note, we need to add wind sway to vegetation. We have wind calculated by vegetation doesn't take advantage of it"
 - On siting (14 Dec), asking when the fix is addressed; offered pulling it forward right after T2.13: "Agreed"
+- On seating (14 Dec, relayed by the procgen designer): "Alright, we're spending a lot of time on this. At some point we'll have to say 'good enough' and move on"
