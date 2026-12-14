@@ -408,4 +408,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On robe and coat seating (14 Dec): "The problem with robes and coat is that the are one long single shape, rather than several shapes that can bend"
 - On T1.13's worst build, a 64x32 km glacier with a 455-lot city (14 Dec, in the Director's session): "Well, consider a high grav world WOULDN'T have cities with sky scrapers" / "it might have mega structures and massive ships that crashed on it, but not tradition cities"
 - On the summary "those worlds never roll a city" (14 Dec, in the Director's session): "I said it wouldn't have cities like we know it, wither skyscrapers"
+- Asked what a high-gravity city is instead (14 Dec, in the Director's session): "Literally any combination, why would you suggest limiting ourselves. As I've mention before POI's built from core structures that have their own gravity are exempt"
 - On the segmented robe shots (14 Dec, in the designer's session): "Ship, fix robe next"
