@@ -101,6 +101,10 @@ if ($LASTEXITCODE) { Stop-Gate "the test bar refuses the branch's test diff (a r
 Say "PASS  test bar"
 & (Join-Path $PSScriptRoot "start-identity.ps1") *>&1 | ForEach-Object { Say "$_" }
 if ($LASTEXITCODE) { Stop-Gate "code outside the tests asks whether a world or system is the start (F66: tools\start-identity.ps1 -List shows every read)" }
+$layers = Join-Path $root "prototypes\poi-generator\tools\layers_from_doc.py"
+& python $layers --check *>&1 | ForEach-Object { Say "$_" }
+if ($LASTEXITCODE) { Stop-Gate "data\world-layers.txt isn't the docs branch's world-layers.md (T2.13b: regenerate it with python prototypes\poi-generator\tools\layers_from_doc.py)" }
+Say "PASS  world layers rebuilt from the doc"
 Step "scan"
 
 # ---- 2. rebuild every project --------------------------------------------------------------------------------------------
