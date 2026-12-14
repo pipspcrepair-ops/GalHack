@@ -432,3 +432,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On air wording (14 Dec, in the Director's session): "we should be careful with the word oxygen in terms of breathable area." "since air is a mix of chemicals, not just oxygen"; asked gas mix or wording: "Wording only"
 - On air wording, following up (14 Dec, in the Director's session): "Yeah, there's not reason to have complex chemistry, but I take umbrage with the use of the word oxygen in this context"
 - On seated tails, refining "Side, then lap, else refuse" (14 Dec, in the designer's session, after a bench tail stuck out past the end arm): "Behind first if open"
+- On where places stand (14 Dec): "Are our POI locations sensical? You said it is, but from what I seen they're not clustered in a realistic way"; "Have an agent look at how we place POI's now, and consider real life maps and locations."; "And yes, do what you suggested too"
