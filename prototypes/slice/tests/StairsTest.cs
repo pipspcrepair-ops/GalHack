@@ -151,6 +151,8 @@ public partial class StairsTest : Node
         var (foot, head, steps) = Flight(hull, lowest);
         Int3 lo = Int3.Min(foot, head) - new Int3(3, 2, 3), hi = Int3.Max(foot, head) + new Int3(3, 3, 3);
         var cut = new Structure(cat) { Name = "Flight" };
+        // The hull's paints, slot for slot: its blocks' paint slots read the same in the cut.
+        for (int i = 1; i < hull.Palette.Count; i++) cut.Palette.Intern(hull.Palette[(ushort)i], hull.Palette.NameOf((ushort)i));
         foreach (var (p, blk) in hull.Blocks())
             if (p.X >= lo.X && p.Y >= lo.Y && p.Z >= lo.Z && p.X <= hi.X && p.Y <= hi.Y && p.Z <= hi.Z && cat.Types[blk.Type].IsArmor) cut.Set(p, blk);
         // Beside the bunker's way out (the ground round it is built), a metre over the highest ground under it.
