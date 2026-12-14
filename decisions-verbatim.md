@@ -441,3 +441,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (14 Dec): "park sewer"
 - On shots of today's precursor vault (14 Dec): "precursor vaults will need a rework along with the other poi's"
 - On NPCs and hostiles in places (14 Dec): "Another thing we've neglected is the placement of npc's and hostiles in POI's and dungeons"; then "Yes, start the placement audit. I feel places like major faction structures where ships come and go would have it's own set of NPCs roles vs a survivor settlement"
+- (14 Dec): "one thing that's lacking is cyberpunk and cyborks"; offered a study of cyberpunk places and cyborg peoples: "Yes, start it"
