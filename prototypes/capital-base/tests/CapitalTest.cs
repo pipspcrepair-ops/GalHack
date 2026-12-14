@@ -370,9 +370,9 @@ public partial class CapitalTest : Node
             cleared += cut;
         }
         placed += pylon;
-        // A container on the roof: more storage, built onto a base.
-        SInt3 roof = new[] { new SInt3(3, 4, -3), new SInt3(-3, 4, -3), new SInt3(3, 4, -4) }[n - 1];
-        var (containerError, _) = _w.PlaceBlock(b, roof, Building.Make(s, Type("container-t1")));
+        // A container hung under the roof: more storage, built onto a base, wherever it goes whole.
+        Block container = Building.Make(s, Type("container-t1"));
+        var (containerError, _) = _w.PlaceBlock(b, UnderRoof(s, container), container);
         if (containerError == PlaceError.None) placed++;
         yield return 0;
         Check(placed == pylon + 1 && pylon >= 3 && cleared > 0,
@@ -384,13 +384,31 @@ public partial class CapitalTest : Node
                 $"survival pays: {pylon} polymer and {4 * pylon} iron plates for {pylon} iron-plated blocks ({plates} → {_w.Inventory["iron-plate"]} plates)");
             BlockType combat = Type("combat-plated");
             int count = s.Count;
-            var (refusedError, _) = _w.PlaceBlock(b, new SInt3(-3, 4, -4), Building.Make(s, combat));
+            Block plated = Building.Make(s, combat);
+            var (refusedError, _) = _w.PlaceBlock(b, UnderRoof(s, plated), plated);
             Check(refusedError == PlaceError.NotEnoughMaterials && s.Count == count, "survival refuses a block the player can't pay for (no combat plates), changing nothing");
             _w.Inventory.Creative = true;
         }
         else Check(_w.Inventory["polymer"] == polymer && _w.Inventory["iron-plate"] == plates, "creative places for free");
         Check(_w.Ground.History.Last(e => e.Why == Cut.Build).Removed > 0, "the cleared ground is in the terrain log");
         Conserved("built onto");
+    }
+
+    /// <summary>
+    /// The first free cell hung under the hull's top (highest first, bow to stern, starboard to port) where a block goes on whole:
+    /// found on the structure as it stands, so a device's size or an earlier cycle's block never puts it in the way.
+    /// </summary>
+    static SInt3 UnderRoof(Structure s, Block block)
+    {
+        var (lo, hi) = s.Bounds();
+        for (int y = hi.Y; y >= lo.Y; y--)
+            for (int z = lo.Z; z <= hi.Z; z++)
+                for (int x = hi.X; x >= lo.X; x--)
+                {
+                    var c = new SInt3(x, y, z);
+                    if (!s.Has(c) && s.TryGet(c + SInt3.UnitY, out Block over) && s.TypeOf(over).IsArmor && Building.Check(s, c, block) == PlaceError.None) return c;
+                }
+        throw new InvalidOperationException($"no free cell under {s.Name}'s roof takes a {s.TypeOf(block).Id}");
     }
 
     /// <summary>The keel column where the ground under the hull stands highest above the plane of the feet.</summary>
