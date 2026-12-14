@@ -17,8 +17,9 @@ namespace Slice.Tests;
 /// (no glow, no motion), on a light grey floor with a 1 m grid under plain light, the sleeper's body (1.8 m) greyed beside each
 /// row, each piece captioned with its id. Sheets of 1920 by 1080: the device ladders (each kind's tiers from T1 up, a row a style),
 /// the weapons, the shape families, the living set and its joins, and one furnished cabin from outside, roof off, and from inside
-/// at eye height. Saves greyed-*.png and quits, 0 when every sheet saved. Run windowed:
-///   tools\godot-q.ps1 -Console --path prototypes/slice res://tests/GreySheetTest.tscn -After --dir=PATH
+/// at eye height. Saves greyed-*.png and quits, 0 when every sheet saved. Headless (as the gate runs it), it starts itself again in
+/// a window (<see cref="GalHack.Testing.Windowed"/>). Run:
+///   tools\test.ps1 -Project prototypes/slice -Scene res://tests/GreySheetTest.tscn -Extra --dir=PATH
 /// </summary>
 public partial class GreySheetTest : Node
 {
@@ -63,7 +64,13 @@ public partial class GreySheetTest : Node
 
     public override void _Ready()
     {
-        GalHack.Testing.Backstop.Limit(15);
+        if (GalHack.Testing.Windowed.Relaunch(this, 780) is int code)
+        {
+            SetProcess(false); // the windowed run did the work: nothing is left to draw here
+            GetTree().Quit(code);
+            return;
+        }
+        GalHack.Testing.Backstop.Limit(12); // inside the relaunch's 13 minutes, inside the gate's 15
         _dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", ".proof", "grey"));
         foreach (string a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--dir=")) _dir = a[6..];
