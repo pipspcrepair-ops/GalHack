@@ -107,9 +107,9 @@ public sealed class RegionPlan
         return Math.Sqrt(dx * dx + dz * dz);
     }
 
-    /// <summary>The region at a point: the nearest whose reach holds it, or null out in the wilderness.</summary>
+    /// <summary>The part of a settlement zone at a point (a town, its works, its fields...): the nearest whose reach holds it, or null between them.</summary>
     public Region? RegionAt(double x, double z) =>
-        Regions.Where(r => Dist(r.X, r.Z, x, z) <= r.Radius).OrderBy(r => Dist(r.X, r.Z, x, z) / r.Radius).FirstOrDefault();
+        Regions.Where(r => r.Kind != RegionKind.Zone && Dist(r.X, r.Z, x, z) <= r.Radius).OrderBy(r => Dist(r.X, r.Z, x, z) / r.Radius).FirstOrDefault();
 
     /// <summary>How far seating looks round a planned spot for the ground a place's layout fits, m (twice it for a place over 200 m across).</summary>
     public const double Settle = 140;
