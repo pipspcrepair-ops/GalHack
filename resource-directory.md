@@ -86,7 +86,7 @@ words: building, buildings, tower, towers, skyscraper, office, apartment, hotel,
 ### Towns, cities and villages
 words: town, towns, city, cities, village, villages, settlement, settlements, street, streets, lot, lots, district, districts, block, colony
 - rules: poi-kinds-spec.md > 2. The redo of existing kinds, in order; place-patterns.md > 4. Map layout; world-layers.md; decisions.md > High-gravity worlds have no cities as we know them; place-patterns.md > 8.6 Settlement layout; place-patterns.md > 8.7 Siting and spacing on the map; place-patterns.md > 6. Generator checklist; place-patterns.md > 7. The standard a redone place must pass; place-patterns.md > 9. Disagreements side by side; place-patterns.md > 10. Dropped by owner rulings; place-patterns.md > 11. For the owner
-- lessons: floorplan-refs/14-zomboid-lessons.md > Streets and blocks; floorplan-refs/14-zomboid-lessons.md > Lots and setbacks; floorplan-refs/14-zomboid-lessons.md > Building mix and districts; floorplan-refs/13-kcd-lessons.md > Settlement ladder; floorplan-refs/13-kcd-lessons.md > Village plan; floorplan-refs/13-kcd-lessons.md > Land belts round villages and towns; floorplan-refs/13-kcd-lessons.md > Fields, pasture and woods; floorplan-refs/12-layout-digest.md > city / colony (6 Empyrion references); floorplan-refs/04-sealed-ships-eras.md > 7. Medieval village; research/cdda-mapgen.md
+- lessons: floorplan-refs/14-zomboid-lessons.md > Streets and blocks; floorplan-refs/14-zomboid-lessons.md > Lots and setbacks; floorplan-refs/14-zomboid-lessons.md > Building mix and districts; floorplan-refs/13-kcd-lessons.md > Settlement ladder; floorplan-refs/13-kcd-lessons.md > Village plan; floorplan-refs/13-kcd-lessons.md > Land belts round villages and towns; floorplan-refs/13-kcd-lessons.md > Fields, pasture and woods; floorplan-refs/12-layout-digest.md > city / colony (6 Empyrion references); floorplan-refs/04-sealed-ships-eras.md > 7. Medieval village; research/cdda-mapgen.md; floorplan-refs/24-cyberpunk-cyborgs-lessons.md; floorplan-refs/24-cyberpunk-cyborgs-lessons.csv
 - references: reference-photos/places-viewer; reference-photos/places-yard
 
 ### The world map: siting, spacing, roads and territory
@@ -127,7 +127,7 @@ words: device, devices, part, parts, block, blocks, component, components, gener
 ### People, creatures and peoples
 words: people, person, sleeper, sleepers, npc, npcs, creature, creatures, animal, animals, husk, husks, hollow, hollows, alien, aliens, species, faction, factions, culture, pose, poses, body, bodies
 - rules: alien-peoples.md; body-language-and-sound.md; DESIGN.md > 17. NPCs, factions and threats; DESIGN.md > 16. Boarding and core hijacking
-- lessons: research/culture.md; floorplan-refs/20-alien-structures-lessons.md > Builders' bodies and societies; floorplan-refs/23-placement-audit.md; floorplan-refs/23-placement-stats.csv
+- lessons: research/culture.md; floorplan-refs/20-alien-structures-lessons.md > Builders' bodies and societies; floorplan-refs/24-cyberpunk-cyborgs-lessons.md; floorplan-refs/24-cyberpunk-cyborgs-lessons.csv; floorplan-refs/23-placement-audit.md; floorplan-refs/23-placement-stats.csv
 - references: reference-photos/people-poses; mockups (beast-*); G:/GalHack-docs/pose-bench
 
 ### Weapons and combat
