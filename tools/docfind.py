@@ -167,6 +167,7 @@ def prompt_mode():
     print(f"  Full list: python G:/GalHack-wt/docs-staging/tools/docfind.py {' '.join(k[2:] for k in keep)}")
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     a = sys.argv[1:]
     if not a:
         print(__doc__)

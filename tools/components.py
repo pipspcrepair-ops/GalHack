@@ -72,6 +72,7 @@ def check(tree, rows):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     trees = sys.argv[1:] or ["G:/GalHack-wt/blocks", "G:/GalHack-wt/batch"]
     rows = directory()
     print(f"{len(rows)} directory rows")
