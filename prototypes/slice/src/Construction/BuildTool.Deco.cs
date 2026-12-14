@@ -36,7 +36,7 @@ public sealed partial class BuildTool
     string _decoGhostPiece;
 
     /// <summary>One gallery entry: a living fitting (a block type, its sizes and styles on the tile table) or a deco piece.</summary>
-    public sealed record DecoChoice(string Id, string Name, string Icon, DecoPiece Piece, BlockType Living);
+    public sealed record DecoChoice(string Id, string Name, Slice.Ui.IconModel Icon, DecoPiece Piece, BlockType Living);
 
     /// <summary>
     /// What the gallery offers: the living fittings first (every theme's), then the deco pieces unlocked (every one in Creative)
@@ -47,12 +47,12 @@ public sealed partial class BuildTool
         Decor decor = Decor.Shared;
         var heads = _catalogue.Types.Skip(1).Where(t => t.Living != null && (t.Head ?? t) == t).ToList();
         var replaced = _catalogue.Types.Skip(1).Where(t => t.Living != null).SelectMany(t => t.Living.Replaces).ToHashSet();
-        var living = heads.Select(t => new DecoChoice("block:" + t.Id, t.Group == null ? t.Name : Cap(t.Group), "block:" + t.Id, null, t));
+        var living = heads.Select(t => new DecoChoice("block:" + t.Id, t.Group == null ? t.Name : Cap(t.Group), new(Slice.Ui.IconModelKind.Block, t.Id), null, t));
         return living.Concat(decor.Catalogue.Pieces
             .Where(p => !replaced.Contains(p.Id) && (DecoTheme == null || p.InSet(DecoTheme))
                         && (Creative || Progress == null || (Items.BlockItem(p.Id) is ItemDef i && Progress.ItemAllowed(i))))
             .OrderBy(p => p.Set != DecoTheme).ThenBy(p => p.Set, StringComparer.Ordinal).ThenBy(p => p.Name, StringComparer.Ordinal)
-            .Select(p => new DecoChoice(p.Id, p.Name, "piece:" + p.Id, p, null)))
+            .Select(p => new DecoChoice(p.Id, p.Name, new(Slice.Ui.IconModelKind.Piece, p.Id), p, null)))
             .ToList();
         static string Cap(string s) => char.ToUpperInvariant(s[0]) + s[1..];
     }

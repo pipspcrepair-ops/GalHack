@@ -186,14 +186,17 @@ block 3 1 -4 rocketpod
             Check(own && shots >= 1 && onTarget > hits && (ammo == "" ? true : spent > 0),
                 $"{id} from its slot: {shots} rounds ({def.Damage} each, {def.Rpm} rpm) along its facing, {onTarget - hits} hits on the wall 20 m ahead, "
                 + (ammo == "" ? "no ammo: it draws power" : $"{spent} {ammo} from core storage"));
-            if (id == "gun-gatling")
+            if (id != "gun-gatling")
             {
-                Check(spunUp && whirr, $"held, the gatling's barrels spin up in {rise:F2} s (1 s) and whirr ({whirr})");
-                float coast = s.SpoolAt(gatling)?.Speed ?? -1f; // 40 ticks after letting go
-                foreach (int x in _drive.Wait(80)) yield return x;
-                Check(coast > 0f && coast < 1f && s.SpoolAt(gatling)?.Speed == 0f && !v.View.Whirring("weapon"),
-                    $"let go, they coast down ({coast:F2} after 0.67 s) to still within 1.5 s, and the whirr stops");
+                foreach (int x in Press($"guns.{id}")) yield return x;
+                continue;
             }
+            // The gatling (Guns[0], always on the gunboat): its barrels spool.
+            Check(spunUp && whirr, $"held, the gatling's barrels spin up in {rise:F2} s (1 s) and whirr ({whirr})");
+            float coast = s.SpoolAt(gatling)?.Speed ?? -1f; // 40 ticks after letting go
+            foreach (int x in _drive.Wait(80)) yield return x;
+            Check(coast > 0f && coast < 1f && s.SpoolAt(gatling)?.Speed == 0f && !v.View.Whirring("weapon"),
+                $"let go, they coast down ({coast:F2} after 0.67 s) to still within 1.5 s, and the whirr stops");
             foreach (int x in Press($"guns.{id}")) yield return x;
         }
         _game.Arms.Dealt -= Dealt;

@@ -235,7 +235,7 @@ public partial class RecoilTest : Node
             foreach (int x in _drive.Wait(30)) yield return x;
             foreach (int x in Seat(v)) yield return x;
             _game.ThirdPerson = third;
-            if (!third) Check(v.Bar.AimPoint(_game.Arms) == null, "with no gun picked there is no aim cursor");
+            Check(v.Bar.AimPoint(_game.Arms) == null, $"in {view}, with no gun picked there is no aim cursor");
             foreach (int x in Pick(v, "gun-cannon")) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
             Vector3? aim = v.Bar.AimPoint(_game.Arms);

@@ -27,7 +27,7 @@ public partial class Game
         null => false,
         { Rank: 0 } c => v.Zone == zone && zone.NearestCopy(v.Body.WorldPosition.ToGodot(), at).DistanceTo(at) <= c.Metres, // round the wrapped map
         { Rank: 1 } => WorldOf(v.Zone) is { } w && w == WorldOf(zone),
-        _ => Worlds?.SystemOf(v.Zone) is { } s && s == Worlds.SystemOf(zone),
+        _ => Worlds.SystemOf(v.Zone) is { } s && s == Worlds.SystemOf(zone),
     };
 
     /// <summary>The world a zone is on or over (an orbit's, the world below it).</summary>
@@ -35,5 +35,5 @@ public partial class Game
 
     /// <summary>Every structure with a core whose panels the local sleeper reaches, in every zone in play.</summary>
     public IEnumerable<Vessel> Reachable() =>
-        (Worlds?.AllZones() ?? new[] { Zone }).SelectMany(z => z.Vessels).Where(v => !v.IsWreck && v.Structure.Core != null && InReach(v, Local.Body.Zone, Local.Body.WorldFeet));
+        Worlds.AllZones().SelectMany(z => z.Vessels).Where(v => !v.IsWreck && v.Structure.Core != null && InReach(v, Local.Body.Zone, Local.Body.WorldFeet));
 }

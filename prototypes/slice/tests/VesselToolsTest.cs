@@ -256,13 +256,39 @@ public partial class VesselToolsTest : Node
         float blades = float.NaN, beam = float.NaN;
         foreach (int x in Harvest(cat, g, "harvester-t1", "harvesters", y => blades = y)) yield return x;
         if (!float.IsNaN(blades)) foreach (int x in Harvest(cat, g, "mining-laser-t2", "lasers", y => beam = y)) yield return x;
-        if (!float.IsNaN(beam)) Check(beam > 0f && beam < blades, $"a mining laser takes some of a tree, less than a harvester ({beam:P0} of what it is worth, against {blades:P0})");
         foreach (int x in Consume(cat, g)) yield return x;
         foreach (int x in Comms(cat)) yield return x;
         foreach (int x in Generated(cat, g)) yield return x;
         foreach (int x in Painted(cat)) yield return x;
         foreach (int x in BankFlight(cat, g)) yield return x;
+
+        // A tree, for the harvester to shred where it stands and the mining laser to be compared with it: on a world with none near its
+        // start, more of its kind are rolled (WorldChoice.Rerolls), each played fresh till one has a tree; none in TreeTries, it fails.
+        int rolled = 0;
+        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Skip(1).Take(float.IsNaN(beam) ? TreeTries : 0))
+        {
+            rolled++;
+            GD.Print($"  (set-up: no tree harvested on {_game.World}; another of its kind, {world})");
+            _game.QueueFree();
+            foreach (int x in _drive.Wait(5)) yield return x;
+            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
+            AddChild(_game);
+            _drive = new Driver(_game);
+            _play = new Playthrough(_game);
+            foreach (int x in _drive.UntilPlaying()) yield return x;
+            _game.Zone.Weather.Bridge.Calm = true;
+            _game.Zone.Wildlife.Frozen = true;
+            blades = beam = float.NaN;
+            foreach (int x in Harvest(_game.Zone.Data.Catalogue, _game.Zone.Physics.Zone.Strength, "harvester-t1", "harvesters", y => blades = y)) yield return x;
+            if (!float.IsNaN(blades)) foreach (int x in Harvest(_game.Zone.Data.Catalogue, _game.Zone.Physics.Zone.Strength, "mining-laser-t2", "lasers", y => beam = y)) yield return x;
+            if (!float.IsNaN(beam)) break;
+        }
+        if (float.IsNaN(beam)) Fail($"SET-UP MISS: no tree near the start of the run's world or of {rolled} more of its kind, so no tree was shredded where it stands and the mining laser was never compared with a harvester");
+        else Check(beam > 0f && beam < blades, $"a mining laser takes some of a tree, less than a harvester ({beam:P0} of what it is worth, against {blades:P0}{(rolled > 0 ? $"; on another world of its kind, {rolled} rolled" : "")})");
     }
+
+    /// <summary>How many more worlds of the run's kind are played for a tree to harvest, when the run's own has none near its start.</summary>
+    const int TreeTries = 3;
 
     // ---- Painted devices -------------------------------------------------------------------------------------------
 
@@ -592,6 +618,7 @@ public partial class VesselToolsTest : Node
         float worth = MathF.Max(1f, MathF.Round(_game.Zone.Data.Rules.Materials.BiomassPerPlant * Math.Clamp(tree.Scale, 0.5f, 3f))) * (isTree ? _game.Zone.Data.Rules.Plants.TreeYield : 1f);
         Check(gone && v.Bar.Work.Felled > 0 && (got > 0 || slot != "harvesters"), $"held, it eats the {tree.Kind} ({gone}) into {crop} in core storage ({got:0.##} of the {worth:F1} it is worth, paid and carried; {(gone ? 0 : _game.Zone.PlantHealth(tree).Hp / _game.Zone.PlantMax(tree)):P0} of it left after {hold:F0} s)");
         if (isTree) Check(standing && !Toppled(), $"it is shredded where it stands, from where it bites down: still being eaten half way ({standing}), and nothing toppled ({!Toppled()})");
+        else Check(!Toppled(), $"the {tree.Kind} is eaten where it grows, nothing toppled (a tree's shredding is judged on a world with one: Scenario rolls for it)");
         yielded(isTree ? (float)got / worth : float.NaN); // (a beam ahead passes over what grows low: trees only are compared)
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;

@@ -111,9 +111,15 @@ public partial class DeviceRoomPerf : Node
         var play = new Playthrough(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
         Vector2I window = DisplayServer.WindowGetSize();
+        // The view timed is the one asked for: with the owner's settings full screen at 1080p or more; without, a window at least the
+        // project's own size (never headless: there is no frame to time).
+        Vector2I asked = new((int)ProjectSettings.GetSetting("display/window/size/viewport_width"), (int)ProjectSettings.GetSetting("display/window/size/viewport_height"));
         if (_args.ContainsKey("settings"))
             Check(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen && window.X >= 1920 && window.Y >= 1080,
                 $"full screen at {window.X} x {window.Y}, the owner's settings");
+        else
+            Check(DisplayServer.GetName() != "headless" && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen && window.X >= asked.X && window.Y >= asked.Y,
+                $"windowed at {window.X} x {window.Y} (the project's {asked.X} x {asked.Y}), vsync off, on the {DisplayServer.GetName()} display");
 
         // ---- The room: a deck, the devices packed on it in rows, a tower at its front to look from --------------------
         Catalogue cat = _game.Zone.Data.Catalogue;
@@ -175,6 +181,6 @@ public partial class DeviceRoomPerf : Node
         double p50 = At(_times, 0.5), p95 = At(_times, 0.95), worst = _times.Max();
         GD.Print($"PERF device room{(bare ? " bare" : "")} ({placed.Count} moving devices in view, {window.X} x {window.Y}, {(_args.ContainsKey("settings") ? "owner's settings" : "vsync off")}): " +
                  $"frame p50 {p50:F2} ms, p95 {p95:F2} ms, worst {worst:F2} ms over {Frames}; renderer CPU p50 {At(_cpu, 0.5):F2} p95 {At(_cpu, 0.95):F2} ms, GPU p50 {At(_gpu, 0.5):F2} p95 {At(_gpu, 0.95):F2} ms");
-        if (!bare) Check(p95 <= Budget * 1.05, $"the frame keeps within 16.7 ms: p95 {p95:F2} ms");
+        Check(p95 <= Budget * 1.05, $"the frame keeps within 16.7 ms{(bare ? " on the bare deck" : "")}: p95 {p95:F2} ms");
     }
 }

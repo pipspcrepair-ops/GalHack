@@ -40,8 +40,9 @@ public partial class SeatedTest : Node
 
     public override void _Ready()
     {
-        // (A side thread's limit: a pose that holds the main thread still ends the run, with the watchdog's line.)
-        GalHack.Testing.Backstop.Limit(10);
+        // (A side thread's limit, 15 minutes: every body in every seat, the packed pairs and the tally after them, on a loaded machine
+        // took over 10. A pose that holds the main thread still ends the run, with the watchdog's line.)
+        GalHack.Testing.Backstop.Limit(15);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -82,8 +83,8 @@ public partial class SeatedTest : Node
         }
         var seats = chairs.Concat(cat.Types.Where(t => t?.Living?.Roles.Contains("seat") == true)).ToList();
         GD.Print("the sitter: the sleeper"); Standing(CharacterModel.Sitter);
-        foreach (S.BlockType seat in seats) Bare(cat, seat, rng.Next(4), CharacterModel.Sitter);
-        Desk(cat, CharacterModel.Sitter);
+        foreach (S.BlockType seat in seats) Check(Bare(cat, seat, rng.Next(4), CharacterModel.Sitter).fits, $"-- {seat.Name}: the sleeper fits it");
+        Check(Desk(cat, CharacterModel.Sitter), "-- a seat at a desk: the sleeper fits it");
         // At a desk, the tallest anyone is (owner, 13 Dec, PLANNING: checked against the tallest human the people code can roll), in everyday dress.
         Wildlife.Species tallest = End(Person(rng, Wildlife.Sex.Male), true, 1f);
         GD.Print($"the sitter: {tallest.Id}, {tallest.Figure.Height:F2} m, build {tallest.Figure.Build:F2}, padding {tallest.Figure.Padding:F2}");
@@ -181,9 +182,9 @@ public partial class SeatedTest : Node
 
     /// <summary>
     /// A desk seat drawn up to a desk, the body in it: nothing of it touches the desk, knees under the apron and thighs under the top
-    /// at least 1 cm clear.
+    /// at least 1 cm clear. Whether the body fits the seat (one refused it is judged no further).
     /// </summary>
-    static void Desk(S.Catalogue cat, Sitter who)
+    static bool Desk(S.Catalogue cat, Sitter who)
     {
         var s = new S.Structure(cat) { Name = "desk" };
         var (da, db) = LivingTest.At(s, cat.Type("desk-1x1x1"), new S.Int3(0, 1, 1), LivingTest.Facing(S.Dir.NegZ));
@@ -191,7 +192,7 @@ public partial class SeatedTest : Node
         var (sa, sb) = LivingTest.At(s, cat.Type("seat"), new S.Int3(0, 1, 0), LivingTest.Facing(S.Dir.PosZ));
         s.Set(sa, sb);
         var (place, tris, drop, pose, fits) = Seat(s, sa, sb, who, "a seat at a desk", (da, db));
-        if (!fits) return;
+        if (!fits) return false;
         S.BlockType look = s.LookOf(db);
         var boxes = look.Parts.Concat(look.Detail).Select((p, i) => (name: $"desk part {i}", box: PartBox(s, da, db, p))).ToList();
         // Under it, the legs (the forearms may lie on its top).
@@ -206,6 +207,7 @@ public partial class SeatedTest : Node
         float knee = who.Triangles(new[] { "leg0u", "leg1u", "leg0l", "leg1l" }).SelectMany(v => v).Max(v => v.Y);
         float hands = who.Triangles(who.Rig.Layout.Pieces.Select(q => q.Name).Where(q => q.StartsWith("hand") || q is "arm0l" or "arm1l").ToArray()).SelectMany(v => v).Max(v => v.Y);
         Check(gap >= Sitter.Gap, $"-- at the desk: its legs {gap * 100f:F1} cm under {closest} at the closest, its knees' top {knee:F3} m and its forearms' and hands' {hands:F3} m over the floor (hips {pose.Rise:F3} m over the seat, thighs down {pose.Tilt * 180f / MathF.PI:F1} degrees)");
+        return true;
     }
 
     /// <summary>
@@ -230,7 +232,7 @@ public partial class SeatedTest : Node
             .Where(float.IsFinite).DefaultIfEmpty(0f).Max();
         foreach (S.BlockType seat in seats)
         {
-            Vector3 x = Bare(cat, seat, 0, a), y = Bare(cat, seat, 0, b);
+            Vector3 x = Bare(cat, seat, 0, a).hips, y = Bare(cat, seat, 0, b).hips;
             float ahead = new Vector2(x.X - y.X, x.Z - y.Z).Length();
             Check(ahead > 0.01f && ahead <= depth + 0.01f, $"-- {seat.Name}: a pack up to {depth * 100f:F1} cm deep sits the hips {ahead * 100f:F1} cm forward (no further than the pack is deep where the seat's back meets it)");
         }
@@ -252,12 +254,13 @@ public partial class SeatedTest : Node
     /// A seat on its own, turned this many quarter turns, a person of the world seated in it by the one rule (<see cref="Vessel.Sitting"/>):
     /// its feet on the floor or hanging clear, and nothing of the body passes into any part of it. In a chair, where its eye is.
     /// </summary>
-    static Vector3 Bare(S.Catalogue cat, S.BlockType type, int turns, Sitter who)
+    static (Vector3 hips, bool fits) Bare(S.Catalogue cat, S.BlockType type, int turns, Sitter who)
     {
         var s = new S.Structure(cat) { Name = type.Id };
         var (anchor, block) = LivingTest.At(s, type, Anchor, S.Orientations.Rotate(S.Orientations.Identity, 1, turns));
         s.Set(anchor, block);
-        return Seat(s, anchor, block, who, $"{type.Name}, turned {turns * 90} degrees").place * who.At("body");
+        var sat = Seat(s, anchor, block, who, $"{type.Name}, turned {turns * 90} degrees");
+        return (sat.place * who.At("body"), sat.fits);
     }
 
     /// <summary>
@@ -287,7 +290,7 @@ public partial class SeatedTest : Node
             Vector3 at = place * who.Eye, hips = place * who.At("body"), head = place * who.At("head");
             eye = $"; the eye {(hips - at).Dot(turn.Z):F3} m ahead of the hips, the head {(head - at).Length():F3} m from it ({(head - at).Dot(turn.Y):F3} up)";
         }
-        if (who == CharacterModel.Sitter) Check(fits, $"-- {what}: the sleeper fits it");
+        // (The sleeper fits every seat: checked where it is seated, Scenario.)
         // (Why, among the very boxes the one rule refused it on: Vessel.Sitting's.)
         string why = fits ? null : who.Refusal(pose.Seat);
         // Every grown body sits in the chair, the bench and a seat (at a desk too), whatever it wears (coordinator, 14 Dec: dress
@@ -299,63 +302,85 @@ public partial class SeatedTest : Node
             if (!fits && (who.Rig.Species.Figure.Padding >= Extreme || why?.StartsWith("no tail") == true)) Look(false, line);
             else Check(fits || why?.StartsWith("crowds") == true, line);
         }
-        // It sits on the seat (owner, 14 Dec: "he not even sitting on the seat anymore"): straight under the buttocks' lowest point, the
-        // seat's own top (the parts as high as the seat, <paramref name="drop"/> over the floor). The thighs may carry it a little over
-        // (their underside rests first, SitOn); more than a centimetre is a look.
-        if (fits)
-        {
-            Vector3 bottom = who.Bottom;
-            bool on = boxes.Select(q => place.AffineInverse() * q.box).Any(q => bottom.X >= q.Position.X && bottom.X <= q.End.X && bottom.Z >= q.Position.Z && bottom.Z <= q.End.Z && MathF.Abs(q.End.Y - drop) < 0.01f);
-            float over = bottom.Y - drop;
-            string where = $"the buttocks' lowest point {over * 100f:F1} cm over the seat's top, {(on ? "on" : "with nothing of")} the seat under it";
-            Check(on, $"-- {what}: it sits on the seat: {where}");
-            if (on) Look(over <= 0.01f, $"-- {what}: its buttocks rest on the seat: {where} (at most 1.0, the thighs carrying it)");
-        }
-        // A seated body's dress clears its body (a refused body never sits).
-        if (fits) Dressed(who, what);
-        // A seated tail clears the seat, the body and its dress (owner, 14 Dec: "Side, then lap, else refuse").
-        if (fits && who.TailWay != "none")
-            Check(who.TailClears(boxes.Select(q => place.AffineInverse() * q.box).ToList()), $"-- {what}: its {who.Rig.Species.Figure.Folk?.Tail} tail ({FolkBody(who)}) lies {who.TailWay}, clear of the seat, its body and its dress");
-        // Past the seat's edge a tail hangs down, never flat in the air (owner, 14 Dec; coordinator, 14 Dec: one check): there, no bone
-        // runs within 30 degrees of level but one lying on the floor, and its end is under the edge by half the length past it, or on
-        // the floor. (The edge: the footprint and top of the parts under the hips. A bone is past it where its end is.)
-        if (fits && who.TailWay is not ("none" or "carried"))
-        {
-            Wildlife.Figure tf = who.Rig.Species.Figure;
-            int n = Wildlife.FolkBody.TailBones(tf);
-            float seg = Wildlife.FolkBody.TailLength(tf) / n, floor = who.TailDepth + 0.02f;
-            var under = boxes.Select(q => place.AffineInverse() * q.box).Where(q => q.End.Y <= who.At("body").Y && q.End.Y > floor).ToList();
-            float edge = under.Select(q => q.End.Y).DefaultIfEmpty(0f).Max();
-            bool Past(Vector3 v) => !under.Any(q => v.X >= q.Position.X && v.X <= q.End.X && v.Z >= q.Position.Z && v.Z <= q.End.Z);
-            var past = Enumerable.Range(0, n).Select(i => who.Rig.Pose[who.Rig.Layout.Pieces.FindIndex(q => q.Name == $"tail{i}")]).Select(t => (From: t.Origin, To: t * (Vector3.Up * seg))).Where(b => Past(b.To)).ToList();
-            float steep = past.Where(b => MathF.Max(b.From.Y, b.To.Y) > floor).Select(b => Mathf.RadToDeg(MathF.Asin(Math.Clamp(MathF.Abs(b.To.Y - b.From.Y) / b.From.DistanceTo(b.To), 0f, 1f)))).DefaultIfEmpty(90f).Min();
-            float length = past.Sum(b => b.From.DistanceTo(b.To)), end = past.Count > 0 ? past[^1].To.Y : edge;
-            Look(steep >= 30f && (end <= edge - length / 2f || end <= floor),
-                $"-- {what}: past the seat's edge its tail hangs ({who.TailWay}): {past.Count} bones past it, the least steep off the floor {steep:F0} degrees (at least 30), its end {(edge - end) * 100f:F1} cm under the edge (at least {length * 50f:F1}) or on the floor ({end * 100f:F1} cm up)");
-        }
-        // A folk's back feature (spines, a ridge) against the backrest: how near it comes (coordinator, 14 Dec: a figure for it).
-        if (fits && who.Rig.Species.Figure.Folk?.Back is { Length: > 0 } feature)
-        {
-            float hip = who.At("leg0u").Y, behind = who.At("body").Z;
-            var back = who.Triangles(new[] { "body" }).SelectMany(t => t).ToList();
-            var rests = pose.Seat.Where(b => b.End.Y > hip + 0.1f && b.Position.Z > behind)
-                .Select(b => b.Position.Z - back.Where(v => v.X >= b.Position.X && v.X <= b.End.X && v.Y >= b.Position.Y && v.Y <= b.End.Y).Select(v => v.Z).DefaultIfEmpty(float.NegativeInfinity).Max()).ToList();
-            if (rests.Count > 0)
-                Check(rests.Min() >= Sitter.Gap - 1e-4f, $"-- {what}: its back's {feature} stand {rests.Min() * 100f:F1} cm off the backrest");
-        }
-        // A resting hand never floats (coordinator, 14 Dec): its palm's lowest point within Gap + 1 cm of what it rests on, straight down.
-        for (int side = 0; fits && side < 2; side++)
-            if (who.Lying(side, pose) is float lying)
-                Check(lying <= Sitter.Gap + 0.01f, $"-- {what}: hand {side} rests {lying * 100f:F1} cm over what it rests on (at most {(Sitter.Gap + 0.01f) * 100f:F1}; {((side == 0 ? pose.Rest0 : pose.Rest1) is Aabb r ? $"a rest, its top {r.End.Y:F3}" : "no rest")}, the elbow {who.At($"arm{side}l").Y:F3} m up)");
-        // An everyday body rests both hands, on a rest or its thigh, in the chair and on the bench (coordinator, 14 Dec: no arm
-        // hanging over an armrest's front).
-        if (fits && who.Rig.Species.Figure.Padding <= 1.30f && look.Id is "command-chair" or "bench")
-            Look(new[] { 0, 1 }.All(side => who.Lying(side, pose) != null), $"-- {what}: an everyday body (padding {who.Rig.Species.Figure.Padding:F2}) rests both hands, on a rest or the thigh ({string.Join(", ", new[] { 0, 1 }.Select(side => who.Lying(side, pose) != null ? $"hand {side} rests" : $"hand {side} hangs ({who.ArmWhy(side)})"))})");
-        if (!fits) Refusals.Add((look.Name, $"padding {who.Rig.Species.Figure.Padding:F2}: {why ?? "no reason"}"));
         var armTris = who.Triangles(who.ArmPieces).Select(t => t.Select(p => place * p).ToArray()).ToList();
         var bodyTris = who.Triangles(who.BodyPieces).Select(t => t.Select(p => place * p).ToArray()).ToList();
         Passes(bodyTris, armTris, boxes, place, fits ? $"-- {what}: nothing of the sitter passes into it or into itself{eye}" : $"-- {what}: the sitter doesn't fit it, so it is refused the seat ({why ?? "nothing refuses it"})", pose, who, fits, why);
+        if (!fits)
+        {
+            Refusals.Add((look.Name, $"padding {who.Rig.Species.Figure.Padding:F2}: {why ?? "no reason"}"));
+            return (place, tris, drop, pose, fits); // (a refused body never sits: nothing more of it to judge)
+        }
+        _sat++;
+        var local = boxes.Select(q => place.AffineInverse() * q.box).ToList();
+        // It sits on the seat (owner, 14 Dec: "he not even sitting on the seat anymore"): straight under the buttocks' lowest point, the
+        // seat's own top (the parts as high as the seat, <paramref name="drop"/> over the floor). The thighs may carry it a little over
+        // (their underside rests first, SitOn); more than a centimetre is a look.
+        Vector3 bottom = who.Bottom;
+        bool on = local.Any(q => bottom.X >= q.Position.X && bottom.X <= q.End.X && bottom.Z >= q.Position.Z && bottom.Z <= q.End.Z && MathF.Abs(q.End.Y - drop) < 0.01f);
+        float over = bottom.Y - drop;
+        string where = $"the buttocks' lowest point {over * 100f:F1} cm over the seat's top, {(on ? "on" : "with nothing of")} the seat under it";
+        Check(on, $"-- {what}: it sits on the seat: {where}");
+        if (on) Look(over <= 0.01f, $"-- {what}: its buttocks rest on the seat: {where} (at most 1.0, the thighs carrying it)");
+        // A seated body's dress clears its body (a refused body never sits).
+        Dressed(who, what);
+        Tail(who, what, local);
+        Back(who, what, pose);
+        // A resting hand never floats (coordinator, 14 Dec): its palm's lowest point within Gap + 1 cm of what it rests on, straight down.
+        for (int side = 0; side < 2; side++)
+        {
+            if (who.Lying(side, pose) is not float lying) continue; // (a hand that hangs rests on nothing: the look below)
+            _hands++;
+            Check(lying <= Sitter.Gap + 0.01f, $"-- {what}: hand {side} rests {lying * 100f:F1} cm over what it rests on (at most {(Sitter.Gap + 0.01f) * 100f:F1}; {((side == 0 ? pose.Rest0 : pose.Rest1) is Aabb r ? $"a rest, its top {r.End.Y:F3}" : "no rest")}, the elbow {who.At($"arm{side}l").Y:F3} m up)");
+        }
+        // An everyday body rests both hands, on a rest or its thigh, in the chair and on the bench (coordinator, 14 Dec: no arm
+        // hanging over an armrest's front).
+        if (who.Rig.Species.Figure.Padding <= 1.30f && look.Id is "command-chair" or "bench")
+            Look(new[] { 0, 1 }.All(side => who.Lying(side, pose) != null), $"-- {what}: an everyday body (padding {who.Rig.Species.Figure.Padding:F2}) rests both hands, on a rest or the thigh ({string.Join(", ", new[] { 0, 1 }.Select(side => who.Lying(side, pose) != null ? $"hand {side} rests" : $"hand {side} hangs ({who.ArmWhy(side)})"))})");
         return (place, tris, drop, pose, fits);
+    }
+
+    /// <summary>Bodies seated this run, tails judged, back features judged against a backrest, resting hands judged (Tally fails a kind none of).</summary>
+    static int _sat, _tails, _backs, _hands;
+
+    /// <summary>
+    /// A seated tail clears the seat, the body and its dress (owner, 14 Dec: "Side, then lap, else refuse"); past the seat's edge it
+    /// hangs down, never flat in the air (owner, 14 Dec; coordinator, 14 Dec: one check): there, no bone runs within 30 degrees of level
+    /// but one lying on the floor, and its end is under the edge by half the length past it, or on the floor. (The edge: the footprint
+    /// and top of the parts under the hips. A bone is past it where its end is.) A body with no tail has none to judge (counted: Tally).
+    /// </summary>
+    static void Tail(Sitter who, string what, List<Aabb> local)
+    {
+        if (who.TailWay == "none") return;
+        _tails++;
+        Check(who.TailClears(local), $"-- {what}: its {who.Rig.Species.Figure.Folk?.Tail} tail ({FolkBody(who)}) lies {who.TailWay}, clear of the seat, its body and its dress");
+        if (who.TailWay == "carried") return;
+        Wildlife.Figure tf = who.Rig.Species.Figure;
+        int n = Wildlife.FolkBody.TailBones(tf);
+        float seg = Wildlife.FolkBody.TailLength(tf) / n, floor = who.TailDepth + 0.02f;
+        var under = local.Where(q => q.End.Y <= who.At("body").Y && q.End.Y > floor).ToList();
+        float edge = under.Select(q => q.End.Y).DefaultIfEmpty(0f).Max();
+        bool Past(Vector3 v) => !under.Any(q => v.X >= q.Position.X && v.X <= q.End.X && v.Z >= q.Position.Z && v.Z <= q.End.Z);
+        var past = Enumerable.Range(0, n).Select(i => who.Rig.Pose[who.Rig.Layout.Pieces.FindIndex(q => q.Name == $"tail{i}")]).Select(t => (From: t.Origin, To: t * (Vector3.Up * seg))).Where(b => Past(b.To)).ToList();
+        float steep = past.Where(b => MathF.Max(b.From.Y, b.To.Y) > floor).Select(b => Mathf.RadToDeg(MathF.Asin(Math.Clamp(MathF.Abs(b.To.Y - b.From.Y) / b.From.DistanceTo(b.To), 0f, 1f)))).DefaultIfEmpty(90f).Min();
+        float length = past.Sum(b => b.From.DistanceTo(b.To)), end = past.Count > 0 ? past[^1].To.Y : edge;
+        Look(steep >= 30f && (end <= edge - length / 2f || end <= floor),
+            $"-- {what}: past the seat's edge its tail hangs ({who.TailWay}): {past.Count} bones past it, the least steep off the floor {steep:F0} degrees (at least 30), its end {(edge - end) * 100f:F1} cm under the edge (at least {length * 50f:F1}) or on the floor ({end * 100f:F1} cm up)");
+    }
+
+    /// <summary>
+    /// A folk's back feature (spines, a ridge) against the backrest: how near it comes (coordinator, 14 Dec: a figure for it). A body with
+    /// no back feature, or a seat with no backrest behind it, has none to judge (counted: Tally).
+    /// </summary>
+    static void Back(Sitter who, string what, SitPose pose)
+    {
+        if (who.Rig.Species.Figure.Folk?.Back is not { Length: > 0 } feature) return;
+        float hip = who.At("leg0u").Y, behind = who.At("body").Z;
+        var back = who.Triangles(new[] { "body" }).SelectMany(t => t).ToList();
+        var rests = pose.Seat.Where(b => b.End.Y > hip + 0.1f && b.Position.Z > behind)
+            .Select(b => b.Position.Z - back.Where(v => v.X >= b.Position.X && v.X <= b.End.X && v.Y >= b.Position.Y && v.Y <= b.End.Y).Select(v => v.Z).DefaultIfEmpty(float.NegativeInfinity).Max()).ToList();
+        if (rests.Count == 0) return;
+        _backs++;
+        Check(rests.Min() >= Sitter.Gap - 1e-4f, $"-- {what}: its back's {feature} stand {rests.Min() * 100f:F1} cm off the backrest");
     }
 
     /// <summary>A tail's length and root radius, cm, for the log.</summary>
@@ -370,6 +395,10 @@ public partial class SeatedTest : Node
         foreach (var seat in Refusals.GroupBy(r => r.Seat))
             GD.Print($"refused -- {seat.Key}: {seat.Count()}: {string.Join("; ", seat.Select(r => r.Body))}");
         if (Refusals.Count == 0) GD.Print("refused -- none");
+        // Every per-body judgement came up this run (Bodies rolls every tail kind with a back feature; the chair has a backrest).
+        Check(_sat > 0 && _hands > 0, $"bodies sat this run, their resting hands judged ({_sat} seated, {_hands} hands resting)");
+        Check(_tails > 0, $"tailed bodies sat this run, each tail judged clear of the seat, its body and its dress ({_tails})");
+        Check(_backs > 0, $"a back feature was judged against a backrest this run ({_backs})");
     }
 
     /// <summary>A part's box, structure-local metres (the tightest box a part has: its own bounds).</summary>

@@ -162,12 +162,12 @@ public sealed partial class BuildTool
     public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t)
     {
         if (t.IsArmor)
-            return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, "shape:" + s.Id, s.Faces)).ToList())).ToList();
+            return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Shape, s.Id), s.Faces)).ToList())).ToList();
         Slice.Ui.Tile Tile(BlockType v, int style, string label)
         {
             BlockType look = v.Styles?[style] ?? v;
             string key = Catalogue.StyledKey(v, style);
-            return new Slice.Ui.Tile(key, label, "block:" + key, Dirs.All.Select(look.SealOn).ToArray());
+            return new Slice.Ui.Tile(key, label, new(Slice.Ui.IconModelKind.Block, key), Dirs.All.Select(look.SealOn).ToArray());
         }
         if (t.Page != null)
             return _catalogue.Types.Skip(1).Where(v => v.Page != null).GroupBy(v => v.Page)

@@ -532,7 +532,7 @@ public partial class Game
     {
         if ((_transmitTimer -= dt) > 0f) return;
         _transmitTimer = 0.5f;
-        var vessels = (Worlds?.AllZones() ?? new[] { Zone }).SelectMany(z => z.Vessels).ToList();
+        var vessels = Worlds.AllZones().SelectMany(z => z.Vessels).ToList();
         Vessel home = vessels.FirstOrDefault(v => v.Home && !v.IsWreck);
         if (home == null) return;
         Vector3 there = home.Body.WorldPosition.ToGodot();

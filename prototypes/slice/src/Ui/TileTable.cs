@@ -8,8 +8,8 @@ using Palette = DiegeticUi.Theme.Palette;
 
 namespace Slice.Ui;
 
-/// <summary>One tile: what it picks, its label, its icon's key (see <see cref="ItemIcons.GetModel"/>) and how much of each face (by <see cref="Dir"/>) seals.</summary>
-public sealed record Tile(string Id, string Label, string Icon, IReadOnlyList<Coverage> Seal);
+/// <summary>One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals.</summary>
+public sealed record Tile(string Id, string Label, IconModel Icon, IReadOnlyList<Coverage> Seal);
 
 /// <summary>A page of tiles: one family (a shape family, a door's sizes).</summary>
 public sealed record TilePage(string Name, IReadOnlyList<Tile> Tiles);
