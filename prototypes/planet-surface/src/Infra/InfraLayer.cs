@@ -152,8 +152,9 @@ public partial class InfraLayer : Node3D
     public static Dictionary<long, List<Piece>> Plan(PlanetWorld world)
     {
         var pieces = new List<Piece>();
-        pieces.AddRange(NetworkPieces(world));
-        foreach (var source in Sources) pieces.AddRange(source(world));
+        Planets.Gen.BuildTimes times = world.Context?.Times ?? new Planets.Gen.BuildTimes();
+        times.Time("infra pieces: network", () => pieces.AddRange(NetworkPieces(world)));
+        foreach (var source in Sources) times.Time($"infra pieces: {source.Method.DeclaringType?.Name}.{source.Method.Name}", () => pieces.AddRange(source(world)));
         var grid = new PlanetSurface.Terrain.TileGrid(TileSize, world.Width, world.Height);
         var byTile = new Dictionary<long, List<Piece>>();
         foreach (Piece p in pieces)
@@ -333,11 +334,12 @@ public partial class InfraLayer : Node3D
             var (mx, mz) = w.World(w.Width / 2, w.Length / 2);
             yield return new WreckPiece { Site = w, X = mx, Z = mz };
         }
-        foreach (Piece p in RuinPieces(world)) yield return p;
-        foreach (Piece p in OrePieces(world)) yield return p;
-        foreach (Piece p in UnderPieces(world)) yield return p;
-        foreach (Piece p in SeawallPieces(world)) yield return p;
-        foreach (Piece p in DressPieces(world)) yield return p;
+        Planets.Gen.BuildTimes times = world.Context?.Times ?? new Planets.Gen.BuildTimes();
+        foreach (Piece p in times.Time("infra pieces: ruins", () => RuinPieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: ores", () => OrePieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: under", () => UnderPieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: seawalls", () => SeawallPieces(world).ToList())) yield return p;
+        foreach (Piece p in times.Time("infra pieces: dress", () => DressPieces(world).ToList())) yield return p;
         PowerLines power = net.Power;
         for (int i = 0; i < power.Poles.Count; i++)
             if (power.Poles[i].Role != PowerRole.Plant) yield return new PolePiece { Lines = power, Index = i, X = power.Poles[i].X, Z = power.Poles[i].Z };
@@ -964,7 +966,7 @@ public sealed partial class TileBuilder
         var from = new NV((float)OriginX, 0f, (float)OriginZ);
         foreach (var (chunk, inChunk) in near)
         {
-            TerrainDigging.Terrain.ChunkMesh m = Terrain.VoxelMeshing.Undug(World.Terrain.Store.Base, chunk);
+            TerrainDigging.Terrain.ChunkMesh m = Terrain.VoxelMeshing.Undug(World.Terrain.Store.Base.Source, chunk);
             for (int i = 0; i + 2 < m.Indices.Length; i += 3)
             {
                 NV a = m.Positions[m.Indices[i]] - from, b = m.Positions[m.Indices[i + 1]] - from, c = m.Positions[m.Indices[i + 2]] - from;

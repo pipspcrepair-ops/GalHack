@@ -27,6 +27,9 @@ public sealed class BuildContext
     public string Phase { get => _phase; set => _phase = value; }
     volatile string _phase = "waiting for a worker";
 
+    /// <summary>Where its build's time went, part by part, from its start's search to its sleeper able to move (a start's; tests print it).</summary>
+    public readonly Planets.Gen.BuildTimes Times = new();
+
     /// <summary>This world's load: what was laid out or built unasked while it loaded.</summary>
     public readonly PlaceLoad Load = new();
 

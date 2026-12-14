@@ -394,12 +394,14 @@ public partial class SurfaceZone : Node3D
         // A build that throws is named as it throws, before anyone sees it fail, whether or not its world runs (a parked one doesn't).
         string name = Name;
         _buildingOf = Generation.Now;
+        long asked = System.Diagnostics.Stopwatch.GetTimestamp();
         _building = Generation.Run(_ =>
         {
             try
             {
+                context.Times.Add("start: waiting for a worker", System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
                 PlanetWorld w = PlanetWorld.Build(spec, catalog, context);
-                PlanetSurface.Terrain.RockLook.Of(w); // its cliffs' look made here, not on the frame its ground is set up
+                context.Times.Time("finishing: rock look", () => PlanetSurface.Terrain.RockLook.Of(w)); // its cliffs' look made here, not on the frame its ground is set up
                 return w;
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -423,9 +425,15 @@ public partial class SurfaceZone : Node3D
     void Arrive()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        foreach (string _ in Arriving()) { }
+        double lap = 0;
+        foreach (string part in Arriving())
+        {
+            double t = watch.Elapsed.TotalMilliseconds;
+            Planet.Context.Times.Add($"arriving: {part}", t - lap);
+            lap = t;
+        }
         ArriveMs = watch.Elapsed.TotalMilliseconds;
-        Built?.Invoke();
+        Planet.Context.Times.Time("arriving: its sleeper woken", () => Built?.Invoke());
     }
 
     /// <summary>Setting the world up on the main thread, a piece at a time (each piece's name as it is done).</summary>

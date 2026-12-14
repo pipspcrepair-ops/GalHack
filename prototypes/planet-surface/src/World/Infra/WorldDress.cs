@@ -184,13 +184,41 @@ public sealed class WorldDress
             }
             foreach (PoiSite p in _w.Pois)
                 if (p.Tier is PoiTier.Town or PoiTier.City or PoiTier.Spaceport || p.Family.Tags.Contains("settlement")) _d.Towns.Add(p.Center);
+            _tnx = Math.Max(1, (int)Math.Ceiling(_width / TownSquare));
+            _tnz = Math.Max(1, (int)Math.Ceiling(_height / TownSquare));
+            _townSquares = new List<(double X, double Z)>[_tnx * _tnz];
+            foreach (var t in _d.Towns) (_townSquares[TownSquareOf(t.X, t.Z)] ??= new()).Add(t);
+        }
+
+        /// <summary>The towns by kilometre square (<see cref="Gather"/>): the nearest is looked for round a point, not among them all.</summary>
+        List<(double X, double Z)>[] _townSquares;
+        int _tnx, _tnz;
+        const double TownSquare = 1000;
+
+        int TownSquareOf(double x, double z) =>
+            Math.Min(_tnz - 1, (int)(Mathx.Wrap(z, _height) / TownSquare)) * _tnx + Math.Min(_tnx - 1, (int)(Mathx.WrapX(x, _width) / TownSquare));
+
+        /// <summary>
+        /// How far the nearest town is (none: the most a double holds): the squares round the point's, ring by ring, until the next ring
+        /// can hold none nearer: ring r's towns lie at least r - 2 squares off (whole squares between, one of them perhaps cut short by
+        /// the world's edge). So the same nearest as weighing every town.
+        /// </summary>
+        double NearestTown(double x, double z)
+        {
+            double d = double.MaxValue;
+            int at = TownSquareOf(x, z), gx = at % _tnx, gz = at / _tnx, most = Math.Max(_tnx, _tnz) / 2 + 1;
+            for (int r = 0; r <= most && d > (r - 2) * TownSquare; r++)
+                for (int dz = -r; dz <= r; dz++)
+                    for (int dx = -r; dx <= r; dx += Math.Abs(dz) == r ? 1 : 2 * r)
+                        if (_townSquares[((gz + dz) % _tnz + _tnz) % _tnz * _tnx + ((gx + dx) % _tnx + _tnx) % _tnx] is { } towns)
+                            foreach (var (tx, tz) in towns) d = Math.Min(d, Dist(x, z, tx, tz));
+            return d;
         }
 
         /// <summary>How thick a part lies this far from where people lived: whole in a town, a third at its <c>far</c>.</summary>
         float Fade(double x, double z, DressPart p)
         {
-            double d = double.MaxValue;
-            foreach (var (tx, tz) in _d.Towns) d = Math.Min(d, Dist(x, z, tx, tz));
+            double d = NearestTown(x, z);
             if (d <= 250) return 1f;
             return (float)Math.Pow(1.0 / 3.0, (d - 250) / Math.Max(50, p.Far));
         }

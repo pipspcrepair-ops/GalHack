@@ -191,15 +191,13 @@ public static class LayoutCheck
             if (room.Cells.Any(reach.Contains)) { problems.Add($"hidden room at {room.Min} is reachable without breaking in"); continue; }
             var broken = g.Clone();
             foreach (Int3 w in s.WallCells) broken.Set(w, Block.Air);
-            var reach2 = new NavGrid(broken, layout.Occupied, x.Lifts, x.InSpace).Reachable(layout.EntranceCell);
-            if (!room.Cells.Any(reach2.Contains)) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
+            if (!new NavGrid(broken, layout.Occupied, x.Lifts, x.InSpace).Reaches(layout.EntranceCell, new HashSet<Int3>(room.Cells))) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
         }
 
         // Breaches are alternative ways in: from the lip, down the slope, into the room.
         foreach (var b in x.Breaches)
         {
-            var fromLip = nav.Reachable(b.SurfaceCell);
-            if (!layout.Modules[b.Module].Cells.Any(fromLip.Contains)) problems.Add($"breach at {b.SurfaceCell} doesn't lead into its room");
+            if (!nav.Reaches(b.SurfaceCell, new HashSet<Int3>(layout.Modules[b.Module].Cells))) problems.Add($"breach at {b.SurfaceCell} doesn't lead into its room");
         }
 
         var floating = Structure.Floating(g, layout.Occupied, x.InSpace ? StationAnchors(layout) : null);
