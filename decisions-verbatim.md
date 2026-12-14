@@ -439,3 +439,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On a whip-tailed body at the desk seat (14 Dec, relayed by the procgen designer): "he not even sitting on the seat anymore"
 - On sewer and underground work (14 Dec), told it peaked at about 60% of commits on 11 and 12 Dec and three known failures remain: "alright, park it"
 - Then (14 Dec): "park sewer"
+- On shots of today's precursor vault (14 Dec): "precursor vaults will need a rework along with the other poi's"
