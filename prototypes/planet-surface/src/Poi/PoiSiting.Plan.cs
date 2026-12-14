@@ -98,6 +98,7 @@ public static partial class PoiSiting
         jobs = jobs.OrderBy(j => j.Place.Breaks).ToList();
         // Whole works take a moment each: they're laid out side by side, then seated in order; each is spawned when it is first wanted.
         var made = new Layout[jobs.Count];
+        var carvings = new Carving[jobs.Count];
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Parallel.For(0, jobs.Count, i =>
         {
@@ -119,6 +120,7 @@ public static partial class PoiSiting
             if (layout == null) { Godot.GD.PushWarning($"place skipped: {why}"); return; }
             layout.Name = j.Family.Variants[j.Variant].Name;
             made[i] = layout;
+            carvings[i] = new Carving(layout);
         });
         LastLayoutMs = clock.Elapsed.TotalMilliseconds;
         LastPlanned = jobs.Count;
@@ -145,12 +147,12 @@ public static partial class PoiSiting
                 continue;
             }
             if (made[i] == null) continue;
-            PoiSite site = Seat(made[i], j.State, j.Family, bare, map, x, z, landing, sites);
+            PoiSite site = Seat(made[i], carvings[i], j.State, j.Family, bare, map, x, z, landing, sites);
             int retries = j.Place.Primary ? 64 : j.Place.Role is "hub" or "port" or "need" or "industry" or "plant" ? 12 : 4;
             for (int k = 0; site == null && k < retries; k++)
             {
                 double a = k * 2.399963, r = 300 + (j.Place.Primary ? 90 : 60) * k;
-                site = Seat(made[i], j.State, j.Family, bare, map, Mathx.WrapX(x + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(z + Math.Sin(a) * r, map.HeightMeters), landing, sites);
+                site = Seat(made[i], carvings[i], j.State, j.Family, bare, map, Mathx.WrapX(x + Math.Cos(a) * r, map.WidthMeters), Mathx.Wrap(z + Math.Sin(a) * r, map.HeightMeters), landing, sites);
             }
             if (site == null) { LastUnseated++; continue; }
             site.Primary = j.Place.Primary;

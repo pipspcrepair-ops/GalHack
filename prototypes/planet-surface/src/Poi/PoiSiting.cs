@@ -491,6 +491,7 @@ public static partial class PoiSiting
         TechLevel? age = profile == null || WorldProfile.Unbuilt(family) ? null : profile.LevelFor(family, state);
         Layout layout = PoiFactory.SpawnLayout(lib, family, variant, family.Rarity, Hash.Of(map.Spec.Seed, 0xF0CE + n), new LayoutHints(Dir.North, age, Ruin: profile?.Ruin), out why);
         if (layout == null) return null;
+        var carving = new Carving(layout);
         // Rings 240 m apart from the band's near edge, twelve spots round each, out to its far edge or half the world; a spot taken
         // is one whose middle stands in the band (a seat moves a little to fit).
         double most = Math.Min(want.To, h / 2);
@@ -498,7 +499,7 @@ public static partial class PoiSiting
             for (int k = 0; k < 12; k++)
             {
                 double a = k * Math.PI / 6;
-                if (Seat(layout, state, family, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites) is not { } site || !InBand(site)) continue;
+                if (Seat(layout, carving, state, family, bare, map, Mathx.WrapX(landing.X + Math.Cos(a) * r, w), Mathx.Wrap(landing.Y + Math.Sin(a) * r, h), landing, sites) is not { } site || !InBand(site)) continue;
                 site.Occupancy = want.Occupancy;
                 site.Make = () => PoiFactory.Spawn(lib, layout, state, spawn, profile, want.Occupancy);
                 return new List<PoiSite> { site };
@@ -611,7 +612,46 @@ public static partial class PoiSiting
     /// <summary>How far from the spot it was asked at a place's seat can feel another's ground: its widest search, half again, and the gap.</summary>
     public static double Felt(TerrainStamp o, double half) => SearchRadius * 3 + Gap(o, half);
 
-    static PoiSite Seat(Layout layout, PoiState state, FamilyDef family, PlanetTerrainSource bare, WorldMap map, double wantX, double wantZ,
+    /// <summary>
+    /// Where a layout opens the ground (<see cref="PoiGenerator.Gen.Structure.Opens"/>) and where its outer walls hold the ground back
+    /// (<see cref="PoiGenerator.Gen.Structure.OuterWall"/>), layer by layer up from the lowest it may open at (<see cref="PoiGenerator.Gen.Structure.OpensFrom"/>), each
+    /// layer z by x. Every seat a layout is tried at reads its layers below ground (the flooding check) and the one it takes reads them
+    /// for its stamp's carve, so they are worked out once a layout, beside the other layouts, not once a try; a half-buried ruin's
+    /// layers over the pad only when it is seated (<see cref="Reach"/>).
+    /// </summary>
+    sealed class Carving
+    {
+        readonly Layout _layout;
+        public bool[] Opens = Array.Empty<bool>(), Walls = Array.Empty<bool>();
+
+        /// <summary>Its layers below the pad.</summary>
+        public readonly int Below;
+
+        public Carving(Layout layout)
+        {
+            _layout = layout;
+            Below = Math.Max(0, -PoiGenerator.Gen.Structure.OpensFrom(layout.Occupied));
+            Reach(Below);
+        }
+
+        /// <summary>Works out its first <paramref name="layers"/>, those not yet.</summary>
+        public void Reach(int layers)
+        {
+            CellMask occupied = _layout.Occupied;
+            int per = occupied.Size.Z * occupied.Size.X, had = Opens.Length, from = PoiGenerator.Gen.Structure.OpensFrom(occupied);
+            if (layers * per <= had) return;
+            Array.Resize(ref Opens, layers * per);
+            Array.Resize(ref Walls, layers * per);
+            for (int i = had; i < Opens.Length; i++)
+            {
+                var cell = new PInt3(occupied.Min.X + i % occupied.Size.X, from + i / per, occupied.Min.Z + i / occupied.Size.X % occupied.Size.Z);
+                Opens[i] = PoiGenerator.Gen.Structure.Opens(_layout.Blocks, occupied, cell);
+                Walls[i] = PoiGenerator.Gen.Structure.OuterWall(_layout.Blocks, occupied, cell);
+            }
+        }
+    }
+
+    static PoiSite Seat(Layout layout, Carving carving, PoiState state, FamilyDef family, PlanetTerrainSource bare, WorldMap map, double wantX, double wantZ,
         LandingSite landing, List<PoiSite> others)
     {
         // Local extents: the occupied box (rooms above and below ground) on x and z.
@@ -649,15 +689,13 @@ public static partial class PoiSiting
 
             // Ground across the footprint and apron.
             var samples = new List<float>(16);
-            bool wet = false;
             for (double sz = -halfZ - Apron; sz <= halfZ + Apron + 0.01; sz += (halfZ + Apron) / 3)
             for (double sx = -halfX - Apron; sx <= halfX + Apron + 0.01; sx += (halfX + Apron) / 3)
             {
                 GroundSample g = bare.Sampler.Sample(cx + sx, cz + sz, 2);
-                if (bare.Wet(g, 2.5f)) wet = true;
+                if (bare.Wet(g, 2.5f)) return; // no seat where water stands
                 samples.Add(g.Height);
             }
-            if (wet) return;
             samples.Sort();
             float median = samples[samples.Count / 2];
             int pad = (int)MathF.Round(median);
@@ -690,14 +728,11 @@ public static partial class PoiSiting
         string bestKind = "";
         // The first best in the old order (row by row), so the same spot wins however the work was split; and none where water
         // stands over a floor of its rooms below ground (the one site check for rooms below ground, T7.3), carved as its stamp will be.
-        int below = Math.Max(0, -PoiGenerator.Gen.Structure.OpensFrom(occupied));
-        var dug = new bool[below * occupied.Size.Z * occupied.Size.X];
-        for (int i = 0; i < dug.Length; i++)
-            dug[i] = PoiGenerator.Gen.Structure.Opens(layout.Blocks, occupied, new PInt3(occupied.Min.X + i % occupied.Size.X, i / (occupied.Size.X * occupied.Size.Z) - below, occupied.Min.Z + i / occupied.Size.X % occupied.Size.Z));
+        int below = carving.Below;
         foreach (var f in found.Where(f => f.Score < double.MaxValue).OrderBy(f => f.Score))
         {
             int fx = (int)Math.Floor(f.X - (lx0 + halfX)) + lx0, fz = (int)Math.Floor(f.Z - (lz0 + halfZ)) + lz0;
-            if (bare.Floods(TerrainStamp.DugFloors(dug, fx, f.Pad - below, fz, occupied.Size.X, below, occupied.Size.Z, f.Pad))) continue;
+            if (bare.Floods(TerrainStamp.DugFloors(carving.Opens, fx, f.Pad - below, fz, occupied.Size.X, below, occupied.Size.Z, f.Pad))) continue;
             (bestScore, bestX, bestZ, bestPad, bestCut, bestKind) = f;
             break;
         }
@@ -725,23 +760,11 @@ public static partial class PoiSiting
         // From the place as it is laid out, under the pad and over it (a half-buried ruin): where decay took an outer wall the ground it
         // held back comes up to where the wall stood and shows in the gap (carved by what stands, that gap opened a pit in the ground
         // outside, down into the rooms); its rooms stay open. (A place is built when it is wanted, long after its ground is laid.)
-        void Carve()
-        {
-            for (int y = 0; y < carveH; y++)
-            for (int z = 0; z < occupied.Size.Z; z++)
-            for (int x = 0; x < occupied.Size.X; x++)
-            {
-                var cell = new PInt3(occupied.Min.X + x, carveMin + y, occupied.Min.Z + z);
-                int i = (y * occupied.Size.Z + z) * occupied.Size.X + x;
-                carve[i] = PoiGenerator.Gen.Structure.Opens(layout.Blocks, occupied, cell);
-                walls[i] = PoiGenerator.Gen.Structure.OuterWall(layout.Blocks, occupied, cell);
-            }
-        }
         if (carveH > 0)
         {
-            carve = new bool[carveH * occupied.Size.Z * occupied.Size.X];
-            walls = new bool[carve.Length];
-            Carve();
+            carving.Reach(carveH);
+            carve = carving.Opens.AsSpan(0, carveH * occupied.Size.Z * occupied.Size.X).ToArray();
+            walls = carving.Walls.AsSpan(0, carve.Length).ToArray();
         }
         // Wide enough that cut and fill slopes stay walkable: the further the ground round the pad is
         // from the pad's height (a slope rising behind it, a drop below it), the longer the blend.
