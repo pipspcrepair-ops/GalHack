@@ -184,6 +184,8 @@ public static partial class PoiSiting
                     typed.Anchor.Primary = j.Place.Primary;
                     j.Place.Seated = typed.Anchor;
                     (atX, atZ) = (typed.X, typed.Z);
+                    // Its reach, as its sketch stood (the plan had the biggest its family draws): its satellites ring that.
+                    j.Place.Reach = Math.Max(typed.Sketch.Footprint.W, typed.Sketch.Footprint.D) / 2.0;
                 }
                 else
                 {

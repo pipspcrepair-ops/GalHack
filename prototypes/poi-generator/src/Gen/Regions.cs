@@ -144,7 +144,10 @@ public sealed class RegionPlan
     /// edges, in place of a flat gap, so neighbouring settlements stand 1.25 footprints apart or more (L39: at least 0.75, usually
     /// 1 to 2; 17 r5) and two small places about Seat's own ground gap.
     /// </summary>
-    public static double Spacing(double a, double b) => a + b + 0.5 * Math.Min(a, b);
+    public static double Spacing(double a, double b) => Math.Max(Least, a + b + 0.5 * Math.Min(a, b));
+
+    /// <summary>The least two planned places' middles keep apart, m: seating's gap between two small places (PoiSiting.Gap, 140), a quarter more as <see cref="Spacing"/> adds.</summary>
+    public const double Least = 175;
 
     /// <summary>
     /// Where a satellite stands round its seat (L40; place-patterns 4.2 M7, DF r7), as distances between their middles from the seat's
@@ -196,6 +199,8 @@ public sealed class RegionPlan
         readonly List<int> _satellites = new();
         /// <summary>The planned places as they were made: the zones' towns (each zone's first, its seat, in <see cref="_seats"/>), the hamlets, the ports, the depots, the works.</summary>
         readonly List<PlannedPlace> _towns = new(), _seats = new(), _hamlets = new(), _shanties = new(), _ports = new(), _depots = new(), _works = new();
+        /// <summary>The clusters' towns: those villages stand round (a lone town stays alone).</summary>
+        readonly List<PlannedPlace> _hosts = new();
         /// <summary>The places that stood once settled.</summary>
         readonly HashSet<PlannedPlace> _stood = new();
         /// <summary>The theme's wild places waiting for the wild (<see cref="Wild"/>).</summary>
@@ -301,6 +306,7 @@ public sealed class RegionPlan
             Shanties();
             Fill();
             Settle(0);
+            Strays();
             Reach();
             int wild = _p.Places.Count;
             Wild();
@@ -308,6 +314,17 @@ public sealed class RegionPlan
         }
 
         void Settle(int from) => _stood.UnionWith(_settle(_p, _p.Places.Skip(from).ToList()));
+
+        /// <summary>
+        /// A place that stood out of its seat's ring has a zone of its own where it stood, so its zone holds it and what rings it. (Only a
+        /// typed place can: it is sited by its own rule over the whole world's ground.)
+        /// </summary>
+        void Strays()
+        {
+            foreach (PlannedPlace p in _p.Places.Where(p => _stood.Contains(p) && p.Serves >= 0).ToList())
+                if (_p.Places[p.Serves] is var seat && _p.Dist(seat.X, seat.Z, p.X, p.Z) > Ring(seat.Reach, p.Reach).Hi)
+                    AddRegion(RegionKind.Zone, p.X, p.Z, 0);
+        }
 
         Region AddRegion(RegionKind kind, double x, double z, double radius, int town = -1)
         {
@@ -486,17 +503,15 @@ public sealed class RegionPlan
                 for (int k = g; k < at.Count; k++)
                     sum += at.Where((_, i) => i != k).Select(c => _p.Dist(c.X, c.Z, at[k].X, at[k].Z)).DefaultIfEmpty(random).Min();
                 double o = Math.Abs(sum / (settlements * random) - Clump);
-                if (o >= off) break;
-                (lone, seeded, off) = (l, at, o);
+                if (o < off) (lone, seeded, off) = (l, at, o);
             }
             int rest = Clustered(lone), groups = Groups(rest), hamlets = all - lone - rest;
             var sizes = Enumerable.Range(0, groups).Select(g => rest / groups + (g < rest % groups ? 1 : 0)).Concat(Enumerable.Repeat(1, lone)).ToList();
             double reach = ZoneReach(sizes.Count);
             // On land too small for every zone, lone towns are the ones left out.
             var zones = seeded.Select(o => AddRegion(RegionKind.Zone, o.X, o.Z, reach)).ToList();
-            // Each town's zone's settlements, and the towns hamlets stand round (the clusters').
+            // Each town's zone's settlements.
             var of = new Dictionary<PlannedPlace, List<PlannedPlace>>();
-            var hosts = new List<PlannedPlace>();
             for (int k = 0; k < zones.Count; k++)
             {
                 var mine = new List<PlannedPlace>();
@@ -519,14 +534,14 @@ public sealed class RegionPlan
                     mine.Add(place);
                     of[place] = mine;
                     _towns.Add(place);
-                    if (k < groups) hosts.Add(place);
+                    if (k < groups) _hosts.Add(place);
                     made.Add((region, place));
                 }
             }
             for (int n = 0; n < hamlets; n++)
             {
                 if (Hub() is not { } hub) continue;
-                foreach (PlannedPlace seat in hosts.OrderBy(h => _satellites[h.Index]))
+                foreach (PlannedPlace seat in _hosts.OrderBy(h => _satellites[h.Index]))
                 {
                     var villages = of[seat].Where(h => _p.Regions[h.Region].Kind == RegionKind.Hamlet).ToList();
                     if (Near(seat, hub, (x, z) => Neighbourly(villages, x, z), hamlet) is not { } s) continue;
@@ -718,7 +733,8 @@ public sealed class RegionPlan
         {
             const string shack = "survivor_hamlet";
             int n = ShantiesWanted(_roll, _profile);
-            var seats = Seats();
+            // Round the clusters' towns, so a lone town stays alone; where every town stands alone, round them.
+            var seats = _hosts.Count > 0 ? _hosts : Seats();
             if (n == 0 || seats.Count == 0 || !_lib.Families.Any(f => f.Id == shack) || !Stands(shack)) return;
             // Water near: the lowest, wettest ground round a spot is where people draw it.
             float ByWater(double x, double z)
@@ -756,7 +772,8 @@ public sealed class RegionPlan
                 if (Choose(_roll.Poi, true) is not { } id) break;
                 if (Wild(id)) { _wild.Add(id); continue; }
                 if (hubs.Count == 0) continue;
-                PlannedPlace near = hubs.MinBy(h => _satellites[h.Index])!;
+                // (A settlement among them stands by a cluster's town, as a village does.)
+                PlannedPlace near = (_lib.Family(id).Tags.Contains("settlement") && _hosts.Count > 0 ? _hosts : hubs).MinBy(h => _satellites[h.Index])!;
                 // A blast site was the town's own strike: it lies just outside it.
                 bool blast = Blast(id);
                 if (Near(near, id) is { } s

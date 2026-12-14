@@ -31,7 +31,7 @@ namespace Slice.Tests;
 /// - L39: neighbouring settlements in a zone stand at least 0.75 footprints apart; towns in a zone 0.7 to 1.3 km from the nearest
 ///   (median), villages 0.4 to 1 km;
 /// - L40: every major place (a town, or a port on its own) has 2 to 10 satellites, each 100 to 500 m from its edge (further for a big seat:
-///   <see cref="RegionPlan.Ring"/>, from the reaches the plan has for them), and every hamlet names its town;
+///   <see cref="RegionPlan.Ring"/>, from the reaches the plan has for them), and every village names its seat (a hamlet its town);
 /// - L43: the roads still keep their rules: deck grade median at most 6%, loops between towns, and the places they serve reached.
 /// Each world's line and the pooled table are printed for the before-and-after table, with each world's build time. With
 /// <c>--out=DIR</c> each world is also dumped for tests/siting_maps.py, which draws its map.
@@ -79,7 +79,7 @@ public partial class SitingTest : Node
         public int Places, Settlements, Towns, Hamlets, Minor, MinorNear, DryCells, ZoneCells, Civil, Wild, Unrouted, Served, Alone, Loops = -1;
         public readonly List<string> TypedOut = new(), CivilOut = new(), WildIn = new(), Crowded = new(), Unnamed = new(), BadCount = new(), OutOfRing = new();
         public readonly List<double> TownNn = new(), VillageNn = new(), Grades = new(), SatGaps = new();
-        public int Km, Majors, Satellites;
+        public int Km, Majors, Satellites, Villages;
         /// <summary>The planned places that never stood, by role.</summary>
         public string Unseated = "";
         public double ZoneShare => DryCells == 0 ? 0 : ZoneCells / (double)DryCells;
@@ -191,13 +191,14 @@ public partial class SitingTest : Node
             $"L39 neighbouring settlements in a zone stand at least 0.75 footprints apart ({crowded} nearer{(crowded > 0 ? ": " + Worst(m => m.Crowded) : "")}); the median town " +
             $"in a zone is 0.7 to 1.3 km from the next ({Median(towns):F0} m over {towns.Count}), village 0.4 to 1 km ({Median(villages):F0} m over {villages.Count})");
         int majors = lived.Sum(m => m.Majors), badCount = lived.Sum(m => m.BadCount.Count), outRing = lived.Sum(m => m.OutOfRing.Count), unnamed = lived.Sum(m => m.Unnamed.Count);
-        int hamlets = lived.Sum(m => m.Hamlets), satellites = lived.Sum(m => m.Satellites);
+        int satellites = lived.Sum(m => m.Satellites);
         Check(majors > 0 && badCount == 0,
             $"L40 every major place has 2 to 10 satellites ({badCount} of {majors} not{(badCount > 0 ? ": " + Worst(m => m.BadCount) : "")})");
         Check(satellites > 0 && outRing == 0,
             $"L40 each satellite stands 100 to 500 m from its seat's edge, further for a big seat, where its seat stood ({outRing} of {satellites} not" +
             $"{(outRing > 0 ? ": " + Worst(m => m.OutOfRing) : "")})");
-        Check(hamlets > 0 && unnamed == 0, $"L40 every hamlet names its seat, a town ({unnamed} of {hamlets} not{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
+        int named = lived.Sum(m => m.Villages);
+        Check(named > 0 && unnamed == 0, $"L40 every village names its seat, a hamlet its town ({unnamed} of {named} not{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
         // L43: a tree plus a few loops, grade median 6% (pooled); the loops are between towns, so on every world of two towns or more.
         int loopless = lived.Count(m => m.Loops == 0 && m.Towns >= 2), served = lived.Sum(m => m.Served), alone = lived.Sum(m => m.Alone);
         Check(grades.Count > 0 && Median(grades) <= 0.06 && loopless == 0 && alone * 20 <= served,
@@ -326,10 +327,14 @@ public partial class SitingTest : Node
                 if (d < lo || d > hi) m.OutOfRing.Add($"{q.Family.Id} {d - Rad(seat) - Rad(q):F0} m off its {Kind(seat)}'s edge (ring {lo - Rad(seat) - Rad(q):F0} to {hi - Rad(seat) - Rad(q):F0})");
             }
         }
-        // A hamlet names its seat, a town.
-        foreach (PoiSite h in one.Where(p => Kind(p) == "hamlet"))
-            if (h.Planned.Serves < 0 || plan.Places[h.Planned.Serves].Region is var r && (r < 0 || plan.Regions[r].Kind != RegionKind.Town))
-                m.Unnamed.Add($"{h.Family.Id} at {h.Center.X:F0}, {h.Center.Z:F0}");
+        // A village (a hamlet, a shanty town) names its seat, one that stood; a hamlet's is a town.
+        foreach (PoiSite h in one.Where(p => Kind(p) is "hamlet" or "shanty"))
+        {
+            m.Villages++;
+            if (h.Planned.Serves < 0 || plan.Places[h.Planned.Serves] is var seat && (seat.Seated == null
+                || Kind(h) == "hamlet" && (seat.Region < 0 || plan.Regions[seat.Region].Kind != RegionKind.Town)))
+                m.Unnamed.Add($"{h.Family.Id} ({Kind(h)}) at {h.Center.X:F0}, {h.Center.Z:F0}");
+        }
 
         // L43: the roads.
         m.Unrouted = w.Infra.Unrouted;
