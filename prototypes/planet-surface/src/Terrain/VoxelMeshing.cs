@@ -42,11 +42,14 @@ public static class VoxelMeshing
     static readonly ThreadLocal<SurfaceNetsMesher> Meshers = new(() => new SurfaceNetsMesher());
     static readonly ulong[][] NoEdits = new ulong[27][];
 
-    /// <summary>A chunk's neighbourhood with nothing dug or built in it (worker-safe: only the generated ground is read).</summary>
+    /// <summary>A chunk's neighbourhood with nothing dug or built in it, from the kept base chunks (worker-safe: only the generated ground is read).</summary>
     public static ChunkNeighborhood UndugHood(BaseCache ground, Int3 chunk) => new(chunk, ground, NoEdits);
 
-    /// <summary>One chunk of the ground as the streamer draws it before anything is dug there (what is set on the ground is cut against it).</summary>
-    public static ChunkMesh Undug(BaseCache ground, Int3 chunk) => Meshers.Value.Build(UndugHood(ground, chunk));
+    /// <summary>
+    /// One chunk of the ground as the streamer draws it before anything is dug there (what is set on the ground is cut against it), from only
+    /// the cells its mesh reads (<see cref="ChunkNeighborhood.Undug"/>): nothing is kept for chunks that may never be streamed.
+    /// </summary>
+    public static ChunkMesh Undug(ITerrainSource ground, Int3 chunk) => Meshers.Value.Build(ChunkNeighborhood.Undug(chunk, ground));
 
     /// <summary>A chunk's collision: the triangles its mesh is drawn with (null for an empty chunk), and the mesh's hash.</summary>
     public static Vector3[] GroundFaces(ChunkNeighborhood hood, out ulong hash)

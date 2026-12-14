@@ -966,7 +966,7 @@ public sealed partial class TileBuilder
         var from = new NV((float)OriginX, 0f, (float)OriginZ);
         foreach (var (chunk, inChunk) in near)
         {
-            TerrainDigging.Terrain.ChunkMesh m = Terrain.VoxelMeshing.Undug(World.Terrain.Store.Base, chunk);
+            TerrainDigging.Terrain.ChunkMesh m = Terrain.VoxelMeshing.Undug(World.Terrain.Store.Base.Source, chunk);
             for (int i = 0; i + 2 < m.Indices.Length; i += 3)
             {
                 NV a = m.Positions[m.Indices[i]] - from, b = m.Positions[m.Indices[i + 1]] - from, c = m.Positions[m.Indices[i + 2]] - from;

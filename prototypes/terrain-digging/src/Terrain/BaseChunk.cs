@@ -40,7 +40,7 @@ public sealed class BaseChunk
         CellMaterial[] material = _scratchMaterial ??= new CellMaterial[ChunkStore.Volume];
         Array.Clear(density);
         Array.Clear(material);
-        source.GenerateChunk(chunk, density, material);
+        source.GenerateChunk(chunk, ChunkCells.All, density, material);
 
         int solid = 0;
         bool uniform = true;
