@@ -92,7 +92,7 @@ words: town, towns, city, cities, village, villages, settlement, settlements, st
 ### The world map: siting, spacing, roads and territory
 words: map, siting, site, spacing, road, roads, territory, territories, overmap, placement, region, regions
 - rules: world-layers.md; place-patterns.md > 4. Map layout; place-patterns.md > 8.7 Siting and spacing on the map
-- lessons: floorplan-refs/17-df-lessons.md > Siting; floorplan-refs/17-df-lessons.md > Spacing; floorplan-refs/17-df-lessons.md > Territory; floorplan-refs/17-df-lessons.md > Roads; floorplan-refs/17-df-lessons.md > World parameters and rejection; floorplan-refs/13-kcd-lessons.md > Siting; floorplan-refs/13-kcd-lessons.md > Roads against slope; research/cdda-mapgen.md; floorplan-refs/19-rimworld-lessons.md > Map generation order, roads and siting
+- lessons: floorplan-refs/17-df-lessons.md > Siting; floorplan-refs/17-df-lessons.md > Spacing; floorplan-refs/17-df-lessons.md > Territory; floorplan-refs/17-df-lessons.md > Roads; floorplan-refs/17-df-lessons.md > World parameters and rejection; floorplan-refs/13-kcd-lessons.md > Siting; floorplan-refs/13-kcd-lessons.md > Roads against slope; research/cdda-mapgen.md; floorplan-refs/19-rimworld-lessons.md > Map generation order, roads and siting; floorplan-refs/22-siting-audit.md; floorplan-refs/22-siting-stats.csv
 - references: floorplan-refs/11-map-data-pointers.md
 
 ### Underground, stations and sealed places
