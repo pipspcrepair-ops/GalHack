@@ -978,32 +978,57 @@ public sealed class Playthrough
         foreach (int x in Drive.WalkTo(stand, 0.8f, 40f)) yield return x;
     }
 
-    /// <summary>A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a vessel). Flatter first, then less flat.</summary>
+    /// <summary>
+    /// A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a
+    /// vessel): every spot of six rings out from there (16 to a ring, 6 m apart), flatter first, then less flat; then the next six rings
+    /// out, never any less flat, round the whole world. None on it is a SET-UP MISS: never ground that wasn't checked.
+    /// </summary>
     public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f)
     {
         SurfaceZone zone = Game.Zone;
-        foreach (float allow in new[] { spread, spread * 2f, spread * 4f, 4f })
-            for (int i = 0; i < 96; i++)
+        var world = zone.Grounds.Of(near);
+        float reach = Math.Max(world.Width, world.Height) / 2f; // (past that the rings wrap round onto ground looked at)
+        float[] allows = { spread, spread * 2f, spread * 4f };
+        var rings = new (Vector3 Ground, float Worst)[96];
+        int looked = 0, wet = 0, rough = 0, taken = 0;
+        float least = float.PositiveInfinity;
+        for (int first = 0; first / 16 * 6f <= reach; first += rings.Length)
+        {
+            for (int k = 0; k < rings.Length; k++)
             {
+                int i = first + k;
                 float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
-                var p = new Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
-                float h0 = zone.Grounds.Natural(p.X, p.Z), worst = 0f, rise = 0f;
-                for (int k = 0; k < 8; k++)
+                Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+                rings[k] = (g, float.PositiveInfinity);
+                looked++;
+                if (g.Y <= 1f || MathF.Abs(g.Y - near.Y) > within) { wet++; continue; } // under the water line, or not at about the height asked
+                float worst = 0f, rise = 0f;
+                for (int d = 0; d < 8; d++)
                 {
-                    float b = k * MathF.Tau / 8f;
+                    float b = d * MathF.Tau / 8f;
                     for (float r2 = span; r2 >= 5f; r2 /= 2f)
-                        worst = MathF.Max(worst, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(b) * r2, p.Z + MathF.Sin(b) * r2) - h0));
+                        worst = MathF.Max(worst, MathF.Abs(zone.Grounds.Natural(g.X + MathF.Cos(b) * r2, g.Z + MathF.Sin(b) * r2) - g.Y));
                     // Not the floor of a hollow (a crater's): ground rising round it past its span would bury what is built at its edge.
-                    rise = MathF.Max(rise, zone.Grounds.Natural(p.X + MathF.Cos(b) * span * 1.6f, p.Z + MathF.Sin(b) * span * 1.6f) - h0);
+                    rise = MathF.Max(rise, zone.Grounds.Natural(g.X + MathF.Cos(b) * span * 1.6f, g.Z + MathF.Sin(b) * span * 1.6f) - g.Y);
                 }
                 worst = MathF.Max(worst, rise - 1f);
-                Vector3 g = zone.Grounds.NaturalAt(p.X, p.Z);
-                bool clear = zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-                             && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
-                if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
+                least = MathF.Min(least, worst);
+                if (worst >= allows[^1]) rough++;
+                else if (!Clear(g, span)) taken++;
+                else rings[k].Worst = worst;
             }
-        return zone.Grounds.NaturalAt(near.X + distance, near.Z);
+            foreach (float allow in allows)
+                foreach (var (g, worst) in rings)
+                    if (worst < allow) return g;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
+            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug or in a ruin)");
     }
+
+    /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, and not dug into.</summary>
+    bool Clear(Vector3 g, float span) =>
+        Game.Zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && Game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
+        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
     public bool Hollowed(Vector3 ground, float span)

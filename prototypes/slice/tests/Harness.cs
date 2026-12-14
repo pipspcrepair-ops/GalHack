@@ -240,15 +240,9 @@ public sealed class Harness
 
     /// <summary>
     /// Flat, dry ground for a ship near a point, flat under its whole hull (on a canyon's rim it would rest out of the sleeper's
-    /// reach, on a frozen sea's bed under the ice): the first found ringing out from this far, then ten and fifty times as far.
+    /// reach, on a frozen sea's bed under the ice): the first found ringing out from this far (<see cref="Playthrough.FlatSpot"/>).
     /// </summary>
-    public Vector3 Pad(Vector3 near, float distance, float angle = 0f)
-    {
-        var play = new Playthrough(Game);
-        foreach (float d in new[] { distance, distance * 10f, distance * 50f })
-            if (play.FlatSpot(near, d, angle, span: 12f) is { Y: > 1f } pad) return pad;
-        throw new InvalidOperationException($"harness: no flat, dry ground for a ship within {distance * 50f:F0} m of {near} on {Game.Zone.Name}");
-    }
+    public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 12f);
 
     /// <summary>
     /// SETUP SHORTCUT (printed): a vessel come down through a world's crossing set down on its gear on the ground at a pad, its
