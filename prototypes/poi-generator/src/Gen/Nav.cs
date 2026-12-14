@@ -216,6 +216,24 @@ public sealed class NavGrid
         return path;
     }
 
+    /// <summary>Whether any of the targets is reachable on foot from start: <see cref="Reachable"/>'s answer, the walk stopped at the first.</summary>
+    public bool Reaches(Int3 start, HashSet<Int3> targets)
+    {
+        if (!Standable(start)) return false;
+        var seen = new HashSet<Int3> { start };
+        var queue = new Queue<Int3>();
+        queue.Enqueue(start);
+        var next = new List<Int3>(8);
+        while (queue.TryDequeue(out Int3 cur))
+        {
+            if (targets.Contains(cur)) return true;
+            NeighboursInto(cur, next);
+            foreach (Int3 n in next)
+                if (seen.Add(n)) queue.Enqueue(n);
+        }
+        return false;
+    }
+
     /// <summary>Every cell reachable on foot from start (breadth first).</summary>
     public HashSet<Int3> Reachable(Int3 start) => new(Tree(start).Keys);
 
