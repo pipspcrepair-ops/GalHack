@@ -430,3 +430,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On signs (14 Dec): "Any new symbols and signs go in our existing catalog"
 - On level markers (14 Dec), after "what were the bars and blocks?" and "What do they even mean?": "Yeah keep them"; asked numerals or bars and blocks: "Bars and blocks"
 - On air wording (14 Dec, in the Director's session): "we should be careful with the word oxygen in terms of breathable area." "since air is a mix of chemicals, not just oxygen"; asked gas mix or wording: "Wording only"
+- On air wording, following up (14 Dec, in the Director's session): "Yeah, there's not reason to have complex chemistry, but I take umbrage with the use of the word oxygen in this context"
