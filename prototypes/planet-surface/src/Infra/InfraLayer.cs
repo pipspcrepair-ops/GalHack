@@ -63,13 +63,6 @@ public partial class InfraLayer : Node3D
         /// <summary>A tell here was broken: its rocks are built again, and this is that job.</summary>
         public bool BreakablesStale;
         public Task<TileBuilder> BreakablesJob;
-        /// <summary>
-        /// Its drawing cut against the ground as the streamer draws it near (<see cref="TileBuilder.Cut"/>). A tile started further off
-        /// than <see cref="NearTiles"/> stands uncut, as the far rings show the ground there, and is cut once it comes that near (<see cref="Recut"/>).
-        /// </summary>
-        public bool Cut;
-        /// <summary>Its drawing cut, on a worker, to take the uncut one's place.</summary>
-        public Task<TileBuilder> Recut;
         public readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
     }
 
@@ -179,7 +172,7 @@ public partial class InfraLayer : Node3D
     /// <summary>The tiles, nearest first, each frame (kept, so sorting them allocates nothing).</summary>
     readonly List<(double Reach, long Key, Tile Tile)> _byReach = new();
 
-    /// <summary>A tile's pieces emitted on a worker, its drawing cut against the ground (<paramref name="cut"/>), or not: far off, or its collision only (the world's ticks).</summary>
+    /// <summary>A tile's pieces emitted on a worker, its drawing cut against the ground (<paramref name="cut"/>) or its collision only (the world's ticks).</summary>
     Task<TileBuilder> Emit(int ix, int iz, List<Piece> list, bool cut)
     {
         double ox = ix * TileSize, oz = iz * TileSize;
@@ -192,7 +185,7 @@ public partial class InfraLayer : Node3D
         }));
     }
 
-    Tile StartTile(int ix, int iz, List<Piece> list, bool cut) => new() { Ix = ix, Iz = iz, Building = Emit(ix, iz, list, cut), Cut = cut };
+    Tile StartTile(int ix, int iz, List<Piece> list) => new() { Ix = ix, Iz = iz, Building = Emit(ix, iz, list, cut: true) };
 
     public override void _Process(double delta)
     {
@@ -216,9 +209,8 @@ public partial class InfraLayer : Node3D
             var (ix, iz) = _grid.Canonical(ci + di, cj + dj);
             long key = Key(ix, iz);
             if (_tiles.ContainsKey(key) || !pieces.TryGetValue(key, out var list)) continue;
-            double reach = Math.Min(_grid.Distance(ix, iz, cx, cz), _grid.Distance(ix, iz, ax, az));
-            if (reach > Radius) continue;
-            _tiles[key] = StartTile(ix, iz, list, cut: reach < NearTiles);
+            if (Math.Min(_grid.Distance(ix, iz, cx, cz), _grid.Distance(ix, iz, ax, az)) > Radius) continue;
+            _tiles[key] = StartTile(ix, iz, list);
         }
         // Finished tiles become nodes a step at a time (the mesh, each wreck site or ruin), within a
         // small budget a frame, nearest first; tiles far out are freed.
@@ -271,28 +263,6 @@ public partial class InfraLayer : Node3D
                         foreach (DecoNode gone in wreck.Nodes.Where(n => !n.Visible)) gone.QueueFree();
                         wreck.Nodes.RemoveAll(n => !n.Visible);
                     }
-                    steps++;
-                }
-            }
-            // Come near uncut: cut on a worker, nearest first, and the cut drawing set in the uncut one's place within the frame's budget.
-            if (tile.Done && !tile.Cut)
-            {
-                if (tile.Recut == null)
-                {
-                    if (seen < NearTiles) tile.Recut = Emit(tile.Ix, tile.Iz, pieces[key], cut: true);
-                }
-                else if (tile.Recut.IsCompleted && (steps == 0 || watch.Elapsed.TotalMilliseconds < budget))
-                {
-                    TileBuilder cut = tile.Recut.Result;
-                    tile.Recut = null;
-                    tile.Cut = true;
-                    if (tile.Node.GetNodeOrNull("Mesh") is Node uncut)
-                    {
-                        uncut.Name = "Mesh uncut"; // the old node stays in the tree to the end of the frame
-                        uncut.QueueFree();
-                    }
-                    if (cut.HasContent) tile.Node.AddChild(cut.MeshNode());
-                    tile.BreakablesStale = true; // its tells cut too
                     steps++;
                 }
             }
@@ -1174,14 +1144,11 @@ public sealed partial class TileBuilder
             if (chunk.Collision.Count > 0) BlockSolids.Add((at, chunk));
     }
 
-    /// <summary>Its drawing's node.</summary>
-    public Node3D MeshNode() => new MeshInstance3D { Mesh = DecoGodot.ToMesh(Mesh), Name = "Mesh" };
-
     /// <summary>The tile's nodes as steps for the main thread: its mesh, then each extra. A step may return nothing (it added to a node of its own). Drawing only: its solids arrive on the world's ticks.</summary>
     public Queue<Func<Node3D>> Steps()
     {
         var steps = new Queue<Func<Node3D>>();
-        if (Mesh.Triangles > 0) steps.Enqueue(MeshNode);
+        if (Mesh.Triangles > 0) steps.Enqueue(() => new MeshInstance3D { Mesh = DecoGodot.ToMesh(Mesh), Name = "Mesh" });
         if (Breakables is { HasContent: true }) steps.Enqueue(() => Breakables.ToNode("Breakables"));
         foreach (var make in Extra) steps.Enqueue(make);
         return steps;
