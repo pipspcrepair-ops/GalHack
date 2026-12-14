@@ -1174,10 +1174,10 @@ public sealed partial class TileBuilder
             if (chunk.Collision.Count > 0) BlockSolids.Add((at, chunk));
     }
 
-    /// <summary>The tile's nodes as steps for the main thread: its mesh, then each extra. A step may return nothing (it added to a node of its own). Drawing only: its solids arrive on the world's ticks.</summary>
     /// <summary>Its drawing's node.</summary>
     public Node3D MeshNode() => new MeshInstance3D { Mesh = DecoGodot.ToMesh(Mesh), Name = "Mesh" };
 
+    /// <summary>The tile's nodes as steps for the main thread: its mesh, then each extra. A step may return nothing (it added to a node of its own). Drawing only: its solids arrive on the world's ticks.</summary>
     public Queue<Func<Node3D>> Steps()
     {
         var steps = new Queue<Func<Node3D>>();
