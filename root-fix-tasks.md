@@ -841,7 +841,7 @@ World memory: worlds freed to their records, the start system included (owner, 2
 ---
 
 ## Tier 4: one path per job
-Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs beside Tier 3 (26 Nov).
+Each unifies a job and deletes the copies. Tier 4 needs only Tier 2, so it runs beside Tier 3 (26 Nov). A system that is mostly single-world code is rebuilt fresh against ARCHITECTURE.md, and the old one deleted, never converted piece by piece (owner, 15 Dec; decisions.md).
 
 **T4.1 Harm** [#20](https://github.com/pipspcrepair-ops/GalHack/issues/20) (L, high effort, 2 slices; depends on T2.2 and T2.5, because both rewrite ArmsHost. Its arms part may fold into T2.5's arms slice instead.)
 - **Builds:** one `Harm` event and an adapter per target kind, with one falloff and one health unit.

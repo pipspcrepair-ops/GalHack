@@ -314,6 +314,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **No z-fighting**: nothing flush of another look; one coplanar rule (26 Nov) → root-fix-tasks.md T1.7
 - **Styles change the form**: each style is its own body plan, never one base with bits glued on (16 Nov) → §5, ship-forms.md
 - **Hulks wait**: hulk and wreck forms wait on the NPC ship redesign (1 Dec) → root-fix-tasks.md F13
+- **Single-world systems are rebuilt, not converted** (15 Dec): when a Tier 4 task finds a system is mostly single-world code, it rebuilds that system fresh against ARCHITECTURE.md and deletes the old one, never converting it piece by piece. "I agree with you" → root-fix-tasks.md Tier 4
 
 ### Tone and content rules
 
