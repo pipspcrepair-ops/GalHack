@@ -43,21 +43,21 @@ words: owner, decision, decisions, ruling, rulings, playtest, bug, bugs, built, 
 
 ### Ships and stations
 words: ship, ships, vessel, craft, frigate, carrier, fighter, freighter, corvette, cruiser, shuttle, lander, capital, station, hulk, blueprint, cockpit, deck, decks
-- rules: craft-design-rules.md; ship-forms.md; stock-blueprints-proposal.md; root-fix-tasks.md > T7.39 The stock blueprint library, rebuilt; ship-weapons-spec.md; DESIGN.md > 12. Structure classes and components; DESIGN.md > 13. Power, fuel and mass; DESIGN.md > 14. Movement, flight and travel; DESIGN.md > 16. Boarding and core hijacking
+- rules: craft-design-rules.md; ship-forms.md; stock-blueprints-proposal.md; root-fix-tasks.md > T7.39 The stock blueprint library, rebuilt; ship-weapons-spec.md; DESIGN.md > 12. Structure classes and components; DESIGN.md > 13. Power, fuel and mass; DESIGN.md > 14. Movement, flight and travel; DESIGN.md > 16. Boarding and core hijacking; craft-design-rules.md > 9. Every catalogue row, by role; craft-design-rules.md > 6. Systems: enough of each; device-sizes-table.md > Component directory
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Hull dimensions per class, blocks; floorplan-refs/09-empyrion-ship-plans.md > Interior spans; floorplan-refs/09-empyrion-ship-plans.md > Third pass: interiors per craft class and deck-slice plans; floorplan-refs/09-empyrion-ship-plans.md > Rooms and corridors; floorplan-refs/09-empyrion-ship-plans.md > Stock blueprints and ship figures; ship-forms.md > What Empyrion's ship blueprints show; ship-forms.md > Rules for every big ship; ship-forms.md > Interiors that work; floorplan-refs/04-sealed-ships-eras.md > 5. Ships (general arrangement); floorplan-refs/04-sealed-ships-eras.md > 6. Space station modules; floorplan-refs/12-layout-digest.md > shipyard / spaceport (6 Empyrion references); grid-figures.md > 6. Interiors per craft class
 - references: ship-forms; reference-photos/ships; floorplan-refs/images/09-empyrion; research/Book_2_Starships.pdf; Empyrion configs at Z:/Steam/steamapps/common/Empyrion - Galactic Survival (read only)
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
 
 ### Hovercraft
 words: hovercraft, hover, hv, bike, hoverbike
-- rules: craft-design-rules.md; decisions.md > Design ships, bases and hovercraft as a human builder would; DESIGN.md > 12. Structure classes and components; DESIGN.md > 14. Movement, flight and travel
+- rules: craft-design-rules.md; decisions.md > Design ships, bases and hovercraft as a human builder would; DESIGN.md > 12. Structure classes and components; DESIGN.md > 14. Movement, flight and travel; craft-design-rules.md > 9. Every catalogue row, by role; craft-design-rules.md > 6. Systems: enough of each; device-sizes-table.md > Component directory
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Hull dimensions per class, blocks; floorplan-refs/09-empyrion-ship-plans.md > Third pass: interiors per craft class and deck-slice plans; floorplan-refs/09-empyrion-ship-plans.md > Extra deck plans; ship-forms.md > Small craft
 - references: floorplan-refs/images/09-empyrion; reference-photos/ships
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
 
 ### Bases (player and NPC)
 words: base, bases, npc base, enemy base, player base, flying base, outpost, compound, headquarters, command
-- rules: craft-design-rules.md; poi-kinds-spec.md; place-patterns.md > 1. Per place category; root-fix-tasks.md > F13; DESIGN.md > 11. Building system; DESIGN.md > 12. Structure classes and components; DESIGN.md > 17. NPCs, factions and threats
+- rules: craft-design-rules.md; poi-kinds-spec.md; place-patterns.md > 1. Per place category; root-fix-tasks.md > F13; DESIGN.md > 11. Building system; DESIGN.md > 12. Structure classes and components; DESIGN.md > 17. NPCs, factions and threats; craft-design-rules.md > 9. Every catalogue row, by role; craft-design-rules.md > 6. Systems: enough of each; device-sizes-table.md > Component directory
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Hull dimensions per class, blocks; floorplan-refs/09-empyrion-ship-plans.md > Third pass: interiors per craft class and deck-slice plans; floorplan-refs/09-empyrion-ship-plans.md > Extra deck plans; floorplan-refs/12-layout-digest.md > military / command (6 Empyrion references); floorplan-refs/12-layout-digest.md > outpost (6 Empyrion references); floorplan-refs/12-layout-digest.md > city / colony (6 Empyrion references); floorplan-refs/01-civic-institutional.md > 9. Bunker and military base
 - references: floorplan-refs/images/09-empyrion; reference-photos/bunker
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
