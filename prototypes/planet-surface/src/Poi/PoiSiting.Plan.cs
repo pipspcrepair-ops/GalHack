@@ -77,7 +77,7 @@ public static partial class PoiSiting
         readonly Rng _rng;
         readonly bool _peopled;
         int _living, _stood, _broke;
-        /// <summary>How far each seated place stood from its planned spot, by its index.</summary>
+        /// <summary>How far each place seated in this batch stood from its planned spot, by its index (a seat settled before stands where its satellites were planned).</summary>
         readonly Dictionary<int, (double X, double Z)> _moved = new();
         /// <summary>How long settling took, all batches, ms.</summary>
         public double Ms;
@@ -94,6 +94,7 @@ public static partial class PoiSiting
         public IEnumerable<PlannedPlace> Settle(RegionPlan plan, IReadOnlyList<PlannedPlace> batch)
         {
             var whole = System.Diagnostics.Stopwatch.StartNew();
+            _moved.Clear();
             var jobs = new List<(PlannedPlace Place, FamilyDef Family, PoiState State, int Variant, ulong Spawn, OccupancyRoll Occ)>();
             int cap = _profile.LivingCap;
             foreach (PlannedPlace p in batch)
@@ -171,7 +172,7 @@ public static partial class PoiSiting
                 // A satellite whose seat never stood has nothing to serve: it is left off.
                 if (seat is { Seated: null }) { LastUnseated++; continue; }
                 // Its planned spot, moved as its seat moved.
-                var (mx, mz) = seat != null ? _moved[seat.Index] : (0.0, 0.0);
+                var (mx, mz) = seat != null ? _moved.GetValueOrDefault(seat.Index) : (0.0, 0.0);
                 double x = Mathx.WrapX(j.Place.X + mx, width), z = Mathx.Wrap(j.Place.Z + mz, height);
                 double atX, atZ;
                 if (j.Family.Types.Count > 0)
@@ -190,12 +191,15 @@ public static partial class PoiSiting
                 else
                 {
                     if (made[i] == null) continue;
-                    // A satellite stands in its ring round its seat (L40); any other place in the zone it was planned in, or out of all of them.
+                    // A satellite stands in its ring round its seat (L40); any other place in the zone it was planned in, or out of all of them;
+                    // each clear of the reach of every place that stood (a town's streets, a hamlet's).
                     Region zone = plan.ZoneAt(j.Place.X, j.Place.Z);
                     var (lo, hi) = seat != null ? RegionPlan.Ring(seat.Reach, j.Place.Reach) : (0.0, 0.0);
+                    var by = plan.Places.Where(o => o.Seated != null).ToList();
                     bool Keeps(PoiSite s) => s != null && (seat != null
                         ? plan.Dist(seat.X, seat.Z, s.Center.X, s.Center.Z) is var d && d >= lo && d <= hi
-                        : plan.ZoneAt(s.Center.X, s.Center.Z) == zone);
+                        : plan.ZoneAt(s.Center.X, s.Center.Z) == zone)
+                        && by.All(o => plan.Dist(o.X, o.Z, s.Center.X, s.Center.Z) >= o.Reach + j.Place.Reach);
                     PoiSite site = Seat(made[i], carvings[i], j.State, j.Family, _bare, _map, x, z, _landing, _sites);
                     // Missing its spot, it is tried round its ring (each way round from where it was planned, at that distance and the
                     // ring's middle), else round its spot.

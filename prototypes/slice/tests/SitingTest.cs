@@ -247,7 +247,7 @@ public partial class SitingTest : Node
 
         var one = w.Pois.Where(One).ToList();
         m.Places = one.Count;
-        m.Unseated = plan == null ? "" : string.Join(", ", plan.Places.Where(p => p.Seated == null).GroupBy(p => p.Role).Select(g => $"{g.Count()} {g.Key}"));
+        m.Unseated = plan == null ? "" : string.Join(", ", plan.Places.Where(p => p.Seated == null).GroupBy(p => (p.Role, p.Family)).Select(g => $"{g.Count()} {g.Key.Role} {g.Key.Family}"));
         Region RegionOf(PoiSite p) => p.Planned is { Region: >= 0 } pl && plan != null ? plan.Regions[pl.Region] : null;
         string Kind(PoiSite p) => p.Planned?.Role switch
         {
@@ -340,7 +340,8 @@ public partial class SitingTest : Node
         m.Unrouted = w.Infra.Unrouted;
         m.Served = w.Infra.Places.Count;
         m.Alone = w.Infra.Isolated.Count;
-        var roads = w.Infra.Routes.Where(r => r.Kind != RouteKind.Rail).ToList();
+        // (A road wholly in a blast hole keeps its place in the list with nothing left of it.)
+        var roads = w.Infra.Routes.Where(r => r.Kind != RouteKind.Rail && r.X.Length > 0).ToList();
         foreach (InfraRoute r in roads)
             for (int k = 0; k + 5 < r.X.Length; k += 5)
             {

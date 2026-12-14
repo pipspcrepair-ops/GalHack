@@ -201,8 +201,13 @@ public sealed class RegionPlan
         readonly List<PlannedPlace> _towns = new(), _seats = new(), _hamlets = new(), _shanties = new(), _ports = new(), _depots = new(), _works = new();
         /// <summary>The clusters' towns: those villages stand round (a lone town stays alone).</summary>
         readonly List<PlannedPlace> _hosts = new();
-        /// <summary>The places that stood once settled.</summary>
+        /// <summary>The places that stood once settled; how many have been settled (stood or not).</summary>
         readonly HashSet<PlannedPlace> _stood = new();
+        int _tried;
+        /// <summary>Each town's zone.</summary>
+        readonly Dictionary<PlannedPlace, Region> _zoneOf = new();
+        /// <summary>How many hamlets stand round the clusters' towns.</summary>
+        int _hamletsWanted;
         /// <summary>The theme's wild places waiting for the wild (<see cref="Wild"/>).</summary>
         readonly List<string> _wild = new();
         /// <summary>Open spots counted by 720 m buckets, for <see cref="Wanted"/>.</summary>
@@ -270,9 +275,10 @@ public sealed class RegionPlan
         }
 
         /// <summary>
-        /// The plan, biggest first (L42): the settlement zones with their towns and hamlets, what each town had, the port, the shanty
-        /// towns, the rest of the theme's places round the settlements, all settled; then the zones' reach round what stood; then the
-        /// wild, out between them, settled.
+        /// The plan, biggest first (L42), each seat settled before what is planned round it: the settlement zones with their towns; the
+        /// ports, hamlets and shanty towns round the towns that stood; what each town and hamlet had, the port's camps and the rest of
+        /// the theme's places; what found no ground planned afresh; then the zones' reach round what stood; then the wild, out between
+        /// them, settled.
         /// </summary>
         public void Run()
         {
@@ -301,19 +307,71 @@ public sealed class RegionPlan
                 if (!_buckets.TryGetValue(key, out var list)) _buckets[key] = list = new List<(double, double)>();
                 list.Add(o);
             }
-            foreach (var t in Zones()) Serve(t);
-            Ports();
+            // Each seat stands before what is planned round it: the towns, then the ports and villages round them, then what each had.
+            Zones();
+            int from = _p.Places.Count;
+            PlannedPlace? main = Ports();
+            Hamlets();
             Shanties();
+            Settle(from);
+            from = _p.Places.Count;
+            foreach (PlannedPlace t in _towns.Concat(_hamlets).Where(_stood.Contains).ToList()) Serve(_p.Regions[t.Region], t);
+            if (main != null && _stood.Contains(main)) Camps(main);
             Fill();
-            Settle(0);
+            Settle(from);
+            Again();
+            Links(main);
             Strays();
             Reach();
-            int wild = _p.Places.Count;
+            from = _p.Places.Count;
             Wild();
-            Settle(wild);
+            Settle(from);
         }
 
-        void Settle(int from) => _stood.UnionWith(_settle(_p, _p.Places.Skip(from).ToList()));
+        /// <summary>How many times a place that found no ground is planned afresh.</summary>
+        const int Rounds = 3;
+
+        /// <summary>The places planned since <paramref name="from"/> settled; a satellite that found no ground frees its room round its seat.</summary>
+        void Settle(int from)
+        {
+            _stood.UnionWith(_settle(_p, _p.Places.Skip(from).ToList()));
+            _tried = _p.Places.Count;
+            for (int i = from; i < _tried; i++)
+                if (Lost(_p.Places[i]) && _p.Places[i].Serves >= 0) _satellites[_p.Places[i].Serves]--;
+        }
+
+        /// <summary>A place settled that found no ground.</summary>
+        bool Lost(PlannedPlace p) => p.Index < _tried && !_stood.Contains(p);
+
+        /// <summary>
+        /// Each satellite that found no ground round a seat that stood is planned afresh round it, and each town left with fewer than two
+        /// gets more of the theme's places (L40), settled in turn, a few rounds (rolled again, never left out of its ring).
+        /// </summary>
+        void Again()
+        {
+            for (int round = 0, settled = 0; round < Rounds; round++)
+            {
+                int from = _p.Places.Count;
+                foreach (PlannedPlace p in _p.Places.Skip(settled).Take(from - settled).Where(p => Lost(p) && p.Serves >= 0 && !_ports.Contains(p) && _stood.Contains(_p.Places[p.Serves])).ToList())
+                {
+                    PlannedPlace seat = _p.Places[p.Serves];
+                    if (Near(seat, p.Family, null, p.Reach) is not { } s || Add(p.Family, s.X, s.Z, null, p.Role, p.Why, seat.Index) is not { } q) continue;
+                    q.Reach = p.Reach;
+                    if (p.Region >= 0 && _p.Regions[p.Region] is { Kind: not RegionKind.Zone } r) q.Region = AddRegion(r.Kind, s.X, s.Z, r.Radius, r.Town).Index;
+                    foreach (PlannedLink l in _p.Links.Where(l => l.A == p.Index || l.B == p.Index).ToList())
+                        _p.Links.Add(l with { A = l.A == p.Index ? q.Index : l.A, B = l.B == p.Index ? q.Index : l.B });
+                    foreach (var list in new[] { _hamlets, _shanties, _depots, _works })
+                        if (list.IndexOf(p) is var i and >= 0) list[i] = q;
+                }
+                foreach (PlannedPlace t in _towns)
+                    for (int n = _satellites[t.Index]; n < 2; n++)
+                        if (Choose(_roll.Poi, false) is { } id && Near(t, id) is { } s && Add(id, s.X, s.Z, null, "fill", "part of the town's country", t.Index) is { } p)
+                            _p.Links.Add(new PlannedLink(p.Index, t.Index, "track", "a track out to it"));
+                if (_p.Places.Count == from) return;
+                settled = from;
+                Settle(from);
+            }
+        }
 
         /// <summary>
         /// A place that stood out of its seat's ring has a zone of its own where it stood, so its zone holds it and what rings it. (Only a
@@ -386,17 +444,32 @@ public sealed class RegionPlan
         {
             // What the world's layers ask for, each in its age's own form where its tech doesn't fit.
             var fit = new Dictionary<string, float>();
+            // (Past the world's cap on places lived in, none that could only be lived in.)
+            bool full = _p.Places.Count(p => !Lost(p) && !_shanties.Contains(p) && LivedOnly(p.Family)) >= _profile.LivingCap;
             foreach (var (id, w) in table)
-                if (_profile.ForAge(_lib, _lib.Family(id), Hash.Of(id)) is { } aged && Stands(aged.Id) && (wild || !Wild(aged.Id)))
+                if (_profile.ForAge(_lib, _lib.Family(id), Hash.Of(id)) is { } aged && Stands(aged.Id) && (wild || !Wild(aged.Id)) && !(full && LivedOnly(aged.Id)))
                     fit[aged.Id] = fit.GetValueOrDefault(aged.Id) + w;
             return _roll.Pick(fit, _r);
+        }
+
+        readonly Dictionary<string, bool> _livedOnly = new();
+
+        /// <summary>Whether a family could only stand lived in on this world (every state its odds allow is a living one), as the settler rolls it.</summary>
+        bool LivedOnly(string id)
+        {
+            if (_livedOnly.TryGetValue(id, out bool only)) return only;
+            FamilyDef f = _lib.Family(id);
+            float[] w = _profile.StateWeights(f);
+            if (_roll.States is { } s && Enumerable.Range(0, w.Length).Any(i => w[i] > 0f && s[i] > 0f))
+                w = Enumerable.Range(0, w.Length).Select(i => w[i] > 0f ? s[i] : 0f).ToArray();
+            return _livedOnly[id] = !WorldProfile.Unbuilt(f) && w.Any(v => v > 0f) && Enumerable.Range(0, w.Length).Where(i => w[i] > 0f).All(i => WorldProfile.Living(f, (PoiState)i));
         }
 
         /// <summary>Whether a place of this reach may stand here: at <see cref="Spacing"/> from every planned place, and off the landing.</summary>
         bool Clear(double x, double z, double edge)
         {
             foreach (PlannedPlace o in _p.Places)
-                if (_p.Dist(o.X, o.Z, x, z) < Spacing(edge, o.Reach)) return false;
+                if (!Lost(o) && _p.Dist(o.X, o.Z, x, z) < Spacing(edge, o.Reach)) return false;
             return _p.Dist(_landing.X, _landing.Z, x, z) > edge + 260;
         }
 
@@ -462,19 +535,19 @@ public sealed class RegionPlan
         /// so a town keeps room in its ring for what it had), and a lone settlement is a town: where the roll's towns are too few for
         /// that, its hamlets grew into them. Each zone is seeded where a town would be, on the widest level ground, a zone's width from
         /// the others so real wilderness lies between, the clusters first (on land too small for every zone, lone towns are the ones
-        /// left out); its first town at its heart, its seat. Each hamlet stands round a cluster's town, the one with the fewest
-        /// satellites, nearest its zone's other villages (L39: 0.4 to 1 km): a satellite that names its seat (L40, DF r7).
+        /// left out); its first town at its heart, its seat. The towns are settled first, a town that found no ground planned afresh in
+        /// its zone; a zone's first that stood is its seat, and a zone none stood in is left empty.
         /// </summary>
-        List<(Region Region, PlannedPlace Hub)> Zones()
+        void Zones()
         {
-            var made = new List<(Region, PlannedPlace)>();
             int rolled = Count("town"), all = rolled + Count("hamlet"), shanties = ShantiesWanted(_roll, _profile);
-            if (all == 0) return made;
+            if (all == 0) return;
             double town = GridReach(RegionKind.Town), hamlet = GridReach(RegionKind.Hamlet);
             int settlements = all + shanties;
             // Clark-Evans: a settlement's nearest at random is half the square root of the land each has; in a cluster a town's nearest
-            // is the next town (Spacing), a village's its town's ring; a lone town's, the nearest other zone as the zones would be seeded.
-            double random = 0.5 * Math.Sqrt(_dry.Count * Cell * Cell / settlements), inTown = Spacing(town, town), inVillage = Ring(town, hamlet).Lo;
+            // is the next town (Spacing), a village's its town's ring or the next village (L39: 0.4 to 1 km); a lone town's, the nearest
+            // other zone as the zones would be seeded.
+            double random = 0.5 * Math.Sqrt(_dry.Count * Cell * Cell / settlements), inTown = Spacing(town, town), inVillage = Math.Min(Ring(town, hamlet).Lo, 700);
             var ground = _open.Select(o => (o.X, o.Z, Score: Wanted(o.X, o.Z) + _r.Float() * 5f)).OrderByDescending(o => o.Score).Select(o => (o.X, o.Z)).ToList();
             List<(double X, double Z)> Seed(int count)
             {
@@ -505,62 +578,85 @@ public sealed class RegionPlan
                 double o = Math.Abs(sum / (settlements * random) - Clump);
                 if (o < off) (lone, seeded, off) = (l, at, o);
             }
-            int rest = Clustered(lone), groups = Groups(rest), hamlets = all - lone - rest;
+            int rest = Clustered(lone), groups = Groups(rest);
+            _hamletsWanted = all - lone - rest;
             var sizes = Enumerable.Range(0, groups).Select(g => rest / groups + (g < rest % groups ? 1 : 0)).Concat(Enumerable.Repeat(1, lone)).ToList();
             double reach = ZoneReach(sizes.Count);
             // On land too small for every zone, lone towns are the ones left out.
-            var zones = seeded.Select(o => AddRegion(RegionKind.Zone, o.X, o.Z, reach)).ToList();
-            // Each town's zone's settlements.
-            var of = new Dictionary<PlannedPlace, List<PlannedPlace>>();
+            var zones = seeded.Select((o, k) => (Zone: AddRegion(RegionKind.Zone, o.X, o.Z, reach), Size: sizes[k], Towns: new List<PlannedPlace>())).ToList();
+            foreach (var z in zones)
+                for (int t = 0; t < z.Size; t++) Town(z.Zone, z.Towns, t == 0);
+            Settle(0);
+            // A town that found no ground is planned afresh in its zone, a few rounds.
+            for (int round = 0; round < Rounds; round++)
+            {
+                foreach (var z in zones) z.Towns.RemoveAll(Lost);
+                int from = _p.Places.Count;
+                foreach (var z in zones)
+                    for (int t = z.Towns.Count; t < z.Size; t++) Town(z.Zone, z.Towns, false);
+                if (_p.Places.Count == from) break;
+                Settle(from);
+            }
             for (int k = 0; k < zones.Count; k++)
             {
-                var mine = new List<PlannedPlace>();
-                for (int t = 0; t < sizes[k]; t++)
-                {
-                    if (Hub() is not { } hub) break;
-                    (double X, double Z)? at = mine.Count == 0 ? (zones[k].X, zones[k].Z)
-                        : mine.OrderBy(_ => _r.Float()).Select(from => Spot(from.X, from.Z, 2 * town, 2.8 * town, hub, (x, z) => -0.5f * Wanted(x, z), town)).FirstOrDefault(s => s != null);
-                    if (at is not { } s) continue;
-                    Region region = AddRegion(RegionKind.Town, s.X, s.Z, 900);
-                    region.Town = region.Index;
-                    if (Add(hub, s.X, s.Z, region, "hub", "the heart of a town", -1) is not { } place) continue;
-                    // (A hub's reach is the street grid it lays, GridOf.)
-                    place.Reach = town;
-                    if (mine.Count == 0)
-                    {
-                        zones[k].Town = region.Index;
-                        _seats.Add(place);
-                    }
-                    mine.Add(place);
-                    of[place] = mine;
-                    _towns.Add(place);
-                    if (k < groups) _hosts.Add(place);
-                    made.Add((region, place));
-                }
+                var (zone, _, mine) = zones[k];
+                mine.RemoveAll(Lost);
+                if (mine.Count == 0) continue;
+                zone.Town = mine[0].Region;
+                _seats.Add(mine[0]);
+                foreach (PlannedPlace t in mine) _zoneOf[t] = zone;
+                _towns.AddRange(mine);
+                if (k < groups) _hosts.AddRange(mine);
             }
-            for (int n = 0; n < hamlets; n++)
+        }
+
+        /// <summary>
+        /// A town of a zone: its first at the zone's heart (<paramref name="heart"/>), the next a town's spacing out from one that stands
+        /// (L39: 0.7 to 1.3 km), on the widest level ground going; where none stands yet, anywhere in its zone.
+        /// </summary>
+        void Town(Region zone, List<PlannedPlace> mine, bool heart)
+        {
+            if (Hub() is not { } hub) return;
+            double town = GridReach(RegionKind.Town);
+            float Open(double x, double z) => -0.5f * Wanted(x, z);
+            (double X, double Z)? at = heart ? (zone.X, zone.Z)
+                : mine.Count > 0 ? mine.OrderBy(_ => _r.Float()).Select(from => Spot(from.X, from.Z, 2 * town, 2.8 * town, hub, Open, town)).FirstOrDefault(s => s != null)
+                : Spot(zone.X, zone.Z, 0, zone.Radius, hub, Open, town);
+            if (at is not { } s) return;
+            Region region = AddRegion(RegionKind.Town, s.X, s.Z, 900);
+            region.Town = region.Index;
+            if (Add(hub, s.X, s.Z, region, "hub", "the heart of a town", -1) is not { } place) return;
+            // (A hub's reach is the street grid it lays, GridOf.)
+            place.Reach = town;
+            mine.Add(place);
+        }
+
+        /// <summary>
+        /// The hamlets, each round a cluster's town that stood, the one with the fewest satellites, nearest its zone's other villages
+        /// (L39: 0.4 to 1 km): a satellite that names its seat (L40, DF r7).
+        /// </summary>
+        void Hamlets()
+        {
+            double hamlet = GridReach(RegionKind.Hamlet);
+            for (int n = 0; n < _hamletsWanted; n++)
             {
                 if (Hub() is not { } hub) continue;
                 foreach (PlannedPlace seat in _hosts.OrderBy(h => _satellites[h.Index]))
                 {
-                    var villages = of[seat].Where(h => _p.Regions[h.Region].Kind == RegionKind.Hamlet).ToList();
+                    var villages = _hamlets.Where(h => _zoneOf[_p.Places[h.Serves]] == _zoneOf[seat]).ToList();
                     if (Near(seat, hub, (x, z) => Neighbourly(villages, x, z), hamlet) is not { } s) continue;
                     Region region = AddRegion(RegionKind.Hamlet, s.X, s.Z, 500, seat.Region);
                     if (Add(hub, s.X, s.Z, region, "hub", "a hamlet round its town", seat.Index) is not { } place) break;
                     place.Reach = hamlet;
-                    of[seat].Add(place);
                     _hamlets.Add(place);
-                    made.Add((region, place));
                     break;
                 }
             }
-            return made;
         }
 
         /// <summary>What a town had, round it as its satellites (<see cref="Near"/>): its needs, what it lived on, what fed it, where its railway ended, the land that fed it.</summary>
-        void Serve((Region Region, PlannedPlace Hub) t)
+        void Serve(Region town, PlannedPlace hub)
         {
-            var (town, hub) = t;
             float h0 = _land.Height(town.X, town.Z);
             bool isTown = town.Kind == RegionKind.Town;
             foreach (string need in isTown ? _roll.Needs.AsEnumerable() : Array.Empty<string>())
@@ -634,11 +730,8 @@ public sealed class RegionPlan
         /// <summary>The seats a place may stand round: the zones' towns, or on a world with none, its ports.</summary>
         List<PlannedPlace> Seats() => _towns.Count > 0 ? _towns : _ports;
 
-        /// <summary>
-        /// The port by a zone's seat (each lesser one by the next zone's), its camps and pads round it on a world that ran for it, or
-        /// where no zone has room, a zone of its own. Highways to it from every town, and the railway, if the world had one.
-        /// </summary>
-        void Ports()
+        /// <summary>The port by a zone's seat (each lesser one by the next zone's), or where no zone has room, a zone of its own; the main one.</summary>
+        PlannedPlace? Ports()
         {
             FamilyDef? port = _profile.PortFamily(_lib);
             var seats = _seats;
@@ -683,18 +776,30 @@ public sealed class RegionPlan
                             _p.Links.Add(new PlannedLink(p.Index, main.Index, "road", "a road between ports"));
                         }
                     }
-                    FamilyDef? scrappy = _lib.Families.FirstOrDefault(f => f.Tags.Contains("scrappy")), camp = _lib.Families.FirstOrDefault(f => f.Tags.Contains("evacuation"));
-                    int pads = Math.Max(_profile.ScrappyPorts, _roll.RegionCount("scrappy_pad")), camps = Math.Max(_profile.EvacuationCamps, _roll.RegionCount("camp"));
-                    void Crowd(FamilyDef? f, int count, string why)
-                    {
-                        for (int k = 0; f != null && k < count; k++)
-                            if (Near(main, f.Id) is { } s && Add(f.Id, s.X, s.Z, _p.Regions[main.Region], "camp", why, main.Index) is { } p)
-                                _p.Links.Add(new PlannedLink(p.Index, main.Index, "track", why));
-                    }
-                    Crowd(scrappy, pads, "a pad thrown up when the queue stopped moving");
-                    Crowd(camp, camps, "where the queue slept");
                 }
             }
+            return main;
+        }
+
+        /// <summary>The main port's camps and pads round where it stood, on a world that ran for it.</summary>
+        void Camps(PlannedPlace main)
+        {
+            FamilyDef? scrappy = _lib.Families.FirstOrDefault(f => f.Tags.Contains("scrappy")), camp = _lib.Families.FirstOrDefault(f => f.Tags.Contains("evacuation"));
+            int pads = Math.Max(_profile.ScrappyPorts, _roll.RegionCount("scrappy_pad")), camps = Math.Max(_profile.EvacuationCamps, _roll.RegionCount("camp"));
+            void Crowd(FamilyDef? f, int count, string why)
+            {
+                for (int k = 0; f != null && k < count; k++)
+                    if (Near(main, f.Id) is { } s && Add(f.Id, s.X, s.Z, _p.Regions[main.Region], "camp", why, main.Index) is { } p)
+                        _p.Links.Add(new PlannedLink(p.Index, main.Index, "track", why));
+            }
+            Crowd(scrappy, pads, "a pad thrown up when the queue stopped moving");
+            Crowd(camp, camps, "where the queue slept");
+        }
+
+        /// <summary>Highways joining the towns that stood, by the nearest, and to the port; the railway, if the world had one.</summary>
+        void Links(PlannedPlace? main)
+        {
+            if (main != null && !_stood.Contains(main)) main = null;
             // Towns joined to each other, by the nearest, and to the port.
             var hubs = _towns.ToList();
             if (main != null) hubs.Add(main);
@@ -713,12 +818,12 @@ public sealed class RegionPlan
             }
             // The railway: from a depot to the next depot, and on to the port. Every line ends somewhere that was built for it.
             if (!Railed) return;
-            var depots = _depots;
+            var depots = _depots.Where(_stood.Contains).ToList();
             for (int k = 0; k + 1 < depots.Count; k++)
                 _p.Links.Add(new PlannedLink(depots[k].Index, depots[k + 1].Index, "rail", "the line between the towns' depots"));
             if (main != null && depots.Count > 0)
                 _p.Links.Add(new PlannedLink(depots.OrderBy(d => _p.Dist(d.X, d.Z, main.X, main.Z)).First().Index, main.Index, "rail", "the line to the port"));
-            foreach (PlannedPlace works in _works)
+            foreach (PlannedPlace works in _works.Where(_stood.Contains))
                 if (depots.OrderBy(d => _p.Dist(d.X, d.Z, works.X, works.Z)).FirstOrDefault() is { } d)
                     _p.Links.Add(new PlannedLink(d.Index, works.Index, "rail", "a spur from the depot to the works"));
         }
@@ -760,8 +865,8 @@ public sealed class RegionPlan
 
         /// <summary>
         /// The rest of the theme's places round the settlements they'd have stood by, each round the seat with the fewest satellites, until
-        /// every town has two at least (L40); its wild kinds wait for the wild. Then the zones' country: of the civil places, a share
-        /// (<see cref="Country"/>) stands out in a zone away from its settlements, as far as seating may move either clear of 1.5 km.
+        /// every town has two at least (L40); its wild kinds wait for the wild. Then the zones' country: of the civil minor places, a
+        /// share (<see cref="Country"/>) stands out in a zone away from its settlements, as far as seating may move either clear of 1.5 km.
         /// </summary>
         void Fill()
         {
@@ -780,23 +885,26 @@ public sealed class RegionPlan
                     && Add(id, s.X, s.Z, _p.Regions[near.Region], "fill", blast ? "where the strike on the town came down" : "part of the town's country", near.Index) is { } p)
                     _p.Links.Add(new PlannedLink(p.Index, near.Index, "track", "a track out to it"));
             }
-            var settled = _towns.Concat(_hamlets).Concat(_shanties).ToList();
-            int minor = _p.Places.Count - settled.Count - _ports.Count, country = 0;
-            for (int k = 0; _seats.Count > 0 && country < Country * (minor + country) && k < 4 * want; k++)
+            // (Its minor places already that far out count to the share: a works estate's, a big seat's ring's.)
+            var settled = _towns.Concat(_hamlets).Concat(_shanties).Where(p => !Lost(p)).ToList();
+            var minor = _p.Places.Where(p => !Lost(p) && !settled.Contains(p) && !_ports.Contains(p) && !_lib.Family(p.Family).Tags.Contains("settlement")).ToList();
+            int far = minor.Count(p => settled.All(h => _p.Dist(h.X, h.Z, p.X, p.Z) > 1500)), all = minor.Count;
+            for (int k = 0; _seats.Count > 0 && far < Country * all && k < 4 * want; k++)
             {
                 PlannedPlace seat = _seats[k % _seats.Count];
                 Region zone = _p.Regions.First(r => r.Kind == RegionKind.Zone && r.Town == seat.Region);
                 if (Choose(_roll.Poi, false) is not { } id) break;
                 if (Spot(zone.X, zone.Z, 0, zone.Radius - ReachOf(_lib.Family(id)) - RegionPlan.Settle, id, (x, z) => settled.Any(h => _p.Dist(h.X, h.Z, x, z) < 1500 + 2 * RegionPlan.Settle) ? float.PositiveInfinity : 0f) is not { } s
                     || Add(id, s.X, s.Z, null, "fill", "out in the town's country", -1) is not { } p) continue;
-                country++;
+                far++;
+                all++;
                 _p.Links.Add(new PlannedLink(p.Index, seat.Index, "track", "a track out to it"));
             }
         }
 
         /// <summary>
         /// Each zone's reach: out past the farthest place that stood in it (each civil place in the zone it's nearest), then all of them
-        /// alike further, until together they hold their share of the dry land (L38: 25 to 30%).
+        /// alike further, until together they hold their share of the dry land (L38: 25 to 30%); a zone nothing stood in has none.
         /// </summary>
         void Reach()
         {
@@ -813,7 +921,7 @@ public sealed class RegionPlan
                 int held = 0;
                 foreach (var (x, z) in _dry)
                     for (int i = 0; i < zones.Count; i++)
-                        if (_p.Dist(zones[i].X, zones[i].Z, x, z) <= Math.Max(r, need[i])) { held++; break; }
+                        if (need[i] > 0 && _p.Dist(zones[i].X, zones[i].Z, x, z) <= Math.Max(r, need[i])) { held++; break; }
                 return held;
             }
             double lo = 0, hi = Math.Max(_land.Width, _land.Depth), want = ZoneShare * _dry.Count;
@@ -823,7 +931,7 @@ public sealed class RegionPlan
                 if (Held(mid) < want) lo = mid;
                 else hi = mid;
             }
-            for (int i = 0; i < zones.Count; i++) zones[i].Radius = Math.Max(lo, need[i]);
+            for (int i = 0; i < zones.Count; i++) zones[i].Radius = need[i] > 0 ? Math.Max(lo, need[i]) : 0;
         }
 
         /// <summary>
