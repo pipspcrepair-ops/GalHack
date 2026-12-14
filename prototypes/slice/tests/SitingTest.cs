@@ -76,7 +76,7 @@ public partial class SitingTest : Node
         public string Tag;
         public bool Inhabited;
         public double BuildMs, DryKm2, ZoneKm2, R = double.NaN, NnSum, NnRandom;
-        public int Places, Settlements, Towns, Hamlets, Minor, MinorNear, DryCells, ZoneCells, Civil, Wild, Unrouted, Served, Alone, Loops = -1;
+        public int Places, Settlements, Towns, Hubs, Hamlets, Minor, MinorNear, DryCells, ZoneCells, Civil, Wild, Unrouted, Served, Alone, Loops = -1;
         public readonly List<string> TypedOut = new(), CivilOut = new(), WildIn = new(), Crowded = new(), Unnamed = new(), BadCount = new(), OutOfRing = new();
         public readonly List<double> TownNn = new(), VillageNn = new(), Grades = new(), SatGaps = new();
         public int Km, Majors, Satellites, Villages;
@@ -199,10 +199,11 @@ public partial class SitingTest : Node
             $"{(outRing > 0 ? ": " + Worst(m => m.OutOfRing) : "")})");
         int named = lived.Sum(m => m.Villages);
         Check(named > 0 && unnamed == 0, $"L40 every village names its seat, a hamlet its town ({unnamed} of {named} not{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
-        // L43: a tree plus a few loops, grade median 6% (pooled); the loops are between towns, so on every world of two towns or more.
-        int loopless = lived.Count(m => m.Loops == 0 && m.Towns >= 2), served = lived.Sum(m => m.Served), alone = lived.Sum(m => m.Alone);
+        // L43: a tree plus a few loops, grade median 6% (pooled); each town and the port joins the nearest two before it, so a loop on
+        // every world of three of them or more.
+        int loopless = lived.Count(m => m.Loops == 0 && m.Hubs >= 3), served = lived.Sum(m => m.Served), alone = lived.Sum(m => m.Alone);
         Check(grades.Count > 0 && Median(grades) <= 0.06 && loopless == 0 && alone * 20 <= served,
-            $"L43 the roads still keep their rules: deck grade median at most 6% ({Median(grades) * 100:F1}%), loops on every world of two towns or more " +
+            $"L43 the roads still keep their rules: deck grade median at most 6% ({Median(grades) * 100:F1}%), loops on every world of three towns and ports or more " +
             $"({loopless} without), no more than one in 20 of the places they serve left alone ({alone} of {served})");
     }
 
@@ -265,6 +266,8 @@ public partial class SitingTest : Node
         if (w.Infra.City is { Sites.Count: > 0 } city) settle.Add((city.CenterX, city.CenterZ, city.Radius, "city", null));
         m.Settlements = settle.Count;
         m.Towns = settle.Count(s => s.Kind == "town");
+        // (The highways' nodes: the towns and the main port.)
+        m.Hubs = m.Towns + one.Count(p => p.Planned is { Primary: true });
         m.Hamlets = settle.Count(s => s.Kind == "hamlet");
         double land = m.DryKm2 * 1e6;
         if (settle.Count >= 3)

@@ -344,8 +344,9 @@ public sealed class RegionPlan
         bool Lost(PlannedPlace p) => p.Index < _tried && !_stood.Contains(p);
 
         /// <summary>
-        /// Each satellite that found no ground round a seat that stood is planned afresh round it, and each town left with fewer than two
-        /// gets more of the theme's places (L40), settled in turn, a few rounds (rolled again, never left out of its ring).
+        /// Each satellite that found no ground round a seat that stood is planned afresh round it, each place of a zone's country out in
+        /// its zone, and each town left with fewer than two gets more of the theme's places (L40), settled in turn, a few rounds (rolled
+        /// again, never left out of its ring).
         /// </summary>
         void Again()
         {
@@ -363,6 +364,8 @@ public sealed class RegionPlan
                     foreach (var list in new[] { _hamlets, _shanties, _depots, _works })
                         if (list.IndexOf(p) is var i and >= 0) list[i] = q;
                 }
+                foreach (var (p, seat) in _country.Where(c => c.Place.Index >= settled && Lost(c.Place)).ToList())
+                    Afield(seat, p.Family);
                 foreach (PlannedPlace t in _towns)
                     for (int n = _satellites[t.Index]; n < 2; n++)
                         if (Choose(_roll.Poi, false) is { } id && Near(t, id) is { } s && Add(id, s.X, s.Z, null, "fill", "part of the town's country", t.Index) is { } p)
@@ -800,16 +803,15 @@ public sealed class RegionPlan
         void Links(PlannedPlace? main)
         {
             if (main != null && !_stood.Contains(main)) main = null;
-            // Towns joined to each other, by the nearest, and to the port.
+            // Towns joined to each other and to the port: each to the nearest two joined before it, a tree plus a loop at each (L43).
             var hubs = _towns.ToList();
             if (main != null) hubs.Add(main);
             var joined = new List<PlannedPlace>();
             string big = _profile.Before == TechLevel.Low ? "road" : "highway";
             foreach (PlannedPlace h in hubs.OrderBy(h => h.Primary ? 0 : 1).ThenBy(h => h.Index))
             {
-                if (joined.Count > 0)
+                foreach (PlannedPlace near in joined.OrderBy(j => _p.Dist(j.X, j.Z, h.X, h.Z)).Take(2))
                 {
-                    PlannedPlace near = joined.OrderBy(j => _p.Dist(j.X, j.Z, h.X, h.Z)).First();
                     // The port is the network's main node, whatever the world's roads are like.
                     bool rural = _roll.Road == "track" && !h.Primary && !near.Primary;
                     _p.Links.Add(new PlannedLink(near.Index, h.Index, rural ? "track" : big, "between towns"));
@@ -832,7 +834,7 @@ public sealed class RegionPlan
         /// Shanty towns: survivors' shacks of salvage (the survivor hamlet's kit, laid out by the architect)
         /// where survivors would gather: round an old town's edge, by water. One on a world where people survive,
         /// more where its fall left many with nothing and where it is poor; none where nobody does. Each names
-        /// the town it gathered round.
+        /// the town it gathered round, the one with the best spot for it.
         /// </summary>
         void Shanties()
         {
@@ -849,12 +851,14 @@ public sealed class RegionPlan
                     if (_land.Wet(Wrap(x + Math.Cos(a * Math.PI / 4) * 260, _land.Width), Wrap(z + Math.Sin(a * Math.PI / 4) * 260, _land.Depth))) wet++;
                 return -4f * Math.Min(wet, 3);
             }
-            // A neighbour to the other villages too (L39: 0.4 to 1 km).
+            // A neighbour to the other villages too (L39: 0.4 to 1 km): round whichever town has the best spot for it.
             var villages = _hamlets.Concat(_shanties);
+            float Prefer(double x, double z) => ByWater(x, z) + Neighbourly(villages, x, z);
             for (int i = 0; i < n; i++)
             {
-                PlannedPlace seat = seats[i % seats.Count];
-                if (Near(seat, shack, (x, z) => ByWater(x, z) + Neighbourly(villages, x, z)) is not { } s) continue;
+                var best = seats.Select(h => (Seat: h, At: Near(h, shack, Prefer))).Where(c => c.At != null).OrderBy(c => Prefer(c.At!.Value.X, c.At!.Value.Z)).FirstOrDefault();
+                if (best.At is not { } s) continue;
+                PlannedPlace seat = best.Seat;
                 Region region = AddRegion(RegionKind.Hamlet, s.X, s.Z, 350, seat.Region);
                 if (Add(shack, s.X, s.Z, region, "shanty", "survivors' shacks at an old town's edge", seat.Index) is { } p) _shanties.Add(p);
             }
@@ -890,16 +894,27 @@ public sealed class RegionPlan
             var minor = _p.Places.Where(p => !Lost(p) && !settled.Contains(p) && !_ports.Contains(p) && !_lib.Family(p.Family).Tags.Contains("settlement")).ToList();
             int far = minor.Count(p => settled.All(h => _p.Dist(h.X, h.Z, p.X, p.Z) > 1500)), all = minor.Count;
             for (int k = 0; _seats.Count > 0 && far < Country * all && k < 4 * want; k++)
-            {
-                PlannedPlace seat = _seats[k % _seats.Count];
-                Region zone = _p.Regions.First(r => r.Kind == RegionKind.Zone && r.Town == seat.Region);
-                if (Choose(_roll.Poi, false) is not { } id) break;
-                if (Spot(zone.X, zone.Z, 0, zone.Radius - ReachOf(_lib.Family(id)) - RegionPlan.Settle, id, (x, z) => settled.Any(h => _p.Dist(h.X, h.Z, x, z) < 1500 + 2 * RegionPlan.Settle) ? float.PositiveInfinity : 0f) is not { } s
-                    || Add(id, s.X, s.Z, null, "fill", "out in the town's country", -1) is not { } p) continue;
-                far++;
-                all++;
-                _p.Links.Add(new PlannedLink(p.Index, seat.Index, "track", "a track out to it"));
-            }
+                if (Afield(_seats[k % _seats.Count], Choose(_roll.Poi, false)) != null)
+                {
+                    far++;
+                    all++;
+                }
+        }
+
+        /// <summary>The zones' country: each place out in its seat's zone, with the seat whose zone it stands in.</summary>
+        readonly List<(PlannedPlace Place, PlannedPlace Seat)> _country = new();
+
+        /// <summary>One of the theme's places out in a seat's zone, clear of its settlements by 1.5 km as far as seating may move either.</summary>
+        PlannedPlace? Afield(PlannedPlace seat, string? id)
+        {
+            if (id == null) return null;
+            Region zone = _p.Regions.First(r => r.Kind == RegionKind.Zone && r.Town == seat.Region);
+            var settled = _towns.Concat(_hamlets).Concat(_shanties).Where(p => !Lost(p)).ToList();
+            if (Spot(zone.X, zone.Z, 0, zone.Radius - ReachOf(_lib.Family(id)) - RegionPlan.Settle, id, (x, z) => settled.Any(h => _p.Dist(h.X, h.Z, x, z) < 1500 + 2 * RegionPlan.Settle) ? float.PositiveInfinity : 0f) is not { } s
+                || Add(id, s.X, s.Z, null, "fill", "out in the town's country", -1) is not { } p) return null;
+            _p.Links.Add(new PlannedLink(p.Index, seat.Index, "track", "a track out to it"));
+            _country.Add((p, seat));
+            return p;
         }
 
         /// <summary>
