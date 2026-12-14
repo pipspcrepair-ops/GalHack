@@ -428,3 +428,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On signs (14 Dec): "It's vital that signs are placed correctly"
 - On signs (14 Dec): "So have the agent identify ideal places for signs"
 - On signs (14 Dec): "Any new symbols and signs go in our existing catalog"
+- On level markers (14 Dec), after "what were the bars and blocks?" and "What do they even mean?": "Yeah keep them"; asked numerals or bars and blocks: "Bars and blocks"
