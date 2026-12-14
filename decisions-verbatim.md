@@ -438,3 +438,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On seating (14 Dec, relayed by the procgen designer): "Alright, we're spending a lot of time on this. At some point we'll have to say 'good enough' and move on"
 - On a whip-tailed body at the desk seat (14 Dec, relayed by the procgen designer): "he not even sitting on the seat anymore"
 - On sewer and underground work (14 Dec), told it peaked at about 60% of commits on 11 and 12 Dec and three known failures remain: "alright, park it"
+- Then (14 Dec): "park sewer"
