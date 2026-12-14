@@ -448,3 +448,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On seating (14 Dec): "I think we're done with chair sitting"
 - On the one seated hand-on-hand overlap, parked with the rest (14 Dec): "Leave it and continue"
 - On the test bar for merge piece 1 (14 Dec): "The 30-40 runs"
+- On fixes that only make one world pass (15 Dec), after "How did we end up making things so fragile? It feels like something that works fine on one world is broken on another": "Catch it at placement from now on"
