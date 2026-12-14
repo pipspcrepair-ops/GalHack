@@ -189,7 +189,9 @@ public static class LayoutCheck
         {
             var room = layout.Modules[s.Module];
             if (room.Cells.Any(reach.Contains)) { problems.Add($"hidden room at {room.Min} is reachable without breaking in"); continue; }
-            if (!new NavGrid(g, layout.Occupied, x.Lifts, x.InSpace, new HashSet<Int3>(s.WallCells)).Reaches(layout.EntranceCell, new HashSet<Int3>(room.Cells))) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
+            var broken = g.Clone();
+            foreach (Int3 w in s.WallCells) broken.Set(w, Block.Air);
+            if (!new NavGrid(broken, layout.Occupied, x.Lifts, x.InSpace).Reaches(layout.EntranceCell, new HashSet<Int3>(room.Cells))) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
         }
 
         // Breaches are alternative ways in: from the lip, down the slope, into the room.
