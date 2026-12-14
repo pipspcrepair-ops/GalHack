@@ -1,5 +1,7 @@
 # World themes
 
+*Superseded in part (14 Dec): every door opens by hand, so a "locked" rack, larder, locker or strongroom reads as guarded by depth and guards, or as a false wall hiding a cache, never a lock (decisions.md "No locks"). There are no written logs and no dialogue, so logs, ledgers, notes and letters read as wordless things: signs, labels, tallies and pictograms (decisions.md "No written logs, no dialogue"). The themes' layers now live in world-layers.md, which wins where the two differ.*
+
 A theme is a seeded flavour that sits on top of a world profile (pre-collapse tech, post-collapse tech, starport class, main trade). It does not replace the terrain generator. It biases it, and it decides what the region planner builds, which POI families dominate, what is inside them, and what lives there. Every world rolls one primary theme, and about one world in four rolls a secondary theme in one region (a "mixed" world). A theme only changes odds and contents, so any theme can appear on any suitable terrain.
 
 How to read an entry:

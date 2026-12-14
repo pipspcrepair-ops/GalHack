@@ -8,6 +8,8 @@ DESIGN.md section 5 had already set the direction. The first try ignored it:
 - bold livery;
 - the more alien the builder, the weirder the ship.
 
+**Read with** craft-design-rules.md (every ship, hovercraft and base design rule, and section 9's core structure spec sheet). No stock design starts until every component it carries is built (decisions.md "Ship designs wait for their components", 14 Dec).
+
 ## What went wrong
 
 - **One shape for everyone.** Every faction was the same long box: a flat bottom, a chamfered bow and a little tower on top at the back. That is a sea ship: a hull on a waterline with a bridge on its deck.

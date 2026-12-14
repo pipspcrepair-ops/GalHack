@@ -37,7 +37,9 @@ A mount plate filling the footprint, a turning ring, a head, and barrels or laun
 | Plasma | heavy turret | 4×4 | 1.95 / 3.6 m | Plasma turret 3×1×3 (heavy in DESIGN, so a size up) |
 | Artillery | heavy turret | 5×5 | 2.45 / 5.5 m | Artillery turret 5×2×5 |
 
-## The owner's choice: a turning turret against the inside-the-box rule
+## The owner's choice: a turning turret against the inside-the-box rule (settled: A)
+
+**Settled 12 Dec: A, everything inside the box** (decisions.md "Turrets: everything inside the box"; the owner first said C to Planning, then confirmed A in the designer's session). B and C below are the options as drawn, kept for the record; nothing rises, retracts or swings past the box. Projectile weapons have a true open bore at the muzzle, beams none (decisions.md "Guns have bores, lasers don't", 13 Dec).
 
 A turret's barrels sweep a dome round the pivot. The rule says nothing goes outside a block's box. Drawn for each turret:
 
