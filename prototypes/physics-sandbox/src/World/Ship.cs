@@ -53,7 +53,7 @@ public sealed class Ship
         Field = new StructureField(body, structure);
         if (body.Kind == BodyKind.Vessel)
         {
-            Spec = new StructureVessel(structure, world.Handling);
+            Spec = new StructureVessel(structure, world.Handling, banked: false); // (the sandbox keeps no charge)
             Flight = new HandlingFlight(Spec, world.Handling) { Base = structure.Mode == CoreMode.Base };
         }
         Seat = StructureBridge.SeatOf(structure);
