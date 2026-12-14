@@ -155,12 +155,13 @@ public partial class StairsTest : Node
         for (int i = 1; i < hull.Palette.Count; i++) cut.Palette.Intern(hull.Palette[(ushort)i], hull.Palette.NameOf((ushort)i));
         foreach (var (p, blk) in hull.Blocks())
             if (p.X >= lo.X && p.Y >= lo.Y && p.Z >= lo.Z && p.X <= hi.X && p.Y <= hi.Y && p.Z <= hi.Z && cat.Types[blk.Type].IsArmor) cut.Set(p, blk);
-        // Beside the bunker's way out (the ground round it is built), a metre over the highest ground under it.
+        // Beside the bunker's way out (the ground round it is built), a metre over the highest ground under it as it stands (over a
+        // frozen sea's ice, not on the bed under it): under every cell of the cut, wherever in the hull's frame its flight lies.
         Vector3 at = _game.Bunker.Outside + new Vector3(12f, 0f, 12f);
-        float ground = float.MinValue;
-        for (int i = -12; i <= 12; i += 3)
-            for (int j = -12; j <= 12; j += 3) ground = MathF.Max(ground, _game.Zone.Grounds.Natural(at.X + i, at.Z + j));
-        at.Y = ground + 1f - lo.Y * cat.Grid.CellSize;
+        float ground = float.MinValue, c = cat.Grid.CellSize;
+        for (float x = lo.X - 0.5f; x <= hi.X + 0.5f; x += 0.5f)
+            for (float z = lo.Z - 0.5f; z <= hi.Z + 0.5f; z += 0.5f) ground = MathF.Max(ground, _game.Zone.Grounds.Top(at.X + x * c, at.Z + z * c));
+        at.Y = ground + 1f - lo.Y * c;
         Vessel v = Vessel.SpawnGroundWreck(_game.Zone, cut, at.ToNumerics(), N.Quaternion.Identity);
         foreach (int x in _drive.Wait(60)) yield return x;
         Vector3 Floor(Int3 c) => v.ToWorld(StructureBridge.CellCenter(cut, c) - N.Vector3.UnitY * 0.5f * cat.Grid.CellSize);
