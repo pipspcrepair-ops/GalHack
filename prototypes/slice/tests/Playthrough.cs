@@ -755,6 +755,21 @@ public sealed class Playthrough
     }
 
     /// <summary>
+    /// The face on a structure's ground level, nearest its core, where a block goes on whole as the build tool turns it: found on the
+    /// structure as it stands, so a device's size or a block built before never stands in its way.
+    /// </summary>
+    public (Int3 on, Dir face) RoomFor(Vessel v, string block)
+    {
+        GalHack.Structures.Structure s = v.Structure;
+        BlockType type = Game.Zone.Data.Catalogue.Type(block);
+        Block b = Building.Make(s, type, null, Game.Builder.Rot);
+        foreach (var (cell, _) in s.Cells().Where(c => c.pos.Y == 0).OrderBy(c => Math.Abs(c.pos.X) + Math.Abs(c.pos.Z)).ThenBy(c => c.pos.X).ThenBy(c => c.pos.Z))
+            foreach (Dir face in new[] { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ })
+                if (!s.Has(cell + face.Vec()) && Building.Check(s, Footprint.AnchorFor(type, b.Rot, cell + face.Vec(), face), b) == PlaceError.None) return (cell, face);
+        throw new InvalidOperationException($"no face on {s.Name}'s ground level takes a {type.Id} whole");
+    }
+
+    /// <summary>
     /// Places the block on a toolbar slot against one face of a structure's block, by looking at
     /// that face and clicking, from where the sleeper stands. True if a block went down there.
     /// </summary>

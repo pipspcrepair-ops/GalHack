@@ -284,12 +284,10 @@ public partial class LoopTest : FocusScene
         foreach (int x in Play.CloseMenu()) yield return x;
         Vector3 core = _base.Body.Position.ToGodot();
         int placed = 0;
-        var steps = new (int slot, Int3 on, Dir face)[]
+        var steps = new (string block, int slot)[] { ("container", 4), ("container", 4), ("generator", 5), ("smallfab", 6), ("steel", 8), ("steel", 8) };
+        foreach (var (block, slot) in steps)
         {
-            (4, Int3.Zero, Dir.PosX), (4, new Int3(1, 0, 0), Dir.PosX), (5, Int3.Zero, Dir.NegX), (6, Int3.Zero, Dir.PosZ), (8, Int3.Zero, Dir.NegZ), (8, new Int3(0, 0, -1), Dir.NegZ),
-        };
-        foreach (var (slot, on, face) in steps)
-        {
+            var (on, face) = Play.RoomFor(_base, block);
             Vector3 faceAt = _base.ToWorld(StructureBridge.CellCenter(_base.Structure, on) + face.Vec().ToVector3() * 1f);
             Vector3 outward = (faceAt - core) with { Y = 0f };
             foreach (int x in Play.WalkAround(core, faceAt + outward.Normalized() * 4f, 9f)) yield return x;
