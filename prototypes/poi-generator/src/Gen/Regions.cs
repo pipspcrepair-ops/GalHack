@@ -314,6 +314,7 @@ public sealed class RegionPlan
             Hamlets();
             Shanties();
             Settle(from);
+            Strays();
             from = _p.Places.Count;
             foreach (PlannedPlace t in _towns.Concat(_hamlets).Where(_stood.Contains).ToList()) Serve(_p.Regions[t.Region], t);
             if (main != null && _stood.Contains(main)) Camps(main);
@@ -367,9 +368,13 @@ public sealed class RegionPlan
                 foreach (var (p, seat) in _country.Where(c => c.Place.Index >= settled && Lost(c.Place)).ToList())
                     Afield(seat, p.Family);
                 foreach (PlannedPlace t in _towns)
-                    for (int n = _satellites[t.Index]; n < 2; n++)
+                    // (A few picks each: on scant ground a smaller place may stand where the first could not.)
+                    for (int n = _satellites[t.Index], picks = 0; n < 2 && picks < 6; picks++)
                         if (Choose(_roll.Poi, false) is { } id && Near(t, id) is { } s && Add(id, s.X, s.Z, null, "fill", "part of the town's country", t.Index) is { } p)
+                        {
                             _p.Links.Add(new PlannedLink(p.Index, t.Index, "track", "a track out to it"));
+                            n++;
+                        }
                 if (_p.Places.Count == from) return;
                 settled = from;
                 Settle(from);
@@ -378,14 +383,23 @@ public sealed class RegionPlan
 
         /// <summary>
         /// A place that stood out of its seat's ring has a zone of its own where it stood, so its zone holds it and what rings it. (Only a
-        /// typed place can: it is sited by its own rule over the whole world's ground.)
+        /// typed place can: it is sited by its own rule over the whole world's ground.) The zones that hold something then share the land
+        /// alike as planned (<see cref="ZoneReach"/>), till <see cref="Reach"/> fits them round what stood.
         /// </summary>
         void Strays()
         {
-            foreach (PlannedPlace p in _p.Places.Where(p => _stood.Contains(p) && p.Serves >= 0).ToList())
+            foreach (PlannedPlace p in _p.Places.Where(p => _stood.Contains(p) && p.Serves >= 0 && !_strayed.Contains(p)).ToList())
                 if (_p.Places[p.Serves] is var seat && _p.Dist(seat.X, seat.Z, p.X, p.Z) > Ring(seat.Reach, p.Reach).Hi)
-                    AddRegion(RegionKind.Zone, p.X, p.Z, 0);
+                {
+                    AddRegion(RegionKind.Zone, p.X, p.Z, 1);
+                    _strayed.Add(p);
+                }
+            // The zones the land's share is planned over, so many now (a zone none stood in has none).
+            var zones = _p.Regions.Where(r => r.Kind == RegionKind.Zone && r.Radius > 0).ToList();
+            foreach (Region zone in zones) zone.Radius = ZoneReach(zones.Count);
         }
+
+        readonly HashSet<PlannedPlace> _strayed = new();
 
         Region AddRegion(RegionKind kind, double x, double z, double radius, int town = -1)
         {
@@ -606,7 +620,11 @@ public sealed class RegionPlan
             {
                 var (zone, _, mine) = zones[k];
                 mine.RemoveAll(Lost);
-                if (mine.Count == 0) continue;
+                if (mine.Count == 0)
+                {
+                    zone.Radius = 0;
+                    continue;
+                }
                 zone.Town = mine[0].Region;
                 _seats.Add(mine[0]);
                 foreach (PlannedPlace t in mine) _zoneOf[t] = zone;
@@ -637,26 +655,38 @@ public sealed class RegionPlan
         }
 
         /// <summary>
-        /// The hamlets, each round a cluster's town that stood, the one with the fewest satellites, nearest its zone's other villages
-        /// (L39: 0.4 to 1 km): a satellite that names its seat (L40, DF r7).
+        /// The hamlets, each round a cluster's town that stood (<see cref="Village"/>): a satellite that names its seat (L40, DF r7).
         /// </summary>
         void Hamlets()
         {
             double hamlet = GridReach(RegionKind.Hamlet);
             for (int n = 0; n < _hamletsWanted; n++)
             {
-                if (Hub() is not { } hub) continue;
-                foreach (PlannedPlace seat in _hosts.OrderBy(h => _satellites[h.Index]))
-                {
-                    var villages = _hamlets.Where(h => _zoneOf[_p.Places[h.Serves]] == _zoneOf[seat]).ToList();
-                    if (Near(seat, hub, (x, z) => Neighbourly(villages, x, z), hamlet) is not { } s) continue;
-                    Region region = AddRegion(RegionKind.Hamlet, s.X, s.Z, 500, seat.Region);
-                    if (Add(hub, s.X, s.Z, region, "hub", "a hamlet round its town", seat.Index) is not { } place) break;
-                    place.Reach = hamlet;
-                    _hamlets.Add(place);
-                    break;
-                }
+                if (Hub() is not { } hub || Village(_hosts, hub, null, hamlet) is not ({ } seat, var s)) continue;
+                Region region = AddRegion(RegionKind.Hamlet, s.X, s.Z, 500, seat.Region);
+                if (Add(hub, s.X, s.Z, region, "hub", "a hamlet round its town", seat.Index) is not { } place) break;
+                place.Reach = hamlet;
+                _hamlets.Add(place);
             }
+        }
+
+        /// <summary>
+        /// A village's seat and spot: round whichever of <paramref name="seats"/> has the spot nearest its zone's other villages (L39: 0.4
+        /// to 1 km), however <paramref name="prefer"/> scores it too; on a tie, the seat with the fewest satellites.
+        /// </summary>
+        (PlannedPlace Seat, (double X, double Z) At)? Village(IEnumerable<PlannedPlace> seats, string family, Func<double, double, float>? prefer, double edge = 0)
+        {
+            (PlannedPlace, (double, double))? best = null;
+            float bestScore = float.MaxValue;
+            foreach (PlannedPlace seat in seats.OrderBy(h => _satellites[h.Index]))
+            {
+                Region? zone = _zoneOf.GetValueOrDefault(seat);
+                var villages = _hamlets.Concat(_shanties).Where(v => !Lost(v) && _zoneOf.GetValueOrDefault(_p.Places[v.Serves]) == zone).ToList();
+                float Score(double x, double z) => Neighbourly(villages, x, z) + (prefer?.Invoke(x, z) ?? 0f);
+                if (_satellites[seat.Index] >= MostSatellites || Near(seat, family, Score, edge) is not { } at || Score(at.X, at.Z) >= bestScore) continue;
+                (best, bestScore) = ((seat, at), Score(at.X, at.Z));
+            }
+            return best;
         }
 
         /// <summary>What a town had, round it as its satellites (<see cref="Near"/>): its needs, what it lived on, what fed it, where its railway ended, the land that fed it.</summary>
@@ -854,13 +884,9 @@ public sealed class RegionPlan
                 return -4f * Math.Min(wet, 3);
             }
             // A neighbour to the other villages too (L39: 0.4 to 1 km): round whichever town has the best spot for it.
-            var villages = _hamlets.Concat(_shanties);
-            float Prefer(double x, double z) => ByWater(x, z) + Neighbourly(villages, x, z);
             for (int i = 0; i < n; i++)
             {
-                var best = seats.Select(h => (Seat: h, At: Near(h, shack, Prefer))).Where(c => c.At != null).OrderBy(c => Prefer(c.At!.Value.X, c.At!.Value.Z)).FirstOrDefault();
-                if (best.At is not { } s) continue;
-                PlannedPlace seat = best.Seat;
+                if (Village(seats, shack, ByWater) is not ({ } seat, var s)) continue;
                 Region region = AddRegion(RegionKind.Hamlet, s.X, s.Z, 350, seat.Region);
                 if (Add(shack, s.X, s.Z, region, "shanty", "survivors' shacks at an old town's edge", seat.Index) is { } p) _shanties.Add(p);
             }
