@@ -683,7 +683,7 @@ public sealed partial class Vessel
     /// How a body sits in a seat, by the seat's look (the sleeper unless <paramref name="who"/> is given): where its hips go in the
     /// seat's -0.5..0.5 box (against the backrest, see <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor
     /// under the feet, m, how the body sits on its pan (<see cref="Slice.Player.Sitter.SitOn"/>), and whether it fits: nothing of it, so
-    /// seated, passes into any part of the seat (<see cref="Slice.Player.Sitter.Clear"/>). A body that doesn't fit a seat never sits in it.
+    /// seated, passes into any part of the seat (<see cref="Slice.Player.Sitter.Refusal"/>), its dress folded onto the seat's own parts. A body that doesn't fit a seat never sits in it.
     /// Worked out once a look and body.
     /// </summary>
     public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null, Int3? at = null)
@@ -695,23 +695,31 @@ public sealed partial class Vessel
         N.Vector3 seatAt = look.Seat, size = look.Size.ToVector3() * cell, sit = seatAt;
         float drop = 0f;
         var pose = new Slice.Player.SitPose(0.09f, 0f);
-        // Back against what is behind it as high as it sits, and how it sits on its pan as far back as that: once more, settled.
+        Aabb[] own = null;
+        // Its pan: the parts whose top is the seat's.
+        var pan = look.Parts.Where(p => MathF.Abs((p.Max.Y - seatAt.Y) * size.Y) < 0.01f).ToList();
+        float front = pan.Min(p => p.Min.Z);
+        // Back against what is behind it as high as it sits, or as far forward as brings the back of its knees past the pan's front
+        // edge (a deep seat: one forward slide, the larger need; PLANNING, 14 Dec), and how it sits on its pan there: once more, settled.
         for (int pass = 0; pass < 2; pass++)
         {
             float rise = pose.Rise;
             sit = look.SitPoint(p => who.Behind((p.Min.X - seatAt.X) * size.X, (p.Max.X - seatAt.X) * size.X, (p.Min.Y - seatAt.Y) * size.Y, (p.Max.Y - seatAt.Y) * size.Y, rise));
+            sit.Z = MathF.Min(sit.Z, front + who.Knees / size.Z);
+            // (Never so far forward that the pelvis leaves the pan: owner, 14 Dec, "he not even sitting on the seat anymore".)
+            sit.Z = MathF.Max(sit.Z, front + who.Perch / size.Z);
             drop = FloorUnder(look, sit, cell);
-            // Its pan, the parts whose top is the seat's, in the figure's frame: feet on the floor under the hips, -z ahead as the seat's.
-            var pan = look.Parts.Where(p => MathF.Abs((p.Max.Y - sit.Y) * size.Y) < 0.01f)
-                .Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
-            pose = who.SitOn(drop, pan);
+            // The seat's parts in the figure's frame (feet on the floor under the hips, -z ahead as the seat's).
+            Aabb Box(Part p) => new(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot());
+            own = look.Parts.Concat(look.Detail).Select(Box).ToArray();
+            pose = who.SitOn(drop, pan.Select(Box).ToList(), own);
         }
-        var parts = look.Parts.Concat(look.Detail).Select(p => new Aabb(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot())).ToList();
-        // Where it stands in a structure, what stands round it too (a desk drawn up to it: the forearms rest on its top).
+        // Where it stands in a structure, what stands round it too (a desk drawn up to it: the forearms rest on its top, the dress folds onto it).
+        var parts = own.ToList();
         if (at is Int3 anchor) parts.AddRange(Beside(s, anchor, seat, sit, drop));
-        pose = who.Rested(drop, pose, parts);
+        pose = who.Rested(drop, pose with { Seat = parts.ToArray() }, parts);
         who.Pose(drop, pose);
-        var sitting = (sit, drop, pose, who.Clear(parts));
+        var sitting = (sit, drop, pose, who.Fits(parts));
         return at == null ? _sitting[(look, who)] = sitting : sitting;
     }
 

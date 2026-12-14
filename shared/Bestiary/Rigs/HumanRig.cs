@@ -107,13 +107,13 @@ public sealed partial class HumanRig : Rig
             _legL[i] = pieces.FindIndex(p => p.Name == $"leg{side}l");
             _foot[i] = pieces.FindIndex(p => p.Name == $"leg{side}f");
             _handSize[i] = HandMake.Size(_f, side);
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < HandMake.Shapes; k++)
             {
                 int shape = k;
-                _handP[i * 3 + k] = pieces.FindIndex(p => p.Name == HandMake.PieceName((HandShape)shape, side));
-                _corners[i * 3 + k] = new Vector3[9];
-                HandMake.Corners((HandShape)k, i == 0, _handSize[i], _corners[i * 3 + k]);
-                (_lo[i * 3 + k], _hi[i * 3 + k]) = HandMake.Box((HandShape)k, i == 0, _handSize[i]);
+                _handP[i * HandMake.Shapes + k] = pieces.FindIndex(p => p.Name == HandMake.PieceName((HandShape)shape, side));
+                _corners[i * HandMake.Shapes + k] = new Vector3[9];
+                HandMake.Corners((HandShape)k, i == 0, _handSize[i], _corners[i * HandMake.Shapes + k]);
+                (_lo[i * HandMake.Shapes + k], _hi[i * HandMake.Shapes + k]) = HandMake.Box((HandShape)k, i == 0, _handSize[i]);
             }
         }
         _ = HandTable.At("stand", 0); // (the table builds with the first body, not in the middle of a frame)
@@ -599,7 +599,7 @@ public sealed partial class HumanRig : Rig
         {
             float side = i == 0 ? -1f : 1f;
             bool stance = StepAt(phase + i * 0.5f, duty, out float reach, out float lift);
-            Vector3 hipJoint = hip + hipsX * side * f.HipW * 0.55f + Vector3.Down * f.HipW * 0.1f;
+            Vector3 joint = HumanBody.HipJoint(f, i), hipJoint = hip + hipsX * joint.X + Vector3.Up * joint.Y;
             (Vector3 knee, Vector3 drawn) = LeggedRig.SolveIK(hipJoint, _feet[i], f.UpperLeg, f.LowerLeg, fwd + right * side * 0.12f, LeggedRig.SoftKnee);
             _knee[i] = knee;
             _drawn[i] = drawn;

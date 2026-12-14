@@ -88,7 +88,7 @@ public partial class GreySheetTest : Node
         if (more) return;
         SetProcess(false);
         bool ok = _saved == _wanted && GalHack.Testing.Checks.Failures == 0;
-        GD.Print(ok ? $"ALL PASSED ({_saved} sheets saved)" : $"{_wanted - _saved} SHEET(S) NOT SAVED ({_saved} saved), {GalHack.Testing.Checks.Failures} CHECK(S) FAILED");
+        GD.Print(ok ? $"ALL PASSED ({_saved} sheets saved, {GalHack.Testing.Checks.Looks} LOOK)" : $"{_wanted - _saved} SHEET(S) NOT SAVED ({_saved} saved), {GalHack.Testing.Checks.Failures} CHECK(S) FAILED, {GalHack.Testing.Checks.Looks} LOOK");
         GetTree().Quit(ok ? 0 : 1);
     }
 
@@ -427,7 +427,6 @@ public partial class GreySheetTest : Node
         Structure Desks(bool singles, bool office)
         {
             var s = new Structure(_cat) { Name = "Desks", Mode = CoreMode.Base };
-            s.Set(new Int3(30, 0, 30), Building.Make(s, _cat.CoreType)); // out of every view
             void P(string id, Int3 low, Dir front = Dir.NegZ, string caption = null)
             {
                 var (a, b) = LivingTest.At(s, _cat.Type(id), low, LivingTest.Facing(front));
@@ -495,14 +494,15 @@ public partial class GreySheetTest : Node
         var rng = new System.Random();
         // (In a padded coat where one fits, owner 13 Dec: the elbows go out from a bulky coat, not into it.)
         Sitter person = Sitter.Of(SeatedTest.Person(rng));
-        for (int tries = 0; !Slice.Vessels.Vessel.Fits(office, b, person, a) || tries < 60 && person.Rig.Species.Figure.Padding < 1.2f; tries++) person = Sitter.Of(SeatedTest.Person(rng));
+        bool Coated(Sitter p) => p.Rig.Species.Figure.Padding >= 1.2f && p.Rig.Species.Figure.Wear.Overlaps(new[] { "coat", "parka", "oilskin" });
+        for (int tries = 0; !Slice.Vessels.Vessel.Fits(office, b, person, a) || tries < 2000 && !Coated(person); tries++) person = Sitter.Of(SeatedTest.Person(rng));
         office.TryGetBlock(new Int3(11, 0, 2), out Int3 da, out Block db);
         Seated(person, SeatedTest.Seat(office, a, b, person, "the desk seat in desks-seated", (da, db)));
         foreach (var (name, from, at, fov) in new[]
         {
             ("desks-seated-34", new Vector3(9.5f, -0.5f + 1.62f, -0.4f), new Vector3(11.8f, -0.1f, 1.8f), 58f),
             ("desks-seated-side", new Vector3(8.6f, -0.5f + 1.9f, 0.85f), new Vector3(11.1f, -0.15f, 1.75f), 42f),
-            ("desks-seated-arm", new Vector3(9.9f, 0.3f, 1.1f), new Vector3(10.95f, -0.1f, 1.3f), 40f),
+            ("desks-seated-arm", new Vector3(10.15f, 0.5f, 2.55f), new Vector3(11.5f, 0.35f, 1.35f), 50f), // front three-quarters at chest height: both upper arms against the coat
         })
         {
             _cam.Fov = fov;
@@ -522,17 +522,106 @@ public partial class GreySheetTest : Node
         _cam.LookAtFromPosition(new Vector3(8.2f, 1.0f, 0.4f), new Vector3(11f, 0.1f, 0.6f), Vector3.Up);
         for (int f = 0; f < 7; f++) yield return 0;
         Save(_view.GetTexture().GetImage(), "desks-chair-after.png");
+        foreach (int x in Coats(rng)) yield return x;
         _lamp.Position = new Vector3(2.5f, 3.3f, 1.5f);
     }
 
+    /// <summary>
+    /// Dress rides the bones and seated arms rest as a person's would (owner, 14 Dec): an everyday body, a padded-coat body, a robed
+    /// one, one in an apron and the bulkiest, standing (and the coat and robe mid-stride, its stride at its widest), in the command chair, at a desk
+    /// and on the bench, each from the side, the front three-quarters and straight on, at chest height.
+    /// </summary>
+    IEnumerable<int> Coats(System.Random rng)
+    {
+        Wildlife.Species Rolled(Func<Wildlife.Species, bool> wanted)
+        {
+            Wildlife.Species body = SeatedTest.Person(rng);
+            for (int tries = 0; tries < 4000 && !wanted(body); tries++) body = SeatedTest.Person(rng);
+            return wanted(body) ? body : null;
+        }
+        var bodies = new (string Name, Wildlife.Species Body)[]
+        {
+            ("everyday", Rolled(s => s.Figure.Padding <= 1.1f && !s.Figure.Wear.Contains("coat") && !s.Figure.Wear.Contains("robe"))),
+            ("coat", Rolled(s => s.Figure.Wear.Contains("coat") && s.Figure.Padding >= 1.2f)),
+            ("robe", Rolled(s => s.Figure.Wear.Contains("robe"))),
+            ("apron", Rolled(s => s.Figure.Wear.Contains("apron"))),
+            ("bulkiest", SeatedTest.End(SeatedTest.Person(rng, Wildlife.Sex.Male), true, SeatedTest.Bulkiest)),
+            ("tailed", SeatedTest.Tailed(Rolled(s => s.Figure.Padding <= 1.1f && !s.Figure.Wear.Contains("coat") && !s.Figure.Wear.Contains("robe")), rng.Next(2) == 0 ? "whip" : "bushy", true)),
+            ("tailed-short", SeatedTest.Tailed(Rolled(s => s.Figure.Padding <= 1.1f && !s.Figure.Wear.Contains("coat") && !s.Figure.Wear.Contains("robe")), rng.Next(2) == 0 ? "stub" : "fan", false)),
+        };
+        foreach (var (garment, body) in bodies)
+        {
+            if (body == null) { GD.Print($"no body rolled for coats-{garment}"); continue; }
+            GD.Print($"coats-{garment}: {body.Id}, {body.Figure.Height:F2} m, padding {body.Figure.Padding:F2}, wearing {string.Join(", ", body.Figure.Wear)}");
+            Sitter who = Sitter.Of(body);
+            float clock = 10f; // (the rig's clock only goes on: a pose from a clock gone back stands still)
+            var poses = garment is "coat" or "robe" ? new[] { "standing", "stride", "command-chair", "desk-seat", "bench" } : new[] { "standing", "command-chair", "desk-seat", "bench" };
+            foreach (string pose in poses)
+            {
+                bool seated = pose is "command-chair" or "desk-seat" or "bench";
+                var deck = new Structure(_cat) { Name = pose, Mode = CoreMode.Base };
+                deck.Set(new Int3(30, 0, 30), Building.Make(deck, _cat.CoreType)); // out of the view
+                var (a, b) = LivingTest.At(deck, _cat.Type(pose switch { "desk-seat" => "seat", "bench" => "bench", _ => "command-chair" }), new Int3(11, 0, 0), LivingTest.Facing(Dir.NegZ));
+                deck.Set(a, b);
+                var near = new List<(Int3, Block)>();
+                if (pose == "desk-seat")
+                {
+                    var (da, db) = LivingTest.At(deck, _cat.Type("desk-1x1x1"), new Int3(11, 0, -1), LivingTest.Facing(Dir.PosZ));
+                    deck.Set(da, db);
+                    near.Add((da, db));
+                }
+                Show(deck, greyed: false);
+                var sat = SeatedTest.Seat(deck, a, b, who, $"the {pose} in coats-{garment}-{pose}", near.ToArray());
+                if (seated && !sat.fits) { GD.Print($"{body.Id} in a {garment} is refused the {pose}"); continue; }
+                var view = Seated(who, sat);
+                Transform3D at = sat.place;
+                if (!seated)
+                {
+                    // Beside the chair, standing, or walking on the spot to the stride's widest (where the thighs stop parting).
+                    at = new Transform3D(at.Basis, at.Origin + at.Basis.X * 1.1f);
+                    var walk = new Wildlife.Gesture { Speed = pose == "stride" ? 1.4f : 0f };
+                    float was = -1f;
+                    for (int k = 0; k <= 240; k++)
+                    {
+                        walk.Clock = clock += 1f / 60f;
+                        walk.Walked = walk.Speed * walk.Clock;
+                        who.Rig.Drive(walk);
+                        float apart = (who.At("leg0l") - who.At("leg0u")).AngleTo(who.At("leg1l") - who.At("leg1u"));
+                        if (pose == "standing" ? k == 120 : k > 60 && apart < was) break;
+                        was = apart;
+                    }
+                    view.Sync();
+                    view.GlobalTransform = at;
+                }
+                Vector3 chest = (who.At("arm0u") + who.At("arm1u")) / 2f + Vector3.Down * 0.12f;
+                var views = new List<(string, Vector3)> { ("side", new Vector3(-2.2f, 0f, 0f)), ("three-quarter", new Vector3(1.55f, 0f, -1.55f)), ("front", new Vector3(0f, 0f, -2.2f)) };
+                // (A tail, close from behind and above where it leaves the seat: over its edge, clear of it; and close from the side at the
+                // seat, over the seat's sides, which shows whether the body sits on its pan.)
+                if (seated && garment.StartsWith("tailed")) views.AddRange(new[] { ("tail", new Vector3(0.5f, 0.3f, 1.2f)), ("tail-side", new Vector3(-1.1f, 0.5f, 0.1f)) });
+                foreach (var (name, eye) in views)
+                {
+                    _cam.Fov = 40f;
+                    // (Straight on over the chair's console or the desk, so the hands in the lap show.)
+                    Vector3 over = name == "front" && pose is "command-chair" or "desk-seat" ? Vector3.Up * 0.6f : Vector3.Zero;
+                    Vector3 look = name.StartsWith("tail") ? who.At("tail0") : chest;
+                    _cam.LookAtFromPosition(at * (look + eye + over), at * look, at.Basis.Y);
+                    for (int f = 0; f < 7; f++) yield return 0;
+                    Save(_view.GetTexture().GetImage(), $"coats-{garment}-{pose}-{name}.png");
+                }
+            }
+        }
+    }
+
     /// <summary>A body sitting by the one rule, posed and placed as SeatedTest checked it (<see cref="SeatedTest.Seat"/>), drawn as the people are.</summary>
-    void Seated(Sitter who, (Transform3D place, List<Vector3[]> tris, float drop, SitPose pose, bool fits) seated)
+    Wildlife.PersonView Seated(Sitter who, (Transform3D place, List<Vector3[]> tris, float drop, SitPose pose, bool fits) seated)
     {
         var view = new Wildlife.PersonView();
         _stage.AddChild(view);
-        view.Build(who.Rig);
+        view.Build(who.Rig, byPiece: true);
+        who.Pose(seated.drop, seated.pose);
         view.Sync();
         view.GlobalTransform = seated.place;
+        return view;
     }
 
     // ---- the studio --------------------------------------------------------------------------------------------------
