@@ -81,11 +81,11 @@ zone core | name near the core | weight 8 | is rough | occ WRP 8 HSK 10 | like p
 **World type.** A place to stand, not a story. Thirty of the old 40 types stay here, and ten moved to other layers (section 6.2). Nine are new, from the design doc and the owner's lists: places those named that had no type, such as the plateau, oasis, irradiated ice, dead and city-covered worlds. `air`, `temp`, `water`, `life` and `land` list what the type allows, and `settle` is the chance people ever lived there. Weights follow the old rarity: common 8, uncommon 4, rare 2.
 
 ```layers
-type meadow | name a meadow world | was 1 | arch temperate.meadow | zones Z4 | weight 8 | air open | temp mild | water some wet | life mid high | land plains hills river_valleys lake_district coastal_cliffs terraces | settle 0.96
-type rainforest | name a rainforest world | was 2 | arch temperate.rainforest | zones Z3 Z4 | weight 7 | air open | temp mild hot | water wet | life high | land hills wetlands karst delta | settle 0.85 | bias overgrown 0.3
+type meadow | name a meadow world | was 1 | arch temperate.meadow | zones Z4 | weight 8 | air open thin | temp mild | water some wet | life mid high | land plains hills river_valleys lake_district coastal_cliffs terraces | settle 0.96
+type rainforest | name a rainforest world | was 2 | arch temperate.rainforest | zones Z3 Z4 | weight 7 | air open thin | temp mild hot | water wet | life high | land hills wetlands karst delta | settle 0.85 | bias overgrown 0.3
 type swamp | name a swamp world | was 3 | arch new | zones Z3 Z4 | weight 4 | air open thin | temp mild hot | water wet | life mid high | land wetlands delta archipelago karst | settle 0.8
 type steppe | name a steppe world | was 4 | arch temperate.steppe | zones Z4 Z5 | weight 8 | air open thin | temp mild cold | water dry some | life mid | land steppe plains river_valleys plateau | settle 0.92 | bias stock 0.2 dry 0.2
-type archipelago | name an archipelago world | was 5 | arch temperate.islands | zones Z4 | weight 4 | air open | temp mild hot | water sea | life mid high | land archipelago coastal_cliffs reef | settle 0.9
+type archipelago | name an archipelago world | was 5 | arch temperate.islands | zones Z4 | weight 4 | air open thin | temp mild hot | water sea | life mid high | land archipelago coastal_cliffs reef | settle 0.9
 type highland | name a high plateau world | was new | arch temperate.plateau | zones Z4 | weight 3 | air open thin | temp mild cold | water some dry | life mid | land plateau mountains hills karst terraces | settle 0.9
 type oasis | name an oasis world | was new | arch arid.oasis | zones Z3 | weight 3 | air open thin | temp hot mild | water dry some | life low mid | land rocky_desert lake_district mesas | settle 0.8
 type dune | name a dune world | was 7 | arch arid.dunes | zones Z2 Z3 | weight 8 | air open thin | temp hot | water dry | life low | land dune_sea rocky_desert salt_pan | settle 0.75 | bias dry 0.7
