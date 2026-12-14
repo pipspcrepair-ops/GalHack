@@ -115,6 +115,8 @@ def prompt_mode():
             return  # GalHack sessions only
     except Exception:
         text = raw
+    if len(text.split()) < 5:
+        return  # "Yes, push", "Exempt": answers, not topics
     words = re.findall(r"[A-Za-z][A-Za-z_\-]{2,}", text)
     seen, terms = set(), []
     for w in words:
