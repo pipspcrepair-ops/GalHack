@@ -458,3 +458,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On where town street forms come from (15 Dec): "like, look at real town maps for guidance here"
 - Then (15 Dec), on the lessons already holding real-based towns: "ah, true. yes use our lessons for guides"
 - On slice D fetching OpenStreetMap street data for about a dozen towns (15 Dec, a few MB, out of git): "Yes, allow it"
+- On root fixes reaching every agent (15 Dec), after "Fixing problems at the root rather than applying bandaids is a rule for all agents, right?": "Yes, add it to every brief"

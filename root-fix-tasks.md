@@ -54,6 +54,7 @@
 - **Size:** an L task is split into slices of one subsystem each, one agent job per slice. One focused job on the shot damage frame cost used 366k tokens, and a second used 440k.
 - **Frame-sensitive tasks** (T1.1, T2.2, T2.4, T2.6, T2.7, T2.8a, T2.8b, T2.8c, T3.4, T4.1, T4.5, T4.9, T4.10) pass the frame check both quiet and live.
 - **Every brief carries:**
+  - root fixes, not band-aids: fix the cause, never patch the one case, and the fix holds on every world, proved on fresh seeds of other world types (owner, 15 Dec);
   - never touch the main checkout;
   - tests quit themselves, at most 4 Godot runs, through the queue;
   - random seeds;
