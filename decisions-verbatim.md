@@ -465,3 +465,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On piece 1's shredding-crown gap (15 Dec), asked ship now and fix next, or hold piece 1: "Ship, fix next (Recommended)"
 - On where dungeons stand (15 Dec): "Dungeons that relate to the theme and layers, may be centered in old world, or located out in the wilderness, or in near settlements, whereever it makes sense for that dungeon type based on theme and later"
 - On recovered worlds after an "apart" fall (15 Dec), asked rebuilt in the old sites or apart: "Fall still decides"
+- On unfinished layers and themes (15 Dec): "A lot of stuff we don't have prepared still, and many layers and themes are incomplete or not started at all. We should allow for those to be added in as we go"
