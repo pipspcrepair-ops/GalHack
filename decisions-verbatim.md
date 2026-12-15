@@ -500,3 +500,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Air thinning and gravity (15 Dec): "that's another thing I thought we had discussed before, with gravity having denser atmosphere", "What do you think?", then "Yes, do it"
 - Displays in relief (15 Dec, designer's session, circling the capacitors' amber charge bars standing in wells): "Aren't these displays?"
 - Signs on components (15 Dec): "are any synbols/signs being applied to any of the components?"; offered every component its sign in F8b's redraw: "Yes, in F8b"
+- What a component's sign says (15 Dec): "well, radioactive components should have a radiation symbol on them, healing have a healing symbol, cryo have cryo symbol, life support have an air symbol etc"
