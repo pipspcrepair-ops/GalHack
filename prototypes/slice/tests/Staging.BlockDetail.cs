@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// armour material at 2 m and 20 m (wall-ID-2m, wall-ID-20m), the Outpost and Frigate set down
 /// through the BLUEPRINTS tab and seen from outside and from inside (bp-NAME-outside, bp-NAME-inside),
 /// a PERF line of frame time and triangles at the Frigate, the first devices powered, unpowered and
-/// damaged (status-*), and an icon sheet of every block item (icons). --part=devices|walls|blueprints|icons runs one part, --devices=TEXT[+TEXT] only the devices whose id holds one; the default is all of them.
+/// damaged (status-*), and an icon sheet of every block item (icons). --part=devices|walls|blueprints|icons runs one part, --devices=TEXT[+TEXT] only the devices whose id holds one (the default is all of them), --styles=1 each in every style.
 /// The showroom is set down whole (STAGING): one base.
 /// </summary>
 public sealed partial class Staging
@@ -50,7 +50,10 @@ public sealed partial class Staging
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
         string[] only = _args.GetValueOrDefault("devices", "").Split('+'); // --devices=TEXT[+TEXT]: only the devices whose id holds one
-        List<BlockType> devices = cat.Types.Skip(1).Where(t => !t.IsArmor && only.Any(t.Id.Contains)).ToList();
+        // --styles=1: each device in every style, a shot apiece (device-ID-STYLE.png past A)
+        bool styles = _args.GetValueOrDefault("styles", "0") == "1";
+        List<(BlockType Type, int Style)> devices = cat.Types.Skip(1).Where(t => !t.IsArmor && only.Any(t.Id.Contains))
+            .SelectMany(t => Enumerable.Range(0, styles ? t.StyleCount : 1).Select(k => (t, k))).ToList();
         {
             GridDef grid = cat.Grid;
             var s = new Structure(cat) { Name = "Showroom" };
@@ -60,10 +63,10 @@ public sealed partial class Staging
             for (int x = -1; x <= perRow * gap; x++)
                 for (int z = -2; z <= rows * gap; z++)
                     s.Set(new Int3(x, 0, z), Building.Make(s, steel));
-            var at = new Dictionary<BlockType, Int3>();
+            var at = new Dictionary<(BlockType, int), Int3>();
             for (int i = 0; i < devices.Count; i++)
             {
-                BlockType t = devices[i];
+                var (t, style) = devices[i];
                 var c = new Int3(1 + (i % perRow) * gap, 1, (i / perRow) * gap);
                 // Devices that hang from something get it: a light and a ladder on a wall behind, a hover plate and a leg under a block.
                 if (t.IsLight || t.IsLadder) s.Set(c + new Int3(0, 0, 1), Building.Make(s, steel));
@@ -72,8 +75,8 @@ public sealed partial class Staging
                     c += new Int3(0, 1, 0);
                     s.Set(c + new Int3(0, 1, 0), Building.Make(s, steel));
                 }
-                s.Set(c, Building.Make(s, t));
-                at[t] = c;
+                s.Set(c, Building.Make(s, t, style: style));
+                at[devices[i]] = c;
             }
             s.DirtyChunks.Clear();
             float cell = grid.CellSize;
@@ -86,17 +89,21 @@ public sealed partial class Staging
             Vessel v = Vessel.SpawnBase(_game.Zone, s, (corner + Vector3.Up * (cell * 0.5f + 0.05f)).ToNumerics(), 0f);
             foreach (var (c, _) in s.Blocks().ToList()) v.ClearGround(c);
             foreach (int x in _drive.Wait(60)) yield return x;
-            foreach (BlockType t in devices)
+            foreach (var (t, style) in devices)
             {
-                Int3 c = at[t];
-                var centre = new N.Vector3(c.X, c.Y, c.Z) * cell;
-                // Front quarter (the front is -Z), a little above; a thruster from behind, its nozzle; a hover plate from below its edge.
+                Int3 c = at[(t, style)];
+                // Framed on the whole device: from its middle, further off the longer its longest side (a 1-cell device as before).
+                var (lo, hi) = Footprint.Box(t, Orientations.Identity);
+                var centre = (new N.Vector3(c.X, c.Y, c.Z) + new N.Vector3(lo.X + hi.X, lo.Y + hi.Y, lo.Z + hi.Z) * 0.5f) * cell;
+                float far = 0.6f + 0.4f * System.Math.Max(t.Size.X, System.Math.Max(t.Size.Y, t.Size.Z));
+                // Front quarter (the front is -Z) on the -X side, where a look draws its flank (the sheet's +x), a little above; a thruster
+                // from behind, its nozzle; a hover plate from below its edge.
                 float up = t.Function is "hover" ? -0.35f : 0.75f, side = t.IsThruster ? 1f : -1f;
-                var eyeLocal = centre + new N.Vector3(t.IsThruster ? 1.7f : 1.15f, up, (t.IsThruster ? 1.5f : 2.05f) * side) * cell;
+                var eyeLocal = centre + new N.Vector3(t.IsThruster ? 1.7f : -1.15f, up, (t.IsThruster ? 1.5f : 2.05f) * side) * cell * far;
                 Vector3 eye = v.ToWorld(eyeLocal), look = v.ToWorld(centre + new N.Vector3(0f, t.Function == "hover" ? -0.1f : 0f, 0f));
                 _game.FixedCamera = new Transform3D(Basis.LookingAt((look - eye).Normalized(), Vector3.Up), eye);
                 foreach (int x in _drive.Wait(4)) yield return x;
-                foreach (int x in Shot($"{dir}/{tag}device-{t.Id}.png")) yield return x;
+                foreach (int x in Shot($"{dir}/{tag}device-{t.Id}{(style > 0 ? "-" + t.Styles[style].StyleId : "")}.png")) yield return x;
             }
             // The whole showroom at a glance.
             var mid = new N.Vector3(perRow * gap * 0.5f, 1f, rows * gap * 0.5f) * cell;
@@ -104,7 +111,7 @@ public sealed partial class Staging
             _game.FixedCamera = new Transform3D(Basis.LookingAt((v.ToWorld(mid) - over).Normalized(), Vector3.Up), over);
             foreach (int x in _drive.Wait(6)) yield return x;
             foreach (int x in Shot($"{dir}/{tag}showroom.png")) yield return x;
-            foreach (int x in StatusShots(v, devices.Take(4).Select(t => at[t]).ToList(), dir, tag)) yield return x;
+            foreach (int x in StatusShots(v, devices.Take(4).Select(d => at[d]).ToList(), dir, tag)) yield return x;
             _game.FixedCamera = null;
         }
     }

@@ -337,6 +337,17 @@ public static class DeviceDetail
             return p;
         }
 
+        /// <summary>A piece of polygons on a face, its bounds theirs.</summary>
+        Part Add(PartStyle style, PartFinish finish, List<Polygon> polygons, Dir mount)
+        {
+            Vector3[] points = polygons.SelectMany(p => p.Points).ToArray();
+            return Add(style, finish, polygons, points.Aggregate(Vector3.Min), points.Aggregate(Vector3.Max), mount);
+        }
+
+        /// <summary>The corners of u0..u1 by v0..v1 on a face, <paramref name="n"/> out from the cell's centre, in order round it.</summary>
+        static Vector3[] Corners(Dir d, float u0, float v0, float u1, float v1, float n) =>
+            new[] { OnFace(d, u0, v0, n), OnFace(d, u1, v0, n), OnFace(d, u1, v1, n), OnFace(d, u0, v1, n) };
+
         /// <summary>A piece shaped as the hull round some points.</summary>
         public Part Hull(List<Vector3> points, PartStyle style, PartFinish finish) =>
             Add(style, finish, Geometry.ConvexHull(points), points.Aggregate(Vector3.Min), points.Aggregate(Vector3.Max), null);
@@ -352,14 +363,8 @@ public static class DeviceDetail
         /// <paramref name="lift"/> (negative) below it: relief inside the cell stands on a floor and stops short of the face. Its
         /// back, against what it stands on, is left out.
         /// </summary>
-        public Part Face(Dir d, float u0, float v0, float u1, float v1, float height, PartStyle style, PartFinish finish, float lift = 0f)
-        {
-            Vector3 a = OnFace(d, u0, v0, 0.5f + lift), b = OnFace(d, u1, v1, 0.5f + lift + height);
-            Vector3 min = Vector3.Min(a, b), max = Vector3.Max(a, b);
-            List<Polygon> polygons = Geometry.ConvexHull(Geometry.BoxPoints(min, max).ToList());
-            polygons.RemoveAll(p => Vector3.Dot(p.Normal, d.Normal()) < -0.99f);
-            return Add(style, finish, polygons, min, max, d);
-        }
+        public Part Face(Dir d, float u0, float v0, float u1, float v1, float height, PartStyle style, PartFinish finish, float lift = 0f) =>
+            Add(style, finish, Relief.Stand(Corners(d, u0, v0, u1, v1, 0.5f + lift), Corners(d, u0, v0, u1, v1, 0.5f + lift + height), d.Normal()), d);
 
         /// <summary>
         /// A flat mark (a stripe, a cap, a ring of light) inlaid in a face, or in a recess's floor <paramref name="lift"/> below it,
@@ -376,7 +381,7 @@ public static class DeviceDetail
         }
 
         /// <summary>
-        /// The one way relief goes into a face: a recess across u0..u1 and v0..v1, <paramref name="depth"/> deep (box units along the
+        /// Relief into a face (<see cref="Relief"/>, the one path): a recess across u0..u1 and v0..v1, <paramref name="depth"/> deep (box units along the
         /// face's normal). Its mouth is a window cut in the face; its walls face in and its back (unless the type's own part is its
         /// floor) faces out, in <paramref name="finish"/>; all of it mounts on the face. The block's body stays whole behind it, so a
         /// face with recesses in it still seals (a recess is a dead end: owner, 15 Dec, "sealing is about gaps, not flatness").
@@ -385,19 +390,10 @@ public static class DeviceDetail
         public Part Recess(Dir d, float u0, float v0, float u1, float v1, float depth, PartFinish finish, bool back = true)
         {
             _cut.Add((d, u0, v0, u1, v1));
-            Inlay(d, u0, v0, u1, v1, PartStyle.Dark, null).Window = true;
-            Vector3 a = OnFace(d, u0, v0, 0.5f - depth), b = OnFace(d, u1, v1, 0.5f);
-            Vector3 min = Vector3.Min(a, b), max = Vector3.Max(a, b);
-            // The box's faces turned to face in: its open face (on the block's face) left out, its inner face the back.
-            var turned = Geometry.ConvexHull(Geometry.BoxPoints(min, max).ToList())
-                .Where(p => Vector3.Dot(p.Normal, d.Normal()) < 0.99f)
-                .Select(p => new Polygon { Points = Enumerable.Reverse(p.Points).ToArray(), Normal = -p.Normal }).ToList();
-            var floor = turned.Where(p => Vector3.Dot(p.Normal, d.Normal()) > 0.99f).ToList();
-            turned.RemoveAll(floor.Contains);
-            Add(PartStyle.Dark, finish, turned, min, max, d);
-            if (!back) return null;
-            Vector3[] pane = floor.SelectMany(p => p.Points).ToArray();
-            return Add(PartStyle.Dark, finish, floor, pane.Aggregate(Vector3.Min), pane.Aggregate(Vector3.Max), d);
+            var (window, walls, floor) = Relief.Cut(Corners(d, u0, v0, u1, v1, 0.5f), Corners(d, u0, v0, u1, v1, 0.5f - depth), d.Normal());
+            Add(PartStyle.Dark, null, new List<Polygon> { window }, d).Window = true;
+            Add(PartStyle.Dark, finish, walls, d);
+            return back ? Add(PartStyle.Dark, finish, new List<Polygon> { floor }, d) : null;
         }
 
         /// <summary>Is a face whole across u0..u1 and v0..v1: no recess cut into it there?</summary>
