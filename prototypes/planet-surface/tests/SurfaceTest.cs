@@ -524,8 +524,29 @@ public partial class SurfaceTest : Node
         Walker player = _main.Player;
         // The ground round the player streamed in with its collision, and the player standing on it.
         await Until(() => _main.Streamer.ReadyAround(player.GlobalPosition, 1, needCollision: true) && player.IsOnFloor(), 60);
-        Vector3 at = player.GlobalPosition + new Vector3(6, 0, 0);
-        var target = new TInt3((int)MathF.Floor(at.X), (int)MathF.Floor(w.Terrain.Natural(at.X, at.Z)) - 1, (int)MathF.Floor(at.Z));
+        // Dig into ground the tool may take, found near the player rather than at a set offset: a start's landing sits by its bunker,
+        // whose rooms are air under the ground (4242's: air from 5 m under the natural ground 6 m east of the player), and a river or a
+        // sea may lie anywhere close. Every cell of the tool's ball must be one it may remove.
+        TInt3? Diggable()
+        {
+            for (float r = 6f; r <= 24f; r += 2f)
+            for (int k = 0; k < 16; k++)
+            {
+                Vector3 p = player.GlobalPosition + new Vector3(MathF.Cos(k * MathF.Tau / 16) * r, 0f, MathF.Sin(k * MathF.Tau / 16) * r);
+                if (w.WaterSurfaceAt(p) != null) continue;
+                var cell = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(w.Terrain.Natural(p.X, p.Z)) - 1, (int)MathF.Floor(p.Z));
+                if (ChunkStore.SphereCells(cell, 1.42f).All(c => w.Terrain.Check(c, EditKind.Tool) == Verdict.Removable)) return cell;
+            }
+            return null;
+        }
+        if (Diggable() is not TInt3 target)
+        {
+            Vector3 q = player.GlobalPosition + new Vector3(6, 0, 0);
+            float nat = w.Terrain.Natural(q.X, q.Z);
+            string column = string.Join(" ", Enumerable.Range(-6, 9).Select(dy => { var c = new TInt3((int)MathF.Floor(q.X), (int)MathF.Floor(nat) + dy, (int)MathF.Floor(q.Z)); return $"{dy}:{w.Terrain.Check(c, EditKind.Tool)}"; }));
+            Fail($"no ground the tool may dig within 24 m of the player; 6 m east, natural {nat:F1} m, cells by height from it {column}");
+            return;
+        }
         PlanetEdit edit = _main.Dig(target, 1.42f);
         TInt3 chunk = ChunkStore.ChunkOf(target);
         bool remeshed = await Until(() => _main.Streamer.TryGetHash(chunk, out _) , 10);
