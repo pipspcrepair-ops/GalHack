@@ -505,3 +505,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Signs warn or advise (15 Dec, told Planning had proposed a sign for every component, new ones for warp, fold, shield, scanner and hover): "Stop and think about it a moment. Fold and warm drives don't need a warp or fold symbol, they need a fucking warning sign! The others don't need them." Then, of healing, cryo and air on life support: "it makes sense here since this is stuff that is good to signal to people as advisals or warnings"
 - Warnings by danger (15 Dec, on thrusters being a kept part): "if they hold high current, or emit radiation, or if they are hot to be beside, then they get the warning for the danger they pose"
 - Heat warning (15 Dec): "heat for when you're beside a unit like a t2 or higher thruster"
+- Thruster warnings (15 Dec, straight after): "as well as radiation"
