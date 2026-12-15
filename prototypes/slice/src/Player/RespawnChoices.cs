@@ -1,16 +1,14 @@
-using GalHack.Structures;
-
 namespace Slice.Player;
 
 /// <summary>
-/// A cryopod's ID (ARCHITECTURE.md 3): the structure holding it and its block's anchor there, so a pod keeps its ID wherever its
-/// structure goes and when it is put back from its record (a structure keeps its own ID: <see cref="Slice.Vessels.Vessel.Id"/>).
-/// A typed stand-in until root-fix task T3.1a gives every thing its ID. Respawn choices hold it, never the pod; it is resolved through
-/// the worlds in play (<see cref="Game.Game.Pod"/>).
+/// A cryopod's ID (ARCHITECTURE.md 3): its block's own, given it as it is placed and kept in its structure's record of the block
+/// (<see cref="GalHack.Structures.BlockRecord"/>), so it goes with the block wherever the block goes: its structure moved, its section
+/// cut away, its structure kept in its record and put back. Respawn choices hold it, never the pod; it is resolved through the worlds
+/// in play (<see cref="Game.Game.Pod"/>).
 /// </summary>
-public readonly record struct PodId(ulong Structure, Int3 Cell)
+public readonly record struct PodId(ulong Block)
 {
-    public override string ToString() => $"pod {Cell} on {Slice.Game.Seeds.Record(Structure)}";
+    public override string ToString() => $"pod {Slice.Game.Seeds.Record(Block)}";
 }
 
 /// <summary>
@@ -37,7 +35,7 @@ public sealed class RespawnChoices
 
     public void ClearHome() => Home = null;
 
-    /// <summary>A pod is gone (taken down, destroyed, cut away): home clears if it was this one.</summary>
+    /// <summary>A pod is gone (taken down or destroyed): home clears if it was this one.</summary>
     public void Forget(PodId pod)
     {
         if (Home == pod) ClearHome();

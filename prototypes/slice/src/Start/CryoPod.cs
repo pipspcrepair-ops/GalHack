@@ -25,7 +25,7 @@ public partial class CryoPod : Node3D
     /// <summary>How far out of its front a body steps out of it, m.</summary>
     const float Out = 1.2f;
 
-    /// <summary>Its ID, what a sleeper's respawn choices hold: its structure's and its block's anchor there.</summary>
+    /// <summary>Its ID, what a sleeper's respawn choices hold: its block's own (<see cref="Vessel.BlockId"/>).</summary>
     public PodId Id { get; private set; }
 
     /// <summary>The structure holding it, and its block's anchor there.</summary>
@@ -51,7 +51,7 @@ public partial class CryoPod : Node3D
     /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at its
     /// block's bottom middle, facing out of the block's front (only <see cref="Vessel.Pods"/> makes one).
     /// </summary>
-    public static CryoPod On(Vessel v, Int3 cell, Node3D at)
+    public static CryoPod On(Vessel v, Int3 cell, PodId id, Node3D at)
     {
         Structure s = v.Structure;
         s.TryGet(cell, out Block b);
@@ -60,7 +60,7 @@ public partial class CryoPod : Node3D
         N.Vector3 foot = s.PointOf(cell, b, new N.Vector3(0f, -0.5f, 0f)) * s.Grid.CellSize;
         var pod = new CryoPod
         {
-            Name = "Cryopod", Vessel = v, Cell = cell, Id = new PodId(v.Id, cell),
+            Name = "Cryopod", Vessel = v, Cell = cell, Id = id,
             _stand = foot + up * Looks.CryopodFloor, _front = foot + front * Out,
         };
         at.AddChild(pod);

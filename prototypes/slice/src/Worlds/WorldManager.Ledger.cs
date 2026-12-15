@@ -141,7 +141,7 @@ public partial class WorldManager
 
     /// <summary>
     /// A structure the ledger kept put back in its zone: from its blueprint at its place and turn, with what it held and its rooms' air,
-    /// under its own ID (so its cryopods keep theirs: <see cref="Slice.Player.PodId"/>). Null, said, if its blueprint won't load.
+    /// under its own ID, each block with its own record (its cryopods' IDs: <see cref="Slice.Player.PodId"/>). Null, said, if its blueprint won't load.
     /// </summary>
     internal Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items)
     {

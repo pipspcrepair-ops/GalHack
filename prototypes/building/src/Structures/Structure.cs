@@ -34,9 +34,17 @@ public enum BlockFlags : byte
     Open = 1,
     /// <summary>A light (or other component) switched off.</summary>
     Off = 2,
-    /// <summary>A device in its other mode (a mining laser repairing): parts shown in one mode only follow it.</summary>
+    /// <summary>A device in its other mode (a mining laser repairing, a cryopod dead): parts shown in one mode only follow it.</summary>
     Alt = 4,
 }
+
+/// <summary>
+/// A block's own record, kept by its structure at the block's anchor (<see cref="Structure.RecordAt"/>): what is that block's alone
+/// and goes with it wherever the block goes (cut away with its section, kept in its structure's record and put back), never worked
+/// out from where it stands. A block that is taken down or destroyed takes its record with it; a block placed new has none until it
+/// is given one. Today its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it is given one.
+/// </summary>
+public readonly record struct BlockRecord(ulong Id);
 
 /// <summary>One placed block. A small struct so a chunk is a flat array the mesher can scan quickly.</summary>
 public struct Block
@@ -268,8 +276,11 @@ public sealed class Structure
     /// </summary>
     public void Set(Int3 p, Block block)
     {
-        // A block rewritten in place (switched, painted) keeps its aim; any other goes with it (ClearBlock), a new one starts level.
-        bool keep = _aims.TryGetValue(p, out var aim) && TryGet(p, out Block before) && !before.IsFiller && before.Type == block.Type;
+        // A block rewritten in place (switched, painted) keeps its aim and its record; any other block's go with it (ClearBlock,
+        // SetCell), and a new one starts level, with none.
+        bool inPlace = TryGet(p, out Block before) && !before.IsFiller && !block.IsFiller && before.Type == block.Type;
+        bool keep = _aims.TryGetValue(p, out var aim) && inPlace;
+        bool keepRecord = _records.TryGetValue(p, out BlockRecord record) && inPlace;
         bool multi = !block.IsEmpty && !block.IsFiller && Catalogue.Types[block.Type].Multi;
         // A living fitting that joins (or the one it replaces) re-forms its like neighbours once it is written (Joins).
         List<Int3> joins = null;
@@ -290,6 +301,7 @@ public sealed class Structure
             }
         SetCell(p, block);
         if (keep) _aims[p] = aim;
+        if (keepRecord) _records[p] = record;
         if (joins != null) Joins.Reform(this, joins);
     }
 
@@ -327,6 +339,7 @@ public sealed class Structure
 
         ref Block cell = ref chunk.Cells[Chunk.Index(p.X, p.Y, p.Z)];
         if (_lights.Count > 0 && (block.IsEmpty || !Catalogue.Types[block.Type].IsLight)) _lights.Remove(p);
+        if (_records.Count > 0 && (block.IsEmpty || block.IsFiller || block.Type != cell.Type)) _records.Remove(p); // its block gone, its record with it
         bool was = !cell.IsEmpty, now = !block.IsEmpty;
         if (was && Core == p) Core = null;
         if (was && cell.IsFiller) _fillers--;
@@ -355,6 +368,24 @@ public sealed class Structure
         if (core.IsFiller || core.IsEmpty || !Catalogue.Types[core.Type].IsCore) throw new ArgumentException($"{Name}: a {TypeOf(core).Id} at {p} is no core");
         Set(p, core);
         Claim = claim;
+    }
+
+    /// <summary>Its blocks' own records (<see cref="BlockRecord"/>), by anchor: only the blocks that have been given one.</summary>
+    readonly Dictionary<Int3, BlockRecord> _records = new();
+
+    /// <summary>The record of the block anchored here: none (default) for a block never given one.</summary>
+    public BlockRecord RecordAt(Int3 anchor) => _records.GetValueOrDefault(anchor);
+
+    /// <summary>
+    /// Gives the block anchored here its record (none, default, drops it). Nothing is redrawn or recounted: a record is the block's
+    /// own, not its shape. False, and nothing kept, with no block anchored here.
+    /// </summary>
+    public bool SetRecord(Int3 anchor, BlockRecord record)
+    {
+        if (!TryGet(anchor, out Block b) || b.IsFiller) return false;
+        if (record == default) _records.Remove(anchor);
+        else _records[anchor] = record;
+        return true;
     }
 
     readonly Dictionary<Int3, LightSettings> _lights = new();

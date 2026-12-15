@@ -120,23 +120,18 @@ public partial class Game
         return body;
     }
 
-    /// <summary>A pod by its ID: its structure's, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
-    public CryoPod Pod(PodId id)
-    {
-        foreach (SurfaceZone z in Worlds.AllZones())
-            foreach (Vessel v in z.Vessels)
-                if (v.Id == id.Structure) return v.Pods.GetValueOrDefault(id.Cell);
-        return null;
-    }
+    /// <summary>A pod by its ID, on whatever structure holds its block, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
+    public CryoPod Pod(PodId id) => Worlds.AllZones().SelectMany(z => z.Pods).FirstOrDefault(p => p.Id == id);
 
     /// <summary>A sleeper's start pod.</summary>
     public CryoPod PodOf(Sleeper s) => Pod(s.Respawn.Start);
 
     /// <summary>
-    /// A sleeper's respawn choices in this star system, best first (DESIGN.md 8, "Death and respawn"): the pod they flagged as home;
-    /// then the pods they hold, by the claim (every working pod on a structure of the Sleepers'), but other sleepers' start pods, nearest
-    /// first, those on the world they are in before the rest; then their own start pod. A pod in another star's system is none of them
-    /// until jumps carry every sleeper (T2.8a).
+    /// A sleeper's respawn choices in this star system, best first (DESIGN.md 8, "Death and respawn"): the pod they flagged as home,
+    /// while it works, on whatever structure holds it (PLANNING, 15 Dec: a home survives anything short of its pod's own removal or
+    /// destruction, so its section cut away, a wreck nobody holds, is still home); then the pods they hold, by the claim (every working
+    /// pod on a structure of the Sleepers'), but other sleepers' start pods, nearest first, those on the world they are in before the
+    /// rest; then their own start pod. A pod in another star's system is none of them until jumps carry every sleeper (T2.8a).
     /// </summary>
     public IEnumerable<CryoPod> Choices(Sleeper s)
     {
@@ -146,7 +141,7 @@ public partial class Game
         List<CryoPod> held = Worlds.AllZones().Where(z => Worlds.SystemOf(z) == system).SelectMany(z => z.Vessels)
             .Where(v => v.IsPlayers).SelectMany(v => v.Pods.Values).Where(p => p.Alive).ToList();
         var starts = _sleepers.Select(o => o.Respawn.Start).ToHashSet();
-        if (held.Find(p => p.Id == s.Respawn.Home) is CryoPod home) yield return home;
+        if (s.Respawn.Home is PodId h && Pod(h) is { Alive: true } home && Worlds.SystemOf(home.World) == system) yield return home;
         foreach (CryoPod p in held.Where(p => !starts.Contains(p.Id) && p.Id != s.Respawn.Home)
                      .OrderBy(p => p.World == at ? at.NearestCopy(p.Stand, feet).DistanceTo(feet) : float.MaxValue))
             yield return p;
@@ -172,9 +167,13 @@ public partial class Game
     public Vessel Home => _sleepers.Where(s => s.Respawn.Home != null).OrderByDescending(s => s.Respawn.HomeSetAt)
         .Select(s => Pod(s.Respawn.Home.Value)?.Vessel).FirstOrDefault(v => v != null);
 
-    /// <summary>A pod freed, its block gone (<see cref="Vessel.Pods"/>): any sleeper's home on it clears.</summary>
+    /// <summary>
+    /// A pod let go by its structure (<see cref="Vessel.Pods"/>): freed, and any sleeper's home on it cleared, unless its block stands on
+    /// another structure in play (cut away with its section: moved, not freed). Only the pod's own removal or destruction frees it.
+    /// </summary>
     internal void PodFreed(PodId id)
     {
+        if (Pod(id) != null) return;
         foreach (Sleeper s in _sleepers) s.Respawn.Forget(id);
     }
 

@@ -14,6 +14,8 @@ using SurvivalVitals.Model;
 using Wildlife;
 using static GalHack.Testing.Checks;
 using S = GalHack.Structures;
+using N = System.Numerics;
+using PhysicsSandbox.Bridges;
 
 namespace Slice.Tests;
 
@@ -477,43 +479,65 @@ public partial class RespawnTest : FocusScene
 
     // ---- A built pod ---------------------------------------------------------------------------------------------------------
 
-    /// <summary>A base of the Sleepers' set down on the ground at a point: a 5 by 5 floor, its core and a container (storage). Throws if a block won't go on.</summary>
-    Slice.Vessels.Vessel Base(Vector3 at)
+    /// <summary>
+    /// A base of the Sleepers' set down on the ground at a point: a 5 by 5 floor, its core and a container (storage); with an island
+    /// instead of the container, a 3 by 3 floor a block over its own (x -2 to 0, y 2, z 0 to 2), held by one spar (<see cref="Spar"/>) off a
+    /// post on its edge, so once the spar is gone it drops level onto the base's floor, clear of its core and the post.
+    /// Throws if a block won't go on.
+    /// </summary>
+    Slice.Vessels.Vessel Base(Vector3 at, bool island = false)
     {
         S.Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new S.Structure(cat) { Name = "Pod base", Mode = S.CoreMode.Base };
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++) s.Set(new S.Int3(x, 0, z), S.Building.Make(s, cat.Type("iron-plated")));
+        if (island)
+        {
+            s.Set(new S.Int3(2, 1, 0), S.Building.Make(s, cat.Type("iron-plated")));
+            s.Set(new S.Int3(2, 2, 0), S.Building.Make(s, cat.Type("iron-plated")));
+            s.Set(Spar, S.Building.Make(s, cat.Type("iron-plated")));
+            for (int x = -2; x <= 0; x++)
+                for (int z = 0; z <= 2; z++) s.Set(new S.Int3(x, 2, z), S.Building.Make(s, cat.Type("iron-plated")));
+        }
         s.SetCore(new S.Int3(-2, 1, -2), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
-        if (S.Building.Place(s, new S.Int3(0, 1, 2), S.Building.Make(s, cat.Type("container-t1")), GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
+        if (!island && S.Building.Place(s, new S.Int3(0, 1, 2), S.Building.Make(s, cat.Type("container-t1")), GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
             throw new InvalidOperationException($"the base's container: {why}");
         s.DirtyChunks.Clear();
-        return Slice.Vessels.Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f }).ToNumerics(), 0f);
+        // With an island, its floor stands just clear of the highest ground under it: nothing of the ground comes up through it.
+        float y = island ? Enumerable.Range(0, 36).Max(i => _game.Zone.Grounds.Natural(at.X + i % 6 - 2.5f, at.Z + i / 6 - 2.5f)) + 0.55f
+            : _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f;
+        return Slice.Vessels.Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at with { Y = y }).ToNumerics(), 0f);
     }
+
+    /// <summary>The one block holding a base's island to it (<see cref="Base"/>): shot away, the island is cut off.</summary>
+    static readonly S.Int3 Spar = new(1, 2, 0);
 
     /// <summary>
     /// A cryopod A builds (F8): placed on a base of theirs through the build tool's own path, it registers its ID through the one registry
     /// the bunker's pods are in and is one of A's respawn choices; A dies and wakes in it; flagged as home, its base is Home and another
-    /// base's auto-transmit lands there; the base kept in its record (the ledger's placing) and put back, the pod keeps its ID and A
-    /// their home; taken down, it is freed, A's home clears and A wakes in their start pod again.
+    /// base's auto-transmit lands there; the base captured as a blueprint and placed again, its pods are new ones, under new IDs; a home
+    /// pod on a section cut away keeps its ID and stays home, and A wakes in it; the base kept in its record (the ledger's placing) and
+    /// put back, the pod keeps its ID and A their home, and a dead pod on it stays dead under its ID; taken down, a pod is freed, A's
+    /// home clears and A wakes in their start pod again. Each pod's ID is its block's own, never worked out from where it is.
     /// </summary>
     IEnumerable<int> Built()
     {
-        GD.Print("-- a cryopod built: a respawn point, home, Home for auto-transmit, kept by its record, freed when taken down --");
+        GD.Print("-- a cryopod built: a respawn point, home, Home for auto-transmit, kept by its record, cut away, copied, freed when taken down --");
         SurfaceZone world = _game.Zone;
+        S.Catalogue cat = world.Data.Catalogue;
         Vector3 spot = _play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 10f);
         Slice.Vessels.Vessel v = Base(spot);
         foreach (int x in StandAt(_game, spot + new Vector3(5f, 0f, 5f))) yield return x;
         var cell = new S.Int3(0, 1, 0);
-        S.Block block = S.Building.Make(v.Structure, world.Data.Catalogue.Type("cryopod"));
+        S.Block block = S.Building.Make(v.Structure, cat.Type("cryopod"));
         string why = _game.Builder.Restore(v, cell, block, v.Structure.MaxHp(block));
         foreach (int x in Ticks(5)) yield return x;
         CryoPod pod = v.Pods.GetValueOrDefault(cell);
         List<CryoPod> choices = _game.Choices(A).ToList();
         string Ids(IEnumerable<CryoPod> pods) => string.Join(", ", pods.Select(p => p.Id));
-        Check(why == null && pod != null && pod.Id == new PodId(v.Id, cell) && _game.Pod(pod.Id) == pod && choices.Contains(pod) && pod.Alive
+        Check(why == null && pod != null && pod.Id.Block != 0 && pod.Id.Block == v.Structure.RecordAt(cell).Id && _game.Pod(pod.Id) == pod && choices.Contains(pod) && pod.Alive
                 && _game.Bunker.Pods.All(p => p.Vessel.Pods.GetValueOrDefault(p.Cell) == p),
-            $"a cryopod built on a base of ours registers its ID as it is placed, found by it, one of A's respawn choices, in the one registry the bunker's pods are in ({why ?? "placed"}; {(pod == null ? "no pod" : $"{pod.Id}, found {_game.Pod(pod.Id)?.Id.ToString() ?? "nothing"}")}; A's choices {Ids(choices)}; the bunker's {string.Join(", ", _game.Bunker.Pods.Select(p => p.Vessel.Pods.GetValueOrDefault(p.Cell) == p ? "in its structure's" : "not in its structure's"))})");
+            $"a cryopod built on a base of ours registers its ID as it is placed, its block's own in its structure's record, found by it, one of A's respawn choices, in the one registry the bunker's pods are in ({why ?? "placed"}; {(pod == null ? "no pod" : $"{pod.Id}, its block's record {Slice.Game.Seeds.Record(v.Structure.RecordAt(cell).Id)}, found {_game.Pod(pod.Id)?.Id.ToString() ?? "nothing"}")}; A's choices {Ids(choices)}; the bunker's {string.Join(", ", _game.Bunker.Pods.Select(p => p.Vessel.Pods.GetValueOrDefault(p.Cell) == p ? "in its structure's" : "not in its structure's"))})");
         if (pod == null) yield break;
         PodId id = pod.Id;
 
@@ -532,6 +556,53 @@ public partial class RespawnTest : FocusScene
         Check(flagged && A.Respawn.Home == id && A.Respawn.HomeSetAt > 0 && _game.Home == v && sent == 5 && sender.Storage.Count("stone") == 0,
             $"A flags the pod they built as home, in their record; its base is Home, and a base's auto-transmit lands its storage there (flagged {flagged}, A's home {A.Respawn.Home?.ToString() ?? "none"}, Home {_game.Home?.Name ?? "none"}{(_game.Home == v ? ", the pod's base" : "")}; {sent} of 5 stone sent, {sender.Storage.Count("stone")} left aboard)");
 
+        // A second pod on the base, killed (its block in its other mode): it stays dead, under its ID, through the fold.
+        var deadCell = new S.Int3(2, 1, -2);
+        string whyDead = _game.Builder.Restore(v, deadCell, block, v.Structure.MaxHp(block));
+        foreach (int x in Ticks(5)) yield return x;
+        CryoPod dead = v.Pods.GetValueOrDefault(deadCell);
+        dead?.Die();
+        PodId deadId = dead?.Id ?? default;
+
+        // Captured as a blueprint (BLUEPRINTS' save: a design) and placed as a structure of its own: its pods are new pods, under new IDs.
+        // (Placed well away from the start: a base set down whole clears the ground under it, and the ground stays cleared.)
+        foreach (int x in StandAt(_game, _play.FlatSpot(_game.Start, 200f, Rolled.Next(6), span: 10f))) yield return x;
+        S.Structure plan = S.Blueprint.Load(Slice.Construction.BlueprintLibrary.Text(v.Structure, "Pod base copy"), cat, out List<string> errors);
+        Slice.Vessels.Vessel copy = null;
+        string whyCopy = plan == null ? string.Join("; ", errors) : null;
+        if (plan != null) foreach (int x in _play.PlaceWhole(plan, (placed, refused) => (copy, whyCopy) = (placed, refused))) yield return x;
+        foreach (int x in Ticks(5)) yield return x;
+        var live = world.Vessels.Where(o => o != copy).SelectMany(o => o.Pods.Values).Select(p => p.Id).ToHashSet();
+        List<CryoPod> copied = copy?.Pods.Values.ToList() ?? new List<CryoPod>();
+        Check(copy != null && copied.Count == 2 && copied.All(p => p.Id.Block != 0 && !live.Contains(p.Id) && _game.Pod(p.Id) == p) && copied.Select(p => p.Id).Distinct().Count() == 2
+                && A.Respawn.Home == id && _game.Pod(id)?.Vessel == v,
+            $"the base captured as a blueprint and placed again: its pods are new pods under new IDs, none a live pod's, and A's home is still the original ({(copy == null ? $"not placed: {whyCopy}" : $"{copied.Count} pods: {Ids(copied)}; the originals {id}, {deadId}")}; A's home {A.Respawn.Home?.ToString() ?? "none"} {(_game.Pod(id)?.Vessel == v ? "on the original" : "elsewhere")})");
+        if (copy != null) world.Remove(copy);
+
+        // Cut away: a pod built on an island held to a base by one spar, flagged as home; the spar shot away, the island and the pod
+        // on it are a wreck of their own, and the pod keeps its ID and is still A's home; A dies and wakes in it there.
+        Vector3 at = _play.FlatSpot(spot, 30f, Rolled.Next(6), span: 16f);
+        GD.Print($"  (set-up: {Playthrough.Clearing(world, at, 8f)} trees and boulders felled round the island's base: it drops onto its floor alone)");
+        Slice.Vessels.Vessel isle = Base(at, island: true);
+        var podCell = new S.Int3(-1, 3, 1);
+        foreach (int x in StandAt(_game, at + new Vector3(-6f, 0f, 6f))) yield return x;
+        string whyIsle = _game.Builder.Restore(isle, podCell, block, isle.Structure.MaxHp(block));
+        foreach (int x in Ticks(5)) yield return x;
+        CryoPod onIsle = isle.Pods.GetValueOrDefault(podCell);
+        bool homed = onIsle != null && _game.SetHome(A, onIsle);
+        PodId isleId = onIsle?.Id ?? default;
+        N.Vector3 hitAt = isle.Body.ToParent(StructureBridge.CellCenter(isle.Structure, Spar) - N.Vector3.UnitZ * 0.5f);
+        isle.Hits.Shot(Spar, hitAt, GalHack.Physics.MathX.Rotate(isle.Body.Rotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
+        foreach (int x in Ticks(120)) yield return x;
+        CryoPod cut = onIsle == null ? null : _game.Pod(isleId);
+        Check(whyIsle == null && homed && cut != null && cut.Vessel != isle && cut.Vessel.Structure.Core == null && !isle.Structure.Has(podCell) && A.Respawn.Home == isleId && _game.Choices(A).FirstOrDefault() == cut,
+            $"a home pod on a section cut away keeps its ID and is still A's home, their first choice ({whyIsle ?? "placed"}, home flagged {homed}; {isleId} {(cut == null ? "not found" : cut.Vessel == isle ? "still on its base" : $"on {cut.Vessel.Name}, {(cut.Vessel.Structure.Core == null ? "no core" : "a core")}")}; A's home {A.Respawn.Home?.ToString() ?? "none"}; A's first choice {_game.Choices(A).FirstOrDefault()?.Id.ToString() ?? "none"})");
+        if (cut == null) yield break;
+        foreach (int x in Kill(A, _ => { })) yield return x;
+        foreach (int x in Wake("A, home cut away", A, cut)) yield return x;
+        Slice.Vessels.Vessel wreck = cut.Vessel;
+        _game.SetHome(A, pod); // home on the built pod again
+
         // Kept by its record and put back (the ledger's path for a world out of play): the pod keeps its ID, A their home.
         A.Body.PlaceOutside((spot + new Vector3(6f, 1f, 6f)).ToNumerics());
         foreach (int x in Ticks(10)) yield return x;
@@ -543,9 +614,12 @@ public partial class RespawnTest : FocusScene
         Slice.Vessels.Vessel back = _game.Worlds.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
         foreach (int x in Ticks(10)) yield return x;
         CryoPod again = _game.Pod(id);
-        Check(away && back != null && back.Id == id.Structure && again != null && again.Vessel == back && again.Cell == cell && A.Respawn.Home == id && _game.Home == back,
+        Check(away && back != null && back.Id == kept.Id && again != null && again.Vessel == back && again.Cell == cell && A.Respawn.Home == id && _game.Home == back,
             $"its base kept by its record and put back, the pod keeps its ID and A their home ({(away ? "out of play, not found" : "still found out of play")}; back {(back == null ? "not" : Slice.Game.Seeds.Record(back.Id))}; {id} {(again == null ? "not found" : again.Vessel == back ? "on it" : "elsewhere")}; A's home {A.Respawn.Home?.ToString() ?? "none"}; Home {_game.Home?.Name ?? "none"})");
         if (back == null) yield break;
+        CryoPod deadAgain = dead == null ? null : _game.Pod(deadId);
+        Check(whyDead == null && dead != null && deadAgain != null && deadAgain.Vessel == back && deadAgain.Cell == deadCell && !deadAgain.Alive && deadAgain.Block.Alt,
+            $"a dead pod on it, kept by its record and put back, is still dead under the same ID ({whyDead ?? "placed"}; {(dead == null ? "no pod" : $"{deadId} {(deadAgain == null ? "not found" : $"{(deadAgain.Vessel == back ? "on it" : "elsewhere")} at {deadAgain.Cell}, {(deadAgain.Alive ? "working" : "dead")}")}")})");
 
         // Taken down: freed, A's home clears, and A wakes in a pod they still hold (their start pod).
         _game.Builder.Remove(back, cell);
@@ -556,6 +630,8 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Wake("A, their built pod taken down", A, _game.PodOf(A))) yield return x;
         world.Remove(back);
         world.Remove(sender);
+        world.Remove(isle);
+        world.Remove(wreck);
         foreach (int x in Ticks(5)) yield return x;
     }
 

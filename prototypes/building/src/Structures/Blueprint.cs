@@ -19,6 +19,8 @@ public sealed class BlueprintBlock
     public LightSettings? Light;
     /// <summary>A core's claim (claim=), none when left out.</summary>
     public Claim Claim;
+    /// <summary>Its own ID (id=, its record's: <see cref="BlockRecord"/>), 0 when left out.</summary>
+    public ulong Id;
     public int Line;
 }
 
@@ -56,6 +58,7 @@ public sealed class BlueprintData
 ///   block -3..3 0 -8..8 steel paint=hull
 ///   block 4 1 0 hardened slope rot=+y+x paint=hull,stripe,hull,hull,hull,hull
 ///   block 2 1 0 generator-t1 b       # a component's style after its id, as armour's shape (A, the type itself, when left out)
+///   block 0 1 2 cryopod alt id=9f3c0a51d2e47b68   # in its other mode (a dead pod); its own ID, its structure's record's only
 ///
 /// Coordinates are cells (x right, y up, -z forward) and a..b is an inclusive range. rot gives
 /// where the block's up and forward point (default +y-z). paint is one name for all faces or six
@@ -197,12 +200,18 @@ public static class Blueprint
             {
                 if (token == "open") proto.Flags |= BlockFlags.Open;
                 else if (token == "off") proto.Flags |= BlockFlags.Off;
+                else if (token == "alt") proto.Flags |= BlockFlags.Alt;
                 else if (proto.Shape == null) proto.Shape = token;
                 else error($"unexpected '{token}'");
                 continue;
             }
             string key = kv[0], v = kv[1];
             if (key == "rot") proto.Rot = v;
+            else if (key == "id")
+            {
+                if (ulong.TryParse(v, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong id) && id != 0) proto.Id = id;
+                else error($"bad id '{v}' (hex digits, not 0)");
+            }
             else if (key == "claim")
             {
                 if (Claim.TryParse(v, out Claim claim) && claim != Claim.None) proto.Claim = claim;
@@ -242,7 +251,7 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Light = proto.Light, Claim = proto.Claim, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Light = proto.Light, Claim = proto.Claim, Id = proto.Id, Line = line,
                     });
         return (int)count;
     }
@@ -265,6 +274,7 @@ public static class Blueprint
         var scratch = new Structure(catalogue);
         var lineOf = new Dictionary<Int3, int>();
         var cellLine = new Dictionary<Int3, int>();
+        var ids = new HashSet<ulong>();
         int cores = 0;
         foreach (BlueprintBlock b in data.Blocks)
         {
@@ -279,6 +289,7 @@ public static class Blueprint
             if ((b.Flags & BlockFlags.Open) != 0 && !type.Opens) Error($"only doors and cryopods can be open, not '{b.Type}'");
             if ((b.Flags & BlockFlags.Off) != 0 && !type.Switches) Error($"only lights and turrets can be off, not '{b.Type}'");
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
+            if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
@@ -360,6 +371,7 @@ public static class Blueprint
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
             if (b.Light is LightSettings light) s.SetLight(b.Pos, light);
+            if (b.Id != 0) s.SetRecord(b.Pos, new BlockRecord(b.Id));
         }
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
@@ -430,7 +442,7 @@ public static class Blueprint
         void Line(string text) => sb.Append(text).Append('\n');
 
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
-        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
+        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [id=<hex>] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
@@ -493,6 +505,8 @@ public static class Blueprint
         if (b.Hp < s.StatsOf(b).MaxHp - 0.05f) sb.Append(" hp=").Append(Num(Math.Round(b.Hp, 1)));
         if (b.Open) sb.Append(" open");
         if (b.Off) sb.Append(" off");
+        if (b.Alt) sb.Append(" alt");
+        if (s.RecordAt(pos).Id is var id and not 0) sb.Append(" id=").Append(id.ToString("x16", CultureInfo.InvariantCulture));
         if (s.LightStyles.TryGetValue(pos, out LightSettings light)) sb.Append(" light=").Append(light.ToText());
         if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();

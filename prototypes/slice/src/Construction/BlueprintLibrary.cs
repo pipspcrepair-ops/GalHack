@@ -151,7 +151,11 @@ public sealed class BlueprintLibrary
     /// <summary>A structure as blueprint text: a copy at full hit points, named, so the live structure is untouched.</summary>
     public static string Text(Structure s, string name) => Blueprint.Save(Design(s, name));
 
-    /// <summary>A copy of a structure as a design: its blocks, shapes, turns, paint, doors and lights, its toolbar and switches, every block whole; nobody's (its core claims for whoever places it).</summary>
+    /// <summary>
+    /// A copy of a structure as a design: its blocks, shapes, turns, paint, doors and lights, its toolbar and switches, every block whole;
+    /// nobody's (its core claims for whoever places it), and none of its blocks' own records (<see cref="BlockRecord"/>): a design placed
+    /// is new blocks, each given its own ID as it is set down, never a copy of a live one's.
+    /// </summary>
     public static Structure Design(Structure s, string name)
     {
         var copy = new Structure(s.Catalogue) { Name = name, Mode = s.Mode, GravityOn = s.GravityOn, Bar = (string[])s.Bar?.Clone() };
