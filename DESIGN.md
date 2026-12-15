@@ -273,6 +273,8 @@ A few planets are exotic places. Storm, shattered, cryo-fire and petrified fores
 
 **Weather**
 
+Weather comes from each world's facts, never its type (owner, 15 Dec): what each kind needs in air, water, temperature and gravity; wind from a per-world field of belts, pressure, terrain and rain shadow; drifting high and low pressure systems carry it. The "Where" column below is its first draft, until that job lands.
+
 | Weather | Where | What it does |
 | --- | --- | --- |
 | Clouds | Every world with air | Layered skies and shade; cloud cover is visible from orbit |
