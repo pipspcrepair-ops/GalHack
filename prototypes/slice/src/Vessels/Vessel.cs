@@ -469,6 +469,7 @@ public sealed partial class Vessel
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
         Structure.DirtyChunks.Clear();
         RefreshPods(owner);
+        RefreshLockers(owner);
     }
 
     /// <summary>Collision still to build, hull first then cabin (a structure set down whole builds it over a few ticks).</summary>
@@ -566,6 +567,7 @@ public sealed partial class Vessel
         RefreshLegs();
         RefreshMachines();
         RefreshPods(Node);
+        RefreshLockers(Node);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }

@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -56,7 +56,7 @@ public partial class Game
     /// <summary>
     /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the world's look on
     /// <see cref="Mask.Use"/>, in the world the local sleeper is in: a bag, a body or a cache, a door, a device, a structure's block, a
-    /// place's door, a bike, a sealed locker), else someone close by with their hands up to them. What is in their hands has no say.
+    /// place's door, a bike, a locker, open to them or sealed), else someone close by with their hands up to them. What is in their hands has no say.
     /// </summary>
     public Aimed Aim()
     {
@@ -65,20 +65,19 @@ public partial class Game
         // A world of a holo-table's projection (light, no shape: nothing else the look could meet), if nothing solid is nearer.
         if (ChartAimed(Local.Body.WorldEye(), Local.Body.WorldLook()) is var (table, body)
             && (!hit || look.Distance > table.Shown(body).DistanceTo(Local.Body.WorldEye()))) return new Aimed(UseKind.Chart, (table, body), default);
-        if (hit && Usable(world, look) is { Kind: not UseKind.None } aimed) return aimed;
+        if (hit && Usable(world, look, Local) is { Kind: not UseKind.None } aimed) return aimed;
         if (world.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
         return default;
     }
 
-    /// <summary>What E does with what a look in a world met, or nothing.</summary>
-    static Aimed Usable(SurfaceZone world, LookHit look)
+    /// <summary>What E does with what a look in a world met, for a sleeper (a locker not theirs is sealed to them), or nothing.</summary>
+    static Aimed Usable(SurfaceZone world, LookHit look, Sleeper who)
     {
         switch (look.Thing)
         {
             case Lootable l: return new Aimed(UseKind.Loot, l, look);
             case HoverBike bike: return new Aimed(UseKind.Bike, bike, look);
             case BlockDoors.Door d: return Door(d.Vessel, d.Cell, look);
-            case Slice.Start.BunkerLocker s: return new Aimed(UseKind.Sealed, s, look);
         }
         if (world.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
         if (look.Collider is Node sack && sack.GetParent() is Node held && world.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
@@ -86,6 +85,7 @@ public partial class Game
         {
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
+            if (type.IsLocker) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look);
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
                 : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
@@ -107,7 +107,6 @@ public partial class Game
         {
             case UseKind.Loot:
                 var loot = (Lootable)aim.Thing;
-                Bunker?.LockerHolding(loot)?.Swing();
                 Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
                 break;
             case UseKind.Bike:
@@ -128,6 +127,12 @@ public partial class Game
             case UseKind.Container:
                 var v = (Vessel)aim.Thing;
                 Open(new OpenContainer { Title = $"{v.Name} storage", Grid = v.StorageGrid, Vessel = v, Where = () => v.ToWorld(StructureBridge.CellCenter(v.Structure, look.Cell)) });
+                break;
+            case UseKind.Locker:
+                // Its contents only, beside the bag: its door stays shut (owner, 6 Dec: "it should remain closed when we use it").
+                var lv = (Vessel)aim.Thing;
+                Int3 anchor = lv.Structure.AnchorOf(look.Cell);
+                Open(new OpenContainer { Title = "Locker", Grid = lv.Hold(anchor).Grid, Where = () => lv.ToWorld(StructureBridge.CellCenter(lv.Structure, anchor)) });
                 break;
             case UseKind.LifeSupport:
                 UseLifeSupport((Vessel)aim.Thing);
@@ -182,7 +187,8 @@ public partial class Game
                 return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
                     : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}"
                     : $"E  Fuel  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
-            case UseKind.Container: return aim.Thing == Bunker?.Ruin ? "E  Open locker" : "E  Open storage";
+            case UseKind.Container: return "E  Open storage";
+            case UseKind.Locker: return "E  Open locker";
             case UseKind.Chair: return "F  Command chair";
             case UseKind.LifeSupport: return $"E  Air  ·  {(((Vessel)aim.Thing).LifeSupport ? "ON" : "OFF")}";
             case UseKind.Light:
@@ -192,7 +198,7 @@ public partial class Game
             case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
-            case UseKind.Sealed: return $"LOCKER {((Slice.Start.BunkerLocker)aim.Thing).Number} · SEALED";
+            case UseKind.Sealed: return "LOCKER · SEALED";
             case UseKind.Rob: return "E  Rob";
             default: return "";
         }

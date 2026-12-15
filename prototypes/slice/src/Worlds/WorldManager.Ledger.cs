@@ -85,6 +85,7 @@ public partial class WorldManager
             {
                 Bill items = v.Storage.Contents;
                 foreach (var c in v.Machines.Values) Add(items, c.Tray);
+                Add(items, v.InLockers()); // its lockers' own, kept on their blocks' records
                 yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed ? PlacingOf(v, zone) : null);
             }
             foreach (Lootable l in zone.Loot.All)
@@ -141,7 +142,7 @@ public partial class WorldManager
 
     /// <summary>
     /// A structure the ledger kept put back in its zone: from its blueprint at its place and turn, with what it held and its rooms' air,
-    /// under its own ID, each block with its own record (its cryopods' IDs: <see cref="Slice.Player.PodId"/>). Null, said, if its blueprint won't load.
+    /// under its own ID, each block with its own record (its cryopods' IDs: <see cref="Slice.Player.PodId"/>; its lockers' owners and contents). Null, said, if its blueprint won't load.
     /// </summary>
     internal Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items)
     {
@@ -151,7 +152,7 @@ public partial class WorldManager
         var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
         w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
         w.Binding.Teleport();
-        w.Storage.AddAll(items);
+        w.Storage.AddAll(items.Minus(w.InLockers())); // its lockers came back holding their own (their records'), the rest is its shared storage's
         w.Restore(kept.Air, Game.Clock);
         return w;
     }

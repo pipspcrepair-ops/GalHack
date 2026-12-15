@@ -21,6 +21,10 @@ public sealed class BlueprintBlock
     public Claim Claim;
     /// <summary>Its own ID (id=, its record's: <see cref="BlockRecord"/>), 0 when left out.</summary>
     public ulong Id;
+    /// <summary>Whose it is (owner=, a locker's sleeper: <see cref="BlockRecord.Owner"/>), 0 when left out (nobody's).</summary>
+    public ulong Owner;
+    /// <summary>What it holds of its own (held=id:n,id:n, a locker's contents: <see cref="BlockRecord.Held"/>), null when left out.</summary>
+    public Dictionary<string, int> Held;
     public int Line;
 }
 
@@ -59,6 +63,7 @@ public sealed class BlueprintData
 ///   block 4 1 0 hardened slope rot=+y+x paint=hull,stripe,hull,hull,hull,hull
 ///   block 2 1 0 generator-t1 b       # a component's style after its id, as armour's shape (A, the type itself, when left out)
 ///   block 0 1 2 cryopod alt id=9f3c0a51d2e47b68   # in its other mode (a dead pod); its own ID, its structure's record's only
+///   block 3 1 0 locker rot=+y+x owner=00000000000a0002 held=iron-plate:12   # whose it is and what it holds, its structure's record's only
 ///
 /// Coordinates are cells (x right, y up, -z forward) and a..b is an inclusive range. rot gives
 /// where the block's up and forward point (default +y-z). paint is one name for all faces or six
@@ -212,6 +217,22 @@ public static class Blueprint
                 if (ulong.TryParse(v, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong id) && id != 0) proto.Id = id;
                 else error($"bad id '{v}' (hex digits, not 0)");
             }
+            else if (key == "owner")
+            {
+                if (ulong.TryParse(v, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong owner) && owner != 0) proto.Owner = owner;
+                else error($"bad owner '{v}' (hex digits, not 0)");
+            }
+            else if (key == "held")
+            {
+                proto.Held = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (string pair in v.Split(','))
+                {
+                    string[] item = pair.Split(':', 2);
+                    if (item.Length == 2 && item[0].Length > 0 && int.TryParse(item[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0)
+                        proto.Held[item[0]] = proto.Held.GetValueOrDefault(item[0]) + n;
+                    else error($"bad held '{pair}' (item:count, count above 0)");
+                }
+            }
             else if (key == "claim")
             {
                 if (Claim.TryParse(v, out Claim claim) && claim != Claim.None) proto.Claim = claim;
@@ -251,7 +272,7 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Light = proto.Light, Claim = proto.Claim, Id = proto.Id, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Light = proto.Light, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
                     });
         return (int)count;
     }
@@ -290,6 +311,7 @@ public static class Blueprint
             if ((b.Flags & BlockFlags.Off) != 0 && !type.Switches) Error($"only lights and turrets can be off, not '{b.Type}'");
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
+            if ((b.Owner != 0 || b.Held != null) && !type.IsLocker) Error($"only a locker takes an owner or holds things of its own, not '{b.Type}'");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
@@ -371,7 +393,7 @@ public static class Blueprint
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
             if (b.Light is LightSettings light) s.SetLight(b.Pos, light);
-            if (b.Id != 0) s.SetRecord(b.Pos, new BlockRecord(b.Id));
+            if (b.Id != 0 || b.Owner != 0 || b.Held != null) s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held));
         }
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
@@ -442,7 +464,7 @@ public static class Blueprint
         void Line(string text) => sb.Append(text).Append('\n');
 
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
-        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [id=<hex>] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
+        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
@@ -506,7 +528,11 @@ public static class Blueprint
         if (b.Open) sb.Append(" open");
         if (b.Off) sb.Append(" off");
         if (b.Alt) sb.Append(" alt");
-        if (s.RecordAt(pos).Id is var id and not 0) sb.Append(" id=").Append(id.ToString("x16", CultureInfo.InvariantCulture));
+        BlockRecord record = s.RecordAt(pos);
+        if (record.Id != 0) sb.Append(" id=").Append(record.Id.ToString("x16", CultureInfo.InvariantCulture));
+        if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));
+        if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}:{kv.Value}").ToList() is { Count: > 0 } held)
+            sb.Append(" held=").Append(string.Join(",", held));
         if (s.LightStyles.TryGetValue(pos, out LightSettings light)) sb.Append(" light=").Append(light.ToText());
         if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();

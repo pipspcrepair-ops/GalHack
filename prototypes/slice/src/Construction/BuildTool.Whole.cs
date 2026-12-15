@@ -305,8 +305,11 @@ public sealed partial class BuildTool
     {
         Structure s = Like(plan);
         foreach (var (p, b) in plan.Blocks())
+        {
             if (p == plan.Core) s.SetCore(p, b, Claim.Sleepers);
             else s.Set(p, b);
+            MadeYours(s, p, b);
+        }
         foreach (var (p, light) in plan.LightStyles) s.SetLight(p, light);
         s.DirtyChunks.Clear();
         return s;

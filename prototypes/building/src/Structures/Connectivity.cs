@@ -104,7 +104,7 @@ public static class Connectivity
         return wrecks;
     }
 
-    /// <summary>Moves blocks into a new structure (no core, so no claim) at the same grid coordinates, keeping damage, state, paint and each one's own record (<see cref="BlockRecord"/>: a cryopod cut away keeps its ID).</summary>
+    /// <summary>Moves blocks into a new structure (no core, so no claim) at the same grid coordinates, keeping damage, state, paint and each one's own record (<see cref="BlockRecord"/>: a cryopod cut away keeps its ID, a locker its owner and what it holds).</summary>
     public static Structure Extract(Structure s, IEnumerable<Int3> cells, string name)
     {
         var wreck = new Structure(s.Catalogue) { Name = name, Mode = s.Mode, GravityOn = s.GravityOn };
@@ -119,6 +119,7 @@ public static class Connectivity
             }
             wreck.Set(p, b);
             wreck.SetRecord(p, s.RecordAt(p));
+            s.SetRecord(p, default); // moved, not lost: what it holds goes with it, never let go here
             s.Clear(p);
         }
         return wreck;

@@ -863,6 +863,7 @@ public sealed partial class BuildTool
     {
         Structure s = v.Structure;
         Building.Place(s, cell, block, Claim.Sleepers);
+        MadeYours(s, cell, block);
         _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
@@ -871,6 +872,12 @@ public sealed partial class BuildTool
         Placed++;
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
+    }
+
+    /// <summary>A block just set down by the tool, block by block or a plan whole: a locker is the placer's, and empty (a blueprint carries no owner or contents).</summary>
+    void MadeYours(Structure s, Int3 cell, in Block block)
+    {
+        if (s.TypeOf(block).IsLocker) s.SetRecord(cell, s.RecordAt(cell) with { Owner = _user.Id });
     }
 
     /// <summary>

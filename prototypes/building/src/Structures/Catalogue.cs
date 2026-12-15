@@ -280,6 +280,11 @@ public sealed class BlockType
 
     /// <summary>A living fitting's rules (T7.40): the room roles it fills, its use faces, how it joins like neighbours; null for any other block.</summary>
     public Living Living;
+    /// <summary>
+    /// A living fitting that is flavour only, holding nothing of its own (living.json's header): placed, priced and given back as the one
+    /// universal deco block. One that holds things (the personal locker, <see cref="IsLocker"/>) is a device with an item of its own.
+    /// </summary>
+    public bool Flavour => Living != null && Storage == 0;
     /// <summary>A joining fitting's looks, one a form (<see cref="Joins"/>), the first this look itself; null for a block that never joins.</summary>
     public BlockType[] Forms;
     /// <summary>Forms a joining fitting's shape index holds a style (shape = style × forms + form): one for any other block.</summary>
@@ -311,6 +316,11 @@ public sealed class BlockType
     public bool IsThruster => Function == "thruster";
     public bool IsGenerator => Function == "generator";
     public bool IsContainer => Function == "container";
+    /// <summary>
+    /// A personal locker (owner, 15 Dec: "personal lockers per player"): its own contents (<see cref="Storage"/> of them) for one
+    /// sleeper, kept on its block's record (<see cref="BlockRecord"/>), outside the structure's one shared storage, which never counts it.
+    /// </summary>
+    public bool IsLocker => Function == "locker";
     /// <summary>A weather forecast block: the structure it is on broadcasts the weather warnings.</summary>
     public bool IsForecast => Function == "forecast";
 
@@ -454,7 +464,7 @@ public sealed partial class Catalogue
             if (t.UpgradesTo != null) t.Upgrade = c.Type(t.UpgradesTo);
             if (t.Group == null) continue;
             t.Head = c._types.Skip(1).First(v => v.Group == t.Group);
-            t.Units = t.Living != null ? 1 : t.Cells; // a living fitting of any size is one deco block
+            t.Units = t.Flavour ? 1 : t.Cells; // a living fitting of any size is one deco block
         }
         // Each device's styles; a device whose A is no drawn look takes its detail from the rules.
         foreach (BlockType t in c._types.Skip(1).Where(t => !t.IsArmor))

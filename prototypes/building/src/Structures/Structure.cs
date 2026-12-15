@@ -41,10 +41,13 @@ public enum BlockFlags : byte
 /// <summary>
 /// A block's own record, kept by its structure at the block's anchor (<see cref="Structure.RecordAt"/>): what is that block's alone
 /// and goes with it wherever the block goes (cut away with its section, kept in its structure's record and put back), never worked
-/// out from where it stands. A block that is taken down or destroyed takes its record with it; a block placed new has none until it
-/// is given one. Today its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it is given one.
+/// out from where it stands. A block that is taken down or destroyed takes its record with it, and what it held is let go
+/// (<see cref="Structure.Dropped"/>); a block placed new has none until it is given one. Its ID (a cryopod's, which its sleepers'
+/// respawn choices hold), 0 until it is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and
+/// what it holds of its own outside its structure's shared storage (<see cref="Held"/>: a locker's contents, by item id; the game
+/// keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing.
 /// </summary>
-public readonly record struct BlockRecord(ulong Id);
+public readonly record struct BlockRecord(ulong Id, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null);
 
 /// <summary>One placed block. A small struct so a chunk is a flat array the mesher can scan quickly.</summary>
 public struct Block
@@ -301,7 +304,11 @@ public sealed class Structure
             }
         SetCell(p, block);
         if (keep) _aims[p] = aim;
-        if (keepRecord) _records[p] = record;
+        if (keepRecord)
+        {
+            _records[p] = record; // rewritten in place: its record, and what it holds, stay with it
+            if (record.Held != null) Dropped.RemoveAll(d => d.Anchor == p && ReferenceEquals(d.Record.Held, record.Held));
+        }
         if (joins != null) Joins.Reform(this, joins);
     }
 
@@ -339,7 +346,9 @@ public sealed class Structure
 
         ref Block cell = ref chunk.Cells[Chunk.Index(p.X, p.Y, p.Z)];
         if (_lights.Count > 0 && (block.IsEmpty || !Catalogue.Types[block.Type].IsLight)) _lights.Remove(p);
-        if (_records.Count > 0 && (block.IsEmpty || block.IsFiller || block.Type != cell.Type)) _records.Remove(p); // its block gone, its record with it
+        // Its block gone, its record with it; what it held is let go, never lost.
+        if (_records.Count > 0 && (block.IsEmpty || block.IsFiller || block.Type != cell.Type) && _records.Remove(p, out BlockRecord gone) && gone.Held != null)
+            Dropped.Add((p, gone));
         bool was = !cell.IsEmpty, now = !block.IsEmpty;
         if (was && Core == p) Core = null;
         if (was && cell.IsFiller) _fillers--;
@@ -375,6 +384,13 @@ public sealed class Structure
 
     /// <summary>The record of the block anchored here: none (default) for a block never given one.</summary>
     public BlockRecord RecordAt(Int3 anchor) => _records.GetValueOrDefault(anchor);
+
+    /// <summary>
+    /// The records of blocks taken down, destroyed or replaced that held things of their own (<see cref="BlockRecord.Held"/>), with the
+    /// anchor each stood on, until the game lets what they held go (a locker's contents set down as its owner's). A block moved to another
+    /// structure takes its record with it (<see cref="Connectivity.Extract"/>), so it is never here.
+    /// </summary>
+    public readonly List<(Int3 Anchor, BlockRecord Record)> Dropped = new();
 
     /// <summary>
     /// Gives the block anchored here its record (none, default, drops it). Nothing is redrawn or recounted: a record is the block's
