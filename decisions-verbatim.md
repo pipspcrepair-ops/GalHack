@@ -507,3 +507,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Heat warning (15 Dec): "heat for when you're beside a unit like a t2 or higher thruster"
 - Thruster warnings (15 Dec, straight after): "as well as radiation"
 - Temperate (15 Dec): "is have a world type named 'temperate' a good idea?"; told it is a climate, not a look: "Yes, retire it"
+- Archetypes into facts (15 Dec): "so moving forward, we could have an alien hot planet, or a barren ice planet?"; "This decision wouldn't prevent weird alien planets from occuring?"; "just as long as it doesn't rule out existing types"
