@@ -297,16 +297,36 @@ public static partial class Looks
     }
 
     // ==================================================================== STORING
-    /// <summary>A locker, 0.9 × 1.9 × 0.55; like neighbours join into one row, a joint between doors. Its door opens by hand (no lock).</summary>
+    /// <summary>
+    /// A personal locker's door (sheet metres: x across its front, y up, from its cells' back): its front's depth, and the middles of its
+    /// two screens, its status lamp's over the handle and its marks' under the vents (the game draws on their panes: its owner's
+    /// number in counted marks, and the lamp's readout, red sealed to you, green open to you).
+    /// </summary>
+    public const float LockerFace = 0.53f, LockerLampU = 0.75f, LockerLampV = 1.27f, LockerMarksU = 0.375f, LockerMarksV = 1.4f;
+
+    /// <summary>
+    /// A personal locker, 0.9 × 1.9 × 0.53, the start bunker's locker made a block: its steel body against the back of its cells, like
+    /// neighbours joined into one row, a joint between doors. Its door never moves (owner, 6 Dec: "it should remain closed when we use
+    /// it"), opened by hand with no lock: the vents let into it near the top, the pull handle a bar standing in its cup, and two screens
+    /// set into it, each a pane in a shallow bezel (the cryopod's), the status lamp's over the handle and the marks' under the vents.
+    /// </summary>
     static void Locker(Sheet s, float W, float H, float D) => Wall(s, 0.45f, () =>
     {
+        const uint Bezel = 0x3d405b, Pane = 0x0b1320;
         var (minus, plus) = Run(s);
         float x0 = minus ? 0 : 0.05f;
-        s.Box(x0, 0, 0.45f, plus ? 1 : 0.95f, 1.9f, 0.98f, BODY);
+        s.Box(x0, 0, 0.45f, plus ? 1 : 0.95f, 1.9f, 0.45f + LockerFace, BODY);
         if (plus) s.Rect("+z", 0.992f - x0, 0, 1 - x0, 1.9f, DARK);
         if (minus) s.Rect("+z", 0, 0, 0.008f, 1.9f, DARK);
-        for (int k = 0; k < 3; k++) s.Rect("+z", 0.15f - x0, 1.55f + k * 0.08f, 0.6f - x0, 1.58f + k * 0.08f, DARK);
-        s.Box(0.73f, 0.95f, 0.98f, 0.77f, 1.15f, 1.0f, DARK);
+        for (int k = 0; k < 3; k++) s.Recess(new Sheet.Hollow("+z", R(0.15f - x0, 1.55f + k * 0.08f, 0.6f - x0, 1.58f + k * 0.08f), 0.015f, DARK, DARK));
+        var cup = s.Recess(new Sheet.Hollow("+z", R(0.705f - x0, 0.92f, 0.795f - x0, 1.18f), 0.03f, DARK, DARK));
+        s.Stand(cup, R(0.735f - x0, 0.95f, 0.765f - x0, 1.15f), FRAME);
+        foreach (var (u, v, w, h) in new[] { (LockerLampU, LockerLampV, 0.04f, 0.025f), (LockerMarksU, LockerMarksV, 0.1f, 0.04f) })
+        {
+            // At the same place on every door, joined or not: the game draws on them there (LockerFace).
+            s.Rect("+z", u - w - 0.015f, v - h - 0.015f, u + w + 0.015f, v + h + 0.015f, Bezel);
+            s.Recess(new Sheet.Hollow("+z", R(u - w, v - h, u + w, v + h), DeviceDetail.PaneDepth, Bezel, Pane));
+        }
     });
 
     static void Cabinet(Sheet s, float W, float H, float D) => Wall(s, 0.5f, () =>

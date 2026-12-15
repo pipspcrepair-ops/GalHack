@@ -96,6 +96,7 @@ public sealed partial class Staging
             "hoverbike" => HoverBikeView(),
             "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
+            "locker" => LockerView(),
             "podaim" => PodAim(),
             "bunkerwater" => BunkerWaterView(),
             "bunkerground" => BunkerGround(),
@@ -225,7 +226,7 @@ public sealed partial class Staging
         foreach (int x in _drive.WalkTo(Pod.Front + (b.RoomCentre - Pod.Front) * 0.4f, 0.3f, 10f)) yield return x;
         Vector3 eye = b.At(new Vector3(-2.7f, 2.3f, -1.9f));
         _game.FixedCamera = new Transform3D(Basis.LookingAt(b.At(new Vector3(0.6f, 1.0f, 1.6f)) - eye, Vector3.Up), eye);
-        foreach (int x in _drive.LookAt(Pod.LockerDoor, 10)) yield return x;
+        foreach (int x in _drive.LookAt(TestRows.LockerDoor(b.Ruin, Slice.Start.Bunker.LockerOf(Pod)), 10)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 
