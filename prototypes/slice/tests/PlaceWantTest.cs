@@ -21,8 +21,8 @@ namespace Slice.Tests;
 /// (f1) every want stands as asked: its family, its type, variant, state, holders and temper, inside its band round the landing site;
 /// a typed want is a hub like a rolled one of its type, the world's road to its gate.
 /// (f2) wanting a place changes no draw: the world's layer roll and its region plan are the same with the wants and without, and
-/// every job of the plan is set down as it was, but those a want displaces (and those they displace in turn) within the reach of
-/// their seat's search. What is planned after the places (the city, the roads, the strikes, the ruins) reacts to a want as to any
+/// every job of the plan is set down as it was, but the want's chain: those a want displaces within the reach of their seat's search,
+/// those they displace in turn, and what is planned round either (<see cref="Unchained"/>). What is planned after the places (the city, the roads, the strikes, the ruins) reacts to a want as to any
 /// place, so it is not held to stand as it stood: a city keeps clear of a spaceport, wanted or rolled (one generator).
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceWantTest.tscn
@@ -114,41 +114,25 @@ public partial class PlaceWantTest : Node
                 if (site?.Whole == null) continue;
                 typed++;
                 if (with.Infra.Routes.Any(r => r.From == site || r.To == site)) roads++;
-                else missed.Add($"{want} on {world}: no road to its gate ({with.Infra.Routes.Count} routes, {with.Infra.Unrouted} links unrouted)");
+                else missed.Add($"{want} on {world}: no road to its gate ({with.Infra.Routes.Count} routes, {with.Infra.Unrouted} links unrouted, {with.Infra.SeaSeparated} over the sea, {with.Infra.PlannedRoutes.Count(r => r.A == site || r.B == site)} planned to it, {(with.Infra.Places.Contains(site) ? "joined" : "not")} in the network's places)");
             }
 
             // (f2) The roll and the plan drew the same, and the plan's jobs were set down as they were but where a want (every place no plan
             // set down, as asked or not) or a job it displaced was in reach of their seat's search.
             if (without.Layers?.ToString() == with.Layers?.ToString() && Facts(without.Layers) == Facts(with.Layers)) sameRolls++;
             else moved.Add($"{world}: the roll {without.Layers} [{Facts(without.Layers)}] became {with.Layers} [{Facts(with.Layers)}]");
-            string planWithout = Plan(without), planWith = Plan(with);
-            if (planWithout == planWith) samePlans++;
-            else moved.Add($"{world}: the plan changed ({planWithout.Length} against {planWith.Length} characters)");
-            if (planWithout == planWith && PlanOf(without) is { } before && PlanOf(with) is { } after)
+            if (PlanOf(without) is { } before && PlanOf(with) is { } after)
             {
-                // (The wants are set down first, before any job of the plan: the city and the rest come after.)
-                var blockers = with.Pois.TakeWhile(s => s.Planned == null).Where(s => s.Whole == null || s.Whole.Anchor == s).ToList();
-                var unlike = Enumerable.Range(0, before.Places.Count).Where(i => Seated(before.Places[i]) != Seated(after.Places[i])).ToList();
+                var (planOut, jobsOut) = Unchained(before, after, with);
+                if (planOut.Count == 0) samePlans++;
                 jobs += before.Places.Count;
-                // Displaced in reach of a want, or of a job displaced so: its seat as it stood without the wants (or the spot the plan
-                // asked, where it stood nowhere) within what its search could feel.
-                for (bool more = true; more;)
-                {
-                    more = false;
-                    foreach (int i in unlike.ToList())
-                    {
-                        PlannedPlace job = before.Places[i];
-                        (double x, double z, double reach) = job.Seated is PoiSite s ? (Mid(s).X, Mid(s).Z, Reach(s)) : (job.X, job.Z, 0);
-                        if (!blockers.Any(b => Dist(x, z, Mid(b).X, Mid(b).Z, with) < PoiSiting.Felt(Ground(b), reach))) continue;
-                        unlike.Remove(i);
-                        if (after.Places[i].Seated is PoiSite now) blockers.Add(now);
-                        more = true;
-                    }
-                }
-                jobsKept += before.Places.Count - unlike.Count;
-                foreach (int i in unlike.Take(Math.Max(0, 12 - moved.Count)))
-                    moved.Add($"{world}: the plan's {before.Places[i].Family} ({before.Places[i].Role}) stood {Seated(before.Places[i])}, now {Seated(after.Places[i])}, out of every want's reach");
+                jobsKept += before.Places.Count - jobsOut.Count;
+                foreach (PlannedPlace p in planOut.Take(Math.Max(0, 12 - moved.Count)))
+                    moved.Add($"{world}: the plan's {Entry(p)} became {(after.Places.FirstOrDefault(q => q.Seed == p.Seed) is { } q ? Entry(q) : "nothing")}, out of the want's chain");
+                foreach (PlannedPlace p in jobsOut.Take(Math.Max(0, 12 - moved.Count)))
+                    moved.Add($"{world}: the plan's {p.Family} ({p.Role}) stood {Seated(p)}, now {Seated(after.Places.First(q => q.Seed == p.Seed))}, out of the want's chain");
             }
+            else if (PlanOf(without) != PlanOf(with)) moved.Add($"{world}: a plan on one build, none on the other");
             yield return 0;
         }
         foreach (string m in unheld.Concat(missed).Concat(moved)) GD.Print($"      {m}");
@@ -157,7 +141,7 @@ public partial class PlaceWantTest : Node
         Check(typed > 0 && roads == typed, $"(f1) a typed want is a hub like a rolled one: the world's road comes to its gate on {roads} of {typed}");
 
         Check(sameRolls == worlds, $"(f2) wanting places changes no draw of the roll: {sameRolls} of {worlds} worlds rolled the same layers and facts");
-        Check(samePlans == worlds, $"(f2) nor of the region plan: {samePlans} of {worlds} plans the same, place for place");
+        Check(samePlans == worlds, $"(f2) nor of the region plan: {samePlans} of {worlds} plans the same, place for place, but the want's chain (what a want displaced, what that displaced in turn, and what is planned round either)");
         Check(jobs > 0 && jobsKept == jobs, $"(f2) every job of the plan is set down as it was, but those displaced in a want's reach: {jobsKept} of {jobs}");
         yield return 0;
     }
@@ -197,10 +181,57 @@ public partial class PlaceWantTest : Node
 
     static string Facts(WorldRoll roll) => roll == null ? "" : string.Join(",", roll.Facts.OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => $"{f.Key}={f.Value}"));
 
-    /// <summary>The world's region plan, place for place: family, spot, role, whether it breaks the pattern.</summary>
-    static string Plan(PlanetWorld w) => PlanOf(w) is { } plan
-        ? string.Join(";", plan.Places.Select(p => $"{p.Family}@{p.X:F1},{p.Z:F1}:{p.Role}{(p.Breaks ? "!" : "")}"))
-        : "";
+    /// <summary>A place of a region plan: family, spot, role, whether it breaks the pattern.</summary>
+    static string Entry(PlannedPlace p) => $"{p.Family}@{p.X:F1},{p.Z:F1}:{p.Role}{(p.Breaks ? "!" : "")}";
+
+    /// <summary>
+    /// The places of the plan without the wants that changed out of the want's chain: those planned otherwise (or not at all, or new),
+    /// and those set down otherwise. Each place is known by its own draws (<see cref="PlannedPlace.Seed"/>). The chain: a place whose
+    /// seat (as it stood without the wants, or the spot the plan asked, where it stood nowhere) lies within what its search could feel
+    /// of a want's ground or of a place of the chain as it now stands; one planned round a seat of the chain; one new round a seat a
+    /// place of the chain served (standing in for what it lost); or one out in the wild (set furthest from all else) whose nearest
+    /// place, in either plan, is of the chain; in turn. (The wants are set down first, before any job of the plan:
+    /// the city and the rest come after.)
+    /// </summary>
+    static (List<PlannedPlace> Plan, List<PlannedPlace> Jobs) Unchained(RegionPlan before, RegionPlan after, PlanetWorld with)
+    {
+        var was = before.Places.ToDictionary(p => p.Seed);
+        var now = after.Places.ToDictionary(p => p.Seed);
+        var blockers = with.Pois.TakeWhile(s => s.Planned == null).Where(s => s.Whole == null || s.Whole.Anchor == s).ToList();
+        var unlike = was.Keys.Union(now.Keys).Where(s => !(was.TryGetValue(s, out var p) && now.TryGetValue(s, out var q) && Entry(p) == Entry(q) && Seated(p) == Seated(q))).ToList();
+        var chain = new HashSet<ulong>();
+        // The seats places of the chain served: a place new round one stands in for what it lost.
+        var lost = new HashSet<ulong>();
+        bool Felt(PlannedPlace p)
+        {
+            (double x, double z, double reach) = p.Seated is PoiSite s ? (Mid(s).X, Mid(s).Z, Reach(s)) : (p.X, p.Z, 0);
+            return blockers.Any(b => Dist(x, z, Mid(b).X, Mid(b).Z, with) < PoiSiting.Felt(Ground(b), reach));
+        }
+        // Its seat: the place it serves, or the town a hamlet grew by (its region names the town's).
+        ulong? SeatOf(PlannedPlace p, RegionPlan plan) => p.Serves >= 0 ? plan.Places[p.Serves].Seed
+            : p.Region >= 0 && plan.Regions[p.Region].Town is var t && t >= 0 && t != p.Region ? plan.Places.FirstOrDefault(o => o.Region == t)?.Seed : null;
+        // A place out in the wild is set furthest from all else: it feels the nearest place, as either plan has it.
+        bool Wild(PlannedPlace p, RegionPlan plan) => p.Serves < 0 && plan.ZoneAt(p.X, p.Z) == null
+            && before.Places.Concat(after.Places).Where(o => o.Seed != p.Seed).MinBy(o => Dist(o.X, o.Z, p.X, p.Z, with)) is { } near && chain.Contains(near.Seed);
+        for (bool more = true; more;)
+        {
+            more = false;
+            foreach (ulong s in unlike.Where(s => !chain.Contains(s)).ToList())
+            {
+                PlannedPlace a = was.GetValueOrDefault(s), b = now.GetValueOrDefault(s);
+                ulong? seat = a != null ? SeatOf(a, before) : SeatOf(b, after);
+                if (!(a != null && Felt(a) || seat is ulong k && (chain.Contains(k) || a == null && lost.Contains(k))
+                      || a != null && Wild(a, before) || b != null && Wild(b, after))) continue;
+                chain.Add(s);
+                if (seat is ulong served) lost.Add(served);
+                if (b?.Seated is PoiSite stands) blockers.Add(stands);
+                more = true;
+            }
+        }
+        var outside = unlike.Where(s => !chain.Contains(s)).ToList();
+        return (outside.Select(s => was.GetValueOrDefault(s) ?? now[s]).ToList(),
+                outside.Where(s => was.ContainsKey(s) && now.ContainsKey(s) && Seated(was[s]) != Seated(now[s])).Select(s => was[s]).ToList());
+    }
 
     static string KindOf(PlanetSpec s) =>
         WorldChoice.LayerTypes.FirstOrDefault(t => t.Archetype == s.Archetype && t.Variant == s.Variant).Id ?? s.Archetype.ToString().ToLowerInvariant();

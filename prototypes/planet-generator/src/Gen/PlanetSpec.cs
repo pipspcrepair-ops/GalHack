@@ -90,6 +90,26 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
 
     public bool Has(Modifier modifier) => (Modifiers & modifier) != 0;
 
+    /// <summary>
+    /// The share of its height each polar cap takes at its map edge, where no places, roads or infrastructure are planned
+    /// (decisions.md "Polar caps", 13 Dec, and "Polar bands follow Empyrion's", 15 Dec): 10%, the latitudes past 72 degrees, where
+    /// Empyrion's PoleEdge band starts and its POI spawns stop. Landing, the bunker, the region plan, seating and routing read it.
+    /// </summary>
+    public double PolarCap { get; init; } = 0.10;
+
+    /// <summary>
+    /// The share of its height the level ice plateau takes at each map edge, inside the polar cap, where the crossing meets matching
+    /// ground (decisions.md "Polar caps" and "Polar bands follow Empyrion's"): 1.25%, the last 2.5% of latitude, past about 88 degrees,
+    /// where Empyrion's Pole biome starts. T2.10 builds the plateau on it; between it and the cap's edge the land keeps its own ground.
+    /// </summary>
+    public double PolarPlateau { get; init; } = 0.0125;
+
+    /// <summary>How far each polar cap reaches in from its map edge, metres.</summary>
+    public double CapMeters => HeightMeters * PolarCap;
+
+    /// <summary>Whether ground from <paramref name="reach"/> north to as far south of a latitude (y, metres) runs into either polar cap.</summary>
+    public bool Polar(double y, double reach = 0) => y - reach < CapMeters || y + reach > HeightMeters - CapMeters;
+
     /// <summary>The width every start world has, km: gravity is measured against it.</summary>
     public const int StartWidthKm = 16;
 

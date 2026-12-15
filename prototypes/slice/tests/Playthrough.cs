@@ -1046,16 +1046,31 @@ public sealed class Playthrough
                     if (worst < allow) return g;
         }
         throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
-            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug or in a ruin)");
+            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug, in a ruin or under something)");
+    }
+
+    /// <summary>
+    /// Whether the sky over a pad is open, as a builder looks up before setting down something that has to fly off it: nothing a hull
+    /// meets (a crown, a ledge, a structure) over its middle or its edge, for as high as the tallest tree stands.
+    /// </summary>
+    public bool OpenSky(Vector3 ground, float span)
+    {
+        for (int k = 0; k < 9; k++)
+        {
+            float b = k * MathF.Tau / 8f, r = k == 8 ? 0f : span;
+            var from = new N.Vector3(ground.X + MathF.Cos(b) * r, ground.Y + 1f, ground.Z + MathF.Sin(b) * r);
+            if (Game.Zone.Host.World.Query.Ray(from, from + N.Vector3.UnitY * 120f, GalHack.Physics.Layers.VesselMask, null, out _)) return false;
+        }
+        return true;
     }
 
     /// <summary>Where a walk from a point starts: down in the bunker, at the top of its way out (the walk climbs out first, <see cref="Driver.WalkTo"/>).</summary>
     public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Inside(p, Game.Zone) ? b.Outside : p;
 
-    /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, and not dug into.</summary>
+    /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, not dug into, and open to the sky.</summary>
     bool Clear(Vector3 g, float span) =>
         Game.Zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && Game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
+        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span) && OpenSky(g, span);
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
     public bool Hollowed(Vector3 ground, float span)

@@ -291,6 +291,18 @@ public sealed class InfraNetwork
                 if (net.RegionPlan.Places[l.A].Role is "hub" or "port" && net.RegionPlan.Places[l.B].Role is "hub" or "port" || kind == RouteKind.Highway)
                     spine.Add((a, b));
             }
+        // A typed place no plan made or took for its own (one a world's set wanted) is a hub like a rolled one: joined as the plan
+        // joins its towns and ports, to the nearest two on the spine.
+        var nodes = spine.SelectMany(s => new[] { s.A, s.B }).Distinct().ToList();
+        for (int t = 0; t < places.Count; t++)
+            if (nodes.Count > 0 && places[t].Whole != null && places[t].Planned == null && !net.RegionPlan.Places.Any(p => p.Seated == places[t]))
+                foreach (int h in nodes.OrderBy(h => net.Dist(places[h].Center, places[t].Center)).Take(2))
+                {
+                    wanted.Add((h, t, profile.Before == TechLevel.Low ? RouteKind.Road : RouteKind.Highway, "a wanted typed place joins the towns"));
+                    parent[Find(h)] = Find(t);
+                    net.PlannedRoutes.Add((places[h], places[t], "a wanted typed place joins the towns"));
+                    spine.Add((h, t));
+                }
         foreach (var l in links.OrderBy(l => l.D / (1 + 0.25 * Math.Min(Rank(places[l.A]), Rank(places[l.B])))))
         {
             int ra = Find(l.A), rb = Find(l.B);

@@ -290,8 +290,10 @@ public partial class RoundTripTest : Node
         for (int i = 0; i < 60 * 60 && _game.Spaceflight.Band < 1f; i++) yield return 0;
         _game.Controls.ReleaseAll();
         foreach (int x in _pilot.Stop()) yield return x;
-        Check(_game.Spaceflight.Band >= 1f &&_game.Spaceflight.Crossings.Count == crossings + 1 && _game.Spaceflight.Crossings[^1].Audit.Count == 0,
-            $"up through the cap into orbit, over {_game.Spaceflight.Here?.Name}, nothing lost or doubled ({string.Join("; ", _game.Spaceflight.Crossings[^1].Audit)})");
+        bool crossed = _game.Spaceflight.Crossings.Count == crossings + 1;
+        Check(crossed && _game.Spaceflight.Band >= 1f && _game.Spaceflight.Crossings[^1].Audit.Count == 0, crossed
+            ? $"up through the cap into orbit, over {_game.Spaceflight.Here?.Name}, nothing lost or doubled ({string.Join("; ", _game.Spaceflight.Crossings[^1].Audit)})"
+            : $"up through the cap into orbit: no crossing happened in the climb (the Skiff at {_skiff.Body.Position}, in {_game.Zone?.Name})");
     }
 
     /// <summary>Out to the nearest moon (the cruise skipped, printed), and over it a little past its band.</summary>
