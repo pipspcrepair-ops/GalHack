@@ -112,14 +112,21 @@ public sealed partial class Vessel
     /// changed is of a type <paramref name="looksOnly"/> says only looks different by it (nothing collides or weighs differently), only
     /// their chunks are redrawn, within the frame's budget.
     /// </summary>
-    public void FlagBlocks(Func<BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly)
+    public void FlagBlocks(Func<BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly) =>
+        FlagBlocks((_, t) => which(t), flag, set, looksOnly);
+
+    /// <summary>Sets or clears a flag on the one block anchored at a cell (a cryopod's lid opened, the pod dead), as <see cref="FlagBlocks"/> does.</summary>
+    public void FlagBlock(Int3 anchor, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly) =>
+        FlagBlocks((cell, _) => cell == anchor, flag, set, looksOnly);
+
+    void FlagBlocks(Func<Int3, BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly)
     {
         bool changed = false, others = Structure.DirtyChunks.Count > 0, looks = true;
         foreach (var (cell, block) in Structure.Blocks().ToList())
         {
             Block b = block;
             BlockType t = Structure.TypeOf(b);
-            if (!which(t) || (b.Flags & flag) != 0 == set) continue;
+            if (!which(cell, t) || (b.Flags & flag) != 0 == set) continue;
             b.Flags ^= flag;
             Structure.Set(cell, b);
             changed = true;

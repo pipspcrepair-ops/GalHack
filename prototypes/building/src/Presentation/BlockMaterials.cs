@@ -617,7 +617,7 @@ void fragment() {
 ";
     }
 
-    const string GlassCode = @"
+    static readonly string GlassCode = @"
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque, specular_schlick_ggx;
 varying flat float v_flags;
@@ -665,11 +665,13 @@ void fragment() {
         }
     }
 
+    // A ribbed pane is frosted (a dead cryopod's lid): its own pale colour, nearly opaque, matt.
+    bool frosted = ((int(v_flags + 0.5) >> " + TextureShift + @") & 3) == " + (int)FaceTexture.Ribbed + @";
     vec3 frameCol = mix(mix(vec3(0.06, 0.065, 0.075), vec3(0.015), gasket), vec3(0.32, 0.34, 0.37), bolt);
-    vec3 pane = mix(mix(tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
+    vec3 pane = mix(mix(frosted ? tint * 0.85 : tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
     ALBEDO = mix(pane, vec3(0.8, 0.86, 0.9), crazed);
-    ALPHA = max(mix(0.22 + fres * 0.55, 1.0, max(frame, lip)), crazed * 0.92);
-    ROUGHNESS = mix(mix(0.04, 0.45, max(frame, lip)), 0.6, crazed);
+    ALPHA = max(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), crazed * 0.92);
+    ROUGHNESS = mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.6, crazed);
     METALLIC = 0.3;
     SPECULAR = 0.9;
 }

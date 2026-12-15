@@ -12,42 +12,48 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Tests;
 
 /// <summary>
-/// The healing booth's greyed looks (F8; owner, 14 Dec: "We need the healing booth. It completely heals us when we use it"): its
-/// styles beside the sleeper, the teleporter and a bed for scale; then each with the sleeper's body standing in it, and the fit in numbers.
+/// The cryopod's greyed look (F8; owner, 25 Nov: "the cryopod we start the game in, reused"; 15 Dec: it heals you slowly as you stand in it):
+/// as it stands shut and working, open (its lid slid round behind its port flank) and shut and dead (frosted), beside the sleeper, the
+/// teleporter and a bed for scale; then each with the sleeper's body standing in it, and the fit in numbers.
 /// </summary>
 public partial class GreySheetTest
 {
-    IEnumerable<int> Booths()
+    /// <summary>The cryopod's states: shut and working, open, and shut and dead (its other mode).</summary>
+    static readonly (string Name, BlockFlags Flags)[] PodStates = { ("shut", BlockFlags.None), ("open", BlockFlags.Open), ("dead", BlockFlags.Alt) };
+
+    IEnumerable<int> Cryopod()
     {
-        BlockType booth = _cat.Types.Skip(1).First(t => t.IsHealingBooth);
-        var looks = new Ladder("healing booth", Enumerable.Range(0, booth.StyleCount).Select(k => One(booth, k)).ToList());
+        BlockType pod = _cat.Types.Skip(1).First(t => t.IsCryopod);
+        var looks = new Ladder("cryopod", PodStates.Select(st => One(pod, 0, caption: $"cryopod {st.Name}", flags: st.Flags)).ToList());
         var scale = new Ladder("for scale", new List<Piece> { One(_cat.Type("teleporter"), 0), One(_cat.Type("bed"), 0) });
-        foreach (int x in Sheets("greyed-booths", new[] { looks, scale })) yield return x;
-        for (int k = 0; k < booth.StyleCount; k++)
-            foreach (int x in Fit(booth, k)) yield return x;
+        foreach (int x in Sheets("greyed-cryopod", new[] { looks, scale })) yield return x;
+        foreach (var (name, flags) in PodStates)
+            foreach (int x in Fit(pod, name, flags)) yield return x;
     }
 
     /// <summary>
-    /// One style on a deck with the sleeper's body (1.8 m) standing in it, its feet on the middle of the pad (the highest piece under
-    /// 30 cm) and facing out: a sheet of the front, and of the side cut away at the body's flank. Prints and checks, in metres: the
-    /// least gap from the body to the booth on each side (left and right as seen from the front, back, front, over the head) and under
+    /// The cryopod as it stands (<paramref name="flags"/>: shut, open or dead) on a deck with the sleeper's body (1.8 m) standing in
+    /// it, its feet on the middle of the pad (the highest piece under 30 cm, its base) and facing out: a sheet of the front, and of the
+    /// side cut away at the body's flank. Only the pieces there as it stands count. Prints and checks, in metres: the least gap from the
+    /// body to the pod on each side (left and right as seen from the front, back, front, over the head) and under
     /// the feet (it stands on the pad: none); the step-in sill (the highest piece under 30 cm reaching the mouth); every piece inside
-    /// the 1x3x1 box; and how deep any two of the booth's own pieces pass into each other (none may; touching is 0). A gap is the
+    /// the 1x3x1 box; and how deep any two of the pod's own pieces pass into each other (none may; touching is 0). A gap is the
     /// widest of the separating axes tried between two convex pieces, so the true gap is never less.
     /// </summary>
-    IEnumerable<int> Fit(BlockType booth, int style)
+    IEnumerable<int> Fit(BlockType pod, string state, BlockFlags flags)
     {
-        var s = new Structure(_cat) { Name = "Booth", Mode = CoreMode.Base };
+        var s = new Structure(_cat) { Name = "Cryopod", Mode = CoreMode.Base };
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, _iron));
-        var (anchor, block) = LivingTest.At(s, booth, new Int3(0, 1, 0), Orientations.Identity, style);
+        var (anchor, block) = LivingTest.At(s, pod, new Int3(0, 1, 0), Orientations.Identity, 0);
+        block.Flags |= flags;
         s.Set(anchor, block);
         BlockType look = s.LookOf(block);
-        string name = Catalogue.StyledKey(booth, style);
+        string name = $"cryopod {state}";
         N.Vector3 M(N.Vector3 box) => s.PointOf(anchor, block, box) * s.Grid.CellSize;
-        var originals = look.Parts.Concat(look.Detail).SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList();
+        var originals = look.Parts.Concat(look.Detail).Where(p => p.Shows(block)).SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList();
         var pieces = originals.SelectMany(p => Convex.Of(p.Polygons.Select(g => g.Points.Select(M).ToArray()).ToList())).ToList();
-        // The booth's box: its cells' bounds; its floor, the box's bottom.
+        // The pod's box: its cells' bounds; its floor, the box's bottom.
         var cells = s.CellsOf(anchor, block).Select(c => new N.Vector3(c.X, c.Y, c.Z) * s.Grid.CellSize).ToList();
         N.Vector3 lo = cells.Aggregate(N.Vector3.Min) - new N.Vector3(0.5f), hi = cells.Aggregate(N.Vector3.Max) + new N.Vector3(0.5f);
         float floor = lo.Y;
@@ -88,7 +94,7 @@ public partial class GreySheetTest
             foreach (Convex t in body)
                 if (Convex.BoxGap(c, t.Lo, t.Hi) < gaps[side]) gaps[side] = MathF.Min(gaps[side], Convex.Gap(c, t));
         }
-        // The booth's own pieces against each other, and against its box.
+        // The pod's own pieces against each other, and against its box.
         float deepest = 0f;
         string worst = "";
         for (int i = 0; i < pieces.Count; i++)
@@ -144,7 +150,7 @@ public partial class GreySheetTest
         var sheet = Image.CreateEmpty(W, H, false, Image.Format.Rgba8);
         for (int i = 0; i < 2; i++) sheet.BlitRect(halves[i], new Rect2I(0, 0, W / 2, H), new Vector2I(i * W / 2, 0));
         sheet.FillRect(new Rect2I(W / 2 - 1, 0, 2, H), new Color(0.35f, 0.35f, 0.38f));
-        Save(sheet, $"greyed-booth-{look.StyleId}-fit.png");
+        Save(sheet, $"greyed-cryopod-{state}-fit.png");
     }
 
     /// <summary>

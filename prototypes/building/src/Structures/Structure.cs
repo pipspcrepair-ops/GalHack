@@ -30,7 +30,7 @@ public static class CoreModes
 public enum BlockFlags : byte
 {
     None = 0,
-    /// <summary>A door that stands open.</summary>
+    /// <summary>A door that stands open, or a cryopod with its lid open.</summary>
     Open = 1,
     /// <summary>A light (or other component) switched off.</summary>
     Off = 2,

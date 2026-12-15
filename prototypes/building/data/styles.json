@@ -54,10 +54,8 @@
       {"id": "b", "name": "B", "look": "teleporter-b"},
       {"id": "c", "name": "C", "look": "teleporter-c"}
     ],
-    "healing-booth": [
-      {"id": "a", "name": "A", "look": "healing-booth-capsule"},
-      {"id": "b", "name": "B", "look": "healing-booth-alcove"},
-      {"id": "c", "name": "C", "look": "healing-booth-gantry"}
+    "cryopod": [
+      {"id": "a", "name": "A", "look": "cryopod"}
     ],
     "generator": [
       {"id": "a", "name": "A", "look": "generator-a"},

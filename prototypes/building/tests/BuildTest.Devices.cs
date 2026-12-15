@@ -235,8 +235,7 @@ public partial class BuildTest
     /// The approved device sheet (owner, 12 Dec: "Alright, lets go with that"): each kind has its styles, A first; what each seals
     /// is what the sheet labels it (machines all round; a solar panel and the shields their bottom, a hover plate and gear their
     /// mount top, a drill, laser or harvester its mount back and never its front; masts, lights and ladders nothing; a teleporter's
-    /// booth all round, its glass tube its top and bottom, its ring gate its bottom; a healing booth's alcove all round, its round capsule
-    /// nothing, its gantry its bottom);
+    /// booth all round, its glass tube its top and bottom, its ring gate its bottom; a cryopod its bottom, its base, its flanks and roof short of its other faces);
     /// every kind the sheet says moves has a moving or pulsing piece; and every moving piece, swept through its whole turn or
     /// stroke on the block's true size as the shader moves it, stays inside its box.
     /// </summary>
@@ -246,7 +245,7 @@ public partial class BuildTest
         {
             ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
             ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3,
-            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["healing-booth"] = 3,
+            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1,
         };
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
         var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
@@ -283,12 +282,11 @@ public partial class BuildTest
                 "fold-drive" when t.StyleName == "B" => m == Bit(Dir.NegY) && (some & Bit(Dir.PosY)) == 0,
                 "teleporter" when t.StyleName == "B" => m == (Bit(Dir.NegY) | Bit(Dir.PosY)),
                 "teleporter" when t.StyleName == "C" => m == Bit(Dir.NegY),
-                "healing-booth" when t.StyleName == "A" => m == 0,
-                "healing-booth" when t.StyleName == "C" => m == Bit(Dir.NegY),
                 "hover" or "gear" => m == Bit(Dir.PosY),
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "scanner" or "comms" or "light" or "ladder" => m == 0,
+                "cryopod" => m == Bit(Dir.NegY),
                 _ => m == all,
             };
             return ok ? null : $"{Named(t)} seals {m:x} whole, {some:x} in part";

@@ -170,7 +170,7 @@ public partial class Game
 
     /// <summary>
     /// The cryopod a sleeper stands in, if its lid is theirs to open (alive and shut), else null: the pod whose stand is nearest their
-    /// feet, within reach of it. The pods stand 1.5 m apart, as far as that reach, so the nearest decides, never the first in the row.
+    /// feet, within reach of it. The pods stand a cell (1 m) apart, inside that reach, so the nearest decides, never the first in the row.
     /// </summary>
     CryoPod ShutPodAround(Sleeper s)
     {
@@ -179,7 +179,7 @@ public partial class Game
         return pod is { Alive: true, Open: false } && feet.DistanceTo(pod.Stand) <= 1.5f ? pod : null;
     }
 
-    /// <summary>F in a cryopod: its lid swings open.</summary>
+    /// <summary>F in a cryopod: its lid slides round behind its side.</summary>
     bool OpenCryopod()
     {
         if (ShutPodAround(Local) is not CryoPod pod) return false;

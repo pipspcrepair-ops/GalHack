@@ -25,6 +25,9 @@ public static partial class Looks
     /// <summary>The glass set in a hollow's mouth (the sheet's pane).</summary>
     public const uint Glazing = 0x9fd8ff;
 
+    /// <summary>Glass furred with frost and dust, nearly opaque (a dead cryopod's lid): glass, its finish ribbed, which the glass draws frosted.</summary>
+    public const uint Frosted = 0xccd9e6;
+
     public delegate void Builder(Sheet s, float W, float H, float D);
 
     /// <summary>
@@ -74,7 +77,7 @@ public static partial class Looks
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
-        ["healing-booth-capsule"] = At(HealCapsule, 1, 3, 1), ["healing-booth-alcove"] = At(HealAlcove, 1, 3, 1), ["healing-booth-gantry"] = At(HealGantry, 1, 3, 1),
+        ["cryopod"] = At(Cryopod, 1, 3, 1),
     };
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
@@ -89,10 +92,10 @@ public static partial class Looks
             foreach (Part p in s.Parts.Concat(s.Detail))
                 if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = spool };
         // Detail that is drawn, hidden and moved alike is one part: a type draws at most 64.
-        var detail = s.Detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.MainOnly, p.AltOnly, p.Window, p.Motion))
+        var detail = s.Detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.OpenOnly, p.MainOnly, p.AltOnly, p.Window, p.Motion))
             .Select(g => g.Count() == 1 ? g.First() : new Part
             {
-                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
+                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, OpenOnly = g.Key.OpenOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
                 Window = g.Key.Window, Motion = g.Key.Motion,
                 Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
             }).ToList();
@@ -689,85 +692,43 @@ public static partial class Looks
         s.Moving = null; s.Layer = 0;
     }
 
-    // ==================================================================== HEALING BOOTH (green): A the capsule, B the alcove, C the gantry
-    // F8 (owner, 14 Dec: "It completely heals us when we use it, using some energy each use"): 1x3x1, stepped into from the front
-    // over a low sill and stood in upright on a lit pad (its middle is where the body stands), the healing lit over the head and
-    // round the body. Each style its own body plan; the room round a standing body is GreySheetTest's to measure.
+    // ==================================================================== CRYOPOD
+    /// <summary>The top of a cryopod's base over its block's bottom, m: where a sleeper in it stands.</summary>
+    public const float CryopodFloor = 0.05f;
 
-    /// <summary>A ring's sector round (cx, cz) between radii r0 and r1, from angle a0 to a1 (from +x toward +z), y0 to y1: one convex piece.</summary>
-    static Part Sector(Sheet s, float cx, float cz, float r0, float r1, float a0, float a1, float y0, float y1, uint col, bool glow = false) =>
-        s.Hull(col, glow, new[] { a0, a1 }.SelectMany(a => new[] { r0, r1 }.SelectMany(r => new[] { y0, y1 }
-            .Select(y => new Vector3(cx + r * MathF.Cos(a), y, cz + r * MathF.Sin(a))))).ToArray());
+    /// <summary>A cryopod's roof's front band, its block's middle out (m): its middle's height and the face's depth, where a pod's slot is marked.</summary>
+    public const float CryopodBand = 2.185f, CryopodFace = 0.49f;
 
     /// <summary>
-    /// B, the alcove (a shower cubicle, a decontamination shower's recess): flanks, back and roof each a box of their own round an
-    /// alcove open at the front over a 6 cm sill. Inside: the lit pad underfoot, the emitter head lit face down over the head, lit
-    /// strips down both flanks either side of the body, and a grab rail on stand-offs just inside the mouth, where the hand goes
-    /// stepping in. Closed at its back, the alcove is a dead end: it seals every face.
+    /// The cryopod (F8; owner, 25 Nov: "the cryopod we start the game in, reused"; 15 Dec: it respawns you and, while you
+    /// stand in it, heals you gradually), a sleeper's wake point: the start bunker's pod as built, an upright capsule
+    /// of a dark base and roof, two flanks and a back, its glass lid shut across the front, made a 1x3x1 block (its 4 cm roof and base
+    /// lips trimmed to 1 m; it stands 2.245 m of the 3). The lid slides round behind its port flank as it opens (owner, 15 Dec: "Slides
+    /// round"), drawn where it stands open as a door slid open is: the flanks stand 4 cm in from the box's sides so it lies in the box, running
+    /// in the base and under the roof as in a track, 5 mm off the flank and the box. Shut, the lid is clear glass while the pod works and frosted when it is
+    /// dead (its other mode); the status lamp on the roof's front, cold blue or a dull red, the same. Every piece stands on the base
+    /// and under the roof, touching them and clear of the rest: the lid 1 cm inside the flanks, the back 1 cm between them. The base
+    /// is the box's whole floor, the step in; it seals the bottom. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
     /// </summary>
-    static void HealAlcove(Sheet s, float W, float H, float D)
+    static void Cryopod(Sheet s, float W, float H, float D)
     {
-        const float wall = 0.06f, sill = 0.06f, roof = 2.8f, cz = 0.47f;
-        s.Box(0, 0, 0, W, sill, D, ST); s.Rect("+z", 0.06f, 0.015f, W - 0.06f, 0.045f, DK);                   // plinth, its nose
-        float[] strips = { 0.3f, 0.62f };                                                                   // lit strips' backs, from the back
-        s.Box(0, sill, 0, wall, roof, D, ST);                                                               // flanks
-        foreach (float z in strips) s.Rect("+x", D - z - 0.05f, 0.35f, D - z, 2.35f, GRN, true);
-        s.Box(W - wall, sill, 0, W, roof, D, ST);
-        foreach (float z in strips) s.Rect("-x", z, 0.35f, z + 0.05f, 2.35f, GRN, true);
-        s.Box(wall, sill, 0, W - wall, roof, wall, ST);                                                    // back
-        s.Box(0, roof, 0, W, H, D, ST); s.Rect("+z", 0.1f, 0.06f, W - 0.1f, 0.12f, GRN, true);            // roof, the lit lintel over the mouth
-        s.Frustum(1, W / 2, cz, 0.3f, 0.3f, roof, roof - 0.07f, DK, 24, glowCap: GRN);                    // emitter head
-        s.Frustum(1, W / 2, cz, 0.36f, 0.36f, sill, sill + 0.02f, DK, 28, glowCap: GRN);                  // pad
-        foreach (float y in new[] { 0.95f, 1.45f }) s.Box(wall, y, D - 0.115f, wall + 0.03f, y + 0.03f, D - 0.085f, DK); // the rail's stand-offs
-        s.Box(wall + 0.03f, 0.9f, D - 0.12f, wall + 0.06f, 1.5f, D - 0.08f, DK);                          // the grab rail
-    }
-
-    /// <summary>
-    /// A, the capsule, the default (owner, 15 Dec: "healing booth b is fine. Lets go with that"; a stand-up tanning booth, a round shower cabin): a round shell behind the body between a round plinth and a
-    /// round canopy with a lit band, every other slat of the shell a lamp; open at the front between two stiles over an 8 cm sill. Its
-    /// curved glass door stands slid round behind the shell, pulled by the grip on its stile. The canopy's lit cone over the head, the
-    /// lit pad underfoot. Round, it covers no face whole: it seals nothing.
-    /// </summary>
-    static void HealCapsule(Sheet s, float W, float H, float D)
-    {
-        const float sill = 0.08f, cap = 2.7f, c = 0.5f, rIn = 0.42f, rOut = 0.47f, door = 0.485f, stile = 0.023f;
-        s.Frustum(1, c, c, 0.5f, 0.5f, 0, sill, ST, 28);                                                   // plinth
-        s.Frustum(1, c, c, 0.5f, 0.5f, cap, cap + 0.1f, ST, 28);                                            // canopy, its lit band set in
-        s.Frustum(1, c, c, 0.49f, 0.49f, cap + 0.1f, cap + 0.16f, GRN, 28, caps: false, glow: true);    // (open: its ends on the canopy's faces)
-        s.Frustum(1, c, c, 0.5f, 0.5f, cap + 0.16f, H, ST, 28);
-        for (int i = 0; i < 9; i++)                                                                         // the shell, its lamps between
-            Sector(s, c, c, rIn, rOut, MathF.PI * (1 + i / 9f), MathF.PI * (1 + (i + 1) / 9f), sill, cap, i % 2 == 1 ? GRN : ST, i % 2 == 1);
-        foreach (float x in new[] { 0.005f, W - 0.005f - stile })                                           // stiles either side of the mouth
-        {
-            s.Box(x, sill, c - 0.03f, x + stile, cap, c + 0.03f, DK);
-            s.Box(x + 0.004f, 0.95f, c + 0.03f, x + stile - 0.004f, 1.45f, c + 0.055f, DK);                // its grip
-        }
-        s.Frustum(1, c, c, 0.36f, 0.2f, cap, cap - 0.1f, DK, 24, glowCap: GRN);                             // the canopy's cone
-        s.Frustum(1, c, c, 0.36f, 0.36f, sill, sill + 0.02f, DK, 28, glowCap: GRN);                          // pad
-        s.Layer = -1;
-        s.Band(1, c, c, door, sill, cap, MathF.PI + 0.07f, MathF.Tau - 0.07f, Glazing, 9);                  // the door, slid open round the back
-        s.Layer = 0;
-    }
-
-    /// <summary>
-    /// C, the gantry (an airport body scanner's arch, a scanner's ring): an open frame of a mast at the back on a 5 cm floor plate, a
-    /// boom over the head with the emitter head under it, and the scanning ring on its carriage up the mast's lit track, parked over
-    /// the head so the way in is clear; it passes down the body as it heals. The lit pad underfoot. Open on three sides and overhead:
-    /// it seals its bottom.
-    /// </summary>
-    static void HealGantry(Sheet s, float W, float H, float D)
-    {
-        const float sill = 0.05f, c = 0.5f, mast = 0.1f, cz = 0.56f, rIn = 0.38f, rOut = 0.44f, ring = 2.35f;
-        s.Box(0, 0, 0, W, sill, D, ST); s.Rect("+z", 0.06f, 0.012f, W - 0.06f, 0.038f, DK);                  // floor plate, its nose
-        s.Box(0.38f, sill, 0, 0.62f, H, mast, ST); s.Rect("+z", 0.09f, 0.3f, 0.15f, 2.2f, GRN, true);          // mast, its lit track
-        s.Box(0.38f, 2.84f, mast, 0.62f, 2.97f, 0.82f, ST); s.Rect("+z", 0.03f, 0.03f, 0.21f, 0.1f, GRN, true); // boom, its lit end
-        s.Frustum(1, c, cz, 0.11f, 0.11f, 2.84f, 2.78f, DK, 20, glowCap: GRN);                               // emitter head
-        s.Box(0.44f, ring - 0.06f, mast, 0.56f, ring + 0.14f, cz - rOut, DK);                               // the ring's carriage
-        s.Frustum(1, c, cz, 0.34f, 0.34f, sill, sill + 0.02f, DK, 28, glowCap: GRN);                         // pad
-        s.Layer = -1;
-        for (int i = 0; i < 16; i++)                                                                        // the ring, lit all round
-            Sector(s, c, cz, rIn, rOut, 1.5f * MathF.PI + MathF.Tau * i / 16, 1.5f * MathF.PI + MathF.Tau * (i + 1) / 16, ring, ring + 0.08f, GRN, true);
-        s.Layer = 0;
+        const uint Shell = 0x8d99ae, Lips = 0x1b263b, Live = 0x48cae4, Dead = 0x6a040f;
+        const float baseTop = CryopodFloor, roof = 2.125f, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
+        const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
+        s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
+        s.Box(fOut, baseTop, 0.05f, fIn, roof, 0.95f, Shell);                                               // starboard flank
+        s.Box(W - fIn, baseTop, 0.05f, W - fOut, roof, 0.95f, Shell);                                       // port flank
+        s.Box(fIn + 0.01f, baseTop, 0.06f, W - fIn - 0.01f, roof, 0.12f, Shell);                           // back, between the flanks
+        s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
+        s.Mode = false; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Live, true);                           // the status lamp to port,
+        s.Mode = true; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Dead, true);                            // its slot's marks to starboard (the pod's own)
+        s.Leaf = true;                                                                                       // the lid, shut across the front
+        s.Mode = false; s.Box(fIn + 0.01f, baseTop, 0.935f, W - fIn - 0.01f, roof, 0.965f, Glazing);
+        s.Mode = true; s.Box(fIn + 0.01f, baseTop, 0.935f, W - fIn - 0.01f, roof, 0.965f, Frosted);
+        s.Mode = null; s.Leaf = false;
+        s.Stowed = true;                                                                                     // open: slid round behind the port flank
+        s.Box(W - fOut + 0.005f, baseTop, 0.1f, W - 0.005f, roof, 0.9f, Glazing);
+        s.Stowed = false;
     }
 
     // ==================================================================== UTILITY (violet)
@@ -1233,6 +1194,8 @@ public static partial class Looks
         public PartMotion? Moving;
         /// <summary>Pieces made while set are a door's leaf: there only while it is closed.</summary>
         public bool Leaf;
+        /// <summary>Pieces made while set are there only while their block stands open (a cryopod's lid slid round behind its side).</summary>
+        public bool Stowed;
         /// <summary>Pieces made while set are body in their own colour (a housing, a door's leaf): they take the block's paint.</summary>
         public bool Coat;
         /// <summary>Pieces made while set show only in the block's main mode (false) or only in its other mode (true).</summary>
@@ -1323,6 +1286,9 @@ public static partial class Looks
 
         static readonly Dictionary<(uint, bool, float), PartFinish> Finishes = new();
 
+        /// <summary>Frosted glass's finish: its colour, its surface ribbed (the glass shader frosts a ribbed pane).</summary>
+        static readonly PartFinish FrostedGlass = new() { Color = Frosted, Texture = FaceTexture.Ribbed };
+
         static PartFinish FinishOf(uint col, bool glow, float pulse)
         {
             lock (Finishes)
@@ -1337,14 +1303,15 @@ public static partial class Looks
         {
             var points = polygons.SelectMany(p => p.Points).ToArray();
             bool body = (col == ST || Coat) && !glow;
-            bool glass = col == Glazing;
+            bool glass = col is Glazing or Frosted;
             var part = new Part
             {
                 Polygons = polygons, Min = points.Aggregate(Vector3.Min), Max = points.Aggregate(Vector3.Max),
                 Style = body ? PartStyle.Body : glass ? PartStyle.Glass : glow || pulse > 0 ? PartStyle.Glow : PartStyle.Dark,
-                Finish = FinishOf(col, glow, pulse),
+                Finish = col == Frosted ? FrostedGlass : FinishOf(col, glow, pulse),
                 Motion = Moving,
                 ClosedOnly = Leaf,
+                OpenOnly = Stowed,
                 MainOnly = Mode == false,
                 AltOnly = Mode == true,
             };

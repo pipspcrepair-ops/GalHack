@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -48,8 +48,11 @@ public sealed class Part
     public List<Polygon> Polygons;
     public Vector3 Min, Max;
 
-    /// <summary>Drawn (and solid) only while a door is closed: the door leaf.</summary>
+    /// <summary>Drawn (and solid) only while a door is closed: the door leaf; a cryopod's lid shut.</summary>
     public bool ClosedOnly;
+
+    /// <summary>Drawn (and solid) only while its block stands open: a cryopod's lid slid round behind its side.</summary>
+    public bool OpenOnly;
 
     /// <summary>Drawn (and solid) only while its block is switched on, or only while it is off: a turret's barrels run out or parked.</summary>
     public bool OnOnly, OffOnly;
@@ -58,7 +61,7 @@ public sealed class Part
     public bool MainOnly, AltOnly;
 
     /// <summary>Is it there on this block, as the block stands (a door open, a device switched off, in its other mode)?</summary>
-    public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt);
+    public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OpenOnly && !b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt);
 
     /// <summary>How its faces depart from the style's look (colour, pattern, a screen's symbol, a pulse), or null.</summary>
     public PartFinish Finish;
@@ -308,8 +311,10 @@ public sealed class BlockType
     public bool IsFieldEmitter => Function == "field-emitter";
     /// <summary>A teleporter: a pad a sleeper stands on to be sent to any other teleporter the sleepers have built.</summary>
     public bool IsTeleporter => Function == "teleporter";
-    /// <summary>A healing booth: a sleeper stands in it to be healed completely, some energy each use (owner, 14 Dec).</summary>
-    public bool IsHealingBooth => Function == "healing-booth";
+    /// <summary>A cryopod: a sleeper's wake point that heals them slowly while they stand in it, its lid shut until it opens (the start bunker's pod made a block; owner, 25 Nov and 15 Dec).</summary>
+    public bool IsCryopod => Function == "cryopod";
+    /// <summary>A block that stands open or shut (<see cref="BlockFlags.Open"/>): a door, a cryopod's lid.</summary>
+    public bool Opens => IsDoor || IsCryopod;
     public int Cells => Size.X * Size.Y * Size.Z;
 
     public static bool Has(int mask, Dir d) => (mask & (1 << (int)d)) != 0;
@@ -544,7 +549,7 @@ public sealed partial class Catalogue
     {
         foreach (Part part in t.Parts)
         {
-            if (part.Style == PartStyle.Glass || (open && part.ClosedOnly)) continue;
+            if (part.Style == PartStyle.Glass || (open ? part.ClosedOnly : part.OpenOnly)) continue;
             foreach (Polygon poly in part.Polygons)
                 if (poly.Boundary == local && poly.Area() > 0.999f) return true;
         }
@@ -770,7 +775,7 @@ public sealed partial class Catalogue
             s.SealStated = true;
         }
         s.CoverFaces = Dirs.All.Where(d => PartsCover(s, d, false)).Aggregate(0, (a, d) => a | 1 << (int)d);
-        s.CoverFacesOpen = s.IsDoor ? Dirs.All.Where(d => PartsCover(s, d, true)).Aggregate(0, (a, d) => a | 1 << (int)d) : s.CoverFaces;
+        s.CoverFacesOpen = s.Opens ? Dirs.All.Where(d => PartsCover(s, d, true)).Aggregate(0, (a, d) => a | 1 << (int)d) : s.CoverFaces;
         bool fills = s.Parts.Any(p => p.Polygons.Count == 6 && Vector3.Distance(p.Min, new Vector3(-0.5f)) < 1e-4f && Vector3.Distance(p.Max, new Vector3(0.5f)) < 1e-4f);
         if (!fills && !s.IsDoor && of.Collide != Collide.None) s.Collide = Collide.Parts;
         return s;

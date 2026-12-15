@@ -214,7 +214,7 @@ public sealed class Vitals : Breather
         return Health - before;
     }
 
-    /// <summary>Clears every exposure the body carries: what a healing booth does besides health.</summary>
+    /// <summary>Clears every exposure the body carries: what healing does besides health.</summary>
     public void Normalise()
     {
         BodyTemperature = _r.Temperature.Normal;

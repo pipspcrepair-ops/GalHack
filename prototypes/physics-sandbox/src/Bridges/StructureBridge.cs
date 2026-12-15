@@ -114,7 +114,7 @@ public static class StructureBridge
                     if (!fittings || t.IsArmor || t.Parts == null) continue;
                     foreach (Part part in t.Parts)
                     {
-                        if (part.ClosedOnly && b.Open) continue;
+                        if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
                         N.Vector3 a = rot.Apply(part.Min), z = rot.Apply(part.Max);
                         N.Vector3 min = N.Vector3.Min(a, z), max = N.Vector3.Max(a, z);
                         result.Boxes.Add(new BoxCollider((p.ToVector3() + (min + max) * 0.5f) * cell, (max - min) * cell));
@@ -151,7 +151,7 @@ public static class StructureBridge
                     if (b.IsFiller) continue;
                     foreach (Part part in t.Parts)
                     {
-                        if (part.ClosedOnly && b.Open) continue;
+                        if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
                         N.Vector3 a = rot.Apply(Footprint.PartPoint(t, part.Min)), z = rot.Apply(Footprint.PartPoint(t, part.Max));
                         N.Vector3 min = N.Vector3.Min(a, z), max = N.Vector3.Max(a, z);
                         result.Boxes.Add(new BoxCollider((p.ToVector3() + (min + max) * 0.5f) * cell, (max - min) * cell));
@@ -231,7 +231,7 @@ public static class StructureBridge
             Mat3 rot = Orientations.Matrix(b.Rot);
             foreach (Part part in t.Parts)
             {
-                if (part.ClosedOnly && b.Open) continue;
+                if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
                 N.Vector3 lo = rot.Apply(part.Min), hi = rot.Apply(part.Max);
                 yield return (centre + N.Vector3.Min(lo, hi) * cell, centre + N.Vector3.Max(lo, hi) * cell);
             }

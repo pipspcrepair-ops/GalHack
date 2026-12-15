@@ -26,6 +26,12 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
 {
     /// <summary>Room: interior x -3..3, y 1..3, z -2..2 (7 x 3 x 5 m); walls round it; the door in the -z wall.</summary>
     public const int RoomX = 4, RoomZ = 3, RoomTop = 4;
+    /// <summary>
+    /// Its four cryopods (1x3x1 blocks) along the back wall, their cells across the room numbered 1 to 4 from port, and the row's
+    /// cells back from the middle (against the back wall, facing the room).
+    /// </summary>
+    public static readonly int[] Pods = { -2, -1, 1, 2 };
+    public const int PodZ = RoomZ - 1;
     /// <summary>Stairwell interior x -1..0 (2 m clear, two stairs blocks side by side), walls either side; each cell 1 m up and 1 m deep.</summary>
     public const int WellLo = -1, WellHi = 0;
     public const float Cell = 1f;
@@ -269,6 +275,8 @@ public static partial class PoiSiting
         b.AppendLine($"block -{RoomX}..{RoomX} {RoomTop} -{RoomZ}..{RoomZ} steel paint=wall");
         // Its Life Support, standing to the ceiling in the corner by the door, clear of the pods, the lockers and the way out.
         b.AppendLine($"block {RoomX - 1} {RoomTop - 2} -{RoomZ - 1} life-support-t1");
+        // Its four cryopods along the back wall, facing the room, numbered 1 to 4 from port (BuriedPlan.Pods).
+        foreach (int x in BuriedPlan.Pods) b.AppendLine($"block {x} 1 {BuriedPlan.PodZ} cryopod");
 
         // The stairwell: a landing at the door, then a block in the stairs shape up each metre (two 0.5 m
         // steps, the riser the stairs always had), the ground outside meeting the top one's upper tread.

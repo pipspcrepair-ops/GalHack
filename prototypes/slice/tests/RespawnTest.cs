@@ -96,6 +96,26 @@ public partial class RespawnTest : FocusScene
             $"each stands in their own pod (A {A.Body.WorldFeet.DistanceTo(pa?.Stand ?? default):F2} m, B {_b.Body.WorldFeet.DistanceTo(pb?.Stand ?? default):F2} m from its stand)");
         Check(pa != null && pb != null && Own(pa, A) && Own(pb, _b) && bunker.Pods.Count(p => p.Alive) == 2 && bunker.Lockers.Count(l => l.Sealed) == 2,
             $"each one's locker answers with the kit, the Sleepers' claim and their label; the other two pods are dead and their lockers sealed ({string.Join("; ", bunker.Pods.Select(Pod))})");
+
+        // The pods are the cryopod block (F8): each one a cryopod on the bunker's structure, as it stands (A's open, B's shut, both
+        // working; the dead two shut and in their other mode), with nothing drawn or collided by hand beside it.
+        string Block(CryoPod p)
+        {
+            bool on = bunker.Ruin.Structure.TryGet(p.Cell, out GalHack.Structures.Block b) && bunker.Ruin.Structure.TypeOf(b).IsCryopod && !b.IsFiller;
+            // By hand: a collider anywhere under it, or a box of its own (its children are its marks, its light and its slumped sleeper).
+            int hand = p.FindChildren("*", "CollisionObject3D", true, false).Count + p.GetChildren().Count(n => n is MeshInstance3D);
+            return $"pod {p.Slot + 1}: {(on ? "a cryopod" : "no cryopod block")} at {p.Cell}, {(b.Open ? "open" : "shut")}, {(b.Alt ? "dead" : "working")}, {hand} hand-built";
+        }
+        bool Right(CryoPod p) => bunker.Ruin.Structure.TryGet(p.Cell, out GalHack.Structures.Block b) && bunker.Ruin.Structure.TypeOf(b).IsCryopod
+            && b.Open == (p == pa) && b.Alt == !p.Alive && Block(p).EndsWith(" 0 hand-built");
+        Check(pa != null && pb != null && bunker.Pods.Count == 4 && bunker.Pods.All(Right),
+            $"the bunker's four pods are cryopod blocks on its structure, A's open, B's shut, the dead two frosted, none drawn or collided by hand ({string.Join("; ", bunker.Pods.Select(Block))})");
+        // Counted, never numbered (owner, 15 Dec: "the block numbers we have for our symbols"): pod and locker 1 to 4 in bars.
+        string Marks(Node3D m) => m == null ? "none" : string.Join("", m.GetChildren().Select(c => c.Name.ToString().StartsWith("Block") ? "B" : "|")) + $" = {CountedMarks.Read(m)}";
+        bool Counted(Node3D m, int n) => m != null && CountedMarks.Read(m) == n && m.GetChildren().All(c => c.Name.ToString().StartsWith("Bar "));
+        Check(bunker.Pods.Count == 4 && Enumerable.Range(0, 4).All(i => Counted(bunker.Pods[i].Marks, i + 1) && Counted(bunker.Lockers[i].Marks, i + 1))
+                && !bunker.Ruin.Node.FindChildren("*", "Label3D", true, false).Any(),
+            $"the four pods and their lockers show 1 to 4 bars in order, and no numeral (pods {string.Join(", ", bunker.Pods.Select(p => Marks(p.Marks)))}; lockers {string.Join(", ", bunker.Lockers.Select(l => Marks(l.Marks)))})");
     }
 
     // ---- Corpses and bags where they fell, and waking in their own pods -----------------------------------------------------

@@ -17,9 +17,9 @@ namespace Slice.Tests;
 /// (no glow, no motion), on a light grey floor with a 1 m grid under plain light, the sleeper's body (1.8 m) greyed beside each
 /// row, each piece captioned with its id. Sheets of 1920 by 1080: the device ladders (each kind's tiers from T1 up, a row a style),
 /// the weapons, the shape families, the living set and its joins, and one furnished cabin from outside, roof off, and from inside
-/// at eye height; and the healing booth's styles with the body standing in each (GreySheetTest.Booths.cs). Saves greyed-*.png and
+/// at eye height; and the cryopod, shut, open and dead, with the body standing in each (GreySheetTest.Cryopod.cs). Saves greyed-*.png and
 /// quits, 0 when every sheet saved and every check passed. Headless (as the gate runs it), it starts itself again in a window
-/// (<see cref="GalHack.Testing.Windowed"/>). Run (--only=booths: the booth's sheets alone):
+/// (<see cref="GalHack.Testing.Windowed"/>). Run (--only=cryopod: the cryopod's sheets alone):
 ///   tools\test.ps1 -Project prototypes/slice -Scene res://tests/GreySheetTest.tscn -Extra --dir=PATH
 /// </summary>
 public partial class GreySheetTest : Node
@@ -106,7 +106,7 @@ public partial class GreySheetTest : Node
     IEnumerable<int> Run()
     {
         Audit();
-        // (--only=booths: the healing booth's sheets alone.)
+        // (--only=cryopod: the cryopod's sheets alone.)
         if (_only == null)
         {
             foreach (int x in Sheets("greyed-devices", Devices(t => t.Page == null))) yield return x;
@@ -117,7 +117,7 @@ public partial class GreySheetTest : Node
             foreach (int x in Desks()) yield return x;
             foreach (int x in Lifts()) yield return x;
         }
-        foreach (int x in Booths()) yield return x;
+        foreach (int x in Cryopod()) yield return x;
     }
 
     /// <summary>
@@ -223,7 +223,7 @@ public partial class GreySheetTest : Node
         : Orientations.Identity;
 
     /// <summary>A block as a piece: in its style, its front to the camera, held by what it attaches to when it doesn't stand on the floor.</summary>
-    Piece One(BlockType t, int style, ShapeDef shape = null, string caption = null)
+    Piece One(BlockType t, int style, ShapeDef shape = null, string caption = null, BlockFlags flags = BlockFlags.None)
     {
         BlockType look = t.Styles is BlockType[] styles ? styles[style] : t;
         int rot = shape == null ? Facing(look) : Orientations.Identity;
@@ -232,6 +232,7 @@ public partial class GreySheetTest : Node
         return new Piece(caption ?? Catalogue.StyledKey(t, style), size.X, size.Z, (s, low) =>
         {
             var (a, b) = LivingTest.At(s, t, low, rot, style, shape);
+            b.Flags |= flags;
             s.Set(a, b);
             Hold(s, t, a, b);
         });
