@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Wildlife;
@@ -38,6 +39,8 @@ public struct Prim
     /// <summary>A worm's segment: which worm (its own sway), and how far along the worm (0 root to 1 tip) its two ends are.</summary>
     public int Worm;
     public float AlongFrom, AlongTo;
+    /// <summary>Dress (a garment's panel, <see cref="HumanBody.Ride"/>): cloth, drawn on both sides, its edges open.</summary>
+    public bool Cloth;
 }
 
 /// <summary>
@@ -48,6 +51,8 @@ public struct Prim
 public sealed class LoftProfile
 {
     public readonly float[] Z, W, H, Y;
+    /// <summary>Each section's centre sideways, and its arc: drawn round from From radians, Turn of them (0: all the way round, closed).</summary>
+    public readonly float[] X, From, Turn;
 
     LoftProfile(int n)
     {
@@ -55,6 +60,9 @@ public sealed class LoftProfile
         W = new float[n];
         H = new float[n];
         Y = new float[n];
+        X = new float[n];
+        From = new float[n];
+        Turn = new float[n];
     }
 
     public int Count => Z.Length;
@@ -83,6 +91,36 @@ public sealed class LoftProfile
         return p;
     }
 
+    /// <summary>A profile through these sections, as given: no easing, no rounded ends.</summary>
+    public static LoftProfile Of(IReadOnlyList<LoftRing> rings)
+    {
+        var p = new LoftProfile(rings.Count);
+        for (int i = 0; i < rings.Count; i++) (p.Z[i], p.W[i], p.H[i], p.Y[i], p.X[i], p.From[i], p.Turn[i]) = rings[i];
+        return p;
+    }
+
+    /// <summary>
+    /// This profile's sections between <paramref name="lo"/> and <paramref name="hi"/> along Z (rising), with one taken straight
+    /// between its two neighbours at each end, so two spans that share an end share that section exactly.
+    /// </summary>
+    public List<LoftRing> Span(float lo, float hi)
+    {
+        var rising = Enumerable.Range(0, Count).Select(i => new LoftRing(Z[i], W[i], H[i], Y[i], X[i], From[i], Turn[i])).OrderBy(s => s.Z).ToList();
+        LoftRing At(float z)
+        {
+            int k = Math.Clamp(rising.FindIndex(s => s.Z >= z), 1, rising.Count - 1);
+            var (a, b) = (rising[k - 1], rising[k]);
+            float t = b.Z > a.Z ? Math.Clamp((z - a.Z) / (b.Z - a.Z), 0f, 1f) : 0f;
+            return a with { Z = z, W = a.W + (b.W - a.W) * t, H = a.H + (b.H - a.H) * t, Y = a.Y + (b.Y - a.Y) * t, X = a.X + (b.X - a.X) * t };
+        }
+        lo = MathF.Max(lo, rising[0].Z);
+        hi = MathF.Min(hi, rising[^1].Z);
+        var span = new List<LoftRing> { At(lo) };
+        span.AddRange(rising.Where(s => s.Z > lo + 1e-4f && s.Z < hi - 1e-4f));
+        span.Add(At(hi));
+        return span;
+    }
+
     static (float, float, float) Eval((float t, float w, float h, float y)[] keys, float t)
     {
         if (t <= keys[0].t) return (keys[0].w, keys[0].h, keys[0].y);
@@ -99,6 +137,9 @@ public sealed class LoftProfile
         return (last.w, last.h, last.y);
     }
 }
+
+/// <summary>One section of a loft: along Z, its half-width, half-height, centre height and centre sideways, and its arc (<see cref="LoftProfile.Turn"/>).</summary>
+public readonly record struct LoftRing(float Z, float W, float H, float Y, float X = 0f, float From = 0f, float Turn = 0f);
 
 /// <summary>A rigid piece of a creature: the body, a head, one leg bone. The rig poses pieces.</summary>
 public sealed class Piece

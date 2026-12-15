@@ -92,7 +92,7 @@ public partial class SeatTest : Node
             Check(spots.Length == 5, $"a chair at {chair} has five places to get up to: behind it twice, each side, in front ({spots.Length})");
             if (spots.Length != 5) continue;
             Vector3 Level(N.Vector3 o) => new Vector3(o.X, 0f, o.Z).Normalized();
-            N.Vector3 seat = StructureBridge.SeatPoint(s, anchor, block), step = new(back.X, 0f, back.Z);
+            N.Vector3 seat = Vessel.SitPoint(s, anchor, block), step = new(back.X, 0f, back.Z);
             Check(Level(spots[0]).IsEqualApprox(back), $"the first is straight behind it, which is {back} for the chair at {chair} ({Level(spots[0])})");
             Int3 stand = StructureBridge.CellAt(s, seat + spots[0]), last = StructureBridge.CellAt(s, seat + spots[0] - step * s.Grid.CellSize);
             List<Int3> cells = s.CellsOf(anchor, block).ToList();
@@ -107,7 +107,7 @@ public partial class SeatTest : Node
         Structure walled = Blocks(Hull + "\nblock 2 1 2 base-block\nblock 2 2 2 base-block");
         walled.TryGetBlock(One, out Int3 at, out Block chairBlock);
         N.Vector3[] options = Vessel.StandSpotsOf(walled, at, chairBlock);
-        N.Vector3 sat = StructureBridge.SeatPoint(walled, at, chairBlock), feet = sat - N.Vector3.UnitY * SeatDrop;
+        N.Vector3 sat = Vessel.SitPoint(walled, at, chairBlock), feet = sat - N.Vector3.UnitY * SeatDrop;
         int pick = Array.FindIndex(options, o => Vessel.CanStandAt(walled, feet + o));
         Check(!Vessel.CanStandAt(walled, feet + options[0]), "with a block right behind a chair, the cell past its rear is no place to stand");
         Check(pick == 1, $"and it is the room just behind the backrest that is chosen, not a side (option {pick})");
@@ -130,7 +130,7 @@ public partial class SeatTest : Node
                 if (!s.TypeOf(b).IsCommandChair) continue;
                 s.TryGetBlock(pos, out Int3 anchor, out Block block);
                 N.Vector3[] spots = Vessel.StandSpotsOf(s, anchor, block);
-                N.Vector3 feet = StructureBridge.SeatPoint(s, anchor, block) - N.Vector3.UnitY * SeatDrop;
+                N.Vector3 feet = Vessel.SitPoint(s, anchor, block) - N.Vector3.UnitY * SeatDrop;
                 int pick = Array.FindIndex(spots, o => Vessel.CanStandAt(s, feet + o));
                 chairs++;
                 if (pick is < 0 or > 1)

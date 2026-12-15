@@ -1,0 +1,165 @@
+// Device styles (owner, 12 Dec: "use A for each as default while keeping the other styles as style alts"; the looks, 12 Dec:
+// "Alright, lets go with that"). A style is a per-placement choice of a device's form and seal only: its stats, size and id stay
+// its type's, and it is picked on the tile table as a shape is (the block's shape index holds it; a blueprint names it after the
+// id, as a shape: "block 0 0 0 generator-t2 b"). A block or blueprint that names no style is A.
+// Listed by line (an id less its tier: "fabricator") or else by function, in tile order; every tier takes them:
+//   id, name   its id in a blueprint and its name on a tile; a row with id a is A, the type itself, and comes first
+//   look       a drawn look (building's Looks.cs: the approved device sheet's scripts, followed closely), the sheet's front on
+//              the type's front unless the row gives its own "front"; its seal comes from its shape (SealGeometry: a face seals
+//              where its solid parts lay it whole and no open path runs through the block from it to another face)
+//   parts      instead of a look, its whole form in the components files' part format (box units, -0.5..0.5 over the whole
+//              size), with "airtight" required as a component's
+//   collide    optional: cell, parts or none in place of the type's (a look that doesn't fill its box collides by its parts)
+//   makers     a living fitting's: whose places it furnishes (old-low, old-mid, old-high: the old civilisation's tech; or a
+//              faction's id). Furnishing picks only a style of the place's maker (Catalogue.StyleFor); players build every style
+{
+  "schema": "galhack.styles",
+  "version": 1,
+  "styles": {
+    "teleporter": [
+      {"id": "a", "name": "A", "look": "teleporter-a"},
+      {"id": "b", "name": "B", "look": "teleporter-b"},
+      {"id": "c", "name": "C", "look": "teleporter-c"}
+    ],
+    "generator": [
+      {"id": "a", "name": "A", "look": "generator-a"},
+      {"id": "b", "name": "B", "look": "generator-b"},
+      {"id": "c", "name": "C", "look": "generator-c"}
+    ],
+    "capacitor": [
+      {"id": "a", "name": "A", "look": "capacitor-a"},
+      {"id": "b", "name": "B", "look": "capacitor-b"},
+      {"id": "c", "name": "C", "look": "capacitor-c"}
+    ],
+    "solar": [
+      {"id": "a", "name": "A", "look": "solar-a"},
+      {"id": "b", "name": "B", "look": "solar-b"},
+      {"id": "c", "name": "C", "look": "solar-c"}
+    ],
+    "gyro": [
+      {"id": "a", "name": "A", "look": "gyro-a"},
+      {"id": "b", "name": "B", "look": "gyro-b"},
+      {"id": "c", "name": "C", "look": "gyro-b", "front": "-z"}
+    ],
+    "hover": [
+      {"id": "a", "name": "A", "look": "hover-a"},
+      {"id": "b", "name": "B", "look": "hover-b"},
+      {"id": "c", "name": "C", "look": "hover-c"}
+    ],
+    "gear": [
+      {"id": "a", "name": "A", "look": "gear"}
+    ],
+    "door": [
+      {"id": "a", "name": "A", "look": "door-a"},
+      {"id": "b", "name": "B", "look": "door-b"},
+      {"id": "c", "name": "C", "look": "door-c"}
+    ],
+    "life-support": [
+      {"id": "a", "name": "A", "look": "life-support-a"},
+      {"id": "b", "name": "B", "look": "life-support-b"},
+      {"id": "c", "name": "C", "look": "life-support-c"}
+    ],
+    "container": [
+      {"id": "a", "name": "A", "look": "container-a"},
+      {"id": "b", "name": "B", "look": "container-b"},
+      {"id": "c", "name": "C", "look": "container-c"}
+    ],
+    "fabricator": [
+      {"id": "a", "name": "A", "look": "fabricator-a"},
+      {"id": "b", "name": "B", "look": "fabricator-b"},
+      {"id": "c", "name": "C", "look": "fabricator-c"}
+    ],
+    "deconstructor": [
+      {"id": "a", "name": "A", "look": "decon-a"},
+      {"id": "b", "name": "B", "look": "decon-b"}
+    ],
+    "warp-drive": [
+      {"id": "a", "name": "A", "look": "warp-a", "front": "-x"},
+      {"id": "b", "name": "B", "look": "warp-b"},
+      {"id": "c", "name": "C", "look": "warp-c"}
+    ],
+    "fold-drive": [
+      {"id": "a", "name": "A", "look": "fold-a"},
+      {"id": "b", "name": "B", "look": "fold-b"},
+      {"id": "c", "name": "C", "look": "fold-c"}
+    ],
+    "shield": [
+      {"id": "a", "name": "A", "look": "shield-a"},
+      {"id": "b", "name": "B", "look": "shield-b"},
+      {"id": "c", "name": "C", "look": "shield-c"}
+    ],
+    "scanner": [
+      {"id": "a", "name": "A", "look": "scanner-a"},
+      {"id": "b", "name": "B", "look": "scanner-b"},
+      {"id": "c", "name": "C", "look": "scanner-c"}
+    ],
+    "comms": [
+      {"id": "a", "name": "A", "look": "comms-a"},
+      {"id": "b", "name": "B", "look": "comms-b"},
+      {"id": "c", "name": "C", "look": "comms-c"}
+    ],
+    "drill": [
+      {"id": "a", "name": "A", "look": "drill-a"},
+      {"id": "b", "name": "B", "look": "drill-b"},
+      {"id": "c", "name": "C", "look": "drill-c"}
+    ],
+    "mining-laser": [
+      {"id": "a", "name": "A", "look": "mining-laser"},
+      {"id": "b", "name": "B", "look": "mining-laser-b"}
+    ],
+    "harvester": [
+      {"id": "a", "name": "A", "look": "harvester-a"},
+      {"id": "b", "name": "B", "look": "harvester-b"},
+      {"id": "c", "name": "C", "look": "harvester-c"}
+    ],
+    // Weapons (T7.43): one style each, its drawn look; maker styles come with F13.
+    "gun-gatling": [{"id": "a", "name": "A", "look": "gun-gatling"}],
+    "gun-cannon": [{"id": "a", "name": "A", "look": "gun-cannon"}],
+    "gun-rocket": [{"id": "a", "name": "A", "look": "gun-rocket"}],
+    "gun-laser": [{"id": "a", "name": "A", "look": "gun-laser"}],
+    "gun-salvage": [{"id": "a", "name": "A", "look": "gun-salvage"}],
+    "turret-minigun": [{"id": "a", "name": "A", "look": "turret-minigun"}],
+    "turret-flak": [{"id": "a", "name": "A", "look": "turret-flak"}],
+    "turret-pd": [{"id": "a", "name": "A", "look": "turret-pd"}],
+    "turret-rocket": [{"id": "a", "name": "A", "look": "turret-rocket"}],
+    "turret-salvage": [{"id": "a", "name": "A", "look": "turret-salvage"}],
+    "turret-plasma": [{"id": "a", "name": "A", "look": "turret-plasma"}],
+    "turret-artillery": [{"id": "a", "name": "A", "look": "turret-artillery"}],
+    "light": [
+      {"id": "a", "name": "A", "look": "light-a", "front": "-y"},
+      {"id": "b", "name": "B", "look": "light-b", "front": "-y"}
+    ],
+    "ladder": [
+      {"id": "a", "name": "A", "look": "ladder"}
+    ],
+    "bed": [{"id": "a", "name": "A", "look": "bed-a", "makers": ["old-mid"]}],
+    "double-bed": [{"id": "a", "name": "A", "look": "double-bed-a", "makers": ["old-mid"]}],
+    "table": [{"id": "a", "name": "A", "look": "table-a", "makers": ["old-mid"]}],
+    "desk": [{"id": "a", "name": "A", "look": "desk-a", "makers": ["old-mid"]}],
+    "counter": [{"id": "a", "name": "A", "look": "counter-a", "makers": ["old-mid", "old-high"]}],
+    "sink": [{"id": "a", "name": "A", "look": "sink-a", "makers": ["old-mid", "old-high"]}],
+    "hob": [{"id": "a", "name": "A", "look": "hob-a", "makers": ["old-mid"]}],
+    "toilet": [{"id": "a", "name": "A", "look": "toilet-a", "makers": ["old-mid"]}],
+    "basin": [{"id": "a", "name": "A", "look": "basin-a", "makers": ["old-mid"]}],
+    "shower": [{"id": "a", "name": "A", "look": "shower-a", "makers": ["old-mid"]}],
+    "bath": [{"id": "a", "name": "A", "look": "bath-a", "makers": ["old-mid"]}],
+    "locker": [{"id": "a", "name": "A", "look": "locker-a", "makers": ["old-mid"]}],
+    "cabinet": [{"id": "a", "name": "A", "look": "cabinet-a", "makers": ["old-mid"]}],
+    "chest": [{"id": "a", "name": "A", "look": "chest-a", "makers": ["old-mid"]}],
+    "shelf": [{"id": "a", "name": "A", "look": "shelf-a", "makers": ["old-mid"]}],
+    "seat": [{"id": "a", "name": "A", "look": "seat-a", "makers": ["old-mid"]}],
+    "bench": [{"id": "a", "name": "A", "look": "bench-a", "makers": ["old-mid"]}],
+    "console": [{"id": "a", "name": "A", "look": "console-a", "makers": ["old-mid"]}],
+    "screen": [{"id": "a", "name": "A", "look": "screen-a", "makers": ["old-mid", "old-high"]}],
+    "medical-bed": [{"id": "a", "name": "A", "look": "medical-bed-a", "makers": ["old-mid"]}],
+    "medical-stand": [{"id": "a", "name": "A", "look": "medical-stand-a", "makers": ["old-mid"]}],
+    "curtain": [{"id": "a", "name": "A", "look": "curtain-a", "makers": ["old-low", "old-mid"]}],
+    "rug": [{"id": "a", "name": "A", "look": "rug-a", "makers": ["old-low", "old-mid"]}],
+    "planter": [{"id": "a", "name": "A", "look": "planter-a", "makers": ["old-low", "old-mid"]}],
+    "bin": [{"id": "a", "name": "A", "look": "bin-a", "makers": ["old-mid"]}],
+    "replicator": [{"id": "a", "name": "A", "look": "replicator-a", "makers": ["old-high"]}],
+    "refrigeration": [{"id": "a", "name": "A", "look": "refrigeration-a", "makers": ["old-high"]}],
+    "fridge": [{"id": "a", "name": "A", "look": "fridge-a", "makers": ["old-high"]}],
+    "holo-table": [{"id": "a", "name": "A", "look": "holo-table-a", "makers": ["old-high"]}]
+  }
+}

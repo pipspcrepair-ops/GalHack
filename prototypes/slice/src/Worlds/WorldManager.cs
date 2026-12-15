@@ -148,9 +148,8 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     /// body of its own is its system's first world (the start world, in the start system). The one key the ledger keeps a world's
     /// records under, too.
     /// </summary>
-    public Slice.Game.WorldKey WorldKeyOf(SurfaceZone z)
-    {
-        Orbiter body = z is OrbitZone o ? o.Home.Body : z.Body ?? (SystemOf(z) ?? Home).Share.Body;
-        return Slice.Game.WorldKey.At(Game.World.Seed, body.Anchor, z is OrbitZone ? Layer.Orbit : Layer.Surface);
-    }
+    public Slice.Game.WorldKey WorldKeyOf(SurfaceZone z) => Slice.Game.WorldKey.At(Game.World.Seed, BodyOf(z).Anchor, z is OrbitZone ? Layer.Orbit : Layer.Surface);
+
+    /// <summary>A world's body: an orbit's own, a surface's, the start's for the start world.</summary>
+    public Orbiter BodyOf(SurfaceZone z) => z is OrbitZone o ? o.Home.Body : z.Body ?? (SystemOf(z) ?? Home).Share.Body;
 }

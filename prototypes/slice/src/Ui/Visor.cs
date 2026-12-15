@@ -183,7 +183,7 @@ public partial class Visor : CanvasLayer
         DrawHurtEdge();
         DrawMarkers();
         DrawCompass(survivor);
-        DrawChosenStar();
+        DrawTarget();
         DrawLines();
         DrawProgress();
         DrawPeople();
@@ -198,6 +198,7 @@ public partial class Visor : CanvasLayer
         if (survivor.Seated is Vessel v)
         {
             DrawFlight(v);
+            DrawAim(v);
             DrawStructure(layout, v);
             DrawBar(layout, v);
         }
@@ -210,17 +211,18 @@ public partial class Visor : CanvasLayer
     }
 
     /// <summary>The star picked on the galaxy map, bracketed where it stands in the sky.</summary>
-    void DrawChosenStar()
+    /// <summary>The jump target, a star or a body of the system (picked on the map or at a holo-table), framed where the sky shows it.</summary>
+    void DrawTarget()
     {
-        GalHack.Stars.GalaxySky stars = Game.Spaceflight.Stars;
-        if (Game.Local.ChosenStar < 0 || stars?.View == null) return;
+        Slice.Orbit.JumpTarget target = Game.Spaceflight.Target;
+        if (target == null || Game.Spaceflight.TargetDirection is not Vector3 toward) return;
         Camera3D camera = Game.Camera;
-        Vector3 point = camera.GlobalPosition + Game.Spaceflight.LookToward(Game.Local.ChosenStar) * 1000f;
+        Vector3 point = camera.GlobalPosition + toward * 1000f;
         if (camera.IsPositionBehind(point)) return;
         float s = S;
         Vector2 at = camera.UnprojectPosition(point), r = new(13f * s, 13f * s);
         _hud.Frame(new Rect2(at - r, r * 2f), C.Holo, 1.5f);
-        string name = stars.Galaxy.Name(Game.Local.ChosenStar).ToUpperInvariant();
+        string name = (target.Body != null ? Slice.Orbit.Charts.Tidy(target.Body.Name) : Game.Spaceflight.Stars.Galaxy.Name(target.Star)).ToUpperInvariant();
         _hud.TextIn(UiTheme.Label, (int)(15 * s), new Rect2(at + new Vector2(18f * s, -10f * s), new Vector2(260f * s, 22f * s)), name, C.Holo, HorizontalAlignment.Left);
     }
 
@@ -490,6 +492,18 @@ public partial class Visor : CanvasLayer
             _hud.TextIn(UiTheme.Label, (int)(16 * s), new Rect2(0, c.Y - 34 * s, _hud.Size.X, 20 * s), hp, C.Text, HorizontalAlignment.Center);
     }
 
+    /// <summary>In a vessel, the aim cursor where its picked guns' shots land (<see cref="StructureBar.AimPoint"/>): a ring with a dot, the hit ring round it.</summary>
+    void DrawAim(Vessel v)
+    {
+        Camera3D cam = Game.Camera;
+        if (v.Bar.AimPoint(Game.Arms) is not Vector3 point || cam.IsPositionBehind(point)) return;
+        float s = S;
+        Vector2 c = cam.UnprojectPosition(point);
+        _hud.DrawArc(c, 11f * s, 0f, MathF.Tau, 32, new Color(C.Text, 0.85f), 1.5f * s, true);
+        _hud.DrawCircle(c, 2f * s, new Color(C.Text, 0.85f));
+        DrawHitRing(c, s);
+    }
+
     /// <summary>The block the Sleeper tool is on: its hit points over its most, shown just above the reticle; null when it's on none.</summary>
     public string BlockHealth() =>
         Game.Pack.Hand == HandKind.Tool && !Game.Builder.Projecting && Game.Tool.BlockHealth is (float hp, float max) ? $"{MathF.Ceiling(hp):F0} / {max:F0}" : null;
@@ -585,7 +599,7 @@ public partial class Visor : CanvasLayer
     /// <summary>The quiet line under the toolbar: level and game mode only. No key hints (owner, 16 Nov: the keys are in the controls settings).</summary>
     public string HintLine() => $"LVL {Game.Progress.Level}{(Game.Mode == GalHack.Items.GameMode.Creative ? "   CREATIVE · FREE BUILD" : "")}";
 
-    /// <summary>The toolbar, the selected item's line, the key hints and, with a block family in hand, the shape strip.</summary>
+    /// <summary>The toolbar, the selected item's line, the key hints and, with the deco block in hand, the gallery.</summary>
     void DrawHand()
     {
         HudLayout layout = Layout;
@@ -632,23 +646,10 @@ public partial class Visor : CanvasLayer
         _hud.TextIn(UiTheme.Label, itemSize, layout.ItemLine, HudLayout.Fit(UiTheme.Label, itemSize, ItemLine(), layout.ItemLine.Size.X), C.Text, HorizontalAlignment.Center);
         _hud.TextIn(UiTheme.Label, hintSize, layout.Hints, HudLayout.Fit(UiTheme.Label, hintSize, HintLine(), layout.Hints.Size.X), C.Dim, HorizontalAlignment.Center);
         if (pack.Hand == HandKind.Block && pack.HandItem == GalHack.Items.DecoCatalogue.UniversalItem) DrawGallery(layout);
-        // The shape picker: the family's shapes, the current one lit (the wheel steps through them).
-        if (pack.Hand == HandKind.Block && pack.HandItem is string id && Game.Zone.Data.Items.TryGet(id, out var item) && item.Family == GalHack.Items.BlockFamily.Armour)
-        {
-            var shapes = Game.Builder.Shapes;
-            float w = layout.Shapes.Size.X / shapes.Count;
-            for (int i = 0; i < shapes.Count; i++)
-            {
-                var box = new Rect2(layout.Shapes.Position + new Vector2(i * w, layout.Shapes.Size.Y - 26 * s), new Vector2(w - 2 * s, 26 * s));
-                bool on = shapes[i] == Game.Builder.Shape;
-                _hud.Block(box, new Color(on ? C.Accent2 : C.Glass, on ? 0.9f : 0.5f));
-                _hud.TextIn(UiTheme.Label, (int)(11 * s), box, HudLayout.Fit(UiTheme.Label, (int)(11 * s), shapes[i].Name.ToUpperInvariant(), box.Size.X - 4), on ? C.Glass : C.Dim, HorizontalAlignment.Center);
-            }
-        }
     }
 
     /// <summary>
-    /// The deco gallery, in the shape picker's place above the toolbar: the pieces on offer as small
+    /// The deco gallery, above the toolbar: the pieces on offer as small
     /// 3D icons with their names, the chosen one lit (the wheel steps through them), and the theme
     /// they are filtered to at the left (G changes it).
     /// </summary>
@@ -658,7 +659,7 @@ public partial class Visor : CanvasLayer
         var builder = Game.Builder;
         var choices = builder.DecoChoices();
         var cur = builder.CurrentDeco();
-        Rect2 r = layout.Shapes;
+        Rect2 r = layout.Gallery;
         var chip = new Rect2(r.Position, new Vector2(92 * s, r.Size.Y));
         string theme = builder.DecoTheme == null ? "ALL THEMES" : Slice.Places.Decor.Shared.Catalogue.Set(builder.DecoTheme).Name.ToUpperInvariant();
         _hud.Block(chip, new Color(C.Holo, 0.85f));
@@ -679,7 +680,7 @@ public partial class Visor : CanvasLayer
             var box = new Rect2(r.Position + new Vector2(98 * s + i * (cw + gap), 0), new Vector2(cw, r.Size.Y));
             bool on = p.Id == cur.Id;
             _hud.Block(box, new Color(on ? C.Accent2 : C.Glass, on ? 0.92f : 0.55f));
-            Texture2D icon = ItemIcons.Shared?.GetPiece(p.Id);
+            Texture2D icon = ItemIcons.Shared?.GetModel(p.Icon);
             float side = r.Size.Y - 16 * s;
             if (icon != null) _hud.DrawTextureRect(icon, new Rect2(box.Position + new Vector2((cw - side) / 2, 1 * s), new Vector2(side, side)), false);
             _hud.TextIn(UiTheme.Label, (int)(8 * s), new Rect2(box.Position + new Vector2(1, r.Size.Y - 14 * s), new Vector2(cw - 2, 13 * s)),

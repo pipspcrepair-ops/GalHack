@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using GalHack.Physics;
 using GalHack.Structures;
@@ -67,9 +68,7 @@ public sealed class GameData
         var decoLibrary = GalHack.Items.DecoCatalogue.LoadDirectory(SharedPath("Items", "data"));
         decoLibrary.AddBillsTo(items);
         decoLibrary.AddUniversalBlockTo(items);
-        var catalogue = GalHack.Items.Bridge.BuildingBridge.LoadCatalogue(Proto("building", "data"),
-            new[] { Proto("physics-sandbox", "data", "vessel-parts.json"), SharedPath("Items", "data", "building-parts.json") },
-            new[] { SharedPath("Items", "data", "building-materials.json") });
+        var catalogue = Catalogue.LoadGameFrom(Path.GetFullPath(Path.Combine(PrototypesRoot, "..")));
         // Block items are named after building's blocks: "Steel block (large)".
         GalHack.Items.Bridge.BuildingBridge.NameBlockItems(items, catalogue);
         return new GameData(survival)
@@ -120,8 +119,8 @@ public sealed class GameData
         var mounts = GalHack.Arms.Armoury.LoadFile(SharedPath("Arms", "data", "mounted.json"));
         foreach (GalHack.Arms.WeaponDef w in mounts.All)
         {
-            if (!catalogue.TryGetType(w.Item, out BlockType t) || t.Function != "weapon") throw new InvalidDataException($"mounted gun '{w.Id}': '{w.Item}' is not a weapon block");
-            if (!items.TryGet(w.Ammo, out _)) throw new InvalidDataException($"mounted gun '{w.Id}': no ammo item '{w.Ammo}'");
+            if (!catalogue.TryGetType(w.Item, out BlockType t) || t.Function is not ("weapon" or "turret")) throw new InvalidDataException($"mounted gun '{w.Id}': '{w.Item}' is not a weapon or turret block");
+            if (w.Ammo != "" && !items.TryGet(w.Ammo, out _)) throw new InvalidDataException($"mounted gun '{w.Id}': no ammo item '{w.Ammo}'");
         }
         return mounts;
     }
@@ -169,8 +168,21 @@ public sealed class SliceRules
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
+    /// <summary>A vessel's working parts, by block id (<see cref="Slice.Vessels.StructureWork"/>).</summary>
+    public Dictionary<string, WorkingPart> Working { get; set; } = new();
     /// <summary>How far a structure's scan marks places, m, by scanner block id.</summary>
     public Dictionary<string, float> Scanners { get; set; } = new();
+
+    /// <summary>How far a structure's panels reach by its best comms block (slice.json comms), past its own area.</summary>
+    public Dictionary<string, CommsReach> Comms { get; set; } = new();
+
+    public sealed class CommsReach
+    {
+        /// <summary>zone: within <see cref="Metres"/> in the same zone; world: anywhere on its world and in its orbit; system: anywhere in its star system.</summary>
+        public string Scope { get; set; } = "zone";
+        public float Metres { get; set; }
+        public int Rank => Scope switch { "system" => 2, "world" => 1, _ => 0 };
+    }
     /// <summary>What a person of each trade carries besides their weapon (by role, lower case), each good by chance: what their bag holds when they fall, and what a frightened one gives up.</summary>
     public Dictionary<string, CarriedGood[]> Carried { get; set; } = new();
 
@@ -191,8 +203,14 @@ public sealed class SliceRules
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
     };
 
-    public static SliceRules Parse(string json) =>
-        JsonSerializer.Deserialize<SliceRules>(json, Json) ?? throw new InvalidDataException("empty slice.json");
+    public static SliceRules Parse(string json)
+    {
+        SliceRules rules = JsonSerializer.Deserialize<SliceRules>(json, Json) ?? throw new InvalidDataException("empty slice.json");
+        foreach (var (id, part) in rules.Working.Where(w => w.Value.As != null).ToList())
+            rules.Working[id] = rules.Working.TryGetValue(part.As, out WorkingPart same) && same.As == null ? same
+                : throw new InvalidDataException($"working part '{id}': 'as' names no part of its own ('{part.As}')");
+        return rules;
+    }
 
     public sealed class PlanetRules
     {
@@ -376,6 +394,36 @@ public sealed class SliceRules
         public string Icon { get; set; } = "";
         public string End { get; set; } = "left";
         public bool PerType { get; set; }
+        /// <summary>A picked slot's modes, its key stepping through them and back to unpicked (a mining laser's mine and repair; none: one); at most two, its blocks' main and other mode.</summary>
+        public List<string> Modes { get; set; } = new();
+    }
+
+    /// <summary>A vessel's working part (a drill, a mining laser, a harvester), run from the chair bar: what it does to what it meets.</summary>
+    public sealed class WorkingPart
+    {
+        /// <summary>The same part as another block's, on another mount (the salvage laser and turret: the mining laser T2, owner 12 Dec).</summary>
+        public string As { get; set; }
+        /// <summary>dig: wears the ground into ore (drills, a laser's mine mode); mow: chips plants and runs down the living, taking what they give (harvesters).</summary>
+        public string Work { get; set; } = "dig";
+        /// <summary>Its digging, on the hand tools' scale (the Sleeper tool's 1), and the cells about the centre it wears.</summary>
+        public float Rate { get; set; }
+        public float Radius { get; set; } = 1.42f;
+        /// <summary>How far past its working face it works, m.</summary>
+        public float Reach { get; set; } = 2f;
+        /// <summary>Hit points a second into the living and blocks, and into plants.</summary>
+        public float Harm { get; set; }
+        public float Wear { get; set; }
+        /// <summary>
+        /// How well it consumes what it kills, a harvester's 1 (owner, 12 Dec: a mining laser does too, "but not as effective"): its
+        /// harm into the living and wear into plants, and what it takes of them, all scale by it. 0 consumes nothing (a drill: it
+        /// "can kill people, wildelife and trees, but doesn't consume them or take their stuff"): it harms them at its whole harm, and a
+        /// tree it fells falls.
+        /// </summary>
+        public float Consume { get; set; }
+        /// <summary>In its other mode: hit points a second it mends a block it meets (0: none).</summary>
+        public float Repair { get; set; }
+        /// <summary>A beam shows from its lens while it fires.</summary>
+        public bool Beam { get; set; }
     }
 
     public sealed class ContainerRules

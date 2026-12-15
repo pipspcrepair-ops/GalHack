@@ -28,7 +28,8 @@ namespace Slice.Tests;
 /// refills under its life support; the suit's tank holds what its gear says, an oxygen booster on, and tops up there. Then in a
 /// survivor town (forced) a closed room behind a door gives the sleeper its air: its own as the exposure, a room to top up in where
 /// that air is freely breathable and not where it isn't; and a person of the town held in that room with its air let down to none
-/// doesn't suffocate (people breathe through the breather from F2). A world whose town has no closed room behind a door is rolled
+/// doesn't suffocate (people breathe through the breather from F2). Two sealed rooms of one structure share one air level, thin when
+/// its Life Support is short for their volume (ThinAir). A world whose town has no closed room behind a door is rolled
 /// again (another of its kind), three times at most.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoomAirTest.tscn [-Extra '--seed=N','--type=K']
@@ -89,7 +90,7 @@ public partial class RoomAirTest : FocusScene
         }
     }
 
-    /// <summary>A sealed steel room 7 m across inside, 3 m tall: a core, a generator, a container and a life support pod in it.</summary>
+    /// <summary>A sealed steel room 7 m across inside, 3 m tall: a core, a generator, a container and Life Support in it.</summary>
     Vessel SealedRoom(Vector3 near)
     {
         var text = new System.Text.StringBuilder("schema galhack.blueprint\nversion 1\nname \"Sealed\"\ngrid 1m\nmode base\ngravity off\n");
@@ -97,7 +98,7 @@ public partial class RoomAirTest : FocusScene
         for (int z = -4; z <= 4; z++)
         for (int x = -4; x <= 4; x++)
             if (y == 0 || y == 4 || Math.Abs(x) == 4 || Math.Abs(z) == 4) text.Append($"block {x} {y} {z} iron-plated\n");
-        text.Append("block 3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 3 container-t1\nblock 2 1 3 life-support-pod\n");
+        text.Append("block 3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 2 container-t1\nblock 2 1 3 life-support-t1\n");
         Structure s = Blueprint.Load(text.ToString(), Z.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"set-up: the sealed room's blueprint: {string.Join("; ", errors)}");
         Vector3 site = ClimateTest.OpenGround(_game, near);
@@ -160,6 +161,87 @@ public partial class RoomAirTest : FocusScene
         gear.Boosters.Remove("oxygen");
         A.Body.PlaceOutside((out1 + Vector3.Up * 0.3f).ToNumerics());
         _b.Body.PlaceOutside((out1 + new Vector3(3f, 0.3f, 0f)).ToNumerics());
+        foreach (int x in Ticks(20)) yield return x;
+        foreach (int x in ThinAir(out1)) yield return x;
+    }
+
+    // ---- Shared thin air ------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// One air level for a structure's sealed rooms: its Life Support's air over their volume, at most 1, the same in each; at 1 a
+    /// sealed suit tops up, short of it the suit spends its air at the airless rate times 1 − level. Two sealed rooms side by side
+    /// (3 x 7 x 3 m inside each), a sleeper in each, helmets sealed; the unit's air set to the volume (100%), three quarters of it
+    /// (75%) and next to none (0%), its rooms eased to each for 150 s (five times roomEaseSeconds).
+    /// </summary>
+    IEnumerable<int> ThinAir(Vector3 outside)
+    {
+        var text = new System.Text.StringBuilder("schema galhack.blueprint\nversion 1\nname \"Two rooms\"\ngrid 1m\nmode base\ngravity off\n");
+        for (int y = 0; y <= 4; y++)
+        for (int z = -4; z <= 4; z++)
+        for (int x = -4; x <= 4; x++)
+            if (y == 0 || y == 4 || Math.Abs(x) == 4 || Math.Abs(z) == 4 || x == 0) text.Append($"block {x} {y} {z} iron-plated\n");
+        text.Append("block -3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 0 container-t1\nblock -1 1 3 life-support-t1\n");
+        Structure s = Blueprint.Load(text.ToString(), Z.Data.Catalogue, out List<string> errors);
+        if (s == null) throw new InvalidOperationException($"set-up: the two rooms' blueprint: {string.Join("; ", errors)}");
+        Vector3 site = ClimateTest.OpenGround(_game, outside + new Vector3(0f, 0f, 30f));
+        Vessel v = Vessel.SpawnBase(Z, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
+        v.Storage.Add("biofuel", 40);
+        GalHack.Structures.BlockType unit = Z.Data.Catalogue.Type("life-support-t1");
+        float made = unit.Air;
+        double volume = v.Rooms.Sealed.Sum(r => r.Cells.Count);
+        A.Body.PlaceAboard(v, new N.Vector3(-2f, 0.55f, -1f));
+        _b.Body.PlaceAboard(v, new N.Vector3(2f, 0.55f, 0f));
+        foreach (int x in Ticks(90)) yield return x;
+        A.Suit.Sim.Player.Gear.HelmetOn = _b.Suit.Sim.Player.Gear.HelmetOn = true;
+
+        // The unit's air staged (STAGING: as though a bigger or smaller unit stood there), the structure told to count it again.
+        void Unit(double share)
+        {
+            unit.Air = (float)(volume * share);
+            v.Structure.AirChanged();
+        }
+        // What each sleeper's carried air does a second over 10 s, from 60% of the tank.
+        var rate = new double[2];
+        IEnumerable<int> Measure()
+        {
+            Sleeper[] two = { A, _b };
+            var from = new double[2];
+            for (int i = 0; i < 2; i++) from[i] = two[i].Suit.Vitals.Oxygen = two[i].Suit.Sim.OxygenCapacity * 0.6;
+            foreach (int x in Ticks(60 * 10)) yield return x;
+            for (int i = 0; i < 2; i++) rate[i] = (from[i] - two[i].Suit.Vitals.Oxygen) / 10.0;
+        }
+        string Rooms() => string.Join(" and ", v.Rooms.Sealed.Select(r => $"{v.AirOf(r).Oxygen:F2}%"));
+        bool Same() => v.Rooms.Sealed.Count() == 2 && v.Rooms.Sealed.All(r => Math.Abs(v.AirOf(r).Oxygen - v.AirOf(v.Rooms.Sealed.First()).Oxygen) < 1e-6)
+            && !ReferenceEquals(A.Suit.Air, _b.Suit.Air) && A.Suit.Air != null && _b.Suit.Air != null;
+
+        Unit(1.0);
+        foreach (int x in Ticks(60 * 150)) yield return x;
+        double full = v.AirLevel;
+        foreach (int x in Measure()) yield return x;
+        Check(full == 1 && Same() && rate.All(r => r < 0) && A.Suit.Last.Exposure.Volume == VolumeKind.Room,
+            $"its unit's air the sealed volume ({volume:F0} m³): air 100% in both rooms ({Rooms()}), the suits top up, no drain ({rate[0]:F3} and {rate[1]:F3} a second)");
+
+        Unit(0.75);
+        foreach (int x in Ticks(60 * 150)) yield return x;
+        double three = v.AirLevel;
+        foreach (int x in Measure()) yield return x;
+        double[] quarter = (double[])rate.Clone();
+
+        Unit(0.001);
+        foreach (int x in Ticks(60 * 150)) yield return x;
+        double none = v.AirLevel;
+        foreach (int x in Measure()) yield return x;
+        double[] airless = (double[])rate.Clone();
+
+        Check(Math.Abs(three - 0.75) < 1e-6 && Same() && quarter.All(r => r > 0) && Math.Abs(quarter[0] - quarter[1]) < 1e-6
+              && Math.Abs(quarter[0] / airless[0] - 0.25 / (1 - none)) < 0.02,
+            $"three quarters of it: air 75% ({three * 100:F0}%) in both rooms, the suits drain at a quarter of the airless rate ({quarter[0]:F3} and {quarter[1]:F3} against {airless[0]:F3} a second)");
+        Check(none < 0.01 && airless.All(r => r > 0) && Math.Abs(airless[0] - airless[1]) < 1e-6 && A.Suit.Room == RoomKind.Sealed,
+            $"next to none: air {none * 100:F1}%, the suits drain at the full rate ({airless[0]:F3} and {airless[1]:F3} a second)");
+        unit.Air = made;
+        A.Suit.Sim.Player.Gear.HelmetOn = _b.Suit.Sim.Player.Gear.HelmetOn = false;
+        A.Body.PlaceOutside((outside + Vector3.Up * 0.3f).ToNumerics());
+        _b.Body.PlaceOutside((outside + new Vector3(3f, 0.3f, 0f)).ToNumerics());
         foreach (int x in Ticks(20)) yield return x;
     }
 

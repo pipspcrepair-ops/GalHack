@@ -88,6 +88,7 @@ public sealed class Craft : ILiftHull
             Label = structure.Name,
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
+            Inertia = mass.Inertia,
             DragArea = StructureBridge.DragArea(structure),
             Shape = StructureBridge.ShapeOf(structure),
             Position = position,
@@ -175,6 +176,7 @@ public sealed class Craft : ILiftHull
         MassProperties mass = StructureBridge.Mass(Structure);
         Body.Mass = mass.Mass;
         Body.CenterOfMass = mass.CenterOfMass;
+        Body.Inertia = mass.Inertia;
         Body.Shape = StructureBridge.ShapeOf(Structure);
         Body.DragArea = StructureBridge.DragArea(Structure);
     }

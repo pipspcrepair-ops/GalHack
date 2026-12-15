@@ -99,6 +99,8 @@ public partial class GravityTest : Node
         // A 10 m fall: its time and landing speed are the zone's g's, and so is the hurt (the same at the same speed).
         double health = _game.Suit.HealthShare;
         S.PlaceOutside((ground + Vector3.Up * 10f).ToNumerics());
+        // Set down, the sleeper is held still till the ground's collision round them is built (Survivor.HeldAt): the fall starts when let go.
+        for (int i = 0; i < 600 && S.HeldAt != null; i++) yield return 0;
         int ticks = 0;
         float landing = 0f;
         for (; ticks < 900 && !S.Body.OnFloor; ticks++)

@@ -26,8 +26,8 @@ public sealed record CraftStyle(Claim Claim, uint[] Coats, uint[] Marks, int Gri
 /// <summary>
 /// What a generated craft must manage on the world it flies, by the player's own numbers (StructureStats, which
 /// HandlingModel reads the same way): lift as a share of its weight, push in each direction (m/s²), turn (gyro torque
-/// over mass, °/s), generation over full-load use (its core's capacitor is drawn only for what the generators can't
-/// keep up with), and hours of generator fuel at full load, carried in core storage (power.json: there are no fuel tanks;
+/// over mass, °/s), generation over full-load use, a capacitor bank that gives its full load (every device draws from the
+/// bank, never straight from a generator, and the core's own charge runs only lights), and hours of generator fuel at full load, carried in core storage (power.json: there are no fuel tanks;
 /// <see cref="FuelMJPerSu"/> is the energy its fuel packs into a storage unit). One place for the sizing.
 /// </summary>
 public sealed record CraftNeeds(float Lift = 1.5f, float Forward = 6f, float Back = 5f, float Side = 3f, float Down = 3f,
@@ -91,7 +91,8 @@ public static partial class SmallCraft
         double m = Math.Max(st.Mass, 1e-3), use = Math.Max(st.PowerUse, 1e-6);
         if (!st.HasCore) return "no core";
         if (!s.Blocks().Any(b => s.TypeOf(b.block).IsCommandChair)) return "no command chair";
-        if (!st.Powered || st.PowerOut < needs.Power * use) return $"power {st.PowerOut:F2} of {needs.Power * use:F2} MW";
+        if (st.PowerOut < needs.Power * use) return $"power {st.PowerOut:F2} of {needs.Power * use:F2} MW";
+        if (st.BankMW < st.PowerUse) return $"capacitors {st.BankMW:F2} of {st.PowerUse:F2} MW";
         if (st.StorageCapacity < needs.FuelSu(st) * 1.5) return $"room for fuel {st.StorageCapacity:0} of {needs.FuelSu(st) * 1.5:0} SU";
         if (st.Thrust[(int)Dir.PosY] < needs.Lift * m * gravity) return $"lift {st.Thrust[(int)Dir.PosY]:0} of {needs.Lift * m * gravity:0} kN";
         if (st.Thrust[(int)Dir.NegZ] / m < needs.Forward) return "forward thrust";
@@ -156,7 +157,7 @@ public static partial class SmallCraft
         return d.S;
     }
 
-    /// <summary>The box: a cockpit up front, a body behind it on a belly with pads set in its corners, the role's pods or mast bolted on.</summary>
+    /// <summary>The box: a cab up front, a body behind it on a belly with landing gear set in its corners, the role's pods or mast bolted on.</summary>
     static bool BoxForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
@@ -166,11 +167,10 @@ public static partial class SmallCraft
         int len = trader ? rng.Next(7, 11) : rng.Next(5, 7);
         int zf = -(4 + len) / 2, zb0 = zf + 4, zb = zb0 + len - 1;
 
-        // The belly under it all, the core in it under the body; the cockpit up front; the body behind it.
+        // The belly under it all, the core in it under the body; the cab up front, its floor the belly's; the body behind it.
         d.Fill(P(-hw, -1, zf), P(hw, -1, zb), Plate, belly);
         d.Put("core", P(0, -1, zb0 + 1));
-        Int3 cockpit = d.Put("cockpit-t1", P(-1, 0, zf));
-        foreach (Int3 c in d.S.CellsOf(cockpit, d.S.Get(cockpit))) l.Cockpit.Add(c);
+        Cockpit(l, 0, -1, zf);
         if (hw > 1)
         {
             d.Fill(P(-hw, 0, zf + 1), P(-2, 1, zf + 3), Plate, flank).Fill(P(2, 0, zf + 1), P(hw, 1, zf + 3), Plate, flank);
@@ -191,11 +191,11 @@ public static partial class SmallCraft
         if (trader) CargoPods(l, hw, top, zb0, zb, () => l.Coat(rng.Next(l.Coats.Length)), style.Lopsided);
         else SensorMast(l, hw, top, zb0, zb, body, () => l.Coat(rng.Next(l.Coats.Length)), style.Lopsided);
 
-        // Pads in the belly's corners, their legs' room kept clear below.
+        // Landing gear in the belly's corners, their legs' room kept clear below.
         foreach (int x in new[] { -hw, hw })
             foreach (int z in new[] { zf + 1, zb - 2 })
             {
-                d.Put("pad-t1", P(x, -1, z));
+                d.Put("gear-standard", P(x, -1, z));
                 for (int k = 1; k <= 3; k++) { l.Reserved.Add(P(x, -1 - k, z)); l.Reserved.Add(P(x, -1 - k, z + 1)); }
             }
         return true;
@@ -245,9 +245,8 @@ public static partial class SmallCraft
             int x0 = side * (hw + 1), x1 = side * (hw + 2);
             ushort c = coat();
             d.Fill(P(x0, 0, z0), P(x1, 1, z1), Plate, c);
-            for (int z = z0 + 1; z < z1; z++)
-                foreach (int x in new[] { x0, x1 })
-                    for (int y = 0; y <= 1; y++) d.Put("container-t1", P(x, y, z));
+            foreach (int x in new[] { x0, x1 })
+                for (int y = 0; y <= 1; y++) ContainerRow(l, x, y, z0 + 1, z1 - 1);
             pods++;
         }
         if (l.Rng.NextDouble() < 0.5)
@@ -255,7 +254,7 @@ public static partial class SmallCraft
             int z0 = zb0 + 1, z1 = Math.Min(zb - 1, z0 + l.Rng.Next(2, 5));
             ushort c = coat();
             d.Fill(P(-1, top + 1, z0), P(1, top + 1, z1), Plate, c);
-            for (int z = z0 + 1; z < z1; z++) d.Put("container-t1", P(0, top + 1, z));
+            ContainerRow(l, 0, top + 1, z0 + 1, z1 - 1);
         }
     }
 
@@ -276,13 +275,20 @@ public static partial class SmallCraft
         }
     }
 
-    /// <summary>A device in the next free interior cell (nearest the machinery's heart), or bolted onto the hull when the inside is full. False if there is no room at all.</summary>
+    /// <summary>
+    /// A device where its whole size fits: in the free interior cells nearest the machinery's heart, or bolted onto the hull when
+    /// the inside has no room for it. False if there is no room at all.
+    /// </summary>
     static bool Device(Lay_ l, string type)
     {
-        if (l.Inside.Count > 0)
+        BlockType t = l.S.Catalogue.Type(type);
+        IEnumerable<Int3> Cells(Int3 at) => Footprint.Cells(at, t, Orientations.Identity);
+        var inside = l.Inside.ToHashSet();
+        int i = l.Inside.FindIndex(c => Cells(c).All(inside.Contains));
+        if (i >= 0)
         {
-            Int3 c = l.Inside[0];
-            l.Inside.RemoveAt(0);
+            Int3 c = l.Inside[i];
+            foreach (Int3 k in Cells(c)) l.Inside.Remove(k);
             l.D.Put(type, c);
             return true;
         }
@@ -297,7 +303,7 @@ public static partial class SmallCraft
                 {
                     Int3 c = P(x, y, z);
                     int dist = Int3.Dot(c - l.Heart, c - l.Heart);
-                    if (dist >= bestD || s.Has(c) || l.Reserved.Contains(c)) continue;
+                    if (dist >= bestD || Cells(c).Any(k => s.Has(k) || l.Reserved.Contains(k))) continue;
                     if (!s.TryGet(c - Int3.UnitY, out Block under) || !s.TypeOf(under).IsArmor || s.ShapeOf(under) != s.Catalogue.Cube || l.Cockpit.Contains(c - Int3.UnitY)) continue;
                     (best, bestD) = (c, dist);
                 }
@@ -315,6 +321,7 @@ public static partial class SmallCraft
             double m = st.Mass, use = Math.Max(st.PowerUse, 1e-6);
             bool added;
             if (st.PowerOut < needs.Power * use) added = Device(l, "generator-t1");
+            else if (st.BankMW < st.PowerUse) added = Device(l, "capacitor-t1"); // every device draws from the bank: it gives the full load
             else if (st.StorageCapacity < needs.FuelSu(st) * 1.5) added = Device(l, "container-t1");
             else if (Torque(l.S) / m < needs.Turn) added = Device(l, "gyro-t1");
             else if (st.Thrust[(int)Dir.PosY] < needs.Lift * m * gravity) added = Thrust(l, Dir.PosY, "thruster-t1", pair: true);

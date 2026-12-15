@@ -4,9 +4,9 @@ using DiegeticUi.Screens;
 using DiegeticUi.Theme;
 using GalHack.Items.Production;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
-using PhysicsSandbox.Bridges;
 using Slice.Game;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -14,13 +14,12 @@ using N = System.Numerics;
 namespace Slice.Ui;
 
 /// <summary>
-/// In-world screens on the things that make things: one on every placed survival constructor,
-/// one on every constructor block of a base, and one on a base's core with its settings. Each
-/// hosts the very panel the Tab menu's CORE tab shows (<see cref="ConstructorSection"/>,
-/// <see cref="StructureSection"/>), hung at standing eye height on a free face (diegetic-ui's
-/// <see cref="ScreenMount"/>), and used by looking at it: a cursor sits where you aim
-/// (<see cref="ScreenPointer"/>) and the left button clicks there instead of firing the tool.
-/// The Tab menu stays the main way in; these are the same controls where the machine stands.
+/// In-world screens on the things that make things: one on every placed survival constructor, on a mast at its front, and one
+/// in the display of every constructor block of a base, filling the display's window in its front face (<see cref="DeviceDetail.DisplayOn"/>):
+/// nothing stands past the block (owner, 12 Dec: "no extraneous details outside the defined block"). Each hosts the very panel
+/// the Tab menu's CORE tab shows (<see cref="ConstructorSection"/>), used by looking at it: a cursor sits where you aim
+/// (<see cref="ScreenPointer"/>) and the left button clicks there instead of firing the tool. The Tab menu stays the main way
+/// in; these are the same controls where the machine stands. A core has none (its settings are on the CORE tab).
 /// </summary>
 public partial class MachineScreens : Node3D
 {
@@ -43,8 +42,8 @@ public partial class MachineScreens : Node3D
         public Node3D Holder;
     }
 
-    // Portrait, the constructor panel's shape; about half a metre wide.
-    static readonly Vector2 Size = new(0.52f, 0.74f);
+    // Portrait, the constructor panel's shape: a survival constructor's is the largest display (DeviceDetail.DisplayMost).
+    static readonly Vector2 Size = new(DeviceDetail.DisplayMost.X, DeviceDetail.DisplayMost.Y);
     static readonly Vector2I Pixels = new(624, 888);
 
     public override void _Ready()
@@ -63,7 +62,7 @@ public partial class MachineScreens : Node3D
         Sync();
     }
 
-    /// <summary>Puts up a screen on whatever has newly appeared and takes down those whose machine has gone.</summary>
+    /// <summary>Puts up a screen on whatever has newly appeared and takes down those whose machine has gone or whose front is covered.</summary>
     public void Sync()
     {
         if (Game.Zone == null) return;
@@ -77,17 +76,14 @@ public partial class MachineScreens : Node3D
         }
         foreach (Vessel v in Game.Zone.Vessels)
         {
-            if (!v.IsBase || v.IsWreck || v.Structure.Core is not Int3 core) continue;
-            var coreKey = ((object)v, core);
-            want.Add(coreKey);
-            if (!_screens.ContainsKey(coreKey) && OnBlock(v, core, new StructureSection(Game, () => v, modeSwitch: false), () => StructureState(v)) is Mounted m) _screens[coreKey] = m;
+            if (!v.IsBase || v.IsWreck) continue;
             foreach (var (cell, machine) in v.Machines)
             {
+                if (FrontCovered(v.Structure, cell) || ScreenOn(v.Structure, cell) is not var (glass, size)) continue;
                 var key = ((object)v, cell);
                 want.Add(key);
                 Constructor c = machine;
-                if (!_screens.ContainsKey(key) && OnBlock(v, cell, new ConstructorSection(Game, () => c, c.Def.Name.ToUpperInvariant(), "screen"), () => MachineState(c)) is Mounted mm)
-                    _screens[key] = mm;
+                if (!_screens.ContainsKey(key)) _screens[key] = OnBlock(v, cell, glass, size, c);
             }
         }
         foreach (var key in _screens.Keys.Where(k => !want.Contains(k)).ToList())
@@ -132,9 +128,9 @@ public partial class MachineScreens : Node3D
         return m.Screen.PixelToWorld(pixel);
     }
 
-    // ---- Hanging them ---------------------------------------------------------------------------
+    // ---- Putting them up ------------------------------------------------------------------------
 
-    /// <summary>A survival constructor's screen: on a little mast at the front of its top, at eye height.</summary>
+    /// <summary>A survival constructor's screen: on a little mast at the front of its top, at eye height (it is no building block).</summary>
     Mounted OnDevice(Device d)
     {
         var holder = new Node3D { Name = "Screen" };
@@ -144,83 +140,47 @@ public partial class MachineScreens : Node3D
         holder.Transform = local;
         var mast = new StandardMaterial3D { AlbedoColor = new Color("1b263b"), Roughness = 0.7f };
         holder.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.5f, 0.05f) }, Position = new Vector3(0f, -Size.Y * 0.5f - 0.1f, -0.06f), MaterialOverride = mast });
-        return Hang(holder, new ConstructorSection(Game, () => d.Constructor, d.Label.ToUpperInvariant(), "screen"), () => MachineState(d.Constructor));
+        return Hang(holder, Size, 0.025f, new ConstructorSection(Game, () => d.Constructor, d.Label.ToUpperInvariant(), "screen"), () => MachineState(d.Constructor));
     }
 
     /// <summary>
-    /// Where a base block's screen goes: a free side that is not the machine's own front (its work bay, gantry and
-    /// nozzle are on the front), hung far enough off the face to clear every fitting the block's model has on that
-    /// side. A machine closed in on its other sides takes the front, standing off past the gantry. Null: no free side.
+    /// A block's display glass in its structure's frame (metres): centred in the display's window on its front, in the face's
+    /// plane, +Z out of the face, and its size. Null: the block has no display.
     /// </summary>
-    public static (Dir Face, float StandOff)? BlockScreenFace(Structure s, Int3 cell)
+    public static (Transform3D Glass, Vector2 Size)? ScreenOn(Structure s, Int3 cell)
     {
         Block b = s.Get(cell);
-        var (lo, hi) = Footprint.Box(s.TypeOf(b), b.Rot);
-        // A side is free when nothing stands against any cell of it (a block spanning several cells: its whole side).
-        bool Free(Dir d)
-        {
-            int axis = d.Axis();
-            Int3 from = cell + lo, to = cell + hi;
-            int at = d.Sign() > 0 ? to[axis] + 1 : from[axis] - 1;
-            from = from.With(axis, at);
-            to = to.With(axis, at);
-            for (int z = from.Z; z <= to.Z; z++)
-                for (int y = from.Y; y <= to.Y; y++)
-                    for (int x = from.X; x <= to.X; x++)
-                        if (s.Has(new Int3(x, y, z))) return false;
-            return true;
-        }
-        Dir front = Orientations.ToWorld(b.Rot, Dir.NegZ);
-        Dir? pick = null;
-        var order = new[] { Dir.NegZ, Dir.PosX, Dir.NegX, Dir.PosZ };
-        foreach (Dir d in order)
-            if (d != front && Free(d)) { pick = d; break; }
-        if (pick == null && System.Array.IndexOf(order, front) >= 0 && Free(front)) pick = front;
-        if (pick is not Dir face) return null;
-        return (face, Protrusion(s, b, face) + 0.03f);
+        BlockType t = s.LookOf(b);
+        if (t.Front is not Dir d || DeviceDetail.DisplayOn(t) is not var (u0, v0, u1, v1)) return null;
+        float um = (u0 + u1) / 2f, vm = (v0 + v1) / 2f;
+        N.Vector3 At(float u, float v) => s.PointOf(cell, b, DeviceDetail.OnFace(d, u, v, 0.5f)) * s.Grid.CellSize;
+        N.Vector3 c = At(um, vm), across = At(u1, vm) - At(u0, vm), up = At(um, v1) - At(um, v0);
+        Vector3 x = across.ToGodot().Normalized(), y = up.ToGodot().Normalized();
+        return (new Transform3D(new Basis(x, y, x.Cross(y)), c.ToGodot()), new Vector2(across.Length(), up.Length()));
     }
 
-    /// <summary>How far, in metres, the block's model stands out from the block's face on this world side (its gantry, nozzle, status screen, vents).</summary>
-    public static float Protrusion(Structure s, in Block b, Dir worldFace)
+    /// <summary>Is anything built against the block's front (any cell of that side), so its display is hidden?</summary>
+    public static bool FrontCovered(Structure s, Int3 cell)
     {
+        Block b = s.Get(cell);
         BlockType t = s.TypeOf(b);
-        Dir local = Orientations.ToLocal(b.Rot, worldFace);
-        Int3 c = local.Vec();
-        float most = 0f;
-        foreach (Part p in t.Detail)
-        {
-            float e = c.X > 0 ? p.Max.X : c.X < 0 ? -p.Min.X : c.Y > 0 ? p.Max.Y : c.Y < 0 ? -p.Min.Y : c.Z > 0 ? p.Max.Z : -p.Min.Z;
-            most = System.MathF.Max(most, e - 0.5f);
-        }
-        // Parts are in the -0.5..0.5 box that stands for the whole block: scaled by its size along that side.
-        return most * t.Size[local.Axis()] * s.Grid.CellSize;
+        if (t.Front is not Dir front) return true;
+        Int3 out_ = Orientations.ToWorld(b.Rot, front).Vec();
+        var own = Footprint.Cells(cell, t, b.Rot).ToHashSet();
+        return own.Any(c => !own.Contains(c + out_) && s.Has(c + out_));
     }
 
-    /// <summary>A block's screen in its structure's frame: centre at eye height over the block's floor, straight out of the face, <paramref name="standOff"/> off it.</summary>
-    public static Transform3D BlockScreenLocal(Structure s, Int3 cell, Dir face, float standOff)
+    /// <summary>A screen in the display of a base's constructor block, in the base's own frame (its node carries it).</summary>
+    Mounted OnBlock(Vessel v, Int3 cell, Transform3D glass, Vector2 size, Constructor c)
     {
-        float size = s.Grid.CellSize;
-        Block b = s.Get(cell);
-        N.Vector3 centre = StructureBridge.BlockCenter(s, cell, b);
-        N.Vector3 half = Footprint.WorldSize(s.TypeOf(b), b.Rot).ToVector3() * size * 0.5f;
-        N.Vector3 n = face.Vec().ToVector3();
-        var facePoint = new Vector3(centre.X + n.X * half.X, 0f, centre.Z + n.Z * half.Z);
-        return ScreenMount.OnFace(facePoint, new Vector3(n.X, 0f, n.Z), centre.Y - half.Y, rise: -0.1f, standOff: standOff);
+        var holder = new Node3D { Name = $"Screen{cell.X}_{cell.Y}_{cell.Z}", Transform = glass };
+        v.Node.AddChild(holder);
+        return Hang(holder, size, 0f, new ConstructorSection(Game, () => c, c.Def.Name.ToUpperInvariant(), "screen"), () => MachineState(c));
     }
 
-    /// <summary>A screen on a free side of a base's block, at eye height over the ground beside it.</summary>
-    Mounted OnBlock(Vessel v, Int3 cell, IMenuSection section, System.Func<string> state)
+    Mounted Hang(Node3D holder, Vector2 size, float bezel, IMenuSection section, System.Func<string> state)
     {
-        if (BlockScreenFace(v.Structure, cell) is not var (face, standOff)) return null;
-        var holder = new Node3D { Name = $"Screen{cell.X}_{cell.Y}_{cell.Z}" };
-        v.Node.AddChild(holder); // in the base's own frame (its node carries it)
-        holder.Transform = BlockScreenLocal(v.Structure, cell, face, standOff);
-        return Hang(holder, section, state);
-    }
-
-    Mounted Hang(Node3D holder, IMenuSection section, System.Func<string> state)
-    {
-        var screen = new WorldScreen { Name = "Glass", Pixels = Pixels, SizeMeters = Size, MovesCamera = false, Bezel = 0.025f, Prompt = "LOOK TO USE" };
+        var screen = new WorldScreen { Name = "Glass", Pixels = Pixels, SizeMeters = size, MovesCamera = false, Bezel = bezel, Prompt = "LOOK TO USE" };
         holder.AddChild(screen);
         var panel = new SectionPanel { Section = section, State = state };
         screen.SetContent(panel);
@@ -230,6 +190,4 @@ public partial class MachineScreens : Node3D
     // What makes each panel look different (it redraws only then): the icons too, which render a few a frame.
     string MachineState(Constructor c) =>
         c == null ? "" : $"{c.Status}|{c.Version}|{c.Current?.Item.Id}|{(int)((c.Current?.Progress ?? 0) * 40)}|{c.Storage.Version}|{Game.Progress.Points}|{Game.Progress.State.Unlocked.Count}|{ItemIcons.Shared?.Count}";
-
-    static string StructureState(Vessel v) => $"{v.PowerOn}|{v.LightsOn}|{v.Home}|{v.AutoTransmit}|{v.Powered}|{(int)v.Power.ChargeMJ}|{(int)(v.Power.DrawMW * 1000)}|{v.Structure.Count}|{v.Storage.Version}";
 }

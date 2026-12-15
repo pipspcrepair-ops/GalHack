@@ -458,11 +458,17 @@ public static class Coplanar
         return kept;
     }
 
-    /// <summary>A convex polygon less a counter-clockwise triangle: the pieces outside each of its edges in turn (what is inside all three goes).</summary>
+    /// <summary>
+    /// A convex polygon less a counter-clockwise triangle: the pieces outside each of its edges in turn (what is inside all
+    /// three goes). A polygon wholly outside one edge misses the triangle and stays whole (split along the other edges' lines
+    /// it would only multiply the triangles; a face cut by a disc's fan came out in hundreds).
+    /// </summary>
     static void Minus(List<Vector2> poly, Vector2 a, Vector2 b, Vector2 c, List<List<Vector2>> into)
     {
         List<Vector2> rest = poly;
         Span<(Vector2 S, Vector2 E)> edges = stackalloc (Vector2, Vector2)[3] { (a, b), (b, c), (c, a) };
+        foreach (var (s, e) in edges)
+            if (poly.TrueForAll(p => Cross(e - s, p - s) <= 1e-7f)) { into.Add(poly); return; }
         foreach (var (s, e) in edges)
         {
             List<Vector2> outside = Clip(rest, s, e, false);

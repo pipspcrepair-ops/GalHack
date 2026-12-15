@@ -64,7 +64,6 @@ public sealed partial class BuildTool
     /// <summary>The blueprint projector is running (started from the BLUEPRINTS tab, not the toolbar).</summary>
     public bool Projecting { get; private set; }
 
-    public int ShapeIndex;
     public int Rot = Orientations.Identity;
     public bool MirrorX;
 
@@ -122,6 +121,7 @@ public sealed partial class BuildTool
         SurfaceZone zone = user.Body.Zone; // (the game's data and rules: the same in every world)
         _rules = zone.Data.Rules.Build;
         _catalogue = zone.Data.Catalogue;
+        Shape = _catalogue.Cube;
         _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));
         _ghosts = new GhostPreview { Name = "BuildGhosts" };
         view.AddChild(_ghosts);
@@ -142,18 +142,69 @@ public sealed partial class BuildTool
     bool Creative => Zone.Settings.Rules.Creative;
     ItemCatalogue Items => Zone.Data.Items;
 
-    /// <summary>The armour shapes the wheel steps through.</summary>
-    public IReadOnlyList<ShapeDef> Shapes => _catalogue.Shapes;
-    public ShapeDef Shape => _catalogue.Shapes[Math.Clamp(ShapeIndex, 0, _catalogue.Shapes.Count - 1)];
+    /// <summary>The shape armour goes down in, picked on the tile table (the cube to start).</summary>
+    public ShapeDef Shape { get; private set; }
 
-    public void NextShape(int step) => ShapeIndex = (ShapeIndex + step + _catalogue.Shapes.Count) % _catalogue.Shapes.Count;
+    /// <summary>The size picked on the tile table for each variant group (a door's), and the style for each device function (A to start).</summary>
+    readonly Dictionary<string, BlockType> _variants = new();
+    readonly Dictionary<string, int> _styles = new();
 
-    /// <summary>The size of a variant family the wheel has picked (a door's); any other type is itself.</summary>
-    BlockType Variant(BlockType t)
+    /// <summary>The block type of an item in hand, or null.</summary>
+    public BlockType TypeOf(string itemId) =>
+        itemId == null || !Items.TryGet(itemId, out ItemDef item) || !item.IsBlock ? null
+        : item.IsUniversalDeco ? CurrentDeco()?.Living : _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
+
+    /// <summary>
+    /// The tile table's pages for a block: armour's shape families; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
+    /// for each weapon in each style; a device's family, its styles (A first) in each of its group's sizes; none for a device with one
+    /// look. Each tile carries what its shape or style seals.
+    /// </summary>
+    public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t)
     {
-        IReadOnlyList<BlockType> all = _catalogue.VariantsOf(t);
-        return all[ShapeIndex % all.Count];
+        if (t.IsArmor)
+            return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Shape, s.Id), s.Faces)).ToList())).ToList();
+        Slice.Ui.Tile Tile(BlockType v, int style, string label)
+        {
+            BlockType look = v.Styles?[style] ?? v;
+            string key = Catalogue.StyledKey(v, style);
+            return new Slice.Ui.Tile(key, label, new(Slice.Ui.IconModelKind.Block, key), Dirs.All.Select(look.SealOn).ToArray());
+        }
+        if (t.Page != null)
+            return _catalogue.Types.Skip(1).Where(v => v.Page != null).GroupBy(v => v.Page)
+                .Select(p => new Slice.Ui.TilePage(p.Key, p.SelectMany(v => Enumerable.Range(0, v.StyleCount).Select(k => Tile(v, k, k == 0 ? v.Name : $"{v.Name} {v.Styles[k].StyleName}"))).ToList())).ToList();
+        IReadOnlyList<BlockType> sizes = _catalogue.VariantsOf(t);
+        var tiles = new List<Slice.Ui.Tile>();
+        for (int style = 0; style < sizes.Max(v => v.StyleCount); style++)
+            foreach (BlockType v in sizes.Where(v => style < v.StyleCount))
+                tiles.Add(Tile(v, style, t.Group == null ? (v.Styles?[style] ?? v).StyleName : style == 0 ? v.Name : $"{v.Name} {v.Styles[style].StyleName}"));
+        return tiles.Count > 1 ? new[] { new Slice.Ui.TilePage(t.Group ?? t.Function, tiles) } : Array.Empty<Slice.Ui.TilePage>();
     }
+
+    /// <summary>The table every weapon shares.</summary>
+    const string Weapons = "weapons";
+
+    /// <summary>Which pages a block's table remembers its page and pick by: armour's, the weapons', or its device family's.</summary>
+    public static string TableOf(BlockType t) => t.IsArmor ? "armour" : t.Page != null ? Weapons : t.Group ?? t.Function;
+
+    /// <summary>The tile picked now for a block: its shape for armour, else its group's size in its function's style.</summary>
+    public string Picked(BlockType t) => t.IsArmor ? Shape.Id : Catalogue.StyledKey(Variant(t), StyleOf(Variant(t)));
+
+    /// <summary>Picks a tile for a block: a shape for armour, a size and style for a device.</summary>
+    public void Pick(BlockType t, string id)
+    {
+        if (t.IsArmor) Shape = _catalogue.Shape(id);
+        else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
+        {
+            if (t.Group != null || t.Page != null) _variants[TableOf(t)] = v;
+            _styles[v.Function] = style;
+        }
+    }
+
+    /// <summary>The size picked for a type's group (a door's), or the weapon picked on the weapons' table; any other type is itself.</summary>
+    BlockType Variant(BlockType t) => (t.Group != null || t.Page != null) && _variants.TryGetValue(TableOf(t), out BlockType v) ? v : t;
+
+    /// <summary>The style picked for a device's function, if this type has it (A otherwise).</summary>
+    int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out int style) && style < t.StyleCount ? style : 0;
     public void Rotate(int axis) => Rot = Orientations.Rotate(Rot, axis, 1);
 
     public void Hide()
@@ -268,22 +319,33 @@ public sealed partial class BuildTool
 
     void TickBlock(string itemId, int slotIndex, bool place, bool remove)
     {
-        if (itemId != null && Items.TryGet(itemId, out ItemDef deco) && deco.IsUniversalDeco)
+        // The deco block in hand places the gallery's piece: a living fitting as a block like any other (T7.40), else a deco piece.
+        BlockType type = null;
+        ItemDef item = null;
+        if (itemId != null && Items.TryGet(itemId, out item) && item.IsUniversalDeco)
         {
-            TickDeco(deco, slotIndex, place, remove);
-            return;
+            if (CurrentDeco()?.Living is not BlockType living)
+            {
+                TickDeco(item, slotIndex, place, remove);
+                return;
+            }
+            type = living;
         }
         if (_decoGhost != null) _decoGhost.Visible = false;
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         Aim();
-        if (itemId == null || !Items.TryGet(itemId, out ItemDef item) || !item.IsBlock || !_catalogue.TryGetType(item.BlockId, out BlockType type))
+        if (type == null && (itemId == null || !Items.TryGet(itemId, out item) || !item.IsBlock || !_catalogue.TryGetType(item.BlockId, out type)))
         {
             Hide();
             Verdict = itemId != null && Items.TryGet(itemId, out ItemDef d) && d.Family == BlockFamily.Deco ? $"{d.Name} · NOT PLACEABLE" : "";
             return;
         }
-        type = Variant(type);
+        // A size or style picked on the table; a weapon picked there is its own item, so it goes down in place of the one in hand
+        // only in Creative (in Survival the weapon in hand is the one placed).
+        BlockType variant = Variant(type);
+        if (type.Page == null) type = variant;
+        else if (Creative && Items.BlockItem(BuildingBridge.ItemBlockOf(variant)) is ItemDef picked) (type, item) = (variant, picked);
         if (!HasTarget || TargetVessel == null)
         {
             Hide();
@@ -299,8 +361,11 @@ public sealed partial class BuildTool
         string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();
         if (why != null) tinted = tinted.Select(t => (t.cell, t.block, GhostPreview.Invalid)).ToList();
-        Verdict = why ?? $"{item.Name}{(type.IsArmor ? $", {Shape.Name}" : type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "")} · {Available(TargetVessel, item, slotIndex)}";
+        string form = type.IsArmor ? $", {Shape.Name}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
+        Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
+        if (Aiming.Of(s.LookOf(b)) != null) _ghosts.ShowArc(TargetVessel.DrawTransform, s, anchor, b);
+        else _ghosts.HideArc();
         if (type.Multi) _ghosts.ShowBlocked(TargetVessel.DrawTransform, s, copies.SelectMany(c => Building.Blocked(s, c.cell, c.block)).ToList());
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(1, 1, 1, 0.8f));
         if (place)
@@ -656,8 +721,8 @@ public sealed partial class BuildTool
         foreach (Int3 chunk in ghost.Chunks.Keys)
         {
             ChunkMesher.Build(ghost, chunk, data);
-            if (data.Opaque.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Opaque.ToArrays());
-            if (data.Glass.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Glass.ToArrays());
+            foreach (MeshBuffers b in data.Own.Values.Prepend(data.Glass).Prepend(data.Opaque))
+                if (b.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
         }
         _planGhost.Mesh = meshes.GetSurfaceCount() > 0 ? meshes : null;
     }
@@ -741,6 +806,8 @@ public sealed partial class BuildTool
             _ => e.ToString(),
         };
         if (!Creative && BuildingBridge.ItemOf(Items, s, block) == null) return $"{s.TypeOf(block).Name} · NO ITEM";
+        // A fixed gun never fires into its own structure (owner, 12 Dec): its line of fire runs clear of its blocks.
+        if (s.TypeOf(block).Page != null && Aiming.Of(s.LookOf(block)) == null && !Arcs.LineOfFire(s, cell, block)) return "LINE OF FIRE · BLOCKED";
         // A blueprint's craft rests on its lowest blocks (Vessel.Settle): one going on level with them or under all of it (its
         // gear, a lift jet under the deck) is in the ground only until the craft stands up onto it, as it does once it is on.
         int lowest = v == Underway ? s.Bounds().min.Y : int.MinValue;
@@ -905,11 +972,7 @@ public sealed partial class BuildTool
 
     // ---- Helpers --------------------------------------------------------------------------------
 
-    Block Make(Structure s, BlockType type, int rot)
-    {
-        ShapeDef shape = type.IsArmor ? Shape : null;
-        return Building.Make(s, type, shape, rot);
-    }
+    Block Make(Structure s, BlockType type, int rot) => type.IsArmor ? Building.Make(s, type, Shape, rot) : Building.Make(s, type, rot: rot, style: StyleOf(type));
 
     List<(Int3 cell, Block block)> Copies(Structure s, Int3 cell, Block block)
     {
@@ -930,7 +993,7 @@ public sealed partial class BuildTool
         if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
         var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
-        bool upright = type.IsLadder && wanted.Axis() != Dir.PosY.Axis();
+        bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
         bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
         if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
         Mat3 pref = Orientations.Matrix(preferred);

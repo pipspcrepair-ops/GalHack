@@ -77,7 +77,7 @@ public partial class LandingTest : FocusScene
         // The Skiff the harness sets down, with lift for the heaviest of them.
         foreach (int x in harness.Ship(v => _ship = v)) yield return x;
         float g = game.Zone.Physics.Zone.Strength / start.Body.Spec.GravityScale * cases.Where(c => c.Body != null).Select(c => c.Body.Spec.GravityScale).DefaultIfEmpty(start.Body.Spec.GravityScale).Max();
-        Harness.Lift(_ship, _ship.Structure.Blocks().First(b => _ship.Structure.TypeOf(b.block).Id == "warp-drive").pos, g);
+        Harness.Lift(_ship, _ship.Structure.Blocks().First(b => _ship.Structure.TypeOf(b.block).Function == "warp-drive").pos, g);
 
         foreach (var (name, where, to, body) in cases)
         {

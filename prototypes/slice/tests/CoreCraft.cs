@@ -84,12 +84,33 @@ public static class CoreCraft
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++)
                 if (z != 0) spots.Add(new Int3(x, 1, z));
+        var banks = new[] { -2, -1, 0, 1, 2 }.SelectMany(z => new[] { new Int3(3, 0, z), new Int3(-4, 0, z) }).ToList();
         foreach (Int3 p in spots)
         {
+            Bank(s, blocks, banks);
             if (enough(s)) break;
             Building.Place(s, p, Building.Make(s, blocks.Type("thruster"), rot: up), Claim.None);
         }
+        Bank(s, blocks, banks);
         return s;
+    }
+
+    /// <summary>
+    /// Capacitor T1s at the first of <paramref name="spots"/> they go on at (by default on its roof, from its middle out) until its
+    /// bank gives its full load (every device draws from the bank, never straight from a generator, and a core's own charge runs
+    /// only lights: T4.11).
+    /// </summary>
+    public static void Bank(Structure s, Catalogue blocks, IEnumerable<Int3> spots = null)
+    {
+        var (min, max) = s.Bounds();
+        spots ??= s.Blocks().Where(b => !b.block.IsFiller).Select(b => b.pos + Int3.UnitY).Where(p => !s.Has(p))
+            .OrderByDescending(p => p.Y).ThenBy(p => Math.Abs(2 * p.X - min.X - max.X) + Math.Abs(2 * p.Z - min.Z - max.Z)).ToList();
+        foreach (Int3 p in spots)
+        {
+            StructureStats st = StructureStats.Compute(s);
+            if (st.BankMW >= st.PowerUse) return;
+            Building.Place(s, p, Building.Make(s, blocks.Type("capacitor-t1")), Claim.None);
+        }
     }
 
     /// <summary>
@@ -125,16 +146,26 @@ public static class CoreCraft
             Building.Place(s, new Int3(x, 1, -4), Building.Make(s, blocks.Type("thruster")), Claim.None);
             Building.Place(s, new Int3(x, 1, 4), Building.Make(s, blocks.Type("thruster"), rot: back), Claim.None);
         }
+        Plates(s, blocks, gravity, belly);
+        Bank(s, blocks, new[] { -3, 3, -2, 2, -1, 1 }.SelectMany(z => new[] { new Int3(-3, 1, z), new Int3(2, 1, z) }));
+        return s;
+    }
+
+    /// <summary>
+    /// Hover plates under a 7 by 11 belly at <paramref name="belly"/>: the corners first, then the middles of the sides, then down the
+    /// middle (where a spot is free), the first four always, then until they lift half again its weight here.
+    /// </summary>
+    public static void Plates(Structure s, Catalogue blocks, float gravity, int belly)
+    {
         BlockType plate = blocks.Type("hover");
-        // The corners first, then the middles of the sides, then down the middle.
-        var spots = new (int x, int z)[] { (-3, -5), (3, -5), (-3, 5), (3, 5), (-3, 0), (3, 0), (0, -5), (0, 5), (0, 0), (-3, -3), (3, -3), (-3, 3), (3, 3), (0, -3), (0, 3) };
-        for (int i = 0; i < spots.Length; i++)
+        var spots = new (int x, int z)[] { (-3, -5), (3, -5), (-3, 5), (3, 5), (-3, 0), (3, 0), (0, -5), (0, 5), (0, 0), (-3, -3), (3, -3), (-3, 3), (3, 3), (0, -3), (0, 3), (-3, 2), (3, 2), (-3, -2), (3, -2) };
+        int placed = 0;
+        foreach (var (x, z) in spots)
         {
             float lift = s.Blocks().Where(b => s.TypeOf(b.block).Function == "hover").Sum(b => s.TypeOf(b.block).Lift);
-            if (i >= 4 && lift >= 1.5f * StructureStats.Compute(s).Mass * gravity) break;
-            Building.Place(s, new Int3(spots[i].x, belly, spots[i].z), Building.Make(s, plate), Claim.None);
+            if (placed >= 4 && lift >= 1.5f * StructureStats.Compute(s).Mass * gravity) break;
+            if (Building.Place(s, new Int3(x, belly, z), Building.Make(s, plate), Claim.None) == PlaceError.None) placed++;
         }
-        return s;
     }
 
     /// <summary>A rotation that points a thruster's push along <paramref name="push"/>.</summary>

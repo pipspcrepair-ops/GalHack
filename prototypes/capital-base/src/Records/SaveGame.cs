@@ -135,7 +135,7 @@ public sealed class SaveGame
             Put(new SaveRecord
             {
                 Id = c.Id, Type = CraftType, ZoneId = Zone, ShipId = host, Owner = Owner, Touched = true,
-                Items = c.Cargo.Total, Blocks = c.Structure.Count, Payload = JsonSerializer.Serialize(data, Json),
+                Items = c.Cargo.Total, Blocks = c.Structure.BlockCount, Payload = JsonSerializer.Serialize(data, Json),
             });
         }
 

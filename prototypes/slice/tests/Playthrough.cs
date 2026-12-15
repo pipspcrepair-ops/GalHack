@@ -551,7 +551,7 @@ public sealed class Playthrough
     }
 
     /// <summary>Whether a straight walk from a point to another goes over no drop (2.3 m in 3 m, what the walker climbs) and ends on gentle ground.</summary>
-    bool Walkable(Vector3 from, Vector3 to)
+    public bool Walkable(Vector3 from, Vector3 to)
     {
         SurfaceZone zone = Game.Zone;
         Vector3 flat = new(to.X - from.X, 0f, to.Z - from.Z);
@@ -755,6 +755,21 @@ public sealed class Playthrough
     }
 
     /// <summary>
+    /// The face on a structure's ground level, nearest its core, where a block goes on whole as the build tool turns it: found on the
+    /// structure as it stands, so a device's size or a block built before never stands in its way.
+    /// </summary>
+    public (Int3 on, Dir face) RoomFor(Vessel v, string block)
+    {
+        GalHack.Structures.Structure s = v.Structure;
+        BlockType type = Game.Zone.Data.Catalogue.Type(block);
+        Block b = Building.Make(s, type, null, Game.Builder.Rot);
+        foreach (var (cell, _) in s.Cells().Where(c => c.pos.Y == 0).OrderBy(c => Math.Abs(c.pos.X) + Math.Abs(c.pos.Z)).ThenBy(c => c.pos.X).ThenBy(c => c.pos.Z))
+            foreach (Dir face in new[] { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ })
+                if (!s.Has(cell + face.Vec()) && Building.Check(s, Footprint.AnchorFor(type, b.Rot, cell + face.Vec(), face), b) == PlaceError.None) return (cell, face);
+        throw new InvalidOperationException($"no face on {s.Name}'s ground level takes a {type.Id} whole");
+    }
+
+    /// <summary>
     /// Places the block on a toolbar slot against one face of a structure's block, by looking at
     /// that face and clicking, from where the sleeper stands. True if a block went down there.
     /// </summary>
@@ -847,6 +862,12 @@ public sealed class Playthrough
     /// </summary>
     public static readonly (string block, Int3 on, Dir face, Dir? push)[] VesselLayout = DeckLayout();
 
+    /// <summary>The toolbar slots <see cref="VesselLayout"/>'s blocks go on (the core goes on 3).</summary>
+    public static readonly Dictionary<string, int> VesselSlots = new()
+    {
+        ["chair"] = 4, ["generator"] = 5, ["container"] = 6, ["gyro"] = 7, ["thruster"] = 8, ["steel"] = 1, ["gear"] = 2, ["capacitor-t1"] = 0,
+    };
+
     static (string block, Int3 on, Dir face, Dir? push)[] DeckLayout()
     {
         Int3 deck = new(0, 2, 0);
@@ -858,7 +879,7 @@ public sealed class Playthrough
             // The deck round the column's top, from its sides.
             ("generator", deck, Dir.PosX, null), ("steel", deck, Dir.NegX, null), ("steel", deck, Dir.NegZ, null),
             ("steel", at(0, -1), Dir.NegZ, null), ("gyro", deck, Dir.PosZ, null), ("thruster", at(0, 1), Dir.PosZ, Dir.NegZ),
-            ("steel", at(0, 1), Dir.PosX, null), ("steel", at(0, 1), Dir.NegX, null),
+            ("steel", at(0, 1), Dir.NegX, null), // (at(1, 1) is the generator's other cell)
             // A retro at the nose, to brake.
             ("thruster", at(0, -2), Dir.NegZ, Dir.PosZ),
             // On top, from hops: the seat, a container (its core storage, for its fuel), and a jet pushing down, to come down under control.
@@ -866,6 +887,9 @@ public sealed class Playthrough
             // Under the deck, from beside: lift jets and three legs.
             ("thruster", at(1, 0), Dir.NegY, Dir.PosY), ("thruster", at(-1, 0), Dir.NegY, Dir.PosY),
             ("gear", at(1, 1), Dir.NegY, null), ("gear", at(0, -2), Dir.NegY, null), ("gear", at(-1, 1), Dir.NegY, null),
+            // Last, its bank, off the deck's side across from the generator (after the hops onto the deck, so never under the hopper's feet):
+            // a core's own charge keeps lights on but never lifts it (decisions.md, "Capacitor tiers, meagre core").
+            ("capacitor-t1", at(-1, 0), Dir.NegX, null),
         };
     }
 
@@ -978,32 +1002,60 @@ public sealed class Playthrough
         foreach (int x in Drive.WalkTo(stand, 0.8f, 40f)) yield return x;
     }
 
-    /// <summary>A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a vessel). Flatter first, then less flat.</summary>
+    /// <summary>
+    /// A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a
+    /// vessel): every spot of six rings out from there (16 to a ring, 6 m apart), flatter first, then less flat; then the next six rings
+    /// out, never any less flat, round the whole world. None on it is a SET-UP MISS: never ground that wasn't checked.
+    /// </summary>
     public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f)
     {
         SurfaceZone zone = Game.Zone;
-        foreach (float allow in new[] { spread, spread * 2f, spread * 4f, 4f })
-            for (int i = 0; i < 96; i++)
+        var world = zone.Grounds.Of(near);
+        float reach = Math.Max(world.Width, world.Height) / 2f; // (past that the rings wrap round onto ground looked at)
+        float[] allows = { spread, spread * 2f, spread * 4f };
+        var rings = new (Vector3 Ground, float Worst)[96];
+        int looked = 0, wet = 0, rough = 0, taken = 0;
+        float least = float.PositiveInfinity;
+        for (int first = 0; first / 16 * 6f <= reach; first += rings.Length)
+        {
+            for (int k = 0; k < rings.Length; k++)
             {
+                int i = first + k;
                 float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
-                var p = new Vector3(near.X + MathF.Cos(a) * r, 0f, near.Z + MathF.Sin(a) * r);
-                float h0 = zone.Grounds.Natural(p.X, p.Z), worst = 0f, rise = 0f;
-                for (int k = 0; k < 8; k++)
+                Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+                rings[k] = (g, float.PositiveInfinity);
+                looked++;
+                if (g.Y <= 1f || MathF.Abs(g.Y - near.Y) > within) { wet++; continue; } // under the water line, or not at about the height asked
+                float worst = 0f, rise = 0f;
+                for (int d = 0; d < 8; d++)
                 {
-                    float b = k * MathF.Tau / 8f;
+                    float b = d * MathF.Tau / 8f;
                     for (float r2 = span; r2 >= 5f; r2 /= 2f)
-                        worst = MathF.Max(worst, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(b) * r2, p.Z + MathF.Sin(b) * r2) - h0));
+                        worst = MathF.Max(worst, MathF.Abs(zone.Grounds.Natural(g.X + MathF.Cos(b) * r2, g.Z + MathF.Sin(b) * r2) - g.Y));
                     // Not the floor of a hollow (a crater's): ground rising round it past its span would bury what is built at its edge.
-                    rise = MathF.Max(rise, zone.Grounds.Natural(p.X + MathF.Cos(b) * span * 1.6f, p.Z + MathF.Sin(b) * span * 1.6f) - h0);
+                    rise = MathF.Max(rise, zone.Grounds.Natural(g.X + MathF.Cos(b) * span * 1.6f, g.Z + MathF.Sin(b) * span * 1.6f) - g.Y);
                 }
                 worst = MathF.Max(worst, rise - 1f);
-                Vector3 g = zone.Grounds.NaturalAt(p.X, p.Z);
-                bool clear = zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-                             && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
-                if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
+                least = MathF.Min(least, worst);
+                if (worst >= allows[^1]) rough++;
+                else if (!Clear(g, span)) taken++;
+                else rings[k].Worst = worst;
             }
-        return zone.Grounds.NaturalAt(near.X + distance, near.Z);
+            foreach (float allow in allows)
+                foreach (var (g, worst) in rings)
+                    if (worst < allow) return g;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
+            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug or in a ruin)");
     }
+
+    /// <summary>Where a walk from a point starts: down in the bunker, at the top of its way out (the walk climbs out first, <see cref="Driver.WalkTo"/>).</summary>
+    public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Inside(p, Game.Zone) ? b.Outside : p;
+
+    /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, and not dug into.</summary>
+    bool Clear(Vector3 g, float span) =>
+        Game.Zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && Game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
+        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
     public bool Hollowed(Vector3 ground, float span)

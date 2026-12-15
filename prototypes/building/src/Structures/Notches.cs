@@ -5,13 +5,13 @@ using System.Linq;
 namespace GalHack.Structures;
 
 /// <summary>
-/// The open triangular sides of ramps: a slope, corner, inverted corner or wedge shows a three-cornered face where it ends,
+/// The open triangular sides of ramps: a slope, corner, inverted corner or 1:2 slope shows a three-cornered face where it ends,
 /// and where that looks onto air outside the structure it is a notch in the hull's lines. <see cref="Open"/> finds them;
 /// <see cref="Designer.Cap"/> fills them with the piece that carries the line on.
 /// </summary>
 public static class Notches
 {
-    static readonly HashSet<string> Ramps = new() { "slope", "corner", "invcorner", "wedge" };
+    static readonly HashSet<string> Ramps = new() { "slope", "corner", "invcorner", "slope-2-low" };
 
     /// <summary>The empty cells reached from outside the structure.</summary>
     public static HashSet<Int3> Outside(Structure s)
@@ -68,7 +68,7 @@ public static class Notches
     {
         var found = new List<Int3>();
         foreach (var (pos, block) in s.Blocks())
-            if (s.TypeOf(block).IsArmor && s.ShapeOf(block).Id is "cube" or "slope" or "corner" or "invcorner" or "wedge"
+            if (s.TypeOf(block).IsArmor && s.ShapeOf(block).Id is "cube" or "slope" or "corner" or "invcorner" or "slope-2-low"
                 && Dirs.All.Count(d => s.Has(pos + d.Vec())) <= 1) found.Add(pos);
         return found;
     }

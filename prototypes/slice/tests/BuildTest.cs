@@ -87,19 +87,24 @@ public partial class BuildTest : Node
 
     IEnumerable<int> Scenarios()
     {
-        GD.Print("-- the HUD's layout --");
-        HudChecks();
-        GD.Print("-- filters and sorts on the shared grid --");
-        FilterChecks();
-        GD.Print("-- a big storage stays fast --");
-        SpeedChecks();
-        GD.Print("-- devices work whichever way they face --");
-        OrientationChecks();
-        GD.Print("-- lights: colour, animation and glowing paint --");
-        LightChecks();
-        GD.Print("-- the starter blueprints, and saving one --");
-        BlueprintChecks();
-        IconSourceChecks();
+        // -- --only=NAME runs one round alone, without the checks that need no world.
+        string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..];
+        if (only == null)
+        {
+            GD.Print("-- the HUD's layout --");
+            HudChecks();
+            GD.Print("-- filters and sorts on the shared grid --");
+            FilterChecks();
+            GD.Print("-- a big storage stays fast --");
+            SpeedChecks();
+            GD.Print("-- devices work whichever way they face --");
+            OrientationChecks();
+            GD.Print("-- lights: colour, animation and glowing paint --");
+            LightChecks();
+            GD.Print("-- the starter blueprints, and saving one --");
+            BlueprintChecks();
+            IconSourceChecks();
+        }
 
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
@@ -124,13 +129,21 @@ public partial class BuildTest : Node
         Check(Pack.Hand == HandKind.Empty, "a lost tool leaves your hands empty");
         foreach (int x in _play.MakeTool()) yield return x;
         Check(Pack.Hand == HandKind.Tool, "and the free recipe replaces it");
-        if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--only=ui") >= 0)
+        if (only == "screens")
+        {
+            // -- --only=screens: a base founded, a container and a constructor set on it, and the machine screens' checks.
+            foreach (int x in Founding()) yield return x;
+            ScreensBase();
+            foreach (int x in MachineScreenChecks()) yield return x;
+            yield break;
+        }
+        if (only == "ui")
         {
             // -- --only=ui: the UI round's checks alone.
             foreach (int x in UiRound()) yield return x;
             yield break;
         }
-        if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--only=hud") >= 0)
+        if (only == "hud")
         {
             // -- --only=hud: the visor's layout and corners alone.
             HudBoxChecks();
@@ -138,7 +151,7 @@ public partial class BuildTest : Node
             foreach (int x in HudBlockHealth()) yield return x;
             yield break;
         }
-        if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--only=blueprints") >= 0)
+        if (only == "blueprints")
         {
             // -- --only=blueprints: the BLUEPRINTS tab's scenario alone.
             foreach (int x in Blueprints()) yield return x;
@@ -303,7 +316,7 @@ public partial class BuildTest : Node
                 var spec = new StructureVessel(s, GameData.Shared.Handling);
                 double thrust = st.Thrust.Sum();
                 seen.Add(string.Join("|", st.PowerOut, st.PowerUse, st.StorageCapacity, st.Mass, thrust,
-                    st.Containers, st.Generators, st.Lights, st.LifeSupport, BuildingBridge.MachinesOn(Items, s).Count(),
+                    st.Containers, st.Generators, st.Lights, st.LifeSupportAir, BuildingBridge.MachinesOn(Items, s).Count(),
                     spec.Gyros.Sum(g => g.Torque), spec.HoverEngines.Count, spec.LandingGear.Count, s.Blocks().Count(x => s.TypeOf(x.block).IsCommandChair)));
                 if (type.IsThruster) axes.Add(Orientations.ToWorld(rot, Dir.NegZ));
             }
@@ -441,8 +454,9 @@ public partial class BuildTest : Node
                      ("core", CoreMode.Flight, 7, new Vector3(0, 0, 20)),
                  })
         {
-            // The first craft right beside the base, inside its area (a flat spot keeps 14 m from every structure).
-            Vector3 spot = slot == 5 ? _game.Zone.Grounds.NaturalAt(_site.X + offset.X, _site.Z + offset.Z) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
+            // The first craft right beside the base, inside its area (a flat spot keeps 14 m from every structure), on the ground as
+            // the site's levelling left it (the undug ground's height over a cut is air).
+            Vector3 spot = slot == 5 ? Ground(_site + offset) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
             foreach (int x in StandAt(spot + new Vector3(5, 0, 0))) yield return x;
             var before = _game.Zone.Vessels.ToList();
             foreach (int x in Carry(core, 1, slot)) yield return x;
@@ -480,9 +494,11 @@ public partial class BuildTest : Node
         _base.Storage.Add(steel, 5);
         _base.StorageGrid.Reconcile();
 
-        // Your own toolbar uses your stack, and only that.
+        // Your own toolbar uses your stack, and only that: a block onto the container's far end, wherever its size puts it.
+        Structure bs = _base.Structure;
+        Int3 end = bs.TryGetBlock(new Int3(0, 0, 1), out Int3 box, out Block held) ? bs.CellsOf(box, held).MaxBy(c => c.Z) : new Int3(0, 0, 1);
         foreach (int x in Carry(steel, 2, 2)) yield return x;
-        foreach (int x in _play.PlaceBlock(2, _base, new Int3(0, 0, 1), Dir.PosZ, p => on = p)) yield return x;
+        foreach (int x in _play.PlaceBlock(2, _base, end, Dir.PosZ, p => on = p)) yield return x;
         Check(on && Pack[steel] == 1 && _base.Storage.Count(steel) == 5, "placed from your toolbar: one from your stack, the base's storage untouched");
         Pack.Remove(steel, Pack[steel]);
         Pack.Grid.Reconcile();
@@ -504,7 +520,7 @@ public partial class BuildTest : Node
         foreach (int x in _drive.Tap(Key.Y)) yield return x;
         foreach (int x in _drive.Wait(1)) yield return x;
         Check(Pack.OnRemoteBar && Pack.Hand == HandKind.Block && Pack.HandSource == _base.Storage, "Y switches to the remote toolbar: the source is the base's storage");
-        foreach (int x in _play.PlaceBlock(2, _base, new Int3(0, 0, 2), Dir.PosZ, p => on = p)) yield return x;
+        foreach (int x in _play.PlaceBlock(2, _base, end + new Int3(0, 0, 1), Dir.PosZ, p => on = p)) yield return x;
         Check(on && _base.Storage.Count(steel) == 4 && Pack[steel] == 0, "placed from the structure toolbar: one from the base's storage, your bag untouched");
 
         // No merging the other way: bag holds them, the structure toolbar still says none.
@@ -944,20 +960,36 @@ public partial class BuildTest : Node
         var paced = new Progress(data.Progress, data.Items, data.Catalogue, new GameRules());
         paced.Earn(100, "gain test");
         Check(rules.Xp.Gain == 0.05 && Math.Abs(paced.State.Xp - 5) < 1e-9, $"every gain is {rules.Xp.Gain:P0} of its listed value (100 earns {paced.State.Xp})");
-        int cost = fresh.Nodes.Sum(n => n.Cost), byCap = rules.StartPoints + rules.Points.Sum();
-        Check(cost <= byCap && cost > byCap - rules.Points[^1], $"the tree's {fresh.Nodes.Count} nodes cost {cost} points; levels give {byCap} by level {rules.Cap}, {byCap - rules.Points[^1]} by level {rules.Cap - 1}");
+        // DESIGN 7 "Tech tree" (owner, 4 Dec: "Instead of level bands, reward players skill points"): each node has a skill point
+        // cost and prerequisite nodes, earlier nodes first, and no node sits behind a level band; the player starts with 3 points
+        // (below), and there is more on offer than they can afford at once, so the tree may cost more than levels give.
+        bool Reached(TechNode n)
+        {
+            var seen = new HashSet<string>();
+            for (; n != null; n = fresh.Node(n.Unlock.Parent))
+                if (!seen.Add(n.Id)) return false;
+                else if (n.Unlock.Parent == null) return true;
+            return false;
+        }
+        var stranded = fresh.Nodes.Where(n => !Reached(n)).Select(n => n.Id).ToList();
+        Check(stranded.Count == 0, $"every one of {fresh.Nodes.Count} nodes is reached through its prerequisites from a node that needs none{(stranded.Count > 0 ? ": not " + string.Join(", ", stranded.Take(8)) : "")}");
+        var banded = fresh.Nodes.Where(n => n.Level > 1).Select(n => $"{n.Id} {n.Level}").ToList();
+        Check(banded.Count == 0, $"no node sits behind a level band: {banded.Count} of {fresh.Nodes.Count} wait for a level{(banded.Count > 0 ? " (" + string.Join(", ", banded.Take(8)) + ")" : "")}");
         // Every structure block (not deco, not a weapon) is on Structures and grows from the core.
         string Root(TechNode n) { while (n?.Unlock.Parent != null) n = fresh.Node(n.Unlock.Parent); return n?.Id; }
-        var offTree = data.Items.Blocks.All.Where(b => b.Family != BlockFamily.Deco && b.Ammo == null)
+        bool Weapon(GalHack.Items.ItemDef item) => data.Catalogue.TryGetType(item.BlockId, out BlockType t) && t.Function is "weapon" or "turret"; // (a laser has no ammo)
+        var offTree = data.Items.Blocks.All.Where(b => b.Family != BlockFamily.Deco && !Weapon(b.Item))
             .Select(b => fresh.Node(b.Item.Id)).Where(n => n == null || n.Tab != "structures" || Root(n) != "core").Select(n => n?.Id ?? "?").ToList();
         Check(fresh.Node("core").Tab == "structures" && fresh.Node("core").Unlock.Parent == null && offTree.Count == 0,
             $"the core heads the Structures tab, every structure block on it and reached from the core{(offTree.Count > 0 ? ": not " + string.Join(", ", offTree) : "")}");
-        // A tier hangs under the tier below and opens no sooner.
-        var tiers = fresh.Nodes.Select(n => (n, m: System.Text.RegularExpressions.Regex.Match(n.Id, @"^(.+)-t(\d+)$"))).Where(x => x.m.Success && int.Parse(x.m.Groups[2].Value) > 1).ToList();
-        var unchained = tiers.Where(x => x.n.Unlock.Parent != $"{x.m.Groups[1].Value}-t{int.Parse(x.m.Groups[2].Value) - 1}" || fresh.Node(x.n.Unlock.Parent).Level > x.n.Level).Select(x => x.n.Id).ToList();
+        // A tier hangs under the tier below and opens no sooner. Its family is its unlock chain, as the data lays it (the drill T1, then
+        // the mining laser T2 and T3), never read from its id.
+        static int Tier(TechNode n) => System.Text.RegularExpressions.Regex.Match(n.Id, @"-t(\d+)$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+        var tiers = fresh.Nodes.Where(n => Tier(n) > 1).ToList();
+        var unchained = tiers.Where(n => fresh.Node(n.Unlock.Parent) is not TechNode up || Tier(up) != Tier(n) - 1 || up.Level > n.Level).Select(n => n.Id).ToList();
         Check(tiers.Count >= 20 && unchained.Count == 0, $"each of {tiers.Count} tiers hangs under the tier below and opens no sooner{(unchained.Count > 0 ? ": not " + string.Join(", ", unchained) : "")}");
         // Empyrion's ladder: a higher tier (or a plating over another plating) is a later level, never a level-1 starter.
-        var rungs = tiers.Select(x => x.n).Concat(fresh.Nodes.Where(n => n.Id.EndsWith("-plated") && n.Unlock.Parent?.EndsWith("-plated") == true)).ToList();
+        var rungs = tiers.Concat(fresh.Nodes.Where(n => n.Id.EndsWith("-plated") && n.Unlock.Parent?.EndsWith("-plated") == true)).ToList();
         var flat = rungs.Where(n => n.Level <= 1 || fresh.Node(n.Unlock.Parent).Level >= n.Level).Select(n => $"{n.Id} {n.Level}").ToList();
         Check(flat.Count == 0, $"nothing above tier 1 opens at level 1, and each of {rungs.Count} tiers and platings opens strictly after the one below{(flat.Count > 0 ? ": not " + string.Join(", ", flat) : "")}");
         Check(fresh.Node("thruster-t1").Unlock.Parent == "hover-t1" && fresh.Node("hover-t1").Unlock.Parent == "core", "hover runs beside flight: Thruster T1 hangs under Hover plate T1, on the core");

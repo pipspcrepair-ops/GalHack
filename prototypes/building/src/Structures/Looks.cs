@@ -1,0 +1,1683 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Text.RegularExpressions;
+
+namespace GalHack.Structures;
+
+/// <summary>
+/// The device looks the owner approved (12 Dec, "Alright, lets go with that"; docs-staging weapons-sheet-src/device_set_full.py
+/// and the helpers it takes from device_set_fable.py): each a builder drawing in metres inside its box, x the flank, y up, z the
+/// front, as the sheet's scripts do, followed closely. <see cref="Make"/> turns a look into a type's parts: the sheet's front
+/// (+z) onto the type's front, its up onto the type's up, the box stretched over the type's size (a look drawn at one tier fits
+/// every tier) but for tier bars, which keep their 13 × 40 cm and count the type's tier. A body, and every piece in the open,
+/// is a solid part (it collides and seals); what is drawn inside a hollow (the sheet's negative layers), on a face, or as fine
+/// blades is detail. A hollow is a window cut in its face, walls facing in and a back; it is a dead end, so it seals.
+/// </summary>
+public static partial class Looks
+{
+    // The sheet's palette.
+    const uint ST = 0x9aa3b1, DK = 0x4b525e, DP = 0x30353d, HW = 0x3b414b, HB = 0x262b32, LT = 0xb9c0cb, HOUSE = 0x8b8f99,
+        AMB = 0xf0a020, GRN = 0x3cbf6a, YEL = 0xf2d43a, BLU = 0x4f7dff, CYN = 0x33d0e0, ORN = 0xff6a2a, VIO = 0xb98cff, WHT = 0xe8eef5,
+        RED = 0xd8343a, GLASS = 0x7fd0ff, LAMP = 0xfff3c2, BLADE = 0xe3e7ee, BORE = 0xa8adb7, BOREHOLE = 0x0c0d10;
+
+    /// <summary>The glass set in a hollow's mouth (the sheet's pane).</summary>
+    public const uint Glazing = 0x9fd8ff;
+
+    public delegate void Builder(Sheet s, float W, float H, float D);
+
+    /// <summary>
+    /// A look: its builder, the size it is drawn at (metres), whether it is drawn at the type's own size instead, and the sheet
+    /// axes it keeps at one scale (centred) so what turns in their plane stays round and inside the box on every tier; and, set,
+    /// how its moving pieces spin up and down, moving only while the part is in use.
+    /// </summary>
+    sealed record Look(Builder Fn, Vector3 Drawn, bool OwnSize = false, string Even = "")
+    {
+        public Spool? Spool { get; init; }
+    }
+
+    /// <summary>A tool's bits and drums, in use only while worked (owner, 12 Dec): a second up to speed, a second and a half to coast still.</summary>
+    static readonly Spool Worked = new(1f, 1.5f);
+
+    /// <summary>A teleporter's lights run while it sends, and on the pad it arrives at: up in half a second, still again over one. (Before All: statics start in order.)</summary>
+    static readonly Spool Sending = new(0.5f, 1f);
+
+    static Look At(Builder fn, float w, float h, float d) => new(fn, new Vector3(w, h, d));
+    static Look Own(Builder fn) => new(fn, Vector3.One, true);
+
+    static readonly Dictionary<string, Look> All = new()
+    {
+        ["generator-a"] = At(GenA, 2, 2, 3), ["generator-b"] = At(GenB, 2, 2, 3), ["generator-c"] = At(GenC, 2, 2, 3),
+        ["capacitor-a"] = At(CapA, 3, 3, 2), ["capacitor-b"] = At(CapB, 3, 3, 2), ["capacitor-c"] = At(CapC, 3, 3, 2),
+        ["solar-a"] = At(SolarA, 2, 1, 3), ["solar-b"] = At(SolarB, 2, 1, 3), ["solar-c"] = At(SolarC, 2, 1, 3),
+        ["gyro-a"] = At(GyroA, 2, 2, 2), ["gyro-b"] = At(GyroB, 2, 2, 2),
+        ["hover-a"] = At(HovA, 2, 1, 2), ["hover-b"] = At(HovB, 2, 1, 2), ["hover-c"] = At(HovC, 2, 1, 2),
+        ["gear"] = Own(Gear),
+        ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
+        ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
+        ["container-a"] = At(CargoA, 2, 2, 3), ["container-b"] = At(CargoB, 2, 2, 3), ["container-c"] = At(CargoC, 2, 2, 3),
+        ["fabricator-a"] = At(FabA, 3, 3, 3), ["fabricator-b"] = At(FabB, 3, 3, 3), ["fabricator-c"] = At(FabC, 3, 3, 3),
+        ["decon-a"] = At(DecA, 2, 2, 2), ["decon-b"] = At(DecB, 2, 2, 2),
+        ["warp-a"] = At(WarpA, 5, 2, 3), ["warp-b"] = At(WarpB, 3, 2, 5), ["warp-c"] = At(WarpC, 3, 2, 5),
+        ["fold-a"] = At(FoldA, 3, 3, 3), ["fold-b"] = At(FoldB, 3, 3, 3), ["fold-c"] = At(FoldC, 3, 3, 3),
+        ["shield-a"] = At(ShA, 3, 2, 3), ["shield-b"] = At(ShB, 3, 2, 3), ["shield-c"] = At(ShC, 3, 2, 3),
+        ["scanner-a"] = At(ScanA, 1, 1, 1) with { Even = "xz" }, ["scanner-b"] = At(ScanB, 1, 1, 1) with { Even = "xz" }, ["scanner-c"] = At(ScanC, 1, 1, 1) with { Even = "xz" },
+        ["comms-a"] = At(CommsA, 1, 3, 1), ["comms-b"] = At(CommsB, 1, 3, 1), ["comms-c"] = At(CommsC, 1, 3, 1),
+        ["drill-a"] = At(DrillA, 3, 3, 4) with { Spool = Worked }, ["drill-b"] = At(DrillB, 3, 3, 4) with { Spool = Worked }, ["drill-c"] = At(DrillC, 3, 3, 4) with { Spool = Worked },
+        ["mining-laser"] = Own(Laser), ["mining-laser-b"] = Own(LaserSalvage),
+        ["harvester-a"] = Own((s, W, H, D) => Harv(s, W, H, D, 'A')) with { Spool = Worked }, ["harvester-b"] = Own((s, W, H, D) => Harv(s, W, H, D, 'B')) with { Spool = Worked },
+        ["harvester-c"] = Own((s, W, H, D) => Harv(s, W, H, D, 'C')) with { Spool = Worked },
+        ["gun-gatling"] = Own(GunGatling) with { Spool = Worked }, ["gun-cannon"] = Own(GunCannon), ["gun-rocket"] = Own(GunRocket), ["gun-laser"] = Own(GunLaser),
+        ["gun-salvage"] = Own(GunSalvage), ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
+        ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
+        ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
+        ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
+        ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
+    };
+
+    public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
+
+    /// <summary>A look's parts and detail for a type, its sheet front set on <paramref name="front"/>; a living fitting's in one of its forms (<see cref="Joins"/>).</summary>
+    public static (List<Part> Parts, List<Part> Detail) Make(string look, BlockType t, Dir front, int form = 0)
+    {
+        Look l = All.TryGetValue(look, out Look device) ? device : Living[look];
+        var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even) { Form = form };
+        l.Fn(s, s.W, s.H, s.D);
+        if (l.Spool is Spool spool)
+            foreach (Part p in s.Parts.Concat(s.Detail))
+                if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = spool };
+        // Detail that is drawn, hidden and moved alike is one part: a type draws at most 64.
+        var detail = s.Detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.MainOnly, p.AltOnly, p.Window, p.Motion))
+            .Select(g => g.Count() == 1 ? g.First() : new Part
+            {
+                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
+                Window = g.Key.Window, Motion = g.Key.Motion,
+                Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
+            }).ToList();
+        if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
+        return (s.Parts, detail);
+    }
+
+    // ---- the scripts' outlines ----------------------------------------------------------------------------------------
+
+    static (float U, float V)[] R(float u0, float v0, float u1, float v1) => new[] { (u0, v0), (u1, v0), (u1, v1), (u0, v1) };
+
+    static (float U, float V)[] Octagon(float u0, float v0, float u1, float v1, float c) =>
+        new[] { (u0 + c, v0), (u1 - c, v0), (u1, v0 + c), (u1, v1 - c), (u1 - c, v1), (u0 + c, v1), (u0, v1 - c), (u0, v0 + c) };
+
+    static Sheet.Hollow Hole(string face, (float, float)[] outline, float depth, uint back = HB) => new(face, outline, depth, HW, back);
+
+    // ==================================================================== POWER (amber)
+    static void GenA(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", s.Disc("+z", 1, 1, 0.62f), 0.35f));
+        s.Layer = -1;
+        s.Moving = PartMotion.Spin(s.Point(1, 1, D), s.Axis(2), 1.6f); // the rotor turns on its hub, its vanes clear of the hollow's back
+        for (int i = 0; i < 8; i++)
+        {
+            float a = MathF.PI / 4 * i, z0 = D - 0.34f, z1 = D - 0.31f;
+            var tri = new[] { (1f, 1f), (1 + 0.56f * MathF.Cos(a), 1 + 0.56f * MathF.Sin(a)), (1 + 0.56f * MathF.Cos(a + 0.45f), 1 + 0.56f * MathF.Sin(a + 0.45f)) };
+            s.Hull(AMB, tri.SelectMany(q => new[] { new Vector3(q.Item1, q.Item2, z0), new Vector3(q.Item1, q.Item2, z1) }).ToArray());
+        }
+        s.Frustum(2, 1, 1, 0.15f, 0.15f, D - 0.35f, D - 0.04f, DK, 12, glowCap: AMB, keep: D - 0.35f); s.Layer = 0;
+        s.Moving = null;
+        s.Rect("+z", 0, 0, W, 0.12f, AMB); s.Tier(2, H);
+        for (int i = 0; i < 5; i++)
+        {
+            float z = 0.35f + i * 0.55f;
+            s.Rect("+x", z, 0.06f, z + 0.14f, H - 0.06f, DK); s.Rect("+y", 0.06f, z, W - 0.06f, z + 0.14f, DK);
+        }
+    }
+
+    static void GenB(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H); s.Rect("+z", 0.2f, 0.2f, 1.8f, 1.3f, DK); s.Rect("+z", 0.35f, 0.35f, 1.65f, 0.6f, AMB, true);
+        for (int i = 0; i < 7; i++) s.Rect("+x", 0.25f, 0.25f + i * 0.22f, D - 0.25f, 0.35f + i * 0.22f, DK);
+        foreach (float x in new[] { 0.45f, 1.15f }) { s.Rect("+y", x, 2.2f, x + 0.4f, 2.6f, DK); s.Rect("+y", x + 0.1f, 2.3f, x + 0.3f, 2.5f, AMB); }
+    }
+
+    static void GenC(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", R(0.25f, 0.45f, 1.75f, 1.25f), 0.5f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.12f, AMB);
+        s.Rect("+x", 0.3f, 0.2f, D - 0.3f, 0.35f, DK); s.Rect("+x", 0.3f, 1.65f, D - 0.3f, 1.8f, DK); s.Rect("+x", 0.3f, 0.92f, D - 0.3f, 1.08f, AMB);
+        s.Layer = -1;
+        int k = 0;
+        foreach (float cy in new[] { 0.68f, 1.02f }) // rods, wall to wall, pulsing in turn
+            s.Frustum(0, cy, D - 0.26f, 0.13f, 0.13f, 0.25f, 1.75f, 0xffc04a, 12, glow: true, pulse: 0.8f + 0.3f * k++);
+        s.Layer = 0;
+    }
+
+    static void CapA(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H);
+        for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; s.Rect("+z", u, 0.2f, u + 0.42f, 2.3f, DK); s.Rect("+z", u + 0.12f, 0.3f, u + 0.3f, 1.6f, AMB, true); }
+    }
+
+    static void CapB(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H);
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++)
+            {
+                float u = 0.2f + i * 0.9f, v = 0.2f + j * 0.75f;
+                s.Rect("+z", u, v, u + 0.8f, v + 0.62f, DK); s.Rect("+z", u + 0.1f, v + 0.08f, u + 0.7f, v + 0.36f, AMB, true);
+            }
+    }
+
+    static void CapC(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H);
+        for (int i = 0; i < 9; i++) { s.Rect("+z", 0.15f, 0.2f + i * 0.24f, 2.3f, 0.27f + i * 0.24f, DK); s.Rect("+x", 0.15f, 0.2f + i * 0.24f, D - 0.15f, 0.27f + i * 0.24f, DK); }
+        s.Rect("+z", 2.5f, 0.2f, 2.85f, 2.35f, DP); s.Rect("+z", 2.56f, 0.26f, 2.79f, 1.7f, AMB, true);
+    }
+
+    static void SolarA(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.12f, D, 0x1d2e4d); s.Rect("+z", 0, 0, W, 0.12f, AMB);
+        for (int i = 1; i < 6; i++) s.Rect("+y", i * W / 6 - 0.012f, 0.04f, i * W / 6 + 0.012f, D - 0.04f, 0x4e6fa3);
+        for (int j = 1; j < 9; j++) s.Rect("+y", 0.04f, j * D / 9 - 0.012f, W - 0.04f, j * D / 9 + 0.012f, 0x4e6fa3);
+    }
+
+    static void SolarB(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.04f, D, 0x3d4450); s.Rect("+z", 0, 0, W, 0.04f, AMB);
+        for (int i = 0; i < 2; i++)
+            for (int j = 0; j < 3; j++) s.Box(0.05f + i * 0.97f, 0.04f, 0.05f + j * 0.97f, 0.95f + i * 0.97f, 0.12f, 0.95f + j * 0.97f, 0x203a66);
+    }
+
+    static void SolarC(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.04f, D, 0x3d4450); s.Rect("+z", 0, 0, W, 0.04f, AMB);
+        foreach (float x in new[] { 0.06f, 0.71f, 1.36f })
+        {
+            s.Box(x, 0.04f, 0.06f, x + 0.58f, 0.12f, D - 0.06f, 0x1d2e4d);
+            for (int j = 1; j < 6; j++) s.Rect("+y", 0.03f, j * 0.48f - 0.012f, 0.55f, j * 0.48f + 0.012f, 0x4e6fa3);
+        }
+    }
+
+    // ==================================================================== DRIVE (orange)
+    static void GyroA(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H);
+        foreach (string f in new[] { "+z", "+x", "+y" })
+        {
+            s.Decal(f, s.Disc(f, 1, 1, 0.62f, 12), DK); s.Decal(f, s.Disc(f, 1, 1, 0.46f, 12), ST); s.Decal(f, s.Disc(f, 1, 1, 0.18f, 8), ORN, f == "+z");
+        }
+    }
+
+    /// <summary>
+    /// The hollow gyro: an octagon well in its front, a flywheel spinning on the axle across it. B stands on the gyro's front (its
+    /// top); C is the same drawing stood on a side (styles.json: front -z; owner, 13 Dec: "rotate the gyro so its hollow faces outwards").
+    /// </summary>
+    static void GyroB(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", Octagon(0.3f, 0.2f, 1.7f, 1.4f, 0.2f), 0.92f)); s.Tier(2, H); s.Rect("+z", 0.8f, 1.6f, 1.85f, 1.74f, ORN);
+        s.Layer = -1;
+        s.Frustum(1, 1, 1.55f, 0.07f, 0.07f, 0.2f, 0.42f, LT, 10);                                     // axle, floor to wheel
+        s.Moving = PartMotion.Spin(s.Point(1, 0, 1.55f), s.Axis(1), 3f);
+        s.Frustum(1, 1, 1.55f, 0.44f, 0.44f, 0.42f, 0.68f, DK, 20, keep: 0.42f);                                    // flywheel
+        s.Frustum(1, 1, 1.55f, 0.3f, 0.3f, 0.68f, 0.72f, ORN, 20, keep: 0.42f);                                      // its hub plate
+        s.Moving = null;
+        s.Frustum(1, 1, 1.55f, 0.07f, 0.07f, 0.72f, 1.4f, LT, 10);                                     // axle, wheel to roof
+        s.Layer = 0;
+    }
+
+    /// <summary>A hover plate's plate, filling the top (mount) face.</summary>
+    static void Plate(Sheet s, float W, float D, float y0 = 0.45f)
+    {
+        s.Box(0, y0, 0, W, 1, D, 0x8b93a3); s.Tier(2, 1 - y0); s.Rect("+z", 0.8f, 0.12f, W - 0.15f, 0.24f, ORN);
+    }
+
+    static void HovA(Sheet s, float W, float H, float D)
+    {
+        Plate(s, W, D);
+        foreach (float cx in new[] { 0.5f, 1.5f })
+            foreach (float cz in new[] { 0.5f, 1.5f }) { s.Frustum(1, cx, cz, 0.19f, 0.19f, 0, 0.05f, ORN); s.Frustum(1, cx, cz, 0.18f, 0.36f, 0.05f, 0.45f, DK); }
+    }
+
+    static void HovB(Sheet s, float W, float H, float D)
+    {
+        Plate(s, W, D); s.Frustum(1, 1, 1, 0.6f, 0.6f, 0, 0.1f, ORN); s.Frustum(1, 1, 1, 0.82f, 0.9f, 0.1f, 0.45f, DK);
+    }
+
+    static void HovC(Sheet s, float W, float H, float D)
+    {
+        Plate(s, W, D);
+        foreach (float x in new[] { 0.2f, 1.3f }) { s.Box(x + 0.08f, 0, 0.25f, x + 0.42f, 0.1f, 1.75f, ORN, true); s.Box(x, 0.1f, 0.15f, x + 0.5f, 0.45f, 1.85f, DK); }
+    }
+
+    /// <summary>Landing gear, drawn at its own size: a skid on the ground, struts up to a plate that fills the top (mount) face.</summary>
+    static void Gear(Sheet s, float W, float H, float D)
+    {
+        foreach (float x in W < 1.5f ? new[] { 0.2f } : new[] { 0.2f, 1.2f }) { s.Box(x, 0, 0.1f, x + 0.6f, 0.2f, D - 0.1f, DK); s.Rect("+x", 0.2f, 0.06f, D - 0.4f, 0.14f, ORN); }
+        foreach (float cx in W < 1.5f ? new[] { 0.5f } : new[] { 0.5f, 1.5f })
+            foreach (float cz in D < 3 ? new[] { 0.5f, 1.5f } : new[] { 0.6f, 2.0f, 3.4f })
+            {
+                s.Frustum(1, cx, cz, 0.13f, 0.13f, 0.2f, 0.82f, 0x8b93a3, 12);
+                s.Frustum(1, cx, cz, 0.17f, 0.17f, 0.42f, 0.56f, ORN, 12, caps: false);
+            }
+        s.Box(0, 0.82f, 0, W, 1, D, DP);
+    }
+
+    // ==================================================================== CONTROL (red)
+    /// <summary>
+    /// A door: jambs, lintel and a 1 cm sill frame the leaf, set back <paramref name="depth"/> from each face, both faces alike,
+    /// a lamp on the lintel. The leaf and its inlays are there only while it is closed; the sill trips nothing.
+    /// </summary>
+    static void DoorFrame(Sheet s, float W, float H, uint leaf, Action<string> inlays, uint frame = DP, float jamb = 0.12f, float depth = 0.3f)
+    {
+        float top = H - jamb - 0.1f, sill = s.TrueY(0.01f);
+        s.Box(0, 0, 0, jamb, H, 1, frame); s.Box(W - jamb, 0, 0, W, H, 1, frame); s.Box(jamb, 0, 0, W - jamb, sill, 1, frame);
+        s.Box(jamb, top, 0, W - jamb, H, 1, frame);
+        s.Plane(0, 0, 0, W, H, 1);
+        foreach (string f in new[] { "+z", "-z" }) s.Rect(f, W / 2 - 0.15f, H - 0.17f, W / 2 + 0.15f, H - 0.07f, RED, true);
+        s.Leaf = s.Coat = true;
+        s.Box(jamb, sill, depth, W - jamb, top, 1 - depth, leaf);
+        s.Coat = false;
+        s.Plane(0, 0, depth, W, H, 1 - depth);
+        inlays("+z"); inlays("-z");
+        s.Leaf = false;
+    }
+
+    static void DoorA(Sheet s, float W, float H, float D) =>
+        DoorFrame(s, W, H, 0x8b93a3, f => { s.Rect(f, W / 2 - 0.02f, 0.01f, W / 2 + 0.02f, H - 0.22f, DP); s.Rect(f, 0.12f, 0.9f, W - 0.12f, 0.98f, RED); });
+
+    static void DoorB(Sheet s, float W, float H, float D) =>
+        DoorFrame(s, W, H, 0x7d8697, f => { s.Rect(f, 0.5f, 1.05f, 1.5f, 1.55f, 0x9fd8ff, true); s.Rect(f, 0.12f, 0.6f, W - 0.12f, 0.65f, DP); s.Rect(f, 0.2f, 0.1f, 0.34f, 0.5f, RED); });
+
+    static void DoorC(Sheet s, float W, float H, float D) =>
+        DoorFrame(s, W, H, 0x8a8f97, f =>
+        {
+            foreach (float v in new[] { 0.4f, 0.9f, 1.4f }) s.Rect(f, 0.2f, v, W - 0.2f, v + 0.12f, DK);
+            s.Rect(f, 0.86f, 0.2f, 1.14f, 1.62f, DP); s.Rect(f, 0.93f, 0.8f, 1.07f, 1.1f, RED);
+        }, 0x5d646f, 0.2f, 0.15f);
+
+    // ==================================================================== LIFE (green)
+    static void LsA(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.7f, 2.6f, 1.85f, 2.72f, GRN, true); s.Rect("+y", 0.6f, 0.6f, 1.4f, 1.4f, GRN);
+        for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Rect("+z", u, 0.35f, u + 0.32f, 2.3f, 0x6f7d75); s.Rect("+z", u + 0.08f, 2.1f, u + 0.24f, 2.2f, GRN, true); }
+    }
+
+    static void LsB(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 2.3f), 0.8f)); s.Tier(2, H); s.Rect("+z", 0.7f, 2.6f, 1.85f, 2.72f, GRN, true);
+        s.Layer = -1;
+        foreach (float cx in new[] { 0.6f, 1.36f })
+        {
+            s.Frustum(1, cx, 1.64f, 0.32f, 0.32f, 0.3f, 2.3f, 0xb9c7c0, 16);                              // tank, floor to roof
+            s.Moving = PartMotion.Slide(s.Vector(0, 0.45f, 0), 0.7f, cx);                                       // its level band rises and falls
+            s.Frustum(1, cx, 1.64f, 0.34f, 0.34f, 1.5f, 1.68f, GRN, 16, caps: false);
+            s.Moving = null;
+        }
+        s.Layer = 0;
+    }
+
+    static void LsC(Sheet s, float W, float H, float D)
+    {
+        var h = s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 2.35f), 0.5f))[0];
+        s.BackInlay(h, R(0.3f, 0.4f, 1.7f, 2.25f), 0x2a8a4c, true);
+        s.Rect("+z", 0.7f, 2.6f, 1.8f, 2.72f, GRN, true); s.Tier(2, H);
+        s.Layer = -1;
+        for (int i = 0; i < 7; i++) s.Box(0.2f, 0.5f + i * 0.27f, 1.72f, 1.8f, 0.58f + i * 0.27f, 1.96f, 0x8a968f); // slats, wall to wall
+        s.Layer = 0;
+    }
+
+    // ==================================================================== LOGISTICS (yellow)
+    static void CargoA(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H); s.Rect("+z", 0.3f, 0.15f, 1.7f, 1.38f, 0x7f8896); s.Rect("+z", 0.97f, 0.15f, 1.03f, 1.38f, DP); s.Rect("+z", 0.7f, 1.6f, 1.85f, 1.72f, YEL);
+        for (int i = 1; i < 12; i++) { s.Rect("+x", i * D / 12 - 0.03f, 0.15f, i * D / 12 + 0.03f, 0.75f, DK); s.Rect("+x", i * D / 12 - 0.03f, 1.1f, i * D / 12 + 0.03f, 1.85f, DK); }
+        s.Rect("+x", 0.3f, 0.85f, D - 0.3f, 1.0f, YEL);
+    }
+
+    static void CargoB(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H);
+        foreach (var (f, w) in new[] { ("+x", D), ("+z", W) })
+        {
+            s.Decal(f, new[] { (0.1f, 0.1f), (0.25f, 0.1f), (w - 0.1f, H - 0.25f), (w - 0.1f, H - 0.1f), (w - 0.25f, H - 0.1f), (0.1f, 0.25f) }, DK);
+            s.Rect(f, 0, 0, w, 0.1f, DP); s.Rect(f, 0, H - 0.1f, w, H, DP);
+        }
+        s.Rect("+z", 1.15f, 0.2f, 1.8f, 0.5f, YEL);
+    }
+
+    static void CargoC(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(2, H); s.Rect("+z", 0.4f, 0.3f, 1.6f, 1.3f, DK); s.Rect("+z", 0.55f, 0.75f, 1.45f, 0.85f, YEL);
+        foreach (float z in new[] { 0.5f, 1.5f, 2.5f }) { s.Rect("+x", z - 0.08f, 0, z + 0.08f, H, YEL); s.Rect("+y", 0, z - 0.08f, W, z + 0.08f, YEL); }
+    }
+
+    /// <summary>Glass set flush in a hollow's mouth, with a highlight.</summary>
+    static void Glaze(Sheet s, float u0, float v0, float u1, float v1)
+    {
+        s.Pane("+z", R(u0, v0, u1, v1));
+    }
+
+    static void FabA(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", R(0.3f, 0.7f, 2.7f, 2.3f), 1.2f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP);
+        s.Rect("+z", 0.75f, 2.58f, 2.7f, 2.72f, YEL); s.Rect("+z", 0.3f, 0.36f, 1.7f, 0.5f, YEL, true);
+        s.Rect("+z", 1.95f, 0.27f, 2.7f, 0.59f, DP); s.Rect("+z", 2.0f, 0.31f, 2.65f, 0.55f, GLASS, true); Glaze(s, 0.3f, 0.7f, 2.7f, 2.3f);
+        s.Layer = -1;
+        s.Box(1.2f, 0.7f, 2.4f, 1.8f, 1.0f, 2.95f, DK);                                                          // plinth on the chamber floor
+        s.Moving = PartMotion.Pulse(1.2f);
+        s.Box(1.36f, 1.0f, 2.55f, 1.64f, 1.28f, 2.83f, YEL, true);                                            // the part on it, building up
+        foreach (var (a, b, c, d) in new[] { (0.3f, 0.55f, 1.2f, 1.36f), (2.7f, 2.45f, 1.8f, 1.64f) })        // left arm, right arm
+        {
+            s.Moving = null;
+            s.Box(MathF.Min(a, b), 1.55f, 2.7f, MathF.Max(a, b), 1.85f, 2.92f, LT);                             // shoulder, on the side wall
+            // The arm works: in towards the part and back, the finger reaching it at the arm's furthest in.
+            s.Moving = PartMotion.Slide(s.Vector(c > 1.5f ? 0.1f : -0.1f, 0, 0), 2.2f, a);
+            float into = c > 1.5f ? 0.12f : -0.12f;
+            s.Box(MathF.Min(b + into, c), 1.64f, 2.74f, MathF.Max(b + into, c), 1.76f, 2.88f, LT);              // upper arm, out of the shoulder
+            float e = c + (c > 1.5f ? 0.12f : -0.12f);
+            s.Box(MathF.Min(c, e), 1.1f, 2.74f, MathF.Max(c, e), 1.64f, 2.88f, LT);                             // forearm, down from it
+            float tip = d + (c > 1.5f ? 0.1f : -0.1f);
+            s.Box(MathF.Min(c, tip), 1.1f, 2.76f, MathF.Max(c, tip), 1.2f, 2.86f, YEL);                         // finger, touching the part at its furthest in
+        }
+        s.Moving = null;
+        s.Layer = 0;
+    }
+
+    static void FabB(Sheet s, float W, float H, float D)
+    {
+        var hs = s.Body(Enumerable.Range(0, 3).Select(i => Hole("+z", R(0.3f, 0.3f + i * 0.72f, 2.7f, 0.88f + i * 0.72f), 0.15f, 0x6f7886)).ToArray()); s.Tier(2, H);
+        s.Rect("+z", 0.75f, 2.58f, 1.75f, 2.72f, YEL); s.Rect("+z", 1.95f, 2.42f, 2.8f, 2.88f, DP); s.Rect("+z", 2.0f, 2.47f, 2.75f, 2.83f, GLASS, true);
+        for (int i = 0; i < 3; i++)
+        {
+            float v = 0.3f + i * 0.72f;
+            s.Moving = PartMotion.Pulse(0.9f + 0.35f * i);                                                          // status bands fill in turn
+            s.BackInlay(hs[i], R(0.45f, v + 0.34f, 0.45f + new[] { 1.5f, 1.0f, 0.55f }[i], v + 0.46f), YEL, true);
+            s.Moving = null;
+            s.BackInlay(hs[i], R(0.45f, v + 0.1f, 1.95f, v + 0.2f), DK);
+            for (int k = 0; k < 3; k++) s.BackInlay(hs[i], R(2.1f + k * 0.17f, v + 0.1f, 2.2f + k * 0.17f, v + 0.46f), DK);
+        }
+    }
+
+    static void FabC(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", R(0.3f, 1.0f, 2.7f, 1.9f), 0.9f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.75f, 2.58f, 2.7f, 2.72f, YEL);
+        for (int k = 0; k < 2; k++) s.Rect("+z", 0.9f, 2.08f + k * 0.18f, new[] { 2.7f, 1.9f }[k], 2.18f + k * 0.18f, YEL, true);
+        s.Rect("+z", 0.3f, 0.32f, 1.4f, 0.86f, DK); s.Rect("+z", 1.6f, 0.32f, 2.7f, 0.86f, DK); s.Rect("+z", 1.7f, 0.4f, 2.6f, 0.78f, GLASS, true); Glaze(s, 0.3f, 1.0f, 2.7f, 1.9f);
+        s.Layer = -1; s.Box(0.3f, 1.0f, 2.35f, 2.7f, 1.12f, 2.95f, LT);                                        // bed, wall to wall on the floor
+        int n = 0;
+        foreach (var (x, w, h) in new[] { (0.7f, 0.2f, 0.1f), (1.45f, 0.3f, 0.2f), (2.1f, 0.34f, 0.3f) })
+        {
+            s.Moving = PartMotion.Slide(s.Vector(0.08f, 0, 0), 1.1f, n);                                            // the part steps along the bed
+            s.Box(x, 1.12f, 2.52f, x + w, 1.12f + h, 2.52f + w, YEL, true);
+            s.Moving = PartMotion.Slide(s.Vector(0, 0.06f, 0), 2.4f, n++);                                          // the tool rises and falls
+            s.Box(x + w / 2 - 0.05f, 1.18f + h + 0.06f, 2.6f, x + w / 2 + 0.05f, 1.89f, 2.7f, LT);               // up into its collar
+        }
+        s.Moving = null;
+        // The tools hang from the chamber roof on fixed collars, so the moving tools never leave it.
+        foreach (var (x, w, _) in new[] { (0.7f, 0.2f, 0.1f), (1.45f, 0.3f, 0.2f), (2.1f, 0.34f, 0.3f) })
+            s.Box(x + w / 2 - 0.07f, 1.84f, 2.58f, x + w / 2 + 0.07f, 1.9f, 2.72f, DK);
+        s.Layer = 0;
+    }
+
+    /// <summary>A drum mouth: two spiked drums turning against each other, their spike rings interleaved (owner, 12 Dec: "The decon, and the drills need spikes").</summary>
+    static void DecA(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", R(0.25f, 0.45f, 1.75f, 1.65f), 0.8f)); s.Rect("+z", 0, 0, W, 0.15f, DP); s.Rect("+z", 0.25f, 1.74f, 1.75f, 1.86f, YEL);
+        const float cz = 1.68f;
+        for (int k = 0; k < 2; k++)                                                                                 // lower drum, upper drum
+        {
+            float cy = k == 0 ? 0.82f : 1.28f, turn = k == 0 ? 0 : MathF.PI / 6;
+            s.Layer = -1 + 0.2f * k;
+            s.Moving = PartMotion.Spin(s.Point(0, cy, cz), s.Axis(0), k == 0 ? 2.5f : -2.5f);
+            s.Frustum(0, cy, cz, 0.13f, 0.13f, 0.25f, 1.75f, DK, 16);                                              // shaft
+            for (float x = 0.4f + 0.15f * k; x <= 1.66f; x += 0.3f)
+            {
+                s.Frustum(0, cy, cz, 0.17f, 0.17f, x - 0.06f, x + 0.06f, 0xaab1bc, 12);                            // a ring of spikes
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = turn + i * MathF.PI / 3;
+                    s.Spike(new Vector3(x, cy + 0.16f * MathF.Sin(a), cz + 0.16f * MathF.Cos(a)), new Vector3(0, MathF.Sin(a), MathF.Cos(a)), 0.05f, 0.14f, 0xf2f4f7);
+                }
+            }
+        }
+        s.Moving = null; s.Layer = 0;
+    }
+
+    static void DecB(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", R(0.25f, 0.45f, 1.75f, 1.65f), 0.8f)); s.Rect("+z", 0, 0, W, 0.15f, DP); s.Rect("+z", 0.25f, 1.74f, 1.75f, 1.86f, YEL);
+        s.Layer = -1; s.Box(0.25f, 0.45f, 1.6f, 1.75f, 0.7f, 1.98f, DK);
+        // The jaws chew: the lower teeth rise into the gap and the upper fall, each fixed to its bar.
+        s.Moving = PartMotion.Slide(s.Vector(0, 0.025f, 0), 3f, 0);
+        for (int i = 0; i < 5; i++) s.Frustum(1, 0.45f + i * 0.275f, 1.8f, 0.14f, 0.01f, 0.66f, 0.975f, 0xd5dae2, 4); // rooted below the bar's top
+        s.Moving = PartMotion.Slide(s.Vector(0, -0.025f, 0), 3f, 0);
+        for (int i = 0; i < 4; i++) s.Frustum(1, 0.5875f + i * 0.275f, 1.8f, 0.01f, 0.14f, 1.075f, 1.39f, 0xd5dae2, 4);
+        s.Moving = null;
+        s.Box(0.25f, 1.35f, 1.6f, 1.75f, 1.65f, 1.98f, DK); s.Layer = 0;
+    }
+
+    // ==================================================================== TRAVEL (blue)
+    static void WarpA(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", R(0.4f, 0.45f, W - 0.4f, 1.4f), 0.6f)); s.Tier(1, H); s.Rect("+z", 0.6f, 1.6f, W - 0.4f, 1.72f, BLU);
+        s.Layer = -1;
+        for (int i = 0; i < 7; i++) s.Box(0.7f + i * 0.57f, 0.45f, D - 0.45f, 0.9f + i * 0.57f, 1.4f, D - 0.15f, BLU, true, pulse: 1.6f + 0.25f * i); // coils, a running wave
+        s.Layer = 0;
+    }
+
+    static void WarpB(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(1, H); s.Rect("+z", 0.3f, 0.55f, 2.7f, 1.35f, DK); s.Rect("+z", 0.5f, 0.82f, 2.5f, 1.08f, BLU, true);
+        foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
+    }
+
+    static void WarpC(Sheet s, float W, float H, float D)
+    {
+        s.Body(new[] { 0.8f, 2.2f }.Select(cx => Hole("+z", s.Disc("+z", cx, 1.0f, 0.62f), 1.4f)).ToArray()); s.Tier(1, H);
+        foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
+        foreach (float cx in new[] { 0.8f, 2.2f })
+        {
+            s.Layer = -1; s.Frustum(2, cx, 1.0f, 0.28f, 0.28f, 3.6f, 4.85f, 0xa3aec4, glowCap: BLU);           // coil core, fixed to the bore's back
+            s.Layer = -0.5f;
+            s.Moving = PartMotion.Spin(s.Point(cx, 1.0f, 0), s.Axis(2), 1.2f);                                     // its rings turn round it
+            foreach (float t in new[] { 4.45f, 4.7f }) s.Frustum(2, cx, 1.0f, 0.4f, 0.4f, t, t + 0.12f, BLU, 6, keep: t); // hexagonal collars round the core, near the mouth
+            s.Moving = null;
+        }
+        s.Layer = 0;
+    }
+
+    static void FoldA(Sheet s, float W, float H, float D)
+    {
+        s.Body(Hole("+z", Octagon(0.6f, 0.35f, 2.4f, 2.75f, 0.3f), 1.1f));
+        s.Rect("+z", 0.32f, 0.75f, 0.46f, 2.25f, BLU, true); s.Rect("+z", 2.54f, 0.75f, 2.68f, 2.25f, BLU, true); s.Tier(1, H);
+        s.Rect("+x", 0.2f, 0.2f, 0.4f, 2.8f, DP); s.Rect("+x", 2.6f, 0.2f, 2.8f, 2.8f, DP);
+        s.Layer = -1;
+        s.Box(1.25f, 0.35f, 2.25f, 1.75f, 0.7f, 2.75f, DK);                                                    // lower clamp, on the niche floor
+        s.Moving = PartMotion.Spin(s.Point(1.5f, 0, 2.5f), s.Axis(1), 0.7f);                                       // the crystal turns, its glow pulsing
+        s.Frustum(1, 1.5f, 2.5f, 0.14f, 0.45f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Frustum(1, 1.5f, 2.5f, 0.45f, 0.14f, 1.5f, 2.3f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Moving = null;
+        s.Box(1.25f, 2.3f, 2.25f, 1.75f, 2.75f, 2.75f, DK);                                                     // upper clamp, under the niche roof
+        s.Layer = 0;
+    }
+
+    static void FoldB(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.3f, D, ST); s.Rect("+z", 0.6f, 0.09f, W - 0.3f, 0.21f, BLU, true);
+        foreach (var (x, z) in new[] { (0f, 0f), (W - 0.25f, 0f), (0f, D - 0.25f), (W - 0.25f, D - 0.25f) }) s.Box(x, 0.3f, z, x + 0.25f, H, z + 0.25f, DP);
+        foreach (var (x0, z0, x1, z1) in new[] { (0.25f, 0f, W - 0.25f, 0.25f), (0.25f, D - 0.25f, W - 0.25f, D), (0f, 0.25f, 0.25f, D - 0.25f), (W - 0.25f, 0.25f, W, D - 0.25f) })
+            s.Box(x0, H - 0.25f, z0, x1, H, z1, 0x6b7380);                                                       // top frame, post to post
+        s.Box(1.15f, 0.3f, 1.15f, 1.85f, 0.7f, 1.85f, DK);                                                      // socket, on the base
+        s.Moving = PartMotion.Spin(s.Point(1.5f, 0, 1.5f), s.Axis(1), 0.7f);
+        s.Frustum(1, 1.5f, 1.5f, 0.3f, 0.85f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Frustum(1, 1.5f, 1.5f, 0.85f, 0.1f, 1.5f, 2.6f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Moving = null;
+    }
+
+    static void FoldC(Sheet s, float W, float H, float D)
+    {
+        s.Body(); s.Tier(1, H);
+        for (int i = 0; i < 3; i++)
+        {
+            float v = 0.3f + i * 0.82f;
+            var dia = new[] { (1.6f, v), (2.5f, v + 0.35f), (1.6f, v + 0.7f), (0.7f, v + 0.35f) };
+            s.Decal("+z", dia, BLU, true); s.Decal("+x", dia.Select(p => (p.Item1 - 0.1f, p.Item2)).ToArray(), DK);
+        }
+    }
+
+    // ==================================================================== DEFENCE (cyan)
+    static void Plinth(Sheet s, float W, float D, float h)
+    {
+        s.Box(0, 0, 0, W, h, D, ST); s.Tier(2, h); s.Rect("+z", 0.8f, h * 0.25f, W - 0.2f, h * 0.25f + 0.14f, CYN, true);
+    }
+
+    static void ShA(Sheet s, float W, float H, float D)
+    {
+        Plinth(s, W, D, 1.0f); s.Frustum(1, 1.5f, 1.5f, 1.2f, 0.9f, 1.0f, 1.45f, CYN, keep: 1.0f); s.Frustum(1, 1.5f, 1.5f, 0.9f, 0.35f, 1.45f, 1.9f, 0x8fe6ef, keep: 1.0f);
+    }
+
+    static void ShB(Sheet s, float W, float H, float D)
+    {
+        Plinth(s, W, D, 0.6f); s.Frustum(1, 1.5f, 1.5f, 0.45f, 0.2f, 0.6f, 1.8f, 0xb7c8cc); s.Frustum(1, 1.5f, 1.5f, 0.18f, 0, 1.8f, 2.0f, CYN);
+        foreach (float t in new[] { 0.9f, 1.25f, 1.6f }) s.Frustum(1, 1.5f, 1.5f, 0.47f - (t - 0.6f) * 0.21f, 0.46f - (t - 0.6f) * 0.21f, t, t + 0.06f, CYN, caps: false);
+    }
+
+    static void ShC(Sheet s, float W, float H, float D)
+    {
+        Plinth(s, W, D, 1.0f);
+        foreach (var (cx, cz) in new[] { (0.8f, 0.8f), (2.2f, 0.8f), (1.5f, 2.2f) }) { s.Frustum(1, cx, cz, 0.36f, 0.2f, 1.0f, 1.7f, LT, 12); s.Frustum(1, cx, cz, 0.2f, 0.12f, 1.7f, 1.95f, CYN, 12); }
+    }
+
+    // ==================================================================== SENSORS (white)
+    static void ScanA(Sheet s, float W, float H, float D)
+    {
+        s.Box(0.3f, 0, 0.3f, 0.7f, 0.18f, 0.7f, DP); s.Frustum(1, 0.5f, 0.5f, 0.08f, 0.08f, 0.18f, 0.5f, DK, 10);
+        s.Moving = PartMotion.Spin(s.Point(0.5f, 0, 0.5f), s.Axis(1), 0.8f);                                       // the dish turns
+        s.Frustum(1, 0.5f, 0.5f, 0.12f, 0.46f, 0.5f, 0.75f, 0xc3cad5, keep: 0.5f); s.Frustum(1, 0.5f, 0.5f, 0.04f, 0.04f, 0.75f, 0.95f, WHT, 8, keep: 0.5f);
+        s.Moving = null;
+    }
+
+    static void ScanB(Sheet s, float W, float H, float D)
+    {
+        s.Box(0.3f, 0, 0.3f, 0.7f, 0.2f, 0.7f, DP); s.Frustum(1, 0.5f, 0.5f, 0.08f, 0.08f, 0.2f, 0.6f, DK, 10);
+        // The bar sweeps round: its ends reach 0.45 out from the mast, so it is cut to the circle that stays in the box.
+        s.Moving = PartMotion.Spin(s.Point(0.5f, 0, 0.5f), s.Axis(1), 1.4f);
+        s.Box(0.07f, 0.6f, 0.38f, 0.93f, 0.86f, 0.62f, 0xc3cad5); s.Rect("+z", 0.06f, 0.06f, 0.8f, 0.2f, WHT);
+        s.Moving = null;
+    }
+
+    static void ScanC(Sheet s, float W, float H, float D)
+    {
+        s.Box(0.25f, 0, 0.25f, 0.75f, 0.2f, 0.75f, DP); s.Frustum(1, 0.5f, 0.5f, 0.1f, 0.1f, 0.2f, 0.36f, DK, 10);
+        static float Rr(float y) => MathF.Sqrt(MathF.Max(0f, 0.09f - (y - 0.62f) * (y - 0.62f)));
+        for (int k = 0; k < 6; k++) { float y0 = 0.32f + 0.1f * k, y1 = y0 + 0.1f; s.Frustum(1, 0.5f, 0.5f, Rr(y0), Rr(y1), y0, y1, k == 3 ? WHT : 0xc9d0da, 16, keep: 0.32f); }
+    }
+
+    static void Mast(Sheet s) { s.Box(0.25f, 0, 0.25f, 0.75f, 0.25f, 0.75f, DP); s.Frustum(1, 0.5f, 0.5f, 0.11f, 0.07f, 0.25f, 2.85f, DK, 12); }
+    static void Tip(Sheet s) => s.Frustum(1, 0.5f, 0.5f, 0.1f, 0.1f, 2.85f, 3.0f, WHT, 8, glowCap: WHT, keep: 2.85f);
+
+    static void CommsA(Sheet s, float W, float H, float D)
+    {
+        Mast(s);
+        foreach (var (y, half) in new[] { (1.1f, 0.44f), (1.7f, 0.34f), (2.3f, 0.24f) }) s.Box(0.5f - half, y, 0.38f, 0.5f + half, y + 0.1f, 0.62f, 0x6b7380);
+        Tip(s);
+    }
+
+    static void CommsB(Sheet s, float W, float H, float D)
+    {
+        Mast(s); s.Frustum(2, 0.5f, 2.0f, 0.1f, 0.42f, 0.5f, 0.8f, 0xc3cad5, 20, keep: 0.5f); s.Frustum(2, 0.5f, 2.0f, 0.04f, 0.04f, 0.8f, 0.96f, WHT, 8, keep: 0.5f); Tip(s);
+    }
+
+    static void CommsC(Sheet s, float W, float H, float D)
+    {
+        Mast(s); s.Box(0.08f, 1.6f, 0.52f, 0.92f, 2.7f, 0.64f, 0xc3cad5);
+        for (int i = 1; i < 4; i++) s.Rect("+z", i * 0.21f - 0.015f, 0.05f, i * 0.21f + 0.015f, 1.05f, DK);
+        for (int j = 1; j < 5; j++) s.Rect("+z", 0.05f, j * 0.22f - 0.015f, 0.79f, j * 0.22f + 0.015f, DK);
+        Tip(s);
+    }
+
+    // ==================================================================== TELEPORTER (violet)
+    // The owner picked A, the booth (13 Dec); B and C are its other styles (weapons-sheet-src/teleporter_sheet.py). Each has a pad a
+    // person stands on with headroom, a collider only where something stands, so the way in is open.
+
+    /// <summary>The pad's and the lights' violet.</summary>
+    const uint TPG = 0xc9a6ff;
+
+
+    /// <summary>
+    /// A teleporter's lit pad, round (cx, cz) from t0 to t1 up: violet, and in its block's other mode (its bank can't pay a send) red
+    /// with a bolt lit on it.
+    /// </summary>
+    static void Pad(Sheet s, float cx, float cz, float r, float t0, float t1)
+    {
+        foreach (bool cap in new[] { false, true })
+        {
+            s.Mode = cap;
+            s.Frustum(1, cx, cz, r, r, t0, t1, cap ? RED : TPG, 28, glowCap: cap ? RED : TPG);
+        }
+        float h = 0.18f;
+        s.Plane(cx - h, t0, cz - h, cx + h, t1, cz + h);
+        s.Rect("+y", 0, 0, 2 * h, 2 * h, RED, true).Finish = new PartFinish { Color = RED, Texture = FaceTexture.Smooth, Symbol = DeviceSymbol.Bolt };
+        s.Mode = null;
+    }
+
+    /// <summary>
+    /// A, the booth: an alcove open at the front, its walls each a box of their own so the alcove is open to walk into (a hollowed body
+    /// collides whole). Closed at its back, the alcove is a dead end: it seals every face. Its wall strips run down while it sends.
+    /// </summary>
+    static void TpA(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.2f, D, ST); s.Rect("+y", 0.15f, 0, 1.85f, 1.8f, HW);                   // floor
+        s.Box(0, 2.6f, 0, W, H, D, ST); s.Rect("-y", 0.15f, 0.2f, 1.85f, D, HW);                  // roof
+        s.Rect("+z", 0.15f, 0.12f, 1.85f, 0.26f, VIO, true);                                      // accent over the mouth
+        s.Box(0, 0.2f, 0, 0.15f, 2.6f, D, ST); s.Rect("+x", 0, 0, 1.8f, 2.4f, HW);                // flanks
+        s.Box(1.85f, 0.2f, 0, W, 2.6f, D, ST); s.Rect("-x", 0.2f, 0, D, 2.4f, HW);
+        s.Box(0.15f, 0.2f, 0, 1.85f, 2.6f, 0.2f, ST); s.Rect("+z", 0, 0, 1.7f, 2.4f, HB);        // back
+        s.Frustum(1, 1.0f, 1.1f, 0.7f, 0.7f, 0.2f, 0.26f, DK, 28);
+        Pad(s, 1.0f, 1.1f, 0.58f, 0.26f, 0.28f);
+        s.Layer = -1;
+        s.Frustum(1, 1.0f, 1.1f, 0.5f, 0.5f, 2.6f, 2.52f, TPG, 28, glowCap: TPG);                // emitter, lit face down
+        for (int row = 0; row < 3; row++)
+        {
+            float y = 0.7f + 0.6f * row;
+            s.Moving = PartMotion.Slide(s.Vector(0, -0.25f, 0), 3f, -2.1f * row);                  // each row a third behind the one above: they run down
+            foreach (var (x0, x1) in new[] { (0.15f, 0.21f), (1.79f, 1.85f) }) s.Box(x0, y, 0.5f, x1, y + 0.08f, 1.8f, TPG, true);
+        }
+        s.Moving = null; s.Layer = 0;
+    }
+
+    /// <summary>
+    /// B, the glass tube between a plinth and a cap on four posts; its two glass doors stand slid round behind it, so its front is the
+    /// way in (glass can't move in the block shader). The doors are solid, a collider a flat step, so nothing walks through them from
+    /// behind and the pad stays clear. Air runs round the tube between the posts: it seals its top and bottom. A ring of light rises
+    /// while it sends.
+    /// </summary>
+    static void TpB(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.25f, D, ST); s.Rect("+z", 0.3f, 0.08f, 1.7f, 0.17f, VIO, true);
+        s.Box(0, 2.65f, 0, W, H, D, ST); s.Rect("+z", 0.3f, 0.13f, 1.7f, 0.22f, VIO, true);
+        foreach (var (x, z) in new[] { (0f, 0f), (W - 0.2f, 0f), (0f, D - 0.2f), (W - 0.2f, D - 0.2f) }) s.Box(x, 0.25f, z, x + 0.2f, 2.65f, z + 0.2f, DP);
+        Pad(s, 1.0f, 1.0f, 0.7f, 0.25f, 0.29f);
+        const int Steps = 16;
+        for (int i = 0; i < Steps; i++)                                                              // the two doors, parked round the back
+            s.Band(1, 1.0f, 1.0f, 0.9f, 0.25f, 2.65f, MathF.PI * (1 + i / (float)Steps), MathF.PI * (1 + (i + 1) / (float)Steps), Glazing, 1);
+        s.Layer = -1;
+        s.Moving = PartMotion.Slide(s.Vector(0, 1.0f, 0), 2.4f, 0f);
+        s.Frustum(1, 1.0f, 1.0f, 0.85f, 0.85f, 1.42f, 1.48f, TPG, 32, caps: false, glow: true);
+        s.Moving = null; s.Layer = 0;
+    }
+
+    /// <summary>
+    /// C, the ring gate: three halos on two side posts over an open pad, each halo touching both posts. Open on four sides: it seals its
+    /// bottom. Its halos spin and a ring of light runs up while it sends.
+    /// </summary>
+    static void TpC(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, 0.2f, D, ST); s.Rect("+z", 0.3f, 0.06f, 1.7f, 0.14f, VIO, true);
+        s.Box(0, 0.2f, 0.85f, 0.15f, 2.9f, 1.15f, DP); s.Box(W - 0.15f, 0.2f, 0.85f, W, 2.9f, 1.15f, DP);  // side posts
+        s.Box(0, 2.9f, 0.85f, W, 3.0f, 1.15f, DP);                                                         // crossbar
+        Pad(s, 1.0f, 1.0f, 0.7f, 0.2f, 0.24f);
+        s.Layer = -1;
+        // Over a 1.8 m sleeper's head standing on the pad (its top 0.24 m), with headroom; each touching both posts, under the crossbar.
+        foreach (var (y, rate) in new[] { (2.15f, 1.2f), (2.45f, -1.6f), (2.75f, 2f) })
+        {
+            s.Moving = PartMotion.Spin(s.Point(1.0f, y, 1.0f), s.Axis(1), rate);
+            s.Frustum(1, 1.0f, 1.0f, 0.85f, 0.85f, y, y + 0.1f, LT, 32, caps: false);
+            s.Frustum(1, 1.0f, 1.0f, 0.84f, 0.84f, y + 0.03f, y + 0.07f, TPG, 32, caps: false, glow: true);
+        }
+        s.Moving = PartMotion.Slide(s.Vector(0, 1.1f, 0), 2.4f, 0f);
+        s.Frustum(1, 1.0f, 1.0f, 0.6f, 0.6f, 1.42f, 1.48f, TPG, 32, caps: false, glow: true);
+        s.Moving = null; s.Layer = 0;
+    }
+
+    // ==================================================================== UTILITY (violet)
+    /// <summary>Whole blocks of housing at the back; tier bars and trim on the flank, the front being the bit.</summary>
+    static void Housing(Sheet s, float W, float H, float depth, int bars)
+    {
+        s.Coat = true; s.Box(0, 0, 0, W, H, depth, HOUSE); s.Coat = false; s.Tier(bars, H, "+x"); s.Rect("+x", 0.15f, 0.2f, depth - 0.15f, 0.34f, VIO);
+    }
+
+    /// <summary>
+    /// Spikes set on a bit along z round (cx, cy), raked out and forward (owner, 12 Dec): rows evenly from t0 to t1, each of
+    /// <paramref name="per"/> spikes on the bit's radius there, every other row turned half a pitch.
+    /// </summary>
+    static void Spikes(Sheet s, float cx, float cy, Func<float, float> radius, float t0, float t1, int rows, int per, float size)
+    {
+        for (int j = 0; j < rows; j++)
+        {
+            float t = t0 + (t1 - t0) * (j + 0.5f) / rows, r = radius(t);
+            for (int i = 0; i < per; i++)
+            {
+                float a = MathF.Tau * (i + 0.5f * (j % 2)) / per, dx = MathF.Cos(a), dy = MathF.Sin(a);
+                s.Spike(new Vector3(cx + r * dx, cy + r * dy, t), new Vector3(dx, dy, 0.8f), size * 0.4f, size, 0xe3e7ee);
+            }
+        }
+    }
+
+    static void DrillA(Sheet s, float W, float H, float D)
+    {
+        Housing(s, W, H, 1, 1);
+        s.Moving = PartMotion.Spin(s.Point(1.5f, 1.5f, 0), s.Axis(2), 4f);
+        s.Frustum(2, 1.5f, 1.5f, 1.35f, 0.06f, 1.0f, 4.0f, 0xc8b89a);
+        foreach (float t in new[] { 1.6f, 2.3f, 3.0f }) s.Frustum(2, 1.5f, 1.5f, 1.38f * (4 - t) / 3, 1.38f * (4 - t - 0.08f) / 3, t, t + 0.08f, 0x8a7b62);
+        Spikes(s, 1.5f, 1.5f, t => 1.35f * (4 - t) / 3, 1.2f, 3.7f, 6, 10, 0.16f);
+        s.Moving = null;
+    }
+
+    static void DrillB(Sheet s, float W, float H, float D)
+    {
+        Housing(s, W, H, 1, 1);
+        foreach (var (cx, cy) in new[] { (0.85f, 0.85f), (2.15f, 0.85f), (1.5f, 2.15f) })
+        {
+            s.Moving = PartMotion.Spin(s.Point(cx, cy, 0), s.Axis(2), 5f);
+            s.Frustum(2, cx, cy, 0.62f, 0.04f, 1.0f, 4.0f, 0xc8b89a);
+            Spikes(s, cx, cy, t => 0.62f - 0.58f * (t - 1) / 3, 1.2f, 3.6f, 5, 6, 0.1f);
+        }
+        s.Moving = null;
+    }
+
+    static void DrillC(Sheet s, float W, float H, float D)
+    {
+        Housing(s, W, H, 1, 1);
+        s.Moving = PartMotion.Spin(s.Point(1.5f, 1.5f, 0), s.Axis(2), 4f);
+        foreach (var (r0, r1, t0, t1, col) in new[] { (1.3f, 1.3f, 1.0f, 1.8f, 0xc8b89au), (1.3f, 0.9f, 1.8f, 2.0f, 0x8a7b62u), (0.9f, 0.9f, 2.0f, 2.8f, 0xc8b89au),
+                                                      (0.9f, 0.5f, 2.8f, 3.0f, 0x8a7b62u), (0.5f, 0.5f, 3.0f, 3.6f, 0xc8b89au), (0.5f, 0.05f, 3.6f, 4.0f, 0x8a7b62u) })
+            s.Frustum(2, 1.5f, 1.5f, r0, r1, t0, t1, col);
+        foreach (var (r, t0, t1) in new[] { (1.3f, 1.0f, 1.8f), (0.9f, 2.0f, 2.8f), (0.5f, 3.0f, 3.6f) }) Spikes(s, 1.5f, 1.5f, _ => r, t0, t1, 2, 12, 0.14f);
+        s.Moving = null;
+    }
+
+    /// <summary>
+    /// The T2 and T3 mining lasers, drawn at their own size: a housing two whole blocks deep, then a round ribbed barrel to a focusing
+    /// head. m is half the width: every radius scales with it.
+    /// </summary>
+    static void Laser(Sheet s, float W, float H, float D)
+    {
+        float m = W / 2, cx = W / 2, cy = H / 2;
+        Housing(s, W, H, 2, (int)MathF.Round(m * 2));
+        s.Rect("+x", 0.75f, 0.32f * H, 1.75f, 0.62f * H, DK);                                                    // vent panel
+        ModeLights(s, "+x", 1.3f, 0.7f * H);
+        s.Decal("+z", s.Disc("+z", cx, cy, 0.9f * m), DK);                                                              // the barrel's seat, inlaid in the front
+        s.Frustum(2, cx, cy, 0.85f * m, 0.85f * m, 2.0f, 2.0f + 0.25f * m, DP, 24, keep: 2.0f);                              // collar
+        float tip = D - 0.4f * m;
+        s.Frustum(2, cx, cy, 0.6f * m, 0.45f * m, 2.0f + 0.25f * m, tip, BORE, 24);                           // barrel
+        for (float t = 2.0f + 0.45f * m; t + 0.06f < tip - 0.1f; t += 0.3f * m)                                   // cooling ribs
+        {
+            float r = 0.6f * m - 0.15f * m * (t - 2.0f - 0.25f * m) / (tip - 2.0f - 0.25f * m);
+            s.Frustum(2, cx, cy, r + 0.07f * m, r + 0.07f * m, t, t + 0.06f, DK, 24, caps: false);
+        }
+        s.Frustum(2, cx, cy, 0.58f * m, 0.58f * m, tip, D - 0.1f * m, DP, 24);                                   // focusing head
+        s.Moving = PartMotion.Pulse(3f);                                                                              // the beam from the lens
+        s.Frustum(2, cx, cy, 0.3f * m, 0.3f * m, D - 0.1f * m, D, DK, 20, glowCap: 0xc9a2ff, keep: D - 0.1f * m);                    // lens
+        s.Moving = null;
+    }
+
+    /// <summary>
+    /// A harvester, drawn at its own size: a mount plate fills the back (the only face it seals); a shaped arm at each end runs
+    /// from the plate to a bearing that holds the shaft. Nothing walls the ends or the top. Every drum, wheel and disc carries
+    /// raked cutting blades round its rim (owner, 12 Dec), inside the box; B's wheels and C's discs stand close (owner, 12 Dec:
+    /// "With the harvest blades, B and C should be more dense with wheels"). A bladed rings on a drum, B bladed hub wheels on a
+    /// shaft, C toothed saw discs.
+    /// </summary>
+    static void Harv(Sheet s, float W, float H, float D, char style)
+    {
+        float m = H, big = 0.42f * m, cy = big + 0.03f * m, cz = D - big - 0.02f * m, pl = 0.13f * m, ak = 0.14f * m;
+        s.Coat = true; s.Box(0, 0, 0, W, H, pl, HOUSE); s.Coat = false;                                          // mount plate, the whole back
+        s.Rect("+y", 0.15f, 0.03f, W - 0.15f, 0.06f, VIO);
+        for (int i = 0; i < (int)m; i++) s.Rect("+y", 0.15f + i * 0.24f, pl - 0.1f, 0.28f + i * 0.24f, pl - 0.07f, 0xf2f2f2); // tier bars along the plate's top
+        var arm = new[] { (0.1f * m, pl), (cy - 0.5f * big, cz - 0.1f * big), (cy, cz + 0.5f * big), (cy + 0.5f * big, cz - 0.1f * big), (0.9f * m, pl) };
+        s.Coat = true; s.Prism(arm, 0, ak, HOUSE); s.Coat = false; s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, 0, ak, DP, 16, keep: 0);                 // far arm and its bearing
+        float run = W - 2 * ak, p = style switch { 'A' => 0.22f + 0.14f * m, 'B' => 0.2f + 0.1f * m, _ => 0.18f + 0.1f * m };
+        int cnt = (int)((run - 0.1f * m) / p);
+        var teeth = Enumerable.Range(0, cnt).Select(k => ak + (run - (cnt - 1) * p) / 2 - 0.2f * p + p * k).ToArray();
+        s.Moving = PartMotion.Spin(s.Point(0, cy, cz), s.Axis(0), 3f);
+        void Blades(float x0, float x1, float r0, int n, float ph = 0)
+        {
+            s.Fine = true;
+            for (int k = 0; k < n; k++)
+            {
+                float a = ph + MathF.Tau * k / n, d = MathF.PI / n;
+                s.Prism(new[] { (cy + r0 * MathF.Sin(a - d), cz + r0 * MathF.Cos(a - d)), (cy + r0 * MathF.Sin(a + d), cz + r0 * MathF.Cos(a + d)),
+                                (cy + big * MathF.Sin(a + 1.3f * d), cz + big * MathF.Cos(a + 1.3f * d)) }, x0, x1, BLADE);
+            }
+            s.Fine = false;
+        }
+        if (style == 'A')
+        {
+            s.Drum(0, cy, cz, ak, W - ak, 0.6f * big, 0.8f * big, teeth, 0.4f * p, DK, 0xc8ccd4);
+            for (int i = 0; i < teeth.Length; i++) Blades(teeth[i], teeth[i] + 0.4f * p, 0.78f * big, 10, i * 0.3f);
+        }
+        else if (style == 'B')
+        {
+            s.Drum(0, cy, cz, ak, W - ak, 0.3f * big, 0.55f * big, teeth.Select(t => t + 0.1f * p).ToArray(), 0.08f * p, DK, 0x8b93a3, 16);
+            for (int i = 0; i < teeth.Length; i++) Blades(teeth[i] + 0.1f * p, teeth[i] + 0.18f * p, 0.53f * big, 6, i * 0.5f);
+        }
+        else
+        {
+            s.Drum(0, cy, cz, ak, W - ak, 0.25f * big, 0.84f * big, teeth.Select(t => t + 0.12f * p).ToArray(), 0.16f * p, DK, 0xc8ccd4, 18);
+            foreach (float t in teeth) Blades(t + 0.12f * p, t + 0.28f * p, 0.82f * big, 16);
+        }
+        s.Moving = null;
+        s.Coat = true; s.Prism(arm, W - ak, W, HOUSE); s.Coat = false; s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, W - ak, W, DP, 16, glowCap: VIO, keep: W - ak);
+    }
+
+    /// <summary>A mining laser's mode lights on the last box's face: violet lit in mine mode, green lit in repair (its block's other mode), the other dark.</summary>
+    static void ModeLights(Sheet s, string face, float u, float v)
+    {
+        foreach (bool repair in new[] { false, true })
+        {
+            s.Mode = repair;
+            s.Rect(face, u, v, u + 0.15f, v + 0.14f, VIO, !repair); s.Rect(face, u + 0.25f, v, u + 0.4f, v + 0.14f, GRN, repair);
+        }
+        s.Mode = null;
+    }
+
+    // ==================================================================== WEAPONS (cyan)
+    // Shaped per weapon (owner, 12 Dec; docs ship-weapons-spec.md and weapons-sheet-src/weapons_sheet.py, option A): each its own
+    // form, no tiers. Every weapon seals only its mount face (its underside), so its body stands in from its other faces.
+
+    const float Rail = 0.1f, Inset = 0.08f;
+
+    /// <summary>
+    /// A fixed gun's mount rail and receiver, drawn at its own size (1 × 1 × its length, the sheet's +z its muzzle end): a rail the
+    /// whole underside (its mount face, the only face it seals) and a plain steel receiver <paramref name="depth"/> long, set in from
+    /// its other faces, a cyan stripe inlaid along its top. Returns the bore's height.
+    /// </summary>
+    static float Receiver(Sheet s, float W, float D, float depth)
+    {
+        s.Box(0, 0, 0, W, Rail, D, DP);
+        s.Box(Inset, Rail, 0, W - Inset, 1 - Inset, depth, ST);
+        s.Rect("+y", 0.12f, 0.15f, 0.19f, depth - 0.15f, CYN, true);
+        return (Rail + 1 - Inset) / 2;
+    }
+
+    /// <summary>The gatling: a receiver two blocks long with its feed hatch inlaid, a collar, and six open-bored barrels round a hub that spin up while it fires.</summary>
+    static void GunGatling(Sheet s, float W, float H, float D)
+    {
+        float y = Receiver(s, W, D, 2f), x = W / 2;
+        s.Rect("+x", 0.4f, 0.3f, 1.3f, 0.62f, DK);
+        s.Frustum(2, x, y, 0.3f, 0.3f, 2f, 2.2f, DP);
+        s.Moving = PartMotion.Spin(s.Point(x, y, 0), s.Axis(2), 14f);
+        s.Frustum(2, x, y, 0.07f, 0.07f, 2.2f, 3.85f, DK, 12);
+        for (int i = 0; i < 6; i++)
+        {
+            float bx = x + 0.16f * MathF.Cos(MathF.Tau * i / 6), by = y + 0.16f * MathF.Sin(MathF.Tau * i / 6);
+            s.Frustum(2, bx, by, 0.055f, 0.055f, 2.2f, D, BORE, 12, runsOn: true);
+            s.Bore(2, bx, by, 0.03f, 0.055f, BORE, D, 0.3f, 12);
+        }
+        s.Frustum(2, x, y, 0.25f, 0.25f, 2.9f, 2.98f, DP);
+        s.Frustum(2, x, y, 0.25f, 0.25f, 3.55f, 3.65f, DP);
+        s.Moving = null;
+    }
+
+    /// <summary>The cannon, drawn as the railgun: a receiver three blocks long ringed with inlaid coils, one long barrel on a support, a muzzle brake.</summary>
+    static void GunCannon(Sheet s, float W, float H, float D)
+    {
+        float y = Receiver(s, W, D, 3f), x = W / 2;
+        foreach (float t in new[] { 0.6f, 1.2f, 1.8f, 2.4f })
+        {
+            s.Rect("+x", 3f - t - 0.12f, 0.06f, 3f - t, 0.76f, 0xb87333);
+            s.Rect("-x", t, 0.06f, t + 0.12f, 0.76f, 0xb87333);
+        }
+        s.Frustum(2, x, y, 0.13f, 0.13f, 3f, 5.84f, BORE, runsOn: true);
+        s.Frustum(2, x, y, 0.2f, 0.2f, 4.3f, 4.5f, DP);
+        s.Box(x - 0.06f, Rail, 4.34f, x + 0.06f, y - 0.15f, 4.46f, DP);
+        s.Frustum(2, x, y, 0.2f, 0.2f, 5.6f, 5.78f, DP);
+        s.Frustum(2, x, y, 0.2f, 0.2f, 5.84f, D, DP, runsOn: true);
+        s.Bore(2, x, y, 0.07f, 0.2f, DP, D, 0.5f, 24);
+    }
+
+    /// <summary>The rocket launcher: a box launcher with four tubes open at its front, vents at its back.</summary>
+    static void GunRocket(Sheet s, float W, float H, float D)
+    {
+        s.Box(0, 0, 0, W, Rail, D, DP);
+        float x0 = Inset, y0 = Rail;
+        var tubes = new[] { (0.3f, 0.3f), (0.7f, 0.3f), (0.3f, 0.72f), (0.7f, 0.72f) }
+            .Select(c => new Sheet.Hollow("+z", s.Disc("+z", c.Item1 - x0, c.Item2 - y0, 0.16f, 16), 1.4f, HB, BOREHOLE, Bore: true)).ToArray();
+        s.HBox(x0, y0, 0, W - Inset, 1 - Inset, D, ST, tubes);
+        foreach (float t in new[] { 0.3f, 0.7f })
+        {
+            s.Rect("+x", D - t - 0.08f, 0.2f, D - t, 0.62f, DK);
+            s.Rect("-x", t, 0.2f, t + 0.08f, 0.62f, DK);
+        }
+        s.Rect("+y", 0.12f, 0.2f, 0.19f, D - 0.2f, CYN, true);
+    }
+
+    /// <summary>The laser: a housing, then a stepped emitter ringed with ribs, and its lens lit at the end.</summary>
+    static void GunLaser(Sheet s, float W, float H, float D)
+    {
+        float y = Receiver(s, W, D, 2.2f), x = W / 2;
+        s.Rect("+x", 0.3f, 0.3f, 1.0f, 0.62f, DK);
+        s.Frustum(2, x, y, 0.32f, 0.32f, 2.2f, 2.3f, DP);
+        s.Frustum(2, x, y, 0.24f, 0.24f, 2.3f, 3f, BORE);
+        foreach (float t in new[] { 2.35f, 2.55f, 2.75f }) s.Frustum(2, x, y, 0.3f, 0.3f, t, t + 0.08f, DK, caps: false);
+        s.Frustum(2, x, y, 0.2f, 0.2f, 3f, 3.75f, DP);
+        s.Frustum(2, x, y, 0.17f, 0.17f, 3.75f, D, DK, glowCap: CYN);
+    }
+
+    /// <summary>The salvage laser, the mining laser on a fixed mount: a receiver two blocks long, then its working end.</summary>
+    static void GunSalvage(Sheet s, float W, float H, float D) => SalvageEnd(s, 1, W / 2, Receiver(s, W, D, 2f), 2f, D);
+
+    /// <summary>
+    /// The mining laser's style B (owner, 13 Dec: "have the scavenger laser look as an alter to the mining laser"): the salvage
+    /// laser at its size, a housing filling the back half (its mount face), then the salvage laser's working end, as many times
+    /// the gun's as the laser is wide.
+    /// </summary>
+    static void LaserSalvage(Sheet s, float W, float H, float D)
+    {
+        Housing(s, W, H, D / 2, (int)MathF.Round(W));
+        SalvageEnd(s, W, W / 2, H / 2, D / 2, D);
+    }
+
+    /// <summary>
+    /// The salvage laser's working end, k times the fixed gun's (1 m across), on the front of the box just drawn: its mode lights on
+    /// that box's flank, twin prongs from z0 to the front above and below the bore line (x, y), the emitter between them, and its
+    /// beam to the prongs' tips.
+    /// </summary>
+    static void SalvageEnd(Sheet s, float k, float x, float y, float z0, float D)
+    {
+        ModeLights(s, "+x", 0.3f * k, 0.6f * k);
+        foreach (float dy in new[] { -0.41f, 0.28f }) s.Box(x - 0.2f * k, y + dy * k, z0, x + 0.2f * k, y + (dy + 0.13f) * k, D, DP);
+        s.Frustum(2, x, y, 0.15f * k, 0.15f * k, z0, z0 + 0.45f * k, DK, glowCap: VIO);
+        Beam(s, x, y, z0 + 0.45f * k, D - 0.02f);
+    }
+
+    /// <summary>A laser's beam, from its emitter to the prongs' tips: fine and lit, pulsing.</summary>
+    static void Beam(Sheet s, float x, float y, float z0, float z1)
+    {
+        var moving = s.Moving;
+        s.Moving = moving ?? PartMotion.Pulse(3f);
+        s.Fine = true;
+        s.Box(x - 0.03f, y - 0.03f, z0, x + 0.03f, y + 0.03f, z1, VIO, glow: true);
+        s.Fine = false;
+        s.Moving = moving;
+    }
+
+    /// <summary>
+    /// A turret's still part and its ring, drawn at its own size (the sheet's +z its zero bearing): a plain steel mount plate
+    /// filling its footprint (its mount face, the only face it seals) with cyan marks inlaid at its corners, the ring's lower race,
+    /// and, yawing from here on, the turntable riding on it. Returns the middle.
+    /// </summary>
+    static float Mount(Sheet s, float W, float D, float plate, float top, float r)
+    {
+        float c = W / 2;
+        s.Box(0, 0, 0, W, plate, D, ST);
+        foreach (var (u, v) in new[] { (0.1f, 0.1f), (W - 0.3f, 0.1f), (0.1f, D - 0.3f), (W - 0.3f, D - 0.3f) }) s.Rect("+y", u, v, u + 0.2f, v + 0.2f, CYN, true);
+        s.Frustum(1, c, c, r, r, plate, top - 0.08f, DK);
+        s.Moving = PartMotion.Yaw(s.Point(c, 0, c), s.Axis(1));
+        s.Frustum(1, c, c, r - 0.06f, r - 0.06f, top - 0.08f, top, ST);
+        return c;
+    }
+
+    /// <summary>
+    /// A turret's head, yawing: plain steel from z0 to z1 along its bearing (from the middle), hw each side, y0 to y1, with its pitch
+    /// slot, sw each side of the middle, cut down to fy and back to zb, open through its front and its roof so its barrels swing up
+    /// clear of it; the trunnions' bosses on the slot's walls at the pivot's height pv, cyan stripes inlaid along its flanks, a vent at its back.
+    /// </summary>
+    static void Head(Sheet s, float c, float z0, float z1, float hw, float y0, float y1, float sw, float fy, float zb, float pv)
+    {
+        s.Box(c - hw, y0, c + z0, c + hw, fy, c + z1, ST);
+        s.Box(c - sw, fy, c + z0, c + sw, y1, c + zb, ST);
+        s.Rect("-z", 0.06f, 0.1f, 2 * sw - 0.06f, MathF.Min(0.4f, y1 - fy - 0.2f), DK);
+        float len = z1 - z0, h = y1 - fy, boss = MathF.Min(0.3f, MathF.Min(y1 - pv, pv - fy) - 0.03f);
+        s.Box(c - hw, fy, c + z0, c - sw, y1, c + z1, ST);
+        s.Rect("-x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Decal("+x", s.Disc("+x", z1, pv - fy, boss), DK);
+        s.Box(c + sw, fy, c + z0, c + hw, y1, c + z1, ST);
+        s.Rect("+x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Decal("-x", s.Disc("-x", -z0, pv - fy, boss), DK);
+    }
+
+    /// <summary>
+    /// From here on its pieces pitch about the pivot at <paramref name="pv"/> on the yaw's axis, least to most (degrees), and yaw with
+    /// the head: first the trunnion, a drum of radius <paramref name="r"/> across the slot (sw each side), its ends turning on the slot's walls.
+    /// </summary>
+    static void Pitch(Sheet s, float c, float pv, float least, float most, float sw, float r)
+    {
+        s.Moving = PartMotion.Pitch(s.Point(c, pv, c), -s.Axis(0), least * MathF.PI / 180f, most * MathF.PI / 180f);
+        if (r > 0) s.Frustum(0, pv, c, r, r, c - sw, c + sw, DP, 20);
+    }
+
+    /// <summary>A barrel along the bearing at (x, y), r round, from z0 to z1 where its muzzle piece (brake, flash hider) takes over, a cyan band at <paramref name="band"/>.</summary>
+    static void Barrel(Sheet s, float x, float y, float r, float z0, float z1, float band)
+    {
+        s.Frustum(2, x, y, r, r, z0, z1, BORE, 14, runsOn: true);
+        s.Frustum(2, x, y, r + 0.015f, r + 0.015f, band, band + 0.06f, CYN, 14, caps: false);
+    }
+
+    /// <summary>The minigun turret, 3 × 3 × 3: a rotary of six barrels on its cradle that spins up while it fires, like the gatling.</summary>
+    static void TurMinigun(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.05f;
+        Head(s, c, -0.75f, 0.55f, 0.55f, 0.5f, 1.4f, 0.3f, 0.75f, -0.3f, pv);
+        Pitch(s, c, pv, -10, 80, 0.3f, 0.22f);
+        s.Frustum(2, c, pv, 0.1f, 0.1f, c, c + 0.32f, DK, 16);
+        s.Moving = PartMotion.Spin(s.Point(c, pv, 0), s.Axis(2), 14f) with { Rides = MotionKind.Pitch };
+        s.Frustum(2, c, pv, 0.06f, 0.06f, c + 0.32f, c + 1.36f, DK, 12);
+        for (int i = 0; i < 6; i++)
+        {
+            float bx = c + 0.1f * MathF.Cos(MathF.Tau * i / 6), by = pv + 0.1f * MathF.Sin(MathF.Tau * i / 6);
+            s.Frustum(2, bx, by, 0.035f, 0.035f, c + 0.32f, c + 1.45f, BORE, 10, runsOn: true);
+            s.Bore(2, bx, by, 0.018f, 0.035f, BORE, c + 1.45f, 0.15f, 10);
+        }
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 0.32f, c + 0.46f, DP, 16);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 0.86f, c + 0.92f, CYN, 16, caps: false);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c + 1.2f, c + 1.28f, DP, 16);
+        s.Moving = null;
+    }
+
+    /// <summary>The flak turret, 3 × 3 × 3: a breech block on its cradle and four short barrels in a square, each with a muzzle brake.</summary>
+    static void TurFlak(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.15f;
+        Head(s, c, -0.85f, 0.6f, 0.65f, 0.5f, 1.55f, 0.38f, 0.75f, -0.33f, pv);
+        Pitch(s, c, pv, -10, 80, 0.38f, 0.25f);
+        s.Box(c - 0.3f, pv - 0.26f, c + 0.1f, c + 0.3f, pv + 0.26f, c + 0.55f, DP);
+        foreach (float x in new[] { -0.12f, 0.12f })
+            foreach (float y in new[] { -0.12f, 0.12f })
+            {
+                Barrel(s, c + x, pv + y, 0.055f, c + 0.55f, c + 1.18f, c + 0.8f);
+                s.Frustum(2, c + x, pv + y, 0.08f, 0.08f, c + 1.18f, c + 1.32f, DP, 12, runsOn: true);
+                s.Bore(2, c + x, pv + y, 0.03f, 0.08f, DP, c + 1.32f, 0.3f, 12);
+                s.Frustum(2, c + x, pv + y, 0.085f, 0.085f, c + 1.22f, c + 1.26f, HB, 12, caps: false);
+            }
+        s.Moving = null;
+    }
+
+    /// <summary>Point defence, 2 × 2 × 3: a compact head, a radar dome over its back, a short gun.</summary>
+    static void TurPd(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.15f, 0.4f, 0.8f), pv = 0.8f;
+        Head(s, c, -0.45f, 0.45f, 0.4f, 0.4f, 1.25f, 0.17f, 0.6f, -0.2f, pv);
+        float r = 0.25f, back = c - 0.2f;
+        for (int i = 0; i < 4; i++)
+        {
+            float a0 = MathF.PI / 2 * i / 4, a1 = MathF.PI / 2 * (i + 1) / 4;
+            s.Frustum(1, c, back, r * MathF.Cos(a0), r * MathF.Cos(a1), 1.25f + r * MathF.Sin(a0), 1.25f + r * MathF.Sin(a1), i == 1 ? CYN : LT, 20);
+        }
+        Pitch(s, c, pv, -5, 55, 0.17f, 0.16f);
+        Barrel(s, c, pv, 0.08f, c + 0.1f, c + 0.8f, c + 0.6f);
+        s.Frustum(2, c, pv, 0.1f, 0.1f, c + 0.8f, c + 0.93f, DP, 14, runsOn: true);
+        s.Bore(2, c, pv, 0.045f, 0.1f, DP, c + 0.93f, 0.3f, 14);
+        s.Moving = null;
+    }
+
+    /// <summary>The rocket turret, 3 × 3 × 3: a yoke on the turntable holding a launcher pod of four open tubes.</summary>
+    static void TurRocket(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.15f;
+        s.Box(c - 0.6f, 0.5f, c - 0.6f, c + 0.6f, 0.65f, c + 0.6f, ST);
+        s.Rect("-z", 0.2f, 0.03f, 1f, 0.12f, DK);
+        foreach (float x in new[] { c - 0.6f, c + 0.45f }) s.Box(x, 0.65f, c - 0.2f, x + 0.15f, pv + 0.2f, c + 0.2f, ST);
+        Pitch(s, c, pv, -10, 60, 0, 0);
+        s.HBox(c - 0.45f, pv - 0.35f, c - 0.3f, c + 0.45f, pv + 0.35f, c + 1.08f, ST, new[] { (0.22f, 0.18f), (0.68f, 0.18f), (0.22f, 0.52f), (0.68f, 0.52f) }
+            .Select(q => new Sheet.Hollow("+z", s.Disc("+z", q.Item1, q.Item2, 0.15f, 16), 0.9f, HB, BOREHOLE, Bore: true)).ToArray());
+        s.Rect("+x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
+        s.Rect("-x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
+        s.Moving = null;
+    }
+
+    /// <summary>The mining and salvage turret, 3 × 3 × 3: the salvage laser's emitter and prongs on a head with its mode lights.</summary>
+    static void TurSalvage(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.2f, 0.5f, 1.2f), pv = 1.05f;
+        Head(s, c, -0.7f, 0.6f, 0.55f, 0.5f, 1.5f, 0.22f, 0.75f, -0.25f, pv);
+        ModeLights(s, "+x", 0.4f, 0.2f);
+        Pitch(s, c, pv, -10, 80, 0.22f, 0.2f);
+        s.Frustum(2, c, pv, 0.15f, 0.15f, c, c + 0.8f, DK, glowCap: VIO);
+        foreach (float y in new[] { pv + 0.1f, pv - 0.17f }) s.Box(c - 0.12f, y, c + 0.75f, c + 0.12f, y + 0.07f, c + 1.43f, DP);
+        Beam(s, c, pv, c + 0.8f, c + 1.41f);
+        s.Moving = null;
+    }
+
+    /// <summary>The plasma turret, 4 × 4 × 4: a heavy head, one fat barrel ringed with lit coils, its charge glowing at the bottom of its bore.</summary>
+    static void TurPlasma(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.25f, 0.6f, 1.7f), pv = 1.35f;
+        Head(s, c, -1.2f, 0.9f, 0.9f, 0.6f, 2f, 0.5f, 0.9f, -0.4f, pv);
+        Pitch(s, c, pv, -10, 80, 0.5f, 0.35f);
+        s.Box(c - 0.45f, pv - 0.3f, c + 0.3f, c + 0.45f, pv + 0.3f, c + 0.5f, DP);
+        s.Frustum(2, c, pv, 0.2f, 0.2f, c + 0.5f, c + 1.75f, BORE, 20, runsOn: true);
+        foreach (float t in new[] { 1.1f, 1.33f, 1.56f }) s.Frustum(2, c, pv, 0.24f, 0.24f, c + t, c + t + 0.08f, CYN, 20, glow: true, caps: false);
+        s.Frustum(2, c, pv, 0.225f, 0.225f, c + 1.75f, c + 1.93f, DP, 20, runsOn: true);
+        s.Bore(2, c, pv, 0.12f, 0.225f, DP, c + 1.93f, 0.45f, 20, glow: CYN);
+        s.Moving = null;
+    }
+
+    /// <summary>The artillery turret, 5 × 5 × 5: a low, wide head, a large mantlet, one heavy barrel in a recoil sleeve with a muzzle brake.</summary>
+    static void TurArtillery(Sheet s, float W, float H, float D)
+    {
+        float c = Mount(s, W, D, 0.3f, 0.7f, 2.1f), pv = 1.5f;
+        Head(s, c, -1.5f, 1.1f, 1.4f, 0.7f, 1.85f, 0.55f, 0.98f, -0.5f, pv);
+        Pitch(s, c, pv, -5, 75, 0.55f, 0.42f);
+        s.Box(c - 0.5f, pv - 0.42f, c + 0.3f, c + 0.5f, pv + 0.42f, c + 0.55f, DP);
+        s.Rect("+z", 0.08f, 0.1f, 0.2f, 0.74f, DK);
+        s.Rect("+z", 0.8f, 0.1f, 0.92f, 0.74f, DK);
+        s.Frustum(2, c, pv, 0.27f, 0.27f, c + 0.55f, c + 1.3f, ST, 20);
+        s.Frustum(2, c, pv, 0.28f, 0.28f, c + 1.0f, c + 1.06f, CYN, 20, caps: false);
+        Barrel(s, c, pv, 0.18f, c + 1.3f, c + 2.2f, c + 1.9f);
+        s.Frustum(2, c, pv, 0.26f, 0.26f, c + 2.2f, c + 2.42f, DP, 20, runsOn: true);
+        foreach (float t in new[] { 2.26f, 2.34f }) s.Frustum(2, c, pv, 0.265f, 0.265f, t, t + 0.04f, HB, 20, caps: false);
+        s.Bore(2, c, pv, 0.1f, 0.26f, DP, c + 2.42f, 0.7f, 20);
+        s.Moving = null;
+    }
+
+    static void LightA(Sheet s, float W, float H, float D) { s.Box(0.15f, 0, 0.15f, 0.85f, 0.08f, 0.85f, DP); s.Box(0.25f, 0.08f, 0.25f, 0.75f, 0.12f, 0.75f, LAMP, true); }
+    static void LightB(Sheet s, float W, float H, float D) { s.Box(0.3f, 0, 0.3f, 0.7f, 0.1f, 0.7f, DP); s.Frustum(1, 0.5f, 0.5f, 0.17f, 0.17f, 0.1f, 0.45f, LAMP, glow: true, glowCap: LAMP, keep: 0.1f); }
+
+    /// <summary>A ladder, against the back (mount) side of its block.</summary>
+    /// <summary>Two rails standing off the wall it hangs on, each held to it by two brackets, and four rungs between them.</summary>
+    static void Ladder(Sheet s, float W, float H, float D)
+    {
+        foreach (float x in new[] { 0.12f, 0.8f })
+        {
+            s.Box(x, 0, 0.04f, x + 0.08f, 1, 0.12f, DK);
+            foreach (float y in new[] { 0.08f, 0.85f }) s.Box(x + 0.01f, y, 0, x + 0.07f, y + 0.06f, 0.04f, DK);
+        }
+        foreach (float y in new[] { 0.12f, 0.37f, 0.62f, 0.87f }) s.Box(0.2f, y, 0.05f, 0.8f, y + 0.05f, 0.11f, DK);
+    }
+
+    /// <summary>
+    /// A look's drawing frame and what it has made: the scripts' scene (boxes, round pieces, wedges, decals, hollows) in sheet
+    /// metres, each piece turned into box units on the type.
+    /// </summary>
+    public sealed class Sheet
+    {
+        public readonly List<Part> Parts = new(), Detail = new();
+        public readonly float W, H, D;
+        /// <summary>Below 0: drawn inside a hollow (the sheet's negative layers), so detail, hidden with its face.</summary>
+        public float Layer;
+        /// <summary>Pieces made while set are fine detail on what they're fixed to (a harvester's blades).</summary>
+        public bool Fine;
+        /// <summary>How the pieces made while set move (none: still).</summary>
+        public PartMotion? Moving;
+        /// <summary>Pieces made while set are a door's leaf: there only while it is closed.</summary>
+        public bool Leaf;
+        /// <summary>Pieces made while set are body in their own colour (a housing, a door's leaf): they take the block's paint.</summary>
+        public bool Coat;
+        /// <summary>Pieces made while set show only in the block's main mode (false) or only in its other mode (true).</summary>
+        public bool? Mode;
+        /// <summary>A living fitting's form: how it joins its like neighbours (<see cref="Joins"/>), which its builder draws.</summary>
+        public int Form;
+
+        // Where a builder's own frame lies in the look's (the sheet's put): turned by quarter turns about y (1 faces -x), moved,
+        // then mirrored in x across the box. An island's two runs, a wall piece set against the back of its cells, a corner's mirror.
+        int _turn;
+        float _tw, _td;
+        Vector3 _move;
+        bool _mirror;
+
+        /// <summary>Sets where the builder's frame lies from here on: a piece <paramref name="w"/> by <paramref name="d"/> turned, moved by (x, z) and mirrored.</summary>
+        public void Frame(int turn = 0, float w = 0, float d = 0, float x = 0, float z = 0, bool mirror = false) =>
+            (_turn, _tw, _td, _move, _mirror) = (turn & 3, w, d, new Vector3(x, 0, z), mirror);
+
+        Vector3 Framed(Vector3 p)
+        {
+            var (x, z) = _turn switch { 1 => (_td - p.Z, p.X), 2 => (_tw - p.X, _td - p.Z), 3 => (p.Z, _tw - p.X), _ => (p.X, p.Z) };
+            Vector3 q = new Vector3(x, p.Y, z) + _move;
+            return _mirror ? q with { X = W - q.X } : q;
+        }
+
+        Vector3 FramedVector(Vector3 v) => Framed(v) - Framed(Vector3.Zero);
+
+        readonly Vector3 _drawn, _true, _ex, _ey, _ez;
+        readonly Vector3 _k, _off; // sheet metres to true metres: scaled by _k, then moved by _off
+        readonly int _tier;
+        float _x0, _y0, _z0, _x1, _y1, _z1;
+        Dir? _hollow;
+
+        public Sheet(BlockType t, Dir front, Vector3? drawn, string even = "")
+        {
+            _ez = front.Normal();
+            _ey = front.Axis() == 1 ? -Vector3.UnitZ : Vector3.UnitY;
+            _ex = Vector3.Cross(_ey, _ez);
+            Vector3 size = t.Size.ToVector3();
+            _true = new Vector3(MathF.Abs(Vector3.Dot(_ex, size)), MathF.Abs(Vector3.Dot(_ey, size)), MathF.Abs(Vector3.Dot(_ez, size)));
+            _drawn = drawn ?? _true;
+            (W, H, D) = (_drawn.X, _drawn.Y, _drawn.Z);
+            _k = _true / _drawn;
+            if (even.Length > 0)
+            {
+                float k = even.Min(a => Geometry.Get(_k, a - 'x'));
+                foreach (char a in even) _k = Geometry.Set(_k, a - 'x', k);
+            }
+            _off = (_true - _drawn * _k) * 0.5f;
+            Match tier = Regex.Match(t.Id, @"-t(\d)$");
+            _tier = tier.Success ? int.Parse(tier.Groups[1].Value) : 0;
+        }
+
+        /// <summary>A sheet point in the type's box units.</summary>
+        public Vector3 Point(float x, float y, float z)
+        {
+            Vector3 q = (Framed(new Vector3(x, y, z)) * _k + _off) / _true - new Vector3(0.5f);
+            return _ex * q.X + _ey * q.Y + _ez * q.Z;
+        }
+
+        /// <summary>A sheet displacement (metres) in box units.</summary>
+        public Vector3 Vector(float x, float y, float z)
+        {
+            Vector3 q = FramedVector(new Vector3(x, y, z)) * _k / _true;
+            return _ex * q.X + _ey * q.Y + _ez * q.Z;
+        }
+
+        /// <summary>A sheet axis (0 x, 1 y, 2 z) in the type's frame.</summary>
+        public Vector3 Axis(int a) => a == 0 ? _ex : a == 1 ? _ey : _ez;
+
+        Vector3 Normal(Vector3 sheetNormal) => TrueNormal(sheetNormal / _k);
+
+        /// <summary>A normal at the true size, in the sheet's axes, carried into the box.</summary>
+        Vector3 TrueNormal(Vector3 trueNormal)
+        {
+            Vector3 n = trueNormal * _true;
+            return Vector3.Normalize(_ex * n.X + _ey * n.Y + _ez * n.Z);
+        }
+
+        Dir FaceDir(string face)
+        {
+            Vector3 f = FramedVector(Geometry.Set(Vector3.Zero, face[1] - 'x', face[0] == '+' ? 1 : -1));
+            Vector3 n = _ex * f.X + _ey * f.Y + _ez * f.Z;
+            return Dirs.Closest(n);
+        }
+
+        // ---- pieces ---------------------------------------------------------------------------------------------------
+
+        static readonly Dictionary<(uint, bool, float), PartFinish> Finishes = new();
+
+        static PartFinish FinishOf(uint col, bool glow, float pulse)
+        {
+            lock (Finishes)
+            {
+                if (!Finishes.TryGetValue((col, glow, pulse), out PartFinish f))
+                    Finishes[(col, glow, pulse)] = f = new PartFinish { Color = col, Texture = FaceTexture.Smooth, Anim = pulse > 0 ? LightAnim.Pulse : LightAnim.Steady, Speed = pulse > 0 ? pulse : 0.5f };
+                return f;
+            }
+        }
+
+        Part Add(List<Polygon> polygons, uint col, bool glow, float pulse = 0f, Dir? mount = null, bool detail = false)
+        {
+            var points = polygons.SelectMany(p => p.Points).ToArray();
+            bool body = (col == ST || Coat) && !glow;
+            bool glass = col == Glazing;
+            var part = new Part
+            {
+                Polygons = polygons, Min = points.Aggregate(Vector3.Min), Max = points.Aggregate(Vector3.Max),
+                Style = body ? PartStyle.Body : glass ? PartStyle.Glass : glow || pulse > 0 ? PartStyle.Glow : PartStyle.Dark,
+                Finish = FinishOf(col, glow, pulse),
+                Motion = Moving,
+                ClosedOnly = Leaf,
+                MainOnly = Mode == false,
+                AltOnly = Mode == true,
+            };
+            if (Moving is { Kind: MotionKind.Pulse } m && part.Style == PartStyle.Glow) part.Finish = FinishOf(col, true, m.Rate);
+            bool inside = detail || Layer < 0 || Fine;
+            if (inside) part.Mount = mount ?? (Layer < 0 ? _hollow : null);
+            (inside ? Detail : Parts).Add(part);
+            return part;
+        }
+
+        /// <summary>Sheet metres for a true length up the box (a 1 cm sill stays 1 cm on every size).</summary>
+        public float TrueY(float metres) => metres / _k.Y;
+
+        /// <summary>Sets the box that face pieces (<see cref="Decal"/>) lie on, without drawing it.</summary>
+        public void Plane(float x0, float y0, float z0, float x1, float y1, float z1) => (_x0, _y0, _z0, _x1, _y1, _z1) = (x0, y0, z0, x1, y1, z1);
+
+        /// <summary>The convex hull of sheet points.</summary>
+        /// <summary>A four-sided spike, fine detail on what it is fixed to: a square base of half-width r centred at <paramref name="at"/>, its point length along d.</summary>
+        public Part Spike(Vector3 at, Vector3 d, float r, float length, uint col)
+        {
+            d = Vector3.Normalize(d);
+            Vector3 a = Vector3.Normalize(Vector3.Cross(d, MathF.Abs(d.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX)), b = Vector3.Cross(d, a);
+            bool fine = Fine;
+            Fine = true;
+            Part spike = Hull(col, at + r * (a + b), at + r * (b - a), at - r * (a + b), at + r * (a - b), at + length * d);
+            Fine = fine;
+            return spike;
+        }
+
+        public Part Hull(uint col, params Vector3[] points) => Add(Geometry.ConvexHull(points.Select(p => Point(p.X, p.Y, p.Z)).ToList()), col, false);
+
+        public Part Box(float x0, float y0, float z0, float x1, float y1, float z1, uint col, bool glow = false, float pulse = 0f)
+        {
+            (_x0, _y0, _z0, _x1, _y1, _z1) = (x0, y0, z0, x1, y1, z1);
+            var points = new List<Vector3>();
+            foreach (float x in new[] { x0, x1 }) foreach (float y in new[] { y0, y1 }) foreach (float z in new[] { z0, z1 }) points.Add(Point(x, y, z));
+            return Add(Geometry.ConvexHull(points), col, glow, pulse);
+        }
+
+        /// <summary>A whole body of plain steel, the box's size, with hollows cut in it.</summary>
+        public HollowPiece[] Body(params Hollow[] hollows) => HBox(0, 0, 0, W, H, D, ST, hollows);
+
+        /// <summary>
+        /// A round piece along an axis (0 x, 1 y, 2 z) centred at (c0, c1) on the other two, radius r0 at t0 to r1 at t1. It stays
+        /// round on any size: its radius scales by the smaller of the two cross factors. A piece that runs (a shaft, barrel, drum,
+        /// tank, mast, bore: the default) stretches along its axis with the block; one that keeps its proportions (a dish, lens,
+        /// ball, ring, bearing) names <paramref name="keep"/>, where along the axis it is anchored, and scales whole by the
+        /// smallest factor about that anchor.
+        /// </summary>
+        public Part Frustum(int axis, float c0, float c1, float r0, float r1, float t0, float t1, uint col, int n = 24, uint? glowCap = null, bool caps = true, bool glow = false, float pulse = 0f, float? keep = null, bool runsOn = false)
+        {
+            Vector3 scale = RoundScale(axis, keep);
+            Vector3 Box(float t, float a, float b) => Round(axis, c0, c1, t, a, b, keep);
+            var points = new List<Vector3>();
+            for (int i = 0; i < n; i++)
+            {
+                float a = MathF.Tau * i / n;
+                if (r0 > 1e-5f || i == 0) points.Add(Box(t0, r0 * MathF.Cos(a), r0 * MathF.Sin(a)));
+                if (r1 > 1e-5f || i == 0) points.Add(Box(t1, r1 * MathF.Cos(a), r1 * MathF.Sin(a)));
+            }
+            List<Polygon> polygons = Geometry.ConvexHull(points);
+            Vector3 along = Axis(axis), start = Box(t0, 0, 0);
+            float end1 = Vector3.Dot(Box(t1, 0, 0) - start, along);
+            bool Cap(Polygon p, float end) => p.Points.All(q => MathF.Abs(Vector3.Dot(q - start, along) - end) < 1e-4f);
+            // Smooth round the side: each point's normal is the cone's, worked at the true size and carried into the box.
+            Vector3 axisSheet = Geometry.Set(Vector3.Zero, axis, 1), startTrue = ToTrue(start);
+            float length = (t1 - t0) * Geometry.Get(scale, axis), flare = (r1 - r0) * Geometry.Get(scale, (axis + 1) % 3);
+            foreach (Polygon p in polygons)
+                if (!Cap(p, 0) && !Cap(p, end1))
+                    p.Normals = p.Points.Select(q =>
+                    {
+                        Vector3 radial = ToTrue(q) - startTrue;
+                        radial -= axisSheet * Vector3.Dot(radial, axisSheet);
+                        if (radial.LengthSquared() < 1e-10f) return p.Normal;
+                        return TrueNormal(Vector3.Normalize(Vector3.Normalize(radial) * MathF.Abs(length) - axisSheet * flare * MathF.Sign(length)));
+                    }).ToArray();
+            var capAt1 = polygons.Where(p => Cap(p, end1)).ToList();
+            if (!caps) polygons.RemoveAll(p => Cap(p, 0) || Cap(p, end1));
+            else if (glowCap != null || runsOn) polygons.RemoveAll(capAt1.Contains); // (running on into the next piece, a barrel into its brake, it has no end of its own)
+            Part part = Add(polygons, col, glow, pulse);
+            if (caps && glowCap is uint gc && capAt1.Count > 0) Add(capAt1, gc, true, pulse, detail: true).Mount = null;
+            return part;
+        }
+
+        /// <summary>
+        /// A curved band of a round piece's side along an axis (see <see cref="Frustum"/>), radius r from t0 to t1, from angle a0 to a1
+        /// (radians, from the first cross axis toward the second), in n flat steps facing out: a door of glass round a tube.
+        /// </summary>
+        public Part Band(int axis, float c0, float c1, float r, float t0, float t1, float a0, float a1, uint col, int n)
+        {
+            var polygons = new List<Polygon>();
+            Vector3 At(float t, float a) => Round(axis, c0, c1, t, r * MathF.Cos(a), r * MathF.Sin(a));
+            for (int i = 0; i < n; i++)
+            {
+                float u = a0 + (a1 - a0) * i / n, w = a0 + (a1 - a0) * (i + 1) / n, m = (u + w) / 2;
+                polygons.Add(Flat(new[] { At(t0, u), At(t0, w), At(t1, w), At(t1, u) }, At(t0, m) - Round(axis, c0, c1, t0, 0, 0)));
+            }
+            return Add(polygons, col, false);
+        }
+
+        /// <summary>How a round piece along an axis scales (see <see cref="Frustum"/>): its cross axes by the smaller factor, its own with the block unless it keeps its proportions.</summary>
+        Vector3 RoundScale(int axis, float? keep)
+        {
+            float cross = MathF.Min(Geometry.Get(_k, (axis + 1) % 3), Geometry.Get(_k, (axis + 2) % 3));
+            return keep == null ? Geometry.Set(new Vector3(cross), axis, Geometry.Get(_k, axis)) : new Vector3(MathF.Min(cross, Geometry.Get(_k, axis)));
+        }
+
+        /// <summary>A point of a round piece along an axis centred at (c0, c1), t along it and (a, b) across it, in box units: round on any size.</summary>
+        Vector3 Round(int axis, float c0, float c1, float t, float a, float b, float? keep = null)
+        {
+            Vector3 At(float tt, float aa, float bb) => axis switch { 0 => new Vector3(tt, c0 + aa, c1 + bb), 1 => new Vector3(c0 + aa, tt, c1 + bb), _ => new Vector3(c0 + aa, c1 + bb, tt) };
+            Vector3 anchor = At(keep ?? 0, 0, 0), p = anchor + (At(t, a, b) - anchor) * RoundScale(axis, keep) / _k;
+            return Point(p.X, p.Y, p.Z);
+        }
+
+        /// <summary>
+        /// A barrel's bore: the open end of a round piece along the axis that stops short of its end (<c>runsOn</c>) at
+        /// <paramref name="mouth"/>, facing up the axis: its end face a ring from the bore's radius <paramref name="r"/> out to its own
+        /// <paramref name="rim"/> in its colour, a dark tube <paramref name="depth"/> back into it, and its bottom (lit, a plasma charge's
+        /// glow). Drawn in <paramref name="n"/> steps, the piece's own, so the ring meets its rim corner to corner (nothing is cut, no
+        /// sliver, no z-fighting); round on any size, inside the piece; it seals nothing. Nothing may cross it: a barrel runs on into its
+        /// brake, and a ring round the barrels stands behind it. Its tube names the mouth (<see cref="Part.Mouth"/>), where a round leaves.
+        /// </summary>
+        public void Bore(int axis, float c0, float c1, float r, float rim, uint rimCol, float mouth, float depth, int n, uint? glow = null)
+        {
+            Vector3 along = Axis(axis);
+            Vector3[] Ring(float radius, float t) => Enumerable.Range(0, n).Select(i => Round(axis, c0, c1, t, radius * MathF.Cos(MathF.Tau * i / n), radius * MathF.Sin(MathF.Tau * i / n))).ToArray();
+            Vector3[] lip = Ring(r, mouth), edge = Ring(rim, mouth), back = Ring(r, mouth - depth);
+            Vector3 middle = Round(axis, c0, c1, mouth - depth, 0, 0);
+            var walls = new List<Polygon>();
+            var face = new List<Polygon>();
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                Vector3[] quad = { lip[i], lip[j], back[j], back[i] };
+                Vector3 inward = middle - (quad[0] + quad[1] + quad[2] + quad[3]) / 4;
+                walls.Add(Flat(quad, inward - along * Vector3.Dot(inward, along)));
+                face.Add(Flat(new[] { edge[i], edge[j], lip[j], lip[i] }, along));
+            }
+            Add(face, rimCol, false, detail: true);
+            Add(walls, BOREHOLE, false, detail: true).Mouth = Round(axis, c0, c1, mouth, 0, 0);
+            Add(new List<Polygon> { Flat(back, along) }, glow ?? BOREHOLE, glow != null, detail: true);
+        }
+
+        /// <summary>A box point in true metres, in the sheet's axes.</summary>
+        Vector3 ToTrue(Vector3 b) => (new Vector3(Vector3.Dot(b, _ex), Vector3.Dot(b, _ey), Vector3.Dot(b, _ez)) + new Vector3(0.5f)) * _true;
+
+        /// <summary>
+        /// A round outline on the last box's face, centred at (cu, cv): round on the true size, its radius scaled by the smaller
+        /// of the face's two factors.
+        /// </summary>
+        public (float U, float V)[] Disc(string face, float cu, float cv, float r, int n = 28)
+        {
+            int ua = face[1] == 'z' ? 0 : face[1] == 'x' ? 2 : 0, va = face[1] == 'y' ? 2 : 1;
+            float ku = Geometry.Get(_k, ua), kv = Geometry.Get(_k, va), m = MathF.Min(ku, kv);
+            return Enumerable.Range(0, n).Select(i => (cu + r * m / ku * MathF.Cos(MathF.Tau * i / n), cv + r * m / kv * MathF.Sin(MathF.Tau * i / n))).ToArray();
+        }
+
+        /// <summary>A convex (y, z) outline pushed along x from x0 to x1: a wedge.</summary>
+        public Part Prism((float Y, float Z)[] yz, float x0, float x1, uint col) =>
+            Add(Geometry.ConvexHull(yz.SelectMany(q => new[] { Point(x0, q.Y, q.Z), Point(x1, q.Y, q.Z) }).ToList()), col, false);
+
+        /// <summary>A shaft from t0 to t1 with wider rings (or discs) of width w starting at each of teeth; one solid run.</summary>
+        public void Drum(int axis, float c0, float c1, float t0, float t1, float r, float big, float[] teeth, float w, uint col, uint tcol, int n = 14)
+        {
+            var edges = new List<float> { t0 };
+            foreach (float t in teeth) { edges.Add(t); edges.Add(MathF.Min(t + w, t1)); }
+            edges.Add(t1);
+            for (int i = 0; i < edges.Count - 1; i++)
+                if (edges[i + 1] - edges[i] > 1e-6f) Frustum(axis, c0, c1, i % 2 == 1 ? big : r, i % 2 == 1 ? big : r, edges[i], edges[i + 1], i % 2 == 1 ? tcol : col, n);
+        }
+
+        // ---- on faces ---------------------------------------------------------------------------------------------------
+
+        /// <summary>A point of the last box's face, (u, v) from the face's lower left as seen from outside, w in from it.</summary>
+        Vector3 OnFace(string face, float u, float v, float w = 0f) => face switch
+        {
+            "+z" => Point(_x0 + u, _y0 + v, _z1 - w), "-z" => Point(_x1 - u, _y0 + v, _z0 + w),
+            "+x" => Point(_x1 - w, _y0 + v, _z1 - u), "-x" => Point(_x0 + w, _y0 + v, _z0 + u),
+            "+y" => Point(_x0 + u, _y1 - w, _z1 - v), _ => Point(_x0 + u, _y0 + w, _z0 + v),
+        };
+
+        bool OnBoundary(string face) => face switch
+        {
+            "+z" => _z1 >= D - 1e-4f, "-z" => _z0 <= 1e-4f, "+x" => _x1 >= W - 1e-4f, "-x" => _x0 <= 1e-4f, "+y" => _y1 >= H - 1e-4f, _ => _y0 <= 1e-4f,
+        };
+
+        static Polygon Flat(IEnumerable<Vector3> points, Vector3 normal)
+        {
+            var pts = points.ToArray();
+            Vector3 n = Vector3.Cross(pts[1] - pts[0], pts[2] - pts[0]);
+            if (Vector3.Dot(n, normal) < 0) Array.Reverse(pts);
+            return Geometry.MakePolygon(pts.ToList(), Vector3.Normalize(normal));
+        }
+
+        /// <summary>A decal on the last box's face: inlaid, its outer face exactly on the box's, cut into it by the mesher.</summary>
+        public Part Decal(string face, (float U, float V)[] outline, uint col, bool glow = false)
+        {
+            Dir d = FaceDir(face);
+            return Add(new List<Polygon> { Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, col, glow, mount: OnBoundary(face) ? d : null, detail: true);
+        }
+
+        public Part Rect(string face, float u0, float v0, float u1, float v1, uint col, bool glow = false) => Decal(face, R(u0, v0, u1, v1), col, glow);
+
+        /// <summary>
+        /// Tier bars, 13 by 40 cm each at the box's true size, top left of a face below <paramref name="top"/> (sheet metres): as
+        /// many as the type's tier (the sheet's count where the id names none).
+        /// </summary>
+        public void Tier(int n, float top, string face = "+z")
+        {
+            int bars = _tier > 0 ? _tier : n;
+            int ua = face[1] == 'z' ? 0 : face[1] == 'x' ? 2 : 0;
+            float ru = 1 / Geometry.Get(_k, ua), rv = 1 / _k.Y;
+            float topTrue = top / rv;
+            for (int i = 0; i < bars; i++)
+            {
+                float u0 = 0.15f + i * 0.24f, v0 = topTrue - 0.55f;
+                if (v0 < 0.02f || (u0 + 0.13f) * ru > Geometry.Get(_drawn, ua)) continue;
+                Rect(face, u0 * ru, v0 * rv, (u0 + 0.13f) * ru, (topTrue - 0.15f) * rv, 0xf2f2f2);
+            }
+        }
+
+        // ---- hollows ----------------------------------------------------------------------------------------------------
+
+        /// <summary>A hollow: its face, its convex outline in the face's (u, v) metres, its depth, its walls' and back's colours.</summary>
+        public sealed record Hollow(string Face, (float U, float V)[] Outline, float Depth, uint Wall, uint Back, bool Bore = false);
+
+        /// <summary>A hollow as made: where its back is, for inlays on it.</summary>
+        public sealed record HollowPiece(string Face, float Depth, float X0, float Y0, float Z0, float X1, float Y1, float Z1);
+
+        /// <summary>A box with hollows cut in: a solid body (it collides and seals: a hollow is a dead end), each hollow a window cut in the face, its walls and its back.</summary>
+        public HollowPiece[] HBox(float x0, float y0, float z0, float x1, float y1, float z1, uint col, params Hollow[] hollows)
+        {
+            Box(x0, y0, z0, x1, y1, z1, col);
+            var made = new List<HollowPiece>();
+            foreach (Hollow h in hollows)
+            {
+                Dir d = FaceDir(h.Face);
+                Vector3 n = d.Normal();
+                int k = h.Outline.Length;
+                Vector3[] mouth = h.Outline.Select(p => OnFace(h.Face, p.U, p.V)).ToArray(), back = h.Outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)).ToArray();
+                Vector3 middle = back.Aggregate(Vector3.Zero, (a, b) => a + b) / k;
+                var walls = new List<Polygon>();
+                for (int i = 0; i < k; i++)
+                {
+                    Vector3[] quad = { mouth[i], mouth[(i + 1) % k], back[(i + 1) % k], back[i] };
+                    Vector3 mid = (quad[0] + quad[1] + quad[2] + quad[3]) / 4, inward = middle - mid;
+                    inward -= n * Vector3.Dot(inward, n);
+                    walls.Add(Flat(quad, inward));
+                }
+                Add(new List<Polygon> { Flat(mouth, n) }, HW, false, mount: d, detail: true).Window = true;
+                Add(walls, h.Wall, false, mount: d, detail: true).Mouth = h.Bore ? mouth.Aggregate(Vector3.Zero, (a, b) => a + b) / k : null;
+                Add(new List<Polygon> { Flat(back, n) }, h.Back, false, mount: d, detail: true);
+                made.Add(new HollowPiece(h.Face, h.Depth, x0, y0, z0, x1, y1, z1));
+                _hollow = d;
+            }
+            (_x0, _y0, _z0, _x1, _y1, _z1) = (x0, y0, z0, x1, y1, z1);
+            return made.ToArray();
+        }
+
+        /// <summary>An inlay on a hollow's back, in the mouth's (u, v): exactly on the back, cut into it.</summary>
+        public void BackInlay(HollowPiece h, (float U, float V)[] outline, uint col, bool glow = false)
+        {
+            var keep = (_x0, _y0, _z0, _x1, _y1, _z1);
+            (_x0, _y0, _z0, _x1, _y1, _z1) = (h.X0, h.Y0, h.Z0, h.X1, h.Y1, h.Z1);
+            Dir d = FaceDir(h.Face);
+            Add(new List<Polygon> { Flat(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)), d.Normal()) }, col, glow, mount: d, detail: true);
+            (_x0, _y0, _z0, _x1, _y1, _z1) = keep;
+        }
+
+        /// <summary>Glass set flush in a hollow's mouth on the last box's face.</summary>
+        public void Pane(string face, (float U, float V)[] outline)
+        {
+            Dir d = FaceDir(face);
+            Add(new List<Polygon> { Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, Glazing, false, mount: d, detail: true);
+        }
+    }
+}
+
+/// <summary>
+/// How a moving piece of a device moves: turning about an axis, sliding to and fro, a glow pulsing, or aimed by its block (a
+/// turret's head yaws; its barrels pitch, then yaw with the head).
+/// </summary>
+public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch }
+
+/// <summary>
+/// A piece's motion, in its block's box units: a spin about <see cref="Axis"/> through <see cref="Pivot"/> at <see cref="Rate"/>
+/// radians a second; a slide of <see cref="Axis"/> each way, <see cref="Rate"/> radians a second round its cycle, from
+/// <see cref="Phase"/>; a glow's pulse at <see cref="Rate"/>; aimed, a yaw about <see cref="Axis"/> (its block's up) through
+/// <see cref="Pivot"/>, or a pitch about <see cref="Axis"/> through <see cref="Pivot"/> (on the yaw's axis) from its least turn
+/// <see cref="Phase"/> to its most <see cref="Rate"/>, radians, then the yaw; a spin or slide may ride an aimed piece
+/// (<see cref="Rides"/>), turned by the aim after its own motion. The mesher hands it to the shader: nothing is remeshed as it moves.
+/// </summary>
+public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3 Axis, float Rate, float Phase)
+{
+    /// <summary>Moved by its own block's state (its spin, its aim), not the shared clock: drawn as an instance of its block's own.</summary>
+    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch || Rides != null;
+
+    /// <summary>The aimed piece it rides, <see cref="MotionKind.Yaw"/> (the head) or <see cref="MotionKind.Pitch"/> (the barrels), if any: a minigun's rotary spins on its barrels.</summary>
+    public MotionKind? Rides { get; init; }
+
+    /// <summary>How its block's aim turns it: 0 not at all, 1 by its yaw, 2 by its pitch and then its yaw.</summary>
+    public int AimedBy => Kind == MotionKind.Pitch || Rides == MotionKind.Pitch ? 2 : Kind == MotionKind.Yaw || Rides == MotionKind.Yaw ? 1 : 0;
+
+    /// <summary>
+    /// Set: it moves only while its block's spin input is held, spinning up and down (<see cref="Structures.Spool"/>), on its block's
+    /// own clock (<see cref="Spooling.Clock"/>) in place of the shader's. Unset: it always moves.
+    /// </summary>
+    public Spool? Spool { get; init; }
+
+    /// <summary>A spin; a negative rate turns the other way, kept as the axis reversed (the shader reads a negative rate as a slide).</summary>
+    public static PartMotion Spin(Vector3 pivot, Vector3 axis, float rate) => new(MotionKind.Spin, pivot, Vector3.Normalize(axis) * MathF.Sign(rate), MathF.Abs(rate), 0f);
+    public static PartMotion Slide(Vector3 reach, float rate, float phase) => new(MotionKind.Slide, Vector3.Zero, reach, rate, phase);
+    public static PartMotion Pulse(float rate) => new(MotionKind.Pulse, Vector3.Zero, Vector3.Zero, rate, 0f);
+    public static PartMotion Yaw(Vector3 pivot, Vector3 up) => new(MotionKind.Yaw, pivot, Vector3.Normalize(up), 0f, 0f);
+    /// <summary>A pitch about <paramref name="axis"/> (positive raises the front when it is the block's left), from <paramref name="least"/> to <paramref name="most"/> radians.</summary>
+    public static PartMotion Pitch(Vector3 pivot, Vector3 axis, float least, float most) => new(MotionKind.Pitch, pivot, Vector3.Normalize(axis), most, least);
+
+    /// <summary>Where a point of the piece is at time <paramref name="t"/> (seconds), as the shader moves it.</summary>
+    public Vector3 At(Vector3 p, float t)
+    {
+        switch (Kind)
+        {
+            case MotionKind.Spin:
+                return Pivot + Vector3.Transform(p - Pivot, Quaternion.CreateFromAxisAngle(Axis, Rate * t));
+            case MotionKind.Slide:
+                return p + Axis * MathF.Sin(Rate * t + Phase);
+            default:
+                return p;
+        }
+    }
+}
+
+/// <summary>
+/// How a part's moving pieces spin up and down (owner, 12 Dec: "They'd spin up and spin down", "like the gattling gun woudl"): from
+/// still to full speed over <see cref="Up"/> seconds while its spin input is held, back to still over <see cref="Down"/> once let go.
+/// Any look may name one (a drill's bits, a harvester's drums, a gun's barrels).
+/// </summary>
+public readonly record struct Spool(float Up, float Down);
+
+/// <summary>
+/// A placed part's spin input and where its spin has got to: its speed (0 still to 1 full) ramps toward the input, and its clock, the
+/// seconds it has turned at full speed, runs with it. The shader turns its pieces by the clock, so a change of speed never jumps them.
+/// </summary>
+public sealed class Spooling
+{
+    public readonly Spool Spool;
+    /// <summary>Held: spin up to full; let go: spin down to still.</summary>
+    public bool Input;
+    public float Speed;
+    public double Clock;
+
+    public Spooling(Spool spool) => Spool = spool;
+
+    public void Tick(float dt)
+    {
+        Speed = Input ? MathF.Min(1f, Speed + dt / MathF.Max(1e-3f, Spool.Up)) : MathF.Max(0f, Speed - dt / MathF.Max(1e-3f, Spool.Down));
+        Clock += Speed * dt;
+    }
+
+    /// <summary>A look's spool: the first its moving pieces name (null: none spins up).</summary>
+    public static Spool? Of(BlockType look) =>
+        look.Parts.Concat(look.Detail).Select(p => p.Motion?.Spool).FirstOrDefault(sp => sp != null);
+}
+
+/// <summary>A look's bores (<see cref="Part.Mouth"/>): where the rounds of a gun that fires them leave.</summary>
+public static class Bores
+{
+    public static List<Part> Of(BlockType look) =>
+        look.Parts.Concat(look.Detail).SelectMany(p => p.Pieces ?? (IEnumerable<Part>)new[] { p }).Where(p => p.Mouth != null).ToList();
+
+    /// <summary>
+    /// Where its <paramref name="k"/>th shot leaves (its bores in turn), box units, and a point behind it on its line, as its block's aim
+    /// has them (a turret's yaw and pitch); with no bore (a beam), the middle of its front face and its block's middle.
+    /// </summary>
+    public static (Vector3 Mouth, Vector3 Behind) Muzzle(BlockType look, int k, float yaw = 0f, float pitch = 0f)
+    {
+        Vector3 front = (look.Front ?? Dir.NegZ).Normal();
+        List<Part> bores = Of(look);
+        if (bores.Count == 0) return (front * 0.6f, Vector3.Zero);
+        Part p = bores[k % bores.Count];
+        Vector3 size = look.Size.ToVector3(), q = p.Mouth.Value * size, back = q - front * size;
+        if (p.Motion is { AimedBy: > 0 } m && Aiming.Of(look) is Aiming aim) (q, back) = (aim.Turn(m, q, size, yaw, pitch), aim.Turn(m, back, size, yaw, pitch));
+        return (q / size, back / size);
+    }
+}
+
+/// <summary>
+/// A look that aims (a turret): its head's yaw and its barrels' pitch, as its pieces name them; the pitch's least and most turn
+/// bound its aim, and a block switched off parks its barrels at the least.
+/// </summary>
+public readonly record struct Aiming(PartMotion Yaw, PartMotion Pitch)
+{
+    public float Least => Pitch.Phase;
+    public float Most => Pitch.Rate;
+
+    /// <summary>
+    /// A point of a piece turned by its block's aim, as the shader turns it (<see cref="PartMotion.AimedBy"/>): about the barrels' axis
+    /// by the pitch, then about the head's by the yaw, both through the pitch's pivot (it lies on the yaw's axis); <paramref name="size"/>
+    /// scales box units to the block's own metres.
+    /// </summary>
+    public Vector3 Turn(PartMotion m, Vector3 p, Vector3 size, float yaw, float pitch)
+    {
+        Vector3 o = Pitch.Pivot * size;
+        if (m.AimedBy == 2) p = o + Vector3.Transform(p - o, Quaternion.CreateFromAxisAngle(Pitch.Axis, pitch));
+        return m.AimedBy == 0 ? p : o + Vector3.Transform(p - o, Quaternion.CreateFromAxisAngle(Yaw.Axis, yaw));
+    }
+
+    /// <summary>A look's aim, or null if nothing of it aims.</summary>
+    public static Aiming? Of(BlockType look)
+    {
+        PartMotion? yaw = null, pitch = null;
+        foreach (Part p in look.Parts.Concat(look.Detail))
+            if (p.Motion is { Kind: MotionKind.Yaw } y) yaw = y;
+            else if (p.Motion is { Kind: MotionKind.Pitch } q) pitch = q;
+        return yaw is PartMotion a && pitch is PartMotion b ? new Aiming(a, b) : null;
+    }
+}

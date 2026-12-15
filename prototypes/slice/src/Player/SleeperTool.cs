@@ -157,6 +157,8 @@ public sealed class SleeperTool
         SliceRules rules = user.Body.Zone.Data.Rules; // (the game's rules: the same in every world)
         _rules = rules.Tool;
         _yields = rules.Materials;
+        _ground = new GroundWork(() => Zone);
+        _mending = new Mending(() => Zone);
     }
 
     SliceRules.LightningRules Bolt => _rules.Lightning;
@@ -204,12 +206,15 @@ public sealed class SleeperTool
 
     // ---- Aim -----------------------------------------------------------------------------------
 
+    /// <summary>Where the beam was aimed from (the eye), world: it digs only within its reach of there.</summary>
+    Vector3 _eye;
+
     void Aim()
     {
-        Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
+        Vector3 eye = _eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
         GalHack.Terrain.Ground terrain = Zone.HasGround ? Zone.Planet.Terrain : null; // (space has no ground to dig)
         GroundHit met = default;
-        HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out met);
+        HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out met) && GroundWork.Within(met.Cell, eye, _rules.Reach); // (a cell it reaches the whole of: it digs nothing past its reach)
         Int3 cell = met.Cell;
         float ground = met.Distance;
         // The nearest thing the beam meets: a structure's block (the one you are in, from inside) or a device nearer than the
@@ -247,7 +252,7 @@ public sealed class SleeperTool
     // ---- Gather --------------------------------------------------------------------------------
 
     /// <summary>The raw item a deposit kind gives (shared/Items' deposit field).</summary>
-    public ItemDef OreOf(DepositKind kind) => SliceItems.OreFor(Zone.Data.Items, kind.ToString());
+    public ItemDef OreOf(DepositKind kind) => _ground.OreOf(kind);
 
     /// <summary>The hand tool in hand (the item id), which sets how fast and how wide it gathers; Game sets it each tick.</summary>
     public string ItemId = "sleeper-tool";
@@ -256,36 +261,16 @@ public sealed class SleeperTool
     /// <summary>Damage one pulse does at the centre: the gather rate of the tool, over one interval.</summary>
     float Power => _rules.GatherRate * Tier.Rate * _rules.DigInterval;
 
-    /// <summary>Work done on each cell the beam has touched but not yet taken (damage units), with when it last was.</summary>
-    readonly Dictionary<Int3, (float Hurt, double At)> _cellHurt = new();
-    /// <summary>Resources earned in fractions, paid out as whole items as they add up.</summary>
-    readonly Dictionary<string, double> _pool = new(StringComparer.Ordinal);
+    /// <summary>The ground it has worn and what it has earned in fractions (shared with every tool that wears the ground).</summary>
+    readonly GroundWork _ground;
     /// <summary>What has been earned and is not yet a whole item, all told (tests).</summary>
-    public double Owed => _pool.Values.Sum();
-    double _clock;
+    public double Owed => _ground.Owed();
 
     /// <summary>Hurt cells still being remembered (tests and stats).</summary>
-    public int ChippedCells => _cellHurt.Count;
-
-    float DurabilityOf(CellMaterial m) => m switch
-    {
-        CellMaterial.Soil => _rules.Durability.Soil,
-        CellMaterial.Rock => _rules.Durability.Rock,
-        CellMaterial.DeepRock => _rules.Durability.DeepRock,
-        CellMaterial.Ore => _rules.Durability.Ore,
-        _ => _rules.Durability.Rock,
-    };
+    public int ChippedCells => _ground.Chipped;
 
     /// <summary>Earns a share of something: whole items go to the pack as the fractions add up.</summary>
-    void Earn(string id, double amount, SortedDictionary<string, int> got)
-    {
-        double have = _pool.GetValueOrDefault(id) + amount;
-        int whole = (int)Math.Floor(have + 1e-9);
-        _pool[id] = have - whole;
-        if (whole <= 0) return;
-        Give(id, whole);
-        got[id] = got.GetValueOrDefault(id) + whole;
-    }
+    void Earn(string id, double amount, SortedDictionary<string, int> got) => _ground.Earn(id, amount, Give, got);
 
     /// <summary>
     /// One pulse of the beam at the target: it wears the cell under the crosshair, and less the
@@ -311,29 +296,8 @@ public sealed class SleeperTool
             return refused;
         }
         _suit.Worked();
-        _clock += _rules.DigInterval;
-        float power = Power, radius = Tier.Radius;
-        var finished = new List<Int3>();
         var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        foreach (Int3 cell in ChunkStore.SphereCells(Target, radius))
-        {
-            CellMaterial m = terrain.Material(cell);
-            if (m is CellMaterial.Air or CellMaterial.Bedrock || terrain.Check(cell, EditKind.Tool) != Verdict.Removable) continue;
-            float d = new Vector3(cell.X - Target.X, cell.Y - Target.Y, cell.Z - Target.Z).Length();
-            float weight = d < 0.01f ? 1f : 0.8f * (1f - d / (1.2f * radius));
-            if (weight <= 0f) continue;
-            float durability = DurabilityOf(m), hurt = _cellHurt.TryGetValue(cell, out var h) ? h.Hurt : 0f;
-            float dealt = MathF.Min(power * weight, durability - hurt);
-            if (dealt <= 0f) dealt = 0f;
-            double share = dealt / durability;
-            if (m == CellMaterial.Ore && OreOf(Zone.Planet.Source.OreKindAt(cell)) is ItemDef item) Earn(item.Id, _yields.OrePerCell * share, got);
-            else if (m is CellMaterial.Rock or CellMaterial.DeepRock && _yields.StonePerRockCell > 0) Earn("stone", _yields.StonePerRockCell * share, got);
-            hurt += power * weight;
-            if (hurt >= durability) { finished.Add(cell); _cellHurt.Remove(cell); }
-            else _cellHurt[cell] = (hurt, _clock);
-        }
-        PruneHurt();
-        PlanetEdit edit = finished.Count > 0 ? Zone.Edits.DigCells(finished) : new PlanetEdit(EditKind.Tool);
+        PlanetEdit edit = _ground.Wear(Target, Power, Tier.Radius, _eye, _rules.Reach, Give, got);
         int ore = 0;
         foreach (RemovedCell r in edit.Removed) if (r.Material == CellMaterial.Ore) ore++;
         if (edit.Removed.Count > 0)
@@ -351,13 +315,6 @@ public sealed class SleeperTool
             Sfx.Play(Sfx.Sound.Dig, at, 0.8f, -9f);
         }
         return edit;
-    }
-
-    /// <summary>Forgets cells nobody has worked for a while, so the memory stays small.</summary>
-    void PruneHurt()
-    {
-        if (_cellHurt.Count < 400) return;
-        foreach (Int3 c in _cellHurt.Where(kv => _clock - kv.Value.At > 30.0).Select(kv => kv.Key).ToList()) _cellHurt.Remove(c);
     }
 
     /// <summary>The deposit whose tell rock stands at a point (its outcrop or scree, within the ore body's radius), if it still has rock to break.</summary>
@@ -643,28 +600,9 @@ public sealed class SleeperTool
     /// </summary>
     bool Harvest(Vector3 eye, Vector3 dir, float reach)
     {
-        // The first body along it, a creature's or a person's (anyone's but a sleeper's), on past the living.
-        object owner = null;
-        float from = 0f;
-        for (int k = 0; k < 4 && owner == null && from < reach; k++)
-        {
-            if (!Zone.Look(eye + dir * from, dir, reach - from, Mask.Bodies, out LookHit b)) break;
-            if (b.Thing is Creature { Dead: true } c && c.Species.Id != CharacterModel.Sleeper.Id || b.Thing is Town.Person { Dead: true }) owner = b.Thing;
-            else from += b.Distance + 0.5f;
-        }
-        if (owner == null) return false;
-        Town.Person person = owner as Town.Person;
-        Creature body = owner as Creature;
-        Vector3 at = person != null ? person.Town.World(person.Pos) : Zone.Wildlife.WorldOf(body);
-        if (Zone.Loot.All.FirstOrDefault(l => l.Kind == LootKind.Corpse && l.Owner == owner) is Lootable loot)
-        {
-            var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
-            foreach (var (id, n) in loot.Storage.Contents)
-                if (n - _pack.Add(id, n)[id] is int put and > 0) { loot.Storage.Remove(id, put); got[id] = put; }
-            loot.Grid.Reconcile();
-        }
-        if (person != null) person.Town.Unbody(person);
-        else body.Removed = true;
+        if (Carcass.Along(Zone, eye, dir, reach) is not { } owner) return false;
+        Vector3 at = Carcass.At(Zone, owner);
+        Carcass.Take(Zone, owner, (id, n) => n - _pack.Add(id, n)[id]);
         Strike(at + Vector3.Up * 0.3f, new Vector3(0.5f, 0.3f, 0.5f), 4, attack: true);
         Bio();
         return true;
@@ -790,13 +728,12 @@ public sealed class SleeperTool
         {
             Slice.Vessels.Vessel v = look.Vessel;
             float max = v.Structure.StatsOf(b).MaxHp, gain = MathF.Min(r.Rate * dt, max - b.Hp);
-            if (!Pay(v, anchor, b, gain / max))
+            if (Pay(_mending.Mend(v, anchor, b, gain, Stores(v), out bool took), took) == null)
             {
                 LastMend = $"short of {Zone.Data.Items.Describe(BillOf(v, b), 3)} for {anchor}";
                 if (pulse) Said?.Invoke($"REPAIR · {Zone.Data.Items.Describe(BillOf(v, b), 3)} NEEDED", Tones.Caution);
                 return;
             }
-            v.Hits.Heal(anchor, b.Hp + gain);
             LastMend = $"mending {anchor}";
             if (b.Hp + gain >= max - 0.01f) Repaired++;
             return;
@@ -809,10 +746,10 @@ public sealed class SleeperTool
         foreach (var (v, cell, fallen) in FallenInCone(eye, dir, r.Range, cos))
         {
             if (v.Structure.Has(cell)) { v.Hits.Fallen.Remove(cell); continue; }
-            if (!Pay(v, cell, fallen, r.RestoreShare, commit: false)) { why = $"REPAIR · {Zone.Data.Items.Describe(BillOf(v, fallen), 3)} NEEDED"; continue; }
+            if (_mending.Pay(v, cell, fallen, r.RestoreShare, Stores(v), out _, commit: false) == null) { why = $"REPAIR · {Zone.Data.Items.Describe(BillOf(v, fallen), 3)} NEEDED"; continue; }
             why = Builder.Restore(v, cell, fallen, v.Structure.StatsOf(fallen).MaxHp * r.RestoreShare);
             if (why != null) continue;
-            Pay(v, cell, fallen, r.RestoreShare);
+            Pay(_mending.Pay(v, cell, fallen, r.RestoreShare, Stores(v), out bool took), took);
             v.Hits.Fallen.Remove(cell);
             Restored++;
             return;
@@ -821,42 +758,19 @@ public sealed class SleeperTool
     }
 
     /// <summary>What a whole block costs to mend from nothing: its bill (a plated block, its plates).</summary>
-    public Bill BillOf(Slice.Vessels.Vessel v, GalHack.Structures.Block b)
-    {
-        GalHack.Structures.BlockType t = v.Structure.TypeOf(b);
-        return t.IsPlated ? Bill.Of((t.Plate, v.Structure.Catalogue.PlatesOf(b))) : GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, v.Structure, b);
-    }
+    public Bill BillOf(Slice.Vessels.Vessel v, GalHack.Structures.Block b) => _mending.BillOf(v, b);
 
-    /// <summary>What the block being mended owes so far, item by item (below zero: paid ahead, an item's worth not yet used).</summary>
-    readonly Dictionary<string, double> _owed = new(StringComparer.Ordinal);
-    (Slice.Vessels.Vessel, SInt3) _owedFor;
+    /// <summary>Mending and what it costs (shared with a mining laser's repair beam).</summary>
+    readonly Mending _mending;
 
-    /// <summary>
-    /// Pays for <paramref name="share"/> of a block's health: that share of its bill added to what it owes,
-    /// each item taken as soon as any of it is owed (so nothing is mended without the ingredients in hand,
-    /// and what is taken is used up before the next), from the bag, else the core's storage. False
-    /// (nothing taken) when neither holds them. Free in Creative.
-    /// </summary>
-    bool Pay(Slice.Vessels.Vessel v, SInt3 cell, GalHack.Structures.Block b, float share, bool commit = true)
+    /// <summary>Where the repair cone pays from: the bag, else the core's storage.</summary>
+    SharedStorage[] Stores(Slice.Vessels.Vessel v) => new[] { _pack.Storage, v.Storage };
+
+    /// <summary>The store a mend paid from, the bag's grid set straight when something left the bag.</summary>
+    SharedStorage Pay(SharedStorage from, bool took)
     {
-        if (Zone.Settings.Rules.Creative) return true;
-        if (_owedFor != (v, cell)) { _owed.Clear(); _owedFor = (v, cell); }
-        var due = new Bill();
-        var next = new Dictionary<string, double>(_owed, StringComparer.Ordinal);
-        foreach (var (id, n) in BillOf(v, b))
-        {
-            double owed = next.GetValueOrDefault(id) + n * share; // below zero: paid ahead
-            int whole = owed > 1e-4 ? (int)Math.Ceiling(owed - 1e-4) : 0; // (a hair of float drift is no new item)
-            next[id] = owed - whole;
-            if (whole > 0) due.Add(id, whole);
-        }
-        SharedStorage from = due.IsEmpty ? _pack.Storage : _pack.Storage.Has(due) ? _pack.Storage : v.Storage.Has(due) ? v.Storage : null;
-        if (from == null) return false;
-        if (!commit) return true;
-        from.TryTake(due);
-        if (from == _pack.Storage && !due.IsEmpty) _pack.Grid.Reconcile();
-        foreach (var (id, owed) in next) _owed[id] = owed;
-        return true;
+        if (took && from == _pack.Storage) _pack.Grid.Reconcile();
+        return from;
     }
 
     /// <summary>Destroyed blocks of structures about, inside the cone, nearest the look's line first.</summary>

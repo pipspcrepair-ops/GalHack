@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Structures;
 
 namespace Slice.Tests;
@@ -38,6 +39,137 @@ public static partial class BlueprintSet
     };
 
     static Int3 P(int x, int y, int z) => new(x, y, z);
+
+    /// <summary>
+    /// T4.11 (owner, 7 Dec: every device draws from capacitors): a structure whose devices draw carries a bank that gives its full
+    /// load. One tier for all of it, the one whose blocks weigh least for the charge wanted (then the fewer blocks, then the lower
+    /// tier) that goes on whole and keeps a craft's lift over its mass (<see cref="LiftReach"/>, or no farther off than it was); each placed
+    /// by <see cref="Place"/>. Called by each design before its text, its lift sized with the bank's mass in it.
+    /// </summary>
+    static void Bank(Designer d)
+    {
+        Structure s = d.S;
+        StructureStats st = StructureStats.Compute(s);
+        double need = (st.PowerUse - st.BankMW) * s.Grid.BankSeconds; // MJ
+        if (need <= 1e-9) return;
+        float reach = s.Mode == CoreMode.Base ? float.PositiveInfinity : MathF.Max(LiftReach, LiftOff(s)); // (a base has no lift to keep)
+        var tiers = s.Catalogue.Types.Where(t => t?.Function == "capacitor" && t.Charge > 0)
+            .Select(t => (Type: t, Count: (int)Math.Ceiling(need / t.Charge - 1e-9)))
+            .OrderBy(o => o.Count * o.Type.Mass).ThenBy(o => o.Count).ThenBy(o => o.Type.Charge);
+        foreach (var (t, count) in tiers)
+        {
+            var undo = new List<(Int3 At, List<(Int3 At, Block Block)> Took)>();
+            while (undo.Count < count && Place(s, t, d.Bays) is { } put) undo.Add(put);
+            if (undo.Count == count && LiftOff(s) <= reach) return;
+            foreach (var (at, took) in Enumerable.Reverse(undo)) Restore(s, at, took); // (no room for so many, or its weight off the lift: the next tier)
+        }
+    }
+
+    /// <summary>The blueprint standard: a craft's lift acts within this of its centre of mass, across the ground, m.</summary>
+    public const float LiftReach = 0.75f;
+
+    /// <summary>How far a craft's lift acts from its centre of mass across the ground, m.</summary>
+    public static float LiftOff(Structure s)
+    {
+        System.Numerics.Vector3 com = PhysicsSandbox.Bridges.StructureBridge.Mass(s).CenterOfMass / s.Grid.CellSize, lift = LiftCentre(s);
+        return new System.Numerics.Vector2(com.X - lift.X, com.Z - lift.Z).Length() * s.Grid.CellSize;
+    }
+
+    /// <summary>
+    /// One capacitor put down: standing on armour or a machine, or hung under one (never a jet, a plate, a leg, a lamp, a door or a
+    /// seat), clear of doors, stairs, chairs, exhaust lines and the design's bays, in the place of hull armour no one stands on (as machines sit in a
+    /// hull, adding next to no mass) where it can, else in open air no one walks or stands in; nearest over where its lift acts (a
+    /// base's core), low and lying flat where it can; joined to the core, and leaving no machine, locker or chair shut in a room no
+    /// one walks to. Its anchor and the armour it took the place of, or null.
+    /// </summary>
+    static (Int3 At, List<(Int3 At, Block Block)> Took)? Place(Structure s, BlockType t, IEnumerable<Int3> bays)
+    {
+        HashSet<Int3> keep = Designer.Keep(s);
+        keep.UnionWith(bays);
+        var walk = new WalkGrid(s);
+        HashSet<Int3> shut = walk.Shut();
+        var walked = walk.Reached.ToLookup(n => (n.X, n.Z), n => n.H);
+        bool Walked(Int3 c) => walked[(c.X, c.Z)].Any(h => h >= 2 * c.Y - 5 && h <= 2 * c.Y + 1); // (stood in, or its head through it)
+        bool StoodOn(Int3 c) => walked[(c.X, c.Z)].Contains(2 * c.Y + 1);
+        bool Hull(Int3 c) => s.TryGet(c, out Block b) && s.TypeOf(b).IsArmor && s.ShapeOf(b) == s.Catalogue.Cube && !StoodOn(c);
+        bool Bears(Int3 c, IReadOnlyCollection<Int3> own) => !own.Contains(c) && s.TryGet(c, out Block u) && s.TypeOf(u) is var k
+            && !(k.IsThruster || k.IsLight || k.IsDoor || k.IsCommandChair || k.Function is "hover" or "gear");
+        System.Numerics.Vector3 centre = LiftCentre(s);
+        var (lo, hi) = s.Bounds();
+        var fits = new List<(Int3 Anchor, int Rot, float D)>();
+        for (int y = lo.Y; y <= hi.Y + 1; y++)
+            for (int z = lo.Z - 1; z <= hi.Z + 1; z++)
+                for (int x = lo.X - 1; x <= hi.X + 1; x++)
+                    for (int r = 0; r < Orientations.Count; r++)
+                    {
+                        Int3 anchor = Footprint.AnchorFor(t, r, P(x, y, z));
+                        var cells = Footprint.Cells(anchor, t, r).ToList();
+                        if (cells.Any(c => keep.Contains(c) || (s.Has(c) ? !Hull(c) : Walked(c)))) continue;
+                        int low = cells.Min(c => c.Y), top = cells.Max(c => c.Y);
+                        if (!cells.Where(c => c.Y == low).All(c => Bears(c - Int3.UnitY, cells)) && !cells.Where(c => c.Y == top).All(c => Bears(c + Int3.UnitY, cells))) continue;
+                        Int3 size = Footprint.WorldSize(t, r);
+                        float dx = (float)cells.Average(c => c.X) - centre.X, dz = (float)cells.Average(c => c.Z) - centre.Z;
+                        float d = dx * dx + dz * dz + (size.Y - Math.Min(size.X, Math.Min(size.Y, size.Z))) + (low - lo.Y); // (low and lying flat)
+                        fits.Add((anchor, r, d + 1e5f * cells.Count(c => !s.Has(c)))); // (in the hull first)
+                    }
+        foreach (var (anchor, r, _) in fits.OrderBy(f => f.D))
+        {
+            var took = Footprint.Cells(anchor, t, r).Where(s.Has).Select(c => (c, s.Get(c))).ToList();
+            s.Set(anchor, Building.Make(s, t, null, r));
+            if (Connectivity.Reachable(s, s.Core.Value).Contains(anchor) && new WalkGrid(s).Shut().IsSubsetOf(shut)) return (anchor, took);
+            Restore(s, anchor, took);
+        }
+        return null;
+    }
+
+    /// <summary>A capacitor taken out again, the armour it took the place of put back.</summary>
+    static void Restore(Structure s, Int3 at, List<(Int3 At, Block Block)> took)
+    {
+        s.Clear(at);
+        foreach (var (c, b) in took) s.Set(c, b);
+    }
+
+    /// <summary>
+    /// The guns' kick a design is sized to hold (F58, owner 2 and 13 Dec): every gun firing along its barrels at its rest aim, its
+    /// sustained push (recoil times rounds a second, back along its barrel at its muzzle), N, and that push's turn about the centre of
+    /// mass, N·m, in the structure's frame. On a flyer its guns go round the centre of mass unless the design wants the turn, and its
+    /// thrusters and gyros hold the kick alongside its lift and bank (the blueprint test checks both against the flight model's limits).
+    /// </summary>
+    public static (System.Numerics.Vector3 Push, System.Numerics.Vector3 Turn) Kick(Structure s, GalHack.Arms.Armoury mounts)
+    {
+        var push = System.Numerics.Vector3.Zero;
+        var turn = System.Numerics.Vector3.Zero;
+        System.Numerics.Vector3 com = PhysicsSandbox.Bridges.StructureBridge.Mass(s).CenterOfMass;
+        float cell = s.Grid.CellSize;
+        foreach (var (p, b) in s.Blocks())
+        {
+            if (mounts.OfItem(s.TypeOf(b).Id) is not GalHack.Arms.WeaponDef def || def.Recoil <= 0f) continue;
+            var (mouth, behind) = Bores.Muzzle(s.LookOf(b), 1);
+            System.Numerics.Vector3 at = s.PointOf(p, b, mouth) * cell, back = System.Numerics.Vector3.Normalize(s.PointOf(p, b, behind) * cell - at);
+            System.Numerics.Vector3 f = back * def.Recoil / def.SecondsPerShot;
+            push += f;
+            turn += System.Numerics.Vector3.Cross(at - com, f);
+        }
+        return (push, turn);
+    }
+
+    /// <summary>Where a craft's lift acts across, in cells: its hover plates' middle, or its downward thrusters' by their thrust (a base's core).</summary>
+    public static System.Numerics.Vector3 LiftCentre(Structure s)
+    {
+        bool hover = s.Mode == CoreMode.Hover;
+        System.Numerics.Vector3 sum = System.Numerics.Vector3.Zero;
+        float total = 0f;
+        foreach (var (p, b) in s.Blocks())
+        {
+            BlockType t = s.TypeOf(b);
+            bool lifts = hover ? t.Function == "hover" : t.IsThruster && Orientations.ToWorld(b.Rot, Dir.PosZ) == Dir.NegY;
+            if (!lifts) continue;
+            float f = hover ? 1f : t.Thrust;
+            sum += s.CentreOf(p, b) * f;
+            total += f;
+        }
+        return total > 0f ? sum / total : s.Core?.ToVector3() ?? System.Numerics.Vector3.Zero;
+    }
 
     // ---- Shared liveries ---------------------------------------------------------------------------
 
@@ -81,10 +213,11 @@ public static partial class BlueprintSet
         d.Face(P(-2, 0, 3), P(2, 0, 3), Dir.PosZ, hazard);
         d.Thruster("thruster-t1", P(-1, 0, 4), Dir.NegZ);
         d.Thruster("thruster-t1", P(1, 0, 4), Dir.NegZ);
-        // Retro under the nose, a side jet each way, a lift jet in the belly under the hump and a down jet on it.
+        // Retro under the nose, a side jet each way, two lift jets in the belly under the hump (sized for its bank's mass too) and a down jet on it.
         d.Thruster("thruster-t1", P(0, -1, -6), Dir.PosZ);
         d.Thruster("thruster-t1", P(3, 0, 2), Dir.NegX);
         d.Thruster("thruster-t1", P(-3, 0, 2), Dir.PosX);
+        d.Thruster("thruster-t1", P(-1, -1, 1), Dir.PosY);
         d.Thruster("thruster-t1", P(0, -1, 1), Dir.PosY);
         d.Thruster("thruster-t1", P(0, 1, 2), Dir.NegY);
         // Three pads, flush with the belly; a step up to port.
@@ -92,10 +225,11 @@ public static partial class BlueprintSet
         d.Put("pad-t1", P(-2, -1, 2));
         d.Put("pad-t1", P(2, -1, 2));
         d.Stairs(P(-3, -1, 0), Dir.PosX, hull);
+        Bank(d);
         return d.Text(@"Skiff: the slice's starter vessel and the cheapest flyer in the game: an open-cockpit
 hopper of plain base blocks, painted. A command chair behind a clear windscreen, a cockpit tub you
 step into from the port step, an engine hump behind with the generator, gyro and fuel,
-two mains, a retro, a side jet each way, a lift jet, a down jet and three pads.");
+two mains, a retro, a side jet each way, two lift jets, a down jet, three pads and its capacitor bank.");
     }
 
     // ---- Bases -------------------------------------------------------------------------------------
@@ -163,6 +297,7 @@ two mains, a retro, a side jet each way, a lift jet, a down jet and three pads."
         d.Fill(P(19, 0, -7), P(19, 0, -7), "base-block", pad, "corner").Fill(P(19, 0, 6), P(19, 0, 6), "base-block", pad, "corner", Designer.Rot(Dir.PosY, Dir.PosX));
         d.Fill(P(7, 0, -7), P(7, 0, -7), "base-block", pad, "corner", Designer.Rot(Dir.PosY, Dir.NegX)).Fill(P(7, 0, 6), P(7, 0, 6), "base-block", pad, "corner", Designer.Rot(Dir.PosY, Dir.PosZ));
         d.Lining(inner, deck);
+        Bank(d);
         return d.Text(@"Outpost: a first base on the ground. A concrete hall 10 x 9 m and 4 m floor to ceiling under a raked
 roof, a glazed clerestory rising out of its middle; power, fuel, a fabricator and four lockers along
 the north wall. A door west into a 3 m ops wing with the command chair at its window; a double door
@@ -199,6 +334,7 @@ its rim hazard-marked and ramped down to the ground.");
         d.Put("generator-t1", P(0, 1, 2));
         d.Put("container-t1", P(1, 1, 2));
         d.Mount("light", P(0, 3, 0), Dir.PosY);
+        Bank(d);
         return d.Text(@"Escape pod: a crash-landed capsule kept as a shelter. An iron shell 3 x 4 m inside and
 3 m tall, a door at the front up one step, a command chair facing it, a locker, a generator and its
 fuel along the back wall, a light, and a scorched heat shield underneath.");

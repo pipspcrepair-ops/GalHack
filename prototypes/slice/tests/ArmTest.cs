@@ -228,9 +228,9 @@ public partial class ArmTest : Node
         var pieces = rig.Layout.Pieces;
         int[] bones = { pieces.FindIndex(p => p.Name == "arm0u"), pieces.FindIndex(p => p.Name == "arm0l"), -1, pieces.FindIndex(p => p.Name == "arm1u"), pieces.FindIndex(p => p.Name == "arm1l"), -1, pieces.FindIndex(p => p.Name == "prop") };
         int torso = pieces.FindIndex(p => p.Name == "body");
-        var hands = new int[6];
+        var hands = new int[2 * HandMake.Shapes];
         for (int i = 0; i < 2; i++)
-            for (int k = 0; k < 3; k++) hands[i * 3 + k] = pieces.FindIndex(p => p.Name == HandMake.PieceName((HandShape)k, i));
+            for (int k = 0; k < HandMake.Shapes; k++) hands[i * HandMake.Shapes + k] = pieces.FindIndex(p => p.Name == HandMake.PieceName((HandShape)k, i));
         var posedW = new Watch(Names.Length);
         var drawnW = new Watch(Names.Length);
         var (hipsPosed, hipsDrawn) = (new Hips(), new Hips());
@@ -282,7 +282,7 @@ public partial class ArmTest : Node
                 {
                     Transform3D inv = root.AffineInverse();
                     string P(Vector3 v) { Vector3 b = inv * v; return $"({b.X:F2} {b.Y:F2} {b.Z:F2})"; }
-                    string Arm(int i) => $"{P(rig.Pose[bones[i * 3]].Origin)} {P(rig.Pose[bones[i * 3 + 1]].Origin)} {P(rig.Pose[hands[i * 3 + (int)rig.HandOf(i).shape]].Origin)}";
+                    string Arm(int i) => $"{P(rig.Pose[bones[i * 3]].Origin)} {P(rig.Pose[bones[i * 3 + 1]].Origin)} {P(rig.Pose[hands[i * HandMake.Shapes + (int)rig.HandOf(i).shape]].Origin)}";
                     _ring.Enqueue($"      t{tick}: L {Arm(0)} | R {Arm(1)} | grips {P(rig.GripRight)} {rig.GripRightOn:F2} {P(rig.GripLeft)} {rig.GripLeftOn:F2} | line {rig.WeaponLine.X:F2} {rig.WeaponLine.Y:F2} {rig.WeaponLine.Z:F2}");
                     if (_ring.Count > 4) _ring.Dequeue();
                 }

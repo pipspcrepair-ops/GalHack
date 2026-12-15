@@ -24,7 +24,7 @@ namespace Slice.Tests;
 public partial class SystemsTest
 {
     /// <summary>Each drive's block and its line in the power rules (what it burns).</summary>
-    static readonly (string Block, string Drive)[] Drives = { ("warp-drive", "warp-drive"), ("fold-drive-t1", "fold-drive"), ("fold-drive-t2", "fold-drive") };
+    static readonly (string Block, string Drive)[] Drives = { ("warp-drive-t1", "warp-drive"), ("fold-drive-t1", "fold-drive"), ("fold-drive-t2", "fold-drive") };
 
     /// <summary>Fold crystal the proof makes for a first fold jump: ten light years at one a light year.</summary>
     const int FirstFoldCrystal = 10;
@@ -70,7 +70,7 @@ public partial class SystemsTest
         HashSet<DepositKind> everywhere = held.Aggregate((a, b) => a.Intersect(b).ToHashSet());
         var none = new List<string>();
         var kinds = Drives.ToDictionary(d => d.Block, d => KindsOf(items, DriveBill(data, d.Block, d.Drive, 1), none));
-        HashSet<DepositKind> warp = kinds["warp-drive"];
+        HashSet<DepositKind> warp = kinds["warp-drive-t1"];
         string Names(IEnumerable<DepositKind> ks) => string.Join(", ", ks.Select(k => SliceItems.OreFor(items, k.ToString())?.Id ?? k.ToString()));
         Check(none.Count == 0, $"drives: every raw of every drive, its constructor and its fuel is mined from a deposit ({(none.Count == 0 ? "none is not" : string.Join(", ", none.Distinct()) + " no deposit gives")})");
 
@@ -100,7 +100,7 @@ public partial class SystemsTest
         }
 
         // In amounts: every airless world holds the ore for the warp drive, its constructor and a first jump.
-        Bill need = items.Graph.Expand(DriveBill(data, "warp-drive", "warp-drive", FirstJumpCells)).Leaves;
+        Bill need = items.Graph.Expand(DriveBill(data, "warp-drive-t1", "warp-drive", FirstJumpCells)).Leaves;
         int airless = 0;
         var thin = new List<string>();
         foreach (Ground g in worlds.Where(w => w.Body.Spec.Airless))
@@ -137,9 +137,9 @@ public partial class SystemsTest
         {
             Orbiter moon = s.Bodies.Where(b => b.Spec is { Airless: true }).MinBy(b => b.Spec.WidthKm), heavy = s.Bodies.Where(b => b.Spec is { HighGravity: true }).MinBy(b => b.Spec.WidthKm);
             var hold = new SharedStorage(items, "moon", 1e9);
-            Bill want = items.Graph.Expand(Bill.Of(("fabricator-t3", 1), ("warp-drive", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils))).Leaves;
+            Bill want = items.Graph.Expand(Bill.Of(("fabricator-t3", 1), ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils))).Leaves;
             string lacked = Mine(moon.Spec, want, hold, out Bill dug);
-            bool made = lacked == null && Make(items, hold, "large", ("fabricator-t3", 1)) && Make(items, hold, "advanced", ("warp-drive", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils));
+            bool made = lacked == null && Make(items, hold, "large", ("fabricator-t3", 1)) && Make(items, hold, "advanced", ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils));
             Check(made, $"proof: dug out of {moon.Name} ({moon.Spec}): {dug}; made from it an advanced constructor, a warp drive, {FirstJumpCells} warp cells and the fold drive's {coils} warp coils{(lacked != null ? $" (short of {lacked})" : "")}");
 
             var there = new SharedStorage(items, "heavy", 1e9);

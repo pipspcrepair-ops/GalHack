@@ -47,6 +47,7 @@ public partial class CockpitConsole : Node3D
 
     public override void _Ready()
     {
+        AddToGroup(SurfaceZone.Riders); // (riding a hull, never freed with it)
         Screen = new WorldScreen { Name = "Screen", Pixels = new Vector2I(960, 600), SizeMeters = new Vector2(0.48f, 0.30f), Pickable = false, MovesCamera = false, Bezel = 0.02f };
         AddChild(Screen);
         _page = new ConsolePage { Game = Game };
@@ -70,6 +71,7 @@ public partial class CockpitConsole : Node3D
                 Basis face = Basis.LookingAt(seated.Eye.ToGodot() - edge, seated.ChairBasis.Y, useModelFront: true);
                 Transform = new Transform3D(face, edge + face.Y * (Screen.SizeMeters.Y / 2f + Screen.Bezel) + face.Z * 0.052f);
             }
+            else if (Game.Zone != null) Reparent(Game.Zone, false); // out of the seat: off the hull, in the sleeper's world (the hull may be freed with its own)
             Visible = seated != null;
             Screen.MarkDirty();
         }

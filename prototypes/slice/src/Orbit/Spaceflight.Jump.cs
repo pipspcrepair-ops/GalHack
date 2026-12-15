@@ -72,8 +72,22 @@ public partial class Spaceflight
     void End(Jump j, Jump.Stage stage)
     {
         j.Now = stage;
-        j.Carrier.Power.Jumped -= j.OnJumped;
+        if (j.Carrier != null) j.Carrier.Power.Jumped -= j.OnJumped;
         j.LetGo();
+    }
+
+    /// <summary>
+    /// Sends the sleeper alone (a teleport, already paid for) to <paramref name="to"/>: straight into the tunnel for at least
+    /// <paramref name="tripSeconds"/>, and until the destination is ready.
+    /// </summary>
+    Jump Send(string by, double tripSeconds, IJumpDestination to)
+    {
+        var j = new Jump(null, by, 0, tripSeconds, to) { From = Game.Zone, Now = Jump.Stage.Tunnel, Spooled = 1, Fired = true };
+        Jumping = j;
+        Jumps.Add(j);
+        to.Begin(this);
+        GD.Print($"[jump: {by} sending to {to.Name}, {tripSeconds:F1} s in the tunnel at least]");
+        return j;
     }
 
     /// <summary>What the next jump is aimed at, picked on the map (one body or one star; picking another replaces it), or null.</summary>
@@ -84,7 +98,7 @@ public partial class Spaceflight
     /// target body or the fold to the target star starts. The readout, as the console says it: CANCELLED, the spool and
     /// its time left from the drive, or what stops it. <see cref="Spooling"/> tells the two apart.
     /// </summary>
-    public string JumpKey()
+    public string JumpKey(Vessel carrier)
     {
         if (Jumping?.Now == Jump.Stage.Spool)
         {
@@ -94,8 +108,8 @@ public partial class Spaceflight
         string no = Target switch
         {
             null => "NO TARGET",
-            { Body: { } body } => Warp(body),
-            _ => FoldTo(Target.Star),
+            { Body: { } body } => Warp(body, carrier),
+            _ => FoldTo(Target.Star, carrier),
         };
         return no ?? $"SPOOLING {Jumping.Carrier.Power.SpoolLeft:F0} S";
     }
@@ -125,7 +139,7 @@ public partial class Spaceflight
             double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             if (ms > j.LongestStepMs) (j.LongestStepMs, j.LongestStep) = (ms, Worlds.Doing ?? "");
         }
-        StructurePower p = j.Carrier.Power;
+        StructurePower p = j.Carrier?.Power;
         switch (j.Now)
         {
             case Jump.Stage.Spool:
@@ -144,7 +158,7 @@ public partial class Spaceflight
                 break;
             case Jump.Stage.Tunnel:
                 j.InTunnel += dt;
-                Hold(j);
+                if (j.Carrier != null) Hold(j);
                 if (!j.Ready) break;
                 if (!j.Woken)
                 {
@@ -163,7 +177,7 @@ public partial class Spaceflight
                 else if (j.InTunnel >= j.TripSeconds) BeginArrival(j);
                 break;
             case Jump.Stage.Arriving:
-                Hold(j);
+                if (j.Carrier != null) Hold(j);
                 if (!Worlds.Ledger.Committing) FinishArrival(j);
                 break;
         }
@@ -192,7 +206,7 @@ public partial class Spaceflight
             return;
         }
         _jumpTotals = Worlds.TotalsKept();
-        if (!Worlds.Ledger.Begin(Worlds.Holders(), Slice.Game.Seeds.Record(j.Carrier.Id), Worlds.WorldKeyOf(a.Zone)))
+        if (!Worlds.Ledger.Begin(Worlds.Holders(), Crosser(j.Carrier), Worlds.WorldKeyOf(a.Zone)))
         {
             Refused();
             Stop(j, "REFUSED");
@@ -214,7 +228,10 @@ public partial class Spaceflight
         Arrive(j, j.Arrived.Value);
     }
 
-    /// <summary>The structure and everyone aboard, at rest at the arrival, in its zone; the zone left goes as the destination says.</summary>
+    /// <summary>
+    /// The structure and everyone aboard, at rest at the arrival, in its zone; or, with no carrier, the sleeper alone into it by the one
+    /// way a sleeper's world changes (<see cref="Enter"/>), standing aboard what the arrival says. The zone left goes as the destination says.
+    /// </summary>
     void Arrive(Jump j, JumpArrival a)
     {
         var watch = Stopwatch.StartNew();
@@ -222,8 +239,37 @@ public partial class Spaceflight
         SurfaceZone from = g.Zone, to = a.Zone;
         Survivor s = g.Local.Body;
         Vessel v = j.Carrier;
-        v.Body.AngularVelocity = N.Vector3.Zero;
-        if (to == from)
+        if (v != null) v.Body.AngularVelocity = N.Vector3.Zero;
+        void Board()
+        {
+            if (a.Aboard is not { } on) return;
+            s.PlaceAboard(on, on.Body.ToLocal(a.Position));
+            Worlds.Ledger.Moved(Crosser(null), Worlds.CabinKeyOf(on));
+        }
+        if (v == null)
+        {
+            if (to == from)
+            {
+                Board();
+                j.To.Left(this, null); // sent within its own world: the destination only lets go
+            }
+            else
+            {
+                if (s.Seated != null) s.StandUp();
+                if (s.Body.Frame != null) s.Leave(); // off the structure it was sent from, into its world's frame, to move alone
+                _arrivalLaps = Enter(from, to, () =>
+                {
+                    Move(from, to, s, null, a.Position, a.Rotation, N.Vector3.Zero);
+                    Board();
+                });
+                if (to is OrbitZone into)
+                {
+                    if (from is not OrbitZone && into.Home.Surface != from) ShowSurface(false); // another body's orbit: the ground left is not the one below
+                    InOrbitOf(into);
+                }
+            }
+        }
+        else if (to == from)
         {
             v.Body.Position = a.Position;
             v.Body.Rotation = a.Rotation;

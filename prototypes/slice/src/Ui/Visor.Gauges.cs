@@ -13,7 +13,7 @@ namespace Slice.Ui;
 public readonly record struct Gauge(string Label, string Value, double? Share, Color Tone, bool Warned, bool Harmed);
 
 /// <summary>The icons of the visor's icon rows and the structure's toolbar, each drawn by code.</summary>
-public enum HudIcon { HelmetShut, HelmetOpen, Vacuum, Core, Power, Gravity, Atmosphere, ThrustersPassive, ThrustersActive, Spotlight, Gun, Turret, Scanner, Shield, Fabricator }
+public enum HudIcon { HelmetShut, HelmetOpen, Vacuum, Core, Power, Gravity, Atmosphere, ThrustersPassive, ThrustersActive, Spotlight, Gun, Turret, Scanner, Shield, Fabricator, Drill, Laser, Harvester }
 
 /// <summary>An icon in a row: lit (on) or dim, in its tone.</summary>
 public readonly record struct IconState(HudIcon Icon, bool On, Color Tone);
@@ -23,14 +23,17 @@ public readonly record struct IconState(HudIcon Icon, bool On, Color Tone);
 /// the capacitors supply), generator fuel's time left (s), the warp fuel's reach (AU) and the fold fuel's (LY). Null where
 /// it has none to show.
 /// </summary>
-public readonly record struct StructureReadout(double? CapUse, double? FuelSeconds, double? WarpAu, double? FoldLy)
+public readonly record struct StructureReadout(double? CapCharge, double? FuelSeconds, double? WarpAu, double? FoldLy)
 {
-    /// <summary>A structure's readouts from its live power (<see cref="GalHack.Items.Bridge.StructurePower"/>): none without a generator, or a drive.</summary>
+    /// <summary>
+    /// A structure's readouts from its live power (<see cref="GalHack.Items.Bridge.StructurePower"/>): its capacitor bank's charge (every
+    /// device draws from it, T4.11), its fuel's time while a generator burns it, its drives' reach; none where it has no such thing.
+    /// </summary>
     public static StructureReadout Of(Vessel v)
     {
         GalHack.Items.Bridge.StructurePower p = v.Power;
-        bool generator = p.GeneratorMW > 0;
-        return new(generator ? p.Usage : null, generator ? p.SecondsLeft : null, p.Range("warp-drive")?.Reach, p.Range("fold-drive")?.Reach);
+        double bank = p.CapacityMJ;
+        return new(bank > 0 ? p.ChargeMJ / bank : null, p.GeneratorMW > 0 ? p.SecondsLeft : null, p.Range("warp-drive")?.Reach, p.Range("fold-drive")?.Reach);
     }
 }
 
@@ -91,18 +94,18 @@ public partial class Visor
         };
     }
 
-    /// <summary>The structure's gauges, top to bottom: capacitor supply in use, fuel's operating time in minutes, warp AU and fold LY left.</summary>
+    /// <summary>The structure's gauges, top to bottom: the capacitor bank's charge, fuel's operating time in minutes, warp AU and fold LY left.</summary>
     public Gauge[] StructureGauges(Vessel v)
     {
         StructureReadout r = StructureReadout.Of(v);
         Gauge Row(string label, double? value, Func<double, string> shown, Color tone, double? share = null) =>
             new(label, value is double x ? shown(x) : "--", share, value == null ? C.Dim : tone, false, false);
-        double cap = r.CapUse ?? 0, fuel = r.FuelSeconds ?? 0;
+        double cap = r.CapCharge ?? 0, fuel = r.FuelSeconds ?? 0;
         // A warp under way: its spool's share, then the tunnel.
         Slice.Orbit.Jump j = Game.Spaceflight?.Jumping is { Running: true } run && run.Carrier == v && run.Drive == Slice.Orbit.Spaceflight.WarpDrive ? run : null;
         return new[]
         {
-            Row("CAP", r.CapUse, x => $"{x * 100:F0}%", cap > 1 ? C.Danger : cap > 0.9 ? C.Warn : C.Good, r.CapUse),
+            Row("CAP", r.CapCharge, x => $"{x * 100:F0}%", cap < 0.1 ? C.Danger : cap < 0.25 ? C.Warn : C.Good, r.CapCharge),
             Row("FUEL", r.FuelSeconds, x => double.IsInfinity(x) ? "IDLE" : $"{x / 60:F0} MIN", fuel <= 0 ? C.Danger : fuel < 300 ? C.Warn : C.Good),
             j == null ? Row("WARP", r.WarpAu, x => $"{x:F1} AU", r.WarpAu < 1 ? C.Danger : C.Good)
                 : new Gauge("WARP", j.Now == Slice.Orbit.Jump.Stage.Spool ? $"SPOOL {j.Spooled * 100:F0}%" : "TUNNEL", j.Now == Slice.Orbit.Jump.Stage.Spool ? j.Spooled : 1.0, C.Accent, false, false),
@@ -118,7 +121,7 @@ public partial class Visor
     public IconState[] StructureIcons(Vessel v) => new[]
     {
         new IconState(HudIcon.Power, v.PowerOn, v.Powered ? C.Good : C.Danger), // switched on with no power to give: lit in danger
-        new IconState(HudIcon.Gravity, v.Structure.GravityOn, C.Holo),
+        new IconState(HudIcon.Gravity, v.Structure.GravityOn, v.Body.Core?.On == true ? C.Holo : C.Danger), // switched on and not holding: lit in danger
         new IconState(HudIcon.Atmosphere, Game.Suit.HoldsAir(v), C.Holo),
         new IconState(v.Flight?.Assisted == false ? HudIcon.ThrustersActive : HudIcon.ThrustersPassive, v.Flight != null, C.Accent),
     };
@@ -309,6 +312,32 @@ public partial class Visor
                     Line(MathF.Cos(a) * 7, MathF.Sin(a) * 7, MathF.Cos(a) * 11, MathF.Sin(a) * 11);
                 }
                 _hud.DrawCircle(P(0, 0), 2 * u, ink);
+                break;
+            case HudIcon.Drill:
+                // A housing and its tapering bit, flutes across it.
+                _hud.DrawRect(new Rect2(P(-12, -5), new Vector2(8, 10) * u), ink);
+                Line(-4, -5, 12, 0);
+                Line(-4, 5, 12, 0);
+                Line(0, -4, 2, 4);
+                Line(5, -2, 6, 2);
+                break;
+            case HudIcon.Laser:
+                // A barrel and the beam from its lens.
+                _hud.DrawRect(new Rect2(P(-12, -4), new Vector2(11, 8) * u), ink);
+                Line(-1, -2, 3, -2);
+                Line(-1, 2, 3, 2);
+                Line(3, -2, 3, 2);
+                _hud.DrawLine(P(4, 0), P(13, 0), ink, 2 * w);
+                break;
+            case HudIcon.Harvester:
+                // A bladed drum on its arm.
+                Ring(2, 2, 6);
+                for (int k = 0; k < 6; k++)
+                {
+                    float a = k * Mathf.Tau / 6f;
+                    Line(2 + MathF.Cos(a) * 6, 2 + MathF.Sin(a) * 6, 2 + MathF.Cos(a + 0.6f) * 10, 2 + MathF.Sin(a + 0.6f) * 10);
+                }
+                Line(-12, -9, 2, 2);
                 break;
         }
     }

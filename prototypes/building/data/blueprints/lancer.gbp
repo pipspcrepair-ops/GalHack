@@ -1,11 +1,11 @@
-# Lancer 07: building's example ship, on building's own parts. A sealed iron cabin 6 m wide,
+# Lancer 07: building's example ship. A sealed iron cabin 6 m wide,
 # 3 m floor to ceiling and 8 m long, two command chairs behind the glazed nose, a door each side up
 # a step; behind its back wall four lockers, two generators and their fuel; three mains, two retros,
-# side jets, four lift jets, two down jets and a turret on the roof. It turns at the game's floor
-# rate and rests on its keel: building has no gyros and no pads.
+# side jets, four lift jets, two down jets and a minigun turret on the roof. It turns at the game's floor
+# rate and rests on its keel: no gyros and no pads.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -29,9 +29,7 @@ block 3 -1 -6 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -4 -1 -5 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 -5 iron-plated paint=hull,hull,deck,belly,hull,hull
 block 3 -1 -5 iron-plated paint=hull,hull,hull,belly,hull,hull
-block -4 -1 -4 thruster-t1 rot=+z+y
 block -3..2 -1 -4 iron-plated paint=hull,hull,deck,belly,hull,hull
-block 3 -1 -4 thruster-t1 rot=+z+y
 block -4 -1 -3 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..-1 -1 -3 iron-plated paint=hull,hull,deck,belly,hull,hull
 block 0 -1 -3 core
@@ -40,22 +38,23 @@ block 3 -1 -3 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -4 -1 -2 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 -2 iron-plated paint=hull,hull,deck,belly,hull,hull
 block 3 -1 -2 iron-plated paint=hull,hull,hull,belly,hull,hull
-block -5 -1 -1 stairs rot=+y-x paint=hull
+block -5 -1 -1 iron-plated stairs rot=+y-x paint=hull
 block -4 -1 -1 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 -1 iron-plated paint=hull,hull,deck,belly,hull,hull
 block 3 -1 -1 iron-plated paint=hull,hull,hull,belly,hull,hull
-block 4 -1 -1 stairs rot=+y+x paint=hull
+block 4 -1 -1 iron-plated stairs rot=+y+x paint=hull
 block -4 -1 0 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 0 iron-plated paint=hull,hull,deck,belly,hull,hull
 block 3 -1 0 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -4 -1 1 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 1 iron-plated paint=hull,hull,deck,belly,hull,hull
 block 3 -1 1 iron-plated paint=hull,hull,hull,belly,hull,hull
-block -4..3 -1 2 iron-plated paint=hull,hull,hull,belly,hull,hull
+block -4 -1 2 iron-plated paint=hull,hull,hull,belly,hull,hull
+block -3 -1 2 capacitor-t1
+block -1 -1 2 capacitor-t1
+block 1..3 -1 2 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 3 iron-plated paint=chev
-block -4 -1 4 thruster-t1 rot=+z+y
 block -3..2 -1 4 iron-plated paint=chev
-block 3 -1 4 thruster-t1 rot=+z+y
 block -3..2 -1 5 iron-plated paint=chev
 block -3..2 -1 6 iron-plated paint=chev,chev,chev,chev,hazard,chev
 block -4 0 -7 iron-plated paint=hull
@@ -66,40 +65,39 @@ block -1..0 0 -6 command-chair
 block 3 0 -6 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 -5 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 0 -5 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -4 0 -4 iron-plated paint=inner,hull,hull,hull,hull,hull
-block 3 0 -4 iron-plated paint=hull,inner,hull,hull,hull,hull
+block -4 0 -4 thruster-t1 rot=+z+y
+block 3 0 -4 thruster-t1 rot=+z+y
 block -4 0 -3 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 0 -3 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 -2 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 0 -2 iron-plated paint=hull,inner,hull,hull,hull,hull
-block -4 0 -1 door-1x2x1 rot=+y-x
-block 3 0 -1 door-1x2x1 rot=+y+x
+block -4 0 -1 door-plain-1x2x1 rot=+y-x
+block 3 0 -1 door-plain-1x2x1 rot=+y+x
 block -4 0 0 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 0 0 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 1 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 0 1 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 2 iron-plated paint=hull
-block -3..2 0 2 iron-plated paint=hull,hull,hull,hull,hull,inner
+block 1..2 0 2 iron-plated paint=hull,hull,hull,hull,hull,inner
 block 3 0 2 iron-plated paint=hull
 block -3 0 3 iron-plated paint=chev
 block -2..1 0 3 container-t1
 block 2 0 3 iron-plated paint=chev
+block -4 0 4 thruster-t1 rot=+z+y
 block -3 0 4 iron-plated paint=chev
-block -2 0 4 generator-t1
-block -1..0 0 4 container-t1
-block 1 0 4 generator-t1
 block 2 0 4 iron-plated paint=chev
+block 3 0 4 thruster-t1 rot=+z+y
 block -3..2 0 5 iron-plated paint=chev
 block -3..2 0 6 iron-plated paint=chev,chev,chev,chev,hazard,chev
 block -4 1 -7 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block -3..2 1 -7 glass-plated
 block 3 1 -7 iron-plated paint=stripe,stripe,hull,hull,hull,hull
-block -5 1 -6 thruster-t1 rot=+y+z
 block -4 1 -6 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block 3 1 -6 iron-plated paint=stripe,stripe,hull,hull,hull,hull
-block 4 1 -6 thruster-t1 rot=+y+z
+block -5 1 -5 thruster-t1 rot=+y+z
 block -4 1 -5 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block 3 1 -5 iron-plated paint=stripe,stripe,hull,hull,hull,hull
+block 4 1 -5 thruster-t1 rot=+y+z
 block -4 1 -4 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block 3 1 -4 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block -4 1 -3 iron-plated paint=stripe,stripe,hull,hull,hull,hull
@@ -111,11 +109,17 @@ block 3 1 0 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block -4 1 1 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block 3 1 1 iron-plated paint=stripe,stripe,hull,hull,hull,hull
 block -4 1 2 iron-plated paint=stripe,stripe,hull,hull,hull,hull
-block -3..2 1 2 iron-plated paint=stripe,stripe,hull,hull,hull,inner
+block -3..-2 1 2 iron-plated paint=stripe,stripe,hull,hull,hull,inner
+block -1 1 2 capacitor-t1
+block 1..2 1 2 iron-plated paint=stripe,stripe,hull,hull,hull,inner
 block 3 1 2 iron-plated paint=stripe,stripe,hull,hull,hull,hull
-block -3..2 1 3 iron-plated paint=chev
-block -4 1 4 thruster-t1 rot=+y+x
-block -3..2 1 4 iron-plated paint=chev
+block -3 1 3 iron-plated paint=chev
+block -2 1 3 generator-t1
+block -1..0 1 3 container-t1
+block 1 1 3 generator-t1
+block 2 1 3 iron-plated paint=chev
+block -3 1 4 thruster-t1 rot=+y+x
+block 2 1 4 iron-plated paint=chev
 block 3 1 4 thruster-t1 rot=+y-x
 block -3..2 1 5 iron-plated paint=chev
 block -3..2 1 6 iron-plated paint=chev,chev,chev,chev,hazard,chev
@@ -142,7 +146,8 @@ block 3 2 0 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 2 1 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 2 1 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 2 2 iron-plated paint=hull
-block -3..2 2 2 iron-plated paint=hull,hull,hull,hull,hull,inner
+block -3..-2 2 2 iron-plated paint=hull,hull,hull,hull,hull,inner
+block 1..2 2 2 iron-plated paint=hull,hull,hull,hull,hull,inner
 block 3 2 2 iron-plated paint=hull
 block -3..2 2 3 iron-plated paint=chev
 block -3..2 2 4 iron-plated paint=chev
@@ -175,4 +180,4 @@ block -3..2 3 1 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 3 3 1 iron-plated paint=hull
 block -4..3 3 2 iron-plated paint=hull
 block -1..0 3 5 thruster-t1 rot=+z-y
-block -1 4 -3 turret
+block -2 4 -4 turret-minigun

@@ -47,6 +47,9 @@ public partial class PersonView : Node3D
     float _hurtShown, _shows = 1f, _arrived = 1f;
     bool _fresh = true;
 
+    /// <summary>A piece's node, built piece by piece (<see cref="Build"/>), or null.</summary>
+    public MeshInstance3D Part(int piece) => piece >= 0 && piece < _parts.Count ? _parts[piece] : null;
+
     /// <summary>Nodes drawn close to (tests: one body, not a node per piece).</summary>
     public int DrawnNear => _body != null ? 1 : _parts.Count;
 
@@ -80,12 +83,16 @@ public partial class PersonView : Node3D
         return shows >= Small ? 2 : shows >= Fine ? 1 : 0;
     }
 
-    public void Build(HumanRig rig, Ready ready = null)
+    /// <summary>
+    /// Builds the body. <paramref name="byPiece"/>: a node per piece (<see cref="Part"/>) and no blob under the feet, for a body the
+    /// game places itself and draws on its own layers (the sleeper's: its head left out of its own first-person view).
+    /// </summary>
+    public void Build(HumanRig rig, Ready ready = null, bool byPiece = false)
     {
         _rig = rig;
         Species s = rig.Species;
         ShaderMaterial material = CreatureMaterials.Clothed;
-        if (Merged)
+        if (Merged && !byPiece)
         {
             var pieces = rig.Layout.Pieces;
             _skeleton = new Skeleton3D { Name = "Bones" };
@@ -104,6 +111,7 @@ public partial class PersonView : Node3D
         {
             var mi = new MeshInstance3D
             {
+                Name = piece.Name,
                 Mesh = MeshBuilder.For(piece),
                 MaterialOverride = material,
                 CastShadow = piece.Shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
@@ -112,6 +120,7 @@ public partial class PersonView : Node3D
             AddChild(mi);
             _parts.Add(mi);
         }
+        if (byPiece) return;
         // A soft dark blob under the feet: they sit on the ground, and read against it.
         _blob = new MeshInstance3D { Mesh = Blob, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = FarRange * 0.5f };
         AddChild(_blob);
@@ -227,7 +236,7 @@ public partial class PersonView : Node3D
     /// <summary>Where they stand: the shadow under their feet. (The body is wherever <see cref="Sync"/> last put it; the name is from when a far mesh stood in for it.)</summary>
     public void SyncFar(Vector3 feet, float yaw)
     {
-        _blob.Transform = new Transform3D(Basis.Identity, feet + Vector3.Up * 0.03f);
+        if (_blob != null) _blob.Transform = new Transform3D(Basis.Identity, feet + Vector3.Up * 0.03f);
     }
 
     /// <summary>

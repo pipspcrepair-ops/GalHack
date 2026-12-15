@@ -88,7 +88,7 @@ public sealed partial class Vessel
         foreach (Int3 c in Chairs)
         {
             // To its seat: a chair spans several cells, and its anchor is at one end of them.
-            float d = ToWorld(StructureBridge.SeatPoint(Structure, c, Structure.Get(c))).DistanceTo(world);
+            float d = ToWorld(Vessel.SitPoint(Structure, c, Structure.Get(c))).DistanceTo(world);
             if (d < best)
             {
                 best = d;

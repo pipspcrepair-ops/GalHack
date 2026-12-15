@@ -70,6 +70,9 @@ public sealed class BodySpec
     /// <summary>Centre of mass in the body's own frame, m.</summary>
     public Vector3 CenterOfMass;
 
+    /// <summary>Moments of inertia about the centre of mass along the body's own axes, kg·m² (<see cref="MassProperties.Inertia"/>).</summary>
+    public Vector3 Inertia;
+
     public Vector3 Position;
     public Quaternion Rotation = Quaternion.Identity;
     public Vector3 Velocity;
@@ -188,6 +191,9 @@ public sealed class Body
     /// <summary>Centre of mass in the body's own frame, m.</summary>
     public Vector3 CenterOfMass { get; set; }
 
+    /// <summary>Moments of inertia about the centre of mass along its own axes, kg·m²: what a push off the centre turns a flown vessel against.</summary>
+    public Vector3 Inertia { get; set; }
+
     /// <summary>
     /// The body's origin. In the world frame, or in <see cref="Frame"/>'s frame while it rides
     /// that structure (inside its cabin or out on its hull: both are its cabin world).
@@ -300,7 +306,7 @@ public sealed class Body
     public Vector3 PendingTotalForce => PendingForce;
     public Vector3 PendingTotalImpulse => PendingImpulse;
 
-    /// <summary>This tick's angular impulse about the centre of mass, N·m·s. Only free bodies spin from hits.</summary>
+    /// <summary>This tick's angular impulse about the centre of mass, N·m·s (world): free bodies spin from it, a flown vessel turns by it (<see cref="VesselController.Take"/>).</summary>
     public Vector3 PendingSpinImpulse => PendingAngularImpulse;
 
     internal void ClearForces()

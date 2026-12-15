@@ -34,6 +34,8 @@ public enum BlockFlags : byte
     Open = 1,
     /// <summary>A light (or other component) switched off.</summary>
     Off = 2,
+    /// <summary>A device in its other mode (a mining laser repairing): parts shown in one mode only follow it.</summary>
+    Alt = 4,
 }
 
 /// <summary>One placed block. A small struct so a chunk is a flat array the mesher can scan quickly.</summary>
@@ -41,7 +43,7 @@ public struct Block
 {
     /// <summary>Index into <see cref="Catalogue.Types"/>; 0 means the cell is empty.</summary>
     public ushort Type;
-    /// <summary>Index into <see cref="Catalogue.Shapes"/>. Armour only; components have their own parts.</summary>
+    /// <summary>Armour: its index into <see cref="Catalogue.Shapes"/>. A component: its style (<see cref="BlockType.Styles"/>, 0 for A).</summary>
     public byte Shape;
     /// <summary>One of the 24 <see cref="Orientations"/>.</summary>
     public byte Rot;
@@ -57,6 +59,7 @@ public struct Block
     public readonly bool IsEmpty => Type == 0;
     public readonly bool Open => (Flags & BlockFlags.Open) != 0;
     public readonly bool Off => (Flags & BlockFlags.Off) != 0;
+    public readonly bool Alt => (Flags & BlockFlags.Alt) != 0;
 
     /// <summary>One cell of a block that spans several, other than its anchor: it only points back.</summary>
     public readonly bool IsFiller => Ox != 0 || Oy != 0 || Oz != 0;
@@ -125,6 +128,68 @@ public sealed class Structure
 
     /// <summary>Its open doors hold the air (a field across each, while it is powered): the rooms read this.</summary>
     public bool DoorFields;
+
+    readonly Dictionary<Int3, Spooling> _spools = new();
+
+    /// <summary>The spin of the part anchored here whose pieces spin up and down (<see cref="Spool"/>), made at rest on first asking; null if it has none.</summary>
+    public Spooling SpoolAt(Int3 anchor)
+    {
+        if (_spools.TryGetValue(anchor, out Spooling sp)) return sp;
+        if (!TryGet(anchor, out Block b) || Spooling.Of(LookOf(b)) is not Spool spool) return null;
+        return _spools[anchor] = new Spooling(spool);
+    }
+
+    /// <summary>Holds or lets go the spin input of the part anchored here (off until set): its pieces spin up, or down to still.</summary>
+    public void SpinInput(Int3 anchor, bool held)
+    {
+        if (SpoolAt(anchor) is Spooling sp) sp.Input = held;
+    }
+
+    readonly Dictionary<Int3, (float Yaw, float Pitch)> _aims = new();
+
+    /// <summary>
+    /// The aim of the part anchored here that aims (a turret's head and barrels, <see cref="Aiming"/>): its yaw from its zero bearing
+    /// and its pitch from level, radians; level on its zero bearing until aimed, and its barrels parked at their least while it is
+    /// switched off. Null for a part that doesn't aim.
+    /// </summary>
+    public (float Yaw, float Pitch)? AimOf(Int3 anchor)
+    {
+        if (!TryGet(anchor, out Block b) || Aiming.Of(LookOf(b)) is not Aiming aim) return null;
+        var (yaw, pitch) = _aims.GetValueOrDefault(anchor);
+        return (yaw, b.Off ? aim.Least : Math.Clamp(pitch, aim.Least, aim.Most));
+    }
+
+    /// <summary>Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).</summary>
+    public bool Aim(Int3 anchor, float yaw, float pitch)
+    {
+        if (!TryGet(anchor, out Block b) || Aiming.Of(LookOf(b)) is not Aiming aim) return false;
+        yaw = MathF.IEEERemainder(yaw, MathF.Tau);
+        pitch = Math.Clamp(pitch, aim.Least, aim.Most);
+        if (!Arcs.Clear(this, anchor, yaw, pitch)) return false;
+        _aims[anchor] = (yaw, pitch);
+        return true;
+    }
+
+    /// <summary>Runs every part's spin up or down; a part no longer there is forgotten.</summary>
+    public void TickSpools(float dt)
+    {
+        List<Int3> gone = null;
+        foreach (var (anchor, sp) in _spools)
+            if (TryGet(anchor, out Block b) && Spooling.Of(LookOf(b)) is Spool spool && spool == sp.Spool) sp.Tick(dt);
+            else (gone ??= new()).Add(anchor);
+        if (gone != null) foreach (Int3 a in gone) _spools.Remove(a);
+    }
+
+    /// <summary>
+    /// The cells held fields stand in, each one's sheet and its emitters' brackets: while a field holds (up and powered) they
+    /// seal and cover like a wall (owner, 12 Dec); down or unpowered, none of them does. The rooms and the sky read this.
+    /// </summary>
+    public IEnumerable<Int3> HeldCells()
+    {
+        foreach (ForceField f in Fields)
+            if (f.Holding)
+                foreach (Int3 c in f.Cells()) yield return c;
+    }
 
     /// <summary>A field went up or down, or the door fields switched: what the air does changed, no block did.</summary>
     public void AirChanged() => Version++;
@@ -203,7 +268,13 @@ public sealed class Structure
     /// </summary>
     public void Set(Int3 p, Block block)
     {
+        // A block rewritten in place (switched, painted) keeps its aim; any other goes with it (ClearBlock), a new one starts level.
+        bool keep = _aims.TryGetValue(p, out var aim) && TryGet(p, out Block before) && !before.IsFiller && before.Type == block.Type;
         bool multi = !block.IsEmpty && !block.IsFiller && Catalogue.Types[block.Type].Multi;
+        // A living fitting that joins (or the one it replaces) re-forms its like neighbours once it is written (Joins).
+        List<Int3> joins = null;
+        if (TryGetBlock(p, out Int3 was, out Block gone) && Joining(gone)) (joins ??= new()).AddRange(CellsOf(was, gone));
+        if (!block.IsEmpty && !block.IsFiller && Joining(block)) (joins ??= new()).AddRange(CellsOf(p, block));
         if (MultiCellBlocks > 0 || _fillers > 0)
         {
             // Whatever block held this cell goes first, whole, unless this rewrites that same block's cell.
@@ -218,6 +289,18 @@ public sealed class Structure
                 SetCell(cell, Footprint.Filler(block, p, cell));
             }
         SetCell(p, block);
+        if (keep) _aims[p] = aim;
+        if (joins != null) Joins.Reform(this, joins);
+    }
+
+    bool Joining(in Block b) => Catalogue.Types[b.Type].Living is { Join: not JoinKind.None };
+
+    /// <summary>Rewrites a block's shape index in every cell it fills, nothing else (a joining fitting's form: <see cref="Joins"/>).</summary>
+    internal void Reshape(Int3 anchor, byte shape)
+    {
+        if (!TryGet(anchor, out Block a)) return;
+        foreach (Int3 cell in CellsOf(anchor, a))
+            if (TryGet(cell, out Block c) && cell + c.ToAnchor == anchor) { c.Shape = shape; SetCell(cell, c); }
     }
 
     bool InMulti(in Block b) => b.IsFiller || Catalogue.Types[b.Type].Multi;
@@ -226,6 +309,7 @@ public sealed class Structure
     void ClearBlock(Int3 anchor)
     {
         if (!TryGet(anchor, out Block a)) return;
+        _aims.Remove(anchor);
         foreach (Int3 cell in CellsOf(anchor, a))
             if (TryGet(cell, out Block f) && f.Type == a.Type && cell + f.ToAnchor == anchor) SetCell(cell, default);
     }
@@ -376,6 +460,8 @@ public sealed class Structure
 
     public BlockType TypeOf(in Block b) => Catalogue.Types[b.Type];
     public ShapeDef ShapeOf(in Block b) => Catalogue.Shapes[b.Shape];
+    /// <summary>A block's look: its type in its style (<see cref="Catalogue.Look"/>).</summary>
+    public BlockType LookOf(in Block b) => Catalogue.Look(b);
     public BlockStats StatsOf(in Block b) => Catalogue.StatsFor(b);
 
     public float MaxHp(in Block b) => Catalogue.MaxHp(b);
@@ -397,7 +483,7 @@ public sealed class Structure
     /// <summary>True if a character cannot walk through the block's cell.</summary>
     public bool IsSolid(in Block b)
     {
-        BlockType t = TypeOf(b);
+        BlockType t = LookOf(b);
         if (t.IsArmor) return true;
         if (t.IsDoor) return !b.Open;
         return t.Collide != Collide.None;
@@ -405,24 +491,19 @@ public sealed class Structure
 
     /// <summary>
     /// True if a point (structure frame, in cells; cell (0,0,0) is centred on the origin) is inside a block's real shape, as
-    /// it collides: an armour block's hull, a part-colliding block's parts (stretched over all its cells), a whole cell for the
+    /// it collides: an armour block's shape (its parts), a part-colliding block's parts (stretched over all its cells), a whole cell for the
     /// rest. The air over a half block or a slope, or above a stair's step, is open. A point on a face is outside.
     /// </summary>
     public bool SolidAt(System.Numerics.Vector3 local)
     {
         Int3 cell = Int3.Round(local);
         if (!TryGet(cell, out Block b) || !IsSolid(b)) return false;
-        BlockType t = TypeOf(b);
+        BlockType t = LookOf(b);
         if (t.IsArmor ? ShapeOf(b).IsCube : t.Collide != Collide.Parts) return true;
         const float Eps = 1e-3f;
         // In the block's own frame (unturned), from its anchor's centre.
         System.Numerics.Vector3 q = Orientations.Matrix(b.Rot).Transposed().Apply(local - (cell + b.ToAnchor).ToVector3());
-        if (t.IsArmor)
-        {
-            foreach (Polygon f in ShapeOf(b).Polygons)
-                if (System.Numerics.Vector3.Dot(f.Normal, q - f.Points[0]) > -Eps) return false;
-            return true;
-        }
+        if (t.IsArmor) return ShapeOf(b).Contains(q, Eps);
         foreach (Part p in t.Parts)
         {
             if (!p.Shows(b)) continue;

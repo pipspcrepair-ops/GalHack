@@ -164,18 +164,18 @@ public partial class ClimateTest
         room.PowerOn = true;
         foreach (int x in _drive.Wait(10)) yield return x;
 
-        // The life support pod: using it tops the suit's air up; take it out and the powered room has no air of its own.
+        // The Life Support unit: using it tops the suit's air up; take it out and the powered room has no air of its own.
         double cap = suit.Sim.OxygenCapacity;
         suit.Vitals.Oxygen = cap * 0.3;
         bool topped = _game.UseLifeSupport(room);
-        Check(room.LifeSupport && topped && suit.Vitals.Oxygen == cap, $"using the pod tops the suit's air up to full ({suit.Vitals.Oxygen:F0} of {cap:F0})");
+        Check(room.LifeSupport && topped && suit.Vitals.Oxygen == cap, $"using the unit tops the suit's air up to full ({suit.Vitals.Oxygen:F0} of {cap:F0})");
         var podCell = new Int3(3, 1, 4);
         Building.Remove(s, podCell, null);
         room.ApplyEdits();
         suit.Vitals.Oxygen = cap * 0.3;
         foreach (int x in _drive.Wait(10)) yield return x;
-        Check(room.Powered && !room.HasLifeSupportPod && !room.LifeSupport && suit.Room == RoomKind.Unpowered && !_game.UseLifeSupport(room),
-            $"with no pod the powered room holds its air then drifts like an unpowered one ({suit.Room}), and the missing pod gives no air");
+        Check(room.Powered && room.LifeSupportAir == 0 && !room.LifeSupport && suit.Room == RoomKind.Unpowered && !_game.UseLifeSupport(room),
+            $"with no unit the powered room holds its air then drifts like an unpowered one ({suit.Room}), and the missing unit gives no air");
 
         (climate.ColdestC, climate.HottestC) = was;
         _game.ClockScale = 1;

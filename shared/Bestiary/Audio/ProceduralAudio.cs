@@ -30,11 +30,19 @@ public partial class ProceduralAudio : Node3D
     public static AudioStreamWav Hum => _hum ??= Make(1f, (t, n) =>
         (Saw(t * 54f) * 0.2f + MathF.Sin(MathF.Tau * 108f * t) * 0.32f + MathF.Sin(MathF.Tau * 216f * t) * 0.1f + n * 0.14f) * (0.85f + 0.15f * MathF.Sin(MathF.Tau * 9f * t)), new Rng(53), loop: true);
 
-    /// <summary>Lets the hum go at shutdown, on the main thread.</summary>
+    static AudioStreamWav _whirr;
+
+    /// <summary>A working part's motor (a vessel's drills and harvesters): a geared whine over its shaft's hum and a grind of noise, on one shared loop; its player sets the pitch by the spin.</summary>
+    public static AudioStreamWav Whirr => _whirr ??= Make(1f, (t, n) =>
+        (Saw(t * 60f) * 0.22f + MathF.Sin(MathF.Tau * 120f * t) * 0.3f + MathF.Sin(MathF.Tau * 480f * t) * 0.12f + n * 0.12f) * (0.9f + 0.1f * MathF.Sin(MathF.Tau * 12f * t)), new Rng(59), loop: true);
+
+    /// <summary>Lets the shared loops (the hum, the whirr) go at shutdown, on the main thread.</summary>
     public static void ReleaseHum()
     {
         _hum?.Dispose();
         _hum = null;
+        _whirr?.Dispose();
+        _whirr = null;
     }
 
     public override void _Ready()

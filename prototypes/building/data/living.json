@@ -1,0 +1,70 @@
+// The living fittings (T7.40, step 2: first styles; the owner's greyed sheet, docs-staging weapons-sheet-src/living_sheet.py,
+// approved 13 Dec), in components.json's format and units. Each is drawn by its function's look in styles.json (Looks.Living.cs)
+// at its real size inside its cells; every one is placed from the one universal deco block (BuildingBridge.ItemBlockOf) and
+// costs one, whatever its size. Flavour only: no storage or job; the galley devices (replicators, refrigeration: the owner's
+// galley sheet, galley_sheet.py, 13 Dec) draw power (power.json), their food is F36's.
+//   living     roles   the room roles it fills, one an occupant (a double bed sleeps two): what a room's purpose reads
+//              use     the faces it is used from, in the type's frame (front -z)
+//              join    how like neighbours (the same "with", by default its function, and style) join: run (sides only at a run's
+//                      ends), stack (bed on bed, up to "most" levels), corner (a run that turns an L at a corner unit)
+//              headroom  cells kept clear above it
+//              brace   a corner run's support every n units: the joint before the n-th, 2n-th... unit carries it (a desk's back leg)
+//              replaces  the deco pieces it stands for (living-fittings-list.md's catalogue table): the gallery offers it in their
+//                        place; places still dress with them until their dressing sets living fittings
+// rooms: what each room purpose needs of the fittings in it, by role (the design's "rooms needed", living-fittings-list.md),
+// first match wins; a room whose fittings meet none has no purpose of its own.
+{
+  "schema": "galhack.components",
+  "version": 1,
+  "components": [
+    {"id": "bed", "name": "Bed", "function": "bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 2], "attach": ["-y", "+y"], "living": {"replaces": ["single-bed", "home-bed", "army-cot", "floor-mattress", "pallet-bunk", "cryo-bed", "bunk-bed", "prison-bunk"], "roles": ["bed"], "use": ["-x"], "join": "stack", "most": 3, "headroom": 1}},
+    {"id": "double-bed", "name": "Double bed", "function": "double-bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 2], "attach": ["-y"], "living": {"roles": ["bed", "bed"], "use": ["+x", "-x"], "headroom": 1}},
+    {"id": "table-1x1x1", "name": "Table 1×1", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "group": "table", "living": {"replaces": ["dining-table", "canteen-table", "cafe-table", "coffee-table", "cocktail-table", "steel-table", "drum-table", "office-desk", "guard-desk", "map-table", "nav-table"], "roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
+    {"id": "table-2x1x1", "name": "Table 2×1", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 1], "attach": ["-y"], "group": "table", "living": {"roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
+    {"id": "table-2x1x2", "name": "Table 2×2", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 2], "attach": ["-y"], "group": "table", "living": {"roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
+    {"id": "table-3x1x1", "name": "Table 3×1", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [3, 1, 1], "attach": ["-y"], "group": "table", "living": {"roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
+    {"id": "table-3x1x2", "name": "Table 3×2", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [3, 1, 2], "attach": ["-y"], "group": "table", "living": {"roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
+    {"id": "table-3x1x3", "name": "Table 3×3", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [3, 1, 3], "attach": ["-y"], "group": "table", "living": {"roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
+    {"id": "desk-1x1x1", "name": "Desk 1×1", "function": "desk", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "group": "desk", "living": {"roles": ["desk"], "use": ["-z"], "join": "corner", "brace": 3}},
+    {"id": "desk-2x1x1", "name": "Desk 2×1", "function": "desk", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 1], "attach": ["-y", "+z"], "group": "desk", "living": {"roles": ["desk"], "use": ["-z"], "join": "corner", "brace": 3}},
+    {"id": "counter-1x1x1", "name": "Counter 1×1", "function": "counter", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "group": "counter", "living": {"replaces": ["kitchen-unit", "serving-counter", "bar-counter", "galley-unit", "lab-bench", "workbench", "checkin-desk"], "roles": ["counter"], "use": ["-z"], "join": "corner"}},
+    {"id": "counter-2x1x1", "name": "Counter 2×1", "function": "counter", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 1], "attach": ["-y", "+z"], "group": "counter", "living": {"join": "run", "with": "counter", "roles": ["counter"], "use": ["-z"]}},
+    {"id": "counter-2x1x2", "name": "Counter island 2×2", "function": "counter", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 2], "attach": ["-y"], "group": "counter", "living": {"roles": ["counter", "counter"], "use": ["+x", "-x"]}},
+    {"id": "counter-2x1x3", "name": "Counter island 2×3", "function": "counter", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 3], "attach": ["-y"], "group": "counter", "living": {"roles": ["counter", "counter"], "use": ["+x", "-x"]}},
+    {"id": "sink", "name": "Sink", "function": "sink", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "living": {"join": "run", "with": "counter", "replaces": ["kitchen-sink"], "roles": ["sink", "counter"], "use": ["-z"]}},
+    {"id": "hob", "name": "Hob", "function": "hob", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "living": {"join": "run", "with": "counter", "replaces": ["cooker"], "roles": ["cook", "counter"], "use": ["-z"]}},
+    {"id": "toilet", "name": "Toilet", "function": "toilet", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "living": {"replaces": ["wc", "cell-toilet"], "roles": ["toilet"], "use": ["-z"]}},
+    {"id": "basin", "name": "Basin", "function": "basin", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["+z"], "living": {"replaces": ["washbasin"], "roles": ["basin"], "use": ["-z"], "join": "run"}},
+    {"id": "shower", "name": "Shower", "function": "shower", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 3, 2], "attach": ["-y"], "living": {"roles": ["shower"], "use": ["-z"]}},
+    {"id": "bath", "name": "Bath", "function": "bath", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 2], "attach": ["-y"], "living": {"replaces": ["bathtub"], "roles": ["bath"], "use": ["-x"]}},
+    {"id": "locker", "name": "Locker", "function": "locker", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y", "+z"], "living": {"replaces": ["ship-locker", "gun-locker", "wardrobe", "suit-rack", "weapon-rack"], "roles": ["locker", "stow"], "use": ["-z"], "join": "run"}},
+    {"id": "cabinet", "name": "Cabinet", "function": "cabinet", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "living": {"replaces": ["nightstand", "sideboard", "filing-cabinet", "med-cabinet"], "roles": ["cabinet", "stow"], "use": ["-z"]}},
+    {"id": "chest", "name": "Chest", "function": "chest", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "living": {"replaces": ["footlocker"], "roles": ["chest", "stow"], "use": ["-z"]}},
+    {"id": "shelf", "name": "Shelf", "function": "shelf", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y", "+z"], "living": {"replaces": ["bookshelf", "back-bar", "junk-shelf"], "roles": ["shelf"], "use": ["-z"], "join": "run"}},
+    {"id": "seat", "name": "Seat", "function": "seat", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "seat": [0.0, -0.05, -0.255], "living": {"replaces": ["office-chair", "canteen-chair", "dining-chair", "lab-stool", "bar-stool", "armchair", "crash-couch", "airline-seats", "scrap-throne"], "roles": ["seat"], "use": ["-z"]}},
+    {"id": "bench", "name": "Bench", "function": "bench", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "seat": [0.0, -0.05, -0.25], "living": {"replaces": ["canteen-bench", "pew", "park-bench", "seat-row", "stone-bench", "sofa"], "roles": ["seat"], "use": ["-z"], "join": "run"}},
+    {"id": "console", "name": "Console", "function": "console", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "living": {"replaces": ["ship-console", "control-panel", "control-desk", "cctv-bank", "cryo-console", "media-screen"], "roles": ["console"], "use": ["-z"]}},
+    {"id": "screen", "name": "Wall screen", "function": "screen", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["+z"], "living": {"roles": ["screen"], "use": ["-z"], "join": "run"}},
+    {"id": "medical-bed", "name": "Medical bed", "function": "medical-bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 2], "attach": ["-y"], "living": {"replaces": ["hospital-bed", "gurney", "operating-table"], "roles": ["medical-bed"], "use": ["+x", "-x"]}},
+    {"id": "medical-stand", "name": "Medical stand", "function": "medical-stand", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y"], "living": {"replaces": ["iv-stand", "vitals-monitor"], "roles": ["medical-stand"], "use": ["-z"]}},
+    {"id": "curtain", "name": "Curtain", "function": "curtain", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["+y"], "collide": "none", "living": {"replaces": ["privacy-curtain"], "roles": ["curtain"], "use": ["-z"], "join": "run"}},
+    {"id": "rug", "name": "Rug", "function": "rug", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "collide": "none", "living": {"replaces": ["floor-rug"], "roles": ["rug"], "use": ["+y"]}},
+    {"id": "planter", "name": "Planter", "function": "planter", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "living": {"replaces": ["potted-plant"], "roles": ["planter"], "use": ["-z"]}},
+    {"id": "bin", "name": "Bin", "function": "bin", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "living": {"replaces": ["waste-bin", "park-bin"], "roles": ["bin"], "use": ["-z"]}},
+    {"id": "replicator-galley", "name": "Replicator T2", "function": "replicator", "hp": 60, "armor": 0, "mass": 0.12, "color": "c3c9d1", "glow": "b98cff", "size": [1, 2, 1], "attach": ["-y", "+z"], "airtight": ["+z"], "power": -0.005, "living": {"join": "run", "with": "counter", "roles": ["cook"], "use": ["-z"]}},
+    {"id": "replicator-advanced", "name": "Replicator T3", "function": "replicator", "hp": 90, "armor": 0, "mass": 0.24, "color": "c3c9d1", "glow": "b98cff", "size": [2, 2, 1], "attach": ["-y", "+z"], "airtight": ["+z"], "power": -0.01, "living": {"roles": ["cook"], "use": ["-z"]}},
+    {"id": "refrigeration", "name": "Refrigeration", "function": "refrigeration", "hp": 60, "armor": 0, "mass": 0.08, "color": "c3c9d1", "size": [1, 2, 1], "attach": ["-y", "+z"], "airtight": ["+z"], "power": -0.0015, "living": {"join": "run", "with": "counter", "roles": ["cold"], "use": ["-z"]}},
+    {"id": "fridge", "name": "Fridge", "function": "fridge", "hp": 40, "armor": 0, "mass": 0.04, "color": "c3c9d1", "size": [1, 1, 1], "attach": ["-y", "+z"], "power": -0.00075, "living": {"join": "run", "with": "counter", "roles": ["cold", "counter"], "use": ["-z"]}},
+    {"id": "holo-table", "name": "Holo table", "function": "holo-table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [3, 2, 3], "attach": ["-y"], "living": {"roles": ["chart", "console"], "use": ["-z"]}}
+  ],
+  "rooms": [
+    {"purpose": "bridge", "needs": {"chart": 1, "console": 1}},
+    {"purpose": "control-room", "needs": {"console": 1}},
+    {"purpose": "sick-bay", "needs": {"medical-bed": 1, "cabinet": 1}},
+    {"purpose": "quarters", "needs": {"bed": 1, "stow": 1}},
+    {"purpose": "washroom", "needs": {"toilet": 1, "basin": 1}},
+    {"purpose": "galley", "needs": {"counter": 1, "sink": 1, "cook": 1, "cold": 1}},
+    {"purpose": "mess", "needs": {"table": 1, "seat": 1}},
+    {"purpose": "locker-room", "needs": {"locker": 2, "seat": 1}}
+  ]
+}

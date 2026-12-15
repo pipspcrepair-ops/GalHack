@@ -14,7 +14,8 @@ public static class GameData
 
     static Catalogue _catalogue;
 
-    public static Catalogue Catalogue => _catalogue ??= Catalogue.Load(name => ReadText($"{DataDir}/{name}"));
+    /// <summary>The game's one catalogue (<see cref="Catalogue.LoadGame"/>): building's data plus the shared parts.</summary>
+    public static Catalogue Catalogue => _catalogue ??= Catalogue.LoadGame(path => ReadText(ProjectSettings.GlobalizePath($"res://../../{path}")));
 
     public static string ReadText(string path)
     {

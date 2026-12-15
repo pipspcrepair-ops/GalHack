@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using Godot;
 
@@ -82,7 +82,7 @@ public static class HumanBody
         var body = new Piece("body");
         var head = new Piece("head");
         Torso(body, f);
-        Head(head, f, k);
+        Head(head, f, k, new TorsoShell(body, -0.12f * f.Torso, 1.04f * f.Torso));
         layout.Add(body);
         layout.Add(head);
         float u = Scale(f);
@@ -162,9 +162,110 @@ public static class HumanBody
                     layout.Add(str);
                 }
         }
+        Ride(layout, f);
         FolkBody.Tail(layout, f);
         return layout;
     }
+
+    /// <summary>The cloth's stand-off from the limb it covers, m.</summary>
+    public const float ClothGap = 0.005f;
+
+    /// <summary>The neck's base in the head's frame (the head's joint is its origin) and its radius there, its widest: the one source for the drawn neck and its joint.</summary>
+    public static (Vector3 Base, float Radius) Neck(Figure f) => (new Vector3(0f, -0.03f, 0.005f), 0.052f * Scale(f) * (0.8f + 0.5f * f.Build));
+
+    /// <summary>Where a hip's joint is in the torso's frame (side 0 the left), as the rig places it.</summary>
+    public static Vector3 HipJoint(Figure f, int side) => new((side == 0 ? -1f : 1f) * f.HipW * 0.55f, -f.HipW * 0.1f, 0f);
+
+    /// <summary>
+    /// Dress rides the bones (owner, 14 Dec: "The problem with robes and coat is that the are one long single shape, rather than
+    /// several shapes that can bend"): what of the torso's lofts hangs below the hip's crease (a thigh's underside at the hip, as it
+    /// lies on a seat) leaves the torso for the legs, as the body's own pieces are split. On each side a panel from the crease to the
+    /// knee rides the thigh, and one from the knee down rides the shin: round the leg's bone at each height, as deep as the leg's round
+    /// and <see cref="ClothGap"/>, out as wide as the garment there (no wider than the hips at the crease, the leg at the knee) and
+    /// in toward the body's middle, short of it by ClothGap and as far as the other leg reaches past it, so a panel never reaches past its own leg
+    /// (a gap between the halves at the front for now: the proper robe replaces these panels). Built once: standing, walking and sitting wear the same pieces. (The torso's lofts stand upright: their Z is its height.)
+    /// </summary>
+    static void Ride(RigLayout layout, Figure f)
+    {
+        Piece body = layout.Pieces.Find(q => q.Name == "body");
+        Piece[] thigh = { layout.Pieces.Find(q => q.Name == "leg0u"), layout.Pieces.Find(q => q.Name == "leg1u") };
+        Piece[] shin = { layout.Pieces.Find(q => q.Name == "leg0l"), layout.Pieces.Find(q => q.Name == "leg1l") };
+        if (body == null || thigh.Concat(shin).Any(q => q == null)) return;
+        float[] thighR = thigh.Select(Girth).ToArray(), shinR = shin.Select(Girth).ToArray();
+        Vector3 hip = HipJoint(f, 1);
+        float crease = hip.Y - thigh.Max(t => t.Prims.Where(q => q.Shape == Shape.Taper).Select(q => q.Size.X * 0.5f).DefaultIfEmpty(0f).Max());
+        float knee = hip.Y - f.UpperLeg;
+        // The head piece's points as the torso holds it upright, its joint at the torso's top: the neck and all worn on it.
+        Piece head = layout.Pieces.Find(q => q.Name == "head");
+        Vector3[] column = head == null ? Array.Empty<Vector3>() : MeshBuilder.Plain(head).V.Select(v => v + Vector3.Up * f.Torso).ToArray();
+        for (int k = 0; k < body.Prims.Count; k++)
+        {
+            Prim p = body.Prims[k];
+            if (!p.Cloth || p.Shape != Shape.Loft || p.Local.Origin != Vector3.Zero || !p.Local.Basis.Z.IsEqualApprox(Vector3.Up)) continue;
+            LoftProfile loft = p.Loft;
+            float collar = Collar(p, column);
+            if (loft.Z.Min() >= crease && collar >= loft.Z.Max()) continue;
+            p.Loft = LoftProfile.Of(loft.Span(crease, collar));
+            // (No wider than the hips at the crease, narrowing to the leg's own width at the knee: legs side by side, as on a seat,
+            // take no more room than the hips and knees do.)
+            float hips = p.Loft.W[0];
+            body.Prims[k] = p;
+            if (loft.Z.Min() >= crease) continue;
+            for (int side = 0; side < 2; side++)
+                foreach (var (piece, girth, top, bottom) in new[] { (thigh[side], thighR[side], crease, knee), (shin[side], shinR[side], knee, float.NegativeInfinity) })
+                {
+                    if (loft.Z.Min() >= top) continue;
+                    Vector3 joint = HipJoint(f, side) + (top == knee ? Vector3.Down * f.UpperLeg : Vector3.Zero);
+                    float c = MathF.Abs(joint.X), r = girth + ClothGap, sign = side == 0 ? -1f : 1f;
+                    // (Short of the middle by Gap and as far as the other leg, its dress and all, reaches past it: no panel reaches
+                    // past the leg it rides, so none meets the other leg in a stride; coordinator, 14 Dec.)
+                    float other = top == knee ? shinR[1 - side] : thighR[1 - side], inner = ClothGap + MathF.Max(0f, other + ClothGap - MathF.Abs(HipJoint(f, 1 - side).X));
+                    // Round the leg's bone, as deep as its round and the gap, out to the garment's width on its side (no narrower than
+                    // the leg) and in toward the middle, where its arc ends: the part of the ring on its side of the middle, short of it by inner.
+                    var rings = loft.Span(bottom, top).Select(s =>
+                    {
+                        float most = Mathf.Lerp(hips, c + r, Math.Clamp((crease - s.Z) / (crease - knee), 0f, 1f));
+                        float w = MathF.Max(MathF.Max(MathF.Min(s.W, most) - c, c), r), end = MathF.Acos(Math.Clamp((inner - c) / w, -1f, 1f));
+                        return new LoftRing(s.Z, w, r, 0f, sign * c, side == 0 ? MathF.PI - end : -end, 2f * end);
+                    }).ToList();
+                    // In the leg's frame as it hangs standing: its bone down along its +Y, +Z ahead.
+                    var rest = new Transform3D(new Basis(Vector3.Right, Vector3.Down, Vector3.Forward), joint);
+                    piece.Prims.Add(p with { Loft = LoftProfile.Of(rings), Local = rest.AffineInverse() * p.Local });
+                }
+        }
+    }
+
+    /// <summary>
+    /// Where a cloth loft's top is cut, an open collar (coordinator, 14 Dec: a garment's rounded top closed over the neck and ran
+    /// into what is worn on it): <see cref="ClothGap"/> under the lowest of the neck's and its wear's points (<paramref name="column"/>,
+    /// the torso's frame) that lie above the widest ring of its upper half (the shoulders) and inside it or nearer its cloth than ClothGap; its own top where none does.
+    /// </summary>
+    static float Collar(Prim p, Vector3[] column)
+    {
+        LoftProfile loft = p.Loft;
+        // (Its widest ring of the upper half: the shoulders.)
+        float top = loft.Z.Max(), middle = (loft.Z.Min() + top) / 2f, cut = top;
+        float from = Enumerable.Range(0, loft.Count).Where(i => loft.Z[i] >= middle).OrderByDescending(i => loft.W[i]).Select(i => loft.Z[i]).First();
+        Transform3D into = p.Local.AffineInverse();
+        foreach (Vector3 v in column)
+        {
+            Vector3 q = into * v;
+            if (q.Z <= from || q.Z >= cut + ClothGap) continue;
+            // (The ring there: how far its cloth is from its middle the way the point is.)
+            LoftRing r = loft.Span(q.Z, q.Z)[0];
+            var d = new Vector2(q.X - r.X, q.Y - r.Y);
+            float far = d.Length(), cos = far > 1e-6f ? d.X / far : 1f, sin = far > 1e-6f ? d.Y / far : 0f;
+            float cloth = r.W <= 0f || r.H <= 0f ? 0f : 1f / MathF.Sqrt(cos * cos / (r.W * r.W) + sin * sin / (r.H * r.H));
+            if (far < cloth + ClothGap) cut = MathF.Min(cut, q.Z - ClothGap);
+        }
+        return cut;
+    }
+
+    /// <summary>How far a limb piece's parts reach out from its bone (its Y), m: its round, padding, cuffs and all.</summary>
+    static float Girth(Piece limb) => limb.Prims.Select(q => q.Shape == Shape.Box
+            ? Enumerable.Range(0, 8).Select(c => q.Local * (new Vector3((c & 1) - 0.5f, ((c >> 1) & 1) - 0.5f, ((c >> 2) & 1) - 0.5f) * q.Size)).Max(v => new Vector2(v.X, v.Z).Length())
+            : new Vector2(q.Local.Origin.X, q.Local.Origin.Z).Length() + 0.5f * MathF.Max(q.Size.X, q.Size.Z))
+        .DefaultIfEmpty(0f).Max();
 
     /// <summary>The torso, in two lofts that meet at the belt: what's under it and what's over it.</summary>
     static void Torso(Piece p, Figure f)
@@ -245,13 +346,32 @@ public static class HumanBody
     /// <summary>What goes on the body piece; hats and masks go on in <see cref="HeadWear"/>.</summary>
     static void Garment(Piece p, Figure f, string id, TorsoShell skin = null)
     {
+        int from = p.Prims.Count;
+        Worn(p, f, id, skin);
+        // A garment's lofts are cloth (Ride takes what of them hangs below the crease to the legs).
+        for (int k = from; k < p.Prims.Count; k++)
+            if (p.Prims[k].Shape == Shape.Loft) p.Prims[k] = p.Prims[k] with { Cloth = true };
+    }
+
+    static void Worn(Piece p, Figure f, string id, TorsoShell skin)
+    {
         float T = f.Torso, u = Scale(f), pad = f.Padding, d = f.ChestD * pad, W = f.ShoulderW * pad;
         var upright = new Basis(Vector3.Right, -MathF.PI * 0.5f);
         switch (id)
         {
             case "apron":
-                p.Add(Shape.Box, new Vector3(W * 1.5f, T * 0.92f, 0.02f), new Vector3(0f, T * 0.35f, -d * 1.03f), f.Trim.Lightened(0.15f));
+            {
+                // A sheet over the front, as wide and as long as it was, lying on what is under it ClothGap off (it was a flat slab,
+                // standing off a rounded chest at its edges): an arc round the front of each of the torso's slices.
+                var rings = new LoftRing[9];
+                for (int i = 0; i <= 8; i++)
+                {
+                    float y = Mathf.Lerp(-0.11f * T, 0.81f * T, i / 8f), w = skin.HalfWidth(y) + ClothGap, from = MathF.Acos(MathF.Min(1f, W * 0.75f / w));
+                    rings[i] = new LoftRing(y, w, -skin.FrontAt(y, 0f).Z + ClothGap, 0f, 0f, from, MathF.PI - 2f * from);
+                }
+                p.Loft(LoftProfile.Of(rings), f.Trim.Lightened(0.15f), f.Trim, 0f, 0f, Mat.Skin, null, upright, 11);
                 break;
+            }
             case "vest":
                 var vest = LoftProfile.Smooth(0.42f * T, 0.92f * T, new[] { (0f, f.WaistW * 1.12f * pad, d * 0.98f, 0f), (0.6f, W * 0.98f, d * 1.16f, 0f), (1f, W * 0.8f, d * 0.98f, 0f) }, 7, 0.1f);
                 p.Loft(vest, f.Trim, f.Trim.Darkened(0.15f), 0f, 0f, Mat.Carapace, null, upright, 11);
@@ -280,7 +400,7 @@ public static class HumanBody
             case "tool_belt":
                 for (int i = 0; i < 3; i++)
                 {
-                    float a = 0.7f + i * 0.8f;
+                    float a = 1.5f + i * 0.5f; // (at the side and behind it, never ahead of the hip where a seated hand rests on the thigh)
                     p.Add(Shape.Box, new Vector3(0.08f, 0.11f, 0.05f) * u, new Vector3(MathF.Sin(a) * f.WaistW * 1.15f * pad, T * 0.32f, -MathF.Cos(a) * d), f.Leather.Lightened(0.08f * i));
                 }
                 break;
@@ -413,7 +533,7 @@ public static class HumanBody
     }
 
     /// <summary>What goes on over the rest of the outfit, along it.</summary>
-    static bool Slung(string id) => id is "backpack" or "trader_pack" or "satchel" or "bandoleer" or "medic_band" or "trophies";
+    static bool Slung(string id) => id is "apron" or "backpack" or "trader_pack" or "satchel" or "bandoleer" or "medic_band" or "trophies";
 
     /// <summary>
     /// A strap over a shoulder: from the top of it (at sideways offset <paramref name="xTop"/>) down the front and down the back to
@@ -462,7 +582,7 @@ public static class HumanBody
     }
 
     /// <summary>The head: a skull with a jaw, a nose, brows, ears, then hair, then whatever is on it.</summary>
-    static void Head(Piece p, Figure f, Paint k)
+    static void Head(Piece p, Figure f, Paint k, TorsoShell back)
     {
         float R = f.HeadRadius, N = f.Neck, u = Scale(f);
         var c = new Vector3(0f, N + R * 0.92f, 0f);
@@ -470,7 +590,8 @@ public static class HumanBody
         bool child = f.Stage == LifeStage.Child;
         Folk folk = f.Folk ?? new Folk();
         float skinMat = FolkBody.SkinMat(f);
-        p.Taper(new Vector3(0f, -0.03f, 0.005f), new Vector3(0f, N + R * 0.2f, 0f), 0.052f * u * (0.8f + 0.5f * f.Build), 0.046f * u, skin, 0f, 0f, skinMat, 8);
+        var neck = Neck(f);
+        p.Taper(neck.Base, new Vector3(0f, N + R * 0.2f, 0f), neck.Radius, 0.046f * u, skin, 0f, 0f, skinMat, 8);
         p.Add(Shape.Sphere, new Vector3(R * 1.68f, R * 1.95f, R * 2f), c + new Vector3(0f, R * 0.08f, 0f), skin, 0f, 0f, null, 10, skinMat);
         // Jaw: heavier in men, narrow in women and the young; small under a beak or mandibles.
         float jaw = ((f.Sex == Sex.Male && !child ? 1.06f : 0.92f) + f.Jaw) * (folk.Mouth is "beak" or "mandibles" ? 0.82f : 1f);
@@ -537,7 +658,7 @@ public static class HumanBody
         }
         else if (folk.Mouth == "") p.Add(Shape.Box, new Vector3(R * 0.5f, R * 0.05f, R * 0.04f), c + new Vector3(0f, -R * 0.6f, -R * 0.84f), skin.Darkened(0.4f));
         FolkBody.Crown(p, f, c, skin);
-        if (!f.Has("suit_helmet") && !f.Has("fur_hood") && !f.Has("hood") && !f.Has("head_wrap") && !f.Has("hazard_hood") && !(f.Has("balaclava") && !f.Husk)) Hair(p, f, c);
+        if (!f.Has("suit_helmet") && !f.Has("fur_hood") && !f.Has("hood") && !f.Has("head_wrap") && !f.Has("hazard_hood") && !(f.Has("balaclava") && !f.Husk)) Hair(p, f, c, back);
         if (f.Beard) p.Add(Shape.Sphere, new Vector3(R * 1.22f, R * 0.9f, R * 1.2f), c + new Vector3(0f, -R * 0.82f, -R * 0.33f), f.Hair, 0f, 0f, null, 8);
         if (f.Has("face_paint"))
             p.Add(Shape.Box, new Vector3(R * 1.56f, R * 0.22f, R * 0.1f), c + new Vector3(0f, R * 0.14f, -R * 0.93f), new Color(0.1f, 0.09f, 0.09f));
@@ -595,7 +716,7 @@ public static class HumanBody
         p.Add(Shape.Sphere, new Vector3(W * 0.7f, T * 0.2f, d * 0.9f), new Vector3(-W * 0.3f, T * 0.92f, d * 0.9f), f.Skin.Darkened(0.1f), 0f, 0f, null, 9, Mat.Membrane);
     }
 
-    static void Hair(Piece p, Figure f, Vector3 c)
+    static void Hair(Piece p, Figure f, Vector3 c, TorsoShell back)
     {
         float R = f.HeadRadius;
         Color h = f.Hair;
@@ -621,7 +742,28 @@ public static class HumanBody
         }
         if (f.HairStyle == "long")
         {
-            p.Taper(c + new Vector3(0f, R * 0.3f, R * 0.74f), c + new Vector3(0f, -R * 1.8f, R * 0.86f), R * 0.82f, R * 0.5f, h, 0f, 0f, Mat.Skin, 7);
+            // The tail hangs as drawn till it would come nearer the back than ClothGap (whatever the torso piece wears there; the
+            // head's joint is the torso's top, T up it), bends there and lies down the back for the rest of its length.
+            Vector3 top = c + new Vector3(0f, R * 0.3f, R * 0.74f), end = c + new Vector3(0f, -R * 1.8f, R * 0.86f);
+            float r0 = R * 0.82f, r1 = R * 0.5f, bend = 1f;
+            float Need(float y, float r) => f.Torso + y < back.Top ? back.BackAt(f.Torso + y, 0f).Z + ClothGap + r : float.NegativeInfinity;
+            for (int i = 1; i <= 16 && bend == 1f; i++)
+                if (top.Lerp(end, i / 16f) is var at && at.Z < Need(at.Y, Mathf.Lerp(r0, r1, i / 16f))) bend = (i - 1) / 16f;
+            Vector3 knot = top.Lerp(end, bend);
+            float rk = Mathf.Lerp(r0, r1, bend), rest = (1f - bend) * top.DistanceTo(end);
+            // (Its end goes back as far as any point of the rest, or the round of its end, needs; twice, its length kept.)
+            for (int pass = 0; pass < 2 && bend < 1f; pass++)
+            {
+                float z = end.Z;
+                for (int i = 1; i <= 8; i++)
+                    if (Need(Mathf.Lerp(knot.Y, end.Y, i / 8f), Mathf.Lerp(rk, r1, i / 8f)) is float need && need > float.NegativeInfinity)
+                        z = MathF.Max(z, knot.Z + (need - knot.Z) * 8f / i);
+                for (int i = 1; i <= 3; i++)
+                    z = MathF.Max(z, Need(end.Y - r1 * MathF.Sin(i * MathF.PI / 6f), r1 * MathF.Cos(i * MathF.PI / 6f)));
+                end = knot + ((end with { Z = z }) - knot).Normalized() * rest;
+            }
+            if (bend > 0f) p.Taper(top, knot, r0, rk, h, 0f, 0f, Mat.Skin, 7);
+            if (bend < 1f) p.Taper(knot, end, rk, r1, h, 0f, 0f, Mat.Skin, 7);
             for (int s = -1; s <= 1; s += 2) p.Taper(c + new Vector3(s * R * 0.74f, R * 0.2f, R * 0.2f), c + new Vector3(s * R * 0.8f, -R * 1.2f, R * 0.3f), R * 0.32f, R * 0.18f, h, 0f, 0f, Mat.Skin, 6);
         }
         if (f.HairStyle == "tied") p.Add(Shape.Sphere, Vector3.One * R * 0.72f, c + new Vector3(0f, R * 0.5f, R * 1.1f), h.Darkened(0.1f), 0f, 0f, null, 7);

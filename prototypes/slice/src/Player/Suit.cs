@@ -187,7 +187,7 @@ public sealed class Suit
         {
             InSealedRoom = InRoom(survivor);
             Air = v.AirOf(_roomHere);
-            Room = Air == null ? RoomKind.None : v.LifeSupport ? RoomKind.Sealed : RoomKind.Unpowered;
+            Room = Air == null ? RoomKind.None : v.AirLevel > 0 ? RoomKind.Sealed : RoomKind.Unpowered;
             return;
         }
         Air = PlaceAir?.Invoke(survivor.WorldFeet);

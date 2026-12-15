@@ -33,7 +33,9 @@ public partial class TabMenu : CanvasLayer
 {
     public Game.Game Game;
     public MenuRoot Root { get; private set; }
-    public bool IsOpen => Root?.Visible == true;
+    /// <summary>The tile table (the shape key's): on this layer too, so it is a menu like the rest (the mouse is free, the view holds still).</summary>
+    public TileTable Tiles { get; private set; }
+    public bool IsOpen => Root?.Visible == true || Tiles?.Visible == true;
     public MenuTab Tab
     {
         get => Root.Tab;
@@ -50,7 +52,22 @@ public partial class TabMenu : CanvasLayer
         AddChild(Root);
         Root.Sounded += s => Sounded?.Invoke(s);
         Root.Gui.Clock = () => Game.Stats.Seconds;
+        Tiles = new TileTable { Name = "Tiles", Visible = false };
+        AddChild(Tiles);
+        Tiles.Sounded += s => Sounded?.Invoke(s);
+        Tiles.Gui.Clock = Root.Gui.Clock;
     }
+
+    /// <summary>Opens the tile table on a table's pages; a tile clicked is handed to <paramref name="pick"/> and shuts it.</summary>
+    public void OpenTiles(string table, IReadOnlyList<TilePage> pages, string picked, Action<string> pick)
+    {
+        Root.Visible = false;
+        Tiles.Show(table, pages, picked, pick);
+        Sounded?.Invoke("open");
+    }
+
+    /// <summary>The panel up now: the tile table or the menu.</summary>
+    MenuPanel Up => Tiles.Visible ? Tiles : Root;
 
     public void Toggle()
     {
@@ -61,6 +78,7 @@ public partial class TabMenu : CanvasLayer
     public void Open(MenuTab tab)
     {
         Root.Tab = tab;
+        Tiles.Visible = false;
         Root.Visible = true;
         Sounded?.Invoke("open");
     }
@@ -85,6 +103,7 @@ public partial class TabMenu : CanvasLayer
     {
         if (!IsOpen) return;
         Root.Visible = false;
+        Tiles.Visible = false;
         Root.Gui.DragId = null;
         Root.Blueprints?.CloseSave();
         Game.CloseContainer();
@@ -95,8 +114,11 @@ public partial class TabMenu : CanvasLayer
     public void Input(Controls c)
     {
         if (Game.Interactive) return; // real mouse input reaches the panel itself
-        Root.Gui.MiddleHeld = c.Middle;
-        Root.Feed(c.Mouse, c.PrimaryPressed, c.PrimaryReleased, c.Primary, c.SecondaryPressed, c.ModifierHeld(Godot.Key.Shift), c.ModifierHeld(Godot.Key.Ctrl), c.SecondaryReleased, c.Secondary, c.Wheel);
+        MenuPanel up = Up;
+        up.Gui.MiddleHeld = c.Middle;
+        up.Feed(c.Mouse, c.PrimaryPressed, c.PrimaryReleased, c.Primary, c.SecondaryPressed, c.ModifierHeld(Godot.Key.Shift), c.ModifierHeld(Godot.Key.Ctrl), c.SecondaryReleased, c.Secondary, c.Wheel);
+        // The click that picked a tile and shut the table was the table's, not the hands' (real clicks the panel takes itself).
+        if (up == Tiles && !Tiles.Visible) c.PrimaryPressed = false;
     }
 
     /// <summary>The / key: the first filter box on the page takes the keyboard.</summary>
@@ -107,10 +129,10 @@ public partial class TabMenu : CanvasLayer
     }
 
     /// <summary>A screen point to the menu's canvas.</summary>
-    public Vector2 ToVirtual(Vector2 screen) => Root == null ? screen : Root.ToDesign(screen - Root.GlobalPosition);
+    public Vector2 ToVirtual(Vector2 screen) => Root == null ? screen : Up.ToDesign(screen - Up.GlobalPosition);
 
     /// <summary>A widget's rectangle by id (design units), from the last input pass.</summary>
-    public Rect2? RectOf(string id) => Root.RectOf(id);
+    public Rect2? RectOf(string id) => Up.RectOf(id);
 }
 
 /// <summary>The menu's own panel: the header with its tabs and your level, and the current tab's sections.</summary>

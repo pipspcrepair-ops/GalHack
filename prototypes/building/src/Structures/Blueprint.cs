@@ -11,6 +11,7 @@ namespace GalHack.Structures;
 public sealed class BlueprintBlock
 {
     public Int3 Pos;
+    /// <summary>Its type's id, its shape (armour) or style (a component) as written, and its rot.</summary>
     public string Type, Shape, Rot;
     public string[] Paint; // six face paint names (+x -x +y -y +z -z), "-" for unpainted; null when unpainted
     public float? Hp;
@@ -54,6 +55,7 @@ public sealed class BlueprintData
 ///   block 0 1 0 core claim=sleepers  # a core's claim, a faction's id (none when left out: a design is nobody's)
 ///   block -3..3 0 -8..8 steel paint=hull
 ///   block 4 1 0 hardened slope rot=+y+x paint=hull,stripe,hull,hull,hull,hull
+///   block 2 1 0 generator-t1 b       # a component's style after its id, as armour's shape (A, the type itself, when left out)
 ///
 /// Coordinates are cells (x right, y up, -z forward) and a..b is an inclusive range. rot gives
 /// where the block's up and forward point (default +y-z). paint is one name for all faces or six
@@ -268,12 +270,7 @@ public static class Blueprint
         {
             void Error(string what) => errors.Add($"line {b.Line}: {what}");
             if (!catalogue.TryGetType(b.Type, out BlockType type)) { Error($"unknown block id '{b.Type}'"); continue; }
-            ShapeDef shape = catalogue.Cube;
-            if (b.Shape != null)
-            {
-                if (!type.IsArmor) { Error($"'{b.Type}' is a component and takes no shape"); continue; }
-                if (!catalogue.TryGetShape(b.Shape, out shape)) { Error($"unknown shape '{b.Shape}'"); continue; }
-            }
+            if (Form(catalogue, b, type, out ShapeDef shape, out int style) is string wrong) { Error(wrong); continue; }
             int rot = Orientations.Identity;
             if (b.Rot != null && !Orientations.TryParse(b.Rot, out rot)) { Error($"bad rot '{b.Rot}' (up then forward, e.g. +y-z)"); continue; }
             if (b.Paint != null)
@@ -285,8 +282,9 @@ public static class Blueprint
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
-            Block block = Building.Make(scratch, type, shape, rot);
-            if (b.Hp is float hp && (hp <= 0 || hp > block.Hp + 0.05f)) Error($"hp {hp} is outside 0..{block.Hp:0.#}");
+            Block block = Building.Make(scratch, type, shape, rot, style);
+            // An old id's hit points were the old block's: over today's full they load full (Build caps them).
+            if (b.Hp is float hp && (hp <= 0 || hp > block.Hp + 0.05f && b.Type == type.Id)) Error($"hp {hp} is outside 0..{block.Hp:0.#}");
             // A block spanning several cells is saved at its anchor; its other cells are rebuilt here,
             // and any of them landing on another block's cell is an error, never a silent overwrite.
             int other = -1;
@@ -323,6 +321,17 @@ public static class Blueprint
         return errors;
     }
 
+    /// <summary>
+    /// A block statement's form: armour's shape (the cube when it names none; an old id that is a shape now, that shape), a
+    /// component's style (A when it names none). The error, or null.
+    /// </summary>
+    static string Form(Catalogue catalogue, BlueprintBlock b, BlockType type, out ShapeDef shape, out int style)
+    {
+        (shape, style) = (null, 0);
+        if (!type.IsArmor) return b.Shape == null || Catalogue.TryGetStyle(type, b.Shape, out style) ? null : $"'{b.Type}' has no style '{b.Shape}'";
+        return catalogue.TryGetShape(b.Type, b.Shape, out shape) ? null : $"unknown shape '{b.Shape}'";
+    }
+
     /// <summary>Builds a structure from validated data.</summary>
     public static Structure Build(BlueprintData data, Catalogue catalogue)
     {
@@ -341,9 +350,9 @@ public static class Blueprint
         foreach (BlueprintBlock b in data.Blocks)
         {
             BlockType type = catalogue.Type(b.Type);
-            ShapeDef shape = b.Shape != null ? catalogue.Shape(b.Shape) : catalogue.Cube;
+            Form(catalogue, b, type, out ShapeDef shape, out int style);
             Orientations.TryParse(b.Rot ?? "+y-z", out int rot);
-            Block block = Building.Make(s, type, shape, rot);
+            Block block = Building.Make(s, type, shape, rot, style);
             block.Flags = b.Flags;
             if (b.Hp is float hp) block.Hp = MathF.Min(hp, block.Hp);
             if (b.Paint != null)
@@ -421,7 +430,7 @@ public static class Blueprint
         void Line(string text) => sb.Append(text).Append('\n');
 
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
-        Line("# block <x> <y> <z> <type> [shape] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
+        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
@@ -474,7 +483,7 @@ public static class Blueprint
     {
         BlockType t = s.TypeOf(b);
         var sb = new StringBuilder(t.Id);
-        if (t.IsArmor && b.Shape != 0) sb.Append(' ').Append(s.ShapeOf(b).Id);
+        if (b.Shape != 0) sb.Append(' ').Append(t.IsArmor ? s.ShapeOf(b).Id : s.LookOf(b).StyleId);
         if (b.Rot != Orientations.Identity) sb.Append(" rot=").Append(Orientations.Name(b.Rot));
         if (b.Paint.Uniform)
         {

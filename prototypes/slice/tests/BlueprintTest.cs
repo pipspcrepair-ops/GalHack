@@ -44,11 +44,20 @@ public partial class BlueprintTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    /// <summary>The cheapest flyer's ceiling, ore (owner: every world is guaranteed the ores for it).</summary>
-    const int StarterOre = 600;
+    /// <summary>
+    /// The cheapest flyer's affordability bar, ore: raised from 600 on 13 Dec, when every flyer came to carry its capacitor bank and the lift to bear it
+    /// (T4.11), a cost that postdates the 600 bar.
+    /// </summary>
+    const int StarterOre = 750;
 
     /// <summary>Generator fuel each craft flies on, in its storage: energy cells.</summary>
     const int FuelCells = 40;
+
+    /// <summary>The crafts whose guns' kick was judged against their brakes and gyros (a set with no gunned craft fails).</summary>
+    int _kicked;
+
+    /// <summary>The starter's name and ore cost, set as its standards are read (a set without starter.gbp fails).</summary>
+    (string Name, double Ore)? _starter;
 
     public override void _Ready()
     {
@@ -83,7 +92,10 @@ public partial class BlueprintTest : Node
         var plans = new List<(string File, Structure Plan, Structure Again)>();
         foreach (BlueprintSet.Design d in BlueprintSet.All)
         {
-            string path = Path.Combine(Repo, d.File), text = d.Make(data.Catalogue);
+            string path = Path.Combine(Repo, d.File), text = null;
+            try { text = d.Make(data.Catalogue); }
+            catch (InvalidOperationException e) { GD.Print("    " + e.Message); }
+            if (!Check(text != null, $"{d.File}: the design keeps every device it places")) continue;
             if (write) File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
             else Check(File.Exists(path) && File.ReadAllText(path).Replace("\r\n", "\n") == text, $"{d.File} is what the set writes (else run with --write)");
             Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
@@ -92,6 +104,9 @@ public partial class BlueprintTest : Node
             if (!d.Fixture) plans.Add((d.File, s, Blueprint.Load(text, data.Catalogue, out _)));
         }
         foreach (var (file, plan, again) in plans) Standards(data, file, plan, again);
+        Check(_kicked > 0, $"the set has a craft with guns, its kick judged against its brakes and gyros ({_kicked} crafts)");
+        Check(_starter is { } st && st.Ore <= StarterOre,
+            $"{_starter?.Name ?? "starter.gbp (not in the set)"}: the cheapest flyer costs {_starter?.Ore ?? double.NaN:0} ore (its affordability bar {StarterOre})");
         if (OS.GetCmdlineUserArgs().Contains("--pure")) yield break; // the files and standards alone, quickly
 
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
@@ -125,15 +140,15 @@ public partial class BlueprintTest : Node
         var narrow = inside.Where(n => !walk.Wide(n)).ToList();
         int heads = inside.Where(n => !walk.OnStairsOrDoor(n)).Select(walk.Clear).DefaultIfEmpty(0).Min();
         Check(low.Count == 0, $"{name}: every room and corridor walked is at least 3 m clear (lowest {heads * 0.5f:F1} m{(low.Count > 0 ? $", too low over {low.Count} cells such as {low[0]}" : "")})");
+        foreach (var n in narrow) GD.Print($"    narrow {name}: {n}");
         Check(narrow.Count == 0, $"{name}: every corridor walked is at least 2 m wide{(narrow.Count > 0 ? $" ({narrow.Count} cells narrower, such as {narrow[0]})" : "")}");
 
         // Head room: a standing body (1.9 m and a margin) never has to duck, on a stair under the deck edge either.
         var ducks = walk.Ducks().ToList();
         Check(ducks.Count == 0, $"{name}: {WalkGrid.HeadRoom} m of head room at every cell walked, doorways and stairs too (lowest {walk.LeastHeadRoom() * 0.5f:F1} m{(ducks.Count > 0 ? $"; would duck at {ducks.Count} cells such as {ducks[0]}" : "")})");
         // Every room is walked to: a machine or locker in a room can be stood beside from outside (the core sits under the floor).
-        var shut = s.Blocks().Where(x => { BlockType t = s.TypeOf(x.block); return !t.IsArmor && !t.IsThruster && !t.IsDoor && !t.IsLight && t.Collide == Collide.Cell && t.Function != "gear" && t.Function != "stairs" && t.Id != "core"; })
-            .Where(x => walk.ShutIn(x.pos, x.block)).ToList();
-        Check(shut.Count == 0, $"{name}: every machine, locker and chair has a floor walked to beside it{(shut.Count > 0 ? $" ({shut.Count} shut in, such as {s.TypeOf(shut[0].block).Id} at {shut[0].pos})" : "")}");
+        var shut = walk.Shut().ToList();
+        Check(shut.Count == 0, $"{name}: every machine, locker and chair has a floor walked to beside it{(shut.Count > 0 ? $" ({shut.Count} shut in, such as {(s.TryGet(shut[0], out Block sb) ? s.TypeOf(sb).Id : "?")} at {shut[0]})" : "")}");
 
         // Hull edges: no ramp, corner or inverted corner shows an open triangular side to the outside air.
         var notches = file.StartsWith("prototypes/slice/") ? Notches.Open(s).Select(n => $"{n.pos} facing {n.face.Name()}").ToList() : new List<string>();
@@ -162,6 +177,8 @@ public partial class BlueprintTest : Node
         double hourSu = st.PowerUse * 3600 / (data.Power.FuelUnitMJ * cell.FuelUnits) * cell.VolumeSu;
         Check(st.Powered && st.PowerOut >= 1.2 * st.PowerUse && st.StorageCapacity >= hourSu,
             $"{name}: {st.PowerOut:F2} MW out against {st.PowerUse:F2} MW at full load; {st.StorageCapacity:0} SU of storage, an hour of that in energy cells takes {hourSu:0}");
+        var bank = s.Blocks().Where(x => s.TypeOf(x.block).Function == "capacitor").GroupBy(x => s.TypeOf(x.block).Id).Select(g => $"{g.Count()} {g.Key}");
+        Check(st.BankMW >= st.PowerUse, $"{name}: its capacitors give {st.BankMW:F2} MW against {st.PowerUse:F2} MW at full load, every device drawing from them (T4.11: {string.Join(", ", bank)})");
         if (!craft)
         {
             var machines = BuildingBridge.MachinesOn(data.Items, s).Select(m => m.Machine.Name).ToList();
@@ -181,12 +198,11 @@ public partial class BlueprintTest : Node
         float side = MathF.Min(h.Accel(Direction.Left), h.Accel(Direction.Right));
         Check(h.Accel(Direction.Forward) >= 5f && h.Accel(Direction.Back) >= 5f && (hover || side >= 2f) && h.TurnRate >= data.Handling.Turning.Floor,
             $"{name}: pushes {h.Accel(Direction.Forward):F1}, brakes {h.Accel(Direction.Back):F1}, slides {side:F1} m/s², turns {h.TurnRate:F0}°/s");
-        if (file.EndsWith("starter.gbp")) Check(ore <= StarterOre, $"{name}: the cheapest flyer costs {ore:0} ore (at most {StarterOre})");
+        Kick(data, s, h, hover, name);
+        if (file.EndsWith("starter.gbp")) _starter = (name, ore); // (checked once the set is read: Scenario)
 
         // Every exhaust, plate and pad face clear (a pad's foot reaches down to attach); the lift balanced round the centre of mass.
         var blocked = new List<string>();
-        N.Vector3 liftAt = N.Vector3.Zero;
-        float liftSum = 0f;
         foreach (var (p, b) in s.Blocks())
         {
             BlockType t = s.TypeOf(b);
@@ -195,24 +211,39 @@ public partial class BlueprintTest : Node
             var cells = s.CellsOf(p, b).ToList();
             int face = cells.Max(c => Int3.Dot(c, away.Vec()));
             if (cells.Any(c => Int3.Dot(c, away.Vec()) == face && s.Has(c + away.Vec()))) blocked.Add($"{t.Id} at {p}");
-            bool lifts = hover ? t.Function == "hover" : t.IsThruster && away == Dir.NegY;
-            if (!lifts) continue;
-            float f = hover ? 1f : t.Thrust;
-            liftAt += s.CentreOf(p, b) * f;
-            liftSum += f;
         }
         Check(blocked.Count == 0, $"{name}: every exhaust{(hover ? " and plate" : " and pad")} faces open air{(blocked.Count > 0 ? ": blocked " + string.Join(", ", blocked.Take(4)) : "")}");
         N.Vector3 com = StructureBridge.Mass(s).CenterOfMass / s.Grid.CellSize;
-        liftAt /= MathF.Max(liftSum, 1e-3f);
-        float off = new N.Vector2(com.X - liftAt.X, com.Z - liftAt.Z).Length() * s.Grid.CellSize;
+        N.Vector3 liftAt = BlueprintSet.LiftCentre(s);
+        float off = BlueprintSet.LiftOff(s);
         var pads = s.Blocks().Where(x => s.TypeOf(x.block).Function == "gear").SelectMany(x => s.CellsOf(x.pos, x.block)).ToList();
         // It rests on its pads, or on its keel where it has none (building's example has no pads).
         if (pads.Count == 0) pads = s.Cells().Select(c => c.Item1).Where(c => c.Y == min.Y).ToList();
         bool stands = hover || com.X >= pads.Min(c => c.X) && com.X <= pads.Max(c => c.X) && com.Z >= pads.Min(c => c.Z) && com.Z <= pads.Max(c => c.Z);
-        Check(off <= 0.75f && stands, $"{name}: its lift acts {off:F2} m from the centre of mass{(hover ? "" : ", which stands inside its pads")} (mass at x {com.X:F1} z {com.Z:F1}, lift at x {liftAt.X:F1} z {liftAt.Z:F1})");
+        Check(off <= BlueprintSet.LiftReach && stands, $"{name}: its lift acts {off:F2} m from the centre of mass{(hover ? "" : ", which stands inside its pads")} (mass at x {com.X:F1} z {com.Z:F1}, lift at x {liftAt.X:F1} z {liftAt.Z:F1})");
     }
 
     // ---- In the world ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Its guns' kick held: the sustained push within half of what its thrusters (or the assist's floor) brake against it, and on a
+    /// flyer the turn within half of what its gyros hold (a hover craft's plates keep it level: it never turns). A craft with no guns
+    /// has no kick; the set's gunned crafts are counted (<see cref="_kicked"/>, checked in Scenario).
+    /// </summary>
+    void Kick(GameData data, Structure s, HandlingStats h, bool hover, string name)
+    {
+        var (kick, twist) = BlueprintSet.Kick(s, data.Mounts);
+        if (kick == N.Vector3.Zero && twist == N.Vector3.Zero) return;
+        _kicked++;
+        Direction against = MathF.Abs(kick.Z) >= MathF.Max(MathF.Abs(kick.X), MathF.Abs(kick.Y)) ? (kick.Z > 0f ? Direction.Forward : Direction.Back)
+            : MathF.Abs(kick.X) >= MathF.Abs(kick.Y) ? (kick.X > 0f ? Direction.Left : Direction.Right) : (kick.Y > 0f ? Direction.Down : Direction.Up);
+        float pushed = kick.Length() / (h.Mass * 1000f), braked = MathF.Max(h.Accel(against), data.Handling.Assist.MinBrake);
+        N.Vector3 inertia = StructureBridge.Mass(s).Inertia;
+        float turned = hover ? 0f : new N.Vector3(twist.X / inertia.X, twist.Y / inertia.Y, twist.Z / inertia.Z).Length();
+        float gyros = Mathf.DegToRad(h.TurnRate) / data.Handling.Turning.SpinUpTime;
+        Check(pushed <= 0.5f * braked && turned <= 0.5f * gyros,
+            $"{name}: its guns' kick is held: {pushed:F3} m/s² of push against {braked:F1} braked, {turned:F3} rad/s² of turn against {gyros:F2} its gyros hold");
+    }
 
     IEnumerable<int> InWorld(Structure plan, bool starter)
     {
@@ -304,6 +335,7 @@ public partial class BlueprintTest : Node
         foreach (int x in _drive.Wait(120)) yield return x;
         Check(MathF.Abs(Height(v) - held) < 1f && MathF.Abs(v.Body.Velocity.Y) < 0.5f,
             $"{name}: hands off, the climb stops in {t / 60f:F1} s and it hovers ({Height(v) - held:+0.0;-0.0} m in 2 s)");
+        Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds aloft on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
 
         c.Hold(Key.W);
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -422,6 +454,7 @@ public partial class BlueprintTest : Node
         int t = 0;
         for (; t < 900 && Flat() > 1f; t++) yield return 0;
         Check(ran > 5f && t < 60 * (fast / 5f + 3f), $"{name}: rides its plates {ran:F0} m in 2 s, up to {fast:F0} m/s, and stops within {t / 60f:F1} s (velocity {v.Body.Velocity}, {v.AboveGround:F1} m over the ground, up {MathX.Up(v.Body.Rotation).Y:F2})");
+        Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds riding on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
     }
 }
 
@@ -452,7 +485,7 @@ public sealed class WalkGrid
                     var c = new Int3(x, y, z);
                     if (!s.TryGetBlock(c, out Int3 anchor, out Block b)) continue;
                     BlockType t = s.TypeOf(b);
-                    if (t.Function == "stairs")
+                    if (s.ShapeOf(b).IsStairs)
                     {
                         if (Fits(x, z, 2 * y, c)) Nodes.Add((x, z, 2 * y));
                         if (Fits(x, z, 2 * y + 1, c)) Nodes.Add((x, z, 2 * y + 1));
@@ -554,9 +587,9 @@ public sealed class WalkGrid
     public bool OnStairsOrDoor((int X, int Z, int H) n)
     {
         int y = (n.H + 1) / 2;
-        bool Is(Int3 c, Func<BlockType, bool> f) => _s.TryGetBlock(c, out _, out Block b) && f(_s.TypeOf(b));
-        return Is(new Int3(n.X, y, n.Z), t => t.IsDoor) || Is(new Int3(n.X, (int)MathF.Floor(n.H / 2f), n.Z), t => t.Function == "stairs")
-            || Is(new Int3(n.X, y - 1, n.Z), t => t.Function == "stairs");
+        bool Is(Int3 c, Func<Block, bool> f) => _s.TryGetBlock(c, out _, out Block b) && f(b);
+        return Is(new Int3(n.X, y, n.Z), b => _s.TypeOf(b).IsDoor) || Is(new Int3(n.X, (int)MathF.Floor(n.H / 2f), n.Z), b => _s.ShapeOf(b).IsStairs)
+            || Is(new Int3(n.X, y - 1, n.Z), b => _s.ShapeOf(b).IsStairs);
     }
 
     /// <summary>In a 2 x 2 square of places at its height (doorways and stairs are let off: a door is as wide as it is).</summary>
@@ -592,6 +625,10 @@ public sealed class WalkGrid
         if (!people && t.Size.Y <= 2) return $"a {t.Size.X}x{t.Size.Y} door is neither a people door (1x2, 2x2) nor a vehicle opening";
         return null;
     }
+
+    /// <summary>Every machine, locker and chair (not armour, a jet, a door, a lamp, a leg or the core) shut in a room, by anchor.</summary>
+    public HashSet<Int3> Shut() => _s.Blocks().Where(x => { BlockType t = _s.TypeOf(x.block); return !t.IsArmor && !t.IsThruster && !t.IsDoor && !t.IsLight && t.Collide == Collide.Cell && t.Function != "gear" && t.Id != "core"; })
+        .Where(x => ShutIn(x.pos, x.block)).Select(x => x.pos).ToHashSet();
 
     /// <summary>A device in a room (a 3 m clear standing place beside it) that no walk from outside reaches.</summary>
     public bool ShutIn(Int3 anchor, Block b)

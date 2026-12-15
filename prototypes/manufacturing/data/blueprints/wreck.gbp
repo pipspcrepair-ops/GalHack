@@ -3,7 +3,7 @@
 # for the deconstructor to break down.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -33,5 +33,6 @@ block 0..1 1 -1 iron-plated paint=burnt,burnt,rust,burnt,burnt,burnt
 block -1 1 0 iron-plated paint=burnt,burnt,rust,burnt,burnt,burnt
 block 0 1 0 generator-t1
 block 1 1 0 iron-plated paint=burnt,burnt,rust,burnt,burnt,burnt
-block -1..1 1 1 iron-plated paint=burnt,burnt,rust,burnt,burnt,burnt
+block -1 1 1 iron-plated paint=burnt,burnt,rust,burnt,burnt,burnt
+block 1 1 1 iron-plated paint=burnt,burnt,rust,burnt,burnt,burnt
 block -1..1 1 2 iron-plated paint=burnt,burnt,rust,burnt,burnt,burnt

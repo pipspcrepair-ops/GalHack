@@ -31,8 +31,8 @@ public static class ModeFit
 
     /// <summary>
     /// What's missing for a mode to hold a structure up and move it, or nothing. Base Mode needs
-    /// nothing; Hover a command chair, hover plates with enough lift, thrusters and power; Flight a
-    /// command chair, thrusters with enough upward thrust and power. <paramref name="carried"/> is
+    /// nothing; Hover a command chair, hover plates with enough lift, thrusters and a capacitor bank that gives its full
+    /// load; Flight a command chair, thrusters with enough upward thrust and that bank. <paramref name="carried"/> is
     /// the tonnes parked on it, which its lift has to carry too.
     /// </summary>
     public static List<string> Missing(Structure s, CoreMode mode, Tunables tunables, float gravity, float carried = 0f)
@@ -41,7 +41,7 @@ public static class ModeFit
         if (mode == CoreMode.Base) return missing;
         var spec = new StructureVessel(s, tunables, mode);
         HandlingStats stats = HandlingModel.Compute(spec, new FlightConditions(gravity, true), tunables, carried);
-        bool powered = StructureStats.Compute(s).Powered;
+        StructureStats power = StructureStats.Compute(s);
         if (!s.Blocks().Any(b => s.TypeOf(b.block).IsCommandChair)) missing.Add("command chair");
         if (mode == CoreMode.Hover)
         {
@@ -49,7 +49,7 @@ public static class ModeFit
             else if (!stats.CanLiftOff) missing.Add($"+{-stats.LiftMargin:F0} kN HOVER LIFT");
         }
         if (spec.Thrusters.Count == 0) missing.Add("thrusters");
-        else if (!powered) missing.Add("generator");
+        else if (power.BankMW < power.PowerUse) missing.Add($"+{power.PowerUse - power.BankMW:F2} MW CAPACITOR"); // every device draws from the bank
         else if (mode != CoreMode.Hover && !stats.CanLiftOff) missing.Add($"+{-stats.LiftMargin:F0} kN UP THRUST");
         return missing;
     }

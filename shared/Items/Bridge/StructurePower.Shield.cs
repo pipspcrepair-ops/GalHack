@@ -84,11 +84,22 @@ public sealed partial class StructurePower
         if (Range(function) is not { } range) return "NOT FITTED";
         if (Spooling != null) return "SPOOLING";
         if (ShieldUp) return "SHIELDS UP";
-        if (JumpReach(function) < distance) return "OUT OF RANGE";
-        if (range.Reach < distance) return "NO FUEL";
+        if (JumpFault(function, distance) is string far) return far;
         if (Supply <= 0) return "NO POWER";
         (Spooling, SpoolLeft, _jump) = (function, _rules.Drives[function].Spool, distance);
         return null;
+    }
+
+    /// <summary>
+    /// Whether a drive can make a jump of so far (AU or LY): OUT OF RANGE past what one jump of its best block goes, NO FUEL with
+    /// less in core storage than the jump burns, else null. The one answer for the console, the map and the spool; the gauge
+    /// (<see cref="Range"/>) shows the reach it allows.
+    /// </summary>
+    public string JumpFault(string function, double distance)
+    {
+        if (Range(function) is not { } range) return "NOT FITTED";
+        if (JumpReach(function) < distance) return "OUT OF RANGE";
+        return range.Reach < distance ? "NO FUEL" : null;
     }
 
     /// <summary>Calls a spooling drive off: it winds down and nothing burns.</summary>

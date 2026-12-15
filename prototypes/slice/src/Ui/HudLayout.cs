@@ -9,12 +9,12 @@ namespace Slice.Ui;
 /// The visor's layout (design: Visor HUD layout), worked out in one place so nothing overlaps at any resolution or UI
 /// scale. Bottom left, the sleeper's gauges with their icon row above them and the hazards' row above that; bottom
 /// right, seated, the structure's gauges and icon row, mirroring them; the upper left, the temperature. Bottom middle,
-/// from the bottom up: the toolbar with its name at its left, the selected item's line, the key hints, the shape strip
-/// with a block family in hand. The suit's lines sit above it all at the left; the jetpack's gauge stands alone at the
+/// from the bottom up: the toolbar with its name at its left, the selected item's line, the key hints, the deco gallery
+/// with the deco block in hand. The suit's lines sit above it all at the left; the jetpack's gauge stands alone at the
 /// right edge, a little above the middle.
 /// </summary>
 public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 SleeperIcons, Rect2 Surroundings, Rect2 Structure, Rect2 StructureIcons,
-    Rect2 Toolbar, Rect2 ItemLine, Rect2 Hints, Rect2 Shapes, Rect2 Lines, Rect2 Jet, Rect2 Compass, Rect2 Alerts, Rect2 MenuAlerts, Rect2 BarName,
+    Rect2 Toolbar, Rect2 ItemLine, Rect2 Hints, Rect2 Gallery, Rect2 Lines, Rect2 Jet, Rect2 Compass, Rect2 Alerts, Rect2 MenuAlerts, Rect2 BarName,
     Rect2 Flight, Rect2 Mode, Rect2 Notices)
 {
     public const int Slots = 9;
@@ -59,7 +59,7 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
     public IEnumerable<(string Name, Rect2 Box)> Boxes => new[]
     {
         ("sleeper gauges", Sleeper), ("sleeper icons", SleeperIcons), ("surroundings", Surroundings), ("structure gauges", Structure), ("structure icons", StructureIcons),
-        ("toolbar", Toolbar), ("item line", ItemLine), ("hints", Hints), ("shapes", Shapes), ("lines", Lines), ("jetpack gauge", Jet),
+        ("toolbar", Toolbar), ("item line", ItemLine), ("hints", Hints), ("gallery", Gallery), ("lines", Lines), ("jetpack gauge", Jet),
         ("compass", Compass), ("alerts", Alerts), ("bar name", BarName), ("flight line", Flight), ("mode plate", Mode), ("notices", Notices),
     };
 
@@ -92,7 +92,7 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
         Rect2 toolbar = Row(size.Y - (Foot + Cell) * s, barW, Cell);
         Rect2 item = Row(toolbar.Position.Y - (4 + 22) * s, WideRow, 22);
         Rect2 hints = Row(item.Position.Y - (2 + 16) * s, WideRow, 16);
-        Rect2 shapes = Row(hints.Position.Y - (4 + 58) * s, barW, 58);
+        Rect2 gallery = Row(hints.Position.Y - (4 + 58) * s, barW, 58);
         var barName = new Rect2(toolbar.Position.X - (BarNameW + 8) * s, toolbar.Position.Y + Cell * s / 2f - 9 * s, BarNameW * s, 18 * s);
         // The gauge panels in the bottom corners, each with its icon row above it.
         float PanelH(int rows) => (rows * GaugeH + (rows - 1) * GaugeGap + 2 * GaugePad) * s;
@@ -115,7 +115,7 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
         var mode = new Rect2(cx - 96 * s, flight.End.Y + 6 * s, 192 * s, 34 * s);
         // The suit's lines above it all at the left, up to the jetpack's gauge; where a large UI scale lifts them as high as
         // the seated flight line or mode plate, they stop short of those.
-        float linesY = MathF.Min(alerts.Position.Y, shapes.Position.Y) - 8 * s - linesH, linesEnd = jet.Position.X - 12 * s;
+        float linesY = MathF.Min(alerts.Position.Y, gallery.Position.Y) - 8 * s - linesH, linesEnd = jet.Position.X - 12 * s;
         foreach (Rect2 seated in new[] { flight, mode })
             if (linesY < seated.End.Y + 8 * s) linesEnd = MathF.Min(linesEnd, seated.Position.X - 12 * s);
         var lines = new Rect2(Edge * s, linesY, linesEnd - Edge * s, linesH);
@@ -126,7 +126,7 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
             ? new Rect2(right - nw, compass.Position.Y, nw, nh)
             : new Rect2(right - MathF.Min(nw, right - flight.End.X - 12 * s), compass.End.Y + 8 * s, MathF.Min(nw, right - flight.End.X - 12 * s),
                 MathF.Min(nh, jet.Position.Y - 8 * s - (compass.End.Y + 8 * s)));
-        return new HudLayout(s, sleeper, sleeperIcons, surroundings, structure, structureIcons, toolbar, item, hints, shapes, lines, jet, compass, alerts, menuAlerts,
+        return new HudLayout(s, sleeper, sleeperIcons, surroundings, structure, structureIcons, toolbar, item, hints, gallery, lines, jet, compass, alerts, menuAlerts,
             barName, flight, mode, notices);
     }
 
@@ -145,6 +145,23 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
     }
 
     /// <summary>Text cut to fit a width, with "..." if it had to be.</summary>
+    /// <summary>A text broken at its spaces into at most <paramref name="lines"/> lines each within <paramref name="width"/>, or null when it can't be.</summary>
+    public static string[] Wrap(Font font, int size, string text, float width, int lines)
+    {
+        var result = new List<string>();
+        string line = "";
+        foreach (string word in (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string longer = line.Length == 0 ? word : line + " " + word;
+            if (Paint.TextWidth(font, size, longer) <= width) { line = longer; continue; }
+            if (line.Length > 0) result.Add(line);
+            line = word;
+            if (Paint.TextWidth(font, size, line) > width) return null;
+        }
+        if (line.Length > 0) result.Add(line);
+        return result.Count <= lines ? result.ToArray() : null;
+    }
+
     public static string Fit(Font font, int size, string text, float width)
     {
         if (string.IsNullOrEmpty(text) || Paint.TextWidth(font, size, text) <= width) return text ?? "";

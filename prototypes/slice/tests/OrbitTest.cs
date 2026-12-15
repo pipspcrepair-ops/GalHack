@@ -551,9 +551,9 @@ public partial class OrbitTest : Node
         _game.Builder.Claimed += _ => claimed = true;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
-        // Gravity needs power (owner, 13 Dec): the derelict has none, so its core holds nobody to its floor; where it is gives the pull.
-        Check(claimed && ship.Core != null && _wreck.IsPlayers && !_wreck.IsDerelict && _game.Pack["core"] == 0 && !_wreck.Powered && _wreck.Body.Core is { On: false },
-            $"the core set into its hull claims it: it is yours, and unpowered its core holds nobody to its floor (claimed {claimed}, yours {_wreck.IsPlayers}, powered {_wreck.Powered}, its core's pull on {_wreck.Body.Core?.On}; hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
+        // Gravity needs power (owner, 12 Dec): the derelict has none, so its core's gravity is on but holds nobody to its floor; where it is gives the pull.
+        Check(claimed && ship.Core != null && _wreck.IsPlayers && !_wreck.IsDerelict && _game.Pack["core"] == 0 && _wreck.Structure.GravityOn && !_wreck.Powered && _wreck.Body.Core is { On: false },
+            $"the core set into its hull claims it: it is yours, its gravity switched on, and unpowered its core holds nobody to its floor (claimed {claimed}, yours {_wreck.IsPlayers}, gravity {_wreck.Structure.GravityOn}, powered {_wreck.Powered}, its core's pull on {_wreck.Body.Core?.On}; hand {_game.Pack.Hand}, bag {_game.Pack["core"]}, said: {_said})");
         foreach (int x in _drive.Tap(Key.Key1)) yield return x;
     }
 

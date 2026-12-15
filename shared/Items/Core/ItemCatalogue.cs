@@ -313,6 +313,8 @@ public sealed class ItemCatalogue
         _items.Add(item);
         _byId[id] = item;
         _recipes.Add(item.Recipe);
+        // Its block: what every living fitting (BuildingBridge.ItemBlockOf) is priced, placed and given back as.
+        Blocks.Add(new BlockBill { BlockId = DecoCatalogue.UniversalBlock, Bill = bill.Clone(), Family = BlockFamily.Deco, Unlock = unlock, Item = item });
     }
 
     /// <summary>The lowest constructor tier that can make an item and everything it is made of.</summary>

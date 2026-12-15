@@ -489,6 +489,9 @@ public partial class WildlifePatch : Node3D, ILookTargets
         _bakeDue = Zone.Tick + BakeLead;
     }
 
+    /// <summary>The patches fit the points on foot and none is still baking: life put down by a point lands in a patch that holds it (tests).</summary>
+    public bool Settled => _baking == null && (_patches.Count == 0 || !Wanted(PatchHalf));
+
     /// <summary>Whether the patches no longer fit the points (see <see cref="Plan"/>).</summary>
     bool Wanted(float h)
     {
