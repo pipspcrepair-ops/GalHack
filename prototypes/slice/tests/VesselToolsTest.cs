@@ -172,6 +172,25 @@ public partial class VesselToolsTest : Node
     /// <summary>Ahead along a heading, level.</summary>
     static Vector3 Ahead(float heading) => GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(heading), -N.Vector3.UnitZ).ToGodot();
 
+    /// <summary>How far under a bit's face the first stone or ore lies that the bit digs (<see cref="GroundWork.Within"/> its reach), or null.</summary>
+    float? StoneUnder(Vector3 face, float reach)
+    {
+        var terrain = _game.Zone.Planet.Terrain;
+        int x = (int)MathF.Floor(face.X), z = (int)MathF.Floor(face.Z);
+        for (int y = (int)MathF.Floor(face.Y); y > face.Y - reach - 1f; y--)
+            if (GroundWork.Within(new TInt3(x, y, z), face, reach)
+                && terrain.Material(new TInt3(x, y, z)) is CellMaterial.Rock or CellMaterial.Ore or CellMaterial.DeepRock) return face.Y - (y + 0.5f);
+        return null;
+    }
+
+    /// <summary>The middle of a part's working face, world, its cell the part's lowest-numbered: where its ray starts.</summary>
+    static Vector3 Face(Vessel v, Int3 low)
+    {
+        Structure s = v.Structure;
+        var (anchor, b) = s.Blocks().First(e => Footprint.Cells(e.pos, s.TypeOf(e.block), e.block.Rot).Contains(low));
+        return v.ToWorld(s.PointOf(anchor, b, new N.Vector3(0f, 0f, -0.5f)) * s.Grid.CellSize);
+    }
+
     /// <summary>Is it stone under a point's ground, a cell or two down: rock or ore?</summary>
     bool Stony(Vector3 p)
     {
@@ -182,12 +201,16 @@ public partial class VesselToolsTest : Node
         return false;
     }
 
-    /// <summary>Flat ground near the start for the rig (12 m across within half a metre), the stoniest first: stone a cell or two down if any.</summary>
-    Vector3 RigSpot()
+    /// <summary>
+    /// Flat ground near the start for the rig (12 m across within half a metre), nearest first: up to some with stone a cell or two
+    /// down, or else the first flat.
+    /// </summary>
+    List<Vector3> RigSpots(int most)
     {
         Vector3 start = _game.Start, any = default;
         bool found = false;
-        for (int i = 0; i < 400; i++)
+        var stony = new List<Vector3>();
+        for (int i = 0; i < 400 && stony.Count < most; i++)
         {
             float a = i * 0.7f, r = 30f + i * 1.2f;
             Vector3 p = _game.Zone.Grounds.NaturalAt(start.X + MathF.Cos(a) * r, start.Z + MathF.Sin(a) * r);
@@ -195,10 +218,10 @@ public partial class VesselToolsTest : Node
             bool flat = Enumerable.Range(0, 8).Select(k => Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 8f) * 7f)
                 .All(d => MathF.Abs(_game.Zone.Grounds.Natural(p.X + d.X, p.Z + d.Z) - p.Y) < 0.6f);
             if (!flat || _game.Zone.Places.PlaceAt(p) != null) continue;
-            if (Stony(p)) return p;
-            if (!found) (any, found) = (p, true);
+            if (Stony(p)) stony.Add(p);
+            else if (!found) (any, found) = (p, true);
         }
-        return found ? any : _play.FlatSpot(start, 40f, span: 14f);
+        return stony.Count > 0 ? stony : new List<Vector3> { found ? any : _play.FlatSpot(start, 40f, span: 14f) };
     }
 
     int Slot(Vessel v, string key) => Array.FindIndex(v.Bar.Arranged(), f => f?.Key == key);
@@ -378,13 +401,24 @@ public partial class VesselToolsTest : Node
     {
         GD.Print("-- drills and the mining laser on a hover rig --");
         var rules = _game.Zone.Data.Rules;
-        Vector3 spot = RigSpot();
-        bool stony = Stony(spot);
-        GD.Print($"  (set-up: the rig over {(stony ? "stony" : "soil-deep")} ground {spot.DistanceTo(_game.Start):F0} m from the start)");
+        // Stone where the bits bore, as the rig stands: under a bit's face, within what it reaches (how high it rides is the rig's
+        // own, so stone a cell or two down may lie past it): the next stony spot if none.
+        float bitReach = rules.Working["drill-t1"].Reach;
+        Vector3 spot = default;
         Vessel v = null;
-        foreach (int x in SetDown(Rig(cat, g), spot, 0f, got => v = got)) yield return x;
-        if (v == null) yield break;
+        List<(Vector3 face, float? stone)> bits = null;
+        foreach (Vector3 at in RigSpots(4))
+        {
+            if (v != null) { _game.Zone.Remove(v); v = null; foreach (int x in _drive.Wait(5)) yield return x; }
+            spot = at;
+            foreach (int x in SetDown(Rig(cat, g), spot, 0f, got => v = got)) yield return x;
+            if (v == null) yield break;
+            bits = Drills.Select(d => (Face(v, d), StoneUnder(Face(v, d), bitReach))).ToList();
+            if (bits.Any(b => b.stone != null)) break;
+        }
         Structure s = v.Structure;
+        bool stony = bits.Any(b => b.stone != null);
+        GD.Print($"  (set-up: the rig {spot.DistanceTo(_game.Start):F0} m from the start, its bits {string.Join(", ", bits.Select(b => $"{b.face.Y - _game.Zone.Grounds.Top(b.face.X, b.face.Z):F1} m over the ground, stone {(b.stone is float d ? $"{d:F1} m under the face" : "out of reach")}"))})");
         Check(v.Structure.Mode == CoreMode.Hover && v.AboveGround > 0.5f, $"the rig rides its plates ({v.AboveGround:F1} m up)");
         string[] keys = v.Bar.Arranged().Select(f => f?.Key).ToArray();
         BarShown?[] shown = _game.Visor.BarSlots(v);
