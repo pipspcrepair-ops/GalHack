@@ -455,3 +455,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On whether size should set a band's width (15 Dec), after "and should size set how wide a band should be??" and Planning's case for a floor only (bands follow latitude; a minimum width stops stripes on small worlds with air and water): "Alright, I agree with you."
 - On towns laid on the map's axes (15 Dec), after "I see a lot of these ladder formations, perfectly orientated to the poles" and Planning's case for places at any heading over bending the axis grid: "Yes, any angle"
 - On town street forms (15 Dec): "Street roads shouldn't be perfect ladder grids ALL the time"
+- On where town street forms come from (15 Dec): "like, look at real town maps for guidance here"
