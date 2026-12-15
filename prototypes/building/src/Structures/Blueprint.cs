@@ -392,8 +392,7 @@ public static class Blueprint
                 foreach (Dir d in Dirs.All) block.Paint[d] = slots[b.Paint[(int)d]];
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
-            if (b.Light is LightSettings light) s.SetLight(b.Pos, light);
-            if (b.Id != 0 || b.Owner != 0 || b.Held != null) s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held));
+            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light));
         }
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
@@ -533,7 +532,7 @@ public static class Blueprint
         if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));
         if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}:{kv.Value}").ToList() is { Count: > 0 } held)
             sb.Append(" held=").Append(string.Join(",", held));
-        if (s.LightStyles.TryGetValue(pos, out LightSettings light)) sb.Append(" light=").Append(light.ToText());
+        if (record.Light is LightSettings light) sb.Append(" light=").Append(light.ToText());
         if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();
     }

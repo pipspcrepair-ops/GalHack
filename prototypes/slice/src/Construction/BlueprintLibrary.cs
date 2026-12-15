@@ -152,9 +152,9 @@ public sealed class BlueprintLibrary
     public static string Text(Structure s, string name) => Blueprint.Save(Design(s, name));
 
     /// <summary>
-    /// A copy of a structure as a design: its blocks, shapes, turns, paint, doors and lights, its toolbar and switches, every block whole;
-    /// nobody's (its core claims for whoever places it), and none of its blocks' own records (<see cref="BlockRecord"/>): a design placed
-    /// is new blocks, each given its own ID as it is set down, never a copy of a live one's.
+    /// A copy of a structure as a design: its blocks, shapes, turns, paint, doors and their settings (a light's colour and animation),
+    /// its toolbar and switches, every block whole; nobody's (its core claims for whoever places it), and none of its blocks' identity
+    /// (<see cref="BlockRecord.Settings"/>): a design placed is new blocks, each given its own ID as it is set down, never a copy of a live one's.
     /// </summary>
     public static Structure Design(Structure s, string name)
     {
@@ -166,8 +166,8 @@ public sealed class BlueprintLibrary
             Block whole = b;
             whole.Hp = s.StatsOf(b).MaxHp;
             copy.Set(p, whole);
+            copy.SetRecord(p, s.RecordAt(p).Settings);
         }
-        foreach (var (p, light) in s.LightStyles) copy.SetLight(p, light);
         copy.DirtyChunks.Clear();
         return copy;
     }

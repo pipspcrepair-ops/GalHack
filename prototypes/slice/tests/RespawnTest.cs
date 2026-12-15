@@ -64,6 +64,7 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Built()) yield return x;
         foreach (int x in Tilted()) yield return x;
         foreach (int x in Lockers()) yield return x;
+        foreach (int x in Settings()) yield return x;
         foreach (int x in Moon()) yield return x;
         _game.QueueFree();
         yield return 0;

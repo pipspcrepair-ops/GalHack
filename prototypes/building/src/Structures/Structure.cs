@@ -41,13 +41,23 @@ public enum BlockFlags : byte
 /// <summary>
 /// A block's own record, kept by its structure at the block's anchor (<see cref="Structure.RecordAt"/>): what is that block's alone
 /// and goes with it wherever the block goes (cut away with its section, kept in its structure's record and put back), never worked
-/// out from where it stands. A block that is taken down or destroyed takes its record with it, and what it held is let go
-/// (<see cref="Structure.Dropped"/>); a block placed new has none until it is given one. Its ID (a cryopod's, which its sleepers'
-/// respawn choices hold), 0 until it is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and
-/// what it holds of its own outside its structure's shared storage (<see cref="Held"/>: a locker's contents, by item id; the game
-/// keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing.
+/// out from where it stands. A block that is taken down, destroyed or replaced takes its record with it, and what it held is let go
+/// (<see cref="Structure.Dropped"/>); one rewritten in place (switched, painted) keeps it; a block placed new has none until it is
+/// given one. Two parts:
+/// <list type="bullet">
+/// <item>its identity, the live block's only, never copied: its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it
+/// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds of its own outside its
+/// structure's shared storage (<see cref="Held"/>: a locker's contents, by item id; the game keeps its live storage behind it, the
+/// blueprint text writes it as id:count pairs), null for nothing;</item>
+/// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
+/// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady.</item>
+/// </list>
 /// </summary>
-public readonly record struct BlockRecord(ulong Id, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null);
+public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null)
+{
+    /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
+    public BlockRecord Settings => new(Light: Light);
+}
 
 /// <summary>One placed block. A small struct so a chunk is a flat array the mesher can scan quickly.</summary>
 public struct Block
@@ -345,7 +355,6 @@ public sealed class Structure
         }
 
         ref Block cell = ref chunk.Cells[Chunk.Index(p.X, p.Y, p.Z)];
-        if (_lights.Count > 0 && (block.IsEmpty || !Catalogue.Types[block.Type].IsLight)) _lights.Remove(p);
         // Its block gone, its record with it; what it held is let go, never lost.
         if (_records.Count > 0 && (block.IsEmpty || block.IsFiller || block.Type != cell.Type) && _records.Remove(p, out BlockRecord gone) && gone.Held != null)
             Dropped.Add((p, gone));
@@ -393,32 +402,31 @@ public sealed class Structure
     public readonly List<(Int3 Anchor, BlockRecord Record)> Dropped = new();
 
     /// <summary>
-    /// Gives the block anchored here its record (none, default, drops it). Nothing is redrawn or recounted: a record is the block's
-    /// own, not its shape. False, and nothing kept, with no block anchored here.
+    /// Gives the block anchored here its record (none, default, drops it). A light's settings are kept on a light only, and none for its
+    /// block's own glow, steady; a change to them is redrawn, nothing else is (the rest is the block's own, not its look). False, and
+    /// nothing kept, with no block anchored here.
     /// </summary>
     public bool SetRecord(Int3 anchor, BlockRecord record)
     {
         if (!TryGet(anchor, out Block b) || b.IsFiller) return false;
+        BlockType t = Catalogue.Types[b.Type];
+        if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
+        LightSettings? was = RecordAt(anchor).Light;
         if (record == default) _records.Remove(anchor);
         else _records[anchor] = record;
+        if (record.Light != was) MarkDirty(anchor);
         return true;
     }
 
-    readonly Dictionary<Int3, LightSettings> _lights = new();
-
-    /// <summary>The lights given a colour or animation (the rest glow their block's own colour, steady).</summary>
-    public IReadOnlyDictionary<Int3, LightSettings> LightStyles => _lights;
-
-    /// <summary>A light block's colour and animation: what was set, else its type's glow colour, steady.</summary>
+    /// <summary>A light block's colour and animation, from its record: what was set, else its type's glow colour, steady.</summary>
     public LightSettings LightAt(Int3 p) =>
-        _lights.TryGetValue(p, out LightSettings s) ? s : TryGet(p, out Block b) ? LightSettings.Steady(Catalogue.Types[b.Type].GlowColor) : LightSettings.Steady(0xffffff);
+        RecordAt(p).Light ?? (TryGet(p, out Block b) ? LightSettings.Steady(Catalogue.Types[b.Type].GlowColor) : LightSettings.Steady(0xffffff));
 
-    /// <summary>Sets a light block's colour and animation. False if the cell is not a light.</summary>
+    /// <summary>Sets a light block's colour and animation, in its record. False if the cell is not a light.</summary>
     public bool SetLight(Int3 p, LightSettings settings)
     {
-        if (!TryGet(p, out Block b) || !Catalogue.Types[b.Type].IsLight) return false;
-        if (settings == LightSettings.Steady(Catalogue.Types[b.Type].GlowColor)) _lights.Remove(p); else _lights[p] = settings;
-        MarkDirty(p);
+        if (!TryGet(p, out Block b) || b.IsFiller || !Catalogue.Types[b.Type].IsLight) return false;
+        SetRecord(p, RecordAt(p) with { Light = settings });
         return true;
     }
 

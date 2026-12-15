@@ -93,7 +93,7 @@ public partial class BuildTest
             back.TryGet(b.pos, out Block o) && o.Type == b.block.Type && o.Shape == b.block.Shape && o.Rot == b.block.Rot && o.Flags == b.block.Flags
             && Dirs.All.All(d => Building.PaintOf(back, b.pos, d) == Building.PaintOf(s, b.pos, d))
             && Math.Abs(o.Hp - s.StatsOf(b.block).MaxHp) < 0.06f);
-        bool lights = back != null && s.LightStyles.All(kv => back.LightAt(kv.Key) == kv.Value) && back.LightStyles.Count == s.LightStyles.Count;
+        bool lights = back != null && s.Blocks().All(b => back.RecordAt(b.pos).Light == s.RecordAt(b.pos).Light);
         Check(errors.Count == 0 && same && lights && back.Mode == s.Mode && back.GravityOn == s.GravityOn && back.Name == "Round Trip" && Blueprint.Save(back) == text,
             $"{plan.Name} saved and read back exactly: {s.Count} blocks, their paint and lights, its mode; every block whole; saved again, the same text {string.Join("; ", errors.Take(3))}");
     }

@@ -450,7 +450,7 @@ public static partial class SmallCraft
 
     /// <summary>
     /// The plan built block by block, as a player places them: the core first, then every block that a block already
-    /// placed holds (Building.Place's own check), pass after pass until no more go. Paints and light styles go across.
+    /// placed holds (Building.Place's own check), pass after pass until no more go. Paints and each block's settings (<see cref="BlockRecord.Settings"/>) go across.
     /// </summary>
     public static Structure Assemble(Structure plan, Claim claim)
     {
@@ -471,8 +471,8 @@ public static partial class SmallCraft
             });
             if (left.Count == before) break;
         }
-        foreach (var (p, settings) in plan.LightStyles)
-            if (s.Has(p)) s.SetLight(p, settings);
+        foreach (var (p, b) in plan.Blocks())
+            if (s.TryGet(p, out Block on) && on.Type == b.Type) s.SetRecord(p, plan.RecordAt(p).Settings);
         return s;
     }
 }
