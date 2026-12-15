@@ -62,6 +62,7 @@ public partial class ClimateFieldTest : Node
         Tilt(specs);
         Temperate(bodies);
         Looks(bodies);
+        WorldFacts(bodies);
         Uncovered();
         Unmoved(specs);
         Binary(specs);
@@ -259,21 +260,23 @@ public partial class ClimateFieldTest : Node
         var rest = bodies.Where(x => !StarSystem.TidallyHeated(x.Body)).ToList();
         foreach (var g in rest.GroupBy(x => Name(x.Body.Spec)).OrderBy(g => g.Key))
         {
-            var outs = g.Select(x => Archetypes.Off(Archetypes.For(x.Body.Spec), ClimateField.ReachOf(x.Body.Spec.Sunlight, x.Body.Spec.Air.Thickness), x.Body.Spec.Airless)).Where(d => d > 0).ToList();
+            var outs = g.Select(x => Archetypes.Off(Archetypes.For(x.Body.Spec), ClimateField.ReachOf(x.Body.Spec.Sunlight, x.Body.Spec.Air.Thickness), x.Body.Spec.Airless, x.Body.Spec.Facts)).Where(d => d > 0).ToList();
             GD.Print($"  {g.Key,-22} {outs.Count} of {g.Count()} outside{(outs.Count > 0 ? $", by up to {outs.Max():F0}" : "")}");
         }
         foreach (var (b, place) in rest)
         {
             PlanetSpec s = b.Spec;
             ClimateField.Reach reach = ClimateField.ReachOf(s.Sunlight, s.Air.Thickness);
-            double own = Archetypes.Off(Archetypes.For(s), reach, s.Airless), least = Archetypes.LooksFor(b.Kind == OrbiterKind.Moon).Min(l => Archetypes.Off(l, reach, s.Airless));
+            // A picked look is judged on all its world's facts (field, air, sea, water, life); an asked one on its field, the facts being fitted to it.
+            double own = Archetypes.Off(Archetypes.For(s), reach, s.Airless, s.Facts), least = Archetypes.LooksFor(b.Kind == OrbiterKind.Moon)
+                .Where(l => s.HighGravity || !l.NeedsHeavy).Min(l => Archetypes.Off(l, reach, s.Airless, s.Facts));
             bool wrong;
             if (Asked(b, place))
             {
                 asked++;
                 bool could = Could(s);
                 if (!could) askedNoOrbit++;
-                wrong = could && own > 0;
+                wrong = could && Archetypes.Off(Archetypes.For(s), reach, s.Airless) > 0;
             }
             else
             {

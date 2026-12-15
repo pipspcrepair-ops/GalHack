@@ -402,15 +402,13 @@ public sealed record WorldLook
             (Archetype.Barren, _) => new(), // no snow and no water: its dust is regolith (the palette's hand table, WorldPalette.Hand)
             _ => new() { SnowAltitude = 500f, Glow = new("30ffc0") },
         };
-        // Its seas are its record's liquid: lava is its own fire; water and the exotic seas are the palette's, the exotic glowing faintly.
+        // Its seas are its record's liquid: lava is its own fire; every other kind's are the palette's, each glowing as its kind does (Liquids).
         WorldPalette p = sky.Palette;
         look = look with { Dust = C(p.Dust) };
-        return map.Spec.Sea.Liquid switch
-        {
-            Liquid.Lava => look with { Shallow = new("8a1a0a"), Deep = new("ff6a18"), Lava = true, LiquidGlow = 2.2f },
-            Liquid.Exotic => look with { Shallow = C(p.Shallow), Deep = C(p.Deep), LiquidGlow = 0.25f },
-            _ => look with { Shallow = C(p.Shallow), Deep = C(p.Deep) },
-        };
+        float glow = Liquids.Get(map.Spec.Sea.Liquid).Glow;
+        return map.Spec.Sea.Liquid == Liquid.Lava
+            ? look with { Shallow = new("8a1a0a"), Deep = new("ff6a18"), Lava = true, LiquidGlow = glow }
+            : look with { Shallow = C(p.Shallow), Deep = C(p.Deep), LiquidGlow = glow };
     }
 
     static Color C(Rgb c) => new(c.R, c.G, c.B);

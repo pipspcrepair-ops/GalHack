@@ -853,8 +853,11 @@ public sealed class StarSystem
             if (b.Kind == OrbiterKind.GasGiant) b.Ring = RingOf(b, ringed.Contains(b), b.Color, widths);
             if (!widths.TryGetValue(b, out int width)) continue;
             var (vacuum, thickness) = airs.TryGetValue(b, out var rolled) ? rolled : (PlanetSpec.RollsAirless(b.Anchor.Key, width), PlanetSpec.ThicknessOf(b.Anchor.Key, width));
-            var (type, variant) = kinds.TryGetValue(b, out var placed) ? placed : TypeOf(b, vacuum ? 0 : thickness, width);
-            PlanetSpec spec = PlanetSpec.Roll(b.Anchor.Key, type, variant, width, vacuum, Kind, SunlightOf(b), thickness);
+            // Its facts before its look: a kind a set fixed fits its facts to itself (PlanetSpec.Roll), a picked one is picked to fit them.
+            bool fixedKind = kinds.TryGetValue(b, out var placed);
+            Facts? facts = fixedKind ? null : FactsOf(b, vacuum ? 0 : thickness);
+            var (type, variant) = fixedKind ? placed : TypeOf(b, vacuum ? 0 : thickness, width);
+            PlanetSpec spec = PlanetSpec.Roll(b.Anchor.Key, type, variant, width, vacuum, Kind, SunlightOf(b), thickness, facts);
             // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
             b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
             // A rocky world's ring, the home body's too: rare (only the ringed kinds, start-sized or bigger); a moon never has one (owner, 17 Nov).
@@ -900,9 +903,17 @@ public sealed class StarSystem
         float roll = rng.Float();
         int variant = rng.Float() < 0.5f ? 0 : 1;
         if (TidallyHeated(b)) return b.Orbit / b.Parent.Radius < 6.0 ? (Archetype.Lava, variant) : (Archetype.Ice, 1); // tides; farther out, warmed ice with geysers and hot springs
-        ArchetypeDef look = Archetypes.Pick(ClimateField.ReachOf(SunlightOf(b), thickness), thickness == 0, PlanetSpec.Heavy(widthKm), b.Kind == OrbiterKind.Moon, roll);
+        ArchetypeDef look = Archetypes.Pick(ClimateField.ReachOf(SunlightOf(b), thickness), thickness == 0, PlanetSpec.Heavy(widthKm), b.Kind == OrbiterKind.Moon,
+            FactsOf(b, thickness), roll);
         return (look.Archetype, look.Variant); // the enum only for Roll, until a type is keyed by its name
     }
+
+    /// <summary>
+    /// A body's water, activity, life and liquid (<see cref="PlanetSpec.FactsOf"/>), from its sunlight and its air's thickness (0: none):
+    /// a giant's tidally heated moon's activity its tides', molten within 6 of the giant's radii, warmed short of molten past that.
+    /// </summary>
+    static Facts FactsOf(Orbiter b, double thickness) =>
+        PlanetSpec.FactsOf(b.Anchor.Key, SunlightOf(b), (float)thickness, TidallyHeated(b) ? (b.Orbit / b.Parent.Radius < 6.0 ? 1f : 0.9f) : null);
 
     /// <summary>A giant's close moon (within 12 of its radii), kneaded warm by its tides: lava close in, warmed ice past that.</summary>
     public static bool TidallyHeated(Orbiter b) => b.Kind == OrbiterKind.Moon && b.Parent.Kind == OrbiterKind.GasGiant && b.Orbit / b.Parent.Radius < 12.0;

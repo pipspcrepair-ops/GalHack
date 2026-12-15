@@ -62,10 +62,19 @@ public sealed class WorldMap
 
     /// <summary>A cell's temperature before its fall, °C: what the old world built for.</summary>
     public float TemperatureBefore(int cell) => Temperature[cell] - (float)Climate.Shift.Degrees;
-    public readonly float[] Humidity;     // 0 bone dry .. 1 saturated, today
+    /// <summary>
+    /// Its moisture field today by cell, 0 bone dry .. 1 saturated, of its <see cref="HumidityKind"/> (decisions.md "What falls is the world's own
+    /// liquid"): what its rain, snow, rivers, clouds and fog are of.
+    /// </summary>
+    public readonly float[] Humidity;
+
+    /// <summary>What its moisture is: its sea's liquid where that rises and falls (<see cref="LiquidKind.Falls"/>), else none.</summary>
+    public Liquid HumidityKind => Liquids.Get(Spec.Sea.Liquid).Falls ? Spec.Sea.Liquid : Liquid.None;
+
+    /// <summary>Its damp before its seas and rivers add theirs, from its water share and its base before its fall (<see cref="Liquids.Damp"/>).</summary>
+    public float Damp => Liquids.Damp(Spec.Sea.Liquid, Spec.Water, Climate.BaseBeforeC);
     /// <summary>Its humidity by cell before its fall (<see cref="ClimateShift.Water"/>): what the old world built for.</summary>
     public readonly float[] HumidityBefore;
-    public readonly float[] Special;      // the archetype's special field: heat, hotspots, spores...
     public readonly float[] Slope;        // rise over run
     public readonly float[] RiverFlow;    // catchment in km² where a river runs, else 0
     public readonly float[] RiverLevel;   // river surface height where a river runs
@@ -96,7 +105,6 @@ public sealed class WorldMap
         Temperature = new float[n];
         Humidity = new float[n];
         HumidityBefore = new float[n];
-        Special = new float[n];
         Slope = new float[n];
         RiverFlow = new float[n];
         RiverLevel = new float[n];

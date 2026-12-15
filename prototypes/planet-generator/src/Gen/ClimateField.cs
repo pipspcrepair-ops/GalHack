@@ -119,6 +119,23 @@ public static class ClimateWords
         return off;
     }
 
+    /// <summary>
+    /// Each water word's band of a world's water share, the share of its surface under its liquid (<see cref="PlanetSpec.Water"/>): none
+    /// with no liquid; dry under 0.15, some to 0.4, wet to 0.6, sea past it.
+    /// </summary>
+    static readonly (float Low, float High)[] WaterBands = { (0f, 0f), (0f, 0.15f), (0.15f, 0.4f), (0.4f, 0.6f), (0.6f, 1f) };
+
+    /// <summary>The word for a water share (<see cref="WaterBands"/>).</summary>
+    public static string WaterOf(float share)
+    {
+        if (share <= 0) return Waters[0];
+        for (int i = 1; i < WaterBands.Length - 1; i++)
+            if (share < WaterBands[i].High) return Waters[i];
+        return Waters[^1];
+    }
+
+    public static (float Low, float High) WaterBandOf(string water) => WaterBands[WaterIndex(water)];
+
     public static int WaterIndex(string water)
     {
         int i = Array.IndexOf(Waters, water);
@@ -381,31 +398,45 @@ public sealed class ClimateField
     /// <summary>Its narrowest band, km, were its range cut in <paramref name="n"/> equal steps from its coldest, along the line from its warmest point to its coldest.</summary>
     public double NarrowestKm(int n)
     {
-        double length = _length;
+        double min = _light.Min(), span = _amp * (_light.Max() - min);
+        if (n <= 1 || span <= 0) return _length * 2;
+        double coldest = BaseC + _amp * (min - 1);
+        return BandsKm(Enumerable.Range(1, n - 1).Select(i => coldest + span * i / n).ToArray()).Least;
+    }
+
+    /// <summary>
+    /// Its bands between these lines (°C at sea level today, ascending) along its line from its warmest point to its coldest: each band's
+    /// width, km, and the narrowest stretch any band makes and whose it is. A band that reaches either end runs on past it (the other side
+    /// of the equator, or of the pole): one band, so counted twice. A band the line never meets is none wide.
+    /// </summary>
+    public (double[] Km, int Narrow, double Least) BandsKm(IReadOnlyList<double> lines)
+    {
         const int samples = 720;
-        double min = _light.Min(), range = _light.Max() - min;
-        if (n <= 1 || range <= 0) return length * 2;
-        int Band(int s) => Math.Min(n - 1, (int)((Light(s / (double)samples) - min) / range * n));
-        double narrowest = double.MaxValue;
-        int start = 0, band = Band(0);
+        var km = new double[lines.Count + 1];
+        int Band(int s)
+        {
+            double c = BaseC + _amp * (Light(s / (double)samples) - 1);
+            int b = 0;
+            while (b < lines.Count && c >= lines[b]) b++;
+            return b;
+        }
+        double least = double.MaxValue;
+        int narrow = -1, start = 0, band = Band(0);
         void Run(int end)
         {
-            double km = (end - start) / (double)samples * length;
-            // A band that reaches either end runs on past it (the other side of the equator, or of the pole): it is one band.
-            if (start == 0) km *= 2;
-            if (end == samples) km *= 2;
-            narrowest = Math.Min(narrowest, km);
+            double run = (end - start) / (double)samples * _length * (start == 0 ? 2 : 1) * (end == samples ? 2 : 1);
+            km[band] += run;
+            if (run < least) (least, narrow) = (run, band);
         }
         for (int s = 1; s <= samples; s++)
         {
             int b = Band(s);
             if (b == band) continue;
             Run(s);
-            start = s;
-            band = b;
+            (start, band) = (s, b);
         }
         Run(samples);
-        return narrowest;
+        return (km, narrow, least);
     }
 
     /// <summary>

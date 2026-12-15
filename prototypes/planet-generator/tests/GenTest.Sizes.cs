@@ -88,7 +88,9 @@ public partial class GenTest
                 for (int k = 0; k < map.Count; k++) if (!map.Has(k, CellFlags.Water)) land++;
                 float share = land / (float)map.Count;
                 bool bare = land == 0 || map.Landforms.Present(0.004f).Count() == 0;
-                Check(!bare && ratio <= 1.7f,
+                // One landform over a world with no sea runs the world's own width and height: nothing to smear.
+                bool whole = map.Landforms.Present(0.004f).Count() == 1 && land == map.Count;
+                Check(!bare && (ratio <= 1.7f || whole),
                     $"{width}x{width / 2} km {a}/{map.Def.VariantName}: {map.Landforms.Present(0.004f).Count()} landforms, {share:P0} land, landform patches {across * map.CellSize:F0} m across and {down * map.CellSize:F0} m down (ratio {ratio:F2}, 1.7); {ms:F0} ms");
             }
         }
