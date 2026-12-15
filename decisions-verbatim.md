@@ -498,3 +498,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Clouds and fog (15 Dec): "Clouds and fog should be similarly effected. Right now our clouds aren't very good, espeically storm clouds which are a thin band that goes from pole to pole"; told the pole-to-pole band is the front model's one line round the world, and offered F65 straight after the weather job: "Yes, move it"
 - Rich, cheap weather (15 Dec): "It would be good to have weather sufficiently complex, by not system intensive, that we have realistic, good looking clouds and the chance of phenomenon like Antircrepuscular rays and borealis"
 - Air thinning and gravity (15 Dec): "that's another thing I thought we had discussed before, with gravity having denser atmosphere", "What do you think?", then "Yes, do it"
+- Displays in relief (15 Dec, designer's session, circling the capacitors' amber charge bars standing in wells): "Aren't these displays?"
