@@ -23,6 +23,8 @@ namespace Slice.Tests;
 /// is narrower than the floor; a locked world is hottest under its star, coldest on its night face, its twilight ring between. A fall
 /// moves it either way, a cooling, a warming and one that made it better (planted on each world's record): the old world's places read
 /// its climate before and the living today's, on the ground too. Its type's words are its layer type's; its rolled climate is its own.
+/// Each world's look is picked to fit its field and air (the nearest where none fits; a temperate one runs from jungle to tundra), no
+/// look moves its temperature, the fields no look covers are listed, and a world under two stars takes the light of both.
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ClimateFieldTest.tscn
 /// </summary>
 public partial class ClimateFieldTest : Node
@@ -57,8 +59,11 @@ public partial class ClimateFieldTest : Node
         Nearer(specs);
         Air(specs);
         Tilt(specs);
-        Temperate(specs);
-        Zones(specs);
+        Temperate(bodies);
+        Looks(bodies);
+        Uncovered();
+        Unmoved(specs);
+        Binary(specs);
         Floor(specs);
         Locked(specs);
         Falls(specs);
@@ -75,7 +80,7 @@ public partial class ClimateFieldTest : Node
         ClimateField f = ClimateField.Of(s);
         Sunlight sun = s.Sunlight;
         return $"{Name(s),-22} {s.WidthKm,2} km  h {sun.Habitable:F2}  air {s.Air.Thickness:F2}  tilt {sun.Tilt / Degree,4:F1}°  base {f.BaseC,5:F0} °C"
-            + $" (zone {ZoneShare(s):F2})  equator {f.EquatorC(),5:F0}  pole {f.PoleC(),5:F0}  swing {f.Swing,4:F0}  {f.Bands} band(s) of {f.Steps} step(s), {f.BandStepC:F1} °C each, narrowest {f.NarrowestBandKm:F1} km";
+            + $" (warmest {ClimateField.ReachOf(sun, s.Air).WarmestC:F0}, coldest {ClimateField.ReachOf(sun, s.Air).ColdestC:F0})  equator {f.EquatorC(),5:F0}  pole {f.PoleC(),5:F0}  swing {f.Swing,4:F0}  {f.Bands} band(s) of {f.Steps} step(s), {f.BandStepC:F1} °C each, narrowest {f.NarrowestBandKm:F1} km";
     }
 
     /// <summary>Each kind and size: how many, and the range of its bases, swings and bands.</summary>
@@ -96,9 +101,9 @@ public partial class ClimateFieldTest : Node
     /// </summary>
     static void Handbook(List<PlanetSpec> specs)
     {
-        PlanetSpec earth = specs.First(s => s.Archetype == Archetype.Temperate) with { Air = new Air(AirKind.Breathable, 1f), Sunlight = new Sunlight(1, 23.4 * Degree, false) };
+        PlanetSpec earth = specs.First(s => s.Air.Present) with { Air = new Air(AirKind.Breathable, 1f), Sunlight = new Sunlight(1, 23.4 * Degree, false) };
         ClimateField e = ClimateField.Of(earth);
-        GD.Print($"-- against the handbook: a temperate world made an Earth (h 1, air 1, tilt 23.4°) {e.BaseC:F1} °C (the book refitted: 15), swing {e.Swing:F0} °C --");
+        GD.Print($"-- against the handbook: a world with air made an Earth (h 1, air 1, tilt 23.4°) {e.BaseC:F1} °C (the book refitted: 15), swing {e.Swing:F0} °C --");
         // Earth's yearly zonal means, northern hemisphere (Hartmann, Global Physical Climatology; NOAA), as offsets from its mean, 15 °C, against the field's from its base.
         var real = new[] { (0, 26), (30, 20), (45, 10), (60, -1), (72, -10), (90, -18) };
         GD.Print("  Earth by latitude, real offset against the field's: " + string.Join(", ", real.Select(r => $"{r.Item1}° {r.Item2 - 15:+0;-0} / {e.SeaLevelC(earth.WidthMeters / 2, earth.HeightMeters / 2 * (1 - r.Item1 / 90.0)) - e.BaseC:+0;-0}")) + " °C");
@@ -192,76 +197,163 @@ public partial class ClimateFieldTest : Node
             $"climate field: at a low tilt the poles are coldest, at a steep one the belts flatten or reverse: {low} worlds, pole not the coldest on {poleWarmer}, 60° not flatter on {notFlatter}, 85° not reversed on {notReversed}{(first != null ? $"; first {first}" : "")}");
     }
 
-    /// <summary>Jungle's year, °C, at least; tundra's at most (the owner's "jungle to tundra"); the owner's PoleEdge, past which the caps lie (decisions.md:160).</summary>
-    const double JungleC = 24, TundraC = -5, CapEdge = 72;
-
-    /// <summary>Its warmest at sea level anywhere, and its coldest at the caps' edge, °C.</summary>
-    static (double Warmest, double Edge) Reach(ClimateField f)
+    /// <summary>
+    /// Its warmest at sea level anywhere short of the caps, and its coldest there, °C, read off its own field point by point: every half
+    /// degree from the equator to the caps' edge, on its day face and its night (a locked world's, to its far pole, as its land runs).
+    /// </summary>
+    static (double Warmest, double Coldest) Sampled(ClimateField f)
     {
         PlanetSpec s = f.Spec;
-        double warmest = Enumerable.Range(0, 91).Max(k => f.SeaLevelC(s.WidthMeters / 2, s.HeightMeters / 2 * (1 - k / 90.0)));
-        return (warmest, f.SeaLevelC(s.WidthMeters / 2, s.HeightMeters / 2 * (1 - CapEdge / 90)));
+        double edge = s.Sunlight.Locked ? 1 : ClimateField.CapEdge;
+        var land = Enumerable.Range(0, 181).Where(k => k <= edge * 180 + 1e-9)
+            .SelectMany(k => new[] { s.WidthMeters / 2, 0.0 }.Select(x => f.SeaLevelC(x, s.HeightMeters / 2 * (1 - k / 180.0)))).ToList();
+        return (land.Max(), land.Min());
+    }
+
+    /// <summary>How near a field read point by point need come to a look's figure, °C: the reading's own rounding, nothing of the world's.</summary>
+    const double ReadTolerance = 0.01;
+
+    /// <summary>A body whose look a set fixed: its system's anchor, under a set that names its kind.</summary>
+    static bool Asked(Orbiter b, StartPlace place) => b == place.System.Home && place.Set.Archetype != null;
+
+    /// <summary>Whether any orbit, at a world's own air and tilt, gives a field its look fits, among the bases an orbit is drawn from (<see cref="Archetypes.Bases"/>).</summary>
+    static bool Could(PlanetSpec s)
+    {
+        ClimateField.Spread spread = ClimateField.SpreadOf(s.Sunlight, s.Air);
+        return Archetypes.Bases(Archetypes.For(s)).Any(c => Archetypes.Off(Archetypes.For(s), spread.At(c), s.Airless) == 0);
     }
 
     /// <summary>
-    /// Where a temperate world is at an extreme of its zone, by what it is made of, never by its field: in the outer fifth of its zone at
-    /// either end (its h; <see cref="Sunlight.HomeHabitable"/>), its base near its type's range's end, or with air thicker than
-    /// <see cref="EvenAir"/>, half again Earth's, which evens its swing by a fifth and more (the owner: "a temperate world runs from jungle to
-    /// tundra; a world at an extreme of its zone can rightly be one biome", decisions.md "Climate bands from physics").
+    /// Every world picked temperate, read off its own field point by point: its warmest land at least jungle's 24 °C, its coldest short
+    /// of the caps at most tundra's -5 (the owner's "a temperate world runs from jungle to tundra"). The sky's, and a temperate world of
+    /// each variant met alone (<see cref="Sunlight.Home"/>) on each world's seed, size and air where any orbit could make one (else it
+    /// takes the nearest, counted with the asked looks).
     /// </summary>
-    const double OuterFifth = 0.2, EvenAir = 1.5;
-
-    /// <summary>Its place in its type's zone by its h, 0 at the inner edge, 1 at the outer.</summary>
-    static double ZoneShare(PlanetSpec s)
+    static void Temperate(List<(Orbiter Body, StartPlace Place)> bodies)
     {
-        double inner = Sunlight.HomeHabitable(s.Archetype, 0), outer = Sunlight.HomeHabitable(s.Archetype, 1);
-        return (s.Sunlight.Habitable - inner) / (outer - inner);
+        var alone = bodies.Where(x => x.Body.Spec.Air.Present).Take(Rolled).SelectMany(x => Archetypes.Looks.Where(l => l.Archetype == Archetype.Temperate)
+            .Select(l => PlanetSpec.Roll(x.Body.Spec.Seed, l.Archetype, l.Variant, x.Body.Spec.WidthKm, false, x.Body.Spec.Star, thickness: x.Body.Spec.Air.Thickness))).Where(Could);
+        var temperate = bodies.Where(x => x.Body.Spec.Archetype == Archetype.Temperate && !StarSystem.TidallyHeated(x.Body)).Select(x => x.Body.Spec).Concat(alone).Select(s => ClimateField.Of(s)).ToList();
+        var off = temperate.Where(f => Sampled(f) is var r && (r.Warmest < Archetypes.JungleC - ReadTolerance || r.Coldest > Archetypes.TundraC + ReadTolerance)).ToList();
+        GD.Print($"-- temperate worlds: {temperate.Count}, base {temperate.DefaultIfEmpty().Min(f => f?.BaseC ?? 0):F0} to {temperate.DefaultIfEmpty().Max(f => f?.BaseC ?? 0):F0} °C, swing {temperate.DefaultIfEmpty().Min(f => f?.Swing ?? 0):F0} to {temperate.DefaultIfEmpty().Max(f => f?.Swing ?? 0):F0} --");
+        Check(temperate.Count > 0 && off.Count == 0,
+            $"climate field: every world picked temperate runs from jungle ({Archetypes.JungleC} °C) to tundra ({Archetypes.TundraC} °C short of the caps) on its own field: {off.Count} of {temperate.Count} not{(off.Count > 0 ? $"; first {Line(off[0].Spec)}, read {Sampled(off[0]).Warmest:F3} to {Sampled(off[0]).Coldest:F3}" : "")}");
     }
 
     /// <summary>
-    /// The bases, °C, that run from jungle to tundra at an Earth's swing: its equator 12 °C over its base at the least (a low tilt), its 72°
-    /// 21 under (a steep one). Printed for the job that picks a world's type from its facts ("A world's type follows its facts"), which
-    /// judges that a world picked temperate runs from jungle to tundra; here "temperate" is still the sky's zone pick, so it is counted only.
+    /// Each world's look against its field (<see cref="Archetypes.Off"/>), by look: how many outside their look's range, and by how much. A
+    /// giant's tidally heated moon keeps its lava or warmed ice (its tides not yet in its field), counted apart. Every other pick fits its
+    /// look's range where any look fits, else takes the nearest; a look a set asked for fits where any orbit at its air and tilt does.
     /// </summary>
-    const double JungleToTundraFromC = 12.5, JungleToTundraToC = 17.5;
-
-    /// <summary>Temperate worlds with air: how many run from jungle at their warmest to tundra at the caps' edge, counted, not judged.</summary>
-    static void Temperate(List<PlanetSpec> specs)
+    static void Looks(List<(Orbiter Body, StartPlace Place)> bodies)
     {
-        var temperate = specs.Where(s => s.Archetype == Archetype.Temperate && s.Air.Present).Select(s => ClimateField.Of(s)).ToList();
-        bool Runs(ClimateField f) => Reach(f) is var r && r.Warmest >= JungleC && r.Edge <= TundraC;
-        var middle = temperate.Where(f => ZoneShare(f.Spec) is >= OuterFifth and <= 1 - OuterFifth && f.Spec.Air.Thickness <= EvenAir).ToList();
-        var band = temperate.Where(f => f.BaseC is >= JungleToTundraFromC and <= JungleToTundraToC).ToList();
-        GD.Print($"-- temperate worlds (the sky's zone pick): {temperate.Count}, {temperate.Count(Runs)} running from jungle ({JungleC} °C) to tundra ({TundraC} °C at {CapEdge}°);"
-            + $" {middle.Count} in the middle of their zone, {middle.Count(Runs)} of them running so; {band.Count} with a base of {JungleToTundraFromC} to {JungleToTundraToC} °C,"
-            + $" {band.Count(Runs)} of them running so; swing {temperate.Min(f => f.Swing):F0} to {temperate.Max(f => f.Swing):F0} °C (the handbook's 30 smallest to 80 largest) --");
+        GD.Print("-- looks against their fields: worlds outside their look's range (words, warmest and coldest land, air), by how much, °C --");
+        int misfit = 0, uncovered = 0, asked = 0, askedNoOrbit = 0;
+        string first = null;
+        var tidal = bodies.Where(x => StarSystem.TidallyHeated(x.Body)).ToList();
+        var rest = bodies.Where(x => !StarSystem.TidallyHeated(x.Body)).ToList();
+        foreach (var g in rest.GroupBy(x => Name(x.Body.Spec)).OrderBy(g => g.Key))
+        {
+            var outs = g.Select(x => Archetypes.Off(Archetypes.For(x.Body.Spec), ClimateField.ReachOf(x.Body.Spec.Sunlight, x.Body.Spec.Air), x.Body.Spec.Airless)).Where(d => d > 0).ToList();
+            GD.Print($"  {g.Key,-22} {outs.Count} of {g.Count()} outside{(outs.Count > 0 ? $", by up to {outs.Max():F0}" : "")}");
+        }
+        foreach (var (b, place) in rest)
+        {
+            PlanetSpec s = b.Spec;
+            ClimateField.Reach reach = ClimateField.ReachOf(s.Sunlight, s.Air);
+            double own = Archetypes.Off(Archetypes.For(s), reach, s.Airless), least = Archetypes.LooksFor(b.Kind == OrbiterKind.Moon).Min(l => Archetypes.Off(l, reach, s.Airless));
+            bool wrong;
+            if (Asked(b, place))
+            {
+                asked++;
+                bool could = Could(s);
+                if (!could) askedNoOrbit++;
+                wrong = could && own > 0;
+            }
+            else
+            {
+                if (least > 0) uncovered++;
+                wrong = own > least;
+            }
+            if (!wrong) continue;
+            misfit++;
+            first ??= $"{Line(s)}, {own:F1} °C off its look, {least:F1} off the nearest";
+        }
+        GD.Print($"  tidally heated moons (tides not yet in the field): {tidal.Count}, " + string.Join(", ", tidal.GroupBy(x => Name(x.Body.Spec)).Select(g => $"{g.Count()} {g.Key}")));
+        GD.Print($"  {uncovered} worlds fit no look and took the nearest; {asked} looks asked for, {askedNoOrbit} with no orbit at their air and tilt that fits");
+        Check(rest.Count > 0 && misfit == 0,
+            $"climate field: every world's look is picked to fit its field and air, the nearest where none fits, an asked look where an orbit fits it: {misfit} of {rest.Count} not{(first != null ? $"; first {first}" : "")}");
     }
 
-    /// <summary>Each type's base across its zone, a world at each end of it for each type met, and the farthest airless world.</summary>
-    static void Zones(List<PlanetSpec> specs)
+    /// <summary>
+    /// The fields no look covers, for the type list (a missing type, for PLANNING to place; never a range stretched): bases from -150 to
+    /// 600 °C at each air, none, thin to thick, and a low and a steep tilt, the runs where no look's range holds the world.
+    /// </summary>
+    static void Uncovered()
     {
-        GD.Print("-- base by place in the zone, °C: h (inner edge, a fifth, middle, four fifths, outer edge) --");
-        foreach (var g in specs.GroupBy(s => Name(s)).OrderBy(g => g.Key))
+        GD.Print("-- fields no look covers (base °C, by air and tilt) --");
+        foreach (float air in new[] { 0f, 0.4f, 1f, 1.7f, 2.4f })
+            foreach (double tilt in new[] { 5.0, 30.0 })
+            {
+                Planets.Gen.Air a = air == 0 ? Planets.Gen.Air.None : new Planets.Gen.Air(AirKind.Thin, air);
+                ClimateField.Spread spread = ClimateField.SpreadOf(new Sunlight(1, tilt * Degree, false), a);
+                var runs = new List<string>();
+                int? start = null;
+                for (int c = -150; c <= 601; c++)
+                {
+                    bool none = c <= 600 && Archetypes.Looks.All(l => Archetypes.Off(l, spread.At(c), air == 0) > 0);
+                    if (none && start == null) start = c;
+                    if (!none && start is int from)
+                    {
+                        ClimateField.Reach r0 = spread.At(from), r1 = spread.At(c - 1);
+                        runs.Add($"{from} to {c - 1} (warmest {r0.WarmestC:F0} to {r1.WarmestC:F0}, coldest {r0.ColdestC:F0} to {r1.ColdestC:F0}){(c > 600 ? " and on" : "")}");
+                        start = null;
+                    }
+                }
+                GD.Print($"  air {(air == 0 ? "none" : air.ToString("F1"))}, tilt {tilt:F0}°: {(runs.Count == 0 ? "all covered" : string.Join("; ", runs))}");
+            }
+    }
+
+    /// <summary>
+    /// The pick changes no world's temperature: each world made as every other look of its air, on the same facts (seed, size, air's
+    /// thickness, star, sunlight), has the same base and swing.
+    /// </summary>
+    static void Unmoved(List<PlanetSpec> specs)
+    {
+        int made = 0, moved = 0;
+        string first = null;
+        foreach (PlanetSpec s in specs)
         {
-            PlanetSpec s = g.First();
-            double inner = Sunlight.HomeHabitable(s.Archetype, 0), outer = Sunlight.HomeHabitable(s.Archetype, 1);
-            GD.Print($"  {g.Key,-22} " + string.Join(", ", new[] { 0, 0.2, 0.5, 0.8, 1 }.Select(t => inner + (outer - inner) * t)
-                .Select(h => $"h {h:F2} {ClimateField.Of(With(s, h: h)).BaseC:F0}")));
-            PlanetSpec warm = g.MinBy(x => x.Sunlight.Habitable), cold = g.MaxBy(x => x.Sunlight.Habitable);
-            GD.Print($"    warm end: {Line(warm)}\n    cold end: {Line(cold)}");
+            ClimateField own = ClimateField.Of(s);
+            foreach (ArchetypeDef l in Archetypes.Looks.Where(l => (l.Archetype == Archetype.Barren) == s.Airless))
+            {
+                ClimateField other = ClimateField.Of(PlanetSpec.Roll(s.Seed, l.Archetype, l.Variant, s.WidthKm, s.Airless, s.Star, s.Sunlight, s.Air.Thickness));
+                made++;
+                if (other.BaseC != own.BaseC || other.Swing != own.Swing)
+                {
+                    moved++;
+                    first ??= $"{Name(s)} (seed {s.Seed}) as {l.Archetype}/{l.VariantName}: base {own.BaseC:F2} against {other.BaseC:F2}, swing {own.Swing:F2} against {other.Swing:F2}";
+                }
+            }
         }
-        var airless = specs.Where(s => !s.Air.Present).MaxBy(s => s.Sunlight.Habitable);
-        GD.Print($"  farthest airless: {Line(airless)}, its warmest {ClimateField.Of(airless).EquatorC():F0} °C");
-        // The looks the sky's zone pick leaves (its types from ZoneAt, not yet from temperature): worlds outside their type's range.
-        GD.Print("-- look mismatches: worlds whose base is outside their type's range, by how much, °C --");
-        foreach (var g in specs.GroupBy(s => Name(s)).OrderBy(g => g.Key))
-        {
-            var temps = Archetypes.For(g.First()).Temps;
-            double low = ClimateWords.At(0, temps), high = ClimateWords.At(1, temps);
-            var out_ = g.Select(s => ClimateField.Of(s).BaseC).Select(c => c < low ? c - low : c > high ? c - high : 0).Where(d => d != 0).ToList();
-            GD.Print($"  {g.Key,-22} {low:F0} to {high:F0}: {out_.Count} of {g.Count()} outside"
-                + (out_.Count == 0 ? "" : $", colder by up to {Math.Max(0, -out_.Min()):F0}, warmer by up to {Math.Max(0, out_.Max()):F0}"));
-        }
+        Check(made > 0 && moved == 0, $"climate field: no look changes a world's temperature: {moved} of {made} worlds made as another look moved{(first != null ? $"; first {first}" : "")}");
+    }
+
+    /// <summary>
+    /// A world under two stars (planted: the sky's systems have one star each today) takes the light of both: its sunlight is the summed
+    /// light (<see cref="Sunlight.Summed"/>), so with no air its base's fourth power, in kelvin, is the two stars' alone added.
+    /// </summary>
+    static void Binary(List<PlanetSpec> specs)
+    {
+        PlanetSpec s = specs.First(x => x.Air.Present);
+        double near = s.Sunlight.Habitable, far = near * 1.6;
+        PlanetSpec Under(double h) => s with { Sunlight = s.Sunlight with { Habitable = h } };
+        double both = ClimateField.Of(Under(Sunlight.Summed(new[] { near, far }))).BaseC, one = ClimateField.Of(Under(near)).BaseC, two = ClimateField.Of(Under(far)).BaseC;
+        double bare(double h) => ClimateField.BaseKelvin(h, Planets.Gen.Air.None);
+        double sum = Math.Pow(bare(near), 4) + Math.Pow(bare(far), 4), got = Math.Pow(bare(Sunlight.Summed(new[] { near, far })), 4);
+        GD.Print($"-- a binary world: {Name(s)} (seed {s.Seed}), air {s.Air.Thickness:F2}, its stars at h {near:F2} and {far:F2}: base {both:F1} °C under both, {one:F1} under the near alone, {two:F1} under the far alone --");
+        Check(both > one && one > two && Math.Abs(got / sum - 1) < 1e-9,
+            $"climate field: a world under two stars takes the light of both: base {both:F1} °C against {one:F1} and {two:F1} alone; airless, T⁴ {got:G6} against the two alone added {sum:G6}");
     }
 
     /// <summary>Every world, locked or not: each band at least the floor wide.</summary>

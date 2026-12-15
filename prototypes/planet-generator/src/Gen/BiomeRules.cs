@@ -14,10 +14,10 @@ static class BiomeRules
 
     /// <summary>
     /// A temperate world's snow and tundra, by the year's mean, °C: lasting snow from about -10 (glaciers' lines sit near a -6 to -10 °C
-    /// year), tundra from about -5 (the owner's "jungle to tundra", decisions.md "Climate bands from physics"), so its high peaks keep
+    /// year), tundra from about -5 (the owner's "jungle to tundra", <see cref="Archetypes.TundraC"/>), so its high peaks keep
     /// their snow on the scaled lapse (<see cref="ClimateField.LapseC"/>) away from its equator, as real 4 to 5 km ranges do.
     /// </summary>
-    const float SnowC = -10f, TundraC = -5f;
+    const float SnowC = -10f, TundraC = (float)Archetypes.TundraC;
 
     /// <summary>
     /// Snow lies only where the air brings it (owner, 15 Dec: "Where a frozen planet has snow or not depends on its hydrography"): its

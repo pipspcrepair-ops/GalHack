@@ -5,34 +5,32 @@ using System.Linq;
 namespace Planets.Gen;
 
 /// <summary>
-/// A body's sunlight, one fact of its record (T2.9, F11): its habitable distance (its true orbit over the square root of its star's
-/// brightness: sunlight is 1 / h², solar-systems.md section 4), its axial tilt against its orbit round its star, radians, and whether
-/// it is tidally locked, one face always to its star. Its climate is made from it (<see cref="ClimateField"/>).
+/// A body's sunlight, one fact of its record (T2.9, F11): its habitable distance, the light of every star it takes as one figure
+/// (<see cref="Summed"/>; one star's is its true orbit over the square root of that star's brightness: sunlight is 1 / h²,
+/// solar-systems.md section 4), its axial tilt against its orbit round its star, radians, and whether it is tidally locked, one face
+/// always to its star. Its climate is made from it (<see cref="ClimateField"/>).
 /// </summary>
 public readonly record struct Sunlight(double Habitable, double Tilt, bool Locked)
 {
     /// <summary>
-    /// A world met alone, with no system round it: an orbit where its star's light and its own air give a temperature inside its type's
-    /// range (<see cref="ClimateField.HabitableFor"/>; only the orbit is chosen, its temperature is the physics'), and a tilt of 5 to 30
-    /// degrees, as a system's home world's, both rolled from its seed; never locked.
+    /// A world met alone, with no system round it: a tilt of 5 to 30 degrees, as a system's home world's, then an orbit where its star's
+    /// light, its own air and that tilt give a field its type fits (<see cref="Archetypes.Place"/>; only the orbit is chosen, its
+    /// temperature is the physics'), both rolled from its seed; never locked.
     /// </summary>
     public static Sunlight Home(ulong seed, ArchetypeDef type, Air air)
     {
         var rng = new Rng(Hash.Of(seed, 0x53554E4C));
         float place = rng.Float(), tilt = rng.Float();
-        double warm = ClimateField.HabitableFor(ClimateWords.At(1, type.Temps), air), cold = ClimateField.HabitableFor(ClimateWords.At(0, type.Temps), air);
-        return new Sunlight(warm + (cold - warm) * place, (5.0 + 25.0 * tilt) * Math.PI / 180.0, false);
+        double radians = (5.0 + 25.0 * tilt) * Math.PI / 180.0;
+        return new Sunlight(Archetypes.Place(type, air, radians, place), radians, false);
     }
 
-    /// <summary>Where a world of this type belongs, h: position decides type, so a kind fixed ahead picks the place it can only have come from.</summary>
-    public static double HomeHabitable(Archetype type, float roll) => type switch
-    {
-        Archetype.Temperate => 0.97 + 0.36 * roll,
-        Archetype.Arid => 0.45 + 0.48 * roll,
-        Archetype.Ice => 1.75 + 0.9 * roll,
-        Archetype.Lava => 0.22 + 0.16 * roll,
-        _ => 0.8 + 0.85 * roll,
-    };
+    /// <summary>
+    /// The light of several stars as one habitable distance (owner, 15 Dec: a binary or multi-star world takes the light of every star):
+    /// their light adds, Σ L/d², so 1/h² adds, h = 1/√(Σ 1/hᵢ²), each hᵢ that star's own. One star's is its own h. Each star's shade (the
+    /// "Night is shadow" step) is to come off its own term here.
+    /// </summary>
+    public static double Summed(IEnumerable<double> habitables) => 1.0 / Math.Sqrt(habitables.Sum(h => 1.0 / (h * h)));
 
     /// <summary>Its temperature with no air, K, from its sunlight (solar-systems.md step 2): 278 K at h = 1.</summary>
     public static double AirlessKelvin(double habitable) => 278.0 / Math.Sqrt(habitable);
@@ -72,6 +70,9 @@ public readonly record struct ClimateShift(double Degrees, float Water)
 public static class ClimateWords
 {
     public static readonly string[] Temps = { "frozen", "cold", "mild", "hot", "scorch" };
+
+    /// <summary>The climate labels a world is shown by (owner, 15 Dec: one set, from its temperature): its temperature word's, band for band.</summary>
+    public static readonly string[] Labels = { "frozen", "cold", "temperate", "hot", "scorched" };
     public static readonly string[] Waters = { "none", "dry", "some", "wet", "sea" };
 
     /// <summary>
@@ -96,6 +97,26 @@ public static class ClimateWords
         for (int i = 0; i < Bands.Length - 1; i++)
             if (c < Bands[i].High) return Temps[i];
         return Temps[^1];
+    }
+
+    /// <summary>The label for a base, °C (<see cref="Labels"/>): its temperature word's.</summary>
+    public static string LabelOf(double c) => Labels[Array.IndexOf(Temps, TempOf(c))];
+
+    /// <summary>
+    /// How far a base, °C, is from the words a type allows: 0 inside one of them (the end bands running on, as <see cref="TempOf"/>
+    /// reads them), else to the nearest edge of one.
+    /// </summary>
+    public static double Off(double c, IReadOnlyList<string> temps)
+    {
+        double off = double.PositiveInfinity;
+        foreach (string word in temps)
+        {
+            int i = Array.IndexOf(Temps, word);
+            if (i < 0) throw new ArgumentException($"'{word}' is no temperature word ({string.Join(", ", Temps)})");
+            double low = i == 0 ? double.NegativeInfinity : Bands[i].Low, high = i == Bands.Length - 1 ? double.PositiveInfinity : Bands[i].High;
+            off = Math.Min(off, c < low ? low - c : c > high ? c - high : 0);
+        }
+        return off;
     }
 
     public static int WaterIndex(string water)
@@ -221,14 +242,9 @@ public sealed class ClimateField
         Sunlight sun = spec.Sunlight;
         double air = spec.Air.Thickness;
         BaseBeforeC = BaseKelvin(sun.Habitable, spec.Air) - 273.15;
-
-        // The year's mean sunlight by latitude, against the whole world's mean, 1. A locked world's by the angle from its star's point:
-        // four times its cosine on the day face, none at night, as its air and ground carry it round, its sharp edge at the twilight
-        // smoothed away (that light's first two terms, 1 + 2 cos: hottest under its star, coldest at the middle of its night).
-        _light = new double[Rows];
-        for (int r = 0; r < Rows; r++) _light[r] = sun.Locked ? 1 + 2 * Math.Cos(Math.PI * r / (Rows - 1)) : YearLight(Math.PI / 2 * r / (Rows - 1), sun.Tilt);
+        _light = LightRows(sun);
         double range = _light.Max() - _light.Min();
-        _amp = range < 1e-6 ? 0 : Response * (BaseBeforeC + 273.15) * Math.Pow(range, Carry - 1) / (1 + AirSpread * air);
+        _amp = (BaseBeforeC + 273.15) * AmpShare(_light, air);
         Swing = _amp * (_light[0] - _light[^1]);
 
         // Its bands along the line from its warmest point to its coldest: the pole's quarter of the map, or a locked world's half.
@@ -242,6 +258,68 @@ public sealed class ClimateField
         BandStepC = span / n;
         NarrowestBandKm = narrowest;
     }
+
+    /// <summary>
+    /// The year's mean sunlight along its line from its warmest point to its far end, against the whole world's mean, 1: by latitude, or a
+    /// locked world's by the angle from its star's point, four times its cosine on the day face, none at night, as its air and ground carry
+    /// it round, its sharp edge at the twilight smoothed away (that light's first two terms, 1 + 2 cos: hottest under its star, coldest at
+    /// the middle of its night).
+    /// </summary>
+    static double[] LightRows(Sunlight sun)
+    {
+        var light = new double[Rows];
+        if (sun.Locked)
+        {
+            for (int r = 0; r < Rows; r++) light[r] = 1 + 2 * Math.Cos(Math.PI * r / (Rows - 1));
+            return light;
+        }
+        var year = Year(sun.Tilt);
+        for (int r = 0; r < Rows; r++) light[r] = YearLight(Math.PI / 2 * r / (Rows - 1), year);
+        return light;
+    }
+
+    /// <summary>Its swing per kelvin of its base: what the sunlight's range moves it, before and after its air spreads it.</summary>
+    static double AmpShare(double[] light, double air)
+    {
+        double range = light.Max() - light.Min();
+        return range < 1e-6 ? 0 : Response * Math.Pow(range, Carry - 1) / (1 + AirSpread * air);
+    }
+
+    /// <summary>
+    /// The caps' edge, a share of the way from the equator to the pole: the polar cap's (<see cref="PlanetSpec.PolarCap"/>), 72°, where
+    /// Empyrion's PoleEdge band starts. Past it lie the caps, no places on them; short of it is the land a world's look is read on.
+    /// </summary>
+    public const double CapEdge = 1 - 2 * PlanetSpec.DefaultPolarCap;
+
+    /// <summary>
+    /// A world's field in three figures, °C at sea level before any fall, the weather's noise not on them: its base (its mean), and its
+    /// warmest and coldest land short of the caps (<see cref="CapEdge"/>; a locked world's, its whole face and night). What a world's
+    /// look is picked to fit (<see cref="Archetypes.Pick"/>).
+    /// </summary>
+    public readonly record struct Reach(double BaseC, double WarmestC, double ColdestC);
+
+    /// <summary>How a world's sunlight and air spread its base into its warmest and coldest land, as shares of its base in kelvin.</summary>
+    public readonly record struct Spread(double Warmest, double Coldest)
+    {
+        public Reach At(double baseC) => new(baseC, baseC + (baseC + 273.15) * Warmest, baseC + (baseC + 273.15) * Coldest);
+    }
+
+    /// <summary>Its spread from its sunlight's tilt (or lock) and its air, whatever its distance: the same for every orbit.</summary>
+    public static Spread SpreadOf(Sunlight sun, Air air)
+    {
+        double[] light = LightRows(sun);
+        int land = sun.Locked ? Rows - 1 : (int)Math.Round(CapEdge * (Rows - 1));
+        double share = AmpShare(light, air.Thickness), max = double.MinValue, min = double.MaxValue;
+        for (int r = 0; r <= land; r++)
+        {
+            max = Math.Max(max, light[r]);
+            min = Math.Min(min, light[r]);
+        }
+        return new Spread(share * (max - 1), share * (min - 1));
+    }
+
+    /// <summary>A world's field in its three figures (<see cref="Reach"/>), from its sunlight and its air alone.</summary>
+    public static Reach ReachOf(Sunlight sun, Air air) => SpreadOf(sun, air).At(BaseKelvin(sun.Habitable, air) - 273.15);
 
     /// <summary>A world's field before its fall and today, from its record and its fall's shift (none: as it was).</summary>
     public static ClimateField Of(PlanetSpec spec, ClimateShift shift = default) => new(spec, shift);
@@ -337,15 +415,32 @@ public sealed class ClimateField
     /// </summary>
     public static double YearLight(double latitude, double tilt)
     {
-        const int steps = 96;
-        double sum = 0;
-        for (int k = 0; k < steps; k++)
+        return YearLight(latitude, Year(tilt));
+    }
+
+    const int YearSteps = 96;
+
+    /// <summary>The sun's declination through the year, as its sine, cosine and tangent at each step: worked once per tilt.</summary>
+    static (double Sin, double Cos, double Tan)[] Year(double tilt)
+    {
+        var year = new (double, double, double)[YearSteps];
+        for (int k = 0; k < YearSteps; k++)
         {
-            double declination = Math.Asin(Math.Sin(tilt) * Math.Sin(Math.Tau * (k + 0.5) / steps));
-            double x = -Math.Tan(latitude) * Math.Tan(declination);
-            double h0 = x >= 1 ? 0 : x <= -1 ? Math.PI : Math.Acos(x);
-            sum += (h0 * Math.Sin(latitude) * Math.Sin(declination) + Math.Cos(latitude) * Math.Cos(declination) * Math.Sin(h0)) / Math.PI;
+            double d = Math.Asin(Math.Sin(tilt) * Math.Sin(Math.Tau * (k + 0.5) / YearSteps));
+            year[k] = (Math.Sin(d), Math.Cos(d), Math.Tan(d));
         }
-        return sum / steps * 4;
+        return year;
+    }
+
+    static double YearLight(double latitude, (double Sin, double Cos, double Tan)[] year)
+    {
+        double sinL = Math.Sin(latitude), cosL = Math.Cos(latitude), tanL = Math.Tan(latitude), sum = 0;
+        foreach (var (sinD, cosD, tanD) in year)
+        {
+            double x = -tanL * tanD;
+            double h0 = x >= 1 ? 0 : x <= -1 ? Math.PI : Math.Acos(x);
+            sum += (h0 * sinL * sinD + cosL * cosD * Math.Sin(h0)) / Math.PI;
+        }
+        return sum / YearSteps * 4;
     }
 }

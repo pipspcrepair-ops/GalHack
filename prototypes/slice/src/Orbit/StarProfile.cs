@@ -48,9 +48,6 @@ public sealed class StarProfile
         }
     }
 
-    /// <summary>Words for a body's temperature.</summary>
-    static string Warmth(double kelvin) => kelvin switch { < 120 => "frozen", < 220 => "cold", < 320 => "temperate", < 500 => "hot", _ => "scorched" };
-
     /// <summary>What is in the system, a line each: its worlds, moons and belts and their types, nearest the star first.</summary>
     public string[] Lines(int id)
     {
@@ -66,7 +63,7 @@ public sealed class StarProfile
             foreach (Orbiter b in s.Bodies.Where(b => b.Parent == s.Star && b.Kind != OrbiterKind.Star).OrderBy(b => b.Orbit).Take(8))
             {
                 int own = s.Bodies.Count(m => m.Parent == b);
-                string kind = b.Kind switch { OrbiterKind.GasGiant => "gas giant", OrbiterKind.Belt => "asteroid belt", _ => $"{Warmth(b.Temperature)} world" };
+                string kind = b.Kind switch { OrbiterKind.GasGiant => "gas giant", OrbiterKind.Belt => "asteroid belt", _ => $"{ClimateWords.LabelOf(ClimateField.BaseKelvin(b.Spec.Sunlight.Habitable, b.Spec.Air) - 273.15)} world" };
                 lines.Add($"{b.Orbit / StarSystem.AuMetres:0.0} AU  {kind}{(own > 0 ? $", {own} moon{(own == 1 ? "" : "s")}" : "")}");
             }
         }
