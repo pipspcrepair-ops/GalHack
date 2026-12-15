@@ -848,6 +848,17 @@ public partial class SurfaceZone : Node3D
         return new Vector3((float)to.Dot(e), (float)to.Dot(u), (float)to.Dot(s)).Normalized();
     }
 
+    /// <summary>
+    /// Each of the world's stars at a point of it at a moment (T7.35, <see cref="StarSystem.StarlightAt"/>): the share of its disc in
+    /// sight, the world's own sphere at its true size among what hides it, and how long the point has been lit or in its shadow. At the
+    /// point's place on its globe (<see cref="GlobeAt"/>, so every wrapped copy of a point is that point) and its height.
+    /// </summary>
+    public void StarlightAt(Vector3 p, double days, List<StarSystem.Starlight> into)
+    {
+        var (longitude, colatitude) = GlobeAt(p);
+        Seen.StarlightAt(longitude, colatitude, p.Y, days, into);
+    }
+
     bool _prepared, _drawing = true;
 
     /// <summary>
