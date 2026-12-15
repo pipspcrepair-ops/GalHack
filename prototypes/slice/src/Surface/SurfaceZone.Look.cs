@@ -50,7 +50,9 @@ namespace Slice.Surface
         /// <summary>
         /// The plant a look meets, from the planet streamer's own scatter: each its stem, from its root up to its height (at least
         /// about its scale), as wide as its trunk really is, so a plant you aren't pointing at never takes the pulse from the ground
-        /// you are, and a beam meets a tall trunk at any height (a hover rig's laser, level with its deck).
+        /// you are, and a beam meets a tall trunk at any height (a hover rig's laser, level with its deck). A tree being shredded
+        /// stands drawn whole till it is eaten, though its trunk's and crown's colliders left with the scatter at its first bite, so
+        /// it is met by the shape it is drawn with: its crown about its stem.
         /// </summary>
         bool PlantAlong(Vector3 eye, Vector3 dir, float reach, out float best, out TerrainStreamer.PlantSighting found)
         {
@@ -58,18 +60,23 @@ namespace Slice.Surface
             best = reach;
             bool any = false;
             var book = Streamer.World.Flora.Book.Plants;
-            foreach (TerrainStreamer.PlantSighting seen in Streamer.FloraNear(eye, reach + 2f).Concat(Shredding)) // (one being shredded stands till it is eaten)
+            foreach (var (seen, shredding) in Streamer.FloraNear(eye, reach + 2f).Select(p => (p, false)).Concat(Shredding.Select(p => (p, true))))
             {
                 float s = seen.Scale;
                 GalHack.Plants.Plant kind = seen.Plant >= 0 && seen.Plant < book.Count ? book[seen.Plant] : null;
                 float trunk = (kind?.TrunkRadius ?? 0f) * s, top = Mathf.Max(Mathf.Min(1.2f, s), (kind?.Height ?? 0f) * s);
-                if (Stem(eye, dir, seen.Root, top, out float along) > Mathf.Max(0.35f + 0.3f * s, trunk + 0.3f) || along < 0f || along >= best) continue;
+                float wide = shredding ? Crown(seen) : Mathf.Max(0.35f + 0.3f * s, trunk + 0.3f);
+                if (Stem(eye, dir, seen.Root, top, out float along) > wide || along < 0f || along >= best) continue;
                 best = along;
                 found = seen;
                 any = true;
             }
             return any;
         }
+
+        /// <summary>How far a plant's crown reaches from its stem, m (its trunk's girth at least).</summary>
+        public float Crown(in TerrainStreamer.PlantSighting p) =>
+            SpeciesOf(p.Plant) is { } k ? Mathf.Max(k.CrownRadius, k.TrunkRadius) * p.Scale + 0.5f : 1f;
 
         /// <summary>How near a look comes to a stem standing from <paramref name="root"/> to <paramref name="top"/> m up, and how far along it that is (behind the eye: less than 0).</summary>
         static float Stem(Vector3 eye, Vector3 dir, Vector3 root, float top, out float along)
