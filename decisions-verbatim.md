@@ -502,3 +502,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Signs on components (15 Dec): "are any synbols/signs being applied to any of the components?"; offered every component its sign in F8b's redraw: "Yes, in F8b"
 - What a component's sign says (15 Dec): "well, radioactive components should have a radiation symbol on them, healing have a healing symbol, cryo have cryo symbol, life support have an air symbol etc"
 - Several signs (15 Dec): "multiple symbols where it applies"
+- Signs warn or advise (15 Dec, told Planning had proposed a sign for every component, new ones for warp, fold, shield, scanner and hover): "Stop and think about it a moment. Fold and warm drives don't need a warp or fold symbol, they need a fucking warning sign! The others don't need them." Then, of healing, cryo and air on life support: "it makes sense here since this is stuff that is good to signal to people as advisals or warnings"
