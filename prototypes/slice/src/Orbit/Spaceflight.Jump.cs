@@ -255,7 +255,7 @@ public partial class Spaceflight
             }
             else
             {
-                if (s.Seated != null) s.StandUp();
+                s.LetGo(); // out of a seat or a pod first: a held body rests on what holds it
                 if (s.Body.Frame != null) s.Leave(); // off the structure it was sent from, into its world's frame, to move alone
                 _arrivalLaps = Enter(from, to, () =>
                 {

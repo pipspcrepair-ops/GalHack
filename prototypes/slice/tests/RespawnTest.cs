@@ -696,9 +696,11 @@ public partial class RespawnTest : FocusScene
     /// wreck lies and as a base stands (fixed, the world's gravity on its deck, <see cref="Slice.Vessels.Vessel.SpawnGroundWreck"/>,
     /// <see cref="Slice.Vessels.Vessel.SpawnBase"/>), and as a ship landed with its core's gravity off and on. Each time the pod takes a
     /// big, a typical and a small body standing as it stands, and refuses with something fixed in its stand and with another sleeper in
-    /// it; a free body on its deck keeps its gravity's up; A sits in its chair leaning with it and stands up to their gravity's up; and,
-    /// flagged home, A dies and wakes in it in a big, a small and a typical body, held standing as it stands, heals in it, hurt, and
-    /// steps out of its front, their up their gravity's again.
+    /// it; B held in it stays at its stand, still, till B's legs move, and is set down out of its front; a free body on its deck keeps its
+    /// gravity's up; A sits in its chair leaning with it and stands up to their gravity's up; and, flagged home, A dies and wakes in it in
+    /// a big, a small and a typical body, held standing as it stands, at its stand, heals in it from hurt to full at its full rate with its
+    /// lid open, never leaving its stand, and steps out of its front with a step (PLANNING, 16 Dec: a pod holds its body still, as a seat
+    /// does), their up their gravity's again.
     /// </summary>
     IEnumerable<int> Tilted()
     {
@@ -736,9 +738,13 @@ public partial class RespawnTest : FocusScene
             Vector3 aside = spot + new Vector3(9f, 0f, 9f);
             foreach (int x in StandAt(_game, aside)) yield return x; // the ground and its trees there streamed in first, so the clearing finds them
             Playthrough.Clearing(world, spot, 20f); // its trees felled, a rainforest's wide crowns too
+            // Steeply, always tipped forward, its pod's front dipping (the case a body slid out of, held but simulating); a few degrees, a rolled way.
             float way = (float)(Rolled.NextDouble() * Math.Tau), heading = (float)(Rolled.NextDouble() * Math.Tau);
-            N.Quaternion turn = N.Quaternion.CreateFromAxisAngle(new N.Vector3(MathF.Cos(way), 0f, MathF.Sin(way)), Mathf.DegToRad(tilt))
-                * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, heading);
+            N.Quaternion headed = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, heading);
+            s.TryGet(cell, out S.Block podBlock);
+            N.Vector3 podFront = N.Vector3.Transform(S.Orientations.Matrix(podBlock.Rot).Apply(S.Dirs.Normal(s.LookOf(podBlock).Front ?? S.Dir.NegZ)), headed);
+            N.Vector3 axis = tilt >= 20f ? N.Vector3.Normalize(N.Vector3.Cross(N.Vector3.UnitY, podFront with { Y = 0f })) : new N.Vector3(MathF.Cos(way), 0f, MathF.Sin(way));
+            N.Quaternion turn = N.Quaternion.CreateFromAxisAngle(axis, Mathf.DegToRad(tilt)) * headed;
             float ground = Enumerable.Range(0, 121).Max(i => world.Grounds.Natural(spot.X + i % 11 - 5f, spot.Z + i / 11 - 5f));
             Vector3 at = spot with { Y = ground + 0.55f + 5.5f * MathF.Sin(Mathf.DegToRad(tilt)) };
             Slice.Vessels.Vessel v;
@@ -753,7 +759,9 @@ public partial class RespawnTest : FocusScene
             foreach (int x in Ticks(30)) yield return x;
             CryoPod pod = v.Pods.GetValueOrDefault(cell);
             if (pod == null) throw new InvalidOperationException($"the tilted structure at {tilt:F1} degrees has no pod");
-            string where = $"on a {kind} tilted {Tilt(pod):F1} degrees";
+            Vector3 podOut = pod.Front - pod.Stand, podLevel = (podOut - pod.Up * podOut.Dot(pod.Up)).Normalized(); // its front, square to its up
+            float dip = Mathf.RadToDeg(MathF.Asin(Mathf.Clamp(-podLevel.Y, -1f, 1f)));
+            string where = $"on a {kind} tilted {Tilt(pod):F1} degrees{(dip > 1f ? $", its pod tipped forward {dip:F1}" : "")}";
 
             // Its hold, in its own frame: every body size, standing as it stands; refused for something fixed in its stand, and for a sleeper in it.
             var held = bodies.Select(b => (b.Name, Takes: pod.Take(_game.Sleepers, b.Shape), In: InTheWay(pod, b.Shape))).ToList();
@@ -761,11 +769,23 @@ public partial class RespawnTest : FocusScene
             foreach (int x in Ticks(2)) yield return x;
             bool blocked = !pod.Take(_game.Sleepers, bodies[2].Shape);
             plant.QueueFree();
-            _b.Body.StandIn(pod.Holder, pod.Stand.ToNumerics());
+            _b.Body.StandIn(pod.Holder);
             foreach (int x in Ticks(2)) yield return x;
             bool occupied = !pod.Take(_game.Sleepers, bodies[2].Shape);
             Check(held.All(h => h.Takes) && blocked && occupied,
                 $"a pod {where} takes a big, a typical and a small body standing as it stands, and refuses one with something fixed in its stand or another sleeper in it ({string.Join(", ", held.Select(h => $"{h.Name} {(h.Takes ? "taken" : $"refused, its capsule in {h.In}")}"))}; something fixed in it {(blocked ? "refused" : "taken")}; B in it {(occupied ? "refused" : "taken")})");
+
+            // B held in it, its lid open: still at its stand till B's own legs move (not the keys: another sleeper's step is the same step), then set down out of its front.
+            pod.OpenLid();
+            float bDrift = 0f;
+            for (int i = 0; i < 60; i++) { bDrift = MathF.Max(bDrift, _b.Body.WorldFeet.DistanceTo(pod.Stand)); yield return 0; }
+            bool bHeld = _b.Body.HeldIn != null;
+            _b.Body.Legs.Move = new N.Vector2(0f, -1f);
+            foreach (int x in Ticks(2)) yield return x;
+            _b.Body.Legs.Move = N.Vector2.Zero;
+            string bOut = Out(pod, _b.Body, v, out bool bClear);
+            Check(bHeld && bDrift < 0.01f && bClear && _b.Body.HeldIn == null,
+                $"B held in the pod {where}, its lid open, stays at its stand till B's legs move, then steps out of its front ({bDrift:F3} m off its stand at most over a second, {(bHeld ? "held" : "let go")}; stepped, {bOut}, {(_b.Body.HeldIn == null ? "let go" : "still held")})");
 
             // A free body on its deck, two and a half cells out of the pod's front, clear of what leans over it: nothing holds it, so its up is its gravity's, as today.
             N.Vector3 deck = new(0f, 0.55f, -2.5f);
@@ -816,29 +836,36 @@ public partial class RespawnTest : FocusScene
                 foreach (int x in Ticks(20)) yield return x;
                 float lean = Mathf.RadToDeg(A.Body.WorldUp().AngleTo(pod.Up)), off = A.Body.WorldFeet.DistanceTo(pod.Stand);
                 bool inIt = pod.StandsIn(A.Body.WorldFeet);
-                Check(homed && asked && A.Body != old && !A.Suit.Dead && lean < 0.5f && off < 0.3f && inIt && A.Body.HeldIn != null,
-                    $"flagged home, A dies and wakes in the pod {where} in a {size} body, held standing as it stands ({(asked ? $"{lean:F1} degrees off its up and {off:F2} m from its stand a third of a second on, {(inIt ? "in it" : "not in it")}, {(A.Body.HeldIn != null ? "held" : "not held")}, up {Mathf.RadToDeg(A.Body.WorldUp().AngleTo(Vector3.Up)):F1} degrees off the world's" : "no respawn")})");
+                Check(homed && asked && A.Body != old && !A.Suit.Dead && lean < 0.5f && off < 0.01f && inIt && A.Body.HeldIn != null,
+                    $"flagged home, A dies and wakes in the pod {where} in a {size} body, held standing as it stands, at its stand ({(asked ? $"{lean:F1} degrees off its up and {off:F3} m from its stand a third of a second on, {(inIt ? "in it" : "not in it")}, {(A.Body.HeldIn != null ? "held" : "not held")}, up {Mathf.RadToDeg(A.Body.WorldUp().AngleTo(Vector3.Up)):F1} degrees off the world's" : "no respawn")})");
 
-                // Healing in it: hurt, A gains its heal a second over what they gain out of it.
-                A.Suit.Vitals.Health = A.Suit.Sim.Data.Vitals.Health.Max * 0.4;
+                // Healing in it, its lid open (nothing shuts it): hurt, A heals to full at its heal a second over what they gain out of it, held at its stand throughout.
+                pod.OpenLid();
+                double max = A.Suit.Sim.Data.Vitals.Health.Max;
+                A.Suit.Vitals.Health = max * 0.85;
                 double hIn = A.Suit.Vitals.Health, tIn = _game.Clock;
-                for (int i = 0; i < 90; i++) { A.Suit.Vitals.Oxygen = A.Suit.Sim.OxygenCapacity; yield return 0; }
+                float drift = 0f;
+                bool heldThrough = true;
+                for (int i = 0; i < 30 * 60 && A.Suit.Vitals.Health < max; i++)
+                {
+                    A.Suit.Vitals.Oxygen = A.Suit.Sim.OxygenCapacity;
+                    yield return 0;
+                    drift = MathF.Max(drift, A.Body.WorldFeet.DistanceTo(pod.Stand));
+                    heldThrough &= A.Body.HeldIn != null;
+                }
+                bool full = A.Suit.Vitals.Health >= max;
                 double inPod = (A.Suit.Vitals.Health - hIn) / (_game.Clock - tIn), gain = inPod - outPod, rate = t.Heal * v.Power.Supply;
-                bool stood = pod.StandsIn(A.Body.WorldFeet);
-                Check(stood && gain > rate * 0.7 && gain < rate * 1.3,
-                    $"hurt, standing in the pod {where} in a {size} body, A heals gradually ({gain:F2} health a second over {outPod:F2} out of it, {rate:F2} asked; {(stood ? "in it throughout" : "no longer in it")}; power {(v.Powered ? "on" : "off")})");
+                Check(full && heldThrough && drift < 0.01f && gain > rate * 0.7 && gain < rate * 1.3,
+                    $"hurt, held in the pod {where} in a {size} body, its lid open, A heals to full at its rate, at its stand throughout ({(full ? "full" : "not full")} after {_game.Clock - tIn:F1} s, {gain:F2} health a second over {outPod:F2} out of it, {rate:F2} asked; {drift:F3} m off its stand at most, {(heldThrough ? "held throughout" : "let go")}; power {(v.Powered ? "on" : "off")})");
                 TopUp();
 
-                // Out of its front on foot, never wedged: its lid open, walking only; let go, their up is their gravity's again.
-                pod.OpenLid();
+                // A step out of its front (the keys, walking for its front): let go, set down out of it, never wedged; their up is their gravity's again.
                 foreach (int x in _drive.WalkTo(pod.Front, 0.3f, 8f, sprint: false, dig: false, hop: false)) yield return x;
                 foreach (int x in Ticks(10)) yield return x;
-                Vector3 front = (pod.Front - pod.Stand).Normalized();
-                float outward = (A.Body.WorldFeet - pod.Stand).Dot(front), righted = Mathf.RadToDeg(A.Body.WorldUp().AngleTo(GravityUp(A.Body)));
-                bool outside = !pod.StandsIn(A.Body.WorldFeet) && outward > 0.6f;
-                N.Vector3 rel = v.Body.ToLocal(A.Body.WorldFeet.ToNumerics()) - v.Body.ToLocal(pod.Stand.ToNumerics());
+                float righted = Mathf.RadToDeg(A.Body.WorldUp().AngleTo(GravityUp(A.Body)));
+                string aOut = Out(pod, A.Body, v, out bool outside);
                 Check(outside && A.Body.HeldIn == null && righted < 0.5f,
-                    $"A steps out of the front of the pod {where} in a {size} body, not wedged, let go to their gravity's up ({outward:F2} m out of its front, {(pod.StandsIn(A.Body.WorldFeet) ? "still in it" : "out of it")}, feet {rel.X:F2} {rel.Y:F2} {rel.Z:F2} from its stand in its frame, {(A.Body.Aboard == v ? "aboard" : "off it")}, {(A.Body.HeldIn == null ? "let go" : "still held")}, up {righted:F1} degrees off their gravity's, {Mathf.RadToDeg(A.Body.WorldUp().AngleTo(Vector3.Up)):F1} off the world's)");
+                    $"A steps out of the front of the pod {where} in a {size} body, not wedged, let go to their gravity's up ({aOut}, {(A.Body.HeldIn == null ? "let go" : "still held")}, up {righted:F1} degrees off their gravity's, {Mathf.RadToDeg(A.Body.WorldUp().AngleTo(Vector3.Up)):F1} off the world's)");
             }
             TopUp();
             A.Respawn.ClearHome();
@@ -847,6 +874,19 @@ public partial class RespawnTest : FocusScene
             foreach (int x in Ticks(5)) yield return x;
         }
         foreach (int x in StandAt(_game, back)) yield return x;
+    }
+
+    /// <summary>
+    /// Where a body stands against a pod after stepping out: clear of its front (out of it, over 0.6 m out along its front), and its feet
+    /// in the pod's own frame (across, up, out of its front, from its stand).
+    /// </summary>
+    static string Out(CryoPod pod, Slice.Player.Survivor body, Slice.Vessels.Vessel v, out bool clear)
+    {
+        Vector3 front = (pod.Front - pod.Stand).Normalized(), up = pod.Up, across = up.Cross(front).Normalized(), d = body.WorldFeet - pod.Stand;
+        float outward = d.Dot(front);
+        bool inIt = pod.StandsIn(body.WorldFeet);
+        clear = !inIt && outward > 0.6f;
+        return $"{outward:F2} m out of its front, {(inIt ? "still in it" : "out of it")}, feet {d.Dot(across):F2} across, {d.Dot(up):F2} up, {outward:F2} out from its stand in its frame, {(body.Body.OnFloor ? "on their feet" : "off their feet")}, {(body.Aboard == v ? "aboard" : "off it")}";
     }
 
     /// <summary>What a body of this shape standing in a pod as it stands overlaps (<see cref="CryoPod.Clear"/>'s capsule), by name, and where up its up.</summary>

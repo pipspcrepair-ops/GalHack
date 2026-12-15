@@ -106,15 +106,15 @@ public partial class Game
     /// <summary>
     /// A new body for a sleeper, standing in a pod as the pod stands and facing out of it, waking or waking again; the pod must take it
     /// (<see cref="CryoPod.Take"/>, which sets out what lies loose in its stand first): a pod that can't hold a body refuses it, loudly,
-    /// as a seat does, and nobody wakes anywhere else. It wakes held by the pod (<see cref="Survivor.StandIn"/>), its up the pod's
-    /// (<see cref="CryoPod.Holder"/>) while it stands in it, on a deck of any gravity; stepped out of its front, its up is its gravity's.
+    /// as a seat does, and nobody wakes anywhere else. It wakes held by the pod (<see cref="Survivor.StandIn"/>), at rest at its stand,
+    /// its up the pod's (<see cref="CryoPod.Holder"/>), on a deck of any gravity, till its sleeper steps out (Game.PodHolding).
     /// </summary>
     Survivor NewBody(SurfaceZone world, CryoPod pod)
     {
         Vector3 feet = pod.Take(_sleepers, BodyShape) ? pod.Stand
             : throw new InvalidOperationException($"{pod.Name}: its stand can't hold a body (something fixed stands in it, or a sleeper is in or before it); nobody wakes in it");
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
-        body.StandIn(pod.Holder, feet.ToNumerics());
+        body.StandIn(pod.Holder);
         Vector3 outward = pod.Front - pod.Stand;
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
         return body;

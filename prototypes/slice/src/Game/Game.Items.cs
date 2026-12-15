@@ -335,16 +335,26 @@ public partial class Game
     }
 
     /// <summary>
-    /// The cryopod holding a sleeper, each tick: the one they stand in (<see cref="CryoPod.StandsIn"/>), which holds them as a seat holds
-    /// its sitter (<see cref="Survivor.HoldIn"/>), their up its own while they stand in it; none, and let go, once they step out of it. A
-    /// seated sleeper is held by their seat.
+    /// The cryopod holding a sleeper, each tick, as a seat holds its sitter (<see cref="Survivor.HoldIn"/>): a body stepping into a pod's
+    /// stand (<see cref="CryoPod.StandsIn"/>) is taken into its hold, one body to a pod, and rests there, still, its up the pod's, until its
+    /// sleeper moves to step out (<see cref="Survivor.StepsOut"/>); then it is let go, set down out of the pod's front
+    /// (<see cref="CryoPod.Outside"/>), as a seat sets its sitter down a step behind it. A pod gone from under it lets it go where it
+    /// stands. A seated sleeper is held by their seat.
     /// </summary>
     CryoPod PodHolding(Sleeper s)
     {
-        if (s.Body.Seated != null) return null;
-        Vector3 feet = s.Body.WorldFeet;
-        CryoPod pod = s.Body.Zone.Pods.FirstOrDefault(p => p.StandsIn(feet));
-        s.Body.HoldIn(pod?.Holder);
+        Slice.Player.Survivor body = s.Body;
+        if (body.Seated != null) return null;
+        if (body.HeldIn is { } held)
+        {
+            CryoPod holding = body.Zone.Pods.FirstOrDefault(p => p.Holder == held);
+            if (holding != null && !body.StepsOut) return holding;
+            body.SetDown(holding?.Outside ?? held.At);
+            return null;
+        }
+        Vector3 feet = body.WorldFeet;
+        CryoPod pod = body.Zone.Pods.FirstOrDefault(p => p.StandsIn(feet) && !_sleepers.Any(o => !o.Suit.Dead && o.Body.HeldIn == p.Holder));
+        if (pod != null) body.StandIn(pod.Holder);
         return pod;
     }
 
