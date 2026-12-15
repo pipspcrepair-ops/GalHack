@@ -708,9 +708,10 @@ public static partial class Looks
     /// of a dark base and roof, two flanks and a back, its glass lid shut across the front, made a 1x3x1 block (its 4 cm roof and base
     /// lips trimmed to 1 m; it stands 2.245 m of the 3). The lid slides round behind its port flank as it opens (owner, 15 Dec: "Slides
     /// round"), drawn where it stands open as a door slid open is: the flanks stand 4 cm in from the box's sides so it lies in the box, running
-    /// in the base and under the roof as in a track, 5 mm off the flank and the box. Shut, the lid is clear glass while the pod works and frosted when it is
+    /// in the base and under the roof as in a track, against the flank's outer face. Shut, the lid is clear glass while the pod works and frosted when it is
     /// dead (its other mode); the status lamp on the roof's front, cold blue or a dull red, the same. Every piece stands on the base
-    /// and under the roof, touching them and clear of the rest: the lid 1 cm inside the flanks, the back 1 cm between them. The base
+    /// and under the roof, touching them; walls that meet, meet (owner, 15 Dec: "I see gapes in the polygons here"): the back runs
+    /// across the flanks' ends, the flanks start at its front face, and the shut lid closes onto the flanks' inner faces. The base
     /// is the box's whole floor, the step in; it seals the bottom. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
     /// </summary>
     static void Cryopod(Sheet s, float W, float H, float D)
@@ -718,19 +719,20 @@ public static partial class Looks
         const uint Shell = 0x8d99ae, Lips = 0x1b263b, Live = 0x48cae4, Dead = 0x6a040f;
         const float baseTop = CryopodFloor, roof = 2.125f, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
+        const float back = 0.12f;                                                                           // the back's front face, where the flanks start
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
-        s.Box(fOut, baseTop, 0.05f, fIn, roof, 0.95f, Shell);                                               // starboard flank
-        s.Box(W - fIn, baseTop, 0.05f, W - fOut, roof, 0.95f, Shell);                                       // port flank
-        s.Box(fIn + 0.01f, baseTop, 0.06f, W - fIn - 0.01f, roof, 0.12f, Shell);                           // back, between the flanks
+        s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
+        s.Box(fOut, baseTop, back, fIn, roof, 0.95f, Shell);                                                // starboard flank
+        s.Box(W - fIn, baseTop, back, W - fOut, roof, 0.95f, Shell);                                        // port flank
         s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
         s.Mode = false; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Live, true);                           // the status lamp to port,
         s.Mode = true; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Dead, true);                            // its slot's marks to starboard (the pod's own)
-        s.Leaf = true;                                                                                       // the lid, shut across the front
-        s.Mode = false; s.Box(fIn + 0.01f, baseTop, 0.935f, W - fIn - 0.01f, roof, 0.965f, LidGlass);
-        s.Mode = true; s.Box(fIn + 0.01f, baseTop, 0.935f, W - fIn - 0.01f, roof, 0.965f, Frosted);
+        s.Leaf = true;                                                                                       // the lid, shut across the front onto the flanks
+        s.Mode = false; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, LidGlass);
+        s.Mode = true; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, Frosted);
         s.Mode = null; s.Leaf = false;
-        s.Stowed = true;                                                                                     // open: slid round behind the port flank
-        s.Box(W - fOut + 0.005f, baseTop, 0.1f, W - 0.005f, roof, 0.9f, LidGlass);
+        s.Stowed = true;                                                                                     // open: slid round against the port flank's outer face
+        s.Box(W - fOut, baseTop, 0.1f, W - fOut + 0.03f, roof, 0.9f, LidGlass);
         s.Stowed = false;
     }
 

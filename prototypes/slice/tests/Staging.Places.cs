@@ -257,16 +257,19 @@ public sealed partial class Staging
         Slice.Start.Bunker b = _game.Bunker;
         foreach (int x in _drive.WalkTo(b.RoomCentre + Vector3.Back * 0.2f, 0.5f, 10f)) yield return x;
         string what = _args.GetValueOrDefault("at", "lockers");
+        float podX = (b.Pods.FirstOrDefault(p => p.Open) ?? b.Pods[0]).X; // "corner": inside the open pod, at its back corner
         Vector3 eye = what switch
         {
             "pods" => b.At(new Vector3(0.4f, 1.2f, -0.2f)),
             "floor" => b.At(new Vector3(2.6f, 0.42f, -1.8f)),
+            "corner" => b.At(new Vector3(podX - 0.25f, 1.9f, 1.6f)),
             _ => b.At(new Vector3(-2.2f, 1.5f, -1.9f)),
         };
         Vector3 look = what switch
         {
             "pods" => b.At(new Vector3(1.0f, 1.5f, 2f)),
             "floor" => b.At(new Vector3(-2f, 0.3f, 1.4f)),
+            "corner" => b.At(new Vector3(podX + 0.41f, 1.1f, 2.38f)),
             _ => b.At(new Vector3(3.1f, 1.2f, -0.2f)),
         };
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);

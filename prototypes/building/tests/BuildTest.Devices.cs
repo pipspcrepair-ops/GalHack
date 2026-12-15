@@ -639,6 +639,7 @@ public partial class BuildTest
     {
         var past = new List<string>();
         var laid = new List<string>();
+        var slits = new List<(float Area, string Text)>();
         const float Box = 0.5f + 1e-4f;
         foreach (BlockType t in types)
         {
@@ -663,9 +664,57 @@ public partial class BuildTest
             var pairs = GalHack.Geometry.Coplanar.Find(faces, group: group);
             if (pairs.Count > 0)
                 laid.Add($"{Named(t)}: {string.Join(" ", pairs.Select(p => (faces[p.P].Source, faces[p.Q].Source)).Distinct().Take(6).Select(p => $"{Name(t, p.Item1)}/{Name(t, p.Item2)}"))}");
+
+            if (Slit(t, parts) is { } slit) slits.Add((slit.Area, $"{Named(t)}: {slit.Text}"));
         }
         Check(past.Count == 0, $"nothing a device draws stands outside its box ({string.Join("; ", past)})");
         Check(laid.Count == 0, $"no two surfaces of a device lie in one plane facing one way ({string.Join("; ", laid)})");
+        Check(slits.Count == 0, $"no two parts of a device face each other within 2 cm without touching, a slit to see through ({slits.Count} looks, worst first: {string.Join("; ", slits.OrderByDescending(s => s.Area).Select(s => s.Text))})");
+    }
+
+    /// <summary>
+    /// The owner's rule (15 Dec: "I see gapes in the polygons here"): walls that meet, meet. Two parts whose faces lie parallel,
+    /// facing each other, within 2 cm but not touching, over a shared span, read as a slit; in any state the device is drawn in
+    /// (shut or open, on or off, either mode). Its worst: the two parts sharing the most such span, their gap and span.
+    /// </summary>
+    static (float Area, string Text)? Slit(BlockType t, Part[] parts)
+    {
+        const float Near = 0.02f, Touching = 1e-3f;
+        (float Area, string Text)? worst = null;
+        var states = Enumerable.Range(0, 8).Select(f => new Block { Flags = (BlockFlags)f })
+            .Select(b => (b, shown: Enumerable.Range(0, parts.Length).Where(k => parts[k].Shows(b)).ToArray()))
+            .DistinctBy(s => string.Join(",", s.shown));
+        foreach (var (b, shown) in states)
+        {
+            // Each face as drawn (look 0) and turned to face back (look 1): a drawn face and a turned one facing one way are
+            // faces of two parts facing each other.
+            var faces = new List<GalHack.Geometry.Coplanar.Face>();
+            var group = new List<int>();
+            foreach (int k in shown)
+                foreach (Polygon poly in parts[k].Polygons)
+                    for (int i = 1; i + 1 < poly.Points.Length; i++)
+                        for (int look = 0; look < 2; look++)
+                        {
+                            N.Vector3 At(int j) => t.Multi ? Footprint.PartPoint(t, poly.Points[j]) : poly.Points[j];
+                            faces.Add(new GalHack.Geometry.Coplanar.Face(At(0), At(i), At(i + 1), look == 0 ? poly.Normal : -poly.Normal, look, k));
+                            group.Add(k);
+                        }
+            var span = new Dictionary<(int, int), (float Area, float Gap)>();
+            foreach (var p in GalHack.Geometry.Coplanar.Find(faces, Near, group: group))
+            {
+                bool drawnFirst = faces[p.P].Look == 0;
+                int drawn = drawnFirst ? p.P : p.Q, turned = drawnFirst ? p.Q : p.P;
+                // The turned face in front of the drawn one with a gap between (behind it, the parts overlap); each pair once.
+                if (p.Above != drawnFirst || p.Gap <= Touching || faces[drawn].Source > faces[turned].Source) continue;
+                var key = (faces[drawn].Source, faces[turned].Source);
+                var had = span.GetValueOrDefault(key, (Area: 0f, Gap: float.MaxValue));
+                span[key] = (had.Area + p.Area, MathF.Min(had.Gap, p.Gap));
+            }
+            foreach (var ((a, c), (area, gap)) in span)
+                if (worst == null || area > worst.Value.Area)
+                    worst = (area, $"{Name(t, a)}/{Name(t, c)} {gap * 1000f:F0} mm apart over {area * 1e4f:F0} cm2{(b.Flags != 0 ? $" ({b.Flags})" : "")}");
+        }
+        return worst;
     }
 
     static string Name(BlockType t, int k) => k < t.Parts.Count ? $"part{k}" : $"detail{k - t.Parts.Count}";
