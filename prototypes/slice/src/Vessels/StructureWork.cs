@@ -293,7 +293,7 @@ public sealed class StructureWork
         Ground terrain = Zone.Planet.Terrain;
         if (!terrain.Ray(from.ToNumerics(), dir.ToNumerics(), reach, out GroundHit met) || terrain.Check(met.Cell, EditKind.Tool) != Verdict.Removable) return;
         _ground ??= new GroundWork(() => Zone);
-        PlanetEdit edit = _ground.Wear(met.Cell, Zone.Data.Rules.Tool.GatherRate * part.Rate * seconds, part.Radius, Give);
+        PlanetEdit edit = _ground.Wear(met.Cell, Zone.Data.Rules.Tool.GatherRate * part.Rate * seconds, part.Radius, from, part.Reach, Give);
         Vector3 at = new(met.Cell.X + 0.5f, met.Cell.Y + 0.5f, met.Cell.Z + 0.5f);
         if (edit.Removed.Count > 0)
         {

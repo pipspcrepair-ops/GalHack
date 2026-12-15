@@ -206,9 +206,12 @@ public sealed class SleeperTool
 
     // ---- Aim -----------------------------------------------------------------------------------
 
+    /// <summary>Where the beam was aimed from (the eye), world: it digs only within its reach of there.</summary>
+    Vector3 _eye;
+
     void Aim()
     {
-        Vector3 eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
+        Vector3 eye = _eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
         GalHack.Terrain.Ground terrain = Zone.HasGround ? Zone.Planet.Terrain : null; // (space has no ground to dig)
         GroundHit met = default;
         HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out met);
@@ -294,7 +297,7 @@ public sealed class SleeperTool
         }
         _suit.Worked();
         var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        PlanetEdit edit = _ground.Wear(Target, Power, Tier.Radius, Give, got);
+        PlanetEdit edit = _ground.Wear(Target, Power, Tier.Radius, _eye, _rules.Reach, Give, got);
         int ore = 0;
         foreach (RemovedCell r in edit.Removed) if (r.Material == CellMaterial.Ore) ore++;
         if (edit.Removed.Count > 0)
