@@ -63,7 +63,7 @@ Stalls and cubicles are built from shape-list.md's thin parts and a 1×2×1 door
 
 | Piece | Cells | Real size (m) | Against a 1.8 m body | Styles |
 |---|---|---|---|---|
-| Locker | 1×2×1, joins in rows | 0.9 × 1.9 × 0.55 | Hangs a suit at full length. Use cell in front for the door | crew, steel, gun rack, suit rack (open), wardrobe, cargo-pod drawers, scrap |
+| Locker | 1×2×1, joins in rows | 0.9 × 1.9 × 0.55 | Hangs a suit at full length. Use cell in front for the door. A working device, not flavour (owner, 15 Dec): the bunker's locker made a block, its own contents for one sleeper, outside the shared storage (F8) | crew, steel, gun rack, suit rack (open), wardrobe, cargo-pod drawers, scrap |
 | Cabinet | 1×1×1, joins | 0.55 to 0.9 high, 0.5 deep. Wall style hung at 1.45 | Reached without stooping | nightstand, drawers, filing, sideboard, wall cupboard, medicine |
 | Chest | 1×1×1 | 0.8 × 0.45 × 0.45 | Opens kneeling, sits at a bed's foot | footlocker, trunk, ammo box, scrap box |
 | Shelf | 1×2×1, joins, back to back | 0.9 × 1.9 × 0.4 | Top shelf within reach (1.8) | books, pantry, back bar, junk, lattice |

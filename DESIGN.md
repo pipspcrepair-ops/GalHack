@@ -1565,7 +1565,7 @@ The economy is a shortcut, not a second game: a rare trade token turns surplus i
 
 **Storage and logistics**
 
-- **One storage per structure:** every container attached to a base or ship adds its capacity to a single shared storage. There's one inventory per structure, not one per box, and any container on it opens that same inventory (capacities in section 13).
+- **One storage per structure:** every container attached to a base or ship adds its capacity to a single shared storage. Lockers are the one exception (owner, 15 Dec): the bunker's locker made a buildable block, each holding its own contents for the sleeper it's assigned to, outside the shared storage. There's one inventory per structure, not one per box, and any container on it opens that same inventory (capacities in section 13).
 - **Everything uses it:** constructors take their inputs from it and put finished items back into it; replicators, repair devices and turrets (for ammo) draw from it too. There are no input or output assignments to set up.
 - **Between structures:** when a craft is docked, its storage and the carrier's open side by side for drag-and-drop transfer.
 - **Auto-miners** hold their ore until a player collects it (section 10).
