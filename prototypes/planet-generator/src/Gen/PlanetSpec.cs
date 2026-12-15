@@ -87,6 +87,19 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
 
     public bool Has(Modifier modifier) => (Modifiers & modifier) != 0;
 
+    /// <summary>
+    /// The share of its height each polar cap takes at its map edge (decisions.md "Polar caps", 13 Dec: no places, roads or
+    /// infrastructure planned in it): 15%, the latitudes past 63 degrees, about where a polar circle falls. Landing, the bunker,
+    /// the region plan, seating and routing read it, and T2.10 builds the cap's plateau on it.
+    /// </summary>
+    public double PolarCap { get; init; } = 0.15;
+
+    /// <summary>How far each polar cap reaches in from its map edge, metres.</summary>
+    public double CapMeters => HeightMeters * PolarCap;
+
+    /// <summary>Whether ground from <paramref name="reach"/> north to as far south of a latitude (y, metres) runs into either polar cap.</summary>
+    public bool Polar(double y, double reach = 0) => y - reach < CapMeters || y + reach > HeightMeters - CapMeters;
+
     /// <summary>The width every start world has, km: gravity is measured against it.</summary>
     public const int StartWidthKm = 16;
 

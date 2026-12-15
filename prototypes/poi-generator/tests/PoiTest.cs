@@ -440,6 +440,7 @@ public partial class PoiTest : Node
         public TestLand(ulong seed) => _seed = seed;
         public double Width => 16000;
         public double Depth => 8000;
+        public double Cap => Depth * 0.15;
         public float Height(double x, double z) => 30f + (float)x * 0.006f + PoiGenerator.Gen.Noise.Fbm(_seed, (float)x, (float)z, 0.0015f) * 16f;
         public bool Wet(double x, double z) => x < 900;
         public bool Rich(double x, double z) => PoiGenerator.Gen.Noise.Fbm(_seed + 1, (float)x, (float)z, 0.003f) > 0.6f;

@@ -665,6 +665,8 @@ public static partial class PoiSiting
             double dx = -search + idx % span * step, dz = -search + idx / span * step;
             double cx = Mathx.WrapX(wantX + dx, width), cz = Mathx.Wrap(wantZ + dz, height);
             if (cx - halfX * 0.3 < SeamMargin || cx + halfX * 0.3 > width - SeamMargin || cz - halfZ * 0.3 < SeamMargin || cz + halfZ * 0.3 > height - SeamMargin) return;
+            // Nothing stands in a polar cap, its apron neither.
+            if (map.Spec.Polar(cz, halfZ + Apron)) return;
             // Keep the landing spot open, and keep places from crowding each other.
             if (Dist(cx, cz, landing.X, landing.Y, width, height) < Math.Max(160, Math.Max(halfX, halfZ) + 80)) return;
             bool crowded = false;

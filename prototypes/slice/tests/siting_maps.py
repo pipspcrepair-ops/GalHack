@@ -80,6 +80,9 @@ def draw(stem):
     if d["city"]:
         c = d["city"]
         ax.add_patch(plt.Circle((c["x"] / 1000, c["z"] / 1000), c["r"] / 1000, fc="#c0392b", alpha=0.35, ec="#7b241c", lw=1.5, zorder=4))
+    # The polar caps, where nothing is planned.
+    for z0, z1 in ((0, d["cap"] / 1000), (H - d["cap"] / 1000, H)):
+        ax.axhspan(z0, z1, fc=(0.85, 0.92, 1.0, 0.35), ec=(0.4, 0.6, 0.9, 0.9), hatch="//", lw=0.8, zorder=2)
     lx, lz = d["landing"]
     ax.scatter(lx / 1000, lz / 1000, marker="+", s=120, c="white", zorder=6)
     x0, z0 = W * 0.03, H * 0.95
@@ -93,7 +96,7 @@ def draw(stem):
                 Line2D([], [], marker="o", ls="", ms=10, alpha=0.4, color="#c0392b", label="city (after roads)"), Line2D([], [], marker=".", ls="", color="#555", label="flavour ruin"),
                 Line2D([], [], color=ROADC["Highway"], lw=2, label="highway"), Line2D([], [], color=ROADC["Road"], lw=1.3, label="road"),
                 Line2D([], [], color=ROADC["Track"], lw=0.8, label="track"), Line2D([], [], color=ROADC["Rail"], ls=":", label="rail"),
-                Line2D([], [], marker="+", ls="", color="k", label="landing site")]
+                Line2D([], [], marker="+", ls="", color="k", label="landing site"), Line2D([], [], color=(0.4, 0.6, 0.9), lw=6, alpha=0.5, label="polar cap")]
     ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.06), ncol=7, fontsize=8, frameon=False)
     ax.set_title(f'{d["archetype"]} {d["variant"]}, {W} x {H} km, seed {d["seed"]} ({"inhabited" if d["inhabited"] else "never inhabited"})', fontsize=11)
     ax.set_xlim(0, W); ax.set_ylim(H, 0)

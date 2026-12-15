@@ -26,9 +26,11 @@ public static partial class PoiSiting
             _map = placement;
             Width = map.WidthMeters;
             Depth = map.HeightMeters;
+            Cap = map.Spec.CapMeters;
         }
         public double Width { get; }
         public double Depth { get; }
+        public double Cap { get; }
         public float Height(double x, double z) => _bare.Sampler.Sample(x, z, 2).Height;
         public (float Height, bool Wet) Ground(double x, double z)
         {

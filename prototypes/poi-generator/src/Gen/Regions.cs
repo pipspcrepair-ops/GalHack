@@ -68,6 +68,8 @@ public interface ILand
 {
     double Width { get; }
     double Depth { get; }
+    /// <summary>How far each polar cap reaches in from the north and south edges (the world's own value): nothing is planned in it.</summary>
+    double Cap { get; }
     float Height(double x, double z);
     bool Wet(double x, double z);
     /// <summary>Height and wetness together, where one look at the ground gives both.</summary>
@@ -268,10 +270,16 @@ public sealed class RegionPlan
         /// <summary>What a square of ground is: its relief over its dry ground, whether its middle is wet and whether any of it is.</summary>
         readonly record struct Square(float Relief, bool WetMiddle, bool AnyWet);
 
-        /// <summary>A square of ground, read on a 5 by 5 grid; null where it runs into a seam.</summary>
+        /// <summary>
+        /// Whether ground reaching this far north and south of a latitude, and as far again as seating may move it (<see cref="Shift"/>),
+        /// runs into either polar cap (decisions.md "Polar caps": nothing planned in it).
+        /// </summary>
+        bool Capped(double z, double reach) => z - reach - Shift(reach) < _land.Cap || z + reach + Shift(reach) > _land.Depth - _land.Cap;
+
+        /// <summary>A square of ground, read on a 5 by 5 grid; null where it runs into a seam or a polar cap.</summary>
         Square? Survey(double x, double z, double half)
         {
-            if (x < Margin + half * 0.4 || x > _land.Width - Margin - half * 0.4 || z < Margin + half * 0.4 || z > _land.Depth - Margin - half * 0.4) return null;
+            if (x < Margin + half * 0.4 || x > _land.Width - Margin - half * 0.4 || z < Margin + half * 0.4 || z > _land.Depth - Margin - half * 0.4 || Capped(z, half)) return null;
             float lo = float.MaxValue, hi = float.MinValue;
             bool middle = false, any = false;
             for (int a = -2; a <= 2; a++)
@@ -561,7 +569,7 @@ public sealed class RegionPlan
                 // (Each spot's draw taken whether it is used or not, so what stands near one spot shifts no other's.)
                 float draw = _r.Float();
                 // A place's square: dry all over, level enough, clear of the rest.
-                if (Survey(x, z, half) is not { AnyWet: false } sq || sq.Relief > 24 || !Clear(x, z, edge)) continue;
+                if (Capped(z, edge) || Survey(x, z, half) is not { AnyWet: false } sq || sq.Relief > 24 || !Clear(x, z, edge)) continue;
                 float score = sq.Relief + (prefer?.Invoke(x, z) ?? 0f) + draw * 4f;
                 if (score < bestScore) { bestScore = score; best = (x, z); }
             }
@@ -626,7 +634,8 @@ public sealed class RegionPlan
             double random = 0.5 * Math.Sqrt(_dry.Count * Cell * Cell / settlements), inTown = Spacing(town, town), inVillage = Math.Min(Ring(town, hamlet).Lo, 700);
             From(_seed, Step.Ground);
             // The spots a town suits best first; among equals, in an order drawn (never the order the ground was read in, nor by where on the map).
-            var ground = _open.Select(o => (o.X, o.Z, Suit: Suits(o.X, o.Z), Draw: _r.Float())).OrderByDescending(o => o.Suit).ThenBy(o => o.Draw).Select(o => (o.X, o.Z)).ToList();
+            // (A zone's heart is a town's: its streets off the polar caps.)
+            var ground = _open.Select(o => (o.X, o.Z, Suit: Suits(o.X, o.Z), Draw: _r.Float())).Where(o => !Capped(o.Z, town)).OrderByDescending(o => o.Suit).ThenBy(o => o.Draw).Select(o => (o.X, o.Z)).ToList();
             List<(double X, double Z)> Seed(int count)
             {
                 double apart = 2 * ZoneReach(count);
@@ -864,7 +873,7 @@ public sealed class RegionPlan
                     return null;
                 }
                 (double X, double Z, int Seat)? at = By(0, port);
-                if (at == null && _open.Select(o => (o.X, o.Z, Draw: _r.Float())).Where(o => Clear(o.X, o.Z, ReachOf(port)) && !_p.Regions.Any(r => r.Kind == RegionKind.Zone && _p.Dist(r.X, r.Z, o.X, o.Z) < 2 * r.Radius))
+                if (at == null && _open.Select(o => (o.X, o.Z, Draw: _r.Float())).Where(o => Clear(o.X, o.Z, ReachOf(port)) && !Capped(o.Z, ReachOf(port)) && !_p.Regions.Any(r => r.Kind == RegionKind.Zone && _p.Dist(r.X, r.Z, o.X, o.Z) < 2 * r.Radius))
                                        .Select(o => (o.X, o.Z, Suit: Suits(o.X, o.Z), o.Draw)).OrderByDescending(o => o.Suit).ThenBy(o => o.Draw).FirstOrDefault() is { } own && own != default)
                 {
                     at = (own.X, own.Z, -1);

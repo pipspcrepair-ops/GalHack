@@ -83,7 +83,7 @@ public partial class SitingTest : Node
         public double BuildMs, DryKm2, ZoneKm2, R = double.NaN, NnSum, NnRandom;
         public int Places, Settlements, Towns, Hubs, Hamlets, Minor, MinorNear, DryCells, ZoneCells, Civil, Wild, Unrouted, Served, Alone, Loops = -1;
         public readonly List<string> TypedOut = new(), CivilOut = new(), WildIn = new(), Crowded = new(), Unnamed = new(), BadCount = new(), OutOfRing = new(),
-            HamletInRing = new(), HamletSatellite = new();
+            HamletInRing = new(), HamletSatellite = new(), Capped = new();
         public readonly List<double> TownNn = new(), VillageNn = new(), Grades = new(), SatGaps = new(), HamletFootprints = new();
         /// <summary>Its width, km; its settlements in each quarter of its height, north to south.</summary>
         public double WidthKm;
@@ -227,6 +227,9 @@ public partial class SitingTest : Node
             $"{(outRing > 0 ? ": " + Worst(m => m.OutOfRing) : "")})");
         int named = lived.Sum(m => m.Villages);
         Check(named > 0 && unnamed == 0, $"every village belongs to a town that stood, a hamlet by its region, a shanty town as its seat ({unnamed} of {named} not{(unnamed > 0 ? ": " + Worst(m => m.Unnamed) : "")})");
+        int capped = all.Sum(m => m.Capped.Count);
+        Check(all.Count > 0 && capped == 0, $"no place the plan or the wild sets down stands in either polar cap, its ground or a town's streets neither, nor a zone's heart, " +
+            $"on any world (decisions.md, polar caps: {capped} in{(capped > 0 ? ": " + string.Join("; ", all.SelectMany(m => m.Capped.Select(s => $"{s} on {m.Tag}")).Take(4)) : "")})");
         var hamletFeet = lived.SelectMany(m => m.HamletFootprints).ToList();
         int inRing = lived.Sum(m => m.HamletInRing.Count), asSatellite = lived.Sum(m => m.HamletSatellite.Count);
         Check(hamletFeet.Count > 0 && inRing == 0 && asSatellite == 0 && hamletFeet.Min() >= 0.75,
@@ -282,7 +285,7 @@ public partial class SitingTest : Node
             for (int i = 0; i < nx; i++)
             {
                 double x = (i + 0.5) * cell, z = (j + 0.5) * cell;
-                if (x < Margin || x > W - Margin || z < Margin || z > H - Margin) continue;
+                if (x < Margin || x > W - Margin || z < Margin || z > H - Margin || w.Spec.Polar(z)) continue;
                 if (bare.Wet(bare.Sampler.Sample(x, z, 2), 2.5f)) continue;
                 dry[j * nx + i] = true;
                 zoned[j * nx + i] = worked.Any(b => Dist(b.X, b.Z, x, z) <= b.Reach);
@@ -325,6 +328,16 @@ public partial class SitingTest : Node
         m.MinorNear = minor.Count(p => settle.Any(s => Dist(s.X, s.Z, Mid(p).X, Mid(p).Z) <= 1500));
 
         Region ZoneOf(double x, double z) => zonesList.Where(r => Dist(r.X, r.Z, x, z) <= r.Radius).OrderBy(r => Dist(r.X, r.Z, x, z)).FirstOrDefault();
+        // The polar caps (decisions.md "Polar caps"): no place the plan or the wild sets down stands in either, its ground or a town's
+        // streets neither, and no zone has its heart there.
+        foreach (PoiSite p in one.Where(p => p.Planned != null))
+        {
+            var t = p.Whole?.Stamp ?? p.Stamp;
+            double reach = Math.Max((t.MaxZ - t.MinZ) / 2.0, p.Planned.Role == "hub" ? Rad(p) : 0);
+            if (w.Spec.Polar(Mathx.Wrap(Mid(p).Z, H), reach)) m.Capped.Add($"{p.Family.Id} ({p.Planned.Role}) at z {Mid(p).Z:F0}, reaching {reach:F0} m");
+        }
+        foreach (Region r in zonesList.Where(r => w.Spec.Polar(r.Z)))
+            m.Capped.Add($"a zone's heart at z {r.Z:F0}");
         foreach (PoiSite p in one.Where(p => p.Planned != null))
         {
             bool inZone = ZoneOf(Mid(p).X, Mid(p).Z) != null;
@@ -465,7 +478,7 @@ public partial class SitingTest : Node
         var city = w.Infra.City is { Sites.Count: > 0 } c ? new Dictionary<string, object> { ["x"] = Round(c.CenterX), ["z"] = Round(c.CenterZ), ["r"] = Round(c.Radius) } : null;
         var doc = new Dictionary<string, object>
         {
-            ["seed"] = w.Spec.Seed.ToString(), ["archetype"] = w.Spec.Archetype.ToString(), ["variant"] = w.Map.Def.VariantName, ["widthKm"] = w.Spec.WidthKm, ["heightKm"] = w.Spec.HeightKm,
+            ["seed"] = w.Spec.Seed.ToString(), ["archetype"] = w.Spec.Archetype.ToString(), ["variant"] = w.Map.Def.VariantName, ["widthKm"] = w.Spec.WidthKm, ["heightKm"] = w.Spec.HeightKm, ["cap"] = w.Spec.CapMeters,
             ["inhabited"] = w.Profile?.Inhabited ?? false, ["landing"] = new[] { Round(w.Landing.X), Round(w.Landing.Y) },
             ["raster"] = new Dictionary<string, object> { ["nx"] = nx, ["nz"] = nz, ["cell"] = cell },
             ["places"] = places, ["regions"] = regions, ["routes"] = routes, ["ruins"] = ruins, ["city"] = city,
