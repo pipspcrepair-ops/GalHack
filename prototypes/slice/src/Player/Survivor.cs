@@ -10,6 +10,13 @@ using N = System.Numerics;
 namespace Slice.Player;
 
 /// <summary>
+/// What holds a body as a seat holds its sitter (a seat, a cryopod; PLANNING, 16 Dec): the structure holding it, and the holder's
+/// up in that structure's frame. While it holds a body the body's up is the holder's, so the body leans with it at whatever tilt the
+/// structure stands at (<see cref="Survivor.HoldIn"/>); let go, its up is its gravity's again (CharacterBinding.Move).
+/// </summary>
+public readonly record struct Holder(Vessel Vessel, N.Vector3 Up);
+
+/// <summary>
 /// The sleeper's body: a registered body like any other (100 kg with suit and pack), walked by
 /// the shared <see cref="WalkController"/> (legs, jump, the suit's jetpack) and moved by a
 /// character controller. It is the physics sandbox's player, on a planet: landing on (or, in
@@ -87,6 +94,9 @@ public sealed class Survivor
 
     /// <summary>The vessel whose seat the survivor sits in, or null.</summary>
     public Vessel Seated { get; private set; }
+
+    /// <summary>What holds the body (its seat, the cryopod it stands in), or null: a free body.</summary>
+    public Holder? HeldIn { get; private set; }
 
     /// <summary>The hover bike being ridden, or null.</summary>
     public HoverBike OnBike { get; private set; }
@@ -340,6 +350,7 @@ public sealed class Survivor
         Seated = vessel;
         vessel.SeatLost += StandUp;
         if (vessel.Chair == null) vessel.TakeChair(FirstChair(vessel));
+        HoldIn(new Holder(vessel, vessel.ChairBasis.Y.ToNumerics()));
         vessel.Roles.Sat(Vessel.Player, vessel.Chair.Value);
         Body.Asleep = true;
         Node.CollisionLayer = 0;
@@ -384,12 +395,13 @@ public sealed class Survivor
 
     static GalHack.Structures.Int3 FirstChair(Vessel vessel) => System.Linq.Enumerable.First(vessel.Chairs);
 
-    /// <summary>Gets up from the seat, a step behind it.</summary>
+    /// <summary>Gets up from the seat, a step behind it, let go: from their next step their up is their gravity's (CharacterBinding.Move).</summary>
     public void StandUp()
     {
         Vessel vessel = Seated;
         if (vessel == null) return;
         Seated = null;
+        HoldIn(null);
         vessel.SeatLost -= StandUp;
         vessel.Roles.Stood(Vessel.Player);
         if (vessel.Flight != null) vessel.Flight.Input = ShipHandling.Handling.PilotInput.Autopilot; // nobody at the controls: it holds course
@@ -413,27 +425,43 @@ public sealed class Survivor
     static bool Rides(Body hull) => hull.Motion != Motion.Fixed;
 
     /// <summary>
-    /// Stands the survivor on a structure, their feet at a point in its world and their up the given one (a cryopod's, at whatever tilt
-    /// the structure stands at), at rest: aboard it, in its cabin world (<see cref="PlaceAboard"/>), if it is one a body rides
-    /// (<see cref="Rides"/>), else in the zone's world (<see cref="PlaceOutside"/>). From their next tick their up is their gravity's,
-    /// as any body's (CharacterBinding.Move): aboard a ship whose core's gravity holds, the ship's own.
+    /// Stands the survivor in what holds them (a cryopod), their feet at a point in the world, at rest and held there
+    /// (<see cref="HoldIn"/>): on its structure as anyone stands on it, aboard it, in its cabin world (<see cref="PlaceAboard"/>), if it
+    /// is one a body rides (<see cref="Rides"/>), else in the zone's world (<see cref="PlaceOutside"/>).
     /// </summary>
-    public void StandOn(Vessel vessel, N.Vector3 feet, N.Vector3 up)
+    public void StandIn(Holder holder, N.Vector3 feet)
     {
-        if (Rides(vessel.Body))
-        {
-            PlaceAboard(vessel, vessel.Body.ToLocal(feet));
-            up = Riding.DirectionToLocal(vessel.Body, up);
-        }
+        if (Rides(holder.Vessel.Body)) PlaceAboard(holder.Vessel, holder.Vessel.Body.ToLocal(feet));
         else PlaceOutside(feet);
-        Riding.SetUp(Body, up);
+        HoldIn(holder);
         Binding.Teleport();
+    }
+
+    /// <summary>
+    /// The one hold, a seat's and a cryopod's (PLANNING, 16 Dec): held, the body takes its holder's up (in the body's own world,
+    /// <see cref="CharacterBinding.HeldUp"/>) at once and keeps it while held, leaning with the holder at any tilt its structure stands at;
+    /// null lets go, and from its next step its up is its gravity's, as any free body's (CharacterBinding.Move). The seat holds from
+    /// <see cref="Sit"/> to <see cref="StandUp"/>; the game holds a body in a cryopod each tick it stands in it.
+    /// </summary>
+    public void HoldIn(Holder? holder)
+    {
+        HeldIn = holder;
+        if (holder is not Holder h)
+        {
+            Binding.HeldUp = null;
+            return;
+        }
+        N.Vector3 up = N.Vector3.Normalize(Riding.DirectionToWorld(h.Vessel.Body, h.Up));
+        if (Body.Frame != null) up = Riding.DirectionToLocal(Body.Frame, up);
+        Binding.HeldUp = up;
+        if (N.Vector3.Dot(up, Body.Up) < 0.99999f) Riding.SetUp(Body, up);
     }
 
     /// <summary>Puts the survivor in a structure's cabin world at a structure-local spot, at rest relative to it.</summary>
     public void PlaceAboard(Vessel vessel, N.Vector3 local)
     {
         if (Seated != null) StandUp();
+        HoldIn(null);
         if (Aboard != vessel)
         {
             if (Body.Frame != null) Leave();
@@ -473,6 +501,7 @@ public sealed class Survivor
     public void PlaceOutside(N.Vector3 feet, bool glide = false)
     {
         if (Seated != null) StandUp();
+        HoldIn(null);
         if (OnBike != null) Dismount();
         if (Body.Frame != null) Leave();
         Body.Position = feet;
@@ -541,7 +570,6 @@ public sealed class Survivor
     /// <summary>The body's up in the world.</summary>
     public Vector3 WorldUp()
     {
-        if (Seated is Vessel seat) return MathX.Rotate(seat.Body.Rotation, N.Vector3.UnitY).ToGodot();
         return (Body.Frame == null ? Body.Up : MathX.Rotate(Body.Frame.Rotation, Body.Up)).ToGodot();
     }
 

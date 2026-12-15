@@ -335,16 +335,28 @@ public partial class Game
     }
 
     /// <summary>
+    /// The cryopod holding a sleeper, each tick: the one they stand in (<see cref="CryoPod.StandsIn"/>), which holds them as a seat holds
+    /// its sitter (<see cref="Survivor.HoldIn"/>), their up its own while they stand in it; none, and let go, once they step out of it. A
+    /// seated sleeper is held by their seat.
+    /// </summary>
+    CryoPod PodHolding(Sleeper s)
+    {
+        if (s.Body.Seated != null) return null;
+        Vector3 feet = s.Body.WorldFeet;
+        CryoPod pod = s.Body.Zone.Pods.FirstOrDefault(p => p.StandsIn(feet));
+        s.Body.HoldIn(pod?.Holder);
+        return pod;
+    }
+
+    /// <summary>
     /// Standing in a working cryopod on a structure of ours that has power to give heals a hurt sleeper gradually (owner, 15 Dec: "cryo
     /// pod healing requires us to stand in the pod and it gradually heals us"): its heal a second, by the share of the structure's draw
     /// met, while the pod draws its power from the structure's capacitors like any device (power.json "healing"). Unpowered or dead, it
     /// heals nothing; starving, healing doesn't work (<see cref="Vitals.Heal"/>), and the pod draws nothing.
     /// </summary>
-    void PodHeal(Sleeper s, float dt)
+    void PodHeal(Sleeper s, CryoPod pod, float dt)
     {
         if (s.Suit.Dead || s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max) return;
-        Vector3 feet = s.Body.WorldFeet;
-        CryoPod pod = s.Body.Zone.Pods.FirstOrDefault(p => p.StandsIn(feet));
         if (pod is not { Alive: true } || !pod.Vessel.IsPlayers || !pod.Vessel.Powered) return;
         Vessel v = pod.Vessel;
         BlockType t = v.Structure.TypeOf(pod.Block);

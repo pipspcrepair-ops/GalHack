@@ -104,19 +104,17 @@ public partial class Game
     static readonly GalHack.Physics.StuckShape BodyShape = new(Survivor.Height, Survivor.Radius);
 
     /// <summary>
-    /// A new body for a sleeper, standing in a pod as the pod stands (its up the pod's, <see cref="CryoPod.Up"/>) and facing out of it,
-    /// waking or waking again; the pod must take it (<see cref="CryoPod.Take"/>, which sets out what lies loose in its stand first): a pod
-    /// that can't hold a body refuses it, loudly, as a seat does, and nobody wakes anywhere else. It wakes on the pod's structure as
-    /// anyone stands on it (<see cref="Survivor.StandOn"/>), and from its first step its up is its gravity's, as any body's on a deck
-    /// (CharacterBinding.Move): aboard a ship whose core's gravity holds, the ship's own, so it walks out as the pod stands and rights
-    /// itself to the world's as it steps off the ship (Riding.LeaveCabin); on a wreck, a base or a ship without its gravity, the world's.
+    /// A new body for a sleeper, standing in a pod as the pod stands and facing out of it, waking or waking again; the pod must take it
+    /// (<see cref="CryoPod.Take"/>, which sets out what lies loose in its stand first): a pod that can't hold a body refuses it, loudly,
+    /// as a seat does, and nobody wakes anywhere else. It wakes held by the pod (<see cref="Survivor.StandIn"/>), its up the pod's
+    /// (<see cref="CryoPod.Holder"/>) while it stands in it, on a deck of any gravity; stepped out of its front, its up is its gravity's.
     /// </summary>
     Survivor NewBody(SurfaceZone world, CryoPod pod)
     {
         Vector3 feet = pod.Take(_sleepers, BodyShape) ? pod.Stand
             : throw new InvalidOperationException($"{pod.Name}: its stand can't hold a body (something fixed stands in it, or a sleeper is in or before it); nobody wakes in it");
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
-        body.StandOn(pod.Vessel, feet.ToNumerics(), pod.Up.ToNumerics());
+        body.StandIn(pod.Holder, feet.ToNumerics());
         Vector3 outward = pod.Front - pod.Stand;
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
         return body;

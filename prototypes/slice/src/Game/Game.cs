@@ -809,8 +809,9 @@ public partial class Game : Node3D
         foreach (Sleeper s in _sleepers)
         {
             s.Body.AfterPhysics(dt);
+            Slice.Start.CryoPod pod = PodHolding(s);
             s.Suit.Tick(dt, s.Body);
-            PodHeal(s, dt);
+            PodHeal(s, pod, dt);
             if (s.Suit.Sim.WantsAir) PlugAir(s);
             s.Target.Sync();
             if (s != Local && !Held(s, null, dt)) Tangled(s, dt); // (theirs is driven by whoever moves them, before this)

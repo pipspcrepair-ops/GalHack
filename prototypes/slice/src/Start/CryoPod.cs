@@ -85,6 +85,12 @@ public partial class CryoPod : Node3D
     public Vector3 Up => (Vessel.ToWorld(_stand + _up) - Stand).Normalized();
 
     /// <summary>
+    /// It holds a body standing in it as a seat holds its sitter (<see cref="Survivor.HoldIn"/>): the body's up is its own while it
+    /// stands in it (<see cref="StandsIn"/>), leaning with it at any tilt its structure stands at, until it steps out of its front.
+    /// </summary>
+    public Holder Holder => new(Vessel, _up);
+
+    /// <summary>
     /// Takes a body of this shape into its stand now, if it can: with no sleeper in it or just in front of it (<see cref="Busy"/>), the
     /// loose things lying in it are set out at its front (<see cref="SetOut"/>), and then the body's own capsule, standing on its base as
     /// the pod stands (<see cref="Clear"/>), must overlap nothing (the world's physics, with no room to spare). A pod is built for a body
