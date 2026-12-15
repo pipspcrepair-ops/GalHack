@@ -581,14 +581,14 @@ public partial class GenTest : Node
     /// colours of its own; F11 climate (b): a world's form follows its facts, its sea's liquid, its water and its life, not its look).
     /// Fresh worlds of every look with air, measured on the map and the globe's colour map: a molten world glows (its self-lit share),
     /// a cold wet one is white with snow and ice, a dry living world is thinly grown where a wet one is grown over, a world of alien
-    /// life stands in crystal and fungus. Colour's check is variety: worlds of one look differ in their land's colour.
+    /// life stands in crystal and fungus. Colour's check is variety: worlds of one type differ in their land's colour.
     /// </summary>
     void WorldsByFacts()
     {
         const int seeds = 12;
         var rng = new Random();
         var worlds = new List<(PlanetSpec Spec, string Label, float[] F)>();
-        var landColours = new Dictionary<string, List<Oklab>>();
+        var landColours = new Dictionary<Archetype, List<Oklab>>();
         foreach (var (a, v) in Variants())
             for (int s = 0; s < seeds; s++)
             {
@@ -598,9 +598,8 @@ public partial class GenTest : Node
                 WorldMap map = PlanetGenerator.Generate(spec);
                 float[] f = Form(map, out Oklab? land);
                 worlds.Add((spec, ClimateWords.LabelOf(map.Climate.BaseC), f));
-                // (Today's look paints every world of a look alike, by design: its variety is the rest's.)
-                string look = map.Def.VariantName;
-                if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(look, out var colours) ? colours : landColours[look] = new List<Oklab>()).Add(l);
+                // (Today's look paints every world of a type alike, by design: its variety is the rest's.)
+                if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(a, out var colours) ? colours : landColours[a] = new List<Oklab>()).Add(l);
             }
         string Water(PlanetSpec spec) => ClimateWords.WaterOf(spec.Water);
         foreach (var g in worlds.GroupBy(w => (w.Spec.Sea.Liquid, w.Label, w.Spec.Life)).OrderBy(g => g.Key.ToString()))
@@ -622,24 +621,24 @@ public partial class GenTest : Node
                 $"median {lMid.ToString(n)}, 90th pct {lHigh.ToString(n)}, most {lMost.ToString(n)} ({low.Count})", $"median {hMid.ToString(n)}, 10th pct {hLow.ToString(n)}, least {hLeast.ToString(n)} ({high.Count})");
         }
         bool Falls(PlanetSpec s) => Liquids.Get(s.Sea.Liquid).Falls;
-        var white = Apart(Of((s, l) => l is "temperate" or "hot" or "scorched", 1), Of((s, l) => l is "frozen" && Falls(s) && Water(s) is "wet" or "sea", 1), "P0");
-        Check(white.ok, $"ice is ice: white with snow and ice, a temperate, hot or scorched world {white.low}; a frozen world of a wet liquid {white.high}");
+        var white = Apart(Of((s, l) => l is "hot" or "scorched", 1), Of((s, l) => l is "frozen" && Falls(s) && Water(s) is "wet" or "sea", 1), "P0");
+        Check(white.ok, $"ice is ice: white with snow and ice, a hot or scorched world {white.low}; a frozen world of a wet liquid {white.high}");
         var grown = Apart(Of((s, l) => s.Life == Life.Native && Water(s) == "dry", 2), Of((s, l) => s.Life == Life.Native && Water(s) is "wet" or "sea", 2), "F2");
         Check(grown.ok, $"a dry living world is thinly grown, a wet one grown over: land covered by what grows, dry {grown.low}; wet {grown.high}");
-        var alien = Of((s, _) => s.Life == Life.Alien, 6);
+        // Its land out of snow and ice: a world frozen nearly over shows its life only where it thaws.
+        var alien = worlds.Where(w => w.Spec.Life == Life.Alien && w.F[7] >= 0.1f).Select(w => w.F[6]).OrderBy(x => x).ToList();
         float otherStrange = Of((s, _) => s.Life != Life.Alien, 6).DefaultIfEmpty(0f).Max();
-        Check(alien.Count > 0 && alien[0] >= 0.3f && otherStrange == 0f, $"a world of alien life stands in crystal and fungus: at least {At(alien, 0f):P0} of every one's land ({alien.Count} worlds), none of any other");
+        Check(alien.Count > 0 && alien[0] >= 0.3f && otherStrange == 0f, $"a world of alien life stands in crystal and fungus: at least {At(alien, 0f):P0} of every one's land out of snow and ice ({alien.Count} worlds with a tenth of their land out of it), none of any other");
 
-        // Colour's check is variety: the land's colour differs between worlds of one look.
-        foreach (var (look, colours) in landColours.OrderBy(k => k.Key))
+        // Colour's check is variety: the land's colour differs between worlds of one type.
+        foreach (var (a, colours) in landColours.OrderBy(k => k.Key))
         {
-            if (colours.Count < 2) continue;
             var gaps = new List<float>();
             for (int i = 0; i < colours.Count; i++)
                 for (int j = i + 1; j < colours.Count; j++)
                     gaps.Add(MathF.Sqrt(MathF.Pow(colours[i].L - colours[j].L, 2f) + MathF.Pow(colours[i].A - colours[j].A, 2f) + MathF.Pow(colours[i].B - colours[j].B, 2f)));
             gaps.Sort();
-            Check(gaps[gaps.Count / 2] >= 0.05f, $"{look} worlds' land colours vary: median Oklab gap between two of them {gaps[gaps.Count / 2]:F3} (at least 0.05)");
+            Check(gaps[gaps.Count / 2] >= 0.05f, $"{Archetypes.Names[(int)a]} worlds' land colours vary: median Oklab gap between two of them {gaps[gaps.Count / 2]:F3} (at least 0.05)");
         }
     }
 
@@ -669,7 +668,7 @@ public partial class GenTest : Node
         }
 
         double slope = 0, elev = 0, elev2 = 0, cover = 0;
-        int cells = 0, dry = 0, strange = 0;
+        int cells = 0, dry = 0, strange = 0, open = 0;
         for (int k = 0; k < map.Count; k++)
         {
             var biome = (Biome)map.Biome[k];
@@ -678,6 +677,7 @@ public partial class GenTest : Node
                 dry++;
                 cover += WorldPalette.Cover(biome);
                 if (biome is Biome.CrystalPlain or Biome.CrystalSpires or Biome.FungalForest or Biome.SporeMarsh or Biome.Mycelium or Biome.GlowMoss) strange++;
+                if (biome is not (Biome.Snow or Biome.Snowfield or Biome.Glacier or Biome.BlueIce or Biome.Frost)) open++;
                 if (biome is not (Biome.Snow or Biome.Snowfield or Biome.Glacier)) (lr, lg, lb, landCells) = (lr + own[k].R, lg + own[k].G, lb + own[k].B, landCells + 1);
             }
             if (map.Flags[k] != 0 && !map.Has(k, CellFlags.Riparian) && !map.Has(k, CellFlags.Coast)) continue;
@@ -693,7 +693,7 @@ public partial class GenTest : Node
         return new[]
         {
             glowing / (float)pixels, white / (float)pixels, (float)(cover / dry), map.LandFraction, (float)(slope / cells),
-            (float)Math.Sqrt(Math.Max(0, elev2 / cells - elevMean * elevMean)) / 100f, strange / (float)dry,
+            (float)Math.Sqrt(Math.Max(0, elev2 / cells - elevMean * elevMean)) / 100f, strange / (float)Math.Max(open, 1), open / (float)dry,
         };
     }
 

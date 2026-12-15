@@ -50,7 +50,7 @@ public sealed class TerrainModel
     readonly ulong _seed;
     readonly bool _archipelago;
     readonly Fractal _warpA, _warpB, _continent, _islands, _mountains, _hills, _selector;
-    readonly Fractal _detail, _canyon, _canyonWarp, _dune, _spire, _special, _rain, _patches;
+    readonly Fractal _detail, _canyon, _canyonWarp, _dune, _spire, _special, _rain;
     readonly Fractal _ranges, _plateau, _plateauWarp, _jag, _region, _meander;
     readonly Fractal _swell, _badland, _tower, _lakes, _fjord, _fjordWarp, _coast, _duneField, _duneWander, _summits;
     readonly Fractal _rille, _rilleWarp, _wrinkle;
@@ -96,7 +96,6 @@ public sealed class TerrainModel
         _spire = new Fractal(Salt(12), 520, 5, 0.5f);
         _special = new Fractal(Salt(13), 1400, 4, 0.5f);
         _rain = new Fractal(Salt(16), 3000, 3, 0.5f);
-        _patches = new Fractal(Salt(17), 1100, 3, 0.5f);
         _ranges = new Fractal(Salt(18), def.MountainWavelength * 2.2, 3, 0.5f);
         _plateau = new Fractal(Salt(19), def.PlateauWavelength, 4, 0.55f);
         _plateauWarp = new Fractal(Salt(20), def.PlateauWavelength * 0.6, 2, 0.5f);
@@ -228,15 +227,14 @@ public sealed class TerrainModel
     // ---- The two halves ----------------------------------------------------------------
 
     /// <summary>
-    /// Large-scale height before sea level is chosen. <paramref name="special"/> returns the
-    /// archetype's special field in [0, 1]: volcanic heat, geothermal hotspots, flower meadows...
+    /// Large-scale height before sea level is chosen.
     /// </summary>
-    public float Raw(double x, double y, double spacing, out float special)
+    public float Raw(double x, double y, double spacing)
     {
         P4 p = Torus.At(x, y);
         Landforms.Sample(x, y, p, out LandformBlend blend, out _, out _);
         LandformRelief r = Landforms.Relief(blend);
-        return RawWith(x, y, spacing, p, r, out special);
+        return RawWith(x, y, spacing, p, r);
     }
 
     /// <summary>The continent field (noise units, about -1..1) at a point, and the warped point it was read at.</summary>
@@ -251,16 +249,14 @@ public sealed class TerrainModel
         return c;
     }
 
-    float RawWith(double x, double y, double spacing, in P4 p, in LandformRelief r, out float special)
+    float RawWith(double x, double y, double spacing, in P4 p, in LandformRelief r)
     {
         float c = Continent(p, spacing, out P4 q);
         // Archipelagos: islands raised out of the shallow shelf, broken coasts behind them.
         if (!_archipelago && r.Islands > 0.01f) c = Mathx.Lerp(c, c * 0.3f + _islands.Fbm(q, spacing) * 0.8f, Math.Min(1f, r.Islands));
         float h = c * Def.ContinentAmp + _coast.Fbm(p, spacing) * CoastDetail;
 
-        special = 0f;
-        if (Def.VolcanoSpacing > 0) h += Volcanoes(x, y, out special);
-        if (Def.VolcanoSpacing <= 0) special = Mathx.Smooth(0.15f, 0.65f, _special.Fbm(p, spacing));
+        if (Def.VolcanoSpacing > 0) h += Volcanoes(x, y, out _);
         return h;
     }
 
@@ -282,7 +278,7 @@ public sealed class TerrainModel
         Landforms.Sample(x, y, p, out LandformBlend blend, out float coast, out _, out float level);
         LandformRelief r = Landforms.Relief(blend);
         meander = r.Meander;
-        return ShapeWith(RawWith(x, y, spacing, p, r, out _), x, y, spacing, p, r, coast, level);
+        return ShapeWith(RawWith(x, y, spacing, p, r), x, y, spacing, p, r, coast, level);
     }
 
     /// <summary>For the world map: the final height, the dominant landform, and its river, rain and dryness numbers.</summary>
@@ -994,9 +990,6 @@ public sealed class TerrainModel
 
     /// <summary>Rainfall weight in [0.4, 1.6], for river catchments.</summary>
     public float Rain(double x, double y) => 1f + 0.6f * Math.Clamp(_rain.Fbm(Torus.At(x, y), 64), -1f, 1f);
-
-    /// <summary>Patch noise in roughly [-1, 1] for biomes that come in scattered patches (sulfur flats).</summary>
-    public float Patches(double x, double y) => _patches.Fbm(Torus.At(x, y), 64);
 
     /// <summary>Weather noise, roughly in [-1, 1], that breaks up latitude bands and humidity rings.</summary>
     public void ClimateNoise(double x, double y, out float temperature, out float humidity)

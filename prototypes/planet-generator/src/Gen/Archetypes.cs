@@ -87,7 +87,6 @@ public sealed record ArchetypeDef
     public required string[] Waters { get; init; }
     /// <summary>The life its world may hold.</summary>
     public required Life[] Lives { get; init; }
-    public Biome RiverbankBiome { get; init; } = Biome.Riverbank;
 
     // Gameplay hooks: shown in the debug label and the README, used later by survival systems
     public string Hazard { get; init; } = "";
@@ -284,7 +283,6 @@ public static class Archetypes
             HillHeight = 30f, Roughness = 1.2f,
             DuneHeight = 36f, DuneWavelength = 240f, TerraceStep = 28f, TerraceCover = 0.3f,
             PlateauHeight = 30f, PlateauCover = 0.2f, PlateauWavelength = 1800f,
-            RiverbankBiome = Biome.Oasis,
             Hazard = "heat, sandstorms, dehydration", Resources = "silicon, salt, magnesium sand", Signature = DepositKind.Magnesium,
             Landforms = Odds((Landform.DuneSea, 4f), (Landform.RockyDesert, 2.5f), (Landform.Steppe, 1f), (Landform.Mesas, 1f),
                 (Landform.Badlands, 0.8f), (Landform.Plateau, 0.8f), (Landform.Mountains, 0.8f), (Landform.Canyonlands, 0.4f),
@@ -299,7 +297,6 @@ public static class Archetypes
             Roughness = 1.8f, TerraceStep = 42f, TerraceCover = 0.85f,
             CanyonDepth = 220f, CanyonWavelength = 2400f, CanyonWidth = 0.07f, CanyonSteps = 3,
             PlateauHeight = 60f, PlateauCover = 0.4f,
-            RiverbankBiome = Biome.Oasis,
             Hazard = "heat, rockfalls, flash floods", Resources = "copper, iron oxide, magnesium", Signature = DepositKind.Magnesium,
             Landforms = Odds((Landform.Canyonlands, 3f), (Landform.Mesas, 3f), (Landform.Plateau, 2f), (Landform.Badlands, 1.5f),
                 (Landform.RockyDesert, 1.5f), (Landform.Steppe, 1.2f), (Landform.DuneSea, 0.8f), (Landform.Mountains, 0.8f),
@@ -313,7 +310,6 @@ public static class Archetypes
             ContinentScale = 0.45f, ContinentAmp = 240f, MountainHeight = 425f, SummitHeight = 320f, MountainWavelength = 1250f, RidgeSharpness = 1.35f,
             HillHeight = 45f, Roughness = 0.9f, ShelfHeight = 32f,
             CanyonDepth = 110f, CanyonWidth = 0.11f, CanyonWavelength = 3200f, PlateauHeight = 40f, PlateauCover = 0.25f,
-            RiverbankBiome = Biome.IceTundra,
             Hazard = "extreme cold, crevasses, whiteouts", Resources = "ice, cobalt, frozen gases", Signature = DepositKind.Cobalt,
             Landforms = Odds((Landform.IcePlain, 3.5f), (Landform.Mountains, 2.5f), (Landform.Fjords, 2f), (Landform.CoastalCliffs, 1.2f),
                 (Landform.Hills, 1f), (Landform.Plateau, 1f), (Landform.LakeDistrict, 0.6f), (Landform.Steppe, 0.6f),
@@ -327,7 +323,6 @@ public static class Archetypes
             ContinentScale = 0.4f, ContinentAmp = 220f, MountainHeight = 300f, SummitHeight = 270f, HillHeight = 80f,
             Billow = 0.35f, Roughness = 1.6f, TerraceStep = 5f, TerraceCover = 0.35f,
             PlateauHeight = 30f, PlateauCover = 0.3f, CanyonDepth = 60f, CanyonWidth = 0.06f,
-            RiverbankBiome = Biome.IceTundra,
             Hazard = "cold, scalding geysers, steam", Resources = "geothermal energy, burnstone, minerals, ice", Signature = DepositKind.Burnstone,
             Landforms = Odds((Landform.IcePlain, 2f), (Landform.Hills, 2f), (Landform.VolcanicField, 2f), (Landform.Mountains, 1.5f),
                 (Landform.LakeDistrict, 1.2f), (Landform.Plains, 1f), (Landform.Fjords, 1f), (Landform.Plateau, 0.8f),
@@ -337,12 +332,11 @@ public static class Archetypes
         new()
         {
             Archetype = Archetype.Lava, Variant = 0, VariantName = "volcanic", Temps = new[] { "hot", "scorch" },
-            Seas = new[] { Liquid.Lava, Liquid.Acid, Liquid.Water, Liquid.None }, Waters = new[] { "none", "dry", "some", "wet", "sea" }, Lives = new[] { Life.None, Life.Native },
+            Seas = new[] { Liquid.Lava, Liquid.Acid, Liquid.Water, Liquid.None }, Waters = new[] { "none", "dry", "some", "wet", "sea" }, Lives = new[] { Life.None, Life.Native, Life.Alien },
             ContinentScale = 0.4f, ContinentAmp = 200f, MountainHeight = 250f, SummitHeight = 210f, RidgeSharpness = 3f,
             HillHeight = 45f, Roughness = 3f, TerraceStep = 22f, TerraceCover = 0.35f,
             VolcanoSpacing = 3200f, VolcanoHeight = 470f,
             PlateauHeight = 35f, PlateauCover = 0.3f, CanyonDepth = 50f, CanyonWidth = 0.04f, CanyonSteps = 2,
-            RiverbankBiome = Biome.Obsidian,
             Hazard = "heat, eruptions, toxic air", Resources = "iron, burnstone, obsidian, gold", Signature = DepositKind.Gold,
             Landforms = Odds((Landform.VolcanicField, 4f), (Landform.BasaltPlains, 3f), (Landform.Mountains, 1f), (Landform.Badlands, 1f),
                 (Landform.Plateau, 1f), (Landform.Canyonlands, 0.6f), (Landform.RockyDesert, 0.5f), (Landform.Mesas, 0.5f),
@@ -356,7 +350,6 @@ public static class Archetypes
             ContinentScale = 0.28f, ContinentAmp = 180f, MountainHeight = 200f, SummitHeight = 140f, RidgeSharpness = 3f,
             HillHeight = 40f, Roughness = 2.6f,
             VolcanoSpacing = 2300f, VolcanoHeight = 400f, PlateauHeight = 25f, PlateauCover = 0.25f,
-            RiverbankBiome = Biome.Obsidian,
             Hazard = "extreme heat, lava surges", Resources = "rare metals, obsidian, heat", Signature = DepositKind.Gold,
             Landforms = Odds((Landform.Archipelago, 3f), (Landform.VolcanicField, 3f), (Landform.BasaltPlains, 2f), (Landform.CoastalCliffs, 1.5f),
                 (Landform.Plateau, 0.5f), (Landform.Badlands, 0.5f)),
@@ -369,7 +362,6 @@ public static class Archetypes
             ContinentScale = 0.45f, ContinentAmp = 230f, MountainHeight = 350f, SummitHeight = 290f, MountainWavelength = 1700f, RidgeSharpness = 4f,
             HillHeight = 40f, Roughness = 1.4f, SpireHeight = 130f, TerraceStep = 18f, TerraceCover = 0.4f,
             PlateauHeight = 50f, PlateauCover = 0.35f, CanyonDepth = 80f, CanyonWidth = 0.05f, CanyonSteps = 2,
-            RiverbankBiome = Biome.GlowMoss,
             Hazard = "radiation, resonant shard storms", Resources = "exotic crystals, quartzite, helium-3", Signature = DepositKind.Crystal,
             Landforms = Odds((Landform.ShardFields, 3f), (Landform.Plains, 2f), (Landform.Ringlands, 1.5f), (Landform.Mesas, 1.5f),
                 (Landform.Canyonlands, 1.2f), (Landform.Mountains, 1.2f), (Landform.Plateau, 1f), (Landform.RockyDesert, 0.6f),
@@ -383,7 +375,6 @@ public static class Archetypes
             ContinentScale = 0.42f, ContinentAmp = 280f, MountainHeight = 230f, SummitHeight = 200f, HillHeight = 65f,
             HillWavelength = 1100f, Billow = 0.85f, Roughness = 2f, TerraceStep = 9f, TerraceCover = 0.3f,
             PlateauHeight = 25f, PlateauCover = 0.25f, CanyonDepth = 45f, CanyonWidth = 0.06f,
-            RiverbankBiome = Biome.SporeMarsh,
             Hazard = "toxic spores, hostile fauna", Resources = "biomass, luminous resin, nitrates", Signature = DepositKind.Resin,
             Landforms = Odds((Landform.DomeFields, 3.5f), (Landform.Wetlands, 2f), (Landform.Plains, 1.5f), (Landform.Karst, 1f),
                 (Landform.Ringlands, 1f), (Landform.Hills, 1f), (Landform.LakeDistrict, 1f), (Landform.Delta, 0.6f),
@@ -403,7 +394,6 @@ public static class Archetypes
             ContinentScale = 0.5f, ContinentAmp = 170f, MountainHeight = 190f, SummitHeight = 0f, MountainWavelength = 1900f, RidgeSharpness = 0.9f,
             HillHeight = 40f, HillWavelength = 1600f, HillOctaves = 3, Roughness = 0.45f,
             CraterSpacing = 3400f, CraterCover = 1f, MareBury = 0.9f, RilleDepth = 26f, RilleWidth = 110f, WrinkleHeight = 14f,
-            RiverbankBiome = Biome.Regolith,
             Hazard = "vacuum, radiation, cold shadows", Resources = "iron, cobalt, polar ice", Signature = DepositKind.Iron,
             Landforms = Odds((Landform.Plains, 3f), (Landform.Hills, 3f), (Landform.Mountains, 0.8f)),
             SingleLandforms = new[] { Landform.Hills }, SingleChance = 0.15f,
@@ -416,7 +406,6 @@ public static class Archetypes
             ContinentScale = 0.45f, ContinentAmp = 130f, MountainHeight = 140f, SummitHeight = 0f, MountainWavelength = 1700f, RidgeSharpness = 1.1f,
             HillHeight = 30f, HillWavelength = 1400f, HillOctaves = 3, Roughness = 0.3f,
             CraterSpacing = 2000f, CraterCover = 1f, CraterRelief = 0.65f, MareBury = 0.25f, RilleDepth = 9f, RilleWidth = 26f, RilleWavelength = 2800f, RilleWarp = 0.04f, WrinkleHeight = 6f,
-            RiverbankBiome = Biome.Frost,
             Hazard = "vacuum, extreme cold, cracking ice", Resources = "water ice, ammonia, cobalt", Signature = DepositKind.Water,
             Landforms = Odds((Landform.IcePlain, 4f), (Landform.Plains, 1.5f), (Landform.Hills, 1.2f)),
             SingleLandforms = new[] { Landform.IcePlain }, SingleChance = 0.3f,
@@ -429,7 +418,6 @@ public static class Archetypes
             ContinentScale = 0.42f, ContinentAmp = 150f, MountainHeight = 170f, SummitHeight = 0f, MountainWavelength = 1500f, RidgeSharpness = 2f,
             HillHeight = 30f, HillWavelength = 1400f, HillOctaves = 3, Roughness = 0.6f, SpireHeight = 90f,
             CraterSpacing = 2400f, CraterCover = 1f, CraterRelief = 0.55f, MareBury = 0.5f, WrinkleHeight = 10f,
-            RiverbankBiome = Biome.Ironstone,
             Hazard = "vacuum, high gravity", Resources = "gravium, iron, rare metals", Signature = DepositKind.Gravium,
             Landforms = Odds((Landform.Plains, 3f), (Landform.ShardFields, 2f), (Landform.Hills, 0.8f)),
             SingleLandforms = new[] { Landform.Plains }, SingleChance = 0.1f,

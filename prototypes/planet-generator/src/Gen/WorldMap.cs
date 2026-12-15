@@ -75,7 +75,6 @@ public sealed class WorldMap
     public float Damp => Liquids.Damp(Spec.Sea.Liquid, Spec.Water, Climate.BaseBeforeC);
     /// <summary>Its humidity by cell before its fall (<see cref="ClimateShift.Water"/>): what the old world built for.</summary>
     public readonly float[] HumidityBefore;
-    public readonly float[] Special;      // the archetype's special field: heat, hotspots, spores...
     public readonly float[] Slope;        // rise over run
     public readonly float[] RiverFlow;    // catchment in km² where a river runs, else 0
     public readonly float[] RiverLevel;   // river surface height where a river runs
@@ -106,7 +105,6 @@ public sealed class WorldMap
         Temperature = new float[n];
         Humidity = new float[n];
         HumidityBefore = new float[n];
-        Special = new float[n];
         Slope = new float[n];
         RiverFlow = new float[n];
         RiverLevel = new float[n];

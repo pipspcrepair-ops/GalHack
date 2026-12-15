@@ -42,7 +42,7 @@ public static class PlanetGenerator
             for (int i = 0; i < w; i++)
             {
                 int k = j * w + i;
-                raw[k] = model.Raw(map.CellX(i), y, cellSize, out map.Special[k]);
+                raw[k] = model.Raw(map.CellX(i), y, cellSize);
             }
         });
         Lap("raw");
