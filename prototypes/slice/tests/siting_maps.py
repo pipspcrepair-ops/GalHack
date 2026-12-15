@@ -11,6 +11,7 @@ DATA, OUT = sys.argv[1], sys.argv[2]
 COL = {"town": "#c0392b", "hamlet": "#e67e22", "shanty": "#d35400", "settlement": "#f39c12", "port": "#8e44ad", "satellite": "#2c3e50",
        "wild": "#16a085", "break": "#f1c40f", "wreck": "#7f8c8d", "country": "#5d8aa8", "other": "#95a5a6"}
 MARK = {"town": "s", "hamlet": "^", "shanty": "D", "settlement": "D", "port": "*", "wild": "o", "break": "X", "wreck": "v"}
+BELT = 500
 ROADC = {"Highway": "#222222", "Road": "#5a3d1e", "Track": "#a0825a", "Rail": "#6c3483"}
 
 
@@ -42,11 +43,26 @@ def draw(stem):
     fig, ax = plt.subplots(figsize=(16, 16 * H / W + 1.4), dpi=110)
     ax.imshow(base, extent=(0, W, H, 0), interpolation="bilinear")
     region_kind = {g["i"]: g["kind"] for g in d["regions"]}
+    # The settlement zones as SitingTest measures them: the settlements and their satellites with the belt they work, 500 m round
+    # their buildings (floorplan-refs/13-kcd-lessons.md, land belts), on dry land.
+    xs, zs = (np.arange(nx) + 0.5) * cell, (np.arange(nz) + 0.5) * cell
+    zone = np.zeros((nz, nx), bool)
+    for p in d["places"]:
+        if p["whole"] not in (-1, p["i"]) or p["siting"] == "city" or p["buried"] or p["breaks"] or kind(p, region_kind) not in ("town", "hamlet", "shanty", "settlement", "port", "satellite"):
+            continue
+        dx = np.maximum(0, np.maximum(p["x0"] - xs, xs - p["x1"]))
+        dz = np.maximum(0, np.maximum(p["z0"] - zs, zs - p["z1"]))
+        zone |= dz[:, None] ** 2 + dx[None, :] ** 2 <= BELT ** 2
+    if d["city"]:
+        c = d["city"]
+        zone |= (zs[:, None] - c["z"]) ** 2 + (xs[None, :] - c["x"]) ** 2 <= (c["r"] + BELT) ** 2
+    ax.contour(xs / 1000, zs / 1000, zone.astype(float), levels=[0.5], colors="white", linewidths=1.2)
+    ax.imshow(np.where(zone & ~water, 0.0, np.nan), extent=(0, W, H, 0), cmap="Greys", vmin=0, vmax=1, alpha=0.25, interpolation="nearest")
     for g in d["regions"]:
-        zone = g["kind"] == "Zone"
-        c = {"Zone": "#ffffff", "Town": "#c0392b", "Hamlet": "#e67e22", "Port": "#8e44ad", "Industry": "#2c3e50", "Farmland": "#27ae60"}.get(g["kind"], "#999")
-        ax.add_patch(plt.Circle((g["x"] / 1000, g["z"] / 1000), g["r"] / 1000, fill=zone, fc=(1, 1, 1, 0.15), ls="-" if zone else "--",
-                                lw=1.6 if zone else 0.6, ec=(*matplotlib.colors.to_rgb(c), 0.9 if zone else 0.6)))
+        if g["kind"] == "Zone":
+            continue
+        c = {"Town": "#c0392b", "Hamlet": "#e67e22", "Port": "#8e44ad", "Industry": "#2c3e50", "Farmland": "#27ae60"}.get(g["kind"], "#999")
+        ax.add_patch(plt.Circle((g["x"] / 1000, g["z"] / 1000), g["r"] / 1000, fill=False, ls="--", lw=0.6, ec=(*matplotlib.colors.to_rgb(c), 0.6)))
     for rt in d["routes"]:
         xs, zs = np.array(rt["x"]) / 1000, np.array(rt["z"]) / 1000
         cut = np.where((np.abs(np.diff(xs)) > W / 2) | (np.abs(np.diff(zs)) > H / 2))[0] + 1
@@ -73,7 +89,7 @@ def draw(stem):
     handles = [Line2D([], [], marker=MARK.get(k, "o"), ls="", color=COL[k], label=label) for k, label in
                (("town", "town hub"), ("hamlet", "hamlet hub"), ("shanty", "shanty town"), ("settlement", "settlement out in the country"), ("port", "port"),
                 ("satellite", "satellite (names its seat)"), ("wild", "wild (alien, Precursor)"), ("break", "break"), ("wreck", "wreck"), ("country", "out in a zone's country"), ("other", "other"))]
-    handles += [Line2D([], [], color="#555", lw=1.6, label="settlement zone"), Line2D([], [], color="#333", ls="--", lw=0.6, label="plan region"),
+    handles += [Line2D([], [], color="#555", lw=1.2, label="settlement zone (worked belt, 500 m)"), Line2D([], [], color="#333", ls="--", lw=0.6, label="plan region"),
                 Line2D([], [], marker="o", ls="", ms=10, alpha=0.4, color="#c0392b", label="city (after roads)"), Line2D([], [], marker=".", ls="", color="#555", label="flavour ruin"),
                 Line2D([], [], color=ROADC["Highway"], lw=2, label="highway"), Line2D([], [], color=ROADC["Road"], lw=1.3, label="road"),
                 Line2D([], [], color=ROADC["Track"], lw=0.8, label="track"), Line2D([], [], color=ROADC["Rail"], ls=":", label="rail"),

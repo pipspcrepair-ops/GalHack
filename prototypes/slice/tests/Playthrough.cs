@@ -999,10 +999,25 @@ public sealed class Playthrough
                 worst = MathF.Max(worst, rise - 1f);
                 Vector3 g = zone.Grounds.NaturalAt(p.X, p.Z);
                 bool clear = zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-                             && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
+                             && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span) && OpenSky(g, span);
                 if (h0 > 1f && worst < allow && clear && MathF.Abs(h0 - near.Y) <= within) return g;
             }
         return zone.Grounds.NaturalAt(near.X + distance, near.Z);
+    }
+
+    /// <summary>
+    /// Whether the sky over a pad is open, as a builder looks up before setting down something that has to fly off it: nothing a hull
+    /// meets (a crown, a ledge, a structure) over its middle or its edge, for as high as the tallest tree stands.
+    /// </summary>
+    public bool OpenSky(Vector3 ground, float span)
+    {
+        for (int k = 0; k < 9; k++)
+        {
+            float b = k * MathF.Tau / 8f, r = k == 8 ? 0f : span;
+            var from = new N.Vector3(ground.X + MathF.Cos(b) * r, ground.Y + 1f, ground.Z + MathF.Sin(b) * r);
+            if (Game.Zone.Host.World.Query.Ray(from, from + N.Vector3.UnitY * 120f, GalHack.Physics.Layers.VesselMask, null, out _)) return false;
+        }
+        return true;
     }
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
