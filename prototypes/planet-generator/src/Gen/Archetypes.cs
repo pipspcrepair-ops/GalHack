@@ -80,6 +80,16 @@ public sealed record ArchetypeDef
     public (double From, double To) Warmest { get; init; } = Open;
     public (double From, double To) Coldest { get; init; } = Open;
     public static readonly (double, double) Open = (double.NegativeInfinity, double.PositiveInfinity);
+    /// <summary>The facts a pick reads (<see cref="Archetypes.Pick"/>): whether its world has air (a barren look's has none).</summary>
+    public bool HasAir { get; init; } = true;
+    /// <summary>Whether a moon may take it (DESIGN.md §4's moons: rock, ice, desert, lava, forest).</summary>
+    public bool OnMoons { get; init; } = true;
+    /// <summary>Its share of a pick beside the other looks that fit (an alien look's 8%); 0 shares what is left evenly with the rest.</summary>
+    public double Share { get; init; }
+    /// <summary>Whether only a heavy world takes it (metal).</summary>
+    public bool NeedsHeavy { get; init; }
+    /// <summary>Taken before any look of a higher rank that fits as well (an airless world: icy, then metal, then regolith).</summary>
+    public int Rank { get; init; }
     public float BaseHumidity { get; init; } = 0.5f;
     public Liquid Liquid { get; init; } = Liquid.Water;
     public bool SeaFreezes { get; init; } = true;
@@ -142,7 +152,7 @@ public static class Archetypes
     /// its warmest and coldest land off the look's, summed; a look of the other air (barren for none, the rest for some) never fits.
     /// </summary>
     public static double Off(ArchetypeDef look, ClimateField.Reach reach, bool airless) =>
-        (look.Archetype == Archetype.Barren) != airless ? double.PositiveInfinity
+        look.HasAir == airless ? double.PositiveInfinity
             : ClimateWords.Off(reach.BaseC, look.Temps) + Outside(reach.WarmestC, look.Warmest) + Outside(reach.ColdestC, look.Coldest);
 
     static double Outside(double c, (double From, double To) range) => c < range.From ? range.From - c : c > range.To ? c - range.To : 0;
@@ -158,27 +168,26 @@ public static class Archetypes
     /// A world's look, picked to fit its field and its air (decisions.md "Temperature comes from the star's distance, the air and the
     /// shade; a world's type follows it, never sets it"): among the looks its body may take (<see cref="LooksFor"/>) whose range holds it
     /// (<see cref="Off"/>), or, where none does,
-    /// the nearest. Between those, today's odds: an airless body is icy where that fits, metal on a heavy one, grey regolith otherwise
-    /// (docs/world-themes.md 21-26); with air, the alien looks take 8% beside any other, the rest even by type, then by variant.
+    /// the nearest, read off each look's own facts only (<see cref="ArchetypeDef.HasAir"/>, <see cref="ArchetypeDef.OnMoons"/>,
+    /// <see cref="ArchetypeDef.NeedsHeavy"/>, <see cref="ArchetypeDef.Rank"/>, <see cref="ArchetypeDef.Share"/>). Between those, today's
+    /// odds: an airless body icy where that fits, metal on a heavy one, grey regolith otherwise (docs/world-themes.md 21-26); with air,
+    /// each alien look takes its 8% beside any other, the rest share what is left evenly.
     /// <paramref name="roll"/>: the world's own draw, 0 to 1. Its field is never touched.
     /// </summary>
-    public static (Archetype Type, int Variant) Pick(ClimateField.Reach reach, bool airless, bool heavy, bool moon, float roll)
+    public static ArchetypeDef Pick(ClimateField.Reach reach, bool airless, bool heavy, bool moon, float roll)
     {
-        IReadOnlyList<ArchetypeDef> looks = LooksFor(moon);
+        var looks = LooksFor(moon).Where(l => heavy || !l.NeedsHeavy).ToList();
         double least = looks.Min(l => Off(l, reach, airless));
-        var near = looks.Where(l => Off(l, reach, airless) == least).ToList();
-        if (airless)
-        {
-            ArchetypeDef by = near.FirstOrDefault(l => l.Variant == Icy) ?? (heavy ? near.FirstOrDefault(l => l.Variant == Metal) : null) ?? near.FirstOrDefault(l => l.Variant == Regolith) ?? near[0];
-            return (by.Archetype, by.Variant);
-        }
-        int aliens = near.Count(l => l.Archetype == Archetype.Alien), types = near.Where(l => l.Archetype != Archetype.Alien).Select(l => l.Archetype).Distinct().Count();
-        double Weight(ArchetypeDef l) => l.Archetype == Archetype.Alien ? (types > 0 ? AlienShare : 1.0) / aliens
-            : (aliens > 0 ? 1 - AlienShare : 1.0) / types / near.Count(o => o.Archetype == l.Archetype);
+        var fit = looks.Where(l => Off(l, reach, airless) == least).ToList();
+        int rank = fit.Min(l => l.Rank);
+        var near = fit.Where(l => l.Rank == rank).ToList();
+        double set = near.Sum(l => l.Share);
+        int rest = near.Count(l => l.Share == 0);
+        double Weight(ArchetypeDef l) => rest == 0 ? l.Share / set : l.Share > 0 ? l.Share : Math.Max(0, 1 - set) / rest;
         double left = roll;
         foreach (ArchetypeDef l in near)
-            if ((left -= Weight(l)) < 0) return (l.Archetype, l.Variant);
-        return (near[^1].Archetype, near[^1].Variant);
+            if ((left -= Weight(l)) < 0) return l;
+        return near[^1];
     }
 
     /// <summary>The alien looks' share of a pick beside any other (the sky's zone table's 8%).</summary>
@@ -190,13 +199,13 @@ public static class Archetypes
     /// or, where none do at this air and tilt, those that come nearest. The orbit alone is
     /// chosen; its temperature is the physics' (<see cref="ClimateField.HabitableFor"/>).
     /// </summary>
-    public static double Place(ArchetypeDef look, Air air, double tilt, float place)
+    public static double Place(ArchetypeDef look, double thickness, double tilt, float place)
     {
-        ClimateField.Spread spread = ClimateField.SpreadOf(new Sunlight(1, tilt, false), air);
-        var off = Bases(look).Select(c => (C: c, Off: Off(look, spread.At(c), !air.Present))).ToList();
+        ClimateField.Spread spread = ClimateField.SpreadOf(new Sunlight(1, tilt, false), thickness);
+        var off = Bases(look).Select(c => (C: c, Off: Off(look, spread.At(c), thickness == 0))).ToList();
         double least = off.Min(o => o.Off);
         var bases = off.Where(o => o.Off == least).Select(o => o.C).ToList();
-        return ClimateField.HabitableFor(bases[Math.Min(bases.Count - 1, (int)(place * bases.Count))], air);
+        return ClimateField.HabitableFor(bases[Math.Min(bases.Count - 1, (int)(place * bases.Count))], thickness);
     }
 
     /// <summary>
@@ -352,7 +361,7 @@ public static class Archetypes
         },
         new()
         {
-            Archetype = Archetype.Alien, Variant = 0, VariantName = "crystal", Temps = new[] { "cold", "mild" },
+            Archetype = Archetype.Alien, Variant = 0, VariantName = "crystal", OnMoons = false, Share = AlienShare, Temps = new[] { "cold", "mild" },
             LandMin = 0.50f, LandMax = 0.66f,
             ContinentScale = 0.45f, ContinentAmp = 230f, MountainHeight = 350f, SummitHeight = 290f, MountainWavelength = 1700f, RidgeSharpness = 4f,
             HillHeight = 40f, Roughness = 1.4f, SpireHeight = 130f, TerraceStep = 18f, TerraceCover = 0.4f,
@@ -368,7 +377,7 @@ public static class Archetypes
         },
         new()
         {
-            Archetype = Archetype.Alien, Variant = 1, VariantName = "fungal", Temps = new[] { "mild", "hot" },
+            Archetype = Archetype.Alien, Variant = 1, VariantName = "fungal", OnMoons = false, Share = AlienShare, Temps = new[] { "mild", "hot" },
             LandMin = 0.45f, LandMax = 0.60f,
             ContinentScale = 0.42f, ContinentAmp = 280f, MountainHeight = 230f, SummitHeight = 200f, HillHeight = 65f,
             HillWavelength = 1100f, Billow = 0.85f, Roughness = 2f, TerraceStep = 9f, TerraceCover = 0.3f,
@@ -390,7 +399,7 @@ public static class Archetypes
         // rivers, seas or terraces: only landforms without weather, and no rain.
         new()
         {
-            Archetype = Archetype.Barren, Variant = Regolith, VariantName = "regolith", Temps = new[] { "hot", "mild", "cold", "frozen" },
+            Archetype = Archetype.Barren, Variant = Regolith, VariantName = "regolith", HasAir = false, Rank = 2, Temps = new[] { "hot", "mild", "cold", "frozen" },
             LandMin = 1f, LandMax = 1f,
             ContinentScale = 0.5f, ContinentAmp = 170f, MountainHeight = 190f, SummitHeight = 0f, MountainWavelength = 1900f, RidgeSharpness = 0.9f,
             HillHeight = 40f, HillWavelength = 1600f, HillOctaves = 3, Roughness = 0.45f,
@@ -403,7 +412,7 @@ public static class Archetypes
         new()
         {
             // An ice moon: frozen plains broken by long straight cracks, its craters fewer and slumped (ice flows, slowly).
-            Archetype = Archetype.Barren, Variant = Icy, VariantName = "icy", Temps = new[] { "frozen" },
+            Archetype = Archetype.Barren, Variant = Icy, VariantName = "icy", HasAir = false, Temps = new[] { "frozen" },
             LandMin = 1f, LandMax = 1f,
             ContinentScale = 0.45f, ContinentAmp = 130f, MountainHeight = 140f, SummitHeight = 0f, MountainWavelength = 1700f, RidgeSharpness = 1.1f,
             HillHeight = 30f, HillWavelength = 1400f, HillOctaves = 3, Roughness = 0.3f,
@@ -416,7 +425,7 @@ public static class Archetypes
         new()
         {
             // A heavy metal world: dark metallic plains and spires, its craters shallow under the pull.
-            Archetype = Archetype.Barren, Variant = Metal, VariantName = "metal", Temps = new[] { "hot", "cold", "frozen" },
+            Archetype = Archetype.Barren, Variant = Metal, VariantName = "metal", HasAir = false, NeedsHeavy = true, Rank = 1, Temps = new[] { "hot", "cold", "frozen" },
             LandMin = 1f, LandMax = 1f,
             ContinentScale = 0.42f, ContinentAmp = 150f, MountainHeight = 170f, SummitHeight = 0f, MountainWavelength = 1500f, RidgeSharpness = 2f,
             HillHeight = 30f, HillWavelength = 1400f, HillOctaves = 3, Roughness = 0.6f, SpireHeight = 90f,
@@ -429,5 +438,5 @@ public static class Archetypes
     };
 
     /// <summary>A moon's looks (<see cref="LooksFor"/>): after the table, which it is made from.</summary>
-    static readonly ArchetypeDef[] Moons = Table.Where(l => l.Archetype != Archetype.Alien).ToArray();
+    static readonly ArchetypeDef[] Moons = Table.Where(l => l.OnMoons).ToArray();
 }

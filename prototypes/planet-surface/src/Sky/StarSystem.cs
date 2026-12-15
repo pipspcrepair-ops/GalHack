@@ -549,8 +549,8 @@ public sealed class StarSystem
         // The chains, in h (step 3). The anchor is the inner slot nearest the temperate band's aim, h 1.0 to 1.3, or a fixed kind's
         // own slot, where its air and the system's tilt give that kind's range; 70% of chains, and every one whose anchor's kind is fixed,
         // are scaled to put it there, keeping their spacing.
-        Air anchorAir = anchorAirless ? Air.None : new Air(AirKind.Thin, anchorThickness); // its kind follows its look; only its thickness warms it
-        double aim = anchorKind is (Archetype fixedKind, int fixedVariant) ? Archetypes.Place(Archetypes.Get(fixedKind, fixedVariant), anchorAir, s.Tilt, next()) : 1.0 + 0.3 * next();
+        double anchorWarms = anchorAirless ? 0 : anchorThickness; // only its air's thickness warms it
+        double aim = anchorKind is (Archetype fixedKind, int fixedVariant) ? Archetypes.Place(Archetypes.Get(fixedKind, fixedVariant), anchorWarms, s.Tilt, next()) : 1.0 + 0.3 * next();
         var inner = new List<double>();
         double ratio = 1.45 + 0.5 * next();
         for (double h = 0.28 + 0.14 * next(); h < 2.4; h *= ratio) inner.Add(h);
@@ -853,7 +853,7 @@ public sealed class StarSystem
             if (b.Kind == OrbiterKind.GasGiant) b.Ring = RingOf(b, ringed.Contains(b), b.Color, widths);
             if (!widths.TryGetValue(b, out int width)) continue;
             var (vacuum, thickness) = airs.TryGetValue(b, out var rolled) ? rolled : (PlanetSpec.RollsAirless(b.Anchor.Key, width), PlanetSpec.ThicknessOf(b.Anchor.Key, width));
-            var (type, variant) = kinds.TryGetValue(b, out var placed) ? placed : TypeOf(b, vacuum ? Air.None : new Air(AirKind.Thin, thickness), width);
+            var (type, variant) = kinds.TryGetValue(b, out var placed) ? placed : TypeOf(b, vacuum ? 0 : thickness, width);
             PlanetSpec spec = PlanetSpec.Roll(b.Anchor.Key, type, variant, width, vacuum, Kind, SunlightOf(b), thickness);
             // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
             b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
@@ -890,17 +890,18 @@ public sealed class StarSystem
 
     /// <summary>
     /// The look a world's facts give it (decisions.md "Temperature comes from the star's distance, the air and the shade; a world's type
-    /// follows it, never sets it"): its field from its sunlight and its air (<see cref="ClimateField.ReachOf"/>), and the look picked to
+    /// follows it, never sets it"): its field from its sunlight and its air's thickness, 0 for none (<see cref="ClimateField.ReachOf"/>), and the look picked to
     /// fit it (<see cref="Archetypes.Pick"/>), drawn from its own seed. A giant's tidally heated moon keeps its lava close in and its warmed
     /// ice past that, with or without air (owner, 29 Nov: heat of its own), its tides not yet in its field.
     /// </summary>
-    public static (Archetype Type, int Variant) TypeOf(Orbiter b, Air air, int widthKm)
+    public static (Archetype Type, int Variant) TypeOf(Orbiter b, double thickness, int widthKm)
     {
         var rng = new Rng(Hash.Of(b.Anchor.Key, 0x54595045));
         float roll = rng.Float();
         int variant = rng.Float() < 0.5f ? 0 : 1;
         if (TidallyHeated(b)) return b.Orbit / b.Parent.Radius < 6.0 ? (Archetype.Lava, variant) : (Archetype.Ice, 1); // tides; farther out, warmed ice with geysers and hot springs
-        return Archetypes.Pick(ClimateField.ReachOf(SunlightOf(b), air), !air.Present, PlanetSpec.Heavy(widthKm), b.Kind == OrbiterKind.Moon, roll);
+        ArchetypeDef look = Archetypes.Pick(ClimateField.ReachOf(SunlightOf(b), thickness), thickness == 0, PlanetSpec.Heavy(widthKm), b.Kind == OrbiterKind.Moon, roll);
+        return (look.Archetype, look.Variant); // the enum only for Roll, until a type is keyed by its name
     }
 
     /// <summary>A giant's close moon (within 12 of its radii), kneaded warm by its tides: lava close in, warmed ice past that.</summary>

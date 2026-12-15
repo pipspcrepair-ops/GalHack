@@ -33,7 +33,7 @@ public partial class SystemsTest
                 {
                     variants[b.Spec.Variant]++;
                     bool asked = b == s.Home && Sets.TryGetValue(s, out Requirements set) && set.Archetype != null; // a set's look is its own
-                    if (!asked && b.Spec.Variant != StarSystem.TypeOf(b, b.Spec.Air, b.Spec.WidthKm).Variant) wrongVariant++;
+                    if (!asked && b.Spec.Variant != StarSystem.TypeOf(b, b.Spec.Air.Thickness, b.Spec.WidthKm).Variant) wrongVariant++;
                 }
                 else if (StarSystem.TidallyHeated(b) && b.Spec.Archetype is Archetype.Lava or Archetype.Ice) tidal++;
                 else notBarren++;

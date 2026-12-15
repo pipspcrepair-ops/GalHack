@@ -122,44 +122,49 @@ public partial class GenTest : Node
 
     /// <summary>
     /// The planet is a torus: both seams, and the corner where they meet, must be invisible on the
-    /// world map and continuous in the fine terrain, heights and normals alike.
+    /// world map and continuous in the fine terrain, heights and normals alike. The map's cells and the
+    /// fine terrain are one ground model read at different spacings (on the torus's own coordinates),
+    /// so a tear anywhere along a seam is a gap in that ground that keeps its size as the gap closes:
+    /// judged at 400 points along each seam, the mean and the widest, not by whether the seam's map
+    /// line happens to be the bumpiest of its lines or hold the world's tallest wall (one line in
+    /// every few hundred does on honest ground; printed only). A fresh world each run.
     /// </summary>
     void SeamlessWrap()
     {
         foreach (var (a, v) in Variants())
         {
-            var map = PlanetGenerator.Generate(PlanetSpec.Roll(77, a, v, 8));
-            var (ewSeam, ewMax, ewInner, ewWidest) = SeamStep(map, eastWest: true);
-            var (nsSeam, nsMax, nsInner, nsWidest) = SeamStep(map, eastWest: false);
+            ulong seed = (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+            var map = PlanetGenerator.Generate(PlanetSpec.Roll(seed, a, v, 8));
+            var (ewSeam, ewWidest) = SeamStep(map, eastWest: true);
+            var (nsSeam, nsWidest) = SeamStep(map, eastWest: false);
 
             // The fine terrain must be continuous at each seam: a real step would stay the same
             // size as the gap shrinks, a slope shrinks with it. Same for the normals.
             var sampler = new SurfaceSampler(map);
             double W = map.WidthMeters, H = map.HeightMeters;
-            var (ewNear, ewNearer, ewTilt, ewTilter) = FineGap(sampler, k => (W, H * k / 400.0), (p, d) => (p.x - d, p.y), (p, d) => (d, p.y));
-            var (nsNear, nsNearer, nsTilt, nsTilter) = FineGap(sampler, k => (W * k / 400.0, H), (p, d) => (p.x, p.y - d), (p, d) => (p.x, d));
+            var (ewNear, ewNearer, ewPeak, ewPeaker, ewTilt, ewTilter) = FineGap(sampler, k => (W, H * k / 400.0), (p, d) => (p.x - d, p.y), (p, d) => (d, p.y));
+            var (nsNear, nsNearer, nsPeak, nsPeaker, nsTilt, nsTilter) = FineGap(sampler, k => (W * k / 400.0, H), (p, d) => (p.x, p.y - d), (p, d) => (p.x, d));
 
             // All four corners at once: (W-d, H-d), (d, H-d), (W-d, d), (d, d) are one spot.
             double cornerNear = CornerSpread(sampler, W, H, 0.05), cornerNearer = CornerSpread(sampler, W, H, 0.005);
 
-            bool mapOk = ewSeam <= ewWidest && ewMax <= ewInner && nsSeam <= nsWidest && nsMax <= nsInner;
-            bool fineOk = ewNearer <= ewNear * 0.2 + 1e-4 && nsNearer <= nsNear * 0.2 + 1e-4 && cornerNearer <= cornerNear * 0.2 + 1e-4;
+            bool fineOk = ewNearer <= ewNear * 0.2 + 1e-4 && nsNearer <= nsNear * 0.2 + 1e-4 && cornerNearer <= cornerNear * 0.2 + 1e-4
+                && ewPeaker <= ewPeak * 0.2 + 1e-4 && nsPeaker <= nsPeak * 0.2 + 1e-4;
             bool normalsOk = ewTilter <= ewTilt * 0.3 + 1e-3 && nsTilter <= nsTilt * 0.3 + 1e-3;
-            Check(mapOk && fineOk && normalsOk,
-                $"seamless wrap {a}/{v}: map step east-west {ewSeam:F2} m (others up to {ewWidest:F2}), north-south {nsSeam:F2} m (others up to {nsWidest:F2}); " +
-                $"fine gap 0.1 -> 0.01 m: east-west {ewNear:F4} -> {ewNearer:F5} m, north-south {nsNear:F4} -> {nsNearer:F5} m, " +
+            Check(fineOk && normalsOk,
+                $"seamless wrap {a}/{v} (seed {seed}): map step east-west {ewSeam:F2} m (others up to {ewWidest:F2}), north-south {nsSeam:F2} m (others up to {nsWidest:F2}); " +
+                $"fine gap 0.1 -> 0.01 m: east-west {ewNear:F4} -> {ewNearer:F5} m (widest {ewPeak:F4} -> {ewPeaker:F5}), north-south {nsNear:F4} -> {nsNearer:F5} m (widest {nsPeak:F4} -> {nsPeaker:F5}), " +
                 $"four corners {cornerNear:F4} -> {cornerNearer:F5} m; normals across the seams 0.1 -> 0.01 m apart: east-west {ewTilt:F3} -> {ewTilter:F4} deg, " +
                 $"north-south {nsTilt:F3} -> {nsTilter:F4} deg");
-            if (!mapOk) GD.PrintErr($"      map seam: east-west max step {ewMax:F2} (inner max {ewInner:F2}), north-south {nsMax:F2} ({nsInner:F2})");
         }
     }
 
-    /// <summary>Mean and max height step across the seam, and the max and widest mean over every other column (or row) pair.</summary>
-    static (double seam, double seamMax, double innerMax, double widest) SeamStep(WorldMap map, bool eastWest)
+    /// <summary>Mean height step across the seam, and the widest mean over every other column (or row) pair.</summary>
+    static (double seam, double widest) SeamStep(WorldMap map, bool eastWest)
     {
         int lines = eastWest ? map.Width : map.Height, along = eastWest ? map.Height : map.Width;
         var means = new List<double>();
-        double seam = 0, seamMax = 0, innerMax = 0;
+        double seam = 0;
         for (int l = 0; l < lines; l++)
         {
             double sum = 0;
@@ -167,36 +172,35 @@ public partial class GenTest : Node
             {
                 int here = eastWest ? map.Index(l, t) : map.Index(t, l);
                 int next = eastWest ? map.Index(l + 1, t) : map.Index(t, l + 1);
-                double d = Math.Abs(map.Elevation[next] - map.Elevation[here]);
-                sum += d;
-                if (l == lines - 1) seamMax = Math.Max(seamMax, d);
-                else innerMax = Math.Max(innerMax, d);
+                sum += Math.Abs(map.Elevation[next] - map.Elevation[here]);
             }
             if (l == lines - 1) seam = sum / along;
             else means.Add(sum / along);
         }
         means.Sort();
-        return (seam, seamMax, innerMax, means[^1]);
+        return (seam, means[^1]);
     }
 
     /// <summary>
-    /// Mean height difference, and mean angle between the surface normals, across a seam at
-    /// gaps of 0.1 and 0.01 m. Continuous ground shrinks both tenfold with the gap; a step or a
-    /// crease at the seam would not shrink at all.
+    /// Mean height difference, the widest one (and its gap at 0.01 m), and mean angle between the
+    /// surface normals, across a seam at gaps of 0.1 and 0.01 m. Continuous ground shrinks each
+    /// tenfold with the gap; a step or a crease at the seam, even at one point, would not shrink at all.
     /// </summary>
-    static (double near, double nearer, double tilt, double tilter) FineGap(SurfaceSampler s, Func<int, (double x, double y)> seamPoint,
+    static (double near, double nearer, double peak, double peaker, double tilt, double tilter) FineGap(SurfaceSampler s, Func<int, (double x, double y)> seamPoint,
         Func<(double x, double y), double, (double, double)> before, Func<(double x, double y), double, (double, double)> after)
     {
-        double near = 0, nearer = 0, tilt = 0, tilter = 0;
+        double near = 0, nearer = 0, peak = 0, peaker = 0, tilt = 0, tilter = 0;
         for (int k = 0; k < 400; k++)
         {
             var p = seamPoint(k);
             var (ax, ay) = before(p, 0.05);
             var (bx, by) = after(p, 0.05);
-            near += Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
+            double gap = Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
             (ax, ay) = before(p, 0.005);
             (bx, by) = after(p, 0.005);
-            nearer += Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
+            double gapper = Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
+            (near, nearer) = (near + gap, nearer + gapper);
+            if (gap > peak) (peak, peaker) = (gap, gapper);
             if (k % 4 == 0)
             {
                 var (cx, cy) = before(p, 0.05);
@@ -207,7 +211,7 @@ public partial class GenTest : Node
                 tilter += Angle(Normal(s, cx, cy), Normal(s, dx, dy)) / 100;
             }
         }
-        return (near / 400, nearer / 400, tilt, tilter);
+        return (near / 400, nearer / 400, peak, peaker, tilt, tilter);
     }
 
     static (float x, float y, float z) Normal(SurfaceSampler s, double x, double y)

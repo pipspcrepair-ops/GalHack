@@ -63,7 +63,7 @@ public sealed class StarProfile
             foreach (Orbiter b in s.Bodies.Where(b => b.Parent == s.Star && b.Kind != OrbiterKind.Star).OrderBy(b => b.Orbit).Take(8))
             {
                 int own = s.Bodies.Count(m => m.Parent == b);
-                string kind = b.Kind switch { OrbiterKind.GasGiant => "gas giant", OrbiterKind.Belt => "asteroid belt", _ => $"{ClimateWords.LabelOf(ClimateField.BaseKelvin(b.Spec.Sunlight.Habitable, b.Spec.Air) - 273.15)} world" };
+                string kind = b.Kind switch { OrbiterKind.GasGiant => "gas giant", OrbiterKind.Belt => "asteroid belt", _ => $"{ClimateWords.LabelOf(ClimateField.BaseKelvin(b.Spec.Sunlight.Habitable, b.Spec.Air.Thickness) - 273.15)} world" };
                 lines.Add($"{b.Orbit / StarSystem.AuMetres:0.0} AU  {kind}{(own > 0 ? $", {own} moon{(own == 1 ? "" : "s")}" : "")}");
             }
         }

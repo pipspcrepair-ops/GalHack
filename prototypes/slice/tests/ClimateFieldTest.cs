@@ -10,6 +10,7 @@ using PlanetSurface.Skies;
 using PlanetSurface.World;
 using PoiGenerator.Gen;
 using Slice.Game;
+using GalHack.Stars;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
 
@@ -29,7 +30,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class ClimateFieldTest : Node
 {
-    const int Systems = 300, Printed = 48, Rolled = 160, Mapped = 3;
+    const int Systems = 300, Printed = 48, Rolled = 160, Mapped = 3, SkySystems = 600;
     const double Degree = Math.PI / 180;
 
     public override void _Ready()
@@ -80,7 +81,7 @@ public partial class ClimateFieldTest : Node
         ClimateField f = ClimateField.Of(s);
         Sunlight sun = s.Sunlight;
         return $"{Name(s),-22} {s.WidthKm,2} km  h {sun.Habitable:F2}  air {s.Air.Thickness:F2}  tilt {sun.Tilt / Degree,4:F1}°  base {f.BaseC,5:F0} °C"
-            + $" (warmest {ClimateField.ReachOf(sun, s.Air).WarmestC:F0}, coldest {ClimateField.ReachOf(sun, s.Air).ColdestC:F0})  equator {f.EquatorC(),5:F0}  pole {f.PoleC(),5:F0}  swing {f.Swing,4:F0}  {f.Bands} band(s) of {f.Steps} step(s), {f.BandStepC:F1} °C each, narrowest {f.NarrowestBandKm:F1} km";
+            + $" (warmest {ClimateField.ReachOf(sun, s.Air.Thickness).WarmestC:F0}, coldest {ClimateField.ReachOf(sun, s.Air.Thickness).ColdestC:F0})  equator {f.EquatorC(),5:F0}  pole {f.PoleC(),5:F0}  swing {f.Swing,4:F0}  {f.Bands} band(s) of {f.Steps} step(s), {f.BandStepC:F1} °C each, narrowest {f.NarrowestBandKm:F1} km";
     }
 
     /// <summary>Each kind and size: how many, and the range of its bases, swings and bands.</summary>
@@ -164,7 +165,7 @@ public partial class ClimateFieldTest : Node
         string first = null;
         foreach (PlanetSpec s in specs)
         {
-            Air thin = s.Air, thick = s.Air.Present ? s.Air with { Thickness = s.Air.Thickness * 1.5f } : new Air(AirKind.Thin, 1f);
+            Air thin = s.Air, thick = s.Air with { Thickness = s.Air.Present ? s.Air.Thickness * 1.5f : 1f }; // only its thickness warms or evens it
             ClimateField a = ClimateField.Of(s with { Air = thin }), b = ClimateField.Of(s with { Air = thick });
             pairs++;
             if (Math.Abs(b.Swing) > Math.Abs(a.Swing) + 1e-9)
@@ -219,7 +220,7 @@ public partial class ClimateFieldTest : Node
     /// <summary>Whether any orbit, at a world's own air and tilt, gives a field its look fits, among the bases an orbit is drawn from (<see cref="Archetypes.Bases"/>).</summary>
     static bool Could(PlanetSpec s)
     {
-        ClimateField.Spread spread = ClimateField.SpreadOf(s.Sunlight, s.Air);
+        ClimateField.Spread spread = ClimateField.SpreadOf(s.Sunlight, s.Air.Thickness);
         return Archetypes.Bases(Archetypes.For(s)).Any(c => Archetypes.Off(Archetypes.For(s), spread.At(c), s.Airless) == 0);
     }
 
@@ -247,6 +248,10 @@ public partial class ClimateFieldTest : Node
     /// </summary>
     static void Looks(List<(Orbiter Body, StartPlace Place)> bodies)
     {
+        var stars = new Random();
+        Galaxy galaxy = bodies[0].Place.Galaxy;
+        Picked(Enumerable.Range(0, SkySystems).Select(_ => stars.Next(galaxy.Stars.Length)).Distinct()
+            .SelectMany(id => StarSystem.Of(galaxy, id, Requirements.None).Bodies).Where(b => b.Spec != null).ToList());
         GD.Print("-- looks against their fields: worlds outside their look's range (words, warmest and coldest land, air), by how much, °C --");
         int misfit = 0, uncovered = 0, asked = 0, askedNoOrbit = 0;
         string first = null;
@@ -254,13 +259,13 @@ public partial class ClimateFieldTest : Node
         var rest = bodies.Where(x => !StarSystem.TidallyHeated(x.Body)).ToList();
         foreach (var g in rest.GroupBy(x => Name(x.Body.Spec)).OrderBy(g => g.Key))
         {
-            var outs = g.Select(x => Archetypes.Off(Archetypes.For(x.Body.Spec), ClimateField.ReachOf(x.Body.Spec.Sunlight, x.Body.Spec.Air), x.Body.Spec.Airless)).Where(d => d > 0).ToList();
+            var outs = g.Select(x => Archetypes.Off(Archetypes.For(x.Body.Spec), ClimateField.ReachOf(x.Body.Spec.Sunlight, x.Body.Spec.Air.Thickness), x.Body.Spec.Airless)).Where(d => d > 0).ToList();
             GD.Print($"  {g.Key,-22} {outs.Count} of {g.Count()} outside{(outs.Count > 0 ? $", by up to {outs.Max():F0}" : "")}");
         }
         foreach (var (b, place) in rest)
         {
             PlanetSpec s = b.Spec;
-            ClimateField.Reach reach = ClimateField.ReachOf(s.Sunlight, s.Air);
+            ClimateField.Reach reach = ClimateField.ReachOf(s.Sunlight, s.Air.Thickness);
             double own = Archetypes.Off(Archetypes.For(s), reach, s.Airless), least = Archetypes.LooksFor(b.Kind == OrbiterKind.Moon).Min(l => Archetypes.Off(l, reach, s.Airless));
             bool wrong;
             if (Asked(b, place))
@@ -286,6 +291,28 @@ public partial class ClimateFieldTest : Node
     }
 
     /// <summary>
+    /// Every look the sky picks on its own (owner: retiring the types "doesn't rule out existing types"): each look's count over the
+    /// bodies of systems with nothing asked, anchors and tidal moons too, every one on some world; the alien looks' share of the worlds with air; an alien world the sky made hot
+    /// and a barren one it made frozen, by their words (<see cref="ClimateWords.TempOf"/>), or how many hot worlds an alien look fits.
+    /// </summary>
+    static void Picked(List<Orbiter> sky)
+    {
+        var counts = Archetypes.Looks.ToDictionary(l => l, l => 0);
+        foreach (Orbiter b in sky) counts[Archetypes.Get(b.Spec.Archetype, b.Spec.Variant)]++;
+        int withAir = sky.Count(b => b.Spec.Air.Present), alien = sky.Count(b => b.Spec.Air.Present && !Archetypes.For(b.Spec).OnMoons && Archetypes.For(b.Spec).Share > 0);
+        string Temp(Orbiter b) => ClimateWords.TempOf(ClimateField.Of(b.Spec).BaseC);
+        Orbiter hotAlien = sky.FirstOrDefault(b => Archetypes.For(b.Spec).Share > 0 && Temp(b) is "hot" or "scorch"), frozenBarren = sky.FirstOrDefault(b => !Archetypes.For(b.Spec).HasAir && Temp(b) == "frozen");
+        GD.Print($"-- the sky's own picks, {sky.Count} bodies of systems with nothing asked: {string.Join(", ", counts.Select(kv => $"{kv.Key.VariantName} {kv.Value}"))}; alien {alien} of {withAir} with air ({alien / (double)Math.Max(1, withAir):P1}) --");
+        int hotFits = sky.Count(b => Temp(b) is "hot" or "scorch" && Archetypes.LooksFor(b.Kind == OrbiterKind.Moon).Any(l => l.Share > 0
+            && Archetypes.Off(l, ClimateField.ReachOf(b.Spec.Sunlight, b.Spec.Air.Thickness), b.Spec.Airless) == 0));
+        GD.Print($"   an alien world made hot: {(hotAlien != null ? Line(hotAlien.Spec) : "none")} ({hotFits} hot worlds an alien look fits)");
+        GD.Print($"   a barren world made frozen: {(frozenBarren != null ? Line(frozenBarren.Spec) : "none")}");
+        var never = counts.Where(kv => kv.Value == 0).Select(kv => kv.Key.VariantName).ToList();
+        Check(sky.Count > 1000 && never.Count == 0,
+            $"climate field: the sky picks every look on some world of its own, no type ruled out: {never.Count} never picked{(never.Count > 0 ? $" ({string.Join(", ", never)})" : "")}, of {sky.Count} bodies");
+    }
+
+    /// <summary>
     /// The fields no look covers, for the type list (a missing type, for PLANNING to place; never a range stretched): bases from -150 to
     /// 600 °C at each air, none, thin to thick, and a low and a steep tilt, the runs where no look's range holds the world.
     /// </summary>
@@ -295,8 +322,7 @@ public partial class ClimateFieldTest : Node
         foreach (float air in new[] { 0f, 0.4f, 1f, 1.7f, 2.4f })
             foreach (double tilt in new[] { 5.0, 30.0 })
             {
-                Planets.Gen.Air a = air == 0 ? Planets.Gen.Air.None : new Planets.Gen.Air(AirKind.Thin, air);
-                ClimateField.Spread spread = ClimateField.SpreadOf(new Sunlight(1, tilt * Degree, false), a);
+                ClimateField.Spread spread = ClimateField.SpreadOf(new Sunlight(1, tilt * Degree, false), air);
                 var runs = new List<string>();
                 int? start = null;
                 for (int c = -150; c <= 601; c++)
@@ -325,7 +351,7 @@ public partial class ClimateFieldTest : Node
         foreach (PlanetSpec s in specs)
         {
             ClimateField own = ClimateField.Of(s);
-            foreach (ArchetypeDef l in Archetypes.Looks.Where(l => (l.Archetype == Archetype.Barren) == s.Airless))
+            foreach (ArchetypeDef l in Archetypes.Looks.Where(l => l.HasAir != s.Airless))
             {
                 ClimateField other = ClimateField.Of(PlanetSpec.Roll(s.Seed, l.Archetype, l.Variant, s.WidthKm, s.Airless, s.Star, s.Sunlight, s.Air.Thickness));
                 made++;
@@ -349,7 +375,7 @@ public partial class ClimateFieldTest : Node
         double near = s.Sunlight.Habitable, far = near * 1.6;
         PlanetSpec Under(double h) => s with { Sunlight = s.Sunlight with { Habitable = h } };
         double both = ClimateField.Of(Under(Sunlight.Summed(new[] { near, far }))).BaseC, one = ClimateField.Of(Under(near)).BaseC, two = ClimateField.Of(Under(far)).BaseC;
-        double bare(double h) => ClimateField.BaseKelvin(h, Planets.Gen.Air.None);
+        double bare(double h) => ClimateField.BaseKelvin(h, 0);
         double sum = Math.Pow(bare(near), 4) + Math.Pow(bare(far), 4), got = Math.Pow(bare(Sunlight.Summed(new[] { near, far })), 4);
         GD.Print($"-- a binary world: {Name(s)} (seed {s.Seed}), air {s.Air.Thickness:F2}, its stars at h {near:F2} and {far:F2}: base {both:F1} °C under both, {one:F1} under the near alone, {two:F1} under the far alone --");
         Check(both > one && one > two && Math.Abs(got / sum - 1) < 1e-9,

@@ -181,7 +181,7 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
             Star = star ?? StarFor(seed, archetype, variant),
             Air = air,
             Sea = new Sea(0f, LandShareOf(seed, def, modifiers), none ? Liquid.None : def.Liquid),
-            Sunlight = sunlight ?? Sunlight.Home(seed, def, air),
+            Sunlight = sunlight ?? Sunlight.Home(seed, def, air.Thickness),
         };
     }
 

@@ -17,12 +17,12 @@ public readonly record struct Sunlight(double Habitable, double Tilt, bool Locke
     /// light, its own air and that tilt give a field its type fits (<see cref="Archetypes.Place"/>; only the orbit is chosen, its
     /// temperature is the physics'), both rolled from its seed; never locked.
     /// </summary>
-    public static Sunlight Home(ulong seed, ArchetypeDef type, Air air)
+    public static Sunlight Home(ulong seed, ArchetypeDef type, double thickness)
     {
         var rng = new Rng(Hash.Of(seed, 0x53554E4C));
         float place = rng.Float(), tilt = rng.Float();
         double radians = (5.0 + 25.0 * tilt) * Math.PI / 180.0;
-        return new Sunlight(Archetypes.Place(type, air, radians, place), radians, false);
+        return new Sunlight(Archetypes.Place(type, thickness, radians, place), radians, false);
     }
 
     /// <summary>
@@ -186,13 +186,13 @@ public sealed class ClimateField
     /// </summary>
     const double Greenhouse = 0.10, GreenhousePower = 0.63;
 
-    /// <summary>A world's base, K, from its distance (h) and its air.</summary>
-    public static double BaseKelvin(double habitable, Air air) => Sunlight.AirlessKelvin(habitable) * Warming(air);
+    /// <summary>A world's base, K, from its distance (h) and its air's thickness (0: none), all of its air that warms it.</summary>
+    public static double BaseKelvin(double habitable, double thickness) => Sunlight.AirlessKelvin(habitable) * Warming(thickness);
 
-    /// <summary>The distance (h) at which a world with this air has this base, °C: <see cref="BaseKelvin"/> turned round.</summary>
-    public static double HabitableFor(double baseC, Air air) => Math.Pow(Sunlight.AirlessKelvin(1) * Warming(air) / (baseC + 273.15), 2);
+    /// <summary>The distance (h) at which a world with air this thick has this base, °C: <see cref="BaseKelvin"/> turned round.</summary>
+    public static double HabitableFor(double baseC, double thickness) => Math.Pow(Sunlight.AirlessKelvin(1) * Warming(thickness) / (baseC + 273.15), 2);
 
-    static double Warming(Air air) => Absorbed * (1 + Greenhouse * Math.Pow(air.Thickness, GreenhousePower));
+    static double Warming(double thickness) => Absorbed * (1 + Greenhouse * Math.Pow(thickness, GreenhousePower));
 
     /// <summary>The narrowest a band is, km: a band you cross in some ten minutes' walk, wide enough to be a region and not a stripe.</summary>
     public const double FloorKm = 1;
@@ -241,7 +241,7 @@ public sealed class ClimateField
         Shift = shift;
         Sunlight sun = spec.Sunlight;
         double air = spec.Air.Thickness;
-        BaseBeforeC = BaseKelvin(sun.Habitable, spec.Air) - 273.15;
+        BaseBeforeC = BaseKelvin(sun.Habitable, air) - 273.15;
         _light = LightRows(sun);
         double range = _light.Max() - _light.Min();
         _amp = (BaseBeforeC + 273.15) * AmpShare(_light, air);
@@ -304,12 +304,12 @@ public sealed class ClimateField
         public Reach At(double baseC) => new(baseC, baseC + (baseC + 273.15) * Warmest, baseC + (baseC + 273.15) * Coldest);
     }
 
-    /// <summary>Its spread from its sunlight's tilt (or lock) and its air, whatever its distance: the same for every orbit.</summary>
-    public static Spread SpreadOf(Sunlight sun, Air air)
+    /// <summary>Its spread from its sunlight's tilt (or lock) and its air's thickness (0: none), whatever its distance: the same for every orbit.</summary>
+    public static Spread SpreadOf(Sunlight sun, double thickness)
     {
         double[] light = LightRows(sun);
         int land = sun.Locked ? Rows - 1 : (int)Math.Round(CapEdge * (Rows - 1));
-        double share = AmpShare(light, air.Thickness), max = double.MinValue, min = double.MaxValue;
+        double share = AmpShare(light, thickness), max = double.MinValue, min = double.MaxValue;
         for (int r = 0; r <= land; r++)
         {
             max = Math.Max(max, light[r]);
@@ -318,8 +318,8 @@ public sealed class ClimateField
         return new Spread(share * (max - 1), share * (min - 1));
     }
 
-    /// <summary>A world's field in its three figures (<see cref="Reach"/>), from its sunlight and its air alone.</summary>
-    public static Reach ReachOf(Sunlight sun, Air air) => SpreadOf(sun, air).At(BaseKelvin(sun.Habitable, air) - 273.15);
+    /// <summary>A world's field in its three figures (<see cref="Reach"/>), from its sunlight and its air's thickness (0: none) alone.</summary>
+    public static Reach ReachOf(Sunlight sun, double thickness) => SpreadOf(sun, thickness).At(BaseKelvin(sun.Habitable, thickness) - 273.15);
 
     /// <summary>A world's field before its fall and today, from its record and its fall's shift (none: as it was).</summary>
     public static ClimateField Of(PlanetSpec spec, ClimateShift shift = default) => new(spec, shift);

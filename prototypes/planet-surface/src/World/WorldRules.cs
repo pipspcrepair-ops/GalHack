@@ -22,6 +22,9 @@ public sealed class WorldRules
     /// <summary>The coldest and the warmest its ground gets at sea level, °C.</summary>
     public readonly double ColdestC, HottestC;
 
+    /// <summary>Its mean at sea level today, °C: its field's base (<see cref="ClimateField.BaseC"/>).</summary>
+    public readonly double MeanC;
+
     readonly ClimateRules _scale;
     readonly PlanetSpec _spec;
 
@@ -34,7 +37,9 @@ public sealed class WorldRules
         _scale = scale;
         _spec = spec;
         Gravity = Units.StandardGravity * spec.GravityScale;
-        (ColdestC, HottestC) = (climate ?? ClimateField.Of(spec)).SeaLevelRange;
+        ClimateField field = climate ?? ClimateField.Of(spec);
+        (ColdestC, HottestC) = field.SeaLevelRange;
+        MeanC = field.BaseC;
         _air = spec.Air.Present ? spec.Air.Kind : null;
     }
 
@@ -65,10 +70,12 @@ public sealed class WorldRules
     /// <summary>
     /// Whether a sleeper lives out on it (owner, 9 Dec: a non-hostile world, breathable air and a climate a person survives outside
     /// in): its air at sea level breathed freely, not short of breath at all, at its most breathable sea-level temperature
-    /// (<see cref="BreathingC"/>), by the body's one breathing rule (<see cref="AirWord"/> is <c>open</c>; Director, 12 Dec). A lava
-    /// world fails it on its air, a frozen one on its cold air, a vacuum or barren one on having none.
+    /// (<see cref="BreathingC"/>), by the body's one breathing rule (<see cref="AirWord"/> is <c>open</c>; Director, 12 Dec); and its
+    /// climate survived outside: its mean at sea level (<see cref="MeanC"/>) inside the body's ambient comfort, no hard air at it
+    /// (<see cref="TemperatureRules.HardToBreathe"/>). A lava world fails it on its air, a frozen one on its cold, a cold one with one
+    /// mild belt on its mean, a vacuum or barren one on having no air.
     /// </summary>
-    public bool Livable(VitalsRules body) => AirWord(body) == "open";
+    public bool Livable(VitalsRules body) => AirWord(body) == "open" && body.Temperature.HardToBreathe(MeanC) == 0;
 
     /// <summary>
     /// Its air as the layers name it (world-layers.md, the air layer), by the body's one breathing rule
