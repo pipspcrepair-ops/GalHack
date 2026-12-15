@@ -490,3 +490,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Unbuilt world types (15 Dec): "We also have more world and terrain types that haven't been introduced yet. Should we beginning working on these now, too, or is it safe to leave them until later?"; told safe to leave with an on-paper check in the split: "Yes, add the check"
 - Landforms and types (15 Dec): "Do you think discrete land forms separate from world types makes sense?"; told yes, with the odds better taken from the world's facts than its type: "Yes, from world facts"
 - Device depth (15 Dec): "The old version of the core block was detailed, but the new version isn't?", "Huh, can we have depth on faces while also showing that visually it's a block that seals?", "The plane faces look pretty bad", then "Yes, restore depth"
+- Height cooling (15 Dec, on the Director's question: real about 6.5 °C per km, scaled 25 to 30, or keep 55): "Scaled, 25–30"
