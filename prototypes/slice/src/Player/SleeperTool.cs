@@ -214,7 +214,7 @@ public sealed class SleeperTool
         Vector3 eye = _eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
         GalHack.Terrain.Ground terrain = Zone.HasGround ? Zone.Planet.Terrain : null; // (space has no ground to dig)
         GroundHit met = default;
-        HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out met);
+        HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out met) && GroundWork.Within(met.Cell, eye, _rules.Reach); // (a cell it reaches the whole of: it digs nothing past its reach)
         Int3 cell = met.Cell;
         float ground = met.Distance;
         // The nearest thing the beam meets: a structure's block (the one you are in, from inside) or a device nearer than the
