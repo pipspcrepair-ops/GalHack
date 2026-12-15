@@ -41,6 +41,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Scanner**: one object, made in the suit fabricator; core structures have their own scanner block (4 Dec) → §9
 - **No O2 or water generators**: "The 02 and water generators are out of the game" (4 Dec) → §13
 - **Fuels are refined**: warp and fold materials are refined into fuel before use (4 Dec) → §13
+- **Tools dig only within reach** (15 Dec, the owner's choice among the designer's options, relayed by the designer): a dig pulse never removes ground past the tool's own reach, so a pit always stays inside what dug it and anything in it can still be hit; one rule in the shared dig step for the Sleeper tool, drills and mining lasers. Today a drill's pulse wears a 2 m sphere at its 4 m reach and the T2 laser's 1.42 m at 10 m, so a creature under it drops below reach and survives on soft ground. → §10 "Digging terrain"
 
 ### Cores, modes and vessels
 

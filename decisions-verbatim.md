@@ -460,3 +460,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On slice D fetching OpenStreetMap street data for about a dozen towns (15 Dec, a few MB, out of git): "Yes, allow it"
 - On root fixes reaching every agent (15 Dec), after "Fixing problems at the root rather than applying bandaids is a rule for all agents, right?": "Yes, add it to every brief"
 - Then (15 Dec), on Planning's caveats (every world the rule applies to; sampled proof; a root fix bigger than the job is reported and placed, never patched or grown into a rewrite): "Yes, add that clause"
+- On dig pulses going deeper than the tool reaches (15 Dec, in the designer's session, relayed): the owner picked "Tools dig only within reach": "Game rule: a pulse never removes ground past the tool's own reach, so a pit always stays inside what dug it and anything in it can still be hit."
