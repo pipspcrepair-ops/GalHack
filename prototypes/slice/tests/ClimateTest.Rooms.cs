@@ -51,10 +51,10 @@ public partial class ClimateTest
     }
 
     /// <summary>STAGING: the world's climate pinned to one temperature (a cold or a hot world) without leaving this one.</summary>
-    static (double, double) Pin(PlanetSurface.World.ClimateRules climate, double c)
+    Func<double, double> Pin(double c)
     {
-        var was = (climate.ColdestC, climate.HottestC);
-        climate.ColdestC = climate.HottestC = c;
+        Func<double, double> was = Zone.FieldStandIn;
+        Zone.FieldStandIn = _ => c;
         return was;
     }
 
@@ -79,12 +79,12 @@ public partial class ClimateTest
             $"a door in its wall, shut, and its generator on: sealed and powered ({placed}, powered {room.Powered}, {suit.Room}; aboard {Me.Aboard?.Name ?? "nothing"}, sealed rooms {GalHack.Structures.Rooms.Detect(s).Sealed.Count()}, door open {BlockDoors.IsOpen(room, doorCell)})");
         if (suit.Air == null) yield break;
         _game.ClockScale = AirSpeedUp;
-        (double, double) was = (climate.ColdestC, climate.HottestC);
+        Func<double, double> was = Zone.FieldStandIn;
 
         // A cold world and a hot one: the room starts as the outside and eases to comfortable.
         foreach (double world in new[] { -40.0, 60.0 })
         {
-            Pin(climate, world);
+            Pin(world);
             foreach (int x in _drive.Wait(2)) yield return x;
             double outside = OutsideC;
             suit.Air.Temperature = outside; // STAGING: as if it had stood a long while unpowered
@@ -103,7 +103,7 @@ public partial class ClimateTest
         }
 
         // Power off on the cold world: it holds, then drifts toward the outside, its oxygen too.
-        Pin(climate, -40);
+        Pin(-40);
         Planets.Gen.AirKind air = Zone.Planet.Sky.Air.Kind;
         double o2 = climate.OxygenByAir[air];
         climate.OxygenByAir[air] = 4; // STAGING: thin air outside, so the room's own can be seen to run down
@@ -177,7 +177,7 @@ public partial class ClimateTest
         Check(room.Powered && room.LifeSupportAir == 0 && !room.LifeSupport && suit.Room == RoomKind.Unpowered && !_game.UseLifeSupport(room),
             $"with no unit the powered room holds its air then drifts like an unpowered one ({suit.Room}), and the missing unit gives no air");
 
-        (climate.ColdestC, climate.HottestC) = was;
+        Zone.FieldStandIn = was;
         _game.ClockScale = 1;
     }
 
@@ -278,7 +278,7 @@ public partial class ClimateTest
         var land = sky.Land;
         sky.Land = null;
         sky.Snap(WeatherKind.Blizzard);
-        var was = Pin(climate, -30);
+        var was = Pin(-30);
         _game.ClockScale = AirSpeedUp;
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -292,7 +292,7 @@ public partial class ClimateTest
         Check(_game.Suit.Room == RoomKind.None && Math.Abs(opened - OutsideC) < 0.5,
             $"its door open, it is the blizzard's: {opened:F0} Â°C ({OutsideC:F0} outside)");
         door.Target = 0f;
-        (climate.ColdestC, climate.HottestC) = was;
+        Zone.FieldStandIn = was;
         _game.ClockScale = 1;
         sky.Snap(WeatherKind.Clear);
         sky.Land = land;

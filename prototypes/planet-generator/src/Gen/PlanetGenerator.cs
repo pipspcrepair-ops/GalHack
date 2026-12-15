@@ -10,8 +10,9 @@ namespace Planets.Gen;
 /// seed: the noise passes run in parallel but every cell depends only on its own coordinates.
 ///
 /// Order matters and follows the design document: continents and oceans first (sea level by
-/// quantile), then rivers (they need the final terrain), then climate (it needs to know where
-/// water is), then biomes, then resource deposits on the finished ground.
+/// quantile), then the temperature (the world's one field, known before the rivers), then rivers
+/// (they need the final terrain), then humidity (it needs to know where water is), then biomes,
+/// then resource deposits on the finished ground.
 /// </summary>
 public static class PlanetGenerator
 {
@@ -21,7 +22,8 @@ public static class PlanetGenerator
     public const float BareFloor = 5f;
 
     /// <param name="times">its build's times, which the map's parts are added to ("terrain: ..."); none given: not kept</param>
-    public static WorldMap Generate(PlanetSpec spec, float cellSize = DefaultCellSize, BuildTimes times = null)
+    /// <param name="shift">what its fall did to its climate (<see cref="ClimateShift.Of"/>); none: as it was</param>
+    public static WorldMap Generate(PlanetSpec spec, float cellSize = DefaultCellSize, BuildTimes times = null, ClimateShift shift = default)
     {
         times ??= new BuildTimes();
         var watch = Stopwatch.StartNew();
@@ -29,7 +31,7 @@ public static class PlanetGenerator
         void Lap(string part) { double t = watch.Elapsed.TotalMilliseconds; times.Add($"terrain: {part}", t - lap); lap = t; }
         ArchetypeDef def = Archetypes.For(spec);
         var model = new TerrainModel(spec, def);
-        var map = new WorldMap(spec, def, model, cellSize);
+        var map = new WorldMap(spec, def, model, cellSize, shift);
         int w = map.Width, h = map.Height, n = map.Count;
 
         // Continents, mountains, volcanoes and craters, before sea level exists.
@@ -93,10 +95,12 @@ public static class PlanetGenerator
         });
         Lap("landforms");
 
+        Climate.Temperature(map);
+        Lap("temperature");
         Hydrology.Run(map, rain, riverArea);
         Lap("hydrology");
-        Climate.Run(map, dry);
-        Lap("climate");
+        Climate.Moisture(map, dry);
+        Lap("moisture");
         BiomeRules.Run(map);
         Lap("biomes");
 

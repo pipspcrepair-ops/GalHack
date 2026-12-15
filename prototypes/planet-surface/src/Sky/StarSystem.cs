@@ -465,17 +465,7 @@ public sealed class StarSystem
     public static int ZoneAt(double h) => h < 0.4 ? 1 : h < 0.75 ? 2 : h < 0.95 ? 3 : h < 1.35 ? 4 : h < 1.7 ? 5 : h < 2.7 ? 6 : h < 10.0 ? 7 : 8;
 
     /// <summary>A world's temperature with no air, K.</summary>
-    public static double TemperatureAt(double h) => 278.0 / Math.Sqrt(h);
-
-    /// <summary>Where a world of this type belongs: position decides type, so an anchor's kind a set fixes picks the slot it can only have come from.</summary>
-    static double HomeHabitable(Archetype type, float roll) => type switch
-    {
-        Archetype.Temperate => 0.97 + 0.36 * roll,
-        Archetype.Arid => 0.45 + 0.48 * roll,
-        Archetype.Ice => 1.75 + 0.9 * roll,
-        Archetype.Lava => 0.22 + 0.16 * roll,
-        _ => 0.8 + 0.85 * roll,
-    };
+    public static double TemperatureAt(double h) => Sunlight.AirlessKelvin(h);
 
     /// <summary>The system of a catalogue star, carrying <paramref name="set"/>: the one way every star gets its system.</summary>
     public static StarSystem Of(Galaxy galaxy, int star, Requirements set) => Generate(galaxy.Stars[star].Kind, galaxy.SystemSeed(star), set);
@@ -485,7 +475,7 @@ public sealed class StarSystem
     /// set's fixed facts (<see cref="Requirements"/>; <see cref="Requirements.None"/>: a system as its star makes it), every
     /// other fact rolled. The same star, seed and set always give the same system. Its anchor, the world its frames hang on, is its
     /// inner chain's slot nearest the temperate band and the kind its zone makes it (<see cref="TypeOf"/>), as every body; a set
-    /// that fixes its kind places it where a world of that kind can only have come from (<see cref="HomeHabitable"/>). Its size
+    /// that fixes its kind places it where a world of that kind can only have come from (<see cref="Sunlight.HomeHabitable"/>). Its size
     /// is the set's or a rolled one.
     /// </summary>
     public static StarSystem Generate(StarKind kind, ulong seed, Requirements set)
@@ -554,7 +544,7 @@ public sealed class StarSystem
 
         // The chains, in h (step 3). The anchor is the inner slot nearest the temperate band's aim, h 1.0 to 1.3, or a fixed kind's
         // own slot; 70% of chains, and every one whose anchor's kind is fixed, are scaled to put it there, keeping their spacing.
-        double aim = anchorKind is (Archetype fixedKind, _) ? HomeHabitable(fixedKind, next()) : 1.0 + 0.3 * next();
+        double aim = anchorKind is (Archetype fixedKind, _) ? Sunlight.HomeHabitable(fixedKind, next()) : 1.0 + 0.3 * next();
         var inner = new List<double>();
         double ratio = 1.45 + 0.5 * next();
         for (double h = 0.28 + 0.14 * next(); h < 2.4; h *= ratio) inner.Add(h);
@@ -863,13 +853,27 @@ public sealed class StarSystem
             // heated moon, or a kind a set fixed, keeps its own kind without air.
             bool vacuum = airFixed.TryGetValue(b, out bool fixedAir) ? fixedAir : PlanetSpec.RollsAirless(b.Anchor.Key, width);
             if (vacuum && !kindFixed && !TidallyHeated(b)) (type, variant) = (Archetype.Barren, Archetypes.BarrenVariant(b.Zone >= 5, PlanetSpec.Heavy(width)));
-            PlanetSpec spec = PlanetSpec.Roll(b.Anchor.Key, type, variant, width, vacuum, Kind);
+            PlanetSpec spec = PlanetSpec.Roll(b.Anchor.Key, type, variant, width, vacuum, Kind, SunlightOf(b));
             // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
             b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
             // A rocky world's ring, the home body's too: rare (only the ringed kinds, start-sized or bigger); a moon never has one (owner, 17 Nov).
             ArchetypeLook look = ArchetypeLook.For(b.Spec);
             b.Ring = RingOf(b, b.Kind == OrbiterKind.Planet && width >= PlanetSpec.StartWidthKm && look.Ring, look.RingColor, widths);
         }
+    }
+
+    /// <summary>
+    /// A body's sunlight (<see cref="Sunlight"/>): its habitable distance, and its tilt, the angle between its axis and the pole of the
+    /// orbit that carries it round the star (its own, or for a moon its world's). No body is locked yet: the sky has no locked
+    /// bodies to show it (F11 waits on that).
+    /// </summary>
+    static Sunlight SunlightOf(Orbiter b)
+    {
+        Orbiter round = b;
+        while (round.Parent is { Kind: not OrbiterKind.Star } parent) round = parent;
+        double sn = Math.Sin(round.Node), cn = Math.Cos(round.Node), si = Math.Sin(round.Inclination);
+        var pole = new D3(si * sn, -Math.Cos(round.Inclination), si * cn);
+        return new Sunlight(b.Habitable, Math.Acos(Math.Clamp(Math.Abs(b.Axis.Normalized.Dot(pole)), 0, 1)), false);
     }
 
     /// <summary>The type a world's place makes it, from the zone table in docs/solar-systems.md, in the types the generator has.</summary>

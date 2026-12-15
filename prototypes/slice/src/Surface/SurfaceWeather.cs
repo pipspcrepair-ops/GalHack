@@ -523,7 +523,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         WeatherSim sim = null;
         for (ulong k = 0; k < 1024; k++)
         {
-            sim = new WeatherSim(data, archetype, Hash.Of(planet.Spec.Seed, k), WeatherKind.Clouds, world);
+            sim = new WeatherSim(data, archetype, Hash.Of(planet.Spec.Seed, k), WeatherKind.Clouds, world, (float)planet.Map.Climate.BaseC);
             sim.EnsureTimeline(CalmOpening);
             bool calm = true;
             foreach (Segment s in sim.Timeline)
@@ -539,7 +539,6 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         sim.WorldSize = new Vector2((float)planet.Width, (float)planet.Height);
         sim.OpenWater = (x, z) => OpenWater(planet, x, z);
         sim.Land = LandOf(planet, data.Regions);
-        sim.MeanWarmth = planet.Map.Temperature.Average();
         return sim;
     }
 
@@ -568,7 +567,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
 
     /// <summary>
     /// The land and climate at a point as the weather reads it, off the world map: its height, slope,
-    /// humidity and warmth, its sea, and how wooded and how loose its ground is by biome (the weather
+    /// humidity and temperature today (°C), its sea, and how wooded and how loose its ground is by biome (the weather
     /// data's tables).
     /// </summary>
     public static Func<float, float, Ground> LandOf(PlanetWorld planet, RegionRules rules) => LandOf(planet.Map, rules);

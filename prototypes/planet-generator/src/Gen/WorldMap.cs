@@ -51,8 +51,20 @@ public sealed class WorldMap
     /// </summary>
     public const float SeaFrom = -1.5f;
 
-    public readonly float[] Temperature;  // 0 frozen .. 1 scorching
-    public readonly float[] Humidity;     // 0 bone dry .. 1 saturated
+    /// <summary>
+    /// The world's one temperature field (<see cref="ClimateField"/>): its base, belts and bands, before its fall and today. Everything
+    /// that reads its warmth reads it, or <see cref="Temperature"/>, which is made from it.
+    /// </summary>
+    public readonly ClimateField Climate;
+
+    /// <summary>Its temperature by cell today, °C: its field at sea level, colder with height, the weather's noise on it (<see cref="Planets.Gen.Climate.Temperature"/>).</summary>
+    public readonly float[] Temperature;
+
+    /// <summary>A cell's temperature before its fall, °C: what the old world built for.</summary>
+    public float TemperatureBefore(int cell) => Temperature[cell] - (float)Climate.Shift.Degrees;
+    public readonly float[] Humidity;     // 0 bone dry .. 1 saturated, today
+    /// <summary>Its humidity by cell before its fall (<see cref="ClimateShift.Water"/>): what the old world built for.</summary>
+    public readonly float[] HumidityBefore;
     public readonly float[] Special;      // the archetype's special field: heat, hotspots, spores...
     public readonly float[] Slope;        // rise over run
     public readonly float[] RiverFlow;    // catchment in km² where a river runs, else 0
@@ -69,11 +81,12 @@ public sealed class WorldMap
     public float LandFraction { get; internal set; }
     public double GenerationMs { get; internal set; }
 
-    public WorldMap(PlanetSpec spec, ArchetypeDef def, TerrainModel model, float cellSize)
+    public WorldMap(PlanetSpec spec, ArchetypeDef def, TerrainModel model, float cellSize, ClimateShift shift = default)
     {
         Spec = spec;
         Def = def;
         Model = model;
+        Climate = model.Climate.With(shift);
         CellSize = cellSize;
         Width = (int)Math.Round(spec.WidthMeters / cellSize);
         Height = (int)Math.Round(spec.HeightMeters / cellSize);
@@ -82,6 +95,7 @@ public sealed class WorldMap
         SeaDepth = new float[n];
         Temperature = new float[n];
         Humidity = new float[n];
+        HumidityBefore = new float[n];
         Special = new float[n];
         Slope = new float[n];
         RiverFlow = new float[n];

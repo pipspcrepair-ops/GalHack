@@ -208,8 +208,8 @@ public partial class SurfaceZone : Node3D
     /// <summary>The game it is in, set by whoever makes the world: its galaxy clock (<see cref="Slice.Game.Game.DaysIn"/>) is read through it, as its settings are.</summary>
     public Slice.Game.Game Game;
 
-    /// <summary>This world's own rules, from its spec: its gravity and its temperature range.</summary>
-    public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate);
+    /// <summary>This world's own rules, from its spec: its gravity and its temperature range (its field today once it is made, its record's till then).</summary>
+    public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate, Planet == null ? null : Planet.Map.Climate);
     WorldRules _rules;
 
     // ---- Its facts (ARCHITECTURE.md 8): every world has every system; what it holds follows from these, never from its layer ----
@@ -441,6 +441,7 @@ public partial class SurfaceZone : Node3D
     {
         Planet = _building.Result;
         _building = null;
+        _rules = null; // its rules read its made world's field today from here on
         Game.Worlds.Identify(this);
         if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
 

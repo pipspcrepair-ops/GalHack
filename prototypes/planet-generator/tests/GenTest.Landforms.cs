@@ -196,7 +196,7 @@ public partial class GenTest
             WorldMap map = PlanetGenerator.Generate(spec);
             fjordWorlds++;
             for (int k = 0; k < map.Count; k++)
-                if (map.Landform[k] == (byte)Landform.Fjords) fjordTemps.Add(map.Temperature[k]);
+                if (map.Landform[k] == (byte)Landform.Fjords) fjordTemps.Add(ClimateField.Warmth(map.Temperature[k]));
         }
         fjordTemps.Sort();
         float fjord95 = fjordTemps.Count > 0 ? fjordTemps[(int)(fjordTemps.Count * 0.95f)] : 0f;

@@ -198,7 +198,7 @@ public sealed class ColorMap
         {
             int i = k % map.Width, j = k / map.Width;
             var biome = (Biome)map.Biome[k];
-            Rgb c = palette.Land(biome, map.Temperature[k], map.Humidity[k]);
+            Rgb c = palette.Land(biome, ClimateField.Warmth(map.Temperature[k]), map.Humidity[k]);
             float drift = tone.Fbm(map.Model.Torus.At(map.CellX(i), map.CellY(j)), 64);
             color[k] = c * (1f + 0.07f * drift);
             lit[k] = BiomeLook.Glow(biome) * (look.GlowingNights ? 3f : 1f);

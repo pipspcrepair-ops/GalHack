@@ -216,7 +216,7 @@ public sealed class GroundPalette
             var biome = (Biome)map.Biome[k];
             // The soil the cell's own climate weathers from the world's rock (or the mineral the biome is), under the
             // colour of whatever grows on it: russet under russet trees, bare where nothing grows.
-            float warm = map.Temperature[k], wet = map.Humidity[k];
+            float warm = ClimateField.Warmth(map.Temperature[k]), wet = map.Humidity[k];
             _cells[k] = verdure is GalHack.Plants.Tone v ? colours.Land(biome, warm, wet, new Rgb(v.R, v.G, v.B)) : colours.Ground(biome, warm, wet);
             _glow[k] = biome switch { Biome.LavaField => 1f, Biome.HotSpring => 0.12f, Biome.GlowMoss => 0.1f, _ => 0f };
         }

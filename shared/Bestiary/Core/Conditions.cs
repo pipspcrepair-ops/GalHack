@@ -76,16 +76,16 @@ public sealed class WorldConditions
     };
 
     /// <summary>A world's conditions from its spec; the same spec always gives the same world. Its air's oxygen, and whether that is bad air, its world sets (<see cref="Oxygen"/>, <see cref="BadAir"/>).</summary>
-    public static WorldConditions Of(PlanetSpec spec, float alienness = 0.25f, bool bloom = false)
+    /// <param name="climate">its temperature field today (its map's); none given, its record's, no fall on it</param>
+    public static WorldConditions Of(PlanetSpec spec, float alienness = 0.25f, bool bloom = false, ClimateField climate = null)
     {
-        ArchetypeDef def = Archetypes.For(spec);
         var rng = Rng.For(spec.Seed, "conditions");
         var w = new WorldConditions
         {
             Seed = spec.Seed,
             Alienness = alienness,
             Bloom = bloom,
-            TempC = Mathf.Lerp(-45f, 65f, def.BaseTemperature),
+            TempC = (float)(climate ?? ClimateField.Of(spec)).BaseC,
             Radiation = RadiationOf(spec.Archetype),
             // Its air as its record has it.
             Vacuum = spec.Airless,

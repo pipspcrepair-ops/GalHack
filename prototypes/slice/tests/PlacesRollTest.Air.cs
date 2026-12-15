@@ -98,7 +98,7 @@ public partial class PlacesRollTest
                 {
                     first.Have();
                     var context = new BuildContext { Share = sys.Share(b) };
-                    air0 = PoiSiting.LayersOf(lib, PlanetGenerator.Generate(spec), PlanetWorld.ProfileOf(spec, context), context, context.Share.Depth).Fact("air0");
+                    air0 = PoiSiting.LayersOf(lib, spec, PlanetWorld.ProfileOf(spec, context), context, context.Share.Depth).Fact("air0");
                     GD.Print($"  (temperate case: variant {spec.Variant}, {spec.Air.Kind} air {spec.Air.Thickness:F2} thick, {spec.WidthKm} km (seed {spec.Seed}): {word}, air0 {air0})");
                     yield return 0;
                 }
@@ -120,7 +120,7 @@ public partial class PlacesRollTest
                 want.Have();
                 PlanetSpec spec = found.Spec;
                 var context = new BuildContext { Share = sys.Share(found) };
-                WorldRoll roll = PoiSiting.LayersOf(lib, PlanetGenerator.Generate(spec), PlanetWorld.ProfileOf(spec, context), context, context.Share.Depth);
+                WorldRoll roll = PoiSiting.LayersOf(lib, spec, PlanetWorld.ProfileOf(spec, context), context, context.Share.Depth);
                 rolled++;
                 string air0 = roll.Fact("air0");
                 GD.Print($"  (air case: {spec.Air.Kind} air, {spec.Air.Thickness:F2} thick, {spec.WidthKm} km {spec.Archetype} (seed {spec.Seed}): the rule says {Ruled(spec)}, air0 {air0})");

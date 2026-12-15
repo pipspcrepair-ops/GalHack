@@ -10,9 +10,8 @@ namespace PlanetSurface.World;
 
 /// <summary>
 /// One world's own rules, read from its spec, never the start world's (root-fix T1.3). Its gravity is standard g times its
-/// size's scale (<see cref="PlanetSpec.GravityScale"/>, DESIGN.md: gravity from size alone). Its temperatures are its
-/// generator's temperature field on the game's climate scale (the slice's data/slice.json climate): any point's reading in °C, and
-/// its range, the coldest and warmest its ground gets at sea level (<see cref="ArchetypeDef.SeaLevelTemperature"/>). Its oxygen
+/// size's scale (<see cref="PlanetSpec.GravityScale"/>, DESIGN.md: gravity from size alone). Its temperatures are its one
+/// temperature field's (<see cref="ClimateField"/>), today's: its range, the coldest and warmest its ground gets at sea level. Its oxygen
 /// is its kind of air's figure (T1.4), and its air's thickness thins with height (owner, 30 Nov).
 /// </summary>
 public sealed class WorldRules
@@ -29,19 +28,15 @@ public sealed class WorldRules
     /// <summary>Its kind of air, or none: its record's (<see cref="PlanetSpec.Air"/>).</summary>
     readonly AirKind? _air;
 
-    public WorldRules(PlanetSpec spec, ClimateRules scale)
+    /// <param name="climate">its temperature field today (its map's, <see cref="WorldMap.Climate"/>); none given, its record's alone, no fall on it</param>
+    public WorldRules(PlanetSpec spec, ClimateRules scale, ClimateField climate = null)
     {
         _scale = scale;
         _spec = spec;
         Gravity = Units.StandardGravity * spec.GravityScale;
-        var (coldest, warmest) = Archetypes.For(spec).SeaLevelTemperature;
-        ColdestC = Celsius(coldest);
-        HottestC = Celsius(warmest);
+        (ColdestC, HottestC) = (climate ?? ClimateField.Of(spec)).SeaLevelRange;
         _air = spec.Air.Present ? spec.Air.Kind : null;
     }
-
-    /// <summary>A reading of its temperature field (0 to 1) in °C.</summary>
-    public double Celsius(float field) => _scale.ColdestC + (_scale.HottestC - _scale.ColdestC) * field;
 
     /// <summary>
     /// The oxygen in its air, %: its kind of air's (data/slice.json climate.oxygenByAir), none with no air. The world's one figure,
@@ -124,16 +119,12 @@ public sealed class WorldRules
 }
 
 /// <summary>
-/// The planet's climate as the suit feels it (the slice's data/slice.json climate): the generator's temperature field (0 frozen to 1
-/// scorching) spread over a range, each kind of air's oxygen and toxicity, how the air thins with height, rooms' air and the
-/// weather's harm.
+/// The planet's climate as the suit feels it (the slice's data/slice.json climate): the day's swing on the world's temperature
+/// field (its height's lapse is the field's, ClimateField.LapseC), each kind of air's oxygen and toxicity, how the air thins with height, rooms' air and the weather's harm.
 /// </summary>
 public sealed class ClimateRules
 {
-    public double ColdestC { get; set; } = -45;
-    public double HottestC { get; set; } = 65;
     public double DayNightSwing { get; set; } = 7;
-    public double LapsePerKm { get; set; } = 6.5;
     /// <summary>Oxygen in a world's air, %, by its kind of air: every kind has its figure (<see cref="WorldRules.Oxygen"/>).</summary>
     public Dictionary<AirKind, double> OxygenByAir { get; set; } = new();
     /// <summary>Whether a kind of air is toxic, never breathed without the helmet whatever its oxygen: every kind has its flag (<see cref="WorldRules.Toxic"/>).</summary>

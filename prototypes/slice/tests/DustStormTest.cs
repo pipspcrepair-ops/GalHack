@@ -50,9 +50,9 @@ public partial class DustStormTest : Node
 
     WeatherSim Sim(World w) => Sim(w, (ulong)_rng.NextInt64());
 
-    WeatherSim Sim(World w, ulong seed) => new(_data, SurfaceWeather.ArchetypeFor(w.Spec), seed)
+    WeatherSim Sim(World w, ulong seed) => new(_data, SurfaceWeather.ArchetypeFor(w.Spec), seed, baseC: (float)w.Map.Climate.BaseC)
     {
-        Land = w.Land, WorldSize = new Vector2((float)w.Map.WidthMeters, (float)w.Map.HeightMeters), MeanWarmth = w.Map.Temperature.Average(),
+        Land = w.Land, WorldSize = new Vector2((float)w.Map.WidthMeters, (float)w.Map.HeightMeters),
         GroundHeight = (x, z) => MathF.Max(0f, w.Map.Sample(w.Map.Elevation, Mathx.WrapX(x, w.Map.WidthMeters), Mathx.Wrap(z, w.Map.HeightMeters))),
     };
 

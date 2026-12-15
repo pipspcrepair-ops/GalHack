@@ -38,6 +38,9 @@ public sealed class TerrainModel
     /// <summary>Which landform holds where, and how strongly (the region layer).</summary>
     public LandformLayer Landforms { get; }
 
+    /// <summary>Its one temperature field as it was before any fall (<see cref="ClimateField"/>): its land was shaped under it.</summary>
+    public readonly ClimateField Climate;
+
     /// <summary>This world's landforms and their shares.</summary>
     public LandformMix Mix => Landforms.Mix;
 
@@ -125,6 +128,7 @@ public sealed class TerrainModel
         _coneGrid = new FeatureGrid(Width, Height, 900, _seed, 23, 0.8f);
         _ringGrid = new FeatureGrid(Width, Height, 2300, _seed, 24, 0.8f);
 
+        Climate = ClimateField.Of(spec);
         // The landform layer: placed on the continents' large shape, before any landform relief.
         LandformMix mix = LandformMix.Roll(spec, def);
         _archipelago = spec.Has(Modifier.Archipelago) || (mix.Single && mix.Dominant == Landform.Archipelago);

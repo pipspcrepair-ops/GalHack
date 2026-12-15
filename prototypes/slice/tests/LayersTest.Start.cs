@@ -38,7 +38,7 @@ public partial class LayersTest
             WorldMap map = PlanetGenerator.Generate(spec);
             float depth = place.Share(place.Body).Depth;
             WorldProfile startProfile = PlanetWorld.ProfileOf(spec, start), plainProfile = PlanetWorld.ProfileOf(spec, plain);
-            WorldRoll startRoll = PoiSiting.LayersOf(_lib, map, startProfile, start, depth), plainRoll = PoiSiting.LayersOf(_lib, map, plainProfile, plain, depth);
+            WorldRoll startRoll = PoiSiting.LayersOf(_lib, map.Spec, startProfile, start, depth), plainRoll = PoiSiting.LayersOf(_lib, map.Spec, plainProfile, plain, depth);
             string Print(WorldProfile p, WorldRoll r) => $"{p} | {r} | {string.Join(", ", r.Facts.OrderBy(f => f.Key).Select(f => $"{f.Key}={f.Value}"))}";
             compared++;
             if (Print(startProfile, startRoll) != Print(plainProfile, plainRoll))

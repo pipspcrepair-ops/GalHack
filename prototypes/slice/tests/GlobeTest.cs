@@ -492,9 +492,9 @@ public partial class GlobeTest : Node
         GD.Print($"  (globe weather: {spec}; -- --weather-seed={worldSeed} replays it)");
         Planets.Gen.WorldMap map = Planets.Gen.PlanetGenerator.Generate(spec);
         var size = new Vector2((float)map.WidthMeters, (float)map.HeightMeters);
-        var sim = new Weather.Model.WeatherSim(data, Slice.Surface.SurfaceWeather.ArchetypeFor(spec), (ulong)rng.NextInt64(), Weather.Model.WeatherKind.Thunderstorm)
+        var sim = new Weather.Model.WeatherSim(data, Slice.Surface.SurfaceWeather.ArchetypeFor(spec), (ulong)rng.NextInt64(), Weather.Model.WeatherKind.Thunderstorm, baseC: (float)map.Climate.BaseC)
         {
-            Land = Slice.Surface.SurfaceWeather.LandOf(map, data.Regions), WorldSize = size, MeanWarmth = map.Temperature.Average(),
+            Land = Slice.Surface.SurfaceWeather.LandOf(map, data.Regions), WorldSize = size,
         };
         var sky = PlanetSurface.Skies.SkySystem.For(spec);
         var observer = new Vector3((float)(rng.NextDouble() * size.X), 0f, (float)(rng.NextDouble() * size.Y));

@@ -570,7 +570,7 @@ public partial class WeatherTest : Node
     void ModifiersApply()
     {
         var sim = new WeatherSim(_data, "temperate", 1);
-        float baseTemp = sim.Archetype.BaseTemperature;
+        float baseTemp = sim.BaseC;
         bool allMatch = true;
         GD.Print($"      {"weather",-14}{"temp °C",9}{"visibility",12}{"solar",8}{"wind",8}  creatures");
         foreach (WeatherKind kind in Enum.GetValues<WeatherKind>())
@@ -596,7 +596,8 @@ public partial class WeatherTest : Node
         Check(Of(WeatherKind.Fog).CreatureActivity > clear.CreatureActivity && Of(WeatherKind.Hurricane).CreatureActivity < 0.3f,
             "creatures hunt in fog and hide from hurricanes");
 
-        var ice = new WeatherSim(_data, "ice", 1);
+        // A world's base is its own temperature field's (Planets.Gen.ClimateField), given to its weather: an ice world's, 30 °C colder.
+        var ice = new WeatherSim(_data, "ice", 1, baseC: sim.BaseC - 30f);
         ice.Snap(WeatherKind.Snow);
         sim.Snap(WeatherKind.Snow);
         Check(ice.Current.Temperature < sim.Current.Temperature - 20f, "the same weather is colder on an ice world");

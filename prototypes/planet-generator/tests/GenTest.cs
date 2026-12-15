@@ -257,7 +257,7 @@ public partial class GenTest : Node
                 if (Math.Abs(j - map.Height / 2) < band) { equatorT += map.Temperature[k]; equatorN++; }
             }
             for (int i = 0; i < map.Width; i++)
-                seamStep += Math.Abs(map.Temperature[map.Index(i, 0)] - map.Temperature[map.Index(i, map.Height - 1)]) / map.Width;
+                seamStep += Math.Abs(ClimateField.Warmth(map.Temperature[map.Index(i, 0)]) - ClimateField.Warmth(map.Temperature[map.Index(i, map.Height - 1)])) / map.Width;
             all.Sort();
             polar.Sort();
             float p99 = all.Count > 0 ? all[(int)(all.Count * 0.99f)] : 0f, max = all.Count > 0 ? all[^1] : 0f;
