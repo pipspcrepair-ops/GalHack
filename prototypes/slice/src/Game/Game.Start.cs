@@ -103,15 +103,19 @@ public partial class Game
         return sleeper;
     }
 
+    /// <summary>A sleeper's body as a pod holds it, and as the world's placement sets it down.</summary>
+    static readonly GalHack.Physics.StuckShape BodyShape = new(Survivor.Height, Survivor.Radius);
+
     /// <summary>
-    /// A new body for a sleeper, facing out of a pod: standing in the pod (at the start), where the pod takes it (<see cref="CryoPod.Takes"/>);
-    /// else, and waking again just outside it (<paramref name="inFront"/>), where the world's placement query puts it on the bunker's
-    /// floor, beside anything left there.
+    /// A new body for a sleeper, facing out of a pod: standing in the pod (at the start), which must take it (<see cref="CryoPod.Takes"/>):
+    /// a pod that can't hold a body refuses it, loudly, as a seat does, and nobody wakes anywhere else; or waking again just outside it
+    /// (<paramref name="inFront"/>), a step out, where the world's placement query puts it on the bunker's floor, beside anything left there.
     /// </summary>
     Survivor NewBody(SurfaceZone world, CryoPod pod, bool inFront = false)
     {
-        var shape = new GalHack.Physics.StuckShape(Survivor.Height, Survivor.Radius);
-        Vector3 feet = !inFront && pod.Takes(_sleepers, shape) ? pod.Stand : world.Placement.Spot(inFront ? pod.Front : pod.Stand, pod.Bunker.Ruin, shape);
+        Vector3 feet = inFront ? world.Placement.Spot(pod.Front, pod.Bunker.Ruin, BodyShape)
+            : pod.Takes(_sleepers, BodyShape) ? pod.Stand
+            : throw new InvalidOperationException($"{pod.Name}: its stand can't hold a body (something stands in it, or a sleeper is in or before it); nobody wakes in it");
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
         Vector3 outward = pod.Front - pod.Stand;
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);

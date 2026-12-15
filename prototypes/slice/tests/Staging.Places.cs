@@ -277,6 +277,20 @@ public sealed partial class Staging
     }
 
     /// <summary>
+    /// The owner's spot (15 Dec): standing in their own pod, its lid opened with F, the Sleeper tool in hand, the crosshair on the
+    /// pod's back wall from inside; the readout printed.
+    /// </summary>
+    IEnumerable<int> PodAim()
+    {
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
+        if (!Pod.Open) foreach (int x in _drive.Tap(Key.F)) yield return x;
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        Vector3 back = _game.Bunker.At(new Vector3(Pod.X, PlanetSurface.Poi.BuriedPlan.Floor + 1.4f, PlanetSurface.Poi.BuriedPlan.PodZ * PlanetSurface.Poi.BuriedPlan.Cell + 0.38f));
+        foreach (int x in _drive.LookAt(back, 30)) yield return x;
+        GD.Print($"podaim: {(Pod.Open ? "open" : "shut")} pod {Pod.Slot + 1}, feet {Pod.Stand.DistanceTo(_game.Survivor.WorldFeet):F2} m from its stand; the readout \"{_game.Tool.TargetLabel}\", {_game.Visor.BlockHealth() ?? "no health"}");
+    }
+
+    /// <summary>
     /// T1.13: the bunker from outside, in daylight and its world's own weather: the ground round its chamber and its way out, from off
     /// the front quarter of its way out (--side, --back, --up: metres across, out, and up from the higher of the ground there and the way out; 16, 28 and 6).
     /// </summary>

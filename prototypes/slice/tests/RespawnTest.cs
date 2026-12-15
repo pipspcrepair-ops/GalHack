@@ -52,6 +52,7 @@ public partial class RespawnTest : FocusScene
         Quiet(_game);
         _game.Died += (s, corpse, bag) => _deaths.Add((s, corpse, bag));
         foreach (int x in Pods()) yield return x;
+        foreach (int x in Aimed()) yield return x;
         foreach (int x in Deaths()) yield return x;
         foreach (int x in Emptied()) yield return x;
         foreach (int x in Home()) yield return x;
@@ -82,7 +83,20 @@ public partial class RespawnTest : FocusScene
     IEnumerable<int> Pods()
     {
         GD.Print("-- two sleepers, each woken in their own cryopod --");
-        _b = _game.AddSleeper();
+        // A pod that can't hold a body refuses it, loudly, and nobody wakes outside it: something standing in B's pod as B wakes.
+        CryoPod next = _game.Bunker.NextPod();
+        StaticBody3D plant = Plant(next);
+        foreach (int x in Ticks(2)) yield return x;
+        int had = _game.Sleepers.Count();
+        string refused = null;
+        try { _game.AddSleeper(); }
+        catch (InvalidOperationException e) { refused = e.Message; }
+        Sleeper woke = _game.Sleepers.Count() > had ? _game.Sleepers.Last() : null;
+        Check(refused != null && woke == null && !next.Alive,
+            $"a pod with something standing in it refuses a waking sleeper, loudly, and nobody wakes outside it ({refused ?? (woke == null ? "refused silently" : $"woke {woke.Body.WorldFeet.DistanceTo(next.Stand):F2} m from its stand")})");
+        plant.QueueFree();
+        foreach (int x in Ticks(2)) yield return x;
+        _b = woke ?? _game.AddSleeper();
         foreach (int x in Ticks(30)) yield return x;
         CryoPod pa = _game.PodOf(A), pb = _game.PodOf(_b);
         Bunker bunker = _game.Bunker;
@@ -124,7 +138,7 @@ public partial class RespawnTest : FocusScene
         string Gaps(CryoPod p, Sleeper s, out bool clear)
         {
             var (sides, under) = Clearance(p, s.Body.WorldFeet);
-            bool sees = !p.Clear(p.Stand + new Vector3(0.2f, 0f, 0f), shape);
+            bool sees = !p.Clear(p.Stand + (p.Bunker.At(Vector3.Right) - p.Bunker.At(Vector3.Zero)) * 0.2f, shape); // across it, toward a flank, whatever way the bunker faces
             clear = sides > 0f && MathF.Abs(under) <= 0.01f && sees;
             return $"pod {p.Slot + 1}: least gap to its sides, back, lid and roof {sides * 1000:F0} mm, soles {under * 1000:F0} mm over its base, the query {(sees ? "sees" : "doesn't see")} its flank";
         }
@@ -136,6 +150,80 @@ public partial class RespawnTest : FocusScene
         float outside = A.Body.WorldFeet.DistanceTo(pa.Front);
         Check(outside < 0.3f && pa.Open,
             $"A walks out of their open pod to its front, not wedged ({outside:F2} m from its front)");
+    }
+
+    // ---- Aiming at a device names it -----------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Where to stand and what to aim at, from in front, for each face of each device block in the bunker a person sees from its
+    /// room, in each cell it fills: an open pod's back (its lower and middle cells), flanks and base, a shut pod's lid (both), every
+    /// pod's roof band (its top cell), and an open pod's back, flanks and roof from inside it; and the Life Support's two cells from
+    /// the room. Each with the device's name.
+    /// </summary>
+    IEnumerable<(string Device, string Face, Vector3 Stand, Vector3 At)> Aims(Bunker b)
+    {
+        const float F = PlanetSurface.Poi.BuriedPlan.Floor, Z = PlanetSurface.Poi.BuriedPlan.PodZ * PlanetSurface.Poi.BuriedPlan.Cell;
+        foreach (CryoPod p in b.Pods)
+        {
+            float x = p.X;
+            var faces = new List<(string, Vector3)> { ("roof band", new Vector3(x, F + 2.185f, Z - 0.49f)) };
+            if (p.Open)
+                faces.AddRange(new[] { ("back, low", new Vector3(x, F + 0.6f, Z + 0.38f)), ("back, middle", new Vector3(x, F + 1.6f, Z + 0.38f)),
+                    ("port flank", new Vector3(x + 0.41f, F + 1.0f, Z)), ("starboard flank", new Vector3(x - 0.41f, F + 1.0f, Z)), ("base", new Vector3(x, F + 0.05f, Z - 0.1f)) });
+            else faces.AddRange(new[] { ("lid, low", new Vector3(x, F + 0.6f, Z - 0.465f)), ("lid, middle", new Vector3(x, F + 1.6f, Z - 0.465f)) });
+            foreach (var (face, at) in faces) yield return ("Cryopod", $"pod {p.Slot + 1} {face}", p.Front, b.At(at));
+            if (!p.Open) continue;
+            // And from inside it, standing in it, as the owner did (15 Dec): its back ahead and at its corners, its flanks, its roof.
+            float eye = F + GalHack.Structures.Looks.CryopodFloor + Slice.Player.Survivor.EyeHeight;
+            var inside = new[] { ("back, ahead", new Vector3(x, eye, Z + 0.38f)), ("back, port corner", new Vector3(x + 0.40f, eye, Z + 0.38f)),
+                ("back, starboard corner", new Vector3(x - 0.40f, eye, Z + 0.38f)), ("back, low", new Vector3(x, F + 0.4f, Z + 0.38f)),
+                ("port flank", new Vector3(x + 0.41f, eye, Z + 0.1f)), ("starboard flank", new Vector3(x - 0.41f, eye, Z + 0.1f)), ("roof", new Vector3(x, F + 2.125f, Z + 0.1f)) };
+            foreach (var (face, at) in inside) yield return ("Cryopod", $"pod {p.Slot + 1} inside, {face}", p.Stand, b.At(at));
+        }
+        const int lx = PlanetSurface.Poi.BuriedPlan.RoomX - 1, ly = PlanetSurface.Poi.BuriedPlan.RoomTop - 2, lz = -(PlanetSurface.Poi.BuriedPlan.RoomZ - 1);
+        Vector3 room = b.At(new Vector3(lx - 1.6f, F, lz + 1.6f));
+        string life = _game.Zone.Data.Catalogue.Type("life-support-t1").Name;
+        for (int k = 0; k < 2; k++) yield return (life, $"cell {k}", room, b.At(new Vector3(lx, ly + k, lz)));
+    }
+
+    /// <summary>The Sleeper tool's readout, aimed at each face of each device block in the bunker from in front, names that device.</summary>
+    IEnumerable<int> Aimed()
+    {
+        GD.Print("-- aiming at a device names that device --");
+        Bunker bunker = _game.Bunker;
+        GalHack.Structures.Structure s = bunker.Ruin.Structure;
+        var wrong = new List<string>();
+        int n = 0;
+        foreach (var (device, face, stand, at) in Aims(bunker).ToList())
+        {
+            A.Body.PlaceOutside(stand.ToNumerics());
+            foreach (int x in Ticks(4)) yield return x;
+            foreach (int x in _drive.LookAt(at, 4)) yield return x;
+            bool on = _game.Builder.AimTakeDown();
+            string said = _game.Builder.Verdict;
+            n++;
+            // What the look met: the collider and its layers, where (the bunker's frame), and the cell and block it maps to.
+            string met = "nothing";
+            if (_game.Zone.Look(A.Body, 6f, Mask.Solid, out LookHit hit))
+            {
+                string col = hit.Collider is CollisionObject3D c ? $"{c.Name} layer {c.CollisionLayer:X}" : hit.Collider?.GetType().Name ?? "none";
+                Vector3 local = bunker.Ruin.Body.ToLocal(hit.Point.ToNumerics()).ToGodot();
+                string block = s.TryGet(hit.Cell, out GalHack.Structures.Block blk) ? $"{s.TypeOf(blk).Id}{(blk.IsFiller ? " filler" : "")}" : "empty";
+                met = $"{col} shape {hit.Shape}, at {local.X:F2} {local.Y:F2} {local.Z:F2}, normal {hit.Normal.X:F1} {hit.Normal.Y:F1} {hit.Normal.Z:F1}, {(hit.Vessel == bunker.Ruin ? "the bunker" : hit.Vessel?.Structure.Name ?? "no vessel")} cell {hit.Cell}: {block}";
+            }
+            if (!on || !said.StartsWith(device)) wrong.Add($"{face}: \"{said}\" ({met})");
+        }
+        Check(n > 0 && wrong.Count == 0, $"aimed from in front at each face of each device in the bunker, the Sleeper tool's readout names that device ({n - wrong.Count} of {n}{(wrong.Count > 0 ? $"; {string.Join("; ", wrong)}" : "")})");
+    }
+
+    /// <summary>Something solid planted at a pod's stand, in the way of a body standing there (on the props' layer, which bodies collide with).</summary>
+    StaticBody3D Plant(CryoPod p)
+    {
+        var body = new StaticBody3D { Name = "Planted", CollisionLayer = GalHack.Physics.Layers.Props, CollisionMask = 0 };
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.3f, 0.3f, 0.3f) } });
+        p.World.AddChild(body);
+        body.Position = p.Stand + Vector3.Up * 0.9f;
+        return body;
     }
 
     /// <summary>

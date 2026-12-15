@@ -275,8 +275,8 @@ public partial class CryoPod : Node3D
     /// <summary>
     /// Whether its stand takes a body of this shape now: no sleeper in it or just in front of it (<see cref="Busy"/>), and the body's
     /// own capsule, standing on its base, overlaps nothing (the world's physics, with no room to spare). A pod is built for a body to
-    /// stand in, so a body wakes standing there; the open ground's search for room (<see cref="Placement.Spot"/>) is for where
-    /// nothing was made for one.
+    /// stand in, so a body wakes standing there; one that doesn't take it refuses it, as a seat refuses a body it can't hold, and the
+    /// open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
     /// </summary>
     public bool Takes(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape) => !Busy(sleepers) && Clear(Stand, shape);
 
