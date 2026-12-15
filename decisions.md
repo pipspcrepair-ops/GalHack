@@ -226,6 +226,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **No curvature drop, no shroud**: flat ground, a detailed globe from space, a visible cut between. "a visible cut is fine" (17 Nov); "There is no shroud" (22 Nov) → §4 "Seams", §22
 - **Celestial bodies are real**: same direction, size and phase from ground and space; the starscape is the real catalogue. "Celestial bodies aren't a decoratioN!!" (7 Nov) → §4
 - **Fold and warp arrivals**: a fold arrives in orbit of the star, a warp at a world's highest orbit (22 Nov) → solar-systems.md §8
+- **Other zones are seen from the galaxy clock** (15 Dec): from the ground, ships and stations in orbit show where they really are, as lights or silhouettes; from orbit, the live weather and the surface's changes show as they are below. Both are worked out from the galaxy clock and the world's records, never by keeping a world nobody is on loaded or ticking; the 25 Nov two-minute hold stands. What players set moving (a ship left in orbit, a fight, a fire) stays with the occupied-world and cabin rules. "Revise the pair rule to use the galaxy clock" → §22 "Limits", root-fix-tasks.md T2.4
 
 ### Worlds, air and types
 
