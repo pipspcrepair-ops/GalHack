@@ -494,3 +494,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Snow and water (15 Dec, to the Director): "Where a frozen planet has snow or not depends on it's hydrography"
 - Temperature's causes (15 Dec, told climate (a) would map a world's place in its type's zone onto its type's range): "Remember, distance to the sun and atmosphere of the planet effects it temperature", "not to mention whether in shadow or not"
 - Relief for every component (15 Dec, designer's session, on the core's before/flat/after shots): "yes that's much better! Other components can follow suit, it helps with appearance a great deal"
+- System scale (15 Dec): "Would it not make sense to scale down the distance in systems to match the scale of our worlds and lunar distances?"; told they are already 15 times tighter than the worlds: "Keep it as it is then"
