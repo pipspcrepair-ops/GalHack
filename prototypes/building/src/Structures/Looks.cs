@@ -94,14 +94,7 @@ public static partial class Looks
         if (l.Spool is Spool spool)
             foreach (Part p in s.Parts.Concat(s.Detail))
                 if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = spool };
-        // Detail that is drawn, hidden and moved alike is one part: a type draws at most 64.
-        var detail = s.Detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.OpenOnly, p.MainOnly, p.AltOnly, p.Window, p.Motion))
-            .Select(g => g.Count() == 1 ? g.First() : new Part
-            {
-                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, OpenOnly = g.Key.OpenOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
-                Window = g.Key.Window, Motion = g.Key.Motion,
-                Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
-            }).ToList();
+        var detail = Part.Merge(s.Detail);
         if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
         return (s.Parts, detail);
     }
@@ -720,13 +713,14 @@ public static partial class Looks
         const float baseTop = CryopodFloor, roof = 2.125f, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
         const float back = 0.12f;                                                                           // the back's front face, where the flanks start
+        const float Lens = 0.008f;                                                                          // the lamp's lens, inside the box's front
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
         s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
         s.Box(fOut, baseTop, back, fIn, roof, 0.95f, Shell);                                                // starboard flank
         s.Box(W - fIn, baseTop, back, W - fOut, roof, 0.95f, Shell);                                        // port flank
         s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
-        s.Mode = false; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Live, true);                           // the status lamp to port,
-        s.Mode = true; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Dead, true);                            // its slot's marks to starboard (the pod's own)
+        s.Mode = false; s.Box(0.58f, roof + 0.035f, z1, 0.86f, roof + 0.085f, z1 + Lens, Live, true);       // the status lamp's lens to port, standing off the band,
+        s.Mode = true; s.Box(0.58f, roof + 0.035f, z1, 0.86f, roof + 0.085f, z1 + Lens, Dead, true);        // its slot's marks to starboard (the pod's own)
         s.Leaf = true;                                                                                       // the lid, shut across the front onto the flanks
         s.Mode = false; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, LidGlass);
         s.Mode = true; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, Frosted);

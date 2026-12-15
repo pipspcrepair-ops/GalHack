@@ -40,8 +40,8 @@ public partial class BuildTest
 
     static IEnumerable<BlockType> AllDevices => GameData.Catalogue.Types.Skip(1).Where(t => !t.IsArmor);
 
-    /// <summary>A display: a window in a face, or a lit screen showing a symbol.</summary>
-    static bool IsDisplay(Part p) => p.Window || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None };
+    /// <summary>A display: a lit screen showing a symbol (a window is any recess's mouth: relief cut into a face).</summary>
+    static bool IsDisplay(Part p) => p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None };
 
     /// <summary>The box faces a part sits on: its mount, else every side its box reaches.</summary>
     static IEnumerable<Dir> FacesOf(Part p) => p.Mount is Dir m ? new[] { m } : Dirs.All.Where(d =>
