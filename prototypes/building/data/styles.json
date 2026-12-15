@@ -54,6 +54,11 @@
       {"id": "b", "name": "B", "look": "teleporter-b"},
       {"id": "c", "name": "C", "look": "teleporter-c"}
     ],
+    "healing-booth": [
+      {"id": "a", "name": "A", "look": "healing-booth-a"},
+      {"id": "b", "name": "B", "look": "healing-booth-b"},
+      {"id": "c", "name": "C", "look": "healing-booth-c"}
+    ],
     "generator": [
       {"id": "a", "name": "A", "look": "generator-a"},
       {"id": "b", "name": "B", "look": "generator-b"},

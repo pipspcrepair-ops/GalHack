@@ -74,6 +74,7 @@ public static partial class Looks
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
+        ["healing-booth-a"] = At(HealA, 1, 3, 1), ["healing-booth-b"] = At(HealB, 1, 3, 1), ["healing-booth-c"] = At(HealC, 1, 3, 1),
     };
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
@@ -688,6 +689,87 @@ public static partial class Looks
         s.Moving = null; s.Layer = 0;
     }
 
+    // ==================================================================== HEALING BOOTH (green)
+    // F8 (owner, 14 Dec: "It completely heals us when we use it, using some energy each use"): 1x3x1, stepped into from the front
+    // over a low sill and stood in upright on a lit pad (its middle is where the body stands), the healing lit over the head and
+    // round the body. Each style its own body plan; the room round a standing body is GreySheetTest's to measure.
+
+    /// <summary>A ring's sector round (cx, cz) between radii r0 and r1, from angle a0 to a1 (from +x toward +z), y0 to y1: one convex piece.</summary>
+    static Part Sector(Sheet s, float cx, float cz, float r0, float r1, float a0, float a1, float y0, float y1, uint col, bool glow = false) =>
+        s.Hull(col, glow, new[] { a0, a1 }.SelectMany(a => new[] { r0, r1 }.SelectMany(r => new[] { y0, y1 }
+            .Select(y => new Vector3(cx + r * MathF.Cos(a), y, cz + r * MathF.Sin(a))))).ToArray());
+
+    /// <summary>
+    /// A, the alcove (a shower cubicle, a decontamination shower's recess): flanks, back and roof each a box of their own round an
+    /// alcove open at the front over a 6 cm sill. Inside: the lit pad underfoot, the emitter head lit face down over the head, lit
+    /// strips down both flanks either side of the body, and a grab rail on stand-offs just inside the mouth, where the hand goes
+    /// stepping in. Closed at its back, the alcove is a dead end: it seals every face.
+    /// </summary>
+    static void HealA(Sheet s, float W, float H, float D)
+    {
+        const float wall = 0.06f, sill = 0.06f, roof = 2.8f, cz = 0.47f;
+        s.Box(0, 0, 0, W, sill, D, ST); s.Rect("+z", 0.06f, 0.015f, W - 0.06f, 0.045f, DK);                   // plinth, its nose
+        float[] strips = { 0.3f, 0.62f };                                                                   // lit strips' backs, from the back
+        s.Box(0, sill, 0, wall, roof, D, ST);                                                               // flanks
+        foreach (float z in strips) s.Rect("+x", D - z - 0.05f, 0.35f, D - z, 2.35f, GRN, true);
+        s.Box(W - wall, sill, 0, W, roof, D, ST);
+        foreach (float z in strips) s.Rect("-x", z, 0.35f, z + 0.05f, 2.35f, GRN, true);
+        s.Box(wall, sill, 0, W - wall, roof, wall, ST);                                                    // back
+        s.Box(0, roof, 0, W, H, D, ST); s.Rect("+z", 0.1f, 0.06f, W - 0.1f, 0.12f, GRN, true);            // roof, the lit lintel over the mouth
+        s.Frustum(1, W / 2, cz, 0.3f, 0.3f, roof, roof - 0.07f, DK, 24, glowCap: GRN);                    // emitter head
+        s.Frustum(1, W / 2, cz, 0.36f, 0.36f, sill, sill + 0.02f, DK, 28, glowCap: GRN);                  // pad
+        foreach (float y in new[] { 0.95f, 1.45f }) s.Box(wall, y, D - 0.115f, wall + 0.03f, y + 0.03f, D - 0.085f, DK); // the rail's stand-offs
+        s.Box(wall + 0.03f, 0.9f, D - 0.12f, wall + 0.06f, 1.5f, D - 0.08f, DK);                          // the grab rail
+    }
+
+    /// <summary>
+    /// B, the capsule (a stand-up tanning booth, a round shower cabin): a round shell behind the body between a round plinth and a
+    /// round canopy with a lit band, every other slat of the shell a lamp; open at the front between two stiles over an 8 cm sill. Its
+    /// curved glass door stands slid round behind the shell, pulled by the grip on its stile. The canopy's lit cone over the head, the
+    /// lit pad underfoot. Round, it covers no face whole: it seals nothing.
+    /// </summary>
+    static void HealB(Sheet s, float W, float H, float D)
+    {
+        const float sill = 0.08f, cap = 2.7f, c = 0.5f, rIn = 0.42f, rOut = 0.47f, door = 0.485f, stile = 0.023f;
+        s.Frustum(1, c, c, 0.5f, 0.5f, 0, sill, ST, 28);                                                   // plinth
+        s.Frustum(1, c, c, 0.5f, 0.5f, cap, cap + 0.1f, ST, 28);                                            // canopy, its lit band set in
+        s.Frustum(1, c, c, 0.49f, 0.49f, cap + 0.1f, cap + 0.16f, GRN, 28, caps: false, glow: true);    // (open: its ends on the canopy's faces)
+        s.Frustum(1, c, c, 0.5f, 0.5f, cap + 0.16f, H, ST, 28);
+        for (int i = 0; i < 9; i++)                                                                         // the shell, its lamps between
+            Sector(s, c, c, rIn, rOut, MathF.PI * (1 + i / 9f), MathF.PI * (1 + (i + 1) / 9f), sill, cap, i % 2 == 1 ? GRN : ST, i % 2 == 1);
+        foreach (float x in new[] { 0.005f, W - 0.005f - stile })                                           // stiles either side of the mouth
+        {
+            s.Box(x, sill, c - 0.03f, x + stile, cap, c + 0.03f, DK);
+            s.Box(x + 0.004f, 0.95f, c + 0.03f, x + stile - 0.004f, 1.45f, c + 0.055f, DK);                // its grip
+        }
+        s.Frustum(1, c, c, 0.36f, 0.2f, cap, cap - 0.1f, DK, 24, glowCap: GRN);                             // the canopy's cone
+        s.Frustum(1, c, c, 0.36f, 0.36f, sill, sill + 0.02f, DK, 28, glowCap: GRN);                          // pad
+        s.Layer = -1;
+        s.Band(1, c, c, door, sill, cap, MathF.PI + 0.07f, MathF.Tau - 0.07f, Glazing, 9);                  // the door, slid open round the back
+        s.Layer = 0;
+    }
+
+    /// <summary>
+    /// C, the gantry (an airport body scanner's arch, a scanner's ring): an open frame of a mast at the back on a 5 cm floor plate, a
+    /// boom over the head with the emitter head under it, and the scanning ring on its carriage up the mast's lit track, parked over
+    /// the head so the way in is clear; it passes down the body as it heals. The lit pad underfoot. Open on three sides and overhead:
+    /// it seals its bottom.
+    /// </summary>
+    static void HealC(Sheet s, float W, float H, float D)
+    {
+        const float sill = 0.05f, c = 0.5f, mast = 0.1f, cz = 0.56f, rIn = 0.38f, rOut = 0.44f, ring = 2.35f;
+        s.Box(0, 0, 0, W, sill, D, ST); s.Rect("+z", 0.06f, 0.012f, W - 0.06f, 0.038f, DK);                  // floor plate, its nose
+        s.Box(0.38f, sill, 0, 0.62f, H, mast, ST); s.Rect("+z", 0.09f, 0.3f, 0.15f, 2.2f, GRN, true);          // mast, its lit track
+        s.Box(0.38f, 2.84f, mast, 0.62f, 2.97f, 0.82f, ST); s.Rect("+z", 0.03f, 0.03f, 0.21f, 0.1f, GRN, true); // boom, its lit end
+        s.Frustum(1, c, cz, 0.11f, 0.11f, 2.84f, 2.78f, DK, 20, glowCap: GRN);                               // emitter head
+        s.Box(0.44f, ring - 0.06f, mast, 0.56f, ring + 0.14f, cz - rOut, DK);                               // the ring's carriage
+        s.Frustum(1, c, cz, 0.34f, 0.34f, sill, sill + 0.02f, DK, 28, glowCap: GRN);                         // pad
+        s.Layer = -1;
+        for (int i = 0; i < 16; i++)                                                                        // the ring, lit all round
+            Sector(s, c, cz, rIn, rOut, 1.5f * MathF.PI + MathF.Tau * i / 16, 1.5f * MathF.PI + MathF.Tau * (i + 1) / 16, ring, ring + 0.08f, GRN, true);
+        s.Layer = 0;
+    }
+
     // ==================================================================== UTILITY (violet)
     /// <summary>Whole blocks of housing at the back; tier bars and trim on the flank, the front being the bit.</summary>
     static void Housing(Sheet s, float W, float H, float depth, int bars)
@@ -1292,7 +1374,10 @@ public static partial class Looks
             return spike;
         }
 
-        public Part Hull(uint col, params Vector3[] points) => Add(Geometry.ConvexHull(points.Select(p => Point(p.X, p.Y, p.Z)).ToList()), col, false);
+        public Part Hull(uint col, params Vector3[] points) => Hull(col, false, points);
+
+        /// <summary>The convex hull of sheet points, lit if <paramref name="glow"/>.</summary>
+        public Part Hull(uint col, bool glow, params Vector3[] points) => Add(Geometry.ConvexHull(points.Select(p => Point(p.X, p.Y, p.Z)).ToList()), col, glow);
 
         public Part Box(float x0, float y0, float z0, float x1, float y1, float z1, uint col, bool glow = false, float pulse = 0f)
         {

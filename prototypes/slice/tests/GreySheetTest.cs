@@ -17,8 +17,9 @@ namespace Slice.Tests;
 /// (no glow, no motion), on a light grey floor with a 1 m grid under plain light, the sleeper's body (1.8 m) greyed beside each
 /// row, each piece captioned with its id. Sheets of 1920 by 1080: the device ladders (each kind's tiers from T1 up, a row a style),
 /// the weapons, the shape families, the living set and its joins, and one furnished cabin from outside, roof off, and from inside
-/// at eye height. Saves greyed-*.png and quits, 0 when every sheet saved. Headless (as the gate runs it), it starts itself again in
-/// a window (<see cref="GalHack.Testing.Windowed"/>). Run:
+/// at eye height; and the healing booth's styles with the body standing in each (GreySheetTest.Booths.cs). Saves greyed-*.png and
+/// quits, 0 when every sheet saved and every check passed. Headless (as the gate runs it), it starts itself again in a window
+/// (<see cref="GalHack.Testing.Windowed"/>). Run (--only=booths: the booth's sheets alone):
 ///   tools\test.ps1 -Project prototypes/slice -Scene res://tests/GreySheetTest.tscn -Extra --dir=PATH
 /// </summary>
 public partial class GreySheetTest : Node
@@ -36,7 +37,7 @@ public partial class GreySheetTest : Node
     OmniLight3D _lamp;
     Catalogue _cat;
     BlockType _iron;
-    string _dir;
+    string _dir, _only;
     int _wanted, _saved;
     Image _shot;
     IEnumerator<int> _run;
@@ -73,7 +74,10 @@ public partial class GreySheetTest : Node
         GalHack.Testing.Backstop.Limit(12); // inside the relaunch's 13 minutes, inside the gate's 15
         _dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", ".proof", "grey"));
         foreach (string a in OS.GetCmdlineUserArgs())
+        {
             if (a.StartsWith("--dir=")) _dir = a[6..];
+            if (a.StartsWith("--only=")) _only = a[7..];
+        }
         System.IO.Directory.CreateDirectory(_dir);
         Boot.ResourceMount.Mount();
         _cat = GameData.Shared.Catalogue;
@@ -88,7 +92,7 @@ public partial class GreySheetTest : Node
         try { more = _run.MoveNext(); }
         catch (Exception e)
         {
-            GD.PrintErr($"grey sheets threw: {e}");
+            GD.Print($"FAIL  grey sheets threw: {e}"); // (printed, so a windowed run passes it on)
             more = false;
             _wanted++;
         }
@@ -102,13 +106,18 @@ public partial class GreySheetTest : Node
     IEnumerable<int> Run()
     {
         Audit();
-        foreach (int x in Sheets("greyed-devices", Devices(t => t.Page == null))) yield return x;
-        foreach (int x in Sheets("greyed-weapons", Devices(t => t.Page != null))) yield return x;
-        foreach (int x in Sheets("greyed-shapes", Shapes())) yield return x;
-        foreach (int x in Sheets("greyed-living", Living())) yield return x;
-        foreach (int x in Cabin()) yield return x;
-        foreach (int x in Desks()) yield return x;
-        foreach (int x in Lifts()) yield return x;
+        // (--only=booths: the healing booth's sheets alone.)
+        if (_only == null)
+        {
+            foreach (int x in Sheets("greyed-devices", Devices(t => t.Page == null))) yield return x;
+            foreach (int x in Sheets("greyed-weapons", Devices(t => t.Page != null))) yield return x;
+            foreach (int x in Sheets("greyed-shapes", Shapes())) yield return x;
+            foreach (int x in Sheets("greyed-living", Living())) yield return x;
+            foreach (int x in Cabin()) yield return x;
+            foreach (int x in Desks()) yield return x;
+            foreach (int x in Lifts()) yield return x;
+        }
+        foreach (int x in Booths()) yield return x;
     }
 
     /// <summary>
@@ -768,9 +777,12 @@ void fragment() {
     }
 
     /// <summary>The sleeper's body (1.8 m), greyed, standing with its feet on <paramref name="feet"/>, facing -z (+z turned); its bounds.</summary>
-    Aabb Person(Vector3 feet, bool turned = false)
+    Aabb Person(Vector3 feet, bool turned = false) => Person(feet, turned, out _);
+
+    /// <summary>The sleeper's body as <see cref="Person(Vector3, bool)"/> stands it, and the figure itself.</summary>
+    Aabb Person(Vector3 feet, bool turned, out Node3D figure)
     {
-        Node3D body = CharacterModel.Build();
+        Node3D body = figure = CharacterModel.Build();
         _stage.AddChild(body);
         if (turned) body.RotateY(Mathf.Pi);
         var meshes = new List<MeshInstance3D>();
