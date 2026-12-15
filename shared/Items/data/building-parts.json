@@ -92,11 +92,11 @@
     // living-fittings-list.md: "A working device, not flavour"): the start bunker's locker made a block, a living fitting that holds one
     // sleeper's own things outside its structure's shared storage (DESIGN.md, Storage and logistics), kept on its block's record. Drawn
     // 0.9 x 1.9 x 0.55 m at the back of its cells, used from the front. Figures from Empyrion's ContainerPersonal (block 686) by the grid
-    // rules, as the cryopod's: one 2 m cube's 150 kg comes to 19 kg a cell, so 0.0375 t over two; it states no hit points, so its
-    // material's (metal, 50) come to 16; its 1 W is left out (a lamp's trickle, no power block's worth). It holds what a container of its
-    // size holds (PLANNING, 16 Dec): container-t1's 2,000 SU over its two cells, in SU as every storage figure here.
+    // rules, as the cryopod's: one 2 m cube's 150 kg comes to 19 kg a cell, so 0.0375 t over two; its hit points are container-t1's,
+    // 632, its cells under the same rule as its capacity (PLANNING, 16 Dec); its 1 W is left out (a lamp's trickle, no power block's
+    // worth). It holds what a container of its size holds (PLANNING, 16 Dec): container-t1's 2,000 SU over its two cells, in SU as every storage figure here.
     {
-      "id": "locker", "name": "Locker", "function": "locker", "hp": 16, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.0375, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y", "+z"], "storage": 2000,
+      "id": "locker", "name": "Locker", "function": "locker", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.0375, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y", "+z"], "storage": 2000,
       "living": {"replaces": ["ship-locker", "gun-locker", "wardrobe", "suit-rack", "weapon-rack"], "roles": ["locker", "stow"], "use": ["-z"], "join": "run"}
     },
     {

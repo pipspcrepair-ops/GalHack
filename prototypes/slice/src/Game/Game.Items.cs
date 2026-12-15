@@ -343,13 +343,12 @@ public partial class Game
     void PodHeal(Sleeper s, float dt)
     {
         if (s.Suit.Dead || s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max) return;
-        N.Vector3 feet = s.Body.WorldFeet.ToNumerics();
-        foreach (Vessel v in s.Body.Zone.Vessels)
-            if (v.HealingPodAt(feet, out Int3 anchor) is BlockType pod)
-            {
-                if (s.Suit.Vitals.Heal(pod.Heal * dt * v.Power.Supply) > 0) v.Healing(anchor);
-                return;
-            }
+        Vector3 feet = s.Body.WorldFeet;
+        CryoPod pod = s.Body.Zone.Pods.FirstOrDefault(p => p.StandsIn(feet));
+        if (pod is not { Alive: true } || !pod.Vessel.IsPlayers || !pod.Vessel.Powered) return;
+        Vessel v = pod.Vessel;
+        BlockType t = v.Structure.TypeOf(pod.Block);
+        if (t.Heal > 0 && s.Suit.Vitals.Heal(t.Heal * dt * v.Power.Supply) > 0) v.Healing(pod.Cell);
     }
 
     /// <summary>

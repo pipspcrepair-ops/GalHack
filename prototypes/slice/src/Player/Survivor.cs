@@ -200,8 +200,7 @@ public sealed class Survivor
         if (Body.Frame == null)
         {
             if (Node.GetParent() != Zone) MoveNodeTo(Zone, inCabin: false); // a rescue took it out of a cabin
-            // A base never moves, so there is nothing to ride: it is walked on in the zone's world.
-            if (Binding.TouchedHull is Body hull && hull.Motion != Motion.Fixed && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
+            if (Binding.TouchedHull is Body hull && Rides(hull) && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
                 && !(hull == _letGoOf && _rejoinBlocked > 0f) && Zone.VesselOf(hull) is Vessel vessel)
                 Join(vessel, Binding.TouchedHullNormal);
         }
@@ -408,6 +407,27 @@ public sealed class Survivor
         foreach (N.Vector3 o in vessel.StandSpots)
             if (Vessel.CanStandAt(vessel.Structure, feet + o)) return o;
         return vessel.StandSpots.Length > 0 ? vessel.StandSpots[0] : new N.Vector3(0f, 0.05f, 1f);
+    }
+
+    /// <summary>A structure a body on it rides (joins its cabin world): one that moves. A base never moves, so there is nothing to ride: it is walked on in the zone's world.</summary>
+    static bool Rides(Body hull) => hull.Motion != Motion.Fixed;
+
+    /// <summary>
+    /// Stands the survivor on a structure, their feet at a point in its world and their up the given one (a cryopod's, at whatever tilt
+    /// the structure stands at), at rest: aboard it, in its cabin world (<see cref="PlaceAboard"/>), if it is one a body rides
+    /// (<see cref="Rides"/>), else in the zone's world (<see cref="PlaceOutside"/>). From their next tick their up is their gravity's,
+    /// as any body's (CharacterBinding.Move): aboard a ship whose core's gravity holds, the ship's own.
+    /// </summary>
+    public void StandOn(Vessel vessel, N.Vector3 feet, N.Vector3 up)
+    {
+        if (Rides(vessel.Body))
+        {
+            PlaceAboard(vessel, vessel.Body.ToLocal(feet));
+            up = Riding.DirectionToLocal(vessel.Body, up);
+        }
+        else PlaceOutside(feet);
+        Riding.SetUp(Body, up);
+        Binding.Teleport();
     }
 
     /// <summary>Puts the survivor in a structure's cabin world at a structure-local spot, at rest relative to it.</summary>

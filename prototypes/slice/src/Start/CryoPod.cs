@@ -41,8 +41,8 @@ public partial class CryoPod : Node3D
     /// <summary>Its place in a row of pods (a start bunker's: the number on its glass less one, and its locker's slot), or -1.</summary>
     public int Slot { get; private set; } = -1;
 
-    /// <summary>Where a sleeper stands in it (feet, on its base) and just outside its front, in its structure's frame, m.</summary>
-    N.Vector3 _stand, _front;
+    /// <summary>Where a sleeper stands in it (feet, on its base) and just outside its front, in its structure's frame, m; and its up there.</summary>
+    N.Vector3 _stand, _front, _up;
 
     /// <summary>
     /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at its
@@ -58,7 +58,7 @@ public partial class CryoPod : Node3D
         var pod = new CryoPod
         {
             Name = "Cryopod", Vessel = v, Cell = cell, Id = id,
-            _stand = foot + up * Looks.CryopodFloor, _front = foot + front * Out,
+            _stand = foot + up * Looks.CryopodFloor, _front = foot + front * Out, _up = up,
         };
         at.AddChild(pod);
         pod.Transform = new Transform3D(Basis.LookingAt(front.ToGodot(), up.ToGodot()), foot.ToGodot());
@@ -79,11 +79,18 @@ public partial class CryoPod : Node3D
     public Vector3 Front => Vessel.ToWorld(_front);
 
     /// <summary>
+    /// Its up in the world: its structure's, turned by its block, whatever tilt the structure stands at (a ship landed on a slope, a
+    /// wreck lying as it fell). A body stands in it along this, never along the world's up.
+    /// </summary>
+    public Vector3 Up => (Vessel.ToWorld(_stand + _up) - Stand).Normalized();
+
+    /// <summary>
     /// Takes a body of this shape into its stand now, if it can: with no sleeper in it or just in front of it (<see cref="Busy"/>), the
-    /// loose things lying in it are set out at its front (<see cref="SetOut"/>), and then the body's own capsule, standing on its base,
-    /// must overlap nothing (the world's physics, with no room to spare). A pod is built for a body to stand in, so a body wakes
-    /// standing there; only a fixed thing in its stand (a block, a body) makes it refuse, as a seat refuses a body it can't hold, and
-    /// the open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
+    /// loose things lying in it are set out at its front (<see cref="SetOut"/>), and then the body's own capsule, standing on its base as
+    /// the pod stands (<see cref="Clear"/>), must overlap nothing (the world's physics, with no room to spare). A pod is built for a body
+    /// to stand in, so a body wakes standing there, at any tilt its structure stands at; only a fixed thing in its stand (a block, a
+    /// body) makes it refuse, as a seat refuses a body it can't hold, and the open ground's search for room (<see cref="Placement.Spot"/>)
+    /// never stands in for it.
     /// </summary>
     public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
     {
@@ -114,10 +121,19 @@ public partial class CryoPod : Node3D
     public bool In(Vector3 p) =>
         Vessel.Structure.TryGetBlock(StructureBridge.CellAt(Vessel.Structure, Vessel.Body.ToLocal(p.ToNumerics())), out Int3 anchor, out _) && anchor == Cell;
 
-    /// <summary>A body of this shape with its feet here overlaps nothing it collides with (its capsule a centimetre off what it stands on).</summary>
-    public bool Clear(Vector3 feet, GalHack.Physics.StuckShape shape) =>
-        !World.Query.Touches(new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
-            new Transform3D(Basis.Identity, feet + Vector3.Up * (shape.Height / 2f + 0.01f)), GalHack.Physics.Engine.Mask.Stand);
+    /// <summary>
+    /// A body of this shape with its feet here, standing as the pod stands (along its <see cref="Up"/>), overlaps nothing it collides
+    /// with (its capsule a centimetre off what it stands on).
+    /// </summary>
+    public bool Clear(Vector3 feet, GalHack.Physics.StuckShape shape)
+    {
+        Vector3 up = Up;
+        return !World.Query.Touches(new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
+            new Transform3D(new Basis(new Quaternion(Vector3.Up, up)), feet + up * (shape.Height / 2f + 0.01f)), GalHack.Physics.Engine.Mask.Stand);
+    }
+
+    /// <summary>A body with its feet here stands in it: half a metre up its <see cref="Up"/> from them lies in its box.</summary>
+    public bool StandsIn(Vector3 feet) => In(feet + Up * 0.5f);
 
     /// <summary>A sleeper is in it or just in front of it (a pod takes one waking sleeper at a time).</summary>
     public bool Busy(IEnumerable<Sleeper> sleepers) =>
