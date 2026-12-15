@@ -454,8 +454,9 @@ public partial class BuildTest : Node
                      ("core", CoreMode.Flight, 7, new Vector3(0, 0, 20)),
                  })
         {
-            // The first craft right beside the base, inside its area (a flat spot keeps 14 m from every structure).
-            Vector3 spot = slot == 5 ? _game.Zone.Grounds.NaturalAt(_site.X + offset.X, _site.Z + offset.Z) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
+            // The first craft right beside the base, inside its area (a flat spot keeps 14 m from every structure), on the ground as
+            // the site's levelling left it (the undug ground's height over a cut is air).
+            Vector3 spot = slot == 5 ? Ground(_site + offset) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
             foreach (int x in StandAt(spot + new Vector3(5, 0, 0))) yield return x;
             var before = _game.Zone.Vessels.ToList();
             foreach (int x in Carry(core, 1, slot)) yield return x;
