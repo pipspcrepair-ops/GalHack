@@ -524,9 +524,11 @@ public partial class VesselToolsTest : Node
         Vector3 feet = _game.Survivor.WorldFeet;
         // Any plant, on any ground: a tree first, the narrowest crown (a wide one reaches the rig's hull, which breaks it), the levelest
         // ground, the nearest; on a world with no tree, the nearest plant (a treeless world's harvest is biomass). The rig is set down on
-        // its uphill side, so its blades and beam stand over the plant's root, never under it.
+        // the side whose ground is nearest the root's height, so its blades and beam stand level with the plant and the rig rests on
+        // its own plates, never on the plant's crown (on its uphill side over a steep drop the crown held its nose up, and as the first
+        // bite took the tree the nose fell and the blades tipped off the root).
         Vector3 Toward(int k) => new(MathF.Cos(k * MathF.Tau / 8f), 0f, MathF.Sin(k * MathF.Tau / 8f));
-        float Ground(Vector3 at) => _game.Zone.Grounds.Natural(at.X, at.Z);
+        float Ground(Vector3 at) => _game.Zone.Grounds.Top(at.X, at.Z); // (the ground as it stands)
         float Rough(in TerrainStreamer.PlantSighting f) { Vector3 r = f.Root; return Enumerable.Range(0, 8).Max(k => MathF.Abs(Ground(r + Toward(k) * 6f) - r.Y)); }
         var plants = _game.Zone.Streamer.FloraNear(feet, 300f)
             .Where(f => !SurfaceZone.IsBoulder(f.Kind) && f.Variant >= 0 && !_game.Zone.Planet.Felled.Contains(f.Id) && _game.Zone.Places.PlaceAt(f.Root) == null)
@@ -558,7 +560,7 @@ public partial class VesselToolsTest : Node
             // harvester's way and no crown reaches its hull (one broken by it topples).
             Clear(tree.Root, face + standoff + span + 10f, tree.Id);
             Vector3 root = tree.Root;
-            away = Toward(Enumerable.Range(0, 8).MaxBy(k => Ground(root + Toward(k) * (face + standoff))));
+            away = Toward(Enumerable.Range(0, 8).MinBy(k => MathF.Abs(Ground(root + Toward(k) * (face + standoff)) - root.Y)));
             float heading = MathF.Atan2(away.X, away.Z); // facing the tree: ahead is -away
             Vector3 right = GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(heading), N.Vector3.UnitX).ToGodot();
             Vector3 at = tree.Root + away * (face + trunk + standoff) - right * lateral;
@@ -643,7 +645,8 @@ public partial class VesselToolsTest : Node
         foreach (int x in SetDown(Rig(cat, g, drills: OneDrill), spot, Heading, got => v = got)) yield return x;
         if (v == null) yield break;
         bool Lying(object who) => _game.Zone.Loot.All.Any(l => l.Owner == who);
-        Vector3 Under(Vector3 at) => _game.Zone.Grounds.NaturalAt(at.X, at.Z);
+        // (on the ground as it stands: the drills and the laser have dug near the start, and the undug ground's height over a hole is air)
+        Vector3 Under(Vector3 at) => at with { Y = _game.Zone.Grounds.Top(at.X, at.Z) };
         string[] goods = { "iron-bar", "copper-wire" };
         int Count(Vessel on, params string[] ids) => ids.Sum(on.Storage.Count);
 
@@ -669,7 +672,7 @@ public partial class VesselToolsTest : Node
             // (what the lens looks down on, should the body be missed: what its beam meets first, and how high the body's middle lies)
             Vector3 mid = Carcass.At(_game.Zone, person), lens = Middle(on, Laser);
             string below = _game.Arms.Sweep(lens.ToNumerics(), (lens + Vector3.Down * 15f).ToNumerics(), on, _game.Local.Id, 0f, out var met) ? $"{met.Kind} {met.Distance:F1} m down" : "nothing";
-            float over = mid.Y - _game.Zone.Grounds.Natural(mid.X, mid.Z), wide = new Vector2(mid.X - lens.X, mid.Z - lens.Z).Length();
+            float over = mid.Y - _game.Zone.Grounds.Top(mid.X, mid.Z), wide = new Vector2(mid.X - lens.X, mid.Z - lens.Z).Length();
             int had = Count(on, goods);
             foreach (int x in Press(on, slot)) yield return x;
             for (int t = 0; t < 60 * 6 && !person.Removed; t++) { _game.Controls.Primary = true; yield return 0; }
@@ -699,7 +702,7 @@ public partial class VesselToolsTest : Node
             // (should it live: what a ray along the rig's line meets first, from 1.5 m short of the beast's middle, and how high that lies)
             Vector3 mid = Carcass.At(_game.Zone, beast), ahead = (on.ToWorld(-N.Vector3.UnitZ) - on.ToWorld(N.Vector3.Zero)).Normalized();
             string meets = beast.Removed ? "" : _game.Arms.Sweep((mid - ahead * 1.5f).ToNumerics(), (mid + ahead).ToNumerics(), on, _game.Local.Id, 0f, out var met)
-                ? $"; the line to it meets {met.Kind} {met.Distance:F1} m on, its middle {mid.Y - _game.Zone.Grounds.Natural(mid.X, mid.Z):+0.00;-0.00} m over the ground" : "; the line to it meets nothing";
+                ? $"; the line to it meets {met.Kind} {met.Distance:F1} m on, its middle {mid.Y - _game.Zone.Grounds.Top(mid.X, mid.Z):+0.00;-0.00} m over the ground" : "; the line to it meets nothing";
             Check(died && beast.Removed && !Lying(beast), $"by its {slot}, a living {kind.Name} is killed ({died}) and consumed whole ({beast.Removed}), nothing left lying ({!Lying(beast)}): {got} meat and hide into core storage (health {beast.Health:F0}, harmed {on.Bar.Work.Harmed - harmed:F0}, size {kind.Body.Size:F1}, its middle {mid.DistanceTo(at):F1} m from where it was put{meets})");
             took(got);
         }
