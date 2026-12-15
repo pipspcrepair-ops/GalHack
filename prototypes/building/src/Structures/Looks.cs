@@ -25,8 +25,11 @@ public static partial class Looks
     /// <summary>The glass set in a hollow's mouth (the sheet's pane).</summary>
     public const uint Glazing = 0x9fd8ff;
 
-    /// <summary>Glass furred with frost and dust, nearly opaque (a dead cryopod's lid): glass, its finish ribbed, which the glass draws frosted.</summary>
+    /// <summary>Glass furred with frost and dust, nearly opaque (a dead cryopod's lid): one sheet, its finish ribbed, which the glass draws frosted.</summary>
     public const uint Frosted = 0xccd9e6;
+
+    /// <summary>A clear lid of one sheet of glass, with no frame (a working cryopod's): its finish plates, which the glass draws unframed.</summary>
+    public const uint LidGlass = 0x8cd9ff;
 
     public delegate void Builder(Sheet s, float W, float H, float D);
 
@@ -723,11 +726,11 @@ public static partial class Looks
         s.Mode = false; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Live, true);                           // the status lamp to port,
         s.Mode = true; s.Rect("+z", 0.58f, 0.035f, 0.86f, 0.085f, Dead, true);                            // its slot's marks to starboard (the pod's own)
         s.Leaf = true;                                                                                       // the lid, shut across the front
-        s.Mode = false; s.Box(fIn + 0.01f, baseTop, 0.935f, W - fIn - 0.01f, roof, 0.965f, Glazing);
+        s.Mode = false; s.Box(fIn + 0.01f, baseTop, 0.935f, W - fIn - 0.01f, roof, 0.965f, LidGlass);
         s.Mode = true; s.Box(fIn + 0.01f, baseTop, 0.935f, W - fIn - 0.01f, roof, 0.965f, Frosted);
         s.Mode = null; s.Leaf = false;
         s.Stowed = true;                                                                                     // open: slid round behind the port flank
-        s.Box(W - fOut + 0.005f, baseTop, 0.1f, W - 0.005f, roof, 0.9f, Glazing);
+        s.Box(W - fOut + 0.005f, baseTop, 0.1f, W - 0.005f, roof, 0.9f, LidGlass);
         s.Stowed = false;
     }
 
@@ -1289,6 +1292,9 @@ public static partial class Looks
         /// <summary>Frosted glass's finish: its colour, its surface ribbed (the glass shader frosts a ribbed pane).</summary>
         static readonly PartFinish FrostedGlass = new() { Color = Frosted, Texture = FaceTexture.Ribbed };
 
+        /// <summary>A clear sheet's finish: its colour, its surface plates (the glass shader draws a plates pane as one sheet, unframed).</summary>
+        static readonly PartFinish ClearSheet = new() { Color = LidGlass, Texture = FaceTexture.Plates };
+
         static PartFinish FinishOf(uint col, bool glow, float pulse)
         {
             lock (Finishes)
@@ -1303,12 +1309,12 @@ public static partial class Looks
         {
             var points = polygons.SelectMany(p => p.Points).ToArray();
             bool body = (col == ST || Coat) && !glow;
-            bool glass = col is Glazing or Frosted;
+            bool glass = col is Glazing or Frosted or LidGlass;
             var part = new Part
             {
                 Polygons = polygons, Min = points.Aggregate(Vector3.Min), Max = points.Aggregate(Vector3.Max),
                 Style = body ? PartStyle.Body : glass ? PartStyle.Glass : glow || pulse > 0 ? PartStyle.Glow : PartStyle.Dark,
-                Finish = col == Frosted ? FrostedGlass : FinishOf(col, glow, pulse),
+                Finish = col == Frosted ? FrostedGlass : col == LidGlass ? ClearSheet : FinishOf(col, glow, pulse),
                 Motion = Moving,
                 ClosedOnly = Leaf,
                 OpenOnly = Stowed,

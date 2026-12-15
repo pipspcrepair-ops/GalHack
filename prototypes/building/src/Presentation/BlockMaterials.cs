@@ -630,7 +630,11 @@ void vertex() {
 
 void fragment() {
     vec2 f = fract(UV);
-    float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+    // A pane's surface: panel or smooth, a pane framed a metre at a time; plates, one clear sheet with no frame (a cryopod's lid);
+    // ribbed, a frosted sheet (a dead cryopod's lid), its own pale colour, nearly opaque, matt.
+    int surface = (int(v_flags + 0.5) >> " + TextureShift + @") & 3;
+    bool sheet = surface >= " + (int)FaceTexture.Plates + @", frosted = surface == " + (int)FaceTexture.Ribbed + @";
+    float edge = sheet ? 0.5 : min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
     // A frame round each pane: a dark gasketed seam where panes meet, the frame, a bright bevelled lip
     // inside it and a bolt in each corner; the small parts fade as the pane shrinks on screen.
     float px = max(length(fwidth(UV)), 1e-5);
@@ -639,7 +643,7 @@ void fragment() {
     float lip = (1.0 - aastep(0.064, edge)) * aastep(0.05, edge);
     float gasket = 1.0 - aastep(0.008, edge);
     vec2 cq = vec2(f.x < 0.5 ? 0.026 : 0.974, f.y < 0.5 ? 0.026 : 0.974);
-    float bolt = (1.0 - aastep(0.012, length(f - cq))) * fine;
+    float bolt = sheet ? 0.0 : (1.0 - aastep(0.012, length(f - cq))) * fine;
     float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
     vec3 tint = to_linear(COLOR.rgb);
 
@@ -665,15 +669,13 @@ void fragment() {
         }
     }
 
-    // A ribbed pane is frosted (a dead cryopod's lid): its own pale colour, nearly opaque, matt.
-    bool frosted = ((int(v_flags + 0.5) >> " + TextureShift + @") & 3) == " + (int)FaceTexture.Ribbed + @";
     vec3 frameCol = mix(mix(vec3(0.06, 0.065, 0.075), vec3(0.015), gasket), vec3(0.32, 0.34, 0.37), bolt);
-    vec3 pane = mix(mix(frosted ? tint * 0.85 : tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
+    vec3 pane = mix(mix(frosted ? tint : tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
     ALBEDO = mix(pane, vec3(0.8, 0.86, 0.9), crazed);
     ALPHA = max(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), crazed * 0.92);
     ROUGHNESS = mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.6, crazed);
-    METALLIC = 0.3;
-    SPECULAR = 0.9;
+    METALLIC = frosted ? 0.0 : 0.3;
+    SPECULAR = frosted ? 0.5 : 0.9;
 }
 ";
 
