@@ -235,8 +235,11 @@ public sealed partial class Staging
     }
 
     /// <summary>
-    /// What a player can build, on a steel floor: every armour block in every shape in rows, and every device beside one
-    /// another with room about them, each given what it hangs from (a wall behind a light or ladder, a block over a hover plate or leg).
+    /// What a player can build, on a steel floor, as a player could build it (the one placement check, <see cref="Building.Legal"/>,
+    /// holds it: its core among the devices, every block held to it): every armour block in every shape in rows, each standing on a
+    /// face of it that meets the floor; and every device beside one another with room about them, each given what it hangs from
+    /// across the faces it attaches by (a wall behind a light, ladder or drill, a roof over a hover plate, a leg or a curtain, that
+    /// roof on a post down to the floor). A hover plate or a leg hangs a cell clear of the floor.
     /// </summary>
     internal static Structure EveryBlock(Catalogue cat)
     {
@@ -245,27 +248,44 @@ public sealed partial class Staging
         var armour = cat.Types.Skip(1).Where(t => t.IsArmor).ToList();
         var devices = cat.Types.Skip(1).Where(t => !t.IsArmor).ToList();
         int shapes = cat.Shapes.Count;
-        const int gap = 7, perRow = 8; // room for the biggest devices (6 cells)
+        const int gap = 8, perRow = 8; // room about the biggest devices (7 cells) and what they hang from
         int rows = (devices.Count + perRow - 1) / perRow;
         int width = Math.Max(perRow * gap, shapes * 2), depth = armour.Count * 2 + rows * gap + 2;
+        void Steel(Int3 c) => s.Set(c, Building.Make(s, steel));
         for (int x = -1; x <= width; x++)
             for (int z = -2; z <= depth; z++)
-                s.Set(new Int3(x, 0, z), Building.Make(s, steel));
+                Steel(new Int3(x, 0, z));
         for (int a = 0; a < armour.Count; a++)
             for (int k = 0; k < shapes; k++)
-                s.Set(new Int3(k * 2, 1, a * 2), Building.Make(s, armour[a], cat.Shapes[k]));
+            {
+                ShapeDef shape = cat.Shapes[k];
+                int rot = Enumerable.Range(0, Orientations.Count).First(r => shape.Face(Orientations.ToLocal(r, Dir.NegY)) != Coverage.None);
+                s.Set(new Int3(k * 2, 1, a * 2), Building.Make(s, armour[a], shape, rot));
+            }
         int z0 = armour.Count * 2 + 2;
         for (int i = 0; i < devices.Count; i++)
         {
             BlockType t = devices[i];
             var c = new Int3(1 + (i % perRow) * gap, 1, z0 + (i / perRow) * gap);
-            if (t.IsLight || t.IsLadder) s.Set(c + new Int3(0, 0, 1), Building.Make(s, steel));
-            if (t.Function is "hover" or "gear")
-            {
-                c += new Int3(0, 1, 0);
-                s.Set(c + new Int3(0, 1, 0), Building.Make(s, steel));
-            }
+            bool hangs = t.Function is "hover" or "gear";
+            if (hangs) c += new Int3(0, 1, 0);
+            var (lo, hi) = Footprint.Box(t, Orientations.Identity);
+            lo += c;
+            hi += c;
             s.Set(c, Building.Make(s, t));
+            if (BlockType.Has(t.AttachFaces, Dir.NegY) && !hangs) continue;
+            // What it hangs from: the cells across each face it attaches by, over its whole face, all held to the floor.
+            foreach (Dir d in Dirs.All.Where(d => d != Dir.NegY && BlockType.Has(t.AttachFaces, d)))
+            {
+                Int3 n = d.Vec();
+                for (int x = lo.X; x <= hi.X; x++)
+                    for (int y = lo.Y; y <= hi.Y; y++)
+                        for (int z = lo.Z; z <= hi.Z; z++)
+                            if (new Int3(x, y, z) + n is var w && !s.Has(w) && !(w.X >= lo.X && w.X <= hi.X && w.Y >= lo.Y && w.Y <= hi.Y && w.Z >= lo.Z && w.Z <= hi.Z)) Steel(w);
+                // A roof stands on a post beside it, down to the floor.
+                if (d == Dir.PosY)
+                    for (int y = 1; y <= hi.Y + 1; y++) Steel(new Int3(hi.X + 1, y, lo.Z));
+            }
         }
         return s;
     }
