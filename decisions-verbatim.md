@@ -506,3 +506,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Warnings by danger (15 Dec, on thrusters being a kept part): "if they hold high current, or emit radiation, or if they are hot to be beside, then they get the warning for the danger they pose"
 - Heat warning (15 Dec): "heat for when you're beside a unit like a t2 or higher thruster"
 - Thruster warnings (15 Dec, straight after): "as well as radiation"
+- Temperate (15 Dec): "is have a world type named 'temperate' a good idea?"; told it is a climate, not a look: "Yes, retire it"
