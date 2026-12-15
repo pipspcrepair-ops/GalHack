@@ -365,7 +365,7 @@ public static partial class PoiSiting
         /// </summary>
         int Open(N.Vector3 spot)
         {
-            if (Landing.Polar(_map, Mathx.Wrap(spot.Z, _h))) return 0;
+            if (_map.Spec.Polar(Mathx.Wrap(spot.Z, _h))) return 0;
             float h = Height(spot.X, spot.Z);
             if (h < _sea + StairsOverSea - Steep) return 1;
             if (!float.IsNegativeInfinity(_free) && h - Steep + BuriedPlan.TreadAbove + BuriedPlan.Eye > _free) return 2;
@@ -405,7 +405,7 @@ public static partial class PoiSiting
         public IEnumerable<(string Rule, bool Kept)> Keeps(BuriedPlan site)
         {
             float level = site.Level, eye = site.Exit.Y + BuriedPlan.Eye;
-            yield return ("off the polar caps", !Landing.Polar(_map, Mathx.Wrap(site.Origin.Z, _h)));
+            yield return ("off the polar caps", !_map.Spec.Polar(Mathx.Wrap(site.Origin.Z, _h)));
             yield return ($"dry land: its way out {level - _sea:F1} m over the sea, at least {StairsOverSea} m", level >= _sea + StairsOverSea);
             yield return (float.IsNegativeInfinity(_free) ? "its world's air is free nowhere: any air will do" : $"its way out under the free-air ceiling (a standing eye at {eye:F1} m, the ceiling {_free:F1} m)",
                 float.IsNegativeInfinity(_free) || eye <= _free);

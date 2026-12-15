@@ -328,18 +328,25 @@ public partial class BuildTest
         foreach (int x in _drive.Wait(10)) yield return x;
     }
 
-    /// <summary>At the start, before any map mark or scan, only the bunker is marked (owner, 17 Nov: map marks, scans, and your bunker, structures and bag only).</summary>
+    /// <summary>
+    /// At the start, before any map mark or scan, only the bunker is marked (owner, 17 Nov: map marks, scans, and your bunker, structures and bag
+    /// only); the place in view from its way out is charted from the first moment, and where none is in view, none is.
+    /// </summary>
     void CompassAtStart()
     {
         var marks = _game.Visor.Markers();
         var seen = _game.Bunker?.Poi;
         bool landmark = seen != null && _game.Bunker.Landmark != null;
         Check(marks.Select(m => m.Kind).SequenceEqual(new[] { "bunker" }), $"at the start only the bunker is marked: no found place, no deposit ({string.Join(", ", marks.Select(m => $"{m.Kind} {m.Tag}"))})");
-        if (landmark)
-            Check(_game.SleepersFaction.Charts.Has(_game.Worlds.WorldKeyOf(_game.Zone), _game.Spaceflight.StartPlaceKey ?? "") && _game.SleepersFaction.Charts.OfKind("place", _game.Worlds.WorldKeyOf(_game.Zone)).Count() == 1,
-                $"it is found from the first moment, on the map too, and it is the only place found ({_game.SleepersFaction.Charts.OfKind("place", _game.Worlds.WorldKeyOf(_game.Zone)).Count()})");
-        else
-            Fail("SET-UP MISS, no place in view from the bunker's way out on this world, so none charted from the first moment");
+        // Nothing promises a place in sight of the bunker (owner, 9 Dec: a start world is an ordinary world; real wilderness lies between
+        // the settlement zones): the place in view is charted, or with none in view, none is (searched out from its way out, the nearest so far off).
+        Vector3 exit = _game.Bunker.Outside;
+        var nearest = _game.Zone.Planet.Pois.Where(p => p.Want == null && (p.Whole == null || p.Whole.Anchor == p))
+            .Select(p => (p.Name, Off: Math.Sqrt(Math.Pow(p.Center.X - exit.X, 2) + Math.Pow(p.Center.Z - exit.Z, 2)))).OrderBy(p => p.Off).FirstOrDefault();
+        int charted = _game.SleepersFaction.Charts.OfKind("place", _game.Worlds.WorldKeyOf(_game.Zone)).Count();
+        Check(landmark ? _game.SleepersFaction.Charts.Has(_game.Worlds.WorldKeyOf(_game.Zone), _game.Spaceflight.StartPlaceKey ?? "") && charted == 1 : charted == 0 && _game.Spaceflight.StartPlaceKey == null,
+            landmark ? $"the place in view from the bunker's way out is found from the first moment, on the map too, and it is the only place found ({charted})"
+                     : $"with no place in view from the bunker's way out (the nearest is {nearest.Name ?? "none"} {nearest.Off:F0} m off), none is found from the first moment ({charted})");
     }
 
     /// <summary>The compass strip's items fade out at its ends: swept across each letter's edge, forward and back with jitter, opacity never jumps and nothing flips more than once per crossing.</summary>

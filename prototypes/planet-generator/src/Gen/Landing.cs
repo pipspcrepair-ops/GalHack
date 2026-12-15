@@ -24,7 +24,7 @@ public static class Landing
             if (e < 1.5f || e > 150f || map.Slope[k] > 0.18f) continue;
             int i = k % map.Width, j = k / map.Width;
             double y = map.CellY(j);
-            if (Polar(map, y)) continue;
+            if (map.Spec.Polar(y)) continue;
             double dx = Mathx.WrapDelta(map.CellX(i) - nearX, map.WidthMeters), dy = Mathx.WrapDelta(y - nearY, map.HeightMeters);
             double score = (dx * dx + dy * dy) * (river ? 0.5 : 1.0);
             if (score < bestScore)
@@ -51,7 +51,4 @@ public static class Landing
         float heading = (float)Math.Atan2(fx, -fy);
         return new LandingSite(map.CellX(bi), map.CellY(bj), heading);
     }
-
-    /// <summary>Whether a latitude (y, metres) lies in a polar cap: the coldest 15% of the world at either pole.</summary>
-    public static bool Polar(WorldMap map, double y) => y < map.HeightMeters * 0.15 || y > map.HeightMeters * 0.85;
 }

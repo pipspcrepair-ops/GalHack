@@ -213,7 +213,7 @@ public static partial class PoiSiting
             rank[idx].Score = double.MaxValue;
             int turn = idx % 4, cell = idx / 4;
             double cx = (cell % nx + 0.5) * step, cz = (cell / nx + 0.5) * step;
-            Reject why = Rough(sketch, turn, cx, cz, width, height, landing, ground, out double rms);
+            Reject why = Rough(sketch, turn, cx, cz, width, height, map.Spec.CapMeters, landing, ground, out double rms);
             if (why != Reject.None) { System.Threading.Interlocked.Increment(ref counts[(int)why]); return; }
             // The cut runs to about twice the spread.
             rank[idx] = (rms * 10 + Dist(cx, cz, wantX, wantZ, width, height) * 0.01 + Facing(sketch, turn, cx, cz, landing, width, height) * 20, cx, cz, turn);
@@ -242,7 +242,7 @@ public static partial class PoiSiting
             }
             spent += pick.Count;
             var weighed = new (double Score, int Pad, float Cut, Reject Why)[pick.Count];
-            System.Threading.Tasks.Parallel.For(0, pick.Count, k => weighed[k] = Weigh(sketch, pick[k].Turn, pick[k].X, pick[k].Z, width, height, bare));
+            System.Threading.Tasks.Parallel.For(0, pick.Count, k => weighed[k] = Weigh(sketch, pick[k].Turn, pick[k].X, pick[k].Z, width, height, map.Spec.CapMeters, bare));
             for (int k = 0; k < pick.Count; k++)
             {
                 if (weighed[k].Why != Reject.None) { counts[(int)weighed[k].Why]++; continue; }
@@ -339,13 +339,13 @@ public static partial class PoiSiting
         return place;
     }
 
-    /// <summary>The coarse look at a spot: off the seams and the landing, its core dry, free of cliffs and not too uneven on the coarse ground.</summary>
-    static Reject Rough(Sketch sketch, int turn, double cx, double cz, double width, double height, LandingSite landing, CoarseGround ground, out double rms)
+    /// <summary>The coarse look at a spot: off the seams, the polar caps (<paramref name="cap"/> in from each edge) and the landing, its core dry, free of cliffs and not too uneven on the coarse ground.</summary>
+    static Reject Rough(Sketch sketch, int turn, double cx, double cz, double width, double height, double cap, LandingSite landing, CoarseGround ground, out double rms)
     {
         rms = 0;
         SketchBox b = PlaceTypes.Turn(sketch.Footprint, turn), core = PlaceTypes.Turn(sketch.Core, turn);
         double bx0 = cx + b.X0, bz0 = cz + b.Z0, bx1 = cx + b.X1, bz1 = cz + b.Z1;
-        if (bx0 < SeamMargin || bx1 > width - SeamMargin || bz0 < SeamMargin || bz1 > height - SeamMargin
+        if (bx0 < SeamMargin || bx1 > width - SeamMargin || bz0 < Math.Max(SeamMargin, cap) || bz1 > height - Math.Max(SeamMargin, cap)
             || Dist((bx0 + bx1) / 2, (bz0 + bz1) / 2, landing.X, landing.Y, width, height) < b.Long / 2 + 200) return Reject.Seam;
         (int wet, int steep, rms) = ground.Box(cx + core.X0, cz + core.Z0, cx + core.X1, cz + core.Z1);
         return wet > 0 ? Reject.Wet : steep > 0 ? Reject.Cliff : rms * 2 > TypedCutFill ? Reject.Deep : Reject.None;
@@ -374,7 +374,7 @@ public static partial class PoiSiting
     /// every 75 m or so (the coarse pass has looked at every 64 m), with no sea, no river too wide for a culvert and no cliff, and the rest of it at least off the
     /// sea; then its cut and spread.
     /// </summary>
-    static (double Score, int Pad, float Cut, Reject Why) Weigh(Sketch sketch, int turn, double cx, double cz, double width, double height, PlanetTerrainSource bare)
+    static (double Score, int Pad, float Cut, Reject Why) Weigh(Sketch sketch, int turn, double cx, double cz, double width, double height, double cap, PlanetTerrainSource bare)
     {
         SketchBox b = PlaceTypes.Turn(sketch.Footprint, turn), core = PlaceTypes.Turn(sketch.Core, turn);
         double bx0 = cx + b.X0, bz0 = cz + b.Z0, bx1 = cx + b.X1, bz1 = cz + b.Z1, cx0 = cx + core.X0, cz0 = cz + core.Z0;
@@ -418,8 +418,9 @@ public static partial class PoiSiting
             bank = MathF.Max(bank, MathF.Abs(bare.Sampler.Sample(Mathx.WrapX(px, width), Math.Clamp(pz, 0, height), 2).Height - pad));
         }
         if (bank * 1.5f / ease > TypedBank) return (0, 0, 0, Reject.Deep);
-        // Room to grade it out, cut and bank alike, before a seam's ghost band.
-        if (Math.Min(Math.Min(bx0, width - bx1), Math.Min(bz0, height - bz1)) - SeamMargin < Math.Min(MathF.Max(cut, bank) * 12f + 20f, ease)) return (0, 0, 0, Reject.Seam);
+        // Room to grade it out, cut and bank alike, before a seam's ghost band or a polar cap.
+        if (Math.Min(Math.Min(bx0, width - bx1) - SeamMargin, Math.Min(bz0, height - bz1) - Math.Max(SeamMargin, cap)) < Math.Min(MathF.Max(cut, bank) * 12f + 20f, ease))
+            return (0, 0, 0, Reject.Seam);
         return (cut * 3 + bank + Math.Sqrt(h.Average(v => (v - pad) * (v - pad))) * 4, pad, cut, Reject.None);
     }
 

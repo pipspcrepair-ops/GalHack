@@ -277,9 +277,13 @@ public partial class PoiTest : Node
     /// <summary>The layers are data: they parse, a world rolls one of each it can, the same seed the same roll, and they combine rather than replace.</summary>
     void WorldLayers()
     {
-        var kinds = _lib.Layers.GroupBy(l => l.Kind).ToDictionary(g => g.Key, g => g.Count());
-        Check(kinds.GetValueOrDefault(LayerKind.Theme) == 44 && kinds.GetValueOrDefault(LayerKind.Type) == 39 && kinds.GetValueOrDefault(LayerKind.Fall) == 82 && kinds.GetValueOrDefault(LayerKind.Dress) == 189,
-            $"every table of the layers doc loads: {string.Join(", ", kinds.Select(k => $"{k.Value} {k.Key}"))}");
+        // Counted from the file itself, so a doc edit never breaks the count.
+        var inFile = System.IO.File.ReadAllLines(ProjectSettings.GlobalizePath("res://data/world-layers.txt")).Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.StartsWith('#')).GroupBy(l => l.Split(' ')[0]).ToDictionary(g => g.Key, g => g.Count());
+        var kinds = _lib.Layers.GroupBy(l => l.Kind.ToString().ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Count());
+        var missed = inFile.Where(k => kinds.GetValueOrDefault(k.Key) != k.Value).Select(k => $"{kinds.GetValueOrDefault(k.Key)} of {k.Value} {k.Key}").ToList();
+        Check(inFile.Count > 0 && inFile.Count == kinds.Count && missed.Count == 0,
+            $"every record of data/world-layers.txt loads: {inFile.Values.Sum()} in {inFile.Count} tables{(missed.Count > 0 ? "; short: " + string.Join(", ", missed) : "")}");
         string[] worlds = { "Temperate", "Arid", "Ice", "Lava", "Alien" };
         var themes = new Dictionary<string, int>();
         var combos = new HashSet<string>();
@@ -312,7 +316,7 @@ public partial class PoiTest : Node
         Check(themes.Count >= 25 && themes.Values.Max() < rolls / 2, $"themes come up by how they fit: {themes.Count} of them, the top {themes.OrderByDescending(t => t.Value).First()}");
         Check(combos.Count == rolls, $"no two worlds the same: {combos.Count} in {rolls} rolls");
         Check(plain > rolls / 5 && plain < rolls * 2 / 5, $"about three settled worlds in ten have no mood at all: {plain * 100 / rolls}%");
-        Check(falling > 0 && falling < rolls / 12, $"mid-collapse worlds stay rare: {falling * 100f / rolls:F1}%");
+        Check(falling == 0, $"no world rolls mid-collapse (owner, 1 Dec): {falling} of {rolls}");
         Check(lowHusks == 0 && lows > 0, $"husks need mid or high tech: none on {lows} low-tech worlds");
         Check(openFoul == 0 && foul > 0, $"air filters families: a farm stands on none of {foul} worlds built under bad air ({openFoul} did)");
 
@@ -436,6 +440,7 @@ public partial class PoiTest : Node
         public TestLand(ulong seed) => _seed = seed;
         public double Width => 16000;
         public double Depth => 8000;
+        public double Cap => Depth * 0.15;
         public float Height(double x, double z) => 30f + (float)x * 0.006f + PoiGenerator.Gen.Noise.Fbm(_seed, (float)x, (float)z, 0.0015f) * 16f;
         public bool Wet(double x, double z) => x < 900;
         public bool Rich(double x, double z) => PoiGenerator.Gen.Noise.Fbm(_seed + 1, (float)x, (float)z, 0.003f) > 0.6f;
@@ -454,8 +459,8 @@ public partial class PoiTest : Node
             if (!profile.Inhabited) continue;
             WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile)!;
             var land = new TestLand(seed);
-            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000));
-            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000));
+            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), (_, batch) => batch);
+            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), (_, batch) => batch);
             plans++;
             if (plan.Places.Select(p => (p.Family, p.X, p.Z)).SequenceEqual(again.Places.Select(p => (p.Family, p.X, p.Z)))) same++;
             foreach (PlannedPlace p in plan.Places)
