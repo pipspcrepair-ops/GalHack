@@ -509,3 +509,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Temperate (15 Dec): "is have a world type named 'temperate' a good idea?"; told it is a climate, not a look: "Yes, retire it"
 - Archetypes into facts (15 Dec): "so moving forward, we could have an alien hot planet, or a barren ice planet?"; "This decision wouldn't prevent weird alien planets from occuring?"; "just as long as it doesn't rule out existing types"
 - Bundled details (15 Dec): "Are the any other details with worlds where different elements are have been packed together rather than as seperate random elements?"; told of air kind, perpetual storm, glowing nights, rings and archipelago: "Yes, fold them in"
+- Too far? (15 Dec): "Do you think we're going to far? don't just agree with me for the sake of it"; told to keep the archetypes, breathability and archipelago, move moisture, dust and ash to weather, and leave rings and glowing nights: "Yes, trim it"
