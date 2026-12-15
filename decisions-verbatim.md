@@ -456,3 +456,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On towns laid on the map's axes (15 Dec), after "I see a lot of these ladder formations, perfectly orientated to the poles" and Planning's case for places at any heading over bending the axis grid: "Yes, any angle"
 - On town street forms (15 Dec): "Street roads shouldn't be perfect ladder grids ALL the time"
 - On where town street forms come from (15 Dec): "like, look at real town maps for guidance here"
+- Then (15 Dec), on the lessons already holding real-based towns: "ah, true. yes use our lessons for guides"
