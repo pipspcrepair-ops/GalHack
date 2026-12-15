@@ -221,14 +221,19 @@ public sealed class Playthrough
         foreach (int x in Drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
         check(Game.Survivor.WorldFeet.DistanceTo(pod.Stand) > 0.7f && Game.Survivor.Body.OnFloor, $"{label}and the sleeper steps out into the chamber");
 
-        foreach (int x in Drive.WalkTo(pod.LockerStand, 0.4f, 15f)) yield return x;
-        foreach (int x in Drive.LookAt(pod.LockerDoor, 8)) yield return x;
+        Slice.Vessels.Vessel ruin = Game.Bunker.Ruin;
+        GalHack.Structures.Int3 lockerAt = Slice.Start.Bunker.LockerOf(pod);
+        Slice.Vessels.LockerHold locker = ruin.Hold(lockerAt);
+        foreach (int x in Drive.WalkTo(TestRows.LockerStand(ruin, lockerAt), 0.4f, 15f)) yield return x;
+        foreach (int x in Drive.LookAt(TestRows.LockerDoor(ruin, lockerAt), 8)) yield return x;
         foreach (int x in Drive.Tap(Key.E)) yield return x;
         foreach (int x in Drive.Wait(2)) yield return x;
-        check(Game.Opened?.Loot == pod.Locker.Loot && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You, $"{label}E on locker {pod.Locker.Number} on the side wall opens it beside the bag");
+        check(Game.Opened?.Grid == locker?.Grid && locker != null && ruin.OwnerOf(lockerAt) == Game.Local.Id && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You
+              && ruin.Structure.TryGet(lockerAt, out GalHack.Structures.Block shut) && !shut.Open,
+            $"{label}E on their pod's locker on the side wall, theirs, opens its contents beside the bag, its door shut");
         foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
         var kit = Game.Zone.Data.Rules.Materials.StartKit;
-        check(pod.Locker.Loot.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
+        check(locker.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
             $"{label}TAKE ALL moves the kit into the bag: {string.Join(", ", kit.Select(kv => $"{Pack[kv.Key]} {kv.Key}"))}");
         foreach (int x in CloseMenu()) yield return x;
     }

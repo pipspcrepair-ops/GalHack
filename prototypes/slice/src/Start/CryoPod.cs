@@ -17,7 +17,7 @@ namespace Slice.Start;
 /// gone with it (<see cref="Vessel.Pods"/>, the one registry: a start bunker's and a player's alike). A working pod is a respawn point
 /// and can be home (owner, 15 Dec: "cryo booths are the only placed we can set as home for respawns"); a dead one (the block in its
 /// other mode: frosted glass, a dull red lamp) is neither. A start pod is the wake point of its own sleeper (owner decision 4): in the
-/// start bunker the pods are dead, their sleepers slumped inside, until a sleeper wakes in one; then its locker answers. What it adds to
+/// start bunker the pods are dead, their sleepers slumped inside, until a sleeper wakes in one (and their locker is theirs). What it adds to
 /// the block is its sleeper's: the light, its slot's marks in a row of pods, and the slumped figure.
 /// </summary>
 public partial class CryoPod : Node3D
@@ -40,9 +40,6 @@ public partial class CryoPod : Node3D
 
     /// <summary>Its place in a row of pods (a start bunker's: the number on its glass less one, and its locker's slot), or -1.</summary>
     public int Slot { get; private set; } = -1;
-
-    /// <summary>Its locker (a start bunker's pod's, tied to it by slot), or null.</summary>
-    public BunkerLocker Locker { get; private set; }
 
     /// <summary>Where a sleeper stands in it (feet, on its base) and just outside its front, in its structure's frame, m.</summary>
     N.Vector3 _stand, _front;
@@ -80,10 +77,6 @@ public partial class CryoPod : Node3D
     /// <summary>Where a sleeper stands in it (feet, on its base), facing out, where they wake and wake again; and just outside it.</summary>
     public Vector3 Stand => Vessel.ToWorld(_stand);
     public Vector3 Front => Vessel.ToWorld(_front);
-
-    /// <summary>Its locker's door (the middle of it) and where to stand to open it.</summary>
-    public Vector3 LockerDoor => Vessel.ToWorld(Locker.Front.ToNumerics());
-    public Vector3 LockerStand => Vessel.ToWorld(Locker.Stand.ToNumerics());
 
     /// <summary>
     /// Takes a body of this shape into its stand now, if it can: with no sleeper in it or just in front of it (<see cref="Busy"/>), the
@@ -136,14 +129,13 @@ public partial class CryoPod : Node3D
     readonly List<Node> _look = new();
 
     /// <summary>
-    /// Its place in a row of pods, and its locker (a start bunker's, as it is furnished): its slot's marks, flat on the pane of its marks'
+    /// Its place in a row of pods (a start bunker's, as it is furnished): its slot's marks, flat on the pane of its marks'
     /// screen to starboard of the status lamp's (owner, 12 Dec: "Screens are set into a face"), a millimetre on it so they never fight it
     /// (pod local: the sheet turned round, +z to the back, y up from the block's bottom; its starboard is +x).
     /// </summary>
-    public void InRow(int slot, BunkerLocker locker)
+    public void InRow(int slot)
     {
         Slot = slot;
-        Locker = locker;
         Marks = CountedMarks.Build(slot + 1, 0.045f, 0.001f, _ink);
         Marks.Position = new Vector3(0.5f - Looks.CryopodMarks, Looks.CryopodBand, DeviceDetail.PaneDepth - Looks.CryopodFace);
         AddChild(Marks);
@@ -153,13 +145,11 @@ public partial class CryoPod : Node3D
     public void Die() => Mode(dead: true);
 
     /// <summary>
-    /// A sleeper wakes in it for the first time: it is their start pod and comes alive for them, and its locker, if it has one, answers,
-    /// holding <paramref name="locker"/> (their kit, the Sleepers' claim, labelled with them).
+    /// A sleeper wakes in it for the first time: it is their start pod and comes alive for them.
     /// </summary>
-    public void Wake(Sleeper sleeper, Slice.Items.Lootable locker)
+    public void Wake(Sleeper sleeper)
     {
         Sleeper = sleeper;
-        Locker?.Unseal(locker);
         Mode(dead: false);
     }
 

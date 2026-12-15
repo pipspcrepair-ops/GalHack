@@ -21,7 +21,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The four cryopods and respawn (T2.3 slice 3; owner decision 4; OW#1; #740). Two sleepers each wake in their own pod, their
-/// lockers answering with the kit, the Sleepers' claim and their label, the other two sealed. Each death leaves its own corpse,
+/// locker blocks theirs, holding the kit, the other two held for their pods' sleepers, sealed. Each death leaves its own corpse,
 /// labelled with the sleeper, and their bag of everything not on the Belt where they fell, in the world their body is in (open
 /// ground, and the bunker under its roof); a second death leaves a second corpse. An emptied bag, and an emptied body, are gone the
 /// moment the last thing is taken, the menu still open (owner, 7 Dec: "the sleepers back, or any bag for that matter, should
@@ -62,6 +62,7 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Home()) yield return x;
         foreach (int x in Heal()) yield return x;
         foreach (int x in Built()) yield return x;
+        foreach (int x in Lockers()) yield return x;
         foreach (int x in Moon()) yield return x;
         _game.QueueFree();
         yield return 0;
@@ -108,14 +109,18 @@ public partial class RespawnTest : FocusScene
         Bunker bunker = _game.Bunker;
         Bill kit = new();
         foreach (var (id, n) in _game.Zone.Data.Rules.Materials.StartKit) kit.Add(id, n);
-        bool Own(CryoPod p, Sleeper s) => p.Sleeper == s && p.Locker.Loot is { } l && l.Claim.Ours && l.Owner == s && l.Storage.Contents.Equals(kit);
-        string Pod(CryoPod p) => $"pod {p.Slot + 1}: {(p.Alive ? $"alive for {Who(p.Sleeper, A)}" : "dead")}, locker {(p.Locker.Sealed ? "sealed" : $"open, {p.Locker.Loot.Claim}, labelled {(p.Locker.Loot.Owner is Sleeper o ? Who(o, A) : "nobody")}")}";
+        // Each pod's locker, a locker block of the bunker's by slot: a sleeper's own, or held for its pod's sleeper (sealed to anyone else).
+        Slice.Vessels.Vessel ruin = bunker.Ruin;
+        bool Own(CryoPod p, Sleeper s) => p.Sleeper == s && ruin.OwnerOf(Bunker.LockerOf(p)) == s.Id && ruin.OpensTo(Bunker.LockerOf(p), s) && ruin.Hold(Bunker.LockerOf(p)) is { } l && l.Storage.Contents.Equals(kit);
+        bool Sealed(CryoPod p) => ruin.OwnerOf(Bunker.LockerOf(p)) == p.Id.Block && !ruin.OpensTo(Bunker.LockerOf(p), A) && !ruin.OpensTo(Bunker.LockerOf(p), _b);
+        string Whose(ulong o) => o == A.Id ? "A's" : o == _b.Id ? "B's" : $"owner {o:x}";
+        string Pod(CryoPod p) => $"pod {p.Slot + 1}: {(p.Alive ? $"alive for {Who(p.Sleeper, A)}" : "dead")}, locker {(Sealed(p) ? "sealed, held for its pod" : $"{Whose(ruin.OwnerOf(Bunker.LockerOf(p)))}, holding {ruin.Hold(Bunker.LockerOf(p))?.Storage.Contents.Sum(kv => kv.Value) ?? -1}")}";
         Check(pa != null && pb != null && pa != pb && pa.Slot == 2 && pb.Slot == 1,
             $"A wakes in pod 3 and B in pod 2, each their start pod ({string.Join("; ", bunker.Pods.Select(Pod))})");
         Check(pa != null && pb != null && A.Body.WorldFeet.DistanceTo(pa.Stand) < 0.5f && _b.Body.WorldFeet.DistanceTo(pb.Stand) < 0.5f,
             $"each stands in their own pod (A {A.Body.WorldFeet.DistanceTo(pa?.Stand ?? default):F2} m, B {_b.Body.WorldFeet.DistanceTo(pb?.Stand ?? default):F2} m from its stand)");
-        Check(pa != null && pb != null && Own(pa, A) && Own(pb, _b) && bunker.Pods.Count(p => p.Alive) == 2 && bunker.Lockers.Count(l => l.Sealed) == 2,
-            $"each one's locker answers with the kit, the Sleepers' claim and their label; the other two pods are dead and their lockers sealed ({string.Join("; ", bunker.Pods.Select(Pod))})");
+        Check(pa != null && pb != null && Own(pa, A) && Own(pb, _b) && bunker.Pods.Count(p => p.Alive) == 2 && bunker.Pods.Count(Sealed) == 2,
+            $"each one's locker is theirs, holding the kit, open to them; the other two pods are dead and their lockers held for them, sealed ({string.Join("; ", bunker.Pods.Select(Pod))})");
 
         // The pods are the cryopod block (F8): each one a cryopod on the bunker's structure, as it stands (A's open, B's shut, both
         // working; the dead two shut and in their other mode), with nothing drawn or collided by hand beside it.
@@ -133,9 +138,12 @@ public partial class RespawnTest : FocusScene
         // Counted, never numbered (owner, 15 Dec: "the block numbers we have for our symbols"): pod and locker 1 to 4 in bars.
         string Marks(Node3D m) => m == null ? "none" : string.Join("", m.GetChildren().Select(c => c.Name.ToString().StartsWith("Block") ? "B" : "|")) + $" = {CountedMarks.Read(m)}";
         bool Counted(Node3D m, int n) => m != null && CountedMarks.Read(m) == n && m.GetChildren().All(c => c.Name.ToString().StartsWith("Bar "));
-        Check(bunker.Pods.Count == 4 && Enumerable.Range(0, 4).All(i => Counted(bunker.Pods[i].Marks, i + 1) && Counted(bunker.Lockers[i].Marks, i + 1))
-                && !bunker.Ruin.Node.FindChildren("*", "Label3D", true, false).Any(),
-            $"the four pods and their lockers show 1 to 4 bars in order, and no numeral (pods {string.Join(", ", bunker.Pods.Select(p => Marks(p.Marks)))}; lockers {string.Join(", ", bunker.Lockers.Select(l => Marks(l.Marks)))})");
+        // A locker's marks are its owner's number: a sleeper's (their start pod's), or its pod's while held for its sleeper; its lamp
+        // green to A where it opens to A (A's own), red where it is sealed to A.
+        Slice.Vessels.LockerFace Face(CryoPod p) { Slice.Vessels.LockerFace f = ruin.FaceOf(Bunker.LockerOf(p)); f?.Refresh(); return f; }
+        Check(bunker.Pods.Count == 4 && Enumerable.Range(0, 4).All(i => Counted(bunker.Pods[i].Marks, i + 1) && Counted(Face(bunker.Pods[i])?.Marks, i + 1))
+                && bunker.Pods.All(p => Face(p)?.ShowsOpen == (p == pa)) && !bunker.Ruin.Node.FindChildren("*", "Label3D", true, false).Any(),
+            $"the four pods and their lockers show 1 to 4 bars in order, and no numeral; only A's locker's lamp green to A (pods {string.Join(", ", bunker.Pods.Select(p => Marks(p.Marks)))}; lockers {string.Join(", ", bunker.Pods.Select(p => $"{Marks(Face(p)?.Marks)} {(Face(p)?.ShowsOpen == true ? "green" : "red")}"))})");
         if (pa == null || pb == null) yield break;
 
         // Stood in by the pod (a device built for a body to stand in), not set down by the open ground's search: each body clears its
@@ -187,7 +195,7 @@ public partial class RespawnTest : FocusScene
             foreach (var (face, at) in inside) yield return ("Cryopod", $"pod {p.Slot + 1} inside, {face}", p.Stand, b.At(at));
         }
         const int lx = PlanetSurface.Poi.BuriedPlan.RoomX - 1, ly = PlanetSurface.Poi.BuriedPlan.RoomTop - 2, lz = -(PlanetSurface.Poi.BuriedPlan.RoomZ - 1);
-        Vector3 room = b.At(new Vector3(lx - 1.6f, F, lz + 1.6f));
+        Vector3 room = b.At(new Vector3(lx - 1.6f, F, lz + 0.4f)); // in front of it, the locker beside it (a whole cell) clear of the look
         string life = _game.Zone.Data.Catalogue.Type("life-support-t1").Name;
         for (int k = 0; k < 2; k++) yield return (life, $"cell {k}", room, b.At(new Vector3(lx, ly + k, lz)));
     }

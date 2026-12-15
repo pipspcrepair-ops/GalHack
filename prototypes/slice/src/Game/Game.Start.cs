@@ -44,14 +44,14 @@ public partial class Game
     }
 
     /// <summary>Creative: every player weapon (guns and the rest) and the ammo each mode takes, in the locker.</summary>
-    void StockArmoury(SharedStorage locker)
+    void StockArmoury(Bill kit)
     {
         ItemCatalogue items = Zone.Data.Items;
         foreach (GalHack.Arms.WeaponDef def in Zone.Data.Arms.All)
         {
-            if (items.Has(def.Item)) locker.Add(def.Item, def.Ammo == def.Item ? 20 : 1); // a mine is its own ammo
+            if (items.Has(def.Item)) kit.Add(def.Item, def.Ammo == def.Item ? 20 : 1); // a mine is its own ammo
             foreach (GalHack.Arms.WeaponDef d in System.Linq.Enumerable.Prepend(def.Modes, def))
-                if (d.Ammo != "" && d.Ammo != def.Item && items.Has(d.Ammo) && locker.Count(d.Ammo) == 0) locker.Add(d.Ammo, 20);
+                if (d.Ammo != "" && d.Ammo != def.Item && items.Has(d.Ammo) && kit[d.Ammo] == 0) kit.Add(d.Ammo, 20);
         }
     }
 
@@ -65,7 +65,7 @@ public partial class Game
     /// <summary>
     /// A sleeper woken (ARCHITECTURE.md rule 4) in the bunker's next cryopod (<see cref="Bunker.NextPod"/>), which comes alive for them
     /// and is their start pod: their body (<see cref="Survivor.Spawn"/>) standing in it, facing out; their suit, a pack holding the
-    /// starting toolbar, and their progress; their locker answering with the starting kit, the Sleepers' claim and their label; seen by
+    /// starting toolbar, and their progress; their pod's locker (<see cref="Bunker.LockerOf"/>) theirs, holding the starting kit; seen by
     /// the world's creatures. Every sleeper is made here, the local one too; past four it fails loudly.
     /// </summary>
     public Sleeper AddSleeper()
@@ -88,17 +88,15 @@ public partial class Game
             pack.Grid[i].Count = 1;
         }
         pack.Grid.Reconcile();
-        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered) { Id = Worlds.Made(world), Spread = Rng.For((ulong)world.Spec.Seed, "spread", _sleepers.Count) };
+        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered) { Id = Worlds.Made(world), Number = pod.Slot + 1, Spread = Rng.For((ulong)world.Spec.Seed, "spread", _sleepers.Count) };
         _sleepers.Add(sleeper);
 
-        int[] size = data.Rules.Containers.Corpse;
-        Slice.Items.Lootable locker = world.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {pod.Locker.Number}", pod.LockerDoor + Vector3.Down * 0.25f,
-            Math.Max(4, size[0]), Math.Max(3, size[1]), GalHack.Claims.Claim.Sleepers);
-        locker.Owner = sleeper;
-        foreach (var (id, n) in data.Rules.Materials.StartKit) locker.Storage.Add(id, n);
-        if (Mode == GameMode.Creative) StockArmoury(locker.Storage);
-        locker.Grid.Reconcile();
-        pod.Wake(sleeper, locker);
+        var kit = new Bill();
+        foreach (var (id, n) in data.Rules.Materials.StartKit) kit.Add(id, n);
+        if (Mode == GameMode.Creative) StockArmoury(kit);
+        Bunker.Ruin.Own(Bunker.LockerOf(pod), sleeper.Id);
+        Bunker.Ruin.Stow(Bunker.LockerOf(pod), kit, sleeper.Id);
+        pod.Wake(sleeper);
         return sleeper;
     }
 
@@ -119,6 +117,13 @@ public partial class Game
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
         return body;
     }
+
+    /// <summary>
+    /// The number a locker's marks show for its owner (<see cref="Vessel.OwnerOf"/>): a sleeper's own (<see cref="Sleeper.Number"/>), a
+    /// start pod's slot's while it is held for that pod's sleeper, none (0) for nobody's.
+    /// </summary>
+    public int NumberOf(ulong owner) =>
+        owner == 0 ? 0 : _sleepers.FirstOrDefault(s => s.Id == owner)?.Number ?? (Pod(new PodId(owner)) is { Slot: >= 0 } pod ? pod.Slot + 1 : 0);
 
     /// <summary>A pod by its ID, on whatever structure holds its block, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
     public CryoPod Pod(PodId id) => Worlds.AllZones().SelectMany(z => z.Pods).FirstOrDefault(p => p.Id == id);

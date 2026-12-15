@@ -27,6 +27,9 @@ public sealed class Sleeper : IDamageSink
     /// </summary>
     public ulong Id { get; init; }
 
+    /// <summary>Their number: their start pod's in its row (1 to 4), what the counted marks on their locker show (no numeral).</summary>
+    public int Number { get; init; }
+
     /// <summary>The stream their rounds spread by, theirs alone (seeded from the world they woke on and who they are).</summary>
     public Rng Spread { get; init; }
     public Suit Suit { get; }

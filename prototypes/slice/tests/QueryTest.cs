@@ -138,7 +138,7 @@ public partial class QueryTest : Node
     // ---- E on the ground ----------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// In the bunker: the sleeper's own locker (its lootable cache, a block of the bunker's ruin) taken by E with the Sleeper tool in
+    /// In the bunker: the sleeper's own locker (a locker block of the bunker's ruin) taken by E with the Sleeper tool in
     /// hand, and again with a blueprint projected: the prompt says so, and E opens it.
     /// </summary>
     IEnumerable<int> UseInTheBunker()
@@ -147,8 +147,8 @@ public partial class QueryTest : Node
         if (_game.PodOf(_game.Local) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
         Slice.Start.CryoPod pod = _game.PodOf(_game.Local);
-        Lootable locker = pod.Locker.Loot;
-        Vector3 front = pod.LockerDoor, stand = pod.LockerStand;
+        Slice.Vessels.LockerHold locker = _game.Bunker.Ruin.Hold(Slice.Start.Bunker.LockerOf(pod));
+        Vector3 front = TestRows.LockerDoor(_game.Bunker.Ruin, Slice.Start.Bunker.LockerOf(pod)), stand = TestRows.LockerStand(_game.Bunker.Ruin, Slice.Start.Bunker.LockerOf(pod));
         _game.Survivor.PlaceOutside(stand.ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         GD.Print($"  (staged: the sleeper at {stand}, their locker's door at {front}, {_game.Survivor.WorldEye().DistanceTo(front):F1} m from the eye)");
@@ -158,7 +158,7 @@ public partial class QueryTest : Node
             if (blueprint) _game.Builder.Project();
             foreach (int x in _drive.LookAt(front, 6)) yield return x;
             string hand = blueprint ? $"a blueprint projected (projecting {_game.Builder.Projecting})" : $"the {_game.Pack.Hand} in hand";
-            foreach (int x in E(hand, $"E  Open {locker.Name.ToLowerInvariant()}", () => _game.Opened?.Loot == locker, "opens the locker")) yield return x;
+            foreach (int x in E(hand, "E  Open locker", () => _game.Opened?.Grid == locker.Grid, "opens the locker")) yield return x;
             if (blueprint) _game.Builder.StopProjecting();
         }
     }
