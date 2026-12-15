@@ -242,6 +242,8 @@ public partial class LivingTest : Node
             int expect = high == 3 ? 2 : 3;
             Check(placed == expect && last is PlaceError.NoHeadroom or PlaceError.StackFull,
                 $"under a {high} m ceiling the bunk goes {placed} high (wanted {expect}), the next refused ({last})");
+            var fittings = Building.Refusals(s).Where(r => r.Rule is PlaceError.NoHeadroom or PlaceError.StackFull).Select(r => $"{r.At}: {r.Rule}").ToList();
+            Check(fittings.Count == 0, $"the {placed}-high bunk passes the whole-structure placement check, each lower level's headroom inside the stack: {string.Join("; ", fittings)}");
             var forms = Enumerable.Range(0, placed).Select(l => Form(s, new Int3(1, 1 + l, 0))).ToArray();
             Check(forms.SequenceEqual(placed == 2 ? new[] { 1, 3 } : new[] { 1, 2, 4 }), $"each level is drawn as its place in the stack (forms {string.Join(" ", forms)})");
             // Mattresses: the long, wide parts; each level's top, and the lowest of the next level's over it.

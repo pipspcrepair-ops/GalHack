@@ -143,12 +143,17 @@ public static class Joins
         return n;
     }
 
-    /// <summary>Why a living fitting can't go here, or None: its headroom (cells above it must be clear) and a stack's most levels.</summary>
+    /// <summary>
+    /// Why a living fitting can't go here, or None: its headroom (cells above it must be clear) and a stack's most levels. A stack's
+    /// level with a like level on it keeps its headroom inside the stack (a bunk's lower mattress has its metre under the next);
+    /// the stack's top level holds the clear cells for the whole stack.
+    /// </summary>
     public static PlaceError Refuse(Structure s, Int3 anchor, in Block b)
     {
         Living l = s.TypeOf(b).Living;
         if (l == null) return PlaceError.None;
         if (l.Join == JoinKind.Stack && Levels(s, anchor, b, -1) + 1 > l.Most) return PlaceError.StackFull;
+        if (l.Join == JoinKind.Stack && Levels(s, anchor, b, 1) > 0) return PlaceError.None;
         Int3 up = Axes(s, b).Up;
         var cells = s.CellsOf(anchor, b).ToList();
         int top = cells.Max(c => Int3.Dot(c, up));
