@@ -491,3 +491,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Landforms and types (15 Dec): "Do you think discrete land forms separate from world types makes sense?"; told yes, with the odds better taken from the world's facts than its type: "Yes, from world facts"
 - Device depth (15 Dec): "The old version of the core block was detailed, but the new version isn't?", "Huh, can we have depth on faces while also showing that visually it's a block that seals?", "The plane faces look pretty bad", then "Yes, restore depth"
 - Height cooling (15 Dec, on the Director's question: real about 6.5 °C per km, scaled 25 to 30, or keep 55): "Scaled, 25–30"
+- Snow and water (15 Dec, to the Director): "Where a frozen planet has snow or not depends on it's hydrography"
