@@ -9,8 +9,8 @@ from matplotlib.lines import Line2D
 
 DATA, OUT = sys.argv[1], sys.argv[2]
 COL = {"town": "#c0392b", "hamlet": "#e67e22", "shanty": "#d35400", "settlement": "#f39c12", "port": "#8e44ad", "satellite": "#2c3e50",
-       "wild": "#16a085", "break": "#f1c40f", "wreck": "#7f8c8d", "other": "#95a5a6"}
-MARK = {"town": "s", "hamlet": "s", "shanty": "D", "settlement": "D", "port": "*", "wild": "o", "break": "X", "wreck": "v"}
+       "wild": "#16a085", "break": "#f1c40f", "wreck": "#7f8c8d", "country": "#5d8aa8", "other": "#95a5a6"}
+MARK = {"town": "s", "hamlet": "^", "shanty": "D", "settlement": "D", "port": "*", "wild": "o", "break": "X", "wreck": "v"}
 ROADC = {"Highway": "#222222", "Road": "#5a3d1e", "Track": "#a0825a", "Rail": "#6c3483"}
 
 
@@ -24,7 +24,7 @@ def kind(p, region_kind):
         return "break"
     if "settlement" in p["tags"]:
         return "settlement"
-    return "satellite" if p["serves"] >= 0 else "other"
+    return "satellite" if p["serves"] >= 0 else "country" if r == "fill" else "other"
 
 
 def draw(stem):
@@ -59,7 +59,7 @@ def draw(stem):
         if p["whole"] not in (-1, p["i"]) or p["siting"] == "city" or p["buried"]:
             continue
         k = kind(p, region_kind)
-        s = max(40, max(p["x1"] - p["x0"], p["z1"] - p["z0"]) / 3) * (2.5 if k == "port" else 1)
+        s = max(40, max(p["x1"] - p["x0"], p["z1"] - p["z0"]) / 3) * (2.5 if k == "port" else 1.8 if k == "hamlet" else 1)
         ax.scatter(p["x"] / 1000, p["z"] / 1000, s=s, c=COL[k], edgecolors="white", linewidths=0.6, marker=MARK.get(k, "o"), zorder=5)
     if d["city"]:
         c = d["city"]
@@ -72,7 +72,7 @@ def draw(stem):
     ax.text(x0 + 0.5, z0 - H * 0.015, "1 km", ha="center", va="bottom", fontsize=10, color="white", weight="bold", zorder=8)
     handles = [Line2D([], [], marker=MARK.get(k, "o"), ls="", color=COL[k], label=label) for k, label in
                (("town", "town hub"), ("hamlet", "hamlet hub"), ("shanty", "shanty town"), ("settlement", "settlement out in the country"), ("port", "port"),
-                ("satellite", "satellite (names its seat)"), ("wild", "wild (alien, Precursor)"), ("break", "break"), ("wreck", "wreck"), ("other", "other"))]
+                ("satellite", "satellite (names its seat)"), ("wild", "wild (alien, Precursor)"), ("break", "break"), ("wreck", "wreck"), ("country", "out in a zone's country"), ("other", "other"))]
     handles += [Line2D([], [], color="#555", lw=1.6, label="settlement zone"), Line2D([], [], color="#333", ls="--", lw=0.6, label="plan region"),
                 Line2D([], [], marker="o", ls="", ms=10, alpha=0.4, color="#c0392b", label="city (after roads)"), Line2D([], [], marker=".", ls="", color="#555", label="flavour ruin"),
                 Line2D([], [], color=ROADC["Highway"], lw=2, label="highway"), Line2D([], [], color=ROADC["Road"], lw=1.3, label="road"),

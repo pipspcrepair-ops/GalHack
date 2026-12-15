@@ -74,9 +74,10 @@ public static partial class PoiSiting
         readonly WorldProfile _profile;
         readonly List<PoiSite> _sites;
         readonly Planets.Gen.BuildTimes _times;
-        readonly Rng _rng;
         readonly bool _peopled;
-        int _living, _stood, _broke;
+        /// <summary>The places rolled lived in, against the world's cap (one set down again counts once).</summary>
+        readonly HashSet<PlannedPlace> _living = new();
+        int _stood, _broke;
         /// <summary>How far each place seated in this batch stood from its planned spot, by its index (a seat settled before stands where its satellites were planned).</summary>
         readonly Dictionary<int, (double X, double Z)> _moved = new();
         /// <summary>How long settling took, all batches, ms.</summary>
@@ -85,7 +86,6 @@ public static partial class PoiSiting
         public Settler(PoiLibrary lib, WorldRoll roll, WorldMap map, PlanetTerrainSource bare, LandingSite landing, WorldProfile profile, List<PoiSite> sites, Planets.Gen.BuildTimes times)
         {
             (_lib, _roll, _map, _bare, _landing, _profile, _sites, _times) = (lib, roll, map, bare, landing, profile, sites, times);
-            _rng = new Rng(Hash.Of(map.Spec.Seed, 0x5E7D0));
             // Where people survive, a home standing whole is usually lived in.
             _peopled = OccupancyLayer.Peopled(roll, profile);
         }
@@ -99,6 +99,8 @@ public static partial class PoiSiting
             int cap = _profile.LivingCap;
             foreach (PlannedPlace p in batch)
             {
+                // Its own draws (planned again, it is set down as it was), so no place's shifts another's.
+                var rng = new Rng(Hash.Of(p.Seed, 0x5E7D0L));
                 FamilyDef f = _lib.Family(p.Family);
                 // The world's odds for its places, where the family can be in that state at all.
                 float[] w = _profile.StateWeights(f);
@@ -106,22 +108,22 @@ public static partial class PoiSiting
                     for (int i = 0; i < w.Length; i++) w[i] = w[i] > 0f ? s[i] : 0f;
                 if (w.All(v => v <= 0f)) w = _profile.StateWeights(f);
                 if (w.All(v => v <= 0f)) continue;
-                var state = (PoiState)Math.Max(0, _rng.PickWeighted(w.ToList()));
+                var state = (PoiState)Math.Max(0, rng.PickWeighted(w.ToList()));
                 // A shanty town is where the survivors live: lived in wherever people survive, the few as much as the many.
                 bool shanty = p.Role == "shanty" && _peopled && f.StateWeights[(int)PoiState.Active] > 0f;
                 if (shanty) state = PoiState.Active;
                 if (!shanty && WorldProfile.Living(f, state) && !WorldProfile.Unbuilt(f))
                 {
-                    if (_living >= cap)
+                    if (_living.Count >= cap && !_living.Contains(p))
                     {
                         for (int i = 0; i < w.Length; i++) if (WorldProfile.Living(f, (PoiState)i)) w[i] = 0f;
                         if (w.All(v => v <= 0f)) continue;
-                        state = (PoiState)Math.Max(0, _rng.PickWeighted(w.ToList()));
+                        state = (PoiState)Math.Max(0, rng.PickWeighted(w.ToList()));
                     }
-                    else _living++;
+                    else _living.Add(p);
                 }
-                int variant = _profile.Variant(f, state, _rng, p.Port);
-                ulong spawn = _rng.Next();
+                int variant = _profile.Variant(f, state, rng, p.Port);
+                ulong spawn = rng.Next();
                 OccupancyRoll occ = OccupancyLayer.Applies(f, state) ? OccupancyLayer.Roll(_roll.Occupancy, f, spawn, null, _peopled && OccupancyLayer.Livable(f, state)) with { Tags = _roll.Tags } : null;
                 jobs.Add((p, f, state, variant, spawn, occ));
             }
@@ -178,10 +180,15 @@ public static partial class PoiSiting
                 if (j.Family.Types.Count > 0)
                 {
                     long typedFrom = System.Diagnostics.Stopwatch.GetTimestamp();
-                    TypedPlace typed = SeatTypeNear(_lib, j.Family, j.Variant, j.State, j.Spawn, _profile, _bare, _map, x, z, _landing, _sites);
+                    // One of its kind a world's set wanted, standing within what its seat could feel, is this place (the plan's port the
+                    // airfield wanted there), a hub as it would have been: else it is sited by its own rule.
+                    TypedPlace typed = _sites.FirstOrDefault(s => s.Want != null && s.Whole?.Anchor == s && s.Family == j.Family && !plan.Places.Any(o => o.Seated == s)
+                                                                  && plan.Dist(s.Center.X, s.Center.Z, x, z) < Felt(s.Whole.Stamp, j.Place.Reach))?.Whole;
+                    bool wanted = typed != null;
+                    typed ??= SeatTypeNear(_lib, j.Family, j.Variant, j.State, j.Spawn, _profile, _bare, _map, x, z, _landing, _sites);
                     typedMs += System.Diagnostics.Stopwatch.GetElapsedTime(typedFrom).TotalMilliseconds;
                     if (typed == null) { LastUnseated++; continue; }
-                    foreach (PoiSite part in typed.Parts) { part.Planned = j.Place; part.Plan = plan; _sites.Add(part); }
+                    if (!wanted) foreach (PoiSite part in typed.Parts) { part.Planned = j.Place; part.Plan = plan; _sites.Add(part); }
                     typed.Anchor.Primary = j.Place.Primary;
                     j.Place.Seated = typed.Anchor;
                     (atX, atZ) = (typed.X, typed.Z);
