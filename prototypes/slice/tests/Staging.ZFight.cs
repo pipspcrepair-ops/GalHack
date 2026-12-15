@@ -7,6 +7,8 @@ using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using PlanetSurface.Poi;
+using PhysicsSandbox.Bridges;
+using Slice.Construction;
 using Slice.Places;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
@@ -125,9 +127,10 @@ public sealed partial class Staging
 
         // What a player builds: a base and a ship of every block in every shape and every device, and the cargo containers stacked.
         Catalogue cat = _game.Zone.Data.Catalogue;
-        foreach (int x in SetDown(EveryBlock(cat), false, "a base of every block and device", Measure)) yield return x;
-        foreach (int x in SetDown(EveryBlock(cat), true, "a ship of every block and device", Measure)) yield return x;
-        foreach (int x in SetDown(Containers(cat), false, "the cargo containers", Measure)) yield return x;
+        // Each on its own ground, another way from the start than the one before (whose felled plants and cleared ground stay).
+        foreach (int x in SetDown(EveryBlock(cat), false, 20f, 0f, "a base of every block and device", Measure)) yield return x;
+        foreach (int x in SetDown(EveryBlock(cat), true, 20f, MathF.PI, "a ship of every block and device", Measure)) yield return x;
+        foreach (int x in SetDown(Containers(cat), false, 20f, MathF.PI / 2f, "the cargo containers", Measure)) yield return x;
 
         // The hover bike, set down beside the sleeper.
         GiveBike();
@@ -209,27 +212,45 @@ public sealed partial class Staging
         foreach (int x in _drive.LookAt(look, 10)) yield return x;
     }
 
-    /// <summary>A structure set down on clear flat ground near the start, as a base or a landed ship, measured whole once it is drawn, then taken away.</summary>
-    IEnumerable<int> SetDown(Structure s, bool ship, string stop, Action<string, Vector3?, float?> measure)
+    /// <summary>
+    /// A structure set down near the start as a player's meets the ground, on any ground, measured whole once it is drawn, then
+    /// taken away: a base founded where its core stands, the core's foot on the ground (<see cref="BuildTool.Founded"/>), level
+    /// from there, every block of it at or under the ground clearing it flush (terrain-digging's rule 4); a landed ship standing on
+    /// the highest ground under it (<see cref="Vessel.Settle"/>). On dry land with nothing else as far round as the stop is
+    /// measured (<see cref="Playthrough.OpenSpot"/>), <paramref name="from"/> metres past that from the start, the way <paramref name="angle"/> first.
+    /// </summary>
+    IEnumerable<int> SetDown(Structure s, bool ship, float from, float angle, string stop, Action<string, Vector3?, float?> measure)
     {
         s.DirtyChunks.Clear();
         var (min, max) = s.Bounds();
         float cell = s.Grid.CellSize;
         var size = new Vector3(max.X - min.X + 1, max.Y - min.Y + 1, max.Z - min.Z + 1) * cell;
-        Vector3 site = Play.FlatSpot(_game.Start, ship ? 140f : 70f, ship ? 2.4f : 0.4f, 0.5f, span: MathF.Max(10f, size.X * 0.6f));
-        Fell(site, size.Length() * 0.6f + 4f);
+        float reach = size.Length() * 0.5f + 1f;
+        Vector3 site = Play.OpenSpot(_game.Start, reach + from, reach, angle);
+        Fell(site, reach + 4f);
         _game.Survivor.PlaceOutside((site + new Vector3(-size.X * 0.5f - 6f, 1f, -size.Z * 0.5f - 6f)).ToNumerics());
         foreach (int x in _drive.Wait(30)) yield return x;
-        Vector3 corner = site - new Vector3(size.X * 0.5f + min.X * cell, 0f, size.Z * 0.5f + min.Z * cell);
-        var at = (corner + Vector3.Up * (cell * (0.5f - min.Y) + 0.05f)).ToNumerics();
-        Vessel v = ship ? Vessel.Spawn(_game.Zone, s, at, 0f, landed: true) : Vessel.SpawnBase(_game.Zone, s, at, 0f);
-        // The ground cleared as the game clears it for a structure set down: every cell a block fills, not only its anchor (a
-        // big device's other cells left the ground standing in it, in the plane of its top).
-        v.ClearGround();
-        foreach (int x in _drive.Wait(60)) yield return x;
+        // Its footprint's middle over the spot.
         var mid = new System.Numerics.Vector3(min.X + max.X, min.Y + max.Y, min.Z + max.Z) * 0.5f * cell;
-        foreach (int x in UntilQuiet(_args.ContainsKey("check"), v.ToWorld(mid), size.Length() * 0.5f + 1f)) yield return x;
-        measure(stop, v.ToWorld(mid), size.Length() * 0.5f + 1f);
+        Vector3 origin = site - new Vector3(mid.X, 0f, mid.Z);
+        Vessel v;
+        if (ship)
+        {
+            v = Vessel.Spawn(_game.Zone, s, (origin + Vector3.Up * (cell * (0.5f - min.Y))).ToNumerics(), 0f, landed: true);
+            v.Settle();
+        }
+        else
+        {
+            Vector3 core = StructureBridge.CellCenter(s, s.Core.Value).ToGodot();
+            Vector3 foot = _game.Zone.Grounds.NaturalAt(origin.X + core.X, origin.Z + core.Z);
+            v = Vessel.SpawnBase(_game.Zone, s, (BuildTool.Founded(foot, cell) - core).ToNumerics(), 0f);
+            // Every cell a block fills at or under the ground, not only its anchor (a big device's other cells left the ground
+            // standing in it, in the plane of its top).
+            v.ClearGround();
+        }
+        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in UntilQuiet(_args.ContainsKey("check"), v.ToWorld(mid), reach)) yield return x;
+        measure(stop, v.ToWorld(mid), reach);
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
@@ -290,7 +311,7 @@ public sealed partial class Staging
         return s;
     }
 
-    /// <summary>Every cargo container a player can build, two of each side by side and one stacked on them, on a steel floor.</summary>
+    /// <summary>Every cargo container a player can build, two of each side by side and one stacked on them, on a steel floor, its core at the floor's end (a base is founded by its core).</summary>
     static Structure Containers(Catalogue cat)
     {
         var s = new Structure(cat) { Name = "Containers" };
@@ -299,7 +320,7 @@ public sealed partial class Staging
         foreach (BlockType t in cat.Types.Skip(1).Where(t => t.IsContainer))
         {
             Int3 size = t.Size;
-            for (int fx = -1; fx <= size.X * 2; fx++)
+            for (int fx = -1; fx <= size.X * 2 + 1; fx++)
                 for (int fz = -1; fz <= size.Z; fz++)
                     s.Set(new Int3(x + fx, 0, fz), Building.Make(s, steel));
             s.Set(new Int3(x, 1, 0), Building.Make(s, t));
@@ -307,6 +328,7 @@ public sealed partial class Staging
             s.Set(new Int3(x, 1 + size.Y, 0), Building.Make(s, t));
             x += size.X * 2 + 2;
         }
+        s.Set(new Int3(x - 1, 1, 0), Building.Make(s, cat.CoreType));
         return s;
     }
 

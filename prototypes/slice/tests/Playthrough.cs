@@ -1055,6 +1055,43 @@ public sealed class Playthrough
     }
 
     /// <summary>
+    /// Dry land about this far from a point, however the ground lies, with nothing else within <paramref name="span"/> of it: no
+    /// place, ruin or road's works, no structure or device, not the bunker's mound (for a structure that meets the ground by its own
+    /// rule, a base founded or a vessel landed). The first of rings out from there (16 to a ring, 6 m apart), round the whole world;
+    /// none is a SET-UP MISS.
+    /// </summary>
+    public Vector3 OpenSpot(Vector3 near, float distance, float span, float startAngle = 0f)
+    {
+        SurfaceZone zone = Game.Zone;
+        var world = zone.Grounds.Of(near);
+        float reach = Math.Max(world.Width, world.Height) / 2f;
+        int looked = 0, wet = 0, taken = 0;
+        // Dry all over: every point of a 12 m lattice across the round over the water line and out of the water.
+        bool Dry(Vector3 g)
+        {
+            for (float x = -span; x <= span; x += 12f)
+                for (float z = -span; z <= span; z += 12f)
+                    if (x * x + z * z <= span * span && (zone.Grounds.Natural(g.X + x, g.Z + z) <= 1f || zone.Water != null && zone.Water.LiquidAt(g.X + x, g.Z + z, out _)))
+                        return false;
+            return true;
+        }
+        bool Open(Vector3 g) =>
+            zone.Planet.Pois.All(s => zone.Places.DistanceTo(s, g) > span) && !PlacesIn(g, span) && (Game.Bunker == null || !Game.Bunker.OnMound(g, span))
+            && zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(g) > span + 30f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > span + 8f);
+        for (int i = 0; i / 16 * 6f <= reach; i++)
+        {
+            float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
+            Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+            looked++;
+            if (!Dry(g)) wet++;
+            else if (!Open(g)) taken++;
+            else return g;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no dry, open spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
+            + $" (of {looked} looked at: {wet} with water in it, {taken} by a place, ruin, road, structure, device or the bunker)");
+    }
+
+    /// <summary>
     /// Whether the sky over a pad is open, as a builder looks up before setting down something that has to fly off it: nothing a hull
     /// meets (a crown, a ledge, a structure) over its middle or its edge, for as high as the tallest tree stands.
     /// </summary>
@@ -1153,4 +1190,18 @@ public sealed class Playthrough
     }
 
     bool _ruinSaid;
+
+    /// <summary>Whether anything a place, ruin or road's works stands (their collision) within a round of this point, 80 m above and below it.</summary>
+    bool PlacesIn(Vector3 ground, float span)
+    {
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new CylinderShape3D { Radius = span, Height = 160f },
+            Transform = new Transform3D(Basis.Identity, ground),
+            CollisionMask = PlanetSurface.Poi.PoiLayer.PlaceLayer,
+        };
+        foreach (var hit in Game.Zone.GetWorld3D().DirectSpaceState.IntersectShape(query, 64))
+            if (hit["collider"].AsGodotObject() is Node { Name: var name } && name == "Collision") return true;
+        return false;
+    }
 }
