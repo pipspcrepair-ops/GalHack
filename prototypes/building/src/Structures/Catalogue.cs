@@ -178,6 +178,8 @@ public sealed class BlockType
     public float Torque, Lift, RideHeight, LegLength;
     /// <summary>Life Support: m³ of sealed interior one unit keeps aired; a structure's units add up, wherever they stand.</summary>
     public float Air;
+    /// <summary>A cryopod: the health a second it gives whoever stands in it while it has power to draw (its block's power, power.json "healing").</summary>
+    public float Heal;
     /// <summary>Chairs and seats: where a seated person's hips rest and where their eyes are, in the block's -0.5..0.5 box.</summary>
     public Vector3 Seat, Eye;
 
@@ -659,6 +661,7 @@ public sealed partial class Catalogue
             t.RideHeight = Num(c, "rideHeight", 0);
             t.LegLength = Num(c, "legLength", 0);
             t.Air = Num(c, "air", 0);
+            t.Heal = Num(c, "heal", 0);
             if (c.TryGetProperty("group", out JsonElement group)) t.Group = group.GetString();
             if (c.TryGetProperty("page", out JsonElement page)) t.Page = page.GetString();
             if (c.TryGetProperty("seat", out JsonElement seat)) t.Seat = Vec(seat);

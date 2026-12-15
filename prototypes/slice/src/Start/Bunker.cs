@@ -264,7 +264,7 @@ public partial class CryoPod : Node3D
     /// <summary>Its lid is open (its block's, the one record of it).</summary>
     public bool Open => Block.Open;
 
-    /// <summary>Where a sleeper stands in it (feet, on its base), facing out, and just outside it in the room, where they wake again.</summary>
+    /// <summary>Where a sleeper stands in it (feet, on its base), facing out, where they wake and wake again; and just outside it in the room.</summary>
     public Vector3 Stand => Bunker.PodStand(X);
     public Vector3 Front => Bunker.PodFront(X);
     public BunkerLocker Locker => Bunker.Lockers[Slot];
@@ -273,12 +273,43 @@ public partial class CryoPod : Node3D
     public Vector3 LockerStand => Bunker.At(Locker.Stand);
 
     /// <summary>
-    /// Whether its stand takes a body of this shape now: no sleeper in it or just in front of it (<see cref="Busy"/>), and the body's
-    /// own capsule, standing on its base, overlaps nothing (the world's physics, with no room to spare). A pod is built for a body to
-    /// stand in, so a body wakes standing there; one that doesn't take it refuses it, as a seat refuses a body it can't hold, and the
-    /// open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
+    /// Takes a body of this shape into its stand now, if it can: with no sleeper in it or just in front of it (<see cref="Busy"/>), the
+    /// loose things lying in it are set out at its front (<see cref="SetOut"/>), and then the body's own capsule, standing on its base,
+    /// must overlap nothing (the world's physics, with no room to spare). A pod is built for a body to stand in, so a body wakes
+    /// standing there; only a fixed thing in its stand (a block, a body) makes it refuse, as a seat refuses a body it can't hold, and
+    /// the open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
     /// </summary>
-    public bool Takes(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape) => !Busy(sleepers) && Clear(Stand, shape);
+    public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
+    {
+        if (Busy(sleepers)) return false;
+        SetOut();
+        return Clear(Stand, shape);
+    }
+
+    /// <summary>
+    /// Its stand is for its sleeper: every bag lying in its box (a death bag, things set down) is set out at its front through the
+    /// item placement path (<see cref="Slice.Items.Lootables.SetDown"/>), never left to keep its sleeper out.
+    /// </summary>
+    public void SetOut()
+    {
+        foreach (Slice.Items.Lootable l in World.Loot.All.Where(l => l.Kind == Slice.Items.LootKind.Bag && Holds(l)).ToList())
+            World.Loot.SetDown(l, Front);
+    }
+
+    /// <summary>A bag lies in its box: its middle, or its edge at any side.</summary>
+    bool Holds(Slice.Items.Lootable l)
+    {
+        Vector3 mid = l.Position + l.Up * (Slice.Items.Lootables.BagHeight / 2f);
+        const float r = Slice.Items.Lootables.BagRadius;
+        return In(mid) || In(mid + new Vector3(r, 0f, 0f)) || In(mid - new Vector3(r, 0f, 0f)) || In(mid + new Vector3(0f, 0f, r)) || In(mid - new Vector3(0f, 0f, r));
+    }
+
+    /// <summary>A point lies inside its block's box (the cells it fills on the bunker's structure).</summary>
+    public bool In(Vector3 p)
+    {
+        Vessel v = Bunker.Ruin;
+        return v.Structure.TryGetBlock(StructureBridge.CellAt(v.Structure, v.Body.ToLocal(p.ToNumerics())), out Int3 anchor, out _) && anchor == Cell;
+    }
 
     /// <summary>A body of this shape with its feet here overlaps nothing it collides with (its capsule a centimetre off what it stands on).</summary>
     public bool Clear(Vector3 feet, GalHack.Physics.StuckShape shape) =>
@@ -289,7 +320,7 @@ public partial class CryoPod : Node3D
     public bool Busy(IEnumerable<Sleeper> sleepers) =>
         sleepers.Any(s => !s.Suit.Dead && s.Body.Zone == World && (s.Body.WorldFeet.DistanceTo(Stand) < 0.6f || s.Body.WorldFeet.DistanceTo(Front) < 0.6f));
 
-    /// <summary>Its slot's marks (<see cref="CountedMarks"/>), on its roof's front band; lit while it works, dark dead.</summary>
+    /// <summary>Its slot's marks (<see cref="CountedMarks"/>), drawn on the pane of the screen in its roof's front band; lit while it works, dark dead.</summary>
     public Node3D Marks { get; private set; }
     readonly StandardMaterial3D _ink = new() { Roughness = 0.6f };
     readonly List<Node> _look = new();
@@ -307,10 +338,12 @@ public partial class CryoPod : Node3D
 
     public override void _Ready()
     {
-        // Its slot's marks, 3 mm proud of its roof's front band to starboard of the status lamp, inside its block's box (pod local: +z to
-        // the back wall, y up from the block's bottom; its starboard is +x).
-        Marks = CountedMarks.Build(Slot + 1, 0.07f, 0.003f, _ink);
-        Marks.Position = new Vector3(0.2f, GalHack.Structures.Looks.CryopodBand, -GalHack.Structures.Looks.CryopodFace);
+        // Its slot's marks, flat on the pane of its marks' screen to starboard of the status lamp's (owner, 12 Dec: "Screens are set into
+        // a face"), a millimetre on it so they never fight it (pod local: the sheet turned round, +z to the back wall, y up from the
+        // block's bottom; its starboard is +x).
+        Marks = CountedMarks.Build(Slot + 1, 0.045f, 0.001f, _ink);
+        Marks.Position = new Vector3(0.5f - GalHack.Structures.Looks.CryopodMarks, GalHack.Structures.Looks.CryopodBand,
+            GalHack.Structures.DeviceDetail.PaneDepth - GalHack.Structures.Looks.CryopodFace);
         AddChild(Marks);
         Look();
     }

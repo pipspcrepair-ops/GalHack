@@ -329,10 +329,30 @@ public partial class Game
     }
 
     /// <summary>
-    /// A sleeper wakes again (R for the local one): just outside the pod their respawn choices name (home if flagged, else their start
-    /// pod), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they fell).
-    /// Not while another sleeper is waking in that pod. The local sleeper's view goes with them. A pod in another star's system than
-    /// the one they are in can't be woken in until jumps carry every sleeper (T2.8a): that is said loudly and they stay down.
+    /// Standing in a working cryopod on a structure of ours that has power to give heals a hurt sleeper gradually (owner, 15 Dec: "cryo
+    /// pod healing requires us to stand in the pod and it gradually heals us"): its heal a second, by the share of the structure's draw
+    /// met, while the pod draws its power from the structure's capacitors like any device (power.json "healing"). Unpowered or dead, it
+    /// heals nothing; starving, healing doesn't work (<see cref="Vitals.Heal"/>), and the pod draws nothing.
+    /// </summary>
+    void PodHeal(Sleeper s, float dt)
+    {
+        if (s.Suit.Dead || s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max) return;
+        N.Vector3 feet = s.Body.WorldFeet.ToNumerics();
+        foreach (Vessel v in s.Body.Zone.Vessels)
+            if (v.HealingPodAt(feet, out Int3 anchor) is BlockType pod)
+            {
+                if (s.Suit.Vitals.Heal(pod.Heal * dt * v.Power.Supply) > 0) v.Healing(anchor);
+                return;
+            }
+    }
+
+    /// <summary>
+    /// A sleeper wakes again (R for the local one): standing in the pod their respawn choices name (home if flagged, else their start
+    /// pod), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they fell),
+    /// and whatever lay loose in the pod's stand, their own death bag too, is set out at its front. Not while another sleeper is waking
+    /// in that pod; a pod with something fixed in its stand refuses them, loudly, and they stay down. The local sleeper's view goes with
+    /// them. A pod in another star's system than the one they are in can't be woken in until jumps carry every sleeper (T2.8a): that is
+    /// said loudly and they stay down.
     /// </summary>
     public bool Respawn(Sleeper s)
     {
@@ -344,6 +364,11 @@ public partial class Game
             return false;
         }
         if (pod.Busy(_sleepers)) return false;
+        if (!pod.Take(_sleepers, BodyShape))
+        {
+            GD.PushError($"{pod.Name}: something fixed stands in it; nobody wakes in it");
+            return false;
+        }
         SurfaceZone from = s.Body.Zone, to = pod.World;
         void Wake()
         {
@@ -351,7 +376,7 @@ public partial class Game
             old.Attached.Detach();
             from.Physics.Unregister(old.Body);
             old.Node.QueueFree();
-            s.Rebody(NewBody(to, pod, inFront: true)); // (each world's creatures find them on their next tick: WildlifePatch.Gather)
+            s.Rebody(NewBody(to, pod)); // (each world's creatures find them on their next tick: WildlifePatch.Gather)
         }
         if (s == Local && from != to) Spaceflight.WakeIn(from, to, Wake);
         else Wake();

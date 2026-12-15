@@ -709,8 +709,11 @@ public static partial class Looks
     /// <summary>The top of a cryopod's base over its block's bottom, m: where a sleeper in it stands.</summary>
     public const float CryopodFloor = 0.05f;
 
-    /// <summary>A cryopod's roof's front band, its block's middle out (m): its middle's height and the face's depth, where a pod's slot is marked.</summary>
-    public const float CryopodBand = 2.185f, CryopodFace = 0.49f;
+    /// <summary>
+    /// A cryopod's roof's front band, its block's middle out (m): its middle's height and the face's depth; and its marks' screen's
+    /// middle across it from starboard (the sheet's x), where a pod's slot is marked on the pane.
+    /// </summary>
+    public const float CryopodBand = 2.185f, CryopodFace = 0.49f, CryopodMarks = 0.3f;
 
     /// <summary>
     /// The cryopod (F8; owner, 25 Nov: "the cryopod we start the game in, reused"; 15 Dec: it respawns you and, while you
@@ -719,25 +722,46 @@ public static partial class Looks
     /// lips trimmed to 1 m; it stands 2.245 m of the 3). The lid slides round behind its port flank as it opens (owner, 15 Dec: "Slides
     /// round"), drawn where it stands open as a door slid open is: the flanks stand 4 cm in from the box's sides so it lies in the box, running
     /// in the base and under the roof as in a track, against the flank's outer face. Shut, the lid is clear glass while the pod works and frosted when it is
-    /// dead (its other mode); the status lamp on the roof's front, cold blue or a dull red, the same. Every piece stands on the base
+    /// dead (its other mode); the status lamp's readout on its screen in the roof's front, cold blue or a dull red, the same. Every piece stands on the base
     /// and under the roof, touching them; walls that meet, meet (owner, 15 Dec: "I see gapes in the polygons here"): the back runs
     /// across the flanks' ends, the flanks start at its front face, and the shut lid closes onto the flanks' inner faces. The base
     /// is the box's whole floor, the step in; it seals the bottom. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
     /// </summary>
     static void Cryopod(Sheet s, float W, float H, float D)
     {
-        const uint Shell = 0x8d99ae, Lips = 0x1b263b, Live = 0x48cae4, Dead = 0x6a040f;
+        const uint Shell = 0x8d99ae, Panel = 0x7d899e, Lips = 0x1b263b, Bezel = 0x3d405b, Pane = 0x0b1320, Live = 0x48cae4, Dead = 0x6a040f;
+        const uint Cold = 0xcfefff, Unlit = 0x4a5262;
         const float baseTop = CryopodFloor, roof = 2.125f, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
         const float back = 0.12f;                                                                           // the back's front face, where the flanks start
-        const float Lens = 0.008f;                                                                          // the lamp's lens, inside the box's front
+        const float Sunk = 0.025f;                     // the flanks' panels: past 2 cm, so the lid slid open over the port one leaves no slit
+        // The body's relief, the box whole behind each recess: the base's toe groove across the front, a sunk panel in the back's
+        // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
+        s.Recess(new Sheet.Hollow("+z", R(fOut, 0.012f, W - fOut, 0.037f), 0.02f, Lips, Lips));
         s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
-        s.Box(fOut, baseTop, back, fIn, roof, 0.95f, Shell);                                                // starboard flank
-        s.Box(W - fIn, baseTop, back, W - fOut, roof, 0.95f, Shell);                                        // port flank
+        s.Recess(new Sheet.Hollow("+z", R(0.13f, 0.25f, 0.79f, 1.85f), 0.02f, Panel, Panel));
+        foreach (var (x0, x1, face) in new[] { (fOut, fIn, "-x"), (W - fIn, W - fOut, "+x") })            // starboard flank, port flank
+        {
+            s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell);
+            foreach (var (v0, v1) in new[] { (0.2f, 0.95f), (1.05f, 1.875f) }) s.Recess(new Sheet.Hollow(face, R(0.1f, v0, 0.73f, v1), Sunk, Panel, Panel));
+        }
         s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
-        s.Mode = false; s.Box(0.58f, roof + 0.035f, z1, 0.86f, roof + 0.085f, z1 + Lens, Live, true);       // the status lamp's lens to port, standing off the band,
-        s.Mode = true; s.Box(0.58f, roof + 0.035f, z1, 0.86f, roof + 0.085f, z1 + Lens, Dead, true);        // its slot's marks to starboard (the pod's own)
+        var light = s.Recess(new Sheet.Hollow("-y", R(0.2f, 0.29f, 0.8f, 0.79f), 0.02f, Lips, Lips));
+        s.Mode = false; s.BackInlay(light, R(0.21f, 0.3f, 0.79f, 0.78f), Cold, true);
+        s.Mode = true; s.BackInlay(light, R(0.21f, 0.3f, 0.79f, 0.78f), Unlit);
+        s.Mode = null;
+        // Its two screens set into the band (owner, 12 Dec: "Screens are set into a face"), a pane a shallow bezel round it: the status
+        // lamp's to port, its readout cold blue or a dull red; its slot's marks' to starboard (the pod's own, drawn on the pane).
+        foreach (float u in new[] { CryopodMarks, 1 - CryopodMarks })
+        {
+            s.Rect("+z", u - 0.155f, 0.01f, u + 0.155f, 0.11f, Bezel);
+            var pane = s.Recess(new Sheet.Hollow("+z", R(u - 0.14f, 0.025f, u + 0.14f, 0.095f), DeviceDetail.PaneDepth, Lips, Pane));
+            if (u == CryopodMarks) continue;
+            s.Mode = false; s.BackInlay(pane, R(u - 0.09f, 0.045f, u + 0.09f, 0.075f), Live, true);
+            s.Mode = true; s.BackInlay(pane, R(u - 0.09f, 0.045f, u + 0.09f, 0.075f), Dead, true);
+            s.Mode = null;
+        }
         s.Leaf = true;                                                                                       // the lid, shut across the front onto the flanks
         s.Mode = false; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, LidGlass);
         s.Mode = true; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, Frosted);
@@ -1559,31 +1583,35 @@ public static partial class Looks
         /// <summary>
         /// Relief into the last box's face (<see cref="Relief"/>, the one path): a recess, its mouth a window cut in the face, its
         /// walls facing in and its back facing out, all of it on the face. The box stays whole behind it, so its seal is unchanged.
+        /// Hidden with its face where that face is the block's own side (a neighbour covering it); a face inside the block (a pod's
+        /// flank, its roof's underside) is never hidden by a neighbour, as a decal on it isn't.
         /// </summary>
         public HollowPiece Recess(Hollow h)
         {
             Dir d = FaceDir(h.Face);
+            Dir? mount = OnBoundary(h.Face) ? d : null;
             Vector3[] mouth = h.Outline.Select(p => OnFace(h.Face, p.U, p.V)).ToArray(), back = h.Outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)).ToArray();
             var (window, walls, floor) = Relief.Cut(mouth, back, d.Normal());
-            Add(new List<Polygon> { window }, HW, false, mount: d, detail: true).Window = true;
-            Add(walls, h.Wall, false, mount: d, detail: true).Mouth = h.Bore ? mouth.Aggregate(Vector3.Zero, (a, b) => a + b) / mouth.Length : null;
-            Add(new List<Polygon> { floor }, h.Back, false, mount: d, detail: true);
+            Add(new List<Polygon> { window }, HW, false, mount: mount, detail: true).Window = true;
+            Add(walls, h.Wall, false, mount: mount, detail: true).Mouth = h.Bore ? mouth.Aggregate(Vector3.Zero, (a, b) => a + b) / mouth.Length : null;
+            Add(new List<Polygon> { floor }, h.Back, false, mount: mount, detail: true);
             return new HollowPiece(h.Face, h.Depth, _x0, _y0, _z0, _x1, _y1, _z1);
         }
 
         /// <summary>Draws on a hollow's back, the face's frame set to the hollow's box meanwhile.</summary>
-        Part OnBack(HollowPiece h, Func<Dir, Part> draw)
+        Part OnBack(HollowPiece h, Func<Dir, Dir?, Part> draw)
         {
             var keep = (_x0, _y0, _z0, _x1, _y1, _z1);
             (_x0, _y0, _z0, _x1, _y1, _z1) = (h.X0, h.Y0, h.Z0, h.X1, h.Y1, h.Z1);
-            Part made = draw(FaceDir(h.Face));
+            Dir d = FaceDir(h.Face);
+            Part made = draw(d, OnBoundary(h.Face) ? d : null); // hidden with its recess (Recess)
             (_x0, _y0, _z0, _x1, _y1, _z1) = keep;
             return made;
         }
 
         /// <summary>An inlay on a hollow's back, in the mouth's (u, v): exactly on the back, cut into it.</summary>
         public void BackInlay(HollowPiece h, (float U, float V)[] outline, uint col, bool glow = false) =>
-            OnBack(h, d => Add(new List<Polygon> { Relief.Flat(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)), d.Normal()) }, col, glow, mount: d, detail: true));
+            OnBack(h, (d, mount) => Add(new List<Polygon> { Relief.Flat(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)), d.Normal()) }, col, glow, mount: mount, detail: true));
 
         /// <summary>
         /// A piece standing <paramref name="height"/> (sheet metres; unset, to <see cref="StandOff"/> short of the face) off a hollow's
@@ -1593,8 +1621,8 @@ public static partial class Looks
         {
             float top = h.Depth - (height ?? h.Depth - StandOff);
             if (top < StandOff - 1e-5f) throw new ArgumentException($"a piece {height} m high stands past its hollow's face ({h.Depth} m deep)");
-            return OnBack(h, d => Add(Relief.Stand(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)).ToArray(),
-                outline.Select(p => OnFace(h.Face, p.U, p.V, top)).ToArray(), d.Normal()), col, glow, mount: d, detail: true));
+            return OnBack(h, (d, mount) => Add(Relief.Stand(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)).ToArray(),
+                outline.Select(p => OnFace(h.Face, p.U, p.V, top)).ToArray(), d.Normal()), col, glow, mount: mount, detail: true));
         }
 
         /// <summary>Sheet metres: how far relief stops short of its face (unset, a piece stands this far in), so nothing of it lies in the face's plane.</summary>

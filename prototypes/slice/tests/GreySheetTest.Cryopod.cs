@@ -51,8 +51,12 @@ public partial class GreySheetTest
         BlockType look = s.LookOf(block);
         string name = $"cryopod {state}";
         N.Vector3 M(N.Vector3 box) => s.PointOf(anchor, block, box) * s.Grid.CellSize;
-        var originals = look.Parts.Concat(look.Detail).Where(p => p.Shows(block)).SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList();
+        var shown = look.Parts.Concat(look.Detail).Where(p => p.Shows(block)).SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList();
+        // A recess's window (Relief.Cut) is never drawn: it only cuts the face it lies on.
+        var originals = shown.Where(p => !p.Window).ToList();
         var pieces = originals.SelectMany(p => Convex.Of(p.Polygons.Select(g => g.Points.Select(M).ToArray()).ToList())).ToList();
+        var windows = shown.Where(p => p.Window).SelectMany(p => p.Polygons)
+            .Select(g => (At: g.Points.Select(M).ToArray(), N: N.Vector3.Normalize(M(g.Normal) - M(N.Vector3.Zero)))).ToList();
         // The pod's box: its cells' bounds; its floor, the box's bottom.
         var cells = s.CellsOf(anchor, block).Select(c => new N.Vector3(c.X, c.Y, c.Z) * s.Grid.CellSize).ToList();
         N.Vector3 lo = cells.Aggregate(N.Vector3.Min) - new N.Vector3(0.5f), hi = cells.Aggregate(N.Vector3.Max) + new N.Vector3(0.5f);
@@ -94,13 +98,20 @@ public partial class GreySheetTest
             foreach (Convex t in body)
                 if (Convex.BoxGap(c, t.Lo, t.Hi) < gaps[side]) gaps[side] = MathF.Min(gaps[side], Convex.Gap(c, t));
         }
-        // The pod's own pieces against each other, and against its box.
+        // The pod's own pieces against each other, and against its box. A recess's walls and back lie inside the piece whose face its
+        // window is cut in, behind the window: that is its hollow, not two pieces passing into each other; anything else of them out
+        // of that piece, or out from behind the window, is.
+        bool Within(N.Vector3 v, Convex c) => N.Vector3.Min(v, c.Lo - new N.Vector3(1e-4f)) == c.Lo - new N.Vector3(1e-4f) && N.Vector3.Max(v, c.Hi + new N.Vector3(1e-4f)) == c.Hi + new N.Vector3(1e-4f);
+        bool Behind(N.Vector3 v, (N.Vector3[] At, N.Vector3 N) w) => N.Vector3.Dot(v - w.At[0], w.N) <= 1e-4f
+            && w.At.Select((a, k) => N.Vector3.Dot(N.Vector3.Cross(w.At[(k + 1) % w.At.Length] - a, v - a), w.N)).All(x => x >= -1e-6f);
+        bool HollowOf(Convex relief, Convex solid) => relief.Points.All(v => Within(v, solid))
+            && windows.Any(w => w.At.All(v => Within(v, solid)) && relief.Points.All(v => Behind(v, w)));
         float deepest = 0f;
         string worst = "";
         for (int i = 0; i < pieces.Count; i++)
             for (int j = i + 1; j < pieces.Count; j++)
             {
-                if (Convex.BoxGap(pieces[i], pieces[j].Lo, pieces[j].Hi) > 0f) continue;
+                if (Convex.BoxGap(pieces[i], pieces[j].Lo, pieces[j].Hi) > 0f || HollowOf(pieces[i], pieces[j]) || HollowOf(pieces[j], pieces[i])) continue;
                 float g = Convex.Gap(pieces[i], pieces[j]);
                 if (g < deepest) (deepest, worst) = (g, $" (round {(pieces[i].Lo + pieces[i].Hi) * 0.5f:F2} and {(pieces[j].Lo + pieces[j].Hi) * 0.5f:F2})");
             }

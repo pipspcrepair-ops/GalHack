@@ -68,8 +68,11 @@ public static class DeviceDetail
 
     /// <summary>A display at most, in metres: portrait, the constructor panel's shape.</summary>
     public static readonly Vector2 DisplayMost = new(0.52f, 0.74f);
-    /// <summary>Metres: clear of the face's edges and of the bay; the bezel round it; how deep its pane sits behind the window; eye height over the face's foot.</summary>
-    const float DisplayMargin = 0.06f, DisplayRim = 0.03f, PaneDepth = 0.006f, EyeHeight = 1.45f;
+    /// <summary>Metres: clear of the face's edges and of the bay; the bezel round it; eye height over the face's foot.</summary>
+    const float DisplayMargin = 0.06f, DisplayRim = 0.03f, EyeHeight = 1.45f;
+
+    /// <summary>Metres: how deep a screen's pane sits behind its window, every screen's (a device's display, a cryopod's lamp and marks).</summary>
+    public const float PaneDepth = 0.006f;
 
     /// <summary>
     /// How far relief stops short of its face (box units): the deepest piece in a recess stands this far inside the cell, clear of the

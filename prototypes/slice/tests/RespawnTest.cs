@@ -22,8 +22,9 @@ namespace Slice.Tests;
 /// labelled with the sleeper, and their bag of everything not on the Belt where they fell, in the world their body is in (open
 /// ground, and the bunker under its roof); a second death leaves a second corpse. An emptied bag, and an emptied body, are gone the
 /// moment the last thing is taken, the menu still open (owner, 7 Dec: "the sleepers back, or any bag for that matter, should
-/// disappear once emptied"). Each sleeper wakes again just outside their own pod, in a new body; one who flagged another pod as
-/// home wakes there. A sleeper who dies on the start world's moon wakes in their own pod on the start world, the view with them,
+/// disappear once emptied"). Each sleeper wakes again standing in their own pod, in a new body, whatever lay loose in its stand
+/// (their own death bag) set out at its front; one who flagged another pod as home wakes there. Standing in a working pod with
+/// power heals gradually, drawing on its structure's power; a pod unpowered or dead heals nothing. A sleeper who dies on the start world's moon wakes in their own pod on the start world, the view with them,
 /// their corpse and bag left on the moon. Every situation is set up here; nothing is rolled again.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RespawnTest.tscn [-Extra '--seed=N','--type=K']
@@ -56,6 +57,7 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Deaths()) yield return x;
         foreach (int x in Emptied()) yield return x;
         foreach (int x in Home()) yield return x;
+        foreach (int x in Heal()) yield return x;
         foreach (int x in Moon()) yield return x;
         _game.QueueFree();
         yield return 0;
@@ -296,16 +298,16 @@ public partial class RespawnTest : FocusScene
 
     string Describe(Bill b) => b == null || b.IsEmpty ? "nothing" : _game.Zone.Data.Items.Describe(b, 6);
 
-    /// <summary>A sleeper woken again: alive, a new body, just outside the pod in that pod's world.</summary>
+    /// <summary>A sleeper woken again: alive, a new body, standing in the pod in that pod's world.</summary>
     IEnumerable<int> Wake(string what, Sleeper s, CryoPod pod)
     {
         Slice.Player.Survivor old = s.Body;
         bool asked = s == A ? true : _game.Respawn(s);
         if (s == A) foreach (int x in _drive.Tap(Key.R)) yield return x;
         foreach (int x in Ticks(20)) yield return x;
-        float off = s.Body.WorldFeet.DistanceTo(pod.Front);
-        Check(asked && !s.Suit.Dead && s.Body != old && s.Body.Zone == pod.World && off < 0.6f && s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max - 0.5,
-            $"{what}: awake again in a new body just outside pod {pod.Slot + 1} in {pod.World.Name} ({(s.Suit.Dead ? $"still dead{(pod.Busy(_game.Sleepers) ? ", another sleeper waking in it" : "")}" : $"{off:F2} m from its front, in {s.Body.Zone.Name}, health {s.Suit.Vitals.Health:F0}")}{(s.Body == old ? ", the old body" : "")})");
+        float off = s.Body.WorldFeet.DistanceTo(pod.Stand);
+        Check(asked && !s.Suit.Dead && s.Body != old && s.Body.Zone == pod.World && off < 0.3f && s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max - 0.5,
+            $"{what}: awake again in a new body standing in pod {pod.Slot + 1} in {pod.World.Name} ({(s.Suit.Dead ? $"still dead{(pod.Busy(_game.Sleepers) ? ", another sleeper waking in it" : "")}" : $"{off:F2} m from its stand, in {s.Body.Zone.Name}, health {s.Suit.Vitals.Health:F0}")}{(s.Body == old ? ", the old body" : "")})");
     }
 
     IEnumerable<int> Deaths()
@@ -322,14 +324,29 @@ public partial class RespawnTest : FocusScene
         WhereTheyFell("A on open ground", A, met, world, feet, bag, stays);
         Creature first = met?.Item1;
 
-        // B in the bunker, under its roof.
+        // B in the bunker, under its roof: in the mouth of their own open pod, facing in, so their bag falls in its stand (a body in
+        // the stand itself keeps the bag out of it: the placement sets it down clear of the body).
+        CryoPod bPod = _game.PodOf(_b);
+        Vector3 inward = (bPod.Stand - bPod.Front).Normalized();
+        bPod.OpenLid();
+        _b.Body.PlaceOutside((bPod.Stand - inward * 0.75f).ToNumerics());
+        _b.Body.Yaw = MathF.Atan2(-inward.X, -inward.Z);
+        foreach (int x in Ticks(10)) yield return x;
         Vector3 bFeet = _b.Body.WorldFeet;
         Bill bBag = Load(_b, out Bill bStays);
         foreach (int x in Kill(_b, m => met = m)) yield return x;
-        WhereTheyFell("B in the bunker, under its roof", _b, met, world, bFeet, bBag, bStays);
+        WhereTheyFell("B in the bunker, under its roof, in their pod's mouth", _b, met, world, bFeet, bBag, bStays);
+        Lootable left = met?.Item2;
+        Vector3 Middle(Lootable l) => l.Position + Vector3.Up * (Lootables.BagHeight / 2f);
+        bool inStand = left != null && bPod.In(Middle(left));
 
         foreach (int x in Wake("A, by R", A, _game.PodOf(A))) yield return x;
-        foreach (int x in Wake("B", _b, _game.PodOf(_b))) yield return x;
+        foreach (int x in Wake("B, in the pod their bag lay in", _b, bPod)) yield return x;
+        // A pod's stand is for its sleeper (no soft-lock): what lay loose in it is set out at its front as they wake in it.
+        float before = left == null ? float.NaN : WildSim.Flat(Middle(left) - bPod.Front).Length();
+        bool setOut = left != null && world.Loot.All.Contains(left) && !bPod.In(Middle(left)) && before < 1f && left.Storage.Contents.Equals(bBag);
+        Check(inStand && setOut && !_b.Suit.Dead,
+            $"B's death bag, lying in their pod's stand, is set out at its front as they wake in it, holding what it held ({(left == null ? "no bag" : $"{(inStand ? "in the stand" : "not in the stand")} as they died; now {(bPod.In(Middle(left)) ? "still in the stand" : $"{before:F2} m from its front")}, {Describe(left.Storage.Contents)}")})");
 
         // A second death on open ground: a second corpse, the first still lying.
         foreach (int x in StandAt(_game, open + new Vector3(6f, 0f, 3f))) yield return x;
@@ -398,6 +415,61 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Kill(_b, _ => { })) yield return x;
         foreach (int x in Wake("B, home flagged", _b, home)) yield return x;
         _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics()); // out of the way of the pods
+        foreach (int x in Ticks(10)) yield return x;
+    }
+
+    // ---- Healing in a pod ---------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Standing in a working pod on a structure with power heals gradually (owner, 15 Dec), the pod drawing its power from the
+    /// structure: B, hurt, in their own pod gains health at the pod's rate over and above what they would anyway, while the bunker's
+    /// stored energy falls by the pod's draw over and above what it spends anyway (both measured with B hurt out of the pod first);
+    /// with the bunker switched off, or in a dead pod, they gain no more than out of it.
+    /// </summary>
+    IEnumerable<int> Heal()
+    {
+        GD.Print("-- standing in a powered pod heals gradually, drawing the structure's power; unpowered or dead, none --");
+        CryoPod pod = _game.PodOf(_b), dead = _game.Bunker.Pods.FirstOrDefault(p => !p.Alive);
+        Slice.Vessels.Vessel v = pod.Bunker.Ruin;
+        double hurt = _b.Suit.Sim.Data.Vitals.Health.Max * 0.4;
+        GalHack.Structures.BlockType t = v.Structure.TypeOf(v.Structure.TryGet(pod.Cell, out GalHack.Structures.Block b) ? b : default);
+        // Over n ticks with B's feet at a spot, hurt: health gained a second, energy spent a second (MW), seconds.
+        (double Gained, double Spent, double Seconds) result = default;
+        IEnumerable<int> Stay(Vector3 at, int n)
+        {
+            _b.Body.PlaceOutside(at.ToNumerics());
+            foreach (int x in Ticks(5)) yield return x;
+            _b.Suit.Vitals.Health = hurt;
+            double h0 = _b.Suit.Vitals.Health, c0 = v.Power.ChargeMJ, t0 = _game.Clock;
+            for (int i = 0; i < n; i++)
+            {
+                _b.Suit.Vitals.Oxygen = _b.Suit.Sim.OxygenCapacity;
+                yield return 0;
+            }
+            double secs = _game.Clock - t0;
+            result = ((_b.Suit.Vitals.Health - h0) / secs, (c0 - v.Power.ChargeMJ) / secs, secs);
+        }
+        foreach (int x in Stay(_game.Bunker.Door, 120)) yield return x;
+        var idle = result;
+        foreach (int x in Stay(pod.Stand, 120)) yield return x;
+        var heal = result;
+        double gain = heal.Gained - idle.Gained, extra = heal.Spent - idle.Spent, draw = -t.Power;
+        Check(gain > t.Heal * 0.7 && gain < t.Heal * 1.3 && extra > draw * 0.7 && extra < draw * 1.3,
+            $"hurt, standing in their working pod, B heals gradually while the bunker's stored energy falls by the pod's draw ({gain:F2} health a second over {idle.Gained:F2} out of it, {t.Heal:F1} asked, over {heal.Seconds:F2} s; {extra * 1000:F2} kW over the bunker's {idle.Spent * 1000:F2} kW, the pod's {draw * 1000:F2} kW; stored {v.Power.ChargeMJ:F3} MJ)");
+
+        v.PowerOn = false;
+        foreach (int x in Stay(pod.Stand, 60)) yield return x;
+        var off = result;
+        v.PowerOn = true;
+        (double Gained, double Spent, double Seconds) inDead = (double.NaN, 0, 0);
+        if (dead != null)
+        {
+            foreach (int x in Stay(dead.Stand, 60)) yield return x;
+            inDead = result;
+        }
+        Check(off.Gained <= idle.Gained + 0.5 && inDead.Gained <= idle.Gained + 0.5,
+            $"with the bunker switched off, standing in the pod heals no more than out of it ({off.Gained:F2} health a second, {idle.Gained:F2} out of it); nor does a dead pod with power ({(dead == null ? "no dead pod" : $"{inDead.Gained:F2} a second")})");
+        _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics());
         foreach (int x in Ticks(10)) yield return x;
     }
 
