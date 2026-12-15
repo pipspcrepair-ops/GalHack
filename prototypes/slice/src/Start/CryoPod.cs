@@ -152,13 +152,13 @@ public partial class CryoPod : Node3D
 
     /// <summary>
     /// Its place in a row of pods (a start bunker's, as it is furnished): its slot's marks, flat on the pane of its marks'
-    /// screen to starboard of the status lamp's (owner, 12 Dec: "Screens are set into a face"), a millimetre on it so they never fight it
+    /// screen to starboard of the status lamp's (owner, 12 Dec: "Screens are set into a face"), <see cref="DeviceDetail.OnPane"/> on it so they never fight it
     /// (pod local: the sheet turned round, +z to the back, y up from the block's bottom; its starboard is +x).
     /// </summary>
     public void InRow(int slot)
     {
         Slot = slot;
-        Marks = CountedMarks.Build(slot + 1, 0.045f, 0.001f, _ink);
+        Marks = CountedMarks.Build(slot + 1, 0.045f, DeviceDetail.OnPane, _ink);
         Marks.Position = new Vector3(0.5f - Looks.CryopodMarks, Looks.CryopodBand, DeviceDetail.PaneDepth - Looks.CryopodFace);
         AddChild(Marks);
     }

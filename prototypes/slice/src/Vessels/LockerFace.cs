@@ -10,13 +10,13 @@ namespace Slice.Vessels;
 /// <summary>
 /// A locker block's two screens in play (its look draws their panes, <see cref="Looks.LockerFace"/>): its owner's number in counted
 /// marks on the marks' pane, none when it is nobody's (no numeral; owner, 15 Dec: "the block numbers we have for our symbols"); and
-/// its status lamp's readout on the lamp's pane, red while it is sealed to the sleeper looking, green while it opens to them. Each is
-/// flat a millimetre off its pane (never on it). Every locker block has one, made with the block and gone with it.
+/// its status lamp's readout on the lamp's pane, red while it is sealed to the sleeper looking, green while it opens to them. Each
+/// stands <see cref="DeviceDetail.OnPane"/> off its pane (never on it). Every locker block has one, made with the block and gone with it.
 /// </summary>
 public partial class LockerFace : Node3D
 {
     /// <summary>How far proud of its pane what is drawn on it stands, m.</summary>
-    const float Proud = 0.001f;
+    const float Proud = DeviceDetail.OnPane;
 
     public Vessel Vessel { get; private set; }
     public Int3 Cell { get; private set; }

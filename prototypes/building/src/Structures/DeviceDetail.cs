@@ -75,6 +75,13 @@ public static class DeviceDetail
     public const float PaneDepth = 0.006f;
 
     /// <summary>
+    /// Metres: how far proud of a screen's pane what is drawn on it in play stands (a locker's marks and lamp readout, a cryopod's
+    /// marks): half the pane's depth, so its face is clear of the pane by more than the depth buffer ever tells apart
+    /// (<see cref="GalHack.Geometry.Coplanar.Gap"/>) and still short of the face's plane, inside the window.
+    /// </summary>
+    public const float OnPane = PaneDepth / 2f;
+
+    /// <summary>
     /// How far relief stops short of its face (box units): the deepest piece in a recess stands this far inside the cell, clear of the
     /// face's plane, so the face's window never cuts it and nothing of it lies in one plane with the face.
     /// </summary>
