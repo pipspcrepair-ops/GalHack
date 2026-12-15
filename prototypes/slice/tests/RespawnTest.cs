@@ -116,6 +116,52 @@ public partial class RespawnTest : FocusScene
         Check(bunker.Pods.Count == 4 && Enumerable.Range(0, 4).All(i => Counted(bunker.Pods[i].Marks, i + 1) && Counted(bunker.Lockers[i].Marks, i + 1))
                 && !bunker.Ruin.Node.FindChildren("*", "Label3D", true, false).Any(),
             $"the four pods and their lockers show 1 to 4 bars in order, and no numeral (pods {string.Join(", ", bunker.Pods.Select(p => Marks(p.Marks)))}; lockers {string.Join(", ", bunker.Lockers.Select(l => Marks(l.Marks)))})");
+        if (pa == null || pb == null) yield break;
+
+        // Stood in by the pod (a device built for a body to stand in), not set down by the open ground's search: each body clears its
+        // pod's parts as they stand, its soles on the base; and the world's query sees the pod (a body put into its flank overlaps it).
+        var shape = new GalHack.Physics.StuckShape(Slice.Player.Survivor.Height, Slice.Player.Survivor.Radius);
+        string Gaps(CryoPod p, Sleeper s, out bool clear)
+        {
+            var (sides, under) = Clearance(p, s.Body.WorldFeet);
+            bool sees = !p.Clear(p.Stand + new Vector3(0.2f, 0f, 0f), shape);
+            clear = sides > 0f && MathF.Abs(under) <= 0.01f && sees;
+            return $"pod {p.Slot + 1}: least gap to its sides, back, lid and roof {sides * 1000:F0} mm, soles {under * 1000:F0} mm over its base, the query {(sees ? "sees" : "doesn't see")} its flank";
+        }
+        string ga = Gaps(pa, A, out bool ca), gb = Gaps(pb, _b, out bool cb);
+        Check(ca && cb, $"each body stands in its pod clear of every part of it, zero overlap ({ga}; {gb})");
+
+        // Out of the open pod on foot to its front, never wedged: walking only, no hop and nothing dug.
+        foreach (int x in _drive.WalkTo(pa.Front, 0.25f, 8f, sprint: false, dig: false, hop: false)) yield return x;
+        float outside = A.Body.WorldFeet.DistanceTo(pa.Front);
+        Check(outside < 0.3f && pa.Open,
+            $"A walks out of their open pod to its front, not wedged ({outside:F2} m from its front)");
+    }
+
+    /// <summary>
+    /// A body's room in a pod with its feet here, m: the least gap from its capsule (the sleeper's, up its middle) to any of the pod's
+    /// parts as they stand but the base under it, and how far its soles stand over that base (below 0, in it). In the structure's frame.
+    /// </summary>
+    static (float Sides, float Under) Clearance(CryoPod pod, Vector3 feetWorld)
+    {
+        GalHack.Structures.Structure s = pod.Bunker.Ruin.Structure;
+        float cell = s.Grid.CellSize;
+        System.Numerics.Vector3 feet = pod.Bunker.Ruin.Body.ToLocal(feetWorld.ToNumerics()) / cell;
+        s.TryGet(pod.Cell, out GalHack.Structures.Block b);
+        GalHack.Structures.BlockType t = s.TypeOf(b);
+        float r = Slice.Player.Survivor.Radius / cell, h = Slice.Player.Survivor.Height / cell, sides = float.MaxValue, under = float.MaxValue;
+        foreach (GalHack.Structures.Part p in t.Parts.Where(p => p.Shows(b)))
+        {
+            System.Numerics.Vector3 lo = pod.Cell.ToVector3() + GalHack.Structures.Footprint.PartPoint(t, p.Min), hi = pod.Cell.ToVector3() + GalHack.Structures.Footprint.PartPoint(t, p.Max);
+            if (hi.Y <= feet.Y + 1e-3f && lo.Y < feet.Y - 0.01f) { under = MathF.Min(under, feet.Y - hi.Y); continue; } // the base it stands on
+            for (float y = r; y <= h - r + 1e-4f; y += 0.01f)
+            {
+                var a = feet + new System.Numerics.Vector3(0f, y, 0f);
+                var d = System.Numerics.Vector3.Max(System.Numerics.Vector3.Max(lo - a, a - hi), System.Numerics.Vector3.Zero);
+                sides = MathF.Min(sides, d.Length() - r);
+            }
+        }
+        return (sides * cell, under * cell);
     }
 
     // ---- Corpses and bags where they fell, and waking in their own pods -----------------------------------------------------

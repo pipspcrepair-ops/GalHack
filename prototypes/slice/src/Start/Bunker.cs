@@ -272,6 +272,19 @@ public partial class CryoPod : Node3D
     public Vector3 LockerDoor => Bunker.At(Locker.Front);
     public Vector3 LockerStand => Bunker.At(Locker.Stand);
 
+    /// <summary>
+    /// Whether its stand takes a body of this shape now: no sleeper in it or just in front of it (<see cref="Busy"/>), and the body's
+    /// own capsule, standing on its base, overlaps nothing (the world's physics, with no room to spare). A pod is built for a body to
+    /// stand in, so a body wakes standing there; the open ground's search for room (<see cref="Placement.Spot"/>) is for where
+    /// nothing was made for one.
+    /// </summary>
+    public bool Takes(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape) => !Busy(sleepers) && Clear(Stand, shape);
+
+    /// <summary>A body of this shape with its feet here overlaps nothing it collides with (its capsule a centimetre off what it stands on).</summary>
+    public bool Clear(Vector3 feet, GalHack.Physics.StuckShape shape) =>
+        !World.Query.Touches(new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
+            new Transform3D(Basis.Identity, feet + Vector3.Up * (shape.Height / 2f + 0.01f)), GalHack.Physics.Engine.Mask.Stand);
+
     /// <summary>A sleeper is in it or just in front of it (a pod takes one waking sleeper at a time).</summary>
     public bool Busy(IEnumerable<Sleeper> sleepers) =>
         sleepers.Any(s => !s.Suit.Dead && s.Body.Zone == World && (s.Body.WorldFeet.DistanceTo(Stand) < 0.6f || s.Body.WorldFeet.DistanceTo(Front) < 0.6f));

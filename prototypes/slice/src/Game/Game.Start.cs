@@ -104,12 +104,14 @@ public partial class Game
     }
 
     /// <summary>
-    /// A new body for a sleeper, facing out of a pod, where the world's placement query puts it on the bunker's floor: standing in the
-    /// pod (at the start), or just outside it (<paramref name="inFront"/>, waking again); something set down there, beside it.
+    /// A new body for a sleeper, facing out of a pod: standing in the pod (at the start), where the pod takes it (<see cref="CryoPod.Takes"/>);
+    /// else, and waking again just outside it (<paramref name="inFront"/>), where the world's placement query puts it on the bunker's
+    /// floor, beside anything left there.
     /// </summary>
     Survivor NewBody(SurfaceZone world, CryoPod pod, bool inFront = false)
     {
-        Vector3 feet = world.Placement.Spot(inFront ? pod.Front : pod.Stand, pod.Bunker.Ruin, new GalHack.Physics.StuckShape(Survivor.Height, Survivor.Radius));
+        var shape = new GalHack.Physics.StuckShape(Survivor.Height, Survivor.Radius);
+        Vector3 feet = !inFront && pod.Takes(_sleepers, shape) ? pod.Stand : world.Placement.Spot(inFront ? pod.Front : pod.Stand, pod.Bunker.Ruin, shape);
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
         Vector3 outward = pod.Front - pod.Stand;
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
