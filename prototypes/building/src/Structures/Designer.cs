@@ -292,7 +292,7 @@ public sealed class Designer
         return this;
     }
 
-    /// <summary>The blueprint's text: the description as comments, then the canonical blocks.</summary>
+    /// <summary>The blueprint's text: the description as comments, then the canonical blocks; a design the placement check refuses throws.</summary>
     public string Text(string description)
     {
         if (_lost.Count > 0) throw new InvalidOperationException($"{S.Name} loses {_lost.Count} device(s) it placed: {string.Join("; ", _lost)}");
@@ -301,6 +301,7 @@ public sealed class Designer
             Cap();
             if (Frames.Count > 0) OnFrames?.Invoke($"{S.Name}: {string.Join("; ", Frames)}");
         }
+        Building.Legal(S);
         var sb = new StringBuilder();
         foreach (string line in description.Trim().Split('\n')) sb.Append("# ").Append(line.Trim()).Append('\n');
         sb.Append("# Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.\n");

@@ -351,6 +351,7 @@ public sealed partial class Vessel
     /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
     public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0)
     {
+        Building.Legal(s);
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
@@ -388,6 +389,7 @@ public sealed partial class Vessel
     /// </summary>
     public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0)
     {
+        Building.Legal(s);
         s.Mode = CoreMode.Base;
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec

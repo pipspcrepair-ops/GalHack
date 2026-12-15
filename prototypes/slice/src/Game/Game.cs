@@ -920,8 +920,13 @@ public partial class Game : Node3D
                 s.Hurt(e.Damage, DamageKind.Hit, e.Position, "storm");
     }
 
-    /// <summary>Whether a working forecast block reaches you: on a core structure whose broadcast holds you, or on the structure whose chair you are seated in.</summary>
-    public bool ForecastReaches => Local?.Body.Seated?.Forecasting == true || CoresInReach.Any(v => v.Forecasting);
+    /// <summary>
+    /// Whether a working forecast block reaches you: on the structure whose chair you are seated in, on a core structure whose broadcast
+    /// holds you, or on any structure within its forecast range of you (slice.json forecastRange), round the wrapped map.
+    /// </summary>
+    public bool ForecastReaches => Local?.Body.Seated?.Forecasting == true || CoresInReach.Any(v => v.Forecasting)
+        || Local?.Body is { } me && me.Zone.Vessels.Any(v => v.Forecasting
+            && me.Zone.NearestCopy(v.Body.WorldPosition.ToGodot(), me.WorldFeet).DistanceTo(me.WorldFeet) <= me.Zone.Data.Rules.ForecastRange);
 
     /// <summary>The weather's warnings for the visor, nearest first; none at all without a forecast reaching you.</summary>
     public IReadOnlyList<WarningEntry> WeatherWarnings()

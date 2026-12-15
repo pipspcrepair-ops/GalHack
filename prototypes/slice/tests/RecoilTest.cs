@@ -97,14 +97,15 @@ public partial class RecoilTest : Node
         d.Put("generator-t1", P(-2, 1, 3));
         d.Put("container-t1", P(-3, 1, 3));
         for (int k = 0; k < fit.Gyros; k++) d.Put("gyro-t1", P(2, 1, 3 - k));
-        int size = fit.Thruster == "thruster-t1" ? 1 : 2;
+        // Each thruster's front face on the deck's edge: its corner steps out by its length on the bow and port sides.
+        Int3 size = cat.Type(fit.Thruster).Size;
         for (int k = 0; k < fit.Each; k++)
         {
-            int along = -3 + k * (size + 1);
+            int along = -3 + k * (size.X + 1);
             d.Thruster(fit.Thruster, P(along, 0, 5), Dir.NegZ);
-            d.Thruster(fit.Thruster, P(along, 0, -5 - 2 * size), Dir.PosZ);
+            d.Thruster(fit.Thruster, P(along, 0, -4 - size.Z), Dir.PosZ);
             d.Thruster(fit.Thruster, P(4, 0, along), Dir.NegX);
-            d.Thruster(fit.Thruster, P(-4 - 2 * size, 0, along), Dir.PosX);
+            d.Thruster(fit.Thruster, P(-3 - size.Z, 0, along), Dir.PosX);
         }
         arm(d);
         Structure s = d.S;
@@ -133,13 +134,13 @@ public partial class RecoilTest : Node
         }
     }
 
-    /// <summary>The same two cannons spread round its centre: one on the roof, one hung under the keel.</summary>
+    /// <summary>The same two cannons spread round its centre: one on the roof, one hung upside down under the keel.</summary>
     static void Spread(Designer d)
     {
         d.Fill(P(-1, 1, -2), P(-1, 2, -2), "iron-plated");
         d.Put("gun-cannon", P(-1, 3, -4));
         d.Fill(P(1, -2, -2), P(1, -1, -2), "iron-plated");
-        d.Put("gun-cannon", P(1, -3, -4));
+        d.Put("gun-cannon", P(1, -3, -4), Designer.Rot(Dir.NegY, Dir.NegZ)); // upside down: it mounts by its foot, onto the mast above
     }
 
     /// <summary>A flak turret on the deck's roof.</summary>
@@ -180,9 +181,9 @@ public partial class RecoilTest : Node
 
         // ---- The same roof cannons, thrust and gyros to spare or at the margin -------------------------------
         foreach (int x in Flown(Deck("Spare deck", Spare, Roof), sky, Volley, k => spare = k)) yield return x;
-        // (Over 100 t its gyros hold at most 30°/s, handling.json's mass bands, however many it carries: about 1° is the least
-        // this deck can drift.)
-        Check(spare.Shots == 2 && MathF.Abs(spare.Peak) < 1.1f && spare.Spin < 0.5f,
+        // (Over 100 t its gyros hold at most 30°/s, handling.json's mass bands, however many it carries: about 1.7° is the least
+        // this deck can drift, its T2 retros and side jets fixed on its edges (they floated a cell or two off before, 14 Dec).)
+        Check(spare.Shots == 2 && MathF.Abs(spare.Peak) < 2f && spare.Spin < 0.5f,
             $"with thrust and gyros to spare a volley drifts it only {spare.Peak:F2}° and {spare.Back:F2} m ({spare})");
         foreach (int x in Flown(Deck("Margin deck", Margin, Roof), sky, Burst, k => margin = k)) yield return x;
         Check(MathF.Abs(margin.Peak) > 3f * roof.Peak && margin.Moved > spare.Moved,
@@ -245,7 +246,7 @@ public partial class RecoilTest : Node
             float off = aim is Vector3 a ? wall.DistanceFromHull(wall.Body.ToLocal(a.ToNumerics()), 2f) : float.NaN;
             float apart = aim is Vector3 b && first is Vector3 f ? b.DistanceTo(f) : float.NaN;
             Check(off < 0.3f && rect.HasPoint(screen) && apart < 0.3f,
-                $"in {view} the picked cannons' aim cursor lies on the wall 24 m ahead ({off:F2} m off its face, {apart:F2} m from first person's), drawn at {screen.X:F0}, {screen.Y:F0} on a {rect.Size.X:F0} x {rect.Size.Y:F0} view from {cam.GlobalPosition.DistanceTo(v.Body.Position.ToGodot()):F1} m");
+                $"in {view} the picked cannons' aim cursor lies on the wall 24 m ahead ({off:F2} m off its face, {apart:F2} m from first person's), drawn at {screen.X:F0}, {screen.Y:F0} on a {rect.Size.X:F0} x {rect.Size.Y:F0} view from {cam.GlobalPosition.DistanceTo(v.Body.Position.ToGodot()):F1} m; the cursor {(aim is Vector3 c ? $"{c.DistanceTo(v.Body.Position.ToGodot()):F1} m from the deck's middle, {c.Y - v.Body.Position.ToGodot().Y:+0.0;-0.0} m over it" : "none")}");
             int hits = 0, others = 0;
             void Dealt(HitKind kind, object thing, float amount)
             {

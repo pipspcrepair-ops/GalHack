@@ -21,7 +21,8 @@ public sealed record DriveFuel(string Item, double Per, string Unit, double Spoo
 }
 
 /// <summary>A shield generator's figures: the hit points it holds and how many it recharges a second at full power.</summary>
-public readonly record struct ShieldBlock(double Hp, double Recharge);
+/// <param name="Reach">The bubble's long semi-axis R in metres, along the craft's fore-aft axis; the other two are 0.6 R, centred on the generator (F32 builds the bubbles).</param>
+public readonly record struct ShieldBlock(double Hp, double Recharge, double Reach);
 
 /// <summary>
 /// shared/Items/data/power.json: the energy in a unit of fuel, the capacitor bank's leak, what makes each
@@ -86,7 +87,7 @@ public sealed class PowerRules
         JsonElement shield = root.GetProperty("shield");
         var shields = new Dictionary<string, ShieldBlock>(StringComparer.Ordinal);
         foreach (JsonProperty b in shield.GetProperty("blocks").EnumerateObject())
-            shields[b.Name] = new ShieldBlock(DataJson.Num(b.Value, "hp"), DataJson.Num(b.Value, "recharge"));
+            shields[b.Name] = new ShieldBlock(DataJson.Num(b.Value, "hp"), DataJson.Num(b.Value, "recharge"), DataJson.Num(b.Value, "shieldReach"));
         return new PowerRules
         {
             FuelUnitMJ = DataJson.Num(root, "fuelUnitMJ"),

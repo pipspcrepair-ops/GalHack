@@ -176,6 +176,9 @@ public sealed class SliceRules
     /// <summary>How far a structure's panels reach by its best comms block (slice.json comms), past its own area.</summary>
     public Dictionary<string, CommsReach> Comms { get; set; } = new();
 
+    /// <summary>How near its structure a working weather forecast block warns everyone, comms or not, m.</summary>
+    public float ForecastRange { get; set; }
+
     public sealed class CommsReach
     {
         /// <summary>zone: within <see cref="Metres"/> in the same zone; world: anywhere on its world and in its orbit; system: anywhere in its star system.</summary>

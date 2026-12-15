@@ -80,14 +80,48 @@
       "id": "teleporter", "name": "Teleporter", "function": "teleporter", "hp": 111, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.3125, "color": "4d5563", "glow": "c9a6ff", "attach": "all", "power": -0.375, "size": [2, 3, 2]
     },
     {
-      "id": "weather-forecast", "name": "Weather Forecast", "function": "forecast", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.06, "color": "4d5563", "glow": "7fd4ff", "attach": ["-y"], "airtight": "none", "covers": "none", "collide": "parts", "power": -0.004,
+      // Weather Forecast (T7.34 step 2, device-sizes-table.md): fixed, no tiers, a 1x2x1 mast of instruments whose top must see the
+      // sky ("sky": its outside faces clear of the structure, or it can't be placed); 0.25 t, 2 kW. Its reach is slice.json forecastRange.
+      "id": "weather-forecast", "name": "Weather Forecast", "function": "forecast", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.25, "color": "4d5563", "glow": "7fd4ff", "attach": ["-y"], "outside": ["+y"], "sky": true, "airtight": "none", "covers": "none", "collide": "parts", "power": -0.002, "size": [1, 2, 1],
       "parts": [
-        {"box": [-0.32, -0.5, -0.32, 0.32, -0.3, 0.32], "style": "body"},
-        {"box": [-0.05, -0.3, -0.05, 0.05, 0.1, 0.05], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.36, 0.1, -0.36, 0.36, 0.18, 0.36], "style": "body"},
-        {"box": [-0.12, 0.18, -0.12, 0.12, 0.4, 0.12], "style": "dark"},
-        {"box": [-0.04, 0.4, -0.04, 0.04, 0.5, 0.04], "style": "glow"},
-        {"box": [-0.2, -0.3, -0.34, 0.2, -0.1, -0.3], "style": "glow"}
+        {"box": [-0.32, -0.5, -0.32, 0.32, -0.46, 0.32], "style": "body"},
+        {"box": [-0.04, -0.46, -0.04, 0.04, 0.36, 0.04], "style": "dark"},
+        {"cylinder": "y", "segments": 16, "box": [-0.18, -0.1, -0.18, 0.18, 0, 0.18], "style": "body"},
+        {"box": [-0.08, -0.08, -0.19, 0.08, -0.02, -0.16], "style": "glow"},
+        {"box": [-0.42, 0.2, -0.025, 0.42, 0.22, 0.025], "style": "dark"},
+        {"box": [-0.42, 0.14, -0.06, -0.32, 0.2, 0.06], "style": "body"},
+        {"box": [0.32, 0.14, -0.06, 0.42, 0.2, 0.06], "style": "body"},
+        {"cylinder": "y", "segments": 16, "box": [-0.12, 0.36, -0.12, 0.12, 0.46, 0.12], "style": "body"},
+        {"box": [-0.035, 0.46, -0.035, 0.035, 0.5, 0.035], "style": "glow"}
+      ]
+    },
+    {
+      // Grav lift (owner, 12 and 14 Dec): an open 2x2x2 frame, stacked into shafts; inside it, while it has power, there is no
+      // gravity and you move as in zero g; its LEDs along the struts are lit by the same power. This is style A (styles.json): four
+      // struts and four top rails, 1 cm in from its sides so frames side by side never touch; stacked, its struts stand on the rails below.
+      // 0.08 t and 1 kW a block, as Empyrion's 2 m ElevatorMS of the same volume (grid-figures.md).
+      "id": "grav-lift", "name": "Grav Lift", "function": "grav-lift", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "4d5563", "glow": "5ee0e6", "attach": ["+y", "-y"], "airtight": "none", "covers": "none", "collide": "parts", "power": -0.001, "size": [2, 2, 2],
+      "parts": [
+        {"box": [-0.495, -0.5, -0.495, -0.47, 0.475, -0.47], "style": "body"},
+        {"box": [-0.495, -0.5, 0.47, -0.47, 0.475, 0.495], "style": "body"},
+        {"box": [0.47, -0.5, -0.495, 0.495, 0.475, -0.47], "style": "body"},
+        {"box": [0.47, -0.5, 0.47, 0.495, 0.475, 0.495], "style": "body"},
+        {"box": [-0.495, 0.475, -0.495, 0.495, 0.5, -0.47], "style": "body"},
+        {"box": [-0.495, 0.475, 0.47, 0.495, 0.5, 0.495], "style": "body"},
+        {"box": [-0.495, 0.475, -0.47, -0.47, 0.5, 0.47], "style": "body"},
+        {"box": [0.47, 0.475, -0.47, 0.495, 0.5, 0.47], "style": "body"},
+        {"box": [-0.4725, -0.49, -0.48625, -0.46875, 0.465, -0.47875], "style": "glow", "dark": true},
+        {"box": [-0.48625, -0.49, -0.4725, -0.47875, 0.465, -0.46875], "style": "glow", "dark": true},
+        {"box": [-0.4725, -0.49, 0.47875, -0.46875, 0.465, 0.48625], "style": "glow", "dark": true},
+        {"box": [-0.48625, -0.49, 0.46875, -0.47875, 0.465, 0.4725], "style": "glow", "dark": true},
+        {"box": [0.46875, -0.49, -0.48625, 0.4725, 0.465, -0.47875], "style": "glow", "dark": true},
+        {"box": [0.47875, -0.49, -0.4725, 0.48625, 0.465, -0.46875], "style": "glow", "dark": true},
+        {"box": [0.46875, -0.49, 0.47875, 0.4725, 0.465, 0.48625], "style": "glow", "dark": true},
+        {"box": [0.47875, -0.49, 0.46875, 0.48625, 0.465, 0.4725], "style": "glow", "dark": true},
+        {"box": [-0.46, 0.48375, -0.4725, 0.46, 0.49125, -0.46875], "style": "glow", "dark": true},
+        {"box": [-0.46, 0.48375, 0.46875, 0.46, 0.49125, 0.4725], "style": "glow", "dark": true},
+        {"box": [-0.4725, 0.48375, -0.46, -0.46875, 0.49125, 0.46], "style": "glow", "dark": true},
+        {"box": [0.46875, 0.48375, -0.46, 0.4725, 0.49125, 0.46], "style": "glow", "dark": true}
       ]
     },
     {

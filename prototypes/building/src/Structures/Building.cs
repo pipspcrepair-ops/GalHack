@@ -21,6 +21,10 @@ public enum PlaceError
     NoHeadroom,
     /// <summary>A stack already as high as it goes.</summary>
     StackFull,
+    /// <summary>Joined by a shared face, but to blocks that don't reach the core (in a whole structure: a blueprint, a design, a spawn).</summary>
+    NoPathToCore,
+    /// <summary>A part that must see the sky (a weather forecast block's mast top) with its structure out past it, or a block put there.</summary>
+    NoSky,
 }
 
 public enum RemoveStatus { Removed, Empty, CoreHoldsStructure }
@@ -115,8 +119,46 @@ public static class Building
         BlockType t = s.TypeOf(b);
         if (s.Count == 0) return t.IsCore ? PlaceError.None : PlaceError.StartWithCore;
         if (t.IsCore && s.Core != null) return PlaceError.OneCoreOnly;
-        if (Joins.Refuse(s, p, b) is var refused and not PlaceError.None) return refused;
+        if (Own(s, p, b) is var refused and not PlaceError.None) return refused;
+        return Attach(s, p, b);
+    }
 
+    /// <summary>A block's own rules, past overlap and attaching: a fitting's (<see cref="Joins.Refuse"/>), then the sky's (<see cref="Sky"/>).</summary>
+    static PlaceError Own(Structure s, Int3 p, in Block b) => Joins.Refuse(s, p, b) is var j and not PlaceError.None ? j : Sky(s, p, b);
+
+    /// <summary>The ways a part that must see the sky looks out (its outside faces, turned as it is).</summary>
+    static IEnumerable<Dir> SkyWays(BlockType t, Block b) =>
+        Dirs.All.Where(d => (t.OutsideFaces & (1 << (int)d)) != 0).Select(d => Orientations.ToWorld(b.Rot, d));
+
+    /// <summary>
+    /// The sky rule: a part that must see the sky (<see cref="BlockType.Sky"/>) has nothing of its structure out past its outside
+    /// faces, and no block goes out past one. NoSky, or none.
+    /// </summary>
+    static PlaceError Sky(Structure s, Int3 p, Block b)
+    {
+        if (!s.Catalogue.HasSky || s.Count == 0) return PlaceError.None;
+        var (lo, hi) = s.Bounds();
+        var mine = s.CellsOf(p, b).ToHashSet();
+        // How many cells a line from a cell runs before it has passed the structure's bounds every way.
+        int Reach(Int3 c) => new[] { hi.X - c.X, c.X - lo.X, hi.Y - c.Y, c.Y - lo.Y, hi.Z - c.Z, c.Z - lo.Z }.Max();
+        BlockType t = s.TypeOf(b);
+        if (t.Sky)
+            foreach (Dir d in SkyWays(t, b))
+                foreach (Int3 c in mine)
+                    for (int k = 1; k <= Reach(c); k++)
+                        if (c + d.Vec() * k is var n && !mine.Contains(n) && s.Has(n)) return PlaceError.NoSky;
+        foreach (Int3 c in mine)
+            foreach (Dir d in Dirs.All)
+                for (int k = 1; k <= Reach(c); k++)
+                    if (s.TryGetBlock(c - d.Vec() * k, out Int3 at, out Block other) && at != p && s.TypeOf(other) is { Sky: true } o && SkyWays(o, other).Contains(d))
+                        return PlaceError.NoSky;
+        return PlaceError.None;
+    }
+
+    /// <summary>Whether a block at <paramref name="p"/> shares a face with a neighbour, both sides able to hold there.</summary>
+    static PlaceError Attach(Structure s, Int3 p, in Block b)
+    {
+        BlockType t = s.TypeOf(b);
         bool touching = false;
         foreach (Int3 cell in s.CellsOf(p, b))
         {
@@ -132,6 +174,43 @@ public static class Building
         }
         return touching ? PlaceError.NoSharedFace : PlaceError.NotAttached;
     }
+
+    /// <summary>
+    /// The one placement check on a whole structure (a blueprint loaded, a design written, a vessel spawned), by the rules
+    /// <see cref="Check"/> holds a hand-placed block to: one core, each fitting's own rule (<see cref="Joins.Refuse"/>), and every block
+    /// held to the core through shared faces. Each refused block with the rule it breaks; empty when the structure is legal.
+    /// A structure without a core (a wreck) is held to its first block: it must be one piece.
+    /// </summary>
+    public static List<(Int3 At, PlaceError Rule)> Refusals(Structure s)
+    {
+        var refused = new List<(Int3, PlaceError)>();
+        if (s.Count == 0) return refused;
+        Int3 root = s.Core ?? s.Blocks().First(x => !x.block.IsFiller).pos;
+        HashSet<Int3> held = Connectivity.Reachable(s, root);
+        foreach (var (p, b) in s.Blocks())
+        {
+            if (b.IsFiller) continue;
+            PlaceError rule = s.TypeOf(b).IsCore && p != root ? PlaceError.OneCoreOnly
+                : Own(s, p, b) is var own and not PlaceError.None ? own
+                : held.Contains(p) ? PlaceError.None
+                : Attach(s, p, b) is var face and not PlaceError.None ? face : PlaceError.NoPathToCore;
+            if (rule != PlaceError.None) refused.Add((p, rule));
+        }
+        return refused;
+    }
+
+    /// <summary><see cref="Refusals"/> as lines naming each block and its rule, at most <paramref name="most"/>.</summary>
+    public static List<string> Refused(Structure s, int most = 8)
+    {
+        var refused = Refusals(s);
+        var lines = refused.Take(most).Select(r => $"{s.TypeOf(s.Get(r.At)).Id} at {r.At}: {r.Rule}").ToList();
+        if (refused.Count > most) lines.Add($"... and {refused.Count - most} more");
+        return lines;
+    }
+
+    /// <summary>The structure, or a throw naming each refused block and its rule (a design or a spawn the placement check refuses).</summary>
+    public static Structure Legal(Structure s) =>
+        Refused(s) is { Count: > 0 } refused ? throw new InvalidOperationException($"{s.Name} breaks the placement check: {string.Join("; ", refused)}") : s;
 
     /// <summary>The cells a block anchored at <paramref name="p"/> would need that are already taken (the ghost shows them red).</summary>
     public static List<Int3> Blocked(Structure s, Int3 p, in Block b)

@@ -82,11 +82,19 @@ public partial class ForecastTest : Node
         Check(v.Forecasting && game.Alerts.Hazards.Any(), $"in range of a structure with a forecast block: the warning shows ({game.Alerts.Hazards.Count})");
         Check(game.Alerts.Attacks.Any(), "an attack flashes");
 
+        // Out of its panels' reach but within its forecast range (slice.json forecastRange, comms or not): it still shows.
+        float range = data.Rules.ForecastRange;
+        Vector3 out_ = site + new Vector3(500f, 0f, 0f);
+        foreach (int x in Stand(game, drive, out_)) yield return x;
+        foreach (int x in Hazard(game, drive)) yield return x;
+        Check(range >= 5000f && !game.CoresInReach.Contains(v) && game.ForecastReaches && game.Alerts.Hazards.Any(),
+            $"500 m off, out of its panels' reach, within its forecast range ({range:F0} m): the warning shows");
+
         // Out of range: gone.
-        Vector3 far = site + new Vector3(500f, 0f, 0f);
+        Vector3 far = site + new Vector3(range + 300f, 0f, 0f);
         foreach (int x in Stand(game, drive, far)) yield return x;
         foreach (int x in Hazard(game, drive)) yield return x;
-        Check(!game.CoresInReach.Contains(v) && !game.Alerts.Hazards.Any(), "out of its range: no warning");
+        Check(!game.CoresInReach.Contains(v) && !game.Alerts.Hazards.Any(), $"{range + 300f:F0} m off, out of its forecast range: no warning");
         Check(game.Alerts.Attacks.Any(), "an attack still flashes there");
 
         // Seated in its chair: it shows; stand up out of range: gone again.

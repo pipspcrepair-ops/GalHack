@@ -258,6 +258,8 @@
     "comms-t2": { "scope": "world" },
     "comms-t3": { "scope": "system" }
   },
+  // A working weather forecast block warns everyone this near its structure, comms or not (device-sizes-table.md), m.
+  "forecastRange": 5000,
 
   // Containers in the world, slots across and down (Empyrion's loot container is 8 x 8). The bag is
   // the one bag: the sleeper's on death or set down, a person's when they fall, a frightened one's offer.
