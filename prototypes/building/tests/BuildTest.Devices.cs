@@ -283,7 +283,7 @@ public partial class BuildTest
                 "fold-drive" when t.StyleName == "B" => m == Bit(Dir.NegY) && (some & Bit(Dir.PosY)) == 0,
                 "teleporter" when t.StyleName == "B" => m == (Bit(Dir.NegY) | Bit(Dir.PosY)),
                 "teleporter" when t.StyleName == "C" => m == Bit(Dir.NegY),
-                "healing-booth" when t.StyleName == "B" => m == 0,
+                "healing-booth" when t.StyleName == "A" => m == 0,
                 "healing-booth" when t.StyleName == "C" => m == Bit(Dir.NegY),
                 "hover" or "gear" => m == Bit(Dir.PosY),
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,

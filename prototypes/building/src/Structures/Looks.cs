@@ -74,7 +74,7 @@ public static partial class Looks
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
-        ["healing-booth-a"] = At(HealA, 1, 3, 1), ["healing-booth-b"] = At(HealB, 1, 3, 1), ["healing-booth-c"] = At(HealC, 1, 3, 1),
+        ["healing-booth-capsule"] = At(HealCapsule, 1, 3, 1), ["healing-booth-alcove"] = At(HealAlcove, 1, 3, 1), ["healing-booth-gantry"] = At(HealGantry, 1, 3, 1),
     };
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
@@ -689,7 +689,7 @@ public static partial class Looks
         s.Moving = null; s.Layer = 0;
     }
 
-    // ==================================================================== HEALING BOOTH (green)
+    // ==================================================================== HEALING BOOTH (green): A the capsule, B the alcove, C the gantry
     // F8 (owner, 14 Dec: "It completely heals us when we use it, using some energy each use"): 1x3x1, stepped into from the front
     // over a low sill and stood in upright on a lit pad (its middle is where the body stands), the healing lit over the head and
     // round the body. Each style its own body plan; the room round a standing body is GreySheetTest's to measure.
@@ -700,12 +700,12 @@ public static partial class Looks
             .Select(y => new Vector3(cx + r * MathF.Cos(a), y, cz + r * MathF.Sin(a))))).ToArray());
 
     /// <summary>
-    /// A, the alcove (a shower cubicle, a decontamination shower's recess): flanks, back and roof each a box of their own round an
+    /// B, the alcove (a shower cubicle, a decontamination shower's recess): flanks, back and roof each a box of their own round an
     /// alcove open at the front over a 6 cm sill. Inside: the lit pad underfoot, the emitter head lit face down over the head, lit
     /// strips down both flanks either side of the body, and a grab rail on stand-offs just inside the mouth, where the hand goes
     /// stepping in. Closed at its back, the alcove is a dead end: it seals every face.
     /// </summary>
-    static void HealA(Sheet s, float W, float H, float D)
+    static void HealAlcove(Sheet s, float W, float H, float D)
     {
         const float wall = 0.06f, sill = 0.06f, roof = 2.8f, cz = 0.47f;
         s.Box(0, 0, 0, W, sill, D, ST); s.Rect("+z", 0.06f, 0.015f, W - 0.06f, 0.045f, DK);                   // plinth, its nose
@@ -723,12 +723,12 @@ public static partial class Looks
     }
 
     /// <summary>
-    /// B, the capsule (a stand-up tanning booth, a round shower cabin): a round shell behind the body between a round plinth and a
+    /// A, the capsule, the default (owner, 15 Dec: "healing booth b is fine. Lets go with that"; a stand-up tanning booth, a round shower cabin): a round shell behind the body between a round plinth and a
     /// round canopy with a lit band, every other slat of the shell a lamp; open at the front between two stiles over an 8 cm sill. Its
     /// curved glass door stands slid round behind the shell, pulled by the grip on its stile. The canopy's lit cone over the head, the
     /// lit pad underfoot. Round, it covers no face whole: it seals nothing.
     /// </summary>
-    static void HealB(Sheet s, float W, float H, float D)
+    static void HealCapsule(Sheet s, float W, float H, float D)
     {
         const float sill = 0.08f, cap = 2.7f, c = 0.5f, rIn = 0.42f, rOut = 0.47f, door = 0.485f, stile = 0.023f;
         s.Frustum(1, c, c, 0.5f, 0.5f, 0, sill, ST, 28);                                                   // plinth
@@ -755,7 +755,7 @@ public static partial class Looks
     /// the head so the way in is clear; it passes down the body as it heals. The lit pad underfoot. Open on three sides and overhead:
     /// it seals its bottom.
     /// </summary>
-    static void HealC(Sheet s, float W, float H, float D)
+    static void HealGantry(Sheet s, float W, float H, float D)
     {
         const float sill = 0.05f, c = 0.5f, mast = 0.1f, cz = 0.56f, rIn = 0.38f, rOut = 0.44f, ring = 2.35f;
         s.Box(0, 0, 0, W, sill, D, ST); s.Rect("+z", 0.06f, 0.012f, W - 0.06f, 0.038f, DK);                  // floor plate, its nose
