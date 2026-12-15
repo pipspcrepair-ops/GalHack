@@ -499,3 +499,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Rich, cheap weather (15 Dec): "It would be good to have weather sufficiently complex, by not system intensive, that we have realistic, good looking clouds and the chance of phenomenon like Antircrepuscular rays and borealis"
 - Air thinning and gravity (15 Dec): "that's another thing I thought we had discussed before, with gravity having denser atmosphere", "What do you think?", then "Yes, do it"
 - Displays in relief (15 Dec, designer's session, circling the capacitors' amber charge bars standing in wells): "Aren't these displays?"
+- Signs on components (15 Dec): "are any synbols/signs being applied to any of the components?"; offered every component its sign in F8b's redraw: "Yes, in F8b"
