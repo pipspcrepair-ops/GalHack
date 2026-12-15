@@ -46,6 +46,8 @@ public sealed class KeyBindings
             new("rotate", Key.R, "Rotate block", "turn deco · reload · respawn", Build),
             new("tilt", Key.T, "Tilt block", "second axis", Build),
             new("mirror", Key.X, "Mirror", "mirror build", Build),
+            new("shapes", Key.B, "Shapes", "tile table · open · close", Build),
+            new("page", Key.N, "Next page", "tile table", Build),
             new("style", Key.G, "Deco style / gear", "next style · landing gear", Build),
             new("cruise", Key.C, "Cruise", "hold speed", Build),
             new("assist", Key.I, "Flight assist", "hold · coast", Build),

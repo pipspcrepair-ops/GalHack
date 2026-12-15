@@ -215,7 +215,7 @@ public sealed class HullSpace
             Structure st = r.Structure;
             var (lo, hi) = st.Bounds();
             // Doors, chairs and stairs are gone up or through.
-            _lying.Add((st.Blocks().Where(b => st.TypeOf(b.block) is var t && t.Collide != Collide.None && !t.IsDoor && t.Function is not ("chair" or "stairs"))
+            _lying.Add((st.Blocks().Where(b => st.TypeOf(b.block) is var t && t.Collide != Collide.None && !t.IsDoor && t.Function != "chair" && !(t.IsArmor && st.ShapeOf(b.block).IsStairs))
                 .Select(b => b.pos).ToHashSet(), lo, hi, r.Piece));
             for (int c = 0; c < 8; c++)
             {

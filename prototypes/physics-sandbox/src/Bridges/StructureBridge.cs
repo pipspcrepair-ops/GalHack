@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json.Nodes;
 using GalHack.Physics;
 using GalHack.Structures;
 using ShipHandling.Handling;
@@ -19,30 +18,6 @@ namespace PhysicsSandbox.Bridges;
 /// </summary>
 public static class StructureBridge
 {
-    /// <summary>
-    /// Loads building's catalogue from where it lives, with the sandbox's vessel parts (gyros,
-    /// hover pads, landing legs), and any other parts files given, appended to its components. Nothing is copied.
-    /// </summary>
-    public static Catalogue LoadCatalogue(string buildingData, params string[] partFiles)
-    {
-        return Catalogue.Load(name =>
-        {
-            string text = File.ReadAllText(Path.Combine(buildingData, name));
-            if (name != Catalogue.ComponentsFile) return text;
-            var options = new System.Text.Json.JsonDocumentOptions
-            {
-                CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            };
-            JsonNode root = JsonNode.Parse(text, documentOptions: options);
-            JsonArray list = root["components"].AsArray();
-            foreach (string file in partFiles)
-                foreach (JsonNode c in JsonNode.Parse(File.ReadAllText(file), documentOptions: options)["components"].AsArray().ToList())
-                    list.Add(c.DeepClone());
-            return root.ToJsonString();
-        });
-    }
-
     public static Structure LoadBlueprint(string path, Catalogue catalogue)
     {
         Structure s = Blueprint.Load(File.ReadAllText(path), catalogue, out List<string> errors);
@@ -76,7 +51,7 @@ public static class StructureBridge
         float cargo = Units.Kilograms((float)(s.CargoSu * s.Catalogue.CargoMassPerSu));
         if (cargo > 0f && containers.Count > 0)
             foreach (N.Vector3 c in containers) points.Add((c, cargo / containers.Count));
-        return MassProperties.Of(points);
+        return MassProperties.Of(points, s.Grid.CellSize);
     }
 
     /// <summary>
@@ -85,7 +60,7 @@ public static class StructureBridge
     /// </summary>
     static N.Vector3 MassPoint(Structure s, Int3 p, Block b)
     {
-        BlockType t = s.TypeOf(b);
+        BlockType t = s.LookOf(b);
         N.Vector3 centre = BlockCenter(s, p, b);
         if (t.IsArmor || (s.IsSolid(b) && t.Collide != Collide.Parts) || t.Parts == null || t.Parts.Count == 0) return centre;
         float volume = 0f;
@@ -112,7 +87,7 @@ public static class StructureBridge
 
     /// <summary>
     /// One chunk: full cells (cubes, cell-colliding components, closed doors) merged into boxes;
-    /// one convex hull per sloped block; part boxes for components that collide by their parts.
+    /// a convex hull per part of each shaped block; part boxes for components that collide by their parts.
     /// Open doors, ladders and lights don't collide, while they hang on something you walk through: a body that is loose
     /// (a wreck, cut off and free) asks for <paramref name="fittings"/>, and every part of them then collides in its real shape,
     /// so a lamp cut off a wall lies on the ground instead of falling through it.
@@ -132,7 +107,7 @@ public static class StructureBridge
                 if (b.IsEmpty) continue;
                 var local = new Int3(i & Chunk.Mask, (i >> Chunk.Bits) & Chunk.Mask, i >> (2 * Chunk.Bits));
                 Int3 p = origin + local;
-                BlockType t = s.TypeOf(b);
+                BlockType t = s.LookOf(b);
                 Mat3 rot = Orientations.Matrix(b.Rot);
                 if (!s.IsSolid(b))
                 {
@@ -148,9 +123,9 @@ public static class StructureBridge
                 }
                 if (t.IsArmor && !s.ShapeOf(b).IsCube)
                 {
-                    // Sloped blocks: one convex hull per straight run of the same shape and turn,
-                    // along the axis the shape is a prism on (a roof edge of slopes is one hull,
-                    // not sixteen). Convex hulls cost far more than boxes to sweep.
+                    // Shaped blocks: a convex hull per part, each over a straight run of the same shape and
+                    // turn along the axis the shape is a prism on (a roof edge of slopes is one hull, not
+                    // sixteen). Convex hulls cost far more than boxes to sweep.
                     if (!merged.Add(p)) continue;
                     ShapeDef shape = s.ShapeOf(b);
                     Int3 last = p;
@@ -165,10 +140,10 @@ public static class StructureBridge
                             last = q;
                         }
                     }
-                    N.Vector3[] points = shape.HullPoints.Select(q => (p.ToVector3() + rot.Apply(q)) * cell)
-                        .Concat(last == p ? Enumerable.Empty<N.Vector3>() : shape.HullPoints.Select(q => (last.ToVector3() + rot.Apply(q)) * cell))
-                        .ToArray();
-                    result.Hulls.Add(new HullCollider(points));
+                    foreach (ShapePart part in shape.Parts)
+                        result.Hulls.Add(new HullCollider(part.Points.Select(q => (p.ToVector3() + rot.Apply(q)) * cell)
+                            .Concat(last == p ? Enumerable.Empty<N.Vector3>() : part.Points.Select(q => (last.ToVector3() + rot.Apply(q)) * cell))
+                            .ToArray()));
                 }
                 else if (!t.IsArmor && t.Collide == Collide.Parts)
                 {
@@ -193,8 +168,8 @@ public static class StructureBridge
     static readonly Dictionary<ShapeDef, int?> Extrusions = new();
 
     /// <summary>
-    /// The block-local axis a shape is a prism along (every point sits on one of the two cell
-    /// faces of that axis, with its twin on the other), or null. Runs along it stay convex.
+    /// The block-local axis a shape is a prism along (every point of every part sits on one of the
+    /// two cell faces of that axis, with its twin on the other), or null. Runs along it stay convex.
     /// </summary>
     static int? ExtrusionAxis(ShapeDef shape)
     {
@@ -205,12 +180,13 @@ public static class StructureBridge
             for (int axis = 0; axis < 3 && found == null; axis++)
             {
                 bool prism = true;
-                foreach (N.Vector3 q in shape.HullPoints)
-                {
-                    float c = Geometry.Get(q, axis);
-                    N.Vector3 twin = Geometry.Set(q, axis, -c);
-                    prism &= MathF.Abs(MathF.Abs(c) - 0.5f) < 1e-4f && shape.HullPoints.Any(o => N.Vector3.DistanceSquared(o, twin) < 1e-8f);
-                }
+                foreach (ShapePart part in shape.Parts)
+                    foreach (N.Vector3 q in part.Points)
+                    {
+                        float c = Geometry.Get(q, axis);
+                        N.Vector3 twin = Geometry.Set(q, axis, -c);
+                        prism &= MathF.Abs(MathF.Abs(c) - 0.5f) < 1e-4f && part.Points.Any(o => N.Vector3.DistanceSquared(o, twin) < 1e-8f);
+                    }
                 if (prism) found = axis;
             }
             Extrusions[shape] = found;
@@ -246,7 +222,7 @@ public static class StructureBridge
         foreach (var (p, b) in s.Blocks())
         {
             N.Vector3 centre = CellCenter(s, p);
-            BlockType t = s.TypeOf(b);
+            BlockType t = s.LookOf(b);
             if (s.IsSolid(b) && t.Collide != Collide.Parts)
             {
                 yield return (centre - new N.Vector3(cell * 0.5f), centre + new N.Vector3(cell * 0.5f));
@@ -353,8 +329,9 @@ public sealed class StructureVessel : IVesselStructure
         _mass = (float)stats.Mass;
         float cell = _s.Grid.CellSize;
         // Base Mode leaves its thrusters idle; hover plates lift in Hover Mode and do nothing in any other. Both need a
-        // powered core: with its generator gone a hover vessel has no lift and goes down (into water by its density).
-        bool running = mode != CoreMode.Base && stats.HasCore && stats.Powered;
+        // core with power that can fly it (StructureStats.PoweredForFlight: never the core's own charge): with its generator gone and
+        // no capacitor a hover vessel has no lift and goes down (into water by its density).
+        bool running = mode != CoreMode.Base && stats.HasCore && stats.PoweredForFlight;
         bool hovering = mode == CoreMode.Hover;
         _cockpit = GVector3.Zero;
 

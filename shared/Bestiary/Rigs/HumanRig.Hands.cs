@@ -88,13 +88,13 @@ public static class HandTable
 
 public sealed partial class HumanRig
 {
-    readonly int[] _handP = new int[6];
+    readonly int[] _handP = new int[2 * HandMake.Shapes];
     readonly float[] _handSize = new float[2];
     readonly Transform3D[] _handAt = new Transform3D[2];
     readonly HandShape[] _handShape = new HandShape[2];
     /// <summary>Each hand shape's corners and middle (nine points) and its box, in its own space: what the body is kept out of.</summary>
-    readonly Vector3[][] _corners = new Vector3[6][];
-    readonly Vector3[] _lo = new Vector3[6], _hi = new Vector3[6];
+    readonly Vector3[][] _corners = new Vector3[2 * HandMake.Shapes][];
+    readonly Vector3[] _lo = new Vector3[2 * HandMake.Shapes], _hi = new Vector3[2 * HandMake.Shapes];
     Transform3D _bodyInv;
     /// <summary>The carried thing's row in the hand table (null when nothing is carried, or it is a weapon: a hold names its own).</summary>
     readonly string _carryRow;
@@ -116,7 +116,7 @@ public sealed partial class HumanRig
     /// <summary>The hand's eight corners and its middle in the world (a left hand mirrored), into the caller's array.</summary>
     public void HandCorners(int i, Vector3[] into)
     {
-        for (int k = 0; k < 9; k++) into[k] = _handAt[i] * _corners[i * 3 + (int)_handShape[i]][k];
+        for (int k = 0; k < 9; k++) into[k] = _handAt[i] * _corners[i * HandMake.Shapes + (int)_handShape[i]][k];
     }
 
     /// <summary>How far the worst of a hand is sunk into the torso or the head, m (0 if none of it is).</summary>
@@ -299,7 +299,7 @@ public sealed partial class HumanRig
     /// </summary>
     Vector3 HandClear(in Transform3D hand, HandShape shape, int i, float margin)
     {
-        int k = i * 3 + (int)shape;
+        int k = i * HandMake.Shapes + (int)shape;
         Vector3 worst = Vector3.Zero;
         float most = 0f;
         if (Shell != null)
@@ -324,13 +324,13 @@ public sealed partial class HumanRig
         return worst;
     }
 
-    /// <summary>Shows the hand in the shape asked for, framed at the wrist; the other two shapes are folded away.</summary>
+    /// <summary>Shows the hand in the shape asked for, framed at the wrist; the other shapes are folded away.</summary>
     void PoseHand(int i, in Basis frame, Vector3 wrist, HandShape shape)
     {
         _handAt[i] = new Transform3D(frame, wrist);
         _handShape[i] = shape;
-        for (int s = 0; s < 3; s++)
-            if (_handP[i * 3 + s] is int p and >= 0) Pose[p] = s == (int)shape ? _handAt[i] : Collapsed(wrist);
+        for (int s = 0; s < HandMake.Shapes; s++)
+            if (_handP[i * HandMake.Shapes + s] is int p and >= 0) Pose[p] = s == (int)shape ? _handAt[i] : Collapsed(wrist);
     }
 
     /// <summary>

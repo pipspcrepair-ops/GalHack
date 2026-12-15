@@ -2,11 +2,14 @@
 // components.json is the block's own, so nothing is scaled at load.
 //   storageCap      the most SU a structure's containers add up to
 //   cargoMassPerSu  tonnes per storage unit of cargo, for the mass readout
+//   bankSeconds     a structure's capacitor bank gives out at most its whole charge over this many seconds, so
+//                   its output (MW) is its charge over this: the core's own meagre charge runs lights, never
+//                   thrusters, and what a structure can run at once is set by its capacitors (T4.11)
 {
   "schema": "galhack.grids",
   "version": 1,
   "grids": [
-    { "id": "1m", "cellSize": 1.0, "storageCap": 320000 }
+    { "id": "1m", "cellSize": 1.0, "storageCap": 320000, "bankSeconds": 60 }
   ],
   "cargoMassPerSu": 0.001
 }

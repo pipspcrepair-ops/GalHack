@@ -382,25 +382,28 @@ public sealed class MeshBuilder
         // their Z falls): the winding and the end caps below assume it, and a falling profile came out inside out.
         bool falling = n > 1 && f.Z[n - 1] < f.Z[0];
         int At(int i) => falling ? n - 1 - i : i;
+        // (An arc, LoftProfile.Turn, is open at its ends: its normals there take the one neighbour it has.)
+        bool arc = f.Turn[0] > 0f;
+        float Theta(int k, int x) => arc ? f.From[k] + x / (float)segs * f.Turn[k] : x / (float)segs * MathF.Tau;
         var local = new Vector3[n * (segs + 1)];
         for (int i = 0; i < n; i++)
         for (int x = 0; x <= segs; x++)
         {
-            float theta = x / (float)segs * MathF.Tau;
             int k = At(i);
-            local[i * (segs + 1) + x] = new Vector3(f.W[k] * MathF.Cos(theta), f.Y[k] + f.H[k] * MathF.Sin(theta), f.Z[k]);
+            float theta = Theta(k, x);
+            local[i * (segs + 1) + x] = new Vector3(f.X[k] + f.W[k] * MathF.Cos(theta), f.Y[k] + f.H[k] * MathF.Sin(theta), f.Z[k]);
         }
         Basis nb = p.Local.Basis.Inverse().Transposed();
         for (int i = 0; i < n; i++)
         for (int x = 0; x <= segs; x++)
         {
-            int xm = x == 0 ? segs - 1 : x - 1, xp = x == segs ? 1 : x + 1;
+            int xm = x > 0 ? x - 1 : arc ? 0 : segs - 1, xp = x < segs ? x + 1 : arc ? segs : 1;
             int im = Math.Max(0, i - 1), ip = Math.Min(n - 1, i + 1);
             Vector3 du = local[i * (segs + 1) + xp] - local[i * (segs + 1) + xm];
             Vector3 dv = local[ip * (segs + 1) + x] - local[im * (segs + 1) + x];
             Vector3 normal = du.Cross(dv);
             if (normal.LengthSquared() < 1e-12f || f.W[At(i)] < 1e-4f) normal = i < n / 2 ? Vector3.Back * -1f : Vector3.Back;
-            float s = MathF.Sin(x / (float)segs * MathF.Tau);
+            float s = MathF.Sin(Theta(At(i), x));
             float belly = Math.Clamp((0.15f - s) / 0.75f, 0f, 1f);
             belly = belly * belly * (3f - 2f * belly);
             _v.Add(p.Local * local[i * (segs + 1) + x]);
@@ -409,7 +412,24 @@ public sealed class MeshBuilder
             _uv.Add(new Vector2(p.Pattern * (1f - 0.85f * belly), p.Material));
         }
         // Rings run front to back and round each ring, the same orientation as the sphere grid.
+        int first = _i.Count;
         Grid(start, segs, n - 1);
+        if (!p.Cloth) return;
+        // Cloth is seen from inside too, where its edges are open: each face again, turned to face in.
+        int count = _v.Count - start, last = _i.Count;
+        for (int v = start; v < start + count; v++)
+        {
+            _v.Add(_v[v]);
+            _n.Add(-_n[v]);
+            _c.Add(_c[v]);
+            _uv.Add(_uv[v]);
+        }
+        for (int t = first; t < last; t += 3)
+        {
+            _i.Add(_i[t] + count);
+            _i.Add(_i[t + 2] + count);
+            _i.Add(_i[t + 1] + count);
+        }
     }
 
     /// <summary>A capsule along Y: total length len, two hemispheres of radius r.</summary>

@@ -106,6 +106,9 @@ public partial class WorldManager
     /// <summary>A structure's cabin's key: the structure's ID alone, so it stays with the structure wherever it goes.</summary>
     public Slice.Game.WorldKey CabinKeyOf(Vessel v) => Slice.Game.WorldKey.CabinOf(v.Id);
 
+    /// <summary>The structure in play under a record id, or null.</summary>
+    public Vessel Find(string id) => AllZones().SelectMany(z => z.Vessels).FirstOrDefault(v => Slice.Game.Seeds.Record(v.Id) == id);
+
     // ---- What was left out among the stars --------------------------------------------------------
 
     /// <summary>The ledger keeps the records of every world in a system out of play (its anchor's system is none that has arrived).</summary>

@@ -52,13 +52,13 @@ public sealed partial class Vessel
 
     /// <summary>
     /// A core placed in a wreck claims it (design: any wreck with no core can be claimed): it is
-    /// yours, and its core's gravity holds whoever is aboard to its floor. A hulk adrift is a craft in Flight Mode, ready
-    /// to fly; one lying where it fell (on a world's ground, or pinned in space as a base is) a base where it lies.
+    /// yours, and its core's gravity holds whoever is aboard to its floor once it has power. A hulk adrift is a craft in Flight
+    /// Mode, ready to fly; one lying where it fell (on a world's ground, or pinned in space as a base is) a base where it lies.
     /// </summary>
     void Claimed()
     {
         Structure.GravityOn = true;
-        Body.Core = new CoreGravity { On = true }; // its core's 1 g, whatever the world pulls
+        Body.Core = new CoreGravity { On = GravityHolds }; // its core's 1 g, whatever the world pulls, with power (a dark wreck gives none)
         Cabin.SetGravity(Body.Core);
         if (!GroundWreck)
         {

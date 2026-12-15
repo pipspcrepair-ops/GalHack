@@ -45,11 +45,12 @@ public sealed class FieldRig
                 }
         // The door's leaf across the east wall: its own x along -z, up +y, its face +x.
         int rot = Orientations.Find(new Mat3(new Int3(0, 0, -1), Int3.UnitY, Int3.UnitX));
-        s.Set(Door, Building.Make(s, cat.Type("door-1x2x1"), null, rot));
+        s.Set(Door, Building.Make(s, cat.Type("door-plain-1x2x1"), null, rot));
         s.SetCore(new Int3(4, 1, 3), Building.Make(s, cat.CoreType), Claim.Sleepers); // a sleeper's, as a base the player founds is
-        s.Set(new Int3(2, 1, 4), Building.Make(s, cat.Type("generator-t1")));
-        s.Set(new Int3(5, 1, 4), Building.Make(s, cat.Type("container-t1"))); // core storage, for the generator's fuel
-        s.Set(new Int3(6, 1, 3), Building.Make(s, cat.Type("life-support-pod"))); // a sealed room's air and comfort come from a pod, not the core (owner, 23 Nov)
+        s.Set(new Int3(2, 1, 3), Building.Make(s, cat.Type("generator-t1")));
+        s.Set(new Int3(1, 3, 4), Building.Make(s, cat.Type("capacitor-t1"))); // the bank the field draws from: every device draws from capacitors (T4.11)
+        s.Set(new Int3(5, 1, 3), Building.Make(s, cat.Type("container-t1"))); // core storage, for the generator's fuel
+        s.Set(new Int3(6, 1, 3), Building.Make(s, cat.Type("life-support-t1"))); // a sealed room's air and comfort come from Life Support, not the core (owner, 23 Nov)
         s.DirtyChunks.Clear();
         Vessel v = Vessel.SpawnBase(game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);

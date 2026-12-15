@@ -34,8 +34,9 @@ public static partial class BlueprintSet
         d.Thruster("thruster-t1", P(-3, 0, -3), Dir.PosZ);
         d.Thruster("thruster-t1", P(3, 0, -3), Dir.PosZ);
         foreach (int x in new[] { -2, 2 })
-            foreach (int z in new[] { -2, 2 }) d.Put("hover-t1", P(x, -1, z));
+            foreach (int z in new[] { -1, 3 }) d.Put("hover-t1", P(x, -1, z));
         d.Stairs(P(-3, -1, 0), Dir.PosX, body);
+        Bank(d);
         return d.Text(@"Hover Rover: a low, wide ground runner on four hover plates, built of painted base blocks.
 An open cockpit behind a raked windscreen, stepped into from the port step; the engine bay behind
 with the generator, gyro, fuel and a locker; two mains in the tail and a retro either side of the dash.");
@@ -81,12 +82,8 @@ with the generator, gyro, fuel and a locker; two mains in the tail and a retro e
         d.Thruster("thruster-t1", P(0, 2, 2), Dir.NegY);
         d.Thruster("thruster-t1", P(-8, -1, 4), Dir.PosX);
         d.Thruster("thruster-t1", P(8, -1, 4), Dir.NegX);
-        // Four gatlings on the wings' leading edges, each on a small pod on the wing behind its chamfer.
-        foreach (int x in new[] { -6, -4, 4, 6 })
-        {
-            d.Fill(P(x, 0, Math.Abs(x) - 2), P(x, 0, Math.Abs(x) - 2), Iron, hull);
-            d.Put("gatling", P(x, 0, Math.Abs(x) - 3));
-        }
+        // Four gatlings, a pair on each wing's root, their muzzles at its leading edge; the walk along the port wing passes behind them.
+        foreach (int x in new[] { -4, -3, 3, 4 }) d.Put("gun-gatling", P(x, 0, 0));
         foreach (int x in new[] { -1, 1 })
         {
             d.Fill(P(x, 2, 3), P(x, 2, 4), Iron, red).Fill(P(x, 3, 3), P(x, 3, 3), Iron, red);
@@ -96,8 +93,9 @@ with the generator, gyro, fuel and a locker; two mains in the tail and a retro e
         d.Put("pad-t1", P(-1, -1, 3));
         d.Put("pad-t1", P(1, -1, 3));
         d.Stairs(P(-5, -1, 4), Dir.NegZ, hull);
+        Bank(d);
         return d.Text(@"Dart Fighter: a light fighter. A Cockpit T1 on an iron fuselage, delta wings with winglets at the
-tips, twin tail fins and four gatlings on their leading edges; up the step onto the port wing and along the
+tips, twin tail fins and four gatlings on their roots; up the step onto the port wing and along the
 fuselage to the cockpit. Generators, gyro and fuel in the bay behind it, three mains, two retros,
 three lift jets, a down jet, a side jet on each wingtip, three pads.");
     }
@@ -123,11 +121,12 @@ three lift jets, a down jet, a side jet on each wingtip, three pads.");
         d.Put("command-chair", P(-2, 0, -5));
         d.Put("command-chair", P(1, 0, -5));
         d.Put("life-support-pod", P(-4, 1, -5));
-        for (int z = 0; z <= 3; z++)
-        {
-            d.Put("container-t1", P(-2, 0, z));
-            d.Put("container-t1", P(1, 0, z));
-        }
+        for (int z = 0; z <= 2; z += 2)
+            for (int y = 0; y <= 1; y++)
+            {
+                d.Put("container-t1", P(-2, y, z));
+                d.Put("container-t1", P(1, y, z));
+            }
         d.Mount("light", P(-1, 2, -2), Dir.PosY);
         d.Mount("light", P(0, 2, 2), Dir.PosY);
         // The hatch at the back, up a step.
@@ -142,22 +141,25 @@ three lift jets, a down jet, a side jet on each wingtip, three pads.");
         d.Slope(P(-6, 0, 0), P(-5, 0, 0), "iron-plated", hull, Dir.NegZ, under: true).Slope(P(4, 0, 0), P(5, 0, 0), "iron-plated", hull, Dir.NegZ, under: true);
         d.Put("generator-t1", P(-6, 0, 2));
         d.Put("gyro-t1", P(-5, 0, 2));
-        d.Put("container-t3", P(-6, 1, 2)); // the light container: the pods' weight stays over the lift
         d.Put("generator-t1", P(5, 0, 2));
-        d.Put("container-t3", P(4, 0, 2));
+        foreach (int x0 in new[] { -6, 4 })
+            for (int x = x0; x <= x0 + 1; x++)
+                foreach (var (y, z) in new[] { (1, 2), (0, 4), (1, 4) }) d.Put("container-t1", P(x, y, z));
+        d.Put("container-t1", P(4, 0, 2));
         foreach (int x in new[] { -6, -5, 4, 5 }) d.Thruster("thruster-t1", P(x, 0, 6), Dir.NegZ);
-        d.Thruster("thruster-t1", P(-7, 0, 3), Dir.PosX);
+        d.Thruster("thruster-t1", P(-8, 0, 3), Dir.PosX);
         d.Thruster("thruster-t1", P(6, 0, 3), Dir.NegX);
         d.Thruster("thruster-t1", P(-2, 0, -7), Dir.PosZ);
         d.Thruster("thruster-t1", P(1, 0, -7), Dir.PosZ);
         foreach (int x in new[] { -3, 2 })
-            foreach (int z in new[] { -2, 2 }) d.Thruster("thruster-t1", P(x, -1, z), Dir.PosY);
+            foreach (int z in new[] { -2, 3 }) d.Thruster("thruster-t1", P(x, -1, z), Dir.PosY);
         d.Thruster("thruster-t1", P(-1, 4, 0), Dir.NegY);
         foreach (int x in new[] { -3, 2 })
         {
             d.Put("pad-t1", P(x, -1, -5));
             d.Put("pad-t1", P(x, -1, 4));
         }
+        Bank(d);
         return d.Text(@"Shuttle: a boxy people-and-cargo runner. An iron cabin 4 m wide, 3 m floor to ceiling and
 11 m long: two command chairs side by side behind the windscreen, eight lockers down the walls
 either side of a 2 m aisle, a double hatch at the back up a step. An engine pod on a pylon on each
@@ -183,16 +185,16 @@ side jets, four lift jets, a down jet.");
         d.Chamfer(P(4, -1, 7), P(4, 0, 7), "iron-plated", sand, Dir.PosX, Dir.PosZ).Chamfer(P(-4, -1, 7), P(-4, 0, 7), "iron-plated", sand, Dir.NegX, Dir.PosZ);
         foreach (int x in new[] { -2, 2 }) d.Fill(P(x, 1, 4), P(x, 2, 4), "iron-plated", belly, "cylinder");
         d.Put("core", P(0, -1, 0));
-        d.Put("generator-t2", P(-1, -1, 2));
-        d.Put("gyro-t2", P(0, -1, 2));
-        d.Put("container-t1", P(1, -1, 2));
-        d.Put("container-t1", P(1, -1, 3));
-        d.Put("container-t1", P(2, -1, 2));
+        d.Put("generator-t2", P(-2, -1, -1));
+        d.Put("gyro-t2", P(0, -1, -3));
+        d.Put("container-t1", P(2, -1, -1));
+        d.Put("container-t1", P(3, -1, -1));
+        d.Put("container-t1", P(1, -1, 0));
         foreach (int x in new[] { -4, 4 })
             foreach (int z in new[] { -6, -2, 2, 6 }) d.Put("hover-t1", P(x, -1, z));
         // On deck: the driver's cockpit at the front, the turret behind it.
         d.Put("cockpit-t1", P(-1, 1, -6));
-        d.Put("turret", P(0, 1, 1));
+        d.Put("turret-minigun", P(-1, 1, 0));
         // Mains at the stern, retros at the sponsons' noses; a stair up the stern plate.
         d.Thruster("thruster-t2", P(-3, 0, 8), Dir.NegZ);
         d.Thruster("thruster-t2", P(3, 0, 8), Dir.NegZ);
@@ -203,6 +205,7 @@ side jets, four lift jets, a down jet.");
         d.Stairs(P(0, 0, 8), Dir.NegZ, sand);
         d.Stairs(P(-1, -1, 9), Dir.NegZ, sand);
         d.Stairs(P(0, -1, 9), Dir.NegZ, sand);
+        Bank(d);
         return d.Text(@"Hover Tank: a low iron hull on eight Hover plate T1s, a hardened glacis and armoured
 sponsons. Up the stair at the stern onto the deck: the driver's Cockpit T1 forward, the turret
 behind it. Generator, gyro, fuel and a locker in the hull; two mains at the stern and a retro on
@@ -234,18 +237,14 @@ each sponson.");
         d.Fill(P(-3, -1, -7), P(2, 1, 8), "iron-plated", spine).Face(P(-3, -1, 8), P(2, 1, 8), Dir.PosZ, hazard);
         d.Put("core", P(-1, 0, 0));
         d.Put("generator-t2", P(-2, -1, -6));
-        d.Put("generator-t2", P(1, -1, -6));
-        d.Put("gyro-t2", P(-1, 0, -5));
-        d.Put("gyro-t2", P(0, 0, -5));
-        d.Put("container-t1", P(-1, 0, -3));
-        d.Put("container-t1", P(-1, 0, -2));
-        d.Put("container-t1", P(0, 0, -3));
-        d.Put("container-t1", P(0, 0, -2));
+        d.Put("generator-t2", P(0, -1, -6));
+        d.Put("gyro-t2", P(-2, -1, -3));
+        d.Put("gyro-t2", P(0, -1, -3));
+        for (int x = -2; x <= 1; x++) d.Put("container-t1", P(x, -1, 1));
         foreach (int x0 in new[] { -7, 3 })
         {
             d.Fill(P(x0, -1, -6), P(x0 + 3, 2, 8), "iron-plated", pod).Face(P(x0, -1, 8), P(x0 + 3, 2, 8), Dir.PosZ, hazard);
-            for (int y = 0; y <= 1; y++)
-                for (int z = -5; z <= 7; z++) d.Put("container-t4", P(x0 + 1, y, z));
+            for (int z = -5; z <= 4; z += 3) d.Put("container-t2", P(x0 + 1, 0, z));
             // Each pod's nose and tail raked, its top edge rounded off outboard.
             int outer = x0 < 0 ? x0 : x0 + 3;
             d.Slope(P(x0, 2, -6), P(x0 + 3, 2, -6), "iron-plated", pod, Dir.NegZ).Slope(P(x0, 2, 8), P(x0 + 3, 2, 8), "iron-plated", pod, Dir.PosZ);
@@ -257,19 +256,33 @@ each sponson.");
         }
         // Mains in the tail, retros on the pods' noses, lift jets at the pods' corners, down and side jets.
         foreach (int x in new[] { -6, -2, 1, 5 }) d.Thruster("thruster-t3", P(x, 0, 9), Dir.NegZ);
-        d.Thruster("thruster-t3", P(-6, 0, -8), Dir.PosZ);
-        d.Thruster("thruster-t3", P(5, 0, -8), Dir.PosZ);
-        foreach (int x in new[] { -7, 6 })
-            foreach (int z in new[] { -5, 3 }) d.Thruster("thruster-t3", P(x, -1, z), Dir.PosY);
+        d.Thruster("thruster-t3", P(-7, 0, -11), Dir.PosZ);
+        d.Thruster("thruster-t3", P(4, 0, -11), Dir.PosZ);
+        foreach (int x in new[] { -9, 7 })
+            foreach (int z in new[] { -3, 5 }) d.Thruster("thruster-t2", P(x, -1, z), Dir.PosY);
         d.Fill(P(-1, 2, -4), P(0, 2, 1), "iron-plated", spine).Slope(P(-1, 2, -5), P(0, 2, -5), "iron-plated", spine, Dir.NegZ);
         d.Thruster("thruster-t1", P(-1, 2, 4), Dir.NegY);
         d.Thruster("thruster-t1", P(0, 2, 4), Dir.NegY);
-        d.Thruster("thruster-t1", P(-8, 0, 1), Dir.PosX);
-        d.Thruster("thruster-t1", P(7, 0, 1), Dir.NegX);
+        d.Thruster("thruster-t2", P(-10, 0, 1), Dir.PosX);
+        d.Thruster("thruster-t2", P(7, 0, 1), Dir.NegX);
+        Bank(d);
         return d.Text(@"Hauler: a space truck. An iron cab 4 m wide and 3 m clear behind a windscreen, two command
 chairs, a door to port up a step; a spine behind it with the generators, gyros and fuel; two long
-cargo pods holding 52 Container T4s. Four Thruster T3 mains, two retros, four lift jets at the pods'
-corners, two down jets, a side jet each way, four pads.");
+cargo pods holding eight Container T2s. Four Thruster T3 mains, two retros ahead of the pods, four
+Thruster T2 lift jets and side jets on the pods' flanks, two down jets, four pads.");
+    }
+
+    /// <summary>
+    /// The clear height (cells) of a hangar that holds the Skiff: the Skiff standing on its longest legs, and a metre spare. (Its 10 m
+    /// width and 16 m depth hold the Skiff's 8 m and 12 m with more; the designer refuses one that wouldn't.)
+    /// </summary>
+    static int Hold(Catalogue cat)
+    {
+        Structure skiff = Blueprint.Load(Skiff(cat), cat, out _);
+        var (lo, hi) = skiff.Bounds();
+        float cell = skiff.Grid.CellSize, legs = skiff.Blocks().Select(b => skiff.TypeOf(b.block).LegLength).DefaultIfEmpty(0f).Max();
+        if ((hi.X - lo.X + 2) * cell > 10 || (hi.Z - lo.Z + 2) * cell > 16) throw new InvalidOperationException("the Frigate's hangar is too small for the Skiff");
+        return (int)MathF.Ceiling(((hi.Y - lo.Y + 1) * cell + legs + 1f) / cell);
     }
 
     /// <summary>The Frigate: a small capital ship, two decks forward under a tapering bow and a hangar aft that takes the Skiff.</summary>
@@ -313,15 +326,17 @@ corners, two down jets, a side jet each way, four pads.");
             d.Face(P(-w, 1, z), P(w - 1, 1, z), Dir.NegY, keel).Face(P(-w, 6, z), P(w - 1, 6, z), Dir.PosY, roof);
         }
 
-        // The hangar aft: 10 m wide, 6 m clear and 16 m deep, open at the stern, its roof edges raked down to the sides.
-        d.Room(P(-5, 1, -3), P(4, 6, 12), Iron, hull, inner, deck);
-        d.Carve(P(-5, 1, 13), P(4, 6, 13));
-        d.Slope(P(-6, 7, -3), P(-6, 7, 12), Iron, roof, Dir.NegX).Slope(P(5, 7, -3), P(5, 7, 12), Iron, roof, Dir.PosX);
-        d.Slope(P(-5, 7, 13), P(4, 7, 13), Iron, roof, Dir.PosZ).Chamfer(P(-6, 0, 13), P(-6, 6, 13), Iron, hull, Dir.NegX, Dir.PosZ).Chamfer(P(5, 0, 13), P(5, 6, 13), Iron, hull, Dir.PosX, Dir.PosZ);
-        d.Fill(P(-6, 7, 13), P(-6, 7, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosZ)).Fill(P(5, 7, 13), P(5, 7, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosX));
-        d.Face(P(-6, 0, 13), P(5, 7, 13), Dir.PosZ, hazard);
+        // The hangar aft: 10 m wide and 16 m deep, its clear height by rule from the craft it holds (Hold: the Skiff on its legs, a
+        // metre spare), open at the stern, its roof (row top) edges raked down to the sides.
+        int clear = Hold(cat), top = clear + 1;
+        d.Room(P(-5, 1, -3), P(4, clear, 12), Iron, hull, inner, deck).Bay(P(-5, 1, -3), P(4, clear, 13));
+        d.Carve(P(-5, 1, 13), P(4, clear, 13));
+        d.Slope(P(-6, top, -3), P(-6, top, 12), Iron, roof, Dir.NegX).Slope(P(5, top, -3), P(5, top, 12), Iron, roof, Dir.PosX);
+        d.Slope(P(-5, top, 13), P(4, top, 13), Iron, roof, Dir.PosZ).Chamfer(P(-6, 0, 13), P(-6, clear, 13), Iron, hull, Dir.NegX, Dir.PosZ).Chamfer(P(5, 0, 13), P(5, clear, 13), Iron, hull, Dir.PosX, Dir.PosZ);
+        d.Fill(P(-6, top, 13), P(-6, top, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosZ)).Fill(P(5, top, 13), P(5, top, 13), Iron, roof, "corner", Designer.Rot(Dir.PosY, Dir.PosX));
+        d.Face(P(-6, 0, 13), P(5, top, 13), Dir.PosZ, hazard);
         // The bridge tower runs down to the hangar roof in a ramp.
-        d.Fill(P(-6, 8, -3), P(5, 8, -3), Iron, hull).Slope(P(-6, 9, -3), P(5, 9, -3), Iron, roof, Dir.PosZ).Slope(P(-6, 8, -2), P(5, 8, -2), Iron, roof, Dir.PosZ);
+        d.Fill(P(-6, top + 1, -3), P(5, top + 1, -3), Iron, hull).Slope(P(-6, top + 2, -3), P(5, top + 2, -3), Iron, roof, Dir.PosZ).Slope(P(-6, top + 1, -2), P(5, top + 1, -2), Iron, roof, Dir.PosZ);
 
         // The stair, 3 m wide and 5 m long, rises through the deck at its far end: the deck is open over all but its first
         // metre (and a 2 m apron before it), so a body is under no edge of it until it has risen to the opening's end.
@@ -340,24 +355,17 @@ corners, two down jets, a side jet each way, four pads.");
         d.Put("command-chair", P(0, 6, -19));
         d.Put("life-support-pod", P(-2, 9, -19));
         // The machine room: power and fuel at the stern end, gyros opposite, lockers down the bow.
-        d.Put("generator-t2", P(-7, 1, -8));
         d.Put("generator-t2", P(-7, 1, -7));
-        d.Put("container-t1", P(-7, 1, -6));
-        d.Put("container-t1", P(-7, 1, -5));
-        d.Put("container-t1", P(-7, 2, -6));
-        d.Put("container-t1", P(-7, 2, -5));
-        d.Put("gyro-t2", P(6, 1, -8));
-        d.Put("gyro-t2", P(6, 1, -7));
-        for (int z = -16; z <= -14; z++)
-        {
-            d.Put("container-t4", P(-4, 1, z));
-            d.Put("container-t4", P(2, 1, z));
-        }
-        foreach (int x in new[] { -4, 3 })
-        {
-            d.Mount("light", P(x, 4, -14), Dir.PosY);
-            d.Mount("light", P(x, 9, -14), Dir.PosY);
-        }
+        d.Put("generator-t2", P(-7, 3, -7));
+        foreach (int x in new[] { -7, -6 })
+            foreach (int y in new[] { 1, 2 }) d.Put("container-t1", P(x, y, -9));
+        d.Put("gyro-t2", P(5, 1, -6));
+        d.Put("gyro-t2", P(5, 3, -6));
+        d.Put("container-t4", P(-4, 1, -19));
+        d.Put("container-t4", P(0, 1, -19));
+        d.Fill(P(-5, 1, -18), P(-5, 4, -18), Iron, inner).Fill(P(4, 1, -18), P(4, 4, -18), Iron, inner); // the bow's last metre either side, built in
+        foreach (int x in new[] { -1, 0 }) d.Mount("light", P(x, 4, -14), Dir.PosY);
+        foreach (int x in new[] { -4, 3 }) d.Mount("light", P(x, 9, -14), Dir.PosY);
         // Sensor drums on the bridge roof.
         d.Fill(P(-5, 11, -7), P(-5, 11, -7), Iron, roof, "cylinder").Fill(P(4, 11, -7), P(4, 11, -7), Iron, roof, "cylinder");
 
@@ -368,26 +376,26 @@ corners, two down jets, a side jet each way, four pads.");
         d.Slope(P(-8, 5, 10), P(-7, 5, 10), Iron, roof, Dir.PosZ).Slope(P(6, 5, 10), P(7, 5, 10), Iron, roof, Dir.PosZ);
         d.Slope(P(-8, 1, 10), P(-7, 1, 10), Iron, keel, Dir.PosZ, under: true).Slope(P(6, 1, 10), P(7, 1, 10), Iron, keel, Dir.PosZ, under: true);
         d.Face(P(-8, 3, -3), P(-8, 3, 10), Dir.NegX, red).Face(P(7, 3, -3), P(7, 3, 10), Dir.PosX, red);
-        foreach (int x in new[] { -8, -7, 6, 7 }) d.Thruster("thruster-t3", P(x, 3, 11), Dir.NegZ);
-        // Retros on the prow, jets down the flanks.
-        foreach (int x in new[] { -2, 1 }) d.Thruster("thruster-t3", P(x, 7, -22), Dir.PosZ);
-        d.Thruster("thruster-t3", P(-10, 3, -12), Dir.PosX);
-        d.Thruster("thruster-t3", P(8, 3, -12), Dir.NegX);
-        foreach (int x in new[] { -10, 8 }) d.Thruster("thruster-t3", P(x, 3, 4), x < 0 ? Dir.PosX : Dir.NegX);
-        foreach (var (x, z) in new[] { (-8, -12), (7, -12), (-8, -10), (7, -10), (-6, -2), (5, -2), (-6, 3), (5, 3) })
-            d.Thruster("thruster-t3", P(x, 0, z), Dir.PosY);
-        d.Thruster("thruster-t3", P(-3, 11, -12), Dir.NegY);
-        d.Thruster("thruster-t3", P(2, 11, -12), Dir.NegY);
-        d.Thruster("thruster-t3", P(-3, 8, 6), Dir.NegY);
-        d.Thruster("thruster-t3", P(2, 8, 6), Dir.NegY);
+        foreach (int x in new[] { -9, 6 }) d.Thruster("thruster-t3", P(x, 2, 11), Dir.NegZ);
+        // Retros on the bow's roof; side jets down the flanks; lift jets in the machine room's keel and the nacelles; down jets on the roofs.
+        foreach (int x in new[] { -6, 3 }) d.Thruster("thruster-t3", P(x, 11, -16), Dir.PosZ);
+        foreach (int z in new[] { -12, 4 })
+        {
+            d.Thruster("thruster-t2", P(-11, 2, z), Dir.PosX);
+            d.Thruster("thruster-t2", P(8, 2, z), Dir.NegX);
+        }
+        foreach (var (x, y, z) in new[] { (-7, 0, -13), (5, 0, -13), (-8, 1, 1), (6, 1, 1) }) d.Thruster("thruster-t2", P(x, y, z), Dir.PosY);
+        foreach (var (x, y, z) in new[] { (-3, 11, -10), (1, 11, -10), (-3, top + 1, 6), (2, top + 1, 6) }) d.Thruster("thruster-t2", P(x, y, z), Dir.NegY);
         foreach (var (x, z) in new[] { (-8, -16), (7, -16), (-6, 10), (5, 10) }) d.Put("pad-t1", P(x, 0, z));
         d.Stairs(P(-1, 0, 14), Dir.NegZ, hull);
         d.Stairs(P(0, 0, 14), Dir.NegZ, hull);
         d.Lining(inner, deck);
-        return d.Text(@"Frigate: a small capital ship in iron. Forward, a bow that tapers to a glazed prow over two decks
+        Bank(d);
+        return d.Text($@"Frigate: a small capital ship in iron. Forward, a bow that tapers to a glazed prow over two decks
 4 m floor to ceiling joined by a 3 m stair: the machine room below (generators, fuel, gyros,
-lockers) and the bridge above, two command chairs behind the brow. Aft, a hangar 10 m wide, 6 m
-clear and 16 m deep, open at the stern, that takes the Skiff; a double door from it into the
-machine room, a step up at its mouth. Rounded engine nacelles down both flanks; Thruster T3s throughout.");
+lockers) and the bridge above, two command chairs behind the brow. Aft, a hangar 10 m wide, {clear} m
+clear and 16 m deep, open at the stern, that takes the Skiff on its legs; a double door from it into the
+machine room, a step up at its mouth. Rounded engine nacelles down both flanks; Thruster T3 mains and
+retros, Thruster T2 jets.");
     }
 }

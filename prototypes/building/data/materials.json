@@ -15,7 +15,8 @@
 //   base       a plated block: the block under its plating (only transparent plates go on windows)
 //   plate      a plated block: the plate item sprayed on, and plates per full cube
 //   upgradesTo the next plating up, sprayed over this one
-//   was        old ids this block replaces, so old blueprints still load
+//   was        old ids this block replaces, so old blueprints still load; { "id", "shape" } for an old block that is
+//              this one in a shape (the stairs component is iron-plated stairs)
 {
   "schema": "galhack.materials",
   "version": 1,
@@ -32,7 +33,7 @@
       "upgradesTo": "glass-plated", "cost": { "polymer": 1 }
     },
     {
-      "id": "iron-plated", "name": "Iron plated", "was": ["steel", "cpuext", "cpuext3", "cpuext4"],
+      "id": "iron-plated", "name": "Iron plated", "was": ["steel", "cpuext", "cpuext3", "cpuext4", { "id": "stairs", "shape": "stairs" }],
       "hp": 158, "armor": 10, "resist": { "kinetic": 0.10, "explosive": 0.10, "energy": 0.10 },
       "mass": 0.089, "color": "c9c1ae", "metal": 1,
       "base": "base-block", "plate": "iron-plate", "plates": 4, "upgradesTo": "hardened-plated"

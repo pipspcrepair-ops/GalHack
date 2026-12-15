@@ -1,79 +1,63 @@
-// Components the handling model needs that the building catalogue doesn't have yet: gyros,
-// hover plates and landing pads, as tier ladders. Same format and units as
+// Components the handling model needs that the building catalogue doesn't have yet: gyros and
+// hover plates as tier ladders, and the landing gear, one tier in styles (gear, heavy, long). Same format and units as
 // prototypes/building/data/components.json. The sandbox appends these to the building catalogue
 // when it loads it; nothing in prototypes/building changes.
 //   torque      gyro turning torque; the figures' torque index x 6
 //   lift        hover lift, kN; the figures' lift index x 0.2
-//   rideHeight  hover ride height, m (an estimate: 1.5 m at one cell, 3 m at two)
+//   rideHeight  hover ride height, m (an estimate: 1.5 m a cell across)
 //   legLength   landing leg reach, m (today's gear behaviour, until pads become attachment points)
+// The working parts (drill, mining lasers, harvesters) follow Empyrion's drill attachment, one of its blocks a 1 m block: the
+// drill T1's 36 cells weigh its 650 kg x 8 (5.2 t), and every other part that density per cell, x0.9 a tier above T1 (the
+// owner's sizes table); each draws while it runs (power.json), the drill T1 Empyrion's 250 W on generators' 0.004 MW a W
+// (1 MW), x2.5 a tier (owner, 7 Dec: "each tier 2.5x hungrier"); a harvester T1 0.4 MW, x2.5 a tier
 {
   "schema": "galhack.components",
   "version": 1,
   "components": [
     {
-      "id": "gyro-t1", "name": "Gyro T1", "function": "gyro", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.05, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "was": ["gyro"], "power": -0.04, "torque": 4800,
-      "parts": [
-        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.505, -0.12, -0.505, 0.505, 0.12, 0.505], "style": "glow"}
-      ]
+      "id": "gyro-t1", "front": "+y", "name": "Gyro T1", "function": "gyro", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.05, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "was": ["gyro"], "power": -0.04, "torque": 4800
     },
     {
-      "id": "gyro-t2", "name": "Gyro T2", "function": "gyro", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.0, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.0016, "torque": 7500,
-      "parts": [
-        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.505, -0.12, -0.505, 0.505, 0.12, 0.505], "style": "glow"}
-      ]
+      "id": "gyro-t2", "front": "+y", "name": "Gyro T2", "function": "gyro", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 14.76, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "power": -0.288, "torque": 48000, "size": [2, 2, 2]
     },
     {
-      "id": "gyro-t3", "name": "Gyro T3", "function": "gyro", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.4, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "airtight": "all", "covers": "all", "power": -0.0031, "torque": 112800,
-      "parts": [
-        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.505, -0.12, -0.505, 0.505, 0.12, 0.505], "style": "glow"}
-      ]
+      "id": "gyro-t3", "front": "+y", "name": "Gyro T3", "function": "gyro", "hp": 4266, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 44.83, "color": "2b2d42", "glow": "6ff2e0", "attach": "all", "power": -0.8748, "torque": 202500, "size": [3, 3, 3]
     },
     {
-      "id": "hover-t1", "name": "Hover plate T1", "function": "hover", "hp": 316, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.12, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "was": ["hover"], "power": -0.04, "lift": 320.0, "rideHeight": 1.5,
-      "parts": [
-        {"box": [-0.5, 0.1, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"cylinder": "y", "segments": 16, "box": [-0.46, -0.4, -0.46, 0.46, 0.1, 0.46], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.34, -0.5, -0.34, 0.34, -0.4, 0.34], "style": "glow", "pattern": "grille"}
-      ]
+      "id": "hover-t1", "outside": ["-y"], "name": "Hover plate T1", "function": "hover", "hp": 316, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.12, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "was": ["hover"], "power": -0.04, "lift": 320.0, "rideHeight": 1.5
     },
     {
-      "id": "hover-t2", "name": "Hover plate T2", "function": "hover", "hp": 1110, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.72, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [2, 1, 2], "power": -0.16, "lift": 1408.0, "rideHeight": 3.0,
-      "parts": [
-        {"box": [-0.5, 0.1, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"cylinder": "y", "segments": 16, "box": [-0.46, -0.4, -0.46, 0.46, 0.1, 0.46], "style": "dark"},
-        {"cylinder": "y", "segments": 16, "box": [-0.34, -0.5, -0.34, 0.34, -0.4, 0.34], "style": "glow", "pattern": "grille"}
-      ]
+      "id": "hover-t2", "outside": ["-y"], "name": "Hover plate T2", "function": "hover", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 4.032, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "size": [2, 1, 2], "power": -0.144, "lift": 1600.0, "rideHeight": 3.0
     },
     {
-      "id": "pad-t1", "name": "Landing pad T1", "function": "gear", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.37, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [1, 1, 2], "was": ["gear"], "power": -0.0005, "legLength": 1.4,
-      "parts": [
-        {"box": [-0.4, -0.5, -0.4, 0.4, 0.5, 0.4], "style": "dark"},
-        {"box": [-0.42, -0.2, -0.42, 0.42, -0.05, 0.42], "style": "accent"}
-      ]
+      "id": "hover-t3", "outside": ["-y"], "name": "Hover plate T3", "function": "hover", "hp": 2844, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.165, "color": "3a3f47", "glow": "5ee0e6", "attach": ["+y"], "size": [3, 1, 3], "power": -0.2916, "lift": 4500.0, "rideHeight": 4.5
     },
     {
-      "id": "pad-t2", "name": "Landing pad T2", "function": "gear", "hp": 253, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.86, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [2, 1, 2], "power": -0.0005, "legLength": 1.4,
-      "parts": [
-        {"box": [-0.4, -0.5, -0.4, 0.4, 0.5, 0.4], "style": "dark"},
-        {"box": [-0.42, -0.2, -0.42, 0.42, -0.05, 0.42], "style": "accent"}
-      ]
+      "id": "gear-standard", "name": "Landing gear", "function": "gear", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.37, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "size": [1, 1, 2], "was": ["gear", "pad-t1"], "group": "gear", "power": -0.0005, "legLength": 1.4
     },
     {
-      "id": "pad-t3", "name": "Landing pad T3", "function": "gear", "hp": 111, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.212, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [1, 1, 2], "power": -0.0005, "legLength": 4.0,
-      "parts": [
-        {"box": [-0.4, -0.5, -0.4, 0.4, 0.5, 0.4], "style": "dark"},
-        {"box": [-0.42, -0.2, -0.42, 0.42, -0.05, 0.42], "style": "accent"}
-      ]
+      "id": "gear-heavy", "name": "Heavy landing gear", "function": "gear", "hp": 316, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.74, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "size": [2, 1, 2], "was": ["pad-t2", "pad-t4"], "group": "gear", "power": -0.0005, "legLength": 1.4
     },
     {
-      "id": "pad-t4", "name": "Landing pad T4", "function": "gear", "hp": 205, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.229, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "airtight": ["+y"], "covers": ["+y"], "size": [2, 1, 2], "power": -0.0005, "legLength": 4.0,
-      "parts": [
-        {"box": [-0.4, -0.5, -0.4, 0.4, 0.5, 0.4], "style": "dark"},
-        {"box": [-0.42, -0.2, -0.42, 0.42, -0.05, 0.42], "style": "accent"}
-      ]
+      "id": "gear-long", "name": "Long landing gear", "function": "gear", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.48, "color": "3a3f47", "accent": "f4a100", "attach": ["+y"], "size": [2, 1, 4], "was": ["pad-t3"], "group": "gear", "power": -0.0005, "legLength": 4.0
+    },
+    {
+      "id": "drill-t1", "name": "Drill T1", "function": "drill", "front": "-z", "hp": 11376, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.2, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 3, 4], "power": -1.0
+    },
+    {
+      "id": "mining-laser-t2", "name": "Mining Laser T2", "function": "mining-laser", "front": "-z", "hp": 5056, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.08, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [2, 2, 4], "power": -2.5
+    },
+    {
+      "id": "mining-laser-t3", "name": "Mining Laser T3", "function": "mining-laser", "front": "-z", "hp": 14220, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 5.265, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 3, 5], "power": -6.25
+    },
+    {
+      "id": "harvester-t1", "name": "Harvester T1", "function": "harvester", "front": "-z", "hp": 948, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.433, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [3, 1, 1], "power": -0.4
+    },
+    {
+      "id": "harvester-t2", "name": "Harvester T2", "function": "harvester", "front": "-z", "hp": 6320, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 2.6, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [5, 2, 2], "power": -1.0
+    },
+    {
+      "id": "harvester-t3", "name": "Harvester T3", "function": "harvester", "front": "-z", "hp": 19908, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 7.371, "color": "9aa3b1", "glow": "b98cff", "attach": ["+z"], "size": [7, 3, 3], "power": -2.5
     }
   ]
 }

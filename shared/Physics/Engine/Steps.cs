@@ -40,16 +40,24 @@ public static class Steps
         if (character.TestMove(from, lift, hit)) lift = hit.GetTravel();
         Transform3D raised = from;
         raised.Origin += lift;
-        Vector3 on = dir * Mathf.Max(speed * dt, radius * 0.4f);
-        if (character.TestMove(raised, on)) return false; // taller than a step: a wall
-        raised.Origin += on;
-        if (!character.TestMove(raised, -lift - up * 0.05f, hit)) return false; // nothing to stand on
-        if (hit.GetNormal().Dot(up) < Mathf.Cos(character.FloorMaxAngle)) return false;
-        Vector3 landed = raised.Origin + hit.GetTravel();
-        if ((landed - from.Origin).Dot(up) < 0.02f) return false; // nothing to climb
-        character.GlobalPosition = landed;
-        character.Velocity = along; // on at the walking speed, nothing into the step
-        return true;
+        // On by this tick's walk (at least a share of the radius), then further in even steps up to the radius, until it comes
+        // down on walkable ground: a riser that curves or leans over (a quarter-round, a chamfer) is too steep where it is first
+        // met and a floor further in.
+        float first = Mathf.Max(speed * dt, radius * 0.4f), reach = Mathf.Max(first, radius);
+        for (float d = first; d <= reach + 1e-4f; d += radius * 0.2f)
+        {
+            if (character.TestMove(raised, dir * d)) return false; // taller than a step: a wall
+            Transform3D over = raised;
+            over.Origin += dir * d;
+            if (!character.TestMove(over, -lift - up * 0.05f, hit)) continue; // nothing to stand on here
+            if (hit.GetNormal().Dot(up) < Mathf.Cos(character.FloorMaxAngle)) continue; // too steep here
+            Vector3 landed = over.Origin + hit.GetTravel();
+            if ((landed - from.Origin).Dot(up) < 0.02f) return false; // nothing to climb
+            character.GlobalPosition = landed;
+            character.Velocity = along; // on at the walking speed, nothing into the step
+            return true;
+        }
+        return false;
     }
 
     /// <summary>

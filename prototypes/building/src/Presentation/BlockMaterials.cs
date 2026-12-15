@@ -160,6 +160,24 @@ float scratches(vec2 f, float seed) {
 }
 ";
 
+    /// <summary>Added to a moving piece's rate (Move1.w) when it runs on its part's own clock (<see cref="Spool"/>): rates stay far below it.</summary>
+    public const float SpoolMark = 1000f;
+
+    /// <summary>
+    /// Added to a moving piece's rate (Move1.w) once if its block's aim yaws it, twice if it pitches it too (<see cref="PartMotion.AimedBy"/>),
+    /// past every spin and spool: turned by the aim after its own motion.
+    /// </summary>
+    public const float AimMark = 10000f;
+
+    /// <summary>An aimed block's own instance (<see cref="MeshBuffers.Aim"/>): the pivot and axes its aim turns its pieces about.</summary>
+    public static void SetAim(GeometryInstance3D g, MeshBuffers b)
+    {
+        if (b.Aim is not var (pivot, up, across)) return;
+        g.SetInstanceShaderParameter("aim_pivot", pivot);
+        g.SetInstanceShaderParameter("aim_axis", up);
+        g.SetInstanceShaderParameter("pitch_axis", across);
+    }
+
     static string OpaqueCode()
     {
         var (a, b) = GlyphTables();
@@ -170,6 +188,17 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 // 1 while the structure has power: without it its devices' status lights and screens go dim.
 instance uniform float powered = 1.0;
+// A part's own clock for its pieces that spin up and down (StructureMesh sets it per part from Spooling.Clock): 0, still.
+instance uniform float spool_clock = 0.0;
+// A turret's aim (StructureMesh sets it per block from Structure.AimOf): its pitch about pitch_axis, then its yaw about its up
+// (aim_axis), both through aim_pivot (the mesh's frame; SetAim sets these three from the mesher's MeshBuffers.Aim).
+instance uniform float aim_yaw = 0.0;
+instance uniform float aim_pitch = 0.0;
+instance uniform vec3 aim_pivot = vec3(0.0);
+instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
+instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
+const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
+const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
 varying flat vec2 v_paint;
 varying vec3 v_local;
@@ -200,11 +229,33 @@ float symbol(int s, vec2 g) {
     return float((bits >> (6 - col)) & 1);
 }
 
+// p turned by a radians about the unit axis k (Rodrigues).
+vec3 turn_about(vec3 p, vec3 k, float a) {
+    float c = cos(a), s = sin(a);
+    return p * c + cross(k, p) * s + k * dot(k, p) * (1.0 - c);
+}
+
 void vertex() {
     v_paint = UV2;
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
     v_dark = CUSTOM0.r;
+    // A device's moving piece (the mesher's Move1, Move2): turned about its pivot, or slid to and fro; its pattern stays on it.
+    // A rate past the spool mark runs on the part's own clock (spool_clock) rather than the shader's; past the aim marks it is
+    // then aimed by its block: pitched about the barrels' axis (twice past), then yawed about the block's up.
+    float rate = CUSTOM1.w, clock = TIME;
+    float aimed = rate > 0.0 ? floor(rate / AIM_MARK + 0.5) : 0.0;
+    rate -= aimed * AIM_MARK;
+    if (abs(rate) > SPOOL_MARK * 0.5) { rate -= sign(rate) * SPOOL_MARK; clock = spool_clock; }
+    if (rate > 0.0) {
+        float a = rate * clock + CUSTOM2.w;
+        VERTEX = CUSTOM1.xyz + turn_about(VERTEX - CUSTOM1.xyz, CUSTOM2.xyz, a);
+        NORMAL = turn_about(NORMAL, CUSTOM2.xyz, a);
+    } else if (rate < 0.0) {
+        VERTEX += CUSTOM2.xyz * sin(-rate * clock + CUSTOM2.w);
+    }
+    if (aimed > 1.5) { VERTEX = aim_pivot + turn_about(VERTEX - aim_pivot, pitch_axis, aim_pitch); NORMAL = turn_about(NORMAL, pitch_axis, aim_pitch); }
+    if (aimed > 0.5) { VERTEX = aim_pivot + turn_about(VERTEX - aim_pivot, aim_axis, aim_yaw); NORMAL = turn_about(NORMAL, aim_axis, aim_yaw); }
     v_wall = 1.0 - abs(NORMAL.y);
     // The face's across and up as the mesher lays out its UV (up is +Y on walls, -Z on floors and roofs), in view space for the normal.
     vec3 up = abs(NORMAL.y) > 0.7 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);

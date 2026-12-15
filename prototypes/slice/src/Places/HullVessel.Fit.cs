@@ -33,6 +33,13 @@ public sealed partial class HullVessel
         return best;
     }
 
+    /// <summary>A function's parts in the order to try them where so much is wanted: the least capable that covers <paramref name="need"/> alone, then the rest from the most capable down.</summary>
+    IEnumerable<BlockType> Sized(string function, Func<BlockType, float> output, double need)
+    {
+        var all = Cat.Types.Where(t => t != null && t.Function == function).ToList();
+        return all.Where(t => output(t) >= need).OrderBy(output).Take(1).Concat(all.Where(t => output(t) < need).OrderByDescending(output));
+    }
+
     static int Turn(Dir up, Dir forward) => Orientations.TryParse(Designer.Rot(up, forward), out int r) ? r : Orientations.Identity;
 
     /// <summary>Is every cell of a part's footprint free (and inside the hull's open space)?</summary>
@@ -65,7 +72,6 @@ public sealed partial class HullVessel
     /// </summary>
     void Stairs()
     {
-        BlockType stairs = Cat.Type("stairs");
         foreach (var (_, s, top) in _cores)
         {
             for (int k = 0; k < top; k++)
@@ -77,7 +83,7 @@ public sealed partial class HullVessel
                     {
                         int v = up ? s + j : s + 4 - j;
                         if (j < 4) Clear(u, Plan.Walk(k + 1) - 1, up ? s + j : s + 4 - j);
-                        Device(stairs, u, y0 + j, v, Turn(Dir.PosY, up ? Dir.NegZ : Dir.PosZ), null, Paint["deck"]);
+                        D.Stairs(At(u, y0 + j, v), up ? Dir.PosZ : Dir.NegZ, Paint["deck"], Plating.Id);
                     }
             }
             for (int d = 0; d <= top; d++)
@@ -153,7 +159,7 @@ public sealed partial class HullVessel
 
     void PutDoor(Space s, int u, int v, Dir through, int width, (int U, int V) inside)
     {
-        BlockType t = Cat.Type(width >= 2 ? "door-2x2x1" : "door-1x2x1");
+        BlockType t = Cat.Type(width >= 2 ? "door-plain-2x2x1" : "door-plain-1x2x1");
         int rot = Turn(Dir.PosY, through);
         Device(t, u, s.Y, v, rot);
         s.Doors.Add(((u, v), inside, width));
@@ -162,7 +168,7 @@ public sealed partial class HullVessel
     /// <summary>A hall's ends: a 3 m door on the spine into the cross passage on deck 0, the catwalk's way through on deck 1.</summary>
     void HallDoors(Space hall)
     {
-        BlockType big = Cat.Type("door-3x3x1");
+        BlockType big = Cat.Type("door-plain-3x3x1");
         foreach (int wall in new[] { hall.V0 - 1, hall.V1 + 1 })
         {
             int beyond = wall < hall.V0 ? wall - 1 : wall + 1;
@@ -190,7 +196,7 @@ public sealed partial class HullVessel
             for (int u = r + 1; u <= H.Half + 1; u++)
                 for (int dv = 0; dv < 2; dv++)
                     for (int y = y0; y < y0 + 2; y++) Clear(u, y, v + dv);
-            Out.Door = Device(Cat.Type("door-2x2x1"), r + 1, y0, v, Turn(Dir.PosY, Dir.PosX));
+            Out.Door = Device(Cat.Type("door-plain-2x2x1"), r + 1, y0, v, Turn(Dir.PosY, Dir.PosX));
         }
         foreach (CapitalHull.Way w in H.Ways)
         {
@@ -289,67 +295,90 @@ public sealed partial class HullVessel
     }
 
     /// <summary>
-    /// Lift: down-firing engines stood on the keel along the halls' flanks (their exhausts through the bottom), until
-    /// their push is half again the hull's weight at a heavy world's gravity; then generators enough to run it all.
+    /// Lift: down-firing engines stood on the keel in lanes along the halls (their exhausts through the bottom, their tops
+    /// under the walkways' deck), until their push is half again the hull's weight at a heavy world's gravity; each the
+    /// catalogue's engine for what is still wanted (<see cref="Sized"/>). Then generators enough to run it all.
     /// </summary>
     void Lift()
     {
         const double g = 9.81 * 1.3;
         int rot = Turn(Dir.PosZ, Dir.PosY);
-        BlockType lift = Best("thruster", new Int3(3, Plan.Pitch + 1, 3), rot, t => t.Thrust);
-        if (lift == null) return;
-        Int3 size = Footprint.WorldSize(lift, rot);
         double Up() => S.Blocks().Where(b => S.TypeOf(b.block).IsThruster && Orientations.ToWorld(b.block.Rot, Dir.NegZ) == Dir.PosY).Sum(b => (double)S.TypeOf(b.block).Thrust);
         double need = StructureStats.Compute(S).Mass * 1.3 * g * 1.5, up = Up();
         foreach (Space hall in Live.Where(s => s.Hall).OrderBy(s => s.Purpose == "engine-room" ? 0 : 1))
         {
             int r = hall.Floor.Max(c => Math.Abs(c.U));
-            for (int v = hall.V0 + 3; v + size.Z - 1 <= hall.V1 - 2 && up < need; v += size.Z + 2)
+            for (int v = hall.V0 + 3; v <= hall.V1 - 2 && up < need;)
+            {
+                int on = 1;
                 foreach (int side in new[] { -1, 1 })
-                {
-                    // In the line of the holds' first row of cargo, either side of the way down the middle.
-                    int u = side > 0 ? 2 : -2 - size.X + 1;
-                    if (up >= need || r < 2 + size.X + 1) continue;
-                    bool flat = true;
-                    for (int dv = 0; dv < size.Z && flat; dv++)
-                        for (int du = 0; du < size.X && flat; du++) flat = Mask(u + du, 0, v + dv) == 255 && hall.Floor.Contains((u + du, v + dv)) && !hall.Taken.Contains((u + du, v + dv));
-                    if (!flat) continue;
-                    Device(lift, u, 0, v, rot, hall, Paint["dark"]);
-                    up += lift.Thrust;
-                }
+                    // Lanes out from the way down the middle (the catwalk's line), 2 m apart, clear of the galleries' line.
+                    for (int u = 2; up < need;)
+                    {
+                        int at = u;
+                        bool Flat(BlockType t)
+                        {
+                            Int3 size = Footprint.WorldSize(t, rot);
+                            if (size.Y > Plan.Pitch + 1 || at + size.X - 1 > r - 2 || v + size.Z - 1 > hall.V1 - 2) return false;
+                            int u0 = side > 0 ? at : -at - size.X + 1;
+                            for (int dv = 0; dv < size.Z; dv++)
+                                for (int du = 0; du < size.X; du++)
+                                    if (Mask(u0 + du, 0, v + dv) != 255 || !hall.Floor.Contains((u0 + du, v + dv)) || hall.Taken.Contains((u0 + du, v + dv))) return false;
+                            return true;
+                        }
+                        BlockType lift = Sized("thruster", t => t.Thrust, need - up).FirstOrDefault(Flat);
+                        if (lift == null) break;
+                        Int3 s = Footprint.WorldSize(lift, rot);
+                        Device(lift, side > 0 ? u : -u - s.X + 1, 0, v, rot, hall, Paint["dark"]);
+                        up += lift.Thrust;
+                        u += s.X + 2;
+                        on = Math.Max(on, s.Z + 2);
+                    }
+                v += on;
+            }
         }
     }
 
-    /// <summary>Generators enough for everything that draws power: in the reactor first (its largest), then the generator rooms.</summary>
+    /// <summary>
+    /// Generators enough for everything that draws power, a fifth over, then capacitors whose bank gives that full load (every
+    /// device draws from the bank, never straight from a generator): the reactor's stacked to its ceiling from its middle out, a
+    /// walk round them, then the generator rooms' along their walls; each the catalogue's part for what is still wanted
+    /// (<see cref="Sized"/>).
+    /// </summary>
     void Power()
     {
         var all = S.Blocks().Where(b => !b.block.IsFiller).Select(b => S.TypeOf(b.block).Power).ToList();
-        double draw = all.Sum(p => -Math.Min(0f, p)), made = all.Sum(p => Math.Max(0f, p));
+        double use = all.Sum(p => -Math.Min(0f, p));
+        Stack("generator", t => t.Power, all.Sum(p => Math.Max(0f, p)), use * 1.2 + 4, 2);
+        Stack("capacitor", t => t.Charge, StructureStats.Compute(S).BankMJ, use * S.Grid.BankSeconds, 1);
+    }
+
+    /// <summary>
+    /// Parts of one function stood in the reactor and generator rooms until their output comes to what is wanted, at least
+    /// <paramref name="least"/> of them: the first sized for its share of what's wanted, each next for what's left.
+    /// </summary>
+    void Stack(string function, Func<BlockType, float> output, double made, double want, int least)
+    {
+        int rot = Turn(Dir.PosY, Dir.NegZ), placed = 0;
         foreach (Space room in Live.Where(s => s.Purpose is "reactor" or "generator-room").OrderBy(s => s.Purpose == "reactor" ? 0 : 1).ToList())
         {
             bool reactor = room.Purpose == "reactor";
-            int rot = Turn(Dir.PosY, Dir.NegZ);
-            BlockType gen = Best("generator", reactor ? new Int3(6, 2, 2) : new Int3(3, 1, 1), rot, t => t.Power);
-            if (gen == null) continue;
-            Int3 size = Footprint.WorldSize(gen, rot);
-            if (reactor)
-            {
-                // The reactor: a block of generators stacked to the ceiling in the room's middle, a walk round it.
-                int u0 = (room.U0 + room.U1) / 2 - size.X / 2, v0 = (room.V0 + room.V1) / 2 - size.Z;
-                for (int stack = 0; stack < 2; stack++)
-                    for (int y = room.Y; y + size.Y <= room.Y + 4; y += size.Y)
-                    {
-                        int v = v0 + stack * size.Z;
-                        if (Fits(gen, At(u0, y, v), rot, (x, yy, vv) => !S.Has(new Int3(x, yy, vv - Pc.V0)) && room.Floor.Contains((x, vv)))) { Device(gen, u0, y, v, rot, room, Paint["machine"]); made += gen.Power; }
-                    }
-                continue;
-            }
-            foreach (var (u, v) in WallCells(room, 2))
-            {
-                if (made >= draw * 1.2 + 4) break;
-                if (Fits(gen, At(u, room.Y, v), rot, (x, yy, vv) => !S.Has(new Int3(x, yy, vv - Pc.V0)) && room.Floor.Contains((x, vv)) && !room.Taken.Contains((x, vv))))
-                { Device(gen, u, room.Y, v, rot, room, Paint["machine"]); made += gen.Power; }
-            }
+            double cu = (room.U0 + room.U1) / 2.0, cv = (room.V0 + room.V1) / 2.0;
+            var spots = reactor ? room.Floor.OrderBy(c => Math.Abs(c.U - cu) + Math.Abs(c.V - cv)).ThenBy(c => c.V).ThenBy(c => c.U).ToList() : WallCells(room, 2).ToList();
+            foreach (var (u, v) in spots)
+                for (int y = room.Y; made < want || placed < least;)
+                {
+                    int at = y;
+                    // On the room's floor (in the reactor a walk round), on nothing kept clear, under its 4 m ceiling.
+                    bool Free(int x, int yy, int vv) => !S.Has(new Int3(x, yy, vv - Pc.V0)) && yy < room.Y + 4 && room.Floor.Contains((x, vv))
+                        && (!reactor || Around((x, vv), 1).All(room.Floor.Contains)) && (at > room.Y || !room.Taken.Contains((x, vv)));
+                    BlockType part = Sized(function, output, Math.Max(0, want - made) / Math.Max(1, least - placed)).FirstOrDefault(t => Fits(t, At(u, at, v), rot, Free));
+                    if (part == null) break;
+                    Device(part, u, y, v, rot, room, Paint["machine"]);
+                    made += output(part);
+                    placed++;
+                    y += Footprint.WorldSize(part, rot).Y;
+                }
         }
     }
 
@@ -377,7 +406,7 @@ public sealed partial class HullVessel
     /// <summary>
     /// What each room is fitted with, as its purpose has it: cargo stacked in the holds with aisles between, the
     /// machines of the engine room (gyros, the warp drive), the workshop's fabricator and deconstructor, the bridge's
-    /// cockpit and command chairs, cargo containers in the stores, the holds and wherever a crew keeps things, turrets
+    /// command chairs, cargo containers in the stores, the holds and wherever a crew keeps things, turrets
     /// on the roof, and the core room's empty seat. The machines and containers come to about 2.7 per 100 m² of floor,
     /// as Empyrion's wrecks have them.
     /// </summary>
@@ -388,8 +417,6 @@ public sealed partial class HullVessel
         Lift();
         foreach (Space s in Live.Where(s => s.Purpose is "hold" or "ore-hold")) Rows(s, 3, 6, cargo: true);
         foreach (Space s in Live.Where(s => s.Purpose is "stores" or "armoury" or "magazine")) Rows(s, 1, 6, cargo: false);
-        if (Best("generator", new Int3(1, 1, 3), Turn(Dir.PosY, Dir.PosX), t => t.Power) is { } bank)
-            foreach (Space s in Live.Where(s => s.Purpose == "generator-room")) Rows(s, 1, 9, cargo: false, bank);
         foreach (Space s in Live.Where(s => s.Purpose == "engine-room")) EngineRoom(s);
         foreach (Space s in Live.Where(s => s.Purpose == "bridge")) Bridge(s);
         foreach (Space s in Live.Where(s => s.Purpose == "workshop"))
@@ -427,13 +454,12 @@ public sealed partial class HullVessel
     /// cargo three wide, 6 m long and two or three high in a hall (one under a 4 m deck), a store's or an armoury's
     /// shelving one wide. A row too narrow for the space left by the wall is made narrower, never left a wide gap.
     /// </summary>
-    void Rows(Space s, int width, int length, bool cargo, BlockType machine = null)
+    void Rows(Space s, int width, int length, bool cargo)
     {
         string[] colours = { "orange", "teal", "hazard", "blue", "red", "hull" };
         // A row is as long as the room leaves with a 2 m aisle at either end.
         length = Math.Min(length, s.V1 - s.V0 - 3);
         if (length < 3) return;
-        int along = Turn(Dir.PosY, Dir.PosX);
         var doorways = new HashSet<(int, int)>(s.Doors.SelectMany(d => Around(d.Inside, 2)));
         foreach (int side in new[] { -1, 1 })
         {
@@ -450,17 +476,6 @@ public sealed partial class HullVessel
                         for (int du = 0; du < w && clear; du++)
                             clear = s.Floor.Contains((u0 + du, v + dv)) && !s.Taken.Contains((u0 + du, v + dv)) && !doorways.Contains((u0 + du, v + dv));
                     if (!clear) continue;
-                    if (machine != null)
-                    {
-                        // Machines in the row, end to end along it, two high.
-                        Int3 size = Footprint.WorldSize(machine, along);
-                        for (int dv = 0; dv + size.Z <= length; dv += size.Z)
-                            for (int y = s.Y; y + size.Y <= s.Y + 2; y += size.Y)
-                                if (size.X <= w) Device(machine, u0, y, v + dv, along, s, Paint["machine"]);
-                        for (int dv = 0; dv < length; dv++)
-                            for (int du = 0; du < w; du++) s.Taken.Add((u0 + du, v + dv));
-                        continue;
-                    }
                     int high = s.Hall ? Draw.Between(2, 3) * 2 + (s.Purpose == "ore-hold" ? -2 : 0) : 3;
                     ushort paint = cargo ? Paint[colours[Draw.Below(colours.Length)]] : Paint["machine"];
                     for (int dv = 0; dv < length; dv++)
@@ -478,7 +493,7 @@ public sealed partial class HullVessel
     /// <summary>The engine room: the warp drive on its centre line aft, gyros in a row down each side.</summary>
     void EngineRoom(Space s)
     {
-        if (Cat.TryGetType("warp-drive", out BlockType warp))
+        if (Cat.TryGetType("warp-drive-t1", out BlockType warp))
         {
             Int3 size = Footprint.WorldSize(warp, 0);
             int u = -size.X / 2, v = s.V1 - size.Z - 1;
@@ -494,22 +509,18 @@ public sealed partial class HullVessel
         }
     }
 
-    /// <summary>The bridge: the helm's cockpit at the forward windows on the centre line, command chairs either side of it, facing forward.</summary>
+    /// <summary>The bridge: the helm's command chair at the forward windows on the centre line, command chairs either side of it, facing forward.</summary>
     void Bridge(Space s)
     {
         int rot = Turn(Dir.PosY, Dir.NegZ);
         int front = s.V0 + 1;
         var way = new HashSet<(int, int)>(s.Doors.SelectMany(d => Around(d.Inside, 2)));
         bool Free(int x, int y, int vv) => !S.Has(new Int3(x, y, vv - Pc.V0)) && s.Floor.Contains((x, vv)) && !s.Taken.Contains((x, vv)) && !way.Contains((x, vv));
-        if (Cat.TryGetType("cockpit-t1", out BlockType cockpit))
-        {
-            Int3 size = Footprint.WorldSize(cockpit, rot);
-            // At the forward windows on the centre line, or as near it to port (away from the stair core's landing) as leaves the way clear.
-            var at = (from v in Enumerable.Range(front, 4) from du in Enumerable.Range(0, 6) select (U: -size.X / 2 - du, V: v))
-                .FirstOrDefault(c => Fits(cockpit, At(c.U, s.Y, c.V), rot, Free), (U: int.MinValue, V: 0));
-            if (at.U != int.MinValue) Device(cockpit, at.U, s.Y, at.V, rot, s);
-        }
         BlockType chair = Cat.Type("command-chair");
+        // The helm at the forward windows on the centre line, or as near it to port (away from the stair core's landing) as leaves the way clear.
+        var helm = (from v in Enumerable.Range(front, 4) from du in Enumerable.Range(0, 6) select (U: -du, V: v))
+            .FirstOrDefault(c => Fits(chair, At(c.U, s.Y, c.V), rot, Free), (U: int.MinValue, V: 0));
+        if (helm.U != int.MinValue) Device(chair, helm.U, s.Y, helm.V, rot, s);
         foreach (int u in new[] { -7, -5, 4, 6 })
             if (Fits(chair, At(u, s.Y, front), rot, Free)) Device(chair, u, s.Y, front, rot, s);
     }
@@ -517,15 +528,16 @@ public sealed partial class HullVessel
     /// <summary>Turrets on the roof and the tower's crown: a warship bristles, a hauler carries a few.</summary>
     void Turrets()
     {
-        BlockType turret = Cat.Type("turret");
-        int want = H.Role == "warship" ? 12 : H.Role == "carrier" ? 8 : 4, placed = 0;
+        BlockType turret = Cat.Type("turret-minigun");
+        int want = H.Role == "warship" ? 12 : H.Role == "carrier" ? 8 : 4, placed = 0, w = turret.Size.X;
         int every = Math.Max(6, (Math.Min(VEnd, H.L) - Math.Max(Pc.V0, H.Bz)) / Math.Max(1, want / 2));
-        for (int v = Math.Max(Pc.V0, H.Bz) + 2; v < Math.Min(VEnd, H.L - 3) && placed < want; v += every)
+        for (int v = Math.Max(Pc.V0, H.Bz) + 2; v < Math.Min(VEnd, H.L - 3 - w) && placed < want; v += every)
             foreach (int side in new[] { -1, 1 })
             {
-                int u = side * (H.Half / 2);
-                int y = H.Top + 1;
-                if (InTower(u, v) || Mask(u, H.Top, v) != 255 || Has(u, y, v)) continue;
+                int u = side * (H.Half / 2) - w / 2, y = H.Top + 1;
+                // Its whole mount plate on the roof, clear of the tower.
+                bool roofed = Enumerable.Range(0, w).All(du => Enumerable.Range(0, w).All(dv => !InTower(u + du, v + dv) && Mask(u + du, H.Top, v + dv) == 255));
+                if (!roofed || !Fits(turret, At(u, y, v), 0)) continue;
                 Device(turret, u, y, v, 0);
                 placed++;
             }

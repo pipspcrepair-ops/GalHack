@@ -16,6 +16,7 @@ using Slice.Surface;
 using Slice.Vessels;
 using Wildlife;
 using HitKind = GalHack.Arms.HitKind;
+using ForceKind = GalHack.Physics.ForceKind;
 using Layers = GalHack.Physics.Layers;
 using N = System.Numerics;
 
@@ -179,7 +180,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         if (d.Backblast != null) Backblast(d, muzzle, dir, by);
         Color tint = GunModel.ColourOf(d.Tracer.Colour);
         Flashes.Muzzle(d.Feel, muzzle, dir, tint, 1f + stage * 0.3f, HeldBy(by));
-        if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Recoil * (1f + stage * 0.35f)); // (the view's kick)
+        if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Shake * (1f + stage * 0.35f)); // (the view's kick)
         Sounds.Play(d, VoiceKind.Report, muzzle, (0.96f + 0.08f * _rng.Float()) * (1f - stage * 0.06f));
         Zone.Wildlife.Noise(muzzle, d.Noise * (1f + stage * 0.25f), dir, by);
     }
@@ -253,6 +254,12 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         }
         MountedFired++;
         Fired++;
+        if (from != null)
+        {
+            // Its recoil: a push at the muzzle, back along the barrel (F58); and the view of whoever is aboard shakes by its kick.
+            Zone.Physics.AddImpulseAt(from.Body, (-dir * d.Recoil).ToNumerics(), muzzle.ToNumerics(), ForceKind.Other);
+            if (Game.Local?.Body is { } local && (local.Seated == from || local.Aboard == from)) Game.Hands?.Shake(Hands.KickShake(d.Recoil, from.Body.Mass));
+        }
         Flashes.Muzzle(d.Feel, muzzle, dir, GunModel.ColourOf(d.Tracer.Colour), 1.6f);
         Sounds.Play(d, VoiceKind.Report, muzzle, 0.94f + 0.12f * _rng.Float());
         Zone.Wildlife.Noise(muzzle, d.Noise, dir, pilot);
@@ -723,6 +730,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 if (block > 0f && GodotObject.IsInstanceValid(v.Node))
                 {
                     v.Hits.Shot(new Int3(hit.CellX, hit.CellY, hit.CellZ), hit.Point, hit.Normal, block, TypeOf(d.Class));
+                    if (!tick && d.Recoil > 0f) Zone.Physics.AddImpulseAt(v.Body, (dir * d.Recoil).ToNumerics(), hit.Point, ForceKind.Other); // its round's push lands where it hits
                     BlockHits++;
                     Dealt?.Invoke(HitKind.Block, v, block);
                 }
@@ -895,7 +903,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             if (!GodotObject.IsInstanceValid(v.Node)) continue;
             ForceFields.Blast(v, at, r, blast.Damage * blast.Blocks);
-            if (v.DistanceFromHull(v.Body.ToLocal(at), r) >= r) continue;
+            float gap = v.DistanceFromHull(v.Body.ToLocal(at), r, out N.Vector3 near);
+            if (gap >= r) continue;
+            // Its round's push, by the blast's falloff, at the hull nearest it and away from it (on the hull, into its face).
+            N.Vector3 nearWorld = v.Body.ToParent(near), away = gap > 1e-3f ? N.Vector3.Normalize(nearWorld - at) : -normal;
+            if (s.Def.Recoil > 0f) Zone.Physics.AddImpulseAt(v.Body, away * s.Def.Recoil * (1f - gap / r), nearWorld, ForceKind.Other);
             hulls = true;
             v.Hits.Blast(at, r, blast.Damage * blast.Blocks, DamageType.Explosive);
             BlockHits++;

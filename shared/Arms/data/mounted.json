@@ -1,28 +1,102 @@
 // The guns mounted on structures, as data in weapons.json's format (that file's header says what each
-// field means): fixed guns fire along their block's facing from its muzzle, selected on the pilot's
-// toolbar and fired with the trigger. "item" is the block the row is (shared/Items/data/
-// building-parts.json); its ammo comes from the structure's core storage. Figures follow Empyrion's
-// small-vessel minigun and rocket launcher (ItemsConfig: MinigunSSWeapon ROF 0.2 s, range 400 m,
-// damage 160, 300 rounds, reload 2 s; RocketLauncherSSWeapon ROF 2 s, range 425 m, 10 rockets,
-// reload 8 s); shots travel at the design's visible speeds (section 13: small-craft guns about
-// 600 m/s, slower for heavy rounds). Turrets have no row: they don't fire from the toolbar.
+// field means). "item" is the block the row is (shared/Items/data/building-parts.json); its ammo comes
+// from the structure's core storage, and a gun with none (the laser, an energy weapon) loads from the
+// structure's power as it draws it (design section 15: energy weapons draw from the capacitors). Fixed
+// guns fire along their block's facing from its muzzle, picked on the pilot's toolbar and fired with the
+// trigger; the turrets' rows wait for turret AI and gunners (F33): today a turret is switched on and off.
+// Figures are Empyrion's (ItemsConfig.ecf), damage never scaled (design section 15), rpm 60 over its ROF,
+// life its range over its speed; shots fly at its projectile's speed, guns without one at about 600 m/s.
+// Recoil (F58, owner 2 Dec) is the push back on the structure per shot, N·s: the momentum its round carries off, the round's
+// mass (Empyrion's ammo item, ItemsConfig.ecf) times its speed here, times recoilScale below; a laser's light carries none. The view of whoever is aboard
+// shakes by the kick over the structure's mass (owner, 13 Dec; Hands.ShakePerKick), so a mounted gun has no shake of its own:
+//   mount-gatling     MinigunSSWeapon (ROF 0.2 s, 400 m, 160, 300 rounds, reload 2 s), 15mmBullet (0.2 kg)
+//   mount-cannon      RailgunSSWeapon (ROF 1.5 s, 525 m, 20 rounds, reload 4 s), RailgunBullet (2780, 425 m/s, 20.6 kg)
+//   mount-rocket      RocketLauncherSSWeapon (ROF 2 s, 425 m, 10 rounds, reload 8 s), FastRocket (2350, blast 3 m 1425, 185 m/s, 3 kg)
+//   mount-laser       PulseLaserSSWeapon (ROF 0.35 s, 500 m, 400, 150 rounds, reload 1 s, tracer 600 m/s)
+//   turret-minigun    TurretMSMinigunWeapon (ROF 0.2 s, 485 m, 425, 300 rounds, reload 2 s), 15mmBullet (0.2 kg); point defence the same gun
+//   turret-flak       TurretMSFlakWeapon (ROF 0.6 s, 585 m, 50 rounds, reload 5 s), FlakRocketMS (450, blast 3 m 450, 625 m/s, 10.1 kg from FlakRocket)
+//   turret-rocket     TurretMSRocketWeapon (ROF 4 s, 600 m, 8 rounds, reload 8 s), FastRocketMS (5400, blast 4 m 5400, 145 m/s, 49 kg)
+//   turret-plasma     TurretMSPlasmaWeapon (ROF 8 s, 635 m, 8 rounds, reload 10 s), TurretMSPlasmaCharge (14400, blast 3 m 14400, 400 m/s, 50 kg)
+//   turret-artillery  TurretMSArtilleryWeapon (ROF 6.5 s, 575 m, 5 rounds, reload 13 s), LargeRocketMS (14625, blast 4 m 16875, 165 m/s; its round taken as 50 kg, in line with the
+//                     other heavy turret rounds at 10 to 50 kg: Empyrion's 840 kg dropped, owner 13 Dec, to be revisited)
 {
   "schema": "galhack.weapons",
   "version": 1,
+  // One factor on every row's recoil, so the guns keep their order (owner, 13 Dec: "per-shot target": one shot of a fixed roof
+  // cannon pitches a one-gyro fighter-class deck about 3° and it recovers). Measured at 50: one volley of two roof cannons pitched
+  // RecoilTest's Plain deck (55.9 t, one gyro, 60°/s) 47.6°. Its gyros stop a turn at a fixed rate, so the pitch goes with the
+  // square of the kick: one cannon (half the volley) gives 47.6 / 4 = 11.9° at 50, and 3° wants 50 × √(3 / 11.9) = 25.1, taken
+  // as 25. Gyros and thrusters are as they were.
+  "recoilScale": 25,
   "weapons": [
-    { "id": "mount-gatling", "code": "SV-G", "name": "Gatling gun", "item": "gatling",
+    { "id": "mount-gatling", "code": "SV-G", "name": "Gatling gun", "item": "gun-gatling",
       "trigger": "auto", "delivery": "bolt", "class": "kin",
-      "damage": 160, "rpm": 300, "magazine": 200, "reload": 2.0, "speed": 600, "life": 0.75,
-      "spread": 0.3, "spreadMoving": 0.3, "recoil": 0, "noise": 120, "blocks": 1.0,
+      "damage": 160, "rpm": 300, "magazine": 300, "reload": 2.0, "speed": 600, "life": 0.67,
+      "spread": 0.3, "spreadMoving": 0.3, "recoil": 120, "noise": 120, "blocks": 1.0,
       "ammo": { "item": "belt-12mm" },
       "feel": "rifle", "tracer": { "colour": "ffb04a", "width": 0.05, "length": 6.0, "body": "tracer", "light": true },
-      "look": { "band": "mid", "calibre": 0.6, "barrel": 0.5, "body": 0.4, "stock": "none", "mag": "box", "sight": "none", "vents": 2, "accent": "3a3f47" } },
-    { "id": "mount-rocketpod", "code": "SV-R", "name": "Rocket pod", "item": "rocketpod",
+      "look": { "band": "mid", "calibre": 0.6, "barrel": 0.5, "body": 0.4, "stock": "none", "mag": "box", "sight": "none", "vents": 2, "accent": "33d0e0" } },
+    { "id": "mount-cannon", "code": "SV-C", "name": "Cannon", "item": "gun-cannon",
+      "trigger": "auto", "delivery": "bolt", "class": "kin",
+      "damage": 2780, "rpm": 40, "magazine": 20, "reload": 4.0, "speed": 425, "life": 1.24,
+      "spread": 0.05, "spreadMoving": 0.05, "recoil": 8755, "noise": 160, "blocks": 1.0,
+      "ammo": { "item": "shells-40mm" },
+      "feel": "rail", "tracer": { "colour": "9fe8ff", "width": 0.08, "length": 8.0, "body": "tracer", "light": true },
+      "look": { "band": "high", "calibre": 0.9, "barrel": 0.8, "body": 0.5, "stock": "none", "mag": "none", "sight": "none", "vents": 0, "accent": "33d0e0" } },
+    { "id": "mount-rocket", "code": "SV-R", "name": "Rocket launcher", "item": "gun-rocket",
       "trigger": "auto", "delivery": "bolt", "class": "exp",
-      "damage": 80, "rpm": 30, "magazine": 10, "reload": 8.0, "speed": 300, "life": 1.5,
-      "spread": 0.4, "spreadMoving": 0.4, "recoil": 0, "noise": 140, "blocks": 1.0,
-      "ammo": { "item": "rocket" }, "blast": { "radius": 4, "damage": 320, "blocks": 6 },
+      "damage": 2350, "rpm": 30, "magazine": 10, "reload": 8.0, "speed": 185, "life": 2.3,
+      "spread": 0.4, "spreadMoving": 0.4, "recoil": 555, "noise": 140, "blocks": 1.0,
+      "ammo": { "item": "rocket" }, "blast": { "radius": 3, "damage": 1425, "blocks": 1 },
       "feel": "rocket", "tracer": { "colour": "ffb04a", "width": 0.08, "length": 0.0, "body": "rocket", "light": true },
-      "look": { "band": "mid", "calibre": 1.0, "barrel": 0.5, "body": 0.4, "stock": "none", "mag": "none", "sight": "none", "vents": 0, "fins": 0, "accent": "e85d04" } }
+      "look": { "band": "mid", "calibre": 1.0, "barrel": 0.5, "body": 0.4, "stock": "none", "mag": "none", "sight": "none", "vents": 0, "fins": 0, "accent": "33d0e0" } },
+    { "id": "mount-laser", "code": "SV-L", "name": "Laser", "item": "gun-laser",
+      "trigger": "auto", "delivery": "bolt", "class": "en",
+      "damage": 400, "rpm": 171, "magazine": 150, "reload": 1.0, "speed": 600, "life": 0.83,
+      "spread": 0.05, "spreadMoving": 0.05, "recoil": 0, "noise": 100, "blocks": 1.0,
+      "feel": "laser", "tracer": { "colour": "33d0e0", "width": 0.06, "length": 5.0, "body": "tracer", "light": true },
+      "look": { "band": "high", "calibre": 0.5, "barrel": 0.6, "body": 0.5, "stock": "none", "mag": "cell", "sight": "none", "emitter": "rings", "vents": 0, "accent": "33d0e0" } },
+    { "id": "turret-minigun", "code": "CV-M", "name": "Minigun turret", "item": "turret-minigun",
+      "trigger": "auto", "delivery": "bolt", "class": "kin",
+      "damage": 425, "rpm": 300, "magazine": 300, "reload": 2.0, "speed": 600, "life": 0.81,
+      "spread": 0.6, "spreadMoving": 0.6, "recoil": 120, "noise": 120, "blocks": 1.0,
+      "ammo": { "item": "belt-12mm" },
+      "feel": "rifle", "tracer": { "colour": "ffb04a", "width": 0.05, "length": 6.0, "body": "tracer", "light": true },
+      "look": { "band": "mid", "calibre": 0.6, "barrel": 0.5, "body": 0.4, "stock": "none", "mag": "box", "sight": "none", "vents": 2, "accent": "33d0e0" } },
+    { "id": "turret-pd", "code": "CV-P", "name": "Point defence", "item": "turret-pd",
+      "trigger": "auto", "delivery": "bolt", "class": "kin",
+      "damage": 425, "rpm": 300, "magazine": 300, "reload": 2.0, "speed": 600, "life": 0.81,
+      "spread": 0.6, "spreadMoving": 0.6, "recoil": 120, "noise": 120, "blocks": 1.0,
+      "ammo": { "item": "belt-12mm" },
+      "feel": "rifle", "tracer": { "colour": "ffb04a", "width": 0.05, "length": 6.0, "body": "tracer", "light": true },
+      "look": { "band": "mid", "calibre": 0.5, "barrel": 0.4, "body": 0.3, "stock": "none", "mag": "box", "sight": "none", "vents": 2, "accent": "33d0e0" } },
+    { "id": "turret-flak", "code": "CV-F", "name": "Flak turret", "item": "turret-flak",
+      "trigger": "auto", "delivery": "bolt", "class": "exp",
+      "damage": 450, "rpm": 100, "magazine": 50, "reload": 5.0, "speed": 625, "life": 0.94,
+      "spread": 0.8, "spreadMoving": 0.8, "recoil": 6313, "noise": 150, "blocks": 1.0,
+      "ammo": { "item": "shells-40mm" }, "blast": { "radius": 3, "damage": 450, "blocks": 1 },
+      "feel": "rifle", "tracer": { "colour": "ffd98a", "width": 0.06, "length": 4.0, "body": "tracer", "light": true },
+      "look": { "band": "mid", "calibre": 0.8, "barrel": 0.6, "body": 0.5, "stock": "none", "mag": "box", "sight": "none", "vents": 2, "accent": "33d0e0" } },
+    { "id": "turret-rocket", "code": "CV-R", "name": "Rocket turret", "item": "turret-rocket",
+      "trigger": "auto", "delivery": "bolt", "class": "exp",
+      "damage": 5400, "rpm": 15, "magazine": 8, "reload": 8.0, "speed": 145, "life": 4.1,
+      "spread": 0.4, "spreadMoving": 0.4, "recoil": 7105, "noise": 150, "blocks": 1.0,
+      "ammo": { "item": "rocket" }, "blast": { "radius": 4, "damage": 5400, "blocks": 1 },
+      "feel": "rocket", "tracer": { "colour": "ffb04a", "width": 0.1, "length": 0.0, "body": "rocket", "light": true },
+      "look": { "band": "mid", "calibre": 1.0, "barrel": 0.5, "body": 0.5, "stock": "none", "mag": "none", "sight": "none", "vents": 0, "fins": 0, "accent": "33d0e0" } },
+    { "id": "turret-plasma", "code": "CV-PL", "name": "Plasma turret", "item": "turret-plasma",
+      "trigger": "auto", "delivery": "bolt", "class": "en",
+      "damage": 14400, "rpm": 7.5, "magazine": 8, "reload": 10.0, "speed": 400, "life": 1.59,
+      "spread": 0.3, "spreadMoving": 0.3, "recoil": 20000, "noise": 160, "blocks": 1.0,
+      "ammo": { "item": "plasma-charge" }, "blast": { "radius": 3, "damage": 14400, "blocks": 1 },
+      "feel": "rocket", "tracer": { "colour": "7ff0ff", "width": 0.3, "length": 0.0, "body": "rocket", "light": true },
+      "look": { "band": "high", "calibre": 1.0, "barrel": 0.8, "body": 0.6, "stock": "none", "mag": "cell", "sight": "none", "emitter": "rings", "vents": 0, "accent": "33d0e0" } },
+    { "id": "turret-artillery", "code": "CV-A", "name": "Artillery turret", "item": "turret-artillery",
+      "trigger": "auto", "delivery": "bolt", "class": "exp",
+      "damage": 14625, "rpm": 9.2, "magazine": 5, "reload": 13.0, "speed": 165, "life": 3.48,
+      "spread": 0.2, "spreadMoving": 0.2, "recoil": 8250, "noise": 200, "blocks": 1.0,
+      "ammo": { "item": "artillery-shell" }, "blast": { "radius": 4, "damage": 16875, "blocks": 1 },
+      "feel": "rocket", "tracer": { "colour": "ffb04a", "width": 0.14, "length": 0.0, "body": "rocket", "light": true },
+      "look": { "band": "mid", "calibre": 1.0, "barrel": 1.0, "body": 0.6, "stock": "none", "mag": "none", "sight": "none", "vents": 0, "accent": "33d0e0" } }
   ]
 }

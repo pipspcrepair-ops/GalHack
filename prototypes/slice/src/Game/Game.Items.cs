@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -61,7 +61,11 @@ public partial class Game
     public Aimed Aim()
     {
         SurfaceZone world = Local.Body.Zone;
-        if (world.Look(Local.Body, UseReach, Mask.Use, out LookHit look) && Usable(world, look) is { Kind: not UseKind.None } aimed) return aimed;
+        bool hit = world.Look(Local.Body, UseReach, Mask.Use, out LookHit look);
+        // A world of a holo-table's projection (light, no shape: nothing else the look could meet), if nothing solid is nearer.
+        if (ChartAimed(Local.Body.WorldEye(), Local.Body.WorldLook()) is var (table, body)
+            && (!hit || look.Distance > table.Shown(body).DistanceTo(Local.Body.WorldEye()))) return new Aimed(UseKind.Chart, (table, body), default);
+        if (hit && Usable(world, look) is { Kind: not UseKind.None } aimed) return aimed;
         if (world.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
         return default;
     }
@@ -83,7 +87,7 @@ public partial class Game
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
-                : type.IsLight ? UseKind.Light : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
+                : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
         if (world.Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape) && (h.Door != null || CacheAt(h) != null))
@@ -141,6 +145,16 @@ public partial class Game
                 foreach (var cell in m.Machines.Keys) { if (cell.Equals(look.Cell)) at = k; k++; }
                 Menu.OpenCore(m, at);
                 break;
+            case UseKind.Teleporter:
+                var sender = (Vessel)aim.Thing;
+                Menu.OpenCore(sender, sender.Machines.Count); // its send page, after its machines
+                break;
+            case UseKind.Chart when aim.Thing is (GalHack.Orrery.HoloTable table, GalHack.Orrery.OrreryBody body):
+                table.Map.Select(body); // the jump target, as the map sets it
+                break;
+            case UseKind.Chart:
+                SayJump((Vessel)aim.Thing); // the jump key, for the structure the table stands in
+                break;
             case UseKind.Place:
                 UsePlace((PoiPlaces.Hit)aim.Thing);
                 break;
@@ -175,6 +189,8 @@ public partial class Game
                 ((Vessel)aim.Thing).Structure.TryGet(aim.Look.Cell, out Block b);
                 return (b.Off ? "E  Light on" : "E  Light off") + "   ·   Shift+E  Colour";
             case UseKind.Machine: return "E  Machine";
+            case UseKind.Teleporter: return "E  Teleport";
+            case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return $"LOCKER {((Slice.Start.BunkerLocker)aim.Thing).Number} · SEALED";
             case UseKind.Rob: return "E  Rob";
@@ -182,7 +198,7 @@ public partial class Game
         }
     }
 
-    /// <summary>E at a life support pod: a working one tops the suit's air up to full.</summary>
+    /// <summary>E at a Life Support unit: while the structure's life support works, it tops the suit's air up to full.</summary>
     public bool UseLifeSupport(Vessel v)
     {
         if (!v.LifeSupport) return false;
@@ -499,9 +515,9 @@ public partial class Game
         foreach (Device d in Zone.Devices) d.Grid?.Reconcile();
         AutoTransmit(dt);
         Zone.Loot.Tick();
-        // A structure's storage stays open while you are in its area; anything else within a few steps; an emptied bag is gone at once.
+        // A structure's storage stays open while you are in its reach (its area, its comms); anything else within a few steps; an emptied bag is gone at once.
         if (Opened != null && (Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
-                ? !Slice.Construction.StructureArea.Contains(Opened.Vessel, Local.Body.WorldFeet, Zone.Data.Rules.Build.Area)
+                ? !InReach(Opened.Vessel, Local.Body.Zone, Local.Body.WorldFeet)
                 : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
     }
 
@@ -509,19 +525,21 @@ public partial class Game
 
     /// <summary>
     /// Auto-transmit (capital-base's rule, at its numbers): a vessel with it on sends what its
-    /// storage holds to Home's storage every half second while Home is within 1 km, whatever
-    /// fits, never deleting anything.
+    /// storage holds to Home's storage every half second while Home is within 1 km, or within its
+    /// comms' reach, whatever fits, never deleting anything.
     /// </summary>
     void AutoTransmit(float dt)
     {
         if ((_transmitTimer -= dt) > 0f) return;
         _transmitTimer = 0.5f;
-        Vessel home = Zone.Vessels.FirstOrDefault(v => v.Home && !v.IsWreck);
+        var vessels = Worlds.AllZones().SelectMany(z => z.Vessels).ToList();
+        Vessel home = vessels.FirstOrDefault(v => v.Home && !v.IsWreck);
         if (home == null) return;
-        foreach (Vessel v in Zone.Vessels)
+        Vector3 there = home.Body.WorldPosition.ToGodot();
+        foreach (Vessel v in vessels)
         {
             if (!v.AutoTransmit || v == home || v.Storage.IsEmpty) continue;
-            if (v.Body.WorldPosition.ToGodot().DistanceTo(home.Body.WorldPosition.ToGodot()) > 1000f) continue;
+            if (!(v.Zone == home.Zone && v.Body.WorldPosition.ToGodot().DistanceTo(there) <= 1000f) && !InComms(v, home.Zone, there)) continue;
             foreach (var (item, n) in v.Storage.Stacks.ToList())
             {
                 int moved = home.Storage.Add(item.Id, n);

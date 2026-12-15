@@ -7,14 +7,14 @@ using ShipHandling.Handling;
 namespace Slice.Vessels;
 
 /// <summary>
-/// A structure's live power (shared/Items' <see cref="StructurePower"/>): its devices draw from the core's capacitor by
-/// what they are doing, and its generators burn fuel from its storage to keep it charged. Out of power, its machines
+/// A structure's live power (shared/Items' <see cref="StructurePower"/>): its devices draw from its capacitor bank (its
+/// core's and its capacitors') by what they are doing, and its generators burn fuel from its storage to keep it charged. Out of power, its machines
 /// stop, its lights go dark, its sealed rooms stop holding their air, its core's gravity fails, its shield drops, and a
 /// flying ship loses thrust and falls. Its solar panels charge it by the sun on them before any fuel burns.
 /// </summary>
 public sealed partial class Vessel
 {
-    /// <summary>Its capacitor, generators and draw.</summary>
+    /// <summary>Its capacitor bank, generators and draw.</summary>
     public StructurePower Power { get; private set; }
 
     /// <summary>Power to its devices: switched on, and power to give (charge, or a generator with fuel).</summary>
@@ -29,7 +29,7 @@ public sealed partial class Vessel
     /// One tick of its power at <paramref name="clock"/> (the galaxy clock), by its holder's tick: what its devices draw and its generators
     /// burn over the clock's step since the last, in one step, as though they stood as they do now (T3.2 orders a long gap's events)
     /// (<paramref name="free"/>: Creative's rule, its generators burn nothing). The share it met is what its flight gets; its core's
-    /// gravity holds only while it has power.
+    /// gravity holds only while its draw is met (<see cref="GravityHolds"/>).
     /// </summary>
     public void TickPower(double clock, bool free)
     {
@@ -39,9 +39,11 @@ public sealed partial class Vessel
         Power.Sun = SunOnPanels();
         Power.ShieldsOn = SystemOn(StructureBar.Shields);
         Bar.Cool(dt);
+        Structure.TickSpools((float)dt); // its parts' spin, on the sim's tick (the mesh only turns them by their clocks)
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
+        ShowSends();
         if (Flight != null) Flight.Power = Powered ? (float)Power.Supply : 0f;
-        bool gravity = Structure.GravityOn && Powered;
+        bool gravity = GravityHolds;
         if (Body.Core != null && Body.Core.On != gravity)
         {
             Body.Core.On = gravity;
@@ -60,6 +62,41 @@ public sealed partial class Vessel
         Weather.Model.Conditions air = Slice.Surface.SurfaceWeather.AirAt(Zone.Weather.Sim, Body.WorldPosition.ToGodot());
         return sun * System.Math.Min(1 - Power.Rules.SolarCloudCut * System.Math.Clamp(air.CloudCover, 0, 1), System.Math.Clamp(air.Solar, 0, 1));
     }
+
+    int _sendsAt = -1;
+    double _sendMW;
+    bool? _short;
+
+    /// <summary>A send's power from its teleporters (their block's power, power.json "send"), MW; 0 with none.</summary>
+    public double SendMW
+    {
+        get
+        {
+            if (_sendsAt == Structure.Version) return _sendMW;
+            _sendsAt = Structure.Version;
+            _sendMW = 0;
+            foreach (var (_, b) in Structure.Blocks())
+                if (Structure.TypeOf(b) is { IsTeleporter: true } t) _sendMW = System.Math.Max(_sendMW, -t.Power);
+            return _sendMW;
+        }
+    }
+
+    /// <summary>Its teleporters can send now: switched on, and its bank pays a send at once (no generator or sun pays it).</summary>
+    public bool CanSend => PowerOn && !IsWreck && SendMW > 0 && Power.CanSend(SendMW);
+
+    /// <summary>Its teleporters' pads show its bank short of a send (their other mode: red, a bolt lit), changed only as that does.</summary>
+    void ShowSends()
+    {
+        if (SendMW <= 0 || _short == !CanSend) return;
+        _short = !CanSend;
+        FlagBlocks(t => t.IsTeleporter, BlockFlags.Alt, !CanSend, _ => true);
+    }
+
+    /// <summary>
+    /// Its core's gravity holds: switched on, and its draw (power.json's "core") met in full last tick. A core's own charge gives out
+    /// too little to hold it alone, so it takes a capacitor bank (owner, 12 Dec: "Gravity needs power, definitely").
+    /// </summary>
+    public bool GravityHolds => Structure.GravityOn && Power.Supply >= 1 - 1e-9;
 
     /// <summary>Flying under its own power: on the flight model and not landed.</summary>
     bool Flying => Flight != null && Structure.Mode != CoreMode.Base && Controller is { Frozen: false };
@@ -84,6 +121,7 @@ public sealed partial class Vessel
         PowerState.Up => Power.ShieldUp && !Power.ShieldRecharging ? 1 : 0,
         PowerState.Recharging => Power.ShieldRecharging ? 1 : 0,
         PowerState.Engaged => Power.Engaged(Structure.TypeOf(b).Function) ? 1 : 0,
+        PowerState.Gravity => Structure.GravityOn ? 1 : 0,
         _ => 0, // a turret's idle and tracking: turrets have no aim of their own in the slice yet
     };
 

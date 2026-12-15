@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Items.Deposits;
@@ -32,6 +34,7 @@ public partial class ItemsTest : TestBase
     {
         Run("Catalogue loads and keeps the design rules", TestCatalogue);
         Run("Blocks are craftable items", TestBlockItems);
+        Run("Device sizes follow the ladder rules", TestDeviceSizes);
         Run("Deco pieces join as block items", TestDecoItems);
         Run("No cycles in the tree", TestNoCycles);
         Run("Rarity is never lower than any input", TestRarity);
@@ -107,7 +110,7 @@ public partial class ItemsTest : TestBase
         {
             ("steel@large", "iron-plated"), ("steel@small", "iron-plated"), ("cpuext@large", "iron-plated"), ("cpuext4@small", "iron-plated"),
             ("hardened@large", "hardened-plated"), ("glass@small", "glass-plated"), ("thruster@small", "thruster-t1"), ("thruster@large", "thruster-t3"),
-            ("generator@large", "generator-t3"), ("container@large", "container-t4"), ("gear@large", "pad-t3"), ("door@small", "door-1x2x1"),
+            ("generator@large", "generator-t3"), ("container@large", "container-t4"), ("gear@large", "gear-standard"), ("pad-t3", "gear-standard"), ("door@small", "door-plain-1x2x1"),
             ("chair@large", "command-chair"), ("smallfab@large", "fabricator-t1"), ("big-core", "core"), ("small-core", "core"), ("hover-core", "core"),
             ("hull-plate", "iron-plate"),
         };
@@ -126,16 +129,19 @@ public partial class ItemsTest : TestBase
             Bill want = _items.Blocks.For(t.Base.Id).Add(t.Plate, t.Plates);
             Check(_items.Blocks.For(t.Id).Equals(want) && _items.Item(t.Plate).Category == ItemCategory.Part, $"{t.Id} is {t.Base.Id} plus {t.Plates} {t.Plate}");
         }
-        // One door item places every door size, a bigger door taking more of it.
-        BlockType door = _blocks.Type("door-1x2x1");
-        Check(_blocks.VariantsOf(door).All(d => !_items.Blocks.TryGet(d.Id, out _) == (d != door)) && _items.Item("door-1x2x1").Name == "Door",
-            "the door family is one item, Door, and one bill");
+        // One item places every style and size of a family (the doors, the landing gear), a block taking one a cell it fills.
+        foreach (var (head, name) in new[] { ("door-plain-1x2x1", "Door"), ("gear-standard", "Landing gear") })
+        {
+            BlockType first = _blocks.Type(head);
+            Check(_blocks.VariantsOf(first).All(d => !_items.Blocks.TryGet(d.Id, out _) == (d != first)) && _items.Item(head).Name == name && _items.Blocks.Get(head).Cells == 1,
+                $"the {first.Group} family is one item, {name}, and one bill for a cell");
+        }
         var s = new Structure(_blocks);
-        Block big = Building.Make(s, _blocks.Type("door-3x3x1"));
-        Check(BuildingBridge.ItemOf(_items, s, big)?.Id == "door-1x2x1" && BuildingBridge.ItemsOf(_items, s, big).Equals(Bill.Of(("door-1x2x1", 5)))
-              && BuildingBridge.BillOf(_items, s, big).Equals(new Bill().Add(_items.Blocks.For("door-1x2x1"), 5)),
-            "a 3x3 door is placed from the door item and takes 5 of them");
-        Check(_items.Blocks.Get("door-1x2x1").Cells == 2 && _items.Blocks.Get("iron-plated").Xp == 1 && _items.Blocks.Get("thruster-t5").Xp == 8
+        Block big = Building.Make(s, _blocks.Type("door-plain-3x3x1"));
+        Check(BuildingBridge.ItemOf(_items, s, big)?.Id == "door-plain-1x2x1" && BuildingBridge.ItemsOf(_items, s, big).Equals(Bill.Of(("door-plain-1x2x1", 9)))
+              && BuildingBridge.BillOf(_items, s, big).Equals(new Bill().Add(_items.Blocks.For("door-plain-1x2x1"), 9)),
+            "a 3x3 door is placed from the door item and takes 9 of them");
+        Check(_items.Blocks.Get("iron-plated").Xp == 1 && _items.Blocks.Get("thruster-t5").Xp == 8
               && Math.Abs(_items.Blocks.Get("core").AssemblySeconds - 0.4) < 1e-9 && Math.Abs(_items.Blocks.Get("fabricator-t2").AssemblySeconds - 1.6) < 1e-9,
             "assembly time and XP go by the cells a block fills (0.4 s at one cell, 1.6 s at eight; 1 XP an armour block, up to 8 a device)");
 
@@ -144,13 +150,104 @@ public partial class ItemsTest : TestBase
         Constructor survival = Make("survival"), smallFab = Make("small"), large = Make("large");
         foreach (string id in new[] { "base-block", "iron-plated", "glass-plated", "concrete-plated", "container-t1", "generator-t1", "fabricator-t1", "light", "ladder", "core" })
             Check(survival.Knows(_items.BlockItem(id)), $"the survival constructor makes {_items.BlockItem(id).Name}");
-        foreach (string id in new[] { "thruster-t1", "command-chair", "gyro-t1", "pad-t1", "hover-t1" })
+        foreach (string id in new[] { "thruster-t1", "command-chair", "gyro-t1", "gear-standard", "hover-t1" })
             Check(!survival.Knows(_items.BlockItem(id)) && smallFab.Knows(_items.BlockItem(id)), $"{_items.BlockItem(id).Name} needs Fabricator T1");
         foreach (string id in new[] { "hardened-plated", "combat-plated", "thruster-t3" })
             Check(!smallFab.Knows(_items.BlockItem(id)) && large.Knows(_items.BlockItem(id)), $"{_items.BlockItem(id).Name} needs Fabricator T2");
         Check(_items.Item("warp-cell").Recipe.Tier <= 1 && _items.Item("warp-cell").Recipe.Inputs.All(i => i.Item.Id == "pentaxite") && _items.Item("pentaxite").IsGathered && _items.Current("warp-fuel-ore") == "pentaxite",
             "warp cells are refined from pentaxite, a mined ore (the old warp fuel ore reads as it), never made from common materials");
         Check(_items.Item("fold-crystal").Uses.Contains("Fold fuel") && _items.Item("fold-crystal").Uses.Contains("shields"), "fold crystal is fold fuel and still feeds shields");
+    }
+
+    // ---- Device sizes ---------------------------------------------------------------------
+
+    /// <summary>
+    /// T7.34's rules (docs/device-sizes-table.md, the owner's sizes of 12 Dec), read from the data rather than copied from the table: a
+    /// ladder is a T1 and the tiers its unlock chain hangs on it (the drill T1, then the mining laser T2 and T3); up it each tier holds
+    /// more cells than the one below, puts out 1.25 times as much per cell (a range, which is no sum, 2.5 times; comms reach a wider
+    /// scope), and weighs and draws 0.9 times as much per cell. A working part's ladder (slice.json "working": drills, mining lasers,
+    /// harvesters) runs 2.5 times faster and hungrier a tier (owner, 7 Dec), its size the owner's, so the drill's laser T2 is smaller than T1. Flat parts are one cell thick; weapons, turrets, landing
+    /// gear, doors and seats have no tiers; no cockpit is left; Fabricator T1 is 2x2x2 and Container T1 1x1x2. A style family (doors, landing
+    /// gear) costs one of its item per cell, and every door style comes in the same five sizes, its id naming its style and size.
+    /// </summary>
+    void TestDeviceSizes()
+    {
+        PowerRules power = PowerRules.LoadDirectory(DataPaths.Items, _items);
+        JsonNode slice = JsonNode.Parse(File.ReadAllText(Path.Combine(DataPaths.Repo, "prototypes", "slice", "data", "slice.json")), documentOptions: DataJson.Options);
+        // A range (scanner reach, warp and fold reach); anything else a device gives, by its function.
+        var scopes = new[] { "zone", "world", "system" };
+        double Range(BlockType t) => t.Function switch
+        {
+            "scanner" => (double)slice["scanners"][t.Id],
+            "warp-drive" or "fold-drive" => power.Drives[t.Function].Reach[t.Id],
+            "comms" => Array.IndexOf(scopes, (string)slice["comms"][t.Id]["scope"]) + 1, // a scope, not a distance: each tier's is wider
+            _ => 0,
+        };
+        JsonNode Working(BlockType t) => slice["working"][t.Id];
+        double Output(BlockType t) => t.Function switch
+        {
+            "thruster" => t.Thrust, "generator" or "solar" => t.Power, "container" => t.Storage, "gyro" => t.Torque, "hover" => t.Lift,
+            "life-support" => t.Air, "constructor" => _items.Machines.ForBlock(t.Id).Speed, "shield" => power.Shields[t.Id].Hp, "capacitor" => t.Charge,
+            _ when Working(t) is JsonNode w => (double)(w["rate"] ?? w["wear"]), // a working part's: how fast it digs or mows
+            _ => 0,
+        };
+        static bool Close(double got, double want) => Math.Abs(got - want) <= 0.01 * Math.Abs(want); // the table rounds to three or four figures
+        static double Per(double v, BlockType t) => v / t.Cells;
+
+        // Each ladder from the data: its T1, then each tier whose unlock hangs on the tier below.
+        static int Tier(BlockType t) => Regex.Match(t.Id, @"-t(\d+)$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+        var tiered = _blocks.Types.Skip(1).Where(t => Tier(t) > 0).ToList();
+        BlockType Below(BlockType t) => _items.Blocks.TryGet(t.Id, out BlockBill b) && b.Unlock?.Parent is string up
+            ? tiered.FirstOrDefault(lo => _items.Blocks.TryGet(lo.Id, out BlockBill l) && l.Item?.Id == up && Tier(lo) == Tier(t) - 1) : null;
+        var ladders = tiered.Where(t => Tier(t) == 1).Select(t1 =>
+        {
+            var rungs = new List<BlockType> { t1 };
+            while (tiered.FirstOrDefault(t => Below(t) == rungs[^1]) is BlockType next) rungs.Add(next);
+            return rungs;
+        }).ToList();
+        var stray = tiered.Except(ladders.SelectMany(l => l)).Select(t => t.Id).ToList();
+        Check(stray.Count == 0, $"every tier is on a ladder: its unlock hangs on the tier below ({ladders.Count} ladders{(stray.Count > 0 ? "; not " + string.Join(", ", stray) : "")})");
+        foreach (List<BlockType> rungs in ladders)
+        {
+            bool working = Working(rungs[0]) != null;
+            Check(rungs.All(r => Output(r) > 0 || Range(r) > 0), $"{string.Join(" > ", rungs.Select(r => r.Id))}: each with an output or a range");
+            for (int i = 1; i < rungs.Count; i++)
+            {
+                BlockType lo = rungs[i - 1], hi = rungs[i];
+                bool range = Range(lo) > 0;
+                bool output = working ? Close(Output(hi), Output(lo) * 2.5) : range ? (lo.Function == "comms" ? Range(hi) > Range(lo) : Close(Range(hi), Range(lo) * 2.5))
+                    : Close(Per(Output(hi), hi), Per(Output(lo), lo) * 1.25);
+                bool recharge = hi.Function != "shield" || Close(Per(power.Shields[hi.Id].Recharge, hi), Per(power.Shields[lo.Id].Recharge, lo) * 1.25);
+                bool mass = Close(Per(hi.Mass, hi), Per(lo.Mass, lo) * 0.9);
+                bool draw = lo.Power >= 0 && hi.Power >= 0 || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
+                Check((working || hi.Cells > lo.Cells) && output && recharge && mass && draw,
+                    $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(working ? $"output {Output(lo):G4} to {Output(hi):G4} (x2.5)" : range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5, a comms' scope wider)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
+                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} (x0.9 where it draws)")}");
+            }
+        }
+        // A force field has no size ladder: its tier sets the strength it holds and how fast it grows back, 2.5 times a tier.
+        var fields = slice["forceFields"]["tiers"].AsObject().OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => (Strength: (double)f.Value["strength"], Rate: (double)f.Value["strength"] / (double)f.Value["regrowSeconds"])).ToList();
+        Check(fields.Count >= 2 && fields.Zip(fields.Skip(1)).All(p => Close(p.Second.Strength, p.First.Strength * 2.5) && Close(p.Second.Rate, p.First.Rate * 2.5)),
+            $"force fields: strength {string.Join(", ", fields.Select(f => f.Strength))} and regrowth 2.5 times a tier");
+
+        var devices = _blocks.Types.Skip(1).Where(t => !t.IsArmor).ToList();
+        var flat = devices.Where(t => t.Function is "solar" or "hover").ToList();
+        Check(flat.Count > 0 && flat.All(t => t.Size.Y == 1), $"flat parts stay one cell thick: {string.Join(", ", flat.Select(t => $"{t.Id} {t.Size.X}x{t.Size.Y}x{t.Size.Z}"))}");
+        var untiered = devices.Where(t => t.Function is "weapon" or "turret" or "gear" or "door" or "chair").ToList();
+        Check(untiered.All(t => !Regex.IsMatch(t.Id, @"-t\d+$")), $"no weapon, turret, landing gear, door or seat has tiers ({untiered.Count} checked)");
+        Check(!_blocks.Types.Skip(1).Any(t => t.Id.StartsWith("cockpit")) && !_items.Blocks.All.Any(b => b.BlockId.StartsWith("cockpit")), "no cockpit is left: craft are flown from the command chair");
+        Check(_blocks.Type("fabricator-t1").Size == new Int3(2, 2, 2) && _blocks.Type("container-t1").Size == new Int3(1, 1, 2), "Fabricator T1 is 2x2x2 and Container T1 1x1x2");
+
+        // Style families: one tier, a block costing one of the family's item per cell it fills; every door style in the same five sizes.
+        var families = devices.Where(t => t.Group != null && t.Living == null).GroupBy(t => t.Group).ToList(); // (a living fitting of any size is one deco block)
+        Check(families.Select(f => f.Key).OrderBy(k => k).SequenceEqual(new[] { "door", "gear" }) && families.SelectMany(f => f).All(t => t.Units == t.Cells && t.Id.StartsWith(t.Group + "-")),
+            $"doors and landing gear are style families, each block costing a unit a cell ({string.Join(", ", families.SelectMany(f => f).Select(t => $"{t.Id} {t.Units}"))})");
+        var doorStyles = families.First(f => f.Key == "door").Select(t => (Match: Regex.Match(t.Id, @"^door-([a-z]+)-(\d+)x(\d+)x(\d+)$"), Type: t)).ToList();
+        bool named = doorStyles.All(d => d.Match.Success && d.Type.Size == new Int3(int.Parse(d.Match.Groups[2].Value), int.Parse(d.Match.Groups[3].Value), int.Parse(d.Match.Groups[4].Value)));
+        var sizesByStyle = doorStyles.Where(d => d.Match.Success).GroupBy(d => d.Match.Groups[1].Value, d => d.Type.Size).ToList();
+        var sizes = sizesByStyle.FirstOrDefault()?.ToHashSet() ?? new HashSet<Int3>();
+        Check(named && sizes.Count == 5 && sizesByStyle.All(g => g.ToHashSet().SetEquals(sizes)),
+            $"every door style ({string.Join(", ", sizesByStyle.Select(g => g.Key))}) comes in the same five sizes, its id naming style and size");
     }
 
     void TestDecoItems()
@@ -213,7 +310,7 @@ public partial class ItemsTest : TestBase
     void TestBlocksHavePaths()
     {
         int checkedBlocks = 0, uniqueOnly = 0;
-        foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.Head == null || t.Head == t)) // a door of any size is placed from the family's one item
+        foreach (BlockType t in _blocks.Types.Skip(1).Where(t => BuildingBridge.ItemBlockOf(t) == t.Id)) // a door of any size is placed from the family's one item, a living fitting from the deco block
         {
             bool hasBill = Check(_items.Blocks.TryGet(t.Id, out BlockBill bill), $"{t.Id} has a bill");
             if (!hasBill) continue;
@@ -244,7 +341,8 @@ public partial class ItemsTest : TestBase
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.Upgrade != null))
             Check(_items.Blocks.For(t.Upgrade.Id)["polymer"] >= _items.Blocks.For(t.Id)["polymer"], $"{t.Upgrade.Id} is the same base block under new plates as {t.Id}");
         // Weapons say what they fire.
-        Check(_items.Blocks.AmmoFor("turret") == "shells-40mm" && _items.Blocks.AmmoFor("gatling") == "belt-12mm" && _items.Blocks.AmmoFor("rocketpod") == "rocket",
+        Check(_items.Blocks.AmmoFor("turret-minigun") == "belt-12mm" && _items.Blocks.AmmoFor("gun-gatling") == "belt-12mm" && _items.Blocks.AmmoFor("gun-rocket") == "rocket"
+            && _items.Blocks.AmmoFor("turret-flak") == "shells-40mm" && _items.Blocks.AmmoFor("turret-artillery") == "artillery-shell",
             "every gun names its ammo");
     }
 

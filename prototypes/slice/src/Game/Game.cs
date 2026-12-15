@@ -120,7 +120,7 @@ public partial class Game : Node3D
     public Notices Notices { get; private set; }
     public TabMenu Menu { get; private set; }
     public CockpitConsole Console { get; private set; }
-    /// <summary>The in-world screens on constructors and base-mode Big Cores (looked at to use).</summary>
+    /// <summary>The in-world screens on constructors: a survival constructor's mast, a base constructor block's display (looked at to use).</summary>
     public MachineScreens MachineScreens { get; private set; }
     public DebugHud Debug { get; private set; }
     public Hands Hands { get; private set; }
@@ -384,10 +384,13 @@ public partial class Game : Node3D
 
     public void Say(string text, Color colour) => Said?.Invoke(text, colour);
 
-    /// <summary>The jump key pressed: its readout said, good while a drive spools, a warning otherwise.</summary>
-    public void SayJump()
+    /// <summary>
+    /// The jump key pressed (J: the structure you pilot; a holo-table: the structure it stands in): its readout said, good while a
+    /// drive spools, a warning otherwise.
+    /// </summary>
+    public void SayJump(Vessel carrier)
     {
-        string readout = Spaceflight.JumpKey();
+        string readout = Spaceflight.JumpKey(carrier);
         Say(readout, Spaceflight.Spooling ? Tones.Good : Tones.Warning);
     }
 
@@ -515,6 +518,11 @@ public partial class Game : Node3D
         if (Menu.IsOpen && Slice.Items.ItemViews.Focused != null && (c.Typed.Length > 0 || c.Backspaces > 0))
             Slice.Items.ItemViews.Type(c.Typed, c.Backspaces);
         if (c.WasPressed(Key.Tab)) { Slice.Items.ItemViews.Focused = null; Menu.Toggle(); }
+        if (Slice.Items.ItemViews.Focused == null)
+        {
+            if (c.WasPressed(Key.B)) ToggleTiles();
+            if (c.WasPressed(Key.N) && Menu.Tiles.Visible) Menu.Tiles.TurnPage();
+        }
         if (c.WasPressed(Key.M) && Slice.Items.ItemViews.Focused == null)
         {
             if (Menu.IsOpen && Menu.Tab == Slice.Ui.MenuTab.Map) Menu.Close();
@@ -649,7 +657,7 @@ public partial class Game : Node3D
             if (c.Wheel != 0 && hand == HandKind.Block)
             {
                 if (decoInHand) Builder.NextPiece(c.Wheel);
-                else Builder.NextShape(c.Wheel);
+                else StepBar(c.Wheel);
             }
             if (decoInHand && c.WasPressed(Key.G)) Builder.NextTheme();
             if (decoInHand && c.WasPressed(Key.R)) Builder.TurnDeco();
@@ -660,7 +668,21 @@ public partial class Game : Node3D
                 Builder.MirrorX = !Builder.MirrorX;
             }
         }
-        else if (c.Wheel != 0 && !plating) Select((Local.Pack.Selected + Math.Sign(c.Wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
+        else if (c.Wheel != 0 && !plating) StepBar(c.Wheel);
+    }
+
+    void StepBar(int wheel) => Select((Local.Pack.Selected + Math.Sign(wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
+
+    /// <summary>
+    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes),
+    /// a tile clicked picked for it.
+    /// </summary>
+    public void ToggleTiles()
+    {
+        if (Menu.Tiles.Visible) { Menu.Close(); return; }
+        if (Menu.IsOpen || Local == null || Local.Pack.Hand != HandKind.Block || Builder.TypeOf(Local.Pack.HandItem) is not { } t) return;
+        var pages = Builder.Pages(t);
+        if (pages.Count > 0) Menu.OpenTiles(Slice.Construction.BuildTool.TableOf(t), pages, Builder.Picked(t), id => Builder.Pick(t, id));
     }
 
     /// <summary>How soon a number pressed again counts as a double tap, seconds.</summary>
@@ -696,7 +718,7 @@ public partial class Game : Node3D
     /// <summary>The structure you are linked to (its area holds you), or null.</summary>
     public Vessel LinkedStructure { get; private set; }
 
-    /// <summary>The cores whose area holds you, nearest first (the remote toolbar's reach).</summary>
+    /// <summary>The cores whose area holds you, nearest first, then yours whose comms reach you (the remote toolbar's reach).</summary>
     public IReadOnlyList<Vessel> CoresInReach { get; private set; } = Array.Empty<Vessel>();
 
     /// <summary>Links to the structure whose area you are in (the one you build on first), and works out which cores are in reach.</summary>
@@ -709,7 +731,7 @@ public partial class Game : Node3D
         Local.Pack.Link(v?.Storage, v?.Name);
         var reach = Slice.Construction.StructureArea.Around(world, Local.Body.WorldFeet, rules);
         // A structure you are aboard or seated in counts even when its area test misses (a hull far from its blocks' box).
-        foreach (Vessel p in new[] { Local.Body.Seated as Vessel, Local.Body.Aboard })
+        foreach (Vessel p in new[] { Local.Body.Seated as Vessel, Local.Body.Aboard }.Concat(Reachable()))
             if (p != null && p.IsPlayers && !reach.Contains(p)) reach.Add(p);
         CoresInReach = reach;
         Local.Pack.InRange = s => reach.Any(r => r.Storage == s);
@@ -741,7 +763,7 @@ public partial class Game : Node3D
         vessel.Flight.Input = hands;
         if (c.WasPressed(Key.C)) vessel.Flight.ToggleCruise();
         if (c.WasPressed(Key.I)) vessel.Flight.ToggleAssist();
-        if (c.WasPressed(Key.J)) SayJump(); // the map may be open: pick, then J
+        if (c.WasPressed(Key.J)) SayJump(Spaceflight.WarpCarrier); // the map may be open: pick, then J
     }
 
     void ToggleTorch()
@@ -999,6 +1021,7 @@ public partial class Game : Node3D
         Worlds.ShareUploads(Pacer.Room); // what the frame's pace leaves room for, shared by the worlds that draw (collision arrives on ticks)
         if (Local == null) return;
         LoadAhead(delta);
+        KeepHoloTables();
         Local.Body.ViewLead = ViewLead();
         PoseFigure(delta);
         // Seen from outside, the whole figure; in first person only seated (its lap under the view), and never the head the eye is in.

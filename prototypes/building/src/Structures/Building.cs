@@ -17,6 +17,10 @@ public enum PlaceError
     StartWithCore,
     OneCoreOnly,
     NotEnoughMaterials,
+    /// <summary>A living fitting needs clear cells above it (a bed's headroom: a bunk three high under a 3 m ceiling).</summary>
+    NoHeadroom,
+    /// <summary>A stack already as high as it goes.</summary>
+    StackFull,
 }
 
 public enum RemoveStatus { Removed, Empty, CoreHoldsStructure }
@@ -88,13 +92,13 @@ public sealed class Inventory
 /// </summary>
 public static class Building
 {
-    /// <summary>A new block at full health with no paint.</summary>
-    public static Block Make(Structure s, BlockType type, ShapeDef shape = null, int rot = Orientations.Identity)
+    /// <summary>A new block at full health with no paint: armour in a shape (the cube when none), a component in a style (A when none).</summary>
+    public static Block Make(Structure s, BlockType type, ShapeDef shape = null, int rot = Orientations.Identity, int style = 0)
     {
         var b = new Block
         {
             Type = (ushort)type.Index,
-            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : 0),
+            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : (style < type.StyleCount ? style : 0) * type.FormCount),
             Rot = (byte)rot,
         };
         b.Hp = s.StatsOf(b).MaxHp;
@@ -111,6 +115,7 @@ public static class Building
         BlockType t = s.TypeOf(b);
         if (s.Count == 0) return t.IsCore ? PlaceError.None : PlaceError.StartWithCore;
         if (t.IsCore && s.Core != null) return PlaceError.OneCoreOnly;
+        if (Joins.Refuse(s, p, b) is var refused and not PlaceError.None) return refused;
 
         bool touching = false;
         foreach (Int3 cell in s.CellsOf(p, b))
@@ -174,12 +179,13 @@ public static class Building
 
     static bool Overlap(Structure s, Int3 a, Block ba, Int3 b, Block bb) => s.CellsOf(a, ba).Intersect(s.CellsOf(b, bb)).Any();
 
-    /// <summary>A block's mirror image: orientation through the shape's own symmetry, and its face paint swapped across the plane.</summary>
+    /// <summary>A block's mirror image: orientation through the shape's own symmetry (or its twin), and its face paint swapped across the plane.</summary>
     public static Block MirrorBlock(Structure s, Block b, int axis)
     {
         BlockType t = s.TypeOf(b);
         Mat3 symmetry = t.IsArmor ? s.ShapeOf(b).MirrorSymmetry : Mat3.Mirror(0); // components are left-right symmetric
         b.Rot = (byte)Orientations.Mirror(b.Rot, axis, symmetry);
+        if (t.IsArmor && s.ShapeOf(b).Twin is ShapeDef twin) b.Shape = (byte)twin.Index; // a shape no reflection keeps: its mirror image
         FacePaint mirrored = default;
         foreach (Dir d in Dirs.All) mirrored[d.Mirror(axis)] = b.Paint[d];
         b.Paint = mirrored;

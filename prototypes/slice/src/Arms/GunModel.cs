@@ -79,8 +79,8 @@ public static class GunModel
     {
         if (b == null || !GodotObject.IsInstanceValid(b.Root)) return;
         b.Kick = 1f;
-        b.KickBack = 0.05f + 0.02f * d.Recoil;
-        b.KickDegrees = 2f + 1.5f * d.Recoil;
+        b.KickBack = 0.05f + 0.02f * d.Shake;
+        b.KickDegrees = 2f + 1.5f * d.Shake;
         if (!_kicking.Contains(b)) _kicking.Add(b);
     }
 

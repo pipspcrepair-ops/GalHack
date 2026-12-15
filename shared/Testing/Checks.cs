@@ -12,7 +12,7 @@ namespace GalHack.Testing;
 /// </summary>
 public static class Checks
 {
-    public static int Passes, Failures, Total;
+    public static int Passes, Failures, Total, Looks;
 
     /// <summary>A section name shown in brackets before a failure's text; empty for none.</summary>
     public static string Section = "";
@@ -23,6 +23,19 @@ public static class Checks
         Total++;
         if (ok) { Passes++; GD.Print("  ok    " + what); }
         else Fail(what);
+        return ok;
+    }
+
+    /// <summary>
+    /// Counts one look check and prints its line: <c>  ok    text</c>, or <c>  LOOK  text</c> where it misses (owner, 14 Dec: seating is
+    /// "good enough"). A look never fails a test; the hard rules (overlap, floating, z-fighting, refusals) are <see cref="Check"/>s.
+    /// </summary>
+    public static bool Look(bool ok, string what)
+    {
+        Total++;
+        if (ok) Passes++;
+        else Interlocked.Increment(ref Looks);
+        GD.Print((ok ? "  ok    " : "  LOOK  ") + what);
         return ok;
     }
 

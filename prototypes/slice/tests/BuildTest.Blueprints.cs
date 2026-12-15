@@ -67,7 +67,8 @@ public partial class BuildTest
         LibraryEntry carrier = library.Starters.OrderByDescending(e => e.Plan.Count).FirstOrDefault(e => e.Plan.Mode != CoreMode.Base && e.Plan.Blocks().Count(b => e.Plan.TypeOf(b.block).IsCommandChair) >= 2);
         float legs = new StructureVessel(skiff.Plan, data.Handling).LandingGear.Select(l => l.Length).DefaultIfEmpty(0f).Max();
         var need = new Vector3(skiff.Size.X, skiff.Size.Y + legs, skiff.Size.Z) + Vector3.One;
-        Check(carrier != null && Hangar(carrier.Plan, need), $"the {carrier?.Name}'s hangar takes the Skiff with a metre to spare ({need.X:F1} x {need.Y:F1} x {need.Z:F1} m), open at one end");
+        string shut = null;
+        Check(carrier != null && Hangar(carrier.Plan, need, out shut), $"the {carrier?.Name}'s hangar takes the Skiff with a metre to spare ({need.X:F1} x {need.Y:F1} x {need.Z:F1} m), open at one end{(shut != null ? $" ({shut})" : "")}");
 
         RoundTrip(data, skiff.Plan);
         RoundTrip(data, library.Starters.First(e => e.Plan.Mode == CoreMode.Base).Plan);
@@ -98,8 +99,10 @@ public partial class BuildTest
     }
 
     /// <summary>Is there an empty box of at least this size (m) in the structure, floored, roofed, and open to the outside at one end along its length?</summary>
-    static bool Hangar(Structure s, Vector3 need)
+    static bool Hangar(Structure s, Vector3 need, out string shut)
     {
+        shut = "no empty box that size with a floor and a roof";
+        int best = -1;
         float cell = s.Grid.CellSize;
         int w = (int)MathF.Ceiling(need.X / cell), h = (int)MathF.Ceiling(need.Y / cell), l = (int)MathF.Ceiling(need.Z / cell);
         var (min, max) = s.Bounds();
@@ -108,19 +111,23 @@ public partial class BuildTest
                 for (int z = min.Z; z + l - 1 <= max.Z; z++)
                 {
                     bool fits = true;
+                    int good = 0;
                     for (int i = 0; i < w && fits; i++)
-                        for (int k = 0; k < l && fits; k++)
+                        for (int k = 0; k < l && fits; k++, good++)
                         {
-                            fits = s.Has(new Int3(x + i, y - 1, z + k)) && s.Has(new Int3(x + i, y + h, z + k));
-                            for (int j = 0; j < h && fits; j++) fits = !s.Has(new Int3(x + i, y + j, z + k));
+                            Int3 c = new(x + i, y - 1, z + k);
+                            fits = s.Has(c) && s.Has(c + new Int3(0, h + 1, 0));
+                            for (int j = 0; j < h && fits; j++) fits = !s.TryGetBlock(c = new Int3(x + i, y + j, z + k), out _, out _);
+                            if (!fits && good > best) { best = good; shut = $"the nearest box ({x}, {y}, {z}) breaks at {c}: {(s.TryGetBlock(c, out Int3 at, out Block b) ? $"{s.TypeOf(b).Id} at {at}" : "nothing")}"; }
                         }
                     if (!fits) continue;
                     // Open behind it: nothing between its back end and the outside.
                     bool open = true;
                     for (int i = 0; i < w && open; i++)
                         for (int j = 0; j < h && open; j++)
-                            for (int k = z + l; k <= max.Z && open; k++) open = !s.Has(new Int3(x + i, y + j, k));
-                    if (open) return true;
+                            for (int k = z + l; k <= max.Z && open; k++)
+                                if (s.TryGetBlock(new Int3(x + i, y + j, k), out Int3 at, out Block b)) { open = false; shut = $"shut behind by {s.TypeOf(b).Id} at {at}"; }
+                    if (open) { shut = null; return true; }
                 }
         return false;
     }

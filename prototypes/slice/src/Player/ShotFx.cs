@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Slice.Player;
@@ -315,16 +316,22 @@ public partial class ShotFx : Node3D
         b.Light.GlobalPosition = b.From + dir * head;
     }
 
-    // ---- The working beam ----------------------------------------------------------------------
+    // ---- The working beams -------------------------------------------------------------------------
 
-    MeshInstance3D _beam;
-    /// <summary>Seconds since the beam was last asked for; where it starts (the barrel tip, asked afresh each rendered frame) and ends.</summary>
-    float _beamAge;
-    Func<Vector3> _beamFrom;
-    Vector3 _beamTo;
+    /// <summary>A working beam: its cylinder, seconds since it was last asked for, and where it starts (asked afresh each rendered frame) and ends.</summary>
+    sealed class WorkBeam
+    {
+        public MeshInstance3D Mesh;
+        public float Age;
+        public Func<Vector3> From;
+        public Vector3 To;
+    }
 
-    /// <summary>For tests: whether the working beam is showing, and how many times it has been drawn.</summary>
-    public bool BeamShowing => _beam != null && _beam.Visible;
+    /// <summary>The working beams by whose they are (the plating gun's, each mining laser's).</summary>
+    readonly Dictionary<object, WorkBeam> _beams = new();
+
+    /// <summary>For tests: whether a working beam is showing, and how many times one has been drawn.</summary>
+    public bool BeamShowing => _beams.Values.Any(w => w.Mesh.Visible);
     public int Beams { get; private set; }
 
     /// <summary>
@@ -337,41 +344,49 @@ public partial class ShotFx : Node3D
     /// <summary>
     /// The same, starting wherever <paramref name="from"/> says: the beam is asked for on the physics
     /// tick, but the camera and the hands move every rendered frame, so it is set again after them each
-    /// frame (see <see cref="_Process"/>) and stays on the barrel tip however you move.
+    /// frame (see <see cref="_Process"/>) and stays on the barrel tip however you move. Another's beam (<paramref name="key"/>: a mining
+    /// laser's) is its own cylinder, in its own colour.
     /// </summary>
-    public void Beam(Func<Vector3> from, Vector3 to)
+    public void Beam(Func<Vector3> from, Vector3 to, object key = null, Color? colour = null)
     {
         ProcessPriority = 100; // after the game's camera and the hands, which place themselves in their own _Process
-        if (_beam == null)
+        key ??= this;
+        if (!_beams.TryGetValue(key, out WorkBeam w))
         {
-            _beam = new MeshInstance3D
+            Color c = colour ?? BeamColour;
+            w = _beams[key] = new WorkBeam
             {
-                Mesh = _boltMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false, Name = "WorkBeam",
-                MaterialOverride = new StandardMaterial3D
+                Mesh = new MeshInstance3D
                 {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = BeamColour,
-                    EmissionEnabled = true, Emission = BeamColour, EmissionEnergyMultiplier = 4f,
+                    Mesh = _boltMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false, Name = "WorkBeam",
+                    MaterialOverride = new StandardMaterial3D
+                    {
+                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = c,
+                        EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = 4f,
+                    },
                 },
             };
-            AddChild(_beam);
+            AddChild(w.Mesh);
         }
-        _beamFrom = from;
-        _beamTo = to;
-        _beamAge = 0f;
-        if (!PlaceBeam()) return;
-        if (!_beam.Visible) Beams++;
-        _beam.Visible = true;
+        // Its colour as asked now: a mining laser's beam turns from mine to repair with its mode.
+        if (w.Mesh.MaterialOverride is StandardMaterial3D m && m.AlbedoColor != (colour ?? BeamColour)) m.AlbedoColor = m.Emission = colour ?? BeamColour;
+        w.From = from;
+        w.To = to;
+        w.Age = 0f;
+        if (!PlaceBeam(w)) return;
+        if (!w.Mesh.Visible) Beams++;
+        w.Mesh.Visible = true;
     }
 
-    /// <summary>Lays the beam from its start now to its end. False when they coincide.</summary>
-    bool PlaceBeam()
+    /// <summary>Lays a beam from its start now to its end. False when they coincide.</summary>
+    static bool PlaceBeam(WorkBeam w)
     {
-        Vector3 from = _beamFrom(), line = _beamTo - from;
+        Vector3 from = w.From(), line = w.To - from;
         float length = line.Length();
         if (length < 1e-3f) return false;
         Vector3 dir = line / length;
         var basis = Basis.LookingAt(dir, MathF.Abs(dir.Y) > 0.99f ? Vector3.Right : Vector3.Up);
-        _beam.GlobalTransform = new Transform3D(basis * new Basis(Vector3.Right, Mathf.Pi / 2f) * Basis.FromScale(new Vector3(1f, length, 1f)), from + dir * length * 0.5f);
+        w.Mesh.GlobalTransform = new Transform3D(basis * new Basis(Vector3.Right, Mathf.Pi / 2f) * Basis.FromScale(new Vector3(1f, length, 1f)), from + dir * length * 0.5f);
         return true;
     }
 
@@ -457,11 +472,12 @@ public partial class ShotFx : Node3D
         }
         TickFlashes(dt);
         TickLightning(dt);
-        if (_beam != null && _beam.Visible)
+        foreach (WorkBeam w in _beams.Values)
         {
-            _beamAge += dt;
-            if (_beamAge > 0.1f) _beam.Visible = false; // a few physics ticks without a call
-            else PlaceBeam(); // the tip has moved with the camera and hands since the last tick
+            if (!w.Mesh.Visible) continue;
+            w.Age += dt;
+            if (w.Age > 0.1f) w.Mesh.Visible = false; // a few physics ticks without a call
+            else PlaceBeam(w); // the tip has moved with the camera and hands since the last tick
         }
         for (int i = _flashes.Count - 1; i >= 0; i--)
         {

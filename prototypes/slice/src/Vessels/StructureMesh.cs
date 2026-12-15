@@ -44,6 +44,8 @@ public partial class StructureMesh : Node3D
 
     readonly HashSet<Int3> _waiting = new();
     readonly Dictionary<Int3, MeshInstance3D> _chunks = new();
+    /// <summary>Each part's pieces moved by its own state (a spin up and down, a turret's aim), by anchor: an instance of its own under its chunk.</summary>
+    readonly Dictionary<Int3, MeshInstance3D> _own = new();
     readonly ChunkMeshData _scratch = new();
     readonly List<Light3D> _lights = new();
 
@@ -73,6 +75,7 @@ public partial class StructureMesh : Node3D
         Structure = structure;
         foreach (MeshInstance3D m in _chunks.Values) m.QueueFree();
         _chunks.Clear();
+        _own.Clear();
         if (Fx == null)
         {
             Fx = new DamageFx { Name = "DamageFx" };
@@ -95,6 +98,7 @@ public partial class StructureMesh : Node3D
     public override void _Process(double delta)
     {
         AnimateLights();
+        Spin((float)delta);
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
@@ -145,7 +149,7 @@ public partial class StructureMesh : Node3D
     void SetPowered(bool on)
     {
         Powered = on;
-        foreach (MeshInstance3D m in _chunks.Values) m.SetInstanceShaderParameter("powered", on ? 1f : 0f);
+        foreach (MeshInstance3D m in _chunks.Values.Concat(_own.Values).Where(IsInstanceValid)) m.SetInstanceShaderParameter("powered", on ? 1f : 0f);
     }
 
     /// <summary>If the structure changed, floods it again and queues the chunks whose light moved.</summary>
@@ -187,9 +191,67 @@ public partial class StructureMesh : Node3D
         }
         ChunkMesher.Build(Structure, chunk, _scratch, colliders);
         _sky.Bake(_scratch.Opaque);
-        mesh.Mesh = ChunkMesher.ToMesh(_scratch);
+        mesh.Mesh = ChunkMesher.ToMesh(_scratch, ownApart: true);
+        foreach (var (anchor, old) in _own.Where(e => !IsInstanceValid(e.Value) || e.Value.GetParent() == mesh).ToList())
+        {
+            if (IsInstanceValid(old)) old.QueueFree();
+            _own.Remove(anchor);
+        }
+        foreach (var (anchor, buffers) in _scratch.Own)
+        {
+            _sky.Bake(buffers);
+            var part = new MeshInstance3D { Name = $"Spool{anchor.X}_{anchor.Y}_{anchor.Z}", Mesh = ChunkMesher.ToMesh(buffers), ProcessMode = ProcessModeEnum.Disabled };
+            mesh.AddChild(part);
+            if (!Powered) part.SetInstanceShaderParameter("powered", 0f);
+            BlockMaterials.SetAim(part, buffers);
+            _own[anchor] = part;
+        }
         Fx?.Smoke(chunk, _scratch.Smoking);
     }
+
+    /// <summary>Turns each spinning part's pieces by its clock (the vessel's power tick runs the spin) and each turret's by its aim, and sounds the whirrs.</summary>
+    void Spin(float dt)
+    {
+        if (_own.Count == 0) return;
+        foreach (string f in _spin.Keys.ToList()) _spin[f] = default;
+        float cell = Structure.Grid.CellSize;
+        foreach (var (anchor, part) in _own)
+        {
+            if (!IsInstanceValid(part)) continue;
+            if (Structure.AimOf(anchor) is var (yaw, pitch))
+            {
+                part.SetInstanceShaderParameter("aim_yaw", yaw);
+                part.SetInstanceShaderParameter("aim_pitch", pitch);
+            }
+            if (Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
+            part.SetInstanceShaderParameter("spool_clock", (float)sp.Clock);
+            string f = Structure.TypeOf(b).Function;
+            var (speed, n, at) = _spin.GetValueOrDefault(f);
+            _spin[f] = (speed + sp.Speed, n + 1, at + new Vector3(anchor.X + 0.5f, anchor.Y + 0.5f, anchor.Z + 0.5f) * cell);
+        }
+        foreach (var (f, (speed, n, at)) in _spin)
+        {
+            float mean = n == 0 ? 0f : speed / n;
+            if (!_whirrs.TryGetValue(f, out AudioStreamPlayer3D p))
+            {
+                if (mean <= 0.01f) continue;
+                AddChild(p = _whirrs[f] = new AudioStreamPlayer3D { Name = $"Whirr_{f}", Stream = Wildlife.ProceduralAudio.Whirr, UnitSize = 6f, MaxDistance = 80f });
+            }
+            if (mean <= 0.01f) { if (p.Playing) p.Stop(); continue; }
+            p.Position = at / n;
+            p.PitchScale = 0.45f + 0.75f * mean;
+            p.VolumeDb = Mathf.LinearToDb(mean) - 4f;
+            if (!p.Playing) p.Play();
+        }
+    }
+
+    /// <summary>Each function's spinning parts this frame: their speeds summed, how many, and their middles summed (local).</summary>
+    readonly Dictionary<string, (float Speed, int N, Vector3 At)> _spin = new(StringComparer.Ordinal);
+    /// <summary>One whirr per function of spinning part (drills, harvesters), at their middle, its pitch and loudness by their mean speed.</summary>
+    readonly Dictionary<string, AudioStreamPlayer3D> _whirrs = new(StringComparer.Ordinal);
+
+    /// <summary>Is the whirr of a function's spinning parts sounding (tests)?</summary>
+    public bool Whirring(string function) => _whirrs.TryGetValue(function, out AudioStreamPlayer3D p) && IsInstanceValid(p) && p.Playing;
 
     /// <summary>The real lights follow their glow: the same intensity and colour the shader draws, from the same clock.</summary>
     void AnimateLights()

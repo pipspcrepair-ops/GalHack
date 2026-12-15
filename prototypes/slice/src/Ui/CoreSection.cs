@@ -49,18 +49,16 @@ public sealed class CoreSection : IMenuSection
 
     public Vector2 PreferredSize => new(1560, 790);
 
-    /// <summary>The cores near you: what you are in first, then nearest first.</summary>
+    /// <summary>The cores in reach: what you are in first, then nearest first, then those reached by their comms elsewhere.</summary>
     public List<object> Near()
     {
         var near = new List<(object thing, float d)>();
         Vector3 feet = _game.Survivor.WorldFeet;
-        // A structure's panels work inside its area (bases, capital, small and hover vessels alike).
-        var rules = _game.Zone.Data.Rules.Build.Area;
-        foreach (Vessel v in _game.Zone.Vessels)
+        // A structure's panels work inside its area (bases, capital, small and hover vessels alike), and as far as its comms reach.
+        foreach (Vessel v in _game.Zone.Vessels.Where(v => !v.IsWreck && v.Structure.Core != null && (_game.Survivor.Aboard == v || _game.Survivor.Seated == v)).Concat(_game.Reachable()).Distinct())
         {
-            if (v.IsWreck || v.Structure.Core == null) continue;
             bool aboard = _game.Survivor.Aboard == v || _game.Survivor.Seated == v;
-            if (aboard || Slice.Construction.StructureArea.Contains(v, feet, rules)) near.Add((v, aboard ? -1f : Slice.Construction.StructureArea.Distance(v, feet)));
+            near.Add((v, aboard ? -1f : v.Zone == _game.Zone ? Slice.Construction.StructureArea.Distance(v, feet) : float.MaxValue));
         }
         foreach (Device dev in _game.Zone.Devices)
         {
@@ -121,7 +119,11 @@ public sealed class CoreSection : IMenuSection
         _structure.Build(g, new Rect2(body.Position, new Vector2(400, body.Size.Y)));
         float barH = BarStrip(g, v2, body.Position + new Vector2(420, 0), 620);
         var machines = new Rect2(body.Position + new Vector2(420, barH), new Vector2(620, body.Size.Y - barH));
-        if (v2.Machines.Count == 0)
+        bool sends = v2.SendMW > 0;
+        if (sends && g.Tab("core:teleport", new Rect2(machines.Position + new Vector2(v2.Machines.Count * 140, 0), new Vector2(130, 30)), "TELEPORT", _machine == v2.Machines.Count, C.Accent2))
+            _machine = v2.Machines.Count;
+        if (sends && _machine == v2.Machines.Count) Teleports(g, new Rect2(machines.Position + new Vector2(0, 40), new Vector2(machines.Size.X, machines.Size.Y - 40)), v2);
+        else if (v2.Machines.Count == 0)
         {
             g.Caption("MANUFACTURING", machines.Position, machines.Size.X);
             g.Text("NONE", machines.Position + new Vector2(0, 40), C.Dim, 15);
@@ -141,6 +143,39 @@ public sealed class CoreSection : IMenuSection
         {
             Title = $"{v2.Name} storage", Grid = v2.StorageGrid, Vessel = v2, Where = () => v2.Body.Position.ToGodot(),
         }));
+    }
+
+    List<Slice.Orbit.TeleportPad> _pads = new();
+    ulong _padsAt;
+
+    /// <summary>
+    /// The teleport page: every teleporter the sleepers have built, a row each (structure, world, how far), and the send's state: CAP
+    /// while the bank can't pay a send. A row sends you, standing on one of this structure's pads.
+    /// </summary>
+    void Teleports(Gui g, Rect2 r, Vessel v)
+    {
+        Slice.Orbit.Spaceflight flight = _game.Spaceflight;
+        if (Time.GetTicksMsec() - _padsAt > 1000 || _padsAt == 0)
+        {
+            _pads = flight.Pads();
+            _padsAt = Time.GetTicksMsec();
+        }
+        var here = flight.PadUnder(_game.Local.Body);
+        string state = flight.Jumping?.Running == true ? "SENDING" : !v.PowerOn ? "POWER OFF" : !v.CanSend ? "CAP" : here?.Vessel != v ? "OFF PAD" : "READY";
+        g.Text($"{state}   {v.SendMW * v.Power.Rules.SendSeconds:F2} MJ", r.Position, state is "READY" or "SENDING" ? C.Accent2 : C.Danger, 15);
+        float y = r.Position.Y + 30, rowH = 36;
+        for (int i = 0; i < _pads.Count && y + rowH <= r.End.Y; i++, y += rowH + 4)
+        {
+            Slice.Orbit.TeleportPad pad = _pads[i];
+            bool self = pad.Vessel != null && here is var (hv, hc) && hv == pad.Vessel && hc == pad.Cell;
+            var row = new Rect2(r.Position.X, y, r.Size.X, rowH);
+            if (g.Button($"core:teleport:{i}", row, "", C.Accent2, enabled: !self && state == "READY"))
+                flight.Teleport(pad);
+            Color text = self ? C.Dim : C.Text;
+            g.TextIn(HudLayout.Fit(UiTheme.Label, 16, pad.Name.ToUpperInvariant(), 220), new Rect2(row.Position + new Vector2(14, 6), new Vector2(220, 24)), text, 16);
+            g.TextIn(HudLayout.Fit(UiTheme.Label, 16, pad.World, 180), new Rect2(row.Position + new Vector2(244, 6), new Vector2(180, 24)), text, 16);
+            g.TextIn(flight.Away(pad), new Rect2(row.Position + new Vector2(430, 6), new Vector2(row.Size.X - 440, 24)), text, 16, HorizontalAlignment.Right);
+        }
     }
 
     /// <summary>A slot of the structure's bar picked up in the strip.</summary>
@@ -261,16 +296,13 @@ public sealed class StructureSection : IMenuSection
     static Palette C => UiTheme.Colors;
     readonly Game.Game _game;
     readonly Func<Vessel> _vessel;
-    readonly bool _modeSwitch;
     /// <summary>The NUMBERS page is showing (else SETTINGS).</summary>
     public bool ShowNumbers;
 
-    /// <param name="modeSwitch">Show the mode switch: true on the Tab menu only (a screen in the world just says the mode).</param>
-    public StructureSection(Game.Game game, Func<Vessel> vessel, bool modeSwitch = true)
+    public StructureSection(Game.Game game, Func<Vessel> vessel)
     {
         _game = game;
         _vessel = vessel;
-        _modeSwitch = modeSwitch;
     }
 
     public Vector2 PreferredSize => new(500, 900);
@@ -372,7 +404,7 @@ public sealed class StructureSection : IMenuSection
             y += 38;
             return clicked;
         }
-        if (_modeSwitch) y = ModeSwitch(g, v, new Vector2(o.X, y), area.Size.X);
+        y = ModeSwitch(g, v, new Vector2(o.X, y), area.Size.X);
         // The pilot role: whoever holds it flies, and their seat is forward. It can go to anyone in a seat.
         if (v.Flight != null && v.Roles.Seated.Count > 0)
         {
@@ -416,6 +448,7 @@ public sealed class StructureSection : IMenuSection
         string time = p.FuelUnits <= 0 ? "NO FUEL" : double.IsInfinity(left) ? "IDLE"
             : left >= 3600 ? $"{(int)(left / 3600)} h {(int)(left % 3600 / 60):D2} min" : $"{(int)(left / 60)} min {(int)(left % 60):D2} s";
         string burning = p.Burning is string id && v.Storage.Catalogue.TryGet(id, out ItemDef fuel) ? $" · {(fuel.Short ?? fuel.Name).ToUpperInvariant()}" : "";
+        Row("AIR", $"{v.AirLevel * 100:F0}%", v.AirLevel >= 1 ? C.Good : v.AirLevel > 0 ? C.Warn : C.Danger);
         Row("FUEL", $"{p.FuelUnits:F0} U · {time}{burning}", p.FuelUnits <= 0 ? C.Danger : left < 300 ? C.Warn : C.Text);
         // The drives' reach on the jump fuel in storage (the drives themselves come in phase 2).
         foreach (var (function, label) in new[] { ("warp-drive", "WARP"), ("fold-drive", "FOLD DRIVE") })

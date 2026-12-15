@@ -99,6 +99,17 @@ public sealed partial class TreeFx : Node3D
         AddChild(new FallingTree(root, away, height, radius, bark, leaf, crown, body, turn, stump ? 0f : radius * 1.5f, custom));
     }
 
+    /// <summary>
+    /// A tree a harvester has begun to eat where it stands: its own mesh, kept with the stumps (what is left below the cut is
+    /// one when it is eaten).
+    /// </summary>
+    public ShreddingTree Shred(Vector3 root, Mesh body, Basis turn, Color leaf, Color custom, float cut)
+    {
+        var tree = new ShreddingTree(root, body, turn, leaf, custom, cut);
+        _stumps.AddChild(tree);
+        return tree;
+    }
+
     /// <summary>Root holes left where trees were torn out whole (tests).</summary>
     public int Holes { get; private set; }
 
@@ -135,6 +146,48 @@ public sealed partial class TreeFx : Node3D
         var tree = new FlungTree(root, velocity, height, radius, new Color(0.36f, 0.25f, 0.16f), leaf, ground, gravity, body, turn, custom);
         AddChild(tree);
         return tree;
+    }
+}
+
+/// <summary>
+/// A tree eaten where it stands (owner, 12 Dec: harvesters "shred rather than topple"): its own mesh twice, the part below the cut
+/// standing and the part above it sinking through the cut as it is eaten, so it goes down from the point of contact. Nothing falls.
+/// </summary>
+public sealed partial class ShreddingTree : Node3D
+{
+    readonly ShaderMaterial _above;
+    readonly MeshInstance3D _top;
+    readonly float _cut, _height;
+
+    public ShreddingTree(Vector3 root, Mesh body, Basis turn, Color leaf, Color custom, float cut)
+    {
+        Position = root;
+        _cut = cut;
+        _height = (new Transform3D(turn, Vector3.Zero) * body.GetAabb()).End.Y;
+        AddChild(new MeshInstance3D { Mesh = body, MaterialOverride = Clipped(-1f), Basis = turn });
+        AddChild(_top = new MeshInstance3D { Mesh = body, MaterialOverride = _above = Clipped(1f), Basis = turn });
+
+        ShaderMaterial Clipped(float side)
+        {
+            ShaderMaterial m = FallingTree.FallMaterial(leaf, custom);
+            m.SetShaderParameter(PlanetSurface.Fx.Names.Of("cut"), cut);
+            m.SetShaderParameter(PlanetSurface.Fx.Names.Of("cut_side"), side);
+            return m;
+        }
+    }
+
+    /// <summary>How much of it is eaten (0 to 1): the part above the cut that much of the way down through it.</summary>
+    public void Eat(float share)
+    {
+        if (!IsInstanceValid(_top)) return;
+        if (share >= 1f)
+        {
+            _top.QueueFree();
+            return;
+        }
+        float down = Mathf.Max(0f, _height - _cut) * Mathf.Max(0f, share);
+        _top.Position = Vector3.Down * down;
+        _above.SetShaderParameter(PlanetSurface.Fx.Names.Of("cut"), _cut + down);
     }
 }
 

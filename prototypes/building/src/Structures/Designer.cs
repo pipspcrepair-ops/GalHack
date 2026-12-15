@@ -50,6 +50,7 @@ public sealed class Designer
         int r = Turn(rot);
         foreach (Int3 p in Cells(a, b))
         {
+            Take(p, type);
             Block block = Building.Make(S, t, sh, r);
             block.Paint = FacePaint.All(paint);
             S.Set(p, block);
@@ -60,7 +61,11 @@ public sealed class Designer
     /// <summary>Clears a box (every block with a cell in it goes whole).</summary>
     public Designer Carve(Int3 a, Int3 b)
     {
-        foreach (Int3 p in Cells(a, b)) S.Clear(p);
+        foreach (Int3 p in Cells(a, b))
+        {
+            Take(p, "carve");
+            S.Clear(p);
+        }
         return this;
     }
 
@@ -137,7 +142,11 @@ public sealed class Designer
         BlockType t = _cat.Type(type);
         int r = Turn(rot);
         Int3 anchor = Footprint.AnchorFor(t, r, corner);
-        foreach (Int3 c in Footprint.Cells(anchor, t, r)) S.Clear(c);
+        foreach (Int3 c in Footprint.Cells(anchor, t, r))
+        {
+            Take(c, type);
+            S.Clear(c);
+        }
         Block block = Building.Make(S, t, null, r);
         block.Paint = FacePaint.All(paint);
         S.Set(anchor, block);
@@ -151,11 +160,26 @@ public sealed class Designer
     /// <summary>A door across its doorway: the leaf spans the wall, <paramref name="through"/> is the way you walk through it.</summary>
     public Int3 Door(string type, Int3 corner, Dir through) => Put(type, corner, Rot(Dir.PosY, through));
 
-    /// <summary>A flight of stairs rising toward <paramref name="up"/> (two 0.5 m steps a cell).</summary>
-    public Int3 Stairs(Int3 at, Dir up, ushort paint = 0) => Put("stairs", at, Rot(Dir.PosY, up.Opposite()), paint);
+    /// <summary>A stair rising toward <paramref name="up"/>: armour (iron-plated unless said) in the stairs shape, two 0.5 m steps a cell.</summary>
+    public Int3 Stairs(Int3 at, Dir up, ushort paint = 0, string type = "iron-plated")
+    {
+        Fill(at, at, type, paint, "stairs", Rot(Dir.PosY, up.Opposite()));
+        return at;
+    }
 
     /// <summary>A part that hangs on a face by its back (+z): a light on a ceiling or wall, a ladder.</summary>
     public Int3 Mount(string type, Int3 at, Dir onto) => Put(type, at, Rot(onto.Axis() == 1 ? Dir.PosZ : Dir.PosY, onto.Opposite()));
+
+    readonly List<string> _lost = new();
+
+    /// <summary>
+    /// Notes a device (anything but armour) a later fill, carve or put is about to take away: a design that loses one is wrong, and
+    /// <see cref="Text"/> refuses it (a device grown by T7.34 once took the Tank's, Frigate's and Tender's generators out silently).
+    /// </summary>
+    void Take(Int3 c, string by)
+    {
+        if (S.TryGetBlock(c, out Int3 at, out Block old) && !S.TypeOf(old).IsArmor) _lost.Add($"{S.TypeOf(old).Id} at {at} (by {by} at {c})");
+    }
 
     int Turn(string rot)
     {
@@ -170,33 +194,50 @@ public sealed class Designer
     /// <summary>Told which cells took a frame block (the blueprint test prints them).</summary>
     public static System.Action<string> OnFrames;
 
+    /// <summary>Space a design keeps empty for what it carries (a hangar's bay): nothing added after, such as a capacitor bank, goes in it.</summary>
+    public readonly HashSet<Int3> Bays = new();
+
+    public Designer Bay(Int3 a, Int3 b)
+    {
+        Bays.UnionWith(Cells(a, b));
+        return this;
+    }
+
     /// <summary>The cells where <see cref="Cap"/> closed a ramp end with a plain block for want of a piece that carries the line on.</summary>
     public readonly List<Int3> Frames = new();
 
-    /// <summary>
-    /// Fills each open triangular ramp side that looks onto outside air with the corner, inverted corner, slope or wedge, in
-    /// whatever turn, whose own face matches it exactly and that leaves the fewest open sides, until none are left or no piece
-    /// helps. Cells near doors, stairs and ladders and in line with an exhaust are left clear.
-    /// </summary>
-    public Designer Cap()
+    /// <summary>The cells kept clear round a structure's doors, stairs, ladders and chairs, and along its thrusters' and hover plates' exhaust (5 cells).</summary>
+    public static HashSet<Int3> Keep(Structure s)
     {
         var keep = new HashSet<Int3>();
-        foreach (var (p, b) in S.Blocks())
+        foreach (var (p, b) in s.Blocks())
         {
-            BlockType t = S.TypeOf(b);
-            if (t.IsDoor || t.Function == "stairs" || t.IsLadder || t.IsCommandChair)
+            BlockType t = s.TypeOf(b);
+            bool stairs = t.IsArmor && s.ShapeOf(b).IsStairs;
+            if (t.IsDoor || stairs || t.IsLadder || t.IsCommandChair)
             {
-                int r = t.Function == "stairs" || t.IsCommandChair ? 1 : 2;
-                foreach (Int3 c in S.CellsOf(p, b))
+                int r = stairs || t.IsCommandChair ? 1 : 2;
+                foreach (Int3 c in s.CellsOf(p, b))
                     foreach (Int3 o in Cells(c - new Int3(r, r, r), c + new Int3(r, r, r))) keep.Add(o);
             }
             bool jet = t.IsThruster || t.Function == "hover";
             if (!jet) continue;
             Dir away = Orientations.ToWorld(b.Rot, t.IsThruster ? Dir.PosZ : Dir.NegY);
-            foreach (Int3 c in S.CellsOf(p, b))
+            foreach (Int3 c in s.CellsOf(p, b))
                 for (int k = 1; k <= 5; k++) keep.Add(c + away.Vec() * k);
         }
-        string[] shapes = { "corner", "invcorner", "slope", "wedge" };
+        return keep;
+    }
+
+    /// <summary>
+    /// Fills each open triangular ramp side that looks onto outside air with the corner, inverted corner, slope or 1:2 slope, in
+    /// whatever turn, whose own face matches it exactly and that leaves the fewest open sides, until none are left or no piece
+    /// helps. Cells near doors, stairs and ladders and in line with an exhaust are left clear.
+    /// </summary>
+    public Designer Cap()
+    {
+        HashSet<Int3> keep = Keep(S);
+        string[] shapes = { "corner", "invcorner", "slope", "slope-2-low" };
         // Each other open side takes the piece whose face matches it, chained up to five deep, when that leaves fewer open sides.
         var whole = System.Diagnostics.Stopwatch.StartNew();
         var faceClock = System.Diagnostics.Stopwatch.StartNew();
@@ -254,6 +295,7 @@ public sealed class Designer
     /// <summary>The blueprint's text: the description as comments, then the canonical blocks.</summary>
     public string Text(string description)
     {
+        if (_lost.Count > 0) throw new InvalidOperationException($"{S.Name} loses {_lost.Count} device(s) it placed: {string.Join("; ", _lost)}");
         if (Seal)
         {
             Cap();

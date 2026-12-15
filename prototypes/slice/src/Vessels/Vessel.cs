@@ -105,35 +105,41 @@ public sealed partial class Vessel
     }
 
     /// <summary>Switches every block of a kind with a switch of its own (lamps, turrets) on or off: its Off flag, which its glow, its light, its parts and its draw follow.</summary>
-    public void SwitchBlocks(Func<BlockType, bool> which, bool on)
+    public void SwitchBlocks(Func<BlockType, bool> which, bool on) => FlagBlocks(t => t.Switches && which(t), BlockFlags.Off, !on, t => t.IsLight);
+
+    /// <summary>
+    /// Sets or clears a flag on every block of the types picked (a lamp switched off, a mining laser in its other mode). Where every block
+    /// changed is of a type <paramref name="looksOnly"/> says only looks different by it (nothing collides or weighs differently), only
+    /// their chunks are redrawn, within the frame's budget.
+    /// </summary>
+    public void FlagBlocks(Func<BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly)
     {
-        bool changed = false, others = Structure.DirtyChunks.Count > 0, lampsOnly = true;
+        bool changed = false, others = Structure.DirtyChunks.Count > 0, looks = true;
         foreach (var (cell, block) in Structure.Blocks().ToList())
         {
             Block b = block;
             BlockType t = Structure.TypeOf(b);
-            if (!t.Switches || !which(t) || b.Off == !on) continue;
-            b.Flags ^= BlockFlags.Off;
+            if (!which(t) || (b.Flags & flag) != 0 == set) continue;
+            b.Flags ^= flag;
             Structure.Set(cell, b);
             changed = true;
-            lampsOnly &= t.IsLight;
+            looks &= looksOnly(t);
         }
         if (!changed) return;
-        if (others || !lampsOnly) ApplyEdits();
+        if (others || !looks) ApplyEdits();
         else
         {
-            // Only lamps switched: nothing collides or weighs differently, so only their chunks are redrawn, within the frame's budget.
             View.Queue(Structure.DirtyChunks);
             Structure.DirtyChunks.Clear();
         }
     }
 
-    /// <summary>Switches its core's artificial gravity (it also needs power to work: an outage drops it).</summary>
+    /// <summary>Switches its core's artificial gravity (it also needs its draw met to work: <see cref="GravityHolds"/>).</summary>
     public void SetGravity(bool on)
     {
         Structure.GravityOn = on;
         if (Body.Core == null) return;
-        Body.Core.On = on && Powered;
+        Body.Core.On = GravityHolds;
         Cabin.SetGravity(Body.Core);
     }
 
@@ -146,25 +152,36 @@ public sealed partial class Vessel
         else Structure.SystemsOff.Add(system);
     }
 
-    bool _hasPod;
-    int _podVersion = -1;
+    double _lifeAir;
+    int _lifeVersion = -1;
 
-    /// <summary>A life support pod is on it.</summary>
-    public bool HasLifeSupportPod
+    /// <summary>mÂ³ of sealed interior its Life Support units keep aired, all of them together wherever they stand.</summary>
+    public double LifeSupportAir
     {
         get
         {
-            if (_podVersion != Structure.Version)
-            {
-                _podVersion = Structure.Version;
-                _hasPod = Structure.Blocks().Any(b => Structure.TypeOf(b.block).IsLifeSupport);
-            }
-            return _hasPod;
+            if (_lifeVersion != Structure.Version) (_lifeAir, _lifeVersion) = (StructureStats.Compute(Structure).LifeSupportAir, Structure.Version);
+            return _lifeAir;
         }
     }
 
-    /// <summary>Its life support keeps its sealed rooms' air and warmth: a pod aboard, powered and switched on. Off, or with no pod, they drift as they would unpowered.</summary>
-    public bool LifeSupport => Powered && SystemOn(StructureBar.LifeSupport) && HasLifeSupportPod;
+    /// <summary>
+    /// How much of its sealed rooms' air its life support keeps, 0 to 1, one level shared by every sealed room: its units' air over its
+    /// sealed interior's volume, at most 1 (owner, 12 Dec: "The amount of life support needed depends on the interior volume of the
+    /// ship. It doesn't care where life support blocks are place"). None when it is off, unpowered or has no unit.
+    /// </summary>
+    public double AirLevel
+    {
+        get
+        {
+            if (!Powered || !SystemOn(StructureBar.LifeSupport) || LifeSupportAir <= 0) return 0;
+            int volume = Rooms.Sealed.Sum(r => r.Cells.Count);
+            return volume == 0 ? 1 : Math.Min(1, LifeSupportAir / volume);
+        }
+    }
+
+    /// <summary>Its life support keeps its sealed rooms' air full (<see cref="AirLevel"/> 1); short of that their air is thin, and with none they drift as they would unpowered.</summary>
+    public bool LifeSupport => AirLevel >= 1;
 
     StructureBar _bar;
 
@@ -222,6 +239,9 @@ public sealed partial class Vessel
 
     /// <summary>How far the seat stands above the floor its sitter's feet rest on, m (the figure's legs reach down to it).</summary>
     public float SeatDrop { get; private set; }
+
+    /// <summary>How its sitter sits on the seat (<see cref="Sitting"/>).</summary>
+    public Slice.Player.SitPose Sitter { get; private set; }
 
     string _legsKey = "";
 
@@ -285,6 +305,24 @@ public sealed partial class Vessel
         }
     }
 
+    /// <summary>Its best comms block's reach (data: slice.json comms), with power to it; null with none.</summary>
+    public Slice.Game.SliceRules.CommsReach Comms
+    {
+        get
+        {
+            if (_commsVersion != Structure.Version)
+            {
+                _commsVersion = Structure.Version;
+                var reaches = Zone.Data.Rules.Comms;
+                _comms = Structure.Blocks().Select(b => reaches.GetValueOrDefault(Structure.TypeOf(b.block).Id)).Where(r => r != null).MaxBy(r => (r.Rank, r.Metres));
+            }
+            return Powered ? _comms : null;
+        }
+    }
+
+    Slice.Game.SliceRules.CommsReach _comms;
+    int _commsVersion = -1;
+
     /// <summary>Whether a working weather forecast block is on it: one aboard, and power to it.</summary>
     public bool Forecasting
     {
@@ -321,6 +359,7 @@ public sealed partial class Vessel
             Label = s.Name,
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
+            Inertia = mass.Inertia,
             DragArea = s.Count > 0 ? StructureBridge.DragArea(s) : 1f,
             Shape = s.Count > 0 ? StructureBridge.ShapeOf(s) : new StuckShape(0.5f, 0.25f, 0.25f),
             Position = at,
@@ -358,6 +397,7 @@ public sealed partial class Vessel
             Label = s.Name,
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
+            Inertia = mass.Inertia,
             DragArea = 1f,
             Integrity = HullPoints(zone, mass.Mass), // a base's blocks are as tough as a ship's
             Shape = StructureBridge.ShapeOf(s),
@@ -497,6 +537,7 @@ public sealed partial class Vessel
             MassProperties mass = StructureBridge.Mass(Structure);
             Body.Mass = mass.Mass;
             Body.CenterOfMass = mass.CenterOfMass;
+            Body.Inertia = mass.Inertia;
             Body.Shape = StructureBridge.ShapeOf(Structure);
             Body.DragArea = StructureBridge.DragArea(Structure);
             // Hull points follow what was built (a vessel starts as one core), and don't shrink as it's shot away.
@@ -588,15 +629,19 @@ public sealed partial class Vessel
 
     void SitAt(Int3 anchor, in Block chair)
     {
-        Seat = StructureBridge.SeatPoint(Structure, anchor, chair);
-        Eye = StructureBridge.EyePoint(Structure, anchor, chair);
+        Seat = SitPoint(Structure, anchor, chair);
         BlockType type = Structure.TypeOf(chair);
         Part desk = DeviceDetail.Desk(type);
         // No console of its own: the chair's front edge at the seat's height.
         N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
-        SeatDrop = FloorUnder(Structure.TypeOf(chair), Structure.Grid.CellSize);
+        (_, SeatDrop, Sitter, _) = Sitting(Structure, chair, at: anchor);
+        // The eye is the sleeper's own as it sits there: at its face (the chair's old eye point is in the drawn chest, SeatedTest).
+        Slice.Player.Sitter who = Slice.Player.CharacterModel.Sitter;
+        who.Pose(SeatDrop, Sitter);
+        Vector3 eye = who.Eye + Vector3.Down * SeatDrop;
+        Eye = Seat.Value + Orientations.Matrix(chair.Rot).Apply(new N.Vector3(eye.X, eye.Y, eye.Z));
     }
 
     /// <summary>
@@ -609,7 +654,7 @@ public sealed partial class Vessel
     /// </summary>
     public static N.Vector3[] StandSpotsOf(Structure s, Int3 anchor, in Block chair)
     {
-        N.Vector3 seat = s.TypeOf(chair).Seat, from = s.PointOf(anchor, chair, seat);
+        N.Vector3 seat = SitOf(s, chair), from = s.PointOf(anchor, chair, seat);
         var turn = Orientations.Matrix(chair.Rot);
         var spots = new List<N.Vector3>(5);
         foreach (N.Vector3 face in new[] { N.Vector3.UnitZ, N.Vector3.UnitX, -N.Vector3.UnitX, -N.Vector3.UnitZ })
@@ -642,6 +687,91 @@ public sealed partial class Vessel
         return true;
     }
 
+    /// <summary>Where a sleeper's hips rest in a chair, in its -0.5..0.5 box: on its seat, the seated body and its pack against the backrest.</summary>
+    static N.Vector3 SitOf(Structure s, in Block chair) => Sitting(s, chair).Sit;
+
+    /// <summary>
+    /// How a body sits in a seat, by the seat's look (the sleeper unless <paramref name="who"/> is given): where its hips go in the
+    /// seat's -0.5..0.5 box (against the backrest, see <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor
+    /// under the feet, m, how the body sits on its pan (<see cref="Slice.Player.Sitter.SitOn"/>), and whether it fits: nothing of it, so
+    /// seated, passes into any part of the seat (<see cref="Slice.Player.Sitter.Refusal"/>), its dress folded onto the seat's own parts. A body that doesn't fit a seat never sits in it.
+    /// Worked out once a look and body.
+    /// </summary>
+    public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null, Int3? at = null)
+    {
+        who ??= Slice.Player.CharacterModel.Sitter;
+        BlockType look = s.LookOf(seat);
+        if (at == null && _sitting.TryGetValue((look, who), out var known)) return known;
+        float cell = s.Grid.CellSize;
+        N.Vector3 seatAt = look.Seat, size = look.Size.ToVector3() * cell, sit = seatAt;
+        float drop = 0f;
+        var pose = new Slice.Player.SitPose(0.09f, 0f);
+        Aabb[] own = null;
+        // Its pan: the parts whose top is the seat's.
+        var pan = look.Parts.Where(p => MathF.Abs((p.Max.Y - seatAt.Y) * size.Y) < 0.01f).ToList();
+        float front = pan.Min(p => p.Min.Z);
+        // Back against what is behind it as high as it sits, or as far forward as brings the back of its knees past the pan's front
+        // edge (a deep seat: one forward slide, the larger need; PLANNING, 14 Dec), and how it sits on its pan there: once more, settled.
+        for (int pass = 0; pass < 2; pass++)
+        {
+            float rise = pose.Rise;
+            sit = look.SitPoint(p => who.Behind((p.Min.X - seatAt.X) * size.X, (p.Max.X - seatAt.X) * size.X, (p.Min.Y - seatAt.Y) * size.Y, (p.Max.Y - seatAt.Y) * size.Y, rise));
+            sit.Z = MathF.Min(sit.Z, front + who.Knees / size.Z);
+            // (Never so far forward that the pelvis leaves the pan: owner, 14 Dec, "he not even sitting on the seat anymore".)
+            sit.Z = MathF.Max(sit.Z, front + who.Perch / size.Z);
+            drop = FloorUnder(look, sit, cell);
+            // The seat's parts in the figure's frame (feet on the floor under the hips, -z ahead as the seat's).
+            Aabb Box(Part p) => new(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot());
+            own = look.Parts.Concat(look.Detail).Select(Box).ToArray();
+            pose = who.SitOn(drop, pan.Select(Box).ToList(), own);
+        }
+        // Where it stands in a structure, what stands round it too (a desk drawn up to it: the forearms rest on its top, the dress folds onto it).
+        var parts = own.ToList();
+        if (at is Int3 anchor) parts.AddRange(Beside(s, anchor, seat, sit, drop));
+        pose = who.Rested(drop, pose with { Seat = parts.ToArray() }, parts);
+        who.Pose(drop, pose);
+        var sitting = (sit, drop, pose, who.Fits(parts));
+        return at == null ? _sitting[(look, who)] = sitting : sitting;
+    }
+
+    /// <summary>The parts of the blocks next to a seat above its floor, as boxes in its sitter's frame (feet at the origin, -z ahead), m.</summary>
+    static IEnumerable<Aabb> Beside(Structure s, Int3 anchor, Block seat, N.Vector3 sit, float drop)
+    {
+        float cell = s.Grid.CellSize;
+        Basis turn = VesselRoles.BasisOf(s, anchor);
+        Transform3D frame = new Transform3D(turn, (s.PointOf(anchor, seat, sit) * cell).ToGodot() - turn.Y * drop).AffineInverse();
+        var near = new HashSet<Int3>();
+        foreach (Int3 c in s.CellsOf(anchor, seat))
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (s.TryGetBlock(new Int3(c.X + dx, c.Y + dy, c.Z + dz), out Int3 a, out _) && a != anchor) near.Add(a);
+        foreach (Int3 a in near)
+        {
+            Block b = s.Get(a);
+            BlockType look = s.LookOf(b);
+            foreach (Part p in look.Parts.Concat(look.Detail))
+            {
+                Vector3 lo = Vector3.Inf, hi = -Vector3.Inf;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 v = frame * (s.PointOf(a, b, new N.Vector3((k & 1) == 0 ? p.Min.X : p.Max.X, (k & 2) == 0 ? p.Min.Y : p.Max.Y, (k & 4) == 0 ? p.Min.Z : p.Max.Z)) * cell).ToGodot();
+                    lo = lo.Min(v);
+                    hi = hi.Max(v);
+                }
+                if (hi.Y > FloorTop) yield return new Aabb(lo, hi - lo); // (not the floor its feet stand on: SeatedTest checks them on it)
+            }
+        }
+    }
+    const float FloorTop = 0.01f;
+    static readonly Dictionary<(BlockType, Slice.Player.Sitter), (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits)> _sitting = new();
+
+    /// <summary>Whether a body fits a seat (<see cref="Sitting"/>): whatever picks a seat for someone asks, and takes another or stands if not.</summary>
+    public static bool Fits(Structure s, in Block seat, Slice.Player.Sitter who, Int3? at = null) => Sitting(s, seat, who, at).Fits;
+
+    /// <summary>Where a sleeper's hips rest in a chair, structure frame, m (<see cref="SitOf"/>).</summary>
+    public static N.Vector3 SitPoint(Structure s, Int3 anchor, in Block chair) => s.PointOf(anchor, chair, SitOf(s, chair)) * s.Grid.CellSize;
+
     /// <summary>Where a seated person's feet come down, m ahead of the seat point: past the seat's front edge, short of a console.</summary>
     const float FeetAhead = 0.4f;
 
@@ -650,9 +780,9 @@ public sealed partial class Vessel
     /// parts under the feet and below the seat (a cockpit's floor), or the bottom of its box (an open
     /// chair stands on the block under it). The chair faces -z in its own frame.
     /// </summary>
-    static float FloorUnder(BlockType t, float cell)
+    static float FloorUnder(BlockType t, N.Vector3 seat, float cell)
     {
-        N.Vector3 size = t.Size.ToVector3() * cell, seat = t.Seat;
+        N.Vector3 size = t.Size.ToVector3() * cell;
         float z = seat.Z - FeetAhead / size.Z, floor = -0.5f;
         foreach (Part p in t.Parts)
             if (!p.ClosedOnly && p.Max.Y < seat.Y - 0.02f && p.Min.X <= seat.X && p.Max.X >= seat.X && p.Min.Z <= z && p.Max.Z >= z)
@@ -738,10 +868,14 @@ public sealed partial class Vessel
     // ---- Helpers ----------------------------------------------------------------------------
 
     /// <summary>How far a structure-frame point is from the nearest solid block, m, looking no farther than <paramref name="max"/>.</summary>
-    public float DistanceFromHull(N.Vector3 local, float max)
+    public float DistanceFromHull(N.Vector3 local, float max) => DistanceFromHull(local, max, out _);
+
+    /// <summary>The same, and the nearest point of its hull (its own frame; <paramref name="local"/> itself when nothing is within <paramref name="max"/>).</summary>
+    public float DistanceFromHull(N.Vector3 local, float max, out N.Vector3 nearest)
     {
         float cell = Structure.Grid.CellSize, best = max;
         var half = new N.Vector3(cell * 0.5f);
+        nearest = local;
         Int3 c = StructureBridge.CellAt(Structure, local);
         int r = (int)System.MathF.Ceiling(max / cell);
         for (int z = -r; z <= r; z++)
@@ -750,8 +884,11 @@ public sealed partial class Vessel
                 {
                     var p = new Int3(c.X + x, c.Y + y, c.Z + z);
                     if (!Structure.TryGet(p, out Block b) || !Structure.IsSolid(b)) continue;
-                    N.Vector3 d = N.Vector3.Max(N.Vector3.Abs(local - StructureBridge.CellCenter(Structure, p)) - half, N.Vector3.Zero);
-                    best = System.MathF.Min(best, d.Length());
+                    N.Vector3 centre = StructureBridge.CellCenter(Structure, p), on = N.Vector3.Clamp(local, centre - half, centre + half);
+                    float d = N.Vector3.Distance(local, on);
+                    if (d >= best) continue;
+                    best = d;
+                    nearest = on;
                 }
         return best;
     }

@@ -114,14 +114,14 @@ public partial class BaseBuildTest : FocusScene
         }
         foreach (int x in Play.CloseMenu()) yield return x;
         int had = stacks.Sum(s => Pack[Play.BlockItem(s.Item1)]), built = 0;
-        var steps = new (int slot, Int3 on, Dir face)[]
+        var steps = new (string block, int slot)[] { ("container", 4), ("container", 4), ("generator", 5), ("smallfab", 6), ("steel", 8), ("steel", 8) };
+        foreach (var (block, slot) in steps)
         {
-            (4, Int3.Zero, Dir.PosX), (4, new Int3(1, 0, 0), Dir.PosX), (5, Int3.Zero, Dir.NegX), (6, Int3.Zero, Dir.PosZ), (8, Int3.Zero, Dir.NegZ), (8, new Int3(0, 0, -1), Dir.NegZ),
-        };
-        foreach (var (slot, on, face) in steps)
+            var (on, face) = Play.RoomFor(_base, block);
             foreach (int x in PlaceOn(slot, on, face, p => built += p ? 1 : 0)) yield return x;
+        }
         int used = had - stacks.Sum(s => Pack[Play.BlockItem(s.Item1)]);
-        Check(built == steps.Length && used == steps.Length && _base.Structure.Count == steps.Length + 1,
+        Check(built == steps.Length && used == steps.Length && _base.Structure.BlockCount == steps.Length + 1,
             $"{built} of {steps.Length} blocks built onto the base by looking and clicking, each using one from its stack ({used} used)");
         Check(Pack.Grid[8].IsEmpty && Pack[Play.BlockItem("steel")] == 0, "the steel stack is used up: its toolbar slot is empty");
     }
@@ -146,10 +146,17 @@ public partial class BaseBuildTest : FocusScene
     {
         string steel = Play.BlockItem("steel");
         int stock = Pack[steel];
-        Int3 end = new(0, 0, -2);
-        foreach (int x in StandOff(end, Dir.NegZ)) yield return x;
+        // Our block: a steel block on the base held by one face only (nothing else rests on it), found on the base as built; shot from the
+        // side across from that face, and put back on it.
+        GalHack.Structures.Structure s = _base.Structure;
+        BlockType steelType = _game.Zone.Data.Catalogue.Type("steel");
+        var (end, open) = s.Blocks().Where(b => s.TypeOf(b.block) == steelType && Dirs.All.Count(d => s.Has(b.pos + d.Vec())) == 1)
+            .SelectMany(b => new[] { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ }.Select(d => (b.pos, d)))
+            .Where(t => s.Has(t.pos - t.d.Vec())).Cast<(Int3, Dir)?>().FirstOrDefault()
+            ?? throw new InvalidOperationException($"no steel block on {s.Name} held by one side face only");
+        foreach (int x in StandOff(end, open)) yield return x;
         foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
-        foreach (int x in Drive.LookAt(_base.ToWorld(StructureBridge.CellCenter(_base.Structure, end) + new N.Vector3(0, 0, -0.45f)), 6)) yield return x;
+        foreach (int x in Drive.LookAt(_base.ToWorld(StructureBridge.CellCenter(s, end) + open.Normal() * 0.45f), 6)) yield return x;
         foreach (int x in Drive.Click()) yield return x;
         foreach (int x in Drive.Wait(3)) yield return x;
         Check(!_base.Structure.Has(end) && Pack[steel] == stock + 1, "the Sleeper tool's blast takes our block down and gives its item back to the bag");
@@ -159,7 +166,7 @@ public partial class BaseBuildTest : FocusScene
             foreach (int x in Play.BlockToToolbar("steel", 8)) yield return x;
             foreach (int x in Play.CloseMenu()) yield return x;
         }
-        foreach (int x in PlaceOn(8, new Int3(0, 0, -1), Dir.NegZ, _ => { })) yield return x;
+        foreach (int x in PlaceOn(8, end - open.Vec(), open, _ => { })) yield return x;
         Check(_base.Structure.Has(end) && Pack[steel] == stock, "and it goes back on from the toolbar");
     }
 

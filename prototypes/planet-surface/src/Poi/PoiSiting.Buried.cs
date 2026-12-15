@@ -267,18 +267,18 @@ public static partial class PoiSiting
         b.AppendLine($"block {WellHi + 1}..{RoomX} 1..{RoomTop - 1} -{RoomZ} steel paint=wall");
         b.AppendLine($"block {WellLo}..{WellHi} {RoomTop - 1} -{RoomZ} steel paint=hazard");
         b.AppendLine($"block -{RoomX}..{RoomX} {RoomTop} -{RoomZ}..{RoomZ} steel paint=wall");
-        // Its life support, high in the corner by the door, clear of the pods, the lockers and the way out.
-        b.AppendLine($"block {RoomX - 1} {RoomTop - 1} -{RoomZ - 1} life-support-pod");
+        // Its Life Support, standing to the ceiling in the corner by the door, clear of the pods, the lockers and the way out.
+        b.AppendLine($"block {RoomX - 1} {RoomTop - 2} -{RoomZ - 1} life-support-t1");
 
-        // The stairwell: a landing at the door, then a stairs block up each metre (two 0.5 m steps,
-        // the riser the stairs always had), the ground outside meeting the top one's upper tread.
+        // The stairwell: a landing at the door, then a block in the stairs shape up each metre (two 0.5 m
+        // steps, the riser the stairs always had), the ground outside meeting the top one's upper tread.
         // Under the open sky its roof has fallen in; below ground it is roofed over.
         for (int k = 0; k <= steps; k++)
         {
             int z = -(RoomZ + 1 + k);
             string paint = k % 2 == 0 ? "floor" : "wall";
             b.AppendLine(k == 0 ? $"block {WellLo - 1}..{WellHi + 1} 0 {z} steel paint={paint}" : $"block {WellLo - 1}..{WellHi + 1} 0..{k - 1} {z} steel paint={paint}");
-            if (k >= 1) b.AppendLine($"block {WellLo}..{WellHi} {k} {z} stairs rot=+y+z paint={paint}");
+            if (k >= 1) b.AppendLine($"block {WellLo}..{WellHi} {k} {z} steel stairs rot=+y+z paint={paint}");
             bool roof = roofed(k);
             int wallTop = roof ? k + BuriedPlan.RoofAbove - 1 : k + 1;
             b.AppendLine($"block {WellLo - 1} {(k == 0 ? 1 : k)}..{wallTop} {z} steel paint=wall");
@@ -549,7 +549,7 @@ public static partial class PoiSiting
                 float zc = BuriedPlan.StepZ(k), half = Floor;
                 bool roofed = Roofed(site, k);
                 float top = roofed ? (k + BuriedPlan.RoofAbove) * Cell + Floor : (k + 1) * Cell + Floor;
-                // The top step: dug only from its stairs block up. Under it the ground can stay (the steps below are solid to the
+                // The top step: dug only from its stair up. Under it the ground can stay (the steps below are solid to the
                 // floor), and cells dug there that reach past its riser left a slot in front of it; over its lower tread the ground's
                 // cell (centred 2 cm under the tread) goes. Its front meets the ground outside: no margin there.
                 bool last = k == site.Steps;

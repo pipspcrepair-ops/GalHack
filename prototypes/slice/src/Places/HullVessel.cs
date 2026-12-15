@@ -27,8 +27,8 @@ namespace Slice.Places;
 /// tall, rooms off the corridors for what a crew needs (bridge, officers, quarters, galley, medbay, workshop, stores,
 /// reactor, generators, the core room), switchback stairs, doors that open by hand. Its devices are the player's
 /// real parts sized from the catalogue: thrusters in the nacelles, lift engines in the keel under the halls, a
-/// reactor of generators, gyros and a warp drive by the engines, turrets on the roof, cargo containers, a cockpit
-/// and command chairs on the bridge, and no core, only the seat for one. Every room is lit for its purpose and
+/// reactor of generators, gyros and a warp drive by the engines, turrets on the roof, cargo containers, command
+/// chairs on the bridge, and no core, only the seat for one. Every room is lit for its purpose and
 /// dressed by the decorations library, as a house's rooms are (RoomDecor, the interiors proof). The crash's tears
 /// and crushing come from the plan, the years' damage from the state, and enough always comes through to fly.
 /// </summary>

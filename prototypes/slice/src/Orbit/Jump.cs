@@ -5,8 +5,11 @@ using N = System.Numerics;
 
 namespace Slice.Orbit;
 
-/// <summary>Where a jump puts the structure: the zone, and its place and turn there, at rest in that zone's frame.</summary>
-public readonly record struct JumpArrival(SurfaceZone Zone, N.Vector3 Position, N.Quaternion Rotation);
+/// <summary>
+/// Where a jump puts the structure: the zone, and its place and turn there, at rest in that zone's frame. A sleeper sent alone (a
+/// teleport) stands at the place, aboard <paramref name="Aboard"/> if one is given.
+/// </summary>
+public readonly record struct JumpArrival(SurfaceZone Zone, N.Vector3 Position, N.Quaternion Rotation, Vessel Aboard = null);
 
 /// <summary>
 /// The one thing the next jump is aimed at (solar-systems.md section 8 item 16): a body of this system, picked on the system
@@ -52,8 +55,9 @@ public interface IJumpDestination
 }
 
 /// <summary>
-/// One jump, from the drive's spool to the arrival: shared by the warp drive and the fold drive. <see cref="Spaceflight"/>
-/// runs it every physics tick (<see cref="Spaceflight.StartJump"/>).
+/// One jump, from the drive's spool to the arrival: shared by the warp drive, the fold drive and the teleporter (a jump with no
+/// carrier, the sleeper alone, paid as it is sent and straight into the tunnel). <see cref="Spaceflight"/> runs it every physics
+/// tick (<see cref="Spaceflight.StartJump"/>).
 /// <list type="number">
 /// <item><b>Spool.</b> The drive spools on its structure's power (<see cref="GalHack.Items.Bridge.StructurePower.Engage"/>);
 /// the destination starts being made. It can be called off (<see cref="Spaceflight.CancelJump"/>); power lost calls it off.</item>
@@ -68,9 +72,10 @@ public sealed class Jump
 {
     public enum Stage { Spool, Tunnel, Arriving, Done, Cancelled }
 
+    /// <summary>The structure that jumps, everyone aboard with it; null: the sleeper alone (a teleport).</summary>
     public readonly Vessel Carrier;
 
-    /// <summary>The drive's block function ("warp-drive", "fold-drive") and the distance its fuel is burnt for (AU, LY).</summary>
+    /// <summary>The drive's block function ("warp-drive", "fold-drive", "teleporter") and the distance its fuel is burnt for (AU, LY).</summary>
     public readonly string Drive;
     public readonly double Distance;
 

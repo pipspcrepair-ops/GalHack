@@ -146,6 +146,7 @@ public partial class Spaceflight : Node
         if (s.Seated == null && s.Body.Frame != null && s.Legs.Floating) Riding.SetUp(s.Body, N.Vector3.UnitY);
         JetpackInZeroG(s);
         TickJump(delta);
+        TickLit(delta);
         if (Jumping?.Holding == true) { } // held in the tunnel: no crossing
         else if (_pending != null)
         {
@@ -379,7 +380,7 @@ public partial class Spaceflight : Node
             _surfaceFar = g.Camera.Far;
             HoldSurfaceBehind();
         }
-        if (down && to != Below) Toward(to); // straight from one body's ground or space onto another's (waking again)
+        if (down && !(Here != null ? Here.Surface == to : to == Below)) Toward(to); // straight from one body's ground or space onto another's (waking again, a teleport)
         if (down) ReleaseSurface();
         string laid = Ms(watch);
         to.Visible = true;

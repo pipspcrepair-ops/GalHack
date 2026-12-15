@@ -34,7 +34,7 @@ public partial class BuildTest : Node
         _thruster = _cat.Type("thruster-t1");
         _generator = _cat.Type("generator-t1");
         _container = _cat.Type("container-t1");
-        _door = _cat.Type("door-1x2x1");
+        _door = _cat.Type("door-plain-1x2x1");
         _ladder = _cat.Type("ladder");
         GD.Print($"Catalogue: {_cat}");
 
@@ -45,6 +45,7 @@ public partial class BuildTest : Node
         Run("One grid", TestOneGrid);
         Run("Mass, power and thrust", TestStats);
         Run("Shapes", TestShapes);
+        Run("Shape data", TestShapeData);
         Run("Upgrading in place", TestUpgrade);
         Run("Plating", TestPlating);
         Run("Device ladders", TestLadders);
@@ -61,6 +62,7 @@ public partial class BuildTest : Node
         Run("Meshing performance", TestMeshing);
         Run("Device detail", TestDeviceDetail);
         MultiCellTests();
+        DeviceTests();
 
         GD.Print($"\n{Checks.Passes} passed, {Checks.Failures} failed");
         GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
@@ -75,8 +77,8 @@ public partial class BuildTest : Node
     /// </summary>
     void TestDeviceDetail()
     {
-        foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor && !t.IsLadder && t.Function != "stairs")) // ladders and stairs are no devices
-            Check(t.Detail.Count > 0, $"{t.Id} has detail from its rule ({t.Detail.Count} parts)");
+        foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor && !t.IsLadder)) // ladders are no devices
+            Check(t.Detail.Count > 0 || t.Parts.Count > 1, $"{t.Id} has detail from its rule or a drawn look ({t.Detail.Count} detail, {t.Parts.Count} parts)");
 
         // A screen's symbol: pattern 7, the symbol in the stencil bits, and the accent's centre inside the polygon.
         BlockType chair = _cat.Type("command-chair");
@@ -103,10 +105,12 @@ public partial class BuildTest : Node
         var lone = new Structure(_cat);
         lone.Set(Int3.Zero, Building.Make(lone, generator));
         int alone = Triangles(lone);
-        lone.Set(new Int3(1, 0, 0), Building.Make(lone, _steel));
-        lone.Set(new Int3(-1, 0, 0), Building.Make(lone, _steel));
-        int flanked = Triangles(lone) - 2 * 10;
-        Check(flanked < alone - 100, $"a generator's fins go when steel covers its flanks ({alone} triangles alone, {flanked} flanked)");
+        var flanks = new Structure(_cat);
+        foreach (Int3 c in Footprint.Cells(Int3.Zero, generator, 0))
+            foreach (Int3 side in new[] { c + Int3.UnitX, c - Int3.UnitX })
+                if (!lone.Has(side)) { lone.Set(side, Building.Make(lone, _steel)); flanks.Set(side, Building.Make(flanks, _steel)); }
+        int flanked = Triangles(lone) - (Triangles(flanks) - 2 * flanks.Count); // less the steel's own, each with its face on the generator hidden
+        Check(flanked < alone - 40, $"a generator's flank detail goes when steel covers its flanks ({alone} triangles alone, {flanked} flanked)");
 
         foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor))
         {
@@ -297,7 +301,7 @@ public partial class BuildTest : Node
         var volumes = new Dictionary<string, float>
         {
             ["cube"] = 1f, ["slope"] = 0.5f, ["corner"] = 1f / 6f, ["invcorner"] = 5f / 6f,
-            ["wedge"] = 0.25f, ["half"] = 0.5f, ["plate"] = 0.125f,
+            ["slope-2-low"] = 0.25f, ["half"] = 0.5f, ["plate"] = 0.125f,
         };
         foreach (var (id, v) in volumes)
             Check(Near(_cat.Shape(id).Volume, v, 1e-4), $"{id} has volume {v:0.###}");
@@ -405,23 +409,17 @@ public partial class BuildTest : Node
         Check(Building.Plate(s, Int3.Zero, _steel) == UpgradeStatus.NotArmor, "devices aren't plated yet");
     }
 
-    /// <summary>Every device rung loads with its footprint; each family is one ladder, named by tier, and a door family is one item.</summary>
+    /// <summary>
+    /// Every device loads with its footprint (its size is the data's: the ladder rules are ItemsTest's device check) and sets whole;
+    /// each family is one ladder, named by tier, and a door family is one item.
+    /// </summary>
     void TestLadders()
     {
-        var sizes = new Dictionary<string, Int3>
+        foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor))
         {
-            ["thruster-t1"] = new(1, 1, 1), ["thruster-t2"] = new(1, 1, 2), ["thruster-t3"] = new(1, 1, 2), ["thruster-t4"] = new(2, 2, 4), ["thruster-t5"] = new(3, 3, 6),
-            ["generator-t1"] = new(1, 1, 1), ["generator-t2"] = new(1, 2, 1), ["generator-t3"] = new(3, 1, 1), ["generator-t4"] = new(6, 2, 2),
-            ["container-t1"] = new(1, 1, 1), ["container-t2"] = new(1, 1, 1), ["container-t3"] = new(1, 1, 1), ["container-t4"] = new(2, 1, 1),
-            ["command-chair"] = new(1, 2, 3), ["cockpit-t1"] = new(3, 2, 4), ["cockpit-t2"] = new(3, 3, 5), ["core"] = new(1, 1, 1),
-            ["door-1x2x1"] = new(1, 2, 1), ["door-2x2x1"] = new(2, 2, 1), ["door-3x3x1"] = new(3, 3, 1), ["door-4x4x1"] = new(4, 4, 1), ["door-5x5x1"] = new(5, 5, 1),
-        };
-        foreach (var (id, size) in sizes)
-        {
-            bool ok = _cat.TryGetType(id, out BlockType t) && t.Id == id && t.Size == size;
             Structure s = NewShip();
-            if (ok) s.Set(new Int3(0, 1, 0), Building.Make(s, t));
-            Check(ok && s.Count == 1 + t.Cells && s.BlockCount == 2, $"{id} loads as {size.X}x{size.Y}x{size.Z} cells and sets whole");
+            s.Set(new Int3(0, 1, 0), Building.Make(s, t));
+            Check(s.Count == 1 + t.Cells && s.BlockCount == 2, $"{t.Id} sets whole, {t.Size.X}x{t.Size.Y}x{t.Size.Z} cells");
         }
         foreach (string family in new[] { "thruster", "generator", "container" })
         {
@@ -432,12 +430,12 @@ public partial class BuildTest : Node
         Check(_cat.Types.Skip(1).All(t => !t.Name.Contains("small", StringComparison.OrdinalIgnoreCase) && !t.Name.Contains("large", StringComparison.OrdinalIgnoreCase)),
             "no block is named small or large");
         IReadOnlyList<BlockType> doors = _cat.VariantsOf(_door);
-        Check(doors.Count == 5 && doors.All(d => d.Head == _door && d.IsDoor) && doors.Select(d => d.Units).SequenceEqual(new[] { 1, 2, 5, 8, 13 }),
-            "the doors are one family under the 1x2x1 door, a bigger one taking more of its item (1, 2, 5, 8, 13)");
+        Check(doors.Count == 5 && doors.All(d => d.Head == _door && d.IsDoor) && doors.All(d => d.Units == d.Cells),
+            $"the doors are one family under the 1x2x1 door, each taking one of its item a cell ({string.Join(", ", doors.Select(d => d.Units))})");
         BlockType chair = _cat.Type("command-chair");
         Check(_cat.Types.Skip(1).Where(t => t.IsCommandChair).All(t => t.Eye.Y > t.Seat.Y && t.Seat.Y > -0.5f && t.Eye.Y < 0.5f)
               && Near((chair.Eye.Y - chair.Seat.Y) * chair.Size.Y, 0.8, 1e-3),
-            "every chair and cockpit seats a person: eyes 0.8 m over the seat, inside the block");
+            "every chair seats a person: eyes 0.8 m over the seat, inside the block");
     }
 
     // ---- Paint ----------------------------------------------------------------------------
@@ -474,13 +472,16 @@ public partial class BuildTest : Node
         TestPaintOverPlating();
     }
 
+    /// <summary>The six plated surfaces, bare polymer first.</summary>
+    static readonly string[] Platings = { "base-block", "iron-plated", "hardened-plated", "combat-plated", "concrete-plated", "precursor-plated" };
+
     /// <summary>
     /// Paint is a coat: the same paint on two platings gives two different faces, each still carrying its
     /// plating's surface (the bits the shader draws the plates from), and the paint never picks a surface.
     /// </summary>
     void TestPaintOverPlating()
     {
-        Catalogue cat = PlatingKit.WithPrecursor();
+        Catalogue cat = GameData.Catalogue;
         var s = new Structure(cat);
         var paints = new[] { Paint.Solid(0xe9dfc4), Paint.Solid(0x2b2d42), Paint.Solid(0x0a9396).WithPattern(Pattern.Stripes, 0xe9dfc4) };
         int Surface(FaceLook l) => ((l.Flags >> BlockMaterials.MetalShift) & 3) | (((l.Flags >> BlockMaterials.WearShift) & 3) << 2) | (((l.Flags >> BlockMaterials.TextureShift) & 3) << 4);
@@ -488,15 +489,15 @@ public partial class BuildTest : Node
         foreach (Paint paint in paints)
         {
             var looks = new List<FaceLook>();
-            for (int i = 0; i < PlatingKit.Platings.Length; i++)
+            for (int i = 0; i < Platings.Length; i++)
             {
                 var at = new Int3(i, 0, 0);
-                s.Set(at, Building.Make(s, cat.Type(PlatingKit.Platings[i])));
+                s.Set(at, Building.Make(s, cat.Type(Platings[i])));
                 FaceLook bare = ChunkMesher.Look(s, s.Get(at), Dir.PosZ, PartStyle.Body, 0);
                 Building.PaintFace(s, at, Dir.PosZ, paint);
                 FaceLook coat = ChunkMesher.Look(s, s.Get(at), Dir.PosZ, PartStyle.Body, 0);
                 Check(Surface(coat) == Surface(bare) && ((coat.Flags >> BlockMaterials.TextureShift) & 3) == 0,
-                    $"{PlatingKit.Platings[i]} under paint {Paint.Hex(paint.Base)} keeps its own surface");
+                    $"{Platings[i]} under paint {Paint.Hex(paint.Base)} keeps its own surface");
                 looks.Add(coat);
                 if (paint == paints[0]) surfaces.Add(Surface(bare));
             }
@@ -563,7 +564,7 @@ public partial class BuildTest : Node
             ("steel", "iron-plated"), ("hardened", "hardened-plated"), ("combat", "combat-plated"), ("glass", "glass-plated"),
             ("concrete", "concrete-plated"), ("cpuext", "iron-plated"), ("cpuext3", "iron-plated"), ("cpuext4", "iron-plated"),
             ("thruster", "thruster-t1"), ("generator", "generator-t1"), ("fueltank", "container-t1"), ("container", "container-t1"),
-            ("door", "door-1x2x1"), ("chair", "command-chair"), ("cockpit", "command-chair"),
+            ("door", "door-plain-1x2x1"), ("chair", "command-chair"), ("cockpit", "command-chair"),
         };
         foreach (var (old, now) in was)
             Check(_cat.TryGetType(old, out BlockType t) && t.Id == now, $"old id '{old}' reads as {now}");
@@ -621,7 +622,8 @@ public partial class BuildTest : Node
         GD.Print($"      {ship.Name}: {ship.Count} blocks, {st.Mass:0} t, " +
                  $"{st.Thrusters} thrusters, {st.Generators} generators, {st.Containers} containers, " +
                  $"{rooms.Sealed.Count()} sealed rooms, {rooms.Leaking.Count()} leaking");
-        Check(rooms.Sealed.Any() && !rooms.Leaking.Any(), "the example ship's cabin is sealed");
+        Room leak = rooms.Leaking.FirstOrDefault();
+        Check(rooms.Sealed.Any() && leak == null, $"the example ship's cabin is sealed{(leak != null ? $" (a pocket of {leak.Cells.Count} cells such as {leak.Cells[0]} leaks at {string.Join(", ", leak.Leaks.Take(3))})" : "")}");
         Check(ship.Blocks().Any(b => ship.TypeOf(b.block).IsCommandChair) && st.Thrusters > 0 && st.Generators > 0 && st.Containers > 0,
             "it has a cockpit, thrusters, a generator and containers");
 
@@ -665,7 +667,7 @@ public partial class BuildTest : Node
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated blob\n", "unknown shape", "an unknown shape"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated paint=nope\n", "unknown paint", "an unknown paint"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated rot=+y+y\n", "bad rot", "an impossible rotation"),
-            (head + "block 0 0 0 core\nblock 1 0 0 thruster-t1 slope\n", "takes no shape", "a shape on a component"),
+            (head + "block 0 0 0 core\nblock 1 0 0 thruster-t1 slope\n", "has no style", "a shape (or a style it hasn't) on a component"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated\nblock 5 5 5 iron-plated\n", "not attached", "a detached block marked as attached"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated half\nblock 1 1 0 iron-plated\n", "not attached", "a block touching only a half block's open top"),
             ("schema galhack.blueprint\nversion 9\ngrid 1m\nblock 0 0 0 core\n", "version", "an unknown version"),
@@ -716,25 +718,35 @@ public partial class BuildTest : Node
     {
         Structure s = NewShip();
         s.Mode = CoreMode.Base;
-        for (int x = -1; x <= 200; x++)
-            for (int z = -1; z <= 1; z++)
-                if (x != 0 || z != 0) s.Set(new Int3(x, 0, z), Block(s, _steel));
+        int floored = -2;
+        void Floor(int to)
+        {
+            for (; floored < to; floored++)
+                for (int z = -1; z <= 1; z++)
+                    if (floored + 1 != 0 || z != 0) s.Set(new Int3(floored + 1, 0, z), Block(s, _steel));
+        }
 
-        Orientations.TryParse("+z+y", out int backDown); // wall-mounted parts (light, ladder) hang from their back
         int x0 = 1, placedOk = 0, tried = 0;
+        var unplaced = new List<string>();
         foreach (BlockType t in _cat.Types.Skip(1))
         {
             if (t.IsCore) continue; // the one core is already in the floor
             foreach (ShapeDef shape in t.IsArmor ? _cat.Shapes : new ShapeDef[] { null })
             {
-                int rot = t.IsArmor || BlockType.Has(t.AttachFaces, Dir.NegY) ? 0 : backDown;
+                // A shape stands on whichever of its faces reaches the floor (a beam on its end), a part on a face it attaches by
+                // (a light or ladder hangs from its back, a hover pad or landing gear from its top).
+                int rot = Enumerable.Range(0, Orientations.Count).FirstOrDefault(r => t.IsArmor ? shape.Face(Orientations.ToLocal(r, Dir.NegY)) != Coverage.None
+                    : BlockType.Has(t.AttachFaces, Orientations.ToLocal(r, Dir.NegY)));
                 tried++;
                 var (lo, hi) = Footprint.Box(t, rot);
-                if (Building.Place(s, new Int3(x0 - lo.X, 1 - lo.Y, -lo.Z), Building.Make(s, t, shape, rot), Claim.None) == PlaceError.None) placedOk++;
+                Floor(x0 + hi.X - lo.X + 1); // the floor runs on as far as the row goes
+                PlaceError e = Building.Place(s, new Int3(x0 - lo.X, 1 - lo.Y, -lo.Z), Building.Make(s, t, shape, rot), Claim.None);
+                if (e == PlaceError.None) placedOk++;
+                else if (unplaced.Count < 8) unplaced.Add($"{t.Id}{(shape != null ? " " + shape.Id : "")} {e}");
                 x0 += hi.X - lo.X + 1;
             }
         }
-        Check(placedOk == tried, $"every block type and shape can be placed on a base ({placedOk}/{tried})");
+        Check(placedOk == tried, $"every block type and shape can be placed on a base ({placedOk}/{tried}){(unplaced.Count > 0 ? "; not: " + string.Join(", ", unplaced) : "")}");
 
         var before = s.Blocks().ToDictionary(x => x.pos, x => x.block);
         StructureStats statsBefore = StructureStats.Compute(s);

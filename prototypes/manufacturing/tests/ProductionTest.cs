@@ -185,8 +185,9 @@ public partial class ProductionTest : TestBase
         Check(small.Order("echo-shard").Status == OrderStatus.NoRecipe, "unique finds can't be ordered");
         Check(small.Order("iron-ore").Status == OrderStatus.NoRecipe, "raw ore can't be ordered");
         double t = _items.Item("iron-plate").Recipe.Seconds;
-        Check(Math.Abs(large.RunSeconds(_items.Item("iron-plate").Recipe) - t / 4) < 1e-9 && Math.Abs(survival.RunSeconds(_items.Item("iron-plate").Recipe) - t) < 1e-9,
-            "a large constructor is four times as fast as the survival one");
+        double Run(Constructor c) => c.RunSeconds(_items.Item("iron-plate").Recipe);
+        Check(Math.Abs(Run(survival) - t) < 1e-9 && Math.Abs(Run(large) - t / large.Def.Speed) < 1e-9 && Run(large) < Run(small) && Run(small) < Run(survival),
+            $"each constructor runs at its speed: a plate in {Run(survival):0.##} s survival, {Run(small):0.##} s small, {Run(large):0.##} s large");
         double full = small.RunSeconds(_items.Item("iron-plate").Recipe);
         Check(Math.Abs(full - t / 2) < 1e-9, "a small constructor is twice as fast as the recipe");
     }
@@ -510,7 +511,7 @@ public partial class ProductionTest : TestBase
             Place(-1, 0, 0, "glass");
             Place(0, 0, 1, "thruster");
             Place(1, 1, 0, "container");
-            Place(-1, 1, 0, "turret"); // on the glass block; nobody made a turret
+            Place(-1, 1, 0, "gun-gatling"); // on the glass block; nobody made a gatling
             TakeDownResult down1 = placer.Remove(s, new Int3(2, 0, 0), storage);
             TakeDownResult down2 = placer.Remove(s, new Int3(1, 1, 0), storage);
             Place(2, 0, 0, "steel");
@@ -521,7 +522,7 @@ public partial class ProductionTest : TestBase
                 Check(log[0].paid.Equals(Bill.Of((ItemOf("steel"), 1))) && log[1].paid.Equals(Bill.Of((ItemOf("steel"), 1))) && log[6].paid.Equals(Bill.Of((ItemOf("steel"), 1))),
                     "survival: a cube and a slope of steel each use one large steel block item (one family, any shape)");
                 Check(log[3].paid.Equals(Bill.Of((ItemOf("thruster"), 1))), "survival: a thruster uses one thruster item");
-                Check(log[5].status == PlaceStatus.NotEnoughMaterials, "survival: a turret with no turret item in storage is refused");
+                Check(log[5].status == PlaceStatus.NotEnoughMaterials, "survival: a gatling with no gatling item in storage is refused");
                 Check(!s.Has(new Int3(-1, 1, 0)), "survival: and isn't placed");
                 Check(down1.Refunded.Equals(Bill.Of((ItemOf("steel"), 1))) && down2.Refunded.Equals(Bill.Of((ItemOf("container"), 1))), "survival: taking a block down gives its item back");
                 Bill placedNow = Bill.Of((ItemOf("steel"), 2), (ItemOf("glass"), 1), (ItemOf("thruster"), 1));
@@ -531,7 +532,7 @@ public partial class ProductionTest : TestBase
             }
             else
             {
-                Check(log.All(l => l.status == PlaceStatus.Placed), "creative: every placement succeeds, the turret too");
+                Check(log.All(l => l.status == PlaceStatus.Placed), "creative: every placement succeeds, the gatling too");
                 Check(log.All(l => l.paid.IsEmpty) && down1.Refunded.IsEmpty && down2.Refunded.IsEmpty, "creative: nothing is used and nothing given back");
                 Check(storage.Contents.Equals(start), "creative: storage is untouched");
                 var empty = new SharedStorage(_items, "empty", 0);
@@ -562,7 +563,7 @@ public partial class ProductionTest : TestBase
         var empty = new SharedStorage(_items, "empty stack", 100);
         PlaceResult none = placer.Place(s, new Int3(1, 0, 0), slope, empty);
         Check(none.Status == PlaceStatus.NotEnoughMaterials && none.Missing.Equals(Bill.Of((steel, 1))) && !s.Has(new Int3(1, 0, 0)), "an empty stack can't place: the block isn't built");
-        foreach (string shape in new[] { "cube", "slope", "corner", "invcorner", "wedge", "half", "plate" })
+        foreach (string shape in new[] { "cube", "slope", "corner", "invcorner", "slope-2-low", "half", "plate" })
         {
             if (!_blocks.TryGetShape(shape, out ShapeDef sh)) continue;
             Check(placer.Place(s, new Int3(1, 0, 0), Building.Make(s, _blocks.Type("steel"), sh), storage).Ok && placer.Remove(s, new Int3(1, 0, 0), storage).Ok,
@@ -671,7 +672,8 @@ public partial class ProductionTest : TestBase
         storage.TryAdd(Bill.Of((ItemOf("container"), 1), (ItemOf("steel"), 1)));
         Check(placer.Place(s, new Int3(1, 0, 0), Building.Make(s, _blocks.Type("container")), storage).Ok, "a second container goes on");
         placer.Sync(s, storage, 0, 0, 0);
-        Check(Math.Abs(storage.CapacitySu - 2000) < 1e-6, "two T1 containers make 2,000 SU of shared storage");
+        double one = _blocks.Type("container").Storage;
+        Check(Math.Abs(storage.CapacitySu - 2 * one) < 1e-6, $"two T1 containers make {2 * one:N0} SU of shared storage");
         Check(placer.Place(s, new Int3(2, 0, 0), Building.Make(s, _blocks.Type("steel")), storage).Ok, "a steel block goes on");
         storage.TryAdd(Bill.Of(("stone", (int)storage.FreeSu)));
         var total = Sum(Raw(storage.Contents));
@@ -684,7 +686,7 @@ public partial class ProductionTest : TestBase
         var beforeContainer = Sum(Raw(storage.Contents), Raw(crates.Total));
         TakeDownResult c = placer.Remove(s, new Int3(1, 0, 0), storage, 2, 0, 0);
         placer.Sync(s, storage, 2, 0, 0);
-        Check(c.Ok && Math.Abs(storage.CapacitySu - 1000) < 1e-6 && !storage.OverCapacity, "taking a container away shrinks storage, and it is never over-full");
+        Check(c.Ok && Math.Abs(storage.CapacitySu - one) < 1e-6 && !storage.OverCapacity, "taking a container away shrinks storage, and it is never over-full");
         Check(crates.Crates.Count == 1, "what no longer fits joins the nearby crate rather than littering");
         Check(Same(Sum(Raw(storage.Contents), Raw(crates.Total)), Sum(beforeContainer, Raw(Bill.Of((ItemOf("container"), 1))))),
             "storage plus crate still hold everything, the container's own item too");

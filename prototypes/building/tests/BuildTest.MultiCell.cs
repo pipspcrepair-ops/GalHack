@@ -12,17 +12,19 @@ namespace BlockBuilding;
 
 /// <summary>
 /// Blocks that span several cells (docs/one-metre-grid.md, section 2), on real parts: the 2×2×1
-/// door, the 2×1×1 Container T4 and the 1×1×2 Thruster T2.
+/// door, Container T1 (two cells long) and Thruster T2.
 /// </summary>
 public partial class BuildTest
 {
     BlockType _door2, _box2, _jet2;
+    Int3 _far; // the container's far cell from its anchor, one step along its length
 
     void MultiCellTests()
     {
-        _door2 = _cat.Type("door-2x2x1");
-        _box2 = _cat.Type("container-t4");
+        _door2 = _cat.Type("door-plain-2x2x1");
+        _box2 = _cat.Type("container-t1");
         _jet2 = _cat.Type("thruster-t2");
+        _far = _box2.Size - new Int3(1, 1, 1);
         Run("Multi-cell: placement in all 24 orientations", TestMultiPlacement);
         Run("Multi-cell: refused on any blocked cell", TestMultiBlocked);
         Run("Multi-cell: mirror symmetry", TestMultiSymmetry);
@@ -47,7 +49,7 @@ public partial class BuildTest
     }
 
     /// <summary>
-    /// Every turn of a 2×2×1 door, a 2×1×1 container and a 1×1×2 thruster set down on a deck: every
+    /// Every turn of a 2×2×1 door, a two-cell container and a thruster set down on a deck: every
     /// cell of its turned size is filled, the anchor holds the block, each filler points back at it,
     /// and it counts as one block.
     /// </summary>
@@ -121,7 +123,8 @@ public partial class BuildTest
         Block box = Building.Make(air, _box2);
         var high = new Int3(-3, 3, -3);
         Check(Building.Check(air, high, box) == PlaceError.NotAttached, "floating, it attaches to nothing");
-        for (int y = 1; y <= 5; y++) air.Set(new Int3(-1, y, -3), Building.Make(air, steel));
+        Int3 pillar = high + _far * 2;
+        for (int y = 1; y <= 5; y++) air.Set(new Int3(pillar.X, y, pillar.Z), Building.Make(air, steel));
         Check(Building.Check(air, high, box) == PlaceError.None, "a pillar beside one of its outer faces is enough to attach it");
     }
 
@@ -161,7 +164,7 @@ public partial class BuildTest
         Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         int cells = s.Count, blocks = s.BlockCount;
         int n = _box2.Cells;
-        Int3 filler = anchor + Int3.UnitX;
+        Int3 filler = anchor + _far;
         var inv = new Inventory { Creative = false };
         RemoveResult r = Building.Remove(s, filler, inv);
         Dictionary<string, int> one = _cat.CostOf(Building.Make(s, _box2));
@@ -171,12 +174,12 @@ public partial class BuildTest
 
         // Clearing any cell by hand clears all of it too: no half block is ever left.
         Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
-        s.Clear(anchor + Int3.UnitX);
+        s.Clear(anchor + _far);
         Check(s.Count == cells - n, "clearing one of its cells clears the whole block");
         // So does writing over one of its cells.
         Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
-        s.Set(anchor + Int3.UnitX, Building.Make(s, _steel));
-        Check(s.Count == cells - n + 1 && !s.Has(anchor) && s.Has(anchor + Int3.UnitX), "a block written over one of its cells replaces the whole block");
+        s.Set(anchor + _far, Building.Make(s, _steel));
+        Check(s.Count == cells - n + 1 && !s.Has(anchor) && s.Has(anchor + _far), "a block written over one of its cells replaces the whole block");
     }
 
     /// <summary>A hit on a filler goes to the anchor: one pool of hit points, and the block breaks as a whole.</summary>
@@ -187,33 +190,33 @@ public partial class BuildTest
         Building.Place(s, anchor, Building.Make(s, _box2), Claim.None);
         float max = s.MaxHp(s.Get(anchor));
         var report = new DamageReport();
-        Int3 filler = anchor + Int3.UnitX;
+        Int3 filler = anchor + _far;
         Damage.Hit(s, filler, DamageType.Kinetic, max * 0.3f + _box2.Armor, report);
         float after = s.Get(anchor).Hp;
         Check(after < max - 1f && after > 0f && s.Count == 169 + _box2.Cells, $"a hit on a filler wears the anchor's hit points ({after:0}/{max:0})");
         Check(s.Get(filler).Hp == 0f && !Building.IsDamaged(s, Int3.Zero) && Building.IsDamaged(s, filler), "the filler holds none of its own; damage reads from the block");
         Check(s.RecentHits.Count > 0 && s.RecentHits[^1].Cell == anchor, "the hit is noted at the anchor");
 
-        Damage.Hit(s, anchor + Int3.UnitX, DamageType.Kinetic, max * 2f + _box2.Armor, report);
+        Damage.Hit(s, anchor + _far, DamageType.Kinetic, max * 2f + _box2.Armor, report);
         Check(Footprint.Cells(anchor, _box2, 0).All(c => !s.Has(c)) && report.Destroyed.Count == 1 && report.Destroyed[0].pos == anchor,
             "a hit through its hit points breaks the whole block, once");
 
         // A blast over both its cells hits the block once, not twice.
         Structure a = MultiDeck(), b = MultiDeck();
         Building.Place(a, anchor, Building.Make(a, _box2), Claim.None);
-        Building.Place(b, anchor, Building.Make(b, _container), Claim.None);
-        var centre = new System.Numerics.Vector3(2.5f, 1f, 2f);
+        Building.Place(b, anchor, Building.Make(b, _box2), Claim.None);
+        System.Numerics.Vector3 At(Int3 c) => new(c.X, c.Y, c.Z);
         DamageReport ra = new(), rb = new();
-        Damage.BlastInto(a, centre, 1.0f, DamageType.Explosive, 400f, ra);
-        Damage.BlastInto(b, centre, 1.0f, DamageType.Explosive, 400f, rb);
-        float lostA = max - a.Get(anchor).Hp, lostB = s.MaxHp(b.Get(anchor)) - b.Get(anchor).Hp;
-        Check(lostA > 0f && lostA <= lostB + 0.01f, $"a blast across all its cells hits it once ({lostA:0} lost, a one-cell container nearer the edge lost {lostB:0})");
+        Damage.BlastInto(a, (At(anchor) + At(anchor + _far)) / 2, 1.0f, DamageType.Explosive, 400f, ra);
+        Damage.BlastInto(b, At(anchor), 1.0f, DamageType.Explosive, 400f, rb);
+        float lostA = max - a.Get(anchor).Hp, lostB = max - b.Get(anchor).Hp;
+        Check(lostA > 0f && lostA <= lostB + 0.01f, $"a blast across both its cells hits it once ({lostA:0} lost; one on a single cell of it, {lostB:0})");
 
         // A crash spread over it lands once, at the anchor.
         Structure c = MultiDeck();
         Building.Place(c, anchor, Building.Make(c, _box2), Claim.None);
         var crash = new DamageReport();
-        Damage.Crash(c, new System.Numerics.Vector3(2.5f, 2.5f, 2f), -System.Numerics.Vector3.UnitY, 50f, crash);
+        Damage.Crash(c, (At(anchor) + At(anchor + _far)) / 2 + 1.5f * System.Numerics.Vector3.UnitY, -System.Numerics.Vector3.UnitY, 50f, crash);
         Check(c.RecentHits.Count(h => Footprint.Cells(anchor, _box2, 0).Contains(h.Cell)) == 1, "a crash over its top hits it once");
     }
 
@@ -291,17 +294,17 @@ public partial class BuildTest
             "its mass counts once");
 
         // A tower on its far end hangs on by the container.
-        Int3 top = anchor + new Int3(1, 1, 0);
+        Int3 top = anchor + _far + Int3.UnitY;
         for (int y = 0; y < 3; y++) s.Set(top + new Int3(0, y, 0), Building.Make(s, steel));
         Check(Connectivity.Reachable(s, Int3.Zero).Contains(top + new Int3(0, 2, 0)), "a tower on the container's top is joined through it");
-        Check(Connectivity.CutOffWithout(s, anchor + Int3.UnitX) == 3, $"taking down the container (from a filler) would cut the tower's 3 blocks off ({Connectivity.CutOffWithout(s, anchor + Int3.UnitX)})");
+        Check(Connectivity.CutOffWithout(s, anchor + _far) == 3, $"taking down the container (from a filler) would cut the tower's 3 blocks off ({Connectivity.CutOffWithout(s, anchor + _far)})");
 
         // Take the deck cells under it: the container and its tower break away together, whole.
-        foreach (Int3 c in new[] { anchor - Int3.UnitY, anchor + new Int3(1, -1, 0) }) s.Clear(c);
+        foreach (Int3 c in new[] { anchor - Int3.UnitY, anchor + _far - Int3.UnitY }) s.Clear(c);
         List<Structure> wrecks = Connectivity.SplitOff(s);
         Structure w = wrecks.FirstOrDefault(x => x.Has(anchor));
         Check(w != null && w.BlockCount == 4 && w.Count == _box2.Cells + 3 && w.Get(anchor).Type == _box2.Index
-              && Footprint.Cells(anchor, _box2, 0).All(c => w.TryGet(c, out Block f) && c + f.ToAnchor == anchor) && !s.Has(anchor + Int3.UnitX),
+              && Footprint.Cells(anchor, _box2, 0).All(c => w.TryGet(c, out Block f) && c + f.ToAnchor == anchor) && !s.Has(anchor + _far),
             $"cut loose, the container goes whole into a wreck with its tower ({wrecks.Count} wrecks, {w?.BlockCount} blocks, {w?.Count} cells)");
     }
 
@@ -356,18 +359,19 @@ public partial class BuildTest
         open.Set(new Int3(4, 4, 4), od);
         ChunkMeshData od2 = ChunkMesher.Build(open, Int3.Zero);
         float frame = od2.Boxes.Sum(x => x.size.X * x.size.Y * x.size.Z) / Mathf.Pow(open.Grid.CellSize, 3);
-        Check(od2.Boxes.Count == 3 && frame < 1f, $"open, only its frame collides: 3 boxes, stretched over the doorway ({frame:0.##} cells)");
+        int frameParts = _door2.Parts.Count(p => !p.ClosedOnly);
+        Check(od2.Boxes.Count == frameParts && frame < 1f, $"open, only its frame collides: {frameParts} boxes (jambs, lintel, sill), stretched over the doorway ({frame:0.##} cells)");
 
         // Across a chunk border: drawn once, from the anchor's chunk; the other chunk draws none of it.
         var x = new Structure(_cat);
-        var anchor = new Int3(15, 4, 4);
+        var anchor = new Int3(4, 4, 4) + _far * 11;
         x.Set(anchor, Building.Make(x, _box2));
-        Check(x.DirtyChunks.Contains(Int3.Zero) && x.DirtyChunks.Contains(new Int3(1, 0, 0)), "set across a chunk border, it dirties both chunks");
-        ChunkMeshData own = ChunkMesher.Build(x, Int3.Zero), other = ChunkMesher.Build(x, new Int3(1, 0, 0));
+        Check(x.DirtyChunks.Contains(Int3.Zero) && x.DirtyChunks.Contains(_far), "set across a chunk border, it dirties both chunks");
+        ChunkMeshData own = ChunkMesher.Build(x, Int3.Zero), other = ChunkMesher.Build(x, _far);
         Check(own.Opaque.VertexCount > 0 && other.Opaque.VertexCount == 0 && other.Boxes.Count == 1,
             $"the anchor's chunk draws it, the other chunk only holds its half's collider ({own.Opaque.VertexCount} and {other.Opaque.VertexCount} vertices)");
         x.DirtyChunks.Clear();
-        x.Set(anchor + new Int3(2, 0, 0), Building.Make(x, _steel));
+        x.Set(anchor + _far * 2, Building.Make(x, _steel));
         Check(x.DirtyChunks.Contains(Int3.Zero), "a block set beside its far half redraws the anchor's chunk (the faces it hides are drawn there)");
         int before = own.Opaque.VertexCount;
         int after = ChunkMesher.Build(x, Int3.Zero).Opaque.VertexCount;
@@ -399,11 +403,12 @@ public partial class BuildTest
               && NavGrid.Build(back).Nodes.Count == NavGrid.Build(s).Nodes.Count,
             "rooms, stats and navigation come out the same after the round trip");
 
-        string clash = text.Replace("block 2 1 2 container-t4", "block 2 1 2 container-t4\nblock 3 1 2 iron-plated");
+        Int3 far = new Int3(2, 1, 2) + _far, size = _box2.Size;
+        string clash = text.Replace("block 2 1 2 container-t1", $"block 2 1 2 container-t1\nblock {far.X} {far.Y} {far.Z} iron-plated");
         Check(Blueprint.Load(clash, _cat, out errors) == null && errors.Any(e => e.Contains("overlaps")),
             $"a block in one of its cells is a load error ({string.Join("; ", errors)})");
-        string clash2 = text + "block 3 1 2 container-t4\n";
-        Check(Blueprint.Load(clash2, _cat, out errors) == null && errors.Any(e => e.Contains("overlaps") && e.Contains("2x1x1")),
+        string clash2 = text + $"block {far.X} {far.Y} {far.Z} container-t1\n";
+        Check(Blueprint.Load(clash2, _cat, out errors) == null && errors.Any(e => e.Contains("overlaps") && e.Contains($"{size.X}x{size.Y}x{size.Z}")),
             $"two of them overlapping is a load error ({string.Join("; ", errors)})");
     }
 
@@ -426,9 +431,10 @@ public partial class BuildTest
         List<Int3> path = nav.FindPath(new Int3(-2, 1, -2), new Int3(2, 1, 3));
         Check(path != null && path.Any(p => p.Z == 1 && p.X is 0 or 1), $"A* walks through it ({path?.Count ?? 0} steps)");
 
-        s.Set(new Int3(-2, 1, -1), Building.Make(s, _box2));
+        var box = new Int3(-2, 1, -1);
+        s.Set(box, Building.Make(s, _box2));
         nav = NavGrid.Build(s, 0.9f * s.Grid.CellSize);
-        Check(!nav.Nodes.ContainsKey(new Int3(-2, 1, -1)) && !nav.Nodes.ContainsKey(new Int3(-1, 1, -1)) && nav.Nodes.ContainsKey(new Int3(-1, 2, -1)),
+        Check(!nav.Nodes.ContainsKey(box) && !nav.Nodes.ContainsKey(box + _far) && nav.Nodes.ContainsKey(box + _far + Int3.UnitY),
             "a container's cells are solid, and its top is floor");
     }
 }

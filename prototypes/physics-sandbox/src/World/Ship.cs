@@ -72,6 +72,7 @@ public sealed class Ship
             Label = s.Name,
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
+            Inertia = mass.Inertia,
             DragArea = StructureBridge.DragArea(s),
             Shape = StructureBridge.ShapeOf(s),
             Position = at,
@@ -224,6 +225,7 @@ public sealed class Ship
             MassProperties mass = StructureBridge.Mass(Structure);
             Body.Mass = mass.Mass;
             Body.CenterOfMass = mass.CenterOfMass;
+            Body.Inertia = mass.Inertia;
             Body.Shape = StructureBridge.ShapeOf(Structure);
             if (Binding is FreeBinding free)
             {

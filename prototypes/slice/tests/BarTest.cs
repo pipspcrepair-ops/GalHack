@@ -60,11 +60,11 @@ public partial class BarTest : Node
 
 
     /// <summary>The bar's default order on the rig: equipment from the left, core systems from the right.</summary>
-    static readonly string[] Expected = { "spotlights", "guns.gatling", "turrets", "scanner", null, null, "fabricators", "life-support", "gravity" };
+    static readonly string[] Expected = { "spotlights", "guns.gun-gatling", "turrets", "scanner", null, null, "fabricators", "life-support", "gravity" };
 
     /// <summary>The rig's chair, the cells its guns, spotlights and fabricator stand on.</summary>
-    public static readonly Int3 Chair = new(0, 1, -1), Fabricator = new(2, 1, 2), Light = new(-2, 1, 2), Turret = new(3, 1, -3);
-    public static readonly Int3[] Guns = { new(-2, 0, -4), new(2, 0, -4) }, Spots = { new(-1, 0, -4), new(1, 0, -4) };
+    public static readonly Int3 Chair = new(0, 1, -1), Fabricator = new(2, 1, 2), Light = new(-2, 1, 2), Turret = new(1, 1, -3);
+    public static readonly Int3[] Guns = { new(-2, 1, -3), new(-1, 1, -3) }, Spots = { new(-1, 0, -4), new(1, 0, -4) };
 
     /// <summary>
     /// The test's vessel: a 7 x 7 iron floor, its core, generator and two containers at the back, a command chair facing
@@ -81,14 +81,15 @@ public partial class BarTest : Node
         for (int x = -3; x <= 3; x++)
             for (int z = -3; z <= 3; z++) s.Set(new Int3(x, 0, z), Make("iron-plated"));
         s.Set(new Int3(-3, 1, 3), Building.Make(s, cat.CoreType));
+        s.Set(new Int3(0, 1, 3), Make("capacitor-t1")); // (its gravity needs a bank: a core's own charge gives out too little)
         s.Set(new Int3(3, 1, 3), Make("generator-t1"));
         s.Set(new Int3(-3, 1, 1), Make("container-t1"));
-        s.Set(new Int3(-3, 1, 2), Make("container-t1"));
-        s.Set(new Int3(-3, 1, 0), Make("life-support-pod"));
+        s.Set(new Int3(-3, 1, -2), Make("container-t1"));
+        s.Set(new Int3(-3, 1, 0), Make("life-support-t1"));
         s.Set(Chair, Make("command-chair"));
-        foreach (Int3 g in Guns) s.Set(g, Make("gatling"));
+        foreach (Int3 g in Guns) s.Set(g, Make("gun-gatling"));
         foreach (Int3 p in Spots) s.Set(p, Make("spotlight"));
-        s.Set(Turret, Make("turret"));
+        s.Set(Turret, Make("turret-minigun"));
         s.Set(new Int3(-3, 1, -3), Make("scanner-t1"));
         s.Set(Fabricator, Make("portable-fabricator"));
         s.Set(Light + new Int3(0, 0, 1), Make("iron-plated"));
@@ -96,13 +97,21 @@ public partial class BarTest : Node
         s.DirtyChunks.Clear();
         Vessel v = Vessel.Spawn(game.Zone, s, (site + Vector3.Up * 2f).ToNumerics(), heading, landed: true);
         v.Storage.Add("biofuel", 40); // its generator's fuel, in its containers
-        target = null;
-        if (wall <= 0f) return v;
-        // From under the ground at its foot to 6 m over the site's, wherever the ground between falls away.
+        target = wall > 0f ? Wall(game, site, heading, wall) : null;
+        return v;
+    }
+
+    /// <summary>
+    /// A target wall of iron plates eight deep on a base, <paramref name="wall"/> metres from a site along a heading, from under the
+    /// ground at its foot to <paramref name="rise"/> m over the site's, wherever the ground between falls away.
+    /// </summary>
+    public static Vessel Wall(Game.Game game, Vector3 site, float heading, float wall, float rise = 6f)
+    {
+        Catalogue cat = game.Zone.Data.Catalogue;
         Vector3 at = site + Ahead(heading) * wall;
         float siteY = game.Zone.Grounds.Natural(site.X, site.Z);
         at.Y = MathF.Min(game.Zone.Grounds.Natural(at.X, at.Z), siteY) - 2f;
-        int top = (int)MathF.Ceiling((siteY + 6f - at.Y) / cat.Grid.CellSize);
+        int top = (int)MathF.Ceiling((siteY + rise - at.Y) / cat.Grid.CellSize);
         var w = new Structure(cat) { Name = "Bar Target" };
         // Eight deep: a gatling's round takes an iron plated block (160 against 158), and the next goes on through the hole.
         for (int x = -6; x <= 6; x++)
@@ -110,15 +119,14 @@ public partial class BarTest : Node
                 for (int z = 0; z < 8; z++) w.Set(new Int3(x, y, -z), Building.Make(w, cat.Type("iron-plated")));
         w.Set(new Int3(0, 0, 1), Building.Make(w, cat.CoreType));
         w.DirtyChunks.Clear();
-        target = Vessel.SpawnBase(game.Zone, w, at.ToNumerics(), heading);
-        return v;
+        return Vessel.SpawnBase(game.Zone, w, at.ToNumerics(), heading);
     }
 
     /// <summary>Ahead along a heading, level.</summary>
-    static Vector3 Ahead(float heading) => GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(heading), -N.Vector3.UnitZ).ToGodot();
+    public static Vector3 Ahead(float heading) => GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(heading), -N.Vector3.UnitZ).ToGodot();
 
     /// <summary>Of sixteen headings from a site, the one whose ground rises least over the first <paramref name="reach"/> metres (the guns fire level, just above the ground).</summary>
-    static float Clearest(Game.Game game, Vector3 site, float reach)
+    public static float Clearest(Game.Game game, Vector3 site, float reach)
     {
         float baseY = game.Zone.Grounds.Natural(site.X, site.Z), best = 0f, lowest = float.MaxValue;
         for (int k = 0; k < 16; k++)
@@ -186,15 +194,15 @@ public partial class BarTest : Node
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(SpotsLit(), "and on again");
 
-        // A turret switched off looks off: its status light dark, its barrels parked low in the dome; on, run out level.
-        BlockType turret = s.Catalogue.Type("turret");
-        string Barrels() => s.Get(Turret) is var tb && turret.Parts.Any(p => p.OffOnly && p.Shows(tb)) && !turret.Parts.Any(p => p.OnOnly && p.Shows(tb)) ? "parked" : "run out";
+        // A turret switched off parks its barrels at their lowest; on, they come up level.
+        Aiming aim = Aiming.Of(s.LookOf(s.Get(Turret))).Value;
+        string Barrels() => s.AimOf(Turret)?.Pitch == aim.Least ? "parked" : "run out";
         double use = v.StructureStats.PowerUse;
         Check(!s.Get(Turret).Off && Barrels() == "run out", "the turret is on, its barrels run out");
         foreach (int x in Press("turrets")) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
-        Check(s.Get(Turret).Off && Barrels() == "parked" && v.StructureStats.PowerUse < use && MountedNone(),
-            $"the turrets' number switches them off: barrels parked, light dark, {use - v.StructureStats.PowerUse:0.###} MW less drawn; they never fire from the trigger");
+        Check(s.Get(Turret).Off && Barrels() == "parked" && v.StructureStats.PowerUse < use && MountedNone(v),
+            $"the turrets' number switches them off: barrels parked, {use - v.StructureStats.PowerUse:0.###} MW less drawn; they never fire from the trigger");
         foreach (int x in Press("turrets")) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(!s.Get(Turret).Off && Barrels() == "run out", "and on again, ready");
@@ -206,7 +214,7 @@ public partial class BarTest : Node
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(s.GravityOn && v.Body.Core?.On == true, "gravity on again");
 
-        Check(v.Powered && v.HasLifeSupportPod && v.LifeSupport, "life support runs on a powered structure with a pod");
+        Check(v.Powered && v.LifeSupportAir > 0 && v.LifeSupport, "life support runs on a powered structure with a unit");
         foreach (int x in Press("life-support")) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(!v.SystemOn(StructureBar.LifeSupport) && !v.LifeSupport && !_game.Suit.HoldsAir(v), "life support off: the structure's air is no longer kept");
@@ -241,7 +249,8 @@ public partial class BarTest : Node
 
         // ---- Firing ---------------------------------------------------------------------------------------
         const string Belt = "belt-12mm";
-        v.Storage.Add(Belt, 3);
+        v.Storage.Add(Belt, 6);
+        int each = (int)Math.Ceiling(_game.Zone.Data.Mounts.OfItem("gun-gatling").Magazine / (double)_game.Zone.Data.Items.Item(Belt).Rounds);
         int belts = v.Storage.Count(Belt), fired = _game.Arms.MountedFired;
         int onTarget = 0, ground = _game.Arms.GroundHits, blocks = _game.Arms.BlockHits;
         var met = new List<string>();
@@ -257,8 +266,8 @@ public partial class BarTest : Node
         foreach (int x in _drive.Wait(3)) yield return x;
         Check(_game.Arms.MountedFired == fired, "with no gun picked, the trigger fires nothing");
         _game.Controls.Primary = false;
-        foreach (int x in Press("guns.gatling")) yield return x;
-        Check(v.Bar.Picked.Contains("guns.gatling") && _game.Visor.BarSlots(v)[Slot("guns.gatling")]?.On == true, "the gatlings' number picks them");
+        foreach (int x in Press("guns.gun-gatling")) yield return x;
+        Check(v.Bar.Picked.Contains("guns.gun-gatling") && _game.Visor.BarSlots(v)[Slot("guns.gun-gatling")]?.On == true, "the gatlings' number picks them");
         var muzzles = v.Bar.Muzzles().ToList();
         Vector3 ahead = v.ToWorld(N.Vector3.Zero) - v.ToWorld(new N.Vector3(0f, 0f, 1f));
         ahead = ahead.Normalized();
@@ -272,7 +281,7 @@ public partial class BarTest : Node
             _game.Controls.Primary = true;
             foreach (ref readonly Shot shot in _game.Arms.Pool.Shots.AsSpan())
             {
-                if (!shot.Live || shot.Def.Item != "gatling") continue;
+                if (!shot.Live || shot.Def.Item != "gun-gatling") continue;
                 Vector3 p = shot.Pos.ToGodot(), vel = shot.Vel.ToGodot();
                 foreach (Vector3 m in muzzles)
                 {
@@ -295,7 +304,7 @@ public partial class BarTest : Node
         foreach (int x in _drive.Wait(20)) yield return x;
         _game.Arms.Dealt -= Dealt;
         int shots = _game.Arms.MountedFired - fired;
-        Check(shots >= 8 && v.Storage.Count(Belt) == belts - 2, $"a second's burst: {shots} rounds from the two gatlings, a belt each from core storage ({belts} to {v.Storage.Count(Belt)})");
+        Check(shots >= 8 && v.Storage.Count(Belt) == belts - 2 * each, $"a second's burst: {shots} rounds from the two gatlings, a magazine's belts ({each}) each from core storage ({belts} to {v.Storage.Count(Belt)})");
         Vector3 wallAt = target.ToWorld(new N.Vector3(0f, 3f, 0f));
         Check(onTarget >= shots / 2, $"and they hit the wall {target?.Name} 20 m ahead: {onTarget} of {shots} on its blocks"
             + $" (else {string.Join(", ", met)}; ground hits {_game.Arms.GroundHits - ground}, block hits {_game.Arms.BlockHits - blocks}; muzzle {muzzles[0]}, wall {wallAt}; from the muzzle ahead: {_game.Arms.Probe(muzzles[0], muzzles[0] + ahead * 40f)})");
@@ -326,7 +335,8 @@ public partial class BarTest : Node
         Check(_game.Survivor.Seated == null && _game.Pack.Bar == Slice.Items.BarSource.Personal, "standing up brings back BAG");
     }
 
-    bool MountedNone() => _game.Zone.Data.Mounts.OfItem("turret") == null;
+    /// <summary>No turret's slot is among the trigger's guns: a turret is switched, never fired from the chair (its aim is F33's).</summary>
+    bool MountedNone(Vessel v) => !v.Bar.Arranged().Any(f => f?.Key?.StartsWith("guns.turret") == true);
 
     static string Show(string[] keys) => string.Join(" | ", keys.Select(k => k ?? "-"));
 }

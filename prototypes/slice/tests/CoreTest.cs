@@ -62,10 +62,15 @@ public partial class CoreTest : Node
 
     IEnumerable<int> Scenarios()
     {
-        GD.Print("-- exactly one core --");
-        OneCore();
-        GD.Print("-- old ids and old blueprints load --");
-        OldData();
+        // -- --only=base: the base round alone (a base switched on the CORE tab), without the checks that need no world.
+        bool baseOnly = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--only=base") >= 0;
+        if (!baseOnly)
+        {
+            GD.Print("-- exactly one core --");
+            OneCore();
+            GD.Print("-- old ids and old blueprints load --");
+            OldData();
+        }
 
         // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
         _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
@@ -81,6 +86,11 @@ public partial class CoreTest : Node
         _game.Survivor.PlaceOutside((_site + new Vector3(0f, 1f, 8f)).ToNumerics());
         foreach (int x in _drive.Wait(90)) yield return x;
 
+        if (baseOnly)
+        {
+            foreach (int x in Base()) yield return x;
+            yield break;
+        }
         foreach (int x in Craft()) yield return x;
         foreach (int x in Assist()) yield return x;
         foreach (int x in Base()) yield return x;

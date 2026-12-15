@@ -74,11 +74,11 @@ public sealed partial class HullVessel
         }
         float devices = State switch { PoiState.Active => 0.1f, PoiState.Abandoned => 0.3f, PoiState.Infested => 0.4f, _ => 0.55f };
         float shell = State switch { PoiState.Active => 0.004f, PoiState.Abandoned => 0.012f, PoiState.Infested => 0.016f, _ => 0.04f };
-        foreach (var kind in S.Blocks().Where(b => !b.block.IsFiller && S.TypeOf(b.block) is var t && !t.IsArmor && t.Function is not ("stairs" or "core" or "container") && b.pos != Out.Door)
+        foreach (var kind in S.Blocks().Where(b => !b.block.IsFiller && S.TypeOf(b.block) is var t && !t.IsArmor && t.Function is not ("core" or "container") && b.pos != Out.Door)
                      .GroupBy(b => S.TypeOf(b.block).Function).ToList())
         {
             var all = kind.Select(b => b.pos).OrderBy(_ => Draw.Next()).ToList();
-            int keep = kind.Key is "thruster" or "generator" or "chair" ? Math.Max(1, all.Count / 3) : 0;
+            int keep = kind.Key is "thruster" or "generator" or "capacitor" or "chair" ? Math.Max(1, all.Count / 3) : 0;
             foreach (Int3 p in all.Take(Math.Max(0, Math.Min(all.Count - keep, (int)MathF.Round(all.Count * devices))))) S.Clear(p);
         }
         // Holes in the shell, a few blocks round each.
