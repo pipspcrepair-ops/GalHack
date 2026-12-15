@@ -478,3 +478,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the red cross (15 Dec): "I agree, the green/white heart symbol and pulse is perfect". On lockers: "Simultaneously, we want the lockers in the current bunker as a buildable objects, discrete from storage containers."
 - On the bunker (15 Dec): "Ultimately, the survivor bunker should composed of components we build, and has all the components necessary to function, including generator, a capacitor, and something to energise the capacitor", then "energise the generator, rather"
 - Lockers per sleeper (15 Dec), asked whether a locker is one sleeper's or anyone's: "Lockers <-- yeah, the one exception to the whole faction rule. personal lockers per player."
+- Polar caps' size (15 Dec), told slice A's caps took 15% of the map at each pole: "Seems like a lot, how much land do the caps take up in empyrion?", then, before the answer, "We'll follow Empyrion's example in this instance"
