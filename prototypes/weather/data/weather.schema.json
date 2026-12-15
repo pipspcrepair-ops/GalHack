@@ -107,11 +107,10 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "baseTemperature", "weights"],
+        "required": ["id", "name", "weights"],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
-          "baseTemperature": { "type": "number" },
           "weights": { "type": "object", "propertyNames": { "$ref": "#/$defs/kind" }, "additionalProperties": { "$ref": "#/$defs/positive" } }
         }
       }

@@ -71,10 +71,9 @@ public partial class RegionTest : Node
 
     WeatherSim Sim(World w, WeatherKind start)
     {
-        var sim = new WeatherSim(_data, SurfaceWeather.ArchetypeFor(w.Spec), (ulong)_rng.NextInt64(), start)
+        var sim = new WeatherSim(_data, SurfaceWeather.ArchetypeFor(w.Spec), (ulong)_rng.NextInt64(), start, baseC: (float)w.Map.Climate.BaseC)
         {
             Land = w.Land, OpenWater = w.Sea, WorldSize = new Vector2((float)w.Map.WidthMeters, (float)w.Map.HeightMeters),
-            MeanWarmth = w.Map.Temperature.Average(),
             GroundHeight = (x, z) => MathF.Max(0f, w.Map.Sample(w.Map.Elevation, Mathx.WrapX(x, w.Map.WidthMeters), Mathx.Wrap(z, w.Map.HeightMeters))),
         };
         return sim;
@@ -192,7 +191,8 @@ public partial class RegionTest : Node
         int coldSnow = 0, cold = 0, warmRain = 0, warm = 0, warmSnow = 0;
         // A blizzard staged on the kinds whose weather has them (cold ground), and on those whose ground runs warm (above freezing).
         var snowy = KindsWhere(_data, s => s.Share(WeatherKind.Blizzard) > 0f);
-        var warmKinds = KindsWhere(_data, s => s.Archetype.BaseTemperature > 0f);
+        // The kinds whose base is above freezing wherever their orbit puts them (their temperature words, ClimateWords).
+        var warmKinds = Slice.Game.WorldChoice.LayerTypes.Where(t => Archetypes.Get(t.Archetype, t.Variant).Temps.All(word => ClimateWords.BandOf(word).Low >= 0)).ToList();
         for (int n = 0; n < 4; n++)
         {
             World w = Roll(n % 2 == 0 ? snowy : warmKinds);
@@ -207,9 +207,9 @@ public partial class RegionTest : Node
                 Conditions c = sim.LocalAt(p);
                 float coldness = Regions.ColdGround(_rules, g);
                 if (coldness > 0.9f) { cold++; if (c.Snow > 0.3f) coldSnow++; }
-                // Warm as the sim reckons it: its air is the world's own at the world's mean warmth, so on a hot world
-                // ground a little over half warm is that world's cold side (2 °C under its rain), where sleet is fair.
-                else if (coldness < 0.05f && g.Warmth > MathF.Max(0.5f, sim.MeanWarmth) && g.Height < 200f)
+                // Warm as the sim reckons it: over 10 °C and over the world's own base (its field's), so a hot world's
+                // cold side (2 °C under its rain), where sleet is fair, isn't counted.
+                else if (coldness < 0.05f && g.Temperature > MathF.Max(10f, sim.BaseC) && g.Height < 200f)
                 {
                     warm++;
                     if (c.Rain > 0.2f && c.Snow < 0.05f) warmRain++;

@@ -122,12 +122,12 @@ public static class FlavourRuins
     /// <summary>How many different houses one culture's street may draw from: each house is put together afresh by the house rules.</summary>
     public const int HouseSalts = 4096;
 
-    /// <summary>The climate a place was built against, from the world map's temperature and humidity there.</summary>
+    /// <summary>The climate a place was built against: the world map's temperature and humidity there before its fall.</summary>
     public static PoiGenerator.Gen.Climate ClimateAt(WorldMap map, double x, double z)
     {
         int cx = (int)Math.Floor(Mathx.WrapX(x, map.WidthMeters) / map.CellSize) % map.Width, cz = (int)Math.Floor(Mathx.Wrap(z, map.HeightMeters) / map.CellSize) % map.Height;
         int k = Math.Clamp(cz, 0, map.Height - 1) * map.Width + Math.Clamp(cx, 0, map.Width - 1);
-        return HomeHints.ClimateOf(map.Temperature[k], map.Humidity[k]);
+        return HomeHints.ClimateOf(ClimateField.Warmth(map.TemperatureBefore(k)), map.HumidityBefore[k]);
     }
 
     /// <summary>A house's culture where it stands, the region's (<see cref="CultureAt"/>); its purse is its own.</summary>

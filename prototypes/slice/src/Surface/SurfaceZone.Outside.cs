@@ -17,9 +17,12 @@ public partial class SurfaceZone
     /// <summary>STAGING: tests' stand-in for space outside this world's rooms (as in orbit), or null: the world's own air.</summary>
     public Func<Pos, double, Exposure> SpaceStandIn;
 
+    /// <summary>STAGING: tests' stand-in for the world's temperature field at a point, °C, from the field's own reading there; null: the field's.</summary>
+    public Func<double, double> FieldStandIn;
+
     /// <summary>
-    /// The planet at a place and time, as survival's model wants it: the generator's temperature field spread over the climate's
-    /// range, the weather's own swing on top, warmer by day and colder with height; the world's air at the head; the world's
+    /// The planet at a place and time, as survival's model wants it: the world's temperature field today (its map's, °C), the
+    /// weather's own swing on top, warmer by day and colder with height; the world's air at the head; the world's
     /// background radiation; a running climate node near it holding its band. <paramref name="raw"/> is the temperature before the
     /// node. Lava is the body's, not the air's: none here.
     /// </summary>
@@ -34,14 +37,15 @@ public partial class SurfaceZone
         PlanetSurface.World.ClimateRules climate = Data.Rules.Climate;
         PlanetWorld planet = Planet;
         double x = Mathx.WrapX(p.X, planet.Width), z = Mathx.Wrap(p.Z, planet.Height);
-        float field = planet.Map.Sample(planet.Map.Temperature, x, z);
-        double baseline = WorldRules.Celsius(field);
-        // The weather model's temperature is its archetype's base plus the weather's own change;
+        double baseline = planet.Map.Sample(planet.Map.Temperature, x, z);
+        if (FieldStandIn != null) baseline = FieldStandIn(baseline);
+        // The weather model's temperature is the world's base plus the weather's own change;
         // only the change is added here (the base is already in the field).
-        double weather = Weather.Sim.Current.Temperature - Weather.Sim.Archetype.BaseTemperature;
+        double weather = Weather.Sim.Current.Temperature - Weather.Sim.BaseC;
         var here = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
         double day = climate.DayNightSwing * Math.Clamp(ToSunAt(here).Y * 2f, -1f, 1f); // the world's sun there, not the sky's at the eye
-        double height = -climate.LapsePerKm * Math.Max(0, p.Y - planet.Source.WaterLevel) / 1000.0; // over its sea
+        // The field is the ground's (its height's lapse in it): only the height over the ground there cools it more.
+        double height = ClimateField.AtHeightC(0, Math.Max(0, p.Y - planet.Source.WaterLevel) - Math.Max(0, planet.Map.AboveSea(x, z)));
         // The world's air at the head; under water, nothing to breathe: the suit on its own oxygen (or held breath).
         var head = new Vector3((float)p.X, (float)p.Y + Slice.Player.Survivor.EyeHeight, (float)p.Z);
         var (oxygen, toxic) = Water.Under(head, out _) ? (0.0, false) : AirAt(head);

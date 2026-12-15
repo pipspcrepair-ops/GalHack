@@ -210,6 +210,18 @@ public sealed class WorldRoll
             return this;
         }
         public bool Barred(LayerKind kind, string id) => Out.TryGetValue(kind, out var set) && set.Contains(id);
+
+        /// <summary>
+        /// What the body already was before any fall, by fact (its warmth: <c>temp</c>): the climate value naming it is rolled, where one
+        /// can stand. A climate value names a fact before its fall as <c>fact0</c>, or, naming none, as <c>fact</c>.
+        /// </summary>
+        public readonly Dictionary<string, string> Facts = new();
+
+        /// <summary>Whether a value names the body's facts before its fall (<see cref="Facts"/>), or names none of them.</summary>
+        public bool Fits(WorldLayer l) => Facts.All(f => Before(l, f.Key) is not { } v || v == f.Value);
+
+        static string? Before(WorldLayer l, string fact) =>
+            l.Sets.FirstOrDefault(s => s.Fact == fact + "0").Value ?? l.Sets.FirstOrDefault(s => s.Fact == fact).Value;
     }
 
     /// <summary>How deep in the galaxy the world lies, 0 on the rim to 1 at the core, when its place is known (-1 when not).</summary>
@@ -449,7 +461,7 @@ public sealed class WorldRoll
         w.One(LayerKind.Type, t => t.Arch != null && t.Arch.StartsWith(a, StringComparison.Ordinal));
         roll.Type = roll.One(LayerKind.Type);
         w.One(LayerKind.Air);
-        w.One(LayerKind.Climate);
+        w.One(LayerKind.Climate, given.Fits);
         roll.Facts["life"] = w.Fork("life").Pick(roll.Type?.Allows.GetValueOrDefault("life") ?? new List<string> { "mid" });
         w.Many(LayerKind.Land, 2, 2);
 

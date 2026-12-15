@@ -241,13 +241,14 @@ public sealed partial class PlanetWorld
         WorldProfile profile = ProfileOf(spec, context);
         // Where its star lies in the galaxy is part of what the world rolls from; a lone world's zone is rolled by the odds.
         float depth = context.Share?.Depth ?? -1f, rollDepth = depth;
-        WorldMap map = PlanetGenerator.Generate(spec, times: times);
+        // Every world's one roll, lived on or not: its places, flora, creatures, sky and sound all read it, and its ground its fall's
+        // change of climate.
+        PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : times.Time("places: roll", () => PoiSiting.LayersOf(catalog.Library, spec, profile, context, rollDepth));
+        profile = profile.With(roll);
+        WorldMap map = PlanetGenerator.Generate(spec, times: times, shift: PoiSiting.ShiftOf(roll, spec));
         LandingSite landing = times.Time("terrain: landing", () => Planets.Gen.Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5));
         var bare = times.Time("terrain: bare ground", () => new PlanetTerrainSource(map, bare: true));
-        // Every world's one roll, lived on or not: its places, flora, creatures, sky and sound all read it.
         context.Phase = "places";
-        PoiGenerator.Gen.WorldRoll roll = catalog == null ? null : times.Time("places: roll", () => PoiSiting.LayersOf(catalog.Library, map, profile, context, rollDepth));
-        profile = profile.With(roll);
         // What the world round the places reads of the bare land alone, read meanwhile on the cores the places leave idle.
         object ahead = null;
         ReadAhead(map, bare, profile, ref ahead);

@@ -502,7 +502,7 @@ public sealed partial class WeatherSim
             Id = id, Position = Canon(at), Heading = heading, Speed = MathF.Max(3f, wind.Length() * r.DriftShare),
             HalfWidth = half, HalfLength = half * Rng.Range(ref roll, r.LengthMin, r.LengthMax), Height = Rng.Range(ref roll, r.HeightMin, r.HeightMax),
             Edge = r.Edge, Life = life, Seed = Rng.Float(ref roll),
-            Air = Conditions.FromState(state, Archetype.BaseTemperature, MathF.Atan2(heading.Y, heading.X)),
+            Air = Conditions.FromState(state, BaseC, MathF.Atan2(heading.Y, heading.X)),
         };
         double fed = born + life;
         for (double t = born; t < fed; t += 20.0)

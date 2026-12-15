@@ -337,10 +337,12 @@ public static partial class PoiSiting
     public static WorldLayer LinkedType(PoiLibrary lib, PlanetSpec spec, string variant) =>
         lib.Layers.FirstOrDefault(l => l.Kind == LayerKind.Type && l.Arch == $"{spec.Archetype.ToString().ToLowerInvariant()}.{variant.Replace(' ', '_')}");
 
-    /// <summary>What the planet already is, for its world roll: the type its terrain was made as, and its air by the breathing rule.</summary>
+    /// <summary>What the planet already is, for its world roll: the type its terrain is made as, its air by the breathing rule, and its warmth before any fall by its one temperature field.</summary>
     static WorldRoll.Given Given(PoiLibrary lib, PlanetSpec spec, string variant, BuildContext build)
     {
         var given = new WorldRoll.Given();
+        // Its climate before its fall is its orbit's, its air's and its type's (ClimateField): the climate value of that word.
+        given.Facts["temp"] = ClimateField.Of(spec).TempBefore;
         // Its air by the one breathing rule (open, thin, foul or none: sealed-places-spec 1, the rule decides, not the kind's word).
         string air = PlanetSurface.World.BreathingRule.Shared.AirWord(spec);
         given.Set(LayerKind.Air, air);
@@ -355,12 +357,15 @@ public static partial class PoiSiting
     /// A world's one roll, lived on or not (a world nobody lived on rolls its wild layers): its places are laid out from it, and its
     /// flora, creatures, sky and sound read it. The same planet, profile, build and depth always roll the same. Null only without a library.
     /// </summary>
-    public static WorldRoll LayersOf(PoiLibrary lib, WorldMap map, WorldProfile profile, BuildContext build, float depth = -1f)
+    public static WorldRoll LayersOf(PoiLibrary lib, PlanetSpec spec, WorldProfile profile, BuildContext build, float depth = -1f)
     {
         if (lib == null || profile == null) return null;
-        PlanetSpec spec = map.Spec;
-        return WorldRoll.Roll(lib, Hash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, Given(lib, spec, map.Def.VariantName, build), depth);
+        return WorldRoll.Roll(lib, Hash.Of(spec.Seed, 0x4C41), spec.Archetype.ToString(), profile, Given(lib, spec, Archetypes.For(spec).VariantName, build), depth);
     }
+
+    /// <summary>What a world's roll says its fall did to its climate (<see cref="ClimateShift.Of"/>): its temp0/temp and water0/water facts. None without a roll.</summary>
+    public static ClimateShift ShiftOf(WorldRoll roll, PlanetSpec spec) => roll == null ? ClimateShift.None
+        : ClimateShift.Of(ClimateField.Of(spec).BaseBeforeC, roll.Fact("temp0"), roll.Fact("temp"), roll.Fact("water0"), roll.Fact("water"));
 
     /// <summary>
     /// Deeper in the galaxy the finds are rarer: a place there is now and then one step rarer than it

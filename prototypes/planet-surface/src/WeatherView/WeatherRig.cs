@@ -98,7 +98,7 @@ public partial class WeatherRig : Node3D, IWeatherScene
     {
         _world = world;
         ArchetypeId = ArchetypeFor(world.Spec);
-        Sim = new WeatherSim(Data, ArchetypeId, world.Spec.Seed, WeatherKind.Clouds)
+        Sim = new WeatherSim(Data, ArchetypeId, world.Spec.Seed, WeatherKind.Clouds, baseC: (float)world.Map.Climate.BaseC)
         {
             GroundHeight = (x, z) => world.Terrain.Natural(x, z),
         };

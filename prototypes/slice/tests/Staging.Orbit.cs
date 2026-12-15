@@ -60,6 +60,9 @@ public sealed partial class Staging
         if (_args.ContainsKey("time")) Harness.TimeOfDay(_game.Zone, Num("time", 0.5)); // the same moment for a before-and-after pair
         foreach (int x in Build(half: false)) yield return x;
         Vessel v = Skiff;
+        float g = _game.Zone.Physics.Zone.Strength;
+        GD.Print($"(climb: a {_game.Zone.Spec.WidthKm} km world, gravity {g:F2} m/s² ({_game.Zone.Spec.GravityScale:F2} g); " + (v == null ? $"no Skiff finished: {string.Join(", ", _game.Zone.Vessels.Where(o => o != _game.Bunker?.Ruin).Select(o => $"{o.Name} {o.Structure.Count} of {_game.StarterPlan.Count} blocks"))}; last said {_said}; the tool's verdict {_game.Builder.Verdict})"
+            : $"the Skiff's thrust up {v.Stats.Thrust[(int)ShipHandling.Handling.Direction.Up]:F0} against {v.Stats.Mass * g:F0} of weight ({v.Stats.Mass:F1} t), {v.Stats.Thrust[(int)ShipHandling.Handling.Direction.Up] / (v.Stats.Mass * g):F2} to 1)"));
         foreach (int x in _pilot.Board(v)) yield return x;
         GD.Print($"(boarding: seated {_game.Survivor.Seated?.Name}, said: {_said})");
     }

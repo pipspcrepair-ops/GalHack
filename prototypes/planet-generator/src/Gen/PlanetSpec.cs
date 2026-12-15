@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Planets.Gen;
 
-/// <summary>A world's kind. Barren: a body with no air at all (regolith, icy or metal, <see cref="Archetypes.BarrenVariant"/>), every airless moon and small world.</summary>
+/// <summary>A world's kind. Barren: a body with no air at all (regolith, icy or metal, <see cref="Archetypes.Pick"/>), every airless moon and small world.</summary>
 public enum Archetype { Temperate, Arid, Ice, Lava, Alien, Barren }
 
 /// <summary>
@@ -69,6 +69,9 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// <summary>Its sea (<see cref="Planets.Gen.Sea"/>): its level, its land share and its liquid. The generator and everything that asks where the water is read it.</summary>
     public required Sea Sea { get; init; }
 
+    /// <summary>Its sunlight (<see cref="Planets.Gen.Sunlight"/>): its habitable distance, its tilt and whether it is locked. Its one climate is made from it (<see cref="ClimateField"/>).</summary>
+    public required Sunlight Sunlight { get; init; }
+
     /// <summary>
     /// The deposit kinds its system added to its ground, one bit a <see cref="DepositKind"/> (T2.11: a kind on
     /// <see cref="DepositField.WayOut"/> no body in its system held); laid with its drive kinds (<see cref="DepositField.DriveKinds"/>).
@@ -92,7 +95,9 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// (decisions.md "Polar caps", 13 Dec, and "Polar bands follow Empyrion's", 15 Dec): 10%, the latitudes past 72 degrees, where
     /// Empyrion's PoleEdge band starts and its POI spawns stop. Landing, the bunker, the region plan, seating and routing read it.
     /// </summary>
-    public double PolarCap { get; init; } = 0.10;
+    public double PolarCap { get; init; } = DefaultPolarCap;
+
+    public const double DefaultPolarCap = 0.10;
 
     /// <summary>
     /// The share of its height the level ice plateau takes at each map edge, inside the polar cap, where the crossing meets matching
@@ -159,19 +164,24 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// (none, or its kind's air at a thickness rolled inside its size class's range, <see cref="AirThicknessRanges"/>) and its star.
     /// <paramref name="airless"/>: whether it has air, when its system rolled that by its size (<see cref="RollsAirless"/>) or a
     /// requirement fixed it; none given, a world of a chosen kind has its kind's air (a barren body none, every other kind some).
+    /// <paramref name="thickness"/>: its air's thickness, when its system rolled it before its look was picked; none given, its seed's
+    /// (<see cref="ThicknessOf"/>).
     /// <paramref name="star"/>: its system's star; none given, the one a world of its type is found under (until T2.9 S3, where every
-    /// world comes from its system).
+    /// world comes from its system). <paramref name="sunlight"/>: its place round that star; none given, its type's own
+    /// (<see cref="Sunlight.Home"/>).
     /// </summary>
-    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null, GalHack.Stars.StarKind? star = null)
+    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null, GalHack.Stars.StarKind? star = null, Sunlight? sunlight = null, float? thickness = null)
     {
         bool none = airless ?? archetype == Archetype.Barren;
         Modifier modifiers = RollModifiers(seed, 0, archetype, none);
         ArchetypeDef def = Archetypes.Get(archetype, variant);
+        Air air = none ? Air.None : new Air(KindOf(archetype, variant), thickness ?? ThicknessOf(seed, widthKm));
         return new PlanetSpec(seed, archetype, variant, modifiers, widthKm)
         {
             Star = star ?? StarFor(seed, archetype, variant),
-            Air = none ? Air.None : new Air(KindOf(archetype, variant), ThicknessOf(seed, widthKm)),
+            Air = air,
             Sea = new Sea(0f, LandShareOf(seed, def, modifiers), none ? Liquid.None : def.Liquid),
+            Sunlight = sunlight ?? Sunlight.Home(seed, def, air.Thickness),
         };
     }
 
@@ -187,7 +197,7 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     public static bool RollsAirless(ulong seed, int widthKm) => new Rng(Hash.Of(seed, 0x564143)).Float() < VacuumChances[ClassOf(widthKm)];
 
     /// <summary>Its air's thickness at sea level, rolled from its seed inside its size class's range (owner, 30 Nov): the same seed, the same air.</summary>
-    static float ThicknessOf(ulong seed, int widthKm)
+    public static float ThicknessOf(ulong seed, int widthKm)
     {
         var (low, high) = AirThicknessRanges[ClassOf(widthKm)];
         return low + (high - low) * new Rng(Hash.Of(seed, 0x41495254)).Float();

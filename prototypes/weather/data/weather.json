@@ -87,15 +87,13 @@
   },
 
   "regions": {
-    "about": "What each region's land and climate let form there. Heights in metres above sea level, slopes rise over run, the rest 0..1 as the world's map gives them.",
-    "lapseRate": 6.5,
-    "warmthDegrees": 22,
+    "about": "What each region's land and climate let form there. Heights in metres above sea level, slopes rise over run, temperatures in °C (the world's own field), the rest 0..1 as the world's map gives them.",
     "mountainHeight": 420,
     "steepSlope": 0.35,
     "broadRadius": 350,
-    "tornado": { "maxSlope": 0.14, "maxRelief": 90, "denseForest": 0.6, "forestOdds": 0.12, "minWarmth": 0.3, "minHumidity": 0.3, "minCell": 0.7, "minDistance": 280 },
-    "dust": { "minLoose": 0.35, "maxHumidity": 0.35, "devilWarmth": 0.5, "devilCloud": 0.35, "devilWind": 9, "devilsPerMinute": 0.8 },
-    "blizzard": { "maxWarmth": 0.3, "snowBelow": 1 },
+    "tornado": { "maxSlope": 0.14, "maxRelief": 90, "denseForest": 0.6, "forestOdds": 0.12, "minC": -12, "coolC": -22, "minHumidity": 0.3, "minCell": 0.7, "minDistance": 280 },
+    "dust": { "minLoose": 0.35, "maxHumidity": 0.35, "devilC": 10, "devilCloud": 0.35, "devilWind": 9, "devilsPerMinute": 0.8 },
+    "blizzard": { "maxC": -12, "thawC": 4.5, "snowBelow": 1 },
     "fog": { "minHumidity": 0.45, "valleyDepth": 25, "lowHeight": 60 },
     "wind": { "highBoost": 0.45, "forestCut": 0.4 },
     "mountains": ["Mountains", "Fjords", "ShardFields"],
@@ -289,31 +287,31 @@
 
   "archetypes": [
     {
-      "id": "temperate", "name": "Temperate plains", "baseTemperature": 16,
+      "id": "temperate", "name": "Temperate plains",
       "weights": { "Clear": 3, "Clouds": 4, "Rain": 3, "Monsoon": 1, "Fog": 1, "Thunderstorm": 2, "Hurricane": 1, "Tornado": 1.5 }
     },
     {
-      "id": "swamp", "name": "Swamp", "baseTemperature": 24,
+      "id": "swamp", "name": "Swamp",
       "weights": { "Clouds": 2, "Rain": 3, "Monsoon": 2, "Fog": 4, "Thunderstorm": 1 }
     },
     {
-      "id": "ocean", "name": "Ocean world", "baseTemperature": 18,
+      "id": "ocean", "name": "Ocean world",
       "weights": { "Clear": 1, "Clouds": 3, "Rain": 3, "Monsoon": 2, "Fog": 2, "Hurricane": 2 }
     },
     {
-      "id": "ice", "name": "Ice world", "baseTemperature": -14,
+      "id": "ice", "name": "Ice world",
       "weights": { "Clear": 2, "Clouds": 3, "Fog": 2, "Snow": 4, "Blizzard": 2 }
     },
     {
-      "id": "arid", "name": "Arid world", "baseTemperature": 32,
+      "id": "arid", "name": "Arid world",
       "weights": { "Clear": 4, "Clouds": 1, "DustStorm": 3, "Tornado": 1 }
     },
     {
-      "id": "storm", "name": "Storm world", "baseTemperature": 14,
+      "id": "storm", "name": "Storm world",
       "weights": { "Clouds": 1, "Rain": 2, "Thunderstorm": 4, "Tornado": 2 }
     },
     {
-      "id": "lava", "name": "Lava world", "baseTemperature": 44,
+      "id": "lava", "name": "Lava world",
       "weights": { "Clear": 1, "Clouds": 2, "FireStorm": 3 }
     }
   ]

@@ -78,12 +78,12 @@ public sealed class PlanetFlora
         for (int k = 0; k < map.Count; k++)
         {
             int b = map.Biome[k];
-            warmth[b] += map.Temperature[k];
+            warmth[b] += ClimateField.Warmth(map.Temperature[k]);
             wetness[b] += map.Humidity[k];
             cells[b]++;
             if ((map.Flags[k] & CellFlags.Water) != 0) continue;
             land++;
-            meanWarm += map.Temperature[k];
+            meanWarm += ClimateField.Warmth(map.Temperature[k]);
             meanWet += map.Humidity[k];
         }
         var habitats = new List<Habitat>();

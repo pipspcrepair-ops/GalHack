@@ -9,7 +9,26 @@ namespace Planets.Gen;
 /// </summary>
 static class BiomeRules
 {
-    readonly record struct Cell(float E, float T, float H, float Slope, float Special, float Patch, bool Coast);
+    /// <summary>A cell: its height, its warmth (<see cref="ClimateField.Warmth"/>, 0 to 1) and its temperature, °C, its humidity, slope and noises.</summary>
+    readonly record struct Cell(float E, float T, float C, float H, float Slope, float Special, float Patch, bool Coast);
+
+    /// <summary>
+    /// A temperate world's snow and tundra, by the year's mean, °C: lasting snow from about -10 (glaciers' lines sit near a -6 to -10 °C
+    /// year), tundra from about -5 (the owner's "jungle to tundra", <see cref="Archetypes.TundraC"/>), so its high peaks keep
+    /// their snow on the scaled lapse (<see cref="ClimateField.LapseC"/>) away from its equator, as real 4 to 5 km ranges do.
+    /// </summary>
+    const float SnowC = -10f, TundraC = (float)Archetypes.TundraC;
+
+    /// <summary>
+    /// Snow lies only where the air brings it (owner, 15 Dec: "Where a frozen planet has snow or not depends on its hydrography"): its
+    /// cell's humidity (<see cref="WorldMap.Humidity"/>: its seas, lakes and rivers near, its type's damp, its dry belts) at least this.
+    /// Under it, cold ground is bare (<see cref="Biome.Frost"/>), a polar desert as the Dry Valleys and Mars are: a desert is a place with
+    /// under about 250 mm of snow and rain a year, and the map's own deserts sit under it (dunes' 0.10, canyons' 0.16).
+    /// </summary>
+    const float SnowH = 0.2f;
+
+    /// <summary>Snow of a kind where its cell is damp enough, else bare frozen ground.</summary>
+    static Biome Snowy(Cell c, Biome snow) => c.H >= SnowH ? snow : Biome.Frost;
 
     public static void Run(WorldMap map)
     {
@@ -18,7 +37,7 @@ static class BiomeRules
         {
             int i = k % map.Width, j = k / map.Width;
             byte flags = map.Flags[k];
-            float e = map.Elevation[k], t = map.Temperature[k];
+            float e = map.Elevation[k], t = ClimateField.Warmth(map.Temperature[k]);
             Biome biome;
             if ((flags & CellFlags.Water) != 0) biome = Sea(def, e, t, map.Special[k]);
             else if ((flags & (CellFlags.River | CellFlags.Riparian)) != 0 && map.Slope[k] < 0.6f && t > 0.08f)
@@ -26,7 +45,7 @@ static class BiomeRules
             else
             {
                 float patch = map.Model.Patches(map.CellX(i), map.CellY(j));
-                var cell = new Cell(e, t, map.Humidity[k], map.Slope[k], map.Special[k], patch, (flags & CellFlags.Coast) != 0);
+                var cell = new Cell(e, t, map.Temperature[k], map.Humidity[k], map.Slope[k], map.Special[k], patch, (flags & CellFlags.Coast) != 0);
                 biome = def.Archetype == Archetype.Barren ? Barren(def.Variant, (Landform)map.Landform[k], cell) : Hint(def, (Landform)map.Landform[k], cell) ?? Land(def, cell);
             }
             map.Biome[k] = (byte)biome;
@@ -57,10 +76,10 @@ static class BiomeRules
                 if (c.Slope > 0.9f) return Rock();
                 return a switch
                 {
-                    Archetype.Ice => Biome.Snowfield,
+                    Archetype.Ice => Snowy(c, Biome.Snowfield),
                     Archetype.Lava => Biome.Ash,
                     Archetype.Alien => crystal ? Biome.Chalk : Biome.Mycelium,
-                    _ => c.T < 0.2f ? Biome.Snow : c.Special > 0.55f ? Biome.Erg : Biome.Dunes,
+                    _ => c.T < 0.2f ? Snowy(c, Biome.Snow) : c.Special > 0.55f ? Biome.Erg : Biome.Dunes,
                 };
             case Landform.RockyDesert:
                 if (c.Slope > 0.5f) return Rock();
@@ -85,13 +104,13 @@ static class BiomeRules
                 return a switch
                 {
                     // Golden open grass, few trees; scrub where it is driest, tundra where it is cold.
-                    Archetype.Temperate => c.T < 0.25f ? Biome.Tundra : c.H < 0.3f ? Biome.Scrub : Biome.Meadow,
+                    Archetype.Temperate => c.C < TundraC ? Biome.Tundra : c.H < 0.3f ? Biome.Scrub : Biome.Meadow,
                     Archetype.Arid => c.Slope > 0.5f ? Rock() : Biome.Scrub,
                     Archetype.Ice => Biome.IceTundra,
                     _ => null,
                 };
             case Landform.Wetlands or Landform.Delta:
-                if (c.T < 0.1f && a != Archetype.Lava) return a == Archetype.Ice ? Biome.IceTundra : Biome.Tundra;
+                if (a == Archetype.Ice ? c.T < 0.1f : a != Archetype.Lava && c.C < TundraC) return a == Archetype.Ice ? Biome.IceTundra : Biome.Tundra;
                 return a switch
                 {
                     Archetype.Temperate => landform == Landform.Delta && c.Patch > 0.1f ? Biome.Riverbank : Biome.Swamp,
@@ -101,8 +120,8 @@ static class BiomeRules
                     _ => crystal ? Biome.GlowMoss : Biome.SporeMarsh,
                 };
             case Landform.IcePlain:
-                if (a == Archetype.Ice) return c.E > 230f ? Biome.Glacier : Biome.Snowfield;
-                return a == Archetype.Temperate ? Biome.Snow : null;
+                if (a == Archetype.Ice) return Snowy(c, c.E > 230f ? Biome.Glacier : Biome.Snowfield);
+                return a == Archetype.Temperate ? Snowy(c, Biome.Snow) : null;
             case Landform.Mesas or Landform.Canyonlands:
                 if (c.Slope > (a == Archetype.Arid ? 0.42f : 0.6f)) return Rock();
                 return a switch
@@ -162,10 +181,10 @@ static class BiomeRules
 
     static Biome Meadow(Cell c)
     {
-        if (c.T < 0.1f) return Biome.Snow;
+        if (c.C < SnowC) return Snowy(c, Biome.Snow);
         if (c.Slope > 0.85f) return Biome.Cliff;
         if (c.E < 3.5f && c.Coast) return Biome.Beach;
-        if (c.T < 0.24f) return c.H > 0.5f ? Biome.PineForest : Biome.Tundra;
+        if (c.C < TundraC) return c.H > 0.5f ? Biome.PineForest : Biome.Tundra;
         if (c.E > 300f) return c.Slope > 0.45f ? Biome.Cliff : Biome.Tundra;
         if (c.H > 0.66f) return c.T < 0.4f ? Biome.PineForest : Biome.Forest;
         if (c.Special > 0.6f) return Biome.Meadow;
@@ -174,7 +193,7 @@ static class BiomeRules
 
     static Biome Rainforest(Cell c)
     {
-        if (c.T < 0.14f) return Biome.Snow;
+        if (c.C < SnowC) return Snowy(c, Biome.Snow);
         if (c.Slope > 0.95f) return Biome.Cliff;
         if (c.E < 3f && c.Coast) return Biome.Beach;
         if (c.H > 0.86f && c.Slope < 0.08f && c.E < 60f) return Biome.Swamp;
@@ -204,8 +223,7 @@ static class BiomeRules
     {
         if (c.Slope > 0.7f) return Biome.BlueIce;
         if (c.T > 0.2f && c.E < 90f) return Biome.IceTundra;
-        if (c.E > 230f || c.T < 0.06f) return Biome.Glacier;
-        return Biome.Snowfield;
+        return Snowy(c, c.E > 230f || c.T < 0.06f ? Biome.Glacier : Biome.Snowfield);
     }
 
     static Biome HotSpring(Cell c)
@@ -214,8 +232,7 @@ static class BiomeRules
         if (c.Special > 0.56f) return Biome.Sinter;
         if (c.Special > 0.4f || (c.T > 0.3f && c.E < 60f)) return Biome.IceTundra;
         if (c.Slope > 0.75f) return Biome.BlueIce;
-        if (c.E > 250f) return Biome.Glacier;
-        return Biome.Snowfield;
+        return Snowy(c, c.E > 250f ? Biome.Glacier : Biome.Snowfield);
     }
 
     static Biome Volcanic(Cell c)

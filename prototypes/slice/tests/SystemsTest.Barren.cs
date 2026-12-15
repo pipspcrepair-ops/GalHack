@@ -11,7 +11,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Barren bodies (owner, 22 Nov: "Wouldn't the airless vacuum moons be grey cratered moonscapes?"): every airless body, the start
-/// world among them, is barren, icy past the cold line and metal on a heavy world,
+/// world among them, is barren, its variant the pick its field gives (<see cref="StarSystem.TypeOf"/>: icy where it fits, metal on a heavy world),
 /// unless it is a giant's tidally heated moon keeping its lava or warmed ice; never a desert. Each has the one vacuum
 /// rule: a black sky at noon with the stars out, no weather (its air under <see cref="SurfaceWeather.NoAir"/>), no
 /// cloud, haze or fog at any hour. On the mapped ones: no dunes or other weathered ground, only barren ground, and
@@ -32,7 +32,8 @@ public partial class SystemsTest
                 if (b.Spec.Archetype == Archetype.Barren)
                 {
                     variants[b.Spec.Variant]++;
-                    if (b.Spec.Variant != Archetypes.BarrenVariant(b.Zone >= 5, b.Spec.HighGravity)) wrongVariant++;
+                    bool asked = b == s.Home && Sets.TryGetValue(s, out Requirements set) && set.Archetype != null; // a set's look is its own
+                    if (!asked && b.Spec.Variant != StarSystem.TypeOf(b, b.Spec.Air.Thickness, b.Spec.WidthKm).Variant) wrongVariant++;
                 }
                 else if (StarSystem.TidallyHeated(b) && b.Spec.Archetype is Archetype.Lava or Archetype.Ice) tidal++;
                 else notBarren++;
@@ -49,7 +50,7 @@ public partial class SystemsTest
             }
         Check(airless > 1000 && notBarren == 0 && deserts == 0 && wrongVariant == 0,
             $"barren: all {airless} airless bodies are barren ({string.Join(", ", variants.Select((n, v) => $"{n} {Archetypes.Get(Archetype.Barren, v).VariantName}"))}) or a giant's tidally heated moon ({tidal}); {deserts} deserts, {notBarren} other kinds, {wrongVariant} of the wrong variant for what they are");
-        Check(variants.All(n => n > 0), "barren: every variant turns up: regolith, icy past the cold line, metal on a heavy world");
+        Check(variants.All(n => n > 0), "barren: every variant turns up: regolith, icy where frozen, metal on a heavy world");
         Check(lit == 0 && weather == 0, $"barren: every one has the vacuum sky, black at noon with the stars out ({lit} lit), and no weather, storm, cloud, haze or fog at any hour ({weather} had some)");
     }
 
