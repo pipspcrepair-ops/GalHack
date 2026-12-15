@@ -18,7 +18,7 @@ Every component in DESIGN.md 12's catalogue, one row each, with its ids in the d
 | Power | Capacitors T1–T4 | `capacitor-t1` `capacitor-t2` `capacitor-t3` `capacitor-t4` | — |
 | Power | Solar panels T1–T3 | `solar-t1` `solar-t2` `solar-t3` | — |
 | Life support | Life Support T1–T3 | `life-support-t1` `life-support-t2` `life-support-t3` | — |
-| Life support | Healing booth | — | F8 |
+| Life support | Healing booth | `healing-booth` | F8 (proto/blocks-f8; styles B and C as `healing-booth/b`, `healing-booth/c`) |
 | Life support | Cryopod (buildable) | — | F8; the bunker's pod is deco only (cryo-pod) |
 | Food | Replicators T1–T3 | `survival-replicator` `replicator-galley` `replicator-advanced` | — |
 | Food | Fridge, refrigeration | `fridge` `refrigeration` | — |
