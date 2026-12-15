@@ -676,7 +676,7 @@ The player is a fragile body in a hostile place. Six vitals and planet-specific 
 
 | Vital | Max | Drains from | Restored by | At zero or out of range |
 | --- | --- | --- | --- | --- |
-| Health | 500 | Damage, falls, starvation, exposure, radiation | Medkits in the field; a healing booth restores everything | Death |
+| Health | 500 | Damage, falls, starvation, exposure, radiation | Medkits in the field; a cryopod heals you gradually while you stand in it; a healing booth restores everything at once | Death |
 | Food | 500 | Always; 1.5× running, 3× sprinting, faster while mining | Replicator feeding, replicator food, foraged fruit | Health damage over time; healing stops working |
 | Stamina | 100 | Running, sprinting, melee, heat | Rest, fastest when standing still | Can't run; no damage |
 | Suit air | 500 | Breathing with the helmet on in thin or no atmosphere | air bottles (small +75, large +250); refills automatically in any breathable room | Suffocation damage |
@@ -1031,7 +1031,7 @@ There are no cockpit parts (owner, 12 Dec: "Cockpits, let's scrap them entirely"
 | --- | --- | --- |
 | Control | Core (one, with no tiers), command chairs, seats and benches (1×1×1 styles), remote-control console | All |
 | Power | Generators (tiered), capacitors (tiered) and solar panels (tiered by area; no fuel tanks: fuel sits in core storage) | All |
-| Life support | Life Support (air and comfort for the structure's sealed rooms, suit air top-up, drawing from the capacitors; owner, 23 Nov), healing booth (stood in, it heals you completely, using some energy each use; owner, 14 Dec), cryopod (a respawn point, built on any structure: one block of 1 × 3 × 1 cells, the start bunker's own pod reused, running on the structure's power and able to be flagged as home; the bunker's four pods and POIs' cryo rooms are the same block; owner, 25 Nov); gravity is built into the core | All |
+| Life support | Life Support (air and comfort for the structure's sealed rooms, suit air top-up, drawing from the capacitors; owner, 23 Nov), healing booth (use it and it heals you completely at once, using some energy each use; owner, 14 Dec; not in the tech tree: picking one up from a high-tech place unlocks it, owner, 15 Dec), cryopod (respawn, and gradual healing while you stand in it, owner, 15 Dec), cryopod (a respawn point, built on any structure: one block of 1 × 3 × 1 cells, the start bunker's own pod reused, running on the structure's power and able to be flagged as home; the bunker's four pods and POIs' cryo rooms are the same block; owner, 25 Nov); gravity is built into the core | All |
 | Food | Replicators T1–T3 | Portable (T1); any structure |
 | Propulsion | Thrusters, RCS gyros, hover plates and landing gear (which also serves as the docking pad) | All |
 | Travel | Warp drive; fold drive T1/T2 (their fuels sit in core storage) | Any Flight structure that fits the drive and can power it (owner, 22 Nov) |

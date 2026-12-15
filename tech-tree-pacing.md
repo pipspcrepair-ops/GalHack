@@ -225,12 +225,12 @@ Marks: **E** exists today at that level, **N** new. Nothing that exists moves. N
 | 2 | Door, Small fabricator (E); Spotlight (N) | Hover plate T2, Hover cargo bay (N) | Chainsaw (N) | Medkit, Biofuel (E) | Pistol rounds (E); SA2 Tack Pistol, GR1 Stick Bomb, FL1 Fire Bottle, TE3 Bola Thrower, JK2 Saw Thrower (N) |
 | 3 | Replicator T1, Medium container (N) | Hover armour skirt, Harvester blades (N) | Multi-tool T1 (N) | Burnstone pack, Portable fabricator, large grid, Portable fabricator, small grid (E) | MG1 Hand Organ, BW2 Hunter's Bow, RK1 Fire Rack, MN1 Powder Keg, LT1 Dynamo Snapper, CH3 Reek Pot, LV1 Wasp Jar (N) |
 | 4 | Deconstructor (E); Shutters (N) | Hover canopy set (N) | Mining drill, Paint (E) | Survival tent, Light suit (N) | SM1 Stamp Gun, SG1 Scatterbuss, FL4 Tallow Sprayer, ME4 Maul (N) |
-| 5 | Healing booth, Solar panel (N) | Small core, Steel, Glass, Ladder, Light, Generator, Container, Landing gear, Gyro, Thruster T1 (E) | Hand detector (N) | Insulation booster (N) | RF1 Long Arm, BW4 Rack Bow, GL1 Stovepipe, AR1 Iron Bombard, DF1 Bull Shield, HV9 Ram Spike (N) |
+| 5 | Cryopod, which respawns and heals gradually (owner, 15 Dec), Solar panel (N) | Small core, Steel, Glass, Ladder, Light, Generator, Container, Landing gear, Gyro, Thruster T1 (E) | Hand detector (N) | Insulation booster (N) | RF1 Long Arm, BW4 Rack Bow, GL1 Stovepipe, AR1 Iron Bombard, DF1 Bull Shield, HV9 Ram Spike (N) |
 | 6 | Hardened armour (E); Detector (N) | Concrete, Door, Small fabricator (E) |  | Weapon bench, Portable heater and cooler (N) | MG6 Chatter Gun, small mount, 12 mm belt (E); SG2 Pump Scattergun, ME6 Shock Baton, PS2 Mesh Ward (N) |
 | 7 | Capital core, Capital chair, Landing gear, Gyro, Thruster T1 (E) | Deconstructor (E); Drill T1 (N) |  | Medium suit, Emergency O2 and water unit (N) | SA3 Six-Chamber, RF2 Line Rifle, GR2 Frag Ball, MN3 Trip Line, AC1 Scrap Coil, FL5 Pressure Thrower, SU1 Patch Gun (N) |
 | 8 | Large fabricator (E) | Hardened armour (E); Retro thrusters (N) | Plasma drill (E) | Large burnstone pack (E); Armour locker (N) | HV3 Deck Gun, large mount, 40 mm shells (E); SM2 Corridor Gun, BW6 Pump Gun, GL2 Break Launcher, TE1 Harpoon Rig, MI1 Dread Horn, BT1 Breaching Pipe, PS10 Ward Cell (N) |
 | 9 | Shield generator T1, Capacitor, Generator T2 (N) | Hover plate T3, Cockpit canopy set (N) |  | Warp cell (E); Jetpack booster (N) | MG6L Chatter Gun, large mount, RK10 Rocket Pod, small mount, Rockets (E); SA4 Glint Pistol, RK3 Shoulder Tube, LS1 Cutter Beam, CH1 Etch Sprayer, LV10 Bile Pod, DF4 Flare and Chaff Pod, PS6 Quick Ward (N) |
-| 10 | Blueprint factory, Large hover block (E); Cryopod (N) | Large fabricator (E); Vehicle detector (N) | Hijack Tool T1 (N) | Oxygen booster (N) | HV3S Deck Gun, small mount (E); LG2 Stalking Rifle, GR4 Clinger, AR2 Knee Mortar, MN13 Prox Mine, LT2 Wire Biter, ME8 Piston Fist, MA1 Sentry Stalk (N) |
+| 10 | Blueprint factory, Large hover block (E) | Large fabricator (E); Vehicle detector (N) | Hijack Tool T1 (N) | Oxygen booster (N) | HV3S Deck Gun, small mount (E); LG2 Stalking Rifle, GR4 Clinger, AR2 Knee Mortar, MN13 Prox Mine, LT2 Wire Biter, ME8 Piston Fist, MA1 Sentry Stalk (N) |
 | 11 | Thruster T2, Replicator T2, Large container (N) | Thruster T2, Small shield T1 (N) | Multi-tool T2 (N) | EVA booster, Multi-charge (N) | RK10L Rocket Pod, large mount (E); SG4 Drum Sweeper, MG2 Squad Belt, FL10 Drag Flame, LV2 Hornet Hive, HV1 Drum Cannon, EW1 Paint Lamp, JK1 Junk Cannon, PS3 Field Ward (N) |
 | 12 | Combat armour, Warp drive (E) | Blueprint factory, Warp drive (E) | Suit scanner (N) | Heavy suit (N) | RF4 Long Glint, GL4 Gum Launcher, SN1 Basslance, CD2 Frost Lance, SK5 Heat Dart, SU3 Weld Beam (N) |
 | 13 | Field repair station (N) | Generator T2 (N) |  | Armour booster (N) | SM4 Pingback Carbine, GR7 Flash Cracker, RK4 Lock Tube, LS2 Stutter Lamp, LT6 Skycall Rod, CH5 Tangle Gun, HV2 Chain Cannon, HV4 Flak Burst, PS7 Bulk Ward (N) |
@@ -285,7 +285,7 @@ Each ladder has as many tiers as 25 levels can use, with no thin, numbered fille
 | Warp and jump | warp 1, fold drive 2 | Fold drive 15, 20, 25. Warp 12 on large; 12, 18, 23, 25 on small. Fold gate 23, hyperspace gate 25 |
 | Constructors | Survival, portable, small, large, advanced | Adds the matter assembler at 24 |
 | Hover plates | 1 | 1, 2, 9, 15, 20 |
-| Repair and clone | 0 | Healing booth 5, cryopod 10, field repair station 13 |
+| Repair and clone | 0 | Cryopod 5, field repair station 13; the healing booth is off the tree, unlocked by picking one up (owner, 15 Dec) |
 | Teleporters | 0 | 16, 22 |
 | Drills, detectors | 3 | Drills 4, 8, 15. Hand detector 5, suit scanner 12 |
 | Multi-tool, Hijack Tool | 0 | Multi-tool 3, 11. Hijack Tool 10, 17, 23 |

@@ -18,8 +18,8 @@ Every component in DESIGN.md 12's catalogue, one row each, with its ids in the d
 | Power | Capacitors T1–T4 | `capacitor-t1` `capacitor-t2` `capacitor-t3` `capacitor-t4` | — |
 | Power | Solar panels T1–T3 | `solar-t1` `solar-t2` `solar-t3` | — |
 | Life support | Life Support T1–T3 | `life-support-t1` `life-support-t2` `life-support-t3` | — |
-| Life support | Healing booth | `healing-booth` | F8 (proto/blocks-f8; `healing-booth` the capsule, the default; `healing-booth/b` the alcove, `healing-booth/c` the gantry) |
-| Life support | Cryopod (buildable) | — | F8: the one block, the bunker's pod made 1×3×1 with its lid sliding round and its slot in counted bar-and-block marks, not numerals (owner, 15 Dec); the bunker's four pods and built pods use it; POI cryo rooms keep the deco `cryo-pod` until places can hold structure blocks |
+| Life support | Healing booth (instant, on use; unlocked by picking one up) | `healing-booth` | F8 (proto/blocks-f8; redrawn as a front-use unit, owner 15 Dec; the capsule, alcove and gantry go) |
+| Life support | Cryopod (buildable; respawns, and heals gradually while stood in, owner, 15 Dec) | — | F8: the one block, the bunker's pod made 1×3×1 with its lid sliding round and its slot in counted bar-and-block marks, not numerals (owner, 15 Dec); the bunker's four pods and built pods use it; POI cryo rooms keep the deco `cryo-pod` until places can hold structure blocks |
 | Food | Replicators T1–T3 | `survival-replicator` `replicator-galley` `replicator-advanced` | — |
 | Food | Fridge, refrigeration | `fridge` `refrigeration` | — |
 | Propulsion | Thrusters T1–T5 | `thruster-t1` `thruster-t2` `thruster-t3` `thruster-t4` `thruster-t5` | — |
@@ -238,7 +238,7 @@ One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands i
 | Command chair | 1×2×3 | open cockpit 1×2×3; captain chair 1×1×1 on the large grid | 1×2×3 | The chair a structure is flown and run from. Empyrion's large-grid chair read as 1 m cells is the "far too small" chair the owner rejected, so the open cockpit's proportions are used |
 | Seats and benches | 1×1×1, many styles, picked like a construction block's shape | chairs, benches and passenger seats 1×1×1 | not built | Owner, 12 Dec: "We should have other chairs, like benches and seats that are one block with multiple styles" |
 | Cryopod | 1×3×1 | — | 1×3×1 | Owner, 25 Nov |
-| Healing booth | 1×3×1 | medic station 2×2×1 | not built; built in F8 with the buildable cryopod | Stood in, like the cryopod; heals completely, some energy each use (owner, 14 Dec: "We need the healing booth. It completely heals us when we use it, using some energy each use.") |
+| Healing booth | 1×3×1 | medic station 2×2×1 | not built; built in F8 with the buildable cryopod | Used, not stood in (owner, 15 Dec: it "instantly replenishes all health when we interact with it"); off the tech tree, picking one up unlocks it; heals completely, some energy each use (owner, 14 Dec: "We need the healing booth. It completely heals us when we use it, using some energy each use.") |
 | Refrigeration | 1×2×1 | fridge 1×1×1 | not built | |
 | Harvester | Tiered: T1 3×1×1, T2 5×2×2, T3 7×3×3; all mechanical, front-mounted cylindrical grinders, each tier faster and hungrier (owner, 12 Dec). Output follows volume like the other tiered devices | none: Empyrion has no grinder block; its nearest is the harvest box 2×1×1 a harvest controller fills | not built | Owner, 12 Dec |
 | Teleporter | 2×3×2 | teleporter 1×1×1 (2 m) | not built | A pad a person stands on with headroom |
