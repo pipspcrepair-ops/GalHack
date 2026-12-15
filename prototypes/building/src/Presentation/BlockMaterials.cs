@@ -13,7 +13,7 @@ public static class BlockMaterials
 {
     // Bit layout of the flags in UV2.y. Kept below 2^24 so a float carries it exactly.
     public const int PatternShift = 0, StencilShift = 3, TextureShift = 7, DamageShift = 9,
-        GlowShift = 11, MetalShift = 12, GrimeShift = 14, PaintedShift = 16, WearShift = 17, HoledShift = 19;
+        GlowShift = 11, MetalShift = 12, GrimeShift = 14, PaintedShift = 16, WearShift = 17, HoledShift = 19, DarkShift = 23;
 
     /// <summary>
     /// A device's own lights and screens show its state: dim while the structure has no power (the
@@ -601,12 +601,15 @@ void fragment() {
             float v = lamp_hash(floor(x) + seed * 7.0);
             k *= v < (damage == 1 ? 0.14 : 0.45) ? 0.05 : 0.8 + 0.2 * lamp_hash(floor(x * 3.7) + 3.0);
         }
-        if (status) k *= mix(0.05, 1.0, clamp(powered, 0.0, 1.0));
+        // A status light dims with no power; a dark one (PartFinish.Dark: the grav lift's LEDs) goes out, its glass dark grey with no hue.
+        float on = status ? clamp(powered, 0.0, 1.0) : 1.0;
+        bool dark = ((flags >> 23) & 1) == 1;
+        k *= dark ? on : mix(0.05, 1.0, on);
         float energy = symbolic ? 1.6 : (pattern == 6 && !lampPaint) ? 1.3 : 3.2;
         // Scorches, cracks and grime dim the glow under them, so the marks still show.
         float kept = clamp(luma(col) / max(luma(clean), 1e-4), 0.0, 1.0);
         emission += to_linear(lit) * energy * k * gm * mix(0.1, 1.0, kept);
-        ALBEDO = lampPaint ? col : col * 0.4;
+        ALBEDO = lampPaint ? col : dark ? mix(vec3(luma(col) * 0.15), col * 0.4, on) : col * 0.4;
     }
     EMISSION = emission;
     AO = 1.0 - v_dark;

@@ -72,7 +72,7 @@
     "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 6, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },
     "fold-drive": { "fuel": "fold-crystal", "per": 1, "unit": "LY", "spool": 15, "reach": { "fold-drive-t1": 30, "fold-drive-t2": 75 } }
   },
-  "shield": { "fuel": "fold-crystal", "foldPerHp": 0.0002, "cooldown": 15, "blocks": { "shield-t1": { "hp": 8000, "recharge": 1000 }, "shield-t2": { "hp": 45000, "recharge": 5625 }, "shield-t3": { "hp": 150000, "recharge": 18750 } } },
+  "shield": { "fuel": "fold-crystal", "foldPerHp": 0.0002, "cooldown": 15, "blocks": { "shield-t1": { "hp": 8000, "recharge": 1000, "shieldReach": 12 }, "shield-t2": { "hp": 45000, "recharge": 5625, "shieldReach": 30 }, "shield-t3": { "hp": 150000, "recharge": 18750, "shieldReach": 75 } } },
   "send": 2,
   "solar": { "cloudCut": 0.75 }
 }

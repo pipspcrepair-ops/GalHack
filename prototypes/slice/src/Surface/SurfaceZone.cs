@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -199,6 +200,9 @@ public partial class SurfaceZone : Node3D
     /// <summary>Every vessel, base, wreck and pod in the zone.</summary>
     public readonly List<Vessel> Vessels = new();
 
+    /// <summary>Its physics' zero-g volumes: a powered grav lift of any of its structures holds whatever is in it (<see cref="Vessel.Lifts"/>).</summary>
+    protected void HoldLifts() => Physics.Weightless = b => Vessels.Any(v => v.Lifts(b));
+
     /// <summary>Standalone devices set down on the ground (the survival constructor).</summary>
     public readonly List<Device> Devices = new();
 
@@ -347,6 +351,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sfx);
 
         Physics = new PhysicsWorld(Data.Physics);
+        HoldLifts();
         Physics.Zone.Strength = WorldRules.Gravity;
         Physics.Zone.Ceiling = WorldRules.AirCeiling; // the world's own crossing, from its making on
         Host = new PhysicsHost(Physics);

@@ -102,6 +102,8 @@ public sealed class PartFinish
     public DeviceSymbol Symbol;
     /// <summary>A glow that moves: a slow pulse, a blinking lamp.</summary>
     public LightAnim Anim;
+    /// <summary>A status light that is out while its structure has no power: unlit, its glass dark grey with no hue (the grav lift's LEDs).</summary>
+    public bool Dark;
     public float Speed = 0.5f;
 }
 
@@ -197,6 +199,8 @@ public sealed class BlockType
     public Dir? Front;
     /// <summary>Faces that face out of a hull (the data's "outside": a thruster's nozzle end, a solar panel's top, a hover plate's underside, a gun's muzzle).</summary>
     public int OutsideFaces;
+    /// <summary>Its outside faces must see the sky: nothing of its structure out past them (the data's "sky": a weather forecast block's mast top).</summary>
+    public bool Sky;
     /// <summary>The one face a part mounts by, when it attaches by one face only (a hover plate's top, a gun's mount), else none.</summary>
     public int MountFaces => System.Numerics.BitOperations.PopCount((uint)AttachFaces) == 1 ? AttachFaces : 0;
     /// <summary>Faces that carry no display and no bay: its mount face and its outside faces.</summary>
@@ -291,6 +295,9 @@ public sealed class BlockType
     public bool IsContainer => Function == "container";
     /// <summary>A weather forecast block: the structure it is on broadcasts the weather warnings.</summary>
     public bool IsForecast => Function == "forecast";
+
+    /// <summary>A grav lift: no gravity inside it while its structure has power.</summary>
+    public bool IsGravLift => Function == "grav-lift";
     /// <summary>Life Support: with the structure's other units, keeps its sealed rooms' air and warmth, and tops up the suit's air when used.</summary>
     public bool IsLifeSupport => Function == "life-support";
     /// <summary>A scanner: a scan from the structure marks the places within its tier's range.</summary>
@@ -325,6 +332,11 @@ public sealed partial class Catalogue
     public GridDef Grid { get; private set; }
     public IReadOnlyList<ShapeDef> Shapes => _shapes;
     public IReadOnlyList<BlockType> Types => _types;
+
+    bool? _hasSky;
+
+    /// <summary>Whether any of its types must see the sky (<see cref="BlockType.Sky"/>): the placement check's sky rule runs only then.</summary>
+    public bool HasSky => _hasSky ??= _types.Any(t => t?.Sky == true);
     public ShapeDef Cube => _shapes[0];
     public BlockType CoreType { get; private set; }
     public double CargoMassPerSu { get; private set; } = 0.001;
@@ -641,6 +653,7 @@ public sealed partial class Catalogue
             }
             t.AttachFaces = Faces(c, "attach", 0x3f);
             t.OutsideFaces = Faces(c, "outside", 0);
+            t.Sky = Bool(c, "sky", false);
             if (c.TryGetProperty("front", out JsonElement front))
                 t.Front = Dirs.TryParse(front.GetString(), out Dir d) ? d : throw new InvalidDataException($"{t.Id}: bad front '{front.GetString()}'");
             Seals(t, c);
@@ -781,15 +794,16 @@ public sealed partial class Catalogue
         return part;
     }
 
-    /// <summary>A part's finish from its optional fields: color, accent, pattern, texture, metal, symbol, anim, speed.</summary>
+    /// <summary>A part's finish from its optional fields: color, accent, pattern, texture, metal, symbol, anim, speed, dark.</summary>
     static PartFinish LoadFinish(JsonElement p)
     {
-        string[] keys = { "color", "accent", "pattern", "texture", "metal", "symbol", "anim" };
+        string[] keys = { "color", "accent", "pattern", "texture", "metal", "symbol", "anim", "dark" };
         if (!keys.Any(k => p.TryGetProperty(k, out _))) return null;
         var f = new PartFinish
         {
             Metal = Int(p, "metal", -1),
             Speed = Num(p, "speed", 0.5f),
+            Dark = Bool(p, "dark", false),
         };
         if (p.TryGetProperty("color", out JsonElement c) && Paint.TryParseHex(c.GetString(), out uint cv)) f.Color = cv;
         if (p.TryGetProperty("accent", out JsonElement a) && Paint.TryParseHex(a.GetString(), out uint av)) f.Accent = av;

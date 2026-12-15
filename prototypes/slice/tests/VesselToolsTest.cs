@@ -129,7 +129,12 @@ public partial class VesselToolsTest : Node
         foreach (Int3 a in anchors)
         {
             Block b = s.Get(a);
-            foreach (Int3 c in Footprint.Cells(a, s.TypeOf(b), b.Rot).Where(c => c.Y == 2)) s.Set(c + Int3.UnitY, steel); // the cap it hangs from
+            var caps = Footprint.Cells(a, s.TypeOf(b), b.Rot).Where(c => c.Y == 2).Select(c => c + Int3.UnitY).ToList();
+            foreach (Int3 c in caps) s.Set(c, steel); // the cap it hangs from
+            // and a post from the cap down to the deck, astern of it, so the tool hangs from the structure (every block has its path
+            // to the core: the placement check, Building.Legal)
+            Int3 aft = caps.OrderByDescending(c => c.Z).ThenByDescending(c => c.X).First() + Int3.UnitZ;
+            for (int y = 1; y <= aft.Y; y++) s.Set(new Int3(aft.X, y, aft.Z), steel);
         }
         Hang(s, front, ahead, Nose(cat, front));
         s.SetCore(new Int3(-3, 1, 5), Building.Make(s, cat.CoreType), Claim.Sleepers);

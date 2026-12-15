@@ -157,6 +157,7 @@ public partial class OrbitZone : SurfaceZone
         if (Settings == null || Game == null) throw new InvalidOperationException($"{Name} was made without the game or its settings");
         if (_preparing.IsFaulted) throw new InvalidOperationException("the orbit failed to build", _preparing.Exception);
         Physics = new PhysicsWorld(Data.Physics);
+        HoldLifts();
         // No weight anywhere and never in the atmosphere: the handling model flies by its space rules.
         Physics.Zone.Strength = 0f;
         Physics.Zone.Ceiling = float.NegativeInfinity;

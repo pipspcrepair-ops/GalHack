@@ -421,6 +421,90 @@ public partial class ClimbTest : Node
 
     // ---- A built ladder -------------------------------------------------------------------------
 
+    /// <summary>The grav lifts stacked beside the built ladder.</summary>
+    const int LiftStack = 3;
+
+    /// <summary>
+    /// The grav lift shaft beside the built ladder (owner, 14 Dec): walked into from the floor, the body floats, and Space carries it
+    /// up the powered stack and Ctrl stops it in the top block, no jetpack charge spent, its LEDs lit; the power cut, the LEDs go dark and it falls
+    /// down the shaft to its floor; and the ladder beside it still climbs, up onto the deck.
+    /// </summary>
+    IEnumerable<int> Lift(Game.Game game, Driver drive, Vessel v, Func<float, float, float, Vector3> W, Vector3 floor, Vector3 deck, Vector3 into)
+    {
+        var legs = game.Survivor.Legs;
+        Vector3 shaft = W(-1.5f, 0.5f, -0.5f), front = W(-1.5f, 0.5f, -2.4f);
+        foreach (int x in Stand(game, drive, front)) yield return x;
+        for (int w = 0; w < 120 && !v.Powered; w++) yield return 0; // its first power tick
+        // In: W toward the shaft's middle until it floats.
+        int t = 0;
+        for (; t < 240 && !legs.Floating; t++)
+        {
+            drive.Face(shaft + Vector3.Up * 1.6f);
+            game.Controls.Hold(Key.W, true);
+            yield return 0;
+        }
+        game.Controls.Hold(Key.W, false);
+        bool lit = v.View.Powered;
+        Check(legs.Floating && v.Powered && lit, $"walked into the powered grav lift from the floor, the body floats ({t} ticks; floating {legs.Floating}, powered {v.Powered}, LEDs lit {lit})");
+        // The tallest roll walks in upright (coordinator, 14 Dec): each style's opening, from what it steps over to the lowest part over
+        // it, stands clear of the tallest grown human the people code rolls.
+        S.BlockType liftType = game.Zone.Data.Catalogue.Type("grav-lift");
+        float tallest = SeatedTest.End(SeatedTest.Person(new Random(), Wildlife.Sex.Male), true, 1f).Figure.Height;
+        var openings = (liftType.Styles ?? new[] { liftType }).Select(style =>
+        {
+            float Y(float u) => (u + 0.5f) * style.Size.Y * v.Structure.Grid.CellSize;
+            float sill = style.Parts.Where(q => q.Max.Y < -0.25f).Select(q => Y(q.Max.Y)).DefaultIfEmpty(0f).Max();
+            return (style.StyleName, Clear: style.Parts.Where(q => q.Min.Y > -0.25f).Min(q => Y(q.Min.Y)) - sill, Sill: sill);
+        }).ToList();
+        Check(openings.All(o => o.Clear >= tallest + 0.005f), $"the tallest roll, {tallest:F2} m, walks into a grav lift upright: {string.Join(", ", openings.Select(o => $"{o.StyleName} {o.Clear:F3} m clear over a {o.Sill * 100f:F0} cm sill"))}");
+        // Up: Space (zero g's up, square to a level look) with W toward the shaft's middle while it is off it; let go short of the top
+        // block and Ctrl (down) until it stops: zero g keeps what it was given, so it coasts on up into the top block.
+        float fuel = legs.JetpackFuel, y0 = game.Survivor.WorldFeet.Y, top = W(0f, 0.5f + 2f * (LiftStack - 1), 0f).Y;
+        float Off() => new Vector2(shaft.X - game.Survivor.WorldFeet.X, shaft.Z - game.Survivor.WorldFeet.Z).Length();
+        float Middle() => game.Survivor.Body.CenterOfMassPosition.Y;
+        void Level() => drive.Face(new Vector3(shaft.X, game.Survivor.WorldEye().Y, shaft.Z) + (Off() < 0.05f ? into : Vector3.Zero));
+        for (t = 0; t < 600 && Middle() < top - 1f; t++)
+        {
+            Level();
+            game.Controls.Hold(Key.Space, true);
+            game.Controls.Hold(Key.W, Off() > 0.3f);
+            yield return 0;
+        }
+        game.Controls.Hold(Key.Space, false);
+        game.Controls.Hold(Key.W, false);
+        for (int k = 0; k < 120 && game.Survivor.Body.Velocity.Y > 0.05f; k++, t++)
+        {
+            Level();
+            game.Controls.Hold(Key.Ctrl, true);
+            yield return 0;
+        }
+        game.Controls.Hold(Key.Ctrl, false);
+        float rose = game.Survivor.WorldFeet.Y - y0;
+        Check(Middle() > top && Middle() < top + 2f && legs.Floating && Off() < 0.7f && legs.JetpackFuel >= fuel - 1e-3f,
+            $"Space carries it up the {LiftStack}-high stack and Ctrl stops it there: risen {rose:F2} m in {t / 60f:F1} s, its middle {Middle() - top:F2} m into the top block, {Off():F2} m off the shaft's middle, still floating {legs.Floating}, jetpack charge {fuel:F2} to {legs.JetpackFuel:F2}");
+        // The power cut: the zero g and the LEDs go together, and it falls to the floor.
+        v.PowerOn = false;
+        float landed = float.NaN;
+        bool fell = false;
+        for (t = 0; t < 300 && float.IsNaN(landed); t++)
+        {
+            yield return 0;
+            fell |= !legs.Floating && game.Survivor.Body.Velocity.Y < -1f;
+            if (t > 5 && game.Survivor.Body.OnFloor) landed = game.Survivor.WorldFeet.Y - floor.Y;
+        }
+        foreach (int x in drive.Wait(30)) yield return x;
+        Check(fell && MathF.Abs(landed) < 0.3f && Off() < 1f && !v.Powered && !v.View.Powered,
+            $"its power cut, the zero g goes and it falls down the shaft to its floor ({landed:+0.00;-0.00} m over it, {Off():F2} m off the shaft's middle, after {t / 60f:F1} s; LEDs lit {v.View.Powered})");
+        // The ladder beside it still climbs.
+        foreach (int x in Stand(game, drive, floor)) yield return x;
+        string note = null;
+        foreach (int x in Hold(game, drive, () => game.Survivor.WorldEye() + into * 4f, Key.W, () => game.Survivor.WorldFeet.Y > deck.Y - 0.1f,
+                     () => game.Survivor.WorldFeet.Y, 20f, r => note = r))
+            yield return x;
+        Check(note == null, $"the ladder beside the lift still climbs ({note ?? "made it"})");
+        v.PowerOn = true;
+    }
+
     /// <summary>
     /// A base on open ground: a floor, a wall two blocks tall with a deck on it, and a ladder on the
     /// wall's face, its back to the wall. It climbs as a place's ladder does, up and over onto the
@@ -450,6 +534,14 @@ public partial class ClimbTest : Node
         for (int y = 1; y <= Tall; y++) s.Set(new S.Int3(0, y, 0), S.Building.Make(s, ladderType, null, rot));
         // Beside it one hanging a metre over the floor (its rungs within reach of a sleeper standing under it).
         for (int y = 2; y <= Tall; y++) s.Set(new S.Int3(1, y, 0), S.Building.Make(s, ladderType, null, rot));
+        // Its core and a generator (power for the lift; the game burns no fuel here), and beside the ladder a shaft of three grav lifts, each 2x2x2, on the floor's -x corner.
+        s.Set(new S.Int3(2, 1, -3), S.Building.Make(s, cat.CoreType));
+        S.BlockType generator = cat.Type("generator-t1");
+        s.Set(S.Footprint.AnchorFor(generator, rot, new S.Int3(2, 1, -2)), S.Building.Make(s, generator));
+        S.BlockType liftType = cat.Type("grav-lift");
+        for (int k = 0; k < LiftStack; k++)
+            s.Set(S.Footprint.AnchorFor(liftType, rot, new S.Int3(-2, 1 + 2 * k, -1)), S.Building.Make(s, liftType, null, rot));
+        s = TestRows.Ours(s); // the player's, so its generator burns nothing here
         s.DirtyChunks.Clear();
         float cell = s.Grid.CellSize;
         var play = new Playthrough(game);
@@ -555,6 +647,8 @@ public partial class ClimbTest : Node
                      () => game.Survivor.WorldFeet.Y, 8f, r => note = r))
             yield return x;
         Check(note == null, $"a built ladder hanging a metre over the floor is taken from under it, by reach, and climbed ({note ?? "made it"})");
+
+        foreach (int x in Lift(game, drive, v, W, floor, deck, into)) yield return x;
         game.QueueFree();
         for (int i = 0; i < 5; i++) yield return 0;
     }

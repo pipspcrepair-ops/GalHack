@@ -209,13 +209,17 @@ public sealed class PhysicsWorld
         body.PendingAngularImpulse += Vector3.Cross(point - body.CenterOfMassPosition, impulse);
     }
 
+    /// <summary>Whether a zero-g volume holds the body (a powered grav lift): no gravity at all there, wherever it is. Null: none.</summary>
+    public System.Func<Body, bool> Weightless;
+
     /// <summary>
-    /// The acceleration gravity gives this body. In the zone's world, the zone's. Riding a structure:
-    /// on its outer hull in mag boots, toward the face underfoot; otherwise its core's (ship-down),
+    /// The acceleration gravity gives this body. Held in a zero-g volume (<see cref="Weightless"/>), none. In the zone's world, the
+    /// zone's. Riding a structure: on its outer hull in mag boots, toward the face underfoot; otherwise its core's (ship-down),
     /// or the zone's turned into its frame when the core is off.
     /// </summary>
     public Vector3 GravityAt(Body body)
     {
+        if (Weightless?.Invoke(body) == true) return Vector3.Zero;
         if (body.Frame == null) return Zone.At(body.Position);
         // Out on a hull in mag boots, down is the face under the feet, whatever the core does.
         if (body.OnOuterHull && Rules.Riding.MagBoots) return -body.Up * Rules.Riding.MagBootGravity;
