@@ -39,7 +39,7 @@ static class BiomeRules
             byte flags = map.Flags[k];
             float e = map.Elevation[k], t = ClimateField.Warmth(map.Temperature[k]);
             Biome biome;
-            if ((flags & CellFlags.Water) != 0) biome = Sea(def, e, t, map.Special[k]);
+            if ((flags & CellFlags.Water) != 0) biome = Sea(map.Spec.Sea.Liquid, e, map.Temperature[k]);
             else if ((flags & (CellFlags.River | CellFlags.Riparian)) != 0 && map.Slope[k] < 0.6f && t > 0.08f)
                 biome = def.RiverbankBiome;
             else
@@ -144,10 +144,10 @@ static class BiomeRules
         }
     }
 
-    static Biome Sea(ArchetypeDef def, float e, float t, float special)
+    /// <summary>Its sea, ice where the cell is colder than its liquid's freezing point (lava never: its crust is the land's).</summary>
+    static Biome Sea(Liquid liquid, float e, float c)
     {
-        bool frozen = def.SeaFreezes && t < (def.Archetype == Archetype.Ice ? 0.26f : 0.06f) && special < 0.55f;
-        if (frozen) return Biome.FrozenSea;
+        if (c < Liquids.Get(liquid).FreezeC && liquid != Liquid.Lava) return Biome.FrozenSea;
         return e < -30f ? Biome.DeepSea : Biome.ShallowSea;
     }
 

@@ -54,6 +54,15 @@ public readonly record struct Sea(float Level, float LandShare, Liquid Liquid)
     public bool Present => Liquid != Liquid.None;
 }
 
+/// <summary>What lives on a world (decisions.md "All six archetypes retire into facts"): nothing, its own life, or alien life.</summary>
+public enum Life { None, Native, Alien }
+
+/// <summary>
+/// A world's facts beside its air and sunlight (decisions.md "All six archetypes retire into facts"), rolled with its record
+/// (<see cref="PlanetSpec.FactsOf"/>): its water share, its activity, its life, and its sea's liquid, which follows from them and its field.
+/// </summary>
+public readonly record struct Facts(float Water, float Activity, Life Life, Liquid Liquid);
+
 /// <summary>
 /// Everything needed to regenerate a planet exactly: a body's record (T2.9), each fact rolled once by <see cref="Roll"/> and read
 /// from here, never derived again by its readers. Sizes are in kilometres.
@@ -71,6 +80,18 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
 
     /// <summary>Its sunlight (<see cref="Planets.Gen.Sunlight"/>): its habitable distance, its tilt and whether it is locked. Its one climate is made from it (<see cref="ClimateField"/>).</summary>
     public required Sunlight Sunlight { get; init; }
+
+    /// <summary>Its water: the share of its surface under its sea's liquid, ice included; 0 where it has none (<see cref="ClimateWords.WaterOf"/>).</summary>
+    public required float Water { get; init; }
+
+    /// <summary>Its geological activity, 0 quiet to 1 (a giant's close moon's tides): today's volcanic odds until the faults job (<see cref="Liquids.Molten"/>).</summary>
+    public required float Activity { get; init; }
+
+    /// <summary>What lives on it.</summary>
+    public required Life Life { get; init; }
+
+    /// <summary>Its facts as a pick reads them (<see cref="Archetypes.Pick"/>).</summary>
+    public Facts Facts => new(Water, Activity, Life, Sea.Liquid);
 
     /// <summary>
     /// The deposit kinds its system added to its ground, one bit a <see cref="DepositKind"/> (T2.11: a kind on
@@ -168,29 +189,93 @@ public sealed record PlanetSpec(ulong Seed, Archetype Archetype, int Variant, Mo
     /// (<see cref="ThicknessOf"/>).
     /// <paramref name="star"/>: its system's star; none given, the one a world of its type is found under (until T2.9 S3, where every
     /// world comes from its system). <paramref name="sunlight"/>: its place round that star; none given, its type's own
-    /// (<see cref="Sunlight.Home"/>).
+    /// (<see cref="Sunlight.Home"/>). <paramref name="facts"/>: its water, activity, life and liquid, when its system rolled them before
+    /// its look was picked; none given, its seed's, fitted to its type (<see cref="Fit"/>).
     /// </summary>
-    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null, GalHack.Stars.StarKind? star = null, Sunlight? sunlight = null, float? thickness = null)
+    public static PlanetSpec Roll(ulong seed, Archetype archetype, int variant, int widthKm = 16, bool? airless = null, GalHack.Stars.StarKind? star = null, Sunlight? sunlight = null, float? thickness = null, Facts? facts = null)
     {
         bool none = airless ?? archetype == Archetype.Barren;
         Modifier modifiers = RollModifiers(seed, 0, archetype, none);
         ArchetypeDef def = Archetypes.Get(archetype, variant);
         Air air = none ? Air.None : new Air(KindOf(archetype, variant), thickness ?? ThicknessOf(seed, widthKm));
+        Sunlight sun = sunlight ?? Sunlight.Home(seed, def, air.Thickness);
+        Facts f = facts ?? Fit(seed, def, sun, air.Thickness);
         return new PlanetSpec(seed, archetype, variant, modifiers, widthKm)
         {
             Star = star ?? StarFor(seed, archetype, variant),
             Air = air,
-            Sea = new Sea(0f, LandShareOf(seed, def, modifiers), none ? Liquid.None : def.Liquid),
-            Sunlight = sunlight ?? Sunlight.Home(seed, def, air.Thickness),
+            Sea = new Sea(0f, 1f - f.Water, f.Liquid),
+            Sunlight = sun,
+            Water = f.Water,
+            Activity = f.Activity,
+            Life = f.Life,
         };
     }
 
-    /// <summary>The share of its ground above its sea level, rolled from its seed inside its type's band; an archipelago sits low in it: many small islands.</summary>
-    static float LandShareOf(ulong seed, ArchetypeDef def, Modifier modifiers)
+    /// <summary>The water share a world with a liquid rolls between, evenly: from a dry world's pools to seas over three quarters of it.</summary>
+    public const float WaterLeast = 0.02f, WaterMost = 0.75f;
+
+    /// <summary>The share of worlds that may hold life (a liquid that isn't lava, a cold to hot climate) that hold alien life.</summary>
+    public const float AlienLife = 0.18f;
+
+    /// <summary>
+    /// A world's water, activity and life, rolled from its seed, and its sea's liquid from them, its field and its air (<see cref="Liquids.Of"/>):
+    /// its field before any fall, from its sunlight and its air's thickness (0: none). <paramref name="activity"/>: where its system knows it
+    /// (a giant's close moon's tides); none given, its seed's. Native life where its water is liquid somewhere and its climate is cold to
+    /// hot; alien life on <see cref="AlienLife"/> of the worlds with a liquid other than lava in those climates; none elsewhere.
+    /// </summary>
+    public static Facts FactsOf(ulong seed, Sunlight sun, float thickness, float? activity = null)
     {
-        var rng = new Rng(Hash.Of(seed, 0x4C414E44));
-        float t = (modifiers & Modifier.Archipelago) != 0 ? rng.Range(0.1f, 0.4f) : rng.Range(0.15f, 0.85f);
-        return Mathx.Lerp(def.LandMin, def.LandMax, t);
+        var rng = new Rng(Hash.Of(seed, FactsSalt));
+        float water = rng.Range(WaterLeast, WaterMost), rolled = rng.Float(), life = rng.Float();
+        float act = activity ?? rolled;
+        ClimateField.Reach reach = ClimateField.ReachOf(sun, thickness);
+        Liquid liquid = Liquids.Of(reach.BaseC, reach.WarmestC, thickness, Liquids.Molten(act, reach.BaseC));
+        return new Facts(liquid == Liquid.None ? 0f : water, act, LifeOf(liquid, reach, life), liquid);
+    }
+
+    const long FactsSalt = 0x46414354;
+
+    static Life LifeOf(Liquid liquid, ClimateField.Reach reach, float roll)
+    {
+        if (liquid is Liquid.None or Liquid.Lava || ClimateWords.TempOf(reach.BaseC) is "frozen" or "scorch") return Life.None;
+        if (roll < AlienLife) return Life.Alien;
+        return liquid == Liquid.Water && reach.WarmestC >= Liquids.Get(Liquid.Water).FreezeC ? Life.Native : Life.None;
+    }
+
+    /// <summary>
+    /// A world's facts fitted to a type asked for ahead (a test's or a custom start): its activity on its type's side of molten, then its
+    /// liquid again from its field; its water share drawn inside its type's water words, at the same place in them as its own roll; its
+    /// life its type's first where its own isn't one its type takes. Its field is never touched.
+    /// </summary>
+    static Facts Fit(ulong seed, ArchetypeDef look, Sunlight sun, float thickness)
+    {
+        Facts f = FactsOf(seed, sun, thickness);
+        ClimateField.Reach reach = ClimateField.ReachOf(sun, thickness);
+        float act = f.Activity;
+        double from = 1 - Liquids.VolcanicOdds(reach.BaseC);
+        if (!look.Seas.Contains(f.Liquid) && look.Seas.Contains(Liquid.Lava) && act < from) act = 1f;
+        else if (f.Liquid == Liquid.Lava && !look.Seas.Contains(Liquid.Lava)) act = (float)(from * 0.999 * act);
+        Liquid liquid = Liquids.Of(reach.BaseC, reach.WarmestC, thickness, Liquids.Molten(act, reach.BaseC));
+        float water = new Rng(Hash.Of(seed, FactsSalt)).Range(WaterLeast, WaterMost);
+        if (liquid == Liquid.None) water = 0f;
+        else
+        {
+            var bands = look.Waters.Where(w => w != ClimateWords.Waters[0]).Select(ClimateWords.WaterBandOf)
+                .Select(b => (Low: Math.Max(b.Low, WaterLeast), High: Math.Min(b.High, WaterMost))).Where(b => b.High > b.Low).ToList();
+            if (bands.Count > 0 && !look.Waters.Contains(ClimateWords.WaterOf(water)))
+            {
+                float left = (water - WaterLeast) / (WaterMost - WaterLeast) * bands.Sum(b => b.High - b.Low);
+                water = bands[^1].High;
+                foreach (var (low, high) in bands)
+                {
+                    if (left <= high - low) { water = low + left; break; }
+                    left -= high - low;
+                }
+            }
+        }
+        Life life = look.Lives.Contains(f.Life) ? f.Life : look.Lives[0];
+        return new Facts(water, act, liquid == Liquid.None || liquid == Liquid.Lava ? Life.None : life, liquid);
     }
 
     /// <summary>Whether a body of this size has no air, rolled from its seed (owner, 22 Nov: <see cref="VacuumChances"/>, the smallest almost all vacuum, the largest never).</summary>

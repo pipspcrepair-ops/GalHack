@@ -200,7 +200,9 @@ public sealed class DepositField
 
     /// <summary>
     /// The first ores near the start (the landing the start is found from): any not already within its
-    /// promise gets a deposit of its own, on usable land as near the site as a ring round it allows.
+    /// promise gets a deposit of its own, on usable land on a ring round the site; where the ring finds none
+    /// (a start on a scrap of usable ground among steep slopes and water), on the usable map cell within the
+    /// promise nearest that ring, so the promise holds wherever any usable ground lies within it.
     /// </summary>
     void Promise(LandingSite site)
     {
@@ -208,12 +210,27 @@ public sealed class DepositField
         {
             if (rule.Start <= 0f || Nearest(kind, site.X, site.Y, rule.Start * 2) <= rule.Start) continue;
             ulong h = Hash.Of(_map.Spec.Seed, (int)kind, 0, 0x57A27);
-            for (int k = 0; k < 24; k++)
+            float size = rule.Size * _map.Def.DepositSize;
+            bool placed = false;
+            for (int k = 0; k < 24 && !placed; k++)
             {
                 double a = (Hash.Unit(h, k) + k / 24.0) * Math.Tau, r = rule.Start * (0.4 + 0.5 * k / 24.0);
                 double x = Mathx.WrapX(site.X + Math.Cos(a) * r, _map.WidthMeters), y = Mathx.Wrap(site.Y + Math.Sin(a) * r, _map.HeightMeters);
-                if (Place(x - 20, y - 20, 40, 40, Hash.Of(h, k), kind, out Deposit d, rule.Size * _map.Def.DepositSize)) { Add(d); break; }
+                if (Place(x - 20, y - 20, 40, 40, Hash.Of(h, k), kind, out Deposit d, size)) { Add(d); placed = true; }
             }
+            if (placed) continue;
+            double ring = rule.Start * 0.65, best = double.MaxValue, bx = 0, by = 0;
+            int reach = (int)Math.Ceiling(rule.Start / _map.CellSize);
+            for (int dj = -reach; dj <= reach; dj++)
+            for (int di = -reach; di <= reach; di++)
+            {
+                double x = Mathx.WrapX(site.X + di * _map.CellSize, _map.WidthMeters), y = Mathx.Wrap(site.Y + dj * _map.CellSize, _map.HeightMeters);
+                double r = Math.Sqrt(di * di + dj * dj) * _map.CellSize;
+                int cell = _map.CellAt(x, y);
+                if (r > rule.Start - _map.CellSize || !Usable(_map, cell) || !Allowed(kind, cell) || Math.Abs(r - ring) >= best) continue;
+                (best, bx, by) = (Math.Abs(r - ring), x, y);
+            }
+            if (best < double.MaxValue && Place(bx - 1, by - 1, 2, 2, Hash.Of(h, 24), kind, out Deposit near, size)) Add(near);
         }
     }
 

@@ -22,7 +22,7 @@ public partial class GenTest : Node
     public override void _Ready()
     {
         var total = Stopwatch.StartNew();
-        // -- --only=Relief,TypesByForm runs just the named checks (handy while tuning).
+        // -- --only=Relief,WorldsByFacts runs just the named checks (handy while tuning).
         var only = new HashSet<string>();
         foreach (string arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--only=")) only.UnionWith(arg["--only=".Length..].Split(','));
@@ -42,7 +42,7 @@ public partial class GenTest : Node
         Run("StarterMaterials", StarterMaterials);
         Run("Relief", ReliefCheck);
         Run("Performance", Performance);
-        Run("TypesByForm", TypesByForm);
+        Run("WorldsByFacts", WorldsByFacts);
         Run("LandformDeterminism", LandformDeterminism);
         Run("LandformSeams", LandformSeams);
         Run("LandformVariety", LandformVariety);
@@ -352,10 +352,11 @@ public partial class GenTest : Node
                 var map = PlanetGenerator.Generate(spec);
                 min = Math.Min(min, map.LandFraction);
                 max = Math.Max(max, map.LandFraction);
-                if (map.LandFraction < def.LandMin - 0.01f || map.LandFraction > def.LandMax + 0.01f) outside++;
+                // Its land is its record's: what its water share leaves (PlanetSpec.Water), a share its look's water words take.
+                if (Math.Abs(map.LandFraction - spec.Sea.LandShare) > 0.02f || !def.Waters.Contains(ClimateWords.WaterOf(spec.Water))) outside++;
             }
             Check(outside == 0,
-                $"land fraction {a}/{def.VariantName}: {min:P0}-{max:P0} over 20 seeds, target {def.LandMin:P0}-{def.LandMax:P0}");
+                $"land fraction {a}/{def.VariantName}: {min:P0}-{max:P0} over 20 seeds, each within 2 points of its record's share, its water a word its look takes ({string.Join(", ", def.Waters)}); {outside} not");
         }
     }
 
@@ -576,106 +577,69 @@ public partial class GenTest : Node
     }
 
     /// <summary>
-    /// Each type reads by its form and features, never by its colours (owner, 23 Nov: every element in a myriad of colours, so a
-    /// type has no colours of its own). Fresh worlds of every type with air, measured on the map and the globe's colour map:
-    /// lava glows (its self-lit share), ice is ice (white snow and ice cover), an arid world is thinly grown (scrub and oases)
-    /// where a temperate one is grown over, an alien one stands in crystal and fungus.
-    /// Then the blind test on those features and the terrain's: a nearest-centroid classifier trained on some worlds and scored
-    /// on others names the type. Colour's check is variety: worlds of one type differ in their land's colour.
+    /// Each world reads by its facts, never its look's colours (owner, 23 Nov: every element in a myriad of colours, so a look has no
+    /// colours of its own; F11 climate (b): a world's form follows its facts, its sea's liquid, its water and its life, not its look).
+    /// Fresh worlds of every look with air, measured on the map and the globe's colour map: a molten world glows (its self-lit share),
+    /// a cold wet one is white with snow and ice, a dry living world is thinly grown where a wet one is grown over, a world of alien
+    /// life stands in crystal and fungus. Colour's check is variety: worlds of one look differ in their land's colour.
     /// </summary>
-    void TypesByForm()
+    void WorldsByFacts()
     {
-        const int train = 8, test = 6;
+        const int seeds = 12;
         var rng = new Random();
-        var trainSet = new List<(float[] f, int label, int variant)>();
-        var testSet = new List<(float[] f, int label)>();
-        var landColours = new Dictionary<Archetype, List<Oklab>>();
-        var byType = new Dictionary<Archetype, List<float[]>>();
+        var worlds = new List<(PlanetSpec Spec, string Label, float[] F)>();
+        var landColours = new Dictionary<string, List<Oklab>>();
         foreach (var (a, v) in Variants())
-            for (int s = 0; s < train + test; s++)
+            for (int s = 0; s < seeds; s++)
             {
                 PlanetSpec spec;
                 do spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8);
                 while (spec.Airless);
-                float[] f = Form(PlanetGenerator.Generate(spec), out Oklab? land);
-                // The classifier sees fire by its presence more than its amount (a lava world may hold little open lava): glow on a log scale.
-                float[] seen = f.Select((x, d) => d == 0 ? MathF.Log10(x + 1e-4f) : x).ToArray();
-                if (s < train) trainSet.Add((seen, (int)a, v));
-                else testSet.Add((seen, (int)a));
-                // (Today's look paints every world of a type alike, by design: its variety is the rest's.)
-                if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(a, out var colours) ? colours : landColours[a] = new List<Oklab>()).Add(l);
-                (byType.TryGetValue(a, out var forms) ? forms : byType[a] = new List<float[]>()).Add(f);
+                WorldMap map = PlanetGenerator.Generate(spec);
+                float[] f = Form(map, out Oklab? land);
+                worlds.Add((spec, ClimateWords.LabelOf(map.Climate.BaseC), f));
+                // (Today's look paints every world of a look alike, by design: its variety is the rest's.)
+                string look = map.Def.VariantName;
+                if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(look, out var colours) ? colours : landColours[look] = new List<Oklab>()).Add(l);
             }
-        // Each feature's least on the worlds that should show it, and its most on those that shouldn't.
-        float Least(Archetype a, int d) => byType[a].Min(f => f[d]);
-        float Most(Func<Archetype, bool> which, int d) => byType.Where(k => which(k.Key)).SelectMany(k => k.Value).Max(f => f[d]);
-        foreach (var (a, forms) in byType.OrderBy(k => k.Key))
-            GD.Print($"      {Archetypes.Names[(int)a],-10} self-lit {forms.Min(f => f[0]):P1}..{forms.Max(f => f[0]):P1}, white {forms.Min(f => f[1]):P0}..{forms.Max(f => f[1]):P0}, cover {forms.Min(f => f[2]):F2}..{forms.Max(f => f[2]):F2}, crystal and fungus {forms.Min(f => f[6]):P0}..{forms.Max(f => f[6]):P0}");
-        // Lava burns: every lava world shows fire, and lava worlds burn many times more than temperate, arid and ice worlds do on
-        // average (an ice world's hot springs may glow a little; some lava worlds hold little open lava).
-        float Mean(Func<Archetype, bool> which, int d) => byType.Where(k => which(k.Key)).SelectMany(k => k.Value).Average(f => f[d]);
-        float lavaGlow = Mean(a => a == Archetype.Lava, 0), otherGlow = Mean(a => a is not (Archetype.Lava or Archetype.Alien), 0);
-        Check(Least(Archetype.Lava, 0) > 0f && lavaGlow >= 0.05f && lavaGlow >= 10f * otherGlow, $"lava glows: every lava world shows fire (least {Least(Archetype.Lava, 0):P1}), {lavaGlow:P1} of a lava world self-lit on average against {otherGlow:P2} of a temperate, arid or ice one");
-        // Types told apart by the bulk of their worlds, each far tail judged against the other's middle: an arid world may have
-        // snow at its poles, scrub where its air is humid and oases in wetlands, and a temperate world a desert or badlands.
-        float At(Func<Archetype, bool> which, int d, float q) { var v = byType.Where(k => which(k.Key)).SelectMany(k => k.Value).Select(f => f[d]).OrderBy(x => x).ToList(); return v[(int)(q * (v.Count - 1))]; }
-        (bool ok, string low, string high) Apart(Func<Archetype, bool> low, Archetype high, int d, string n)
-        {
-            var (lMid, lHigh, lMost) = (At(low, d, 0.5f), At(low, d, 0.9f), At(low, d, 1f));
-            var (hMid, hLow, hLeast) = (At(a => a == high, d, 0.5f), At(a => a == high, d, 0.1f), At(a => a == high, d, 0f));
-            return (lHigh < hLow && lMost < hMid && hLeast > lMid, $"median {lMid.ToString(n)}, 90th pct {lHigh.ToString(n)}, most {lMost.ToString(n)}", $"median {hMid.ToString(n)}, 10th pct {hLow.ToString(n)}, least {hLeast.ToString(n)}");
-        }
-        var white = Apart(a => a is not (Archetype.Ice or Archetype.Temperate), Archetype.Ice, 1, "P0");
-        Check(white.ok, $"ice is ice: white with snow and ice, an arid, lava or alien world {white.low}; an ice world {white.high}");
-        var grown = Apart(a => a == Archetype.Arid, Archetype.Temperate, 2, "F2");
-        Check(grown.ok, $"an arid world is thinly grown, a temperate one grown over: land covered by what grows, arid {grown.low}; temperate {grown.high}");
-        float otherStrange = Most(a => a != Archetype.Alien, 6);
-        Check(Least(Archetype.Alien, 6) >= 0.3f && otherStrange == 0f, $"an alien world stands in crystal and fungus: at least {Least(Archetype.Alien, 6):P0} of every alien world's land, none of any other");
+        string Water(PlanetSpec spec) => ClimateWords.WaterOf(spec.Water);
+        foreach (var g in worlds.GroupBy(w => (w.Spec.Sea.Liquid, w.Label, w.Spec.Life)).OrderBy(g => g.Key.ToString()))
+            GD.Print($"      {g.Key.Liquid,-8} {g.Key.Label,-10} {g.Key.Life,-7} {g.Count(),3} worlds: self-lit {g.Min(w => w.F[0]):P1}..{g.Max(w => w.F[0]):P1}, white {g.Min(w => w.F[1]):P0}..{g.Max(w => w.F[1]):P0}, cover {g.Min(w => w.F[2]):F2}..{g.Max(w => w.F[2]):F2}, crystal and fungus {g.Min(w => w.F[6]):P0}..{g.Max(w => w.F[6]):P0}");
+        List<float> Of(Func<PlanetSpec, string, bool> which, int d) => worlds.Where(w => which(w.Spec, w.Label)).Select(w => w.F[d]).OrderBy(x => x).ToList();
+        static float At(List<float> v, float q) => v.Count == 0 ? float.NaN : v[(int)(q * (v.Count - 1))];
 
-        // The blind test on form alone: every feature standardised so none dominates by its units, one centroid per variant.
-        int dims = trainSet[0].f.Length;
-        var mean = new float[dims];
-        var std = new float[dims];
-        foreach (var t in trainSet) for (int d = 0; d < dims; d++) mean[d] += t.f[d] / trainSet.Count;
-        foreach (var t in trainSet) for (int d = 0; d < dims; d++) std[d] += (t.f[d] - mean[d]) * (t.f[d] - mean[d]) / trainSet.Count;
-        for (int d = 0; d < dims; d++) std[d] = MathF.Sqrt(std[d]) + 1e-6f;
-        var centroids = new float[10][];
-        var labels = new int[10];
-        for (int c = 0; c < 10; c++) centroids[c] = new float[dims];
-        foreach (var t in trainSet)
+        // Lava burns: every molten world shows fire, many times more than a world with no lava on average.
+        var lava = Of((s, _) => s.Sea.Liquid == Liquid.Lava, 0);
+        var other = Of((s, _) => s.Sea.Liquid != Liquid.Lava && s.Life != Life.Alien, 0);
+        Check(lava.Count > 0 && lava[0] > 0f && lava.Average() >= 0.05f && lava.Average() >= 10f * other.Average(),
+            $"lava glows: every molten world shows fire ({lava.Count} worlds, least {At(lava, 0f):P1}), {(lava.Count > 0 ? lava.Average() : 0f):P1} of one self-lit on average against {other.Average():P2} of a world with no lava");
+        // Types told apart by the bulk of their worlds, each far tail judged against the other's middle.
+        (bool ok, string low, string high) Apart(List<float> low, List<float> high, string n)
         {
-            int c = t.label * 2 + t.variant;
-            labels[c] = t.label;
-            for (int d = 0; d < dims; d++) centroids[c][d] += (t.f[d] - mean[d]) / std[d] / train;
+            var (lMid, lHigh, lMost) = (At(low, 0.5f), At(low, 0.9f), At(low, 1f));
+            var (hMid, hLow, hLeast) = (At(high, 0.5f), At(high, 0.1f), At(high, 0f));
+            return (low.Count > 0 && high.Count > 0 && lHigh < hLow && lMost < hMid && hLeast > lMid,
+                $"median {lMid.ToString(n)}, 90th pct {lHigh.ToString(n)}, most {lMost.ToString(n)} ({low.Count})", $"median {hMid.ToString(n)}, 10th pct {hLow.ToString(n)}, least {hLeast.ToString(n)} ({high.Count})");
         }
-        int correct = 0;
-        var confusion = new int[5, 5];
-        foreach (var t in testSet)
-        {
-            int best = Enumerable.Range(0, 10).MinBy(c => Enumerable.Range(0, dims).Sum(d => MathF.Pow((t.f[d] - mean[d]) / std[d] - centroids[c][d], 2f)));
-            confusion[t.label, labels[best]]++;
-            if (labels[best] == t.label) correct++;
-        }
-        var rows = new System.Text.StringBuilder("      confusion (rows = truth): T  A  I  L  X\n");
-        for (int r = 0; r < 5; r++)
-        {
-            rows.Append($"      {Archetypes.Names[r],-10}               ");
-            for (int c = 0; c < 5; c++) rows.Append($"{confusion[r, c],2} ");
-            rows.Append('\n');
-        }
-        GD.Print(rows.ToString().TrimEnd());
-        float accuracy = correct / (float)testSet.Count;
-        Check(accuracy >= 0.95f, $"each type reads by its form: a nearest-centroid classifier on form alone names the type of {accuracy:P0} of {testSet.Count} unseen worlds");
+        bool Falls(PlanetSpec s) => Liquids.Get(s.Sea.Liquid).Falls;
+        var white = Apart(Of((s, l) => l is "temperate" or "hot" or "scorched", 1), Of((s, l) => l is "frozen" && Falls(s) && Water(s) is "wet" or "sea", 1), "P0");
+        Check(white.ok, $"ice is ice: white with snow and ice, a temperate, hot or scorched world {white.low}; a frozen world of a wet liquid {white.high}");
+        var grown = Apart(Of((s, l) => s.Life == Life.Native && Water(s) == "dry", 2), Of((s, l) => s.Life == Life.Native && Water(s) is "wet" or "sea", 2), "F2");
+        Check(grown.ok, $"a dry living world is thinly grown, a wet one grown over: land covered by what grows, dry {grown.low}; wet {grown.high}");
+        var alien = Of((s, _) => s.Life == Life.Alien, 6);
+        float otherStrange = Of((s, _) => s.Life != Life.Alien, 6).DefaultIfEmpty(0f).Max();
+        Check(alien.Count > 0 && alien[0] >= 0.3f && otherStrange == 0f, $"a world of alien life stands in crystal and fungus: at least {At(alien, 0f):P0} of every one's land ({alien.Count} worlds), none of any other");
 
-        // Colour's check is variety: the land's colour differs between worlds of one type.
-        foreach (var (a, colours) in landColours.OrderBy(k => k.Key))
+        // Colour's check is variety: the land's colour differs between worlds of one look.
+        foreach (var (look, colours) in landColours.OrderBy(k => k.Key))
         {
+            if (colours.Count < 2) continue;
             var gaps = new List<float>();
             for (int i = 0; i < colours.Count; i++)
                 for (int j = i + 1; j < colours.Count; j++)
                     gaps.Add(MathF.Sqrt(MathF.Pow(colours[i].L - colours[j].L, 2f) + MathF.Pow(colours[i].A - colours[j].A, 2f) + MathF.Pow(colours[i].B - colours[j].B, 2f)));
             gaps.Sort();
-            Check(gaps[gaps.Count / 2] >= 0.05f, $"{Archetypes.Names[(int)a]} worlds' land colours vary: median Oklab gap between two of them {gaps[gaps.Count / 2]:F3} (at least 0.05)");
+            Check(gaps[gaps.Count / 2] >= 0.05f, $"{look} worlds' land colours vary: median Oklab gap between two of them {gaps[gaps.Count / 2]:F3} (at least 0.05)");
         }
     }
 

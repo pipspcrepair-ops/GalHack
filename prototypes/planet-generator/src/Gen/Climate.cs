@@ -34,13 +34,14 @@ static class Climate
         });
     }
 
-    /// <summary>Each cell's slope and humidity, before its fall and today: after the rivers, which keep the air damp near them.</summary>
+    /// <summary>Each cell's slope and humidity, before its fall and today, of its world's liquid: after the rivers, which keep the air damp near them.</summary>
     /// <param name="dry">Per cell, how much drier (+) or wetter (-) than usual: dry belts, rain shadows and the landform's own air.</param>
     public static void Moisture(WorldMap map, float[] dry = null)
     {
         int w = map.Width, h = map.Height;
         float[] distance = DistanceToWater(map);
-        ArchetypeDef def = map.Def;
+        // Its damp from its water share and warmth (<see cref="WorldMap.Damp"/>); its seas and rivers add theirs only where their liquid rises.
+        float baseDamp = map.Damp, near = map.HumidityKind == Liquid.None ? 0f : 0.45f;
         float fallen = map.Climate.Shift.Water;
 
         Parallel.For(0, h, j =>
@@ -58,7 +59,7 @@ static class Climate
                 map.Model.ClimateNoise(map.CellX(i), y, out _, out float hn);
                 float damp = MathF.Exp(-distance[k] / MoistureReach);
                 float shift = dry != null ? dry[k] * 0.45f : 0f;
-                float before = def.BaseHumidity * (0.75f + 0.5f * hn) + 0.45f * damp - shift;
+                float before = baseDamp * (0.75f + 0.5f * hn) + near * damp - shift;
                 map.HumidityBefore[k] = Math.Clamp(before, 0f, 1f);
                 map.Humidity[k] = Math.Clamp(before + fallen, 0f, 1f);
             }

@@ -75,6 +75,8 @@ public static class PlanetGenerator
 
         // Landform by landform, the final height; and what each cell's landform means for its
         // rivers (plains and wetlands gather many, deserts few), its rain and how dry its air is.
+        // Its rain from its water share and warmth, never its look (<see cref="Liquids.Rain"/>).
+        float worldRain = Liquids.Rain(spec.Sea.Liquid, map.Damp, spec.Activity);
         var rain = new float[n];
         var riverArea = new float[n];
         var dry = new float[n];
@@ -88,9 +90,9 @@ public static class PlanetGenerator
                 float e = model.ShapeCell(raw[k], x, y, cellSize, out Landform landform, out float area, out float wet, out dry[k]);
                 map.Elevation[k] = e;
                 map.Landform[k] = (byte)landform;
-                riverArea[k] = def.RiverArea * Math.Clamp(area, 0.6f, 4f);
+                riverArea[k] = Liquids.RiverArea * Math.Clamp(area, 0.6f, 4f);
                 if (e < 0f) map.Flags[k] = CellFlags.Water;
-                else rain[k] = bare ? 0f : model.Rain(x, y) * def.Rain * wet;
+                else rain[k] = bare ? 0f : model.Rain(x, y) * worldRain * wet;
             }
         });
         Lap("landforms");

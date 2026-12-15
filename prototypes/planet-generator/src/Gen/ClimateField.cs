@@ -119,6 +119,23 @@ public static class ClimateWords
         return off;
     }
 
+    /// <summary>
+    /// Each water word's band of a world's water share, the share of its surface under its liquid (<see cref="PlanetSpec.Water"/>): none
+    /// with no liquid; dry under 0.15, some to 0.4, wet to 0.6, sea past it.
+    /// </summary>
+    static readonly (float Low, float High)[] WaterBands = { (0f, 0f), (0f, 0.15f), (0.15f, 0.4f), (0.4f, 0.6f), (0.6f, 1f) };
+
+    /// <summary>The word for a water share (<see cref="WaterBands"/>).</summary>
+    public static string WaterOf(float share)
+    {
+        if (share <= 0) return Waters[0];
+        for (int i = 1; i < WaterBands.Length - 1; i++)
+            if (share < WaterBands[i].High) return Waters[i];
+        return Waters[^1];
+    }
+
+    public static (float Low, float High) WaterBandOf(string water) => WaterBands[WaterIndex(water)];
+
     public static int WaterIndex(string water)
     {
         int i = Array.IndexOf(Waters, water);
