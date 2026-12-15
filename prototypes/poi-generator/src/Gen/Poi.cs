@@ -217,6 +217,15 @@ public static class PoiFactory
         return null;
     }
 
+    /// <summary>
+    /// Half the longer side of the most ground a family's places take, m: each of its variants laid out as authored (what every spawn
+    /// draws from), its occupied box (<see cref="PoiLibrary.Reach"/>). A variant that won't lay out gives way to the next, as a spawn's would.
+    /// </summary>
+    public static double Ground(PoiLibrary lib, FamilyDef family) =>
+        Enumerable.Range(0, System.Math.Max(1, family.Variants.Count))
+            .Select(v => TryLayout(lib, family, v, family.Rarity, null, null, out _) is { } l ? System.Math.Max(l.Occupied.Size.X, l.Occupied.Size.Z) / 2.0 : 0)
+            .Max();
+
     /// <summary>How many layouts the world asked for failed and fell back or were left out (tests read it).</summary>
     public static int Skipped;
 

@@ -90,6 +90,21 @@ public sealed class PoiLibrary
     Dictionary<string, FamilyDef>? _byId;
     int _indexed = -1;
     List<FamilyDef>? _indexedList;
+
+    /// <summary>
+    /// How far a family's ground reaches from its middle, m: half the longer side of the most ground its places take, read from what
+    /// each spawn of it is built from: every variant laid out as authored, or for a place type's family its sketch as a world this size
+    /// has it (<see cref="PlaceTypes.PlanFor"/>). The plan spaces and rings its places by it (RegionPlan), seating keeps their rings by
+    /// it, and the tests measure by it. Worked out once a family (and world size, for a sketch), side by side safely.
+    /// </summary>
+    public double Reach(FamilyDef f, double worldWidth, double worldDepth) =>
+        _reach.GetOrAdd(f.Types.Count > 0 ? (f, worldWidth, worldDepth) : (f, 0, 0), k => new Lazy<double>(() =>
+        {
+            if (k.F.Types.Count == 0) return PoiFactory.Ground(this, k.F);
+            SketchBox box = PlaceTypes.PlanFor(this, k.F, null, Hash.Of(k.F.Id), k.W, k.D).Footprint;
+            return Math.Max(box.W, box.D) / 2.0;
+        })).Value;
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(FamilyDef F, double W, double D), Lazy<double>> _reach = new();
     public RoomDef Room(string id) => Rooms.TryGetValue(id, out var r) ? r : throw new KeyNotFoundException($"no room '{id}' in rooms.txt");
 
     /// <summary>Loads from (file name, text) pairs, so the caller decides where files come from.</summary>

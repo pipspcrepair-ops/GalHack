@@ -440,6 +440,7 @@ public partial class PoiTest : Node
         public TestLand(ulong seed) => _seed = seed;
         public double Width => 16000;
         public double Depth => 8000;
+        public double Cap => Depth * 0.15;
         public float Height(double x, double z) => 30f + (float)x * 0.006f + PoiGenerator.Gen.Noise.Fbm(_seed, (float)x, (float)z, 0.0015f) * 16f;
         public bool Wet(double x, double z) => x < 900;
         public bool Rich(double x, double z) => PoiGenerator.Gen.Noise.Fbm(_seed + 1, (float)x, (float)z, 0.003f) > 0.6f;
@@ -458,8 +459,8 @@ public partial class PoiTest : Node
             if (!profile.Inhabited) continue;
             WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile)!;
             var land = new TestLand(seed);
-            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000));
-            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000));
+            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), (_, batch) => batch);
+            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), (_, batch) => batch);
             plans++;
             if (plan.Places.Select(p => (p.Family, p.X, p.Z)).SequenceEqual(again.Places.Select(p => (p.Family, p.X, p.Z)))) same++;
             foreach (PlannedPlace p in plan.Places)

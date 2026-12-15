@@ -68,13 +68,13 @@ public partial class SurfaceTest
                     }
                 GD.Print($"      {km}x{km / 2} km {spec.Archetype}, {w.Profile}: {places} places ({per * 100:F1} per 100 km2, {lots} city lots), {ruins} roadside ruins, " +
                          $"planned {PoiSiting.LastPlanned}, skipped {PoiSiting.LastSkipped}, unseated {PoiSiting.LastUnseated}, farthest dry land from a place {gap:F1} km, {watch.Elapsed.TotalSeconds:F0} s ({w.Context.Times})");
-                // Never lived on: sparse, but never a 20 km hole.
-                if (!w.Profile.Inhabited) { Check(places == 0 || gap <= 18, $"{km} km world nobody lived on: the farthest spot is {gap:F1} km from any place"); continue; }
+                // The farthest dry land from a place is printed, not judged: the even cover that kept it under a few km went with T2.14 slice A
+                // (owner, 14 Dec: places "not clustered in a realistic way"); places now gather in settlement zones with wilderness between,
+                // measured by SitingTest (L38's zone share, the wild kept out of the zones).
+                if (!w.Profile.Inhabited) continue;
                 // A peopled world of millions has a place every 17 km2 at least; fewer people, fewer places, but never an empty map.
                 double floor = w.Profile.Population >= 6 ? 0.06 : w.Profile.Population >= 3 ? 0.04 : 0.02;
                 Check(per >= floor, $"{km} km world (population {w.Profile.Population}) has {per * 100:F1} places per 100 km2 (floor {floor * 100:F1})");
-                // Anywhere on a world that had people, a place within a few minutes' flight.
-                Check(gap <= 5.5, $"{km} km world (population {w.Profile.Population}): the farthest dry land is {gap:F1} km from any place (limit 5.5)");
                 Check(PoiSiting.LastSkipped == 0, $"{km} km world: {PoiSiting.LastSkipped} planned places had no layout");
                 Check(PoiSiting.LastUnseated <= Math.Max(2, PoiSiting.LastPlanned / 10), $"{km} km world: {PoiSiting.LastUnseated} of {PoiSiting.LastPlanned} planned places found no ground");
             }
