@@ -99,7 +99,7 @@ type deep_freeze | name a deep-freeze world | was 14 | arch new | zones Z7 Z8 | 
 type ocean | name an ocean world | was 15 | arch new | zones Z4 Z5 | weight 4 | air open | temp mild hot cold | water sea | life high | land archipelago reef coastal_cliffs | settle 0.8
 type tide | name a tide world | was 17 | arch new | zones Z4 Z5 | weight 2 | air open | temp mild cold | water wet sea | life mid | land tidal_flats delta coastal_cliffs | settle 0.8
 type volcanic | name a volcanic world | was 18 | arch lava.volcanic | zones Z1 Z2 Z3 | weight 8 | air thin foul open | temp hot scorch | water dry none | life low | land volcanic_field basalt_plains mountains | settle 0.6
-type lava_ocean | name a lava ocean world | was 19 | arch lava.lava_ocean | zones Z1 | weight 4 | air foul none | temp scorch | water none | life none low | land basalt_plains volcanic_field | settle 0.3
+type lava_ocean | name a lava ocean world | was 19 | arch lava.lava_ocean | zones Z1 | weight 4 | air foul none | temp hot scorch | water none | life none low | land basalt_plains volcanic_field | settle 0.3
 type ash_fall | name an ash-fall world | was 20 | arch new | zones Z2 Z3 Z4 Z5 | weight 4 | air thin foul open | temp mild cold | water dry some | life low | land basalt_plains plains badlands | settle 0.7 | bias ash 0.4 dead 0.3
 type cratered_moon | name a cratered moon | was 21 | arch barren.regolith | zones any | weight 7 | air none | temp scorch hot mild cold frozen | water none | life none | land crater_field rilles | settle 0.5
 type large_barren | name a large barren world | was 22 | arch barren.metal | zones Z1 Z2 Z6 Z7 Z8 | weight 7 | air none | temp hot cold frozen | water none | life none | land crater_field basalt_plains rift_valleys | settle 0.5
