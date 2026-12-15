@@ -303,29 +303,25 @@ public sealed class StructureBar
     }
 
     /// <summary>
-    /// Where the picked fixed guns' shots land (the visor's aim cursor): from the middle of their muzzles along their barrels, on the
-    /// first thing a shot would meet within their reach, or at their reach. Null when none is picked.
+    /// Where the picked fixed guns' shots land (the visor's aim cursor): each gun's own line from its muzzle along its barrel, to the
+    /// first thing its shot would meet within its reach, or its reach; the cursor the middle of those points (one line from between
+    /// the guns met a plant standing between them, which their shots passed either side of). Null when none is picked.
     /// </summary>
     public Vector3? AimPoint(Slice.Arms.ArmsHost arms)
     {
         _ = Functions;
         Structure s = _v.Structure;
-        Vector3 from = Vector3.Zero, along = Vector3.Zero;
-        float reach = 0f;
+        Vector3 sum = Vector3.Zero;
         int n = 0;
         foreach (var (at, f) in _picks)
         {
             if (!Picked.Contains(f.Key) || !s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) continue;
             var (mouth, behind) = MuzzleOf(at, b, _volley.GetValueOrDefault(at) + 1);
-            from += mouth;
-            along += (mouth - behind).Normalized();
-            reach = MathF.Max(reach, def.Speed * def.Life);
+            Vector3 end = mouth + (mouth - behind).Normalized() * (def.Speed * def.Life);
+            sum += arms.Sweep(mouth.ToNumerics(), end.ToNumerics(), _v, 0, 0f, out var hit) ? hit.Point.ToGodot() : end;
             n++;
         }
-        if (n == 0) return null;
-        from /= n;
-        along = along.Normalized();
-        return arms.Sweep(from.ToNumerics(), (from + along * reach).ToNumerics(), _v, 0, 0f, out var hit) ? hit.Point.ToGodot() : from + along * reach;
+        return n == 0 ? null : sum / n;
     }
 
     /// <summary>The muzzle of every gun on it, world (tests: where its next shots leave from).</summary>
