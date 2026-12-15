@@ -127,14 +127,14 @@ public sealed class CityPlan
         double Dist(double ax, double az, double bx, double bz) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(ax - bx, w), 2) + Math.Pow(Mathx.WrapDelta(az - bz, h), 2));
 
         // ---- the spot: land enough for the middle, gentle, water at its edge (a river bend, a coast), a river
-        // through it better still; clear of the places already there and of the landing.
+        // through it better still; clear of the places already there (each as far as the plan has it reach: a town's streets) and of the landing.
         double radius = 520 + 260 * rng.Float(), bestScore = double.MaxValue, cx = 0, cz = 0;
         for (int ring = 0; ring < 7; ring++)
             for (int a = 0; a < 40; a++)
             {
                 double ang = a * Math.Tau / 40 + ring * 0.37, d = 1300 + ring * 650;
                 double x = landing.X + Math.Cos(ang) * d, z = landing.Y + Math.Sin(ang) * d;
-                if (pois.Any(p => Dist(p.Center.X, p.Center.Z, x, z) < radius * 0.8 + Math.Max(p.Stamp.ReachX, p.Stamp.ReachZ))) continue;
+                if (pois.Any(p => Dist(p.Center.X, p.Center.Z, x, z) < radius * 0.8 + Math.Max(Math.Max(p.Stamp.ReachX, p.Stamp.ReachZ), p.Planned?.Reach ?? 0))) continue;
                 int land = 0, n = 0, coast = 0, coastN = 0, river = 0;
                 double sum = 0, sq = 0;
                 for (double sz = -radius; sz <= radius; sz += radius / 5)
