@@ -132,28 +132,28 @@ air foul | name foul air | sets air0=foul air=foul | weight 3 | is rough | settl
 air none | name no air | sets air0=none air=none | weight 3 | is rough | later like:hazard.vacuum*20
 ```
 
-**Climate.** Sets the world's `temp` and `water` facts inside what the type allows.
+**Climate.** Sets the world's `temp` and `water` facts inside what the type allows. `temp0` and `water0` are the climate people built under, `temp` and `water` the climate now; a fall can change the second and not the first, as with `air0` and `air`.
 
 ```layers
-climate scorch_bare | name scorching and bone dry | sets temp=scorch water=none | bias dry 0.7 | later like:hazard.heat*8
-climate scorch_dry | name scorching with dry seas of dust | sets temp=scorch water=dry | bias dry 0.5 | later like:hazard.heat*8
-climate hot_bare | name hot and waterless | sets temp=hot water=none | bias dry 0.7
-climate hot_dry | name hot and dry | sets temp=hot water=dry | weight 3 | bias dry 0.5
-climate hot_some | name hot with slow rivers | sets temp=hot water=some | bias dry 0.2
-climate hot_wet | name hot and steaming | sets temp=hot water=wet | weight 2 | bias storm 0.2
-climate hot_sea | name hot with warm seas | sets temp=hot water=sea | bias storm 0.2
-climate mild_bare | name mild by day, waterless | sets temp=mild water=none | bias dry 0.7
-climate mild_dry | name mild and dry | sets temp=mild water=dry | weight 2 | bias dry 0.5
-climate mild_some | name mild with rivers and lakes | sets temp=mild water=some | weight 3 | bias dry 0.2
-climate mild_wet | name mild and rainy | sets temp=mild water=wet | weight 2 | bias storm 0.2
-climate mild_sea | name mild with open seas | sets temp=mild water=sea | weight 2 | bias storm 0.2
-climate cold_bare | name cold and waterless | sets temp=cold water=none | bias dry 0.7
-climate cold_dry | name cold and dry | sets temp=cold water=dry | weight 2 | bias dry 0.5
-climate cold_some | name cold with frozen lakes | sets temp=cold water=some | weight 2 | bias dry 0.2
-climate cold_wet | name cold and sodden | sets temp=cold water=wet | bias storm 0.2
-climate cold_sea | name cold with grey seas | sets temp=cold water=sea | bias storm 0.2
-climate frozen_bare | name deep frozen | sets temp=frozen water=none | bias dry 0.7 | later like:hazard.cold*8
-climate frozen_some | name frozen, water locked in ice | sets temp=frozen water=some | bias dry 0.2 | later like:hazard.cold*8
+climate scorch_bare | name scorching and bone dry | sets temp0=scorch temp=scorch water0=none water=none | bias dry 0.7 | later like:hazard.heat*8
+climate scorch_dry | name scorching with dry seas of dust | sets temp0=scorch temp=scorch water0=dry water=dry | bias dry 0.5 | later like:hazard.heat*8
+climate hot_bare | name hot and waterless | sets temp0=hot temp=hot water0=none water=none | bias dry 0.7
+climate hot_dry | name hot and dry | sets temp0=hot temp=hot water0=dry water=dry | weight 3 | bias dry 0.5
+climate hot_some | name hot with slow rivers | sets temp0=hot temp=hot water0=some water=some | bias dry 0.2
+climate hot_wet | name hot and steaming | sets temp0=hot temp=hot water0=wet water=wet | weight 2 | bias storm 0.2
+climate hot_sea | name hot with warm seas | sets temp0=hot temp=hot water0=sea water=sea | bias storm 0.2
+climate mild_bare | name mild by day, waterless | sets temp0=mild temp=mild water0=none water=none | bias dry 0.7
+climate mild_dry | name mild and dry | sets temp0=mild temp=mild water0=dry water=dry | weight 2 | bias dry 0.5
+climate mild_some | name mild with rivers and lakes | sets temp0=mild temp=mild water0=some water=some | weight 3 | bias dry 0.2
+climate mild_wet | name mild and rainy | sets temp0=mild temp=mild water0=wet water=wet | weight 2 | bias storm 0.2
+climate mild_sea | name mild with open seas | sets temp0=mild temp=mild water0=sea water=sea | weight 2 | bias storm 0.2
+climate cold_bare | name cold and waterless | sets temp0=cold temp=cold water0=none water=none | bias dry 0.7
+climate cold_dry | name cold and dry | sets temp0=cold temp=cold water0=dry water=dry | weight 2 | bias dry 0.5
+climate cold_some | name cold with frozen lakes | sets temp0=cold temp=cold water0=some water=some | weight 2 | bias dry 0.2
+climate cold_wet | name cold and sodden | sets temp0=cold temp=cold water0=wet water=wet | bias storm 0.2
+climate cold_sea | name cold with grey seas | sets temp0=cold temp=cold water0=sea water=sea | bias storm 0.2
+climate frozen_bare | name deep frozen | sets temp0=frozen temp=frozen water0=none water=none | bias dry 0.7 | later like:hazard.cold*8
+climate frozen_some | name frozen, water locked in ice | sets temp0=frozen temp=frozen water0=some water=some | bias dry 0.2 | later like:hazard.cold*8
 ```
 
 **Land.** Landform bias. A world rolls two for now, and each region of the planner takes one. The first 24 are the code's landforms; the last eight are new.
