@@ -32,6 +32,7 @@ Every component in DESIGN.md 12's catalogue, one row each, with its ids in the d
 | Production | Deconstructor | `decon` | — |
 | Production | Factory | `factory` | — |
 | Storage | Cargo containers T1–T4 | `container-t1` `container-t2` `container-t3` `container-t4` | — |
+| Storage | Personal locker (per player; the bunker's four are blocks) | `locker` | — |
 | Defense | Shield generators T1–T3 | `shield-t1` `shield-t2` `shield-t3` | F32 for the bubbles |
 | Defense | Shield extenders | — | not built |
 | Defense | Turrets | `turret-minigun` `turret-flak` `turret-pd` `turret-rocket` `turret-plasma` `turret-artillery` | F58 for aiming |
