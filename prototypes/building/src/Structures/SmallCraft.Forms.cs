@@ -87,6 +87,9 @@ public static partial class SmallCraft
         d.Carve(P(cx, cy, z1), P(cx, cy, z1));
     }
 
+    /// <summary>The shortest rack along z: its two end plates and one whole container between them.</summary>
+    static int RackMin(Lay_ l) => l.S.Catalogue.Type("container-t1").Size.Z + 2;
+
     /// <summary>A rack of containers in a frame: its two end faces plates, containers end to end between them.</summary>
     static void Rack(Lay_ l, Int3 lo, Int3 hi, ushort paint)
     {
@@ -180,10 +183,11 @@ public static partial class SmallCraft
         int modules = R(l, 2, 4), placed = 0;
         for (int tries = 0; tries < 40 && placed < modules; tries++)
         {
-            int kind = placed == 0 ? 0 : l.Rng.Next(3), mlen = R(l, 3, 6), w = R(l, 2, 3), h = R(l, 2, 3); // the first a rack: a trader's hold
+            int kind = placed == 0 ? 0 : l.Rng.Next(3), least = kind == 0 ? RackMin(l) : 3; // the first a rack: a trader's hold
+            int mlen = R(l, least, least + 3), w = R(l, 2, 3), h = R(l, 2, 3);
             if (kind > 0) (w, h) = (3, 3); // a can or a tank is round: 3 across
             int z0 = R(l, zs, Math.Max(zs, zt - 4 - mlen)), z1 = Math.Min(z0 + mlen - 1, zt - 4);
-            if (z1 - z0 < 2) continue;
+            if (z1 - z0 + 1 < least) continue;
             Dir side = new[] { Dir.PosX, Dir.NegX, Dir.PosY, Dir.NegY }[l.Rng.Next(4)];
             int off = R(l, -1, 1);
             Int3 lo, hi;
@@ -239,7 +243,7 @@ public static partial class SmallCraft
     static bool TwinBoomForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
-        int w = R(l, 3, 4), len = R(l, 13, 17), zf = -len / 2;
+        int w = R(l, 3, 4), len = R(l, 10 + RackMin(l), 14 + RackMin(l)), zf = -len / 2; // (room between the booms for a rack: len - 10)
         var (_, chi) = Cockpit(l, 0, -1, zf);
         int zb = zf + len - 1;
         foreach (int side in new[] { 1, -1 })
@@ -260,15 +264,15 @@ public static partial class SmallCraft
         int pz0 = chi.Z + 2, pz1 = zb - 4, py = -R(l, 1, 2);
         void Pod(int z0, int z1)
         {
-            if (z1 - z0 < 2) return;
+            if (z1 - z0 + 1 < RackMin(l)) return;
             Rack(l, P(-1, py - 1, z0), P(1, py, z1), l.Coat(R(l, 1, 7)));
             foreach (int side in new[] { 1, -1 })
                 foreach (int z in new[] { z0 + 1, z1 - 1 })
                     d.Fill(P(side * 2, py, z), P(side * (w - 1), py, z), Plate, l.Coat(4)).Fill(P(side * (w - 1), py, z), P(side * (w - 1), -1, z), Plate, l.Coat(4));
         }
-        if (pz1 - pz0 >= 8 && l.Rng.Next(2) == 0)
+        int mid = (pz0 + pz1) / 2;
+        if (pz1 - pz0 >= 8 && mid - pz0 >= RackMin(l) && pz1 - mid >= RackMin(l) && l.Rng.Next(2) == 0)
         {
-            int mid = (pz0 + pz1) / 2;
             Pod(pz0, mid - 1);
             Pod(mid + 1, pz1);
         }
@@ -305,7 +309,7 @@ public static partial class SmallCraft
         {
             d.Fill(P(0, 0, z), P(0, 0, z + 1), Plate, l.Coat(4));
             z += 2;
-            int rl = R(l, 3, 5), rw = R(l, 0, 1);
+            int rl = R(l, RackMin(l), RackMin(l) + 2), rw = R(l, 0, 1);
             Rack(l, P(-1 - rw, -1, z), P(1, 1, z + rl - 1), l.Coat(R(l, 1, 7)));
             z += rl;
         }

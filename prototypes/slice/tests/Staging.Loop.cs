@@ -227,8 +227,7 @@ public sealed partial class Staging
         _game.Mode = GameMode.Creative; // STAGING: free blocks, everything unlocked
         Hand(("core", 1));
         foreach (int x in Play.ToToolbar("core", 3)) yield return x;
-        var slots = new Dictionary<string, int> { ["chair"] = 4, ["generator"] = 5, ["container"] = 6, ["gyro"] = 7, ["thruster"] = 8, ["steel"] = 1, ["gear"] = 2 };
-        foreach (var (b, s) in slots) foreach (int x in Play.BlockToToolbar(b, s)) yield return x;
+        foreach (var (b, s) in Playthrough.VesselSlots) foreach (int x in Play.BlockToToolbar(b, s)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         Vector3 pad = Play.FlatSpot(_game.Start, 20f, 2.0f, 0.3f);
         foreach (int x in Play.StandOff(pad, _game.Start, 5f)) yield return x;
@@ -236,7 +235,7 @@ public sealed partial class Staging
         Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && x != _game.Bunker?.Ruin);
         if (v == null) yield break;
         v.SwitchMode(CoreMode.Flight);
-        foreach (int x in Play.BuildVessel(v, slots, _ => { })) yield return x;
+        foreach (int x in Play.BuildVessel(v, Playthrough.VesselSlots, _ => { })) yield return x;
         Vector3 ground = v.Body.Position.ToGodot();
         foreach (int x in _drive.Board(v)) yield return x;
         _game.Visor.Visible = false;

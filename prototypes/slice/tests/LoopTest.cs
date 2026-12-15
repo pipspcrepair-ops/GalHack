@@ -146,21 +146,18 @@ public partial class LoopTest : FocusScene
 
     // ==== A core ==================================================================================
 
-    static readonly (string block, int n)[] BaseBlocks =
-    {
-        // Two containers: one T1 holds 1000 SU, and the ore stored for the vessel's parts can fill it,
-        // leaving the constructor no room for what it makes.
-        ("container", 2), ("generator", 1), ("smallfab", 1), ("steel", 2),
-    };
+    /// <summary>The base's blocks, as items: two containers (one T1 holds 1000 SU, and the ore stored for the vessel's parts can fill it, leaving the constructor no room for what it makes).</summary>
+    static (string block, int n)[] BaseBlocks => Items(new[] { ("container", 2), ("generator", 1), ("smallfab", 1), ("steel", 2) });
 
-    static readonly (string block, int n)[] VesselBlocks =
-        Playthrough.VesselLayout.GroupBy(b => b.block).Select(g => (g.Key, g.Count())).ToArray();
+    /// <summary>The vessel's blocks (<see cref="Playthrough.VesselLayout"/>), as items.</summary>
+    static (string block, int n)[] VesselBlocks => Items(Playthrough.VesselLayout.Select(b => (b.block, 1)));
 
-    /// <summary>The toolbar slots the vessel's blocks go on.</summary>
-    static readonly Dictionary<string, int> Slots = new()
-    {
-        ["chair"] = 4, ["generator"] = 5, ["container"] = 6, ["gyro"] = 7, ["thruster"] = 8, ["steel"] = 1, ["gear"] = 2,
-    };
+    /// <summary>Blocks as the items they take: a family's block its units of the family's item, one a cell (<see cref="BuildingBridge.BillOf"/>).</summary>
+    static (string block, int n)[] Items(IEnumerable<(string block, int n)> blocks) =>
+        blocks.GroupBy(b => b.block).Select(g => (g.Key, g.Sum(b => b.n) * GameData.Shared.Catalogue.Type(g.Key).Units)).ToArray();
+
+    /// <summary>The ores the loop digs, by their deposits.</summary>
+    static readonly (DepositKind kind, string ore)[] Ores = { (DepositKind.Iron, "iron-ore"), (DepositKind.Copper, "copper-ore"), (DepositKind.Carbon, "carbon-ore"), (DepositKind.Silicon, "silicon-ore") };
 
     /// <summary>What the whole loop needs from the ground, worked out from the recipes for what this run builds.</summary>
     Bill Plan()
@@ -202,7 +199,7 @@ public partial class LoopTest : FocusScene
         Bill raw = Plan();
         GD.Print($"  the whole loop needs {_game.Zone.Data.Items.Describe(raw)} from the ground");
         foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
-        foreach (var (kind, ore) in new[] { (DepositKind.Iron, "iron-ore"), (DepositKind.Copper, "copper-ore"), (DepositKind.Carbon, "carbon-ore"), (DepositKind.Silicon, "silicon-ore") })
+        foreach (var (kind, ore) in Ores)
             if (raw[ore] > 0)
                 foreach (int x in Play.Gather(kind, raw[ore] + 6)) yield return x;
         Step(raw.All(kv => kv.Key == "stone" || Pack[kv.Key] >= kv.Value), $"the loop's ore dug: {string.Join(", ", raw.Select(kv => $"{Pack[kv.Key]}/{kv.Value} {kv.Key}"))}");
@@ -284,12 +281,10 @@ public partial class LoopTest : FocusScene
         foreach (int x in Play.CloseMenu()) yield return x;
         Vector3 core = _base.Body.Position.ToGodot();
         int placed = 0;
-        var steps = new (int slot, Int3 on, Dir face)[]
+        var steps = new (string block, int slot)[] { ("container", 4), ("container", 4), ("generator", 5), ("smallfab", 6), ("steel", 8), ("steel", 8) };
+        foreach (var (block, slot) in steps)
         {
-            (4, Int3.Zero, Dir.PosX), (4, new Int3(1, 0, 0), Dir.PosX), (5, Int3.Zero, Dir.NegX), (6, Int3.Zero, Dir.PosZ), (8, Int3.Zero, Dir.NegZ), (8, new Int3(0, 0, -1), Dir.NegZ),
-        };
-        foreach (var (slot, on, face) in steps)
-        {
+            var (on, face) = Play.RoomFor(_base, block);
             Vector3 faceAt = _base.ToWorld(StructureBridge.CellCenter(_base.Structure, on) + face.Vec().ToVector3() * 1f);
             Vector3 outward = (faceAt - core) with { Y = 0f };
             foreach (int x in Play.WalkAround(core, faceAt + outward.Normalized() * 4f, 9f)) yield return x;
@@ -324,16 +319,30 @@ public partial class LoopTest : FocusScene
         if (c == null) { Step(false, "the base has a constructor"); yield break; }
         foreach (int x in Play.MakeAll("core", c, _base.Storage, parts, 300)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
-        Step(!c.Busy && c.Missing.IsEmpty, $"the base's constructor made the vessel's parts: {_game.Zone.Data.Items.Describe(parts, 6)}");
+        // Short of ore (the plan counts the recipes' runs once over the whole loop, the machines round each order to whole runs and what
+        // the bag's fabricator made over stays in the bag): what the constructor says it lacks dug and stored, as a player tops up.
+        for (int round = 0; round < 3 && !c.Missing.IsEmpty && Ores.Any(o => c.Missing[o.ore] > 0); round++)
+        {
+            foreach (var (kind, ore) in Ores)
+                if (c.Missing[ore] > 0) foreach (int x in Play.Gather(kind, Pack[ore] + c.Missing[ore], retry: true)) yield return x;
+            foreach (int x in Drive.WalkTo(core, 6f, 60f)) yield return x;
+            foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+            foreach (int x in Play.PickCore(_base)) yield return x;
+            foreach (int x in Drive.ClickWidget("storage:store-raw")) yield return x;
+            foreach (int x in Play.WaitFor(() => !c.Busy || !c.Missing.IsEmpty, 300)) yield return x; // (its orders stand: they go on with the ore)
+            foreach (int x in Play.CloseMenu()) yield return x;
+        }
+        Step(!c.Busy && c.Missing.IsEmpty, $"the base's constructor made the vessel's parts: {_game.Zone.Data.Items.Describe(parts, 6)} (it says {c.Status}{(c.Missing.IsEmpty ? "" : ", short of " + _game.Zone.Data.Items.Describe(c.Missing, 6))}, {_base.Storage.FreeSu:F0} SU free)");
         // Level 5 by playing: a deposit or two more to dig if it isn't there yet.
         for (int round = 0; round < 6 && _game.Progress.Level < 5; round++)
         {
             DepositKind kind = new[] { DepositKind.Iron, DepositKind.Copper, DepositKind.Carbon }[round % 3];
             foreach (int x in Play.Gather(kind, Pack[_game.Tool.OreOf(kind).Id] + 60, 250f, retry: round < 3)) yield return x;
         }
-        foreach (string node in new[] { "hover-t1", "thruster-t1", "gyro-t1", "gear-standard" })
+        string[] tech = { "hover-t1", "thruster-t1", "gyro-t1", "gear-standard", "capacitor-t1" };
+        foreach (string node in tech)
             foreach (int x in Play.Unlock(node)) yield return x;
-        Step(_game.Progress.Level >= 5 && new[] { "hover-t1", "thruster-t1", "gyro-t1", "gear-standard" }.All(_game.Progress.IsUnlocked),
+        Step(_game.Progress.Level >= 5 && tech.All(_game.Progress.IsUnlocked),
             $"level {_game.Progress.Level} earned by playing, and the vessel's tech unlocked");
         for (int tries = 0; tries < 3 && _game.Survivor.WorldFeet.DistanceTo(core) > 12f; tries++)
             foreach (int x in Drive.WalkTo(core, 6f, 60f)) yield return x;
@@ -352,7 +361,7 @@ public partial class LoopTest : FocusScene
         Step(Pack["core"] == 1 && vesselItems.All(kv => Pack[kv.Key] >= kv.Value), "its core and block stacks made in the base's constructor and taken into the bag");
 
         foreach (int x in Play.ToToolbar("core", 3)) yield return x;
-        foreach (var (block, slot) in Slots)
+        foreach (var (block, slot) in Playthrough.VesselSlots)
             foreach (int x in Play.BlockToToolbar(block, slot)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         Vector3 pad = Play.FlatSpot(core, 26f, 2.4f, 0.3f);
@@ -362,7 +371,7 @@ public partial class LoopTest : FocusScene
         if (_vessel == null) yield break;
         Vessel v = _vessel;
         int ok = 0;
-        foreach (int x in Play.BuildVessel(v, Slots, n => ok = n)) yield return x;
+        foreach (int x in Play.BuildVessel(v, Playthrough.VesselSlots, n => ok = n)) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
         foreach (int x in Play.PickCore(v)) yield return x;
         foreach (int x in Drive.ClickWidget("core:mode:flight")) yield return x;

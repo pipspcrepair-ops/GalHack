@@ -80,10 +80,19 @@ public sealed class GroundWork
     }
 
     /// <summary>
+    /// Whether a tool working from <paramref name="from"/> reaches the whole of a cell: its middle within <paramref name="reach"/> less
+    /// half a cell, so the face it leaves when dug out stands no farther than its reach.
+    /// </summary>
+    public static bool Within(Int3 cell, Vector3 from, float reach) =>
+        new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z + 0.5f).DistanceTo(from) <= reach - 0.5f;
+
+    /// <summary>
     /// One pulse at <paramref name="target"/>: <paramref name="power"/> damage at the centre, less out to <paramref name="radius"/> cells;
     /// what the worn cells give goes to <paramref name="give"/> (and <paramref name="got"/>). The cells worn through are dug out together.
+    /// A tool digs only within its reach (owner, 15 Dec): no cell, the target's included, that is not <see cref="Within"/> it of
+    /// <paramref name="from"/>, so a pit never goes deeper than what dug it reaches, and what lies in it is still in reach.
     /// </summary>
-    public PlanetEdit Wear(Int3 target, float power, float radius, Action<string, int> give, SortedDictionary<string, int> got = null)
+    public PlanetEdit Wear(Int3 target, float power, float radius, Vector3 from, float reach, Action<string, int> give, SortedDictionary<string, int> got = null)
     {
         Ground terrain = _zone.Planet.Terrain;
         _clock += _rules.DigInterval;
@@ -92,6 +101,7 @@ public sealed class GroundWork
         {
             CellMaterial m = terrain.Material(cell);
             if (m is CellMaterial.Air or CellMaterial.Bedrock || terrain.Check(cell, EditKind.Tool) != Verdict.Removable) continue;
+            if (!Within(cell, from, reach)) continue;
             float d = new Vector3(cell.X - target.X, cell.Y - target.Y, cell.Z - target.Z).Length();
             float weight = d < 0.01f ? 1f : 0.8f * (1f - d / (1.2f * radius));
             if (weight <= 0f) continue;

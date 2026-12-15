@@ -158,7 +158,7 @@ public sealed class StructureWork
             return;
         }
         if (!mow && Zone.Look(from, dir, part.Reach, Mask.Plants, out LookHit ph) && ph.Thing is TerrainStreamer.PlantSighting plant && !Zone.Gone(plant.Id)
-            && ph.Distance <= reach + (hit.Kind == HitKind.Ground ? Crown(plant) : 0f)) // (its trunk or crown is what it met: their colliders stand before its stem)
+            && ph.Distance <= reach + (hit.Kind == HitKind.Ground ? Zone.Crown(plant) : 0f)) // (its trunk or crown is what it met: their colliders stand before its stem)
         {
             Mow(plant, (eats ? part.Wear * part.Consume : part.Harm) * seconds, ph.Point.Y - plant.Root.Y, part.Consume, dir);
             return;
@@ -187,10 +187,6 @@ public sealed class StructureWork
     }
 
     static readonly Color Flesh = new(0.55f, 0.08f, 0.06f, 0.85f);
-
-    /// <summary>How far a plant's crown reaches from its stem, m (its trunk's girth at least).</summary>
-    float Crown(in TerrainStreamer.PlantSighting p) =>
-        Zone.SpeciesOf(p.Plant) is { } k ? MathF.Max(k.CrownRadius, k.TrunkRadius) * p.Scale + 0.5f : 1f;
 
     /// <summary>A mining laser in its other mode: the block it meets mended, paid from core storage.</summary>
     void Mend(SliceRules.WorkingPart part, ShotHit hit, float seconds)
@@ -270,7 +266,7 @@ public sealed class StructureWork
         Ground terrain = Zone.Planet.Terrain;
         if (!terrain.Ray(from.ToNumerics(), dir.ToNumerics(), reach, out GroundHit met) || terrain.Check(met.Cell, EditKind.Tool) != Verdict.Removable) return;
         _ground ??= new GroundWork(() => Zone);
-        PlanetEdit edit = _ground.Wear(met.Cell, Zone.Data.Rules.Tool.GatherRate * part.Rate * seconds, part.Radius, Give);
+        PlanetEdit edit = _ground.Wear(met.Cell, Zone.Data.Rules.Tool.GatherRate * part.Rate * seconds, part.Radius, from, part.Reach, Give);
         Vector3 at = new(met.Cell.X + 0.5f, met.Cell.Y + 0.5f, met.Cell.Z + 0.5f);
         if (edit.Removed.Count > 0)
         {

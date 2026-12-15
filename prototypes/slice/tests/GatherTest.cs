@@ -63,14 +63,14 @@ public partial class GatherTest : FocusScene
     {
         Slice.Start.Bunker b = _game.Bunker;
         foreach (int x in Play.Drive.WalkTo(_game.PodOf(_game.Local).LockerStand, 0.4f, 15f)) yield return x;
-        int blocks = b.Ruin.Structure.Count, bolts = _game.Shots.LightningBolts, whole = _game.Tool.TakenWhole;
+        int blocks = b.Ruin.Structure.BlockCount, bolts = _game.Shots.LightningBolts, whole = _game.Tool.TakenWhole;
         Vector3 wall = b.At(new Vector3(3.25f, 1.4f, -1.75f)); // past the lockers on the side wall
         Bill bag = _game.Pack.Storage.Contents;
         foreach (int x in Play.ShootAt(() => wall)) yield return x;
         foreach (int x in Play.Drive.Wait(20)) yield return x;
         var back = _game.Pack.Storage.Contents.Where(kv => kv.Value > bag[kv.Key]).Select(kv => kv.Key).ToList();
-        Check(_game.Shots.LightningBolts > bolts && _game.Tool.TakenWhole == whole + 1 && b.Ruin.Structure.Count == blocks - 1 && back.Count == 1,
-            $"a blast inside the bunker: lightning at its wall, and the block it met back in the bag whole ({string.Join(", ", back)}; {blocks - b.Ruin.Structure.Count} blocks gone)");
+        Check(_game.Shots.LightningBolts > bolts && _game.Tool.TakenWhole == whole + 1 && b.Ruin.Structure.BlockCount == blocks - 1 && back.Count == 1,
+            $"a blast inside the bunker: lightning at its wall, and the block it met back in the bag whole ({string.Join(", ", back)}; {blocks - b.Ruin.Structure.BlockCount} blocks gone)");
         foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
         foreach (int x in Play.Drive.LookAt(b.At(new Vector3(0f, 0.25f, -1.5f)), 8)) yield return x;
         Check(_game.Tool.OnBlock && _game.Tool.OnStructure, $"the tool on the bunker's floor is on its block, not the ground under it ('{_game.Tool.TargetLabel}')");
