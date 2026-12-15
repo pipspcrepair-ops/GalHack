@@ -23,6 +23,7 @@ namespace Slice.Tests;
 /// - the band under the horizon, as it stands hazed, is not one flat colour: land and sea round
 ///   it differ from each other and from the haze.
 /// The band is worked out from the map's own colours and the fog as set, so it runs headless.
+/// First, the round world's own shadow, by numbers (HorizonTest.Shadow.cs, T7.35).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/HorizonTest.tscn
 /// </summary>
@@ -69,10 +70,13 @@ public partial class HorizonTest : Node
 
     IEnumerable<int> Scenario()
     {
+        try { Shadows(); }
+        catch (Exception e) { Check(false, $"shadow: threw {e}"); }
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         var drive = new Driver(_game);
         foreach (int x in drive.UntilPlaying()) yield return x;
+        Wrapped(_game.Zone);
         GD.Print($"-- the horizon from high up, on {_game.World} --");
         var zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;

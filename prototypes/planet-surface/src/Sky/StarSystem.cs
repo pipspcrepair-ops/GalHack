@@ -360,26 +360,222 @@ public sealed class StarSystem
     /// </summary>
     public (double Covered, Orbiter By) EclipseAt(double days, D3 at, Orbiter except = null)
     {
-        D3 toStar = Position(Star, days) - at;
+        var (open, by, _) = Hide(Star, days, at, except, null);
+        return (1.0 - open, by);
+    }
+
+    /// <summary>
+    /// The one eclipse sum: how much of <paramref name="star"/>'s disc is still in sight from a point of the system (0 to 1), the body
+    /// that hides the most, and, given the spot's <paramref name="pace"/>, the time search's safe step (<see cref="Pace"/>). Every body but
+    /// that star, the belts and <paramref name="except"/> hides its share, any other star among them; one the point is inside hides nothing.
+    /// </summary>
+    (double Open, Orbiter By, double Step) Hide(Orbiter star, double days, D3 at, Orbiter except, Pace? pace)
+    {
+        D3 toStar = Position(star, days) - at;
         double starDistance = toStar.Length;
-        if (starDistance <= Star.Radius) return (0.0, null);
+        if (starDistance <= star.Radius) return (1.0, null, double.PositiveInfinity);
         D3 sunDir = toStar * (1.0 / starDistance);
-        double sun = Math.Asin(Math.Min(Star.Radius / starDistance, 1.0)), open = 1.0, most = 0.0;
+        double sun = Math.Asin(Math.Min(star.Radius / starDistance, 1.0)), open = 1.0, most = 0.0;
         Orbiter by = null;
+        // The step: lit, the least over every body that could come to hide the whole disc; dark, the most over those hiding it now.
+        // Both stay within a tenth of the star's distance of travel, so its disc keeps within a tenth of its size.
+        double cap = double.PositiveInfinity, lit = cap, dark = 0.0, turning = 0.0, least = sun, largest = sun;
+        if (pace is { } p)
+        {
+            double closing = Reach(p.World, star).Closing + p.Spin;
+            lit = cap = 0.1 * starDistance / closing;
+            turning = closing / (0.9 * starDistance); // the most its way turns a day
+            least = Math.Asin(Math.Min(star.Radius / (1.1 * starDistance), 1.0));
+            largest = Math.Asin(Math.Min(star.Radius / (0.9 * starDistance), 1.0));
+        }
         foreach (Orbiter b in _bodies)
         {
-            if (b.Kind is OrbiterKind.Star or OrbiterKind.Belt || b == except || b.Radius <= 0.0) continue;
+            if (ReferenceEquals(b, star) || b.Kind == OrbiterKind.Belt || b == except || b.Radius <= 0.0) continue;
             D3 to = Position(b, days) - at;
             double distance = to.Length;
-            if (distance <= b.Radius || distance >= starDistance) continue;
+            if (distance <= b.Radius) continue;
             double size = Math.Asin(Math.Min(b.Radius / distance, 1.0));
-            double apart = Math.Acos(Math.Clamp(to.Dot(sunDir) / distance, -1.0, 1.0));
-            if (apart >= sun + size) continue;
+            double cos = Math.Clamp(to.Dot(sunDir) / distance, -1.0, 1.0), apart = Math.Acos(cos);
+            if (pace is { } q) (lit, dark) = q.Step(b, distance, size, cos, apart, distance < starDistance, least, largest, turning, lit, dark);
+            if (distance >= starDistance || apart >= sun + size) continue;
             double f = Covered(sun, size, apart);
             open *= 1.0 - f;
             if (f > most) (most, by) = (f, b);
         }
-        return (1.0 - open, by);
+        return (open, by, open > 0.0 ? lit : Math.Min(dark, cap));
+    }
+
+    /// <summary>
+    /// What the time search knows of a spot to step back safely (<see cref="StarlightAt"/>): its world, the sine of its colatitude, how
+    /// fast the world's globe turns among the stars (<paramref name="Turn"/>, radians a day: steady on a spun body, its day and orbit on the
+    /// home body's clock), and how fast the spot itself goes round the world's centre (<paramref name="Out"/> from it), m a day. A step is
+    /// the longest no body can change whether the star is in sight, from bounds on how fast each moves, never from a sample.
+    /// </summary>
+    readonly record struct Pace(Orbiter World, double SinColat, double Turn, double Out, double Spin)
+    {
+        /// <summary>
+        /// One body's bound on the step, lit and dark. The world underfoot by its horizon: the disc is all under it while the angle from
+        /// straight down to the star is at most its size less the disc's, so in g, that angle's cosine, while g ≥ the edge's; and g, straight
+        /// down dotted with the star's way, both among the stars, moves at most as fast as straight down turns (the globe's turn times the
+        /// colatitude's sine, with a margin for the home body's turn following its orbit) plus the star's way turns. Another body by its
+        /// angle from the star, which closes at most at the star's turn plus its own, over a step that keeps it over half as far.
+        /// </summary>
+        public (double Lit, double Dark) Step(Orbiter b, double distance, double size, double cos, double apart, bool between, double least, double largest, double turning, double lit, double dark)
+        {
+            if (ReferenceEquals(b, World))
+            {
+                double rate = Math.Max(turning + SinColat * (1.05 * Turn + 2.0 * turning), 1e-12);
+                double toDark = Math.Cos(size - least), toLight = Math.Cos(size - largest);
+                return (Math.Min(lit, Math.Max(0.0, toDark - cos) / rate), Math.Max(dark, Math.Max(0.0, cos - toLight) / rate));
+            }
+            var (closing, nearest) = Reach(World, b);
+            (closing, nearest) = (closing + Spin, Math.Max(0.0, nearest - Out));
+            if (b.Radius < nearest * Math.Sin(least)) return (lit, dark); // it can never hide the whole disc
+            double cap = 0.5 * distance / closing, sweep = turning + 2.0 * closing / distance;
+            double biggest = Math.Asin(Math.Min(1.0, b.Radius / Math.Max(0.5 * distance, nearest))), smallest = Math.Asin(Math.Min(1.0, b.Radius / (1.5 * distance)));
+            lit = Math.Min(lit, Math.Min(cap, Math.Max(0.0, apart - (biggest - least)) / sweep));
+            if (between && apart <= size - largest) dark = Math.Max(dark, Math.Min(cap, Math.Max(0.0, smallest - largest - apart) / sweep));
+            return (lit, dark);
+        }
+    }
+
+    /// <summary>
+    /// How fast two bodies' centres can close, m a day, and the nearest they can come, m: the speeds of their orbits below the body both
+    /// go round (circles, as <see cref="Position"/> has them), and their two orbits there apart less all the orbits below.
+    /// </summary>
+    static (double Closing, double Nearest) Reach(Orbiter a, Orbiter b)
+    {
+        Orbiter common = a;
+        while (common != null && !Round(common, b)) common = common.Parent;
+        double speed = 0.0, topA = 0.0, belowA = 0.0, topB = 0.0, belowB = 0.0;
+        for (Orbiter x = a; x != null && !ReferenceEquals(x, common); x = x.Parent) { speed += Math.Tau * x.Orbit / Math.Abs(x.Period); belowA += topA; topA = x.Orbit; }
+        for (Orbiter x = b; x != null && !ReferenceEquals(x, common); x = x.Parent) { speed += Math.Tau * x.Orbit / Math.Abs(x.Period); belowB += topB; topB = x.Orbit; }
+        return (speed, Math.Abs(topA - topB) - belowA - belowB);
+    }
+
+    /// <summary>Whether <paramref name="b"/> is <paramref name="x"/> or goes round it, however far down.</summary>
+    static bool Round(Orbiter x, Orbiter b)
+    {
+        for (; b != null; b = b.Parent)
+            if (ReferenceEquals(b, x)) return true;
+        return false;
+    }
+
+    // ---- Starlight: night is the world's own shadow (T7.35) -------------------------------------------
+
+    /// <summary>
+    /// One star's light at a spot (<see cref="StarlightAt"/>). <see cref="Share"/>: how much of its disc no body hides, 0 to 1, the world
+    /// underfoot among them. The spot is in the star's shadow while that is 0, and lit otherwise. <see cref="Held"/>: how long, in days on
+    /// the galaxy clock, the spot has been as it is now: in the shadow since the star was last in sight, or lit since it last was in the
+    /// shadow (a total eclipse is a short night). <see cref="Longer"/>: it has been so at least that long, the search's reach
+    /// (<see cref="StarlightAt"/>): a polar night or day. <see cref="Never"/>: Held is infinite, it has never been otherwise, a locked world's
+    /// night or day face.
+    /// </summary>
+    public readonly record struct Starlight(Orbiter Star, double Share, double Held, bool Longer)
+    {
+        public bool InShadow => Share <= 0.0;
+        public bool Never => double.IsPositiveInfinity(Held);
+        /// <summary>Days in the star's shadow, 0 while lit.</summary>
+        public double Dark => InShadow ? Held : 0.0;
+        /// <summary>Days lit, 0 in the shadow.</summary>
+        public double Lit => InShadow ? 0.0 : Held;
+    }
+
+    /// <summary>The least height a spot is taken at, m: on the ground the world's own sphere just hides what is under its horizon.</summary>
+    public const double LeastHeight = 0.01;
+
+    /// <summary>How many steps back the time search takes at most, past which the state counts as held <see cref="Starlight.Longer"/>.</summary>
+    public const int MostSteps = 2000;
+
+    /// <summary>Each star's light at a point of the system, nothing excepted (its share of the disc in sight): space's light, as the ground's.</summary>
+    public double Shine(Orbiter star, double days, D3 at) => Hide(star, days, at, null, null).Open;
+
+    /// <summary>
+    /// Every star's light at a spot of <see cref="Home"/> at a moment, into <paramref name="into"/> (one entry a star, the system's star
+    /// bodies in order: one today). The one answer for sunset, night and eclipse: the world is a sphere at its true radius, seen from the
+    /// spot's height over it (at least <see cref="LeastHeight"/>), and hides the disc as any other body does (<see cref="Hide"/>), so a peak
+    /// keeps the sun after its valley. A pure function of place and time: nothing is kept, so any order of calls gives the same answers.
+    ///
+    /// How long the spot has been as it is comes from its own sun path, the world's spin and orbits on the galaxy clock, searched back
+    /// in safe steps (<see cref="Pace"/>), the crossing found to a 64th of the least step. The search reaches two of the spot's own days
+    /// (its star's turn round the axis in the world's frame), at most a year (the turn round its star of the world, or of what it goes
+    /// round); a state held that long is <see cref="Starlight.Longer"/>. On a world locked to the star (its day as long as its year, or
+    /// longer) the path repeats each year, so a state held all year has never changed: <see cref="Starlight.Never"/>.
+    /// </summary>
+    public void StarlightAt(double longitude, double colatitude, double altitude, double days, List<Starlight> into)
+    {
+        into.Clear();
+        double h = Math.Max(altitude, LeastHeight), radius = Home.Radius + h;
+        var (_, up, _) = FrameAt(longitude, colatitude);
+        D3 at(double t) => Position(Home, t) + Orient(t).ToSystem(up * radius);
+        Orbiter top = Home;
+        while (top.Parent is { Kind: not OrbiterKind.Star } parent) top = parent;
+        double year = Math.Abs(top.Period);
+        // How fast the globe turns among the stars, measured over a moment: steady, a spun body's spin, or the home body's day and orbit.
+        const double moment = 1e-4;
+        double spin = Math.Acos(Math.Clamp(Orient(days).Z.Dot(Orient(days + moment).Z), -1.0, 1.0)) / moment;
+        foreach (Orbiter star in _bodies)
+        {
+            if (star.Kind != OrbiterKind.Star) continue;
+            // Its turn round the axis in the world's frame, the spot's own day: steady through a day, as the spin and the orbit are.
+            double azimuth(double t)
+            {
+                StarSystem.Orientation o = Orient(t);
+                D3 s = o.ToGlobe(Position(star, t) - (Position(Home, t) + o.ToSystem(up * radius)));
+                return Math.Atan2(s.X, s.Z);
+            }
+            double turned = azimuth(days + moment) - azimuth(days);
+            turned -= Math.Tau * Math.Round(turned / Math.Tau);
+            double turn = Math.Abs(turned) / moment, day = turn > 0.0 ? Math.Tau / turn : double.PositiveInfinity;
+            bool locked = day >= year;
+            double reach = locked ? year : Math.Min(2.0 * day, year), step0 = (locked ? year : day) * 1e-4;
+            var pace = new Pace(Home, Math.Sqrt(Math.Max(0.0, 1.0 - up.Y * up.Y)), spin, radius, radius * spin);
+            var (open, _, step) = Hide(star, days, at(days), null, pace);
+            bool lit = open > 0.0, longer = true;
+            double t = days, held = 0.0;
+            for (int i = 0; i < MostSteps; i++)
+            {
+                double s = Math.Max(step, step0);
+                if (days - t + s >= reach)
+                {
+                    held = locked ? double.PositiveInfinity : reach;
+                    break;
+                }
+                double before = t - s;
+                var (was, _, next) = Hide(star, before, at(before), null, pace);
+                if (was > 0.0 != lit)
+                {
+                    // The crossing, between a moment as it is now and one before it that wasn't.
+                    double now = t;
+                    while (now - before > step0 / 64.0)
+                    {
+                        double mid = 0.5 * (before + now);
+                        if (Hide(star, mid, at(mid), null, null).Open > 0.0 == lit) now = mid;
+                        else before = mid;
+                    }
+                    (held, longer) = (days - 0.5 * (before + now), false);
+                    break;
+                }
+                (t, step, held) = (before, next, days - before);
+            }
+            into.Add(new Starlight(star, open, held, longer));
+        }
+    }
+
+    /// <summary>
+    /// The same system with the bodies given (a test's staging, ARCHITECTURE.md's one star model kept: a companion star added, a body's spin
+    /// changed): its star, home, frame and clock as this one's, seen from its home.
+    /// </summary>
+    internal StarSystem Staged(IEnumerable<Orbiter> bodies)
+    {
+        StarSystem origin = Origin ?? this;
+        var s = new StarSystem
+        {
+            StarKey = StarKey, Kind = Kind, Star = Star, Home = origin.Home, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt, DayMinutes = DayMinutes,
+            Neighbour = origin.Neighbour, Axis = origin.Axis, ChainScaled = ChainScaled,
+        };
+        s._bodies.AddRange(bodies);
+        return s;
     }
 
     /// <summary>
@@ -883,8 +1079,9 @@ public sealed class StarSystem
 
     /// <summary>
     /// Each star's light on a body, as its habitable distance from that star: one star a system has today, its own h (the catalogue's
-    /// double and triple stars' companions are not yet bodies of their systems). The one place a body reads its stars: a companion
-    /// placed in its system adds its term here, and the "Night is shadow" step each star's shade.
+    /// double and triple stars' companions are not yet bodies of their systems). The one place a body reads its stars' light: a companion
+    /// placed in its system as a star body adds its term here, and its shade comes with it, since <see cref="StarlightAt"/> takes each
+    /// star body of the system on its own term.
     /// </summary>
     static IEnumerable<double> LightsOn(Orbiter b)
     {
