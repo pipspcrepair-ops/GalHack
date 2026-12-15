@@ -88,12 +88,21 @@ public sealed class Sitter
     /// <summary>Poses the body sitting on a seat <paramref name="drop"/> m over the floor under its feet.</summary>
     public void Pose(float drop, SitPose pose)
     {
-        Rig.Drive(new Gesture { Feet = Vector3.Up * Lift(F, drop, pose.Rise), Sit = 1f });
-        _pelvis = At("body");
-        Legs(Rig, F, pose.Tilt, pose.Swing);
+        Lap(drop, pose);
         Arms(Rig, drop, pose);
         // (After the arms: working out their goals drives the rig afresh, and the tail takes what room they leave.)
         if (pose.Seat != null) Tail(pose.Seat);
+    }
+
+    /// <summary>
+    /// The body seated by its hips and legs alone, its arms as the seated gesture leaves them: all <see cref="SitOn"/> reads (the
+    /// buttocks and thighs, the shins and soles), so it never works out arms for a pose it only tries.
+    /// </summary>
+    void Lap(float drop, SitPose pose)
+    {
+        Rig.Drive(new Gesture { Feet = Vector3.Up * Lift(F, drop, pose.Rise), Sit = 1f });
+        _pelvis = At("body");
+        Legs(Rig, F, pose.Tilt, pose.Swing);
     }
 
     /// <summary>
@@ -1025,7 +1034,7 @@ public sealed class Sitter
         {
             for (int i = 0; i < 24; i++)
             {
-                Pose(drop, new(rise, tilt));
+                Lap(drop, new(rise, tilt));
                 float gap = float.MaxValue;
                 foreach (Vector3[] tri in Resting())
                     foreach (Aabb box in seat)
@@ -1037,7 +1046,7 @@ public sealed class Sitter
         }
         bool Planted(SitPose pose)
         {
-            Pose(drop, pose);
+            Lap(drop, pose);
             return Triangles(Soles).SelectMany(v => v).Min(v => v.Y) < 0.0001f;
         }
         // The least tilt that plants the feet: stepped up a degree at a time (the hips' rise over the edge can outrun the knees'
@@ -1059,7 +1068,7 @@ public sealed class Sitter
             SitPose flat = sit;
             bool Clear(float swing)
             {
-                Pose(drop, flat with { Swing = swing });
+                Lap(drop, flat with { Swing = swing });
                 foreach (Vector3[] tri in Triangles(Shins))
                 {
                     foreach (Aabb box in seat)
@@ -1072,7 +1081,7 @@ public sealed class Sitter
             if (!Clear(0f)) sit = flat with { Swing = Least(0f, MathF.PI / 2f, Clear) };
         }
         // The tilt the legs take (no more than the feet need), read back off the pose.
-        Pose(drop, sit);
+        Lap(drop, sit);
         Vector3 hip = At("leg0u"), knee = At("leg0l");
         return sit with { Tilt = MathF.Asin(Math.Clamp((hip.Y - knee.Y) / (knee - hip).Length(), 0f, 1f)) };
     }

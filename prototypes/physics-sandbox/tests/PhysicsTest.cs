@@ -722,6 +722,27 @@ public partial class PhysicsTest : Node
     /// <summary>Spots on the Shuttle, in its own frame: on its roof over its middle (clear of the down jet), at the roof's starboard edge, behind its hatch on the step.</summary>
     static readonly N.Vector3 OnRoof = new(0.5f, 3.53f, 0.5f), RoofEdge = new(1.5f, 3.53f, -3f), OnStep = new(-0.5f, -0.47f, 6.9f);
 
+    /// <summary>
+    /// Where a person stands aboard nearest a point in a structure's own frame: on top of a block with room over it for their
+    /// height, read off the structure as it is built, so a block grown or moved never stands them inside it.
+    /// </summary>
+    static N.Vector3 StandNear(Structure s, N.Vector3 wanted)
+    {
+        float cell = s.Grid.CellSize;
+        int room = (int)MathF.Ceiling(Player.Height / cell);
+        N.Vector3 best = wanted;
+        float nearest = float.PositiveInfinity;
+        foreach (var (c, _) in s.Cells())
+        {
+            bool clear = true;
+            for (int k = 1; k <= room && clear; k++) clear = !s.Has(c + SInt3.UnitY * k);
+            N.Vector3 feet = StructureBridge.CellCenter(s, c) + N.Vector3.UnitY * (cell * 0.5f);
+            float d = N.Vector3.Distance(feet, wanted);
+            if (clear && d < nearest) (best, nearest) = (feet, d);
+        }
+        return best;
+    }
+
     IEnumerable<int> HullRider()
     {
         Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(0f, 70f, -30f), 0f, landed: false);
@@ -871,9 +892,9 @@ public partial class PhysicsTest : Node
             $"{worst * 100f:F2} cm from where they stood, because the cabin world never moves and the core's gravity points at the floor");
 
         // Walking in the cabin while it flies: the walk is in ship-local metres. Down the
-        // starboard side, clear of the seat, toward the windscreen.
+        // starboard side, clear of the seat, toward the windscreen: on its deck, where a person stands.
         ship.Flight.Input = PilotInput.Hands(Vector3.Forward);
-        p.PlaceAboard(ship, new N.Vector3(1.0f, 0.3f, 0.5f));
+        p.PlaceAboard(ship, StandNear(ship.Structure, new N.Vector3(1.0f, 0f, 0.5f)));
         p.Yaw = 0f; // facing the windscreen
         p.Pitch = 0f;
         for (int i = 0; i < 10; i++) yield return 0;
@@ -1495,7 +1516,8 @@ public partial class PhysicsTest : Node
                 $"hull never wet, never touching, turned {run.Slew:F1}° with nobody steering");
         }
 
-        // Left hands off over open water it holds station there; with its generator shot out it has no hover and goes into the water.
+        // Left hands off over open water it holds station there; with its generator and capacitors shot out it has no hover and goes
+        // into the water.
         Ship rover = _w.Rover;
         rover.Vessel.Place(rover.Body, new N.Vector3(lake.X, level + 1.5f + rover.Body.Shape.FeetBelowOrigin, lake.Y), 0f);
         rover.Binding.Teleport();
@@ -1512,7 +1534,7 @@ public partial class PhysicsTest : Node
         Ship dead = _w.SpawnVessel(SandboxWorld.HoverRover, new N.Vector3(lake.X - 6f, level + 1.5f + rover.Body.Shape.FeetBelowOrigin, lake.Y + 6f), 0f, landed: false);
         dead.Flight.Input = PilotInput.LetGo;
         for (int i = 0; i < 30; i++) yield return 0;
-        dead.ShootThrough(new[] { new SInt3(-1, 0, 2) }); // its generator
+        dead.ShootThrough(FlightPower(dead)); // its generator and capacitors
         bool sank = false;
         int t = 0;
         for (; t < 1200 && !dead.Vessel.Frozen; t++)
@@ -2045,12 +2067,13 @@ public partial class PhysicsTest : Node
             $"left alone the player floats with {floatShare:P0} of them under and their head out; Ctrl dives them {feetDepth:F1} m down in {down * Dt:F1} s " +
             $"(under water: the vitals flag says the suit is on its own oxygen) and Space brings them back up in {up * Dt:F1} s, head out again");
 
-        // A Corsair over the lake loses its generator: no power, it falls in, sinks and settles on the bed.
+        // A Corsair over the lake loses its generators and capacitors (all it has that can fly it, StructureStats.PoweredForFlight): no
+        // power, it falls in, sinks and settles on the bed.
         Ship sinker = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(lake.X, level + 8f, lake.Y), 0.3f, landed: false);
         sinker.Flight.Input = PilotInput.Autopilot;
         watched.Add(sinker.Body);
         for (int i = 0; i < 20; i++) yield return 0;
-        sinker.ShootThrough(new[] { new SInt3(-6, 0, 2), new SInt3(5, 0, 2) }); // the generators, one in each pod
+        sinker.ShootThrough(FlightPower(sinker));
         int landedBefore = _landed;
         float lowestKeel = float.PositiveInfinity, sinkSpeed = 0f;
         bool wentUnder = false;
@@ -2496,6 +2519,13 @@ public partial class PhysicsTest : Node
             s.Flight.Input = PilotInput.Hands(new Vector3(0f, 0f, -0.3f), new Vector3(0f, i % 2 == 0 ? 0.6f : -0.6f, 0f)); // tight circles, so nobody leaves the map
         }
     }
+
+    /// <summary>
+    /// The cells of everything that can fly a craft (<see cref="StructureStats.PoweredForFlight"/>): its generators, solar panels and
+    /// capacitors, found on its build; never its core, whose own charge runs lights only.
+    /// </summary>
+    static SInt3[] FlightPower(Ship s) =>
+        s.Structure.Blocks().Where(e => s.Structure.TypeOf(e.Item2) is var t && (t.Power > 0 || t.Charge > 0 && !t.IsCore)).Select(e => e.Item1).ToArray();
 
     // ==== Reporting ============================================================================
 

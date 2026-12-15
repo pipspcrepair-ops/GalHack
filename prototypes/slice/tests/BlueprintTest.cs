@@ -215,12 +215,12 @@ public partial class BlueprintTest : Node
         Check(blocked.Count == 0, $"{name}: every exhaust{(hover ? " and plate" : " and pad")} faces open air{(blocked.Count > 0 ? ": blocked " + string.Join(", ", blocked.Take(4)) : "")}");
         N.Vector3 com = StructureBridge.Mass(s).CenterOfMass / s.Grid.CellSize;
         N.Vector3 liftAt = BlueprintSet.LiftCentre(s);
-        float off = new N.Vector2(com.X - liftAt.X, com.Z - liftAt.Z).Length() * s.Grid.CellSize;
+        float off = BlueprintSet.LiftOff(s);
         var pads = s.Blocks().Where(x => s.TypeOf(x.block).Function == "gear").SelectMany(x => s.CellsOf(x.pos, x.block)).ToList();
         // It rests on its pads, or on its keel where it has none (building's example has no pads).
         if (pads.Count == 0) pads = s.Cells().Select(c => c.Item1).Where(c => c.Y == min.Y).ToList();
         bool stands = hover || com.X >= pads.Min(c => c.X) && com.X <= pads.Max(c => c.X) && com.Z >= pads.Min(c => c.Z) && com.Z <= pads.Max(c => c.Z);
-        Check(off <= 0.75f && stands, $"{name}: its lift acts {off:F2} m from the centre of mass{(hover ? "" : ", which stands inside its pads")} (mass at x {com.X:F1} z {com.Z:F1}, lift at x {liftAt.X:F1} z {liftAt.Z:F1})");
+        Check(off <= BlueprintSet.LiftReach && stands, $"{name}: its lift acts {off:F2} m from the centre of mass{(hover ? "" : ", which stands inside its pads")} (mass at x {com.X:F1} z {com.Z:F1}, lift at x {liftAt.X:F1} z {liftAt.Z:F1})");
     }
 
     // ---- In the world ------------------------------------------------------------------------------------

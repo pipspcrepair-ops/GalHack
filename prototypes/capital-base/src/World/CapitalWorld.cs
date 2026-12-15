@@ -182,7 +182,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
     public Craft Spawn(string id, string file, N.Vector3 position, N.Quaternion rotation)
     {
         Structure s = LoadBlueprint(file);
-        Declare(0, s.Count);
+        Declare(0, s.BlockCount);
         return Adopt(id, s, position, rotation);
     }
 
@@ -212,7 +212,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
             n++;
         }
         mean /= n;
-        Declare(0, s.Count);
+        Declare(0, s.BlockCount);
         Craft c = Adopt(id, s, new N.Vector3(at.X, mean + half, at.Y), MathX.Yaw(heading));
         c.Anchor();
         ClearGroundInside(c, c.Structure.Cells().Select(b => b.pos));
@@ -247,7 +247,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
         foreach (Craft c in Crafts)
         {
             items += c.Cargo.Total;
-            blocks += c.Structure.Count;
+            blocks += c.Structure.BlockCount;
         }
         return (items, blocks);
     }

@@ -25,9 +25,9 @@ namespace Slice.Tests;
 /// The shared test harness (ARCHITECTURE.md 9). Any suite starts where its world choice says (<see cref="WorldChoice.Start"/>,
 /// <c>-- --start starter|vacuum|moon|orbit|star</c>): <see cref="Driver.UntilPlaying"/> runs <see cref="Start"/>, which takes the
 /// sleeper there by the game's own travel and then probes the world it arrived on (<see cref="Probe"/>). Its shortcuts, printed:
-/// the ship set down whole beside the sleeper, and set down on its gear once it has come down through a world's crossing (the
-/// landing itself is LandingTest's, so no other scene lands by flight on its way to its point). A start that can't be reached
-/// throws, so the suite reports it as its own failure.
+/// the ship set down whole near the sleeper (and they sat in its seat where no straight walk gets there), and set down on its
+/// gear once it has come down through a world's crossing (the landing itself is LandingTest's, so no other scene lands by flight
+/// on its way to its point). A start that can't be reached throws, so the suite reports it as its own failure.
 /// <see cref="SaveAndReload"/> fails loudly until root-fix task T3.3b gives the game what it needs.
 /// </summary>
 public sealed class Harness
@@ -119,8 +119,8 @@ public sealed class Harness
 
     /// <summary>
     /// SETUP SHORTCUT (printed): the Skiff with a fold drive T1 and a warp drive at its tail and six more lift jets, set down whole
-    /// beside the sleeper; in its hold generator fuel for hours of full thrust, fold crystal for five of the drive's longest folds
-    /// (one a light year) and warp cells for every warp; its capacitor full. Once per harness.
+    /// on the flat, dry, clear ground nearest the sleeper; in its hold generator fuel for hours of full thrust, fold crystal for
+    /// five of the drive's longest folds (one a light year) and warp cells for every warp; its capacitor full. Once per harness.
     /// </summary>
     public IEnumerable<int> Ship(Action<Vessel> set)
     {
@@ -134,8 +134,9 @@ public sealed class Harness
             if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
             if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
                 throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
-            // Where the sleeper can walk to it: about their own height (on a cliff's top 57 m up, boarding failed).
-            Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, within: 3f, span: 12f);
+            // The flat ground nearest the sleeper: they walk there only where a straight walk gets there (Aboard; on a cliff's top 57 m
+            // up, boarding by walking failed).
+            Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, span: 12f);
             _ship = Vessel.Spawn(Game.Zone, TestRows.Ours(s), pad.ToNumerics() + N.Vector3.UnitY * 2.5f, 0f, landed: true);
             ItemDef fuel = _ship.Power.Rules.Fuels[^1];
             _ship.Storage.Add(fuel.Id, 200);
@@ -191,12 +192,21 @@ public sealed class Harness
         GD.Print($"  (setup: {added} lift jets added beside {near} ({rots.Length} turns push up; refused: {string.Join(", ", errors.Select(e => $"{e.Key} {e.Value}"))}): up thrust {up:F0} -> {v.Stats.Thrust[(int)Direction.Up]:F0} for a mass of {v.Stats.Mass:F1} at {g:F1} m/s²)");
     }
 
-    /// <summary>The ship (<see cref="Ship"/>) and the sleeper at its controls: out of the cryopod first, if still in it.</summary>
+    /// <summary>
+    /// The ship (<see cref="Ship"/>) and the sleeper at its controls: out of the cryopod first, if still in it; then walked to it and
+    /// boarded as a player would where a straight walk gets there, else SETUP SHORTCUT (printed): sat in its seat (on an islet with no
+    /// flat ground for it, it stands on the nearest, over the water).
+    /// </summary>
     public IEnumerable<int> Aboard()
     {
         foreach (int x in Ship(_ => { })) yield return x;
         if (Game.PodOf(Game.Local) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
-        foreach (int x in Board(_ship)) yield return x;
+        var play = new Playthrough(Game);
+        Vector3 from = play.WalksFrom(Game.Survivor.WorldFeet), seat = _ship.Body.ToParent(_ship.Seat.Value).ToGodot();
+        if (Game.Survivor.Seated == _ship || play.Walkable(from, seat))
+            foreach (int x in Board(_ship)) yield return x;
+        else if (Game.Survivor.Sit(_ship))
+            GD.Print($"  (setup: sat in the {_ship.Name}'s seat at {seat}: no straight walk gets there from {from}, {from.DistanceTo(seat):F0} m off (water or a drop on the way))");
         if (Game.Survivor.Seated != _ship) throw new InvalidOperationException($"harness: the sleeper never reached the ship's controls on {Game.Zone.Name}");
     }
 
@@ -240,15 +250,9 @@ public sealed class Harness
 
     /// <summary>
     /// Flat, dry ground for a ship near a point, flat under its whole hull (on a canyon's rim it would rest out of the sleeper's
-    /// reach, on a frozen sea's bed under the ice): the first found ringing out from this far, then ten and fifty times as far.
+    /// reach, on a frozen sea's bed under the ice): the first found ringing out from this far (<see cref="Playthrough.FlatSpot"/>).
     /// </summary>
-    public Vector3 Pad(Vector3 near, float distance, float angle = 0f)
-    {
-        var play = new Playthrough(Game);
-        foreach (float d in new[] { distance, distance * 10f, distance * 50f })
-            if (play.FlatSpot(near, d, angle, span: 12f) is { Y: > 1f } pad) return pad;
-        throw new InvalidOperationException($"harness: no flat, dry ground for a ship within {distance * 50f:F0} m of {near} on {Game.Zone.Name}");
-    }
+    public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 12f);
 
     /// <summary>
     /// SETUP SHORTCUT (printed): a vessel come down through a world's crossing set down on its gear on the ground at a pad, its

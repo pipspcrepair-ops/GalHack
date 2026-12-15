@@ -329,8 +329,9 @@ public sealed class StructureVessel : IVesselStructure
         _mass = (float)stats.Mass;
         float cell = _s.Grid.CellSize;
         // Base Mode leaves its thrusters idle; hover plates lift in Hover Mode and do nothing in any other. Both need a
-        // powered core: with its generator gone a hover vessel has no lift and goes down (into water by its density).
-        bool running = mode != CoreMode.Base && stats.HasCore && stats.Powered;
+        // core with power that can fly it (StructureStats.PoweredForFlight: never the core's own charge): with its generator gone and
+        // no capacitor a hover vessel has no lift and goes down (into water by its density).
+        bool running = mode != CoreMode.Base && stats.HasCore && stats.PoweredForFlight;
         bool hovering = mode == CoreMode.Hover;
         _cockpit = GVector3.Zero;
 
