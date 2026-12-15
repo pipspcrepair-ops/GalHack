@@ -199,10 +199,13 @@ public partial class SitingTest : Node
         Check(minor > 0 && nearShare is >= 0.75 and <= 0.80,
             $"L38 (place-patterns 8.7) 75 to 80% of the minor places sit in or by a settlement: civil minor places within 1.5 km of one, pooled ({nearShare:P1}, {near} of {minor} on {lived.Count} worlds)");
         // L38's clusters spread over the land a town suits, not one edge of it: a large world people lived on has settlements in more than one
-        // band of its height (the quarters north to south).
-        var large = lived.Where(m => m.WidthKm >= 32 && m.Settlements > 0).ToList();
+        // band of its height (the quarters north to south). As with R above, a world is judged where its own count means something: where
+        // all its settlements in one band would come by chance less than 1 time in 20 even with the open land in only two bands alike
+        // (2 x 0.5^n < 0.05), so 6 or more; fewer can share a band by chance.
+        int spread = (int)Math.Ceiling(Math.Log(0.05 / 2) / Math.Log(0.5));
+        var large = lived.Where(m => m.WidthKm >= 32 && m.Settlements >= spread).ToList();
         Check(large.Count > 0 && large.All(m => m.Quarters.Count(q => q > 0) >= 2),
-            $"L38 every world of 32 km or more people lived on has settlements in more than one band of its height ({string.Join(", ", large.Select(m => $"{string.Join("/", m.Quarters)} on {m.Tag}"))})");
+            $"L38 every world of 32 km or more people lived on, with {spread} settlements or more, has them in more than one band of its height ({string.Join(", ", large.Select(m => $"{string.Join("/", m.Quarters)} on {m.Tag}"))})");
         // On every world, lived on or not: a world nobody lived on has no zone, so nothing civil.
         var all = lived.Concat(never).ToList();
         int civil = all.Sum(m => m.Civil), civilOut = all.Sum(m => m.CivilOut.Count), typedOut = all.Sum(m => m.TypedOut.Count);
