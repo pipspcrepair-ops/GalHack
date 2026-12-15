@@ -472,3 +472,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the order of climate, rivers and slice D (15 Dec, in the Director's session), on "climate work blocks neither": "in a way it does, when you think about it", then "yes, swap it and tell PLANNING"
 - On the healing booth's greyed A/B/C sheet (15 Dec): "Instead of a booth, make it a unit we can interact with to heal", then "Actually, healing booth b is fine. Lets go with that"
 - On the cryopod block's lid (15 Dec), asked slide round inside the box or keep the swing: "Slides round (Recommended)"
+- On numbers on pods and lockers (15 Dec): "Instead of the number on the booths and on the locker, would we be better served using a block numerals?", then "the block numbers we have for our symbols"

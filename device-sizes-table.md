@@ -19,7 +19,7 @@ Every component in DESIGN.md 12's catalogue, one row each, with its ids in the d
 | Power | Solar panels T1–T3 | `solar-t1` `solar-t2` `solar-t3` | — |
 | Life support | Life Support T1–T3 | `life-support-t1` `life-support-t2` `life-support-t3` | — |
 | Life support | Healing booth | `healing-booth` | F8 (proto/blocks-f8; `healing-booth` the capsule, the default; `healing-booth/b` the alcove, `healing-booth/c` the gantry) |
-| Life support | Cryopod (buildable) | — | F8: the one block, the bunker's pod made 1×3×1 with its lid sliding round (owner, 15 Dec); the bunker's four pods and built pods use it; POI cryo rooms keep the deco `cryo-pod` until places can hold structure blocks |
+| Life support | Cryopod (buildable) | — | F8: the one block, the bunker's pod made 1×3×1 with its lid sliding round and its slot in counted bar-and-block marks, not numerals (owner, 15 Dec); the bunker's four pods and built pods use it; POI cryo rooms keep the deco `cryo-pod` until places can hold structure blocks |
 | Food | Replicators T1–T3 | `survival-replicator` `replicator-galley` `replicator-advanced` | — |
 | Food | Fridge, refrigeration | `fridge` `refrigeration` | — |
 | Propulsion | Thrusters T1–T5 | `thruster-t1` `thruster-t2` `thruster-t3` `thruster-t4` `thruster-t5` | — |
