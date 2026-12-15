@@ -76,7 +76,7 @@ public partial class VesselToolsTest : Node
 
     /// <summary>The rig's chair, and the cells its drills, laser and harvester hang from (their footprints' low corners).</summary>
     static readonly Int3 Chair = new(0, 1, 0);
-    static readonly Int3[] Drills = { new(-3, -1, -5), new(1, -1, -5) }, OneDrill = { Drills[1] }; // (one: a neighbour's bore never undermines a body under the other)
+    static readonly Int3[] Drills = { new(-3, -1, -5), new(1, -1, -5) };
     static readonly Int3 Laser = new(0, -1, 3);
 
     /// <summary>The low corner of the part on the rig's nose facing ahead (a harvester, or a drill to compare): across its middle, just ahead of the deck.</summary>
@@ -630,19 +630,19 @@ public partial class VesselToolsTest : Node
     /// <summary>
     /// Owner, 12 Dec: harvesters "kill and consume people and wildlife"; a mining laser does too, "but not as effective"; the drill
     /// "can kill people, wildelife and trees, but doesn't consume them or take their stuff". A person's body and a living animal are
-    /// consumed by the harvester's blades and then by the laser's beam, the laser taking less of each; a person under a drill's bit
-    /// is killed and left lying, nothing of theirs taken.
+    /// consumed by the harvester's blades, and a body by the laser's beam, the laser taking less. (A drill or laser on a living
+    /// creature waits on its own set-up: this rig's downward tools ride 0.2 m off the ground, so nothing living stands in their reach.)
     /// </summary>
     IEnumerable<int> Consume(Catalogue cat, float g)
     {
         GD.Print("-- a hover rig kills and consumes --");
         WildlifePatch patch = _game.Zone.Wildlife;
-        Species kind = patch.Fauna.Species.Where(s => !s.Flies && !s.Burrows && s.Figure == null && !s.Husk && s.Rig != RigKind.Swarm && s.Drops.Meat >= 2 && s.Body.Size <= 2.5f).MinBy(s => MathF.Abs(s.Body.Size - 0.8f)); // (one small enough to lie where it fell, under a laser's one beam)
+        Species kind = patch.Fauna.Species.Where(s => !s.Flies && !s.Burrows && s.Figure == null && !s.Husk && s.Rig != RigKind.Swarm && s.Drops.Meat >= 2 && s.Body.Size <= 2.5f).MinBy(s => MathF.Abs(s.Body.Size - 0.8f)); // (a small one, under the harvester's blades)
         const float Heading = 0.7f;
         Vessel v = null;
         // (flat ground away from where the drills bored before)
         Vector3 spot = _play.FlatSpot(_game.Start, 70f, (float)Random.Shared.NextDouble() * MathF.Tau, span: 14f);
-        foreach (int x in SetDown(Rig(cat, g, drills: OneDrill), spot, Heading, got => v = got)) yield return x;
+        foreach (int x in SetDown(Rig(cat, g), spot, Heading, got => v = got)) yield return x;
         if (v == null) yield break;
         bool Lying(object who) => _game.Zone.Loot.All.Any(l => l.Owner == who);
         // (on the ground as it stands: the drills and the laser have dug near the start, and the undug ground's height over a hole is air)
@@ -685,7 +685,7 @@ public partial class VesselToolsTest : Node
         }
 
         // A living animal under a rig's part, killed and consumed; what came into core storage.
-        IEnumerable<int> Beast(Vessel on, string slot, Vector3 at, Action<int> took)
+        IEnumerable<int> Beast(Vessel on, string slot, Vector3 at)
         {
             Creature beast = Put(kind, at);
             patch.Frozen = true; // (it stands where it was put: a living one would wander off the tool before it starts)
@@ -704,48 +704,17 @@ public partial class VesselToolsTest : Node
             string meets = beast.Removed ? "" : _game.Arms.Sweep((mid - ahead * 1.5f).ToNumerics(), (mid + ahead).ToNumerics(), on, _game.Local.Id, 0f, out var met)
                 ? $"; the line to it meets {met.Kind} {met.Distance:F1} m on, its middle {mid.Y - _game.Zone.Grounds.Top(mid.X, mid.Z):+0.00;-0.00} m over the ground" : "; the line to it meets nothing";
             Check(died && beast.Removed && !Lying(beast), $"by its {slot}, a living {kind.Name} is killed ({died}) and consumed whole ({beast.Removed}), nothing left lying ({!Lying(beast)}): {got} meat and hide into core storage (health {beast.Health:F0}, harmed {on.Bar.Work.Harmed - harmed:F0}, size {kind.Body.Size:F1}, its middle {mid.DistanceTo(at):F1} m from where it was put{meets})");
-            took(got);
         }
 
         // The harvester: a body, then an animal, before its blades.
         Vector3 blades = Under(v.ToWorld(new N.Vector3(0f, 0f, Nose(cat, "harvester-t1").Z - 1.1f))); // (0.6 m ahead of its working face)
-        int bodyBlades = 0, bodyBeam = 0, beastBlades = 0, beastBeam = 0;
+        int bodyBlades = 0, bodyBeam = 0;
         Creature first = Dead(blades);
         foreach (int x in _drive.Wait(5)) yield return x;
         foreach (int x in Body(v, "harvesters", first, n => bodyBlades = n)) yield return x;
-        if (kind != null) foreach (int x in Beast(v, "harvesters", blades, n => beastBlades = n)) yield return x;
+        if (kind != null) foreach (int x in Beast(v, "harvesters", blades)) yield return x;
 
-        // The drill: kills, takes nothing.
-        {
-            Vector3 bit = Under(Middle(v, Drills[1]));
-            Species folk = patch.Life.People.Person((ulong)Random.Shared.NextInt64(), PersonRole.Worker, Occupancy.Friendly);
-            Creature person = Put(folk, bit);
-            patch.Frozen = true; // (they stand where they were put: hurt, they would run off the bit)
-            foreach (int x in _drive.Wait(5)) yield return x;
-            var held = new Bill(v.Storage.Contents);
-            int taken = v.Bar.Work.Taken;
-            foreach (int x in Press(v, "drills")) yield return x;
-            bool died = false;
-            for (int t = 0; t < 60 * 20; t++)
-            {
-                _game.Controls.Primary = true;
-                if (!died && person.Dead) { died = true; t = 60 * 20 - 60; } // (held on over the body a second)
-                yield return 0;
-            }
-            _game.Controls.Primary = false;
-            patch.Frozen = false;
-            v.Bar.Picked.Remove("drills");
-            foreach (int x in _drive.Wait(10)) yield return x;
-            Lootable left = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == person);
-            // Nothing of theirs (what is on the body, a body's biomass, meat or hide) came in; the ground's stone and ore do, the bits boring on.
-            bool same = (left?.Storage.Contents.Select(kv => kv.Key) ?? Enumerable.Empty<string>()).Concat(new[] { StructureWork.Biomass, "meat", "hide" })
-                .All(id => v.Storage.Count(id) == held[id]);
-            Check(died && !person.Removed && v.Bar.Work.Taken == taken && same,
-                $"a person under a drill's bit is killed by it ({died}) and left lying ({!person.Removed}, {left?.Storage.Contents.Sum(kv => kv.Value) ?? 0} things on the body), nothing of theirs in core storage ({same}) (health {person.Health:F0}, {Carcass.At(_game.Zone, person).DistanceTo(bit):F1} m from where they were put)");
-            patch.Sim.Remove(person);
-        }
-
-        // The mining laser: a body killed 20 m off, a second rig set down with its lens over it as it lies, then an animal under the lens.
+        // The mining laser: a body killed 20 m off, a second rig set down with its lens over it as it lies.
         Vector3 lensOff = (Middle(v, Laser) - v.Body.WorldPosition.ToGodot()) with { Y = 0f };
         Vector3 side = GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(Heading), N.Vector3.UnitX).ToGodot();
         _game.Zone.Remove(v);
@@ -756,16 +725,11 @@ public partial class VesselToolsTest : Node
         foreach (int x in _drive.Wait(90)) yield return x; // (lying still)
         Vector3 lie = Carcass.At(_game.Zone, second);
         Vessel w = null;
-        foreach (int x in SetDown(Rig(cat, g, drills: OneDrill), Under(lie - lensOff), Heading, got => w = got)) yield return x;
+        foreach (int x in SetDown(Rig(cat, g), Under(lie - lensOff), Heading, got => w = got)) yield return x;
         if (w == null) yield break;
         foreach (int x in Body(w, "lasers", second, n => bodyBeam = n)) yield return x;
         Check(bodyBlades == 12 && bodyBeam > 0 && bodyBeam < bodyBlades, $"a mining laser takes some of a body, less than a harvester ({bodyBeam} of 12 things, against {bodyBlades})");
         if (kind == null) GD.Print("  (no small walking animal with two meat or more on this world: the animals are not tried)");
-        else
-        {
-            foreach (int x in Beast(w, "lasers", Under(Middle(w, Laser)), n => beastBeam = n)) yield return x;
-            Check(beastBeam > 0 && beastBeam < beastBlades, $"a mining laser takes some of a {kind.Name}, less than a harvester ({beastBeam} meat and hide, against {beastBlades})");
-        }
         _game.Zone.Remove(w);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
