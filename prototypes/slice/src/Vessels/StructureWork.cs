@@ -157,10 +157,9 @@ public sealed class StructureWork
             Consume(body, part.Consume);
             return;
         }
-        if (!mow && Zone.Look(from, dir, part.Reach, Mask.Plants, out LookHit ph) && ph.Thing is TerrainStreamer.PlantSighting plant && !Zone.Gone(plant.Id)
-            && ph.Distance <= reach + (hit.Kind == HitKind.Ground ? Crown(plant) : 0f)) // (its trunk or crown is what it met: their colliders stand before its stem)
+        if (!mow && PlantAlong(from, dir, part.Reach, reach, hit.Kind == HitKind.Ground) is { } met)
         {
-            Mow(plant, (eats ? part.Wear * part.Consume : part.Harm) * seconds, ph.Point.Y - plant.Root.Y, part.Consume, dir);
+            Mow(met.Plant, (eats ? part.Wear * part.Consume : part.Harm) * seconds, met.At.Y - met.Plant.Root.Y, part.Consume, dir);
             return;
         }
         float harm = part.Harm * seconds, living = eats ? harm * part.Consume : harm;
@@ -187,6 +186,30 @@ public sealed class StructureWork
     }
 
     static readonly Color Flesh = new(0.55f, 0.08f, 0.06f, 0.85f);
+
+    /// <summary>
+    /// The plant a part's ray meets before <paramref name="reach"/> m (what else it met; <paramref name="ground"/>: that was the
+    /// ground, so a plant's crown may stand past it), and where: one standing in the scatter by its collider, or a tree being eaten
+    /// where it stands, whose collider left the scatter at the first bite (<see cref="SurfaceZone.Shred"/>), by its stem passing
+    /// within its crown of the ray (the harvester's sweep takes those too). Null if none.
+    /// </summary>
+    (TerrainStreamer.PlantSighting Plant, Vector3 At)? PlantAlong(Vector3 from, Vector3 dir, float look, float reach, bool ground)
+    {
+        if (Zone.Look(from, dir, look, Mask.Plants, out LookHit ph) && ph.Thing is TerrainStreamer.PlantSighting plant && !Zone.Gone(plant.Id)
+            && ph.Distance <= reach + (ground ? Crown(plant) : 0f)) // (its trunk or crown is what it met: their colliders stand before its stem)
+            return (plant, ph.Point);
+        foreach (TerrainStreamer.PlantSighting p in Zone.Shredding)
+        {
+            // The ray's nearest point to its stem, the upright line from its root.
+            Vector3 w = from - p.Root;
+            float across = 1f - dir.Y * dir.Y, s = across < 1e-4f ? -dir.Dot(w) : (dir.Y * w.Y - dir.Dot(w)) / across;
+            Vector3 at = from + dir * s;
+            float crown = Crown(p);
+            if (s >= 0f && s <= MathF.Min(look, reach + crown) && at.Y >= p.Root.Y && new Vector2(at.X - p.Root.X, at.Z - p.Root.Z).Length() <= crown)
+                return (p, at);
+        }
+        return null;
+    }
 
     /// <summary>How far a plant's crown reaches from its stem, m (its trunk's girth at least).</summary>
     float Crown(in TerrainStreamer.PlantSighting p) =>
