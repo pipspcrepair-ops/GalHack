@@ -483,3 +483,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Pod signs (15 Dec), told they were placed in F53 for want of a sign-on-surface path: "Might as well put the pod signs on the pods one they're out of greyboxing"
 - Cinder cones (15 Dec), on the volcanic map: "On those lava volcanic maps, what are all these bumps?", told they are cinder cones one per grid cell, far denser and more even than real fields: "Yes, place it"
 - Tectonics (15 Dec): "Should we identify fault lines and tectonic plates?"; asked fault lines only, faults shaping ranges too, a full plate simulation, or not now: "Fault lines only (Recommended)"
+- Mountains and faults (15 Dec): "Would fault lines help inform mountain placement too?"; asked regions follow faults, a full range rework, or noise mountains: "Regions follow faults (Recommended)"
