@@ -36,6 +36,7 @@ namespace PlanetSurface;
 public partial class SurfaceTest : Node
 {
     Main _main;
+    PlanetSpec _choice; // the kind and seed last landed on (Land): a start of it
     readonly HashSet<string> _only = new();
     readonly Stopwatch _total = Stopwatch.StartNew();
 
@@ -180,6 +181,7 @@ public partial class SurfaceTest : Node
     /// <summary>Lands on a planet (optionally at a spot) and waits until the player can walk.</summary>
     async Task<bool> Land(PlanetSpec spec, Vector3? at = null)
     {
+        _choice = spec;
         _main.SpawnOverride = at;
         _main.Arrive(spec);
         bool ok = await Until(() => _main.IsReady, 90);
@@ -881,13 +883,27 @@ public partial class SurfaceTest : Node
 
     // ---- 6c. Solid trees and boulders -------------------------------------------------------------
 
-    /// <summary>The nearest pine forest (trees and rocks both) to a point, searching outward on a 40 m lattice.</summary>
-    static Vector3? FindForest(PlanetWorld w, Vector3 near) => FindBiome(w, near, b => b == Planets.Gen.Biome.PineForest);
+    /// <summary>
+    /// The nearest wooded ground to a point, searching outward on a 40 m lattice: ground whose flora stands at least
+    /// <see cref="WoodlandDensity"/> trees with trunks and wood (data/flora-solids.json) per 1000 m², whatever its biome is called.
+    /// </summary>
+    static Vector3? FindForest(PlanetWorld w, Vector3 near) => FindBiome(w, near, Woodland);
+
+    /// <summary>Whether a biome's ground is rocky: rocks at least 0.6 per 1000 m² (big ones are the largest third of them).</summary>
+    static bool Rocky(Planets.Gen.Biome b) => BiomeLook.FloraOf(b).Any(r => r.Kind == Flora.Rock && r.Density >= 0.6f);
+
+    /// <summary>Whether a biome's flora is woodland: at least <see cref="WoodlandDensity"/> trees with trunks and wood per 1000 m².</summary>
+    static bool Woodland(Planets.Gen.Biome b) =>
+        BiomeLook.FloraOf(b).Where(r => FarBuilder.Solids.Of(r.Kind) is { Trunk: not null, Wood: > 0 }).Sum(r => r.Density) >= WoodlandDensity;
+
+    /// <summary>Trees with trunks per 1000 m² that make woodland: a forest stands 8 to 12, open ground with a few trees under 3.</summary>
+    const float WoodlandDensity = 4f;
 
     /// <summary>The middle of the nearest ground of the wanted biomes (all round for 60 m) to a point, searching outward on a 40 m lattice.</summary>
     static Vector3? FindBiome(PlanetWorld w, Vector3 near, Func<Planets.Gen.Biome, bool> want)
     {
-        for (double r = 0; r < 6000; r += 40)
+        double reach = Math.Sqrt(w.Width * w.Width + w.Height * w.Height) / 2; // the whole world, round its seams
+        for (double r = 0; r < reach; r += 40)
         {
             int steps = Math.Max(1, (int)Math.Ceiling(r * Math.Tau / 40));
             for (int k = 0; k < steps; k++)
@@ -1001,8 +1017,49 @@ public partial class SurfaceTest : Node
     /// </summary>
     async Task Solids()
     {
+        // On a fresh wooded world (a world grows woods only where its facts do, wet enough with life), then back to the world before.
+        PlanetSpec back = _choice;
+        if (back == null) return;
+        var (wooded, context) = Wooded(new Random());
+        _main.SpawnOverride = null;
+        _main.Arrive(wooded, () => PlanetWorld.Build(wooded, Main.Catalog, context));
+        if (!await Until(() => _main.IsReady, 90)) { Fail($"landing on {wooded} did not finish (pending {_main.Streamer.Pending})"); return; }
+        byte[] landed = _main.World.Map.Biome;
+        GD.Print($"   solids on a wooded world: {wooded} ({string.Join("/", BiomeRules.BandsOf(ClimateField.Of(wooded)).Bands)}); its map's woodland "
+            + $"{landed.Count(c => Woodland((Planets.Gen.Biome)c)) / (double)landed.Length:P1}, rocky {landed.Count(c => Rocky((Planets.Gen.Biome)c)) / (double)landed.Length:P1}");
+        try { await SolidsOn(); }
+        finally { await Land(back); }
+    }
+
+    /// <summary>
+    /// A fresh start-sized world, with how it is built, whose bands at sea level hold wooded ground (<see cref="Woodland"/>) and rocky
+    /// ground (<see cref="Rocky"/>, its boulders and pebbles), and whose map has each over at least a hundredth of it (height takes ground
+    /// out of a band): the start body of the first such system of a fresh galaxy, from a random star on.
+    /// </summary>
+    static (PlanetSpec Spec, BuildContext Context) Wooded(Random rng)
+    {
+        Requirements set = Requirements.None with { WidthKm = PlanetSpec.StartWidthKm };
+        GalHack.Stars.Galaxy galaxy = GalHack.Stars.Galaxy.Make((ulong)rng.NextInt64(1, long.MaxValue));
+        int from = rng.Next(galaxy.Stars.Length);
+        for (int k = 0; k < galaxy.Stars.Length; k++)
+        {
+            int star = (from + k) % galaxy.Stars.Length;
+            StarSystem system = StarSystem.Of(galaxy, star, set);
+            Orbiter start = StartPlace.StartOn(system, set);
+            if (start?.Spec is not PlanetSpec s) continue; // no body here a start could be
+            var place = new StartPlace(galaxy, star, system, start, set);
+            Planets.Gen.Biome[] bands = BiomeRules.BandsOf(ClimateField.Of(s)).Bands;
+            if (!bands.Any(Woodland) || !bands.Any(Rocky)) continue;
+            byte[] cells = PlanetGenerator.Generate(s).Biome;
+            if (cells.Count(c => Woodland((Planets.Gen.Biome)c)) * 100 >= cells.Length && cells.Count(c => Rocky((Planets.Gen.Biome)c)) * 100 >= cells.Length)
+                return (s, place.Context());
+        }
+        throw new InvalidOperationException("no wooded world in a whole galaxy");
+    }
+
+    async Task SolidsOn()
+    {
         PlanetWorld w = _main.World;
-        if (w == null) return;
         Walker player = _main.Player;
         TerrainStreamer streamer = _main.Streamer;
 
@@ -1018,7 +1075,7 @@ public partial class SurfaceTest : Node
         Vector3? forest = FindForest(w, player.GlobalPosition);
         if (forest == null)
         {
-            Fail("no pine forest within 6 km of the landing site");
+            Fail("no wooded ground (trees with trunks and wood) on the whole world");
             return;
         }
         player.Teleport(_main.World.NearestCopy(forest.Value, player.GlobalPosition));
@@ -1034,12 +1091,12 @@ public partial class SurfaceTest : Node
             $"(collision reach {PlanetSurface.Terrain.TerrainStreamer.Interest.Columns}), of {loaded} solids the finest far rings hold");
 
         // A trunk stops a walker.
-        var trees = streamer.SolidsNear(here, 30f).Where(t => t.solid.Fellable && t.solid.Kind == Flora.Conifer).OrderBy(t => (t.solid.Center + t.offset).DistanceTo(here)).ToList();
+        var trees = streamer.SolidsNear(here, 30f).Where(t => t.solid.Fellable && t.solid.IsTrunk).OrderBy(t => (t.solid.Center + t.offset).DistanceTo(here)).ToList();
         (FloraSolid solid, Vector3 offset) tree = default;
         (Vector3 from, float yaw)? path = null;
         foreach (var t in trees)
             if ((path = Approach(w, t.solid, t.offset, 3.5f)) != null) { tree = t; break; }
-        if (path == null) { Fail("no conifer with open ground in front of it"); return; }
+        if (path == null) { Fail("no tree with a trunk and open ground in front of it in the wood"); return; }
         player.Teleport(path.Value.from);
         player.SetLook(path.Value.yaw, 0f);
         await SolidsIn();
@@ -1052,8 +1109,8 @@ public partial class SurfaceTest : Node
             $"a navigation grid would mark the trunk blocked and the open ground before it not ({blocked})");
 
         // A big boulder stops a walker; a pebble under the step height is walked over.
-        // Big boulders are the largest third of rocks, and a pine forest has few rocks (0.4 per
-        // 1000 mÂ² against 10 conifers), so look through the ground the finest far rings hold round
+        // Big boulders are the largest third of rocks, and a wood has few rocks (under one per
+        // 1000 m² against 8 to 12 trees), so look through the ground the finest far rings hold round
         // the forest (150 m, inside their reach), then (if none there has open ground before it) on the nearest rocky ground.
         (FloraSolid solid, Vector3 offset) boulder = default;
         path = null;
@@ -1066,9 +1123,10 @@ public partial class SurfaceTest : Node
             return false;
         }
         string boulderPlace = "the forest";
-        if (!FindBoulder(here) && FindBiome(w, here, b => BiomeLook.FloraOf(b).Any(r => r.Kind == Flora.Rock && r.Density >= 0.6f)) is Vector3 rocky)
+        Vector3 rocks = here; // where the boulder and the pebble are looked for: the wood, else the nearest rocky ground
+        if (!FindBoulder(here) && FindBiome(w, here, Rocky) is Vector3 rocky)
         {
-            Vector3 there = _main.World.NearestCopy(rocky, here);
+            Vector3 there = rocks = _main.World.NearestCopy(rocky, here);
             await GoTo(there);
             boulderPlace = $"{w.Palette.BiomeAt(rocky.X, rocky.Z)} {new Vector2(there.X - here.X, there.Z - here.Z).Length():F0} m from the forest";
             FindBoulder(player.GlobalPosition);
@@ -1091,7 +1149,8 @@ public partial class SurfaceTest : Node
             Vector3 c = t.solid.Center + t.offset;
             return Mathf.Abs(c.X - a.X) < 1.6f + t.solid.Extents.X && c.Z > Mathf.Min(a.Z, b.Z) - 1.6f && c.Z < Mathf.Max(a.Z, b.Z) + 1.6f;
         });
-        Transform3D pebble = streamer.FloraNear(Flora.Rock, here, 150f).FirstOrDefault(t =>
+        if (rocks != here) await GoTo(rocks);
+        Transform3D pebble = streamer.FloraNear(Flora.Rock, rocks, 150f).FirstOrDefault(t =>
             (0.25f + 0.6f) * t.Basis.Y.Length() - FloraSolidRules.Sink <= rules.MinRockHeight
             && OpenPath(t.Origin + Vector3.Back * 3f, t.Origin + Vector3.Forward * 3f) && w.WaterSurfaceAt(t.Origin) == null);
         bool pebbleWalked = false;
@@ -1156,7 +1215,7 @@ public partial class SurfaceTest : Node
         Check(throughGrove && intoBoulder,
             $"a hover-vessel-sized hull (4 x 1.5 x 7 m) can't pass through a grove: riding 1.5 m up it hits a trunk {groveNote}; low over the ground it hits the boulder {boulderSweep}");
 
-        // Fell the conifer with the survival tool: its collider goes that frame.
+        // Fell the tree with the survival tool: its collider goes that frame.
         await GoTo(here);
         var stand = Approach(w, tree.solid, tree.offset, 2.2f);
         if (stand == null) { Fail("nowhere to stand to fell the tree"); return; }
@@ -1198,12 +1257,12 @@ public partial class SurfaceTest : Node
         await SolidsIn();
         bool afterLoad = StillFelled() && w.Felled.Contains(tree.solid.Id);
         Check(aimed && felled && goneAtOnce && walkThrough && gotWood > 0 && unloaded && afterReload && stoodAgain && afterLoad,
-            $"the survival tool fells a conifer for {gotWood} wood: its collider is gone that frame ({goneAtOnce}) and the player walks through where it stood ({progress:F1} m); " +
+            $"the survival tool fells a {tree.solid.Kind} for {gotWood} wood: its collider is gone that frame ({goneAtOnce}) and the player walks through where it stood ({progress:F1} m); " +
             $"it stays felled after unloading and reloading its ground ({afterReload}) and after a save and load ({afterLoad}; with the felled set cleared it stood again: {stoodAgain})");
 
         // Inside a trunk after a teleport (a load, a spawn): moved out within a few ticks. The
         // landing site itself is never inside one.
-        var standing = streamer.SolidsNear(player.GlobalPosition, 30f).FirstOrDefault(t => t.solid.IsTrunk && t.solid.Id != tree.solid.Id);
+        var standing = streamer.SolidsNear(player.GlobalPosition, 30f).FirstOrDefault(t => t.solid.IsTrunk && t.solid.Fellable && t.solid.Id != tree.solid.Id); // a tree's own trunk, its foot on the ground
         int rescues = _main.Guard.Rescues;
         Vector3 inside = standing.solid.Center + standing.offset;
         inside.Y = w.Terrain.Natural(inside.X, inside.Z) + 0.05f;

@@ -48,6 +48,27 @@ public partial class ClimateFieldTest
         var many = dead.Where(w => !One(w.Of)).ToList();
         Check(dead.Count > 0 && many.Count == 0, $"biomes: every extreme or dry dead world is one biome, frosted or frozen where coldest: {dead.Count - many.Count} of {dead.Count}{(many.Count > 0 ? $"; first not {Line(many[0].Spec)} ({string.Join("/", many[0].Of.Bands)})" : "")}");
 
+        // Frost only where there is something to freeze (PLANNING, 16 Dec), the rule read off the facts and proved on the looks they pick:
+        // a metal world (heavy, airless, not frozen) is all ironstone; an icy one all frosted or frosted where colder than -36 °C; a light
+        // regolith one frosted there too wherever that cold reaches over at least the floor at sea level. A heavy one the pick calls regolith
+        // (mild: the metal look takes no mild world) is iron ground all the same, so ironstone: printed, for the looks' table to settle.
+        var airless = bands.Where(w => w.Spec.Life == Life.None && w.Spec.Airless && w.Spec.Sea.Liquid != Liquid.Lava)
+            .Select(w => (w.Spec, w.Of, Look: Archetypes.For(w.Spec).VariantName, Cold: ClimateField.Of(w.Spec).BandsKm(new[] { -36.0 }).Km[0])).ToList();
+        string Labels(IEnumerable<PlanetSpec> of) => string.Join(", ", of.GroupBy(Label).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}"));
+        var metal = airless.Where(w => w.Look == "metal").ToList();
+        var frosty = airless.Where(w => w.Look == "icy" || w.Look == "regolith" && !w.Spec.HighGravity && w.Cold >= ClimateField.FloorKm).ToList();
+        var heavyRegolith = airless.Where(w => w.Look == "regolith" && w.Spec.HighGravity).ToList();
+        GD.Print($"-- heavy airless worlds the pick calls regolith: {heavyRegolith.Count} ({Labels(heavyRegolith.Select(w => w.Spec))}), their ground "
+            + string.Join(", ", heavyRegolith.GroupBy(w => string.Join("/", w.Of.Bands)).Select(g => $"{g.Key} {g.Count()}")) + " --");
+        var metalOff = metal.Where(w => !w.Of.Bands.SequenceEqual(new[] { Biome.Ironstone })).ToList();
+        var frostOff = frosty.Where(w => !w.Of.Bands.Contains(Biome.Frost)).ToList();
+        Check(metal.Count > 0 && frosty.Count > 0 && metalOff.Count == 0 && frostOff.Count == 0,
+            $"biomes: frost only where there is something to freeze: {metal.Count - metalOff.Count} of {metal.Count} metal worlds all ironstone ({Labels(metal.Select(w => w.Spec))}); "
+            + $"{frosty.Count - frostOff.Count} of {frosty.Count} icy worlds and light regolith ones colder than -36 °C over the floor frosted "
+            + $"(icy {frosty.Count(w => w.Look == "icy")}, regolith {frosty.Count(w => w.Look == "regolith")})"
+            + (metalOff.Count > 0 ? $"; first metal not {Line(metalOff[0].Spec)} ({string.Join("/", metalOff[0].Of.Bands)})" : "")
+            + (frostOff.Count > 0 ? $"; first not frosted {Line(frostOff[0].Spec)} as {frostOff[0].Look} ({string.Join("/", frostOff[0].Of.Bands)})" : ""));
+
         Maps(worlds.Where(s => s.Air.Present).ToList(), Label);
     }
 

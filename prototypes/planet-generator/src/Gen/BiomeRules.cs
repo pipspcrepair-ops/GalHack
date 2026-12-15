@@ -51,7 +51,7 @@ static class BiomeRules
         PlanetSpec spec = map.Spec;
         Liquid liquid = spec.Sea.Liquid;
         LiquidKind kind = Liquids.Get(liquid);
-        Ladder ladder = Floored(map.Climate, LadderOf(spec));
+        Ladder ladder = Floored(map.Climate, LadderOf(map.Climate));
         // Snow where the world's liquid falls and freezes: its own snow, a dead world's snowfield.
         double snowLine = kind.Falls ? Math.Min(SnowC, kind.FreezeC) : double.NegativeInfinity;
         Biome snow = spec.Life == Life.None ? Biome.Snowfield : Biome.Snow;
@@ -80,10 +80,12 @@ static class BiomeRules
     /// <summary>
     /// A world's bands from its facts: with life, its cold, mild and hot ground as its water share lets it grow (dry, some, wet or sea);
     /// alien life its own growths; dead with a liquid that falls, frozen ground and bare; dead with none, one ground (molten basalt,
-    /// a heavy airless world's ironstone, an airless one's regolith, a boiled-dry one's sand) and frost where it is coldest.
+    /// a heavy airless world's ironstone or, frozen through, its ice; a light airless one's regolith, frosted where coldest; a boiled-dry one's sand).
     /// </summary>
-    static Ladder LadderOf(PlanetSpec spec)
+    static Ladder LadderOf(ClimateField field)
     {
+        PlanetSpec spec = field.Spec;
+        static Ladder One(Biome ground) => new(System.Array.Empty<double>(), new[] { ground });
         Liquid liquid = spec.Sea.Liquid;
         int water = Math.Max(1, ClimateWords.WaterIndex(ClimateWords.WaterOf(spec.Water)));
         Biome By(Biome dry, Biome some, Biome wet, Biome sea) => water switch { 1 => dry, 2 => some, 3 => wet, _ => sea };
@@ -104,8 +106,12 @@ static class BiomeRules
         // Dead ground changes only where its liquid freezes: frozen ground under it, bare over it (sand where dry).
         if (Liquids.Get(liquid).Falls)
             return new(new[] { Liquids.Get(liquid).FreezeC }, new[] { Biome.IceTundra, water == 1 ? Biome.Dunes : Biome.Badlands });
-        Biome ground = liquid == Liquid.Lava ? Biome.Basalt : spec.Airless ? (spec.HighGravity ? Biome.Ironstone : Biome.Regolith) : Biome.Dunes;
-        return new(new[] { FrostC }, new[] { Biome.Frost, ground });
+        // Frost only where there is something to freeze: a light airless body's regolith holds ices in its cold traps, frosted where colder
+        // than the frost line; a heavy one is iron through, its ironstone holding nothing to freeze, unless the whole world is frozen (its
+        // base the frozen word's, under -40 °C), when the ice it was made with lies over all of it. Molten ground and boiled-dry sand: none.
+        if (liquid == Liquid.Lava || !spec.Airless) return One(liquid == Liquid.Lava ? Biome.Basalt : Biome.Dunes);
+        if (spec.HighGravity) return One(ClimateWords.LabelOf(field.BaseC) == "frozen" ? Biome.Frost : Biome.Ironstone);
+        return new(new[] { FrostC }, new[] { Biome.Frost, Biome.Regolith });
     }
 
     /// <summary>A world's rock on steep ground: obsidian where molten, crystal spires under alien life, regolith with no air, red rock where boiled dry, else cliff.</summary>
@@ -166,7 +172,7 @@ static class BiomeRules
     /// <summary>A world's bands at sea level after its floor, the coldest first, and the narrowest's width, km (the proof reads them).</summary>
     public static (Biome[] Bands, double NarrowestKm) BandsOf(ClimateField field)
     {
-        Ladder ladder = Floored(field, LadderOf(field.Spec));
+        Ladder ladder = Floored(field, LadderOf(field));
         var (width, _, least) = field.BandsKm(ladder.Lines);
         return (ladder.Bands.Where((_, b) => width[b] > 0).ToArray(), least);
     }
