@@ -548,6 +548,9 @@ public partial class VesselToolsTest : Node
 
     // ---- The harvester ---------------------------------------------------------------------------------------------
 
+    /// <summary>How far from the start a plant is looked for, m: as far as the rig is set down to bore (<see cref="RigSpots"/>).</summary>
+    const float Search = 600f;
+
     /// <summary>
     /// A tree eaten where it stands by the part on a hover rig's nose (<paramref name="front"/>, run from its bar slot): what it gave,
     /// as a share of what the whole tree is worth (<paramref name="yielded"/>).
@@ -564,10 +567,20 @@ public partial class VesselToolsTest : Node
         Vector3 Toward(int k) => new(MathF.Cos(k * MathF.Tau / 8f), 0f, MathF.Sin(k * MathF.Tau / 8f));
         float Ground(Vector3 at) => _game.Zone.Grounds.Top(at.X, at.Z); // (the ground as it stands)
         float Rough(in TerrainStreamer.PlantSighting f) { Vector3 r = f.Root; return Enumerable.Range(0, 8).Max(k => MathF.Abs(Ground(r + Toward(k) * 6f) - r.Y)); }
-        var plants = _game.Zone.Streamer.FloraNear(feet, 300f)
-            .Where(f => !SurfaceZone.IsBoulder(f.Kind) && f.Variant >= 0 && !_game.Zone.Planet.Felled.Contains(f.Id) && _game.Zone.Places.PlaceAt(f.Root) == null)
+        // (as far as the rig is set down to bore: the far chunks' scatter holds it, so a wider look costs nothing)
+        var plants = _game.Zone.Streamer.FloraNear(feet, Search)
+            .Where(f => !SurfaceZone.IsBoulder(f.Kind) && f.Variant >= 0 && !_game.Zone.Planet.Felled.Contains(f.Id) && _game.Zone.Places.PlaceAt(f.Root) == null
+                && (slot != "lasers" || TreeFx.IsTree(f.Kind)))
             .OrderBy(f => TreeFx.IsTree(f.Kind) ? 0 : 1).ThenBy(f => MathF.Round((_game.Zone.SpeciesOf(f.Plant)?.CrownRadius ?? 1f) * f.Scale))
             .ThenBy(f => MathF.Round(Rough(f))).ThenBy(f => f.Root.DistanceTo(feet)).ToList();
+        if (plants.Count == 0 && slot == "lasers")
+        {
+            // A forward beam passes over what grows low: only a tree proves it eats the plant it meets. The scene's next world, of
+            // another kind, is played for one (and says SET-UP MISS if none of them has one).
+            GD.Print($"  (no tree within {Search:F0} m of this world's start for a forward beam to meet: a world of another kind instead)");
+            yielded(float.NaN);
+            yield break;
+        }
         if (plants.Count == 0)
         {
             Check(_game.Zone.Streamer.FloraNear(feet, 300f).All(f => SurfaceZone.IsBoulder(f.Kind)), $"a plant within 300 m to mow ({_game.World}: none, though it grows some)");
@@ -609,7 +622,7 @@ public partial class VesselToolsTest : Node
         if (!Check(v != null, $"the rig set down beside a plant without felling it ({plants.Count} near)")) yield break;
         bool isTree = TreeFx.IsTree(tree.Kind);
         string crop = isTree ? StructureWork.Wood : StructureWork.Biomass;
-        if (!isTree) GD.Print($"  (no tree within 300 m of this world's start: a {tree.Kind} instead, for biomass)");
+        if (!isTree) GD.Print($"  (no tree within {Search:F0} m of this world's start: a {tree.Kind} instead, for biomass)");
         Vector3 nose = v.ToWorld(new N.Vector3(lateral, 0f, -face));
         float gap = new Vector2(nose.X - tree.Root.X, nose.Z - tree.Root.Z).Length() - trunk;
         Check(gap < _game.Zone.Data.Rules.Working[front].Reach, $"its {front} {gap:F1} m from the {tree.Kind}'s trunk (scale {tree.Scale:F2})");
