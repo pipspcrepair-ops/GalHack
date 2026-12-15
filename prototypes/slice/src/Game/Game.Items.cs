@@ -347,26 +347,18 @@ public partial class Game
     }
 
     /// <summary>
-    /// A sleeper wakes again (R for the local one): standing in the pod their respawn choices name (home if flagged, else their start
-    /// pod), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they fell),
-    /// and whatever lay loose in the pod's stand, their own death bag too, is set out at its front. Not while another sleeper is waking
-    /// in that pod; a pod with something fixed in its stand refuses them, loudly, and they stay down. The local sleeper's view goes with
-    /// them. A pod in another star's system than the one they are in can't be woken in until jumps carry every sleeper (T2.8a): that is
-    /// said loudly and they stay down.
+    /// A sleeper wakes again (R for the local one): standing in the first of their respawn choices that takes them (<see cref="Choices"/>:
+    /// home, the pods they hold nearest first, their start pod; one with another sleeper waking in it, or something fixed in its stand,
+    /// doesn't), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they
+    /// fell), and whatever lay loose in the pod's stand, their own death bag too, is set out at its front. The local sleeper's view goes
+    /// with them. With no choice that takes them, that is said loudly and they stay down.
     /// </summary>
     public bool Respawn(Sleeper s)
     {
         if (!s.Down) return false;
-        CryoPod pod = Pod(s.Respawn.Wake);
-        if (pod == null || Worlds.SystemOf(pod.World) != Worlds.SystemOf(s.Body.Zone))
+        if (Choices(s).FirstOrDefault(p => p.Take(_sleepers, BodyShape)) is not CryoPod pod)
         {
-            GD.PushError($"{s.Respawn.Wake}: not in the system they are in ({(pod == null ? "its world is out of play" : pod.World.Name)}): waking there is a jump (T2.8a)");
-            return false;
-        }
-        if (pod.Busy(_sleepers)) return false;
-        if (!pod.Take(_sleepers, BodyShape))
-        {
-            GD.PushError($"{pod.Name}: something fixed stands in it; nobody wakes in it");
+            GD.PushError($"no pod of theirs in this star system takes them (home {s.Respawn.Home?.ToString() ?? "none"}, start {s.Respawn.Start}; a pod in another system is a jump away, T2.8a); nobody wakes");
             return false;
         }
         SurfaceZone from = s.Body.Zone, to = pod.World;
@@ -550,18 +542,16 @@ public partial class Game
 
     /// <summary>
     /// Auto-transmit (capital-base's rule, at its numbers): a vessel with it on sends what its
-    /// storage holds to Home's storage every half second while Home is within 1 km, or within its
-    /// comms' reach, whatever fits, never deleting anything.
+    /// storage holds to Home's storage (<see cref="Home"/>, the structure holding the home cryopod) every
+    /// half second while Home is within 1 km, or within its comms' reach, whatever fits, never deleting anything.
     /// </summary>
     void AutoTransmit(float dt)
     {
         if ((_transmitTimer -= dt) > 0f) return;
         _transmitTimer = 0.5f;
-        var vessels = Worlds.AllZones().SelectMany(z => z.Vessels).ToList();
-        Vessel home = vessels.FirstOrDefault(v => v.Home && !v.IsWreck);
-        if (home == null) return;
+        if (Home is not { IsWreck: false } home) return;
         Vector3 there = home.Body.WorldPosition.ToGodot();
-        foreach (Vessel v in vessels)
+        foreach (Vessel v in Worlds.AllZones().SelectMany(z => z.Vessels).ToList())
         {
             if (!v.AutoTransmit || v == home || v.Storage.IsEmpty) continue;
             if (!(v.Zone == home.Zone && v.Body.WorldPosition.ToGodot().DistanceTo(there) <= 1000f) && !InComms(v, home.Zone, there)) continue;

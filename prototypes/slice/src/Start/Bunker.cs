@@ -41,12 +41,6 @@ public sealed class Bunker : ILookTargets
     public N.Vector3 Origin => Plan.Origin;
 
     public Vector3 RoomCentre => At(new Vector3(0f, Floor, 0f));
-    /// <summary>
-    /// Where a sleeper stands in a cryopod (feet on the middle of its base, as GreySheetTest stands the body in it), facing out, and
-    /// just outside it in the room.
-    /// </summary>
-    internal Vector3 PodStand(float x) => At(new Vector3(x, Floor + GalHack.Structures.Looks.CryopodFloor, BuriedPlan.PodZ * Cell));
-    internal Vector3 PodFront(float x) => At(new Vector3(x, Floor, BuriedPlan.PodZ * Cell - 1.2f));
     public Vector3 Door => At(new Vector3(WellMid, Floor, -RoomZ * Cell));
     /// <summary>The top step, and the ground a few metres beyond it (outside).</summary>
     public Vector3 StairTop => At(new Vector3(WellMid, Floor + Steps * Cell, StepZ(Steps) - Floor));
@@ -165,7 +159,7 @@ public sealed class Bunker : ILookTargets
         bunker.Ruin = Vessel.SpawnBase(zone, s, plan.Origin, plan.Heading);
         bunker.Ruin.Power.ChargeMJ = bunker.Ruin.Power.CapacityMJ; // its core live: charged
         bunker.Ways = plan.Ways.Select(w => w.ToGodot()).ToList();
-        bunker.Furnish(zone);
+        bunker.Furnish();
         zone.Query.Add(bunker);
         // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground: 150 casters in every split).
         GalHack.Deco.Engine.DecoShadows.TrackAll(bunker.Ruin.Node);
@@ -174,23 +168,11 @@ public sealed class Bunker : ILookTargets
 
     // ---- The chamber's insides: cryopods and light --------------------------------------------
 
-    void Furnish(SurfaceZone zone)
+    void Furnish()
     {
         Node3D at = Ruin.Node;
-        // Its four cryopod blocks along the back wall, numbered 1 to 4 from port; the sleeper's is the third.
-        int[] pods = BuriedPlan.Pods;
-        for (int slot = 0; slot < pods.Length; slot++)
-        {
-            var cell = new Int3(pods[slot], 1, BuriedPlan.PodZ);
-            if (!Ruin.Structure.TryGet(cell, out Block b) || !Ruin.Structure.TypeOf(b).IsCryopod)
-                throw new InvalidOperationException($"the bunker's blueprint has no cryopod at {cell}");
-            var pod = new CryoPod { Name = $"Cryopod {slot + 1}", Slot = slot, X = pods[slot] * Cell, Cell = cell, Bunker = this, World = zone };
-            at.AddChild(pod);
-            pod.Position = new Vector3(pods[slot] * Cell, Floor, BuriedPlan.PodZ * Cell); // its block's bottom middle
-            Pods.Add(pod);
-            zone.Pods.Add(pod);
-        }
         // Their lockers flank the room, two against each side wall; each is tied to its pod by slot.
+        int[] pods = BuriedPlan.Pods;
         for (int slot = 0; slot < pods.Length; slot++)
         {
             bool port = slot < 2;
@@ -204,6 +186,17 @@ public sealed class Bunker : ILookTargets
             locker.Front = new Vector3(side * front, Floor + 1f, z);
             locker.Stand = new Vector3(side * (front - 1f), Floor, z);
             Lockers.Add(locker);
+        }
+        // Its four cryopods, the cryopod blocks along the back wall (each its pod, as every cryopod block has: Vessel.Pods), numbered
+        // 1 to 4 from port, each with its locker; their sleepers died in them long ago, and the sleeper's, the third, wakes first.
+        for (int slot = 0; slot < pods.Length; slot++)
+        {
+            var cell = new Int3(pods[slot], 1, BuriedPlan.PodZ);
+            if (!Ruin.Pods.TryGetValue(cell, out CryoPod pod)) throw new InvalidOperationException($"the bunker's blueprint has no cryopod at {cell}");
+            pod.Name = $"Cryopod {slot + 1}";
+            pod.InRow(slot, Lockers[slot]);
+            pod.Die();
+            Pods.Add(pod);
         }
         // Each locker stays sealed until its pod's sleeper wakes (CryoPod.Wake).
         // Long sealed: dust lying on the floor in drifts, and motes hanging in the lamplight.
@@ -229,170 +222,6 @@ public sealed class Bunker : ILookTargets
     }
 }
 
-
-/// <summary>
-/// A cryopod in the bunker: one of its structure's cryopod blocks (the start's pod made a block, F8), drawn and collided by the block,
-/// its glass lid shut across its front until it slides round behind its port flank (the block open). Each is the wake point of its
-/// own sleeper (owner decision 4): one a sleeper has woken in works (clear glass, the cold blue status lamp and light, its number on
-/// the glass; its lid opens with F) and its locker answers; the others are dead (the block in its other mode: frosted glass, a dull
-/// red lamp), their sleepers slumped inside, until a sleeper wakes in them. What it adds to the block is its sleeper's: the light, the
-/// number and the slumped figure.
-/// </summary>
-public partial class CryoPod : Node3D
-{
-    /// <summary>Its ID, what a sleeper's respawn choices hold (set by the game as the bunker is made).</summary>
-    public PodId Id;
-
-    /// <summary>The world holding it (its one World field), the bunker it stands in, and where across the room it stands, m (its cell's).</summary>
-    public SurfaceZone World;
-    public Bunker Bunker;
-    public float X;
-
-    /// <summary>Its block's anchor in the bunker's structure.</summary>
-    public Int3 Cell;
-
-    /// <summary>The sleeper it is the wake point of, or null: a dead pod.</summary>
-    public Sleeper Sleeper { get; private set; }
-    public bool Alive => Sleeper != null;
-
-    /// <summary>Its place in the row (0 to 3): the number on its glass less one, and its locker's slot.</summary>
-    public int Slot;
-
-    /// <summary>Its block on the bunker's structure: the cryopod as it stands, open or shut (its lid), working or dead (its mode).</summary>
-    public Block Block => Bunker.Ruin.Structure.TryGet(Cell, out Block b) ? b : default;
-
-    /// <summary>Its lid is open (its block's, the one record of it).</summary>
-    public bool Open => Block.Open;
-
-    /// <summary>Where a sleeper stands in it (feet, on its base), facing out, where they wake and wake again; and just outside it in the room.</summary>
-    public Vector3 Stand => Bunker.PodStand(X);
-    public Vector3 Front => Bunker.PodFront(X);
-    public BunkerLocker Locker => Bunker.Lockers[Slot];
-    /// <summary>Its locker's door (the middle of it) and where to stand to open it.</summary>
-    public Vector3 LockerDoor => Bunker.At(Locker.Front);
-    public Vector3 LockerStand => Bunker.At(Locker.Stand);
-
-    /// <summary>
-    /// Takes a body of this shape into its stand now, if it can: with no sleeper in it or just in front of it (<see cref="Busy"/>), the
-    /// loose things lying in it are set out at its front (<see cref="SetOut"/>), and then the body's own capsule, standing on its base,
-    /// must overlap nothing (the world's physics, with no room to spare). A pod is built for a body to stand in, so a body wakes
-    /// standing there; only a fixed thing in its stand (a block, a body) makes it refuse, as a seat refuses a body it can't hold, and
-    /// the open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
-    /// </summary>
-    public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
-    {
-        if (Busy(sleepers)) return false;
-        SetOut();
-        return Clear(Stand, shape);
-    }
-
-    /// <summary>
-    /// Its stand is for its sleeper: every bag lying in its box (a death bag, things set down) is set out at its front through the
-    /// item placement path (<see cref="Slice.Items.Lootables.SetDown"/>), never left to keep its sleeper out.
-    /// </summary>
-    public void SetOut()
-    {
-        foreach (Slice.Items.Lootable l in World.Loot.All.Where(l => l.Kind == Slice.Items.LootKind.Bag && Holds(l)).ToList())
-            World.Loot.SetDown(l, Front);
-    }
-
-    /// <summary>A bag lies in its box: its middle, or its edge at any side.</summary>
-    bool Holds(Slice.Items.Lootable l)
-    {
-        Vector3 mid = l.Position + l.Up * (Slice.Items.Lootables.BagHeight / 2f);
-        const float r = Slice.Items.Lootables.BagRadius;
-        return In(mid) || In(mid + new Vector3(r, 0f, 0f)) || In(mid - new Vector3(r, 0f, 0f)) || In(mid + new Vector3(0f, 0f, r)) || In(mid - new Vector3(0f, 0f, r));
-    }
-
-    /// <summary>A point lies inside its block's box (the cells it fills on the bunker's structure).</summary>
-    public bool In(Vector3 p)
-    {
-        Vessel v = Bunker.Ruin;
-        return v.Structure.TryGetBlock(StructureBridge.CellAt(v.Structure, v.Body.ToLocal(p.ToNumerics())), out Int3 anchor, out _) && anchor == Cell;
-    }
-
-    /// <summary>A body of this shape with its feet here overlaps nothing it collides with (its capsule a centimetre off what it stands on).</summary>
-    public bool Clear(Vector3 feet, GalHack.Physics.StuckShape shape) =>
-        !World.Query.Touches(new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
-            new Transform3D(Basis.Identity, feet + Vector3.Up * (shape.Height / 2f + 0.01f)), GalHack.Physics.Engine.Mask.Stand);
-
-    /// <summary>A sleeper is in it or just in front of it (a pod takes one waking sleeper at a time).</summary>
-    public bool Busy(IEnumerable<Sleeper> sleepers) =>
-        sleepers.Any(s => !s.Suit.Dead && s.Body.Zone == World && (s.Body.WorldFeet.DistanceTo(Stand) < 0.6f || s.Body.WorldFeet.DistanceTo(Front) < 0.6f));
-
-    /// <summary>Its slot's marks (<see cref="CountedMarks"/>), drawn on the pane of the screen in its roof's front band; lit while it works, dark dead.</summary>
-    public Node3D Marks { get; private set; }
-    readonly StandardMaterial3D _ink = new() { Roughness = 0.6f };
-    readonly List<Node> _look = new();
-
-    /// <summary>
-    /// A sleeper wakes in it for the first time: it comes alive for them, and its locker answers, holding <paramref name="locker"/>
-    /// (their kit, the Sleepers' claim, labelled with them).
-    /// </summary>
-    public void Wake(Sleeper sleeper, Slice.Items.Lootable locker)
-    {
-        Sleeper = sleeper;
-        Locker.Unseal(locker);
-        if (IsNodeReady()) Look();
-    }
-
-    public override void _Ready()
-    {
-        // Its slot's marks, flat on the pane of its marks' screen to starboard of the status lamp's (owner, 12 Dec: "Screens are set into
-        // a face"), a millimetre on it so they never fight it (pod local: the sheet turned round, +z to the back wall, y up from the
-        // block's bottom; its starboard is +x).
-        Marks = CountedMarks.Build(Slot + 1, 0.045f, 0.001f, _ink);
-        Marks.Position = new Vector3(0.5f - GalHack.Structures.Looks.CryopodMarks, GalHack.Structures.Looks.CryopodBand,
-            GalHack.Structures.DeviceDetail.PaneDepth - GalHack.Structures.Looks.CryopodFace);
-        AddChild(Marks);
-        Look();
-    }
-
-    /// <summary>
-    /// How it looks, alive or dead: its block's mode (the glass clear or frosted, the status lamp blue or red), its marks lit and its
-    /// cold light, or its marks dark and a slumped sleeper in a dead one.
-    /// </summary>
-    void Look()
-    {
-        foreach (Node n in _look) n.QueueFree();
-        _look.Clear();
-        Bunker.Ruin.FlagBlock(Cell, BlockFlags.Alt, !Alive, t => t.IsCryopod); // looks only: both glasses are the one lid
-        _ink.AlbedoColor = Alive ? new Color("cfefff") : new Color("4a5262"); // dead: dull, unlit, still read on the band
-        _ink.EmissionEnabled = Alive;
-        _ink.Emission = new Color("cfefff");
-        _ink.EmissionEnergyMultiplier = 1.5f;
-        if (Alive) _look.Add(new OmniLight3D { Name = "Glow", Position = new Vector3(0f, 1.885f, -0.1f), LightColor = new Color(0.45f, 0.8f, 1f), LightEnergy = 1.4f, OmniRange = 3.5f });
-        else
-        {
-            // Its sleeper, slumped against the back (the sleeper's own figure, in grey), on the pod's base.
-            Node3D sleeper = Slice.Player.CharacterModel.Build();
-            sleeper.Name = "Sleeper";
-            sleeper.Position = new Vector3(0f, GalHack.Structures.Looks.CryopodFloor, 0.1f);
-            sleeper.Rotation = new Vector3(0.12f, Mathf.Pi, 0.08f);
-            sleeper.Scale = Vector3.One * 0.95f;
-            Grey(sleeper);
-            _look.Add(sleeper);
-        }
-        foreach (Node n in _look) AddChild(n);
-    }
-
-    /// <summary>Opens the lid: it slides round behind the port flank, and the way out is clear at once.</summary>
-    public void OpenLid() => Lid(true);
-
-    /// <summary>Its lid, open (slid round behind the port flank) or shut across its front: its block's Open flag, its collider with it.</summary>
-    void Lid(bool open) => Bunker.Ruin.FlagBlock(Cell, BlockFlags.Open, open, _ => false);
-
-    /// <summary>A dead sleeper: every part grey and on the main render layer (the sleeper's own figure is hidden in first person).</summary>
-    static void Grey(Node n)
-    {
-        if (n is GeometryInstance3D g)
-        {
-            g.Layers = 1;
-            g.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.32f, 0.34f, 0.38f), Roughness = 0.9f };
-        }
-        foreach (Node c in n.GetChildren()) Grey(c);
-    }
-}
 
 /// <summary>
 /// A pod's locker: a tall, narrow steel locker on the chamber's side wall, its door with vents

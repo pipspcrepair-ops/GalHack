@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -8,6 +10,7 @@ using Slice.Player;
 using Slice.Surface;
 using Slice.Start;
 using Slice.Ui;
+using Slice.Vessels;
 using SurvivalVitals.Model;
 using Survivor = Slice.Player.Survivor;
 using Progress = Slice.Items.Progress;
@@ -52,16 +55,12 @@ public partial class Game
         }
     }
 
-    /// <summary>The bunker's pods given IDs, and the local sleeper in their cryopod.</summary>
+    /// <summary>The local sleeper in their cryopod.</summary>
     void WakeInBunker()
     {
-        foreach (CryoPod pod in Bunker.Pods) pod.Id = new PodId(++_pods);
         Local = AddSleeper();
         if (SkipIntro) PodOf(Local).OpenLid();
     }
-
-    /// <summary>The pods numbered so far (<see cref="PodId"/>).</summary>
-    long _pods;
 
     /// <summary>
     /// A sleeper woken (ARCHITECTURE.md rule 4) in the bunker's next cryopod (<see cref="Bunker.NextPod"/>), which comes alive for them
@@ -121,17 +120,63 @@ public partial class Game
         return body;
     }
 
-    /// <summary>A pod by its ID, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
+    /// <summary>A pod by its ID: its structure's, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
     public CryoPod Pod(PodId id)
     {
         foreach (SurfaceZone z in Worlds.AllZones())
-            foreach (CryoPod p in z.Pods)
-                if (p.Id == id) return p;
+            foreach (Vessel v in z.Vessels)
+                if (v.Id == id.Structure) return v.Pods.GetValueOrDefault(id.Cell);
         return null;
     }
 
     /// <summary>A sleeper's start pod.</summary>
     public CryoPod PodOf(Sleeper s) => Pod(s.Respawn.Start);
+
+    /// <summary>
+    /// A sleeper's respawn choices in this star system, best first (DESIGN.md 8, "Death and respawn"): the pod they flagged as home;
+    /// then the pods they hold, by the claim (every working pod on a structure of the Sleepers'), but other sleepers' start pods, nearest
+    /// first, those on the world they are in before the rest; then their own start pod. A pod in another star's system is none of them
+    /// until jumps carry every sleeper (T2.8a).
+    /// </summary>
+    public IEnumerable<CryoPod> Choices(Sleeper s)
+    {
+        SurfaceZone at = s.Body.Zone;
+        Vector3 feet = s.Body.WorldFeet;
+        var system = Worlds.SystemOf(at);
+        List<CryoPod> held = Worlds.AllZones().Where(z => Worlds.SystemOf(z) == system).SelectMany(z => z.Vessels)
+            .Where(v => v.IsPlayers).SelectMany(v => v.Pods.Values).Where(p => p.Alive).ToList();
+        var starts = _sleepers.Select(o => o.Respawn.Start).ToHashSet();
+        if (held.Find(p => p.Id == s.Respawn.Home) is CryoPod home) yield return home;
+        foreach (CryoPod p in held.Where(p => !starts.Contains(p.Id) && p.Id != s.Respawn.Home)
+                     .OrderBy(p => p.World == at ? at.NearestCopy(p.Stand, feet).DistanceTo(feet) : float.MaxValue))
+            yield return p;
+        if (held.Find(p => p.Id == s.Respawn.Start) is CryoPod start && start.Id != s.Respawn.Home) yield return start;
+    }
+
+    /// <summary>
+    /// A sleeper flags a pod as home, in their record (the one Home flag, owner 4 Dec: the structure holding it is Home), or with none
+    /// clears it. Only a working pod they hold can be home: false, and nothing changed, otherwise.
+    /// </summary>
+    public bool SetHome(Sleeper s, CryoPod pod)
+    {
+        if (pod == null) s.Respawn.ClearHome();
+        else if (pod.Alive && pod.Vessel.IsPlayers) s.Respawn.FlagHome(pod.Id, Clock);
+        else return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Home (owner, 4 Dec: "One Home flag"): the structure holding the home pod most recently flagged by any sleeper (ARCHITECTURE.md
+    /// 4c), of those in play; null with none. Auto-transmit sends there.
+    /// </summary>
+    public Vessel Home => _sleepers.Where(s => s.Respawn.Home != null).OrderByDescending(s => s.Respawn.HomeSetAt)
+        .Select(s => Pod(s.Respawn.Home.Value)?.Vessel).FirstOrDefault(v => v != null);
+
+    /// <summary>A pod freed, its block gone (<see cref="Vessel.Pods"/>): any sleeper's home on it clears.</summary>
+    internal void PodFreed(PodId id)
+    {
+        foreach (Sleeper s in _sleepers) s.Respawn.Forget(id);
+    }
 
     /// <summary>The longest the loading screen holds the world for what is drawn round the start, seconds (the world doesn't tick meanwhile).</summary>
     const double MostWait = 30;
@@ -180,7 +225,7 @@ public partial class Game
     CryoPod ShutPodAround(Sleeper s)
     {
         Vector3 feet = s.Body.WorldFeet;
-        CryoPod pod = System.Linq.Enumerable.MinBy(s.Body.Zone.Pods, p => feet.DistanceTo(p.Stand));
+        CryoPod pod = s.Body.Zone.Pods.MinBy(p => feet.DistanceTo(p.Stand));
         return pod is { Alive: true, Open: false } && feet.DistanceTo(pod.Stand) <= 1.5f ? pod : null;
     }
 

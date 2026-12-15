@@ -13,6 +13,7 @@ using Slice.Surface;
 using SurvivalVitals.Model;
 using Wildlife;
 using static GalHack.Testing.Checks;
+using S = GalHack.Structures;
 
 namespace Slice.Tests;
 
@@ -58,6 +59,7 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Emptied()) yield return x;
         foreach (int x in Home()) yield return x;
         foreach (int x in Heal()) yield return x;
+        foreach (int x in Built()) yield return x;
         foreach (int x in Moon()) yield return x;
         _game.QueueFree();
         yield return 0;
@@ -140,7 +142,7 @@ public partial class RespawnTest : FocusScene
         string Gaps(CryoPod p, Sleeper s, out bool clear)
         {
             var (sides, under) = Clearance(p, s.Body.WorldFeet);
-            bool sees = !p.Clear(p.Stand + (p.Bunker.At(Vector3.Right) - p.Bunker.At(Vector3.Zero)) * 0.2f, shape); // across it, toward a flank, whatever way the bunker faces
+            bool sees = !p.Clear(p.Stand + (_game.Bunker.At(Vector3.Right) - _game.Bunker.At(Vector3.Zero)) * 0.2f, shape); // across it, toward a flank, whatever way the bunker faces
             clear = sides > 0f && MathF.Abs(under) <= 0.01f && sees;
             return $"pod {p.Slot + 1}: least gap to its sides, back, lid and roof {sides * 1000:F0} mm, soles {under * 1000:F0} mm over its base, the query {(sees ? "sees" : "doesn't see")} its flank";
         }
@@ -167,7 +169,7 @@ public partial class RespawnTest : FocusScene
         const float F = PlanetSurface.Poi.BuriedPlan.Floor, Z = PlanetSurface.Poi.BuriedPlan.PodZ * PlanetSurface.Poi.BuriedPlan.Cell;
         foreach (CryoPod p in b.Pods)
         {
-            float x = p.X;
+            float x = p.Cell.X * PlanetSurface.Poi.BuriedPlan.Cell;
             var faces = new List<(string, Vector3)> { ("roof band", new Vector3(x, F + 2.185f, Z - 0.49f)) };
             if (p.Open)
                 faces.AddRange(new[] { ("back, low", new Vector3(x, F + 0.6f, Z + 0.38f)), ("back, middle", new Vector3(x, F + 1.6f, Z + 0.38f)),
@@ -234,9 +236,9 @@ public partial class RespawnTest : FocusScene
     /// </summary>
     static (float Sides, float Under) Clearance(CryoPod pod, Vector3 feetWorld)
     {
-        GalHack.Structures.Structure s = pod.Bunker.Ruin.Structure;
+        GalHack.Structures.Structure s = pod.Vessel.Structure;
         float cell = s.Grid.CellSize;
-        System.Numerics.Vector3 feet = pod.Bunker.Ruin.Body.ToLocal(feetWorld.ToNumerics()) / cell;
+        System.Numerics.Vector3 feet = pod.Vessel.Body.ToLocal(feetWorld.ToNumerics()) / cell;
         s.TryGet(pod.Cell, out GalHack.Structures.Block b);
         GalHack.Structures.BlockType t = s.TypeOf(b);
         float r = Slice.Player.Survivor.Radius / cell, h = Slice.Player.Survivor.Height / cell, sides = float.MaxValue, under = float.MaxValue;
@@ -307,7 +309,7 @@ public partial class RespawnTest : FocusScene
         foreach (int x in Ticks(20)) yield return x;
         float off = s.Body.WorldFeet.DistanceTo(pod.Stand);
         Check(asked && !s.Suit.Dead && s.Body != old && s.Body.Zone == pod.World && off < 0.3f && s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max - 0.5,
-            $"{what}: awake again in a new body standing in pod {pod.Slot + 1} in {pod.World.Name} ({(s.Suit.Dead ? $"still dead{(pod.Busy(_game.Sleepers) ? ", another sleeper waking in it" : "")}" : $"{off:F2} m from its stand, in {s.Body.Zone.Name}, health {s.Suit.Vitals.Health:F0}")}{(s.Body == old ? ", the old body" : "")})");
+            $"{what}: awake again in a new body standing in {pod.Name} ({pod.Id}) in {pod.World.Name} ({(s.Suit.Dead ? $"still dead{(pod.Busy(_game.Sleepers) ? ", another sleeper waking in it" : "")}" : $"{off:F2} m from its stand, in {s.Body.Zone.Name}, health {s.Suit.Vitals.Health:F0}")}{(s.Body == old ? ", the old body" : "")})");
     }
 
     IEnumerable<int> Deaths()
@@ -430,7 +432,7 @@ public partial class RespawnTest : FocusScene
     {
         GD.Print("-- standing in a powered pod heals gradually, drawing the structure's power; unpowered or dead, none --");
         CryoPod pod = _game.PodOf(_b), dead = _game.Bunker.Pods.FirstOrDefault(p => !p.Alive);
-        Slice.Vessels.Vessel v = pod.Bunker.Ruin;
+        Slice.Vessels.Vessel v = pod.Vessel;
         double hurt = _b.Suit.Sim.Data.Vitals.Health.Max * 0.4;
         GalHack.Structures.BlockType t = v.Structure.TypeOf(v.Structure.TryGet(pod.Cell, out GalHack.Structures.Block b) ? b : default);
         // Over n ticks with B's feet at a spot, hurt: health gained a second, energy spent a second (MW), seconds.
@@ -471,6 +473,90 @@ public partial class RespawnTest : FocusScene
             $"with the bunker switched off, standing in the pod heals no more than out of it ({off.Gained:F2} health a second, {idle.Gained:F2} out of it); nor does a dead pod with power ({(dead == null ? "no dead pod" : $"{inDead.Gained:F2} a second")})");
         _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics());
         foreach (int x in Ticks(10)) yield return x;
+    }
+
+    // ---- A built pod ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>A base of the Sleepers' set down on the ground at a point: a 5 by 5 floor, its core and a container (storage). Throws if a block won't go on.</summary>
+    Slice.Vessels.Vessel Base(Vector3 at)
+    {
+        S.Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new S.Structure(cat) { Name = "Pod base", Mode = S.CoreMode.Base };
+        for (int x = -2; x <= 2; x++)
+            for (int z = -2; z <= 2; z++) s.Set(new S.Int3(x, 0, z), S.Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new S.Int3(-2, 1, -2), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        if (S.Building.Place(s, new S.Int3(0, 1, 2), S.Building.Make(s, cat.Type("container-t1")), GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
+            throw new InvalidOperationException($"the base's container: {why}");
+        s.DirtyChunks.Clear();
+        return Slice.Vessels.Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f }).ToNumerics(), 0f);
+    }
+
+    /// <summary>
+    /// A cryopod A builds (F8): placed on a base of theirs through the build tool's own path, it registers its ID through the one registry
+    /// the bunker's pods are in and is one of A's respawn choices; A dies and wakes in it; flagged as home, its base is Home and another
+    /// base's auto-transmit lands there; the base kept in its record (the ledger's placing) and put back, the pod keeps its ID and A
+    /// their home; taken down, it is freed, A's home clears and A wakes in their start pod again.
+    /// </summary>
+    IEnumerable<int> Built()
+    {
+        GD.Print("-- a cryopod built: a respawn point, home, Home for auto-transmit, kept by its record, freed when taken down --");
+        SurfaceZone world = _game.Zone;
+        Vector3 spot = _play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 10f);
+        Slice.Vessels.Vessel v = Base(spot);
+        foreach (int x in StandAt(_game, spot + new Vector3(5f, 0f, 5f))) yield return x;
+        var cell = new S.Int3(0, 1, 0);
+        S.Block block = S.Building.Make(v.Structure, world.Data.Catalogue.Type("cryopod"));
+        string why = _game.Builder.Restore(v, cell, block, v.Structure.MaxHp(block));
+        foreach (int x in Ticks(5)) yield return x;
+        CryoPod pod = v.Pods.GetValueOrDefault(cell);
+        List<CryoPod> choices = _game.Choices(A).ToList();
+        string Ids(IEnumerable<CryoPod> pods) => string.Join(", ", pods.Select(p => p.Id));
+        Check(why == null && pod != null && pod.Id == new PodId(v.Id, cell) && _game.Pod(pod.Id) == pod && choices.Contains(pod) && pod.Alive
+                && _game.Bunker.Pods.All(p => p.Vessel.Pods.GetValueOrDefault(p.Cell) == p),
+            $"a cryopod built on a base of ours registers its ID as it is placed, found by it, one of A's respawn choices, in the one registry the bunker's pods are in ({why ?? "placed"}; {(pod == null ? "no pod" : $"{pod.Id}, found {_game.Pod(pod.Id)?.Id.ToString() ?? "nothing"}")}; A's choices {Ids(choices)}; the bunker's {string.Join(", ", _game.Bunker.Pods.Select(p => p.Vessel.Pods.GetValueOrDefault(p.Cell) == p ? "in its structure's" : "not in its structure's"))})");
+        if (pod == null) yield break;
+        PodId id = pod.Id;
+
+        // A dies out here and wakes in the pod they built, the nearest of theirs (no home flagged).
+        foreach (int x in Kill(A, _ => { })) yield return x;
+        foreach (int x in Wake("A, by R, with a pod built", A, pod)) yield return x;
+
+        // Home: flagged on the pod, its base is Home, and another base's auto-transmit sends its storage there.
+        bool flagged = _game.SetHome(A, pod);
+        Slice.Vessels.Vessel sender = Base(_play.FlatSpot(spot, 25f, Rolled.Next(6), span: 10f));
+        sender.AutoTransmit = true;
+        sender.Storage.Add("stone", 5);
+        int had = v.Storage.Count("stone");
+        foreach (int x in Ticks(70)) yield return x;
+        int sent = v.Storage.Count("stone") - had;
+        Check(flagged && A.Respawn.Home == id && A.Respawn.HomeSetAt > 0 && _game.Home == v && sent == 5 && sender.Storage.Count("stone") == 0,
+            $"A flags the pod they built as home, in their record; its base is Home, and a base's auto-transmit lands its storage there (flagged {flagged}, A's home {A.Respawn.Home?.ToString() ?? "none"}, Home {_game.Home?.Name ?? "none"}{(_game.Home == v ? ", the pod's base" : "")}; {sent} of 5 stone sent, {sender.Storage.Count("stone")} left aboard)");
+
+        // Kept by its record and put back (the ledger's path for a world out of play): the pod keeps its ID, A their home.
+        A.Body.PlaceOutside((spot + new Vector3(6f, 1f, 6f)).ToNumerics());
+        foreach (int x in Ticks(10)) yield return x;
+        Slice.Orbit.ZoneLedger.Placing kept = Slice.Worlds.WorldManager.PlacingOf(v, world);
+        GalHack.Items.Bill held = v.Storage.Contents;
+        world.Remove(v);
+        foreach (int x in Ticks(5)) yield return x;
+        bool away = _game.Pod(id) == null;
+        Slice.Vessels.Vessel back = _game.Worlds.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
+        foreach (int x in Ticks(10)) yield return x;
+        CryoPod again = _game.Pod(id);
+        Check(away && back != null && back.Id == id.Structure && again != null && again.Vessel == back && again.Cell == cell && A.Respawn.Home == id && _game.Home == back,
+            $"its base kept by its record and put back, the pod keeps its ID and A their home ({(away ? "out of play, not found" : "still found out of play")}; back {(back == null ? "not" : Slice.Game.Seeds.Record(back.Id))}; {id} {(again == null ? "not found" : again.Vessel == back ? "on it" : "elsewhere")}; A's home {A.Respawn.Home?.ToString() ?? "none"}; Home {_game.Home?.Name ?? "none"})");
+        if (back == null) yield break;
+
+        // Taken down: freed, A's home clears, and A wakes in a pod they still hold (their start pod).
+        _game.Builder.Remove(back, cell);
+        foreach (int x in Ticks(5)) yield return x;
+        Check(_game.Pod(id) == null && !back.Pods.ContainsKey(cell) && A.Respawn.Home == null && _game.Home != back && !_game.Choices(A).Any(p => p.Vessel == back),
+            $"taken down, the pod is freed and A's home clears, Home and A's choices without it ({(_game.Pod(id) == null ? "not found" : "still found")}, {back.Pods.Count} pods on its base; A's home {A.Respawn.Home?.ToString() ?? "none"}; Home {_game.Home?.Name ?? "none"}; A's choices {Ids(_game.Choices(A))})");
+        foreach (int x in Kill(A, _ => { })) yield return x;
+        foreach (int x in Wake("A, their built pod taken down", A, _game.PodOf(A))) yield return x;
+        world.Remove(back);
+        world.Remove(sender);
+        foreach (int x in Ticks(5)) yield return x;
     }
 
     /// <summary>

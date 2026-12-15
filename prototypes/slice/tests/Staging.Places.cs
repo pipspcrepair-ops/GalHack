@@ -257,7 +257,7 @@ public sealed partial class Staging
         Slice.Start.Bunker b = _game.Bunker;
         foreach (int x in _drive.WalkTo(b.RoomCentre + Vector3.Back * 0.2f, 0.5f, 10f)) yield return x;
         string what = _args.GetValueOrDefault("at", "lockers");
-        float podX = (b.Pods.FirstOrDefault(p => p.Open) ?? b.Pods[0]).X; // "corner": inside the open pod, at its back corner
+        float podX = (b.Pods.FirstOrDefault(p => p.Open) ?? b.Pods[0]).Cell.X * PlanetSurface.Poi.BuriedPlan.Cell; // "corner": inside the open pod, at its back corner
         Vector3 eye = what switch
         {
             "pods" => b.At(new Vector3(0.4f, 1.2f, -0.2f)),
@@ -285,7 +285,7 @@ public sealed partial class Staging
         Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         if (!Pod.Open) foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
-        Vector3 back = _game.Bunker.At(new Vector3(Pod.X, PlanetSurface.Poi.BuriedPlan.Floor + 1.4f, PlanetSurface.Poi.BuriedPlan.PodZ * PlanetSurface.Poi.BuriedPlan.Cell + 0.38f));
+        Vector3 back = _game.Bunker.At(new Vector3(Pod.Cell.X * PlanetSurface.Poi.BuriedPlan.Cell, PlanetSurface.Poi.BuriedPlan.Floor + 1.4f, PlanetSurface.Poi.BuriedPlan.PodZ * PlanetSurface.Poi.BuriedPlan.Cell + 0.38f));
         foreach (int x in _drive.LookAt(back, 30)) yield return x;
         GD.Print($"podaim: {(Pod.Open ? "open" : "shut")} pod {Pod.Slot + 1}, feet {Pod.Stand.DistanceTo(_game.Survivor.WorldFeet):F2} m from its stand; the readout \"{_game.Tool.TargetLabel}\", {_game.Visor.BlockHealth() ?? "no health"}");
     }
