@@ -164,6 +164,7 @@ By role, on top of section 6:
 - **Harvesting:**
   - mining lasers T2–T3 (which also salvage) or the T1 drill, on miners and salvage craft;
   - harvesters T1–T3 on harvesting craft.
+- **Lights:** in every room (an unlit one fails, section 2), placed by section 4's ceiling light rule.
 - **Spotlights:** on craft that land or work on surfaces at night.
 - **Solar panels:** where the role sits still in light, such as bases and outposts.
 - **Optional:** teleporters, displays, shutters and the remote-control console go where a builder would want them on craft big enough to use them; none is ever required.
