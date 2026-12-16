@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace GalHack.Geometry;
@@ -122,6 +123,20 @@ public static class Coplanar
 
     const float Cell = 2f;
 
+    /// <summary>What a thread's next call works in again, for meshes the size of a chunk of blocks: an edit cuts each chunk it touches.</summary>
+    sealed class Scratch
+    {
+        /// <summary>Faces: a mesh bigger than this (a whole place's) works in its own, and leaves nothing behind.</summary>
+        public const int Most = 20000;
+
+        public readonly BucketMap Map = new(64);
+        public readonly List<Key> Keys = new();
+        public readonly List<int> Buckets = new(), Faces = new();
+        public readonly Dictionary<(int, int, int), int> Corners = new();
+    }
+
+    [ThreadStatic] static Scratch? _scratch;
+
     /// <summary>Faces past this many are sorted into buckets and tried on several threads (the result is the same).</summary>
     const int ParallelFrom = 20000;
 
@@ -154,12 +169,16 @@ public static class Coplanar
         int n = faces.Count;
         Face[]? copy = faces is List<Face> || faces is Face[] ? null : new List<Face>(faces).ToArray();
         IReadOnlyList<Face> src = copy ?? faces;
-        int[]? groups = group == null ? null : new List<int>(group).ToArray();
-        bool[]? aparts = apart == null ? null : new List<bool>(apart).ToArray();
+        IReadOnlyList<int>? groups = group;
+        IReadOnlyList<bool>? aparts = apart;
         // Two faces within the gap of each other somewhere lie within twice it along their class's axis (they lean off it by
         // 55 degrees at most): in a bucket, each is tried only against those whose spans along that axis come that near its own.
         float reach = gap * 2f;
-        var info = new Info[n];
+        // (Its scratch is lent and given back: a block edited runs this for each chunk it touches, and arrays this size fresh each time
+        // brought on a collection of everything.)
+        var ints = System.Buffers.ArrayPool<int>.Shared;
+        Info[] info = System.Buffers.ArrayPool<Info>.Shared.Rent(n);
+        Array.Clear(info, 0, n);
         // Each face's facing, box and cells: on their own, so on several threads for a big mesh.
         void Fill(int from, int to)
         {
@@ -193,10 +212,14 @@ public static class Coplanar
         // Buckets by class of facing and 2 m cell: a face in every cell its box touches, in each of its classes; a pair is
         // tried only in the first cell both share and the first class both are in, so never twice. Faces marked apart go
         // only where an unmarked face is (two marked faces are never tried): the unmarked go first.
-        var map = new BucketMap(n);
-        var bucketKey = new List<Key>();
-        var entryBucket = new List<int>(n + n / 4);
-        var entryFace = new List<int>(n + n / 4);
+        Scratch own = n < Scratch.Most ? _scratch ??= new Scratch() : new Scratch();
+        BucketMap map = own.Map;
+        map.Clear();
+        List<Key> bucketKey = own.Keys;
+        List<int> entryBucket = own.Buckets, entryFace = own.Faces;
+        bucketKey.Clear();
+        entryBucket.Clear();
+        entryFace.Clear();
         for (int pass = aparts == null ? 1 : 0; pass < 2; pass++)
             for (int i = 0; i < n; i++)
             {
@@ -226,14 +249,15 @@ public static class Coplanar
             }
         // The faces bucket by bucket, and where each bucket starts.
         int buckets = bucketKey.Count, m = entryFace.Count;
-        var bucketStart = new int[buckets + 1];
+        int[] bucketStart = ints.Rent(buckets + 1), fill = ints.Rent(buckets + 1);
+        Array.Clear(bucketStart, 0, buckets + 1);
         foreach (int b in entryBucket) bucketStart[b + 1]++;
         for (int b = 0; b < buckets; b++) bucketStart[b + 1] += bucketStart[b];
-        var fill = (int[])bucketStart.Clone();
-        var at = new int[m];
+        Array.Copy(bucketStart, fill, buckets);
+        int[] at = ints.Rent(m);
         for (int e = 0; e < m; e++) at[fill[entryBucket[e]]++] = entryFace[e];
 
-        var low = new float[m]; // each entry's low end along its bucket's axis, sorted bucket by bucket
+        float[] low = System.Buffers.ArrayPool<float>.Shared.Rent(m); // each entry's low end along its bucket's axis, sorted bucket by bucket
 
         List<Pair> Try(int fromBucket, int toBucket)
         {
@@ -297,6 +321,11 @@ public static class Coplanar
             pairs = new List<Pair>();
             foreach (List<Pair> part in parts) pairs.AddRange(part);
         }
+        System.Buffers.ArrayPool<Info>.Shared.Return(info);
+        System.Buffers.ArrayPool<float>.Shared.Return(low);
+        ints.Return(at);
+        ints.Return(bucketStart);
+        ints.Return(fill);
         // In index order, however the threads fell: a mesher that acts on them in turn does the same every time.
         pairs.Sort((s, t) => s.P != t.P ? s.P.CompareTo(t.P) : s.Q.CompareTo(t.Q));
         return pairs;
@@ -327,6 +356,7 @@ public static class Coplanar
     /// with what stands there. Returns each cut face's kept pieces (none: it is covered whole); faces not in it are drawn as
     /// they are.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, IReadOnlyList<bool>? grid = null, IReadOnlyList<int>? drawn = null, IReadOnlyList<bool>? flush = null)
     {
         var cuts = new Dictionary<int, List<Piece>>();
@@ -397,12 +427,14 @@ public static class Coplanar
     }
 
     /// <summary>Each part's body: parts welded wherever a corner of one lies on a corner of another (to a tenth of a millimetre).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static int[] Bodies(IReadOnlyList<Face> faces, IReadOnlyList<int> part, int parts)
     {
         var parent = new int[parts];
         for (int g = 0; g < parts; g++) parent[g] = g;
         int Root(int x) { while (parent[x] != x) x = parent[x] = parent[parent[x]]; return x; }
-        var at = new Dictionary<(int, int, int), int>();
+        Dictionary<(int, int, int), int> at = faces.Count < Scratch.Most ? (_scratch ??= new Scratch()).Corners : new();
+        at.Clear();
         void Weld(Vector3 v, int g)
         {
             var key = ((int)MathF.Round(v.X * 1e4f), (int)MathF.Round(v.Y * 1e4f), (int)MathF.Round(v.Z * 1e4f));
@@ -424,6 +456,7 @@ public static class Coplanar
     /// laid onto its plane along the mean of the two facings (the side of it the pair was found on), the way
     /// <see cref="Find"/> sees what they share, so a face tilted a hair off it is taken out where the check sees it.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (seldom run, so left in the runtime's first slow code: a wall with 57 devices' faces on it took 9 ms the first time)
     static List<Piece> Subtract(Face t, List<(int Over, int Side)> over, IReadOnlyList<Face> faces)
     {
         static double Dot(Vector3 a, Vector3 b) => (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
@@ -464,6 +497,7 @@ public static class Coplanar
     /// three goes). A polygon wholly outside one edge misses the triangle and stays whole (split along the other edges' lines
     /// it would only multiply the triangles; a face cut by a disc's fan came out in hundreds).
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Minus(List<Vector2> poly, Vector2 a, Vector2 b, Vector2 c, List<List<Vector2>> into)
     {
         List<Vector2> rest = poly;
@@ -480,6 +514,7 @@ public static class Coplanar
     }
 
     /// <summary>The part of a convex polygon to the left of the line from s to e (or to its right).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static List<Vector2> Clip(List<Vector2> poly, Vector2 s, Vector2 e, bool left)
     {
         var res = new List<Vector2>(poly.Count + 2);
@@ -542,6 +577,12 @@ public static class Coplanar
             while (size < capacity) size <<= 1;
             _keys = new ulong[size];
             _values = new int[size];
+        }
+
+        public void Clear()
+        {
+            if (_count > 0) Array.Clear(_keys);
+            _count = 0;
         }
 
         // 0 marks an empty slot, so a key of 0 is kept as 1.

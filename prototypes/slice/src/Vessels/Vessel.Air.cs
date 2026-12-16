@@ -38,21 +38,8 @@ public sealed partial class Vessel
         return _keys[room] = k;
     }
 
-    RoomReport _placed;
-    readonly Dictionary<Int3, Room> _roomAt = new();
-
     /// <summary>The room (sealed or leaking) of its structure a point of its world is in, or null.</summary>
-    public Room RoomAt(System.Numerics.Vector3 at)
-    {
-        if (_placed != Rooms)
-        {
-            _placed = Rooms;
-            _roomAt.Clear();
-            foreach (Room room in Rooms.Rooms)
-                foreach (Int3 cell in room.Cells) _roomAt[cell] = room;
-        }
-        return _roomAt.GetValueOrDefault(StructureBridge.CellAt(Structure, Body.ToLocal(at)));
-    }
+    public Room RoomAt(System.Numerics.Vector3 at) => Rooms.At(StructureBridge.CellAt(Structure, Body.ToLocal(at)));
 
     Exposure Outside(out double raw)
     {

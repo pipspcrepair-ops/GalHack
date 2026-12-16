@@ -304,7 +304,7 @@ public partial class ShapeSheet : Node
             ChunkMesher.Build(s, chunk, data);
             if (ChunkMesher.ToMesh(data) is not ArrayMesh built) continue;
             var mesh = new MeshInstance3D { Mesh = built, MaterialOverride = over };
-            foreach (MeshBuffers own in data.Own.Values) BlockMaterials.SetAim(mesh, own);
+            foreach (MeshBuffers own in data.Own.Values) BlockMaterials.SetAim(mesh, own.Aim);
             model.AddChild(mesh);
             box = box?.Merge(mesh.GetAabb()) ?? mesh.GetAabb();
         }

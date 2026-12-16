@@ -84,11 +84,11 @@ public sealed class PlanetEdits : ITerrainEditor
             }
             cells.AddRange(volume.CellsInside());
         }
+        _streamer.MarkDirty(dirty); // the volume changes how the ground near it is drawn and collides, dug or not
         PlanetEdit edit = Terrain.DigCells(cells);
         Commit(edit, notify: true, flora: false);
         var plants = _streamer.Uproot(parts.Select(p => p.volume));
         if (plants.Count > 0) _world.Flora?.Uproot(plants.Select(p => (p.Id, p.Root.ToNumerics())));
-        _streamer.MarkDirty(dirty); // the volume changes how the ground near it is drawn, dug or not
         return edit;
     }
 

@@ -149,7 +149,7 @@ public partial class ForceFieldTest : Node
         // Its cover: the cells the sky stops at, its sheet's and its emitters' brackets (owner, 12 Dec: "while active, SEAL and COVER").
         int Covered()
         {
-            var stops = StructureSky.Stops(s).ToHashSet();
+            var stops = StructureSky.Stops(new CellMap(s)).ToHashSet();
             return f.Cells().Count(c => stops.Contains(new N.Vector3(c.X, c.Y, c.Z) * s.Grid.CellSize));
         }
         Check(f.Holding && f.Strength == tier.Strength && rig.Sealed() && Covered() == f.Tiles,

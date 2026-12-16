@@ -138,8 +138,7 @@ public partial class DarkTest : Node
         Check(Mathf.Abs(noonIn - nightIn) < 0.001f, "the same at both hours");
 
         // A vessel carries its dark with it, field or no field (flying, in orbit).
-        var own = new StructureSky();
-        own.Flood(s);
+        StructureSky own = new StructureSky().Flood(new GalHack.Structures.CellMap(s));
         Check(own.DarkAt(new Vector3(0f, 4f, 0f)) > 0.99f, $"the room's own flood is dark inside ({own.DarkAt(new Vector3(0f, 4f, 0f)):F2})");
         Check(own.DarkAt(new Vector3(0f, 12f, 0f)) < 0.01f, "and open over its roof");
         Check(own.DarkAt(new Vector3(9f, 4f, 0f)) < 0.01f, "and outside its walls");

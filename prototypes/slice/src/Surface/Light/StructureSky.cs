@@ -9,11 +9,11 @@ using SInt3 = GalHack.Structures.Int3;
 namespace Slice.Surface;
 
 /// <summary>
-/// The same flood as <see cref="SkyField"/>, in a structure's own grid, baked into its vertices: a
+/// The same flood as <see cref="SkyField"/>, in a structure's own grid, read by its blocks' shader (<see cref="Light"/>): a
 /// vessel moves, and carries its dark inside with it, on the ground or in orbit. Light enters from
 /// the box round the structure, from the top and the sides, never from under it: a room whose
 /// floor is the ground (walls set straight on the dirt) mustn't fill from below. Its doors are taken as shut however they stand, so
-/// a swing bakes nothing: what an open one lets in is the world's own field's to say (<see cref="SkyLight"/>), wherever it reaches.
+/// a swing changes nothing: what an open one lets in is the world's own field's to say (<see cref="SkyLight"/>), wherever it reaches.
 /// </summary>
 public sealed class StructureSky
 {
@@ -22,58 +22,50 @@ public sealed class StructureSky
     SInt3 _min, _size;
     byte[] _open = Array.Empty<byte>();
     float _cell = 1f;
+    Godot.Collections.Array<Image> _layers;
 
-    int Index(int x, int y, int z) => (y * _size.Z + z) * _size.X + x;
-
-    /// <summary>Whether a block stops light: whole, opaque blocks and shut doors.</summary>
-    public static bool Stops(Structure s, in Block b) =>
-        s.IsSolid(b) && (s.TypeOf(b).IsDoor || s.Catalogue.OpaqueAllRound(b));
+    static int Index(int x, int y, int z, SInt3 size) => (y * size.Z + z) * size.X + x;
 
     /// <summary>The cells that stop light: its light-stopping blocks (an open door, only with <paramref name="doorsShut"/>), and the cells its held fields stand in (they cover like a wall).</summary>
-    static IEnumerable<SInt3> Stopping(Structure s, bool doorsShut = false, List<N.Vector3> doorways = null)
+    static IEnumerable<SInt3> Stopping(CellMap s, bool doorsShut = false, List<N.Vector3> doorways = null)
     {
-        foreach (var (p, b) in s.Cells())
-            if (Stops(s, b) || doorsShut && s.TypeOf(b).IsDoor) yield return p;
-            else if (doorways != null && s.TypeOf(b).IsDoor) doorways.Add(new N.Vector3(p.X, p.Y, p.Z) * s.Grid.CellSize);
-        foreach (SInt3 c in s.HeldCells()) yield return c;
+        foreach (var (p, cell) in s.Cells())
+            if ((cell & CellMap.StopsLight) != 0 || doorsShut && (cell & CellMap.Door) != 0) yield return p;
+            else if (doorways != null && (cell & CellMap.Door) != 0) doorways.Add(new N.Vector3(p.X, p.Y, p.Z) * s.CellSize);
+        foreach (SInt3 c in s.Held) yield return c;
     }
 
     /// <summary>The middles of a structure's light-stopping cells, in its own metres; those of its open doors go to <paramref name="doorways"/>.</summary>
-    public static N.Vector3[] Stops(Structure s, List<N.Vector3> doorways = null)
+    public static N.Vector3[] Stops(CellMap s, List<N.Vector3> doorways = null)
     {
         var list = new List<N.Vector3>(s.Count);
-        float cell = s.Grid.CellSize;
-        foreach (SInt3 p in Stopping(s, doorways: doorways)) list.Add(new N.Vector3(p.X, p.Y, p.Z) * cell);
+        foreach (SInt3 p in Stopping(s, doorways: doorways)) list.Add(new N.Vector3(p.X, p.Y, p.Z) * s.CellSize);
         return list.ToArray();
     }
 
-    /// <summary>Floods the structure. Returns the chunks whose light changed.</summary>
-    public HashSet<SInt3> Flood(Structure s)
+    /// <summary>The light in a structure as it stood when its map was taken: this one, left as it is (a worker floods while it is read), if nothing of it moved.</summary>
+    public StructureSky Flood(CellMap s)
     {
-        var changed = new HashSet<SInt3>();
-        if (s.Count == 0) return changed;
-        (SInt3 lo, SInt3 hi) = s.Bounds();
+        if (s.Count == 0) return this;
+        (SInt3 lo, SInt3 hi) = (s.Min, s.Max);
         var min = new SInt3(lo.X - 1, lo.Y, lo.Z - 1);
         var size = new SInt3(hi.X - lo.X + 3, hi.Y - lo.Y + 2, hi.Z - lo.Z + 3);
-        if ((long)size.X * size.Y * size.Z > MaxCells) return changed;
-        (SInt3 oldMin, SInt3 oldSize, byte[] old) = (_min, _size, _open);
-        _min = min;
-        _size = size;
-        _cell = s.Grid.CellSize;
+        if ((long)size.X * size.Y * size.Z > MaxCells) return this;
+        var sky = new StructureSky { _min = min, _size = size, _cell = s.CellSize };
         var open = new byte[size.X * size.Y * size.Z];
         var solid = new bool[open.Length];
-        foreach (SInt3 p in Stopping(s, doorsShut: true)) solid[Index(p.X - min.X, p.Y - min.Y, p.Z - min.Z)] = true;
+        foreach (SInt3 p in Stopping(s, doorsShut: true)) solid[Index(p.X - min.X, p.Y - min.Y, p.Z - min.Z, size)] = true;
         var queue = new Queue<int>();
         for (int y = 0; y < size.Y; y++)
         for (int z = 0; z < size.Z; z++)
         for (int x = 0; x < size.X; x++)
         {
             if (y != size.Y - 1 && x != 0 && z != 0 && x != size.X - 1 && z != size.Z - 1) continue;
-            int i = Index(x, y, z);
+            int i = Index(x, y, z, size);
             open[i] = 255;
             queue.Enqueue(i);
         }
-        int step = Math.Max(1, (int)(255f * _cell / SkyField.Reach)), layer = size.X * size.Z;
+        int step = Math.Max(1, (int)(255f * s.CellSize / SkyField.Reach)), layer = size.X * size.Z;
         while (queue.Count > 0)
         {
             int i = queue.Dequeue(), left = open[i] - step;
@@ -92,25 +84,35 @@ public sealed class StructureSky
             open[n] = (byte)level;
             queue.Enqueue(n);
         }
-        _open = open;
-        for (int y = 0; y < size.Y; y++)
-        for (int z = 0; z < size.Z; z++)
-        for (int x = 0; x < size.X; x++)
+        if (min == _min && size == _size && open.AsSpan().SequenceEqual(_open)) return this;
+        sky._open = open;
+        // As the shader reads it: a layer a level up, the first one open (no light is stopped under the structure, so none is missing there).
+        sky._layers = new();
+        var level = new byte[layer * 2];
+        Array.Fill(level, (byte)255);
+        for (int y = -1; y < size.Y; y++)
         {
-            int wx = x + min.X, wy = y + min.Y, wz = z + min.Z;
-            int ox = wx - oldMin.X, oy = wy - oldMin.Y, oz = wz - oldMin.Z;
-            bool had = (uint)ox < (uint)oldSize.X && (uint)oy < (uint)oldSize.Y && (uint)oz < (uint)oldSize.Z;
-            byte before = had ? old[(oy * oldSize.Z + oz) * oldSize.X + ox] : (byte)255;
-            if (before != open[Index(x, y, z)]) changed.Add(Structure.ChunkOf(new SInt3(wx, wy, wz)));
+            for (int i = 0; y >= 0 && i < layer; i++)
+            {
+                level[i * 2] = open[y * layer + i];
+                level[i * 2 + 1] = (byte)(open[y * layer + i] == 0 ? 0 : 255); // a solid cell says nothing about the air beside it
+            }
+            sky._layers.Add(Image.CreateFromData(size.X, size.Z, false, Image.Format.Rg8, level));
         }
-        return changed;
+        return sky;
     }
 
-    /// <summary>How dark each vertex is: the air cells around the spot half a cell out from it, solid ones left out.</summary>
-    public void Bake(MeshBuffers buffers)
+    /// <summary>The light in it, given to its blocks' material (<see cref="BlockMaterials.OwnOpaque"/>): how dark a face is there is what <see cref="DarkAt"/> says half a cell out from it.</summary>
+    public void Light(ShaderMaterial blocks)
     {
-        buffers.Dark.Clear();
-        for (int v = 0; v < buffers.VertexCount; v++) buffers.Dark.Add(DarkAt(buffers.Vertices[v] + buffers.Normals[v] * (_cell * 0.5f)));
+        if (_layers == null) return;
+        var field = new ImageTexture3D();
+        field.Create(Image.Format.Rg8, _size.X, _size.Z, _size.Y + 1, false, _layers);
+        blocks.SetShaderParameter("dark_field", field);
+        blocks.SetShaderParameter("dark_min", new Vector3(_min.X, _min.Y - 1, _min.Z));
+        blocks.SetShaderParameter("dark_size", new Vector3(_size.X, _size.Y + 1, _size.Z));
+        blocks.SetShaderParameter("dark_cell", _cell);
+        _layers = null;
     }
 
     /// <summary>How dark a spot in the structure's own metres is, 0 open to 1 cut off.</summary>
@@ -126,7 +128,7 @@ public sealed class StructureSky
             int x = cx - _min.X, y = cy - _min.Y, z = cz - _min.Z;
             float w = (1f - Math.Abs(f.X - cx)) * (1f - Math.Abs(f.Y - cy)) * (1f - Math.Abs(f.Z - cz));
             bool inside = (uint)x < (uint)_size.X && (uint)y < (uint)_size.Y && (uint)z < (uint)_size.Z;
-            byte level = inside ? _open[Index(x, y, z)] : (byte)255;
+            byte level = inside ? _open[Index(x, y, z, _size)] : (byte)255;
             if (level == 0) continue; // a solid neighbour says nothing about the air here
             total += w * level / 255f;
             weight += w;

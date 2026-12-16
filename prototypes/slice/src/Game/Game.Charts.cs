@@ -33,7 +33,7 @@ public partial class Game
             if (v.View == null || _tables.TryGetValue(v, out var had) && had.Version == v.Structure.Version) continue;
             var now = new List<(Int3, HoloTable)>();
             Structure s = v.Structure;
-            foreach (var (p, b) in s.Blocks())
+            foreach (var (p, b) in s.Devices())
             {
                 if (s.TypeOf(b).Function != HoloTableFunction) continue;
                 var kept = had.Tables?.FirstOrDefault(t => t.At.Equals(p) && IsInstanceValid(t.Table));

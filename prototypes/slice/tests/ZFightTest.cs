@@ -262,7 +262,6 @@ public partial class ZFightTest : Node
         var tally = new Tally("every ship form", Depth);
         var clock = new System.Diagnostics.Stopwatch();
         int chunks = 0;
-        double cutMs = 0;
         foreach (var (role, forms) in SmallCraft.FormsOf)
             foreach (CraftForm form in forms)
             {
@@ -275,34 +274,31 @@ public partial class ZFightTest : Node
                     ChunkMeshData built = ChunkMesher.Build(s, chunk, colliders: false);
                     clock.Stop();
                     chunks++;
-                    cutMs += built.CutMs;
                     Faces(built.Opaque, faces);
                 }
                 Drew(s, faces);
                 tally.Add($"{role} {form}", faces, Coplanar.Reach.Structure, i => i == 0 ? "air" : cat.Types[i].Id);
             }
-        GD.Print($"    meshing {chunks} chunks took {clock.Elapsed.TotalMilliseconds / Math.Max(1, chunks):F2} ms each, the cut {cutMs / Math.Max(1, chunks):F2} ms of it");
-        // A rebuild in play, warm (every device type's own cut known, the code compiled), on the same blocks every run: a base
+        GD.Print($"    meshing {chunks} chunks took {clock.Elapsed.TotalMilliseconds / Math.Max(1, chunks):F2} ms each");
+        // A rebuild in play, warm (every device's look known, the code compiled), on the same blocks every run: a base
         // of every block and device, each chunk rebuilt five times, its middle time kept.
         Structure every = Staging.EveryBlock(cat);
-        double warmMs = 0, warmCut = 0;
+        double warmMs = 0;
         int again = 0;
         foreach (Int3 chunk in every.Chunks.Keys.ToList())
         {
-            ChunkMesher.Build(every, chunk, colliders: false);
-            var times = new List<(double All, double Cut)>();
+            ChunkMesher.Blocks(every, chunk, colliders: false);
+            var times = new List<double>();
             for (int k = 0; k < 5; k++)
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                ChunkMeshData built = ChunkMesher.Build(every, chunk, colliders: false);
-                times.Add((System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds, built.CutMs));
+                ChunkMesher.Blocks(every, chunk, colliders: false);
+                times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
             }
-            var mid = times.OrderBy(x => x.All).ElementAt(2);
-            warmMs += mid.All;
-            warmCut += mid.Cut;
+            warmMs += times.Order().ElementAt(2);
             again++;
         }
-        GD.Print($"    rebuilt warm, a base of every block: {warmMs / Math.Max(1, again):F2} ms a chunk on the main thread, the cut {warmCut / Math.Max(1, again):F2} ms of it ({again} chunks; without the cut, as test-build meshes: {(warmMs - warmCut) / Math.Max(1, again):F2} ms)");
+        GD.Print($"    rebuilt warm, a base of every block: {warmMs / Math.Max(1, again):F2} ms a chunk on the main thread ({again} chunks)");
         tally.Report();
     }
 
