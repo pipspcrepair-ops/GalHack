@@ -74,6 +74,8 @@ public partial class PowerTest : Node
             Sun(data);
             Shield(data);
             Drives(data);
+            Duels(data);
+            Fleet(data);
             Start(data);
         }
         if (OS.GetCmdlineUserArgs().Contains("--pure")) yield break;
@@ -86,6 +88,8 @@ public partial class PowerTest : Node
         _game.Zone.Wildlife.Frozen = true;
         GD.Print($"-- in the world: {_game.World} --");
         foreach (int x in Short(data)) yield return x;
+        foreach (int x in FirstFlyer(data)) yield return x;
+        foreach (int x in Fight(data)) yield return x;
         if (brief) yield break;
         foreach (int x in Flight(data)) yield return x;
         foreach (int x in Hover(data)) yield return x;

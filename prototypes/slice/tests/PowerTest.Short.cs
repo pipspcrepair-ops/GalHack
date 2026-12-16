@@ -58,42 +58,41 @@ public partial class PowerTest
     }
 
     /// <summary>
-    /// A craft up at 40 m with its sleeper at its controls, its bank and its shield full. One that doesn't leave the ground proves
-    /// nothing: where it stands can hold it (it rises against a rock or a slope), so it is set down again farther off, three times at most.
+    /// A craft up at 150 m, clear of any cliff, with its sleeper at its controls, its bank and its shield full: put there, its engines lit, as a hull set down can
+    /// be wedged in the ground (full thrust and no movement, on test-build too) and what it does aloft is what is looked at.
+    /// The sleeper is stood back where they were when it is done with (<see cref="Leave"/>).
     /// </summary>
     IEnumerable<int> Aloft(Structure s, float distance, Action<Vessel> got)
     {
         Controls c = _game.Controls;
-        string plan = Blueprint.Save(s);
-        for (int spot = 0; ; spot++)
-        {
-            Vessel v = SetDown(spot == 0 ? s : Blueprint.Load(plan, s.Catalogue, out _), distance + 45f * spot);
-            v.Storage.Add("energy-cell", 200);
-            v.Storage.Add("fold-crystal", 20);
-            Full(v);
-            _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
-            _game.Survivor.Sit(v);
-            foreach (int x in _drive.Wait(60)) yield return x;
-            float ground = v.Body.Position.Y;
-            c.Hold(Key.Space);
-            for (int t = 0; t < 1200 && v.Body.Position.Y < ground + 40f; t++) yield return 0;
-            c.Hold(Key.Space, false);
-            for (int t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.1f; t++) yield return 0;
-            foreach (int x in _drive.Wait(60)) yield return x;
-            if (v.Body.Position.Y >= ground + 20f)
-            {
-                Full(v);
-                got(v);
-                yield break;
-            }
-            StructureStats st = StructureStats.Compute(v.Structure);
-            string why = $"{v.Name} rose {v.Body.Position.Y - ground:F1} m at {v.Body.Position}: lift {st.Thrust[(int)Dir.PosY] / ((st.Mass + v.Body.Carried / 1000) * _game.Zone.Physics.Zone.Strength):F2} times its weight, {v.Structure.Mode}, {v.Power.ChargeMJ:F0} MJ, at {v.Body.Velocity.Length():F1} m/s";
-            if (spot == 2) throw new InvalidOperationException("setup: " + why);
-            GD.Print($"    (setup: {why}; set down farther off)");
-            _game.Survivor.StandUp();
-            _game.Zone.Remove(v);
-            foreach (int x in _drive.Wait(5)) yield return x;
-        }
+        _stood = _game.Survivor.WorldFeet;
+        Vessel v = SetDown(s, distance);
+        v.Storage.Add("energy-cell", 200);
+        v.Storage.Add("fold-crystal", 20);
+        Full(v);
+        _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
+        _game.Survivor.Sit(v);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        c.Hold(Key.Space);
+        foreach (int x in _drive.Wait(20)) yield return x;
+        c.Hold(Key.Space, false);
+        v.Body.Position += N.Vector3.UnitY * 150f; // STAGING
+        v.Body.Velocity = v.Body.AngularVelocity = N.Vector3.Zero;
+        foreach (int x in _drive.Wait(120)) yield return x;
+        float up = Height(v);
+        if (v.Controller.Frozen || up < 100f) throw new InvalidOperationException($"setup: {v.Name} put up at 150 m is {up:F1} m up, its controls {(v.Controller.Frozen ? "frozen" : "live")}");
+        Full(v);
+        got(v);
+    }
+
+    Vector3 _stood;
+
+    void Leave(Vessel v)
+    {
+        _game.Controls.ReleaseAll();
+        _game.Survivor.StandUp();
+        _game.Zone.Remove(v);
+        _game.Survivor.PlaceOutside((_stood + Vector3.Up).ToNumerics());
     }
 
     /// <summary>STAGING: its bank and its shield full.</summary>
@@ -135,8 +134,7 @@ public partial class PowerTest
         }
         Check(from - low < 1f && most > 0, $"on an empty bank it keeps its height while its shield builds: {from - low:F1} m lost in 12 s, the shield at {most:F0} ({hover:F2} MW to hover, {v.Power.GeneratorMW:F2} made)");
         Check(flicks == 0, $"and its lift asks for the same all the while: its share jumped {flicks} times from one tick to the next, by {jump:P0} at most");
-        _game.Survivor.StandUp();
-        _game.Zone.Remove(v);
+        Leave(v);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 
@@ -149,16 +147,18 @@ public partial class PowerTest
         foreach (CraftRole role in new[] { CraftRole.Trader, CraftRole.Scout })
         {
             var packs = new List<int>();
+            string fault = null;
             for (int i = 0; i < 20; i++)
             {
                 int seed = rng.Next();
                 float g = (0.2f + 2f * (float)rng.NextDouble()) * 9.81f;
                 Structure s = SmallCraft.Roll(data.Catalogue, role, CraftStyle.Freeholder, seed, g, out string why);
                 if (s == null) { GD.Print($"    {role} {seed} at {g:F1}: {why}"); continue; }
+                fault ??= StructureStats.Compute(s).PowerFault(CoreMode.Flight, g) is string f ? $"{role} {seed} at {g:F1} m/s²: {f}" : null;
                 packs.Add((int)Math.Ceiling(CraftNeeds.Default.FuelMJ(StructureStats.Compute(s), g) / (pack.FuelUnits * data.Power.FuelUnitMJ)));
             }
             packs.Sort();
-            GD.Print($"    {role}: {packs.Count} of 20 rolled, fuel packs {packs[0]} to {packs[^1]}, middle {packs[packs.Count / 2]}");
+            Check(packs.Count == 20 && fault == null, $"{role}s at 0.2 to 2.2 g: {packs.Count} of 20 rolled, each with power for what it does ({fault ?? "none short"}); fuel packs {packs[0]} to {packs[^1]}, middle {packs[packs.Count / 2]}");
         }
     }
 }
