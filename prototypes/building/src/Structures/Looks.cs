@@ -738,7 +738,8 @@ public static partial class Looks
     /// dead (its other mode); the status lamp's readout on its screen in the roof's front, cold blue or a dull red, the same. Every piece stands on the base
     /// and under the roof, touching them; walls that meet, meet (owner, 15 Dec: "I see gapes in the polygons here"): the back runs
     /// across the flanks' ends, the flanks start at its front face, and the shut lid closes onto the flanks' inner faces. The base
-    /// is the box's whole floor, the step in; it seals the bottom. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
+    /// is the box's whole floor, the step in; it seals the bottom. It wears the cryo sign and the healing heart side by side (owner, 15 Dec): on
+    /// its back over a sleeper's head, for who comes to its front, and on each flank's upper panel at eye height, for who comes from the side. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
     /// </summary>
     static void Cryopod(Sheet s, float W, float H, float D)
     {
@@ -748,16 +749,19 @@ public static partial class Looks
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
         const float back = 0.12f;                                                                           // the back's front face, where the flanks start
         const float Sunk = 0.025f;                     // the flanks' panels: past 2 cm, so the lid slid open over the port one leaves no slit
+        const float Overhead = 0.2f, Flank = 0.27f;   // its two signs, side by side: on the back over the glassed-in sleeper's head, and on both flanks for who comes from the side
         // The body's relief, the box whole behind each recess: the base's toe groove across the front, a sunk panel in the back's
         // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
         s.Recess(new Sheet.Hollow("+z", R(fOut, 0.012f, W - fOut, 0.037f), 0.02f, Lips, Lips));
         s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
+        foreach (var (sign, u) in new[] { ("cryo", -0.11f), ("medical", 0.11f) }) s.Sign("+z", sign, W / 2 - fOut + u, 1.9625f, Overhead, Shell); // over a sleeper's head, seen through the glass
         s.Recess(new Sheet.Hollow("+z", R(0.13f, 0.25f, 0.79f, 1.85f), 0.02f, Panel, Panel));
         foreach (var (x0, x1, face) in new[] { (fOut, fIn, "-x"), (W - fIn, W - fOut, "+x") })            // starboard flank, port flank
         {
             s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell);
-            foreach (var (v0, v1) in new[] { (0.2f, 0.95f), (1.05f, 1.875f) }) s.Recess(new Sheet.Hollow(face, R(0.1f, v0, 0.73f, v1), Sunk, Panel, Panel));
+            s.Recess(new Sheet.Hollow(face, R(0.1f, 0.2f, 0.73f, 0.95f), Sunk, Panel, Panel));
+            s.Recess(new Sheet.Hollow(face, R(0.1f, 1.05f, 0.73f, 1.875f), Sunk, Panel, Panel)).Sign("cryo", 0.265f, 1.5f, Flank, Panel).Sign("medical", 0.565f, 1.5f, Flank, Panel);
         }
         s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
         var light = s.Recess(new Sheet.Hollow("-y", R(0.2f, 0.29f, 0.8f, 0.79f), 0.02f, Lips, Lips));
