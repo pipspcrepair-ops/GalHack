@@ -47,9 +47,8 @@ public sealed class PowerRules
     /// <summary>By block function: the drive's jump fuel.</summary>
     public IReadOnlyDictionary<string, DriveFuel> Drives { get; private init; }
 
-    /// <summary>Fold crystal a shield burns per hit point it recharges, the seconds after a hit before it recharges, and each shield block's figures by id.</summary>
+    /// <summary>Fold crystal a shield burns per hit point it recharges, and each shield block's figures by id.</summary>
     public double ShieldFoldPerHp { get; private init; }
-    public double ShieldCooldown { get; private init; }
 
     /// <summary>The item a shield burns while it recharges (fold crystal).</summary>
     public string ShieldFuel { get; private init; }
@@ -100,7 +99,6 @@ public sealed class PowerRules
             Drives = drives,
             ShieldFuel = items.Has(DataJson.Str(shield, "fuel")) ? DataJson.Str(shield, "fuel") : throw new InvalidDataException("power.json: the shield burns an unknown item"),
             ShieldFoldPerHp = DataJson.Num(shield, "foldPerHp"),
-            ShieldCooldown = DataJson.Num(shield, "cooldown"),
             Shields = shields,
             SolarCloudCut = DataJson.Num(root.GetProperty("solar"), "cloudCut"),
             SendSeconds = DataJson.Num(root, "send"),
@@ -341,6 +339,7 @@ public sealed partial class StructurePower
         _generators = _solar = _bankMJ = _bankMW = ShieldMaxHp = _shieldRecharge = 0;
         foreach (var (cell, b) in _s.Blocks())
         {
+            if (b.Broken) continue; // does nothing, draws nothing
             BlockType t = _s.TypeOf(b);
             _functions.Add(t.Function);
             _blockIds.Add(t.Id);

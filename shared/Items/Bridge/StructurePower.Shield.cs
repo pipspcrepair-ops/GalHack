@@ -1,16 +1,18 @@
 using System;
+using System.Linq;
+using GalHack.Structures;
 
 namespace GalHack.Items.Bridge;
 
 /// <summary>
 /// A structure's shield and its jump drives, on its power (design section 13). The shield takes hits before the hull;
 /// it holds on a trickle of power, and refills on its generators' full draw plus dribbles of fold crystal from core
-/// storage, only while it recharges, a while after the last hit. Switched off, or with no power, it is down. A drive
+/// storage, under fire or not. Switched off, or with no power, it is down; shot to nothing, its generators break. A drive
 /// spools on its block's power, then burns its jump fuel from core storage; shields must be down to jump.
 /// </summary>
 public sealed partial class StructurePower
 {
-    double _shieldRecharge, _sinceHit = double.MaxValue, _foldOwed;
+    double _shieldRecharge, _foldOwed;
 
     /// <summary>The shield's hit points now and at most (its shield blocks' sum).</summary>
     public double ShieldHp { get; set; }
@@ -22,28 +24,31 @@ public sealed partial class StructurePower
     /// <summary>Holding: switched on with hit points left.</summary>
     public bool ShieldUp => ShieldsOn && ShieldHp > 0;
 
-    /// <summary>This tick, refilling: switched on, short of its most, the cooldown since the last hit over, and fold crystal in core storage.</summary>
+    /// <summary>This tick, refilling: switched on, short of its most, and fold crystal in core storage.</summary>
     public bool ShieldRecharging { get; private set; }
 
     bool RechargeDue()
     {
         Refresh();
-        return ShieldsOn && ShieldMaxHp > 0 && ShieldHp < ShieldMaxHp && _sinceHit >= _rules.ShieldCooldown && _storage.Count(_rules.ShieldFuel) > 0;
+        return ShieldsOn && ShieldMaxHp > 0 && ShieldHp < ShieldMaxHp && _storage.Count(_rules.ShieldFuel) > 0;
     }
 
-    /// <summary>A hit on the structure: the shield, while up, takes what it can of it. Returns what is left for the hull.</summary>
+    /// <summary>
+    /// A hit on the structure: the shield, while up, takes what it can of it. Returns what is left for the hull. One that takes it to
+    /// nothing breaks every shield generator at work, which share its points (owner, 16 Dec); nothing else that brings a shield down does.
+    /// </summary>
     public double Absorb(double amount)
     {
         if (!ShieldUp || amount <= 0) return amount;
-        _sinceHit = 0;
         double taken = Math.Min(ShieldHp, amount);
         ShieldHp -= taken;
+        if (ShieldHp <= 0)
+            foreach (Int3 cell in _s.Blocks().Where(b => _rules.Shields.ContainsKey(_s.TypeOf(b.block).Id)).Select(b => b.pos).ToList()) _s.Break(cell);
         return amount - taken;
     }
 
     void TickShield(double dt, bool on)
     {
-        _sinceHit += dt;
         if (!Live || !ShieldsOn || ShieldMaxHp <= 0) // (a short share only stops it building)
         {
             ShieldHp = 0; // down: it builds up again from nothing

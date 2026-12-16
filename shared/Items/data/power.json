@@ -34,9 +34,10 @@
 //               further than its best block's at a time: reach is a range, 2.5 times a tier (warp T1 15 AU, T2
 //               37.5; fold T1 30 LY, T2 75; docs/device-sizes-table.md).
 //   shield      a structure's shield takes hits before its hull. By block: its hit points and recharge per
-//               second at full power, following volume by tier like every output. It refills cooldown seconds after the last hit, burning dribbles of
+//               second at full power, following volume by tier like every output. It refills under fire or not, burning dribbles of
 //               fold crystal from core storage only while it recharges (crystal per hit point, owner 15 Nov;
-//               "recharging only is fine"). Switched off or unpowered, it is down. Empyrion's small shield
+//               "recharging only is fine"). Switched off or unpowered, it is down. A hit that
+//               takes it to nothing breaks its generators: dead until each is repaired to full. Empyrion's small shield
 //               generator, 4,000 points and 500 a second over two cells, read per cell for T1 (2x1x2): 8,000 and 1,000.
 //   send        a teleporter's send: paid once, at the moment of sending, off the sending structure's bank, its block's
 //               power (Empyrion's capital teleporter, 6,000 kW, x1/8 as a capital part) for these seconds: all of it or
@@ -79,7 +80,7 @@
     "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 6, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },
     "fold-drive": { "fuel": "fold-crystal", "per": 1, "unit": "LY", "spool": 15, "reach": { "fold-drive-t1": 30, "fold-drive-t2": 75 } }
   },
-  "shield": { "fuel": "fold-crystal", "foldPerHp": 0.0002, "cooldown": 15, "blocks": { "shield-t1": { "hp": 8000, "recharge": 1000, "shieldReach": 12 }, "shield-t2": { "hp": 45000, "recharge": 5625, "shieldReach": 30 }, "shield-t3": { "hp": 150000, "recharge": 18750, "shieldReach": 75 } } },
+  "shield": { "fuel": "fold-crystal", "foldPerHp": 0.0002, "blocks": { "shield-t1": { "hp": 8000, "recharge": 1000, "shieldReach": 12 }, "shield-t2": { "hp": 45000, "recharge": 5625, "shieldReach": 30 }, "shield-t3": { "hp": 150000, "recharge": 18750, "shieldReach": 75 } } },
   "send": 2,
   "solar": { "cloudCut": 0.75 }
 }

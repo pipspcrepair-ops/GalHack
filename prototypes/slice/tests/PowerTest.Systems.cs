@@ -90,13 +90,26 @@ public partial class PowerTest
             $"full in {most / recharge:F0} s at {recharge:F0} a second; holding, it draws a tenth ({p.DrawMW * 1000:F2} kW); {Taken(most)} whole crystal burnt, the rest owed");
         double hull = p.Absorb(most / 4);
         Check(hull == 0 && p.ShieldHp == most * 0.75, $"a hit of {most / 4:F0} the shield takes whole: nothing reaches the hull");
-        hull = p.Absorb(most);
-        Check(hull == most / 4 && p.ShieldHp == 0 && !p.ShieldUp, $"one of {most:F0} brings it down and {hull:F0} goes through to the hull");
-        Run(p, 10, doing);
-        Check(p.ShieldHp == 0 && p.DrawMW == 0, $"down, it waits out its {rules.ShieldCooldown:F0} s cooldown drawing nothing");
-        Run(p, 5 + most / recharge + 1, doing);
-        Check(p.ShieldHp == most && store.Count("fold-crystal") == Crystals - Taken(2 * most),
-            $"then refills; two full charges burnt {2 * most * rules.ShieldFoldPerHp:F1} crystal's worth: {Taken(2 * most)} crystals taken ({store.Count("fold-crystal")} left)");
+        p.Tick(1.0 / 60, true, false, doing);
+        Check(p.ShieldRecharging && p.ShieldHp > most * 0.75, "the tick after, it is building up again: it rebuilds under fire");
+
+        // Shot to nothing its generator breaks, and stays broken through a save until it is repaired to full.
+        Int3 gen = new(2, 0, 0);
+        float max = s.MaxHp(s.Get(gen));
+        hull = p.Absorb(most * 2);
+        Run(p, 20, doing);
+        Check(hull > 0 && s.Get(gen).Broken && s.Get(gen).Hp == max * 0.25f && Damage.Bucket(s.Get(gen).Hp, max) == 3 && p.ShieldMaxHp == 0 && p.ShieldHp == 0 && p.DrawMW == 0,
+            $"a hit past its points takes it to nothing and {hull:F0} goes through: its generator breaks, a quarter of its health left, dark and drawing nothing 20 s on");
+        Structure back = Blueprint.Load(Blueprint.Save(s), data.Catalogue, out List<string> wrong);
+        Check(wrong.Count == 0 && back.Get(gen).Broken && MathF.Abs(back.Get(gen).Hp - s.Get(gen).Hp) < 0.1f, "saved and loaded, it is still broken");
+        Building.Repair(s, gen, 0.5f);
+        Run(p, 1, doing);
+        Check(s.Get(gen).Broken && p.ShieldHp == 0, "repaired by half, it does nothing yet");
+        Building.Repair(s, gen);
+        p.Tick(1.0 / 60, true, false, doing);
+        Check(!s.Get(gen).Broken && p.ShieldRecharging && p.ShieldHp > 0 && p.ShieldHp < most * 0.1, "repaired to full, it works again and builds up from nothing");
+        Run(p, most / recharge + 1, doing);
+
         p.ShieldsOn = false;
         p.Tick(1.0 / 60, true, false, doing);
         Check(p.ShieldHp == 0 && p.Absorb(100) == 100 && p.DrawMW == 0, "switched off, it is down and draws nothing: hits go to the hull");
@@ -110,6 +123,11 @@ public partial class PowerTest
         p.ChargeMJ = 0;
         Run(p, 2, doing);
         Check(p.ShieldHp == 0, "with no power, no shield");
+        p.ShieldHp = most; // STAGING: standing
+        p.Tick(1.0 / 60, true, false, doing);
+        store.Add("biofuel", 5);
+        Run(p, 2, doing);
+        Check(!s.Get(gen).Broken && p.ShieldHp > 0 && p.ShieldHp < most, "its power cut, a standing shield is down and nothing broke: it builds up again when the power is back");
     }
 
     void Drives(GameData data)
@@ -236,8 +254,8 @@ public partial class PowerTest
         v.Hits.Shot(at, v.ToWorld(StructureBridge.CellCenter(v.Structure, at)).ToNumerics(), -N.Vector3.UnitX, 160f, DamageType.Kinetic);
         foreach (int x in _drive.Wait(5)) yield return x;
         string ShieldSlot() => _game.Visor.BarSlots(v).FirstOrDefault(x => x?.Icon == Slice.Ui.HudIcon.Shield)?.Value;
-        Check(p.ShieldHp == shield - 160 && v.Structure.Get(at).Hp == before && ShieldSlot() == $"{100 * p.ShieldHp / p.ShieldMaxHp:F0}%",
-            $"a 160 round on the hull is the shield's: {shield:F0} to {p.ShieldHp:F0}, the plate untouched; the bar's SHIELD slot reads {ShieldSlot()}");
+        Check(p.ShieldHp >= shield - 160 && p.ShieldHp < shield && v.Structure.Get(at).Hp == before && ShieldSlot() == $"{100 * p.ShieldHp / p.ShieldMaxHp:F0}%",
+            $"a 160 round on the hull is the shield's: {shield:F0} to {p.ShieldHp:F0} five ticks on, already building up again, the plate untouched; the bar's SHIELD slot reads {ShieldSlot()}");
         ShieldShell shell = v.Node.GetChildren().OfType<ShieldShell>().FirstOrDefault();
         Check(shell is { Visible: true, Rippling: true }, "the shield ripples where it was struck: its shell shows");
         float underside = (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;

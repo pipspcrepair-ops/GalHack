@@ -62,6 +62,7 @@ public sealed class StructureStats
             if (t.IsArmor) continue;
 
             st.Components++;
+            if (b.Broken) continue; // it weighs, and does nothing
             if (t.IsContainer)
             {
                 st.Containers++;
