@@ -23,7 +23,7 @@
 //               power), firing (a drill, mining laser or harvester while the chair bar's trigger runs it, and a pulse
 //               after), up and recharging (a shield holding, or filling), engaged (a drive spooling), gravity (a core's
 //               gravity switched on: it holds while there is power and a bank that gives out its draw, which a core's
-//               own charge never does), healing (a cryopod healing a hurt sleeper standing in it). A function not
+//               own charge never does, and then it draws nothing), healing (a cryopod healing a hurt sleeper standing in it). A function not
 //               listed draws nothing: containers, doors, pads, ladders. Guns and turrets aren't here: each shot is paid
 //               at once off the bank (shared/Arms' mounted.json "energy").
 //   first       the measures paid first when power is short.

@@ -95,6 +95,25 @@ public partial class PowerTest
         _game.Survivor.PlaceOutside((_stood + Vector3.Up).ToNumerics());
     }
 
+    /// <summary>
+    /// The base a sleeper starts with: a core, a generator, a container and no capacitor. Its core's own charge can't hold its gravity, so
+    /// that asks for nothing, and all the core gives out goes to what it can run.
+    /// </summary>
+    IEnumerable<int> FirstBase(GameData data)
+    {
+        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 0 -1 light");
+        (s.Mode, s.GravityOn) = (CoreMode.Base, true);
+        Vector3 spot = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 25f, span: 8f);
+        Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (spot + Vector3.Up * 2f).ToNumerics(), 0f);
+        v.Storage.Add("biofuel", 10);
+        foreach (int x in _drive.Wait(300)) yield return x;
+        double gravity = -data.Catalogue.CoreType.Power, fabricator = -data.Catalogue.Type("fabricator-t1").Power;
+        Check(v.Powered && !v.GravityHolds && v.Power.DrawMW + fabricator < v.Power.BankMW && !v.Power.Short,
+            $"a first base with no capacitor: its gravity ({gravity * 1000:F0} kW) can't hold and draws nothing, so of the {v.Power.BankMW * 1000:F1} kW its core gives out {(v.Power.BankMW - v.Power.DrawMW) * 1000:F1} are left for a Fabricator T1's {fabricator * 1000:F0}");
+        _game.Zone.Remove(v);
+        foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
     /// <summary>STAGING: its bank and its shield full.</summary>
     static void Full(Vessel v)
     {
@@ -104,6 +123,7 @@ public partial class PowerTest
 
     IEnumerable<int> Short(GameData data)
     {
+        foreach (int x in FirstBase(data)) yield return x;
         GD.Print("-- short of power: lift first --");
         Vessel v = null;
         foreach (int x in Aloft(Shielded(data), 40f, got => v = got)) yield return x;

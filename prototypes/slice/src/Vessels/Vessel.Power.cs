@@ -126,7 +126,7 @@ public sealed partial class Vessel
         PowerState.Up => Power.ShieldUp && !Power.ShieldRecharging ? 1 : 0,
         PowerState.Recharging => Power.ShieldRecharging ? 1 : 0,
         PowerState.Engaged => Power.Engaged(Structure.TypeOf(b).Function) ? 1 : 0,
-        PowerState.Gravity => Structure.GravityOn ? 1 : 0,
+        PowerState.Gravity => GravityHolds ? 1 : 0, // (on a bank that can't hold it, it takes nothing from what can run)
         PowerState.Healing => _healing.Contains(cell) ? 1 : 0,
         _ => 0,
     };

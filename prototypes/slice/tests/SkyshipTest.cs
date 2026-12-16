@@ -271,7 +271,7 @@ public partial class SkyshipTest : Node
         double skyMs = 0, skyWorst = 0;
         var skyTimes = new List<double>();
         int skyTicks = 0, collected = 0;
-        double tookOff = double.NaN, landedWith = double.NaN, leastCharge = double.PositiveInfinity, leastSupply = 1;
+        double tookOff = double.NaN, landedWith = double.NaN, leastCharge = double.PositiveInfinity, leastHeld = 1, leastSupply = 1;
         SkyPhase lastPhase = ship.Phase;
         if (ship.Phase != SkyPhase.Landed) tookOff = v.Power.FuelUnits; // already off the ground when the watch began
         bool Done() => places.Count >= 3 && ship.Landings >= 1 && ship.Departures >= 2;
@@ -305,6 +305,7 @@ public partial class SkyshipTest : Node
             if (ship.Phase != SkyPhase.Landed)
             {
                 leastCharge = Math.Min(leastCharge, v.Power.ChargeMJ);
+                leastHeld = Math.Min(leastHeld, v.Power.Held);
                 leastSupply = Math.Min(leastSupply, v.Power.Supply);
             }
             if (ship.Phase != SkyPhase.Landed)
@@ -331,7 +332,8 @@ public partial class SkyshipTest : Node
         }
         Report("the ship flying", window);
         Check(landedWith < tookOff, $"its generators burn the fuel in its hold as it flies: {tookOff:F0} fuel units at take-off, {landedWith:F0} on landing");
-        Check(leastCharge > 0 && leastSupply >= 0.999, $"never on an empty capacitor: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, every draw met ({leastSupply:P1} at worst)");
+        // (Pushing several ways at once can ask more than its bank gives: its pushes ease then, never its lift.)
+        Check(leastCharge > 0.5 * v.Power.CapacityMJ && leastHeld >= 0.999, $"never on an empty capacitor, nor short of lift: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, its lift {leastHeld:P0} met at worst (its pushes {leastSupply:P0})");
         Check(ship.Bumps == 0, $"clear of structures and terrain: {ship.Bumps} knocks in flight");
 
         // Shot at, it runs.
