@@ -264,7 +264,7 @@ public partial class Visor : CanvasLayer
     /// <summary>Whether the cockpit's impact warning is up right now (never on foot).</summary>
     public bool ImpactWarning => Game.Survivor?.Seated is Vessel v && CockpitImpact(v, out _);
 
-    /// <summary>The cockpit warning: the sign of an impact (data/signs/impact.png) where the set has one, flashing under the flight line; the word until it does.</summary>
+    /// <summary>The cockpit warning: the sign of an impact (impact) where the set has one, flashing under the flight line; the word until it does.</summary>
     void DrawCockpitImpact(Vessel v)
     {
         if (!CockpitImpact(v, out _) || Mathf.PosMod((float)_time * 4f, 1f) >= 0.6f) return;

@@ -1609,6 +1609,33 @@ public static partial class Looks
         public Part Rect(string face, float u0, float v0, float u1, float v1, uint col, bool glow = false) => Decal(face, R(u0, v0, u1, v1), col, glow);
 
         /// <summary>
+        /// A sign of the set, by its name, painted on the last box's face: its middle (u, v) from the face's lower left as seen and its
+        /// width, all in true metres, <paramref name="on"/> the face's own colour (seen past its round corners). Square, upright and
+        /// readable on any size and in any frame; it takes the face's light, wear and damage, is cut into it as a decal is, and glows never.
+        /// </summary>
+        public Part Sign(string face, string name, float u, float v, float size, uint on)
+        {
+            Dir d = FaceDir(face);
+            var (eu, ev, _) = FaceAxes(face);
+            return Signed(name, OnFace(face, u / Vector3.Dot(Vector3.Abs(eu), _k), v / Vector3.Dot(Vector3.Abs(ev), _k)), ev, d, size, on, OnBoundary(face) ? d : null);
+        }
+
+        /// <summary>A sign with its middle at a box point on a face facing <paramref name="d"/>, upright along the sheet's <paramref name="up"/>.</summary>
+        Part Signed(string name, Vector3 at, Vector3 up, Dir d, float size, uint on, Dir? mount)
+        {
+            if (Moving is { Kind: MotionKind.Leaf }) throw new InvalidOperationException($"the sign '{name}' is on a door's leaf: the shader slides a leaf's pattern, not a picture");
+            Vector3 block = Vector3.Abs(_ex * _true.X + _ey * _true.Y + _ez * _true.Z);
+            var cells = new Int3((int)MathF.Round(block.X), (int)MathF.Round(block.Y), (int)MathF.Round(block.Z));
+            var sign = new Sign(name, at * block, Dirs.Closest(Axes(FramedVector(up))).Normal(), d.Normal(), size);
+            Part part = Add(new List<Polygon> { Relief.Flat(sign.Outline(cells), d.Normal()) }, on, false, mount: mount, detail: true);
+            part.Finish = new PartFinish { Color = part.Finish.Color, Texture = part.Finish.Texture, Sign = sign };
+            return part;
+        }
+
+        /// <summary>A sheet direction in the type's frame.</summary>
+        Vector3 Axes(Vector3 v) => _ex * v.X + _ey * v.Y + _ez * v.Z;
+
+        /// <summary>
         /// Tier bars, 13 by 40 cm each at the box's true size, top left of a face below <paramref name="top"/> (sheet metres): as
         /// many as the type's tier (the sheet's count where the id names none).
         /// </summary>

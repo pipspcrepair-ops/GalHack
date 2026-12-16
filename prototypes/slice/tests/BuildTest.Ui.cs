@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using GalHack.Structures.Presentation;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Items;
@@ -423,7 +424,7 @@ public partial class BuildTest
         sim.SpawnTornado(feet + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 220f, feet);
         foreach (int x in _drive.Wait(6)) yield return x;
         Alerts.Shown? t = _game.Alerts.Hazards.FirstOrDefault(h => h.Sign == "tornado");
-        Check(t != null && t.Value.Seconds > 0 && t.Value.From != null && Alerts.HasSign("tornado"),
+        Check(t != null && t.Value.Seconds > 0 && t.Value.From != null && SignSet.Has("tornado"),
             $"a tornado forming raises its sign with a timer ({(t == null ? "none" : Alerts.Clock(t.Value.Seconds))}) and a bearing (forecast base powered {forecast.Powered}, {forecast.Power.FuelUnits:F0} fuel units; forecast reaches {_game.ForecastReaches}; signs {string.Join(", ", _game.Alerts.Hazards.Select(h => h.Sign))})");
         Check(said == "", $"and nothing is said about it{(said == "" ? "" : $": \"{said}\"")}");
         Check(typeof(Alerts.Shown).GetProperties().All(p => p.Name != "Text"), "an alert carries no text at all: a sign, a timer and a direction");

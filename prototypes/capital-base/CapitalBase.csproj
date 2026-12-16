@@ -49,6 +49,7 @@
          material; planet-surface's planet build, voxel and far-ring meshing, palette and sky data. -->
     <Compile Include="..\building\src\Presentation\ChunkMesher.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
+    <Compile Include="..\building\src\Presentation\SignSet.cs" />
     <Compile Include="..\building\src\Presentation\DamageFx.cs" />
     <Compile Include="..\planet-surface\src\World\PlanetWorld.cs" />
     <Compile Include="..\planet-surface\src\World\BuildContext.cs" />
