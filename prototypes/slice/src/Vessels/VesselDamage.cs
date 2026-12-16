@@ -131,8 +131,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         if (_totalVersion != S.Version)
         {
             _totalVersion = S.Version;
-            _totalHp = 0f;
-            foreach (var (_, b) in S.Blocks()) _totalHp += S.MaxHp(b);
+            _totalHp = (float)StructureStats.Compute(S).MaxHp;
         }
         return _v.Body.Integrity > 0f ? _totalHp / _v.Body.Integrity : 0f;
     }

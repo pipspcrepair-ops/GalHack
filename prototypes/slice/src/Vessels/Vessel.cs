@@ -202,7 +202,7 @@ public sealed partial class Vessel
     public int StyleLights(Int3? cell, System.Func<LightSettings, LightSettings> change)
     {
         int n = 0;
-        foreach (var (at, block) in Structure.Blocks().ToList())
+        foreach (var (at, block) in Structure.Devices().ToList())
         {
             if (!Structure.TypeOf(block).IsLight || (cell != null && at != cell.Value)) continue;
             if (Structure.SetLight(at, change(Structure.LightAt(at)))) n++;
@@ -217,7 +217,7 @@ public sealed partial class Vessel
         if (!Structure.TryGet(cell, out Block b) || !Structure.TypeOf(b).IsLight) return false;
         Building.Toggle(Structure, cell);
         ApplyEdits();
-        _lightsOn = Structure.Blocks().Any(x => Structure.TypeOf(x.Item2).IsLight && !x.Item2.Off);
+        _lightsOn = Structure.Devices().Any(x => Structure.TypeOf(x.Item2).IsLight && !x.Item2.Off);
         return true;
     }
 
@@ -250,8 +250,12 @@ public sealed partial class Vessel
     /// <summary>How far the seat stands above the floor its sitter's feet rest on, m (the figure's legs reach down to it).</summary>
     public float SeatDrop { get; private set; }
 
-    /// <summary>How its sitter sits on the seat (<see cref="Sitting"/>).</summary>
-    public Slice.Player.SitPose Sitter { get; private set; }
+    /// <summary>How its sitter sits on the seat (<see cref="Sitting"/>): only drawn, so what newly stands round the seat counts once its worker has worked it out (<see cref="SitAt"/>).</summary>
+    public Slice.Player.SitPose Sitter => _sits is { IsCompletedSuccessfully: true } ? _sitter = _sits.Result : _sitter;
+    Slice.Player.SitPose _sitter;
+    System.Threading.Tasks.Task<Slice.Player.SitPose> _sits;
+    /// <summary>The seat and what stands round it, as its sitter was last worked out from.</summary>
+    (BlockType Look, Aabb[] Beside) _sitsBy;
 
     string _legsKey = "";
 
@@ -275,6 +279,7 @@ public sealed partial class Vessel
         StorageGrid = new ItemGrid(Storage, 8, 6, growable: true);
         Power = new StructurePower(zone.Data.Power, structure, Storage);
         Roles.PilotChanged += FollowPilot;
+        ReadyChairs(structure);
         RefreshSeat();
         RefreshMachines();
     }
@@ -303,16 +308,38 @@ public sealed partial class Vessel
     int _forecastVersion = -1;
 
     RoomReport _rooms;
-    int _roomsVersion = -1;
+    int _roomsVersion;
+    TickJob<RoomReport> _roomsJob;
 
-    /// <summary>Its rooms, force fields and door fields counted (building's flood fill), worked out again only when the structure has changed or a door has swung.</summary>
+    /// <summary>How long after its structure changed its rooms are known again, ticks: a frame is time enough for the worker on the weakest machine.</summary>
+    public const int RoomsLead = 1;
+
+    /// <summary>Its rooms, force fields and door fields counted (building's flood fill): worked out when first asked for, then again after each change, a door's swing too (<see cref="TickRooms"/>).</summary>
     public RoomReport Rooms
     {
         get
         {
-            if (_roomsVersion != Structure.Openings) (_rooms, _roomsVersion) = (GalHack.Structures.Rooms.Detect(Structure), Structure.Openings);
+            if (_rooms == null) (_rooms, _roomsVersion) = (GalHack.Structures.Rooms.Detect(Structure), Structure.Openings);
             return _rooms;
         }
+    }
+
+    /// <summary>
+    /// One tick of its rooms, once anyone has asked for them: changed, they are worked out afresh on a worker from the structure as it
+    /// stands, and taken <see cref="RoomsLead"/> ticks on, whatever the machine.
+    /// </summary>
+    void TickRooms()
+    {
+        if (_rooms == null) return;
+        if (_roomsJob != null && _roomsJob.Taken(Zone.Tick))
+        {
+            _rooms = _roomsJob.Task.Result;
+            _roomsJob = null;
+        }
+        if (_roomsJob != null || Structure.Openings == _roomsVersion) return;
+        _roomsVersion = Structure.Openings;
+        var cells = new CellMap(Structure);
+        _roomsJob = new(Crew.Later(() => GalHack.Structures.Rooms.Detect(cells)), Zone.Tick + RoomsLead, "a structure's rooms");
     }
 
     /// <summary>Its best comms block's reach (data: slice.json comms), with power to it; null with none.</summary>
@@ -324,7 +351,7 @@ public sealed partial class Vessel
             {
                 _commsVersion = Structure.Version;
                 var reaches = Zone.Data.Rules.Comms;
-                _comms = Structure.Blocks().Select(b => reaches.GetValueOrDefault(Structure.TypeOf(b.block).Id)).Where(r => r != null).MaxBy(r => (r.Rank, r.Metres));
+                _comms = Structure.Devices().Select(b => reaches.GetValueOrDefault(Structure.TypeOf(b.block).Id)).Where(r => r != null).MaxBy(r => (r.Rank, r.Metres));
             }
             return Powered ? _comms : null;
         }
@@ -341,7 +368,7 @@ public sealed partial class Vessel
             if (_forecastVersion != Structure.Version)
             {
                 _forecastVersion = Structure.Version;
-                _hasForecast = Structure.Blocks().Any(b => Structure.TypeOf(b.block).IsForecast);
+                _hasForecast = Structure.Devices().Any(b => Structure.TypeOf(b.block).IsForecast);
             }
             return Powered && _hasForecast;
         }
@@ -520,6 +547,7 @@ public sealed partial class Vessel
         a.OnDetach(() => world.BodyWrapped -= OnWrapped);
         world.Track(this);
         a.OnDetach(() => world.Untrack(this));
+        a.OnDetach(() => { if (_roomsJob != null) (_roomsJob, _roomsVersion) = (null, -1); }); // (due by its ticks: asked again in the world it goes to)
         return a;
     }
 
@@ -640,7 +668,7 @@ public sealed partial class Vessel
     /// <summary>The command chair's down in the structure's frame (its first chair, as the seat is), or the structure's own down.</summary>
     N.Vector3 ChairDown()
     {
-        foreach (var (_, b) in Structure.Blocks())
+        foreach (var (_, b) in Structure.Devices())
             if (IsChair(Structure.TypeOf(b))) return N.Vector3.Normalize(Orientations.Matrix(b.Rot).Apply(-N.Vector3.UnitY));
         return -N.Vector3.UnitY;
     }
@@ -654,12 +682,17 @@ public sealed partial class Vessel
         N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
-        (_, SeatDrop, Sitter, _) = Sitting(Structure, chair, at: anchor);
-        // The eye is the sleeper's own as it sits there: at its face (the chair's old eye point is in the drawn chest, SeatedTest).
+        Seating bare = SeatingOf(Structure.LookOf(chair), Slice.Player.CharacterModel.Sitter, Structure.Grid.CellSize).Value;
+        SeatDrop = bare.Drop;
+        Eye = Seat.Value + Orientations.Matrix(chair.Rot).Apply(bare.Eye);
+        // What stands round the seat moves only its arms and tail: worked out again when that changes, on a worker.
+        var by = (Look: Structure.LookOf(chair), Beside: Beside(Structure, anchor, chair, bare.Sit, bare.Drop).ToArray());
+        if (by.Look == _sitsBy.Look && by.Beside.SequenceEqual(_sitsBy.Beside)) return;
+        if (by.Look != _sitsBy.Look) _sitter = bare.Pose;
+        else _sitter = Sitter;
+        _sitsBy = by;
         Slice.Player.Sitter who = Slice.Player.CharacterModel.Sitter;
-        who.Pose(SeatDrop, Sitter);
-        Vector3 eye = who.Eye + Vector3.Down * SeatDrop;
-        Eye = Seat.Value + Orientations.Matrix(chair.Rot).Apply(new N.Vector3(eye.X, eye.Y, eye.Z));
+        _sits = by.Beside.Length == 0 ? System.Threading.Tasks.Task.FromResult(bare.Pose) : System.Threading.Tasks.Task.Run(() => Rested(bare, who.Again(), by.Beside).Pose);
     }
 
     /// <summary>
@@ -713,14 +746,51 @@ public sealed partial class Vessel
     /// seat's -0.5..0.5 box (against the backrest, see <see cref="BlockType.SitPoint"/>), how far the seat stands over the floor
     /// under the feet, m, how the body sits on its pan (<see cref="Slice.Player.Sitter.SitOn"/>), and whether it fits: nothing of it, so
     /// seated, passes into any part of the seat (<see cref="Slice.Player.Sitter.Refusal"/>), its dress folded onto the seat's own parts. A body that doesn't fit a seat never sits in it.
-    /// Worked out once a look and body.
+    /// Worked out once a look and body (<see cref="SeatingOf"/>), and where it stands in a structure, with what stands round it too
+    /// (a desk drawn up to it: the forearms rest on its top, the dress folds onto it).
     /// </summary>
     public static (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits) Sitting(Structure s, in Block seat, Slice.Player.Sitter who = null, Int3? at = null)
     {
         who ??= Slice.Player.CharacterModel.Sitter;
-        BlockType look = s.LookOf(seat);
-        if (at == null && _sitting.TryGetValue((look, who), out var known)) return known;
-        float cell = s.Grid.CellSize;
+        Seating bare = SeatingOf(s.LookOf(seat), who, s.Grid.CellSize).Value;
+        if (at is not Int3 anchor) return (bare.Sit, bare.Drop, bare.Pose, bare.Fits);
+        var (pose, fits) = Rested(bare, who, Beside(s, anchor, seat, bare.Sit, bare.Drop).ToArray());
+        return (bare.Sit, bare.Drop, pose, fits);
+    }
+
+    /// <summary>A seat's answer for a body with nothing round it (<see cref="Sitting"/>): its own parts and the body's eye too, in the body's frame but the eye from its hips, m.</summary>
+    sealed record Seating(N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits, Aabb[] Own, N.Vector3 Eye);
+
+    /// <summary>Worked out once a look and body, by whoever asks first; whoever asks meanwhile waits for it.</summary>
+    static Lazy<Seating> SeatingOf(BlockType look, Slice.Player.Sitter who, float cell) => _seating.GetOrAdd((look, who), _ => new(() => Seated(look, who.Again(), cell)));
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(BlockType, Slice.Player.Sitter), Lazy<Seating>> _seating = new();
+
+    /// <summary>Every chair's seating for the sleeper, asked for on a worker with the first structure made: the first chair set down waits for none of it.</summary>
+    static void ReadyChairs(Structure s)
+    {
+        if (!_chairsReady.Add(s.Catalogue)) return;
+        Slice.Player.Sitter who = Slice.Player.CharacterModel.Sitter;
+        foreach (BlockType type in s.Catalogue.Types)
+            if (type != null && IsChair(type))
+                foreach (BlockType look in (type.Styles ?? new[] { type }).SelectMany(t => t.Forms ?? new[] { t }))
+                {
+                    Lazy<Seating> seating = SeatingOf(look, who, s.Grid.CellSize);
+                    System.Threading.Tasks.Task.Run(() => seating.Value);
+                }
+    }
+    static readonly HashSet<Catalogue> _chairsReady = new();
+
+    /// <summary>The pose with the forearms and the dress on the seat's own parts and what stands round it, and whether the body fits so.</summary>
+    static (Slice.Player.SitPose Pose, bool Fits) Rested(Seating seat, Slice.Player.Sitter who, IEnumerable<Aabb> beside)
+    {
+        Aabb[] parts = seat.Own.Concat(beside).ToArray();
+        Slice.Player.SitPose pose = who.Rested(seat.Drop, seat.Pose with { Seat = parts }, parts);
+        who.Pose(seat.Drop, pose);
+        return (pose, who.Fits(parts));
+    }
+
+    static Seating Seated(BlockType look, Slice.Player.Sitter who, float cell)
+    {
         N.Vector3 seatAt = look.Seat, size = look.Size.ToVector3() * cell, sit = seatAt;
         float drop = 0f;
         var pose = new Slice.Player.SitPose(0.09f, 0f);
@@ -743,13 +813,10 @@ public sealed partial class Vessel
             own = look.Parts.Concat(look.Detail).Select(Box).ToArray();
             pose = who.SitOn(drop, pan.Select(Box).ToList(), own);
         }
-        // Where it stands in a structure, what stands round it too (a desk drawn up to it: the forearms rest on its top, the dress folds onto it).
-        var parts = own.ToList();
-        if (at is Int3 anchor) parts.AddRange(Beside(s, anchor, seat, sit, drop));
-        pose = who.Rested(drop, pose with { Seat = parts.ToArray() }, parts);
-        who.Pose(drop, pose);
-        var sitting = (sit, drop, pose, who.Fits(parts));
-        return at == null ? _sitting[(look, who)] = sitting : sitting;
+        var seating = new Seating(sit, drop, pose, false, own, default);
+        (pose, bool fits) = Rested(seating, who, Array.Empty<Aabb>());
+        // The eye is the sitter's own as it sits there: at its face (the chair's old eye point is in the drawn chest, SeatedTest).
+        return seating with { Pose = pose, Fits = fits, Eye = (who.Eye + Vector3.Down * drop).ToNumerics() };
     }
 
     /// <summary>The parts of the blocks next to a seat above its floor, as boxes in its sitter's frame (feet at the origin, -z ahead), m.</summary>
@@ -782,7 +849,6 @@ public sealed partial class Vessel
         }
     }
     const float FloorTop = 0.01f;
-    static readonly Dictionary<(BlockType, Slice.Player.Sitter), (N.Vector3 Sit, float Drop, Slice.Player.SitPose Pose, bool Fits)> _sitting = new();
 
     /// <summary>Whether a body fits a seat (<see cref="Sitting"/>): whatever picks a seat for someone asks, and takes another or stands if not.</summary>
     public static bool Fits(Structure s, in Block seat, Slice.Player.Sitter who, Int3? at = null) => Sitting(s, seat, who, at).Fits;
@@ -817,14 +883,14 @@ public sealed partial class Vessel
             SitAt(anchor, held);
             return;
         }
-        foreach (var (p, b) in Structure.Blocks())
+        foreach (var (p, b) in Structure.Devices())
             if (IsChair(Structure.TypeOf(b)))
             {
                 SitAt(p, b);
                 return;
             }
         if (Seat != null) SeatLost?.Invoke();
-        Seat = null;
+        (Seat, _sitsBy) = (null, default);
     }
 
     /// <summary>The world-space box around some of the structure's chunks.</summary>

@@ -87,7 +87,7 @@ public sealed class StructureBar
             if (_version == s.Version) return _functions;
             _version = s.Version;
             var types = new HashSet<BlockType>();
-            foreach (var (_, b) in s.Blocks()) types.Add(s.TypeOf(b));
+            foreach (var (_, b) in s.Devices()) types.Add(s.TypeOf(b));
             _functions = new List<BarSlot>();
             foreach (BarKind k in Kinds)
             {
@@ -98,7 +98,7 @@ public sealed class StructureBar
             }
             _picks.Clear();
             _lit.Clear();
-            foreach (var (at, b) in s.Blocks())
+            foreach (var (at, b) in s.Devices())
             {
                 BlockType t = s.TypeOf(b);
                 if (_functions.FirstOrDefault(f => f.Act == BarAct.Select && (f.Type == t || f.Type == null && Brings(f.Kind, t))) is BarSlot pick) _picks.Add((at, pick));

@@ -89,16 +89,29 @@ public sealed class StructureStats
     /// <summary>m³ of sealed interior its Life Support units keep aired together (their air figures summed).</summary>
     public double LifeSupportAir;
 
-    public static StructureStats Compute(Structure s)
-    {
-        var st = new StructureStats { HasCore = s.Core != null, CargoSu = s.CargoSu };
-        var thrust = new double[6];
+    /// <summary>The hit points all its blocks have whole.</summary>
+    public double MaxHp;
 
-        foreach (var (_, b) in s.Blocks())
+    /// <summary>Every block's own figures summed, a chunk at a time (<see cref="Chunk.Counted"/>).</summary>
+    sealed class Sums
+    {
+        public int Blocks, Components, Containers, Generators, Lights, Thrusters;
+        public double Mass, MaxHp, Storage, Bank, BankMW, Capacitors, PowerOut, PowerUse, Air, PlateLoad, TurnLoad, ShieldLoad, GunLoad, Plates;
+        public readonly double[] Thrust = new double[6], ThrustLoad = new double[6];
+    }
+
+    static Sums Sum(Chunk chunk, Structure s)
+    {
+        var st = new Sums();
+        foreach (ushort i in chunk.Filled)
         {
+            Block b = chunk.Cells[i];
+            if (b.IsFiller) continue;
             BlockType t = s.TypeOf(b);
+            BlockStats own = s.StatsOf(b);
             st.Blocks++;
-            st.BlockMass += s.StatsOf(b).Mass;
+            st.Mass += own.Mass;
+            st.MaxHp += s.MaxHp(b);
             if (t.IsArmor) continue;
 
             st.Components++;
@@ -106,11 +119,11 @@ public sealed class StructureStats
             if (t.IsContainer)
             {
                 st.Containers++;
-                st.StorageRaw += t.Storage;
+                st.Storage += t.Storage;
             }
-            st.BankMJ += t.Charge;
+            st.Bank += t.Charge;
             st.BankMW += t.GivesMW;
-            if (!t.IsCore) st.CapacitorMJ += t.Charge;
+            if (!t.IsCore) st.Capacitors += t.Charge;
             if (t.Power > 0) { st.PowerOut += t.Power; st.Generators++; }
             else if (!(t.Switches && b.Off))
             {
@@ -120,16 +133,53 @@ public sealed class StructureStats
                 else if (t.Function == "shield") st.ShieldLoad += t.FullLoad;
                 else if (t.Function is "weapon" or "turret") st.GunLoad += t.FullLoad;
             }
-            if (t.Function == "hover") st._plates += t.Lift;
+            if (t.Function == "hover") st.Plates += t.Lift;
             if (t.IsLight) st.Lights++;
-            st.LifeSupportAir += t.Air;
+            st.Air += t.Air;
             if (t.IsThruster)
             {
                 st.Thrusters++;
                 // A thruster's exhaust leaves through its back (+Z), pushing the structure forward (-Z).
                 int push = (int)Orientations.ToWorld(b.Rot, Dir.NegZ);
-                thrust[push] += t.Thrust;
+                st.Thrust[push] += t.Thrust;
                 st.ThrustLoad[push] += t.FullLoad;
+            }
+        }
+        return st;
+    }
+
+    public static StructureStats Compute(Structure s)
+    {
+        var st = new StructureStats { HasCore = s.Core != null, CargoSu = s.CargoSu };
+        var thrust = new double[6];
+
+        foreach (Chunk chunk in s.Chunks.Values)
+        {
+            Sums c = chunk.Counted(s, Sum);
+            st.Blocks += c.Blocks;
+            st.Components += c.Components;
+            st.BlockMass += c.Mass;
+            st.MaxHp += c.MaxHp;
+            st.Containers += c.Containers;
+            st.StorageRaw += c.Storage;
+            st.BankMJ += c.Bank;
+            st.BankMW += c.BankMW;
+            st.CapacitorMJ += c.Capacitors;
+            st.PowerOut += c.PowerOut;
+            st.Generators += c.Generators;
+            st.PowerUse += c.PowerUse;
+            st.Lights += c.Lights;
+            st.LifeSupportAir += c.Air;
+            st.Thrusters += c.Thrusters;
+            st.PlateLoad += c.PlateLoad;
+            st.TurnLoad += c.TurnLoad;
+            st.ShieldLoad += c.ShieldLoad;
+            st.GunLoad += c.GunLoad;
+            st._plates += c.Plates;
+            for (int d = 0; d < 6; d++)
+            {
+                thrust[d] += c.Thrust[d];
+                st.ThrustLoad[d] += c.ThrustLoad[d];
             }
         }
         st._lift = thrust[(int)Dir.PosY];

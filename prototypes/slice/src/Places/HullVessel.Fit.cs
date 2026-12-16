@@ -351,7 +351,7 @@ public sealed partial class HullVessel
         for (int round = 0; round < 4; round++)
         {
             StructureStats st = StructureStats.Compute(S);
-            double bank = S.Blocks().Where(b => S.TypeOf(b.block).Function == "capacitor").Sum(b => S.TypeOf(b.block).GivesMW); // (no core yet: its stats count none)
+            double bank = S.Devices().Where(b => S.TypeOf(b.block).Function == "capacitor").Sum(b => S.TypeOf(b.block).GivesMW); // (no core yet: its stats count none)
             double need = StructureStats.Reserve * st.HoverMW(CoreMode.Flight, StructureStats.G), once = st.AtOnceMW(CoreMode.Flight, StructureStats.G);
             if (round > 0 && st.PowerOut >= need && bank >= once) return;
             Stack("generator", t => t.Power, st.PowerOut, need, round == 0 ? 2 : 0);

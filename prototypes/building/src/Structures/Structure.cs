@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Claims;
 
 namespace GalHack.Structures;
@@ -105,6 +106,78 @@ public sealed class Chunk
     public int Count;
 
     public static int Index(int x, int y, int z) => (x & Mask) | ((y & Mask) << Bits) | ((z & Mask) << (2 * Bits));
+
+    /// <summary>Where a cell of it is, by its index, from its first cell.</summary>
+    public static Int3 At(int i) => new(i & Mask, (i >> Bits) & Mask, i >> (2 * Bits));
+
+    /// <summary>The occupied cells, by index, in order.</summary>
+    public ushort[] Filled => _filled ??= Fill();
+    ushort[] _filled;
+
+    ushort[] Fill()
+    {
+        var filled = new ushort[Count];
+        for (int i = 0, n = 0; n < filled.Length; i++)
+            if (!Cells[i].IsEmpty) filled[n++] = (ushort)i;
+        return filled;
+    }
+
+    object[] _counts = Array.Empty<object>();
+
+    /// <summary>
+    /// What these cells alone come to (their mass, the faces they seal), counted once and kept until one of them changes: a whole
+    /// structure's answer is its chunks' put together, so a block changed costs its own chunk's count, however big the structure.
+    /// One count a type; a block's hit points are no part of any (<see cref="Structure.SetHp"/> changes none).
+    /// </summary>
+    public T Counted<T, TFrom>(TFrom from, Func<Chunk, TFrom, T> count) where T : class
+    {
+        foreach (object o in _counts) if (o is T known) return known;
+        T made = count(this, from);
+        _counts = _counts.Append(made).ToArray();
+        return made;
+    }
+
+    /// <summary>A cell of it changed: nothing counted from them holds.</summary>
+    internal void Changed()
+    {
+        _filled = null;
+        _counts = Array.Empty<object>();
+    }
+}
+
+/// <summary>One cell of a structure changed: what stood there and what stands there now, either empty. Plain data, all an edit comes down to.</summary>
+public readonly record struct CellChange(Int3 Cell, Block Was, Block Now);
+
+/// <summary>
+/// A structure's edits, cell by cell in the order made, whatever made them (the tool, a weapon, a storm, a piece cut loose): what is
+/// too slow to work out afresh after each is brought up to date from these. Each reader keeps its own place in it. Only so many are
+/// kept; a reader further behind than that works it out afresh.
+/// </summary>
+public sealed class ChangeRecord
+{
+    const int Most = 4096;
+    readonly List<CellChange> _kept = new();
+    long _first;
+    bool _read;
+
+    /// <summary>The place after the last change: where a reader that has just counted afresh goes on from.</summary>
+    public long End => _first + _kept.Count;
+
+    internal void Add(in CellChange change)
+    {
+        if (!_read) { _first++; return; } // (no reader yet: nothing to keep it for)
+        if (_kept.Count == Most) { _kept.RemoveRange(0, Most / 2); _first += Most / 2; }
+        _kept.Add(change);
+    }
+
+    /// <summary>The changes since a reader's place, which moves to the end; null if they are no longer all kept (it has never read, or is too far behind).</summary>
+    public List<CellChange> Since(ref long? place)
+    {
+        _read = true;
+        List<CellChange> since = place is long p && p >= _first ? _kept.GetRange((int)(p - _first), (int)(End - p)) : null;
+        place = End;
+        return since;
+    }
 }
 
 /// <summary>
@@ -224,6 +297,12 @@ public sealed class Structure
     /// <summary>Bumped on every edit, so derived data (stats, colliders) knows when to recompute. A door's swing is none (<see cref="Openings"/>).</summary>
     public int Version { get; private set; }
 
+    /// <summary>Every cell's change, in order.</summary>
+    public readonly ChangeRecord Changes = new();
+
+    /// <summary>Where its changes were last looked through for pieces cut loose (<see cref="Connectivity.SplitOff"/>): up to there it holds together.</summary>
+    internal long? Whole;
+
     /// <summary>
     /// Moves on whenever an opening does: a door swung, and every edit. What reads openings (the rooms and their air, the world's
     /// light) is worked out again by this; all else by <see cref="Version"/>, which a swing leaves alone.
@@ -245,7 +324,11 @@ public sealed class Structure
         was.Flags ^= BlockFlags.Open;
         if (!was.SameAs(block)) return false;
         foreach (Int3 cell in CellsOf(p, block))
-            if (_chunks.TryGetValue(ChunkOf(cell), out Chunk chunk)) chunk.Cells[Chunk.Index(cell.X, cell.Y, cell.Z)].Flags ^= BlockFlags.Open;
+            if (_chunks.TryGetValue(ChunkOf(cell), out Chunk chunk))
+            {
+                chunk.Cells[Chunk.Index(cell.X, cell.Y, cell.Z)].Flags ^= BlockFlags.Open;
+                chunk.Changed(); // (what its cells seal)
+            }
         _swings++;
         Swung.Add(p);
         return true;
@@ -406,7 +489,9 @@ public sealed class Structure
         if (was && Core == p) Core = null;
         if (was && cell.IsFiller) _fillers--;
         else if (was && Catalogue.Types[cell.Type].Multi) MultiCellBlocks--;
+        Changes.Add(new CellChange(p, cell, block));
         cell = block;
+        chunk.Changed();
         if (now && block.IsFiller) _fillers++;
         else if (now && Catalogue.Types[block.Type].Multi) MultiCellBlocks++;
         if (now && !block.IsFiller && Catalogue.Types[block.Type].IsCore) Core = p;
@@ -549,17 +634,28 @@ public sealed class Structure
             if (!b.IsFiller) yield return (p, b);
     }
 
+    /// <summary>Every block that does something, once, at its anchor: all but the armour. What looks for a kind of device walks these, never the hull.</summary>
+    public IEnumerable<(Int3 pos, Block block)> Devices()
+    {
+        foreach (var (c, chunk) in _chunks)
+        {
+            Int3 origin = ChunkOrigin(c);
+            foreach (ushort i in chunk.Counted(this, static (own, s) => new DeviceCells(own.Filled.Where(i => !own.Cells[i].IsFiller && !s.TypeOf(own.Cells[i]).IsArmor).ToArray())).At)
+                if (!chunk.Cells[i].IsEmpty) yield return (origin + Chunk.At(i), chunk.Cells[i]);
+        }
+    }
+
+    /// <summary>Where a chunk's devices are anchored (<see cref="Devices"/>).</summary>
+    sealed record DeviceCells(ushort[] At);
+
     /// <summary>Every occupied cell, fillers included: what space, air and light want.</summary>
     public IEnumerable<(Int3 pos, Block block)> Cells()
     {
         foreach (var (c, chunk) in _chunks)
         {
             Int3 origin = ChunkOrigin(c);
-            for (int i = 0; i < Chunk.Volume; i++)
-            {
-                if (chunk.Cells[i].IsEmpty) continue;
-                yield return (origin + new Int3(i & Chunk.Mask, (i >> Chunk.Bits) & Chunk.Mask, i >> (2 * Chunk.Bits)), chunk.Cells[i]);
-            }
+            foreach (ushort i in chunk.Filled)
+                if (!chunk.Cells[i].IsEmpty) yield return (origin + Chunk.At(i), chunk.Cells[i]);
         }
     }
 
@@ -569,14 +665,23 @@ public sealed class Structure
         if (_boundsVersion == Version) return (_min, _max);
         _min = new Int3(int.MaxValue, int.MaxValue, int.MaxValue);
         _max = new Int3(int.MinValue, int.MinValue, int.MinValue);
-        foreach (var (p, _) in Cells())
+        foreach (var (c, chunk) in _chunks)
         {
-            _min = Int3.Min(_min, p);
-            _max = Int3.Max(_max, p);
+            Extent e = chunk.Counted(c, static (chunk, c) =>
+            {
+                Int3 min = Chunk.At(chunk.Filled[0]), max = min;
+                foreach (ushort i in chunk.Filled) (min, max) = (Int3.Min(min, Chunk.At(i)), Int3.Max(max, Chunk.At(i)));
+                return new Extent(ChunkOrigin(c) + min, ChunkOrigin(c) + max);
+            });
+            _min = Int3.Min(_min, e.Min);
+            _max = Int3.Max(_max, e.Max);
         }
         _boundsVersion = Version;
         return (_min, _max);
     }
+
+    /// <summary>A chunk's smallest and largest occupied cell.</summary>
+    sealed record Extent(Int3 Min, Int3 Max);
 
     // ---- What a block's faces do -----------------------------------------------------------
 
@@ -640,7 +745,12 @@ public sealed class Structure
     /// <summary>Two neighbouring blocks are joined if both touch their shared face (structural connection).</summary>
     public bool Joined(Int3 a, Dir d)
     {
-        if (!TryGet(a, out Block ba) || !TryGet(a + d.Vec(), out Block bb)) return false;
+        return TryGet(a, out Block ba) && TryGet(a + d.Vec(), out Block bb) && Joined(ba, bb, d);
+    }
+
+    /// <summary>The same of two blocks in hand, the second next to the first that way.</summary>
+    public bool Joined(in Block ba, in Block bb, Dir d)
+    {
         // The cells of one block always hold together.
         if ((ba.IsFiller || bb.IsFiller) && ba.Type == bb.Type && ba.ToAnchor - bb.ToAnchor == d.Vec()) return true;
         return (Catalogue.TouchMask(ba) & (1 << (int)d)) != 0 && (Catalogue.TouchMask(bb) & (1 << (int)d.Opposite())) != 0;

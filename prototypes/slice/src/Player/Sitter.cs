@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -35,7 +36,11 @@ public sealed class Sitter
     /// <summary>Each piece's triangles in the piece's own frame, and of them its dress (its cloth, <see cref="Prim.Cloth"/>) and the rest.</summary>
     readonly List<Vector3[]>[] _drawn, _cloth, _bare;
 
-    Sitter(HumanRig rig) => (Rig, _drawn, _cloth, _bare) = (rig, Drawn(rig, q => true), Drawn(rig, q => q.Cloth), Drawn(rig, q => !q.Cloth));
+    Sitter(HumanRig rig) => (Rig, _drawn, _cloth, _bare, _goals) = (rig, Drawn(rig, q => true), Drawn(rig, q => q.Cloth), Drawn(rig, q => !q.Cloth), new());
+    Sitter(Sitter of) => (Rig, _drawn, _cloth, _bare, _goals) = (new HumanRig(of.Rig.Species), of._drawn, of._cloth, of._bare, of._goals);
+
+    /// <summary>The same body on a rig of its own, for a worker to pose: the arms' goals it works out are known to the body itself too.</summary>
+    public Sitter Again() => new(this);
 
     /// <summary>Each piece's triangles of the parts that are <paramref name="which"/>, in the piece's frame.</summary>
     static List<Vector3[]>[] Drawn(HumanRig rig, Func<Prim, bool> which) => rig.Layout.Pieces.Select(p =>
@@ -313,7 +318,7 @@ public sealed class Sitter
     {
         Aabb? rest = side == 0 ? pose.Rest0 : pose.Rest1;
         var key = (drop, pose with { Rest0 = side == 0 ? rest : null, Rest1 = side == 1 ? rest : null }, side);
-        if (_goals.TryGetValue(key, out var known)) { SetArmWhy(side, _armBlocked[key]); return known; }
+        if (_goals.TryGetValue(key, out var known)) { SetArmWhy(side, known.Blocked); return known.Goal; }
         Rig.Drive(new Gesture { Feet = Vector3.Up * Lift(F, drop, pose.Rise), Sit = 1f });
         Legs(Rig, F, pose.Tilt, pose.Swing);
         Aabb[] seat = pose.Seat ?? Array.Empty<Aabb>();
@@ -327,12 +332,12 @@ public sealed class Sitter
             if (why == null) break;
             blocked.Add($"{blocked.Count + 1}: {why}");
         }
-        SetArmWhy(side, _armBlocked[key] = string.Join("; ", blocked));
-        return _goals[key] = last;
+        _goals[key] = (last, string.Join("; ", blocked));
+        SetArmWhy(side, _goals[key].Blocked);
+        return last;
     }
-    readonly Dictionary<(float, SitPose, int), (Vector3 Wrist, Vector3 Pole, Vector3 Palm, HandShape Shape)> _goals = new();
-    /// <summary>What blocked each of a seated arm's poses in order (<see cref="Poses"/>; the last is the hanging one), the goal's own key: those before the one it took.</summary>
-    readonly Dictionary<(float, SitPose, int), string> _armBlocked = new();
+    /// <summary>The goals worked out, each with what blocked the arm's poses before the one it took, in order (<see cref="Poses"/>; the last is the hanging one). One for a body and those on rigs of their own (<see cref="Again"/>).</summary>
+    readonly ConcurrentDictionary<(float, SitPose, int), ((Vector3 Wrist, Vector3 Pole, Vector3 Palm, HandShape Shape) Goal, string Blocked)> _goals;
     string _armWhy0 = "", _armWhy1 = "";
     /// <summary>What blocked each of a seated arm's poses before the one it took (<see cref="Goal"/>), as last posed; empty where the first cleared.</summary>
     public string ArmWhy(int side) => side == 0 ? _armWhy0 : _armWhy1;

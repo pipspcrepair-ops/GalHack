@@ -341,7 +341,7 @@ public sealed partial class StructurePower
         _functions.Clear();
         _blockIds.Clear();
         _generators = _solar = _bankMJ = _bankMW = ShieldMaxHp = _shieldRecharge = 0;
-        foreach (var (cell, b) in _s.Blocks())
+        foreach (var (cell, b) in _s.Devices())
         {
             if (b.Broken) continue; // does nothing, draws nothing
             BlockType t = _s.TypeOf(b);

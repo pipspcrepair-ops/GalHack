@@ -41,22 +41,47 @@ public readonly record struct MassProperties(float Mass, Vector3 CenterOfMass, V
 {
     public static MassProperties Of(IEnumerable<(Vector3 position, float mass)> points, float cell)
     {
-        double m = 0, x = 0, y = 0, z = 0, xx = 0, yy = 0, zz = 0;
-        foreach (var (p, mass) in points)
-        {
-            m += mass;
-            x += p.X * (double)mass;
-            y += p.Y * (double)mass;
-            z += p.Z * (double)mass;
-            xx += p.X * (double)p.X * mass;
-            yy += p.Y * (double)p.Y * mass;
-            zz += p.Z * (double)p.Z * mass;
-        }
-        if (m <= 0) return default;
-        double cx = x / m, cy = y / m, cz = z / m, own = m * cell * cell / 6.0;
+        var sums = new MassSums();
+        foreach (var (p, mass) in points) sums.Add(p, mass);
+        return sums.About(cell);
+    }
+}
+
+/// <summary>Masses summed as points come in, and sums with sums (a structure's, chunk by chunk): what <see cref="MassProperties"/> is worked out from.</summary>
+public sealed class MassSums
+{
+    double _m, _x, _y, _z, _xx, _yy, _zz;
+
+    public void Add(Vector3 p, float mass)
+    {
+        _m += mass;
+        _x += p.X * (double)mass;
+        _y += p.Y * (double)mass;
+        _z += p.Z * (double)mass;
+        _xx += p.X * (double)p.X * mass;
+        _yy += p.Y * (double)p.Y * mass;
+        _zz += p.Z * (double)p.Z * mass;
+    }
+
+    public void Add(MassSums o)
+    {
+        _m += o._m;
+        _x += o._x;
+        _y += o._y;
+        _z += o._z;
+        _xx += o._xx;
+        _yy += o._yy;
+        _zz += o._zz;
+    }
+
+    /// <summary>The whole's mass, its centre and its moments about it, each point a cube <paramref name="cell"/> wide.</summary>
+    public MassProperties About(float cell)
+    {
+        if (_m <= 0) return default;
+        double cx = _x / _m, cy = _y / _m, cz = _z / _m, own = _m * cell * cell / 6.0;
         // Second moments about the centre (parallel axes), and each cube's own.
-        double sx = xx - m * cx * cx, sy = yy - m * cy * cy, sz = zz - m * cz * cz;
-        return new MassProperties((float)m, new Vector3((float)cx, (float)cy, (float)cz), new Vector3((float)(sy + sz + own), (float)(sx + sz + own), (float)(sx + sy + own)));
+        double sx = _xx - _m * cx * cx, sy = _yy - _m * cy * cy, sz = _zz - _m * cz * cz;
+        return new MassProperties((float)_m, new Vector3((float)cx, (float)cy, (float)cz), new Vector3((float)(sy + sz + own), (float)(sx + sz + own), (float)(sx + sy + own)));
     }
 }
 

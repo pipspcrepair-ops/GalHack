@@ -10,7 +10,7 @@ namespace BlockBuilding;
 
 /// <summary>
 /// Meshing checks and timings: a few exact triangle counts, then a 20,000-block structure meshed
-/// from scratch and edited one block at a time (each edit rebuilds only its dirty chunks).
+/// from scratch. (What one block edited costs in play is the slice's BlockFreezeTest.)
 /// </summary>
 public static class MeshBenchmark
 {
@@ -75,36 +75,12 @@ public static class MeshBenchmark
         total.Stop();
         s.DirtyChunks.Clear();
 
-        // Single-block edits: knock out or add a block, then remesh what it dirtied.
-        var rng = new Random(7);
-        var (min, max) = s.Bounds();
-        var edits = new List<double>();
-        int remeshed = 0;
-        for (int i = 0; i < 60; i++)
-        {
-            var p = new Int3(rng.Next(min.X, max.X + 1), rng.Next(min.Y, max.Y + 1), rng.Next(min.Z, max.Z + 1));
-            if (p == s.Core) continue;
-            var sw = Stopwatch.StartNew();
-            if (s.Has(p)) s.Clear(p);
-            else s.Set(p, Building.Make(s, steel));
-            foreach (Int3 c in s.DirtyChunks)
-            {
-                ChunkMesher.ToMesh(ChunkMesher.Build(s, c))?.Dispose();
-                remeshed++;
-            }
-            s.DirtyChunks.Clear();
-            sw.Stop();
-            edits.Add(sw.Elapsed.TotalMilliseconds);
-        }
-
         GD.Print($"      {blocks} blocks in {chunks} chunks of 16³, {triangles:N0} triangles, {boxes} collider boxes, {hulls} convex hulls");
         GD.Print($"      full build: {total.Elapsed.TotalMilliseconds:0.0} ms total ({buildMs:0.0} ms meshing, {uploadMs:0.0} ms making ArrayMeshes), " +
                  $"{times.Average():0.00} ms average per chunk, {times.Max():0.00} ms worst chunk");
         GD.Print($"      first (cold, JIT compiling) pass: {cold.Elapsed.TotalMilliseconds:0.0} ms");
-        GD.Print($"      single-block edit: {edits.Average():0.00} ms average, {edits.Max():0.00} ms worst ({remeshed / (double)edits.Count:0.0} chunks rebuilt per edit)");
         check(blocks >= 20_000, $"benchmark structure has {blocks} blocks");
         check(total.Elapsed.TotalMilliseconds < 3000, $"a 20,000-block structure meshes in {total.Elapsed.TotalMilliseconds:0} ms");
-        check(edits.Average() < 16, $"a single-block edit remeshes within a 60 fps frame ({edits.Average():0.0} ms)");
     }
 
     static int Triangles(Structure s)

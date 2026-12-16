@@ -97,16 +97,20 @@ public partial class PowerTest
         // Shot to nothing its generator breaks, and stays broken through a save until it is repaired to full.
         Int3 gen = new(2, 0, 0);
         float max = s.MaxHp(s.Get(gen));
+        double ShieldLoad() => StructureStats.Compute(s).ShieldLoad; // counted a chunk at a time: a mark that left a count standing shows here
+        double whole = ShieldLoad();
         hull = p.Absorb(most * 2);
         Run(p, 20, doing);
         Check(hull > 0 && s.Get(gen).Broken && s.Get(gen).Hp == max * 0.25f && Damage.Bucket(s.Get(gen).Hp, max) == 3 && p.ShieldMaxHp == 0 && p.ShieldHp == 0 && p.DrawMW == 0,
             $"a hit past its points takes it to nothing and {hull:F0} goes through: its generator breaks, a quarter of its health left, dark and drawing nothing 20 s on");
+        double broken = ShieldLoad();
         Structure back = Blueprint.Load(Blueprint.Save(s), data.Catalogue, out List<string> wrong);
         Check(wrong.Count == 0 && back.Get(gen).Broken && MathF.Abs(back.Get(gen).Hp - s.Get(gen).Hp) < 0.1f, "saved and loaded, it is still broken");
         Building.Repair(s, gen, 0.5f);
         Run(p, 1, doing);
         Check(s.Get(gen).Broken && p.ShieldHp == 0, "repaired by half, it does nothing yet");
         Building.Repair(s, gen);
+        Check(whole == mw && broken == 0 && ShieldLoad() == mw, $"its stats count its {whole:F1} MW whole, {broken:F1} broken and {ShieldLoad():F1} repaired");
         p.Tick(1.0 / 60, true, false, doing);
         Check(!s.Get(gen).Broken && p.ShieldRecharging && p.ShieldHp > 0 && p.ShieldHp < most * 0.1, "repaired to full, it works again and builds up from nothing");
         Run(p, most / recharge + 1, doing);

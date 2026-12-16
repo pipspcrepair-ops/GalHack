@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
@@ -19,16 +20,16 @@ public partial class VesselFx : Node3D
     Vessel _vessel;
     readonly List<(MeshInstance3D flame, Vector3 nozzle, Vector3 exhaust, Vector3 push)> _flames = new();
     readonly List<(MeshInstance3D strut, MeshInstance3D foot)> _legs = new();
+    /// <summary>The engines and legs those were made for.</summary>
+    List<(Vector3 at, Vector3 push)> _nozzles;
 
     /// <summary>Extra flame on every engine, 0..1 (the pod's retro burn on the way down).</summary>
     public float Burn;
 
+    /// <summary>Made for a vessel as it stands: again after an edit, only if its engines or its legs are not the same ones.</summary>
     public void Setup(Vessel vessel)
     {
         _vessel = vessel;
-        foreach (Node child in GetChildren()) child.QueueFree();
-        _flames.Clear();
-        _legs.Clear();
         _flame ??= new StandardMaterial3D
         {
             AlbedoColor = new Color(Flame, 0.85f), EmissionEnabled = true, Emission = Flame, EmissionEnergyMultiplier = 3f,
@@ -38,7 +39,11 @@ public partial class VesselFx : Node3D
         };
         _strut ??= new StandardMaterial3D { AlbedoColor = Strut, Roughness = 0.5f, Metallic = 0.4f };
         _foot ??= new StandardMaterial3D { AlbedoColor = Foot, Roughness = 0.7f };
-        if (vessel.Spec == null) return;
+        if (vessel.Spec == null)
+        {
+            Clear();
+            return;
+        }
 
         float cell = vessel.Structure.Grid.CellSize;
         var nozzles = new List<(Vector3 at, Vector3 push)>();
@@ -50,6 +55,9 @@ public partial class VesselFx : Node3D
             for (int i = 0; i < 4; i++)
                 nozzles.Add((new Vector3((i % 2 == 0 ? min.X + 1 : max.X - 1) * cell, (min.Y - 0.5f) * cell, (i / 2 == 0 ? min.Z + 1 : max.Z - 1) * cell), Vector3.Up));
         }
+        if (_nozzles != null && nozzles.SequenceEqual(_nozzles) && vessel.Spec.LandingGear.Count == _legs.Count) return;
+        Clear();
+        _nozzles = nozzles;
         foreach (var (position, facing) in nozzles)
         {
             Vector3 push = facing, exhaust = -push;
@@ -73,6 +81,14 @@ public partial class VesselFx : Node3D
             _legs.Add((strut, foot));
         }
         Refresh();
+    }
+
+    void Clear()
+    {
+        foreach (Node child in GetChildren()) child.QueueFree();
+        _flames.Clear();
+        _legs.Clear();
+        _nozzles = null;
     }
 
     public override void _PhysicsProcess(double delta) => Refresh();

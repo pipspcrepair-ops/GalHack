@@ -40,6 +40,7 @@ public sealed partial class Vessel
         Power.Sun = SunOnPanels();
         Power.ShieldsOn = SystemOn(StructureBar.Shields);
         Bar.Cool(dt);
+        TickRooms();
         Structure.TickSpools((float)dt); // its parts' spin, on the sim's tick (the mesh only turns them by their clocks)
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
         _healing.Clear();
@@ -77,7 +78,7 @@ public sealed partial class Vessel
             if (_sendsAt == Structure.Version) return _sendMW;
             _sendsAt = Structure.Version;
             _sendMW = 0;
-            foreach (var (_, b) in Structure.Blocks())
+            foreach (var (_, b) in Structure.Devices())
                 if (Structure.TypeOf(b) is { IsTeleporter: true } t) _sendMW = System.Math.Max(_sendMW, -t.Power);
             return _sendMW;
         }

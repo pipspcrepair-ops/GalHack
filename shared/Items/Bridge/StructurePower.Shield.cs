@@ -43,7 +43,7 @@ public sealed partial class StructurePower
         double taken = Math.Min(ShieldHp, amount);
         ShieldHp -= taken;
         if (ShieldHp <= 0)
-            foreach (Int3 cell in _s.Blocks().Where(b => _rules.Shields.ContainsKey(_s.TypeOf(b.block).Id)).Select(b => b.pos).ToList()) _s.Break(cell);
+            foreach (Int3 cell in _s.Devices().Where(b => _rules.Shields.ContainsKey(_s.TypeOf(b.block).Id)).Select(b => b.pos).ToList()) _s.Break(cell);
         return amount - taken;
     }
 

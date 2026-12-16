@@ -87,7 +87,7 @@ public static partial class SmallCraft
         StructureStats st = StructureStats.Compute(s);
         double m = Math.Max(st.Mass, 1e-3);
         if (!st.HasCore) return "no core";
-        if (!s.Blocks().Any(b => s.TypeOf(b.block).IsCommandChair)) return "no command chair";
+        if (!s.Devices().Any(b => s.TypeOf(b.block).IsCommandChair)) return "no command chair";
         if (st.PowerFault(CoreMode.Flight, gravity) is string power) return power;
         if (st.Containers == 0) return "nowhere for its fuel";
         if (st.Thrust[(int)Dir.PosY] < needs.Lift * m * gravity) return $"lift {st.Thrust[(int)Dir.PosY]:0} of {needs.Lift * m * gravity:0} kN";
@@ -99,7 +99,7 @@ public static partial class SmallCraft
         return null;
     }
 
-    static float Torque(Structure s) => s.Blocks().Where(b => s.TypeOf(b.block).Function == "gyro").Sum(b => s.TypeOf(b.block).Torque);
+    static float Torque(Structure s) => s.Devices().Where(b => s.TypeOf(b.block).Function == "gyro").Sum(b => s.TypeOf(b.block).Torque);
 
     // ---- Laying it out ------------------------------------------------------------------------------------
 
