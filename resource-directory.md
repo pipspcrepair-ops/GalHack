@@ -106,7 +106,7 @@ words: underground, sealed, bunker, bunkers, metro, tunnel, tunnels, sewer, habi
 ### Planets, terrain, water and weather
 words: planet, planets, world, worlds, moon, moons, terrain, landform, landforms, water, ocean, ice, lava, gravity, atmosphere, air, weather, biome, biomes, climate
 - rules: world-layers.md; DESIGN.md > 4. World generation; decisions.md > No weather telegraphs; world-themes.md; offworld-audit.md
-- lessons: floorplan-refs/15-spaceengine-lessons.md > Classing: the world's facts first; floorplan-refs/15-spaceengine-lessons.md > Water, ice and lava; floorplan-refs/15-spaceengine-lessons.md > Landforms; floorplan-refs/15-spaceengine-lessons.md > Looks; floorplan-refs/15-spaceengine-lessons.md > The parameter list in short; floorplan-refs/20-alien-structures-lessons.md > World physics
+- lessons: research/riparian-banks.md; floorplan-refs/15-spaceengine-lessons.md > Classing: the world's facts first; floorplan-refs/15-spaceengine-lessons.md > Water, ice and lava; floorplan-refs/15-spaceengine-lessons.md > Landforms; floorplan-refs/15-spaceengine-lessons.md > Looks; floorplan-refs/15-spaceengine-lessons.md > The parameter list in short; floorplan-refs/20-alien-structures-lessons.md > World physics
 - references: empyrion-refs; reference-photos/terrain; reference-photos/landforms; reference-photos/weather; the exoplanet weather paper (A&A 2023); unprocessed-empyrion-methods.md (raw notes, unchecked)
 
 ### Stars, systems and space
