@@ -320,7 +320,7 @@ public static partial class Looks
         if (minus) s.Rect("+z", 0, 0, 0.008f, 1.9f, DARK);
         for (int k = 0; k < 3; k++) s.Recess(new Sheet.Hollow("+z", R(0.15f - x0, 1.55f + k * 0.08f, 0.6f - x0, 1.58f + k * 0.08f), 0.015f, DARK, DARK));
         var cup = s.Recess(new Sheet.Hollow("+z", R(0.705f - x0, 0.92f, 0.795f - x0, 1.18f), 0.03f, DARK, DARK));
-        s.Stand(cup, R(0.735f - x0, 0.95f, 0.765f - x0, 1.15f), FRAME);
+        cup.Stand(R(0.735f - x0, 0.95f, 0.765f - x0, 1.15f), FRAME);
         foreach (var (u, v, w, h) in new[] { (LockerLampU, LockerLampV, 0.04f, 0.025f), (LockerMarksU, LockerMarksV, 0.1f, 0.04f) })
         {
             // At the same place on every door, joined or not: the game draws on them there (LockerFace).

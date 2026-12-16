@@ -48,6 +48,7 @@
     <!-- Presentation helpers with no scene of their own: building's block mesher and livery
          material; planet-surface's planet build, voxel and far-ring meshing, palette and sky data. -->
     <Compile Include="..\building\src\Presentation\ChunkMesher.cs" />
+    <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
     <Compile Include="..\building\src\Presentation\DamageFx.cs" />
     <Compile Include="..\planet-surface\src\World\PlanetWorld.cs" />
