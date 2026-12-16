@@ -50,6 +50,7 @@
     <Compile Include="..\building\src\Presentation\ChunkMesher.cs" />
     <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
+    <Compile Include="..\building\src\Presentation\SignSet.cs" />
     <Compile Include="..\building\src\Presentation\DamageFx.cs" />
     <Compile Include="..\planet-surface\src\World\PlanetWorld.cs" />
     <Compile Include="..\planet-surface\src\World\BuildContext.cs" />

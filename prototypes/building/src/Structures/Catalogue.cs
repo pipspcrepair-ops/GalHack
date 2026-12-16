@@ -122,6 +122,8 @@ public sealed class PartFinish
     public int Metal = -1;
     /// <summary>A symbol shown on the part's faces: lit on a screen (a glow part), stencilled on anything else.</summary>
     public DeviceSymbol Symbol;
+    /// <summary>A sign of the set painted on the part, over its finish (<see cref="Structures.Sign"/>).</summary>
+    public Sign Sign;
     /// <summary>A glow that moves: a slow pulse, a blinking lamp.</summary>
     public LightAnim Anim;
     /// <summary>A status light that is out while its structure has no power: unlit, its glass dark grey with no hue (the grav lift's LEDs).</summary>

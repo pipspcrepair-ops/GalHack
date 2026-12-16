@@ -139,6 +139,13 @@ public static partial class Looks
                 return this;
             }
 
+            /// <summary>A sign of the set painted on its back (<see cref="Sheet.Sign"/>): its middle in the mouth's (u, v), its width in true metres, <paramref name="on"/> the back's colour.</summary>
+            public Rec Sign(string name, float u, float v, float size, uint on)
+            {
+                _s.Signed(name, On(u, v, Depth), _ev, _d, size, on, _mount);
+                return this;
+            }
+
             /// <summary>A piece standing <paramref name="height"/> (unset, to <see cref="StandOff"/> short of the face) off its back, its outline convex: a rim, rib, fin or lens.</summary>
             public Rec Stand((float U, float V)[] outline, uint col, bool glow = false, float? height = null)
             {

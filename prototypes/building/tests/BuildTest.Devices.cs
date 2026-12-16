@@ -31,6 +31,7 @@ public partial class BuildTest
         Run("Styles: picked per placement, sealed by their own shape, saved in a blueprint, A when none is named", TestStyles);
         Run("Drawn looks: every kind's styles, seals as the sheet labels them, and every moving piece's sweep inside its box", TestDrawnLooks);
         Run("Device sides: each names what it shows, none a copy of another, every recess in hull", TestDeviceSides);
+        Run("Device signs: in the set, inside their faces, square and the right way round", TestDeviceSigns);
         Run("Ship weapons: own forms, the mount face their only seal, turrets aimed inside their box, clear arcs and lines of fire", TestWeapons);
     }
 

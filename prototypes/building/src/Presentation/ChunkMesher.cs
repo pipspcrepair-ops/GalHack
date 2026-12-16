@@ -157,7 +157,9 @@ public sealed class MeshBuffers
             int code = (int)(c.A * 255f), flags = (int)uv2.Y;
             var slot = (Dir)(code & 7);
             vertices[i] = made.Vertices[i] + by;
-            uvs[i] = made.UVs[i] + new Vector2(cell.Dot(Rights[(int)slot]), cell.Dot(Ups[(int)slot]));
+            // (a sign's is its place on its picture, wherever it stands)
+            uvs[i] = (flags & BlockMaterials.SignMark) == BlockMaterials.SignMark ? made.UVs[i]
+                : made.UVs[i] + new Vector2(cell.Dot(Rights[(int)slot]), cell.Dot(Ups[(int)slot]));
             // (its alpha says which way the face lies, and whether it is a light: ChunkMesher.AddPart)
             colors[i] = (flags >> BlockMaterials.DamageShift & 3) == 0 ? new Color(c, 1f)
                 : ChunkMesher.WithSeed(c, ChunkMesher.FaceSeed(at, (code & ChunkMesher.GlowSeed) != 0 ? Dir.PosX : slot));
@@ -829,6 +831,7 @@ public static class ChunkMesher
             // Paint on a body face is the player's coat over the body's own finish: it wins. Every other piece keeps its finish.
             if (style != PartStyle.Body || d.Paint[slot] == null) look = Finished(look, finish);
             if (finish.Symbol != DeviceSymbol.None) look = WithSymbol(look, finish.Symbol, _poly.AsSpan(0, points.Length), slot, size);
+            if (finish.Sign is Sign paint) look = Signed(look, paint);
         }
         // Which way it faces goes in the alpha, for what is worked out where one stands (MeshBuffers.AddStanding): its pattern
         // and its wear's seed. A device's lights share one seed, so a damaged one flickers as a whole.
@@ -840,6 +843,7 @@ public static class ChunkMesher
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
         target.Moving = null;
+        if (part.Finish?.Sign is Sign sign) Picture(sign, bt, poly, target);
     }
 
     /// <summary>In a device's face's alpha, past its slot: it is a light.</summary>
@@ -982,6 +986,21 @@ public static class ChunkMesher
         // A symbol and a moving lamp would both ride in the accent: a screen holds steady.
         flags &= ~(7 << LightSettings.AnimShift);
         return look with { Accent = packed, Flags = flags };
+    }
+
+    /// <summary>A sign painted over a polygon's look: its picture's layer rides in the accent, and the polygon keeps its colour, surface, wear and damage. Paint never glows.</summary>
+    static FaceLook Signed(FaceLook look, Sign sign) =>
+        look with { Accent = (uint)sign.Layer, Flags = look.Flags & ~(1 << BlockMaterials.GlowShift | 7 << LightSettings.AnimShift) | BlockMaterials.SignMark };
+
+    /// <summary>The polygon just added shows a sign: its UV is its place on the picture, from its own points in its block's frame (the shader works out its face's).</summary>
+    static void Picture(Sign sign, BlockType t, Polygon poly, MeshBuffers into)
+    {
+        int first = into.VertexCount - poly.Points.Length;
+        for (int i = 0; i < poly.Points.Length; i++)
+        {
+            System.Numerics.Vector2 at = sign.On(poly.Points[i], t.Size);
+            into.UVs[first + i] = new Vector2(at.X, at.Y);
+        }
     }
 
     static int Set(int flags, int shift, int mask, int value) => (flags & ~(mask << shift)) | ((value & mask) << shift);
