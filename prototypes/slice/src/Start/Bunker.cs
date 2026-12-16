@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
-using PhysicsSandbox.Bridges;
 using PlanetSurface.Poi;
 using Slice.Player;
 using Slice.Surface;
@@ -28,61 +26,14 @@ namespace Slice.Start;
 /// </summary>
 public sealed class Bunker
 {
-    const int RoomX = BuriedPlan.RoomX, RoomZ = BuriedPlan.RoomZ, RoomTop = BuriedPlan.RoomTop;
-    const float Cell = BuriedPlan.Cell, Floor = BuriedPlan.Floor, WellMid = BuriedPlan.WellMid, WellOuter = BuriedPlan.WellOuter;
-
     /// <summary>The world's site for it (its family's, sleeper_bunker), and the plan its siting rule made there.</summary>
     public PoiSite Site { get; private set; }
     BuriedPlan Plan => Site.Buried;
 
     /// <summary>Its structure: the Sleepers' base.</summary>
     public Vessel Ruin { get; private set; }
-    public int Steps => Plan.Steps;
-    public float Heading => Plan.Heading;
-    public N.Vector3 Origin => Plan.Origin;
-
-    public Vector3 RoomCentre => At(new Vector3(0f, Floor, 0f));
-    public Vector3 Door => At(new Vector3(WellMid, Floor, -RoomZ * Cell));
-    /// <summary>The top step, and the ground a few metres beyond it (outside).</summary>
-    public Vector3 StairTop => At(new Vector3(WellMid, Floor + Steps * Cell, StepZ(Steps) - Floor));
-    public Vector3 Outside => Plan.Exit.ToGodot();
-    /// <summary>The walk from a cryopod to the open air, waypoint by waypoint (and back in, reversed).</summary>
-    public IReadOnlyList<Vector3> WayOut(CryoPod from)
-    {
-        var w = new List<Vector3> { from.Front, At(new Vector3(0f, Floor, -1.2f)), Door, At(new Vector3(WellMid, Floor, StepZ(0))) };
-        for (int k = 4; k < Steps; k += 4) w.Add(At(new Vector3(WellMid, Floor + k * Cell, StepZ(k) - Floor)));
-        w.Add(StairTop);
-        w.Add(Outside);
-        return w;
-    }
-
-    /// <summary>Whether a point (at any height) is over the bunker's chamber or stairwell, or within a margin of them.</summary>
-    public bool Over(Vector3 p, float margin) => Plan.Over(p.ToNumerics(), margin);
-
-    /// <summary>Whether a point (at any height) is on the bunker's block of ground or within a margin of it (<see cref="BuriedPlan.OnMound"/>).</summary>
-    public bool OnMound(Vector3 p, float margin) => Plan.OnMound(p.ToNumerics(), margin);
-
-    /// <summary>
-    /// The bunker's footprint as a flat rectangle (chamber and stairwell together): its middle, the direction of its own X, and its
-    /// half sizes along X and Z.
-    /// </summary>
-    public (Vector3 Centre, Vector3 Along, float HalfX, float HalfZ) Footprint()
-    {
-        float z0 = StepZ(Steps) - 0.5f, z1 = RoomZ * Cell + Floor, hx = RoomX * Cell + Floor; // the stairwell is narrower than the room
-        Vector3 mid = At(new Vector3(0f, 0f, (z0 + z1) * 0.5f));
-        return (mid, At(new Vector3(1f, 0f, (z0 + z1) * 0.5f)) - mid, hx, (z1 - z0) * 0.5f);
-    }
-
-    /// <summary>Whether a point of a world is down in the bunker: in the bunker's own world, in its chamber or its stairwell, below the ground's surface.</summary>
-    public bool Inside(Vector3 p, SurfaceZone zone)
-    {
-        if (zone != Ruin.Zone) return false;
-        N.Vector3 l = MathX.Unrotate(MathX.Yaw(Heading), p.ToNumerics() - Origin);
-        bool room = MathF.Abs(l.X) <= RoomX * Cell + Floor && MathF.Abs(l.Z) <= RoomZ * Cell + Floor && l.Y > -0.5f && l.Y < RoomTop * Cell + Floor;
-        bool stairs = MathF.Abs(l.X - WellMid) <= WellOuter && l.Z < -RoomZ * Cell && l.Z > StepZ(Steps) - 0.5f && l.Y > -0.5f
-                      && p.Y < zone.Grounds.Natural(p.X, p.Z) - 0.8f;
-        return room || stairs;
-    }
+    /// <summary>The ground a few metres beyond its top step, wherever its structure stands.</summary>
+    public Vector3 Outside => Ruin.ToWorld(Plan.WayOut);
 
     /// <summary>The place the stairs face, in view 300 to 1,200 m off, and the point on it they look at.</summary>
     public PoiSite Poi => Plan.Facing;
@@ -101,31 +52,6 @@ public sealed class Bunker
     public CryoPod NextPod() => WakeOrder.Select(i => Pods[i]).FirstOrDefault(p => p.Sleeper == null)
         ?? throw new InvalidOperationException("a fifth sleeper: the bunker has four cryopods, one for each sleeper (owner decision 4)");
 
-    /// <summary>The z of a step's middle (step 0 is the landing at the door).</summary>
-    static float StepZ(int k) => BuriedPlan.StepZ(k);
-
-    /// <summary>A point in the bunker's own frame (metres; x starboard, y up from the floor block's centre, -z out of the door) in the world.</summary>
-    public Vector3 At(Vector3 local) => Plan.At(local.ToNumerics()).ToGodot();
-
-    /// <summary>A point on the ground beyond the way out: this far on from it, and to starboard.</summary>
-    public Vector3 Ahead(float metres, float side = 0f) => At(new Vector3(side, Floor + Steps * Cell, StepZ(Steps) - 4f - metres));
-
-    /// <summary>The directions from the way out a person can walk 60 m (its site's: <see cref="BuriedPlan.Ways"/>).</summary>
-    public IReadOnlyList<Vector3> Ways { get; private set; } = Array.Empty<Vector3>();
-
-    /// <summary>The place the way out looks at is still in view from it.</summary>
-    public bool SeesPoi(SurfaceZone zone) => Landmark is Vector3 l && PoiSiting.LineOfSight((x, z) => zone.Grounds.Natural(x, z), (Outside + Vector3.Up * 1.6f).ToNumerics(), l.ToNumerics());
-
-    /// <summary>What of the planet's (places, ruins, wrecks, roads, rail, power, town, city, ore tells) stands on or by this bunker: in its clear circle.</summary>
-    public IEnumerable<string> Crowding(SurfaceZone zone)
-    {
-        var (x, z) = Site.Center;
-        return zone.Planet.Occupants(x, z, Site.Stamp.Clear, besides: Site);
-    }
-
-    /// <summary>The middle of each of its floor's cells (the room's, the stairwell's: a step's lower tread), in the world.</summary>
-    public IEnumerable<Vector3> Floors() => Plan.Floors().Select(f => f.ToGodot());
-
     // ---- Setting it down -------------------------------------------------------------------------
 
     /// <summary>
@@ -141,7 +67,6 @@ public sealed class Bunker
         s.DirtyChunks.Clear();
         bunker.Ruin = Vessel.SpawnBase(zone, s, plan.Origin, plan.Heading);
         foreach (var (id, n) in zone.Data.Rules.Materials.StartFuel) bunker.Ruin.Storage.Add(id, n); // its generator charges it from the first tick
-        bunker.Ways = plan.Ways.Select(w => w.ToGodot()).ToList();
         bunker.Furnish();
         // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground: 150 casters in every split).
         GalHack.Deco.Engine.DecoShadows.TrackAll(bunker.Ruin.Node);
@@ -188,7 +113,7 @@ public sealed class Bunker
         // Dim emergency light: red at the door, the working pod's cold glow, a lamp over the locker.
         at.AddChild(new OmniLight3D { Name = "Emergency", Position = new Vector3(0f, 2.6f, -2f), LightColor = new Color(1f, 0.25f, 0.18f), LightEnergy = 1.2f, OmniRange = 7f, ShadowEnabled = true });
         at.AddChild(new OmniLight3D { Name = "Lamp", Position = new Vector3(-2.2f, 2.8f, 0f), LightColor = new Color(1f, 0.9f, 0.75f), LightEnergy = 0.9f, OmniRange = 6f });
-        at.AddChild(new OmniLight3D { Name = "Stairs", Position = new Vector3(0f, 2.2f, StepZ(Math.Max(1, Steps / 2))), LightColor = new Color(1f, 0.6f, 0.3f), LightEnergy = 0.7f, OmniRange = 6f });
+        at.AddChild(new OmniLight3D { Name = "Stairs", Position = new Vector3(0f, 2.2f, BuriedPlan.StepZ(Math.Max(1, Plan.Steps / 2))), LightColor = new Color(1f, 0.6f, 0.3f), LightEnergy = 0.7f, OmniRange = 6f });
     }
 }
 

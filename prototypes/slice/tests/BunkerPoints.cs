@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Physics.Engine;
+using Godot;
+using PlanetSurface.Poi;
+using Slice.Start;
+using Slice.Surface;
+using N = System.Numerics;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The bunker's points the tests walk to and look at: each read off its structure, wherever that stands now; what belongs to its site
+/// (its mound, the ground it was dug into, its ways out and what it looks at) off the site.
+/// </summary>
+public static class BunkerPoints
+{
+    const float Cell = BuriedPlan.Cell, Floor = BuriedPlan.Floor, WellMid = BuriedPlan.WellMid;
+
+    extension(Bunker b)
+    {
+        public int Steps => b.Site.Buried.Steps;
+
+        /// <summary>A point in its own frame (metres; x starboard, y up from the floor block's centre, -z out of the door) in the world.</summary>
+        public Vector3 At(Vector3 local) => b.Ruin.ToWorld(local.ToNumerics());
+
+        public Vector3 RoomCentre => b.At(new Vector3(0f, Floor, 0f));
+        public Vector3 Door => b.At(new Vector3(WellMid, Floor, -BuriedPlan.RoomZ * Cell));
+        public Vector3 StairTop => b.At(new Vector3(WellMid, Floor + b.Steps * Cell, BuriedPlan.StepZ(b.Steps) - Floor));
+
+        /// <summary>A point on the ground beyond the way out: this far on from it, and to starboard.</summary>
+        public Vector3 Ahead(float metres, float side = 0f) => b.At(new Vector3(side, Floor + b.Steps * Cell, BuriedPlan.StepZ(b.Steps) - 4f - metres));
+
+        /// <summary>The walk from a cryopod to the open air, waypoint by waypoint (and back in, reversed).</summary>
+        public IReadOnlyList<Vector3> WayOut(CryoPod from)
+        {
+            var w = new List<Vector3> { from.Front, b.At(new Vector3(0f, Floor, -1.2f)), b.Door, b.At(new Vector3(WellMid, Floor, BuriedPlan.StepZ(0))) };
+            for (int k = 4; k < b.Steps; k += 4) w.Add(b.At(new Vector3(WellMid, Floor + k * Cell, BuriedPlan.StepZ(k) - Floor)));
+            w.Add(b.StairTop);
+            w.Add(b.Outside);
+            return w;
+        }
+
+        /// <summary>The middle of each of its floor's cells (the room's, the stairwell's: a step's lower tread), in the world.</summary>
+        public IEnumerable<Vector3> Floors() => (b.Site.Buried with { Origin = N.Vector3.Zero, Heading = 0f }).Floors().Select(f => b.Ruin.ToWorld(f));
+
+        /// <summary>Its footprint as a flat rectangle (chamber and stairwell together): its middle, the direction of its own X, and its half sizes along X and Z.</summary>
+        public (Vector3 Centre, Vector3 Along, float HalfX, float HalfZ) Footprint()
+        {
+            float z0 = BuriedPlan.StepZ(b.Steps) - Floor, z1 = BuriedPlan.RoomZ * Cell + Floor; // the stairwell is narrower than the room
+            var mid = new Vector3(0f, 0f, (z0 + z1) * 0.5f);
+            return (b.At(mid), b.At(mid + Vector3.Right) - b.At(mid), BuriedPlan.RoomX * Cell + Floor, (z1 - z0) * 0.5f);
+        }
+
+        // ---- Its site ------------------------------------------------------------------------------
+
+        /// <summary>Whether a point (at any height) is over the chamber or stairwell its site was dug out for, or within a margin of them.</summary>
+        public bool Over(Vector3 p, float margin) => b.Site.Buried.Over(p.ToNumerics(), margin);
+
+        /// <summary>Whether a point of a world is down in what its site there was dug out for: over it, and under the ground's surface.</summary>
+        public bool Below(Vector3 p, SurfaceZone zone) => zone.StartSite == b.Site && b.Over(p, 0f) && p.Y < zone.Grounds.Natural(p.X, p.Z) - 0.8f;
+
+        /// <summary>Whether a point (at any height) is on its site's block of ground or within a margin of it.</summary>
+        public bool OnMound(Vector3 p, float margin) => b.Site.Buried.OnMound(p.ToNumerics(), margin);
+
+        /// <summary>The directions from the way out a person can walk 60 m.</summary>
+        public IReadOnlyList<Vector3> Ways => b.Site.Buried.Ways.Select(w => w.ToGodot()).ToList();
+
+        /// <summary>The place the way out looks at is still in view from it.</summary>
+        public bool SeesPoi(SurfaceZone zone) => b.Landmark is Vector3 l && PoiSiting.LineOfSight((x, z) => zone.Grounds.Natural(x, z), (b.Outside + Vector3.Up * 1.6f).ToNumerics(), l.ToNumerics());
+
+        /// <summary>What of the planet's (places, ruins, wrecks, roads, rail, power, town, city, ore tells) stands on or by its site: in its clear circle.</summary>
+        public IEnumerable<string> Crowding(SurfaceZone zone)
+        {
+            var (x, z) = b.Site.Center;
+            return zone.Planet.Occupants(x, z, b.Site.Stamp.Clear, besides: b.Site);
+        }
+    }
+}

@@ -131,7 +131,7 @@ public sealed class Driver
             // Back inside and getting nowhere (the way on dug back down into the chamber, against its pods), out by the way
             // out again, as a player would. A few times: if its way out doesn't take you (a bank at the head of the stairs),
             // the walk's own hops and digging must.
-            if (!_following && climbs < 3 && (climbs == 0 || noProgress > 2f) && Game.Bunker is Slice.Start.Bunker b && b.Inside(feet, Game.Zone) && !b.Inside(target, Game.Zone))
+            if (!_following && climbs < 3 && (climbs == 0 || noProgress > 2f) && Game.Bunker is Slice.Start.Bunker b && b.Below(feet, Game.Zone) && !b.Below(target, Game.Zone))
             {
                 climbs++;
                 noProgress = 0f;
@@ -167,7 +167,7 @@ public sealed class Driver
             // Under the ground with the way on far off (a cave walked or fallen into, a pit dug): up out of it first, at once;
             // on through the dark the walk only finds deeper caves, and ore nobody can reach.
             if (canDig && !surfaced && !_following && Below() > 2.5f && flat > 20f
-                && !(Game.Bunker is Slice.Start.Bunker inside && inside.Inside(feet, Game.Zone)))
+                && !(Game.Bunker is Slice.Start.Bunker inside && inside.Below(feet, Game.Zone)))
             {
                 surfaced = true;
                 foreach (int x in Surface(target)) yield return x;

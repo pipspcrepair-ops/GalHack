@@ -181,7 +181,7 @@ public sealed class Playthrough
         }
         Vector3 f = Game.Survivor.WorldFeet;
         float gone = new Vector2(f.X - b.Outside.X, f.Z - b.Outside.Z).Length();
-        if (gone < 50f) GD.Print($"  (walking away: from {b.Outside} toward {away}, stopped at {f}, on floor {Game.Survivor.Body.OnFloor}, the ground there {Game.Zone.Grounds.Natural(f.X, f.Z):F1}, inside the bunker {b.Inside(f, Game.Zone)})");
+        if (gone < 50f) GD.Print($"  (walking away: from {b.Outside} toward {away}, stopped at {f}, on floor {Game.Survivor.Body.OnFloor}, the ground there {Game.Zone.Grounds.Natural(f.X, f.Z):F1}, inside the bunker {b.Below(f, Game.Zone)})");
         check(gone >= 50f, $"{label}and walks {gone:F0} m away from it (feet {f.Y - Game.Zone.Grounds.Natural(f.X, f.Z):+0.0;-0.0} m from the ground)");
         bool told = false;
         for (int i = crumbs.Count - 1; i >= 0; i--)
@@ -224,10 +224,7 @@ public sealed class Playthrough
         Slice.Vessels.Vessel ruin = Game.Bunker.Ruin;
         GalHack.Structures.Int3 lockerAt = Slice.Start.Bunker.LockerOf(pod);
         Slice.Vessels.LockerHold locker = ruin.Hold(lockerAt);
-        foreach (int x in Drive.WalkTo(TestRows.LockerStand(ruin, lockerAt), 0.4f, 15f)) yield return x;
-        foreach (int x in Drive.LookAt(TestRows.LockerDoor(ruin, lockerAt), 8)) yield return x;
-        foreach (int x in Drive.Tap(Key.E)) yield return x;
-        foreach (int x in Drive.Wait(2)) yield return x;
+        foreach (int x in OpenLocker(pod)) yield return x;
         check(Game.Opened?.Grid == locker?.Grid && locker != null && ruin.OwnerOf(lockerAt) == Game.Local.Id && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You
               && ruin.Structure.TryGet(lockerAt, out GalHack.Structures.Block shut) && !shut.Open,
             $"{label}E on their pod's locker on the side wall, theirs, opens its contents beside the bag, its door shut");
@@ -236,6 +233,17 @@ public sealed class Playthrough
         check(locker.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
             $"{label}TAKE ALL moves the kit into the bag: {string.Join(", ", kit.Select(kv => $"{Pack[kv.Key]} {kv.Key}"))}");
         foreach (int x in CloseMenu()) yield return x;
+    }
+
+    /// <summary>From before a bunker's pod to its locker on the side wall, and E on it.</summary>
+    public IEnumerable<int> OpenLocker(Slice.Start.CryoPod pod)
+    {
+        Slice.Vessels.Vessel ruin = Game.Bunker.Ruin;
+        GalHack.Structures.Int3 lockerAt = Slice.Start.Bunker.LockerOf(pod);
+        foreach (int x in Drive.WalkTo(TestRows.LockerStand(ruin, lockerAt), 0.4f, 15f)) yield return x;
+        foreach (int x in Drive.LookAt(TestRows.LockerDoor(ruin, lockerAt), 8)) yield return x;
+        foreach (int x in Drive.Tap(Key.E)) yield return x;
+        foreach (int x in Drive.Wait(2)) yield return x;
     }
 
     /// <summary>
@@ -1107,7 +1115,7 @@ public sealed class Playthrough
     }
 
     /// <summary>Where a walk from a point starts: down in the bunker, at the top of its way out (the walk climbs out first, <see cref="Driver.WalkTo"/>).</summary>
-    public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Inside(p, Game.Zone) ? b.Outside : p;
+    public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Below(p, Game.Zone) ? b.Outside : p;
 
     /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, not dug into, and open to the sky.</summary>
     bool Clear(Vector3 g, float span) =>

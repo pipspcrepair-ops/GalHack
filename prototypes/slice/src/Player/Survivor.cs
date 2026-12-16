@@ -1,6 +1,7 @@
 using System;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using GalHack.Structures;
 using Godot;
 using Slice.Surface;
 using Slice.Vehicles;
@@ -128,6 +129,24 @@ public sealed class Survivor
     public Vessel Aboard => Body.Frame == null ? null : Zone.VesselOf(Body.Frame);
 
     public bool OnOuterHull => Body.Frame != null && Body.OnOuterHull;
+
+    /// <summary>
+    /// The structure the survivor is in, and the room of it (sealed or leaking) their chest is in: the one they sit in or ride (no room
+    /// out on its hull or in a hollow of it), else the fixed one with a core in one of whose rooms they stand, as nothing rides a base. Null with none.
+    /// </summary>
+    public Vessel Within(out Room room)
+    {
+        N.Vector3 chest = Seated?.Seat is N.Vector3 seat ? Seated.Body.ToParent(seat) : (WorldFeet + WorldUp()).ToNumerics();
+        room = null;
+        if ((Seated ?? Aboard) is Vessel v)
+        {
+            room = v.RoomAt(chest);
+            return v;
+        }
+        foreach (Vessel fixedOne in Zone.Vessels)
+            if (!Rides(fixedOne.Body) && fixedOne.Structure.Core != null && (room = fixedOne.RoomAt(chest)) != null) return fixedOne;
+        return null;
+    }
 
     /// <summary>Joined or let go of a structure, or passed through its doorway.</summary>
     public event Action<string> Moved;

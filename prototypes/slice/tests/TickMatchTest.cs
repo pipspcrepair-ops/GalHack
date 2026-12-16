@@ -276,7 +276,7 @@ public partial class TickMatchTest : Node
         // The walk: out of the bunker, then east, digging and hopping through what stands in the way.
         IEnumerable<int> Out()
         {
-            if (_game.Bunker is { } b && b.Inside(_game.Survivor.WorldFeet, zone)) foreach (int x in _drive.ClimbOut(b)) yield return x;
+            if (_game.Bunker is { } b && b.Below(_game.Survivor.WorldFeet, zone)) foreach (int x in _drive.ClimbOut(b)) yield return x;
             // Five of the Sleeper tool's digs into the ground ahead (its collision built again on the tick of each).
             for (int k = 0; k < 5; k++)
             {

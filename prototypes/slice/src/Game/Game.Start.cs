@@ -76,7 +76,7 @@ public partial class Game
         Sleeper sleeper = null;
         var suit = new Suit(data.Survival(), (int)world.Spec.Seed)
         {
-            Sheltered = () => Bunker.Inside(sleeper.Body.WorldFeet, sleeper.Body.Zone),
+            Sheltered = () => sleeper.Body.Within(out GalHack.Structures.Room room) == Bunker.Ruin && room != null,
             PlaceAir = feet => sleeper.Body.Zone.Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,
             UnderCover = () => UnderCover(sleeper.Body),
         };

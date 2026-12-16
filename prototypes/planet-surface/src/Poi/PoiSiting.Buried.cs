@@ -84,8 +84,9 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// <summary>The ground's level at its way out, a whole metre: the top tread stands <see cref="TreadAbove"/> over it.</summary>
     public float Level => Origin.Y + Floor + Steps * Cell - TreadAbove;
 
-    /// <summary>Where its stairs come out: on the ground a few metres beyond the top step.</summary>
-    public N.Vector3 Exit => At(new N.Vector3(WellMid, Floor + Steps * Cell, StepZ(Steps) - 4f));
+    /// <summary>Where its stairs come out, on the ground a few metres beyond the top step: in its own frame, and in the world.</summary>
+    public N.Vector3 WayOut => new(WellMid, Floor + Steps * Cell, StepZ(Steps) - 4f);
+    public N.Vector3 Exit => At(WayOut);
 
     /// <summary>Whether a point (at any height) is over its chamber or stairwell, or within a margin of them.</summary>
     public bool Over(N.Vector3 p, float margin) => PoiSiting.OverSite(Origin, Heading, Steps, p, margin);

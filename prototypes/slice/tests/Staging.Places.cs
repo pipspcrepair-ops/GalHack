@@ -305,7 +305,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(240)) yield return x;
         Vector3 eye = new Vector3(stand.X, MathF.Max(_game.Zone.Grounds.Natural(stand.X, stand.Z), b.Outside.Y) + (float)Num("up", 6), stand.Z);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
-        GD.Print($"bunkerground: {_game.World}; the way out at {b.Outside}, heading {b.Heading:F2}, {b.Steps} steps");
+        GD.Print($"bunkerground: {_game.World}; the way out at {b.Outside}, heading {b.Site.Buried.Heading:F2}, {b.Steps} steps");
         foreach (int x in _drive.Wait(90)) yield return x;
     }
 
@@ -324,7 +324,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(120)) yield return x;
         if (!StartTest.FarDrawnOver(_game)) GD.Print("(bunkerwater: the finest far chunks never came in over the bunker)");
         var wet = StartTest.WaterOver(_game);
-        Vector3 Local(Vector3 w) => GalHack.Physics.MathX.Unrotate(GalHack.Physics.MathX.Yaw(b.Heading), w.ToNumerics() - b.Origin).ToGodot();
+        Vector3 Local(Vector3 w) => b.Ruin.Body.ToLocal(w.ToNumerics()).ToGodot();
         Vector3? Pinned(string key) => _args.TryGetValue(key, out string s) && s.Split(',') is { Length: 3 } v
             ? b.At(new Vector3(float.Parse(v[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[2], System.Globalization.CultureInfo.InvariantCulture))) : null;
         Vector3 eye = b.At(new Vector3(-2.6f, 2.1f, 1.6f)), look = b.At(new Vector3(-0.5f, 2.5f, -6f));
@@ -341,7 +341,7 @@ public sealed partial class Staging
         eye = Pinned("eye") ?? eye;
         look = Pinned("look") ?? look;
         Vector3 le = Local(eye), ll = Local(look);
-        GD.Print(FormattableString.Invariant($"(bunkerwater framing: --eye={le.X:F2},{le.Y:F2},{le.Z:F2} --look={ll.X:F2},{ll.Y:F2},{ll.Z:F2}; bunker at {b.Origin}, {b.Steps} steps)"));
+        GD.Print(FormattableString.Invariant($"(bunkerwater framing: --eye={le.X:F2},{le.Y:F2},{le.Z:F2} --look={ll.X:F2},{ll.Y:F2},{ll.Z:F2}; bunker at {b.At(Vector3.Zero)}, {b.Steps} steps)"));
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(30)) yield return x;
     }
