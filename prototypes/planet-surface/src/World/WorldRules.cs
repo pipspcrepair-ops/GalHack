@@ -126,12 +126,12 @@ public sealed class WorldRules
 }
 
 /// <summary>
-/// The planet's climate as the suit feels it (the slice's data/slice.json climate): the day's swing on the world's temperature
-/// field (its height's lapse is the field's, ClimateField.LapseC), each kind of air's oxygen and toxicity, how the air thins with height, rooms' air and the weather's harm.
+/// The planet's climate as the suit feels it (the slice's data/slice.json climate), on the world's temperature field (its height's
+/// lapse is the field's, ClimateField.LapseC; its light's swing is <see cref="SpotWarmth"/>'s): each kind of air's oxygen and toxicity,
+/// how the air thins with height, rooms' air and the weather's harm.
 /// </summary>
 public sealed class ClimateRules
 {
-    public double DayNightSwing { get; set; } = 7;
     /// <summary>Oxygen in a world's air, %, by its kind of air: every kind has its figure (<see cref="WorldRules.Oxygen"/>).</summary>
     public Dictionary<AirKind, double> OxygenByAir { get; set; } = new();
     /// <summary>Whether a kind of air is toxic, never breathed without the helmet whatever its oxygen: every kind has its flag (<see cref="WorldRules.Toxic"/>).</summary>

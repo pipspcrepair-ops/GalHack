@@ -27,10 +27,9 @@
     "toolbar": [ ]
   },
 
-  // The planet's climate as the suit feels it: the world's one temperature field, °C, warmer by day,
-  // colder with height.
+  // The planet's climate as the suit feels it: the world's one temperature field, °C, colder the longer a spot is in shadow and
+  // warmer the longer it is lit (SpotWarmth), colder with height.
   "climate": {
-    "dayNightSwing": 7,
     // A world's oxygen, %, by its kind of air: its one figure, times its air's thickness where a body is (never above the figure),
     // read against the suit's breathablePercent and floorPercent (survival-vitals' vitals.json) by the suit, its rooms and its
     // people alike. A world with no air has none.

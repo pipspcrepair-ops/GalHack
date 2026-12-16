@@ -469,9 +469,10 @@ public sealed class StarSystem
     /// the galaxy clock, the spot has been as it is now: in the shadow since the star was last in sight, or lit since it last was in the
     /// shadow (a total eclipse is a short night). <see cref="Longer"/>: it has been so at least that long, the search's reach
     /// (<see cref="StarlightAt"/>): a polar night or day. <see cref="Never"/>: Held is infinite, it has never been otherwise, a locked world's
-    /// night or day face.
+    /// night or day face. <see cref="Day"/>: the spot's own day for that star, days on the galaxy clock (its turn round the axis in the
+    /// world's frame, as the search reaches by it), infinite where it never turns.
     /// </summary>
-    public readonly record struct Starlight(Orbiter Star, double Share, double Held, bool Longer)
+    public readonly record struct Starlight(Orbiter Star, double Share, double Held, bool Longer, double Day)
     {
         public bool InShadow => Share <= 0.0;
         public bool Never => double.IsPositiveInfinity(Held);
@@ -479,6 +480,20 @@ public sealed class StarSystem
         public double Dark => InShadow ? Held : 0.0;
         /// <summary>Days lit, 0 in the shadow.</summary>
         public double Lit => InShadow ? 0.0 : Held;
+    }
+
+    /// <summary>
+    /// <see cref="Home"/>'s year, days: the turn round its star of it, or of what it goes round. A spot whose day for a star is at least
+    /// this long is on a world locked to that star (<see cref="StarlightAt"/>).
+    /// </summary>
+    public double HomeYear
+    {
+        get
+        {
+            Orbiter top = Home;
+            while (top.Parent is { Kind: not OrbiterKind.Star } parent) top = parent;
+            return Math.Abs(top.Period);
+        }
     }
 
     /// <summary>The least height a spot is taken at, m: on the ground the world's own sphere just hides what is under its horizon.</summary>
@@ -508,9 +523,7 @@ public sealed class StarSystem
         double h = Math.Max(altitude, LeastHeight), radius = Home.Radius + h;
         var (_, up, _) = FrameAt(longitude, colatitude);
         D3 at(double t) => Position(Home, t) + Orient(t).ToSystem(up * radius);
-        Orbiter top = Home;
-        while (top.Parent is { Kind: not OrbiterKind.Star } parent) top = parent;
-        double year = Math.Abs(top.Period);
+        double year = HomeYear;
         // How fast the globe turns among the stars, measured over a moment: steady, a spun body's spin, or the home body's day and orbit.
         const double moment = 1e-4;
         double spin = Math.Acos(Math.Clamp(Orient(days).Z.Dot(Orient(days + moment).Z), -1.0, 1.0)) / moment;
@@ -558,7 +571,7 @@ public sealed class StarSystem
                 }
                 (t, step, held) = (before, next, days - before);
             }
-            into.Add(new Starlight(star, open, held, longer));
+            into.Add(new Starlight(star, open, held, longer, day));
         }
     }
 

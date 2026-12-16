@@ -82,14 +82,14 @@ public partial class VitalsTest : Node
         SurvivalData d = Calm();
         VitalsRules r = d.Vitals;
         var planet = new Planet(d.Planet, 1);
-        double noon = TimeAtHour(d.Planet, 12), min = r.MinimumWarningSeconds;
+        double min = r.MinimumWarningSeconds;
         GearState light = GearOf(d, Suit("light"));
         Loadout sealedSuit = Suit("light");
         sealedSuit.HelmetOn = true;
         GearState helmet = GearOf(d, sealedSuit);
         GearState noSuit = GearOf(d, new Loadout());
         Exposure At(string zone, double east) =>
-            planet.Sample(new Pos(d.Planet.Zone(zone).Center.X + east, 0, d.Planet.Zone(zone).Center.Z), noon);
+            planet.Sample(new Pos(d.Planet.Zone(zone).Center.X + east, 0, d.Planet.Zone(zone).Center.Z), Moment);
         Exposure airless = At("airless-sinkhole", 0);
 
         var cases = new (string name, Vitals body, Exposure env, GearState gear, Alert flags)[]
@@ -111,7 +111,7 @@ public partial class VitalsTest : Node
         // Lava: sprint straight at a pool from 30 m out. The flash comes with distance to spare.
         Zone vent = d.Planet.Zone("volcanic-vent");
         double sprint = r.Movement.SprintSpeed, startX = vent.Center.X + vent.LavaRadius + 30;
-        Exposure Run(double t) => planet.Sample(new Pos(startX - sprint * t, 0, vent.Center.Z), noon);
+        Exposure Run(double t) => planet.Sample(new Pos(startX - sprint * t, 0, vent.Center.Z), Moment);
         var lavaBody = new Vitals(r, light.OxygenCapacity);
         var (lavaWarn, lavaHarm) = FirstWarnAndHarm(lavaBody, Run, light, Alert.Lava, 10);
         double warnedAt = Run(lavaWarn).LavaMetres;
@@ -148,11 +148,10 @@ public partial class VitalsTest : Node
         VitalsRules r = d.Vitals;
         TemperatureRules t = r.Temperature;
         var planet = new Planet(d.Planet, 1);
-        double noon = TimeAtHour(d.Planet, 12), midnight = TimeAtHour(d.Planet, 0);
         GearState light = GearOf(d, Suit("light"));
         GearState insulated = GearOf(d, Suit("light", "insulation"));
         Pos valley = d.Planet.Zone("frozen-valley").Center;
-        Exposure cold = planet.Sample(valley, noon);
+        Exposure cold = planet.Sample(valley, Moment);
 
         var body = new Vitals(r, light.OxygenCapacity);
         bool harmedInBand = false;
@@ -165,23 +164,19 @@ public partial class VitalsTest : Node
             if (double.IsNaN(firstHarm)) firstHarm = s;
         }
         Check(!harmedInBand && !double.IsNaN(firstHarm),
-            $"the valley ({cold.Temperature:F0} °C at noon) harms a light suit only once body temperature leaves the {t.ComfortBand.Low}-{t.ComfortBand.High} °C band, {firstHarm:F0} s in");
+            $"the valley ({cold.Temperature:F0} °C) harms a light suit only once body temperature leaves the {t.ComfortBand.Low}-{t.ComfortBand.High} °C band, {firstHarm:F0} s in");
 
-        Exposure open = planet.Sample(d.Planet.Start.Position, noon);
+        Exposure open = planet.Sample(d.Planet.Start.Position, Moment);
         double before = body.Health;
         TickReport outside = body.Tick(Dt, new Activity(Pace.Walk), open, light);
         Check(outside.Damage == 0 && outside.Harm == Alert.None && body.Health == before,
             $"leaving the valley stops harm on the next tick (body still {body.BodyTemperature:F1} °C, recovering)");
 
-        foreach (var (label, time) in new[] { ("noon", noon), ("midnight", midnight) })
-        {
-            Exposure env = planet.Sample(valley, time);
-            var warm = new Vitals(r, insulated.OxygenCapacity);
-            double lost = 0;
-            for (int i = 0; i < 300 * 60; i++) lost += warm.Tick(Dt, new Activity(Pace.Walk), env, insulated).Damage;
-            Check(lost == 0,
-                $"an insulation booster makes the valley harmless at {label} ({env.Temperature:F0} °C; body settles at {warm.BodyTemperature:F1} °C)");
-        }
+        var warm = new Vitals(r, insulated.OxygenCapacity);
+        double lost = 0;
+        for (int i = 0; i < 300 * 60; i++) lost += warm.Tick(Dt, new Activity(Pace.Walk), cold, insulated).Damage;
+        Check(lost == 0,
+            $"an insulation booster makes the valley harmless ({cold.Temperature:F0} °C; body settles at {warm.BodyTemperature:F1} °C)");
     }
 
     void RadiationZone()
@@ -526,7 +521,8 @@ public partial class VitalsTest : Node
     static GearState GearOf(SurvivalData d, Loadout l) =>
         new(l.HasSuit, l.HelmetOn, l.OxygenCapacity(d.Armor, d.Vitals.Oxygen), l.Total(d.Armor));
 
-    static double TimeAtHour(PlanetData p, double hour) => (hour - p.StartHour + 24) % 24 / 24 * p.DayLengthSeconds;
+    /// <summary>The moment the hazards are read at: the patch has no clock-hour day, only its weather by the clock.</summary>
+    const double Moment = 0;
 
     /// <summary>Runs a hazard until it costs health: when did these flags first flash, and first hurt?</summary>
     static (double warn, double harm) FirstWarnAndHarm(Vitals body, Func<double, Exposure> env, GearState gear, Alert flags, double maxSeconds)

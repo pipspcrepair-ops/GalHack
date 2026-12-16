@@ -22,7 +22,8 @@ public partial class SurfaceZone
 
     /// <summary>
     /// The planet at a place and time, as survival's model wants it: the world's temperature field today (its map's, °C), the
-    /// weather's own swing on top, warmer by day and colder with height; the world's air at the head; the world's
+    /// weather's own swing on top, the swing its light gives it (<see cref="WarmthAt"/>: colder the longer in shadow, warmer the longer
+    /// lit) and colder with height; the world's air at the head; the world's
     /// background radiation; a running climate node near it holding its band. <paramref name="raw"/> is the temperature before the
     /// node. Lava is the body's, not the air's: none here.
     /// </summary>
@@ -43,7 +44,7 @@ public partial class SurfaceZone
         // only the change is added here (the base is already in the field).
         double weather = Weather.Sim.Current.Temperature - Weather.Sim.BaseC;
         var here = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
-        double day = climate.DayNightSwing * Math.Clamp(ToSunAt(here).Y * 2f, -1f, 1f); // the world's sun there, not the sky's at the eye
+        double light = WarmthAt(x, p.Y, z, baseline); // the world's own light there, not the sky's at the eye
         // The field is the ground's (its height's lapse in it): only the height over the ground there cools it more.
         double height = ClimateField.AtHeightC(0, Math.Max(0, p.Y - planet.Source.WaterLevel) - Math.Max(0, planet.Map.AboveSea(x, z)));
         // The world's air at the head; under water, nothing to breathe: the suit on its own oxygen (or held breath).
@@ -52,7 +53,7 @@ public partial class SurfaceZone
         // The world's background, and what a nuclear crater and its ring left in the ground here.
         double radiation = (climate.RadiationByArchetype.TryGetValue(planet.Spec.Archetype.ToString(), out double rad) ? rad : 0) + planet.RadiationAt(x, z)
             + StormFallout(planet, here);
-        double temperature = baseline + weather + day + height;
+        double temperature = baseline + weather + light + height;
         raw = temperature;
         var rules = Data.Rules.ClimateNode;
         foreach (Device d in Devices)
@@ -62,6 +63,28 @@ public partial class SurfaceZone
                 break;
             }
         return new Exposure(temperature, oxygen, radiation, null, planet.Palette.BiomeAt(x, z).ToString(), double.PositiveInfinity, toxic);
+    }
+
+    /// <summary>The cell a spot's light is read for (<see cref="WarmthAt"/>): metres across and up.</summary>
+    public const double WarmthCell = 32, WarmthCellUp = 4;
+
+    SpotWarmth _warmth;
+
+    /// <summary>Its spots' warmth from their light (<see cref="SpotWarmth"/>), made with the world.</summary>
+    public SpotWarmth Warmth => _warmth ??= new SpotWarmth(Seen, Planet.Spec.Sunlight.Habitable, Planet.Spec.Air.Thickness);
+
+    /// <summary>
+    /// The swing on the field at a point of the map (x and z wrapped) today, °C, from the world's light there (<see cref="SpotWarmth.At"/>):
+    /// read for the middle of its cell, <see cref="WarmthCell"/> across and <see cref="WarmthCellUp"/> up, so a place's rooms and the
+    /// structures round them share one search. <paramref name="fieldC"/> is the field's own reading there.
+    /// </summary>
+    public double WarmthAt(double x, double y, double z, double fieldC)
+    {
+        long i = (long)Math.Floor(x / WarmthCell), j = (long)Math.Floor(z / WarmthCell), k = (long)Math.Floor(y / WarmthCellUp);
+        var middle = new Vector3((float)((i + 0.5) * WarmthCell), (float)((k + 0.5) * WarmthCellUp), (float)((j + 0.5) * WarmthCell));
+        var (longitude, colatitude) = GlobeAt(middle);
+        long cell = (i << 42) | ((j & 0x1FFFFF) << 21) | ((k + (1 << 20)) & 0x1FFFFF);
+        return Warmth.At(cell, longitude, colatitude, middle.Y, Days, fieldC + 273.15);
     }
 
     /// <summary>

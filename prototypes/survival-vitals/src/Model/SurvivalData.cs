@@ -324,9 +324,7 @@ public sealed class PlanetData
 {
     public string Name { get; set; }
     public double DayLengthSeconds { get; set; }
-    public double StartHour { get; set; }
     public double BaseTemperature { get; set; }
-    public double DayNightSwing { get; set; }
     public double OxygenPercent { get; set; }
     public WeatherRules Weather { get; set; } = new();
     public List<Zone> Zones { get; set; } = new();
