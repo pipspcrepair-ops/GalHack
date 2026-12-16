@@ -345,7 +345,7 @@ public static class Archetypes
         },
         new()
         {
-            Archetype = Archetype.Lava, Variant = 1, VariantName = "lava ocean", Temps = new[] { "scorch" },
+            Archetype = Archetype.Lava, Variant = 1, VariantName = "lava ocean", Temps = new[] { "hot", "scorch" },
             Seas = new[] { Liquid.Lava }, Waters = new[] { "dry", "some", "wet", "sea" }, Lives = new[] { Life.None },
             ContinentScale = 0.28f, ContinentAmp = 180f, MountainHeight = 200f, SummitHeight = 140f, RidgeSharpness = 3f,
             HillHeight = 40f, Roughness = 2.6f,
@@ -389,7 +389,7 @@ public static class Archetypes
         // rivers, seas or terraces: only landforms without weather, and no rain.
         new()
         {
-            Archetype = Archetype.Barren, Variant = Regolith, VariantName = "regolith", HasAir = false, Rank = 2, Temps = new[] { "hot", "mild", "cold", "frozen" },
+            Archetype = Archetype.Barren, Variant = Regolith, VariantName = "regolith", HasAir = false, Rank = 2, Temps = new[] { "scorch", "hot", "mild", "cold", "frozen" },
             Seas = new[] { Liquid.None }, Waters = new[] { "none" }, Lives = new[] { Life.None },
             ContinentScale = 0.5f, ContinentAmp = 170f, MountainHeight = 190f, SummitHeight = 0f, MountainWavelength = 1900f, RidgeSharpness = 0.9f,
             HillHeight = 40f, HillWavelength = 1600f, HillOctaves = 3, Roughness = 0.45f,
@@ -413,7 +413,7 @@ public static class Archetypes
         new()
         {
             // A heavy metal world: dark metallic plains and spires, its craters shallow under the pull.
-            Archetype = Archetype.Barren, Variant = Metal, VariantName = "metal", HasAir = false, NeedsHeavy = true, Rank = 1, Temps = new[] { "hot", "cold", "frozen" },
+            Archetype = Archetype.Barren, Variant = Metal, VariantName = "metal", HasAir = false, NeedsHeavy = true, Rank = 1, Temps = new[] { "hot", "mild", "cold", "frozen" },
             Seas = new[] { Liquid.None }, Waters = new[] { "none" }, Lives = new[] { Life.None },
             ContinentScale = 0.42f, ContinentAmp = 150f, MountainHeight = 170f, SummitHeight = 0f, MountainWavelength = 1500f, RidgeSharpness = 2f,
             HillHeight = 30f, HillWavelength = 1400f, HillOctaves = 3, Roughness = 0.6f, SpireHeight = 90f,
