@@ -88,6 +88,8 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// used from the room (port's facing +x, starboard's -x), clear of the pods and the doorways.
     /// </summary>
     public static readonly (int X, int Z)[] Lockers = { (-3, 0), (-3, 1), (3, 0), (3, 1) };
+    /// <summary>Its solar panels' pole: the cell over the generator's room it goes up from, off the roof and out of the earth over it.</summary>
+    public static readonly (int X, int Z) Pole = (-7, 0);
     /// <summary>
     /// Stairwell interior x -1..0 (2 m clear, two stairs blocks side by side), walls either side; each cell 1 m up and 1 m deep, out from
     /// the wall its doorway stands in (the cell along, z, of the cryopods' room's front wall).
@@ -354,6 +356,14 @@ public static partial class PoiSiting
         b.AppendLine("block 5 1 1 table-2x1x1 rot=+y+x");
         b.AppendLine("block 6 1 1..2 seat rot=+y-x");
         b.AppendLine("block 6..7 1 -1..0 rug");
+        // Its two solar panels, side by side over the generator's room, high enough to walk under: a steel footing off the roof up through
+        // the earth (the ground closes against it: nothing is dug out for it), two pipes, a tee under the one and its arm's elbow under the other.
+        var (px, pz) = BuriedPlan.Pole;
+        b.AppendLine($"block {px} {RoomTop + 1}..{RoomTop + 2} {pz} steel paint=wall");
+        b.AppendLine($"block {px} {RoomTop + 3}..{RoomTop + 4} {pz} steel pipe paint=wall");
+        b.AppendLine($"block {px} {RoomTop + 5} {pz} steel pipe-tee rot=+y-x paint=wall");
+        b.AppendLine($"block {px + 1} {RoomTop + 5} {pz} steel pipe-elbow rot=-y+x paint=wall");
+        foreach (int x in new[] { px - 1, px + 1 }) b.AppendLine($"block {x} {RoomTop + 6} {pz - 1} solar-t1");
         // Its Life Support, between the middle two pods, facing the room.
         b.AppendLine($"block {BuriedPlan.LifeX} 1 {BuriedPlan.PodZ} life-support-t1");
         // Its four cryopods along the back wall, facing the room, numbered 1 to 4 from port (BuriedPlan.Pods).

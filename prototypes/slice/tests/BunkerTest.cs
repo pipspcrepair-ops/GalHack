@@ -23,10 +23,11 @@ namespace Slice.Tests;
 /// <summary>
 /// The sleepers' bunker as a structure like any other: every part of it one a player builds, its Life Support run by its own
 /// generator off the fuel in its storage, from the first tick till the fuel and the charge are gone; its air its three sealed rooms', behind
-/// doors anyone opens by hand, powered or not; its rooms laid out so every part is got to and used by every size of body; and stood on
-/// another world, everything in it stands there with it.
+/// doors anyone opens by hand, powered or not; its rooms laid out so every part is got to and used by every size of body; its mound whole
+/// over them but for its panels' pole, the panels charging its bank by day and sparing its fuel; and stood on another world, everything
+/// in it stands there with it.
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/BunkerTest.tscn [-Extra '--seed=N','--type=K']
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/BunkerTest.tscn [-Extra '--seed=N','--type=K','--shots=DIR' (its pictures, in a window)]
 /// </summary>
 public partial class BunkerTest : FocusScene
 {
@@ -39,7 +40,14 @@ public partial class BunkerTest : FocusScene
     {
         World = World.WithMoon().FirstOrDefault() ?? World; // (none rolled: the set-up miss, failed by name)
         foreach (int x in Waking()) yield return x;
+        if (Pictures != null)
+        {
+            foreach (int x in Shots()) yield return x;
+            yield break;
+        }
         foreach (int x in RunsOut()) yield return x;
+        foreach (int x in Under()) yield return x;
+        foreach (int x in Sunned()) yield return x;
         foreach (int x in Flown()) yield return x;
     }
 
@@ -95,6 +103,8 @@ public partial class BunkerTest : FocusScene
             $"its doors shut, its {BuriedPlan.Rooms.Length} rooms are each sealed, the one Life Support keeping the air in each ({Ruin.Rooms.Sealed.Count()} sealed; {string.Join(", ", kept.Select(a => $"{a.Temperature:F1} °C {a.Oxygen:F1}%"))})");
         Laid();
         Bodies();
+        Mounded();
+        Lasts();
         var items = Game.Zone.Data.Items;
         Structure s = Ruin.Structure;
         var parts = s.Blocks().GroupBy(b => s.TypeOf(b.block).Id).ToDictionary(g => g.Key, g => g.First().block);
@@ -113,7 +123,7 @@ public partial class BunkerTest : FocusScene
     }
 
     /// <summary>
-    /// On a world staged cold and all but airless: its door open, its field holds its air while it has power. Its fuel gone, the bank
+    /// On a world staged cold and all but airless: its door open, its field holds its air while it has power. By night, its fuel gone, the bank
     /// carries its Life Support; the bank empty, it stops, and behind its shut door its air runs down to the outside's. Its door opens
     /// all the same, and lets the outside in.
     /// </summary>
@@ -136,25 +146,26 @@ public partial class BunkerTest : FocusScene
         foreach (int x in drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
 
         StructurePower p = Ruin.Power;
+        Night();
         GalHack.Items.Bill fuel = Unfuelled();
         foreach (int x in drive.Wait(10)) yield return x;
         bool carried = Ruin.LifeSupport;
         p.ChargeMJ = 0.1; // STAGING: the last of the bank, hours on
         int lasted = 0;
-        while (lasted < 60 * 60 && Ruin.LifeSupport) { lasted++; yield return 0; }
+        while (lasted < 60 * 60 && Ruin.LifeSupport) { Night(); lasted++; yield return 0; }
         Check(carried && lasted > 60 && !Ruin.LifeSupport && p.ChargeMJ < 1e-6,
             $"its fuel gone, its bank carries its Life Support; the bank run down, it stops ({lasted / 60f:F0} s off the last 0.1 MJ, {p.ChargeMJ:F3} MJ left, running {Ruin.LifeSupport})");
 
         Game.ClockScale = 8; // STAGING: rooms' air at 8 times play speed
-        for (double from = Game.Clock; Game.Clock - from < climate.RoomHoldSeconds + climate.RoomDriftSeconds * 3;) { Keep(); yield return 0; }
+        for (double from = Game.Clock; Game.Clock - from < climate.RoomHoldSeconds + climate.RoomDriftSeconds * 3;) { Keep(); Night(); yield return 0; }
         Game.ClockScale = 1;
         Check(!BlockDoors.IsOpen(Ruin, door) && Game.Suit.InSealedRoom && Breathed.Temperature < cold.Temperature + 10 && Breathed.OxygenPercent < cold.OxygenPercent + 3,
             $"its Life Support stopped and its door shut, its air runs down to the outside's ({Air()})");
-        foreach (int x in drive.WalkTo(byDoor, 0.2f, 10f)) { Keep(); yield return x; }
-        foreach (int x in drive.Wait(60)) { Keep(); yield return x; }
+        foreach (int x in drive.WalkTo(byDoor, 0.2f, 10f)) { Keep(); Night(); yield return x; }
+        foreach (int x in drive.Wait(60)) { Keep(); Night(); yield return x; }
         Check(BlockDoors.IsOpen(Ruin, door) && !Game.Suit.InSealedRoom && Breathed.Temperature == cold.Temperature && Breathed.OxygenPercent == cold.OxygenPercent,
             $"its door open with no power, it is the outside's air ({(BlockDoors.IsOpen(Ruin, door) ? "open" : "shut")}; {Air()})");
-        foreach (int x in Doors(each: Keep)) yield return x;
+        foreach (int x in Doors(each: () => { Keep(); Night(); })) yield return x;
         Game.Zone.SpaceStandIn = null;
         Ruin.Storage.AddAll(fuel);
     }
@@ -181,14 +192,17 @@ public partial class BunkerTest : FocusScene
         foreach (int x in drive.Harness.Travel(StartAt.Moon)) yield return x;
         SurfaceZone moon = Game.Zone;
         Quiet(Game);
+        Game.FreePower = false; // (the ship's set-up, done with: the bunker's generator burns its own fuel)
         Ruin.SwitchMode(CoreMode.Flight);
         Handover.Move(home, moon, a.Body, Ruin, (a.Body.WorldFeet + Vector3.Up * 200f).ToNumerics(), Ruin.Body.Rotation, System.Numerics.Vector3.Zero);
         GD.Print($"  (SETUP SHORTCUT: the bunker switched to Flight and handed over from {home.Name} to {moon.Name} as it stands, with no flight between)");
-        foreach (int x in drive.Harness.SetDown(Ruin, drive.Harness.Pad(a.Body.WorldFeet, 60f))) yield return x;
+        foreach (int x in drive.Harness.SetDown(Ruin, Play.FlatSpot(a.Body.WorldFeet, 60f, span: 18f))) yield return x;
         Ruin.SwitchMode(CoreMode.Base);
         for (int i = 0; i < 600 && Ruin.Body.Motion != GalHack.Physics.Motion.Fixed; i++) yield return 0;
         Check(moon != home && Ruin.Zone == moon && Ruin.Body.Motion == GalHack.Physics.Motion.Fixed && Ruin.LifeSupport,
             $"the bunker stands on {moon.Name}, a base again, its Life Support running ({Ruin.Zone.Name}, {Ruin.Body.Motion}, {Ruin.LifeSupport})");
+
+        foreach (int x in Sunned($"on {moon.Name}: ")) yield return x;
 
         a.Hurt(a.Suit.Sim.Data.Vitals.Health.Max * 3, DamageKind.Hit, null);
         for (int i = 0; i < 120 && !a.Suit.Dead; i++) yield return 0;
@@ -211,6 +225,7 @@ public partial class BunkerTest : FocusScene
         foreach (int x in Play.CloseMenu()) yield return x;
         foreach (int x in Walked($"on {moon.Name}: ")) yield return x;
         foreach (int x in Doors($"on {moon.Name}, woken again: ")) yield return x;
+        foreach (int x in Shot()) yield return x;
     }
 
     /// <summary>SET-UP: the fuel taken out of its storage, and out of its generator.</summary>

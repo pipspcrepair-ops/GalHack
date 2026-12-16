@@ -105,7 +105,7 @@ public partial class BunkerTest
             var into = new List<string>();
             foreach (var (pos, block) in beds)
             {
-                var (put, tris) = Lain(s, pos, block, who);
+                var (put, tris, _) = Lain(s, pos, block, who);
                 var hit = parts.Where(p => tris.Any(t => Sitter.Into(t, p.Box))).Select(p => $"{p.Name} {p.pos}").Distinct().ToList();
                 lain.Add(put);
                 if (hit.Count > 0) into.Add($"{pos}: in {string.Join(", ", hit)}");
@@ -120,16 +120,17 @@ public partial class BunkerTest
         }
     }
 
-    /// <summary>A body lain on a bunk as the people sleep (their rig's lying pose), on its back on the mattress, its head to the end away from the rungs, as far up it as it goes: how it lies, and its drawn triangles in the structure's frame.</summary>
-    static (string How, List<Vector3[]> Tris) Lain(Structure s, Int3 at, Block bed, Sitter who)
+    /// <summary>A body lain on a bunk as the people sleep (their rig's lying pose), on its back on the mattress, its head to the end away from the rungs, as far up it as it goes: how it lies, its drawn triangles in the structure's frame, and the body's place in it.</summary>
+    static (string How, List<Vector3[]> Tris, Transform3D Place) Lain(Structure s, Int3 at, Block bed, Sitter who)
     {
         var mattress = s.LookOf(bed).Parts.Select(p => SeatedTest.PartBox(s, at, bed, p)).Where(b => b.Size.Z > 1.7f && b.Size.X > 0.7f).MaxBy(b => b.End.Y);
         who.Rig.Drive(new Gesture { Down = 1f });
-        var lain = who.Triangles().Select(t => t.Select(v => new Vector3(-v.X, v.Y, -v.Z)).ToArray()).ToList(); // (its feet toward +z)
+        var round = new Basis(Vector3.Left, Vector3.Up, Vector3.Forward); // (its feet toward +z)
+        var lain = who.Triangles().Select(t => t.Select(v => round * v).ToArray()).ToList();
         var all = lain.SelectMany(t => t).ToList();
         Vector3 lo = all.Aggregate((a, b) => a.Min(b)), hi = all.Aggregate((a, b) => a.Max(b));
         var move = new Vector3(mattress.GetCenter().X - (lo.X + hi.X) * 0.5f, mattress.End.Y + 0.001f - lo.Y, mattress.Position.Z - lo.Z);
-        return ($"{at}: {hi.X - lo.X:F2} m across, {hi.Z - lo.Z:F2} long on {mattress.Size.Z:F2}, {hi.Y - lo.Y:F2} high", lain.Select(t => t.Select(v => v + move).ToArray()).ToList());
+        return ($"{at}: {hi.X - lo.X:F2} m across, {hi.Z - lo.Z:F2} long on {mattress.Size.Z:F2}, {hi.Y - lo.Y:F2} high", lain.Select(t => t.Select(v => v + move).ToArray()).ToList(), new Transform3D(round, move));
     }
 
     /// <summary>Every doorway of the bunker's opened by hand from both sides.</summary>

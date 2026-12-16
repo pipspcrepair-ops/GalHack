@@ -69,7 +69,7 @@ public sealed class Bunker
         bunker.Ruin = Vessel.SpawnBase(zone, s, plan.Origin, plan.Heading);
         foreach (var (id, n) in zone.Data.Rules.Materials.StartFuel) bunker.Ruin.Storage.Add(id, n); // its generator charges it from the first tick
         bunker.Furnish();
-        // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground: 150 casters in every split).
+        // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground but for its panels: 150 casters in every split).
         GalHack.Deco.Engine.DecoShadows.TrackAll(bunker.Ruin.Node);
         return bunker;
     }
