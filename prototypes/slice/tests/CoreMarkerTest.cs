@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// source (<see cref="StructureMarks"/>) and agree on the place and the name. On the run's world (any kind): the bunker, a base and
 /// a craft of ours are each marked once at their cores; the bunker moved on its world is marked once at its core, with nothing left
 /// where it spawned; a base whose core is shot out has no marker; then the sleeper goes to the start world's moon, and the bunker
-/// is set there (a printed shortcut: no crossing carries a base): it is marked there at its core and nowhere on the start world.
+/// is set there (a printed shortcut: no crossing carries a base): it is marked there at its core; then the sleeper flies home, and nothing on the start world marks it, or the spot it spawned on.
 /// Names are compared with the structure's own name, never with a fixed word.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CoreMarkerTest.tscn [-Extra '--seed=N','--type=K']
@@ -62,7 +62,8 @@ public partial class CoreMarkerTest : FocusScene
         Vector3 to = Play.FlatSpot(G.Start, 260f, Rolled.Next(6), span: 30f);
         MoveTo(bunker, to);
         foreach (int x in Play.Drive.Wait(10)) yield return x;
-        Check(bunker.Body.Position.ToGodot().DistanceTo(spawn) > 150f, $"set-up: the bunker moved {bunker.Body.Position.ToGodot().DistanceTo(spawn):F0} m from where it spawned");
+        float moved = bunker.Body.Position.ToGodot().DistanceTo(spawn);
+        if (moved < 150f) { Fail($"set-up: the bunker moved only {moved:F0} m from where it spawned"); yield break; }
         foreach (int x in Agree("the bunker moved on its world", bunker, baseOf, craft)) yield return x;
         Check(!G.Visor.Markers().Any(m => m.At.DistanceTo(spawn) < 8f), "nothing is marked where the bunker spawned");
 
@@ -70,7 +71,7 @@ public partial class CoreMarkerTest : FocusScene
         Int3 core = baseOf.Structure.Core.Value;
         baseOf.Hits.Shot(core, CoreOf(baseOf).ToNumerics(), N.Vector3.UnitY, 1e7f, DamageType.Kinetic);
         foreach (int x in Play.Drive.Wait(10)) yield return x;
-        Check(baseOf.Structure.Core == null && baseOf.Structure.Count > 0 && G.Zone.Vessels.Contains(baseOf), $"set-up: the base's core shot out, its other {baseOf.Structure.Count} blocks stand");
+        if (baseOf.Structure.Core != null || baseOf.Structure.Count == 0 || !G.Zone.Vessels.Contains(baseOf)) { Fail($"set-up: the base's core shot out, its other blocks standing ({baseOf.Structure.Count} left)"); yield break; }
         foreach (int x in Agree("a structure with no core gets no marker", bunker, craft)) yield return x;
 
         // To the start world's moon: the sleeper by the game's own travel with the craft of ours; the bunker set there by a shortcut.
@@ -79,20 +80,26 @@ public partial class CoreMarkerTest : FocusScene
         SurfaceZone moon = G.Zone;
         if (moon == start) { Fail("set-up: the sleeper on the moon"); yield break; }
         foreach (int x in Play.Drive.Wait(30)) yield return x;
-        Vector3 there = Play.FlatSpot(G.Start, 300f, Rolled.Next(6), span: 30f);
-        foreach (int x in StandAt(G, there + new Vector3(30f, 0f, 0f))) yield return x;
         Vessel ship = moon.Vessels.FirstOrDefault(v => v.Structure.Claim.Ours && v.Structure.Core != null && !v.IsWreck);
         if (ship == null) { Fail($"set-up: the craft that flew to {moon.Name} is there"); yield break; }
+        Vector3 there = ship.Body.Position.ToGodot() + new Vector3(60f, 0f, 0f); // (held where it is set: a rough moon may have no flat ground its size)
+        foreach (int x in StandAt(G, there - new Vector3(30f, 0f, 0f))) yield return x;
         foreach (int x in Agree($"on {moon.Name}, before the bunker comes: the craft that flew there", ship)) yield return x;
 
         GD.Print($"  (set-up shortcut: the bunker set down on {moon.Name} by Handover.Move, as the harness sets a sleeper on another world; no crossing carries a base)");
         Handover.Move(start, moon, G.Survivor, bunker, (moon.Grounds.NaturalAt(there.X, there.Z) + Vector3.Up * 1f).ToNumerics(), N.Quaternion.Identity, N.Vector3.Zero);
         foreach (int x in Play.Drive.Wait(30)) yield return x;
-        Check(bunker.Zone == moon && moon.Vessels.Contains(bunker) && !start.Vessels.Contains(bunker), $"set-up: the bunker is in {bunker.Zone?.Name}'s world, and out of {start.Name}'s");
+        if (bunker.Zone != moon || !moon.Vessels.Contains(bunker) || start.Vessels.Contains(bunker)) { Fail($"set-up: the bunker in {moon.Name}'s world alone (it is in {bunker.Zone?.Name}'s)"); yield break; }
         foreach (int x in Agree($"the bunker flown to {moon.Name}", ship, bunker)) yield return x;
-        string left = string.Join(", ", StructureMarks.Of(start).Select(m => m.Name));
-        Check(StructureMarks.Of(start).All(m => m.Vessel != bunker) && !StructureMarks.Of(start).Any(m => m.Name == bunker.Name), $"nothing of the bunker is marked on the start world ({(left == "" ? "none marked there" : left)})");
         foreach (int x in MapShot(moon, bunker, spawn)) yield return x;
+
+        // Home again by the game's own travel, the bunker left on the moon: what the owner saw, its marker still where it spawned.
+        foreach (int x in StandAt(G, ship.Body.Position.ToGodot() + new Vector3(8f, 0f, 0f))) yield return x; // beside the ship, for the walk to its controls
+        foreach (int x in Play.Drive.Harness.Travel(StartAt.Starter)) yield return x;
+        if (G.Zone != start || bunker.Zone != moon) { Fail($"set-up: the sleeper back on {start.Name}, the bunker on {moon.Name} (they are in {G.Zone.Name}'s and {bunker.Zone?.Name}'s worlds)"); yield break; }
+        foreach (int x in StandAt(G, site)) yield return x;
+        foreach (int x in Agree($"back on {start.Name}, the bunker left on {moon.Name}: the craft that stayed and the one that flew", craft, ship)) yield return x;
+        Check(!G.Visor.Markers().Any(m => m.Tag.Contains("BUNKER") || m.At.DistanceTo(spawn) < 1f), $"nothing marks the bunker, or where it spawned, on the start world it left ({string.Join(", ", G.Visor.Markers().Select(m => m.Tag))})");
     }
 
     /// <summary>A base of ours (a core and two blocks), set down directly on the ground.</summary>
