@@ -22,7 +22,7 @@ namespace PlanetSurface.Tests;
 /// </summary>
 public partial class FloraTest : Node
 {
-    static readonly ulong RunSeed = (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
+    static readonly ulong RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
     ulong _seeds = RunSeed;
 
     /// <summary>The body-size limits every species keeps to, so forests stay cheap.</summary>

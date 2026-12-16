@@ -121,6 +121,15 @@ public readonly struct StructureVolume : IEquatable<StructureVolume>
     /// <summary>The same box moved (a copy across a planet's seam).</summary>
     public StructureVolume Offset(Vector3 by) => new(Center + by, AxisX, AxisY, AxisZ, Half);
 
+    /// <summary>The room over one of its faces (0 to 5: +X, −X, +Y, −Y, +Z, −Z), this thick, and wider than the face and down past it by <paramref name="past"/>.</summary>
+    public StructureVolume Over(int face, float thick, float past)
+    {
+        Vector3 axis = (face >> 1) switch { 0 => AxisX, 1 => AxisY, _ => AxisZ } * ((face & 1) == 0 ? 1f : -1f), half = Half + new Vector3(past);
+        Vector3 center = Center + axis * (Half[face >> 1] + (thick - past) * 0.5f);
+        half[face >> 1] = (thick + past) * 0.5f;
+        return new(center, AxisX, AxisY, AxisZ, half);
+    }
+
     /// <summary>Every cell whose centre lies inside, in canonical order.</summary>
     public List<Int3> CellsInside()
     {

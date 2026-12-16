@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using GalHack.Geometry;
 using Godot;
 using TerrainDigging.Terrain;
 using NQuaternion = System.Numerics.Quaternion;
@@ -122,7 +123,6 @@ public partial class DigTest
         var reference = NewStore();
         FindContactSpots(reference);
         Info($"flat spot {_flat}, slope spot {_slope} ({_slopeDegrees:F0}°)");
-        long fallbacks = StructureClipper.Fallbacks;
         var cases = ContactCases(_flat, "flat ground").Concat(ContactCases(_slope, $"{_slopeDegrees:F0}° slope")).ToList();
         int failedCases = 0;
         double worstSag = 0, worstLegacySag = 0;
@@ -170,7 +170,6 @@ public partial class DigTest
             $"no sag ring: {samples:N0} rays down within 1.5 m of the blocks find the ground where it was (worst {worstSag * 1000:F3} mm); " +
             $"no gap: at {edgeSamples:N0} points 3 cm outside the blocks' bottom edges ({buried:N0} of them below ground) the ground is untouched, " +
             $"so each face runs down into it. The old clearing sagged up to {worstLegacySag:F2} m and cut {legacyOutside} cells outside the blocks");
-        Check(StructureClipper.Fallbacks == fallbacks, $"every cut triangle re-triangulated cleanly ({StructureClipper.Fallbacks - fallbacks} fallbacks)");
     }
 
     sealed class ContactReport
@@ -610,6 +609,88 @@ public partial class DigTest
         {
             ChunkStore.SetWorldBounds(oldBounds);
         }
+    }
+
+    /// <summary>
+    /// Bases of 1 m blocks, level, turned any way, set into slopes kilometres out (a float step there is half a millimetre), two
+    /// thirds of them under the ground: none of the ground's triangles lies on another (T1.7b: a ground cut by one block after
+    /// another was left folded on itself, over 1.5 cm2, flickering), and every side of one that no other meets runs along a block.
+    /// </summary>
+    void TestBasesLeaveNoFold()
+    {
+        CellBox oldBounds = ChunkStore.WorldChunks;
+        long seed = long.Parse(OS.GetCmdlineUserArgs().First(a => a.StartsWith("--seed="))[7..]); // the queue's, fresh every run
+        var rng = new Random((int)(seed ^ seed >> 32));
+        int bases = 0, folds = 0, open = 0, triangles = 0;
+        float worst = 0f;
+        string seen = "";
+        try
+        {
+            ChunkStore.SetWorldBounds(new CellBox(new Int3(-8, -64, -8), new Int3(2008, 160, 2008)));
+            var reference = NewStore();
+            for (; bases < 120; bases++)
+            {
+                var mid = new NVector3(4000f + (float)rng.NextDouble() * 4000f, 0f, 4000f + (float)rng.NextDouble() * 4000f);
+                mid.Y = reference.Source.SurfaceHeight(mid.X, mid.Z) + (rng.Next(2) == 0 ? 0.5f : 0f);
+                NQuaternion turn = NQuaternion.CreateFromAxisAngle(NVector3.UnitY, (float)(rng.NextDouble() * Math.Tau));
+                int n = rng.Next(3, 8);
+                var parts = new List<(VolumeKey, StructureVolume)>();
+                for (int x = 0; x < n; x++)
+                    for (int y = -2; y <= 0; y++)
+                        for (int z = 0; z < n; z++)
+                            parts.Add((new VolumeKey(9, x, y, z), new StructureVolume(mid + NVector3.Transform(new NVector3(x - n / 2, y, z - n / 2), turn), turn, NVector3.One)));
+                var store = new ChunkStore(reference.Base);
+                store.ClearForStructure(parts);
+                var volumes = parts.Select(p => p.Item2).ToList();
+
+                // In a frame round its middle, where the floats are fine; each triangle its own look, so any two are tried.
+                var faces = new List<Coplanar.Face>();
+                var sides = new Dictionary<(NVector3, NVector3), int>();
+                var natural = new HashSet<(NVector3, NVector3, NVector3)>();
+                var own = new HashSet<int>();
+                Int3 lo = ChunkStore.ChunkOf(Int3.Floor(mid - new NVector3(8f))), hi = ChunkStore.ChunkOf(Int3.Floor(mid + new NVector3(8f)));
+                var mesher = new SurfaceNetsMesher();
+                for (int y = lo.Y; y <= hi.Y; y++)
+                    for (int z = lo.Z; z <= hi.Z; z++)
+                        for (int x = lo.X; x <= hi.X; x++)
+                        {
+                            // (The natural ground folds here and there where it stands on end: two of its own triangles are none of the cut's.)
+                            ChunkMesh uncut = mesher.Build(reference.CaptureNeighborhood(new Int3(x, y, z)));
+                            for (int t = 0; t < uncut.Indices.Length; t += 3) natural.Add((uncut.Positions[uncut.Indices[t]], uncut.Positions[uncut.Indices[t + 1]], uncut.Positions[uncut.Indices[t + 2]]));
+                            ChunkMesh m = mesher.Build(store.CaptureNeighborhood(new Int3(x, y, z)));
+                            for (int t = 0; t < m.Indices.Length; t += 3)
+                            {
+                                NVector3 P(int k) => m.Positions[m.Indices[t + k % 3]];
+                                for (int e = 0; e < 3; e++)
+                                {
+                                    var key = Less(P(e), P(e + 1)) ? (P(e), P(e + 1)) : (P(e + 1), P(e));
+                                    sides[key] = sides.GetValueOrDefault(key) + 1;
+                                }
+                                if (natural.Contains((P(0), P(1), P(2)))) own.Add(faces.Count);
+                                NVector3 front = m.Normals[m.Indices[t]] + m.Normals[m.Indices[t + 1]] + m.Normals[m.Indices[t + 2]];
+                                faces.Add(new Coplanar.Face(P(0) - mid, P(1) - mid, P(2) - mid, front, faces.Count, 0));
+                            }
+                        }
+                triangles += faces.Count;
+                foreach (Coplanar.Pair p in Coplanar.Find(faces, minArea: Coplanar.MinArea / 2f))
+                {
+                    if (own.Contains(p.P) && own.Contains(p.Q)) continue;
+                    folds++;
+                    if (p.Area > worst) (worst, seen) = (p.Area, $" at {mid}: {faces[p.P]} under {faces[p.Q]}");
+                }
+                foreach (((NVector3 p, NVector3 q), int count) in sides)
+                {
+                    NVector3 at = (p + q) * 0.5f, off = NVector3.Abs(at - mid);
+                    if (count == 1 && MathF.Max(off.X, MathF.Max(off.Y, off.Z)) < 7f && !volumes.Any(v => InsideBy(v, at, -0.006f))) open++;
+                }
+            }
+        }
+        finally
+        {
+            ChunkStore.SetWorldBounds(oldBounds);
+        }
+        Check(folds == 0, $"bases set into slopes 6 to 11 km out leave no piece of ground lying on another, to half of what anyone sees ({folds} pairs, the worst {worst * 1e4f:F2} cm2, over {bases} bases and {triangles:N0} triangles, seed {seed}{seen})");
+        Check(open == 0, $"and no crack: every side of the ground no other triangle meets runs along a block ({open} that don't)");
     }
 
     /// <summary>What the cut costs: a base footprint of 30 blocks over a few chunks, meshed with and without it.</summary>

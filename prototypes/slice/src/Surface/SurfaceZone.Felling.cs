@@ -55,6 +55,12 @@ public partial class SurfaceZone : IFloraField
         return true;
     }
 
+    public void Uproot(IEnumerable<(long Plant, N.Vector3 Root)> plants)
+    {
+        foreach (var (id, root) in plants) Fell(id, root.ToGodot(), broken: true);
+        TakeBroken(); // in one call
+    }
+
     readonly List<long> _goneIds = new();
     readonly List<Vector3> _goneAt = new();
 

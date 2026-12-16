@@ -46,7 +46,8 @@ public static class Coplanar
     /// there (0.99959). It takes facings to 2.6 degrees apart, overlaps from half the least area, and lays on what lies within
     /// a tenth of a millimetre past the gap.
     /// </summary>
-    const float CutFacing = 0.999f, CutArea = MinArea / 2f, CutGap = Gap + 1e-4f;
+    public const float CutFacing = 0.999f;
+    const float CutArea = MinArea / 2f, CutGap = Gap + 1e-4f;
 
     /// <summary>
     /// The depth buffer a world is drawn with, as the renderer in use and the camera give it (the check reads both off the
