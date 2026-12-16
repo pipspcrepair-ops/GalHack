@@ -360,6 +360,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 ### Art, assets and performance
 
 - **Open-licence assets, never Kenney**: "except anything by Kenney, because I don't like any of his stuff" (4 Dec; Kenney ban since Nov) → §22
+- **Item pictures are game assets** (16 Dec): made once from the items' own models and shipped with the game, never drawn fresh in play: "just have them as game assets? This is shit that doesn't need to be baked fresh every time" → T4.10 "Item lists open with their pictures ready"
 - **Influence is not copying**: follow designs closely; never copy files, art, text or code. "Influence is not the same as copying" (14 Nov) → §22
 - **Memory**: 10 GB minimum, 16 GB absolute max. "to mitigate bloat" (4 Dec) → §22
 - **Flat 60 fps**: "It's fine if the game runs at a flat 60hz regardless of screen" (16 Nov) → §22
