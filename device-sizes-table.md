@@ -18,7 +18,7 @@ Every component in DESIGN.md 12's catalogue, one row each, with its ids in the d
 | Power | Capacitors T1–T4 | `capacitor-t1` `capacitor-t2` `capacitor-t3` `capacitor-t4` | — |
 | Power | Solar panels T1–T3 | `solar-t1` `solar-t2` `solar-t3` | — |
 | Life support | Life Support T1–T3 | `life-support-t1` `life-support-t2` `life-support-t3` | — |
-| Life support | Healing booth (instant, on use; unlocked by picking one up) | `healing-booth` | F8 (proto/blocks-f8; redrawn as a front-use unit, owner 15 Dec; the capsule, alcove and gantry go) |
+| Life support | Healing booth (instant, on use; unlocked by picking one up) | `healing-booth` | F8 (proto/blocks-f8; redrawn as a front-use unit, owner 15 Dec; arm station, with the dispenser and open frame as styles, owner 17 Dec; the capsule, alcove and gantry go) |
 | Life support | Cryopod (buildable; respawns, and heals gradually while stood in, owner, 15 Dec) | — | F8: the one block, the bunker's pod made 1×3×1 with its lid sliding round and its slot in counted bar-and-block marks, not numerals (owner, 15 Dec); the bunker's four pods and built pods use it; POI cryo rooms keep the deco `cryo-pod` until places can hold structure blocks |
 | Food | Replicators T1–T3 | `survival-replicator` `replicator-galley` `replicator-advanced` | — |
 | Food | Fridge, refrigeration | `fridge` `refrigeration` | — |

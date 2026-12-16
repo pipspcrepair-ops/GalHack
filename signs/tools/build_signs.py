@@ -361,12 +361,11 @@ def s_medical():
 
 
 def s_healing_booth():
-    # A figure stood in an open booth, with a heart in its chest.
+    # A heart, and a plus beside it: healed at once. Never the plus alone, so it is no cross.
     return [
-        stroke("M-82 90 V-22 A82 82 0 0 1 82 -22 V90", 26),
-        rect(-104, 76, 208, 26),
-        group(person(), translate=(0, 2), scale=0.70),
-        group([heart(0.22, cut=True)], translate=(0, -9)),
+        group([heart(0.65)], translate=(-47, 0)),
+        rect(34, -16, 80, 30),
+        rect(59, -41, 30, 80),
     ]
 
 
@@ -969,9 +968,12 @@ def r_cryo():
 
 
 def r_healing_booth():
-    # A tall sealed block with the trace running through it.
-    return [rect(-58, -B, 116, 2 * B),
-            line([(-42, 22), (-24, 22), (-10, -46), (12, 60), (26, 22), (42, 22)], 17, cut=True)]
+    # The same two, filling the field.
+    return [
+        group([heart(0.50)], translate=(-35, 0)),
+        rect(26, -13, 62, 24),
+        rect(45, -32, 24, 62),
+    ]
 
 
 def r_medical():
