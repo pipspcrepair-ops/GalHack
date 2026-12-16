@@ -38,6 +38,9 @@ public sealed record ArchetypeLook
     public Rgb Nebula { get; init; } = Rgb.Hex("2a1a5a");
     public bool GlowingNights { get; init; }
 
+    /// <summary>Lava's own colours, hottest far from shore, crusting darkly at the edges.</summary>
+    static readonly Rgb LavaDeep = Rgb.Hex("ff6414"), LavaShallow = Rgb.Hex("8a1a0a");
+
     public static ArchetypeLook For(PlanetSpec spec)
     {
         ArchetypeLook look = Base(spec.Archetype, spec.Variant);
@@ -49,6 +52,12 @@ public sealed record ArchetypeLook
                 // Lava seas are the type's own fire; water is the palette's.
                 DeepSea = look.LiquidGlow > 0f ? look.DeepSea : p.Deep, ShallowSea = look.LiquidGlow > 0f ? look.ShallowSea : p.Shallow,
             };
+        // The sea burns by its liquid, not its look (Liquids): lava on any look, any other liquid the palette's on a lava look.
+        bool lava = spec.Sea.Liquid == Liquid.Lava;
+        if (lava != look.LiquidGlow > 0f)
+            look = lava
+                ? look with { DeepSea = LavaDeep, ShallowSea = LavaShallow, LiquidGlow = Liquids.Get(Liquid.Lava).Glow }
+                : look with { DeepSea = p.Deep, ShallowSea = p.Shallow, LiquidGlow = 0f };
         if (spec.Has(Modifier.PerpetualStorm))
         {
             look = look with
@@ -131,7 +140,7 @@ public sealed record ArchetypeLook
         (Archetype.Lava, 0) => new()
         {
             // Lava is hottest far from shore and crusts over darkly at the edges.
-            DeepSea = Rgb.Hex("ff6414"), ShallowSea = Rgb.Hex("8a1a0a"), LiquidGlow = 1.6f,
+            DeepSea = LavaDeep, ShallowSea = LavaShallow, LiquidGlow = 1.6f,
            
             SkyTop = Rgb.Hex("2a0a12"), SkyHorizon = Rgb.Hex("d4502a"), SunColor = Rgb.Hex("ffa070"),
             SunEnergy = 0.9f, SunElevation = 26f, FogDensity = 0.0005f, Stars = 0.3f, Ambient = 0.25f,

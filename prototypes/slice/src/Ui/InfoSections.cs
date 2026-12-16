@@ -179,9 +179,14 @@ public sealed class MapSection : IMenuSection
             if (l.Kind != LootKind.Cache) // a place's caches are found by going in, not from the map
                 Mark(l.Position, l.Claim.Ours ? "YOUR BAG" : null, l.Claim.Ours ? C.Danger : C.Accent2, l.Claim.Ours ? 8 : 4, 2);
         foreach (Device d in _game.Zone.Devices) Mark(d.GlobalPosition, d.Label.ToUpperInvariant(), C.Accent2, 6f, 4);
-        foreach (Vessel v in _game.Zone.Vessels)
-            if (v == _game.Bunker?.Ruin) Mark(_game.Start, "BUNKER", C.Accent, 7, 1); // (marked at its way out)
-            else if (!v.IsWreck) Mark(v.Body.Position.ToGodot(), v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 7, 1);
+        Levels.NearStructuresShown.Clear();
+        foreach (StructureMarks.Mark m in StructureMarks.Of(_game.Zone)) // ours, each at its core
+        {
+            Levels.NearStructuresShown.Add((m.Name, m.At));
+            Mark(m.At, m.Name.ToUpperInvariant(), m.Vessel.IsBase ? C.Good : C.Text, 7, 1);
+        }
+        foreach (Vessel v in _game.Zone.Vessels.Where(v => !StructureMarks.Is(v) && !v.IsWreck)) // the rest, as they were
+            Mark(v.Body.Position.ToGodot(), v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 7, 1);
         // Places you have found, and your own marks.
         if (!_game.InOrbit)
         {
@@ -203,7 +208,7 @@ public sealed class MapSection : IMenuSection
         }
         var legend = new Rect2(map.End.X + 30, area.Position.Y, 320, area.Size.Y);
         g.Caption($"MAP · {Range:0} M", legend.Position, legend.Size.X);
-        var lines = new (string Label, Color Colour)[] { ("YOU · BUNKER", C.Accent), ("YOUR MARKS [RMB]", C.Danger), ("BASES", C.Good), ("VESSELS", C.Text), ("DEVICES · PLACES · BAGS", C.Accent2), ("DEPOSITS", C.Holo), ("YOUR BAG", C.Danger), ("CREATURES", C.Warn) };
+        var lines = new (string Label, Color Colour)[] { ("YOU", C.Accent), ("YOUR MARKS [RMB]", C.Danger), ("BASES", C.Good), ("VESSELS", C.Text), ("DEVICES · PLACES · BAGS", C.Accent2), ("DEPOSITS", C.Holo), ("YOUR BAG", C.Danger), ("CREATURES", C.Warn) };
         for (int i = 0; i < lines.Length; i++)
         {
             Vector2 at = legend.Position + new Vector2(0, 40 + i * 26);

@@ -159,8 +159,11 @@ public sealed partial class WeatherSim
         Reread();
     }
 
-    /// <summary>The world's mean warmth on the same 0..1 scale as <see cref="Ground.Warmth"/>: its type's base temperature is the weather there.</summary>
-    public float MeanWarmth { get; set; } = 0.5f;
+    /// <summary>
+    /// The world's base temperature today, °C: its one temperature field's mean at sea level (Planets.Gen.ClimateField.BaseC), given by
+    /// whatever makes the weather of a world. The weather's own change is on top of it; a world with no map is a mild plain's.
+    /// </summary>
+    public float BaseC { get; }
 
     /// <summary>This world's own dials on its type's weights.</summary>
     public WorldWeather World { get; }
@@ -232,9 +235,11 @@ public sealed partial class WeatherSim
     readonly HazardPoint[] _one = new HazardPoint[1];
     int _nextId = 1;
 
-    public WeatherSim(WeatherData data, string archetypeId, ulong seed, WeatherKind? start = null, WorldWeather world = null)
+    /// <param name="baseC">the world's base temperature today, °C (<see cref="BaseC"/>)</param>
+    public WeatherSim(WeatherData data, string archetypeId, ulong seed, WeatherKind? start = null, WorldWeather world = null, float baseC = Model.Ground.PlainC)
     {
         Data = data;
+        BaseC = baseC;
         Archetype = data.Archetype(archetypeId);
         Seed = seed;
         World = world ?? WorldWeather.Neutral;
@@ -244,7 +249,7 @@ public sealed partial class WeatherSim
 
         WeatherKind kind = start ?? PickNext(null);
         float heading = _timelineRng.Range(0f, MathF.Tau);
-        var settled = Conditions.FromState(data.State(kind), Archetype.BaseTemperature, heading);
+        var settled = Conditions.FromState(data.State(kind), BaseC, heading);
         _segments.Add(new Segment
         {
             Kind = kind, FromKind = kind, Start = 0, Duration = PickDuration(data.State(kind), 0f),
@@ -392,7 +397,7 @@ public sealed partial class WeatherSim
             WeatherKind kind = PickNext(last.Kind);
             WeatherState state = Data.State(kind);
             float heading = last.WindHeading + _timelineRng.Range(-0.9f, 0.9f);
-            var to = Conditions.FromState(state, Archetype.BaseTemperature, heading);
+            var to = Conditions.FromState(state, BaseC, heading);
             float transition = MathF.Max(Data.Transitions.NaturalSeconds, Conditions.RequiredSeconds(last.To, to, Data.MaxRates));
             double start = last.End;
             Add(new Segment
@@ -484,7 +489,7 @@ public sealed partial class WeatherSim
         WeatherState state = Data.State(kind);
         _timelineRng = new Rng(TimelineKey(_segments.Count));
         float heading = MathF.Atan2(now[Param.WindZ], now[Param.WindX]) + _timelineRng.Range(-0.5f, 0.5f);
-        var to = Conditions.FromState(state, Archetype.BaseTemperature, heading);
+        var to = Conditions.FromState(state, BaseC, heading);
         float transition = snap ? 0f : MathF.Max(Data.Transitions.MinSeconds, Conditions.RequiredSeconds(now, to, Data.MaxRates));
         var segment = new Segment
         {
@@ -503,7 +508,7 @@ public sealed partial class WeatherSim
     // ---- Regions ----------------------------------------------------------------------
 
     /// <summary>The land at a point (an open plain if the world has no map).</summary>
-    public Ground GroundAt(Vector3 p) => Land?.Invoke(p.X, p.Z) ?? Model.Ground.Plain;
+    public Ground GroundAt(Vector3 p) => Land?.Invoke(p.X, p.Z) ?? (Model.Ground.Plain with { Temperature = BaseC });
 
     /// <summary>The mean height of the land round a point, for what pools in low ground.</summary>
     float AroundHeight(Vector3 p)
@@ -595,7 +600,7 @@ public sealed partial class WeatherSim
     Conditions Calm(in Conditions c, WeatherKind kind)
     {
         if (kind != WeatherKind.DustStorm || !Data.Regions.Fallback.TryGetValue(kind, out WeatherKind fallback)) return c;
-        return Conditions.FromState(Data.State(fallback), Archetype.BaseTemperature, MathF.Atan2(c[Param.WindZ], c[Param.WindX]));
+        return Conditions.FromState(Data.State(fallback), BaseC, MathF.Atan2(c[Param.WindZ], c[Param.WindX]));
     }
 
     /// <summary>How deep in a dust storm a point is, 0 to 1 (0 outside every one).</summary>
@@ -629,8 +634,8 @@ public sealed partial class WeatherSim
         else c = Localize(c, to, g, around);
         float storm = InStorm(ref c, p);
 
-        // Warmer and colder ground than the world's middle, and the cold of height.
-        float temperature = c.Temperature + r.WarmthDegrees * (g.Warmth - MeanWarmth) * 2f - r.LapseRate * MathF.Max(0f, g.Height) / 1000f;
+        // Warmer and colder ground than the world's base: its field there, the cold of its height already in it.
+        float temperature = c.Temperature + (g.Temperature - BaseC);
         c[Param.Temperature] = temperature;
         float snowy = 1f - Front.Smooth(r.Blizzard.SnowBelow, r.Blizzard.SnowBelow + 2f, temperature);
         float fall = c.Rain + c.Snow;
@@ -654,7 +659,7 @@ public sealed partial class WeatherSim
         float suits = Regions.Suits(r, kind, g, around);
         if (suits >= 1f) return c;
         float heading = MathF.Atan2(c[Param.WindZ], c[Param.WindX]);
-        Conditions instead = Conditions.FromState(Data.State(fallback), Archetype.BaseTemperature, heading);
+        Conditions instead = Conditions.FromState(Data.State(fallback), BaseC, heading);
         instead[Param.WindX] = c[Param.WindX];
         instead[Param.WindZ] = c[Param.WindZ];
         instead[Param.Gustiness] = c[Param.Gustiness];
@@ -1075,7 +1080,7 @@ public sealed partial class WeatherSim
             Vector3 p = observer + RandomOffset(h.Rng, 900f);
             if (Flat(p - observer).Length() < 120f || CellCover(p) > 0.02f || (OpenWater?.Invoke(p.X, p.Z) ?? false)) continue;
             Ground g = GroundAt(p);
-            if (Regions.DustGround(Data.Regions, g) < 0.6f || g.Warmth < rules.DevilWarmth || !Regions.Stands(Data.Regions, Land, p)) continue;
+            if (Regions.DustGround(Data.Regions, g) < 0.6f || g.Temperature < rules.DevilC || !Regions.Stands(Data.Regions, Land, p)) continue;
             SpawnDevil(p);
             return;
         }

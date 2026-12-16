@@ -145,29 +145,20 @@ public partial class GlobeTest : Node
         var map = new GlobeMap(16000, 8000, radius);
         var rng = new Random();
         double worstFrame = 0, worstSight = 0, worstNoon = 0;
-        int bodies = 0, fewest = int.MaxValue, misplaced = 0, moved = 0, moving = 0, unresolved = 0;
-        string misplacedWorld = "", unfitWorld = "";
+        int bodies = 0, fewest = int.MaxValue, moved = 0, moving = 0, unresolved = 0;
+        string unfitWorld = "";
         int unfit = 0;
         int giants = 0, ringed = 0, moons = 0;
         foreach (var world in Slice.Game.WorldChoice.Tested.EveryKind().Take(22))
         {
             var s = Starts.SystemOf(world);
-            Planets.Gen.PlanetSpec spec = s.Home.Spec;
             fewest = Math.Min(fewest, s.Bodies.Count(b => b.Kind is not (PlanetSurface.Skies.OrbiterKind.Belt or PlanetSurface.Skies.OrbiterKind.Star)));
             giants += s.Neighbour != null ? 1 : 0;
             ringed += s.Neighbour?.Ring != null ? 1 : 0;
             moons += s.Bodies.Count(b => b.Parent == s.Home);
             string fault = s.Meets(world.Set);
             if (fault != null) { unfit++; unfitWorld = $"{world}: {fault}"; }
-            bool wrong = spec.Archetype switch
-            {
-                Planets.Gen.Archetype.Lava => s.Home.Zone != 1,
-                Planets.Gen.Archetype.Ice => s.Home.Zone != 6,
-                Planets.Gen.Archetype.Temperate => s.Home.Zone != 4,
-                Planets.Gen.Archetype.Arid => s.Home.Zone is not (2 or 3),
-                _ => s.Home.Zone is not (3 or 4 or 5),
-            };
-            if (wrong) { misplaced++; misplacedWorld = $"{world}: {s.Home.Zone}, {s.Home.Temperature:F0} K"; }
+            // A world's type follows its own field, never its zone (decisions.md): ClimateFieldTest's looks check judges it.
 
             double x = rng.NextDouble() * 16000, z = (0.05 + 0.9 * rng.NextDouble()) * 8000, days = rng.NextDouble() * 400;
             var (east, up, south) = PlanetSurface.Skies.StarSystem.FrameAt(map.Longitude(x), map.Colatitude(z));
@@ -202,7 +193,6 @@ public partial class GlobeTest : Node
         Check(worstSight < 0.02, $"globe: {bodies} bodies on fresh worlds stand in the same direction from the ground, under the cap, over it and in space, past the true parallax ({worstSight:F4} degrees at worst; {giants} worlds with a giant, {ringed} ringed, {moons} moons)");
         Check(giants > 0 && moons > 0, $"globe: the fresh worlds had giants and moons to check ({giants}, {moons})");
         Check(fewest >= 8, $"globe: every system has at least eight worlds, moons among them (the fewest {fewest})");
-        Check(misplaced == 0, $"globe: a world's type agrees with its orbit round its star ({misplaced} did not{(misplaced > 0 ? ": " + misplacedWorld : "")})");
         Check(worstNoon < 0.002, $"globe: the clock's noon is the sun on the meridian at the map's middle ({worstNoon:F4} off)");
         Check(moved == moving, $"globe: everything moves along its orbit from one day to the next ({moved} of {moving})");
         Check(unfit == 0, $"globe: every start system meets what it was made to carry and what every system holds ({unfit} did not{(unfit > 0 ? ": " + unfitWorld : "")})");
@@ -210,15 +200,14 @@ public partial class GlobeTest : Node
     }
 
     /// <summary>
-    /// What you see from afar is what you would land on: every world's type is what its zone makes
-    /// it, a coarse map shows the land and seas of the full one, and the surfaces are cheap, and
+    /// What you see from afar is what you would land on: every world has a surface of its own (its type follows its
+    /// own field, never its zone: ClimateFieldTest), a coarse map shows the land and seas of the full one, and the surfaces are cheap, and
     /// bounded whatever the system.
     /// </summary>
     void BodiesWearTheirOwnWorlds()
     {
         const double width = 16000;
-        int bare = 0, unfit = 0, worlds = 0, most = 0;
-        string unfitAt = "";
+        int bare = 0, worlds = 0, most = 0;
         var picked = new System.Collections.Generic.List<PlanetSurface.Skies.Orbiter>();
         int n = 0;
         foreach (var world in Slice.Game.WorldChoice.Tested.EveryKind().Take(Slice.Game.WorldChoice.Kinds.Count * 20))
@@ -231,20 +220,10 @@ public partial class GlobeTest : Node
                 if (b == s.Home || b.Kind is not (PlanetSurface.Skies.OrbiterKind.Planet or PlanetSurface.Skies.OrbiterKind.Moon)) continue;
                 worlds++;
                 if (b.Spec == null) { bare++; continue; }
-                // A body too small to keep its air is barren wherever it stands (StarSystem.Dress).
-                bool fits = b.Kind == PlanetSurface.Skies.OrbiterKind.Moon || b.Spec.Airless && b.Spec.Archetype == Planets.Gen.Archetype.Barren || b.Spec.Archetype switch
-                {
-                    Planets.Gen.Archetype.Lava => b.Zone == 1,
-                    Planets.Gen.Archetype.Arid => b.Zone is 2 or 3,
-                    Planets.Gen.Archetype.Temperate => b.Zone is 3 or 4 or 5,
-                    Planets.Gen.Archetype.Alien => b.Zone is 3 or 4 or 5,
-                    _ => b.Zone >= 5,
-                };
-                if (!fits) { unfit++; unfitAt = $"{b.Name}: {b.Spec.Archetype} in zone {b.Zone}"; }
                 if (first && picked.Count < 6 && b.Spec.WidthKm <= 16 && picked.TrueForAll(p => p.Spec.Archetype != b.Spec.Archetype)) picked.Add(b);
             }
         }
-        Check(bare == 0 && unfit == 0, $"globe: all {worlds} worlds of fresh systems have the type their zone makes them ({bare} with none, {unfit} out of place{(unfit > 0 ? ": " + unfitAt : "")})");
+        Check(bare == 0, $"globe: all {worlds} worlds of fresh systems have a surface of their own ({bare} with none)");
         Check(most <= PlanetSurface.Skies.BodySurfaces.Layers, $"globe: {PlanetSurface.Skies.BodySurfaces.MemoryBytes / 1048576.0:F1} MB holds every surface: the most any system wanted was {most} of {PlanetSurface.Skies.BodySurfaces.Layers}");
         double worstMatch = 1, worstMs = 0, totalMs = 0;
         string matchAt = "";
@@ -492,9 +471,9 @@ public partial class GlobeTest : Node
         GD.Print($"  (globe weather: {spec}; -- --weather-seed={worldSeed} replays it)");
         Planets.Gen.WorldMap map = Planets.Gen.PlanetGenerator.Generate(spec);
         var size = new Vector2((float)map.WidthMeters, (float)map.HeightMeters);
-        var sim = new Weather.Model.WeatherSim(data, Slice.Surface.SurfaceWeather.ArchetypeFor(spec), (ulong)rng.NextInt64(), Weather.Model.WeatherKind.Thunderstorm)
+        var sim = new Weather.Model.WeatherSim(data, Slice.Surface.SurfaceWeather.ArchetypeFor(spec), (ulong)rng.NextInt64(), Weather.Model.WeatherKind.Thunderstorm, baseC: (float)map.Climate.BaseC)
         {
-            Land = Slice.Surface.SurfaceWeather.LandOf(map, data.Regions), WorldSize = size, MeanWarmth = map.Temperature.Average(),
+            Land = Slice.Surface.SurfaceWeather.LandOf(map, data.Regions), WorldSize = size,
         };
         var sky = PlanetSurface.Skies.SkySystem.For(spec);
         var observer = new Vector3((float)(rng.NextDouble() * size.X), 0f, (float)(rng.NextDouble() * size.Y));

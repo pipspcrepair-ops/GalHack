@@ -82,6 +82,7 @@ public partial class TerrainStreamer
         {
             if (!done.Of.Current) continue;
             _coverPending.Remove((done.Cx, done.Cz));
+            Strip(done); // what was uprooted while it was laid out, or before
             _coverCells[(done.Cx, done.Cz)] = done;
             _coverDirty = true;
             NoteCover(done);
@@ -252,6 +253,23 @@ public partial class TerrainStreamer
         for (int i = 0; i < per; i++)
             _coverCells.Remove((fx * per + i, fz * per + j));
         _coverDirty = true;
+    }
+
+    /// <summary>A cell's tufts uprooted for good (<see cref="Uproot"/>) taken out of it; the rest keep their order.</summary>
+    void Strip(CoverCell cell)
+    {
+        for (int k = 0; k < cell.Plants.Count; k++)
+        {
+            var (plant, buffer, count) = cell.Plants[k];
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (World.Felled.Contains(CoverBuilder.Id(cell.Cx, cell.Cz, buffer[i * 16 + 3], buffer[i * 16 + 11]))) continue;
+                if (kept != i) Array.Copy(buffer, i * 16, buffer, kept * 16, 16);
+                kept++;
+            }
+            cell.Plants[k] = (plant, buffer, kept);
+        }
     }
 
     void ClearCover()

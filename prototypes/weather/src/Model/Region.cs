@@ -13,15 +13,18 @@ namespace Weather.Model;
 /// <param name="Slope">Rise over run of the land there.</param>
 /// <param name="Forest">How densely wooded, 0 open to 1 closed canopy.</param>
 /// <param name="Humidity">How damp the climate is, 0 bone dry to 1 saturated.</param>
-/// <param name="Warmth">How warm the climate is, 0 frozen to 1 scorching.</param>
+/// <param name="Temperature">The climate's temperature there, °C: the world's one temperature field today (its map's).</param>
 /// <param name="Water">A sea or a lake there.</param>
 /// <param name="Loose">How much of the ground is dry loose stuff the wind can lift (sand, ash, silt), 0..1.</param>
 /// <param name="Mountain">Mountain country, 0..1: the map's own mountain ranges, whatever their height on this world.</param>
 /// <param name="Rugged">How broken the land is, 0 open plain, 0.5 rolling, 1 rugged (canyons, cliffs, badlands).</param>
-public readonly record struct Ground(float Height, float Slope, float Forest, float Humidity, float Warmth, bool Water, float Loose, float Mountain = 0f, float Rugged = 0f)
+public readonly record struct Ground(float Height, float Slope, float Forest, float Humidity, float Temperature, bool Water, float Loose, float Mountain = 0f, float Rugged = 0f)
 {
+    /// <summary>A world with no map's mean temperature, °C: mild (<see cref="Plain"/>).</summary>
+    public const float PlainC = 15f;
+
     /// <summary>A flat open plain, mild and damp enough for anything: what a world with no map gets everywhere.</summary>
-    public static readonly Ground Plain = new(40f, 0.02f, 0f, 0.6f, 0.6f, false, 0.5f);
+    public static readonly Ground Plain = new(40f, 0.02f, 0f, 0.6f, PlainC, false, 0.5f);
 }
 
 /// <summary>
@@ -32,12 +35,6 @@ public readonly record struct Ground(float Height, float Slope, float Forest, fl
 /// </summary>
 public sealed class RegionRules
 {
-    /// <summary>How much colder the air is per kilometre up, °C.</summary>
-    public float LapseRate { get; set; } = 6.5f;
-
-    /// <summary>How many °C warmer than the world's middle its warmest ground is (and colder its coldest).</summary>
-    public float WarmthDegrees { get; set; } = 22f;
-
     /// <summary>High ground: mountains from this many metres above sea level.</summary>
     public float MountainHeight { get; set; } = 420f;
 
@@ -87,8 +84,9 @@ public sealed class TornadoGround
     public float DenseForest { get; set; } = 0.6f;
     /// <summary>The odds one forms over dense forest at all, against open land.</summary>
     public float ForestOdds { get; set; } = 0.12f;
-    /// <summary>Warm and humid enough: the region's warmth and humidity at least these.</summary>
-    public float MinWarmth { get; set; } = 0.3f;
+    /// <summary>Warm and humid enough: the region's temperature, °C, and humidity at least these, none from <see cref="CoolC"/>.</summary>
+    public float MinC { get; set; } = -12f;
+    public float CoolC { get; set; } = -22f;
     public float MinHumidity { get; set; } = 0.3f;
     /// <summary>How strong the storm cell over it must be, 0..1.</summary>
     public float MinCell { get; set; } = 0.7f;
@@ -101,8 +99,8 @@ public sealed class DustGround
     /// <summary>Dry loose ground: loose at least this, and no damper than that.</summary>
     public float MinLoose { get; set; } = 0.35f;
     public float MaxHumidity { get; set; } = 0.35f;
-    /// <summary>Dust devils: hot clear days only, warm ground at least this, cloud cover at most that, wind below this, m/s.</summary>
-    public float DevilWarmth { get; set; } = 0.5f;
+    /// <summary>Dust devils: hot clear days only, ground at least this warm, °C, cloud cover at most that, wind below this, m/s.</summary>
+    public float DevilC { get; set; } = 10f;
     public float DevilCloud { get; set; } = 0.35f;
     public float DevilWind { get; set; } = 9f;
     /// <summary>Dust devils a minute over ideal ground.</summary>
@@ -111,8 +109,9 @@ public sealed class DustGround
 
 public sealed class ColdGround
 {
-    /// <summary>Cold ground: warmth at most this, or high ground (above <see cref="RegionRules.MountainHeight"/>).</summary>
-    public float MaxWarmth { get; set; } = 0.3f;
+    /// <summary>Cold ground: its temperature at most this, °C, fading out by <see cref="ThawC"/>, or high ground (above <see cref="RegionRules.MountainHeight"/>).</summary>
+    public float MaxC { get; set; } = -12f;
+    public float ThawC { get; set; } = 4.5f;
     /// <summary>Snow falls instead of rain below this local temperature, °C (and rain instead of snow above it plus two).</summary>
     public float SnowBelow { get; set; } = 1f;
 }
@@ -266,7 +265,7 @@ public static class Regions
         if (Barred(r, g)) return 0f;
         float flat = (1f - Front.Smooth(t.MaxSlope * 0.6f, t.MaxSlope, g.Slope)) * (1f - Front.Smooth(0.5f, 0.8f, g.Rugged)) * (1f - Front.Smooth(0.1f, 0.5f, g.Mountain));
         float open = g.Forest >= t.DenseForest ? t.ForestOdds : 1f - (1f - t.ForestOdds) * Front.Smooth(t.DenseForest * 0.6f, t.DenseForest, g.Forest);
-        float air = Front.Smooth(t.MinWarmth * 0.7f, t.MinWarmth, g.Warmth) * Front.Smooth(t.MinHumidity * 0.7f, t.MinHumidity, g.Humidity);
+        float air = Front.Smooth(t.CoolC, t.MinC, g.Temperature) * Front.Smooth(t.MinHumidity * 0.7f, t.MinHumidity, g.Humidity);
         return flat * open * air;
     }
 
@@ -301,7 +300,7 @@ public static class Regions
 
     /// <summary>Cold or high ground, 0..1: where a blizzard can blow.</summary>
     public static float ColdGround(RegionRules r, in Ground g) =>
-        MathF.Max(1f - Front.Smooth(r.Blizzard.MaxWarmth, r.Blizzard.MaxWarmth * 1.5f, g.Warmth), High(r, g));
+        MathF.Max(1f - Front.Smooth(r.Blizzard.MaxC, r.Blizzard.ThawC, g.Temperature), High(r, g));
 
     /// <summary>Damp low ground, 0..1: where fog pools. <paramref name="around"/> is the mean height of the land round it.</summary>
     public static float FogGround(RegionRules r, in Ground g, float around)

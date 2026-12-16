@@ -184,7 +184,8 @@ public partial class GalaxyTest : Node
         var rng = new Random();
         var stars = new Dictionary<StarKind, int>();
         var worlds = new Dictionary<string, int>();
-        int wrong = 0, passedOver = 0, differ = 0, lava = 0, frozen = 0, wrongSize = 0;
+        int wrong = 0, passedOver = 0, differ = 0, hot = 0, cold = 0, wrongSize = 0;
+        var comfort = BreathingRule.Shared.Body.Temperature.AmbientComfort; // decisions.md "Start world": a climate a person survives outside in
         string first = null;
         foreach (WorldChoice choice in WorldChoice.Tested.EveryKind().Where(c => c.Kind == WorldChoice.Search).Take(Searched))
         {
@@ -196,8 +197,8 @@ public partial class GalaxyTest : Node
             var rules = new WorldRules(body.Spec, BreathingRule.Shared.Climate);
             string differs = Differs(place.System, plain);
             if (differs != null) differ++;
-            if (body.Spec.Archetype == Archetype.Lava) lava++;
-            if (body.Spec.Archetype == Archetype.Ice) frozen++;
+            if (rules.MeanC > comfort.High) hot++;
+            if (rules.MeanC < comfort.Low) cold++;
             if (body.Spec.WidthKm != PlanetSpec.StartWidthKm) wrongSize++;
             string why = choice.Set.Stars.Length > 0 || choice.Set.Archetype != null || choice.Set.WidthKm != null || choice.Set.Airless != null ? "its set fixes more than depth and the bunker"
                 : !BreathingRule.Shared.Livable(body.Spec) ? $"not livable: {rules.Oxygen:F0}% oxygen, toxic {rules.Toxic}, {rules.ColdestC:F0} to {rules.HottestC:F0} C"
@@ -208,13 +209,13 @@ public partial class GalaxyTest : Node
             stars[g.Stars[star].Kind] = stars.GetValueOrDefault(g.Stars[star].Kind) + 1;
             string kind = $"{body.Spec.Archetype} {body.Spec.Variant}";
             worlds[kind] = worlds.GetValueOrDefault(kind) + 1;
-            GD.Print($"  (start search, seed {choice.Seed}: star {star}, a {g.Stars[star].Kind} at depth {g.DepthOf(star):F2}, {before} star(s) passed over; body {place.System.Bodies.ToList().IndexOf(body)} of {place.System.Bodies.Count}, {body.Spec}, {rules.Oxygen:F0}% oxygen, {rules.ColdestC:F0} to {rules.HottestC:F0} C{(why != null ? $"; {why}" : "")})");
+            GD.Print($"  (start search, seed {choice.Seed}: star {star}, a {g.Stars[star].Kind} at depth {g.DepthOf(star):F2}, {before} star(s) passed over; body {place.System.Bodies.ToList().IndexOf(body)} of {place.System.Bodies.Count}, {body.Spec}, {rules.Oxygen:F0}% oxygen, {rules.ColdestC:F0} to {rules.HottestC:F0} C, mean {rules.MeanC:F1}{(why != null ? $"; {why}" : "")})");
             if (why == null) continue;
             wrong++;
             first ??= $"search {choice.Seed}: {why}";
         }
         GD.Print($"  (start search picked: stars {string.Join(", ", stars.Select(kv => $"{kv.Key} {kv.Value}"))}; worlds {string.Join(", ", worlds.Select(kv => $"{kv.Key} {kv.Value}"))}; {passedOver} stars passed over in all)");
-        Check(wrong == 0 && lava + frozen + wrongSize == 0, $"starts: {Searched} unforced starts on fresh seeds each land on a freely breathable, survivable 16 km world round a rim star, the first of their search with one, in the system its star has with nothing asked ({wrong} not; {lava} lava, {frozen} frozen, {wrongSize} not 16 km; {differ} in a system not their star's own{(first != null ? "; " + first : "")})");
+        Check(wrong == 0 && hot + cold + wrongSize == 0, $"starts: {Searched} unforced starts on fresh seeds each land on a freely breathable, survivable 16 km world round a rim star, the first of their search with one, in the system its star has with nothing asked ({wrong} not; {cold} with a mean under {comfort.Low} °C, {hot} over {comfort.High}, {wrongSize} not 16 km; {differ} in a system not their star's own{(first != null ? "; " + first : "")})");
 
         var choices = WorldChoice.Tested.EveryKind().Take(WorldChoice.Kinds.Count).Where(c => c.Archetype != null)
             .Select((c, i) => (Id: c.Kind, Choice: i % 2 == 0 ? c : c with { WidthKm = PlanetSpec.Widths[rng.Next(PlanetSpec.Widths.Length)] }))
@@ -374,8 +375,8 @@ public partial class GalaxyTest : Node
     /// each kind, nothing required: about 70% of inner chains are scaled to put their nearest slot on h 1.0 to 1.3 (step 3); the first
     /// outer slot is a giant at its star's chance (step 1's table, step 5), judged on every kind with enough stars; a rock belt lies
     /// inside every first giant and nowhere else (step 7); every system has at least 8 worlds, the giantless too (step 8); the cold
-    /// band holds whatever steps 3 to 5 roll, with no neighbour put there for a start; and an anchor no set fixed is the kind its
-    /// zone makes it, as every body is.
+    /// band holds whatever steps 3 to 5 roll, with no neighbour put there for a start; and an anchor no set fixed is the look its
+    /// facts pick, as every body's.
     /// </summary>
     void Recipe(Galaxy g)
     {
@@ -417,11 +418,11 @@ public partial class GalaxyTest : Node
             int worlds = s.Bodies.Count(b => b.Kind is OrbiterKind.Planet or OrbiterKind.GasGiant or OrbiterKind.Moon);
             if (worlds < 8) { shortOf++; firstShort ??= $"a {s.Kind} with {worlds}"; }
             Orbiter home = s.Home;
-            var (type, variant) = home.Spec.Airless && !StarSystem.TidallyHeated(home) ? (Archetype.Barren, home.Spec.Variant) : StarSystem.TypeOf(home);
+            var (type, variant) = StarSystem.TypeOf(home, home.Spec.Air.Thickness, home.Spec.WidthKm);
             if (home.Spec.Archetype != type || home.Spec.Variant != variant)
             {
                 anchorWrong++;
-                firstAnchor ??= $"a {s.Kind}'s anchor at h {home.Habitable:F2} (zone {home.Zone}) is {home.Spec.Archetype} {home.Spec.Variant}, its zone's {type} {variant}";
+                firstAnchor ??= $"a {s.Kind}'s anchor at h {home.Habitable:F2} is {home.Spec.Archetype} {home.Spec.Variant}, its facts' pick {type} {variant}";
             }
         }
         int built = systems.Count(s => s != null), failed = threw.Count(t => t != null);
@@ -443,7 +444,7 @@ public partial class GalaxyTest : Node
         Check(shortOf == 0, $"recipe: every system has at least 8 worlds (step 8): {shortOf} of {built} short{(firstShort != null ? $", first {firstShort}" : "")}");
         int withCold = byKind.Values.Sum(v => v.Cold);
         Check(withCold > 0 && withCold < built, $"recipe: the cold band holds what steps 3 to 5 roll, no world put there (owner, 9 Dec): {withCold} of {built} systems ({withCold / (double)Math.Max(1, built):P1}) have a rock in zone 5 or 6: {string.Join("; ", byKind.Select(p => $"{p.Key} {p.Value.Cold / (double)p.Value.Systems:P0} of {p.Value.Systems}"))}");
-        Check(anchorWrong == 0, $"recipe: an anchor no set fixed is the kind its zone makes it, as every body (step 9): {anchorWrong} of {built} not{(firstAnchor != null ? $", first {firstAnchor}" : "")}");
+        Check(anchorWrong == 0, $"recipe: an anchor no set fixed is the look its facts pick, as every body's (step 9): {anchorWrong} of {built} not{(firstAnchor != null ? $", first {firstAnchor}" : "")}");
     }
 
     // ---- The sky ---------------------------------------------------------------------------------

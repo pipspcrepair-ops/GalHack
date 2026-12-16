@@ -614,7 +614,7 @@ public partial class MoonTest : Node
         Charts charts = _game.SleepersFaction.Charts;
         HashSet<string> own = charts.On(on).Select(m => m.Label.ToUpperInvariant()).ToHashSet();
         List<Visor.Marker> marks = _game.Visor.Markers();
-        bool foreign = marks.Any(m => m.Kind is "bunker" or "mark" || m.Kind is "place" or "deposit" && !own.Contains(m.Tag));
+        bool foreign = marks.Any(m => m.Tag == _game.Bunker.Ruin.Name.ToUpperInvariant() || m.Kind is "mark" || m.Kind is "place" or "deposit" && !own.Contains(m.Tag));
         bool skiff = marks.Any(m => m.Kind == "vessel" && m.Tag == _skiff.Name.ToUpperInvariant());
         Check(!foreign && skiff, $"on {moon.Name} the visor marks its own ({string.Join(", ", marks.Select(m => $"{m.Kind} {m.Tag}"))}), none of the start world's (its bunker and {charts.On(start).Count()} finds stay on its chart): {moon.Surface.Planet.Pois.Count} places of its own, {own.Count} finds charted here");
     }

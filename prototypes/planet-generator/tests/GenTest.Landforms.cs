@@ -196,7 +196,7 @@ public partial class GenTest
             WorldMap map = PlanetGenerator.Generate(spec);
             fjordWorlds++;
             for (int k = 0; k < map.Count; k++)
-                if (map.Landform[k] == (byte)Landform.Fjords) fjordTemps.Add(map.Temperature[k]);
+                if (map.Landform[k] == (byte)Landform.Fjords) fjordTemps.Add(ClimateField.Warmth(map.Temperature[k]));
         }
         fjordTemps.Sort();
         float fjord95 = fjordTemps.Count > 0 ? fjordTemps[(int)(fjordTemps.Count * 0.95f)] : 0f;
@@ -207,13 +207,15 @@ public partial class GenTest
         // Deserts in the dry places. On a mixed-climate world the deserts (dune seas, rocky
         // deserts) take its dry belts, interiors and rain shadows. On an arid world everything is
         // desert country (mesas and canyons too), and there the dune seas take the driest of it.
+        // Fresh worlds each run, enough of them that the share is the rule's, not one world's flip.
         int desertWorlds = 0, drier = 0, aridWorlds = 0, aridDrier = 0;
         double desertDry = 0, otherDry = 0;
-        for (ulong seed = 1; seed < 3000 && (desertWorlds < 14 || aridWorlds < 10); seed++)
+        ulong from = (ulong)Random.Shared.NextInt64(1, long.MaxValue / 16);
+        for (ulong seed = from; seed < from + 12000 && (desertWorlds < 40 || aridWorlds < 20); seed++)
         {
             PlanetSpec spec = RandomSpec(seed * 13 + 1, 16);
             bool arid = spec.Archetype == Archetype.Arid;
-            if (arid ? aridWorlds >= 10 : desertWorlds >= 14) continue;
+            if (arid ? aridWorlds >= 20 : desertWorlds >= 40) continue;
             TerrainModel model = ModelOf(spec);
             if (model.Mix.Single) continue;
             bool Desert(Landform l) => arid ? l == Landform.DuneSea : l is Landform.DuneSea or Landform.RockyDesert;

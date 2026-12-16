@@ -51,7 +51,7 @@ public sealed record Orbiter
     /// with it from its parent's and its generation slot, never from its place in <see cref="StarSystem.Bodies"/>.
     /// </summary>
     public Anchor Anchor { get; init; }
-    /// <summary>The world you would land on: its type read from its zone. Null for what has no ground (the star, giants, belts).</summary>
+    /// <summary>The world you would land on: its look picked to fit its facts (<see cref="StarSystem.TypeOf"/>). Null for what has no ground (the star, giants, belts).</summary>
     public PlanetSpec Spec { get; internal set; }
     /// <summary>What the star and the giants have instead of ground: bands, storms, spots. Null for everything else.</summary>
     public Geography Geography { get; internal set; }
@@ -360,26 +360,235 @@ public sealed class StarSystem
     /// </summary>
     public (double Covered, Orbiter By) EclipseAt(double days, D3 at, Orbiter except = null)
     {
-        D3 toStar = Position(Star, days) - at;
+        var (open, by, _) = Hide(Star, days, at, except, null);
+        return (1.0 - open, by);
+    }
+
+    /// <summary>
+    /// The one eclipse sum: how much of <paramref name="star"/>'s disc is still in sight from a point of the system (0 to 1), the body
+    /// that hides the most, and, given the spot's <paramref name="pace"/>, the time search's safe step (<see cref="Pace"/>). Every body but
+    /// that star, the belts and <paramref name="except"/> hides its share, any other star among them; one the point is inside hides nothing.
+    /// </summary>
+    (double Open, Orbiter By, double Step) Hide(Orbiter star, double days, D3 at, Orbiter except, Pace? pace)
+    {
+        D3 toStar = Position(star, days) - at;
         double starDistance = toStar.Length;
-        if (starDistance <= Star.Radius) return (0.0, null);
+        if (starDistance <= star.Radius) return (1.0, null, double.PositiveInfinity);
         D3 sunDir = toStar * (1.0 / starDistance);
-        double sun = Math.Asin(Math.Min(Star.Radius / starDistance, 1.0)), open = 1.0, most = 0.0;
+        double sun = Math.Asin(Math.Min(star.Radius / starDistance, 1.0)), open = 1.0, most = 0.0;
         Orbiter by = null;
+        // The step: lit, the least over every body that could come to hide the whole disc; dark, the most over those hiding it now.
+        // Both stay within a tenth of the star's distance of travel, so its disc keeps within a tenth of its size.
+        double cap = double.PositiveInfinity, lit = cap, dark = 0.0, turning = 0.0, least = sun, largest = sun;
+        if (pace is { } p)
+        {
+            double closing = Reach(p.World, star).Closing + p.Spin;
+            lit = cap = 0.1 * starDistance / closing;
+            turning = closing / (0.9 * starDistance); // the most its way turns a day
+            least = Math.Asin(Math.Min(star.Radius / (1.1 * starDistance), 1.0));
+            largest = Math.Asin(Math.Min(star.Radius / (0.9 * starDistance), 1.0));
+        }
         foreach (Orbiter b in _bodies)
         {
-            if (b.Kind is OrbiterKind.Star or OrbiterKind.Belt || b == except || b.Radius <= 0.0) continue;
+            if (ReferenceEquals(b, star) || b.Kind == OrbiterKind.Belt || b == except || b.Radius <= 0.0) continue;
             D3 to = Position(b, days) - at;
             double distance = to.Length;
-            if (distance <= b.Radius || distance >= starDistance) continue;
+            if (distance <= b.Radius) continue;
             double size = Math.Asin(Math.Min(b.Radius / distance, 1.0));
-            double apart = Math.Acos(Math.Clamp(to.Dot(sunDir) / distance, -1.0, 1.0));
-            if (apart >= sun + size) continue;
+            double cos = Math.Clamp(to.Dot(sunDir) / distance, -1.0, 1.0), apart = Math.Acos(cos);
+            if (pace is { } q) (lit, dark) = q.Step(b, distance, size, cos, apart, distance < starDistance, least, largest, turning, lit, dark);
+            if (distance >= starDistance || apart >= sun + size) continue;
             double f = Covered(sun, size, apart);
             open *= 1.0 - f;
             if (f > most) (most, by) = (f, b);
         }
-        return (1.0 - open, by);
+        return (open, by, open > 0.0 ? lit : Math.Min(dark, cap));
+    }
+
+    /// <summary>
+    /// What the time search knows of a spot to step back safely (<see cref="StarlightAt"/>): its world, the sine of its colatitude, how
+    /// fast the world's globe turns among the stars (<paramref name="Turn"/>, radians a day: steady on a spun body, its day and orbit on the
+    /// home body's clock), and how fast the spot itself goes round the world's centre (<paramref name="Out"/> from it), m a day. A step is
+    /// the longest no body can change whether the star is in sight, from bounds on how fast each moves, never from a sample.
+    /// </summary>
+    readonly record struct Pace(Orbiter World, double SinColat, double Turn, double Out, double Spin)
+    {
+        /// <summary>
+        /// One body's bound on the step, lit and dark. The world underfoot by its horizon: the disc is all under it while the angle from
+        /// straight down to the star is at most its size less the disc's, so in g, that angle's cosine, while g ≥ the edge's; and g, straight
+        /// down dotted with the star's way, both among the stars, moves at most as fast as straight down turns (the globe's turn times the
+        /// colatitude's sine, with a margin for the home body's turn following its orbit) plus the star's way turns. Another body by its
+        /// angle from the star, which closes at most at the star's turn plus its own, over a step that keeps it over half as far.
+        /// </summary>
+        public (double Lit, double Dark) Step(Orbiter b, double distance, double size, double cos, double apart, bool between, double least, double largest, double turning, double lit, double dark)
+        {
+            if (ReferenceEquals(b, World))
+            {
+                double rate = Math.Max(turning + SinColat * (1.05 * Turn + 2.0 * turning), 1e-12);
+                double toDark = Math.Cos(size - least), toLight = Math.Cos(size - largest);
+                return (Math.Min(lit, Math.Max(0.0, toDark - cos) / rate), Math.Max(dark, Math.Max(0.0, cos - toLight) / rate));
+            }
+            var (closing, nearest) = Reach(World, b);
+            (closing, nearest) = (closing + Spin, Math.Max(0.0, nearest - Out));
+            if (b.Radius < nearest * Math.Sin(least)) return (lit, dark); // it can never hide the whole disc
+            double cap = 0.5 * distance / closing, sweep = turning + 2.0 * closing / distance;
+            double biggest = Math.Asin(Math.Min(1.0, b.Radius / Math.Max(0.5 * distance, nearest))), smallest = Math.Asin(Math.Min(1.0, b.Radius / (1.5 * distance)));
+            lit = Math.Min(lit, Math.Min(cap, Math.Max(0.0, apart - (biggest - least)) / sweep));
+            if (between && apart <= size - largest) dark = Math.Max(dark, Math.Min(cap, Math.Max(0.0, smallest - largest - apart) / sweep));
+            return (lit, dark);
+        }
+    }
+
+    /// <summary>
+    /// How fast two bodies' centres can close, m a day, and the nearest they can come, m: the speeds of their orbits below the body both
+    /// go round (circles, as <see cref="Position"/> has them), and their two orbits there apart less all the orbits below.
+    /// </summary>
+    static (double Closing, double Nearest) Reach(Orbiter a, Orbiter b)
+    {
+        Orbiter common = a;
+        while (common != null && !Round(common, b)) common = common.Parent;
+        double speed = 0.0, topA = 0.0, belowA = 0.0, topB = 0.0, belowB = 0.0;
+        for (Orbiter x = a; x != null && !ReferenceEquals(x, common); x = x.Parent) { speed += Math.Tau * x.Orbit / Math.Abs(x.Period); belowA += topA; topA = x.Orbit; }
+        for (Orbiter x = b; x != null && !ReferenceEquals(x, common); x = x.Parent) { speed += Math.Tau * x.Orbit / Math.Abs(x.Period); belowB += topB; topB = x.Orbit; }
+        return (speed, Math.Abs(topA - topB) - belowA - belowB);
+    }
+
+    /// <summary>Whether <paramref name="b"/> is <paramref name="x"/> or goes round it, however far down.</summary>
+    static bool Round(Orbiter x, Orbiter b)
+    {
+        for (; b != null; b = b.Parent)
+            if (ReferenceEquals(b, x)) return true;
+        return false;
+    }
+
+    // ---- Starlight: night is the world's own shadow (T7.35) -------------------------------------------
+
+    /// <summary>
+    /// One star's light at a spot (<see cref="StarlightAt"/>). <see cref="Share"/>: how much of its disc no body hides, 0 to 1, the world
+    /// underfoot among them. The spot is in the star's shadow while that is 0, and lit otherwise. <see cref="Held"/>: how long, in days on
+    /// the galaxy clock, the spot has been as it is now: in the shadow since the star was last in sight, or lit since it last was in the
+    /// shadow (a total eclipse is a short night). <see cref="Longer"/>: it has been so at least that long, the search's reach
+    /// (<see cref="StarlightAt"/>): a polar night or day. <see cref="Never"/>: Held is infinite, it has never been otherwise, a locked world's
+    /// night or day face. <see cref="Day"/>: the spot's own day for that star, days on the galaxy clock (its turn round the axis in the
+    /// world's frame, as the search reaches by it), infinite where it never turns.
+    /// </summary>
+    public readonly record struct Starlight(Orbiter Star, double Share, double Held, bool Longer, double Day)
+    {
+        public bool InShadow => Share <= 0.0;
+        public bool Never => double.IsPositiveInfinity(Held);
+        /// <summary>Days in the star's shadow, 0 while lit.</summary>
+        public double Dark => InShadow ? Held : 0.0;
+        /// <summary>Days lit, 0 in the shadow.</summary>
+        public double Lit => InShadow ? 0.0 : Held;
+    }
+
+    /// <summary>
+    /// <see cref="Home"/>'s year, days: the turn round its star of it, or of what it goes round. A spot whose day for a star is at least
+    /// this long is on a world locked to that star (<see cref="StarlightAt"/>).
+    /// </summary>
+    public double HomeYear
+    {
+        get
+        {
+            Orbiter top = Home;
+            while (top.Parent is { Kind: not OrbiterKind.Star } parent) top = parent;
+            return Math.Abs(top.Period);
+        }
+    }
+
+    /// <summary>The least height a spot is taken at, m: on the ground the world's own sphere just hides what is under its horizon.</summary>
+    public const double LeastHeight = 0.01;
+
+    /// <summary>How many steps back the time search takes at most, past which the state counts as held <see cref="Starlight.Longer"/>.</summary>
+    public const int MostSteps = 2000;
+
+    /// <summary>Each star's light at a point of the system, nothing excepted (its share of the disc in sight): space's light, as the ground's.</summary>
+    public double Shine(Orbiter star, double days, D3 at) => Hide(star, days, at, null, null).Open;
+
+    /// <summary>
+    /// Every star's light at a spot of <see cref="Home"/> at a moment, into <paramref name="into"/> (one entry a star, the system's star
+    /// bodies in order: one today). The one answer for sunset, night and eclipse: the world is a sphere at its true radius, seen from the
+    /// spot's height over it (at least <see cref="LeastHeight"/>), and hides the disc as any other body does (<see cref="Hide"/>), so a peak
+    /// keeps the sun after its valley. A pure function of place and time: nothing is kept, so any order of calls gives the same answers.
+    ///
+    /// How long the spot has been as it is comes from its own sun path, the world's spin and orbits on the galaxy clock, searched back
+    /// in safe steps (<see cref="Pace"/>), the crossing found to a 64th of the least step. The search reaches two of the spot's own days
+    /// (its star's turn round the axis in the world's frame), at most a year (the turn round its star of the world, or of what it goes
+    /// round); a state held that long is <see cref="Starlight.Longer"/>. On a world locked to the star (its day as long as its year, or
+    /// longer) the path repeats each year, so a state held all year has never changed: <see cref="Starlight.Never"/>.
+    /// </summary>
+    public void StarlightAt(double longitude, double colatitude, double altitude, double days, List<Starlight> into)
+    {
+        into.Clear();
+        double h = Math.Max(altitude, LeastHeight), radius = Home.Radius + h;
+        var (_, up, _) = FrameAt(longitude, colatitude);
+        D3 at(double t) => Position(Home, t) + Orient(t).ToSystem(up * radius);
+        double year = HomeYear;
+        // How fast the globe turns among the stars, measured over a moment: steady, a spun body's spin, or the home body's day and orbit.
+        const double moment = 1e-4;
+        double spin = Math.Acos(Math.Clamp(Orient(days).Z.Dot(Orient(days + moment).Z), -1.0, 1.0)) / moment;
+        foreach (Orbiter star in _bodies)
+        {
+            if (star.Kind != OrbiterKind.Star) continue;
+            // Its turn round the axis in the world's frame, the spot's own day: steady through a day, as the spin and the orbit are.
+            double azimuth(double t)
+            {
+                StarSystem.Orientation o = Orient(t);
+                D3 s = o.ToGlobe(Position(star, t) - (Position(Home, t) + o.ToSystem(up * radius)));
+                return Math.Atan2(s.X, s.Z);
+            }
+            double turned = azimuth(days + moment) - azimuth(days);
+            turned -= Math.Tau * Math.Round(turned / Math.Tau);
+            double turn = Math.Abs(turned) / moment, day = turn > 0.0 ? Math.Tau / turn : double.PositiveInfinity;
+            bool locked = day >= year;
+            double reach = locked ? year : Math.Min(2.0 * day, year), step0 = (locked ? year : day) * 1e-4;
+            var pace = new Pace(Home, Math.Sqrt(Math.Max(0.0, 1.0 - up.Y * up.Y)), spin, radius, radius * spin);
+            var (open, _, step) = Hide(star, days, at(days), null, pace);
+            bool lit = open > 0.0, longer = true;
+            double t = days, held = 0.0;
+            for (int i = 0; i < MostSteps; i++)
+            {
+                double s = Math.Max(step, step0);
+                if (days - t + s >= reach)
+                {
+                    held = locked ? double.PositiveInfinity : reach;
+                    break;
+                }
+                double before = t - s;
+                var (was, _, next) = Hide(star, before, at(before), null, pace);
+                if (was > 0.0 != lit)
+                {
+                    // The crossing, between a moment as it is now and one before it that wasn't.
+                    double now = t;
+                    while (now - before > step0 / 64.0)
+                    {
+                        double mid = 0.5 * (before + now);
+                        if (Hide(star, mid, at(mid), null, null).Open > 0.0 == lit) now = mid;
+                        else before = mid;
+                    }
+                    (held, longer) = (days - 0.5 * (before + now), false);
+                    break;
+                }
+                (t, step, held) = (before, next, days - before);
+            }
+            into.Add(new Starlight(star, open, held, longer, day));
+        }
+    }
+
+    /// <summary>
+    /// The same system with the bodies given (a test's staging, ARCHITECTURE.md's one star model kept: a companion star added, a body's spin
+    /// changed): its star, home, frame and clock as this one's, seen from its home.
+    /// </summary>
+    internal StarSystem Staged(IEnumerable<Orbiter> bodies)
+    {
+        StarSystem origin = Origin ?? this;
+        var s = new StarSystem
+        {
+            StarKey = StarKey, Kind = Kind, Star = Star, Home = origin.Home, Luminosity = Luminosity, Spread = Spread, Tilt = Tilt, DayMinutes = DayMinutes,
+            Neighbour = origin.Neighbour, Axis = origin.Axis, ChainScaled = ChainScaled,
+        };
+        s._bodies.AddRange(bodies);
+        return s;
     }
 
     /// <summary>
@@ -465,17 +674,7 @@ public sealed class StarSystem
     public static int ZoneAt(double h) => h < 0.4 ? 1 : h < 0.75 ? 2 : h < 0.95 ? 3 : h < 1.35 ? 4 : h < 1.7 ? 5 : h < 2.7 ? 6 : h < 10.0 ? 7 : 8;
 
     /// <summary>A world's temperature with no air, K.</summary>
-    public static double TemperatureAt(double h) => 278.0 / Math.Sqrt(h);
-
-    /// <summary>Where a world of this type belongs: position decides type, so an anchor's kind a set fixes picks the slot it can only have come from.</summary>
-    static double HomeHabitable(Archetype type, float roll) => type switch
-    {
-        Archetype.Temperate => 0.97 + 0.36 * roll,
-        Archetype.Arid => 0.45 + 0.48 * roll,
-        Archetype.Ice => 1.75 + 0.9 * roll,
-        Archetype.Lava => 0.22 + 0.16 * roll,
-        _ => 0.8 + 0.85 * roll,
-    };
+    public static double TemperatureAt(double h) => Sunlight.AirlessKelvin(h);
 
     /// <summary>The system of a catalogue star, carrying <paramref name="set"/>: the one way every star gets its system.</summary>
     public static StarSystem Of(Galaxy galaxy, int star, Requirements set) => Generate(galaxy.Stars[star].Kind, galaxy.SystemSeed(star), set);
@@ -484,9 +683,9 @@ public sealed class StarSystem
     /// The one generator (T2.9; docs/solar-systems.md sections 4 and 6): a star's system from its kind and seed, carrying a
     /// set's fixed facts (<see cref="Requirements"/>; <see cref="Requirements.None"/>: a system as its star makes it), every
     /// other fact rolled. The same star, seed and set always give the same system. Its anchor, the world its frames hang on, is its
-    /// inner chain's slot nearest the temperate band and the kind its zone makes it (<see cref="TypeOf"/>), as every body; a set
-    /// that fixes its kind places it where a world of that kind can only have come from (<see cref="HomeHabitable"/>). Its size
-    /// is the set's or a rolled one.
+    /// inner chain's slot nearest the temperate band, its look picked to fit its facts (<see cref="TypeOf"/>), as every body's. Its size
+    /// and air, the set's or rolled, come first; a set that fixes its kind then places it where physics gives that kind's range at that
+    /// air and the system's tilt (<see cref="Archetypes.Place"/>).
     /// </summary>
     public static StarSystem Generate(StarKind kind, ulong seed, Requirements set)
     {
@@ -494,7 +693,11 @@ public sealed class StarSystem
         float next() => rng.Float();
         StarModel model = StarModel.Of(kind);
         (Archetype Type, int Variant)? anchorKind = set.Archetype is Archetype fixedType ? (fixedType, set.Variant ?? rng.Below(PlanetSpec.VariantCount)) : null;
-        int anchorWidth = set.WidthKm ?? PlanetSpec.RollWidthKm(Hash.Of(seed, 0x414E43));
+        // The anchor's size and air first, from the system's own seed (its key waits on its slot): a fixed kind's orbit is drawn for them.
+        ulong anchorFacts = Hash.Of(seed, 0x414E43);
+        int anchorWidth = set.WidthKm ?? PlanetSpec.RollWidthKm(anchorFacts);
+        bool anchorAirless = set.Airless ?? PlanetSpec.RollsAirless(anchorFacts, anchorWidth);
+        float anchorThickness = PlanetSpec.ThicknessOf(anchorFacts, anchorWidth);
         double L = model.Brightness, homeRadius = RadiusOf(anchorWidth * 1000.0), spread = SpreadOf(L);
         var s = new StarSystem { Kind = kind, Luminosity = L, StarKey = seed, Spread = spread, DayMinutes = 18f + 14f * next() };
         double chart(double h) => spread * Math.Pow(h, 0.7) * AuMetres;
@@ -524,8 +727,8 @@ public sealed class StarSystem
         // Every body's seed is its anchor's key, from its parent's and its slot; every world with ground has its size from
         // the start, so its moons are sized smaller and spaced round its true radius (owner, 22 Nov).
         var widths = new Dictionary<Orbiter, int>(ReferenceEqualityComparer.Instance); // by the body itself: a record's value changes as it is dressed
-        // Facts fixed before the roll (Dress): air and kind a requirement fixed (the anchor's); the size rule and the zone roll the rest.
-        var airFixed = new Dictionary<Orbiter, bool>(ReferenceEqualityComparer.Instance);
+        // Facts fixed before the roll (Dress): the anchor's air, and its kind where a requirement fixed it; every other body's air is its own seed's.
+        var airs = new Dictionary<Orbiter, (bool Vacuum, float Thickness)>(ReferenceEqualityComparer.Instance);
         var kinds = new Dictionary<Orbiter, (Archetype, int)>(ReferenceEqualityComparer.Instance);
         // The giants that rolled a ring as they were placed: what it is is decided once every moon is (Dress).
         var ringed = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
@@ -553,8 +756,10 @@ public sealed class StarSystem
         add(star);
 
         // The chains, in h (step 3). The anchor is the inner slot nearest the temperate band's aim, h 1.0 to 1.3, or a fixed kind's
-        // own slot; 70% of chains, and every one whose anchor's kind is fixed, are scaled to put it there, keeping their spacing.
-        double aim = anchorKind is (Archetype fixedKind, _) ? HomeHabitable(fixedKind, next()) : 1.0 + 0.3 * next();
+        // own slot, where its air and the system's tilt give that kind's range; 70% of chains, and every one whose anchor's kind is fixed,
+        // are scaled to put it there, keeping their spacing.
+        double anchorWarms = anchorAirless ? 0 : anchorThickness; // only its air's thickness warms it
+        double aim = anchorKind is (Archetype fixedKind, int fixedVariant) ? Archetypes.Place(Archetypes.Get(fixedKind, fixedVariant), anchorWarms, s.Tilt, next()) : 1.0 + 0.3 * next();
         var inner = new List<double>();
         double ratio = 1.45 + 0.5 * next();
         for (double h = 0.28 + 0.14 * next(); h < 2.4; h *= ratio) inner.Add(h);
@@ -620,7 +825,7 @@ public sealed class StarSystem
         s.Home = home;
         widths[home] = anchorWidth;
         if (anchorKind is { } fixedAnchor) kinds[home] = fixedAnchor;
-        if (set.Airless is bool anchorAirless) airFixed[home] = anchorAirless;
+        airs[home] = (anchorAirless, anchorThickness);
         add(home);
 
         // A parent's equator as an orbit's tilt and node: the plane its ring lies in.
@@ -781,7 +986,7 @@ public sealed class StarSystem
             moonOf(round, Slot.Added, pass, radii, round.Kind == OrbiterKind.GasGiant ? giantMonth(radii) : rockMonth(radii));
         }
 
-        s.Dress(widths, airFixed, kinds, ringed);
+        s.Dress(widths, airs, kinds, ringed);
 
         // Every system can build its way out (owner, 9 Dec): a kind on the list no world's ground holds is added to one, never
         // rerolled (DESIGN.md section 10), and laid there with the rest: a warp kind on the lightest world, fold crystal on the
@@ -841,29 +1046,27 @@ public sealed class StarSystem
     public const int CrowdingMoons = 3;
 
     /// <summary>
-    /// Every body with ground becomes the world its zone makes it, the anchor too: one zone table, for what you see from afar and
-    /// what you land on. Its size (rolled where it was placed, <paramref name="widths"/>) sets its gravity
-    /// (<see cref="PlanetSpec.Gravities"/>), whether it has air (<see cref="PlanetSpec.RollsAirless"/>, unless a requirement fixed it:
-    /// <paramref name="airFixed"/>) and how thick. Its kind is its zone's, or the one a set fixed (<paramref name="kinds"/>); an airless
-    /// body whose kind no set fixed is barren. Every body is lit by the system's star. The star and the giants
-    /// get their geography instead, and a giant that rolled one (<paramref name="ringed"/>) its ring. Every ring is decided here, once
-    /// every moon is placed (<see cref="RingOf"/>).
+    /// Every body with ground becomes a world, the anchor too: its facts first, then its look picked to fit them (<see cref="TypeOf"/>), one
+    /// pick for what you see from afar and what you land on. Its size (rolled where it was placed, <paramref name="widths"/>) sets its
+    /// gravity (<see cref="PlanetSpec.Gravities"/>), whether it has air (<see cref="PlanetSpec.RollsAirless"/>) and how thick
+    /// (<see cref="PlanetSpec.ThicknessOf"/>), unless rolled ahead (<paramref name="airs"/>: the anchor's); its kind is its pick, or the
+    /// one a set fixed (<paramref name="kinds"/>). Every body is lit by the system's star. The star and the giants get their geography
+    /// instead, and a giant that rolled one (<paramref name="ringed"/>) its ring. Every ring is decided here, once every moon is placed
+    /// (<see cref="RingOf"/>).
     /// </summary>
-    void Dress(Dictionary<Orbiter, int> widths, Dictionary<Orbiter, bool> airFixed, Dictionary<Orbiter, (Archetype, int)> kinds, HashSet<Orbiter> ringed)
+    void Dress(Dictionary<Orbiter, int> widths, Dictionary<Orbiter, (bool Vacuum, float Thickness)> airs, Dictionary<Orbiter, (Archetype, int)> kinds, HashSet<Orbiter> ringed)
     {
         foreach (Orbiter b in _bodies)
         {
             b.Geography = Geography.Of(b);
             if (b.Kind == OrbiterKind.GasGiant) b.Ring = RingOf(b, ringed.Contains(b), b.Color, widths);
             if (!widths.TryGetValue(b, out int width)) continue;
-            bool kindFixed = kinds.TryGetValue(b, out var placed);
-            var (type, variant) = kindFixed ? placed : TypeOf(b);
-            // Vacuum or not: small bodies can't hold air. A body with none is barren (owner, 22 Nov: grey cratered
-            // moonscapes, never dunes), icy out in the cold and metal on a heavy world; only a giant's tidally
-            // heated moon, or a kind a set fixed, keeps its own kind without air.
-            bool vacuum = airFixed.TryGetValue(b, out bool fixedAir) ? fixedAir : PlanetSpec.RollsAirless(b.Anchor.Key, width);
-            if (vacuum && !kindFixed && !TidallyHeated(b)) (type, variant) = (Archetype.Barren, Archetypes.BarrenVariant(b.Zone >= 5, PlanetSpec.Heavy(width)));
-            PlanetSpec spec = PlanetSpec.Roll(b.Anchor.Key, type, variant, width, vacuum, Kind);
+            var (vacuum, thickness) = airs.TryGetValue(b, out var rolled) ? rolled : (PlanetSpec.RollsAirless(b.Anchor.Key, width), PlanetSpec.ThicknessOf(b.Anchor.Key, width));
+            // Its facts before its look: a kind a set fixed fits its facts to itself (PlanetSpec.Roll), a picked one is picked to fit them.
+            bool fixedKind = kinds.TryGetValue(b, out var placed);
+            Facts? facts = fixedKind ? null : FactsOf(b, vacuum ? 0 : thickness);
+            var (type, variant) = fixedKind ? placed : TypeOf(b, vacuum ? 0 : thickness, width);
+            PlanetSpec spec = PlanetSpec.Roll(b.Anchor.Key, type, variant, width, vacuum, Kind, SunlightOf(b), thickness, facts);
             // Its sky is the system's, so a ringed sky is no modifier here: a ring is the body's own (below).
             b.Spec = spec with { Modifiers = spec.Modifiers & ~Modifier.RingedSky };
             // A rocky world's ring, the home body's too: rare (only the ringed kinds, start-sized or bigger); a moon never has one (owner, 17 Nov).
@@ -872,28 +1075,55 @@ public sealed class StarSystem
         }
     }
 
-    /// <summary>The type a world's place makes it, from the zone table in docs/solar-systems.md, in the types the generator has.</summary>
-    public static (Archetype Type, int Variant) TypeOf(Orbiter b)
+    /// <summary>
+    /// A body's sunlight (<see cref="Sunlight"/>): the light of every star of its system, each at its own habitable distance, summed
+    /// (<see cref="LightsOn"/>, <see cref="Sunlight.Summed"/>), and its tilt, the angle between its axis and the pole of the orbit that
+    /// carries it round the star (its own, or for a moon its world's). No body is locked yet: the sky has no locked bodies to show it
+    /// (F11 waits on that).
+    /// </summary>
+    static Sunlight SunlightOf(Orbiter b)
+    {
+        Orbiter round = b;
+        while (round.Parent is { Kind: not OrbiterKind.Star } parent) round = parent;
+        double sn = Math.Sin(round.Node), cn = Math.Cos(round.Node), si = Math.Sin(round.Inclination);
+        var pole = new D3(si * sn, -Math.Cos(round.Inclination), si * cn);
+        return new Sunlight(Sunlight.Summed(LightsOn(b)), Math.Acos(Math.Clamp(Math.Abs(b.Axis.Normalized.Dot(pole)), 0, 1)), false);
+    }
+
+    /// <summary>
+    /// Each star's light on a body, as its habitable distance from that star: one star a system has today, its own h (the catalogue's
+    /// double and triple stars' companions are not yet bodies of their systems). The one place a body reads its stars' light: a companion
+    /// placed in its system as a star body adds its term here, and its shade comes with it, since <see cref="StarlightAt"/> takes each
+    /// star body of the system on its own term.
+    /// </summary>
+    static IEnumerable<double> LightsOn(Orbiter b)
+    {
+        yield return b.Habitable;
+    }
+
+    /// <summary>
+    /// The look a world's facts give it (decisions.md "Temperature comes from the star's distance, the air and the shade; a world's type
+    /// follows it, never sets it"): its field from its sunlight and its air's thickness, 0 for none (<see cref="ClimateField.ReachOf"/>), and the look picked to
+    /// fit it (<see cref="Archetypes.Pick"/>), drawn from its own seed. A giant's tidally heated moon keeps its lava close in and its warmed
+    /// ice past that, with or without air (owner, 29 Nov: heat of its own), its tides not yet in its field.
+    /// </summary>
+    public static (Archetype Type, int Variant) TypeOf(Orbiter b, double thickness, int widthKm)
     {
         var rng = new Rng(Hash.Of(b.Anchor.Key, 0x54595045));
         float roll = rng.Float();
         int variant = rng.Float() < 0.5f ? 0 : 1;
-        if (b.Kind == OrbiterKind.Moon)
-        {
-            if (TidallyHeated(b)) return b.Orbit / b.Parent.Radius < 6.0 ? (Archetype.Lava, variant) : (Archetype.Ice, 1); // tides; farther out, warmed ice with geysers and hot springs
-            if (b.Zone <= 2) return (Archetype.Arid, 0);
-            return b.Zone >= 6 ? (Archetype.Ice, 0) : (Archetype.Arid, 0); // too small to hold air
-        }
-        return b.Zone switch
-        {
-            1 => (Archetype.Lava, variant),
-            2 => (Archetype.Arid, variant),
-            3 => roll < 0.08f ? (Archetype.Alien, 1) : roll < 0.55f ? (Archetype.Arid, variant) : (Archetype.Temperate, 1),
-            4 => roll < 0.08f ? (Archetype.Alien, variant) : (Archetype.Temperate, variant),
-            5 => roll < 0.08f ? (Archetype.Alien, variant) : roll < 0.4f ? (Archetype.Temperate, 1) : (Archetype.Ice, 1),
-            _ => (Archetype.Ice, 0),
-        };
+        if (TidallyHeated(b)) return b.Orbit / b.Parent.Radius < 6.0 ? (Archetype.Lava, variant) : (Archetype.Ice, 1); // tides; farther out, warmed ice with geysers and hot springs
+        ArchetypeDef look = Archetypes.Pick(ClimateField.ReachOf(SunlightOf(b), thickness), thickness == 0, PlanetSpec.Heavy(widthKm), b.Kind == OrbiterKind.Moon,
+            FactsOf(b, thickness), roll);
+        return (look.Archetype, look.Variant); // the enum only for Roll, until a type is keyed by its name
     }
+
+    /// <summary>
+    /// A body's water, activity, life and liquid (<see cref="PlanetSpec.FactsOf"/>), from its sunlight and its air's thickness (0: none):
+    /// a giant's tidally heated moon's activity its tides', molten within 6 of the giant's radii, warmed short of molten past that.
+    /// </summary>
+    static Facts FactsOf(Orbiter b, double thickness) =>
+        PlanetSpec.FactsOf(b.Anchor.Key, SunlightOf(b), (float)thickness, TidallyHeated(b) ? (b.Orbit / b.Parent.Radius < 6.0 ? 1f : 0.9f) : null);
 
     /// <summary>A giant's close moon (within 12 of its radii), kneaded warm by its tides: lava close in, warmed ice past that.</summary>
     public static bool TidallyHeated(Orbiter b) => b.Kind == OrbiterKind.Moon && b.Parent.Kind == OrbiterKind.GasGiant && b.Orbit / b.Parent.Radius < 12.0;

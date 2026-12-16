@@ -174,7 +174,7 @@ public partial class SurfaceView : Node3D
         material.SetShaderParameter("sky", C(Look.SkyHorizon));
         Liquid liquid = Map.Spec.Sea.Liquid;
         material.SetShaderParameter("lava", liquid == Liquid.Lava ? 1f : 0f);
-        material.SetShaderParameter("glow", liquid == Liquid.Lava ? 2.2f : liquid == Liquid.Exotic ? 0.25f : 0f);
+        material.SetShaderParameter("glow", Liquids.Get(liquid).Glow);
         return material;
     }
 

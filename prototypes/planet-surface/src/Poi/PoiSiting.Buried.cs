@@ -309,7 +309,7 @@ public static partial class PoiSiting
         var b = new StringBuilder();
         b.AppendLine("schema galhack.blueprint");
         b.AppendLine("version 1");
-        b.AppendLine("name \"Cryo Bunker\"");
+        b.AppendLine("name \"Bunker\"");
         b.AppendLine("grid 1m");
         b.AppendLine("mode capital");
         b.AppendLine("gravity off");

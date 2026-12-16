@@ -50,6 +50,7 @@ $rules = @(
     @{ n = "game-survivor";  re = '\bGame\.Survivor\b';                             say = "Game.Survivor in simulation code (use the sleeper acted for)" },
     @{ n = "world-subscribe"; re = '(?i)\b\w*(?:zone|world|surface)\w*\.\w+\s*\+=';  say = "+= on a world outside Attach" },
     @{ n = "system-null-cond"; re = '\b(?:Weather|Wildlife|Places|Planet|Climate|Sky|Fauna|Zone|Surface|World)\w*\?\.'; say = "?. on a system (a missing system throws)" },
+    @{ n = "archetype-reader"; re = '^(?!\s*//).*(?:\bArchetype\.\w|\.Archetype\b)';     say = "a new Archetype reader (each rebuild job deletes its own; none are added)" },
     @{ n = "world3d-query";  re = '\bGetWorld3D\s*\(';                              say = "a direct GetWorld3D() query (go through the world's WorldQuery)" },
     @{ n = "string-id";      re = '(?i)\b\w*(?:id|name|key|kind)\w*\s*[!=]=\s*"|"\s*[!=]=\s*\w*(?:id|name|key|kind)\b|\b\w*(?:id|name|key)\w*\.(?:StartsWith|EndsWith|Contains)\s*\("'; say = "an ID, name or key string compared to decide behaviour" },
     @{ n = "static-state";   re = '^\s*(?:public |private |internal |protected )?static\s+(?!readonly\b|class\b|void\b|extern\b|partial\b|async\b|implicit\b|explicit\b)[^(=;]*?\s\w+\s*(?:=(?!>)|;)|\bstatic\s+readonly\s+(?:\w+\.)*(?:Dictionary|List|HashSet|Queue|Stack|ConcurrentDictionary|ConcurrentBag|Array)\b'; say = "a new static holding state" }

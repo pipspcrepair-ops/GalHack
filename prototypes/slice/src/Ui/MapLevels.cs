@@ -44,6 +44,9 @@ public sealed partial class MapLevels
 
     public MapLevels(Game.Game game) => _game = game;
 
+    /// <summary>The structures of ours the world map, and the near map, drew on their last frames, by name and place (what a check reads against the other views).</summary>
+    public readonly List<(string Name, Vector3 At)> StructuresShown = new(), NearStructuresShown = new();
+
     /// <summary>What the panel's picture depends on, so dragging and zooming redraw it at once.</summary>
     public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.SleepersFaction.Charts.Marks.Count()}|{_game.SleepersFaction.Charts.WreckCount}|{_game.Local.Destination}|{Trail.Star}|{_game.Local.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.DaysIn(_game.Spaceflight.SystemHere) : 0.0):F3}";
 
@@ -348,12 +351,14 @@ public sealed partial class MapLevels
             Charts charts = _game.SleepersFaction.Charts;
             foreach (ChartMark m in charts.On(shownWorld))
                 Mark(m.X, m.Z, m.Kind == "deposit" ? m.Label.ToUpperInvariant() : m.Label.ToUpperInvariant(), m.Kind switch { "mark" => C.Danger, "deposit" => C.Holo, _ => C.Accent2 }, m.Kind == "mark" ? 6f : 4f, m.Kind switch { "place" => 2, "mark" => 3, _ => 4 });
-            foreach (Vessel v in Shown.Vessels)
+            StructuresShown.Clear();
+            foreach (StructureMarks.Mark m in StructureMarks.Of(Shown)) // ours, each at its core
             {
-                bool bunker = v == _game.Bunker?.Ruin; // (marked at its way out)
-                Vector3 p = bunker ? _game.Start : v.Body.Position.ToGodot();
-                Mark(p.X, p.Z, bunker ? "BUNKER" : v.Name.ToUpperInvariant(), bunker ? C.Accent : v.IsBase ? C.Good : C.Text, 6f, 1);
+                StructuresShown.Add((m.Name, m.At));
+                Mark(m.At.X, m.At.Z, m.Name.ToUpperInvariant(), m.Vessel.IsBase ? C.Good : C.Text, 6f, 1);
             }
+            foreach (Vessel v in Shown.Vessels.Where(v => !StructureMarks.Is(v))) // the rest, as they were
+                Mark(v.Body.Position.X, v.Body.Position.Z, v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 6f, 1);
             Mark(ux, uz, "YOU", C.Accent, 7f, 0);
             labels.Flush(g, panel);
         }

@@ -68,7 +68,7 @@ public static class MusicScenes
         int cells = map.Temperature.Length, step = Math.Max(1, cells / 512), count = 0;
         for (int i = 0; i < cells; i += step, count++)
         {
-            heat += map.Temperature[i];
+            heat += ClimateField.Warmth(map.Temperature[i]);
             damp += map.Humidity[i];
         }
         var star = planet.StarSystem.Star.Color;

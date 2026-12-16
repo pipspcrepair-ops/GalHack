@@ -212,8 +212,8 @@ public partial class SurfaceZone : Node3D
     /// <summary>The game it is in, set by whoever makes the world: its galaxy clock (<see cref="Slice.Game.Game.DaysIn"/>) is read through it, as its settings are.</summary>
     public Slice.Game.Game Game;
 
-    /// <summary>This world's own rules, from its spec: its gravity and its temperature range.</summary>
-    public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate);
+    /// <summary>This world's own rules, from its spec: its gravity and its temperature range (its field today once it is made, its record's till then).</summary>
+    public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate, Planet == null ? null : Planet.Map.Climate);
     WorldRules _rules;
 
     // ---- Its facts (ARCHITECTURE.md 8): every world has every system; what it holds follows from these, never from its layer ----
@@ -446,6 +446,7 @@ public partial class SurfaceZone : Node3D
     {
         Planet = _building.Result;
         _building = null;
+        _rules = null; // its rules read its made world's field today from here on
         Game.Worlds.Identify(this);
         if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
 
@@ -845,6 +846,17 @@ public partial class SurfaceZone : Node3D
         var (e, u, s) = StarSystem.FrameAt(longitude, colatitude);
         D3 to = Seen.ToStar(days, u * (Seen.Home.Radius + p.Y));
         return new Vector3((float)to.Dot(e), (float)to.Dot(u), (float)to.Dot(s)).Normalized();
+    }
+
+    /// <summary>
+    /// Each of the world's stars at a point of it at a moment (T7.35, <see cref="StarSystem.StarlightAt"/>): the share of its disc in
+    /// sight, the world's own sphere at its true size among what hides it, and how long the point has been lit or in its shadow. At the
+    /// point's place on its globe (<see cref="GlobeAt"/>, so every wrapped copy of a point is that point) and its height.
+    /// </summary>
+    public void StarlightAt(Vector3 p, double days, List<StarSystem.Starlight> into)
+    {
+        var (longitude, colatitude) = GlobeAt(p);
+        Seen.StarlightAt(longitude, colatitude, p.Y, days, into);
     }
 
     bool _prepared, _drawing = true;

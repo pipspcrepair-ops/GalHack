@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace GalHack.Physics;
@@ -55,6 +56,9 @@ public interface IFloraField
 
     /// <summary>Fells it for good, as harvesting does: its colliders gone at once, a stump left, its trunk and crown falling away along <paramref name="away"/>.</summary>
     void Fell(long tree, Vector3 point, Vector3 away);
+
+    /// <summary>A structure took the ground these plants root in, or the room they stand in (each one's id and where it stands): gone for good at once, nothing left standing or falling.</summary>
+    void Uproot(IEnumerable<(long Plant, Vector3 Root)> plants);
 }
 
 /// <summary>

@@ -17,9 +17,10 @@ public readonly record struct Exposure(
 }
 
 /// <summary>
-/// The planet's climate as pure functions of place and time: hazard zones, breathable rooms,
-/// the day and night swing and seeded weather. Nothing here has state, so any
-/// spot can be asked about at any time, and the same seed always gives the same answers.
+/// The planet's climate as pure functions of place and time: hazard zones, breathable rooms
+/// and seeded weather. No clock-hour day: a game with a sky supplies its own light's swing
+/// (<see cref="SurvivalSim.Environment"/>). Nothing here has state, so any spot can be asked
+/// about at any time, and the same seed always gives the same answers.
 /// </summary>
 public sealed class Planet
 {
@@ -30,19 +31,6 @@ public sealed class Planet
     {
         Data = data;
         Seed = seed;
-    }
-
-    public double HourOfDay(double time) =>
-        ((Data.StartHour + time / Data.DayLengthSeconds * 24.0) % 24.0 + 24.0) % 24.0;
-
-    /// <summary>Warmest at 14:00, coldest at 02:00.</summary>
-    public double DayNightOffset(double time) =>
-        Data.DayNightSwing * Math.Sin(2 * Math.PI * (HourOfDay(time) - 8) / 24);
-
-    public bool IsNight(double time)
-    {
-        double h = HourOfDay(time);
-        return h < 6 || h >= 19;
     }
 
     /// <summary>
@@ -66,7 +54,7 @@ public sealed class Planet
     }
 
     public double OpenGroundTemperature(double time) =>
-        Data.BaseTemperature + DayNightOffset(time) + WeatherAt(time).Temperature;
+        Data.BaseTemperature + WeatherAt(time).Temperature;
 
     /// <summary>1 inside a zone's radius, easing to 0 across its falloff.</summary>
     public static double ZoneWeight(Zone zone, Pos p)

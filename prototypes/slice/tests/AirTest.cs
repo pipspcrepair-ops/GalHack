@@ -447,22 +447,24 @@ public partial class AirTest : Node
     /// The climate pinned comfortable, 30 °C at sea level before the weather's and the day's swing and the height's lapse: the air's
     /// own checks feel no cold or heat.
     /// </summary>
-    static void Comfortable()
+    void Comfortable() => Pin(30);
+
+    /// <summary>STAGING: the world's temperature field read as one temperature everywhere, °C.</summary>
+    void Pin(double c)
     {
-        PlanetSurface.World.ClimateRules climate = GameData.Shared.Rules.Climate;
-        climate.ColdestC = climate.HottestC = 30;
+        _pinned = c;
+        _game.Zone.FieldStandIn = _ => _pinned;
     }
+
+    double _pinned;
 
     /// <summary>Holds the sleeper's head at a height with the climate shifted so the air there is felt at a temperature (the weather's, the day's and the height's own changes allowed for).</summary>
     IEnumerable<int> FeltAt(float head, double c)
     {
-        PlanetSurface.World.ClimateRules climate = GameData.Shared.Rules.Climate;
         for (int pass = 0; pass < 3; pass++)
         {
             foreach (int x in HeadAt(head, 6)) yield return x;
-            double off = c - Felt;
-            climate.ColdestC += off;
-            climate.HottestC += off;
+            Pin(_pinned + c - Felt);
         }
         foreach (int x in HeadAt(head, 6)) yield return x;
     }

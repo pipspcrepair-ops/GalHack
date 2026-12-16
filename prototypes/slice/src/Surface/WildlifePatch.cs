@@ -162,7 +162,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         var rules = Zone.Data.Rules.Wildlife;
         Livable = rules.LivableOn(planet.Spec);
-        var world = WorldConditions.Of(planet.Spec, rules.Alienness);
+        var world = WorldConditions.Of(planet.Spec, rules.Alienness, climate: planet.Map.Climate);
         // What the suit reads on this world is what bodies here live with: its one oxygen figure, and its air at sea level read against the floor.
         world.Oxygen = (float)Zone.Oxygen;
         world.BadAir = !Zone.Breathable;

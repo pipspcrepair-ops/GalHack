@@ -77,7 +77,6 @@ public sealed class Archetype
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    public float BaseTemperature { get; set; }
     public Dictionary<WeatherKind, float> Weights { get; set; } = new();
 }
 

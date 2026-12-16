@@ -125,7 +125,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
         Host = new PhysicsHost(Physics);
         AddChild(Host);
 
-        Weather = new WeatherBridge(new WeatherSim(weather, spec.Archetype.ToString().ToLowerInvariant(), spec.Seed, WeatherKind.Clear));
+        Weather = new WeatherBridge(new WeatherSim(weather, spec.Archetype.ToString().ToLowerInvariant(), spec.Seed, WeatherKind.Clear, baseC: (float)Planet.Map.Climate.BaseC));
         Weather.Sim.GroundHeight = (x, z) => Planet.Source.SurfaceHeight(x, z);
         Weather.Points = into => into.Add((0, Crafts.Count > 0 ? Crafts[0].Body.Position : new N.Vector3(SiteCentre.X, 0, SiteCentre.Y)));
         Physics.ForceProviders.Add(Weather);

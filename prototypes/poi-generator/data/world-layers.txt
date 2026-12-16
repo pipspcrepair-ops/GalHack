@@ -27,10 +27,10 @@ type deep_freeze | name a deep-freeze world | was 14 | arch new | zones Z7 Z8 | 
 type ocean | name an ocean world | was 15 | arch new | zones Z4 Z5 | weight 4 | air open | temp mild hot cold | water sea | life high | land archipelago reef coastal_cliffs | settle 0.8
 type tide | name a tide world | was 17 | arch new | zones Z4 Z5 | weight 2 | air open | temp mild cold | water wet sea | life mid | land tidal_flats delta coastal_cliffs | settle 0.8
 type volcanic | name a volcanic world | was 18 | arch lava.volcanic | zones Z1 Z2 Z3 | weight 8 | air thin foul open | temp hot scorch | water dry none | life low | land volcanic_field basalt_plains mountains | settle 0.6
-type lava_ocean | name a lava ocean world | was 19 | arch lava.lava_ocean | zones Z1 | weight 4 | air foul none | temp scorch | water none | life none low | land basalt_plains volcanic_field | settle 0.3
+type lava_ocean | name a lava ocean world | was 19 | arch lava.lava_ocean | zones Z1 | weight 4 | air foul none | temp hot scorch | water none | life none low | land basalt_plains volcanic_field | settle 0.3
 type ash_fall | name an ash-fall world | was 20 | arch new | zones Z2 Z3 Z4 Z5 | weight 4 | air thin foul open | temp mild cold | water dry some | life low | land basalt_plains plains badlands | settle 0.7 | bias ash 0.4 dead 0.3
-type cratered_moon | name a cratered moon | was 21 | arch barren.regolith | zones any | weight 7 | air none | temp hot mild cold frozen | water none | life none | land crater_field rilles | settle 0.5
-type large_barren | name a large barren world | was 22 | arch barren.metal | zones Z1 Z2 Z6 Z7 Z8 | weight 7 | air none | temp hot cold frozen | water none | life none | land crater_field basalt_plains rift_valleys | settle 0.5
+type cratered_moon | name a cratered moon | was 21 | arch barren.regolith | zones any | weight 7 | air none | temp scorch hot mild cold frozen | water none | life none | land crater_field rilles | settle 0.5
+type large_barren | name a large barren world | was 22 | arch barren.metal | zones Z1 Z2 Z6 Z7 Z8 | weight 7 | air none | temp hot mild cold frozen | water none | life none | land crater_field basalt_plains rift_valleys | settle 0.5
 type barren_metal | name a barren metal world | was 25 | arch new | zones Z1 | weight 2 | air none | temp scorch hot | water none | life none | land basalt_plains shard_fields | settle 0.4
 type ice_moon | name an ice moon | was 26 | arch barren.icy | zones Z6 Z7 Z8 | weight 7 | air none thin | temp frozen | water some | life none | land ice_plain rift_valleys | settle 0.5
 type nascent | name a nascent world | was 28 | arch new | zones any | weight 2 | air foul none | temp hot scorch | water none dry | life none low | land basalt_plains rift_valleys volcanic_field | settle 0.15 | bias sparse 0.4
@@ -55,25 +55,25 @@ air thin | name thin air | sets air0=thin air=thin | weight 5 | later like:hazar
 air foul | name foul air | sets air0=foul air=foul | weight 3 | is rough | settle 0.9 | later like:hazard.bad_air*12
 air none | name no air | sets air0=none air=none | weight 3 | is rough | later like:hazard.vacuum*20
 
-climate scorch_bare | name scorching and bone dry | sets temp=scorch water=none | bias dry 0.7 | later like:hazard.heat*8
-climate scorch_dry | name scorching with dry seas of dust | sets temp=scorch water=dry | bias dry 0.5 | later like:hazard.heat*8
-climate hot_bare | name hot and waterless | sets temp=hot water=none | bias dry 0.7
-climate hot_dry | name hot and dry | sets temp=hot water=dry | weight 3 | bias dry 0.5
-climate hot_some | name hot with slow rivers | sets temp=hot water=some | bias dry 0.2
-climate hot_wet | name hot and steaming | sets temp=hot water=wet | weight 2 | bias storm 0.2
-climate hot_sea | name hot with warm seas | sets temp=hot water=sea | bias storm 0.2
-climate mild_bare | name mild by day, waterless | sets temp=mild water=none | bias dry 0.7
-climate mild_dry | name mild and dry | sets temp=mild water=dry | weight 2 | bias dry 0.5
-climate mild_some | name mild with rivers and lakes | sets temp=mild water=some | weight 3 | bias dry 0.2
-climate mild_wet | name mild and rainy | sets temp=mild water=wet | weight 2 | bias storm 0.2
-climate mild_sea | name mild with open seas | sets temp=mild water=sea | weight 2 | bias storm 0.2
-climate cold_bare | name cold and waterless | sets temp=cold water=none | bias dry 0.7
-climate cold_dry | name cold and dry | sets temp=cold water=dry | weight 2 | bias dry 0.5
-climate cold_some | name cold with frozen lakes | sets temp=cold water=some | weight 2 | bias dry 0.2
-climate cold_wet | name cold and sodden | sets temp=cold water=wet | bias storm 0.2
-climate cold_sea | name cold with grey seas | sets temp=cold water=sea | bias storm 0.2
-climate frozen_bare | name deep frozen | sets temp=frozen water=none | bias dry 0.7 | later like:hazard.cold*8
-climate frozen_some | name frozen, water locked in ice | sets temp=frozen water=some | bias dry 0.2 | later like:hazard.cold*8
+climate scorch_bare | name scorching and bone dry | sets temp0=scorch temp=scorch water0=none water=none | bias dry 0.7 | later like:hazard.heat*8
+climate scorch_dry | name scorching with dry seas of dust | sets temp0=scorch temp=scorch water0=dry water=dry | bias dry 0.5 | later like:hazard.heat*8
+climate hot_bare | name hot and waterless | sets temp0=hot temp=hot water0=none water=none | bias dry 0.7
+climate hot_dry | name hot and dry | sets temp0=hot temp=hot water0=dry water=dry | weight 3 | bias dry 0.5
+climate hot_some | name hot with slow rivers | sets temp0=hot temp=hot water0=some water=some | bias dry 0.2
+climate hot_wet | name hot and steaming | sets temp0=hot temp=hot water0=wet water=wet | weight 2 | bias storm 0.2
+climate hot_sea | name hot with warm seas | sets temp0=hot temp=hot water0=sea water=sea | bias storm 0.2
+climate mild_bare | name mild by day, waterless | sets temp0=mild temp=mild water0=none water=none | bias dry 0.7
+climate mild_dry | name mild and dry | sets temp0=mild temp=mild water0=dry water=dry | weight 2 | bias dry 0.5
+climate mild_some | name mild with rivers and lakes | sets temp0=mild temp=mild water0=some water=some | weight 3 | bias dry 0.2
+climate mild_wet | name mild and rainy | sets temp0=mild temp=mild water0=wet water=wet | weight 2 | bias storm 0.2
+climate mild_sea | name mild with open seas | sets temp0=mild temp=mild water0=sea water=sea | weight 2 | bias storm 0.2
+climate cold_bare | name cold and waterless | sets temp0=cold temp=cold water0=none water=none | bias dry 0.7
+climate cold_dry | name cold and dry | sets temp0=cold temp=cold water0=dry water=dry | weight 2 | bias dry 0.5
+climate cold_some | name cold with frozen lakes | sets temp0=cold temp=cold water0=some water=some | weight 2 | bias dry 0.2
+climate cold_wet | name cold and sodden | sets temp0=cold temp=cold water0=wet water=wet | bias storm 0.2
+climate cold_sea | name cold with grey seas | sets temp0=cold temp=cold water0=sea water=sea | bias storm 0.2
+climate frozen_bare | name deep frozen | sets temp0=frozen temp=frozen water0=none water=none | bias dry 0.7 | later like:hazard.cold*8
+climate frozen_some | name frozen, water locked in ice | sets temp0=frozen temp=frozen water0=some water=some | bias dry 0.2 | later like:hazard.cold*8
 
 land plains | name open plains | weight 3
 land hills | name rolling hills | weight 2
