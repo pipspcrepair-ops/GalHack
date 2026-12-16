@@ -424,6 +424,9 @@ public partial class TerrainStreamer : Node3D
         Enqueue(c, urgent: true);
     }
 
+    /// <summary>How deep the ground holds roots, m.</summary>
+    const float Topsoil = 2.5f;
+
     /// <summary>The surface was dug in these cells: flora standing there goes, its colliders on this tick and its drawing after.</summary>
     public void MarkDug(IEnumerable<RemovedCell> cells)
     {
@@ -433,7 +436,7 @@ public partial class TerrainStreamer : Node3D
         {
             int x = Mod(r.Cell.X, World.Terrain.Width), z = Mod(r.Cell.Z, World.Terrain.Height);
             float surface = World.Source.SurfaceHeight(x + 0.5, z + 0.5);
-            if (r.Cell.Y < surface - 2.5f) continue; // only the topsoil holds roots
+            if (r.Cell.Y < surface - Topsoil) continue;
             if (!_dug.Add(FarBuilder.Key(x, z))) continue;
             _floraDirty.Add((x / FarBuilder.Size, z / FarBuilder.Size));
             farChunks.Add((x / FarBuilder.Size, z / FarBuilder.Size));

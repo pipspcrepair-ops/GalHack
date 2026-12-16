@@ -48,6 +48,31 @@ public static class CoverBuilder
     /// <summary>Each worker's list of a cell's tufts, kept for its next cell.</summary>
     [ThreadStatic] static List<Spot> _spots;
 
+    /// <summary>One spot's rolls, in the order they are drawn: where it roots in its cell (m), then what grows there, if anything does.</summary>
+    readonly record struct Draw(float X, float Z, float Pick, float Kin, float Size, float Turn, float Roll, float Lean)
+    {
+        public Draw(ref Rng rng, int i, int j) : this((i + rng.Float()) * Step, (j + rng.Float()) * Step, rng.Float(), rng.Float(), rng.Float(), rng.Float(), rng.Float(), rng.Float()) { }
+    }
+
+    static Rng Rolls(GroundPalette pal, int cx, int cz) => new(Hash.Of(pal.Map.Spec.Seed, cx, cz, 0xC07E));
+
+    /// <summary>Where every spot of a cell roots (metres from its corner), whether anything grows there or not.</summary>
+    public static List<(float X, float Z)> Roots(GroundPalette pal, int cx, int cz)
+    {
+        Rng rng = Rolls(pal, cx, cz);
+        var roots = new List<(float, float)>(PerSide * PerSide);
+        for (int j = 0; j < PerSide; j++)
+        for (int i = 0; i < PerSide; i++)
+        {
+            var d = new Draw(ref rng, i, j);
+            roots.Add((d.X, d.Z));
+        }
+        return roots;
+    }
+
+    /// <summary>A spot's id among <see cref="PlanetSurface.World.PlanetWorld.Felled"/>, from its cell and where it roots in it: apart from every tree's (they stop short of the 62nd bit).</summary>
+    public static long Id(int cx, int cz, float x, float z) => 1L << 62 | (long)(cx * PerSide + (int)(x / Step)) << 31 | (long)(cz * PerSide + (int)(z / Step));
+
     /// <summary>How far a tuft's leaves lie out from its root, at the most, metres.</summary>
     public const float Reach = 0.55f;
 
@@ -59,14 +84,13 @@ public static class CoverBuilder
         double w = pal.Map.WidthMeters, h = pal.Map.HeightMeters;
         double x0 = cx * (double)CellSize, z0 = cz * (double)CellSize;
         float region = flora.RegionAt(x0 + CellSize * 0.5, z0 + CellSize * 0.5);
-        var rng = new Rng(Hash.Of(pal.Map.Spec.Seed, cx, cz, 0xC07E));
+        Rng rng = Rolls(pal, cx, cz);
         var spots = _spots ??= new List<Spot>(PerSide * PerSide / 2);
         spots.Clear();
         for (int j = 0; j < PerSide; j++)
         for (int i = 0; i < PerSide; i++)
         {
-            float lx = (i + rng.Float()) * Step, lz = (j + rng.Float()) * Step;
-            float pick = rng.Float(), kin = rng.Float(), size = rng.Float(), turn = rng.Float(), roll = rng.Float(), lean = rng.Float();
+            var (lx, lz, pick, kin, size, turn, roll, lean) = new Draw(ref rng, i, j);
             double x = x0 + lx, z = z0 + lz;
             Biome biome = pal.BiomeAt(x, z);
             CoverMix mix = PlanetFlora.CoverOf(biome);

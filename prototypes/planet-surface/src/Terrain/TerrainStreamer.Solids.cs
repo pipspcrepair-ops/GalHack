@@ -390,6 +390,8 @@ public partial class TerrainStreamer
             f.Version++;
         }
         foreach (LiveColumn c in _live.Values) PlantColumn(c);
+        _coverCells.Clear(); // (laid out again, less what the record says is uprooted)
+        _coverDirty = true;
     }
 
     /// <summary>Ground was dug from under plants (canonical cells, in <see cref="_dug"/> already): the live columns round it stand again without them, on this tick.</summary>
