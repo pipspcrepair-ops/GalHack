@@ -60,8 +60,8 @@ public sealed class PlanetEdits : ITerrainEditor
     /// A block of a base reaching into the ground (terrain-digging's rule 4): the cells whose
     /// centres lie inside it are dug like any others (every copy across a seam, logged, bodies
     /// woken), and its volume is registered, with its copies across the seams, so the ground is
-    /// drawn and collides flush against its faces. What is rooted in the ground the volume takes, dug
-    /// or only clipped, is felled for good. Harmless to repeat for a standing block.
+    /// drawn and collides flush against its faces. What the volume meets of what grows there, from
+    /// its roots in the ground it takes, dug or only clipped, to its top, is felled for good. Harmless to repeat for a standing block.
     /// </summary>
     public PlanetEdit ClearForStructure(VolumeKey key, StructureVolume volume) => ClearForStructure(new[] { (key, volume) });
 

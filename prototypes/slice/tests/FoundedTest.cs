@@ -21,7 +21,8 @@ namespace Slice.Tests;
 /// <summary>
 /// The ground under a founded base (T1.7b). On a fresh world, on natural land with plants, one site a slope where the world has
 /// one: a base founded where its core stands (its foot on the ground, level from there, every block at or under the ground clearing
-/// it) takes what is rooted in its blocks, near and far, founded and when a block is added, and leaves what stands beside them;
+/// it) takes what is rooted in its blocks, near and far, founded and when a block is added, and what stands up into a block clear of
+/// the ground, and leaves what stands beside and under them;
 /// nothing it drew fights; a save and load keeps the same plants gone. And what clearing a base of 1,000 blocks costs on 4 cores.
 /// What stands in a block is read by the check's own sum, from what is drawn and from far chunks built fresh, never from the clearing's.
 ///
@@ -165,8 +166,8 @@ public partial class FoundedTest : FocusScene
         Check(gone == 0 && tuftsGone == 0, $"what roots just outside the blocks still stands ({beside.Count} plants within 3 m of them, {gone} gone; {tuftsBeside.Count} tufts within 2 m, {tuftsGone} gone)");
         Ground(v, cells, site);
 
-        // A block added later near them that only clips the ground (every cell it holds lies over the surface: it digs none), where a plant or else a
-        // tuft stands; on a world that grows none, against the base's side.
+        // A block added later that only clips the ground (every cell it holds lies over the surface: it digs none), where the nearest plant or
+        // tuft it can stand over grows, however sparse the world; on a world that grows none, against the base's side.
         Int3? Clips(Vector3 root)
         {
             float cell = v.Structure.Grid.CellSize;
@@ -176,15 +177,58 @@ public partial class FoundedTest : FocusScene
             var volume = new StructureVolume(v.Body.ToParent(StructureBridge.CellCenter(v.Structure, c)), v.Body.Rotation, new N.Vector3(cell));
             return volume.CellsInside().All(k => k.Y + 0.5f > Planet.Source.SurfaceHeight(k.X + 0.5, k.Z + 0.5) + 0.1f) ? c : null;
         }
-        List<Vector3> clipped = Streamer.FloraNear(site, 12f).Select(p => p.Root).Concat(Streamer.CoverNear(site, 12f).Select(c => c.Root))
-            .Where(p => cells.All(c => Against(v, c, p).Out > 0.01f) && Clips(p) != null).ToList();
+        List<Vector3> clipped = Growing(site).Select(g => g.Root).Where(p => cells.All(c => Against(v, c, p).Out > 0.01f) && Clips(p) != null)
+            .OrderBy(p => p.DistanceSquaredTo(site)).ToList();
         if (clipped.Count == 0 && !barren) { Fail("set-up: a plant or tuft near the base for a block that only clips the ground"); yield break; }
         Int3 added = clipped.Count > 0 ? Clips(clipped[0]).Value : new Int3(5, -1, 0);
         v.ClearGround(added);
         cells.Add(added);
         foreach (int x in Drawn()) yield return x;
-        Standing("with a block added", v, cells, site);
+        Standing("with a block added", v, cells, clipped.Count > 0 ? clipped[0] : site);
+        foreach (int x in Over(v, cells, site)) yield return x;
         Section = "";
+    }
+
+    /// <summary>What grows round a point, plants to 150 m and tufts to 12 m: which it is, where it roots, and how tall it stands at the least and the most (a tuft's scale isn't told).</summary>
+    List<((long Id, Vector3I Spot) Key, Vector3 Root, float Low, float High)> Growing(Vector3 at)
+    {
+        var all = new List<((long, Vector3I), Vector3, float, float)>();
+        foreach (TerrainStreamer.PlantSighting p in Streamer.FloraNear(at, 150f))
+        {
+            float tall = (p.Plant >= 0 ? Planet.Flora.Book.Plants[p.Plant].Height : FarBuilder.KindSize[p.Kind].Height) * p.Scale;
+            all.Add(((p.Id, default), p.Root, tall, tall));
+        }
+        foreach (var (plant, root) in Streamer.CoverNear(at, 12f))
+            all.Add(((0, Spot(root)), root, Planet.Flora.Book.Plants[plant].Height * 0.72f * 0.8f, Planet.Flora.Book.Plants[plant].Height * 1.28f * 1.25f));
+        return all;
+    }
+
+    /// <summary>Two blocks of the base's grid set clear of the ground where plants or tufts root: one they stand up into, and one they stand clear under.</summary>
+    IEnumerable<int> Over(Vessel v, List<Int3> cells, Vector3 site)
+    {
+        float size = v.Structure.Grid.CellSize;
+        // How far a cell's bottom stands over the ground where something roots, m; and the lowest cell there whose bottom is this far over it.
+        float Gap(Int3 cell, Vector3 root) => v.Body.ToParent(StructureBridge.CellCenter(v.Structure, cell)).Y - size * 0.5f - Planet.Source.SurfaceHeight(root.X, root.Z);
+        Int3 Above(Vector3 root, float gap)
+        {
+            N.Vector3 l = (v.Body.ToLocal(root.ToNumerics() with { Y = Planet.Source.SurfaceHeight(root.X, root.Z) + gap }) - StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 0))) / size;
+            return new Int3((int)MathF.Round(l.X), (int)MathF.Ceiling(l.Y + 0.5f), (int)MathF.Round(l.Z));
+        }
+        var growing = Growing(site).Where(g => cells.All(c => Against(v, c, g.Root).Out > 0.01f)).ToList();
+        // The cell most of them share, the lowest of those.
+        Int3? Most(IEnumerable<Int3> at) => at.GroupBy(c => c).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.Y).Select(g => (Int3?)g.Key).FirstOrDefault();
+        Int3? into = Most(growing.Where(g => Gap(Above(g.Root, 0.02f), g.Root) + 0.05f < g.Low).Select(g => Above(g.Root, 0.02f)));
+        Int3? under = Most(growing.Select(g => Above(g.Root, g.High + 0.05f)).Where(c => into is not { } i || c.X != i.X || c.Z != i.Z));
+        if (!Planet.Flora.Book.Barren && (into == null || under == null)) { Fail("set-up: something growing that stands up into a block clear of the ground, and something that stands under one"); yield break; }
+        var set = new[] { into, under }.OfType<Int3>().ToList();
+        foreach (Int3 c in set) v.ClearGround(c);
+        cells.AddRange(set);
+        foreach (int x in Drawn()) yield return x;
+        var now = Growing(site).Select(g => g.Key).ToHashSet();
+        var reach = growing.Where(g => set.Any(c => Against(v, c, g.Root).Out == 0f && Gap(c, g.Root) + 0.02f < g.Low)).ToList();
+        var clear = growing.Where(g => set.Any(c => Against(v, c, g.Root).Out == 0f) && set.All(c => Against(v, c, g.Root).Out > 1.5f || Gap(c, g.Root) > g.High + 0.02f)).ToList();
+        int stand = reach.Count(g => now.Contains(g.Key)), gone = clear.Count(g => !now.Contains(g.Key));
+        Check(stand == 0 && gone == 0, $"a block clear of the ground takes what stands up into it ({stand} of {reach.Count} standing) and leaves what stands under it ({gone} of {clear.Count} gone)");
     }
 
     /// <summary>Those of some plants that root beside the blocks: within 3 m, their feet clear of every one.</summary>

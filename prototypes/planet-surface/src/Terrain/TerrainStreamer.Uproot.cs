@@ -7,9 +7,9 @@ using static PlanetSurface.Terrain.TileGrid;
 namespace PlanetSurface.Terrain;
 
 /// <summary>
-/// What grows in the ground a structure takes (T1.7b). One rule, near and far: a plant or a tuft goes when the ground it roots in
-/// (its topsoil, as wide as its foot) is inside one of the structure's volumes, whether the volume dug any cell there or only
-/// clipped it. One beside a block stays, and a block that stands clear of the ground takes nothing.
+/// What grows where a structure stands (T1.7b). One rule, near and far: a plant or a tuft goes when one of the structure's volumes
+/// meets it anywhere from the ground it roots in (its topsoil, as wide as its foot) to its top, whether the volume dug any cell
+/// there, only clipped it, or stands just clear of it. One beside a block stays, and so does one shorter than the gap under it.
 /// </summary>
 public partial class TerrainStreamer
 {
@@ -17,8 +17,8 @@ public partial class TerrainStreamer
     const int WidestFoot = 4;
 
     /// <summary>
-    /// Takes the ground cover rooted in these volumes (frame coordinates) for good, on the felled list as a tree is, and gives
-    /// back the plants rooted in them (their ids and roots, in the frame): the world fells those, as it fells any.
+    /// Takes the ground cover these volumes meet (frame coordinates) for good, on the felled list as a tree is, and gives
+    /// back the plants they meet (their ids and roots, in the frame): the world fells those, as it fells any.
     /// </summary>
     public List<(long Id, Vector3 Root)> Uproot(IEnumerable<StructureVolume> volumes)
     {
@@ -48,15 +48,25 @@ public partial class TerrainStreamer
                 {
                     float lx = b.Buffer[i * 16 + 3], lz = b.Buffer[i * 16 + 11];
                     long id = FarBuilder.ScatterId(fx, fz, (int)(lx / FarBuilder.ScatterCell), (int)(lz / FarBuilder.ScatterCell));
-                    float foot = MathF.Max(b.Plant >= 0 ? World.Flora.Book.Plants[b.Plant].FootRadius : 0f, FarBuilder.FootRadius(b.Kind)) * b.Buffer[i * 16 + 5];
-                    if (Takes(over, fx * (double)FarBuilder.Size + lx, fz * (double)FarBuilder.Size + lz, foot) is { } root && !World.Felled.Contains(id)) plants.Add((id, root));
+                    GalHack.Plants.Plant plant = b.Plant >= 0 ? World.Flora.Book.Plants[b.Plant] : null;
+                    float scale = b.Buffer[i * 16 + 5], foot = MathF.Max(plant?.FootRadius ?? 0f, FarBuilder.FootRadius(b.Kind)) * scale;
+                    float tall = (plant?.Height ?? (FarBuilder.KindSize.TryGetValue(b.Kind, out var kind) ? kind.Height : 0f)) * scale;
+                    if (Takes(over, fx * (double)FarBuilder.Size + lx, fz * (double)FarBuilder.Size + lz, foot, tall) is { } root && !World.Felled.Contains(id)) plants.Add((id, root));
                 }
         if (!World.Flora.Book.Barren)
             foreach (var (cx, cz) in cells)
             {
-                foreach (var (lx, lz) in CoverBuilder.Roots(World.Palette, cx, cz))
-                    if (Takes(over, cx * (double)CoverBuilder.CellSize + lx, cz * (double)CoverBuilder.CellSize + lz, 0f) != null) World.Felled.Add(CoverBuilder.Id(cx, cz, lx, lz));
-                if (!_coverCells.TryGetValue((cx, cz), out CoverCell cell)) continue;
+                void Take(float lx, float lz, float tall)
+                {
+                    if (Takes(over, cx * (double)CoverBuilder.CellSize + lx, cz * (double)CoverBuilder.CellSize + lz, 0f, tall) != null) World.Felled.Add(CoverBuilder.Id(cx, cz, lx, lz));
+                }
+                foreach (var (lx, lz) in CoverBuilder.Roots(World.Palette, cx, cz)) Take(lx, lz, 0f);
+                // What stands there now, to its top: laid out already, else laid out to be read.
+                bool laid = _coverCells.TryGetValue((cx, cz), out CoverCell cell);
+                if (!laid) cell = CoverBuilder.Build(cx, cz, World.Source, World.Palette, _dugSnapshot);
+                foreach (var (plant, buffer, count) in cell.Plants)
+                    for (int i = 0; i < count; i++) Take(buffer[i * 16 + 3], buffer[i * 16 + 11], World.Flora.Book.Plants[plant].Height * buffer[i * 16 + 5]);
+                if (!laid) continue;
                 Strip(cell);
                 _coverDirty = true;
                 _coverLast = 0; // drawn without them on the next frame
@@ -73,8 +83,8 @@ public partial class TerrainStreamer
         return lod0.Job.Flora;
     }
 
-    /// <summary>Where a plant rooted at a column's point (canonical), its foot this wide, stands in the frame if one of the volumes over it takes the ground it roots in; null if none does.</summary>
-    Vector3? Takes(Dictionary<(int, int), List<StructureVolume>> over, double x, double z, float foot)
+    /// <summary>Where a plant rooted at a column's point (canonical), its foot this wide and this tall, stands in the frame if one of the volumes over it meets it or the ground it roots in; null if none does.</summary>
+    Vector3? Takes(Dictionary<(int, int), List<StructureVolume>> over, double x, double z, float foot, float tall)
     {
         int w = World.Terrain.Width, h = World.Terrain.Height;
         float ground = float.NaN;
@@ -87,17 +97,17 @@ public partial class TerrainStreamer
             {
                 // Its copy of the point: the one nearest the volume, across a seam or not.
                 var at = new System.Numerics.Vector3((float)NearestCopy(x, 0, v.Center.X, w), ground, (float)NearestCopy(z, 0, v.Center.Z, h));
-                if (Takes(v, at, foot)) return new Vector3(at.X, at.Y, at.Z);
+                if (Takes(v, at, foot, tall)) return new Vector3(at.X, at.Y, at.Z);
             }
         }
         return null;
     }
 
-    /// <summary>Whether a volume reaches into the topsoil under a point of the ground's surface, within a foot's width of it.</summary>
-    static bool Takes(in StructureVolume v, System.Numerics.Vector3 surface, float foot)
+    /// <summary>Whether a volume meets the line from the topsoil under a point of the ground's surface up to this far over it, within a foot's width of it.</summary>
+    static bool Takes(in StructureVolume v, System.Numerics.Vector3 surface, float foot, float tall)
     {
         System.Numerics.Vector3 from = v.Local(surface), down = -new System.Numerics.Vector3(v.AxisX.Y, v.AxisY.Y, v.AxisZ.Y), half = v.Half + new System.Numerics.Vector3(foot, 0f, foot);
-        float t0 = 0f, t1 = Topsoil;
+        float t0 = -tall, t1 = Topsoil;
         for (int k = 0; k < 3; k++)
         {
             if (MathF.Abs(down[k]) < 1e-6f)
@@ -109,7 +119,7 @@ public partial class TerrainStreamer
             t0 = MathF.Max(t0, MathF.Min(a, b));
             t1 = MathF.Min(t1, MathF.Max(a, b));
         }
-        if (t1 - t0 <= 0.001f) return false; // clear of the ground, or only touching it
+        if (t1 - t0 <= 0.001f) return false; // clear of it, or only touching it
         System.Numerics.Vector3 p = from + down * ((t0 + t1) * 0.5f);
         float dx = MathF.Max(0f, MathF.Abs(p.X) - v.Half.X), dz = MathF.Max(0f, MathF.Abs(p.Z) - v.Half.Z);
         return dx * dx + dz * dz <= foot * foot;
