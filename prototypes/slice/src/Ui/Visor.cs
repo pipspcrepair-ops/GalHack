@@ -22,7 +22,7 @@ namespace Slice.Ui;
 /// The helmet visor, in the diegetic UI's style (its theme, fonts and glass shader): the sleeper's gauges at the bottom
 /// left that flash while they are only a warning and turn red once they cost health (calm, they fade after a few
 /// seconds), the temperature at the upper left, the toolbar at the bottom middle, a compass of headings with markers on
-/// the things themselves (the bunker, places, deposits, your vessels), the suit's assistant's lines, what the tool is
+/// the things themselves (places, deposits, your vessels), the suit's assistant's lines, what the tool is
 /// aimed at, and seated, a flight strip and the structure's gauges at the bottom right. Drawn every frame onto the main canvas.
 /// </summary>
 public partial class Visor : CanvasLayer
@@ -401,7 +401,7 @@ public partial class Visor : CanvasLayer
     public readonly record struct Marker(string Tag, Vector3 At, Color Colour, float Alpha, string Kind);
 
     /// <summary>
-    /// What is marked in the world (owner, 17 Nov): your bunker on its world, your structures and your bag, your own
+    /// What is marked in the world (owner, 17 Nov): your structures (the bunker among them) and your bag, your own
     /// map marks, always; and a scan's results for as long as they last (ores by name, places by their icon, cores
     /// through the walls). Places and deposits you've found are not marked otherwise (the map shows them).
     /// </summary>
@@ -416,10 +416,9 @@ public partial class Visor : CanvasLayer
             float g = survivor.Zone.Grounds.Natural(at.X, at.Z);
             return float.IsFinite(g) ? new Vector3(at.X, g + lift, at.Z) : at;
         }
-        // Your own: the bunker on its world, your structures, your bag (owner, 17 Nov: "we should always show the bag, our structures and the bunker if it's in the world we're on").
-        if (Game.Bunker != null && Game.Zone == Game.Surface) marks.Add(new("BUNKER", Game.Start, C.Accent2, 1f, "bunker"));
-        foreach (Vessel v in Game.Zone.Vessels) // (the bunker: marked above, at its way out)
-            if (v.IsPlayers && (v.Seat != null || v.IsBase) && survivor.Aboard != v && v != Game.Bunker?.Ruin) marks.Add(new(v.Name.ToUpperInvariant(), v.Body.Position.ToGodot(), C.Good, 1f, v.IsBase ? "base" : "vessel"));
+        // Your own: your structures, the bunker among them, each at its core (owner, 17 Nov: "we should always show the bag, our structures and the bunker if it's in the world we're on"; 16 Dec: the bunker is a core of ours like any other).
+        foreach (StructureMarks.Mark m in StructureMarks.Of(Game.Zone))
+            if (survivor.Aboard != m.Vessel) marks.Add(new(m.Name.ToUpperInvariant(), m.At, C.Good, 1f, m.Vessel.IsBase ? "base" : "vessel"));
         // Every bag of theirs (labelled with them) until it is emptied: whatever a sleeper drops follows the death bag's rule (DESIGN.md 705).
         foreach (Slice.Items.Lootable l in Game.Zone.Loot.All)
             if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.Position, C.Danger, 1f, "bag"));

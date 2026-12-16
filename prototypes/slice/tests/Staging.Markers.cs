@@ -37,7 +37,7 @@ public sealed partial class Staging
         // Toward the middle of what is marked out there, so most of it is in view.
         foreach (int x in _drive.Wait(2)) yield return x;
         Vector3 sum = Vector3.Zero;
-        foreach (Visor.Marker m in _game.Visor.Markers().Where(m => m.Kind != "bunker"))
+        foreach (Visor.Marker m in _game.Visor.Markers().Where(m => m.Tag != _game.Bunker.Ruin.Name.ToUpperInvariant()))
             sum += new Vector3(m.At.X - eye.X, 0f, m.At.Z - eye.Z).Normalized();
         Vector3 look = sum.LengthSquared() > 0.01f ? sum.Normalized() : flat;
         foreach (int x in _drive.LookAt(eye + look * 60f + Vector3.Down * 4f, 12)) yield return x;
