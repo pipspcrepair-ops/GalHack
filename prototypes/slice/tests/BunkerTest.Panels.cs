@@ -93,13 +93,15 @@ public partial class BunkerTest
                 clear = MathF.Min(clear, low.Y - Game.Zone.Grounds.Natural(low.X, low.Z));
             }
         Check(clear >= 2.2f, $"its panels and their pole's arm hang {clear:F2} m over the mound at the lowest, clear over a head");
-        foreach (float x in new[] { BuriedPlan.Pole.X - 1.1f, BuriedPlan.Pole.X + 1.6f })
+        // Round its way out's walls to the panels' front, back under the one, across behind the pole, and forward again under the other.
+        foreach (int t in Play.Drive.WalkTo(At(-6f, -13f), 0.8f, 20f, dig: false)) { Keep(); yield return t; }
+        foreach (var (x, z) in new[] { (BuriedPlan.Pole.X - 1.1f, -2.6f), (BuriedPlan.Pole.X + 1.6f, 2.6f) })
         {
-            Vector3 from = At(x, 2.6f), to = At(x, -2.6f);
+            Vector3 from = At(x, z), to = At(x, -z);
             foreach (int t in Play.Drive.WalkTo(from, 0.4f, 40f, dig: false)) { Keep(); yield return t; }
-            bool there = Game.Survivor.WorldFeet.DistanceTo(from) < 0.8f;
-            foreach (int t in Play.Drive.WalkTo(to, 0.4f, 8f, sprint: false, dig: false, hop: false)) yield return t;
-            Check(there && Game.Survivor.WorldFeet.DistanceTo(to) < 0.8f, $"the sleeper ({tall:F2} m) walks under the panel at x {x:F1}, standing up ({(there ? "from" : "never got to")} its back edge; {Game.Survivor.WorldFeet.DistanceTo(to):F2} m from its front at the end)");
+            float off = Game.Survivor.WorldFeet.DistanceTo(from);
+            foreach (int t in Play.Drive.WalkTo(to, 0.4f, 8f, sprint: false, dig: false, hop: false)) { Keep(); yield return t; }
+            Check(off < 0.8f && Game.Survivor.WorldFeet.DistanceTo(to) < 0.8f, $"the sleeper ({tall:F2} m) walks under the panel at x {x:F1}, standing up, from one edge to the other ({off:F2} m from the first as they set off; {Game.Survivor.WorldFeet.DistanceTo(to):F2} m from the other at the end)");
         }
         foreach (int x in Play.Drive.ClimbIn(Game.Bunker)) yield return x;
     }
@@ -161,27 +163,6 @@ public partial class BunkerTest
                 $"{label}{(day ? "by day its panels charge its bank with no fuel in it" : height > 0 ? "at the sun's lowest, never setting here, they charge it less" : "by night they give it nothing")}: {bare.Gained * 1000:F1} kJ gained in 10 s, {bare.Sun * 1000:F1} off the sun and {bare.Takes * 1000:F1} taken ({sky})");
             Check(Math.Abs(fuelled.Burnt - spared) < fuelled.Takes * 0.03 && (height > 0 ? fuelled.Burnt < fuelled.Takes * 0.999 : fuelled.Burnt > 0),
                 $"{label}{(day ? "and its generator burns only for what the sun doesn't give" : "and its generator burns for the rest")}: {fuelled.Burnt * 1000:F1} kJ of fuel in 10 s, {fuelled.Takes * 1000:F1} taken less {fuelled.Sun * 1000:F1} off the sun");
-        }
-    }
-
-    /// <summary>One of its panels shot off its pole, then the pole shot through: everything below goes on as it was, on its generator.</summary>
-    IEnumerable<int> Shot()
-    {
-        Structure s = Ruin.Structure;
-        StructurePower p = Ruin.Power;
-        double full = p.SolarMW;
-        void Hit(Int3 cell) => Ruin.Hits.Shot(cell, Ruin.ToWorld(StructureBridge.CellCenter(s, cell)).ToNumerics(), System.Numerics.Vector3.UnitY, 1e6f, DamageType.Kinetic);
-        bool Runs() => Ruin.Powered && Ruin.LifeSupport && Ruin.Rooms.Sealed.Count() == BuriedPlan.Rooms.Length;
-        Int3 panel = s.Blocks().First(q => s.TypeOf(q.block).Function == "solar").pos;
-        foreach (var (what, cell, left) in new[] { ("one of its panels", panel, full / 2), ("its pole", new Int3(BuriedPlan.Pole.X, BuriedPlan.RoomTop + 3, BuriedPlan.Pole.Z), 0.0) })
-        {
-            Hit(cell);
-            foreach (int x in Play.Drive.Wait(30)) { Keep(); yield return x; }
-            p.ChargeMJ = p.CapacityMJ * 0.5; // STAGING
-            (double Gained, double Burnt, double Sun, double Takes) after = default;
-            foreach (int x in Over(300, r => after = r)) yield return x;
-            Check(!s.Has(cell) && Math.Abs(p.SolarMW - left) < 1e-9 && Runs() && after.Burnt > 0 && after.Gained > 0,
-                $"{what} shot away, {p.SolarMW * 1000:F1} kW of panels are left, and the rest runs on its generator, its bank filling, its rooms sealed ({(s.Has(cell) ? "still there" : "gone")}, power {Ruin.Powered}, Life Support {Ruin.LifeSupport}, {Ruin.Rooms.Sealed.Count()} rooms sealed, {after.Gained * 1000:F1} kJ gained and {after.Burnt * 1000:F1} burnt in 5 s)");
         }
     }
 

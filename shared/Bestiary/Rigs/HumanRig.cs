@@ -691,6 +691,12 @@ public sealed partial class HumanRig : Rig
             // Reaching: a Husk's hands go up and in, for a head; anyone else's out in front.
             if (g.Reach > 0f) hand = hand.Lerp(husk ? shoulder + ahead * arm * 0.8f + Vector3.Up * 0.24f + torso.X * side * -0.16f : shoulder + ahead * arm * 0.9f + Vector3.Up * 0.05f + torso.X * side * -0.04f, g.Reach);
             if (g.Sit > 0f && !longGun) hand = hand.Lerp(hip + ahead * 0.32f + torso.X * side * 0.14f + Vector3.Up * 0.03f, g.Sit);
+            // Laid down to sleep, the hands rest on the belly, the elbows in by the sides: no wider than the body itself.
+            if (g.Down > 0f)
+            {
+                hand = hand.Lerp(hip + torso.Y * f.Torso * 0.4f + ahead * (f.ChestD * f.Padding + 0.05f) + torso.X * side * 0.08f, g.Down);
+                pole = pole.Lerp(F.V(0.05f, -1f, -0.35f), g.Down).Normalized();
+            }
             // Crouched, the forearms rest over the knees, the hands hanging just past them.
             if (g.Crouch > 0f)
             {

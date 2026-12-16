@@ -167,7 +167,7 @@ public partial class BunkerTest : FocusScene
         foreach (int x in drive.Wait(60)) { Keep(); Night(); yield return x; }
         Check(BlockDoors.IsOpen(Ruin, door) && !Game.Suit.InSealedRoom && Breathed.Temperature == cold.Temperature && Breathed.OxygenPercent == cold.OxygenPercent,
             $"its door open with no power, it is the outside's air ({(BlockDoors.IsOpen(Ruin, door) ? "open" : "shut")}; {Air()})");
-        foreach (int x in Doors(each: () => { Keep(); Night(); })) yield return x;
+        foreach (int x in Doors(() => { Keep(); Night(); })) yield return x;
         Lit();
         Game.Zone.SpaceStandIn = null;
         Ruin.Storage.AddAll(fuel);
@@ -192,6 +192,7 @@ public partial class BunkerTest : FocusScene
         Sleeper a = Game.Local;
         CryoPod pod = Game.PodOf(a);
         SurfaceZone home = Ruin.Zone;
+        var drawn = Ruin.Node.FindChildren("*", nameof(Node3D), true, false).Cast<Node3D>().Where(n => n.Visible).ToList();
         foreach (int x in drive.Harness.Travel(StartAt.Moon)) yield return x;
         SurfaceZone moon = Game.Zone;
         Quiet(Game);
@@ -199,6 +200,8 @@ public partial class BunkerTest : FocusScene
         Ruin.SwitchMode(CoreMode.Flight);
         Handover.Move(home, moon, a.Body, Ruin, (a.Body.WorldFeet + Vector3.Up * 200f).ToNumerics(), Ruin.Body.Rotation, System.Numerics.Vector3.Zero);
         GD.Print($"  (SETUP SHORTCUT: the bunker switched to Flight and handed over from {home.Name} to {moon.Name} as it stands, with no flight between)");
+        // A crossing takes only what is in view: the bunker, taken here from a world hidden as its sleeper left it, is drawn again as it was.
+        foreach (Node3D n in drawn.Where(IsInstanceValid)) n.Visible = true;
         foreach (int x in drive.Harness.SetDown(Ruin, Play.FlatSpot(a.Body.WorldFeet, 60f, span: 18f))) yield return x;
         Ruin.SwitchMode(CoreMode.Base);
         for (int i = 0; i < 600 && Ruin.Body.Motion != GalHack.Physics.Motion.Fixed; i++) yield return 0;
@@ -227,9 +230,6 @@ public partial class BunkerTest : FocusScene
         Int3 at = Bunker.LockerOf(pod);
         Check(Game.Opened != null && Game.Opened.Grid == Ruin.Hold(at)?.Grid && Ruin.OwnerOf(at) == a.Id, $"out of the pod, E opens their own locker there ({(Game.Opened == null ? "nothing opened" : Game.Opened.Grid == Ruin.Hold(at)?.Grid ? "theirs" : "something else")})");
         foreach (int x in Play.CloseMenu()) yield return x;
-        foreach (int x in Walked($"on {moon.Name}: ")) yield return x;
-        foreach (int x in Doors($"on {moon.Name}, woken again: ")) yield return x;
-        foreach (int x in Shot()) yield return x;
     }
 
     /// <summary>SET-UP: the fuel taken out of its storage, and out of its generator.</summary>

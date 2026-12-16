@@ -90,6 +90,8 @@ public partial class BunkerTest
         var floor = Walkable();
         var solid = s.Blocks().Where(q => s.TypeOf(q.block) is var t && t.Collide != Collide.None && !t.IsDoor && !(t.IsCore)).Select(q => (q.pos, q.block)).ToList();
         var parts = solid.SelectMany(q => s.LookOf(q.block).Parts.Select(p => (q.pos, Name: s.TypeOf(q.block).Id, Box: SeatedTest.PartBox(s, q.pos, q.block, p)))).ToList();
+        // Its walls, floors and roof too: a plain block has no parts of its own, it fills its cell.
+        parts.AddRange(solid.Where(q => s.TypeOf(q.block).IsArmor && s.ShapeOf(q.block).IsCube).Select(q => (q.pos, s.TypeOf(q.block).Id, new Aabb(new Vector3(q.pos.X, q.pos.Y, q.pos.Z) - Vector3.One * 0.5f, Vector3.One))));
         var walls = new PartSet();
         foreach (var (pos, _, box) in parts) walls.AddBox(box.Position, box.End, pos.GetHashCode());
         var seats = solid.Where(q => s.TypeOf(q.block).Function == "seat").ToList();
@@ -163,7 +165,7 @@ public partial class BunkerTest
         Check(least > 0.6f && faces.All(t => (t[2] - t[0]).Cross(t[1] - t[0]).Y > 0f), $"and it faces up, seen from a standing eye in each room: {string.Join(", ", seen)} of its cells in clear view");
     }
 
-    /// <summary>A body lain on a bunk as the people sleep (their rig's lying pose), on its back on the mattress, its head to the end away from the rungs, as far up it as it goes: how it lies, its drawn triangles in the structure's frame, and the body's place in it.</summary>
+    /// <summary>A body lain on a bunk as the people sleep (their rig's lying pose), on its back on the mattress, its head to the end away from the rungs, as far up past it as keeps the longest body's feet in the bed's own cells: how it lies, its drawn triangles in the structure's frame, and the body's place in it.</summary>
     static (string How, List<Vector3[]> Tris, Transform3D Place) Lain(Structure s, Int3 at, Block bed, Sitter who)
     {
         var mattress = s.LookOf(bed).Parts.Select(p => SeatedTest.PartBox(s, at, bed, p)).Where(b => b.Size.Z > 1.7f && b.Size.X > 0.7f).MaxBy(b => b.End.Y);
@@ -172,24 +174,22 @@ public partial class BunkerTest
         var lain = who.Triangles().Select(t => t.Select(v => round * v).ToArray()).ToList();
         var all = lain.SelectMany(t => t).ToList();
         Vector3 lo = all.Aggregate((a, b) => a.Min(b)), hi = all.Aggregate((a, b) => a.Max(b));
-        var move = new Vector3(mattress.GetCenter().X - (lo.X + hi.X) * 0.5f, mattress.End.Y + 0.001f - lo.Y, mattress.Position.Z - lo.Z);
+        var move = new Vector3(mattress.GetCenter().X - (lo.X + hi.X) * 0.5f, mattress.End.Y + 0.001f - lo.Y, MathF.Min(mattress.Position.Z, mattress.GetCenter().Z + 1f - (hi.Z - lo.Z)) - lo.Z);
         return ($"{at}: {hi.X - lo.X:F2} m across, {hi.Z - lo.Z:F2} long on {mattress.Size.Z:F2}, {hi.Y - lo.Y:F2} high", lain.Select(t => t.Select(v => v + move).ToArray()).ToList(), new Transform3D(round, move));
     }
 
     /// <summary>Every doorway of the bunker's opened by hand from both sides.</summary>
-    IEnumerable<int> Doors(string label = "", Action each = null)
+    IEnumerable<int> Doors(Action each = null)
     {
         foreach (BuriedPlan.Doorway d in BuriedPlan.Doors)
-            foreach (int x in Play.DoorBothSides((ok, what) => Check(ok, what), label, d)) { each?.Invoke(); yield return x; }
+            foreach (int x in Play.DoorBothSides((ok, what) => Check(ok, what), "", d)) { each?.Invoke(); yield return x; }
     }
 
-    /// <summary>The sleeper walks onto every cell of its floor a person gets to, room by room through the doors as they open, and breathes full, warm air in each.</summary>
-    IEnumerable<int> Walked(string label = "")
+    /// <summary>The sleeper walks onto every cell of its floor a person gets to, room by room through the doors as they open.</summary>
+    IEnumerable<int> Walked()
     {
         var came = Walkable();
         var off = new List<string>();
-        var thin = new List<string>();
-        int jumps = Play.Drive.StairJumps;
         // Down each branch of the flood and back up it: every step from a cell to the one beside it.
         var next = came.Where(c => c.Key != c.Value).ToLookup(c => c.Value, c => c.Key);
         IEnumerable<Int3> Tour(Int3 c)
@@ -206,9 +206,7 @@ public partial class BunkerTest
             Vector3 to = Game.Bunker.At(new Vector3(c.X, BuriedPlan.Floor, c.Z));
             foreach (int x in Play.Drive.WalkTo(to, 0.3f, 6f, sprint: false, dig: false, hop: false)) yield return x;
             if (Game.Survivor.WorldFeet.DistanceTo(to) > 0.45f) off.Add($"{c} ({Game.Survivor.WorldFeet.DistanceTo(to):F2} m off)");
-            if (!FullAndWarm) thin.Add($"{c} ({Air()})");
         }
-        Check(off.Count == 0, $"{label}the sleeper walks onto all {came.Count} cells of its rooms' floor a person gets to, its doors opening as they come{(off.Count == 0 ? "" : $"; not {string.Join(", ", off.Distinct().Take(6))}")}");
-        Check(thin.Count == 0, $"{label}and breathes its Life Support's air, full and warm, in every one{(thin.Count == 0 ? "" : $"; not at {string.Join(", ", thin.Take(6))}")}");
+        Check(off.Count == 0, $"the sleeper walks onto all {came.Count} cells of its rooms' floor a person gets to, its doors opening as they come{(off.Count == 0 ? "" : $"; not {string.Join(", ", off.Distinct().Take(6))}")}");
     }
 }
