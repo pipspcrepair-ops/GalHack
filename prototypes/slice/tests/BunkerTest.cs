@@ -58,6 +58,7 @@ public partial class BunkerTest : FocusScene
         Transform3D stands = Ruin.Node.GlobalTransform;
         Ruin.Node.GlobalTransform = Transform3D.Identity;
         var scene = new CoplanarScene();
+        Harness.DrawnAfresh(Ruin);
         scene.Gather(Ruin.Node, Vector3.Zero, Vector3.Zero);
         Ruin.Node.GlobalTransform = stands;
         bool Body(int face) => scene.Sources[scene.Faces[face].Source].StartsWith("Drawn/"); // (its dead sleepers' own limbs, 1 mm apart as they slump: the figure's, which ZFightTest finds here too)

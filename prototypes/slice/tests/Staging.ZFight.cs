@@ -51,6 +51,7 @@ public sealed partial class Staging
             Vector3 eye = centre ?? _game.GetViewport().GetCamera3D()?.GlobalPosition ?? _game.Survivor.WorldFeet;
             Vector3 at = eye;
             var scene = new CoplanarScene();
+            foreach (Vessel v in _game.Zone.Vessels) Harness.DrawnAfresh(v);
             scene.Gather(_game, at, eye, within ?? radius);
             List<Coplanar.Pair> pairs = scene.Fighting(CoplanarScene.Live(_game.Camera));
             var by = Coplanar.BySource(scene.Faces, pairs, s => scene.Sources[s]);

@@ -13,6 +13,7 @@ namespace Slice.Tests;
 /// sort of component block it is, regardless of which side we see"): look A of each at its T2 size (T1, or its smallest, where it
 /// has no T2), the kept parts too, greyed and seen square on, a row a kind, three rows a sheet. Left and right are the viewer's,
 /// facing its front. Every side is turned to the camera under one light, so none is in shade; a row keeps one scale, its bar 1 m.
+/// Then each look that gives its device its sides: a sheet a look, a row a tier, under each side what it shows.
 /// </summary>
 public partial class GreySheetTest
 {
@@ -87,13 +88,25 @@ void fragment() {
             rows.Add(_shot);
         }
         for (int i = 0; i < rows.Count; i += SideRows) Save(Stacked(rows.Skip(i).Take(SideRows).ToList()), $"sides-{i / SideRows + 1:00}.png");
+        foreach (var look in _cat.Types.Skip(1).Where(t => !t.IsArmor).SelectMany(t => (t.Styles ?? new[] { t }).Select((l, k) => (T: t, L: l, K: k))).Where(l => l.L.Sides.Count > 0).GroupBy(l => l.L.Look))
+        {
+            rows.Clear();
+            foreach (var (t, l, k) in look.OrderBy(l => Tier(l.T)))
+            {
+                foreach (int x in SideRow(_cat, t, $"{l.Look}  T{Tier(t)}", k)) yield return x;
+                rows.Add(_shot);
+            }
+            Save(Stacked(rows), $"look-{look.Key}.png");
+        }
     }
 
     /// <summary>One kind's six sides in a row, into <see cref="_shot"/>.</summary>
-    IEnumerable<int> SideRow(Catalogue cat, BlockType t, string title)
+    IEnumerable<int> SideRow(Catalogue cat, BlockType t, string title, int style = 0)
     {
         var s = new Structure(cat);
         var (anchor, block) = LivingTest.At(s, t, Int3.Zero, Facing(t));
+        block = Building.Make(s, t, rot: block.Rot, style: style);
+        BlockType look = t.Styles?[style] ?? t;
         s.Set(anchor, block);
         Aabb box = Show(s);
         var model = _stage.GetChild<Node3D>(0);
@@ -113,7 +126,8 @@ void fragment() {
             _sun.DirectionalShadowMaxDistance = deep + 0.6f;
             _cam.Basis = Basis.Identity;
             Captions(Array.Empty<(string, Vector3, bool)>());
-            Write(side, new Vector2(SideW / 2f, SideH - SideFoot + 4), 16, centred: true);
+            string shows = look.Sides.GetValueOrDefault(Orientations.ToLocal(block.Rot, Dirs.Closest(new System.Numerics.Vector3(facing.X, facing.Y, facing.Z))));
+            Write(shows == null ? side : $"{side.Split(',')[0]}: {shows}", new Vector2(SideW / 2f, SideH - SideFoot + 4), 16, centred: true);
             if (i == 0)
             {
                 Write($"{title}   {size.X:0} x {size.Y:0} x {size.Z:0} m", new Vector2(12, 4), 21);

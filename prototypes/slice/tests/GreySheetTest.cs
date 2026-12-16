@@ -821,7 +821,7 @@ void fragment() {
     /// <summary>A line of text on the viewport, from <paramref name="at"/> (its top left) or centred on it.</summary>
     void Write(string text, Vector2 at, int size, bool centred = false)
     {
-        var l = new Label { Text = text, Size = new Vector2(220, 20), Position = centred ? at - new Vector2(110, 0) : at };
+        var l = new Label { Text = text, Size = new Vector2(centred ? 400 : 220, 20), Position = centred ? at - new Vector2(200, 0) : at };
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", new Color(0.08f, 0.08f, 0.1f));
         l.AddThemeColorOverride("font_outline_color", new Color(0.9f, 0.9f, 0.9f));
