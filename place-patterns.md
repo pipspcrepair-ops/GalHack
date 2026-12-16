@@ -603,7 +603,7 @@ A place type is redone from `data/place-types.txt` (what it has, its size ranges
 | R7 | Holds the frame budget (16.7 ms) and doesn't pop in: its layout's share of new-world load is zero (a sketch only), its buildings stand up off the main thread | PoiTest TypeSizes (sketch cost), StartTest load line, PlacePerf |
 | R8 | Rooms read as their purpose: a programme first, the role read from contents, sizes in band (L1 to L7) | G23, G24, G30, measured in the redo's proof (lessons-check.md) |
 | R9 | Circulation a person would build: a tree with few loops, short walks, two ways out, depth by role, stacked cores, every level on foot (L8 to L21) | G25 to G29, G31, G32 |
-| R10 | Dressed and lit by purpose, with clear paths (L22 to L27) | G33, G34 |
+| R10 | Dressed and lit by purpose, with clear paths (L22 to L27). Ceiling lights symmetrical about each room's centre and evenly spaced (owner, 16 Dec: "yes, same rule for lights everywhere"; craft-design-rules.md section 4) | G33, G34; the symmetry check of F10 "One rule lights every room" |
 | R11 | Settlements laid out and sited by kind (settlement kinds only; L28 to L44) | G35, G36 |
 | R12 | Depth pays: loot and toughness rise with depth, nothing cut off (L45 to L62) | G37 to G39 |
 | R13 | Section 9's picks followed, nothing section 10 drops, space places by L65 to L69 | G40 and a read of the place against sections 9 and 10 |

@@ -65,9 +65,12 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
 - **Corridors are dressed cheaply** (owner, 14 Dec, with sketches ship-forms/corridor-bare.png and corridor-dressed.png):
   - low slope blocks along the four corners;
   - a light on the ceiling, flush with it;
-    - ceiling lights are symmetrical about the room's centre and evenly spaced, a pair side by side where the room is an even number of cells wide (owner, 16 Dec: "properly position ceiling lights", "yes, same rule for lights everywhere"; the detail is the designer's);
   - full head height and clear floor width kept.
 - **Rooms are dressed too** (owner, 14 Dec: "Rooms can have dressing too."): slopes, lights and trim by purpose.
+- **Ceiling lights are placed properly, in every room** (owner, 16 Dec: "properly position ceiling lights", "yes, same rule for lights everywhere", "yes, this is for the design principles list"); how, from the designer:
+  - symmetrical about the room's centre and evenly spaced;
+  - a pair side by side where the room is an even number of cells wide;
+  - an L-shaped room is lit straight part by straight part, and a blocked pair moves together.
 - **Used devices face their user and sit where their job is** (owner, 14 Dec: "It's important that these AREN'T placed in any fucking retarded places facing retarded directions." "Like, a fabricator would have it's decorative side face AWAY from a wall").
   - **Which devices:** fabricators, Life Support, replicators, cryopods, healing booths, consoles and the like.
   - **Facing:** the decorated front faces a clear, reachable space where a person stands to use it.
