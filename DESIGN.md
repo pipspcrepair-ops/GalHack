@@ -661,7 +661,7 @@ Progression runs on three tracks. **Character level** buys recipes through the t
 
 **Exploration-gated items** (no recipe until a sleeper first finds or buys one; holding it reveals its branch, whose nodes then cost skill points)
 
-- Lattice cores and lattice arrays, precursor alloy, echo shards and epic-tier gear.
+- Precursor alloy, echo shards and epic-tier gear.
 - Unique weapons and boosters from faction rewards and rare containers.
 - This keeps pillar 1 driving progression: the best gear comes from where the player has been, not from grinding one deposit.
 
@@ -806,7 +806,8 @@ Resources climb a five-step rarity ladder (common, uncommon, rare, exotic, uniqu
 | Exotic | Rimefire | Cryo-fire worlds | Fold drive range boosters |
 | Unique | Precursor alloy | Alien ruins and ancient derelicts (salvage only) | Prize armor blocks; can't be crafted |
 | Unique | Echo shards | Alien ruins | Charged combat armor, epic gear upgrades |
-| Unique | Lattice cores and lattice arrays | Derelicts, faction strongholds, rare traders | Use to be decided (owner, 12 Nov: no CPU, so no extenders) |
+
+**High tiers cost more, and need something rare** (owner, 16 Dec). Each tier of a part takes about 2.5 times the ore of the tier below. From T3 up it also takes rare ore or a rare part, such as the field emitter in T3 capacitors and generators. A rare part is found whole by exploring or raiding, or made by the player at a high price from rare ore; none is loot-only. Base warp and fold drives need no field emitter. Figures: root-fix-tasks.md T4.11.
 
 Rarity has one colour each in every inventory, map and loot pop-up: common grey, uncommon green, rare blue, exotic purple, unique gold.
 
@@ -833,7 +834,7 @@ The generator checks every seed against these rules. If a guarantee fails, it ad
 | Capital (first fold drive jump) | The above, plus gravium, gold and fold crystal | Every system has all of them to mine or salvage, start or not (owner, 9 Dec: the one rule for every system); traders are an extra source, never the guarantee |
 | Warp (first warp drive) | Pentaxite, starsilver | Every system has both to mine or salvage (owner, 9 Dec). Every vacuum world has both (solar-systems.md 8 item 7). A crashed ship that would have had a warp drive carries starsilver in its loot, and one that would have had a fold drive carries fold crystal (owner, 1 Dec): a safety net for a sleeper stranded on a world with no vacuum moon |
 | Frontier | Emberite | Found at systems rich in it; none is promised within one T1 jump of the start (owner, 9 Dec) |
-| Unique items | Precursor alloy, echo shards, lattice cores and arrays | Many rare POIs hold them, none of which regenerate, and rare traders sell them at a premium, so a looted site never blocks anyone's progress on a shared server |
+| Unique items | Precursor alloy, echo shards | Many rare POIs hold them, none of which regenerate, and rare traders sell them at a premium, so a looted site never blocks anyone's progress on a shared server |
 | Exotic upgrades | Voidglass, stormcore, rimefire | Optional upgrades only, never needed to advance; each lives on worlds carrying its theme or feature (section 4) |
 | Getting home, from any system | Fold crystal and the small-vessel kit | Every system holds fold crystal to mine or salvage (owner, 9 Dec; a trader that stocks it is extra, not the guarantee), so no stranding is permanent (section 14) |
 

@@ -1,5 +1,7 @@
 # Power balance: independent review (16 Dec 2026)
 
+*Superseded 16 Dec by power-balance-review-2.md, whose figures the owner adopted. Kept for its method and checks.*
+
 This is a review and changes nothing. It tests root-fix-tasks.md T4.11, "Generators refill the bank gradually", against a small Python model. **The model is not the game and nothing here has been measured in play.** "Read" means taken from the code, data or docs; "worked out" means calculated or simulated from them; "judged" is my opinion.
 
 ## Verdict
