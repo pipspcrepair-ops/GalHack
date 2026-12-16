@@ -53,13 +53,23 @@ public partial class BuildTest
     /// <summary>
     /// The owner's rule (12 Dec: "don't put displays on sides that are intended to be against a wall or on the outside"): a
     /// component with a display names its front, which is no mount or outside face; its displays and bays are on the front
-    /// only, inside the box; and the display rule places one on every front.
+    /// only, inside the box; and it has the display a world screen fills (<see cref="DeviceDetail.DisplayOn"/>) exactly where it
+    /// draws a window for one, a lit symbol set back behind it.
     /// </summary>
     void TestDisplayFaces()
     {
         var noFront = new List<string>();
         var wrong = new List<string>();
-        int shown = 0, bays = 0;
+        var misread = new List<string>();
+        int shown = 0, bays = 0, windowed = 0, plain = 0;
+        static N.Vector4 Across(Dir d, Part p)
+        {
+            N.Vector3 right = DeviceDetail.OnFace(d, 1f, 0f, 0f), up = DeviceDetail.OnFace(d, 0f, 1f, 0f);
+            var at = p.Polygons.SelectMany(q => q.Points).Select(v => new N.Vector2(N.Vector3.Dot(v, right), N.Vector3.Dot(v, up))).ToList();
+            N.Vector2 lo = at.Aggregate(N.Vector2.Min), hi = at.Aggregate(N.Vector2.Max);
+            return new N.Vector4(lo, hi.X, hi.Y);
+        }
+        static bool Same(N.Vector4 a, N.Vector4 b) => N.Vector4.Distance(a, b) < 1e-4f;
         foreach (BlockType t in Looks(AllDevices))
         {
             var displays = t.Parts.Concat(t.Detail).Where(IsDisplay).ToList();
@@ -74,10 +84,21 @@ public partial class BuildTest
                 if (p.Polygons.Any(q => q.Points.Any(v => MathF.Abs(v.X) > 0.5001f || MathF.Abs(v.Y) > 0.5001f || MathF.Abs(v.Z) > 0.5001f)))
                     wrong.Add($"{t.Id}: a display past its box");
             }
-            if (t.Front != null && t.Page == null && DeviceDetail.DisplayOn(t) == null) wrong.Add($"{t.Id}: no room for a display on its front"); // a weapon has none (owner, 12 Dec)
+            var drawn = new List<N.Vector4>();
+            if (t.Front is Dir face)
+            {
+                var windows = t.Detail.Where(p => p.Window && p.Mount == face).SelectMany(p => p.Pieces ?? new List<Part> { p }).Select(p => Across(face, p)).ToList();
+                drawn = displays.Where(p => p.Mount == face).Select(p => Across(face, p)).Where(p => windows.Any(w => Same(w, p))).ToList();
+            }
+            var read = DeviceDetail.DisplayOn(t) is var (u0, v0, u1, v1) ? new[] { new N.Vector4(u0, v0, u1, v1) } : Array.Empty<N.Vector4>();
+            if (drawn.Count != read.Length || drawn.Count == 1 && !Same(drawn[0], read[0]))
+                misread.Add($"{Named(t)}: draws {string.Join(" ", drawn.DefaultIfEmpty())}, read {string.Join(" ", read.DefaultIfEmpty())}");
+            if (drawn.Count > 0) windowed++;
+            else plain++;
         }
         Check(noFront.Count == 0, $"every component with a display names a front that is no mount or outside face ({string.Join(", ", noFront)})");
         Check(wrong.Count == 0 && shown > 0 && bays > 0, $"{shown} display pieces and {bays} bays all on their component's front, inside the box ({string.Join("; ", wrong.Distinct())})");
+        Check(misread.Count == 0 && windowed > 0 && plain > 0, $"a look has a display exactly where it draws a window for one: {windowed} looks do, {plain} draw none and have none ({string.Join("; ", misread)})");
     }
 
     /// <summary>

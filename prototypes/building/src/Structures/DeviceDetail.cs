@@ -75,8 +75,8 @@ public static class DeviceDetail
     public const float PaneDepth = 0.006f;
 
     /// <summary>
-    /// Metres: how far proud of a screen's pane what is drawn on it in play stands (a locker's marks and lamp readout, a cryopod's
-    /// marks): half the pane's depth, so its face is clear of the pane by more than the depth buffer ever tells apart
+    /// Metres: how far proud of a screen's pane what is drawn on it in play stands (a constructor's world screen, a locker's marks and
+    /// lamp readout, a cryopod's marks): half the pane's depth, so its face is clear of the pane by more than the depth buffer ever tells apart
     /// (<see cref="GalHack.Geometry.Coplanar.Gap"/>) and still short of the face's plane, inside the window.
     /// </summary>
     public const float OnPane = PaneDepth / 2f;
@@ -88,14 +88,23 @@ public static class DeviceDetail
     const float StandOff = 0.006f;
 
     /// <summary>
-    /// Where a component's display sits on its front, across the face in the -0.5..0.5 box (<see cref="OnFace"/>'s u and v):
-    /// at the face's right, right of its bay, as big as the constructor panel or as much of that as fits, its middle at eye
-    /// height over the face's foot or as near as fits. One rule for every display: the symbol screens drawn here and the
-    /// world screens a base's constructors carry in them. Null: it has no front.
+    /// Where a look's display is on its front, across the face in the -0.5..0.5 box (<see cref="OnFace"/>'s u and v): the window of
+    /// the pane it draws for one (<see cref="Part.Display"/>), which a base constructor's world screen fills. Null: it draws none.
     /// </summary>
-    public static (float U0, float V0, float U1, float V1)? DisplayOn(BlockType t)
+    public static (float U0, float V0, float U1, float V1)? DisplayOn(BlockType look)
     {
-        if (t.Front is not Dir d) return null;
+        if (look.Front is not Dir d || look.Detail.FirstOrDefault(p => p.Display) is not Part pane) return null;
+        Vector3 right = OnFace(d, 1f, 0f, 0f), up = OnFace(d, 0f, 1f, 0f);
+        float ua = Vector3.Dot(pane.Min, right), ub = Vector3.Dot(pane.Max, right), va = Vector3.Dot(pane.Min, up), vb = Vector3.Dot(pane.Max, up);
+        return (MathF.Min(ua, ub), MathF.Min(va, vb), MathF.Max(ua, ub), MathF.Max(va, vb));
+    }
+
+    /// <summary>
+    /// The place for a display on a front: at the face's right, right of its bay, as big as the constructor panel or as much of
+    /// that as fits, its middle at eye height over the face's foot or as near as fits. Null: no room for one.
+    /// </summary>
+    static (float U0, float V0, float U1, float V1)? DisplayRoom(BlockType t, Dir d)
+    {
         Vector3 right = OnFace(d, 1f, 0f, 0f), up = OnFace(d, 0f, 1f, 0f), size = t.Size.ToVector3();
         float w = MathF.Abs(Vector3.Dot(right, size)), h = MathF.Abs(Vector3.Dot(up, size)); // the face in metres
         float left = t.Parts.FirstOrDefault(p => p.Bay) is Part bay ? MathF.Max(Vector3.Dot(bay.Min, right), Vector3.Dot(bay.Max, right)) : -0.5f;
@@ -107,18 +116,18 @@ public static class DeviceDetail
     }
 
     /// <summary>
-    /// The display on the front: a bezel inlaid round it and, cut into the face, a shallow recess whose back is the pane showing a
-    /// symbol (a base constructor's world screen fills the window itself). All of it inside the box.
+    /// Draws a display on the front, where there is room for it: a bezel inlaid round it and, cut into the face, a shallow recess
+    /// whose back is the pane showing a symbol, marked as the look's display (<see cref="DisplayOn"/>). All of it inside the box.
     /// </summary>
     static void Display(Kit k, BlockType t, DeviceSymbol symbol)
     {
-        if (DisplayOn(t) is not var (u0, v0, u1, v1) || t.Front is not Dir d) return;
+        if (t.Front is not Dir d || DisplayRoom(t, d) is not var (u0, v0, u1, v1)) return;
         Vector3 size = t.Size.ToVector3();
         float w = MathF.Abs(Vector3.Dot(OnFace(d, 1f, 0f, 0f), size)), h = MathF.Abs(Vector3.Dot(OnFace(d, 0f, 1f, 0f), size));
         float ru = DisplayRim / w, rv = DisplayRim / h, depth = PaneDepth / MathF.Abs(Vector3.Dot(d.Normal(), size));
         k.Inlay(d, u0 - ru, v0 - rv, u1 + ru, v1 + rv, PartStyle.Dark, Armour(1));
         Part pane = k.Recess(d, u0, v0, u1, v1, depth, Coat(Soot, 0));
-        (pane.Style, pane.Finish) = (PartStyle.Glow, Screen(symbol));
+        (pane.Style, pane.Finish, pane.Display) = (PartStyle.Glow, Screen(symbol), true);
     }
 
     // ---- Shared pieces --------------------------------------------------------------------

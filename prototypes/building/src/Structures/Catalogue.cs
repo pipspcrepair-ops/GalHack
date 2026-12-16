@@ -66,7 +66,7 @@ public sealed class Part
     /// <summary>How its faces depart from the style's look (colour, pattern, a screen's symbol, a pulse), or null.</summary>
     public PartFinish Finish;
 
-    /// <summary>A machine's work bay, on its front (the data's "bay"): the display stands beside it (<see cref="DeviceDetail.DisplayOn"/>).</summary>
+    /// <summary>A machine's work bay, on its front (the data's "bay"): a display drawn on that front stands beside it.</summary>
     public bool Bay;
 
     // Detail parts only (see BlockType.Detail).
@@ -78,6 +78,9 @@ public sealed class Part
     /// face), so the display's pane behind it, or a world screen in it, shows. It closes the face as the pane does: a window seals.
     /// </summary>
     public bool Window;
+
+    /// <summary>The pane of the look's display, set back behind its window on the front: where a machine's world screen goes (<see cref="DeviceDetail.DisplayOn"/>).</summary>
+    public bool Display;
 
     /// <summary>How it moves as the device works (a rotor turning, an arm working, a glow pulsing), or null: still. Seals and collision take it at rest.</summary>
     public PartMotion? Motion;
@@ -93,11 +96,11 @@ public sealed class Part
     /// most 64 parts.
     /// </summary>
     public static List<Part> Merge(IEnumerable<Part> detail) =>
-        detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.OpenOnly, p.MainOnly, p.AltOnly, p.Window, p.Motion))
+        detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.OpenOnly, p.MainOnly, p.AltOnly, p.Window, p.Display, p.Motion))
             .Select(g => g.Count() == 1 ? g.First() : new Part
             {
                 Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, OpenOnly = g.Key.OpenOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
-                Window = g.Key.Window, Motion = g.Key.Motion,
+                Window = g.Key.Window, Display = g.Key.Display, Motion = g.Key.Motion,
                 Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
             }).ToList();
 }

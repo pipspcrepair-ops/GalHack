@@ -15,11 +15,12 @@ namespace Slice.Ui;
 
 /// <summary>
 /// In-world screens on the things that make things: one on every placed survival constructor, on a mast at its front, and one
-/// in the display of every constructor block of a base, filling the display's window in its front face (<see cref="DeviceDetail.DisplayOn"/>):
-/// nothing stands past the block (owner, 12 Dec: "no extraneous details outside the defined block"). Each hosts the very panel
-/// the Tab menu's CORE tab shows (<see cref="ConstructorSection"/>), used by looking at it: a cursor sits where you aim
-/// (<see cref="ScreenPointer"/>) and the left button clicks there instead of firing the tool. The Tab menu stays the main way
-/// in; these are the same controls where the machine stands. A core has none (its settings are on the CORE tab).
+/// in the display of every constructor block of a base whose look draws one, filling the display's window in its front face
+/// (<see cref="DeviceDetail.DisplayOn"/>; a look with no window has no screen): nothing stands past the block (owner, 12 Dec:
+/// "no extraneous details outside the defined block"). Each hosts the very panel the Tab menu's CORE tab shows
+/// (<see cref="ConstructorSection"/>), used by looking at it: a cursor sits where you aim (<see cref="ScreenPointer"/>) and the
+/// left button clicks there instead of firing the tool. The Tab menu stays the main way in; these are the same controls where
+/// the machine stands. A core has none (its settings are on the CORE tab).
 /// </summary>
 public partial class MachineScreens : Node3D
 {
@@ -144,8 +145,8 @@ public partial class MachineScreens : Node3D
     }
 
     /// <summary>
-    /// A block's display glass in its structure's frame (metres): centred in the display's window on its front, in the face's
-    /// plane, +Z out of the face, and its size. Null: the block has no display.
+    /// A block's display glass in its structure's frame (metres): filling the display's window on its front,
+    /// <see cref="DeviceDetail.OnPane"/> off its pane (never in the face's plane), +Z out of the face, and its size. Null: its look draws no display.
     /// </summary>
     public static (Transform3D Glass, Vector2 Size)? ScreenOn(Structure s, Int3 cell)
     {
@@ -155,8 +156,8 @@ public partial class MachineScreens : Node3D
         float um = (u0 + u1) / 2f, vm = (v0 + v1) / 2f;
         N.Vector3 At(float u, float v) => s.PointOf(cell, b, DeviceDetail.OnFace(d, u, v, 0.5f)) * s.Grid.CellSize;
         N.Vector3 c = At(um, vm), across = At(u1, vm) - At(u0, vm), up = At(um, v1) - At(um, v0);
-        Vector3 x = across.ToGodot().Normalized(), y = up.ToGodot().Normalized();
-        return (new Transform3D(new Basis(x, y, x.Cross(y)), c.ToGodot()), new Vector2(across.Length(), up.Length()));
+        Vector3 x = across.ToGodot().Normalized(), y = up.ToGodot().Normalized(), z = x.Cross(y);
+        return (new Transform3D(new Basis(x, y, z), c.ToGodot() - z * (DeviceDetail.PaneDepth - DeviceDetail.OnPane)), new Vector2(across.Length(), up.Length()));
     }
 
     /// <summary>Is anything built against the block's front (any cell of that side), so its display is hidden?</summary>

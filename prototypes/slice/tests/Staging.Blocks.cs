@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Structures;
 using Godot;
 using Slice.Items;
 using Slice.Ui;
@@ -40,13 +41,27 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 
-    /// <summary>The owner's angle: standing at a base's small constructor, looking at its screen, with markers about and the use prompt up.</summary>
+    /// <summary>SET-UP (printed): a portable fabricator, a constructor whose look draws a window, set straight onto the end of a base's row through its core, facing out; its cell.</summary>
+    internal static Int3 PortableFab(Vessel v)
+    {
+        Structure s = v.Structure;
+        BlockType t = s.Catalogue.Type("portable-fabricator");
+        int rot = Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.PosY) == Dir.PosY && Orientations.ToWorld(r, t.Front.Value) == Dir.NegX);
+        Int3 end = Enumerable.Range(0, 40).Select(k => s.Core.Value + Dir.NegX.Vec() * k).Last(s.Has), cell = end + Dir.NegX.Vec();
+        s.Set(cell, Building.Make(s, t, rot: rot));
+        v.ApplyEdits();
+        GD.Print($"  (set-up: a portable fabricator set into the base at {cell})");
+        return cell;
+    }
+
+    /// <summary>The owner's angle: standing at a base's portable fabricator, looking at its screen, with markers about and the use prompt up.</summary>
     IEnumerable<int> MachineScreenView()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
         Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
+        PortableFab(b0);
         _game.MachineScreens.Sync();
         foreach (int x in _drive.Wait(10)) yield return x;
         var m = _game.MachineScreens.Screens.FirstOrDefault(e => e.Key.owner == b0 && b0.Machines.ContainsKey(e.Key.cell)).Value;
