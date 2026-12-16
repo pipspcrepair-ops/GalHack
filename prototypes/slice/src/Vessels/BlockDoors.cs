@@ -190,7 +190,7 @@ public partial class BlockDoors : Node3D, ILookTargets
             {
                 k.Version = v.Structure.Version;
                 k.Doors.Clear();
-                foreach (var (cell, block) in v.Structure.Blocks())
+                foreach (var (cell, block) in v.Structure.Devices())
                     if (v.Structure.TypeOf(block).IsDoor) k.Doors.Add(cell);
             }
             foreach (Int3 cell in k.Doors)

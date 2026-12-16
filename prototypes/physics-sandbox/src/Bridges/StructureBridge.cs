@@ -42,17 +42,35 @@ public static class StructureBridge
     /// <summary>Total mass (kg) and centre of mass, from every block's own mass at its cell, plus cargo at the containers.</summary>
     public static MassProperties Mass(Structure s)
     {
-        var points = new List<(N.Vector3, float)>();
+        var sums = new MassSums();
         var containers = new List<N.Vector3>();
-        foreach (var (p, b) in s.Blocks())
+        foreach (var (key, chunk) in s.Chunks)
         {
-            points.Add((MassPoint(s, p, b), Units.Kilograms(s.StatsOf(b).Mass)));
-            if (s.TypeOf(b).IsContainer) containers.Add(BlockCenter(s, p, b));
+            Weight own = chunk.Counted((s, key), Weigh);
+            sums.Add(own.Blocks);
+            containers.AddRange(own.Containers);
         }
         float cargo = Units.Kilograms((float)(s.CargoSu * s.Catalogue.CargoMassPerSu));
-        if (cargo > 0f && containers.Count > 0)
-            foreach (N.Vector3 c in containers) points.Add((c, cargo / containers.Count));
-        return MassProperties.Of(points, s.Grid.CellSize);
+        if (cargo > 0f)
+            foreach (N.Vector3 c in containers) sums.Add(c, cargo / containers.Count);
+        return sums.About(s.Grid.CellSize);
+    }
+
+    /// <summary>What a chunk's blocks weigh, and where its containers are.</summary>
+    sealed record Weight(MassSums Blocks, List<N.Vector3> Containers);
+
+    static Weight Weigh(Chunk chunk, (Structure S, Int3 Key) of)
+    {
+        var w = new Weight(new MassSums(), new List<N.Vector3>());
+        foreach (ushort i in chunk.Filled)
+        {
+            Block b = chunk.Cells[i];
+            if (b.IsFiller) continue;
+            Int3 p = Structure.ChunkOrigin(of.Key) + Chunk.At(i);
+            w.Blocks.Add(MassPoint(of.S, p, b), Units.Kilograms(of.S.StatsOf(b).Mass));
+            if (of.S.TypeOf(b).IsContainer) w.Containers.Add(BlockCenter(of.S, p, b));
+        }
+        return w;
     }
 
     /// <summary>
@@ -148,9 +166,7 @@ public static class StructureBridge
                         }
                     }
                     foreach (ShapePart part in shape.Parts)
-                        result.Hulls.Add(new HullCollider(part.Points.Select(q => (p.ToVector3() + rot.Apply(q)) * cell)
-                            .Concat(last == p ? Enumerable.Empty<N.Vector3>() : part.Points.Select(q => (last.ToVector3() + rot.Apply(q)) * cell))
-                            .ToArray()));
+                        result.Hulls.Add(new HullCollider(Hull(part, p, last, rot, cell)));
                 }
                 else if (!t.IsArmor && t.Collide == Collide.Parts)
                 {
@@ -171,6 +187,12 @@ public static class StructureBridge
         result.Hash = StructureCollision.Hash(result);
         return result;
     }
+
+    /// <summary>A shaped block's part from one cell to another in line with it, corner by corner. (On its own: its lambdas in the loop over the cells made a closure for every cell there is.)</summary>
+    static N.Vector3[] Hull(ShapePart part, Int3 first, Int3 last, Mat3 rot, float cell) =>
+        part.Points.Select(q => (first.ToVector3() + rot.Apply(q)) * cell)
+            .Concat(last == first ? Enumerable.Empty<N.Vector3>() : part.Points.Select(q => (last.ToVector3() + rot.Apply(q)) * cell))
+            .ToArray();
 
     /// <summary>A door's own colliders: shut, all its cells; open, its frame as it is drawn (its jambs, head and sill).</summary>
     static DoorCollider Door(Structure s, Int3 p, in Block b)
@@ -372,7 +394,7 @@ public sealed class StructureVessel : IVesselStructure
         bool hovering = mode == CoreMode.Hover;
         _cockpit = GVector3.Zero;
 
-        foreach (var (p, b) in _s.Blocks())
+        foreach (var (p, b) in _s.Devices())
         {
             BlockType t = _s.TypeOf(b);
             N.Vector3 centre = StructureBridge.BlockCenter(_s, p, b);
@@ -408,17 +430,31 @@ public sealed class StructureVessel : IVesselStructure
 public sealed class InteriorMap
 {
     readonly Structure _s;
-    int _version = -1;
-    readonly HashSet<Int3> _inside = new();
 
     public InteriorMap(Structure structure) => _s = structure;
 
-    public int Count { get { Refresh(); return _inside.Count; } }
-
-    public bool IsInterior(Int3 cell)
+    /// <summary>Is a cell inside? Looked along its own rays when asked: whoever is aboard asks for the cell they stand in, never for the whole structure.</summary>
+    public bool IsInterior(Int3 p)
     {
-        Refresh();
-        return _inside.Contains(cell);
+        if (_s.Count == 0 || _s.Has(p)) return false;
+        var (min, max) = _s.Bounds();
+        if (!Hits(p, Dir.PosY, min, max) || !Hits(p, Dir.NegY, min, max)) return false;
+        return (Hits(p, Dir.PosX, min, max) ? 1 : 0) + (Hits(p, Dir.NegX, min, max) ? 1 : 0)
+            + (Hits(p, Dir.PosZ, min, max) ? 1 : 0) + (Hits(p, Dir.NegZ, min, max) ? 1 : 0) >= 3;
+    }
+
+    /// <summary>How many there are.</summary>
+    public int Count => Cells().Count();
+
+    /// <summary>Every inside cell.</summary>
+    public IEnumerable<Int3> Cells()
+    {
+        if (_s.Count == 0) yield break;
+        var (min, max) = _s.Bounds();
+        for (int y = min.Y; y <= max.Y; y++)
+            for (int z = min.Z; z <= max.Z; z++)
+                for (int x = min.X; x <= max.X; x++)
+                    if (IsInterior(new Int3(x, y, z))) yield return new Int3(x, y, z);
     }
 
     /// <summary>A structure-frame point is in an interior cell (solid blocks count as inside, so walls don't break it).</summary>
@@ -428,25 +464,6 @@ public sealed class InteriorMap
         return IsInterior(c) || _s.TryGet(c, out Block b) && _s.IsSolid(b);
     }
 
-    void Refresh()
-    {
-        if (_version == _s.Version) return;
-        _version = _s.Version;
-        _inside.Clear();
-        if (_s.Count == 0) return;
-        var (min, max) = _s.Bounds();
-        for (int y = min.Y; y <= max.Y; y++)
-            for (int z = min.Z; z <= max.Z; z++)
-                for (int x = min.X; x <= max.X; x++)
-                {
-                    var p = new Int3(x, y, z);
-                    if (_s.Has(p)) continue;
-                    if (!Hits(p, Dir.PosY, min, max) || !Hits(p, Dir.NegY, min, max)) continue;
-                    int walls = (Hits(p, Dir.PosX, min, max) ? 1 : 0) + (Hits(p, Dir.NegX, min, max) ? 1 : 0)
-                        + (Hits(p, Dir.PosZ, min, max) ? 1 : 0) + (Hits(p, Dir.NegZ, min, max) ? 1 : 0);
-                    if (walls >= 3) _inside.Add(p);
-                }
-    }
 
     /// <summary>Is there a block somewhere along this axis ray within the structure's bounds?</summary>
     bool Hits(Int3 p, Dir d, Int3 lo, Int3 hi)

@@ -197,7 +197,7 @@ public partial class SkyLight : Node
         public readonly Dictionary<TInt3, ulong[]> Masks = new();
         public readonly List<(BlockGrid Grid, CellMask Occupied, int X, int Y, int Z)> Sites = new();
         public readonly List<(int X, int Y, int Z)> OpenDoors = new();
-        public readonly List<(N.Vector3[] Cells, List<N.Vector3> Doorways, Transform3D At, float Size)> Structures = new();
+        public readonly List<(GalHack.Structures.CellMap Cells, Transform3D At)> Structures = new();
     }
 
     void Start(Flood f, int x, int y, int z, long tick)
@@ -233,11 +233,7 @@ public partial class SkyLight : Node
                     foreach (PInt3 c in d.Cells) snap.OpenDoors.Add((c.X + Mathf.RoundToInt(o.X), c.Y + Mathf.RoundToInt(o.Y), c.Z + Mathf.RoundToInt(o.Z)));
         }
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v))
-            {
-                var doorways = new List<N.Vector3>();
-                snap.Structures.Add((StructureSky.Stops(v.Structure, doorways), doorways, v.Node.GlobalTransform, v.Structure.Grid.CellSize));
-            }
+            if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), v.Node.GlobalTransform));
         SkyField spare = f.Spare;
         f.Spare = null;
         f.Job = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("sky light", () =>
@@ -254,10 +250,11 @@ public partial class SkyLight : Node
         f.Clear(s.X, s.Y, s.Z);
         FillTerrain(f, s);
         FillSites(f, s);
-        foreach (var (cells, doorways, at, size) in s.Structures)
+        foreach (var (cells, at) in s.Structures)
         {
-            Mark(f, f.Solid, cells, at, size);
-            Mark(f, f.Doorway, doorways, at, size);
+            var doorways = new List<N.Vector3>();
+            Mark(f, f.Solid, StructureSky.Stops(cells, doorways), at, cells.CellSize);
+            Mark(f, f.Doorway, doorways, at, cells.CellSize);
         }
         foreach (var (x, y, z) in s.OpenDoors)
             if (f.Holds(x, y, z)) f.Solid[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 0;

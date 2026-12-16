@@ -76,7 +76,7 @@ public sealed partial class Vessel
     public readonly VesselRoles Roles = new();
 
     /// <summary>Every chair aboard (the one place that asks what a chair is: command chairs are coming to the catalogue).</summary>
-    public IEnumerable<Int3> Chairs => Structure.Blocks().Where(b => IsChair(Structure.TypeOf(b.block))).Select(b => b.pos);
+    public IEnumerable<Int3> Chairs => Structure.Devices().Where(b => IsChair(Structure.TypeOf(b.block))).Select(b => b.pos);
 
     public static bool IsChair(BlockType type) => type.IsCommandChair;
 

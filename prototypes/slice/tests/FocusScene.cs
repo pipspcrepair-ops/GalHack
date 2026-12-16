@@ -92,9 +92,9 @@ public abstract partial class FocusScene : Node
     protected Playthrough Play { get; private set; }
 
     /// <summary>The game on this run's world, playing (crafting sped up by <paramref name="craftScale"/>, printed when it is).</summary>
-    protected IEnumerable<int> Begin(double craftScale = 1, bool skipIntro = true)
+    protected IEnumerable<int> Begin(double craftScale = 1, bool skipIntro = true, string settings = null)
     {
-        var game = new Game.Game { Interactive = false, SkipIntro = skipIntro, World = World, CraftTimeScale = craftScale };
+        var game = new Game.Game { Interactive = false, SkipIntro = skipIntro, World = World, CraftTimeScale = craftScale, SettingsPath = settings };
         AddChild(game);
         Play = new Playthrough(game);
         if (craftScale != 1) GD.Print($"  (TEST TIME-SCALE: crafting runs {craftScale}x faster; everything else is real time)");

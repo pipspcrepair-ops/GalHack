@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
@@ -50,10 +51,11 @@ public partial class StructureMesh : Node3D
     readonly Dictionary<Int3, MeshInstance3D> _chunks = new();
     /// <summary>Each part's pieces moved by its own state (a spin up and down, a turret's aim, a door's leaf), by anchor: an instance of its own under its chunk.</summary>
     readonly Dictionary<Int3, MeshInstance3D> _own = new();
+    /// <summary>Scratch for the chunks built at once (<see cref="Remesh"/>), kept for the next.</summary>
+    static readonly List<ChunkMeshData> _scratch = new();
     /// <summary>The doors' leaves among them, and how far open each is drawn.</summary>
     readonly Dictionary<Int3, Leaf> _leaves = new();
     sealed class Leaf { public MeshInstance3D Mesh; public float Open; }
-    readonly ChunkMeshData _scratch = new();
     readonly List<Light3D> _lights = new();
 
     /// <summary>Its real lights fade out where far points take over (FarLights' one hand-off): a vessel whose lamps are also far points.</summary>
@@ -72,9 +74,11 @@ public partial class StructureMesh : Node3D
     int _lampsVersion = -1;
     readonly List<LightSettings> _lightSettings = new();
     string _lightKey = "";
-    readonly Slice.Surface.StructureSky _sky = new();
+    Slice.Surface.StructureSky _sky = new();
     int _litVersion = -1;
     double _sinceLit;
+    /// <summary>Its light being flooded on a worker, from the structure as it stood at <see cref="_litVersion"/>.</summary>
+    Task<(Slice.Surface.StructureSky Sky, HashSet<Int3> Changed)> _flood;
 
     /// <param name="deferred">Draw its chunks over the next frames, within the frame's budget (a whole structure set down at once), not all now.</param>
     public void Setup(Structure structure, bool deferred = false)
@@ -90,14 +94,14 @@ public partial class StructureMesh : Node3D
             AddChild(Fx);
         }
         Fx.Setup(structure);
-        _sky.Flood(structure);
+        _sky = new Slice.Surface.StructureSky().Flood(new CellMap(structure)).Sky;
+        _flood = null;
         _litVersion = structure.Version;
-        if (!deferred) Rebuild(structure.Chunks.Keys);
-        else
-        {
-            _waiting.UnionWith(structure.Chunks.Keys);
-            UpdateLights();
-        }
+        _edited.Clear();
+        _editedOnes.Remove(this);
+        if (!deferred) Remesh(structure.Chunks.Keys.Select(c => (this, c)).ToList());
+        else _waiting.UnionWith(structure.Chunks.Keys);
+        UpdateLights();
     }
 
     /// <summary>Chunks to redraw soon: their blocks wore away or healed, and nothing else about them changed.</summary>
@@ -105,11 +109,18 @@ public partial class StructureMesh : Node3D
 
     public override void _Process(double delta)
     {
+        DrawEdited();
         AnimateLights();
         Spin((float)delta);
         Slide();
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
+        if (_flood is { IsCompleted: true })
+        {
+            (_sky, HashSet<Int3> changed) = _flood.Result;
+            _flood = null;
+            _waiting.UnionWith(changed);
+        }
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
         if ((_sinceLit += delta) > 0.25)
         {
@@ -148,8 +159,7 @@ public partial class StructureMesh : Node3D
         {
             double ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
             if (done > 0 && ms > budgetMs) break;
-            _waiting.Remove(c);
-            Rebuild(c, colliders: false);
+            Remesh(new[] { (this, c) });
             done++;
         }
         if (done > 0) UpdateLights(); // a lamp switched on or off has its real light follow
@@ -168,34 +178,71 @@ public partial class StructureMesh : Node3D
         if (_inSky) m.SetInstanceShaderParameter("in_sky", 1f);
     }
 
-    /// <summary>If the structure changed, floods it again and queues the chunks whose light moved.</summary>
+    /// <summary>If the structure changed, floods its light again on a worker: the chunks where it moved are drawn again once it is done (<see cref="_Process"/>).</summary>
     void Relight()
     {
         _sinceLit = 0;
-        if (Structure == null || Structure.Version == _litVersion) return;
+        if (_flood != null || Structure == null || Structure.Version == _litVersion) return;
         _litVersion = Structure.Version;
-        _waiting.UnionWith(_sky.Flood(Structure));
+        Slice.Surface.StructureSky lit = _sky;
+        var cells = new CellMap(Structure);
+        _flood = Task.Run(() => lit.Flood(cells));
     }
 
+    /// <summary>The chunks edited since a frame was last drawn, and the structures they are of: drawn together before the next is (<see cref="DrawEdited"/>).</summary>
+    readonly HashSet<Int3> _edited = new();
+    static readonly List<StructureMesh> _editedOnes = new();
+
+    /// <summary>After an edit: the chunks it changed are in the next frame drawn, lit as they were (the light follows), with the lamps.</summary>
     public void Rebuild(IEnumerable<Int3> chunks)
     {
-        Relight();
-        foreach (Int3 c in chunks)
-        {
-            _waiting.Remove(c);
-            Rebuild(c, colliders: false);
-        }
-        UpdateLights();
+        if (_edited.Count == 0) _editedOnes.Add(this);
+        _edited.UnionWith(chunks);
     }
 
-    void Rebuild(Int3 chunk, bool colliders)
+    /// <summary>Every edit of every structure since the last frame, at once: one chunk edited twice is drawn once, and four structures' chunks are four cores' work.</summary>
+    static void DrawEdited()
+    {
+        if (_editedOnes.Count == 0) return;
+        _editedOnes.RemoveAll(m => !IsInstanceValid(m) || m.IsQueuedForDeletion());
+        Remesh(_editedOnes.SelectMany(m => m._edited.Select(c => (m, c))).ToList());
+        foreach (StructureMesh m in _editedOnes)
+        {
+            m._edited.Clear();
+            m.Relight();
+            m.UpdateLights();
+        }
+        _editedOnes.Clear();
+    }
+
+    /// <summary>Draws chunks again now: their triangles on as many cores as there are (<see cref="Crew"/>), what is drawn set here.</summary>
+    static void Remesh(IReadOnlyList<(StructureMesh Of, Int3 Chunk)> chunks)
+    {
+        while (_scratch.Count < chunks.Count) _scratch.Add(new ChunkMeshData());
+        Crew.Run(chunks.Count, i =>
+        {
+            ChunkMesher.Build(chunks[i].Of.Structure, chunks[i].Chunk, _scratch[i], colliders: false);
+            chunks[i].Of._sky.Bake(_scratch[i].Opaque);
+            foreach (MeshBuffers own in _scratch[i].Own.Values) chunks[i].Of._sky.Bake(own);
+        });
+        for (int i = 0; i < chunks.Count; i++)
+        {
+            chunks[i].Of._waiting.Remove(chunks[i].Chunk);
+            chunks[i].Of.Draw(chunks[i].Chunk, _scratch[i]);
+        }
+        if (_scratch.Count > Kept) _scratch.RemoveRange(Kept, _scratch.Count - Kept); // (a whole structure's at once, set down: not kept)
+    }
+
+    /// <summary>The most scratch kept: a few edits' worth.</summary>
+    const int Kept = 16;
+
+    void Draw(Int3 chunk, ChunkMeshData built)
     {
         Rebuilt++;
         if (!Structure.Chunks.ContainsKey(chunk))
         {
             if (_chunks.Remove(chunk, out MeshInstance3D gone)) gone.QueueFree();
-            _scratch.Clear();
-            Fx?.Smoke(chunk, _scratch.Smoking);
+            Fx?.Smoke(chunk, built.Smoking);
             return;
         }
         if (!_chunks.TryGetValue(chunk, out MeshInstance3D mesh))
@@ -205,18 +252,15 @@ public partial class StructureMesh : Node3D
             ShowNew(mesh);
             _chunks[chunk] = mesh;
         }
-        ChunkMesher.Build(Structure, chunk, _scratch, colliders);
-        _sky.Bake(_scratch.Opaque);
-        mesh.Mesh = ChunkMesher.ToMesh(_scratch, ownApart: true);
+        mesh.Mesh = ChunkMesher.ToMesh(built, ownApart: true);
         foreach (var (anchor, old) in _own.Where(e => !IsInstanceValid(e.Value) || e.Value.GetParent() == mesh).ToList())
         {
             if (IsInstanceValid(old)) old.QueueFree();
             _own.Remove(anchor);
             _leaves.Remove(anchor);
         }
-        foreach (var (anchor, buffers) in _scratch.Own)
+        foreach (var (anchor, buffers) in built.Own)
         {
-            _sky.Bake(buffers);
             var part = new MeshInstance3D { Name = $"Spool{anchor.X}_{anchor.Y}_{anchor.Z}", Mesh = ChunkMesher.ToMesh(buffers), ProcessMode = ProcessModeEnum.Disabled };
             mesh.AddChild(part);
             ShowNew(part);
@@ -225,7 +269,7 @@ public partial class StructureMesh : Node3D
             if (buffers.Leaf) _leaves[anchor] = new Leaf { Mesh = part };
         }
         Slide();
-        Fx?.Smoke(chunk, _scratch.Smoking);
+        Fx?.Smoke(chunk, built.Smoking);
     }
 
     /// <summary>Each door's leaf drawn as far open as it stands between the last two ticks; right back, it is all in its frame and not drawn.</summary>
@@ -311,7 +355,7 @@ public partial class StructureMesh : Node3D
         {
             _lamps = new();
             _spots = new();
-            foreach (var (p, b) in Structure.Blocks())
+            foreach (var (p, b) in Structure.Devices())
             {
                 BlockType t = Structure.TypeOf(b);
                 if (t.IsLight && !b.Off) _lamps.Add((p, b));

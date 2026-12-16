@@ -42,7 +42,7 @@ public static class ModeFit
         var spec = new StructureVessel(s, tunables, mode);
         HandlingStats stats = HandlingModel.Compute(spec, new FlightConditions(gravity, true), tunables, carried);
         StructureStats power = StructureStats.Compute(s);
-        if (!s.Blocks().Any(b => s.TypeOf(b.block).IsCommandChair)) missing.Add("command chair");
+        if (!s.Devices().Any(b => s.TypeOf(b.block).IsCommandChair)) missing.Add("command chair");
         if (mode == CoreMode.Hover)
         {
             if (spec.HoverEngines.Count == 0) missing.Add("hover plates");

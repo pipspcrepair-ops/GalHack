@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Godot;
 
 namespace Slice.Game;
@@ -7,7 +8,9 @@ namespace Slice.Game;
 /// Keeps the garbage collector's pauses short and out of the way while the world streams. Left alone, .NET lets tens
 /// of megabytes of young objects pile up on this kind of machine and then stops every thread to copy the half still
 /// alive: 40 to 60 ms, a visible hitch every couple of seconds on a road. So the young objects are collected before
-/// that, in the first frame with room left for its pause (<see cref="Room"/>, the frame pacer's), or at once once far past it.
+/// that, in the first frame with room left for its pause (<see cref="Room"/>, the frame pacer's) that has done no more than the usual
+/// frame has (what allocates most in a frame costs it most too: a block placed, drawn again and then collected after was three
+/// bills in one), or at once once far past it.
 /// In a firefight's breakages a pause by 8 to 20 MB was 2 to 9 ms; the runtime's own at 48 to 64 MB, 12 to 36 ms.
 /// </summary>
 public partial class GcPacer : Node
@@ -16,7 +19,8 @@ public partial class GcPacer : Node
     public long LeastBytes = 8L * 1024 * 1024;
 
     /// <summary>
-    /// Past this many, it collects whatever the frame: well under the runtime's own young budget (48 MB on the owner's machine),
+    /// Past this many, it collects whatever room there is, in the first frame that does no more than the usual, and past half as many
+    /// again whatever the frame: well under the runtime's own young budget (48 MB on the owner's machine),
     /// which would otherwise collect first, at any moment, and pause 12 to 36 ms (a firefight's breakages).
     /// </summary>
     public long MostBytes = 16L * 1024 * 1024;
@@ -29,6 +33,29 @@ public partial class GcPacer : Node
 
     long _last;
     int _count;
+
+    /// <summary>When this frame's first tick or step began, and what the frames before it had done by this node's turn, the last of all (ms, eased).</summary>
+    long _begun;
+    double _usual;
+
+    public GcPacer() => ProcessPriority = 999_000;
+
+    public override void _EnterTree()
+    {
+        GetTree().PhysicsFrame += Begin;
+        GetTree().ProcessFrame += Begin;
+    }
+
+    public override void _ExitTree()
+    {
+        GetTree().PhysicsFrame -= Begin;
+        GetTree().ProcessFrame -= Begin;
+    }
+
+    void Begin()
+    {
+        if (_begun == 0) _begun = Stopwatch.GetTimestamp();
+    }
 
     int _fullAtDone;
     long _done = -1;
@@ -68,6 +95,10 @@ public partial class GcPacer : Node
 
     public override void _Process(double delta)
     {
+        double done = _begun == 0 ? 0 : Stopwatch.GetElapsedTime(_begun).TotalMilliseconds;
+        _begun = 0;
+        bool busy = done > _usual + 1.0;
+        _usual += (done - _usual) * 0.05;
         if (Engine.GetProcessFrames() >= _fullDue && !FullRunning())
         {
             _fullDue = ulong.MaxValue;
@@ -80,6 +111,7 @@ public partial class GcPacer : Node
         if (since < LeastBytes) return;
         double mb = since / 1048576.0;
         if (since < MostBytes && Room != null && mb * PausePerMb > Room()) return;
+        if (since < MostBytes * 3 / 2 && busy) return;
         // Never while a full collection runs in the background: a forced collection then waits for it, 50 to 100 ms on the
         // main thread with only a few of them counted as pause (the city's unexplained hitches, caught after this node).
         if (FullRunning()) return;

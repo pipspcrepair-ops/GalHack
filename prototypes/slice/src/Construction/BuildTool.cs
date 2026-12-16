@@ -908,8 +908,7 @@ public sealed partial class BuildTool
             return;
         }
         N.Vector3 centre = StructureBridge.BlockCenter(s, cell, b);
-        // A base's blocks hold the ground off their faces: the ones that leave it let go.
-        var before = v.IsBase ? s.Cells().Select(x => x.pos).ToList() : null;
+        List<Int3> left = s.CellsOf(cell, b).ToList();
         ItemDef item = BuildingBridge.ItemOf(Items, s, b);
         Bill back = Creative || item == null ? new Bill() : Bill.Of((item.Id, 1));
         RemoveResult r = Building.Remove(s, cell, null);
@@ -919,9 +918,8 @@ public sealed partial class BuildTool
             return;
         }
         if (r.Status != RemoveStatus.Removed) return;
-        if (before != null)
-            foreach (Int3 p in before)
-                if (!s.Has(p)) v.ReleaseGround(p);
+        // A base's blocks hold the ground off their faces: the ones that left it (the block's own, the pieces' it cut loose) let go.
+        foreach (Int3 p in left.Concat(r.Wrecks.SelectMany(w => w.Cells().Select(x => x.pos)))) v.ReleaseGround(p);
         TakenDown++;
         Vector3 at = v.ToWorld(centre);
         GiveBack(back, v, at);

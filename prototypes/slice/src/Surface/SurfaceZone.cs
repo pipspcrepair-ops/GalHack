@@ -594,6 +594,7 @@ public partial class SurfaceZone : Node3D
     Image _dry;
     ImageTexture _dryTexture;
     Vector3 _dryAt = new(float.NaN, 0f, 0f);
+    bool _dug; // marked since it was last shown
 
     /// <summary>Columns dug under sea level (canonical) where the sea is drawn, in under the shore, but the ground held none.</summary>
     readonly HashSet<(int X, int Z)> _dugDry = new();
@@ -607,7 +608,7 @@ public partial class SurfaceZone : Node3D
             int x = (int)Mathx.WrapX(c.Cell.X, Planet.Width), z = (int)Mathx.Wrap(c.Cell.Z, Planet.Height);
             if (_dugDry.Contains((x, z)) || !Planet.Map.IsSea(x + 0.5, z + 0.5) || Planet.Source.WaterSurfaceAt(x + 0.5, z + 0.5, out _)) continue;
             _dugDry.Add((x, z));
-            _dryAt = new Vector3(float.NaN, 0f, 0f); // marked on the next frame
+            _dug |= !float.IsNaN(_dryAt.X) && MarkDug(x, z, _dryAt); // (shown on the next frame)
         }
     }
 
@@ -621,7 +622,11 @@ public partial class SurfaceZone : Node3D
     void KeepDry(Vector3 eye)
     {
         if (_seaMaterial == null || Planet == null) return;
-        if (!float.IsNaN(_dryAt.X) && new Vector2(eye.X - _dryAt.X, eye.Z - _dryAt.Z).Length() < 48f) return;
+        if (!float.IsNaN(_dryAt.X) && new Vector2(eye.X - _dryAt.X, eye.Z - _dryAt.Z).Length() < 48f)
+        {
+            if (_dug) ShowDry();
+            return;
+        }
         _dryAt = eye;
         _dry ??= Image.CreateEmpty(DryTexels, DryTexels, false, Image.Format.R8);
         _dry.Fill(Colors.Black);
@@ -643,19 +648,30 @@ public partial class SurfaceZone : Node3D
                 marked++;
             }
         }
-        foreach (var (cx, cz) in _dugDry)
-        {
-            Vector3 at = Planet.NearestCopy(new Vector3(cx, 0f, cz), eye);
-            int i = (int)(at.X - ox), k = (int)(at.Z - oz);
-            if (i < 0 || k < 0 || i >= DryTexels || k >= DryTexels) continue;
-            _dry.SetPixel(i, k, Colors.White);
-            marked++;
-        }
         DryMarked = marked;
+        foreach (var (cx, cz) in _dugDry) MarkDug(cx, cz, eye);
+        ShowDry();
+    }
+
+    /// <summary>One dug column marked in the mask round a point; false when it lies beyond it.</summary>
+    bool MarkDug(int cx, int cz, Vector3 round)
+    {
+        Vector3 at = Planet.NearestCopy(new Vector3(cx, 0f, cz), round);
+        int i = (int)(at.X - MathF.Floor(round.X)) + DryTexels / 2, k = (int)(at.Z - MathF.Floor(round.Z)) + DryTexels / 2;
+        if (i < 0 || k < 0 || i >= DryTexels || k >= DryTexels) return false;
+        _dry.SetPixel(i, k, Colors.White);
+        DryMarked++;
+        return true;
+    }
+
+    void ShowDry()
+    {
+        _dug = false;
+        float ox = MathF.Floor(_dryAt.X) - DryTexels / 2, oz = MathF.Floor(_dryAt.Z) - DryTexels / 2;
         if (_dryTexture == null) _dryTexture = ImageTexture.CreateFromImage(_dry);
         else _dryTexture.Update(_dry);
         _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_map"), _dryTexture);
-        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_area"), new Vector4(ox, oz, DryTexels, marked > 0 ? 1f : 0f));
+        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_area"), new Vector4(ox, oz, DryTexels, DryMarked > 0 ? 1f : 0f));
     }
 
     /// <summary>Metres of ground round the eye the sea is kept off (for tests).</summary>

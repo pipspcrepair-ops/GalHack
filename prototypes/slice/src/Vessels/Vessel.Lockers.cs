@@ -77,7 +77,7 @@ public sealed partial class Vessel
     public Bill InLockers()
     {
         var all = new Bill();
-        foreach (var (cell, b) in Structure.Blocks())
+        foreach (var (cell, b) in Structure.Devices())
             if (Structure.TypeOf(b).IsLocker && Structure.RecordAt(cell).Held is { } held) all.Add(new Bill(held));
         return all;
     }
@@ -97,7 +97,7 @@ public sealed partial class Vessel
         }
         Structure.Dropped.Clear();
         var present = new HashSet<Int3>();
-        foreach (var (cell, b) in Structure.Blocks())
+        foreach (var (cell, b) in Structure.Devices())
         {
             if (!Structure.TypeOf(b).IsLocker) continue;
             Hold(cell);

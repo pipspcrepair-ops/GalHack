@@ -37,7 +37,7 @@ public sealed partial class Vessel
     void RefreshPods(Node3D at)
     {
         var present = new HashSet<Int3>();
-        foreach (var (cell, b) in Structure.Blocks())
+        foreach (var (cell, b) in Structure.Devices())
         {
             if (!Structure.TypeOf(b).IsCryopod) continue;
             present.Add(cell);

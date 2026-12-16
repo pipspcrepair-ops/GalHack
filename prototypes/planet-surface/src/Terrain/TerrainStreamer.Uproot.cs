@@ -20,6 +20,7 @@ public partial class TerrainStreamer
     /// Takes the ground cover these volumes meet (frame coordinates) for good, on the felled list as a tree is, and gives
     /// back the plants they meet (their ids and roots, in the frame): the world fells those, as it fells any.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] // (compiled once: again in play, it held an edit 8 ms)
     public List<(long Id, Vector3 Root)> Uproot(IEnumerable<StructureVolume> volumes)
     {
         int w = World.Terrain.Width, h = World.Terrain.Height;
@@ -63,7 +64,7 @@ public partial class TerrainStreamer
                 foreach (var (lx, lz) in CoverBuilder.Roots(World.Palette, cx, cz)) Take(lx, lz, 0f);
                 // What stands there now, to its top: laid out already, else laid out to be read.
                 bool laid = _coverCells.TryGetValue((cx, cz), out CoverCell cell);
-                if (!laid) cell = CoverBuilder.Build(cx, cz, World.Source, World.Palette, _dugSnapshot);
+                if (!laid) cell = CoverBuilder.Build(cx, cz, World.Source, World.Palette, _dug);
                 foreach (var (plant, buffer, count) in cell.Plants)
                     for (int i = 0; i < count; i++) Take(buffer[i * 16 + 3], buffer[i * 16 + 11], World.Flora.Book.Plants[plant].Height * buffer[i * 16 + 5]);
                 if (!laid) continue;
