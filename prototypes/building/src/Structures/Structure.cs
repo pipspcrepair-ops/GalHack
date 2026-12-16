@@ -218,8 +218,48 @@ public sealed class Structure
     /// <summary>Chunks whose blocks (or whose neighbours' blocks) changed since the presentation last looked.</summary>
     public readonly HashSet<Int3> DirtyChunks = new();
 
-    /// <summary>Bumped on every edit, so derived data (stats, rooms) knows when to recompute.</summary>
+    /// <summary>Bumped on every edit, so derived data (stats, colliders) knows when to recompute. A door's swing is none (<see cref="Openings"/>).</summary>
     public int Version { get; private set; }
+
+    /// <summary>
+    /// Moves on whenever an opening does: a door swung, and every edit. What reads openings (the rooms and their air, the world's
+    /// light) is worked out again by this; all else by <see cref="Version"/>, which a swing leaves alone.
+    /// </summary>
+    public int Openings => Version + _swings;
+    int _swings;
+
+    /// <summary>Doors swung since their collision last followed them, by anchor.</summary>
+    public readonly HashSet<Int3> Swung = new();
+
+    /// <summary>
+    /// A door opened or shut, its anchor rewritten with nothing but <see cref="Block.Open"/> changed: no edit. Nothing is built,
+    /// taken down or drawn otherwise, so its chunk and <see cref="Version"/> stand; only what reads openings moves on. Every way a
+    /// door is toggled writes its block, so every one comes here.
+    /// </summary>
+    bool Swing(Int3 p, in Block block)
+    {
+        if (!TryGet(p, out Block was) || was.IsFiller || was.Open == block.Open || !Catalogue.Types[was.Type].IsDoor) return false;
+        was.Flags ^= BlockFlags.Open;
+        if (!was.SameAs(block)) return false;
+        foreach (Int3 cell in CellsOf(p, block))
+            if (_chunks.TryGetValue(ChunkOf(cell), out Chunk chunk)) chunk.Cells[Chunk.Index(cell.X, cell.Y, cell.Z)].Flags ^= BlockFlags.Open;
+        _swings++;
+        Swung.Add(p);
+        return true;
+    }
+
+    readonly Dictionary<Int3, (float Was, float Now)> _ajar = new();
+
+    /// <summary>How far open a door's leaf stands, 0 shut to 1 drawn right back: as it was set while it moves, else as the door stands. Between ticks, the share <paramref name="between"/> of the way from the last one's.</summary>
+    public float AjarAt(Int3 anchor, float between = 1f) =>
+        _ajar.TryGetValue(anchor, out var a) ? a.Was + (a.Now - a.Was) * between : TryGet(anchor, out Block b) && b.Open ? 1f : 0f;
+
+    /// <summary>Sets how far open a moving door's leaf stands, and stood a tick before; null, it has stopped and stands as its door does.</summary>
+    public void SetAjar(Int3 anchor, (float Was, float Now)? at)
+    {
+        if (at is { } a) _ajar[anchor] = a;
+        else _ajar.Remove(anchor);
+    }
 
     /// <summary>Occupied cells. A block that spans several cells counts each of them (<see cref="BlockCount"/> counts it once).</summary>
     public int Count { get; private set; }
@@ -289,6 +329,7 @@ public sealed class Structure
     /// </summary>
     public void Set(Int3 p, Block block)
     {
+        if (Swing(p, block)) return;
         // A block rewritten in place (switched, painted) keeps its aim and its record; any other block's go with it (ClearBlock,
         // SetCell), and a new one starts level, with none.
         bool inPlace = TryGet(p, out Block before) && !before.IsFiller && !block.IsFiller && before.Type == block.Type;
@@ -547,14 +588,16 @@ public sealed class Structure
     /// <summary>
     /// True if a point (structure frame, in cells; cell (0,0,0) is centred on the origin) is inside a block's real shape, as
     /// it collides: an armour block's shape (its parts), a part-colliding block's parts (stretched over all its cells), a whole cell for the
-    /// rest. The air over a half block or a slope, or above a stair's step, is open. A point on a face is outside.
+    /// rest. The air over a half block or a slope, or above a stair's step, is open; of an open door, all but its frame. A point on a face is outside.
     /// </summary>
     public bool SolidAt(System.Numerics.Vector3 local)
     {
         Int3 cell = Int3.Round(local);
-        if (!TryGet(cell, out Block b) || !IsSolid(b)) return false;
+        if (!TryGet(cell, out Block b)) return false;
         BlockType t = LookOf(b);
-        if (t.IsArmor ? ShapeOf(b).IsCube : t.Collide != Collide.Parts) return true;
+        bool frame = t.IsDoor && b.Open;
+        if (!IsSolid(b) && !frame) return false;
+        if (t.IsArmor ? ShapeOf(b).IsCube : t.Collide != Collide.Parts && !frame) return true;
         const float Eps = 1e-3f;
         // In the block's own frame (unturned), from its anchor's centre.
         System.Numerics.Vector3 q = Orientations.Matrix(b.Rot).Transposed().Apply(local - (cell + b.ToAnchor).ToVector3());

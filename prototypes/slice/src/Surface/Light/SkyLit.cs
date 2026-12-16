@@ -24,13 +24,20 @@ global uniform vec3 sky_field_size;
 global uniform sampler2D sky_ground : filter_linear, repeat_disable;
 global uniform vec4 sky_ground_rect;
 
-// How open to the sky a point is. Inside the field, the field. Past it, the coarse ground map: below
-// the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall.
-float sky_open(vec3 p, vec3 n) {
-	vec3 q = p + n;
+// How much of the field's word a point goes by: 1 inside it, 0 past it, over its last few metres.
+// Then how open to the sky a point is. Inside the field, the field. Past it, the coarse ground map: below
+// the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall. On a door's leaf (leaf 1)
+// the structures' open doorways read dark themselves, as shut ones do (SkyField.Shown), so a swing never changes how lit it is.
+float sky_inside(vec3 q) {
 	vec3 u = (q - sky_field_min) / sky_field_size;
 	vec3 e = min(u, 1.0 - u) * sky_field_size;
-	float inside = clamp(min(e.x, min(e.y, e.z)) / 4.0, 0.0, 1.0);
+	return clamp(min(e.x, min(e.y, e.z)) / 4.0, 0.0, 1.0);
+}
+
+float sky_open(vec3 p, vec3 n, float leaf) {
+	vec3 q = p + n;
+	vec3 u = (q - sky_field_min) / sky_field_size;
+	float inside = sky_inside(q);
 	float far_away = 1.0;
 	if (inside < 1.0) {
 		vec2 g = (q.xz - sky_ground_rect.xy) / sky_ground_rect.zw;
@@ -40,7 +47,8 @@ float sky_open(vec3 p, vec3 n) {
 		}
 	}
 	if (inside <= 0.0) return far_away;
-	float near = textureLod(sky_field, vec3(u.x, u.z, u.y), 0.0).r;
+	vec2 field = textureLod(sky_field, vec3(u.x, u.z, u.y), 0.0).rg;
+	float near = mix(field.r, field.g, leaf);
 	return mix(far_away, near * near, inside);
 }
 
@@ -60,7 +68,7 @@ bool sky_walled(vec3 p, vec3 eye) {
     const string Ending = @"
 	{
 		vec3 sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		AO = min(AO, sky_open(sky_at, mat3(INV_VIEW_MATRIX) * NORMAL));
+		AO = min(AO, sky_open(sky_at, mat3(INV_VIEW_MATRIX) * NORMAL, LEAF));
 		if (sky_walled(sky_at, CAMERA_POSITION_WORLD)) {
 			ALBEDO = vec3(0.0);
 			EMISSION = vec3(0.0);
@@ -69,6 +77,10 @@ bool sky_walled(vec3 p, vec3 eye) {
 		}
 	}
 ";
+
+    /// <summary>A structure's own baked dark, for one standing in the field: the field's word inside it (it knows how the doors stand), its own past it.</summary>
+    const string Standing = @"
+		AO = mix(AO, 1.0, in_sky * sky_inside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));";
 
     /// <summary>Where the field sits while there is none: everything then reads as open.</summary>
     public static readonly Vector3 Nowhere = new(1e7f, 1e7f, 1e7f);
@@ -81,9 +93,9 @@ bool sky_walled(vec3 p, vec3 eye) {
     {
         if (_declared) return;
         _declared = true;
-        var white = Image.CreateFromData(1, 1, false, Image.Format.R8, new byte[] { 255 });
+        var white = Image.CreateFromData(1, 1, false, Image.Format.Rg8, new byte[] { 255, 255 });
         var field = new ImageTexture3D();
-        field.Create(Image.Format.R8, 1, 1, 1, false, new Godot.Collections.Array<Image> { white });
+        field.Create(Image.Format.Rg8, 1, 1, 1, false, new Godot.Collections.Array<Image> { white });
         Keep.Add(field);
         var ground = ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.Rf, new byte[4]));
         Keep.Add(ground);
@@ -110,7 +122,8 @@ bool sky_walled(vec3 p, vec3 eye) {
             else if (code[i] == '}' && --depth == 0) close = i;
         }
         if (close < 0) return code;
-        code = code.Insert(close, Ending);
+        string ending = Ending.Replace("LEAF", code.Contains("varying flat float v_leaf") ? "v_leaf" : "0.0");
+        code = code.Insert(close, code.Contains("uniform float in_sky") ? Standing + ending : ending);
         return code.Insert(AfterHeader(code), Globals);
     }
 

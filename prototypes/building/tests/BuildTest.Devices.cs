@@ -395,9 +395,13 @@ public partial class BuildTest
         {
             MotionKind.Spin => o + N.Vector3.Transform(q - o, N.Quaternion.CreateFromAxisAngle(m.Axis, a)),
             MotionKind.Slide => q + m.Axis * size * MathF.Sin(a),
+            MotionKind.Leaf => Cut(q + m.Axis * size * MathF.Abs(MathF.Sin(a))),
             _ => q,
         };
         return m.AimedBy > 0 ? aim.Value.Turn(m, q, size, yaw, pitch) : q;
+
+        // A leaf past its jamb is drawn no further than it.
+        N.Vector3 Cut(N.Vector3 p) { N.Vector3 to = N.Vector3.Normalize(m.Axis); return p - to * MathF.Max(0f, N.Vector3.Dot(p - o, to)); }
     }
 
     /// <summary>

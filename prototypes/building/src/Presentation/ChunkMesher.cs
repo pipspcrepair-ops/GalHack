@@ -38,6 +38,12 @@ public sealed class MeshBuffers
     /// </summary>
     public (Vector3 Pivot, Vector3 Up, Vector3 Across)? Aim;
 
+    /// <summary>It is a door's leaf (<see cref="MotionKind.Leaf"/>), slid by how far open its door stands (<see cref="Structure.AjarAt"/>).</summary>
+    public bool Leaf;
+
+    /// <summary>The leaf's panes, drawn as glass and slid with it. Null: it has none.</summary>
+    public MeshBuffers Panes;
+
     public int VertexCount => Vertices.Count;
 
     static readonly Vector3[] Rights = new Vector3[6], Ups = new Vector3[6];
@@ -71,6 +77,8 @@ public sealed class MeshBuffers
         Move2.Clear();
         Moving = null;
         Aim = null;
+        Leaf = false;
+        Panes = null;
     }
 
     /// <summary>
@@ -175,12 +183,14 @@ public sealed class ChunkMeshData
 {
     public readonly MeshBuffers Opaque = new(), Glass = new();
     /// <summary>
-    /// The pieces moved by their own block's state (<see cref="PartMotion.Own"/>: those that spin up and down, and a turret's aimed
-    /// head and barrels), a surface per block, by its anchor: each moves by its block's own clock and aim (the shader's
-    /// <c>spool_clock</c>, <c>aim_yaw</c> and <c>aim_pitch</c>, set per instance), so a presentation that runs them draws each as
+    /// The pieces moved by their own block's state (<see cref="PartMotion.Own"/>: those that spin up and down, a turret's aimed
+    /// head and barrels, and a door's leaf), a surface per block, by its anchor: each moves by its block's own clock and aim (the
+    /// shader's <c>spool_clock</c>, for a leaf how far open its door stands, <c>aim_yaw</c> and <c>aim_pitch</c>, set per instance), so a presentation that runs them draws each as
     /// an instance of its own.
     /// </summary>
     public readonly Dictionary<Int3, MeshBuffers> Own = new();
+    /// <summary>The doors among them that stand open.</summary>
+    public readonly HashSet<Int3> Ajar = new();
     public readonly List<(Vector3 center, Vector3 size)> Boxes = new();
     public readonly List<Vector3[]> Hulls = new();
 
@@ -194,6 +204,7 @@ public sealed class ChunkMeshData
         Opaque.Clear();
         Glass.Clear();
         Own.Clear();
+        Ajar.Clear();
         Boxes.Clear();
         Hulls.Clear();
         Smoking.Clear();
@@ -577,17 +588,21 @@ public static class ChunkMesher
                         for (int k = 0; k < all; k++)
                         {
                             Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
-                            if (!part.Shows(b) || part.Mount is Dir mount && FaceHidden(s, b, c, centre, Orientations.ToWorld(b.Rot, mount))) continue;
+                            if (!part.DrawnOn(b) || part.Mount is Dir mount && FaceHidden(s, b, c, centre, Orientations.ToWorld(b.Rot, mount))) continue;
                             shown |= 1UL << k;
                         }
+                        if (t.IsDoor && b.Open) data.Ajar.Add(origin + new Int3(x, y, z));
                         Polygon[][] drawn = Drawn(t, shown);
                         for (int k = 0; k < all; k++)
                         {
                             if ((shown & (1UL << k)) == 0) continue;
                             Part part = k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
-                            MeshBuffers target = part.Style == PartStyle.Glass ? data.Glass
+                            bool leaf = part.Motion is { Kind: MotionKind.Leaf };
+                            MeshBuffers target = part.Style == PartStyle.Glass && !leaf ? data.Glass
                                 : part.Motion is { Own: true } ? data.Own.TryGetValue(origin + new Int3(x, y, z), out MeshBuffers own) ? own : data.Own[origin + new Int3(x, y, z)] = new MeshBuffers()
                                 : data.Opaque;
+                            target.Leaf |= leaf;
+                            if (leaf && part.Style == PartStyle.Glass) target = target.Panes ??= new MeshBuffers();
                             foreach (Polygon poly in drawn[k])
                                 AddPart(s, b, c, centre, size, poly, part, target);
                         }
@@ -905,6 +920,8 @@ public static class ChunkMesher
             return (new(pivot.X, pivot.Y, pivot.Z, rate), new(axis.X, axis.Y, axis.Z, m.Phase));
         }
         Vector3 reach = basis * ToG(Stretch(m.Axis)) * size;
+        // A leaf: past the leaf mark, its cell's size in place of a phase (its pattern is slid with it, in cells).
+        if (m.Kind == MotionKind.Leaf) return (new(pivot.X, pivot.Y, pivot.Z, -BlockMaterials.LeafMark), new(reach.X, reach.Y, reach.Z, size));
         return (new(pivot.X, pivot.Y, pivot.Z, -rate), new(reach.X, reach.Y, reach.Z, m.Phase));
     }
 
@@ -976,6 +993,7 @@ public static class ChunkMesher
             return new FaceLook(Rgb(0x3a3a3a), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, false, 0, 0, false, t.DamageLook, false));
         int flags = Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, BlockMaterials.StatusMetal, 0, false, t.DamageLook, false)
             | (finish?.Dark == true ? 1 << BlockMaterials.DarkShift : 0);
+        if (finish?.Unpowered is uint without) return new FaceLook(Rgb(colour), without, flags | (BlockMaterials.TwoStateLamp << LightSettings.AnimShift));
         if (finish == null || finish.Anim == LightAnim.Steady || finish.Symbol != DeviceSymbol.None)
             return new FaceLook(Rgb(colour), Paint.DefaultAccent, flags);
         // Each device keeps its own time, so neighbouring devices don't blink in step.
@@ -1128,23 +1146,30 @@ public static class ChunkMesher
 
     /// <summary>
     /// Builds the chunk's ArrayMesh: opaque surface, glass if any, then (unless <paramref name="ownApart"/>, for a presentation
-    /// that draws them on their own) the pieces moved by their own block's state, standing still. Null when empty.
+    /// that draws them on their own) the pieces moved by their own block's state, standing still (an open door's leaf is in its frame: not
+    /// drawn). Null when empty.
     /// </summary>
     public static ArrayMesh ToMesh(ChunkMeshData data, bool ownApart = false)
     {
         var mesh = new ArrayMesh();
         Add(mesh, data.Opaque, BlockMaterials.Opaque);
         Add(mesh, data.Glass, BlockMaterials.Glass);
-        if (!ownApart) foreach (MeshBuffers b in data.Own.Values) Add(mesh, b, BlockMaterials.Opaque);
+        if (!ownApart) foreach (var (anchor, b) in data.Own) if (!(b.Leaf && data.Ajar.Contains(anchor))) AddOwn(mesh, b);
         return mesh.GetSurfaceCount() > 0 ? mesh : null;
     }
 
-    /// <summary>One part's pieces that spin up and down, as a mesh of their own.</summary>
-    public static ArrayMesh ToMesh(MeshBuffers spooled)
+    /// <summary>One part's pieces moved by its own state, as a mesh of their own.</summary>
+    public static ArrayMesh ToMesh(MeshBuffers own)
     {
         var mesh = new ArrayMesh();
-        Add(mesh, spooled, BlockMaterials.Opaque);
+        AddOwn(mesh, own);
         return mesh;
+    }
+
+    static void AddOwn(ArrayMesh mesh, MeshBuffers own)
+    {
+        Add(mesh, own, BlockMaterials.Opaque);
+        if (own.Panes != null) Add(mesh, own.Panes, BlockMaterials.Glass);
     }
 
     static void Add(ArrayMesh mesh, MeshBuffers b, Material material)

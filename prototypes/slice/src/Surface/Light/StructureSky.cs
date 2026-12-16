@@ -12,7 +12,8 @@ namespace Slice.Surface;
 /// The same flood as <see cref="SkyField"/>, in a structure's own grid, baked into its vertices: a
 /// vessel moves, and carries its dark inside with it, on the ground or in orbit. Light enters from
 /// the box round the structure, from the top and the sides, never from under it: a room whose
-/// floor is the ground (walls set straight on the dirt) mustn't fill from below.
+/// floor is the ground (walls set straight on the dirt) mustn't fill from below. Its doors are taken as shut however they stand, so
+/// a swing bakes nothing: what an open one lets in is the world's own field's to say (<see cref="SkyLight"/>), wherever it reaches.
 /// </summary>
 public sealed class StructureSky
 {
@@ -28,20 +29,21 @@ public sealed class StructureSky
     public static bool Stops(Structure s, in Block b) =>
         s.IsSolid(b) && (s.TypeOf(b).IsDoor || s.Catalogue.OpaqueAllRound(b));
 
-    /// <summary>The cells that stop light: its light-stopping blocks, and the cells its held fields stand in (they cover like a wall).</summary>
-    static IEnumerable<SInt3> Stopping(Structure s)
+    /// <summary>The cells that stop light: its light-stopping blocks (an open door, only with <paramref name="doorsShut"/>), and the cells its held fields stand in (they cover like a wall).</summary>
+    static IEnumerable<SInt3> Stopping(Structure s, bool doorsShut = false, List<N.Vector3> doorways = null)
     {
         foreach (var (p, b) in s.Cells())
-            if (Stops(s, b)) yield return p;
+            if (Stops(s, b) || doorsShut && s.TypeOf(b).IsDoor) yield return p;
+            else if (doorways != null && s.TypeOf(b).IsDoor) doorways.Add(new N.Vector3(p.X, p.Y, p.Z) * s.Grid.CellSize);
         foreach (SInt3 c in s.HeldCells()) yield return c;
     }
 
-    /// <summary>The middles of a structure's light-stopping cells, in its own metres.</summary>
-    public static N.Vector3[] Stops(Structure s)
+    /// <summary>The middles of a structure's light-stopping cells, in its own metres; those of its open doors go to <paramref name="doorways"/>.</summary>
+    public static N.Vector3[] Stops(Structure s, List<N.Vector3> doorways = null)
     {
         var list = new List<N.Vector3>(s.Count);
         float cell = s.Grid.CellSize;
-        foreach (SInt3 p in Stopping(s)) list.Add(new N.Vector3(p.X, p.Y, p.Z) * cell);
+        foreach (SInt3 p in Stopping(s, doorways: doorways)) list.Add(new N.Vector3(p.X, p.Y, p.Z) * cell);
         return list.ToArray();
     }
 
@@ -60,7 +62,7 @@ public sealed class StructureSky
         _cell = s.Grid.CellSize;
         var open = new byte[size.X * size.Y * size.Z];
         var solid = new bool[open.Length];
-        foreach (SInt3 p in Stopping(s)) solid[Index(p.X - min.X, p.Y - min.Y, p.Z - min.Z)] = true;
+        foreach (SInt3 p in Stopping(s, doorsShut: true)) solid[Index(p.X - min.X, p.Y - min.Y, p.Z - min.Z)] = true;
         var queue = new Queue<int>();
         for (int y = 0; y < size.Y; y++)
         for (int z = 0; z < size.Z; z++)

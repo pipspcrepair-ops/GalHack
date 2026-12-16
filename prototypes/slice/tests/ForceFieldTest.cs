@@ -300,6 +300,8 @@ public partial class ForceFieldTest : Node
         foreach (int x in PlaySeconds(tier.RegrowDelay + tier.RegrowSeconds + 5f)) yield return x;
         _game.Fields.TimeScale = 1f;
         Check(s.Fields.Count == 0 && Enumerable.Range(0, 4).All(i => !s.Has(f.Corner(i))) && !rig.Sealed(), "nothing grows back after its timer: it takes a new component");
+
+        foreach (int x in Swings(play.FlatSpot(_game.Start, 90f, span: 24f))) yield return x;
     }
 
     void StandOutside(FieldRig rig)

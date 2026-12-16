@@ -26,6 +26,12 @@ public sealed class SkyField
     /// <summary>0 (no sky reaches here) to 255 (open sky), layered by height: one layer a texture slice.</summary>
     public readonly byte[] Open = new byte[Count];
 
+    /// <summary>1 in a structure's open doorways: light goes through, and their leaves are lit as if they were shut.</summary>
+    public readonly byte[] Doorway = new byte[Count];
+
+    /// <summary>What the shaders get, two bytes a cell: <see cref="Open"/>, and the same with the open doorways dark themselves, as shut ones are (a door's leaf goes by that).</summary>
+    public readonly byte[] Shown = new byte[Count * 2];
+
     /// <summary>Columns under something taller than the grid reaches: a mountain, a tower's upper floors.</summary>
     public readonly bool[] Roofed = new bool[SizeX * SizeZ];
 
@@ -41,10 +47,11 @@ public sealed class SkyField
     {
         (MinX, MinY, MinZ) = (minX, minY, minZ);
         Array.Clear(Solid);
+        Array.Clear(Doorway);
         Array.Clear(Roofed);
     }
 
-    /// <summary>Fills <see cref="Open"/> from <see cref="Solid"/> and <see cref="Roofed"/>.</summary>
+    /// <summary>Fills <see cref="Open"/> from <see cref="Solid"/> and <see cref="Roofed"/>, and <see cref="Shown"/> from it.</summary>
     public void Flood()
     {
         Array.Clear(Open);
@@ -73,6 +80,11 @@ public sealed class SkyField
             if (z < SizeZ - 1) Spread(i + SizeX, left, ref tail);
             if (y > 0) Spread(i - Layer, left, ref tail);
             if (y < SizeY - 1) Spread(i + Layer, left, ref tail);
+        }
+        for (int i = 0; i < Count; i++)
+        {
+            Shown[i * 2] = Open[i];
+            Shown[i * 2 + 1] = Doorway[i] != 0 ? (byte)0 : Open[i];
         }
     }
 

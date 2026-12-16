@@ -147,7 +147,7 @@ public static partial class OffWorld
         }
         foreach (int x in drive.LookAt(middle, 8)) yield return x;
         string prompt = g.UsePrompt();
-        bool Leaves() => v.Node.GetChildren().Any(n => n.Name.ToString().StartsWith("Door leaves"));
+        bool Leaves() => v.Structure.AjarAt(door) is > 0f and < 1f;
         foreach (int x in drive.Tap(Key.E)) yield return x;
         bool sliding = Leaves();
         foreach (int x in drive.Wait(45)) yield return x;

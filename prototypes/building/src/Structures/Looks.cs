@@ -28,7 +28,7 @@ public static partial class Looks
     /// <summary>Glass furred with frost and dust, nearly opaque (a dead cryopod's lid): one sheet, its finish ribbed, which the glass draws frosted.</summary>
     public const uint Frosted = 0xccd9e6;
 
-    /// <summary>A clear lid of one sheet of glass, with no frame (a working cryopod's): its finish plates, which the glass draws unframed.</summary>
+    /// <summary>A clear lid of one sheet of glass, with no frame (a working cryopod's; a door's window): its finish plates, which the glass draws unframed.</summary>
     public const uint LidGlass = 0x8cd9ff;
 
     public delegate void Builder(Sheet s, float W, float H, float D);
@@ -278,34 +278,57 @@ public static partial class Looks
     // ==================================================================== CONTROL (red)
     /// <summary>
     /// A door: jambs, lintel and a 1 cm sill frame the leaf, set back <paramref name="depth"/> from each face, both faces alike,
-    /// a lamp on the lintel. The leaf and its inlays are there only while it is closed; the sill trips nothing.
+    /// a lamp on the lintel. The leaf is two halves, its <paramref name="inlays"/> laid across both, that part where the look says: at
+    /// the middle, each sliding into the jamb on its side, or at <paramref name="seam"/> metres up, the upper into the head and the
+    /// lower into the sill, both there together (<see cref="PartMotion.Leaf"/>): the one thing drawn shut, moving and open. A
+    /// <paramref name="window"/> is an opening right through the half it lies in, framed, with one clear sheet in it. The leaf closes
+    /// the doorway only while the door is shut; the sill trips nothing. The frame stays thin on every size (owner, 17 Dec:
+    /// "thin the frames on the bigger doors too"): the head is a fiftieth of the door's height, right across, which on a 2 m door leaves just the
+    /// tallest person's height under it, and a side is <paramref name="jamb"/> in true metres, less on a door narrower than the sheet. What is on
+    /// the leaf is laid out over the opening that leaves. The lamp sits in the middle of the head: green while the structure has power, so a force
+    /// field across the open door, and red while it hasn't.
     /// </summary>
-    static void DoorFrame(Sheet s, float W, float H, uint leaf, Action<string> inlays, uint frame = DP, float jamb = 0.12f, float depth = 0.3f)
+    static void DoorFrame(Sheet s, float W, float H, uint leaf, (float U0, float V0, float U1, float V1, uint Col)[] inlays, uint frame = DP, float jamb = 0.12f, float depth = 0.3f,
+        float? seam = null, (float X0, float Y0, float X1, float Y1)? window = null)
     {
-        float top = H - jamb - 0.1f, sill = s.TrueY(0.01f);
-        s.Box(0, 0, 0, jamb, H, 1, frame); s.Box(W - jamb, 0, 0, W, H, 1, frame); s.Box(jamb, 0, 0, W - jamb, sill, 1, frame);
-        s.Box(jamb, top, 0, W - jamb, H, 1, frame);
+        // (The sheet's own leaf is drawn jamb to jamb, and up to a head of a jamb and 10 cm.)
+        float side = MathF.Min(jamb, s.TrueX(jamb)), head = H / 50f, sill = s.TrueY(0.01f), top = H - head, taller = top / (H - jamb - 0.1f), wider = (W / 2 - side) / (W / 2 - jamb);
+        float Wide(float x) => W / 2 + (x - W / 2) * wider;
+        inlays = inlays.Select(i => i with { U0 = Wide(i.U0), V0 = i.V0 * taller, U1 = Wide(i.U1), V1 = i.V1 * taller }).ToArray();
+        if (seam is float drawnAt) seam = drawnAt * taller;
+        if (window is { } was) window = (Wide(was.X0), was.Y0 * taller, Wide(was.X1), was.Y1 * taller);
+        s.Box(0, 0, 0, side, H, 1, frame); s.Box(W - side, 0, 0, W, H, 1, frame); s.Box(side, 0, 0, W - side, sill, 1, frame);
+        s.Box(side, top, 0, W - side, H, 1, frame);
         s.Plane(0, 0, 0, W, H, 1);
-        foreach (string f in new[] { "+z", "-z" }) s.Rect(f, W / 2 - 0.15f, H - 0.17f, W / 2 + 0.15f, H - 0.07f, RED, true);
-        s.Leaf = s.Coat = true;
-        s.Box(jamb, sill, depth, W - jamb, top, 1 - depth, leaf);
-        s.Coat = false;
-        s.Plane(0, 0, depth, W, H, 1 - depth);
-        inlays("+z"); inlays("-z");
+        foreach (string f in new[] { "+z", "-z" }) s.Rect(f, W / 2 - 0.15f, H - 0.73f * head, W / 2 + 0.15f, H - 0.27f * head, GRN, true).Finish = DoorLamp;
+        // A half is cut away a hair inside the frame, so what is left of it there lies in the frame, never on its face.
+        float into = MathF.Min(0.004f, sill / 2);
+        s.Leaf = true;
+        foreach (bool far in new[] { false, true })
+        {
+            var (x0, y0, x1, y1) = seam is float v ? (side, far ? v : sill, W - side, far ? top : v) : (far ? W / 2 : side, sill, far ? W - side : W / 2, top);
+            float reach = ((seam != null ? y1 - y0 : x1 - x0) + into) * (far ? 1 : -1);
+            s.Moving = seam != null ? PartMotion.Leaf(s.Point(0, far ? y1 + into : y0 - into, 0), s.Vector(0, reach, 0))
+                : PartMotion.Leaf(s.Point(far ? x1 + into : x0 - into, 0, 0), s.Vector(reach, 0, 0));
+            s.Panel(x0, y0, depth, x1, y1, 1 - depth, leaf, inlays, window is { } w && w.X0 > x0 && w.X1 < x1 && w.Y0 > y0 && w.Y1 < y1 ? w : null);
+        }
+        s.Moving = null;
         s.Leaf = false;
     }
 
+    static readonly PartFinish DoorLamp = new() { Color = GRN, Unpowered = RED, Texture = FaceTexture.Smooth };
+
     static void DoorA(Sheet s, float W, float H, float D) =>
-        DoorFrame(s, W, H, 0x8b93a3, f => { s.Rect(f, W / 2 - 0.02f, 0.01f, W / 2 + 0.02f, H - 0.22f, DP); s.Rect(f, 0.12f, 0.9f, W - 0.12f, 0.98f, RED); });
+        DoorFrame(s, W, H, 0x8b93a3, new[] { (0.12f, 0.9f, W - 0.12f, 0.98f, RED), (W / 2 - 0.02f, 0, W / 2 + 0.02f, H, DP) });
 
     static void DoorB(Sheet s, float W, float H, float D) =>
-        DoorFrame(s, W, H, 0x7d8697, f => { s.Rect(f, 0.5f, 1.05f, 1.5f, 1.55f, 0x9fd8ff, true); s.Rect(f, 0.12f, 0.6f, W - 0.12f, 0.65f, DP); s.Rect(f, 0.2f, 0.1f, 0.34f, 0.5f, RED); });
+        DoorFrame(s, W, H, 0x7d8697, new[] { (0.12f, 0.6f, W - 0.12f, 0.65f, DP), (0.2f, 0.1f, 0.34f, 0.5f, RED) }, seam: 0.625f, window: (0.5f, 1.05f, 1.5f, 1.55f));
 
     static void DoorC(Sheet s, float W, float H, float D) =>
-        DoorFrame(s, W, H, 0x8a8f97, f =>
+        DoorFrame(s, W, H, 0x8a8f97, new[]
         {
-            foreach (float v in new[] { 0.4f, 0.9f, 1.4f }) s.Rect(f, 0.2f, v, W - 0.2f, v + 0.12f, DK);
-            s.Rect(f, 0.86f, 0.2f, 1.14f, 1.62f, DP); s.Rect(f, 0.93f, 0.8f, 1.07f, 1.1f, RED);
+            (0.2f, 0.4f, W - 0.2f, 0.52f, DK), (0.2f, 0.9f, W - 0.2f, 1.02f, DK), (0.2f, 1.4f, W - 0.2f, 1.52f, DK),
+            (0.86f, 0.2f, 1.14f, 1.62f, DP), (0.93f, 0.8f, 1.07f, 1.1f, RED),
         }, 0x5d646f, 0.2f, 0.15f);
 
     // ==================================================================== LIFE (green)
@@ -1366,6 +1389,7 @@ public static partial class Looks
         }
 
         /// <summary>Sheet metres for a true length up the box (a 1 cm sill stays 1 cm on every size).</summary>
+        public float TrueX(float metres) => metres / _k.X;
         public float TrueY(float metres) => metres / _k.Y;
 
         /// <summary>Sets the box that face pieces (<see cref="Decal"/>) lie on, without drawing it.</summary>
@@ -1395,6 +1419,51 @@ public static partial class Looks
             var points = new List<Vector3>();
             foreach (float x in new[] { x0, x1 }) foreach (float y in new[] { y0, y1 }) foreach (float z in new[] { z0, z1 }) points.Add(Point(x, y, z));
             return Add(Geometry.ConvexHull(points), col, glow, pulse);
+        }
+
+        /// <summary>
+        /// A box in the block's paint with rectangles inlaid on its front and back, each in its place on the whole face (u from its left
+        /// seen from that side, sheet metres), the later over the earlier and what is past the box left off, and a window through it if
+        /// given one. The two faces are laid out as a grid of rectangles, so nothing lies on anything and a straight cut across the box
+        /// leaves every colour in its place.
+        /// </summary>
+        public void Panel(float x0, float y0, float z0, float x1, float y1, float z1, uint col, (float U0, float V0, float U1, float V1, uint Col)[] inlays, (float X0, float Y0, float X1, float Y1)? window)
+        {
+            const float Rim = 0.05f; // the window's frame, round its own edge
+            Coat = true;
+            Part box = Box(x0, y0, z0, x1, y1, z1, col);
+            Coat = false;
+            void Flat(uint? paint, Dir facing, params Vector3[] at)
+            {
+                Polygon piece = Relief.Flat(at, facing.Normal());
+                if (paint is uint p) Add(new List<Polygon> { piece }, p, false, detail: true);
+                else box.Polygons.Add(piece);
+            }
+            foreach (string face in new[] { "+z", "-z" })
+            {
+                Dir d = FaceDir(face);
+                box.Polygons.RemoveAll(p => Vector3.Dot(p.Normal, d.Normal()) > 0.999f);
+                var laid = inlays.Select(i => face == "+z" ? (X0: i.U0, X1: i.U1, i.V0, i.V1, i.Col) : (X0: W - i.U1, X1: W - i.U0, i.V0, i.V1, i.Col)).ToList();
+                if (window is { } r) laid.Add((r.X0 - Rim, r.X1 + Rim, r.Y0 - Rim, r.Y1 + Rim, DP));
+                if (window is { } o) laid.Add((o.X0, o.X1, o.Y0, o.Y1, LidGlass)); // (the opening: no face)
+                static float[] Lines(IEnumerable<float> at, float lo, float hi) => at.Select(a => Math.Clamp(a, lo, hi)).Append(lo).Append(hi).Order().Aggregate(new List<float>(), (l, a) => { if (l.Count == 0 || a - l[^1] > 1e-4f) l.Add(a); return l; }).ToArray();
+                float[] xs = Lines(laid.SelectMany(i => new[] { i.X0, i.X1 }), x0, x1), ys = Lines(laid.SelectMany(i => new[] { i.V0, i.V1 }), y0, y1);
+                float z = face == "+z" ? z1 : z0;
+                for (int a = 0; a + 1 < xs.Length; a++)
+                    for (int b = 0; b + 1 < ys.Length; b++)
+                    {
+                        float x = (xs[a] + xs[a + 1]) / 2, y = (ys[b] + ys[b + 1]) / 2;
+                        int on = laid.FindLastIndex(i => x > i.X0 && x < i.X1 && y > i.V0 && y < i.V1);
+                        if (on >= 0 && laid[on].Col == LidGlass) continue;
+                        Flat(on < 0 ? null : laid[on].Col, d, Point(xs[a], ys[b], z), Point(xs[a + 1], ys[b], z), Point(xs[a + 1], ys[b + 1], z), Point(xs[a], ys[b + 1], z));
+                    }
+            }
+            if (window is not { } w) return;
+            // The opening's four sides, facing into it, and its one sheet at their middle.
+            foreach (var (facing, ax, ay, bx, by) in new[] { ("+x", w.X0, w.Y0, w.X0, w.Y1), ("-x", w.X1, w.Y0, w.X1, w.Y1), ("+y", w.X0, w.Y0, w.X1, w.Y0), ("-y", w.X0, w.Y1, w.X1, w.Y1) })
+                Flat(DP, FaceDir(facing), Point(ax, ay, z0), Point(bx, by, z0), Point(bx, by, z1), Point(ax, ay, z1));
+            float mid = (z0 + z1) / 2;
+            Box(w.X0, w.Y0, mid - 0.01f, w.X1, w.Y1, mid + 0.01f, LidGlass);
         }
 
         /// <summary>A whole body of plain steel, the box's size, with hollows cut in it.</summary>
@@ -1638,10 +1707,10 @@ public static partial class Looks
 }
 
 /// <summary>
-/// How a moving piece of a device moves: turning about an axis, sliding to and fro, a glow pulsing, or aimed by its block (a
-/// turret's head yaws; its barrels pitch, then yaw with the head).
+/// How a moving piece of a device moves: turning about an axis, sliding to and fro, a glow pulsing, aimed by its block (a
+/// turret's head yaws; its barrels pitch, then yaw with the head), or a door's leaf sliding into its frame.
 /// </summary>
-public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch }
+public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch, Leaf }
 
 /// <summary>
 /// A piece's motion, in its block's box units: a spin about <see cref="Axis"/> through <see cref="Pivot"/> at <see cref="Rate"/>
@@ -1649,12 +1718,13 @@ public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch }
 /// <see cref="Phase"/>; a glow's pulse at <see cref="Rate"/>; aimed, a yaw about <see cref="Axis"/> (its block's up) through
 /// <see cref="Pivot"/>, or a pitch about <see cref="Axis"/> through <see cref="Pivot"/> (on the yaw's axis) from its least turn
 /// <see cref="Phase"/> to its most <see cref="Rate"/>, radians, then the yaw; a spin or slide may ride an aimed piece
-/// (<see cref="Rides"/>), turned by the aim after its own motion. The mesher hands it to the shader: nothing is remeshed as it moves.
+/// (<see cref="Rides"/>), turned by the aim after its own motion; a leaf, slid by <see cref="Axis"/> when its door stands wide open,
+/// whatever is past the plane across that way through <see cref="Pivot"/> cut away. The mesher hands it to the shader: nothing is remeshed as it moves.
 /// </summary>
 public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3 Axis, float Rate, float Phase)
 {
-    /// <summary>Moved by its own block's state (its spin, its aim), not the shared clock: drawn as an instance of its block's own.</summary>
-    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch || Rides != null;
+    /// <summary>Moved by its own block's state (its spin, its aim, how far open it stands), not the shared clock: drawn as an instance of its block's own.</summary>
+    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch or MotionKind.Leaf || Rides != null;
 
     /// <summary>The aimed piece it rides, <see cref="MotionKind.Yaw"/> (the head) or <see cref="MotionKind.Pitch"/> (the barrels), if any: a minigun's rotary spins on its barrels.</summary>
     public MotionKind? Rides { get; init; }
@@ -1672,6 +1742,8 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
     public static PartMotion Spin(Vector3 pivot, Vector3 axis, float rate) => new(MotionKind.Spin, pivot, Vector3.Normalize(axis) * MathF.Sign(rate), MathF.Abs(rate), 0f);
     public static PartMotion Slide(Vector3 reach, float rate, float phase) => new(MotionKind.Slide, Vector3.Zero, reach, rate, phase);
     public static PartMotion Pulse(float rate) => new(MotionKind.Pulse, Vector3.Zero, Vector3.Zero, rate, 0f);
+    /// <summary>Half a door's leaf: it slides by <paramref name="reach"/> into the jamb that stands across its way at <paramref name="jamb"/>.</summary>
+    public static PartMotion Leaf(Vector3 jamb, Vector3 reach) => new(MotionKind.Leaf, jamb, reach, 0f, 0f);
     public static PartMotion Yaw(Vector3 pivot, Vector3 up) => new(MotionKind.Yaw, pivot, Vector3.Normalize(up), 0f, 0f);
     /// <summary>A pitch about <paramref name="axis"/> (positive raises the front when it is the block's left), from <paramref name="least"/> to <paramref name="most"/> radians.</summary>
     public static PartMotion Pitch(Vector3 pivot, Vector3 axis, float least, float most) => new(MotionKind.Pitch, pivot, Vector3.Normalize(axis), most, least);

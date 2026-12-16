@@ -36,7 +36,7 @@ public partial class PhysicsTest
         // Its colliders: every cell of each, nothing more (the deck's 25, and each block's own cells).
         float cell = s.Grid.CellSize, volume = 0f;
         foreach (var c in StructureBridge.Colliders(s))
-            volume += c.Boxes.Sum(b => b.Size.X * b.Size.Y * b.Size.Z);
+            volume += c.Boxes.Concat(c.Doors.Where(d => !d.IsOpen).Select(d => d.Shut)).Sum(b => b.Size.X * b.Size.Y * b.Size.Z);
         static string Size(BlockType t) => $"{t.Size.X}x{t.Size.Y}x{t.Size.Z}";
         Check(placed && System.MathF.Abs(volume / (cell * cell * cell) - (25 + box.Cells + door.Cells + jet.Cells)) < 1e-3f,
             $"a {Size(box)} container, a shut {Size(door)} door and a {Size(jet)} thruster collide as all their cells ({volume / (cell * cell * cell):0.##} cells of boxes, want {25 + box.Cells + door.Cells + jet.Cells})");

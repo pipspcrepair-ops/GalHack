@@ -48,7 +48,7 @@ public sealed class Part
     public List<Polygon> Polygons;
     public Vector3 Min, Max;
 
-    /// <summary>Drawn (and solid) only while a door is closed: the door leaf; a cryopod's lid shut.</summary>
+    /// <summary>Solid, and closing what it stands in, only while its block is closed: a door's leaf, a cryopod's lid shut. Drawn only then too, but for a door's leaf (<see cref="DrawnOn"/>).</summary>
     public bool ClosedOnly;
 
     /// <summary>Drawn (and solid) only while its block stands open: a cryopod's lid slid round behind its side.</summary>
@@ -62,6 +62,9 @@ public sealed class Part
 
     /// <summary>Is it there on this block, as the block stands (a door open, a device switched off, in its other mode)?</summary>
     public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OpenOnly && !b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt);
+
+    /// <summary>Is it drawn on this block as it stands? A door's leaf always is: it slides into its frame (<see cref="MotionKind.Leaf"/>) and is never taken away.</summary>
+    public bool DrawnOn(in Block b) => Motion is { Kind: MotionKind.Leaf } || Shows(b);
 
     /// <summary>How its faces depart from the style's look (colour, pattern, a screen's symbol, a pulse), or null.</summary>
     public PartFinish Finish;
@@ -123,6 +126,8 @@ public sealed class PartFinish
     public LightAnim Anim;
     /// <summary>A status light that is out while its structure has no power: unlit, its glass dark grey with no hue (the grav lift's LEDs).</summary>
     public bool Dark;
+    /// <summary>A status light that stays lit without power, in this colour instead of its own (a door's lamp: its force field is gone).</summary>
+    public uint? Unpowered;
     public float Speed = 0.5f;
 }
 
