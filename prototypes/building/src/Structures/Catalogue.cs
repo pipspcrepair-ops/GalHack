@@ -282,6 +282,10 @@ public sealed class BlockType
     public BlockType[] Styles;
     /// <summary>This look's style: its id in a blueprint and its name on a tile ("a" and "A" for the type itself).</summary>
     public string StyleId = "a", StyleName = "A";
+    /// <summary>The drawn look it wears (<see cref="Looks"/>), or null for one built from the data's parts or DeviceDetail.</summary>
+    public string Look;
+    /// <summary>What each of its sides shows, by name, for a look that gives its device its sides (<see cref="Looks.Sheet.Face"/>); empty for one that doesn't.</summary>
+    public IReadOnlyDictionary<Dir, string> Sides = new Dictionary<Dir, string>();
     /// <summary>A living fitting's style: whose places it furnishes (styles.json "makers": old-low, old-mid, old-high, or a faction's id).</summary>
     public string[] Makers = Array.Empty<string>();
     public int StyleCount => Styles?.Length ?? 1;
@@ -303,6 +307,7 @@ public sealed class BlockType
     {
         var s = (BlockType)MemberwiseClone();
         (s.StyleId, s.StyleName, s.Parts, s.Detail, s.Drawn) = (id, name, parts, new List<Part>(), new Dictionary<ulong, Polygon[][]>());
+        (s.Look, s.Sides) = (null, new Dictionary<Dir, string>());
         return s;
     }
 
@@ -796,7 +801,8 @@ public sealed partial class Catalogue
         Dir front = r.TryGetProperty("front", out JsonElement f)
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
             : typeFront ?? Dir.NegZ;
-        (s.Parts, s.Detail) = Looks.Make(look, s, front, form);
+        (s.Parts, s.Detail, s.Sides) = Looks.Make(look, s, front, form);
+        s.Look = look;
         s.Front = front;
         s.Redrawn();
         if (r.TryGetProperty("airtight", out _)) Seals(s, r);
