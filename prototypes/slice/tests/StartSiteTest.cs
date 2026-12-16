@@ -81,7 +81,20 @@ public partial class StartSiteTest : Node
         ruins = S(ruins, $"under {w.Undergrounds.Count}");
         var dressed = PlanetSurface.Infra.WorldDress.Plan(w);
         foreach (var d in dressed.Items) dress = H(H(F(F(S(dress, $"{d.Model}|{d.Style}|{d.Site}|{d.Era}|{d.Lit}|{d.Seed}"), d.Yaw), d.Wear), d.X), d.Z);
-        var bunker = w.Pois.FirstOrDefault(p => p.Buried != null)?.Buried.Origin;
+        // Its bunker: its structure as it loads (its canonical text, however its blueprint was written), every cell it opens, and the ground it lays round it.
+        string bunker = "none";
+        if (w.Pois.FirstOrDefault(p => p.Buried != null) is { } b0)
+        {
+            var built = GalHack.Structures.Blueprint.Load(b0.Buried.Blueprint, GameData.Shared.Catalogue, out var errors);
+            ulong structure = S(O, built == null ? string.Join(";", errors) : GalHack.Structures.Blueprint.Save(built)), opens = O, mound = O;
+            var (lo, hi) = (b0.Footprint.Min, b0.Footprint.Max);
+            for (int y = lo.Y; y < hi.Y; y++)
+            for (int z = lo.Z; z < hi.Z; z++)
+            for (int x = lo.X; x < hi.X; x++)
+                if (b0.Stamp.IsCarved(x, y, z)) opens = H(H(H(opens, x), y), z);
+            foreach (var r in PoiSiting.RisesOf(b0.Buried)) mound = S(mound, r.ToString());
+            bunker = $"{b0.Buried.Origin} turned {b0.Buried.Heading}, structure {structure:x16}, opens {opens:x16}, mound {mound:x16}, {b0.Stamp.Clear:F0} m clear";
+        }
         return $"heights {heights:x16}, places {w.Pois.Count} {places:x16}, layouts {layouts:x16}, roads {w.Infra.Routes.Count} {roads:x16}, ruins {w.Infra.Ruins.Count} {ruins:x16}, carves {carves:x16}, dress {dressed.Items.Count} {dress:x16}, bunker {bunker}";
     }
 
@@ -146,7 +159,7 @@ public partial class StartSiteTest : Node
     /// <summary>
     /// How a bunker's block stands in a built world's ground (its heights, stamps and all): the most the ground over its way out's
     /// levelled ground (the stairwell's width, 4 m on from the top step) lies off the way out's level, and the least ground over the
-    /// chamber's roof, m.
+    /// roofs of its rooms, m.
     /// </summary>
     static (float Off, float Over) Block(PlanetSurface.World.PlanetWorld world, BuriedPlan plan)
     {
@@ -159,9 +172,10 @@ public partial class StartSiteTest : Node
         for (float x = BuriedPlan.WellMid - BuriedPlan.WellOuter; x <= BuriedPlan.WellMid + BuriedPlan.WellOuter + 0.01f; x += 0.5f)
         for (float z = front - 0.25f; z >= front - 4f; z -= 0.5f)
             off = MathF.Max(off, MathF.Abs(H(x, z) - plan.Level));
-        float roof = plan.Origin.Y + BuriedPlan.RoomTop * BuriedPlan.Cell + BuriedPlan.Floor, rx = BuriedPlan.RoomX * BuriedPlan.Cell + BuriedPlan.Floor, rz = BuriedPlan.RoomZ * BuriedPlan.Cell + BuriedPlan.Floor;
-        for (float x = -rx; x <= rx + 0.01f; x += 0.5f)
-        for (float z = -rz; z <= rz + 0.01f; z += 0.5f)
+        float roof = plan.Origin.Y + BuriedPlan.RoomTop * BuriedPlan.Cell + BuriedPlan.Floor;
+        foreach (BuriedPlan.Box room in BuriedPlan.Rooms.Select(r => r.Walls))
+        for (float x = room.X0; x <= room.X1 + 0.01f; x += 0.5f)
+        for (float z = room.Z0; z <= room.Z1 + 0.01f; z += 0.5f)
             over = MathF.Min(over, H(x, z) - roof);
         return (off, over);
     }

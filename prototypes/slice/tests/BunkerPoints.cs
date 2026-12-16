@@ -25,13 +25,19 @@ public static class BunkerPoints
         /// <summary>A point in its own frame (metres; x starboard, y up from the floor block's centre, -z out of the door) in the world.</summary>
         public Vector3 At(Vector3 local) => b.Ruin.ToWorld(local.ToNumerics());
 
+        /// <summary>The middle of its cryopods' room's floor.</summary>
         public Vector3 RoomCentre => b.At(new Vector3(0f, Floor, 0f));
-        public Vector3 Door => b.At(new Vector3(WellMid, Floor, -BuriedPlan.RoomZ * Cell));
-        /// <summary>Its door block, in the way out.</summary>
-        public GalHack.Structures.Int3 DoorBlock => b.Ruin.Structure.Blocks().First(p => b.Ruin.Structure.TypeOf(p.block).IsDoor).pos;
+        public Vector3 Door => b.At(new Vector3(WellMid, Floor, BuriedPlan.WellZ * Cell));
+        /// <summary>The door block in its way out.</summary>
+        public GalHack.Structures.Int3 DoorBlock => b.DoorIn(BuriedPlan.Out);
+
+        /// <summary>The door block standing in one of its doorways.</summary>
+        public GalHack.Structures.Int3 DoorIn(BuriedPlan.Doorway d) =>
+            b.Ruin.Structure.TryGetBlock(new(d.X, 1, d.Z), out var at, out var door) && b.Ruin.Structure.TypeOf(door).IsDoor ? at
+                : throw new InvalidOperationException($"no door stands in the bunker's doorway {d}");
 
         /// <summary>In the room, 2 m in front of its door: near enough for it to open, out of its way, and out of the pods'.</summary>
-        public Vector3 BeforeDoor => b.At(new Vector3(WellMid, Floor, -BuriedPlan.RoomZ * Cell + 2f));
+        public Vector3 BeforeDoor => b.At(new Vector3(WellMid, Floor, BuriedPlan.WellZ * Cell + 2f));
 
         /// <summary>On a step of its stairs, on its lower tread (the nearer the door).</summary>
         public Vector3 OnStep(int k) => b.At(new Vector3(WellMid, Floor + (k - 0.5f) * Cell, BuriedPlan.StepZ(k) + 0.2f));
@@ -51,20 +57,21 @@ public static class BunkerPoints
             return w;
         }
 
-        /// <summary>The middle of each of its floor's cells (the room's, the stairwell's: a step's lower tread), in the world.</summary>
+        /// <summary>The middle of each of its floor's cells (its rooms', the stairwell's: a step's lower tread), in the world.</summary>
         public IEnumerable<Vector3> Floors() => (b.Site.Buried with { Origin = N.Vector3.Zero, Heading = 0f }).Floors().Select(f => b.Ruin.ToWorld(f));
 
-        /// <summary>Its footprint as a flat rectangle (chamber and stairwell together): its middle, the direction of its own X, and its half sizes along X and Z.</summary>
+        /// <summary>Its footprint as a flat rectangle (its rooms and stairwell together): its middle, the direction of its own X, and its half sizes along X and Z.</summary>
         public (Vector3 Centre, Vector3 Along, float HalfX, float HalfZ) Footprint()
         {
-            float z0 = BuriedPlan.StepZ(b.Steps) - Floor, z1 = BuriedPlan.RoomZ * Cell + Floor; // the stairwell is narrower than the room
-            var mid = new Vector3(0f, 0f, (z0 + z1) * 0.5f);
-            return (b.At(mid), b.At(mid + Vector3.Right) - b.At(mid), BuriedPlan.RoomX * Cell + Floor, (z1 - z0) * 0.5f);
+            BuriedPlan.Box all = BuriedPlan.Extent; // the stairwell is narrower than the rooms
+            float z0 = BuriedPlan.StepZ(b.Steps) - Floor;
+            var mid = new Vector3((all.X0 + all.X1) * 0.5f, 0f, (z0 + all.Z1) * 0.5f);
+            return (b.At(mid), b.At(mid + Vector3.Right) - b.At(mid), (all.X1 - all.X0) * 0.5f, (all.Z1 - z0) * 0.5f);
         }
 
         // ---- Its site ------------------------------------------------------------------------------
 
-        /// <summary>Whether a point (at any height) is over the chamber or stairwell its site was dug out for, or within a margin of them.</summary>
+        /// <summary>Whether a point (at any height) is over the rooms or stairwell its site was dug out for, or within a margin of them.</summary>
         public bool Over(Vector3 p, float margin) => b.Site.Buried.Over(p.ToNumerics(), margin);
 
         /// <summary>Whether a point of a world is down in what its site there was dug out for: over it, and under the ground's surface.</summary>
