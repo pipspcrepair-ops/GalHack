@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using GalHack.Physics.Engine;
@@ -16,7 +17,8 @@ namespace PlanetSurface.Terrain;
 /// the clock. Each tick, round every interest point's simulation position, the 16 m columns in its reach are asked for; each is built on
 /// a worker (its chunks' triangles, from what stood on the tick it was asked for) and goes live on its tick in <see cref="Arrivals"/>, its
 /// trees and rocks with it (<see cref="PlantColumn"/>). Columns out of reach go on the tick they leave it. An edit to live collision (a
-/// dig) is no arrival: the chunks it touched are built again at once, on the tick of the edit (<see cref="MarkDirty"/>).
+/// dig) is no arrival: the chunks edits touched (<see cref="MarkDirty"/>) are built again before anything moves again, every edit's since
+/// the last tick's together, each chunk once (<see cref="Redo"/>).
 /// </summary>
 public partial class TerrainStreamer
 {
@@ -95,7 +97,10 @@ public partial class TerrainStreamer
     /// <summary>The builder thread's time on this world's columns since it began, ms (measurements read its share of a stretch).</summary>
     public double ColumnBuildMs { get; private set; }
 
-    /// <summary>On-tick rebuilds of edited chunks (digs): how many, the worst and the total main-thread time, ms.</summary>
+    /// <summary>The live chunks edits have touched since they were last built again (<see cref="Redo"/>), in the order touched.</summary>
+    readonly List<(LiveColumn Column, int Y)> _redo = new();
+
+    /// <summary>On-tick rebuilds of edited chunks (digs): how many chunks, and a tick's worst and the total time, ms.</summary>
     public int Redone { get; private set; }
     public double RedoWorstMs { get; private set; }
     public double RedoTotalMs { get; private set; }
@@ -115,6 +120,7 @@ public partial class TerrainStreamer
         WantKnown(_points);
         WantColumns(_points);
         UnderFoot(_points);
+        Redo();
         foreach (var want in _sources) want(_points);
         CountSolids();
         EvictLod0();
@@ -283,7 +289,7 @@ public partial class TerrainStreamer
         PlaceColumn(c);
         AddChild(c.Ground); // whole, into the space at once (a shape added to a body already in it rebuilds the body's shape each time)
         _live[(c.Cx, c.Cz)] = c;
-        foreach (int y in a.Redo) Redo(c, y);
+        foreach (int y in a.Redo) _redo.Add((c, y));
         PlantColumn(c);
     }
 
@@ -332,14 +338,14 @@ public partial class TerrainStreamer
 
     /// <summary>
     /// Edits changed these chunks (frame keys, copies included). The drawing remeshes them on the clock; their collision is built again
-    /// now, on the tick of the edit: a live column's at once, a column still to arrive as it arrives.
+    /// before anything moves again (<see cref="Redo"/>), that of a column still to arrive as it arrives.
     /// </summary>
     public void MarkDirty(IEnumerable<Int3> chunks)
     {
         long start = Stopwatch.GetTimestamp();
         foreach (Int3 key in chunks)
         {
-            if (_live.TryGetValue((key.X, key.Z), out LiveColumn live)) Redo(live, key.Y);
+            if (_live.TryGetValue((key.X, key.Z), out LiveColumn live)) _redo.Add((live, key.Y));
             else if (_coming.TryGetValue((key.X, key.Z), out ColumnArrival coming)) coming.Redo.Add(key.Y);
             RemeshDrawn(key);
         }
@@ -349,16 +355,23 @@ public partial class TerrainStreamer
         EditWorstMs = Math.Max(EditWorstMs, ms);
     }
 
-    /// <summary>One chunk of a live column built again from the store as it stands, on the main thread (in the frame its column was built in).</summary>
-    void Redo(LiveColumn c, int y)
+    /// <summary>The live chunks edits touched, each built again once from the store as it stands (in the frame its column was built in): their triangles on as many cores as there are (<see cref="Crew"/>), the shapes here.</summary>
+    void Redo()
     {
+        if (_redo.Count == 0) return;
         long start = Stopwatch.GetTimestamp();
-        Vector3[] faces = VoxelMeshing.GroundFaces(World.Terrain.Store.CaptureNeighborhood(new Int3(c.BuiltX, y, c.BuiltZ)), out ulong hash);
-        SetChunk(c, y, faces, hash);
+        var chunks = _redo.Distinct().Where(r => _live.TryGetValue((r.Column.Cx, r.Column.Cz), out LiveColumn live) && live == r.Column).ToArray();
+        _redo.Clear();
+        var hoods = Array.ConvertAll(chunks, r => World.Terrain.Store.CaptureNeighborhood(new Int3(r.Column.BuiltX, r.Y, r.Column.BuiltZ)));
+        var built = new (Vector3[] Faces, ulong Hash)[chunks.Length];
+        Crew.Run(chunks.Length, i => built[i].Faces = VoxelMeshing.GroundFaces(hoods[i], out built[i].Hash));
+        for (int i = 0; i < chunks.Length; i++) SetChunk(chunks[i].Column, chunks[i].Y, built[i].Faces, built[i].Hash);
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        Redone++;
+        Redone += chunks.Length;
         RedoTotalMs += ms;
         RedoWorstMs = Math.Max(RedoWorstMs, ms);
+        EditTotalMs += ms;
+        EditWorstMs = Math.Max(EditWorstMs, ms);
     }
 
     /// <summary>A column's copy a whole map over that some point's reach wants and that isn't live or coming already, if any.</summary>
@@ -387,6 +400,7 @@ public partial class TerrainStreamer
     {
         foreach (LiveColumn c in _live.Values) FreeColumn(c);
         _live.Clear();
+        _redo.Clear();
         _coming.Clear();
         Arrivals.Clear();
         _points = NoInterests;

@@ -50,16 +50,25 @@ public sealed partial class BunkerDust : MeshInstance3D
         sheet.Begin(Mesh.PrimitiveType.Triangles);
         sheet.SetNormal(Vector3.Up);
         const int Parts = 4; // (a cell's side, for the thinning out)
+        var thick = new float[(Parts + 1) * (Parts + 1)];
+        var corners = new[] { (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1) };
         foreach (Int3 c in _bare)
         {
             var beside = Cells.Where(d => Over.Contains(c + d) && !_bare.Contains(c + d)).ToList();
+            // How thick it lies at each of the parts' corners (all of it where nothing stands beside).
+            for (int i = 0; i < thick.Length; i++)
+            {
+                var at = new Vector2(i % (Parts + 1) / (float)Parts - 0.5f, i / (Parts + 1) / (float)Parts - 0.5f);
+                float off = Thins;
+                foreach (Int3 d in beside) off = MathF.Min(off, new Vector2(MathF.Max(0f, MathF.Abs(at.X - d.X) - 0.5f), MathF.Max(0f, MathF.Abs(at.Y - d.Z) - 0.5f)).Length());
+                thick[i] = off / Thins;
+            }
             for (int i = 0; i < Parts * Parts; i++)
-                foreach (var (a, b) in new[] { (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1) })
+                foreach (var (a, b) in corners)
                 {
-                    var at = new Vector2((i % Parts + a) / (float)Parts - 0.5f, (i / Parts + b) / (float)Parts - 0.5f);
-                    float off = beside.Select(d => new Vector2(MathF.Max(0f, MathF.Abs(at.X - d.X) - 0.5f), MathF.Max(0f, MathF.Abs(at.Y - d.Z) - 0.5f)).Length()).DefaultIfEmpty(Thins).Min();
-                    Vector3 p = new Vector3(c.X + at.X, c.Y - 0.5f, c.Z + at.Y) * Structure.Grid.CellSize + Vector3.Up * Clear;
-                    sheet.SetColor(new Color(1f, 1f, 1f, MathF.Min(1f, off / Thins)));
+                    int x = i % Parts + a, z = i / Parts + b;
+                    Vector3 p = new Vector3(c.X + x / (float)Parts - 0.5f, c.Y - 0.5f, c.Z + z / (float)Parts - 0.5f) * Structure.Grid.CellSize + Vector3.Up * Clear;
+                    sheet.SetColor(new Color(1f, 1f, 1f, thick[x + (Parts + 1) * z]));
                     sheet.SetUV(new Vector2(p.X, p.Z) / Drifts);
                     sheet.AddVertex(p);
                 }

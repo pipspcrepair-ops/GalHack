@@ -76,7 +76,7 @@ public partial class TerrainStreamer
         if (_lod0.TryGetValue((fx, fz), out Lod0 held)) return held;
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
-        HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
+        IReadOnlySet<long> dug = _dug, felled = _felledSnapshot;
         var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)FarTiles.SpanX(fx), SpanZ = (int)FarTiles.SpanZ(fz), Of = _world.Now };
         var work = new SolidQueue.Work(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled)));
         Task.Run(() => work.Run());

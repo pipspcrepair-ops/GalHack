@@ -42,6 +42,7 @@ public sealed class StructureClipper
     int[] _apex = Array.Empty<int>();
     readonly List<(int vertex, int ring)> _c = new();
     readonly List<int> _close = new(); // the volumes near one ground triangle
+    readonly VolumeGrid _near = new();
     readonly Dictionary<int, List<(StructureVolume Room, Vector3 Facing)>> _rooms = new();
     readonly Dictionary<int, Vector2> _flat = new();
     readonly Dictionary<int, int> _on = new(); // which of the ground triangle's own sides a point lies on (bits: ab, bc, ca)
@@ -68,6 +69,7 @@ public sealed class StructureClipper
         _blk.AddRange(mesh.TriangleBlocks);
 
         _rooms.Clear();
+        _near.Set(mesh.Chunk * ChunkStore.Size, volumes);
         bool changed = false;
         _cut.Clear();
         _nextBlk.Clear();
@@ -103,16 +105,24 @@ public sealed class StructureClipper
             }
 
             _close.Clear();
-            for (int i = 0; i < volumes.Length; i++)
+            foreach (int i in _near.Round(Vector3.Min(_pos[a], Vector3.Min(_pos[b], _pos[c])), Vector3.Max(_pos[a], Vector3.Max(_pos[b], _pos[c]))))
             {
-                if (!Near(_pos[a], _pos[b], _pos[c], volumes[i], Coplanar.Laid + Tolerance(volumes[i]) * 4f)) continue;
+                float tol = Tolerance(volumes[i]);
+                if (!Near(_pos[a], _pos[b], _pos[c], volumes[i], Coplanar.Laid + tol * 4f)) continue;
                 _close.Add(i);
-                Cut(volumes[i]);
+                if (!Holds(volumes[i], _pos[a], tol) || !Holds(volumes[i], _pos[b], tol) || !Holds(volumes[i], _pos[c], tol)) continue;
+                changed = true; // (one holds all of it: nothing to cut)
+                _work.Clear();
+                break;
             }
+            for (int k = 0; k < _close.Count && _work.Count > 0; k++) Cut(volumes[_close[k]]);
             foreach (int i in _close)
+            {
+                if (_work.Count == 0) break; // (all of it cut away already: most of what lies under a base)
                 foreach (var (room, facing) in Rooms(volumes, i))
                     if (Lies(_pos[a], _pos[b], _pos[c], facing)) Cut(room);
                     else if (Sides(_pos[a], _pos[b], _pos[c], facing) is var sides and not 0) Cut(room, sides);
+            }
             _cut.AddRange(_work);
             for (int i = 0; i < _work.Count; i += 3) _nextBlk.Add(_blk[t]);
         }
@@ -138,10 +148,71 @@ public sealed class StructureClipper
         {
             Vector3 n = (k >> 1) switch { 0 => v.AxisX, 1 => v.AxisY, _ => v.AxisZ } * ((k & 1) == 0 ? 1f : -1f), past = v.Center + n * (v.Half[k >> 1] + tol * 2f);
             bool open = true;
-            foreach (StructureVolume x in volumes) open &= !x.Contains(past);
+            foreach (int x in _near.Round(past, past)) open &= !volumes[x].Contains(past);
             if (open) rooms.Add((v.Over(k, Coplanar.Laid, tol), n));
         }
         return rooms;
+    }
+
+    /// <summary>
+    /// The volumes cutting one chunk, by the cells they stand in or come within <see cref="VolumeGrid.Reach"/> of: a big base
+    /// lays hundreds in a chunk of its ground, and each triangle and face there meets a handful.
+    /// </summary>
+    sealed class VolumeGrid
+    {
+        const int Pad = ChunkStore.VolumeReach + 2, N = ChunkStore.Size + 2 * Pad;
+        readonly int[] _head = new int[N * N * N]; // the last of each cell's entries, and each entry's before it (-1: none)
+        readonly List<(int Volume, int Before)> _entries = new();
+        readonly List<int> _found = new();
+        int[] _asked = Array.Empty<int>(); // the last question each volume answered, so it answers once
+        int _question;
+        Int3 _lo;
+
+        /// <summary>How near a box a volume is found (m): more than any margin it is asked with.</summary>
+        const float Reach = 0.1f;
+
+        public void Set(Int3 corner, StructureVolume[] volumes)
+        {
+            _lo = corner - Int3.One * Pad;
+            Array.Fill(_head, -1);
+            _entries.Clear();
+            if (_asked.Length < volumes.Length) _asked = new int[volumes.Length * 2];
+            for (int i = 0; i < volumes.Length; i++)
+            {
+                Int3 lo = At(Int3.Floor(volumes[i].Min - new Vector3(Reach))), hi = At(Int3.Floor(volumes[i].Max + new Vector3(Reach)));
+                for (int y = lo.Y; y <= hi.Y; y++)
+                    for (int z = lo.Z; z <= hi.Z; z++)
+                        for (int x = lo.X; x <= hi.X; x++)
+                        {
+                            ref int head = ref _head[x + N * (z + N * y)];
+                            _entries.Add((i, head));
+                            head = _entries.Count - 1;
+                        }
+            }
+        }
+
+        /// <summary>A cell's place in the grid: beyond it, its edge's.</summary>
+        Int3 At(Int3 cell) => new(Math.Clamp(cell.X - _lo.X, 0, N - 1), Math.Clamp(cell.Y - _lo.Y, 0, N - 1), Math.Clamp(cell.Z - _lo.Z, 0, N - 1));
+
+        /// <summary>The volumes that may come near a box, in their own order (the next call's answer goes in the same list).</summary>
+        public List<int> Round(Vector3 min, Vector3 max)
+        {
+            _found.Clear();
+            _question++;
+            Int3 lo = At(Int3.Floor(min)), hi = At(Int3.Floor(max));
+            for (int y = lo.Y; y <= hi.Y; y++)
+                for (int z = lo.Z; z <= hi.Z; z++)
+                    for (int x = lo.X; x <= hi.X; x++)
+                        for (int e = _head[x + N * (z + N * y)]; e >= 0; e = _entries[e].Before)
+                        {
+                            int volume = _entries[e].Volume;
+                            if (_asked[volume] == _question) continue;
+                            _asked[volume] = _question;
+                            _found.Add(volume);
+                        }
+            _found.Sort();
+            return _found;
+        }
     }
 
     /// <summary>Whether a ground triangle lies along a face: it faces as it does, to 2.6 degrees (<see cref="Coplanar.CutFacing"/>; Godot's winding is clockwise from in front).</summary>
@@ -187,14 +258,16 @@ public sealed class StructureClipper
     /// float steps at the volume's distance from the origin (a streamed planet is kilometres wide).
     /// One number per volume, so both sides of a seam decide alike.
     /// </summary>
-    static float Tolerance(StructureVolume v)
+    static float Tolerance(in StructureVolume v)
     {
         float mag = MathF.Max(MathF.Abs(v.Center.X), MathF.Max(MathF.Abs(v.Center.Y), MathF.Abs(v.Center.Z))) + v.Half.Length();
         return MathF.Max(1e-4f, mag * 2.5e-7f);
     }
 
-    static bool Near(Vector3 a, Vector3 b, Vector3 c, StructureVolume v, float margin) =>
+    static bool Near(Vector3 a, Vector3 b, Vector3 c, in StructureVolume v, float margin) =>
         v.BoundsOverlap(Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)), margin);
+
+    static bool Holds(in StructureVolume v, Vector3 p, float tol) => InsideTol(v.Local(p), v.Half, tol);
 
     static bool InsideTol(Vector3 l, Vector3 h, float tol) =>
         MathF.Abs(l.X) <= h.X + tol && MathF.Abs(l.Y) <= h.Y + tol && MathF.Abs(l.Z) <= h.Z + tol;
@@ -203,7 +276,7 @@ public sealed class StructureClipper
     /// Replaces one triangle with what of it lies outside the volume. Returns false when the
     /// volume doesn't touch it (the caller keeps it as it is).
     /// </summary>
-    bool ClipTriangle(int ia, int ib, int ic, StructureVolume v, float tol)
+    bool ClipTriangle(int ia, int ib, int ic, in StructureVolume v, float tol)
     {
         Vector3 la = v.Local(_pos[ia]), lb = v.Local(_pos[ib]), lc = v.Local(_pos[ic]);
         bool inA = InsideTol(la, v.Half, tol), inB = InsideTol(lb, v.Half, tol), inC = InsideTol(lc, v.Half, tol);
@@ -358,7 +431,7 @@ public sealed class StructureClipper
     /// Computed from the edge alone, its ends in a canonical order, so both triangles that share
     /// the edge get the very same points.
     /// </summary>
-    bool AddSplits(int from, int to, StructureVolume v, float tol)
+    bool AddSplits(int from, int to, in StructureVolume v, float tol)
     {
         bool forward = Less(_pos[from], _pos[to]);
         int p = forward ? from : to, q = forward ? to : from;
@@ -431,7 +504,7 @@ public sealed class StructureClipper
     }
 
     /// <summary>The points where the box's twelve edges pass through T's interior (not those a point of T's own ring stands for).</summary>
-    void AddPierces(int ia, int ib, int ic, StructureVolume v, float tol)
+    void AddPierces(int ia, int ib, int ic, in StructureVolume v, float tol)
     {
         Vector3 a = _pos[ia], b = _pos[ib], c = _pos[ic];
         Vector3 e1 = b - a, e2 = c - a;

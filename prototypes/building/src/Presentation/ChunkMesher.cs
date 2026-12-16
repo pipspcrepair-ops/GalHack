@@ -257,11 +257,30 @@ public static class ChunkMesher
 
     static int Pad(int x, int y, int z) => (x + 1) + P * ((y + 1) + P * (z + 1));
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static ChunkMeshData Build(Structure s, Int3 chunk, ChunkMeshData data = null, bool colliders = true)
     {
         data ??= new ChunkMeshData();
         data.Clear();
+        if (!s.Chunks.TryGetValue(chunk, out Chunk own)) return data;
+        Int3 origin = Structure.ChunkOrigin(chunk);
+        float size = s.Grid.CellSize;
+        Border(s, origin, own);
+        GreedyCubes(s, origin, size, data);
+        // The block grid's faces first (cubes, then shaped blocks: none reaches out of its cell, so none lies on another's), then the devices'.
+        Parts(s, origin, size, data, armour: true);
+        int grid = data.Opaque.Indices.Count;
+        Parts(s, origin, size, data, armour: false);
+        long cutFrom = System.Diagnostics.Stopwatch.GetTimestamp();
+        Cut(s, origin, size, data.Opaque, grid);
+        data.CutMs = System.Diagnostics.Stopwatch.GetElapsedTime(cutFrom).TotalMilliseconds;
+        if (colliders) Colliders(s, origin, size, data);
+        return data;
+    }
+
+    /// <summary>Copies a chunk and the one cell round it into this thread's flat arrays, with each block's face masks.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void Border(Structure s, Int3 origin, Chunk own)
+    {
         if (_pad == null)
         {
             _pad = new Block[P * P * P];
@@ -277,10 +296,6 @@ public static class ChunkMesher
         }
 
         Catalogue cat = s.Catalogue;
-        Int3 origin = Structure.ChunkOrigin(chunk);
-        s.Chunks.TryGetValue(chunk, out Chunk own);
-        if (own == null) return data;
-
         for (int z = -1; z <= S; z++)
             for (int y = -1; y <= S; y++)
                 for (int x = -1; x <= S; x++)
@@ -305,18 +320,6 @@ public static class ChunkMesher
                     _cube[i] = t.IsArmor && cat.Shapes[b.Shape].IsCube;
                     _damage[i] = inside ? (byte)Damage.Bucket(b.Hp, cat.MaxHp(b)) : (byte)0;
                 }
-
-        float size = s.Grid.CellSize;
-        GreedyCubes(s, origin, size, data);
-        // The block grid's faces first (cubes, then shaped blocks: none reaches out of its cell, so none lies on another's), then the devices'.
-        Parts(s, origin, size, data, armour: true);
-        int grid = data.Opaque.Indices.Count;
-        Parts(s, origin, size, data, armour: false);
-        long cutFrom = System.Diagnostics.Stopwatch.GetTimestamp();
-        Cut(s, origin, size, data.Opaque, grid);
-        data.CutMs = System.Diagnostics.Stopwatch.GetElapsedTime(cutFrom).TotalMilliseconds;
-        if (colliders) Colliders(s, origin, size, data);
-        return data;
     }
 
     /// <summary>One block on its own, with nothing culled: the ghost preview.</summary>
@@ -707,7 +710,10 @@ public static class ChunkMesher
         int tris = m.Indices.Count / 3;
         if (tris * 3 == cubes && near.Indices.Count == 0) return;
         // The cells round every device face, its own or a neighbour's: a cube's face is tried only where it meets one.
-        var cells = new HashSet<(int, int, int)>();
+        bool[] cells = _cells ??= new bool[Around * Around * Around];
+        Array.Clear(cells);
+        bool any = false;
+        static int Near(int at) => Math.Clamp(at + (Around - S) / 2, 0, Around - 1); // (further out than that: its edge's, tried for nothing)
         bool Cells(Vector3 a, Vector3 b, Vector3 c, bool mark)
         {
             var pad = new Vector3(0.01f, 0.01f, 0.01f);
@@ -715,25 +721,29 @@ public static class ChunkMesher
             for (int x = (int)MathF.Floor(lo.X); x <= (int)MathF.Floor(hi.X); x++)
                 for (int y = (int)MathF.Floor(lo.Y); y <= (int)MathF.Floor(hi.Y); y++)
                     for (int z = (int)MathF.Floor(lo.Z); z <= (int)MathF.Floor(hi.Z); z++)
-                        if (mark) cells.Add((x, y, z));
-                        else if (cells.Contains((x, y, z))) return true;
+                    {
+                        ref bool cell = ref cells[Near(x - origin.X) + Around * (Near(y - origin.Y) + Around * Near(z - origin.Z))];
+                        if (mark) cell = any = true;
+                        else if (cell) return true;
+                    }
             return false;
         }
         Vector3 V(MeshBuffers b, int t, int k) => b.Vertices[b.Indices[t * 3 + k]];
         // A device's faces lie on one another's only within it, and that is cut already (Drawn): here only a face lying in a
         // cell's face can lie on another block's.
         bool Edge(MeshBuffers b, int t) => OnCellFace(V(b, t, 0), (V(b, t, 1) - V(b, t, 0)).Cross(V(b, t, 2) - V(b, t, 0)), size);
-        var edges = new List<int>();
+        var (edges, theirs, faces, part, grid, tri) = _cut ??= (new(), new(), new(), new(), new(), new());
+        edges.Clear();
+        theirs.Clear();
+        faces.Clear();
+        part.Clear();
+        grid.Clear();
+        tri.Clear(); // each face's triangle here (-1: a neighbour's, drawn there)
         for (int t = cubes / 3; t < tris; t++) if (Edge(m, t)) { edges.Add(t); Cells(V(m, t, 0), V(m, t, 1), V(m, t, 2), true); }
-        var theirs = new List<int>();
         for (int t = 0; t < near.Indices.Count / 3; t++) if (Edge(near, t)) { theirs.Add(t); Cells(V(near, t, 0), V(near, t, 1), V(near, t, 2), true); }
-        if (cells.Count == 0) return;
+        if (!any) return;
         // A polygon is a part: its fan starts at its first vertex, its own.
         int parts = m.VertexCount;
-        var faces = new List<Coplanar.Face>();
-        var part = new List<int>();
-        var grid = new List<bool>();
-        var tri = new List<int>(); // each face's triangle here (-1: a neighbour's, drawn there)
         void Add(MeshBuffers b, int t, int p, bool cube, int at)
         {
             int i0 = b.Indices[t * 3], i1 = b.Indices[t * 3 + 1], i2 = b.Indices[t * 3 + 2];
@@ -775,6 +785,11 @@ public static class ChunkMesher
         return MathF.Abs(c - MathF.Round(c)) * size <= Coplanar.Laid;
     }
 
+    /// <summary>The cells looked at round a chunk when its faces are cut, across.</summary>
+    const int Around = 2 * S;
+    [ThreadStatic] static bool[] _cells;
+    /// <summary>The cut's lists, kept from chunk to chunk.</summary>
+    [ThreadStatic] static (List<int> Edges, List<int> Theirs, List<Coplanar.Face> Faces, List<int> Part, List<bool> Grid, List<int> Tri)? _cut;
     [ThreadStatic] static MeshBuffers _near;
 
     /// <summary>

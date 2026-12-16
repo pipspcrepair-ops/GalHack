@@ -162,7 +162,7 @@ public sealed class Ship
                 owner.AddChild(Fx);
                 Fx.Setup(this);
             }
-            if (Interior.Count > 0) owner.AddChild(CabinLight());
+            if (Interior.Cells().Any()) owner.AddChild(CabinLight());
         }
         Cabin = CabinWorld.Create("CabinWorld");
         owner.AddChild(Cabin);

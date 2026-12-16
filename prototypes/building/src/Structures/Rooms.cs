@@ -12,11 +12,17 @@ public sealed class Room
     public readonly List<Int3> Cells = new();
     public bool Sealed;
 
-    /// <summary>For a leaking room: the fewest faces that would seal it, nearest the outside.</summary>
-    public readonly List<Face> Leaks = new();
+    /// <summary>For a leaking room: the fewest faces that would seal it, nearest the outside. Found when first asked for: it costs many times what finding the room does.</summary>
+    public IReadOnlyList<Face> Leaks => Holes.Faces;
 
     /// <summary>More holes than are worth listing: the room is open to the outside.</summary>
-    public bool WideOpen;
+    public bool WideOpen => Holes.Wide;
+
+    (List<Face> Faces, bool Wide) Holes => (_holes ??= new(Find ?? (() => (new List<Face>(), false)))).Value;
+    Lazy<(List<Face>, bool)> _holes;
+
+    /// <summary>How its leaks are found; null for a sealed room, which has none.</summary>
+    internal Func<(List<Face>, bool)> Find;
 }
 
 public sealed class RoomReport
@@ -28,6 +34,20 @@ public sealed class RoomReport
 
     /// <summary>Open doors holding the outside back with a field (the structure's <see cref="Structure.DoorFields"/>), by anchor.</summary>
     public readonly HashSet<Int3> FieldDoors = new();
+
+    /// <summary>The room (sealed or leaking) a cell is in, or null: noted as the rooms are found, so whoever asks walks none of them.</summary>
+    public Room At(Int3 cell) => _in != null && Place(cell) is >= 0 and int i && _in[i] is > 0 and int n ? Rooms[n - 1] : null;
+
+    /// <summary>A cell's place in the box the rooms were found in, or -1 outside it.</summary>
+    internal Func<Int3, int> Place;
+    int[] _in;
+
+    internal void Add(Room room, List<int> places, int box)
+    {
+        Rooms.Add(room);
+        _in ??= new int[box];
+        foreach (int i in places) _in[i] = Rooms.Count;
+    }
 }
 
 /// <summary>
@@ -51,13 +71,16 @@ public static class Rooms
     public const int MaxLeaks = 48;
     const int MaxCells = 4_000_000;
 
-    public static RoomReport Detect(Structure s)
+    public static RoomReport Detect(Structure s) => Detect(new CellMap(s));
+
+    /// <summary>The rooms of a structure as it stood when its map was taken (on a worker, say).</summary>
+    public static RoomReport Detect(CellMap s)
     {
         var report = new RoomReport();
         if (s.Count == 0) return report;
-        var (bmin, bmax) = s.Bounds();
-        var grid = new AirGrid(s, bmin - new Int3(1, 1, 1), bmax + new Int3(1, 1, 1));
+        var grid = new AirGrid(s, s.Min - new Int3(1, 1, 1), s.Max + new Int3(1, 1, 1));
         if (grid.N > MaxCells) return report;
+        report.Place = grid.PlaceOf;
 
         const int Outside = 1;
         int[] label = new int[grid.N];
@@ -69,11 +92,11 @@ public static class Rooms
         Flood(grid, label, queue, Outside, _ => true);
 
         // Door fields: a door the outside reaches holds it back; any other opens again (the outside never touches it).
-        foreach (var anchor in grid.Doors.GroupBy(d => s.AnchorOf(grid.CellOf(d.Key))))
+        foreach (var anchor in grid.Doors.GroupBy(d => d.Value.Anchor))
         {
             if (anchor.Any(d => Enumerable.Range(0, 6).Any(k => grid.Neighbour(d.Key, k) is var n && n >= 0 && label[n] == Outside)))
                 report.FieldDoors.Add(anchor.Key);
-            else foreach (var (i, open) in anchor) grid.Reopen(i, open);
+            else foreach (var (i, door) in anchor) grid.Reopen(i, door.Open);
         }
 
         // Whatever is left is sealed.
@@ -88,7 +111,7 @@ public static class Rooms
             List<int> cells = Flood(grid, label, queue, id, _ => true);
             foreach (int c in cells) room.Cells.Add(grid.CellOf(c));
             // Air trapped only inside block shapes (a cylinder boxed in by cubes) is not a room.
-            if (cells.Any(c => !grid.IsOccupied(c))) report.Rooms.Add(room);
+            if (cells.Any(c => !grid.IsOccupied(c))) report.Add(room, cells, grid.N);
         }
 
         // 2. Outside air the hull still encloses on every axis is a room with a leak.
@@ -117,8 +140,8 @@ public static class Rooms
             if (cells.All(grid.HasBlock)) continue;
             var room = new Room { Sealed = false };
             foreach (int c in cells) room.Cells.Add(grid.CellOf(c));
-            FindLeaks(grid, label, Outside, cells, room);
-            report.Rooms.Add(room);
+            room.Find = () => FindLeaks(grid, label, Outside, cells);
+            report.Add(room, cells, grid.N);
         }
         return report;
     }
@@ -145,8 +168,9 @@ public static class Rooms
     /// Edmonds–Karp from the room to the bounding box over faces of capacity one. Each augmenting
     /// path is one more independent hole; the final residual graph gives the cut.
     /// </summary>
-    static void FindLeaks(AirGrid grid, int[] label, int outside, List<int> roomCells, Room room)
+    static (List<Face>, bool Wide) FindLeaks(AirGrid grid, int[] label, int outside, List<int> roomCells)
     {
+        var leaks = new List<Face>();
         var flow = new Dictionary<long, int>(); // (cell * 6 + dir) → flow along that face
         int Residual(int c, int d) => 1 - (flow.TryGetValue((long)c * 6 + d, out int f) ? f : 0);
         bool Usable(int c, int d, out int n)
@@ -177,11 +201,7 @@ public static class Rooms
                 }
             }
             if (sink < 0) break;
-            if (++paths > MaxLeaks)
-            {
-                room.WideOpen = true;
-                return;
-            }
+            if (++paths > MaxLeaks) return (leaks, true);
             for (int v = sink; parent[v] >= 0;)
             {
                 int u = parent[v] / 6, d = parent[v] % 6;
@@ -220,12 +240,13 @@ public static class Rooms
                 if (!Usable(c, d, out int n)) continue;
                 if (reachesOut.Contains(n))
                 {
-                    room.Leaks.Add(new Face(grid.CellOf(c), (Dir)d));
+                    leaks.Add(new Face(grid.CellOf(c), (Dir)d));
                     continue;
                 }
                 if (reachable.Add(n)) queue.Enqueue(n);
             }
         }
+        return (leaks, false);
     }
 
     static void Add(Dictionary<long, int> flow, long key, int delta) =>
@@ -240,7 +261,7 @@ public static class Rooms
         readonly byte[] _seal;     // bit per Dir: this cell's block seals that face
         readonly bool[] _occupied;
 
-        public AirGrid(Structure s, Int3 min, Int3 max)
+        public AirGrid(CellMap s, Int3 min, Int3 max)
         {
             _min = min;
             _nx = max.X - min.X + 1;
@@ -251,18 +272,20 @@ public static class Rooms
             if (n > MaxCells) return;
             _seal = new byte[N];
             _occupied = new bool[N];
-            foreach (var (p, b) in s.Cells())
+            foreach (var (p, cell) in s.Cells())
             {
                 int i = Index(p - min);
                 _occupied[i] = true;
-                _seal[i] = s.Catalogue.SealMask(b);
-                if (!s.DoorFields || !b.Open || !s.TypeOf(b).IsDoor) continue;
-                Block shut = b;
-                shut.Flags &= ~BlockFlags.Open;
-                Doors[i] = _seal[i];
-                _seal[i] = s.Catalogue.SealMask(shut);
+                _seal[i] = (byte)(cell & CellMap.Seals);
             }
-            foreach (Int3 c in s.HeldCells())
+            if (s.DoorFields)
+                foreach (var (p, shut, anchor) in s.OpenDoors())
+                {
+                    int i = Index(p - min);
+                    Doors[i] = (_seal[i], anchor);
+                    _seal[i] = shut;
+                }
+            foreach (Int3 c in s.Held)
             {
                 if (!Inside(c - min)) continue;
                 int i = Index(c - min);
@@ -271,8 +294,8 @@ public static class Rooms
             }
         }
 
-        /// <summary>Open doors held shut by their fields (door fields on), with the faces they seal open.</summary>
-        public readonly Dictionary<int, byte> Doors = new();
+        /// <summary>Open doors held shut by their fields (door fields on), with the faces they seal open, and each door's anchor.</summary>
+        public readonly Dictionary<int, (byte Open, Int3 Anchor)> Doors = new();
 
         /// <summary>An open door the outside never reaches: its own faces again.</summary>
         public void Reopen(int i, byte open) => _seal[i] = open;
@@ -280,6 +303,8 @@ public static class Rooms
         bool Inside(Int3 l) => l.X >= 0 && l.Y >= 0 && l.Z >= 0 && l.X < _nx && l.Y < _ny && l.Z < _nz;
 
         int Index(Int3 local) => local.X + _nx * (local.Y + _ny * local.Z);
+
+        public int PlaceOf(Int3 cell) => Inside(cell - _min) ? Index(cell - _min) : -1;
 
         public Int3 CellOf(int i) => _min + new Int3(i % _nx, i / _nx % _ny, i / (_nx * _ny));
 

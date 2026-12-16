@@ -1,0 +1,496 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using GalHack.Geometry;
+using GalHack.Items;
+using GalHack.Structures;
+using GalHack.Testing;
+using GalHack.Physics.Engine;
+using Godot;
+using PhysicsSandbox.Bridges;
+using PlanetSurface;
+using Slice.Construction;
+using Slice.Vessels;
+using static GalHack.Testing.Checks;
+using Int3 = GalHack.Structures.Int3;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// Placing, taking and breaking a block never freezes the game (root-fix-tasks.md, T4.10; #752): the worst frame from the click until it
+/// has settled stays inside a 60 fps frame, by the paths play uses (the build tool, a shot), on a structure of any size, standing or
+/// flying, one edit at a time, a run of them, and four structures edited in one tick; and all that is worked out only round an edit (the
+/// pieces cut loose, the rooms, the light, the weight and the totals) comes to what a full recount of the structure does. Timed on the
+/// minimum spec's stand-in at the lowest preset: run it quiet.
+/// </summary>
+public partial class BlockFreezeTest : FocusScene
+{
+    protected override double WatchdogMinutes => 14;
+
+    /// <summary>A frame at 60 fps, ms.</summary>
+    const double Frame = 1000.0 / 60;
+
+    /// <summary>How long after a click anything it set off may still land, ticks (the light is asked for at most every quarter second, then flooded).</summary>
+    const int Settled = 50;
+
+    /// <summary>Between two clicks of someone clicking as fast as they can, ticks.</summary>
+    const int Click = 6;
+
+    /// <summary>Cores' worth of work other programs may do while a try is timed: over it, a frame that waited for a core can't be told from a slow one. (The machine at rest, a browser and a chat open: up to 1 of its 16.) A stall of the game's own, on a worker, a lock or the collector, leaves the others' work low and is judged.</summary>
+    const double Others = 2;
+
+    Game.Game _game;
+    Meter _meter;
+    Catalogue Cat => _game.Zone.Data.Catalogue;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        Engine.MaxFps = 60;
+        var args = new Dictionary<string, string> { ["screen"] = "0" }; // (headless: no screen to pick)
+        MinSpec.Apply(args, always: true);
+        foreach (int x in Begin(settings: args["settings"])) yield return x;
+        _game = Play.Game;
+        Quiet(_game);
+        AddChild(_meter = new Meter());
+
+        Pieces();
+        foreach (int x in Timed()) yield return x;
+        foreach (int x in AtOnce()) yield return x;
+        foreach (int x in Ring()) yield return x;
+        foreach (int x in Recount()) yield return x;
+    }
+
+    /// <summary>One edit of each kind, three times over, then a run of them, on structures from a few blocks to thousands; the sleeper aboard those with rooms.</summary>
+    IEnumerable<int> Timed()
+    {
+        var list = new List<(string Name, Func<Vessel> Make, float Half, bool Rooms)>
+        {
+            ("warm-up", () => Base(Hall(5, false)), 21f, true), // (the code's first runs, compiled as they come: not judged)
+            ("the bunker", () => _game.Bunker.Ruin, 0f, false),
+            ("a new base", () => Base(Plate()), 3f, false),
+            ("a base", () => Base(Hall(2, false)), 9f, true),
+            ("a big base", () => Base(Hall(5, false)), 21f, true),
+            ("a frigate", () => Ship(_game.Zone.Data.Blueprint("frigate.gbp")), 14f, false),
+            ("a ship", () => Ship(Hall(2, true)), 9f, true),
+            ("a big ship", () => Ship(Hall(5, true)), 21f, true),
+        };
+        var typical = new Dictionary<string, double>();
+        foreach (var (name, make, half, rooms) in list)
+        {
+            if (half > 0f) foreach (int x in Site(half)) yield return x;
+            else foreach (int x in Come(_game.Bunker.Outside)) yield return x;
+            Vessel v = make();
+            foreach (int x in Still(30)) yield return x;
+            int middle = half > 9f ? 0 : 4; // (of a room: Hall)
+            if (rooms) _game.Survivor.PlaceAboard(v, StructureBridge.CellCenter(v.Structure, new Int3(middle, 0, middle)) - N.Vector3.UnitY * 0.5f);
+            foreach (int x in Still(90)) yield return x;
+
+            // (A new base goes to its core in a shot or two: another is laid for the next.)
+            IEnumerable<int> Whole()
+            {
+                if (v.Structure.BlockCount > 5) yield break;
+                _game.Zone.Remove(v);
+                v = make();
+                foreach (int x in Still(60)) yield return x;
+            }
+            var worst = new Dictionary<string, List<double>>();
+            // (the warm-up cuts a piece loose too, which a break may do: the first wreck made compiles its own code)
+            foreach (string act in new[] { "place", "place", "place", "take", "take", "take", "break", "break", "break" }.Concat(name == "warm-up" ? new[] { "arm", "arm" } : Array.Empty<string>()))
+            {
+                if (!worst.TryGetValue(act, out List<double> of)) worst[act] = of = new List<double>();
+                foreach (int x in Judged($"{act} a block on {name}", () => Do(v, act), of, ready: Whole)) yield return x;
+            }
+            string says = string.Join(", ", worst.Select(w => $"{w.Key} {string.Join("/", w.Value.Select(ms => ms.ToString("F1")))}"));
+            if (name == "warm-up")
+            {
+                _game.Zone.Remove(v);
+                continue;
+            }
+
+            var run = new List<double>();
+            foreach (int x in Judged($"click fast on {name}", () => Do(v, "place"), run, clicks: 16, then: i => Do(v, i % 8 < 4 ? "place" : "take"))) yield return x;
+            List<double> all = worst.Values.SelectMany(w => w).OrderBy(ms => ms).ToList();
+            typical[name] = all.ElementAtOrDefault(all.Count / 2);
+            Check(all.Count > 0 && all[^1] < Frame, $"a block placed, taken or broken on {name} of {v.Structure.BlockCount} blocks never holds a frame {Frame:F1} ms (worst frames {says})");
+            Check(run.Count == 1 && run[0] < Frame, $"nor do blocks placed and taken on {name} as fast as hands click (worst frame {run.FirstOrDefault():F1} ms)");
+            if (half > 0f) _game.Zone.Remove(v);
+            foreach (int x in Still(20)) yield return x;
+        }
+        foreach (string what in new[] { "base", "ship" })
+            Check(typical[$"a big {what}"] < typical[$"a {what}"] + 4, $"an edit costs a {what} 6 times the size no more ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
+    }
+
+    /// <summary>Four structures, four edits, one tick.</summary>
+    IEnumerable<int> AtOnce()
+    {
+        var all = new List<Vessel> { _game.Bunker.Ruin };
+        foreach (int x in Site(9f)) yield return x;
+        all.Add(Base(Hall(2, false)));
+        _site = Play.FlatSpot(_site, 24f, Rolled.NextSingle() * 6f, 1f, span: 9f);
+        all.Add(Ship(Hall(2, true)));
+        _site = Play.FlatSpot(_site, 48f, Rolled.NextSingle() * 6f, 1f, span: 5f);
+        all.Add(Base(Hall(1, false)));
+        foreach (int x in Still(120)) yield return x;
+        var worst = new List<double>();
+        foreach (string act in new[] { "place", "take", "break" })
+            foreach (int x in Judged($"{act} a block on each of four structures", () =>
+            {
+                List<Action> acts = all.Select(v => Do(v, act)).ToList();
+                return acts.Contains(null) ? null : () => { foreach (Action go in acts) go(); };
+            }, worst)) yield return x;
+        Check(worst.Count == 3 && worst.Max() < Frame, $"four blocks on four structures in one tick hold the frame (worst {worst.DefaultIfEmpty().Max():F1} ms)");
+        foreach (Vessel v in all.Skip(1)) _game.Zone.Remove(v);
+    }
+
+    /// <summary>The worst there is for finding what came loose: a ring, opened by one block, still joined the whole way round.</summary>
+    IEnumerable<int> Ring()
+    {
+        foreach (int x in Site(21f)) yield return x;
+        var s = new Structure(Cat) { Name = "Ring" };
+        Block steel = Building.Make(s, Cat.Type("steel"));
+        for (int x = -20; x <= 20; x++)
+            for (int z = -20; z <= 20; z++)
+                if (Math.Max(Math.Abs(x), Math.Abs(z)) == 20) for (int y = 0; y < 12; y++) if (y < 2 || (x, z) is not (0, 20)) s.Set(new Int3(x, y, z), steel);
+        // (one column thick where it is cut: two blocks, taken one at a time)
+        s.SetCore(new Int3(-19, 0, 0), Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        Vessel v = Base(s);
+        foreach (int x in Still(90)) yield return x;
+        // Opened and, should the machine have been busy, put back and opened again.
+        var ms = new List<double>();
+        int blocks = s.BlockCount;
+        foreach (int x in Judged("open a ring", () =>
+        {
+            foreach (int y in new[] { 0, 1 }) if (!s.Has(new Int3(0, y, 20))) s.Set(new Int3(0, y, 20), steel);
+            return () => { foreach (int y in new[] { 1, 0 }) _game.Builder.Remove(v, new Int3(0, y, 20)); };
+        }, ms)) yield return x;
+        bool whole = s.BlockCount == blocks - 2 && Connectivity.Pieces(s).Count == 1; // (none but the two taken has left it)
+        Check(whole && ms.Count == 1 && ms[0] < Frame, $"a ring of {s.BlockCount} blocks cut open stays one piece and holds the frame ({ms.FirstOrDefault():F1} ms, {blocks - s.BlockCount} gone)");
+        _game.Zone.Remove(v);
+    }
+
+    /// <summary>What came loose, found outward from each hole, against the whole structure walked: hundreds of holes of every size, in halls and in a lattice that falls apart.</summary>
+    void Pieces()
+    {
+        int edits = 0, cut = 0;
+        string wrong = null;
+        foreach (Structure s in new[] { Hall(2, false), Lattice(), Lattice(), Lattice() })
+        {
+            Connectivity.SplitOff(s);
+            for (int i = 0; i < 150 && s.Count > 20 && wrong == null; i++, edits++)
+            {
+                List<Int3> cells = s.Cells().Select(c => c.pos).ToList();
+                Int3 at = cells[Rolled.Next(cells.Count)];
+                int reach = Rolled.Next(3);
+                foreach (Int3 p in cells)
+                    if (Math.Abs(p.X - at.X) + Math.Abs(p.Y - at.Y) + Math.Abs(p.Z - at.Z) <= reach && (p != s.Core || Rolled.Next(40) == 0)) s.Clear(p);
+                for (int k = Rolled.Next(3); k > 0 && s.Has(at) == false; k--) s.Set(at + Dirs.All[Rolled.Next(6)].Vec(), Building.Make(s, Cat.Type("steel")));
+                Structure copy = Copy(s);
+                string Of(List<Structure> pieces, Structure rest) => string.Join(" ", pieces.Append(rest).Select(p => string.Join(",", p.Cells().Select(c => c.pos.ToString()).OrderBy(c => c, StringComparer.Ordinal))).OrderBy(p => p, StringComparer.Ordinal));
+                List<Structure> found = Connectivity.SplitOff(s), known = Connectivity.SplitOff(copy);
+                cut += known.Count;
+                if (Of(found, s) != Of(known, copy)) wrong = $"edit {i} of a structure of {copy.Count} cells: {found.Count} pieces found, {known.Count} there";
+            }
+        }
+        if (wrong == null && cut < 50) Fail($"set-up: {cut} pieces came loose in {edits} edits");
+        Check(wrong == null, $"the pieces {edits} edits cut loose ({cut}) are those the whole structure walked finds ({wrong ?? "every one"})");
+    }
+
+    /// <summary>A base edited every way there is for a while, its every answer against the same structure's, made afresh.</summary>
+    IEnumerable<int> Recount()
+    {
+        foreach (int x in Site(9f)) yield return x;
+        Vessel v = Base(Hall(2, false));
+        Structure s = v.Structure;
+        _game.Survivor.PlaceAboard(v, StructureBridge.CellCenter(s, new Int3(4, 0, 4)) - N.Vector3.UnitY * 0.5f);
+        foreach (int x in Still(60)) yield return x;
+        int edits = 0, wrecks = 0, rooms = v.Rooms.Sealed.Count();
+        var wrong = new SortedSet<string>(StringComparer.Ordinal);
+        for (int round = 0; round < 8; round++)
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                string act = new[] { "place", "take", "break", "device", "arm" }[Rolled.Next(5)];
+                int held = _game.Zone.Vessels.Count;
+                Action go = Do(v, act);
+                if (go == null) continue;
+                go();
+                edits++;
+                foreach (int x in Still(2)) yield return x;
+                wrecks += Math.Max(0, _game.Zone.Vessels.Count - held);
+            }
+            v.SwitchMode(round % 2 == 0 ? CoreMode.Flight : CoreMode.Base);
+            foreach (int x in Still(Settled)) yield return x;
+
+            Structure copy = Copy(s);
+            void Same(string what, bool same) { if (!same) wrong.Add(what); }
+            StructureStats a = StructureStats.Compute(s), b = StructureStats.Compute(copy);
+            Same("blocks", a.Blocks == b.Blocks && a.Components == b.Components && a.Containers == b.Containers && a.Generators == b.Generators && a.Lights == b.Lights && a.Thrusters == b.Thrusters);
+            Same("power", Near(a.PowerOut, b.PowerOut) && Near(a.PowerUse, b.PowerUse) && Near(a.BankMJ, b.BankMJ) && Near(a.CapacitorMJ, b.CapacitorMJ));
+            Same("toughness", Near(a.MaxHp, b.MaxHp));
+            Same("life support", Near(a.LifeSupportAir, b.LifeSupportAir));
+            var (m, n) = (StructureBridge.Mass(s), StructureBridge.Mass(copy));
+            Same("mass", Near(a.Mass, b.Mass) && Near(m.Mass, n.Mass) && (m.CenterOfMass - n.CenterOfMass).Length() < 1e-3f && (v.Body.CenterOfMass - n.CenterOfMass).Length() < 1e-3f);
+            Same("bounds", s.Bounds() == copy.Bounds());
+            static string RoomsOf(RoomReport r) => string.Join(";", r.Rooms.Select(x => $"{x.Sealed} {x.Cells.Count} {string.Join(",", x.Cells.Select(c => c.ToString()).OrderBy(c => c, StringComparer.Ordinal))}").OrderBy(x => x, StringComparer.Ordinal));
+            Same("rooms and their air", RoomsOf(v.Rooms) == RoomsOf(Rooms.Detect(copy)) && v.Rooms.Rooms.All(r => r.Cells.All(c => v.Rooms.At(c) == r)));
+            Same("light", Lit(_sky.GetValue(v.View)).SequenceEqual(Lit(new Slice.Surface.StructureSky().Flood(new CellMap(copy)).Sky)));
+            Same("pieces", Connectivity.Pieces(copy).Count == 1);
+        }
+        if (edits < 60 || wrecks == 0 || rooms == 0) Fail($"set-up: {edits} edits, {wrecks} pieces cut loose, {rooms} sealed rooms to begin with");
+        Check(wrong.Count == 0, $"after {edits} mixed edits, {wrecks} pieces cut loose and 8 changes of mode, all that is known of a base is what a full recount finds ({(wrong.Count == 0 ? "all of it" : "not its " + string.Join(", ", wrong))})");
+        _game.Zone.Remove(v);
+    }
+
+    static bool Near(double a, double b) => Math.Abs(a - b) <= 1e-4 * Math.Max(1, Math.Abs(b));
+
+    static readonly FieldInfo _sky = typeof(StructureMesh).GetField("_sky", BindingFlags.NonPublic | BindingFlags.Instance);
+    static readonly FieldInfo _open = typeof(Slice.Surface.StructureSky).GetField("_open", BindingFlags.NonPublic | BindingFlags.Instance);
+    static byte[] Lit(object sky) => (byte[])_open.GetValue(sky);
+
+    /// <summary>The same structure, made block by block: nothing known of it.</summary>
+    Structure Copy(Structure s)
+    {
+        var c = new Structure(Cat) { Name = s.Name, Mode = s.Mode, CargoSu = s.CargoSu, DoorFields = s.DoorFields };
+        foreach (var (p, b) in s.Blocks()) if (p != s.Core) c.Set(p, b);
+        if (s.Core is Int3 core) c.SetCore(core, s.Get(core), s.Claim);
+        return c;
+    }
+
+    Vector3 _site;
+
+    /// <summary>Somewhere flat and new for a structure this far across from its middle, the sleeper beside it.</summary>
+    IEnumerable<int> Site(float half)
+    {
+        _site = Play.FlatSpot(_game.Start, 70f, Rolled.NextSingle() * 6f, 1f, span: half);
+        foreach (int x in Come(_site + new Vector3(half + 4f, 0f, 0f))) yield return x;
+    }
+
+    /// <summary>
+    /// The sleeper at a spot, until the world has nothing of its own left to build there: an edit is timed where someone has been a
+    /// while. (A wreck of 23,000 blocks set down as they arrive takes a frame of its own, edit or none.)
+    /// </summary>
+    IEnumerable<int> Come(Vector3 to)
+    {
+        foreach (int x in StandAt(_game, to)) yield return x;
+        int calm = 0;
+        for (int t = 0; t < 3600 && calm < 120; t++)
+        {
+            calm = _game.Zone.Generation.Idle ? calm + 1 : 0;
+            foreach (int x in Still(1)) yield return x;
+        }
+        if (calm < 120) Fail("set-up: the world never stopped building round the site");
+    }
+
+    /// <summary>One edit (or <paramref name="clicks"/> of them, each next from <paramref name="then"/>), its worst frame from the click until it has settled; <paramref name="ready"/> first; made again while what it timed was spoilt (<see cref="Meter.Spoilt"/>), and the end of the run if it always was.</summary>
+    IEnumerable<int> Judged(string what, Func<Action> edit, List<double> of, int clicks = 1, Func<int, Action> then = null, Func<IEnumerable<int>> ready = null)
+    {
+        for (int t = 0; t < 16; t++)
+        {
+            if (ready != null) foreach (int x in ready()) yield return x;
+            if (edit() is not Action go) { Fail($"set-up: nowhere to {what}"); yield break; }
+            _meter.Open();
+            go();
+            for (int i = 1; i < clicks; i++)
+            {
+                foreach (int x in Still(Click)) yield return x;
+                then(i)?.Invoke();
+            }
+            foreach (int x in Still(Settled)) yield return x;
+            double ms = _meter.Close();
+            if (ms >= Frame) GD.Print($"  ({what}: {_meter.Says}{(_meter.Spoilt is string why ? "; again, " + why : "")})");
+            if (_meter.Spoilt == null) { of.Add(ms); yield break; }
+            foreach (int x in Still(120)) yield return x;
+        }
+        throw new InvalidOperationException($"set-up: never a clean try to {what}: {_meter.Spoilt}");
+    }
+
+    static IEnumerable<int> Still(int ticks)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            MinSpec.Hold();
+            yield return 0;
+        }
+    }
+
+    static readonly MethodInfo _tryPlace = typeof(BuildTool).GetMethod("TryPlace", BindingFlags.NonPublic | BindingFlags.Instance);
+    static readonly MethodInfo _problem = typeof(BuildTool).GetMethod("Problem", BindingFlags.NonPublic | BindingFlags.Instance);
+
+    /// <summary>One edit by the path play takes, its place rolled, ready to make: a steel block placed, taken or shot away, a device of several cells placed, or an arm of three blocks built out and shot off at its root. Null if there is nowhere.</summary>
+    Action Do(Vessel v, string act)
+    {
+        Structure s = v.Structure;
+        bool Place(Int3 at, Block b) => (bool)_tryPlace.Invoke(_game.Builder, new object[] { v, at, b, true, -1 });
+        Action Shoot(Int3 at) => () => v.Hits.Shot(at, v.Body.ToParent(StructureBridge.CellCenter(s, at)), N.Vector3.UnitY, 1e6f, DamageType.Kinetic);
+        var armour = s.Blocks().Where(b => s.TypeOf(b.block).IsArmor && s.ShapeOf(b.block).IsCube).Select(b => b.pos).ToList();
+        if (armour.Count == 0 && act == "place") armour.Add(s.Core.Value); // (shot down to its core)
+        for (int t = 0; t < 400 && armour.Count > 0; t++)
+        {
+            Int3 on = armour[Rolled.Next(armour.Count)];
+            List<Dir> open = Dirs.All.Where(d => !s.Has(on + d.Vec())).ToList();
+            if (open.Count == 0) continue;
+            if (act == "take") return () => _game.Builder.Remove(v, on);
+            if (act == "break") return Shoot(on);
+            Int3 way = open[Rolled.Next(open.Count)].Vec(), at = on + way;
+            BlockType type = Cat.Type(act == "device" ? "generator-t2" : "steel");
+            if (_problem.Invoke(_game.Builder, new object[] { v, at, Building.Make(s, type) }) != null) continue; // (a rule, the ground or a body in its way)
+            _game.Pack.Add(Play.BlockItem(type.Id), act == "arm" ? 3 : 1);
+            if (act != "arm") return () => { if (!Place(at, Building.Make(s, type))) Fail($"set-up: a {type.Id} goes on {s.Name} at {at}"); };
+            if (s.Has(at + way) || s.Has(at + way + way)) continue;
+            return () =>
+            {
+                for (int i = 0; i < 3; i++) if (!Place(at + way * i, Building.Make(s, type))) return; // (the ground, or a body, is in its way)
+                Shoot(at)();
+            };
+        }
+        return null;
+    }
+
+    /// <summary>A loose weave of steel a cell or two thick, full of holes: most blocks out of it cut something off.</summary>
+    Structure Lattice()
+    {
+        var s = new Structure(Cat) { Name = "Lattice" };
+        s.SetCore(Int3.Zero, Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        var cells = new List<Int3> { Int3.Zero };
+        while (cells.Count < 700)
+        {
+            Int3 p = cells[Rolled.Next(cells.Count)], way = Dirs.All[Rolled.Next(6)].Vec();
+            for (int i = 0; i < 5; i++)
+            {
+                p += way;
+                if (s.Has(p)) break;
+                s.Set(p, Building.Make(s, Cat.Type("steel")));
+                cells.Add(p);
+            }
+        }
+        return s;
+    }
+
+    /// <summary>A few blocks off a core.</summary>
+    Structure Plate()
+    {
+        var s = new Structure(Cat) { Name = "New base" };
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.Set(new Int3(x, -1, z), Building.Make(s, Cat.Type("steel")));
+        Building.Place(s, Int3.Zero, Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>Rooms by rooms, 7 m square and 3 high, doorways between them, on a floor two deep, roofed, each with its light and a device: every room sealed from outside.</summary>
+    Structure Hall(int rooms, bool flies)
+    {
+        var s = new Structure(Cat) { Name = flies ? "Hall ship" : "Hall" };
+        BlockType steel = Cat.Type("steel");
+        int half = rooms * 4;
+        Block wall = Building.Make(s, steel);
+        for (int x = -half; x <= half; x++)
+            for (int z = -half; z <= half; z++)
+            {
+                bool wx = (x + half) % 8 == 0, wz = (z + half) % 8 == 0, rim = Math.Abs(x) == half || Math.Abs(z) == half;
+                foreach (int y in new[] { -2, -1, 3 }) s.Set(new Int3(x, y, z), wall);
+                for (int y = 0; y < 3; y++)
+                    if ((wx || wz) && (rim || y == 2 || !(wx ? (z + half) % 8 == 4 : (x + half) % 8 == 4))) s.Set(new Int3(x, y, z), wall);
+            }
+        string[] kit = { "container-t1", "generator-t1", "capacitor-t1", "command-chair" };
+        int n = 0;
+        for (int i = 0; i < rooms; i++)
+            for (int j = 0; j < rooms; j++)
+            {
+                var corner = new Int3(i * 8 - half + 1, 0, j * 8 - half + 1);
+                Building.Place(s, corner + new Int3(0, 1, 3), Building.Make(s, Cat.Type("light"), null, Orientations.Identity), GalHack.Claims.Claim.None);
+                s.Set(corner + new Int3(1, 0, 1), Building.Make(s, Cat.Type(kit[n++ % kit.Length])));
+            }
+        s.Set(new Int3(half - 2, 0, half - 2), Building.Make(s, Cat.CoreType));
+        s.SetCore(new Int3(half - 2, 0, half - 2), s.Get(new Int3(half - 2, 0, half - 2)), GalHack.Claims.Claim.Sleepers);
+        if (flies)
+        {
+            s.Mode = CoreMode.Flight;
+            for (int x = -half; x <= half; x += 4) s.Set(new Int3(x, 0, half + 1), Building.Make(s, Cat.Type("thruster-t1")));
+        }
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    Vessel Base(Structure s)
+    {
+        Vessel v = Vessel.SpawnBase(_game.Zone, s, _site.ToNumerics() + N.Vector3.UnitY * 0.5f, Rolled.NextSingle() * MathF.Tau);
+        v.ClearGround();
+        return v;
+    }
+
+    Vessel Ship(Structure s)
+    {
+        float low = (s.Bounds().min.Y - 0.5f) * s.Grid.CellSize, top = _site.Y;
+        var (min, max) = s.Bounds();
+        for (int x = min.X; x <= max.X; x += 2) for (int z = min.Z; z <= max.Z; z += 2) top = MathF.Max(top, _game.Zone.Grounds.Top(_site.X + x, _site.Z + z));
+        return Vessel.Spawn(_game.Zone, s, new N.Vector3(_site.X, top - low + 0.1f, _site.Z), 0f, landed: true);
+    }
+
+    /// <summary>
+    /// Each frame's cost to the main thread, ms: its CPU from one frame's last callback to the next's (the engine's own step and draw in
+    /// it), or its callbacks' own time by the clock where that is longer (they waited for a worker).
+    /// </summary>
+    sealed partial class Meter : Node
+    {
+        ulong _at;
+        double _worst, _others, _elseAt, _ownAt, _jitAt;
+        long _opened, _frameAt;
+        FrameProbe _probe;
+
+        public Meter() { ProcessPriority = 1_000_001; }
+        public override void _Ready() => _probe = new FrameProbe(this);
+        public void Open() => (_worst, _others, Spoilt, _opened) = (0, Elsewhere(out _), null, Stopwatch.GetTimestamp());
+        public double Close()
+        {
+            double others = (Elsewhere(out _) - _others) / Stopwatch.GetElapsedTime(_opened).TotalSeconds;
+            if (others >= Others) Spoilt = $"other programs took {others:F1} cores";
+            return _worst;
+        }
+
+        /// <summary>
+        /// Why what it timed says nothing of the edit, or null: other programs had the machine, all through or in a burst over its
+        /// worst frame (they share the cores' own halves too, so even its CPU time is more), or that frame was over only by the runtime's
+        /// compiling on the main thread, which it does once for each piece of code and not for the next edit. Tried again, a frame that
+        /// is the edit's own is over again.
+        /// </summary>
+        public string Spoilt { get; private set; }
+
+        /// <summary>What the worst frame was.</summary>
+        public string Says { get; private set; } = "";
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool QueryProcessCycleTime(nint process, out ulong cycles);
+
+        /// <summary>CPU time every other program has had so far, s (the kernel's time counts the idle), and all the game's threads.</summary>
+        static double Elsewhere(out double own)
+        {
+            GetSystemTimes(out long idle, out long kernel, out long user);
+            QueryProcessCycleTime(-1, out ulong cycles);
+            own = cycles / FrameProbe.CyclesPerMs / 1000;
+            return (kernel + user - idle) / 1e7 - own;
+        }
+
+        public override void _Process(double delta)
+        {
+            ulong now = FrameProbe.Cycles();
+            double cpu = (now - _at) / FrameProbe.CyclesPerMs, ms = Math.Max(cpu, _probe.LastMs);
+            double wall = Stopwatch.GetElapsedTime(_frameAt).TotalSeconds, others = Elsewhere(out double own), jit = System.Runtime.JitInfo.GetCompilationTime(currentThread: true).TotalMilliseconds;
+            if (ms > _worst)
+            {
+                double game = (own - _ownAt) * 1000, theirs = (others - _elseAt) * 1000;
+                (_worst, Says, Spoilt) = (ms, $"{cpu:F1} ms of CPU, its callbacks {_probe.LastMs:F1} ms, {_probe.LastCpuMs:F1} of it CPU; all the game's threads {game:F1} ms, other programs {theirs:F0}", null);
+                if (ms >= Frame && theirs >= Others * wall * 1000) Spoilt = "other programs held it up";
+                else if (ms >= Frame && ms - (jit - _jitAt) < Frame) Spoilt = $"the runtime compiled for {jit - _jitAt:F1} ms of it";
+            }
+            (_frameAt, _elseAt, _ownAt, _jitAt) = (Stopwatch.GetTimestamp(), others, own, jit);
+            _at = FrameProbe.Cycles(); // (none of the asking here is the next frame's)
+        }
+    }
+}

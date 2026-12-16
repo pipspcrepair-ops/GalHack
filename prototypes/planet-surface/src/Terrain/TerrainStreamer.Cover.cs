@@ -126,7 +126,7 @@ public partial class TerrainStreamer
     {
         PlanetSurface.World.Generation.Stamp of = _world.Now;
         PlanetSurface.World.PlanetWorld world = World;
-        HashSet<long> dug = _dugSnapshot;
+        IReadOnlySet<long> dug = _dug;
         Task.Run(() => GalHack.Testing.AllocMeter.Measure("cover", () =>
         {
             CoverCell cell = CoverBuilder.Build(cx, cz, world.Source, world.Palette, dug);

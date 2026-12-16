@@ -317,6 +317,7 @@ public partial class Game : Node3D
         Zone.Streamer.Arrivals.Loading = true; // till its sleeper can move: nothing of it is drawn or played (Waking)
         StartTimeOfDay = Zone.Data.Rules.Planet.StartTimeOfDay;
         Draw(Zone);
+        GalHack.Crew.Lead();
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         // Placed every frame from interpolated transforms, so it is not interpolated itself. The view's: outside every world.
         Camera = new Camera3D { Name = "Camera", Fov = 75f, Near = 0.05f, Far = 12000f, Current = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };

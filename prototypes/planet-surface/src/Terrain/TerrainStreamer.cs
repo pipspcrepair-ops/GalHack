@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using GalHack.Plants;
@@ -190,8 +191,7 @@ public partial class TerrainStreamer : Node3D
     MeshInstance3D _horizon;
     Task<(Godot.Collections.Array arrays, double x, double z)> _horizonJob;
     double _horizonX = double.MaxValue, _horizonZ = double.MaxValue;
-    readonly HashSet<long> _dug = new();
-    HashSet<long> _dugSnapshot = new();
+    ImmutableHashSet<long> _dug = ImmutableHashSet<long>.Empty;
     readonly HashSet<(int, int)> _floraDirty = new();
     int _evictTimer;
 
@@ -437,13 +437,14 @@ public partial class TerrainStreamer : Node3D
             int x = Mod(r.Cell.X, World.Terrain.Width), z = Mod(r.Cell.Z, World.Terrain.Height);
             float surface = World.Source.SurfaceHeight(x + 0.5, z + 0.5);
             if (r.Cell.Y < surface - Topsoil) continue;
-            if (!_dug.Add(FarBuilder.Key(x, z))) continue;
+            long key = FarBuilder.Key(x, z);
+            if (_dug.Contains(key)) continue;
+            _dug = _dug.Add(key);
             _floraDirty.Add((x / FarBuilder.Size, z / FarBuilder.Size));
             farChunks.Add((x / FarBuilder.Size, z / FarBuilder.Size));
             dug.Add((x, z));
         }
         if (dug.Count == 0) return;
-        _dugSnapshot = new HashSet<long>(_dug); // once a call, before anything is built again: the ticks' and the drawing's builds both read it
         DugSolids(farChunks, dug);
     }
 
@@ -783,7 +784,7 @@ public partial class TerrainStreamer : Node3D
         }
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
-        HashSet<long> dug = _dugSnapshot, felled = _felledSnapshot;
+        IReadOnlySet<long> dug = _dug, felled = _felledSnapshot;
         job.Of = _world.Now;
         Task.Run(() => GalHack.Testing.AllocMeter.Measure("far chunks", () =>
         {
@@ -1228,8 +1229,7 @@ public partial class TerrainStreamer : Node3D
         _columns.Clear();
         _far.Clear();
         _queue.Clear();
-        _dug.Clear();
-        _dugSnapshot = new HashSet<long>();
+        _dug = ImmutableHashSet<long>.Empty;
         _floraDirty.Clear();
         _voxelDone.Clear();
         _farDone.Clear();

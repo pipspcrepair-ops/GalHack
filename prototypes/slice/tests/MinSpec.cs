@@ -23,11 +23,12 @@ static class MinSpec
     /// <summary>How many times <see cref="Hold"/> had to put the cores back.</summary>
     public static int Resets { get; private set; }
 
-    public static bool On => OS.GetCmdlineUserArgs().Any(a => a == "--minspec" || a.StartsWith("--minspec=") && a != "--minspec=0");
+    public static bool On { get; private set; } = OS.GetCmdlineUserArgs().Any(a => a == "--minspec" || a.StartsWith("--minspec=") && a != "--minspec=0");
 
-    /// <summary>Takes the stand-in on when the flag is given: holds the cores, sizes the workers, and fills the settings and screen into <paramref name="args"/>.</summary>
-    public static bool Apply(Dictionary<string, string> args)
+    /// <summary>Takes the stand-in on when the flag is given (or <paramref name="always"/>, for a check that is of the minimum spec): holds the cores, sizes the workers, and fills the settings and screen into <paramref name="args"/>.</summary>
+    public static bool Apply(Dictionary<string, string> args, bool always = false)
     {
+        On |= always;
         if (!On) return false;
         args["minspec"] = "1";
         Me.ProcessorAffinity = (IntPtr)Cores;

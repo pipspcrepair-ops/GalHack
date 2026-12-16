@@ -49,36 +49,76 @@ public sealed class StructureStats
     /// <summary>m³ of sealed interior its Life Support units keep aired together (their air figures summed).</summary>
     public double LifeSupportAir;
 
-    public static StructureStats Compute(Structure s)
-    {
-        var st = new StructureStats { HasCore = s.Core != null, CargoSu = s.CargoSu };
-        var thrust = new double[6];
+    /// <summary>The hit points all its blocks have whole.</summary>
+    public double MaxHp;
 
-        foreach (var (_, b) in s.Blocks())
+    /// <summary>Every block's own figures summed, a chunk at a time (<see cref="Chunk.Counted"/>).</summary>
+    sealed class Sums
+    {
+        public int Blocks, Components, Containers, Generators, Lights, Thrusters;
+        public double Mass, MaxHp, Storage, Bank, Capacitors, PowerOut, PowerUse, Air;
+        public readonly double[] Thrust = new double[6];
+    }
+
+    static Sums Sum(Chunk chunk, Structure s)
+    {
+        var st = new Sums();
+        foreach (ushort i in chunk.Filled)
         {
+            Block b = chunk.Cells[i];
+            if (b.IsFiller) continue;
             BlockType t = s.TypeOf(b);
+            BlockStats own = s.StatsOf(b);
             st.Blocks++;
-            st.BlockMass += s.StatsOf(b).Mass;
+            st.Mass += own.Mass;
+            st.MaxHp += s.MaxHp(b);
             if (t.IsArmor) continue;
 
             st.Components++;
             if (t.IsContainer)
             {
                 st.Containers++;
-                st.StorageRaw += t.Storage;
+                st.Storage += t.Storage;
             }
-            st.BankMJ += t.Charge;
-            if (!t.IsCore) st.CapacitorMJ += t.Charge;
+            st.Bank += t.Charge;
+            if (!t.IsCore) st.Capacitors += t.Charge;
             if (t.Power > 0) { st.PowerOut += t.Power; st.Generators++; }
             else if (!(t.Switches && b.Off)) st.PowerUse += -t.Power;
             if (t.IsLight) st.Lights++;
-            st.LifeSupportAir += t.Air;
+            st.Air += t.Air;
             if (t.IsThruster)
             {
                 st.Thrusters++;
                 // A thruster's exhaust leaves through its back (+Z), pushing the structure forward (-Z).
-                thrust[(int)Orientations.ToWorld(b.Rot, Dir.NegZ)] += t.Thrust;
+                st.Thrust[(int)Orientations.ToWorld(b.Rot, Dir.NegZ)] += t.Thrust;
             }
+        }
+        return st;
+    }
+
+    public static StructureStats Compute(Structure s)
+    {
+        var st = new StructureStats { HasCore = s.Core != null, CargoSu = s.CargoSu };
+        var thrust = new double[6];
+
+        foreach (Chunk chunk in s.Chunks.Values)
+        {
+            Sums c = chunk.Counted(s, Sum);
+            st.Blocks += c.Blocks;
+            st.Components += c.Components;
+            st.BlockMass += c.Mass;
+            st.MaxHp += c.MaxHp;
+            st.Containers += c.Containers;
+            st.StorageRaw += c.Storage;
+            st.BankMJ += c.Bank;
+            st.CapacitorMJ += c.Capacitors;
+            st.PowerOut += c.PowerOut;
+            st.Generators += c.Generators;
+            st.PowerUse += c.PowerUse;
+            st.Lights += c.Lights;
+            st.LifeSupportAir += c.Air;
+            st.Thrusters += c.Thrusters;
+            for (int d = 0; d < 6; d++) thrust[d] += c.Thrust[d];
         }
 
         if (!st.HasCore) st.BankMJ = st.CapacitorMJ = 0;
