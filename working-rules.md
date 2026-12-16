@@ -78,6 +78,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 - **Check screenshots before sending**: open every image, check its age against the fixes, say which shots are from viewers. Never approve on a passing check. Owner: "Are you blind?" (6 and 14 Nov 2026).
 - **A/B time box**: a small local change gets about 30 minutes, one seed, shots from outside framed on the thing. Owner: "2 hours on pod shots?" (24 Nov 2026).
 - **Simple switch, no A/B**: a simple switch is made, smoke tested, merged and announced. Owner: "I don't see the point" (22 Nov 2026).
+- **Small and visual jobs: built, looked at once, shipped**: one run and one look, no long test rounds. Owner, on the bunker's rooms: "youre done with it! this doesn't need any more tests!!!", "get it done, you've wasted hours on this shit", "you don't need to test test test test something like this!"; and "the agent doing testing was making it's own bugs and confusing itself" (16 Dec 2026). A failing check's own set-up is suspected first; failing by it twice, the check is dropped and noted. Planning reads it as not covering saves, co-op, physics or world making, which keep their proofs.
 
 ## Machine limits and runs
 
