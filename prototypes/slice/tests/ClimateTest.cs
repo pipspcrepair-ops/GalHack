@@ -222,10 +222,18 @@ public partial class ClimateTest : Node
         for (int k = 1; k <= 12 && Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count > 0; k++)
             at = Zone.Grounds.NaturalAt(Me.WorldFeet.X + MathF.Cos(k) * 30f * k, Me.WorldFeet.Z + MathF.Sin(k) * 30f * k);
         Check(Slice.Construction.StructureArea.Around(Zone, at, Zone.Data.Rules.Build.Area).Count == 0, "set down with no structure anywhere near");
+        // A pod keeps the rate it is set down with: this one a quick staging rate, so a pack burns out in seconds.
+        rules.BurnPerSecond = 6;
         Slice.Vessels.Device node = Slice.Vessels.Device.PlaceKit(Zone, Zone.Data.Items.Item(pod), at, 0f, Claim.Sleepers);
         var here = new Pos(at.X, at.Y + 0.1, at.Z);
         var far = new Pos(here.X + rules.Radius + 3, here.Y, here.Z);
         Exposure Now(Pos p) => _game.Suit.Exposure(p, _game.Suit.Sim.Time);
+        // The world's own air there now, whatever a pod does: it warms and cools with the light (SpotWarmth).
+        double Air()
+        {
+            Zone.Outside(here, _game.Suit.Sim.Time, out double now);
+            return now;
+        }
         double raw = Now(here).Temperature;
         (double low, double high) = (rules.LowC, rules.HighC);
         rules.LowC = raw + 5; // STAGING: a band away from whatever the air is here, so holding it shows
@@ -233,8 +241,6 @@ public partial class ClimateTest : Node
         foreach (int x in _drive.Wait(10)) yield return x;
         Check(!node.Running && node.SecondsLeft == 0 && Math.Abs(Now(here).Temperature - raw) < 0.5, "with no fuel it does nothing");
 
-        // Fuel at a quick staging rate so a pack burns out in seconds.
-        rules.BurnPerSecond = 6;
         node.Storage.Add("fuel-pack", 1);
         double oxygen = _game.Suit.OxygenShare, outside = Now(far).OxygenPercent;
         foreach (int x in _drive.Wait(5)) yield return x;
@@ -248,10 +254,13 @@ public partial class ClimateTest : Node
         Check(held.OxygenPercent == outside && held.Volume == null && _game.Suit.OxygenShare <= oxygen + 1e-9, $"it gives no air: {held.OxygenPercent:F0}% as outside, no room held, suit air {oxygen:P1} to {_game.Suit.OxygenShare:P1}");
         for (int i = 0; i < 900 && node.Running; i++) yield return 0;
         foreach (int x in _drive.Wait(5)) yield return x;
-        Check(!node.Running && node.Storage.IsEmpty && Math.Abs(Now(here).Temperature - raw) < 0.5, "the fuel gone, it stops and the cold is back");
+        Check(!node.Running && node.Storage.IsEmpty && Math.Abs(Now(here).Temperature - Air()) < 0.5, "the fuel gone, it stops and the cold is back");
 
-        // At the real rate one burnstone pack is about a day and night.
+        // Set down at the real rate, one burnstone pack is about a day and night.
         rules.BurnPerSecond = rate;
+        Zone.Devices.Remove(node);
+        node.QueueFree();
+        node = Slice.Vessels.Device.PlaceKit(Zone, Zone.Data.Items.Item(pod), at, 0f, Claim.Sleepers);
         node.Storage.Add("fuel-pack", 1);
         Check(node.SecondsLeft > day * 0.9 && node.SecondsLeft < day * 1.2, $"at {rate} units a second one burnstone pack lasts {node.SecondsLeft:F0} s: a day is {day:F0} s");
         (rules.LowC, rules.HighC) = (low, high);

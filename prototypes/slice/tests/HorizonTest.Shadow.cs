@@ -295,7 +295,13 @@ public partial class HorizonTest
                 {
                     Starlight l = Look(v, way, h, t)[0];
                     samples++;
-                    if (l.InShadow && wasDark && !double.IsNaN(since) && Math.Abs(l.Dark - since - step) > 1e-4 * day) slopeOff++;
+                    // A day shorter than a step resets it between two moments, where the fine scan finds it too.
+                    if (l.InShadow && wasDark && !double.IsNaN(since) && Math.Abs(l.Dark - since - step) > 1e-4 * day)
+                    {
+                        double scan = Scanned(v, v.Star, way, h, t, day / 2000.0, 2.0 * day);
+                        GD.Print($"  ({p} at {h:F0} m: dark {since:F5} days, then {l.Dark:F5} a step of {step:F5} on; the scan {scan:F5})");
+                        if (!(l.Dark < step && Math.Abs(scan - l.Dark) <= day / 1000.0)) slopeOff++;
+                    }
                     if (!l.InShadow && wasDark && l.Lit > step + 1e-6) notReset++;
                     if (l.InShadow) darkest = Math.Max(darkest, l.Dark);
                     since = l.InShadow ? l.Dark : l.Lit;
@@ -399,7 +405,9 @@ public partial class HorizonTest
             };
             StarSystem v = s.Staged(s.Bodies.Append(companion));
             double t = _dice.NextDouble() * 400.0;
-            for (int i = 0; i < 4000 && SunFrom(v, v.Star, t).Dot(SunFrom(v, companion, t)) > Math.Cos(Rad(110)); i++) t += s.Home.Period / 200.0;
+            // The stars well apart, and well short of opposite: there one rises as the other sets, and the two times are one.
+            bool apart() => SunFrom(v, v.Star, t).Dot(SunFrom(v, companion, t)) is var c && c < Math.Cos(Rad(110)) && c > Math.Cos(Rad(160));
+            for (int i = 0; i < 4000 && !apart(); i++) t += s.Home.Period / 200.0;
             double day = DayOf(v, v.Star, t);
             foreach (Orbiter under in new[] { v.Star, companion })
             {
