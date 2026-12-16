@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using ShipHandling.Handling;
 using GVector3 = Godot.Vector3;
@@ -55,14 +56,15 @@ public static class StructureBridge
     }
 
     /// <summary>
-    /// Where a block's own mass sits: a full cell's middle, but a fitting (a lamp plate on a wall's face, an open door's frame) is
-    /// where its parts are, so a lamp cut off lies as the thin plate it is and its centre of mass is inside it, not a cell's width away.
+    /// Where a block's own mass sits: a full cell's middle, but a fitting (a lamp plate on a wall's face) is where its parts are, so
+    /// a lamp cut off lies as the thin plate it is and its centre of mass is inside it, not a cell's width away. A door weighs at its
+    /// middle however it stands: its leaf slides into its frame either side, and a swing moves no mass.
     /// </summary>
     static N.Vector3 MassPoint(Structure s, Int3 p, Block b)
     {
         BlockType t = s.LookOf(b);
         N.Vector3 centre = BlockCenter(s, p, b);
-        if (t.IsArmor || (s.IsSolid(b) && t.Collide != Collide.Parts) || t.Parts == null || t.Parts.Count == 0) return centre;
+        if (t.IsArmor || t.IsDoor || (s.IsSolid(b) && t.Collide != Collide.Parts) || t.Parts == null || t.Parts.Count == 0) return centre;
         float volume = 0f;
         N.Vector3 sum = N.Vector3.Zero;
         foreach (Part part in t.Parts)
@@ -86,9 +88,9 @@ public static class StructureBridge
     }
 
     /// <summary>
-    /// One chunk: full cells (cubes, cell-colliding components, closed doors) merged into boxes;
-    /// a convex hull per part of each shaped block; part boxes for components that collide by their parts.
-    /// Open doors, ladders and lights don't collide, while they hang on something you walk through: a body that is loose
+    /// One chunk: full cells (cubes, cell-colliding components) merged into boxes; a convex hull per part of each shaped
+    /// block; part boxes for components that collide by their parts; each door on its own (<see cref="DoorCollider"/>: a swing
+    /// switches it and leaves the chunk's be). Ladders and lights don't collide, while they hang on something you walk through: a body that is loose
     /// (a wreck, cut off and free) asks for <paramref name="fittings"/>, and every part of them then collides in its real shape,
     /// so a lamp cut off a wall lies on the ground instead of falling through it.
     /// </summary>
@@ -109,6 +111,11 @@ public static class StructureBridge
                 Int3 p = origin + local;
                 BlockType t = s.LookOf(b);
                 Mat3 rot = Orientations.Matrix(b.Rot);
+                if (t.IsDoor)
+                {
+                    if (!b.IsFiller) result.Doors.Add(Door(s, p, b));
+                    continue;
+                }
                 if (!s.IsSolid(b))
                 {
                     if (!fittings || t.IsArmor || t.Parts == null) continue;
@@ -163,6 +170,36 @@ public static class StructureBridge
         }
         result.Hash = StructureCollision.Hash(result);
         return result;
+    }
+
+    /// <summary>A door's own colliders: shut, all its cells; open, its frame as it is drawn (its jambs, head and sill).</summary>
+    static DoorCollider Door(Structure s, Int3 p, in Block b)
+    {
+        BlockType t = s.LookOf(b);
+        Mat3 rot = Orientations.Matrix(b.Rot);
+        float cell = s.Grid.CellSize;
+        BoxCollider Over(N.Vector3 lo, N.Vector3 hi)
+        {
+            N.Vector3 a = rot.Apply(Footprint.PartPoint(t, lo)), z = rot.Apply(Footprint.PartPoint(t, hi)), min = N.Vector3.Min(a, z), max = N.Vector3.Max(a, z);
+            return new BoxCollider((p.ToVector3() + (min + max) * 0.5f) * cell, (max - min) * cell);
+        }
+        return new DoorCollider((p.X, p.Y, p.Z), Over(new N.Vector3(-0.5f), new N.Vector3(0.5f)),
+            t.Parts.Where(x => !x.ClosedOnly).Select(x => Over(x.Min, x.Max)).ToArray(), b.Open);
+    }
+
+    /// <summary>The doors swung since last asked, each one's own collision switched to how it stands now in every one of <paramref name="shapes"/>: all that a swing does to a body.</summary>
+    public static List<(Int3 Anchor, Block Door)> Swing(Structure s, params StructureShapes[] shapes)
+    {
+        var swung = new List<(Int3, Block)>();
+        foreach (Int3 p in s.Swung)
+        {
+            if (!s.TryGet(p, out Block b) || b.IsFiller || !s.TypeOf(b).IsDoor) continue;
+            Int3 c = Structure.ChunkOf(p);
+            foreach (StructureShapes on in shapes) on.Swing(new ChunkKey(c.X, c.Y, c.Z), (p.X, p.Y, p.Z), b.Open);
+            swung.Add((p, b));
+        }
+        s.Swung.Clear();
+        return swung;
     }
 
     static readonly Dictionary<ShapeDef, int?> Extrusions = new();

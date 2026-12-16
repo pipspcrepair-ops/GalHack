@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Claims;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Structures.Presentation;
+using Godot;
+using PlanetSurface;
+using Slice.Vessels;
+using static GalHack.Testing.Checks;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>A base whose one wall holds every door there is: a row a style, every size along it. The door check's and the door views' own.</summary>
+public static class DoorWall
+{
+    /// <summary>The doors, by anchor, in the order they stand.</summary>
+    public static (Vessel Base, List<Int3> Doors) Build(Game.Game game, Vector3 ground, float yaw = 0f)
+    {
+        Catalogue cat = game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Door wall", Mode = CoreMode.Base };
+        Block wall = Building.Make(s, cat.Type("iron-plated"));
+        var types = cat.Types.Where(t => t is { IsDoor: true }).OrderBy(t => t.Size.X).ToList();
+        int wide = types.Sum(t => t.Size.X + 1) + 1, row = types.Max(t => t.Size.Y) + 1, rows = types.Max(t => t.StyleCount);
+        var doors = new List<Int3>();
+        for (int r = 0; r < rows; r++)
+        {
+            int x = 1;
+            foreach (BlockType t in types)
+            {
+                var at = new Int3(x, r * row + 1, 0);
+                Block b = Building.Make(s, t);
+                b.Shape = (byte)Math.Min(r, t.StyleCount - 1);
+                s.Set(at, b);
+                doors.Add(at);
+                x += t.Size.X + 1;
+            }
+        }
+        for (int x = 0; x < wide; x++)
+        {
+            for (int y = 0; y <= rows * row; y++)
+                if (!s.Has(new Int3(x, y, 0))) s.Set(new Int3(x, y, 0), wall);
+            for (int z = -5; z <= 5; z++) s.Set(new Int3(x, 0, z), wall);
+        }
+        s.SetCore(new Int3(2, 1, -4), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.Set(new Int3(5, 1, -4), Building.Make(s, cat.Type("command-chair")));
+        s.Set(new Int3(8, 1, -4), Building.Make(s, cat.Type("generator-t1")));
+        s.Set(new Int3(11, 1, -4), Building.Make(s, cat.Type("capacitor-t1")));
+        s.Set(new Int3(14, 1, -4), Building.Make(s, cat.Type("container-t1")));
+        s.DirtyChunks.Clear();
+        Vessel v = Vessel.SpawnBase(game.Zone, s, ground.ToNumerics(), yaw);
+        foreach (var (p, _) in s.Blocks()) if (p.Y == 0) v.ClearGround(p);
+        v.Storage.Add("biofuel", 40);
+        return (v, doors);
+    }
+}
+
+public partial class ForceFieldTest
+{
+    /// <summary>
+    /// Every door, each style and size (owner: "doors are different models when they're opening and closing ... the game freezes for a
+    /// moment to swap the model in"): shut, moving and open it is drawn by the same meshes and stands on the same collision shapes, its
+    /// leaf keeps its size as it slides, its window and bands with it ("Windows on doors remained in fixed positions"), leaves the doorway clear and never leaves the door's box, and no frame of any swing is late.
+    /// </summary>
+    IEnumerable<int> Swings(Vector3 ground)
+    {
+        var (v, doors) = DoorWall.Build(_game, ground);
+        Structure s = v.Structure;
+        var feet = _game.Doors.Feet;
+        _game.Doors.Feet = () => Array.Empty<Vector3>(); // STAGING: nobody by them: they move when they are told to
+        for (int i = 0; i < 600 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        string Named(Int3 at) => $"{s.TypeOf(s.Get(at)).Id} {s.LookOf(s.Get(at)).StyleName}";
+
+        // What is drawn and what collides, object by object: a swing changes neither.
+        Dictionary<ulong, ulong> Stands()
+        {
+            var all = v.Node.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => !m.IsQueuedForDeletion()).ToDictionary(m => m.GetInstanceId(), m => m.Mesh?.GetInstanceId() ?? 0);
+            foreach (Node c in v.Node.FindChildren("*", "CollisionShape3D", true, false)) if (!c.IsQueuedForDeletion()) all[c.GetInstanceId()] = ((CollisionShape3D)c).Shape.GetInstanceId();
+            return all;
+        }
+        // A doorway stood open: how high it is over its sill as drawn, and as it stops a body (up, down and to each side of its middle).
+        var low = new List<string>();
+        var space = v.Node.GetWorld3D().DirectSpaceState;
+        void Measure(Int3 at)
+        {
+            Block b = s.Get(at);
+            Vector3 size = s.TypeOf(b).Size.ToVector3().ToGodot(), middle = s.CentreOf(at, b).ToGodot();
+            var frame = s.LookOf(b).Parts.Where(p => !p.ClosedOnly).Select(p => (Lo: p.Min.ToGodot() * size, Hi: p.Max.ToGodot() * size)).ToList();
+            float Drawn(Vector3 d) => frame.Where(f => d.X != 0 ? f.Lo.Y < 0 && f.Hi.Y > 0 : f.Lo.X < 0 && f.Hi.X > 0).Select(f => d.X + d.Y > 0 ? (f.Lo * d).Abs().Length() * (f.Lo.Dot(d) > 0 ? 1 : -1) : (f.Hi * d).Abs().Length() * (f.Hi.Dot(d) > 0 ? 1 : -1)).Where(x => x > 0).DefaultIfEmpty(-1f).Min();
+            float Stops(Vector3 d)
+            {
+                Vector3 from = v.Node.ToGlobal(middle);
+                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, v.Node.ToGlobal(middle + d * size.Length())));
+                return hit.Count == 0 ? -2f : from.DistanceTo((Vector3)hit["position"]);
+            }
+            float clear = Drawn(Vector3.Up) + Drawn(Vector3.Down);
+            if (clear < Wildlife.Figure.HeightCap - 0.001f) low.Add($"{Named(at)}: {clear:F2} m");
+            if (size.Y / 2f - Drawn(Vector3.Up) < size.Y / 50f - 0.001f) low.Add($"{Named(at)}: its head is {size.Y / 2f - Drawn(Vector3.Up):F3} m deep");
+            foreach (Vector3 d in new[] { Vector3.Up, Vector3.Down, Vector3.Left, Vector3.Right })
+                if (MathF.Abs(Drawn(d) - Stops(d)) > 0.01f) low.Add($"{Named(at)}: drawn {Drawn(d):F2} m from its middle toward {d}, stops a body at {Stops(d):F2}");
+        }
+        var swapped = new List<string>();
+        var shut = Stands();
+        double worst = 0, sum = 0, quiet = 0;
+        int frames = 0;
+        ulong from = FrameProbe.Cycles();
+        void Frame(ref double most)
+        {
+            ulong now = FrameProbe.Cycles();
+            double ms = (now - from) / FrameProbe.CyclesPerMs;
+            most = Math.Max(most, ms);
+            sum += ms;
+            frames++;
+            from = FrameProbe.Cycles();
+        }
+        for (int i = 0; i < 120; i++) { yield return 0; Frame(ref quiet); }
+        string mean = $"{sum / frames:F1}";
+        (sum, frames) = (0, 0);
+        foreach (Int3 at in doors)
+        {
+            bool same = true, opened = false;
+            foreach (bool open in new[] { true, false })
+            {
+                _game.Doors.Use(v, at);
+                for (int i = 0; i < 30; i++)
+                {
+                    yield return 0;
+                    Frame(ref worst);
+                    if (i != 12 && i != 29) continue;
+                    Dictionary<ulong, ulong> now = Stands();
+                    if (open && i == 29) Measure(at);
+                    same &= now.Count == shut.Count && now.All(e => shut.TryGetValue(e.Key, out ulong was) && was == e.Value);
+                    from = FrameProbe.Cycles(); // (looking isn't the game's cost)
+                }
+                if (open) opened = BlockDoors.IsOpen(v, at);
+            }
+            if (!same || !opened || BlockDoors.IsOpen(v, at)) swapped.Add($"{Named(at)}{(opened ? "" : " never opened")}");
+            shut = Stands();
+            from = FrameProbe.Cycles();
+        }
+        Check(swapped.Count == 0, $"{doors.Count} doors, every style and size: shut, moving and open each is the same meshes on the same collision ({swapped.Count} changed: {string.Join(", ", swapped)})");
+        Check(low.Count == 0, $"each stands open at least as high as the tallest person ({Wildlife.Figure.HeightCap} m) under a head a fiftieth of its height deep, its head, sill and jambs stopping a body where they are drawn ({string.Join("; ", low.Take(8))})");
+        Check(worst < 1000.0 / 60, $"no frame of their {doors.Count * 2} swings is late: the worst {worst:F1} ms, the mean {sum / frames:F1} ({s.BlockCount} blocks; standing still {quiet:F1} and {mean})");
+
+        // Its leaf, posed as the shader poses it; and how far past the frame's edge it goes into that puts a point of it (less than nothing: short of it, in the doorway).
+        static Vector3 Reach(MeshBuffers leaf, int i) => new(leaf.Move2[i * 4], leaf.Move2[i * 4 + 1], leaf.Move2[i * 4 + 2]);
+        static float Into(MeshBuffers leaf, int i, Vector3 p) => (p - new Vector3(leaf.Move1[i * 4], leaf.Move1[i * 4 + 1], leaf.Move1[i * 4 + 2])).Dot(Reach(leaf, i).Normalized());
+        static Vector3 Posed(MeshBuffers leaf, int i, float open)
+        {
+            Vector3 p = leaf.Vertices[i] + Reach(leaf, i) * open;
+            return p - Reach(leaf, i).Normalized() * MathF.Max(0f, Into(leaf, i, p));
+        }
+        static float Past(MeshBuffers leaf, int i, float open) => Into(leaf, i, Posed(leaf, i, open));
+        var wrong = new List<string>();
+        foreach (Int3 at in doors)
+        {
+            Block b = s.Get(at);
+            Vector3 size = s.TypeOf(b).Size.ToVector3().ToGodot(), middle = s.CentreOf(at, b).ToGodot(), half = size * 0.5f + Vector3.One * 0.001f;
+            ChunkMeshData drawn = ChunkMesher.Build(s, Structure.ChunkOf(at), colliders: false);
+            if (!drawn.Own.TryGetValue(at, out MeshBuffers leaf)) { wrong.Add($"{Named(at)}: no leaf of its own"); continue; }
+            // Nothing of it stands still in the doorway: no still face, solid or glass, where the shut leaf is, and at half open and right open its panes too have left the way clear.
+            Vector3 lo = leaf.Vertices.Aggregate((a, p) => a.Min(p)) + Vector3.One * 0.02f, hi = leaf.Vertices.Aggregate((a, p) => a.Max(p)) - Vector3.One * 0.02f;
+            (lo.Z, hi.Z) = (lo.Z - 0.03f, hi.Z + 0.03f);
+            foreach (MeshBuffers still in new[] { drawn.Opaque, drawn.Glass })
+                for (int t = 0; t < still.Indices.Count; t += 3)
+                    if (new Aabb(lo, hi - lo).HasPoint((still.Vertices[still.Indices[t]] + still.Vertices[still.Indices[t + 1]] + still.Vertices[still.Indices[t + 2]]) / 3f)) { wrong.Add($"{Named(at)}: {(still == drawn.Glass ? "a pane" : "a piece")} of it stays in the doorway"); break; }
+            if ((s.LookOf(b).Parts.Any(p => p.Style == PartStyle.Glass)) != (leaf.Panes != null)) wrong.Add($"{Named(at)}: its window is not on its leaf");
+            foreach (float open in new[] { 0.5f, 1f })
+                foreach (MeshBuffers of in new[] { leaf, leaf.Panes })
+                    if (of != null && Enumerable.Range(0, of.Vertices.Count).Any(i => Past(of, i, open) < -(1f - open) * Reach(of, i).Length() - 0.001f)) wrong.Add($"{Named(at)}: some of its {(of == leaf ? "leaf" : "window")} is in the way at {open:P0}");
+            double whole = 0;
+            for (int k = 0; k <= 8; k++)
+            {
+                float open = k / 8f;
+                double area = 0;
+                bool inside = true, folded = false;
+                foreach (MeshBuffers of in new[] { leaf, leaf.Panes }) // (the pane fills the opening it stands in: the two together are the whole leaf)
+                for (int t = 0; t < (of?.Indices.Count ?? 0); t += 3)
+                {
+                    Vector3 a = Posed(of, of.Indices[t], open), c = Posed(of, of.Indices[t + 1], open), d = Posed(of, of.Indices[t + 2], open), n = of.Normals[of.Indices[t]];
+                    foreach (Vector3 p in new[] { a, c, d }) { Vector3 q = (p - middle).Abs(); inside &= q.X <= half.X && q.Y <= half.Y && q.Z <= half.Z; }
+                    double facing = -(c - a).Cross(d - a).Dot(n) * 0.5;
+                    folded |= facing < -1e-5;
+                    if (n.Z > 0.9f) area += facing;
+                }
+                if (k == 0) whole = area;
+                if (!inside) wrong.Add($"{Named(at)}: outside its box at {open:P0}");
+                if (folded) wrong.Add($"{Named(at)}: folded at {open:P0}");
+                if (Math.Abs(area - whole * (1 - open)) > whole * 0.02) wrong.Add($"{Named(at)}: {area / whole:P0} of its face shows at {open:P0} open");
+            }
+        }
+        Check(wrong.Count == 0, $"each leaf slides at its own size into its frame, its window with it, what has passed the jamb cut away, none of it outside the door's box or left in the doorway ({string.Join("; ", wrong.Take(20))})");
+        _game.Doors.Feet = feet;
+    }
+}

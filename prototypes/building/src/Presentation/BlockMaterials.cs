@@ -23,6 +23,9 @@ public static class BlockMaterials
     /// </summary>
     public const int StatusMetal = 3;
 
+    /// <summary>The lamp number, past the animations' (<see cref="LightAnim"/>), of a status light with one colour with power and another, its accent, without (<see cref="PartFinish.Unpowered"/>).</summary>
+    public const int TwoStateLamp = 5;
+
     static ShaderMaterial _opaque, _glass;
 
     public static ShaderMaterial Opaque => _opaque ??= new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
@@ -108,6 +111,28 @@ public static class BlockMaterials
         return (string.Join(", ", a), string.Join(", ", b));
     }
 
+    // A part's own state, in the block and the glass shader alike (a door's leaf has surfaces of both): the same two first, as an
+    // instance uniform goes by its place among its shader's.
+    static readonly string OwnState = @"
+instance uniform float powered = 1.0;
+// A part's own clock for its pieces that spin up and down (StructureMesh sets it per part from Spooling.Clock): 0, still. A door's
+// leaf: how far open it stands, 0 shut to 1.
+instance uniform float spool_clock = 0.0;
+// 1 on a door's leaf: the game's SkyLit then reads the daylight there with the doors' own cells as they are shut, however they stand.
+varying flat float v_leaf;
+const float LEAF_MARK = " + LeafMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
+// Half a door's leaf, slid into its jamb as it is, as far as its door stands open: what has passed the jamb is drawn no further than
+// it, a plane across its way (its faces are rectangles along it, so that is a clean cut, here and in its shadow). Its pattern slides with it.
+vec3 slide_leaf(inout vec3 p, vec3 n, inout vec2 uv, vec3 jamb, vec4 reach) {
+    vec3 to = normalize(reach.xyz), by = reach.xyz * spool_clock;
+    vec3 cut = to * max(dot(p + by - jamb, to), 0.0);
+    vec3 above = abs(n.y) > 0.7 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
+    uv -= vec2(dot(cut, cross(above, n)), dot(cut, above)) / reach.w;
+    p += by - cut;
+    return cut;
+}
+";
+
     const string Common = @"
 vec3 to_linear(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); } // total: clamped, or MSAA's extrapolated colour gives NaN
 vec3 unpack_rgb(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255), float(c & 255)) / 255.0; }
@@ -169,6 +194,9 @@ float scratches(vec2 f, float seed) {
     /// </summary>
     public const float AimMark = 10000f;
 
+    /// <summary>A door's leaf (<see cref="MotionKind.Leaf"/>) has minus this for its rate (Move1.w), far past every slide's.</summary>
+    public const float LeafMark = 100000f;
+
     /// <summary>An aimed block's own instance (<see cref="MeshBuffers.Aim"/>): the pivot and axes its aim turns its pieces about.</summary>
     public static void SetAim(GeometryInstance3D g, MeshBuffers b)
     {
@@ -187,9 +215,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 // 1 while the structure has power: without it its devices' status lights and screens go dim.
-instance uniform float powered = 1.0;
-// A part's own clock for its pieces that spin up and down (StructureMesh sets it per part from Spooling.Clock): 0, still.
-instance uniform float spool_clock = 0.0;
+" + OwnState + @"
 // A turret's aim (StructureMesh sets it per block from Structure.AimOf): its pitch about pitch_axis, then its yaw about its up
 // (aim_axis), both through aim_pivot (the mesh's frame; SetAim sets these three from the mesher's MeshBuffers.Aim).
 instance uniform float aim_yaw = 0.0;
@@ -197,6 +223,9 @@ instance uniform float aim_pitch = 0.0;
 instance uniform vec3 aim_pivot = vec3(0.0);
 instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
+// 1 while it stands where the world's own light is worked out (the game's SkyLit reads this): that light, which knows its doors,
+// says how dark it is in there, not the dark baked in its vertices (CUSTOM0), which takes every door as shut.
+instance uniform float in_sky = 0.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
@@ -244,6 +273,12 @@ void vertex() {
     // A rate past the spool mark runs on the part's own clock (spool_clock) rather than the shader's; past the aim marks it is
     // then aimed by its block: pitched about the barrels' axis (twice past), then yawed about the block's up.
     float rate = CUSTOM1.w, clock = TIME;
+    v_leaf = rate < -LEAF_MARK * 0.5 ? 1.0 : 0.0;
+    if (v_leaf > 0.5) {
+        vec3 cut = slide_leaf(VERTEX, NORMAL, UV, CUSTOM1.xyz, CUSTOM2);
+        v_local -= cut;
+        rate = 0.0;
+    }
     float aimed = rate > 0.0 ? floor(rate / AIM_MARK + 0.5) : 0.0;
     rate -= aimed * AIM_MARK;
     if (abs(rate) > SPOOL_MARK * 0.5) { rate -= sign(rate) * SPOOL_MARK; clock = spool_clock; }
@@ -476,6 +511,8 @@ void fragment() {
 
     vec3 base = COLOR.rgb;
     vec3 accent = unpack_rgb(accent_rgb);
+    bool two_state = status && lamp == " + TwoStateLamp + @";
+    if (two_state) base = mix(accent, base, clamp(powered, 0.0, 1.0));
     vec2 uv = UV;
     vec2 f = fract(uv);
 
@@ -601,8 +638,8 @@ void fragment() {
             float v = lamp_hash(floor(x) + seed * 7.0);
             k *= v < (damage == 1 ? 0.14 : 0.45) ? 0.05 : 0.8 + 0.2 * lamp_hash(floor(x * 3.7) + 3.0);
         }
-        // A status light dims with no power; a dark one (PartFinish.Dark: the grav lift's LEDs) goes out, its glass dark grey with no hue.
-        float on = status ? clamp(powered, 0.0, 1.0) : 1.0;
+        // A status light dims with no power, but for one that shows another colour then; a dark one (PartFinish.Dark: the grav lift's LEDs) goes out, its glass dark grey with no hue.
+        float on = status && !two_state ? clamp(powered, 0.0, 1.0) : 1.0;
         bool dark = ((flags >> 23) & 1) == 1;
         k *= dark ? on : mix(0.05, 1.0, on);
         float energy = symbolic ? 1.6 : (pattern == 6 && !lampPaint) ? 1.3 : 3.2;
@@ -622,10 +659,12 @@ shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque, specular_schlick_ggx;
 varying flat float v_flags;
 varying float v_plane;
-" + Common + @"
+" + OwnState + Common + @"
 void vertex() {
     v_flags = UV2.y;
     v_plane = dot(VERTEX, NORMAL);
+    v_leaf = CUSTOM1.w < -LEAF_MARK * 0.5 ? 1.0 : 0.0;
+    if (v_leaf > 0.5) slide_leaf(VERTEX, NORMAL, UV, CUSTOM1.xyz, CUSTOM2);
 }
 
 void fragment() {

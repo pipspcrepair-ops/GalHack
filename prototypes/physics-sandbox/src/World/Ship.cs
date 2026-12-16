@@ -212,6 +212,7 @@ public sealed class Ship
     /// </summary>
     public void ApplyEdits()
     {
+        foreach (var (anchor, _) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) World.Physics.NotifyChanged(RegionOf(new[] { Structure.ChunkOf(anchor) })); // a door's swing is no edit
         if (Structure.DirtyChunks.Count == 0) return;
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();

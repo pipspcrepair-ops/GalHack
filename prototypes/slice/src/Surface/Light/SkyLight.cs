@@ -74,7 +74,7 @@ public partial class SkyLight : Node
     Image _groundImage;
     Vector4 _groundRect;
     readonly Godot.Collections.Array<Image> _layers = new();
-    readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ];
+    readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ * 2];
     bool _nowhere;
     long _key;
     /// <summary>The local sleeper's field taken on the tick, still to go to the shaders.</summary>
@@ -175,7 +175,7 @@ public partial class SkyLight : Node
     {
         long key = 0;
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v)) key = key * 31 + v.Structure.Version + 1;
+            if (Stands(v)) key = key * 31 + v.Structure.Openings + 1;
         foreach (Place p in Standing())
             foreach (Place.Door d in p.Doors)
                 key = key * 31 + (d.Open > 0.3f ? 1 : 0);
@@ -197,7 +197,7 @@ public partial class SkyLight : Node
         public readonly Dictionary<TInt3, ulong[]> Masks = new();
         public readonly List<(BlockGrid Grid, CellMask Occupied, int X, int Y, int Z)> Sites = new();
         public readonly List<(int X, int Y, int Z)> OpenDoors = new();
-        public readonly List<(N.Vector3[] Cells, Transform3D At, float Size)> Structures = new();
+        public readonly List<(N.Vector3[] Cells, List<N.Vector3> Doorways, Transform3D At, float Size)> Structures = new();
     }
 
     void Start(Flood f, int x, int y, int z, long tick)
@@ -233,7 +233,11 @@ public partial class SkyLight : Node
                     foreach (PInt3 c in d.Cells) snap.OpenDoors.Add((c.X + Mathf.RoundToInt(o.X), c.Y + Mathf.RoundToInt(o.Y), c.Z + Mathf.RoundToInt(o.Z)));
         }
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v)) snap.Structures.Add((StructureSky.Stops(v.Structure), v.Node.GlobalTransform, v.Structure.Grid.CellSize));
+            if (Stands(v))
+            {
+                var doorways = new List<N.Vector3>();
+                snap.Structures.Add((StructureSky.Stops(v.Structure, doorways), doorways, v.Node.GlobalTransform, v.Structure.Grid.CellSize));
+            }
         SkyField spare = f.Spare;
         f.Spare = null;
         f.Job = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("sky light", () =>
@@ -250,7 +254,11 @@ public partial class SkyLight : Node
         f.Clear(s.X, s.Y, s.Z);
         FillTerrain(f, s);
         FillSites(f, s);
-        foreach (var (cells, at, size) in s.Structures) FillStructure(f, cells, at, size);
+        foreach (var (cells, doorways, at, size) in s.Structures)
+        {
+            Mark(f, f.Solid, cells, at, size);
+            Mark(f, f.Doorway, doorways, at, size);
+        }
         foreach (var (x, y, z) in s.OpenDoors)
             if (f.Holds(x, y, z)) f.Solid[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 0;
         // The land over the grid's top, every few metres: a shaft that deep is dark at the bottom anyway.
@@ -326,8 +334,8 @@ public partial class SkyLight : Node
         }
     }
 
-    /// <summary>A structure's stopping blocks, into the metre cells they touch.</summary>
-    static void FillStructure(SkyField f, N.Vector3[] blocks, Transform3D at, float size)
+    /// <summary>Some of a structure's blocks (those that stop light, its open doors), into the metre cells they touch.</summary>
+    static void Mark(SkyField f, byte[] cells, IEnumerable<N.Vector3> blocks, Transform3D at, float size)
     {
         int n = Math.Max(1, Mathf.CeilToInt(size * 2f));
         float step = size / n;
@@ -341,7 +349,7 @@ public partial class SkyLight : Node
             {
                 Vector3 p = at * new Vector3(b.X + (i + 0.5f) * step - size * 0.5f, b.Y + (j + 0.5f) * step - size * 0.5f, b.Z + (k + 0.5f) * step - size * 0.5f);
                 int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
-                if (f.Holds(x, y, z)) f.Solid[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 1;
+                if (f.Holds(x, y, z)) cells[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 1;
             }
         }
     }
@@ -366,17 +374,17 @@ public partial class SkyLight : Node
 
     void Show(SkyField f)
     {
-        const int W = SkyField.SizeX, H = SkyField.SizeZ, Layer = W * H;
+        const int W = SkyField.SizeX, H = SkyField.SizeZ, Layer = W * H * 2;
         for (int y = 0; y < SkyField.SizeY; y++)
         {
-            Buffer.BlockCopy(f.Open, y * Layer, _layer, 0, Layer);
-            if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.R8, _layer));
-            else _layers[y].SetData(W, H, false, Image.Format.R8, _layer);
+            Buffer.BlockCopy(f.Shown, y * Layer, _layer, 0, Layer);
+            if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.Rg8, _layer));
+            else _layers[y].SetData(W, H, false, Image.Format.Rg8, _layer);
         }
         if (_texture == null)
         {
             _texture = new ImageTexture3D();
-            _texture.Create(Image.Format.R8, W, H, SkyField.SizeY, false, _layers);
+            _texture.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
             RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
         }
         else _texture.Update(_layers);

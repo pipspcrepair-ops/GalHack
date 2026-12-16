@@ -29,6 +29,10 @@ public partial class StructureMesh : Node3D
     /// <summary>Whether the structure has power, asked a few times a second: its devices' lights and screens dim without it. Null: always powered.</summary>
     public System.Func<bool> PowerSource;
 
+    /// <summary>Whether it stands in the world's own light (<see cref="Slice.Surface.SkyLight.Stands"/>), asked with the power: that light then says how dark it is inside, not the dark baked into it. Null: never.</summary>
+    public System.Func<bool> SkySource;
+    bool _inSky;
+
     /// <summary>Whether its devices show power now (the shader's per-chunk <c>powered</c>).</summary>
     public bool Powered { get; private set; } = true;
 
@@ -44,8 +48,11 @@ public partial class StructureMesh : Node3D
 
     readonly HashSet<Int3> _waiting = new();
     readonly Dictionary<Int3, MeshInstance3D> _chunks = new();
-    /// <summary>Each part's pieces moved by its own state (a spin up and down, a turret's aim), by anchor: an instance of its own under its chunk.</summary>
+    /// <summary>Each part's pieces moved by its own state (a spin up and down, a turret's aim, a door's leaf), by anchor: an instance of its own under its chunk.</summary>
     readonly Dictionary<Int3, MeshInstance3D> _own = new();
+    /// <summary>The doors' leaves among them, and how far open each is drawn.</summary>
+    readonly Dictionary<Int3, Leaf> _leaves = new();
+    sealed class Leaf { public MeshInstance3D Mesh; public float Open; }
     readonly ChunkMeshData _scratch = new();
     readonly List<Light3D> _lights = new();
 
@@ -76,6 +83,7 @@ public partial class StructureMesh : Node3D
         foreach (MeshInstance3D m in _chunks.Values) m.QueueFree();
         _chunks.Clear();
         _own.Clear();
+        _leaves.Clear();
         if (Fx == null)
         {
             Fx = new DamageFx { Name = "DamageFx" };
@@ -99,13 +107,15 @@ public partial class StructureMesh : Node3D
     {
         AnimateLights();
         Spin((float)delta);
+        Slide();
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
         if ((_sinceLit += delta) > 0.25)
         {
             Relight();
-            if (PowerSource != null && PowerSource() != Powered) SetPowered(!Powered);
+            if (PowerSource != null && PowerSource() != Powered) ShowAll("powered", Powered = !Powered);
+            if (SkySource != null && SkySource() != _inSky) ShowAll("in_sky", _inSky = !_inSky);
             UpdateLights();
         }
         if (_waiting.Count > 0) DrainShared();
@@ -145,11 +155,17 @@ public partial class StructureMesh : Node3D
         if (done > 0) UpdateLights(); // a lamp switched on or off has its real light follow
     }
 
-    /// <summary>Its devices' lights and screens dim or light up together: one value per chunk, nothing rebuilt.</summary>
-    void SetPowered(bool on)
+    /// <summary>All of it shown one way together (its devices' lights dim or light up with the power): one value per chunk, nothing rebuilt.</summary>
+    void ShowAll(string parameter, bool on)
     {
-        Powered = on;
-        foreach (MeshInstance3D m in _chunks.Values.Concat(_own.Values).Where(IsInstanceValid)) m.SetInstanceShaderParameter("powered", on ? 1f : 0f);
+        foreach (MeshInstance3D m in _chunks.Values.Concat(_own.Values).Where(IsInstanceValid)) m.SetInstanceShaderParameter(parameter, on ? 1f : 0f);
+    }
+
+    /// <summary>A new chunk's or part's mesh, shown as the rest is.</summary>
+    void ShowNew(MeshInstance3D m)
+    {
+        if (!Powered) m.SetInstanceShaderParameter("powered", 0f);
+        if (_inSky) m.SetInstanceShaderParameter("in_sky", 1f);
     }
 
     /// <summary>If the structure changed, floods it again and queues the chunks whose light moved.</summary>
@@ -186,7 +202,7 @@ public partial class StructureMesh : Node3D
         {
             mesh = new MeshInstance3D { Name = $"Chunk{chunk.X}_{chunk.Y}_{chunk.Z}", ProcessMode = ProcessModeEnum.Disabled }; // never processes: a zone's mode passes it by (StructureShapes)
             AddChild(mesh);
-            if (!Powered) mesh.SetInstanceShaderParameter("powered", 0f);
+            ShowNew(mesh);
             _chunks[chunk] = mesh;
         }
         ChunkMesher.Build(Structure, chunk, _scratch, colliders);
@@ -196,28 +212,46 @@ public partial class StructureMesh : Node3D
         {
             if (IsInstanceValid(old)) old.QueueFree();
             _own.Remove(anchor);
+            _leaves.Remove(anchor);
         }
         foreach (var (anchor, buffers) in _scratch.Own)
         {
             _sky.Bake(buffers);
             var part = new MeshInstance3D { Name = $"Spool{anchor.X}_{anchor.Y}_{anchor.Z}", Mesh = ChunkMesher.ToMesh(buffers), ProcessMode = ProcessModeEnum.Disabled };
             mesh.AddChild(part);
-            if (!Powered) part.SetInstanceShaderParameter("powered", 0f);
+            ShowNew(part);
             BlockMaterials.SetAim(part, buffers);
             _own[anchor] = part;
+            if (buffers.Leaf) _leaves[anchor] = new Leaf { Mesh = part };
         }
+        Slide();
         Fx?.Smoke(chunk, _scratch.Smoking);
+    }
+
+    /// <summary>Each door's leaf drawn as far open as it stands between the last two ticks; right back, it is all in its frame and not drawn.</summary>
+    void Slide()
+    {
+        if (_leaves.Count == 0) return;
+        float between = (float)Engine.GetPhysicsInterpolationFraction();
+        foreach (var (anchor, leaf) in _leaves)
+        {
+            float open = Structure.AjarAt(anchor, between);
+            if (open == leaf.Open || !IsInstanceValid(leaf.Mesh)) continue;
+            leaf.Open = open;
+            leaf.Mesh.SetInstanceShaderParameter("spool_clock", open);
+            leaf.Mesh.Visible = open < 1f;
+        }
     }
 
     /// <summary>Turns each spinning part's pieces by its clock (the vessel's power tick runs the spin) and each turret's by its aim, and sounds the whirrs.</summary>
     void Spin(float dt)
     {
-        if (_own.Count == 0) return;
+        if (_own.Count == _leaves.Count) return;
         foreach (string f in _spin.Keys.ToList()) _spin[f] = default;
         float cell = Structure.Grid.CellSize;
         foreach (var (anchor, part) in _own)
         {
-            if (!IsInstanceValid(part)) continue;
+            if (_leaves.ContainsKey(anchor) || !IsInstanceValid(part)) continue;
             if (Structure.AimOf(anchor) is var (yaw, pitch))
             {
                 part.SetInstanceShaderParameter("aim_yaw", yaw);

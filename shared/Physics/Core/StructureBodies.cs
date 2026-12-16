@@ -13,15 +13,23 @@ public readonly record struct BoxCollider(Vector3 Center, Vector3 Size);
 /// <summary>A convex collider (a sloped block) in a structure's own frame, metres.</summary>
 public sealed record HullCollider(Vector3[] Points);
 
+/// <summary>
+/// A door's own colliders, apart from the walls its chunk merges: what stands in the way while it is shut and what is left while it is
+/// open (its frame), and which it was as they were made. Its cell is its anchor's.
+/// </summary>
+public sealed record DoorCollider((int X, int Y, int Z) Cell, BoxCollider Shut, BoxCollider[] Open, bool IsOpen);
+
 /// <summary>One chunk's colliders, with a fingerprint so an unchanged chunk is never rebuilt.</summary>
 public sealed class ChunkColliders
 {
     public ChunkKey Chunk;
     public readonly List<BoxCollider> Boxes = new();
     public readonly List<HullCollider> Hulls = new();
+    /// <summary>The doors anchored in it.</summary>
+    public readonly List<DoorCollider> Doors = new();
     public ulong Hash;
 
-    public bool IsEmpty => Boxes.Count == 0 && Hulls.Count == 0;
+    public bool IsEmpty => Boxes.Count == 0 && Hulls.Count == 0 && Doors.Count == 0;
 }
 
 /// <summary>
@@ -132,7 +140,7 @@ public static class StructureCollision
         }
     }
 
-    /// <summary>FNV-1a over a chunk's colliders: equal colliders give equal hashes.</summary>
+    /// <summary>FNV-1a over a chunk's colliders: equal colliders give equal hashes. A door's are the same open or shut.</summary>
     public static ulong Hash(ChunkColliders c)
     {
         ulong h = 14695981039346656037ul;
@@ -145,10 +153,17 @@ public static class StructureCollision
                 h *= 1099511628211ul;
             }
         }
-        foreach (BoxCollider b in c.Boxes)
+        void Box(in BoxCollider b)
         {
             Add(b.Center.X); Add(b.Center.Y); Add(b.Center.Z);
             Add(b.Size.X); Add(b.Size.Y); Add(b.Size.Z);
+        }
+        foreach (BoxCollider b in c.Boxes) Box(b);
+        foreach (DoorCollider d in c.Doors)
+        {
+            Add(d.Cell.X); Add(d.Cell.Y); Add(d.Cell.Z);
+            Box(d.Shut);
+            foreach (BoxCollider b in d.Open) Box(b);
         }
         foreach (HullCollider hull in c.Hulls)
             foreach (Vector3 p in hull.Points) { Add(p.X); Add(p.Y); Add(p.Z); }

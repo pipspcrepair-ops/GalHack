@@ -14,11 +14,11 @@ namespace Slice.Vessels;
 
 /// <summary>
 /// One door system with the places' doors, one a world (<see cref="SurfaceZone.Doors"/>): door blocks on its bases, vessels and
-/// wrecks open and shut with E, the same two leaves sliding apart, the same prompt (a wreck's dead door forced by hand), and on
+/// wrecks open and shut with E, the block's own leaf sliding apart into its frame, the same prompt (a wreck's dead door forced by hand), and on
 /// structures that aren't wrecks they open for the sleepers in the world as they come up and shut behind them ("doors open for
 /// the player faction on their own"). The block's own Open flag (building's) stays the truth for rooms, pathing and collision:
 /// opening flips it at once so the way is clear while the leaves draw back; shutting flips it as the leaves meet, so nobody is
-/// shut inside one.
+/// shut inside one. What moves is the structure's to draw (<see cref="GalHack.Structures.Structure.AjarAt"/>): this only says how far open each door is.
 /// </summary>
 public partial class BlockDoors : Node3D, ILookTargets
 {
@@ -37,10 +37,7 @@ public partial class BlockDoors : Node3D, ILookTargets
     {
         public Vessel Vessel;
         public Int3 Cell;
-        public Node3D Root;
-        public MeshInstance3D A, B;
         public float Open, Target;
-        public float Half;
     }
 
     sealed class Known
@@ -80,7 +77,6 @@ public partial class BlockDoors : Node3D, ILookTargets
         return v.Structure.Grid.CellSize * 0.5f * Math.Max(n.X, Math.Max(n.Y, n.Z));
     }
     int _tick;
-    static StandardMaterial3D _body, _band;
 
     /// <summary>Times a door has opened or shut for you (tests).</summary>
     public int Opened { get; private set; }
@@ -136,7 +132,8 @@ public partial class BlockDoors : Node3D, ILookTargets
         if (!_slides.TryGetValue((v, cell), out Slide s))
         {
             if (IsOpen(v, cell) == open) return;
-            s = Begin(v, cell, open);
+            _slides[(v, cell)] = s = new Slide { Vessel = v, Cell = cell, Open = open ? 0f : 1f };
+            v.Structure.SetAjar(cell, (s.Open, s.Open));
         }
         s.Target = open ? 1f : 0f;
         if (open && !IsOpen(v, cell)) Flip(v, cell); // the way is clear at once
@@ -151,66 +148,33 @@ public partial class BlockDoors : Node3D, ILookTargets
         v.ApplyEdits();
     }
 
-    /// <summary>The two leaves, drawn while they move: each half of the block's leaf, drawing back into the frame.</summary>
-    Slide Begin(Vessel v, Int3 cell, bool opening)
-    {
-        v.Structure.TryGet(cell, out Block b);
-        float size = v.Structure.Grid.CellSize;
-        _body ??= new StandardMaterial3D { AlbedoColor = new Color("f4a100"), Roughness = 0.6f, Metallic = 0.3f };
-        _band ??= new StandardMaterial3D { AlbedoColor = new Color("2b2d42"), Roughness = 0.7f };
-        Mat3 m = Orientations.Matrix(b.Rot);
-        var basis = new Basis(m.X.ToVector3().ToGodot(), m.Y.ToVector3().ToGodot(), m.Z.ToVector3().ToGodot());
-        var root = new Node3D { Name = "Door leaves", Transform = new Transform3D(basis, Centre(v, cell).ToGodot()) };
-        v.Node.AddChild(root);
-        // A door spanning several cells has leaves as wide and tall as all of them.
-        Int3 n = SizeOf(v, cell);
-        float half = 0.44f * size * n.X;
-        // The block's leaf: x -0.44..0.44, y -0.5..0.46, z -0.1..0.1 of a cell (of the whole door).
-        var leaf = new BoxMesh { Size = new Vector3(half, 0.96f * size * n.Y, 0.2f * size * n.Z) };
-        var a = new MeshInstance3D { Mesh = leaf, MaterialOverride = _body };
-        var c = new MeshInstance3D { Mesh = leaf, MaterialOverride = _body };
-        root.AddChild(a);
-        root.AddChild(c);
-        var s = new Slide { Vessel = v, Cell = cell, Root = root, A = a, B = c, Half = half, Open = opening ? 0f : 1f };
-        _slides[(v, cell)] = s;
-        Pose(s, size);
-        return s;
-    }
-
-    static void Pose(Slide s, float size)
-    {
-        // Sliding apart into the frame: each leaf narrows toward its side as it goes.
-        float w = MathF.Max(0.02f, 1f - s.Open), y = -0.02f * size;
-        s.A.Scale = new Vector3(w, 1f, 1f);
-        s.B.Scale = new Vector3(w, 1f, 1f);
-        s.A.Position = new Vector3(-s.Half * (0.5f + s.Open * 0.5f), y, 0f);
-        s.B.Position = new Vector3(s.Half * (0.5f + s.Open * 0.5f), y, 0f);
-    }
-
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
         foreach (var (key, s) in _slides.ToList())
         {
-            if (!GodotObject.IsInstanceValid(s.Root) || !s.Vessel.Structure.TryGet(s.Cell, out _))
+            GalHack.Structures.Structure of = s.Vessel.Structure;
+            if (!GodotObject.IsInstanceValid(s.Vessel.Node) || !of.TryGet(s.Cell, out Block b) || !of.TypeOf(b).IsDoor)
             {
-                if (GodotObject.IsInstanceValid(s.Root)) s.Root.QueueFree();
+                of.SetAjar(s.Cell, null);
                 _slides.Remove(key);
                 continue;
             }
             // The block is the truth: opening flips it at once, so leaves opening on a shut block were shut from outside them (a
             // hand on the structure, a build edit) and follow it. Shutting on someone: it opens again (a door never shuts on anyone).
             if (s.Target > 0.5f && !IsOpen(s.Vessel, s.Cell)) s.Target = 0f;
-            if (s.Target < 0.5f && InWay(s.Vessel, s.Cell))
+            if (s.Target < 0.5f && (s.Open > 0f || IsOpen(s.Vessel, s.Cell)) && InWay(s.Vessel, s.Cell))
             {
                 s.Target = 1f;
                 if (!IsOpen(s.Vessel, s.Cell)) Flip(s.Vessel, s.Cell);
             }
+            float was = s.Open;
             s.Open = Mathf.MoveToward(s.Open, s.Target, dt * 2.5f);
-            Pose(s, s.Vessel.Structure.Grid.CellSize);
+            of.SetAjar(s.Cell, (was, s.Open));
             if (s.Open != s.Target) continue;
             if (s.Target < 0.5f && IsOpen(s.Vessel, s.Cell)) Flip(s.Vessel, s.Cell); // the leaves have met: solid again
-            s.Root.QueueFree();
+            if (was != s.Open) continue; // (the last of its way is drawn over this tick)
+            of.SetAjar(s.Cell, null);
             _slides.Remove(key);
         }
         if (++_tick % 6 != 0) return;

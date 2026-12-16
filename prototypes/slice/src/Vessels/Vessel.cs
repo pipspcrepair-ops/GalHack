@@ -305,12 +305,12 @@ public sealed partial class Vessel
     RoomReport _rooms;
     int _roomsVersion = -1;
 
-    /// <summary>Its rooms, force fields and door fields counted (building's flood fill), worked out again only when the structure has changed.</summary>
+    /// <summary>Its rooms, force fields and door fields counted (building's flood fill), worked out again only when the structure has changed or a door has swung.</summary>
     public RoomReport Rooms
     {
         get
         {
-            if (_roomsVersion != Structure.Version) (_rooms, _roomsVersion) = (GalHack.Structures.Rooms.Detect(Structure), Structure.Version);
+            if (_roomsVersion != Structure.Openings) (_rooms, _roomsVersion) = (GalHack.Structures.Rooms.Detect(Structure), Structure.Openings);
             return _rooms;
         }
     }
@@ -455,7 +455,7 @@ public sealed partial class Vessel
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
         if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(hull);
-        View = new StructureMesh { Name = "View", PowerSource = () => Powered };
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), SkySource = () => SkyLight.Stands(this) };
         owner.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
@@ -533,10 +533,12 @@ public sealed partial class Vessel
     /// <summary>
     /// After blocks changed: rebuild the dirty chunks' colliders (hull and cabin) and meshes,
     /// refresh mass and centre of mass, rebuild the landing legs if they changed, and tell the
-    /// world, so anything near is woken and checked for being stuck inside the new blocks.
+    /// world, so anything near is woken and checked for being stuck inside the new blocks. A door that swung is no
+    /// edit: its own collision is switched and whoever is by it told, and that is all.
     /// </summary>
     public void ApplyEdits()
     {
+        foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
@@ -826,11 +828,17 @@ public sealed partial class Vessel
     }
 
     /// <summary>The world-space box around some of the structure's chunks.</summary>
-    public Region RegionOf(IEnumerable<Int3> chunks)
+    public Region RegionOf(IEnumerable<Int3> chunks) => RegionOf(chunks, 16);
+
+    /// <summary>The world-space box around one of its blocks.</summary>
+    Region RegionOf(Int3 anchor, Block b) => RegionOf(Structure.CellsOf(anchor, b), 1);
+
+    /// <summary>The world-space box around cubes of its cells, <paramref name="side"/> cells a side, each by its place among such cubes.</summary>
+    Region RegionOf(IEnumerable<Int3> cubes, int side)
     {
-        float cell = Structure.Grid.CellSize, size = 16 * cell;
+        float cell = Structure.Grid.CellSize, size = side * cell;
         N.Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        foreach (Int3 c in chunks)
+        foreach (Int3 c in cubes)
             for (int i = 0; i < 8; i++)
             {
                 var corner = new N.Vector3(c.X + (i & 1), c.Y + ((i >> 1) & 1), c.Z + ((i >> 2) & 1)) * size - new N.Vector3(cell * 0.5f);

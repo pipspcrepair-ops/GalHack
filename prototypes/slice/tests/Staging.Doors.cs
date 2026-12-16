@@ -13,6 +13,7 @@ using Slice.Game;
 using Slice.Places;
 using Slice.Ui;
 using Slice.Vessels;
+using Wildlife;
 using Structure = GalHack.Structures.Structure;
 using N = System.Numerics;
 using WeatherKind = Weather.Model.WeatherKind;
@@ -22,7 +23,8 @@ namespace Slice.Tests;
 /// <summary>
 /// Proof frames of the one door, by day, a 1.8 m figure standing at it: "doorway" is a place's way in
 /// (--family=a,b,c, the nearest of the first the world has), "doorblock" the player's one-block door set
-/// into the Outpost's wall by the building rules, shut (the view's --out) and open (the same name, -open).
+/// into the Outpost's wall by the building rules, shut (the view's --out) and open (the same name, -open); "doorwall"
+/// every style and size in one wall, shut, half open and open, and frame by frame as they swing.
 /// </summary>
 public partial class Staging
 {
@@ -30,6 +32,7 @@ public partial class Staging
     {
         "doorway" => Doorway(),
         "doorblock" => DoorBlock(),
+        "doorwall" => DoorWallView(),
         _ => ProofViews(view),
     };
 
@@ -175,5 +178,117 @@ public partial class Staging
         foreach (int x in Shot(shut.Replace(".png", "-open.png"))) yield return x;
         _game.Doors.Feet = feet;
         foreach (int x in _drive.Wait(120)) yield return x;
+    }
+
+    /// <summary>
+    /// Every door there is, in one wall (<see cref="DoorWall"/>), its front to the sun: how long the frames take as each opens and shuts by
+    /// hand; the wall shut, without power, half open and open, the tallest person there is in each 1 m and 2 m wide door; and each tick of a
+    /// style's doors swinging, its 1x2 and 2x2 up close and its 5x5, till a second after they shut (--out=DIR).
+    /// </summary>
+    IEnumerable<int> DoorWallView()
+    {
+        string dir = _args.GetValueOrDefault("out", "doors");
+        System.IO.Directory.CreateDirectory($"{dir}/frames");
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        foreach (int x in _drive.Wait(2)) yield return x;
+        float turned = _game.Zone.Sky.ToSun.Z < 0f ? MathF.PI : 0f;
+        var (v, doors) = DoorWall.Build(_game, Play.FlatSpot(_game.Start, 70f, span: 24f), turned);
+        Structure s = v.Structure;
+        _game.Doors.Feet = () => Array.Empty<Vector3>(); // STAGING: nobody by them: they move when they are told to
+        Vector3 At(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z) * s.Grid.CellSize);
+        void Look(float x, float y, float away) => _game.FixedCamera = new Transform3D(Basis.LookingAt((At(x, y, 0f) - At(x, y, away)).Normalized(), Vector3.Up), At(x, y, away));
+        int wide = s.Cells().Max(c => c.pos.X), tall = s.Cells().Max(c => c.pos.Y);
+        Vector3 stand = At(wide / 2f, 0f, 30f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(20)) yield return x;
+        _game.Visor.Visible = false;
+        Look(wide / 2f, tall / 2f, 17f);
+        for (int i = 0; i < 600 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+        foreach (int x in _drive.Wait(90)) yield return x;
+
+        // What a frame costs while they swing, one after another and all at once, and while they stand still.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        IEnumerable<int> Timed(string what, int frames, Action<int> each)
+        {
+            double worst = 0, sum = 0, busiest = 0;
+            for (int i = 0; i < frames; i++)
+            {
+                ulong cycles = PlanetSurface.FrameProbe.Cycles();
+                clock.Restart();
+                each(i);
+                yield return 0;
+                double ms = clock.Elapsed.TotalMilliseconds;
+                (worst, sum, busiest) = (Math.Max(worst, ms), sum + ms, Math.Max(busiest, (PlanetSurface.FrameProbe.Cycles() - cycles) / PlanetSurface.FrameProbe.CyclesPerMs));
+            }
+            GD.Print($"(door wall: {what}: worst frame {worst:F1} ms, mean {sum / frames:F1}; worst on the main thread {busiest:F1} ms)");
+        }
+        foreach (int x in Timed("standing still", 300, _ => { })) yield return x;
+        foreach (int x in Timed("each door opened and shut in turn", doors.Count * 60, i => { if (i % 30 == 0) _game.Doors.Use(v, doors[i / 60]); })) yield return x;
+        foreach (int x in Timed("all opened and shut at once", 120, i => { if (i % 60 == 0) foreach (Int3 d in doors) _game.Doors.Use(v, d); })) yield return x;
+        GD.Print($"(door wall: the sky light's upload, worst {_game.Zone.Light.WorstUploadMs:F2} ms)");
+        foreach (int x in _drive.Wait(90)) yield return x;
+
+        foreach (int x in Shot($"{dir}/shut.png")) yield return x;
+        v.PowerOn = false;
+        foreach (int x in _drive.Wait(40)) yield return x;
+        foreach (int x in Shot($"{dir}/no-power.png")) yield return x;
+        v.PowerOn = true;
+        foreach (int x in _drive.Wait(40)) yield return x;
+        foreach (Int3 d in doors) s.SetAjar(d, (0.5f, 0.5f));
+        foreach (int x in _drive.Wait(5)) yield return x;
+        foreach (int x in Shot($"{dir}/half.png")) yield return x;
+        foreach (Int3 d in doors) s.SetAjar(d, null);
+        foreach (int x in _drive.Wait(5)) yield return x;
+
+        // A style's doors, by their rows: its two smallest from two metres off, then its largest.
+        var rows = doors.GroupBy(d => d.Y).Select(r => (Doors: r.ToList(), Style: s.LookOf(s.Get(r.First())).StyleName.ToLowerInvariant().Replace(' ', '-'))).ToList();
+        var views = new List<(string Name, List<Int3> Doors, Action Look, Rect2I Crop)>();
+        Vector2I screen = (Vector2I)_game.GetViewport().GetVisibleRect().Size;
+        foreach (var (row, style) in rows)
+        {
+            N.Vector3 big = s.CentreOf(row[^1], s.Get(row[^1])), small = s.CentreOf(row[1], s.Get(row[1]));
+            views.Add(($"{style}-small", row, () => Look(2.5f, small.Y, 2.6f), new Rect2I(screen.X / 2 - 700, screen.Y / 2 - 390, 1400, 780)));
+            views.Add(($"{style}-5x5", row, () => Look(big.X, big.Y, 4.4f), new Rect2I(screen.X / 2 - 500, screen.Y / 2 - 500, 1000, 1000)));
+        }
+        foreach (var (name, row, look, crop) in views)
+        {
+            look();
+            foreach (int x in _drive.Wait(30)) yield return x;
+            for (int i = 0; i < 130; i++)
+            {
+                if (i is 4 or 44) foreach (Int3 d in row) _game.Doors.Use(v, d);
+                yield return 0;
+                _game.GetViewport().GetTexture().GetImage().GetRegion(crop).SavePng($"{dir}/frames/{name}-{i:000}.png");
+            }
+        }
+
+        foreach (Int3 d in doors) _game.Doors.Use(v, d);
+        var people = new List<Walker>();
+        foreach (Int3 d in doors)
+        {
+            GalHack.Structures.BlockType t = s.TypeOf(s.Get(d));
+            if (t.Size.X > 2) continue;
+            Species one = _game.Zone.Wildlife.Life.People.Person(Hash.Of((ulong)Random.Shared.NextInt64(), (ulong)people.Count), PersonRole.Guard);
+            one.Figure.Height = Wildlife.Figure.HeightCap;
+            one.Figure.Measure(); // (crown and all, to the cap)
+            var f = new Walker { Rig = new HumanRig(one), Yaw = turned + MathF.PI, Pos = v.ToWorld((s.CentreOf(d, s.Get(d)) - N.Vector3.UnitY * (t.Size.Y / 2f - 0.01f)) * s.Grid.CellSize), View = new PersonView { Name = $"Tallest{people.Count}" } };
+            _game.Zone.AddChild(f.View);
+            f.View.Build(f.Rig, PersonView.Prepare(f.Rig));
+            Show(f, people.Count, 5f, 1f / 60f, 0f);
+            people.Add(f);
+            GD.Print($"(door wall: {one.Figure.Top:F2} m in {t.Id})");
+        }
+        foreach (int x in _drive.Wait(90)) yield return x;
+        foreach (var (name, _, look, _) in views)
+        {
+            look();
+            foreach (int x in _drive.Wait(5)) yield return x;
+            foreach (int x in Shot($"{dir}/{name}-open.png")) yield return x;
+        }
+        Look(wide / 2f, tall / 2f, 17f);
+        foreach (int x in _drive.Wait(5)) yield return x;
+        foreach (int x in Shot($"{dir}/open.png")) yield return x;
+        GD.Print($"(door wall: {doors.Count} doors in {dir})");
     }
 }

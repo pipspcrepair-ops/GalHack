@@ -10,6 +10,9 @@ namespace GalHack.Physics.Engine;
 /// hash changed; every other chunk keeps its shape nodes, so the engine keeps their cooked
 /// shapes and only re-links the body's compound.
 ///
+/// A door's shapes are its own (<see cref="DoorCollider"/>), all there from the start: a swing switches them (<see cref="Swing"/>)
+/// and swaps nothing.
+///
 /// The same per-chunk colliders also furnish a cabin world's motionless copy of the interior.
 /// </summary>
 public sealed class StructureShapes
@@ -17,7 +20,20 @@ public sealed class StructureShapes
     CollisionObject3D _owner;
     readonly Dictionary<ChunkKey, (ulong hash, List<CollisionShape3D> shapes)> _chunks = new();
 
+    /// <summary>Each chunk's doors, by cell: what stands while the door is shut, and while it is open.</summary>
+    readonly Dictionary<ChunkKey, Dictionary<(int, int, int), (CollisionShape3D Shut, List<CollisionShape3D> Open)>> _doors = new();
+    /// <summary>Doors swung before their chunk's shapes were in (a structure set down whole), and how each stands now.</summary>
+    readonly Dictionary<(int, int, int), bool> _early = new();
+
     public StructureShapes(CollisionObject3D owner) => _owner = owner;
+
+    /// <summary>A door opened or shut: its own shapes are switched, nothing is swapped.</summary>
+    public void Swing(ChunkKey chunk, (int, int, int) cell, bool open)
+    {
+        if (!_doors.TryGetValue(chunk, out var doors) || !doors.TryGetValue(cell, out var d)) { _early[cell] = open; return; }
+        d.Shut.Disabled = open;
+        foreach (CollisionShape3D s in d.Open) s.Disabled = !open;
+    }
 
     public CollisionObject3D Owner => _owner;
     public int ShapeCount { get; private set; }
@@ -54,6 +70,7 @@ public sealed class StructureShapes
                 if (_chunks.Remove(key, out var old))
                 {
                     Free(old.shapes);
+                    _doors.Remove(key);
                     LastRebuilt++;
                 }
 
@@ -61,8 +78,13 @@ public sealed class StructureShapes
         {
             if (_chunks.TryGetValue(c.Chunk, out var had))
             {
-                if (had.hash == c.Hash) continue;
+                if (had.hash == c.Hash)
+                {
+                    foreach (DoorCollider d in c.Doors) Swing(c.Chunk, d.Cell, d.IsOpen); // (another door set where one stood may stand otherwise)
+                    continue;
+                }
                 Free(had.shapes);
+                _doors.Remove(c.Chunk);
             }
             if (c.IsEmpty)
             {
@@ -70,9 +92,18 @@ public sealed class StructureShapes
                 LastRebuilt++;
                 continue;
             }
-            var shapes = new List<CollisionShape3D>(c.Boxes.Count + c.Hulls.Count);
-            foreach (BoxCollider box in c.Boxes)
-                shapes.Add(new CollisionShape3D { Shape = new BoxShape3D { Size = box.Size.ToGodot() }, Position = box.Center.ToGodot() });
+            var shapes = new List<CollisionShape3D>(c.Boxes.Count + c.Hulls.Count + c.Doors.Count);
+            static CollisionShape3D Boxed(BoxCollider box, bool off = false) => new() { Shape = new BoxShape3D { Size = box.Size.ToGodot() }, Position = box.Center.ToGodot(), Disabled = off };
+            foreach (BoxCollider box in c.Boxes) shapes.Add(Boxed(box));
+            foreach (DoorCollider d in c.Doors)
+            {
+                bool open = _early.Remove(d.Cell, out bool now) ? now : d.IsOpen;
+                var door = (Shut: Boxed(d.Shut, open), Open: d.Open.Select(b => Boxed(b, !open)).ToList());
+                if (!_doors.TryGetValue(c.Chunk, out var doors)) _doors[c.Chunk] = doors = new();
+                doors[d.Cell] = door;
+                shapes.Add(door.Shut);
+                shapes.AddRange(door.Open);
+            }
             foreach (HullCollider hull in c.Hulls)
                 shapes.Add(new CollisionShape3D { Shape = new ConvexPolygonShape3D { Points = hull.Points.Select(p => p.ToGodot()).ToArray() } });
             // A shape never processes: set apart from its body's mode, a zone parked or woken (ProcessMode) doesn't visit
