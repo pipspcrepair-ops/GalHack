@@ -64,13 +64,18 @@ public partial class PowerTest : Node
     IEnumerable<int> Scenario()
     {
         GameData data = GameData.Shared;
-        Model(data);
-        Fuels(data);
-        JumpFuels(data);
-        Sun(data);
-        Shield(data);
-        Drives(data);
-        Start(data);
+        if (OS.GetCmdlineUserArgs().Contains("--fleet")) { Fleet(data); yield break; }
+        bool brief = OS.GetCmdlineUserArgs().Contains("--short");
+        if (!brief)
+        {
+            Model(data);
+            Fuels(data);
+            JumpFuels(data);
+            Sun(data);
+            Shield(data);
+            Drives(data);
+            Start(data);
+        }
         if (OS.GetCmdlineUserArgs().Contains("--pure")) yield break;
 
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
@@ -80,6 +85,11 @@ public partial class PowerTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         GD.Print($"-- in the world: {_game.World} --");
+        if (brief) // (on a craft whose shield is heavy enough to leave it short)
+        {
+            foreach (int x in Short(data)) yield return x;
+            yield break;
+        }
         foreach (int x in Flight(data)) yield return x;
         foreach (int x in Hover(data)) yield return x;
         foreach (int x in Armed(data)) yield return x;
@@ -119,7 +129,7 @@ public partial class PowerTest : Node
         double Leak(double seconds) => p.CapacityMJ * rules.LeakPerHour * seconds / 3600;
         double Idle(PowerState st, Int3 c, Block b) => 0;
 
-        Check(core > 0 && bank > core && Math.Abs(p.CapacityMJ - core - bank) < 1e-9 && p.ChargeMJ == 0 && Math.Abs(p.BankMW - p.CapacityMJ / s.Grid.BankSeconds) < 1e-12,
+        Check(core > 0 && bank > core && Math.Abs(p.CapacityMJ - core - bank) < 1e-9 && p.ChargeMJ == 0 && Math.Abs(p.BankMW - s.Blocks().Sum(b => s.TypeOf(b.block).GivesMW)) < 1e-12,
             $"its bank is the core's {core} MJ and the capacitor's {bank} MJ, giving out at most {p.BankMW:F2} MW; it starts empty");
         Run(p, 1, Idle);
         Check(p.Supply == 0 && p.ChargeMJ == 0 && p.OutputMW == 0, "no fuel in its storage and the bank empty: no power at all");
@@ -156,6 +166,17 @@ public partial class PowerTest : Node
         p.Tick(1.0 / 60, true, false, Idle);
         Check(Math.Abs(p.Supply - 0.5) < 1e-9 && Math.Abs(p.ChargeMJ - p.CapacityMJ) < 1e-6 && p.GeneratorMW > p.BankMW * 2,
             $"a load of twice the bank's {p.BankMW:F2} MW gets half ({p.Supply:P0}), though its generator makes {p.GeneratorMW:F1} MW");
+
+        // Short, what holds it up is paid first and the rest shares what is left.
+        p.AddLoad(p.BankMW * 2);
+        p.Tick(1.0 / 60, true, false, (st, c, b) => st == PowerState.Lifting ? 0.25 : 0);
+        Check(p.Held == 1 && p.Short && Math.Abs(p.Supply - (p.BankMW - 0.25 * thrusters) / (p.BankMW * 2)) < 1e-9,
+            $"asked for that and its lift, it pays the lift in full and shares the rest: {p.Held:P0} and {p.Supply:P0}");
+
+        // A shot is paid at once off the bank, all of it or nothing.
+        double full1 = p.ChargeMJ;
+        Check(p.Pay(1) && Math.Abs(full1 - p.ChargeMJ - 1) < 1e-9 && !p.Pay(p.ChargeMJ + 0.01) && Math.Abs(full1 - p.ChargeMJ - 1) < 1e-9, "a 1 MJ shot comes off its charge at once; one it can't pay takes nothing");
+        p.ChargeMJ = full1;
 
         // Run dry: the constructor works on the bank's charge alone, then at full throttle the bank empties and nothing works.
         foreach (ItemDef f in rules.Fuels) storage.Remove(f.Id, storage.Count(f.Id));
@@ -213,15 +234,14 @@ public partial class PowerTest : Node
         Check(r.Supply < 0.5 && r.BankMW < thruster, $"but a thruster at full throttle gets {r.Supply:P0} of its {thruster * 1000:F0} kW: the core gives out {r.BankMW * 1000:F0} kW at most");
         Run(r, 1, (st, c, b) => st == PowerState.Gravity ? 1 : 0);
         double gravity = -data.Catalogue.CoreType.Power;
-        Check(r.Supply < 1 && r.BankMW < gravity, $"nor its gravity: {gravity * 1000:F0} kW, {r.Supply:P0} of it met (owner, 12 Dec: gravity needs power)");
+        Check(!r.Runs(gravity) && r.BankMW < gravity, $"nor its gravity: {gravity * 1000:F0} kW (owner, 12 Dec: gravity needs power)");
         StructureStats bare1 = StructureStats.Compute(lit), banked = StructureStats.Compute(s);
         Check(bare1.Powered && bare1.BankMW < bare1.PowerUse && banked.BankMW >= banked.PowerUse && banked.BankMJ == core + bank,
             $"its stats read the same: the core's {bare1.BankMW * 1000:F0} kW short of a {bare1.PowerUse * 1000:F0} kW load, a T1 capacitor's bank giving {banked.BankMW:F2} MW of {banked.PowerUse:F2}");
 
-        // Phase 2's devices: their costs are in the data, drawing nothing while idle.
-        Check(rules.Draw.TryGetValue("turret", out var turret) && turret.Any(r => r.State == PowerState.Idle && r.Share == 0) && turret.Any(r => r.State == PowerState.Firing && r.Share == 1)
-              && rules.Draw.TryGetValue("shield", out var shield) && shield.Any(r => r.State == PowerState.Recharging) && rules.ShieldFoldPerHp > 0,
-            $"turrets (idle nothing, tracking, firing) and shields (up, recharging, {rules.ShieldFoldPerHp} fold crystal a hit point) have their draw in the data");
+        // Guns pay by the shot and draw nothing else, at work or at rest.
+        Check(!rules.Draw.ContainsKey("turret") && !rules.Draw.ContainsKey("weapon") && data.Catalogue.Type("gun-cannon").FullLoad > 0 && data.Catalogue.Type("gun-cannon").Power == 0,
+            $"guns and turrets have no standing draw: a cannon's full load is its shots', {data.Catalogue.Type("gun-cannon").FullLoad:F2} MW");
     }
 
     // ---- Generator fuel ---------------------------------------------------------------------------------
@@ -292,12 +312,14 @@ public partial class PowerTest : Node
     Structure Craft(GameData data, int seed, bool banked)
     {
         float g = _game.Zone.Physics.Zone.Strength;
-        Structure s = null;
-        for (int i = 0; i < 8 && s == null; i++) s = SmallCraft.Roll(data.Catalogue, CraftRole.Scout, CraftStyle.Freeholder, seed + i, g);
-        if (s == null) throw new InvalidOperationException("no scout rolled");
-        if (!banked)
-            foreach (Int3 p in s.Blocks().Where(b => s.TypeOf(b.block).Function == "capacitor").Select(b => b.pos).ToList()) s.Clear(p);
-        return s;
+        for (int i = 0; i < 16; i++)
+        {
+            if (SmallCraft.Roll(data.Catalogue, CraftRole.Scout, CraftStyle.Freeholder, seed + i, g) is not { } s) continue;
+            if (!banked)
+                foreach (Int3 p in s.Blocks().Where(b => s.TypeOf(b.block).Function == "capacitor").Select(b => b.pos).ToList()) s.Clear(p);
+            if (Building.Refused(s).Count == 0) return s; // (on some, jets or a lamp hang on a capacitor)
+        }
+        throw new InvalidOperationException("no scout rolled");
     }
 
     /// <summary>A structure set down landed on flat ground near the start.</summary>
@@ -429,13 +451,16 @@ public partial class PowerTest : Node
         v.Storage.Add("energy-cell", 30);
         _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         _game.Survivor.Sit(v);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        double idle = v.Power.DrawMW; // on the ground: its chair and its lights
         _game.Controls.Hold(Key.W);
         foreach (int x in _drive.Wait(30)) yield return x;
         _game.Controls.Hold(Key.W, false);
         foreach (int x in _drive.Wait(90)) yield return x;
         double plates = v.Structure.Blocks().Where(b => v.Structure.TypeOf(b.block).Function == "hover").Sum(b => -v.Structure.TypeOf(b.block).Power);
         float riding = v.AboveGround;
-        Check(!v.Controller.Frozen && !v.Body.OnFloor && v.Power.DrawMW >= plates - 1e-9, $"riding its plates ({riding:F1} m up), held off the ground, they draw their {plates:F3} MW ({v.Power.DrawMW:F3} in all)");
+        float used = v.Flight.Stats.Weight / v.Flight.Stats.UpwardThrust;
+        Check(!v.Controller.Frozen && !v.Body.OnFloor && used is > 0 and <= 1 && Math.Abs(v.Power.DrawMW - idle - plates * used) < 0.1 * plates, $"riding its plates ({riding:F1} m up), held off the ground, they draw by the {used:P0} of their lift in use: {v.Power.DrawMW - idle:F3} MW for {plates * used:F3}, of their {plates:F3}");
         foreach (ItemDef f in data.Power.Fuels) v.Storage.Remove(f.Id, v.Storage.Count(f.Id));
         v.Power.BurningUnits = 0;
         v.Power.ChargeMJ = 0; // STAGING: run dry

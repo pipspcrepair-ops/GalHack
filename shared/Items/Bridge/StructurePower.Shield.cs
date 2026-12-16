@@ -44,7 +44,7 @@ public sealed partial class StructurePower
     void TickShield(double dt, bool on)
     {
         _sinceHit += dt;
-        if (!on || !ShieldsOn || Supply <= 0 || ShieldMaxHp <= 0)
+        if (!Live || !ShieldsOn || ShieldMaxHp <= 0) // (a short share only stops it building)
         {
             ShieldHp = 0; // down: it builds up again from nothing
             return;
@@ -76,8 +76,7 @@ public sealed partial class StructurePower
 
     /// <summary>
     /// Starts a drive spooling for a jump of so far (AU or LY). Null when it starts; else what stops it, as the console
-    /// shows it: NOT FITTED, SPOOLING, SHIELDS UP, OUT OF RANGE (past what one jump of its best block goes), NO FUEL
-    /// (less than the jump burns in core storage) or NO POWER.
+    /// shows it: NOT FITTED, SPOOLING, SHIELDS UP, or what <see cref="JumpFault"/> says. A refusal draws nothing.
     /// </summary>
     public string Engage(string function, double distance)
     {
@@ -85,21 +84,33 @@ public sealed partial class StructurePower
         if (Spooling != null) return "SPOOLING";
         if (ShieldUp) return "SHIELDS UP";
         if (JumpFault(function, distance) is string far) return far;
-        if (Supply <= 0) return "NO POWER";
         (Spooling, SpoolLeft, _jump) = (function, _rules.Drives[function].Spool, distance);
         return null;
     }
 
     /// <summary>
-    /// Whether a drive can make a jump of so far (AU or LY): OUT OF RANGE past what one jump of its best block goes, NO FUEL with
-    /// less in core storage than the jump burns, else null. The one answer for the console, the map and the spool; the gauge
+    /// Whether a drive can make a jump of so far (AU or LY) now: OUT OF RANGE past what one jump of its best block goes, NO FUEL with
+    /// less in core storage than the jump burns, NO POWER with none to give, NO CHARGE with less in its bank than its whole spool
+    /// takes (<see cref="SpoolMJ"/>), else null. The one answer for the console, the map and the spool; the gauge
     /// (<see cref="Range"/>) shows the reach it allows.
     /// </summary>
     public string JumpFault(string function, double distance)
     {
         if (Range(function) is not { } range) return "NOT FITTED";
         if (JumpReach(function) < distance) return "OUT OF RANGE";
-        return range.Reach < distance ? "NO FUEL" : null;
+        if (range.Reach < distance) return "NO FUEL";
+        if (!Live) return "NO POWER";
+        return ChargeMJ < SpoolMJ(function) - 1e-9 ? "NO CHARGE" : null;
+    }
+
+    /// <summary>The charge a drive's whole spool takes, MJ: what every fitted block of it draws, for its spool's seconds.</summary>
+    public double SpoolMJ(string function)
+    {
+        Refresh();
+        double mw = 0;
+        foreach (Load l in _loads)
+            if (_s.TypeOf(l.Block).Function == function) mw += l.Mw;
+        return mw * _rules.Drives[function].Spool;
     }
 
     /// <summary>Calls a spooling drive off: it winds down and nothing burns.</summary>

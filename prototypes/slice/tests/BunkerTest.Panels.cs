@@ -184,8 +184,8 @@ public partial class BunkerTest
             for (double t = 0; t < 400 * 3600; t += step)
             {
                 p.Sun = sky * Math.Clamp(Game.Zone.ToSunAt(at, now + t / day).Y, 0, 1);
-                p.Tick(step, true, false, (state, _, b) => state == PowerState.On || state == PowerState.Lit && !b.Off ? 1 : 0);
-                if (p.Supply < 1 - 1e-9) return t / 3600;
+                p.Tick(step, true, false, (state, _, b) => state is PowerState.On or PowerState.Airing || state == PowerState.Lit && !b.Off ? 1 : 0);
+                if (!p.Live || p.Short) return t / 3600;
             }
             return double.PositiveInfinity;
         }

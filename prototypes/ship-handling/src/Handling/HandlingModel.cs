@@ -103,8 +103,9 @@ public static class HandlingModel
     }
 
     /// <param name="carried">Tonnes parked on it (other craft riding it): its thrust has to move them too.</param>
-    /// <param name="power">The share of their power its devices get (1: all they ask for): thrusters, gyros and hover plates give that share of what they can.</param>
-    public static HandlingStats Compute(IVesselStructure s, FlightConditions where, Tunables t, float carried = 0f, float power = 1f)
+    /// <param name="power">The share of their power what pushes and turns it gets (1: all they ask for): thrusters and gyros give that share of what they can.</param>
+    /// <param name="lift">The share of its power what holds it up gets: its hover plates, or of its upward thrust the part its weight takes, which is paid first.</param>
+    public static HandlingStats Compute(IVesselStructure s, FlightConditions where, Tunables t, float carried = 0f, float power = 1f, float lift = 1f)
     {
         float mass = Mass(s) + carried;
 
@@ -113,7 +114,11 @@ public static class HandlingModel
         var thrust = new float[6];
         foreach (var thruster in s.Thrusters)
             for (int d = 0; d < 6; d++)
-                thrust[d] += power * thruster.Thrust * Mathf.Max(0f, thruster.Facing.Normalized().Dot(Directions[d]));
+                thrust[d] += thruster.Thrust * Mathf.Max(0f, thruster.Facing.Normalized().Dot(Directions[d]));
+
+        // Its weight's worth of the upward thrust is lift, on its own share; all the rest is push.
+        float holding = s.HoverMode ? 0f : Mathf.Min(thrust[(int)Direction.Up], mass * where.Gravity);
+        for (int d = 0; d < 6; d++) thrust[d] = d == (int)Direction.Up ? lift * holding + power * (thrust[d] - holding) : power * thrust[d];
 
         float torque = 0f;
         foreach (var gyro in s.Gyros) torque += power * gyro.Torque;
@@ -122,7 +127,7 @@ public static class HandlingModel
         float hoverLift = 0f, ride = 0f;
         foreach (var engine in s.HoverEngines)
         {
-            hoverLift += power * engine.Lift;
+            hoverLift += lift * engine.Lift;
             ride += engine.RideHeight;
         }
         if (s.HoverEngines.Count > 0) ride /= s.HoverEngines.Count;

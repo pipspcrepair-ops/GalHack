@@ -50,11 +50,11 @@ public static partial class BlueprintSet
     {
         Structure s = d.S;
         StructureStats st = StructureStats.Compute(s);
-        double need = (st.PowerUse - st.BankMW) * s.Grid.BankSeconds; // MJ
+        double need = st.PowerUse - st.BankMW; // MW
         if (need <= 1e-9) return;
         float reach = s.Mode == CoreMode.Base ? float.PositiveInfinity : MathF.Max(LiftReach, LiftOff(s)); // (a base has no lift to keep)
         var tiers = s.Catalogue.Types.Where(t => t?.Function == "capacitor" && t.Charge > 0)
-            .Select(t => (Type: t, Count: (int)Math.Ceiling(need / t.Charge - 1e-9)))
+            .Select(t => (Type: t, Count: (int)Math.Ceiling(need / t.GivesMW - 1e-9)))
             .OrderBy(o => o.Count * o.Type.Mass).ThenBy(o => o.Count).ThenBy(o => o.Type.Charge);
         foreach (var (t, count) in tiers)
         {

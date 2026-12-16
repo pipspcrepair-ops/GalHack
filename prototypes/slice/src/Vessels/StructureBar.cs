@@ -48,7 +48,7 @@ public sealed class StructureBar
     readonly List<(Int3 At, BlockType Type)> _running = new();
     StructureWork _work;
     readonly Dictionary<Int3, Gun> _loaded = new();
-    /// <summary>Each gun block's seconds of firing left (a cadence after each shot), or working part's (a pulse after the trigger), while it draws its power.</summary>
+    /// <summary>Each gun block's seconds of firing left (a cadence after each shot), its barrels spinning, or working part's (a pulse after the trigger), while it draws its power.</summary>
     readonly Dictionary<Int3, double> _firing = new();
     /// <summary>The switched kinds with any of their blocks on (a block switched changes the structure, so this follows).</summary>
     readonly HashSet<string> _lit = new(StringComparer.Ordinal);
@@ -198,7 +198,7 @@ public sealed class StructureBar
     /// <summary>Whether a kind of the bar's devices may work now: the structure has power to give (each draws its share of it as it works).</summary>
     public bool Powered(BarKind kind) => _v.Powered;
 
-    /// <summary>Is the gun at this cell firing (a cadence after its last shot): it draws its power while it is.</summary>
+    /// <summary>Is the gun or working part at this cell at work (a gun a cadence after its last shot): a part draws its power while it is, a gun pays by the shot.</summary>
     public bool Firing(Int3 at) => _firing.TryGetValue(at, out double left) && left > 0;
 
     /// <summary>The guns' firing runs down with time (the power tick calls this).</summary>
@@ -216,8 +216,8 @@ public sealed class StructureBar
     // ---- Guns -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// A gun block's magazine and cadence (shared/Arms' Gun), its ammo taken from core storage; a gun with no ammo (an energy weapon,
-    /// design section 15) loads from the structure's power, which it draws as it fires.
+    /// A gun block's magazine and cadence (shared/Arms' Gun), its ammo taken from core storage (a gun with none, an energy weapon,
+    /// fires on its power alone); each shot's energy is paid at once off the structure's bank, and a shot it can't pay isn't fired.
     /// </summary>
     Gun GunAt(Int3 at, WeaponDef def)
     {
@@ -225,6 +225,7 @@ public sealed class StructureBar
         var items = _v.Zone.Data.Items;
         gun = new Gun(def)
         {
+            Pay = () => _v.Power.Pay(def.Energy),
             Take = (id, n) => id == "" ? n : _v.Storage.Remove(id, n),
             Available = id => id == "" ? 1 : _v.Storage.Count(id),
             RoundsOf = id => items.TryGet(id, out var it) && it.Rounds > 0 ? it.Rounds : 1,

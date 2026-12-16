@@ -1,31 +1,36 @@
 // Structure power (design section 13, owner 15 Nov and 7 Dec): generators charge capacitors, and every device
 // draws from the capacitors by what it is doing right now, never straight from a generator; idle draws nothing.
 // Generators burn fuel from core storage (the cargo containers: there are no fuel tanks) to keep the capacitors
-// charged, up to their output, so the burn follows the load. Empty capacitors and no fuel: everything stops,
-// the core's gravity with it (owner, 12 Dec: "Gravity needs power, definitely").
+// charged, up to their output, so the burn follows the load. Short of power, what "first" names comes off the top
+// (what holds a structure up, its core's gravity, its Life Support, its lights) and every other device shares the
+// rest, so a ship sinks only when its generators and its bank can't hold its weight. Empty capacitors and nothing
+// making power: everything stops, the core's gravity with it (owner, 12 Dec: "Gravity needs power, definitely").
 //
 //   fuelUnitMJ  the energy in one unit of generator fuel (items.json "fuel"), MJ. A unit is Empyrion's
 //               kWh: an hour at 1 kW, and 1 kW is 0.0005 MW on components.json's scale, so 1.8 MJ.
 //               Empyrion's fuel values and burn rates read straight across.
 //   leakPerHour the share of a capacitor bank's full charge it loses an hour, whatever it is doing (owner, 12 Nov:
 //               capacitors leak). The bank itself is the blocks' (components.json "charge": the core's own meagre
-//               1.8 MJ, an hour of a light; capacitors T1 to T4), and it gives out at most its charge over grids.json
-//               bankSeconds a second. Generators top it up and pause once it is full until a device draws (T4.11).
+//               1.8 MJ, an hour of a light; capacitors T1 to T4), each giving its charge out in the seconds beside it
+//               ("chargeSeconds"). Generators top it up and pause once it is full until a device draws (T4.11).
 //   draw        what makes a device of each function draw, as shares of its block's power (MW at full
-//               load, components.json). The live measures: throttle (its share of the thrust in its
-//               direction), turning (the gyros' share of their turn), hovering (plates holding the
-//               craft up), lit (a light or spotlight switched on), working (a constructor with a run under way; a
-//               replicator making food, F36's), seated (a chair someone sits in), on (whenever the structure has power), firing (a gun
-//               for a cadence after each shot, its ammo from core storage; a drill, mining laser or
-//               harvester while the chair bar's trigger runs it, and a pulse after), up and recharging (a
-//               shield holding, or filling), engaged (a drive spooling), gravity (a core's gravity switched on;
-//               it holds only while its draw is met in full, so a core's own charge, giving out less, never
-//               holds it alone), healing (a cryopod healing a hurt sleeper standing in it). Idle and tracking are turrets',
-//               which have no aim of their own in the slice yet. A function not listed draws nothing:
-//               containers, doors, pads, ladders.
+//               load, components.json): what is asked of it, never what it got. The live measures: lifting (a thruster's
+//               share of the thrust in its direction that carries the ship's weight), throttle (the rest of the share
+//               asked of it), turning (the gyros' share of their turn), hovering (the share of the plates' lift in
+//               use), lit (a light or spotlight switched on), airing (Life Support, whenever the structure has power),
+//               working (a constructor with a run under way, a deconstructor or blueprint factory at work; a
+//               replicator making food, F36's), seated (a chair someone sits in), on (whenever the structure has
+//               power), firing (a drill, mining laser or harvester while the chair bar's trigger runs it, and a pulse
+//               after), up and recharging (a shield holding, or filling), engaged (a drive spooling), gravity (a core's
+//               gravity switched on: it holds while there is power and a bank that gives out its draw, which a core's
+//               own charge never does), healing (a cryopod healing a hurt sleeper standing in it). A function not
+//               listed draws nothing: containers, doors, pads, ladders. Guns and turrets aren't here: each shot is paid
+//               at once off the bank (shared/Arms' mounted.json "energy").
+//   first       the measures paid first when power is short.
 //   drives      the jump fuels, from core storage: the item each drive burns, how many per AU (warp drive,
 //               in a system) or per light year (fold drive, between stars), and the seconds it spools on
-//               its block's power before it jumps. Shields must be down to jump. A drive with a reach jumps no
+//               its block's power before it jumps. It starts only with that whole spool's charge in the bank: its
+//               power times these seconds, over every block of it fitted. Shields must be down to jump. A drive with a reach jumps no
 //               further than its best block's at a time: reach is a range, 2.5 times a tier (warp T1 15 AU, T2
 //               37.5; fold T1 30 LY, T2 75; docs/device-sizes-table.md).
 //   shield      a structure's shield takes hits before its hull. By block: its hit points and recharge per
@@ -45,21 +50,21 @@
   "fuelUnitMJ": 1.8,
   "leakPerHour": 0.1,
   "draw": {
-    "thruster": { "throttle": 1 },
+    "thruster": { "lifting": 1, "throttle": 1 },
     "gyro": { "turning": 1 },
     "hover": { "hovering": 1 },
     "light": { "lit": 1 },
     "spotlight": { "lit": 1 },
     "constructor": { "working": 1 },
+    "deconstructor": { "working": 1 },
+    "factory": { "working": 1 },
     "replicator": { "working": 1 },
     "refrigeration": { "on": 1 },
     "fridge": { "on": 1 },
     "chair": { "seated": 1 },
     "forecast": { "on": 1 },
-    "life-support": { "on": 1 },
+    "life-support": { "airing": 1 },
     "cryopod": { "healing": 1 },
-    "turret": { "idle": 0, "tracking": 0.3, "firing": 1 },
-    "weapon": { "idle": 0, "firing": 1 },
     "shield": { "up": 0.1, "recharging": 1 },
     "warp-drive": { "engaged": 1 },
     "fold-drive": { "engaged": 1 },
@@ -69,6 +74,7 @@
     "comms": { "on": 1 },
     "core": { "gravity": 1 }
   },
+  "first": [ "lifting", "hovering", "gravity", "airing", "lit" ],
   "drives": {
     "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 6, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },
     "fold-drive": { "fuel": "fold-crystal", "per": 1, "unit": "LY", "spool": 15, "reach": { "fold-drive-t1": 30, "fold-drive-t2": 75 } }

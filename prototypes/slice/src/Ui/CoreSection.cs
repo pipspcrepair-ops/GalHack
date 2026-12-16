@@ -440,7 +440,7 @@ public sealed class StructureSection : IMenuSection
         Row("MASS", $"{st.Mass:F2} t · {st.Blocks} BLOCKS", C.Text);
         // The live power: the capacitor's charge (and a bar), the generators' output against the draw, the fuel's time at that draw.
         StructurePower p = v.Power;
-        bool shortOf = v.PowerOn && p.Supply < 1;
+        bool shortOf = v.PowerOn && p.Short;
         Row("CAPACITOR", $"{p.ChargeMJ:F1} / {p.CapacityMJ:F0} MJ", p.ChargeMJ > 1e-6 ? C.Text : C.Danger);
         g.Bar(new Rect2(x, y - 6, width, 6), p.ChargeMJ, Math.Max(1e-6, p.CapacityMJ), shortOf ? C.Danger : C.Good, 20);
         y += 6;

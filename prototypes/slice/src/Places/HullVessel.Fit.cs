@@ -350,7 +350,7 @@ public sealed partial class HullVessel
         var all = S.Blocks().Where(b => !b.block.IsFiller).Select(b => S.TypeOf(b.block).Power).ToList();
         double use = all.Sum(p => -Math.Min(0f, p));
         Stack("generator", t => t.Power, all.Sum(p => Math.Max(0f, p)), use * 1.2 + 4, 2);
-        Stack("capacitor", t => t.Charge, StructureStats.Compute(S).BankMJ, use * S.Grid.BankSeconds, 1);
+        Stack("capacitor", t => (float)t.GivesMW, StructureStats.Compute(S).BankMW, use, 1);
     }
 
     /// <summary>

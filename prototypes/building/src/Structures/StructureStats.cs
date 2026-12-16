@@ -19,8 +19,8 @@ public sealed class StructureStats
     public double PowerOut, PowerUse; // MW, generation and full-load use
 
     /// <summary>
-    /// Its capacitor bank (only with a core): the MJ its core and capacitors hold, and the most it gives out at once, MW (its charge
-    /// over the grid's bank seconds). Every device draws from the bank, so this, not the generators, is what it can run at once.
+    /// Its capacitor bank (only with a core): the MJ its core and capacitors hold, and the most it gives out at once, MW (each block's
+    /// charge over the seconds it gives it out in). Every device draws from the bank, so this, not the generators, is what it can run at once.
     /// </summary>
     public double BankMJ, BankMW;
 
@@ -68,9 +68,10 @@ public sealed class StructureStats
                 st.StorageRaw += t.Storage;
             }
             st.BankMJ += t.Charge;
+            st.BankMW += t.GivesMW;
             if (!t.IsCore) st.CapacitorMJ += t.Charge;
             if (t.Power > 0) { st.PowerOut += t.Power; st.Generators++; }
-            else if (!(t.Switches && b.Off)) st.PowerUse += -t.Power;
+            else if (!(t.Switches && b.Off)) st.PowerUse += t.FullLoad;
             if (t.IsLight) st.Lights++;
             st.LifeSupportAir += t.Air;
             if (t.IsThruster)
@@ -81,8 +82,7 @@ public sealed class StructureStats
             }
         }
 
-        if (!st.HasCore) st.BankMJ = st.CapacitorMJ = 0;
-        st.BankMW = st.BankMJ / s.Grid.BankSeconds;
+        if (!st.HasCore) st.BankMJ = st.BankMW = st.CapacitorMJ = 0;
         st.CargoMass = s.CargoSu * s.Catalogue.CargoMassPerSu;
         st.Mass = st.BlockMass + st.CargoMass;
         st.StorageCapacity = Math.Min(st.StorageRaw, s.Grid.StorageCap);
