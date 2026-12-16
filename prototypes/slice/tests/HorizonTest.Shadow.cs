@@ -136,6 +136,7 @@ public partial class HorizonTest
         Locked();
         Binary();
         Cost(worlds);
+        Cooling(worlds);
     }
 
     // ---- The world's sphere at its true size ---------------------------------------------------------------------------

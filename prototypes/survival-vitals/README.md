@@ -26,7 +26,7 @@ Every number lives in `data/`. The model never hard-codes a rate, and unknown fi
 | `vitals.json` | Maxima, drain and restore rates, warning and harm lines for health, food, stamina, oxygen, body temperature and radiation; falls, lava, the death drop setting (read by the game's death path) and durability loss, movement speeds and mining |
 | `armor.json` | Light, medium, heavy and epic heavy suits (2, 3, 4 and 0 booster slots) and the eight boosters, as modifier sets |
 | `food.json` | The three replicator tiers with their efficiency, and the survival replicator's energy per unit of fuel |
-| `planet.json` | Climate, day and night swing, seeded weather, hazard zones, breathable rooms and cockpits, and the start |
+| `planet.json` | Climate, seeded weather, hazard zones, breathable rooms and cockpits, and the start |
 
 ## Test it
 
@@ -37,7 +37,7 @@ Every number lives in `data/`. The model never hard-codes a rate, and unknown fi
 `tests/VitalsTest.tscn` exits 0 if every check passes and 1 if any fails. It checks:
 - food drain walking, running, sprinting and mining against the data; stamina running dry costs no health; at zero food health drains and healing is blocked
 - every timed hazard (food, suit oxygen, holding your breath, cold, heat, radiation) flashes at least 3 s before health drains; lava flashes 12 m out; falls flash before the landing hurts, and a 4 m drop does neither
-- the frozen valley harms a light suit only once body temperature leaves the comfort band, an insulation booster makes it harmless by day and by night, and stepping out stops harm on the next tick
+- the frozen valley harms a light suit only once body temperature leaves the comfort band, an insulation booster makes it harmless, and stepping out stops harm on the next tick
 - radiation above 5 RAD drains health, a radiation booster cuts it, and just below the line nothing is lost
 - suit oxygen drains with the helmet on in no air (half as fast in thin air), not at all in breathable air, refills to exactly full in a room and in a cockpit; the helmet seals by itself, and low suit air in no air asks for air to be plugged in, which never overfills
 - feeding costs in proportion to hunger, higher tiers cost less, a short supply feeds part way, and with no fuel nothing is fed or taken

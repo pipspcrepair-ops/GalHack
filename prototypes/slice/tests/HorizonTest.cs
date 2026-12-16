@@ -48,6 +48,7 @@ public partial class HorizonTest : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
+        MinSpec.Apply(new Dictionary<string, string> { ["screen"] = "0" }); // --minspec=1: the minimum spec's 4 cores for the swing's cost (the run is windowless: no screen to pick)
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -77,6 +78,7 @@ public partial class HorizonTest : Node
         var drive = new Driver(_game);
         foreach (int x in drive.UntilPlaying()) yield return x;
         Wrapped(_game.Zone);
+        foreach (int x in WarmthCost(_game.Zone)) yield return x;
         GD.Print($"-- the horizon from high up, on {_game.World} --");
         var zone = _game.Zone;
         zone.Weather.Bridge.Calm = true;
