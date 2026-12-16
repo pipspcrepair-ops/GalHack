@@ -1,6 +1,6 @@
 # Riparian banks: what grows beside water, and what the ground is (study, 16 Dec 2026)
 
-Planning's settling of it (16 Dec), which wins over the study below: (1) "frozen" is the game's own frozen line (BiomeRules.cs `SnowC`, -10 °C, or the liquid's own freezing point), not a yearly mean under 0 °C, since the study's own willow banks [S3] stand where the mean is well below freezing; (2) a frozen bank is ice; (3) "tall dense reeds" means real heights, 2 to 4 m; (4) cracked mud stands on dry worlds' slow banks, with no seasonal rivers; (5) every width and cut-off marked "est." is a starting value for the job to tune, not a fact. The job is root-fix-tasks.md "Living banks, glowing seas and the pine band".
+Planning's settling of it (16 Dec), which wins over the study below: (1) "frozen" is the game's own frozen line (BiomeRules.cs `SnowC`, -10 °C, or the liquid's own freezing point), not a yearly mean under 0 °C, since the study's own willow banks [S3] stand where the mean is well below freezing; (2) a frozen bank is ice; (3) "reed" below stands for whatever waterside plant the world's own flora rolls, not always reeds (owner, 16 Dec), and a tall stand is 2 to 4 m; (4) cracked mud stands on dry worlds' slow banks, with no seasonal rivers; (5) every width and cut-off marked "est." is a starting value for the job to tune, not a fact. The job is root-fix-tasks.md "Living banks, glowing seas and the pine band".
 
 Sources are marked [S] with a URL, or "est." where I could not source a figure. Web searches used generic ecology terms only.
 
