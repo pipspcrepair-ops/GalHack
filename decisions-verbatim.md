@@ -529,4 +529,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Mining, exploring and raiding (16 Dec): "Yeah, while mining has its place, exploring and raiding is where a lot of the fun lives"
 - Rare parts (16 Dec): "Like, you can make the rare parts yourself, but they're costly and require rare ores to assemble"; then "Look to empyrion for advice on this"
 - The second power review (16 Dec), told its costs and what comes with them: "Yes, adopt them"
+- On the grav lift's cost (16 Dec): "The lift should be cheap"
 - Live bars on components (16 Dec, after "The bars and such on units don't mean any thing right now, they're static"; asked "Queue a job to make components' bars show real readings?"): "Yes, queue it"; then "The capacitors have multiple bars, so altogether they represent 100% of their capacity"
