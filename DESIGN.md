@@ -254,7 +254,7 @@ A base world type is what a world physically is: its temperature band, its air (
 
 - Planets form continents and oceans first, then biomes from temperature, humidity and altitude. Biomes meet and blend along their borders, so one continent can run from desert into forest into tundra.
 - Rivers run from high ground to the sea, with riparian biomes along their banks: reeds, wetlands, denser life and easy water.
-- Banks follow the world's life, warmth and wetness (owner, 16 Dec): tall, dense reeds on earth-like worlds where the water is slow and the bank low, glowing moss or spore marsh on worlds with alien life. Water with alien life in it glows faintly.
+- Banks follow the world's life, warmth and wetness (owner, 16 Dec): tall, dense reeds on earth-like worlds where the water is slow and the bank low, a strip of grass and trees by the water on dry worlds with life, glowing moss or spore marsh on worlds with alien life. Water with alien life in it glows faintly.
 - Single-biome worlds still vary their terrain with mesas, canyons, dunes, craters, plateaus, cliffs, sinkholes and ridges, so an ice world is never one flat sheet.
 
 **Themed planets and exotic locales**
