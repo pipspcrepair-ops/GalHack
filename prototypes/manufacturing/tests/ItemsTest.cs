@@ -266,6 +266,9 @@ public partial class ItemsTest : TestBase
         List<string> problems = items.Validate();
         foreach (string p in problems.Take(10)) Note("rule broken: " + p);
         Check(problems.Count == 0, $"the catalogue with deco keeps every design rule ({problems.Count} broken)");
+        var decon = new Deconstructor(items, items.Machines.Deconstructor, SharedStorage.Unbounded(items, "bench"), new GameRules());
+        var gives = deco.Pieces.Where(p => decon.ReturnsOf(items.BlockItem(p.Id), 1).Any(r => r.Key == "field-emitter")).Select(p => p.Id).ToList();
+        Check(gives.Count == 0, $"scrapping a deco piece never gives a field emitter, the costly part ({gives.Count} of {deco.Pieces.Count} do{(gives.Count > 0 ? ": " + string.Join(", ", gives) : "")})");
     }
 
     void TestNoCycles()
