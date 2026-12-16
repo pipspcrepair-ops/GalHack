@@ -105,6 +105,7 @@ public partial class BunkerTest : FocusScene
         Bodies();
         Mounded();
         Lasts();
+        Centred();
         Lit();
         Dusty();
         var items = Game.Zone.Data.Items;

@@ -44,7 +44,7 @@ public partial class BunkerTest
         Seen(false);
         foreach (int x in In("1-from-the-pod", new(pod, Eye, 1.1f), new(-0.5f, 1.2f, -4f))) yield return x;
         Seen(true);
-        foreach (int x in In("2-pod-room", new(2.6f, Eye, -2.1f), new(-1.6f, 1.2f, 1.6f))) yield return x;
+        foreach (int x in In("2-pod-room", new(3.2f, Eye, -2.2f), new(-1.8f, 2.1f, 1.4f))) yield return x;
         // Up the stairs through the way out's door, open as the sleeper stands at it.
         foreach (int x in Play.Drive.WalkTo(b.BeforeDoor, 0.2f, 12f, sprint: false, dig: false, hop: false)) yield return x;
         foreach (int x in Play.Drive.Wait(60)) yield return x;
@@ -60,9 +60,15 @@ public partial class BunkerTest
             foreach (int x in In(name, new(side * 1.4f, Eye, -1.6f), new(side * 6.8f, 1.1f, -0.4f))) yield return x;
             Seen(true);
         }
-        foreach (int x in In("5-generator-room", new(-5.2f, Eye, 2.2f), new(-7.6f, 1.2f, -0.6f))) yield return x;
-        foreach (int x in In("6-generator-room-door", new(-5.2f, Eye, -2.2f), new(-8f, 1.2f, 1.6f))) yield return x;
-        foreach (int x in In("7-bunk-room", new(5.2f, Eye, -2.2f), new(7.8f, 1.1f, 1.2f))) yield return x;
+        foreach (int x in In("5-generator-room", new(-4.8f, Eye, -2.2f), new(-7.6f, 2.1f, 0.6f))) yield return x;
+        foreach (int x in In("6-capacitor", new(-5.6f, Eye, 2.2f), new(-7.1f, 1.9f, -1.6f))) yield return x;
+        foreach (int x in In("7-bunk-room", new(4.8f, Eye, -2.2f), new(7.4f, 2.1f, 0.6f))) yield return x;
+        // Each ceiling from the floor straight under its middle, the stairs' from their landing.
+        Seen(false);
+        foreach (var (name, mid) in BuriedPlan.Rooms.Select(r => ($"18-ceiling-x{r.X0}", new Vector3((r.X0 + r.X1) * 0.5f, 0.6f, (r.Z0 + r.Z1) * 0.5f)))
+            .Append(("19-ceiling-stairs", new Vector3(BuriedPlan.WellMid, 0.6f, BuriedPlan.StepZ(0)))))
+            foreach (int x in Snap(name, b.At(mid), b.At(mid + Vector3.Up), b.At(mid + Vector3.Forward) - b.At(mid))) yield return x;
+        Seen(true);
         foreach (int x in In("8-bunk-room-table", new(7.2f, Eye, -2.2f), new(5.5f, 1.0f, 1.4f))) yield return x;
 
         // A grown body on a seat at the table, and one on each of two bunks, as the checks place them.

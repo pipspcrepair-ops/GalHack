@@ -22,7 +22,7 @@
     "biomassPerPlant": 2,
     // The starting kit in the bunker's locker: a few days' food and air, not a ship.
     "startKit": { "trail-ration": 4, "patch-kit": 2, "air-cell": 2, "biomass": 6 },
-    // The fuel in the bunker's storage, for its generator: its Life Support and its capacitor's leak burn about 1.4 biofuel an hour, so some 14 hours.
+    // The fuel in the bunker's storage, for its generator: its Life Support, its lights and its capacitor's leak draw 10 kW, so some 9 hours with no sun on its panels.
     "startFuel": { "biofuel": 20 },
     // What the sleeper has on the toolbar from the start, slot 1 first: nothing. They wake
     // empty-handed and make the Sleeper tool, free, in the suit fabricator.

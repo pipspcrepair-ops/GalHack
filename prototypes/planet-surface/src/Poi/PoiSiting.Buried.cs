@@ -40,6 +40,28 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
                 yield return (x, z);
         }
 
+        /// <summary>
+        /// Its ceiling lights' cells: one to every 4 m each way (one at least), each at the middle of its share, so they stand the same
+        /// about the room's centre lines whatever its size; where a middle falls between two cells, a pair side by side.
+        /// </summary>
+        public IEnumerable<(int X, int Z)> Lights()
+        {
+            static IEnumerable<int> Along(int lo, int hi)
+            {
+                int cells = hi - lo + 1, n = Math.Max(1, (cells + 2) / 4);
+                for (int i = 0; i < n; i++)
+                {
+                    // The middle of share i, in 2n-ths of a cell from the first cell's middle.
+                    int at = (2 * i + 1) * cells - n, down = at / (2 * n), rest = at % (2 * n);
+                    if (rest <= n) yield return lo + down;
+                    if (rest >= n) yield return lo + down + 1;
+                }
+            }
+            foreach (int x in Along(X0, X1))
+            foreach (int z in Along(Z0, Z1))
+                yield return (x, z);
+        }
+
         /// <summary>Its outside, walls and all, in the bunker's own frame, m.</summary>
         public Box Walls => new((X0 - 1) * Cell - Floor, (X1 + 1) * Cell + Floor, (Z0 - 1) * Cell - Floor, (Z1 + 1) * Cell + Floor);
     }
@@ -371,13 +393,13 @@ public static partial class PoiSiting
         // Their lockers, one a pod by slot, against the side walls (BuriedPlan.Lockers).
         foreach (var (x, z) in BuriedPlan.Lockers) b.AppendLine($"block {x} 1 {z} locker rot=+y{(x < 0 ? "+x" : "-x")}");
 
-        // Its lights, on the ceilings: red inside the way out, warm in each room.
-        foreach (var (x, z, light) in new[] { (WellLo, -2, "ff5a48"), (1, -1, "ffe3b0"), (-6, 1, "ffe3b0"), (7, 1, "ffe3b0") })
-            b.AppendLine($"block {x} {RoomTop - 1} {z} light rot=+z-y light={light}:steady");
+        // Its lights, on the ceilings, warm, about the middle of each room (BuriedPlan.Room.Lights).
+        foreach (var (x, z) in rooms.SelectMany(r => r.Lights()))
+            b.AppendLine($"block {x} {RoomTop - 1} {z} light rot=+z-y light=ffe3b0:steady");
 
         // The stairwell: a landing at the door, then a block in the stairs shape up each metre (two 0.5 m
         // steps, the riser the stairs always had), the ground outside meeting the top one's upper tread.
-        // Under the open sky its roof has fallen in; below ground it is roofed over, an orange light at the end of the roof.
+        // Under the open sky its roof has fallen in; below ground it is roofed over, a pair of orange lights across the end of the roof.
         for (int k = 0; k <= steps; k++)
         {
             int z = BuriedPlan.WellZ - 1 - k;
@@ -389,7 +411,7 @@ public static partial class PoiSiting
             b.AppendLine($"block {WellLo - 1} {(k == 0 ? 1 : k)}..{wallTop} {z} steel paint=wall");
             b.AppendLine($"block {WellHi + 1} {(k == 0 ? 1 : k)}..{wallTop} {z} steel paint=wall");
             if (roof) b.AppendLine($"block {WellLo - 1}..{WellHi + 1} {k + BuriedPlan.RoofAbove} {z} steel paint=wall");
-            if (roof && !roofed(k + 1)) b.AppendLine($"block {WellLo} {wallTop} {z} light rot=+z-y light=ffb066:steady");
+            if (roof && !roofed(k + 1)) b.AppendLine($"block {WellLo}..{WellHi} {wallTop} {z} light rot=+z-y light=ffb066:steady");
         }
         // A ramp off the top step's front edge, sunk into the ground outside: the way out meets the
         // ground on a slope you walk down, never a lip where the ground rounds off into the cut.

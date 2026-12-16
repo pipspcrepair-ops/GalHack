@@ -124,6 +124,20 @@ public partial class BunkerTest
         }
     }
 
+    /// <summary>Its ceiling lights, the same about the centre lines of the room they hang in, the stairs' across the well.</summary>
+    void Centred()
+    {
+        Structure s = Ruin.Structure;
+        var lights = s.Blocks().Where(q => s.TypeOf(q.block).IsLight).Select(q => q.pos).ToList();
+        var all = new List<(string Where, List<Int3> At, Func<Int3, Int3> Mirror)>();
+        foreach (BuriedPlan.Room r in BuriedPlan.Rooms)
+            all.Add(($"x {r.X0}..{r.X1}", lights.Where(p => r.Holds(p.X, p.Z)).ToList(), p => new Int3(r.X0 + r.X1 - p.X, p.Y, r.Z0 + r.Z1 - p.Z)));
+        all.Add(("stairs", lights.Where(p => p.Z < BuriedPlan.WellZ).ToList(), p => new Int3(BuriedPlan.WellLo + BuriedPlan.WellHi - p.X, p.Y, p.Z)));
+        // Across and along each by itself, so a room's lights are the same either side of both its centre lines.
+        bool Even(List<Int3> at, Func<Int3, Int3> mirror) => at.Count > 0 && at.All(p => mirror(p) is var m && at.Contains(new Int3(m.X, p.Y, p.Z)) && at.Contains(new Int3(p.X, p.Y, m.Z)));
+        Check(all.Sum(a => a.At.Count) == lights.Count && all.All(a => Even(a.At, a.Mirror)), $"every room's ceiling lights stand the same about its centre lines, the stairs' across the well ({string.Join("; ", all.Select(a => $"{a.Where}: {string.Join(", ", a.At)}"))})");
+    }
+
     /// <summary>Every light that burns in it is one of its lit light blocks', each in its block's own colour, and only while it has power; its pods' own glow aside.</summary>
     void Lit(string label = "")
     {
@@ -133,7 +147,7 @@ public partial class BunkerTest
         var blocks = s.Blocks().Where(q => s.TypeOf(q.block).IsLight && !q.block.Off).Select(q => q.pos).ToList();
         Vector3 In(Node3D n) => Ruin.Node.ToLocal(n.GlobalPosition);
         var stray = burning.Where(l => !blocks.Any(b => In(l).DistanceTo(new Vector3(b.X, b.Y, b.Z)) < 0.7f && l.LightColor.IsEqualApprox(ChunkMesher.Rgb(s.LightAt(b).Color)))).Select(l => $"{l.Name} at {In(l)}").ToList();
-        Check(blocks.Count == 5 && stray.Count == 0 && burning.Count == (Ruin.Powered ? blocks.Count : 0),
+        Check(blocks.Count == 8 && stray.Count == 0 && burning.Count == (Ruin.Powered ? blocks.Count : 0),
             $"{label}{(Ruin.Powered ? "its power on, each of its" : "its power gone, none of its")} {blocks.Count} light blocks burns, and no other light does ({burning.Count} burning{(stray.Count == 0 ? "" : $"; of no block: {string.Join(", ", stray)}")})");
     }
 
