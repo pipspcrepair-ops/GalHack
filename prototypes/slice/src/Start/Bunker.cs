@@ -74,7 +74,7 @@ public sealed class Bunker
         return bunker;
     }
 
-    // ---- The chamber's insides: cryopods and light --------------------------------------------
+    // ---- Its insides: cryopods, dust and motes (its lights are blocks of its blueprint's) ------------------------------------
 
     void Furnish()
     {
@@ -95,26 +95,16 @@ public sealed class Bunker
                 throw new InvalidOperationException($"the bunker's blueprint has no locker at {LockerOf(pod)}");
             Ruin.Own(LockerOf(pod), pod.Id.Block);
         }
-        // Long sealed: dust lying on the floor in drifts, and motes hanging in the lamplight.
-        var dustNoise = new NoiseTexture2D { Width = 256, Height = 256, Seamless = true, Noise = new FastNoiseLite { Frequency = 0.02f, Seed = 11 } };
-        var dust = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.52f, 0.47f, 0.40f, 0.55f), AlbedoTexture = dustNoise, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            Roughness = 1f, Uv1Scale = new Vector3(2f, 2f, 1f),
-        };
-        foreach (var (x, z, w, d) in new[] { (-1.6f, -0.6f, 3.2f, 2.2f), (1.9f, 0.6f, 2.2f, 1.6f), (0f, -2.0f, 1.6f, 0.6f), (-2.6f, 1.6f, 1.4f, 1.0f) })
-            at.AddChild(new MeshInstance3D { Name = "Dust", Mesh = new PlaneMesh { Size = new Vector2(w, d) }, Position = new Vector3(x, 0.268f, z), MaterialOverride = dust, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        at.AddChild(new CpuParticles3D
-        {
-            Name = "Motes", Position = new Vector3(0f, 1.6f, 0f), Amount = 60, Lifetime = 12f, Preprocess = 12f,
-            EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(3f, 1.3f, 2f),
-            Gravity = new Vector3(0f, -0.01f, 0f), InitialVelocityMin = 0.01f, InitialVelocityMax = 0.04f, Spread = 180f,
-            Mesh = new QuadMesh { Size = new Vector2(0.012f, 0.012f), Material = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.85f, 0.75f, 0.5f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled } },
-        });
-        // Dim emergency light: red at the door, the working pod's cold glow, a lamp over the locker.
-        at.AddChild(new OmniLight3D { Name = "Emergency", Position = new Vector3(0f, 2.6f, -2f), LightColor = new Color(1f, 0.25f, 0.18f), LightEnergy = 1.2f, OmniRange = 7f, ShadowEnabled = true });
-        at.AddChild(new OmniLight3D { Name = "Lamp", Position = new Vector3(-2.2f, 2.8f, 0f), LightColor = new Color(1f, 0.9f, 0.75f), LightEnergy = 0.9f, OmniRange = 6f });
-        at.AddChild(new OmniLight3D { Name = "Stairs", Position = new Vector3(0f, 2.2f, BuriedPlan.StepZ(Math.Max(1, Plan.Steps / 2))), LightColor = new Color(1f, 0.6f, 0.3f), LightEnergy = 0.7f, OmniRange = 6f });
+        // Long sealed: dust lying in drifts on every room's bare floor, and motes hanging in the lamplight.
+        at.AddChild(new BunkerDust { Name = "Dust", Structure = Ruin.Structure, Over = BuriedPlan.Rooms.SelectMany(r => r.Cells()).Select(c => new Int3(c.X, 1, c.Z)).ToHashSet() });
+        var mote = new QuadMesh { Size = new Vector2(0.012f, 0.012f), Material = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.85f, 0.75f, 0.5f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled } };
+        foreach (BuriedPlan.Room r in BuriedPlan.Rooms)
+            at.AddChild(new CpuParticles3D
+            {
+                Name = "Motes", Position = new Vector3((r.X0 + r.X1) * 0.5f, BuriedPlan.RoomTop * 0.5f, (r.Z0 + r.Z1) * 0.5f), Amount = r.Cells().Count() * 12 / 7, Lifetime = 12f, Preprocess = 12f,
+                EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3((r.X1 - r.X0) * 0.5f, 1.3f, (r.Z1 - r.Z0) * 0.5f),
+                Gravity = new Vector3(0f, -0.01f, 0f), InitialVelocityMin = 0.01f, InitialVelocityMax = 0.04f, Spread = 180f, Mesh = mote,
+            });
     }
 }
 

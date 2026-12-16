@@ -35,19 +35,30 @@ public partial class BunkerTest
             GetViewport().GetTexture().GetImage().SavePng(Path.Combine(Pictures, $"{name}.png"));
             GD.Print($"SHOT {name}: {Game.World}");
         }
+        void Seen(bool seen) { foreach (Node3D part in Game.Figure.GetChildren().OfType<Node3D>()) part.Visible = seen; } // (the figure's own flag is the game's each frame)
         IEnumerable<int> In(string name, Vector3 eye, Vector3 look) => Snap(name, b.At(eye), b.At(look));
 
         foreach (int x in OutOf(Game.PodOf(Game.Local))) yield return x;
         const float Eye = BuriedPlan.Floor + 1.62f;
         float pod = BuriedPlan.Pods[2];
+        Seen(false);
         foreach (int x in In("1-from-the-pod", new(pod, Eye, 1.1f), new(-0.5f, 1.2f, -4f))) yield return x;
+        Seen(true);
         foreach (int x in In("2-pod-room", new(2.6f, Eye, -2.1f), new(-1.6f, 1.2f, 1.6f))) yield return x;
+        // Up the stairs through the way out's door, open as the sleeper stands at it.
+        foreach (int x in Play.Drive.WalkTo(b.BeforeDoor, 0.2f, 12f, sprint: false, dig: false, hop: false)) yield return x;
+        foreach (int x in Play.Drive.Wait(60)) yield return x;
+        Seen(false);
+        foreach (int x in In("11-stairs", new(-0.5f, Eye, -0.9f), new(-0.5f, 1.7f, -5f))) yield return x;
+        Seen(true);
         // Through each side door, stood back from it as it opens for the sleeper.
         foreach (var (name, side) in new[] { ("3-into-the-generator-room", -1f), ("4-into-the-bunk-room", 1f) })
         {
             foreach (int x in Play.Drive.WalkTo(b.At(new Vector3(side * 2.3f, BuriedPlan.Floor, -1.5f)), 0.2f, 12f, sprint: false, dig: false, hop: false)) yield return x;
             foreach (int x in Play.Drive.Wait(60)) yield return x;
-            foreach (int x in In(name, new(side * 2.0f, Eye, -1.4f), new(side * 6.8f, 1.1f, -0.6f))) yield return x;
+            Seen(false);
+            foreach (int x in In(name, new(side * 1.4f, Eye, -1.6f), new(side * 6.8f, 1.1f, -0.4f))) yield return x;
+            Seen(true);
         }
         foreach (int x in In("5-generator-room", new(-5.2f, Eye, 2.2f), new(-7.6f, 1.2f, -0.6f))) yield return x;
         foreach (int x in In("6-generator-room-door", new(-5.2f, Eye, -2.2f), new(-8f, 1.2f, 1.6f))) yield return x;
@@ -83,8 +94,7 @@ public partial class BunkerTest
         foreach (PersonView v in views) v.QueueFree();
         Game.FixedCamera = null;
 
-        // Its stairs and the way out, then the mound and its panels from outside.
-        foreach (int x in In("11-stairs", new(-0.5f, Eye, -2.2f), new(-0.5f, 2.6f, -7f))) yield return x;
+        // Out by its stairs, then the mound and its panels from outside.
         Game.FixedCamera = null;
         foreach (int x in Play.Drive.ClimbOut(b)) yield return x;
         foreach (int x in Harness.Noon(Game.Zone)) yield return x;

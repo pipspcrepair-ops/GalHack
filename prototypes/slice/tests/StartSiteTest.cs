@@ -191,6 +191,8 @@ public partial class StartSiteTest : Node
         var (off, over) = site != null ? Block(built, site.Buried) : (float.NaN, float.NaN);
         Check(off <= 0.05f && over >= PoiSiting.Cover - 0.01f,
             $"{world}: its bunker's block stands in the built ground: level with the top tread over its way out ({off:F2} m off at most), {over:F2} m of ground over its rooms' roofs at the least ({PoiSiting.Cover} m its cover)");
+        var lit = (site?.Buried.Blueprint ?? "").Split('\n').Where(l => l.Contains(" light=")).Select(l => l.Split(" light=")[1].Split(':')[0]).OrderBy(c => c).ToList();
+        Check(lit.SequenceEqual(new[] { "ff5a48", "ffb066", "ffe3b0", "ffe3b0", "ffe3b0" }), $"{world}: its bunker has its five lights, red by the way out, orange on the stairs and warm in each room ({string.Join(", ", lit)})");
         if (ms > _slowest) (_slowest, _slowestWorld) = (ms, world);
     }
 

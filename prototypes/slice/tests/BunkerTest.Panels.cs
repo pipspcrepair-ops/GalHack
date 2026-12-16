@@ -52,6 +52,11 @@ public partial class BunkerTest
         var found = poked == null ? new() : Out(poked).Where(q => !ThroughMound(poked, q.Cell, q.Block)).Select(q => q.Cell).ToList();
         Check(errors.Count == 0 && found.SequenceEqual(new[] { also }), $"(and one other block up through it would be found: {(found.Count == 0 ? "none" : string.Join(", ", found))}{string.Concat(errors.Take(2).Select(e => $"; {e}"))})");
 
+        // Nothing rooted in its footing: each tuft near it, in the footing's own frame, its leaves out of it.
+        var tufts = Game.Zone.Streamer.CoverNear(Game.Bunker.At(new Vector3(BuriedPlan.Pole.X, 0f, BuriedPlan.Pole.Z)), 8f).Select(t => Ruin.Node.ToLocal(t.Root) - new Vector3(BuriedPlan.Pole.X, 0f, BuriedPlan.Pole.Z)).ToList();
+        float nearest = tufts.Select(t => new Vector2(MathF.Max(0f, MathF.Abs(t.X) - 0.5f), MathF.Max(0f, MathF.Abs(t.Z) - 0.5f)).Length()).DefaultIfEmpty(float.PositiveInfinity).Min();
+        Check(nearest >= PlanetSurface.Terrain.CoverBuilder.Reach, $"no plant roots in the panels' footing or within a leaf's reach of it ({tufts.Count} tufts within 8 m, the nearest {nearest:F2} m off; a leaf's reach {PlanetSurface.Terrain.CoverBuilder.Reach} m)");
+
         float least = float.MaxValue;
         var inside = new List<string>();
         foreach (BuriedPlan.Room r in BuriedPlan.Rooms)

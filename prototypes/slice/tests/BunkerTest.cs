@@ -105,6 +105,8 @@ public partial class BunkerTest : FocusScene
         Bodies();
         Mounded();
         Lasts();
+        Lit();
+        Dusty();
         var items = Game.Zone.Data.Items;
         Structure s = Ruin.Structure;
         var parts = s.Blocks().GroupBy(b => s.TypeOf(b.block).Id).ToDictionary(g => g.Key, g => g.First().block);
@@ -166,6 +168,7 @@ public partial class BunkerTest : FocusScene
         Check(BlockDoors.IsOpen(Ruin, door) && !Game.Suit.InSealedRoom && Breathed.Temperature == cold.Temperature && Breathed.OxygenPercent == cold.OxygenPercent,
             $"its door open with no power, it is the outside's air ({(BlockDoors.IsOpen(Ruin, door) ? "open" : "shut")}; {Air()})");
         foreach (int x in Doors(each: () => { Keep(); Night(); })) yield return x;
+        Lit();
         Game.Zone.SpaceStandIn = null;
         Ruin.Storage.AddAll(fuel);
     }
@@ -203,6 +206,7 @@ public partial class BunkerTest : FocusScene
             $"the bunker stands on {moon.Name}, a base again, its Life Support running ({Ruin.Zone.Name}, {Ruin.Body.Motion}, {Ruin.LifeSupport})");
 
         foreach (int x in Sunned($"on {moon.Name}: ")) yield return x;
+        Lit($"on {moon.Name}: ");
 
         a.Hurt(a.Suit.Sim.Data.Vitals.Health.Max * 3, DamageKind.Hit, null);
         for (int i = 0; i < 120 && !a.Suit.Dead; i++) yield return 0;

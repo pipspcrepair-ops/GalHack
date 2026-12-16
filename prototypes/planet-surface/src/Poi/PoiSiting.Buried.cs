@@ -371,9 +371,13 @@ public static partial class PoiSiting
         // Their lockers, one a pod by slot, against the side walls (BuriedPlan.Lockers).
         foreach (var (x, z) in BuriedPlan.Lockers) b.AppendLine($"block {x} 1 {z} locker rot=+y{(x < 0 ? "+x" : "-x")}");
 
+        // Its lights, on the ceilings: red inside the way out, warm in each room.
+        foreach (var (x, z, light) in new[] { (WellLo, -2, "ff5a48"), (1, -1, "ffe3b0"), (-6, 1, "ffe3b0"), (7, 1, "ffe3b0") })
+            b.AppendLine($"block {x} {RoomTop - 1} {z} light rot=+z-y light={light}:steady");
+
         // The stairwell: a landing at the door, then a block in the stairs shape up each metre (two 0.5 m
         // steps, the riser the stairs always had), the ground outside meeting the top one's upper tread.
-        // Under the open sky its roof has fallen in; below ground it is roofed over.
+        // Under the open sky its roof has fallen in; below ground it is roofed over, an orange light at the end of the roof.
         for (int k = 0; k <= steps; k++)
         {
             int z = BuriedPlan.WellZ - 1 - k;
@@ -385,6 +389,7 @@ public static partial class PoiSiting
             b.AppendLine($"block {WellLo - 1} {(k == 0 ? 1 : k)}..{wallTop} {z} steel paint=wall");
             b.AppendLine($"block {WellHi + 1} {(k == 0 ? 1 : k)}..{wallTop} {z} steel paint=wall");
             if (roof) b.AppendLine($"block {WellLo - 1}..{WellHi + 1} {k + BuriedPlan.RoofAbove} {z} steel paint=wall");
+            if (roof && !roofed(k + 1)) b.AppendLine($"block {WellLo} {wallTop} {z} light rot=+z-y light=ffb066:steady");
         }
         // A ramp off the top step's front edge, sunk into the ground outside: the way out meets the
         // ground on a slope you walk down, never a lip where the ground rounds off into the cut.
@@ -677,7 +682,9 @@ public static partial class PoiSiting
             var carve = new bool[sx * sy * sz];
             foreach (TInt3 c in cells) carve[((c.Y - y0) * sz + c.Z - z0) * sx + c.X - x0] = true;
             int cx = (int)Mathx.WrapX(x0, _w), cz = (int)Mathx.Wrap(z0, _h);
-            return (TerrainStamp.Buried(name, cx, cz, sx, sz, y0, sy, carve, _w, _h, ClearBy, RisesOf(site)), new CellBox(new TInt3(cx, y0, cz), new TInt3(cx + sx, y0 + sy, cz + sz)));
+            // Its panels' footing comes up through the mound: no tuft roots near enough to lean into it.
+            N.Vector3 pole = site.At(new N.Vector3(BuriedPlan.Pole.X, 0f, BuriedPlan.Pole.Z) * BuriedPlan.Cell);
+            return (TerrainStamp.Buried(name, cx, cz, sx, sz, y0, sy, carve, _w, _h, ClearBy, RisesOf(site), (pole.X, pole.Z, 0.5f * MathF.Sqrt(2f) * BuriedPlan.Cell + PlanetSurface.Terrain.CoverBuilder.Reach)), new CellBox(new TInt3(cx, y0, cz), new TInt3(cx + sx, y0 + sy, cz + sz)));
         }
     }
 }

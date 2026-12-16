@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Structures.Presentation;
 using Godot;
 using PlanetSurface.Poi;
 using Slice.Game;
 using Slice.Places;
 using Slice.Player;
+using Slice.Start;
 using Slice.Vessels;
 using Wildlife;
 using static GalHack.Testing.Checks;
@@ -118,6 +120,47 @@ public partial class BunkerTest
             var stuck = floor.Where(f => f.Key != f.Value && !walls.Sweep(On(f.Value), On(f.Key), PlaceParts.PersonRadius, tall)).Select(f => $"{f.Value} to {f.Key}").ToList();
             Check(stuck.Count == 0, $"{body.Id} ({tall:F2} m tall) walks to all {floor.Count} cells of its floor clear of everything{(stuck.Count == 0 ? "" : $"; not {string.Join(", ", stuck.Take(4))}")}");
         }
+    }
+
+    /// <summary>Every light that burns in it is one of its lit light blocks', each in its block's own colour, and only while it has power; its pods' own glow aside.</summary>
+    void Lit(string label = "")
+    {
+        Structure s = Ruin.Structure;
+        bool OfPod(Node n) => n != null && n != Ruin.Node && (n is CryoPod || OfPod(n.GetParent()));
+        var burning = Ruin.Node.FindChildren("*", nameof(Light3D), true, false).Cast<Light3D>().Where(l => !l.IsQueuedForDeletion() && l.IsVisibleInTree() && l.LightEnergy > 0f && !OfPod(l)).ToList();
+        var blocks = s.Blocks().Where(q => s.TypeOf(q.block).IsLight && !q.block.Off).Select(q => q.pos).ToList();
+        Vector3 In(Node3D n) => Ruin.Node.ToLocal(n.GlobalPosition);
+        var stray = burning.Where(l => !blocks.Any(b => In(l).DistanceTo(new Vector3(b.X, b.Y, b.Z)) < 0.7f && l.LightColor.IsEqualApprox(ChunkMesher.Rgb(s.LightAt(b).Color)))).Select(l => $"{l.Name} at {In(l)}").ToList();
+        Check(blocks.Count == 5 && stray.Count == 0 && burning.Count == (Ruin.Powered ? blocks.Count : 0),
+            $"{label}{(Ruin.Powered ? "its power on, each of its" : "its power gone, none of its")} {blocks.Count} light blocks burns, and no other light does ({burning.Count} burning{(stray.Count == 0 ? "" : $"; of no block: {string.Join(", ", stray)}")})");
+    }
+
+    /// <summary>The dust lies on the whole of every room's bare floor, on top of it, under no wall and through nothing, in clear view of someone standing in the room.</summary>
+    void Dusty()
+    {
+        Structure s = Ruin.Structure;
+        var bare = BuriedPlan.Rooms.SelectMany(r => r.Cells()).Select(c => new Int3(c.X, 1, c.Z)).Where(c => !s.Has(c)).ToHashSet();
+        var sheets = Ruin.Node.FindChildren("Dust", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>().ToList();
+        var faces = sheets.SelectMany(m => Sitter.Faces(m.Mesh, Ruin.Node.GlobalTransform.AffineInverse() * m.GlobalTransform)).ToList();
+        var under = faces.Select(t => (t[0] + t[1] + t[2]) / 3f).Select(c => new Int3(Mathf.RoundToInt(c.X), 1, Mathf.RoundToInt(c.Z))).ToList();
+        float area = faces.Sum(t => (t[1] - t[0]).Cross(t[2] - t[0]).Length() * 0.5f);
+        float low = faces.SelectMany(t => t).Min(v => v.Y) - BuriedPlan.Floor, high = faces.SelectMany(t => t).Max(v => v.Y) - BuriedPlan.Floor;
+        Check(bare.SetEquals(under) && MathF.Abs(area - bare.Count) < 0.01f, $"the dust lies on all {bare.Count} bare cells of its rooms' floor and nowhere else ({under.Distinct().Count()} cells, {area:F1} m²)");
+        Check(low >= 0.002f && high < 0.02f, $"and on top of the floor, {low * 1000:F1} to {high * 1000:F1} mm over it");
+        var space = Ruin.Node.GetWorld3D().DirectSpaceState;
+        var seen = new List<string>();
+        float least = 1f;
+        foreach (BuriedPlan.Room r in BuriedPlan.Rooms)
+        {
+            var mine = bare.Where(c => r.Holds(c.X, c.Z)).ToList();
+            // From over the bare floor cell nearest the room's middle, at a standing eye's height.
+            Int3 stand = mine.MinBy(c => new Vector2(c.X - (r.X0 + r.X1) * 0.5f, c.Z - (r.Z0 + r.Z1) * 0.5f).LengthSquared());
+            Vector3 eye = Game.Bunker.At(new Vector3(stand.X, BuriedPlan.Floor + 1.6f, stand.Z));
+            int clear = mine.Count(c => space.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, Game.Bunker.At(new Vector3(c.X, BuriedPlan.Floor + high + 0.01f, c.Z)))).Count == 0);
+            seen.Add($"{clear} of {mine.Count}");
+            least = MathF.Min(least, clear / (float)mine.Count);
+        }
+        Check(least > 0.6f && faces.All(t => (t[2] - t[0]).Cross(t[1] - t[0]).Y > 0f), $"and it faces up, seen from a standing eye in each room: {string.Join(", ", seen)} of its cells in clear view");
     }
 
     /// <summary>A body lain on a bunk as the people sleep (their rig's lying pose), on its back on the mattress, its head to the end away from the rungs, as far up it as it goes: how it lies, its drawn triangles in the structure's frame, and the body's place in it.</summary>
