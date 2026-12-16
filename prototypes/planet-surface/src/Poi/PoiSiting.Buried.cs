@@ -14,9 +14,9 @@ using CellBox = TerrainDigging.Terrain.CellBox;
 namespace PlanetSurface.Poi;
 
 /// <summary>
-/// A place its siting rule makes where it finds its site (siting buried: the sleepers' bunker): a small chamber buried in a block of
+/// A place its siting rule makes where it finds its site (siting buried: the sleepers' bunker): a few small rooms buried in a block of
 /// ground it brings with it (owner, 13 Dec: "pre-enclosed in a block of terrain, so it can be placed anywhere"), its stairwell climbing
-/// from the chamber's door to the open, the top end fallen open to the sky, and turned to face the nearest place nobody holds 300 to
+/// from its front door to the open, the top end fallen open to the sky, and turned to face the nearest place nobody holds 300 to
 /// 1,200 m off (a call to adventure). Its structure is blueprint text, the slice's own format (<see cref="Blueprint"/>), which whoever
 /// plays the world sets down as the Sleepers' base; its stamp carves its rooms out of the ground and lays its block round them, a low
 /// mound of the world's own ground (<see cref="PoiSite.Stamp"/>, <see cref="PoiSiting.RisesOf"/>).
@@ -61,15 +61,16 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
 
     /// <summary>
     /// The plan of its rooms, the one list: its walls, floor and roof, its carve, the mound over it, its site's checks and what furnishes
-    /// it all read it, so a room is one entry here and its door one in <see cref="Doors"/>. The cryopods' room.
+    /// it all read it, so a room is one entry here and its door one in <see cref="Doors"/>. The cryopods' room; to port of it the
+    /// generator's, to starboard the bunks'.
     /// </summary>
-    public static readonly Room[] Rooms = { new(-3, 3, -2, 2) };
+    public static readonly Room[] Rooms = { new(-3, 3, -2, 2), new(-8, -5, -2, 2), new(5, 8, -2, 2) };
 
-    /// <summary>The doorway from its rooms to the foot of its stairs.</summary>
-    public static readonly Doorway Out = new(WellLo, WellZ, false);
+    /// <summary>The doorways from the cryopods' room: to the foot of its stairs, to the generator's room and to the bunks'.</summary>
+    public static readonly Doorway Out = new(WellLo, WellZ, false), ToGenerator = new(-4, -2, true), ToBunks = new(4, -2, true);
 
     /// <summary>Its doorways, each in a wall, its door shut.</summary>
-    public static readonly Doorway[] Doors = { Out };
+    public static readonly Doorway[] Doors = { Out, ToGenerator, ToBunks };
 
     /// <summary>All its rooms with their walls, in its own frame, m.</summary>
     public static readonly Box Extent = new(Rooms.Min(r => r.Walls.X0), Rooms.Max(r => r.Walls.X1), Rooms.Min(r => r.Walls.Z0), Rooms.Max(r => r.Walls.Z1));
@@ -84,9 +85,9 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     public const int LifeX = 0;
     /// <summary>
     /// Their four lockers (1x2x1 blocks), each its pod's by slot (x, z): two against each side wall, the even slot's nearer the door,
-    /// used from the room (port's facing +x, starboard's -x), clear of the pods, the generator, the capacitor and the way out.
+    /// used from the room (port's facing +x, starboard's -x), clear of the pods and the doorways.
     /// </summary>
-    public static readonly (int X, int Z)[] Lockers = { (-3, -1), (-3, 0), (3, -1), (3, 0) };
+    public static readonly (int X, int Z)[] Lockers = { (-3, 0), (-3, 1), (3, 0), (3, 1) };
     /// <summary>
     /// Stairwell interior x -1..0 (2 m clear, two stairs blocks side by side), walls either side; each cell 1 m up and 1 m deep, out from
     /// the wall its doorway stands in (the cell along, z, of the cryopods' room's front wall).
@@ -316,7 +317,7 @@ public static partial class PoiSiting
         b.AppendLine("paint hazard base=f4a100 accent=2b2d42 pattern=hazard grime=3");
 
         // Its rooms' floor, walls and roof (BuriedPlan.Rooms), the cells round each room's air, in runs across: the back walls banded, the
-        // wall over each doorway hazard-striped; its doors in their doorways, shut: every room is sealed. The sleepers' power core is in
+        // wall over the way out hazard-striped; its doors in their doorways, shut: every room is sealed. The sleepers' power core is in
         // the floor at its centre.
         b.AppendLine("block 0 0 0 core claim=sleepers"); // the sleepers' own: build onto it, or take it apart whole
         foreach (var d in BuriedPlan.Doors) b.AppendLine($"block {d.X} 1 {d.Z} door-plain-2x2x1{(d.Side ? " rot=+y+x" : "")}");
@@ -325,8 +326,8 @@ public static partial class PoiSiting
             (x, y, z) == (0, 0, 0) || !rooms.Any(r => (r with { X0 = r.X0 - 1, X1 = r.X1 + 1, Z0 = r.Z0 - 1, Z1 = r.Z1 + 1 }).Holds(x, z)) ? null
             : y == 0 ? "floor" : y == RoomTop ? "wall"
             : rooms.Any(r => r.Holds(x, z)) ? null
-            : BuriedPlan.Doors.Any(d => d.Holds(x, z)) ? (y > 2 ? "hazard" : null)
-            : rooms.Any(r => z == r.Z1 + 1) ? "band" : "wall";
+            : y <= 2 && BuriedPlan.Doors.Any(d => d.Holds(x, z)) ? null
+            : BuriedPlan.Out.Holds(x, z) ? "hazard" : rooms.Any(r => z == r.Z1 + 1) ? "band" : "wall";
         for (int y = 0; y <= RoomTop; y++)
         for (int z = rooms.Min(r => r.Z0) - 1; z <= rooms.Max(r => r.Z1) + 1; z++)
         for (int x = rooms.Min(r => r.X0) - 1, end = rooms.Max(r => r.X1) + 1; x <= end; x++)
@@ -336,11 +337,23 @@ public static partial class PoiSiting
             while (x < end && Wall(x + 1, y, z) == paint) x++;
             b.AppendLine($"block {from}..{x} {y} {z} steel paint={paint}");
         }
-        // What it runs on, against the front wall either side of the way out, each face open to the room: to port its generator on the
-        // floor with the container of its fuel on top, facing across the room; to starboard its capacitor, facing the pods.
-        b.AppendLine("block -2 1 -2 generator-t1 rot=+y+x");
-        b.AppendLine("block -2 2 -2 container-t1 rot=+y+x");
-        b.AppendLine("block 2 1 -2 capacitor-t1 rot=+y+z");
+        // Steel fills the back corners of the cryopods' room, behind the lockers where nobody could reach.
+        foreach (int x in new[] { -3, 3 }) b.AppendLine($"block {x} 1..{RoomTop - 1} 2 steel paint=band");
+        // What it runs on, in the generator's room: the generator in the back corner with the container of its fuel on top, both facing the
+        // front; its capacitor against the front wall, facing it.
+        b.AppendLine("block -8 1 1 generator-t1");
+        b.AppendLine("block -8 2 1 container-t1");
+        b.AppendLine("block -7 1 -2 capacitor-t1 rot=+y+z");
+        // The bunks' room: two stacks of two along its outer wall, a cabinet between them; a table with its two seats and a shelf along the
+        // inner wall; a rug before the cabinet.
+        foreach (int z in new[] { -2, 1 })
+        for (int y = 1; y <= 2; y++)
+            b.AppendLine($"block 8 {y} {z} bed");
+        b.AppendLine("block 8 1 0 cabinet rot=+y-x");
+        b.AppendLine("block 5 1 0 shelf rot=+y+x");
+        b.AppendLine("block 5 1 1 table-2x1x1 rot=+y+x");
+        b.AppendLine("block 6 1 1..2 seat rot=+y-x");
+        b.AppendLine("block 6..7 1 -1..0 rug");
         // Its Life Support, between the middle two pods, facing the room.
         b.AppendLine($"block {BuriedPlan.LifeX} 1 {BuriedPlan.PodZ} life-support-t1");
         // Its four cryopods along the back wall, facing the room, numbered 1 to 4 from port (BuriedPlan.Pods).

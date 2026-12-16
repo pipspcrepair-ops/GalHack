@@ -402,7 +402,7 @@ public partial class SeatedTest : Node
     }
 
     /// <summary>A part's box, structure-local metres (the tightest box a part has: its own bounds).</summary>
-    static Aabb PartBox(S.Structure s, S.Int3 anchor, S.Block block, S.Part p) => BoxOf(Enumerable.Range(0, 8)
+    internal static Aabb PartBox(S.Structure s, S.Int3 anchor, S.Block block, S.Part p) => BoxOf(Enumerable.Range(0, 8)
         .Select(c => s.PointOf(anchor, block, new System.Numerics.Vector3((c & 1) == 0 ? p.Min.X : p.Max.X, (c & 2) == 0 ? p.Min.Y : p.Max.Y, (c & 4) == 0 ? p.Min.Z : p.Max.Z)).ToGodot() * s.Grid.CellSize));
 
     /// <summary>

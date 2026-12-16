@@ -261,16 +261,16 @@ public sealed partial class Staging
         Vector3 eye = what switch
         {
             "pods" => b.At(new Vector3(0.4f, 1.2f, -0.2f)),
-            "floor" => b.At(new Vector3(2.6f, 0.42f, -1.8f)),
+            "floor" => b.At(new Vector3(2.6f, 0.75f, -1.8f)),
             "corner" => b.At(new Vector3(podX - 0.25f, 1.9f, 1.6f)),
             _ => b.At(new Vector3(-2.2f, 1.5f, -1.9f)),
         };
         Vector3 look = what switch
         {
             "pods" => b.At(new Vector3(1.0f, 1.5f, 2f)),
-            "floor" => b.At(new Vector3(-2f, 0.3f, 1.4f)),
+            "floor" => b.At(new Vector3(-2f, 0.5f, 1.4f)),
             "corner" => b.At(new Vector3(podX + 0.41f, 1.1f, 2.38f)),
-            _ => b.At(new Vector3(3.1f, 1.2f, -0.2f)),
+            _ => b.At(new Vector3(3.1f, 1.2f, 0.5f)),
         };
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(30)) yield return x;

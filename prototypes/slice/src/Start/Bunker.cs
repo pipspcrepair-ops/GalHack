@@ -13,9 +13,10 @@ using N = System.Numerics;
 namespace Slice.Start;
 
 /// <summary>
-/// Where every game starts: a small cryopod chamber buried at the start site, where the sleeper slept through the collapse, a
-/// century or two ago, sealed in ever since. Theirs is the only pod that worked; the other sleepers died in theirs. A stairwell, its
-/// top end fallen open to the sky, climbs from the chamber's door, shut, to the surface. Each pod has its locker on the side walls, a locker
+/// Where every game starts: a small bunker buried at the start site, its cryopods' room where the sleeper slept through the collapse, a
+/// century or two ago, sealed in ever since, between the room its generator stands in and the one its crew slept and ate in. Theirs is the
+/// only pod that worked; the other sleepers died in theirs. A stairwell, its top end fallen open to the sky, climbs from the pods' room's
+/// front door, shut, to the surface. Each pod has its locker on the side walls, a locker
 /// block of its blueprint's (the working pod's holds its sleeper's starting kit; the others are held for their pods' sleepers, sealed
 /// until they wake, which on a co-op world a joining player's will). It is the Sleepers' base, its generator burning the fuel in its
 /// storage to keep its life support on, built of ordinary blocks: build onto it, make it part of your first base, or take it apart for

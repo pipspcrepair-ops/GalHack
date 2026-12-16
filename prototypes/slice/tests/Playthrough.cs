@@ -236,22 +236,28 @@ public sealed class Playthrough
     }
 
     /// <summary>
-    /// The bunker's door by hand from either side, as a player works it: it opens as they come up, E shuts it, E opens it again and they
-    /// go through, and it shuts behind them as they walk on; from the room first, then back in from the stairs (root-fix T7.18).
+    /// One of the bunker's doors (its way out's, unless told which doorway's) by hand from either side, as a player works it: it opens as
+    /// they come up, E shuts it, E opens it again and they go through, and it shuts behind them as they walk on; from the cryopods' room
+    /// first, then back in from what is across it (root-fix T7.18).
     /// </summary>
-    public IEnumerable<int> DoorBothSides(Action<bool, string> check, string label = "")
+    public IEnumerable<int> DoorBothSides(Action<bool, string> check, string label = "", PlanetSurface.Poi.BuriedPlan.Doorway? which = null)
     {
         Slice.Start.Bunker b = Game.Bunker;
-        GalHack.Structures.Int3 door = b.DoorBlock;
+        var d = which ?? PlanetSurface.Poi.BuriedPlan.Out;
+        bool stairs = d == PlanetSurface.Poi.BuriedPlan.Out;
+        GalHack.Structures.Int3 door = b.DoorIn(d);
+        // Across it: near it and out of its range, up the stairs or in the side room's back corner by this doorway's wall.
+        Vector3 before = b.Beside(d, -2f), across = stairs ? b.OnStep(1) : b.Beside(d, 2f),
+            on = stairs ? b.OnStep(Math.Min(4, b.Steps)) : b.At(new Vector3(d.X + 3 * Math.Sign(d.X), PlanetSurface.Poi.BuriedPlan.Floor, 2f));
         bool Open() => Slice.Vessels.BlockDoors.IsOpen(b.Ruin, door);
         var did = new List<string>();
         bool right = true;
         foreach (bool from in new[] { true, false })
         {
-            foreach (int x in Drive.Follow(new[] { from ? b.BeforeDoor : b.OnStep(1) }, "to the door")) yield return x;
+            foreach (int x in Drive.Follow(new[] { from ? before : across }, "to the door")) yield return x;
             foreach (int x in WaitFor(Open, 2)) yield return x;
             bool came = Open();
-            foreach (int x in Drive.LookAt(b.Door + Vector3.Up, 10)) yield return x;
+            foreach (int x in Drive.LookAt(b.Beside(d, 0f) + Vector3.Up, 10)) yield return x;
             foreach (int x in Drive.Tap(Key.E)) yield return x;
             foreach (int x in WaitFor(() => !Open(), 2)) yield return x;
             foreach (int x in Drive.Wait(30)) yield return x;
@@ -259,16 +265,16 @@ public sealed class Playthrough
             foreach (int x in Drive.Tap(Key.E)) yield return x;
             foreach (int x in WaitFor(Open, 2)) yield return x;
             bool opened = Open();
-            Vector3 far = from ? b.OnStep(Math.Min(4, b.Steps)) : Game.PodOf(Game.Local).Front;
-            foreach (int x in Drive.Follow(new[] { from ? b.OnStep(1) : b.BeforeDoor }, "through the door")) yield return x;
+            Vector3 far = from ? on : Game.PodOf(Game.Local).Front;
+            foreach (int x in Drive.Follow(new[] { from ? across : before }, "through the door")) yield return x;
             foreach (int x in Drive.Follow(new[] { far }, "on from the door")) yield return x;
             bool through = Game.Survivor.WorldFeet.DistanceTo(far) < 1.2f;
             foreach (int x in WaitFor(() => !Open(), 3)) yield return x;
             bool behind = !Open();
             right &= came && shut && opened && through && behind;
-            did.Add($"from {(from ? "the room" : "the stairs")}: {(came ? "opens" : "stays shut")} as they come up, E {(shut ? "shuts it" : "leaves it open")}, E {(opened ? "opens it again" : "doesn't open it")}, {(through ? "through" : "not through")}, {(behind ? "shut" : "left open")} behind them");
+            did.Add($"from {(from ? "the pods' room" : stairs ? "the stairs" : "the room across it")}: {(came ? "opens" : "stays shut")} as they come up, E {(shut ? "shuts it" : "leaves it open")}, E {(opened ? "opens it again" : "doesn't open it")}, {(through ? "through" : "not through")}, {(behind ? "shut" : "left open")} behind them");
         }
-        check(right, $"{label}the bunker's door opens by hand from either side after it has shut, its power {(b.Ruin.Powered ? "on" : "off")} ({string.Join("; ", did)})");
+        check(right, $"{label}the bunker's door {(stairs ? "to its stairs" : d == PlanetSurface.Poi.BuriedPlan.ToGenerator ? "to its generator's room" : "to its bunks' room")} opens by hand from either side after it has shut, its power {(b.Ruin.Powered ? "on" : "off")} ({string.Join("; ", did)})");
     }
 
     /// <summary>From before a bunker's pod to its locker on the side wall, and E on it.</summary>

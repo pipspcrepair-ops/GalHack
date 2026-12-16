@@ -36,8 +36,11 @@ public static class BunkerPoints
             b.Ruin.Structure.TryGetBlock(new(d.X, 1, d.Z), out var at, out var door) && b.Ruin.Structure.TypeOf(door).IsDoor ? at
                 : throw new InvalidOperationException($"no door stands in the bunker's doorway {d}");
 
-        /// <summary>In the room, 2 m in front of its door: near enough for it to open, out of its way, and out of the pods'.</summary>
-        public Vector3 BeforeDoor => b.At(new Vector3(WellMid, Floor, BuriedPlan.WellZ * Cell + 2f));
+        /// <summary>In the cryopods' room, 2 m in front of its way out's door: near enough for it to open, out of its way, and out of the pods'.</summary>
+        public Vector3 BeforeDoor => b.Beside(BuriedPlan.Out, -2f);
+
+        /// <summary>On the floor before the middle of one of its doorways: this far out of the cryopods' room from it, or into it (below 0).</summary>
+        public Vector3 Beside(BuriedPlan.Doorway d, float outward) => b.At(d.Side ? new Vector3(d.X * Cell + MathF.Sign(d.X) * outward, Floor, (d.Z + 0.5f) * Cell) : new Vector3((d.X + 0.5f) * Cell, Floor, d.Z * Cell - outward));
 
         /// <summary>On a step of its stairs, on its lower tread (the nearer the door).</summary>
         public Vector3 OnStep(int k) => b.At(new Vector3(WellMid, Floor + (k - 0.5f) * Cell, BuriedPlan.StepZ(k) + 0.2f));
