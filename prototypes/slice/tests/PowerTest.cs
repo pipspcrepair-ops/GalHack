@@ -307,20 +307,20 @@ public partial class PowerTest : Node
     // ---- In the world ------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A generated flight craft (sky traffic's scout, its capacitors sized for its full load: the stock flight blueprints no longer
-    /// load), on a fresh seed; without its capacitor blocks when not <paramref name="banked"/>.
+    /// A generated flight craft (sky traffic's scout, its capacitors sized for all it runs at once), on a fresh seed; without its capacitor
+    /// blocks when not <paramref name="banked"/>. On five in six a jet or a lamp hangs on a capacitor, so it is rolled until one stands without.
     /// </summary>
     Structure Craft(GameData data, int seed, bool banked)
     {
         float g = _game.Zone.Physics.Zone.Strength;
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < 120; i++)
         {
             if (SmallCraft.Roll(data.Catalogue, CraftRole.Scout, CraftStyle.Freeholder, seed + i, g) is not { } s) continue;
             if (!banked)
                 foreach (Int3 p in s.Blocks().Where(b => s.TypeOf(b.block).Function == "capacitor").Select(b => b.pos).ToList()) s.Clear(p);
-            if (Building.Refused(s).Count == 0) return s; // (on some, jets or a lamp hang on a capacitor)
+            if (Building.Refused(s).Count == 0) return s;
         }
-        throw new InvalidOperationException("no scout rolled");
+        throw new InvalidOperationException($"setup: no scout of 120 stands {(banked ? "with" : "without")} its capacitors");
     }
 
     /// <summary>A structure set down landed on flat ground near the start.</summary>

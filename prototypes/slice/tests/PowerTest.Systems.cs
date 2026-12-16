@@ -5,6 +5,7 @@ using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Structures.Presentation;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Planets.Gen;
@@ -99,7 +100,17 @@ public partial class PowerTest
         float max = s.MaxHp(s.Get(gen));
         double ShieldLoad() => StructureStats.Compute(s).ShieldLoad; // counted a chunk at a time: a mark that left a count standing shows here
         double whole = ShieldLoad();
+        bool Dark() => ChunkMesher.Blocks(s, Structure.ChunkOf(gen)).Devices.First(d => d.At == gen).Look.Dark; // as its chunk is drawn now
+        bool Redraws() // its chunk marked for drawing since last asked
+        {
+            bool marked = s.DirtyChunks.Contains(Structure.ChunkOf(gen));
+            s.DirtyChunks.Clear();
+            return marked;
+        }
+        bool lit = !Dark();
+        Redraws();
         hull = p.Absorb(most * 2);
+        bool fried = Redraws() && Dark();
         Run(p, 20, doing);
         Check(hull > 0 && s.Get(gen).Broken && s.Get(gen).Hp == max * 0.25f && Damage.Bucket(s.Get(gen).Hp, max) == 3 && p.ShieldMaxHp == 0 && p.ShieldHp == 0 && p.DrawMW == 0,
             $"a hit past its points takes it to nothing and {hull:F0} goes through: its generator breaks, a quarter of its health left, dark and drawing nothing 20 s on");
@@ -109,7 +120,11 @@ public partial class PowerTest
         Building.Repair(s, gen, 0.5f);
         Run(p, 1, doing);
         Check(s.Get(gen).Broken && p.ShieldHp == 0, "repaired by half, it does nothing yet");
+        int worn = Damage.Bucket(s.Get(gen).Hp, max);
+        bool half = worn < 3 && Dark();
+        Redraws();
         Building.Repair(s, gen);
+        Check(lit && fried && half && Redraws() && !Dark(), $"it is drawn lit, dark once broken, dark still repaired by half (wear {worn} of 3) and lit again whole, its chunk drawn again at each");
         Check(whole == mw && broken == 0 && ShieldLoad() == mw, $"its stats count its {whole:F1} MW whole, {broken:F1} broken and {ShieldLoad():F1} repaired");
         p.Tick(1.0 / 60, true, false, doing);
         Check(!s.Get(gen).Broken && p.ShieldRecharging && p.ShieldHp > 0 && p.ShieldHp < most * 0.1, "repaired to full, it works again and builds up from nothing");
