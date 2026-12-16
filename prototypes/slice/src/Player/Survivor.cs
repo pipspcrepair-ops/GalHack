@@ -500,11 +500,15 @@ public sealed class Survivor
         Binding.Teleport();
     }
 
-    /// <summary>Puts the survivor in a structure's cabin world at a structure-local spot, at rest relative to it.</summary>
+    /// <summary>
+    /// Puts the survivor in a structure's cabin world at a structure-local spot, at rest relative to it. A set-down still waiting on the
+    /// ground (<see cref="HeldAt"/>, a spot in the zone's world) ends: this is where they are now.
+    /// </summary>
     public void PlaceAboard(Vessel vessel, N.Vector3 local)
     {
         if (Seated != null) StandUp();
         HoldIn(null);
+        HeldAt = null;
         if (Aboard != vessel)
         {
             if (Body.Frame != null) Leave();

@@ -41,8 +41,8 @@ public partial class CryoPod : Node3D
     /// <summary>Its place in a row of pods (a start bunker's: the number on its glass less one, and its locker's slot), or -1.</summary>
     public int Slot { get; private set; } = -1;
 
-    /// <summary>Where a sleeper stands in it (feet, on its base) and just outside its front, in its structure's frame, m; and its up there.</summary>
-    N.Vector3 _stand, _front, _up;
+    /// <summary>Where a sleeper stands in it (feet, on its base) and just outside its front, in its structure's frame, m; its up there, and out of its front.</summary>
+    N.Vector3 _stand, _front, _up, _ahead;
 
     /// <summary>
     /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at its
@@ -58,7 +58,7 @@ public partial class CryoPod : Node3D
         var pod = new CryoPod
         {
             Name = "Cryopod", Vessel = v, Cell = cell, Id = id,
-            _stand = foot + up * Looks.CryopodFloor, _front = foot + front * Out, _up = up,
+            _stand = foot + up * Looks.CryopodFloor, _front = foot + front * Out, _up = up, _ahead = front,
         };
         at.AddChild(pod);
         pod.Transform = new Transform3D(Basis.LookingAt(front.ToGodot(), up.ToGodot()), foot.ToGodot());
@@ -96,29 +96,64 @@ public partial class CryoPod : Node3D
     /// </summary>
     public N.Vector3 Outside => _front + _up * 0.05f;
 
+    /// <summary>Where a body it lets go of is set down (<see cref="Outside"/>), in the world.</summary>
+    public Vector3 Step => Vessel.ToWorld(Outside);
+
     /// <summary>
     /// Takes a body of this shape into its stand now, if it can: with no sleeper in it or just in front of it (<see cref="Busy"/>), the
     /// loose things lying in it are set out at its front (<see cref="SetOut"/>), and then the body's own capsule, standing on its base as
     /// the pod stands (<see cref="Clear"/>), must overlap nothing (the world's physics, with no room to spare). A pod is built for a body
-    /// to stand in, so a body wakes standing there, at any tilt its structure stands at; only a fixed thing in its stand (a block, a
-    /// body) makes it refuse, as a seat refuses a body it can't hold, and the open ground's search for room (<see cref="Placement.Spot"/>)
-    /// never stands in for it.
+    /// to stand in, so a body wakes standing there, at any tilt its structure stands at; only a fixed thing in its stand or its way out
+    /// (<see cref="WayOut"/>: a block, a body) makes it refuse, as a seat refuses a body it can't hold, so it never takes a body it can't
+    /// let out again; and the open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
     /// </summary>
     public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
     {
         if (Busy(sleepers)) return false;
         SetOut();
-        return Clear(Stand, shape);
+        return Clear(Stand, shape) && WayOut(shape);
     }
 
     /// <summary>
-    /// Its stand is for its sleeper: every bag lying in its box (a death bag, things set down) is set out at its front through the
-    /// item placement path (<see cref="Slice.Items.Lootables.SetDown"/>), never left to keep its sleeper out.
+    /// The body it holds can step out of it now (Game.PodHolding): its lid is open, no other sleeper is in it or just before it
+    /// (<see cref="Busy"/>, as <see cref="Take"/> waits), and, the loose things in its step set out (<see cref="SetOut"/>), its way out is
+    /// clear for the body (<see cref="WayOut"/>). Until then it holds the body still.
+    /// </summary>
+    public bool LetsOut(Sleeper s, IEnumerable<Sleeper> sleepers)
+    {
+        if (!Open || Busy(sleepers.Where(o => o != s))) return false;
+        SetOut();
+        return WayOut(s.Body.Body.Shape);
+    }
+
+    /// <summary>
+    /// Nothing stands in the way out of it for a body of this shape, from its front face to its <see cref="Step"/>: the body, standing as
+    /// the pod stands, overlaps nothing (<see cref="Clear"/>) just out of its face, at its step, nor anywhere between (no more than its own
+    /// radius apart). A body is set down at the step, not walked there, so a thin wall against the pod must stop it here.
+    /// </summary>
+    bool WayOut(GalHack.Physics.StuckShape shape)
+    {
+        float back = Out - Vessel.Structure.Grid.CellSize / 2f - shape.Radius - 0.01f; // from its step to just out of its face
+        int parts = System.Math.Max(1, Mathf.CeilToInt(back / shape.Radius));
+        return Enumerable.Range(0, parts + 1).All(i => Clear(Vessel.ToWorld(Outside - _ahead * (back * i / parts)), shape));
+    }
+
+    /// <summary>
+    /// Its stand and its step are for its sleeper: every bag lying in its box or where a body steps out of it (a death bag, things set
+    /// down) is set out just beyond that step through the item placement path (<see cref="Slice.Items.Lootables.SetDown"/>), never left
+    /// to keep its sleeper in or out.
     /// </summary>
     public void SetOut()
     {
-        foreach (Slice.Items.Lootable l in World.Loot.All.Where(l => l.Kind == Slice.Items.LootKind.Bag && Holds(l)).ToList())
-            World.Loot.SetDown(l, Front);
+        foreach (Slice.Items.Lootable l in World.Loot.All.Where(l => l.Kind == Slice.Items.LootKind.Bag && (Holds(l) || InStep(l))).ToList())
+            World.Loot.SetDown(l, Vessel.ToWorld(_front + _ahead * 0.75f));
+    }
+
+    /// <summary>A bag lies where a body steps out of it: its middle within the widest body's reach of the step, across its up.</summary>
+    bool InStep(Slice.Items.Lootable l)
+    {
+        Vector3 d = l.Position + l.Up * (Slice.Items.Lootables.BagHeight / 2f) - Step, up = Up;
+        return (d - up * d.Dot(up)).Length() < Survivor.Radius + Slice.Items.Lootables.BagRadius && System.MathF.Abs(d.Dot(up)) < 1f;
     }
 
     /// <summary>A bag lies in its box: its middle, or its edge at any side.</summary>
