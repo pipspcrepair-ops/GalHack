@@ -257,20 +257,37 @@ public sealed partial class Staging
         Slice.Start.Bunker b = _game.Bunker;
         foreach (int x in _drive.WalkTo(b.RoomCentre + Vector3.Back * 0.2f, 0.5f, 10f)) yield return x;
         string what = _args.GetValueOrDefault("at", "lockers");
+        float podX = (b.Pods.FirstOrDefault(p => p.Open) ?? b.Pods[0]).Cell.X * PlanetSurface.Poi.BuriedPlan.Cell; // "corner": inside the open pod, at its back corner
         Vector3 eye = what switch
         {
             "pods" => b.At(new Vector3(0.4f, 1.2f, -0.2f)),
-            "floor" => b.At(new Vector3(2.6f, 0.42f, -1.8f)),
+            "floor" => b.At(new Vector3(2.6f, 0.75f, -1.8f)),
+            "corner" => b.At(new Vector3(podX - 0.25f, 1.9f, 1.6f)),
             _ => b.At(new Vector3(-2.2f, 1.5f, -1.9f)),
         };
         Vector3 look = what switch
         {
             "pods" => b.At(new Vector3(1.0f, 1.5f, 2f)),
-            "floor" => b.At(new Vector3(-2f, 0.3f, 1.4f)),
-            _ => b.At(new Vector3(3.1f, 1.2f, -0.2f)),
+            "floor" => b.At(new Vector3(-2f, 0.5f, 1.4f)),
+            "corner" => b.At(new Vector3(podX + 0.41f, 1.1f, 2.38f)),
+            _ => b.At(new Vector3(3.1f, 1.2f, 0.5f)),
         };
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>
+    /// The owner's spot (15 Dec): standing in their own pod, its lid opened with F, the Sleeper tool in hand, the crosshair on the
+    /// pod's back wall from inside; the readout printed.
+    /// </summary>
+    IEnumerable<int> PodAim()
+    {
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
+        if (!Pod.Open) foreach (int x in _drive.Tap(Key.F)) yield return x;
+        foreach (int x in Play.Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        Vector3 back = _game.Bunker.At(new Vector3(Pod.Cell.X * PlanetSurface.Poi.BuriedPlan.Cell, PlanetSurface.Poi.BuriedPlan.Floor + 1.4f, PlanetSurface.Poi.BuriedPlan.PodZ * PlanetSurface.Poi.BuriedPlan.Cell + 0.38f));
+        foreach (int x in _drive.LookAt(back, 30)) yield return x;
+        GD.Print($"podaim: {(Pod.Open ? "open" : "shut")} pod {Pod.Slot + 1}, feet {Pod.Stand.DistanceTo(_game.Survivor.WorldFeet):F2} m from its stand; the readout \"{_game.Tool.TargetLabel}\", {_game.Visor.BlockHealth() ?? "no health"}");
     }
 
     /// <summary>
@@ -288,7 +305,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(240)) yield return x;
         Vector3 eye = new Vector3(stand.X, MathF.Max(_game.Zone.Grounds.Natural(stand.X, stand.Z), b.Outside.Y) + (float)Num("up", 6), stand.Z);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
-        GD.Print($"bunkerground: {_game.World}; the way out at {b.Outside}, heading {b.Heading:F2}, {b.Steps} steps");
+        GD.Print($"bunkerground: {_game.World}; the way out at {b.Outside}, heading {b.Site.Buried.Heading:F2}, {b.Steps} steps");
         foreach (int x in _drive.Wait(90)) yield return x;
     }
 
@@ -307,7 +324,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(120)) yield return x;
         if (!StartTest.FarDrawnOver(_game)) GD.Print("(bunkerwater: the finest far chunks never came in over the bunker)");
         var wet = StartTest.WaterOver(_game);
-        Vector3 Local(Vector3 w) => GalHack.Physics.MathX.Unrotate(GalHack.Physics.MathX.Yaw(b.Heading), w.ToNumerics() - b.Origin).ToGodot();
+        Vector3 Local(Vector3 w) => b.Ruin.Body.ToLocal(w.ToNumerics()).ToGodot();
         Vector3? Pinned(string key) => _args.TryGetValue(key, out string s) && s.Split(',') is { Length: 3 } v
             ? b.At(new Vector3(float.Parse(v[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[2], System.Globalization.CultureInfo.InvariantCulture))) : null;
         Vector3 eye = b.At(new Vector3(-2.6f, 2.1f, 1.6f)), look = b.At(new Vector3(-0.5f, 2.5f, -6f));
@@ -324,7 +341,7 @@ public sealed partial class Staging
         eye = Pinned("eye") ?? eye;
         look = Pinned("look") ?? look;
         Vector3 le = Local(eye), ll = Local(look);
-        GD.Print(FormattableString.Invariant($"(bunkerwater framing: --eye={le.X:F2},{le.Y:F2},{le.Z:F2} --look={ll.X:F2},{ll.Y:F2},{ll.Z:F2}; bunker at {b.Origin}, {b.Steps} steps)"));
+        GD.Print(FormattableString.Invariant($"(bunkerwater framing: --eye={le.X:F2},{le.Y:F2},{le.Z:F2} --look={ll.X:F2},{ll.Y:F2},{ll.Z:F2}; bunker at {b.At(Vector3.Zero)}, {b.Steps} steps)"));
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(30)) yield return x;
     }

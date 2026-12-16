@@ -300,14 +300,17 @@ public sealed partial class BuildTool
         return you.X > lo.X - 1f && you.X < hi.X + 1f && you.Z > lo.Z - 1f && you.Z < hi.Z + 1f && you.Y < hi.Y + 1f;
     }
 
-    /// <summary>A plan's blocks, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'.</summary>
+    /// <summary>A plan's blocks, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>
     Structure Copy(Structure plan)
     {
         Structure s = Like(plan);
         foreach (var (p, b) in plan.Blocks())
+        {
             if (p == plan.Core) s.SetCore(p, b, Claim.Sleepers);
             else s.Set(p, b);
-        foreach (var (p, light) in plan.LightStyles) s.SetLight(p, light);
+            s.SetRecord(p, plan.RecordAt(p).Settings);
+            MadeYours(s, p, b);
+        }
         s.DirtyChunks.Clear();
         return s;
     }

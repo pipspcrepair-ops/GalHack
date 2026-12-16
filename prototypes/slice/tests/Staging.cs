@@ -39,7 +39,7 @@ public sealed partial class Staging
         _game.Zone.Wildlife.Frozen = view != "dig";
         foreach (int x in Play.MakeTool()) yield return x;
         // Every view but the bunker's own starts out on the surface: up the stairs first, on foot.
-        if (view is not ("bunker" or "climb" or "bunkershot" or "bunkerclose" or "bunkerwater"))
+        if (view is not ("bunker" or "climb" or "bunkershot" or "bunkerclose" or "bunkerwater" or "podaim"))
             foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         IEnumerable<int> script = view switch
         {
@@ -96,6 +96,8 @@ public sealed partial class Staging
             "hoverbike" => HoverBikeView(),
             "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
+            "locker" => LockerView(),
+            "podaim" => PodAim(),
             "bunkerwater" => BunkerWaterView(),
             "bunkerground" => BunkerGround(),
             "remotebar" => RemoteBarView(),
@@ -224,7 +226,7 @@ public sealed partial class Staging
         foreach (int x in _drive.WalkTo(Pod.Front + (b.RoomCentre - Pod.Front) * 0.4f, 0.3f, 10f)) yield return x;
         Vector3 eye = b.At(new Vector3(-2.7f, 2.3f, -1.9f));
         _game.FixedCamera = new Transform3D(Basis.LookingAt(b.At(new Vector3(0.6f, 1.0f, 1.6f)) - eye, Vector3.Up), eye);
-        foreach (int x in _drive.LookAt(Pod.LockerDoor, 10)) yield return x;
+        foreach (int x in _drive.LookAt(TestRows.LockerDoor(b.Ruin, Slice.Start.Bunker.LockerOf(Pod)), 10)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 

@@ -410,7 +410,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     /// How far into a place's ground a point lies, for what may grow there: 2 on a place's footprint (where it stands),
     /// its pads' weight elsewhere (1 on the apron, easing to 0 across the blend, whose outer reaches are the land's
     /// own, only cut and filled), 0 off every pad; and whether a road's deck or shoulder covers it. Parks (wild pads)
-    /// and buried works don't count: plants go on over them as they were.
+    /// and buried works don't count: plants go on over them as they were, but where their own blocks come up through it (2).
     /// </summary>
     public float Built(double x, double z, out bool road)
     {
@@ -424,6 +424,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
                 if (!road && t.Weight(x, z) > 0f) road = true;
                 continue;
             }
+            if (t.Shape == StampShape.Buried && t.ComesThrough(x, z)) return 2f;
             if (t.Wild || t.Shape == StampShape.Buried) continue;
             float w = t.Weight(x, z);
             if (w <= 0f) continue;

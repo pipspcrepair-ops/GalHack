@@ -20,7 +20,7 @@
 //               harvester while the chair bar's trigger runs it, and a pulse after), up and recharging (a
 //               shield holding, or filling), engaged (a drive spooling), gravity (a core's gravity switched on;
 //               it holds only while its draw is met in full, so a core's own charge, giving out less, never
-//               holds it alone). Idle and tracking are turrets',
+//               holds it alone), healing (a cryopod healing a hurt sleeper standing in it). Idle and tracking are turrets',
 //               which have no aim of their own in the slice yet. A function not listed draws nothing:
 //               containers, doors, pads, ladders.
 //   drives      the jump fuels, from core storage: the item each drive burns, how many per AU (warp drive,
@@ -57,6 +57,7 @@
     "chair": { "seated": 1 },
     "forecast": { "on": 1 },
     "life-support": { "on": 1 },
+    "cryopod": { "healing": 1 },
     "turret": { "idle": 0, "tracking": 0.3, "firing": 1 },
     "weapon": { "idle": 0, "firing": 1 },
     "shield": { "up": 0.1, "recharging": 1 },

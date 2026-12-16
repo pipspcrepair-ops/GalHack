@@ -85,6 +85,7 @@ public partial class WorldManager
             {
                 Bill items = v.Storage.Contents;
                 foreach (var c in v.Machines.Values) Add(items, c.Tray);
+                Add(items, v.InLockers()); // its lockers' own, kept on their blocks' records
                 yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed ? PlacingOf(v, zone) : null);
             }
             foreach (Lootable l in zone.Loot.All)
@@ -123,8 +124,8 @@ public partial class WorldManager
     }
 
     /// <summary>
-    /// What the ledger kept of a system's zones put back where it was, in each zone made so far: each structure from its
-    /// blueprint at its place and turn with what it held and its rooms' air, each container with its contents, each with its own ID.
+    /// What the ledger kept of a system's zones put back where it was, in each zone made so far: each structure (<see cref="PutBack"/>),
+    /// each container with its contents, each with its own ID.
     /// </summary>
     internal void Restore(SystemInPlay a)
     {
@@ -133,23 +134,34 @@ public partial class WorldManager
         foreach (var (record, type, claim, kept, items) in Ledger.KeptIn(WorldKeyOf(zone)).ToList())
         {
             if (zone.Vessels.Exists(v => v.Id == kept.Id) || zone.Loot.All.Exists(l => l.Id == kept.Id)) continue; // there already
-            // Its place and turn were kept in its zone's frame body's own (an orbit's world moves when it is entered again).
-            N.Vector3 kat = new(kept.At[0], kept.At[1], kept.At[2]);
-            Vector3 at = (zone is OrbitZone o ? o.Home.ToWorld(kat) : kat).ToGodot();
-            if (type == "structure" && kept.Blueprint != null)
-            {
-                Structure s = Blueprint.Load(kept.Blueprint, zone.Data.Catalogue, out List<string> errors); // its core brings its claim back
-                if (s == null || errors.Count > 0) { GD.PrintErr($"fold: {record} didn't come back: {string.Join("; ", errors)}"); continue; }
-                Vessel w = Vessel.Spawn(zone, s, at.ToNumerics(), 0f, landed: false, id: kept.Id);
-                var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
-                w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
-                w.Binding.Teleport();
-                w.Storage.AddAll(items);
-                w.Restore(kept.Air, Game.Clock);
-            }
+            if (type == "structure" && kept.Blueprint != null) PutBack(zone, record, kept, items);
             // A container comes back with its claim and ID; its label (an object reference) is lost until T3.1b names things by ID.
-            else if (type == "container" && !items.IsEmpty) zone.Loot.Kept(items, at, claim, null, kept.Id);
+            else if (type == "container" && !items.IsEmpty) zone.Loot.Kept(items, At(zone, kept), claim, null, kept.Id);
         }
+    }
+
+    /// <summary>
+    /// A structure the ledger kept put back in its zone: from its blueprint at its place and turn, with what it held and its rooms' air,
+    /// under its own ID, each block with its own record (its cryopods' IDs: <see cref="Slice.Player.PodId"/>; its lockers' owners and contents). Null, said, if its blueprint won't load.
+    /// </summary>
+    internal Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items)
+    {
+        Structure s = Blueprint.Load(kept.Blueprint, zone.Data.Catalogue, out List<string> errors); // its core brings its claim back
+        if (s == null || errors.Count > 0) { GD.PrintErr($"fold: {record} didn't come back: {string.Join("; ", errors)}"); return null; }
+        Vessel w = Vessel.Spawn(zone, s, At(zone, kept).ToNumerics(), 0f, landed: false, id: kept.Id);
+        var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
+        w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
+        w.Binding.Teleport();
+        w.Storage.AddAll(items.Minus(w.InLockers())); // its lockers came back holding their own (their records'), the rest is its shared storage's
+        w.Restore(kept.Air, Game.Clock);
+        return w;
+    }
+
+    /// <summary>Where a holder was kept, in its zone: its place was kept in its zone's frame body's own (an orbit's world moves when it is entered again).</summary>
+    static Vector3 At(SurfaceZone zone, ZoneLedger.Placing kept)
+    {
+        N.Vector3 kat = new(kept.At[0], kept.At[1], kept.At[2]);
+        return (zone is OrbitZone o ? o.Home.ToWorld(kat) : kat).ToGodot();
     }
 
     /// <summary>
@@ -158,7 +170,7 @@ public partial class WorldManager
     /// wreck of the orbit's own comes back from its plan, under the same id: none (its blueprint, saved at every commit
     /// out there, was 140 ms a fold).
     /// </summary>
-    static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone)
+    internal static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone)
     {
         OrbitZone o = zone as OrbitZone;
         N.Vector3 Here(N.Vector3 p) => o != null ? o.Home.ToGlobe(p) : p;

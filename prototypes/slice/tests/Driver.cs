@@ -131,7 +131,7 @@ public sealed class Driver
             // Back inside and getting nowhere (the way on dug back down into the chamber, against its pods), out by the way
             // out again, as a player would. A few times: if its way out doesn't take you (a bank at the head of the stairs),
             // the walk's own hops and digging must.
-            if (!_following && climbs < 3 && (climbs == 0 || noProgress > 2f) && Game.Bunker is Slice.Start.Bunker b && b.Inside(feet, Game.Zone) && !b.Inside(target, Game.Zone))
+            if (!_following && climbs < 3 && (climbs == 0 || noProgress > 2f) && Game.Bunker is Slice.Start.Bunker b && b.Below(feet, Game.Zone) && !b.Below(target, Game.Zone))
             {
                 climbs++;
                 noProgress = 0f;
@@ -167,7 +167,7 @@ public sealed class Driver
             // Under the ground with the way on far off (a cave walked or fallen into, a pit dug): up out of it first, at once;
             // on through the dark the walk only finds deeper caves, and ore nobody can reach.
             if (canDig && !surfaced && !_following && Below() > 2.5f && flat > 20f
-                && !(Game.Bunker is Slice.Start.Bunker inside && inside.Inside(feet, Game.Zone)))
+                && !(Game.Bunker is Slice.Start.Bunker inside && inside.Below(feet, Game.Zone)))
             {
                 surfaced = true;
                 foreach (int x in Surface(target)) yield return x;
@@ -533,7 +533,8 @@ public sealed class Driver
         return $"natural ground 0.6 m ahead {Game.Zone.Grounds.Natural(q.X, q.Z) - feet.Y:+0.00;-0.00}, cells there from {(int)MathF.Floor(feet.Y) - 2} up: {column}; down {Hit(feet + Vector3.Up * 0.5f, feet + Vector3.Down * 1f)}; ahead at 0.1 m {Hit(feet + Vector3.Up * 0.1f, feet + Vector3.Up * 0.1f + look * 0.8f)}, at 0.4 m {Hit(feet + Vector3.Up * 0.4f, feet + Vector3.Up * 0.4f + look * 0.8f)}, at 0.7 m {Hit(feet + Vector3.Up * 0.7f, feet + Vector3.Up * 0.7f + look * 0.8f)}; ground 0.6 m ahead {Hit(feet + look * 0.6f + Vector3.Up * 1.5f, feet + look * 0.6f + Vector3.Down * 1f)}";
     }
 
-    IEnumerable<int> Follow(IReadOnlyList<Vector3> way, string what)
+    /// <summary>Walks a way through the bunker, waypoint by waypoint from the one nearest, with no hop and nothing dug.</summary>
+    public IEnumerable<int> Follow(IReadOnlyList<Vector3> way, string what)
     {
         _following = true;
         // From the waypoint nearest where you are (part way up the stairs, say).

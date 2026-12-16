@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -8,6 +10,7 @@ using Slice.Player;
 using Slice.Surface;
 using Slice.Start;
 using Slice.Ui;
+using Slice.Vessels;
 using SurvivalVitals.Model;
 using Survivor = Slice.Player.Survivor;
 using Progress = Slice.Items.Progress;
@@ -41,32 +44,28 @@ public partial class Game
     }
 
     /// <summary>Creative: every player weapon (guns and the rest) and the ammo each mode takes, in the locker.</summary>
-    void StockArmoury(SharedStorage locker)
+    void StockArmoury(Bill kit)
     {
         ItemCatalogue items = Zone.Data.Items;
         foreach (GalHack.Arms.WeaponDef def in Zone.Data.Arms.All)
         {
-            if (items.Has(def.Item)) locker.Add(def.Item, def.Ammo == def.Item ? 20 : 1); // a mine is its own ammo
+            if (items.Has(def.Item)) kit.Add(def.Item, def.Ammo == def.Item ? 20 : 1); // a mine is its own ammo
             foreach (GalHack.Arms.WeaponDef d in System.Linq.Enumerable.Prepend(def.Modes, def))
-                if (d.Ammo != "" && d.Ammo != def.Item && items.Has(d.Ammo) && locker.Count(d.Ammo) == 0) locker.Add(d.Ammo, 20);
+                if (d.Ammo != "" && d.Ammo != def.Item && items.Has(d.Ammo) && kit[d.Ammo] == 0) kit.Add(d.Ammo, 20);
         }
     }
 
-    /// <summary>The bunker's pods given IDs, and the local sleeper in their cryopod.</summary>
+    /// <summary>The local sleeper in their cryopod.</summary>
     void WakeInBunker()
     {
-        foreach (CryoPod pod in Bunker.Pods) pod.Id = new PodId(++_pods);
         Local = AddSleeper();
         if (SkipIntro) PodOf(Local).OpenLid();
     }
 
-    /// <summary>The pods numbered so far (<see cref="PodId"/>).</summary>
-    long _pods;
-
     /// <summary>
     /// A sleeper woken (ARCHITECTURE.md rule 4) in the bunker's next cryopod (<see cref="Bunker.NextPod"/>), which comes alive for them
     /// and is their start pod: their body (<see cref="Survivor.Spawn"/>) standing in it, facing out; their suit, a pack holding the
-    /// starting toolbar, and their progress; their locker answering with the starting kit, the Sleepers' claim and their label; seen by
+    /// starting toolbar, and their progress; their pod's locker (<see cref="Bunker.LockerOf"/>) theirs, holding the starting kit; seen by
     /// the world's creatures. Every sleeper is made here, the local one too; past four it fails loudly.
     /// </summary>
     public Sleeper AddSleeper()
@@ -77,7 +76,6 @@ public partial class Game
         Sleeper sleeper = null;
         var suit = new Suit(data.Survival(), (int)world.Spec.Seed)
         {
-            Sheltered = () => Bunker.Inside(sleeper.Body.WorldFeet, sleeper.Body.Zone),
             PlaceAir = feet => sleeper.Body.Zone.Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,
             UnderCover = () => UnderCover(sleeper.Body),
         };
@@ -89,44 +87,101 @@ public partial class Game
             pack.Grid[i].Count = 1;
         }
         pack.Grid.Reconcile();
-        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered) { Id = Worlds.Made(world), Spread = Rng.For((ulong)world.Spec.Seed, "spread", _sleepers.Count) };
+        sleeper = new Sleeper(NewBody(world, pod), suit, pack, new Progress(data.Progress, data.Items, data.Catalogue, Settings.Rules), new RespawnChoices(pod.Id), Sheltered) { Id = Worlds.Made(world), Number = pod.Slot + 1, Spread = Rng.For((ulong)world.Spec.Seed, "spread", _sleepers.Count) };
         _sleepers.Add(sleeper);
 
-        int[] size = data.Rules.Containers.Corpse;
-        Slice.Items.Lootable locker = world.Loot.Create(Slice.Items.LootKind.Cache, $"Locker {pod.Locker.Number}", pod.LockerDoor + Vector3.Down * 0.25f,
-            Math.Max(4, size[0]), Math.Max(3, size[1]), GalHack.Claims.Claim.Sleepers);
-        locker.Owner = sleeper;
-        foreach (var (id, n) in data.Rules.Materials.StartKit) locker.Storage.Add(id, n);
-        if (Mode == GameMode.Creative) StockArmoury(locker.Storage);
-        locker.Grid.Reconcile();
-        pod.Wake(sleeper, locker);
+        var kit = new Bill();
+        foreach (var (id, n) in data.Rules.Materials.StartKit) kit.Add(id, n);
+        if (Mode == GameMode.Creative) StockArmoury(kit);
+        Bunker.Ruin.Own(Bunker.LockerOf(pod), sleeper.Id);
+        Bunker.Ruin.Stow(Bunker.LockerOf(pod), kit, sleeper.Id);
+        pod.Wake(sleeper);
         return sleeper;
     }
 
+    /// <summary>A sleeper's body as a pod holds it, and as the world's placement sets it down.</summary>
+    static readonly GalHack.Physics.StuckShape BodyShape = new(Survivor.Height, Survivor.Radius);
+
     /// <summary>
-    /// A new body for a sleeper, facing out of a pod, where the world's placement query puts it on the bunker's floor: standing in the
-    /// pod (at the start), or just outside it (<paramref name="inFront"/>, waking again); something set down there, beside it.
+    /// A new body for a sleeper, standing in a pod as the pod stands and facing out of it, waking or waking again; the pod must take it
+    /// (<see cref="CryoPod.Take"/>, which sets out what lies loose in its stand first): a pod that can't hold a body refuses it, loudly,
+    /// as a seat does, and nobody wakes anywhere else. It wakes held by the pod (<see cref="Survivor.StandIn"/>), at rest at its stand,
+    /// its up the pod's (<see cref="CryoPod.Holder"/>), on a deck of any gravity, till its sleeper steps out (Game.PodHolding).
     /// </summary>
-    Survivor NewBody(SurfaceZone world, CryoPod pod, bool inFront = false)
+    Survivor NewBody(SurfaceZone world, CryoPod pod)
     {
-        Vector3 feet = world.Placement.Spot(inFront ? pod.Front : pod.Stand, pod.Bunker.Ruin, new GalHack.Physics.StuckShape(Survivor.Height, Survivor.Radius));
+        Vector3 feet = pod.Take(_sleepers, BodyShape) ? pod.Stand
+            : throw new InvalidOperationException($"{pod.Name}: its stand can't hold a body (something fixed stands in it, or a sleeper is in or before it); nobody wakes in it");
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
+        body.StandIn(pod.Holder);
         Vector3 outward = pod.Front - pod.Stand;
         body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
         return body;
     }
 
-    /// <summary>A pod by its ID, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
-    public CryoPod Pod(PodId id)
-    {
-        foreach (SurfaceZone z in Worlds.AllZones())
-            foreach (CryoPod p in z.Pods)
-                if (p.Id == id) return p;
-        return null;
-    }
+    /// <summary>
+    /// The number a locker's marks show for its owner (<see cref="Vessel.OwnerOf"/>): a sleeper's own (<see cref="Sleeper.Number"/>), a
+    /// start pod's slot's while it is held for that pod's sleeper, none (0) for nobody's.
+    /// </summary>
+    public int NumberOf(ulong owner) =>
+        owner == 0 ? 0 : _sleepers.FirstOrDefault(s => s.Id == owner)?.Number ?? (Pod(new PodId(owner)) is { Slot: >= 0 } pod ? pod.Slot + 1 : 0);
+
+    /// <summary>A pod by its ID, on whatever structure holds its block, from the worlds in play (ARCHITECTURE.md 2: a world out of play gives back "not here", null).</summary>
+    public CryoPod Pod(PodId id) => Worlds.AllZones().SelectMany(z => z.Pods).FirstOrDefault(p => p.Id == id);
 
     /// <summary>A sleeper's start pod.</summary>
     public CryoPod PodOf(Sleeper s) => Pod(s.Respawn.Start);
+
+    /// <summary>
+    /// A sleeper's respawn choices in this star system, best first (DESIGN.md 8, "Death and respawn"): the pod they flagged as home,
+    /// while it works, on whatever structure holds it (PLANNING, 15 Dec: a home survives anything short of its pod's own removal or
+    /// destruction, so its section cut away, a wreck nobody holds, is still home); then the pods they hold, by the claim (every working
+    /// pod on a structure of the Sleepers'), but other sleepers' start pods, nearest first, those on the world they are in before the
+    /// rest; then their own start pod. A pod in another star's system is none of them until jumps carry every sleeper (T2.8a).
+    /// </summary>
+    public IEnumerable<CryoPod> Choices(Sleeper s)
+    {
+        SurfaceZone at = s.Body.Zone;
+        Vector3 feet = s.Body.WorldFeet;
+        var system = Worlds.SystemOf(at);
+        List<CryoPod> held = Worlds.AllZones().Where(z => Worlds.SystemOf(z) == system).SelectMany(z => z.Vessels)
+            .Where(v => v.IsPlayers).SelectMany(v => v.Pods.Values).Where(p => p.Alive).ToList();
+        var starts = _sleepers.Select(o => o.Respawn.Start).ToHashSet();
+        if (s.Respawn.Home is PodId h && Pod(h) is { Alive: true } home && Worlds.SystemOf(home.World) == system) yield return home;
+        foreach (CryoPod p in held.Where(p => !starts.Contains(p.Id) && p.Id != s.Respawn.Home)
+                     .OrderBy(p => p.World == at ? at.NearestCopy(p.Stand, feet).DistanceTo(feet) : float.MaxValue))
+            yield return p;
+        if (held.Find(p => p.Id == s.Respawn.Start) is CryoPod start && start.Id != s.Respawn.Home) yield return start;
+    }
+
+    /// <summary>
+    /// A sleeper flags a pod as home, in their record (the one Home flag, owner 4 Dec: the structure holding it is Home), or with none
+    /// clears it. Only a working pod they hold can be home: false, and nothing changed, otherwise.
+    /// </summary>
+    public bool SetHome(Sleeper s, CryoPod pod)
+    {
+        if (pod == null) s.Respawn.ClearHome();
+        else if (pod.Alive && pod.Vessel.IsPlayers) s.Respawn.FlagHome(pod.Id, Clock);
+        else return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Home (owner, 4 Dec: "One Home flag"): the structure holding the home pod most recently flagged by any sleeper (ARCHITECTURE.md
+    /// 4c), of those in play; null with none. Auto-transmit sends there.
+    /// </summary>
+    public Vessel Home => _sleepers.Where(s => s.Respawn.Home != null).OrderByDescending(s => s.Respawn.HomeSetAt)
+        .Select(s => Pod(s.Respawn.Home.Value)?.Vessel).FirstOrDefault(v => v != null);
+
+    /// <summary>
+    /// A pod let go by its structure (<see cref="Vessel.Pods"/>): freed, and any sleeper's home on it cleared, unless its block stands on
+    /// another structure in play (cut away with its section: moved, not freed). Only the pod's own removal or destruction frees it.
+    /// </summary>
+    internal void PodFreed(PodId id)
+    {
+        if (Pod(id) != null) return;
+        foreach (Sleeper s in _sleepers) s.Respawn.Forget(id);
+    }
 
     /// <summary>The longest the loading screen holds the world for what is drawn round the start, seconds (the world doesn't tick meanwhile).</summary>
     const double MostWait = 30;
@@ -170,16 +225,16 @@ public partial class Game
 
     /// <summary>
     /// The cryopod a sleeper stands in, if its lid is theirs to open (alive and shut), else null: the pod whose stand is nearest their
-    /// feet, within reach of it. The pods stand 1.5 m apart, as far as that reach, so the nearest decides, never the first in the row.
+    /// feet, within reach of it. The pods stand a cell (1 m) apart, inside that reach, so the nearest decides, never the first in the row.
     /// </summary>
     CryoPod ShutPodAround(Sleeper s)
     {
         Vector3 feet = s.Body.WorldFeet;
-        CryoPod pod = System.Linq.Enumerable.MinBy(s.Body.Zone.Pods, p => feet.DistanceTo(p.Stand));
+        CryoPod pod = s.Body.Zone.Pods.MinBy(p => feet.DistanceTo(p.Stand));
         return pod is { Alive: true, Open: false } && feet.DistanceTo(pod.Stand) <= 1.5f ? pod : null;
     }
 
-    /// <summary>F in a cryopod: its lid swings open.</summary>
+    /// <summary>F in a cryopod: its lid slides round behind its side.</summary>
     bool OpenCryopod()
     {
         if (ShutPodAround(Local) is not CryoPod pod) return false;

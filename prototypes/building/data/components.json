@@ -43,7 +43,7 @@
 //              lies flush, its outer face on the box's face, and is cut into it); style body (takes paint), dark, accent, glow,
 //              glass; closedOnly parts belong to a door leaf; shown "on" or "off" parts show only while
 //              their block is switched on or off (a turret's barrels run out or parked); bay marks a machine's work
-//              bay, on its front, the display beside it. A part may also set its finish:
+//              bay's floor, set into its front (its gantry stands on it), the display beside it. A part may also set its finish:
 //              color, accent, pattern (a paint pattern, fine-hazard or grille), texture, metal,
 //              symbol (shown on a glow part, stencilled on anything else), anim and speed (a glow
 //              that pulses or blinks). Bolts, vents, screens and trim come from DeviceDetail.cs,
@@ -55,9 +55,7 @@
     {
       "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.05, "charge": 1.8,
       "parts": [
-        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"box": [-0.5, -0.11, -0.5, 0.5, 0.11, 0.5], "style": "glow"},
-        {"box": [-0.3, 0.495, -0.3, 0.3, 0.5, 0.3], "style": "accent"}
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"}
       ]
     },
     {

@@ -75,7 +75,7 @@ public partial class GunFeelShots : Node
         Vector3 feet = _game.Survivor.WorldFeet;
         Vector3 target = _where == "outside"
             ? _game.Zone.Grounds.NaturalAt(feet.X + 7f, feet.Z + 4f)
-            : _game.Bunker.At(new Vector3(3.25f, 1.4f, -1.0f));
+            : _game.Bunker.At(new Vector3(2f, 1.4f, -2.5f)); // its front wall, to starboard of the way out
         if (_feel == "gather")
         {
             Vector3 away = feet - _game.Bunker.At(Vector3.Zero); // the ground on the far side from the bunker, so no block is in the way

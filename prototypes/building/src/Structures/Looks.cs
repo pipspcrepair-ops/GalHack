@@ -25,6 +25,12 @@ public static partial class Looks
     /// <summary>The glass set in a hollow's mouth (the sheet's pane).</summary>
     public const uint Glazing = 0x9fd8ff;
 
+    /// <summary>Glass furred with frost and dust, nearly opaque (a dead cryopod's lid): one sheet, its finish ribbed, which the glass draws frosted.</summary>
+    public const uint Frosted = 0xccd9e6;
+
+    /// <summary>A clear lid of one sheet of glass, with no frame (a working cryopod's): its finish plates, which the glass draws unframed.</summary>
+    public const uint LidGlass = 0x8cd9ff;
+
     public delegate void Builder(Sheet s, float W, float H, float D);
 
     /// <summary>
@@ -74,6 +80,7 @@ public static partial class Looks
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
+        ["cryopod"] = At(Cryopod, 1, 3, 1),
     };
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
@@ -87,14 +94,7 @@ public static partial class Looks
         if (l.Spool is Spool spool)
             foreach (Part p in s.Parts.Concat(s.Detail))
                 if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = spool };
-        // Detail that is drawn, hidden and moved alike is one part: a type draws at most 64.
-        var detail = s.Detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.MainOnly, p.AltOnly, p.Window, p.Motion))
-            .Select(g => g.Count() == 1 ? g.First() : new Part
-            {
-                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
-                Window = g.Key.Window, Motion = g.Key.Motion,
-                Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
-            }).ToList();
+        var detail = Part.Merge(s.Detail);
         if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
         return (s.Parts, detail);
     }
@@ -113,45 +113,55 @@ public static partial class Looks
     {
         s.Body(Hole("+z", s.Disc("+z", 1, 1, 0.62f), 0.35f));
         s.Layer = -1;
-        s.Moving = PartMotion.Spin(s.Point(1, 1, D), s.Axis(2), 1.6f); // the rotor turns on its hub, its vanes clear of the hollow's back
+        s.Moving = PartMotion.Spin(s.Point(1, 1, D), s.Axis(2), 1.6f); // the rotor turns on its hub, its vanes 5 cm clear of the hollow's back
         for (int i = 0; i < 8; i++)
         {
-            float a = MathF.PI / 4 * i, z0 = D - 0.34f, z1 = D - 0.31f;
+            float a = MathF.PI / 4 * i, z0 = D - 0.3f, z1 = D - 0.27f;
             var tri = new[] { (1f, 1f), (1 + 0.56f * MathF.Cos(a), 1 + 0.56f * MathF.Sin(a)), (1 + 0.56f * MathF.Cos(a + 0.45f), 1 + 0.56f * MathF.Sin(a + 0.45f)) };
             s.Hull(AMB, tri.SelectMany(q => new[] { new Vector3(q.Item1, q.Item2, z0), new Vector3(q.Item1, q.Item2, z1) }).ToArray());
         }
         s.Frustum(2, 1, 1, 0.15f, 0.15f, D - 0.35f, D - 0.04f, DK, 12, glowCap: AMB, keep: D - 0.35f); s.Layer = 0;
         s.Moving = null;
         s.Rect("+z", 0, 0, W, 0.12f, AMB); s.Tier(2, H);
+        // The flank's and top's ribs stand in a sunk panel, wall to wall across it.
+        var side = s.Recess(Hole("+x", R(0.2f, 0.06f, D - 0.16f, H - 0.06f), 0.06f, ST));
+        var top = s.Recess(Hole("+y", R(0.06f, 0.2f, W - 0.06f, D - 0.16f), 0.06f, ST));
         for (int i = 0; i < 5; i++)
         {
             float z = 0.35f + i * 0.55f;
-            s.Rect("+x", z, 0.06f, z + 0.14f, H - 0.06f, DK); s.Rect("+y", 0.06f, z, W - 0.06f, z + 0.14f, DK);
+            s.Stand(side, R(z, 0.06f, z + 0.14f, H - 0.06f), DK); s.Stand(top, R(0.06f, z, W - 0.06f, z + 0.14f), DK);
         }
     }
 
     static void GenB(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(2, H); s.Rect("+z", 0.2f, 0.2f, 1.8f, 1.3f, DK); s.Rect("+z", 0.35f, 0.35f, 1.65f, 0.6f, AMB, true);
-        for (int i = 0; i < 7; i++) s.Rect("+x", 0.25f, 0.25f + i * 0.22f, D - 0.25f, 0.35f + i * 0.22f, DK);
-        foreach (float x in new[] { 0.45f, 1.15f }) { s.Rect("+y", x, 2.2f, x + 0.4f, 2.6f, DK); s.Rect("+y", x + 0.1f, 2.3f, x + 0.3f, 2.5f, AMB); }
+        s.Body(); s.Tier(2, H);
+        s.Stand(s.Recess(Hole("+z", R(0.2f, 0.2f, 1.8f, 1.3f), 0.1f, DK)), R(0.35f, 0.35f, 1.65f, 0.6f), AMB, true, 0.04f); // the panel, its lit strip a lens on it
+        for (int i = 0; i < 7; i++) s.Recess(Hole("+x", R(0.25f, 0.25f + i * 0.22f, D - 0.25f, 0.35f + i * 0.22f), 0.06f, DK));       // louvres
+        foreach (float x in new[] { 0.45f, 1.15f }) s.Stand(s.Recess(Hole("+y", R(x, 2.2f, x + 0.4f, 2.6f), 0.06f, DK)), R(x + 0.1f, 2.3f, x + 0.3f, 2.5f), AMB); // caps
     }
 
     static void GenC(Sheet s, float W, float H, float D)
     {
         s.Body(Hole("+z", R(0.25f, 0.45f, 1.75f, 1.25f), 0.5f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.12f, AMB);
-        s.Rect("+x", 0.3f, 0.2f, D - 0.3f, 0.35f, DK); s.Rect("+x", 0.3f, 1.65f, D - 0.3f, 1.8f, DK); s.Rect("+x", 0.3f, 0.92f, D - 0.3f, 1.08f, AMB);
         s.Layer = -1;
         int k = 0;
         foreach (float cy in new[] { 0.68f, 1.02f }) // rods, wall to wall, pulsing in turn
             s.Frustum(0, cy, D - 0.26f, 0.13f, 0.13f, 0.25f, 1.75f, 0xffc04a, 12, glow: true, pulse: 0.8f + 0.3f * k++);
         s.Layer = 0;
+        // The flank's two bars and its strip stand in a sunk band, wall to wall along it.
+        var band = s.Recess(Hole("+x", R(0.3f, 0.2f, D - 0.3f, 1.8f), 0.08f, ST));
+        s.Stand(band, R(0.3f, 0.2f, D - 0.3f, 0.35f), DK); s.Stand(band, R(0.3f, 1.65f, D - 0.3f, 1.8f), DK); s.Stand(band, R(0.3f, 0.92f, D - 0.3f, 1.08f), AMB);
     }
+
+    /// <summary>A capacitor's cell: a sunk well, its charge strip a lit lens standing on its floor.</summary>
+    static void Cell(Sheet s, float u0, float v0, float u1, float v1, float depth, uint back, (float U, float V)[] strip) =>
+        s.Stand(s.Recess(Hole("+z", R(u0, v0, u1, v1), depth, back)), strip, AMB, true, depth / 2);
 
     static void CapA(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; s.Rect("+z", u, 0.2f, u + 0.42f, 2.3f, DK); s.Rect("+z", u + 0.12f, 0.3f, u + 0.3f, 1.6f, AMB, true); }
+        for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; Cell(s, u, 0.2f, u + 0.42f, 2.3f, 0.12f, DK, R(u + 0.12f, 0.3f, u + 0.3f, 1.6f)); }
     }
 
     static void CapB(Sheet s, float W, float H, float D)
@@ -161,15 +171,20 @@ public static partial class Looks
             for (int j = 0; j < 3; j++)
             {
                 float u = 0.2f + i * 0.9f, v = 0.2f + j * 0.75f;
-                s.Rect("+z", u, v, u + 0.8f, v + 0.62f, DK); s.Rect("+z", u + 0.1f, v + 0.08f, u + 0.7f, v + 0.36f, AMB, true);
+                Cell(s, u, v, u + 0.8f, v + 0.62f, 0.1f, DK, R(u + 0.1f, v + 0.08f, u + 0.7f, v + 0.36f));
             }
     }
 
     static void CapC(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        for (int i = 0; i < 9; i++) { s.Rect("+z", 0.15f, 0.2f + i * 0.24f, 2.3f, 0.27f + i * 0.24f, DK); s.Rect("+x", 0.15f, 0.2f + i * 0.24f, D - 0.15f, 0.27f + i * 0.24f, DK); }
-        s.Rect("+z", 2.5f, 0.2f, 2.85f, 2.35f, DP); s.Rect("+z", 2.56f, 0.26f, 2.79f, 1.7f, AMB, true);
+        // Fins on the front and the flank, standing in a sunk panel, wall to wall across it.
+        foreach (var (f, w) in new[] { ("+z", 2.3f), ("+x", D - 0.15f) })
+        {
+            var fins = s.Recess(Hole(f, R(0.15f, 0.2f, w, 2.19f), 0.08f, ST));
+            for (int i = 0; i < 9; i++) s.Stand(fins, R(0.15f, 0.2f + i * 0.24f, w, 0.27f + i * 0.24f), DK);
+        }
+        Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f, DP, R(2.56f, 0.26f, 2.79f, 1.7f));
     }
 
     static void SolarA(Sheet s, float W, float H, float D)
@@ -296,8 +311,10 @@ public static partial class Looks
     // ==================================================================== LIFE (green)
     static void LsA(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.7f, 2.6f, 1.85f, 2.72f, GRN, true); s.Rect("+y", 0.6f, 0.6f, 1.4f, 1.4f, GRN);
-        for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Rect("+z", u, 0.35f, u + 0.32f, 2.3f, 0x6f7d75); s.Rect("+z", u + 0.08f, 2.1f, u + 0.24f, 2.2f, GRN, true); }
+        s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.7f, 2.6f, 1.85f, 2.72f, GRN, true);
+        s.Recess(Hole("+y", R(0.6f, 0.6f, 1.4f, 1.4f), 0.15f, GRN)); // the intake, a well in the top
+        // The filter cartridges, each set into the front with its lit gauge a lens standing on it.
+        for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Stand(s.Recess(Hole("+z", R(u, 0.35f, u + 0.32f, 2.3f), 0.1f, 0x6f7d75)), R(u + 0.08f, 2.1f, u + 0.24f, 2.2f), GRN, true, 0.05f); }
     }
 
     static void LsB(Sheet s, float W, float H, float D)
@@ -686,6 +703,72 @@ public static partial class Looks
         s.Moving = PartMotion.Slide(s.Vector(0, 1.1f, 0), 2.4f, 0f);
         s.Frustum(1, 1.0f, 1.0f, 0.6f, 0.6f, 1.42f, 1.48f, TPG, 32, caps: false, glow: true);
         s.Moving = null; s.Layer = 0;
+    }
+
+    // ==================================================================== CRYOPOD
+    /// <summary>The top of a cryopod's base over its block's bottom, m: where a sleeper in it stands.</summary>
+    public const float CryopodFloor = 0.05f;
+
+    /// <summary>
+    /// A cryopod's roof's front band, its block's middle out (m): its middle's height and the face's depth; and its marks' screen's
+    /// middle across it from starboard (the sheet's x), where a pod's slot is marked on the pane.
+    /// </summary>
+    public const float CryopodBand = 2.185f, CryopodFace = 0.49f, CryopodMarks = 0.3f;
+
+    /// <summary>
+    /// The cryopod (F8; owner, 25 Nov: "the cryopod we start the game in, reused"; 15 Dec: it respawns you and, while you
+    /// stand in it, heals you gradually), a sleeper's wake point: the start bunker's pod as built, an upright capsule
+    /// of a dark base and roof, two flanks and a back, its glass lid shut across the front, made a 1x3x1 block (its 4 cm roof and base
+    /// lips trimmed to 1 m; it stands 2.245 m of the 3). The lid slides round behind its port flank as it opens (owner, 15 Dec: "Slides
+    /// round"), drawn where it stands open as a door slid open is: the flanks stand 4 cm in from the box's sides so it lies in the box, running
+    /// in the base and under the roof as in a track, against the flank's outer face. Shut, the lid is clear glass while the pod works and frosted when it is
+    /// dead (its other mode); the status lamp's readout on its screen in the roof's front, cold blue or a dull red, the same. Every piece stands on the base
+    /// and under the roof, touching them; walls that meet, meet (owner, 15 Dec: "I see gapes in the polygons here"): the back runs
+    /// across the flanks' ends, the flanks start at its front face, and the shut lid closes onto the flanks' inner faces. The base
+    /// is the box's whole floor, the step in; it seals the bottom. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
+    /// </summary>
+    static void Cryopod(Sheet s, float W, float H, float D)
+    {
+        const uint Shell = 0x8d99ae, Panel = 0x7d899e, Lips = 0x1b263b, Bezel = 0x3d405b, Pane = 0x0b1320, Live = 0x48cae4, Dead = 0x6a040f;
+        const uint Cold = 0xcfefff, Unlit = 0x4a5262;
+        const float baseTop = CryopodFloor, roof = 2.125f, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
+        const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
+        const float back = 0.12f;                                                                           // the back's front face, where the flanks start
+        const float Sunk = 0.025f;                     // the flanks' panels: past 2 cm, so the lid slid open over the port one leaves no slit
+        // The body's relief, the box whole behind each recess: the base's toe groove across the front, a sunk panel in the back's
+        // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
+        s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
+        s.Recess(new Sheet.Hollow("+z", R(fOut, 0.012f, W - fOut, 0.037f), 0.02f, Lips, Lips));
+        s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
+        s.Recess(new Sheet.Hollow("+z", R(0.13f, 0.25f, 0.79f, 1.85f), 0.02f, Panel, Panel));
+        foreach (var (x0, x1, face) in new[] { (fOut, fIn, "-x"), (W - fIn, W - fOut, "+x") })            // starboard flank, port flank
+        {
+            s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell);
+            foreach (var (v0, v1) in new[] { (0.2f, 0.95f), (1.05f, 1.875f) }) s.Recess(new Sheet.Hollow(face, R(0.1f, v0, 0.73f, v1), Sunk, Panel, Panel));
+        }
+        s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
+        var light = s.Recess(new Sheet.Hollow("-y", R(0.2f, 0.29f, 0.8f, 0.79f), 0.02f, Lips, Lips));
+        s.Mode = false; s.BackInlay(light, R(0.21f, 0.3f, 0.79f, 0.78f), Cold, true);
+        s.Mode = true; s.BackInlay(light, R(0.21f, 0.3f, 0.79f, 0.78f), Unlit);
+        s.Mode = null;
+        // Its two screens set into the band (owner, 12 Dec: "Screens are set into a face"), a pane a shallow bezel round it: the status
+        // lamp's to port, its readout cold blue or a dull red; its slot's marks' to starboard (the pod's own, drawn on the pane).
+        foreach (float u in new[] { CryopodMarks, 1 - CryopodMarks })
+        {
+            s.Rect("+z", u - 0.155f, 0.01f, u + 0.155f, 0.11f, Bezel);
+            var pane = s.Recess(new Sheet.Hollow("+z", R(u - 0.14f, 0.025f, u + 0.14f, 0.095f), DeviceDetail.PaneDepth, Lips, Pane));
+            if (u == CryopodMarks) continue;
+            s.Mode = false; s.BackInlay(pane, R(u - 0.09f, 0.045f, u + 0.09f, 0.075f), Live, true);
+            s.Mode = true; s.BackInlay(pane, R(u - 0.09f, 0.045f, u + 0.09f, 0.075f), Dead, true);
+            s.Mode = null;
+        }
+        s.Leaf = true;                                                                                       // the lid, shut across the front onto the flanks
+        s.Mode = false; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, LidGlass);
+        s.Mode = true; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, Frosted);
+        s.Mode = null; s.Leaf = false;
+        s.Stowed = true;                                                                                     // open: slid round against the port flank's outer face
+        s.Box(W - fOut, baseTop, 0.1f, W - fOut + 0.03f, roof, 0.9f, LidGlass);
+        s.Stowed = false;
     }
 
     // ==================================================================== UTILITY (violet)
@@ -1151,6 +1234,8 @@ public static partial class Looks
         public PartMotion? Moving;
         /// <summary>Pieces made while set are a door's leaf: there only while it is closed.</summary>
         public bool Leaf;
+        /// <summary>Pieces made while set are there only while their block stands open (a cryopod's lid slid round behind its side).</summary>
+        public bool Stowed;
         /// <summary>Pieces made while set are body in their own colour (a housing, a door's leaf): they take the block's paint.</summary>
         public bool Coat;
         /// <summary>Pieces made while set show only in the block's main mode (false) or only in its other mode (true).</summary>
@@ -1241,6 +1326,12 @@ public static partial class Looks
 
         static readonly Dictionary<(uint, bool, float), PartFinish> Finishes = new();
 
+        /// <summary>Frosted glass's finish: its colour, its surface ribbed (the glass shader frosts a ribbed pane).</summary>
+        static readonly PartFinish FrostedGlass = new() { Color = Frosted, Texture = FaceTexture.Ribbed };
+
+        /// <summary>A clear sheet's finish: its colour, its surface plates (the glass shader draws a plates pane as one sheet, unframed).</summary>
+        static readonly PartFinish ClearSheet = new() { Color = LidGlass, Texture = FaceTexture.Plates };
+
         static PartFinish FinishOf(uint col, bool glow, float pulse)
         {
             lock (Finishes)
@@ -1255,14 +1346,15 @@ public static partial class Looks
         {
             var points = polygons.SelectMany(p => p.Points).ToArray();
             bool body = (col == ST || Coat) && !glow;
-            bool glass = col == Glazing;
+            bool glass = col is Glazing or Frosted or LidGlass;
             var part = new Part
             {
                 Polygons = polygons, Min = points.Aggregate(Vector3.Min), Max = points.Aggregate(Vector3.Max),
                 Style = body ? PartStyle.Body : glass ? PartStyle.Glass : glow || pulse > 0 ? PartStyle.Glow : PartStyle.Dark,
-                Finish = FinishOf(col, glow, pulse),
+                Finish = col == Frosted ? FrostedGlass : col == LidGlass ? ClearSheet : FinishOf(col, glow, pulse),
                 Motion = Moving,
                 ClosedOnly = Leaf,
+                OpenOnly = Stowed,
                 MainOnly = Mode == false,
                 AltOnly = Mode == true,
             };
@@ -1292,7 +1384,10 @@ public static partial class Looks
             return spike;
         }
 
-        public Part Hull(uint col, params Vector3[] points) => Add(Geometry.ConvexHull(points.Select(p => Point(p.X, p.Y, p.Z)).ToList()), col, false);
+        public Part Hull(uint col, params Vector3[] points) => Hull(col, false, points);
+
+        /// <summary>The convex hull of sheet points, lit if <paramref name="glow"/>.</summary>
+        public Part Hull(uint col, bool glow, params Vector3[] points) => Add(Geometry.ConvexHull(points.Select(p => Point(p.X, p.Y, p.Z)).ToList()), col, glow);
 
         public Part Box(float x0, float y0, float z0, float x1, float y1, float z1, uint col, bool glow = false, float pulse = 0f)
         {
@@ -1358,7 +1453,7 @@ public static partial class Looks
             for (int i = 0; i < n; i++)
             {
                 float u = a0 + (a1 - a0) * i / n, w = a0 + (a1 - a0) * (i + 1) / n, m = (u + w) / 2;
-                polygons.Add(Flat(new[] { At(t0, u), At(t0, w), At(t1, w), At(t1, u) }, At(t0, m) - Round(axis, c0, c1, t0, 0, 0)));
+                polygons.Add(Relief.Flat(new[] { At(t0, u), At(t0, w), At(t1, w), At(t1, u) }, At(t0, m) - Round(axis, c0, c1, t0, 0, 0)));
             }
             return Add(polygons, col, false);
         }
@@ -1390,21 +1485,11 @@ public static partial class Looks
         {
             Vector3 along = Axis(axis);
             Vector3[] Ring(float radius, float t) => Enumerable.Range(0, n).Select(i => Round(axis, c0, c1, t, radius * MathF.Cos(MathF.Tau * i / n), radius * MathF.Sin(MathF.Tau * i / n))).ToArray();
-            Vector3[] lip = Ring(r, mouth), edge = Ring(rim, mouth), back = Ring(r, mouth - depth);
-            Vector3 middle = Round(axis, c0, c1, mouth - depth, 0, 0);
-            var walls = new List<Polygon>();
-            var face = new List<Polygon>();
-            for (int i = 0; i < n; i++)
-            {
-                int j = (i + 1) % n;
-                Vector3[] quad = { lip[i], lip[j], back[j], back[i] };
-                Vector3 inward = middle - (quad[0] + quad[1] + quad[2] + quad[3]) / 4;
-                walls.Add(Flat(quad, inward - along * Vector3.Dot(inward, along)));
-                face.Add(Flat(new[] { edge[i], edge[j], lip[j], lip[i] }, along));
-            }
-            Add(face, rimCol, false, detail: true);
+            Vector3[] lip = Ring(r, mouth), edge = Ring(rim, mouth);
+            var (_, walls, bottom) = Relief.Cut(lip, Ring(r, mouth - depth), along); // the bore is a recess in the ring's middle
+            Add(Enumerable.Range(0, n).Select(i => Relief.Flat(new[] { edge[i], edge[(i + 1) % n], lip[(i + 1) % n], lip[i] }, along)).ToList(), rimCol, false, detail: true);
             Add(walls, BOREHOLE, false, detail: true).Mouth = Round(axis, c0, c1, mouth, 0, 0);
-            Add(new List<Polygon> { Flat(back, along) }, glow ?? BOREHOLE, glow != null, detail: true);
+            Add(new List<Polygon> { bottom }, glow ?? BOREHOLE, glow != null, detail: true);
         }
 
         /// <summary>A box point in true metres, in the sheet's axes.</summary>
@@ -1450,19 +1535,11 @@ public static partial class Looks
             "+z" => _z1 >= D - 1e-4f, "-z" => _z0 <= 1e-4f, "+x" => _x1 >= W - 1e-4f, "-x" => _x0 <= 1e-4f, "+y" => _y1 >= H - 1e-4f, _ => _y0 <= 1e-4f,
         };
 
-        static Polygon Flat(IEnumerable<Vector3> points, Vector3 normal)
-        {
-            var pts = points.ToArray();
-            Vector3 n = Vector3.Cross(pts[1] - pts[0], pts[2] - pts[0]);
-            if (Vector3.Dot(n, normal) < 0) Array.Reverse(pts);
-            return Geometry.MakePolygon(pts.ToList(), Vector3.Normalize(normal));
-        }
-
         /// <summary>A decal on the last box's face: inlaid, its outer face exactly on the box's, cut into it by the mesher.</summary>
         public Part Decal(string face, (float U, float V)[] outline, uint col, bool glow = false)
         {
             Dir d = FaceDir(face);
-            return Add(new List<Polygon> { Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, col, glow, mount: OnBoundary(face) ? d : null, detail: true);
+            return Add(new List<Polygon> { Relief.Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, col, glow, mount: OnBoundary(face) ? d : null, detail: true);
         }
 
         public Part Rect(string face, float u0, float v0, float u1, float v1, uint col, bool glow = false) => Decal(face, R(u0, v0, u1, v1), col, glow);
@@ -1493,51 +1570,69 @@ public static partial class Looks
         /// <summary>A hollow as made: where its back is, for inlays on it.</summary>
         public sealed record HollowPiece(string Face, float Depth, float X0, float Y0, float Z0, float X1, float Y1, float Z1);
 
-        /// <summary>A box with hollows cut in: a solid body (it collides and seals: a hollow is a dead end), each hollow a window cut in the face, its walls and its back.</summary>
+        /// <summary>
+        /// A box with hollows cut in: a solid body (it collides and seals: a hollow is a dead end), each hollow a recess
+        /// (<see cref="Recess"/>); what is drawn inside a hollow (<see cref="Layer"/> below 0) sits in the last.
+        /// </summary>
         public HollowPiece[] HBox(float x0, float y0, float z0, float x1, float y1, float z1, uint col, params Hollow[] hollows)
         {
             Box(x0, y0, z0, x1, y1, z1, col);
-            var made = new List<HollowPiece>();
-            foreach (Hollow h in hollows)
-            {
-                Dir d = FaceDir(h.Face);
-                Vector3 n = d.Normal();
-                int k = h.Outline.Length;
-                Vector3[] mouth = h.Outline.Select(p => OnFace(h.Face, p.U, p.V)).ToArray(), back = h.Outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)).ToArray();
-                Vector3 middle = back.Aggregate(Vector3.Zero, (a, b) => a + b) / k;
-                var walls = new List<Polygon>();
-                for (int i = 0; i < k; i++)
-                {
-                    Vector3[] quad = { mouth[i], mouth[(i + 1) % k], back[(i + 1) % k], back[i] };
-                    Vector3 mid = (quad[0] + quad[1] + quad[2] + quad[3]) / 4, inward = middle - mid;
-                    inward -= n * Vector3.Dot(inward, n);
-                    walls.Add(Flat(quad, inward));
-                }
-                Add(new List<Polygon> { Flat(mouth, n) }, HW, false, mount: d, detail: true).Window = true;
-                Add(walls, h.Wall, false, mount: d, detail: true).Mouth = h.Bore ? mouth.Aggregate(Vector3.Zero, (a, b) => a + b) / k : null;
-                Add(new List<Polygon> { Flat(back, n) }, h.Back, false, mount: d, detail: true);
-                made.Add(new HollowPiece(h.Face, h.Depth, x0, y0, z0, x1, y1, z1));
-                _hollow = d;
-            }
-            (_x0, _y0, _z0, _x1, _y1, _z1) = (x0, y0, z0, x1, y1, z1);
-            return made.ToArray();
+            return hollows.Select(h => { HollowPiece made = Recess(h); _hollow = FaceDir(h.Face); return made; }).ToArray();
         }
 
-        /// <summary>An inlay on a hollow's back, in the mouth's (u, v): exactly on the back, cut into it.</summary>
-        public void BackInlay(HollowPiece h, (float U, float V)[] outline, uint col, bool glow = false)
+        /// <summary>
+        /// Relief into the last box's face (<see cref="Relief"/>, the one path): a recess, its mouth a window cut in the face, its
+        /// walls facing in and its back facing out, all of it on the face. The box stays whole behind it, so its seal is unchanged.
+        /// Hidden with its face where that face is the block's own side (a neighbour covering it); a face inside the block (a pod's
+        /// flank, its roof's underside) is never hidden by a neighbour, as a decal on it isn't.
+        /// </summary>
+        public HollowPiece Recess(Hollow h)
+        {
+            Dir d = FaceDir(h.Face);
+            Dir? mount = OnBoundary(h.Face) ? d : null;
+            Vector3[] mouth = h.Outline.Select(p => OnFace(h.Face, p.U, p.V)).ToArray(), back = h.Outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)).ToArray();
+            var (window, walls, floor) = Relief.Cut(mouth, back, d.Normal());
+            Add(new List<Polygon> { window }, HW, false, mount: mount, detail: true).Window = true;
+            Add(walls, h.Wall, false, mount: mount, detail: true).Mouth = h.Bore ? mouth.Aggregate(Vector3.Zero, (a, b) => a + b) / mouth.Length : null;
+            Add(new List<Polygon> { floor }, h.Back, false, mount: mount, detail: true);
+            return new HollowPiece(h.Face, h.Depth, _x0, _y0, _z0, _x1, _y1, _z1);
+        }
+
+        /// <summary>Draws on a hollow's back, the face's frame set to the hollow's box meanwhile.</summary>
+        Part OnBack(HollowPiece h, Func<Dir, Dir?, Part> draw)
         {
             var keep = (_x0, _y0, _z0, _x1, _y1, _z1);
             (_x0, _y0, _z0, _x1, _y1, _z1) = (h.X0, h.Y0, h.Z0, h.X1, h.Y1, h.Z1);
             Dir d = FaceDir(h.Face);
-            Add(new List<Polygon> { Flat(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)), d.Normal()) }, col, glow, mount: d, detail: true);
+            Part made = draw(d, OnBoundary(h.Face) ? d : null); // hidden with its recess (Recess)
             (_x0, _y0, _z0, _x1, _y1, _z1) = keep;
+            return made;
         }
+
+        /// <summary>An inlay on a hollow's back, in the mouth's (u, v): exactly on the back, cut into it.</summary>
+        public void BackInlay(HollowPiece h, (float U, float V)[] outline, uint col, bool glow = false) =>
+            OnBack(h, (d, mount) => Add(new List<Polygon> { Relief.Flat(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)), d.Normal()) }, col, glow, mount: mount, detail: true));
+
+        /// <summary>
+        /// A piece standing <paramref name="height"/> (sheet metres; unset, to <see cref="StandOff"/> short of the face) off a hollow's
+        /// back, its convex outline in the mouth's (u, v): a rim, disc, rib, fin or lens, inside the box (<see cref="Relief.Stand"/>).
+        /// </summary>
+        public Part Stand(HollowPiece h, (float U, float V)[] outline, uint col, bool glow = false, float? height = null)
+        {
+            float top = h.Depth - (height ?? h.Depth - StandOff);
+            if (top < StandOff - 1e-5f) throw new ArgumentException($"a piece {height} m high stands past its hollow's face ({h.Depth} m deep)");
+            return OnBack(h, (d, mount) => Add(Relief.Stand(outline.Select(p => OnFace(h.Face, p.U, p.V, h.Depth)).ToArray(),
+                outline.Select(p => OnFace(h.Face, p.U, p.V, top)).ToArray(), d.Normal()), col, glow, mount: mount, detail: true));
+        }
+
+        /// <summary>Sheet metres: how far relief stops short of its face (unset, a piece stands this far in), so nothing of it lies in the face's plane.</summary>
+        public const float StandOff = 0.012f;
 
         /// <summary>Glass set flush in a hollow's mouth on the last box's face.</summary>
         public void Pane(string face, (float U, float V)[] outline)
         {
             Dir d = FaceDir(face);
-            Add(new List<Polygon> { Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, Glazing, false, mount: d, detail: true);
+            Add(new List<Polygon> { Relief.Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, Glazing, false, mount: d, detail: true);
         }
     }
 }

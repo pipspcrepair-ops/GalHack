@@ -228,9 +228,10 @@ public sealed class SliceRules
         /// <summary>Stone per cell of rock dug.</summary>
         public int StonePerRockCell { get; set; } = 1;
         public int BiomassPerPlant { get; set; } = 2;
-        /// <summary>What the escape pod's locker holds, by item id.</summary>
         /// <summary>The starting kit, in the bunker's locker.</summary>
         public Dictionary<string, int> StartKit { get; set; } = new();
+        /// <summary>The generator fuel the bunker starts with, in its storage, by item id.</summary>
+        public Dictionary<string, int> StartFuel { get; set; } = new();
         /// <summary>What the sleeper starts with on the toolbar, by item id, in slot order.</summary>
         public List<string> Toolbar { get; set; } = new();
     }

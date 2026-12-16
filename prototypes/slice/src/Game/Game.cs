@@ -805,11 +805,13 @@ public partial class Game : Node3D
         }
         Clock += dt * ClockScale;
         if (Local.Body.OnBike is HoverBike ridden) Local.Body.Yaw += ridden.LastTurn;
-        // Every sleeper's body, suit and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
+        // Every sleeper's body, suit, a cryopod's heal and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
         foreach (Sleeper s in _sleepers)
         {
             s.Body.AfterPhysics(dt);
+            Slice.Start.CryoPod pod = PodHolding(s);
             s.Suit.Tick(dt, s.Body);
+            PodHeal(s, pod, dt);
             if (s.Suit.Sim.WantsAir) PlugAir(s);
             s.Target.Sync();
             if (s != Local && !Held(s, null, dt)) Tangled(s, dt); // (theirs is driven by whoever moves them, before this)

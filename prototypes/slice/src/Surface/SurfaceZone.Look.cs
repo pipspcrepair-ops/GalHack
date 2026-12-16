@@ -105,13 +105,21 @@ namespace Slice.Surface
             if (!Query.Look(eye, dir, reach, mask, out QueryHit q, from, skip?.GetRid() ?? default)) return false;
             Vessel v = q.Thing is FieldPart part ? part.Vessel : q.Cabin != null ? aboard : q.Thing == null ? VesselOf(Host.BodyOf(q.Collider)) : null;
             Int3 cell = q.Thing is FieldPart p ? p.Cell : v == null ? default
-                : CellOf(v, v.Body.ToLocal(q.Point.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.Rotation, q.Normal.ToNumerics()).ToGodot());
+                : CellOf(v, v.Body.ToLocal(q.Point.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.Rotation, q.Normal.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.Rotation, dir.ToNumerics()).ToGodot());
             hit = new LookHit(q.Point, q.Normal, q.Distance, v, cell, q.Collider, q.Shape, q.Thing, q.Rid);
             return true;
         }
 
-        /// <summary>The block a local hit is on: just inside the face it hit.</summary>
-        static Int3 CellOf(Vessel v, Vector3 local, Vector3 localNormal) =>
-            StructureBridge.CellAt(v.Structure, (local - localNormal * 0.02f).ToNumerics());
+        /// <summary>
+        /// The block a local hit is on: just inside the face it hit. A hit on a block's edge lies on the next cell's boundary too, as
+        /// near as floats go, and the face's normal says nothing across it, so it may round into the empty cell beside the block; then
+        /// a centimetre on along the look, into what the look met.
+        /// </summary>
+        static Int3 CellOf(Vessel v, Vector3 local, Vector3 localNormal, Vector3 localDir)
+        {
+            Vector3 inside = local - localNormal * 0.02f;
+            Int3 cell = StructureBridge.CellAt(v.Structure, inside.ToNumerics());
+            return v.Structure.Has(cell) ? cell : StructureBridge.CellAt(v.Structure, (inside + localDir * 0.01f).ToNumerics());
+        }
     }
 }

@@ -69,6 +69,17 @@ public static class TestRows
 
     public static Vector3 Centre(Vessel v, S.Int3 c) => v.ToWorld(StructureBridge.CellCenter(v.Structure, c));
 
+    /// <summary>A locker block's door, the middle of its front (a metre up), and where to stand to open it, 1.2 m out of its front on the floor.</summary>
+    public static Vector3 LockerDoor(Vessel v, S.Int3 anchor) => v.ToWorld(LockerMiddle(v, anchor, out N.Vector3 front) + front * 0.45f);
+    public static Vector3 LockerStand(Vessel v, S.Int3 anchor) => v.ToWorld(LockerMiddle(v, anchor, out N.Vector3 front) + front * 1.2f - N.Vector3.UnitY);
+
+    static N.Vector3 LockerMiddle(Vessel v, S.Int3 anchor, out N.Vector3 front)
+    {
+        v.Structure.TryGet(anchor, out S.Block b);
+        front = S.Dirs.Normal(S.Orientations.ToWorld(b.Rot, S.Dir.NegZ));
+        return StructureBridge.BlockCenter(v.Structure, anchor, b);
+    }
+
     /// <summary>The block's face toward the eye: where a blast or a look at it lands.</summary>
     public static Vector3 FaceOf(Game.Game game, Vessel v, S.Int3 c)
     {

@@ -39,13 +39,13 @@ public sealed partial class BuildTool
     public sealed record DecoChoice(string Id, string Name, Slice.Ui.IconModel Icon, DecoPiece Piece, BlockType Living);
 
     /// <summary>
-    /// What the gallery offers: the living fittings first (every theme's), then the deco pieces unlocked (every one in Creative)
-    /// in the chosen theme, less those a living fitting stands for.
+    /// What the gallery offers: the living fittings placed from it first (every theme's; the personal locker has an item of its own),
+    /// then the deco pieces unlocked (every one in Creative) in the chosen theme, less those a living fitting stands for.
     /// </summary>
     public List<DecoChoice> DecoChoices()
     {
         Decor decor = Decor.Shared;
-        var heads = _catalogue.Types.Skip(1).Where(t => t.Living != null && (t.Head ?? t) == t).ToList();
+        var heads = _catalogue.Types.Skip(1).Where(t => t.Flavour && (t.Head ?? t) == t).ToList();
         var replaced = _catalogue.Types.Skip(1).Where(t => t.Living != null).SelectMany(t => t.Living.Replaces).ToHashSet();
         var living = heads.Select(t => new DecoChoice("block:" + t.Id, t.Group == null ? t.Name : Cap(t.Group), new(Slice.Ui.IconModelKind.Block, t.Id), null, t));
         return living.Concat(decor.Catalogue.Pieces

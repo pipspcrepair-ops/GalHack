@@ -66,7 +66,10 @@ public sealed partial class Vessel
     public ItemGrid StorageGrid { get; private set; }
 
     /// <summary>Its production machines (constructors), one per machine block, by cell.</summary>
-    public readonly SortedDictionary<Int3, Constructor> Machines = new(Comparer<Int3>.Create((a, b) => (a.X, a.Y, a.Z).CompareTo((b.X, b.Y, b.Z))));
+    public readonly SortedDictionary<Int3, Constructor> Machines = new(CellOrder);
+
+    /// <summary>Cells in order: by x, then y, then z.</summary>
+    static readonly IComparer<Int3> CellOrder = Comparer<Int3>.Create((a, b) => (a.X, a.Y, a.Z).CompareTo((b.X, b.Y, b.Z)));
 
     /// <summary>
     /// A vessel being built holds where its core was set up (its build stand) until someone first
@@ -83,8 +86,8 @@ public sealed partial class Vessel
         Binding.Teleport();
     }
 
-    /// <summary>Settings the Core tab changes: power to its devices, its lights, Home, auto-transmit.</summary>
-    public bool PowerOn = true, Home, AutoTransmit;
+    /// <summary>Settings the Core tab changes: power to its devices, its lights, auto-transmit (to Home: <see cref="Slice.Game.Game.Home"/>).</summary>
+    public bool PowerOn = true, AutoTransmit;
 
     bool _lightsOn = true;
 
@@ -112,14 +115,21 @@ public sealed partial class Vessel
     /// changed is of a type <paramref name="looksOnly"/> says only looks different by it (nothing collides or weighs differently), only
     /// their chunks are redrawn, within the frame's budget.
     /// </summary>
-    public void FlagBlocks(Func<BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly)
+    public void FlagBlocks(Func<BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly) =>
+        FlagBlocks((_, t) => which(t), flag, set, looksOnly);
+
+    /// <summary>Sets or clears a flag on the one block anchored at a cell (a cryopod's lid opened, the pod dead), as <see cref="FlagBlocks"/> does.</summary>
+    public void FlagBlock(Int3 anchor, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly) =>
+        FlagBlocks((cell, _) => cell == anchor, flag, set, looksOnly);
+
+    void FlagBlocks(Func<Int3, BlockType, bool> which, BlockFlags flag, bool set, Func<BlockType, bool> looksOnly)
     {
         bool changed = false, others = Structure.DirtyChunks.Count > 0, looks = true;
         foreach (var (cell, block) in Structure.Blocks().ToList())
         {
             Block b = block;
             BlockType t = Structure.TypeOf(b);
-            if (!which(t) || (b.Flags & flag) != 0 == set) continue;
+            if (!which(cell, t) || (b.Flags & flag) != 0 == set) continue;
             b.Flags ^= flag;
             Structure.Set(cell, b);
             changed = true;
@@ -458,6 +468,8 @@ public sealed partial class Vessel
         else Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
         Structure.DirtyChunks.Clear();
+        RefreshPods(owner);
+        RefreshLockers(owner);
     }
 
     /// <summary>Collision still to build, hull first then cabin (a structure set down whole builds it over a few ticks).</summary>
@@ -554,6 +566,8 @@ public sealed partial class Vessel
         RefreshSeat();
         RefreshLegs();
         RefreshMachines();
+        RefreshPods(Node);
+        RefreshLockers(Node);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }

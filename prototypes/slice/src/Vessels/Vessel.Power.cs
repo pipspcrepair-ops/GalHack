@@ -3,6 +3,7 @@ using GalHack.Items.Bridge;
 using GalHack.Items.Production;
 using GalHack.Structures;
 using ShipHandling.Handling;
+using N = System.Numerics;
 
 namespace Slice.Vessels;
 
@@ -41,6 +42,7 @@ public sealed partial class Vessel
         Bar.Cool(dt);
         Structure.TickSpools((float)dt); // its parts' spin, on the sim's tick (the mesh only turns them by their clocks)
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
+        _healing.Clear();
         ShowSends();
         if (Flight != null) Flight.Power = Powered ? (float)Power.Supply : 0f;
         bool gravity = GravityHolds;
@@ -122,8 +124,15 @@ public sealed partial class Vessel
         PowerState.Recharging => Power.ShieldRecharging ? 1 : 0,
         PowerState.Engaged => Power.Engaged(Structure.TypeOf(b).Function) ? 1 : 0,
         PowerState.Gravity => Structure.GravityOn ? 1 : 0,
+        PowerState.Healing => _healing.Contains(cell) ? 1 : 0,
         _ => 0, // a turret's idle and tracking: turrets have no aim of their own in the slice yet
     };
+
+    /// <summary>Its cryopods healing someone since its last power tick, by anchor: each draws its power (power.json "healing").</summary>
+    readonly System.Collections.Generic.HashSet<Int3> _healing = new();
+
+    /// <summary>One of its cryopods healing someone now: it draws its power at the next power tick.</summary>
+    public void Healing(Int3 anchor) => _healing.Add(anchor);
 
     bool SeatTaken(Int3 cell)
     {

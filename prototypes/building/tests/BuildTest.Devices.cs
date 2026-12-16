@@ -40,8 +40,8 @@ public partial class BuildTest
 
     static IEnumerable<BlockType> AllDevices => GameData.Catalogue.Types.Skip(1).Where(t => !t.IsArmor);
 
-    /// <summary>A display: a window in a face, or a lit screen showing a symbol.</summary>
-    static bool IsDisplay(Part p) => p.Window || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None };
+    /// <summary>A display: a lit screen showing a symbol (a window is any recess's mouth: relief cut into a face).</summary>
+    static bool IsDisplay(Part p) => p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None };
 
     /// <summary>The box faces a part sits on: its mount, else every side its box reaches.</summary>
     static IEnumerable<Dir> FacesOf(Part p) => p.Mount is Dir m ? new[] { m } : Dirs.All.Where(d =>
@@ -53,13 +53,23 @@ public partial class BuildTest
     /// <summary>
     /// The owner's rule (12 Dec: "don't put displays on sides that are intended to be against a wall or on the outside"): a
     /// component with a display names its front, which is no mount or outside face; its displays and bays are on the front
-    /// only, inside the box; and the display rule places one on every front.
+    /// only, inside the box; and it has the display a world screen fills (<see cref="DeviceDetail.DisplayOn"/>) exactly where it
+    /// draws a window for one, a lit symbol set back behind it.
     /// </summary>
     void TestDisplayFaces()
     {
         var noFront = new List<string>();
         var wrong = new List<string>();
-        int shown = 0, bays = 0;
+        var misread = new List<string>();
+        int shown = 0, bays = 0, windowed = 0, plain = 0;
+        static N.Vector4 Across(Dir d, Part p)
+        {
+            N.Vector3 right = DeviceDetail.OnFace(d, 1f, 0f, 0f), up = DeviceDetail.OnFace(d, 0f, 1f, 0f);
+            var at = p.Polygons.SelectMany(q => q.Points).Select(v => new N.Vector2(N.Vector3.Dot(v, right), N.Vector3.Dot(v, up))).ToList();
+            N.Vector2 lo = at.Aggregate(N.Vector2.Min), hi = at.Aggregate(N.Vector2.Max);
+            return new N.Vector4(lo, hi.X, hi.Y);
+        }
+        static bool Same(N.Vector4 a, N.Vector4 b) => N.Vector4.Distance(a, b) < 1e-4f;
         foreach (BlockType t in Looks(AllDevices))
         {
             var displays = t.Parts.Concat(t.Detail).Where(IsDisplay).ToList();
@@ -74,10 +84,21 @@ public partial class BuildTest
                 if (p.Polygons.Any(q => q.Points.Any(v => MathF.Abs(v.X) > 0.5001f || MathF.Abs(v.Y) > 0.5001f || MathF.Abs(v.Z) > 0.5001f)))
                     wrong.Add($"{t.Id}: a display past its box");
             }
-            if (t.Front != null && t.Page == null && DeviceDetail.DisplayOn(t) == null) wrong.Add($"{t.Id}: no room for a display on its front"); // a weapon has none (owner, 12 Dec)
+            var drawn = new List<N.Vector4>();
+            if (t.Front is Dir face)
+            {
+                var windows = t.Detail.Where(p => p.Window && p.Mount == face).SelectMany(p => p.Pieces ?? new List<Part> { p }).Select(p => Across(face, p)).ToList();
+                drawn = displays.Where(p => p.Mount == face).Select(p => Across(face, p)).Where(p => windows.Any(w => Same(w, p))).ToList();
+            }
+            var read = DeviceDetail.DisplayOn(t) is var (u0, v0, u1, v1) ? new[] { new N.Vector4(u0, v0, u1, v1) } : Array.Empty<N.Vector4>();
+            if (drawn.Count != read.Length || drawn.Count == 1 && !Same(drawn[0], read[0]))
+                misread.Add($"{Named(t)}: draws {string.Join(" ", drawn.DefaultIfEmpty())}, read {string.Join(" ", read.DefaultIfEmpty())}");
+            if (drawn.Count > 0) windowed++;
+            else plain++;
         }
         Check(noFront.Count == 0, $"every component with a display names a front that is no mount or outside face ({string.Join(", ", noFront)})");
         Check(wrong.Count == 0 && shown > 0 && bays > 0, $"{shown} display pieces and {bays} bays all on their component's front, inside the box ({string.Join("; ", wrong.Distinct())})");
+        Check(misread.Count == 0 && windowed > 0 && plain > 0, $"a look has a display exactly where it draws a window for one: {windowed} looks do, {plain} draw none and have none ({string.Join("; ", misread)})");
     }
 
     /// <summary>
@@ -235,7 +256,7 @@ public partial class BuildTest
     /// The approved device sheet (owner, 12 Dec: "Alright, lets go with that"): each kind has its styles, A first; what each seals
     /// is what the sheet labels it (machines all round; a solar panel and the shields their bottom, a hover plate and gear their
     /// mount top, a drill, laser or harvester its mount back and never its front; masts, lights and ladders nothing; a teleporter's
-    /// booth all round, its glass tube its top and bottom, its ring gate its bottom);
+    /// booth all round, its glass tube its top and bottom, its ring gate its bottom; a cryopod its bottom, its base, its flanks and roof short of its other faces);
     /// every kind the sheet says moves has a moving or pulsing piece; and every moving piece, swept through its whole turn or
     /// stroke on the block's true size as the shader moves it, stays inside its box.
     /// </summary>
@@ -245,7 +266,7 @@ public partial class BuildTest
         {
             ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
             ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3,
-            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3,
+            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1,
         };
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
         var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
@@ -286,6 +307,7 @@ public partial class BuildTest
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "scanner" or "comms" or "light" or "ladder" => m == 0,
+                "cryopod" => m == Bit(Dir.NegY),
                 _ => m == all,
             };
             return ok ? null : $"{Named(t)} seals {m:x} whole, {some:x} in part";
@@ -638,6 +660,7 @@ public partial class BuildTest
     {
         var past = new List<string>();
         var laid = new List<string>();
+        var slits = new List<(float Area, string Text)>();
         const float Box = 0.5f + 1e-4f;
         foreach (BlockType t in types)
         {
@@ -662,9 +685,57 @@ public partial class BuildTest
             var pairs = GalHack.Geometry.Coplanar.Find(faces, group: group);
             if (pairs.Count > 0)
                 laid.Add($"{Named(t)}: {string.Join(" ", pairs.Select(p => (faces[p.P].Source, faces[p.Q].Source)).Distinct().Take(6).Select(p => $"{Name(t, p.Item1)}/{Name(t, p.Item2)}"))}");
+
+            if (Slit(t, parts) is { } slit) slits.Add((slit.Area, $"{Named(t)}: {slit.Text}"));
         }
         Check(past.Count == 0, $"nothing a device draws stands outside its box ({string.Join("; ", past)})");
         Check(laid.Count == 0, $"no two surfaces of a device lie in one plane facing one way ({string.Join("; ", laid)})");
+        Check(slits.Count == 0, $"no two parts of a device face each other within 2 cm without touching, a slit to see through ({slits.Count} looks, worst first: {string.Join("; ", slits.OrderByDescending(s => s.Area).Select(s => s.Text))})");
+    }
+
+    /// <summary>
+    /// The owner's rule (15 Dec: "I see gapes in the polygons here"): walls that meet, meet. Two parts whose faces lie parallel,
+    /// facing each other, within 2 cm but not touching, over a shared span, read as a slit; in any state the device is drawn in
+    /// (shut or open, on or off, either mode). Its worst: the two parts sharing the most such span, their gap and span.
+    /// </summary>
+    static (float Area, string Text)? Slit(BlockType t, Part[] parts)
+    {
+        const float Near = 0.02f, Touching = 1e-3f;
+        (float Area, string Text)? worst = null;
+        var states = Enumerable.Range(0, 8).Select(f => new Block { Flags = (BlockFlags)f })
+            .Select(b => (b, shown: Enumerable.Range(0, parts.Length).Where(k => parts[k].Shows(b)).ToArray()))
+            .DistinctBy(s => string.Join(",", s.shown));
+        foreach (var (b, shown) in states)
+        {
+            // Each face as drawn (look 0) and turned to face back (look 1): a drawn face and a turned one facing one way are
+            // faces of two parts facing each other.
+            var faces = new List<GalHack.Geometry.Coplanar.Face>();
+            var group = new List<int>();
+            foreach (int k in shown)
+                foreach (Polygon poly in parts[k].Polygons)
+                    for (int i = 1; i + 1 < poly.Points.Length; i++)
+                        for (int look = 0; look < 2; look++)
+                        {
+                            N.Vector3 At(int j) => t.Multi ? Footprint.PartPoint(t, poly.Points[j]) : poly.Points[j];
+                            faces.Add(new GalHack.Geometry.Coplanar.Face(At(0), At(i), At(i + 1), look == 0 ? poly.Normal : -poly.Normal, look, k));
+                            group.Add(k);
+                        }
+            var span = new Dictionary<(int, int), (float Area, float Gap)>();
+            foreach (var p in GalHack.Geometry.Coplanar.Find(faces, Near, group: group))
+            {
+                bool drawnFirst = faces[p.P].Look == 0;
+                int drawn = drawnFirst ? p.P : p.Q, turned = drawnFirst ? p.Q : p.P;
+                // The turned face in front of the drawn one with a gap between (behind it, the parts overlap); each pair once.
+                if (p.Above != drawnFirst || p.Gap <= Touching || faces[drawn].Source > faces[turned].Source) continue;
+                var key = (faces[drawn].Source, faces[turned].Source);
+                var had = span.GetValueOrDefault(key, (Area: 0f, Gap: float.MaxValue));
+                span[key] = (had.Area + p.Area, MathF.Min(had.Gap, p.Gap));
+            }
+            foreach (var ((a, c), (area, gap)) in span)
+                if (worst == null || area > worst.Value.Area)
+                    worst = (area, $"{Name(t, a)}/{Name(t, c)} {gap * 1000f:F0} mm apart over {area * 1e4f:F0} cm2{(b.Flags != 0 ? $" ({b.Flags})" : "")}");
+        }
+        return worst;
     }
 
     static string Name(BlockType t, int k) => k < t.Parts.Count ? $"part{k}" : $"detail{k - t.Parts.Count}";

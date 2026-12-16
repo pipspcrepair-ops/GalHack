@@ -118,9 +118,7 @@ public static class MusicScenes
         float hollow = inside?.Inst.State == PoiState.Infested ? 0.7f : 0f;
 
         MusicPlace place = MusicPlace.Open;
-        Vessel aboard = s.Aboard;
-        if (g.Bunker != null && g.Bunker.Inside(eye, w)) place = MusicPlace.Bunker;
-        else if (aboard != null && !s.OnOuterHull) place = aboard.IsBase ? MusicPlace.Base : MusicPlace.Ship;
+        if (s.Within(out _) is { } within && !s.OnOuterHull) place = within == g.Bunker?.Ruin ? MusicPlace.Bunker : within.IsBase ? MusicPlace.Base : MusicPlace.Ship;
         else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;
         else if (w.Places.TownAt(eye) != null) place = MusicPlace.Town;

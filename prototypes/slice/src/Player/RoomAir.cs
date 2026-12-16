@@ -3,8 +3,8 @@ using Slice.Game;
 
 namespace Slice.Player;
 
-/// <summary>Where the survivor breathes: out in the world, the cryo bunker, a powered or unpowered sealed room, a place's shut room.</summary>
-public enum RoomKind { None, Bunker, Sealed, Unpowered, Closed }
+/// <summary>Where the survivor breathes: out in the world, a powered or unpowered sealed room, a place's shut room.</summary>
+public enum RoomKind { None, Sealed, Unpowered, Closed }
 
 /// <summary>
 /// One room's air (a vessel's or base's sealed room, a place's closed one), held by its structure or place, keyed by the room, and

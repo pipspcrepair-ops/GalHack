@@ -132,7 +132,7 @@ public sealed partial class Staging
     {
         Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         foreach (int x in _drive.WalkTo(_game.Bunker.At(new Vector3(-1.5f, 0.25f, -0.5f)), 0.4f, 15f)) yield return x;
-        Vector3 wall = _game.Bunker.At(new Vector3(3.25f, 1.3f, -0.6f));
+        Vector3 wall = _game.Bunker.At(new Vector3(2f, 1.3f, -2.5f)); // its front wall, to starboard of the way out
         foreach (int x in Play.ShootAt(() => wall)) yield return x;
         foreach (int x in Play.ShootAt(() => wall + new Vector3(0f, 0.25f, 0f))) yield return x;
         foreach (int x in _drive.LookAt(wall + new Vector3(0, 0.1f, 0), 4)) yield return x;

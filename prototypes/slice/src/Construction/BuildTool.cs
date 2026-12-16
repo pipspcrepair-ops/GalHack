@@ -495,7 +495,7 @@ public sealed partial class BuildTool
         var scratch = new Structure(_catalogue);
         Block core = Building.Make(scratch, _catalogue.CoreType);
         // A new structure sits on the ground as a base; the CORE tab lifts it off once it can fly.
-        Transform3D frame = GroundFrame(_groundPoint, scratch.Grid.CellSize * 0.5f);
+        Transform3D frame = GroundFrame(Founded(_groundPoint, scratch.Grid.CellSize), 0f);
         _ghosts.ShowGhosts(frame, scratch, new List<(Int3, Block, Color)> { (Int3.Zero, core, from == null ? GhostPreview.Valid : GhostPreview.Invalid) });
         Verdict = from ?? "[LMB] FOUND BASE · Core";
         if (!place) return;
@@ -567,6 +567,13 @@ public sealed partial class BuildTool
         BlockPlaced?.Invoke(v, XpOf(s, s.Get(Int3.Zero)));
         return v;
     }
+
+    /// <summary>
+    /// Where a base is founded on the ground at a point: its core's centre, the core's foot on the ground. The base is level from
+    /// there, whatever the ground does under the rest of it, and every block of it at or under the ground clears it flush
+    /// (<see cref="Vessel.ClearGround()"/>). The one way a base meets uneven ground; a whole blueprint set down (<see cref="FindSite"/>) asks level enough ground first.
+    /// </summary>
+    public static Vector3 Founded(Vector3 ground, float cell) => ground + Vector3.Up * (cell * 0.5f);
 
     /// <summary>The frame of a new structure standing on the ground at a point, facing away from the survivor.</summary>
     Transform3D GroundFrame(Vector3 ground, float lift) =>
@@ -863,6 +870,7 @@ public sealed partial class BuildTool
     {
         Structure s = v.Structure;
         Building.Place(s, cell, block, Claim.Sleepers);
+        MadeYours(s, cell, block);
         _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
@@ -871,6 +879,12 @@ public sealed partial class BuildTool
         Placed++;
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
+    }
+
+    /// <summary>A block just set down by the tool, block by block or a plan whole: a locker is the placer's, and empty (a blueprint carries no owner or contents).</summary>
+    void MadeYours(Structure s, Int3 cell, in Block block)
+    {
+        if (s.TypeOf(block).IsLocker) s.SetRecord(cell, s.RecordAt(cell) with { Owner = _user.Id });
     }
 
     /// <summary>

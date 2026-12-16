@@ -181,7 +181,7 @@ public sealed class Playthrough
         }
         Vector3 f = Game.Survivor.WorldFeet;
         float gone = new Vector2(f.X - b.Outside.X, f.Z - b.Outside.Z).Length();
-        if (gone < 50f) GD.Print($"  (walking away: from {b.Outside} toward {away}, stopped at {f}, on floor {Game.Survivor.Body.OnFloor}, the ground there {Game.Zone.Grounds.Natural(f.X, f.Z):F1}, inside the bunker {b.Inside(f, Game.Zone)})");
+        if (gone < 50f) GD.Print($"  (walking away: from {b.Outside} toward {away}, stopped at {f}, on floor {Game.Survivor.Body.OnFloor}, the ground there {Game.Zone.Grounds.Natural(f.X, f.Z):F1}, inside the bunker {b.Below(f, Game.Zone)})");
         check(gone >= 50f, $"{label}and walks {gone:F0} m away from it (feet {f.Y - Game.Zone.Grounds.Natural(f.X, f.Z):+0.0;-0.0} m from the ground)");
         bool told = false;
         for (int i = crumbs.Count - 1; i >= 0; i--)
@@ -221,16 +221,71 @@ public sealed class Playthrough
         foreach (int x in Drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
         check(Game.Survivor.WorldFeet.DistanceTo(pod.Stand) > 0.7f && Game.Survivor.Body.OnFloor, $"{label}and the sleeper steps out into the chamber");
 
-        foreach (int x in Drive.WalkTo(pod.LockerStand, 0.4f, 15f)) yield return x;
-        foreach (int x in Drive.LookAt(pod.LockerDoor, 8)) yield return x;
-        foreach (int x in Drive.Tap(Key.E)) yield return x;
-        foreach (int x in Drive.Wait(2)) yield return x;
-        check(Game.Opened?.Loot == pod.Locker.Loot && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You, $"{label}E on locker {pod.Locker.Number} on the side wall opens it beside the bag");
+        Slice.Vessels.Vessel ruin = Game.Bunker.Ruin;
+        GalHack.Structures.Int3 lockerAt = Slice.Start.Bunker.LockerOf(pod);
+        Slice.Vessels.LockerHold locker = ruin.Hold(lockerAt);
+        foreach (int x in OpenLocker(pod)) yield return x;
+        check(Game.Opened?.Grid == locker?.Grid && locker != null && ruin.OwnerOf(lockerAt) == Game.Local.Id && Game.Menu.IsOpen && Game.Menu.Tab == MenuTab.You
+              && ruin.Structure.TryGet(lockerAt, out GalHack.Structures.Block shut) && !shut.Open,
+            $"{label}E on their pod's locker on the side wall, theirs, opens its contents beside the bag, its door shut");
         foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
         var kit = Game.Zone.Data.Rules.Materials.StartKit;
-        check(pod.Locker.Loot.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
+        check(locker.Storage.IsEmpty && kit.All(kv => Pack[kv.Key] >= kv.Value),
             $"{label}TAKE ALL moves the kit into the bag: {string.Join(", ", kit.Select(kv => $"{Pack[kv.Key]} {kv.Key}"))}");
         foreach (int x in CloseMenu()) yield return x;
+    }
+
+    /// <summary>
+    /// One of the bunker's doors (its way out's, unless told which doorway's) by hand from either side, as a player works it: it opens as
+    /// they come up, E shuts it, E opens it again and they go through, and it shuts behind them as they walk on; from the cryopods' room
+    /// first, then back in from what is across it (root-fix T7.18).
+    /// </summary>
+    public IEnumerable<int> DoorBothSides(Action<bool, string> check, string label = "", PlanetSurface.Poi.BuriedPlan.Doorway? which = null)
+    {
+        Slice.Start.Bunker b = Game.Bunker;
+        var d = which ?? PlanetSurface.Poi.BuriedPlan.Out;
+        bool stairs = d == PlanetSurface.Poi.BuriedPlan.Out;
+        GalHack.Structures.Int3 door = b.DoorIn(d);
+        // Across it: near it and out of its range, up the stairs or in the side room's back corner by this doorway's wall.
+        Vector3 before = b.Beside(d, -2f), across = stairs ? b.OnStep(1) : b.Beside(d, 2f),
+            on = stairs ? b.OnStep(Math.Min(4, b.Steps)) : b.At(new Vector3(d.X + 3 * Math.Sign(d.X), PlanetSurface.Poi.BuriedPlan.Floor, 2f));
+        bool Open() => Slice.Vessels.BlockDoors.IsOpen(b.Ruin, door);
+        var did = new List<string>();
+        bool right = true;
+        foreach (bool from in new[] { true, false })
+        {
+            foreach (int x in Drive.Follow(new[] { from ? before : across }, "to the door")) yield return x;
+            foreach (int x in WaitFor(Open, 2)) yield return x;
+            bool came = Open();
+            foreach (int x in Drive.LookAt(b.Beside(d, 0f) + Vector3.Up, 10)) yield return x;
+            foreach (int x in Drive.Tap(Key.E)) yield return x;
+            foreach (int x in WaitFor(() => !Open(), 2)) yield return x;
+            foreach (int x in Drive.Wait(30)) yield return x;
+            bool shut = !Open();
+            foreach (int x in Drive.Tap(Key.E)) yield return x;
+            foreach (int x in WaitFor(Open, 2)) yield return x;
+            bool opened = Open();
+            Vector3 far = from ? on : Game.PodOf(Game.Local).Front;
+            foreach (int x in Drive.Follow(new[] { from ? across : before }, "through the door")) yield return x;
+            foreach (int x in Drive.Follow(new[] { far }, "on from the door")) yield return x;
+            bool through = Game.Survivor.WorldFeet.DistanceTo(far) < 1.2f;
+            foreach (int x in WaitFor(() => !Open(), 3)) yield return x;
+            bool behind = !Open();
+            right &= came && shut && opened && through && behind;
+            did.Add($"from {(from ? "the pods' room" : stairs ? "the stairs" : "the room across it")}: {(came ? "opens" : "stays shut")} as they come up, E {(shut ? "shuts it" : "leaves it open")}, E {(opened ? "opens it again" : "doesn't open it")}, {(through ? "through" : "not through")}, {(behind ? "shut" : "left open")} behind them");
+        }
+        check(right, $"{label}the bunker's door {(stairs ? "to its stairs" : d == PlanetSurface.Poi.BuriedPlan.ToGenerator ? "to its generator's room" : "to its bunks' room")} opens by hand from either side after it has shut, its power {(b.Ruin.Powered ? "on" : "off")} ({string.Join("; ", did)})");
+    }
+
+    /// <summary>From before a bunker's pod to its locker on the side wall, and E on it.</summary>
+    public IEnumerable<int> OpenLocker(Slice.Start.CryoPod pod)
+    {
+        Slice.Vessels.Vessel ruin = Game.Bunker.Ruin;
+        GalHack.Structures.Int3 lockerAt = Slice.Start.Bunker.LockerOf(pod);
+        foreach (int x in Drive.WalkTo(TestRows.LockerStand(ruin, lockerAt), 0.4f, 15f)) yield return x;
+        foreach (int x in Drive.LookAt(TestRows.LockerDoor(ruin, lockerAt), 8)) yield return x;
+        foreach (int x in Drive.Tap(Key.E)) yield return x;
+        foreach (int x in Drive.Wait(2)) yield return x;
     }
 
     /// <summary>
@@ -1050,6 +1105,43 @@ public sealed class Playthrough
     }
 
     /// <summary>
+    /// Dry land about this far from a point, however the ground lies, with nothing else within <paramref name="span"/> of it: no
+    /// place, ruin or road's works, no structure or device, not the bunker's mound (for a structure that meets the ground by its own
+    /// rule, a base founded or a vessel landed). The first of rings out from there (16 to a ring, 6 m apart), round the whole world;
+    /// none is a SET-UP MISS.
+    /// </summary>
+    public Vector3 OpenSpot(Vector3 near, float distance, float span, float startAngle = 0f)
+    {
+        SurfaceZone zone = Game.Zone;
+        var world = zone.Grounds.Of(near);
+        float reach = Math.Max(world.Width, world.Height) / 2f;
+        int looked = 0, wet = 0, taken = 0;
+        // Dry all over: every point of a 12 m lattice across the round over the water line and out of the water.
+        bool Dry(Vector3 g)
+        {
+            for (float x = -span; x <= span; x += 12f)
+                for (float z = -span; z <= span; z += 12f)
+                    if (x * x + z * z <= span * span && (zone.Grounds.Natural(g.X + x, g.Z + z) <= 1f || zone.Water != null && zone.Water.LiquidAt(g.X + x, g.Z + z, out _)))
+                        return false;
+            return true;
+        }
+        bool Open(Vector3 g) =>
+            zone.Planet.Pois.All(s => zone.Places.DistanceTo(s, g) > span) && !PlacesIn(g, span) && (Game.Bunker == null || !Game.Bunker.OnMound(g, span))
+            && zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(g) > span + 30f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > span + 8f);
+        for (int i = 0; i / 16 * 6f <= reach; i++)
+        {
+            float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
+            Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+            looked++;
+            if (!Dry(g)) wet++;
+            else if (!Open(g)) taken++;
+            else return g;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no dry, open spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
+            + $" (of {looked} looked at: {wet} with water in it, {taken} by a place, ruin, road, structure, device or the bunker)");
+    }
+
+    /// <summary>
     /// Whether the sky over a pad is open, as a builder looks up before setting down something that has to fly off it: nothing a hull
     /// meets (a crown, a ledge, a structure) over its middle or its edge, for as high as the tallest tree stands.
     /// </summary>
@@ -1065,7 +1157,7 @@ public sealed class Playthrough
     }
 
     /// <summary>Where a walk from a point starts: down in the bunker, at the top of its way out (the walk climbs out first, <see cref="Driver.WalkTo"/>).</summary>
-    public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Inside(p, Game.Zone) ? b.Outside : p;
+    public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Below(p, Game.Zone) ? b.Outside : p;
 
     /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, not dug into, and open to the sky.</summary>
     bool Clear(Vector3 g, float span) =>
@@ -1148,4 +1240,18 @@ public sealed class Playthrough
     }
 
     bool _ruinSaid;
+
+    /// <summary>Whether anything a place, ruin or road's works stands (their collision) within a round of this point, 80 m above and below it.</summary>
+    bool PlacesIn(Vector3 ground, float span)
+    {
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new CylinderShape3D { Radius = span, Height = 160f },
+            Transform = new Transform3D(Basis.Identity, ground),
+            CollisionMask = PlanetSurface.Poi.PoiLayer.PlaceLayer,
+        };
+        foreach (var hit in Game.Zone.GetWorld3D().DirectSpaceState.IntersectShape(query, 64))
+            if (hit["collider"].AsGodotObject() is Node { Name: var name } && name == "Collision") return true;
+        return false;
+    }
 }

@@ -20,7 +20,7 @@ namespace Slice.Ui;
 /// <summary>
 /// CORE: the systems of the core nearby, the structure you are in or next to (a base, a vessel,
 /// the pod) or a device you stand by: its manufacturing (every constructor on it, with ammo
-/// restock), its storage, its settings (core mode, gravity, Home, auto-transmit, power, lights)
+/// restock), its storage, its settings (core mode, gravity, its cryopods as Home, auto-transmit, power, lights)
 /// and its numbers (power, CPU, mass; for a vessel the four handling numbers and lift margin).
 /// With several near, the one you are in or the nearest is picked; the row of buttons switches.
 /// </summary>
@@ -285,7 +285,7 @@ public sealed class CoreSection : IMenuSection
 
 /// <summary>
 /// A structure's settings and numbers, on two pages so the column fits whatever it carries: SETTINGS (core
-/// mode, the pilot, gravity, power, lights, Home, auto-transmit) and NUMBERS (mass, its live power: capacitor,
+/// mode, the pilot, gravity, power, lights, its cryopods as Home, auto-transmit) and NUMBERS (mass, its live power: capacitor,
 /// generators against draw, fuel time; storage, its drives' reach on the jump fuel in its storage, and a
 /// vessel's four numbers and lift margin). The mode switch is here on the Tab menu's CORE
 /// tab and nowhere else, in its warning stripes: it works at any time, even in flight, and nothing
@@ -417,11 +417,12 @@ public sealed class StructureSection : IMenuSection
         if (Toggle("core:power", "POWER", v.PowerOn)) v.PowerOn = !v.PowerOn;
         if (Toggle("core:lights", "LIGHTS", v.LightsOn)) v.LightsOn = !v.LightsOn;
         y = LightStyle(g, v, new Vector2(o.X, y), area.Size.X);
-        if (Toggle("core:home", "HOME", v.Home))
+        // Home is a cryopod of yours (owner, 4 Dec: "One Home flag"): each pod on it, flagged as yours or not; a dead one can't be.
+        int n = 0;
+        foreach (Slice.Start.CryoPod pod in v.Pods.Values)
         {
-            bool now = !v.Home;
-            foreach (Vessel other in _game.Zone.Vessels) other.Home = false; // one Home at a time
-            v.Home = now;
+            bool home = _game.Local.Respawn.Home == pod.Id;
+            if (Toggle($"core:home:{n++}", $"CRYOPOD {n} · HOME", home, pod.Alive && v.IsPlayers)) _game.SetHome(_game.Local, home ? null : pod);
         }
         if (Toggle("core:transmit", "AUTO-TRANSMIT TO HOME", v.AutoTransmit)) v.AutoTransmit = !v.AutoTransmit;
     }

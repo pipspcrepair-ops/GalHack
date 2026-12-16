@@ -797,13 +797,13 @@ public partial class VesselToolsTest : Node
     // ---- Comms ---------------------------------------------------------------------------------------------------------
 
     /// <summary>A small powered base: a 5 by 5 deck, its core, a generator, a container, a capacitor bank and the comms block named (none: null).</summary>
-    Vessel CommsBase(Catalogue cat, string comms, Vector3 at)
+    Vessel CommsBase(Catalogue cat, string comms, Vector3 at, bool pod = false)
     {
         var s = new Structure(cat) { Name = comms ?? "No comms", Mode = CoreMode.Base };
         for (int x = -2; x <= 2; x++)
             for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         s.SetCore(new Int3(-2, 1, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
-        foreach (var (cell, id) in new[] { (new Int3(2, 1, 2), "generator-t1"), (new Int3(0, 1, 2), "container-t1"), (new Int3(2, 1, -2), comms) })
+        foreach (var (cell, id) in new[] { (new Int3(2, 1, 2), "generator-t1"), (new Int3(0, 1, 2), "container-t1"), (new Int3(2, 1, -2), comms), (new Int3(0, 1, -2), pod ? "cryopod" : null) })
             if (id != null && Building.Place(s, cell, Building.Make(s, cat.Type(id)), Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"the base's {id}: {why}");
         CoreCraft.Bank(s, cat, Enumerable.Range(-2, 5).Select(x => new Int3(x, 1, 0)));
         s.DirtyChunks.Clear();
@@ -854,11 +854,12 @@ public partial class VesselToolsTest : Node
         Check(!_game.Reachable().Contains(bases[3]), "switched off, a comms T3 base is out of reach");
         bases[3].PowerOn = true;
 
-        // Auto-transmit: a base with comms T1 1.5 km and more from Home sends its storage there; switched off, it doesn't.
-        var homes = _game.Zone.Vessels.Where(v => v.Home).ToList();
-        foreach (Vessel h in homes) h.Home = false;
-        Vessel home = CommsBase(cat, null, Out(1800f, MathF.PI));
-        home.Home = true;
+        // Auto-transmit: a base with comms T1 1.5 km and more from Home (the structure holding your home cryopod) sends its storage
+        // there; switched off, it doesn't.
+        Slice.Player.PodId? wasHome = _game.Local.Respawn.Home;
+        Vessel home = CommsBase(cat, null, Out(1800f, MathF.PI), pod: true);
+        bool flagged = _game.SetHome(_game.Local, home.Pods.Values.FirstOrDefault());
+        Vessel isHome = _game.Home;
         Vessel sender = bases[1];
         sender.AutoTransmit = true;
         sender.Storage.Add("stone", 5);
@@ -871,9 +872,10 @@ public partial class VesselToolsTest : Node
         int unpowered = home.Storage.Count("stone") - had - sent;
         Vector3 to = home.Body.WorldPosition.ToGodot();
         float apart = _game.Zone.NearestCopy(sender.Body.WorldPosition.ToGodot(), to).DistanceTo(to); // round the wrapped map, as comms reach
-        Check(sent == 5 && unpowered == 0, $"auto-transmit across {apart / 1000f:F1} km by comms T1: {sent} of 5 stone to Home; switched off, {unpowered} of the next 5");
+        Check(flagged && isHome == home && sent == 5 && unpowered == 0,
+            $"auto-transmit across {apart / 1000f:F1} km by comms T1 to Home, the base holding the home cryopod (flagged {flagged}, Home {isHome?.Name ?? "none"}): {sent} of 5 stone there; switched off, {unpowered} of the next 5");
         foreach (Vessel v in bases.Append(home)) _game.Zone.Remove(v);
-        foreach (Vessel h in homes) h.Home = true;
+        _game.SetHome(_game.Local, wasHome is Slice.Player.PodId h ? _game.Pod(h) : null);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 

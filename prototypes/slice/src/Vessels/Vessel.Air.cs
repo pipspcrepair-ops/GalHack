@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using GalHack.Structures;
+using PhysicsSandbox.Bridges;
 using Slice.Player;
 using Slice.Game;
 using SurvivalVitals.Model;
@@ -35,6 +36,22 @@ public sealed partial class Vessel
         foreach (Int3 c in room.Cells)
             if (c.Y < k.Y || c.Y == k.Y && (c.Z < k.Z || c.Z == k.Z && c.X < k.X)) k = c;
         return _keys[room] = k;
+    }
+
+    RoomReport _placed;
+    readonly Dictionary<Int3, Room> _roomAt = new();
+
+    /// <summary>The room (sealed or leaking) of its structure a point of its world is in, or null.</summary>
+    public Room RoomAt(System.Numerics.Vector3 at)
+    {
+        if (_placed != Rooms)
+        {
+            _placed = Rooms;
+            _roomAt.Clear();
+            foreach (Room room in Rooms.Rooms)
+                foreach (Int3 cell in room.Cells) _roomAt[cell] = room;
+        }
+        return _roomAt.GetValueOrDefault(StructureBridge.CellAt(Structure, Body.ToLocal(at)));
     }
 
     Exposure Outside(out double raw)

@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -56,7 +56,7 @@ public partial class Game
     /// <summary>
     /// What E and its prompt act on, one answer for both: the nearest usable thing along the look within reach (the world's look on
     /// <see cref="Mask.Use"/>, in the world the local sleeper is in: a bag, a body or a cache, a door, a device, a structure's block, a
-    /// place's door, a bike, a sealed locker), else someone close by with their hands up to them. What is in their hands has no say.
+    /// place's door, a bike, a locker, open to them or sealed), else someone close by with their hands up to them. What is in their hands has no say.
     /// </summary>
     public Aimed Aim()
     {
@@ -65,20 +65,19 @@ public partial class Game
         // A world of a holo-table's projection (light, no shape: nothing else the look could meet), if nothing solid is nearer.
         if (ChartAimed(Local.Body.WorldEye(), Local.Body.WorldLook()) is var (table, body)
             && (!hit || look.Distance > table.Shown(body).DistanceTo(Local.Body.WorldEye()))) return new Aimed(UseKind.Chart, (table, body), default);
-        if (hit && Usable(world, look) is { Kind: not UseKind.None } aimed) return aimed;
+        if (hit && Usable(world, look, Local) is { Kind: not UseKind.None } aimed) return aimed;
         if (world.Places.Robbable(Local.Body.WorldFeet) is Town.Person p) return new Aimed(UseKind.Rob, p, default);
         return default;
     }
 
-    /// <summary>What E does with what a look in a world met, or nothing.</summary>
-    static Aimed Usable(SurfaceZone world, LookHit look)
+    /// <summary>What E does with what a look in a world met, for a sleeper (a locker not theirs is sealed to them), or nothing.</summary>
+    static Aimed Usable(SurfaceZone world, LookHit look, Sleeper who)
     {
         switch (look.Thing)
         {
             case Lootable l: return new Aimed(UseKind.Loot, l, look);
             case HoverBike bike: return new Aimed(UseKind.Bike, bike, look);
             case BlockDoors.Door d: return Door(d.Vessel, d.Cell, look);
-            case Slice.Start.BunkerLocker s: return new Aimed(UseKind.Sealed, s, look);
         }
         if (world.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
         if (look.Collider is Node sack && sack.GetParent() is Node held && world.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
@@ -86,6 +85,7 @@ public partial class Game
         {
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
+            if (type.IsLocker) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look);
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
                 : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
@@ -107,7 +107,6 @@ public partial class Game
         {
             case UseKind.Loot:
                 var loot = (Lootable)aim.Thing;
-                Bunker?.LockerHolding(loot)?.Swing();
                 Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
                 break;
             case UseKind.Bike:
@@ -128,6 +127,12 @@ public partial class Game
             case UseKind.Container:
                 var v = (Vessel)aim.Thing;
                 Open(new OpenContainer { Title = $"{v.Name} storage", Grid = v.StorageGrid, Vessel = v, Where = () => v.ToWorld(StructureBridge.CellCenter(v.Structure, look.Cell)) });
+                break;
+            case UseKind.Locker:
+                // Its contents only, beside the bag: its door stays shut (owner, 6 Dec: "it should remain closed when we use it").
+                var lv = (Vessel)aim.Thing;
+                Int3 anchor = lv.Structure.AnchorOf(look.Cell);
+                Open(new OpenContainer { Title = "Locker", Grid = lv.Hold(anchor).Grid, Where = () => lv.ToWorld(StructureBridge.CellCenter(lv.Structure, anchor)) });
                 break;
             case UseKind.LifeSupport:
                 UseLifeSupport((Vessel)aim.Thing);
@@ -182,7 +187,8 @@ public partial class Game
                 return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
                     : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}"
                     : $"E  Fuel  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
-            case UseKind.Container: return aim.Thing == Bunker?.Ruin ? "E  Open locker" : "E  Open storage";
+            case UseKind.Container: return "E  Open storage";
+            case UseKind.Locker: return "E  Open locker";
             case UseKind.Chair: return "F  Command chair";
             case UseKind.LifeSupport: return $"E  Air  ·  {(((Vessel)aim.Thing).LifeSupport ? "ON" : "OFF")}";
             case UseKind.Light:
@@ -192,7 +198,7 @@ public partial class Game
             case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
-            case UseKind.Sealed: return $"LOCKER {((Slice.Start.BunkerLocker)aim.Thing).Number} · SEALED";
+            case UseKind.Sealed: return "LOCKER · SEALED";
             case UseKind.Rob: return "E  Rob";
             default: return "";
         }
@@ -329,21 +335,60 @@ public partial class Game
     }
 
     /// <summary>
-    /// A sleeper wakes again (R for the local one): just outside the pod their respawn choices name (home if flagged, else their start
-    /// pod), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they fell).
-    /// Not while another sleeper is waking in that pod. The local sleeper's view goes with them. A pod in another star's system than
-    /// the one they are in can't be woken in until jumps carry every sleeper (T2.8a): that is said loudly and they stay down.
+    /// The cryopod holding a sleeper, each tick, as a seat holds its sitter (<see cref="Survivor.HoldIn"/>): a body stepping into a pod's
+    /// stand (<see cref="CryoPod.StandsIn"/>) is taken into its hold, one body to a pod, and rests there, still, its up the pod's, until its
+    /// sleeper moves to step out (<see cref="Survivor.StepsOut"/>) and the pod lets them out (<see cref="CryoPod.LetsOut"/>: its lid
+    /// open, its way out clear for their body); then it is let go, set down out of the pod's front (<see cref="CryoPod.Outside"/>), as a seat sets its sitter
+    /// down a step behind it, and never into anything. A pod gone from under it lets it go where it stands. A seated sleeper is held by
+    /// their seat.
+    /// </summary>
+    CryoPod PodHolding(Sleeper s)
+    {
+        Slice.Player.Survivor body = s.Body;
+        if (body.Seated != null) return null;
+        if (body.HeldIn is { } held)
+        {
+            CryoPod holding = body.Zone.Pods.FirstOrDefault(p => p.Holder == held);
+            if (holding != null && !(body.StepsOut && holding.LetsOut(s, _sleepers))) return holding;
+            body.SetDown(holding?.Outside ?? held.At);
+            return null;
+        }
+        Vector3 feet = body.WorldFeet;
+        CryoPod pod = body.Zone.Pods.FirstOrDefault(p => p.StandsIn(feet) && !_sleepers.Any(o => !o.Suit.Dead && o.Body.HeldIn == p.Holder));
+        if (pod != null) body.StandIn(pod.Holder);
+        return pod;
+    }
+
+    /// <summary>
+    /// Standing in a working cryopod on a structure of ours that has power to give heals a hurt sleeper gradually (owner, 15 Dec: "cryo
+    /// pod healing requires us to stand in the pod and it gradually heals us"): its heal a second, by the share of the structure's draw
+    /// met, while the pod draws its power from the structure's capacitors like any device (power.json "healing"). Unpowered or dead, it
+    /// heals nothing; starving, healing doesn't work (<see cref="Vitals.Heal"/>), and the pod draws nothing.
+    /// </summary>
+    void PodHeal(Sleeper s, CryoPod pod, float dt)
+    {
+        if (s.Suit.Dead || s.Suit.Vitals.Health >= s.Suit.Sim.Data.Vitals.Health.Max) return;
+        if (pod is not { Alive: true } || !pod.Vessel.IsPlayers || !pod.Vessel.Powered) return;
+        Vessel v = pod.Vessel;
+        BlockType t = v.Structure.TypeOf(pod.Block);
+        if (t.Heal > 0 && s.Suit.Vitals.Heal(t.Heal * dt * v.Power.Supply) > 0) v.Healing(pod.Cell);
+    }
+
+    /// <summary>
+    /// A sleeper wakes again (R for the local one): standing in the first of their respawn choices that takes them (<see cref="Choices"/>:
+    /// home, the pods they hold nearest first, their start pod; one with another sleeper waking in it, or something fixed in its stand,
+    /// doesn't), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they
+    /// fell), and whatever lay loose in the pod's stand, their own death bag too, is set out at its front. The local sleeper's view goes
+    /// with them. With no choice that takes them, that is said loudly and they stay down.
     /// </summary>
     public bool Respawn(Sleeper s)
     {
         if (!s.Down) return false;
-        CryoPod pod = Pod(s.Respawn.Wake);
-        if (pod == null || Worlds.SystemOf(pod.World) != Worlds.SystemOf(s.Body.Zone))
+        if (Choices(s).FirstOrDefault(p => p.Take(_sleepers, BodyShape)) is not CryoPod pod)
         {
-            GD.PushError($"{s.Respawn.Wake}: not in the system they are in ({(pod == null ? "its world is out of play" : pod.World.Name)}): waking there is a jump (T2.8a)");
+            GD.PushError($"no pod of theirs in this star system takes them (home {s.Respawn.Home?.ToString() ?? "none"}, start {s.Respawn.Start}; a pod in another system is a jump away, T2.8a); nobody wakes");
             return false;
         }
-        if (pod.Busy(_sleepers)) return false;
         SurfaceZone from = s.Body.Zone, to = pod.World;
         void Wake()
         {
@@ -351,7 +396,7 @@ public partial class Game
             old.Attached.Detach();
             from.Physics.Unregister(old.Body);
             old.Node.QueueFree();
-            s.Rebody(NewBody(to, pod, inFront: true)); // (each world's creatures find them on their next tick: WildlifePatch.Gather)
+            s.Rebody(NewBody(to, pod)); // (each world's creatures find them on their next tick: WildlifePatch.Gather)
         }
         if (s == Local && from != to) Spaceflight.WakeIn(from, to, Wake);
         else Wake();
@@ -525,18 +570,16 @@ public partial class Game
 
     /// <summary>
     /// Auto-transmit (capital-base's rule, at its numbers): a vessel with it on sends what its
-    /// storage holds to Home's storage every half second while Home is within 1 km, or within its
-    /// comms' reach, whatever fits, never deleting anything.
+    /// storage holds to Home's storage (<see cref="Home"/>, the structure holding the home cryopod) every
+    /// half second while Home is within 1 km, or within its comms' reach, whatever fits, never deleting anything.
     /// </summary>
     void AutoTransmit(float dt)
     {
         if ((_transmitTimer -= dt) > 0f) return;
         _transmitTimer = 0.5f;
-        var vessels = Worlds.AllZones().SelectMany(z => z.Vessels).ToList();
-        Vessel home = vessels.FirstOrDefault(v => v.Home && !v.IsWreck);
-        if (home == null) return;
+        if (Home is not { IsWreck: false } home) return;
         Vector3 there = home.Body.WorldPosition.ToGodot();
-        foreach (Vessel v in vessels)
+        foreach (Vessel v in Worlds.AllZones().SelectMany(z => z.Vessels).ToList())
         {
             if (!v.AutoTransmit || v == home || v.Storage.IsEmpty) continue;
             if (!(v.Zone == home.Zone && v.Body.WorldPosition.ToGodot().DistanceTo(there) <= 1000f) && !InComms(v, home.Zone, there)) continue;

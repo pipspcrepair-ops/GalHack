@@ -1,6 +1,7 @@
 using System;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using GalHack.Structures;
 using Godot;
 using Slice.Surface;
 using Slice.Vehicles;
@@ -8,6 +9,14 @@ using Slice.Vessels;
 using N = System.Numerics;
 
 namespace Slice.Player;
+
+/// <summary>
+/// What holds a body as a seat holds its sitter (a seat, a cryopod; PLANNING, 16 Dec): the structure holding it, the holder's up and
+/// where the body rests in it, in that structure's frame. While it holds a body the body rests there, still, its up the holder's, so it
+/// leans with it at whatever tilt the structure stands at (<see cref="Survivor.HoldIn"/>); let go, it is set down and its up is its
+/// gravity's again (CharacterBinding.Move).
+/// </summary>
+public readonly record struct Holder(Vessel Vessel, N.Vector3 Up, N.Vector3 At);
 
 /// <summary>
 /// The sleeper's body: a registered body like any other (100 kg with suit and pack), walked by
@@ -58,10 +67,10 @@ public sealed class Survivor
         if (HeldAt is N.Vector3 at) HeldAt = at + by.ToNumerics(); // the hold goes round with the body
     }
 
-    /// <summary>A vessel about to be taken out of the world: seated in it or aboard, the sleeper gets up and is set out of it first, so their body stays theirs.</summary>
+    /// <summary>A vessel about to be taken out of the world: held by it (in its seat, in a pod of its) or aboard, the sleeper is let go and set out of it first, so their body stays theirs.</summary>
     void SetOutOf(Vessel vessel)
     {
-        if (Seated == vessel) StandUp();
+        if (HeldIn?.Vessel == vessel) LetGo();
         if (Aboard == vessel) Leave();
     }
     public readonly Body Body;
@@ -88,6 +97,19 @@ public sealed class Survivor
     /// <summary>The vessel whose seat the survivor sits in, or null.</summary>
     public Vessel Seated { get; private set; }
 
+    /// <summary>What holds the body (its seat, the cryopod it stands in), or null: a free body.</summary>
+    public Holder? HeldIn { get; private set; }
+
+    /// <summary>
+    /// The sleeper moves to step out of what holds them (PLANNING, 16 Dec): walk input or a jump, the legs' own inputs whoever sets them
+    /// (the keys, another sleeper's driver), once the legs have been still since the body was taken, so the stride that carried a body
+    /// into a pod never carries it straight out again. The same for every sleeper; a seat is left by its own key (F, <see cref="StandUp"/>).
+    /// </summary>
+    public bool StepsOut => HeldIn != null && _restedHeld && (Legs.Move != N.Vector2.Zero || Legs.Jump);
+
+    /// <summary>The legs have been still since the body was taken into its hold.</summary>
+    bool _restedHeld;
+
     /// <summary>The hover bike being ridden, or null.</summary>
     public HoverBike OnBike { get; private set; }
 
@@ -108,6 +130,24 @@ public sealed class Survivor
 
     public bool OnOuterHull => Body.Frame != null && Body.OnOuterHull;
 
+    /// <summary>
+    /// The structure the survivor is in, and the room of it (sealed or leaking) their chest is in: the one they sit in or ride (no room
+    /// out on its hull or in a hollow of it), else the fixed one with a core in one of whose rooms they stand, as nothing rides a base. Null with none.
+    /// </summary>
+    public Vessel Within(out Room room)
+    {
+        N.Vector3 chest = Seated?.Seat is N.Vector3 seat ? Seated.Body.ToParent(seat) : (WorldFeet + WorldUp()).ToNumerics();
+        room = null;
+        if ((Seated ?? Aboard) is Vessel v)
+        {
+            room = v.RoomAt(chest);
+            return v;
+        }
+        foreach (Vessel fixedOne in Zone.Vessels)
+            if (!Rides(fixedOne.Body) && fixedOne.Structure.Core != null && (room = fixedOne.RoomAt(chest)) != null) return fixedOne;
+        return null;
+    }
+
     /// <summary>Joined or let go of a structure, or passed through its doorway.</summary>
     public event Action<string> Moved;
 
@@ -117,7 +157,7 @@ public sealed class Survivor
     /// level (lifting off on the jetpack is never a fall). The visor flashes IMPACT once this passes
     /// the safe landing speed, so the warning always comes before a hard landing can hurt.
     /// </summary>
-    public float ImpactSpeed => Body.OnFloor || Seated != null || -N.Vector3.Dot(Body.Velocity, Body.Up) < 0.5f ? 0f : Body.Velocity.Length();
+    public float ImpactSpeed => Body.OnFloor || HeldIn != null || -N.Vector3.Dot(Body.Velocity, Body.Up) < 0.5f ? 0f : Body.Velocity.Length();
 
     /// <summary>
     /// The sleeper's fall: what landing at a speed (m/s) costs, as a share of their health (the physics module's one formula with a
@@ -189,19 +229,17 @@ public sealed class Survivor
             return;
         }
 
-        if (Seated != null)
+        if (HeldIn is Holder held)
         {
-            Body.Position = Seated.Seat.Value + N.Vector3.UnitY * 0.05f;
-            Body.Velocity = N.Vector3.Zero;
-            Binding.Teleport();
+            if (Legs.Move == N.Vector2.Zero && !Legs.Jump) _restedHeld = true;
+            Rest(held);
             return;
         }
 
         if (Body.Frame == null)
         {
             if (Node.GetParent() != Zone) MoveNodeTo(Zone, inCabin: false); // a rescue took it out of a cabin
-            // A base never moves, so there is nothing to ride: it is walked on in the zone's world.
-            if (Binding.TouchedHull is Body hull && hull.Motion != Motion.Fixed && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
+            if (Binding.TouchedHull is Body hull && Rides(hull) && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
                 && !(hull == _letGoOf && _rejoinBlocked > 0f) && Zone.VesselOf(hull) is Vessel vessel)
                 Join(vessel, Binding.TouchedHullNormal);
         }
@@ -253,7 +291,7 @@ public sealed class Survivor
     /// </summary>
     void UpdateCrouch(float dt)
     {
-        bool carried = OnBike != null || Seated != null;
+        bool carried = OnBike != null || HeldIn != null;
         bool want = !carried && WantCrouch && !Legs.Swimming && !Legs.Floating && Legs.Climb == ClimbMode.None;
         if (carried) SetCrouched(false); // nothing collides while it is carried, so there is nothing to make room for
         else if (want) SetCrouched(true);
@@ -341,10 +379,8 @@ public sealed class Survivor
         Seated = vessel;
         vessel.SeatLost += StandUp;
         if (vessel.Chair == null) vessel.TakeChair(FirstChair(vessel));
+        HoldIn(new Holder(vessel, vessel.ChairBasis.Y.ToNumerics(), vessel.Seat.Value + N.Vector3.UnitY * 0.05f));
         vessel.Roles.Sat(Vessel.Player, vessel.Chair.Value);
-        Body.Asleep = true;
-        Node.CollisionLayer = 0;
-        Node.CollisionMask = 0;
         Yaw = 0f;
         Pitch = -0.08f;
         if (vessel.Flight != null) vessel.Flight.Input = ShipHandling.Handling.PilotInput.LetGo;
@@ -354,7 +390,7 @@ public sealed class Survivor
     /// <summary>Gets on a hover bike: the body sleeps and the bike carries it (the camera rides the bike's seat).</summary>
     public bool Mount(HoverBike bike)
     {
-        if (OnBike != null || Seated != null || Body.Frame != null) return false;
+        if (OnBike != null || HeldIn != null || Body.Frame != null) return false;
         if (bike.Toppled) bike.SetUpright(); // the rider sets it back on its plates first
         OnBike = bike;
         bike.Ridden = true;
@@ -385,7 +421,7 @@ public sealed class Survivor
 
     static GalHack.Structures.Int3 FirstChair(Vessel vessel) => System.Linq.Enumerable.First(vessel.Chairs);
 
-    /// <summary>Gets up from the seat, a step behind it.</summary>
+    /// <summary>Gets up from the seat, set down a step behind it (<see cref="SetDown"/>): from their next step their up is their gravity's (CharacterBinding.Move).</summary>
     public void StandUp()
     {
         Vessel vessel = Seated;
@@ -394,11 +430,7 @@ public sealed class Survivor
         vessel.SeatLost -= StandUp;
         vessel.Roles.Stood(Vessel.Player);
         if (vessel.Flight != null) vessel.Flight.Input = ShipHandling.Handling.PilotInput.Autopilot; // nobody at the controls: it holds course
-        Body.Asleep = false;
-        MoveNodeTo(vessel.Cabin, inCabin: true);
-        Body.Position = vessel.Seat.Value + StandOffset(vessel);
-        Body.Velocity = N.Vector3.Zero;
-        Binding.Teleport();
+        SetDown(vessel.Seat.Value + StandOffset(vessel));
     }
 
     /// <summary>Where getting up from a seat puts you: straight behind the chair however it is turned, or at its side only if that is walled.</summary>
@@ -410,10 +442,92 @@ public sealed class Survivor
         return vessel.StandSpots.Length > 0 ? vessel.StandSpots[0] : new N.Vector3(0f, 0.05f, 1f);
     }
 
-    /// <summary>Puts the survivor in a structure's cabin world at a structure-local spot, at rest relative to it.</summary>
+    /// <summary>A structure a body on it rides (joins its cabin world): one that moves. A base never moves, so there is nothing to ride: it is walked on in the zone's world.</summary>
+    static bool Rides(Body hull) => hull.Motion != Motion.Fixed;
+
+    /// <summary>
+    /// Stands the survivor in what holds them (a cryopod), at rest where it holds them and held there (<see cref="HoldIn"/>): on its
+    /// structure as anyone stands on it, aboard it, in its cabin world (<see cref="PlaceAboard"/>), if it is one a body rides
+    /// (<see cref="Rides"/>), else in the zone's world (<see cref="PlaceOutside"/>).
+    /// </summary>
+    public void StandIn(Holder holder)
+    {
+        if (Rides(holder.Vessel.Body)) PlaceAboard(holder.Vessel, holder.At);
+        else PlaceOutside(holder.Vessel.Body.ToParent(holder.At));
+        HoldIn(holder);
+    }
+
+    /// <summary>
+    /// The one hold, a seat's and a cryopod's (PLANNING, 16 Dec): held, the body rests where its holder holds it, still (asleep, colliding
+    /// with nothing, put back there every tick), and takes its holder's up (in the body's own world, <see cref="CharacterBinding.HeldUp"/>),
+    /// leaning with it at any tilt its structure stands at; its weight is the holder's, so nothing slides it out. Null lets go where it is
+    /// (<see cref="SetDown"/> sets it down somewhere), and from its next step its up is its gravity's, as any free body's
+    /// (CharacterBinding.Move). The seat holds from <see cref="Sit"/> to <see cref="StandUp"/>; the game holds a body in a cryopod from
+    /// stepping into its stand till its sleeper <see cref="StepsOut"/>.
+    /// </summary>
+    public void HoldIn(Holder? holder)
+    {
+        Holder? was = HeldIn;
+        HeldIn = holder;
+        if (holder is not Holder h)
+        {
+            Binding.HeldUp = null;
+            if (was == null) return;
+            Body.Asleep = false;
+            MoveNodeTo(Body.Frame == null ? (Node)Zone : Aboard.Cabin, inCabin: Body.Frame != null); // colliding again, in its world
+            return;
+        }
+        if (was != holder) _restedHeld = false;
+        Node.CollisionLayer = 0;
+        Node.CollisionMask = 0;
+        N.Vector3 up = N.Vector3.Normalize(Riding.DirectionToWorld(h.Vessel.Body, h.Up));
+        if (Body.Frame != null) up = Riding.DirectionToLocal(Body.Frame, up);
+        Binding.HeldUp = up;
+        if (N.Vector3.Dot(up, Body.Up) < 0.99999f) Riding.SetUp(Body, up);
+        Rest(h);
+    }
+
+    /// <summary>The held body at rest where its holder holds it, this tick.</summary>
+    void Rest(Holder h)
+    {
+        Body.Position = In(h, h.At);
+        Body.Velocity = N.Vector3.Zero;
+        Body.Asleep = true;
+        Binding.Teleport();
+    }
+
+    /// <summary>A point in a holder's structure's frame, in the body's world (its cabin world aboard, else the zone's).</summary>
+    N.Vector3 In(Holder h, N.Vector3 at) => Body.Frame == h.Vessel.Body ? at : h.Vessel.Body.ToParent(at);
+
+    /// <summary>Lets go of whatever holds the body: a seat stands its sitter up (<see cref="StandUp"/>), a cryopod sets its body down where it held it.</summary>
+    public void LetGo()
+    {
+        if (Seated != null) StandUp();
+        else if (HeldIn is Holder h) SetDown(h.At);
+    }
+
+    /// <summary>
+    /// Lets go of the held body, set down at rest at a spot in its holder's frame: a step behind a seat (<see cref="StandUp"/>), out of a
+    /// cryopod's front as its sleeper steps out (<see cref="Slice.Start.CryoPod.Outside"/>). From its next step its up is its gravity's.
+    /// </summary>
+    public void SetDown(N.Vector3 at)
+    {
+        if (HeldIn is not Holder h) return;
+        HoldIn(null);
+        Body.Position = In(h, at);
+        Body.Velocity = N.Vector3.Zero;
+        Binding.Teleport();
+    }
+
+    /// <summary>
+    /// Puts the survivor in a structure's cabin world at a structure-local spot, at rest relative to it. A set-down still waiting on the
+    /// ground (<see cref="HeldAt"/>, a spot in the zone's world) ends: this is where they are now.
+    /// </summary>
     public void PlaceAboard(Vessel vessel, N.Vector3 local)
     {
         if (Seated != null) StandUp();
+        HoldIn(null);
+        HeldAt = null;
         if (Aboard != vessel)
         {
             if (Body.Frame != null) Leave();
@@ -438,7 +552,7 @@ public sealed class Survivor
     /// </summary>
     public void Knock(Vector3 push)
     {
-        if (Seated != null || OnBike != null || push.LengthSquared() < 1e-4f) return;
+        if (HeldIn != null || OnBike != null || push.LengthSquared() < 1e-4f) return;
         float lift = Math.Clamp(push.Length() * 0.35f, 1.5f, 4f);
         Body.Velocity += (push + Vector3.Up * MathF.Max(0f, lift - push.Y)).ToNumerics();
         Body.OnFloor = false;
@@ -453,6 +567,7 @@ public sealed class Survivor
     public void PlaceOutside(N.Vector3 feet, bool glide = false)
     {
         if (Seated != null) StandUp();
+        HoldIn(null);
         if (OnBike != null) Dismount();
         if (Body.Frame != null) Leave();
         Body.Position = feet;
@@ -478,7 +593,7 @@ public sealed class Survivor
         if (Zone.Streamer == null || Zone.Streamer.ReadyAround(at.ToGodot(), 1, needCollision: true))
         {
             HeldAt = null;
-            Body.Asleep = Seated != null || OnBike != null;
+            Body.Asleep = HeldIn != null || OnBike != null;
             return;
         }
         if (N.Vector3.DistanceSquared(Body.Position, at) > 1e-4f)
@@ -521,7 +636,6 @@ public sealed class Survivor
     /// <summary>The body's up in the world.</summary>
     public Vector3 WorldUp()
     {
-        if (Seated is Vessel seat) return MathX.Rotate(seat.Body.Rotation, N.Vector3.UnitY).ToGodot();
         return (Body.Frame == null ? Body.Up : MathX.Rotate(Body.Frame.Rotation, Body.Up)).ToGodot();
     }
 

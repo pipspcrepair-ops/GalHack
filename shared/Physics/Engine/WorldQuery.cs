@@ -54,6 +54,9 @@ public readonly struct Mask
     /// <summary>The Sleeper tool's beam: the ground, structures, devices and loose things, a place's furniture.</summary>
     public static readonly Mask Work = new(Layers.World | Layers.Hull | Layers.Props | Layers.Scenery, true);
 
+    /// <summary>What a sleeper's body is kept out of, as it collides (the ground, structures, devices, trunks and crowns): where one can stand.</summary>
+    public static readonly Mask Stand = new(Layers.PlayerMask, false);
+
     /// <summary>Structures' blocks only.</summary>
     public static readonly Mask Hulls = new(Layers.Hull, true);
 

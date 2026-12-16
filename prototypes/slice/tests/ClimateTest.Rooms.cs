@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// <summary>
 /// Rooms' air: a powered sealed room eases to comfortable, an unpowered one holds then drifts to the
 /// outside's, an open door's force field holds the air while powered and the outside comes in without it; a place's shut room takes the edge off a blizzard;
-/// the bunker is as it was.
+/// the bunker's air is its room's, kept by its Life Support from the start.
 /// </summary>
 public partial class ClimateTest
 {
@@ -32,13 +32,13 @@ public partial class ClimateTest
     double RoomC => _game.Suit.Last.Exposure.Temperature;
     double OutsideC => _game.Suit.World(Here, _game.Suit.Sim.Time).Temperature;
 
-    /// <summary>The cryo bunker as it always was: sealed, its own air at once.</summary>
+    /// <summary>The cryo bunker, its door shut: a sealed room as any structure's, its air kept by its own Life Support from the start.</summary>
     IEnumerable<int> Bunker()
     {
         foreach (int x in _drive.Wait(2)) yield return x;
         var climate = Zone.Data.Rules.Climate;
         Exposure e = _game.Suit.Last.Exposure;
-        Check(_game.Suit.Room == RoomKind.Bunker && _game.Suit.InSealedRoom && e.Temperature == climate.SealedRoomC && e.OxygenPercent == climate.SealedRoomOxygen,
+        Check(_game.Suit.Room == RoomKind.Sealed && _game.Suit.InSealedRoom && _game.Bunker.Ruin.Air.Values.Contains(_game.Suit.Air) && e.Temperature == climate.SealedRoomC && e.OxygenPercent == climate.SealedRoomOxygen,
             $"the bunker is sealed and heated at once: {e.Temperature:F0} Â°C, {e.OxygenPercent:F0}% (the world's {OutsideC:F0} Â°C)");
     }
 

@@ -132,6 +132,9 @@ public partial class Lootables : Node3D, ILookTargets
         return bag;
     }
 
+    /// <summary>A bag lying somewhere it can't stay (a cryopod's stand, kept for its sleeper) set down again near a point, as any bag is set down.</summary>
+    public void SetDown(Lootable bag, Vector3 at) => Rest(bag, at);
+
     /// <summary>A bag thrown from a point (where it is held) to come down at another, on a real arc: a lob, up and down in well under a second; it rests where it first meets something under it.</summary>
     public Lootable Toss(Bill items, Vector3 from, Vector3 to, string name, Color colour, Claim claim, object owner)
     {
@@ -342,7 +345,11 @@ public partial class Lootables : Node3D, ILookTargets
         Vector3 back = l.Node.GlobalBasis.Z;
         Vector3 x = up.Cross(back).LengthSquared() > 1e-4f ? up.Cross(back).Normalized() : up.Cross(Vector3.Back).Normalized();
         l.Node.GlobalTransform = new Transform3D(new Basis(x, up, x.Cross(up)), p);
-        if (l.Node.GetNodeOrNull<StaticBody3D>("Body") is { } body) body.CollisionLayer = Layers.Props;
+        if (l.Node.GetNodeOrNull<StaticBody3D>("Body") is { } body)
+        {
+            body.CollisionLayer = Layers.Props;
+            body.ForceUpdateTransform(); // it collides where it lies at once, not from the scene's next flush: a query this tick sees it there
+        }
         Landed?.Invoke(l);
     }
 

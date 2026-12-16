@@ -17,8 +17,9 @@ namespace Slice.Tests;
 /// (no glow, no motion), on a light grey floor with a 1 m grid under plain light, the sleeper's body (1.8 m) greyed beside each
 /// row, each piece captioned with its id. Sheets of 1920 by 1080: the device ladders (each kind's tiers from T1 up, a row a style),
 /// the weapons, the shape families, the living set and its joins, and one furnished cabin from outside, roof off, and from inside
-/// at eye height. Saves greyed-*.png and quits, 0 when every sheet saved. Headless (as the gate runs it), it starts itself again in
-/// a window (<see cref="GalHack.Testing.Windowed"/>). Run:
+/// at eye height; the cryopod, shut, open and dead, with the body standing in each (GreySheetTest.Cryopod.cs); and every device kind
+/// from all six sides (GreySheetTest.Sides.cs, sides-*.png). Saves greyed-*.png and quits, 0 when every sheet saved and every check passed. Headless (as the gate runs it), it starts itself again in a window
+/// (<see cref="GalHack.Testing.Windowed"/>). Run (--only=cryopod or --only=sides: those sheets alone):
 ///   tools\test.ps1 -Project prototypes/slice -Scene res://tests/GreySheetTest.tscn -Extra --dir=PATH
 /// </summary>
 public partial class GreySheetTest : Node
@@ -34,9 +35,11 @@ public partial class GreySheetTest : Node
     Node3D _stage;
     Control _ui;
     OmniLight3D _lamp;
+    DirectionalLight3D _sun;
+    MeshInstance3D _floor;
     Catalogue _cat;
     BlockType _iron;
-    string _dir;
+    string _dir, _only;
     int _wanted, _saved;
     Image _shot;
     IEnumerator<int> _run;
@@ -73,7 +76,10 @@ public partial class GreySheetTest : Node
         GalHack.Testing.Backstop.Limit(12); // inside the relaunch's 13 minutes, inside the gate's 15
         _dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", ".proof", "grey"));
         foreach (string a in OS.GetCmdlineUserArgs())
+        {
             if (a.StartsWith("--dir=")) _dir = a[6..];
+            if (a.StartsWith("--only=")) _only = a[7..];
+        }
         System.IO.Directory.CreateDirectory(_dir);
         Boot.ResourceMount.Mount();
         _cat = GameData.Shared.Catalogue;
@@ -88,7 +94,7 @@ public partial class GreySheetTest : Node
         try { more = _run.MoveNext(); }
         catch (Exception e)
         {
-            GD.PrintErr($"grey sheets threw: {e}");
+            GD.Print($"FAIL  grey sheets threw: {e}"); // (printed, so a windowed run passes it on)
             more = false;
             _wanted++;
         }
@@ -102,13 +108,21 @@ public partial class GreySheetTest : Node
     IEnumerable<int> Run()
     {
         Audit();
-        foreach (int x in Sheets("greyed-devices", Devices(t => t.Page == null))) yield return x;
-        foreach (int x in Sheets("greyed-weapons", Devices(t => t.Page != null))) yield return x;
-        foreach (int x in Sheets("greyed-shapes", Shapes())) yield return x;
-        foreach (int x in Sheets("greyed-living", Living())) yield return x;
-        foreach (int x in Cabin()) yield return x;
-        foreach (int x in Desks()) yield return x;
-        foreach (int x in Lifts()) yield return x;
+        // (--only=cryopod, --only=sides: those sheets alone.)
+        if (_only == null)
+        {
+            foreach (int x in Sheets("greyed-devices", Devices(t => t.Page == null))) yield return x;
+            foreach (int x in Sheets("greyed-weapons", Devices(t => t.Page != null))) yield return x;
+            foreach (int x in Sheets("greyed-shapes", Shapes())) yield return x;
+            foreach (int x in Sheets("greyed-living", Living())) yield return x;
+            foreach (int x in Cabin()) yield return x;
+            foreach (int x in Desks()) yield return x;
+            foreach (int x in Lifts()) yield return x;
+        }
+        if (_only != "sides")
+            foreach (int x in Cryopod()) yield return x;
+        if (_only != "cryopod")
+            foreach (int x in Sides()) yield return x; // last: it turns the studio's light
     }
 
     /// <summary>
@@ -214,7 +228,7 @@ public partial class GreySheetTest : Node
         : Orientations.Identity;
 
     /// <summary>A block as a piece: in its style, its front to the camera, held by what it attaches to when it doesn't stand on the floor.</summary>
-    Piece One(BlockType t, int style, ShapeDef shape = null, string caption = null)
+    Piece One(BlockType t, int style, ShapeDef shape = null, string caption = null, BlockFlags flags = BlockFlags.None)
     {
         BlockType look = t.Styles is BlockType[] styles ? styles[style] : t;
         int rot = shape == null ? Facing(look) : Orientations.Identity;
@@ -223,6 +237,7 @@ public partial class GreySheetTest : Node
         return new Piece(caption ?? Catalogue.StyledKey(t, style), size.X, size.Z, (s, low) =>
         {
             var (a, b) = LivingTest.At(s, t, low, rot, style, shape);
+            b.Flags |= flags;
             s.Set(a, b);
             Hold(s, t, a, b);
         });
@@ -718,12 +733,12 @@ public partial class GreySheetTest : Node
             },
         });
         // A white sun from the front left, high, with shadows over the whole of a strip; a weak fill from the back right.
-        var sun = new DirectionalLight3D
+        _sun = new DirectionalLight3D
         {
             LightEnergy = 0.9f, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 140f,
         };
-        _view.AddChild(sun);
-        sun.LookAtFromPosition(new Vector3(3, 8, -4), Vector3.Zero);
+        _view.AddChild(_sun);
+        _sun.LookAtFromPosition(new Vector3(3, 8, -4), Vector3.Zero);
         var fill = new DirectionalLight3D { LightEnergy = 0.25f };
         _view.AddChild(fill);
         fill.LookAtFromPosition(new Vector3(-4, 2, 3), Vector3.Zero);
@@ -746,7 +761,8 @@ void fragment() {
 }",
             },
         };
-        _view.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(800, 800) }, MaterialOverride = grid, Position = new Vector3(0, -0.502f, 0) });
+        _floor = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(800, 800) }, MaterialOverride = grid, Position = new Vector3(0, -0.502f, 0) };
+        _view.AddChild(_floor);
         _cam = new Camera3D { Current = true, Near = 0.05f, Far = 300f };
         _view.AddChild(_cam);
         _stage = new Node3D { Name = "Stage" };
@@ -768,9 +784,12 @@ void fragment() {
     }
 
     /// <summary>The sleeper's body (1.8 m), greyed, standing with its feet on <paramref name="feet"/>, facing -z (+z turned); its bounds.</summary>
-    Aabb Person(Vector3 feet, bool turned = false)
+    Aabb Person(Vector3 feet, bool turned = false) => Person(feet, turned, out _);
+
+    /// <summary>The sleeper's body as <see cref="Person(Vector3, bool)"/> stands it, and the figure itself.</summary>
+    Aabb Person(Vector3 feet, bool turned, out Node3D figure)
     {
-        Node3D body = CharacterModel.Build();
+        Node3D body = figure = CharacterModel.Build();
         _stage.AddChild(body);
         if (turned) body.RotateY(Mathf.Pi);
         var meshes = new List<MeshInstance3D>();
@@ -794,19 +813,21 @@ void fragment() {
         foreach (var (text, at, title) in labels)
         {
             Vector2 p = _cam.UnprojectPosition(at);
-            var l = new Label { Text = text, Size = new Vector2(220, 20) };
-            l.AddThemeFontSizeOverride("font_size", title ? 19 : 14);
-            l.AddThemeColorOverride("font_color", new Color(0.08f, 0.08f, 0.1f));
-            l.AddThemeColorOverride("font_outline_color", new Color(0.9f, 0.9f, 0.9f));
-            l.AddThemeConstantOverride("outline_size", 4);
-            if (title) l.Position = p + new Vector2(-10, -30);
-            else
-            {
-                l.HorizontalAlignment = HorizontalAlignment.Center;
-                l.Position = p + new Vector2(-110, 4 + 15 * (k++ % 2));
-            }
-            _ui.AddChild(l);
+            if (title) Write(text, p + new Vector2(-10, -30), 19);
+            else Write(text, p + new Vector2(0, 4 + 15 * (k++ % 2)), 14, centred: true);
         }
+    }
+
+    /// <summary>A line of text on the viewport, from <paramref name="at"/> (its top left) or centred on it.</summary>
+    void Write(string text, Vector2 at, int size, bool centred = false)
+    {
+        var l = new Label { Text = text, Size = new Vector2(220, 20), Position = centred ? at - new Vector2(110, 0) : at };
+        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeColorOverride("font_color", new Color(0.08f, 0.08f, 0.1f));
+        l.AddThemeColorOverride("font_outline_color", new Color(0.9f, 0.9f, 0.9f));
+        l.AddThemeConstantOverride("outline_size", 4);
+        if (centred) l.HorizontalAlignment = HorizontalAlignment.Center;
+        _ui.AddChild(l);
     }
 
     void Save(Image image, string name)

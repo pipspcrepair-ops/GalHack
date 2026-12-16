@@ -54,6 +54,9 @@
       {"id": "b", "name": "B", "look": "teleporter-b"},
       {"id": "c", "name": "C", "look": "teleporter-c"}
     ],
+    "cryopod": [
+      {"id": "a", "name": "A", "look": "cryopod"}
+    ],
     "generator": [
       {"id": "a", "name": "A", "look": "generator-a"},
       {"id": "b", "name": "B", "look": "generator-b"},

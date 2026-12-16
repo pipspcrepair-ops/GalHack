@@ -8,7 +8,7 @@ using GalHack.Structures;
 namespace GalHack.Items.Bridge;
 
 /// <summary>What a device is doing: the measures its draw follows (power.json "draw"). Each reads 0 to 1.</summary>
-public enum PowerState { Throttle, Turning, Hovering, Lit, Working, Seated, On, Idle, Tracking, Firing, Up, Recharging, Engaged, Gravity }
+public enum PowerState { Throttle, Turning, Hovering, Lit, Working, Seated, On, Idle, Tracking, Firing, Up, Recharging, Engaged, Gravity, Healing }
 
 /// <summary>
 /// A drive's jump fuel: the item it burns from core storage, how many per <see cref="Unit"/> (AU or LY), the seconds it

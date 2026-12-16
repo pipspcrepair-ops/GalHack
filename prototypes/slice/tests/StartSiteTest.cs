@@ -16,7 +16,7 @@ namespace Slice.Tests;
 /// keeps every site rule; and the game sets the bunker down there, the Sleepers' base with its core live and its life support on; the
 /// bunker stands by the landing site, its search gone out from there (F66). Each world is built again at a size of its own, the sizes in
 /// turn from the largest (64 x 32 km), its bunker sited within a second, and its block standing in the built ground: the ground level
-/// with the top tread at the way out, and the cover over the chamber's roof. The slowest siting is printed. Each sized world is then
+/// with the top tread at the way out, and the cover over its rooms' roofs. The slowest siting is printed. Each sized world is then
 /// made as a new game makes it, timed by phase and part from the new game to its sleeper able to move, the worst of each printed; on
 /// the 4-core stand-in (--minspec=1) the whole of it is done within 60 s. No walk: each game is freed once its sleeper wakes.
 ///
@@ -28,7 +28,7 @@ public partial class StartSiteTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    /// <summary>How far a bunker's chamber may stand from the spot its search took, m: its room and stairwell.</summary>
+    /// <summary>How far a bunker may stand from the spot its search took, m: its rooms and stairwell.</summary>
     const double NearLanding = 40;
 
     /// <summary>Worlds in a plain run: the run's own, then one each of the next kinds.</summary>
@@ -81,7 +81,20 @@ public partial class StartSiteTest : Node
         ruins = S(ruins, $"under {w.Undergrounds.Count}");
         var dressed = PlanetSurface.Infra.WorldDress.Plan(w);
         foreach (var d in dressed.Items) dress = H(H(F(F(S(dress, $"{d.Model}|{d.Style}|{d.Site}|{d.Era}|{d.Lit}|{d.Seed}"), d.Yaw), d.Wear), d.X), d.Z);
-        var bunker = w.Pois.FirstOrDefault(p => p.Buried != null)?.Buried.Origin;
+        // Its bunker: its structure as it loads (its canonical text, however its blueprint was written), every cell it opens, and the ground it lays round it.
+        string bunker = "none";
+        if (w.Pois.FirstOrDefault(p => p.Buried != null) is { } b0)
+        {
+            var built = GalHack.Structures.Blueprint.Load(b0.Buried.Blueprint, GameData.Shared.Catalogue, out var errors);
+            ulong structure = S(O, built == null ? string.Join(";", errors) : GalHack.Structures.Blueprint.Save(built)), opens = O, mound = O;
+            var (lo, hi) = (b0.Footprint.Min, b0.Footprint.Max);
+            for (int y = lo.Y; y < hi.Y; y++)
+            for (int z = lo.Z; z < hi.Z; z++)
+            for (int x = lo.X; x < hi.X; x++)
+                if (b0.Stamp.IsCarved(x, y, z)) opens = H(H(H(opens, x), y), z);
+            foreach (var r in PoiSiting.RisesOf(b0.Buried)) mound = S(mound, r.ToString());
+            bunker = $"{b0.Buried.Origin} turned {b0.Buried.Heading}, structure {structure:x16}, opens {opens:x16}, mound {mound:x16}, {b0.Stamp.Clear:F0} m clear";
+        }
         return $"heights {heights:x16}, places {w.Pois.Count} {places:x16}, layouts {layouts:x16}, roads {w.Infra.Routes.Count} {roads:x16}, ruins {w.Infra.Ruins.Count} {ruins:x16}, carves {carves:x16}, dress {dressed.Items.Count} {dress:x16}, bunker {bunker}";
     }
 
@@ -146,7 +159,7 @@ public partial class StartSiteTest : Node
     /// <summary>
     /// How a bunker's block stands in a built world's ground (its heights, stamps and all): the most the ground over its way out's
     /// levelled ground (the stairwell's width, 4 m on from the top step) lies off the way out's level, and the least ground over the
-    /// chamber's roof, m.
+    /// roofs of its rooms, m.
     /// </summary>
     static (float Off, float Over) Block(PlanetSurface.World.PlanetWorld world, BuriedPlan plan)
     {
@@ -159,9 +172,10 @@ public partial class StartSiteTest : Node
         for (float x = BuriedPlan.WellMid - BuriedPlan.WellOuter; x <= BuriedPlan.WellMid + BuriedPlan.WellOuter + 0.01f; x += 0.5f)
         for (float z = front - 0.25f; z >= front - 4f; z -= 0.5f)
             off = MathF.Max(off, MathF.Abs(H(x, z) - plan.Level));
-        float roof = plan.Origin.Y + BuriedPlan.RoomTop * BuriedPlan.Cell + BuriedPlan.Floor, rx = BuriedPlan.RoomX * BuriedPlan.Cell + BuriedPlan.Floor, rz = BuriedPlan.RoomZ * BuriedPlan.Cell + BuriedPlan.Floor;
-        for (float x = -rx; x <= rx + 0.01f; x += 0.5f)
-        for (float z = -rz; z <= rz + 0.01f; z += 0.5f)
+        float roof = plan.Origin.Y + BuriedPlan.RoomTop * BuriedPlan.Cell + BuriedPlan.Floor;
+        foreach (BuriedPlan.Box room in BuriedPlan.Rooms.Select(r => r.Walls))
+        for (float x = room.X0; x <= room.X1 + 0.01f; x += 0.5f)
+        for (float z = room.Z0; z <= room.Z1 + 0.01f; z += 0.5f)
             over = MathF.Min(over, H(x, z) - roof);
         return (off, over);
     }
@@ -176,7 +190,9 @@ public partial class StartSiteTest : Node
             $"{world}: the start's want is sited by its rule within a second ({ms:F0} ms), keeping every site rule ({rules.Count(r => r.Kept)} of {rules.Count})");
         var (off, over) = site != null ? Block(built, site.Buried) : (float.NaN, float.NaN);
         Check(off <= 0.05f && over >= PoiSiting.Cover - 0.01f,
-            $"{world}: its bunker's block stands in the built ground: level with the top tread over its way out ({off:F2} m off at most), {over:F2} m of ground over the chamber's roof at the least ({PoiSiting.Cover} m its cover)");
+            $"{world}: its bunker's block stands in the built ground: level with the top tread over its way out ({off:F2} m off at most), {over:F2} m of ground over its rooms' roofs at the least ({PoiSiting.Cover} m its cover)");
+        var lit = (site?.Buried.Blueprint ?? "").Split('\n').Where(l => l.Contains(" light=")).Select(l => l.Split(" light=")[1].Split(':')[0]).OrderBy(c => c).ToList();
+        Check(lit.SequenceEqual(new[] { "ffb066", "ffb066", "ffe3b0", "ffe3b0", "ffe3b0", "ffe3b0", "ffe3b0", "ffe3b0" }), $"{world}: its bunker has its eight lights, a pair orange on the stairs and a pair warm in each room ({string.Join(", ", lit)})");
         if (ms > _slowest) (_slowest, _slowestWorld) = (ms, world);
     }
 

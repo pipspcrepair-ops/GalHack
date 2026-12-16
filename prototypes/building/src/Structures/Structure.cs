@@ -30,12 +30,33 @@ public static class CoreModes
 public enum BlockFlags : byte
 {
     None = 0,
-    /// <summary>A door that stands open.</summary>
+    /// <summary>A door that stands open, or a cryopod with its lid open.</summary>
     Open = 1,
     /// <summary>A light (or other component) switched off.</summary>
     Off = 2,
-    /// <summary>A device in its other mode (a mining laser repairing): parts shown in one mode only follow it.</summary>
+    /// <summary>A device in its other mode (a mining laser repairing, a cryopod dead): parts shown in one mode only follow it.</summary>
     Alt = 4,
+}
+
+/// <summary>
+/// A block's own record, kept by its structure at the block's anchor (<see cref="Structure.RecordAt"/>): what is that block's alone
+/// and goes with it wherever the block goes (cut away with its section, kept in its structure's record and put back), never worked
+/// out from where it stands. A block that is taken down, destroyed or replaced takes its record with it, and what it held is let go
+/// (<see cref="Structure.Dropped"/>); one rewritten in place (switched, painted) keeps it; a block placed new has none until it is
+/// given one. Two parts:
+/// <list type="bullet">
+/// <item>its identity, the live block's only, never copied: its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it
+/// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds of its own outside its
+/// structure's shared storage (<see cref="Held"/>: a locker's contents, by item id; the game keeps its live storage behind it, the
+/// blueprint text writes it as id:count pairs), null for nothing;</item>
+/// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
+/// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady.</item>
+/// </list>
+/// </summary>
+public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null)
+{
+    /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
+    public BlockRecord Settings => new(Light: Light);
 }
 
 /// <summary>One placed block. A small struct so a chunk is a flat array the mesher can scan quickly.</summary>
@@ -268,8 +289,11 @@ public sealed class Structure
     /// </summary>
     public void Set(Int3 p, Block block)
     {
-        // A block rewritten in place (switched, painted) keeps its aim; any other goes with it (ClearBlock), a new one starts level.
-        bool keep = _aims.TryGetValue(p, out var aim) && TryGet(p, out Block before) && !before.IsFiller && before.Type == block.Type;
+        // A block rewritten in place (switched, painted) keeps its aim and its record; any other block's go with it (ClearBlock,
+        // SetCell), and a new one starts level, with none.
+        bool inPlace = TryGet(p, out Block before) && !before.IsFiller && !block.IsFiller && before.Type == block.Type;
+        bool keep = _aims.TryGetValue(p, out var aim) && inPlace;
+        bool keepRecord = _records.TryGetValue(p, out BlockRecord record) && inPlace;
         bool multi = !block.IsEmpty && !block.IsFiller && Catalogue.Types[block.Type].Multi;
         // A living fitting that joins (or the one it replaces) re-forms its like neighbours once it is written (Joins).
         List<Int3> joins = null;
@@ -290,6 +314,11 @@ public sealed class Structure
             }
         SetCell(p, block);
         if (keep) _aims[p] = aim;
+        if (keepRecord)
+        {
+            _records[p] = record; // rewritten in place: its record, and what it holds, stay with it
+            if (record.Held != null) Dropped.RemoveAll(d => d.Anchor == p && ReferenceEquals(d.Record.Held, record.Held));
+        }
         if (joins != null) Joins.Reform(this, joins);
     }
 
@@ -326,7 +355,9 @@ public sealed class Structure
         }
 
         ref Block cell = ref chunk.Cells[Chunk.Index(p.X, p.Y, p.Z)];
-        if (_lights.Count > 0 && (block.IsEmpty || !Catalogue.Types[block.Type].IsLight)) _lights.Remove(p);
+        // Its block gone, its record with it; what it held is let go, never lost.
+        if (_records.Count > 0 && (block.IsEmpty || block.IsFiller || block.Type != cell.Type) && _records.Remove(p, out BlockRecord gone) && gone.Held != null)
+            Dropped.Add((p, gone));
         bool was = !cell.IsEmpty, now = !block.IsEmpty;
         if (was && Core == p) Core = null;
         if (was && cell.IsFiller) _fillers--;
@@ -357,21 +388,45 @@ public sealed class Structure
         Claim = claim;
     }
 
-    readonly Dictionary<Int3, LightSettings> _lights = new();
+    /// <summary>Its blocks' own records (<see cref="BlockRecord"/>), by anchor: only the blocks that have been given one.</summary>
+    readonly Dictionary<Int3, BlockRecord> _records = new();
 
-    /// <summary>The lights given a colour or animation (the rest glow their block's own colour, steady).</summary>
-    public IReadOnlyDictionary<Int3, LightSettings> LightStyles => _lights;
+    /// <summary>The record of the block anchored here: none (default) for a block never given one.</summary>
+    public BlockRecord RecordAt(Int3 anchor) => _records.GetValueOrDefault(anchor);
 
-    /// <summary>A light block's colour and animation: what was set, else its type's glow colour, steady.</summary>
+    /// <summary>
+    /// The records of blocks taken down, destroyed or replaced that held things of their own (<see cref="BlockRecord.Held"/>), with the
+    /// anchor each stood on, until the game lets what they held go (a locker's contents set down as its owner's). A block moved to another
+    /// structure takes its record with it (<see cref="Connectivity.Extract"/>), so it is never here.
+    /// </summary>
+    public readonly List<(Int3 Anchor, BlockRecord Record)> Dropped = new();
+
+    /// <summary>
+    /// Gives the block anchored here its record (none, default, drops it). A light's settings are kept on a light only, and none for its
+    /// block's own glow, steady; a change to them is redrawn, nothing else is (the rest is the block's own, not its look). False, and
+    /// nothing kept, with no block anchored here.
+    /// </summary>
+    public bool SetRecord(Int3 anchor, BlockRecord record)
+    {
+        if (!TryGet(anchor, out Block b) || b.IsFiller) return false;
+        BlockType t = Catalogue.Types[b.Type];
+        if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
+        LightSettings? was = RecordAt(anchor).Light;
+        if (record == default) _records.Remove(anchor);
+        else _records[anchor] = record;
+        if (record.Light != was) MarkDirty(anchor);
+        return true;
+    }
+
+    /// <summary>A light block's colour and animation, from its record: what was set, else its type's glow colour, steady.</summary>
     public LightSettings LightAt(Int3 p) =>
-        _lights.TryGetValue(p, out LightSettings s) ? s : TryGet(p, out Block b) ? LightSettings.Steady(Catalogue.Types[b.Type].GlowColor) : LightSettings.Steady(0xffffff);
+        RecordAt(p).Light ?? (TryGet(p, out Block b) ? LightSettings.Steady(Catalogue.Types[b.Type].GlowColor) : LightSettings.Steady(0xffffff));
 
-    /// <summary>Sets a light block's colour and animation. False if the cell is not a light.</summary>
+    /// <summary>Sets a light block's colour and animation, in its record. False if the cell is not a light.</summary>
     public bool SetLight(Int3 p, LightSettings settings)
     {
-        if (!TryGet(p, out Block b) || !Catalogue.Types[b.Type].IsLight) return false;
-        if (settings == LightSettings.Steady(Catalogue.Types[b.Type].GlowColor)) _lights.Remove(p); else _lights[p] = settings;
-        MarkDirty(p);
+        if (!TryGet(p, out Block b) || b.IsFiller || !Catalogue.Types[b.Type].IsLight) return false;
+        SetRecord(p, RecordAt(p) with { Light = settings });
         return true;
     }
 

@@ -50,6 +50,9 @@
 //                The teleporter takes Empyrion's capital teleporter's recipe the same way, an energy matrix a control
 //                unit and a pentaxid element a warp cell; its level 15 and cost 3 are generator T4's (Empyrion puts both
 //                at level 15 for 20 points), under comms T2 (it links the structures comms reach).
+//                The cryopod takes Empyrion's clone chamber's recipe the same way (10 steel plates,
+//                1 computer, 2 nanotubes: plates 77%, electronics 8%, advanced 15%; the computer and the nanotubes control
+//                units), free, under Life Support T1, at level 5 (owner, 15 Dec).
 //
 // No block is limited to a mode: a core's mode changes what its blocks do, never which blocks it takes.
 {
@@ -77,6 +80,7 @@
     "capacitor-t4": {"bill": {"iron-plate": 60, "power-unit": 8, "magnet": 8, "control-unit": 2}, "unlock": {"level": 15, "cost": 3, "parent": "capacitor-t3", "tab": "structures"}},
     "container-t1": {"bill": {"iron-plate": 8}, "unlock": {"level": 1, "cost": 0, "parent": "core", "tab": "structures"}, "was": ["container@small", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warp-tank", "fold-tank", "fueltank@small", "fueltank@large", "warptank@large", "warptank@small", "foldtank@large"]},
     "container-t2": {"bill": {"iron-plate": 8, "polymer": 2}, "unlock": {"level": 3, "cost": 0, "parent": "container-t1", "tab": "structures"}},
+    "locker": {"bill": {"iron-plate": 8}, "unlock": {"level": 1, "cost": 0, "parent": "container-t1", "tab": "structures"}},
     "container-t3": {"bill": {"iron-plate": 10, "polymer": 2, "iron-bar": 2}, "unlock": {"level": 5, "cost": 1, "parent": "container-t2", "tab": "structures"}},
     "container-t4": {"bill": {"iron-plate": 20, "polymer": 4, "iron-bar": 4}, "unlock": {"level": 7, "cost": 1, "parent": "container-t3", "tab": "structures"}, "was": ["container@large"]},
     "thruster-t1": {"bill": {"iron-plate": 8, "nozzle": 2, "winding": 2}, "unlock": {"level": 5, "cost": 1, "parent": "hover-t1", "tab": "structures"}, "was": ["thruster@small"]},
@@ -116,6 +120,7 @@
     "life-support-t1": {"bill": {"iron-plate": 6, "copper-wire": 4, "winding": 1}, "unlock": {"level": 2, "cost": 0, "parent": "generator-t1", "tab": "structures"}, "was": ["life-support-pod"]},
     "life-support-t2": {"bill": {"iron-plate": 16, "copper-wire": 10, "winding": 4, "circuit-board": 2}, "unlock": {"level": 8, "cost": 1, "parent": "life-support-t1", "tab": "structures"}},
     "life-support-t3": {"bill": {"iron-plate": 40, "copper-wire": 20, "winding": 8, "control-unit": 2}, "unlock": {"level": 14, "cost": 2, "parent": "life-support-t2", "tab": "structures"}},
+    "cryopod": {"bill": {"iron-plate": 10, "control-unit": 3}, "unlock": {"level": 5, "cost": 0, "parent": "life-support-t1", "tab": "structures"}},
     "teleporter": {"bill": {"control-unit": 4, "copper-wire": 10, "winding": 12, "power-unit": 5, "warp-cell": 50}, "unlock": {"level": 15, "cost": 3, "parent": "comms-t2", "tab": "structures"}},
     "weather-forecast": {"bill": {"iron-plate": 6, "circuit-board": 4, "copper-wire": 6, "servo": 1}, "unlock": {"level": 7, "cost": 2, "parent": "generator-t1", "tab": "structures"}},
     "grav-lift": {"bill": {"iron-plate": 8, "field-emitter": 1, "circuit-board": 2, "copper-wire": 8}, "unlock": {"level": 10, "cost": 1, "parent": "generator-t1", "tab": "structures"}},

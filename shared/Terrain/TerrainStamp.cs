@@ -453,6 +453,11 @@ public sealed class TerrainStamp
 
     bool[] _columns;
     Rise[] _rises;
+    (double X, double Z, float Radius)? _through;
+
+    /// <summary>Buried: whether a point is where its own blocks come up through the ground, so nothing roots there.</summary>
+    public bool ComesThrough(double x, double z) =>
+        _through is var (tx, tz, r) && Math.Pow(Wrap(x - tx, _width), 2) + Math.Pow(Wrap(z - tz, _height), 2) < r * r;
 
     /// <summary>
     /// A box of ground a buried stamp brings with it, turned to any heading: raised to its height wherever the land is lower (the
@@ -527,9 +532,10 @@ public sealed class TerrainStamp
     /// Its <paramref name="rises"/> are the ground it brings with it (<see cref="Rise"/>), the same trace of weight wherever they
     /// reach, so no cave undercuts them. <paramref name="clear"/> (m, 0 none) keeps that far round its cells clear: its
     /// <see cref="Clear"/> circle round them, and its footprint the square round that circle, so what is planned round places
-    /// (which keeps off their footprints) keeps off it.
+    /// (which keeps off their footprints) keeps off it. <paramref name="through"/> is where its own blocks come up through the ground
+    /// (<see cref="ComesThrough"/>).
     /// </summary>
-    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight, int clear = 0, Rise[] rises = null)
+    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight, int clear = 0, Rise[] rises = null, (double X, double Z, float Radius)? through = null)
     {
         // (The circle's square: about the cells' middle, a whole number of metres each way.)
         int reach = clear > 0 ? (int)Math.Ceiling(Math.Sqrt((double)sizeX * sizeX + (double)sizeZ * sizeZ) * 0.5 + clear) : 0;
@@ -541,6 +547,7 @@ public sealed class TerrainStamp
             Clear = reach,
         };
         t._rises = rises;
+        t._through = through;
         var columns = new bool[sizeX * sizeZ];
         for (int y = 0; y < height; y++)
             for (int z = 0; z < sizeZ; z++)

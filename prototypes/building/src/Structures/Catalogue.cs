@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -48,8 +48,11 @@ public sealed class Part
     public List<Polygon> Polygons;
     public Vector3 Min, Max;
 
-    /// <summary>Drawn (and solid) only while a door is closed: the door leaf.</summary>
+    /// <summary>Drawn (and solid) only while a door is closed: the door leaf; a cryopod's lid shut.</summary>
     public bool ClosedOnly;
+
+    /// <summary>Drawn (and solid) only while its block stands open: a cryopod's lid slid round behind its side.</summary>
+    public bool OpenOnly;
 
     /// <summary>Drawn (and solid) only while its block is switched on, or only while it is off: a turret's barrels run out or parked.</summary>
     public bool OnOnly, OffOnly;
@@ -58,12 +61,12 @@ public sealed class Part
     public bool MainOnly, AltOnly;
 
     /// <summary>Is it there on this block, as the block stands (a door open, a device switched off, in its other mode)?</summary>
-    public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt);
+    public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OpenOnly && !b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt);
 
     /// <summary>How its faces depart from the style's look (colour, pattern, a screen's symbol, a pulse), or null.</summary>
     public PartFinish Finish;
 
-    /// <summary>A machine's work bay, on its front (the data's "bay"): the display stands beside it (<see cref="DeviceDetail.DisplayOn"/>).</summary>
+    /// <summary>A machine's work bay, on its front (the data's "bay"): a display drawn on that front stands beside it.</summary>
     public bool Bay;
 
     // Detail parts only (see BlockType.Detail).
@@ -76,6 +79,9 @@ public sealed class Part
     /// </summary>
     public bool Window;
 
+    /// <summary>The pane of the look's display, set back behind its window on the front: where a machine's world screen goes (<see cref="DeviceDetail.DisplayOn"/>).</summary>
+    public bool Display;
+
     /// <summary>How it moves as the device works (a rotor turning, an arm working, a glow pulsing), or null: still. Seals and collision take it at rest.</summary>
     public PartMotion? Motion;
 
@@ -84,6 +90,19 @@ public sealed class Part
 
     /// <summary>The convex pieces a drawn look merged into it (each drawn, hidden and moved alike), or null: it is one.</summary>
     public List<Part> Pieces;
+
+    /// <summary>
+    /// Detail that is drawn, hidden and moved alike (one style, one finish, one face) as one part, its pieces kept: a type draws at
+    /// most 64 parts.
+    /// </summary>
+    public static List<Part> Merge(IEnumerable<Part> detail) =>
+        detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.OpenOnly, p.MainOnly, p.AltOnly, p.Window, p.Display, p.Motion))
+            .Select(g => g.Count() == 1 ? g.First() : new Part
+            {
+                Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, OpenOnly = g.Key.OpenOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
+                Window = g.Key.Window, Display = g.Key.Display, Motion = g.Key.Motion,
+                Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
+            }).ToList();
 }
 
 /// <summary>
@@ -162,6 +181,8 @@ public sealed class BlockType
     public float Torque, Lift, RideHeight, LegLength;
     /// <summary>Life Support: m³ of sealed interior one unit keeps aired; a structure's units add up, wherever they stand.</summary>
     public float Air;
+    /// <summary>A cryopod: the health a second it gives whoever stands in it while it has power to draw (its block's power, power.json "healing").</summary>
+    public float Heal;
     /// <summary>Chairs and seats: where a seated person's hips rest and where their eyes are, in the block's -0.5..0.5 box.</summary>
     public Vector3 Seat, Eye;
 
@@ -262,6 +283,11 @@ public sealed class BlockType
 
     /// <summary>A living fitting's rules (T7.40): the room roles it fills, its use faces, how it joins like neighbours; null for any other block.</summary>
     public Living Living;
+    /// <summary>
+    /// A living fitting that is flavour only, holding nothing of its own (living.json's header): placed, priced and given back as the one
+    /// universal deco block. One that holds things (the personal locker, <see cref="IsLocker"/>) is a device with an item of its own.
+    /// </summary>
+    public bool Flavour => Living != null && Storage == 0;
     /// <summary>A joining fitting's looks, one a form (<see cref="Joins"/>), the first this look itself; null for a block that never joins.</summary>
     public BlockType[] Forms;
     /// <summary>Forms a joining fitting's shape index holds a style (shape = style × forms + form): one for any other block.</summary>
@@ -293,6 +319,11 @@ public sealed class BlockType
     public bool IsThruster => Function == "thruster";
     public bool IsGenerator => Function == "generator";
     public bool IsContainer => Function == "container";
+    /// <summary>
+    /// A personal locker (owner, 15 Dec: "personal lockers per player"): its own contents (<see cref="Storage"/> of them) for one
+    /// sleeper, kept on its block's record (<see cref="BlockRecord"/>), outside the structure's one shared storage, which never counts it.
+    /// </summary>
+    public bool IsLocker => Function == "locker";
     /// <summary>A weather forecast block: the structure it is on broadcasts the weather warnings.</summary>
     public bool IsForecast => Function == "forecast";
 
@@ -308,6 +339,10 @@ public sealed class BlockType
     public bool IsFieldEmitter => Function == "field-emitter";
     /// <summary>A teleporter: a pad a sleeper stands on to be sent to any other teleporter the sleepers have built.</summary>
     public bool IsTeleporter => Function == "teleporter";
+    /// <summary>A cryopod: a sleeper's wake point that heals them slowly while they stand in it, its lid shut until it opens (the start bunker's pod made a block; owner, 25 Nov and 15 Dec).</summary>
+    public bool IsCryopod => Function == "cryopod";
+    /// <summary>A block that stands open or shut (<see cref="BlockFlags.Open"/>): a door, a cryopod's lid.</summary>
+    public bool Opens => IsDoor || IsCryopod;
     public int Cells => Size.X * Size.Y * Size.Z;
 
     public static bool Has(int mask, Dir d) => (mask & (1 << (int)d)) != 0;
@@ -432,7 +467,7 @@ public sealed partial class Catalogue
             if (t.UpgradesTo != null) t.Upgrade = c.Type(t.UpgradesTo);
             if (t.Group == null) continue;
             t.Head = c._types.Skip(1).First(v => v.Group == t.Group);
-            t.Units = t.Living != null ? 1 : t.Cells; // a living fitting of any size is one deco block
+            t.Units = t.Flavour ? 1 : t.Cells; // a living fitting of any size is one deco block
         }
         // Each device's styles; a device whose A is no drawn look takes its detail from the rules.
         foreach (BlockType t in c._types.Skip(1).Where(t => !t.IsArmor))
@@ -542,7 +577,7 @@ public sealed partial class Catalogue
     {
         foreach (Part part in t.Parts)
         {
-            if (part.Style == PartStyle.Glass || (open && part.ClosedOnly)) continue;
+            if (part.Style == PartStyle.Glass || (open ? part.ClosedOnly : part.OpenOnly)) continue;
             foreach (Polygon poly in part.Polygons)
                 if (poly.Boundary == local && poly.Area() > 0.999f) return true;
         }
@@ -639,6 +674,7 @@ public sealed partial class Catalogue
             t.RideHeight = Num(c, "rideHeight", 0);
             t.LegLength = Num(c, "legLength", 0);
             t.Air = Num(c, "air", 0);
+            t.Heal = Num(c, "heal", 0);
             if (c.TryGetProperty("group", out JsonElement group)) t.Group = group.GetString();
             if (c.TryGetProperty("page", out JsonElement page)) t.Page = page.GetString();
             if (c.TryGetProperty("seat", out JsonElement seat)) t.Seat = Vec(seat);
@@ -768,7 +804,7 @@ public sealed partial class Catalogue
             s.SealStated = true;
         }
         s.CoverFaces = Dirs.All.Where(d => PartsCover(s, d, false)).Aggregate(0, (a, d) => a | 1 << (int)d);
-        s.CoverFacesOpen = s.IsDoor ? Dirs.All.Where(d => PartsCover(s, d, true)).Aggregate(0, (a, d) => a | 1 << (int)d) : s.CoverFaces;
+        s.CoverFacesOpen = s.Opens ? Dirs.All.Where(d => PartsCover(s, d, true)).Aggregate(0, (a, d) => a | 1 << (int)d) : s.CoverFaces;
         bool fills = s.Parts.Any(p => p.Polygons.Count == 6 && Vector3.Distance(p.Min, new Vector3(-0.5f)) < 1e-4f && Vector3.Distance(p.Max, new Vector3(0.5f)) < 1e-4f);
         if (!fills && !s.IsDoor && of.Collide != Collide.None) s.Collide = Collide.Parts;
         return s;

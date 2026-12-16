@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Structures;
 using GalHack.Terrain;
 using Godot;
-using PhysicsSandbox.Bridges;
 using Planets.Gen;
 using PlanetSurface.World;
 using Slice.Game;
@@ -41,13 +41,10 @@ public sealed class Suit
     public bool Dead => Sim.Player.Dead;
 
     /// <summary>
-    /// In a sealed room aboard a structure (or the bunker): its own air, the room's (<see cref="RoomAir"/>).
+    /// In a sealed room of a structure: its own air, the room's (<see cref="RoomAir"/>).
     /// A command chair gives no air of its own: in the open, or in a leaking hull, the suit is all you have.
     /// </summary>
     public bool InSealedRoom;
-
-    /// <summary>Somewhere that counts as a sealed room without being a structure's: the cryo bunker, heated and with air of its own.</summary>
-    public Func<bool> Sheltered;
 
     /// <summary>The air of the closed room of a place a spot (feet) is in, held by the place, or null: open doors and holes let the outside in.</summary>
     public Func<Vector3, RoomAir> PlaceAir;
@@ -85,12 +82,11 @@ public sealed class Suit
 
     /// <summary>
     /// What the suit feels at a place and time: the air of the room the survivor is in, held by its structure or place (a structure's
-    /// sealed room its own; a place's closed room its air, the outside's radiation, a climate node in it still holding its band), the
-    /// bunker as it always was, else the world's own air (<see cref="SurfaceZone.Outside"/>), or space's.
+    /// sealed room its own; a place's closed room its air, the outside's radiation, a climate node in it still holding its band),
+    /// else the world's own air (<see cref="SurfaceZone.Outside"/>), or space's.
     /// </summary>
     public Exposure Exposure(Pos p, double time)
     {
-        if (InSealedRoom && Room == RoomKind.Bunker) return new Exposure(Climate.SealedRoomC, Climate.SealedRoomOxygen, 0, VolumeKind.Room, "Sealed room", double.PositiveInfinity);
         if (!InSealedRoom || Air == null) return Outside(p, time, out _);
         double raw = 0;
         Exposure outside = Room == RoomKind.Closed ? Outside(p, time, out raw) : default;
@@ -132,61 +128,22 @@ public sealed class Suit
         return double.PositiveInfinity;
     }
 
-    Structure _roomsOf;
-    int _roomsVersion = -1;
-    readonly Dictionary<Int3, Room> _roomAt = new();
-    bool _sealedAboard;
-
-    /// <summary>Whether a structure has active air: its life support running (powered, switched on), with a sealed room aboard (known for the one the survivor sits in or stands aboard).</summary>
-    public bool HoldsAir(Vessel v) => v != null && v.Structure == _roomsOf && _sealedAboard && v.LifeSupport;
-
-    /// <summary>The room (sealed or leaking) the survivor's chest is in, of the structure they sit in or stand aboard, this tick.</summary>
-    Room _roomHere;
-
-    /// <summary>Is the survivor in a sealed room of the structure they sit in or stand aboard? (Building's room check, cached per structure version.)</summary>
-    bool InRoom(Survivor survivor)
-    {
-        _roomHere = null;
-        Vessel v = survivor.Seated ?? survivor.Aboard;
-        if (v == null) return false;
-        Structure s = v.Structure;
-        if (s != _roomsOf || s.Version != _roomsVersion)
-        {
-            _roomsOf = s;
-            _roomsVersion = s.Version;
-            _roomAt.Clear();
-            _sealedAboard = false;
-            foreach (Room room in v.Rooms.Rooms)
-            {
-                _sealedAboard |= room.Sealed;
-                foreach (Int3 cell in room.Cells) _roomAt[cell] = room;
-            }
-        }
-        if (_roomAt.Count == 0) return false;
-        N.Vector3 chest = v.Body.ToLocal(survivor.Body.WorldPosition + survivor.Body.Up * 1f);
-        if (survivor.Seated != null && v.Seat is N.Vector3 seat) chest = seat;
-        _roomHere = _roomAt.GetValueOrDefault(StructureBridge.CellAt(s, chest));
-        return _roomHere is { Sealed: true };
-    }
+    /// <summary>Whether a structure has active air: its life support running (powered, switched on), with a sealed room aboard.</summary>
+    public bool HoldsAir(Vessel v) => v is { LifeSupport: true } && v.Rooms.Sealed.Any();
 
     // ---- A room's air ---------------------------------------------------------------------------
 
     /// <summary>
-    /// The room the survivor breathes in this tick, and its air, held by its structure or place, never the suit: the bunker as it
-    /// always was; a sealed room of the structure they sit in or stand aboard (its life support running or not); a place's closed
-    /// room; else none, the world's air.
+    /// The room the survivor breathes in this tick, and its air, held by its structure or place, never the suit: a sealed
+    /// room of the structure they are in (<see cref="Survivor.Within"/>; its life support running or not); a place's closed room; else
+    /// none, the world's air.
     /// </summary>
     void FindRoom(Survivor survivor)
     {
-        if (Sheltered?.Invoke() ?? false)
+        if (survivor.Within(out Room room) is Vessel v)
         {
-            (InSealedRoom, Room, Air) = (true, RoomKind.Bunker, null);
-            return;
-        }
-        if ((survivor.Seated ?? survivor.Aboard) is Vessel v)
-        {
-            InSealedRoom = InRoom(survivor);
-            Air = v.AirOf(_roomHere);
+            InSealedRoom = room is { Sealed: true };
+            Air = v.AirOf(room);
             Room = Air == null ? RoomKind.None : v.AirLevel > 0 ? RoomKind.Sealed : RoomKind.Unpowered;
             return;
         }

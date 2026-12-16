@@ -101,7 +101,7 @@ public partial class StructureView : Node3D
 
         foreach (Part part in t.Parts)
         {
-            if (part.ClosedOnly && b.Open) continue;
+            if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
             foreach (Polygon poly in part.Polygons)
             {
                 if (poly.Boundary is Dir local && Hidden(p, Orientations.ToWorld(b.Rot, local))) continue;

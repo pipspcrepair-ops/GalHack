@@ -28,6 +28,12 @@ public sealed class CharacterBinding : BodyBinding
     /// <summary>The game sets this while the body rides a structure's outer hull and boots are on.</summary>
     public bool MagBoots;
 
+    /// <summary>
+    /// The game sets this while something holds the body as a seat holds its sitter (a seat, a cryopod): the holder's up, in the
+    /// body's world. While it is set the body's up is the holder's and it leans with it, whatever its gravity; null, the rule below.
+    /// </summary>
+    public N.Vector3? HeldUp;
+
     /// <summary>In the zone's world: the registered hull this move touched, if any, and whether it held the body up.</summary>
     public Body TouchedHull { get; private set; }
     public bool TouchedHullUnderfoot { get; private set; }
@@ -78,8 +84,13 @@ public sealed class CharacterBinding : BodyBinding
         Touching = false;
         if (b.Asleep) return;
 
-        // Up: gravity's, unless mag boots hold the body to the face underfoot (kept by the probes).
-        if (!MagBoots)
+        // Up: the holder's while something holds the body (HeldUp); else gravity's, unless mag boots hold the body to the face
+        // underfoot (kept by the probes).
+        if (HeldUp is N.Vector3 held)
+        {
+            if (N.Vector3.Dot(held, b.Up) < 0.99999f) Riding.SetUp(b, held);
+        }
+        else if (!MagBoots)
         {
             N.Vector3 g = host.World.GravityAt(b);
             if (g.LengthSquared() > 1e-6f)
