@@ -310,6 +310,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Children can be armed**: by world and culture. "Children aren't treated as sacred universally" (15 Nov) → §1 "Culture"
 - **People caps, not animals**: size and door caps are for people only. "DON'T APPLY HEIGHT RESTRICTIONS TO ANIMALS!!" (8 Nov) → §11 "One door height"
 - **Real collision shapes**: nothing passes through a shape; a critter fits between chair legs; vehicle collisions stay on in creative (from Planning's notes, 9 Nov) → §4 "Personal space"
+- **Stuck people may be pushed free, if it doesn't look glitchy** (16 Dec, in the Director's session): "I don't mind stuck people being pushed free when it doesn't appear glitchy as fuck.", "Which it did before". The earlier no was to how the old push looked. First, nobody gets boxed in; the push is the backup, eased free at walking pace, one way, walking as they normally do, and the owner sees a clip before it merges ("yes, send it to planning") → T4.9 "Nobody is boxed in by furniture"
 
 ### Places and doors
 
