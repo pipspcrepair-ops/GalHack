@@ -196,10 +196,10 @@ public partial class RespawnTest : FocusScene
                 ("port flank", new Vector3(x + 0.41f, eye, Z + 0.1f)), ("starboard flank", new Vector3(x - 0.41f, eye, Z + 0.1f)), ("roof", new Vector3(x, F + 2.125f, Z + 0.1f)) };
             foreach (var (face, at) in inside) yield return ("Cryopod", $"pod {p.Slot + 1} inside, {face}", p.Stand, b.At(at));
         }
-        const int lx = PlanetSurface.Poi.BuriedPlan.RoomX - 1, ly = PlanetSurface.Poi.BuriedPlan.RoomTop - 2, lz = -(PlanetSurface.Poi.BuriedPlan.RoomZ - 1);
-        Vector3 room = b.At(new Vector3(lx - 1.6f, F, lz + 0.4f)); // in front of it, the locker beside it (a whole cell) clear of the look
+        const int lx = PlanetSurface.Poi.BuriedPlan.LifeX, lz = PlanetSurface.Poi.BuriedPlan.PodZ;
+        Vector3 room = b.At(new Vector3(lx, F, lz - 1.6f)); // in front of it
         string life = _game.Zone.Data.Catalogue.Type("life-support-t1").Name;
-        for (int k = 0; k < 2; k++) yield return (life, $"cell {k}", room, b.At(new Vector3(lx, ly + k, lz)));
+        for (int k = 0; k < 2; k++) yield return (life, $"cell {k}", room, b.At(new Vector3(lx, 1 + k, lz)));
     }
 
     /// <summary>The Sleeper tool's readout, aimed at each face of each device block in the bunker from in front, names that device.</summary>
@@ -437,7 +437,7 @@ public partial class RespawnTest : FocusScene
     /// <summary>
     /// Standing in a working pod on a structure with power heals gradually (owner, 15 Dec), the pod drawing its power from the
     /// structure: B, hurt, in their own pod gains health at the pod's rate over and above what they would anyway, while the bunker's
-    /// stored energy falls by the pod's draw over and above what it spends anyway (both measured with B hurt out of the pod first);
+    /// stored energy (its bank's, and its generator's fuel's) falls by the pod's draw over and above what it spends anyway (both measured with B hurt out of the pod first);
     /// with the bunker switched off, or in a dead pod, they gain no more than out of it.
     /// </summary>
     IEnumerable<int> Heal()
@@ -447,6 +447,7 @@ public partial class RespawnTest : FocusScene
         Slice.Vessels.Vessel v = pod.Vessel;
         double hurt = _b.Suit.Sim.Data.Vitals.Health.Max * 0.4;
         GalHack.Structures.BlockType t = v.Structure.TypeOf(v.Structure.TryGet(pod.Cell, out GalHack.Structures.Block b) ? b : default);
+        double Stored() => v.Power.ChargeMJ + v.Power.FuelUnits * v.Power.Rules.FuelUnitMJ;
         // Over n ticks with B's feet at a spot, hurt: health gained a second, energy spent a second (MW), seconds.
         (double Gained, double Spent, double Seconds) result = default;
         IEnumerable<int> Stay(Vector3 at, int n)
@@ -454,14 +455,14 @@ public partial class RespawnTest : FocusScene
             _b.Body.PlaceOutside(at.ToNumerics());
             foreach (int x in Ticks(5)) yield return x;
             _b.Suit.Vitals.Health = hurt;
-            double h0 = _b.Suit.Vitals.Health, c0 = v.Power.ChargeMJ, t0 = _game.Clock;
+            double h0 = _b.Suit.Vitals.Health, c0 = Stored(), t0 = _game.Clock;
             for (int i = 0; i < n; i++)
             {
                 _b.Suit.Vitals.Oxygen = _b.Suit.Sim.OxygenCapacity;
                 yield return 0;
             }
             double secs = _game.Clock - t0;
-            result = ((_b.Suit.Vitals.Health - h0) / secs, (c0 - v.Power.ChargeMJ) / secs, secs);
+            result = ((_b.Suit.Vitals.Health - h0) / secs, (c0 - Stored()) / secs, secs);
         }
         foreach (int x in Stay(_game.Bunker.Door, 120)) yield return x;
         var idle = result;
@@ -469,7 +470,7 @@ public partial class RespawnTest : FocusScene
         var heal = result;
         double gain = heal.Gained - idle.Gained, extra = heal.Spent - idle.Spent, draw = -t.Power;
         Check(gain > t.Heal * 0.7 && gain < t.Heal * 1.3 && extra > draw * 0.7 && extra < draw * 1.3,
-            $"hurt, standing in their working pod, B heals gradually while the bunker's stored energy falls by the pod's draw ({gain:F2} health a second over {idle.Gained:F2} out of it, {t.Heal:F1} asked, over {heal.Seconds:F2} s; {extra * 1000:F2} kW over the bunker's {idle.Spent * 1000:F2} kW, the pod's {draw * 1000:F2} kW; stored {v.Power.ChargeMJ:F3} MJ)");
+            $"hurt, standing in their working pod, B heals gradually while the bunker's stored energy falls by the pod's draw ({gain:F2} health a second over {idle.Gained:F2} out of it, {t.Heal:F1} asked, over {heal.Seconds:F2} s; {extra * 1000:F2} kW over the bunker's {idle.Spent * 1000:F2} kW, the pod's {draw * 1000:F2} kW; stored {Stored():F3} MJ)");
 
         v.PowerOn = false;
         foreach (int x in Stay(pod.Stand, 60)) yield return x;

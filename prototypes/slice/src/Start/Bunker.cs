@@ -19,8 +19,9 @@ namespace Slice.Start;
 /// century or two ago, sealed in ever since. Theirs is the only pod that worked; the other sleepers died in theirs. A stairwell, its
 /// top end fallen open to the sky, climbs from the chamber's door to the surface. Each pod has its locker on the side walls, a locker
 /// block of its blueprint's (the working pod's holds its sleeper's starting kit; the others are held for their pods' sleepers, sealed
-/// until they wake, which on a co-op world a joining player's will). It is the Sleepers' base, its core live and its life support on, built of ordinary blocks: build onto it, make
-/// it part of your first base, or take it apart for materials (each block refunds its bill).
+/// until they wake, which on a co-op world a joining player's will). It is the Sleepers' base, its generator burning the fuel in its
+/// storage to keep its life support on, built of ordinary blocks: build onto it, make it part of your first base, or take it apart for
+/// materials (each block refunds its bill).
 ///
 /// The world sites it as it sites any place, by its family's rule (sleeper_bunker, siting buried: <see cref="PoiSiting"/>), and
 /// carves its rooms out of the ground as its stamp; the game sets its structure down there (<see cref="SetDown"/>) and furnishes it.
@@ -129,7 +130,7 @@ public sealed class Bunker
 
     /// <summary>
     /// Sets the bunker's structure down at its world's site (its rooms carved out of the ground with the world): the Sleepers' base,
-    /// its core live and its life support on, its pods and their lockers furnished. Throws if the blueprint is bad.
+    /// its starting fuel in its storage, its pods and their lockers furnished. Throws if the blueprint is bad.
     /// </summary>
     public static Bunker SetDown(SurfaceZone zone, PoiSite site)
     {
@@ -139,7 +140,7 @@ public sealed class Bunker
         if (errors.Count > 0 || s == null) throw new InvalidOperationException("the bunker's blueprint: " + string.Join("; ", errors));
         s.DirtyChunks.Clear();
         bunker.Ruin = Vessel.SpawnBase(zone, s, plan.Origin, plan.Heading);
-        bunker.Ruin.Power.ChargeMJ = bunker.Ruin.Power.CapacityMJ; // its core live: charged
+        foreach (var (id, n) in zone.Data.Rules.Materials.StartFuel) bunker.Ruin.Storage.Add(id, n); // its generator charges it from the first tick
         bunker.Ways = plan.Ways.Select(w => w.ToGodot()).ToList();
         bunker.Furnish();
         // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground: 150 casters in every split).

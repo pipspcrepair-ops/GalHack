@@ -32,9 +32,11 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// </summary>
     public static readonly int[] Pods = { -2, -1, 1, 2 };
     public const int PodZ = RoomZ - 1;
+    /// <summary>Its Life Support's cell across the room: in the pods' row, in the gap between the middle two.</summary>
+    public const int LifeX = 0;
     /// <summary>
     /// Their four lockers (1x2x1 blocks), each its pod's by slot (x, z): two against each side wall, the even slot's nearer the door,
-    /// used from the room (port's facing +x, starboard's -x), clear of the pods, the Life Support and the way out.
+    /// used from the room (port's facing +x, starboard's -x), clear of the pods, the generator, the capacitor and the way out.
     /// </summary>
     public static readonly (int X, int Z)[] Lockers = { (-(RoomX - 1), -1), (-(RoomX - 1), 0), (RoomX - 1, -1), (RoomX - 1, 0) };
     /// <summary>Stairwell interior x -1..0 (2 m clear, two stairs blocks side by side), walls either side; each cell 1 m up and 1 m deep.</summary>
@@ -64,7 +66,7 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     /// </summary>
     public const float TreadAbove = 0.02f;
 
-    /// <summary>Its structure as blueprint text (the slice's format): the chamber, the stairwell roofed where earth stands over it, the sleepers' core and life support.</summary>
+    /// <summary>Its structure as blueprint text (the slice's format): the chamber, the stairwell roofed where earth stands over it, the sleepers' core, its power and its life support.</summary>
     public string Blueprint { get; init; } = "";
 
     /// <summary>The directions from the way out a person can walk 60 m (<see cref="PoiSiting.WalkOut"/>), each a unit vector.</summary>
@@ -278,8 +280,13 @@ public static partial class PoiSiting
         b.AppendLine($"block {WellHi + 1}..{RoomX} 1..{RoomTop - 1} -{RoomZ} steel paint=wall");
         b.AppendLine($"block {WellLo}..{WellHi} {RoomTop - 1} -{RoomZ} steel paint=hazard");
         b.AppendLine($"block -{RoomX}..{RoomX} {RoomTop} -{RoomZ}..{RoomZ} steel paint=wall");
-        // Its Life Support, standing to the ceiling in the corner by the door, clear of the pods, the lockers and the way out.
-        b.AppendLine($"block {RoomX - 1} {RoomTop - 2} -{RoomZ - 1} life-support-t1");
+        // What it runs on, against the front wall either side of the way out, each face open to the room: to port its generator on the
+        // floor with the container of its fuel on top, facing across the room; to starboard its capacitor, facing the pods.
+        b.AppendLine($"block -{RoomX - 2} 1 -{RoomZ - 1} generator-t1 rot=+y+x");
+        b.AppendLine($"block -{RoomX - 2} 2 -{RoomZ - 1} container-t1 rot=+y+x");
+        b.AppendLine($"block {WellHi + 2} 1 -{RoomZ - 1} capacitor-t1 rot=+y+z");
+        // Its Life Support, between the middle two pods, facing the room.
+        b.AppendLine($"block {BuriedPlan.LifeX} 1 {BuriedPlan.PodZ} life-support-t1");
         // Its four cryopods along the back wall, facing the room, numbered 1 to 4 from port (BuriedPlan.Pods).
         foreach (int x in BuriedPlan.Pods) b.AppendLine($"block {x} 1 {BuriedPlan.PodZ} cryopod");
         // Their lockers, one a pod by slot, against the side walls (BuriedPlan.Lockers).
