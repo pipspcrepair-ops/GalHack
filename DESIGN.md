@@ -948,7 +948,7 @@ Each material in the table is a plating (owner, 12 Nov): plates of it sprayed on
 
 **Damage model**
 
-- Every block and device has its own hit points. A block or device at 0 is destroyed and gone. A device breaks first, at a quarter of its health (owner, 16 Dec): it goes dark and stops working but stays in place, until it is repaired to full with the components it is built from, in proportion to the damage. The core, doors, containers, ladders, chairs and lights never break. Wrecks' devices start broken, at a quarter of their health.
+- Every block and device has its own hit points. A block or device at 0 is destroyed and gone. A device breaks first, at a quarter of its health (owner, 16 Dec): it goes dark and stops working but stays in place, until it is repaired to full with the components it lost. It keeps at least one of each component it is built from, how many at random, and gives those if taken apart. The core, doors, containers, ladders, chairs and lights never break. Wrecks' devices start broken, at a quarter of their health.
 - Everything is destructible (owner, 18 and 22 Nov). Every structure that isn't a POI (tunnels, sewers and drains, bridges, rail and road works, roadside buildings, wrecks) is built of 1 m blocks with hit points per block, like the player's. Power poles, pylons, lamp and sign posts keep their own shapes and act like trees: they take damage and topple when cut or shot through, and their wires drop and stay anchored.
 - Weapons deal kinetic, explosive or energy damage, with extra multipliers against shields or devices, so weapon choice matters against each target.
 - No stress simulation: blocks don't need support. A section cut off from the core breaks away. **GalHack design choice:** severed sections become a separate unowned wreck that can be salvaged or claimed, rather than vanishing with their contents. On a planet or in any cabin space a severed piece never floats: it falls or collapses; in space it may drift (owner, 12 Nov). This removes a common frustration and adds wrecks to discover.
@@ -1099,7 +1099,7 @@ This keeps the good part of the genre's air systems (sealed rooms that matter in
 
 - **No repair bays** (owner, 12 Nov): blocks are repaired with the plating gun, using plates in proportion to the damage (section 11), or restored with the Sleeper tool's repair mode (section 9).
 - Repairs consume materials from the structure's shared storage.
-- A broken device takes its whole bill in proportion to the damage, rare parts included; a damaged one that still works takes only the common materials (owner, 16 Dec).
+- A broken device takes the components it lost, rare ones included; a damaged one that still works takes only the common materials (owner, 16 Dec).
 
 ## 13. Power, fuel and mass
 
