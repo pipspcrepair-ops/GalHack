@@ -5,8 +5,10 @@ using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
+using PhysicsSandbox.Bridges;
 using Slice.Items;
 using Slice.Ui;
+using Slice.Vessels;
 using SurvivalVitals.Model;
 using Weather.Model;
 using WeatherKind = Weather.Model.WeatherKind;
@@ -18,7 +20,7 @@ namespace Slice.Tests;
 /// <summary>
 /// The UI round: hazards as symbols with a timer and no words, each by a sign of its own and never a
 /// generic one, kept off every menu page's panels by a strip of the menu's header, a compass that starts
-/// with only the bunker and the place in view from its way out, the scanner's ping marking it for ten
+/// with only our structures (the bunker) and the place in view from its way out, the scanner's ping marking it for ten
 /// seconds, every tech tab on one 1080p screen, and no two HUD labels on top of each other.
 /// </summary>
 public partial class BuildTest
@@ -329,15 +331,18 @@ public partial class BuildTest
     }
 
     /// <summary>
-    /// At the start, before any map mark or scan, only the bunker is marked (owner, 17 Nov: map marks, scans, and your bunker, structures and bag
-    /// only); the place in view from its way out is charted from the first moment, and where none is in view, none is.
+    /// At the start, before any map mark or scan, only our structures are marked, the bunker among them (owner, 17 Nov: map marks, scans, and your structures and bag
+    /// only; 16 Dec: the bunker is a core of ours like any other); the place in view from its way out is charted from the first moment, and where none is in view, none is.
     /// </summary>
     void CompassAtStart()
     {
         var marks = _game.Visor.Markers();
         var seen = _game.Bunker?.Poi;
         bool landmark = seen != null && _game.Bunker.Landmark != null;
-        Check(marks.Select(m => m.Kind).SequenceEqual(new[] { "bunker" }), $"at the start only the bunker is marked: no found place, no deposit ({string.Join(", ", marks.Select(m => $"{m.Kind} {m.Tag}"))})");
+        // Our structures are marked at their cores, under their own names (the bunker is one; the one the sleeper is aboard is not marked on the HUD).
+        var ours = _game.Zone.Vessels.Where(v => v.Structure.Claim.Ours && v.Structure.Core != null && v != _game.Survivor.Aboard).ToList();
+        bool AtCore(Visor.Marker m, Vessel v) => m.Tag == v.Name.ToUpperInvariant() && m.At.DistanceTo(v.ToWorld(StructureBridge.CellCenter(v.Structure, v.Structure.Core.Value))) < 0.05f;
+        Check(ours.Contains(_game.Bunker.Ruin) && marks.Count == ours.Count && ours.All(v => marks.Count(m => AtCore(m, v)) == 1), $"at the start only our structures are marked, each at its core under its own name: no found place, no deposit ({string.Join(", ", marks.Select(m => $"{m.Kind} {m.Tag}"))}; the bunker is {_game.Bunker?.Ruin?.Name}, aboard {_game.Survivor.Aboard?.Name ?? "none"})");
         // Nothing promises a place in sight of the bunker (owner, 9 Dec: a start world is an ordinary world; real wilderness lies between
         // the settlement zones): the place in view is charted, or with none in view, none is (searched out from its way out, the nearest so far off).
         Vector3 exit = _game.Bunker.Outside;

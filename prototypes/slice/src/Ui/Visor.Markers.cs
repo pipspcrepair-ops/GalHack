@@ -244,9 +244,6 @@ public partial class Visor
         Vector2 P(float x, float y) => c + new Vector2(x, y) * r;
         switch (kind)
         {
-            case "bunker": // a hatch in the ground
-                Line(-1f, 0.4f, 1f, 0.4f); _hud.DrawRect(new Rect2(P(-0.55f, -0.6f), new Vector2(1.1f, 1f) * r), tone, false, w);
-                break;
             case "place": // a roofline
                 _hud.DrawPolyline(new[] { P(-0.9f, 0.8f), P(-0.9f, -0.1f), P(0f, -0.85f), P(0.9f, -0.1f), P(0.9f, 0.8f), P(-0.9f, 0.8f) }, tone, w);
                 break;
