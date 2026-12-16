@@ -533,7 +533,8 @@ public sealed class Driver
         return $"natural ground 0.6 m ahead {Game.Zone.Grounds.Natural(q.X, q.Z) - feet.Y:+0.00;-0.00}, cells there from {(int)MathF.Floor(feet.Y) - 2} up: {column}; down {Hit(feet + Vector3.Up * 0.5f, feet + Vector3.Down * 1f)}; ahead at 0.1 m {Hit(feet + Vector3.Up * 0.1f, feet + Vector3.Up * 0.1f + look * 0.8f)}, at 0.4 m {Hit(feet + Vector3.Up * 0.4f, feet + Vector3.Up * 0.4f + look * 0.8f)}, at 0.7 m {Hit(feet + Vector3.Up * 0.7f, feet + Vector3.Up * 0.7f + look * 0.8f)}; ground 0.6 m ahead {Hit(feet + look * 0.6f + Vector3.Up * 1.5f, feet + look * 0.6f + Vector3.Down * 1f)}";
     }
 
-    IEnumerable<int> Follow(IReadOnlyList<Vector3> way, string what)
+    /// <summary>Walks a way through the bunker, waypoint by waypoint from the one nearest, with no hop and nothing dug.</summary>
+    public IEnumerable<int> Follow(IReadOnlyList<Vector3> way, string what)
     {
         _following = true;
         // From the waypoint nearest where you are (part way up the stairs, say).

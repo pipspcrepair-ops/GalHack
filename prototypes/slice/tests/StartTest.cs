@@ -366,14 +366,12 @@ public partial class StartTest : Node
                 yield return x;
             }
         }
-        // The cold of the world stays outside the chamber: the bunker is heated and has its own air.
+        // The cold of the world stays outside the chamber, its door shut: its air is its room's, kept by its Life Support.
         foreach (int x in drive.Wait(2)) yield return x;
         var at = new SurvivalVitals.Model.Pos(game.Bunker.Outside.X, game.Bunker.Outside.Y, game.Bunker.Outside.Z);
-        var chamber = game.Suit.Exposure(at, game.Suit.Sim.Time);
+        var chamber = game.Suit.Last.Exposure;
         bool sealedIn = game.Suit.InSealedRoom;
-        game.Suit.InSealedRoom = false;
-        var outside = game.Suit.Exposure(at, game.Suit.Sim.Time);
-        game.Suit.InSealedRoom = sealedIn;
+        var outside = game.Suit.World(at, game.Suit.Sim.Time);
         var climate = game.Zone.Data.Rules.Climate;
         double roomC = climate.SealedRoomC;
         Check(sealedIn && chamber.Temperature == roomC && chamber.OxygenPercent == climate.SealedRoomOxygen && (world.Archetype != Planets.Gen.Archetype.Ice || outside.Temperature < roomC),
@@ -398,6 +396,9 @@ public partial class StartTest : Node
             yield break;
         }
         foreach (int x in Watched(play.WakeAndLeave((ok, what) => Check(ok, what), $"{world.Name}, seed {world.Seed}: "))) yield return x;
+        // Back in, the door shut behind them as they walked off, and through it by hand from either side.
+        foreach (int x in Watched(drive.ClimbIn(game.Bunker))) yield return x;
+        foreach (int x in Watched(play.DoorBothSides((ok, what) => Check(ok, what), $"{world.Name}, seed {world.Seed}: "))) yield return x;
         Check(rescues == 0 && worstStep < 1.5f, $"{world.Name}, seed {world.Seed}: no teleports (largest move in a tick {worstStep:F2} m), never rescued");
         Bunker b = game.Bunker;
         // The search's own preference: a site facing a place in view wherever it found one, else one facing none (a world may have

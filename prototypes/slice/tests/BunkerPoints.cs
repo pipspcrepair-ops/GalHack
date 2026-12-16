@@ -27,6 +27,15 @@ public static class BunkerPoints
 
         public Vector3 RoomCentre => b.At(new Vector3(0f, Floor, 0f));
         public Vector3 Door => b.At(new Vector3(WellMid, Floor, -BuriedPlan.RoomZ * Cell));
+        /// <summary>Its door block, in the way out.</summary>
+        public GalHack.Structures.Int3 DoorBlock => b.Ruin.Structure.Blocks().First(p => b.Ruin.Structure.TypeOf(p.block).IsDoor).pos;
+
+        /// <summary>In the room, 2 m in front of its door: near enough for it to open, out of its way, and out of the pods'.</summary>
+        public Vector3 BeforeDoor => b.At(new Vector3(WellMid, Floor, -BuriedPlan.RoomZ * Cell + 2f));
+
+        /// <summary>On a step of its stairs, on its lower tread (the nearer the door).</summary>
+        public Vector3 OnStep(int k) => b.At(new Vector3(WellMid, Floor + (k - 0.5f) * Cell, BuriedPlan.StepZ(k) + 0.2f));
+
         public Vector3 StairTop => b.At(new Vector3(WellMid, Floor + b.Steps * Cell, BuriedPlan.StepZ(b.Steps) - Floor));
 
         /// <summary>A point on the ground beyond the way out: this far on from it, and to starboard.</summary>
@@ -35,7 +44,7 @@ public static class BunkerPoints
         /// <summary>The walk from a cryopod to the open air, waypoint by waypoint (and back in, reversed).</summary>
         public IReadOnlyList<Vector3> WayOut(CryoPod from)
         {
-            var w = new List<Vector3> { from.Front, b.At(new Vector3(0f, Floor, -1.2f)), b.Door, b.At(new Vector3(WellMid, Floor, BuriedPlan.StepZ(0))) };
+            var w = new List<Vector3> { from.Front, b.BeforeDoor, b.Door, b.At(new Vector3(WellMid, Floor, BuriedPlan.StepZ(0))) };
             for (int k = 4; k < b.Steps; k += 4) w.Add(b.At(new Vector3(WellMid, Floor + k * Cell, BuriedPlan.StepZ(k) - Floor)));
             w.Add(b.StairTop);
             w.Add(b.Outside);

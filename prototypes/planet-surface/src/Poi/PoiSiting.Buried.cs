@@ -280,6 +280,7 @@ public static partial class PoiSiting
         b.AppendLine($"block -{RoomX}..{WellLo - 1} 1..{RoomTop - 1} -{RoomZ} steel paint=wall");
         b.AppendLine($"block {WellHi + 1}..{RoomX} 1..{RoomTop - 1} -{RoomZ} steel paint=wall");
         b.AppendLine($"block {WellLo}..{WellHi} {RoomTop - 1} -{RoomZ} steel paint=hazard");
+        b.AppendLine($"block {WellLo} 1 -{RoomZ} door-plain-2x2x1"); // in the way out, shut: the room is sealed
         b.AppendLine($"block -{RoomX}..{RoomX} {RoomTop} -{RoomZ}..{RoomZ} steel paint=wall");
         // What it runs on, against the front wall either side of the way out, each face open to the room: to port its generator on the
         // floor with the container of its fuel on top, facing across the room; to starboard its capacitor, facing the pods.

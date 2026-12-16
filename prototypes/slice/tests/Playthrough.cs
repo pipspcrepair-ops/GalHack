@@ -235,6 +235,42 @@ public sealed class Playthrough
         foreach (int x in CloseMenu()) yield return x;
     }
 
+    /// <summary>
+    /// The bunker's door by hand from either side, as a player works it: it opens as they come up, E shuts it, E opens it again and they
+    /// go through, and it shuts behind them as they walk on; from the room first, then back in from the stairs (root-fix T7.18).
+    /// </summary>
+    public IEnumerable<int> DoorBothSides(Action<bool, string> check, string label = "")
+    {
+        Slice.Start.Bunker b = Game.Bunker;
+        GalHack.Structures.Int3 door = b.DoorBlock;
+        bool Open() => Slice.Vessels.BlockDoors.IsOpen(b.Ruin, door);
+        var did = new List<string>();
+        bool right = true;
+        foreach (bool from in new[] { true, false })
+        {
+            foreach (int x in Drive.Follow(new[] { from ? b.BeforeDoor : b.OnStep(1) }, "to the door")) yield return x;
+            foreach (int x in WaitFor(Open, 2)) yield return x;
+            bool came = Open();
+            foreach (int x in Drive.LookAt(b.Door + Vector3.Up, 10)) yield return x;
+            foreach (int x in Drive.Tap(Key.E)) yield return x;
+            foreach (int x in WaitFor(() => !Open(), 2)) yield return x;
+            foreach (int x in Drive.Wait(30)) yield return x;
+            bool shut = !Open();
+            foreach (int x in Drive.Tap(Key.E)) yield return x;
+            foreach (int x in WaitFor(Open, 2)) yield return x;
+            bool opened = Open();
+            Vector3 far = from ? b.OnStep(Math.Min(4, b.Steps)) : Game.PodOf(Game.Local).Front;
+            foreach (int x in Drive.Follow(new[] { from ? b.OnStep(1) : b.BeforeDoor }, "through the door")) yield return x;
+            foreach (int x in Drive.Follow(new[] { far }, "on from the door")) yield return x;
+            bool through = Game.Survivor.WorldFeet.DistanceTo(far) < 1.2f;
+            foreach (int x in WaitFor(() => !Open(), 3)) yield return x;
+            bool behind = !Open();
+            right &= came && shut && opened && through && behind;
+            did.Add($"from {(from ? "the room" : "the stairs")}: {(came ? "opens" : "stays shut")} as they come up, E {(shut ? "shuts it" : "leaves it open")}, E {(opened ? "opens it again" : "doesn't open it")}, {(through ? "through" : "not through")}, {(behind ? "shut" : "left open")} behind them");
+        }
+        check(right, $"{label}the bunker's door opens by hand from either side after it has shut, its power {(b.Ruin.Powered ? "on" : "off")} ({string.Join("; ", did)})");
+    }
+
     /// <summary>From before a bunker's pod to its locker on the side wall, and E on it.</summary>
     public IEnumerable<int> OpenLocker(Slice.Start.CryoPod pod)
     {

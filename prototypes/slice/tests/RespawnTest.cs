@@ -428,7 +428,7 @@ public partial class RespawnTest : FocusScene
             $"B's record holds the home pod and when it was flagged ({_b.Respawn.Home}, at {_b.Respawn.HomeSetAt:F2} s; the clock {_game.Clock:F2} s), their start pod kept");
         foreach (int x in Kill(_b, _ => { })) yield return x;
         foreach (int x in Wake("B, home flagged", _b, home)) yield return x;
-        _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics()); // out of the way of the pods
+        _b.Body.PlaceOutside(_game.Bunker.BeforeDoor.ToNumerics()); // out of the way of the pods
         foreach (int x in Ticks(10)) yield return x;
     }
 
@@ -464,7 +464,7 @@ public partial class RespawnTest : FocusScene
             double secs = _game.Clock - t0;
             result = ((_b.Suit.Vitals.Health - h0) / secs, (c0 - Stored()) / secs, secs);
         }
-        foreach (int x in Stay(_game.Bunker.Door, 120)) yield return x;
+        foreach (int x in Stay(_game.Bunker.BeforeDoor, 120)) yield return x;
         var idle = result;
         foreach (int x in Stay(pod.Stand, 120)) yield return x;
         var heal = result;
@@ -484,7 +484,7 @@ public partial class RespawnTest : FocusScene
         }
         Check(off.Gained <= idle.Gained + 0.5 && inDead.Gained <= idle.Gained + 0.5,
             $"with the bunker switched off, standing in the pod heals no more than out of it ({off.Gained:F2} health a second, {idle.Gained:F2} out of it); nor does a dead pod with power ({(dead == null ? "no dead pod" : $"{inDead.Gained:F2} a second")})");
-        _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics());
+        _b.Body.PlaceOutside(_game.Bunker.BeforeDoor.ToNumerics());
         foreach (int x in Ticks(10)) yield return x;
     }
 
@@ -828,7 +828,7 @@ public partial class RespawnTest : FocusScene
                 _b.Body.Legs.Move = N.Vector2.Zero;
                 float walledOff = _b.Body.WorldFeet.DistanceTo(pod.Stand);
                 bool walledHeld = _b.Body.HeldIn != null;
-                _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics());
+                _b.Body.PlaceOutside(_game.Bunker.BeforeDoor.ToNumerics());
                 foreach (int x in Ticks(2)) yield return x;
                 bool walledRefused = !pod.Take(_game.Sleepers, bodies[2].Shape);
                 _game.Builder.Remove(v, before);
@@ -854,7 +854,7 @@ public partial class RespawnTest : FocusScene
             float freeMoved = _b.Body.WorldFeet.DistanceTo(v.ToWorld(deck));
             Check(_b.Body.HeldIn == null && freeOff < 0.5f && _b.Body.Body.OnFloor,
                 $"a free body on the deck of the {kind} tilted {Tilt(pod):F1} degrees keeps its gravity's up ({freeOff:F1} degrees off it, {freeLean:F1} off the deck's; {(_b.Body.Body.OnFloor ? "on its feet" : "off its feet")} {freeMoved:F2} m from where it was set; {(_b.Body.HeldIn == null ? "held by nothing" : "held")}; {(_b.Body.Aboard == v ? "aboard" : "on it in the zone's world")})");
-            _b.Body.PlaceOutside(_game.Bunker.Door.ToNumerics());
+            _b.Body.PlaceOutside(_game.Bunker.BeforeDoor.ToNumerics());
             foreach (int x in Ticks(5)) yield return x;
 
             // A's seat on the same deck: held in it, A leans with it; stood up, their up is their gravity's again.

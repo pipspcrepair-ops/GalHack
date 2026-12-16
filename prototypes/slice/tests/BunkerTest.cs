@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Geometry;
 using GalHack.Items.Bridge;
 using GalHack.Music;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Testing;
 using Godot;
 using Slice.Game;
 using Slice.Orbit;
@@ -12,14 +14,15 @@ using Slice.Player;
 using Slice.Start;
 using Slice.Surface;
 using Slice.Vessels;
+using SurvivalVitals.Model;
 using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
 /// <summary>
 /// The sleepers' bunker as a structure like any other: every part of it one a player builds, its Life Support run by its own
-/// generator off the fuel in its storage, from the first tick till the fuel and the charge are gone; and stood on another world,
-/// everything in it stands there with it.
+/// generator off the fuel in its storage, from the first tick till the fuel and the charge are gone; its air its sealed room's, behind a
+/// door anyone opens by hand, powered or not; and stood on another world, everything in it stands there with it.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/BunkerTest.tscn [-Extra '--seed=N','--type=K']
 /// </summary>
@@ -38,6 +41,37 @@ public partial class BunkerTest : FocusScene
         foreach (int x in Flown()) yield return x;
     }
 
+    /// <summary>The bunker as drawn, its blocks, devices, pods and fittings: no two faces fight (ZFightTest's rule).</summary>
+    void Fights()
+    {
+        // In its own frame: 8 km from the world's middle a float steps 1 mm, half of what a mark on a pane clears the least gap by.
+        Transform3D stands = Ruin.Node.GlobalTransform;
+        Ruin.Node.GlobalTransform = Transform3D.Identity;
+        var scene = new CoplanarScene();
+        scene.Gather(Ruin.Node, Vector3.Zero, Vector3.Zero);
+        Ruin.Node.GlobalTransform = stands;
+        bool Body(int face) => scene.Sources[scene.Faces[face].Source].StartsWith("Drawn/"); // (its dead sleepers' own limbs, 1 mm apart as they slump: the figure's, which ZFightTest finds here too)
+        var pairs = scene.Fighting(CoplanarScene.Live(Game.Camera)).Where(p => !Body(p.P) || !Body(p.Q)).ToList();
+        Check(scene.Faces.Count > 0 && pairs.Count == 0, $"no two of the {scene.Faces.Count} faces the bunker draws fight ({pairs.Count} pairs{string.Concat(Coplanar.BySource(scene.Faces, pairs, s => scene.Sources[s]).Take(5).Select(p => $"; {p.Item2} {p.Item1}"))})");
+    }
+
+    /// <summary>What the sleeper breathes, as their suit feels it.</summary>
+    Exposure Breathed => Game.Suit.Last.Exposure;
+
+    /// <summary>In the bunker's one sealed room, breathing its air, full and warm.</summary>
+    bool FullAndWarm => Game.Suit.InSealedRoom && Ruin.Rooms.Sealed.Count() == 1 && Ruin.Air.Values.Contains(Game.Suit.Air)
+        && Math.Abs(Breathed.Temperature - Game.Zone.Data.Rules.Climate.SealedRoomC) < 0.5 && Breathed.OxygenPercent > Game.Zone.Data.Rules.Climate.SealedRoomOxygen - 0.1;
+
+    string Air() => $"{Breathed.Temperature:F1} °C, {Breathed.OxygenPercent:F1}% oxygen, {Breathed.Place}";
+
+    /// <summary>F opens their pod, and the sleeper steps out to its front.</summary>
+    IEnumerable<int> OutOf(CryoPod pod)
+    {
+        foreach (int x in Play.Drive.Tap(Key.F)) yield return x;
+        foreach (int x in Play.Drive.Wait(40)) yield return x;
+        foreach (int x in Play.Drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
+    }
+
     /// <summary>From the structure's first power tick, well before the sleeper wakes, to a full bank.</summary>
     IEnumerable<int> Waking()
     {
@@ -52,6 +86,8 @@ public partial class BunkerTest : FocusScene
             yield return x;
         }
         Quiet(Game);
+        Exposure world = Game.Suit.World(Game.Suit.Sim.Player.Position, Game.Suit.Sim.Time);
+        Check(FullAndWarm && !BlockDoors.IsOpen(Ruin, Game.Bunker.DoorBlock), $"at the start, its door shut, its sleeper breathes its sealed room's air, full and warm ({Air()}; the world's {world.Temperature:F1} °C, {world.OxygenPercent:F1}%; rooms {Ruin.Rooms.Sealed.Count()} sealed, {Ruin.Rooms.Leaking.Count()} leaking)");
         var items = Game.Zone.Data.Items;
         Structure s = Ruin.Structure;
         var parts = s.Blocks().GroupBy(b => s.TypeOf(b.block).Id).ToDictionary(g => g.Key, g => g.First().block);
@@ -65,22 +101,61 @@ public partial class BunkerTest : FocusScene
         double burnt = (had - p.FuelUnits) * p.Rules.FuelUnitMJ, own = s.Catalogue.CoreType.Charge;
         Check(p.CapacityMJ > own && p.ChargeMJ > p.CapacityMJ * 0.99 && burnt >= p.ChargeMJ,
             $"its generator burns its fuel and charges its capacitor: {p.ChargeMJ:F1} of {p.CapacityMJ:F1} MJ (its core's own {own:F1}) off {burnt:F1} MJ of fuel");
+        Fights();
         GD.Print($"  (its draw {p.DrawMW * 1000:F1} kW; {p.FuelUnits:F0} units of fuel left; {p.SecondsLeft / 3600:F1} hours by its devices' draw, {(p.FuelUnits * p.Rules.FuelUnitMJ + p.ChargeMJ) / (p.DrawMW * 3600 + p.CapacityMJ * p.Rules.LeakPerHour):F1} with its bank's leak)");
     }
 
-    /// <summary>Its fuel gone, the bank carries its Life Support; the bank empty, it stops.</summary>
+    /// <summary>
+    /// On a world staged cold and all but airless: its door open, its field holds its air while it has power. Its fuel gone, the bank
+    /// carries its Life Support; the bank empty, it stops, and behind its shut door its air runs down to the outside's. Its door opens
+    /// all the same, and lets the outside in.
+    /// </summary>
     IEnumerable<int> RunsOut()
     {
+        Driver drive = Play.Drive;
+        CryoPod pod = Game.PodOf(Game.Local);
+        Int3 door = Game.Bunker.DoorBlock;
+        var climate = Game.Zone.Data.Rules.Climate;
+        Vector3 byDoor = Game.Bunker.BeforeDoor;
+        var cold = new Exposure(-60, 2, 0, null, "Staged", double.PositiveInfinity);
+        Game.Zone.SpaceStandIn = (_, _) => cold;
+        GD.Print($"  (STAGING: the world's own air stood in for by {cold.Temperature} °C and {cold.OxygenPercent}% oxygen)");
+        foreach (int x in OutOf(pod)) yield return x;
+        foreach (int x in drive.WalkTo(byDoor, 0.2f, 10f)) yield return x;
+        foreach (int x in drive.Wait(120)) yield return x;
+        Check(BlockDoors.IsOpen(Ruin, door) && Ruin.Powered && FullAndWarm, $"its door open and its power on, the door's field holds its air ({(BlockDoors.IsOpen(Ruin, door) ? "open" : "shut")}; {Air()})");
+        foreach (int x in drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
+
         StructurePower p = Ruin.Power;
         GalHack.Items.Bill fuel = Unfuelled();
-        foreach (int x in Play.Drive.Wait(10)) yield return x;
+        foreach (int x in drive.Wait(10)) yield return x;
         bool carried = Ruin.LifeSupport;
         p.ChargeMJ = 0.1; // STAGING: the last of the bank, hours on
         int lasted = 0;
         while (lasted < 60 * 60 && Ruin.LifeSupport) { lasted++; yield return 0; }
         Check(carried && lasted > 60 && !Ruin.LifeSupport && p.ChargeMJ < 1e-6,
             $"its fuel gone, its bank carries its Life Support; the bank run down, it stops ({lasted / 60f:F0} s off the last 0.1 MJ, {p.ChargeMJ:F3} MJ left, running {Ruin.LifeSupport})");
+
+        Game.ClockScale = 8; // STAGING: rooms' air at 8 times play speed
+        for (double from = Game.Clock; Game.Clock - from < climate.RoomHoldSeconds + climate.RoomDriftSeconds * 3;) { Keep(); yield return 0; }
+        Game.ClockScale = 1;
+        Check(!BlockDoors.IsOpen(Ruin, door) && Game.Suit.InSealedRoom && Breathed.Temperature < cold.Temperature + 10 && Breathed.OxygenPercent < cold.OxygenPercent + 3,
+            $"its Life Support stopped and its door shut, its air runs down to the outside's ({Air()})");
+        foreach (int x in drive.WalkTo(byDoor, 0.2f, 10f)) { Keep(); yield return x; }
+        foreach (int x in drive.Wait(60)) { Keep(); yield return x; }
+        Check(BlockDoors.IsOpen(Ruin, door) && !Game.Suit.InSealedRoom && Breathed.Temperature == cold.Temperature && Breathed.OxygenPercent == cold.OxygenPercent,
+            $"its door open with no power, it is the outside's air ({(BlockDoors.IsOpen(Ruin, door) ? "open" : "shut")}; {Air()})");
+        foreach (int x in Play.DoorBothSides((ok, what) => Check(ok, what))) { Keep(); yield return x; }
+        Game.Zone.SpaceStandIn = null;
         Ruin.Storage.AddAll(fuel);
+    }
+
+    /// <summary>STAGING: the sleeper kept whole while the bunker's air is what is tested.</summary>
+    void Keep()
+    {
+        Game.Suit.Vitals.Health = Game.Suit.Sim.Data.Vitals.Health.Max;
+        Game.Suit.Vitals.Normalise();
+        Game.Suit.Vitals.Oxygen = Game.Suit.Sim.OxygenCapacity;
     }
 
     /// <summary>
@@ -106,7 +181,7 @@ public partial class BunkerTest : FocusScene
         Check(moon != home && Ruin.Zone == moon && Ruin.Body.Motion == GalHack.Physics.Motion.Fixed && Ruin.LifeSupport,
             $"the bunker stands on {moon.Name}, a base again, its Life Support running ({Ruin.Zone.Name}, {Ruin.Body.Motion}, {Ruin.LifeSupport})");
 
-        a.Hurt(a.Suit.Sim.Data.Vitals.Health.Max * 3, SurvivalVitals.Model.DamageKind.Hit, null);
+        a.Hurt(a.Suit.Sim.Data.Vitals.Health.Max * 3, DamageKind.Hit, null);
         for (int i = 0; i < 120 && !a.Suit.Dead; i++) yield return 0;
         bool died = a.Suit.Dead;
         foreach (int x in drive.Wait(60)) yield return x;
@@ -117,13 +192,15 @@ public partial class BunkerTest : FocusScene
             $"killed on {moon.Name}, the sleeper wakes in their own pod there, in the bunker ({(died ? "died" : "never died")}, {(a.Suit.Dead ? "still dead" : "awake")} in {a.Body.Zone.Name}, {a.Body.WorldFeet.DistanceTo(pod.Stand):F2} m from their pod's stand; in {within?.Name ?? "no structure"}, {(room == null ? "no room" : $"a room of {room.Cells.Count} cells")})");
         Check(MusicScenes.Ground(Game).Place == MusicPlace.Bunker, $"and hears the bunker's music in it ({MusicScenes.Ground(Game).Place})");
 
-        foreach (int x in drive.Tap(Key.F)) yield return x;
-        foreach (int x in drive.Wait(40)) yield return x;
-        foreach (int x in drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
+        Exposure world = Game.Suit.World(Game.Suit.Sim.Player.Position, Game.Suit.Sim.Time);
+        Check(FullAndWarm, $"and breathes the bunker's air, its door shut ({Air()}; {moon.Name}'s {world.Temperature:F1} °C, {world.OxygenPercent:F1}%)");
+
+        foreach (int x in OutOf(pod)) yield return x;
         foreach (int x in Play.OpenLocker(pod)) yield return x;
         Int3 at = Bunker.LockerOf(pod);
         Check(Game.Opened != null && Game.Opened.Grid == Ruin.Hold(at)?.Grid && Ruin.OwnerOf(at) == a.Id, $"out of the pod, E opens their own locker there ({(Game.Opened == null ? "nothing opened" : Game.Opened.Grid == Ruin.Hold(at)?.Grid ? "theirs" : "something else")})");
         foreach (int x in Play.CloseMenu()) yield return x;
+        foreach (int x in Play.DoorBothSides((ok, what) => Check(ok, what), $"on {moon.Name}, woken again: ")) yield return x;
     }
 
     /// <summary>SET-UP: the fuel taken out of its storage, and out of its generator.</summary>
