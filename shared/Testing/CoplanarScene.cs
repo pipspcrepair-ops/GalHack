@@ -68,7 +68,7 @@ public sealed class CoplanarScene
     public void Gather(Node root, Vector3 origin, Vector3? eye = null, float radius = float.PositiveInfinity)
     {
         _radius = radius;
-        if (root is Node3D n3 && !n3.Visible) return;
+        if (root is Node3D n3 && !n3.Visible || root.IsQueuedForDeletion()) return; // (gone before the next frame is drawn)
         if (root is GeometryInstance3D g and not MultiMeshInstance3D && !InRange(g, g.GlobalTransform * g.GetAabb(), eye)) return;
         _reach = root is GeometryInstance3D gi && gi.VisibilityRangeEnd > 0f ? gi.VisibilityRangeEnd + gi.VisibilityRangeEndMargin : float.PositiveInfinity;
         if (root is MeshInstance3D mi && mi.Mesh != null && Near(mi, origin, radius))

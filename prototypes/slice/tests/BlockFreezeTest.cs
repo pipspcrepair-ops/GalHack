@@ -77,6 +77,8 @@ public partial class BlockFreezeTest : FocusScene
             ("a frigate", () => Ship(_game.Zone.Data.Blueprint("frigate.gbp")), 14f, false),
             ("a ship", () => Ship(Hall(2, true)), 9f, true),
             ("a big ship", () => Ship(Hall(5, true)), 21f, true),
+            ("a base packed with devices", () => Base(Packed(Cat, true)), 12f, false),
+            ("the same in plain blocks", () => Base(Packed(Cat, false)), 12f, false),
         };
         var typical = new Dictionary<string, double>();
         foreach (var (name, make, half, rooms) in list)
@@ -122,6 +124,8 @@ public partial class BlockFreezeTest : FocusScene
         }
         foreach (string what in new[] { "base", "ship" })
             Check(typical[$"a big {what}"] < typical[$"a {what}"] + 4, $"an edit costs a {what} 6 times the size no more ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
+        var (packed, plain) = (typical["a base packed with devices"], typical["the same in plain blocks"]);
+        Check(packed < plain + 4, $"an edit beside devices costs what it does with plain blocks in their place ({packed:F1} ms, {plain:F1} ms)");
     }
 
     /// <summary>Four structures, four edits, one tick.</summary>
@@ -238,7 +242,7 @@ public partial class BlockFreezeTest : FocusScene
             Same("bounds", s.Bounds() == copy.Bounds());
             static string RoomsOf(RoomReport r) => string.Join(";", r.Rooms.Select(x => $"{x.Sealed} {x.Cells.Count} {string.Join(",", x.Cells.Select(c => c.ToString()).OrderBy(c => c, StringComparer.Ordinal))}").OrderBy(x => x, StringComparer.Ordinal));
             Same("rooms and their air", RoomsOf(v.Rooms) == RoomsOf(Rooms.Detect(copy)) && v.Rooms.Rooms.All(r => r.Cells.All(c => v.Rooms.At(c) == r)));
-            Same("light", Lit(_sky.GetValue(v.View)).SequenceEqual(Lit(new Slice.Surface.StructureSky().Flood(new CellMap(copy)).Sky)));
+            Same("light", Lit(_sky.GetValue(v.View)).SequenceEqual(Lit(new Slice.Surface.StructureSky().Flood(new CellMap(copy)))));
             Same("pieces", Connectivity.Pieces(copy).Count == 1);
         }
         if (edits < 60 || wrecks == 0 || rooms == 0) Fail($"set-up: {edits} edits, {wrecks} pieces cut loose, {rooms} sealed rooms to begin with");
@@ -332,6 +336,7 @@ public partial class BlockFreezeTest : FocusScene
         for (int t = 0; t < 400 && armour.Count > 0; t++)
         {
             Int3 on = armour[Rolled.Next(armour.Count)];
+            if (s.Name == PackedName && (!Beside(on) || act is "take" or "break" && Building.WouldSever(s, on, out _))) continue; // (beside a device, cutting none loose)
             List<Dir> open = Dirs.All.Where(d => !s.Has(on + d.Vec())).ToList();
             if (open.Count == 0) continue;
             if (act == "take") return () => _game.Builder.Remove(v, on);
@@ -412,6 +417,61 @@ public partial class BlockFreezeTest : FocusScene
             s.Mode = CoreMode.Flight;
             for (int x = -half; x <= half; x += 4) s.Set(new Int3(x, 0, half + 1), Building.Make(s, Cat.Type("thruster-t1")));
         }
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    const string PackedName = "Packed";
+
+    /// <summary>The cells devices stand in, in a packed base (<see cref="Packed"/>).</summary>
+    static readonly HashSet<Int3> _devices = new();
+    static bool Beside(Int3 p) => Dirs.All.Any(d => _devices.Contains(p + d.Vec()));
+
+    /// <summary>
+    /// One chunk, four steel decks of devices: rows side against side, a walk between, turned every way, the small power devices and life
+    /// support in every style with every third some other kind; or (<paramref name="devices"/> false) steel in the same cells.
+    /// </summary>
+    internal static Structure Packed(Catalogue cat, bool devices)
+    {
+        var s = new Structure(cat) { Name = PackedName, Mode = CoreMode.Base };
+        Block steel = Building.Make(s, cat.Type("steel"));
+        for (int x = 0; x < 16; x++)
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++)
+                    if (y % 4 == 0 || x is 0 or 15 && z is 0 or 15) s.Set(new Int3(x, y, z), steel);
+        s.SetCore(new Int3(1, 1, 0), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        static List<(BlockType Type, int Style)> Looks(IEnumerable<BlockType> of) => of.SelectMany(t => Enumerable.Range(0, t.StyleCount).Select(k => (t, k))).ToList();
+        var sided = Looks(cat.Types.Skip(1).Where(t => t.Function is "generator" or "capacitor" or "life-support" && t.Cells <= 8));
+        var others = Looks(cat.Types.Skip(1).Where(t => !t.IsArmor && !t.IsCore && t.Function is not ("generator" or "capacitor" or "life-support") && t.Cells <= 6));
+        var mix = Enumerable.Range(0, Math.Max(sided.Count, others.Count)).SelectMany(i => new[] { sided[2 * i % sided.Count], sided[(2 * i + 1) % sided.Count], others[i % others.Count] }).ToList();
+        _devices.Clear();
+        int n = 0;
+        for (int deck = 0; deck < 16; deck += 4)
+            for (int z = 0, deep = 0; z < 16; z += deep + 1, deep = 0)
+                for (int y = deck + 1; y < deck + 4; y++)
+                    for (int x = 0; x < 16; x++)
+                        for (int k = 0; k < 12; k++)
+                        {
+                            var (t, style) = mix[(n + k) % mix.Count];
+                            int rot = Enumerable.Range(0, Orientations.Count).Where(r => Orientations.ToWorld(r, Dir.PosY) == Dir.PosY).ElementAt(n % 4);
+                            Int3 at = new Int3(x, y, z) - Footprint.Box(t, rot).min;
+                            var cells = Footprint.Cells(at, t, rot).ToList();
+                            if (cells.Any(c => c.X > 15 || c.Y > deck + 3 || c.Z > Math.Min(15, z + 2) || s.Has(c))) continue;
+                            Block b = Building.Make(s, t, rot: rot, style: style);
+                            if (Building.Check(s, at, b) != PlaceError.None) continue;
+                            s.Set(at, b);
+                            _devices.UnionWith(cells);
+                            deep = Math.Max(deep, cells.Max(c => c.Z) - z + 1);
+                            n += k + 1;
+                            break;
+                        }
+        while (Building.Refusals(s) is { Count: > 0 } refused) // (one a later neighbour stands in the way of)
+            foreach (var (at, _) in refused)
+            {
+                _devices.ExceptWith(s.CellsOf(at, s.Get(at)));
+                s.Clear(at);
+            }
+        if (!devices) foreach (Int3 c in _devices) { s.Clear(c); s.Set(c, steel); }
         s.DirtyChunks.Clear();
         return s;
     }

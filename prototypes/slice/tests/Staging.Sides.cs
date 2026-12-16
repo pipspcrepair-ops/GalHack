@@ -97,7 +97,8 @@ public sealed partial class Staging
             var at = new Int3(i % 16, 15, 7);
             if (i % 2 == 0) full.Set(at, Building.Make(full, iron)); else full.Set(at - new Int3(1, 0, 0), default);
             long from = Stopwatch.GetTimestamp();
-            ChunkMesher.Build(full, Int3.Zero, data);
+            ChunkMesher.Blocks(full, Int3.Zero, data);
+            foreach (DeviceLook look in data.Devices.Select(d => d.Look).Distinct()) DeviceMesh.Of(look);
             double build = Stopwatch.GetElapsedTime(from).TotalMilliseconds;
             from = Stopwatch.GetTimestamp();
             using ArrayMesh mesh = ChunkMesher.ToMesh(data);
@@ -105,9 +106,10 @@ public sealed partial class Staging
             else redraws.Add((build, Stopwatch.GetElapsedTime(from).TotalMilliseconds));
             yield return 0;
         }
+        ChunkMesher.Build(full, Int3.Zero, data);
         static double Middle(IEnumerable<double> of) { var l = of.Order().ToList(); return l[l.Count / 2]; }
         var (fv, ft) = Size(data);
-        GD.Print($"COST full chunk: {full.Cells().Count(c => !c.Item2.IsFiller) - 1} devices, {fv} vertices, {ft} triangles; first draw {first:F1} ms, redraw as a block is placed {Middle(redraws.Select(r => r.Build)):F1} ms (worst {redraws.Max(r => r.Build):F1}; its cut {data.CutMs:F1}), its mesh made {Middle(redraws.Select(r => r.Mesh)):F1} ms");
+        GD.Print($"COST full chunk: {full.Cells().Count(c => !c.Item2.IsFiller) - 1} devices, {fv} vertices, {ft} triangles; first draw {first:F1} ms, redraw as a block is placed {Middle(redraws.Select(r => r.Build)):F1} ms (worst {redraws.Max(r => r.Build):F1}), its blocks' mesh made {Middle(redraws.Select(r => r.Mesh)):F1} ms");
 
         // ---- the bunker's generator room
         Vessel ruin = _game.Bunker.Ruin;

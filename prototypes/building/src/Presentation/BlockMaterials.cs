@@ -26,11 +26,18 @@ public static class BlockMaterials
     /// <summary>The lamp number, past the animations' (<see cref="LightAnim"/>), of a status light with one colour with power and another, its accent, without (<see cref="PartFinish.Unpowered"/>).</summary>
     public const int TwoStateLamp = 5;
 
+    /// <summary>Whether a face's lamp moves in its device's own time, neighbours out of step: a status light with an animation (its place in the time is its accent's bits 17 to 23: <see cref="MeshBuffers.AddStanding"/>).</summary>
+    public static bool KeepsOwnTime(int flags) =>
+        (flags >> GlowShift & 1) == 1 && (flags >> PaintedShift & 1) == 0 && (flags >> MetalShift & 3) == StatusMetal && (flags >> LightSettings.AnimShift & 7) is > 0 and < TwoStateLamp;
+
     static ShaderMaterial _opaque, _glass;
 
     public static ShaderMaterial Opaque => _opaque ??= new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
     /// <summary>Seconds on the shader's TIME clock (it wraps each hour), so a lamp's real light stays in step with its glow.</summary>
     public static double LampClock => (Godot.Time.GetTicksMsec() / 1000.0) % 3600.0;
+
+    /// <summary>An opaque material of a structure's own, for the light in it (<c>dark_field</c>), else the same as every structure's.</summary>
+    public static ShaderMaterial OwnOpaque() => (ShaderMaterial)Opaque.Duplicate();
 
     // After the sky's bodies and rings (priorities 2 to 10 in the slice's SpaceSky and Globe), which draw into the
     // same transparent queue and write the depth glass doesn't: a lower number puts a planet over the window.
@@ -198,9 +205,9 @@ float scratches(vec2 f, float seed) {
     public const float LeafMark = 100000f;
 
     /// <summary>An aimed block's own instance (<see cref="MeshBuffers.Aim"/>): the pivot and axes its aim turns its pieces about.</summary>
-    public static void SetAim(GeometryInstance3D g, MeshBuffers b)
+    public static void SetAim(GeometryInstance3D g, (Vector3, Vector3, Vector3)? aim)
     {
-        if (b.Aim is not var (pivot, up, across)) return;
+        if (aim is not var (pivot, up, across)) return;
         g.SetInstanceShaderParameter("aim_pivot", pivot);
         g.SetInstanceShaderParameter("aim_axis", up);
         g.SetInstanceShaderParameter("pitch_axis", across);
@@ -224,8 +231,13 @@ instance uniform vec3 aim_pivot = vec3(0.0);
 instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
 // 1 while it stands where the world's own light is worked out (the game's SkyLit reads this): that light, which knows its doors,
-// says how dark it is in there, not the dark baked in its vertices (CUSTOM0), which takes every door as shut.
+// says how dark it is in there, not its own (dark_field), which takes every door as shut.
 instance uniform float in_sky = 0.0;
+// The light in the structure's cells (the game's StructureSky): how open each is to the sky, and (green) whether it is air. All open till it is set.
+uniform sampler3D dark_field : hint_default_white, filter_linear, repeat_disable;
+uniform vec3 dark_min = vec3(0.0);
+uniform vec3 dark_size = vec3(1.0);
+uniform float dark_cell = 1.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
@@ -242,6 +254,12 @@ const int GLYPH_B[10] = { " + b + @" };
 const int SYMBOL_A[" + Symbols.Length + @"] = { " + sa + @" };
 const int SYMBOL_B[" + Symbols.Length + @"] = { " + sb + @" };
 " + Common + @"
+// How dark a spot in the structure is, 0 open to 1 cut off: the air round it, solid cells left out.
+float dark_at(vec3 p) {
+    vec2 open = textureLod(dark_field, ((p / dark_cell - dark_min + 0.5) / dark_size).xzy, 0.0).rg;
+    float air = open.g > 0.002 ? min(open.r / open.g, 1.0) : 0.0;
+    return 1.0 - air * air;
+}
 float glyph(int digit, vec2 g) {
     if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
     int col = int(g.x * 5.0);
@@ -268,7 +286,7 @@ void vertex() {
     v_paint = UV2;
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
-    v_dark = CUSTOM0.r;
+    v_dark = dark_at(VERTEX + NORMAL * dark_cell * 0.5);
     // A device's moving piece (the mesher's Move1, Move2): turned about its pivot, or slid to and fro; its pattern stays on it.
     // A rate past the spool mark runs on the part's own clock (spool_clock) rather than the shader's; past the aim marks it is
     // then aimed by its block: pitched about the barrels' axis (twice past), then yawed about the block's up.

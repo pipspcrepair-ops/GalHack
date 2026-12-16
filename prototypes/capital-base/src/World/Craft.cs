@@ -364,7 +364,7 @@ public sealed class Craft : ILiftHull
 public partial class CraftView : Node3D
 {
     Craft _craft;
-    readonly Dictionary<GalHack.Structures.Int3, MeshInstance3D> _chunks = new();
+    readonly Dictionary<GalHack.Structures.Int3, (MeshInstance3D Blocks, DeviceDraws Devices)> _chunks = new();
     readonly List<(MeshInstance3D strut, MeshInstance3D foot)> _legs = new();
     readonly List<(MeshInstance3D flame, N.Vector3 push, N.Vector3 exhaust)> _flames = new();
     readonly List<OmniLight3D> _lights = new();
@@ -398,13 +398,16 @@ public partial class CraftView : Node3D
 
     void RebuildChunk(GalHack.Structures.Int3 chunk)
     {
-        if (!_chunks.TryGetValue(chunk, out MeshInstance3D mi))
+        if (!_chunks.TryGetValue(chunk, out var drawn))
         {
-            mi = new MeshInstance3D { Name = $"Chunk {chunk.X} {chunk.Y} {chunk.Z}" };
-            AddChild(mi);
-            _chunks[chunk] = mi;
+            var blocks = new MeshInstance3D { Name = $"Chunk {chunk.X} {chunk.Y} {chunk.Z}" };
+            AddChild(blocks);
+            _chunks[chunk] = drawn = (blocks, new DeviceDraws(blocks, _craft.Structure.Grid.CellSize, BlockMaterials.Opaque));
         }
-        mi.Mesh = _craft.Structure.Chunks.ContainsKey(chunk) ? ChunkMesher.ToMesh(ChunkMesher.Build(_craft.Structure, chunk)) : null;
+        ChunkMeshData built = ChunkMesher.Blocks(_craft.Structure, chunk);
+        drawn.Blocks.Mesh = ChunkMesher.ToMesh(built);
+        drawn.Devices.Work(built.Devices);
+        drawn.Devices.Show();
     }
 
     /// <summary>Legs, flames and lights follow the blocks.</summary>

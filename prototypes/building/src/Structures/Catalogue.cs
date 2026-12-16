@@ -307,12 +307,30 @@ public sealed class BlockType
     {
         var s = (BlockType)MemberwiseClone();
         (s.StyleId, s.StyleName, s.Parts, s.Detail, s.Drawn) = (id, name, parts, new List<Part>(), new Dictionary<ulong, Polygon[][]>());
+        s._sided = -1;
         (s.Look, s.Sides) = (null, new Dictionary<Dir, string>());
         return s;
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => Drawn = new Dictionary<ulong, Polygon[][]>();
+    internal void Redrawn() => (Drawn, _sided) = (new Dictionary<ulong, Polygon[][]>(), -1);
+
+    /// <summary>Its own sides that, hidden by a neighbour, change how it is drawn, a bit each: something is mounted on one, or a face of it lies there.</summary>
+    internal int Sided
+    {
+        get
+        {
+            if (_sided >= 0) return _sided;
+            int sided = 0;
+            foreach (Part p in Parts.Concat(Detail))
+            {
+                if (p.Mount is Dir mount) sided |= 1 << (int)mount;
+                foreach (Polygon q in p.Polygons) if (q.Boundary is Dir side) sided |= 1 << (int)side;
+            }
+            return _sided = sided;
+        }
+    }
+    int _sided = -1;
 
     public bool IsArmor => Kind == BlockKind.Armor;
     public bool IsCore => Function == "core";

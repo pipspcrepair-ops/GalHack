@@ -162,6 +162,12 @@ public sealed class Harness
     }
 
     /// <summary>
+    /// A vessel's faces handed to the renderer afresh, for what reads them back: a headless run's keeps a surface as it was first
+    /// handed over, and nothing written into it since (a device changed beside others: DeviceDraws).
+    /// </summary>
+    public static void DrawnAfresh(Vessel v) => v.View.Setup(v.Structure);
+
+    /// <summary>
     /// SETUP SHORTCUT (printed): lift jets (T2) down both sides of a cell of the hull, pair by pair, till it lifts 1.6 times its
     /// weight in a pull of <paramref name="g"/> m/s², fourteen at most, none under its belly (it stands on its belly and pads).
     /// </summary>
