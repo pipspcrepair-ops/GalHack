@@ -796,7 +796,7 @@ Resources climb a five-step rarity ladder (common, uncommon, rare, exotic, uniqu
 | Uncommon | Magnesium | Every planet in small deposits; rich on arid worlds and asteroids | Ammo, explosives |
 | Uncommon | Neodymium | Every planet in small deposits; rich on moons and asteroids | Magnets for thrusters and RCS |
 | Uncommon | Gold | Scattered; richer on volcanic worlds | Advanced electronics, trade value |
-| Uncommon | Gravium | High-gravity worlds | Hardened and combat steel |
+| Uncommon | Gravium | Every planet, scarce and deep; most on heavy metal worlds | Hardened and combat steel |
 | Uncommon | Pentaxite | Vacuum worlds only, with the warp drive's materials; plus loot in some space places and wrecks (owner, 13 and 22 Nov) | Warp fuel (warp cells) |
 | Rare | Fold crystal | High-gravity worlds (32 km and up), with the fold drive's materials (owner, 13 and 22 Nov); also worlds and debris fields round dead stars and pulsars, and stocked by traders (owner, 4 Dec: "All those are good") | Fold fuel, shields |
 | Rare | Emberite | Lava worlds around young and dying stars | Fusion cells, plasma weapons, high-output generators |
