@@ -229,6 +229,8 @@ Minutes matter less than whether the fight ends. "Ease" lets go of push under a 
 | Gunship, 1 T3 + 1 T3 | **never ends** | 147 s | 41 s |
 | Big ship, 2 T3 + 2 T3 | 64 s | 39 s | 38 s |
 
+**Corrected 17 Dec** (designer, the same script run 200 times; four fights a row were too few): the T1 fighter's 112 s is a median of 59 s, with a third of fights near 115 s; the T2 fighter's 59 s is 60 s, none over 100 s.
+
 - **So the simpler rule works, but only with the lower rebuild.** Frying alone leaves T2-power fighters at T4.11's 750 a second deadlocked, because the shield never reaches 0. At 500 / 2,800 / 9,300 they also end (63 s), so there is room to tune upward.
 - **Easing beats holding every time on T1 power** (100% of runs), clearer than with the reserve (50 to 75%). That is the cap management the owner asked for.
 - **What is left:** two T1-power pilots who both never ease drain to empty and stall, as their engines take the trickle the guns need. One letting go wins. NPC pilots ease already under T4.11.
