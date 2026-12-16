@@ -165,7 +165,8 @@ public partial class ItemsTest : TestBase
     /// T7.34's rules (docs/device-sizes-table.md, the owner's sizes of 12 Dec), read from the data rather than copied from the table: a
     /// ladder is a T1 and the tiers its unlock chain hangs on it (the drill T1, then the mining laser T2 and T3); up it each tier holds
     /// more cells than the one below, puts out 1.25 times as much per cell (a range, which is no sum, 2.5 times; comms reach a wider
-    /// scope), and weighs and draws 0.9 times as much per cell. A working part's ladder (slice.json "working": drills, mining lasers,
+    /// scope), and weighs and draws 0.9 times as much per cell. What a shield and a drive draw is T4.11's, set by how fast they empty a
+    /// bank: more a tier, on no ratio. A working part's ladder (slice.json "working": drills, mining lasers,
     /// harvesters) runs 2.5 times faster and hungrier a tier (owner, 7 Dec), its size the owner's, so the drill's laser T2 is smaller than T1. Flat parts are one cell thick; weapons, turrets, landing
     /// gear, doors and seats have no tiers; no cockpit is left; Fabricator T1 is 2x2x2 and Container T1 1x1x2. A style family (doors, landing
     /// gear) costs one of its item per cell, and every door style comes in the same five sizes, its id naming its style and size.
@@ -191,7 +192,7 @@ public partial class ItemsTest : TestBase
             _ when Working(t) is JsonNode w => (double)(w["rate"] ?? w["wear"]), // a working part's: how fast it digs or mows
             _ => 0,
         };
-        static bool Close(double got, double want) => Math.Abs(got - want) <= 0.01 * Math.Abs(want); // the table rounds to three or four figures
+        static bool Close(double got, double want) => Math.Abs(got - want) <= 0.015 * Math.Abs(want); // the table rounds to three figures, a T1's to two
         static double Per(double v, BlockType t) => v / t.Cells;
 
         // Each ladder from the data: its T1, then each tier whose unlock hangs on the tier below.
@@ -219,12 +220,18 @@ public partial class ItemsTest : TestBase
                     : Close(Per(Output(hi), hi), Per(Output(lo), lo) * 1.25);
                 bool recharge = hi.Function != "shield" || Close(Per(power.Shields[hi.Id].Recharge, hi), Per(power.Shields[lo.Id].Recharge, lo) * 1.25);
                 bool mass = Close(Per(hi.Mass, hi), Per(lo.Mass, lo) * 0.9);
-                bool draw = lo.Power >= 0 && hi.Power >= 0 || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
+                bool drains = hi.Function is "shield" or "warp-drive" or "fold-drive"; // (T4.11: sized against the bank)
+                bool draw = lo.Power >= 0 && hi.Power >= 0 || drains && hi.Power < lo.Power || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
                 Check((working || hi.Cells > lo.Cells) && output && recharge && mass && draw,
                     $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(working ? $"output {Output(lo):G4} to {Output(hi):G4} (x2.5)" : range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5, a comms' scope wider)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
-                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} (x0.9 where it draws)")}");
+                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} ({(drains ? "more in all" : "x0.9 where it draws")})")}");
             }
         }
+        // The least constructor that makes each block the field emitter's price touched, and the top power tier (T4.11).
+        var makers = new (string Id, int Tier)[] { ("shield-t1", 1), ("grav-lift", 1), ("shield-t2", 2), ("shield-t3", 2), ("scanner-t3", 2), ("generator-t3", 2), ("capacitor-t3", 2), ("force-field-t3", 3), ("generator-t4", 3), ("capacitor-t4", 3) };
+        var moved = makers.Where(m => _items.Graph.TierNeeded(_items.Item(m.Id)) != m.Tier).Select(m => $"{m.Id} {_items.Graph.TierNeeded(_items.Item(m.Id))}").ToList();
+        Check(moved.Count == 0, $"each is made in its Fabricator: {string.Join(", ", makers.Select(m => $"{m.Id} T{m.Tier}"))}{(moved.Count > 0 ? "; but " + string.Join(", ", moved) : "")}");
+
         // A force field has no size ladder: its tier sets the strength it holds and how fast it grows back, 2.5 times a tier.
         var fields = slice["forceFields"]["tiers"].AsObject().OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => (Strength: (double)f.Value["strength"], Rate: (double)f.Value["strength"] / (double)f.Value["regrowSeconds"])).ToList();
         Check(fields.Count >= 2 && fields.Zip(fields.Skip(1)).All(p => Close(p.Second.Strength, p.First.Strength * 2.5) && Close(p.Second.Rate, p.First.Rate * 2.5)),

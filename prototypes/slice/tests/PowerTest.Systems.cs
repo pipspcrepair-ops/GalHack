@@ -73,12 +73,13 @@ public partial class PowerTest
     {
         GD.Print("-- the shield --");
         PowerRules rules = data.Power;
-        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "2 0 0 shield-t1");
+        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "2 0 0 shield-t1", "-4 0 0 capacitor-t2");
         var store = new SharedStorage(data.Items, "Shield", BuildingBridge.StorageCapacity(s));
         store.Add("biofuel", 20);
         const int Crystals = 10;
         store.Add("fold-crystal", Crystals);
         var p = new StructurePower(rules, s, store);
+        p.ChargeMJ = p.CapacityMJ; // STAGING: charged
         Func<PowerState, Int3, Block, double> doing = (st, c, b) => Systems(p, s, st, b);
         double mw = MwOf(s, "shield"), most = rules.Shields["shield-t1"].Hp, recharge = rules.Shields["shield-t1"].Recharge;
         int Taken(double hp) => (int)Math.Floor(hp * rules.ShieldFoldPerHp); // whole crystals a charge of so many points has burnt
@@ -86,8 +87,8 @@ public partial class PowerTest
         Check(p.ShieldMaxHp == most && p.ShieldRecharging && Math.Abs(p.DrawMW - mw) < 1e-12,
             $"a shield generator holds {most:F0} points and charges up from nothing on its full {mw * 1000:F1} kW");
         Run(p, most / recharge + 1, doing);
-        Check(p.ShieldHp == most && !p.ShieldRecharging && Math.Abs(p.DrawMW - 0.1 * mw) < 1e-12 && store.Count("fold-crystal") == Crystals - Taken(most),
-            $"full in {most / recharge:F0} s at {recharge:F0} a second; holding, it draws a tenth ({p.DrawMW * 1000:F2} kW); {Taken(most)} whole crystal burnt, the rest owed");
+        Check(p.ShieldHp == most && !p.ShieldRecharging && Math.Abs(p.DrawMW - 0.01 * mw) < 1e-12 && store.Count("fold-crystal") == Crystals - Taken(most),
+            $"full in {most / recharge:F0} s at {recharge:F0} a second; holding, it draws a hundredth ({p.DrawMW * 1000:F2} kW); {Taken(most)} whole crystal burnt, the rest owed");
         double hull = p.Absorb(most / 4);
         Check(hull == 0 && p.ShieldHp == most * 0.75, $"a hit of {most / 4:F0} the shield takes whole: nothing reaches the hull");
         p.Tick(1.0 / 60, true, false, doing);
@@ -194,7 +195,7 @@ public partial class PowerTest
     IEnumerable<int> Armed(GameData data)
     {
         GD.Print("-- a base with a gun, a shield, a solar panel and gravity --");
-        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 0 -4..-1 iron-plated", "0 1 -4 gun-gatling", "2 0 0 shield-t1", "0 1 0 solar-t1", "-2 0 0 iron-plated", "-4 0 0 capacitor-t1");
+        Structure s = Build(data, "1 0 0 generator-t1", "-1 0 0 container-t1", "0 0 -4..-1 iron-plated", "0 1 -4 gun-gatling", "2 0 0 shield-t1", "0 1 0 solar-t1", "-2 0 0 iron-plated", "-5 0 0 capacitor-t2");
         s.Name = "Armed base";
         s.GravityOn = true;
         Vector3 spot = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 50f, span: 10f);
@@ -202,8 +203,9 @@ public partial class PowerTest
         v.Storage.Add("biofuel", 40);
         v.Storage.Add("belt-12mm", 2);
         v.Storage.Add("fold-crystal", 2);
-        foreach (int x in _drive.Wait(60 * 10)) yield return x;
         StructurePower p = v.Power;
+        p.ChargeMJ = p.CapacityMJ; // STAGING: charged; its shield builds for 20 s on it
+        foreach (int x in _drive.Wait(60 * 21)) yield return x;
         Check(v.Powered && v.Body.Core.On && p.ShieldHp == p.ShieldMaxHp && p.ShieldMaxHp > 0,
             $"set down with fuel in its storage: powered, its gravity on, its shield full ({p.ShieldHp:F0})");
 

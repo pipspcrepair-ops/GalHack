@@ -21,14 +21,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class PowerTest
 {
-    /// <summary>What its lift thrusters draw holding it up at this gravity, MW.</summary>
-    static double HoverMW(Structure s, double gravity)
-    {
-        StructureStats st = StructureStats.Compute(s);
-        double lift = s.Blocks().Where(b => s.TypeOf(b.block).IsThruster && Orientations.ToWorld(b.block.Rot, Dir.NegZ) == Dir.PosY).Sum(b => -s.TypeOf(b.block).Power);
-        return lift * st.Mass * gravity / st.Thrust[(int)Dir.PosY];
-    }
-
     /// <summary>A block put on a craft over its centre of mass, as a player puts it on; its cell.</summary>
     static Int3 Fit(Structure s, string id)
     {
@@ -54,40 +46,54 @@ public partial class PowerTest
             Fit(s, "shield-t1");
             foreach (Int3 p in s.Blocks().Where(b => s.TypeOf(b.block).Function == "generator").Select(b => b.pos).ToList())
             {
-                if (StructureStats.Compute(s).PowerOut - s.Catalogue.Type("generator-t1").Power < 1.5 * HoverMW(s, g)) break;
+                if (StructureStats.Compute(s).PowerOut - s.Catalogue.Type("generator-t1").Power < StructureStats.Reserve * StructureStats.Compute(s).HoverMW(CoreMode.Flight, g)) break;
                 Block was = s.Get(p);
                 s.Clear(p);
                 if (Building.Refused(s).Count > 0) s.Set(p, was); // (something hangs on it)
             }
             StructureStats st = StructureStats.Compute(s);
-            if (st.PowerOut / (HoverMW(s, g) + MwOf(s, "shield")) < 0.85 * st.Mass * g / st.Thrust[(int)Dir.PosY]) return s;
+            if (st.PowerOut / (st.HoverMW(CoreMode.Flight, g) + MwOf(s, "shield")) < 0.85 * st.Mass * g / st.Thrust[(int)Dir.PosY]) return s;
         }
         throw new InvalidOperationException("setup: no scout of 60 is short of power");
     }
 
-    /// <summary>A craft up at 40 m with its sleeper at its controls, its bank and its shield full. One that doesn't leave the ground proves nothing: it stops the scene.</summary>
+    /// <summary>
+    /// A craft up at 40 m with its sleeper at its controls, its bank and its shield full. One that doesn't leave the ground proves
+    /// nothing: where it stands can hold it (it rises against a rock or a slope), so it is set down again farther off, three times at most.
+    /// </summary>
     IEnumerable<int> Aloft(Structure s, float distance, Action<Vessel> got)
     {
         Controls c = _game.Controls;
-        Vessel v = SetDown(s, distance);
-        v.Storage.Add("energy-cell", 200);
-        v.Storage.Add("fold-crystal", 20);
-        Full(v);
-        _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
-        _game.Survivor.Sit(v);
-        foreach (int x in _drive.Wait(60)) yield return x;
-        float ground = v.Body.Position.Y;
-        c.Hold(Key.Space);
-        for (int t = 0; t < 1200 && v.Body.Position.Y < ground + 40f; t++) yield return 0;
-        c.Hold(Key.Space, false);
-        for (int t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.1f; t++) yield return 0;
-        foreach (int x in _drive.Wait(60)) yield return x;
-        StructureStats st = StructureStats.Compute(s);
-        float g = _game.Zone.Physics.Zone.Strength;
-        if (v.Body.Position.Y < ground + 20f)
-            throw new InvalidOperationException($"setup: {v.Name} rose {v.Body.Position.Y - ground:F1} m: lift {st.Thrust[(int)Dir.PosY] / ((st.Mass + v.Body.Carried / 1000) * g):F2} times its weight, seated {_game.Survivor.Seated == v}, {s.Mode}, {v.Power.ChargeMJ:F0} MJ, missing {string.Join(", ", v.MissingFor(CoreMode.Flight))}");
-        Full(v);
-        got(v);
+        string plan = Blueprint.Save(s);
+        for (int spot = 0; ; spot++)
+        {
+            Vessel v = SetDown(spot == 0 ? s : Blueprint.Load(plan, s.Catalogue, out _), distance + 45f * spot);
+            v.Storage.Add("energy-cell", 200);
+            v.Storage.Add("fold-crystal", 20);
+            Full(v);
+            _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
+            _game.Survivor.Sit(v);
+            foreach (int x in _drive.Wait(60)) yield return x;
+            float ground = v.Body.Position.Y;
+            c.Hold(Key.Space);
+            for (int t = 0; t < 1200 && v.Body.Position.Y < ground + 40f; t++) yield return 0;
+            c.Hold(Key.Space, false);
+            for (int t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.1f; t++) yield return 0;
+            foreach (int x in _drive.Wait(60)) yield return x;
+            if (v.Body.Position.Y >= ground + 20f)
+            {
+                Full(v);
+                got(v);
+                yield break;
+            }
+            StructureStats st = StructureStats.Compute(v.Structure);
+            string why = $"{v.Name} rose {v.Body.Position.Y - ground:F1} m at {v.Body.Position}: lift {st.Thrust[(int)Dir.PosY] / ((st.Mass + v.Body.Carried / 1000) * _game.Zone.Physics.Zone.Strength):F2} times its weight, {v.Structure.Mode}, {v.Power.ChargeMJ:F0} MJ, at {v.Body.Velocity.Length():F1} m/s";
+            if (spot == 2) throw new InvalidOperationException("setup: " + why);
+            GD.Print($"    (setup: {why}; set down farther off)");
+            _game.Survivor.StandUp();
+            _game.Zone.Remove(v);
+            foreach (int x in _drive.Wait(5)) yield return x;
+        }
     }
 
     /// <summary>STAGING: its bank and its shield full.</summary>
@@ -103,7 +109,7 @@ public partial class PowerTest
         Vessel v = null;
         foreach (int x in Aloft(Shielded(data), 40f, got => v = got)) yield return x;
         float g = _game.Zone.Physics.Zone.Strength;
-        double hover = HoverMW(v.Structure, g), shield = MwOf(v.Structure, "shield");
+        double hover = StructureStats.Compute(v.Structure).HoverMW(CoreMode.Flight, g), shield = MwOf(v.Structure, "shield");
         GD.Print($"    {v.Name}: {StructureStats.Compute(v.Structure).Mass:F1} t at {g:F1} m/s², {v.Power.GeneratorMW:F1} MW of generators for {hover:F2} of hover and {shield:F3} of shield; bank {v.Power.CapacityMJ:F0} MJ");
 
         // STAGING: the bank run down and the shield with it, hands off.
@@ -149,7 +155,7 @@ public partial class PowerTest
                 float g = (0.2f + 2f * (float)rng.NextDouble()) * 9.81f;
                 Structure s = SmallCraft.Roll(data.Catalogue, role, CraftStyle.Freeholder, seed, g, out string why);
                 if (s == null) { GD.Print($"    {role} {seed} at {g:F1}: {why}"); continue; }
-                packs.Add((int)Math.Ceiling(CraftNeeds.Default.FuelMJ(StructureStats.Compute(s)) / (pack.FuelUnits * data.Power.FuelUnitMJ)));
+                packs.Add((int)Math.Ceiling(CraftNeeds.Default.FuelMJ(StructureStats.Compute(s), g) / (pack.FuelUnits * data.Power.FuelUnitMJ)));
             }
             packs.Sort();
             GD.Print($"    {role}: {packs.Count} of 20 rolled, fuel packs {packs[0]} to {packs[^1]}, middle {packs[packs.Count / 2]}");

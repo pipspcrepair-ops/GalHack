@@ -48,7 +48,7 @@
 {
   "schema": "galhack.power",
   "version": 1,
-  "fuelUnitMJ": 1.8,
+  "fuelUnitMJ": 2.7,
   "leakPerHour": 0.1,
   "draw": {
     "thruster": { "lifting": 1, "throttle": 1 },
@@ -66,7 +66,7 @@
     "forecast": { "on": 1 },
     "life-support": { "airing": 1 },
     "cryopod": { "healing": 1 },
-    "shield": { "up": 0.1, "recharging": 1 },
+    "shield": { "up": 0.01, "recharging": 1 },
     "warp-drive": { "engaged": 1 },
     "fold-drive": { "engaged": 1 },
     "drill": { "firing": 1 },
@@ -77,10 +77,10 @@
   },
   "first": [ "lifting", "hovering", "gravity", "airing", "lit" ],
   "drives": {
-    "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 6, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },
-    "fold-drive": { "fuel": "fold-crystal", "per": 1, "unit": "LY", "spool": 15, "reach": { "fold-drive-t1": 30, "fold-drive-t2": 75 } }
+    "warp-drive": { "fuel": "warp-cell", "per": 1, "unit": "AU", "spool": 10, "reach": { "warp-drive-t1": 15, "warp-drive-t2": 37.5 } },
+    "fold-drive": { "fuel": "fold-crystal", "per": 1, "unit": "LY", "spool": 20, "reach": { "fold-drive-t1": 30, "fold-drive-t2": 75 } }
   },
-  "shield": { "fuel": "fold-crystal", "foldPerHp": 0.0002, "blocks": { "shield-t1": { "hp": 8000, "recharge": 1000, "shieldReach": 12 }, "shield-t2": { "hp": 45000, "recharge": 5625, "shieldReach": 30 }, "shield-t3": { "hp": 150000, "recharge": 18750, "shieldReach": 75 } } },
+  "shield": { "fuel": "fold-crystal", "foldPerHp": 0.00002, "blocks": { "shield-t1": { "hp": 8000, "recharge": 400, "shieldReach": 12 }, "shield-t2": { "hp": 45000, "recharge": 2250, "shieldReach": 30 }, "shield-t3": { "hp": 150000, "recharge": 7500, "shieldReach": 75 } } },
   "send": 2,
   "solar": { "cloudCut": 0.75 }
 }

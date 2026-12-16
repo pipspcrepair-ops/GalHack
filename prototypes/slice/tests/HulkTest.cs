@@ -164,8 +164,8 @@ public partial class HulkTest : Node
         double weight = stats.Mass * StructureStats.G * _game.Zone.Physics.Zone.Strength / 9.81;
         double up = stats.Thrust[(int)GalHack.Structures.Dir.PosY];
         Check(put > 0 && missingFor.Count == 0, $"{put} blocks put back; Flight Mode lacks nothing{(missingFor.Count > 0 ? ": " + string.Join(", ", missingFor) : "")}");
-        Check(up > weight && stats.Powered && stats.PowerOut >= stats.PowerUse * 0.99,
-            $"thrust {up / 1000:F0} MN up against {weight / 1000:F0} MN of weight, {stats.PowerOut:F0} MW for {stats.PowerUse:F0} MW drawn");
+        Check(up > weight && stats.PowerFault(GalHack.Structures.CoreMode.Flight, StructureStats.G) is null,
+            $"thrust {up / 1000:F0} MN up against {weight / 1000:F0} MN of weight, {stats.PowerOut:F0} MW of generators for {stats.HoverMW(GalHack.Structures.CoreMode.Flight, StructureStats.G):F0} of hover, {stats.BankMW:F0} from its bank for {stats.AtOnceMW(GalHack.Structures.CoreMode.Flight, StructureStats.G):F0} at once");
 
         for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
         GD.Print($"-- lifted off, the ground crumbling away (its place stood up: {_game.Zone.Places.PlaceOf(site)?.Ready ?? false}) --");

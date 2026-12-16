@@ -236,7 +236,7 @@ public partial class WarpTest : Node
         Check(cell.Recipe != null && cell.Recipe.Inputs.Any(i => i.Item == ore) && cell.Recipe.Tier <= 1 && ore.DepositKind == "WarpFuel",
             $"warp cells are made from pentaxite in a constructor ({cell.Recipe?.Count} from {string.Join(", ", cell.Recipe?.Inputs.Select(i => $"{i.Count} {i.Item.Id}") ?? Array.Empty<string>())}, tier {cell.Recipe?.Tier}), and pentaxite is mined from warp fuel deposits");
         var drive = _game.Zone.Data.Power.Drives[Spaceflight.WarpDrive];
-        Check(drive.Item == cell.Id && Math.Abs(drive.Per - 1) < 1e-9 && Math.Abs(drive.Spool - 6) < 1e-9, $"the warp drive burns {drive.Per} {drive.Item} a {drive.Unit} after a {drive.Spool:F0} s spool");
+        Check(drive.Item == cell.Id && Math.Abs(drive.Per - 1) < 1e-9 && Math.Abs(drive.Spool - 10) < 1e-9, $"the warp drive burns {drive.Per} {drive.Item} a {drive.Unit} after a {drive.Spool:F0} s spool");
     }
 
     /// <summary>Another world with ground (light enough for the Skiff), a moon to go on to, and a gas giant, from the system's model.</summary>
@@ -330,6 +330,7 @@ public partial class WarpTest : Node
         // Home again from the table, for the trips after.
         table.Map.Select(table.Map.Bodies.First(b => b.Key == Model.Home));
         cells = _ship.Storage.Count("warp-cell");
+        Harness.Charge(_ship);
         route = Flight.Route(Model.Home, _ship);
         _game.SayJump(_ship);
         Jump back = Flight.Jumping == j ? null : Flight.Jumping;
@@ -346,22 +347,25 @@ public partial class WarpTest : Node
         Structure s = v.Structure;
         var cat = _game.Zone.Data.Catalogue;
         (Int3 lo, Int3 hi) = Bounds(s);
-        Int3? at = null;
         // On its back if it fits, as near its middle as it goes.
         int mid = (lo.X + hi.X) / 2 - 1;
         var spots = from y in Enumerable.Range(1, hi.Y + 1) from z in Enumerable.Range(lo.Z, hi.Z - lo.Z + 1) from x in Enumerable.Range(lo.X - 1, hi.X - lo.X + 2)
                     orderby -y, Math.Abs(x - mid), z select new Int3(x, y, z);
-        foreach (Int3 p in spots)
-                {
-                    if (at != null) break;
-                    if (s.Has(p) || !s.Has(p + new Int3(0, -1, 0))) continue;
-                    if (Building.Place(s, p, Building.Make(s, cat.Type("warp-drive-t1")), Claim.None) == PlaceError.None) at = p;
-                }
+        Int3? Fitted(string id)
+        {
+            foreach (Int3 p in spots.ToList())
+                if (!s.Has(p) && s.Has(p + new Int3(0, -1, 0)) && Building.Place(s, p, Building.Make(s, cat.Type(id)), Claim.None) == PlaceError.None) return p;
+            return null;
+        }
+        Int3? at = Fitted("warp-drive-t1"), bank = Fitted("capacitor-t2"); // the one whose charge starts it
         v.ApplyEdits();
-        Check(at != null && v.Power.Range(Spaceflight.WarpDrive) != null, $"setup: a warp drive fitted on the Skiff's back at {at}");
+        Check(at != null && bank != null && v.Power.Range(Spaceflight.WarpDrive) != null && v.Power.CapacityMJ >= v.Power.SpoolMJ(Spaceflight.WarpDrive),
+            $"setup: a warp drive fitted on the Skiff's back at {at}, and at {bank} the Capacitor T2 that starts it ({v.Power.CapacityMJ:F0} MJ for a spool of {v.Power.SpoolMJ(Spaceflight.WarpDrive):F0})");
         // Lift jets down both sides of the drive till it climbs off the heaviest world of the trip.
         if (at is Int3 d) Harness.Lift(v, d, g);
-        Check(v.Stats.Thrust[(int)Direction.Up] > v.Stats.Mass * g * 1.25f, $"the Skiff with its drive can lift off the trip's heaviest world ({v.Stats.Thrust[(int)Direction.Up] / (v.Stats.Mass * g):F2} times its weight there)");
+        var st = StructureStats.Compute(s);
+        double lifts = st.Thrust[(int)GalHack.Structures.Dir.PosY] / (st.Mass * g);
+        Check(lifts > 1.25, $"the Skiff with its drive can lift off the trip's heaviest world ({lifts:F2} times its weight there)");
     }
 
     static (Int3, Int3) Bounds(Structure s)

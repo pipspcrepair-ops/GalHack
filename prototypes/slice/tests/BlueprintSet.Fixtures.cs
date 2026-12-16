@@ -198,6 +198,7 @@ for the deconstructor to break down.");
         d.Put("command-chair", P(-1, 1, -6));
         d.Put("core", P(0, -1, 2));
         d.Put("generator-t1", P(-1, -1, 2));
+        d.Put("generator-t1", P(0, -1, 0));
         d.Put("gyro-t1", P(1, -1, 2));
         d.Put("container-t1", P(-2, -1, 2));
         d.Put("container-t1", P(-2, -1, 0));

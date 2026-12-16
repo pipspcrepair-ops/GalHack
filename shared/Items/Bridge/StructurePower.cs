@@ -191,6 +191,9 @@ public sealed partial class StructurePower
     public string Burning { get; private set; }
     public double BurningUnits { get; set; }
 
+    /// <summary>The fuel items its generators have taken from core storage since it stood up (a jump's ledger allows for what they took meanwhile).</summary>
+    public int FuelTaken { get; private set; }
+
     /// <summary>Generator fuel left: in core storage, and what is left of the item burning.</summary>
     public double FuelUnits
     {
@@ -318,6 +321,7 @@ public sealed partial class StructurePower
                 foreach (ItemDef f in _rules.Fuels)
                     if (_storage.Count(f.Id) > 0) { next = f; break; }
                 if (next == null || _storage.Remove(next.Id, 1) == 0) { Burning = null; break; }
+                FuelTaken++;
                 BurningUnits += next.FuelUnits;
                 Burning = next.Id;
             }

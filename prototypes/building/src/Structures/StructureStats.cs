@@ -18,6 +18,46 @@ public sealed class StructureStats
 
     public double PowerOut, PowerUse; // MW, generation and full-load use
 
+    /// <summary>MW at full load: its thrusters by the way they push it, its hover plates, its gyros, its shields and its guns.</summary>
+    public readonly double[] ThrustLoad = new double[6];
+    public double PlateLoad, TurnLoad, ShieldLoad, GunLoad;
+    double _lift, _plates; // kN, with or without power to fly
+
+    /// <summary>What holding it up draws in a mode at this gravity (m/s²), with so many tonnes more parked on it, MW: its lift thrusters', or its hover plates', share in use.</summary>
+    public double HoverMW(CoreMode mode, double gravity, double carried = 0)
+    {
+        var (load, lift) = mode switch { CoreMode.Flight => (ThrustLoad[(int)Dir.PosY], _lift), CoreMode.Hover => (PlateLoad, _plates), _ => (0.0, 0.0) };
+        return lift > 0 ? load * Math.Min(1, (Mass + carried) * gravity / lift) : 0;
+    }
+
+    /// <summary>
+    /// What it runs at once flown hard in a mode at this gravity, MW: holding itself up, its strongest push one way, turning, its shields
+    /// and its guns. Its thrusters never all push: half of them push against the rest.
+    /// </summary>
+    public double AtOnceMW(CoreMode mode, double gravity, double carried = 0)
+    {
+        double hover = HoverMW(mode, gravity, carried), push = 0;
+        if (mode != CoreMode.Base)
+            for (int i = 0; i < 6; i++)
+                if (mode == CoreMode.Flight || i / 2 != (int)Dir.PosY / 2)
+                    push = Math.Max(push, ThrustLoad[i] - (mode == CoreMode.Flight && i == (int)Dir.PosY ? hover : 0));
+        return hover + push + (mode != CoreMode.Base ? TurnLoad : 0) + ShieldLoad + GunLoad;
+    }
+
+    /// <summary>A craft's generators give this many times what holding it up draws.</summary>
+    public const double Reserve = 1.5;
+
+    /// <summary>
+    /// Why its power falls short of what a craft is built to at this gravity, its home's (owner, 16 Dec), or null: generators for
+    /// <see cref="Reserve"/> times its steady hover, and a bank that gives all it runs at once (<see cref="AtOnceMW"/>).
+    /// </summary>
+    public string PowerFault(CoreMode mode, double gravity)
+    {
+        double need = Reserve * HoverMW(mode, gravity), once = AtOnceMW(mode, gravity);
+        if (PowerOut < need) return $"generators {PowerOut:F2} of {need:F2} MW";
+        return BankMW < once ? $"capacitors {BankMW:F2} of {once:F2} MW" : null;
+    }
+
     /// <summary>
     /// Its capacitor bank (only with a core): the MJ its core and capacitors hold, and the most it gives out at once, MW (each block's
     /// charge over the seconds it gives it out in). Every device draws from the bank, so this, not the generators, is what it can run at once.
@@ -72,16 +112,27 @@ public sealed class StructureStats
             st.BankMW += t.GivesMW;
             if (!t.IsCore) st.CapacitorMJ += t.Charge;
             if (t.Power > 0) { st.PowerOut += t.Power; st.Generators++; }
-            else if (!(t.Switches && b.Off)) st.PowerUse += t.FullLoad;
+            else if (!(t.Switches && b.Off))
+            {
+                st.PowerUse += t.FullLoad;
+                if (t.Function == "hover") st.PlateLoad += t.FullLoad;
+                else if (t.Function == "gyro") st.TurnLoad += t.FullLoad;
+                else if (t.Function == "shield") st.ShieldLoad += t.FullLoad;
+                else if (t.Function is "weapon" or "turret") st.GunLoad += t.FullLoad;
+            }
+            if (t.Function == "hover") st._plates += t.Lift;
             if (t.IsLight) st.Lights++;
             st.LifeSupportAir += t.Air;
             if (t.IsThruster)
             {
                 st.Thrusters++;
                 // A thruster's exhaust leaves through its back (+Z), pushing the structure forward (-Z).
-                thrust[(int)Orientations.ToWorld(b.Rot, Dir.NegZ)] += t.Thrust;
+                int push = (int)Orientations.ToWorld(b.Rot, Dir.NegZ);
+                thrust[push] += t.Thrust;
+                st.ThrustLoad[push] += t.FullLoad;
             }
         }
+        st._lift = thrust[(int)Dir.PosY];
 
         if (!st.HasCore) st.BankMJ = st.BankMW = st.CapacitorMJ = 0;
         st.CargoMass = s.CargoSu * s.Catalogue.CargoMassPerSu;

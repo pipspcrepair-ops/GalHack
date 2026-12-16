@@ -55,7 +55,7 @@
   "version": 1,
   "components": [
     {
-      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.05, "charge": 1.8, "chargeSeconds": 60,
+      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.015, "charge": 1.8, "chargeSeconds": 240,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"}
       ]
@@ -71,7 +71,7 @@
       ]
     },
     {
-      "id": "thruster-t1", "name": "Thruster T1", "function": "thruster", "hp": 948, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 1.47, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "none"]}, "outside": ["+z"], "covers": ["-z"], "was": ["thruster"], "power": -0.08, "thrust": 300.0, "size": [1, 1, 2],
+      "id": "thruster-t1", "name": "Thruster T1", "function": "thruster", "hp": 948, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 1.47, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "none"]}, "outside": ["+z"], "covers": ["-z"], "was": ["thruster"], "power": -1.2, "thrust": 300.0, "size": [1, 1, 2],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0, 0.47, 0.47, 0.06], "style": "dark"},
@@ -79,7 +79,7 @@
       ]
     },
     {
-      "id": "thruster-t2", "name": "Thruster T2", "function": "thruster", "hp": 5688, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 7.94, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [2, 2, 3], "power": -0.432, "thrust": 2250.0,
+      "id": "thruster-t2", "name": "Thruster T2", "function": "thruster", "hp": 5688, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 7.94, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [2, 2, 3], "power": -6.48, "thrust": 2250.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1667], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1667, 0.47, 0.47, 0.2267], "style": "dark"},
@@ -87,7 +87,7 @@
       ]
     },
     {
-      "id": "thruster-t3", "name": "Thruster T3", "function": "thruster", "hp": 21330, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 26.8, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [3, 3, 5], "power": -1.458, "thrust": 10547.0,
+      "id": "thruster-t3", "name": "Thruster T3", "function": "thruster", "hp": 21330, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 26.8, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [3, 3, 5], "power": -21.87, "thrust": 10547.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1, 0.47, 0.47, 0.16], "style": "dark"},
@@ -95,7 +95,7 @@
       ]
     },
     {
-      "id": "thruster-t4", "name": "Thruster T4", "function": "thruster", "hp": 53088, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 60.01, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [4, 4, 7], "power": -3.266, "thrust": 32813.0,
+      "id": "thruster-t4", "name": "Thruster T4", "function": "thruster", "hp": 53088, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 60.01, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [4, 4, 7], "power": -48.99, "thrust": 32813.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.2143], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.2143, 0.47, 0.47, 0.2743], "style": "dark"},
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "thruster-t5", "name": "Thruster T5", "function": "thruster", "hp": 106650, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 108.5, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "all", "none", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [5, 5, 9], "power": -5.905, "thrust": 82397.0,
+      "id": "thruster-t5", "name": "Thruster T5", "function": "thruster", "hp": 106650, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 108.5, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "all", "none", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [5, 5, 9], "power": -88.575, "thrust": 82397.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1667], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1667, 0.47, 0.47, 0.2267], "style": "dark"},
@@ -111,28 +111,28 @@
       ]
     },
     {
-      "id": "generator-t1", "name": "Generator T1", "function": "generator", "hp": 790, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 2.36, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "was": ["generator"], "power": 5.6, "size": [1, 1, 2]
+      "id": "generator-t1", "name": "Generator T1", "function": "generator", "hp": 790, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3.5, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "was": ["generator"], "power": 3, "size": [1, 1, 2]
     },
     {
-      "id": "generator-t2", "name": "Generator T2", "function": "generator", "hp": 4740, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 12.74, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [2, 2, 3], "power": 42.0
+      "id": "generator-t2", "name": "Generator T2", "function": "generator", "hp": 4740, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 19.1, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [2, 2, 3], "power": 22.5
     },
     {
-      "id": "generator-t3", "name": "Generator T3", "function": "generator", "hp": 14220, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 34.41, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [3, 3, 4], "power": 157.5
+      "id": "generator-t3", "name": "Generator T3", "function": "generator", "hp": 14220, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 51.6, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [3, 3, 4], "power": 84.4
     },
     {
-      "id": "generator-t4", "name": "Generator T4", "function": "generator", "hp": 31600, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 68.82, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [4, 4, 5], "power": 437.5
+      "id": "generator-t4", "name": "Generator T4", "function": "generator", "hp": 31600, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 103, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [4, 4, 5], "power": 234
     },
     {
-      "id": "capacitor-t1", "name": "Capacitor T1", "function": "capacitor", "hp": 1580, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 1, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [2, 2, 1], "charge": 30, "chargeSeconds": 60
+      "id": "capacitor-t1", "name": "Capacitor T1", "function": "capacitor", "hp": 1580, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [2, 2, 1], "charge": 30, "chargeSeconds": 8
     },
     {
-      "id": "capacitor-t2", "name": "Capacitor T2", "function": "capacitor", "hp": 7110, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 4.05, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 3, 2], "charge": 168.75, "chargeSeconds": 60
+      "id": "capacitor-t2", "name": "Capacitor T2", "function": "capacitor", "hp": 7110, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 12.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 3, 2], "charge": 168.75, "chargeSeconds": 8
     },
     {
-      "id": "capacitor-t3", "name": "Capacitor T3", "function": "capacitor", "hp": 18960, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 9.72, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 4, 4], "charge": 562.5, "chargeSeconds": 60
+      "id": "capacitor-t3", "name": "Capacitor T3", "function": "capacitor", "hp": 18960, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 29.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 4, 4], "charge": 562.5, "chargeSeconds": 8
     },
     {
-      "id": "capacitor-t4", "name": "Capacitor T4", "function": "capacitor", "hp": 39500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 18.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [4, 5, 5], "charge": 1464.84, "chargeSeconds": 60
+      "id": "capacitor-t4", "name": "Capacitor T4", "function": "capacitor", "hp": 39500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 54.6, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [4, 5, 5], "charge": 1464.84, "chargeSeconds": 8
     },
     {
       "id": "container-t1", "name": "Container T1", "function": "container", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.88, "color": "f4a100", "texture": "ribbed", "attach": "all", "was": ["container", "fueltank", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warptank", "warp-tank", "foldtank", "fold-tank"], "storage": 2000, "size": [1, 1, 2]

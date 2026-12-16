@@ -31,7 +31,7 @@
 //                a plate opens with the constructor Empyrion needs to make it. Nothing above
 //                tier 1 opens at level 1, each tier strictly after the one below, and the design
 //                doc's gates win (hover plates at 1, the portable fabricator at 3). A capacitor tier opens with the
-//                generator tier that fills it (1, 3, 10, 15): every device draws from the bank and a core's own charge
+//                generator tier that fills it (1, 7, 12, 20): every device draws from the bank and a core's own charge
 //                runs only lights, so the first hover craft at level 1 needs Capacitor T1 (T4.11).
 //                Capacitor tier n costs what generator tier n does. The working parts follow Empyrion's recipes, one
 //                motor a servo, mechanical components iron plate, steel plate hardened plate, electronics a circuit
@@ -71,13 +71,13 @@
     "core": {"bill": {"iron-plate": 16, "winding": 4, "copper-wire": 12}, "unlock": {"level": 1, "cost": 0, "tab": "structures"}, "seconds": 12, "was": ["small-core", "big-core", "vessel-core", "hover-core", "base-core", "capital-core", "core@large", "core@small"], "item": {"name": "Core", "short": "CORE", "stack": 4, "uses": "Founds a structure · Base · Hover · Flight"}},
     "command-chair": {"bill": {"iron-plate": 8, "circuit-board": 2, "polymer": 2}, "unlock": {"level": 1, "cost": 0, "parent": "core", "tab": "structures"}, "was": ["chair@large", "chair@small", "cockpit@large", "cockpit@small", "cockpit-t1", "cockpit-t2"]},
     "generator-t1": {"bill": {"iron-plate": 10, "winding": 8, "copper-wire": 8}, "unlock": {"level": 1, "cost": 0, "parent": "core", "tab": "structures"}, "was": ["generator@small"]},
-    "generator-t2": {"bill": {"iron-plate": 16, "winding": 12, "copper-wire": 12, "circuit-board": 2}, "unlock": {"level": 3, "cost": 1, "parent": "generator-t1", "tab": "structures"}},
-    "generator-t3": {"bill": {"iron-plate": 24, "power-unit": 2, "winding": 12}, "unlock": {"level": 10, "cost": 1, "parent": "generator-t2", "tab": "structures"}, "was": ["generator@large"]},
-    "generator-t4": {"bill": {"iron-plate": 60, "power-unit": 8, "magnet": 8, "control-unit": 2}, "unlock": {"level": 15, "cost": 3, "parent": "generator-t3", "tab": "structures"}},
+    "generator-t2": {"bill": {"iron-plate": 30, "power-unit": 2, "winding": 10, "magnet": 4, "circuit-board": 4}, "unlock": {"level": 7, "cost": 1, "parent": "generator-t1", "tab": "structures"}},
+    "generator-t3": {"bill": {"iron-plate": 60, "power-unit": 7, "warp-coil": 2, "field-emitter": 1}, "unlock": {"level": 12, "cost": 1, "parent": "generator-t2", "tab": "structures"}, "was": ["generator@large"]},
+    "generator-t4": {"bill": {"iron-plate": 100, "power-unit": 19, "warp-coil": 6, "field-emitter": 3}, "tier": 3, "unlock": {"level": 20, "cost": 3, "parent": "generator-t3", "tab": "structures"}},
     "capacitor-t1": {"bill": {"iron-plate": 10, "winding": 8, "copper-wire": 8}, "unlock": {"level": 1, "cost": 0, "parent": "generator-t1", "tab": "structures"}},
-    "capacitor-t2": {"bill": {"iron-plate": 16, "winding": 12, "copper-wire": 12, "circuit-board": 2}, "unlock": {"level": 3, "cost": 1, "parent": "capacitor-t1", "tab": "structures"}},
-    "capacitor-t3": {"bill": {"iron-plate": 24, "power-unit": 2, "winding": 12}, "unlock": {"level": 10, "cost": 1, "parent": "capacitor-t2", "tab": "structures"}},
-    "capacitor-t4": {"bill": {"iron-plate": 60, "power-unit": 8, "magnet": 8, "control-unit": 2}, "unlock": {"level": 15, "cost": 3, "parent": "capacitor-t3", "tab": "structures"}},
+    "capacitor-t2": {"bill": {"iron-plate": 30, "power-unit": 2, "winding": 10, "magnet": 4, "circuit-board": 4}, "unlock": {"level": 7, "cost": 1, "parent": "capacitor-t1", "tab": "structures"}},
+    "capacitor-t3": {"bill": {"iron-plate": 60, "power-unit": 7, "warp-coil": 2, "field-emitter": 1}, "unlock": {"level": 12, "cost": 1, "parent": "capacitor-t2", "tab": "structures"}},
+    "capacitor-t4": {"bill": {"iron-plate": 100, "power-unit": 19, "warp-coil": 6, "field-emitter": 3}, "tier": 3, "unlock": {"level": 20, "cost": 3, "parent": "capacitor-t3", "tab": "structures"}},
     "container-t1": {"bill": {"iron-plate": 8}, "unlock": {"level": 1, "cost": 0, "parent": "core", "tab": "structures"}, "was": ["container@small", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warp-tank", "fold-tank", "fueltank@small", "fueltank@large", "warptank@large", "warptank@small", "foldtank@large"]},
     "container-t2": {"bill": {"iron-plate": 8, "polymer": 2}, "unlock": {"level": 3, "cost": 0, "parent": "container-t1", "tab": "structures"}},
     "locker": {"bill": {"iron-plate": 8}, "unlock": {"level": 1, "cost": 0, "parent": "container-t1", "tab": "structures"}},

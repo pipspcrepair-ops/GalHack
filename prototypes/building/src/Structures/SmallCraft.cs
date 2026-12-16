@@ -26,20 +26,17 @@ public sealed record CraftStyle(Claim Claim, uint[] Coats, uint[] Marks, int Gri
 /// <summary>
 /// What a generated craft must manage on the world it flies, by the player's own numbers (StructureStats, which
 /// HandlingModel reads the same way): lift as a share of its weight, push in each direction (m/s²), turn (gyro torque
-/// over mass, °/s), generation over full-load use, a capacitor bank that gives its full load (every device draws from the
-/// bank, never straight from a generator, and the core's own charge runs only lights), and hours of generator fuel at full load, carried in core storage (power.json: there are no fuel tanks;
-/// <see cref="FuelMJPerSu"/> is the energy its fuel packs into a storage unit). One place for the sizing.
+/// over mass, °/s), power by the rule every craft is built to (<see cref="StructureStats.PowerFault"/>: every device draws from
+/// the bank, never straight from a generator, and the core's own charge runs only lights), and the minutes of its own steady hover
+/// its generator fuel lasts, carried in core storage (power.json: there are no fuel tanks). One place for the sizing.
 /// </summary>
 public sealed record CraftNeeds(float Lift = 1.5f, float Forward = 6f, float Back = 5f, float Side = 3f, float Down = 3f,
-    float Turn = 25f, float Power = 1.25f, float FuelHours = 1.5f, float FuelMJPerSu = 54f)
+    float Turn = 25f, float FuelMinutes = 10f)
 {
     public static readonly CraftNeeds Default = new();
 
-    /// <summary>The generator fuel it carries, MJ: its hours at full load.</summary>
-    public double FuelMJ(StructureStats st) => st.PowerUse * 3600 * FuelHours;
-
-    /// <summary>The storage that fuel takes, SU.</summary>
-    public double FuelSu(StructureStats st) => FuelMJ(st) / FuelMJPerSu;
+    /// <summary>The generator fuel it carries on a world of this gravity, MJ: its minutes of holding itself up there.</summary>
+    public double FuelMJ(StructureStats st, double gravity) => st.HoverMW(CoreMode.Flight, gravity) * 60 * FuelMinutes;
 }
 
 /// <summary>
@@ -88,12 +85,11 @@ public static partial class SmallCraft
     public static string Shortfall(Structure s, float gravity, CraftNeeds needs)
     {
         StructureStats st = StructureStats.Compute(s);
-        double m = Math.Max(st.Mass, 1e-3), use = Math.Max(st.PowerUse, 1e-6);
+        double m = Math.Max(st.Mass, 1e-3);
         if (!st.HasCore) return "no core";
         if (!s.Blocks().Any(b => s.TypeOf(b.block).IsCommandChair)) return "no command chair";
-        if (st.PowerOut < needs.Power * use) return $"power {st.PowerOut:F2} of {needs.Power * use:F2} MW";
-        if (st.BankMW < st.PowerUse) return $"capacitors {st.BankMW:F2} of {st.PowerUse:F2} MW";
-        if (st.StorageCapacity < needs.FuelSu(st) * 1.5) return $"room for fuel {st.StorageCapacity:0} of {needs.FuelSu(st) * 1.5:0} SU";
+        if (st.PowerFault(CoreMode.Flight, gravity) is string power) return power;
+        if (st.Containers == 0) return "nowhere for its fuel";
         if (st.Thrust[(int)Dir.PosY] < needs.Lift * m * gravity) return $"lift {st.Thrust[(int)Dir.PosY]:0} of {needs.Lift * m * gravity:0} kN";
         if (st.Thrust[(int)Dir.NegZ] / m < needs.Forward) return "forward thrust";
         if (st.Thrust[(int)Dir.PosZ] / m < needs.Back) return "braking thrust";
@@ -318,11 +314,11 @@ public static partial class SmallCraft
         for (int guard = 0; guard < 80; guard++)
         {
             StructureStats st = StructureStats.Compute(l.S);
-            double m = st.Mass, use = Math.Max(st.PowerUse, 1e-6);
+            double m = st.Mass;
             bool added;
-            if (st.PowerOut < needs.Power * use) added = Device(l, "generator-t1");
-            else if (st.BankMW < st.PowerUse) added = Device(l, "capacitor-t1"); // every device draws from the bank: it gives the full load
-            else if (st.StorageCapacity < needs.FuelSu(st) * 1.5) added = Device(l, "container-t1");
+            if (st.PowerOut < StructureStats.Reserve * st.HoverMW(CoreMode.Flight, gravity)) added = Device(l, "generator-t1");
+            else if (st.BankMW < st.AtOnceMW(CoreMode.Flight, gravity)) added = Device(l, "capacitor-t1"); // every device draws from the bank
+            else if (st.Containers == 0) added = Device(l, "container-t1"); // its fuel's: one holds hours of it
             else if (Torque(l.S) / m < needs.Turn) added = Device(l, "gyro-t1");
             else if (st.Thrust[(int)Dir.PosY] < needs.Lift * m * gravity) added = Thrust(l, Dir.PosY, "thruster-t1", pair: true);
             else if (st.Thrust[(int)Dir.NegZ] / m < needs.Forward) added = Thrust(l, Dir.NegZ, l.Rng.Next(3) == 0 ? "thruster-t2" : "thruster-t1", pair: !trader || l.Rng.Next(2) == 0);
