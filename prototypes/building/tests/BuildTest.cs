@@ -117,7 +117,8 @@ public partial class BuildTest : Node
             var one = new Structure(_cat);
             one.Set(Int3.Zero, Building.Make(one, t));
             int n = Triangles(one);
-            Check(n <= 1000, $"{t.Id} stays cheap: {n} triangles");
+            // A look with its six sides drawn costs what the approved drawings cost (the dearest, capacitor-t4, 11,607); one still waiting keeps the old limit.
+            Check(n <= (t.Sides.Count > 0 ? 12_000 : 1000), $"{t.Id} stays cheap: {n} triangles");
         }
     }
 

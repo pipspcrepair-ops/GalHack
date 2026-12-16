@@ -123,22 +123,14 @@ public static partial class Looks
         s.Frustum(2, 1, 1, 0.15f, 0.15f, D - 0.35f, D - 0.04f, DK, 12, glowCap: AMB, keep: D - 0.35f); s.Layer = 0;
         s.Moving = null;
         s.Rect("+z", 0, 0, W, 0.12f, AMB); s.Tier(2, H);
-        // The flank's and top's ribs stand in a sunk panel, wall to wall across it.
-        var side = s.Recess(Hole("+x", R(0.2f, 0.06f, D - 0.16f, H - 0.06f), 0.06f, ST));
-        var top = s.Recess(Hole("+y", R(0.06f, 0.2f, W - 0.06f, D - 0.16f), 0.06f, ST));
-        for (int i = 0; i < 5; i++)
-        {
-            float z = 0.35f + i * 0.55f;
-            side.Stand(R(z, 0.06f, z + 0.14f, H - 0.06f), DK); top.Stand(R(0.06f, z, W - 0.06f, z + 0.14f), DK);
-        }
+        GeneratorSides(s, 'A');
     }
 
     static void GenB(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
         s.Recess(Hole("+z", R(0.2f, 0.2f, 1.8f, 1.3f), 0.1f, DK)).Stand(R(0.35f, 0.35f, 1.65f, 0.6f), AMB, true, 0.04f); // the panel, its lit strip a lens on it
-        for (int i = 0; i < 7; i++) s.Recess(Hole("+x", R(0.25f, 0.25f + i * 0.22f, D - 0.25f, 0.35f + i * 0.22f), 0.06f, DK));       // louvres
-        foreach (float x in new[] { 0.45f, 1.15f }) s.Recess(Hole("+y", R(x, 2.2f, x + 0.4f, 2.6f), 0.06f, DK)).Stand(R(x + 0.1f, 2.3f, x + 0.3f, 2.5f), AMB); // caps
+        GeneratorSides(s, 'B');
     }
 
     static void GenC(Sheet s, float W, float H, float D)
@@ -149,9 +141,7 @@ public static partial class Looks
         foreach (float cy in new[] { 0.68f, 1.02f }) // rods, wall to wall, pulsing in turn
             s.Frustum(0, cy, D - 0.26f, 0.13f, 0.13f, 0.25f, 1.75f, 0xffc04a, 12, glow: true, pulse: 0.8f + 0.3f * k++);
         s.Layer = 0;
-        // The flank's two bars and its strip stand in a sunk band, wall to wall along it.
-        var band = s.Recess(Hole("+x", R(0.3f, 0.2f, D - 0.3f, 1.8f), 0.08f, ST));
-        band.Stand(R(0.3f, 0.2f, D - 0.3f, 0.35f), DK); band.Stand(R(0.3f, 1.65f, D - 0.3f, 1.8f), DK); band.Stand(R(0.3f, 0.92f, D - 0.3f, 1.08f), AMB);
+        GeneratorSides(s, 'C');
     }
 
     /// <summary>A capacitor's cell: a sunk well, its charge strip a lit lens standing on its floor.</summary>
@@ -162,6 +152,7 @@ public static partial class Looks
     {
         s.Body(); s.Tier(2, H);
         for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; Cell(s, u, 0.2f, u + 0.42f, 2.3f, 0.12f, DK, R(u + 0.12f, 0.3f, u + 0.3f, 1.6f)); }
+        CapacitorSides(s, 'A');
     }
 
     static void CapB(Sheet s, float W, float H, float D)
@@ -173,18 +164,17 @@ public static partial class Looks
                 float u = 0.2f + i * 0.9f, v = 0.2f + j * 0.75f;
                 Cell(s, u, v, u + 0.8f, v + 0.62f, 0.1f, DK, R(u + 0.1f, v + 0.08f, u + 0.7f, v + 0.36f));
             }
+        CapacitorSides(s, 'B');
     }
 
     static void CapC(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        // Fins on the front and the flank, standing in a sunk panel, wall to wall across it.
-        foreach (var (f, w) in new[] { ("+z", 2.3f), ("+x", D - 0.15f) })
-        {
-            var fins = s.Recess(Hole(f, R(0.15f, 0.2f, w, 2.19f), 0.08f, ST));
-            for (int i = 0; i < 9; i++) fins.Stand(R(0.15f, 0.2f + i * 0.24f, w, 0.27f + i * 0.24f), DK);
-        }
+        // Fins on the front, standing in a sunk panel, wall to wall across it.
+        var fins = s.Recess(Hole("+z", R(0.15f, 0.2f, 2.3f, 2.19f), 0.08f, ST));
+        for (int i = 0; i < 9; i++) fins.Stand(R(0.15f, 0.2f + i * 0.24f, 2.3f, 0.27f + i * 0.24f), DK);
         Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f, DP, R(2.56f, 0.26f, 2.79f, 1.7f));
+        CapacitorSides(s, 'C');
     }
 
     static void SolarA(Sheet s, float W, float H, float D)
@@ -335,9 +325,9 @@ public static partial class Looks
     static void LsA(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.7f, 2.6f, 1.85f, 2.72f, GRN, true);
-        s.Recess(Hole("+y", R(0.6f, 0.6f, 1.4f, 1.4f), 0.15f, GRN)); // the intake, a well in the top
         // The filter cartridges, each set into the front with its lit gauge a lens standing on it.
         for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Recess(Hole("+z", R(u, 0.35f, u + 0.32f, 2.3f), 0.1f, 0x6f7d75)).Stand(R(u + 0.08f, 2.1f, u + 0.24f, 2.2f), GRN, true, 0.05f); }
+        LifeSupportSides(s);
     }
 
     static void LsB(Sheet s, float W, float H, float D)
