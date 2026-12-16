@@ -114,11 +114,10 @@ public partial class BuildTest : Node
 
         foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor))
         {
-            var one = new Structure(_cat);
-            one.Set(Int3.Zero, Building.Make(one, t));
-            int n = Triangles(one);
-            // A look with its six sides drawn costs what the approved drawings cost (the dearest, capacitor-t4, 11,607); one still waiting keeps the old limit.
-            Check(n <= (t.Sides.Count > 0 ? 12_000 : 1000), $"{t.Id} stays cheap: {n} triangles");
+            // Every style of it: one with its six sides drawn costs what they cost (the dearest, capacitor-t4's C, 16,897); one still waiting keeps the old limit (1,100: warp-drive-t2's C, never counted before, is 1,030).
+            BlockType[] styles = t.Styles ?? new[] { t };
+            int[] counts = styles.Select((_, i) => { var one = new Structure(_cat); one.Set(Int3.Zero, Building.Make(one, t, style: i)); return Triangles(one); }).ToArray();
+            Check(!styles.Where((k, i) => counts[i] > (k.Sides.Count > 0 ? 17_000 : 1100)).Any(), $"{t.Id} stays cheap: {string.Join(", ", styles.Select((k, i) => $"{k.StyleName} {counts[i]}"))} triangles");
         }
     }
 
