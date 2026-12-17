@@ -13,13 +13,15 @@ using Slice.Vessels;
 using Structure = GalHack.Structures.Structure;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
+using N = System.Numerics;
 
 namespace Slice.Tests;
 
 /// <summary>
 /// The machines' screens (owner, 12 and 17 Dec): a base's core and fabricators have none (the CORE tab runs them), and no look
 /// of a fabricator draws a display. The survival constructor, set down on its own, has one on its mast: it meets none of its
-/// own cabinet from where its user stands, and up close no marker and no use prompt covers it.
+/// own cabinet from where its user stands, and up close no marker and no use prompt covers it. A base's devices' own displays
+/// (owner, 16 Dec: "The bars and such on units don't mean any thing right now") read what its sim does, and redraw nothing to do it.
 /// </summary>
 public partial class BuildTest
 {
@@ -58,6 +60,90 @@ public partial class BuildTest
                 if (meets(eye, at)) blocked++;
             }
         return blocked;
+    }
+
+    /// <summary>One base with every display a look has, its figures moved: each shows its own, no chunk is redrawn for it (in a window, a picture of each in F:\Galhack test\f8b-displays).</summary>
+    IEnumerable<int> DisplayChecks()
+    {
+        GD.Print("-- the devices' displays: each shows its structure's own figure --");
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Displays", Mode = CoreMode.Base };
+        Block plate = Building.Make(s, cat.Type("iron-plated"));
+        int along = 0;
+        void Stand(string id, int style, int z = 0)
+        {
+            BlockType t = cat.Type(id);
+            s.Set(new Int3(along, 1, z) - Footprint.Box(t, Orientations.Identity).min, Building.Make(s, t, null, Orientations.Identity, style));
+            along += t.Size.X + 1;
+        }
+        foreach (var (id, style) in new[] { ("capacitor-t1", 0), ("capacitor-t1", 1), ("capacitor-t1", 2), ("generator-t1", 1), ("life-support-t1", 0), ("shield-t1", 0), ("warp-drive-t1", 1), ("fold-drive-t1", 0), ("fold-drive-t1", 1) }) Stand(id, style);
+        int wide = along;
+        along = 0;
+        for (int i = 0; i < 4; i++) Stand("capacitor-t4", i % 3, 8);
+        for (int x = -1; x <= Math.Max(wide, along); x++)
+            for (int z = -3; z <= 13; z++) s.Set(new Int3(x, 0, z), plate);
+        s.SetCore(new Int3(0, 1, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        Vessel v = Vessel.SpawnBase(_game.Zone, s, (_play.FlatSpot(_game.Start, 200f, 1.4f, 0.5f, span: 26f) + Vector3.Up * 0.3f).ToNumerics(), 0f);
+        foreach (var (c, _) in s.Blocks().ToList()) v.ClearGround(c);
+        v.Storage.CapacitySu = 1e6;
+        v.Storage.Add("warp-cell", 50);
+        v.Storage.Add(v.Power.Rules.Fuels[0].Id, 50);
+        Vector3 At(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z) * s.Grid.CellSize);
+        _game.Survivor.PlaceOutside(At(-1, 1.2f, -2).ToNumerics());
+        bool seen = DisplayServer.GetName() != "headless";
+        if (seen)
+        {
+            Harness.TimeOfDay(_game.Zone, 0.4);
+            _game.Visor.Visible = false;
+            Vector3 eye = At(wide / 2f, 5f, -15f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((At(wide / 2f, 1.5f, 0) - eye).Normalized(), Vector3.Up), eye);
+        }
+        void Shot(string name) { if (seen) GetViewport().GetTexture().GetImage().SavePng($"F:/Galhack test/f8b-displays/{name}.png"); }
+        foreach (int x in _drive.Wait(120)) yield return x;
+        int built = v.View.Rebuilt;
+        var p = v.Power;
+        var wrong = new List<string>();
+        void Read(string when, float charge, float shield)
+        {
+            Readouts r = v.View.Readouts;
+            float output = (float)(p.OutputMW / p.GeneratorMW);
+            if (MathF.Abs(r.Output - output) > 0.02f || charge < 0.9f && output < 0.1f) wrong.Add($"{when}: the generator's bar {r.Output:P0}, its output {output:P0}");
+            if (MathF.Abs(r.Charge - charge) > 0.02f || MathF.Abs(r.Shield - shield) > 0.06f || r.Low != p.Low) wrong.Add($"{when}: {r}, the bank {p.ChargeMJ:F0} of {p.CapacityMJ:F0} MJ");
+        }
+        foreach (float share in new[] { 1f, 0.62f, 0.03f })
+        {
+            (p.ChargeMJ, p.ShieldHp) = (p.CapacityMJ * share, p.ShieldMaxHp * share);
+            foreach (int x in _drive.Wait(25)) yield return x;
+            Read($"{share:P0}", share, share);
+            Shot($"charge-{share * 100:F0}");
+        }
+        (p.ChargeMJ, p.ShieldHp) = (p.CapacityMJ, p.ShieldMaxHp);
+        v.SetSystem(StructureBar.Shields, false);
+        foreach (int x in _drive.Wait(25)) yield return x;
+        string stopped = p.Engage("warp-drive", 1);
+        Readouts before = v.View.Readouts;
+        foreach (int x in _drive.Wait(240)) yield return x;
+        Readouts during = v.View.Readouts;
+        Shot("warp-spooling");
+        p.Disengage();
+        Check(wrong.Count == 0, $"the capacitors' bars and their red, the shield's and the generator's follow the bank, the shield and the output, full, at 62% and at 3%: {(wrong.Count == 0 ? "all" : string.Join("; ", wrong))}");
+        Check(stopped == null && during.Charge < before.Charge && during.Warp is > 0.2f and < 0.8f && during.Fold == 0 && during.Shield == 0,
+            $"a spooling warp drive fills its own bar, and the capacitors' fall as it draws: {stopped ?? "spooling"}, warp {during.Warp:P0}, fold {during.Fold:P0}, charge {before.Charge:P0} to {during.Charge:P0}, shields off {during.Shield:P0}");
+        Check(v.View.Rebuilt == built, $"and not a chunk is redrawn for any of it ({v.View.Rebuilt - built})");
+        v.PowerOn = false;
+        Int3 cap = -Footprint.Box(cat.Type("capacitor-t1"), Orientations.Identity).min + Int3.UnitY;
+        foreach (int x in _drive.Wait(25)) yield return x;
+        Check(!v.View.Powered, "without power they are dark");
+        Shot("no-power");
+        v.PowerOn = true;
+        p.ChargeMJ = p.CapacityMJ;
+        v.Hits.Shot(cap, v.ToWorld(N.Vector3.One).ToNumerics(), N.Vector3.UnitY, s.MaxHp(s.Get(cap)) * 0.8f, DamageType.Kinetic, wear: true);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        Check(s.Get(cap).Broken, "a capacitor shot till it breaks is broken");
+        Shot("broken");
+        _game.FixedCamera = null;
+        _game.Visor.Visible = true;
     }
 
     IEnumerable<int> MachineScreenChecks()

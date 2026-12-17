@@ -139,7 +139,7 @@ public static partial class Looks
     {
         s.Body(); s.Tier(2, H);
         s.Recess(Hole("+z", R(0.2f, 0.7f, 1.8f, 1.3f), 0.1f, DK)); // the panel, its display under it
-        s.Display(0.2f, 0.2f, 1.8f, 0.52f).Inlay(R(0.28f, 0.28f, 1.72f, 0.44f), AMB, true);
+        s.Display(0.2f, 0.2f, 1.8f, 0.52f).Gauge(Reading.Output, 0.28f, 0.28f, 1.72f, 0.44f, AMB);
         GeneratorSides(s, 'B');
     }
 
@@ -154,25 +154,25 @@ public static partial class Looks
         GeneratorSides(s, 'C');
     }
 
-    /// <summary>A capacitor's cell: a display, its charge bar on it, <paramref name="rim"/> in from its edges.</summary>
-    static void Cell(Sheet s, float u0, float v0, float u1, float v1, float rim) => s.Display(u0, v0, u1, v1).Inlay(R(u0 + rim, v0 + rim, u1 - rim, v1 - rim), AMB, true);
+    /// <summary>A capacitor's cell: a display, its charge bar on it, <paramref name="rim"/> in from its edges, the <paramref name="i"/>th of <paramref name="n"/> that show the charge between them.</summary>
+    static void Cell(Sheet s, float u0, float v0, float u1, float v1, float rim, bool up, int i = 0, int n = 1) =>
+        s.Display(u0, v0, u1, v1).Gauge(Reading.Charge, u0 + rim, v0 + rim, u1 - rim, v1 - rim, AMB, up, i / (float)n, (i + 1) / (float)n);
 
     static void CapA(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; Cell(s, u, 0.2f, u + 0.42f, 2.3f, 0.1f); }
+        for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; Cell(s, u, 0.2f, u + 0.42f, 2.3f, 0.1f, true, i, 5); }
         CapacitorSides(s, 'A');
     }
 
     static void CapB(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        for (int i = 0; i < 3; i++)
-            for (int j = 0; j < 3; j++)
-            {
-                float u = 0.2f + i * 0.9f, v = 0.2f + j * 0.75f;
-                Cell(s, u, v, u + 0.8f, v + 0.62f, 0.1f);
-            }
+        for (int i = 0; i < 9; i++) // filled along each row, the lowest first
+        {
+            float u = 0.2f + i % 3 * 0.9f, v = 0.2f + i / 3 * 0.75f;
+            Cell(s, u, v, u + 0.8f, v + 0.62f, 0.1f, false, i, 9);
+        }
         CapacitorSides(s, 'B');
     }
 
@@ -182,7 +182,7 @@ public static partial class Looks
         // Fins on the front, standing in a sunk panel, wall to wall across it.
         var fins = s.Recess(Hole("+z", R(0.15f, 0.2f, 2.3f, 2.19f), 0.08f, ST));
         for (int i = 0; i < 9; i++) fins.Stand(R(0.15f, 0.2f + i * 0.24f, 2.3f, 0.27f + i * 0.24f), DK);
-        Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f);
+        Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f, true);
         CapacitorSides(s, 'C');
     }
 
@@ -332,7 +332,7 @@ public static partial class Looks
 
     // ==================================================================== LIFE (green)
     /// <summary>Life Support's display, over its working front.</summary>
-    static void AirDisplay(Sheet s) => s.Display(0.7f, 2.56f, 1.85f, 2.76f).Inlay(R(0.75f, 2.61f, 1.8f, 2.71f), GRN, true);
+    static void AirDisplay(Sheet s) => s.Display(0.7f, 2.56f, 1.85f, 2.76f).Gauge(Reading.Air, 0.75f, 2.61f, 1.8f, 2.71f, GRN);
 
     static void LsA(Sheet s, float W, float H, float D)
     {
@@ -437,7 +437,7 @@ public static partial class Looks
 
     static void WarpB(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(1, H); s.Rect("+z", 0.3f, 0.55f, 2.7f, 1.35f, DK); s.Rect("+z", 0.5f, 0.82f, 2.5f, 1.08f, BLU, true);
+        s.Body(); s.Tier(1, H); s.Display(0.3f, 0.55f, 2.7f, 1.35f).Gauge(Reading.Warp, 0.5f, 0.82f, 2.5f, 1.08f, BLU);
         foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
     }
 
@@ -459,7 +459,8 @@ public static partial class Looks
     static void FoldA(Sheet s, float W, float H, float D)
     {
         s.Body(Hole("+z", Octagon(0.6f, 0.35f, 2.4f, 2.75f, 0.3f), 1.1f));
-        s.Rect("+z", 0.32f, 0.75f, 0.46f, 2.25f, BLU, true); s.Rect("+z", 2.54f, 0.75f, 2.68f, 2.25f, BLU, true); s.Tier(1, H);
+        foreach (float u in new[] { 0.28f, 2.5f }) s.Display(u, 0.71f, u + 0.22f, 2.29f).Gauge(Reading.Fold, u + 0.04f, 0.75f, u + 0.18f, 2.25f, BLU, true);
+        s.Tier(1, H);
         s.Rect("+x", 0.2f, 0.2f, 0.4f, 2.8f, DP); s.Rect("+x", 2.6f, 0.2f, 2.8f, 2.8f, DP);
         s.Layer = -1;
         s.Box(1.25f, 0.35f, 2.25f, 1.75f, 0.7f, 2.75f, DK);                                                    // lower clamp, on the niche floor
@@ -473,7 +474,7 @@ public static partial class Looks
 
     static void FoldB(Sheet s, float W, float H, float D)
     {
-        s.Box(0, 0, 0, W, 0.3f, D, ST); s.Rect("+z", 0.6f, 0.09f, W - 0.3f, 0.21f, BLU, true);
+        s.Box(0, 0, 0, W, 0.3f, D, ST); s.Display(0.56f, 0.06f, W - 0.26f, 0.24f).Gauge(Reading.Fold, 0.6f, 0.09f, W - 0.3f, 0.21f, BLU);
         foreach (var (x, z) in new[] { (0f, 0f), (W - 0.25f, 0f), (0f, D - 0.25f), (W - 0.25f, D - 0.25f) }) s.Box(x, 0.3f, z, x + 0.25f, H, z + 0.25f, DP);
         foreach (var (x0, z0, x1, z1) in new[] { (0.25f, 0f, W - 0.25f, 0.25f), (0.25f, D - 0.25f, W - 0.25f, D), (0f, 0.25f, 0.25f, D - 0.25f), (W - 0.25f, 0.25f, W, D - 0.25f) })
             s.Box(x0, H - 0.25f, z0, x1, H, z1, MID);                                                       // top frame, post to post
@@ -498,7 +499,7 @@ public static partial class Looks
     // ==================================================================== DEFENCE (cyan)
     static void Plinth(Sheet s, float W, float D, float h)
     {
-        s.Box(0, 0, 0, W, h, D, ST); s.Tier(2, h); s.Rect("+z", 0.8f, h * 0.25f, W - 0.2f, h * 0.25f + 0.14f, CYN, true);
+        s.Box(0, 0, 0, W, h, D, ST); s.Tier(2, h); s.Display(0.76f, h * 0.25f - 0.04f, W - 0.16f, h * 0.25f + 0.18f).Gauge(Reading.Shield, 0.8f, h * 0.25f, W - 0.2f, h * 0.25f + 0.14f, CYN);
     }
 
     static void ShA(Sheet s, float W, float H, float D)

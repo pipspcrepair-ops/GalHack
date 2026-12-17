@@ -147,6 +147,20 @@ public static partial class Looks
                 return this;
             }
 
+            /// <summary>
+            /// A bar on a display's pane, lit as far as a reading goes: filling to the right, or <paramref name="up"/>; one of several that
+            /// share the reading out shows it <paramref name="from"/> one share <paramref name="to"/> another.
+            /// </summary>
+            public Rec Gauge(Reading shows, float u0, float v0, float u1, float v1, uint col, bool up = false, float from = 0, float to = 1)
+            {
+                Part bar = Add(new List<Polygon> { Relief.Flat(On(R(u0, v0, u1, v1), Depth), _d.Normal()) }, col, true);
+                bar.Finish = new PartFinish
+                {
+                    Color = col, Texture = FaceTexture.Smooth, Gauge = Structures.Gauge.Between(shows, On(u0, v0, Depth), up ? On(u0, v1, Depth) : On(u1, v0, Depth), from, to),
+                };
+                return this;
+            }
+
             /// <summary>A sign of the set painted on its back (<see cref="Sheet.Sign"/>): its middle in the mouth's (u, v), its width in true metres, <paramref name="on"/> the back's colour.</summary>
             public Rec Sign(string name, float u, float v, float size, uint on)
             {
