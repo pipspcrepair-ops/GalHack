@@ -18,7 +18,6 @@ public sealed partial class Staging
     {
         Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.ClockScale = 0;
         _game.Visor.Visible = false;
         string dir = _args.GetValueOrDefault("dir", ".");
         Catalogue cat = _game.Zone.Data.Catalogue;

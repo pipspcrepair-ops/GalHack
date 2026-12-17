@@ -20,14 +20,15 @@ namespace Slice.Tests;
 /// over it, and the test checks every device is on screen. Run windowed, never headless:
 ///   godot-q.ps1 -Console -After --settings=PATH [--screen=N] --path prototypes/slice res://tests/DeviceRoomPerf.tscn
 /// With --settings (the owner's), full screen and vsync on, as he plays; without, vsync off and no cap. --shot=PATH saves the view;
-/// --bare=1 times the same deck and tower with no devices on it, the baseline.
+/// --bare=1 times the same deck and tower with no devices on it, the baseline; --devices=50 goes round the looks again till so many stand
+/// there; --minspec=1 is the 4-core stand-in (<see cref="MinSpec"/>).
 /// Prints p50, p95 and the worst frame, and the renderer's own CPU and GPU time.
 /// </summary>
 public partial class DeviceRoomPerf : Node
 {
     const int Warm = 180, Frames = 900;
     const double Budget = 1000.0 / 60.0;
-    const int Deck = 26; // cells across the deck, x
+    int Deck => _args.ContainsKey("devices") ? 40 : 26; // cells across the deck, x
 
     Game.Game _game;
     Driver _drive;
@@ -46,6 +47,7 @@ public partial class DeviceRoomPerf : Node
             int eq = arg.IndexOf('=');
             if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
         }
+        MinSpec.Apply(_args);
         if (_args.ContainsKey("settings"))
         {
             if (_args.TryGetValue("screen", out string screen)) DisplayServer.WindowSetCurrentScreen(int.Parse(screen));
@@ -66,8 +68,13 @@ public partial class DeviceRoomPerf : Node
         _run = Scenario().GetEnumerator();
     }
 
+    /// <summary>The room: kept charged, so what moves while it has power moves.</summary>
+    Vessel _room;
+
     public override void _PhysicsProcess(double delta)
     {
+        MinSpec.Hold();
+        if (_room != null) _room.Power.ChargeMJ = _room.Power.CapacityMJ; // STAGING
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -128,7 +135,9 @@ public partial class DeviceRoomPerf : Node
         var placed = new List<(string Name, N.Vector3 Centre)>();
         int x0 = 0, z0 = 0, rowDepth = 0;
         bool bare = _args.ContainsKey("bare"); // --bare=1: the same deck and tower with no devices, the baseline
-        foreach (var (t, style, name) in Moving(cat).Where(_ => !bare))
+        List<(BlockType Type, int Style, string Name)> moving = Moving(cat);
+        int count = _args.TryGetValue("devices", out string many) ? int.Parse(many) : moving.Count;
+        foreach (var (t, style, name) in Enumerable.Range(0, bare ? 0 : count).Select(i => moving[i % moving.Count]))
         {
             Int3 size = Footprint.WorldSize(t, Orientations.Identity);
             if (x0 + size.X > Deck) { x0 = 0; z0 += rowDepth + 1; rowDepth = 0; }
@@ -154,6 +163,7 @@ public partial class DeviceRoomPerf : Node
         Vector3 ground = play.FlatSpot(_game.Start, 40f, span: 34f);
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
+        _room = v;
         Check(bare || placed.Count >= 21, $"{placed.Count} moving looks on the deck, one per kind and style: {string.Join(", ", placed.Select(p => p.Name))}");
 
         // ---- Up the tower, looking down over the deck -----------------------------------------------------------------
@@ -170,6 +180,12 @@ public partial class DeviceRoomPerf : Node
         {
             Image view = GetViewport().GetTexture().GetImage();
             GD.Print(view.SavePng(shot) == Error.Ok ? $"saved {shot}" : $"could not save {shot}");
+        }
+
+        if (!bare)
+        {
+            var turning = s.Devices().Where(d => s.SpoolAt(d.pos) != null).ToList();
+            GD.Print($"  {turning.Count} with a clock of their own, {turning.Count(d => s.SpoolAt(d.pos).Speed > 0)} turning, powered {v.Powered}");
         }
 
         // ---- The frames ----------------------------------------------------------------------------------------------

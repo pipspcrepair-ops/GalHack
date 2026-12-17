@@ -323,7 +323,7 @@ public partial class BuildTest
             "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
         bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;
-        var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && Kind(t) != "fabricator" && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList(); // (a fabricator's stacked one only shows its bands, steady: nothing on it moves idle)
+        var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && !Kind(t).StartsWith("fabricator") && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList(); // (a fabricator's stacked one only shows its bands, steady: nothing on it moves idle)
         Check(still.Count == 0, $"every kind the sheet says moves has a moving piece ({string.Join(", ", still)})");
 
         var (swept, outside) = Sweep(Looks(kinds));
