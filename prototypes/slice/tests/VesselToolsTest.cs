@@ -715,21 +715,23 @@ public partial class VesselToolsTest : Node
     /// </summary>
     IEnumerable<int> Across(Catalogue cat, float g)
     {
-        foreach (string id in new[] { "harvester-t1", "harvester-t2", "harvester-t3" })
+        bool timed = OS.GetCmdlineUserArgs().Contains("--time");
+        if (timed) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        foreach (string id in timed ? new[] { "harvester-t3", "harvester-t1" } : new[] { "harvester-t1", "harvester-t2", "harvester-t3" })
         {
             GD.Print($"-- {id} mows its whole width --");
             float half = cat.Type(id).Size.X / 2f, lateral = Nose(cat, id).X + half - 0.5f, face = 0.5f - Nose(cat, id).Z, reach = _game.Zone.Data.Rules.Working[id].Reach;
             Vector3 start = _game.Start;
             float Natural(Vector3 p) => _game.Zone.Grounds.Natural(p.X, p.Z);
             // (flat as far as its drum reaches: the thickest growth of the flat spots, its nose over it)
-            Vector3 spot = Enumerable.Range(0, 400).Select(i => _game.Zone.Grounds.NaturalAt(start.X + MathF.Cos(i * 0.7f) * (60f + i * 0.6f), start.Z + MathF.Sin(i * 0.7f) * (60f + i * 0.6f)))
+            Vector3 spot = Enumerable.Range(0, 400).Select(i => _game.Zone.Grounds.NaturalAt(start.X + MathF.Cos(i * 0.7f) * (60f + i * 1.3f), start.Z + MathF.Sin(i * 0.7f) * (60f + i * 1.3f)))
                 .Where(p => p.Y > _game.Zone.Planet.Source.WaterLevel + 1f && _game.Zone.Places.PlaceAt(p) == null
                     && Enumerable.Range(0, 16).All(k => MathF.Abs(Natural(p + Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 16f) * (half + 1f) * (k % 2 == 0 ? 1f : 0.5f)) - p.Y) < 0.8f))
-                .OrderByDescending(p => _game.Zone.Streamer.FloraNear(p + Vector3.Forward * (face + reach * 0.5f), half).Count(f => !SurfaceZone.IsBoulder(f.Kind) && !TreeFx.IsTree(f.Kind)
+                .OrderByDescending(p => _game.Zone.Streamer.FloraNear(p + Vector3.Forward * (face + reach * 0.5f), half).Count(f => !SurfaceZone.IsBoulder(f.Kind) && (timed || !TreeFx.IsTree(f.Kind))
                     && f.Root.Z < p.Z - face && f.Root.Z > p.Z - face - reach)).FirstOrDefault();
             if (spot == default) spot = _play.FlatSpot(start, 70f, span: half + 4f);
-            // (trees and boulders would hold the rig up or topple on it, and anything under its deck: the smaller growth before its drum stays)
-            var stays = _game.Zone.Streamer.FloraNear(spot, half + 12f).Where(p => !SurfaceZone.IsBoulder(p.Kind) && !TreeFx.IsTree(p.Kind) && p.Root.Z < spot.Z - face + 0.5f).Select(p => p.Id).ToHashSet();
+            // (trees and boulders would hold the rig up or topple on it, and anything under its deck: the smaller growth before its drum stays; timed, its trees too)
+            var stays = _game.Zone.Streamer.FloraNear(spot, half + 12f).Where(p => !SurfaceZone.IsBoulder(p.Kind) && (timed || !TreeFx.IsTree(p.Kind)) && p.Root.Z < spot.Z - face + 0.5f).Select(p => p.Id).ToHashSet();
             foreach (var (solid, off) in _game.Zone.Streamer.SolidsNear(spot, half + 12f, canopies: true).ToList())
                 if (!stays.Contains(solid.Id)) _game.Zone.Fell(solid.Id, solid.Center + off);
             Vessel v = null;
@@ -756,18 +758,33 @@ public partial class VesselToolsTest : Node
                 Shot($"{id}-before.png");
                 _game.Survivor.Sit(v);
             }
-            if (OS.GetCmdlineUserArgs().Contains("--time"))
+            if (timed)
             {
                 DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+                foreach (int x in _drive.Wait(60)) yield return x; // (the window's own change over)
                 _drawn = new List<double>();
-                foreach (int x in _drive.Wait(180)) yield return x;
+                foreach (int x in _drive.Wait(240)) yield return x;
             }
-            List<double> before = _drawn;
+            List<double> before = _drawn, driven = null;
+            if (timed) GD.Print($"  (standing: {Went()})");
             foreach (int x in Press(v, "harvesters")) yield return x;
             if (_drawn != null) _drawn = new List<double>();
+            _went.Clear();
             foreach (int x in Hold(60 * 4)) yield return x;
-            List<double> during = _drawn;
+            List<double> during = _drawn?.ToList(); // (as long as the frames standing)
+            if (timed) GD.Print($"  (mowing: {Went()})");
             foreach (int x in Hold(60 * 6)) yield return x;
+            if (timed)
+            {
+                // (pushed on at 4 m/s, blades running, through what grows there: the rig has no engine of its own)
+                int felled = v.Bar.Work.Felled;
+                N.Vector3 from = v.Body.Position;
+                _drawn = new List<double>();
+                _went.Clear();
+                foreach (int x in Hold(60 * 10, () => v.Body.Velocity = front with { Y = 0f } * 4f + N.Vector3.UnitY * v.Body.Velocity.Y)) yield return x;
+                driven = _drawn.ToList();
+                GD.Print($"  (driven {(v.Body.Position - from).Length():F0} m on, {v.Bar.Work.Felled - felled} plants mowed: {Went()})");
+            }
             _drawn = null;
             v.Bar.Picked.Remove("harvesters");
             foreach (int x in _drive.Wait(10)) yield return x;
@@ -777,9 +794,10 @@ public partial class VesselToolsTest : Node
             Check(missed.Count == 0 && left == 0, $"{id}, {2 * half:F0} m wide, takes the bodies before both ends of its drum and its middle{(missed.Count > 0 ? $", but not {string.Join(", ", missed)} (they lay {lay} from its drum's middle)" : "")}, and {growth.Count - left} of the {growth.Count} plants its sweep covers{span}");
             if (before != null)
             {
-                static string Of(List<double> ms) => ms.Count == 0 ? "none" : $"middle {ms.Order().ElementAt(ms.Count / 2):F1}, slowest in twenty {ms.Order().ElementAt(ms.Count * 19 / 20):F1}, worst {ms.Max():F1} ms over {ms.Count} frames";
+                static string Of(List<double> ms) => ms.Count == 0 ? "none" : $"middle {ms.Order().ElementAt(ms.Count / 2):F1}, slowest in twenty {ms.Order().ElementAt(ms.Count * 19 / 20):F1}, worst {ms.Max():F1} ms over {ms.Count} frames; past 16.7 ms: {string.Join(", ", ms.Select((m, i) => (Ms: m, At: ms.Take(i).Sum() / 1000.0)).Where(f => f.Ms > 16.7).Take(12).Select(f => $"{f.Ms:F0} at {f.At:F2} s"))}";
                 GD.Print($"  frames standing: {Of(before)}");
                 GD.Print($"  frames mowing:   {Of(during)}");
+                GD.Print($"  mowing, driven:  {Of(driven)}");
                 DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
             }
             foreach (int x in Frame(middle.ToGodot(), beside)) yield return x;
@@ -792,12 +810,28 @@ public partial class VesselToolsTest : Node
 
     /// <summary>Each frame drawn while this is kept, ms from the one before.</summary>
     List<double> _drawn;
+    /// <summary>Where those frames' time went, ms: the game's own and a physics tick's (the engine gives each second's worst), drawing on the processor and on the card.</summary>
+    readonly List<(double Game, double Tick, double Cpu, double Gpu)> _went = new();
+
+    string Went()
+    {
+        double Mid(Func<(double Game, double Tick, double Cpu, double Gpu), double> of) => _went.Count == 0 ? 0 : _went.Select(of).Order().ElementAt(_went.Count / 2);
+        string s = $"each second's worst, game {Mid(w => w.Game):F1} and physics tick {Mid(w => w.Tick):F1}; drawing {Mid(w => w.Cpu):F1} on the processor and {Mid(w => w.Gpu):F1} on the card";
+        _went.Clear();
+        return s;
+    }
     long _frame;
 
     public override void _Process(double delta)
     {
         long now = Stopwatch.GetTimestamp();
-        if (_frame != 0) _drawn?.Add(Stopwatch.GetElapsedTime(_frame, now).TotalMilliseconds);
+        if (_frame != 0 && _drawn != null)
+        {
+            _drawn.Add(Stopwatch.GetElapsedTime(_frame, now).TotalMilliseconds);
+            Rid view = GetViewport().GetViewportRid();
+            _went.Add((Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0, Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0,
+                RenderingServer.ViewportGetMeasuredRenderTimeCpu(view) + RenderingServer.GetFrameSetupTimeCpu(), RenderingServer.ViewportGetMeasuredRenderTimeGpu(view)));
+        }
         _frame = now;
     }
 
