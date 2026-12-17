@@ -5,8 +5,8 @@ using System.Numerics;
 namespace GalHack.Structures;
 
 /// <summary>
-/// What the warp and fold drives' other sides show (F8 "A component can be told from any side"): style A's from the owner's approved
-/// sheets (F:\Galhack test\f8-device-sides). Each is drawn 3 m high (the fold drive 6 m), at its own proportions on every tier.
+/// What the warp and fold drives' other sides show (F8 "A component can be told from any side"): from the owner's approved sheets
+/// (F:\Galhack test\f8-device-sides and f8b-drives). Each is drawn 3 m high (the fold drive 6 m), at its own proportions on every tier.
 /// </summary>
 public static partial class Looks
 {
@@ -118,9 +118,9 @@ public static partial class Looks
         foreach (float u in Spread(4, 0.6f, end - 0.1f)) left.Turned(true, 1.5f, 1.0f, MID, 6, (u - 0.07f, 0.96f), (u + 0.07f, 0.96f));
 
         var right = s.Face("+x", "two pumps and the pipe between them").At((d - end) * q, 0, q).Cut(0, 0.4f, end - 0.5f, 2.6f, 0.34f);
-        right.Rod(true, 2.2f, 0.18f, 0.15f, 0, end - 0.5f, LT);
+        right.Rod(true, 2.2f, 0.17f, 0.13f, 0, end - 0.5f, LT);
         foreach (float u in Spread(2, 0, end - 0.5f))
-            right.Rod(false, u + 0.36f, 0.19f, 0.13f, 1.1f, 2.2f, LT).Disc(u, 1.1f, 0.56f, 0.2f, MID, 32).Disc(u, 1.1f, 0.3f, 0.27f).Disc(u, 1.1f, 0.12f, 0.32f, LT, 6).Bolts(u, 1.1f, 0.45f, 8, 0.04f, 0.24f);
+            right.Rod(false, u + 0.36f, 0.18f, 0.11f, 1.1f, 2.2f, LT).Disc(u, 1.1f, 0.56f, 0.2f, MID, 32).Disc(u, 1.1f, 0.3f, 0.27f).Disc(u, 1.1f, 0.12f, 0.32f, LT, 6).Bolts(u, 1.1f, 0.45f, 8, 0.04f, 0.24f);
 
         // Beside the bores the hull is thin: a shallow vent on the tube's side, two bolted straps on the pumps'.
         s.Face("-x", "a coil tube in its hexagon collars").At(0, 0, q).Cut(end + 0.2f, 0.6f, d - 0.4f, 2.4f, 0.08f).Louvre(true, end + 0.2f, 0.6f, d - 0.4f, 2.4f, 8, DK, 0.012f);

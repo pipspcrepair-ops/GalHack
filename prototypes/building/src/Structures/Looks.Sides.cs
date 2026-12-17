@@ -236,11 +236,11 @@ public static partial class Looks
 
             // ---- pieces lying in it
 
-            /// <summary>A hose or pipe through points (u, v, w in from the face), its corners rounded to <paramref name="bend"/>, its ends open against what they meet.</summary>
+            /// <summary>A hose or pipe through points (u, v, w in from the face), its corners rounded to <paramref name="bend"/>, its ends open against what they meet; its radius and bend in the recess's units, as a rod's.</summary>
             public Rec Hose(float r, uint col, float bend, params (float U, float V, float W)[] path)
             {
-                if (path.Min(p => p.W) - r < Least) throw new ArgumentException($"a hose {path.Min(p => p.W) - r} in from its face, past it");
-                foreach (List<Polygon> run in _s.Swept(path.Select(p => _s.ToTrue(On(p.U, p.V, p.W))).ToArray(), r, bend)) Add(run, col);
+                if (path.Min(p => p.W) - r * _unit / _inward < Least) throw new ArgumentException($"a hose {path.Min(p => p.W) - r * _unit / _inward} in from its face, past it");
+                foreach (List<Polygon> run in _s.Swept(path.Select(p => _s.ToTrue(On(p.U, p.V, p.W))).ToArray(), r * _unit, bend * _unit)) Add(run, col);
                 return this;
             }
 
