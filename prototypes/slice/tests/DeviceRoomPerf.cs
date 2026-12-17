@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using GalHack.Claims;
+using GalHack.Items;
+using GalHack.Items.Production;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -21,8 +23,8 @@ namespace Slice.Tests;
 ///   godot-q.ps1 -Console -After --settings=PATH [--screen=N] --path prototypes/slice res://tests/DeviceRoomPerf.tscn
 /// With --settings (the owner's), full screen and vsync on, as he plays; without, vsync off and no cap. --shot=PATH saves the view;
 /// --bare=1 times the same deck and tower with no devices on it, the baseline; --devices=50 goes round the looks again till so many stand
-/// there; --minspec=1 is the 4-core stand-in (<see cref="MinSpec"/>).
-/// Prints p50, p95 and the worst frame, and the renderer's own CPU and GPU time.
+/// there; --kind=constructor fills it with every tier of one function instead, the fabricators making something; --minspec=1 is the 4-core stand-in (<see cref="MinSpec"/>).
+/// Prints p50, p95 and the worst frame, and the renderer's own CPU and GPU time, beside the same view with the room hidden.
 /// </summary>
 public partial class DeviceRoomPerf : Node
 {
@@ -144,7 +146,7 @@ public partial class DeviceRoomPerf : Node
                 for (int z = 0; z < size.Z; z++) deck.Set(new Int3(x, 0, z), plate);
             return Building.Place(deck, Int3.UnitY - Footprint.Box(t, Orientations.Identity).min, Building.Make(deck, t), Claim.None) == PlaceError.None;
         }
-        List<(BlockType Type, int Style, string Name)> moving = Moving(cat).Where(m => OnDeck(m.Type)).ToList();
+        List<(BlockType Type, int Style, string Name)> moving = (_args.TryGetValue("kind", out string kind) ? cat.Types.Skip(1).Where(t => t.Function == kind).Select(t => (Type: t, Style: 0, Name: t.Id)).ToList() : Moving(cat)).Where(m => OnDeck(m.Type)).ToList();
         int count = _args.TryGetValue("devices", out string many) ? int.Parse(many) : moving.Count;
         foreach (var (t, style, name) in Enumerable.Range(0, bare ? 0 : count).Select(i => moving[i % moving.Count]))
         {
@@ -173,6 +175,14 @@ public partial class DeviceRoomPerf : Node
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         _room = v;
+        if (kind == "constructor")
+        {
+            // STAGING: an order each, long enough to outlast the frames, and what it takes.
+            v.Storage.CapacitySu = 1e6;
+            v.Storage.Add("iron-bar", 20000);
+            v.Storage.Add("graphite", 20000);
+            foreach (Constructor c in v.Machines.Values) c.Order("iron-plate", 2000);
+        }
         Check(bare || placed.Count >= 15, $"{placed.Count} moving looks on the deck, those that stand on one: {string.Join(", ", placed.Select(p => p.Name))}");
 
         // ---- Up the tower, looking down over the deck -----------------------------------------------------------------
@@ -184,7 +194,8 @@ public partial class DeviceRoomPerf : Node
         foreach (int x in _drive.Wait(120)) yield return x;
         Camera3D eye = GetViewport().GetCamera3D();
         var offScreen = placed.Where(p => !eye.IsPositionInFrustum(v.ToWorld(p.Centre * cell))).Select(p => p.Name).ToList();
-        Check(offScreen.Count == 0, $"every device on screen from the tower ({placed.Count - offScreen.Count} of {placed.Count}; off: {string.Join(", ", offScreen)})");
+        if (kind != null) GD.Print($"  {placed.Count - offScreen.Count} of {placed.Count} on screen from the tower"); // one kind's deck may run wider than the view
+        else Check(offScreen.Count == 0, $"every device on screen from the tower ({placed.Count - offScreen.Count} of {placed.Count}; off: {string.Join(", ", offScreen)})");
         if (_args.TryGetValue("shot", out string shot))
         {
             Image view = GetViewport().GetTexture().GetImage();
@@ -195,17 +206,28 @@ public partial class DeviceRoomPerf : Node
         {
             var turning = s.Devices().Where(d => s.SpoolAt(d.pos) != null).ToList();
             GD.Print($"  {turning.Count} with a clock of their own, {turning.Count(d => s.SpoolAt(d.pos).Speed > 0)} turning, powered {v.Powered}");
+            if (kind == "constructor") Check(turning.Count > 0 && turning.All(d => s.SpoolAt(d.pos).Speed > 0), "every fabricator is working");
         }
 
         // ---- The frames ----------------------------------------------------------------------------------------------
-        _times = new List<double>();
-        while (_times.Count < Warm) yield return 0;
-        _times.Clear(); _cpu.Clear(); _gpu.Clear();
-        while (_times.Count < Frames) yield return 0;
+        IEnumerable<int> Timed()
+        {
+            _times = new List<double>();
+            while (_times.Count < Warm) yield return 0;
+            _times.Clear(); _cpu.Clear(); _gpu.Clear();
+            while (_times.Count < Frames) yield return 0;
+        }
         static double At(List<double> l, double q) { var o = l.OrderBy(t => t).ToList(); return o[Math.Min(o.Count - 1, (int)(q * o.Count))]; }
+        // The same view in the same world without the room first: what is over it is the room's own cost.
+        v.Node.Visible = false;
+        foreach (int x in Timed()) yield return x;
+        double alone = At(_times, 0.5), aloneCpu = At(_cpu, 0.5), aloneGpu = At(_gpu, 0.5);
+        GD.Print($"PERF the same view, the room hidden: frame p50 {alone:F2} ms, p95 {At(_times, 0.95):F2} ms; renderer CPU p50 {aloneCpu:F2} ms, GPU p50 {aloneGpu:F2} ms");
+        v.Node.Visible = true;
+        foreach (int x in Timed()) yield return x;
         double p50 = At(_times, 0.5), p95 = At(_times, 0.95), worst = _times.Max();
         GD.Print($"PERF device room{(bare ? " bare" : "")} ({placed.Count} moving devices in view, {window.X} x {window.Y}, {(_args.ContainsKey("settings") ? "owner's settings" : "vsync off")}): " +
-                 $"frame p50 {p50:F2} ms, p95 {p95:F2} ms, worst {worst:F2} ms over {Frames}; renderer CPU p50 {At(_cpu, 0.5):F2} p95 {At(_cpu, 0.95):F2} ms, GPU p50 {At(_gpu, 0.5):F2} p95 {At(_gpu, 0.95):F2} ms");
+                 $"frame p50 {p50:F2} ms, p95 {p95:F2} ms, worst {worst:F2} ms over {Frames}; renderer CPU p50 {At(_cpu, 0.5):F2} p95 {At(_cpu, 0.95):F2} ms, GPU p50 {At(_gpu, 0.5):F2} p95 {At(_gpu, 0.95):F2} ms; the room itself: CPU {At(_cpu, 0.5) - aloneCpu:F2} ms, GPU {At(_gpu, 0.5) - aloneGpu:F2} ms");
         Check(p95 <= Budget * 1.05, $"the frame keeps within 16.7 ms{(bare ? " on the bare deck" : "")}: p95 {p95:F2} ms");
     }
 }
