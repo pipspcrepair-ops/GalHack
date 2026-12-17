@@ -313,6 +313,7 @@ public static partial class Looks
         }
         s.Moving = null;
         s.Leaf = false;
+        DoorSides(s, side * s.TrueW / W, s.TrueH / 50f);
     }
 
     static readonly PartFinish DoorLamp = new() { Color = GRN, Unpowered = RED, Texture = FaceTexture.Smooth };
@@ -387,6 +388,7 @@ public static partial class Looks
             }
         }
         s.Moving = null; s.Layer = 0;
+        DeconSides(s, jaws: false);
     }
 
     static void DecB(Sheet s, float W, float H, float D)
@@ -400,6 +402,7 @@ public static partial class Looks
         for (int i = 0; i < 4; i++) s.Frustum(1, 0.5875f + i * 0.275f, 1.8f, 0.01f, 0.14f, 1.075f, 1.39f, 0xd5dae2, 4);
         s.Moving = null;
         s.Box(0.25f, 1.35f, 1.6f, 1.75f, 1.65f, 1.98f, DK); s.Layer = 0;
+        DeconSides(s, jaws: true);
     }
 
     // ==================================================================== TRAVEL (blue)
