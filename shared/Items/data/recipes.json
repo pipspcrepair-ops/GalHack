@@ -31,7 +31,7 @@
     { "make": "gravium-ingot",    "count": 1, "from": { "gravium-ore": 3 },               "seconds": 4,   "tier": 2 },
     { "make": "fold-crystal",     "count": 1, "from": { "fold-crystal-raw": 2 },          "seconds": 5,   "tier": 0 },
     { "make": "emberite",         "count": 1, "from": { "emberite-ore": 2 },              "seconds": 6,   "tier": 2 },
-    { "make": "starsilver-bar",   "count": 1, "from": { "starsilver-ore": 3 },            "seconds": 6,   "tier": 2 },
+    { "make": "starsilver-bar",   "count": 1, "from": { "starsilver-ore": 3 },            "seconds": 6,   "tier": 1 },
     { "make": "voidglass",        "count": 1, "from": { "voidglass-shard": 2 },           "seconds": 8,   "tier": 3 },
     { "make": "stormcore",        "count": 1, "from": { "stormcore-nodule": 2 },          "seconds": 8,   "tier": 3 },
     { "make": "rimefire",         "count": 1, "from": { "rimefire-crystal": 2 },          "seconds": 8,   "tier": 3 },
@@ -63,7 +63,7 @@
     // the field emitter's fold crystal from high-gravity ones. The emitter is the part that gates what is built past
     // the middle tiers (owner, 16 Dec: "they're costly and require rare ores to assemble"): ten minutes at a Fabricator T2.
     { "make": "field-emitter",    "count": 1, "from": { "fold-crystal": 8, "logic-module": 4, "control-unit": 3, "winding": 6, "magnet": 4 }, "seconds": 5000, "tier": 2 },
-    { "make": "warp-coil",        "count": 1, "from": { "starsilver-bar": 4, "magnet": 4 }, "seconds": 30, "tier": 2 },
+    { "make": "warp-coil",        "count": 1, "from": { "starsilver-bar": 4, "magnet": 4 }, "seconds": 30, "tier": 1 },
     { "make": "fusion-core",      "count": 1, "from": { "emberite": 2, "magnet": 2, "machine-frame": 1 }, "seconds": 30, "tier": 3 },
     { "make": "voidglass-lens",   "count": 1, "from": { "voidglass": 1, "glass": 2 },    "seconds": 14,  "tier": 3 },
     { "make": "storm-capacitor",  "count": 1, "from": { "stormcore": 1, "winding": 2 },  "seconds": 14,  "tier": 3 },

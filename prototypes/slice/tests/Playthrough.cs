@@ -864,6 +864,19 @@ public sealed class Playthrough
             N.Vector3 close = centre + face.Vec().ToVector3() * (cell + 1f);
             foreach (int x in Drive.WalkTo(v.ToWorld(close), 0.5f, 6f)) yield return x;
         }
+        // The rest of a big block can still reach where the sleeper stands: back off it a metre at a time, as a player would, while the tool says so.
+        for (int back = 0; back < 5 && OnFace() && Game.Builder.Verdict.StartsWith("YOU"); back++)
+        {
+            N.Vector3 here = v.Body.ToLocal(Game.Survivor.Body.WorldPosition);
+            N.Vector3 off = face.Vec().Y == 0 ? face.Vec().ToVector3() : new(here.X - centre.X, 0f, here.Z - centre.Z);
+            Log($"(stepping back from {target} on {v.Name}: {Game.Builder.Verdict}, feet {here} in its frame)");
+            foreach (int x in Drive.WalkTo(v.ToWorld(here + N.Vector3.Normalize(off)), 0.3f, 4f)) yield return x;
+            foreach (N.Vector3 aim in aims)
+            {
+                foreach (int x in Drive.LookAt(v.ToWorld(aim), 6)) yield return x;
+                if (OnFace()) break;
+            }
+        }
         if (OnFace()) foreach (int x in Drive.Click()) yield return x;
         foreach (int x in Drive.Wait(2)) yield return x;
         bool ok = v.Structure.Has(target) && v.Structure.Count > before;

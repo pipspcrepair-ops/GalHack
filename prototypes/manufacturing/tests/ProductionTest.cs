@@ -180,8 +180,8 @@ public partial class ProductionTest : TestBase
         Check(small.Order("thrust-assembly").Status == OrderStatus.NeedsHigherTier, "a small constructor can't make a thrust assembly");
         Check(large.Order("thrust-assembly").Ok, "a large constructor can");
         Check(large.Order("fusion-core").Status == OrderStatus.NeedsHigherTier, "only an advanced constructor makes fusion cores");
-        Check(large.Order("warp-coil").Ok && survival.Order("warp-cell").Status != OrderStatus.NeedsHigherTier && survival.Order("fold-crystal").Status != OrderStatus.NeedsHigherTier,
-            "a large constructor makes warp coils (so both drives), and any constructor refines both drive fuels");
+        Check(small.Order("warp-coil").Ok && survival.Order("warp-cell").Status != OrderStatus.NeedsHigherTier && survival.Order("fold-crystal").Status != OrderStatus.NeedsHigherTier,
+            "a small constructor makes warp coils (so both first drives), and any constructor refines both drive fuels");
         Check(small.Order("echo-shard").Status == OrderStatus.NoRecipe, "unique finds can't be ordered");
         Check(small.Order("iron-ore").Status == OrderStatus.NoRecipe, "raw ore can't be ordered");
         double t = _items.Item("iron-plate").Recipe.Seconds;
