@@ -97,7 +97,7 @@ public partial class PoiTest
         Check(loose == 0 && bars > 20, $"bars stand out of torn concrete: {bars} cells of bars, {loose} with no face to hold them{first}");
         Check(waterBlocks == 0 && badWater == 0, $"no flooding, no water blocks: {waterBlocks} cells of water, {wet} cells under a place's own water, {badWater} of them over no floor{first}");
         Check(holed == 0 && finished > 20, $"a floor's finish lies under everything set on it: {finished} things stand on a finish kept under them, {holed} left a hole in it{first}");
-        Check(unfaced == 0 && untopped == 0 && faces > 1000, $"only a full cube hides a face: {faces} faces of floors, walls and ceilings beside things drawn, {unfaced} missing; {tops} floors under things painted with the finish round them, {untopped} holed or painted otherwise{first}");
+        Check(unfaced == 0 && untopped == 0 && faces > 1000, $"only a full cube, or a rim piece that fills it, hides a face: {faces} faces of floors, walls and ceilings beside things drawn, {unfaced} missing; {tops} floors under things painted with the finish round them, {untopped} holed or painted otherwise{first}");
 
         // The same places, young and old, gentle and violent: decay scales with the fall's age and force.
         int older = 0, greener = 0, sootier = 0, lit = 0, pairs = 0;
@@ -134,10 +134,12 @@ public partial class PoiTest
         static bool Rooted(Block b) => b.Type is BlockType.Plant or BlockType.Vine or BlockType.Growth;
         int under = 0, holes = 0;
         // What the spawn's passes set down (fixtures, dressing, decay, whoever lives there) keeps the finish under it,
-        // wherever the paving round it is still whole (not weathered or torn away there).
+        // wherever the paving round it is still whole (not weathered or torn away there), and under a roof: where the rain
+        // gets in, single boards rot away, and what falls later lies on the bare floor.
+        bool Roofed(Int3 c) => Enumerable.Range(c.Y + 1, Math.Max(0, g.Max.Y - c.Y)).Any(y => BlockInfo.Collides(g.Get(c with { Y = y }).Type));
         foreach (var (c, b) in g.Blocks())
         {
-            if (BlockInfo.IsFinish(b.Type) || Rooted(b) || !Finished(laid, c) || !Dirs.Horizontal.All(d => Finished(g, c + d.Vec()))) continue;
+            if (BlockInfo.IsFinish(b.Type) || Rooted(b) || !Finished(laid, c) || !Dirs.Horizontal.All(d => Finished(g, c + d.Vec())) || !Roofed(c)) continue;
             if (BlockInfo.IsFinish(g.Under(c).Type)) under++;
             else { holes++; note($"{p.Family.Id}: {b.Type} set at {c} took the {laid.Get(c).Type} finish under it away"); }
         }
@@ -159,8 +161,8 @@ public partial class PoiTest
     }
 
     /// <summary>
-    /// Only a full cube hides a face: meshed as a planet draws them, every floor, wall and ceiling face of a full cube
-    /// beside anything else (furniture, props, debris, bars) shows, whole: drawn itself, or, where a thing lies flush on
+    /// Only a full cube, or a round's rim piece that fills it, hides a face: meshed as a planet draws them, every floor, wall and
+    /// ceiling face of a full cube beside anything else (furniture, props, debris, bars) shows, whole: drawn itself, or, where a thing lies flush on
     /// it, drawn by that thing (whatever lies on a face is cut into it, MeshCut), never a hole; and so is every finish under a thing.
     /// </summary>
     static (int Faces, int Missing, int Tops, int MissingTops) MeshedFaces(IEnumerable<PoiInstance> places, Action<string> note)
@@ -208,7 +210,8 @@ public partial class PoiTest
                 foreach (Dir d in Dirs.All)
                 {
                     Int3 n = c + d.Vec();
-                    if (!BlockInfo.IsFullCube(g.Get(n).Type)) continue;
+                    // (Against a round's rim piece that fills the face, the face lies between two solids: the mesher's own rule.)
+                    if (!BlockInfo.IsFullCube(g.Get(n).Type) || Mesher.RimCovers(g.Rounds, b, c, (int)d.Opposite())) continue;
                     faces++;
                     if (!drawn.Contains((n, c - n)) && !Covered(onPlane, n, c - n)) { missing++; note($"{p.Family.Id}: the face of the {g.Get(n).Role} at {n} toward the {b.Type} at {c} is not drawn"); }
                 }

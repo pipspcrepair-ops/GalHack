@@ -296,24 +296,29 @@ public static partial class Looks
         inlays = inlays.Select(i => i with { U0 = Wide(i.U0), V0 = i.V0 * taller, U1 = Wide(i.U1), V1 = i.V1 * taller }).ToArray();
         if (seam is float drawnAt) seam = drawnAt * taller;
         if (window is { } was) window = (Wide(was.X0), was.Y0 * taller, Wide(was.X1), was.Y1 * taller);
-        s.Box(0, 0, 0, side, H, 1, frame); s.Box(W - side, 0, 0, W, H, 1, frame); s.Box(side, 0, 0, W - side, sill, 1, frame);
-        s.Box(side, top, 0, W - side, H, 1, frame);
+        // Each half slides into a slot in the frame (owner, 17 Dec: "some hint of recesses on the innerside of the door frame"), a little narrower than it, so it covers it.
+        float jambed = side * s.TrueW / W, headed = s.TrueH / 50f, open = s.TrueH - headed;
+        // (What takes the slots runs past the other pieces at the corners, so a half's edge lies inside it there.)
+        float post = seam == null ? H : top, beam = seam == null ? side : 0;
+        s.Box(0, 0, 0, side, post, 1, frame); if (seam == null) LeafSlot(s.On("+x"), 0.003f, open, depth, jambed);
+        s.Box(W - side, 0, 0, W, post, 1, frame); if (seam == null) LeafSlot(s.On("-x"), 0.003f, open, depth, jambed);
+        s.Box(side, 0, 0, W - side, sill, 1, frame); if (seam != null) s.Rect("+y", side, depth + 0.03f, W - side, 1 - depth - 0.03f, SlotBack); // (the sill is too thin to cut)
+        s.Box(beam, top, 0, W - beam, H, 1, frame); if (seam != null) LeafSlot(s.On("-y"), jambed, s.TrueW - jambed, depth, headed, along: true);
         s.Plane(0, 0, 0, W, H, 1);
         foreach (string f in new[] { "+z", "-z" }) s.Rect(f, W / 2 - 0.15f, H - 0.73f * head, W / 2 + 0.15f, H - 0.27f * head, GRN, true).Finish = DoorLamp;
-        // A half is cut away a hair inside the frame, so what is left of it there lies in the frame, never on its face.
-        float into = MathF.Min(0.004f, sill / 2);
+        // A half reaches the back of its slot and is cut away there; at the sill, too thin for one, it stands on it and is cut away half way in.
+        float slot = seam != null ? s.TrueY(SlotDepth(headed)) : s.TrueX(SlotDepth(jambed));
         s.Leaf = true;
         foreach (bool far in new[] { false, true })
         {
-            var (x0, y0, x1, y1) = seam is float v ? (side, far ? v : sill, W - side, far ? top : v) : (far ? W / 2 : side, sill, far ? W - side : W / 2, top);
-            float reach = ((seam != null ? y1 - y0 : x1 - x0) + into) * (far ? 1 : -1);
-            s.Moving = seam != null ? PartMotion.Leaf(s.Point(0, far ? y1 + into : y0 - into, 0), s.Vector(0, reach, 0))
-                : PartMotion.Leaf(s.Point(far ? x1 + into : x0 - into, 0, 0), s.Vector(reach, 0, 0));
+            var (x0, y0, x1, y1) = seam is float v ? (side, far ? v : sill, W - side, far ? top + slot : v) : (far ? W / 2 : side - slot, sill, far ? W - side + slot : W / 2, top);
+            float end = seam != null ? far ? y1 : y0 - sill / 2 : far ? x1 : x0, reach = end - (seam != null ? far ? y0 : y1 : far ? x0 : x1);
+            s.Moving = seam != null ? PartMotion.Leaf(s.Point(0, end, 0), s.Vector(0, reach, 0)) : PartMotion.Leaf(s.Point(end, 0, 0), s.Vector(reach, 0, 0));
             s.Panel(x0, y0, depth, x1, y1, 1 - depth, leaf, inlays, window is { } w && w.X0 > x0 && w.X1 < x1 && w.Y0 > y0 && w.Y1 < y1 ? w : null);
         }
         s.Moving = null;
         s.Leaf = false;
-        DoorSides(s, side * s.TrueW / W, s.TrueH / 50f);
+        DoorSides(s, jambed, headed);
     }
 
     static readonly PartFinish DoorLamp = new() { Color = GRN, Unpowered = RED, Texture = FaceTexture.Smooth };

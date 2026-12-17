@@ -69,7 +69,24 @@ public static partial class Looks
     }
 
     // ==================================================================== Doors: the latch in each jamb, the closer in the head
-    /// <summary>A door's frame seen edge on, <paramref name="jamb"/> and <paramref name="head"/> true metres thick: its relief goes a little over half way into them, so the thin frame stays whole behind it.</summary>
+    const uint SlotBack = 0x14171c;
+
+    /// <summary>How deep the slot goes into a frame <paramref name="deep"/> thick: a third of it, 6 cm at most.</summary>
+    static float SlotDepth(float deep) => MathF.Min(0.06f, deep / 3);
+
+    /// <summary>
+    /// The slot a door's half slides into, from end to end of the inside of its frame, two guide rails along it, short of its ends; <paramref name="deep"/>
+    /// the true thickness of the frame there.
+    /// </summary>
+    static void LeafSlot(Sheet.Side frame, float from, float to, float depth, float deep, bool along = false)
+    {
+        float a = depth + 0.03f, b = 1 - a, cut = SlotDepth(deep), rail = (b - a) / 4;
+        var slot = along ? frame.Cut(from, a, to, b, cut, SlotBack) : frame.Cut(a, from, b, to, cut, SlotBack);
+        foreach (float m in new[] { a + rail, b - rail })
+            if (along) slot.Pad(from + 0.03f, m - 0.02f, to - 0.03f, m + 0.02f, cut * 0.45f, MID); else slot.Pad(m - 0.02f, from + 0.03f, m + 0.02f, to - 0.03f, cut * 0.45f, MID);
+    }
+
+    /// <summary>A door's frame seen edge on, <paramref name="jamb"/> and <paramref name="head"/> true metres thick: its relief goes half way into them, since the leaf's slot (<see cref="LeafSlot"/>) comes the other way.</summary>
     static void DoorSides(Sheet s, float jamb, float head)
     {
         float W = s.TrueW, H = s.TrueH;
@@ -78,7 +95,7 @@ public static partial class Looks
         int catches = (int)MathF.Round((H - 0.9f) / 1.1f) + 1;
         foreach (string f in new[] { "-x", "+x" })
         {
-            var latch = s.Face(f, "the latch's rod, gear and catches").At(0, 0, 1, MathF.Min(1, jamb * 0.6f / 0.04f)).Cut(0.3f, 0.14f, 0.7f, H - 0.2f, 0.04f);
+            var latch = s.Face(f, "the latch's rod, gear and catches").At(0, 0, 1, MathF.Min(1, jamb * 0.45f / 0.04f)).Cut(0.3f, 0.14f, 0.7f, H - 0.2f, 0.04f);
             latch.Pad(0.44f, 0.14f, 0.52f, H - 0.2f, 0.014f, MID); // the rod, a rack along it at hand height
             for (int i = 0; i < 7; i++) latch.Pad(0.52f, 0.755f + i * 0.066f, 0.55f, 0.788f + i * 0.066f, 0.012f, MID);
             latch.Gear(0.615f, 0.97f, 0.05f, 0.018f, 10, 0.02f, 0, LT);
@@ -90,7 +107,7 @@ public static partial class Looks
         }
         // The closer lies flat in the head; on a wide door its track runs on across it.
         float from = MathF.Max(0.1f, jamb + 0.03f), q = (1 - 2 * from) / 0.8f, w = (W - 2 * from) / q + 0.1f;
-        var closer = s.Face("+y", "the closer's motor and gear").At(from - 0.1f * q, 0.5f - 0.5f * q, q, head * 5.5f).Cut(0.1f, 0.28f, w, 0.72f, 0.1f);
+        var closer = s.Face("+y", "the closer's motor and gear").At(from - 0.1f * q, 0.5f - 0.5f * q, q, head * 5f).Cut(0.1f, 0.28f, w, 0.72f, 0.1f);
         closer.Pad(0.14f, 0.36f, 0.52f, 0.64f, 0.045f, MID).Pad(0.14f, 0.43f, 0.52f, 0.57f, 0.065f, MID);
         foreach (float u in new[] { 0.22f, 0.38f }) closer.Pad(u, 0.33f, u + 0.05f, 0.67f, 0.08f);
         closer.Gear(0.71f, 0.5f, 0.12f, 0.03f, 12, 0.05f).Disc(0.71f, 0.5f, 0.05f, 0.075f, LT);
