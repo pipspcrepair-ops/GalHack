@@ -382,9 +382,15 @@ public partial class ForceFieldTest : Node
                 Block b = Building.Make(s, t, null, rot);
                 var sheet = Sheet(ForceFields.DoorSheet(s, Int3.Zero, b, out Vector2 size), size);
                 var (oLo, oHi) = Box(Int3.Zero, b, new N.Vector3(left, bottom, 0f), new N.Vector3(right, top, 0f));
+                var (fLo, fHi) = Box(Int3.Zero, b, new N.Vector3(-0.5f, -0.5f, 0f), new N.Vector3(0.5f, 0.5f, 0f));
                 string at = $"{t.Id} turned {Orientations.Name(rot)}";
-                Gap(N.Vector3.Distance(sheet.Lo, oLo), $"{at}, low corner");
-                Gap(N.Vector3.Distance(sheet.Hi, oHi), $"{at}, high corner");
+                // Its edge lies in the frame (the slot its leaf slides in is drawn there): never short of the frame's inner face, never out at its back.
+                static float Off(float edge, float inner, float back) => edge > inner || inner == back ? edge - inner : edge <= back ? back - edge + 1f : 0f;
+                for (int k = 0; k < 3; k++)
+                {
+                    Gap(Off(Geometry.Get(sheet.Lo, k), Geometry.Get(oLo, k), Geometry.Get(fLo, k)), $"{at}, {"xyz"[k]} low edge");
+                    Gap(Off(-Geometry.Get(sheet.Hi, k), -Geometry.Get(oHi, k), -Geometry.Get(fHi, k)), $"{at}, {"xyz"[k]} high edge");
+                }
             }
             doors++;
         }

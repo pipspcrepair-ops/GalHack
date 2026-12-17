@@ -157,8 +157,8 @@ public sealed class MeshBuffers
             int code = (int)(c.A * 255f), flags = (int)uv2.Y;
             var slot = (Dir)(code & 7);
             vertices[i] = made.Vertices[i] + by;
-            // (a sign's is its place on its picture, wherever it stands)
-            uvs[i] = (flags & BlockMaterials.SignMark) == BlockMaterials.SignMark ? made.UVs[i]
+            // (a sign's is its place on its picture, a gauge's the share it stands for, wherever it stands)
+            uvs[i] = (flags & BlockMaterials.SignMark) == BlockMaterials.SignMark || BlockMaterials.IsGauge(flags) ? made.UVs[i]
                 : made.UVs[i] + new Vector2(cell.Dot(Rights[(int)slot]), cell.Dot(Ups[(int)slot]));
             // (its alpha says which way the face lies, and whether it is a light: ChunkMesher.AddPart)
             colors[i] = (flags >> BlockMaterials.DamageShift & 3) == 0 ? new Color(c, 1f)
@@ -841,6 +841,7 @@ public static partial class ChunkMesher
             if (style != PartStyle.Body || d.Paint[slot] == null) look = Finished(look, finish);
             if (finish.Symbol != DeviceSymbol.None) look = WithSymbol(look, finish.Symbol, _poly.AsSpan(0, points.Length), slot, size);
             if (finish.Sign is Sign paint) look = Signed(look, paint);
+            if (finish.Gauge is Gauge bar) look = Gauged(look, bar);
         }
         // Which way it faces goes in the alpha, for what is worked out where one stands (MeshBuffers.AddStanding): its pattern
         // and its wear's seed. A device's lights share one seed, so a damaged one flickers as a whole.
@@ -852,7 +853,8 @@ public static partial class ChunkMesher
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
         target.Moving = null;
-        if (part.Finish?.Sign is Sign sign) Picture(sign, bt, poly, target);
+        if (part.Finish?.Sign is Sign sign) Placed(poly, target, p => sign.On(p, bt.Size));
+        if (part.Finish?.Gauge is Gauge gauge && BlockMaterials.IsGauge(look.Flags)) Placed(poly, target, p => new(gauge.At(p), 0));
     }
 
     /// <summary>In a device's face's alpha, past its slot: it is a light.</summary>
@@ -1011,13 +1013,17 @@ public static partial class ChunkMesher
     static FaceLook Signed(FaceLook look, Sign sign) =>
         look with { Accent = (uint)sign.Layer, Flags = look.Flags & ~(1 << BlockMaterials.GlowShift | 7 << LightSettings.AnimShift) | BlockMaterials.SignMark };
 
-    /// <summary>The polygon just added shows a sign: its UV is its place on the picture, from its own points in its block's frame (the shader works out its face's).</summary>
-    static void Picture(Sign sign, BlockType t, Polygon poly, MeshBuffers into)
+    /// <summary>A bar lit as far as its reading goes: the reading rides in the accent. Out with its device's lights (broken, switched off), it is as dark as an empty one.</summary>
+    static FaceLook Gauged(FaceLook look, Gauge bar) => (look.Flags >> BlockMaterials.GlowShift & 1) == 0 ? look with { Base = Rgb(BlockMaterials.GaugeEmpty) }
+        : look with { Accent = (uint)bar.Shows, Flags = look.Flags | BlockMaterials.GaugeLamp << LightSettings.AnimShift };
+
+    /// <summary>The polygon just added has places of its own for its UV (a sign's on its picture, a gauge's share of its reading), from its own points in its block's frame (the shader works out its face's).</summary>
+    static void Placed(Polygon poly, MeshBuffers into, Func<NVec, System.Numerics.Vector2> on)
     {
         int first = into.VertexCount - poly.Points.Length;
         for (int i = 0; i < poly.Points.Length; i++)
         {
-            System.Numerics.Vector2 at = sign.On(poly.Points[i], t.Size);
+            System.Numerics.Vector2 at = on(poly.Points[i]);
             into.UVs[first + i] = new Vector2(at.X, at.Y);
         }
     }

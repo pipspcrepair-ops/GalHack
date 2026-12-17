@@ -55,7 +55,7 @@ public partial class BuildTest
     /// <summary>
     /// The owner's rule (12 Dec: "don't put displays on sides that are intended to be against a wall or on the outside"): a
     /// component with a display names its front, which is no mount or outside face; its displays and bays are on the front
-    /// only, inside the box; and it has the display a world screen fills (<see cref="DeviceDetail.DisplayOn"/>) exactly where it
+    /// only, inside the box; and a display is read (<see cref="DeviceDetail.DisplayOn"/>) exactly where it
     /// draws a window for one, a lit symbol set back behind it.
     /// </summary>
     void TestDisplayFaces()
@@ -155,7 +155,7 @@ public partial class BuildTest
         BlockType steel = all.Type("iron-plated");
         var wrong = new List<string>();
         int cases = 0;
-        foreach (BlockType t in AllDevices.Where(t => t.IsCore || t.Function == "constructor"))
+        foreach (BlockType t in AllDevices.Where(t => t.IsCore))
             for (int rot = 0; rot < Orientations.Count; rot += 5)
             {
                 var s = new Structure(all);
@@ -271,7 +271,7 @@ public partial class BuildTest
             ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
         };
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
-        var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
+        var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 1 : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
         Check(wrong.Count == 0 && styles.Keys.All(f => kinds.Any(t => t.Function == f)), $"every kind has its styles, every tier ({string.Join(", ", wrong)})");
 
         // Bores (owner, 13 Dec: "you need a hole in the barrel for bullets/rockets/projectiles to come out of. lasers don't"): a weapon whose
@@ -311,6 +311,7 @@ public partial class BuildTest
                 "scanner" or "comms" or "light" or "ladder" => m == 0,
                 "cryopod" => m == Bit(Dir.NegY),
                 "healing-booth" => m == (t.StyleName == "C" ? 0 : Bit(Dir.NegY)), // its foot; C's two runners cover none
+                "constructor" => (m & ~Bit(Dir.NegY)) == 0, // open to the room (owner, 17 Dec): its foot at most
                 _ => m == all,
             };
             return ok ? null : $"{Named(t)} seals {m:x} whole, {some:x} in part";
@@ -318,7 +319,7 @@ public partial class BuildTest
         var seals = Looks(kinds).Select(SealFault).Where(f => f != null).ToList();
         Check(seals.Count == 0, $"each style seals as the sheet labels it ({string.Join(", ", seals)})");
 
-        var moves = new[] { "generator/a", "generator/c", "gyro/b", "gyro/c", "life-support/b", "fabricator/a", "fabricator/b", "fabricator/c", "deconstructor/a", "deconstructor/b",
+        var moves = new[] { "generator/a", "generator/c", "gyro/b", "gyro/c", "fabricator/a", "deconstructor/a", "deconstructor/b",
             "warp-drive/a", "warp-drive/c", "fold-drive/a", "fold-drive/b", "scanner/a", "scanner/b", "drill/a", "drill/b", "drill/c", "mining-laser/a", "mining-laser/b",
             "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
@@ -329,12 +330,12 @@ public partial class BuildTest
         var (swept, outside) = Sweep(Looks(kinds));
         Check(swept > 0 && outside.Count == 0, $"all {swept} moving pieces stay inside their box through their whole turn or stroke ({string.Join(", ", outside.Distinct().Take(10))})");
 
-        // Tools in use only (owner, 12 Dec): a drill's bits and a harvester's drums spin up and down; every other kind's work as they always do.
-        // A teleporter's lights run only while it sends (and on the pad it sends to), up in half a second, down in one.
+        // Tools in use only (owner, 12 Dec): a drill's bits and a harvester's drums spin up and down while worked, and a teleporter's lights run only
+        // while it sends (and on the pad it sends to), up in half a second, down in one; every other kind's run by themselves while it works (17 Dec).
         bool Tool(BlockType t) => t.Function is "drill" or "harvester";
-        var spooled = Looks(kinds).Where(t => t.Parts.Concat(t.Detail).Any(p => p.Motion is { Kind: not MotionKind.Pulse } m && (m.Spool != null) != (Tool(t) || t.IsTeleporter))).Select(Named).ToList();
+        var spooled = Looks(kinds).Where(t => t.Parts.Concat(t.Detail).Any(p => p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m && m.Spool?.Worked != (Tool(t) || t.IsTeleporter))).Select(Named).ToList();
         Check(spooled.Count == 0 && Looks(kinds).Where(Tool).All(t => Spooling.Of(t) == new Spool(1f, 1.5f)) && Looks(kinds).Where(t => t.IsTeleporter).All(t => Spooling.Of(t) == new Spool(0.5f, 1f)),
-            $"a drill's and a harvester's moving pieces spin only in use, up in 1 s and down in 1.5 s, a teleporter's only as it sends, up in 0.5 s and down in 1 s; no other kind's ({string.Join(", ", spooled)})");
+            $"a drill's and a harvester's moving pieces spin only in use, up in 1 s and down in 1.5 s, a teleporter's only as it sends, up in 0.5 s and down in 1 s; every other kind's on its own clock too, run while it works ({string.Join(", ", spooled)})");
         var spin = new Spooling(new Spool(1f, 1.5f)) { Input = true };
         var clocks = new List<double>();
         for (int i = 0; i < 40; i++) { if (i == 15) spin.Input = false; spin.Tick(0.1f); clocks.Add(spin.Clock); }
@@ -690,6 +691,7 @@ public partial class BuildTest
                             group.Add(k);
                         }
             var pairs = GalHack.Geometry.Coplanar.Find(faces, group: group);
+            foreach (var p in pairs.Take(6)) Godot.GD.Print($"    (one plane, {Named(t)}: {Name(t, faces[p.P].Source)} #{parts[faces[p.P].Source].Finish?.Color:x} and {Name(t, faces[p.Q].Source)} #{parts[faces[p.Q].Source].Finish?.Color:x} by {(faces[p.P].A + faces[p.P].B + faces[p.P].C) / 3f:F2})");
             if (pairs.Count > 0)
                 laid.Add($"{Named(t)}: {string.Join(" ", pairs.Select(p => (faces[p.P].Source, faces[p.Q].Source)).Distinct().Take(6).Select(p => $"{Name(t, p.Item1)}/{Name(t, p.Item2)}"))}");
 
@@ -727,7 +729,7 @@ public partial class BuildTest
                             faces.Add(new GalHack.Geometry.Coplanar.Face(At(0), At(i), At(i + 1), look == 0 ? poly.Normal : -poly.Normal, look, k));
                             group.Add(k);
                         }
-            var span = new Dictionary<(int, int), (float Area, float Gap, N.Vector3 At)>();
+            var span = new Dictionary<(int, int), List<(float Area, float Gap, N.Vector3 At)>>();
             foreach (var p in GalHack.Geometry.Coplanar.Find(faces, Near, group: group))
             {
                 bool drawnFirst = faces[p.P].Look == 0;
@@ -735,12 +737,13 @@ public partial class BuildTest
                 // The turned face in front of the drawn one with a gap between (behind it, the parts overlap); each pair once.
                 if (p.Above != drawnFirst || p.Gap <= Touching || faces[drawn].Source > faces[turned].Source) continue;
                 var key = (faces[drawn].Source, faces[turned].Source);
-                var had = span.GetValueOrDefault(key, (Area: 0f, Gap: float.MaxValue, At: faces[drawn].A));
-                span[key] = (had.Area + p.Area, MathF.Min(had.Gap, p.Gap), had.At);
+                if (!span.TryGetValue(key, out var found)) span[key] = found = new();
+                found.Add((p.Area, p.Gap, (faces[drawn].A + faces[drawn].B + faces[drawn].C) / 3f));
             }
-            foreach (var ((a, c), (area, gap, at)) in span)
+            foreach (var ((a, c), found) in span)
             {
-                Godot.GD.Print($"    (slit, {Named(t)}: {Name(t, a)}/{Name(t, c)} {gap * 1000f:F0} mm over {area * 1e4f:F0} cm2 by {at:F3}, {string.Join(" and ", new[] { a, c }.Select(k => $"{parts[k].Mount} #{parts[k].Finish?.Color:x}"))})");
+                float area = found.Sum(f => f.Area), gap = found.Min(f => f.Gap);
+                Godot.GD.Print($"    (slit, {Named(t)}: {Name(t, a)}/{Name(t, c)} {gap * 1000f:F0} mm over {area * 1e4f:F0} cm2, most {string.Join(" ", found.OrderByDescending(f => f.Area).DistinctBy(f => f.At).Take(4).Select(f => $"{f.Gap * 1000f:F0} mm by {f.At:F2}"))}, {string.Join(" and ", new[] { a, c }.Select(k => $"{parts[k].Mount} #{parts[k].Finish?.Color:x}"))})");
                 if (worst == null || area > worst.Value.Area)
                     worst = (area, $"{Name(t, a)}/{Name(t, c)} {gap * 1000f:F0} mm apart over {area * 1e4f:F0} cm2{(b.Flags != 0 ? $" ({b.Flags})" : "")}");
             }

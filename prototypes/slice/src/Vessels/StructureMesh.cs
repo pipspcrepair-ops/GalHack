@@ -37,6 +37,12 @@ public partial class StructureMesh : Node3D
     /// <summary>Whether its devices show power now (the shader's per-chunk <c>powered</c>).</summary>
     public bool Powered { get; private set; } = true;
 
+    /// <summary>What its devices' displays read, asked with the power. Null: all full.</summary>
+    public System.Func<Readouts> ReadoutSource;
+
+    /// <summary>What its displays show now (the shader's <c>readouts</c>).</summary>
+    public Readouts Readouts { get; private set; } = Readouts.Full;
+
     /// <summary>Sparks, chips, marks and smoke on this structure.</summary>
     public DamageFx Fx { get; private set; }
 
@@ -125,6 +131,12 @@ public partial class StructureMesh : Node3D
         {
             Relight();
             if (PowerSource != null && PowerSource() != Powered) ShowAll("powered", Powered = !Powered);
+            if (ReadoutSource != null && ReadoutSource() is var now && now != Readouts)
+            {
+                Readouts = now;
+                foreach (var (_, devices) in _chunks.Values)
+                    foreach (GeometryInstance3D g in devices.Nodes) BlockMaterials.SetReadouts(g, now);
+            }
             if (SkySource != null && SkySource() != _inSky) ShowAll("in_sky", _inSky = !_inSky);
             UpdateLights();
         }
@@ -178,6 +190,7 @@ public partial class StructureMesh : Node3D
     {
         if (!Powered) m.SetInstanceShaderParameter("powered", 0f);
         if (_inSky) m.SetInstanceShaderParameter("in_sky", 1f);
+        if (Readouts != Readouts.Full) BlockMaterials.SetReadouts(m, Readouts);
     }
 
     /// <summary>If the structure changed, floods its light again on a worker: its blocks' material has it once it is done (<see cref="_Process"/>).</summary>
@@ -300,7 +313,8 @@ public partial class StructureMesh : Node3D
                 part.Set("aim_pitch", pitch);
             }
             if (Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
-            part.Set("spool_clock", (float)sp.Clock);
+            if (part.Clock != sp.Clock) part.Set("spool_clock", (float)(part.Clock = sp.Clock));
+            if (!sp.Spool.Worked) continue; // only a tool worked is heard
             string f = Structure.TypeOf(b).Function;
             var (speed, n, at) = _spin.GetValueOrDefault(f);
             _spin[f] = (speed + sp.Speed, n + 1, at + new Vector3(anchor.X + 0.5f, anchor.Y + 0.5f, anchor.Z + 0.5f) * cell);

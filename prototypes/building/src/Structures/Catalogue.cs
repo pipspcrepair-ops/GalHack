@@ -83,7 +83,7 @@ public sealed class Part
     /// </summary>
     public bool Window;
 
-    /// <summary>The pane of the look's display, set back behind its window on the front: where a machine's world screen goes (<see cref="DeviceDetail.DisplayOn"/>).</summary>
+    /// <summary>The pane of the look's display, set back behind its window on the front (<see cref="DeviceDetail.DisplayOn"/>).</summary>
     public bool Display;
 
     /// <summary>How it moves as the device works (a rotor turning, an arm working, a glow pulsing), or null: still. Seals and collision take it at rest.</summary>
@@ -131,6 +131,8 @@ public sealed class PartFinish
     public bool Dark;
     /// <summary>A status light that stays lit without power, in this colour instead of its own (a door's lamp: its force field is gone).</summary>
     public uint? Unpowered;
+    /// <summary>A bar that shows one of its structure's own figures, lit as far as it goes (<see cref="Structures.Gauge"/>).</summary>
+    public Gauge Gauge;
     public float Speed = 0.5f;
 }
 
@@ -298,6 +300,8 @@ public sealed class BlockType
     public BlockType[] Styles;
     /// <summary>This look's style: its id in a blueprint and its name on a tile ("a" and "A" for the type itself).</summary>
     public string StyleId = "a", StyleName = "A";
+    /// <summary>Styles of this block that are no more, which old saves and blueprints still name: they load as this one.</summary>
+    public string[] StyleWas = Array.Empty<string>();
     /// <summary>The drawn look it wears (<see cref="Looks"/>), or null for one built from the data's parts or DeviceDetail.</summary>
     public string Look;
     /// <summary>What each of its sides shows, by name, for a look that gives its device its sides (<see cref="Looks.Sheet.Face"/>); empty for one that doesn't.</summary>
@@ -389,6 +393,21 @@ public sealed class BlockType
     public bool IsHealingBooth => Function == "healing-booth";
     /// <summary>A block that stands open or shut (<see cref="BlockFlags.Open"/>): a door, a cryopod's lid.</summary>
     public bool Opens => IsDoor || IsCryopod;
+    /// <summary>
+    /// A device that does a job, which it stops doing at a quarter of its health (<see cref="Structure.Break"/>; owner, 16 Dec). The core, doors,
+    /// containers, ladders, chairs, lights, gear and living fittings never break: they are whole until they are destroyed.
+    /// </summary>
+    public bool Breaks => Breaking.Contains(Function ?? "");
+
+    static readonly HashSet<string> Breaking = new(StringComparer.Ordinal)
+    {
+        "thruster", "hover", "gyro", "generator", "capacitor", "solar", "shield", "warp-drive", "fold-drive", "weapon", "turret", "drill", "mining-laser", "harvester",
+        "scanner", "comms", "forecast", "life-support", "constructor", "deconstructor", "factory", "teleporter", "grav-lift", "field-emitter", "cryopod", "healing-booth",
+    };
+
+    /// <summary>How its moving pieces spin up and down, as its look (one of its <see cref="Styles"/>) names it, or null: worked out once, as it is asked every tick.</summary>
+    internal (bool Known, Spool? Spool) Spools;
+
     public int Cells => Size.X * Size.Y * Size.Z;
 
     public static bool Has(int mask, Dir d) => (mask & (1 << (int)d)) != 0;
@@ -435,6 +454,7 @@ public sealed partial class Catalogue
     public static bool TryGetStyle(BlockType t, string id, out int style)
     {
         style = Array.FindIndex(t.Styles ?? new[] { t }, s => s.StyleId == id);
+        if (style < 0) style = Array.FindIndex(t.Styles ?? new[] { t }, s => s.StyleWas.Contains(id));
         return style >= 0;
     }
 
@@ -517,7 +537,7 @@ public sealed partial class Catalogue
         }
         // Each device's styles; a device whose A is no drawn look takes its detail from the rules.
         foreach (BlockType t in c._types.Skip(1).Where(t => !t.IsArmor))
-            if (!((styles.TryGetValue(Regex.Replace(t.Id, @"-t\d$", ""), out JsonElement[] rows) || styles.TryGetValue(t.Function, out rows)) && c.Restyle(t, rows)))
+            if (!((styles.TryGetValue(t.Id, out JsonElement[] rows) || styles.TryGetValue(Regex.Replace(t.Id, @"-t\d$", ""), out rows) || styles.TryGetValue(t.Function, out rows)) && c.Restyle(t, rows)))
                 t.Detail = DeviceDetail.For(t);
         foreach (var (old, now) in c._was)
             if (!c._typeById.TryAdd(old, c.Type(now))) throw new InvalidDataException($"'{old}' is listed as replaced but is a block id");
@@ -792,7 +812,7 @@ public sealed partial class Catalogue
         root.GetProperty("styles").EnumerateObject().ToDictionary(f => f.Name, f => f.Value.EnumerateArray().ToArray());
 
     /// <summary>
-    /// A type's styles, from its line's rows (its id less its tier: "fabricator") or else its function's: A (itself), then each
+    /// A type's styles, from its own rows (by its id: each fabricator tier is its own machine), else its line's (its id less its tier) or its function's: A (itself), then each
     /// row's, each its own form and seal, and optionally its own collide. A row's form is a drawn look (<see cref="Looks"/>,
     /// "look", optionally on its own "front"), whose seal comes from its shape unless stated, or its own "parts" (box units, so
     /// it fits every tier), whose seal ("airtight") is required. A row with A's id restyles the type itself, and comes first.
@@ -819,6 +839,7 @@ public sealed partial class Catalogue
                     s.Forms = Enumerable.Range(0, t.FormCount).Select(f => f == 0 ? s : Draw(s.Restyled(s.StyleId, s.StyleName, new List<Part>()), r, look.GetString(), t, front, f)).ToArray();
             }
             else Seals(s, r);
+            if (r.TryGetProperty("was", out JsonElement was)) s.StyleWas = was.EnumerateArray().Select(w => w.GetString()).ToArray();
             s.Collide = CollideOf(r, s.Collide);
             if (t.Living != null)
                 s.Makers = r.TryGetProperty("makers", out JsonElement makers) && makers.GetArrayLength() > 0

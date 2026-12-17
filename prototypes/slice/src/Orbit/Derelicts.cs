@@ -5,7 +5,10 @@ using System.Linq;
 using System.Text;
 using GalHack.Items;
 using GalHack.Structures;
+using PlanetSurface.Skies;
+using Planets.Gen;
 using PoiGenerator.Gen;
+using Slice.Worlds;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
 using Int3 = GalHack.Structures.Int3;
@@ -60,13 +63,28 @@ public static class Derelicts
     /// <summary>A wreck's ID: its plan's generation key under its orbit world's key, so the same plan round another body is another wreck.</summary>
     public static ulong IdOf(Slice.Game.WorldKey orbit, DerelictPlan p) => Slice.Game.Seeds.Seed(orbit, 0, Slice.Game.Roll.Wreck, (long)p.SiteKey, p.Piece);
 
-    public static List<DerelictPlan> Plan(PoiLibrary library, ulong systemSeed, GlobeMap globe, double atmosphereRadius,
+    /// <summary>The places round a world, from its orbit's own seed (<see cref="OrbitZone.OrbitSeed"/>), a drive's wreck among them where it <see cref="NeedsDrive"/>.</summary>
+    public static List<OrbitPoi> Over(PoiLibrary library, OrbitRules rules, StarSystem system, Orbiter world) =>
+        OrbitPlacement.Place(library, OrbitZone.OrbitSeed(system, world), drive: NeedsDrive(rules, system, world));
+
+    /// <summary>
+    /// Whether a world gives no warp drive's metal to who has no drive yet: it lies neither in its own ground nor on a moon in its
+    /// orbit world that a ship lands on and lifts off again, all a craft of thrusters reaches. A wreck then has to (owner, 9 Dec: "it
+    /// should be possible to be able to develop and build flying structures, warp capability and fold capability, from any system in
+    /// the game, being through salvage or mining").
+    /// </summary>
+    public static bool NeedsDrive(OrbitRules rules, StarSystem system, Orbiter world) =>
+        !WorldManager.MoonsIn(rules, system, world).Where(m => !m.Spec.HighGravity).Append(world)
+            .Any(b => b.Spec != null && DepositField.Holds(b.Spec).Contains(DepositKind.Starsilver));
+
+    /// <summary>The wrecks of an orbit's places (<see cref="Over"/>), built: those over its world, the rest lying in other zones.</summary>
+    public static List<DerelictPlan> Plan(PoiLibrary library, List<OrbitPoi> places, GlobeMap globe, double atmosphereRadius,
         OrbitRules rules, Catalogue catalogue, ItemCatalogue items)
     {
         var plans = new List<DerelictPlan>();
-        foreach (OrbitPoi poi in OrbitPlacement.Place(library, systemSeed))
+        foreach (OrbitPoi poi in places)
         {
-            if (poi.Zone is not ("near" or "orbit")) continue; // moons, belts and deep space are other zones
+            if (!poi.Overhead) continue; // moons, belts and deep space are other zones
             var rng = new Rng(poi.Seed); // planned from its orbit's seed, which its body's anchor keys (OrbitZone.OrbitSeed)
             // The bearing is its longitude; its latitude from its seed, within the band.
             double latitude = (rng.Float() * 2 - 1) * rules.Wrecks.MaxLatitude;
@@ -370,6 +388,7 @@ public static class Derelicts
             List<string> errors = Blueprint.Validate(data, catalogue).Where(e => !e.StartsWith("no core")).ToList();
             if (errors.Count > 0) throw new InvalidOperationException($"wreck '{name}': " + string.Join("; ", errors.Take(5)));
             Structure s = Blueprint.Build(data, catalogue);
+            s.BreakAll(Hash.Of(text.ToString()));
             s.DirtyChunks.Clear();
             return new DerelictPlan { Name = name, Structure = s, Rotation = N.Quaternion.Identity, Door = _door };
         }

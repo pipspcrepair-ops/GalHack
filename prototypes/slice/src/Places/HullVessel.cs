@@ -133,6 +133,7 @@ public sealed partial class HullVessel
         b.Finish();
         if (!intact) b.Damage();
         b.Hollow();
+        if (!intact) b.S.BreakAll(Hash.Of(plan.Seed, piece.V0)); // what came through does nothing until it is repaired
         if (dress != null) b.Dress(dress);
         b.S.Name = plan.Role switch { "warship" => "Warship", "liner" => "Liner", "miner" => "Mining Ship", "carrier" => "Carrier", _ => "Freighter" } + piece.Name;
         b.S.DirtyChunks.Clear();

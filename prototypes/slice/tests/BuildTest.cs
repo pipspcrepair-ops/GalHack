@@ -138,10 +138,10 @@ public partial class BuildTest : Node
         Check(Pack.Hand == HandKind.Tool, "and the free recipe replaces it");
         if (only == "screens")
         {
-            // -- --only=screens: a base founded, a container and a constructor set on it, and the machine screens' checks.
+            // -- --only=screens: a base's ground founded, and the machine screens' checks.
             foreach (int x in Founding()) yield return x;
-            ScreensBase();
             foreach (int x in MachineScreenChecks()) yield return x;
+            foreach (int x in DisplayChecks()) yield return x;
             yield break;
         }
         if (only == "ui")

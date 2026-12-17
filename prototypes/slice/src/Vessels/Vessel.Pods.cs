@@ -42,7 +42,11 @@ public sealed partial class Vessel
             if (!Structure.TypeOf(b).IsCryopod) continue;
             present.Add(cell);
             var id = new PodId(BlockId(cell));
-            if (Pods.TryGetValue(cell, out CryoPod had) && had.Id == id) continue;
+            if (Pods.TryGetValue(cell, out CryoPod had) && had.Id == id)
+            {
+                had.Edited();
+                continue;
+            }
             if (had != null) LetGo(cell);
             Pods[cell] = CryoPod.On(this, cell, id, at);
         }

@@ -59,6 +59,8 @@ public partial class OrbitTest : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        // Set-up: the sleeper's health kept full on the ground, where they build the Skiff by hand for minutes, in a blizzard too: this is about the flight.
+        if (_game is { InOrbit: false, Suit: { Dead: false } suit }) suit.Vitals.Health = suit.Sim.Data.Vitals.Health.Max;
         bool more;
         try
         {
@@ -140,8 +142,8 @@ public partial class OrbitTest : Node
     /// </summary>
     static WorldChoice WorldWithAShip()
     {
-        static bool HasAShip(WorldChoice w) => w.Place() is var start && PoiGenerator.Gen.OrbitPlacement.Place(SurfaceZone.PoiCatalog.Library, OrbitZone.OrbitSeed(start.System, start.Body))
-            .Any(p => p.Zone is "near" or "orbit" && Boardable(p.Site));
+        static bool HasAShip(WorldChoice w) => w.Place() is var start && Derelicts.Over(SurfaceZone.PoiCatalog.Library, OrbitRules.Shared, start.System, start.Body)
+            .Any(p => p.Overhead && Boardable(p.Site));
         foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(64))
         {
             if (HasAShip(world)) return world;
@@ -369,8 +371,7 @@ public partial class OrbitTest : Node
         Vessel v = _skiff;
         Check(orbit.Wrecks.All(w => w.IsDerelict && w.Structure.Core == null && w.Body.Core == null), "none of them has a core or any gravity");
         PlanetSurface.Skies.StarSystem system = _game.Worlds.HomeSystem;
-        ulong own = OrbitZone.OrbitSeed(system, system.Home);
-        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, own, orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
+        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, Derelicts.Over(SurfaceZone.PoiCatalog.Library, OrbitRules.Shared, system, system.Home), orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
         Check(planned.Select(p => (p.SiteKey, p.Piece)).SequenceEqual(orbit.Plans.Select(p => (p.SiteKey, p.Piece))), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
         Vector3 from = v.Body.Position.ToGodot();
         _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();

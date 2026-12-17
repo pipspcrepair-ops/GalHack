@@ -89,6 +89,8 @@ public sealed class DeviceDraws
         /// <summary>It is a door's leaf, drawn so far open.</summary>
         public bool Leaf;
         public float Open;
+        /// <summary>The clock its pieces were last turned to.</summary>
+        public double Clock;
 
         public void Set(string parameter, float value) { foreach (GeometryInstance3D n in Nodes) n.SetInstanceShaderParameter(parameter, value); }
     }

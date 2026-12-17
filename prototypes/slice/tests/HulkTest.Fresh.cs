@@ -81,9 +81,12 @@ public partial class HulkTest
                 Bad(up > st.Mass * StructureStats.G * 1.3 && st.PowerOut >= StructureStats.Reserve * hover && gives >= once,
                     $"{name}{r.Piece.Name}: lift {up / 1000:F0} MN for {st.Mass * StructureStats.G * 1.3 / 1000:F0} MN, generators {st.PowerOut:F0} MW for {hover:F0} of hover, bank {gives:F0} for {once:F0} at once");
             }
-            // The wreck as found: measured from its blocks.
+            // The wreck as found: measured from its blocks. What does a job in it is broken, each device at its own health, a quarter at most.
             foreach (HullVessel.Result r in wrecks)
             {
+                var jobs = r.Structure.Devices().Where(b => r.Structure.TypeOf(b.block).Breaks).Select(b => (b.block.Broken, Left: b.block.Hp / r.Structure.MaxHp(b.block))).ToList();
+                Bad(jobs.All(j => j.Broken && j.Left is > 0 and <= 0.2501f) && (jobs.Count < 5 || jobs.Max(j => j.Left) - jobs.Min(j => j.Left) > 0.05f),
+                    $"{name}{r.Piece.Name}: {jobs.Count(j => !j.Broken)} of {jobs.Count} devices not broken, at {jobs.Select(j => j.Left).DefaultIfEmpty().Min():P0} to {jobs.Select(j => j.Left).DefaultIfEmpty().Max():P0}");
                 WreckAudit a = WreckAudit.Of(r.Structure);
                 var loose = a.LowCells.Where(c => !r.Crushed.Contains(c) && !Stair(r, c)).ToList();
                 GD.Print($"      {name}{r.Piece.Name}: {a}; {r.Decor.Count} pieces of dressing; built in {clock.Elapsed.TotalMilliseconds / wrecks.Count:F0} ms" +
@@ -164,7 +167,7 @@ public partial class HulkTest
         var data = _game.Zone.Data;
         DerelictPlan ship = null;
         var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
-        DerelictPlan Of(ulong system) => Derelicts.Plan(WorldChoice.Library, system, map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).FirstOrDefault(p => p.Hull != null);
+        DerelictPlan Of(ulong system) => Derelicts.Plan(WorldChoice.Library, OrbitPlacement.Place(WorldChoice.Library, system), map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).FirstOrDefault(p => p.Hull != null);
         ulong seed = 0;
         for (int i = 0; i < 12 && ship == null; i++)
         {

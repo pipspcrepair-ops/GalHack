@@ -52,7 +52,16 @@ public sealed class StructureBar
     readonly Dictionary<Int3, double> _firing = new();
     /// <summary>The switched kinds with any of their blocks on (a block switched changes the structure, so this follows).</summary>
     readonly HashSet<string> _lit = new(StringComparer.Ordinal);
+    /// <summary>The slots with a block that works.</summary>
+    readonly HashSet<string> _works = new(StringComparer.Ordinal);
     int _version = -1;
+
+    /// <summary>Every block a slot runs is broken: it does nothing until one is repaired.</summary>
+    public bool Broken(BarSlot f)
+    {
+        _ = Functions;
+        return !_works.Contains(f.Key);
+    }
 
     /// <summary>The gun slots picked for the trigger, by key (the pilot's, not saved).</summary>
     public readonly HashSet<string> Picked = new(StringComparer.Ordinal);
@@ -98,9 +107,13 @@ public sealed class StructureBar
             }
             _picks.Clear();
             _lit.Clear();
+            _works.Clear();
             foreach (var (at, b) in s.Devices())
             {
                 BlockType t = s.TypeOf(b);
+                foreach (BarSlot f in _functions)
+                    if ((f.Type == t || f.Type == null && Brings(f.Kind, t)) && !b.Broken) _works.Add(f.Key);
+                if (b.Broken) continue;
                 if (_functions.FirstOrDefault(f => f.Act == BarAct.Select && (f.Type == t || f.Type == null && Brings(f.Kind, t))) is BarSlot pick) _picks.Add((at, pick));
                 if (t.Switches && !b.Off)
                     foreach (BarKind k in Kinds)
@@ -283,7 +296,7 @@ public sealed class StructureBar
     {
         Structure s = _v.Structure;
         if (!s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) return;
-        bool on = _v.Powered && !b.Off;
+        bool on = _v.Powered && !b.Off && !b.Broken;
         held &= on;
         pressed &= on;
         Gun gun = GunAt(at, def);

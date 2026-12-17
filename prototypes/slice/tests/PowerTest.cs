@@ -65,6 +65,7 @@ public partial class PowerTest : Node
     {
         GameData data = GameData.Shared;
         if (OS.GetCmdlineUserArgs().Contains("--fleet")) { Fleet(data); yield break; }
+        if (OS.GetCmdlineUserArgs().Contains("--broken")) { Broken(data); yield break; }
         bool brief = OS.GetCmdlineUserArgs().Contains("--short");
         if (!brief)
         {
@@ -74,6 +75,7 @@ public partial class PowerTest : Node
             Sun(data);
             Shield(data);
             Drives(data);
+            Broken(data);
             Duels(data);
             Fleet(data);
             Start(data);

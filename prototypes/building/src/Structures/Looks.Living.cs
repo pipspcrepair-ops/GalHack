@@ -312,7 +312,6 @@ public static partial class Looks
     /// </summary>
     static void Locker(Sheet s, float W, float H, float D) => Wall(s, 0.45f, () =>
     {
-        const uint Bezel = 0x3d405b, Pane = 0x0b1320;
         var (minus, plus) = Run(s);
         float x0 = minus ? 0 : 0.05f;
         s.Box(x0, 0, 0.45f, plus ? 1 : 0.95f, 1.9f, 0.45f + LockerFace, BODY);
@@ -324,8 +323,7 @@ public static partial class Looks
         foreach (var (u, v, w, h) in new[] { (LockerLampU, LockerLampV, 0.04f, 0.025f), (LockerMarksU, LockerMarksV, 0.1f, 0.04f) })
         {
             // At the same place on every door, joined or not: the game draws on them there (LockerFace).
-            s.Rect("+z", u - w - 0.015f, v - h - 0.015f, u + w + 0.015f, v + h + 0.015f, Bezel);
-            s.Recess(new Sheet.Hollow("+z", R(u - w, v - h, u + w, v + h), DeviceDetail.PaneDepth, Bezel, Pane));
+            s.Display(u - w, v - h, u + w, v + h);
         }
     });
 
@@ -390,13 +388,11 @@ public static partial class Looks
     // ==================================================================== GALLEY DEVICES (galley_sheet.py: high tech)
     const uint SHELL = 0xc3c9d1, SEAM = 0x8f97a3, LIT = 0xe6f3ff;
 
-    /// <summary>The sheet's pictograms on the last box's front: a bowl, a level bar, a drop. No text.</summary>
+    /// <summary>The sheet's pictograms on the last box's front: a bowl, a drop. No text.</summary>
     static void Pictos(Sheet s, float u0, float v0)
     {
         s.Decal("+z", new[] { (u0, v0 + 0.08f), (u0 + 0.14f, v0 + 0.08f), (u0 + 0.11f, v0 + 0.01f), (u0 + 0.03f, v0 + 0.01f) }, DARK);
-        s.Rect("+z", u0 + 0.2f, v0 + 0.03f, u0 + 0.42f, v0 + 0.06f, DARK);
-        s.Rect("+z", u0 + 0.2f, v0 + 0.03f, u0 + 0.33f, v0 + 0.06f, LIT, true);
-        s.Decal("+z", s.Disc("+z", u0 + 0.5f, v0 + 0.045f, 0.03f, 12), DARK);
+        s.Decal("+z", s.Disc("+z", u0 + 0.22f, v0 + 0.045f, 0.03f, 12), DARK);
     }
 
     /// <summary>Lit edges up both sides of the last box's front, <paramref name="h"/> tall.</summary>

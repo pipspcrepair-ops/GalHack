@@ -68,8 +68,8 @@ public partial class CryoPod : Node3D
     /// <summary>Its block: the cryopod as it stands, open or shut (its lid), working or dead (its mode).</summary>
     public Block Block => Vessel.Structure.TryGet(Cell, out Block b) ? b : default;
 
-    /// <summary>It works: its block stands and is not in its other mode (dead).</summary>
-    public bool Alive => Vessel.Structure.TryGet(Cell, out Block b) && !b.Alt;
+    /// <summary>It works: its block stands, neither broken nor in its other mode (dead, its sleeper in it).</summary>
+    public bool Alive => Vessel.Structure.TryGet(Cell, out Block b) && !b.Alt && !b.Broken;
 
     /// <summary>Its lid is open (its block's, the one record of it).</summary>
     public bool Open => Block.Open;
@@ -225,21 +225,29 @@ public partial class CryoPod : Node3D
 
     public override void _Ready() => Look();
 
+    bool _alive;
+
+    /// <summary>Its structure was edited: its look follows when it broke or was mended.</summary>
+    public void Edited()
+    {
+        if (IsNodeReady() && _alive != Alive) Look();
+    }
+
     /// <summary>
     /// How it looks, working or dead (its block's mode: the glass clear or frosted, the status lamp blue or red): its marks lit and its
-    /// cold light, or its marks dark and a slumped sleeper in a dead one.
+    /// cold light, or its marks dark (dead or broken) and a slumped sleeper in a dead one.
     /// </summary>
     void Look()
     {
         foreach (Node n in _look) n.QueueFree();
         _look.Clear();
-        bool alive = Alive;
+        bool alive = _alive = Alive;
         _ink.AlbedoColor = alive ? new Color("cfefff") : new Color("4a5262"); // dead: dull, unlit, still read on the band
         _ink.EmissionEnabled = alive;
         _ink.Emission = new Color("cfefff");
         _ink.EmissionEnergyMultiplier = 1.5f;
         if (alive) _look.Add(new OmniLight3D { Name = "Glow", Position = new Vector3(0f, 1.885f, -0.1f), LightColor = new Color(0.45f, 0.8f, 1f), LightEnergy = 1.4f, OmniRange = 3.5f });
-        else
+        else if (Block.Alt)
         {
             // Its sleeper, slumped against the back (the sleeper's own figure, in grey), on the pod's base.
             Node3D sleeper = Slice.Player.CharacterModel.Build();

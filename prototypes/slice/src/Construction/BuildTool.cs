@@ -269,7 +269,7 @@ public sealed partial class BuildTool
         }
         Structure s = TargetVessel.Structure;
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(0.45f, 0.7f, 1f, 0.9f));
-        Bill back = FieldOf(s, s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(s, Items.Item(whole.Tier)) : BuildingBridge.Gives(Items, s, b);
+        Bill back = FieldOf(s, s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(Items, s, whole) : BuildingBridge.Gives(Items, s, s.AnchorOf(TargetCell));
         if (s.TypeOf(b).IsCore) Verdict = CoreStays;
         else Verdict = Creative ? s.TypeOf(b).Name : $"{s.TypeOf(b).Name} · +{Items.Describe(back, 3)}";
         return true;
@@ -855,13 +855,14 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// The Sleeper tool's repair restores a block destroyed where it stood, at <paramref name="hp"/> hit
-    /// points (the tool pays for it as it fills). Null when it's back, else why not.
+    /// points (the tool pays for it as it fills); a device that breaks comes back broken, with the draw it was paid for by
+    /// (<see cref="BuildingBridge.Restores"/>). Null when it's back, else why not.
     /// </summary>
-    public string Restore(Vessel v, Int3 cell, Block block, float hp)
+    public string Restore(Vessel v, Int3 cell, Block block, float hp, byte? lot = null)
     {
         if (Problem(v, cell, block) is string why) return why;
         Set(v, cell, block);
-        v.Hits.Heal(cell, hp);
+        v.Hits.Heal(cell, hp, lot);
         return null;
     }
 
@@ -893,7 +894,7 @@ public sealed partial class BuildTool
     public const string CoreStays = "CORE · CAN'T REMOVE";
 
     /// <summary>
-    /// Takes a block down: Survival gives what <see cref="BuildingBridge.Gives(ItemCatalogue, Structure, in Block)"/> says, and sets down whatever has nowhere
+    /// Takes a block down: Survival gives what <see cref="BuildingBridge.Gives(ItemCatalogue, Structure, Int3)"/> says, and sets down whatever has nowhere
     /// to go; sections it cuts loose become wrecks. The core stays: it can only be destroyed or
     /// hijacked, even when it is the last block.
     /// </summary>
@@ -909,7 +910,7 @@ public sealed partial class BuildTool
         }
         N.Vector3 centre = StructureBridge.BlockCenter(s, cell, b);
         List<Int3> left = s.CellsOf(cell, b).ToList();
-        Bill back = Creative ? new Bill() : BuildingBridge.Gives(Items, s, b);
+        Bill back = Creative ? new Bill() : BuildingBridge.Gives(Items, s, cell);
         RemoveResult r = Building.Remove(s, cell, null);
         if (r.Status == RemoveStatus.CoreHoldsStructure)
         {

@@ -101,7 +101,7 @@ public partial class Spaceflight
     {
         if (Jumping?.Running == true) return Jumping.Holding ? "IN WARP" : "SPOOLING";
         if (v == null) return "NOT PILOTING";
-        if (v.Power.Range(WarpDrive) == null) return "NOT FITTED";
+        if (v.Power.Missing(WarpDrive) is string missing) return missing;
         if (v.Structure.Mode != CoreMode.Flight) return "NOT IN FLIGHT";
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
         if (wreck == null && Here.Body == body && v.Body.Position.ToGodot().DistanceTo(Here.Centre) < HighOrbit(Orbit, Here) + 500f) return "HERE";
