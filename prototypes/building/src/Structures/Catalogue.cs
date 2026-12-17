@@ -221,7 +221,7 @@ public sealed class BlockType
     public string Page;
     /// <summary>How many of the family's item one block takes: one a cell, so a style's cost follows its size (owner, 12 Dec).</summary>
     public int Units = 1;
-    public int AttachFaces = 0x3f, AirtightFaces, CoverFaces;
+    public int AttachFaces = 0x3f, AirtightFaces;
 
     /// <summary>Its working face, meant to face into a room (the data's "front"): its display and any bay are on it and nowhere else. Null: none.</summary>
     public Dir? Front;
@@ -260,7 +260,10 @@ public sealed class BlockType
     }
 
     // A door's faces seal and hide what is behind them only while it is closed.
-    public int AirtightFacesOpen, CoverFacesOpen;
+    public int AirtightFacesOpen;
+
+    /// <summary>What each of its cells hides behind it, shut and open, and whether light passes it (<see cref="CoverGeometry"/>): a component's, worked out from its drawn shape.</summary>
+    internal (byte[] Hides, bool StopsLight) Cover, CoverOpen;
     public Collide Collide = Collide.Cell;
     public List<Part> Parts = new();
 
@@ -532,12 +535,27 @@ public sealed partial class Catalogue
     /// <summary>World faces the block covers completely.</summary>
     public byte FullMask(in Block b) => Outer(b, _full[FaceIndex(b)]);
     /// <summary>World faces fully and opaquely covered: the neighbour's face behind is hidden.</summary>
-    public byte OccludeMask(in Block b) => Outer(b, _occlude[FaceIndex(b)]);
+    public byte OccludeMask(in Block b)
+    {
+        BlockType t = _types[b.Type];
+        if (!t.Multi) return _occlude[FaceIndex(b)];
+        BlockType look = Look(b);
+        return ToWorld(b.Rot, (b.Open ? look.CoverOpen : look.Cover).Hides[Footprint.CellIndex(t, Footprint.LocalCell(b))]);
+    }
+
+    /// <summary>A set of a block's own faces, as the world's faces they are turned to.</summary>
+    static byte ToWorld(int rot, byte local)
+    {
+        byte world = 0;
+        foreach (Dir d in Dirs.All)
+            if ((local & (1 << (int)d)) != 0) world |= (byte)(1 << (int)Orientations.ToWorld(rot, d));
+        return world;
+    }
 
     byte Outer(in Block b, byte mask) => _types[b.Type].Multi ? (byte)(mask & Footprint.OuterMask(_types[b.Type], b)) : mask;
 
-    /// <summary>True if the whole block, all round, hides what's behind it (a block spanning several cells: every outer face).</summary>
-    public bool OpaqueAllRound(in Block b) => _occlude[FaceIndex(b)] == 0x3f;
+    /// <summary>True if no light passes the block: it is closed and opaque all round, a recess in a side being a dead end (a block spanning several cells: every outer face).</summary>
+    public bool OpaqueAllRound(in Block b) => _types[b.Type].IsArmor ? _occlude[FaceIndex(b)] == 0x3f : (b.Open ? Look(b).CoverOpen : Look(b).Cover).StopsLight;
 
     /// <summary>
     /// World faces air cannot pass. Inside a block that spans several cells, air passes between
@@ -551,10 +569,7 @@ public sealed partial class Catalogue
         if (t.AirtightCells != null)
         {
             // Sealed cell by cell: each cell seals the faces its layer names, inner ones too (solid to air there).
-            byte local = t.AirtightCells[Footprint.CellIndex(t, Footprint.LocalCell(b))], world = 0;
-            foreach (Dir d in Dirs.All)
-                if ((local & (1 << (int)d)) != 0) world |= (byte)(1 << (int)Orientations.ToWorld(b.Rot, d));
-            return world;
+            return ToWorld(b.Rot, t.AirtightCells[Footprint.CellIndex(t, Footprint.LocalCell(b))]);
         }
         byte outer = Footprint.OuterMask(t, b);
         bool allRound = (b.Open ? t.AirtightFacesOpen : t.AirtightFaces) == 0x3f;
@@ -571,6 +586,12 @@ public sealed partial class Catalogue
         for (int type = 1; type < _types.Count; type++)
         {
             BlockType t = _types[type];
+            if (!t.IsArmor)
+                foreach (BlockType look in (t.Styles ?? new[] { t }).SelectMany(s => s.Forms ?? new[] { s }))
+                {
+                    look.Cover = (CoverGeometry.Hides(look, false), CoverGeometry.StopsLight(look, false));
+                    look.CoverOpen = look.Opens ? (CoverGeometry.Hides(look, true), CoverGeometry.StopsLight(look, true)) : look.Cover;
+                }
             for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : t.StyleCount * t.FormCount); shape++)
                 for (int rot = 0; rot < Orientations.Count; rot++)
                     for (int open = 0; open < 2; open++)
@@ -588,7 +609,7 @@ public sealed partial class Catalogue
                             if (cover == Coverage.Full) _full[i] |= bit;
                             bool occludes = t.IsArmor
                                 ? !t.Transparent && cover == Coverage.Full
-                                : BlockType.Has(open == 1 ? t.CoverFacesOpen : t.CoverFaces, local) && PartsCover(look, local, open == 1);
+                                : !t.Multi && BlockType.Has((open == 1 ? look.CoverOpen : look.Cover).Hides[0], local); // several cells: each its own (OccludeMask)
                             if (occludes) _occlude[i] |= bit;
                             bool seals = t.IsArmor
                                 ? t.Airtight && cover == Coverage.Full
@@ -597,23 +618,6 @@ public sealed partial class Catalogue
                         }
                     }
         }
-    }
-
-    /// <summary>
-    /// True if an opaque part really lays a whole cell face here, measured as armour's shapes
-    /// are: <c>covers</c> in the data can only narrow this. A thruster's body stops short of its
-    /// nozzle end, so its sides cover 70% of the cell, and hiding the face behind them would leave
-    /// a hole through the construct.
-    /// </summary>
-    static bool PartsCover(BlockType t, Dir local, bool open)
-    {
-        foreach (Part part in t.Parts)
-        {
-            if (part.Style == PartStyle.Glass || (open ? part.ClosedOnly : part.OpenOnly)) continue;
-            foreach (Polygon poly in part.Polygons)
-                if (poly.Boundary == local && poly.Area() > 0.999f) return true;
-        }
-        return false;
     }
 
     /// <summary>Full hit points of a placed block: the type's, scaled by the shape's volume.</summary>
@@ -689,7 +693,7 @@ public sealed partial class Catalogue
                 // A plated component is its base under plates: the same shape, faces and work, its own hit points, armour and colour.
                 BlockType b = Type(under.GetString());
                 (t.Function, t.Power, t.Charge, t.Size, t.Multi, t.Collide, t.Parts, t.GlowColor, t.Accent) = (b.Function, b.Power, b.Charge, b.Size, b.Multi, b.Collide, b.Parts, b.GlowColor, b.Accent);
-                (t.AttachFaces, t.CoverFaces, t.CoverFacesOpen, t.Front, t.OutsideFaces) = (b.AttachFaces, b.CoverFaces, b.CoverFacesOpen, b.Front, b.OutsideFaces);
+                (t.AttachFaces, t.Front, t.OutsideFaces) = (b.AttachFaces, b.Front, b.OutsideFaces);
                 Seals(t, c);
                 (t.Base, t.Plate, t.Plates) = (b, Str(c, "plate"), Int(c, "plates", 1));
                 t.Cost = new Dictionary<string, int>(b.Cost) { [t.Plate] = t.Plates };
@@ -725,8 +729,6 @@ public sealed partial class Catalogue
             if (c.TryGetProperty("front", out JsonElement front))
                 t.Front = Dirs.TryParse(front.GetString(), out Dir d) ? d : throw new InvalidDataException($"{t.Id}: bad front '{front.GetString()}'");
             Seals(t, c);
-            t.CoverFaces = Faces(c, "covers", 0);
-            t.CoverFacesOpen = Faces(c, "coversOpen", t.CoverFaces);
             t.Collide = CollideOf(c, Collide.Cell);
             if (c.TryGetProperty("parts", out JsonElement parts))
                 foreach (JsonElement p in parts.EnumerateArray())
@@ -814,7 +816,7 @@ public sealed partial class Catalogue
 
     /// <summary>
     /// A drawn look on a style: its parts and detail in place of any it had; its seal from its shape (<see cref="SealGeometry"/>)
-    /// unless the row states one; the faces it covers those its solid parts lay whole; and, unless it fills its box, it collides
+    /// unless the row states one; and, unless it fills its box, it collides
     /// by its parts (a door keeps its own: its leaf comes and goes).
     /// </summary>
     static BlockType Draw(BlockType s, JsonElement r, string look, BlockType of, Dir? typeFront, int form = 0)
@@ -836,8 +838,6 @@ public sealed partial class Catalogue
             s.Airtight = s.AirtightFaces != 0;
             s.SealStated = true;
         }
-        s.CoverFaces = Dirs.All.Where(d => PartsCover(s, d, false)).Aggregate(0, (a, d) => a | 1 << (int)d);
-        s.CoverFacesOpen = s.Opens ? Dirs.All.Where(d => PartsCover(s, d, true)).Aggregate(0, (a, d) => a | 1 << (int)d) : s.CoverFaces;
         bool fills = s.Parts.Any(p => p.Polygons.Count == 6 && Vector3.Distance(p.Min, new Vector3(-0.5f)) < 1e-4f && Vector3.Distance(p.Max, new Vector3(0.5f)) < 1e-4f);
         if (!fills && !s.IsDoor && of.Collide != Collide.None) s.Collide = Collide.Parts;
         return s;

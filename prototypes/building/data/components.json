@@ -36,8 +36,7 @@
 //              body seals, its nozzle doesn't). A face seals only if its parts are solid across the whole face
 //              and no open path runs through the block from it to another face (a recess closed at its back seals).
 //              Doors: airtightOpen applies while open
-//   covers     faces that may hide the cell face behind them (for culling). Only ever a limit:
-//              a face hides nothing unless an opaque part really covers the whole of it
+//   (what a face hides behind it, and the light it stops, is worked out from the drawn shape: CoverGeometry)
 //   collide    cell, parts (the part boxes) or none
 //   parts      boxes or cylinders in box units, all inside the box (nothing stands proud: a panel or band
 //              lies flush, its outer face on the box's face, and is cut into it); style body (takes paint), dark, accent, glow,
@@ -53,13 +52,13 @@
   "version": 1,
   "components": [
     {
-      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "covers": "all", "power": -0.05, "charge": 1.8,
+      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "power": -0.05, "charge": 1.8,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"}
       ]
     },
     {
-      "id": "command-chair", "name": "Command chair", "function": "chair", "hp": 695, "armor": 5, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.92, "color": "c1121f", "glow": "6ff2e0", "attach": ["-y"], "airtight": "none", "covers": "none", "collide": "parts", "front": "-z", "size": [1, 2, 3], "was": ["chair", "cockpit", "cockpit-t1", "cockpit-t2"], "power": -0.04, "seat": [0.0, -0.25, 0.0833], "eye": [0.0, 0.15, 0.0433],
+      "id": "command-chair", "name": "Command chair", "function": "chair", "hp": 695, "armor": 5, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.92, "color": "c1121f", "glow": "6ff2e0", "attach": ["-y"], "airtight": "none", "collide": "parts", "front": "-z", "size": [1, 2, 3], "was": ["chair", "cockpit", "cockpit-t1", "cockpit-t2"], "power": -0.04, "seat": [0.0, -0.25, 0.0833], "eye": [0.0, 0.15, 0.0433],
       "parts": [
         {"box": [-0.15, -0.5, 0.0333, 0.15, -0.3, 0.1667], "style": "dark"},
         {"box": [-0.3, -0.3, -0.0167, 0.3, -0.25, 0.1833], "style": "body"},
@@ -69,7 +68,7 @@
       ]
     },
     {
-      "id": "thruster-t1", "name": "Thruster T1", "function": "thruster", "hp": 948, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 1.47, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "none"]}, "outside": ["+z"], "covers": ["-z"], "was": ["thruster"], "power": -0.08, "thrust": 300.0, "size": [1, 1, 2],
+      "id": "thruster-t1", "name": "Thruster T1", "function": "thruster", "hp": 948, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 1.47, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "none"]}, "outside": ["+z"], "was": ["thruster"], "power": -0.08, "thrust": 300.0, "size": [1, 1, 2],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0, 0.47, 0.47, 0.06], "style": "dark"},
@@ -77,7 +76,7 @@
       ]
     },
     {
-      "id": "thruster-t2", "name": "Thruster T2", "function": "thruster", "hp": 5688, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 7.94, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [2, 2, 3], "power": -0.432, "thrust": 2250.0,
+      "id": "thruster-t2", "name": "Thruster T2", "function": "thruster", "hp": 5688, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 7.94, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "none"]}, "outside": ["+z"], "size": [2, 2, 3], "power": -0.432, "thrust": 2250.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1667], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1667, 0.47, 0.47, 0.2267], "style": "dark"},
@@ -85,7 +84,7 @@
       ]
     },
     {
-      "id": "thruster-t3", "name": "Thruster T3", "function": "thruster", "hp": 21330, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 26.8, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [3, 3, 5], "power": -1.458, "thrust": 10547.0,
+      "id": "thruster-t3", "name": "Thruster T3", "function": "thruster", "hp": 21330, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 26.8, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "none", "none"]}, "outside": ["+z"], "size": [3, 3, 5], "power": -1.458, "thrust": 10547.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1, 0.47, 0.47, 0.16], "style": "dark"},
@@ -93,7 +92,7 @@
       ]
     },
     {
-      "id": "thruster-t4", "name": "Thruster T4", "function": "thruster", "hp": 53088, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 60.01, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [4, 4, 7], "power": -3.266, "thrust": 32813.0,
+      "id": "thruster-t4", "name": "Thruster T4", "function": "thruster", "hp": 53088, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 60.01, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "none", "none"]}, "outside": ["+z"], "size": [4, 4, 7], "power": -3.266, "thrust": 32813.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.2143], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.2143, 0.47, 0.47, 0.2743], "style": "dark"},
@@ -101,7 +100,7 @@
       ]
     },
     {
-      "id": "thruster-t5", "name": "Thruster T5", "function": "thruster", "hp": 106650, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 108.5, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "all", "none", "none", "none"]}, "outside": ["+z"], "covers": ["-z"], "size": [5, 5, 9], "power": -5.905, "thrust": 82397.0,
+      "id": "thruster-t5", "name": "Thruster T5", "function": "thruster", "hp": 106650, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 108.5, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "all", "none", "none", "none"]}, "outside": ["+z"], "size": [5, 5, 9], "power": -5.905, "thrust": 82397.0,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1667], "style": "body"},
         {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1667, 0.47, 0.47, 0.2267], "style": "dark"},

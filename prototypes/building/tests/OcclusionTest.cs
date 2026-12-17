@@ -36,21 +36,6 @@ public partial class OcclusionTest : Node
         int beside = Faces(Pair("glass-plated", "iron-plated"));
         ChunkMeshData panes = ChunkMesher.Build(Pair("glass-plated", "iron-plated"), Int3.Zero, colliders: false);
         Check(beside == 6 && panes.Glass.VertexCount > 0, $"glass hides nothing: the cube beside it keeps all 6 of its faces ({beside})");
-        int overclaims = 0;
-        foreach (BlockType t in _cat.Types.Skip(1).Where(t => !t.IsArmor))
-            for (int open = 0; open < (t.IsDoor ? 2 : 1); open++)
-            {
-                var probe = new Block { Type = (ushort)t.Index, Flags = open == 1 ? BlockFlags.Open : BlockFlags.None };
-                // A block spanning several cells covers a side across all its cells; each cell masks out its inner faces.
-                byte mask = 0;
-                foreach (Int3 cell in Footprint.Cells(Int3.Zero, t, 0)) mask |= _cat.OccludeMask(cell == Int3.Zero ? probe : Footprint.Filler(probe, Int3.Zero, cell));
-                int declared = open == 1 ? t.CoverFacesOpen : t.CoverFaces, kept = 0;
-                foreach (Dir d in Dirs.All) if ((mask & (1 << (int)d)) != 0) kept |= 1 << (int)d;
-                if (kept == declared) continue;
-                overclaims++;
-                GD.Print($"      {t.Id}{(open == 1 ? " (open)" : "")}: declares {string.Join(" ", Dirs.All.Where(d => BlockType.Has(declared, d)).Select(d => Dirs.Names[(int)d]))}; really covers {string.Join(" ", Dirs.All.Where(d => BlockType.Has(kept, d)).Select(d => Dirs.Names[(int)d]))}");
-            }
-        Check(overclaims == 0, "no component's data claims to cover a face its parts don't");
         Seams();
         Cost();
 
