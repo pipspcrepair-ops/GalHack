@@ -12,16 +12,17 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Every world has a start site (T1.13, T2.6): on the run's world and more of every kind rolled from it, the start's want (the
-/// sleeper_bunker family, siting buried) is sited by its rule as the world is built, within a second; the site, read from the build,
-/// keeps every site rule; and the game sets the bunker down there, the Sleepers' base with its core live and its life support on; the
-/// bunker stands by the landing site, its search gone out from there (F66). Each world is built again at a size of its own, the sizes in
-/// turn from the largest (64 x 32 km), its bunker sited within a second, and its block standing in the built ground: the ground level
-/// with the top tread at the way out, and the cover over its rooms' roofs. The slowest siting is printed. Each sized world is then
+/// sleeper_bunker family, siting buried) is sited by its rule, last, within a second: its way out on dry land off the caps, nothing laid
+/// on the world meeting its block (<see cref="Meeting"/>), and its floor above all water its block meets (<see cref="Water"/>); its block
+/// stands in the built ground: the ground level with the top tread at the way out, and the cover over its rooms' roofs. The first
+/// worlds (--compare=N) are built again without it, and are the same everywhere off its block (<see cref="Off"/>). The game sets the
+/// bunker down there, the Sleepers' base with its core live and its life support on, by the landing site, its search gone out from there
+/// (F66). Each world is built at a size of its own, the sizes in turn from the largest (64 x 32 km). The slowest siting is printed. Each sized world is
 /// made as a new game makes it, timed by phase and part from the new game to its sleeper able to move, the worst of each printed; on
 /// the 4-core stand-in (--minspec=1) the whole of it is done within 60 s. No walk: each game is freed once its sleeper wakes.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/StartSiteTest.tscn
-/// (-- --seeds=N: that many worlds, the sweep; --siting: the sized builds alone; --digest: the sized builds' digests alone; --minspec=1: on the 4-core stand-in; --km=N: every world that wide; --seed=N --type=K: replay a run)
+/// (-- --seeds=N: that many worlds, the sweep; --siting: the sized builds alone; --compare=N: the first N also built without their bunker; --digest: the sized builds' digests alone; --minspec=1: on the 4-core stand-in; --km=N: every world that wide, 0 as its start has it; --seed=N --type=K: replay a run)
 /// </summary>
 public partial class StartSiteTest : Node
 {
@@ -34,11 +35,11 @@ public partial class StartSiteTest : Node
     /// <summary>Worlds in a plain run: the run's own, then one each of the next kinds.</summary>
     const int WorldsPerRun = 5;
 
-    int _count = WorldsPerRun;
+    int _count = WorldsPerRun, _compare = 1;
     bool _sitingOnly, _digest;
 
-    /// <summary>Every world at this width, km (--km=N: a size's replay), or 0: the sizes in turn.</summary>
-    int _km;
+    /// <summary>Every world at this width, km (--km=N: a size's replay), 0: as its start has it; -1: the sizes in turn.</summary>
+    int _km = -1;
 
     /// <summary>
     /// A built world's digest (--digest: the same seed's world compared across a change): its heights at sampled points, its places
@@ -130,6 +131,7 @@ public partial class StartSiteTest : Node
         foreach (string a in OS.GetCmdlineUserArgs())
         {
             if (a.StartsWith("--seeds=")) int.TryParse(a["--seeds=".Length..], out _count);
+            if (a.StartsWith("--compare=")) int.TryParse(a["--compare=".Length..], out _compare);
             if (a == "--siting") _sitingOnly = true;
             if (a == "--digest") _sitingOnly = _digest = true;
             if (a.StartsWith("--km=")) int.TryParse(a["--km=".Length..], out _km);
@@ -180,20 +182,162 @@ public partial class StartSiteTest : Node
         return (off, over);
     }
 
-    /// <summary>The checks on a built world's bunker: sited within a second, keeping every site rule, and its block standing in the built ground.</summary>
+    /// <summary>A world's ground with a bunker's own stamp left out of it: what its block was laid on.</summary>
+    static GalHack.Terrain.PlanetTerrainSource Without(PlanetSurface.World.PlanetWorld w, PoiSite site) => new(w.Map, w.Source.Stamps.Where(s => s != site.Stamp).ToList());
+
+    /// <summary>
+    /// Where a bunker's block is, every 2 m: the ground it changes (the built ground against the ground without it), and all within a
+    /// river's drawn reach of its floors (<see cref="GalHack.Terrain.PlanetTerrainSource.FloodReach"/>), its way out's ground among it.
+    /// </summary>
+    static List<(double X, double Z)> BlockOf(PlanetSurface.World.PlanetWorld w, PoiSite site, GalHack.Terrain.PlanetTerrainSource without)
+    {
+        System.Numerics.Vector3 c = site.Buried.At(System.Numerics.Vector3.Zero);
+        var found = new List<(double, double)>();
+        for (float dz = -70f; dz <= 70f; dz += 2f)
+        for (float dx = -70f; dx <= 70f; dx += 2f)
+        {
+            double x = Planets.Gen.Mathx.WrapX(c.X + dx, w.Width), z = Planets.Gen.Mathx.Wrap(c.Z + dz, w.Height);
+            if (site.Buried.Over(new System.Numerics.Vector3(c.X + dx, 0f, c.Z + dz), GalHack.Terrain.PlanetTerrainSource.FloodReach)
+                || Math.Abs(w.Source.SurfaceHeight(x, z) - without.SurfaceHeight(x, z)) > 0.01f) found.Add((x, z));
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// What laid on a world meets a bunker's block (<see cref="BlockOf"/>), each thing's own body read from the world's lists: a pad with its
+    /// apron, a road's, street's or railway's deck (a bridge's too), a crater, what runs under a town, a pole, a wire over it, a wreck, a landing spot.
+    /// </summary>
+    static IEnumerable<string> Meeting(PlanetSurface.World.PlanetWorld w, PoiSite site, List<(double X, double Z)> block)
+    {
+        double Off(double ax, double az, double bx, double bz) => Math.Sqrt(Math.Pow(Planets.Gen.Mathx.WrapDelta(ax - bx, w.Width), 2) + Math.Pow(Planets.Gen.Mathx.WrapDelta(az - bz, w.Height), 2));
+        System.Numerics.Vector3 c = site.Buried.At(System.Numerics.Vector3.Zero);
+        bool On(double x, double z, double within) => Off(x, z, c.X, c.Z) < 110 + within && block.Any(p => Off(x, z, p.X, p.Z) < within);
+        foreach (var (x, z) in block)
+            foreach (int i in w.Source.StampsAt(x, z))
+            {
+                GalHack.Terrain.TerrainStamp s = w.Source.Stamps[i];
+                if (s != site.Stamp && s.Shape switch
+                    {
+                        GalHack.Terrain.StampShape.Road => s.NearestOnPath(x, z, out float d, out _, out _) && d <= s.HalfWidth,
+                        GalHack.Terrain.StampShape.Pad => s.Weight(x, z) >= 1f,
+                        GalHack.Terrain.StampShape.Bowl => Off(x, z, s.CenterX, s.CenterZ) < s.Radius * 1.5,
+                        GalHack.Terrain.StampShape.Buried => s.Weight(x, z) > 0f,
+                        _ => s.OnFootprint(x, z),
+                    }) yield return s.Name;
+            }
+        var net = w.Infra;
+        foreach (var r in net.Routes)
+            for (int k = 0; k < r.Count; k++)
+                if (On(r.X[k], r.Z[k], r.HalfWidth + 1)) { yield return $"{r.Kind} {r.Id}"; break; }
+        foreach (var p in net.Power.Poles)
+            if (On(p.X, p.Z, p.Role == PlanetSurface.Infra.PowerRole.Substation ? 12 : p.Pylon ? 8 : 1.5)) yield return $"{p.Role}";
+        foreach (var l in net.Power.Wires.Where(l => l.Spanned))
+        {
+            var (a, b) = (net.Power.Poles[l.A], net.Power.Poles[l.B]);
+            double dx = Planets.Gen.Mathx.WrapDelta(b.X - a.X, w.Width), dz = Planets.Gen.Mathx.WrapDelta(b.Z - a.Z, w.Height), len = Math.Sqrt(dx * dx + dz * dz);
+            for (double t = 0; t <= len; t += 2)
+                if (On(a.X + dx * t / len, a.Z + dz * t / len, 1.5)) { yield return "wire"; break; }
+        }
+        foreach (var k in net.Wrecks)
+            for (float u = 0f; u <= 1f; u += 0.25f)
+            for (float v = 0f; v <= 1f; v += 0.1f)
+                if (k.World(u * k.Width, v * k.Length) is var (x, z) && On(x, z, 1.5)) yield return k.Site;
+        foreach (var l in net.LandingSpots)
+            if (On(l.X, l.Z, l.Radius)) yield return "landing spot";
+    }
+
+    /// <summary>
+    /// The highest water a bunker's block meets (<see cref="BlockOf"/>), m, as it is drawn: the sea where its sheet lies, under the shore too
+    /// (<see cref="Planets.Gen.WorldMap.IsSea"/>), and a river's in its channel; minus infinity where it meets none.
+    /// </summary>
+    static float Water(PlanetSurface.World.PlanetWorld w, List<(double X, double Z)> block) => block.Select(p =>
+    {
+        Planets.Gen.GroundSample g = w.Source.Sampler.Sample(p.X, p.Z, 1);
+        return MathF.Max(w.Map.IsSea(p.X, p.Z) ? w.Source.WaterLevel : float.NegativeInfinity, g.InRiver ? g.RiverLevel - Planets.Gen.SurfaceSampler.RiverDrop : float.NegativeInfinity);
+    }).Max();
+
+    /// <summary>The checks on a built world's bunker: sited within a second, on dry land with nothing laid meeting its block, its floor above the water, and its block standing in the built ground.</summary>
     void Sited(string world, PlanetSurface.World.PlanetWorld built, PoiSite site)
     {
-        var rules = site != null ? PoiSiting.BuriedRules(built, site).ToList() : new();
-        foreach (var (rule, kept) in rules) GD.Print($"  {(kept ? "kept" : "BROKEN")}  {rule}");
         double ms = site?.Buried.SitingMs ?? double.NaN;
-        Check(site != null && ms < 1000 && rules.All(r => r.Kept),
-            $"{world}: the start's want is sited by its rule within a second ({ms:F0} ms), keeping every site rule ({rules.Count(r => r.Kept)} of {rules.Count})");
-        var (off, over) = site != null ? Block(built, site.Buried) : (float.NaN, float.NaN);
+        Check(site != null && ms < 1000, $"{world}: the start's want is sited by its rule, within a second ({ms:F0} ms)");
+        if (site == null) return;
+        BuriedPlan plan = site.Buried;
+        var without = Without(built, site);
+        var block = BlockOf(built, site, without);
+        double ex = Planets.Gen.Mathx.WrapX(plan.Exit.X, built.Width), ez = Planets.Gen.Mathx.Wrap(plan.Exit.Z, built.Height);
+        bool dry = !without.Wet(without.Ground(ex, ez, 1), 0f), cap = built.Map.Spec.Polar(Planets.Gen.Mathx.Wrap(plan.Origin.Z, built.Height));
+        var met = Meeting(built, site, block).Distinct().ToList();
+        Check(dry && !cap && met.Count == 0, $"{world}: its bunker's way out is on dry land off the caps ({(dry ? "dry" : "WET")}{(cap ? ", IN A CAP" : "")}), and nothing laid on the world meets its block ({(met.Count == 0 ? "none" : string.Join(", ", met))})");
+        float water = Water(built, block), floor = plan.At(new System.Numerics.Vector3(0f, BuriedPlan.Floor, 0f)).Y;
+        Check(floor > water, $"{world}: its bunker's floor, {floor:F2} m, stands above all water its block meets ({(float.IsNegativeInfinity(water) ? "none" : $"{water:F2} m")})");
+        var (off, over) = Block(built, plan);
         Check(off <= 0.05f && over >= PoiSiting.Cover - 0.01f,
             $"{world}: its bunker's block stands in the built ground: level with the top tread over its way out ({off:F2} m off at most), {over:F2} m of ground over its rooms' roofs at the least ({PoiSiting.Cover} m its cover)");
-        var lit = (site?.Buried.Blueprint ?? "").Split('\n').Where(l => l.Contains(" light=")).Select(l => l.Split(" light=")[1].Split(':')[0]).OrderBy(c => c).ToList();
+        // (A blueprint line's across is a cell, or a run of them: "a..b".)
+        static int Cells(string across) => across.Split("..") is { Length: 2 } run ? int.Parse(run[1]) - int.Parse(run[0]) + 1 : 1;
+        var lit = (site?.Buried.Blueprint ?? "").Split('\n').Where(l => l.Contains(" light="))
+            .SelectMany(l => Enumerable.Repeat(l.Split(" light=")[1].Split(':')[0], Cells(l.Split(' ')[1]))).OrderBy(c => c).ToList();
         Check(lit.SequenceEqual(new[] { "ffb066", "ffb066", "ffe3b0", "ffe3b0", "ffe3b0", "ffe3b0", "ffe3b0", "ffe3b0" }), $"{world}: its bunker has its eight lights, a pair orange on the stairs and a pair warm in each room ({string.Join(", ", lit)})");
+        var land = block.Select(p => without.SurfaceHeight(p.X, p.Z) - plan.Level).ToList();
+        GD.Print($"  planet {built.Spec.Seed}, {built.Spec.Archetype}, {built.Spec.WidthKm} km; the land under its block {land.Min():F1} to {land.Max():F1} m off its way out; {plan.FromLanding:F0} m from the landing site, {plan.Ways.Count} ways to walk out; {(built.Infra.City != null ? $"a city of {built.Infra.City.Sites.Count} buildings, " : "")}{built.Map.SeaDepth.Count(d => d > Planets.Gen.WorldMap.SeaFrom) * 100 / built.Map.Count}% sea; {string.Join(", ", built.Context.Times.Parts.Where(t => t.Part.Contains("siting") || t.Part.StartsWith("finishing")).Select(t => $"{t.Part} {t.Ms:F0} ms"))}");
         if (ms > _slowest) (_slowest, _slowestWorld) = (ms, world);
+    }
+
+    /// <summary>
+    /// All that is made on a world off a bunker's block (its own ground, where <paramref name="with"/>, the build that has it, lays it), each
+    /// with its kind, in the world's own order: the ground's heights over the whole world and every 5 m round the block, the places, every
+    /// stamp, the ways' courses, the ruins, what runs under the towns, the poles and wires, the wrecks, the blasts and the dressing.
+    /// </summary>
+    static List<(string Kind, string What)> Off(PlanetSurface.World.PlanetWorld w, PlanetSurface.World.PlanetWorld with, PoiSite site)
+    {
+        System.Numerics.Vector3 c = site.Buried.At(System.Numerics.Vector3.Zero);
+        double cx = c.X, cz = c.Z;
+        bool On(double x, double z, float reach) => site.Buried.OnMound(new System.Numerics.Vector3((float)(cx + Planets.Gen.Mathx.WrapDelta(x - cx, w.Width)), 0f, (float)(cz + Planets.Gen.Mathx.WrapDelta(z - cz, w.Height))), reach);
+        var all = new List<(string, string)>();
+        void Height(double x, double z)
+        {
+            (x, z) = (Planets.Gen.Mathx.WrapX(x, w.Width), Planets.Gen.Mathx.Wrap(z, w.Height));
+            if (!On(x, z, 0f)) all.Add(("ground", $"{x:F1}, {z:F1}: {w.Source.SurfaceHeight(x, z):R}"));
+        }
+        for (int j = 0; j < 128; j++)
+        for (int i = 0; i < 256; i++)
+            Height((i + 0.37) / 256 * w.Width, (j + 0.61) / 128 * w.Height);
+        for (int dz = -200; dz <= 200; dz += 5)
+        for (int dx = -200; dx <= 200; dx += 5)
+            Height(cx + dx, cz + dz);
+        foreach (PoiSite p in w.Pois.Where(p => p.Buried == null)) all.Add(("place", $"{p.Name}|{p.Origin}|{p.Footprint}|{p.Rotation}|{p.State}|{p.Layout?.Seed}"));
+        var own = w.Pois.FirstOrDefault(p => p.Buried != null)?.Stamp;
+        foreach (var s in w.Source.Stamps.Where(s => s != own)) all.Add(("stamp", $"{s.Name}|{s.Shape}|{s.MinX},{s.MinZ},{s.MaxX},{s.MaxZ}|{s.PadY}"));
+        foreach (var r in w.Infra.Routes) all.Add(("way", $"{r.Kind} {r.Id}|{string.Join(";", Enumerable.Range(0, r.Count).Select(k => $"{r.X[k]:F2},{r.Y[k]:F2},{r.Z[k]:F2},{(k < r.Span.Length ? r.Span[k] : null)}"))}"));
+        foreach (var r in w.Infra.Ruins) all.Add(("ruin", $"{r.Family.Id}|{r.OriginX},{r.OriginY},{r.OriginZ}|{r.SpawnSeed}"));
+        foreach (var p in w.Infra.Power.Poles) all.Add(("pole", $"{p.Role}|{p.X:F2},{p.Ground:F2},{p.Z:F2}|{p.Fallen}"));
+        foreach (var l in w.Infra.Power.Wires) all.Add(("wire", $"{l.A}-{l.B} {l.K} {l.Spanned}"));
+        foreach (var k in w.Infra.Wrecks) all.Add(("wreck", $"{k.Site}|{k.X:F2},{k.Y:F2},{k.Z:F2}|{k.Seed}"));
+        foreach (var b in w.Blasts) all.Add(("blast", $"{b.X:F1},{b.Z:F1}|{b.Crater:F1}|{b.Dead:F1}"));
+        foreach (var d in w.Dress.Items)
+            if (!On(d.X, d.Z, d.Part.Reach + 5f) && !with.Source.Reserved(d.X, d.Z, d.Part.Reach)) all.Add(("dressing", $"{d.Model}|{d.Style}|{d.X:F2},{d.Z:F2}|{d.Yaw:F3}|{d.Seed}"));
+        return all;
+    }
+
+    /// <summary>The world built again as the same start whose set wants no bunker: everywhere off its block, what both make is the same.</summary>
+    void Compared(string world, PlanetSurface.World.PlanetWorld with, PoiSite site)
+    {
+        if (with == null || site == null) { Fail($"set-up: {world}: no bunker to build the world without"); return; }
+        var share = with.Context.Share;
+        var plain = PlanetSurface.World.PlanetWorld.Build(with.Spec, Surface.SurfaceZone.PoiCatalog,
+            new PlanetSurface.World.BuildContext { Share = share with { Set = share.Set with { Places = share.Set.Places.Where(p => p != site.Want).ToArray() } }, Force = with.Context.Force });
+        var (a, b) = (Off(with, with, site), Off(plain, with, site));
+        var differ = new List<string>();
+        foreach (string kind in a.Concat(b).Select(t => t.Kind).Distinct())
+        {
+            var (ka, kb) = (a.Where(t => t.Kind == kind).Select(t => t.What).ToList(), b.Where(t => t.Kind == kind).Select(t => t.What).ToList());
+            if (ka.SequenceEqual(kb)) continue;
+            int at = Enumerable.Range(0, Math.Max(ka.Count, kb.Count)).First(k => k >= ka.Count || k >= kb.Count || ka[k] != kb[k]);
+            static string Short(List<string> l, int at) => at < l.Count ? l[at][..Math.Min(90, l[at].Length)] : "none";
+            differ.Add($"{kind} ({ka.Count} with, {kb.Count} without; the first {Short(ka, at)} against {Short(kb, at)})");
+        }
+        Check(differ.Count == 0 && plain.Pois.All(p => p.Buried == null), $"{world}: built with and without its bunker it is the same everywhere off its block ({a.Count} things made, {string.Join(", ", a.GroupBy(t => t.Kind).Select(g => $"{g.Count()} {g.Key}"))}){(differ.Count == 0 ? "" : ": differs in " + string.Join("; ", differ))}");
     }
 
     IEnumerable<int> Scenario()
@@ -209,7 +353,7 @@ public partial class StartSiteTest : Node
             PlanetSurface.World.StartPlace sizedPlace = null;
             for (int k = 0; k < widths.Length && sizedPlace == null; k++)
             {
-                sized = rolled with { WidthKm = _km > 0 ? _km : widths[(n + k + widths.Length - 1) % widths.Length] };
+                sized = rolled with { WidthKm = _km == 0 ? null : _km > 0 ? _km : widths[(n + k + widths.Length - 1) % widths.Length] };
                 try { sizedPlace = sized.Place(); }
                 catch (InvalidOperationException e) { GD.PrintErr($"  {sized}: {e.Message}"); }
             }
@@ -221,7 +365,12 @@ public partial class StartSiteTest : Node
                 try { sizedWorld = PlanetSurface.World.PlanetWorld.Build(sizedPlace.Body.Spec, Surface.SurfaceZone.PoiCatalog, sizedPlace.Context(sized.Force)); }
                 catch (PoiSiting.PlaceWantUnmet e) { GD.PrintErr($"  {sized}: {e.Message}"); }
                 if (_digest && sizedWorld != null) GD.Print($"DIGEST {sized}: {Digest(sizedWorld)}");
-                else Sited(sized.ToString(), sizedWorld, sizedWorld?.Pois.FirstOrDefault(p => p.Buried != null));
+                else
+                {
+                    PoiSite at = sizedWorld?.Pois.FirstOrDefault(p => p.Buried != null);
+                    Sited(sized.ToString(), sizedWorld, at);
+                    if (n <= _compare) Compared(sized.ToString(), sizedWorld, at);
+                }
                 yield return 0;
                 continue;
             }
@@ -244,6 +393,7 @@ public partial class StartSiteTest : Node
                 $"{world}: a whole start build, from the new game to its sleeper able to move, is done within {most:F0} s on {(MinSpec.On ? "the 4-core stand-in" : "this machine, its times printed")} ({whole:F1} s; {(times == null ? game.Making : Phases(times))})");
             PoiSite site = game.Zone?.Planet?.Pois.FirstOrDefault(p => p.Buried != null);
             Sited(world.ToString(), game.Zone?.Planet, site);
+            if (n <= _compare) Compared(world.ToString(), game.Zone?.Planet, site);
             Check(site != null && game.Bunker?.Site == site, $"{world}: the game sets its bunker down at that site");
             // F66: the bunker's search goes out from the landing site, so it stands by it: as far from it as the search went, a room's length aside.
             double off = -1;
