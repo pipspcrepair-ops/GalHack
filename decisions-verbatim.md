@@ -559,3 +559,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On cargo containers (17 Dec, in the designer's session): "The top of cargo containers need detail too btw"
 - On the portable fabricator's new drawing (17 Dec, in the designer's session): "I assume the displays are being removed from the portable fabricators entirely? I'm fine with that"
 - Asked "Are you happy with how the containers look?", on the sheet of styles A, B and C at every tier (17 Dec): "Yes, good"
+- Told the deconstructor can be built but does nothing, and that connecting it isn't on the job list (17 Dec): "You should chuck it on the fix list if there's no plans to hook it up currently."
