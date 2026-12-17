@@ -88,6 +88,14 @@
     {
       "id": "cryopod", "name": "Cryopod", "function": "cryopod", "hp": 16, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.4, "color": "4d5563", "glow": "48cae4", "attach": ["-y"], "power": -0.00375, "heal": 12.5, "size": [1, 3, 1]
     },
+    // The healing booth (owner, 14 Dec: "It completely heals us when we use it, using some energy each use"; 15 Dec: "Instead of a booth,
+    // make it a unit we can interact with to heal", "visually, it has to be distinct from the cryo booths"): a 1x3x1 unit on the floor, used
+    // from its front, never stood in. Figures from Empyrion's MedicStationHV by the grid rules (grid-figures.md's medical-bay row: a
+    // small-grid part, mass and power x8, hit points over its grid's steel cube x158): 1.04 t, 158 hp, 80 kW. A use is paid at once, its
+    // power for power.json's "send" seconds: 0.16 MJ, about what a cryopod takes to heal as much over 40 s. A core alone can't give it out.
+    {
+      "id": "healing-booth", "name": "Healing Booth", "function": "healing-booth", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.04, "color": "4d5563", "glow": "7fe0c8", "attach": ["-y"], "power": -0.08, "size": [1, 3, 1]
+    },
     // The personal locker (owner: "Lockers <-- yeah, the one exception to the whole faction rule. personal lockers per player."; 15 Dec,
     // living-fittings-list.md: "A working device, not flavour"): the start bunker's locker made a block, a living fitting that holds one
     // sleeper's own things outside its structure's shared storage (DESIGN.md, Storage and logistics), kept on its block's record. Drawn
@@ -105,7 +113,7 @@
     {
       // Weather Forecast (T7.34 step 2, device-sizes-table.md): fixed, no tiers, a 1x2x1 mast of instruments whose top must see the
       // sky ("sky": its outside faces clear of the structure, or it can't be placed); 0.25 t, 2 kW. Its reach is slice.json forecastRange.
-      "id": "weather-forecast", "name": "Weather Forecast", "function": "forecast", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.25, "color": "4d5563", "glow": "7fd4ff", "attach": ["-y"], "outside": ["+y"], "sky": true, "airtight": "none", "covers": "none", "collide": "parts", "power": -0.002, "size": [1, 2, 1],
+      "id": "weather-forecast", "name": "Weather Forecast", "function": "forecast", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.25, "color": "4d5563", "glow": "7fd4ff", "attach": ["-y"], "outside": ["+y"], "sky": true, "airtight": "none", "collide": "parts", "power": -0.002, "size": [1, 2, 1],
       "parts": [
         {"box": [-0.32, -0.5, -0.32, 0.32, -0.46, 0.32], "style": "body"},
         {"box": [-0.04, -0.46, -0.04, 0.04, 0.36, 0.04], "style": "dark"},
@@ -123,7 +131,7 @@
       // gravity and you move as in zero g; its LEDs along the struts are lit by the same power. This is style A (styles.json): four
       // struts and four top rails, 1 cm in from its sides so frames side by side never touch; stacked, its struts stand on the rails below.
       // 0.08 t and 1 kW a block, as Empyrion's 2 m ElevatorMS of the same volume (grid-figures.md).
-      "id": "grav-lift", "name": "Grav Lift", "function": "grav-lift", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "4d5563", "glow": "5ee0e6", "attach": ["+y", "-y"], "airtight": "none", "covers": "none", "collide": "parts", "power": -0.001, "size": [2, 2, 2],
+      "id": "grav-lift", "name": "Grav Lift", "function": "grav-lift", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "4d5563", "glow": "5ee0e6", "attach": ["+y", "-y"], "airtight": "none", "collide": "parts", "power": -0.001, "size": [2, 2, 2],
       "parts": [
         {"box": [-0.495, -0.5, -0.495, -0.47, 0.475, -0.47], "style": "body"},
         {"box": [-0.495, -0.5, 0.47, -0.47, 0.475, 0.495], "style": "body"},
@@ -148,7 +156,7 @@
       ]
     },
     {
-      "id": "portable-fabricator", "front": "-z", "name": "Portable fabricator", "function": "constructor", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "3a3f47", "glow": "ffb400", "attach": "all", "airtight": "all", "covers": "all", "was": ["portfab"], "power": -0.005, "size": [1, 2, 1],
+      "id": "portable-fabricator", "front": "-z", "name": "Portable fabricator", "function": "constructor", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "3a3f47", "glow": "ffb400", "attach": "all", "airtight": "all", "was": ["portfab"], "power": -0.005, "size": [1, 2, 1],
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [0.02, -0.12, -0.424, 0.42, 0.3, -0.419], "style": "dark", "bay": true},
@@ -168,7 +176,7 @@
       "id": "decon", "front": "-z", "name": "Deconstructor", "function": "deconstructor", "hp": 79, "armor": 20, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.1}, "mass": 1.0, "color": "0a9396", "glow": "ff5e3a", "texture": "ribbed", "attach": "all", "size": [2, 2, 2], "power": -0.4125
     },
     {
-      "id": "factory", "front": "-z", "name": "Blueprint factory", "function": "factory", "hp": 632, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 1.42, "color": "2b2d42", "glow": "5fe8ff", "texture": "plates", "attach": "all", "airtight": "all", "covers": "all", "power": -0.5,
+      "id": "factory", "front": "-z", "name": "Blueprint factory", "function": "factory", "hp": 632, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 1.42, "color": "2b2d42", "glow": "5fe8ff", "texture": "plates", "attach": "all", "airtight": "all", "power": -0.5,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
         {"box": [-0.5, 0.36, -0.5, 0.5, 0.42, -0.494], "style": "glow"},
@@ -203,7 +211,7 @@
     // structure's other spotlights from the pilot's toolbar, apart from the lights inside. Figures
     // from Empyrion's spotlight (hp, a little power), scaled like the light.
     {
-      "id": "spotlight", "name": "Spotlight", "function": "spotlight", "hp": 120, "armor": 5, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.02, "color": "3a3f47", "glow": "fff1d0", "attach": ["+z"], "airtight": "none", "covers": "none", "collide": "parts", "power": -0.001,
+      "id": "spotlight", "name": "Spotlight", "function": "spotlight", "hp": 120, "armor": 5, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.02, "color": "3a3f47", "glow": "fff1d0", "attach": ["+z"], "airtight": "none", "collide": "parts", "power": -0.001,
       "parts": [
         {"box": [-0.32, -0.32, 0.42, 0.32, 0.32, 0.5], "style": "dark"},
         {"cylinder": "z", "segments": 14, "box": [-0.26, -0.26, -0.1, 0.26, 0.26, 0.42], "style": "body"},
@@ -219,7 +227,7 @@
     // shots and the build tool's aim meet its parts (ForceFields.EmitterAlong). Its light, one strip
     // along the whole inner side of the L, is drawn with the field (lit only while it holds).
     {
-      "id": "forcefield-emitter", "name": "Force field emitter", "function": "field-emitter", "hp": 120, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.05, "color": "2b2d42","attach": ["-x", "-y", "+z", "-z"], "airtight": "none", "covers": "none", "collide": "none",
+      "id": "forcefield-emitter", "name": "Force field emitter", "function": "field-emitter", "hp": 120, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.05, "color": "2b2d42","attach": ["-x", "-y", "+z", "-z"], "airtight": "none", "collide": "none",
       "parts": [
         {"box": [-0.5, -0.5, -0.087, -0.42, -0.42, 0.087], "style": "dark"},
         {"box": [-0.42, -0.5, -0.073, 0.5, -0.42, 0.073], "style": "body"},

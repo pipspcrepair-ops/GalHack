@@ -187,4 +187,69 @@ public sealed partial class Staging
         GD.Print($"COST base of {devices} devices, lowest settings, {_game.World}: with it {Say(took[true])}; without it {Say(took[false])}");
         static string Say((double Wall, double Cpu, double Gpu, double Prims) t) => $"a frame every {t.Wall:F2} ms, the renderer's CPU {t.Cpu:F2} ms, the card {t.Gpu:F2} ms, {t.Prims / 1000:F0} thousand primitives";
     }
+
+    /// <summary>
+    /// The cryopod's signs in colour (F8): the bunker's pods from its door, then the sleeper's from 4 m and 1 m, its lid shut and open, and a dead
+    /// one; then pods on a base turned a quarter, from the front, from each flank and with the lid slid over the port one, the last pod damaged.
+    /// </summary>
+    IEnumerable<int> PodSigns()
+    {
+        string Out(string tag) => System.IO.Path.ChangeExtension(_args.GetValueOrDefault("out", "pods.png"), null) + $"-{tag}.png";
+        ChunkMeshData one = ChunkMesher.BuildSingle(new Structure(_game.Zone.Data.Catalogue), Building.Make(new Structure(_game.Zone.Data.Catalogue), _game.Zone.Data.Catalogue.Type("cryopod")));
+        GD.Print($"COST cryopod: {one.Opaque.VertexCount} opaque vertices, {one.Opaque.Indices.Count / 3} triangles, {one.Opaque.UV2s.Count(u => ((int)u.Y & BlockMaterials.SignMark) == BlockMaterials.SignMark)} of the vertices its signs'");
+        _game.Visor.Visible = false;
+        foreach (int x in _drive.WalkTo(_game.Bunker.At(new Vector3(2.2f, 0.5f, -1.8f)), 0.3f, 12f)) yield return x; // aside, out of every shot
+        foreach (Node3D part in _game.Figure.GetChildren().OfType<Node3D>()) part.Visible = false;
+        IEnumerable<int> From(string tag, Vector3 eye, Vector3 at)
+        {
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
+            foreach (int x in _drive.Wait(30)) yield return x;
+            foreach (int x in Shot(Out(tag))) yield return x;
+        }
+        void Lid(Vessel v, Int3 cell, bool open) => v.FlagBlock(cell, BlockFlags.Open, open, _ => false);
+        Vector3 B(float x, float y, float z) => _game.Bunker.At(new Vector3(x, y, z));
+        foreach (int x in From("door", B(-0.5f, 2.1f, -2.6f), B(0f, 1.8f, 2f))) yield return x;
+        Slice.Start.CryoPod mine = _game.Bunker.Pods[2], dead = _game.Bunker.Pods[1];
+        foreach (bool open in new[] { false, true })
+        {
+            Lid(mine.Vessel, mine.Cell, open);
+            foreach (int x in From($"4m-{(open ? "open" : "shut")}", B(mine.Cell.X, 2.1f, -2.4f), B(mine.Cell.X, 1.9f, 2f))) yield return x;
+            foreach (int x in From($"1m-{(open ? "open" : "shut")}", B(mine.Cell.X, 2.1f, 0.5f), B(mine.Cell.X, 2.2f, 2f))) yield return x;
+        }
+        foreach (int x in From("dead-2m", B(dead.Cell.X, 2.1f, -0.5f), B(dead.Cell.X, 2f, 2f))) yield return x;
+        foreach (Node3D part in _game.Figure.GetChildren().OfType<Node3D>()) part.Visible = true;
+
+        // ---- on a base
+        foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
+        _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        BlockType pod = cat.Type("cryopod");
+        var s = new Structure(cat) { Name = "Pods", Mode = CoreMode.Base };
+        for (int x = 0; x < 12; x++)
+            for (int z = 0; z < 12; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new Int3(11, 1, 11), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        int turn = Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.PosY) == Dir.PosY && Orientations.ToWorld(r, pod.Front ?? Dir.NegZ) == Dir.NegX);
+        Int3 whole = new(7, 1, 5), hurt = new(7, 1, 8);
+        s.Set(whole, Building.Make(s, pod, rot: turn));
+        Block worn = Building.Make(s, pod, rot: turn);
+        worn.Hp = (ushort)(worn.Hp * 0.4f);
+        s.Set(hurt, worn);
+        s.DirtyChunks.Clear();
+        Vector3 site = Play.FlatSpot(_game.Start, 60f, 2f, 0.8f);
+        Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (site with { Y = _game.Zone.Grounds.Natural(site.X, site.Z) + 3f }).ToNumerics(), 0f);
+        Vector3 On(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z));
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(On(7, 1.7f, 5) - On(2.5f, 2.1f, 5), Vector3.Up), On(2.5f, 2.1f, 5));
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        foreach (int x in From("base-front-4m", On(2.5f, 2.1f, 5), On(7, 1.8f, 5))) yield return x;
+        foreach (int x in From("base-corner-4m", On(4f, 2.1f, 2f), On(7, 1.7f, 5))) yield return x;
+        foreach (int x in From("base-flank-4m", On(7, 2.1f, 0.5f), On(7, 1.7f, 5))) yield return x;
+        foreach (int x in From("base-flank-1m", On(7, 2.1f, 3.5f), On(7, 2.0f, 5))) yield return x;
+        foreach (int x in From("base-other-flank-1m", On(7, 2.1f, 6.6f), On(7, 2.0f, 5))) yield return x;
+        Lid(v, whole, true);
+        foreach (int x in From("base-flank-1m-open", On(7, 2.1f, 3.5f), On(7, 2.0f, 5))) yield return x;
+        foreach (int x in From("base-other-flank-1m-open", On(7, 2.1f, 6.6f), On(7, 2.0f, 5))) yield return x;
+        foreach (int x in From("base-worn-flank", On(7, 2.1f, 9.8f), On(7, 2.0f, 8))) yield return x;
+        foreach (int x in From("base-flank-25m", On(7, 10f, -18f), On(7, 1.7f, 5))) yield return x;
+    }
 }

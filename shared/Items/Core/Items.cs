@@ -133,7 +133,11 @@ public sealed class ItemDef
 /// <see cref="Parent"/> node is unlocked, shown on tab <see cref="Tab"/>. A parent is another
 /// node's id: an item id (a block item's id is its block's).
 /// </summary>
-public sealed record Unlock(int Level, int Cost, string Parent, string Tab);
+public sealed record Unlock(int Level, int Cost, string Parent, string Tab)
+{
+    /// <summary>Not on the tree: it opens for a sleeper the first time they hold one (a find; owner, 15 Dec: "we don't get it in our tech tree unless we pick one up").</summary>
+    public bool Found { get; init; }
+}
 
 /// <summary>One recipe: a run turns <see cref="Inputs"/> into <see cref="Count"/> of the output.</summary>
 public sealed class Recipe

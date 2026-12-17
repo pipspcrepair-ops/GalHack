@@ -244,15 +244,9 @@ public partial class WeaponShots : Node
 
     IEnumerable<int> Icons()
     {
-        var icons = _game.Icons;
+        var icons = Slice.Ui.ItemIcons.Shared;
         var items = _game.Zone.Data.Items;
         List<WeaponDef> all = Arms.Table.All.Where(d => items.Has(d.Item)).ToList();
-        foreach (WeaponDef d in all) icons.Get(items.Item(d.Item));
-        for (int i = 0; i < 600 && all.Any(d => icons.Rendered(d.Item) == null); i++)
-        {
-            foreach (WeaponDef d in all) icons.Get(items.Item(d.Item));
-            yield return 0;
-        }
         var layer = new CanvasLayer { Layer = 100 };
         var back = new ColorRect { Color = new Color(0.09f, 0.1f, 0.12f), Position = Vector2.Zero, Size = new Vector2(1600, 900) };
         layer.AddChild(back);
@@ -263,7 +257,7 @@ public partial class WeaponShots : Node
             int col = i % 4, row = i / 4;
             var at = new Vector2(80 + col * cell, 40 + row * h);
             layer.AddChild(new ColorRect { Color = new Color(0.16f, 0.17f, 0.2f), Position = at, Size = new Vector2(cell - 30, h - 30) });
-            Texture2D t = icons.Rendered(d.Item);
+            Texture2D t = icons.Get(d.Item);
             if (t != null) layer.AddChild(new TextureRect { Texture = t, Position = at + new Vector2((cell - 30 - 192) / 2f, 8), Size = new Vector2(192, 192), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale });
             var label = new Label { Text = $"{d.Code}  {d.Name}", Position = at + new Vector2(12, 208), Size = new Vector2(cell - 54, 30), HorizontalAlignment = HorizontalAlignment.Center };
             label.AddThemeFontSizeOverride("font_size", 20);
@@ -271,7 +265,7 @@ public partial class WeaponShots : Node
         }
         AddChild(layer);
         foreach (int x in _drive.Wait(4)) yield return x;
-        GD.Print($"icons rendered: {all.Count(d => icons.Rendered(d.Item) != null)} of {all.Count}");
+        GD.Print($"icons: {all.Count(d => icons.Get(d.Item) != null)} of {all.Count}");
         foreach (int x in Shot("icons")) yield return x;
         layer.QueueFree();
         yield return 0;
@@ -284,8 +278,7 @@ public partial class WeaponShots : Node
         _game.Menu.Open(Slice.Ui.MenuTab.Tech);
         _game.Menu.Root.Tech.Tab = "weapons";
         _game.Menu.Root.Tech.Group = null;
-        // The tiles' icons render a few at a time: give the whole tab time to fill.
-        foreach (int x in _drive.Wait(240)) yield return x;
+        foreach (int x in _drive.Wait(4)) yield return x;
         foreach (int x in Shot("tech-weapons")) yield return x;
         _game.Menu.Close();
         foreach (int x in _drive.Wait(5)) yield return x;

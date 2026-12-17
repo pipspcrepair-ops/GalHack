@@ -32,6 +32,13 @@ public static partial class Looks
             return new Side(this, face, 0, 0, 1, 1);
         }
 
+        /// <summary>The same side where the last box drawn makes it (a body that stands in from its block's own faces): its (u, v) from that box's lower left; named if <paramref name="shows"/> is given.</summary>
+        public Side On(string face, string shows = null)
+        {
+            if (shows != null) Shows[FaceDir(face)] = shows;
+            return new Side(this, face, 0, 0, 1, 1, _on);
+        }
+
         /// <summary>A face's own axes as seen (u to its right, v up, out towards the viewer), along the sheet's.</summary>
         static (Vector3 U, Vector3 V, Vector3 Out) FaceAxes(string face) => face switch
         {
@@ -49,11 +56,12 @@ public static partial class Looks
             readonly Sheet _s;
             readonly string _face;
             readonly float _u, _v, _q, _deep;
+            readonly Slab? _on;
 
-            internal Side(Sheet s, string face, float u, float v, float q, float deep) => (_s, _face, _u, _v, _q, _deep) = (s, face, u, v, q, deep);
+            internal Side(Sheet s, string face, float u, float v, float q, float deep, Slab? on = null) => (_s, _face, _u, _v, _q, _deep, _on) = (s, face, u, v, q, deep, on);
 
             /// <summary>The same side from an origin (u, v), in units of <paramref name="q"/>; its depths in units of <paramref name="deep"/> (unset, the same).</summary>
-            public Side At(float u, float v, float q, float? deep = null) => new(_s, _face, _u + u * _q, _v + v * _q, _q * q, _deep * (deep ?? q));
+            public Side At(float u, float v, float q, float? deep = null) => new(_s, _face, _u + u * _q, _v + v * _q, _q * q, _deep * (deep ?? q), _on);
 
             public Rec Cut(float u0, float v0, float u1, float v1, float depth, uint back = HB) => Cut(R(u0, v0, u1, v1), depth, back);
             public Rec Hole(float u, float v, float r, float depth, uint back = HB, int n = 28) => Cut(Circle(u, v, r, n), depth, back);
@@ -62,7 +70,7 @@ public static partial class Looks
             public Rec Cut((float U, float V)[] mouth, float depth, uint back = HB)
             {
                 var keep = _s._on;
-                _s.Plane(0, 0, 0, _s.W, _s.H, _s.D);
+                _s._on = _on ?? new Slab(0, 0, 0, _s.W, _s.H, _s.D);
                 var (u, v, w) = FaceAxes(_face);
                 float Per(Vector3 axis) => 1 / Vector3.Dot(Vector3.Abs(axis), _s._k);
                 var rec = new Rec(_s, new Hollow(_face, mouth, depth, HW, back), new Units(_u * Per(u), _v * Per(v), _q * Per(u), _q * Per(v), _deep * Per(w)));
@@ -139,6 +147,13 @@ public static partial class Looks
                 return this;
             }
 
+            /// <summary>A sign of the set painted on its back (<see cref="Sheet.Sign"/>): its middle in the mouth's (u, v), its width in true metres, <paramref name="on"/> the back's colour.</summary>
+            public Rec Sign(string name, float u, float v, float size, uint on)
+            {
+                _s.Signed(name, On(u, v, Depth), _ev, _d, size, on, _mount);
+                return this;
+            }
+
             /// <summary>A piece standing <paramref name="height"/> (unset, to <see cref="StandOff"/> short of the face) off its back, its outline convex: a rim, rib, fin or lens.</summary>
             public Rec Stand((float U, float V)[] outline, uint col, bool glow = false, float? height = null)
             {
@@ -206,6 +221,14 @@ public static partial class Looks
             }
 
             // ---- pieces lying in it
+
+            /// <summary>A hose or pipe through points (u, v, w in from the face), its corners rounded to <paramref name="bend"/>, its ends open against what they meet.</summary>
+            public Rec Hose(float r, uint col, float bend, params (float U, float V, float W)[] path)
+            {
+                if (path.Min(p => p.W) - r < Least) throw new ArgumentException($"a hose {path.Min(p => p.W) - r} in from its face, past it");
+                foreach (List<Polygon> run in _s.Swept(path.Select(p => _s.ToTrue(On(p.U, p.V, p.W))).ToArray(), r, bend)) Add(run, col);
+                return this;
+            }
 
             /// <summary>
             /// A turned piece lying in the recess along u or v, its axis <paramref name="c"/> across and <paramref name="w"/> in from the face:

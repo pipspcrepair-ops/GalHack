@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DiegeticUi.Theme;
+using GalHack.Structures.Presentation;
 using Godot;
 using SurvivalVitals.Model;
 using Weather.Model;
@@ -105,24 +106,18 @@ public partial class Alerts : CanvasLayer
 
     static readonly Dictionary<string, Texture2D> Signs = new();
 
-    /// <summary>A sign's picture from the slice's copy of the sign set (data/signs), loaded once.</summary>
+    /// <summary>A sign's picture from the game's sign set (<see cref="SignSet"/>), loaded once.</summary>
     public static Texture2D Sign(string name)
     {
         if (Signs.TryGetValue(name, out Texture2D t)) return t;
-        string path = ProjectSettings.GlobalizePath($"res://data/signs/{name}.png");
-        Image image = System.IO.File.Exists(path) ? Image.LoadFromFile(path) : null;
-        if (image != null) image.GenerateMipmaps();
-        return Signs[name] = image == null ? null : ImageTexture.CreateFromImage(image);
+        return Signs[name] = SignSet.Picture(name) is Image image ? ImageTexture.CreateFromImage(image) : null;
     }
-
-    /// <summary>Whether the sign set has this sign.</summary>
-    public static bool HasSign(string name) => System.IO.File.Exists(ProjectSettings.GlobalizePath($"res://data/signs/{name}.png"));
 
     /// <summary>
     /// Whether a sign is one of its own for what it warns of: named, in the sign set, and not the generic "!" hazard
     /// sign, which tells the player nothing. An alert without one is not shown at all; a hazard that has none gets one drawn.
     /// </summary>
-    public static bool Specific(string sign) => !string.IsNullOrEmpty(sign) && sign != "hazard" && HasSign(sign);
+    public static bool Specific(string sign) => !string.IsNullOrEmpty(sign) && sign != "hazard" && SignSet.Has(sign);
 
     /// <summary>
     /// Where each of up to <paramref name="count"/> alerts goes in the row (pixels, <paramref name="scale"/> pixels to a

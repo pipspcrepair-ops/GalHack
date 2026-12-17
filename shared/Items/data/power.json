@@ -3,8 +3,9 @@
 // Generators burn fuel from core storage (the cargo containers: there are no fuel tanks) to keep the capacitors
 // charged, up to their output, so the burn follows the load. Short of power, what "first" names comes off the top
 // (what holds a structure up, its core's gravity, its Life Support, its lights) and every other device shares the
-// rest, so a ship sinks only when its generators and its bank can't hold its weight. Empty capacitors and nothing
-// making power: everything stops, the core's gravity with it (owner, 12 Dec: "Gravity needs power, definitely").
+// rest. A bank run down to nothing browns out (owner, 17 Dec): everything cuts, thrusters, shield and the core's gravity
+// with it, while the generators and the sun go on filling it, and comes back once it holds "brownoutEnds" of its
+// charge, the shield from nothing. With nothing making power it stays out.
 //
 //   fuelUnitMJ  the energy in one unit of generator fuel (items.json "fuel"), MJ. A unit is Empyrion's
 //               kWh: an hour at 1 kW, and 1 kW is 0.0005 MW on components.json's scale, so 1.8 MJ.
@@ -13,6 +14,8 @@
 //               capacitors leak). The bank itself is the blocks' (components.json "charge": the core's own meagre
 //               1.8 MJ, an hour of a light; capacitors T1 to T4), each giving its charge out in the seconds beside it
 //               ("chargeSeconds"). Generators top it up and pause once it is full until a device draws (T4.11).
+//   brownoutEnds the share of its full charge a bank that ran to nothing must hold again before anything draws on it
+//               (owner, 17 Dec: brownouts under 5%, "so it's not micro-stuttering"; at 1% a fighter's power came and went twice a second).
 //   draw        what makes a device of each function draw, as shares of its block's power (MW at full
 //               load, components.json): what is asked of it, never what it got. The live measures: lifting (a thruster's
 //               share of the thrust in its direction that carries the ship's weight), throttle (the rest of the share
@@ -42,6 +45,7 @@
 //   send        a teleporter's send: paid once, at the moment of sending, off the sending structure's bank, its block's
 //               power (Empyrion's capital teleporter, 6,000 kW, x1/8 as a capital part) for these seconds: all of it or
 //               nothing, and no faster than the bank gives out. Idle it draws nothing, and the receiving end none (owner, 12 Nov).
+//               A healing booth's heal is paid the same way, at the moment of use (owner, 14 Dec: "using some energy each use").
 //   solar       solar panels (function "solar", their power the most they give in full sun) charge the
 //               capacitors before any fuel burns: their share is the sun's height (day, night and latitude)
 //               times what the cloud lets through (1 - cloudCut x cover).
@@ -50,6 +54,7 @@
   "version": 1,
   "fuelUnitMJ": 2.7,
   "leakPerHour": 0.1,
+  "brownoutEnds": 0.05,
   "draw": {
     "thruster": { "lifting": 1, "throttle": 1 },
     "gyro": { "turning": 1 },

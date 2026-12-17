@@ -214,7 +214,7 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// A piece standing on the face under the crosshair (or in the cell against it) comes down: its
-    /// deco block returns to your bag (the core's storage when you build from the remote bar).
+    /// deco block (off no core of ours, its components) goes to your bag (the core's storage when you build from the remote bar).
     /// </summary>
     public bool RemoveDecoNear(Vessel v)
     {
@@ -223,10 +223,10 @@ public sealed partial class BuildTool
         TakenDown++;
         if (!Creative && Items.TryGet(DecoCatalogue.UniversalItem, out ItemDef block))
         {
-            Bill back = Bill.Of((block.Id, 1));
+            Bill back = BuildingBridge.Gives(v.Structure, block);
             Vector3 at = v.ToWorld(StructureBridge.CellCenter(v.Structure, d.Anchor));
             GiveBack(back, v, at);
-            Said?.Invoke($"+1 {block.Name}", Tones.Text);
+            Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
         }
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(StructureBridge.CellCenter(v.Structure, d.Anchor)), 0.9f, -6f);
         return true;
@@ -241,7 +241,7 @@ public sealed partial class BuildTool
     {
         verdict = null;
         if (AimedDeco() is not { } d) return false;
-        verdict = $"{Decor.Shared.Catalogue.Piece(d.Piece).Name}{(Creative ? "" : " · +1 Deco block")}";
+        verdict = $"{Decor.Shared.Catalogue.Piece(d.Piece).Name}{(Creative ? "" : $" · +{Items.Describe(BuildingBridge.Gives(TargetVessel.Structure, Items.Item(DecoCatalogue.UniversalItem)), 3)}")}";
         return true;
     }
 

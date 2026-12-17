@@ -81,6 +81,7 @@ public static partial class Looks
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
         ["cryopod"] = At(Cryopod, 1, 3, 1),
+        ["healing-arm"] = At(HealingArm, 1, 3, 1), ["healing-dispenser"] = At(HealingDispenser, 1, 3, 1), ["healing-frame"] = At(HealingFrame, 1, 3, 1),
     };
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
@@ -267,12 +268,12 @@ public static partial class Looks
 
     // ==================================================================== CONTROL (red)
     /// <summary>
-    /// A door: jambs, lintel and a 1 cm sill frame the leaf, set back <paramref name="depth"/> from each face, both faces alike,
+    /// A door: jambs, lintel and a 3 mm sill frame the leaf, set back <paramref name="depth"/> from each face, both faces alike,
     /// a lamp on the lintel. The leaf is two halves, its <paramref name="inlays"/> laid across both, that part where the look says: at
     /// the middle, each sliding into the jamb on its side, or at <paramref name="seam"/> metres up, the upper into the head and the
     /// lower into the sill, both there together (<see cref="PartMotion.Leaf"/>): the one thing drawn shut, moving and open. A
     /// <paramref name="window"/> is an opening right through the half it lies in, framed, with one clear sheet in it. The leaf closes
-    /// the doorway only while the door is shut; the sill trips nothing. The frame stays thin on every size (owner, 17 Dec:
+    /// the doorway only while the door is shut; the sill is a plate lying flat on the deck, which nothing walking through meets. The frame stays thin on every size (owner, 17 Dec:
     /// "thin the frames on the bigger doors too"): the head is a fiftieth of the door's height, right across, which on a 2 m door leaves just the
     /// tallest person's height under it, and a side is <paramref name="jamb"/> in true metres, less on a door narrower than the sheet. What is on
     /// the leaf is laid out over the opening that leaves. The lamp sits in the middle of the head: green while the structure has power, so a force
@@ -282,7 +283,7 @@ public static partial class Looks
         float? seam = null, (float X0, float Y0, float X1, float Y1)? window = null)
     {
         // (The sheet's own leaf is drawn jamb to jamb, and up to a head of a jamb and 10 cm.)
-        float side = MathF.Min(jamb, s.TrueX(jamb)), head = H / 50f, sill = s.TrueY(0.01f), top = H - head, taller = top / (H - jamb - 0.1f), wider = (W / 2 - side) / (W / 2 - jamb);
+        float side = MathF.Min(jamb, s.TrueX(jamb)), head = H / 50f, sill = s.TrueY(0.003f), top = H - head, taller = top / (H - jamb - 0.1f), wider = (W / 2 - side) / (W / 2 - jamb);
         float Wide(float x) => W / 2 + (x - W / 2) * wider;
         inlays = inlays.Select(i => i with { U0 = Wide(i.U0), V0 = i.V0 * taller, U1 = Wide(i.U1), V1 = i.V1 * taller }).ToArray();
         if (seam is float drawnAt) seam = drawnAt * taller;
@@ -738,7 +739,8 @@ public static partial class Looks
     /// dead (its other mode); the status lamp's readout on its screen in the roof's front, cold blue or a dull red, the same. Every piece stands on the base
     /// and under the roof, touching them; walls that meet, meet (owner, 15 Dec: "I see gapes in the polygons here"): the back runs
     /// across the flanks' ends, the flanks start at its front face, and the shut lid closes onto the flanks' inner faces. The base
-    /// is the box's whole floor, the step in; it seals the bottom. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
+    /// is the box's whole floor, the step in; it seals the bottom. It wears the cryo sign and the healing heart side by side (owner, 15 Dec): on
+    /// its back over a sleeper's head, for who comes to its front, and on each flank's upper panel at eye height, for who comes from the side. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
     /// </summary>
     static void Cryopod(Sheet s, float W, float H, float D)
     {
@@ -748,16 +750,19 @@ public static partial class Looks
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
         const float back = 0.12f;                                                                           // the back's front face, where the flanks start
         const float Sunk = 0.025f;                     // the flanks' panels: past 2 cm, so the lid slid open over the port one leaves no slit
+        const float Overhead = 0.2f, Flank = 0.27f;   // its two signs, side by side: on the back over the glassed-in sleeper's head, and on both flanks for who comes from the side
         // The body's relief, the box whole behind each recess: the base's toe groove across the front, a sunk panel in the back's
         // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
         s.Recess(new Sheet.Hollow("+z", R(fOut, 0.012f, W - fOut, 0.037f), 0.02f, Lips, Lips));
         s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
+        foreach (var (sign, u) in new[] { ("cryo", -0.11f), ("medical", 0.11f) }) s.Sign("+z", sign, W / 2 - fOut + u, 1.9625f, Overhead, Shell); // over a sleeper's head, seen through the glass
         s.Recess(new Sheet.Hollow("+z", R(0.13f, 0.25f, 0.79f, 1.85f), 0.02f, Panel, Panel));
         foreach (var (x0, x1, face) in new[] { (fOut, fIn, "-x"), (W - fIn, W - fOut, "+x") })            // starboard flank, port flank
         {
             s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell);
-            foreach (var (v0, v1) in new[] { (0.2f, 0.95f), (1.05f, 1.875f) }) s.Recess(new Sheet.Hollow(face, R(0.1f, v0, 0.73f, v1), Sunk, Panel, Panel));
+            s.Recess(new Sheet.Hollow(face, R(0.1f, 0.2f, 0.73f, 0.95f), Sunk, Panel, Panel));
+            s.Recess(new Sheet.Hollow(face, R(0.1f, 1.05f, 0.73f, 1.875f), Sunk, Panel, Panel)).Sign("cryo", 0.265f, 1.5f, Flank, Panel).Sign("medical", 0.565f, 1.5f, Flank, Panel);
         }
         s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
         var light = s.Recess(new Sheet.Hollow("-y", R(0.2f, 0.29f, 0.8f, 0.79f), 0.02f, Lips, Lips));
@@ -1378,8 +1383,10 @@ public static partial class Looks
             return part;
         }
 
-        /// <summary>Sheet metres for a true length up the box (a 1 cm sill stays 1 cm on every size).</summary>
+        /// <summary>Sheet metres for a true length across the box (a thin jamb stays thin on every size).</summary>
         public float TrueX(float metres) => metres / _k.X;
+
+        /// <summary>Sheet metres for a true length up the box (a 3 mm sill stays 3 mm on every size).</summary>
         public float TrueY(float metres) => metres / _k.Y;
 
         /// <summary>Sets the box that face pieces (<see cref="Decal"/>) lie on, without drawing it.</summary>
@@ -1582,7 +1589,7 @@ public static partial class Looks
         // ---- on faces ---------------------------------------------------------------------------------------------------
 
         /// <summary>A box in sheet metres whose faces take decals and relief.</summary>
-        readonly record struct Slab(float X0, float Y0, float Z0, float X1, float Y1, float Z1);
+        internal readonly record struct Slab(float X0, float Y0, float Z0, float X1, float Y1, float Z1);
 
         /// <summary>A point of the last box's face, (u, v) from the face's lower left as seen from outside, w in from it.</summary>
         Vector3 OnFace(string face, float u, float v, float w = 0f) => OnFace(_on, face, u, v, w);
@@ -1607,6 +1614,33 @@ public static partial class Looks
         }
 
         public Part Rect(string face, float u0, float v0, float u1, float v1, uint col, bool glow = false) => Decal(face, R(u0, v0, u1, v1), col, glow);
+
+        /// <summary>
+        /// A sign of the set, by its name, painted on the last box's face: its middle (u, v) from the face's lower left as seen and its
+        /// width, all in true metres, <paramref name="on"/> the face's own colour (seen past its round corners). Square, upright and
+        /// readable on any size and in any frame; it takes the face's light, wear and damage, is cut into it as a decal is, and glows never.
+        /// </summary>
+        public Part Sign(string face, string name, float u, float v, float size, uint on)
+        {
+            Dir d = FaceDir(face);
+            var (eu, ev, _) = FaceAxes(face);
+            return Signed(name, OnFace(face, u / Vector3.Dot(Vector3.Abs(eu), _k), v / Vector3.Dot(Vector3.Abs(ev), _k)), ev, d, size, on, OnBoundary(face) ? d : null);
+        }
+
+        /// <summary>A sign with its middle at a box point on a face facing <paramref name="d"/>, upright along the sheet's <paramref name="up"/>.</summary>
+        Part Signed(string name, Vector3 at, Vector3 up, Dir d, float size, uint on, Dir? mount)
+        {
+            if (Moving is { Kind: MotionKind.Leaf }) throw new InvalidOperationException($"the sign '{name}' is on a door's leaf: the shader slides a leaf's pattern, not a picture");
+            Vector3 block = Vector3.Abs(_ex * _true.X + _ey * _true.Y + _ez * _true.Z);
+            var cells = new Int3((int)MathF.Round(block.X), (int)MathF.Round(block.Y), (int)MathF.Round(block.Z));
+            var sign = new Sign(name, at * block, Dirs.Closest(Axes(FramedVector(up))).Normal(), d.Normal(), size);
+            Part part = Add(new List<Polygon> { Relief.Flat(sign.Outline(cells), d.Normal()) }, on, false, mount: mount, detail: true);
+            part.Finish = new PartFinish { Color = part.Finish.Color, Texture = part.Finish.Texture, Sign = sign };
+            return part;
+        }
+
+        /// <summary>A sheet direction in the type's frame.</summary>
+        Vector3 Axes(Vector3 v) => _ex * v.X + _ey * v.Y + _ez * v.Z;
 
         /// <summary>
         /// Tier bars, 13 by 40 cm each at the box's true size, top left of a face below <paramref name="top"/> (sheet metres): as

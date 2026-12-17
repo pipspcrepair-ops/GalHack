@@ -27,6 +27,9 @@ public partial class BuildTest
     /// <summary>What keeps the sides it has: the kept parts (core, command chair, thruster, force field emitter), doors and landing gear; and a home's fittings, which are no device.</summary>
     static bool SidesKept(BlockType t) => t.IsCore || t.IsDoor || t.Living != null || t.Function is "chair" or "thruster" or "field-emitter" or "gear";
 
+    /// <summary>A unit whose body stands in from its box's faces, seen round and past: it is no wall, and seals only where its shape does.</summary>
+    static bool StandsClear(BlockType t) => t.IsHealingBooth;
+
     void TestDeviceSides()
     {
         var looks = Looks(AllDevices.Where(t => !SidesKept(t))).ToList();
@@ -66,14 +69,14 @@ public partial class BuildTest
                     alike = MathF.Min(alike, apart);
                     if (apart < least) faults.Add($"{a} a copy of {b}, {apart:P0} of it apart");
                 }
-            // Its seal as the data says: the whole of it, as each side's hull stands behind its recesses.
+            // Its seal as the data says: the whole of it, as each side's hull stands behind its recesses; a unit that stands clear of its box's faces, what its own shape does.
             byte[] shape = SealGeometry.Derive(t);
             int said = Dirs.All.Count(d => t.SealOn(d) == Coverage.Full), made = Dirs.All.Count(d => shape.Aggregate(0, (m, c) => m | c) is int m && BlockType.Has(m, d));
-            if (said != 6 || made != 6 || SealFaults(t).Any()) faults.Add($"seals {made} sides of the {said} its data says");
+            if (said != made || said != 6 && !StandsClear(t) || SealFaults(t).Any()) faults.Add($"seals {made} sides of the {said} its data says");
             if (faults.Count > 0) wrong.Add($"{Named(t)}: {string.Join(", ", faults.Take(4))}");
         }
         Check(drawn.Count > 0 && bare.Count == 0 && done.Count == 0 && wrong.Count == 0,
-            $"a device is told from any side: {drawn.Count} looks name all six, no two alike (the closest {alike:P0} apart), {cuts} recesses each closed, clear of every other, with hull behind, all six sides sealed as their data says; "
+            $"a device is told from any side: {drawn.Count} looks name all six, no two alike (the closest {alike:P0} apart), {cuts} recesses each closed, clear of every other, with hull behind, each sealed as its data says; "
             + $"{SidesWaiting.Length} looks wait for F8b (unnamed: {string.Join(", ", bare)}; listed but done: {string.Join(", ", done)}; {string.Join("; ", wrong.Take(8))})");
     }
 }

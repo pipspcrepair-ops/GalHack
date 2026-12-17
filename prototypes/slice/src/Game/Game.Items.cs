@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart, Booth }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -86,7 +86,7 @@ public partial class Game
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             if (type.IsLocker) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look);
-            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport
+            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth
                 : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
@@ -154,6 +154,9 @@ public partial class Game
                 var sender = (Vessel)aim.Thing;
                 Menu.OpenCore(sender, sender.Machines.Count); // its send page, after its machines
                 break;
+            case UseKind.Booth:
+                if (BoothHeal(Local, (Vessel)aim.Thing, look.Cell) is string no) Say(no, Tones.Caution);
+                break;
             case UseKind.Chart when aim.Thing is (GalHack.Orrery.HoloTable table, GalHack.Orrery.OrreryBody body):
                 table.Map.Select(body); // the jump target, as the map sets it
                 break;
@@ -196,6 +199,7 @@ public partial class Game
                 return (b.Off ? "E  Light on" : "E  Light off") + "   ·   Shift+E  Colour";
             case UseKind.Machine: return "E  Machine";
             case UseKind.Teleporter: return "E  Teleport";
+            case UseKind.Booth: return "E  Heal";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return "LOCKER · SEALED";
@@ -372,6 +376,24 @@ public partial class Game
         Vessel v = pod.Vessel;
         BlockType t = v.Structure.TypeOf(pod.Block);
         if (t.Heal > 0 && s.Suit.Vitals.Heal(t.Heal * dt * v.Power.Supply) > 0) v.Healing(pod.Cell);
+    }
+
+    /// <summary>
+    /// A sleeper uses a healing booth (E on it): all their health back at once (owner, 15 Dec: "a healing pod instantly replenishes all
+    /// health when we interact with it"), paid for at once off its structure's bank, its block's power for power.json's "send" seconds
+    /// (<see cref="GalHack.Items.StructurePower.Send"/>). Null once healed, else why not, and nothing is taken: no hurt to heal, starving
+    /// (healing doesn't work: <see cref="Vitals.Heal"/>), or a bank that can't pay it.
+    /// </summary>
+    public string BoothHeal(Sleeper s, Vessel v, Int3 cell)
+    {
+        Vitals body = s.Suit.Vitals;
+        double full = s.Suit.Sim.Data.Vitals.Health.Max;
+        if (body.Health >= full) return "NOT HURT";
+        if (body.Starving) return "STARVING";
+        if (!v.PowerOn) return "POWER OFF";
+        if (v.IsWreck || !v.Structure.TryGet(cell, out Block b) || !v.Power.Send(-v.Structure.TypeOf(b).Power)) return "NO POWER";
+        body.Heal(full);
+        return null;
     }
 
     /// <summary>

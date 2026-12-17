@@ -189,9 +189,9 @@ public sealed class Gui
         }
     }
 
-    public void Bar(Rect2 r, double value, double max, Color fill, int count = 12)
+    public void Bar(Rect2 r, double value, double max, Color fill, int count = 12, Color? empty = null)
     {
-        if (Drawing) Canvas.Segments(r, Math.Clamp(value, 0, max), Math.Max(1e-6, max), fill, count: count, gap: 2);
+        if (Drawing) Canvas.Segments(r, Math.Clamp(value, 0, max), Math.Max(1e-6, max), fill, count: count, gap: 2, empty: empty);
     }
 
     /// <summary>A section caption with a rule under it.</summary>

@@ -30,9 +30,33 @@ public static class BlockMaterials
     public static bool KeepsOwnTime(int flags) =>
         (flags >> GlowShift & 1) == 1 && (flags >> PaintedShift & 1) == 0 && (flags >> MetalShift & 3) == StatusMetal && (flags >> LightSettings.AnimShift & 7) is > 0 and < TwoStateLamp;
 
-    static ShaderMaterial _opaque, _glass;
+    /// <summary>
+    /// The pattern and stencil bits of a polygon that shows a sign (<see cref="Sign"/>): a symbol past every device symbol. Its UV is its
+    /// place on the picture and its accent the picture's layer in the material's <c>signs</c>.
+    /// </summary>
+    public const int SignMark = DetailPattern.Symbol << PatternShift | 15 << StencilShift;
 
-    public static ShaderMaterial Opaque => _opaque ??= new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
+    static ShaderMaterial _opaque, _glass;
+    static readonly object Painting = new();
+    static int _signs;
+
+    /// <summary>The one opaque material, holding the picture of every sign the looks name (they are drawn with the catalogue, before any block is).</summary>
+    public static ShaderMaterial Opaque
+    {
+        get
+        {
+            lock (Painting)
+            {
+                _opaque ??= new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
+                string[] named = Sign.Named;
+                if (named.Length == _signs) return _opaque;
+                _signs = named.Length;
+                _opaque.SetShaderParameter("signs", SignSet.Layers(named));
+                return _opaque;
+            }
+        }
+    }
+
     /// <summary>Seconds on the shader's TIME clock (it wraps each hour), so a lamp's real light stays in step with its glow.</summary>
     public static double LampClock => (Godot.Time.GetTicksMsec() / 1000.0) % 3600.0;
 
@@ -241,7 +265,11 @@ uniform float dark_cell = 1.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
+// The pictures of the signs the looks name, a layer each.
+uniform sampler2DArray signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+
 varying flat vec2 v_paint;
+varying vec2 v_sign;
 varying vec3 v_local;
 varying float v_plane;
 varying float v_dark;
@@ -287,6 +315,12 @@ void vertex() {
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
     v_dark = dark_at(VERTEX + NORMAL * dark_cell * 0.5);
+    // A sign's polygon brings its place on its picture: its face's own UV, which its surface, grime and damage go by, is worked out here as the mesher lays it.
+    v_sign = UV;
+    if ((int(UV2.y + 0.5) & " + SignMark + @") == " + SignMark + @") {
+        vec3 rise = abs(NORMAL.y) > 0.7 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
+        UV = vec2(dot(VERTEX + 0.5, cross(rise, NORMAL)), dot(VERTEX + 0.5, rise));
+    }
     // A device's moving piece (the mesher's Move1, Move2): turned about its pivot, or slid to and fro; its pattern stays on it.
     // A rate past the spool mark runs on the part's own clock (spool_clock) rather than the shader's; past the aim marks it is
     // then aimed by its block: pitched about the barrels' axis (twice past), then yawed about the block's up.
@@ -566,6 +600,10 @@ void fragment() {
         col = mix(col, accent, glyph(stencil - 1, g));
     }
     col = to_linear(col);
+    // A sign: its picture painted on the face, under everything the face's own surface does to it.
+    vec2 across = dFdx(v_sign), down = dFdy(v_sign);
+    vec4 ink = (flags & " + SignMark + @") == " + SignMark + @" ? textureGrad(signs, vec3(v_sign, float(accent_rgb)), across, down) : vec4(0.0);
+    col = mix(col, ink.rgb, ink.a);
 
     // Surface: the plating's own detail, bare or under paint (a part's finish may pick another).
     float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
@@ -634,6 +672,8 @@ void fragment() {
     ALBEDO = col;
     ROUGHNESS = mix(painted == 1 ? mix(0.64, 0.5, float(metal) / 3.0) : mix(0.72, 0.38, float(metal) / 3.0), 0.95, grit);
     METALLIC = (painted == 1 || glow == 1 ? 0.04 : float(metal) * 0.17) * (1.0 - grit);
+    ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.6), ink.a); // a sign is paint, whatever it is painted on
+    METALLIC = mix(METALLIC, min(METALLIC, 0.04), ink.a);
     if (glow == 0 && (slope.x != 0.0 || slope.y != 0.0))
         NORMAL = normalize(NORMAL + (v_right * slope.x + v_up * slope.y) * (painted == 1 ? 0.42 : 0.3));
     if (glow == 1) {

@@ -9,8 +9,8 @@ using Suit = Slice.Player.Suit;
 
 namespace Slice.Ui;
 
-/// <summary>One gauge row: its label, its value, how full its bar is (none for a reading without a scale), its alert's state and its tone.</summary>
-public readonly record struct Gauge(string Label, string Value, double? Share, Color Tone, bool Warned, bool Harmed);
+/// <summary>One gauge row: its label, its value, how full its bar is (none for a reading without a scale), its alert's state and its tone; low, its words are in its tone too and its bar's empty part is red.</summary>
+public readonly record struct Gauge(string Label, string Value, double? Share, Color Tone, bool Warned, bool Harmed, bool Low = false);
 
 /// <summary>The icons of the visor's icon rows and the structure's toolbar, each drawn by code.</summary>
 public enum HudIcon { HelmetShut, HelmetOpen, Vacuum, Core, Power, Gravity, Atmosphere, ThrustersPassive, ThrustersActive, Spotlight, Gun, Turret, Scanner, Shield, Fabricator, Drill, Laser, Harvester }
@@ -100,12 +100,12 @@ public partial class Visor
         StructureReadout r = StructureReadout.Of(v);
         Gauge Row(string label, double? value, Func<double, string> shown, Color tone, double? share = null) =>
             new(label, value is double x ? shown(x) : "--", share, value == null ? C.Dim : tone, false, false);
-        double cap = r.CapCharge ?? 0, fuel = r.FuelSeconds ?? 0;
+        double fuel = r.FuelSeconds ?? 0;
         // A warp under way: its spool's share, then the tunnel.
         Slice.Orbit.Jump j = Game.Spaceflight?.Jumping is { Running: true } run && run.Carrier == v && run.Drive == Slice.Orbit.Spaceflight.WarpDrive ? run : null;
         return new[]
         {
-            Row("CAP", r.CapCharge, x => $"{x * 100:F0}%", cap < 0.1 ? C.Danger : cap < 0.25 ? C.Warn : C.Good, r.CapCharge),
+            Row("CAP", r.CapCharge, x => $"{x * 100:F0}%", v.Power.Low ? C.Danger : r.CapCharge < 0.25 ? C.Warn : C.Good, r.CapCharge) with { Low = v.Power.Low },
             Row("FUEL", r.FuelSeconds, x => double.IsInfinity(x) ? "IDLE" : $"{x / 60:F0} MIN", fuel <= 0 ? C.Danger : fuel < 300 ? C.Warn : C.Good),
             j == null ? Row("WARP", r.WarpAu, x => $"{x:F1} AU", r.WarpAu < 1 ? C.Danger : C.Good)
                 : new Gauge("WARP", j.Now == Slice.Orbit.Jump.Stage.Spool ? $"SPOOL {j.Spooled * 100:F0}%" : "TUNNEL", j.Now == Slice.Orbit.Jump.Stage.Spool ? j.Spooled : 1.0, C.Accent, false, false),
@@ -168,18 +168,18 @@ public partial class Visor
         for (int i = 0; i < gauges.Length; i++)
         {
             Gauge g = gauges[i];
-            float a = g.Warned || g.Harmed ? 1f : calmAlpha;
+            float a = g.Warned || g.Harmed || g.Low ? 1f : calmAlpha;
             Rect2 row = rows[i];
             bool lit = Blink(g);
             if (lit) _hud.Block(row, new Color(g.Tone, 0.85f));
-            Color ink = new(lit ? C.Glass : g.Warned || g.Harmed ? g.Tone : C.Text, a);
+            Color ink = new(lit ? C.Glass : g.Warned || g.Harmed || g.Low ? g.Tone : C.Text, a);
             var label = new Rect2(row.Position + new Vector2(8 * s, 0), new Vector2(76 * s, row.Size.Y));
             var value = new Rect2(row.End.X - 74 * s, row.Position.Y, 70 * s, row.Size.Y);
             _hud.TextIn(UiTheme.Label, (int)(15 * s), label, g.Label, ink);
-            _hud.TextIn(UiTheme.Mono, (int)(17 * s), value, g.Value, lit ? C.Glass : new Color(g.Warned || g.Harmed ? g.Tone : C.Text, a), HorizontalAlignment.Right);
+            _hud.TextIn(UiTheme.Mono, (int)(17 * s), value, g.Value, ink, HorizontalAlignment.Right);
             if (g.Share is double share)
                 _hud.Segments(new Rect2(label.End.X + 4 * s, row.Position.Y + row.Size.Y / 2 - 5 * s, value.Position.X - label.End.X - 12 * s, 10 * s),
-                    Math.Clamp(share, 0, 1), 1, new Color(lit ? C.Glass : g.Tone, a), count: 10, gap: 2 * s, alpha: a);
+                    Math.Clamp(share, 0, 1), 1, new Color(lit ? C.Glass : g.Tone, a), count: 10, gap: 2 * s, alpha: a, empty: g.Low ? new Color(C.Danger, 0.35f) : null);
         }
     }
 

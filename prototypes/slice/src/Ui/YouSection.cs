@@ -378,7 +378,7 @@ public sealed class YouSection : IMenuSection
         // Creative has every block, the cores too; Survival's cores are items you craft and carry.
         IEnumerable<ItemDef> families = creative
             ? items.Items.Where(i => (i.IsBlock && i.IsListed) || i.Id == PlayerInventory.Core)
-            : items.BlockItems.Where(i => i.IsListed && i.Id != PlayerInventory.Core);
+            : items.BlockItems.Where(i => i.IsListed && i.Id != PlayerInventory.Core && (i.Unlock is not { Found: true } || p.ItemAllowed(i))); // (a find shows once found)
         var entries = view.Apply(families, i => pack[i.Id])
             .OrderBy(i => view.Sort == ItemSort.Slot ? (p.ItemAllowed(i) ? 0 : 1) : 0).ToList();
         int perPage = 13;
@@ -397,7 +397,7 @@ public sealed class YouSection : IMenuSection
             g.Fill(row, new Color(allowed ? C.Glass : C.Panel, 0.85f));
             g.Fill(new Rect2(row.Position, new Vector2(5, row.Size.Y)), allowed ? C.Accent : C.Dim);
             float side = Ingredients.Side(RowH);
-            if (ItemIcons.Shared?.Get(item) is Texture2D icon)
+            if (ItemIcons.Shared.Get(item) is Texture2D icon)
                 g.Image(icon, new Rect2(row.Position + new Vector2(10, 2), new Vector2(side, side)), new Color(1, 1, 1, allowed || creative ? 1f : 0.45f));
             float x = row.Position.X + 10 + side + 8;
             g.TextIn(HudLayout.Fit(UiTheme.Label, 14, item.Name, NameW), new Rect2(x, row.Position.Y, NameW, RowH), allowed || creative ? C.Text : C.Dim, 14);

@@ -80,7 +80,7 @@ public sealed record TechNode(string Id, string Name, Unlock Unlock, string Item
 }
 
 /// <summary>Why a node can't be unlocked (or used) yet, or that it can.</summary>
-public enum UnlockState { Unlocked, Affordable, NeedsLevel, NeedsPoints, NeedsParent }
+public enum UnlockState { Unlocked, Affordable, NeedsLevel, NeedsPoints, NeedsParent, NeedsFind }
 
 /// <summary>
 /// Levels, experience and the tech tree (design section on progression; Empyrion's shape: every
@@ -93,6 +93,7 @@ public sealed class Progress
 {
     public readonly ProgressRules Rules;
     public readonly ProgressState State;
+    /// <summary>The tree's nodes: every one but those a find opens (<see cref="GalHack.Items.Unlock.Found"/>), which are never on it.</summary>
     public readonly IReadOnlyList<TechNode> Nodes;
     readonly Dictionary<string, TechNode> _byId;
     readonly HashSet<string> _unlocked;
@@ -129,8 +130,9 @@ public sealed class Progress
         Rules = rules;
         _mode = mode;
         State = state ?? new ProgressState { PointsEarned = rules.StartPoints };
-        Nodes = Build(items, blocks);
-        _byId = Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
+        List<TechNode> all = Build(items, blocks);
+        Nodes = all.Where(n => !n.Unlock.Found).ToList();
+        _byId = all.ToDictionary(n => n.Id, StringComparer.Ordinal);
         _unlocked = new HashSet<string>(State.Unlocked.Select(items.Current), StringComparer.Ordinal);
         _found = new HashSet<string>(State.Found, StringComparer.Ordinal);
         // The starting essentials: every node at level 1 that costs nothing.
@@ -259,6 +261,7 @@ public sealed class Progress
     public UnlockState StateOf(TechNode n)
     {
         if (IsUnlocked(n.Id)) return UnlockState.Unlocked;
+        if (n.Unlock.Found) return UnlockState.NeedsFind;
         if (Level < n.Level) return UnlockState.NeedsLevel;
         if (!ParentOk(n)) return UnlockState.NeedsParent;
         if (Points < n.Cost) return UnlockState.NeedsPoints;
@@ -271,6 +274,7 @@ public sealed class Progress
         UnlockState.Unlocked => "UNLOCKED",
         UnlockState.Affordable => $"UNLOCK: {n.Cost} PT{(n.Cost == 1 ? "" : "S")}",
         UnlockState.NeedsLevel => $"LEVEL {n.Level}",
+        UnlockState.NeedsFind => "NOT FOUND",
         UnlockState.NeedsParent => $"NEEDS {Node(n.Unlock.Parent)?.Name.ToUpperInvariant()}",
         _ => $"{n.Cost} POINTS (HAVE {Points})",
     };
@@ -280,7 +284,12 @@ public sealed class Progress
     {
         TechNode n = Node(nodeId);
         if (n == null || IsUnlocked(nodeId)) return null;
-        return StateOf(n) == UnlockState.NeedsLevel ? $"LOCKED · LV {n.Level}" : "LOCKED · [TAB] TECH";
+        return StateOf(n) switch
+        {
+            UnlockState.NeedsLevel => $"LOCKED · LV {n.Level}",
+            UnlockState.NeedsFind => "LOCKED · NOT FOUND",
+            _ => "LOCKED · [TAB] TECH",
+        };
     }
 
     /// <summary>Spends points on a node. False if it isn't affordable now.</summary>
@@ -293,6 +302,14 @@ public sealed class Progress
         GrantFree();
         Unlocked?.Invoke(n);
         return true;
+    }
+
+    /// <summary>They hold one of these (it came into their bag): the first time, a find's own recipe opens for them, for good.</summary>
+    public void Held(string itemId)
+    {
+        if (Node(itemId) is not { Unlock.Found: true } n || _unlocked.Contains(n.Id)) return;
+        Grant(n);
+        Unlocked?.Invoke(n);
     }
 
     void Grant(TechNode n)
