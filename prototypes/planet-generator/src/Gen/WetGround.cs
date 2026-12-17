@@ -7,7 +7,8 @@ namespace Planets.Gen;
 /// reference-photos/wetlands): pools and wider sheets, channels that wind by their own shape (never along the map's traced flow), low
 /// ground between them, and a clear edge where the dry land starts. How much of it is water comes from its facts: cold ground fills in
 /// with peat, for what dies there rots slowly, so it is mostly growth with deep-sided pools let into it (a bog); warm ground stays mostly
-/// shallow open water (a swamp, a marsh); dead ground has only silt. A hollow too deep to have filled keeps its open middle, a lake.
+/// shallow open water (a swamp, a marsh). A hollow too deep to have filled keeps its open middle, a lake, and a dead world's, which
+/// nothing fills, is open from side to side.
 /// </summary>
 public sealed class WetGround
 {
@@ -112,8 +113,8 @@ public sealed class WetGround
         return h - Math.Max(0f, under - Fill(dead, warm));
     }
 
-    /// <summary>How deep a hollow its ground has filled in, m: silt alone where dead, peat and rot where alive, deepest where cold.</summary>
-    static float Fill(bool dead, float warm) => dead ? 1f : Mathx.Lerp(6f, 3f, warm);
+    /// <summary>How deep a hollow its ground has filled in, m: none where nothing lives, and deepest where cold.</summary>
+    static float Fill(bool dead, float warm) => dead ? 0f : Mathx.Lerp(6f, 3f, warm);
 
     /// <summary>The height of a wetland cell's ground as the map has it, m: its water's level, or the bed of a hollow too deep to have filled.</summary>
     public static float Ground(WorldMap map, int k, float elevation) =>
