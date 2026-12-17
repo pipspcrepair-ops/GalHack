@@ -64,30 +64,56 @@
       {"id": "b", "name": "B", "look": "healing-dispenser"},
       {"id": "c", "name": "C", "look": "healing-frame"}
     ],
-    "generator": [
-      {"id": "a", "name": "A", "look": "generator-a"},
-      {"id": "b", "name": "B", "look": "generator-b"},
-      {"id": "c", "name": "C", "look": "generator-c"}
+    "generator-t1": [
+      {"id": "a", "name": "A", "look": "generator-b", "was": ["b", "c"]}
     ],
-    "capacitor": [
-      {"id": "a", "name": "A", "look": "capacitor-a"},
-      {"id": "b", "name": "B", "look": "capacitor-b"},
-      {"id": "c", "name": "C", "look": "capacitor-c"}
+    "generator-t2": [
+      {"id": "a", "name": "A", "look": "generator-a", "was": ["b", "c"]}
     ],
-    "solar": [
-      {"id": "a", "name": "A", "look": "solar-a"},
-      {"id": "b", "name": "B", "look": "solar-b"},
-      {"id": "c", "name": "C", "look": "solar-c"}
+    "generator-t3": [
+      {"id": "a", "name": "A", "look": "generator-c", "was": ["b", "c"]}
     ],
-    "gyro": [
-      {"id": "a", "name": "A", "look": "gyro-a"},
-      {"id": "b", "name": "B", "look": "gyro-b"},
-      {"id": "c", "name": "C", "look": "gyro-b", "front": "-z"}
+    "generator-t4": [
+      {"id": "a", "name": "A", "look": "generator-d", "was": ["b", "c"]}
     ],
-    "hover": [
-      {"id": "a", "name": "A", "look": "hover-a"},
-      {"id": "b", "name": "B", "look": "hover-b"},
-      {"id": "c", "name": "C", "look": "hover-c"}
+    "capacitor-t1": [
+      {"id": "a", "name": "A", "look": "capacitor-c", "was": ["b", "c"]}
+    ],
+    "capacitor-t2": [
+      {"id": "a", "name": "A", "look": "capacitor-a", "was": ["b", "c"]}
+    ],
+    "capacitor-t3": [
+      {"id": "a", "name": "A", "look": "capacitor-b", "was": ["b", "c"]}
+    ],
+    "capacitor-t4": [
+      {"id": "a", "name": "A", "look": "capacitor-d", "was": ["b", "c"]}
+    ],
+    "solar-t1": [
+      {"id": "a", "name": "A", "look": "solar-b", "was": ["b", "c"]}
+    ],
+    "solar-t2": [
+      {"id": "a", "name": "A", "look": "solar-a", "was": ["b", "c"]}
+    ],
+    "solar-t3": [
+      {"id": "a", "name": "A", "look": "solar-c", "was": ["b", "c"]}
+    ],
+    "gyro-t1": [
+      {"id": "a", "name": "A", "look": "gyro-a", "was": ["b", "c"]}
+    ],
+    "gyro-t2": [
+      {"id": "a", "name": "A", "look": "gyro-b", "front": "-z", "was": ["b", "c"]}
+    ],
+    "gyro-t3": [
+      {"id": "a", "name": "A", "look": "gyro-d", "front": "-z", "was": ["b", "c"]}
+    ],
+    "hover-t1": [
+      {"id": "a", "name": "A", "look": "hover-b", "was": ["b", "c"]}
+    ],
+    "hover-t2": [
+      {"id": "a", "name": "A", "look": "hover-a", "was": ["b", "c"]}
+    ],
+    "hover-t3": [
+      {"id": "a", "name": "A", "look": "hover-c", "was": ["b", "c"]}
     ],
     "gear": [
       {"id": "a", "name": "A", "look": "gear"}
@@ -97,15 +123,26 @@
       {"id": "b", "name": "B", "look": "door-b"},
       {"id": "c", "name": "C", "look": "door-c"}
     ],
-    "life-support": [
-      {"id": "a", "name": "A", "look": "life-support-a"},
-      {"id": "b", "name": "B", "look": "life-support-b"},
-      {"id": "c", "name": "C", "look": "life-support-c"}
+    "life-support-t1": [
+      {"id": "a", "name": "A", "look": "life-support-c", "was": ["b", "c"]}
     ],
-    "container": [
-      {"id": "a", "name": "A", "look": "container-a"},
-      {"id": "b", "name": "B", "look": "container-b"},
-      {"id": "c", "name": "C", "look": "container-c"}
+    "life-support-t2": [
+      {"id": "a", "name": "A", "look": "life-support-a", "was": ["b", "c"]}
+    ],
+    "life-support-t3": [
+      {"id": "a", "name": "A", "look": "life-support-b", "was": ["b", "c"]}
+    ],
+    "container-t1": [
+      {"id": "a", "name": "A", "look": "container-b", "was": ["b", "c"]}
+    ],
+    "container-t2": [
+      {"id": "a", "name": "A", "look": "container-c", "was": ["b", "c"]}
+    ],
+    "container-t3": [
+      {"id": "a", "name": "A", "look": "container-a", "was": ["b", "c"]}
+    ],
+    "container-t4": [
+      {"id": "a", "name": "A", "look": "container-d", "was": ["b", "c"]}
     ],
     "fabricator-t1": [
       {"id": "a", "name": "A", "look": "fabricator-press", "was": ["b", "c"]}

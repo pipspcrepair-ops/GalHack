@@ -194,11 +194,12 @@ public partial class RoomAirTest : FocusScene
         foreach (int x in Ticks(90)) yield return x;
         A.Suit.Sim.Player.Gear.HelmetOn = _b.Suit.Sim.Player.Gear.HelmetOn = true;
 
-        // The unit's air staged (STAGING: as though a bigger or smaller unit stood there), the structure told to count it again.
+        // The unit's air staged (STAGING: a bigger or smaller unit set down in its place, so its chunk counts it as it would a new one).
         void Unit(double share)
         {
             unit.Air = (float)(volume * share);
-            v.Structure.AirChanged();
+            (GalHack.Structures.Int3 at, GalHack.Structures.Block block) = v.Structure.Blocks().First(b => v.Structure.TypeOf(b.block) == unit);
+            v.Structure.Set(at, block);
         }
         // What each sleeper's carried air does a second over 10 s, from 60% of the tank.
         var rate = new double[2];

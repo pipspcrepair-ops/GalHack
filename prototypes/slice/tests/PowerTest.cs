@@ -352,9 +352,9 @@ public partial class PowerTest : Node
 
     IEnumerable<int> Flight(GameData data)
     {
-        GD.Print("-- a generated scout on its core's charge alone --");
         Controls c = _game.Controls;
         int seed = Random.Shared.Next();
+        GD.Print($"-- a generated scout ({seed}) on its core's charge alone --");
         Vessel bare = SetDown(Craft(data, seed, banked: false), 40f);
         bare.Storage.Add("energy-cell", 30);
         _game.Survivor.PlaceOutside((bare.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
@@ -391,6 +391,7 @@ public partial class PowerTest : Node
         c.Hold(Key.Space);
         for (int t = 0; t < 900 && Height(v) < ground + 16f; t++) yield return 0;
         foreach (int x in Average(v, 30, d => climbing = d)) yield return x;
+        if (Height(v) < ground + 1f) GD.Print($"      it never left the ground: seated {_game.Survivor.Seated != null}, frozen {v.Controller.Frozen}, console {v.Controller.ConsoleMessage ?? "nothing"}, powered {v.Powered}, lacks {string.Join(", ", v.MissingFor(CoreMode.Flight))}");
         c.Hold(Key.Space, false);
         for (int t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.3f; t++) yield return 0;
         foreach (int x in _drive.Wait(60)) yield return x;

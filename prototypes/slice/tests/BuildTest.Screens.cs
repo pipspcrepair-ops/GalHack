@@ -76,10 +76,10 @@ public partial class BuildTest
             s.Set(new Int3(along, 1, z) - Footprint.Box(t, Orientations.Identity).min, Building.Make(s, t, null, Orientations.Identity, style));
             along += t.Size.X + 1;
         }
-        foreach (var (id, style) in new[] { ("capacitor-t1", 0), ("capacitor-t1", 1), ("capacitor-t1", 2), ("generator-t1", 1), ("life-support-t1", 0), ("shield-t1", 0), ("warp-drive-t1", 0), ("fold-drive-t1", 0), ("fold-drive-t2", 0) }) Stand(id, style);
+        foreach (var (id, style) in new[] { ("capacitor-t1", 0), ("capacitor-t2", 0), ("capacitor-t3", 0), ("generator-t1", 0), ("life-support-t1", 0), ("shield-t1", 0), ("warp-drive-t1", 0), ("fold-drive-t1", 0), ("fold-drive-t2", 0) }) Stand(id, style);
         int wide = along;
         along = 0;
-        for (int i = 0; i < 4; i++) Stand("capacitor-t4", i % 3, 8);
+        for (int i = 0; i < 4; i++) Stand("capacitor-t4", 0, 8);
         for (int x = -1; x <= Math.Max(wide, along); x++)
             for (int z = -3; z <= 13; z++) s.Set(new Int3(x, 0, z), plate);
         s.SetCore(new Int3(0, 1, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
