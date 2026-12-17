@@ -425,14 +425,17 @@ public partial class SystemsTest : Node
 
     /// <summary>
     /// Every world has a way to a first warp drive (T4.3; owner, 9 Dec): its metal in reach of a craft of thrusters, or a wreck that
-    /// had one overhead. Every orbit world of every system here, the start's and the rest; one that rolls a way already keeps its places as rolled.
+    /// had one overhead, its hold with the cells to jump to the nearest world that holds their ore, however far round its star that stands.
+    /// Every orbit world of every system here, the start's and the rest; one that rolls a way already keeps its places as rolled.
     /// </summary>
     void WayToADrive(List<StarSystem> systems)
     {
         OrbitRules rules = OrbitRules.Shared;
         PoiGenerator.Gen.PoiLibrary library = WorldChoice.Library;
         int worlds = 0, needing = 0, given = 0, without = 0, changed = 0;
-        string first = null;
+        string first = null, farthest = null;
+        int cells = rules.LootFor("warp_drive").Where(l => l.item == "warp-cell").Sum(l => l.least), noOre = 0, heavy = 0;
+        var trips = new SortedDictionary<int, int>();
         foreach (StarSystem s in systems)
             foreach (Orbiter b in s.Bodies.Where(b => b.Spec != null && !(b.Parent is { Kind: not OrbiterKind.Star } parent && Slice.Worlds.WorldManager.Stays(rules, parent, b))))
             {
@@ -444,10 +447,42 @@ public partial class SystemsTest : Node
                 bool needs = Derelicts.NeedsDrive(rules, s, b), had = Drove(plain);
                 if (needs) needing++;
                 if (needs && !had) given++;
+                if (needs)
+                {
+                    static bool Pentaxite(Orbiter o) => o.Spec is { } spec && DepositField.Holds(spec).Contains(DepositKind.WarpFuel);
+                    var ores = s.Bodies.Where(Pentaxite).ToList();
+                    // A world a first ship can lift off again, where the system has one.
+                    if (ores.Any(o => !o.Spec.HighGravity)) ores.RemoveAll(o => o.Spec.HighGravity);
+                    else if (ores.Count > 0) heavy++;
+                    if (ores.Count == 0) noOre++;
+                    else
+                    {
+                        // From the far side of its own space, as a jump starts in orbit and burns a cell for each AU begun.
+                        int trip = Pentaxite(b) ? 0 : ores.Min(o => (int)Math.Ceiling((Farthest(b, o) + rules.Space.ZoneRadius) / StarSystem.AuMetres));
+                        trips[trip] = trips.GetValueOrDefault(trip) + 1;
+                        if (trip == trips.Keys.Max()) farthest = $"{b.Name}, {b.Spec}, orbit {OrbitZone.OrbitSeed(s, b)}";
+                    }
+                }
                 if (needs && !Drove(places)) { without++; first ??= $"{b.Name}, {b.Spec}, orbit {OrbitZone.OrbitSeed(s, b)}"; }
                 if ((!needs || had) && Told(places) != Told(plain)) changed++;
             }
         Check(without == 0 && given > 0 && changed == 0, $"a way to a first warp drive on every world: of {worlds} orbits {worlds - needing} have its metal in reach by thrusters, {needing} need a wreck that had one and {given} of those rolled none and are given one; {without} without{(first != null ? $" (first: {first})" : "")}, {changed} orbits with a way already changed");
+        int most = trips.Count > 0 ? trips.Keys.Max() : 0;
+        GD.Print($"-- cells to the nearest pentaxite, worst case: {string.Join(", ", trips.Select(t => $"{t.Key} x{t.Value}"))}; farthest {farthest} --");
+        Check(noOre == 0 && trips.Count > 0 && most <= cells, $"a way to a first warp drive: the drive's wreck holds the {cells} warp cells its longest trip to pentaxite takes: {trips.Where(t => t.Key > cells).Sum(t => t.Value)} of {needing} worlds farther, the farthest {most}{(most > cells ? ", " + farthest : "")}; {noOre} with none in their system, {heavy} with it on high-gravity worlds alone");
+    }
+
+    /// <summary>The farthest apart two bodies of a system ever stand, m: their orbits below the body both go round, end to end.</summary>
+    static double Farthest(Orbiter a, Orbiter b)
+    {
+        var above = new HashSet<Orbiter>(ReferenceEqualityComparer.Instance);
+        for (Orbiter x = a; x != null; x = x.Parent) above.Add(x);
+        Orbiter common = b;
+        while (!above.Contains(common)) common = common.Parent;
+        double sum = 0;
+        for (Orbiter x = a; !ReferenceEquals(x, common); x = x.Parent) sum += x.Orbit;
+        for (Orbiter x = b; !ReferenceEquals(x, common); x = x.Parent) sum += x.Orbit;
+        return sum;
     }
 
     /// <summary>What a deposit yields dug out, in ore: its sphere of ore at the terrain's radius, a dug cell giving 12 (the poorest grade, 0.6).</summary>
