@@ -13,7 +13,7 @@ namespace Slice.Tests;
 /// <summary>
 /// Every world has a start site (T1.13, T2.6): on the run's world and more of every kind rolled from it, the start's want (the
 /// sleeper_bunker family, siting buried) is sited by its rule, last, within a second: its way out on dry land off the caps, nothing laid
-/// on the world meeting its block (<see cref="Meeting"/>); its block
+/// on the world meeting its block (<see cref="Meeting"/>), and its floor above all water its block meets (<see cref="Water"/>); its block
 /// stands in the built ground: the ground level with the top tread at the way out, and the cover over its rooms' roofs. The first
 /// worlds (--compare=N) are built again without it, and are the same everywhere off its block (<see cref="Off"/>). The game sets the
 /// bunker down there, the Sleepers' base with its core live and its life support on, by the landing site, its search gone out from there
@@ -246,7 +246,17 @@ public partial class StartSiteTest : Node
             if (On(l.X, l.Z, l.Radius)) yield return "landing spot";
     }
 
-    /// <summary>The checks on a built world's bunker: sited within a second, on dry land with nothing laid meeting its block, and its block standing in the built ground.</summary>
+    /// <summary>
+    /// The highest water a bunker's block meets (<see cref="BlockOf"/>), m, as it is drawn: the sea where its sheet lies, under the shore too
+    /// (<see cref="Planets.Gen.WorldMap.IsSea"/>), and a river's in its channel; minus infinity where it meets none.
+    /// </summary>
+    static float Water(PlanetSurface.World.PlanetWorld w, List<(double X, double Z)> block) => block.Select(p =>
+    {
+        Planets.Gen.GroundSample g = w.Source.Sampler.Sample(p.X, p.Z, 1);
+        return MathF.Max(w.Map.IsSea(p.X, p.Z) ? w.Source.WaterLevel : float.NegativeInfinity, g.InRiver ? g.RiverLevel - Planets.Gen.SurfaceSampler.RiverDrop : float.NegativeInfinity);
+    }).Max();
+
+    /// <summary>The checks on a built world's bunker: sited within a second, on dry land with nothing laid meeting its block, its floor above the water, and its block standing in the built ground.</summary>
     void Sited(string world, PlanetSurface.World.PlanetWorld built, PoiSite site)
     {
         double ms = site?.Buried.SitingMs ?? double.NaN;
@@ -259,6 +269,8 @@ public partial class StartSiteTest : Node
         bool dry = !without.Wet(without.Ground(ex, ez, 1), 0f), cap = built.Map.Spec.Polar(Planets.Gen.Mathx.Wrap(plan.Origin.Z, built.Height));
         var met = Meeting(built, site, block).Distinct().ToList();
         Check(dry && !cap && met.Count == 0, $"{world}: its bunker's way out is on dry land off the caps ({(dry ? "dry" : "WET")}{(cap ? ", IN A CAP" : "")}), and nothing laid on the world meets its block ({(met.Count == 0 ? "none" : string.Join(", ", met))})");
+        float water = Water(built, block), floor = plan.At(new System.Numerics.Vector3(0f, BuriedPlan.Floor, 0f)).Y;
+        Check(floor > water, $"{world}: its bunker's floor, {floor:F2} m, stands above all water its block meets ({(float.IsNegativeInfinity(water) ? "none" : $"{water:F2} m")})");
         var (off, over) = Block(built, plan);
         Check(off <= 0.05f && over >= PoiSiting.Cover - 0.01f,
             $"{world}: its bunker's block stands in the built ground: level with the top tread over its way out ({off:F2} m off at most), {over:F2} m of ground over its rooms' roofs at the least ({PoiSiting.Cover} m its cover)");

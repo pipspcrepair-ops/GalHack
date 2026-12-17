@@ -472,6 +472,14 @@ public static partial class PoiSiting
                     if (_stands(Mathx.WrapX(spot.X, _w), Mathx.Wrap(spot.Z, _h), Reach)) { taken++; continue; }
                     wish.Shut = Directions.Any(dir => Walkable(site, dir)) ? 0 : 1;
                     if (best != null && wish.CompareTo(least) >= 0) continue;
+                    BuriedPlan dry = AboveWater(site);
+                    if (dry != site)
+                    {
+                        // (Built up out of the water: how it stands now.)
+                        (site, wish) = (dry, Wish(dry, best == null ? null : least));
+                        wish.Shut = Directions.Any(dir => Walkable(site, dir)) ? 0 : 1;
+                        if (best != null && wish.CompareTo(least) >= 0) continue;
+                    }
                     (best, least) = (site, wish);
                     if (wish is (0f, 0f, 0)) { tally = null; return Seen(site); }
                 }
@@ -534,6 +542,32 @@ public static partial class PoiSiting
             bool seen = site.Landmark is N.Vector3 place && new N.Vector2(place.X - exit.X, place.Z - exit.Z).Length() is >= 300f and <= 1200f
                         && LineOfSight(Height, exit + N.Vector3.UnitY * BuriedPlan.Eye, place);
             return seen ? site : site with { Landmark = null, Facing = null };
+        }
+
+        /// <summary>
+        /// A site with its floor over all the water its block meets: the sea wherever its sheet lies, under the shore too
+        /// (<see cref="WorldMap.IsSea"/>), and a river's surface in its channel, wherever the block changes the ground or within a river
+        /// sheet's reach of its floors (<see cref="PlanetTerrainSource.FloodReach"/>). Where the land is too low for that the block
+        /// stands as many whole metres higher, and its rises build the ground up to it.
+        /// </summary>
+        BuriedPlan AboveWater(BuriedPlan site)
+        {
+            while (true)
+            {
+                TerrainStamp.Rise[] block = RisesOf(site);
+                float most = site.Origin.Y + BuriedPlan.Floor - PlanetTerrainSource.ShoreRise, top = most;
+                for (float dz = -Reach; dz <= Reach; dz += 2f)
+                for (float dx = -Reach; dx <= Reach; dx += 2f)
+                {
+                    var p = new N.Vector3(site.Origin.X + dx, 0f, site.Origin.Z + dz);
+                    double x = Mathx.WrapX(p.X, _w), z = Mathx.Wrap(p.Z, _h);
+                    GroundSample g = _laid.Ground(x, z, 1);
+                    float water = MathF.Max(_map.IsSea(x, z) ? _sea : float.NegativeInfinity, g.InRiver ? g.RiverLevel - SurfaceSampler.RiverDrop : float.NegativeInfinity);
+                    if (water > top && (site.Over(p, PlanetTerrainSource.FloodReach) || TerrainStamp.Raised(block, g.Height, p.X, p.Z, _w, _h) != g.Height)) top = water;
+                }
+                if (top == most) return site;
+                site = site with { Origin = site.Origin + N.Vector3.UnitY * MathF.Ceiling(top - most) };
+            }
         }
 
         /// <summary>The nearest place a way out may face within a distance band of a point, with the point to look at; none: null.</summary>
