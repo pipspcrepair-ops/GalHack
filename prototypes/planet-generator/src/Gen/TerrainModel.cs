@@ -51,7 +51,7 @@ public sealed class TerrainModel
     readonly bool _archipelago;
     readonly Fractal _warpA, _warpB, _continent, _islands, _mountains, _hills, _selector;
     readonly Fractal _detail, _canyon, _canyonWarp, _dune, _spire, _special, _rain;
-    readonly Fractal _ranges, _plateau, _plateauWarp, _jag, _region, _meander;
+    readonly Fractal _ranges, _plateau, _plateauWarp, _jag, _region, _meander, _rough;
     readonly Fractal _swell, _badland, _tower, _lakes, _fjord, _fjordWarp, _coast, _duneField, _duneWander, _summits;
     readonly Fractal _rille, _rilleWarp, _wrinkle;
     readonly Noise _deltaNoise;
@@ -102,6 +102,7 @@ public sealed class TerrainModel
         _jag = new Fractal(Salt(21), 260, 5, 0.6f);
         _region = new Fractal(Salt(22), 1400, 2, 0.5f);
         _meander = new Fractal(Salt(23), 380, 2, 0.45f);
+        _rough = new Fractal(Salt(38), 240, 2, 0.6f);
         _swell = new Fractal(Salt(24), 2200, 3, 0.5f);
         _badland = new Fractal(Salt(25), 170, 4, 0.5f);
         _tower = new Fractal(Salt(26), 300, 3, 0.45f);
@@ -987,6 +988,9 @@ public sealed class TerrainModel
         dx = _meander.Fbm(p, 16) * amp;
         dy = _meander.Fbm(p.Swap, 16) * amp;
     }
+
+    /// <summary>The small rises and dips water finds its way by over near-flat ground, m: under a metre or two, so a slope's own fall still leads.</summary>
+    public float Rough(double x, double y) => 1.6f * _rough.Fbm(Torus.At(x, y), 32);
 
     /// <summary>Rainfall weight in [0.4, 1.6], for river catchments.</summary>
     public float Rain(double x, double y) => 1f + 0.6f * Math.Clamp(_rain.Fbm(Torus.At(x, y), 64), -1f, 1f);

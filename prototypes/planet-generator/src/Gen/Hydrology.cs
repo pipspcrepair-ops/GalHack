@@ -15,8 +15,8 @@ namespace Planets.Gen;
 /// </summary>
 static class Hydrology
 {
-    const float FillGradient = 0.01f; // metres per cell across filled pits
-    const float PitDepth = 0.1f;      // filled deeper than this a cell lies in a pit, not on a flat the fill only tilted
+    const float PitDepth = 0.1f; // filled deeper than this a cell lies in a pit
+    const int Shared = 3;        // cells a side river runs on in the bed of the one it has joined, so it slants in rather than butting on to it
     static readonly int[] DI = { 1, -1, 0, 0, 1, 1, -1, -1 };
     static readonly int[] DJ = { 0, 0, 1, -1, 1, -1, 1, -1 };
     static readonly float[] Step = { 1f, 1f, 1f, 1f, 1.41421356f, 1.41421356f, 1.41421356f, 1.41421356f };
@@ -27,7 +27,8 @@ static class Hydrology
     /// <param name="Hollow">how deep it lies under the rim its water must rise to, m: a pit the land drains into (none where a river runs through the pit, which its gorge drains)</param>
     public readonly record struct Drainage(float[] Catchment, float[] Waterline, float[] Hollow);
 
-    public static Drainage Run(WorldMap map, float[] rain, float[] riverArea = null)
+    /// <param name="rough">the small rises and dips of its ground that a cell is too broad to show, m: what water finds its way by where the land lies near flat</param>
+    public static Drainage Run(WorldMap map, float[] rain, float[] rough, float[] riverArea = null)
     {
         int w = map.Width, h = map.Height, n = map.Count;
         float[] elevation = map.Elevation;
@@ -36,43 +37,52 @@ static class Hydrology
         var filled = new float[n];
         var queued = new bool[n];
         var order = new int[n];   // land cells in the order they were reached: always downstream first
+        var rank = new int[n];    // and each one's place in it, 0 for the sea
         int reached = 0;
-        var queue = new PriorityQueue<int, float>();
+        var queue = new PriorityQueue<int, (float Level, float Rough)>();
         for (int k = 0; k < n; k++)
         {
             map.Downstream[k] = -1;
             if (!map.Has(k, CellFlags.Water)) continue;
             filled[k] = elevation[k];
             queued[k] = true;
-            if (TouchesLand(map, k)) queue.Enqueue(k, elevation[k]);
+            if (TouchesLand(map, k)) queue.Enqueue(k, (elevation[k], 0f));
         }
-        while (queue.TryDequeue(out int c, out float level))
+        while (queue.TryDequeue(out int c, out var at))
         {
-            if (!map.Has(c, CellFlags.Water)) order[reached++] = c;
+            if (!map.Has(c, CellFlags.Water)) { order[reached++] = c; rank[c] = reached; }
             int ci = c % w, cj = c / w;
             for (int d = 0; d < 8; d++)
             {
                 int nb = map.Index(ci + DI[d], cj + DJ[d]);
                 if (queued[nb]) continue;
                 queued[nb] = true;
-                filled[nb] = Math.Max(elevation[nb], level + FillGradient);
-                queue.Enqueue(nb, filled[nb]);
+                filled[nb] = Math.Max(elevation[nb], at.Level);
+                queue.Enqueue(nb, (filled[nb], rough[nb]));
             }
         }
 
-        // Steepest descent on the filled surface, then catchment area summed downstream.
+        // Each cell runs to the steepest way down its filled surface, its small dips counted, of those the sea reached before it: never
+        // uphill, never round in a ring. Over a flat or a pit, where the surface says nothing, the dips alone lead, so water wanders as
+        // it does on real ground; by the surface alone it ran ruler-straight along the map's axes (owner, 15 and 18 Dec). Two streams
+        // never cross: a step on the diagonal isn't taken over another. Then catchment area summed downstream.
         float cellKm2 = map.CellSize * map.CellSize * 1e-6f;
         var catchment = new float[n];
         for (int r = 0; r < reached; r++)
         {
             int c = order[r];
             int ci = c % w, cj = c / w;
-            float best = 0f;
+            float best = float.NegativeInfinity;
             for (int d = 0; d < 8; d++)
             {
                 int nb = map.Index(ci + DI[d], cj + DJ[d]);
-                if (!queued[nb]) continue;
-                float drop = (filled[c] - filled[nb]) / Step[d];
+                if (!queued[nb] || rank[nb] >= rank[c]) continue;
+                if (d >= 4)
+                {
+                    int a = map.Index(ci + DI[d], cj), b = map.Index(ci, cj + DJ[d]);
+                    if (map.Downstream[a] == b || map.Downstream[b] == a) continue;
+                }
+                float drop = (filled[c] - filled[nb] + rough[c] - rough[nb]) / Step[d];
                 if (drop > best)
                 {
                     best = drop;
@@ -198,7 +208,7 @@ static class Hydrology
 
     /// <summary>
     /// Turns river cells into polylines: one per source, running until it reaches the sea or
-    /// joins a river already traced. Two rounds of Chaikin smoothing take the grid's stair steps out.
+    /// has joined a river already traced and run on in its bed a little. Two rounds of Chaikin smoothing take the grid's stair steps out.
     /// </summary>
     static void TraceRivers(WorldMap map)
     {
@@ -219,7 +229,8 @@ static class Hydrology
             double x = map.CellX(c % w), y = map.CellY(c / w);
             visited[c] = true;
             Add(map, river, c, x, y);
-            while (true)
+            int shared = 0;
+            while (shared < Shared)
             {
                 int down = map.Downstream[c];
                 if (down < 0) break;
@@ -235,7 +246,7 @@ static class Hydrology
                     break;
                 }
                 Add(map, river, down, x, y);
-                if (visited[down]) break;
+                if (visited[down]) shared++;
                 visited[down] = true;
                 c = down;
             }

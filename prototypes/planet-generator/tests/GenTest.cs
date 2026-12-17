@@ -362,6 +362,25 @@ public partial class GenTest : Node
 
     void Rivers()
     {
+        // Rivers wander (owner, 15 Dec: "STILL seeing unnatural rivers forming straight lines"; 18 Dec: "unnatural looking intersections").
+        int all = 0, ruled = 0, crossed = 0;
+        foreach (var (a, v) in Variants())
+        {
+            var map = PlanetGenerator.Generate(PlanetSpec.Roll((ulong)Random.Shared.NextInt64(1, long.MaxValue), a, v, 16));
+            int Next(int k) => map.Has(k, CellFlags.River) && map.Downstream[k] is >= 0 and var d && map.Has(d, CellFlags.River) ? d : -1;
+            (int, int) Way(int from, int to) => (Math.Sign(Mathx.WrapDelta(to % map.Width - from % map.Width, map.Width)), Math.Sign(Mathx.WrapDelta(to / map.Width - from / map.Width, map.Height)));
+            for (int k = 0; k < map.Count; k++)
+            {
+                int i = k % map.Width, j = k / map.Width, east = map.Index(i + 1, j), south = map.Index(i, j + 1), both = map.Index(i + 1, j + 1);
+                if ((Next(k) == both || Next(both) == k) && (Next(east) == south || Next(south) == east)) crossed++;
+                if (Next(k) < 0) continue;
+                all++;
+                int run = 1;
+                for (int c = Next(k); run < 12 && Next(c) >= 0 && Way(c, Next(c)) == Way(k, Next(k)); c = Next(c)) run++;
+                if (run >= 12) ruled++;
+            }
+        }
+        Check(all > 2000 && ruled < all * 0.01f && crossed == 0, $"rivers wander: {ruled} of {all} river cells start 12 in a dead straight line, and {crossed} rivers cross");
         foreach (var (a, v) in Variants())
         {
             int rivers = 0, reachSea = 0, banks = 0, deadEnds = 0;
