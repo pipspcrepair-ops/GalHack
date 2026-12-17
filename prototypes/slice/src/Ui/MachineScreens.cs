@@ -188,7 +188,7 @@ public partial class MachineScreens : Node3D
         return new Mounted { Screen = screen, Panel = panel, Holder = holder };
     }
 
-    // What makes each panel look different (it redraws only then): the icons too, which render a few a frame.
+    // What makes each panel look different (it redraws only then).
     string MachineState(Constructor c) =>
-        c == null ? "" : $"{c.Status}|{c.Version}|{c.Current?.Item.Id}|{(int)((c.Current?.Progress ?? 0) * 40)}|{c.Storage.Version}|{Game.Progress.Points}|{Game.Progress.State.Unlocked.Count}|{ItemIcons.Shared?.Count}";
+        c == null ? "" : $"{c.Status}|{c.Version}|{c.Current?.Item.Id}|{(int)((c.Current?.Progress ?? 0) * 40)}|{c.Storage.Version}|{Game.Progress.Points}|{Game.Progress.State.Unlocked.Count}";
 }

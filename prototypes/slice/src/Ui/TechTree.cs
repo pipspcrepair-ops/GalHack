@@ -433,7 +433,7 @@ public sealed class TechSection : IMenuSection
         g.Fill(r, F(g.Back(new Color(state == UnlockState.Unlocked ? C.Panel : C.Glass, 0.9f))));
         g.Fill(new Rect2(r.Position, new Vector2(5, r.Size.Y)), F(tone));
         if (hot || state == UnlockState.Affordable) g.Outline(r, F(hot ? C.Text : tone), hot ? 3f : 2f);
-        Texture2D tex = ItemIcons.Shared?.Get(n.ItemId);
+        Texture2D tex = ItemIcons.Shared.Get(n.ItemId);
         var iconBox = new Rect2(r.Position.X + 9, r.Position.Y + (r.Size.Y - icon) / 2f, icon, icon);
         if (tex != null) g.Canvas.DrawTextureRect(tex, iconBox, false, new Color(1, 1, 1, (state == UnlockState.Unlocked || state == UnlockState.Affordable ? 1f : 0.45f) * fade));
         else g.Fill(iconBox, F(new Color(tone, 0.25f)));

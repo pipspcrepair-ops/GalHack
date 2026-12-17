@@ -5,7 +5,7 @@ using GalHack.Items;
 using Godot;
 using Slice.Items;
 using Slice.Player;
-using Slice.Ui;
+using Slice.Tools;
 using Slice.Vehicles;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
@@ -34,11 +34,10 @@ public partial class BuildTest
     void IconSourceChecks()
     {
         GD.Print("-- inventory icons are the item's own model --");
-        var icons = new ItemIcons();
-        icons.Setup(Items, Blocks);
+        var icons = new PictureStudio();
         List<ItemDef> held = Items.Items.Where(IsHeldCategory).ToList();
         Check(held.Count >= 6, $"the catalogue has {held.Count} tools and weapons ({string.Join(", ", held.Select(i => i.Id))})");
-        var stand = held.Where(i => icons.SourceOf(i) is not (ItemIcons.Source.Held or ItemIcons.Source.Placed or ItemIcons.Source.Vehicle)).Select(i => i.Id).ToList();
+        var stand = held.Where(i => icons.SourceOf(i) is not (PictureStudio.Source.Held or PictureStudio.Source.Placed or PictureStudio.Source.Vehicle)).Select(i => i.Id).ToList();
         Check(stand.Count == 0, $"every tool and weapon's icon comes from its own model, none from the stand-in{(stand.Count == 0 ? "" : ": " + string.Join(", ", stand))}");
         foreach (ItemDef item in held)
         {
@@ -48,9 +47,9 @@ public partial class BuildTest
             m?.Root.Free();
         }
         foreach (string id in PlayerInventory.ToolItems.Append("scanner"))
-            Check(icons.SourceOf(Items.Item(id)) == ItemIcons.Source.Held, $"{id}'s icon is its held model");
+            Check(icons.SourceOf(Items.Item(id)) == PictureStudio.Source.Held, $"{id}'s icon is its held model");
         ItemDef bike = Items.Item("hover-bike");
-        Check(icons.SourceOf(bike) == ItemIcons.Source.Vehicle, "the hover bike's icon is the vehicle's own model");
+        Check(icons.SourceOf(bike) == PictureStudio.Source.Vehicle, "the hover bike's icon is the vehicle's own model");
         string bikeIcon = Sig(ItemModels.Build(bike)), bikeWorld = ItemModels.Signature(BikeModel.Build());
         Check(bikeIcon == bikeWorld && bikeIcon.Length > 0, "and that is the very model the bike in the world is built from");
 
@@ -67,13 +66,12 @@ public partial class BuildTest
         // A new item with a model (a generated gun, say) is registered once, and its icon follows with no icon code.
         ItemModels.Register(i => i.Id == "check-gun", i => HeldTool.Build(i), ModelSource.Held);
         var gun = new ItemDef { Id = "check-gun", Name = "Check gun", Category = ItemCategory.Tool, Rarity = Rarity.Rare };
-        Check(icons.SourceOf(gun) == ItemIcons.Source.Held && ItemModels.IsHeld(gun), "a newly registered item with a held model gets its icon from it with no icon code");
+        Check(icons.SourceOf(gun) == PictureStudio.Source.Held && ItemModels.IsHeld(gun), "a newly registered item with a held model gets its icon from it with no icon code");
 
         // What is left on the stand-in, by kind (only things without a model of their own).
-        var rest = Items.Items.Where(i => !i.IsBlock && icons.SourceOf(i) == ItemIcons.Source.StandIn).ToList();
+        var rest = Items.Items.Where(i => !i.IsBlock && icons.SourceOf(i) == PictureStudio.Source.StandIn).ToList();
         GD.Print($"  (still on the stand-in: {rest.Count} items without a model of their own: {string.Join(", ", rest.GroupBy(i => i.Category).Select(g => $"{g.Key} x{g.Count()}"))})");
         GD.Print($"  (stand-in items: {string.Join(", ", rest.Select(i => i.Id))})");
-        icons.Free();
     }
 
     /// <summary>In the game: the glove holds the same model the icon is drawn from, for each hand tool and the scanner; a block shows the plain tool.</summary>

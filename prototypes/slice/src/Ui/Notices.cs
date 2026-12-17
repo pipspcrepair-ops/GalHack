@@ -182,7 +182,7 @@ public partial class Notices : CanvasLayer
         _view.Block(new Rect2(r.Position, new Vector2(MathF.Max(2f, h * 0.12f), h)), new Color(tone, a));
         float icon = h * 0.62f;
         Vector2 centre = r.Position + new Vector2(h * 0.18f + h * 0.5f, h * 0.5f);
-        if (n.Item != null && ItemIcons.Shared?.Get(n.Item) is Texture2D t) _view.DrawTextureRect(t, new Rect2(centre - new Vector2(icon, icon) / 2f, new Vector2(icon, icon)), false, new Color(1, 1, 1, a));
+        if (n.Item != null && ItemIcons.Shared.Get(n.Item) is Texture2D t) _view.DrawTextureRect(t, new Rect2(centre - new Vector2(icon, icon) / 2f, new Vector2(icon, icon)), false, new Color(1, 1, 1, a));
         else Glyph(n.Kind, centre, icon / 2f, new Color(tone, a));
         float x = r.Position.X + h * 1.2f, room = r.End.X - x - h * 0.2f;
         int labelSize = Math.Max(8, (int)(h * 0.46f)), valueSize = Math.Max(8, (int)(h * 0.5f));

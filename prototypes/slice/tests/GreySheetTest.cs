@@ -108,6 +108,11 @@ public partial class GreySheetTest : Node
     IEnumerable<int> Run()
     {
         Audit();
+        if (_only == "booth") // the healing booth's looks
+        {
+            foreach (int x in Booths()) yield return x;
+            yield break;
+        }
         // (--only=cryopod, --only=sides: those sheets alone.)
         if (_only == null)
         {
@@ -223,7 +228,7 @@ public partial class GreySheetTest : Node
     static int Tier(BlockType t) => Regex.Match(t.Id, @"-t(\d+)$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 
     /// <summary>The upright turn that sets a look's front facing the camera (-z); none for a look with no front or one facing up or down.</summary>
-    static int Facing(BlockType look) => look.Front is Dir f && f != Dir.PosY && f != Dir.NegY
+    internal static int Facing(BlockType look) => look.Front is Dir f && f != Dir.PosY && f != Dir.NegY
         ? Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, f) == Dir.NegZ && Orientations.ToWorld(o, Dir.PosY) == Dir.PosY)
         : Orientations.Identity;
 
