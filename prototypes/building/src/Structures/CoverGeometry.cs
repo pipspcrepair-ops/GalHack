@@ -85,13 +85,25 @@ public static class CoverGeometry
         return q.Points.Select(p => new Vector2(On(p, u), On(p, v))).ToArray();
     }
 
-    /// <summary>The share of a cell's face a (convex) polygon lies over: cut to the unit square, an edge at a time.</summary>
+    /// <summary>The share of a cell's face a (convex) polygon lies over.</summary>
     static float Share(BlockType t, Dir d, Int3 cell, Polygon q)
     {
-        var p = new List<Vector2>(Flat(t, d, cell, q));
+        var p = Clip(new List<Vector2>(Flat(t, d, cell, q)), 0, 0, 1, 1);
+        float twice = 0;
+        for (int i = 0; i < p.Count; i++)
+        {
+            Vector2 a = p[i], b = p[(i + 1) % p.Count];
+            twice += a.X * b.Y - a.Y * b.X;
+        }
+        return MathF.Abs(twice) / 2;
+    }
+
+    /// <summary>What of a convex outline lies in a rectangle: cut to it, an edge at a time.</summary>
+    internal static List<Vector2> Clip(List<Vector2> p, float x0, float y0, float x1, float y1)
+    {
         for (int edge = 0; edge < 4 && p.Count > 0; edge++)
         {
-            float In(Vector2 x) => edge switch { 0 => x.X, 1 => 1 - x.X, 2 => x.Y, _ => 1 - x.Y };
+            float In(Vector2 x) => edge switch { 0 => x.X - x0, 1 => x1 - x.X, 2 => x.Y - y0, _ => y1 - x.Y };
             var kept = new List<Vector2>();
             for (int i = 0; i < p.Count; i++)
             {
@@ -102,13 +114,7 @@ public static class CoverGeometry
             }
             p = kept;
         }
-        float twice = 0;
-        for (int i = 0; i < p.Count; i++)
-        {
-            Vector2 a = p[i], b = p[(i + 1) % p.Count];
-            twice += a.X * b.Y - a.Y * b.X;
-        }
-        return MathF.Abs(twice) / 2;
+        return p;
     }
 
     static bool Inside(Vector2[] p, Vector2 at)

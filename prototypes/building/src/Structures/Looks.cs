@@ -109,6 +109,12 @@ public static partial class Looks
     static (float U, float V)[] Octagon(float u0, float v0, float u1, float v1, float c) =>
         new[] { (u0 + c, v0), (u1 - c, v0), (u1, v0 + c), (u1, v1 - c), (u1 - c, v1), (u0 + c, v1), (u0, v1 - c), (u0, v0 + c) };
 
+    /// <summary>
+    /// How far every edge of a look that fills its block is cut, metres: stacked, each device reads apart (owner, 15 Dec). It is only
+    /// drawn: the block seals, collides and stops light as its whole box, and the mesher draws what shows in the groove (<see cref="Presentation.ChunkMesher"/>).
+    /// </summary>
+    public const float Crimp = 0.03f;
+
     static Sheet.Hollow Hole(string face, (float, float)[] outline, float depth, uint back = HB) => new(face, outline, depth, HW, back);
 
     // ==================================================================== POWER (amber)
@@ -1414,7 +1420,37 @@ public static partial class Looks
             _on = new Slab(x0, y0, z0, x1, y1, z1);
             var points = new List<Vector3>();
             foreach (float x in new[] { x0, x1 }) foreach (float y in new[] { y0, y1 }) foreach (float z in new[] { z0, z1 }) points.Add(Point(x, y, z));
-            return Add(Geometry.ConvexHull(points), col, glow, pulse);
+            Part part = Add(Geometry.ConvexHull(points), col, glow, pulse);
+            // The whole block's own box: its edges are crimped, as drawn only.
+            if (part.Motion == null && part.Style != PartStyle.Glass && points.All(p => Dirs.All.Count(d => Vector3.Dot(p, d.Normal()) > 0.5f - 1e-4f) == 3))
+                (part.Shown, _crimped) = (Crimped(), _on);
+            return part;
+        }
+
+        /// <summary>The box its crimped edges are cut on (<see cref="Crimp"/>), once it is drawn.</summary>
+        Slab? _crimped;
+
+        /// <summary>The whole block with every edge cut (<see cref="Crimp"/>), the same on any size.</summary>
+        List<Polygon> Crimped()
+        {
+            var points = new List<Vector3>();
+            foreach (int x in new[] { -1, 1 }) foreach (int y in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 })
+                for (int k = 0; k < 3; k++) // each corner's three points, one on each face there
+                {
+                    Vector3 cut = new(k == 0 ? 0 : Crimp, k == 1 ? 0 : Crimp, k == 2 ? 0 : Crimp), q = new Vector3(x, y, z) * (new Vector3(0.5f) - cut / _true);
+                    points.Add(_ex * q.X + _ey * q.Y + _ez * q.Z);
+                }
+            return Geometry.ConvexHull(points);
+        }
+
+        /// <summary>An outline on the last box's face, stopped at the crimp where that box's edges are cut: a band that runs to an edge ends at the cut.</summary>
+        (float U, float V)[] ToCrimp(string face, (float U, float V)[] outline)
+        {
+            if (_crimped != _on) return outline;
+            var (eu, ev, _) = FaceAxes(face);
+            float cu = Crimp / Vector3.Dot(Vector3.Abs(eu), _k), cv = Crimp / Vector3.Dot(Vector3.Abs(ev), _k);
+            float wide = Vector3.Dot(Vector3.Abs(eu), _drawn), high = Vector3.Dot(Vector3.Abs(ev), _drawn);
+            return CoverGeometry.Clip(outline.Select(p => new Vector2(p.U, p.V)).ToList(), cu, cv, wide - cu, high - cv).Select(p => (p.X, p.Y)).ToArray();
         }
 
         /// <summary>
@@ -1609,7 +1645,7 @@ public static partial class Looks
         public Part Decal(string face, (float U, float V)[] outline, uint col, bool glow = false)
         {
             Dir d = FaceDir(face);
-            return Add(new List<Polygon> { Relief.Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, col, glow, mount: OnBoundary(face) ? d : null, detail: true);
+            return Add(new List<Polygon> { Relief.Flat(ToCrimp(face, outline).Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, col, glow, mount: OnBoundary(face) ? d : null, detail: true);
         }
 
         public Part Rect(string face, float u0, float v0, float u1, float v1, uint col, bool glow = false) => Decal(face, R(u0, v0, u1, v1), col, glow);
