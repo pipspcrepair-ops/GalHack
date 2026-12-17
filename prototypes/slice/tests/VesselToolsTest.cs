@@ -556,6 +556,9 @@ public partial class VesselToolsTest : Node
     /// <summary>How far from the start a plant is looked for, m: as far as the rig is set down to bore (<see cref="RigSpots"/>).</summary>
     const float Search = 600f;
 
+    /// <summary>What a forward beam is tried on stands at least this tall, m: the laser on a hover rig's nose rides up to 4 m over the root, and passes over anything lower.</summary>
+    const float BeamTall = 5f;
+
     /// <summary>
     /// A tree eaten where it stands by the part on a hover rig's nose (<paramref name="front"/>, run from its bar slot): what it gave,
     /// as a share of what the whole tree is worth (<paramref name="yielded"/>).
@@ -575,14 +578,14 @@ public partial class VesselToolsTest : Node
         // (as far as the rig is set down to bore: the far chunks' scatter holds it, so a wider look costs nothing)
         var plants = _game.Zone.Streamer.FloraNear(feet, Search)
             .Where(f => !SurfaceZone.IsBoulder(f.Kind) && f.Variant >= 0 && !_game.Zone.Planet.Felled.Contains(f.Id) && _game.Zone.Places.PlaceAt(f.Root) == null
-                && (slot != "lasers" || TreeFx.IsTree(f.Kind)))
+                && (slot != "lasers" || TreeFx.IsTree(f.Kind) && (_game.Zone.SpeciesOf(f.Plant)?.Height ?? 0f) * f.Scale >= BeamTall))
             .OrderBy(f => TreeFx.IsTree(f.Kind) ? 0 : 1).ThenBy(f => MathF.Round((_game.Zone.SpeciesOf(f.Plant)?.CrownRadius ?? 1f) * f.Scale))
             .ThenBy(f => MathF.Round(Rough(f))).ThenBy(f => f.Root.DistanceTo(feet)).ToList();
         if (plants.Count == 0 && slot == "lasers")
         {
-            // A forward beam passes over what grows low: only a tree proves it eats the plant it meets. The scene's next world, of
+            // A forward beam passes over what grows low: only a tall tree proves it eats the plant it meets. The scene's next world, of
             // another kind, is played for one (and says SET-UP MISS if none of them has one).
-            GD.Print($"  (no tree within {Search:F0} m of this world's start for a forward beam to meet: a world of another kind instead)");
+            GD.Print($"  (no tree {BeamTall:F0} m tall within {Search:F0} m of this world's start for a forward beam to meet: a world of another kind instead)");
             yielded(float.NaN);
             yield break;
         }
@@ -608,6 +611,8 @@ public partial class VesselToolsTest : Node
         {
             tree = candidate;
             trunk = (_game.Zone.SpeciesOf(tree.Plant)?.TrunkRadius ?? 0.4f) * tree.Scale;
+            // (A low plant's arms stand as low as the rig's nose: it is set down clear of them, not only of the stem.)
+            float clear = TreeFx.IsTree(tree.Kind) ? standoff : MathF.Max(standoff, (_game.Zone.SpeciesOf(tree.Plant)?.CrownRadius ?? 0f) * tree.Scale - trunk + 0.3f);
             // Every other tree and boulder round it felled, out past the rig's far end by a crown, so only this one stands in the
             // harvester's way and no crown reaches its hull (one broken by it topples).
             Clear(tree.Root, face + standoff + span + 10f, tree.Id);
@@ -615,7 +620,7 @@ public partial class VesselToolsTest : Node
             away = Toward(Enumerable.Range(0, 8).MinBy(k => MathF.Abs(Ground(root + Toward(k) * (face + standoff)) - root.Y)));
             float heading = MathF.Atan2(away.X, away.Z); // facing the tree: ahead is -away
             Vector3 right = GalHack.Physics.MathX.Rotate(GalHack.Physics.MathX.Yaw(heading), N.Vector3.UnitX).ToGodot();
-            Vector3 at = tree.Root + away * (face + trunk + standoff) - right * lateral;
+            Vector3 at = tree.Root + away * (face + trunk + clear) - right * lateral;
             foreach (int x in SetDown(Rig(cat, g, front, drills: Array.Empty<Int3>()), at with { Y = Ground(at) }, heading, got => v = got)) yield return x;
             if (v != null && !_game.Zone.Planet.Felled.Contains(tree.Id)) break;
             GD.Print($"  (set-up: the rig set down beside a {tree.Kind} felled it; the next)");
