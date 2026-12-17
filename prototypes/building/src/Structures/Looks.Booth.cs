@@ -339,14 +339,14 @@ public static partial class Looks
         foreach (float u in new[] { 0.12f, 0.23f, 0.34f }) lens.Disc(u, 0.12f, 0.048f, 0.022f, MID).Disc(u, 0.12f, 0.028f, 0.04f, LT);
 
         // Left: the flow tubes, on the post; right: the blood filter, on the other.
-        s.Box(0.02f, 1.14f, 0.03f, xl - post, 1.74f, 0.5f, ST);
-        var flow = s.On("-x", "three flow tubes and their valves").Cut(0.03f, 0.04f, 0.44f, 0.56f, 0.09f);
+        s.Box(0.02f, 1.14f, 0.03f, xl - post, 1.66f, 0.35f, ST);
+        var flow = s.On("-x", "three flow tubes and their valves").Cut(0.03f, 0.04f, 0.29f, 0.48f, 0.09f);
         int k = 0;
-        foreach (float u in new[] { 0.105f, 0.235f, 0.365f })
+        foreach (float u in new[] { 0.08f, 0.16f, 0.24f })
         {
-            flow.Rod(false, u, 0.045f, 0.026f, 0.19f, 0.51f, WHT).Pad(u - 0.028f, 0.15f, u + 0.028f, 0.19f, 0.075f).Pad(u - 0.028f, 0.51f, u + 0.028f, 0.56f, 0.075f);
-            float f = 0.25f + 0.075f * (k++ * 2 % 3);
-            flow.Rod(false, u, 0.045f, 0.034f, f, f + 0.03f, DK).Disc(u, 0.095f, 0.032f, 0.08f, LT, 8);
+            flow.Rod(false, u, 0.045f, 0.02f, 0.19f, 0.43f, WHT).Pad(u - 0.028f, 0.15f, u + 0.028f, 0.19f, 0.075f).Pad(u - 0.028f, 0.43f, u + 0.028f, 0.48f, 0.075f);
+            float f = 0.24f + 0.055f * (k++ * 2 % 3);
+            flow.Rod(false, u, 0.045f, 0.028f, f, f + 0.03f, DK).Disc(u, 0.095f, 0.032f, 0.08f, LT, 8);
         }
         s.Fine = true;
         foreach (float y in new[] { 1.22f, 1.54f }) s.Frustum(1, xl, zp, 0.05f, 0.05f, y, y + 0.05f, DK, 16); // its clamps
