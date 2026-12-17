@@ -14,6 +14,7 @@ using Slice.Orbit;
 using Slice.Places;
 using Slice.Worlds;
 using Slice.Surface;
+using Slice.Tools;
 using Slice.Ui;
 using Slice.Vessels;
 using GalHack.Testing;
@@ -255,9 +256,11 @@ public partial class WorldsTest : Node
     /// </summary>
     void SkyLitByWorld(SurfaceZone surface, OrbitZone orbit, SurfaceZone moon)
     {
-        ItemDef ore = _game.Zone.Data.Items.Items.FirstOrDefault(i => i.Category == ItemCategory.Raw && _game.Icons.SourceOf(i) == ItemIcons.Source.StandIn);
+        var studio = new PictureStudio();
+        ItemDef ore = _game.Zone.Data.Items.Items.FirstOrDefault(i => i.Category == ItemCategory.Raw && studio.SourceOf(i) == PictureStudio.Source.StandIn);
         CabinWorld cabin = _game.Bunker?.Ruin?.Cabin;
-        SubViewport icon = ore == null ? null : _game.Icons.Render(ore);
+        SubViewport icon = ore == null ? null : studio.Render(ore);
+        if (icon != null) _game.AddChild(icon);
         if (!Check(cabin != null && icon != null, $"a cabin to light, the bunker's ({cabin?.Name ?? "none"}), and an inventory icon to leave alone ({ore?.Id ?? "no ore drawn by its stand-in"})"))
         {
             icon?.Free();

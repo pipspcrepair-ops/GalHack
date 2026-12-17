@@ -28,7 +28,7 @@ public partial class BlueprintPreview : Node
     /// <summary>Held still while it is being dragged.</summary>
     public bool Dragging;
 
-    public static bool CanRender => ItemIcons.CanRender;
+    public static bool CanRender => DisplayServer.GetName() != "headless";
 
     /// <summary>The picture of a blueprint at a size in pixels (null when nothing can render). Asking keeps it rendering.</summary>
     public Texture2D Picture(Structure plan, Vector2I size)

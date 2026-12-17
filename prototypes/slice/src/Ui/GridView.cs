@@ -162,7 +162,7 @@ public static class Slots
     /// <summary>A stack in a cell: its icon (or, with none yet, a tone bar and the name), short name and count.</summary>
     public static void DrawStack(Gui g, Rect2 r, ItemDef item, Color tone, string label, string count, float alpha = 1f)
     {
-        Texture2D icon = item == null ? null : ItemIcons.Shared?.Get(item);
+        Texture2D icon = item == null ? null : ItemIcons.Shared.Get(item);
         g.Fill(new Rect2(r.Position + new Vector2(3, 3), new Vector2(r.Size.X - 6, 4)), new Color(tone, alpha));
         if (icon != null)
         {
@@ -335,7 +335,7 @@ public static class Ingredients
             var (item, need) = inputs[k];
             float x = r.Position.X + k * slot;
             var box = new Rect2(x, r.Position.Y + (r.Size.Y - side) / 2f, side, side);
-            if (ItemIcons.Shared?.Get(item) is Texture2D icon) g.Image(icon, box, new Color(1, 1, 1, alpha));
+            if (ItemIcons.Shared.Get(item) is Texture2D icon) g.Image(icon, box, new Color(1, 1, 1, alpha));
             else g.Fill(box, new Color(new Color(Rarities.Color(item.Rarity) << 8 | 0xff), 0.3f * alpha)); // not rendered yet, or a headless run
             Color tone = Tone(item, need);
             g.TextIn($"{need}", new Rect2(box.End.X + 3, r.Position.Y, slot - side - 3 - Gap, r.Size.Y), new Color(tone, alpha), CountSize, HorizontalAlignment.Left, UiTheme.Mono);

@@ -372,11 +372,9 @@ public sealed partial class Staging
     /// <summary>Every block item's icon on one sheet, ten to a row.</summary>
     IEnumerable<int> IconSheet(string dir, string tag)
     {
-        ItemIcons icons = _game.Icons;
+        ItemIcons icons = ItemIcons.Shared;
         List<ItemDef> blocks = _game.Zone.Data.Items.Items.Where(i => i.IsBlock && _game.Zone.Data.Catalogue.TryGetType(i.BlockId, out _))
             .OrderBy(i => _game.Zone.Data.Catalogue.Type(i.BlockId).IsArmor ? 0 : 1).ThenBy(i => i.BlockId, StringComparer.Ordinal).ToList();
-        foreach (ItemDef i in blocks) icons.Get(i);
-        for (int t = 0; t < 900 && blocks.Any(i => icons.Get(i) == null); t++) yield return 0;
         const int cols = 10, size = ItemIcons.Size, pad = 6;
         int rows = (blocks.Count + cols - 1) / cols;
         Image sheet = Image.CreateEmpty(cols * (size + pad) + pad, rows * (size + pad) + pad, false, Image.Format.Rgba8);
@@ -391,5 +389,6 @@ public sealed partial class Staging
         }
         string file = ProjectSettings.GlobalizePath($"{dir}/{tag}icons.png");
         GD.Print(sheet.SavePng(file) == Error.Ok ? $"saved {file} ({blocks.Count} icons)" : $"could not save {file}");
+        yield return 0;
     }
 }
