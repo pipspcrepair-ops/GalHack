@@ -383,14 +383,21 @@ public sealed partial class PlanetWorld
     /// negative on land), one texel a cell, so the shader's filtered read is the very bilinear blend the
     /// terrain and the physics take of the same cells. The sea is drawn where it is over
     /// <see cref="WorldMap.SeaFrom"/>, out in under the shore so the ground makes its edge; past that the
-    /// ground is raised just clear of it, so no edge of it hangs over a dip. Half floats, never bytes.
+    /// ground is raised just clear of it, so no edge of it hangs over a dip. Half floats, never bytes. Green: how much of the
+    /// ground there and in the cells round it is wetland, which its water's stain runs out into the sea and the lakes by.
     /// </summary>
     public ImageTexture SeaTexture()
     {
-        var bytes = new byte[Map.Count * 2];
+        var bytes = new byte[Map.Count * 4];
         for (int k = 0; k < Map.Count; k++)
-            BitConverter.TryWriteBytes(new Span<byte>(bytes, k * 2, 2), (Half)Math.Clamp(Map.SeaDepth[k], -60000f, 60000f));
-        return ImageTexture.CreateFromImage(Image.CreateFromData(Map.Width, Map.Height, false, Image.Format.Rh, bytes));
+        {
+            float wet = 0f;
+            for (int c = 0; c < 9; c++)
+                if (Map.Has(Map.Index(k % Map.Width + c % 3 - 1, k / Map.Width + c / 3 - 1), CellFlags.Wetland)) wet += (2 - Math.Abs(c % 3 - 1)) * (2 - Math.Abs(c / 3 - 1)) / 16f;
+            BitConverter.TryWriteBytes(new Span<byte>(bytes, k * 4, 2), (Half)Math.Clamp(Map.SeaDepth[k], -60000f, 60000f));
+            BitConverter.TryWriteBytes(new Span<byte>(bytes, k * 4 + 2, 2), (Half)wet);
+        }
+        return ImageTexture.CreateFromImage(Image.CreateFromData(Map.Width, Map.Height, false, Image.Format.Rgh, bytes));
     }
 
     /// <summary>What the water shader reads at a point: the sea mask's texels blended as its linear filter blends them (tests).</summary>

@@ -10,7 +10,7 @@ global uniform vec2 planet_size;
 global uniform vec4 weather_wind;
 global uniform vec4 weather_ground;
 
-uniform sampler2D sea_map : filter_linear, repeat_enable;  // r: metres below sea level by world-map cell (negative on land)
+uniform sampler2D sea_map : filter_linear, repeat_enable;  // r: metres below sea level by world-map cell (negative on land); g: how much of it is wetland
 // The sea is where the map is deeper than this, as the terrain and physics have it (WorldMap.SeaFrom): out in under
 // the shore, so the ground makes the water's edge. Rivers read it too: where one reaches the sea it is the sea.
 uniform float sea_mask = -1.5;
@@ -80,7 +80,8 @@ void vertex() {
 
 void fragment() {
 	if (past_rim(wpos.xz, rim, FRAGCOORD.xy)) discard;
-	float below = texture(sea_map, wpos.xz / planet_size).r;
+	vec2 here = texture(sea_map, wpos.xz / planet_size).rg;
+	float below = here.r;
 	float depth;
 	if (sea) {
 		if (below < sea_mask) discard;
@@ -135,7 +136,15 @@ void fragment() {
 		}
 		// Ripples a pixel can't hold beat against the screen as rings across the whole sea: they lie down with distance.
 		g *= 1.0 - smoothstep(120.0, 700.0, length(wpos - CAMERA_POSITION_WORLD));
-		float still = sea ? 0.0 : COLOR.r;
+		// A wetland's stain runs out into the sea or a lake over some ninety metres, in tongues: both sheets go by the map where they meet.
+		float still = COLOR.r, over = COLOR.g * 2.0, grown = COLOR.b;
+		if (here.g > 0.0) {
+			float tongues = pnoise(vec3(p.x * 0.05, 5.0, p.y * 0.05), planet_size * 0.05) * 0.65 + pnoise(vec3(p.x * 0.19, 9.0, p.y * 0.19), planet_size * 0.19) * 0.35;
+			float out_of = smoothstep(0.02, 0.6, here.g + (tongues - 0.5) * 0.7 * smoothstep(0.0, 0.2, here.g));
+			float meets = sea ? 1.0 : smoothstep(sea_mask - 0.8, sea_mask, below);
+			still = mix(still, out_of, meets);
+			if (sea) { over = 1.0; grown = 0.6 * out_of; }
+		} else if (sea) still = 0.0;
 		g *= 1.0 - 0.85 * still;
 		vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -145,14 +154,13 @@ void fragment() {
 		SPECULAR = 0.5;
 		if (still > 0.0) {
 			// Dark to the eye where it is deep, the mud of its bed where it is shallow: what grows and rots in it stains it.
-			float over = COLOR.g * 2.0;
 			ALBEDO = mix(ALBEDO, mix(mire, mix(mire, deep, 0.3) * 0.3, smoothstep(0.02, 0.45, over)), still);
 			// Its skin: small floating growth, thick in the shallows and the lee, broken where it is deep, never glossy.
 			float patches = pnoise(vec3(p.x * 0.07, 0.0, p.y * 0.07), planet_size * 0.07) * 0.6
 				+ pnoise(vec3(p.x * 0.45, 3.0, p.y * 0.45), planet_size * 0.45) * 0.28
 				+ pnoise(vec3(p.x * 3.0, 7.0, p.y * 3.0), planet_size * 3.0) * 0.12;
-			float bare = mix(0.44, 0.66, smoothstep(0.1, 1.0, over)) + 0.2 * (1.0 - COLOR.b);
-			float green = smoothstep(bare - 0.015, bare + 0.015, patches) * still * step(0.01, COLOR.b);
+			float bare = mix(0.44, 0.66, smoothstep(0.1, 1.0, over)) + 0.2 * (1.0 - grown);
+			float green = smoothstep(bare - 0.015, bare + 0.015, patches) * still * step(0.01, grown);
 			float grain = pnoise(vec3(p.x * 9.0, 11.0, p.y * 9.0), planet_size * 9.0);
 			ALBEDO = mix(ALBEDO, skin * (0.7 + 0.6 * grain), green);
 			ROUGHNESS = mix(ROUGHNESS, 0.9, green);
