@@ -185,6 +185,9 @@ public sealed partial class StructurePower
     /// </summary>
     public bool Brownout { get; private set; }
 
+    /// <summary>Its bank holds less than a brownout ends at: its readings show red (owner, 17 Dec).</summary>
+    public bool Low => ChargeMJ < CapacityMJ * _rules.BrownoutEnds;
+
     /// <summary>Last tick: the share met of what is paid first, power.json's "first" (1 with none drawn and power to give, 0 with none).</summary>
     public double Held { get; private set; }
 
@@ -215,9 +218,10 @@ public sealed partial class StructurePower
         }
     }
 
-    /// <summary>How long the fuel and the charge last at the last tick's draw, the sun's share met first, s (infinite when the sun covers it).</summary>
-    public double SecondsLeft => DrawMW - SolarNowMW <= 1e-9 ? double.PositiveInfinity
-        : ((GeneratorMW > 0 ? FuelUnits * _rules.FuelUnitMJ : 0) + ChargeMJ) / (DrawMW - SolarNowMW);
+    /// <summary>How long the fuel and the charge last at the last tick's draw (a brownout's: the draw it cut), the sun's share met first, s (infinite when the sun covers it).</summary>
+    public double SecondsLeft => _asked - SolarNowMW <= 1e-9 ? double.PositiveInfinity
+        : ((GeneratorMW > 0 ? FuelUnits * _rules.FuelUnitMJ : 0) + ChargeMJ) / (_asked - SolarNowMW);
+    double _asked;
 
     /// <summary>Power drawn from outside its blocks this tick (a force field), MW.</summary>
     public void AddLoad(double mw) => _extra += mw;
@@ -272,7 +276,7 @@ public sealed partial class StructurePower
     public void Tick(double dt, bool on, bool free, Func<PowerState, Int3, Block, double> doing)
     {
         Refresh();
-        if (Brownout && ChargeMJ >= CapacityMJ * _rules.BrownoutEnds) Brownout = false;
+        if (!Low) Brownout = false;
         bool runs = on && !Brownout;
         ShieldRecharging = runs && RechargeDue();
         double first = 0, rest = 0;
@@ -303,6 +307,7 @@ public sealed partial class StructurePower
         ChargeMJ = Math.Min(cap, ChargeMJ + made - given);
         if (cap > 0 && ChargeMJ >= cap - 1e-9) GeneratorsPaused = true;
         DrawMW = first + rest;
+        if (runs || !on) _asked = DrawMW;
         OutputMW = dt > 0 ? made / dt : 0;
         Live = runs && cap > 0 && (ChargeMJ > 1e-9 || SolarNowMW > 1e-12 || _generators > 0 && (free || BurningUnits > 1e-9 || HasFuel()));
         // What is paid first comes off the top; everything else shares what is left.
