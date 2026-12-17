@@ -201,19 +201,23 @@
     "comms-t3": [
       {"id": "a", "name": "A", "look": "comms-t3", "was": ["b", "c"]}
     ],
-    "drill": [
-      {"id": "a", "name": "A", "look": "drill-a"},
-      {"id": "b", "name": "B", "look": "drill-b"},
-      {"id": "c", "name": "C", "look": "drill-c"}
+    "drill-t1": [
+      {"id": "a", "name": "A", "look": "drill-a", "was": ["b", "c"]}
     ],
-    "mining-laser": [
-      {"id": "a", "name": "A", "look": "mining-laser"},
-      {"id": "b", "name": "B", "look": "mining-laser-b"}
+    "mining-laser-t2": [
+      {"id": "a", "name": "A", "look": "mining-laser", "was": ["b"]}
     ],
-    "harvester": [
-      {"id": "a", "name": "A", "look": "harvester-a"},
-      {"id": "b", "name": "B", "look": "harvester-b"},
-      {"id": "c", "name": "C", "look": "harvester-c"}
+    "mining-laser-t3": [
+      {"id": "a", "name": "A", "look": "mining-laser-b", "was": ["b"]}
+    ],
+    "harvester-t1": [
+      {"id": "a", "name": "A", "look": "harvester-a", "was": ["b", "c"]}
+    ],
+    "harvester-t2": [
+      {"id": "a", "name": "A", "look": "harvester-b", "was": ["b", "c"]}
+    ],
+    "harvester-t3": [
+      {"id": "a", "name": "A", "look": "harvester-c", "was": ["b", "c"]}
     ],
     // Weapons (T7.43): one style each, its drawn look; maker styles come with F13.
     "gun-gatling": [{"id": "a", "name": "A", "look": "gun-gatling"}],
