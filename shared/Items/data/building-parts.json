@@ -88,6 +88,14 @@
     {
       "id": "cryopod", "name": "Cryopod", "function": "cryopod", "hp": 16, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.4, "color": "4d5563", "glow": "48cae4", "attach": ["-y"], "power": -0.00375, "heal": 12.5, "size": [1, 3, 1]
     },
+    // The healing booth (owner, 14 Dec: "It completely heals us when we use it, using some energy each use"; 15 Dec: "Instead of a booth,
+    // make it a unit we can interact with to heal", "visually, it has to be distinct from the cryo booths"): a 1x3x1 unit on the floor, used
+    // from its front, never stood in. Figures from Empyrion's MedicStationHV by the grid rules (grid-figures.md's medical-bay row: a
+    // small-grid part, mass and power x8, hit points over its grid's steel cube x158): 1.04 t, 158 hp, 80 kW. A use is paid at once, its
+    // power for power.json's "send" seconds: 0.16 MJ, about what a cryopod takes to heal as much over 40 s. A core alone can't give it out.
+    {
+      "id": "healing-booth", "name": "Healing Booth", "function": "healing-booth", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.04, "color": "4d5563", "glow": "7fe0c8", "attach": ["-y"], "power": -0.08, "size": [1, 3, 1]
+    },
     // The personal locker (owner: "Lockers <-- yeah, the one exception to the whole faction rule. personal lockers per player."; 15 Dec,
     // living-fittings-list.md: "A working device, not flavour"): the start bunker's locker made a block, a living fitting that holds one
     // sleeper's own things outside its structure's shared storage (DESIGN.md, Storage and logistics), kept on its block's record. Drawn

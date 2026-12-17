@@ -81,6 +81,7 @@ public static partial class Looks
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
         ["cryopod"] = At(Cryopod, 1, 3, 1),
+        ["healing-arm"] = At(HealingArm, 1, 3, 1), ["healing-dispenser"] = At(HealingDispenser, 1, 3, 1), ["healing-frame"] = At(HealingFrame, 1, 3, 1),
     };
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
@@ -1588,7 +1589,7 @@ public static partial class Looks
         // ---- on faces ---------------------------------------------------------------------------------------------------
 
         /// <summary>A box in sheet metres whose faces take decals and relief.</summary>
-        readonly record struct Slab(float X0, float Y0, float Z0, float X1, float Y1, float Z1);
+        internal readonly record struct Slab(float X0, float Y0, float Z0, float X1, float Y1, float Z1);
 
         /// <summary>A point of the last box's face, (u, v) from the face's lower left as seen from outside, w in from it.</summary>
         Vector3 OnFace(string face, float u, float v, float w = 0f) => OnFace(_on, face, u, v, w);

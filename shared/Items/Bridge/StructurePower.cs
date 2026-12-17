@@ -193,14 +193,14 @@ public sealed partial class StructurePower
     /// <summary>Power drawn from outside its blocks this tick (a force field), MW.</summary>
     public void AddLoad(double mw) => _extra += mw;
 
-    /// <summary>What a send of a block of so much power costs (power.json "send"): its power, MW, for the send's seconds, MJ.</summary>
+    /// <summary>What a send (a teleporter's, a healing booth's heal) of a block of so much power costs (power.json "send"): its power, MW, for the send's seconds, MJ.</summary>
     public double SendMJ(double mw) => mw * _rules.SendSeconds;
 
     /// <summary>The bank can pay a send of a block of so much power now: it holds the energy and gives out that power.</summary>
     public bool CanSend(double mw) => mw <= BankMW + 1e-12 && ChargeMJ >= SendMJ(mw) - 1e-12;
 
     /// <summary>
-    /// A teleporter's send (power.json "send"), paid at once off the bank: all of it, or nothing taken when it can't (<see cref="CanSend"/>).
+    /// A teleporter's send or a healing booth's heal (power.json "send"), paid at once off the bank: all of it, or nothing taken when it can't (<see cref="CanSend"/>).
     /// Nothing else pays it, the generators and the sun only refill the bank after.
     /// </summary>
     public bool Send(double mw)

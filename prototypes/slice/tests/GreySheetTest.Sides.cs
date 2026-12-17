@@ -68,7 +68,8 @@ void fragment() {
     ALBEDO = vec3(here > 40.0 ? 1.0 : (1.0 - 0.55 * sunk) * (1.0 - 0.6 * line));
 }";
 
-    IEnumerable<int> Sides()
+    /// <summary>The studio turned for sides seen square on.</summary>
+    void SideStudio()
     {
         // The floor away (a block's bottom is seen too), and the sun over the camera's left shoulder, which every side is turned to.
         _floor.Visible = _lamp.Visible = false;
@@ -80,6 +81,11 @@ void fragment() {
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftUltra);
         _cam.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 2f }, MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = Relieved } }, ExtraCullMargin = 1000f });
         _cam.Projection = Camera3D.ProjectionType.Orthogonal;
+    }
+
+    IEnumerable<int> Sides()
+    {
+        SideStudio();
         _view.Size = new Vector2I(SideW, SideH);
         var rows = new List<Image>();
         foreach (BlockType t in Kinds(_cat))
@@ -101,7 +107,7 @@ void fragment() {
     }
 
     /// <summary>One kind's six sides in a row, into <see cref="_shot"/>.</summary>
-    IEnumerable<int> SideRow(Catalogue cat, BlockType t, string title, int style = 0)
+    IEnumerable<int> SideRow(Catalogue cat, BlockType t, string title, int style = 0, int SideH = SideH)
     {
         var s = new Structure(cat);
         var (anchor, block) = LivingTest.At(s, t, Int3.Zero, Facing(t));
