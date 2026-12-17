@@ -38,6 +38,9 @@ public sealed class PowerRules
     /// <summary>The share of a capacitor bank's full charge it loses an hour, whatever it is doing.</summary>
     public double LeakPerHour { get; private init; }
 
+    /// <summary>The share of its full charge a bank that ran to nothing holds again before it gives power (<see cref="StructurePower.Brownout"/>).</summary>
+    public double BrownoutEnds { get; private init; }
+
     /// <summary>By block function: each state it draws in, and the share of the block's power it draws there.</summary>
     public IReadOnlyDictionary<string, (PowerState State, double Share)[]> Draw { get; private init; }
 
@@ -94,6 +97,7 @@ public sealed class PowerRules
         {
             FuelUnitMJ = DataJson.Num(root, "fuelUnitMJ"),
             LeakPerHour = DataJson.Num(root, "leakPerHour"),
+            BrownoutEnds = DataJson.Num(root, "brownoutEnds"),
             Draw = draw,
             First = root.GetProperty("first").EnumerateArray().Select(e => State(e.GetString(), "first")).ToHashSet(),
             Drives = drives,
@@ -115,8 +119,8 @@ public sealed class PowerRules
 /// fill what the bank lacks and pause once it is full until a device draws again, so the burn follows the load; the bank
 /// leaks all the while. Its shield and its drives are in StructurePower.Shield.cs.
 /// Short of power, what holds it up comes off the top, with its core's gravity, its Life Support and its lights
-/// (<see cref="Held"/>), and every other device gets the same share of the rest (<see cref="Supply"/>), so it sinks only when
-/// all it has can't hold its weight; with the bank empty and nothing making power (<see cref="Live"/>), everything stops.
+/// (<see cref="Held"/>), and every other device gets the same share of the rest (<see cref="Supply"/>). A bank run to nothing browns
+/// out (<see cref="Brownout"/>): everything stops until it is filled a little again, and for good with nothing making power.
 /// Whoever holds the structure says what its devices are doing: what is asked of each, never what it got.
 /// </summary>
 public sealed partial class StructurePower
@@ -172,8 +176,14 @@ public sealed partial class StructurePower
     /// <summary>Last tick: the draw against what the generators and the sun can give (over 1, the capacitor drains; infinite with a draw and neither).</summary>
     public double Usage => DrawMW <= 1e-12 ? 0 : SupplyMW > 0 ? DrawMW / SupplyMW : double.PositiveInfinity;
 
-    /// <summary>Last tick: power to give, a charge in its bank or something making it (the sun, or a generator with fuel).</summary>
+    /// <summary>Last tick: power to give, a charge in its bank or something making it (the sun, or a generator with fuel), and not browned out.</summary>
     public bool Live { get; private set; }
+
+    /// <summary>
+    /// Its bank ran to nothing with devices drawing: none gets any power, however much is being made, until the bank holds power.json's
+    /// "brownoutEnds" of its charge again (owner, 17 Dec).
+    /// </summary>
+    public bool Brownout { get; private set; }
 
     /// <summary>Last tick: the share met of what is paid first, power.json's "first" (1 with none drawn and power to give, 0 with none).</summary>
     public double Held { get; private set; }
@@ -216,7 +226,7 @@ public sealed partial class StructurePower
     public double SendMJ(double mw) => mw * _rules.SendSeconds;
 
     /// <summary>The bank can pay a send of a block of so much power now: it holds the energy and gives out that power.</summary>
-    public bool CanSend(double mw) => mw <= BankMW + 1e-12 && ChargeMJ >= SendMJ(mw) - 1e-12;
+    public bool CanSend(double mw) => !Brownout && mw <= BankMW + 1e-12 && ChargeMJ >= SendMJ(mw) - 1e-12;
 
     /// <summary>A teleporter's send (power.json "send"), paid at once off the bank (<see cref="Pay"/>), or false when it can't (<see cref="CanSend"/>).</summary>
     public bool Send(double mw) => CanSend(mw) && Pay(SendMJ(mw));
@@ -227,7 +237,7 @@ public sealed partial class StructurePower
     /// </summary>
     public bool Pay(double mj)
     {
-        if (ChargeMJ < mj - 1e-12) return false;
+        if (Brownout || ChargeMJ < mj - 1e-12) return false;
         ChargeMJ = Math.Max(0, ChargeMJ - mj);
         GeneratorsPaused = false; // drawn on: they run again
         return true;
@@ -262,9 +272,11 @@ public sealed partial class StructurePower
     public void Tick(double dt, bool on, bool free, Func<PowerState, Int3, Block, double> doing)
     {
         Refresh();
-        ShieldRecharging = on && RechargeDue();
+        if (Brownout && ChargeMJ >= CapacityMJ * _rules.BrownoutEnds) Brownout = false;
+        bool runs = on && !Brownout;
+        ShieldRecharging = runs && RechargeDue();
         double first = 0, rest = 0;
-        if (on)
+        if (runs)
         {
             foreach (Load l in _loads)
                 foreach (var (state, part, ahead) in l.Rule)
@@ -292,14 +304,15 @@ public sealed partial class StructurePower
         if (cap > 0 && ChargeMJ >= cap - 1e-9) GeneratorsPaused = true;
         DrawMW = first + rest;
         OutputMW = dt > 0 ? made / dt : 0;
-        Live = on && cap > 0 && (ChargeMJ > 1e-9 || SolarNowMW > 1e-12 || _generators > 0 && (free || BurningUnits > 1e-9 || HasFuel()));
+        Live = runs && cap > 0 && (ChargeMJ > 1e-9 || SolarNowMW > 1e-12 || _generators > 0 && (free || BurningUnits > 1e-9 || HasFuel()));
         // What is paid first comes off the top; everything else shares what is left.
         double held = Math.Min(first * dt, given);
         double Met(double want, double got) => !Live ? 0 : want > 1e-12 ? Math.Min(1, got / want) : 1;
         Held = Met(first * dt, held);
         Supply = Met(rest * dt, given - held);
         TickShield(dt, on);
-        TickDrive(dt, on);
+        TickDrive(dt, runs);
+        Brownout |= need > 1e-12 && ChargeMJ <= 1e-9; // (from the next tick: what this one gave still counts, a drive's last of its spool too)
     }
 
     bool HasFuel()

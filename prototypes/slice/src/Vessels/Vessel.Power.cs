@@ -97,7 +97,7 @@ public sealed partial class Vessel
 
     /// <summary>
     /// Its core's gravity holds: switched on, and power to give, however short (it is paid with its lift, so a hard fight never drops
-    /// it): it fails with the bank empty and nothing making power. A core's own charge gives out too little to hold it alone, so it
+    /// it): it fails in a brownout, and with nothing making power. A core's own charge gives out too little to hold it alone, so it
     /// takes a capacitor bank (owner, 12 Dec: "Gravity needs power, definitely").
     /// </summary>
     public bool GravityHolds => Structure.GravityOn && PowerOn && Power.Runs(-Structure.Catalogue.CoreType.Power);

@@ -18,7 +18,7 @@ namespace Slice.Tests;
 /// <summary>
 /// The charge moving in play (T4.11, owner, 16 Dec: "if you're in battle and you have shields going and guns blasting, you want to feel
 /// the cap management"), each against the second review's figures (research/power-balance-review-2.md): how long a full bank lasts with
-/// everything on, what letting go of the trigger or the shield gives back, a craft at empty that stays up, and whether equal fights end.
+/// everything on, what letting go of the trigger or the shield gives back, a craft that browns out at empty, and whether equal fights end.
 /// </summary>
 public partial class PowerTest
 {
@@ -235,28 +235,21 @@ public partial class PowerTest
         Check(left["holding fire"] > left["everything on"] + 3 && left["the shield dropped"] > left["everything on"] + 3,
             $"five seconds from 50%: {string.Join(", ", left.Select(kv => $"{kv.Value:F0}% {kv.Key}"))}");
 
-        // At empty: held, then pushing, then with the shield dropped.
+        // At empty: hands off, then pushing.
         _game.Controls.Primary = false;
         Push(0, false);
         foreach (int x in _drive.Wait(60 * 4)) yield return x;
-        (p.ChargeMJ, p.ShieldHp) = (0, 0.25 * p.ShieldMaxHp); // STAGING: run down
-        float from = v.Body.Position.Y, low = from;
-        double was = p.ShieldHp, most = 0;
-        bool holds = true;
-        foreach (string part in new[] { "hands off", "pushing", "shield dropped" })
+        (p.ChargeMJ, p.ShieldHp) = (0.02 * p.CapacityMJ, 0.25 * p.ShieldMaxHp); // STAGING: run down
+        var outs = new Outages(v);
+        for (int i = 0; i < 60 * 12; i++)
         {
-            if (part == "shield dropped") v.SetSystem(StructureBar.Shields, false);
-            for (int i = 0; i < 60 * 6; i++)
-            {
-                Push(i, part == "pushing");
-                yield return 0;
-                if (part == "hands off") low = MathF.Min(low, v.Body.Position.Y);
-                most = Math.Max(most, p.ShieldHp);
-                holds &= v.GravityHolds;
-                if (i % 60 == 59) GD.Print($"    {part,-14} {(i + 1) / 60} s: {v.Body.Position.Y - from:F1} m, shield {p.ShieldHp:F0}, {Gauge(v):F0}%, lift {p.Held:P0} and the rest {p.Supply:P0} of {p.DrawMW:F1} MW");
-            }
+            Push(i, i >= 60 * 6);
+            yield return 0;
+            outs.Tick();
         }
-        Check(_game.Survivor.Seated == v && from - low < 1f && most > was && holds, $"at empty it keeps its height while its shield builds ({from - low:F1} m lost, shield {was:F0} to {most:F0}), its cabin's gravity on all the while");
+        Push(0, false);
+        outs.Judge("the fighter's bank run to nothing browns out");
+        Check(_game.Survivor.Seated == v, "its pilot still in the seat");
         v.SetSystem(StructureBar.Shields, true);
 
         // The shield shot to nothing: its generator breaks, dark, until it is repaired.

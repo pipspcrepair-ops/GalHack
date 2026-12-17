@@ -146,7 +146,7 @@ public partial class PowerTest
         p.ShieldHp = most; // STAGING: standing
         p.Tick(1.0 / 60, true, false, doing);
         store.Add("biofuel", 5);
-        Run(p, 2, doing);
+        for (int i = 0; i < 60 * 10 && p.ShieldHp <= 0; i++) p.Tick(1.0 / 60, true, false, doing); // (its bank holds a little again first)
         Check(!s.Get(gen).Broken && p.ShieldHp > 0 && p.ShieldHp < most, "its power cut, a standing shield is down and nothing broke: it builds up again when the power is back");
     }
 
@@ -301,8 +301,9 @@ public partial class PowerTest
         foreach (int x in _drive.Wait(10)) yield return x;
         Check(!v.Powered && !v.Body.Core.On && v.Structure.GravityOn, "out of fuel, its panel gone: no power, and its gravity fails though still switched on");
         v.Storage.Add("biofuel", 5);
-        foreach (int x in _drive.Wait(10)) yield return x;
-        Check(v.Powered && v.Body.Core.On, "fuel back in its storage: power, and its gravity with it");
+        int dark = 0;
+        for (; dark < 60 * 10 && !(v.Powered && v.Body.Core.On); dark++) yield return 0;
+        Check(v.Powered && v.Body.Core.On, $"fuel back in its storage: power, and its gravity with it, once its bank holds a little again ({dark / 60.0:F2} s)");
         _game.Zone.Remove(v);
     }
 }

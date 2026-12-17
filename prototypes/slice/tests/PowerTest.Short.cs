@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Claims;
+using GalHack.Items.Bridge;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -16,8 +17,8 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// Short of power (T4.11, owner, 16 Dec): a craft on an empty bank, its generators holding it up and no more, keeps its height while
-/// its shield builds on what is left, and its thrusters ask for the same from one tick to the next.
+/// An empty bank (T4.11; owner, 17 Dec: "Think ink of it more like a brown out"): a craft whose shield asks more than its generators
+/// make runs its bank to nothing and everything cuts, until the bank holds a little again, its shield building from nothing.
 /// </summary>
 public partial class PowerTest
 {
@@ -131,31 +132,66 @@ public partial class PowerTest
         double hover = StructureStats.Compute(v.Structure).HoverMW(CoreMode.Flight, g), shield = MwOf(v.Structure, "shield");
         GD.Print($"    {v.Name}: {StructureStats.Compute(v.Structure).Mass:F1} t at {g:F1} m/s², {v.Power.GeneratorMW:F1} MW of generators for {hover:F2} of hover and {shield:F3} of shield; bank {v.Power.CapacityMJ:F0} MJ");
 
-        // STAGING: the bank run down and the shield with it, hands off.
-        v.Power.ChargeMJ = 0;
-        v.Power.ShieldHp = 0;
-        float from = v.Body.Position.Y, low = from;
-        double most = 0, jump = 0, was = -1;
-        int flicks = 0;
-        for (int t = 0; t < 60 * 12; t++)
+        // STAGING: the bank nearly out and the shield half up, hands off.
+        v.Power.ChargeMJ = 0.02 * v.Power.CapacityMJ;
+        v.Power.ShieldHp = 0.5 * v.Power.ShieldMaxHp;
+        var outs = new Outages(v);
+        for (int t = 0; t < 60 * 12 && !v.Controller.Frozen; t++)
         {
             yield return 0;
-            double up = v.Flight.Throttle[(int)Direction.Up];
-            if (was >= 0)
-            {
-                jump = Math.Max(jump, Math.Abs(up - was));
-                if (Math.Abs(up - was) > 0.02) flicks++;
-            }
-            was = up;
-            low = MathF.Min(low, v.Body.Position.Y);
-            most = Math.Max(most, v.Power.ShieldHp);
-            if (t % 60 == 59) GD.Print($"    {(t + 1) / 60,3} s: {v.Body.Position.Y - from:F2} m, shield {v.Power.ShieldHp:F0} of {v.Power.ShieldMaxHp:F0}, charge {v.Power.ChargeMJ:F2} MJ, lift at {up:P0}, {v.Power.DrawMW:F2} MW asked of {v.Power.GeneratorMW:F2} made");
-            if (v.Controller.Frozen) break;
+            outs.Tick();
         }
-        Check(from - low < 1f && most > 0, $"on an empty bank it keeps its height while its shield builds: {from - low:F1} m lost in 12 s, the shield at {most:F0} ({hover:F2} MW to hover, {v.Power.GeneratorMW:F2} made)");
-        Check(flicks == 0, $"and its lift asks for the same all the while: its share jumped {flicks} times from one tick to the next, by {jump:P0} at most");
+        outs.Judge("a bank run to nothing browns out, its generators running");
+        v.SetSystem(StructureBar.Shields, false);
+        int before = 0;
+        for (int t = 0; t < 60 * 7; t++)
+        {
+            yield return 0;
+            outs.Tick();
+            if (t == 60 * 2) before = outs.Count; // (the outage it was switched off in, if any, is over)
+        }
+        Check(outs.Count == before && v.Powered, $"its shield switched off, it stays powered: {Gauge(v):F0}% after 7 s");
         Leave(v);
         foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>A craft's brownouts, tick by tick: how long each lasted, what still ran in one, the charge each ended at and the height lost.</summary>
+    sealed class Outages(Vessel v)
+    {
+        readonly List<int> _out = new(), _on = new();
+        readonly float _from = v.Body.Position.Y;
+        float _low = v.Body.Position.Y;
+        double _ended = double.PositiveInfinity, _was, _shield;
+        string _ran;
+        int _run;
+        bool _down;
+
+        public int Count => _out.Count;
+
+        public void Tick()
+        {
+            StructurePower p = v.Power;
+            bool down = !v.Powered;
+            if (down != _down)
+            {
+                (_down ? _out : _on).Add(_run);
+                if (!down) _ended = Math.Min(_ended, _was / p.CapacityMJ); // (the charge it came back on, the tick before)
+                (_down, _run) = (down, 0);
+            }
+            _run++;
+            _was = p.ChargeMJ;
+            _low = MathF.Min(_low, v.Body.Position.Y);
+            if (down && _ran == null && (p.ShieldHp > 0 || v.GravityHolds || v.Flight.LiftPower > 0 || v.Flight.Power > 0)) _ran = $"shield {p.ShieldHp:F0}, gravity {v.GravityHolds}, thrusters {v.Flight.LiftPower:P0} and {v.Flight.Power:P0}";
+            if (!down && _out.Count > 0) _shield = Math.Max(_shield, p.ShieldHp);
+        }
+
+        public void Judge(string what)
+        {
+            double Mid(List<int> l) => l.Count == 0 ? 0 : l.OrderBy(x => x).ElementAt(l.Count / 2) / 60.0;
+            GD.Print($"    {v.Name}: {_out.Count} brownouts, out {Mid(_out):F2} s at a time ({(_out.Count > 0 ? _out.Min() / 60.0 : 0):F2} to {(_out.Count > 0 ? _out.Max() / 60.0 : 0):F2}), on {Mid(_on.Skip(1).ToList()):F2} s between; {_from - _low:F1} m lost");
+            Check(_out.Count > 0 && _ran == null && _ended >= v.Power.Rules.BrownoutEnds - 1e-6 && _shield > 0,
+                $"{what}: its thrusters, shield and gravity all cut ({_ran ?? "nothing ran"}), and come back on {_ended:P1} of its charge, the shield from nothing (to {_shield:F0})");
+        }
     }
 
     /// <summary>Twenty traders and twenty scouts at gravities from 0.2 to 2.2 g: their power gear and the fuel packs they carry.</summary>
