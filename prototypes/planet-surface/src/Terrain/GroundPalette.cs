@@ -22,7 +22,7 @@ namespace PlanetSurface.Terrain;
 public sealed class GroundPalette
 {
     public readonly WorldMap Map;
-    public readonly Rgb Rock, DeepRock, Bedrock, Seabed, RiverBed, Snow;
+    public readonly Rgb Rock, DeepRock, Bedrock, Seabed, RiverBed, Snow, Mire;
     /// <summary>The ground bared by wheels and feet: the world's rock weathered into clay, grit or sand (tracks and dirt roads).</summary>
     public readonly Rgb BareSoil;
 
@@ -197,30 +197,44 @@ public sealed class GroundPalette
     /// <summary>How strongly rock faces show horizontal strata (0-1): canyons and mesas show them most.</summary>
     public readonly float Strata;
 
-    readonly Rgb[] _cells;
+    readonly Rgb[] _cells, _banks, _wets;
+    readonly SurfaceSampler _surface;
     readonly float[] _glow;
     readonly Fractal _jitter, _tone;
 
     /// <param name="colours">the world's natural colours (its sky's palette)</param>
-    public GroundPalette(WorldMap map, WorldPalette colours, PlanetFlora flora = null)
+    public GroundPalette(SurfaceSampler surface, WorldPalette colours, PlanetFlora flora = null)
     {
+        WorldMap map = surface.Map;
         Map = map;
+        _surface = surface;
         Flora = flora;
         _jitter = new Fractal(Hash.Of(map.Spec.Seed, 0x6A6974), ColorMap.BorderWave, 4);
         _tone = new Fractal(Hash.Of(map.Spec.Seed, 0x746F6E), 700, 3);
         _cells = new Rgb[map.Count];
         _glow = new float[map.Count];
         GalHack.Plants.Tone? verdure = flora?.Book.Verdure;
-        for (int k = 0; k < map.Count; k++)
+        (_banks, _wets) = (new Rgb[map.Count], new Rgb[map.Count]);
+        Rgb Grown(Biome biome, int k)
         {
-            var biome = (Biome)map.Biome[k];
             // The soil the cell's own climate weathers from the world's rock (or the mineral the biome is), under the
             // colour of whatever grows on it: russet under russet trees, bare where nothing grows.
             float warm = ClimateField.Warmth(map.Temperature[k]), wet = map.Humidity[k];
-            _cells[k] = verdure is GalHack.Plants.Tone v ? colours.Land(biome, warm, wet, new Rgb(v.R, v.G, v.B)) : colours.Ground(biome, warm, wet);
-            _glow[k] = biome switch { Biome.LavaField => 1f, Biome.HotSpring => 0.12f, Biome.GlowMoss => 0.1f, _ => 0f };
+            return verdure is GalHack.Plants.Tone v ? colours.Land(biome, warm, wet, new Rgb(v.R, v.G, v.B)) : colours.Ground(biome, warm, wet);
+        }
+        for (int k = 0; k < map.Count; k++)
+        {
+            var land = (Biome)map.Land[k];
+            _cells[k] = Grown(land, k);
+            _glow[k] = land switch { Biome.LavaField => 1f, Biome.HotSpring => 0.12f, Biome.GlowMoss => 0.1f, _ => 0f };
         }
         _cells = ColorMap.Soften(map, _cells);
+        // The colour of the bank a river or lake has by each cell, where one can be; the land's own where its bank is no different.
+        for (int k = 0; k < map.Count; k++)
+            _banks[k] = surface.NearBank(map.CellX(k % map.Width), map.CellY(k / map.Width)) && BiomeRules.BankOf(map, k) is Biome bank ? Grown(bank, k) : _cells[k];
+        // And its wetland's, where one can reach; its bare mud by the water is the world's own fines, dark and wet.
+        for (int k = 0; k < map.Count; k++) _wets[k] = surface.NearWetland(k) ? Grown(BiomeRules.WetlandOf(map, k), k) : _cells[k];
+        Mire = colours.Ground(Biome.Mud, 0.5f, 1f);
 
         // The rock is the world's own mineral, alien worlds' too (their soils keep their own chemistry).
         Rock = colours.Bedrock;
@@ -240,13 +254,19 @@ public sealed class GroundPalette
     }
 
     /// <summary>Blended soil colour at a point (canonical metres) and how much it glows (lava fields, glow moss).</summary>
-    public Rgb SoilAt(double x, double z, out float glow)
+    public Rgb SoilAt(double x, double z, out float glow) => SoilAt(x, z, out glow, out _, out _);
+
+    /// <param name="bog">how much of it is wetland ground, 0 to 1</param>
+    /// <param name="water">that wetland's water surface, m</param>
+    Rgb SoilAt(double x, double z, out float glow, out float bog, out float water)
     {
         Jitter(x, z, out double gx, out double gz);
+        bog = _surface.Wetland(x, z, out water);
         Rgb c = default;
         float g = 0f, total = 0f;
-        Around(gx, gz, ref c, ref g, ref total);
-        if (total <= 0f) Around(x / Map.CellSize - 0.5, z / Map.CellSize - 0.5, ref c, ref g, ref total); // by the shore a border can wander right out over water
+        float bank = _surface.Bank(x, z);
+        Around(gx, gz, bank, bog, ref c, ref g, ref total);
+        if (total <= 0f) Around(x / Map.CellSize - 0.5, z / Map.CellSize - 0.5, bank, bog, ref c, ref g, ref total); // by the shore a border can wander right out over water
         if (total <= 0f)
         {
             glow = 0f;
@@ -254,7 +274,11 @@ public sealed class GroundPalette
         }
         glow = g / total;
         float tone = _tone.Fbm(Map.Model.Torus.At(x, z), 32);
-        return c * ((1f / total) * (1f + 0.08f * tone));
+        c *= (1f / total) * (1f + 0.08f * tone);
+        if (bog <= 0f) return c;
+        // Peat moss and sedge grow in patches of their own shades, rust and gold among the green, never one carpet.
+        float peat = bog * WetGround.Peaty(Map.Sample(Map.Temperature, x, z)), patch = ValueNoise(x * 0.045, z * 0.045, 61) * 0.65f + ValueNoise(x * 0.21, z * 0.21, 67) * 0.35f;
+        return Rgb.Lerp(c, new Rgb(c.R * 1.75f, c.G * 1.05f, c.B * 0.5f), peat * SmoothStep(0.4f, 0.7f, patch));
     }
 
     /// <summary>The ground's colour seen from far off (canonical metres): its soil, bare rock where <paramref name="up"/> (the ground normal's y) says it's steep, and the seabed under water.</summary>
@@ -281,11 +305,14 @@ public sealed class GroundPalette
         return FarGround(Mathx.WrapX(x, w), Mathx.Wrap(z, h), height, normal.Y, out _);
     }
 
+    /// <summary>Whether a point lies in a wetland, or on its edge.</summary>
+    public bool InWetland(double x, double z) => _surface.Wetland(x, z, out _) > 0f;
+
     /// <summary>The biome at a point, with the same wandering borders as the colours.</summary>
     public Biome BiomeAt(double x, double z)
     {
         Jitter(x, z, out double gx, out double gz);
-        return (Biome)Map.Biome[Map.Index((int)Math.Round(gx), (int)Math.Round(gz))];
+        return _surface.BiomeAt(x, z, Map.Index((int)Math.Round(gx), (int)Math.Round(gz)));
     }
 
     /// <summary>
@@ -337,9 +364,9 @@ public sealed class GroundPalette
                 rock = 1f;
                 break;
             default:
-                c = SoilAt(x, z, out float glow);
+                c = SoilAt(x, z, out float glow, out float bog, out float water);
                 flags.X = glow;
-                c = Wet(c, height);
+                c = Mired(Wet(c, height), bog, height - water, x, z);
                 break;
         }
         return new Color(c.R, c.G, c.B, rock);
@@ -358,13 +385,17 @@ public sealed class GroundPalette
     /// <summary>Wet sand and silt at the waterline (its record's sea level): the seabed's colour coming in over the last 0.6 m above it.</summary>
     Rgb Wet(Rgb c, float height) => Rgb.Lerp(c, Seabed, Math.Clamp(Map.Spec.Sea.Level + 0.6f - height, 0f, 1f));
 
+    /// <summary>A wetland's bare black mud round its pools: the last of the ground over its water and all of it under, in patches as growth takes hold.</summary>
+    Rgb Mired(Rgb c, float bog, float over, double x, double z) =>
+        bog <= 0f ? c : Rgb.Lerp(c, Mire, bog * 0.9f * SmoothStep(0.16f, 0.02f, over + 0.16f * (ValueNoise(x * 0.4, z * 0.4, 71) - 0.5f)));
+
     /// <summary>
     /// The colour of undug ground: soil over rock by <paramref name="cover"/> (0 bare rock, 1 all
     /// soil), continuous so the near voxels and the far rings blend the same way.
     /// </summary>
     public Color Natural(double x, double z, float height, float cover, out Vector2 flags)
     {
-        Rgb soil = SoilAt(x, z, out float glow);
+        Rgb soil = SoilAt(x, z, out float glow, out float bog, out float water);
         // In a blast's dead zone the soil is burnt to ash, greyer and darker toward ground zero.
         if (DeadZones.Count > 0)
         {
@@ -372,7 +403,7 @@ public sealed class GroundPalette
             glow *= 1f - dead;
         }
         Rgb c = Rgb.Lerp(Rock, soil, cover);
-        c = Wet(c, height);
+        c = Mired(Wet(c, height), bog, height - water, x, z);
         flags = new Vector2(glow * cover, 0f);
         return new Color(c.R, c.G, c.B, 1f - cover);
     }
@@ -464,14 +495,14 @@ public sealed class GroundPalette
 
     static float Lattice(long x, long z, int salt) => Hash.Unit(Hash.Of((ulong)salt, x, z));
 
-    void Around(double gx, double gz, ref Rgb c, ref float g, ref float total)
+    void Around(double gx, double gz, float bank, float bog, ref Rgb c, ref float g, ref float total)
     {
         int i0 = (int)Math.Floor(gx), j0 = (int)Math.Floor(gz);
         float tx = (float)(gx - i0), tz = (float)(gz - j0);
-        Add(i0, j0, (1 - tx) * (1 - tz), ref c, ref g, ref total);
-        Add(i0 + 1, j0, tx * (1 - tz), ref c, ref g, ref total);
-        Add(i0, j0 + 1, (1 - tx) * tz, ref c, ref g, ref total);
-        Add(i0 + 1, j0 + 1, tx * tz, ref c, ref g, ref total);
+        Add(i0, j0, (1 - tx) * (1 - tz), bank, bog, ref c, ref g, ref total);
+        Add(i0 + 1, j0, tx * (1 - tz), bank, bog, ref c, ref g, ref total);
+        Add(i0, j0 + 1, (1 - tx) * tz, bank, bog, ref c, ref g, ref total);
+        Add(i0 + 1, j0 + 1, tx * tz, bank, bog, ref c, ref g, ref total);
     }
 
     void Jitter(double x, double z, out double gx, out double gz)
@@ -481,11 +512,12 @@ public sealed class GroundPalette
         gz = z / Map.CellSize - 0.5 + _jitter.Fbm(p.Swap, 4) * ColorMap.BorderWander;
     }
 
-    void Add(int i, int j, float w, ref Rgb c, ref float g, ref float total)
+    void Add(int i, int j, float w, float bank, float bog, ref Rgb c, ref float g, ref float total)
     {
         int k = Map.Index(i, j);
         if (Map.Has(k, CellFlags.Water)) return;
-        c += _cells[k] * w;
+        Rgb land = bank > 0f ? Rgb.Lerp(_cells[k], _banks[k], bank) : _cells[k];
+        c += (bog > 0f ? Rgb.Lerp(land, _wets[k], bog) : land) * w;
         g += _glow[k] * w;
         total += w;
     }

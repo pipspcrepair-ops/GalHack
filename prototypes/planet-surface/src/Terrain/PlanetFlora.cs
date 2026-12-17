@@ -42,6 +42,13 @@ public sealed class PlanetFlora
         Flora.IceShard => PlantFamily.Ice, _ => null,
     };
 
+    /// <summary>The family a kind of tree takes where it stands: a wetland drowns a share of them, and a swamp's living ones are its own.</summary>
+    static PlantFamily Standing(PlantFamily family, Biome biome, float fate) =>
+        !Plant.Leafy(family) ? family : fate < Drowned(biome) ? PlantFamily.Drowned : biome is Biome.Swamp or Biome.SporeMarsh ? PlantFamily.Swamp : family;
+
+    /// <summary>The share of a biome's trees its water has killed: all that a marsh's reeds stand among.</summary>
+    static float Drowned(Biome biome) => biome switch { Biome.Swamp or Biome.SporeMarsh => 0.14f, Biome.Bog => 0.45f, Biome.Marsh => 1f, _ => 0f };
+
     /// <summary>Whether a world has no air to speak of: the Barren of the design doc, as far as the generator has one.</summary>
     public static bool Airless(PlanetSpec spec) => spec.Airless;
 
@@ -92,7 +99,12 @@ public sealed class PlanetFlora
             if (cells[b] == 0) continue;
             var families = new List<PlantFamily>();
             foreach (FloraRule r in BiomeLook.FloraOf((Biome)b))
-                if (FamilyOf(r.Kind) is PlantFamily f) families.Add(f);
+                if (FamilyOf(r.Kind) is PlantFamily f)
+                {
+                    float drowned = Plant.Leafy(f) ? Drowned((Biome)b) : 0f;
+                    if (drowned < 1f) families.Add(Standing(f, (Biome)b, 1f));
+                    if (drowned > 0f) families.Add(PlantFamily.Drowned);
+                }
             CoverMix mix = CoverOf((Biome)b);
             if (mix.Grass > 0f) families.Add(PlantFamily.Grass);
             if (mix.Forb > 0f) families.Add(PlantFamily.Forb);
@@ -117,7 +129,7 @@ public sealed class PlanetFlora
         // The leaf pigment this world's starlight evolved: the palette's, which its water's plankton share.
         Rgb leaf = sky.Palette.Leaf;
         Tone? light = sky.Palette.Today ? new Tone(sky.StarColor.R, sky.StarColor.G, sky.StarColor.B) : null; // today's look: its plants from the starlight, as they were
-        var climate = new FloraClimate(Hash.Of(spec.Seed, 0x466C7261, (long)spec.Archetype, spec.Variant), meanWarm, meanWet, air, new Tone(leaf.R, leaf.G, leaf.B), alien, life, mood, light);
+        var climate = new FloraClimate(Hash.Of(spec.Seed, 0x466C7261, (long)spec.Archetype, spec.Variant), meanWarm, meanWet, air, new Tone(leaf.R, leaf.G, leaf.B), alien, life, mood, light, spec.GravityScale);
         return new PlanetFlora(map, Herbarium.Roll(climate, habitats), meanWet);
     }
 
@@ -190,7 +202,7 @@ public sealed class PlanetFlora
     public Plant Pick(Flora kind, Biome biome, double x, double z, float random)
     {
         if (FamilyOf(kind) is not PlantFamily family) return null;
-        return Book.Pick((int)biome, family, RegionAt(x, z), GroveRoll(x, z, random));
+        return Book.Pick((int)biome, Standing(family, biome, random * 613f % 1f), RegionAt(x, z), GroveRoll(x, z, random));
     }
 
     /// <summary>
@@ -200,7 +212,7 @@ public sealed class PlanetFlora
     /// </summary>
     public (float Min, float Max)? ScaleRange(PlantFamily family)
     {
-        if (family is not (PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle or PlantFamily.Palm or PlantFamily.Cactus or PlantFamily.GiantFungus)) return null;
+        if (!Plant.IsTree(family)) return null;
         ulong h = Hash.Of(_map.Spec.Seed, 0x48475452, (long)family);
         return (0.35f + 0.4f * Hash.Unit(h, 0), 1.3f + 0.45f * Hash.Unit(h, 1));
     }
@@ -267,6 +279,8 @@ public sealed class PlanetFlora
         Biome.Jungle => new CoverMix(0.65f, 0.03f, 0f, 0f, 0f, 0f),
         Biome.Rainforest => new CoverMix(0.6f, 0.02f, 0f, 0f, 0.15f, 0f),
         Biome.Swamp => new CoverMix(0.45f, 0f, 0f, 0.4f, 0.1f, 0f),
+        Biome.Marsh => new CoverMix(0.5f, 0.04f, 0f, 0.45f, 0f, 0f),
+        Biome.Bog => new CoverMix(0.6f, 0.05f, 0.1f, 0f, 0.35f, 0f),
         Biome.CloudForest => new CoverMix(0.5f, 0.04f, 0f, 0f, 0.25f, 0f),
         Biome.Scrub => new CoverMix(0.18f, 0.02f, 0.3f, 0f, 0f, 0f),
         Biome.MesaTop => new CoverMix(0.08f, 0f, 0.14f, 0f, 0f, 0f),

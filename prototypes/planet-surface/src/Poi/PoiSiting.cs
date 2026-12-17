@@ -601,7 +601,7 @@ public static partial class PoiSiting
     public static PBiome ToPoiBiome(GBiome b, Archetype a) => b switch
     {
         GBiome.Grassland or GBiome.Meadow or GBiome.Forest or GBiome.PineForest or GBiome.Riverbank or GBiome.Jungle
-            or GBiome.Rainforest or GBiome.Swamp or GBiome.CloudForest or GBiome.Scrub or GBiome.Oasis => PBiome.Steppe,
+            or GBiome.Rainforest or GBiome.Swamp or GBiome.Marsh or GBiome.Bog or GBiome.CloudForest or GBiome.Scrub or GBiome.Oasis => PBiome.Steppe,
         GBiome.Tundra or GBiome.Cliff or GBiome.RedRock or GBiome.MesaTop or GBiome.CrystalPlain or GBiome.CrystalSpires or GBiome.Sinter or GBiome.Basalt => PBiome.Rock,
         GBiome.Snow or GBiome.Glacier or GBiome.Snowfield or GBiome.IceTundra or GBiome.BlueIce or GBiome.HotSpring or GBiome.FrozenSea => PBiome.Ice,
         GBiome.Ash or GBiome.LavaField or GBiome.Obsidian or GBiome.Sulfur => PBiome.Ash,
@@ -711,7 +711,7 @@ public static partial class PoiSiting
             float median = samples[samples.Count / 2];
             int pad = (int)MathF.Round(median);
             float cut = MathF.Max(samples[^1] - pad, pad - samples[0]);
-            if (cut > MaxCutFill) return;
+            if (cut > MaxCutFill || bare.Sampler.AnyWetland(cx - halfX - Apron, cz - halfZ - Apron, cx + halfX + Apron, cz + halfZ + Apron)) return;
             // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
             bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;
 

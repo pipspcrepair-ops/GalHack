@@ -113,7 +113,7 @@ public partial class SurfaceZone : IFloraField
         Mesh mesh = Streamer.MeshOf(s);
         void Fall()
         {
-            Trees.Fell(root, away, height, radius, leaf, crown: true, bark, mesh, turn, custom: tint);
+            Trees.Fell(root, away, height, radius, leaf, crown: true, bark, mesh, turn, custom: tint, stilts: species?.Genome.Perched == true);
             Trees.Leaves(root + Vector3.Up * height, leaf, 30, 1.8f);
         }
         if (broken) _toppling.Enqueue((Tick, Fall));

@@ -134,7 +134,7 @@ public partial class SurfaceTest
     static float WaterLevel(ShoreWorld sw, double x, double z)
     {
         GroundSample g = sw.S.Ground(Mathx.WrapX(x, sw.W.Width), Mathx.Wrap(z, sw.W.Height), 1);
-        if (g.InRiver) return g.RiverLevel - SurfaceSampler.RiverDrop;
+        if (g.InWater) return g.Level - SurfaceSampler.RiverDrop;
         return SeaDrawn(sw, x, z) ? 0f : float.NaN;
     }
 
@@ -197,7 +197,7 @@ public partial class SurfaceTest
                 double x = at.NextDouble() * w.Width, z = at.NextDouble() * w.Height;
                 if (MathF.Abs(sw.SeaMask(x, z) - WorldMap.SeaFrom) > 0.05f) continue;
                 GroundSample gs = w.Source.Sampler.Sample(x, z, 1);
-                if (!gs.InRiver && float.IsNegativeInfinity(gs.Bank)) edge.Add(gs.Height);
+                if (!gs.InWater && float.IsNegativeInfinity(gs.Bank)) edge.Add(gs.Height);
             }
             edgeLooked += edge.Count;
             edgeLifted += edge.Count(h => h < PlanetTerrainSource.ShoreRise);
@@ -292,7 +292,7 @@ public partial class SurfaceTest
                     cells[k++] = WaterLevel(sw, x, z);
                     // (NaN above is "no water"; a level or ground that is NaN itself is a fault.)
                     GroundSample g = sw.S.Ground(Mathx.WrapX(x, sw.W.Width), Mathx.Wrap(z, sw.W.Height), 1);
-                    if (float.IsNaN(cells[k - 4]) || float.IsNaN(g.Height) || float.IsNaN(g.RiverLevel) || drawn != 0 && float.IsNaN(cells[k - 3])) nans++;
+                    if (float.IsNaN(cells[k - 4]) || float.IsNaN(g.Height) || float.IsNaN(g.Level) || drawn != 0 && float.IsNaN(cells[k - 3])) nans++;
                 }
         return cells;
     }
@@ -353,7 +353,7 @@ public partial class SurfaceTest
             if (mouth < 8 || mouth + 1 >= river.Count) continue;
             Vector2 at = Channel(mouth);
             GroundSample g = w.Source.Ground(at.X, at.Y, 1);
-            float level = g.InRiver ? g.RiverLevel - SurfaceSampler.RiverDrop : float.NaN;
+            float level = g.InWater ? g.Level - SurfaceSampler.RiverDrop : float.NaN;
             ShoreSite Site(string kind, int k, float along)
             {
                 Vector2 c = Channel(k), dir = new Vector2(river.X[k + 1] - river.X[k - 1], river.Y[k + 1] - river.Y[k - 1]).Normalized();
@@ -472,13 +472,13 @@ public partial class SurfaceTest
                 {
                     double ox = x0 + o % n * ShoreCell, oz = z0 + o / n * ShoreCell;
                     GroundSample gq = sw.S.Sampler.Sample(Mathx.WrapX(ox, sw.W.Width), Mathx.Wrap(oz, sw.W.Height), 1);
-                    string at = $"water's outline {top - ground[o]:F2} m over the ground at {x:F1},{z:F1} (its level {lv:F2}; beside it a river at {gq.RiverLevel - SurfaceSampler.RiverDrop:F2}, ground {gq.Height:F2})";
+                    string at = $"water's outline {top - ground[o]:F2} m over the ground at {x:F1},{z:F1} (its level {lv:F2}; beside it a river at {gq.Level - SurfaceSampler.RiverDrop:F2}, ground {gq.Height:F2})";
                     // Beside it the ground belongs to another reach lower down: where the meander folds a river's course
                     // back on itself, or two run side by side down a gorge, the generator tears the channel between them.
                     // That is the volume's own wall (Water's checks hold it to a 1% share), not the drawn edge: noted apart.
                     // (Half a metre apart in level, half a metre apart on the ground, is no rapid of one river.) The water's own level
                     // is its volume's, or where that has none (a far level's sheet run on in under the bank), the level drawn.
-                    if (MathF.Abs(gq.RiverLevel - SurfaceSampler.RiverDrop - (float.IsNaN(lv) ? top : lv)) > 0.3f)
+                    if (MathF.Abs(gq.Level - SurfaceSampler.RiverDrop - (float.IsNaN(lv) ? top : lv)) > 0.3f)
                     {
                         t.Torn++;
                         t.Note("torn", at);

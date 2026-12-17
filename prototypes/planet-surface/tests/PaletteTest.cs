@@ -79,7 +79,7 @@ public partial class PaletteTest : Node
         WorldMap map = PlanetGenerator.Generate(spec with { WidthKm = 8 });
         SkySystem sky = SkySystem.For(spec);
         PlanetFlora flora = PlanetFlora.For(map, sky);
-        var ground = new GroundPalette(map, sky.Palette, flora);
+        var ground = new GroundPalette(new SurfaceSampler(map), sky.Palette, flora);
         WorldLook look = WorldLook.For(map, sky);
 
         // The ground's tone: its soil averaged over the land a player stands on, snow and ice aside (white anywhere).
@@ -269,7 +269,7 @@ public partial class PaletteTest : Node
             WorldMap map = PlanetGenerator.Generate(spec);
             SkySystem sky = SkySystem.For(spec);
             kinds.Add(sky.Palette.Kind);
-            var ground = new GroundPalette(map, sky.Palette, PlanetFlora.For(map, sky));
+            var ground = new GroundPalette(new SurfaceSampler(map), sky.Palette, PlanetFlora.For(map, sky));
             foreach (DepositKind k in Enum.GetValues<DepositKind>())
             {
                 Color c = ground.Vertex(CellMaterial.Ore, 100.0, 100.0, -1000f, out Vector2 f, k); // deep: the same place on every world

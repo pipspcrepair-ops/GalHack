@@ -118,7 +118,7 @@ public partial class Screenshot : Node
         int a = Int("archetype", 0), variant = Int("variant", 0);
         GalHack.Stars.StarKind? star = _args.TryGetValue("star", out string named) ? Enum.Parse<GalHack.Stars.StarKind>(named) : null; // --star=RedDwarf..BlackHole: the same world under another star
         ulong seed = (ulong)Int("seed", 1);
-        var planet = PlanetSpec.Roll(seed, (Archetype)a, variant, star: star);
+        var planet = PlanetSpec.Roll(seed, (Archetype)a, variant, Int("km", PlanetSpec.StartWidthKm), star: star); // --km=8: a small world, a fifth of the pull
         // --world=GALAXY,STAR,SEED: a body of a game's own sky, built as the game builds it (its record, its share of its system), not a new start of its kind.
         Func<PlanetSurface.World.PlanetWorld> itself = null;
         if (_args.TryGetValue("world", out string which) && which.Split(',') is { Length: 3 } of)
@@ -196,6 +196,7 @@ public partial class Screenshot : Node
             Series: _args.TryGetValue("airfield", out string airfieldView) ? m => AirfieldShots(m, airfieldView)
                 : _args.TryGetValue("ground", out string groundView) ? m => GroundShots(m, groundView)
                 : _args.TryGetValue("shores", out string shoreView) ? m => ShoreShots(m, shoreView)
+                : _args.TryGetValue("wet", out string wetView) ? m => WetShots(m, wetView)
                 : cityView == null ? null : m => m.World.Infra.City is { Sites.Count: > 0 } city ? CityShots(m, city, cityView) : NoCity(planet));
     }
 
@@ -350,6 +351,94 @@ public partial class Screenshot : Node
             shots.Add(Toward($"{s.Kind}-ground", stand, at + flow * 15f));
             shots.Add(Toward($"{s.Kind}-air", air, at + flow * 10f));
         }
+        return shots;
+    }
+
+    /// <summary>
+    /// The wetlands and banks of the world shown (--wet=all, or one of swamp, marsh, bog, sporemarsh, mud, river, lake): the middle of the
+    /// biggest stand of each kind, the widest river with a living bank and the biggest such lake's shore, from the air and from a person's
+    /// height; each spot is printed with its heading, so another build can be photographed from it (--x= --z= --heading= --up= --pitch=).
+    /// </summary>
+    List<Shot> WetShots(Main m, string which)
+    {
+        WorldMap map = m.World.Map;
+        var shots = new List<Shot>();
+        void At(string name, double x, double z, float heading)
+        {
+            if (which != "all" && which != name.TrimEnd('2', '3')) return;
+            float ground = m.World.Terrain.Natural(Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters));
+            if (m.World.Source.WaterSurfaceAt(Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters), out float water)) ground = Math.Max(ground, water);
+            GD.Print($"wet {name} --x={x:F0} --z={z:F0} --heading={heading:F0}, ground {ground:F1}");
+            shots.Add(new Shot($"{name}-air", new Vector3((float)x, ground + 48f, (float)z), heading, -30f));   // clear of the tallest swamp trees
+            shots.Add(new Shot($"{name}-eye", new Vector3((float)x, ground + 1.7f, (float)z), heading, -4f));
+        }
+        foreach (Biome kind in new[] { Biome.Swamp, Biome.Marsh, Biome.Bog, Biome.SporeMarsh, Biome.Mud })
+        {
+            int best = -1, most = 0;
+            for (int k = 0; k < map.Count; k++)
+            {
+                if (map.Biome[k] != (byte)kind) continue;
+                int near = 0;
+                for (int j = -4; j <= 4; j++)
+                    for (int i = -4; i <= 4; i++)
+                        if (map.Biome[map.Index(k % map.Width + i, k / map.Width + j)] == (byte)kind) near++;
+                if (near > most) (most, best) = (near, k);
+            }
+            if (best < 0) continue;
+            // From its water's edge, the way most of its water lies before one's feet.
+            (double X, double Z, float Heading, float Score) stand = (map.CellX(best % map.Width), map.CellY(best / map.Width), 0f, -1f);
+            (double cx, double cz) = (stand.X, stand.Z);
+            var stands = new List<(double X, double Z, float Heading, float Score)>();
+            SurfaceSampler ground = m.World.Source.Sampler;
+            for (int n = 0; n < 900; n++)
+            {
+                double px = cx + (Hash.Unit(Hash.Of((ulong)n, 1), 0) - 0.5) * 900, pz = cz + (Hash.Unit(Hash.Of((ulong)n, 2), 0) - 0.5) * 900;
+                GroundSample g = ground.Sample(px, pz, 1);
+                if (!g.Boggy || g.InWater || g.Height - g.Level + SurfaceSampler.RiverDrop > 0.5f || map.Biome[map.CellAt(Mathx.WrapX(px, map.WidthMeters), Mathx.Wrap(pz, map.HeightMeters))] != (byte)kind) continue;
+                for (int h = 0; h < 8; h++)
+                {
+                    float angle = h * Mathf.Tau / 8f, score = 0f;
+                    for (int a = -2; a <= 2; a++)
+                        foreach (float away in new[] { 4f, 9f, 18f, 34f, 60f })
+                        {
+                            GroundSample o = ground.Sample(px + Math.Sin(angle + a * 0.2f) * away, pz - Math.Cos(angle + a * 0.2f) * away, 1);
+                            if (o.Boggy && o.InWater) score += away < 20f ? 1.5f : 1f;
+                        }
+                    if (score > 0f) stands.Add((px, pz, Mathf.RadToDeg(angle), score));
+                }
+            }
+            // The best three of them apart: a tree stands before one's nose at some.
+            var taken = new List<(double X, double Z, float Heading, float Score)>();
+            foreach (var s in stands.OrderByDescending(s => s.Score))
+                if (taken.Count < 3 && taken.All(t => Math.Abs(t.X - s.X) + Math.Abs(t.Z - s.Z) > 60)) taken.Add(s);
+            if (taken.Count == 0) taken.Add(stand);
+            for (int i = 0; i < taken.Count; i++) At(kind.ToString().ToLowerInvariant() + (i == 0 ? "" : $"{i + 1}"), taken[i].X, taken[i].Z, taken[i].Heading);
+        }
+        (River River, int At) wide = default;
+        foreach (River r in map.Rivers)
+            for (int n = 8; n + 8 < r.Count; n++)
+            {
+                int cell = map.CellAt(Mathx.WrapX(r.X[n], map.WidthMeters), Mathx.Wrap(r.Y[n], map.HeightMeters));
+                if (map.Slope[cell] < 0.2f && BiomeRules.BankOf(map, cell) != null && (wide.River == null || r.Width[n] > wide.River.Width[wide.At])) wide = (r, n);
+            }
+        if (wide.River is { } river)
+        {
+            int n = wide.At;
+            Vector2 along = new Vector2(river.X[n + 1] - river.X[n - 1], river.Y[n + 1] - river.Y[n - 1]).Normalized(), side = new(-along.Y, along.X);
+            float back = river.Width[n] * 0.5f + SurfaceSampler.BankWidth(river.Width[n]) + 20f;
+            GD.Print($"river {river.Width[n]:F0} m wide, its bank {SurfaceSampler.BankWidth(river.Width[n]):F0} m");
+            At("river", river.X[n] + side.X * back, river.Y[n] + side.Y * back, Mathf.RadToDeg(Mathf.Atan2(-side.X, side.Y)));
+        }
+        int shore = -1, waters = 0;
+        for (int k = 0; k < map.Count; k++)
+        {
+            int i = k % map.Width, j = k / map.Width;
+            if (!map.Has(k, CellFlags.Riparian) || map.Slope[k] > 0.2f || BiomeRules.BankOf(map, k) == null) continue;
+            int water = Enumerable.Range(1, 10).TakeWhile(d => map.Has(map.Index(i, j - d), CellFlags.Lake)).Count();
+            if (water > waters) (waters, shore) = (water, k);
+        }
+        if (shore >= 0) At("lake", map.CellX(shore % map.Width), map.CellY(shore / map.Width) + 35, 0f);
+        if (shots.Count == 0) GD.PrintErr($"SET-UP MISS, nothing wet of kind {which} on {m.World.Spec}");
         return shots;
     }
 

@@ -75,11 +75,17 @@ public sealed class WorldMap
     public float Damp => Liquids.Damp(Spec.Sea.Liquid, Spec.Water, Climate.BaseBeforeC);
     /// <summary>Its humidity by cell before its fall (<see cref="ClimateShift.Water"/>): what the old world built for.</summary>
     public readonly float[] HumidityBefore;
+    /// <summary>How wet its ground lies by cell, 0 dry .. 1 waterlogged (<see cref="Gen.Wetness"/>): what banks and wetlands read.</summary>
+    public readonly float[] Wetness;
+    /// <summary>The surface of the water standing in each wetland cell, m: its river's or the sea's, or what its hollow fills to; 0 in any other.</summary>
+    public readonly float[] WaterTable;
     public readonly float[] Slope;        // rise over run
     public readonly float[] RiverFlow;    // catchment in km² where a river runs, else 0
     public readonly float[] RiverLevel;   // river surface height where a river runs
     public readonly int[] Downstream;     // index of the steepest-descent neighbour, -1 for sinks
     public readonly byte[] Biome;
+    /// <summary>The biome each cell's ground would have with no bank or wetland on it: <see cref="Biome"/> but for those.</summary>
+    public readonly byte[] Land;
     public readonly byte[] Flags;
     /// <summary>The dominant landform of each cell (a <see cref="Gen.Landform"/>); the model's landform layer has the blend.</summary>
     public readonly byte[] Landform;
@@ -105,11 +111,14 @@ public sealed class WorldMap
         Temperature = new float[n];
         Humidity = new float[n];
         HumidityBefore = new float[n];
+        Wetness = new float[n];
+        WaterTable = new float[n];
         Slope = new float[n];
         RiverFlow = new float[n];
         RiverLevel = new float[n];
         Downstream = new int[n];
         Biome = new byte[n];
+        Land = new byte[n];
         Flags = new byte[n];
         Landform = new byte[n];
     }

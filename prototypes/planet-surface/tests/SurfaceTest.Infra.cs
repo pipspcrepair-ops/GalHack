@@ -1357,7 +1357,7 @@ public partial class SurfaceTest
             {
                 for (int z = 0; z < FarBuilder.Size; z += 16)
                     for (int x = 0; x < FarBuilder.Size; x += 16)
-                        if (source.Sampler.Sample(c.X * FarBuilder.Size + x, c.Z * FarBuilder.Size + z, 4).InRiver) return true;
+                        if (source.Sampler.Sample(c.X * FarBuilder.Size + x, c.Z * FarBuilder.Size + z, 4).InWater) return true;
                 return false;
             }).OrderBy(c => c.X).ThenBy(c => c.Z).ToList();
             if (near.Count > 90) near = near.Where((_, i) => i % (near.Count / 90 + 1) == 0).ToList();
@@ -1381,7 +1381,7 @@ public partial class SurfaceTest
                             float over = surface - source.SurfaceHeight(qx, qz);
                             if (over <= Margin) continue;
                             volumeFloating++;
-                            string body = source.Sampler.Sample(px, pz, 1).InRiver ? "river" : "sea";
+                            string body = source.Sampler.Sample(px, pz, 1).InWater ? "river" : "sea";
                             Note($"{body} volume " + NearBy(source, qx, qz));
                             if (over > worstVolume) { worstVolume = over; notes.Add($"{body} volume {over:F1} m proud at {qx:F0},{qz:F0} ({NearBy(source, qx, qz)})"); }
                         }

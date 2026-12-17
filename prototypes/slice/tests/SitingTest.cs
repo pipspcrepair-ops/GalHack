@@ -454,7 +454,7 @@ public partial class SitingTest : Node
             {
                 GroundSample g = bare.Sampler.Sample((i + 0.5) * cell, (j + 0.5) * cell, 2);
                 height[j * nx + i] = g.Height;
-                wet[j * nx + i] = (byte)(g.InRiver ? 2 : bare.Wet(g, 2.5f) ? 1 : 0);
+                wet[j * nx + i] = (byte)(g.InWater ? 2 : bare.Wet(g, 2.5f) ? 1 : 0);
             }
         });
         using (var f = new BinaryWriter(File.Create(stem + ".bin")))

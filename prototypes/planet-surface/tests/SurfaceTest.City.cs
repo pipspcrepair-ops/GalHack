@@ -67,7 +67,7 @@ public partial class SurfaceTest
             }
             // Nothing at the water's edge but a waterfront's wall: no lot over the water or on the shore beside it,
             // no street over it; each waterfront's wall faces the water with the land dropping away in front of it.
-            bool Wet(double x, double z) => w.Source.Sampler.Sample(Mathx.WrapX(x, width), Mathx.Wrap(z, height), 2) is var g && (g.InRiver || g.Height < 2.5f);
+            bool Wet(double x, double z) => w.Source.Sampler.Sample(Mathx.WrapX(x, width), Mathx.Wrap(z, height), 2) is var g && (g.InWater || g.Height < 2.5f);
             foreach (CityLotPlan lot in built)
             {
                 bool wet = false;

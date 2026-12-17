@@ -75,8 +75,7 @@ sealed class SurfacePalette
     public Biome BiomeAt(double x, double y)
     {
         Jitter(x, y, out double gx, out double gy);
-        int k = Map.Index((int)Math.Round(gx), (int)Math.Round(gy));
-        return (Biome)Map.Biome[k];
+        return Sampler.BiomeAt(x, y, Map.Index((int)Math.Round(gx), (int)Math.Round(gy)));
     }
 
     /// <summary>Scatter density multiplier in about [0.2, 1.8]: trees grow in groves, rocks in fields.</summary>

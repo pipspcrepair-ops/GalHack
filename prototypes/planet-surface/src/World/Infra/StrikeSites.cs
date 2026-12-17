@@ -268,7 +268,7 @@ public static class StrikeSites
                 {
                     if (dx * dx + dz * dz > reach * reach) continue;
                     int k = _map.CellAt(Mathx.WrapX(x + dx, Width), Mathx.Wrap(z + dz, Depth));
-                    if (_map.Has(k, CellFlags.River) || _map.Has(k, CellFlags.Water)) return true;
+                    if (_map.Has(k, CellFlags.River | CellFlags.Water | CellFlags.Wetland)) return true;
                 }
             return false;
         }

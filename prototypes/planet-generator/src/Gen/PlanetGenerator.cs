@@ -78,6 +78,7 @@ public static class PlanetGenerator
         // Its rain from its water share and warmth, never its look (<see cref="Liquids.Rain"/>).
         float worldRain = Liquids.Rain(spec.Sea.Liquid, map.Damp, spec.Activity);
         var rain = new float[n];
+        var rough = new float[n];
         var riverArea = new float[n];
         var dry = new float[n];
         Parallel.For(0, h, j =>
@@ -90,6 +91,7 @@ public static class PlanetGenerator
                 float e = model.ShapeCell(raw[k], x, y, cellSize, out Landform landform, out float area, out float wet, out dry[k]);
                 map.Elevation[k] = e;
                 map.Landform[k] = (byte)landform;
+                rough[k] = model.Rough(x, y);
                 riverArea[k] = Liquids.RiverArea * Math.Clamp(area, 0.6f, 4f);
                 if (e < 0f) map.Flags[k] = CellFlags.Water;
                 else rain[k] = bare ? 0f : model.Rain(x, y) * worldRain * wet;
@@ -99,9 +101,10 @@ public static class PlanetGenerator
 
         Climate.Temperature(map);
         Lap("temperature");
-        Hydrology.Run(map, rain, riverArea);
+        Hydrology.Drainage drainage = Hydrology.Run(map, rain, rough, riverArea);
         Lap("hydrology");
         Climate.Moisture(map, dry);
+        Wetness.Run(map, drainage);
         Lap("moisture");
         BiomeRules.Run(map);
         Lap("biomes");
@@ -113,6 +116,7 @@ public static class PlanetGenerator
         {
             map.Elevation[k] += level;
             map.RiverLevel[k] += level;
+            if (map.Has(k, CellFlags.Wetland)) map.WaterTable[k] += level;
             if (!map.Has(k, CellFlags.Water)) land++;
         }
         map.LandFraction = land / (float)n;

@@ -147,7 +147,7 @@ public sealed class CityPlan
                         {
                             n++;
                             if (!Wet(g)) { land++; sum += g.Height; sq += g.Height * g.Height; }
-                            else if (g.InRiver && r > radius * 0.25) river++;
+                            else if (g.InWater && r > radius * 0.25) river++;
                         }
                         else { coastN++; if (Wet(g)) coast++; }
                     }

@@ -31,7 +31,7 @@ public partial class ClimateFieldTest
             WorldMap map = PlanetGenerator.Generate(s);
             SkySystem light = SkySystem.For(s);
             PlanetFlora flora = PlanetFlora.For(map, light);
-            var pal = new GroundPalette(map, light.Palette, flora);
+            var pal = new GroundPalette(new SurfaceSampler(map), light.Palette, flora);
             var source = new GalHack.Terrain.PlanetTerrainSource(map);
             dead++;
             int plants = flora.Book.Plants.Count(p => !GalHack.Plants.Herbarium.Mineral(p.Family));

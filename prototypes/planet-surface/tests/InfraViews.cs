@@ -146,7 +146,7 @@ public static class InfraViews
             var (cross, crossI, crossAway) = ((InfraRoute)null, 0, double.MaxValue);
             foreach (InfraRoute r in net.Routes.Where(r => r.Kind != RouteKind.Rail))
                 for (int i = 2; i + 2 < r.Count; i++)
-                    if (w.Source.Sampler.Sample(Mathx.WrapX(r.X[i], w.Width), Mathx.Wrap(r.Z[i], w.Height), 2).InRiver && Away(r.X[i], r.Z[i]) < crossAway)
+                    if (w.Source.Sampler.Sample(Mathx.WrapX(r.X[i], w.Width), Mathx.Wrap(r.Z[i], w.Height), 2).InWater && Away(r.X[i], r.Z[i]) < crossAway)
                         (cross, crossI, crossAway) = (r, i, Away(r.X[i], r.Z[i]));
             if (cross != null)
             {

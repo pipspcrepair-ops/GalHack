@@ -58,7 +58,7 @@ public partial class SeaTest : Node
                     float depth = w.Map.Sample(w.Map.SeaDepth, x, z);
                     // Half floats round a little: only a hair either side of the margin may read either way.
                     if (drawn != w.Map.IsSea(x, z) && MathF.Abs(depth - WorldMap.SeaFrom) > 0.01f) disagree++;
-                    if (drawn || source.Sampler.Sample(x, z, 4).InRiver) continue;
+                    if (drawn || source.Sampler.Sample(x, z, 4).InWater) continue;
                     // Where the sea isn't drawn, the ground stands at least at its surface: nothing it would hang over.
                     float g = source.SurfaceHeight(x, z);
                     if (g < source.WaterLevel - 0.01f) { hanging++; worst = MathF.Max(worst, source.WaterLevel - g); }

@@ -59,10 +59,8 @@ static class BiomeRules
         LiquidKind kind = Liquids.Get(liquid);
         Ladder ladder = Pined(map.Climate, Floored(map.Climate, LadderOf(map.Climate)));
         // Snow where the world's liquid falls and freezes: its own snow, a dead world's snowfield.
-        double snowLine = kind.Falls ? Math.Min(SnowC, kind.FreezeC) : double.NegativeInfinity;
         Biome snow = spec.Life == Life.None ? Biome.Snowfield : Biome.Snow;
         Biome rock = RockOf(spec), shore = liquid == Liquid.Lava ? Biome.Obsidian : kind.Falls ? Biome.Beach : Biome.SaltFlat;
-        Biome? bank = liquid == Liquid.Lava ? Biome.Obsidian : spec.Life switch { Life.Native => Biome.Riverbank, Life.Alien => Biome.SporeMarsh, _ => null };
         for (int k = 0; k < map.Count; k++)
         {
             byte flags = map.Flags[k];
@@ -71,16 +69,46 @@ static class BiomeRules
             if ((flags & CellFlags.Water) != 0) biome = Sea(liquid, map.Elevation[k], c);
             else
             {
-                bool frozen = c < snowLine;
+                bool frozen = Frozen(map, k);
                 int band = 0;
                 while (band < ladder.Lines.Length && c >= ladder.Lines[band]) band++;
                 biome = frozen ? map.Humidity[k] >= SnowH ? snow : Biome.Frost : ladder.Bands[band];
                 if (map.Slope[k] > SteepSlope) biome = frozen ? Biome.BlueIce : rock;
-                else if (!frozen && (flags & (CellFlags.River | CellFlags.Riparian)) != 0 && map.Slope[k] < 0.6f && bank is Biome b) biome = b;
                 else if (!frozen && (flags & CellFlags.Coast) != 0 && map.AboveSea(k) < 3.5f) biome = shore;
             }
+            map.Land[k] = (byte)biome;
+            if ((flags & CellFlags.Wetland) != 0) biome = WetlandOf(map, k);
+            else if ((flags & (CellFlags.River | CellFlags.Riparian)) != 0 && BankOf(map, k) is Biome bank) biome = bank;
             map.Biome[k] = (byte)biome;
         }
+    }
+
+    /// <summary>Whether a cell's ground is frozen the year round: what falls there lasts as snow, and no water stands.</summary>
+    public static bool Frozen(WorldMap map, int k) => Liquids.Get(map.Spec.Sea.Liquid) is { Falls: true } kind && map.Temperature[k] < Math.Min(SnowC, kind.FreezeC);
+
+    /// <summary>
+    /// What a wetland by a cell is, by its facts (owner, 16 Dec: "This should permit marsh, bogs and swamps to form naturally due to an
+    /// intersection between systems"): bare mud with no life, spore marsh under alien life; under native life bog where too cold for
+    /// broadleaf trees, swamp where the world is wet enough for its ground to grow a forest, else open marsh. Asked of any cell, as a
+    /// wetland's edge wanders off its own.
+    /// </summary>
+    public static Biome WetlandOf(WorldMap map, int k) => map.Spec.Life switch
+    {
+        Life.None => Biome.Mud,
+        Life.Alien => Biome.SporeMarsh,
+        _ => map.Temperature[k] < PineC ? Biome.Bog : ClimateWords.WaterIndex(ClimateWords.WaterOf(map.Spec.Water)) >= 3 ? Biome.Swamp : Biome.Marsh,
+    };
+
+    /// <summary>
+    /// The bank a river or lake has where it runs by this cell, or null where nothing stands by it: the land's own ground (dead worlds,
+    /// frozen and steep ground). Asked of any cell, as a drawn river wanders off the cells it was traced on.
+    /// </summary>
+    public static Biome? BankOf(WorldMap map, int k)
+    {
+        if (Frozen(map, k) || map.Slope[k] >= 0.6f) return null;
+        if (map.Spec.Sea.Liquid == Liquid.Lava) return Biome.Obsidian;
+        if (map.Spec.Life == Life.None) return null;
+        return map.Spec.Life == Life.Alien ? Biome.GlowMoss : Biome.Riverbank;
     }
 
     /// <summary>

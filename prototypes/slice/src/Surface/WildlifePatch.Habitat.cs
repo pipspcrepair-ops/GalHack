@@ -25,7 +25,7 @@ public partial class WildlifePatch
     {
         Biome.DeepSea or Biome.ShallowSea or Biome.FrozenSea => Ground.Water,
         Biome.Forest or Biome.PineForest or Biome.Jungle or Biome.Rainforest or Biome.CloudForest or Biome.FungalForest or Biome.GlowMoss => Ground.Wooded,
-        Biome.Swamp or Biome.Riverbank or Biome.Oasis or Biome.SporeMarsh or Biome.HotSpring or Biome.Beach => Ground.Wet,
+        Biome.Swamp or Biome.Marsh or Biome.Bog or Biome.Mud or Biome.Riverbank or Biome.Oasis or Biome.SporeMarsh or Biome.HotSpring or Biome.Beach => Ground.Wet,
         Biome.Cliff or Biome.RedRock or Biome.Badlands or Biome.MesaTop or Biome.CrystalSpires or Biome.Obsidian or Biome.Glacier or Biome.BlueIce or Biome.LavaField or Biome.Sulfur => Ground.Rough,
         Biome.Scrub or Biome.Mycelium or Biome.Sinter => Ground.Scrub,
         _ => Ground.Open,
@@ -36,11 +36,11 @@ public partial class WildlifePatch
     {
         Biome.Riverbank or Biome.Rainforest or Biome.Oasis => 1.3f,
         Biome.Jungle or Biome.Forest => 1.2f,
-        Biome.Meadow or Biome.Swamp or Biome.FungalForest => 1.1f,
+        Biome.Meadow or Biome.Swamp or Biome.Marsh or Biome.FungalForest => 1.1f,
         Biome.Grassland or Biome.CloudForest or Biome.SporeMarsh => 1f,
         Biome.PineForest or Biome.GlowMoss => 0.9f,
         Biome.HotSpring or Biome.Mycelium => 0.8f,
-        Biome.Scrub => 0.6f,
+        Biome.Scrub or Biome.Bog => 0.6f,
         Biome.Beach or Biome.CrystalPlain => 0.5f,
         Biome.Tundra or Biome.Chalk or Biome.CrystalSpires => 0.42f,
         Biome.IceTundra or Biome.Cliff or Biome.MesaTop or Biome.RedRock or Biome.Badlands or Biome.Sinter => 0.32f,

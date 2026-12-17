@@ -57,7 +57,7 @@ public partial class SurfaceTest
                     {
                         double x = 420 + rand.NextDouble() * (w.Width - 840), z = 420 + rand.NextDouble() * (w.Height - 840);
                         var g = ground.Sampler.Sample(x, z, 2);
-                        if (g.InRiver || g.Height < 2.5f) continue;
+                        if (g.InWater || g.Height < 2.5f) continue;
                         double best = w.Pois.Min(p =>
                         {
                             double dx = Math.Abs(p.Center.X - x), dz = Math.Abs(p.Center.Z - z);

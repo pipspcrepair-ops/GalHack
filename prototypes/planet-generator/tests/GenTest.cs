@@ -324,7 +324,7 @@ public partial class GenTest : Node
                             for (double dx = -120; dx <= 120; dx += 1)
                             {
                                 GroundSample g = sampler.Sample(x + dx, seam + side * 0.5, 1);
-                                if (!g.InRiver || g.Height >= g.RiverLevel) continue;
+                                if (!g.InWater || g.Height >= g.Level) continue;
                                 carved++;
                                 break;
                             }
@@ -362,6 +362,25 @@ public partial class GenTest : Node
 
     void Rivers()
     {
+        // Rivers wander (owner, 15 Dec: "STILL seeing unnatural rivers forming straight lines"; 18 Dec: "unnatural looking intersections").
+        int all = 0, ruled = 0, crossed = 0;
+        foreach (var (a, v) in Variants())
+        {
+            var map = PlanetGenerator.Generate(PlanetSpec.Roll((ulong)Random.Shared.NextInt64(1, long.MaxValue), a, v, 16));
+            int Next(int k) => map.Has(k, CellFlags.River) && map.Downstream[k] is >= 0 and var d && map.Has(d, CellFlags.River) ? d : -1;
+            (int, int) Way(int from, int to) => (Math.Sign(Mathx.WrapDelta(to % map.Width - from % map.Width, map.Width)), Math.Sign(Mathx.WrapDelta(to / map.Width - from / map.Width, map.Height)));
+            for (int k = 0; k < map.Count; k++)
+            {
+                int i = k % map.Width, j = k / map.Width, east = map.Index(i + 1, j), south = map.Index(i, j + 1), both = map.Index(i + 1, j + 1);
+                if ((Next(k) == both || Next(both) == k) && (Next(east) == south || Next(south) == east)) crossed++;
+                if (Next(k) < 0) continue;
+                all++;
+                int run = 1;
+                for (int c = Next(k); run < 12 && Next(c) >= 0 && Way(c, Next(c)) == Way(k, Next(k)); c = Next(c)) run++;
+                if (run >= 12) ruled++;
+            }
+        }
+        Check(all > 2000 && ruled < all * 0.01f && crossed == 0, $"rivers wander: {ruled} of {all} river cells start 12 in a dead straight line, and {crossed} rivers cross");
         foreach (var (a, v) in Variants())
         {
             int rivers = 0, reachSea = 0, banks = 0, deadEnds = 0;
@@ -589,6 +608,7 @@ public partial class GenTest : Node
         var rng = new Random();
         var worlds = new List<(PlanetSpec Spec, string Label, float[] F)>();
         var landColours = new Dictionary<Archetype, List<Oklab>>();
+        var (wet, banks) = (new Wetlands(), new Banks());
         foreach (var (a, v) in Variants())
             for (int s = 0; s < seeds; s++)
             {
@@ -596,11 +616,36 @@ public partial class GenTest : Node
                 do spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8);
                 while (spec.Airless);
                 WorldMap map = PlanetGenerator.Generate(spec);
+                wet.Count(map);
+                wet.Stand(map, new Rng(Hash.Of(map.Spec.Seed, 0x706F6F6C)));
+                if (s < 3) banks.Walk(map);
                 float[] f = Form(map, out Oklab? land);
                 worlds.Add((spec, ClimateWords.LabelOf(map.Climate.BaseC), f));
                 // (Today's look paints every world of a type alike, by design: its variety is the rest's.)
                 if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(a, out var colours) ? colours : landColours[a] = new List<Oklab>()).Add(l);
             }
+        // Dead worlds wet and mild enough for mud are one roll in a hundred: gone looking for, so mud is seen on every run.
+        for (int rolls = 0, dead = 0; rolls < 20000 && dead < 6; rolls++)
+        {
+            var (a, v) = Variants().ElementAt(rng.Next(Variants().Count()));
+            PlanetSpec spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8);
+            if (spec.Life != Life.None || spec.Airless || spec.Water < 0.45f || !Liquids.Get(spec.Sea.Liquid).Falls) continue;
+            dead++;
+            WorldMap map = PlanetGenerator.Generate(spec);
+            wet.Count(map);
+            wet.Stand(map, new Rng(Hash.Of(spec.Seed, 0x706F6F6C)));
+        }
+        wet.Judge();
+        // Living, wet worlds of each bigger size, for their banks: more where the first has few rivers, or no wide one.
+        foreach (int km in new[] { 16, 64 })
+        for (int rolls = 0; rolls < 1 || rolls < 10 && !banks.Enough(km); rolls++)
+        {
+            PlanetSpec spec;
+            do spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), (Archetype)(rng.Next(2) * 4), rng.Next(PlanetSpec.VariantCount), km);
+            while (spec.Life == Life.None || spec.Water < 0.35f);
+            banks.Walk(PlanetGenerator.Generate(spec));
+        }
+        banks.Judge();
         string Water(PlanetSpec spec) => ClimateWords.WaterOf(spec.Water);
         foreach (var g in worlds.GroupBy(w => (w.Spec.Sea.Liquid, w.Label, w.Spec.Life)).OrderBy(g => g.Key.ToString()))
             GD.Print($"      {g.Key.Liquid,-8} {g.Key.Label,-10} {g.Key.Life,-7} {g.Count(),3} worlds: self-lit {g.Min(w => w.F[0]):P1}..{g.Max(w => w.F[0]):P1}, white {g.Min(w => w.F[1]):P0}..{g.Max(w => w.F[1]):P0}, cover {g.Min(w => w.F[2]):F2}..{g.Max(w => w.F[2]):F2}, crystal and fungus {g.Min(w => w.F[6]):P0}..{g.Max(w => w.F[6]):P0}");
