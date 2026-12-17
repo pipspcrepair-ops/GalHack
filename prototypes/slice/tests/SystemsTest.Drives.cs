@@ -121,7 +121,7 @@ public partial class SystemsTest
             foreach (var (id, n) in need)
                 if (Enum.TryParse(items.Item(id).DepositKind, out DepositKind k) && g.Ore.GetValueOrDefault(k) < n) thin.Add($"{g.Body.Spec} {g.Ore.GetValueOrDefault(k):F0} of {n} {id}");
         }
-        Check(airless > 0 && thin.Count == 0, $"warp drive: all {airless} airless worlds hold the ore for it, its advanced constructor and {FirstJumpCells} warp cells ({need}) ({thin.Count} short{(thin.Count > 0 ? ": " + thin[0] : "")})");
+        Check(airless > 0 && thin.Count == 0, $"warp drive: all {airless} airless worlds hold the ore for it, its constructor and {FirstJumpCells} warp cells ({need}) ({thin.Count} short{(thin.Count > 0 ? ": " + thin[0] : "")})");
 
         // And every high-gravity world, where its ore digs as itself, the fold drive's and a first fold's.
         Bill fold = FoldOre(items);
@@ -135,7 +135,7 @@ public partial class SystemsTest
     // ---- 12. Proof: dig the drives' ore where it lies and make them ------------------------------------------------------
 
     /// <summary>
-    /// On fresh systems: an advanced constructor, the warp drive, warp cells for a first jump and the fold drive's warp
+    /// On fresh systems: a Fabricator T1 (it makes both first drives: owner, 4 Dec), the warp drive, warp cells for a first jump and the fold drive's warp
     /// coils, all from ore dug out of an airless world's own ground at the game's resolution; then the fold drive and fold
     /// crystal for a first jump from the system's smallest high-gravity world, the coils carried there. Dug as the sleeper's
     /// tool digs (an ore cell gives its body's ore, a rock cell stone) and made by the constructors' own queues. Each world
@@ -150,15 +150,15 @@ public partial class SystemsTest
         {
             Orbiter moon = s.Bodies.Where(b => b.Spec is { Airless: true }).MinBy(b => b.Spec.WidthKm), heavy = s.Bodies.Where(b => b.Spec is { HighGravity: true }).MinBy(b => b.Spec.WidthKm);
             var hold = new SharedStorage(items, "moon", 1e9);
-            Bill want = items.Graph.Expand(Bill.Of(("fabricator-t3", 1), ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils), caps)).Leaves;
+            Bill want = items.Graph.Expand(Bill.Of(("fabricator-t1", 1), ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils), caps)).Leaves;
             string lacked = Mine(moon.Spec, want, hold, out Bill dug);
-            bool made = lacked == null && Make(items, hold, "large", ("fabricator-t3", 1)) && Make(items, hold, "advanced", ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils), caps);
-            Check(made, $"proof: dug out of {moon.Name} ({moon.Spec}): {dug}; made from it an advanced constructor, a warp drive, the {caps.Item2} {caps.Item1} that start either drive, {FirstJumpCells} warp cells and the fold drive's {coils} warp coils{(lacked != null ? $" (short of {lacked})" : "")}");
+            bool made = lacked == null && Make(items, hold, "survival", ("fabricator-t1", 1)) && Make(items, hold, "small", ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils), caps);
+            Check(made, $"proof: dug out of {moon.Name} ({moon.Spec}): {dug}; made from it a Fabricator T1, a warp drive, the {caps.Item2} {caps.Item1} that start either drive, {FirstJumpCells} warp cells and the fold drive's {coils} warp coils{(lacked != null ? $" (short of {lacked})" : "")}");
 
             var there = new SharedStorage(items, "heavy", 1e9);
             there.TryAdd(Bill.Of(("warp-coil", coils)));
             lacked = Mine(heavy.Spec, FoldOre(items), there, out dug);
-            made = lacked == null && Make(items, there, "advanced", ("fold-drive-t1", 1), ("fold-crystal", FirstFoldCrystal));
+            made = lacked == null && Make(items, there, "small", ("fold-drive-t1", 1), ("fold-crystal", FirstFoldCrystal));
             Check(made, $"proof: dug out of {heavy.Name} ({heavy.Spec}, {heavy.Spec.GravityScale} g): {dug}; made from it, with the coils from the moon, a fold drive and {FirstFoldCrystal} fold crystal{(lacked != null ? $" (short of {lacked})" : "")}");
         }
     }

@@ -230,7 +230,7 @@
   // storage as the Sleeper tool's cone is. A beam shows from a part's lens while it fires.
   // Numbers: the drill T1 is the mining drill hand tool's 2.5 times Empyrion's drill attachment over its hand drill (1500 over
   // 600 damage a second), radius 2 and reach 4 as the attachment's; harm 2.5 times the Sleeper tool's blast (60 a second); each
-  // tier above 2.5 times rate, harm, reach and repair (owner, 7 Dec), the laser T3 taking clusters (radius 3); repair from the
+  // tier above 2.5 times rate, harm, reach and repair (owner, 7 Dec), the laser T2 a wider bite than the drill (radius 2.5) and the T3 clusters (radius 3); repair from the
   // Sleeper tool's 50 a second. Harvesters wear 20 a second (a tree of scale 1 in under a second) and harm 40, x2.5 a tier.
   // Harvesters and mining lasers consume what they kill, people, animals and plants alike (owner, 12 Dec); a laser wears plants as
   // its tier's harvester and consumes at 0.25 of it, harm, wear and take, so its harm into the living stays under its tier's
@@ -238,7 +238,7 @@
   // "as": the same part on another mount: the salvage laser and the mining and salvage turret are the mining laser T2 (owner, 12 Dec).
   "working": {
     "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150 },
-    "mining-laser-t2": { "work": "dig", "rate": 15.6, "radius": 1.42, "reach": 10,   "harm": 375,   "wear": 50,  "consume": 0.25, "repair": 125,   "beam": true },
+    "mining-laser-t2": { "work": "dig", "rate": 15.6, "radius": 2.5,  "reach": 10,   "harm": 375,   "wear": 50,  "consume": 0.25, "repair": 125,   "beam": true },
     "gun-salvage":     { "as": "mining-laser-t2" },
     "turret-salvage":  { "as": "mining-laser-t2" },
     "mining-laser-t3": { "work": "dig", "rate": 39,   "radius": 3,    "reach": 25,   "harm": 937.5, "wear": 125, "consume": 0.25, "repair": 312.5, "beam": true },

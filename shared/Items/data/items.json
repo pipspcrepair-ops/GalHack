@@ -65,7 +65,7 @@
     { "id": "emberite-ore", "name": "Emberite ore", "short": "EMBER", "category": "raw", "rarity": "rare", "source": "mine",
       "mass": 2.8, "volume": 1, "where": "Lava worlds around young and dying stars", "uses": "Fusion cells · plasma charges · fusion cores" },
     { "id": "starsilver-ore", "name": "Starsilver ore", "short": "STARSLV", "category": "raw", "rarity": "rare", "source": "mine", "deposit": "Starsilver",
-      "mass": 4.0, "volume": 1, "where": "Every vacuum world; always on the start's fuel moon", "uses": "Warp coils · advanced constructor" },
+      "mass": 4.0, "volume": 1, "where": "Every vacuum world; always on the start's fuel moon", "uses": "Warp coils · high-tier devices" },
 
     // ---- Raw: exotic (themed worlds; optional upgrades only) ---------------------------------
     { "id": "voidglass-shard", "name": "Voidglass shard", "short": "VOIDGLS", "category": "raw", "rarity": "exotic", "source": "mine",

@@ -227,8 +227,19 @@ public partial class ItemsTest : TestBase
                     $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} ({(drains ? "more in all" : "x0.9 where it draws")})")}");
             }
         }
-        // The least constructor that makes each block the field emitter's price touched, and the top power tier (T4.11).
-        var makers = new (string Id, int Tier)[] { ("shield-t1", 1), ("grav-lift", 1), ("shield-t2", 2), ("shield-t3", 2), ("scanner-t3", 2), ("generator-t3", 2), ("capacitor-t3", 2), ("force-field-t3", 3), ("generator-t4", 3), ("capacitor-t4", 3) };
+        // Every tier costs more (owner, 16 Dec: "high tier components require more ore, and rare ore or rare parts"): about 2.5 times the
+        // ore of the tier below, and from T3 up something rare in it. A container T3 holds none: its machine frame is the step (the review's table C).
+        double Ore(BlockType t) => _items.Graph.RawCost(_items.Blocks.For(t.Id)).Sum(kv => kv.Value);
+        foreach (List<BlockType> rungs in ladders)
+        {
+            List<double> ore = rungs.Select(Ore).ToList();
+            var common = rungs.Where(t => Tier(t) >= 3 && t.Id != "container-t3" && _items.BlockItem(t.Id).Rarity < Rarity.Rare).Select(t => t.Id).ToList();
+            Check(ore.Zip(ore.Skip(1)).All(p => p.Second >= p.First * 2.3) && common.Count == 0,
+                $"{rungs[0].Id}'s ladder costs {string.Join(" / ", ore.Select(o => $"{o:F0}"))} ore, 2.3 times or more a tier, its T3s and up holding something rare{(common.Count > 0 ? "; not " + string.Join(", ", common) : "")}"
+                + (Output(rungs[0]) > 0 ? $" ({string.Join(" / ", rungs.Select((r, i) => $"{ore[i] / Output(r):G3}"))} ore for each unit it gives)" : ""));
+        }
+        // The least constructor that makes each block: the first drives' is Fabricator T1 (owner, 4 Dec), the second drives' T2.
+        var makers = new (string Id, int Tier)[] { ("warp-drive-t1", 1), ("fold-drive-t1", 1), ("warp-drive-t2", 2), ("fold-drive-t2", 2), ("drill-t1", 1), ("container-t2", 0), ("container-t4", 1), ("turret-plasma", 2), ("shield-t1", 1), ("grav-lift", 1), ("shield-t2", 2), ("shield-t3", 2), ("scanner-t3", 2), ("generator-t3", 2), ("capacitor-t3", 2), ("force-field-t3", 3), ("generator-t4", 3), ("capacitor-t4", 3) };
         var moved = makers.Where(m => _items.Graph.TierNeeded(_items.Item(m.Id)) != m.Tier).Select(m => $"{m.Id} {_items.Graph.TierNeeded(_items.Item(m.Id))}").ToList();
         Check(moved.Count == 0, $"each is made in its Fabricator: {string.Join(", ", makers.Select(m => $"{m.Id} T{m.Tier}"))}{(moved.Count > 0 ? "; but " + string.Join(", ", moved) : "")}");
 
@@ -472,7 +483,7 @@ public partial class ItemsTest : TestBase
         double best = Math.Max(gather, craft) + place;            // the constructor works while the player gathers
         Note($"TOTAL first vessel from the crash: {ore:0} ore; gather {gather:0} min at {reference.GatherOrePerMinute:0}/min, craft {craft:0} min, place {place:0} min");
         Note($"  => {best:0} to {worst:0} minutes for an experienced player (the design asks for 1 to 2 hours)");
-        Check(vessel.Leaves.Total is >= 400 and <= 2500, $"the vessel costs a sensible amount of ore ({vessel.Leaves.Total})");
+        Check(vessel.Leaves.Total is >= 400 and < 750, $"the vessel costs a sensible amount of ore ({vessel.Leaves.Total})");
         // The Skiff is the cheapest flyer (owner, 13 Nov: about 600 ore, every world has the ores), which brings the
         // first vessel under the design's hour: at least 20 minutes, never past two hours.
         Check(best >= 20 && worst <= 120, $"the first vessel takes {best:0}-{worst:0} min, at least 20 minutes and never past two hours with the rest of survival");
