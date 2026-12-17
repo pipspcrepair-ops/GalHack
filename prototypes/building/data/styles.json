@@ -88,20 +88,32 @@
     "capacitor-t4": [
       {"id": "a", "name": "A", "look": "capacitor-d", "was": ["b", "c"]}
     ],
-    "solar": [
-      {"id": "a", "name": "A", "look": "solar-a"},
-      {"id": "b", "name": "B", "look": "solar-b"},
-      {"id": "c", "name": "C", "look": "solar-c"}
+    "solar-t1": [
+      {"id": "a", "name": "A", "look": "solar-b", "was": ["b", "c"]}
     ],
-    "gyro": [
-      {"id": "a", "name": "A", "look": "gyro-a"},
-      {"id": "b", "name": "B", "look": "gyro-b"},
-      {"id": "c", "name": "C", "look": "gyro-b", "front": "-z"}
+    "solar-t2": [
+      {"id": "a", "name": "A", "look": "solar-a", "was": ["b", "c"]}
     ],
-    "hover": [
-      {"id": "a", "name": "A", "look": "hover-a"},
-      {"id": "b", "name": "B", "look": "hover-b"},
-      {"id": "c", "name": "C", "look": "hover-c"}
+    "solar-t3": [
+      {"id": "a", "name": "A", "look": "solar-c", "was": ["b", "c"]}
+    ],
+    "gyro-t1": [
+      {"id": "a", "name": "A", "look": "gyro-a", "was": ["b", "c"]}
+    ],
+    "gyro-t2": [
+      {"id": "a", "name": "A", "look": "gyro-b", "front": "-z", "was": ["b", "c"]}
+    ],
+    "gyro-t3": [
+      {"id": "a", "name": "A", "look": "gyro-d", "front": "-z", "was": ["b", "c"]}
+    ],
+    "hover-t1": [
+      {"id": "a", "name": "A", "look": "hover-b", "was": ["b", "c"]}
+    ],
+    "hover-t2": [
+      {"id": "a", "name": "A", "look": "hover-a", "was": ["b", "c"]}
+    ],
+    "hover-t3": [
+      {"id": "a", "name": "A", "look": "hover-c", "was": ["b", "c"]}
     ],
     "gear": [
       {"id": "a", "name": "A", "look": "gear"}

@@ -59,9 +59,9 @@ public static partial class Looks
     {
         ["generator-a"] = At(GenA, 2, 2, 3), ["generator-b"] = At(GenB, 2, 2, 3), ["generator-c"] = At(GenC, 2, 2, 3), ["generator-d"] = Own(GenD),
         ["capacitor-a"] = At(CapA, 3, 3, 2), ["capacitor-b"] = At(CapB, 3, 3, 2), ["capacitor-c"] = At(CapC, 3, 3, 2), ["capacitor-d"] = Own(CapD),
-        ["solar-a"] = At(SolarA, 2, 1, 3), ["solar-b"] = At(SolarB, 2, 1, 3), ["solar-c"] = At(SolarC, 2, 1, 3),
-        ["gyro-a"] = At(GyroA, 2, 2, 2), ["gyro-b"] = At(GyroB, 2, 2, 2),
-        ["hover-a"] = At(HovA, 2, 1, 2), ["hover-b"] = At(HovB, 2, 1, 2), ["hover-c"] = At(HovC, 2, 1, 2),
+        ["solar-b"] = Own(SolarB), ["solar-a"] = Own(SolarA), ["solar-c"] = Own(SolarC),
+        ["gyro-a"] = At(GyroA, 2, 2, 2), ["gyro-b"] = Own(GyroB), ["gyro-d"] = Own(GyroD),
+        ["hover-b"] = Own(HovB), ["hover-a"] = Own(HovA), ["hover-c"] = Own(HovC),
         ["gear"] = Own(Gear),
         ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
         ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
@@ -190,94 +190,6 @@ public static partial class Looks
         Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f, true);
         s.Warn(s.TrueW - 0.1f, s.TrueH - 0.2f, 0.3f);
         CapacitorSides(s, 'C');
-    }
-
-    static void SolarA(Sheet s, float W, float H, float D)
-    {
-        s.Box(0, 0, 0, W, 0.12f, D, 0x1d2e4d); s.Rect("+z", 0, 0, W, 0.12f, AMB);
-        for (int i = 1; i < 6; i++) s.Rect("+y", i * W / 6 - 0.012f, 0.04f, i * W / 6 + 0.012f, D - 0.04f, 0x4e6fa3);
-        for (int j = 1; j < 9; j++) s.Rect("+y", 0.04f, j * D / 9 - 0.012f, W - 0.04f, j * D / 9 + 0.012f, 0x4e6fa3);
-    }
-
-    static void SolarB(Sheet s, float W, float H, float D)
-    {
-        s.Box(0, 0, 0, W, 0.04f, D, 0x3d4450); s.Rect("+z", 0, 0, W, 0.04f, AMB);
-        for (int i = 0; i < 2; i++)
-            for (int j = 0; j < 3; j++) s.Box(0.05f + i * 0.97f, 0.04f, 0.05f + j * 0.97f, 0.95f + i * 0.97f, 0.12f, 0.95f + j * 0.97f, 0x203a66);
-    }
-
-    static void SolarC(Sheet s, float W, float H, float D)
-    {
-        s.Box(0, 0, 0, W, 0.04f, D, 0x3d4450); s.Rect("+z", 0, 0, W, 0.04f, AMB);
-        foreach (float x in new[] { 0.06f, 0.71f, 1.36f })
-        {
-            s.Box(x, 0.04f, 0.06f, x + 0.58f, 0.12f, D - 0.06f, 0x1d2e4d);
-            for (int j = 1; j < 6; j++) s.Rect("+y", 0.03f, j * 0.48f - 0.012f, 0.55f, j * 0.48f + 0.012f, 0x4e6fa3);
-        }
-    }
-
-    // ==================================================================== DRIVE (orange)
-    static void GyroA(Sheet s, float W, float H, float D)
-    {
-        s.Body(); s.Tier(2, H);
-        foreach (string f in new[] { "+z", "+x", "+y" })
-        {
-            s.Decal(f, s.Disc(f, 1, 1, 0.62f, 12), DK); s.Decal(f, s.Disc(f, 1, 1, 0.46f, 12), ST); s.Decal(f, s.Disc(f, 1, 1, 0.18f, 8), ORN, f == "+z");
-        }
-    }
-
-    /// <summary>
-    /// The hollow gyro: an octagon well in its front, a flywheel spinning on the axle across it. B stands on the gyro's front (its
-    /// top); C is the same drawing stood on a side (styles.json: front -z; owner, 13 Dec: "rotate the gyro so its hollow faces outwards").
-    /// </summary>
-    static void GyroB(Sheet s, float W, float H, float D)
-    {
-        s.Body(Hole("+z", Octagon(0.3f, 0.2f, 1.7f, 1.4f, 0.2f), 0.92f)); s.Tier(2, H); s.Rect("+z", 0.8f, 1.6f, 1.85f, 1.74f, ORN);
-        s.Layer = -1;
-        s.Frustum(1, 1, 1.55f, 0.07f, 0.07f, 0.2f, 0.42f, LT, 10);                                     // axle, floor to wheel
-        s.Moving = PartMotion.Spin(s.Point(1, 0, 1.55f), s.Axis(1), 3f);
-        s.Frustum(1, 1, 1.55f, 0.44f, 0.44f, 0.42f, 0.68f, DK, 20, keep: 0.42f);                                    // flywheel
-        s.Frustum(1, 1, 1.55f, 0.3f, 0.3f, 0.68f, 0.72f, ORN, 20, keep: 0.42f);                                      // its hub plate
-        s.Moving = null;
-        s.Frustum(1, 1, 1.55f, 0.07f, 0.07f, 0.72f, 1.4f, LT, 10);                                     // axle, wheel to roof
-        s.Layer = 0;
-    }
-
-    /// <summary>A hover plate's plate, filling the top (mount) face.</summary>
-    static void Plate(Sheet s, float W, float D, float y0 = 0.45f)
-    {
-        s.Box(0, y0, 0, W, 1, D, 0x8b93a3); s.Tier(2, 1 - y0); s.Rect("+z", 0.8f, 0.12f, W - 0.15f, 0.24f, ORN);
-    }
-
-    static void HovA(Sheet s, float W, float H, float D)
-    {
-        Plate(s, W, D);
-        foreach (float cx in new[] { 0.5f, 1.5f })
-            foreach (float cz in new[] { 0.5f, 1.5f }) { s.Frustum(1, cx, cz, 0.19f, 0.19f, 0, 0.05f, ORN); s.Frustum(1, cx, cz, 0.18f, 0.36f, 0.05f, 0.45f, DK); }
-    }
-
-    static void HovB(Sheet s, float W, float H, float D)
-    {
-        Plate(s, W, D); s.Frustum(1, 1, 1, 0.6f, 0.6f, 0, 0.1f, ORN); s.Frustum(1, 1, 1, 0.82f, 0.9f, 0.1f, 0.45f, DK);
-    }
-
-    static void HovC(Sheet s, float W, float H, float D)
-    {
-        Plate(s, W, D);
-        foreach (float x in new[] { 0.2f, 1.3f }) { s.Box(x + 0.08f, 0, 0.25f, x + 0.42f, 0.1f, 1.75f, ORN, true); s.Box(x, 0.1f, 0.15f, x + 0.5f, 0.45f, 1.85f, DK); }
-    }
-
-    /// <summary>Landing gear, drawn at its own size: a skid on the ground, struts up to a plate that fills the top (mount) face.</summary>
-    static void Gear(Sheet s, float W, float H, float D)
-    {
-        foreach (float x in W < 1.5f ? new[] { 0.2f } : new[] { 0.2f, 1.2f }) { s.Box(x, 0, 0.1f, x + 0.6f, 0.2f, D - 0.1f, DK); s.Rect("+x", 0.2f, 0.06f, D - 0.4f, 0.14f, ORN); }
-        foreach (float cx in W < 1.5f ? new[] { 0.5f } : new[] { 0.5f, 1.5f })
-            foreach (float cz in D < 3 ? new[] { 0.5f, 1.5f } : new[] { 0.6f, 2.0f, 3.4f })
-            {
-                s.Frustum(1, cx, cz, 0.13f, 0.13f, 0.2f, 0.82f, 0x8b93a3, 12);
-                s.Frustum(1, cx, cz, 0.17f, 0.17f, 0.42f, 0.56f, ORN, 12, caps: false);
-            }
-        s.Box(0, 0.82f, 0, W, 1, D, DP);
     }
 
     // ==================================================================== CONTROL (red)
@@ -522,12 +434,45 @@ public static partial class Looks
     /// </summary>
     static void TpA(Sheet s, float W, float H, float D)
     {
+        s.Face("+z", "the booth, open");
         s.Box(0, 0, 0, W, 0.2f, D, ST); s.Rect("+y", 0.15f, 0, 1.85f, 1.8f, HW);                   // floor
+        Sheet.Rec under = s.On("-y", "the pad's seven emitters").Hole(1, 1.1f, 0.74f, 0.13f).Disc(1, 1.1f, 0.16f, 0.05f, MID).Ring(1, 1.1f, 0.07f, 0.12f, 0.11f, LT);
+        for (int i = 0; i < 6; i++)
+        {
+            float a = MathF.Tau * i / 6, u = 1 + 0.45f * MathF.Cos(a), v = 1.1f + 0.45f * MathF.Sin(a);
+            under.Disc(u, v, 0.17f, 0.05f, MID).Ring(u, v, 0.07f, 0.12f, 0.11f, LT);
+        }
         s.Box(0, 2.6f, 0, W, H, D, ST); s.Rect("-y", 0.15f, 0.2f, 1.85f, D, HW);                  // roof
+        Sheet.Rec over = s.On("+y", "the emitter's back, three clamps").Hole(1, 0.95f, 0.78f, 0.28f).Disc(1, 0.95f, 0.56f, 0.1f, MID, 32).Disc(1, 0.95f, 0.42f, 0.17f, DK, 32).Disc(1, 0.95f, 0.14f, 0.26f, LT);
+        for (int i = 0; i < 3; i++)
+        {
+            float a = MathF.PI / 2 + MathF.Tau * i / 3, c = MathF.Cos(a), q = MathF.Sin(a);
+            over.Bar(1 + 0.32f * c, 0.95f + 0.32f * q, 1 + 0.74f * c, 0.95f + 0.74f * q, 0.2f, 0.28f, 0.24f, LT);
+        }
         s.Rect("+z", 0.15f, 0.12f, 1.85f, 0.26f, VIO, true);                                      // accent over the mouth
         s.Box(0, 0.2f, 0, 0.15f, 2.6f, D, ST); s.Rect("+x", 0, 0, 1.8f, 2.4f, HW);                // flanks
+        Sheet.Rec drivers = s.On("-x", "three drivers, one behind each light row").Cut(0.3f, 0.2f, 1.7f, 2.2f, 0.1f);
+        for (int i = 0; i < 3; i++)
+        {
+            float v = 0.42f + i * 0.6f;
+            drivers.Pad(0.4f, v, 1.35f, v + 0.36f, 0.03f).Rod(true, v + 0.18f, 0.06f, 0.04f, 1.35f, 1.53f);
+            for (int k = 0; k < 7; k++) drivers.Pad(0.46f + k * 0.125f, v, 0.52f + k * 0.125f, v + 0.36f, 0.08f, LT);
+        }
+        drivers.Pad(1.5f, 0.2f, 1.62f, 2.2f, 0.07f, MID);
         s.Box(1.85f, 0.2f, 0, W, 2.6f, D, ST); s.Rect("-x", 0.2f, 0, D, 2.4f, HW);
+        Sheet.Rec conduit = s.On("+x", "the conduit from the emitter to the pad").Cut(0.3f, 0.2f, 1.7f, 2.2f, 0.1f).Rod(false, 1, 0.1f, 0.085f, 0.95f, 1.55f);
+        for (int i = 0; i < 4; i++) conduit.Pad(0.88f, 1.06f + i * 0.11f, 1.12f, 1.11f + i * 0.11f, 0.088f, LT);
+        foreach (var (v, r) in new[] { (0.66f, 0.38f), (1.78f, 0.3f) })                           // the pad's ring below, the emitter's above
+            conduit.Ring(1, v, r - 0.12f, r, 0.07f, LT, 32).Disc(1, v, r - 0.2f, 0.06f).Bar(1 - r + 0.02f, v, 1 + r - 0.02f, v, 0.06f, 0.06f, 0.045f, MID);
+        foreach (int way in new[] { -1, 1 }) conduit.Bar(1 + way * 0.37f, 0.74f, 1 + way * 0.29f, 1.71f, 0.07f, 0.07f, 0.04f, MID);
         s.Box(0.15f, 0.2f, 0, 1.85f, 2.6f, 0.2f, ST); s.Rect("+z", 0, 0, 1.7f, 2.4f, HB);        // back
+        Sheet.Rec rings = s.On("-z", "phase rings, three feeds").Cut(0.15f, 0.3f, 1.55f, 2.25f, 0.13f);
+        for (int i = 0; i < 3; i++)
+        {
+            float a = MathF.PI / 2 + MathF.Tau * i / 3, c = MathF.Cos(a), q = MathF.Sin(a);
+            rings.Bar(0.85f + 0.1f * c, 1.2f + 0.1f * q, 0.85f + 0.56f * c, 1.2f + 0.56f * q, 0.12f, 0.12f, 0.07f, MID).Disc(0.85f + 0.56f * c, 1.2f + 0.56f * q, 0.12f, 0.115f);
+        }
+        rings.Ring(0.85f, 1.2f, 0.5f, 0.62f, 0.09f, LT, 36).Ring(0.85f, 1.2f, 0.24f, 0.34f, 0.09f, LT).Disc(0.85f, 1.2f, 0.14f, 0.08f).Pad(0.79f, 1.76f, 0.91f, 2.25f, 0.071f, MID);
         s.Frustum(1, 1.0f, 1.1f, 0.7f, 0.7f, 0.2f, 0.26f, DK, 28);
         Pad(s, 1.0f, 1.1f, 0.58f, 0.26f, 0.28f);
         s.Layer = -1;
@@ -549,8 +494,15 @@ public static partial class Looks
     /// </summary>
     static void TpB(Sheet s, float W, float H, float D)
     {
+        s.Face("+z", "the tube, open");
         s.Box(0, 0, 0, W, 0.25f, D, ST); s.Rect("+z", 0.3f, 0.08f, 1.7f, 0.17f, VIO, true);
+        s.On("-y", "the pad's coil, six magnets").Hole(1, 1, 0.8f, 0.14f).Ring(1, 1, 0.5f, 0.66f, 0.07f, LT, 32).Spokes(1, 1, 0.22f, 0.76f, 6, 0.2f, 0.24f, 0.12f, 0, MID).Disc(1, 1, 0.24f, 0.1f).Disc(1, 1, 0.1f, 0.125f, LT, 6);
+        TubeSides(s, 0.05f, 0.2f, true);
         s.Box(0, 2.65f, 0, W, H, D, ST); s.Rect("+z", 0.3f, 0.13f, 1.7f, 0.22f, VIO, true);
+        Sheet.Rec cap = s.On("+y", "the emitter's coils, four in a square").Cut(0.25f, 0.25f, 1.75f, 1.75f, 0.2f);
+        foreach (float u in new[] { 0.63f, 1.37f }) foreach (float v in new[] { 0.63f, 1.37f }) cap.Ring(u, v, 0.14f, 0.3f, 0.14f, LT).Disc(u, v, 0.08f, 0.17f);
+        cap.Pad(0.93f, 0.25f, 1.07f, 1.75f, 0.08f, MID).Pad(0.25f, 0.93f, 1.75f, 1.07f, 0.07f, MID).Disc(1, 1, 0.16f, 0.12f).Disc(1, 1, 0.07f, 0.16f, LT, 6);
+        TubeSides(s, 0.1f, 0.25f, false);
         foreach (var (x, z) in new[] { (0f, 0f), (W - 0.2f, 0f), (0f, D - 0.2f), (W - 0.2f, D - 0.2f) }) s.Box(x, 0.25f, z, x + 0.2f, 2.65f, z + 0.2f, DP);
         Pad(s, 1.0f, 1.0f, 0.7f, 0.25f, 0.29f);
         const int Steps = 16;
@@ -562,15 +514,39 @@ public static partial class Looks
         s.Moving = null; s.Layer = 0;
     }
 
+    /// <summary>The glass tube's plinth's or cap's three other sides, on the last box drawn from v0 to v1 up: power leads behind, cooling to its right, fuses to its left.</summary>
+    static void TubeSides(Sheet s, float v0, float v1, bool name)
+    {
+        Sheet.Rec leads = s.On("-z", name ? "its power leads, foot and cap" : null).Cut(0.5f, v0, 1.5f, v1, 0.08f);
+        foreach (float u in new[] { 0.75f, 1.25f }) leads.Ring(u, (v0 + v1) / 2, 0.03f, 0.06f, 0.06f, MID);
+        s.On("-x", name ? "cooling louvres, foot and cap" : null).Cut(0.4f, v0, 1.6f, v1, 0.08f).Louvre(false, 0.43f, v0, 1.57f, v1, 10);
+        Sheet.Rec fuses = s.On("+x", name ? "fuse drawers, foot and cap" : null).Cut(0.6f, v0, 1.4f, v1, 0.06f);
+        foreach (float u in new[] { 0.63f, 1.015f }) fuses.Pad(u, v0 + 0.025f, u + 0.355f, v1 - 0.025f, 0.03f, MID).Pad(u + 0.11f, v0 + 0.06f, u + 0.245f, v0 + 0.09f, 0.048f, LT);
+    }
+
     /// <summary>
     /// C, the ring gate: three halos on two side posts over an open pad, each halo touching both posts. Open on four sides: it seals its
     /// bottom. Its halos spin and a ring of light runs up while it sends.
     /// </summary>
     static void TpC(Sheet s, float W, float H, float D)
     {
+        s.Face("+z", "three halos over a pad");
         s.Box(0, 0, 0, W, 0.2f, D, ST); s.Rect("+z", 0.3f, 0.06f, 1.7f, 0.14f, VIO, true);
-        s.Box(0, 0.2f, 0.85f, 0.15f, 2.9f, 1.15f, DP); s.Box(W - 0.15f, 0.2f, 0.85f, W, 2.9f, 1.15f, DP);  // side posts
+        Sheet.Rec sole = s.On("-y", "the pad's coil, ring in ring").Hole(1, 1, 0.8f, 0.1f);
+        foreach (float r in new[] { 0.3f, 0.5f, 0.7f }) sole.Ring(1, 1, r - 0.1f, r, 0.075f, LT, 32);
+        sole.Bar(1, 0.24f, 1, 1.76f, 0.12f, 0.12f, 0.045f, MID).Disc(1, 1, 0.12f, 0.085f);
+        s.On("-z", "its feed, a cover each side").Cut(0.4f, 0.04f, 1.6f, 0.16f, 0.07f).Pad(0.45f, 0.065f, 0.8f, 0.135f, 0.03f, MID).Pad(1.2f, 0.065f, 1.55f, 0.135f, 0.03f, MID).Ring(1, 0.1f, 0.025f, 0.05f, 0.05f, LT);
+        s.On("-x", "a post, its cable up from the pad").Cut(0.3f, 0.04f, 1.7f, 0.16f, 0.07f).Louvre(false, 0.33f, 0.04f, 1.67f, 0.16f, 12);
+        s.On("+x", "a post, its halos' motors").Cut(0.5f, 0.04f, 1.5f, 0.16f, 0.06f).Pad(0.55f, 0.065f, 1.45f, 0.135f, 0.03f, MID).Pad(0.9f, 0.085f, 1.1f, 0.115f, 0.048f, LT);
+        s.Box(0, 0.2f, 0.85f, 0.15f, 2.9f, 1.15f, DP);                                                     // side posts
+        Sheet.Rec cable = s.On("-x").Cut(0.07f, 0.1f, 0.23f, 2.6f, 0.06f).Rod(false, 0.15f, 0.05f, 0.03f, 0.1f, 2.6f, LT);
+        for (int i = 0; i < 4; i++) cable.Pad(0.07f, 0.45f + i * 0.55f, 0.23f, 0.51f + i * 0.55f, 0.048f, MID);
+        s.Box(W - 0.15f, 0.2f, 0.85f, W, 2.9f, 1.15f, DP);
+        var motors = s.On("+x");
+        foreach (float v in new[] { 2f, 2.3f, 2.6f }) motors.Hole(0.15f, v, 0.11f, 0.07f).Disc(0.15f, v, 0.08f, 0.03f, MID).Disc(0.15f, v, 0.035f, 0.055f, ORN, 6); // a halo's middle each
         s.Box(0, 2.9f, 0.85f, W, 3.0f, 1.15f, DP);                                                         // crossbar
+        var bar = s.On("+y", "the crossbar, its two lifting eyes");
+        foreach (float u in new[] { 0.35f, 1.65f }) bar.Hole(u, 0.15f, 0.1f, 0.06f).Bar(u - 0.1f, 0.15f, u + 0.1f, 0.15f, 0.04f, 0.04f, 0.04f, LT);
         Pad(s, 1.0f, 1.0f, 0.7f, 0.2f, 0.24f);
         s.Layer = -1;
         // Over a 1.8 m sleeper's head standing on the pad (its top 0.24 m), with headroom; each touching both posts, under the crossbar.
@@ -621,16 +597,32 @@ public static partial class Looks
         // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
         s.Recess(new Sheet.Hollow("+z", R(fOut, 0.012f, W - fOut, 0.037f), 0.02f, Lips, Lips));
+        s.On("+z", "the pod, its glass lid");
+        s.On("-y", "its feet, the meltwater drain").Cut(0.08f, 0.08f, 0.92f, 0.92f, 0.032f).Pad(0.13f, 0.08f, 0.25f, 0.92f, 0.02f, MID).Pad(0.75f, 0.08f, 0.87f, 0.92f, 0.02f, MID).Ring(0.5f, 0.5f, 0.06f, 0.12f, 0.02f, LT);
         s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
         foreach (var (sign, u) in new[] { ("cryo", -0.11f), ("medical", 0.11f) }) s.Sign("+z", sign, W / 2 - fOut + u, 1.9625f, Overhead, Shell); // over a sleeper's head, seen through the glass
         s.Recess(new Sheet.Hollow("+z", R(0.13f, 0.25f, 0.79f, 1.85f), 0.02f, Panel, Panel));
+        Sheet.Rec cold = s.On("-z", "the cold pipe, to and fro, its pump").Cut(0.08f, 0.62f, 0.84f, 1.98f, 0.03f);
+        for (int i = 0; i < 9; i++)
+        {
+            float v = 0.72f + i * 0.145f;
+            cold.Rod(true, v, 0.028f, 0.02f, 0.16f, 0.76f, LT);
+            if (i < 8) cold.Rod(false, i % 2 == 0 ? 0.76f : 0.16f, 0.028f, 0.02f, v - 0.02f, v + 0.165f, LT);
+        }
+        s.On("-z").Cut(0.08f, 0.1f, 0.84f, 0.54f, 0.03f).Stand(Octagon(0.18f, 0.18f, 0.56f, 0.46f, 0.1f), DK, false, 0.012f).Disc(0.37f, 0.32f, 0.09f, 0.02f, MID).Pad(0.56f, 0.28f, 0.74f, 0.36f, 0.01f, MID).Disc(0.72f, 0.32f, 0.06f, 0.02f, LT);
         foreach (var (x0, x1, face) in new[] { (fOut, fIn, "-x"), (W - fIn, W - fOut, "+x") })            // starboard flank, port flank
         {
-            s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell);
+            s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell); s.On(face, "its cryo sign and its heart");
             s.Recess(new Sheet.Hollow(face, R(0.1f, 0.2f, 0.73f, 0.95f), Sunk, Panel, Panel));
             s.Recess(new Sheet.Hollow(face, R(0.1f, 1.05f, 0.73f, 1.875f), Sunk, Panel, Panel)).Sign("cryo", 0.265f, 1.5f, Flank, Panel).Sign("medical", 0.565f, 1.5f, Flank, Panel);
         }
         s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
+        Sheet.Rec ports = s.On("+y", "three coolant ports").Hole(0.5f, 0.49f, 0.33f, 0.075f);
+        for (int i = 0; i < 3; i++)
+        {
+            float a = -MathF.PI / 2 + MathF.Tau * i / 3;
+            ports.Ring(0.5f + 0.17f * MathF.Cos(a), 0.49f + 0.17f * MathF.Sin(a), 0.045f, 0.095f, 0.058f, LT);
+        }
         var light = s.Recess(new Sheet.Hollow("-y", R(0.2f, 0.29f, 0.8f, 0.79f), 0.02f, Lips, Lips));
         s.Mode = false; light.Inlay(R(0.21f, 0.3f, 0.79f, 0.78f), Cold, true);
         s.Mode = true; light.Inlay(R(0.21f, 0.3f, 0.79f, 0.78f), Unlit);
@@ -1084,21 +1076,6 @@ public static partial class Looks
         foreach (float t in new[] { 2.26f, 2.34f }) s.Frustum(2, c, pv, 0.265f, 0.265f, t, t + 0.04f, HB, 20, caps: false);
         s.Bore(2, c, pv, 0.1f, 0.26f, DP, c + 2.42f, 0.7f, 20);
         s.Moving = null;
-    }
-
-    static void LightA(Sheet s, float W, float H, float D) { s.Box(0.15f, 0, 0.15f, 0.85f, 0.08f, 0.85f, DP); s.Box(0.25f, 0.08f, 0.25f, 0.75f, 0.12f, 0.75f, LAMP, true); }
-    static void LightB(Sheet s, float W, float H, float D) { s.Box(0.3f, 0, 0.3f, 0.7f, 0.1f, 0.7f, DP); s.Frustum(1, 0.5f, 0.5f, 0.17f, 0.17f, 0.1f, 0.45f, LAMP, glow: true, glowCap: LAMP, keep: 0.1f); }
-
-    /// <summary>A ladder, against the back (mount) side of its block.</summary>
-    /// <summary>Two rails standing off the wall it hangs on, each held to it by two brackets, and four rungs between them.</summary>
-    static void Ladder(Sheet s, float W, float H, float D)
-    {
-        foreach (float x in new[] { 0.12f, 0.8f })
-        {
-            s.Box(x, 0, 0.04f, x + 0.08f, 1, 0.12f, DK);
-            foreach (float y in new[] { 0.08f, 0.85f }) s.Box(x + 0.01f, y, 0, x + 0.07f, y + 0.06f, 0.04f, DK);
-        }
-        foreach (float y in new[] { 0.12f, 0.37f, 0.62f, 0.87f }) s.Box(0.2f, y, 0.05f, 0.8f, y + 0.05f, 0.11f, DK);
     }
 
     /// <summary>
