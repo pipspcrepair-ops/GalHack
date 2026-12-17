@@ -59,7 +59,8 @@ public static class SideReading
         var deep = new float[n, n];
         var mouths = new List<Polygon>();
         var pieces = new List<Polygon>();
-        var body = t.Parts.Where(p => p.Shows(default)).SelectMany(p => p.Polygons).Where(q => Vector3.Dot(q.Normal, d.Normal()) > 0.05f).ToList();
+        bool aims = t.Parts.Any(p => p.Motion is { Kind: MotionKind.Yaw }); // a turret's mount and head are alike round it: its sides are told by what is let into them
+        var body = t.Parts.Where(p => p.Shows(default) && (d.Axis() == 1 || !aims)).SelectMany(p => p.Polygons).Where(q => Vector3.Dot(q.Normal, d.Normal()) > 0.05f).ToList();
         foreach (Part p in t.Detail.Where(p => p.Mount == d || p.Mount == null)) (p.Window ? mouths : pieces).AddRange(p.Polygons.Where(q => Vector3.Dot(q.Normal, d.Normal()) > 0.05f));
         static float Get(Vector3 v, int a) => a == 0 ? v.X : a == 1 ? v.Y : v.Z;
         bool Over(Polygon p, float u, float v)

@@ -23,7 +23,20 @@ public partial class GreySheetTest
     {
         foreach (string f in functions.Split(','))
         {
-            var looks = _cat.Types.Where(t => t?.Function == f).OrderBy(Tier).SelectMany(t => Enumerable.Range(0, t.StyleCount).Select(k => (t, k, $"T{Tier(t)}{(k > 0 ? $"  style {t.Styles[k].StyleName}" : "")}"))).ToList();
+            if (f == "cryopod") // as it stands: shut, open and dead, from its front and round both its sides
+            {
+                Daylight();
+                var shots = new List<Image>();
+                foreach (var (state, flags) in PodStates)
+                    foreach (float turn in new[] { -35f, 50f })
+                    {
+                        foreach (int x in Fab(_cat.Types.Skip(1).First(t => t.IsCryopod), 0, turn, state, 4.9f, 2.2f, flags)) yield return x;
+                        shots.Add(_shot);
+                    }
+                Save(Beside(shots), "cryopod-states.png");
+                continue;
+            }
+            var looks = _cat.Types.Where(t => t?.Function == f).OrderBy(Tier).SelectMany(t => Enumerable.Range(0, t.StyleCount).Select(k => (t, k, $"{(t.Page != null ? t.Name : $"T{Tier(t)}")}{(k > 0 ? $"  style {t.Styles[k].StyleName}" : "")}"))).ToList();
             foreach (int x in InColour(looks, $"tiers-{f}.png", looks.Max(l => l.t.Size.Y) * 0.5f + 2.2f)) yield return x;
         }
     }
@@ -108,10 +121,11 @@ public partial class GreySheetTest
     }
 
     /// <summary>One device on the floor, <paramref name="turn"/> degrees round from its front; someone beside its front. The picture is <paramref name="high"/> metres and more from top to bottom.</summary>
-    IEnumerable<int> Fab(BlockType t, int style, float turn, string title, float high, float eye)
+    IEnumerable<int> Fab(BlockType t, int style, float turn, string title, float high, float eye, BlockFlags flags = BlockFlags.None)
     {
         var s = new Structure(_cat);
         var (a, b) = LivingTest.At(s, t, Int3.Zero, Facing(t.Styles?[style] ?? t), style);
+        b.Flags |= flags;
         s.Set(a, b);
         Show(s, greyed: false);
         var cells = s.CellsOf(a, b).ToList();
