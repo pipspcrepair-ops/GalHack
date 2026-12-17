@@ -397,7 +397,7 @@ public sealed class YouSection : IMenuSection
             g.Fill(row, new Color(allowed ? C.Glass : C.Panel, 0.85f));
             g.Fill(new Rect2(row.Position, new Vector2(5, row.Size.Y)), allowed ? C.Accent : C.Dim);
             float side = Ingredients.Side(RowH);
-            if (ItemIcons.Shared?.Get(item) is Texture2D icon)
+            if (ItemIcons.Shared.Get(item) is Texture2D icon)
                 g.Image(icon, new Rect2(row.Position + new Vector2(10, 2), new Vector2(side, side)), new Color(1, 1, 1, allowed || creative ? 1f : 0.45f));
             float x = row.Position.X + 10 + side + 8;
             g.TextIn(HudLayout.Fit(UiTheme.Label, 14, item.Name, NameW), new Rect2(x, row.Position.Y, NameW, RowH), allowed || creative ? C.Text : C.Dim, 14);
