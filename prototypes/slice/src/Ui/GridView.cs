@@ -439,7 +439,8 @@ public static class Tooltips
         if (item.Unlock != null)
         {
             bool open = p == null || p.ItemAllowed(item);
-            lines.Add((open ? $"UNLOCKED · LV {item.Unlock.Level}" : $"LOCKED · LV {item.Unlock.Level} · {item.Unlock.Cost} PT",
+            string level = item.Unlock.Found ? "" : $" · LV {item.Unlock.Level}";
+            lines.Add((open ? $"UNLOCKED{level}" : item.Unlock.Found ? "LOCKED · NOT FOUND" : $"LOCKED{level} · {item.Unlock.Cost} PT",
                 open ? C.Good : C.Warn));
         }
         if (!string.IsNullOrEmpty(item.Uses)) lines.Add((item.Uses, C.Dim));

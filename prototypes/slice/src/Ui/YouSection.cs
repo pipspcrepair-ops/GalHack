@@ -378,7 +378,7 @@ public sealed class YouSection : IMenuSection
         // Creative has every block, the cores too; Survival's cores are items you craft and carry.
         IEnumerable<ItemDef> families = creative
             ? items.Items.Where(i => (i.IsBlock && i.IsListed) || i.Id == PlayerInventory.Core)
-            : items.BlockItems.Where(i => i.IsListed && i.Id != PlayerInventory.Core);
+            : items.BlockItems.Where(i => i.IsListed && i.Id != PlayerInventory.Core && (i.Unlock is not { Found: true } || p.ItemAllowed(i))); // (a find shows once found)
         var entries = view.Apply(families, i => pack[i.Id])
             .OrderBy(i => view.Sort == ItemSort.Slot ? (p.ItemAllowed(i) ? 0 : 1) : 0).ToList();
         int perPage = 13;

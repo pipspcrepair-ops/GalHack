@@ -52,13 +52,15 @@ public static class SideReading
             .Any(q => q.Points.Any(v => Vector3.Dot(v, d.Normal()) < 0.5f - 1e-4f) && !cuts.Any(c => c.On == d && q.Points.All(v => In(c, Metres(t, v)))))).ToList();
     }
 
-    /// <summary>How deep a side lies (metres in from it), over a grid of <paramref name="n"/> by n points of its whole face, rows up from its foot.</summary>
+    /// <summary>How deep a side lies (metres in from it), over a grid of <paramref name="n"/> by n points of its whole face, rows up from its foot: in a recess what is in it, elsewhere the block's own body (right through, where there is none).</summary>
     public static float[,] Depths(BlockType t, Dir d, int n)
     {
         int axis = d.Axis(), ua = (axis + 1) % 3, va = (axis + 2) % 3;
         var deep = new float[n, n];
         var mouths = new List<Polygon>();
         var pieces = new List<Polygon>();
+        var body = t.Parts.Where(p => p.Shows(default)).SelectMany(p => p.Polygons).Where(q => Vector3.Dot(q.Normal, d.Normal()) > 0.05f).ToList();
+        float through = Get(t.Size.ToVector3(), axis);
         foreach (Part p in t.Detail.Where(p => p.Mount == d || p.Mount == null)) (p.Window ? mouths : pieces).AddRange(p.Polygons.Where(q => Vector3.Dot(q.Normal, d.Normal()) > 0.05f));
         static float Get(Vector3 v, int a) => a == 0 ? v.X : a == 1 ? v.Y : v.Z;
         bool Over(Polygon p, float u, float v)
@@ -78,9 +80,9 @@ public static class SideReading
             for (int j = 0; j < n; j++)
             {
                 float u = (i + 0.5f) / n - 0.5f, v = (j + 0.5f) / n - 0.5f;
-                if (!mouths.Any(m => Over(m, u, v))) continue;
-                float top = float.MaxValue;
-                foreach (Polygon p in pieces)
+                bool cut = mouths.Any(m => Over(m, u, v));
+                float top = cut ? float.MaxValue : through;
+                foreach (Polygon p in cut ? pieces : body)
                 {
                     if (!Over(p, u, v)) continue;
                     // Where the line into the side at (u, v) meets its plane.

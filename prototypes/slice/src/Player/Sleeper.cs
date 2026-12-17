@@ -69,6 +69,7 @@ public sealed class Sleeper : IDamageSink
         suit.Wearer = this;
         Pack = pack;
         Progress = progress;
+        pack.Storage.Changed += (id, n) => { if (n > 0) progress.Held(id); };
         Respawn = respawn;
         Guns = new Slice.Arms.HeldGuns(this);
         Target = new SleeperTarget(this, sheltered);
