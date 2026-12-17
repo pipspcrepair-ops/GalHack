@@ -135,7 +135,16 @@ public partial class DeviceRoomPerf : Node
         var placed = new List<(string Name, N.Vector3 Centre)>();
         int x0 = 0, z0 = 0, rowDepth = 0;
         bool bare = _args.ContainsKey("bare"); // --bare=1: the same deck and tower with no devices, the baseline
-        List<(BlockType Type, int Style, string Name)> moving = Moving(cat);
+        // (A drill or a mining laser fixes by its back, not to a deck under it.)
+        bool OnDeck(BlockType t)
+        {
+            var deck = new Structure(cat);
+            Int3 size = Footprint.WorldSize(t, Orientations.Identity);
+            for (int x = 0; x < size.X; x++)
+                for (int z = 0; z < size.Z; z++) deck.Set(new Int3(x, 0, z), plate);
+            return Building.Place(deck, Int3.UnitY - Footprint.Box(t, Orientations.Identity).min, Building.Make(deck, t), Claim.None) == PlaceError.None;
+        }
+        List<(BlockType Type, int Style, string Name)> moving = Moving(cat).Where(m => OnDeck(m.Type)).ToList();
         int count = _args.TryGetValue("devices", out string many) ? int.Parse(many) : moving.Count;
         foreach (var (t, style, name) in Enumerable.Range(0, bare ? 0 : count).Select(i => moving[i % moving.Count]))
         {
@@ -164,7 +173,7 @@ public partial class DeviceRoomPerf : Node
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         _room = v;
-        Check(bare || placed.Count >= 21, $"{placed.Count} moving looks on the deck, one per kind and style: {string.Join(", ", placed.Select(p => p.Name))}");
+        Check(bare || placed.Count >= 15, $"{placed.Count} moving looks on the deck, those that stand on one: {string.Join(", ", placed.Select(p => p.Name))}");
 
         // ---- Up the tower, looking down over the deck -----------------------------------------------------------------
         float cell = s.Grid.CellSize;
