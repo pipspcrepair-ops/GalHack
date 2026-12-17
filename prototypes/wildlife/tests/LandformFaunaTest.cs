@@ -11,6 +11,8 @@ using PlanetGenerator = Planets.Gen.PlanetGenerator;
 using PlanetSpec = Planets.Gen.PlanetSpec;
 using WorldMap = Planets.Gen.WorldMap;
 using CellFlags = Planets.Gen.CellFlags;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -24,7 +26,6 @@ public partial class LandformFaunaTest : Node
 {
     WildlifeData _data;
     FaunaGenerator _gen;
-    int _failures, _checks;
 
     public override void _Ready()
     {
@@ -37,7 +38,7 @@ public partial class LandformFaunaTest : Node
             WorldWithLandforms(out WorldMap map, out PlanetFauna fauna);
             DistinctSetsPerLandform(map, fauna);
             BuiltForTheirGround();
-            ColoursFitTheGround(fauna);
+            ColoursFitTheGround(fauna, map);
             PicksByLandform(map, fauna);
             SpawnerKeepsToHomes(map, fauna);
             OldFaunaUnchanged();
@@ -46,8 +47,8 @@ public partial class LandformFaunaTest : Node
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static readonly Landform[] Mixed = { Landform.Plains, Landform.Mountains, Landform.DuneSea, Landform.Delta, Landform.Hills, Landform.Steppe };
@@ -132,22 +133,31 @@ public partial class LandformFaunaTest : Node
             $"dune seas burrowers and sand-swimmers ({sandOk}), wetlands stilt-legged waders and ambushers ({wetOk}); {problems} quality problems in {checkedSpecies} species");
     }
 
-    /// <summary>Colours that fit the ground: a species' coat is nearer its own ground's colour than the other landforms'.</summary>
-    void ColoursFitTheGround(PlanetFauna fauna)
+    /// <summary>
+    /// Colours that fit the ground: a species' coat is nearer its own ground's colour than the other landforms'.
+    /// Judged over ten fresh planets of the test world's landforms (a coat keeps some of its own colour, so one
+    /// planet's dozen species is too few to judge by); a coat of no ground's colour would be nearer about half the time.
+    /// </summary>
+    void ColoursFitTheGround(PlanetFauna fauna, WorldMap map)
     {
         int nearer = 0, judged = 0;
-        var homes = fauna.Species.SelectMany(s => s.Homes).Distinct().ToArray();
-        foreach (Species s in fauna.Species)
+        for (int w = 0; w < 10; w++)
         {
-            if (s.Homes.Length != 1) continue;
-            Color own = LandformFauna.Ground(s.Homes[0]);
-            float d = Dist(s.Colors.Base, own);
-            float others = homes.Where(h => h != s.Homes[0] && Dist(LandformFauna.Ground(h), own) > 0.15f)
-                .Select(h => Dist(s.Colors.Base, LandformFauna.Ground(h))).DefaultIfEmpty(float.MaxValue).Average();
-            judged++;
-            if (d < others) nearer++;
+            PlanetFauna f = w == 0 ? fauna : _gen.Generate((ulong)System.Random.Shared.NextInt64(), 0.3f, false, map.Model.Mix.Landforms);
+            var homes = f.Species.SelectMany(s => s.Homes).Distinct().ToArray();
+            foreach (Species s in f.Species)
+            {
+                // (A Hollow-infected animal has gone the fungus's colours: it is judged as what it became, not by its ground.)
+                if (s.Homes.Length != 1 || s.Corrupted) continue;
+                Color own = LandformFauna.Ground(s.Homes[0]);
+                float d = Dist(s.Colors.Base, own);
+                float others = homes.Where(h => h != s.Homes[0] && Dist(LandformFauna.Ground(h), own) > 0.15f)
+                    .Select(h => Dist(s.Colors.Base, LandformFauna.Ground(h))).DefaultIfEmpty(float.MaxValue).Average();
+                judged++;
+                if (d < others) nearer++;
+            }
         }
-        Check(judged > 0 && nearer >= judged * 0.8f, $"colours fit the ground: {nearer} of {judged} species are nearer their own ground's colour than other landforms'");
+        Check(judged > 50 && nearer >= judged * 0.75f, $"colours fit the ground: {nearer} of {judged} species over ten planets are nearer their own ground's colour than other landforms'");
     }
 
     static float Dist(Color a, Color b) => MathF.Sqrt((a.R - b.R) * (a.R - b.R) + (a.G - b.G) * (a.G - b.G) + (a.B - b.B) * (a.B - b.B));
@@ -205,7 +215,7 @@ public partial class LandformFaunaTest : Node
         }
         var terrain = new Terrain((x, z) => map.Sample(map.Elevation, cx + x, cz + z), 160f);
         var nav = new NavGrid(terrain.HalfSize, 3f);
-        var sim = new WildSim(_data, terrain, nav);
+        var sim = new WildSim(_data, terrain, nav) { Arms = Arming.Bare };
         var spawner = new Spawner(sim, fauna, Array.Empty<Vector3>(), 9) { LandformAt = p => map.LandformsAt(cx + p.X, cz + p.Z) };
         spawner.Populate();
         int creatures = 0, away = 0;
@@ -231,16 +241,5 @@ public partial class LandformFaunaTest : Node
             $"fauna without landforms unchanged: {f.Species.Count} species, none with home landforms or adaptations");
     }
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

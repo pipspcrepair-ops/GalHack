@@ -24,7 +24,7 @@ internal sealed class ToneVoice
     public bool Active { get; private set; }
 
     /// <summary>Starts a tone. <paramref name="glide"/> is octaves moved across its whole length.</summary>
-    public void Start(ToneKind kind, float hz, float level, float pan, DroneRng rng, float glide = 0f)
+    public void Start(ToneKind kind, float hz, float level, float pan, Rng rng, float glide = 0f)
     {
         Active = true;
         _sounding = true;

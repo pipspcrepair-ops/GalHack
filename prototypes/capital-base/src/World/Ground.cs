@@ -18,7 +18,7 @@ public sealed record GroundEdit(Cut Why, string By, int Removed, int Refused, Di
 
 /// <summary>
 /// Every change to the planet's ground goes through here, and so through planet-surface's
-/// <see cref="PlanetTerrain"/> and terrain-digging's rules (remove-only, only bedrock refuses,
+/// <see cref="GalHack.Terrain.Ground"/> and terrain-digging's rules (remove-only, only bedrock refuses,
 /// every copy across a seam). Each removal is logged, the patch is told which chunks to
 /// rebuild, and the physics world wakes whatever stood nearby. It is also the physics module's
 /// crater editor.
@@ -28,7 +28,7 @@ public sealed record GroundEdit(Cut Why, string By, int Removed, int Refused, Di
 /// </summary>
 public sealed class Ground : ITerrainEditor
 {
-    public readonly PlanetTerrain Terrain;
+    public readonly GalHack.Terrain.Ground Terrain;
     public readonly TerrainPatch Patch;
 
     /// <summary>Set once the physics world exists, so edits wake and check bodies nearby.</summary>
@@ -39,7 +39,7 @@ public sealed class Ground : ITerrainEditor
 
     public event Action<PlanetEdit, Cut> Edited;
 
-    public Ground(PlanetTerrain terrain, TerrainPatch patch)
+    public Ground(GalHack.Terrain.Ground terrain, TerrainPatch patch)
     {
         Terrain = terrain;
         Patch = patch;

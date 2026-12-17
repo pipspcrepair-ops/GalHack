@@ -2,33 +2,6 @@
 
 The deco pieces that dress GalHack's points of interest and that players unlock and build with: 226 chunky, flat-shaded procedural pieces in 22 theme sets, each in every state the collapse could leave it in. On top of the pieces sit arrangement templates that furnish a room as it was used, and a seeded disorder pass that leaves it as it was found: knocked over, broken, burnt, overgrown, rusted, a chair still pushed back from the table. Outdoor sites (an evacuation jam, a crashed airliner, a derailed train...) are dressed the same way, and ore deposits get rock formations as surface tells. Everything is plain C# data and code in `shared/`, with a thin Godot adapter, so the POI generator, the slice and the building code can all use it. Nothing here is an imported asset: every mesh is built from boxes, wedges, cylinders and domes in code.
 
-![Vehicles: intact at the front, old-world hulks behind, then preserved, knocked, broken, burnt, overgrown, rusted, doors open, buried](screenshots/vehicles.png)
-![A saloon car in every state](screenshots/piece_sedan.png)
-![A crashed airliner along its scar, a century on](screenshots/airliner_crash.png)
-![An evacuation jam: one lane left clear, poles down, wires on the ground](screenshots/evacuation_jam.png)
-![A canteen as used and as found](screenshots/canteen.png)
-![Ore surface tells: outcrops, fractures and scree for each ore](screenshots/ores.png)
-
-## Run it
-
-```powershell
-.\tools\godot.ps1 -Project prototypes/deco -Play
-```
-
-| Key | |
-| --- | --- |
-| WASD, mouse | fly, look (click to capture the mouse, Esc frees it) |
-| Space / Ctrl (or E / Q) | up / down |
-| Shift | fast |
-| [ / ] | previous / next set |
-| T | the rooms and sites: each as used (left) and as found (right) |
-| 1 to 4 | room state: active, abandoned, infested, ruined |
-| R | reseed the rooms and sites |
-| O | the ore surface tells |
-| F1 | hide the help |
-
-Each set is a strip: one column per piece, one row per state (intact, old world, preserved, knocked over, broken, burnt, overgrown, rusted, doors open, half-buried), labelled. Lights and animations (flicker, blink, pulse, sparks) run on the intact row.
-
 ## The catalogue
 
 `shared/Items/data/deco.json`, loaded by `shared/Items/Core/DecoCatalogue.cs`. Each piece has an id, name, set (and `also` sets it furnishes), roles (desk, chair, bed... what templates and POI props ask for), a footprint in small-grid cells (0.5 m, front facing -z; on the large grid it rounds up to whole 2 m cells), the grids it goes on, its mount (floor, wall, ceiling, or on top of a desk or counter at that piece's `surface` height), a bill of items from `items.json` (validated against the item catalogue), a tech-tree node per grid in the same shape as the slice's block unlocks (level, cost, parent, tab `deco`; a set's first piece is its root and the rest hang under it), the states it has, the ways it can fall, an optional light (range, energy) and animation, a tech level (low, mid, high), a salvage class for wrecks, and an optional own palette. `uniqueOnly` marks the pieces whose bill needs precursor alloy, a unique find, so they come from salvage only.
@@ -52,6 +25,10 @@ Each set is a strip: one column per piece, one row per state (intact, old world,
 **Vehicles, trains and airliners.** Vehicles are whole pieces with wheels that sit on the ground, doors that open and glass that breaks. Trains are rolling stock (diesel and maglev locomotives, coaches, box, tank, flat and log wagons with their loads) plus a track kit (track, maglev guideway, buffer stop, signal, level crossing, platform edge, station canopy). Airliners come in sections, a prop or turbofan liner and a high-tech skyliner: nose and cockpit, fuselage, a torn-open cabin with its seats, wings, tail, engines, landing gear, debris and a crash scar, plus boarding stairs and an airbridge.
 
 **Salvage.** Vehicles and wreck sections carry a salvage class (light, medium, heavy, huge) whose yield table is in `deco.json`; see Integration for the deconstructor hook.
+
+## Surfaces
+
+Every part is drawn from what it is made of: wood (grain along the board, rings on its sawn ends, boards across a wide face), paint (a fine orange peel, sheet seams on a wide face), brushed steel, polished chrome, brass and bronze, moulded plastic, cloth (weave, stitched seams, soft rounded edges), leather (pebbled, creased, stitched), paper and card, glazed ceramic (tiles and grout on a wide face), rubber (a tyre's tread and wall rings), stone and concrete (mottle, aggregate, pits), screens and glass. A part takes its finish from its slot and flags (body and trim are painted, dark parts plastic, cushions and cloth in a body colour fabric, hay and food organic, a tyre rubber, a pane glass), or a model says so with `.As(DecoFinish.Leather)`. Wear follows the piece's state and age: dust on what faces up, chipped paint at the edges, rust blooms on bare metal and paint lifting over rust outside, faded and stained cloth, cracked leather, crazed glaze, greyed and split timber. The finish and wear ride in the vertex colour's alpha and each vertex's place on its face in UV and UV2, so a place still shares the same six materials (`shared/Deco/Engine/DecoShaders.cs`); every pattern fades as it shrinks below a few pixels.
 
 ## States, age and exposure
 
@@ -118,7 +95,7 @@ Only formations 0.8 m or bigger are solid; scree never is.
 - Templates are used as meant: chairs face their tables, ward bays have curtains, an assembly line has robot arms, a low-tech barn has hay and nothing beyond its tech level, and pews face the altar.
 - Disorder: ruined rooms have knocked and burnt pieces, abandoned ones have frozen moments, rooms in use have nothing knocked over, and still-powered pieces are rare. Old-world hay is mostly gone, while a sheltered sofa keeps its cushions. An outdoor car is a hulk on its hubs.
 - Sites: 108 dressings (every site in three tech levels and three states) are audited the same way, with the lane clear end to end. 210 wires are checked: each hangs from a standing pole's anchor and reaches the next pole's anchor, or lies on the ground. Low- and high-tech jams are mostly vehicles of their own tech level. In 36 dressings of each (three tech levels, three states, four seeds), the airliner at the gate is whole with its airbridge and stairs, the crash lies in sections along its scar, and every train site has a train of three or more.
-- Ore tells are deterministic, sit on the ground, stay within their size, and are solid only when big.
+- Ore tells, for every ore in `DepositLook`'s colour and glow, with and without glints, are deterministic, sit on the ground, stay within their size, and are solid only when big.
 - Frame cost, best of three, for a 12 x 9 m canteen of 64 pieces:
 
   | Step | Time |
@@ -131,35 +108,6 @@ Only formations 0.8 m or bigger are solid; scree never is.
   The budgets are 30, 250, 16 and 120 ms.
 
 `.\tools\test-all.ps1` runs both with every other prototype; all 28 test scenes pass.
-
-## Screenshots
-
-`tests/Screenshot.tscn` renders one view to a PNG off-screen:
-
-```powershell
-godot --path prototypes/deco res://tests/Screenshot.tscn -- --view=<view> --out=shots/x.png
-```
-
-| View | Shows |
-| --- | --- |
-| `set:<id>[:<part>/<parts>]` | a set's whole strip |
-| `front:<id>:<part>/<parts>` | the intact row at eye level |
-| `piece:<id>` | one piece in every state |
-| `room:<demo>` | a demo room or site as used and as found |
-| `close:<demo>:before\|after` | one copy of a room or site up close |
-| `ores` | the ore surface tells |
-
-Add `--state=ruined` (or `active`, `infested`) for rooms. The renders go to `shots/`, which git ignores. The chosen ones are in `screenshots/`:
-
-| Shot | Shows |
-| --- | --- |
-| [vehicles](screenshots/vehicles.png) | mid-tech vehicles, intact at the front and every state behind |
-| [piece_sedan](screenshots/piece_sedan.png), [piece_sofa](screenshots/piece_sofa.png) | one piece in every state: a car outdoors, a sofa indoors (old world keeps its cushions) |
-| [alien](screenshots/alien.png), [rail](screenshots/rail.png) | the alien set's three looks; rolling stock |
-| [canteen](screenshots/canteen.png), [ward](screenshots/ward.png), [assembly_hall](screenshots/assembly_hall.png), [barn](screenshots/barn.png), [greenhouse](screenshots/greenhouse.png), [vault](screenshots/vault.png) | rooms as used (left) and as found, abandoned a century on (right) |
-| [evacuation_jam](screenshots/evacuation_jam.png), [pile_up](screenshots/pile_up.png), [airliner_crash](screenshots/airliner_crash.png), [derailed_train](screenshots/derailed_train.png) | sites from their near end: in use (left), abandoned (right) |
-| [airliner_gate](screenshots/airliner_gate.png) | an airliner left at the gate, airbridge at the nose door and stairs at the rear |
-| [ores](screenshots/ores.png) | the ore surface tells: rows of outcrop slabs, bedrock and boulders, fractures and scree for each ore |
 
 ## Layout
 
@@ -175,7 +123,7 @@ Add `--state=ruined` (or `active`, `infested`) for rooms. The renders go to `sho
 | `shared/Deco/Core/DecoOreTells.cs` | Ore surface tells |
 | `shared/Deco/Core/Arrange/` | Rooms, layout checks, planner, disorder, sites, and `DecoPoi`, the one call POI dressing makes |
 | `shared/Deco/Engine/` | Godot adapter: materials, mesh cache, `DecoNode` (one piece with collision, light and animation), `DecoPlanView` (a whole dressed room) |
-| `prototypes/deco/` | This showroom and its tests |
+| `prototypes/deco/` | The library's tests |
 
 ## Integration
 
@@ -260,5 +208,5 @@ The later infrastructure agent can string its power and rail networks with the s
 - Some items are only in the catalogue, not yet in the game:
   - Deco blocks are not registered with building or the slice's tech tree. The steps are above.
   - The deconstructor hook is described above; the salvage tables are data only.
-- The showroom shows exposure only for pieces in outdoor sets. Fences, scarecrows and wells in the farm strip age as if sheltered; in a POI, `Exposed` decides.
+- Exposure shows only for pieces in outdoor sets. Fences, scarecrows and wells in the farm strip age as if sheltered; in a POI, `Exposed` decides.
 - No sounds.

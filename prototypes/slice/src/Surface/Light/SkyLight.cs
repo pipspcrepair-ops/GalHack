@@ -13,11 +13,11 @@ using TInt3 = TerrainDigging.Terrain.Int3;
 namespace Slice.Surface;
 
 /// <summary>
-/// Keeps a <see cref="SkyField"/> around the eye: what stands in the way (terrain as dug, the
-/// planet's places, bases and landed vessels) is gathered and flooded on a worker, and the result
-/// goes to the shaders as one small 3D texture. Nothing here holds the main thread for more than a
-/// snapshot and an upload, and it only runs when something changed: the eye moved a few metres,
-/// the ground was dug, a door moved, a structure changed.
+/// Keeps a <see cref="SkyField"/> round each sleeper on its world: what stands in the way (terrain as dug, the places standing,
+/// bases and landed vessels) is gathered on the world's tick and flooded on a worker, taken on its tick (<see cref="TickJob{T}"/>):
+/// the sim's light, the same drawn or not and on any machine (ARCHITECTURE.md rule 12). The local sleeper's goes to the shaders
+/// as one small 3D texture. Each is redone only when something changed: its sleeper moved a few metres, the ground was dug,
+/// a door moved, a structure changed.
 ///
 /// <see cref="LightAt"/> is the one answer to "how lit is this spot" (creature senses, tests).
 /// </summary>
@@ -25,14 +25,33 @@ public partial class SkyLight : Node
 {
     public SurfaceZone Zone;
 
-    /// <summary>Off in space: no field, and everything reads as open.</summary>
+    /// <summary>Drawn: its local sleeper's field goes to the shaders (off in space or parked, it doesn't; the sim's fields go on).</summary>
     public bool Active = true;
 
     /// <summary>Where the game finds its standing places (set by whoever owns them).</summary>
     public Func<IEnumerable<Place>> Places;
 
-    /// <summary>The field now being shown (null before the first).</summary>
-    public SkyField Field { get; private set; }
+    /// <summary>One sleeper's field: the one taken, the one its worker fills next, and its job.</summary>
+    sealed class Flood
+    {
+        public Slice.Player.Sleeper Who;
+        public SkyField Field, Spare = new();
+        public TickJob<(SkyField Field, double Ms)> Job;
+        public bool Dirty = true;
+        public long Started = long.MinValue / 2;
+    }
+
+    /// <summary>The fields of the sleepers on its world, in the order they came.</summary>
+    readonly List<Flood> _floods = new();
+
+    /// <summary>The local sleeper's field, the one shown (null before the first).</summary>
+    public SkyField Field => Zone.Game is { } game && FloodOf(game.Local) is { } shown ? shown.Field : null;
+
+    Flood FloodOf(Slice.Player.Sleeper who)
+    {
+        foreach (Flood f in _floods) if (f.Who == who) return f;
+        return null;
+    }
 
     /// <summary>The worker's last run and the upload's last and worst time, ms (tests and the report).</summary>
     public double LastFloodMs { get; private set; }
@@ -45,38 +64,78 @@ public partial class SkyLight : Node
     public float EyeOpen { get; private set; } = 1f;
 
     const int MoveCells = 6;
-    const double Spacing = 0.1, MovingSpacing = 0.3, Poll = 0.2;
+    /// <summary>Ticks: between floods when something changed and when only the sleeper moved, between looks for a change, and a flood's lead.</summary>
+    const int Spacing = 6, MovingSpacing = 18, Poll = 12, Lead = 15;
     const int GroundTexels = 96, GroundCell = 16;
 
-    SkyField _spare = new();
-    Task<(SkyField Field, double Ms)> _job;
     Task<(float[] Heights, float X, float Z)> _groundJob;
     ImageTexture3D _texture;
     ImageTexture _groundTexture;
     Image _groundImage;
     Vector4 _groundRect;
     readonly Godot.Collections.Array<Image> _layers = new();
-    readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ];
-    bool _dirty = true, _nowhere;
-    double _since, _sincePoll;
+    readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ * 2];
+    bool _nowhere;
     long _key;
+    /// <summary>The local sleeper's field taken on the tick, still to go to the shaders.</summary>
+    SkyField _toShow;
     float _groundX = float.MaxValue, _groundZ;
 
     /// <summary>Something that stops light changed: the field is redone soon.</summary>
-    public void Touch() => _dirty = true;
+    public void Touch() { foreach (Flood f in _floods) f.Dirty = true; }
 
-    /// <summary>Everything in the zone just moved by a whole planet: the field goes with it, so a seam shows nothing.</summary>
+    /// <summary>The focus went round the map by a whole planet: the field goes round with it, so a seam shows nothing.</summary>
     public void Shift(Vector3 by)
     {
         int dx = Mathf.RoundToInt(by.X), dz = Mathf.RoundToInt(by.Z);
         _groundX += by.X;
         _groundZ += by.Z;
         _groundRect += new Vector4(by.X, by.Z, 0f, 0f);
-        _dirty = true;
-        if (Field == null) return;
-        Field.MinX += dx;
-        Field.MinZ += dz;
-        Place(new Vector3(Field.MinX, Field.MinY, Field.MinZ), _groundRect);
+        foreach (Flood f in _floods)
+        {
+            f.Dirty = true;
+            if (f.Field == null) continue;
+            f.Field.MinX += dx;
+            f.Field.MinZ += dz;
+        }
+        if (Field is { } shown && !_nowhere) Place(new Vector3(shown.MinX, shown.MinY, shown.MinZ), _groundRect);
+    }
+
+    /// <summary>
+    /// The world's tick: a field for each sleeper on it, round their eye, started when something changed or they moved (in ticks)
+    /// and taken on its tick; none for those gone.
+    /// </summary>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (!Zone.Arrived || Zone.Game == null) return; // its world not yet arrived (its one readiness signal)
+        long tick = Zone.Tick;
+        _floods.RemoveAll(f => f.Who.Body?.Zone != Zone);
+        foreach (Slice.Player.Sleeper s in Zone.Game.Sleepers)
+            if (s.Body?.Zone == Zone && FloodOf(s) == null) _floods.Add(new Flood { Who = s });
+        if (_floods.Count == 0) return;
+        if (tick % Poll == 0 && ChangeKey() is var key && key != _key)
+        {
+            _key = key;
+            Touch();
+        }
+        foreach (Flood f in _floods)
+        {
+            if (f.Job != null)
+            {
+                if (!f.Job.Taken(tick)) continue;
+                if (f.Job.Task.IsFaulted) { Zone.Fault("the sky light", f.Job.Task.Exception); (f.Job, f.Spare) = (null, new SkyField()); continue; }
+                var (field, ms) = f.Job.Task.Result;
+                f.Job = null;
+                (f.Spare, f.Field) = (f.Field ?? new SkyField(), field);
+                LastFloodMs = ms;
+                WorstFloodMs = Math.Max(WorstFloodMs, ms);
+                Floods++;
+                if (f.Who == Zone.Game.Local) _toShow = field;
+            }
+            (int x, int y, int z) = Corner(f.Who.Body.WorldEye());
+            bool moved = f.Field == null || Math.Abs(x - f.Field.MinX) >= MoveCells || Math.Abs(y - f.Field.MinY) >= MoveCells || Math.Abs(z - f.Field.MinZ) >= MoveCells;
+            if ((f.Dirty || moved) && tick - f.Started >= (f.Dirty ? Spacing : MovingSpacing)) Start(f, x, y, z, tick);
+        }
     }
 
     public override void _Process(double delta)
@@ -88,20 +147,10 @@ public partial class SkyLight : Node
             EyeOpen = 1f;
             return;
         }
-        if (Zone?.Planet == null) return;
-        _since += delta;
-        _sincePoll += delta;
+        if (!Zone.Arrived) return; // its world not yet arrived (its one readiness signal)
+        if (_nowhere && _toShow == null) _toShow = Field; // drawn again: its sleeper's field as it stands
         Finish();
         Vector3 eye = Zone.Camera?.GlobalPosition ?? Zone.Focus();
-        if (_sincePoll >= Poll)
-        {
-            _sincePoll = 0;
-            long key = ChangeKey();
-            if (key != _key) (_key, _dirty) = (key, true);
-        }
-        (int x, int y, int z) = Corner(eye);
-        bool moved = Field == null || Math.Abs(x - Field.MinX) >= MoveCells || Math.Abs(y - Field.MinY) >= MoveCells || Math.Abs(z - Field.MinZ) >= MoveCells;
-        if ((_dirty || moved) && _job == null && _since >= (_dirty ? Spacing : MovingSpacing)) Start(x, y, z);
         if (_groundJob == null && (MathF.Abs(eye.X - _groundX) > GroundCell * 4 || MathF.Abs(eye.Z - _groundZ) > GroundCell * 4)) StartGround(eye);
         EyeOpen += (Openness(eye) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
     }
@@ -126,7 +175,7 @@ public partial class SkyLight : Node
     {
         long key = 0;
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v)) key = key * 31 + v.Structure.Version + 1;
+            if (Stands(v)) key = key * 31 + v.Structure.Openings + 1;
         foreach (Place p in Standing())
             foreach (Place.Door d in p.Doors)
                 key = key * 31 + (d.Open > 0.3f ? 1 : 0);
@@ -136,7 +185,7 @@ public partial class SkyLight : Node
     IEnumerable<Place> Standing() => Places?.Invoke() ?? Array.Empty<Place>();
 
     /// <summary>Stood still in the world: a flying vessel moves faster than the field does, and carries its own dark (<see cref="StructureSky"/>).</summary>
-    static bool Stands(Vessel v) => v.IsBase || v.Body.Velocity.LengthSquared() < 0.25f;
+    public static bool Stands(Vessel v) => v.IsBase || v.Body.Velocity.LengthSquared() < 0.25f;
 
     // ---- The worker -----------------------------------------------------------------------------
 
@@ -148,13 +197,13 @@ public partial class SkyLight : Node
         public readonly Dictionary<TInt3, ulong[]> Masks = new();
         public readonly List<(BlockGrid Grid, CellMask Occupied, int X, int Y, int Z)> Sites = new();
         public readonly List<(int X, int Y, int Z)> OpenDoors = new();
-        public readonly List<(N.Vector3[] Cells, Transform3D At, float Size)> Structures = new();
+        public readonly List<(GalHack.Structures.CellMap Cells, Transform3D At)> Structures = new();
     }
 
-    void Start(int x, int y, int z)
+    void Start(Flood f, int x, int y, int z, long tick)
     {
-        _dirty = false;
-        _since = 0;
+        f.Dirty = false;
+        f.Started = tick;
         ChunkStore store = Zone.Planet.Terrain.Store;
         var snap = new Snapshot { X = x, Y = y, Z = z, Base = store.Base, World = Zone.Planet };
         for (int cy = y >> ChunkStore.Shift; cy <= (y + SkyField.SizeY - 1) >> ChunkStore.Shift; cy++)
@@ -165,14 +214,16 @@ public partial class SkyLight : Node
             if (store.RemovedMask(c) is { } mask) snap.Masks[c] = mask;
         }
         var near = new Vector3(x + SkyField.SizeX / 2, 0f, z + SkyField.SizeZ / 2);
-        foreach (PlanetSurface.Poi.PoiSite s in Zone.Planet.Pois)
+        // (The places standing, stood on the world's ticks: never what the place builder has got to on its worker.)
+        foreach (Place p in Standing())
         {
-            BlockGrid g = s.Instance?.Blocks;
+            PlanetSurface.Poi.PoiSite s = p.Site;
+            BlockGrid g = s.Built?.Blocks;
             if (g == null) continue;
             Vector3 at = Zone.Planet.NearestCopy(new Vector3(s.Origin.X, s.Origin.Y, s.Origin.Z), near);
             int ox = Mathf.RoundToInt(at.X), oy = s.Origin.Y, oz = Mathf.RoundToInt(at.Z);
             if (ox + g.Max.X < x || ox + g.Min.X >= x + SkyField.SizeX || oz + g.Max.Z < z || oz + g.Min.Z >= z + SkyField.SizeZ) continue;
-            snap.Sites.Add((g, s.Instance.Layout.Occupied, ox, oy, oz));
+            snap.Sites.Add((g, s.Layout.Occupied, ox, oy, oz));
         }
         foreach (Place p in Standing())
         {
@@ -182,16 +233,16 @@ public partial class SkyLight : Node
                     foreach (PInt3 c in d.Cells) snap.OpenDoors.Add((c.X + Mathf.RoundToInt(o.X), c.Y + Mathf.RoundToInt(o.Y), c.Z + Mathf.RoundToInt(o.Z)));
         }
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v)) snap.Structures.Add((StructureSky.Stops(v.Structure), v.Node.GlobalTransform, v.Structure.Grid.CellSize));
-        SkyField spare = _spare;
-        _spare = null;
-        _job = Task.Run(() =>
+            if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), v.Node.GlobalTransform));
+        SkyField spare = f.Spare;
+        f.Spare = null;
+        f.Job = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("sky light", () =>
         {
             long t = System.Diagnostics.Stopwatch.GetTimestamp();
             Fill(spare, snap);
             spare.Flood();
             return (spare, (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-        });
+        }), Lead, "a sleeper's sky light");
     }
 
     static void Fill(SkyField f, Snapshot s)
@@ -199,7 +250,12 @@ public partial class SkyLight : Node
         f.Clear(s.X, s.Y, s.Z);
         FillTerrain(f, s);
         FillSites(f, s);
-        foreach (var (cells, at, size) in s.Structures) FillStructure(f, cells, at, size);
+        foreach (var (cells, at) in s.Structures)
+        {
+            var doorways = new List<N.Vector3>();
+            Mark(f, f.Solid, StructureSky.Stops(cells, doorways), at, cells.CellSize);
+            Mark(f, f.Doorway, doorways, at, cells.CellSize);
+        }
         foreach (var (x, y, z) in s.OpenDoors)
             if (f.Holds(x, y, z)) f.Solid[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 0;
         // The land over the grid's top, every few metres: a shaft that deep is dark at the bottom anyway.
@@ -208,12 +264,10 @@ public partial class SkyLight : Node
         for (int z = 0; z < SkyField.SizeZ; z += Every)
         for (int x = 0; x < SkyField.SizeX; x += Every)
         {
-            if (s.World.GroundHeight(Wrap(f.MinX + x + Every * 0.5, s.World.Width), Wrap(f.MinZ + z + Every * 0.5, s.World.Height)) <= top + 1f) continue;
+            if (s.World.Terrain.Natural(f.MinX + x + Every * 0.5, f.MinZ + z + Every * 0.5) <= top + 1f) continue;
             for (int dz = 0; dz < Every; dz++) Array.Fill(f.Roofed, true, (z + dz) * SkyField.SizeX + x, Every);
         }
     }
-
-    static double Wrap(double v, double span) => (v % span + span) % span;
 
     static void FillTerrain(SkyField f, Snapshot s)
     {
@@ -277,8 +331,8 @@ public partial class SkyLight : Node
         }
     }
 
-    /// <summary>A structure's stopping blocks, into the metre cells they touch.</summary>
-    static void FillStructure(SkyField f, N.Vector3[] blocks, Transform3D at, float size)
+    /// <summary>Some of a structure's blocks (those that stop light, its open doors), into the metre cells they touch.</summary>
+    static void Mark(SkyField f, byte[] cells, IEnumerable<N.Vector3> blocks, Transform3D at, float size)
     {
         int n = Math.Max(1, Mathf.CeilToInt(size * 2f));
         float step = size / n;
@@ -292,7 +346,7 @@ public partial class SkyLight : Node
             {
                 Vector3 p = at * new Vector3(b.X + (i + 0.5f) * step - size * 0.5f, b.Y + (j + 0.5f) * step - size * 0.5f, b.Z + (k + 0.5f) * step - size * 0.5f);
                 int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
-                if (f.Holds(x, y, z)) f.Solid[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 1;
+                if (f.Holds(x, y, z)) cells[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 1;
             }
         }
     }
@@ -305,35 +359,29 @@ public partial class SkyLight : Node
             _groundJob = null;
             ShowGround(heights, gx, gz);
         }
-        if (_job is not { IsCompleted: true }) return;
-        var (field, ms) = _job.Result;
-        _job = null;
-        LastFloodMs = ms;
-        WorstFloodMs = Math.Max(WorstFloodMs, ms);
-        Floods++;
+        if (_toShow == null) return;
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
-        Show(field);
+        Show(_toShow);
+        _toShow = null;
         LastUploadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         WorstUploadMs = Math.Max(WorstUploadMs, LastUploadMs);
-        _spare = Field ?? new SkyField();
-        Field = field;
     }
 
     // ---- The shaders' copy ----------------------------------------------------------------------
 
     void Show(SkyField f)
     {
-        const int W = SkyField.SizeX, H = SkyField.SizeZ, Layer = W * H;
+        const int W = SkyField.SizeX, H = SkyField.SizeZ, Layer = W * H * 2;
         for (int y = 0; y < SkyField.SizeY; y++)
         {
-            Buffer.BlockCopy(f.Open, y * Layer, _layer, 0, Layer);
-            if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.R8, _layer));
-            else _layers[y].SetData(W, H, false, Image.Format.R8, _layer);
+            Buffer.BlockCopy(f.Shown, y * Layer, _layer, 0, Layer);
+            if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.Rg8, _layer));
+            else _layers[y].SetData(W, H, false, Image.Format.Rg8, _layer);
         }
         if (_texture == null)
         {
             _texture = new ImageTexture3D();
-            _texture.Create(Image.Format.R8, W, H, SkyField.SizeY, false, _layers);
+            _texture.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
             RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
         }
         else _texture.Update(_layers);
@@ -354,7 +402,7 @@ public partial class SkyLight : Node
         PlanetSurface.World.PlanetWorld w = Zone.Planet;
         _groundX = eye.X;
         _groundZ = eye.Z;
-        _groundJob = Task.Run(() =>
+        _groundJob = Task.Run(() => GalHack.Testing.AllocMeter.Measure("sky light ground", () =>
         {
             var heights = new float[GroundTexels * GroundTexels];
             for (int z = 0; z < GroundTexels; z++)
@@ -365,12 +413,12 @@ public partial class SkyLight : Node
                 for (int s = 0; s < 5; s++)
                 {
                     double ax = s == 1 ? 8 : s == 2 ? -8 : 0, az = s == 3 ? 8 : s == 4 ? -8 : 0;
-                    low = MathF.Min(low, w.GroundHeight(Wrap(px + ax, w.Width), Wrap(pz + az, w.Height)));
+                    low = MathF.Min(low, w.Terrain.Natural(px + ax, pz + az));
                 }
                 heights[z * GroundTexels + x] = low;
             }
             return (heights, x0, z0);
-        });
+        }));
     }
 
     void ShowGround(float[] heights, float x0, float z0)
@@ -394,12 +442,14 @@ public partial class SkyLight : Node
 
     // ---- Questions ------------------------------------------------------------------------------
 
-    /// <summary>How open to the sky a point in the world is, 0 to 1, whatever the hour.</summary>
+    /// <summary>How open to the sky a point in the world is, 0 to 1, whatever the hour: from the first sleeper's field that holds it.</summary>
     public float Openness(Vector3 p)
     {
-        if (Field?.At(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z)) is { } v) return v;
+        int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
+        foreach (Flood f in _floods)
+            if (f.Field?.At(x, y, z) is { } v) return v;
         PlanetSurface.World.PlanetWorld w = Zone?.Planet;
-        return w == null || p.Y >= w.GroundHeight(Wrap(p.X, w.Width), Wrap(p.Z, w.Height)) - 4f ? 1f : 0f;
+        return w == null || p.Y >= w.Terrain.Natural(p.X, p.Z) - 4f ? 1f : 0f;
     }
 
     /// <summary>What open sky is worth as light now: 1 at noon, a little at night.</summary>
@@ -407,23 +457,56 @@ public partial class SkyLight : Node
 
     /// <summary>
     /// How lit a point is, roughly 0 (pitch dark) to 1 (noon in the open): the daylight that reaches
-    /// it plus every real light in reach with a clear line to it (lamps, fires, the head torch).
+    /// it plus every real light of its world in reach with a clear line to it (lamps, fires, its cabins' lamps), and the head
+    /// torch of each sleeper on it from that sleeper's own eye and look (<see cref="Torches"/>), drawn or not (ARCHITECTURE.md
+    /// rule 12). Another world's lights never reach it, whatever their coordinates.
     /// For a few calls a frame, no more: it walks each light's line.
     /// </summary>
     public float LightAt(Vector3 p)
     {
         float open = Openness(p);
         float total = open * open * SkyPower;
-        foreach (Light3D l in SkyLit.Lights)
+        Walked = 0;
+        if (Zone == null) return total;
+        return total + Lit(p, SkyLit.LightsOf(SkyLit.WorldOf(Zone))) + Torches(p);
+    }
+
+    /// <summary>How many of its world's lights the last <see cref="LightAt"/> walked.</summary>
+    public int Walked { get; private set; }
+
+    /// <summary>The light on a point from the head torches of the sleepers on this world that have theirs on: each a spot at their eye along their look, as the drawn torch is (<see cref="Slice.Game.SliceRules.TorchRules"/>).</summary>
+    float Torches(Vector3 p)
+    {
+        if (Zone.Game == null) return 0f;
+        Slice.Game.SliceRules.TorchRules torch = Zone.Data.Rules.Torch;
+        float total = 0f, cone = MathF.Cos(Mathf.DegToRad(torch.Angle));
+        foreach (Slice.Player.Sleeper s in Zone.Game.Sleepers)
         {
+            if (!s.Lamp || s.Body?.Zone != Zone) continue;
+            Vector3 at = s.Body.WorldEye();
+            float d = at.DistanceTo(p);
+            if (d >= torch.Range || d > 0.01f && s.Body.WorldLook().Dot((p - at) / d) < cone || Blocked(p, at)) continue;
+            float fall = 1f - d / torch.Range;
+            total += torch.Energy * fall * fall;
+        }
+        return total;
+    }
+
+    float Lit(Vector3 p, IReadOnlyCollection<Light3D> lights)
+    {
+        float total = 0f;
+        foreach (Light3D l in lights)
+        {
+            Walked++;
             if (!IsInstanceValid(l) || !l.IsVisibleInTree()) continue;
-            Vector3 at = l.GlobalPosition;
+            Transform3D place = SkyLit.PlaceOf(l);
+            Vector3 at = place.Origin;
             float range = l switch { OmniLight3D o => o.OmniRange, SpotLight3D s => s.SpotRange, _ => 0f };
             float d = at.DistanceTo(p);
             if (d >= range) continue;
             if (l is SpotLight3D spot)
             {
-                Vector3 forward = -l.GlobalTransform.Basis.Z;
+                Vector3 forward = -place.Basis.Z.Normalized();
                 if (d > 0.01f && forward.Dot((p - at) / d) < MathF.Cos(Mathf.DegToRad(spot.SpotAngle))) continue;
             }
             if (Blocked(p, at)) continue;
@@ -436,12 +519,13 @@ public partial class SkyLight : Node
     /// <summary>Whether something solid stands between two points (the light's own last metre aside: lamps sit in their walls).</summary>
     bool Blocked(Vector3 a, Vector3 b)
     {
-        if (Field == null) return false;
         float d = a.DistanceTo(b);
         for (float t = 0.5f; t < d - 1f; t += 0.5f)
         {
             Vector3 q = a.Lerp(b, t / d);
-            if (Field.IsSolid(Mathf.FloorToInt(q.X), Mathf.FloorToInt(q.Y), Mathf.FloorToInt(q.Z))) return true;
+            int x = Mathf.FloorToInt(q.X), y = Mathf.FloorToInt(q.Y), z = Mathf.FloorToInt(q.Z);
+            foreach (Flood f in _floods)
+                if (f.Field != null && f.Field.IsSolid(x, y, z)) return true;
         }
         return false;
     }

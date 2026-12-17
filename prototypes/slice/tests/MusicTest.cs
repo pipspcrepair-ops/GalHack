@@ -9,6 +9,8 @@ using Planets.Gen;
 using Slice.Game;
 using Slice.Ui;
 using Biome = Planets.Gen.Biome;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -23,7 +25,6 @@ namespace Slice.Tests;
 /// </summary>
 public partial class MusicTest : Node
 {
-    int _failures, _passes;
     const int Rate = SliceMusic.Rate;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     SliceMusic _music;
@@ -31,6 +32,7 @@ public partial class MusicTest : Node
 
     public override void _Ready()
     {
+        GalHack.Testing.Backstop.Limit(14);
         ulong seed = WorldChoice.Tested.Seed;
         GD.Print($"world: {WorldChoice.Tested}");
         try
@@ -68,8 +70,8 @@ public partial class MusicTest : Node
 
     void Finish()
     {
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     static (float[] L, float[] R) Render(DroneMood mood, ulong seed, int seconds) => Render(new MusicWorld(mood, seed), default, seconds);
@@ -272,16 +274,17 @@ public partial class MusicTest : Node
 
     void Volumes()
     {
-        string path = Path.Combine(Path.GetTempPath(), $"galhack-volumes-{Guid.NewGuid():N}.json");
-        AudioSettings fresh = AudioSettings.Load(path);
-        Check(Mathf.IsEqualApprox(fresh.Get(AudioSettings.Master), 0.5f) && fresh.Get(AudioSettings.Music) == 1f, "the master starts at 50%");
-        fresh.Set(AudioSettings.Music, 0.3f);
-        fresh.Set(AudioSettings.Ambience, 2f);
+        // The volumes are kept in the game's one settings file (GameSettings.Audio), beside everything else it keeps.
+        string path = Path.Combine(Path.GetTempPath(), $"galhack-volumes-{Guid.NewGuid():N}.cfg");
+        GameSettings fresh = GameSettings.Load(path);
+        Check(Mathf.IsEqualApprox(fresh.Audio.Get(AudioSettings.Master), 0.5f) && fresh.Audio.Get(AudioSettings.Music) == 1f, "the master starts at 50%");
+        fresh.Audio.Set(AudioSettings.Music, 0.3f);
+        fresh.Audio.Set(AudioSettings.Ambience, 2f);
         fresh.Save(path);
-        AudioSettings loaded = AudioSettings.Load(path);
-        Check(Mathf.IsEqualApprox(loaded.Get(AudioSettings.Music), 0.3f) && loaded.Get(AudioSettings.Ambience) == 1f && Mathf.IsEqualApprox(loaded.Get(AudioSettings.Master), 0.5f), "the volumes come back, held to 0 to 1");
-        File.WriteAllText(path, "not json");
-        Check(Mathf.IsEqualApprox(AudioSettings.Load(path).Get(AudioSettings.Master), 0.5f), "a broken file means the defaults");
+        AudioSettings loaded = GameSettings.Load(path).Audio;
+        Check(Mathf.IsEqualApprox(loaded.Get(AudioSettings.Music), 0.3f) && loaded.Get(AudioSettings.Ambience) == 1f && Mathf.IsEqualApprox(loaded.Get(AudioSettings.Master), 0.5f), "the volumes come back from the settings file, held to 0 to 1");
+        File.WriteAllText(path, "not a settings file [");
+        Check(Mathf.IsEqualApprox(GameSettings.Load(path).Audio.Get(AudioSettings.Master), 0.5f), "a broken file means the defaults");
         File.Delete(path);
 
         var wind = new AudioStreamPlayer { Name = "Wind" };
@@ -320,22 +323,15 @@ public partial class MusicTest : Node
     void Moods()
     {
         ulong seed = WorldChoice.Tested.Seed;
-        Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Temperate, 0, Modifier.None)) == DroneMood.Temperate, "a temperate world plays temperate");
-        Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Temperate, 0, Modifier.Archipelago)) == DroneMood.Ocean, "an island world plays ocean");
-        Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Alien, 1, Modifier.None)) == DroneMood.Swamp, "the alien swamp plays swamp");
-        Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Lava, 0, Modifier.None)) == DroneMood.Lava, "lava plays lava");
-        Check(MusicScenes.MoodOf(new PlanetSpec(seed, Archetype.Temperate, 0, Modifier.None), bloom: true) == DroneMood.Hollow, "a Bloom-taken world plays the Hollow");
+        Check(MusicScenes.MoodOf(PlanetSpec.Roll(seed, Archetype.Temperate, 0) with { Modifiers = Modifier.None }) == DroneMood.Temperate, "a temperate world plays temperate");
+        Check(MusicScenes.MoodOf(PlanetSpec.Roll(seed, Archetype.Temperate, 0) with { Modifiers = Modifier.Archipelago }) == DroneMood.Ocean, "an island world plays ocean");
+        Check(MusicScenes.MoodOf(PlanetSpec.Roll(seed, Archetype.Alien, 1) with { Modifiers = Modifier.None }) == DroneMood.Swamp, "the alien swamp plays swamp");
+        Check(MusicScenes.MoodOf(PlanetSpec.Roll(seed, Archetype.Lava, 0) with { Modifiers = Modifier.None }) == DroneMood.Lava, "lava plays lava");
+        PlanetSpec bare = PlanetSpec.Roll(seed, Archetype.Barren, 0, 8);
+        Check(bare.Airless && MusicScenes.MoodOf(bare) == DroneMood.Airless, $"a world with no air plays the airless drone ({bare}: {MusicScenes.MoodOf(bare)})");
+        Check(MusicScenes.MoodOf(PlanetSpec.Roll(seed, Archetype.Temperate, 0) with { Modifiers = Modifier.None }, bloom: true) == DroneMood.Hollow, "a Bloom-taken world plays the Hollow");
         Check(MusicScenes.GroundOf(Biome.Forest) == MusicGround.Forest && MusicScenes.GroundOf(Biome.Dunes) == MusicGround.Dry && MusicScenes.GroundOf(Biome.Glacier) == MusicGround.Snow, "biomes fall into their ground families");
         Check(MusicScenes.DayOf(0.5) == DayPart.Day && MusicScenes.DayOf(0.0) == DayPart.Night && MusicScenes.DayOf(0.25) == DayPart.Dawn && MusicScenes.DayOf(0.77) == DayPart.Dusk, "the clock falls into parts of the day");
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else
-        {
-            _failures++;
-            GD.Print($"FAIL: {what}");
-        }
-    }
 }

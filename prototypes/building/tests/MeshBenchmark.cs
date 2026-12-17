@@ -10,28 +10,40 @@ namespace BlockBuilding;
 
 /// <summary>
 /// Meshing checks and timings: a few exact triangle counts, then a 20,000-block structure meshed
-/// from scratch and edited one block at a time (each edit rebuilds only its dirty chunks).
+/// from scratch. (What one block edited costs in play is the slice's BlockFreezeTest.)
 /// </summary>
 public static class MeshBenchmark
 {
     public static void Run(Catalogue cat, Action<bool, string> check)
     {
-        GridDef large = cat.Grid(GridSize.Large);
         BlockType steel = cat.Type("steel"), hardened = cat.Type("hardened"), combat = cat.Type("combat"), glass = cat.Type("glass");
 
         // Exact counts on tiny cases.
-        var one = new Structure(cat, large);
+        var one = new Structure(cat);
         one.Set(Int3.Zero, Building.Make(one, steel));
         check(Triangles(one) == 12, "a lone cube is 6 quads");
         for (int x = 1; x < 8; x++) one.Set(new Int3(x, 0, 0), Building.Make(one, steel));
         check(Triangles(one) == 12, "a row of 8 identical cubes greedy-merges to 6 quads");
         one.Set(new Int3(3, 0, 0), Building.Make(one, hardened));
         check(Triangles(one) > 12 && Triangles(one) <= 28, $"a different material splits the merge ({Triangles(one)} triangles)");
-        var slope = new Structure(cat, large);
+        var slope = new Structure(cat);
         slope.Set(Int3.Zero, Building.Make(slope, steel, cat.Shape("slope")));
         check(Triangles(slope) == 8, "a slope is 2 squares, 1 ramp and 2 triangles (8 triangles)");
         slope.Set(new Int3(0, 0, 1), Building.Make(slope, steel));
         check(Triangles(slope) == 16, "a slope's full back face hides the cube face behind it, and vice versa");
+
+        // A 1,000-block hull in paint: what a hull costs the renderer (one surface is one draw call).
+        var hull = BigStructure(cat, 1000);
+        int hullTris = 0, hullDraws = 0;
+        foreach (Int3 c in hull.Chunks.Keys.ToList())
+        {
+            ChunkMeshData data = ChunkMesher.Build(hull, c);
+            hullTris += (data.Opaque.Indices.Count + data.Glass.Indices.Count) / 3;
+            ArrayMesh mesh = ChunkMesher.ToMesh(data);
+            hullDraws += mesh?.GetSurfaceCount() ?? 0;
+            mesh?.Dispose();
+        }
+        GD.Print($"      1,000-block hull: {hull.Count} blocks, {hullTris} triangles, {hullDraws} draw calls in {hull.Chunks.Count} chunks");
 
         // The big one.
         var s = BigStructure(cat, 20_000);
@@ -63,36 +75,12 @@ public static class MeshBenchmark
         total.Stop();
         s.DirtyChunks.Clear();
 
-        // Single-block edits: knock out or add a block, then remesh what it dirtied.
-        var rng = new Random(7);
-        var (min, max) = s.Bounds();
-        var edits = new List<double>();
-        int remeshed = 0;
-        for (int i = 0; i < 60; i++)
-        {
-            var p = new Int3(rng.Next(min.X, max.X + 1), rng.Next(min.Y, max.Y + 1), rng.Next(min.Z, max.Z + 1));
-            if (p == s.Core) continue;
-            var sw = Stopwatch.StartNew();
-            if (s.Has(p)) s.Clear(p);
-            else s.Set(p, Building.Make(s, steel));
-            foreach (Int3 c in s.DirtyChunks)
-            {
-                ChunkMesher.ToMesh(ChunkMesher.Build(s, c))?.Dispose();
-                remeshed++;
-            }
-            s.DirtyChunks.Clear();
-            sw.Stop();
-            edits.Add(sw.Elapsed.TotalMilliseconds);
-        }
-
         GD.Print($"      {blocks} blocks in {chunks} chunks of 16³, {triangles:N0} triangles, {boxes} collider boxes, {hulls} convex hulls");
         GD.Print($"      full build: {total.Elapsed.TotalMilliseconds:0.0} ms total ({buildMs:0.0} ms meshing, {uploadMs:0.0} ms making ArrayMeshes), " +
                  $"{times.Average():0.00} ms average per chunk, {times.Max():0.00} ms worst chunk");
         GD.Print($"      first (cold, JIT compiling) pass: {cold.Elapsed.TotalMilliseconds:0.0} ms");
-        GD.Print($"      single-block edit: {edits.Average():0.00} ms average, {edits.Max():0.00} ms worst ({remeshed / (double)edits.Count:0.0} chunks rebuilt per edit)");
         check(blocks >= 20_000, $"benchmark structure has {blocks} blocks");
         check(total.Elapsed.TotalMilliseconds < 3000, $"a 20,000-block structure meshes in {total.Elapsed.TotalMilliseconds:0} ms");
-        check(edits.Average() < 16, $"a single-block edit remeshes within a 60 fps frame ({edits.Average():0.0} ms)");
     }
 
     static int Triangles(Structure s)
@@ -112,11 +100,11 @@ public static class MeshBenchmark
     /// </summary>
     public static Structure BigStructure(Catalogue cat, int target)
     {
-        var s = new Structure(cat, cat.Grid(GridSize.Large)) { Name = "Benchmark" };
+        var s = new Structure(cat) { Name = "Benchmark" };
         var rng = new Random(1977);
         BlockType[] armour = { cat.Type("steel"), cat.Type("hardened"), cat.Type("combat") };
         BlockType glass = cat.Type("glass");
-        BlockType[] parts = { cat.Type("thruster"), cat.Type("generator"), cat.Type("container"), cat.Type("cpuext") };
+        BlockType[] parts = { cat.Type("thruster-t1"), cat.Type("generator-t1"), cat.Type("container-t1") };
         ushort[] paints =
         {
             0,

@@ -1,9 +1,13 @@
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Deco;
 using GalHack.Deco.Engine;
 using GalHack.Items;
+using Planets.Gen;
+using Planets.Look;
 using Vector2 = System.Numerics.Vector2;
 using Vector3 = System.Numerics.Vector3;
 
@@ -26,12 +30,16 @@ public partial class ArrangeTest : TestBase
 
     static readonly string[] States = { "active", "abandoned", "infested", "ruined" };
 
+    /// <summary>The run's seed: --seed=N replays its rolls.</summary>
+    static readonly ulong RunSeed = Godot.OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+
     protected override void RunAll()
     {
         Run("Arrangement data loads and resolves", TestData);
         Run("Generic POI props map to pieces", TestProps);
         Run("POI rooms dress", TestPoiRooms);
         Run("Same seed, same placements and disorder", TestDeterminism);
+        Run("Dressed on 8 threads at once, as dressed alone", TestThreads);
         Run("Rooms: no overlaps, nothing in a wall, doorways and paths clear", TestRooms);
         Run("Templates arrange pieces as used", TestTemplates);
         Run("Disorder follows the state and age", TestDisorder);
@@ -73,9 +81,11 @@ public partial class ArrangeTest : TestBase
     {
         foreach (var (roomId, set) in _arr.Rooms)
         {
-            var room = new DecoRoom { Width = 9, Depth = 7, RoomId = roomId, Doors = { new DecoDoor(DecoWall.South, 4.5f, 2f) }, Seed = DecoHash.Fnv(roomId), State = "abandoned" };
+            var room = new DecoRoom { Width = 9, Depth = 7, RoomId = roomId, Doors = { new DecoDoor(DecoWall.South, 4.5f, 2f) }, Seed = Hash.Of(roomId), State = "abandoned" };
             DecoPlan plan = _poi.Dress(room);
-            Check(room.Set == set && plan.Placements.Count >= 2, $"POI room '{roomId}' dresses from '{set}' ({plan.Placements.Count} pieces)");
+            // A room may name a recipe: it furnishes from the recipe's own set.
+            string expect = _arr.Recipes.TryGetValue(set, out DecoSetPlan recipe) ? recipe.Set : set;
+            Check(room.Set == expect && plan.Placements.Count >= 2, $"POI room '{roomId}' dresses from '{set}' ({plan.Placements.Count} pieces)");
         }
         var precursor = new DecoRoom { Width = 9, Depth = 7, RoomId = "lab", Doors = { new DecoDoor(DecoWall.South, 4.5f, 2f) } };
         _poi.Dress(precursor, kit: "precursor");
@@ -86,10 +96,15 @@ public partial class ArrangeTest : TestBase
     {
         var room = new DecoRoom { Width = w, Depth = d, Set = set, RoomId = recipe, State = state, Seed = seed };
         room.Doors.Add(new DecoDoor(DecoWall.South, w * 0.5f, 1.6f));
-        if (doors >= 2) room.Doors.Add(new DecoDoor(DecoWall.North, w * 0.3f, 1.4f));
+        if (doors >= 2 && d >= 4) room.Doors.Add(new DecoDoor(DecoWall.North, w * 0.3f, 1.4f));
         if (doors >= 3) room.Doors.Add(new DecoDoor(DecoWall.East, d * 0.5f, 1.4f));
         return room;
     }
+
+    static readonly (float w, float d)[] Sizes = { (6, 5), (10, 8), (14, 10), (20, 3) };
+
+    /// <summary>Every set's own mix and every recipe, as a room names them.</summary>
+    List<(string set, string recipe)> Mixes() => _arr.Sets.Keys.Select(s => (set: s, recipe: (string)null)).Concat(_arr.Recipes.Select(r => (set: r.Value.Set, recipe: r.Key))).ToList();
 
     void TestDeterminism()
     {
@@ -111,6 +126,95 @@ public partial class ArrangeTest : TestBase
         Check(other.Dress(MakeRoom("office", null, 10, 8, 2, "abandoned", 7)).Fingerprint() == _poi.Dress(MakeRoom("office", null, 10, 8, 2, "abandoned", 7)).Fingerprint(), "a second forge and planner agree");
     }
 
+    const int Threads = 8;
+
+    /// <summary>
+    /// The game dresses places on workers and hulks on tasks, many at once, through its one DecoPoi and one library: a room or
+    /// site dressed while others are is furnished piece for piece as it is alone, and none throws. (One planner shared by every
+    /// dressing mixed their working lists: a hulk's build threw in DecoRules.Unreached.) The library's caches, filled from
+    /// every worker at once on a new game, give each look as they do filled alone.
+    /// </summary>
+    void TestThreads()
+    {
+        Note($"rooms, sites and looks rolled from seed {RunSeed} (--seed={RunSeed} replays them)");
+        Random roll = Rolls.From(RunSeed);
+        var mixes = Mixes();
+        string[] sites = _arr.Sites.Keys.ToArray();
+        var make = new List<Func<DecoRoom>>();
+        for (int i = 0; i < 64; i++)
+        {
+            var (set, recipe) = mixes[roll.Next(mixes.Count)];
+            var (w, d) = Sizes[roll.Next(Sizes.Length)];
+            int doors = 1 + roll.Next(3);
+            string state = States[roll.Next(States.Length)];
+            ulong seed = (ulong)roll.NextInt64();
+            // Most in a world's paint, as a place's rooms are (their pieces' tints made as they are dressed), some open to the weather.
+            DecoRgb? trim = roll.Next(4) > 0 ? DecoRgb.Hex($"{roll.Next(0x1000000):x6}") : null;
+            bool exposed = roll.Next(3) == 0;
+            make.Add(() => { DecoRoom r = MakeRoom(set, recipe, w, d, doors, state, seed); r.KitTrim = trim; r.Exposed = exposed; return r; });
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            string site = sites[roll.Next(sites.Length)], state = States[roll.Next(States.Length)];
+            var tech = (DecoTech)roll.Next(3);
+            ulong seed = (ulong)roll.NextInt64();
+            make.Add(() => _poi.SiteRoom(site, seed, tech, state));
+        }
+        static string Dress(DecoPoi poi, DecoRoom r) => (r.Outdoor ? poi.DressSite(r) : poi.Dress(r)).Fingerprint();
+        // At once on a fresh library, its caches filling from every thread, as a new game's workers find it.
+        var shared = new DecoPoi(new DecoForge(DataPaths.Deco), _arr);
+        Agree(make.Select(m => Dress(_poi, m())).ToArray(), i => Dress(shared, make[i]()), i => make[i]().ToString(),
+            $"{make.Count} rooms and sites dressed on {Threads} threads at once through one DecoPoi: each furnished piece for piece as when dressed alone");
+
+        // Every piece's shape (standing and fallen, fresh and weathered), its paint and a kit's tint of it, asked of a fresh library.
+        var looks = DataPaths.Deco.Pieces.Where(p => DecoForge.HasBuilder(p.Id))
+            .SelectMany(p => p.Falls.Prepend(DecoFall.None).SelectMany(f => new[] { (Piece: p, Fall: f, Old: false), (Piece: p, Fall: f, Old: true) }))
+            .OrderBy(_ => roll.Next()).ToArray();
+        DecoRgb kit = DecoRgb.Hex($"{roll.Next(0x1000000):x6}");
+        string Look(DecoForge f, int i)
+        {
+            var (p, fall, old) = looks[i];
+            DecoForge.Shape s = f.ShapeOf(p.Id, DecoState.Intact, fall, false, old ? DecoAge.OldWorld : DecoAge.Fresh, old);
+            string tint = $"{p.Palette}+kit{kit.ToHex()}";
+            f.AddPalette(f.Palette(p.Palette).Tinted(null, kit, tint));
+            return $"{s.Min} {s.Max} {f.Palette(tint)[DecoSlot.Trim].ToHex()}";
+        }
+        DecoForge one = new(DataPaths.Deco), all = new(DataPaths.Deco);
+        Agree(Enumerable.Range(0, looks.Length).Select(i => Look(one, i)).ToArray(), i => Look(all, i), i => $"{looks[i].Piece.Id}/{looks[i].Fall}",
+            $"{looks.Length} looks a new game's {Threads} workers ask a fresh library for at once (shapes, paints, kit tints): each as asked alone");
+    }
+
+    /// <summary>
+    /// Asks every item of <paramref name="alone"/> again on <see cref="Threads"/> threads started at once: each answer must be its
+    /// twin, and none may throw or hang. Notes the first that differs and the first faults.
+    /// </summary>
+    static void Agree(string[] alone, Func<int, string> together, Func<int, string> name, string what)
+    {
+        var got = new string[alone.Length];
+        var faults = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        int next = -1;
+        var start = new System.Threading.Barrier(Threads);
+        var workers = Enumerable.Range(0, Threads).Select(_ => new System.Threading.Thread(() =>
+        {
+            start.SignalAndWait();
+            for (int i; (i = System.Threading.Interlocked.Increment(ref next)) < alone.Length;)
+                try { got[i] = together(i); }
+                catch (Exception e) { faults.Enqueue($"{name(i)}: {e.GetType().Name} {e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("GalHack.Deco"))?.Trim()}"); }
+        }) { IsBackground = true }).ToList();
+        workers.ForEach(t => t.Start());
+        bool finished = workers.All(t => t.Join(TimeSpan.FromMinutes(2)));
+        var differ = Enumerable.Range(0, alone.Length).Where(i => got[i] != null && got[i] != alone[i]).ToList();
+        if (differ.Count > 0)
+        {
+            string[] a = alone[differ[0]].Split('\n'), b = got[differ[0]].Split('\n');
+            int k = 0;
+            while (k < a.Length && k < b.Length && a[k] == b[k]) k++;
+            Note($"{name(differ[0])}: line {k} alone '{(k < a.Length ? a[k] : "(none)")}', together '{(k < b.Length ? b[k] : "(none)")}'");
+        }
+        foreach (string f in faults.Take(3)) Note(f);
+        Check(finished && got.All(g => g != null) && differ.Count == 0, $"{what}, none threw ({faults.Count} threw, {differ.Count} differ{(finished ? "" : ", some never finished")})");
+    }
+
     // ---- independent checks ------------------------------------------------------------------------
 
     /// <summary>Every rule a dressed room must keep, checked without the planner's own raster. Returns the failures.</summary>
@@ -126,15 +230,34 @@ public partial class ArrangeTest : TestBase
                 bad.Add($"{pls[i]} pokes outside the room");
             var (lo, hi) = DecoLayout.Heights(_forge, pls[i]);
             if (lo < -0.002f || (!room.Outdoor && hi > room.Height + 0.01f)) bad.Add($"{pls[i]} is through the floor or ceiling ({lo:0.00}..{hi:0.00})");
+            // What is set on another sits on that one's top as it is drawn under it (dented, burnt or grown over), not its declared height.
             if (pls[i].Support >= 0)
             {
                 DecoPlacement s = pls[pls[i].Support];
-                DecoPiece sp = _forge.Catalogue.Piece(s.Piece);
-                if (!rects[pls[i].Support].Contains(new Vector2(pls[i].X, pls[i].Z)) || MathF.Abs(pls[i].Y - (s.Y + sp.Surface)) > 0.01f)
-                    bad.Add($"{pls[i]} doesn't sit on {s}");
+                var (dmin, dmax) = _forge.Bounds(pls[i].Look);
+                float? top = DecoLayout.TopUnder(_forge, s, DecoLayout.RectOf(dmin, dmax, pls[i].X, pls[i].Z, pls[i].Yaw));
+                if (!rects[pls[i].Support].Contains(new Vector2(pls[i].X, pls[i].Z)) || top is not float y || MathF.Abs(pls[i].Y - y) > 0.001f)
+                    bad.Add($"{pls[i]} doesn't sit on {s} (its top there {top:0.000})");
             }
             for (int j = i + 1; j < pls.Count; j++)
                 if (DecoLayout.Clash(_forge, pls[i], pls[j])) bad.Add($"{pls[i]} overlaps {pls[j]}");
+            // In a room, what stands on the floor over a rug stands wholly on its cloth and on its top: never through it (its
+            // feet and the shards it lays in the rug's own plane), never half on, half off. (Anything else walked over, a site's
+            // scar or track or a mine's rails, is ground: what is laid across it lies as it was laid.)
+            if (!room.Outdoor && pls[i].Support < 0 && _forge.Catalogue.Piece(pls[i].Piece).Has("rug"))
+            {
+                DecoForge.Shape cloth = _forge.ShapeOf(pls[i].Piece, pls[i].State, pls[i].Fall, pls[i].Doors, pls[i].Age, pls[i].Exposed);
+                DecoRect lay = DecoLayout.RectOf(cloth.Min, cloth.Max, pls[i].X, pls[i].Z, pls[i].Yaw);
+                float top = pls[i].Y + cloth.Max.Y;
+                for (int j = 0; j < pls.Count; j++)
+                {
+                    if (j == i || pls[j].Support >= 0 || pls[j].Assembly >= 0 && pls[j].Assembly == pls[i].Assembly
+                        || _forge.Catalogue.Piece(pls[j].Piece) is not { WalkOver: false, Mount: DecoMount.Floor or DecoMount.Top }
+                        || !lay.Shrink(0.01f).Overlaps(rects[j].Shrink(0.01f))) continue;
+                    bool on = rects[j].Shrink(0.002f).Corners().All(lay.Contains);
+                    if (!on || pls[j].Y < top - 1e-4f) bad.Add($"{pls[j]} stands {(on ? "through" : "half on")} {pls[i]} (its top {top:0.000})");
+                }
+            }
             if (pls[i].Support < 0)
                 foreach (DecoDoor d in room.Doors)
                     if (room.Apron(d, room.Outdoor ? 0.6f : 0.9f, 0).Overlaps(rects[i].Shrink(0.02f))) bad.Add($"{pls[i]} stands in the doorway at {d.Wall} {d.Offset}");
@@ -153,7 +276,8 @@ public partial class ArrangeTest : TestBase
         DecoRoom room = plan.Room;
         if (room.Doors.Count == 0) return true;
         _paths++;
-        float step = room.Outdoor ? 0.25f : 0.1f, half = room.Agent / 2;
+        // Indoors on a 5 cm grid: it holds every agent spot on the planner's quarter-metre cells, so a corridor exactly an agent wide is found.
+        float step = room.Outdoor ? 0.25f : 0.05f, half = room.Agent / 2;
         var blockers = plan.Placements.Where(p => DecoLayout.Blocks(_forge, p)).Select(p => DecoLayout.Footprint(_forge, p).Shrink(0.01f)).ToList();
         int nx = (int)((room.Width - 2 * half) / step) + 1, nz = (int)((room.Depth - 2 * half) / step) + 1;
         if (nx <= 0 || nz <= 0) return false;
@@ -201,26 +325,27 @@ public partial class ArrangeTest : TestBase
         return room.Doors.Skip(1).All(d => Starts(d).Any(s => seen[s]));
     }
 
+    ulong _print = 14695981039346656037UL;
+
     void TestRooms()
     {
-        var sizes = new (float w, float d)[] { (6, 5), (10, 8), (14, 10), (20, 3) };
-        var mixes = _arr.Sets.Keys.Select(s => (set: s, recipe: (string)null)).Concat(_arr.Recipes.Select(r => (set: r.Value.Set, recipe: r.Key))).ToList();
         int failures = 0;
-        foreach (var (set, recipe) in mixes)
-            foreach (var (w, d) in sizes)
+        foreach (var (set, recipe) in Mixes())
+            foreach (var (w, d) in Sizes)
                 foreach (int doors in new[] { 1, 2, 3 })
                     foreach (string state in States)
                         for (ulong seed = 1; seed <= 2; seed++)
                         {
                             DecoRoom room = MakeRoom(set, recipe, w, d, doors, state, seed * 1000 + (ulong)(w * 10 + d));
-                            if (d < 4) room.Doors.RemoveAll(x => x.Wall == DecoWall.North);
                             DecoPlan plan = _poi.Dress(room);
+                            _print = unchecked(_print * 1099511628211UL ^ Hash.Of(plan.Fingerprint()));
                             _rooms++;
                             _placements += plan.Placements.Count;
                             List<string> bad = Audit(plan);
                             if (bad.Count > 0 && failures++ < 8) foreach (string b in bad.Take(3)) Note($"{room}: {b}");
                             Check(bad.Count == 0, $"{recipe ?? set} {w}x{d} {doors} doors {state} seed {seed}: legal ({bad.Count} problems)");
                         }
+        Note($"every room's plan, one fingerprint: {_print:X16}");
         Note($"{_rooms} rooms dressed and audited, {_placements} placements, {_paths} independent path searches");
     }
 
@@ -299,7 +424,7 @@ public partial class ArrangeTest : TestBase
             foreach (DecoTech tech in new[] { DecoTech.Low, DecoTech.Mid, DecoTech.High })
                 foreach (string state in new[] { "active", "abandoned", "ruined" })
                 {
-                    DecoRoom room = _poi.SiteRoom(site, DecoHash.Fnv(site) + (ulong)tech * 17, tech, state);
+                    DecoRoom room = _poi.SiteRoom(site, Hash.Of(site) + (ulong)tech * 17, tech, state);
                     DecoPlan plan = _poi.DressSite(room);
                     sites++;
                     var bad = Audit(plan);
@@ -345,13 +470,23 @@ public partial class ArrangeTest : TestBase
                 }
     }
 
+    static readonly (string Label, DecoTellKind Kind, int Shape, float Radius)[] TellRows =
+    {
+        ("OUTCROP: SLABS", DecoTellKind.Outcrop, 0, 1.6f), ("OUTCROP: BEDROCK", DecoTellKind.Outcrop, 1, 1.6f), ("OUTCROP: BOULDERS", DecoTellKind.Outcrop, 2, 1.8f),
+        ("FRACTURE", DecoTellKind.Fracture, 0, 1.4f), ("SCREE", DecoTellKind.Scree, 0, 1.4f),
+    };
+
+    /// <summary>Every ore in its own colour and glow (planet-generator's DepositLook), with and without glints.</summary>
     void TestOreTells()
     {
-        foreach (var (name, hex, glow, glints) in Showroom.Ores)
-            foreach (var (label, kind, shape, radius) in Showroom.TellRows)
+        foreach (DepositKind ore in Enum.GetValues<DepositKind>())
+        foreach (bool glints in new[] { false, true })
+            foreach (var (label, kind, shape, radius) in TellRows)
             {
-                DecoMeshData a = DecoOreTells.Build(kind, DecoRgb.Hex(hex), glow, glints, 11, radius, null, shape);
-                DecoMeshData b = DecoOreTells.Build(kind, DecoRgb.Hex(hex), glow, glints, 11, radius, null, shape);
+                Rgb c = DepositLook.Color(ore);
+                string name = glints ? $"{ore} (glints)" : ore.ToString();
+                DecoMeshData a = DecoOreTells.Build(kind, new DecoRgb(c.R, c.G, c.B), DepositLook.Glow(ore), glints, 11, radius, null, shape);
+                DecoMeshData b = DecoOreTells.Build(kind, new DecoRgb(c.R, c.G, c.B), DepositLook.Glow(ore), glints, 11, radius, null, shape);
                 Check(a.Triangles > 0 && a.Triangles == b.Triangles && a.Min == b.Min, $"{name} {label}: built, and the same from the same seed");
                 Check(a.Min.Y > (kind == DecoTellKind.Scree ? -0.05f : -0.001f) && a.Min.Y < 0.01f, $"{name} {label}: sits on the ground, pebbles bedded in no deeper than 5 cm (lowest {a.Min.Y:0.000})");
                 Check(MathF.Max(MathF.Max(-a.Min.X, a.Max.X), MathF.Max(-a.Min.Z, a.Max.Z)) <= radius * 1.6f + 0.2f, $"{name} {label}: within its size");

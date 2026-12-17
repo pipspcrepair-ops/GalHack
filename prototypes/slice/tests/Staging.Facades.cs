@@ -19,7 +19,7 @@ public sealed partial class Staging
 {
     IEnumerable<int> FacadeView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.5);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.5));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         string dir = _args.GetValueOrDefault("dir", "."), tag = _args.GetValueOrDefault("tag", "shot");
@@ -29,12 +29,12 @@ public sealed partial class Staging
         GD.Print($"families here: {string.Join(" ", planet.Pois.Select(s => s.Family.Id).Distinct().OrderBy(s => s))}");
         string wanted = _args.GetValueOrDefault("families", "all");
         IEnumerable<PoiSite> pick = wanted == "all"
-            ? planet.Pois.GroupBy(s => s.Family.Id).Select(g => g.OrderBy(s => _game.Places.DistanceTo(s, from)).First())
-            : wanted.Split(',').Select(f => planet.Pois.Where(s => s.Family.Id == f).OrderBy(s => _game.Places.DistanceTo(s, from)).FirstOrDefault()).Where(s => s != null);
+            ? planet.Pois.GroupBy(s => s.Family.Id).Select(g => g.OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).First())
+            : wanted.Split(',').Select(f => planet.Pois.Where(s => s.Family.Id == f).OrderBy(s => _game.Zone.Places.DistanceTo(s, from)).FirstOrDefault()).Where(s => s != null);
         foreach (PoiSite site in pick.Take((int)Num("max", 8)).ToList())
         {
             foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
-            Place p = _game.Places.PlaceOf(site);
+            Place p = _game.Zone.Places.PlaceOf(site);
             var cells = p?.Inst.Blocks.Blocks().Where(b => b.Block.Role is Role.Wall or Role.Window && b.Cell.Y >= 0).Select(b => b.Cell).ToList();
             if (cells == null || cells.Count == 0) { GD.Print($"{site.Family.Id}: nothing above ground"); continue; }
             var heart = cells.GroupBy(c => (c.X >> 4, c.Z >> 4)).OrderByDescending(g => g.Count()).First().ToList();
@@ -76,7 +76,7 @@ public sealed partial class Staging
     Vector3 StandOff(Vector3 wall, Vector3 way, float dist)
     {
         Vector3 eye = wall + way * dist;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;
         return eye;
     }
 

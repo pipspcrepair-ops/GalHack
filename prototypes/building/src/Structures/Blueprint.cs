@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using GalHack.Claims;
 
 namespace GalHack.Structures;
 
@@ -10,10 +11,22 @@ namespace GalHack.Structures;
 public sealed class BlueprintBlock
 {
     public Int3 Pos;
+    /// <summary>Its type's id, its shape (armour) or style (a component) as written, and its rot.</summary>
     public string Type, Shape, Rot;
     public string[] Paint; // six face paint names (+x -x +y -y +z -z), "-" for unpainted; null when unpainted
     public float? Hp;
     public BlockFlags Flags;
+    public LightSettings? Light;
+    /// <summary>A core's claim (claim=), none when left out.</summary>
+    public Claim Claim;
+    /// <summary>Its own ID (id=, its record's: <see cref="BlockRecord"/>), 0 when left out.</summary>
+    public ulong Id;
+    /// <summary>How it broke (broken=, its record's: <see cref="Breakage"/>), null for a whole one.</summary>
+    public Breakage? Broke;
+    /// <summary>Whose it is (owner=, a locker's sleeper: <see cref="BlockRecord.Owner"/>), 0 when left out (nobody's).</summary>
+    public ulong Owner;
+    /// <summary>What it holds of its own (held=id:n,id:n, a locker's contents: <see cref="BlockRecord.Held"/>), null when left out.</summary>
+    public Dictionary<string, int> Held;
     public int Line;
 }
 
@@ -23,10 +36,13 @@ public sealed class BlueprintData
     public string Schema;
     public int Version;
     public string Name = "Unnamed";
-    public string Grid = "large";
-    public CoreMode Mode = CoreMode.Capital;
+    public string Grid = "1m";
+    public CoreMode Mode = CoreMode.Flight;
     public bool Gravity = true;
     public double Cargo;
+    /// <summary>The toolbar's arrangement ("bar", '-' an empty slot), or null; and the systems switched off ("off").</summary>
+    public string[] Bar;
+    public readonly List<string> Off = new();
     public readonly List<(string name, Paint paint, int line)> Paints = new();
     public readonly List<BlueprintBlock> Blocks = new();
     public readonly List<string> Errors = new();
@@ -39,12 +55,17 @@ public sealed class BlueprintData
 ///   schema galhack.blueprint
 ///   version 1
 ///   name "Foss Lancer"
-///   grid large                       # large (2 m) or small (0.5 m)
-///   mode capital                     # base or capital
+///   grid 1m                          # the one grid; old "large" and "small" files load on it as they are
+///   mode flight                      # base, hover or flight (old capital and vessel read as flight)
+///   bar spotlights guns.gatling - - - - life-support gravity   # the pilot's toolbar, a key per slot, '-' empty
+///   off fabricators                  # systems switched off
 ///   paint hull base=e9dfc4 grime=1   # base accent pattern texture stencil grime
-///   block 0 1 0 core
+///   block 0 1 0 core claim=sleepers  # a core's claim, a faction's id (none when left out: a design is nobody's)
 ///   block -3..3 0 -8..8 steel paint=hull
 ///   block 4 1 0 hardened slope rot=+y+x paint=hull,stripe,hull,hull,hull,hull
+///   block 2 1 0 generator-t1 b       # a component's style after its id, as armour's shape (A, the type itself, when left out)
+///   block 0 1 2 cryopod alt id=9f3c0a51d2e47b68   # in its other mode (a dead pod); its own ID, its structure's record's only
+///   block 3 1 0 locker rot=+y+x owner=00000000000a0002 held=iron-plate:12   # whose it is and what it holds, its structure's record's only
 ///
 /// Coordinates are cells (x right, y up, -z forward) and a..b is an inclusive range. rot gives
 /// where the block's up and forward point (default +y-z). paint is one name for all faces or six
@@ -61,11 +82,12 @@ public static class Blueprint
     // ---- Loading ----------------------------------------------------------------------------
 
     /// <summary>Parses, validates and builds. Returns null (and the errors) if the blueprint is bad.</summary>
-    public static Structure Load(string text, Catalogue catalogue, out List<string> errors, string owner = Building.DefaultOwner)
+    public static Structure Load(string text, Catalogue catalogue, out List<string> errors)
     {
         BlueprintData data = Parse(text);
+        OldDoorTops(data, catalogue);
         errors = Validate(data, catalogue);
-        return errors.Count > 0 ? null : Build(data, catalogue, owner);
+        return errors.Count > 0 ? null : Build(data, catalogue);
     }
 
     public static BlueprintData Parse(string text)
@@ -93,8 +115,8 @@ public static class Blueprint
                 case "name": data.Name = Arg(1) ?? ""; break;
                 case "grid": data.Grid = Arg(1); break;
                 case "mode":
-                    if (Enum.TryParse(Arg(1), true, out CoreMode mode) && !int.TryParse(Arg(1), out _)) data.Mode = mode;
-                    else Error($"mode must be base, capital, vessel or hover, not '{Arg(1)}'");
+                    if (CoreModes.TryParse(Arg(1), out CoreMode mode)) data.Mode = mode;
+                    else Error($"mode must be base, hover or flight, not '{Arg(1)}'");
                     break;
                 case "gravity":
                     if (Arg(1) is "on" or "off") data.Gravity = Arg(1) == "on";
@@ -103,6 +125,14 @@ public static class Blueprint
                 case "cargo":
                     if (!double.TryParse(Arg(1), NumberStyles.Float, CultureInfo.InvariantCulture, out data.Cargo) || data.Cargo < 0)
                         Error("bad cargo amount");
+                    break;
+                case "bar":
+                    if (t.Count < 2 || t.Skip(1).Any(k => k != "-" && !IsName(k))) Error("bar needs a slot key or '-' for each slot");
+                    else data.Bar = t.Skip(1).Select(k => k == "-" ? null : k).ToArray();
+                    break;
+                case "off":
+                    if (t.Skip(1).Any(k => !IsName(k))) Error("off needs system names");
+                    else data.Off.AddRange(t.Skip(1));
                     break;
                 case "paint": ParsePaint(t, line, data, Error); break;
                 case "block": total += ParseBlock(t, line, data, Error, total); break;
@@ -134,13 +164,18 @@ public static class Blueprint
                     if (Enum.TryParse(v, true, out Pattern pat) && !int.TryParse(v, out _)) p = p with { Pattern = pat };
                     else error($"unknown pattern '{v}'");
                     break;
-                case "texture":
-                    if (Enum.TryParse(v, true, out FaceTexture tex) && !int.TryParse(v, out _)) p = p with { Texture = tex };
-                    else error($"unknown texture '{v}'");
-                    break;
+                case "texture": break; // old paint lines named a surface; the plating owns that now
                 case "stencil":
                     if (v.Length == 1 && char.IsAsciiDigit(v[0])) p = p with { Stencil = (byte)v[0] };
                     else error($"stencil must be one digit, not '{v}'");
+                    break;
+                case "lamp":
+                    if (Enum.TryParse(v, true, out LampShape shape) && shape != LampShape.None && !int.TryParse(v, out _)) p = p with { Shape = shape };
+                    else error($"unknown lamp shape '{v}' (full strip panel border)");
+                    break;
+                case "light":
+                    if (LightSettings.TryParse(v, out LightSettings ls)) p = p with { Lamp = ls };
+                    else error($"bad light '{v}'");
                     break;
                 case "grime":
                     if (byte.TryParse(v, out byte g) && g <= 3) p = p with { Grime = g };
@@ -172,16 +207,58 @@ public static class Blueprint
             {
                 if (token == "open") proto.Flags |= BlockFlags.Open;
                 else if (token == "off") proto.Flags |= BlockFlags.Off;
+                else if (token == "alt") proto.Flags |= BlockFlags.Alt;
+                else if (token == "broken") (proto.Flags, proto.Broke) = (proto.Flags | BlockFlags.Broken, new Breakage(0));
                 else if (proto.Shape == null) proto.Shape = token;
                 else error($"unexpected '{token}'");
                 continue;
             }
             string key = kv[0], v = kv[1];
             if (key == "rot") proto.Rot = v;
+            else if (key == "id")
+            {
+                if (ulong.TryParse(v, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong id) && id != 0) proto.Id = id;
+                else error($"bad id '{v}' (hex digits, not 0)");
+            }
+            else if (key == "owner")
+            {
+                if (ulong.TryParse(v, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong owner) && owner != 0) proto.Owner = owner;
+                else error($"bad owner '{v}' (hex digits, not 0)");
+            }
+            else if (key == "held")
+            {
+                proto.Held = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (string pair in v.Split(','))
+                {
+                    string[] item = pair.Split(':', 2);
+                    if (item.Length == 2 && item[0].Length > 0 && int.TryParse(item[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0)
+                        proto.Held[item[0]] = proto.Held.GetValueOrDefault(item[0]) + n;
+                    else error($"bad held '{pair}' (item:count, count above 0)");
+                }
+            }
+            else if (key == "claim")
+            {
+                if (Claim.TryParse(v, out Claim claim) && claim != Claim.None) proto.Claim = claim;
+                else error($"bad claim '{v}' (a faction's id)");
+            }
             else if (key == "hp")
             {
                 if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float hp)) proto.Hp = hp;
                 else error($"bad hp '{v}'");
+            }
+            else if (key == "broken")
+            {
+                string[] broke = v.Split(':', 2);
+                double charge = 0;
+                if (byte.TryParse(broke[0], NumberStyles.None, CultureInfo.InvariantCulture, out byte lot) && lot < Breakage.Lots
+                    && (broke.Length == 1 || double.TryParse(broke[1], NumberStyles.Float, CultureInfo.InvariantCulture, out charge) && charge >= 0))
+                    (proto.Flags, proto.Broke) = (proto.Flags | BlockFlags.Broken, new Breakage(lot, broke.Length == 1 ? null : charge));
+                else error($"bad broken '{v}' (its draw, below {Breakage.Lots}, and the charge locked in it, MJ, if any)");
+            }
+            else if (key == "light")
+            {
+                if (LightSettings.TryParse(v, out LightSettings ls)) proto.Light = ls;
+                else error($"bad light '{v}' (use rrggbb:mode:speed:seed, modes steady pulse flicker strobe fade)");
             }
             else if (key == "paint")
             {
@@ -207,50 +284,64 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
                     });
         return (int)count;
     }
 
     /// <summary>
     /// Rejects bad data: syntax errors, a missing or second core, overlapping blocks, unknown
-    /// ids, and blocks that claim to belong to the structure but are not attached to its core.
+    /// ids, and blocks the one placement check refuses (<see cref="Building.Refusals"/>), each with its rule.
+    /// An old grid's data is first made to fit the 1 m grid, in place: see <see cref="OldGrids"/>.
     /// </summary>
     public static List<string> Validate(BlueprintData data, Catalogue catalogue)
     {
         var errors = new List<string>(data.Errors);
         if (data.Schema != SchemaName) errors.Add($"schema must be '{SchemaName}' (found '{data.Schema ?? "nothing"}')");
         if (data.Version != CurrentVersion) errors.Add($"unsupported version {data.Version} (expected {CurrentVersion})");
-        GridDef grid = catalogue.GridById(data.Grid ?? "");
-        if (grid == null) { errors.Add($"unknown grid '{data.Grid}'"); return errors; }
+        bool old = OldGrids.Contains(data.Grid);
+        if (data.Grid != catalogue.Grid.Id && !old) { errors.Add($"unknown grid '{data.Grid}'"); return errors; }
+        if (old) OldCellsMakeRoom(data, catalogue);
 
         var paintNames = new HashSet<string>(data.Paints.Select(p => p.name));
-        var scratch = new Structure(catalogue, grid);
+        var scratch = new Structure(catalogue);
         var lineOf = new Dictionary<Int3, int>();
+        var cellLine = new Dictionary<Int3, int>();
+        var ids = new HashSet<ulong>();
         int cores = 0;
         foreach (BlueprintBlock b in data.Blocks)
         {
             void Error(string what) => errors.Add($"line {b.Line}: {what}");
             if (!catalogue.TryGetType(b.Type, out BlockType type)) { Error($"unknown block id '{b.Type}'"); continue; }
-            ShapeDef shape = catalogue.Cube;
-            if (b.Shape != null)
-            {
-                if (!type.IsArmor) { Error($"'{b.Type}' is a component and takes no shape"); continue; }
-                if (!catalogue.TryGetShape(b.Shape, out shape)) { Error($"unknown shape '{b.Shape}'"); continue; }
-            }
+            if (Form(catalogue, b, type, out ShapeDef shape, out int style) is string wrong) { Error(wrong); continue; }
             int rot = Orientations.Identity;
             if (b.Rot != null && !Orientations.TryParse(b.Rot, out rot)) { Error($"bad rot '{b.Rot}' (up then forward, e.g. +y-z)"); continue; }
             if (b.Paint != null)
                 foreach (string name in b.Paint.Where(n => n != "-" && !paintNames.Contains(n)).Distinct())
                     Error($"unknown paint '{name}'");
-            if ((b.Flags & BlockFlags.Open) != 0 && !type.IsDoor) Error($"only doors can be open, not '{b.Type}'");
-            if ((b.Flags & BlockFlags.Off) != 0 && !type.IsLight) Error($"only lights can be off, not '{b.Type}'");
+            if ((b.Flags & BlockFlags.Open) != 0 && !type.Opens) Error($"only doors and cryopods can be open, not '{b.Type}'");
+            if ((b.Flags & BlockFlags.Off) != 0 && !type.Switches) Error($"only lights and turrets can be off, not '{b.Type}'");
+            if ((b.Flags & BlockFlags.Broken) != 0 && !type.Breaks) Error($"only a device that does a job breaks, not '{b.Type}'");
+            if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
+            if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
+            if ((b.Owner != 0 || b.Held != null) && !type.IsLocker) Error($"only a locker takes an owner or holds things of its own, not '{b.Type}'");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
-            Block block = Building.Make(scratch, type, shape, rot);
-            if (b.Hp is float hp && (hp <= 0 || hp > block.Hp + 0.05f)) Error($"hp {hp} is outside 0..{block.Hp:0.#}");
-            if (lineOf.TryGetValue(b.Pos, out int other)) { Error($"block at {b.Pos} overlaps the one from line {other}"); continue; }
+            Block block = Building.Make(scratch, type, shape, rot, style);
+            // An old id's hit points were the old block's: over today's full they load full (Build caps them).
+            if (b.Hp is float hp && (hp <= 0 || hp > block.Hp + 0.05f && b.Type == type.Id)) Error($"hp {hp} is outside 0..{block.Hp:0.#}");
+            // A block spanning several cells is saved at its anchor; its other cells are rebuilt here,
+            // and any of them landing on another block's cell is an error, never a silent overwrite.
+            int other = -1;
+            foreach (Int3 cell in scratch.CellsOf(b.Pos, block))
+                if (cellLine.TryGetValue(cell, out int taken)) { other = taken; break; }
+            if (other >= 0)
+            {
+                Error($"block at {b.Pos}{(type.Multi ? $" ({type.Size.X}x{type.Size.Y}x{type.Size.Z} cells)" : "")} overlaps the one from line {other}");
+                continue;
+            }
+            foreach (Int3 cell in scratch.CellsOf(b.Pos, block)) cellLine[cell] = b.Line;
             lineOf[b.Pos] = b.Line;
             if (type.IsCore) cores++;
             scratch.Set(b.Pos, block);
@@ -258,49 +349,122 @@ public static class Blueprint
 
         if (cores == 0) errors.Add("no core: every structure needs exactly one core block");
         if (cores > 1) errors.Add($"{cores} cores: a structure has exactly one");
-        if (cores == 1 && scratch.Core is Int3 core)
+        if (cores == 1)
         {
-            HashSet<Int3> attached = Connectivity.Reachable(scratch, core);
-            var detached = lineOf.Keys.Where(p => !attached.Contains(p)).OrderBy(p => lineOf[p]).ToList();
-            foreach (Int3 p in detached.Take(8))
-                errors.Add($"line {lineOf[p]}: block at {p} is not attached to the core");
-            if (detached.Count > 8) errors.Add($"... and {detached.Count - 8} more detached blocks");
+            // The one placement check (Building.Refusals), each refused block with its rule.
+            var refused = Building.Refusals(scratch).OrderBy(r => lineOf[r.At]).ToList();
+            // An old grid's block may have hung on one that gave way to a bigger block (OldCellsMakeRoom): it goes with it.
+            if (old)
+            {
+                var gone = refused.Where(r => r.Rule is PlaceError.NotAttached or PlaceError.NoSharedFace or PlaceError.NoPathToCore).Select(r => r.At).ToHashSet();
+                data.Blocks.RemoveAll(b => gone.Contains(b.Pos));
+                refused.RemoveAll(r => gone.Contains(r.At));
+            }
+            foreach (var (p, rule) in refused.Take(8))
+                errors.Add($"line {lineOf[p]}: {scratch.TypeOf(scratch.Get(p)).Id} at {p} is refused: {rule}");
+            if (refused.Count > 8) errors.Add($"... and {refused.Count - 8} more refused blocks");
         }
         return errors;
     }
 
-    /// <summary>Builds a structure from validated data.</summary>
-    public static Structure Build(BlueprintData data, Catalogue catalogue, string owner = Building.DefaultOwner)
+    /// <summary>
+    /// A block statement's form: armour's shape (the cube when it names none; an old id that is a shape now, that shape), a
+    /// component's style (A when it names none). The error, or null.
+    /// </summary>
+    static string Form(Catalogue catalogue, BlueprintBlock b, BlockType type, out ShapeDef shape, out int style)
     {
-        var s = new Structure(catalogue, catalogue.GridById(data.Grid))
+        (shape, style) = (null, 0);
+        if (!type.IsArmor) return b.Shape == null || Catalogue.TryGetStyle(type, b.Shape, out style) ? null : $"'{b.Type}' has no style '{b.Shape}'";
+        return catalogue.TryGetShape(b.Type, b.Shape, out shape) ? null : $"unknown shape '{b.Shape}'";
+    }
+
+    /// <summary>Builds a structure from validated data.</summary>
+    public static Structure Build(BlueprintData data, Catalogue catalogue)
+    {
+        var s = new Structure(catalogue)
         {
             Name = data.Name,
             Mode = data.Mode,
             GravityOn = data.Gravity,
             CargoSu = data.Cargo,
-            Owner = owner,
+            Bar = data.Bar,
         };
+        s.SystemsOff.UnionWith(data.Off);
         var slots = new Dictionary<string, ushort> { ["-"] = 0 };
         foreach (var (name, paint, _) in data.Paints) slots[name] = s.Palette.Intern(paint, name);
 
         foreach (BlueprintBlock b in data.Blocks)
         {
             BlockType type = catalogue.Type(b.Type);
-            ShapeDef shape = b.Shape != null ? catalogue.Shape(b.Shape) : catalogue.Cube;
+            Form(catalogue, b, type, out ShapeDef shape, out int style);
             Orientations.TryParse(b.Rot ?? "+y-z", out int rot);
-            Block block = Building.Make(s, type, shape, rot);
+            Block block = Building.Make(s, type, shape, rot, style);
             block.Flags = b.Flags;
             if (b.Hp is float hp) block.Hp = MathF.Min(hp, block.Hp);
             if (b.Paint != null)
                 foreach (Dir d in Dirs.All) block.Paint[d] = slots[b.Paint[(int)d]];
-            s.Set(b.Pos, block);
+            if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
+            else s.Set(b.Pos, block);
+            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke));
         }
-        if (s.Core == null) s.Owner = null;
-        // Old blueprints said "capital" on every small grid, and a hover pad made the craft a hover
-        // vessel: they load in Hover Mode. A blueprint saved since says "vessel" or "hover" itself.
-        if (data.Mode == CoreMode.Capital && s.Grid.Size == GridSize.Small && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
+        // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
+        if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
             s.Mode = CoreMode.Hover;
         return s;
+    }
+
+    // ---- Old grids ----------------------------------------------------------------------------
+    // Blueprints from the 2 m and 0.5 m grids load on the 1 m grid as they are, a cell for a cell.
+    // Some of their one-cell blocks are bigger now (a door is 1x2x1), so they may run into their
+    // neighbours: a device keeps its cells and the armour in its way gives way; a block running
+    // into a device, or armour into armour, is left out, and so is whatever hung only on what was
+    // left out. These files are replaced, not converted.
+
+    /// <summary>The grids blueprints were saved on before the one 1 m grid.</summary>
+    public static readonly string[] OldGrids = { "large", "small" };
+
+    static void OldCellsMakeRoom(BlueprintData data, Catalogue catalogue)
+    {
+        var scratch = new Structure(catalogue);
+        var owner = new Dictionary<Int3, BlueprintBlock>();
+        var cellsOf = new Dictionary<BlueprintBlock, List<Int3>>();
+        var dropped = new HashSet<BlueprintBlock>();
+        foreach (BlueprintBlock b in data.Blocks)
+        {
+            if (!catalogue.TryGetType(b.Type, out BlockType type) || !Orientations.TryParse(b.Rot ?? "+y-z", out int rot)) continue;
+            List<Int3> cells = scratch.CellsOf(b.Pos, Building.Make(scratch, type, null, rot)).ToList();
+            var inWay = cells.Where(owner.ContainsKey).Select(c => owner[c]).Distinct().ToList();
+            if (inWay.Count > 0 && (type.IsArmor || inWay.Any(o => !catalogue.Type(o.Type).IsArmor)))
+            {
+                dropped.Add(b);
+                continue;
+            }
+            foreach (BlueprintBlock o in inWay)
+            {
+                dropped.Add(o);
+                foreach (Int3 c in cellsOf[o]) owner.Remove(c);
+            }
+            cellsOf[b] = cells;
+            foreach (Int3 c in cells) owner[c] = b;
+        }
+        data.Blocks.RemoveAll(dropped.Contains);
+    }
+
+    // ---- Doors two cells tall, for a while -----------------------------------------------------
+    // For a short while (design 702 to 708) a large door was two cells, a 3 m leaf under a top cell ("door-head")
+    // that took the place of the wall over it. The door is one block again; a blueprint saved then still loads,
+    // its door with the wall block over it once more.
+
+    /// <summary>A door's top named in a blueprint becomes the wall block it was: steel, its paint kept, whole.</summary>
+    static void OldDoorTops(BlueprintData data, Catalogue catalogue)
+    {
+        if (catalogue.TryGetType("door-head", out _)) return;
+        foreach (BlueprintBlock b in data.Blocks.Where(b => b.Type == "door-head"))
+        {
+            b.Type = "steel";
+            b.Hp = null;
+            b.Flags &= ~BlockFlags.Open;
+        }
     }
 
     // ---- Saving -----------------------------------------------------------------------------
@@ -312,7 +476,7 @@ public static class Blueprint
         void Line(string text) => sb.Append(text).Append('\n');
 
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
-        Line("# block <x> <y> <z> <type> [shape] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off]");
+        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken=<draw>[:<MJ>]] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
@@ -321,6 +485,8 @@ public static class Blueprint
         Line($"mode {s.Mode.ToString().ToLowerInvariant()}");
         Line($"gravity {(s.GravityOn ? "on" : "off")}");
         if (s.CargoSu > 0) Line($"cargo {Num(s.CargoSu)}");
+        if (s.Bar != null) Line($"bar {string.Join(" ", s.Bar.Select(k => k ?? "-"))}");
+        if (s.SystemsOff.Count > 0) Line($"off {string.Join(" ", s.SystemsOff)}");
 
         var blocks = s.Blocks().OrderBy(x => x.pos.Y).ThenBy(x => x.pos.Z).ThenBy(x => x.pos.X).ToList();
         var used = new SortedSet<ushort>();
@@ -333,7 +499,7 @@ public static class Blueprint
         // Runs merge on the written text, so blocks that print the same always merge the same way
         // (two damaged blocks rounding to the same hp merge on the first save, not only the second).
         Line("");
-        string[] tails = blocks.Select(x => BlockTail(s, x.block)).ToArray();
+        string[] tails = blocks.Select(x => BlockTail(s, x.block, x.pos)).ToArray();
         for (int i = 0; i < blocks.Count;)
         {
             Int3 start = blocks[i].pos;
@@ -352,18 +518,18 @@ public static class Blueprint
         var sb = new StringBuilder($"paint {name} base={Paint.Hex(p.Base)}");
         if (p.Accent != Paint.DefaultAccent) sb.Append($" accent={Paint.Hex(p.Accent)}");
         if (p.Pattern != Pattern.None) sb.Append($" pattern={p.Pattern.ToString().ToLowerInvariant()}");
-        if (p.Texture != FaceTexture.Panel) sb.Append($" texture={p.Texture.ToString().ToLowerInvariant()}");
         if (p.Stencil != 0) sb.Append($" stencil={(char)p.Stencil}");
         if (p.Grime != 0) sb.Append($" grime={p.Grime}");
+        if (p.IsLamp) sb.Append($" lamp={p.Shape.ToString().ToLowerInvariant()} light={p.Lamp.Value.ToText()}");
         return sb.ToString();
     }
 
     /// <summary>Everything on a block line after its coordinates.</summary>
-    static string BlockTail(Structure s, Block b)
+    static string BlockTail(Structure s, Block b, Int3 pos)
     {
         BlockType t = s.TypeOf(b);
         var sb = new StringBuilder(t.Id);
-        if (t.IsArmor && b.Shape != 0) sb.Append(' ').Append(s.ShapeOf(b).Id);
+        if (b.Shape != 0) sb.Append(' ').Append(t.IsArmor ? s.ShapeOf(b).Id : s.LookOf(b).StyleId);
         if (b.Rot != Orientations.Identity) sb.Append(" rot=").Append(Orientations.Name(b.Rot));
         if (b.Paint.Uniform)
         {
@@ -373,6 +539,19 @@ public static class Blueprint
         if (b.Hp < s.StatsOf(b).MaxHp - 0.05f) sb.Append(" hp=").Append(Num(Math.Round(b.Hp, 1)));
         if (b.Open) sb.Append(" open");
         if (b.Off) sb.Append(" off");
+        if (b.Alt) sb.Append(" alt");
+        BlockRecord record = s.RecordAt(pos);
+        if (b.Broken)
+        {
+            sb.Append(" broken=").Append((record.Broke?.Lot ?? 0).ToString(CultureInfo.InvariantCulture));
+            if (record.Broke?.Charge is double locked) sb.Append(':').Append(Num(locked));
+        }
+        if (record.Id != 0) sb.Append(" id=").Append(record.Id.ToString("x16", CultureInfo.InvariantCulture));
+        if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));
+        if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}:{kv.Value}").ToList() is { Count: > 0 } held)
+            sb.Append(" held=").Append(string.Join(",", held));
+        if (record.Light is LightSettings light) sb.Append(" light=").Append(light.ToText());
+        if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();
     }
 

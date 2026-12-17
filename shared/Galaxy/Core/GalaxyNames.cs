@@ -35,7 +35,7 @@ public static class GalaxyNames
 
     public static string Star(ulong seed, int id)
     {
-        uint multiplier = (uint)(Mix.Of(seed, 0x4E414D45) | 1), shift = (uint)(Mix.Of(seed, 0x4E414D46) & 0xFFFF);
+        uint multiplier = (uint)(Hash.Of(seed, 0x4E414D45) | 1), shift = (uint)(Hash.Of(seed, 0x4E414D46) & 0xFFFF);
         uint code = ((uint)id * multiplier + shift) & 0xFFFF; // 65,536 names, each once
         int n = Syllables.Length;
         string a = Syllables[code % n], b = Syllables[code / n % n], c = Syllables[code / n / n % n];
@@ -51,7 +51,7 @@ public static class GalaxyNames
 
     public static string Nebula(ulong seed, int id, NebulaKind kind)
     {
-        ulong h = Mix.Of(seed, 0x4E45424C, id);
+        ulong h = Hash.Of(seed, 0x4E45424C, id);
         string[] nouns = kind switch { NebulaKind.Dark => Dust, NebulaKind.Reflection => Blue, NebulaKind.Remnant => Shell, _ => Gas };
         return $"{Adjectives[(int)(h % (ulong)Adjectives.Length)]} {nouns[(int)((h >> 16) % (ulong)nouns.Length)]}";
     }

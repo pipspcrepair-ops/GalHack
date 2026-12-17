@@ -152,19 +152,6 @@ public static class WorldOps
         return true;
     }
 
-    /// <summary>Takes a block apart: it goes back into the player's inventory as a hull plate.</summary>
-    public static bool RemoveBlock(RecordTable t, string structureId, int index, string playerId)
-    {
-        SaveRecord structure = t.Get(structureId);
-        var sd = GameRecords.Read<StructureData>(structure);
-        if (index < 0 || index >= sd.Blocks.Count) return false;
-        sd.Blocks.RemoveAt(index);
-        t.Put(GameRecords.With(structure, sd) with { Touched = true });
-        t.Put(EditStacks(t.Get(playerId), s => Stacks.Add(s, ItemKinds.Plate, 1)) with { Touched = true });
-        t.Declare(items: +1, blocks: -1);
-        return true;
-    }
-
     /// <summary>
     /// Switches a structure's core between base and capital-ship mode. Only the mode field changes:
     /// the same record, id, zone and blocks, and every crate on or in it is its own record and is
@@ -180,16 +167,6 @@ public static class WorldOps
         data.Mode = mode;
         t.Put(GameRecords.With(r, data) with { Touched = true });
         return true;
-    }
-
-    /// <summary>Adds a scorch mark to a zone's terrain record, creating the record if it has none yet.</summary>
-    public static void Scorch(RecordTable t, string terrainId, string zoneId, double x, double z, double radius)
-    {
-        TerrainData data = t.TryGet(terrainId, out SaveRecord r) ? GameRecords.Read<TerrainData>(r) : new TerrainData();
-        data.Scorches.Add(new[] { Math.Round(x, 2), Math.Round(z, 2), radius });
-        t.Put(r == null
-            ? GameRecords.Make(terrainId, RecordTypes.Terrain, zoneId, null, null, data, touched: true)
-            : GameRecords.With(r, data) with { Touched = true });
     }
 
     static SaveRecord EditStacks(SaveRecord r, Action<List<ItemStack>> edit)

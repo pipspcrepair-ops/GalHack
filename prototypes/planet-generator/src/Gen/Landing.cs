@@ -20,11 +20,11 @@ public static class Landing
             bool river = map.Has(k, CellFlags.Riparian), coast = map.Has(k, CellFlags.Coast);
             if (!river && !coast) continue;
             if (!DepositField.Usable(map, k)) continue; // somewhere you can stand and gather
-            float e = map.Elevation[k];
+            float e = map.AboveSea(k);
             if (e < 1.5f || e > 150f || map.Slope[k] > 0.18f) continue;
             int i = k % map.Width, j = k / map.Width;
             double y = map.CellY(j);
-            if (y < map.HeightMeters * 0.15 || y > map.HeightMeters * 0.85) continue;
+            if (map.Spec.Polar(y)) continue;
             double dx = Mathx.WrapDelta(map.CellX(i) - nearX, map.WidthMeters), dy = Mathx.WrapDelta(y - nearY, map.HeightMeters);
             double score = (dx * dx + dy * dy) * (river ? 0.5 : 1.0);
             if (score < bestScore)

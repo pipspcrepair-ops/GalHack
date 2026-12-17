@@ -298,13 +298,13 @@ public partial class ChunkStreamer : Node3D
             // Sit a little low: where both exist, the detailed chunks win. Low ground (deltas,
             // wetlands, coastal plains a metre or two above the sea) sinks less, or the far ring
             // would show it under water.
-            float sink = Math.Clamp((h - 0.6f) * 0.5f, 0f, 3f);
+            float over = h - map.Spec.Sea.Level, sink = Math.Clamp((over - 0.6f) * 0.5f, 0f, 3f);
             verts[k] = new Vector3((float)(x - cx), h - sink, (float)(z - cz));
             normals[k] = normal;
             uvs[k] = new Vector2((float)Mathx.WrapX(x, map.WidthMeters), (float)Mathx.Wrap(z, map.HeightMeters));
             Rgb c = pal.ColorAt(Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters), out float glow);
             c = Rgb.Lerp(c, pal.Cliff, Mathx.Smooth(0.85f, 0.65f, normal.Y) * 0.8f);
-            if (h < 0f) c = Rgb.Lerp(c, pal.Seabed, Mathx.Smooth(0f, -5f, h));
+            if (over < 0f) c = Rgb.Lerp(c, pal.Seabed, Mathx.Smooth(0f, -5f, over));
             colors[k] = new Color(c.R, c.G, c.B, glow);
         }
         var indices = new int[(n - 1) * (n - 1) * 6];

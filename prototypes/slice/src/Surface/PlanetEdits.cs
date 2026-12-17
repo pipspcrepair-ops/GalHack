@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Terrain;
 using PlanetSurface.Terrain;
 using TerrainDigging.Terrain;
@@ -9,21 +11,21 @@ using N = System.Numerics;
 namespace Slice.Surface;
 
 /// <summary>
-/// The one way the slice changes the ground: the survival tool's digs and the physics module's
-/// craters, both through <see cref="PlanetTerrain"/> (terrain-digging's rules, on every copy of a
-/// cell across a seam). Each edit rebuilds the streamed chunks it touched, clears the flora that
-/// stood in it, and wakes and stuck-checks the bodies nearby.
+/// The one way the slice changes the ground: the Sleeper tool's digs, weapons' blasts and the physics module's
+/// craters, both through <see cref="GalHack.Terrain.Ground"/> (terrain-digging's rules, on every copy of a
+/// cell across a seam). Each edit rebuilds the streamed chunks it touched, takes the flora rooted
+/// in the ground it took, and wakes and stuck-checks the bodies nearby.
 /// </summary>
 public sealed class PlanetEdits : ITerrainEditor
 {
-    public readonly PlanetTerrain Terrain;
+    public readonly GalHack.Terrain.Ground Terrain;
     readonly TerrainStreamer _streamer;
     readonly PhysicsWorld _world;
 
     /// <summary>Every edit that removed something, as it happened.</summary>
     public event Action<PlanetEdit> Edited;
 
-    public PlanetEdits(PlanetTerrain terrain, TerrainStreamer streamer, PhysicsWorld world)
+    public PlanetEdits(GalHack.Terrain.Ground terrain, TerrainStreamer streamer, PhysicsWorld world)
     {
         Terrain = terrain;
         _streamer = streamer;
@@ -38,7 +40,15 @@ public sealed class PlanetEdits : ITerrainEditor
         return new CraterResult(edit.Removed.Count, edit.Bedrock + edit.Outside, changed);
     }
 
-    /// <summary>The survival tool's dig: a small ball of cells around one cell.</summary>
+    /// <summary>A weapon's blast: a crater as a crash's (capped the same), and the bodies round it woken.</summary>
+    public PlanetEdit Blast(N.Vector3 center, float radius)
+    {
+        PlanetEdit edit = Terrain.Crater(center, radius);
+        Commit(edit, notify: true);
+        return edit;
+    }
+
+    /// <summary>The Sleeper tool's dig: a small ball of cells around one cell.</summary>
     public PlanetEdit Dig(Int3 center, float radius)
     {
         PlanetEdit edit = Terrain.Dig(center, radius);
@@ -48,34 +58,58 @@ public sealed class PlanetEdits : ITerrainEditor
 
     /// <summary>
     /// A block of a base reaching into the ground (terrain-digging's rule 4): the cells whose
-    /// centres lie inside it are dug like any others (every copy across a seam, logged, flora
-    /// cleared, bodies woken), and its volume is registered, with its copies across the seams, so
-    /// the ground is drawn and collides flush against its faces. Harmless to repeat for a standing block.
+    /// centres lie inside it are dug like any others (every copy across a seam, logged, bodies
+    /// woken), and its volume is registered, with its copies across the seams, so the ground is
+    /// drawn and collides flush against its faces. What the volume meets of what grows there, from
+    /// its roots in the ground it takes, dug or only clipped, to its top, is felled for good. Harmless to repeat for a standing block.
     /// </summary>
-    public PlanetEdit ClearForStructure(VolumeKey key, StructureVolume volume)
+    public PlanetEdit ClearForStructure(VolumeKey key, StructureVolume volume) => ClearForStructure(new[] { (key, volume) });
+
+    /// <summary>Several blocks of one structure at once (a base set down whole, or anchoring), as one edit: one dig, one rebuild.</summary>
+    public PlanetEdit ClearForStructure(IReadOnlyCollection<(VolumeKey key, StructureVolume volume)> parts)
     {
         var dirty = new HashSet<Int3>();
-        int copy = 0;
-        for (int a = -1; a <= 1; a++)
-        for (int b = -1; b <= 1; b++)
+        var cells = new List<Int3>();
+        foreach (var (key, volume) in parts)
         {
-            bool self = a == 0 && b == 0;
-            StructureVolume v = self ? volume : volume.Offset(new N.Vector3(a * Terrain.Width, 0f, b * Terrain.Height));
-            CellBox box = v.CellBounds;
-            if (!self && !Terrain.InFrame(box.Min) && !Terrain.InFrame(box.Max - Int3.One)) continue;
-            dirty.UnionWith(Terrain.Store.AddVolume(key.AsCopy(self ? 0 : ++copy), v));
+            int copy = 0;
+            for (int a = -1; a <= 1; a++)
+            for (int b = -1; b <= 1; b++)
+            {
+                bool self = a == 0 && b == 0;
+                StructureVolume v = self ? volume : volume.Offset(new N.Vector3(a * Terrain.Width, 0f, b * Terrain.Height));
+                CellBox box = v.CellBounds;
+                if (!self && !Terrain.InFrame(box.Min) && !Terrain.InFrame(box.Max - Int3.One)) continue;
+                dirty.UnionWith(Terrain.AddVolume(key.AsCopy(self ? 0 : ++copy), v));
+            }
+            cells.AddRange(volume.CellsInside());
         }
-        PlanetEdit edit = Terrain.DigCells(volume.CellsInside());
-        Commit(edit, notify: true);
-        _streamer.MarkDirty(dirty); // the volume changes how the ground near it is drawn, dug or not
+        _streamer.MarkDirty(dirty); // the volume changes how the ground near it is drawn and collides, dug or not
+        PlanetEdit edit = Terrain.DigCells(cells);
+        Commit(edit, notify: true, flora: false);
+        var plants = _streamer.Uproot(parts.Select(p => p.volume));
+        if (plants.Count > 0) _world.Flora?.Uproot(plants.Select(p => (p.Id, p.Root.ToNumerics())));
         return edit;
     }
 
-    /// <summary>A block taken off: the ground it cleared stays cleared, drawn as the dug hole it is.</summary>
-    public void ReleaseStructure(VolumeKey key) => _streamer.MarkDirty(Terrain.Store.RemoveVolume(key));
+    /// <summary>A block taken off: the ground it cleared stays cleared, a dug hole now and drawn as one, what stood at its brink gone as beside any dig.</summary>
+    public void ReleaseStructure(VolumeKey key)
+    {
+        if (Terrain.Store.Volumes.TryGetValue(key, out StructureVolume volume)) Release(new[] { volume }, Terrain.Store.RemoveVolume(key));
+    }
 
     /// <summary>Every block of one structure let go at once (the base taken down).</summary>
-    public void ReleaseStructures(int owner) => _streamer.MarkDirty(Terrain.Store.RemoveVolumes(owner));
+    public void ReleaseStructures(int owner)
+    {
+        var volumes = Terrain.Store.Volumes.Where(v => v.Key.Owner == owner && v.Key.Copy == 0).Select(v => v.Value).ToList();
+        Release(volumes, Terrain.Store.RemoveVolumes(owner));
+    }
+
+    void Release(IEnumerable<StructureVolume> volumes, HashSet<Int3> dirty)
+    {
+        _streamer.MarkDirty(dirty);
+        _streamer.MarkDug(volumes.SelectMany(v => v.CellsInside()).Where(c => Terrain.Store.IsRemoved(Terrain.Canonical(c))).Select(c => new RemovedCell(c, default)));
+    }
 
     /// <summary>Particular cells under the tool's rules (tests, a cut plant's roots).</summary>
     public PlanetEdit DigCells(IEnumerable<Int3> cells)
@@ -85,11 +119,12 @@ public sealed class PlanetEdits : ITerrainEditor
         return edit;
     }
 
-    Region Commit(PlanetEdit edit, bool notify)
+    /// <summary><paramref name="flora"/>: what stood on the dug ground or at its brink goes (a structure takes what is rooted in its own volumes instead).</summary>
+    Region Commit(PlanetEdit edit, bool notify, bool flora = true)
     {
         if (edit.Removed.Count == 0) return default;
         _streamer.MarkDirty(edit.DirtyChunks);
-        _streamer.MarkDug(edit.Removed);
+        if (flora) _streamer.MarkDug(edit.Removed);
         N.Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (RemovedCell r in edit.Removed)
         {

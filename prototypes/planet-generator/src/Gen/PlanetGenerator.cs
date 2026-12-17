@@ -10,19 +10,28 @@ namespace Planets.Gen;
 /// seed: the noise passes run in parallel but every cell depends only on its own coordinates.
 ///
 /// Order matters and follows the design document: continents and oceans first (sea level by
-/// quantile), then rivers (they need the final terrain), then climate (it needs to know where
-/// water is), then biomes, then resource deposits on the finished ground.
+/// quantile), then the temperature (the world's one field, known before the rivers), then rivers
+/// (they need the final terrain), then humidity (it needs to know where water is), then biomes,
+/// then resource deposits on the finished ground.
 /// </summary>
 public static class PlanetGenerator
 {
     public const float DefaultCellSize = 32f;
 
-    public static WorldMap Generate(PlanetSpec spec, float cellSize = DefaultCellSize)
+    /// <summary>The lowest ground of a world with no air, m: nothing dips under the waterline, so no pool can fill.</summary>
+    public const float BareFloor = 5f;
+
+    /// <param name="times">its build's times, which the map's parts are added to ("terrain: ..."); none given: not kept</param>
+    /// <param name="shift">what its fall did to its climate (<see cref="ClimateShift.Of"/>); none: as it was</param>
+    public static WorldMap Generate(PlanetSpec spec, float cellSize = DefaultCellSize, BuildTimes times = null, ClimateShift shift = default)
     {
+        times ??= new BuildTimes();
         var watch = Stopwatch.StartNew();
+        double lap = 0;
+        void Lap(string part) { double t = watch.Elapsed.TotalMilliseconds; times.Add($"terrain: {part}", t - lap); lap = t; }
         ArchetypeDef def = Archetypes.For(spec);
         var model = new TerrainModel(spec, def);
-        var map = new WorldMap(spec, def, model, cellSize);
+        var map = new WorldMap(spec, def, model, cellSize, shift);
         int w = map.Width, h = map.Height, n = map.Count;
 
         // Continents, mountains, volcanoes and craters, before sea level exists.
@@ -33,15 +42,21 @@ public static class PlanetGenerator
             for (int i = 0; i < w; i++)
             {
                 int k = j * w + i;
-                raw[k] = model.Raw(map.CellX(i), y, cellSize, out map.Special[k]);
+                raw[k] = model.Raw(map.CellX(i), y, cellSize);
             }
         });
+        Lap("raw");
 
-        // Sea level: the quantile that leaves the target fraction of the planet above water.
-        map.LandTarget = RollLandTarget(spec, def);
+        // Sea level: the quantile that leaves its record's share of the planet above water. A world with no liquid (no air:
+        // no seas, lakes or rivers; its ice stays as ore) is all land. Everything here works round its own waterline, 0;
+        // its heights stand at its record's sea level once made (below).
+        bool bare = !spec.Sea.Present;
+        map.LandTarget = bare ? 1f : spec.Sea.LandShare;
         var sorted = (float[])raw.Clone();
         Array.Sort(sorted);
         model.SeaOffset = Quantile(sorted, 1f - map.LandTarget);
+        // There the land stands high enough that its deepest crater's floor stays clear of the floor every bare world keeps.
+        if (bare) model.SeaOffset -= model.CraterDepthMost;
         // Landforms cut lakes, pools, delta channels and fjords below the water after sea level is
         // chosen, and deltas build out over the shallows. A sparse first pass measures what that
         // does to the land, and sea level is chosen again to make up for it.
@@ -55,10 +70,13 @@ public static class PlanetGenerator
             if (model.Shape(raw[k], map.CellX(i), map.CellY(j), cellSize) >= 0f) isLand++;
         }
         float lost = sampled > 0 ? (wasLand - isLand) / (float)sampled : 0f;
-        if (Math.Abs(lost) > 0.002f) model.SeaOffset = Quantile(sorted, 1f - Math.Clamp(map.LandTarget + lost, 0.02f, 0.98f));
+        if (!bare && Math.Abs(lost) > 0.002f) model.SeaOffset = Quantile(sorted, 1f - Math.Clamp(map.LandTarget + lost, 0.02f, 0.98f));
+        Lap("sea level");
 
         // Landform by landform, the final height; and what each cell's landform means for its
         // rivers (plains and wetlands gather many, deserts few), its rain and how dry its air is.
+        // Its rain from its water share and warmth, never its look (<see cref="Liquids.Rain"/>).
+        float worldRain = Liquids.Rain(spec.Sea.Liquid, map.Damp, spec.Activity);
         var rain = new float[n];
         var riverArea = new float[n];
         var dry = new float[n];
@@ -72,31 +90,36 @@ public static class PlanetGenerator
                 float e = model.ShapeCell(raw[k], x, y, cellSize, out Landform landform, out float area, out float wet, out dry[k]);
                 map.Elevation[k] = e;
                 map.Landform[k] = (byte)landform;
-                riverArea[k] = def.RiverArea * Math.Clamp(area, 0.6f, 4f);
+                riverArea[k] = Liquids.RiverArea * Math.Clamp(area, 0.6f, 4f);
                 if (e < 0f) map.Flags[k] = CellFlags.Water;
-                else rain[k] = model.Rain(x, y) * def.Rain * wet;
+                else rain[k] = bare ? 0f : model.Rain(x, y) * worldRain * wet;
             }
         });
+        Lap("landforms");
 
+        Climate.Temperature(map);
+        Lap("temperature");
         Hydrology.Run(map, rain, riverArea);
-        Climate.Run(map, dry);
+        Lap("hydrology");
+        Climate.Moisture(map, dry);
+        Lap("moisture");
         BiomeRules.Run(map);
-        map.Deposits = new DepositField(map);
+        Lap("biomes");
 
+        // Its heights in the world's frame: its waterline at its record's sea level (the sampler stands its fine ground there too).
+        float level = spec.Sea.Level;
         int land = 0;
         for (int k = 0; k < n; k++)
+        {
+            map.Elevation[k] += level;
+            map.RiverLevel[k] += level;
             if (!map.Has(k, CellFlags.Water)) land++;
+        }
         map.LandFraction = land / (float)n;
+        map.Deposits = new DepositField(map);
+        Lap("deposits");
         map.GenerationMs = watch.Elapsed.TotalMilliseconds;
         return map;
-    }
-
-    /// <summary>A land target inside the archetype's band. Archipelagos sit low in it: many small islands.</summary>
-    internal static float RollLandTarget(PlanetSpec spec, ArchetypeDef def)
-    {
-        var rng = new Rng(Hash.Of(spec.Seed, 0x4C414E44));
-        float t = spec.Has(Modifier.Archipelago) ? rng.Range(0.1f, 0.4f) : rng.Range(0.15f, 0.85f);
-        return Mathx.Lerp(def.LandMin, def.LandMax, t);
     }
 
     /// <summary>The q-quantile of values already sorted ascending.</summary>

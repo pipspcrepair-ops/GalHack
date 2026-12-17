@@ -17,12 +17,12 @@ public sealed partial class Staging
 {
     IEnumerable<int> DamageSetting()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.38);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 
-    /// <summary>A flat spot on the ground near the castaway, the trees felled all round it so the view is clear.</summary>
+    /// <summary>A flat spot on the ground near the sleeper, the trees felled all round it so the view is clear.</summary>
     N.Vector3 DamageSite()
     {
         Vector3 g = Play.FlatSpot(_game.Start, 24f, 1.0f, 0.6f);
@@ -54,7 +54,7 @@ public sealed partial class Staging
         Structure s = _game.Zone.Data.Blueprint("starter.gbp");
         s.Name = "Crashed";
         N.Vector3 site = DamageSite();
-        Vessel v = Vessel.Spawn(_game.Zone, s, site + new N.Vector3(0f, 9f, 0f), 0.5f, landed: false);
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), site + new N.Vector3(0f, 9f, 0f), 0.5f, landed: false);
         v.Body.Velocity = new N.Vector3(4f, -(float)Num("speed", 38), 3f);
         foreach (int x in _drive.Wait(90)) yield return x;
         AimAtDamage(v, 3.4f, 1.3f);
@@ -67,7 +67,7 @@ public sealed partial class Staging
         foreach (int x in DamageSetting()) yield return x;
         Structure s = _game.Zone.Data.Blueprint("starter.gbp");
         s.Name = "Target";
-        Vessel v = Vessel.Spawn(_game.Zone, s, DamageSite(), 0.5f, landed: true);
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), DamageSite(), 0.5f, landed: true);
         foreach (int x in _drive.Wait(4)) yield return x;
 
         // Each bolt really cast at the hull from the side, as a gunner would, landing where it lands.
@@ -80,7 +80,7 @@ public sealed partial class Staging
             {
                 Vector3 aim = at + new Vector3((float)rng.NextDouble() * 1.8f - 0.9f, (float)rng.NextDouble() * 0.9f - 0.45f, (float)rng.NextDouble() * 1.8f - 0.9f);
                 Vector3 dir = (aim - from).Normalized();
-                if (Slice.Game.WorldRay.Cast(_game.Zone, null, from, dir, 20f, GalHack.Physics.Layers.Hull, out Slice.Game.LookHit hit) && hit.OnBlock)
+                if (_game.Zone.Look(from, dir, 20f, GalHack.Physics.Engine.Mask.Hulls, out Slice.Game.LookHit hit) && hit.OnBlock)
                     hit.Vessel.Hits.Shot(hit.Cell, hit.Point.ToNumerics(), hit.Normal.ToNumerics(), 18f, DamageType.Energy);
             }
             yield return 0;
@@ -95,7 +95,7 @@ public sealed partial class Staging
     {
         foreach (int x in DamageSetting()) yield return x;
         var cat = _game.Zone.Data.Catalogue;
-        var s = new Structure(cat, cat.Grid(GridSize.Large)) { Name = "Stages" };
+        var s = new Structure(cat) { Name = "Stages" };
         string[] rows = { "precursor", "glass", "concrete", "steel" };
         float[] health = { 1f, 0.7f, 0.4f, 0.1f };
         for (int y = 0; y < rows.Length; y++)
@@ -122,7 +122,7 @@ public sealed partial class Staging
     {
         foreach (int x in DamageSetting()) yield return x;
         var cat = _game.Zone.Data.Catalogue;
-        var s = new Structure(cat, cat.Grid(GridSize.Large)) { Name = "Thrust" };
+        var s = new Structure(cat) { Name = "Thrust" };
         // A hollow box with an open back, three thrusters in a row along its top edge, nozzles out.
         for (int x = 0; x < 5; x++)
             for (int y = 0; y < 4; y++)
@@ -149,7 +149,7 @@ public sealed partial class Staging
     {
         foreach (int x in DamageSetting()) yield return x;
         var cat = _game.Zone.Data.Catalogue;
-        var s = new Structure(cat, cat.Grid(GridSize.Large)) { Name = "Mended" };
+        var s = new Structure(cat) { Name = "Mended" };
         for (int x = 0; x < 2; x++)
             for (int y = 0; y < 2; y++) s.Set(new Int3(x, y, 0), Building.Make(s, cat.Type("steel")));
         s.DirtyChunks.Clear();

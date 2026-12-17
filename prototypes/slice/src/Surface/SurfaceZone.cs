@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -29,112 +30,391 @@ public partial class SurfaceZone : Node3D
     public GameData Data;
     public PlanetSpec Spec;
 
-    /// <summary>Where streaming centres: the player, or the vessel they fly.</summary>
-    public Func<Vector3> Focus = () => Vector3.Zero;
+    /// <summary>How its world is built, passed into its build: the game's start world's (with what the new game forced onto it), or a plain one's.</summary>
+    public PlanetSurface.World.BuildContext Context = new();
+
+    /// <summary>
+    /// Its world's generation: moved on when the zone is freed, so a worker job begun for it (its build, its orbit's paint and
+    /// wrecks, a place's rebuild, its life rolled ahead) drops what it made rather than hand it on.
+    /// </summary>
+    public readonly PlanetSurface.World.Generation Generation = new();
+
+    /// <summary>What the ore scanner has counted left in each ore body near (DepositFinder), recounted only once the ground round it is dug.</summary>
+    internal readonly Dictionary<(int, int, int), (ulong[][] Masks, int Left)> OreLeft = new();
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete) Generation.Stop();
+    }
+
+
+    /// <summary>Another body's: the far looks its sky shares, the start world's sky's (painted once for every sky of the system), or null.</summary>
+    public PlanetSurface.Skies.BodySurfaces SkySurfaces;
+
+    public Orbiter Body;
+
+    /// <summary>Another body's world is made once <see cref="Make"/> is called (as you come near it), not as it enters the scene.</summary>
+    public bool MakeLater;
+
+    /// <summary>A body other than the start world (a moon, another star's world): made from <see cref="Body"/>'s own record, its share in its <see cref="Context"/>.</summary>
+    public bool IsOtherBody => Body != null;
+
+    /// <summary>Its world is being made, or is made.</summary>
+    public bool Making => _building != null || Planet != null;
+
+    /// <summary>Where its drawing streams round (<see cref="Slice.Game.Game.ViewFocus"/>): where a view looks at it, or will. Its collision streams round its interest points (<see cref="Slice.Worlds.WorldManager.PointsOn"/>).</summary>
+    public Vector3 Focus() => Game.ViewFocus(this);
 
     /// <summary>The camera that draws this zone (weather effects face it). Set by whoever owns it.</summary>
     public Camera3D Camera;
 
     public PlanetWorld Planet { get; private set; }
     public TerrainStreamer Streamer { get; private set; }
+
+    /// <summary>The ground's trees and rocks by chunk, without streaming them in (<see cref="ScatterSolids"/>).</summary>
+    public ScatterSolids Scatter => _scatter ??= new ScatterSolids(this);
+    ScatterSolids _scatter;
     public SkyRig Sky { get; private set; }
-    public SurfaceWeather Weather { get; protected set; }
-    public WildlifePatch Wildlife { get; protected set; }
-    public BloodFx Blood { get; protected set; }
-    public PhysicsWorld Physics { get; protected set; }
-    public PhysicsHost Host { get; protected set; }
+    // Every world's own systems (ARCHITECTURE.md 8): made with it, the same on the ground and in space; reading one it lacks throws.
+    public SurfaceWeather Weather { get => Has(_weather, "weather"); protected set => _weather = value; }
+    public WildlifePatch Wildlife { get => Has(_wildlife, "wildlife"); protected set => _wildlife = value; }
+    public BloodFx Blood { get => Has(_blood, "blood"); protected set => _blood = value; }
+    /// <summary>Its weapons: the shots in flight in it and what they meet, its creatures' arms, and their looks and sounds (<see cref="Slice.Arms.ArmsHost"/>).</summary>
+    public Slice.Arms.ArmsHost Arms { get => Has(_arms, "arms"); protected set => _arms = value; }
+    /// <summary>Its dust and flying debris: puffs from digging, landing, blasts and thrusters.</summary>
+    public PlanetSurface.Fx.Debris Dust { get => Has(_dust, "debris"); protected set => _dust = value; }
+    /// <summary>The pieces and the ash of the bodies that end in it.</summary>
+    public global::Wildlife.Gibs Gibs { get => Has(_gibs, "gibs"); protected set => _gibs = value; }
+    public PhysicsWorld Physics { get => Has(_physics, "physics"); protected set => _physics = value; }
+    public PhysicsHost Host { get => Has(_host, "physics host"); protected set => _host = value; }
+
+    /// <summary>Its path searches through caves and places (every sim on it searches through these, its count and its slowest its own); space's search nothing.</summary>
+    public readonly Wildlife.SpaceNav Paths = new();
+    SurfaceWeather _weather;
+    WildlifePatch _wildlife;
+    BloodFx _blood;
+    Slice.Arms.ArmsHost _arms;
+    PlanetSurface.Fx.Debris _dust;
+    global::Wildlife.Gibs _gibs;
+    PhysicsWorld _physics;
+    PhysicsHost _host;
+    Slice.Items.Lootables _loot;
+    PlanetSurface.Fx.Sfx _sfx;
+    BlockDoors _doors;
+    ForceFields _fields;
+    Slice.Vehicles.HoverBikes _bikes;
+
+    /// <summary>Its structures' door blocks: E and the sliding leaves, and opening for the sleepers in it (<see cref="BlockDoors"/>).</summary>
+    public BlockDoors Doors { get => Has(_doors, "block doors"); protected set => _doors = value; }
+    /// <summary>Its structures' force fields, placed ones and the open outer doors' own, each run on its own structure's power.</summary>
+    public ForceFields Fields { get => Has(_fields, "force fields"); protected set => _fields = value; }
+    /// <summary>The hover bikes standing in it, and the ground they ride on.</summary>
+    public Slice.Vehicles.HoverBikes Bikes { get => Has(_bikes, "hover bikes"); protected set => _bikes = value; }
+
+    /// <summary>Every sleeper whose world this is (connected or not), in the game's order.</summary>
+    public IEnumerable<Slice.Player.Sleeper> Sleepers
+    {
+        get
+        {
+            foreach (Slice.Player.Sleeper s in Game.Sleepers)
+                if (s.Body.Zone == this) yield return s;
+        }
+    }
+
+    T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
+
+    /// <summary>
+    /// Its weapons and what they leave (ARCHITECTURE.md 8), the same on the ground and in space: its arms (made before its wildlife,
+    /// whose sims carry them), its blood, dust and debris, and the pieces and ash of bodies. Whoever fights in it fights through these.
+    /// </summary>
+    protected void MakeArms()
+    {
+        Arms = new Slice.Arms.ArmsHost { Name = "Arms", Zone = this };
+        AddChild(Arms);
+        Blood = new BloodFx { Name = "Blood" };
+        AddChild(Blood);
+        // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
+        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
+        AddChild(Dust);
+        Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
+        AddChild(Gibs);
+    }
+
+    /// <summary>
+    /// What its structures and riders work with (ARCHITECTURE.md 8), the same on the ground and in space: their doors, their force
+    /// fields and the hover bikes standing in it. Each acts on this world and for the sleepers in it.
+    /// </summary>
+    protected void MakeStructureSystems()
+    {
+        Doors = new BlockDoors { Name = "BlockDoors", Zone = this };
+        AddChild(Doors);
+        Fields = new ForceFields { Name = "ForceFields", Zone = this };
+        AddChild(Fields);
+        Bikes = new Slice.Vehicles.HoverBikes(this);
+        AddChild(Bikes);
+    }
+
+    /// <summary>A fault in work done for this world (a place, a hulk, a mesh, a route), from any thread: reported once through the one fault path, naming this world and its seed.</summary>
+    public void Fault(string what, Exception e) => GalHack.Testing.Checks.Fault(Name, Spec.Seed, what, e);
     public PlanetEdits Edits { get; private set; }
-    public PlanetGround Ground { get; private set; }
+    /// <summary>Its diggable bodies' ground (one on a world's surface, none in space): every ground lookup here asks it.</summary>
+    public readonly Grounds Grounds = new();
+
+    /// <summary>The one placement query: where every spawn, restore and fallback here is set down.</summary>
+    public Placement Placement => _placement ??= new Placement(this);
+    Placement _placement;
+
+    /// <summary>Keeps bodies out of its ground.</summary>
+    public Stuck Stuck { get; private set; }
 
     /// <summary>What daylight reaches, and how lit any spot is.</summary>
     public SkyLight Light { get; private set; }
     public MeshInstance3D Sea { get; private set; }
 
+    /// <summary>Stands the sea's sheet under a point, at its record's level (<see cref="PlanetTerrainSource.WaterLevel"/>).</summary>
+    public void PlaceSea(Vector3 at) => Sea.GlobalPosition = new Vector3(at.X, Planet.Source.WaterLevel, at.Z);
+
+    /// <summary>The seas and rivers as a volume: what bodies swim in, and what the view sinks into.</summary>
+    public PlanetWater Water { get; private set; }
+
+    /// <summary>What the camera sees under the surface.</summary>
+    public UnderwaterView Underwater { get; protected set; }
+
+    ShaderMaterial _seaMaterial, _riverMaterial;
+    Vector3 _seaRim = PlanetSurface.Terrain.TerrainStreamer.NoRim;
+
+    /// <summary>Where the sea plane ends: at the land's own rim while the far field stands behind it (<see cref="PlanetSurface.Terrain.TerrainStreamer.HorizonRim"/>).</summary>
+    public Vector3 SeaRim
+    {
+        get => _seaRim;
+        set
+        {
+            _seaRim = value;
+            (Sea.MaterialOverride as ShaderMaterial)?.SetShaderParameter(PlanetSurface.Fx.Names.Of("rim"), value);
+        }
+    }
+
     /// <summary>Planet-surface's synthesised sounds (digging, building, thunder).</summary>
-    public PlanetSurface.Fx.Sfx Sfx { get; protected set; }
+    public PlanetSurface.Fx.Sfx Sfx { get => Has(_sfx, "sound effects"); protected set => _sfx = value; }
 
     /// <summary>Every vessel, base, wreck and pod in the zone.</summary>
     public readonly List<Vessel> Vessels = new();
 
+    /// <summary>Its physics' zero-g volumes: a powered grav lift of any of its structures holds whatever is in it (<see cref="Vessel.Lifts"/>).</summary>
+    protected void HoldLifts() => Physics.Weightless = b => Vessels.Any(v => v.Lifts(b));
+
     /// <summary>Standalone devices set down on the ground (the survival constructor).</summary>
     public readonly List<Device> Devices = new();
 
-    /// <summary>The world's one game-mode setting (shared/Items): placement, every constructor and the tech tree read it.</summary>
-    public readonly GalHack.Items.WorldRules WorldRules = new();
+    /// <summary>The game's one settings object (its mode, the host's simulation), the same for every world; set by whoever makes the world, read when acting.</summary>
+    public GameSettings Settings;
 
-    /// <summary>Containers on the ground: creature bodies, backpacks, things set down.</summary>
-    public Slice.Items.Lootables Loot { get; protected set; }
+    /// <summary>The game it is in, set by whoever makes the world: its galaxy clock (<see cref="Slice.Game.Game.DaysIn"/>) is read through it, as its settings are.</summary>
+    public Slice.Game.Game Game;
+
+    /// <summary>This world's own rules, from its spec: its gravity and its temperature range (its field today once it is made, its record's till then).</summary>
+    public WorldRules WorldRules => _rules ??= new WorldRules(Spec, Data.Rules.Climate, Planet == null ? null : Planet.Map.Climate);
+    WorldRules _rules;
+
+    // ---- Its facts (ARCHITECTURE.md 8): every world has every system; what it holds follows from these, never from its layer ----
+
+    /// <summary>Ground to stand on, dig and stream: a world's surface has it, space has none.</summary>
+    public virtual bool HasGround => true;
+
+    /// <summary>Air over its ground: an atmosphere, breathable or not, as its record has it (weather, wind and sound follow it). Whether it can be breathed is <see cref="Breathable"/>.</summary>
+    public virtual bool HasAir => Spec.Air.Present;
+
+    /// <summary>The oxygen in its air, %: the world's one figure, from its spec (<see cref="WorldRules.Oxygen"/>), none in space. What a body can use is the air at its point (<see cref="AirAt"/>).</summary>
+    public virtual double Oxygen => WorldRules.Oxygen;
+
+    /// <summary>Its kind of air is toxic, never breathed without the helmet whatever its oxygen (<see cref="WorldRules.Toxic"/>); space has no air to be.</summary>
+    public virtual bool Toxic => WorldRules.Toxic;
+
+    /// <summary>
+    /// The air a body breathes at a point: the oxygen it can use, %, the world's figure times its air's thickness at the point's
+    /// height (<see cref="WorldRules.ThicknessAt"/>), never above the figure, so thick air doesn't make bad air good, none in space;
+    /// and whether it's toxic. Every reader of the outside air at a place asks here: the suit at the sleeper's head, the people
+    /// dressing for a place's height and, through the suit, the visor. (T4.4 puts the sealed volume a point is in ahead of the
+    /// world's air, in this same call.)
+    /// </summary>
+    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y)), Toxic);
+
+    /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
+    public bool Breathable => AirAt(new Vector3(0f, Spec.Sea.Level, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
+
+    /// <summary>Life out in the open: none without air (vacuum fauna is later).</summary>
+    public bool HasLife => HasAir;
+
+    /// <summary>Open liquid on its ground (seas, lakes, rivers), once made.</summary>
+    public virtual bool HasWater => _hasWater ??= Array.Exists(Made.Map.Flags, f => (f & (CellFlags.Water | CellFlags.River)) != 0);
+    bool? _hasWater;
+
+    /// <summary>Its system, seen from it: what its sky shows, its days counted in its system's.</summary>
+    public virtual StarSystem Seen => Planet.StarSystem;
+
+    /// <summary>The galaxy clock in its system's days (<see cref="Slice.Game.Game.DaysIn"/>): the same on every world of the system, run or parked.</summary>
+    public double Days => Game.DaysIn(Seen);
+
+    /// <summary>The hour of its day, 0 to 1, on the galaxy clock: what its creatures and people keep their hours by.</summary>
+    public double TimeOfDay => Days - Math.Floor(Days);
+
+    /// <summary>The copy of a frame point nearest another: its ground wraps round the world.</summary>
+    public virtual Vector3 NearestCopy(Vector3 p, Vector3 to) => Planet.NearestCopy(p, to);
+
+    /// <summary>The colour of the grit thrown up at a point (dust, a blast's cloud): its ground's.</summary>
+    public virtual Color Grit(Vector3 at) => Planet.Grit(at);
+
+    /// <summary>The colour of a chip knocked off a material at a point: its ground's.</summary>
+    public virtual Color ChipColor(TerrainDigging.Terrain.CellMaterial material, Vector3 at) => Planet.ChipColor(material, at);
+
+    /// <summary>
+    /// The shots in this world, in flight, stuck or set down (ARCHITECTURE.md 1: a shot is held by the world it is in). They are in
+    /// the frame of what they hit (the ground's collision, places, wildlife, blood: <see cref="Wrap"/>), so they go round the map with
+    /// the focus, never with whoever fired them.
+    /// </summary>
+    public readonly GalHack.Arms.ShotPool Shots = new(256);
+
+    /// <summary>Containers on the ground: creature bodies and bags.</summary>
+    public Slice.Items.Lootables Loot { get => Has(_loot, "loot"); protected set => _loot = value; }
+
+    /// <summary>The cryopods this world holds: its structures' (<see cref="Vessel.Pods"/>).</summary>
+    public IEnumerable<Slice.Start.CryoPod> Pods => Vessels.SelectMany(v => v.Pods.Values);
 
     public bool IsBuilt => Planet != null;
-    public int FrameShifts { get; private set; }
+
+    /// <summary>Why its world's build threw (null while it builds, and once it is built); named as it threw (<see cref="Make"/>).</summary>
+    public Exception BuildFault => _building is { IsFaulted: true } b ? b.Exception.InnerException : null;
+
+    /// <summary>Bodies that have gone round the map so far, one at a time (<see cref="Wrap"/>; tests read it).</summary>
+    public int Wraps { get; private set; }
 
     /// <summary>The planet has been generated and its world set up (fires once, on the main thread).</summary>
     public event Action Built;
 
-    /// <summary>Everything in the zone just moved by this much (a seam was crossed).</summary>
-    public event Action<Vector3> FrameShifted;
+    /// <summary>A body went round the map, alone, by this much (<see cref="Wrap"/>): what is bound to it follows it.</summary>
+    public event Action<Body, Vector3> BodyWrapped;
 
     Task<PlanetWorld> _building;
+    PlanetSurface.World.Generation.Stamp _buildingOf;
     readonly Dictionary<Body, Vessel> _vesselOf = new();
     double _valleyTimer;
     float _valleyFloor;
 
+    /// <summary>
+    /// The zone itself never moves, so it isn't interpolated: a zone parked or woken (a pause) then resets nothing under it,
+    /// where the reset walked every node of the zone (20-30 ms for the orbit's). What hangs from it is, as it was by inheriting.
+    /// </summary>
+    protected void StandStill()
+    {
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+        foreach (Node c in GetChildren()) Interpolated(c);
+        ChildEnteredTree += Interpolated;
+    }
+
+    static void Interpolated(Node c)
+    {
+        if (c.PhysicsInterpolationMode == PhysicsInterpolationModeEnum.Inherit) c.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.On;
+    }
+
     public override void _Ready()
     {
-        ProcessPhysicsPriority = 50; // after the physics host (-10) and game logic (0): frame shifts see where things ended up
+        ProcessPhysicsPriority = 50; // after the physics host (-10) and game logic (0): the wrap round the map sees where things ended up
+        StandStill();
         Data ??= GameData.Shared;
-        SliceRules.PlanetRules p = Data.Rules.Planet;
-        // A zone made without a world (a tool, a probe): the world the slice's tests are tuned on.
-        Spec ??= Slice.Game.WorldChoice.Tested.Spec();
-        PlanetTerrain.ConfigureWorldBounds();
+        if (Settings == null || Game == null) throw new InvalidOperationException($"{Name} was made without the game or its settings");
+        // A zone made without a world (a tool, a probe): the start of the world the slice's tests are tuned on.
+        if (Spec == null)
+        {
+            PlanetSurface.World.StartPlace place = Slice.Game.WorldChoice.Tested.Place();
+            (Spec, Context) = (place.Body.Spec, new PlanetSurface.World.BuildContext { Share = place.Share(place.Body) });
+        }
+        GalHack.Terrain.Ground.ConfigureWorldBounds();
         // Trunks and boulders are solid (planet-surface's rules): colliders in the near rings.
         PlanetSurface.Terrain.FarBuilder.Solids ??= PlanetSurface.Terrain.FloraSolidRules.Load(GameData.Proto("planet-surface", "data", "flora-solids.json"));
 
         SkyLit.Watch(GetTree());
-        Sky = new SkyRig { Name = "Sky", TimeOfDay = p.StartTimeOfDay };
+        Sky = new SkyRig { Name = "Sky", Clock = () => Days }; // the galaxy clock, read: it keeps none
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
-        Streamer = new TerrainStreamer { Name = "Terrain" };
+        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.PointsOn(this), FocusOf = Focus };
+        Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
         Sea = new MeshInstance3D
         {
-            Name = "Sea", Mesh = new PlaneMesh { Size = new Vector2(24000f, 24000f) },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            // Subdivided so its far side can sink over the horizon with the land (round_sink in the water shader).
+            Name = "Sea", Mesh = new PlaneMesh { Size = new Vector2(24000f, 24000f), SubdivideWidth = 95, SubdivideDepth = 95 },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = PlanetSurface.Terrain.TerrainStreamer.RoundSink(17000f),
         };
         AddChild(Sea);
         Sfx = new PlanetSurface.Fx.Sfx { Name = "Sfx" };
         AddChild(Sfx);
 
         Physics = new PhysicsWorld(Data.Physics);
-        Physics.Zone.Strength = p.Gravity;
-        Physics.Zone.Ceiling = p.Ceiling;
+        HoldLifts();
+        Physics.Zone.Strength = WorldRules.Gravity;
+        Physics.Zone.Ceiling = WorldRules.AirCeiling; // the world's own crossing, from its making on
         Host = new PhysicsHost(Physics);
         AddChild(Host);
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
-        Physics.Unregistered += body => _vesselOf.Remove(body);
+        Physics.Unregistered += body => { _vesselOf.Remove(body); Held.Remove(body); };
 
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
+        MakeArms();
+        MakeStructureSystems();
         Wildlife = new WildlifePatch { Name = "Wildlife", Zone = this };
         AddChild(Wildlife);
-        Blood = new BloodFx { Name = "Blood" };
-        AddChild(Blood);
-        Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items };
+        Underwater = new UnderwaterView { Name = "Underwater", Zone = this };
+        AddChild(Underwater);
+        Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items, BagSize = Data.Rules.Containers.Bag, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
 
         // Places collide on the world layer: walkers, vessels, E and the tool meet them (planet-surface's own layer is its own).
         PlanetSurface.Poi.PoiLayer.PlaceLayer = GalHack.Physics.Layers.World;
-        PlanetSurface.Infra.InfraLayer.OreTellsCollide = true; // ore rocks are solid; the survival tool breaks them down for a little ore
-        Pois = new PlanetSurface.Poi.PoiLayer { Name = "Pois" };
+        PlanetSurface.Poi.PoiLayer.Tiered = true; // places are drawn by distance; a near one stands as a structure (Places/PoiPlaces)
+        PlanetSurface.Infra.InfraLayer.OreTellsCollide = true; // ore rocks are solid; the Sleeper tool breaks them down for a little ore
+        Pois = new PlanetSurface.Poi.PoiLayer { Name = "Pois", Sky = Sky };
         AddChild(Pois);
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
+        Streamer.AddSolidSource(points => Infra.WantSolids(Streamer.Arrivals, points)); // its solids on the world's ticks, after the ground's
+        MakePlaces();
+        Pois.Keeps = Places.Keeps;
+        Infra.WreckSolid += Places.WreckSolid;
+        Light.Places = () => Places.Standing;
+        if (!MakeLater) Make();
+    }
+
+    /// <summary>
+    /// Starts making its world off the main thread, if it isn't already: one build for every world (T2.6), the start world, a moon
+    /// or another star's world alike, its places from its own layer roll with its places' catalogue, its sky the system's.
+    /// </summary>
+    public void Make()
+    {
+        if (Making) return;
         PlanetSpec spec = Spec;
+        PlanetSurface.World.BuildContext context = Context;
         PlanetSurface.Poi.PoiCatalog catalog = PoiCatalog;
-        // Every game starts on a start world: no faction holds ground there (the POI siting's rule).
-        PlanetSurface.Poi.PoiSiting.StartWorld = true;
-        _building = Task.Run(() => PlanetWorld.Build(spec, catalog));
+        // A build that throws is named as it throws, before anyone sees it fail, whether or not its world runs (a parked one doesn't).
+        string name = Name;
+        _buildingOf = Generation.Now;
+        long asked = System.Diagnostics.Stopwatch.GetTimestamp();
+        _building = Generation.Run(_ =>
+        {
+            try
+            {
+                context.Times.Add("start: waiting for a worker", System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
+                PlanetWorld w = PlanetWorld.Build(spec, catalog, context);
+                context.Times.Time("finishing: rock look", () => PlanetSurface.Terrain.RockLook.Of(w)); // its cliffs' look made here, not on the frame its ground is set up
+                return w;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                GalHack.Testing.Checks.Fault(name, spec.Seed, "building its world", e);
+                throw;
+            }
+        });
     }
 
     // ---- Arriving --------------------------------------------------------------------------
@@ -149,35 +429,125 @@ public partial class SurfaceZone : Node3D
 
     void Arrive()
     {
-        if (_building.IsFaulted) throw new InvalidOperationException("the planet failed to build", _building.Exception);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        double lap = 0;
+        foreach (string part in Arriving())
+        {
+            double t = watch.Elapsed.TotalMilliseconds;
+            Planet.Context.Times.Add($"arriving: {part}", t - lap);
+            lap = t;
+        }
+        ArriveMs = watch.Elapsed.TotalMilliseconds;
+        Planet.Context.Times.Time("arriving: its sleeper woken", () => Built?.Invoke());
+    }
+
+    /// <summary>Setting the world up on the main thread, a piece at a time (each piece's name as it is done).</summary>
+    IEnumerable<string> Arriving()
+    {
         Planet = _building.Result;
         _building = null;
-        RenderingServer.GlobalShaderParameterSet("planet_size", new Vector2((float)Planet.Width, (float)Planet.Height));
+        _rules = null; // its rules read its made world's field today from here on
+        Game.Worlds.Identify(this);
+        if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
 
         Edits = new PlanetEdits(Planet.Terrain, Streamer, Physics);
-        Edits.Edited += edit => Infra.GroundDug(edit.Removed); // an ore rock doesn't hang on over a hole
+        Edits.Edited += edit => Infra.GroundDug(edit.Removed); // an ore rock or a piece of the world's dressing doesn't hang on over a hole
+        Infra.Broke += foot => { if (Dust != null) Dust.Puff(foot, Grit(foot), 1.4f); }; // it crumbles away with its ground
+        Edits.Edited += edit => DugDry(edit.Removed);
+        Edits.Edited += edit => Wildlife.Dug(edit.Removed); // what stood over it falls in
+        Edits.Edited += edit => Places.Dug(edit.Removed); // a town's people over it fall in
         Edits.Edited += _ => Light.Touch();
         Physics.Terrain = Edits;
-        Ground = new PlanetGround(Planet, Streamer) { Ceiling = Physics.Zone.Ceiling };
-        Physics.StuckFields.Add(Ground);
-
+        Grounds.Add(Planet.Terrain);
+        Stuck = new Stuck(Planet.Terrain, Streamer, Placement) { Ceiling = Physics.Zone.Ceiling };
+        Physics.StuckFields.Add(Stuck);
+        Water = new PlanetWater(Planet);
+        Physics.Water = Water;
+        Physics.Flora = this;
+        _ = Trees; // made with the world, not in the frame the first tree falls (several ms)
+        yield return "ground";
         Pois.Build(Planet);
+        yield return "places";
         Infra.Build(Planet);
-        Vector3 landing = Start = PickStart?.Invoke() ?? LandingSite;
-        Streamer.SetWorld(Planet, landing, WaterMaterial(sea: false));
-        Sea.MaterialOverride = WaterMaterial(sea: true);
-        Sky.SetWorld(Planet);
-        Weather.SetWorld(Planet);
+        yield return "infrastructure";
+        Vector3 landing = Start = StartSite is { Buried: { } start } ? start.Exit.ToGodot() : LandingSite;
+        foreach (string part in Streamer.Setting(Planet, landing, _riverMaterial = WaterMaterial(sea: false))) yield return part;
+        Sea.MaterialOverride = _seaMaterial = WaterMaterial(sea: true);
+        yield return "sea";
+        Sky.SetWorld(Planet, SkySurfaces);
+        yield return "sky";
+        Underwater.SetWorld(Planet);
+        yield return "underwater";
+        // In one piece: each reads the other as it steps (the wind on the creatures, the creatures in the wind).
+        Weather.SetWorld();
+        SetDown?.Invoke(); // (before anything lives there: what it sets down keeps them off)
         Wildlife.SetWorld(Planet, landing);
+        PlacesLive();
+        yield return "weather and wildlife";
+    }
+
+    IEnumerator<string> _arriving;
+
+    /// <summary>Set up, ready to be the zone you are in.</summary>
+    public virtual bool Arrived => Planet != null && _arriving == null;
+
+    /// <summary>
+    /// For a body made while you are elsewhere: once its world is made, one piece of setting it up
+    /// on the main thread per call, so none of it shows as a hitch. True once it has all arrived.
+    /// </summary>
+    public bool TryArrive()
+    {
+        if (Arrived) return true;
+        if (_arriving == null)
+        {
+            if (_building is not { IsCompletedSuccessfully: true }) return false; // (cancelled: the world is going; threw: named, and it never comes)
+            _arriving = Arriving().GetEnumerator();
+        }
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool more = _arriving.MoveNext();
+        double ms = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        ArriveMs = Math.Max(ArriveMs, ms);
+        if (more) ArriveSteps += $"{_arriving.Current} {ms:F0} ms, ";
+        if (more) return false;
+        _arriving = null;
         Built?.Invoke();
+        return true;
+    }
+
+    /// <summary>Its build's phase: the worker's (<see cref="PlanetSurface.World.BuildContext.Phase"/>), then being set up here, then built.</summary>
+    public string BuildPhase => Planet == null ? Context.Phase : Arrived ? "built" : "setting up";
+
+    /// <summary>What each piece of a stepped arrival took (tests print it).</summary>
+    public string ArriveSteps { get; private set; } = "";
+
+    /// <summary>The world, once made, whether or not it has arrived in the scene yet (any thread may read its maps).</summary>
+    public PlanetWorld Made => Planet ?? (_building is { IsCompletedSuccessfully: true } b && _buildingOf.Current ? b.Result : null);
+
+    /// <summary>How long arriving took on the main thread, ms: all of it at once, or the longest piece of a stepped arrival (tests read it: it must not show as a hitch).</summary>
+    public double ArriveMs { get; private set; }
+
+    /// <summary>
+    /// This is the world you are on now: the shaders' world-wide settings are its own (its map's
+    /// size, and on a body with no air, no weather on the ground).
+    /// </summary>
+    public void Use()
+    {
+        if (Planet == null) return;
+        RenderingServer.GlobalShaderParameterSet("planet_size", new Vector2((float)Planet.Width, (float)Planet.Height));
+        if (HasAir) return;
+        RenderingServer.GlobalShaderParameterSet("weather_wind", Vector4.Zero);
+        RenderingServer.GlobalShaderParameterSet("weather_ground", Vector4.Zero);
+        RenderingServer.GlobalShaderParameterSet("weather_flash", Vector4.Zero);
     }
 
     /// <summary>
-    /// Picks where the game starts, once the planet is generated and before any ground streams
-    /// in (the game's bunker site); the streaming and the creatures' calm opening centre there.
-    /// Null, or returning null: the generator's landing site.
+    /// The world's start site, if it has one: its start's want (the sleepers' bunker), sited by its rule as the world was built. The
+    /// streaming and the creatures' calm opening centre on its way out; a world with none, on the generator's landing site.
     /// </summary>
-    public Func<Vector3?> PickStart;
+    public PlanetSurface.Poi.PoiSite StartSite => Planet == null ? null : System.Linq.Enumerable.FirstOrDefault(Planet.Pois, p => p.Want == PlanetSurface.Skies.Requirements.Bunker);
+
+    /// <summary>Sets the game's structures down at their sites (the start's bunker) once its ground and weather are set, before anything lives there.</summary>
+    public Action SetDown;
 
     /// <summary>The places on the planet (ruins, wrecks, abandoned works), drawn by planet-surface's POI layer.</summary>
     public PlanetSurface.Poi.PoiLayer Pois { get; private set; }
@@ -191,29 +561,135 @@ public partial class SurfaceZone : Node3D
     public Vector3 Start { get; private set; }
 
     /// <summary>The generator's landing site, on the ground.</summary>
-    public Vector3 LandingSite => GroundAt((float)Planet.Landing.X, (float)Planet.Landing.Y);
+    public Vector3 LandingSite => Grounds.NaturalAt((float)Planet.Landing.X, (float)Planet.Landing.Y);
 
-    /// <summary>The natural ground (before digging) under a frame position.</summary>
-    public virtual Vector3 GroundAt(float x, float z) => new(x, Planet.GroundHeight(Mathx.WrapX(x, Planet.Width), Mathx.Wrap(z, Planet.Height)), z);
+    /// <summary>A creature's drawn body, in whichever sim's view it is (the patch's, or a cave's or place's).</summary>
+    public Node3D DrawnOf(global::Wildlife.Creature c)
+    {
+        if (Wildlife.View.ViewOf(c) is { } v) return v;
+        foreach (DeepSite s in Wildlife.Sites) if (s.ViewOf(c) is { } d) return d;
+        return null;
+    }
+
+    ImageTexture _seaMap;
 
     ShaderMaterial WaterMaterial(bool sea)
     {
         WorldLook look = Planet.Look;
         var water = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
-        water.SetShaderParameter("shallow", look.Shallow);
-        water.SetShaderParameter("deep", look.Deep);
-        water.SetShaderParameter("lava", look.Lava);
-        water.SetShaderParameter("glow", look.LiquidGlow);
-        if (sea)
-        {
-            water.SetShaderParameter("sea", true);
-            water.SetShaderParameter("sea_map", Planet.SeaTexture());
-        }
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("shallow"), look.Shallow);
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("deep"), look.Deep);
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("lava"), look.Lava);
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("glow"), look.LiquidGlow);
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("shine"), look.Shine);
+        // Rivers read the sea's mask too: where one reaches the sea, the sea draws it.
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea_map"), _seaMap ??= Planet.SeaTexture());
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea_mask"), Planets.Gen.WorldMap.SeaFrom);
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea"), sea);
         return water;
+    }
+
+    // ---- Dry ground over the sea --------------------------------------------------------------
+
+    const int DryTexels = 256; // a metre each, round the eye
+    Image _dry;
+    ImageTexture _dryTexture;
+    Vector3 _dryAt = new(float.NaN, 0f, 0f);
+    bool _dug; // marked since it was last shown
+
+    /// <summary>Columns dug under sea level (canonical) where the sea is drawn, in under the shore, but the ground held none.</summary>
+    readonly HashSet<(int X, int Z)> _dugDry = new();
+
+    /// <summary>A pit dug in the shore under the sea's level stays as dry as the ground it was dug from: the sea stops drawing over it.</summary>
+    void DugDry(IReadOnlyList<TerrainDigging.Terrain.RemovedCell> cells)
+    {
+        foreach (var c in cells)
+        {
+            if (c.Cell.Y >= Planet.Source.WaterLevel + 1f) continue; // its floor is still over the water
+            int x = (int)Mathx.WrapX(c.Cell.X, Planet.Width), z = (int)Mathx.Wrap(c.Cell.Z, Planet.Height);
+            if (_dugDry.Contains((x, z)) || !Planet.Map.IsSea(x + 0.5, z + 0.5) || Planet.Source.WaterSurfaceAt(x + 0.5, z + 0.5, out _)) continue;
+            _dugDry.Add((x, z));
+            _dug |= !float.IsNaN(_dryAt.X) && MarkDug(x, z, _dryAt); // (shown on the next frame)
+        }
+    }
+
+    /// <summary>
+    /// The sea plane is drawn by the world map's cells. A place whose pad stands dry over a sea cell, with
+    /// rooms dug below sea level, showed the plane through its openings: a sheet of water hanging at
+    /// ground level over a stairwell. Round the eye, each such place's footprint where the ground holds no
+    /// sea (as the water is decided, <see cref="PlanetTerrainSource.WaterSurfaceAt"/>) is marked dry, and
+    /// the sea draws nothing there; so is every column dug under the sea's level where it held none (<see cref="DugDry"/>).
+    /// </summary>
+    void KeepDry(Vector3 eye)
+    {
+        if (_seaMaterial == null || Planet == null) return;
+        if (!float.IsNaN(_dryAt.X) && new Vector2(eye.X - _dryAt.X, eye.Z - _dryAt.Z).Length() < 48f)
+        {
+            if (_dug) ShowDry();
+            return;
+        }
+        _dryAt = eye;
+        _dry ??= Image.CreateEmpty(DryTexels, DryTexels, false, Image.Format.R8);
+        _dry.Fill(Colors.Black);
+        PlanetTerrainSource src = Planet.Source;
+        float ox = MathF.Floor(eye.X) - DryTexels / 2, oz = MathF.Floor(eye.Z) - DryTexels / 2;
+        int marked = 0;
+        foreach (TerrainStamp st in src.Stamps)
+        {
+            if (st.Shape == StampShape.Road || st.CarveBottom >= src.WaterLevel) continue; // nothing of it dug below the sea
+            Vector3 at = Planet.NearestCopy(new Vector3(st.MinX, 0f, st.MinZ), eye);
+            int i0 = (int)(at.X - ox), k0 = (int)(at.Z - oz), w = st.MaxX - st.MinX + 1, d = st.MaxZ - st.MinZ + 1;
+            if (i0 + w < 0 || k0 + d < 0 || i0 >= DryTexels || k0 >= DryTexels) continue;
+            for (int k = Math.Max(0, k0); k < Math.Min(DryTexels, k0 + d); k++)
+            for (int i = Math.Max(0, i0); i < Math.Min(DryTexels, i0 + w); i++)
+            {
+                double x = Mathx.WrapX(ox + i + 0.5, Planet.Width), z = Mathx.Wrap(oz + k + 0.5, Planet.Height);
+                if (src.WaterSurfaceAt(x, z, out _)) continue;
+                _dry.SetPixel(i, k, Colors.White);
+                marked++;
+            }
+        }
+        DryMarked = marked;
+        foreach (var (cx, cz) in _dugDry) MarkDug(cx, cz, eye);
+        ShowDry();
+    }
+
+    /// <summary>One dug column marked in the mask round a point; false when it lies beyond it.</summary>
+    bool MarkDug(int cx, int cz, Vector3 round)
+    {
+        Vector3 at = Planet.NearestCopy(new Vector3(cx, 0f, cz), round);
+        int i = (int)(at.X - MathF.Floor(round.X)) + DryTexels / 2, k = (int)(at.Z - MathF.Floor(round.Z)) + DryTexels / 2;
+        if (i < 0 || k < 0 || i >= DryTexels || k >= DryTexels) return false;
+        _dry.SetPixel(i, k, Colors.White);
+        DryMarked++;
+        return true;
+    }
+
+    void ShowDry()
+    {
+        _dug = false;
+        float ox = MathF.Floor(_dryAt.X) - DryTexels / 2, oz = MathF.Floor(_dryAt.Z) - DryTexels / 2;
+        if (_dryTexture == null) _dryTexture = ImageTexture.CreateFromImage(_dry);
+        else _dryTexture.Update(_dry);
+        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_map"), _dryTexture);
+        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_area"), new Vector4(ox, oz, DryTexels, DryMarked > 0 ? 1f : 0f));
+    }
+
+    /// <summary>Metres of ground round the eye the sea is kept off (for tests).</summary>
+    public int DryMarked { get; private set; }
+
+    /// <summary>Whether the sea is kept off a point (for tests): it lies in the dry mask's area and is marked.</summary>
+    public bool KeptDry(float x, float z)
+    {
+        if (_dry == null || float.IsNaN(_dryAt.X)) return false;
+        float ox = MathF.Floor(_dryAt.X) - DryTexels / 2, oz = MathF.Floor(_dryAt.Z) - DryTexels / 2;
+        int i = (int)MathF.Floor(x - ox), k = (int)MathF.Floor(z - oz);
+        return i >= 0 && k >= 0 && i < DryTexels && k < DryTexels && _dry.GetPixel(i, k).R > 0.5f;
     }
 
     // ---- Vessels --------------------------------------------------------------------------
 
+    /// <summary>Onto the world's list of structures: only a vessel's <see cref="Vessel.Attach"/> does this, and its handle undoes it.</summary>
     public void Track(Vessel vessel)
     {
         Vessels.Add(vessel);
@@ -224,6 +700,27 @@ public partial class SurfaceZone : Node3D
     {
         Vessels.Remove(vessel);
         _vesselOf.Remove(vessel.Body);
+    }
+
+    /// <summary>A vessel about to be taken out of the world: whoever is in it is set out first (the sleeper listens).</summary>
+    public event System.Action<Vessel> Removing;
+
+    /// <summary>
+    /// Takes a vessel out of the world for good (its last block gone, salvaged, cleared away): anyone seated in it or
+    /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body and node go.
+    /// </summary>
+    /// <summary>The group of nodes that ride a hull without being its own (the cockpit console): a hull taken away leaves them in its zone.</summary>
+    public const string Riders = "riders";
+
+    public void Remove(Vessel vessel)
+    {
+        if (!Vessels.Contains(vessel)) return;
+        Removing?.Invoke(vessel);
+        vessel.Attached.Detach();
+        Physics.Unregister(vessel.Body);
+        foreach (Node n in vessel.Node.GetChildren())
+            if (n.IsInGroup(Riders)) n.Reparent(this, false); // what only rides it stays
+        vessel.Node.QueueFree();
     }
 
     public Vessel VesselOf(Body body)
@@ -245,27 +742,220 @@ public partial class SurfaceZone : Node3D
     {
         if (_building != null)
         {
-            if (!_building.IsCompleted) return;
+            if (!_building.IsCompletedSuccessfully) return; // a build that threw was named as it threw (Make), and holds its BuildFault
             Arrive();
         }
-        if (Planet == null) return;
+        if (!Arrived) return;
         Vector3 focus = Focus();
-        Streamer.SetFocus(focus);
-        float latitude = (float)(Mathx.Wrap(focus.Z, Planet.Height) / Planet.Height * 2.0 - 1.0);
-        // The sky is the system's, seen from where you stand: the sun goes down as you go east.
-        double east = Mathx.WrapDelta(focus.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn;
-        Sky.Stand(PlanetSurface.Skies.StarSystem.NoonLongitude + east, GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(focus.Z, Planet.Height), Planet.Height), focus.Y);
-        Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
         UpdateValleyFog(delta, focus);
         Vector3 eye = Camera?.GlobalPosition ?? focus;
-        Sea.GlobalPosition = new Vector3(eye.X, 0f, eye.Z);
+        PlaceSea(eye);
+        KeepDry(eye);
         Sky.PlaceCloudDeck(eye);
         Light.DimFog(Sky.Environment);
+        Underwater.Follow(eye, Camera);
+        // The water's underside is lit by the day above it.
+        float day = 0.15f + 0.85f * Sky.Daylight;
+        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("daylight"), day);
+        _riverMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("daylight"), day);
+        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("rain"), Weather.RainHere);
+        _riverMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("rain"), Weather.RainHere);
     }
+
+    /// <summary>Its ticks so far: the clock its simulation's worker answers are taken on (<see cref="Later{T}"/>).</summary>
+    public long Tick { get; private set; }
+
+    /// <summary>
+    /// Work for its simulation on a worker, taken on its tick <paramref name="lead"/> ticks from this one (<see cref="TickJob{T}"/>):
+    /// on that tick whatever the machine, the tick waiting for it if need be.
+    /// </summary>
+    public TickJob<T> Later<T>(Func<System.Threading.CancellationToken, T> work, int lead, string what) => new(Generation.Run(work), Tick + lead, what);
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Planet != null) WrapFrame();
+        Tick++;
+        if (Planet != null) Wrap();
+        if (Streamer != null) HoldLoose();
+        TakeBroken();
+        if (!Arrived) return;
+        Topple();
+        AdvanceSky(delta);
+        TickHolders();
+    }
+
+    /// <summary>
+    /// Its holders on its own tick, against the galaxy clock, whether it is drawn or not: each structure's hits since its last tick
+    /// (T1.11: what a crash or a shot breaks off lands on the tick, never a frame), each climate pod's fuel, each structure's power and
+    /// fuel, then its rooms' air, each by the clock's step since its last tick in one step (a parked world's gap too, till T3.2's segments).
+    /// </summary>
+    protected void TickHolders()
+    {
+        for (int i = 0; i < Vessels.Count; i++) Vessels[i].Hits.Flush(); // (by index: what breaks away joins the list, a hull lost leaves it)
+        BuildShapes();
+        double clock = Game.Clock, step = double.IsNaN(_heldAt) ? 0 : Math.Max(0, clock - _heldAt);
+        _heldAt = clock;
+        foreach (Device d in Devices)
+            if (d.Constructor == null) d.Tick(step); // a climate pod's burn (a replicator only lights its panel); constructors are the game's machines'
+        foreach (Vessel v in Vessels)
+        {
+            v.TickPower(clock, (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers); // Creative's free power is the player's own: others burn theirs
+            v.TickAir(clock);
+        }
+    }
+
+    double _heldAt = double.NaN;
+
+    /// <summary>
+    /// Collision chunks built a tick of its world, all its structures together: a count, never a time (T1.11), so the tick a hulk, a wreck
+    /// or a structure set down whole collides is the seed's on any machine, and a world arriving with many wrecks spreads them over ticks.
+    /// One: a chunk is some 2 ms on this machine and up to 17 on the minimum spec's stand-in under load (WarpTest), what test-build's 2 ms
+    /// budget let through at the least.
+    /// </summary>
+    public const int ShapesPerTick = 1;
+
+    /// <summary>The most one tick's collision building took, ms: any tick, and one that put no structure's whole compound in (measured, never a limit).</summary>
+    public double ShapesWorstTickMs { get; private set; }
+    public double ShapesWorstChunksMs { get; private set; }
+
+    /// <summary>
+    /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the first of its <see cref="Vessels"/> with any to build, so at
+    /// most one structure's compound goes into the physics space a tick (its last chunk's, <see cref="Vessel.BuildPendingShapes"/>).
+    /// </summary>
+    public void BuildShapes()
+    {
+        Vessel next = Vessels.Find(v => v.PendingShapes > 0);
+        if (next == null) return;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        next.BuildPendingShapes(ShapesPerTick);
+        double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        ShapesWorstTickMs = Math.Max(ShapesWorstTickMs, ms);
+        if (next.PendingShapes > 0) ShapesWorstChunksMs = Math.Max(ShapesWorstChunksMs, ms);
+    }
+
+    /// <summary>
+    /// Its sky on its tick (T1.11), at the galaxy clock's hour (its <see cref="SkyRig.Clock"/>), stood at the eye (the camera; the focus
+    /// while none looks), so every body stands where the system has it from where you see it. The simulation never reads it: its sun is
+    /// the world's at a point (<see cref="ToSunAt"/>).
+    /// </summary>
+    void AdvanceSky(double delta)
+    {
+        Vector3 eye = Camera?.GlobalPosition ?? Focus();
+        var (longitude, colatitude) = GlobeAt(eye);
+        Sky.Stand(longitude, colatitude, eye.Y);
+        Sky.Advance(delta, (float)(Mathx.Wrap(eye.Z, Planet.Height) / Planet.Height * 2.0 - 1.0), Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
+    }
+
+    /// <summary>A point of the map on its globe: the longitude its sky turns by (the sun goes down as you go east), and its colatitude.</summary>
+    (double Longitude, double Colatitude) GlobeAt(Vector3 p) =>
+        (StarSystem.NoonLongitude + Mathx.WrapDelta(p.X - Planet.Width * 0.5, Planet.Width) / Planet.Width * Math.Tau * Slice.Orbit.OrbitRules.Shared.Globe.MapDaysPerTurn,
+         GalHack.Stars.SkyFrame.SeamColatitude(Mathx.Wrap(p.Z, Planet.Height), Planet.Height));
+
+    /// <summary>
+    /// The world's sun at a point of it, on the galaxy clock: its way in that point's east, up and south, as its sky has it from there.
+    /// What its simulation reads (the air's warmth by day, the panels' sun), never the sky drawn from the eye.
+    /// </summary>
+    public Vector3 ToSunAt(Vector3 p) => ToSunAt(p, Days);
+
+    /// <summary>The same at a moment, in days on the galaxy clock.</summary>
+    public Vector3 ToSunAt(Vector3 p, double days)
+    {
+        var (longitude, colatitude) = GlobeAt(p);
+        var (e, u, s) = StarSystem.FrameAt(longitude, colatitude);
+        D3 to = Seen.ToStar(days, u * (Seen.Home.Radius + p.Y));
+        return new Vector3((float)to.Dot(e), (float)to.Dot(u), (float)to.Dot(s)).Normalized();
+    }
+
+    /// <summary>
+    /// Each of the world's stars at a point of it at a moment (T7.35, <see cref="StarSystem.StarlightAt"/>): the share of its disc in
+    /// sight, the world's own sphere at its true size among what hides it, and how long the point has been lit or in its shadow. At the
+    /// point's place on its globe (<see cref="GlobeAt"/>, so every wrapped copy of a point is that point) and its height.
+    /// </summary>
+    public void StarlightAt(Vector3 p, double days, List<StarSystem.Starlight> into)
+    {
+        var (longitude, colatitude) = GlobeAt(p);
+        Seen.StarlightAt(longitude, colatitude, p.Y, days, into);
+    }
+
+    bool _prepared, _drawing = true;
+
+    /// <summary>
+    /// Its drawing streams (its ground's meshes and far rings, its roads' tiles): it is drawn, or a crossing of the local sleeper's is
+    /// coming into it (ARCHITECTURE.md rule 12: an undrawn world streams collision only, on its ticks, which this leaves be). The world
+    /// manager sets it by the points each tick.
+    /// </summary>
+    public bool Drawing
+    {
+        get => _drawing;
+        set
+        {
+            if (value == _drawing) return;
+            _drawing = value;
+            foreach (Node drawing in new Node[] { Streamer, Infra })
+                if (drawing != null) drawing.SetProcess(value); // (an orbit streams no ground)
+            if (value) DrawAsSet();
+        }
+    }
+
+    /// <summary>Its drawing as the game's settings have it (OW#10: every world that draws, not the start's alone): the ground's detail and its shading's reach.</summary>
+    public void DrawAsSet()
+    {
+        if (Streamer == null) return; // (an orbit streams no ground)
+        Streamer.VoxelRadius = Settings.GroundDetail;
+        Streamer.ShadowReach = Game.ShadowReach;
+    }
+
+    /// <summary>
+    /// Prepared (ARCHITECTURE.md 2b): a destination's world, parked so nothing in it ticks, while what is only drawn round its point
+    /// (its ground, far rings, roads' tiles and places) goes on streaming. The world manager sets it by the points each tick.
+    /// </summary>
+    public bool Prepared
+    {
+        get => _prepared;
+        set
+        {
+            if (value == _prepared) return;
+            _prepared = value;
+            foreach (Node drawing in new Node[] { Streamer, Infra, Pois })
+                if (drawing != null) drawing.ProcessMode = value ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
+        }
+    }
+
+    /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
+    public readonly HashSet<GalHack.Physics.Body> Held = new();
+
+    /// <summary>
+    /// Terrain collides only round the player. A loose body (a wreck, a fitting cut off) that wind or a tumble carries out of it
+    /// would fall through the world, and be lifted back out by the stuck-safety, again and again. One that comes down there instead
+    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it.
+    /// </summary>
+    void HoldLoose()
+    {
+        for (int i = 0; i < Vessels.Count; i++)
+        {
+            Vessel v = Vessels[i];
+            GalHack.Physics.Body b = v.Body;
+            if (b.Motion != GalHack.Physics.Motion.Free || v.Binding is not GalHack.Physics.Engine.FreeBinding free) continue;
+            Vector3 at = b.WorldPosition.ToGodot();
+            if (Streamer.CollidesAt(at))
+            {
+                if (Held.Remove(b)) free.Wake();
+                continue;
+            }
+            if (!Held.Contains(b))
+            {
+                if (at.Y - Grounds.Top(at.X, at.Z) > 3f) continue; // still in the air: it may yet come down on ground that collides
+                float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
+                b.Position += System.Numerics.Vector3.UnitY * dy;
+                Held.Add(b);
+                free.Teleport();
+            }
+            free.Rigid.LinearVelocity = Vector3.Zero;
+            free.Rigid.AngularVelocity = Vector3.Zero;
+            free.Rigid.Sleeping = true;
+            b.Velocity = System.Numerics.Vector3.Zero;
+            b.AngularVelocity = System.Numerics.Vector3.Zero;
+            b.Asleep = true;
+        }
     }
 
     /// <summary>Morning fog pools on the low ground within a kilometre or so (as planet-surface does it).</summary>
@@ -276,14 +966,15 @@ public partial class SurfaceZone : Node3D
         {
             _valleyTimer = 1.0;
             var heights = new List<float>(49);
+            float sea = Planet.Source.WaterLevel;
             for (int r = 1; r <= 3; r++)
             for (int a = 0; a < 16; a++)
             {
                 double angle = a * Math.Tau / 16;
-                heights.Add(Math.Max(0f, Planet.Map.Sample(Planet.Map.Elevation,
+                heights.Add(Math.Max(sea, Planet.Map.Sample(Planet.Map.Elevation,
                     Mathx.WrapX(focus.X + Math.Cos(angle) * r * 350, Planet.Width), Mathx.Wrap(focus.Z + Math.Sin(angle) * r * 350, Planet.Height))));
             }
-            heights.Add(Math.Max(0f, Planet.GroundHeight(Mathx.WrapX(focus.X, Planet.Width), Mathx.Wrap(focus.Z, Planet.Height))));
+            heights.Add(Math.Max(sea, Grounds.Natural(focus.X, focus.Z)));
             heights.Sort();
             _valleyFloor = heights[heights.Count / 6];
         }
@@ -292,39 +983,49 @@ public partial class SurfaceZone : Node3D
         Sky.Environment.FogHeightDensity *= Data.Rules.Planet.ValleyFogScale;
     }
 
-    /// <summary>
-    /// Keeps the focus on the planet itself: past an edge (with a few metres of slack, so a
-    /// seam walked along doesn't flip back and forth) every body in the zone moves by a whole
-    /// planet, and the streamer re-keys what it has loaded.
-    /// </summary>
-    void WrapFrame()
+    /// <summary>How far past an edge of the map a thing goes before it wraps, m: a seam walked along doesn't flip it back and forth.</summary>
+    const float WrapSlack = 8f;
+
+    /// <summary>What takes a point more than <see cref="WrapSlack"/> past an edge of the map back onto it: whole maps, or nothing.</summary>
+    public Vector3 WrapOf(Vector3 p)
     {
-        Vector3 p = Focus();
-        int w = Planet.Terrain.Width, h = Planet.Terrain.Height;
-        int dx = p.X < -8 ? 1 : p.X >= w + 8 ? -1 : 0;
-        int dz = p.Z < -8 ? 1 : p.Z >= h + 8 ? -1 : 0;
-        if (dx == 0 && dz == 0) return;
-        ShiftFrame(dx, dz);
+        float w = Planet.Terrain.Width, h = Planet.Terrain.Height;
+        return new Vector3(p.X < -WrapSlack ? w : p.X >= w + WrapSlack ? -w : 0f, 0f, p.Z < -WrapSlack ? h : p.Z >= h + WrapSlack ? -h : 0f);
     }
 
-    public void ShiftFrame(int dx, int dz)
+    /// <summary>
+    /// The map wraps per thing, never everything at once (ARCHITECTURE.md 2, "Frames": the frame is the map's own, fixed for
+    /// good): each free body, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
+    /// else is near it, riders with what they ride. What streams and lives round the focus (the ground, the wildlife patch, the
+    /// blood, the light's samples, the shots) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
+    /// copy nearest the eye (T2.7), a thing just across the edge from you shows only once you cross.
+    /// </summary>
+    public void Wrap()
     {
-        var shift = new Vector3(dx * Planet.Terrain.Width, 0f, dz * Planet.Terrain.Height);
-        N.Vector3 s = shift.ToNumerics();
+        Vector3 focus = Focus();
         foreach (Body body in Physics.Bodies)
         {
-            if (body.Frame != null) continue; // riders live in their ship's frame and move with it
-            body.Position += s;
+            if (body.Frame != null) continue; // riders live in their ship's frame and go with it
+            Vector3 by = WrapOf(body.Position.ToGodot());
+            if (by == Vector3.Zero) continue;
+            body.Position += by.ToNumerics();
             Host.BindingOf(body)?.Teleport();
+            Wraps++;
+            BodyWrapped?.Invoke(body, by);
         }
-        Streamer.ShiftFrame(dx * Planet.Terrain.ChunksX, dz * Planet.Terrain.ChunksZ);
-        Streamer.SetFocus(Focus());
-        Wildlife.Shift(shift);
+        Loot.Wrap(WrapOf);
+        foreach (Device d in Devices) d.GlobalPosition += WrapOf(d.GlobalPosition);
+        Wildlife.Wrapped(); // each patch goes round with the first point it keeps
+        Vector3 went = Focus() - focus;
+        float w = Planet.Terrain.Width, h = Planet.Terrain.Height;
+        if (MathF.Abs(went.X) < w * 0.5f && MathF.Abs(went.Z) < h * 0.5f) return;
+        int dx = Mathf.RoundToInt(went.X / w), dz = Mathf.RoundToInt(went.Z / h);
+        var shift = new Vector3(dx * w, 0f, dz * h);
+        Streamer.Rekey(dx * Planet.Terrain.ChunksX, dz * Planet.Terrain.ChunksZ);
         Blood.Shift(shift);
-        Loot.Shift(shift);
-        foreach (Device d in Devices) d.GlobalPosition += shift;
         Light.Shift(shift);
-        FrameShifts++;
-        FrameShifted?.Invoke(shift);
+        // The shots go with what they meet (T2.2 slice 3's rule). T2.7, which draws every thing at its copy nearest the eye, moves them
+        // to the per-thing rule above, each at its own true place, with the ground, wildlife and places.
+        Shots.Shift(shift.ToNumerics());
     }
 }

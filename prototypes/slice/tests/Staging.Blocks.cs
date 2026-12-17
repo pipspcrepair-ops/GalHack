@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Structures;
 using Godot;
 using Slice.Items;
 using Slice.Ui;
@@ -11,49 +12,49 @@ using WeatherKind = Weather.Model.WeatherKind;
 
 namespace Slice.Tests;
 
-/// <summary>The views of blocks as items: crafting them, carrying them, the shape picker, a big storage filtered.</summary>
+/// <summary>The views of blocks as items: crafting them, carrying them, the shape in hand, a big storage filtered.</summary>
 public sealed partial class Staging
 {
     /// <summary>A constructor's panel crafting blocks: steel and a container ordered, their sub-parts under them, the list on BLOCK, a tooltip up.</summary>
     IEnumerable<int> ConstructorBlocks()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.33);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Hand(("survival-constructor", 1));
         foreach (int x in Play.ToToolbar("survival-constructor", 2)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         foreach (int x in _drive.WalkTo(_game.Bunker.Ahead(5f), 1f, 20f)) yield return x;
-        Vector3 spot = _game.Zone.GroundAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
         foreach (int x in Play.PlaceOnGround(2, spot)) yield return x;
         Device fab = _game.Zone.Devices.FirstOrDefault();
         if (fab == null) yield break;
-        fab.Storage.AddAll(new Bill().Add("iron-ore", 160).Add("carbon-ore", 120).Add("copper-ore", 60).Add("silicon-ore", 20).Add(Play.BlockItem("steel", false), 6));
+        fab.Storage.AddAll(new Bill().Add("iron-ore", 160).Add("carbon-ore", 120).Add("copper-ore", 60).Add("silicon-ore", 20).Add(Play.BlockItem("steel"), 6));
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
-        foreach (int x in Play.Order("core", Play.BlockItem("container", false), 1)) yield return x;
-        foreach (int x in Play.Order("core", Play.BlockItem("steel", false), 5)) yield return x;
+        foreach (int x in Play.Order("core", Play.BlockItem("container"), 1)) yield return x;
+        foreach (int x in Play.Order("core", Play.BlockItem("steel"), 5)) yield return x;
         foreach (int x in _drive.ClickWidget("recipes:core:cat:all")) yield return x;
         foreach (int x in _drive.ClickWidget("recipes:core:cat:blocks")) yield return x;
         fab.Tick(2.5);
         foreach (int x in _drive.Wait(4)) yield return x;
-        if (_game.Menu.RectOf($"order:core:{Play.BlockItem("steel", false)}:1") is Rect2 r)
+        if (_game.Menu.RectOf($"order:core:{Play.BlockItem("steel")}:1") is Rect2 r)
             _game.Controls.Mouse = r.Position + new Vector2(-200, 12);
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 
-    /// <summary>The visor with a block family in hand: a long name, the count from the chosen source, the shape picker.</summary>
+    /// <summary>The visor with a block family in hand: a long name, the count from the chosen source, the shape picked.</summary>
     IEnumerable<int> HandView()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
-        string hardened = Play.BlockItem("hardened", false);
+        string hardened = Play.BlockItem("hardened");
         Hand((hardened, 12));
         b0.Storage.Add(hardened, 340);
         foreach (int x in Play.ToToolbar(hardened, 1)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         foreach (int x in Play.Select(1)) yield return x;
-        _game.Builder.ShapeIndex = 3;
+        _game.Builder.Pick(_game.Zone.Data.Catalogue.Type("hardened-plated"), "corner");
         foreach (int x in _drive.WalkTo(b0.ToWorld(new N.Vector3(0, 0, -9f)), 1f, 20f)) yield return x;
         foreach (int x in _drive.LookAt(b0.ToWorld(new N.Vector3(0, 0, -1f)), 12)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -63,7 +64,7 @@ public sealed partial class Staging
     IEnumerable<int> StorageFilter()
     {
         foreach (int x in BaseView(survival: true)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
         b0.Storage.CapacitySu = 2_000_000; // STAGING: a very big base
@@ -83,3 +84,4 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 }
+

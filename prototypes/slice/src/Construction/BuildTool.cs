@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Physics;
@@ -20,34 +21,38 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Construction;
 
 /// <summary>What placing something new starts.</summary>
-public enum NewThing { None, Base, Vessel, Device }
+public enum NewThing { None, Base, Device }
 
 /// <summary>
 /// Building with what is on the toolbar, on building's structure model and rules (attach through
 /// a shared face, one core, nothing lost when something is cut loose), its ghosts and mesher,
 /// and shared/Items' rule that blocks are craftable items (Empyrion's way).
 ///
-/// A block family item in hand places that block, in any of its shapes (wheel: shape, R / T
-/// rotate, X mirror), on the face under the crosshair, and only on a structure: every structure
-/// starts with its core. It goes only on the grid and the classes of structure its family allows
-/// (Empyrion's base, capital, small and hover). In Survival each placement uses one item from the
+/// A block item in hand places that block, in any of its shapes or sizes (wheel: shape or door
+/// size, R / T rotate, X mirror), on the face under the crosshair, and only on a structure: every
+/// structure starts with its core. Any block goes on any structure. In Survival each placement uses one item from the
 /// source you chose: your own toolbar's stack, or, on the structure toolbar, the shared storage of
 /// the structure you are building on while you are in its area. An empty stack can't place.
-/// Taking a block down (the survival tool's deconstruct mode, or right click with a block in
+/// Taking a block down (the Sleeper tool's deconstruct mode, or right click with a block in
 /// hand) gives its item back, whole: to your bag (the structure's storage when you build from the
 /// structure toolbar), then the structure's storage, then a container on the ground. Creative is
 /// free and unlimited, with every block available, and follows the same core-first rule.
 ///
-/// A core item in hand founds a new structure on open ground (the Big Core a base, fixed where it
-/// stands; the Small Core a small craft on a build stand), and the CORE tab sets its mode. A device
+/// A core item in hand founds a new structure on open ground, a base fixed where it stands, and
+/// the CORE tab sets its mode. A device
 /// item (the survival constructor) is set down as itself. The blueprint projector is not
-/// on the toolbar: the CORE tab starts it (<see cref="Project"/>), and it builds the Skiff block by
+/// on the toolbar: the BLUEPRINTS tab starts it (<see cref="Project"/>), and it builds a blueprint block by
 /// block while the button is held, each block one item from your bag.
 /// </summary>
 public sealed partial class BuildTool
 {
-    readonly SurfaceZone _zone;
-    readonly Survivor _survivor;
+    /// <summary>The world it acts on: the one its sleeper is in, read on every use, so it builds wherever they are (tests' world probe reads it).</summary>
+    public SurfaceZone Zone => _user.Body.Zone;
+    /// <summary>The sleeper building, and their body now (a new one after each respawn).</summary>
+    readonly Sleeper _user;
+    /// <summary>The view its ghosts are drawn in (outside every world, so drawn in whichever is), and its whole placements step under.</summary>
+    readonly Node3D _view;
+    Survivor _survivor => _user.Body;
     readonly PlayerInventory _pack;
     readonly SliceRules.BuildRules _rules;
     readonly GhostPreview _ghosts;
@@ -56,10 +61,9 @@ public sealed partial class BuildTool
     readonly BlockPlacer _placer;
     public Progress Progress;
 
-    /// <summary>The blueprint projector is running (started from the CORE tab, not the toolbar).</summary>
+    /// <summary>The blueprint projector is running (started from the BLUEPRINTS tab, not the toolbar).</summary>
     public bool Projecting { get; private set; }
 
-    public int ShapeIndex;
     public int Rot = Orientations.Identity;
     public bool MirrorX;
 
@@ -78,11 +82,14 @@ public sealed partial class BuildTool
     /// <summary>What the tool says: "No Steel block (large) left", "the Skiff is complete".</summary>
     public event Action<string, Color> Said;
 
+    /// <summary>A wreck was claimed with a core set into it (news, for the notices and tests).</summary>
+    public event Action<Vessel> Claimed;
+
     /// <summary>A structure came into being (a core placed), or was finished from its blueprint.</summary>
     public event Action<Vessel> Started, Finished;
 
-    /// <summary>A block was placed (on a large or small grid), for experience.</summary>
-    public event Action<Vessel, bool> BlockPlaced;
+    /// <summary>A block was placed, and the experience it is worth.</summary>
+    public event Action<Vessel, int> BlockPlaced;
 
     /// <summary>A device was set down.</summary>
     public event Action<Device> DeviceSet;
@@ -105,42 +112,99 @@ public sealed partial class BuildTool
     bool _planDirty = true;
     int _structures;
 
-    public BuildTool(SurfaceZone zone, Survivor survivor, PlayerInventory pack, Progress progress)
+    public BuildTool(Sleeper user, Node3D view)
     {
-        _zone = zone;
-        _survivor = survivor;
-        _pack = pack;
-        Progress = progress;
+        _user = user;
+        _view = view;
+        _pack = user.Pack;
+        Progress = user.Progress;
+        SurfaceZone zone = user.Body.Zone; // (the game's data and rules: the same in every world)
         _rules = zone.Data.Rules.Build;
         _catalogue = zone.Data.Catalogue;
-        _placer = new BlockPlacer(zone.Data.Items, zone.WorldRules, new CrateYard(zone.Data.Items));
+        Shape = _catalogue.Cube;
+        _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));
         _ghosts = new GhostPreview { Name = "BuildGhosts" };
-        zone.AddChild(_ghosts);
+        view.AddChild(_ghosts);
         _planGhost = new MeshInstance3D
         {
             Name = "BlueprintGhost", MaterialOverride = BlockMaterials.Ghost(GhostPreview.Valid, 0.18f), Visible = false,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off,
         };
-        zone.AddChild(_planGhost);
+        view.AddChild(_planGhost);
         _deviceGhost = new MeshInstance3D
         {
             Name = "DeviceGhost", Mesh = new BoxMesh { Size = new Vector3(1.1f, 1.2f, 0.8f) }, Visible = false,
             MaterialOverride = BlockMaterials.Ghost(GhostPreview.Valid, 0.3f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
-        zone.AddChild(_deviceGhost);
+        view.AddChild(_deviceGhost);
     }
 
-    bool Creative => _zone.WorldRules.Creative;
-    ItemCatalogue Items => _zone.Data.Items;
+    bool Creative => Zone.Settings.Rules.Creative;
+    ItemCatalogue Items => Zone.Data.Items;
 
-    /// <summary>How high a new vessel's core is set up above the ground it is placed on, m.</summary>
-    public const float BuildHeight = 2.75f;
+    /// <summary>The shape armour goes down in, picked on the tile table (the cube to start).</summary>
+    public ShapeDef Shape { get; private set; }
 
-    /// <summary>The armour shapes the wheel steps through.</summary>
-    public IReadOnlyList<ShapeDef> Shapes => _catalogue.Shapes;
-    public ShapeDef Shape => _catalogue.Shapes[Math.Clamp(ShapeIndex, 0, _catalogue.Shapes.Count - 1)];
+    /// <summary>The size picked on the tile table for each variant group (a door's), and the style for each device function (A to start).</summary>
+    readonly Dictionary<string, BlockType> _variants = new();
+    readonly Dictionary<string, int> _styles = new();
 
-    public void NextShape(int step) => ShapeIndex = (ShapeIndex + step + _catalogue.Shapes.Count) % _catalogue.Shapes.Count;
+    /// <summary>The block type of an item in hand, or null.</summary>
+    public BlockType TypeOf(string itemId) =>
+        itemId == null || !Items.TryGet(itemId, out ItemDef item) || !item.IsBlock ? null
+        : item.IsUniversalDeco ? CurrentDeco()?.Living : _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
+
+    /// <summary>
+    /// The tile table's pages for a block: armour's shape families; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
+    /// for each weapon in each style; a device's family, its styles (A first) in each of its group's sizes; none for a device with one
+    /// look. Each tile carries what its shape or style seals.
+    /// </summary>
+    public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t)
+    {
+        if (t.IsArmor)
+            return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Shape, s.Id), s.Faces)).ToList())).ToList();
+        Slice.Ui.Tile Tile(BlockType v, int style, string label)
+        {
+            BlockType look = v.Styles?[style] ?? v;
+            string key = Catalogue.StyledKey(v, style);
+            return new Slice.Ui.Tile(key, label, new(Slice.Ui.IconModelKind.Block, key), Dirs.All.Select(look.SealOn).ToArray());
+        }
+        if (t.Page != null)
+            return _catalogue.Types.Skip(1).Where(v => v.Page != null).GroupBy(v => v.Page)
+                .Select(p => new Slice.Ui.TilePage(p.Key, p.SelectMany(v => Enumerable.Range(0, v.StyleCount).Select(k => Tile(v, k, k == 0 ? v.Name : $"{v.Name} {v.Styles[k].StyleName}"))).ToList())).ToList();
+        IReadOnlyList<BlockType> sizes = _catalogue.VariantsOf(t);
+        var tiles = new List<Slice.Ui.Tile>();
+        for (int style = 0; style < sizes.Max(v => v.StyleCount); style++)
+            foreach (BlockType v in sizes.Where(v => style < v.StyleCount))
+                tiles.Add(Tile(v, style, t.Group == null ? (v.Styles?[style] ?? v).StyleName : style == 0 ? v.Name : $"{v.Name} {v.Styles[style].StyleName}"));
+        return tiles.Count > 1 ? new[] { new Slice.Ui.TilePage(t.Group ?? t.Function, tiles) } : Array.Empty<Slice.Ui.TilePage>();
+    }
+
+    /// <summary>The table every weapon shares.</summary>
+    const string Weapons = "weapons";
+
+    /// <summary>Which pages a block's table remembers its page and pick by: armour's, the weapons', or its device family's.</summary>
+    public static string TableOf(BlockType t) => t.IsArmor ? "armour" : t.Page != null ? Weapons : t.Group ?? t.Function;
+
+    /// <summary>The tile picked now for a block: its shape for armour, else its group's size in its function's style.</summary>
+    public string Picked(BlockType t) => t.IsArmor ? Shape.Id : Catalogue.StyledKey(Variant(t), StyleOf(Variant(t)));
+
+    /// <summary>Picks a tile for a block: a shape for armour, a size and style for a device.</summary>
+    public void Pick(BlockType t, string id)
+    {
+        if (t.IsArmor) Shape = _catalogue.Shape(id);
+        else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
+        {
+            if (t.Group != null || t.Page != null) _variants[TableOf(t)] = v;
+            _styles[v.Function] = style;
+        }
+    }
+
+    /// <summary>The size picked for a type's group (a door's), or the weapon picked on the weapons' table; any other type is itself.</summary>
+    BlockType Variant(BlockType t) => (t.Group != null || t.Page != null) && _variants.TryGetValue(TableOf(t), out BlockType v) ? v : t;
+
+    /// <summary>The style picked for a device's function, if this type has it (A otherwise).</summary>
+    int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out int style) && style < t.StyleCount ? style : 0;
     public void Rotate(int axis) => Rot = Orientations.Rotate(Rot, axis, 1);
 
     public void Hide()
@@ -150,66 +214,95 @@ public sealed partial class BuildTool
         _ghosts.HideOutline();
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
+        _drag = null; // a field being drawn is let go
+        if (_fieldGhost != null) _fieldGhost.Visible = false;
     }
 
     /// <summary>The ghost and the label for what is in hand, and acting on the buttons.</summary>
     public void Tick(float dt, HandKind hand, Slot slot, int slotIndex, bool held, bool pressed, bool removePressed)
     {
         if (Projecting) hand = HandKind.Blueprint;
-        string item = slot.Block != null && slot.Block != PlayerInventory.BlueprintBlock ? slot.Block : slot.Item;
+        string item = slot.Block ?? slot.Item;
         switch (hand)
         {
             case HandKind.Block: TickBlock(item, slotIndex, pressed, removePressed); break;
-            case HandKind.Core: TickNew(NewThingOf(item), item, slotIndex, pressed); break;
+            case HandKind.Core: TickNew(NewThing.Base, item, slotIndex, pressed); break;
+            case HandKind.Device when FieldRules.TierOf(item) != null: TickField(Items.Item(item), slotIndex, held, pressed, removePressed); break;
             case HandKind.Device: TickNew(NewThing.Device, item, slotIndex, pressed); break;
             case HandKind.Blueprint:
-                if (Plan == null && Underway == null) Follow(_zone.Data.Blueprint(_rules.StarterBlueprint));
+                if (Plan == null && Underway == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint));
                 TickBlueprint(dt, held, pressed, removePressed);
                 break;
             default: Hide(); break;
         }
     }
 
-    static NewThing NewThingOf(string coreItem) => coreItem == PlayerInventory.BigCore ? NewThing.Base : NewThing.Vessel;
-
-    /// <summary>A new Small Core's mode: hover plates open at level 1 and thrusters at level 5, so a first craft hovers.</summary>
-    public const CoreMode NewSmallCoreMode = CoreMode.Hover;
-
     /// <summary>
-    /// The survival tool's deconstruct mode: the crosshair on a block outlines it and says what
-    /// comes back; a click takes it down and gives its item back (Empyrion's multi-tool pick-up).
+    /// The Sleeper tool's aim at what it takes down (Empyrion's multi-tool pick-up): a block or a deco piece of a structure (wrecks
+    /// too), outlined, or a survival kit device of ours (a climate pod, a replicator: DESIGN 699, "the tool's take-down mode packs it
+    /// up"), each saying what comes back. False when it is on none. <see cref="TakeDown"/> takes it.
     /// </summary>
-    public void TickDeconstruct(bool pressed)
+    public bool AimTakeDown()
     {
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         _ghosts.HideGhosts();
-        Aim();
+        TargetDevice = Zone.Look(_survivor, _rules.Reach, Mask.Use, out LookHit near) && Zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
+        if (TargetDevice != null)
+        {
+            _ghosts.HideOutline();
+            Verdict = $"{TargetDevice.Label} · +1 {TargetDevice.Label}";
+            return true;
+        }
+        Aim(wrecks: true);
         if (DecoToDeconstruct(out string decoVerdict))
         {
             _ghosts.HideOutline();
             Verdict = decoVerdict;
-            if (pressed) RemoveDecoNear(TargetVessel);
-            return;
+            return true;
         }
         if (!HasTarget || TargetVessel == null || !TargetVessel.Structure.TryGet(TargetCell, out Block b))
         {
             _ghosts.HideOutline();
-            Verdict = "Deconstruct: aim at a block of a structure";
-            return;
+            Verdict = "";
+            return false;
         }
         Structure s = TargetVessel.Structure;
-        _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(1f, 0.55f, 0.2f, 0.9f));
-        ItemDef back = BuildingBridge.ItemOf(Items, s, b);
+        _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(0.45f, 0.7f, 1f, 0.9f));
+        Bill back = FieldOf(s, s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(Items, s, whole) : BuildingBridge.Gives(Items, s, s.AnchorOf(TargetCell));
         if (s.TypeOf(b).IsCore) Verdict = CoreStays;
-        else Verdict = Creative ? $"Deconstruct {s.TypeOf(b).Name}" : $"Deconstruct {s.TypeOf(b).Name}: +1 {back?.Name ?? "nothing"}";
-        if (pressed) Remove(TargetVessel, TargetCell);
+        else Verdict = Creative ? s.TypeOf(b).Name : $"{s.TypeOf(b).Name} · +{Items.Describe(back, 3)}";
+        return true;
     }
 
-    /// <summary>Starts the blueprint projector (from the CORE tab): the Skiff's ghost follows the crosshair until a click sets it down.</summary>
+    /// <summary>Takes down a block the Sleeper tool's blast took apart (a field's emitter, the whole field), or the deco piece <see cref="AimTakeDown"/> is on there.</summary>
+    public void TakeDown(Vessel v, Int3 cell)
+    {
+        if (TargetVessel == v && DecoToDeconstruct(out _)) RemoveDecoNear(v);
+        else Remove(v, cell);
+    }
+
+    /// <summary>The survival kit device of ours <see cref="AimTakeDown"/> is on, or null.</summary>
+    public Device TargetDevice { get; private set; }
+
+    /// <summary>Takes down a survival kit device of ours: it goes back in the bag with the fuel in its slot (what was alight is spent), set down beside you if the bag is full.</summary>
+    public void TakeDown(Device kit)
+    {
+        var back = new Bill();
+        back.Add(kit.ItemId, 1);
+        foreach (var (id, n) in kit.Storage.Contents) back.Add(id, n);
+        Zone.Devices.Remove(kit);
+        kit.QueueFree();
+        TakenDown++;
+        GiveBack(back, null, kit.GlobalPosition);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, kit.GlobalPosition, 0.9f, -6f);
+        Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
+    }
+
+    /// <summary>Starts the blueprint projector (from the BLUEPRINTS tab): the blueprint's ghost (the Skiff's if none is given) follows the crosshair until a click sets it down.</summary>
     public void Project(Structure blueprint = null)
     {
-        Follow(blueprint ?? _zone.Data.Blueprint(_rules.StarterBlueprint));
+        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint));
         Projecting = true;
     }
 
@@ -226,44 +319,59 @@ public sealed partial class BuildTool
 
     void TickBlock(string itemId, int slotIndex, bool place, bool remove)
     {
-        if (itemId != null && Items.TryGet(itemId, out ItemDef deco) && deco.IsUniversalDeco)
+        // The deco block in hand places the gallery's piece: a living fitting as a block like any other (T7.40), else a deco piece.
+        BlockType type = null;
+        ItemDef item = null;
+        if (itemId != null && Items.TryGet(itemId, out item) && item.IsUniversalDeco)
         {
-            TickDeco(deco, slotIndex, place, remove);
-            return;
+            if (CurrentDeco()?.Living is not BlockType living)
+            {
+                TickDeco(item, slotIndex, place, remove);
+                return;
+            }
+            type = living;
         }
         if (_decoGhost != null) _decoGhost.Visible = false;
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         Aim();
-        if (itemId == null || !Items.TryGet(itemId, out ItemDef item) || !item.IsBlock || !_catalogue.TryGetType(item.BlockId, out BlockType type))
+        if (type == null && (itemId == null || !Items.TryGet(itemId, out item) || !item.IsBlock || !_catalogue.TryGetType(item.BlockId, out type)))
         {
             Hide();
-            Verdict = itemId != null && Items.TryGet(itemId, out ItemDef d) && d.Family == BlockFamily.Deco ? $"{d.Name}: deco pieces aren't placed by hand in the slice yet" : "";
+            Verdict = itemId != null && Items.TryGet(itemId, out ItemDef d) && d.Family == BlockFamily.Deco ? $"{d.Name} · NOT PLACEABLE" : "";
             return;
         }
+        // A size or style picked on the table; a weapon picked there is its own item, so it goes down in place of the one in hand
+        // only in Creative (in Survival the weapon in hand is the one placed).
+        BlockType variant = Variant(type);
+        if (type.Page == null) type = variant;
+        else if (Creative && Items.BlockItem(BuildingBridge.ItemBlockOf(variant)) is ItemDef picked) (type, item) = (variant, picked);
         if (!HasTarget || TargetVessel == null)
         {
             Hide();
-            Verdict = HasTarget ? "Blocks go onto a structure: set a core down first" : "";
+            Verdict = HasTarget ? "NO STRUCTURE · CORE FIRST" : "";
             if (remove && HasTarget) Said?.Invoke(Verdict, Tones.Caution);
             return;
         }
         Structure s = TargetVessel.Structure;
         Block b = Make(s, type, AutoOrient(type, Rot));
-        var copies = Copies(s, PlaceCell, b);
-        // The family in hand must be this structure's grid's (Creative too).
-        bool wrongGrid = item.SmallGrid != BuildingBridge.IsSmall(s);
-        string why = wrongGrid ? $"{item.Name} is a {(item.SmallGrid ? "small" : "large")}-grid block: this is a {(item.SmallGrid ? "large" : "small")} grid"
-            : Problem(TargetVessel, PlaceCell, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count);
+        // A block spanning several cells grows out from the face it's built on; its anchor may sit away from the aimed cell.
+        Int3 anchor = Footprint.AnchorFor(type, b.Rot, PlaceCell, Dirs.Closest((PlaceCell - TargetCell).ToVector3()));
+        var copies = Copies(s, anchor, b);
+        string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();
         if (why != null) tinted = tinted.Select(t => (t.cell, t.block, GhostPreview.Invalid)).ToList();
-        Verdict = why ?? $"{item.Name}{(type.IsArmor ? $", {Shape.Name}" : "")} · {Available(TargetVessel, item, slotIndex)}";
+        string form = type.IsArmor ? $", {Shape.Name}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
+        Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
+        if (Aiming.Of(s.LookOf(b)) != null) _ghosts.ShowArc(TargetVessel.DrawTransform, s, anchor, b);
+        else _ghosts.HideArc();
+        if (type.Multi) _ghosts.ShowBlocked(TargetVessel.DrawTransform, s, copies.SelectMany(c => Building.Blocked(s, c.cell, c.block)).ToList());
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(1, 1, 1, 0.8f));
         if (place)
         {
             if (why != null) Said?.Invoke(why, Tones.Caution);
-            else foreach (var (cell, block) in copies) TryPlace(TargetVessel, cell, block, quiet: cell != PlaceCell, slotIndex);
+            else foreach (var (cell, block) in copies) TryPlace(TargetVessel, cell, block, quiet: cell != anchor, slotIndex);
         }
         if (remove) Remove(TargetVessel, TargetCell);
     }
@@ -272,7 +380,7 @@ public sealed partial class BuildTool
     bool FromStructure => _pack.OnRemoteBar;
 
     /// <summary>Can a structure's storage be drawn on from a point: is it a linkable structure, and the point in its area?</summary>
-    public bool CanDrawFrom(Vessel v, Vector3 at) => StructureArea.Linkable(v) && StructureArea.Contains(v, at, _rules.Area);
+    public bool CanDrawFrom(Vessel v, Vector3 at) => v.IsPlayers && StructureArea.Contains(v, at, _rules.Area);
 
     /// <summary>How many of the block item the chosen source holds: "12 in your stack", "340 in Base 1".</summary>
     public string Available(Vessel v, ItemDef item, int slotIndex)
@@ -290,35 +398,47 @@ public sealed partial class BuildTool
         if (FromStructure)
         {
             RemoteSlot slotRef = _pack.HandRemote;
-            if (slotRef == null || slotRef.ItemId != item.Id) return $"No {item.Name} on the remote toolbar slot";
-            if (!_pack.HandUsable) return $"Out of {slotRef.Origin}'s area: its storage is out of reach";
-            return slotRef.Count > 0 ? null : $"No {item.Name} left in {slotRef.Origin}'s storage: craft some there";
+            if (slotRef == null || slotRef.ItemId != item.Id) return $"REMOTE SLOT · NO {item.Name}";
+            if (!_pack.HandUsable) return $"{slotRef.Origin.ToUpperInvariant()} STORAGE · OUT OF RANGE";
+            return slotRef.Count >= n ? null : $"{slotRef.Origin.ToUpperInvariant()} STORAGE · {slotRef.Count} {item.Name}";
         }
         Slot slot = _pack.Grid[slotIndex];
-        if (slot.Block != null) return $"{item.Name}: a Creative shortcut, not a stack";
-        return slot.Item == item.Id && slot.Count > 0 ? null : $"No {item.Name} left in your stack";
+        if (slot.Block != null) return $"{item.Name} · CREATIVE";
+        return slot.Item == item.Id && slot.Count >= n ? null : $"{item.Name} · STACK {(slot.Item == item.Id ? slot.Count : 0)}";
     }
 
     /// <summary>Uses one block item from the chosen source (nothing in Creative). False if it has none.</summary>
-    bool TakeOne(Vessel v, ItemDef item, int slotIndex)
+    bool Take(Vessel v, ItemDef item, int slotIndex, int n)
     {
         if (Creative) return true;
-        if (FromStructure) return _pack.HandUsable && _pack.HandSource.Remove(item.Id, 1) == 1;
+        if (FromStructure) return _pack.HandUsable && _pack.HandSource.Count(item.Id) >= n && _pack.HandSource.Remove(item.Id, n) == n;
         Slot slot = _pack.Grid[slotIndex];
-        return slot.Item == item.Id && _pack.Grid.TakeOne(slotIndex);
+        if (slot.Item != item.Id || slot.Count < n) return false;
+        for (int i = 0; i < n; i++) _pack.Grid.TakeOne(slotIndex);
+        return true;
     }
 
     /// <summary>Uses one of the item in hand: from your stack, or from the remote slot's storage.</summary>
     bool TakeHand(string itemId, int slotIndex) => FromStructure ? _pack.HandUsable && _pack.HandSource.Remove(itemId, 1) == 1 : _pack.Grid.TakeOne(slotIndex);
 
-    /// <summary>What the crosshair is on, in the world you are in: a structure's block face, or open ground.</summary>
-    void Aim()
+    /// <summary>
+    /// What the crosshair is on, in the world its sleeper is in: a structure's block face, or open ground. In a world with no ground
+    /// (space) a look that meets nothing ends in open space at the reach, and that is where a new thing is set down, pinned there as
+    /// a base in space is.
+    /// </summary>
+    void Aim(bool wrecks = false)
     {
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
-        if (!WorldRay.Cast(_zone, _survivor, _rules.Reach, Layers.World | Layers.Hull, out LookHit hit)) return;
-        if (hit.Vessel is Vessel v && !v.IsWreck)
+        if (!Zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit))
+        {
+            if (Zone.HasGround) return;
+            _groundPoint = _survivor.WorldEye() + _survivor.WorldLook() * _rules.Reach;
+            _onGround = HasTarget = true;
+            return;
+        }
+        if (hit.Vessel is Vessel v && (wrecks || !v.IsWreck))
         {
             if (!v.Structure.Has(hit.Cell)) return;
             TargetCell = hit.Cell;
@@ -328,7 +448,7 @@ public sealed partial class BuildTool
             HasTarget = true;
             return;
         }
-        if (hit.Vessel == null && _zone.Host.BodyOf(hit.Collider) == null)
+        if (hit.Vessel == null && Zone.Host.BodyOf(hit.Collider) == null)
         {
             _groundPoint = hit.Point;
             _onGround = true;
@@ -343,46 +463,41 @@ public sealed partial class BuildTool
         _planGhost.Visible = false;
         _ghosts.HideOutline();
         Aim();
+        if (what != NewThing.Device && ClaimAim(what, itemId, slotIndex, place)) return;
         if (!_onGround)
         {
             Hide();
-            Verdict = "Look at open ground to set it down";
+            Verdict = "NEEDS OPEN GROUND";
             return;
         }
         // A core or a device is set down from your own stack, or from the remote slot's storage while its core is in reach.
-        string from = FromStructure && !_pack.HandUsable ? $"Out of {_pack.HandRemote?.Origin}'s area: its storage is out of reach" : FromStructure && _pack.HandSource.Count(itemId) == 0 ? $"No {Items.Item(itemId).Name} left in {_pack.HandRemote?.Origin}'s storage" : null;
+        string from = FromStructure && !_pack.HandUsable ? $"{_pack.HandRemote?.Origin.ToUpperInvariant()} STORAGE · OUT OF RANGE" : FromStructure && _pack.HandSource.Count(itemId) == 0 ? $"{_pack.HandRemote?.Origin.ToUpperInvariant()} STORAGE · 0 {Items.Item(itemId).Name}" : null;
         if (what == NewThing.Device)
         {
             _ghosts.HideGhosts();
             Transform3D at = GroundFrame(_groundPoint, 0f);
             _deviceGhost.GlobalTransform = at.TranslatedLocal(Vector3.Up * 0.6f);
             _deviceGhost.Visible = true;
-            Verdict = from ?? $"{Items.Item(itemId).Name}: click to set it down";
+            Verdict = from ?? $"[LMB] SET DOWN · {Items.Item(itemId).Name}";
             if (place && from == null && TakeHand(itemId, slotIndex))
             {
-                MachineDef machine = Items.Machines.All.First(m => m.ItemId == itemId);
-                Device d = Device.Place(_zone, machine, machine.ItemId, at.Origin, _survivor.Yaw + YawOfFrame());
-                _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
-                Said?.Invoke($"{machine.Name} set down: its panel is in the Tab menu (Core) when you stand by it", Tones.Good);
+                ItemDef item = Items.Item(itemId);
+                float yaw = _survivor.Yaw + YawOfFrame();
+                Device d = item.Kit != DeviceKit.None ? Device.PlaceKit(Zone, item, at.Origin, yaw, Claim.Sleepers)
+                    : Device.Place(Zone, Items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, yaw, Claim.Sleepers);
+                Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
                 DeviceSet?.Invoke(d);
             }
             else if (place && from != null) Said?.Invoke(from, Tones.Caution);
             return;
         }
         _deviceGhost.Visible = false;
-        bool large = what == NewThing.Base;
-        var scratch = new Structure(_catalogue, _catalogue.Grid(large ? GridSize.Large : GridSize.Small));
+        var scratch = new Structure(_catalogue);
         Block core = Building.Make(scratch, _catalogue.CoreType);
-        // A base sits on the ground; a vessel's core is set up on a build stand, 2 m up, so you can
-        // build under it as well as round it (Empyrion's way: a vessel holds where it is built
-        // until it is first flown, then lands on its own legs).
-        Transform3D frame = GroundFrame(_groundPoint, scratch.Grid.CellSize * 0.5f + (what == NewThing.Base ? 0f : BuildHeight));
+        // A new structure sits on the ground as a base; the CORE tab lifts it off once it can fly.
+        Transform3D frame = GroundFrame(Founded(_groundPoint, scratch.Grid.CellSize), 0f);
         _ghosts.ShowGhosts(frame, scratch, new List<(Int3, Block, Color)> { (Int3.Zero, core, from == null ? GhostPreview.Valid : GhostPreview.Invalid) });
-        Verdict = from ?? what switch
-        {
-            NewThing.Base => "Big Core: click to found a base here",
-            _ => "Small Core: click to start a small craft here",
-        };
+        Verdict = from ?? "[LMB] FOUND BASE · Core";
         if (!place) return;
         if (from != null)
         {
@@ -390,35 +505,75 @@ public sealed partial class BuildTool
             return;
         }
         if (!Creative && !TakeHand(itemId, slotIndex)) return;
-        Vessel v = StartStructure(frame, what);
+        Vessel v = StartStructure(frame);
         if (v == null && !Creative) { if (FromStructure) _pack.HandSource.Add(itemId, 1); else _pack.Add(itemId, 1); }
     }
 
+    /// <summary>
+    /// Where a core in hand would seat in the wreck under the crosshair (a wreck with no core, a step past E's reach): the cell
+    /// outside the face the look meets, and that point; null with no such wreck there. The claim's one pick (tests print it).
+    /// </summary>
+    public Int3? ClaimCell(out Vessel wreck, out Vector3 at)
+    {
+        (wreck, at) = (null, default);
+        if (!Zone.Look(_survivor, Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel is not { } w || w.Structure.Core != null)
+            return null;
+        (wreck, at) = (w, look.Point);
+        N.Vector3 n = MathX.Unrotate(w.Body.Rotation, look.Normal.ToNumerics());
+        N.Vector3 a = N.Vector3.Abs(n);
+        Int3 face = a.X >= a.Y && a.X >= a.Z ? new Int3(Math.Sign(n.X), 0, 0) : a.Y >= a.Z ? new Int3(0, Math.Sign(n.Y), 0) : new Int3(0, 0, Math.Sign(n.Z));
+        return look.Cell + face;
+    }
+
+    /// <summary>
+    /// A core in hand aimed at a wreck with no core (a crashed hulk, a derelict adrift, a severed section), a step past E's reach: set
+    /// into it, it claims it (design: "Any wreck with no core ... can be claimed by placing a core in it"): any wreck takes the core,
+    /// in any world. The one way a wreck is claimed. True while a wreck is under the crosshair.
+    /// </summary>
+    bool ClaimAim(NewThing what, string itemId, int slotIndex, bool place)
+    {
+        if (ClaimCell(out Vessel wreck, out Vector3 at) is not Int3 cell) return false;
+        Hide();
+        Verdict = $"[LMB] CLAIM · {wreck.Name}";
+        if (!place) return true;
+        if (!Creative && !TakeHand(itemId, slotIndex)) return true;
+        string why = wreck.ClaimWith(cell);
+        if (why != null)
+        {
+            if (!Creative) { if (FromStructure) _pack.HandSource.Add(itemId, 1); else _pack.Add(itemId, 1); }
+            Said?.Invoke(why, Tones.Caution);
+            return true;
+        }
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at, 0.7f, -2f);
+        Claimed?.Invoke(wreck);
+        Started?.Invoke(wreck);
+        return true;
+    }
+
     /// <summary>A new structure where a core item was set down. The item is its price.</summary>
-    Vessel StartStructure(Transform3D frame, NewThing what)
+    Vessel StartStructure(Transform3D frame)
     {
         _structures++;
-        bool large = what == NewThing.Base;
-        var s = new Structure(_catalogue, _catalogue.Grid(large ? GridSize.Large : GridSize.Small))
-        {
-            Name = large ? $"Base {_structures}" : $"Vessel {_structures}",
-            Mode = large ? CoreMode.Base : NewSmallCoreMode,
-            GravityOn = true,
-        };
-        Building.Place(s, Int3.Zero, Building.Make(s, _catalogue.CoreType));
+        var s = new Structure(_catalogue) { Name = $"Base {_structures}", Mode = CoreMode.Base, GravityOn = true };
+        Building.Place(s, Int3.Zero, Building.Make(s, _catalogue.CoreType), Claim.Sleepers);
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
         float heading = MathX.Heading(frame.Basis.GetRotationQuaternion().ToNumerics());
-        Vessel v = large ? Vessel.SpawnBase(_zone, s, origin, heading) : Vessel.Spawn(_zone, s, origin, heading, landed: true);
-        if (large) v.ClearGround(Int3.Zero);
-        else v.Stand = v.Body.Position;
+        Vessel v = Vessel.SpawnBase(Zone, s, origin, heading);
+        v.ClearGround(Int3.Zero);
         Placed++;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, frame.Origin, 0.7f, -2f);
-        Said?.Invoke(large ? $"{s.Name} founded: build onto its core with blocks from your toolbar" : $"{s.Name} begun: build it up from its core", Tones.Good);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, frame.Origin, 0.7f, -2f);
         Started?.Invoke(v);
-        BlockPlaced?.Invoke(v, !large);
+        BlockPlaced?.Invoke(v, XpOf(s, s.Get(Int3.Zero)));
         return v;
     }
+
+    /// <summary>
+    /// Where a base is founded on the ground at a point: its core's centre, the core's foot on the ground. The base is level from
+    /// there, whatever the ground does under the rest of it, and every block of it at or under the ground clears it flush
+    /// (<see cref="Vessel.ClearGround()"/>). The one way a base meets uneven ground; a whole blueprint set down (<see cref="FindSite"/>) asks level enough ground first.
+    /// </summary>
+    public static Vector3 Founded(Vector3 ground, float cell) => ground + Vector3.Up * (cell * 0.5f);
 
     /// <summary>The frame of a new structure standing on the ground at a point, facing away from the survivor.</summary>
     Transform3D GroundFrame(Vector3 ground, float lift) =>
@@ -453,7 +608,7 @@ public sealed partial class BuildTool
         }
         if (cancel)
         {
-            Said?.Invoke(Underway == null ? "Blueprint put away" : $"Stopped following the blueprint: the {Underway.Name} stays as it is", Tones.Text);
+            Said?.Invoke(Underway == null ? "BLUEPRINT PUT AWAY" : $"BLUEPRINT STOPPED · {Underway.Name}", Tones.Text);
             StopProjecting();
             return;
         }
@@ -463,25 +618,25 @@ public sealed partial class BuildTool
             if (!_onGround)
             {
                 _planGhost.Visible = false;
-                Verdict = "Look at open ground to set the blueprint down";
+                Verdict = "NEEDS OPEN GROUND";
                 if (pressed) Said?.Invoke(Verdict, Tones.Caution); // a click that can't place never goes unanswered
                 return;
             }
             Transform3D frame = AnchorFrame(_groundPoint);
             ShowPlan(frame, all: true);
-            Verdict = $"{Plan.Name}: {Plan.Count} blocks, {Items.Describe(TotalCost(Plan), 4)} from your bag. Click to set it down";
+            Verdict = $"{Plan.Name} · {Plan.BlockCount} BLOCKS · {Items.Describe(TotalCost(Plan), 4)}   [LMB] SET DOWN";
             if (pressed) StartFromPlan(frame);
             return;
         }
         if (Underway.IsWreck || Underway.Structure.Core == null)
         {
-            Said?.Invoke("The blueprint's vessel has no core any more", Tones.Warning);
+            Said?.Invoke("BLUEPRINT · CORE LOST", Tones.Warning);
             StopProjecting();
             return;
         }
         if (_planDirty) RefreshRemaining();
         ShowPlan(Underway.DrawTransform, all: false);
-        Verdict = $"{Plan.Name}: {Plan.Count - _remaining.Count}/{Plan.Count} blocks. Hold to build";
+        Verdict = $"{Plan.Name} · {Plan.BlockCount - _remaining.Count}/{Plan.BlockCount} BLOCKS   [LMB] HOLD";
         if (!held)
         {
             _placeTimer = 0f;
@@ -521,7 +676,6 @@ public sealed partial class BuildTool
             ShowPlanMesh();
             if (_remaining.Count == 0)
             {
-                Said?.Invoke($"The {Plan.Name} is complete: take the seat (F) to fly", Tones.Good);
                 Vessel done = Underway;
                 StopProjecting();
                 Finished?.Invoke(done);
@@ -538,7 +692,7 @@ public sealed partial class BuildTool
         var (min, max) = Plan.Bounds();
         float cell = Plan.Grid.CellSize;
         float feet = StructureBridge.ShapeOf(Plan).FeetBelowOrigin;
-        var spec = new StructureVessel(Plan, _zone.Data.Handling);
+        var spec = new StructureVessel(Plan, Zone.Data.Handling);
         foreach (ShipHandling.Handling.GearSpec g in spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
         var basis = new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame());
         float top = float.MinValue;
@@ -546,7 +700,7 @@ public sealed partial class BuildTool
         {
             var corner = new Vector3(i % 3 == 0 ? min.X : i % 3 == 1 ? 0 : max.X, 0, i / 3 == 0 ? min.Z : i / 3 == 1 ? 0 : max.Z) * cell;
             Vector3 p = ground + basis * corner;
-            top = MathF.Max(top, _zone.GroundAt(p.X, p.Z).Y);
+            top = MathF.Max(top, Zone.Grounds.Top(p.X, p.Z));
         }
         return new Transform3D(basis, new Vector3(ground.X, MathF.Max(top, ground.Y) + feet + 0.02f, ground.Z));
     }
@@ -574,8 +728,8 @@ public sealed partial class BuildTool
         foreach (Int3 chunk in ghost.Chunks.Keys)
         {
             ChunkMesher.Build(ghost, chunk, data);
-            if (data.Opaque.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Opaque.ToArrays());
-            if (data.Glass.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Glass.ToArrays());
+            foreach (MeshBuffers b in data.Own.Values.Prepend(data.Glass).Prepend(data.Opaque))
+                if (b.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
         }
         _planGhost.Mesh = meshes.GetSurfaceCount() > 0 ? meshes : null;
     }
@@ -593,7 +747,9 @@ public sealed partial class BuildTool
         {
             Int3 p = queue.Dequeue();
             Block pb = Plan.Get(p);
-            if (!s.Has(p)) order.Add((p, pb));
+            // The walk goes through every cell, but a block spanning several goes on whole from its anchor: placed alone,
+            // its fillers were orphans in the way of it (the Skiff's chair never went on).
+            if (!s.Has(p) && !pb.IsFiller) order.Add((p, pb));
             foreach (Dir d in Dirs.All)
             {
                 Int3 q = p + d.Vec();
@@ -618,60 +774,59 @@ public sealed partial class BuildTool
         Bill bill = _placer.CostOf(s, core);
         if (!_pack.Storage.TryTake(bill))
         {
-            Said?.Invoke($"The blueprint starts from its core: {Items.Describe(bill)} in your bag", Tones.Caution);
+            Said?.Invoke($"NEEDS · {Items.Describe(bill)}", Tones.Caution);
             return;
         }
         _pack.Grid.Reconcile();
         Count(bill);
-        Building.Place(s, coreCell, core);
+        Building.Place(s, coreCell, core, Claim.Sleepers);
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
         float heading = MathX.Heading(frame.Basis.GetRotationQuaternion().ToNumerics());
-        Vessel v = s.Mode == CoreMode.Base ? Vessel.SpawnBase(_zone, s, origin, heading) : Vessel.Spawn(_zone, s, origin, heading, landed: true);
+        Vessel v = s.Mode == CoreMode.Base ? Vessel.SpawnBase(Zone, s, origin, heading) : Vessel.Spawn(Zone, s, origin, heading, landed: true);
         Placed++;
-        Said?.Invoke($"{Plan.Name} begun: hold the button to build it", Tones.Good);
         Started?.Invoke(v);
         Underway = v;
         _planDirty = true;
     }
 
-    /// <summary>An empty structure with a plan's grid, mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
+    /// <summary>An empty structure with a plan's mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
     Structure Like(Structure plan)
     {
-        var s = new Structure(_catalogue, plan.Grid) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn };
+        var s = new Structure(_catalogue) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn };
         for (int i = 1; i < plan.Palette.Count; i++) s.Palette.Intern(plan.Palette[(ushort)i], plan.Palette.NameOf((ushort)i));
         return s;
     }
 
     // ---- Placing and removing ------------------------------------------------------------------
 
-    /// <summary>Why a block can't go here, or null: the rules, the grid and class, the survivor in the way, the ground.</summary>
+    /// <summary>Why a block can't go here, or null: the rules, the survivor in the way, the ground.</summary>
     string Problem(Vessel v, Int3 cell, in Block block)
     {
         Structure s = v.Structure;
         PlaceError e = Building.Check(s, cell, block);
         if (e != PlaceError.None) return e switch
         {
-            PlaceError.Occupied => "Something is already there",
-            PlaceError.NotAttached or PlaceError.NoSharedFace => "Blocks attach through a shared face",
-            PlaceError.OneCoreOnly => "A structure has one core",
+            PlaceError.Occupied => "OCCUPIED",
+            PlaceError.NotAttached or PlaceError.NoSharedFace => "NO SHARED FACE",
+            PlaceError.OneCoreOnly => "ONE CORE PER STRUCTURE",
             _ => e.ToString(),
         };
-        BlockType type = s.TypeOf(block);
-        bool small = BuildingBridge.IsSmall(s);
-        ItemDef item = Items.BlockItem(type.Id, small);
-        if (item == null)
+        if (!Creative && BuildingBridge.ItemOf(Items, s, block) == null) return $"{s.TypeOf(block).Name} · NO ITEM";
+        // A fixed gun never fires into its own structure (owner, 12 Dec): its line of fire runs clear of its blocks.
+        if (s.TypeOf(block).Page != null && Aiming.Of(s.LookOf(block)) == null && !Arcs.LineOfFire(s, cell, block)) return "LINE OF FIRE · BLOCKED";
+        // A blueprint's craft rests on its lowest blocks (Vessel.Settle): one going on level with them or under all of it (its
+        // gear, a lift jet under the deck) is in the ground only until the craft stands up onto it, as it does once it is on.
+        int lowest = v == Underway ? s.Bounds().min.Y : int.MinValue;
+        foreach (Int3 c in s.CellsOf(cell, block))
         {
-            ItemDef other = Items.BlockItem(type.Id, !small);
-            if (other != null) return $"{other.Name} is a {(small ? "large" : "small")}-grid block: this is a {(small ? "small" : "large")} grid";
-            if (!Creative) return $"{type.Name} has no item: it can't be built in Survival";
+            if (InSurvivor(v, c)) return "YOU · IN THE WAY";
+            if (!v.IsBase && c.Y > lowest && InGround(v, c)) return "GROUND · IN THE WAY";
         }
-        if (InSurvivor(v, cell)) return "Step out of the way to build there";
-        if (!v.IsBase && InGround(v, cell)) return "Ground in the way: only a base reaches into the ground";
         return null;
     }
 
-    /// <summary>Places one block, using one of its item from the chosen source (<paramref name="slotIndex"/> -1: the projector, from your bag).</summary>
+    /// <summary>Places one block, using its item from the chosen source (<paramref name="slotIndex"/> -1: the projector, from your bag): one, or a door's units.</summary>
     bool TryPlace(Vessel v, Int3 cell, Block block, bool quiet, int slotIndex)
     {
         Structure s = v.Structure;
@@ -681,47 +836,81 @@ public sealed partial class BuildTool
             return false;
         }
         ItemDef item = BuildingBridge.ItemOf(Items, s, block);
+        int units = s.TypeOf(block).Units;
         if (!Creative && item != null)
         {
-            bool took = slotIndex < 0 ? _pack.Storage.Remove(item.Id, 1) == 1 : TakeOne(v, item, slotIndex);
+            bool took = slotIndex < 0 ? _pack.Storage.Count(item.Id) >= units && _pack.Storage.Remove(item.Id, units) == units : Take(v, item, slotIndex, units);
             if (!took)
             {
-                if (!quiet) Said?.Invoke(slotIndex < 0 ? $"No {item.Name} in your bag" : SourceProblem(v, item, slotIndex) ?? $"No {item.Name} left", Tones.Caution);
+                if (!quiet) Said?.Invoke(slotIndex < 0 ? $"{item.Name} · BAG {_pack.Storage.Count(item.Id)}" : SourceProblem(v, item, slotIndex, units) ?? $"{item.Name} · 0", Tones.Caution);
                 return false;
             }
             if (slotIndex < 0) _pack.Grid.Reconcile();
-            Count(Bill.Of((item.Id, 1)));
+            Count(Bill.Of((item.Id, units)));
         }
-        Building.Place(s, cell, block);
+        Set(v, cell, block);
+        BlockPlaced?.Invoke(v, XpOf(s, block));
+        return true;
+    }
+
+    /// <summary>
+    /// The Sleeper tool's repair restores a block destroyed where it stood, at <paramref name="hp"/> hit
+    /// points (the tool pays for it as it fills); a device that breaks comes back broken, with the draw it was paid for by
+    /// (<see cref="BuildingBridge.Restores"/>). Null when it's back, else why not.
+    /// </summary>
+    public string Restore(Vessel v, Int3 cell, Block block, float hp, byte? lot = null)
+    {
+        if (Problem(v, cell, block) is string why) return why;
+        Set(v, cell, block);
+        v.Hits.Heal(cell, hp, lot);
+        return null;
+    }
+
+    /// <summary>A block goes in: its storage, its ground, its shapes, a sound.</summary>
+    void Set(Vessel v, Int3 cell, Block block)
+    {
+        Structure s = v.Structure;
+        Building.Place(s, cell, block, Claim.Sleepers);
+        MadeYours(s, cell, block);
         _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
-        if (v.IsBase) v.ClearGround(cell);
+        if (v.IsBase)
+            foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
         v.ApplyEdits();
         if (v == Underway) v.Settle(); // a blueprint's vessel stands on the ground as it grows
         Placed++;
         _planDirty |= Underway == v;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.CellCenter(s, cell)), 1.3f, -6f);
-        BlockPlaced?.Invoke(v, BuildingBridge.IsSmall(s));
-        return true;
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
+    }
+
+    /// <summary>A block just set down by the tool, block by block or a plan whole: a locker is the placer's, and empty (a blueprint carries no owner or contents).</summary>
+    void MadeYours(Structure s, Int3 cell, in Block block)
+    {
+        if (s.TypeOf(block).IsLocker) s.SetRecord(cell, s.RecordAt(cell) with { Owner = _user.Id });
     }
 
     /// <summary>
     /// What the tool says on a core: design 693, with no exception for the last block.
     /// </summary>
-    public const string CoreStays = "The core can't be removed, only destroyed or hijacked";
+    public const string CoreStays = "CORE · CAN'T REMOVE";
 
     /// <summary>
-    /// Takes a block down: Survival gives its item back, whole, and sets down whatever has nowhere
+    /// Takes a block down: Survival gives what <see cref="BuildingBridge.Gives(ItemCatalogue, Structure, Int3)"/> says, and sets down whatever has nowhere
     /// to go; sections it cuts loose become wrecks. The core stays: it can only be destroyed or
     /// hijacked, even when it is the last block.
     /// </summary>
     public void Remove(Vessel v, Int3 cell)
     {
         Structure s = v.Structure;
-        if (!s.TryGet(cell, out Block b)) return;
-        // A base's blocks hold the ground off their faces: the ones that leave it let go.
-        var before = v.IsBase ? s.Blocks().Select(x => x.pos).ToList() : null;
-        ItemDef item = BuildingBridge.ItemOf(Items, s, b);
-        Bill back = Creative || item == null ? new Bill() : Bill.Of((item.Id, 1));
+        // Any cell of a block spanning several takes the whole block down; a field's emitter, the whole field.
+        if (!s.TryGetBlock(cell, out cell, out Block b)) return;
+        if (s.TypeOf(b).IsFieldEmitter && FieldOf(s, cell) is ForceField whole)
+        {
+            TakeDown(v, whole);
+            return;
+        }
+        N.Vector3 centre = StructureBridge.BlockCenter(s, cell, b);
+        List<Int3> left = s.CellsOf(cell, b).ToList();
+        Bill back = Creative ? new Bill() : BuildingBridge.Gives(Items, s, cell);
         RemoveResult r = Building.Remove(s, cell, null);
         if (r.Status == RemoveStatus.CoreHoldsStructure)
         {
@@ -729,11 +918,11 @@ public sealed partial class BuildTool
             return;
         }
         if (r.Status != RemoveStatus.Removed) return;
-        if (before != null)
-            foreach (Int3 p in before)
-                if (!s.Has(p)) _zone.Edits.ReleaseStructure(v.GroundKey(p));
+        // A base's blocks hold the ground off their faces: the ones that left it (the block's own, the pieces' it cut loose) let go.
+        foreach (Int3 p in left.Concat(r.Wrecks.SelectMany(w => w.Cells().Select(x => x.pos)))) v.ReleaseGround(p);
+        v.Hits.Worked.Remove(cell);
         TakenDown++;
-        Vector3 at = v.ToWorld(StructureBridge.CellCenter(s, cell));
+        Vector3 at = v.ToWorld(centre);
         GiveBack(back, v, at);
         foreach (Structure piece in r.Wrecks) v.Sever(piece);
         // A container gone shrinks storage: what no longer fits is set down, never lost.
@@ -742,8 +931,8 @@ public sealed partial class BuildTool
         v.ApplyEdits();
         if (v == Underway) v.Settle();
         _planDirty |= Underway == v;
-        _zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
-        if (!back.IsEmpty) Said?.Invoke($"Taken down: +{Items.Describe(back, 3)}", Tones.Text);
+        Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
+        if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
 
     /// <summary>
@@ -791,16 +980,12 @@ public sealed partial class BuildTool
     bool InGround(Vessel v, Int3 cell)
     {
         N.Vector3 c = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, cell));
-        return _zone.Planet.Terrain.Store.SampleDensity(c) > 0.25f;
+        return Zone.Grounds.Solid(c.ToGodot(), 0.25f);
     }
 
     // ---- Helpers --------------------------------------------------------------------------------
 
-    Block Make(Structure s, BlockType type, int rot)
-    {
-        ShapeDef shape = type.IsArmor ? Shape : null;
-        return Building.Make(s, type, shape, rot);
-    }
+    Block Make(Structure s, BlockType type, int rot) => type.IsArmor ? Building.Make(s, type, Shape, rot) : Building.Make(s, type, rot: rot, style: StyleOf(type));
 
     List<(Int3 cell, Block block)> Copies(Structure s, Int3 cell, Block block)
     {
@@ -809,7 +994,11 @@ public sealed partial class BuildTool
         return Building.MirrorCopies(s, cell, block, sym).Select(c => (c.Pos, c.Block)).ToList();
     }
 
-    /// <summary>Components that mount by one face turn it toward the face clicked (as building's tool does).</summary>
+    /// <summary>
+    /// Components that mount by one face turn it toward the face clicked (as building's tool does). A
+    /// ladder on a wall also stands upright, its rails up the wall and its rungs level, however the
+    /// tool was turned.
+    /// </summary>
     int AutoOrient(BlockType type, int preferred)
     {
         if (type.IsArmor) return preferred;
@@ -817,22 +1006,28 @@ public sealed partial class BuildTool
         if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
         var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
-        if (Orientations.ToWorld(preferred, mount) == wanted) return preferred;
+        bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
+        bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
+        if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
         Mat3 pref = Orientations.Matrix(preferred);
         int best = preferred, bestScore = int.MinValue;
         for (int o = 0; o < Orientations.Count; o++)
         {
             if (Orientations.ToWorld(o, mount) != wanted) continue;
             Mat3 m = Orientations.Matrix(o);
-            int score = Int3.Dot(m.X, pref.X) + Int3.Dot(m.Y, pref.Y) + Int3.Dot(m.Z, pref.Z);
+            int score = Int3.Dot(m.X, pref.X) + Int3.Dot(m.Y, pref.Y) + Int3.Dot(m.Z, pref.Z) + (Stands(o) ? 100 : 0);
             if (score > bestScore) { bestScore = score; best = o; }
         }
         return best;
     }
 
-    /// <summary>What placing a block uses on a grid: one of its item (nothing in Creative).</summary>
-    public Bill CostOf(string blockId, bool small) =>
-        Creative || Items.BlockItem(blockId, small) is not ItemDef item ? new Bill() : Bill.Of((item.Id, 1));
+    /// <summary>Experience for placing a block: its item's (shared/Items blocks.json), a door's for each unit.</summary>
+    int XpOf(Structure s, in Block b) =>
+        Items.Blocks.TryGet(BuildingBridge.ItemBlockOf(s.TypeOf(b)), out BlockBill bill) ? bill.Xp * s.TypeOf(b).Units : 1;
+
+    /// <summary>What placing a block uses: one of its item (nothing in Creative).</summary>
+    public Bill CostOf(string blockId) =>
+        Creative || Items.BlockItem(blockId) is not ItemDef item ? new Bill() : Bill.Of((item.Id, 1));
 
     /// <summary>A whole blueprint's block items, one per block (what the projector uses from your bag).</summary>
     public Bill TotalCost(Structure plan)

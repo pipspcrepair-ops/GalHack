@@ -13,31 +13,75 @@ public readonly record struct BoxCollider(Vector3 Center, Vector3 Size);
 /// <summary>A convex collider (a sloped block) in a structure's own frame, metres.</summary>
 public sealed record HullCollider(Vector3[] Points);
 
+/// <summary>
+/// A door's own colliders, apart from the walls its chunk merges: what stands in the way while it is shut and what is left while it is
+/// open (its frame), and which it was as they were made. Its cell is its anchor's.
+/// </summary>
+public sealed record DoorCollider((int X, int Y, int Z) Cell, BoxCollider Shut, BoxCollider[] Open, bool IsOpen);
+
 /// <summary>One chunk's colliders, with a fingerprint so an unchanged chunk is never rebuilt.</summary>
 public sealed class ChunkColliders
 {
     public ChunkKey Chunk;
     public readonly List<BoxCollider> Boxes = new();
     public readonly List<HullCollider> Hulls = new();
+    /// <summary>The doors anchored in it.</summary>
+    public readonly List<DoorCollider> Doors = new();
     public ulong Hash;
 
-    public bool IsEmpty => Boxes.Count == 0 && Hulls.Count == 0;
+    public bool IsEmpty => Boxes.Count == 0 && Hulls.Count == 0 && Doors.Count == 0;
 }
 
-/// <summary>Total mass and centre of mass, in a structure's own frame.</summary>
-public readonly record struct MassProperties(float Mass, Vector3 CenterOfMass)
+/// <summary>
+/// Total mass, centre of mass and how the mass is spread round it, in a structure's own frame: <see cref="Inertia"/> is its moments
+/// of inertia about the centre of mass along its own x, y and z, kg·m² (each point a cube <c>cell</c> wide), what a push off the
+/// centre turns it against.
+/// </summary>
+public readonly record struct MassProperties(float Mass, Vector3 CenterOfMass, Vector3 Inertia = default)
 {
-    public static MassProperties Of(IEnumerable<(Vector3 position, float mass)> points)
+    public static MassProperties Of(IEnumerable<(Vector3 position, float mass)> points, float cell)
     {
-        double m = 0, x = 0, y = 0, z = 0;
-        foreach (var (p, mass) in points)
-        {
-            m += mass;
-            x += p.X * (double)mass;
-            y += p.Y * (double)mass;
-            z += p.Z * (double)mass;
-        }
-        return m > 0 ? new MassProperties((float)m, new Vector3((float)(x / m), (float)(y / m), (float)(z / m))) : default;
+        var sums = new MassSums();
+        foreach (var (p, mass) in points) sums.Add(p, mass);
+        return sums.About(cell);
+    }
+}
+
+/// <summary>Masses summed as points come in, and sums with sums (a structure's, chunk by chunk): what <see cref="MassProperties"/> is worked out from.</summary>
+public sealed class MassSums
+{
+    double _m, _x, _y, _z, _xx, _yy, _zz;
+
+    public void Add(Vector3 p, float mass)
+    {
+        _m += mass;
+        _x += p.X * (double)mass;
+        _y += p.Y * (double)mass;
+        _z += p.Z * (double)mass;
+        _xx += p.X * (double)p.X * mass;
+        _yy += p.Y * (double)p.Y * mass;
+        _zz += p.Z * (double)p.Z * mass;
+    }
+
+    public void Add(MassSums o)
+    {
+        _m += o._m;
+        _x += o._x;
+        _y += o._y;
+        _z += o._z;
+        _xx += o._xx;
+        _yy += o._yy;
+        _zz += o._zz;
+    }
+
+    /// <summary>The whole's mass, its centre and its moments about it, each point a cube <paramref name="cell"/> wide.</summary>
+    public MassProperties About(float cell)
+    {
+        if (_m <= 0) return default;
+        double cx = _x / _m, cy = _y / _m, cz = _z / _m, own = _m * cell * cell / 6.0;
+        // Second moments about the centre (parallel axes), and each cube's own.
+        double sx = _xx - _m * cx * cx, sy = _yy - _m * cy * cy, sz = _zz - _m * cz * cz;
+        return new MassProperties((float)_m, new Vector3((float)cx, (float)cy, (float)cz), new Vector3((float)(sy + sz + own), (float)(sx + sz + own), (float)(sx + sy + own)));
     }
 }
 
@@ -121,7 +165,7 @@ public static class StructureCollision
         }
     }
 
-    /// <summary>FNV-1a over a chunk's colliders: equal colliders give equal hashes.</summary>
+    /// <summary>FNV-1a over a chunk's colliders: equal colliders give equal hashes. A door's are the same open or shut.</summary>
     public static ulong Hash(ChunkColliders c)
     {
         ulong h = 14695981039346656037ul;
@@ -134,10 +178,17 @@ public static class StructureCollision
                 h *= 1099511628211ul;
             }
         }
-        foreach (BoxCollider b in c.Boxes)
+        void Box(in BoxCollider b)
         {
             Add(b.Center.X); Add(b.Center.Y); Add(b.Center.Z);
             Add(b.Size.X); Add(b.Size.Y); Add(b.Size.Z);
+        }
+        foreach (BoxCollider b in c.Boxes) Box(b);
+        foreach (DoorCollider d in c.Doors)
+        {
+            Add(d.Cell.X); Add(d.Cell.Y); Add(d.Cell.Z);
+            Box(d.Shut);
+            foreach (BoxCollider b in d.Open) Box(b);
         }
         foreach (HullCollider hull in c.Hulls)
             foreach (Vector3 p in hull.Points) { Add(p.X); Add(p.Y); Add(p.Z); }

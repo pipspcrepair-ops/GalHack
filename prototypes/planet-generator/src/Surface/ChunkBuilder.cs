@@ -105,6 +105,7 @@ static class ChunkBuilder
     {
         Rgb c = pal.ColorAt(x, z, out float glow);
         c = Rgb.Lerp(c, pal.Cliff, Mathx.Smooth(0.78f, 0.6f, up) * 0.85f);       // bare rock on steep faces
+        h -= pal.Map.Spec.Sea.Level;                                                 // over its sea
         if (h < 0f) c = Rgb.Lerp(c, pal.Seabed, Mathx.Smooth(0f, -5f, h));
         else c *= 0.82f + 0.18f * Mathx.Smooth(0f, 1.5f, h);                      // damp at the waterline
         if (inRiver) c = Rgb.Lerp(c, pal.RiverBed, 0.7f);
@@ -180,8 +181,8 @@ static class ChunkBuilder
         for (int gj = 0; gj < cells; gj++)
         for (int gi = 0; gi < cells; gi++)
         {
-            float lx = (gi + rng.NextFloat()) * ScatterCell, lz = (gj + rng.NextFloat()) * ScatterCell;
-            float pick = rng.NextFloat(), chance = rng.NextFloat(), size = rng.NextFloat(), turn = rng.NextFloat(), shade = rng.NextFloat();
+            float lx = (gi + rng.Float()) * ScatterCell, lz = (gj + rng.Float()) * ScatterCell;
+            float pick = rng.Float(), chance = rng.Float(), size = rng.Float(), turn = rng.Float(), shade = rng.Float();
             double x = x0 + lx, z = z0 + lz;
 
             Biome biome = pal.BiomeAt(x, z);

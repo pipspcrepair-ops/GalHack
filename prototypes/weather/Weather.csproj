@@ -5,7 +5,10 @@
     <RootNamespace>Weather</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The sky seam check every prototype with a sky of its own runs (tests/SkySeamTest). -->
-    <Compile Include="..\..\shared\Sky\**\*.cs" />
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <Compile Include="..\..\shared\Testing\Backstop.cs" />
   </ItemGroup>
 </Project>

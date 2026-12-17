@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 
 namespace PoiGenerator.Gen;
 
@@ -31,7 +32,7 @@ public static class Dressing
     /// <summary>A settlement's temper, from its spawn seed: mostly peaceful, some wary, a few hostile.</summary>
     public static Mood MoodFor(ulong spawnSeed)
     {
-        uint h = (uint)(Hash.Combine(spawnSeed, 0x300DUL) % 10);
+        uint h = (uint)(Hash.Of(spawnSeed, 0x300DUL) % 10);
         return h < 5 ? Mood.Peaceful : h < 8 ? Mood.Wary : Mood.Hostile;
     }
 
@@ -39,9 +40,9 @@ public static class Dressing
     static string? SpotTag(string purpose) => purpose switch
     {
         "market-hall" or "shop" or "market" or "stall" => "stall",
-        "office" or "workshop" or "control" or "galley" or "storage" or "warehouse" or "parts-store" or "loading-dock" or "plant" or "generator" => "work",
-        "mess" or "canteen" or "lobby" or "farm-kitchen" => "sit",
-        "quarters" or "apartment" or "shack" or "washroom" => "home",
+        "office" or "workshop" or "control" or "galley" or "storage" or "warehouse" or "parts-store" or "loading-dock" or "plant" or "generator" or "garage" or "store" => "work",
+        "mess" or "canteen" or "lobby" or "farm-kitchen" or "kitchen" or "living-room" => "sit",
+        "quarters" or "apartment" or "shack" or "washroom" or "bedroom" or "bathroom" or "study" => "home",
         "greenhouse" or "hydroponic shed" or "grow-room" or "hydroponics" or "garden" => "garden",
         "yard" or "corridor" or "square" or "plaza" => "chat",
         _ => null,
@@ -70,7 +71,7 @@ public static class Dressing
         {
             string? tag = SpotTag(m.Purpose) ?? (m.Kind == ModuleKind.Corridor ? "chat" : m.Kind == ModuleKind.Outdoor && m.Index == 0 ? "chat" : null);
             if (tag == null) continue;
-            var cells = m.Cells.Where(c => c.Y == m.Min.Y && reach.Contains(c) && g(c).IsAir).OrderBy(c => Hash.Cell(c, 151)).ToList();
+            var cells = m.Cells.Where(c => c.Y == m.Min.Y && reach.Contains(c) && g(c).IsAir).OrderBy(c => Hash.Of(151, c.X, c.Y, c.Z)).ToList();
             int n = Math.Min(cells.Count / 12 + 1, tag == "chat" ? 4 : 3);
             foreach (Int3 c in cells.Take(n)) town.Spots.Add(new ActivitySpot(tag, c, m.Index));
         }
@@ -98,18 +99,18 @@ public static class Dressing
         {
             town.People.Add(new CitizenSpawn("guard", "patrol", s.Cell, i));
             if (inst.Mood == Mood.Hostile && raiders.Count > 0)
-                inst.Enemies.Add(new EnemySpawn(s.Cell, "Settlement guard", EnemyKind.Guard, raiders[rng.Range(0, raiders.Count)], s.Module, true));
+                inst.Enemies.Add(new EnemySpawn(s.Cell, "Settlement guard", EnemyKind.Guard, raiders[rng.Below(raiders.Count)], s.Module, true));
         }
         int crowd = Math.Max(3, town.Spots.Count / 2);
         for (int k = 0; k < crowd; k++)
         {
-            int i = rng.Range(0, town.Spots.Count);
+            int i = rng.Below(town.Spots.Count);
             town.People.Add(rng.Chance(0.3f) ? new CitizenSpawn("rusher", "hurry", town.Spots[i].Cell, i) : new CitizenSpawn("wanderer", "amble", town.Spots[i].Cell, i));
         }
         // Animals by tech level: working beasts only where tech is low; stock where tech is low or
         // on any farm; elsewhere machines do that work. Pets anywhere. On a world, the living keep
         // the animals of its post-collapse level, whatever the ruins round them were.
-        string tech = inst.World is { } world && WorldProfile.Living(f, inst.State) ? WorldProfile.Tag(world.Now)
+        string tech = inst.World is { } world ? WorldProfile.Tag(world.LevelFor(f, inst.State))
             : layout.Variant?.Tech is { Length: > 0 } t ? t : settlement ? "low" : "mid";
         bool farm = f.Tags.Contains("farm");
         if (tech == "low" || farm)
@@ -142,26 +143,36 @@ public static class Dressing
 
     /// <summary>
     /// A cache's tier: the place's rarity, how deep and dangerous its storey is, and what kind of
-    /// container it is (side cache, vault, hidden stash). Higher tiers roll rarer items.
+    /// container it is (side cache, vault, hidden stash). Higher tiers roll rarer items, and danger pays: a place the Bloom took
+    /// rolls one tier up, a place someone fights to keep two (owner, 16 Dec: "exploring and raiding is where a lot of the fun lives").
     /// </summary>
-    public static int CacheTier(PoiInstance inst, LootCache cache)
+    public static int CacheTier(PoiLibrary lib, PoiInstance inst, LootCache cache)
     {
         int tier = (int)inst.Rarity;
         var lvl = Decay.LevelAt(inst.Layout, cache.Cell.Y);
         tier += (int)MathF.Round(lvl.Wrongness * 2f);
+        // Deeper is richer by the level's own depth, not only its share of the place's: the fourth level down of a deep silo beats
+        // the bottom of a shallow bunker.
         if (lvl.Depth >= 2) tier++;
+        if (lvl.Depth >= 4) tier++;
         if (cache.InVault) tier += 1;
         if (cache.Secret) tier += 1 + (lvl.Depth >= 2 ? 1 : 0);
-        if (inst.State == PoiState.Infested) tier += 1;   // danger pays
+        tier += Held(lib, inst) ? 2 : inst.State == PoiState.Infested ? 1 : 0;
         return Math.Clamp(tier, 0, 6);
     }
+
+    /// <summary>Someone fights to keep it: its own guards are on duty, or a gang or a faction has taken it.</summary>
+    public static bool Held(PoiLibrary lib, PoiInstance inst) => OnDuty(lib, inst) || inst.Occupancy is { ByForce: true };
+
+    /// <summary>A working place's own guards: a faction's, or the old world's security, awake while there is power.</summary>
+    static bool OnDuty(PoiLibrary lib, PoiInstance inst) => inst.State == PoiState.Active && lib.Roster(inst.Family.Roster).Any(e => e.Kind == EnemyKind.Guard);
 
     static void Loot(PoiLibrary lib, PoiInstance inst, Rng rng)
     {
         var tags = new HashSet<string>(inst.Family.Tags);
         foreach (var cache in inst.Caches)
         {
-            cache.Tier = CacheTier(inst, cache);
+            cache.Tier = CacheTier(lib, inst, cache);
             var roomTags = new HashSet<string>(tags);
             var m = inst.Layout.Modules[cache.Module];
             if (lib.Rooms.TryGetValue(m.Purpose, out var def)) roomTags.UnionWith(def.Tags);
@@ -215,8 +226,6 @@ public static class Dressing
         var bloom = lib.Roster(Faction.Hollow.Id());
         var natives = bloom.Where(e => e.Kind == EnemyKind.Hollow).ToList();
         var fauna = lib.Roster("fauna");
-        // Owned places have their faction on duty; the old world's places have their dormant security, awake while powered.
-        bool owned = guards.Count > 0;
 
         // Spawn spots: the authored slots that are still clear, then any floor on the path.
         var spots = layout.Slots.Where(s => s.Kind == SlotKind.Spawn && nav.Standable(s.Cell) && inst.Blocks.Get(s.Cell).IsAir).Select(s => (s.Cell, s.Module)).ToList();
@@ -255,12 +264,28 @@ public static class Dressing
 
         switch (inst.State)
         {
-            case PoiState.Active when owned:
+            case PoiState.Active when OnDuty(lib, inst):
                 for (int i = 0; i < count; i++) { var d = rng.Pick(guards); Spawn(d, EnemyKind.Guard, d.Name, true); }
                 for (int i = 0; i <= Math.Min(2, (int)inst.Rarity) && vaultFloor.Count > 0; i++)
                 {
                     var d = rng.Pick(guards);
                     Spawn(d, EnemyKind.Guard, d.Name, true, (rng.Pick(vaultFloor), layout.VaultModule));
+                }
+                // The core's vault holds the place's heaviest guard (rule E5, owner 13 Nov), a gun covering its way in, and
+                // a guard in each room that leads to it.
+                if (inst.HasCore && layout.CoreModule >= 0 && layout.Modules[layout.CoreModule].Purpose == "core-vault")
+                {
+                    int cm = layout.CoreModule;
+                    var coreFloor = StateTransforms.FloorCells(inst, layout.Modules[cm], nav).Where(c => !used.Contains(c) && !inst.CoreCase.Contains(c) && c != inst.CoreCell && !nav.LadderAt(c)).ToList();
+                    rng.Shuffle(coreFloor);
+                    int heavy = 3 + Math.Min(2, (int)inst.Rarity);
+                    foreach (Int3 c in coreFloor.Take(heavy)) { var d = rng.Pick(guards); Spawn(d, EnemyKind.Guard, d.Name, true, (c, cm)); }
+                    if (turrets.Count > 0 && coreFloor.Skip(heavy).FirstOrDefault() is var gun && gun != default) { var d = rng.Pick(turrets); Spawn(d, EnemyKind.Turret, d.Name, true, (gun, cm)); }
+                    foreach (int n in layout.Links.Where(k => k.A == cm || k.B == cm).Select(k => k.A == cm ? k.B : k.A).Distinct())
+                    {
+                        var floor = StateTransforms.FloorCells(inst, layout.Modules[n], nav).Where(c => !used.Contains(c) && !nav.LadderAt(c) && !nav.LiftAt(c)).ToList();
+                        if (floor.Count > 0) { var d = rng.Pick(guards); Spawn(d, EnemyKind.Guard, d.Name, true, (rng.Pick(floor), n)); }
+                    }
                 }
                 Int3 side = layout.EntranceFacing.RotateCw(1).Vec();
                 foreach (int s in new[] { -2, 3 })
@@ -375,7 +400,7 @@ public static class Dressing
             props.Remove(meal);
             // Long after the fall: indoors the table and plates survive faded and dusty; out in the weather nothing is left on it.
             bool weathered = inst.AgeOf(meal.Module) == Age.OldWorld && inst.ExposureOf(meal.Module) != Exposure.Indoors;
-            g.Set(meal.Cell, new Block(quiet && !weathered ? BlockType.Meal : BlockType.Table, Material.Timber, wood, Role.Story, Dir.North, (byte)rng.Range(0, 3)));
+            g.Set(meal.Cell, new Block(quiet && !weathered ? BlockType.Meal : BlockType.Table, Material.Timber, wood, Role.Story, Dir.North, (byte)rng.Below(3)));
             if (quiet && !weathered) Add("abandoned meal", meal.Cell, inst.AgeOf(meal.Module) == Age.OldWorld
                 ? "Plates still out, chairs pushed back in a hurry. Whatever was on them went to dust long ago."
                 : "Plates still out, half eaten. The chairs were pushed back in a hurry.");
@@ -401,14 +426,14 @@ public static class Dressing
             var m = layout.Modules[rng.Pick(keyRooms)];
             var floor = StateTransforms.FloorCells(inst, m, nav);
             var line = floor.Where(c => !inst.Protected[c]).OrderBy(_ => rng.Float()).Take(rng.Between(2, 4)).ToList();
-            foreach (Int3 c in line) g.Set(c, new Block(BlockType.Barricade, Material.Timber, wood.Lerp(Soot, 0.6f), Role.Story, Dirs.Horizontal[rng.Range(0, 4)]));
+            foreach (Int3 c in line) g.Set(c, new Block(BlockType.Barricade, Material.Timber, wood.Lerp(Soot, 0.6f), Role.Story, Dirs.Horizontal[rng.Below(4)]));
             foreach (Int3 c in floor.Where(c => g.Get(c).IsAir).OrderBy(_ => rng.Float()).Take(5))
                 g.Set(c, new Block(BlockType.Scorch, Material.Ash, Soot, Role.Story));
             foreach (Int3 c in m.Cells)
             {
                 if (!g.InBounds(c)) continue;
                 ref Block w = ref g.At(c);
-                if (!w.IsAir && w.Role == Role.Wall && Hash.Cell(new Int3(c.X >> 2, c.Y >> 2, c.Z >> 2), 109) % 100 < 35) w.Color = w.Color.Lerp(Soot, 0.65f);
+                if (!w.IsAir && w.Role == Role.Wall && Hash.Of(109, c.X >> 2, c.Y >> 2, c.Z >> 2) % 100 < 35) w.Color = w.Color.Lerp(Soot, 0.65f);
             }
             if (line.Count > 0) Add("scorched barricade", line[0], "Bunks and crates stacked against the door, burned from this side.");
         }
@@ -419,7 +444,7 @@ public static class Dressing
             if (!rng.Chance(0.6f)) continue;
             if (nav.AccessCell(t.Cell) is Int3 c && g.Get(c).IsAir && !inst.Protected[c])
             {
-                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x8a, 0x84, 0x70), Role.Story, Dirs.Horizontal[rng.Range(0, 4)]));
+                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x8a, 0x84, 0x70), Role.Story, Dirs.Horizontal[rng.Below(4)]));
                 Add("remains", c, "A suit slumped against the console. The screen is still on.");
                 break;
             }
@@ -428,7 +453,7 @@ public static class Dressing
         // Drag marks toward somewhere deeper.
         if (inst.CriticalPath.Count > 12 && rng.Chance(inst.State == PoiState.Ruined ? 0.3f : 0.7f))
         {
-            int start = rng.Range(inst.CriticalPath.Count / 3, inst.CriticalPath.Count - 6);
+            int start = rng.Between(inst.CriticalPath.Count / 3, inst.CriticalPath.Count - 6 - 1);
             for (int i = start; i < start + 5; i++)
             {
                 Int3 c = inst.CriticalPath[i];
@@ -445,7 +470,7 @@ public static class Dressing
             if (around.Count > 0)
             {
                 var c = rng.Pick(around);
-                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x7a, 0x70, 0x60), Role.Story, Dirs.Horizontal[rng.Range(0, 4)], 1));
+                g.Set(c, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x7a, 0x70, 0x60), Role.Story, Dirs.Horizontal[rng.Below(4)], 1));
                 Add("last stand", c, inst.HasCore ? "They held the core room. The core is still here." : "They held the vault door to the end.");
             }
         }

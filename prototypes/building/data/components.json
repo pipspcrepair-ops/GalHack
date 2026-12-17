@@ -1,197 +1,170 @@
-// Components: functional blocks. They carry the same stats as armour (per large-grid block)
-// plus their function, and have a fixed look made of parts. Every component works on bases and
-// capital ships alike; cost is the large-grid recipe, smallCost the cheap small-grid one
-// (common materials only, see grids.json).
-//   function   core, cockpit, thruster, generator, fuel, container, door, light, turret,
-//              cpu-extender or ladder
-//   power      MW: positive generates, negative is drawn at full load
-//   thrust     kN, pushing the structure forward (-Z) out of the exhaust at +Z
-//   storage    SU added to the one shared storage of the structure
-//   attach     faces other blocks can attach to ("all", "none" or a list such as ["-y"])
-//   airtight   faces that seal air (doors: airtightOpen applies while open)
-//   covers     faces that may hide the cell face behind them (for culling). Only ever a limit:
-//              a face hides nothing unless an opaque part really covers the whole of it
+// Components: functional blocks on the one 1 m grid. Every stat is the block's own, nothing is
+// scaled at load. Devices that tier up are ladders, one entry per rung ("thruster-t1".."-t5"), at the
+// owner's sizes (docs/device-sizes-table.md, 12 Dec): output per cell 1.25 times the rung below, ranges
+// 2.5 times, mass and draw per cell 0.9 times.
+// Units, one constant per quantity, anchored so today's small part x 8 is about the bottom rung:
+//   hp         hit points (a plated iron cube is 158)
+//   mass       tonnes (the figures' kg / 1000)
+//   power      MW: positive generates, negative is drawn at full load; the figures' kW x 0.0005. What makes
+//              a device draw it, and how much of it, is shared/Items/data/power.json. There are no fuel
+//              tanks: fuel sits in the containers (core storage), and old tanks load as containers. A core's
+//              is its gravity's (owner, 12 Dec: "Gravity needs power"): the gravity generator it replaced,
+//              Empyrion's GravityGeneratorMS, 100 kW working by the figures (docs grid-figures.md)
+//   thrust     kN, pushing the structure forward (-Z) out of the exhaust at +Z; the figures' index x 0.5
+//   storage    SU added to the one shared storage of the structure (the figures' SU as is)
+//   function   core, chair, thruster, generator, container, door, light, ladder or another device's
+//              (the weapons are the items' building parts)
+//              (stairs are a shape now: shapes.json; the old "stairs" id reads as iron-plated stairs)
+//   size       cells [x, y, z] (default one); parts boxes span -0.5..0.5 over the whole size.
+//              A thruster's exhaust axis is z, so its long side (the figures' height) is z here
+//   group      a family of styles placed from one item, its style and size picked like a shape (doors,
+//              landing gear): ids are family-style or family-style-size, one tier, and a block takes one
+//              of the family's item per cell it fills
+//   charge     MJ it adds to the structure's capacitor bank: the core's own meagre charge, and capacitors, whose charge
+//              follows volume (T1 30 MJ, per cell 1.25 times a tier)
+//   chargeSeconds  the seconds it gives that whole charge out in, at its fastest: its output (MW) is its charge over
+//              this, and a bank's the sum of its blocks'. The core's is slow: it runs lights, never gravity or flight
+//   air        Life Support: m³ of sealed interior one unit keeps aired (a structure's units add up)
+//   seat, eye  chairs: where a seated person's hips rest and where their eyes are, in the
+//              block's -0.5..0.5 box
+//   was        old ids this block replaces, so old blueprints still load
+//   attach     faces other blocks can attach to ("all", "none" or a list such as ["-y"]); a part attaching by one
+//              face only mounts by it, and that face carries no display or bay
+//   front      its working face, meant to face into a room ("-z"): a component with a display names it, and its
+//              display (DeviceDetail.DisplayOn) and any bay are on it and nowhere else
+//   outside    faces that face out of a hull and carry no display or bay (a thruster's nozzle end "+z")
+//   airtight   faces that seal air, required on every component: "all", "none" or a list; or, for a block
+//              spanning several cells, layer by layer along one axis ({"z": ["all", "none"]}: a thruster's
+//              body seals, its nozzle doesn't). A face seals only if its parts are solid across the whole face
+//              and no open path runs through the block from it to another face (a recess closed at its back seals).
+//              Doors: airtightOpen applies while open
+//   (what a face hides behind it, and the light it stops, is worked out from the drawn shape: CoverGeometry)
 //   collide    cell, parts (the part boxes) or none
-//   extenderTier  cpu-extender only: the highest CPU tier it counts towards (default 2). Tiers 3
-//              and 4 take extenders built round lattice parts found in POIs (design 883)
-//   parts      boxes or cylinders in cell units; style body (takes paint), dark, accent, glow,
-//              glass; closedOnly parts belong to a door leaf
+//   parts      boxes or cylinders in box units, all inside the box (nothing stands proud: a panel or band
+//              lies flush, its outer face on the box's face, and is cut into it); style body (takes paint), dark, accent, glow,
+//              glass; closedOnly parts belong to a door leaf; shown "on" or "off" parts show only while
+//              their block is switched on or off (a turret's barrels run out or parked); bay marks a machine's work
+//              bay's floor, set into its front (its gantry stands on it), the display beside it. A part may also set its finish:
+//              color, accent, pattern (a paint pattern, fine-hazard or grille), texture, metal,
+//              symbol (shown on a glow part, stencilled on anything else), anim and speed (a glow
+//              that pulses or blinks). Bolts, vents, screens and trim come from DeviceDetail.cs,
+//              one rule per function, not from here
 {
   "schema": "galhack.components",
   "version": 1,
   "components": [
     {
-      "id": "core", "name": "Core", "function": "core",
-      "hp": 1500, "armor": 30, "resist": { "kinetic": 0.25, "explosive": 0.25, "energy": 0.25 },
-      "mass": 4, "cpu": 0, "color": "2b2d42", "glow": "ffb627",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "cost": { "iron": 30, "electronics": 20, "crystal": 4 }, "smallCost": { "iron": 6, "copper": 4, "silicon": 2 },
+      "id": "core", "name": "Core", "function": "core", "hp": 250, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.25, "energy": 0.25}, "mass": 0.14, "color": "2b2d42", "glow": "ffb627", "attach": "all", "airtight": "all", "power": -0.015, "charge": 1.8, "chargeSeconds": 240,
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.505, -0.11, -0.505, 0.505, 0.11, 0.505], "style": "glow" },
-        { "box": [-0.3, 0.5, -0.3, 0.3, 0.505, 0.3], "style": "accent" }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"}
       ]
     },
     {
-      "id": "chair", "name": "Command chair", "function": "chair",
-      "hp": 400, "armor": 5, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 1.5, "cpu": 1500, "power": -0.05, "color": "c1121f", "glow": "6ff2e0",
-      "attach": ["-y"], "airtight": "none", "covers": "none", "collide": "parts",
-      "cost": { "iron": 12, "electronics": 10 }, "smallCost": { "iron": 4, "copper": 2, "silicon": 2 },
+      "id": "command-chair", "name": "Command chair", "function": "chair", "hp": 695, "armor": 5, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.92, "color": "c1121f", "glow": "6ff2e0", "attach": ["-y"], "airtight": "none", "collide": "parts", "front": "-z", "size": [1, 2, 3], "was": ["chair", "cockpit", "cockpit-t1", "cockpit-t2"], "power": -0.04, "seat": [0.0, -0.25, 0.0833], "eye": [0.0, 0.15, 0.0433],
       "parts": [
-        { "box": [-0.16, -0.5, -0.05, 0.16, -0.22, 0.22], "style": "dark" },
-        { "box": [-0.3, -0.22, -0.15, 0.3, -0.08, 0.3], "style": "body" },
-        { "box": [-0.3, -0.08, 0.2, 0.3, 0.42, 0.32], "style": "body" },
-        { "box": [-0.42, -0.5, -0.5, 0.42, -0.08, -0.3], "style": "dark" },
-        { "box": [-0.34, -0.08, -0.47, 0.34, 0.14, -0.4], "style": "glow" }
+        {"box": [-0.15, -0.5, 0.0333, 0.15, -0.3, 0.1667], "style": "dark"},
+        {"box": [-0.3, -0.3, -0.0167, 0.3, -0.25, 0.1833], "style": "body"},
+        {"box": [-0.3, -0.25, 0.1833, 0.3, 0.15, 0.2233], "style": "body"},
+        {"box": [-0.42, -0.5, -0.5, 0.42, -0.075, -0.3167], "style": "dark"},
+        {"box": [-0.34, -0.225, -0.3167, 0.34, -0.1, -0.3133], "style": "glow", "symbol": "chevron"}
       ]
     },
     {
-      "id": "thruster", "name": "Thruster", "function": "thruster",
-      "hp": 600, "armor": 15, "resist": { "kinetic": 0.15, "explosive": 0.15, "energy": 0.15 },
-      "mass": 3, "cpu": 2500, "power": -1.5, "thrust": 1200, "color": "3a3f47", "glow": "ff8a1c",
-      "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": ["+x", "-x", "+y", "-y", "-z"],
-      "covers": ["-z"],
-      "cost": { "iron": 20, "tungsten": 6, "electronics": 4 }, "smallCost": { "iron": 4, "copper": 3 },
+      "id": "thruster-t1", "name": "Thruster T1", "function": "thruster", "hp": 948, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 1.47, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "none"]}, "outside": ["+z"], "was": ["thruster"], "power": -1.2, "thrust": 300.0, "size": [1, 1, 2],
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.2], "style": "body" },
-        { "cylinder": "z", "segments": 16, "box": [-0.45, -0.45, 0.2, 0.45, 0.45, 0.5], "style": "dark" },
-        { "cylinder": "z", "segments": 16, "box": [-0.32, -0.32, 0.3, 0.32, 0.32, 0.505], "style": "glow" }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0], "style": "body"},
+        {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0, 0.47, 0.47, 0.06], "style": "dark"},
+        {"cylinder": "z", "segments": 16, "box": [-0.27, -0.27, 0.44, 0.27, 0.27, 0.495], "style": "glow"}
       ]
     },
     {
-      "id": "generator", "name": "Generator", "function": "generator",
-      "hp": 800, "armor": 15, "resist": { "kinetic": 0.15, "explosive": 0.1, "energy": 0.2 },
-      "mass": 6, "cpu": 4000, "power": 12, "color": "0a9396", "glow": "8ef6e4",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "cost": { "iron": 24, "copper": 12, "electronics": 8 }, "smallCost": { "iron": 5, "copper": 4 },
+      "id": "thruster-t2", "name": "Thruster T2", "function": "thruster", "hp": 5688, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 7.94, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "none"]}, "outside": ["+z"], "size": [2, 2, 3], "power": -6.48, "thrust": 2250.0,
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [0.5, -0.36, -0.36, 0.505, 0.36, 0.36], "style": "dark" },
-        { "box": [-0.505, -0.36, -0.36, -0.5, 0.36, 0.36], "style": "dark" },
-        { "box": [0.505, -0.28, -0.07, 0.51, 0.28, 0.07], "style": "glow" },
-        { "box": [-0.51, -0.28, -0.07, -0.505, 0.28, 0.07], "style": "glow" },
-        { "box": [-0.36, 0.5, -0.08, 0.36, 0.505, 0.08], "style": "glow" }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1667], "style": "body"},
+        {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1667, 0.47, 0.47, 0.2267], "style": "dark"},
+        {"cylinder": "z", "segments": 16, "box": [-0.27, -0.27, 0.44, 0.27, 0.27, 0.495], "style": "glow"}
       ]
     },
     {
-      "id": "fueltank", "name": "Fuel tank", "function": "fuel",
-      "hp": 500, "armor": 10, "resist": { "kinetic": 0.1, "explosive": 0.0, "energy": 0.1 },
-      "mass": 2, "cpu": 600, "fuel": 4000, "color": "e85d04", "accent": "2b2d42",
-      "attach": ["+y", "-y"], "airtight": ["+y", "-y"], "covers": ["+y", "-y"],
-      "cost": { "iron": 12 }, "smallCost": { "iron": 3 },
+      "id": "thruster-t3", "name": "Thruster T3", "function": "thruster", "hp": 21330, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 26.8, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "none", "none"]}, "outside": ["+z"], "size": [3, 3, 5], "power": -21.87, "thrust": 10547.0,
       "parts": [
-        { "cylinder": "y", "segments": 16, "box": [-0.46, -0.42, -0.46, 0.46, 0.42, 0.46], "style": "body" },
-        { "cylinder": "y", "segments": 16, "box": [-0.475, -0.06, -0.475, 0.475, 0.06, 0.475], "style": "accent" },
-        { "box": [-0.5, -0.5, -0.5, 0.5, -0.42, 0.5], "style": "dark" },
-        { "box": [-0.5, 0.42, -0.5, 0.5, 0.5, 0.5], "style": "dark" }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1], "style": "body"},
+        {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1, 0.47, 0.47, 0.16], "style": "dark"},
+        {"cylinder": "z", "segments": 16, "box": [-0.27, -0.27, 0.44, 0.27, 0.27, 0.495], "style": "glow"}
       ]
     },
     {
-      "id": "container", "name": "Container", "function": "container",
-      "hp": 600, "armor": 10, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 2, "cpu": 800, "storage": 8000, "color": "f4a100", "texture": "ribbed",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "cost": { "iron": 16 }, "smallCost": { "iron": 3 },
+      "id": "thruster-t4", "name": "Thruster T4", "function": "thruster", "hp": 53088, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 60.01, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "none", "none"]}, "outside": ["+z"], "size": [4, 4, 7], "power": -48.99, "thrust": 32813.0,
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.505, -0.5, -0.505, -0.4, 0.5, -0.4], "style": "dark" },
-        { "box": [0.4, -0.5, -0.505, 0.505, 0.5, -0.4], "style": "dark" },
-        { "box": [-0.505, -0.5, 0.4, -0.4, 0.5, 0.505], "style": "dark" },
-        { "box": [0.4, -0.5, 0.4, 0.505, 0.5, 0.505], "style": "dark" }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.2143], "style": "body"},
+        {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.2143, 0.47, 0.47, 0.2743], "style": "dark"},
+        {"cylinder": "z", "segments": 16, "box": [-0.27, -0.27, 0.44, 0.27, 0.27, 0.495], "style": "glow"}
       ]
     },
     {
-      "id": "door", "name": "Door", "function": "door",
-      "hp": 700, "armor": 20, "resist": { "kinetic": 0.2, "explosive": 0.15, "energy": 0.15 },
-      "mass": 1.5, "cpu": 300, "power": -0.01, "color": "f4a100", "accent": "2b2d42",
-      "attach": "all", "airtight": "all", "airtightOpen": "none",
-      "covers": ["+x", "-x"],
-      "cost": { "iron": 14, "electronics": 2 }, "smallCost": { "iron": 3, "copper": 1 },
+      "id": "thruster-t5", "name": "Thruster T5", "function": "thruster", "hp": 106650, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.15}, "mass": 108.5, "color": "3a3f47", "glow": "ff8a1c", "attach": ["+x", "-x", "+y", "-y", "-z"], "airtight": {"z": ["all", "all", "all", "all", "all", "all", "none", "none", "none"]}, "outside": ["+z"], "size": [5, 5, 9], "power": -88.575, "thrust": 82397.0,
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, -0.44, 0.5, 0.5], "style": "dark" },
-        { "box": [0.44, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "dark" },
-        { "box": [-0.44, 0.46, -0.5, 0.44, 0.5, 0.5], "style": "dark" },
-        { "box": [-0.44, -0.5, -0.1, 0.44, 0.46, 0.1], "style": "body", "closedOnly": true },
-        { "box": [-0.44, -0.1, -0.105, 0.44, 0.0, 0.105], "style": "accent", "closedOnly": true }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.1667], "style": "body"},
+        {"cylinder": "z", "segments": 16, "box": [-0.47, -0.47, 0.1667, 0.47, 0.47, 0.2267], "style": "dark"},
+        {"cylinder": "z", "segments": 16, "box": [-0.27, -0.27, 0.44, 0.27, 0.27, 0.495], "style": "glow"}
       ]
     },
     {
-      "id": "light", "name": "Light", "function": "light",
-      "hp": 80, "armor": 0, "mass": 0.1, "cpu": 50, "power": -0.005, "color": "2b2d42", "glow": "ffe2b0",
-      "attach": ["+z"], "airtight": "none", "covers": "none", "collide": "none",
-      "cost": { "iron": 1, "copper": 2 }, "smallCost": { "copper": 1, "silicon": 1 },
-      "parts": [
-        { "box": [-0.3, -0.3, 0.44, 0.3, 0.3, 0.5], "style": "dark" },
-        { "box": [-0.22, -0.22, 0.4, 0.22, 0.22, 0.44], "style": "glow" }
-      ]
+      "id": "generator-t1", "name": "Generator T1", "function": "generator", "hp": 790, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3.5, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "was": ["generator"], "power": 3, "size": [1, 1, 2]
     },
     {
-      "id": "turret", "name": "Turret (placeholder)", "function": "turret",
-      "hp": 1200, "armor": 30, "resist": { "kinetic": 0.3, "explosive": 0.3, "energy": 0.3 },
-      "mass": 5, "cpu": 8000, "power": -0.8, "color": "4d5563", "glow": "ff5e3a",
-      "attach": ["-y"], "airtight": ["-y"], "covers": ["-y"], "collide": "parts",
-      "cost": { "iron": 30, "tungsten": 10, "electronics": 12 }, "smallCost": { "iron": 6, "copper": 3, "carbon": 2 },
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, -0.32, 0.5], "style": "body" },
-        { "cylinder": "y", "segments": 16, "box": [-0.42, -0.32, -0.42, 0.42, -0.2, 0.42], "style": "dark" },
-        { "cylinder": "y", "segments": 16, "box": [-0.34, -0.2, -0.34, 0.34, 0.18, 0.34], "style": "body" },
-        { "box": [-0.17, -0.02, -0.5, -0.07, 0.08, -0.2], "style": "dark" },
-        { "box": [0.07, -0.02, -0.5, 0.17, 0.08, -0.2], "style": "dark" },
-        { "box": [-0.25, 0.18, -0.12, 0.25, 0.22, 0.12], "style": "glow" }
-      ]
+      "id": "generator-t2", "name": "Generator T2", "function": "generator", "hp": 4740, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 19.1, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [2, 2, 3], "power": 22.5
     },
     {
-      "id": "cpuext", "name": "CPU extender", "function": "cpu-extender",
-      "hp": 600, "armor": 15, "resist": { "kinetic": 0.15, "explosive": 0.15, "energy": 0.1 },
-      "mass": 2, "cpu": 0, "power": -0.2, "color": "1b263b", "glow": "6ff2e0",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "cost": { "iron": 10, "electronics": 24, "crystal": 2 }, "smallCost": { "copper": 4, "silicon": 3 },
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.505, 0.22, -0.505, 0.505, 0.27, 0.505], "style": "glow" },
-        { "box": [-0.505, -0.27, -0.505, 0.505, -0.22, 0.505], "style": "glow" }
-      ]
+      "id": "generator-t3", "name": "Generator T3", "function": "generator", "hp": 14220, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 51.6, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [3, 3, 4], "power": 84.4
     },
     {
-      "id": "ladder", "name": "Ladder", "function": "ladder",
-      "hp": 150, "armor": 5, "mass": 0.2, "cpu": 0, "color": "f4a100",
-      "attach": ["+z"], "airtight": "none", "covers": "none", "collide": "none",
-      "cost": { "iron": 3 }, "smallCost": { "iron": 1 },
-      "parts": [
-        { "box": [-0.4, -0.5, 0.36, -0.32, 0.5, 0.46], "style": "dark" },
-        { "box": [0.32, -0.5, 0.36, 0.4, 0.5, 0.46], "style": "dark" },
-        { "box": [-0.32, -0.4, 0.38, 0.32, -0.35, 0.44], "style": "body" },
-        { "box": [-0.32, -0.15, 0.38, 0.32, -0.1, 0.44], "style": "body" },
-        { "box": [-0.32, 0.1, 0.38, 0.32, 0.15, 0.44], "style": "body" },
-        { "box": [-0.32, 0.35, 0.38, 0.32, 0.4, 0.44], "style": "body" }
-      ]
+      "id": "generator-t4", "name": "Generator T4", "function": "generator", "hp": 31600, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 103, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "size": [4, 4, 5], "power": 234
     },
     {
-      "id": "cpuext3", "name": "CPU extender T3", "function": "cpu-extender", "extenderTier": 3,
-      "hp": 600, "armor": 15, "resist": { "kinetic": 0.15, "explosive": 0.15, "energy": 0.1 },
-      "mass": 2, "cpu": 0, "power": -0.3, "color": "1b263b", "glow": "b98cff",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "cost": { "iron": 10, "electronics": 24, "crystal": 2 }, "smallCost": { "copper": 4, "silicon": 3 },
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.505, 0.22, -0.505, 0.505, 0.27, 0.505], "style": "glow" },
-        { "box": [-0.505, -0.27, -0.505, 0.505, -0.22, 0.505], "style": "glow" },
-        { "box": [-0.505, -0.05, -0.505, 0.505, 0.05, 0.505], "style": "glow" }
-      ]
+      "id": "capacitor-t1", "name": "Capacitor T1", "function": "capacitor", "hp": 1580, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [2, 2, 1], "charge": 30, "chargeSeconds": 8
     },
     {
-      "id": "cpuext4", "name": "CPU extender T4", "function": "cpu-extender", "extenderTier": 4,
-      "hp": 600, "armor": 15, "resist": { "kinetic": 0.15, "explosive": 0.15, "energy": 0.1 },
-      "mass": 2, "cpu": 0, "power": -0.4, "color": "1b263b", "glow": "ffc46b",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "cost": { "iron": 10, "electronics": 24, "crystal": 2 }, "smallCost": { "copper": 4, "silicon": 3 },
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.505, 0.22, -0.505, 0.505, 0.27, 0.505], "style": "glow" },
-        { "box": [-0.505, -0.27, -0.505, 0.505, -0.22, 0.505], "style": "glow" },
-        { "box": [-0.505, -0.05, -0.505, 0.505, 0.05, 0.505], "style": "glow" }
-      ]
+      "id": "capacitor-t2", "name": "Capacitor T2", "function": "capacitor", "hp": 7110, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 12.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 3, 2], "charge": 168.75, "chargeSeconds": 8
+    },
+    {
+      "id": "capacitor-t3", "name": "Capacitor T3", "function": "capacitor", "hp": 18960, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 29.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [3, 4, 4], "charge": 562.5, "chargeSeconds": 8
+    },
+    {
+      "id": "capacitor-t4", "name": "Capacitor T4", "function": "capacitor", "hp": 39500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 54.6, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "size": [4, 5, 5], "charge": 1464.84, "chargeSeconds": 8
+    },
+    {
+      "id": "container-t1", "name": "Container T1", "function": "container", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.88, "color": "f4a100", "texture": "ribbed", "attach": "all", "was": ["container", "fueltank", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warptank", "warp-tank", "foldtank", "fold-tank"], "storage": 2000, "size": [1, 1, 2]
+    },
+    {
+      "id": "container-t2", "name": "Container T2", "function": "container", "hp": 3792, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 4.752, "color": "f4a100", "texture": "ribbed", "attach": "all", "storage": 15000, "size": [2, 2, 3]
+    },
+    {
+      "id": "container-t3", "name": "Container T3", "function": "container", "hp": 11376, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 12.83, "color": "f4a100", "texture": "ribbed", "attach": "all", "storage": 56250, "size": [3, 3, 4]
+    },
+    {
+      "id": "container-t4", "name": "Container T4", "function": "container", "hp": 25280, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 25.66, "color": "f4a100", "texture": "ribbed", "attach": "all", "size": [4, 4, 5], "storage": 156250
+    },
+    {
+      "id": "door-plain-1x2x1", "name": "Door 1×2", "function": "door", "hp": 76, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.04, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtightOpen": "none", "size": [1, 2, 1], "was": ["door", "door-1x2x1"], "group": "door", "power": -0.0005
+    },
+    {
+      "id": "door-plain-2x2x1", "name": "Door 2×2", "function": "door", "hp": 152, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.08, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtightOpen": "none", "size": [2, 2, 1], "was": ["door-2x2x1"], "group": "door", "power": -0.0005
+    },
+    {
+      "id": "door-plain-3x3x1", "name": "Door 3×3", "function": "door", "hp": 341, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.18, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtightOpen": "none", "size": [3, 3, 1], "was": ["door-3x3x1"], "group": "door", "power": -0.0005
+    },
+    {
+      "id": "door-plain-4x4x1", "name": "Door 4×4", "function": "door", "hp": 604, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.32, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtightOpen": "none", "size": [4, 4, 1], "was": ["door-4x4x1"], "group": "door", "power": -0.0005
+    },
+    {
+      "id": "door-plain-5x5x1", "name": "Door 5×5", "function": "door", "hp": 942, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.5, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtightOpen": "none", "size": [5, 5, 1], "was": ["door-5x5x1"], "group": "door", "power": -0.0005
+    },
+    {
+      "id": "light", "name": "Light", "function": "light", "hp": 80, "armor": 0, "mass": 0.0004, "color": "2b2d42", "glow": "ffe2b0", "attach": ["+z"], "collide": "none", "power": -0.0005
+    },
+    {
+      "id": "ladder", "name": "Ladder", "function": "ladder", "hp": 100, "armor": 5, "mass": 0.015, "color": "f4a100", "attach": ["+z"], "collide": "none"
     }
   ]
 }

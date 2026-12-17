@@ -9,14 +9,26 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
+    <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->
+    <Compile Include="..\..\shared\Geometry\**\*.cs" />
+    <Compile Include="..\..\shared\Factions\**\*.cs" />
     <!-- Shared terrain: the planet as diggable voxels, streaming plans, stamps. -->
+    <!-- The backstop that ends a run which was told to quit and did not. -->
+    <Compile Include="..\..\shared\Testing\**\*.cs" />
     <Compile Include="..\..\shared\Terrain\**\*.cs" />
     <!-- The galaxy: the catalogue its sky is drawn from. -->
     <Compile Include="..\..\shared\Galaxy\**\*.cs" />
+    <Compile Include="..\..\shared\View\**\*.cs" />
     <!-- The shared physics module's rules (plain C# only): the walker swims by its water rules and
          numbers. And the one engine helper the walker uses as it is: the step-up. -->
     <Compile Include="..\..\shared\Physics\Core\**\*.cs" />
     <Compile Include="..\..\shared\Physics\Engine\Steps.cs" />
+    <!-- Every ray and shape query goes through its world's WorldQuery (ARCHITECTURE.md section 6). -->
+    <Compile Include="..\..\shared\Physics\Engine\WorldQuery.cs" />
+    <Compile Include="..\..\shared\Physics\Engine\OwnWorld.cs" />
     <!-- The sky seam check every prototype with a sky of its own runs (tests/SkyTest). -->
     <Compile Include="..\..\shared\Sky\**\*.cs" />
     <!-- The pure cores this prototype builds on, used in place. Only engine-free code (and plain
@@ -25,13 +37,21 @@
     <Compile Include="..\planet-generator\src\Gen\**\*.cs" />
     <Compile Include="..\planet-generator\src\Look\**\*.cs" />
     <Compile Include="..\planet-generator\src\Surface\FloraMeshes.cs" />
+    <!-- The orbit's sky shader, as plain source: the sky test draws the sun in it as the climb and the ground do. -->
+    <Compile Include="..\planet-generator\src\Shaders.cs" />
     <Compile Include="..\weather\src\Model\**\*.cs" />
     <Compile Include="..\weather\src\Forces\**\*.cs" />
     <Compile Include="..\weather\src\Glue.cs" />
+    <!-- The body's rules: the breathing rule a world is read against (World/WorldRules.cs), as the game reads it. -->
+    <Compile Include="..\survival-vitals\src\Model\**\*.cs" />
     <Compile Include="..\poi-generator\src\Gen\**\*.cs" />
     <Compile Include="..\poi-generator\src\View\MeshBuild.cs" />
+    <!-- Light colour and animation, shared with the player's light blocks: the POI generator's lights read it. -->
+    <Compile Include="..\building\src\Structures\LightSettings.cs" />
     <!-- The decorations library: alien places are dressed from its alien set, as in the POI viewer. -->
     <Compile Include="..\..\shared\Items\Core\**\*.cs" />
     <Compile Include="..\..\shared\Deco\**\*.cs" />
+    <!-- Every plant in the game: the flora module. -->
+    <Compile Include="..\..\shared\Flora\**\*.cs" />
   </ItemGroup>
 </Project>

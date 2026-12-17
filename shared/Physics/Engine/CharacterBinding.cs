@@ -28,6 +28,12 @@ public sealed class CharacterBinding : BodyBinding
     /// <summary>The game sets this while the body rides a structure's outer hull and boots are on.</summary>
     public bool MagBoots;
 
+    /// <summary>
+    /// The game sets this while something holds the body as a seat holds its sitter (a seat, a cryopod): the holder's up, in the
+    /// body's world. While it is set the body's up is the holder's and it leans with it, whatever its gravity; null, the rule below.
+    /// </summary>
+    public N.Vector3? HeldUp;
+
     /// <summary>In the zone's world: the registered hull this move touched, if any, and whether it held the body up.</summary>
     public Body TouchedHull { get; private set; }
     public bool TouchedHullUnderfoot { get; private set; }
@@ -45,8 +51,6 @@ public sealed class CharacterBinding : BodyBinding
     /// <summary>How many times the body has stepped up onto something a step tall. For tests.</summary>
     public int StepsTaken { get; private set; }
 
-    readonly PhysicsRayQueryParameters3D _ray = new();
-    readonly PhysicsPointQueryParameters3D _point = new();
     List<N.Vector3> _touched = new(), _touching = new();
 
     public CharacterBinding(CharacterBody3D character)
@@ -80,8 +84,13 @@ public sealed class CharacterBinding : BodyBinding
         Touching = false;
         if (b.Asleep) return;
 
-        // Up: gravity's, unless mag boots hold the body to the face underfoot (kept by the probes).
-        if (!MagBoots)
+        // Up: the holder's while something holds the body (HeldUp); else gravity's, unless mag boots hold the body to the face
+        // underfoot (kept by the probes).
+        if (HeldUp is N.Vector3 held)
+        {
+            if (N.Vector3.Dot(held, b.Up) < 0.99999f) Riding.SetUp(b, held);
+        }
+        else if (!MagBoots)
         {
             N.Vector3 g = host.World.GravityAt(b);
             if (g.LengthSquared() > 1e-6f)
@@ -111,8 +120,15 @@ public sealed class CharacterBinding : BodyBinding
         b.Velocity = Character.Velocity.ToNumerics();
         b.OnFloor = Character.IsOnFloor();
         N.Vector3 up = b.Up;
-        bool stepped = (wasOnFloor || b.OnFloor) && !Floating && b.Controller is not WalkController { Jumped: true }
-                       && StepUp(step, before.ToNumerics(), dt);
+        bool jumped = b.Controller is WalkController { Jumped: true };
+        bool stepped = (wasOnFloor || b.OnFloor) && !Floating && !jumped && StepUp(step, before.ToNumerics(), dt);
+        // Walked off a ledge no deeper than a step (a stair's tread): down onto what is under it, never off its feet.
+        if (!stepped && wasOnFloor && !b.OnFloor && !Floating && !MagBoots && !jumped && Steps.Down(Character, up.ToGodot(), before, step, Radius))
+        {
+            b.Position = Character.GlobalPosition.ToNumerics();
+            b.Velocity = Character.Velocity.ToNumerics();
+            b.OnFloor = true;
+        }
 
         // The hardest thing it ran into this move: landing, or being thrown into a wall. A new
         // contact counts its full closing speed. A surface it was already touching last move
@@ -140,7 +156,7 @@ public sealed class CharacterBinding : BodyBinding
                     TouchedHullNormal = n;
                 }
             }
-            if (stepped && N.Vector3.Dot(n, up) < 0.3f) continue; // the step's riser: stepped up, not hit
+            if (stepped && Steps.Blocks(Character, n.ToGodot(), up.ToGodot())) continue; // the step's riser or edge: stepped up, not hit
             N.Vector3 otherVelocity = other == null || b.Frame != null ? N.Vector3.Zero : other.PointVelocity(point);
             N.Vector3 mine = b.Frame != null ? before.ToNumerics() : worldBefore;
             float closing = -N.Vector3.Dot(mine - otherVelocity, n);
@@ -279,28 +295,13 @@ public sealed class CharacterBinding : BodyBinding
     bool Ray(N.Vector3 from, N.Vector3 to, out N.Vector3 point, out N.Vector3 normal)
     {
         point = normal = default;
-        PhysicsDirectSpaceState3D space = Character.GetWorld3D()?.DirectSpaceState;
-        if (space == null) return false;
-        _ray.From = from.ToGodot();
-        _ray.To = to.ToGodot();
-        _ray.CollisionMask = Character.CollisionMask;
-        _ray.Exclude = new Godot.Collections.Array<Rid> { Character.GetRid() };
-        Godot.Collections.Dictionary hit = space.IntersectRay(_ray);
-        if (hit.Count == 0) return false;
-        point = hit["position"].AsVector3().ToNumerics();
-        normal = hit["normal"].AsVector3().ToNumerics();
+        if (!Character.IsInsideTree() || !WorldQuery.Of(Character).Ray(from.ToGodot(), to.ToGodot(), Mask.Of(Character), out QueryHit hit, Character.GetRid())) return false;
+        point = hit.Point.ToNumerics();
+        normal = hit.Normal.ToNumerics();
         return true;
     }
 
-    bool Solid(N.Vector3 p)
-    {
-        PhysicsDirectSpaceState3D space = Character.GetWorld3D()?.DirectSpaceState;
-        if (space == null) return false;
-        _point.Position = p.ToGodot();
-        _point.CollisionMask = Character.CollisionMask;
-        _point.Exclude = new Godot.Collections.Array<Rid> { Character.GetRid() };
-        return space.IntersectPoint(_point, 1).Count > 0;
-    }
+    bool Solid(N.Vector3 p) => Character.IsInsideTree() && WorldQuery.Of(Character).Holds(p.ToGodot(), Mask.Of(Character), Character.GetRid());
 
     bool WasTouching(N.Vector3 n)
     {
@@ -309,12 +310,17 @@ public sealed class CharacterBinding : BodyBinding
         return false;
     }
 
-    public override void Teleport()
+    public override void Teleport() => Place(true);
+
+    /// <summary>Puts the character where its body was set this tick, drawn moving there from where it was (a script carrying it along a path).</summary>
+    public void Glide() => Place(false);
+
+    void Place(bool jump)
     {
         Align();
         Character.GlobalPosition = Body.Position.ToGodot();
         Character.Velocity = Body.Velocity.ToGodot();
-        Character.ResetPhysicsInterpolation();
+        if (jump) Character.ResetPhysicsInterpolation();
         _touched.Clear();
     }
 }

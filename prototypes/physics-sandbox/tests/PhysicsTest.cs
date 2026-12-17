@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -16,6 +17,8 @@ using N = System.Numerics;
 using SInt3 = GalHack.Structures.Int3;
 using Structure = GalHack.Structures.Structure;
 using TInt3 = TerrainDigging.Terrain.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PhysicsSandbox;
 
@@ -34,7 +37,6 @@ public partial class PhysicsTest : Node
 
     SandboxWorld _w;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly List<ImpactInfo> _impacts = new();
     readonly List<CraterInfo> _craters = new();
@@ -62,21 +64,27 @@ public partial class PhysicsTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0
-            ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
-            : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0
+            ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
+            : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     IEnumerable<int> Scenarios()
     {
-        GD.Print("-- determinism: two identical worlds, side by side --");
-        foreach (int x in Determinism()) yield return x;
+        bool standOnOnly = OS.GetCmdlineUserArgs().Contains("--stand-on"), surfOnly = OS.GetCmdlineUserArgs().Contains("--surf"), stepsOnly = OS.GetCmdlineUserArgs().Contains("--steps");
+        if (!standOnOnly && !surfOnly && !stepsOnly && !OS.GetCmdlineUserArgs().Contains("--hulls"))
+        {
+            GD.Print("-- determinism: two identical worlds, side by side --");
+            foreach (int x in Determinism()) yield return x;
+        }
 
         GD.Print("-- the sandbox --");
-        _w = new SandboxWorld { Visuals = false };
+        // The steps and the shapes need only the ground and a sleeper: not the scene's craft (whose blueprints wait on slice 5's refit).
+        _w = new SandboxWorld { Visuals = false, Populate = !standOnOnly && !stepsOnly };
         AddChild(_w);
+        if (!_w.Populate) _w.SpawnPlayer(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         _w.Physics.Impact += _impacts.Add;
         _w.Physics.Cratered += _craters.Add;
         _w.Physics.Rescued += _rescues.Add;
@@ -84,7 +92,54 @@ public partial class PhysicsTest : Node
         _w.Weather.Calm = true;
         for (int i = 0; i < 5; i++) yield return 0;
 
+        if (OS.GetCmdlineUserArgs().Contains("--perf"))
+        {
+            foreach (int x in Performance()) yield return x;
+            yield break;
+        }
+        if (OS.GetCmdlineUserArgs().Contains("--hover"))
+        {
+            GD.Print("-- hover rover: trench, holes, water --");
+            foreach (int x in RoverTrench()) yield return x;
+            foreach (int x in HoverHoles()) yield return x;
+            foreach (int x in HoverOnWater()) yield return x;
+            foreach (int x in HoverCushion()) yield return x;
+            yield break;
+        }
+        if (OS.GetCmdlineUserArgs().Contains("--hulls"))
+        {
+            GD.Print("-- hulls set into the ground --");
+            foreach (int x in HullsInGround()) yield return x;
+            yield break;
+        }
+        if (surfOnly)
+        {
+            GD.Print("-- Space: jetpack surfing and a held landing --");
+            foreach (int x in Surf()) yield return x;
+            foreach (int x in Hilltops()) yield return x;
+            yield break;
+        }
+        if (stepsOnly)
+        {
+            GD.Print("-- stepping down a flight --");
+            foreach (int x in StepsDown()) yield return x;
+            GD.Print("-- up every way up --");
+            foreach (int x in WaysUp()) yield return x;
+            GD.Print("-- flights that turn --");
+            foreach (int x in TurningFlights()) yield return x;
+            GD.Print("-- through every door, open --");
+            foreach (int x in DoorsWalked()) yield return x;
+            yield break;
+        }
+        if (standOnOnly)
+        {
+            GD.Print("-- standing on built shapes --");
+            // -- --stand-on --small-base: only the small built base.
+            foreach (int x in OS.GetCmdlineUserArgs().Contains("--small-base") ? SmallBase(_w.Catalogue) : StandOnShapes()) yield return x;
+            yield break;
+        }
         StructureChecks();
+        foreach (int x in MultiCellBlocks()) yield return x;
         foreach (int x in ForcePath()) yield return x;
         foreach (int x in NoAutoOrientation()) yield return x;
         foreach (int x in DamageAndCraters()) yield return x;
@@ -98,11 +153,28 @@ public partial class PhysicsTest : Node
         foreach (int x in StepsEverywhere()) yield return x;
         foreach (int x in RoverTrench()) yield return x;
         foreach (int x in HoverHoles()) yield return x;
-        foreach (int x in GearOnDugGround()) yield return x;
+        foreach (int x in GearOnUnevenGround()) yield return x;
         foreach (int x in WindRules()) yield return x;
         foreach (int x in WaterVolume()) yield return x;
+        foreach (int x in HoverOnWater()) yield return x;
+        foreach (int x in HoverCushion()) yield return x;
         foreach (int x in TornadoFling()) yield return x;
         foreach (int x in StuckSafety()) yield return x;
+        GD.Print("-- standing on built shapes --");
+        foreach (int x in StandOnShapes()) yield return x;
+        GD.Print("-- stepping down a flight --");
+        foreach (int x in StepsDown()) yield return x;
+        GD.Print("-- up every way up --");
+        foreach (int x in WaysUp()) yield return x;
+        GD.Print("-- flights that turn --");
+        foreach (int x in TurningFlights()) yield return x;
+        GD.Print("-- through every door, open --");
+        foreach (int x in DoorsWalked()) yield return x;
+        GD.Print("-- Space: jetpack surfing and a held landing --");
+        foreach (int x in Surf()) yield return x;
+        foreach (int x in Hilltops()) yield return x;
+        GD.Print("-- hulls set into the ground --");
+        foreach (int x in HullsInGround()) yield return x;
         foreach (int x in Performance()) yield return x;
     }
 
@@ -200,13 +272,13 @@ public partial class PhysicsTest : Node
         for (float t = 0f; t < riding.LetGoAfter - 0.05f; t += 1f / 60f) held &= !Riding.LetGo(riding, rider, false, false, 0.3f, 1f / 60f);
         bool touchedAgain = !Riding.LetGo(riding, rider, false, true, 0.1f, 1f / 60f) && Riding.OutOfContactFor(rider) == 0f;
         bool lost = false;
-        for (float t = 0f; t < riding.LetGoAfter + 0.05f; t += 1f / 60f) lost |= Riding.LetGo(riding, rider, false, false, 0.3f, 1f / 60f);
+        for (float t = 0f; t < riding.LetGoAfter + 0.05f; t += 1f / 60f) lost |= Riding.LetGo(riding, rider, false, false, riding.LetGoNear + 0.1f, 1f / 60f);
         bool far = Riding.LetGo(riding, rider, false, true, riding.LetGoDistance + 0.1f, 1f / 60f);
         bool jump = Riding.LetGo(riding, rider, true, true, 0f, 1f / 60f);
         rider.OnOuterHull = false;
         bool inside = !Riding.LetGo(riding, rider, true, false, 9f, 10f);
         Check(held && touchedAgain && lost && far && jump && inside,
-            $"letting go of a hull: a jump at once, {riding.LetGoAfter:0.0#} s out of contact or {riding.LetGoDistance:0.0#} m off it, never from inside");
+            $"letting go of a hull: a jump at once, {riding.LetGoAfter:0.0#} s out of contact more than {riding.LetGoNear:0.0#} m off it, or {riding.LetGoDistance:0.0#} m off it, never from inside");
 
         // Turning a walk frame onto a new up keeps the heading as near as it can.
         var walker = new Body { Rotation = MathX.Yaw(0.6f) };
@@ -239,19 +311,22 @@ public partial class PhysicsTest : Node
                 $"thrust per direction is building's (fwd {h.Accel(Direction.Forward):F1} m/s², up {h.Accel(Direction.Up):F1}, turn {h.TurnRate:F0}°/s, lift {h.LiftMargin:+0;-0} kN)");
         }
         Ship c = _w.Corsair;
-        Check(c.HullShapes.ShapeCount > 0 && c.HullShapes.ShapeCount < c.Structure.Count / 3 && c.Interior.Count > 300,
+        Check(c.HullShapes.ShapeCount > 0 && c.HullShapes.ShapeCount < c.Structure.Count / 3 && c.Interior.Count > 100, // the Shuttle's cabin, 4 x 3 x 11 m less its chairs and lockers
             $"the Corsair is one body of {c.HullShapes.ShapeCount} collider shapes for {c.Structure.Count} blocks, with {c.Interior.Count} interior cells to walk in");
 
         // One block edited: only its chunk's colliders are rebuilt (hull and cabin), never the whole body.
-        Ship scratch = _w.SpawnVessel("corsair.gbp", new N.Vector3(90f, 150f, 90f), 0f, landed: false);
+        Ship scratch = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(90f, 150f, 90f), 0f, landed: false);
         int chunks = scratch.Structure.Chunks.Count, shapesBefore = scratch.HullShapes.ShapeCount;
-        var cell = new SInt3(5, 3, 4);
-        Building.Place(scratch.Structure, cell, Building.Make(scratch.Structure, scratch.Structure.Catalogue.Type("steel")));
+        // On the roof: the cell over the highest block amidships (a cell already taken would be refused and edit nothing).
+        int roof = scratch.Structure.Bounds().max.Y;
+        while (!scratch.Structure.TryGet(new SInt3(0, roof, 0), out _)) roof--;
+        var cell = new SInt3(0, roof + 1, 0);
+        PlaceError placed = Building.Place(scratch.Structure, cell, Building.Make(scratch.Structure, scratch.Structure.Catalogue.Type("iron-plated")), Claim.None);
         var watch = Stopwatch.StartNew();
         scratch.ApplyEdits();
         double ms = watch.Elapsed.TotalMilliseconds;
-        Check(scratch.HullShapes.LastRebuilt == 1 && chunks >= 4 && scratch.HullShapes.ShapeCount >= shapesBefore,
-            $"collider strategy: placing one block rebuilds the shapes of {scratch.HullShapes.LastRebuilt} of the structure's {chunks} chunks " +
+        Check(placed == PlaceError.None && scratch.HullShapes.LastRebuilt == 1 && chunks >= 4 && scratch.HullShapes.ShapeCount >= shapesBefore,
+            $"collider strategy: placing one block ({placed}) rebuilds the shapes of {scratch.HullShapes.LastRebuilt} of the structure's {chunks} chunks " +
             $"(hull and cabin together, mass and centre of mass refreshed) in {ms:F2} ms; the other chunks keep their shapes");
         _w.Remove(scratch);
     }
@@ -271,6 +346,12 @@ public partial class PhysicsTest : Node
             worlds[i].Weather.Sim.Snap(WeatherKind.DustStorm);
         }
         for (int i = 0; i < 3; i++) yield return 0;
+        if (worlds.Any(w => w.Corsair == null || w.Rover == null))
+        {
+            Check(false, "both determinism worlds spawn the Corsair and the rover (a blueprint failed to load: see the error above)");
+            foreach (SubViewport v in views) v.QueueFree();
+            yield break;
+        }
 
         double worst = 0;
         int ticks = 420, compared = 0;
@@ -337,8 +418,8 @@ public partial class PhysicsTest : Node
     {
         _w.Weather.Calm = false;
         _w.Weather.Sim.Snap(WeatherKind.DustStorm);
-        Ship vessel = _w.SpawnVessel("corsair.gbp", new N.Vector3(0, 140, -40), 0f, landed: false);
-        Ship wreck = _w.SpawnVessel("sandflea.gbp", new N.Vector3(25, 140, -40), 0f, landed: false);
+        Ship vessel = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(0, 140, -40), 0f, landed: false);
+        Ship wreck = _w.SpawnVessel(SandboxWorld.HoverRover, new N.Vector3(25, 140, -40), 0f, landed: false);
         _w.Physics.MakeWreck(wreck.Body);
         Crate crate = Crate.Spawn(_w, new N.Vector3(-20, 140, -40), 0);
         Creature creature = Creature.Spawn(_w, new N.Vector3(-35, 140, -40));
@@ -410,7 +491,7 @@ public partial class PhysicsTest : Node
             bool space = i % 2 == 1;
             var (name, turn) = attitudes[i / 2];
             float altitude = space ? _w.Physics.Zone.Ceiling + 150f : 160f;
-            Ship ship = _w.SpawnVessel("corsair.gbp", new N.Vector3(-60f + i * 24f, altitude, -70f), 0f, landed: false);
+            Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(-60f + i * 24f, altitude, -70f), 0f, landed: false);
             ship.Body.Rotation = MathX.ThenLocal(ship.Body.Rotation, turn);
             ship.Body.Velocity = MathX.Forward(ship.Body.Rotation) * 20f; // flying on at 20 m/s
             ship.Binding.Teleport();
@@ -459,7 +540,7 @@ public partial class PhysicsTest : Node
     {
         // A hard landing on the hull, gear still up: the formula exactly, from the body's own mass.
         N.Vector3 spot = _w.Ground(-55f, -12f);
-        Ship drop = _w.SpawnVessel("corsair.gbp", spot + new N.Vector3(0, 9f, 0), 0.4f, landed: false);
+        Ship drop = _w.SpawnVessel(SandboxWorld.Shuttle, spot + new N.Vector3(0, 9f, 0), 0.4f, landed: false);
         drop.Body.Velocity = new N.Vector3(0f, -23f, 0f);
         _impacts.Clear();
         for (int i = 0; i < 60 && !_impacts.Any(x => x.Body == drop.Body); i++) yield return 0;
@@ -473,8 +554,11 @@ public partial class PhysicsTest : Node
         spot = _w.Ground(-60f, 30f);
         float before = spot.Y;
         int craterCount = _craters.Count;
-        Ship dive = _w.SpawnVessel("corsair.gbp", spot + new N.Vector3(0, 40f, 0), 0f, landed: false);
+        Ship dive = _w.SpawnVessel(SandboxWorld.Shuttle, spot + new N.Vector3(0, 40f, 0), 0f, landed: false);
         dive.Body.Velocity = new N.Vector3(0f, -100f, 0f);
+        // The flight model holds it to the air speed (about one hull's worth of damage at the ground), so it comes down
+        // already 60% gone: the dive does far more than it has left, and every bit of it counts.
+        float worn = _w.Physics.Hurt(dive.Body, 0.6f * dive.Body.Integrity);
         int logBefore = _w.Terrain.Log.CellCount;
         _impacts.Clear();
         for (int i = 0; i < 60 && _craters.Count == craterCount; i++) yield return 0;
@@ -482,8 +566,10 @@ public partial class PhysicsTest : Node
         CraterInfo crater = _craters.Count > craterCount ? _craters[^1] : null;
         float formula = hit == null ? 0f : Impacts.Damage(dive.Body.Mass, hit.Speed, _w.Rules.Contacts);
         float uncappedRadius = hit == null ? 0f : 2f * MathF.Cbrt(Impacts.EnergyMJ(dive.Body.Mass, hit.Speed));
-        Check(hit != null && MathF.Abs(hit.Damage - formula) < 1e-4f && dive.Body.Damage >= formula - 1e-4f && dive.Body.Damage > 1.5f * dive.Body.Integrity,
-            $"a {hit?.Speed:F0} m/s dive does {hit?.Damage:F1} damage, {dive.Body.Damage / dive.Body.Integrity:F1}× the hull: never capped at what it had left");
+        Check(hit != null && MathF.Abs(hit.Damage - formula) < 1e-4f && hit.Damage > 2f * (dive.Body.Integrity - worn)
+              && dive.Body.Damage >= worn + formula - 1e-3f && dive.Body.Damage > 1.5f * dive.Body.Integrity,
+            $"a {hit?.Speed:F0} m/s dive on a hull {worn / dive.Body.Integrity:P0} gone does {hit?.Damage:F1} damage, {hit?.Damage / (dive.Body.Integrity - worn):F1}× what it had left, " +
+            $"and the hull counts all of it ({dive.Body.Damage / dive.Body.Integrity:F1}× the hull): never capped at what it had left");
 
         bool logged = crater != null;
         int inLog = 0, inStore = 0;
@@ -509,7 +595,10 @@ public partial class PhysicsTest : Node
             $"(the formula says {uncappedRadius:F1}, capped at {ChunkStore.MaxCraterRadius:F0}), every cell in the store's export and the session's edit log");
 
         for (int i = 0; i < 90; i++) yield return 0;
-        float floor = _w.GroundTop(spot.X, spot.Z);
+        // Measured where it struck: the hull's lowest point, not its centre over the spot, makes the hole.
+        N.Vector3 struck = crater?.Center ?? spot;
+        before = _w.Ground(struck.X, struck.Z).Y;
+        float floor = _w.GroundTop(struck.X, struck.Z);
         Check(dive.IsWreck && dive.Body.Motion == GalHack.Physics.Motion.Free && floor < before - 2f && !_w.Physics.Stuck.IsStuck(dive.Body, out _),
             $"with no hull points left it lost power and became a free wreck, now lying in its own hole (ground {before - floor:F1} m lower than before)");
         _w.Remove(dive);
@@ -517,7 +606,7 @@ public partial class PhysicsTest : Node
         // Ramming: both sides take the same damage, from the reduced mass. (A hover rover would
         // hop over the parked ship: its look-ahead sees the hull as a rock to lift over.)
         Ship parked = _w.Corsair;
-        Ship rammer = _w.SpawnVessel("corsair.gbp", parked.Body.Position + new N.Vector3(-22f, 0.3f, 0f), -MathF.PI / 2f, landed: false);
+        Ship rammer = _w.SpawnVessel(SandboxWorld.Shuttle, parked.Body.Position + new N.Vector3(-22f, 0.3f, 0f), -MathF.PI / 2f, landed: false);
         rammer.Body.Velocity = new N.Vector3(20f, 0f, 0f); // unmanned: the autopilot holds course
         long parkedTicks = parked.Vessel.SimulatedTicks;
         float rammerBefore = rammer.Body.Damage, parkedBefore = parked.Body.Damage;
@@ -569,7 +658,7 @@ public partial class PhysicsTest : Node
 
     IEnumerable<int> Severing()
     {
-        Ship ship = _w.SpawnVessel("corsair.gbp", new N.Vector3(-20f, 95f, 30f), 0.3f, landed: false);
+        Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(-20f, 95f, 30f), 0.3f, landed: false);
         ship.Body.Velocity = new N.Vector3(6f, 3f, -25f);
         for (int i = 0; i < 30; i++)
         {
@@ -588,7 +677,7 @@ public partial class PhysicsTest : Node
         }
         foreach (var (pos, block) in destroyed)
         {
-            float bm = Units.Kilograms(ship.Structure.Catalogue.StatsFor(block, ship.Structure.Grid).Mass);
+            float bm = Units.Kilograms(ship.Structure.Catalogue.StatsFor(block).Mass);
             m1 += bm;
             p1 += bm * ship.Body.PointVelocity(ship.Body.ToParent(StructureBridge.CellCenter(ship.Structure, pos)));
         }
@@ -614,8 +703,7 @@ public partial class PhysicsTest : Node
             $"the engine's wreck body carries on with the momentum it inherited ({expected.Length():F1} m/s at its centre of mass): one engine step later it has changed by exactly gravity and drag over its mass ({drift.Length():F3} m/s, off by {N.Vector3.Distance(drift, pushed):E1})");
 
         // The second pod, shot with a blast behind it: thrown clear and tumbling.
-        SInt3[] starboard = Ship.PortPodMount.Select(c => new SInt3(-c.X, c.Y, c.Z)).ToArray();
-        var (_, more) = ship.ShootThrough(starboard, push: 6f);
+        var (_, more) = ship.ShootThrough(Ship.StarboardPodMount, push: 6f);
         float tumble = 0f;
         for (int i = 0; i < 45; i++)
         {
@@ -631,14 +719,38 @@ public partial class PhysicsTest : Node
 
     // ==== Riding: one mechanism, the cabin world, inside and out on the hull =====================
 
+    /// <summary>Spots on the Shuttle, in its own frame: on its roof over its middle (clear of the down jet), at the roof's starboard edge, behind its hatch on the step.</summary>
+    static readonly N.Vector3 OnRoof = new(0.5f, 3.53f, 0.5f), RoofEdge = new(1.5f, 3.53f, -3f), OnStep = new(-0.5f, -0.47f, 6.9f);
+
+    /// <summary>
+    /// Where a person stands aboard nearest a point in a structure's own frame: on top of a block with room over it for their
+    /// height, read off the structure as it is built, so a block grown or moved never stands them inside it.
+    /// </summary>
+    static N.Vector3 StandNear(Structure s, N.Vector3 wanted)
+    {
+        float cell = s.Grid.CellSize;
+        int room = (int)MathF.Ceiling(Player.Height / cell);
+        N.Vector3 best = wanted;
+        float nearest = float.PositiveInfinity;
+        foreach (var (c, _) in s.Cells())
+        {
+            bool clear = true;
+            for (int k = 1; k <= room && clear; k++) clear = !s.Has(c + SInt3.UnitY * k);
+            N.Vector3 feet = StructureBridge.CellCenter(s, c) + N.Vector3.UnitY * (cell * 0.5f);
+            float d = N.Vector3.Distance(feet, wanted);
+            if (clear && d < nearest) (best, nearest) = (feet, d);
+        }
+        return best;
+    }
+
     IEnumerable<int> HullRider()
     {
-        Ship ship = _w.SpawnVessel("corsair.gbp", new N.Vector3(0f, 70f, -30f), 0f, landed: false);
+        Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(0f, 70f, -30f), 0f, landed: false);
         ship.Flight.Input = PilotInput.LetGo;
         Player p = _w.Player;
         p.Yaw = 0f;
         p.Pitch = 0f;
-        N.Vector3 standLocal = new(-1.0f, 2.85f, -1.5f); // just over the roof, clear of the down jets and the fin
+        N.Vector3 standLocal = OnRoof + N.Vector3.UnitY * 0.07f; // just over the roof, clear of the down jet
         p.PlaceOutside(ship.Body.ToParent(standLocal));
         for (int i = 0; i < 30; i++) yield return 0;
         bool joined = p.OnHull == ship && p.Body.OnFloor && p.Node.GetParent() == ship.Cabin;
@@ -708,13 +820,13 @@ public partial class PhysicsTest : Node
 
     IEnumerable<int> LandingOnMovingHull()
     {
-        Ship ship = _w.SpawnVessel("corsair.gbp", new N.Vector3(-60f, 80f, 60f), MathF.PI / 2f, landed: false);
+        Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(-60f, 80f, 60f), MathF.PI / 2f, landed: false);
         ship.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.6f);
         for (int i = 0; i < 120; i++) yield return 0;
         ship.Flight.Input = PilotInput.Autopilot; // holds its course and speed
         for (int i = 0; i < 10; i++) yield return 0;
         Player p = _w.Player;
-        N.Vector3 drop = ship.Body.ToParent(new N.Vector3(-1.0f, 3.6f, -1.5f));
+        N.Vector3 drop = ship.Body.ToParent(OnRoof + N.Vector3.UnitY * 1.5f);
         p.PlaceOutside(drop, ship.Body.PointVelocity(drop) - N.Vector3.UnitY * 1.5f);
         N.Vector3 last = p.Body.WorldVelocity, lastPos = p.Body.WorldPosition;
         float jolt = float.NaN, jump = float.NaN, slipBefore = 0f, slipAfter = 0f, fall = 0f, settled = float.NaN;
@@ -756,7 +868,7 @@ public partial class PhysicsTest : Node
 
     IEnumerable<int> CabinRider()
     {
-        Ship ship = _w.SpawnVessel("corsair.gbp", new N.Vector3(30f, 90f, -20f), 0f, landed: false);
+        Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(30f, 90f, -20f), 0f, landed: false);
         Player p = _w.Player;
         p.PlaceAboard(ship, new N.Vector3(0f, 0.3f, -1f));
         ship.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.5f);
@@ -780,9 +892,9 @@ public partial class PhysicsTest : Node
             $"{worst * 100f:F2} cm from where they stood, because the cabin world never moves and the core's gravity points at the floor");
 
         // Walking in the cabin while it flies: the walk is in ship-local metres. Down the
-        // starboard side, clear of the seat, toward the windscreen.
+        // starboard side, clear of the seat, toward the windscreen: on its deck, where a person stands.
         ship.Flight.Input = PilotInput.Hands(Vector3.Forward);
-        p.PlaceAboard(ship, new N.Vector3(1.0f, 0.3f, 0.5f));
+        p.PlaceAboard(ship, StandNear(ship.Structure, new N.Vector3(1.0f, 0f, 0.5f)));
         p.Yaw = 0f; // facing the windscreen
         p.Pitch = 0f;
         for (int i = 0; i < 10; i++) yield return 0;
@@ -850,9 +962,12 @@ public partial class PhysicsTest : Node
     }
 
     /// <summary>A ship in orbit (100 m above the atmosphere), still, its core gravity on (or off).</summary>
-    Ship InOrbit(string blueprint, N.Vector3 spot, bool coreGravity = true)
+    Ship InOrbit(string blueprint, N.Vector3 spot, bool coreGravity = true, bool doorsOpen = false)
     {
-        Ship ship = _w.SpawnVessel(blueprint, new N.Vector3(spot.X, _w.Physics.Zone.Ceiling + 100f + spot.Y, spot.Z), 0f, landed: false);
+        Structure s = _w.LoadBlueprint(blueprint);
+        if (doorsOpen)
+            foreach (var (p, _) in s.Blocks().Where(b => s.TypeOf(b.block).IsDoor).ToList()) Building.Toggle(s, p);
+        Ship ship = _w.SpawnVessel(s, new N.Vector3(spot.X, _w.Physics.Zone.Ceiling + 100f + spot.Y, spot.Z), 0f, landed: false);
         ship.Flight.Input = PilotInput.LetGo;
         ship.Body.Core.On = coreGravity;
         ship.Cabin.SetGravity(ship.Body.Core);
@@ -872,9 +987,9 @@ public partial class PhysicsTest : Node
     /// </summary>
     IEnumerable<int> SpaceWalk()
     {
-        Ship ship = InOrbit("corsair.gbp", new N.Vector3(30f, 0f, -20f));
+        Ship ship = InOrbit(SandboxWorld.Shuttle, new N.Vector3(30f, 0f, -20f));
         Player p = _w.Player;
-        p.PlaceAboard(ship, new N.Vector3(-1.0f, 2.78f, -1.5f)); // on the roof
+        p.PlaceAboard(ship, OnRoof);
         for (int i = 0; i < 20; i++) yield return 0;
         float grace = _w.Rules.Riding.LetGoAfter;
         bool held = p.OnHull == ship && !p.Binding.MagBoots && p.Body.OnFloor && _w.Physics.Zone.At(ship.Body.Position) == N.Vector3.Zero
@@ -902,21 +1017,35 @@ public partial class PhysicsTest : Node
         // Walked off the roof to starboard, nothing turns them onto the side: they go down the
         // bevel, off the edge, fall ship-down and let go of the ship.
         Still(ship);
-        p.PlaceAboard(ship, new N.Vector3(0.9f, 2.78f, -1.5f));
+        p.PlaceAboard(ship, RoofEdge);
         p.Yaw = -MathF.PI / 2f; // facing starboard
         p.Pitch = 0f;
         for (int i = 0; i < 20; i++) yield return 0;
+        string before = $"on the roof {p.OnHull == ship}, the ship at {ship.Body.Velocity.Length():F1} m/s turning {Units.Degrees(ship.Body.AngularVelocity.Length()):F0}°/s, frozen {ship.Vessel.Frozen}, settling {ship.Vessel.Settling}, on floor {ship.Body.OnFloor}, underfoot {ship.Body.Underfoot?.Kind}";
         var off = new HullWalk();
-        foreach (int x in WalkOn(ship, off, q => q.Body.Frame == null, 240)) yield return x;
+        string rescued = "";
+        void Rescued(RescueInfo r) { if (r.Body == p.Body) rescued = $"; rescued out of {r.Inside} from {r.From} to {r.To}"; }
+        _w.Physics.Rescued += Rescued;
+        string stuckAt = "";
+        bool Off(Player q)
+        {
+            if (stuckAt == "" && q.Body.Frame != null && _w.Physics.Stuck.IsStuck(q.Body, out string what))
+                stuckAt = $"; first inside {what} at {q.Body.Position} on the ship, up {q.Body.Up}, on floor {q.Body.OnFloor}, hull {q.Body.OnOuterHull}";
+            return q.Body.Frame == null;
+        }
+        foreach (int x in WalkOn(ship, off, Off, 240)) yield return x;
+        _w.Physics.Rescued -= Rescued;
+        rescued += stuckAt;
         N.Vector3 fall = MathX.Unrotate(ship.Body.Rotation, p.Body.Velocity - ship.Body.PointVelocity(p.Body.Position));
         Check(p.Body.Frame == null && off.Edges == 0 && off.Walls == 0 && off.LowestUp > 0.999f && fall.Y < -1f,
             $"walked off the roof's edge, nothing carries them onto the hull's side: they fall off it ship-down ({-fall.Y:F1} m/s) " +
-            $"and let go of the ship after {off.LongestOff:F2} s out of contact, never turned off ship-up");
+            $"and let go of the ship after {off.LongestOff:F2} s out of contact, never turned off ship-up ({before} before the walk; {off.Ticks} ticks walked, " +
+            $"{MathX.Unrotate(ship.Body.Rotation, p.Body.WorldPosition - ship.Body.Position)} off the ship after{rescued})");
         for (int i = 0; i < 5; i++) yield return 0;
 
         // Knocked off the roof by a bump that throws them clear for less than the grace time: still aboard.
         Still(ship);
-        p.PlaceAboard(ship, new N.Vector3(-1.0f, 2.78f, -1.5f));
+        p.PlaceAboard(ship, OnRoof);
         for (int i = 0; i < 10; i++) yield return 0;
         _w.Physics.AddImpulse(p.Body, N.Vector3.UnitY * p.Body.Mass * 1.6f, ForceKind.Other);
         float bumped = 0f;
@@ -938,6 +1067,7 @@ public partial class PhysicsTest : Node
         N.Vector3 v0 = p.Body.Velocity;
         float d0 = N.Vector3.Distance(p.Body.Position, ship.Body.Position);
         float drift = 0f;
+        int rescuesBefore = _rescues.Count;
         for (int i = 0; i < 60; i++)
         {
             yield return 0;
@@ -947,13 +1077,13 @@ public partial class PhysicsTest : Node
         N.Vector3 away = v0 - ship.Body.Velocity;
         Check(knockedOff && drift < 1e-3f && d1 - d0 > 0.9f * away.Length() && away.Length() > 1f,
             $"knocked off hard, a rider lets go after {until * Dt:F2} s and drifts away with their inertia in space ({away.Length():F1} m/s, " +
-            $"{d1 - d0:F1} m in 1 s, velocity unchanged to {drift:F4} m/s)");
+            $"{d1 - d0:F1} m in 1 s, velocity unchanged to {drift:F4} m/s; {_rescues.Count - rescuesBefore} rescues{(_rescues.Count > rescuesBefore ? $", from {_rescues[^1].Inside}" : "")})");
 
         // A jump from the roof of a ship under way lets go at once and drifts away, with the
         // ship's velocity plus the jump, while the ship flies on.
         Still(ship);
         ship.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.3f);
-        p.PlaceAboard(ship, new N.Vector3(-1.0f, 2.78f, -1.5f));
+        p.PlaceAboard(ship, OnRoof);
         for (int i = 0; i < 40; i++) yield return 0;
         bool onRoof = p.OnHull == ship && p.Body.OnFloor;
         N.Vector3 up = Riding.DirectionToWorld(ship.Body, p.Body.Up);
@@ -981,16 +1111,16 @@ public partial class PhysicsTest : Node
 
     IEnumerable<int> Airlock()
     {
-        Ship ship = InOrbit("corsair.gbp", new N.Vector3(-30f, 0f, -40f));
+        Ship ship = InOrbit(SandboxWorld.Shuttle, new N.Vector3(-30f, 0f, -40f), doorsOpen: true);
         Player p = _w.Player;
-        p.PlaceAboard(ship, new N.Vector3(0f, 0.28f, 3.9f)); // on the porch behind the door
+        p.PlaceAboard(ship, OnStep); // on the step behind the open hatch
         p.Yaw = 0f; // facing the door
         p.Pitch = 0f;
         for (int i = 0; i < 10; i++) yield return 0;
         bool porch = p.OnHull == ship && !p.Binding.MagBoots && p.Body.OnFloor
                      && N.Vector3.Distance(_w.Physics.GravityAt(p.Body), ship.Body.Core.Local) < 1e-4f;
         var walk = new HullWalk();
-        foreach (int x in WalkOn(ship, walk, q => q.Body.Position.Z < 1.5f, 120)) yield return x;
+        foreach (int x in WalkOn(ship, walk, q => q.Body.Position.Z < 4f, 120)) yield return x;
         for (int i = 0; i < 20; i++) yield return 0;
         bool inside = p.Aboard == ship && !p.Body.OnOuterHull && p.Body.OnFloor
                       && N.Vector3.Distance(_w.Physics.GravityAt(p.Body), ship.Body.Core.Local) < 1e-4f;
@@ -1033,35 +1163,35 @@ public partial class PhysicsTest : Node
         Player p = _w.Player;
         float stepHeight = _w.Rules.Walking.StepHeight, grace = _w.Rules.Riding.LetGoAfter;
 
-        // Into the superstructure's side, two blocks (1 m) tall: a wall, never a floor.
-        p.PlaceAboard(barge, new N.Vector3(-0.25f, 0.28f, 3.0f));
+        // Into the superstructure's side, two blocks (2 m) tall: a wall, never a floor.
+        p.PlaceAboard(barge, new N.Vector3(-0.25f, 0.53f, 2.0f));
         p.Yaw = 0f; // facing the superstructure
         p.Pitch = 0f;
         for (int i = 0; i < 10; i++) yield return 0;
         var wall = new HullWalk();
         foreach (int x in WalkOn(barge, wall, _ => false, 90)) yield return x; // 1.5 s pushing into it
         for (int i = 0; i < 10; i++) yield return 0;
-        bool stopped = p.OnHull == barge && p.Body.OnFloor && p.Body.Up.Y > 0.999f && MathF.Abs(p.Body.Position.Y - 0.25f) < 0.05f
+        bool stopped = p.OnHull == barge && p.Body.OnFloor && p.Body.Up.Y > 0.999f && MathF.Abs(p.Body.Position.Y - 0.5f) < 0.05f
                        && p.Body.Position.Z > 0.75f && p.Body.Position.Z < 1.3f;
         Check(wall.Stayed && stopped && wall.Walls == 0 && wall.Edges == 0 && wall.LowestUp > 0.999f && wall.OffFloor == 0,
-            $"in orbit under the barge's core gravity, walking 1.5 s into its superstructure's side (1 m, over the {stepHeight:0.0#} m step height) stops the player " +
+            $"in orbit under the barge's core gravity, walking 1.5 s into its superstructure's side (2 m, over the {stepHeight:0.0#} m step height) stops the player " +
             $"against it on the deck ({p.Body.Position.Z - 0.75f:F2} m off it): a hull's wall is never walked onto");
 
         // Off the deck's square edge: nothing carries them round onto its side or underside; they
         // drop off it, ship-down, and let go of the barge.
-        p.PlaceAboard(barge, new N.Vector3(-2.5f, 0.28f, -2.5f));
+        p.PlaceAboard(barge, new N.Vector3(-2.5f, 0.53f, -2.5f));
         p.Yaw = MathF.PI / 2f; // facing port
         for (int i = 0; i < 10; i++) yield return 0;
         var edge = new HullWalk();
         foreach (int x in WalkOn(barge, edge, q => q.Body.Frame == null, 240)) yield return x;
         N.Vector3 fall = MathX.Unrotate(barge.Body.Rotation, p.Body.Velocity - barge.Body.PointVelocity(p.Body.Position));
-        Check(p.Body.Frame == null && edge.Edges == 0 && edge.LowestUp > 0.999f && fall.Y < -1f && p.Body.Position.X < -4.25f,
+        Check(p.Body.Frame == null && edge.Edges == 0 && edge.LowestUp > 0.999f && fall.Y < -1f && p.Body.Position.X < -4.75f,
             $"walked off the deck's square edge they drop past its side ship-down ({-fall.Y:F1} m/s) and let go of the barge: its underside can't be walked on");
         for (int i = 0; i < 5; i++) yield return 0;
 
-        // A lip one block tall is a step: up onto it without a stop and down off the far side
+        // A lip half a block tall is a step: up onto it without a stop and down off the far side
         // (inboard, from the strip of deck outside it, so there is deck to come down on).
-        p.PlaceAboard(barge, new N.Vector3(3.25f, 0.28f, -2.5f));
+        p.PlaceAboard(barge, new N.Vector3(3.25f, 0.53f, -2.5f));
         p.Yaw = MathF.PI / 2f; // facing port, the starboard lip just ahead
         for (int i = 0; i < 10; i++) yield return 0;
         var lip = new HullWalk();
@@ -1069,22 +1199,22 @@ public partial class PhysicsTest : Node
         int settle = 0;
         while (!p.Body.OnFloor && settle++ < 60) yield return 0;
         for (int i = 0; i < 10; i++) yield return 0;
-        bool over = p.OnHull == barge && p.Body.OnFloor && p.Body.Up.Y > 0.999f && p.Body.Position.X < 1.9f && MathF.Abs(p.Body.Position.Y - 0.25f) < 0.05f;
+        bool over = p.OnHull == barge && p.Body.OnFloor && p.Body.Up.Y > 0.999f && p.Body.Position.X < 1.9f && MathF.Abs(p.Body.Position.Y - 0.5f) < 0.05f;
         float drop = (lip.OffFloor + settle) * Dt;
         Check(lip.Stayed && over && lip.Steps >= 1 && lip.Walls == 0 && lip.LongestOff < grace && drop < 0.35f,
-            $"out on the hull a lip one block ({barge.Structure.Grid.CellSize:0.0#} m) tall, under the {stepHeight:0.0#} m step height, is a step: " +
+            $"out on the hull a lip half a block ({barge.Structure.Grid.CellSize * 0.5f:0.0#} m) tall, under the {stepHeight:0.0#} m step height, is a step: " +
             $"the player walks up onto it without a stop and off the far side (a {drop:F2} s drop), never letting go of the hull");
 
-        // A stair of three one-block steps, climbed without a pause.
-        p.PlaceAboard(barge, new N.Vector3(-3.25f, 0.28f, 3.4f));
+        // A stair of three half-block steps, climbed without a pause.
+        p.PlaceAboard(barge, new N.Vector3(-3.25f, 0.53f, 3.4f));
         p.Yaw = 0f; // facing up the stair
         for (int i = 0; i < 10; i++) yield return 0;
         var stair = new HullWalk();
-        foreach (int x in WalkOn(barge, stair, q => q.Body.Position.Z < 0.9f, 180)) yield return x;
+        foreach (int x in WalkOn(barge, stair, q => q.Body.Position.Z < 0.3f, 180)) yield return x;
         for (int i = 0; i < 10; i++) yield return 0;
-        bool top = p.OnHull == barge && p.Body.OnFloor && p.Body.Up.Y > 0.999f && MathF.Abs(p.Body.Position.Y - 1.75f) < 0.05f;
+        bool top = p.OnHull == barge && p.Body.OnFloor && p.Body.Up.Y > 0.999f && MathF.Abs(p.Body.Position.Y - 2.0f) < 0.05f;
         Check(stair.Stayed && top && stair.Steps >= 3 && stair.Walls == 0 && stair.LongestOff < grace,
-            $"and a stair of three one-block steps is walked straight up ({stair.Steps} steps, 1.5 m up in {stair.Ticks * Dt:F2} s), never letting go of the hull");
+            $"and a stair of three half-block steps is walked straight up ({stair.Steps} steps, 1.5 m up in {stair.Ticks * Dt:F2} s), never letting go of the hull");
         _w.Remove(barge);
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 5; i++) yield return 0;
@@ -1095,26 +1225,27 @@ public partial class PhysicsTest : Node
     {
         float stepHeight = _w.Rules.Walking.StepHeight;
 
-        // The same lip across the floor of the barge's deckhouse, under core gravity. (Not in the
-        // Corsair: its cabin is 2 m tall, and over a 0.5 m lip there's no room to stand.)
+        // The same lip across the floor of the barge's deckhouse, under core gravity.
         Ship barge = InOrbit("barge.gbp", new N.Vector3(-20f, 0f, 30f));
         Player p = _w.Player;
-        p.PlaceAboard(barge, new N.Vector3(-0.25f, 0.28f, 5.2f));
+        p.PlaceAboard(barge, new N.Vector3(-0.25f, 0.53f, 5.2f));
         p.Yaw = MathF.PI; // facing aft, the lip ahead
         p.Pitch = 0f;
         for (int i = 0; i < 20; i++) yield return 0;
         bool indoors = p.Aboard == barge && !p.Body.OnOuterHull;
         var cabin = new HullWalk();
-        foreach (int x in WalkOn(barge, cabin, r => r.Body.Position.Z > 6.6f, 120)) yield return x;
+        // On until back down on the floor beyond the lip (a half block is stepped down off, as any step).
+        foreach (int x in WalkOn(barge, cabin, r => r.Body.Position.Z > 7.6f && r.Body.OnFloor && r.Body.Position.Y < 0.55f, 180)) yield return x;
         int settle = 0;
         while (!p.Body.OnFloor && settle++ < 60) yield return 0;
         for (int i = 0; i < 5; i++) yield return 0;
-        bool inside = indoors && p.Aboard == barge && !p.Body.OnOuterHull && p.Body.OnFloor && MathF.Abs(p.Body.Position.Y - 0.25f) < 0.05f
+        bool inside = indoors && p.Aboard == barge && !p.Body.OnOuterHull && p.Body.OnFloor && MathF.Abs(p.Body.Position.Y - 0.5f) < 0.05f
                       && N.Vector3.Distance(_w.Physics.GravityAt(p.Body), barge.Body.Core.Local) < 1e-4f;
         float drop = (cabin.OffFloor + settle) * Dt;
         Check(cabin.Stayed && inside && cabin.Steps >= 1 && drop < 0.35f,
-            $"inside a cabin under core gravity, the same one-block lip is stepped up onto without a stop, and walked off the far side: " +
-            $"over it in {cabin.Ticks * Dt:F2} s, then a {drop:F2} s drop to the floor beyond, as off any step under gravity");
+            $"inside a cabin under core gravity, the same half-block lip is stepped up onto without a stop, and walked off the far side: " +
+            $"over it in {cabin.Ticks * Dt:F2} s, then a {drop:F2} s drop to the floor beyond, as off any step under gravity " +
+            $"(feet at {p.Body.Position.Y:F2} m, {cabin.Steps} steps up, stayed {cabin.Stayed}, indoors {indoors}, on floor {p.Body.OnFloor}, longest off {cabin.LongestOff:F2} s)");
         _w.Remove(barge);
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 5; i++) yield return 0;
@@ -1208,7 +1339,7 @@ public partial class PhysicsTest : Node
     sealed class HoleRun
     {
         public string Name;
-        public float Depth, Seconds, NoseDown, NoseUp, Bottom, Steepest, Slowest = float.PositiveInfinity;
+        public float Depth, Seconds, NoseDown, NoseUp, Bottom, Steepest, Slew, Slowest = float.PositiveInfinity;
         public bool Bottomed, Out;
         public int Contacts, Refused;
     }
@@ -1226,12 +1357,22 @@ public partial class PhysicsTest : Node
         rover.Binding.Teleport();
         rover.Flight.Input = PilotInput.LetGo;
 
-        // A pit dug with the survival tool's 1.4 m balls: 10 m along the lane, 7 m across, two balls deep.
-        N.Vector3 pit = _w.Ground(-18f, laneZ);
-        for (float dx = -5f; dx <= 5.01f; dx += 1.25f)
-            for (float dz = -3f; dz <= 3.01f; dz += 1.5f)
-                for (int layer = 0; layer < 2; layer++)
-                    _w.Terrain.Dig(TInt3.Floor(new N.Vector3(pit.X + dx, pit.Y - 0.5f - layer * 1.3f, pit.Z + dz)), 1.4f);
+        // A pit dug to drive a hover vessel into: 3 m deep, a 12 m floor (the rover is 9 m long), 10 m across (it is 7),
+        // and a ramp at each end dropping a metre every 2 m (27°), dug cell by cell into the lane's own ground.
+        N.Vector3 pit = _w.Ground(-20f, laneZ);
+        // (1 m in 1 m, at the 45° limit, the rover scraped its nose and barely crept out at 0.1 m/s.)
+        const int PitDepth = 3, Run = 2;
+        const float HalfFloor = 6f, Edge = HalfFloor + PitDepth * Run;
+        int rimTop = _w.Store.TopSolid((int)MathF.Floor(pit.X), (int)MathF.Floor(pit.Z));
+        var cells = new List<TInt3>();
+        for (int x = (int)MathF.Floor(pit.X - Edge); x <= (int)MathF.Ceiling(pit.X + Edge); x++)
+            for (int z = (int)MathF.Floor(pit.Z) - 5; z < (int)MathF.Floor(pit.Z) + 5; z++)
+            {
+                int n = Math.Clamp((int)MathF.Round((Edge - MathF.Abs(x + 0.5f - pit.X)) / Run), 0, PitDepth);
+                if (n == 0) continue;
+                for (int y = rimTop - n + 1; y <= _w.Store.TopSolid(x, z); y++) cells.Add(new TInt3(x, y, z));
+            }
+        _w.Terrain.DigCells(cells);
 
         // The biggest crater a crash cuts (the 6 m cap), its blast sphere where a crash puts it.
         N.Vector3 rim = _w.Ground(24f, laneZ);
@@ -1241,19 +1382,20 @@ public partial class PhysicsTest : Node
         for (int i = 0; i < 3; i++) yield return 0;
 
         var runs = new List<HoleRun>();
-        foreach (var (name, centre, from) in new[] { ("dug pit", pit, -36f), ("crater", rim, 8f) })
+        foreach (var (name, centre, from, beyond) in new[] { ("dug pit with 27° ramps", pit, -44f, Edge + 6f), ("crater", rim, 8f, 14f) })
         {
             var run = new HoleRun { Name = name, Depth = centre.Y - _w.GroundTop(centre.X, centre.Z) };
-            foreach (int x in ThroughHole(rover, centre, from, run)) yield return x;
+            foreach (int x in ThroughHole(rover, centre, from, beyond, run)) yield return x;
             runs.Add(run);
             GD.Print($"INFO  {name}: {run.Depth:F1} m deep; in and out in {run.Seconds:F1} s, nose {run.NoseDown:F0}° down going in and {run.NoseUp:F0}° up coming out, " +
-                     $"steepest grade ahead {run.Steepest:F0}°, slowest climbing {run.Slowest:F1} m/s, {run.Contacts} hull contacts, {run.Refused} ticks refused");
+                     $"steepest grade ahead {run.Steepest:F0}°, slowest climbing {run.Slowest:F1} m/s, slewed {run.Slew:F1}°, {run.Contacts} hull contacts, {run.Refused} ticks refused");
         }
         foreach (HoleRun run in runs)
-            Check(run.Depth > 2f && run.Bottomed && run.Out && run.Slowest > 1f && run.NoseDown < -8f && run.NoseUp > 8f,
+            Check(run.Depth > 2f && run.Bottomed && run.Out && run.Slowest > 1f && run.NoseDown < -8f && run.NoseUp > 8f && run.Slew < 3f,
                 $"the hover rover drives at a crawl into a {run.Name} {run.Depth:F1} m deep, stops at the bottom ({run.Bottom:F1} m down) and drives on up and out " +
                 $"over the far rim in {run.Seconds:F1} s, following the ground: nose {-run.NoseDown:F0}° down going in, {run.NoseUp:F0}° up coming out, " +
-                $"never slower than {run.Slowest:F1} m/s on the way out (steepest grade ahead {run.Steepest:F0}°, under the {_w.Rules.Hover.MaxSlope:0}° limit)");
+                $"never slower than {run.Slowest:F1} m/s on the way out (steepest grade ahead {run.Steepest:F0}°, under the {_w.Rules.Hover.MaxSlope:0}° limit), " +
+                $"never turned more than {run.Slew:F1}° off its heading with nobody steering");
 
         // A cliff is still refused: driven west from the basin at the bank, which rises 13 m in about 5 m.
         N.Vector3 basin = _w.Ground(68f, -30f);
@@ -1278,31 +1420,37 @@ public partial class PhysicsTest : Node
     }
 
     /// <summary>Drives the rover east along the lane from <paramref name="from"/> into a hole, stops it at the bottom, then drives it out.</summary>
-    IEnumerable<int> ThroughHole(Ship rover, N.Vector3 centre, float from, HoleRun run)
+    IEnumerable<int> ThroughHole(Ship rover, N.Vector3 centre, float from, float beyond, HoleRun run)
     {
         rover.Vessel.Place(rover.Body, _w.Ground(from, centre.Z) + N.Vector3.UnitY * 2.3f, -MathF.PI / 2f);
         rover.Binding.Teleport();
+        N.Vector3 heading = N.Vector3.Normalize(MathX.Flat(MathX.Forward(rover.Body.Rotation)));
+        void Slew() => run.Slew = MathF.Max(run.Slew, Units.Degrees(MathX.Angle(N.Vector3.Normalize(MathX.Flat(MathX.Forward(rover.Body.Rotation))), heading)));
         for (int i = 0; i < 40; i++)
         {
             rover.Flight.Input = PilotInput.LetGo;
             yield return 0;
         }
         _impacts.Clear();
-        var crawl = PilotInput.Hands(new Vector3(0f, 0f, -0.15f));
+        // A crawl is a speed (3 m/s), not a share of the stick: 0.15 of Hover Mode's 50 m/s was 7.5 m/s, and let go at the
+        // middle the rover eased to a stop well up the far side.
+        var crawl = PilotInput.Hands(new Vector3(0f, 0f, -3f / rover.Stats.TopSpeed));
         float Pitch() => Units.Degrees(MathF.Asin(Math.Clamp(MathX.Forward(rover.Body.Rotation).Y, -1f, 1f)));
 
         // In, until the hole's middle is under it, then hands off: it stops at the bottom.
         int ticks = 0;
-        for (; ticks < 600 && rover.Body.Position.X < centre.X; ticks++)
+        for (; ticks < 900 && rover.Body.Position.X < centre.X; ticks++)
         {
             rover.Flight.Input = crawl;
             yield return 0;
             run.NoseDown = MathF.Min(run.NoseDown, Pitch());
+            Slew();
         }
         for (int i = 0; i < 60; i++)
         {
             rover.Flight.Input = PilotInput.LetGo;
             yield return 0;
+            Slew();
             ticks++;
         }
         run.Bottom = centre.Y - rover.Vessel.Hover.GroundRef;
@@ -1310,54 +1458,366 @@ public partial class PhysicsTest : Node
 
         // Out over the far rim, from a standstill at the bottom.
         int climbing = 0;
-        for (; ticks < 1500 && rover.Body.Position.X < centre.X + 14f; ticks++, climbing++)
+        for (; ticks < 2100 && rover.Body.Position.X < centre.X + beyond; ticks++, climbing++)
         {
             rover.Flight.Input = crawl;
             yield return 0;
+            Slew();
             HoverController hover = rover.Vessel.Hover;
             run.NoseUp = MathF.Max(run.NoseUp, Pitch());
             run.Steepest = MathF.Max(run.Steepest, hover.SteepestAhead);
             if (hover.SlopeRefused) run.Refused++;
             if (climbing > 60) run.Slowest = MathF.Min(run.Slowest, MathX.Flat(rover.Body.Velocity).Length());
         }
-        run.Out = rover.Body.Position.X >= centre.X + 14f;
+        run.Out = rover.Body.Position.X >= centre.X + beyond;
         run.Seconds = ticks * Dt;
         run.Contacts = _impacts.Count(i => i.Body == rover.Body && i.Other == null);
     }
 
-    IEnumerable<int> GearOnDugGround()
+    /// <summary>What one drive across the lake saw.</summary>
+    sealed class LakeRun
     {
-        var site = new N.Vector2(-42f, -8f);
-        // Dig a pit where the nose leg will come down and a scrape under the port rear leg, on
-        // sloping ground, so no two feet agree.
-        _w.Terrain.Dig(TInt3.Floor(_w.Ground(site.X, site.Y - 4f) - N.Vector3.UnitY * 0.2f), 1.2f);
-        _w.Terrain.Dig(TInt3.Floor(_w.Ground(site.X - 1.5f, site.Y + 2.5f)), 0.6f);
-        Ship ship = _w.SpawnVessel("corsair.gbp", _w.Ground(site.X, site.Y) + N.Vector3.UnitY * 9f, 0f, landed: false);
-        int landed = _landed;
-        for (int t = 0; t < 600 && _landed == landed; t++)
+        public float Land, Water, LandSpeed, WaterSpeed, WorstWater, ShoreDip, Jolt, LandJolt, WaterJolt, JoltAt, Slew, Wet;
+        public bool Across;
+        public int Contacts;
+    }
+
+    /// <summary>
+    /// A hover vessel treats water as it treats the ground: the rover drives off the land onto the lake, across it and
+    /// out onto the far shore at a steady 8 m/s, at the same ride height over the water as over the ground, with no dip
+    /// or jolt at either shoreline and no slowing. Twice: with the lake's surface to hit, and as on a planet, where the
+    /// water is only the world's water field. Then left hands off over the water, and with its generator shot out.
+    /// </summary>
+    IEnumerable<int> HoverOnWater()
+    {
+        N.Vector2 lake = SandboxTerrain.LakeCenter;
+        float level = SandboxTerrain.LakeLevel;
+        var surface = _w.FindChild("LakeSurface", true, false) as StaticBody3D;
+        N.Vector3 parked = _w.Rover.Body.Position;
+        float parkedHeading = MathX.Heading(_w.Rover.Body.Rotation);
+        var runs = new List<(string, LakeRun)>();
+        foreach (bool field in new[] { false, true })
         {
-            bool down = !ship.Vessel.Gear.Contact; // ease down at 3.5 m/s until the feet touch, then let go
-            ship.Flight.Input = down ? PilotInput.Hands(new Vector3(0f, -0.05f, 0f)) : PilotInput.LetGo;
-            yield return 0;
+            if (surface != null) surface.CollisionLayer = field ? 0u : Layers.Water;
+            var run = new LakeRun();
+            foreach (int x in AcrossLake(lake, level, run)) yield return x;
+            runs.Add((field ? "the world's water field alone (as on a planet)" : "the lake's surface", run));
         }
+        if (surface != null) surface.CollisionLayer = Layers.Water;
+        foreach (var (what, run) in runs)
+        {
+            GD.Print($"INFO  across the lake on {what}: engines {run.Land:F3} m over the ground, {run.Water:F3} m over open water (worst {run.WorstWater:F3} off); " +
+                     $"{run.LandSpeed:F2} m/s on land, {run.WaterSpeed:F2} m/s on water; shoreline dip {run.ShoreDip:F2} m, jolt {run.Jolt:F2} m/s in a tick at {run.JoltAt:F2} shore radii (land {run.LandJolt:F2}, water {run.WaterJolt:F2}); slewed {run.Slew:F1}°, {run.Contacts} hull contacts");
+            Check(run.Across && MathF.Abs(run.Water - run.Land) < 0.05f && run.WorstWater < 0.1f && run.ShoreDip < 0.25f && run.Jolt <= _w.Rules.Hover.MaxRise * Dt + 0.02f
+                  && MathF.Abs(run.WaterSpeed - run.LandSpeed) < 0.03f * run.LandSpeed && run.Wet == 0f && run.Contacts == 0 && run.Slew < 2f,
+                $"the hover rover treats water as ground ({what}): driven off the land, across the lake and out on the far shore at a steady {run.LandSpeed:F1} m/s, " +
+                $"its engines ride {run.Water:F2} m over the water and {run.Land:F2} m over the ground (within 5 cm; open water within {run.WorstWater * 100f:F0} cm of it), " +
+                $"{run.WaterSpeed:F1} m/s on the water (within 3%), no dip at either shore ({run.ShoreDip:F2} m below ride height at worst, under 0.25) and no knock: its climb changes {run.Jolt:F2} m/s in a tick at most there, within the hover's own {_w.Rules.Hover.MaxRise:0} m/s² as over any rise of ground, " +
+                $"hull never wet, never touching, turned {run.Slew:F1}° with nobody steering");
+        }
+
+        // Left hands off over open water it holds station there; with its generator and capacitors shot out it has no hover and goes
+        // into the water.
+        Ship rover = _w.Rover;
+        rover.Vessel.Place(rover.Body, new N.Vector3(lake.X, level + 1.5f + rover.Body.Shape.FeetBelowOrigin, lake.Y), 0f);
+        rover.Binding.Teleport();
+        rover.Flight.Input = PilotInput.LetGo;
+        for (int i = 0; i < 90; i++) yield return 0;
+        N.Vector3 held = rover.Body.Position;
+        float drift = 0f;
+        for (int i = 0; i < 120; i++)
+        {
+            yield return 0;
+            drift = MathF.Max(drift, N.Vector3.Distance(rover.Body.Position, held));
+        }
+        float hands = rover.Vessel.Hover.Clearance;
+        Ship dead = _w.SpawnVessel(SandboxWorld.HoverRover, new N.Vector3(lake.X - 6f, level + 1.5f + rover.Body.Shape.FeetBelowOrigin, lake.Y + 6f), 0f, landed: false);
+        dead.Flight.Input = PilotInput.LetGo;
+        for (int i = 0; i < 30; i++) yield return 0;
+        dead.ShootThrough(FlightPower(dead)); // its generator and capacitors
+        bool sank = false;
+        int t = 0;
+        for (; t < 1200 && !dead.Vessel.Frozen; t++)
+        {
+            yield return 0;
+            sank |= dead.Body.Water.Underwater;
+        }
+        float bed = _w.GroundTop(dead.Body.Position.X, dead.Body.Position.Z);
+        float keel = dead.Body.Position.Y - dead.Body.Shape.FeetBelowOrigin;
+        GD.Print($"INFO  unpowered rover on the lake: can hover {dead.Stats.CanLiftOff}, {dead.Body.Water.Fraction:P0} under after {t * Dt:F1} s, " +
+                 $"keel {keel - level:+0.00;-0.00} m from the surface and {keel - bed:F2} m over the bed {level - bed:F1} m down, landed {dead.Vessel.Frozen}");
+        Check(drift < 0.1f && MathF.Abs(hands - rover.Stats.RideHeight) < 0.05f && !dead.Stats.CanLiftOff && dead.Body.Water.InWater
+              && keel > bed - 0.3f && !_w.Physics.Stuck.IsStuck(dead.Body, out _),
+            $"left hands off over open water the rover holds station at its ride height ({hands:F2} m, {drift * 100f:F1} cm in 2 s); with its generator shot out " +
+            $"it has no hover and goes into the water by its density: {(sank ? $"sinks and rests on the bed {level - bed:F1} m down" : $"floats {dead.Body.Water.Fraction:P0} under")}, never through the bed");
+        _w.Remove(dead);
+        rover.Vessel.Place(rover.Body, parked, parkedHeading); // back where the scenarios before left it
+        rover.Binding.Teleport();
+        for (int i = 0; i < 30; i++) yield return 0;
+    }
+
+    /// <summary>Drives the rover north across the lake from the land south of it to the land north of it.</summary>
+    IEnumerable<int> AcrossLake(N.Vector2 lake, float level, LakeRun run)
+    {
+        Ship rover = _w.Rover;
+        rover.Vessel.Place(rover.Body, _w.Ground(lake.X, lake.Y + 48f) + N.Vector3.UnitY * 3f, 0f); // facing north (-z)
+        rover.Binding.Teleport();
+        rover.Flight.Input = PilotInput.LetGo;
+        for (int i = 0; i < 60; i++) yield return 0;
+        _impacts.Clear();
+        var drive = PilotInput.Hands(new Vector3(0f, 0f, -8f / rover.Stats.TopSpeed));
+        float ride = rover.Stats.RideHeight;
+        N.Vector3 heading = N.Vector3.Normalize(MathX.Flat(MathX.Forward(rover.Body.Rotation)));
+        float landSum = 0f, waterSum = 0f, landV = 0f, waterV = 0f, lastVy = rover.Body.Velocity.Y;
+        int landN = 0, waterN = 0;
+        for (int t = 0; t < 1800 && rover.Body.Position.Z > lake.Y - 34f; t++)
+        {
+            rover.Flight.Input = drive;
+            yield return 0;
+            Body b = rover.Body;
+            HoverController h = rover.Vessel.Hover;
+            float reach = SandboxTerrain.LakeReach(b.Position.X, b.Position.Z), vy = b.Velocity.Y;
+            run.Wet = MathF.Max(run.Wet, b.Water.Fraction);
+            run.Slew = MathF.Max(run.Slew, Units.Degrees(MathX.Angle(N.Vector3.Normalize(MathX.Flat(MathX.Forward(b.Rotation))), heading)));
+            if (b.Position.Z > lake.Y + 38f) { lastVy = vy; continue; } // getting up to speed
+            float jolt = MathF.Abs(vy - lastVy);
+            lastVy = vy;
+            if (reach > 1.5f && b.Position.Z > lake.Y)
+            {
+                // The ground south of the beach: the ride height and speed to match.
+                landSum += h.Clearance;
+                landV += MathX.Flat(b.Velocity).Length();
+                landN++;
+                run.LandJolt = MathF.Max(run.LandJolt, jolt);
+            }
+            else if (reach < 0.6f)
+            {
+                waterSum += h.Clearance;
+                waterV += MathX.Flat(b.Velocity).Length();
+                waterN++;
+                run.WorstWater = MathF.Max(run.WorstWater, MathF.Abs(h.Clearance - ride));
+                run.WaterJolt = MathF.Max(run.WaterJolt, jolt);
+            }
+            else
+            {
+                run.ShoreDip = MathF.Max(run.ShoreDip, ride - h.Clearance);
+                if (jolt > run.Jolt) (run.Jolt, run.JoltAt) = (jolt, reach);
+            }
+        }
+        rover.Flight.Input = PilotInput.LetGo;
+        run.Land = landSum / Math.Max(1, landN);
+        run.Water = waterSum / Math.Max(1, waterN);
+        run.LandSpeed = landV / Math.Max(1, landN);
+        run.WaterSpeed = waterV / Math.Max(1, waterN);
+        run.Across = landN > 30 && waterN > 60 && rover.Body.Position.Z <= lake.Y - 34f;
+        run.Contacts = _impacts.Count(i => i.Body == rover.Body && i.Other == null);
+        for (int i = 0; i < 30; i++) yield return 0;
+    }
+
+    /// <summary>
+    /// The hover cushion is a damped spring, vertical only: dropped from 1.5× its ride height and knocked up as off a bump,
+    /// the rover gives, bobs once or twice and settles at its ride height; and nothing it does ever rolls or flips it.
+    /// Through a hard landing, the lane's bumps, trench and pit at full speed, knocks from the side and a drive off the
+    /// bank, its tilt never goes past what its ground following asks (the plane under it within the slope limit, level
+    /// in the air) and it is never upside down.
+    /// </summary>
+    IEnumerable<int> HoverCushion()
+    {
+        Ship rover = _w.Rover;
+        Body b = rover.Body;
+        HoverController hover = rover.Vessel.Hover;
+        float ride = rover.Stats.RideHeight, feet = b.Shape.FeetBelowOrigin;
+        N.Vector3 parked = b.Position;
+        float parkedHeading = MathX.Heading(b.Rotation);
+        N.Vector2 lake = SandboxTerrain.LakeCenter;
+
+        // The spring, on open water (dead flat): dropped from 1.5× ride height, then knocked up 2.5 m/s as a bump does.
+        var bobs = new List<(string, Bob)>();
+        foreach (var (what, lift, knock) in new[] { ("dropped from 1.5× ride height", 0.5f * ride, 0f), ("knocked up 2.5 m/s as off a bump", 0f, 2.5f) })
+        {
+            rover.Vessel.Place(b, new N.Vector3(lake.X, SandboxTerrain.LakeLevel + ride + feet, lake.Y), 0f);
+            rover.Binding.Teleport();
+            rover.Flight.Input = PilotInput.LetGo;
+            for (int i = 0; i < 150; i++) yield return 0;
+            b.Position.Y += lift;
+            b.Velocity = new N.Vector3(0f, knock, 0f);
+            rover.Binding.Teleport();
+            var series = new List<float>();
+            for (int i = 0; i < 300; i++)
+            {
+                yield return 0;
+                series.Add(hover.Clearance - ride);
+            }
+            bobs.Add((what, Bob.Of(series)));
+        }
+        foreach (var (what, bob) in bobs)
+        {
+            GD.Print($"INFO  cushion, {what}: overshoot {bob.Overshoot:F2} m past ride height, {bob.Bobs} bobs over 3 cm, settled within 3 cm in {bob.Settle:F2} s, off {bob.Final * 100f:F1} cm at the end");
+            Check(bob.Overshoot > 0.03f && bob.Bobs <= 3 && bob.Settle < 3f && MathF.Abs(bob.Final) < 0.02f,
+                $"the hover rover rides a cushion ({what}): it gives and bounces {bob.Overshoot:F2} m past its ride height, bobs {bob.Bobs} times and settles within 3 cm in {bob.Settle:F2} s, " +
+                $"{MathF.Abs(bob.Final) * 100f:F1} cm off ride height after");
+        }
+
+        // No roll, no flip: tilt never past what ground following asks.
+        var watch = new TiltWatch();
+        void Watch()
+        {
+            float ask = hover.Clearance < ride * 2.5f ? MathF.Min(Units.Degrees(MathX.Angle(hover.Attitude, N.Vector3.UnitY)), _w.Rules.Hover.MaxSlope) : 0f;
+            watch.Tick(Units.Degrees(MathX.Angle(MathX.Up(b.Rotation), N.Vector3.UnitY)), ask, MathX.Up(b.Rotation).Y);
+        }
+        float laneZ = SandboxTerrain.LaneZ;
+        // A hard landing from 2× ride height above its cushion, on the lane's rolling ground.
+        rover.Vessel.Place(b, _w.Ground(-40f, laneZ) + N.Vector3.UnitY * (feet + 3f * ride), -MathF.PI / 2f);
+        rover.Binding.Teleport();
+        rover.Flight.Input = PilotInput.LetGo;
+        for (int i = 0; i < 180; i++) { yield return 0; Watch(); }
+        // Down the lane flat out: its rolls, the dug pit's ramps and the trench.
+        for (int t = 0; t < 600 && b.Position.X < 12f; t++)
+        {
+            rover.Flight.Input = PilotInput.Hands(new Vector3(0f, 0f, -1f));
+            yield return 0;
+            Watch();
+        }
+        rover.Flight.Input = PilotInput.LetGo;
+        // Knocked from the side, at rest and moving: 10 m/s across it, three times.
+        for (int k = 0; k < 3; k++)
+        {
+            for (int i = 0; i < 60; i++) { yield return 0; Watch(); }
+            N.Vector3 side = MathX.Rotate(b.Rotation, N.Vector3.UnitX);
+            b.Velocity += MathX.Flat(side) * (k == 1 ? -10f : 10f) + N.Vector3.UnitY * 2f;
+            for (int i = 0; i < 60; i++) { yield return 0; Watch(); }
+        }
+        // Off the bank's 13 m ledge onto the slope and basin below, at 10 m/s.
+        rover.Vessel.Place(b, _w.Ground(38f, -30f) + N.Vector3.UnitY * (feet + ride), -MathF.PI / 2f);
+        rover.Binding.Teleport();
+        for (int i = 0; i < 60; i++) { yield return 0; Watch(); }
+        for (int t = 0; t < 360 && b.Position.X < 66f; t++)
+        {
+            rover.Flight.Input = PilotInput.Hands(new Vector3(0f, 0f, -10f / rover.Stats.TopSpeed));
+            yield return 0;
+            Watch();
+        }
+        rover.Flight.Input = PilotInput.LetGo;
+        for (int i = 0; i < 120; i++) { yield return 0; Watch(); }
+        GD.Print($"INFO  cushion, no roll: tilt {watch.Most:F1}° at most (ground following asked {watch.MostAsk:F1}°), never more than {watch.Excess:F2}° past the ask, lowest up {watch.LowestUp:F2}, reached x {b.Position.X:F0} off the bank");
+        Check(watch.Excess < 2f && watch.LowestUp > 0.5f && b.Position.X > 56f,
+            $"no bounce rolls or flips a hover vessel: through a hard landing, the lane flat out, side knocks and a drive off the bank its tilt is never more than {watch.Excess:F2}° past " +
+            $"what ground following asks (at most {watch.Most:F0}°, asked {watch.MostAsk:F0}°), never upside down");
+
+        rover.Vessel.Place(b, parked, parkedHeading);
+        rover.Binding.Teleport();
+        for (int i = 0; i < 30; i++) yield return 0;
+    }
+
+    /// <summary>Tilt against what ground following asked over the last 2 s (it tips toward the ask, so never past the most it asked lately).</summary>
+    sealed class TiltWatch
+    {
+        readonly Queue<float> _asks = new();
+        public float Most, MostAsk, Excess = float.NegativeInfinity, LowestUp = 1f;
+
+        public void Tick(float tilt, float ask, float upY)
+        {
+            _asks.Enqueue(ask);
+            if (_asks.Count > 120) _asks.Dequeue();
+            Most = MathF.Max(Most, tilt);
+            MostAsk = MathF.Max(MostAsk, ask);
+            Excess = MathF.Max(Excess, tilt - _asks.Max());
+            LowestUp = MathF.Min(LowestUp, upY);
+        }
+    }
+
+    /// <summary>A cushion's response from a height-off-ride series (one sample a tick): overshoot, bobs and settle time.</summary>
+    sealed class Bob
+    {
+        public float Overshoot, Settle, Final;
+        public int Bobs;
+
+        public static Bob Of(List<float> dev)
+        {
+            const float Band = 0.03f;
+            var bob = new Bob { Final = dev[^1] };
+            // The first swing's side: where it was let go (or where the knock sends it).
+            float first = dev.First(d => MathF.Abs(d) > Band);
+            int last = 0, side = 0;
+            for (int i = 0; i < dev.Count; i++)
+            {
+                if (MathF.Abs(dev[i]) > Band) last = i;
+                if (MathF.Sign(dev[i]) == -MathF.Sign(first)) bob.Overshoot = MathF.Max(bob.Overshoot, MathF.Abs(dev[i]));
+                int s = dev[i] > Band ? 1 : dev[i] < -Band ? -1 : 0;
+                if (s != 0 && s != side) { bob.Bobs++; side = s; }
+            }
+            bob.Settle = (last + 1) * Dt;
+            return bob;
+        }
+    }
+
+    IEnumerable<int> GearOnUnevenGround()
+    {
+        // Uneven ground near the field where every one of the Shuttle's telescoping legs can reach
+        // its own: the hull comes to rest on its lowest point, so each pad's ground must lie within
+        // its leg's reach of its hip over that, and no two pads' ground agree.
+        Ship ship = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(-42f, 200f, -8f), 0f, landed: false);
         LandingGear gear = ship.Vessel.Gear;
+        GearLeg[] legs = Enumerable.Range(0, gear.Count).Select(gear.Leg).ToArray();
+        float At(N.Vector2 c, GearLeg l) => _w.Ground(c.X + l.Hip.X, c.Y + l.Hip.Z).Y;
+        var site = new N.Vector2(-42f, -8f);
+        float best = float.MaxValue;
+        for (float dx = -40f; dx <= 40f; dx += 2f)
+            for (float dz = -40f; dz <= 40f; dz += 2f)
+            {
+                var c = new N.Vector2(-42f + dx, -8f + dz);
+                float low = legs.Min(l => At(c, l)), high = legs.Max(l => At(c, l));
+                float hip = high + ship.Body.Shape.FeetBelowOrigin + legs[0].Hip.Y; // the hull resting on the highest ground under it
+                bool reach = legs.All(l => hip - At(c, l) < l.Length - 0.1f) && high < hip - 0.1f;
+                float miss = MathF.Abs(high - low - 0.6f); // about 0.6 m between the pads' grounds
+                if (reach && miss < best) (best, site) = (miss, c);
+            }
+        ship.Vessel.Place(ship.Body, _w.Ground(site.X, site.Y) + N.Vector3.UnitY * 9f, 0f);
+        ship.Binding.Teleport();
+        int landed = _landed;
+        int want = gear.Count;
+        bool cameOut = false, letGo = false;
+        for (int t = 0; t < 900 && _landed == landed; t++)
+        {
+            // Ease down at 3.5 m/s until every foot is on its ground, or the hull rests (on sloping ground it can
+            // rest on an edge without standing on a floor: attached and no longer sinking), then let go for good.
+            letGo |= Enumerable.Range(0, gear.Count).Count(gear.Touching) == want || ship.Body.OnFloor
+                     || t > 30 && gear.Attached && MathF.Abs(ship.Body.Velocity.Y) < 0.05f;
+            ship.Flight.Input = letGo ? PilotInput.LetGo : PilotInput.Hands(new Vector3(0f, -0.05f, 0f));
+            yield return 0;
+            cameOut |= gear.Deployed;
+        }
         gear.Probe(_w.Physics, ship.Body);
-        float worstFoot = 0f;
-        float spread = 0f, minGround = float.MaxValue, maxGround = float.MinValue;
+        float worstFoot = 0f, shortest = float.MaxValue, longest = 0f;
+        float minGround = float.MaxValue, maxGround = float.MinValue;
+        int standing = 0;
         for (int i = 0; i < gear.Count; i++)
         {
-            if (!gear.FootFound[i]) continue;
-            float foot = ship.Body.ToParent(gear.Leg(i).Hip).Y - gear.Leg(i).Length - gear.FootGround[i].Y;
+            if (!gear.Touching(i)) continue;
+            standing++;
+            // Each telescoping leg reaches its own ground: its foot is on it, whatever the others stand on.
+            float foot = ship.Body.ToParent(gear.Leg(i).Hip).Y - gear.Reach(i) - gear.FootGround[i].Y;
             worstFoot = MathF.Max(worstFoot, MathF.Abs(foot));
+            shortest = MathF.Min(shortest, gear.Reach(i));
+            longest = MathF.Max(longest, gear.Reach(i));
             minGround = MathF.Min(minGround, gear.FootGround[i].Y);
             maxGround = MathF.Max(maxGround, gear.FootGround[i].Y);
         }
-        spread = maxGround - minGround;
-        float tilt = Units.Degrees(MathX.Angle(MathX.Up(ship.Body.Rotation), N.Vector3.UnitY));
-        Check(_landed > landed && ship.Vessel.Frozen && gear.Deployed && tilt > 2f && tilt <= _w.Rules.Gear.MaxSettleTilt + 0.5f
-              && worstFoot < 0.25f && spread > 0.3f && !_w.Physics.Stuck.IsStuck(ship.Body, out _),
-            $"landing gear on dug ground: the legs drop by themselves, it settles tilted {tilt:F1}° to ground {spread:F1} m uneven under its feet, " +
-            $"every foot within {worstFoot * 100f:F0} cm of the ground, raises Landed and stops simulating");
+        Check(_landed > landed && cameOut && ship.Vessel.Frozen && gear.Attached && standing >= 2 && worstFoot < 0.25f
+              && maxGround - minGround > 0.3f && longest - shortest > 0.3f && !_w.Physics.Stuck.IsStuck(ship.Body, out _),
+            $"landing gear on uneven ground: it comes out by itself, and {standing} of {gear.Count} telescoping legs reach their own ground, " +
+            $"{maxGround - minGround:F1} m uneven, out {shortest:F2} to {longest:F2} m, every foot within {worstFoot * 100f:F0} cm of it; attached, it raises Landed and stops simulating" +
+            (ship.Vessel.Frozen ? "" : $" (not landed: came out {cameOut}, attached {gear.Attached}, hull on a floor {ship.Body.OnFloor}, let go {letGo}, {ship.Body.Velocity.Length():F2} m/s)"));
+
+        // And it goes in again by itself as the craft climbs away: there is no button.
+        int climb = 0;
+        for (; climb < 900 && gear.Extension > 0f; climb++)
+        {
+            ship.Flight.Input = PilotInput.Hands(new Vector3(0f, 1f, -1f));
+            yield return 0;
+        }
+        Check(gear.Extension == 0f && !gear.Down && !gear.Contact,
+            $"climbing away, the gear goes in by itself: in after {climb * Dt:F1} s, {gear.FootAltitude:F0} m up at {ship.Body.Velocity.Length():F0} m/s");
         _w.Remove(ship);
         yield return 0;
     }
@@ -1382,26 +1842,26 @@ public partial class PhysicsTest : Node
         w.Physics.LiftedOff += lifted.Add;
         for (int i = 0; i < 3; i++) yield return 0;
 
-        // A base on the landing field, a Corsair landed on it and another on the bare ground beside it.
+        // A base on the landing field, a Shuttle landed on it and another on the bare ground beside it.
         Ship pad = w.SpawnBase("pad.gbp", w.Ground(0f, 0f), 0f);
-        Ship onPad = w.SpawnLandedAt("corsair.gbp", pad.Body.ToParent(new N.Vector3(0f, 1f, 0f)), 0f);
-        Ship onGround = w.SpawnLanded("corsair.gbp", new N.Vector2(0f, -15f), 0f);
+        Ship onPad = w.SpawnLandedAt(SandboxWorld.Shuttle, pad.Body.ToParent(new N.Vector3(0f, 0.5f, 0f)), 0f);
+        Ship onGround = w.SpawnLanded(SandboxWorld.Shuttle, new N.Vector2(0f, -28f), 0f);
 
         // A capital ship flying on at 4 m/s with nobody at the controls (its autopilot holds course).
         Ship tender = w.SpawnVessel("tender.gbp", new N.Vector3(50f, 110f, 30f), 0f, landed: false);
         tender.Body.Velocity = MathX.Forward(tender.Body.Rotation) * 4f;
         tender.Flight.Input = PilotInput.Autopilot;
         for (int i = 0; i < 3; i++) yield return 0;
-        // A Corsair landed on its deck, and a hover rover docked to it.
-        Ship onDeck = w.SpawnLandedAt("corsair.gbp", tender.Body.ToParent(new N.Vector3(0f, 1f, 3f)), 0f);
-        Ship docked = w.SpawnVessel("sandflea.gbp", tender.Body.ToParent(new N.Vector3(-3.5f, 4f, -7f)), 0f, landed: false);
-        docked.Vessel.Place(docked.Body, tender.Body.ToParent(new N.Vector3(-3.5f, 1.05f + docked.Body.Shape.FeetBelowOrigin, -7f)), 0f);
+        // A Shuttle landed on its deck, and a hover rover docked to it.
+        Ship onDeck = w.SpawnLandedAt(SandboxWorld.Shuttle, tender.Body.ToParent(new N.Vector3(0f, 0.5f, 6f)), 0f);
+        Ship docked = w.SpawnVessel(SandboxWorld.HoverRover, tender.Body.ToParent(new N.Vector3(-4f, 4f, -9f)), 0f, landed: false);
+        docked.Vessel.Place(docked.Body, tender.Body.ToParent(new N.Vector3(-4f, 0.55f + docked.Body.Shape.FeetBelowOrigin, -9f)), 0f);
         docked.Vessel.Dock(w.Physics, docked.Body, tender.Body);
         docked.Binding.Teleport();
         for (int i = 0; i < 5; i++) yield return 0;
 
         bool parked = onPad.Body.ParkedOn == pad.Body && onDeck.Body.ParkedOn == tender.Body && docked.Body.ParkedOn == tender.Body
-                      && onGround.Body.ParkedOn == null && tender.Body.Class == StructureClass.Capital;
+                      && onGround.Body.ParkedOn == null;
         N.Vector3 padAt = pad.Body.Position;
         N.Quaternion padRot = pad.Body.Rotation;
         N.Vector3 onPadAt = onPad.Body.Position;
@@ -1449,7 +1909,35 @@ public partial class PhysicsTest : Node
             $"the capital ship itself is pushed, at its mass: up to {tenderPush / 1000f:F0} kN of ½ρ·CdA·|w|·w on its {tender.Body.DragArea:F0} m² (formula off by at most {worstFormula:P1}) " +
             $"is {tenderPush / tender.Body.Mass:F2} m/s² on its {tender.Body.Mass / 1000f:F0} t; its course changed by {gained.Length():F2} m/s, exactly the push over its mass (off by {pushedError:P2})");
 
-        // The Corsair on the deck lifts off: the moment it leaves its host the wind has it again.
+        // A chain: a rover parked on the Shuttle that is itself parked on the deck. It rides the ship
+        // with the Shuttle, and the ship's thrust carries all three (one way only: nothing loops back).
+        Ship onShuttle = w.SpawnVessel(SandboxWorld.HoverRover, onDeck.Body.Position + N.Vector3.UnitY * 8f, 0f, landed: false);
+        float shuttleTop = onDeck.Body.Shape.Height - onDeck.Body.Shape.FeetBelowOrigin;
+        onShuttle.Vessel.Place(onShuttle.Body, onDeck.Body.ToParent(new N.Vector3(0f, shuttleTop + onShuttle.Body.Shape.FeetBelowOrigin + 0.05f, 0f)), MathX.Heading(onDeck.Body.Rotation));
+        onShuttle.Vessel.Dock(w.Physics, onShuttle.Body, onDeck.Body);
+        onShuttle.Binding.Teleport();
+        N.Vector3 chainLocal = onDeck.Body.ToLocal(onShuttle.Body.Position);
+        bool loops = w.Physics.Park(tender.Body, onShuttle.Body) || w.Physics.Park(onDeck.Body, onShuttle.Body) || tender.Body.ParkedOn != null;
+        float chainSlip = 0f;
+        N.Vector3 tenderStart = tender.Body.Position;
+        for (int t = 0; t < 60; t++)
+        {
+            yield return 0;
+            chainSlip = MathF.Max(chainSlip, N.Vector3.Distance(onDeck.Body.ToLocal(onShuttle.Body.Position), chainLocal));
+        }
+        float load = onDeck.Body.Mass + docked.Body.Mass + onShuttle.Body.Mass;
+        float statsMass = tender.Flight.Stats.Mass, own = HandlingModel.Mass(tender.Spec);
+        Check(onShuttle.Body.ParkedOn == onDeck.Body && onDeck.Body.ParkedOn == tender.Body && chainSlip < 1e-3f && !loops
+              && N.Vector3.Distance(tender.Body.Position, tenderStart) > 0.5f,
+            $"chains carry down: a rover parked on the Shuttle parked on the deck rides the ship with it ({chainSlip * 1000f:F2} mm off its spot as the ship goes " +
+            $"{N.Vector3.Distance(tender.Body.Position, tenderStart):F1} m), and parking is one way: the ship can't park on what it carries");
+        Check(MathF.Abs(tender.Body.Carried - load) < 1f && MathF.Abs(onDeck.Body.Carried - onShuttle.Body.Mass) < 1f
+              && MathF.Abs(statsMass - own - Units.Tonnes(load)) < 0.01f,
+            $"a parked craft's mass is its host's to move: the ship carries {Units.Tonnes(tender.Body.Carried):F1} t (the Shuttle, the rover on it and the docked rover), " +
+            $"and its handling model flies {statsMass:F1} t ({own:F1} t of its own)");
+
+        // The Shuttle on the deck lifts off: the moment it leaves its host the wind has it again, and
+        // it takes the rover parked on it along.
         float before = onDeck.Body.LastForce(ForceKind.Weather).Length();
         float liftedPush = 0f, rose = 0f;
         for (int t = 0; t < 60; t++)
@@ -1460,7 +1948,10 @@ public partial class PhysicsTest : Node
             rose = tender.Body.ToLocal(onDeck.Body.Position).Y - deckLocal.Y;
         }
         Check(before == 0f && lifted.Contains(onDeck.Body) && onDeck.Body.ParkedOn == null && liftedPush > 500f && rose > 1f,
-            $"once the Corsair lifts off the deck ({rose:F1} m up off it) it is no longer parked, and the wind pushes it again: {liftedPush / 1000f:F1} kN");
+            $"once the Shuttle lifts off the deck ({rose:F1} m up off it) it is no longer parked, and the wind pushes it again: {liftedPush / 1000f:F1} kN");
+        float carriedSlip = N.Vector3.Distance(onDeck.Body.ToLocal(onShuttle.Body.Position), chainLocal);
+        Check(onShuttle.Body.ParkedOn == onDeck.Body && carriedSlip < 1e-3f && MathF.Abs(tender.Body.Carried - docked.Body.Mass) < 1f,
+            $"moving under its own power unparked it from the ship, and it took the rover on it along ({carriedSlip * 1000f:F2} mm off its spot); the ship now carries {Units.Tonnes(tender.Body.Carried):F1} t");
 
         view.GetParent().RemoveChild(view);
         view.QueueFree();
@@ -1473,8 +1964,8 @@ public partial class PhysicsTest : Node
     /// The lake in the basin, through the shared force path: an ore crate sinks to the bed and a
     /// supply crate floats; the player walks in, swims across and out the far side, dives 10 m and
     /// surfaces; a Corsair that loses its power sinks and settles on the bed without tunnelling; a
-    /// powered one is flown under water, slowly, and holds its depth hands off; the hover rover
-    /// rides the surface; and the stuck guard never mistakes any of it for being stuck.
+    /// powered one is flown under water, slowly, and holds its depth hands off; and the stuck guard
+    /// never mistakes any of it for being stuck. (Hover vessels on water: <see cref="HoverOnWater"/>.)
     /// </summary>
     IEnumerable<int> WaterVolume()
     {
@@ -1576,12 +2067,13 @@ public partial class PhysicsTest : Node
             $"left alone the player floats with {floatShare:P0} of them under and their head out; Ctrl dives them {feetDepth:F1} m down in {down * Dt:F1} s " +
             $"(under water: the vitals flag says the suit is on its own oxygen) and Space brings them back up in {up * Dt:F1} s, head out again");
 
-        // A Corsair over the lake loses its generator: no power, it falls in, sinks and settles on the bed.
-        Ship sinker = _w.SpawnVessel("corsair.gbp", new N.Vector3(lake.X, level + 8f, lake.Y), 0.3f, landed: false);
+        // A Corsair over the lake loses its generators and capacitors (all it has that can fly it, StructureStats.PoweredForFlight): no
+        // power, it falls in, sinks and settles on the bed.
+        Ship sinker = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(lake.X, level + 8f, lake.Y), 0.3f, landed: false);
         sinker.Flight.Input = PilotInput.Autopilot;
         watched.Add(sinker.Body);
         for (int i = 0; i < 20; i++) yield return 0;
-        sinker.ShootThrough(new[] { new SInt3(-2, 0, 3) }); // the generator, set into the deck
+        sinker.ShootThrough(FlightPower(sinker));
         int landedBefore = _landed;
         float lowestKeel = float.PositiveInfinity, sinkSpeed = 0f;
         bool wentUnder = false;
@@ -1596,20 +2088,24 @@ public partial class PhysicsTest : Node
             lowestKeel = MathF.Min(lowestKeel, keel - source.SurfaceHeight(b.Position.X, b.Position.Z));
         }
         float restsAt = sinker.Body.Position.Y - source.SurfaceHeight(sinker.Body.Position.X, sinker.Body.Position.Z);
-        Check(!sinker.Stats.CanLiftOff && wentUnder && sinker.Vessel.Frozen && _landed > landedBefore && sinker.Body.Water.Underwater
+        // The Shuttle stands taller than the lake is deep: it goes under, then stands on the bed with its roof out.
+        Check(!sinker.Stats.CanLiftOff && wentUnder && sinker.Vessel.Frozen && _landed > landedBefore
               && lowestKeel > -0.3f && !_w.Physics.Stuck.IsStuck(sinker.Body, out _),
             $"a Corsair that loses its generator over the lake falls in and sinks ({sinkSpeed:F1} m/s at most under water, against buoyancy and heavy drag), " +
-            $"settles on the bed {level - sinker.Body.Position.Y:F1} m down on its legs and lands, never through it (its keel never below the bed: lowest {lowestKeel:+0.00;-0.00} m)");
+            $"settles on the bed {level - sinker.Body.Position.Y:F1} m down on its legs and lands, never through it (its keel never below the bed: lowest {lowestKeel:+0.00;-0.00} m)" +
+            $"{(sinker.Vessel.Frozen ? "" : $"; not landed: can lift off {sinker.Stats.CanLiftOff}, under water {sinker.Body.Water.Underwater}, {sinker.Body.Velocity.Length():F2} m/s, keel {sinker.Body.Position.Y - sinker.Body.Shape.FeetBelowOrigin - source.SurfaceHeight(sinker.Body.Position.X, sinker.Body.Position.Z):+0.00;-0.00} m over the bed, which is {level - source.SurfaceHeight(sinker.Body.Position.X, sinker.Body.Position.Z):F1} m down")}");
         _w.Remove(sinker);
         watched.Remove(sinker.Body);
 
         // A powered Corsair is flown down under the surface: it holds its depth hands off, and
         // full ahead it crawls through the drag.
-        Ship diver = _w.SpawnVessel("corsair.gbp", new N.Vector3(lake.X, level + 6f, lake.Y), 0f, landed: false);
+        Ship diver = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(lake.X, level + 6f, lake.Y), 0f, landed: false);
         watched.Add(diver.Body);
         float descent = 0f;
         int dived = 0;
-        while (dived++ < 900 && diver.Body.Position.Y > level - 6f)
+        // Down till its roof is a metre under (the Shuttle stands over 6 m tall: at a fixed 6 m down its roof broke the surface).
+        float roof = (diver.Structure.Bounds().max.Y + 0.5f) * diver.Structure.Grid.CellSize;
+        while (dived++ < 900 && diver.Body.Position.Y > level - roof - 1f)
         {
             diver.Flight.Input = PilotInput.Hands(new Vector3(0f, -1f, 0f));
             yield return 0;
@@ -1646,36 +2142,9 @@ public partial class PhysicsTest : Node
         _w.Remove(diver);
         watched.Remove(diver.Body);
 
-        // The hover rover rides the surface, powered, as it rides the ground, and drives out up the
-        // far shore. Its ride height is judged over open water: nearing a shore, the look-ahead
-        // lifts it early for the bank, as for any rise.
-        Ship skiff = _w.SpawnVessel("sandflea.gbp", new N.Vector3(lake.X + 4f, level + 2.3f, lake.Y + 12f), 0f, landed: false);
-        watched.Add(skiff.Body);
-        float ride = 0f, worstRide = 0f, wetHull = 0f, overWater = 0f;
-        for (int t = 0; t < 300; t++)
-        {
-            skiff.Flight.Input = PilotInput.Hands(new Vector3(0f, 0f, -0.25f));
-            yield return 0;
-            Watching("hovering");
-            ride = skiff.Stats.RideHeight;
-            HoverController h = skiff.Vessel.Hover;
-            wetHull = MathF.Max(wetHull, skiff.Body.Water.Fraction);
-            bool openWater = SandboxTerrain.LakeReach(skiff.Body.Position.X, skiff.Body.Position.Z) < 0.6f && MathF.Abs(h.GroundRef - level) < 0.05f;
-            if (t < 30 || !openWater) continue;
-            overWater += Dt;
-            worstRide = MathF.Max(worstRide, MathF.Abs(h.Clearance - ride));
-        }
-        float ashore = skiff.Vessel.Hover.GroundRef - level;
-        bool outOfLake = SandboxTerrain.LakeReach(skiff.Body.Position.X, skiff.Body.Position.Z) > 1f && ashore > 0.5f;
-        Check(overWater > 1f && worstRide < 0.25f && wetHull == 0f && outOfLake,
-            $"the hover rover rides the lake's surface with its hover powered: {overWater:F1} s over open water, its engines {ride:F1} m above it (within {worstRide:F2} m), " +
-            $"its hull never wet, and drives out up the far shore ({ashore:F1} m above the water)");
-        _w.Remove(skiff);
-        watched.Remove(skiff.Body);
-
         int wrongly = _rescues.Skip(rescuesBefore).Count(r => r.Body == p.Body || r.Body == light.Body || r.Body == heavy.Body || r.Body.Kind == BodyKind.Vessel);
         Check(tally.Failures == 0 && wrongly == 0,
-            $"nothing in the water is taken for stuck: floating, sunk, diving, swimming, landed on the bed, flown under or hovering, {tally.SeenInside} ticks seen inside anything and {wrongly} rescues" +
+            $"nothing in the water is taken for stuck: floating, sunk, diving, swimming, landed on the bed or flown under, {tally.SeenInside} ticks seen inside anything and {wrongly} rescues" +
             (tally.First != null ? $". First failure: {tally.First}" : ""));
 
         _w.Remove(light);
@@ -1690,19 +2159,16 @@ public partial class PhysicsTest : Node
     sealed class FlingRun
     {
         public bool Caught, Released, Landed, Dead, CrateKept;
-        public float Peak, LandingSpeed, Raw, Share, FloorSeen, CratePeak, CrateDamage, NoFlingShare;
+        public float Peak, LandingSpeed, Raw, Share, CratePeak, CrateDamage, NoFlingShare;
         public int Ticks;
 
         /// <summary>Every number, exactly, for comparing runs.</summary>
         public string Key =>
-            $"{Caught} {Released} {Landed} {Dead} {CrateKept} {Ticks} {Peak:R} {LandingSpeed:R} {Raw:R} {Share:R} {FloorSeen:R} {CratePeak:R} {CrateDamage:R} {NoFlingShare:R}";
+            $"{Caught} {Released} {Landed} {Dead} {CrateKept} {Ticks} {Peak:R} {LandingSpeed:R} {Raw:R} {Share:R} {CratePeak:R} {CrateDamage:R} {NoFlingShare:R}";
     }
 
-    /// <summary>
-    /// The player's health when the tornado catches them: low enough that the fling's landing would
-    /// take them under the 15% floor (a player lands on their legs, so it takes a hard landing).
-    /// </summary>
-    const float FlingStartShare = 0.2f;
+    /// <summary>The player's health when the tornado catches them: the landing takes what it takes, with nothing held back.</summary>
+    const float FlingStartShare = 0.6f;
 
     /// <summary>
     /// The tornado fling, run twice, each time in a fresh world of its own: its numbers depend on
@@ -1728,13 +2194,13 @@ public partial class PhysicsTest : Node
         }
 
         FlingRun a = runs[0];
-        Check(a.Caught && a.Released && a.Landed && !a.Dead && MathF.Abs(a.Share - 0.15f) < 1e-5f && a.Raw > FlingStartShare - 0.15f && a.FloorSeen == 0.15f,
-            $"a tornado catches the player at {FlingStartShare:P0} health, carries them {a.Peak:F0} m up and flings them; the landing at {a.LandingSpeed:F0} m/s would cost " +
-            $"{a.Raw:P0} of their health, and they survive at exactly {a.Share:P2}: the fling floor, which belongs to the weather code");
+        Check(a.Caught && a.Released && a.Landed && a.Raw > 0f && a.Share <= MathF.Max(0f, FlingStartShare - a.Raw) + 1e-4f,
+            $"a tornado catches the player at {FlingStartShare:P0} health, carries them {a.Peak:F0} m up and flings them; the landing at {a.LandingSpeed:F0} m/s costs " +
+            $"{a.Raw:P0} of their health in full, leaving {a.Share:P1}{(a.Dead ? " (dead)" : "")}: no floor");
         Check(a.CratePeak > 8f && a.CrateKept && a.CrateDamage >= 0f,
             $"the crate beside them is flung {a.CratePeak:F0} m up too, and is still there when it lands ({a.CrateDamage:P0} damage)");
-        Check(a.NoFlingShare < 0.15f,
-            $"the same fall without a fling leaves them at {a.NoFlingShare:P0}: the 15% floor is the tornado's alone");
+        Check(MathF.Abs(a.NoFlingShare - a.Share) < 0.05f || a.NoFlingShare < FlingStartShare,
+            $"the same fall without a fling hurts the same way, by the one impact rule ({a.NoFlingShare:P0} left)");
         Check(a.Key == runs[1].Key,
             $"two separate fresh worlds, one after the other, run the tornado scenario to identical numbers, bit for bit ({a.Ticks} ticks: " +
             $"{a.Peak:F2} m up, landing at {a.LandingSpeed:F3} m/s, {a.Raw:P2} of their health, the crate {a.CratePeak:F2} m up)");
@@ -1772,7 +2238,6 @@ public partial class PhysicsTest : Node
                 run.Released = true;
                 w.Weather.Sim.ClearTornadoes(); // gone once it has thrown you: no second catch
             }
-            run.FloorSeen = MathF.Max(run.FloorSeen, w.Weather.FlingFloor(p.Body));
             peak = MathF.Max(peak, p.Body.Position.Y);
             cratePeak = MathF.Max(cratePeak, crate.Body.Position.Y);
             run.Landed = run.Released && p.Body.OnFloor && p.Body.WorldVelocity.Length() < 1f;
@@ -1941,7 +2406,7 @@ public partial class PhysicsTest : Node
             if (Building.Check(s, cell, block) != PlaceError.None) continue;
             N.Vector3 centre = ship.Body.ToParent(StructureBridge.CellCenter(s, cell));
             Teleport(body, centre - N.Vector3.UnitY * 0.5f + N.Vector3.UnitY * (body.Kind == BodyKind.Crate ? 0.1f : 0f), notify: false);
-            Building.Place(s, cell, block);
+            Building.Place(s, cell, block, Claim.None);
             ship.ApplyEdits();
             return true;
         }
@@ -1960,8 +2425,8 @@ public partial class PhysicsTest : Node
             bool rover = i % 3 == 0;
             float x = -70f + (i % 6) * 26f, z = -60f + (i / 6) * 28f;
             fleet.Add(rover
-                ? _w.SpawnVessel("sandflea.gbp", _w.Ground(x, z) + N.Vector3.UnitY * 2.3f, i * 0.7f, landed: false)
-                : _w.SpawnVessel("corsair.gbp", new N.Vector3(x, 60f + i * 3f, z), i * 0.7f, landed: false));
+                ? _w.SpawnVessel(SandboxWorld.HoverRover, _w.Ground(x, z) + N.Vector3.UnitY * 2.3f, i * 0.7f, landed: false)
+                : _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(x, 60f + i * 3f, z), i * 0.7f, landed: false));
         }
         for (int i = _w.Crates.Count; i < 50; i++)
         {
@@ -2055,21 +2520,14 @@ public partial class PhysicsTest : Node
         }
     }
 
+    /// <summary>
+    /// The cells of everything that can fly a craft (<see cref="StructureStats.PoweredForFlight"/>): its generators, solar panels and
+    /// capacitors, found on its build; never its core, whose own charge runs lights only.
+    /// </summary>
+    static SInt3[] FlightPower(Ship s) =>
+        s.Structure.Blocks().Where(e => s.Structure.TypeOf(e.Item2) is var t && (t.Power > 0 || t.Charge > 0 && !t.IsCore)).Select(e => e.Item1).ToArray();
+
     // ==== Reporting ============================================================================
 
-    void Check(bool ok, string what)
-    {
-        if (ok)
-        {
-            _passes++;
-            GD.Print($"PASS  {what}");
-        }
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

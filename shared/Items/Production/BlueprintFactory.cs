@@ -22,7 +22,6 @@ public sealed class FactoryQuote
     public double Seconds { get; init; }
     /// <summary>Blocks it has no bill for.</summary>
     public IReadOnlyList<string> Problems { get; init; }
-    public bool CanBuild => Problems.Count == 0 && Missing.IsEmpty;
 }
 
 public enum FactoryStartStatus { Started, Busy, Missing, UnknownBlocks, Empty }
@@ -48,7 +47,7 @@ public sealed class BlueprintFactory
     public MachineDef Def { get; }
     public ItemCatalogue Items { get; }
     public SharedStorage Storage { get; }
-    public WorldRules Rules { get; }
+    public GameRules Rules { get; }
     public int Version { get; private set; }
 
     public FactoryQuote Current { get; private set; }
@@ -61,7 +60,7 @@ public sealed class BlueprintFactory
     /// <summary>Raised when a blueprint is done: the world spawns its structure.</summary>
     public event Action<FactoryQuote> Finished;
 
-    public BlueprintFactory(ItemCatalogue items, MachineDef def, SharedStorage storage, WorldRules rules)
+    public BlueprintFactory(ItemCatalogue items, MachineDef def, SharedStorage storage, GameRules rules)
     {
         if (def.Kind != MachineKind.BlueprintFactory) throw new ArgumentException($"{def.Id} is not a blueprint factory");
         Items = items;
@@ -75,15 +74,15 @@ public sealed class BlueprintFactory
 
     public FactoryQuote Quote(string name, IEnumerable<BlockCount> blocks)
     {
-        var list = blocks.GroupBy(b => (b.BlockId, b.Small))
-            .Select(g => new BlockCount(g.Key.BlockId, g.Key.Small, g.Sum(b => b.Count)))
-            .OrderBy(b => b.BlockId, StringComparer.Ordinal).ThenBy(b => b.Small).ToList();
+        var list = blocks.GroupBy(b => b.BlockId)
+            .Select(g => new BlockCount(g.Key, g.Sum(b => b.Count)))
+            .OrderBy(b => b.BlockId, StringComparer.Ordinal).ToList();
         var problems = list.Where(b => !Items.Blocks.TryGet(b.BlockId, out _)).Select(b => $"no bill for block '{b.BlockId}'").ToList();
         var known = list.Where(b => Items.Blocks.TryGet(b.BlockId, out _)).ToList();
 
         Bill parts = Items.Blocks.Total(known);
         Expansion e = Items.Graph.Expand(parts, PaysIn);
-        double seconds = e.Seconds + known.Sum(b => Items.Blocks.AssemblySeconds(b.Small) * b.Count);
+        double seconds = e.Seconds + known.Sum(b => Items.Blocks.Get(b.BlockId).AssemblySeconds * b.Count);
         return new FactoryQuote
         {
             Name = name,

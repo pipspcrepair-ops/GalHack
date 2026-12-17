@@ -16,10 +16,6 @@ public enum CellMaterial : byte
 
 public static class CellMaterials
 {
-    public const int Count = 6;
-
-    public static bool IsSolid(this CellMaterial m) => m != CellMaterial.Air;
-
     public static string Label(this CellMaterial m) => m switch
     {
         CellMaterial.Soil => "Soil",

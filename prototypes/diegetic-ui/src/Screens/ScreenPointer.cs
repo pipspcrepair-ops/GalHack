@@ -1,4 +1,5 @@
 using System;
+using GalHack.Physics.Engine;
 using Godot;
 
 namespace DiegeticUi.Screens;
@@ -25,11 +26,8 @@ public partial class ScreenPointer : Node
     /// <summary>How far from your eyes a screen can be used, in metres.</summary>
     public float Reach { get; set; } = 2.8f;
 
-    /// <summary>Layers the screens' pick slabs are on.</summary>
-    public uint PickMask { get; set; } = WorldScreen.DefaultPickLayer;
-
-    /// <summary>Layers that block the aim (walls, machines), besides the screens.</summary>
-    public uint BlockMask { get; set; } = 1;
+    /// <summary>The queries of the world the screens are in (the one drawn), or null: the camera's.</summary>
+    public Func<WorldQuery> QueryOf { get; set; }
 
     /// <summary>The cursor's height on your view, in window pixels, at any distance.</summary>
     public float CursorPixels { get; set; } = 26;
@@ -142,9 +140,8 @@ public partial class ScreenPointer : Node
     /// <summary>The screen whose glass the aim meets first, within reach and from the front, or null.</summary>
     WorldScreen Pick(Vector3 origin, Vector3 direction)
     {
-        var query = PhysicsRayQueryParameters3D.Create(origin, origin + direction * Reach, PickMask | BlockMask);
-        Godot.Collections.Dictionary hit = Camera.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count == 0 || hit["collider"].AsGodotObject() is not Node collider || !collider.HasMeta("focus_target")) return null;
+        WorldQuery world = QueryOf?.Invoke() ?? WorldQuery.Of(Camera);
+        if (!world.Ray(origin, origin + direction * Reach, Mask.Screens, out QueryHit hit) || hit.Collider is not Node collider || !collider.HasMeta("focus_target")) return null;
         if (collider.GetMeta("focus_target").AsGodotObject() is not WorldScreen screen || !screen.IsVisibleInTree()) return null;
         return (origin - screen.GlobalPosition).Dot(screen.GlobalBasis.Z) > 0 ? screen : null;
     }

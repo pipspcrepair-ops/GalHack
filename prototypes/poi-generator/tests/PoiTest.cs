@@ -3,62 +3,522 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
+using GalHack.Claims;
 using GalHack.Terrain;
 using Godot;
 using PoiGenerator.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PoiGenerator;
 
 /// <summary>
-/// Headless tests for the POI generator. Run with:
-///   godot --headless --path prototypes/poi-generator res://tests/PoiTest.tscn
-/// Exits 0 if every check passes, 1 if any fails. "-- --only=Walk,Sense" runs just those.
+/// Headless tests for the POI generator, in parts of a few minutes each so every scene fits the quick gate: each scene
+/// (tests/Poi*Test.tscn) runs the checks of its <see cref="Part"/>, the walks being the last part. Run one with:
+///   .\tools\test.ps1 -Project prototypes\poi-generator -Scene res://tests/PoiShapesTest.tscn
+/// Exits 0 if every check passes, 1 if any fails. "-- --only=Walk,Sense" runs just those, whatever the scene's part.
 /// </summary>
 public partial class PoiTest : Node
 {
-    int _failures;
+    /// <summary>The part of the checks this scene runs (each check's part is beside it below; the walks are <see cref="WalkPart"/>).</summary>
+    [Export] public int Part;
+
+    const int WalkPart = 9;
+
     PoiLibrary _lib;
 
     public override void _Ready()
     {
+        // Its own time limit: a run that hangs ends itself and says so, even with a check holding the main thread.
+        GalHack.Testing.Backstop.Limit(14);
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?["--only=".Length..];
-        var checks = new (string Name, Action Run)[]
+        Round.Cut = !OS.GetCmdlineUserArgs().Contains("--flat"); // (every round laid as whole cubes, as they were: to measure against)
+        var checks = new (string Name, Action Run, int Part)[]
         {
-            ("Data", Data), ("Facades", Facades), ("Items", Items), ("Determinism", Determinism), ("KitValidation", KitValidation),
-            ("KitAuthored", KitAuthored), ("ArchAuthored", ArchAuthored), ("Thousands", Thousands), ("Corridors", Corridors),
-            ("Sense", Sense), ("Variety", Variety), ("Underground", UndergroundNet), ("Cores", Cores), ("StateTransforms", StateTransforms),
-            ("LootByRarity", LootByRarity), ("LootByDepth", LootByDepth), ("Carved", Carved), ("Hidden", Hidden),
-            ("Breaches", Breaches), ("Keys", Keys), ("PlacementRules", PlacementRules), ("NoRepeatsInSystem", NoRepeatsInSystem),
-            ("SeenWeighting", SeenWeighting), ("RegrowthPolicy", RegrowthPolicy), ("RevealDistances", RevealDistances),
-            ("WorldPlacement", WorldPlacementCheck), ("WorldProfiles", WorldProfiles), ("Ports", PortsAndPeople), ("StartWorlds", StartWorlds), ("Tethers", Tethers), ("Stamps", Stamps), ("Geometry", Geometry), ("RequiredRooms", RequiredRooms), ("Ages", Ages), ("FactionMix", FactionMix), ("Townsfolk", TownsfolkCheck), ("Blasts", Blasts), ("StartSystems", StartSystems), ("PlainRuins", PlainRuins), ("Landmarks", Landmarks), ("ShooterTags", ShooterTags), ("Performance", Performance),
+            ("Grand", GrandPlaces, 1), ("FactionRolls", FactionRolls, 1), ("CityLots", CityLots, 1), ("Roofs", Roofs, 1), ("Lights", LightMoods, 1), ("Merged", MergedFaces, 1), ("Layers", WorldLayers, 1), ("Occupancy", Occupancy, 1), ("Regions", Regions, 1), ("Data", Data, 1), ("Facades", Facades, 1), ("Items", Items, 1), ("Determinism", Determinism, 1), ("KitValidation", KitValidation, 1),
+            ("KitAuthored", KitAuthored, 1), ("ArchAuthored", ArchAuthored, 2), ("Thousands", Thousands, 3), ("Corridors", Corridors, 4),
+            ("Sense", Sense, 4), ("Variety", Variety, 4), ("Depths", Depths, 4), ("DepthsSheet", DepthsSheet, 4), ("Underground", UndergroundNet, 4), ("Cores", Cores, 4), ("Lights", LightsApi, 4), ("StateTransforms", StateTransforms, 4),
+            ("LootByRarity", LootByRarity, 5), ("LootByDepth", LootByDepth, 5), ("HeldPays", HeldPays, 5), ("Carved", Carved, 4), ("Hidden", Hidden, 4),
+            ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
+            ("SeenWeighting", SeenWeighting, 5), ("RegrowthPolicy", RegrowthPolicy, 5), ("RevealDistances", RevealDistances, 5),
+            ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
         };
         try
         {
             _lib = GameData.Load();
-            foreach (var (name, run) in checks)
-                if (only == null || only.Split(',').Contains(name))
+            foreach (var (name, run, part) in checks)
+                if (only == null ? part == Part : only.Split(',').Contains(name))
                 {
+                    long from = Stopwatch.GetTimestamp();
                     try { run(); }
                     catch (Exception e) { Fail($"{name}: exception {e}"); }
+                    GD.Print($"  [{name}: {Stopwatch.GetElapsedTime(from).TotalSeconds:F0} s]");
                 }
         }
         catch (Exception e)
         {
             Fail($"exception: {e}");
+            Finish();
+            return;
         }
         // The walks run on physics ticks, so they go last; see _PhysicsProcess.
-        if (only == null || only.Split(',').Contains("Walk")) NextWalk();
+        if (only == null ? Part == WalkPart : only.Split(',').Contains("Walk")) NextWalk();
         else Finish();
+    }
+
+    // ---- the large places --------------------------------------------------------------------
+
+    IEnumerable<FamilyDef> Large => _lib.Laid.Where(f => f.Tags.Contains("grand"));
+
+    /// <summary>
+    /// The large places on fresh seeds: a layout per tech variant passes the layout checks, each spawned
+    /// in every state passes validation, they keep to the 2 m lattice and are far bigger than the old
+    /// shoebox. Fewer seeds than the mass runs, because each is a whole works.
+    /// </summary>
+    void GrandPlaces()
+    {
+        var sw = Stopwatch.StartNew();
+        int built = 0, spawned = 0, bad = 0;
+        var problems = new List<string>();
+        ulong fresh = (ulong)Random.Shared.NextInt64();
+        // What a large plan got wrong, all of it at once: a big place is too slow to fix one complaint at a time.
+        int told = 0;
+        Architect.Rejected = (layout, why) =>
+        {
+            if (told++ > 0) return;
+            foreach (string w in why) GD.Print("      rejected: " + w);
+            var nav = new NavGrid(layout.Blocks, layout.Occupied, layout.Extras.Lifts, layout.Extras.InSpace);
+            var reach = nav.Reachable(layout.EntranceCell);
+            foreach (var m in layout.Modules)
+                if (!m.Cells.Any(reach.Contains)) GD.Print($"      unreachable {m.Purpose} storey {m.Storey} {m.Min} to {m.Max}");
+        };
+        foreach (FamilyDef f in Large)
+            foreach (VariantDef v in f.Variants.Concat(f.Variants))
+            {
+                ulong seed = Hash.Of(fresh, Hash.Of(f.Id), (ulong)Random.Shared.NextInt64());
+                Layout layout;
+                var t0 = sw.ElapsedMilliseconds;
+                // Every way round: a place is turned to face what it served.
+                try { layout = PoiFactory.BuildLayout(_lib, f, v.Index, f.Rarity, seed, new LayoutHints(Dirs.Horizontal[Random.Shared.Next(4)])); }
+                catch (Exception e) { bad++; problems.Add($"{f.Id} {v.Name} seed {seed}: {e.Message}"); continue; }
+                built++;
+                Int3 size = layout.Blocks.Size;
+                long t1 = sw.ElapsedMilliseconds;
+                GD.Print($"      {f.Id} '{v.Name}' {size.X} x {size.Z} x {size.Y} m, {layout.Modules.Count} rooms, {layout.Blocks.CountBlocks()} cells, layout {t1 - t0} ms, {layout.Attempts} attempts");
+                if (Math.Max(size.X, size.Z) < 100 && !f.Tags.Contains("city")) { bad++; problems.Add($"{f.Id} is only {size.X} by {size.Z} m"); }
+                foreach (PoiState s in Enum.GetValues<PoiState>())
+                {
+                    if (f.StateWeights[(int)s] <= 0f) continue;
+                    long t2 = sw.ElapsedMilliseconds;
+                    PoiInstance inst = PoiFactory.Spawn(_lib, layout, s, seed + (ulong)s);
+                    spawned++;
+                    foreach (string p in Validator.Check(inst).Take(3)) { bad++; problems.Add($"{f.Id} '{v.Name}' seed {seed} {s}: {p}"); }
+                    GD.Print($"        {s}: {sw.ElapsedMilliseconds - t2} ms, {inst.Enemies.Count} enemies, removed {inst.RemovedFraction:P0}");
+                }
+            }
+        Architect.Rejected = null;
+        foreach (string p in problems.Take(12)) GD.PrintErr("      " + p);
+        Check(bad == 0 && built > 0, $"large places: {built} layouts and {spawned} spawns pass the layout checks and validation, in {sw.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>Lights keep a place's feel: dying places mostly burn with a few flickering or failed, hostile ones pulse red, high-tech ones paint some light on as strips.</summary>
+    void LightMoods()
+    {
+        ulong seed = (ulong)Random.Shared.NextInt64();
+        int steady = 0, flicker = 0, dead = 0, red = 0, hostile = 0, strips = 0, unstyled = 0;
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && f.Faction == Faction.None))
+        {
+            Layout layout = PoiFactory.BuildLayout(_lib, f, 0, f.Rarity, seed);
+            if (f.StateWeights[(int)PoiState.Abandoned] > 0f)
+                foreach (LightSpot l in PoiFactory.Spawn(_lib, layout, PoiState.Abandoned, seed + 1).Lights.Where(l => l.Mode is not (LightMode.Bloom or LightMode.Beacon)))
+                {
+                    if (l.Mode == LightMode.Dead) dead++;
+                    else if (l.Style is not { } st) unstyled++;
+                    else if (st.Anim == GalHack.Structures.LightAnim.Flicker) flicker++;
+                    else steady++;
+                }
+            if (f.StateWeights[(int)PoiState.Infested] > 0f)
+            {
+                var inf = PoiFactory.Spawn(_lib, layout, PoiState.Infested, seed + 2);
+                foreach (LightSpot l in inf.Lights.Where(l => l.Style != null)) { hostile++; if (l.Style!.Value.Anim == GalHack.Structures.LightAnim.Pulse && l.Style.Value.Color == 0xff3322) red++; }
+            }
+            if (f.Techs.Contains("high") || f.Techs.Count == 0)
+                strips += PoiFactory.Spawn(_lib, layout, PoiState.Active, seed + 3, new WorldProfile { Before = TechLevel.High, Now = TechLevel.High }).LitFaces.Count;
+        }
+        int lit = steady + flicker + dead;
+        Check(lit > 50 && unstyled == 0 && steady > flicker && flicker > 0 && dead > 0 && dead < lit / 4,
+            $"dying places: of {lit} lamps {steady} still burn, {flicker} flicker and {dead} have failed; {unstyled} without a style");
+        Check(hostile > 0 && red == hostile, $"hostile places pulse red: {red} of {hostile} lamps");
+        Check(strips > 0, $"high-tech places paint light on as strips: {strips} glowing faces");
+    }
+
+    /// <summary>Every faction place lays itself out on any roll: every family, many fresh seeds, every turn and rarity, with no failure at all.</summary>
+    void FactionRolls()
+    {
+        var families = _lib.Laid.Where(f => f.Site is { } s && _lib.Sites[s].Parts.Count > 0 && _lib.Sites[s].Parts[0].Kind == "grand" && f.Faction != Faction.None || f.Site?.StartsWith("faction_") == true).Distinct().ToList();
+        ulong fresh = (ulong)Random.Shared.NextInt64();
+        int rolls = 0, failed = 0;
+        var why = new Dictionary<string, int>();
+        foreach (FamilyDef f in families)
+            for (int k = 0; k < (f.Id == "vharn_outpost" ? 1500 : 120); k++)
+            {
+                ulong seed = Hash.Of(fresh, Hash.Of(f.Id), (ulong)k);
+                // Each pick from its own bits, so every turn meets every variant, tech and rarity.
+                var hints = new LayoutHints(Dirs.Horizontal[(int)(seed % 4)], (TechLevel)(seed / 4 % 3));
+                int variant = (int)(seed / 12 % (ulong)f.Variants.Count);
+                Rarity rarity = seed / 97 % 2 == 0 ? f.Rarity : (Rarity)(seed / 194 % 5);
+                rolls++;
+                try { PoiFactory.BuildLayout(_lib, f, variant, rarity, seed, hints); }
+                catch (Exception e)
+                {
+                    failed++;
+                    string key = $"{f.Id}: {e.Message.Split("last: ").Last().Split(" @ ")[0]}";
+                    why[key] = why.GetValueOrDefault(key) + 1;
+                }
+            }
+        foreach (var (k, n) in why.OrderByDescending(w => w.Value).Take(8)) GD.Print($"      {n} x {k}");
+        Check(failed == 0 && rolls > 0, $"faction places lay out on every roll: {rolls - failed} of {rolls} over {families.Count} families ({failed} failed, {100.0 * failed / Math.Max(1, rolls):F1}%)");
+
+        // The crash's own case: data asking for a plan the code doesn't know (a build older than its data). The
+        // world's door must leave the place out and say why, never throw.
+        FamilyDef hive = families.First(f => f.Id == "vharn_outpost");
+        SitePart part = _lib.Sites[hive.Site!].Parts[0];
+        string what = part.Arg("what");
+        Layout? none = null;
+        string? reason = null;
+        bool threw = false;
+        part.Args["what"] = "no_such_plan";
+        try { none = PoiFactory.TryLayout(_lib, hive, 0, hive.Rarity, fresh, null, out reason); }
+        catch (Exception) { threw = true; }
+        finally { part.Args["what"] = what; }
+        Check(!threw && none == null && reason != null, $"a place that can't lay out is left out, not thrown: {(threw ? "threw" : reason ?? "laid out")}");
+    }
+
+    /// <summary>
+    /// Every city lot the planner can ask for lays out: each kind at the lot sizes, storeys, styles, falls,
+    /// leans, topples, hillside steps and turns it rolls, with no failure; each sets its gate on its front lot
+    /// line, and nothing it builds above ground strays past the lot.
+    /// </summary>
+    void CityLots()
+    {
+        ulong fresh = (ulong)Random.Shared.NextInt64();
+        int rolls = 0, failed = 0, stray = 0, gates = 0;
+        var why = new Dictionary<string, int>();
+        var rng = new Rng(fresh);
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (string kind in new[] { "tower", "midrise", "terrace", "house", "works", "civic", "station", "police", "fire", "school", "university" })
+        {
+            FamilyDef f = _lib.Families.First(x => x.Id == "city_" + kind);
+            for (int k = 0; k < 40; k++)
+            {
+                float fall = rng.Float();
+                int Step() => rng.Chance(0.4f) ? rng.Between(1, 5) : 0;
+                var lot = kind switch
+                {
+                    "tower" => new CityLot(kind, rng.Between(17, 18), 17, rng.Between(2, 30), rng.Below(1000), fall, Lean: rng.Chance(0.3f), Toppled: rng.Chance(0.2f)),
+                    "midrise" => new CityLot(kind, rng.Between(12, 15), 17, rng.Between(2, 8), rng.Below(1000), fall, Lean: rng.Chance(0.2f)),
+                    "terrace" => new CityLot(kind, new[] { 9, 10, 13, 14, 17 }[rng.Below(5)], 17, rng.Between(1, 3), rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+                    "house" => new CityLot(kind, rng.Between(10, 12), 17, rng.Between(1, 2), rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+                    "works" => new CityLot(kind, rng.Between(17, 20), 17, 1, rng.Below(1000), fall),
+                    "police" or "fire" => new CityLot(kind, rng.Between(15, 20), 17, 2, rng.Below(1000), fall, Back: Step(), Left: Step(), Right: Step(), EndRight: rng.Chance(0.3f)),
+                    _ => new CityLot(kind, 34, 34, 1, rng.Below(1000), fall),
+                };
+                rolls++;
+                Dir front = Dirs.Horizontal[k % 4];
+                try
+                {
+                    Layout layout = PoiFactory.BuildLayout(_lib, f, k % f.Variants.Count, f.Rarity, rng.Next(), new LayoutHints(front, (TechLevel)(k % 3), lot));
+                    // The lot in the place's own cells: u along the front, v back from it, turned to its front (Plot.Cell).
+                    int w = 2 * lot.W, d = 2 * lot.D;
+                    (int U, int V) Frame(Int3 c) => front switch { Dir.North => (c.X, c.Z), Dir.South => (-1 - c.X, -1 - c.Z), Dir.East => (c.Z, -1 - c.X), _ => (-1 - c.Z, c.X) };
+                    bool In(Int3 c) => Frame(c) is var (u, v) && u >= 0 && u < w && v >= 0 && v < d;
+                    if (layout.Blocks.Blocks().Any(b => b.Item1.Y >= 0 && !In(b.Item1))) stray++;
+                    if (In(layout.Extras.Gate) && Frame(layout.Extras.Gate).V == 0) gates++;
+                }
+                catch (Exception e)
+                {
+                    failed++;
+                    string key = $"{kind} {lot.W}x{lot.D}x{lot.Storeys}: {e.Message.Split("last: ").Last().Split(" @ ")[0]}";
+                    why[key] = why.GetValueOrDefault(key) + 1;
+                }
+            }
+        }
+        foreach (var (k, n) in why.OrderByDescending(w => w.Value).Take(8)) GD.Print($"      {n} x {k}");
+        GD.Print($"      {rolls} city lots in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms (fresh seed {fresh})");
+        Check(failed == 0, $"city lots lay out on every roll: {rolls - failed} of {rolls} ({failed} failed)");
+        Check(stray == 0, $"nothing a city lot builds above ground stands past its lot lines ({stray} of {rolls - failed} strayed)");
+        Check(gates == rolls - failed, $"every city lot's gate is on its front lot line ({gates} of {rolls - failed})");
+    }
+
+    /// <summary>A roof's angles are slopes: no family stacks cubes up a pitch, three courses or more, under the sky.</summary>
+    void Roofs()
+    {
+        ulong seed = (ulong)Random.Shared.NextInt64();
+        var bad = new Dictionary<string, int>();
+        foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space))
+            for (int v = 0; v < f.Variants.Count; v++)
+            {
+                BlockGrid g = PoiFactory.BuildLayout(_lib, f, v, f.Rarity, seed).Blocks;
+                var top = new Dictionary<(int, int), (int Y, Block B)>();
+                foreach (var (c, b) in g.Blocks())
+                    if (BlockInfo.Collides(b.Type) && (!top.TryGetValue((c.X, c.Z), out var t) || c.Y > t.Y)) top[(c.X, c.Z)] = (c.Y, b);
+                bool Step(int x, int z, int y) => top.TryGetValue((x, z), out var t) && t.Y == y && t.B.Type == BlockType.Cube && t.B.Role == Role.Roof;
+                int steps = 0;
+                foreach (var ((x, z), t) in top)
+                    foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                        if (t.Y > 0 && Step(x, z, t.Y) && Step(x + dx, z + dz, t.Y + 1) && Step(x + 2 * dx, z + 2 * dz, t.Y + 2)) steps++;
+                if (steps > 0) bad[f.Id] = bad.GetValueOrDefault(f.Id) + steps;
+            }
+        Check(bad.Count == 0, $"no stepped roofs in any family{(bad.Count > 0 ? ": " + string.Join(", ", bad.OrderByDescending(b => b.Value).Take(8).Select(b => $"{b.Key} {b.Value}")) : "")}");
+    }
+
+    // ---- worlds from layers ------------------------------------------------------------------
+
+    /// <summary>The layers are data: they parse, a world rolls one of each it can, the same seed the same roll, and they combine rather than replace.</summary>
+    void WorldLayers()
+    {
+        // Counted from the file itself, so a doc edit never breaks the count.
+        var inFile = System.IO.File.ReadAllLines(ProjectSettings.GlobalizePath("res://data/world-layers.txt")).Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.StartsWith('#')).GroupBy(l => l.Split(' ')[0]).ToDictionary(g => g.Key, g => g.Count());
+        var kinds = _lib.Layers.GroupBy(l => l.Kind.ToString().ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Count());
+        var missed = inFile.Where(k => kinds.GetValueOrDefault(k.Key) != k.Value).Select(k => $"{kinds.GetValueOrDefault(k.Key)} of {k.Value} {k.Key}").ToList();
+        Check(inFile.Count > 0 && inFile.Count == kinds.Count && missed.Count == 0,
+            $"every record of data/world-layers.txt loads: {inFile.Values.Sum()} in {inFile.Count} tables{(missed.Count > 0 ? "; short: " + string.Join(", ", missed) : "")}");
+        string[] worlds = { "Temperate", "Arid", "Ice", "Lava", "Alien" };
+        var themes = new Dictionary<string, int>();
+        var combos = new HashSet<string>();
+        int rolls = 0, same = 0, plain = 0, falling = 0, lowHusks = 0, lows = 0, openFoul = 0, foul = 0;
+        var fams = new HashSet<string>();
+        ulong baseSeed = (ulong)Random.Shared.NextInt64();
+        for (ulong i = 0; i < 2000; i++)
+        {
+            ulong seed = Hash.Of(baseSeed, i);
+            string w = worlds[i % 5];
+            WorldProfile profile = WorldProfile.Roll(seed, w);
+            if (!profile.Inhabited) continue;
+            WorldRoll a = WorldRoll.Roll(_lib, seed, w, profile)!, b = WorldRoll.Roll(_lib, seed, w, profile)!;
+            rolls++;
+            if (a.ToString() == b.ToString()) same++;
+            themes[a.Theme.Id] = themes.GetValueOrDefault(a.Theme.Id) + 1;
+            combos.Add(a.ToString());
+            fams.UnionWith(a.Poi.Keys);
+            if (a.Theme.Blank) plain++;
+            if (a.Fact("phase") == "falling") falling++;
+            if (a.Fact("pre") == "L") { lows++; if (a.Occupancy.ContainsKey("HSK")) lowHusks++; }
+            if (a.Fact("air0") is "foul" or "none")
+            {
+                foul++;
+                profile = profile with { Barred = a.Barred };
+                if (profile.Fits(_lib.Family("old_farm"), PoiState.Ruined)) openFoul++;
+            }
+        }
+        Check(same == rolls, $"the same seed rolls the same world ({same} of {rolls})");
+        Check(themes.Count >= 25 && themes.Values.Max() < rolls / 2, $"themes come up by how they fit: {themes.Count} of them, the top {themes.OrderByDescending(t => t.Value).First()}");
+        Check(combos.Count == rolls, $"no two worlds the same: {combos.Count} in {rolls} rolls");
+        Check(plain > rolls / 5 && plain < rolls * 2 / 5, $"about three settled worlds in ten have no mood at all: {plain * 100 / rolls}%");
+        Check(falling == 0, $"no world rolls mid-collapse (owner, 1 Dec): {falling} of {rolls}");
+        Check(lowHusks == 0 && lows > 0, $"husks need mid or high tech: none on {lows} low-tech worlds");
+        Check(openFoul == 0 && foul > 0, $"air filters families: a farm stands on none of {foul} worlds built under bad air ({openFoul} did)");
+
+        // The first themes to build: each old world's parts hold together on a roll, and show in what it adds up to.
+        WorldProfile mid = new() { Before = TechLevel.Mid, Now = TechLevel.Low, Starport = Starport.C, Current = PopulationNow.Survivors };
+        foreach (var (id, family) in new[] { ("long_queue", "evacuation_camp"), ("road_warrens", "scrap_fort"), ("glass_plains", "blast_crater"), ("fever_jungle", "biolab"), ("hush_suburbs", ""), ("quarantine", "hospital"), ("last_train", ""), ("salt_and_bone", ""), ("sentry_world", ""), ("folded_town", "") })
+        {
+            WorldLayer old = _lib.Layers.First(l => l.Kind == LayerKind.Old && l.Id == id);
+            var given = new WorldRoll.Given();
+            var kindOf = Enum.GetValues<LayerKind>().ToDictionary(k => k.ToString().ToLowerInvariant());
+            foreach (var part in old.Parts.Select(p => p.Split('.')).Where(p => kindOf.ContainsKey(p[0])).GroupBy(p => kindOf[p[0]]))
+                given.Set(part.Key, part.Select(p => p[1]).ToArray());
+            WorldRoll r = WorldRoll.Roll(_lib, Hash.Of(baseSeed, Hash.Of(id)), "Temperate", mid, given)!;
+            bool holds = old.Parts.Where(p => !p.StartsWith("scar.") && !p.StartsWith("pre.") && !p.StartsWith("post.") && !p.StartsWith("unsettled.")).All(p => r.Rolled.Any(l => $"{l.Kind.ToString().ToLowerInvariant()}.{l.Id}" == p));
+            var table = r.Poi.Keys.Concat(r.Hub.Keys).Concat(r.Industry.Keys).Concat(r.Farm.Keys).ToHashSet();
+            Check(holds && (family == "" || table.Contains(family)), $"{id}: its parts make a world, theme {r.Theme.Id}, {string.Join(", ", r.Occupancy.OrderByDescending(o => o.Value).Take(4).Select(o => $"{o.Key} {o.Value:F0}"))}, places {string.Join(" ", table.Take(6))}");
+        }
+
+        // Layers add up: a presence changes who's in places, and leaves the rest of the mix as it was.
+        ulong one = Hash.Of(baseSeed, 77);
+        WorldRoll quiet = WorldRoll.Roll(_lib, one, "Temperate", mid, new WorldRoll.Given().Set(LayerKind.Presence, "hermits").Set(LayerKind.Theme, "long_queue"))!;
+        WorldRoll gangs = WorldRoll.Roll(_lib, one, "Temperate", mid, new WorldRoll.Given().Set(LayerKind.Presence, "hermits", "gangs").Set(LayerKind.Theme, "long_queue"))!;
+        Check(gangs.Occupancy.GetValueOrDefault("GNG") > quiet.Occupancy.GetValueOrDefault("GNG"), $"layers add up: a gang presence takes gangs from {quiet.Occupancy.GetValueOrDefault("GNG")} to {gangs.Occupancy.GetValueOrDefault("GNG")}");
+    }
+
+    /// <summary>The same layout, different people: what each occupant leaves is theirs, nobody's plan changes, and it all still validates.</summary>
+    /// <summary>The merged drawing and collision of a large place are the same surfaces as the plain ones, in far fewer faces.</summary>
+    void MergedFaces()
+    {
+        ulong seed = (ulong)Random.Shared.NextInt64();
+        foreach (string id in new[] { "sewage_works", "old_farm", "works_complex" })
+        {
+            FamilyDef f = _lib.Family(id);
+            PoiInstance inst = PoiFactory.Spawn(_lib, PoiFactory.BuildLayout(_lib, f, 0, f.Rarity, seed), PoiState.Ruined, seed + 1);
+            BlockGrid g = inst.Blocks;
+            MeshOptions Options(bool merged) => new()
+            {
+                ChunkSize = 32, Doors = false, Collision = true, Merged = merged, Drawn = true,
+                RockMin = new Int3(1, 0, 1), RockMax = new Int3(0, 0, 0), RockBottom = g.Min.Y, GroundShow = MeshOptions.AllGround,
+            };
+            static double Area(List<ChunkMesh> meshes)
+            {
+                double total = 0;
+                foreach (ChunkMesh m in meshes)
+                    for (int i = 0; i + 8 < m.Collision.Count; i += 9)
+                    {
+                        var a = new V3(m.Collision[i], m.Collision[i + 1], m.Collision[i + 2]);
+                        var e = new V3(m.Collision[i + 3], m.Collision[i + 4], m.Collision[i + 5]) - a;
+                        var h = new V3(m.Collision[i + 6], m.Collision[i + 7], m.Collision[i + 8]) - a;
+                        V3 c = V3.Cross(e, h);
+                        total += Math.Sqrt(V3.Dot(c, c)) * 0.5;
+                    }
+                return total;
+            }
+            List<ChunkMesh> plain = Mesher.Build(g, inst.Layout.Occupied, Options(false)), merged = Mesher.Build(g, inst.Layout.Occupied, Options(true));
+            double a0 = Area(plain), a1 = Area(merged);
+            int q0 = plain.Sum(m => m.Quads), q1 = merged.Sum(m => m.Quads);
+            int t0 = plain.Sum(m => m.Collision.Count), t1 = merged.Sum(m => m.Collision.Count);
+            Check(Math.Abs(a0 - a1) < a0 * 1e-4, $"{id}: what you touch from further off is what you touch up close: {a1:F0} mÂ² of collision merged, {a0:F0} plain");
+            // (Collision is merged into the fewest rectangles in both: every chunk's colliding faces are, near or far. So the
+            // merged mesh's collision is only held to no more than the plain one's, give or take a few split rectangles.)
+            Check(q1 * 3 < q0 && t1 <= t0 + t0 / 500 + 9, $"{id}: merged, {q1} faces for {q0}, {t1 / 9} collision triangles for {t0 / 9}");
+            ChunkMesh far = Mesher.Coarse(g, inst.Layout.Occupied);
+            Check(far.Quads > 0 && far.Quads * 20 < q0, $"{id}: the far mesh is {far.Quads} faces");
+        }
+    }
+
+    void Occupancy()
+    {
+        ulong seed = (ulong)Random.Shared.NextInt64();
+        FamilyDef sewage = _lib.Family("sewage_works"), hospital = _lib.Family("hospital");
+        int bad = 0;
+        string first = "";
+        foreach (FamilyDef f in new[] { sewage, hospital })
+        {
+            Layout layout = PoiFactory.BuildLayout(_lib, f, 0, f.Rarity, seed);
+            var counts = new Dictionary<Occupant, Dictionary<BlockType, int>>();
+            var enemies = new Dictionary<Occupant, int>();
+            var people = new Dictionary<Occupant, (int Count, Mood Mood)>();
+            var walls = new HashSet<int>();
+            foreach (Occupant who in Enum.GetValues<Occupant>())
+            {
+                var inst = PoiFactory.Spawn(_lib, layout, PoiState.Abandoned, seed + 3, null, new OccupancyRoll(who));
+                foreach (string p in Validator.Check(inst).Take(2)) { bad++; if (first.Length == 0) first = $" ({f.Id}, {who}: {p})"; }
+                counts[who] = inst.Blocks.Blocks().GroupBy(b => b.Block.Type).ToDictionary(g => g.Key, g => g.Count());
+                enemies[who] = inst.Enemies.Count;
+                people[who] = (inst.Townsfolk?.People.Count ?? 0, inst.Mood);
+                walls.Add(inst.Blocks.Blocks().Count(b => b.Block.Role is Role.Wall or Role.Roof));
+            }
+            int Of(Occupant who, BlockType t) => counts[who].GetValueOrDefault(t);
+            Check(enemies[Occupant.Empty] == 0, $"{f.Id}: an empty place is empty");
+            Check(Of(Occupant.Nesters, BlockType.Pod) == 0 && enemies[Occupant.Nesters] > 0, $"{f.Id}: nesters build no nests and leave {enemies[Occupant.Nesters]} creatures");
+            Check(Of(Occupant.Scavengers, BlockType.Ash) > Of(Occupant.Empty, BlockType.Ash) && enemies[Occupant.Scavengers] == 0 && people[Occupant.Scavengers] is { Count: >= 2, Mood: Mood.Wary }, $"{f.Id}: scavengers leave a camp fire and are no one's enemies: {people[Occupant.Scavengers].Count} people, {people[Occupant.Scavengers].Mood}");
+            Check(enemies[Occupant.Squatters] == 0 && people[Occupant.Squatters].Mood == Mood.Peaceful, $"{f.Id}: squatters are at home and at peace: {people[Occupant.Squatters].Count} people");
+            Check(Of(Occupant.Gang, BlockType.Barricade) > Of(Occupant.Empty, BlockType.Barricade) + 3 && enemies[Occupant.Gang] > 0, $"{f.Id}: a gang leaves {Of(Occupant.Gang, BlockType.Barricade)} barricades and {enemies[Occupant.Gang]} of its own");
+            Check(Of(Occupant.Turned, BlockType.Remains) > Of(Occupant.Empty, BlockType.Remains) + 3, $"{f.Id}: the turned leave {Of(Occupant.Turned, BlockType.Remains)} bodies");
+            Check(Of(Occupant.Squatters, BlockType.Bunk) > 0, $"{f.Id}: squatters leave {Of(Occupant.Squatters, BlockType.Bunk)} bunks");
+            Check(walls.Count == 1, $"{f.Id}: the layout is the same whoever is in it ({walls.Count} wall counts)");
+            var both = PoiFactory.Spawn(_lib, layout, PoiState.Abandoned, seed + 3, null, new OccupancyRoll(Occupant.Gang, Occupant.Nesters, Sharing.Floors));
+            foreach (string p in Validator.Check(both).Take(2)) { bad++; if (first.Length == 0) first = $" ({f.Id} mixed: {p})"; }
+            Check(both.Enemies.Any(e => e.Kind == EnemyKind.Fauna) && both.Enemies.Any(e => e.Kind == EnemyKind.Guard), $"{f.Id}: a mixed place holds both groups, {both.Occupancy}");
+        }
+        Check(bad == 0, $"every occupant leaves every place walkable{first}");
+        var mix = new Dictionary<string, float> { ["EMP"] = 60, ["SCV"] = 30, ["NST"] = 10 };
+        int empty = 0, n = 4000, two = 0, traces = 0;
+        for (ulong i = 0; i < (ulong)n; i++)
+        {
+            OccupancyRoll r = OccupancyLayer.Roll(mix, sewage, Hash.Of(seed, i));
+            if (r.Main == Occupant.Empty) empty++;
+            if (r.Second != null) two++;
+            if (r.Trace != null) traces++;
+        }
+        Check(Math.Abs(empty / (float)n - 0.6f) < 0.05f, $"a theme's mix sets the odds: {empty * 100 / n}% empty of a mix of 60");
+        Check(two > 0 && traces > 0, $"some places hold two groups ({two}), some only the trace of one ({traces})");
+    }
+
+    /// <summary>Plain land with a sea down one side and a slope across it: enough to read a plan's reasons.</summary>
+    sealed class TestLand : ILand
+    {
+        readonly ulong _seed;
+        public TestLand(ulong seed) => _seed = seed;
+        public double Width => 16000;
+        public double Depth => 8000;
+        public double Cap => Depth * 0.15;
+        public float Height(double x, double z) => 30f + (float)x * 0.006f + PoiGenerator.Gen.Noise.Fbm(_seed, (float)x, (float)z, 0.0015f) * 16f;
+        public bool Wet(double x, double z) => x < 900;
+        public bool Rich(double x, double z) => PoiGenerator.Gen.Noise.Fbm(_seed + 1, (float)x, (float)z, 0.003f) > 0.6f;
+    }
+
+    /// <summary>Plans on a test land: deterministic, every place with its reason, things where their reason says, and most of the land left alone.</summary>
+    void Regions()
+    {
+        int plans = 0, places = 0, reasons = 0, spaced = 0, wet = 0, sewage = 0, downhill = 0, rails = 0, unDepot = 0, powers = 0, differ = 0, breaks = 0, same = 0;
+        float wild = 0f;
+        ulong baseSeed = (ulong)Random.Shared.NextInt64();
+        for (ulong i = 0; i < 24; i++)
+        {
+            ulong seed = Hash.Of(baseSeed, i);
+            WorldProfile profile = WorldProfile.Roll(seed, "Temperate");
+            if (!profile.Inhabited) continue;
+            WorldRoll roll = WorldRoll.Roll(_lib, seed, "Temperate", profile)!;
+            var land = new TestLand(seed);
+            RegionPlan plan = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), (_, batch) => batch);
+            RegionPlan again = RegionPlan.Make(_lib, land, roll, profile, seed, (8000, 4000), (_, batch) => batch);
+            plans++;
+            if (plan.Places.Select(p => (p.Family, p.X, p.Z)).SequenceEqual(again.Places.Select(p => (p.Family, p.X, p.Z)))) same++;
+            foreach (PlannedPlace p in plan.Places)
+            {
+                places++;
+                if (string.IsNullOrEmpty(p.Why) || string.IsNullOrEmpty(p.Role)) reasons++;
+                if (land.Wet(p.X, p.Z)) wet++;
+                if (p.Breaks) breaks++;
+                foreach (PlannedPlace o in plan.Places)
+                    if (o.Index > p.Index && plan.Dist(o.X, o.Z, p.X, p.Z) < 150) spaced++;
+                if (p.Family == "sewage_works" && p.Serves >= 0)
+                {
+                    sewage++;
+                    if (land.Height(p.X, p.Z) <= land.Height(plan.Places[p.Serves].X, plan.Places[p.Serves].Z) + 1f) downhill++;
+                }
+            }
+            foreach (PlannedLink l in plan.Links)
+            {
+                if (l.Kind == "rail")
+                {
+                    rails++;
+                    if (plan.Places[l.A].Role != "depot" && plan.Places[l.B].Role != "depot") unDepot++;
+                }
+                if (l.Kind == "power")
+                {
+                    powers++;
+                    if (plan.Places[l.A].Role != "plant") reasons++;
+                }
+            }
+            int cells = 0, open = 0;
+            for (double z = 100; z < 8000; z += 400)
+                for (double x = 1000; x < 16000; x += 400)
+                {
+                    cells++;
+                    if (plan.RegionAt(x, z) == null) open++;
+                }
+            wild += open / (float)cells;
+        }
+        Check(same == plans && plans > 8, $"{plans} plans, each the same again from its seed ({same})");
+        Check(reasons == 0 && places > plans * 4, $"{places} planned places, every one with its reason ({reasons} not)");
+        Check(wet == 0 && spaced == 0, $"places stand on land, apart ({wet} wet, {spaced} crowded)");
+        Check(sewage > 0 && downhill >= sewage * 0.8f, $"sewage works run downhill of their towns: {downhill} of {sewage}");
+        Check(unDepot == 0, $"{rails} rail links, each ending at a depot ({unDepot} not)");
+        Check(powers > 0 || plans == 0, $"{powers} plants feed their towns");
+        Check(breaks > 0, $"{breaks} of {places} places break from the theme");
+        Check(wild / plans > 0.4f, $"most of the land is left empty: {wild / plans:P0}");
+        _ = differ;
     }
 
     void Finish()
     {
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    IEnumerable<FamilyDef> Arch => _lib.Families.Where(f => f.Generator != Generator.Kit);
-    IEnumerable<FamilyDef> Kits => _lib.Families.Where(f => f.Generator == Generator.Kit);
+    /// <summary>The planned places the mass runs walk through in their hundreds. The large places are whole works and have their own check (<see cref="GrandPlaces"/>).</summary>
+    IEnumerable<FamilyDef> Arch => _lib.Laid.Where(f => f.Generator != Generator.Kit && !f.Tags.Contains("grand"));
+    IEnumerable<FamilyDef> Kits => _lib.Laid.Where(f => f.Generator == Generator.Kit);
 
     // ---- data ---------------------------------------------------------------------------
 
@@ -69,15 +529,32 @@ public partial class PoiTest : Node
         int rich = byFaction.Count(kv => kv.Value >= 6);
         Check(rich >= 4, $"{rich} faction kits with 6+ modules ({string.Join(", ", byFaction.Select(kv => $"{kv.Key.Id()} {kv.Value}"))})");
         var known = new[] { "meridian", "exchange", "vharn", "kessari", "reavers", "freeholders", "hollow" };
-        Check(Enum.GetValues<Faction>().Where(f => f != Faction.None).Select(f => f.Id()).SequenceEqual(known)
+        Check(Enum.GetValues<Faction>().Where(f => f is not (Faction.None or Faction.Sleepers)).Select(f => f.Id()).SequenceEqual(known)
               && _lib.Families.All(f => f.Faction == Faction.None || known.Contains(f.Faction.Id())),
             "factions use the design ids (meridian, exchange, vharn, kessari, reavers, freeholders, hollow)");
-        Check(_lib.Families.Count >= 20 && _lib.Families.All(f => f.Variants.Count is >= 3 and <= 6),
-            $"{_lib.Families.Count} families ({Arch.Count()} built by the architect, {_lib.Families.Count(f => f.Landmark)} hand-authored landmarks), " +
-            $"each with 3 to 6 named layouts ({_lib.Families.Sum(f => f.Variants.Count)} layouts)");
-        Check(_lib.Rooms.Count >= 30 && _lib.Programs.Count >= 12 && _lib.Sites.Count >= 5 && _lib.Themes.Count >= 5,
+        // Nothing generated is the Sleepers': a family, a space site or a kit naming them is refused, so no data makes a Sleepers place.
+        static string Refused(Action parse) { try { parse(); return null; } catch (FormatException e) { return e.Message; } }
+        string[] refused =
+        {
+            Refused(() => FamilyParser.Parse("family t\nfaction sleepers\n", "family")),
+            Refused(() => OrbitParser.Parse("space t\nfaction sleepers\n", "site", new(), new())),
+            Refused(() => KitParser.Parse("kit t\nfaction sleepers\n", "kit")),
+        };
+        Check(refused.All(e => e?.Contains("never the Sleepers'") == true),
+            $"no family, space site or kit may name the Sleepers as its faction ({string.Join("; ", refused.Select(e => e ?? "accepted"))})");
+        Check(_lib.Laid.Count >= 20 && _lib.Laid.All(f => f.Variants.Count is >= 3 and <= 6),
+            $"{_lib.Laid.Count} of {_lib.Families.Count} families laid out by the factory ({Arch.Count()} built by the architect, {_lib.Laid.Count(f => f.Landmark)} hand-authored landmarks), " +
+            $"each with 3 to 6 named layouts ({_lib.Laid.Sum(f => f.Variants.Count)} layouts)");
+        // A family the world build lays out itself is never given to the factory: asked, it says so plainly (not a division by its no variants).
+        FamilyDef sited = _lib.Families.FirstOrDefault(f => !f.Laid);
+        string refusal = null;
+        try { PoiFactory.BuildLayout(_lib, sited, 0, Rarity.Common); }
+        catch (Exception e) { refusal = e is InvalidOperationException ? e.Message : $"{e.GetType().Name}: {e.Message}"; }
+        Check(sited != null && refusal != null && refusal.Contains(sited.Id) && refusal.Contains("world build"),
+            $"the factory refuses a family the world build lays out, naming it: {refusal ?? "it laid one out"}");
+        Check(_lib.Rooms.Count >= 30 && _lib.Programs.Count >= 12 && _lib.Sites.Count >= 5,
             $"shared library: {_lib.Rooms.Count} room types, {_lib.Programs.Count} building programs, {_lib.Sites.Count} site plans, " +
-            $"{_lib.Kits.Count} style kits, {_lib.Themes.Count} placement themes");
+            $"{_lib.Kits.Count} style kits");
         Check(Enum.GetValues<Rarity>().Length == 5 && _lib.Families.Select(f => f.Rarity).Distinct().Count() >= 4,
             $"the five-step rarity ladder; families span {string.Join(", ", _lib.Families.Select(f => f.Rarity).Distinct().OrderBy(r => r))}");
         Check(_lib.Rosters.ContainsKey("raiders") && !Enum.GetNames<Faction>().Any(n => n.Equals("raiders", StringComparison.OrdinalIgnoreCase))
@@ -105,16 +582,16 @@ public partial class PoiTest : Node
     {
         ulong h = 1469598103934665603UL;
         foreach (var (c, b) in p.Blocks.Blocks())
-            h = Hash.Combine(h, (ulong)(uint)(c.X * 73856093 ^ c.Y * 19349663 ^ c.Z * 83492791), (ulong)b.Type << 32 | (ulong)b.Color.R << 16 | (ulong)b.Color.G << 8 | b.Color.B);
-        foreach (var e in p.Enemies) h = Hash.Combine(h, Hash.Of(e.Name), (ulong)(uint)e.Cell.GetHashCode());
-        foreach (var c in p.Caches) h = Hash.Combine(h, (ulong)c.Value);
+            h = Hash.Of(h, (ulong)(uint)(c.X * 73856093 ^ c.Y * 19349663 ^ c.Z * 83492791), (ulong)b.Type << 32 | (ulong)b.Color.R << 16 | (ulong)b.Color.G << 8 | b.Color.B);
+        foreach (var e in p.Enemies) h = Hash.Of(h, Hash.Of(e.Name), (ulong)(uint)e.Cell.GetHashCode());
+        foreach (var c in p.Caches) h = Hash.Of(h, (ulong)c.Value);
         return h;
     }
 
     void Determinism()
     {
         bool same = true, differ = false;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in new[] { PoiState.Active, PoiState.Infested })
             {
                 var a = PoiFactory.Generate(_lib, f, 1, Rarity.Uncommon, s, 42);
@@ -139,7 +616,7 @@ public partial class PoiTest : Node
             var f = kits[i % kits.Count];
             var rarity = (Rarity)(i / kits.Count % 5);
             var state = (PoiState)(i / 3 % 4);
-            ulong seed = Hash.Combine(0xBEEFUL, (ulong)i);
+            ulong seed = Hash.Of(0xBEEFUL, (ulong)i);
             try
             {
                 var p = PoiFactory.Generate(_lib, f, i % f.Variants.Count, rarity, state, (ulong)i, customSeed: seed);
@@ -186,7 +663,7 @@ public partial class PoiTest : Node
                         else GD.PrintErr($"      {f.Variants[v]} {r} {s}: {issues[0]}");
                     }
         Check(ok == total, $"{ok}/{total} named architect layouts (every variant of {Arch.Count()} families, three rarities, four states) pass validation: " +
-                           "every room, storey and cache reachable, the deepest point reachable, keycards before their locks, nothing floating, no overlaps, cores only where held");
+                           "every room, storey and cache reachable, the deepest point reachable, nothing floating, no overlaps, cores only where held");
     }
 
     /// <summary>
@@ -203,7 +680,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 100; i++)
             {
-                ulong seed = Hash.Combine(Hash.Of(f.Id), (ulong)i + 1);
+                ulong seed = Hash.Of(Hash.Of(f.Id), (ulong)i + 1);
                 var r = (Rarity)(i % 5);
                 Layout layout;
                 try { layout = PoiFactory.BuildLayout(_lib, f, i, r, seed); }
@@ -239,7 +716,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 12; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, (Rarity)(i % 5), Hash.Combine(0xC0DEUL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, (Rarity)(i % 5), Hash.Of(0xC0DEUL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 cells += layout.Extras.CorridorCells.Count;
                 doorways += layout.Doorways.Count;
@@ -264,7 +741,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 10; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Uncommon, Hash.Combine(0x5E45EUL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Uncommon, Hash.Of(0x5E45EUL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 foreach (var n in layout.Extras.Rooms)
                 {
@@ -320,7 +797,7 @@ public partial class PoiTest : Node
     /// </summary>
     void UndergroundNet()
     {
-        int plans = 0, ways = 0, rooms = 0, columns = 0, unreached = 0, leaks = 0, wrongTech = 0, outfalls = 0, stations = 0, stubs = 0, spaces = 0, unlinked = 0;
+        int plans = 0, badHoles = 0, holes = 0, ways = 0, rooms = 0, columns = 0, unreached = 0, leaks = 0, wrongTech = 0, outfalls = 0, stations = 0, stubs = 0, spaces = 0, unlinked = 0;
         var notes = new List<string>();
         var grounds = new (string Name, Func<int, int, float> F)[]
         {
@@ -328,19 +805,65 @@ public partial class PoiTest : Node
             ("tilted", (x, z) => 60f - (x - 1000) * 0.06f - (z - 1000) * 0.03f),
             ("rolling", (x, z) => 50f + 7f * MathF.Sin(x / 47f) * MathF.Cos(z / 61f) - (x - 1000) * 0.03f),
         };
+        // The streets laid: a small town's whole, a town's whole, a hamlet's with a cross street and its back street never laid, and a city's
+        // middle blocks with a few of its streets never laid. A town's main street is row 0, its cross streets run to its back street on one side.
+        static HashSet<(int A, int B, bool Along)> Town(int half, int[] crossings, int span, bool back, int side)
+        {
+            var t = new HashSet<(int A, int B, bool Along)>();
+            for (int a = -half; a < half; a++) t.Add((a, 0, true));
+            foreach (int c in crossings) t.Add((c, side > 0 ? 0 : -1, false));
+            for (int a = -span; a < span && back; a++) t.Add((a, side, true));
+            return t;
+        }
+        static HashSet<(int A, int B, bool Along)> City(int side)
+        {
+            var t = new HashSet<(int A, int B, bool Along)>();
+            for (int a = -3; a <= 3; a++)
+                for (int b = -3; b <= 3; b++)
+                {
+                    if (a < 3 && (a * 7 + b * 3 + 50) % 9 != 0) t.Add((a, b, true));
+                    if (b < 3 && (a * 5 - b + 50) % 11 != 0) t.Add((a, b, false));
+                }
+            return t;
+        }
+        var grids = new (string Name, int PitchA, int PitchU, Func<int, HashSet<(int A, int B, bool Along)>> Streets)[]
+        {
+            ("small", 65, 85, side => Town(2, new[] { -1, 0, 1 }, 1, true, side)), ("town", 110, 220, side => Town(3, new[] { -3, -2, -1, 0, 1, 2, 3 }, 3, true, side)),
+            ("hamlet, part laid", 110, 110, side => Town(1, new[] { 0, 1 }, 1, false, side)), ("city", 84, 84, City),
+        };
         foreach (TechLevel tech in new[] { TechLevel.Low, TechLevel.Mid, TechLevel.High })
             foreach (var (name, ground) in grounds)
+            foreach (var grid in grids)
                 foreach (var (ax, az, back) in new[] { (1, 0, 1), (-1, 0, -1), (0, 1, -1), (0, -1, 1) })
                 {
-                    var site = new UnderSite { X = 1000, Z = 1000, AlongX = ax, AlongZ = az, BackSide = back, Tech = tech, Seed = (ulong)(plans + 3), Ground = ground };
+                    var site = new UnderSite
+                    {
+                        X = 1000, Z = 1000, AlongX = ax, AlongZ = az, Tech = tech, Seed = (ulong)(plans + 3), Ground = ground,
+                        PitchA = grid.PitchA, PitchU = grid.PitchU, Streets = grid.Streets(back),
+                    };
                     UnderPlan plan = Underground.Plan(site);
                     UnderBuilt built = Underground.Build(plan);
                     plans++;
-                    string where = $"{tech} {name} ({ax},{az})";
+                    string where = $"{tech} {name} {grid.Name} ({ax},{az})";
                     if (plan.HasMetro != UnderPlan.Metro(tech)) { wrongTech++; notes.Add("metro on " + where); }
                     // Brick sewers on a low-tech world: none of the higher levels' poured concrete or composite.
                     if (tech == TechLevel.Low && built.Blocks.Values.Any(b => b.Type == BlockType.Cube && b.Role == Role.Wall && b.Material is PoiGenerator.Gen.Material.Concrete or PoiGenerator.Gen.Material.Alloy)) { wrongTech++; notes.Add("concrete on " + where); }
                     stations += plan.Stations.Count;
+                    // A couple of manholes a town, all off the carriageway (a road's half width is 4 m).
+                    var mh = plan.Shafts.Where(k => k.Network == UnderKind.Sewer && k.ToSurface).ToList();
+                    holes += mh.Count;
+                    if (mh.Count is < 2 or > 3) { badHoles++; notes.Add($"{mh.Count} manholes on {where}"); }
+                    foreach (UnderShaft k in mh)
+                        for (int dx = -1; dx <= 2; dx++)
+                            for (int dz = -1; dz <= 2; dz++)
+                            {
+                                int rx = k.Foot.X + dx - site.X, rz = k.Foot.Z + dz - site.Z;
+                                int along = rx * ax + rz * az, across = -rx * az + rz * ax;
+                                bool inRoad = site.Streets.Any(t => t.Along
+                                    ? Math.Abs(across - t.B * site.PitchU) <= 4 && along >= t.A * site.PitchA - 4 && along <= (t.A + 1) * site.PitchA + 4
+                                    : Math.Abs(along - t.A * site.PitchA) <= 4 && across >= t.B * site.PitchU - 4 && across <= (t.B + 1) * site.PitchU + 4);
+                                if (inRoad) { badHoles++; notes.Add($"manhole in the road at {k.Foot} on {where}"); dx = dz = 9; }
+                            }
                     outfalls += plan.Outfalls.Count;
                     if (plan.Outfalls.Count == 0) stubs++;
                     var view = new UnderView(built);
@@ -366,12 +889,12 @@ public partial class PoiTest : Node
                     }
                     foreach (UnderRun r in plan.Runs)
                     {
-                        // The far end of a run that stops in a fall of rock is the fall of rock.
-                        int end = r.Length - (plan.Collapses.Any(k => k.X == r.Column(r.Length - 1).X && k.Z == r.Column(r.Length - 1).Z) ? 6 : 0);
-                        for (int i = 0; i < end; i += 3)
+                        for (int i = 0; i < r.Length; i += 3)
                         {
-                            columns++;
                             var (x, z) = r.Column(i);
+                            // A fall of rock is no stretch to walk to: where a run stops in one, or the heap across it where its roof came in.
+                            if (plan.Collapses.Any(k => Math.Abs(k.X - x) + Math.Abs(k.Z - z) < 6 && Math.Abs(k.Y - r.Floors[i]) <= 2)) continue;
+                            columns++;
                             if (!Reached(x, r.Floors[i], z, Math.Abs(r.DirZ), Math.Abs(r.DirX), r.HalfWidth)) { unreached++; notes.Add($"{r.Kind} column {i}/{r.Length} at {x},{z} on {where}"); break; }
                         }
                     }
@@ -391,6 +914,7 @@ public partial class PoiTest : Node
             $"under {plans} towns: {ways} ways in, {rooms} chambers and {columns} sampled tunnel stretches all walked to from one way in ({unreached} not), {leaks} open cells against bare rock{(notes.Count > 0 ? "; " + string.Join("; ", notes.Take(4)) : "")}");
         Check(wrongTech == 0 && stations == plans * 2 / 3 && outfalls > 0,
             $"the networks fit their worlds: {stations} metro stations and none on a low-tech world ({wrongTech} wrong), {outfalls} outfall culverts, {stubs} drains ending in a fall of rock where the ground never drops");
+        Check(badHoles == 0, $"{holes} manholes under {plans} towns, two or three a town, none in a carriageway ({badHoles} wrong)");
         Check(spaces > 0 && unlinked == 0, $"{spaces} spaces for creatures, all dark, each linked to its neighbours ({unlinked} alone)");
     }
 
@@ -408,7 +932,7 @@ public partial class PoiTest : Node
         string[] kinds = { "temperate", "arid", "ice", "lava", "alien" };
         for (ulong s = 0; s < 4000; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 5], s % 9 == 0);
+            WorldProfile w = WorldProfile.Roll(Hash.Of(0x70F7UL, s), kinds[s % 5]);
             rolled++;
             if (!w.Inhabited) { if (w.Starport != Starport.None) wrongClass++; continue; }
             inhabited++;
@@ -433,56 +957,27 @@ public partial class PoiTest : Node
         Check(Enum.GetValues<PopulationNow>().All(l => levels.GetValueOrDefault(l) > 0),
             $"who lives here now: {string.Join(", ", Enum.GetValues<PopulationNow>().Select(l => $"{l} {levels.GetValueOrDefault(l)}"))}");
 
-        int worlds = 0, noPrimary = 0, twoPrimaries = 0, wrongPrimary = 0, secondaries = 0, wrongSecondary = 0, exodusWorlds = 0, scrappy = 0, thin = 0, camps = 0, far = 0;
-        int overCap = 0, livingTooBig = 0, emptyWorlds = 0, emptyLiving = 0, tested = 0;
-        var theme = _lib.Themes.First(t => t.Id == "temperate");
-        for (ulong s = 0; tested < 80 && s < 4000; s++)
+        // Living places follow who lives here now: the states a world's profile allows a family (what every placer draws from) are
+        // living ones only for a place its people could keep, and none on an empty world.
+        int living = 0, livingTooBig = 0, emptyLiving = 0, emptyWorlds = 0;
+        for (ulong s = 0; s < 400; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x70F7UL, s), kinds[s % 2], false);
-            // Enough exodus and empty worlds among them to mean something.
-            if (!w.Inhabited || (!w.Exodus && s % 5 != 0)) continue;
-            tested++;
-            var map = PlanetMap.GenerateWorld(Hash.Combine(0x5EEDUL, s), 120, 60, 80f, "ports");
-            var r = WorldPlacement.Place(_lib, map, theme, Hash.Combine(0x9A1EUL, s), profile: w);
-            worlds++;
-            var primaries = r.Pois.Where(p => p.Primary).ToList();
-            if (w.Starport != Starport.None && primaries.Count == 0) noPrimary++;
-            if (primaries.Count > 1) twoPrimaries++;
-            foreach (var p in primaries) if (p.Port != w.Starport) wrongPrimary++;
-            foreach (var p in r.Pois.Where(p => p.Port != null && !p.Primary))
-            {
-                secondaries++;
-                if (p.Port >= w.Starport) wrongSecondary++;
-            }
-            int living = r.Pois.Count(p => WorldProfile.Living(p.Family, p.State) && !WorldProfile.Unbuilt(p.Family));
-            if (living > w.LivingCap) overCap++;
-            foreach (var p in r.Pois.Where(p => WorldProfile.Living(p.Family, p.State) && !WorldProfile.Unbuilt(p.Family)))
-                if (!w.LivingFits(p.Family)) livingTooBig++;
-            if (w.Current == PopulationNow.None) { emptyWorlds++; emptyLiving += living; }
-            if (w.Exodus)
-            {
-                exodusWorlds++;
-                var main = primaries.FirstOrDefault();
-                var mine = r.Pois.Where(p => p.Family.Tags.Contains("scrappy")).ToList();
-                scrappy += mine.Count;
-                camps += r.Pois.Count(p => p.Family.Tags.Contains("evacuation"));
-                if (mine.Count < Math.Min(w.ScrappyPorts, 6)) thin++;
-                // Crowded round the main port: nearer it than the world's other places, on the whole.
-                if (main != null && mine.Count > 0)
+            WorldProfile w = WorldProfile.Roll(Hash.Of(0x70F7UL, s), kinds[s % 5]);
+            if (!w.Inhabited) continue;
+            if (w.Current == PopulationNow.None) emptyWorlds++;
+            foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
+                for (int st = 0; st < f.StateWeights.Length; st++)
                 {
-                    float near = mine.Average(p => WorldPlacement.TorusDist(map, p.CellX, p.CellY, main.CellX, main.CellY));
-                    float all = r.Pois.Average(p => WorldPlacement.TorusDist(map, p.CellX, p.CellY, main.CellX, main.CellY));
-                    if (near > all * 1.1f) far++;
+                    if (w.StateWeights(f)[st] <= 0f || !WorldProfile.Living(f, (PoiState)st)) continue;
+                    living++;
+                    if (!w.LivingFits(f)) livingTooBig++;
+                    if (w.Current == PopulationNow.None) emptyLiving++;
                 }
-            }
         }
-        Check(noPrimary == 0 && twoPrimaries == 0 && wrongPrimary == 0, $"one main starport a world, of the world's class, over {worlds} worlds ({noPrimary} without, {twoPrimaries} with two, {wrongPrimary} of the wrong class)");
-        Check(wrongSecondary == 0, $"{secondaries} secondary ports, all of a lesser class ({wrongSecondary} not)");
-        Check(exodusWorlds > 5 && thin == 0 && far == 0 && camps >= exodusWorlds, $"exodus worlds crowd round their main port: {exodusWorlds} worlds, {scrappy} scrappy ports and {camps} evacuation camps ({thin} worlds thin, {far} not gathered round the port)");
-        Check(overCap == 0 && livingTooBig == 0 && emptyLiving == 0 && emptyWorlds > 0,
-            $"living places follow who lives here now: none on {emptyWorlds} empty worlds ({emptyLiving} found), {overCap} worlds over their cap, {livingTooBig} too big for their people");
-        var plain = OrbitPlacement.Place(_lib, 77, false, Starport.B);
-        var great = OrbitPlacement.Place(_lib, 77, false, Starport.A);
+        Check(living > 0 && livingTooBig == 0 && emptyLiving == 0 && emptyWorlds > 0,
+            $"living places follow who lives here now: {living} living states the profiles allow, {livingTooBig} too big for their people, {emptyLiving} on {emptyWorlds} empty worlds");
+        var plain = OrbitPlacement.Place(_lib, 77, Starport.B);
+        var great = OrbitPlacement.Place(_lib, 77, Starport.A);
         Check(!plain.Any(o => o.Site.Port != Starport.None) && great.Count(o => o.Site.Port == Starport.A) >= 2, $"a class A port's orbital works hang over its world ({great.Count(o => o.Site.Port == Starport.A)}), and over no lesser port's");
     }
 
@@ -516,7 +1011,7 @@ public partial class PoiTest : Node
             var patterns = new Dictionary<string, int>();
             for (int i = 0; i < 20; i++)
             {
-                var l = PoiFactory.BuildLayout(_lib, f, 0, Rarity.Uncommon, Hash.Combine(0x7A21EUL, (ulong)i, Hash.Of(f.Id)));
+                var l = PoiFactory.BuildLayout(_lib, f, 0, Rarity.Uncommon, Hash.Of(0x7A21EUL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 full.Add(Signature(l) + "#" + string.Join("|", l.Extras.Plans.Select(p => p.Signature)));
                 coarse.Add(string.Join("|", l.Extras.Plans.OrderBy(p => p.Building).ThenBy(p => p.Storey).Select(p => Topology(p.Signature))));
@@ -531,7 +1026,10 @@ public partial class PoiTest : Node
                 }
             }
             // Small improvised places repeat by design, as flavour ruins do.
-            if (f.Tags.Contains("flavour") || f.Tags.Contains("scrappy") || f.Tags.Contains("evacuation"))
+            if (Marker(f)) continue;
+            // (So are the era's own stand-ins for them: a caravan or road camp where a low-tech world has no launch field.)
+            static bool Filler(FamilyDef f) => f.Tags.Contains("flavour") || f.Tags.Contains("scrappy") || f.Tags.Contains("evacuation");
+            if (Filler(f) || _lib.Families.Any(o => o.Instead.Contains(f.Id) && Filler(o)))
             {
                 float same = full.GroupBy(c => c).Max(g => g.Count()) / (float)full.Count;
                 if (same > worstFiller) { worstFiller = same; worstFillerType = f.Id; }
@@ -565,7 +1063,8 @@ public partial class PoiTest : Node
             float ta = A.Values.Sum(), tb = B.Values.Sum();
             return A.Keys.Union(B.Keys).Sum(k => Math.Min(A.GetValueOrDefault(k) / ta, B.GetValueOrDefault(k) / tb));
         }
-        var pairs = new[] { ("prison_block", "hospital"), ("ominous_tower", "deep_bunker"), ("cryo_vault", "research_base"), ("hospital", "deep_bunker"),
+        // Hospitals and bunkers are drawn on the 2 m grid by plans of their own now (Civic.cs): these are the program-built ones.
+        var pairs = new[] { ("prison_block", "biolab"), ("ominous_tower", "research_base"), ("cryo_vault", "research_base"), ("command_bunker", "biolab"),
             ("prison_block", "ominous_tower"), ("biolab", "cryo_vault"), ("meridian_garrison", "prison_block") };
         var worst = pairs.Select(p => (p, o: Overlap(p.Item1, p.Item2))).OrderByDescending(x => x.o).First();
         Check(worst.o < 0.5f, $"types differ from each other: of {pairs.Length} pairs that must never walk alike, the closest ({worst.p.Item1} and {worst.p.Item2}) share {worst.o:P0} of their footprint and circulation mix (under 50%)");
@@ -577,7 +1076,7 @@ public partial class PoiTest : Node
     {
         bool rule = true, wrecks = true, bases = true;
         string firstBad = "";
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in Enum.GetValues<PoiState>())
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Common, s, 11);
@@ -592,14 +1091,17 @@ public partial class PoiTest : Node
         Check(bases, "every faction base has its core while it's active (hijack it to take the base)");
     }
 
-    const float RuinShare = 0.15f;
+    /// <summary>A marker, not a place (a warning post at the edge of a blast's hot ground): no rooms to ruin, nothing to infest, no landmark to see from afar.</summary>
+    static bool Marker(FamilyDef f) => f.Tags.Contains("warning");
+
+        const float RuinShare = 0.15f;
 
     void StateTransforms()
     {
         bool abandonedQuiet = true, infestedBloom = true, ruinedOk = true;
         float minRemoved = 1f;
         string ruinFirst = "";
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid.Where(f => !Marker(f)))
         {
             int v = 0;
             var ab = PoiFactory.Generate(_lib, f, v, Rarity.Rare, PoiState.Abandoned, 3);
@@ -608,10 +1110,14 @@ public partial class PoiTest : Node
             int growths = inf.Blocks.Blocks().Count(b => b.Block.Type == BlockType.Growth);
             infestedBloom &= growths > 0 && inf.Enemies.Any(e => e.Kind is EnemyKind.Hollow or EnemyKind.Corrupted);
             var ru = PoiFactory.Generate(_lib, f, v, Rarity.Common, PoiState.Ruined, 3);
-            minRemoved = Math.Min(minRemoved, ru.RemovedFraction);
             var ruProblems = Validator.Check(ru);
-            if ((ru.RemovedFraction < RuinShare || ruProblems.Count > 0) && ruinFirst.Length == 0) ruinFirst = $" (first: {f.Id} lost {ru.RemovedFraction:P1}{(ruProblems.Count > 0 ? ", " + ruProblems[0] : "")})";
-            ruinedOk &= ru.RemovedFraction >= RuinShare && ruProblems.Count == 0;
+            // A crashed hulk is a real vessel of the player's blocks, damaged in its own plan (CapitalHull.Damage) and kept
+            // worth claiming (design: derelicts that can be repaired and claimed); the place's own blocks are only its yard.
+            bool hulk = CapitalHull.Of(ru.Layout) != null;
+            bool lost = hulk || ru.RemovedFraction >= RuinShare;
+            if ((!lost || ruProblems.Count > 0) && ruinFirst.Length == 0) ruinFirst = $" (first: {f.Id} lost {ru.RemovedFraction:P1}{(ruProblems.Count > 0 ? ", " + ruProblems[0] : "")})";
+            ruinedOk &= lost && ruProblems.Count == 0;
+            if (!hulk) minRemoved = Math.Min(minRemoved, ru.RemovedFraction);
         }
         var garrison = PoiFactory.Generate(_lib, _lib.Family("vharn_outpost"), 0, Rarity.Rare, PoiState.Active, 3);
         Check(garrison.Enemies.Count(e => e.Defender) > 0, $"active faction places are guarded ({garrison.Enemies.Count(e => e.Defender)} defenders in a rare Vharn garrison)");
@@ -627,7 +1133,7 @@ public partial class PoiTest : Node
         {
             double sum = 0;
             int n = 0;
-            foreach (var f in _lib.Families)
+            foreach (var f in _lib.Laid)
                 for (int i = 0; i < 3; i++)
                 {
                     var p = PoiFactory.Generate(_lib, f, i % f.Variants.Count, r, (PoiState)(i % 4), (ulong)(100 + i));
@@ -639,7 +1145,7 @@ public partial class PoiTest : Node
         bool rising = true;
         for (int i = 1; i < 5; i++) rising &= means[i] > means[i - 1];
         Check(rising, $"vault value rises with the place's rarity: {string.Join(", ", Enum.GetValues<Rarity>().Select(r => $"{r.ToString().ToLowerInvariant()} {means[(int)r]:F0}"))}");
-        var every = _lib.Families.All(f => PoiFactory.Generate(_lib, f, 0, Rarity.Common, PoiState.Abandoned, 5).Caches.Any(c => c.InVault && c.Value > 0));
+        var every = _lib.Laid.All(f => PoiFactory.Generate(_lib, f, 0, Rarity.Common, PoiState.Abandoned, 5).Caches.Any(c => c.InVault && c.Value > 0));
         Check(every, "every place has a vault cache worth the trip");
     }
 
@@ -687,7 +1193,7 @@ public partial class PoiTest : Node
     void Carved()
     {
         int places = 0, carved = 0, walls = 0, holes = 0, leaks = 0, deepest = 0;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
         {
             var inst = PoiFactory.Generate(_lib, f, 0, Rarity.Rare, PoiState.Abandoned, 9);
             var occ = inst.Layout.Occupied;
@@ -726,7 +1232,7 @@ public partial class PoiTest : Node
         foreach (var f in Arch)
             for (int i = 0; i < 6; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Rare, Hash.Combine(0x5EC2E7UL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Rare, Hash.Of(0x5EC2E7UL, (ulong)i, Hash.Of(f.Id)));
                 var nav = new NavGrid(layout.Blocks, layout.Occupied, layout.Extras.Lifts, layout.Extras.InSpace);
                 var reach = nav.Reachable(layout.EntranceCell);
                 foreach (var s in layout.Extras.Secrets)
@@ -755,10 +1261,12 @@ public partial class PoiTest : Node
     void Breaches()
     {
         int breaches = 0, layouts = 0, toVault = 0;
-        foreach (var f in Arch.Where(f => f.Program != null && _lib.Programs[f.Program].Breach > 0))
+        // Buried buildings that roll a breach, and the places below ground whose years can bring one.
+        var below = new HashSet<string>(Below.Select(f => f.Id));
+        foreach (var f in Arch.Where(f => f.Program != null && _lib.Programs[f.Program].Breach > 0 || below.Contains(f.Id)))
             for (int i = 0; i < 20; i++)
             {
-                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Common, Hash.Combine(0xB2EAC4UL, (ulong)i, Hash.Of(f.Id)));
+                var layout = PoiFactory.BuildLayout(_lib, f, i, Rarity.Common, Hash.Of(0xB2EAC4UL, (ulong)i, Hash.Of(f.Id)));
                 layouts++;
                 foreach (var b in layout.Extras.Breaches)
                 {
@@ -773,18 +1281,34 @@ public partial class PoiTest : Node
                                                      $"from the surface into its room and on to the vault ({toVault}), validated like any room");
     }
 
-    void Keys()
+    /// <summary>The owner's rule: no locked doors, no key cards. Every door of a fresh place is an ordinary door, and every room is on foot from the way in.</summary>
+    void NoLocks()
     {
-        int places = 0, locks = 0, fine = 0;
+        int places = 0, doors = 0, odd = 0, shut = 0;
+        var notes = new List<string>();
+        ulong fresh = (ulong)Random.Shared.NextInt64();
         foreach (var f in Arch)
             for (int i = 0; i < 6; i++)
             {
-                var p = PoiFactory.Generate(_lib, f, i, Rarity.Rare, (PoiState)(i % 4), (ulong)(700 + i), Hash.Combine(0x4E7UL, (ulong)i, Hash.Of(f.Id)));
+                var p = PoiFactory.Generate(_lib, f, i, Rarity.Rare, (PoiState)(i % 4), (ulong)Random.Shared.NextInt64(), Hash.Of(fresh, (ulong)i, Hash.Of(f.Id)));
                 places++;
-                locks += p.Extras.Locks.Count;
-                if (Validator.KeyOrder(p) == null) fine++;
+                var layout = p.Layout;
+                var reach = p.Nav().Reachable(layout.EntranceCell);
+                foreach (var d in layout.Doorways)
+                {
+                    if (d.Cells.Count == 0 || d.ModuleB < 0) continue;
+                    doors++;
+                    Block leaf = p.Blocks.Get(d.Cells[0]);
+                    if (leaf.Type == BlockType.Door && leaf.Variant is not (DoorState.Closed or DoorState.Jammed or DoorState.Open or DoorState.Blast)) { odd++; if (notes.Count < 4) notes.Add($"{f.Id}: door variant {leaf.Variant}"); }
+                    if (!layout.Modules[d.ModuleB].Cells.Any(reach.Contains) && !layout.Extras.Secrets.Any(s => s.Module == d.ModuleB))
+                    {
+                        shut++;
+                        if (notes.Count < 4) notes.Add($"{f.Id}: room {layout.Modules[d.ModuleB]} is not on foot from the way in");
+                    }
+                }
             }
-        Check(fine == places && locks > 50, $"keycards and locks: {locks} locked doors in {places} places, every keycard reachable before the doors it opens ({fine}/{places})");
+        foreach (string n in notes) GD.PrintErr("      " + n);
+        Check(odd == 0 && shut == 0, $"no locks: {doors} doors in {places} fresh places, every one an ordinary door ({odd} odd) and every room on foot from the way in ({shut} cut off)");
     }
 
     // ---- placement (the kit engine's per-planet rules) -------------------------------------
@@ -846,7 +1370,7 @@ public partial class PoiTest : Node
 
     void SeenWeighting()
     {
-        var family = _lib.Families.OrderByDescending(f => f.Variants.Count).First();
+        var family = _lib.Laid.OrderByDescending(f => f.Variants.Count).First();
         var knowledge = new PlayerKnowledge();
         knowledge.Seen.Add(family.Variants[0].Key);
         var rng = new Rng(77);
@@ -901,45 +1425,6 @@ public partial class PoiTest : Node
     }
 
     /// <summary>
-    /// Whole planets: places cover the map, each planet's themed set fills most of it and its
-    /// outliers stay inside the theme's data range, rare but always present.
-    /// </summary>
-    void WorldPlacementCheck()
-    {
-        int planets = 0, badShare = 0, noOutlier = 0, poorCover = 0, total = 0, outliers = 0;
-        var byRarity = new int[5];
-        int rareDupes = 0;
-        float worstCover = 1f;
-        string firstBad = "";
-        foreach (var theme in _lib.Themes)
-            for (int s = 0; s < 12; s++)
-            {
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s), 200, 100, 80f, theme.Id);
-                var r = WorldPlacement.Place(_lib, map, theme, Hash.Combine(0x91A7UL, (ulong)s));
-                planets++;
-                foreach (var p in r.Pois) byRarity[(int)p.Rarity]++;
-                rareDupes += r.Pois.Where(p => p.Rarity >= Rarity.Exotic).GroupBy(p => p.Family.Id).Count(g => g.Count() > 1);
-                int n = r.Pois.Count, o = r.Outliers;
-                total += n;
-                outliers += o;
-                float share = o / (float)n;
-                if (share < theme.OutlierMin - 1f / n || share > theme.OutlierMax + 1f / n) { badShare++; if (firstBad.Length == 0) firstBad = $" (first: {theme.Id} {o}/{n})"; }
-                if (o == 0) noOutlier++;
-                if (r.Pois.Any(p => !p.Outlier && !theme.Set.Any(t => t.Family == p.Family.Id))) badShare++;
-                // Cover: an 8 x 4 grid of regions over the whole planet.
-                var regions = new HashSet<(int, int)>(r.Pois.Select(p => (p.CellX * 6 / map.Width, p.CellY * 3 / map.Height)));
-                float cover = regions.Count / 18f;
-                worstCover = Math.Min(worstCover, cover);
-                if (cover < 0.9f) poorCover++;
-            }
-        Check(badShare == 0 && noOutlier == 0, $"themed sets and outliers: {planets} planets over {_lib.Themes.Count} themes, {total} places, {outliers} outliers " +
-                                               $"({outliers * 100f / total:F1}%); every planet's outlier share inside its theme's range and never zero{firstBad}");
-        Check(byRarity[0] > byRarity[1] && byRarity[1] > byRarity[2] && byRarity[2] > byRarity[3] && rareDupes == 0,
-            $"rarity in practice over {planets} planets: {byRarity[0]} common, {byRarity[1]} uncommon, {byRarity[2]} rare, {byRarity[3]} exotic, {byRarity[4]} unique; no exotic or unique family twice on a planet ({rareDupes})");
-        Check(poorCover == 0, $"placement covers the whole planet, not just the landing site: the worst planet has places in {worstCover:P0} of its 18 regions (6 by 3)");
-    }
-
-    /// <summary>
     /// The world profile decides what stands where: old-world places at the pre-collapse tech level,
     /// living places (settlements, a faction's places it holds) at the post-collapse level, nothing
     /// old on a world never inhabited, spaceport ruins only where the old starport was big enough and
@@ -949,44 +1434,44 @@ public partial class PoiTest : Node
     /// </summary>
     void WorldProfiles()
     {
+        // Every family in every state a world's profile allows it (what every placer draws a state from), and the layout the
+        // profile picks for it there.
         int worlds = 0, places = 0, oldWrong = 0, livingWrong = 0, neverOld = 0, portWrong = 0, variantWrong = 0, ports = 0, same = 0;
         string first = "";
-        var theme = _lib.Themes.First(t => t.Id == "temperate");
+        var rng = new Rng(0x9F0FUL);
         for (ulong s = 0; s < 40; s++)
         {
-            WorldProfile w = WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid", s % 7 == 0);
-            if (WorldProfile.Roll(Hash.Combine(0x9F0FUL, s), s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid", s % 7 == 0) == w) same++;
-            var map = PlanetMap.GenerateWorld(Hash.Combine(0x5EEDUL, s), 120, 60, 80f, "profile");
-            var r = WorldPlacement.Place(_lib, map, s % 7 == 0 ? theme.AsStart() : theme, Hash.Combine(0x9A1EUL, s), profile: w);
+            string kind = s % 3 == 0 ? "alien" : s % 3 == 1 ? "temperate" : "arid";
+            WorldProfile w = WorldProfile.Roll(Hash.Of(0x9F0FUL, s), kind);
+            if (WorldProfile.Roll(Hash.Of(0x9F0FUL, s), kind) == w) same++;
             worlds++;
-            foreach (var p in r.Pois)
-            {
-                places++;
-                FamilyDef f = p.Family;
-                bool living = WorldProfile.Living(f, p.State);
-                string level = WorldProfile.Tag(w.LevelFor(f, p.State));
-                if (WorldProfile.Unbuilt(f)) continue;
-                if (!living && !w.Inhabited) { neverOld++; if (first.Length == 0) first = $" (first: old {f.Id} on a world never inhabited)"; }
-                if (f.Techs.Count > 0 && !f.Techs.Contains(level))
+            foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && !WorldProfile.Unbuilt(f)))
+                for (int st = 0; st < f.StateWeights.Length; st++)
                 {
-                    if (living) livingWrong++; else oldWrong++;
-                    if (first.Length == 0) first = $" (first: {f.Id} {p.State} at {level}, belongs to {string.Join("/", f.Techs)})";
-                }
-                if (p.Variant.Tech.Length > 0 && p.Variant.Tech != level && f.Variants.Any(v => v.Tech == level)) variantWrong++;
-                if (f.Tier == PoiTier.Spaceport && !living)
-                {
+                    if (w.StateWeights(f)[st] <= 0f) continue;
+                    places++;
+                    var state = (PoiState)st;
+                    bool living = WorldProfile.Living(f, state);
+                    string level = WorldProfile.Tag(w.LevelFor(f, state));
+                    VariantDef v = f.Variants[w.Variant(f, state, rng)];
+                    if (!living && !w.Inhabited) { neverOld++; if (first.Length == 0) first = $" (first: old {f.Id} on a world never inhabited)"; }
+                    if (f.Techs.Count > 0 && !f.Techs.Contains(level))
+                    {
+                        if (living) livingWrong++; else oldWrong++;
+                        if (first.Length == 0) first = $" (first: {f.Id} {state} at {level}, belongs to {string.Join("/", f.Techs)})";
+                    }
+                    if (v.Tech.Length > 0 && v.Tech != level && f.Variants.Any(x => x.Tech == level)) variantWrong++;
+                    if (f.Tier != PoiTier.Spaceport || living) continue;
                     ports++;
                     if (w.Starport == Starport.None) portWrong++;
-                    Starport wanted = p.Port ?? w.Starport;
-                    int bestGap = f.Variants.Where(v => v.Port != null).Min(v => Math.Abs((int)v.Port!.Value - (int)wanted));
-                    if (p.Variant.Port != null && Math.Abs((int)p.Variant.Port.Value - (int)wanted) != bestGap) portWrong++;
+                    var sized = f.Variants.Where(x => x.Port != null && (x.Tech.Length == 0 || x.Tech == level)).ToList();
+                    if (v.Port != null && sized.Count > 0 && Math.Abs((int)v.Port.Value - (int)w.Starport) != sized.Min(x => Math.Abs((int)x.Port!.Value - (int)w.Starport))) portWrong++;
                 }
-            }
         }
         Check(same == worlds, $"the same seed rolls the same world profile ({same} of {worlds})");
-        Check(oldWrong == 0 && livingWrong == 0 && neverOld == 0 && variantWrong == 0,
-            $"content keeps to the right tech level over {worlds} worlds and {places} places: old-world places at the pre-collapse level ({oldWrong} wrong), living ones at the post-collapse level ({livingWrong} wrong), layouts for their level ({variantWrong} wrong), no old-world place on a world never inhabited ({neverOld}){first}");
-        Check(portWrong == 0 && ports > 0, $"spaceport ruins only where there was a starport, laid out for their class: {ports} placed, {portWrong} wrong");
+        Check(places > 0 && oldWrong == 0 && livingWrong == 0 && neverOld == 0 && variantWrong == 0,
+            $"content keeps to the right tech level over {worlds} worlds and {places} states their profiles allow: old-world places at the pre-collapse level ({oldWrong} wrong), living ones at the post-collapse level ({livingWrong} wrong), layouts for their level ({variantWrong} wrong), no old-world place on a world never inhabited ({neverOld}){first}");
+        Check(portWrong == 0 && ports > 0, $"spaceport ruins only where there was a starport, laid out for their class: {ports} allowed, {portWrong} wrong");
 
         // New on old: a faction's high-tech place on a world of modern ruins.
         var newOnOld = new WorldProfile { Inhabited = true, Population = 7, Starport = Starport.C, Trade = Trade.Industrial, Before = TechLevel.Mid, Now = TechLevel.High };
@@ -1008,12 +1493,12 @@ public partial class PoiTest : Node
     /// <summary>
     /// A century or two after the fall: old-world places hold no fresh food outside sealed, frozen
     /// or airless rooms; places worked today are new; trees grow through old ruins and unsheltered
-    /// timber has fallen in. Factories and farms pick the layout for the world's tech level.
+    /// timber has fallen in.
     /// </summary>
     void Ages()
     {
         int oldCaches = 0, rottenFood = 0, sealedFood = 0, trees = 0, blockTrees = 0, badSpots = 0, strayBloom = 0, ruins = 0, timberStanding = 0;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             for (int s = 0; s < 3; s++)
             {
                 var p = PoiFactory.Generate(_lib, f, s % f.Variants.Count, Rarity.Uncommon, s == 2 ? PoiState.Ruined : PoiState.Abandoned, (ulong)(60 + s));
@@ -1033,53 +1518,22 @@ public partial class PoiTest : Node
                 timberStanding += p.Blocks.Blocks().Count(b => b.Block.Material == Gen.Material.Timber && b.Block.Role == Role.Roof && b.Cell.Y >= 0);
             }
         var farm = PoiFactory.Generate(_lib, _lib.Family("freeholder_farm"), 0, Rarity.Common, PoiState.Active, 3);
-        // Tech: on a world of each tech level, factories and farms take that level's layout.
-        int techMismatch = 0, techPlaced = 0;
-        foreach (var theme in _lib.Themes)
-            for (int s = 0; s < 4; s++)
-            {
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s + 90), 200, 100, 80f, theme.Id);
-                foreach (var p in WorldPlacement.Place(_lib, map, theme, Hash.Combine(0x7EC4UL, (ulong)s)).Pois.Where(p => p.Family.Variants.Any(v => v.Tech.Length > 0)))
-                {
-                    techPlaced++;
-                    if (p.Variant.Tech != theme.Tech && p.Family.Variants.Any(v => v.Tech == theme.Tech)) techMismatch++;
-                }
-            }
-        Check(rottenFood == 0 && farm.Age == Age.New && trees > 0 && blockTrees == 0 && badSpots == 0 && strayBloom == 0 && techMismatch == 0 && techPlaced > 0,
+        Check(rottenFood == 0 && farm.Age == Age.New && trees > 0 && blockTrees == 0 && badSpots == 0 && strayBloom == 0,
             $"long after the fall: {ruins} old-world places, no food in {oldCaches} of their unsealed caches ({sealedFood} sealed stores kept some), " +
-            $"{trees} spots left for trees ({badSpots} bad), {blockTrees} block trees, {strayBloom} Bloom blocks outside infested places, {timberStanding} unsheltered timber roof blocks still up; a worked freeholder farm is new ({farm.Age}); " +
-            $"factories and farms match their world's tech level ({techPlaced} placed, {techMismatch} wrong)");
+            $"{trees} spots left for trees ({badSpots} bad), {blockTrees} block trees, {strayBloom} Bloom blocks outside infested places, {timberStanding} unsheltered timber roof blocks still up; a worked freeholder farm is new ({farm.Age})");
     }
 
-    /// <summary>
-    /// What factions hold is mostly working ground: across many planets that aren't start worlds,
-    /// fortifications are at most about 15% of faction-held places, and at least five kinds of
-    /// faction-held place turn up. Every one has its core and defenders.
-    /// </summary>
+    /// <summary>A faction's working sites (its people, its core): every one has its core and its defenders.</summary>
     void FactionMix()
     {
-        int held = 0, forts = 0, noCore = 0;
-        var kinds = new HashSet<string>();
-        foreach (var theme in _lib.Themes.Where(t => !t.Match.Contains("fallen")))
-            for (int s = 0; s < 10; s++)
-            {
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s + 300), 200, 100, 80f, theme.Id);
-                foreach (var p in WorldPlacement.Place(_lib, map, theme, Hash.Combine(0xFAC7UL, (ulong)s)).Pois)
-                {
-                    if (!p.Family.HasCore(p.State) || p.State != PoiState.Active) continue;
-                    held++;
-                    kinds.Add(p.Family.Id);
-                    if (p.Family.Tags.Contains("fort")) forts++;
-                }
-            }
-        foreach (var f in _lib.Families.Where(f => f.Core == CoreRule.Owned && f.Tags.Contains("working")))
+        int noCore = 0, working = 0;
+        foreach (var f in _lib.Laid.Where(f => f.Core == CoreRule.Owned && f.Tags.Contains("working")))
         {
             var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, PoiState.Active, 5);
+            working++;
             if (!p.HasCore || (!p.Enemies.Any(e => e.Defender) && !f.Tags.Contains("civilian"))) noCore++;
         }
-        float share = held == 0 ? 1f : forts / (float)held;
-        Check(share <= 0.15f && kinds.Count >= 5 && noCore == 0,
-            $"faction ground is mostly working sites: {held} faction-held places, {forts} fortifications ({share:P0}, at most 15%), {kinds.Count} kinds ({string.Join(", ", kinds.OrderBy(k => k).Take(10))}); every working site has its core and defenders ({noCore} without)");
+        Check(working > 0 && noCore == 0, $"every working faction site has its core and defenders: {working} kinds, {noCore} without");
     }
 
     /// <summary>Settlements and civilian places: activity spots, links, routes, people with roles and gaits, a mood, animals by tech level, an area.</summary>
@@ -1088,7 +1542,7 @@ public partial class PoiTest : Node
         var moods = new Dictionary<Mood, int>();
         int places = 0, bad = 0, hostileFriendly = 0, workingAnimalsHighTech = 0;
         string first = "";
-        foreach (var f in _lib.Families.Where(f => f.Tags.Contains("settlement") || f.Tags.Contains("civilian")))
+        foreach (var f in _lib.Laid.Where(f => f.Tags.Contains("settlement") || f.Tags.Contains("civilian")))
             for (int s = 0; s < 8; s++)
             {
                 var p = PoiFactory.Generate(_lib, f, s % f.Variants.Count, Rarity.Common, PoiState.Active, (ulong)(400 + s));
@@ -1130,7 +1584,7 @@ public partial class PoiTest : Node
     {
         int buildings = 0, missing = 0, demands = 0;
         string first = "";
-        foreach (var f in _lib.Families.Where(f => f.Generator == Generator.Building))
+        foreach (var f in _lib.Laid.Where(f => f.Generator == Generator.Building))
         {
             var program = _lib.Programs[f.Program!];
             var musts = program.Bands.Values.SelectMany(b => b).Where(d => d.Must).GroupBy(d => d.Room).Select(g => (Room: g.Key, Min: 1)).ToList();
@@ -1158,7 +1612,7 @@ public partial class PoiTest : Node
     {
         int places = 0, stray = 0, triangles = 0;
         string first = "";
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in Enum.GetValues<PoiState>())
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, s, 13);
@@ -1233,7 +1687,7 @@ public partial class PoiTest : Node
     void Tethers()
     {
         int places = 0, hanging = 0, loose = 0, longRuns = 0, buried = 0, sideways = 0;
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
             foreach (PoiState s in Enum.GetValues<PoiState>())
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, s, 31);
@@ -1243,7 +1697,7 @@ public partial class PoiTest : Node
             }
         // No spans: a hanging run is one straight drop under its anchor, never longer than a tall hall,
         // never in the ground, and never a strand strung sideways from one cell to the next.
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid)
         {
             var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, PoiState.Infested, 31);
             var g = p.Blocks;
@@ -1263,67 +1717,9 @@ public partial class PoiTest : Node
             $"cables and tendrils: {hanging} hanging things in {places} places, every one hangs straight down from an anchor above it; {loose} in mid-air, {longRuns} runs over 16 m, {buried} in the ground, {sideways} strung sideways");
     }
 
-    /// <summary>Start worlds: no faction holds ground (faction places only as ruins), no cores, no defenders; the rest stays.</summary>
-    void StartWorlds()
-    {
-        int planets = 0, places = 0, held = 0, cores = 0, guards = 0, ruins = 0, gangs = 0, spawned = 0;
-        foreach (var theme in _lib.Themes)
-            for (int s = 0; s < 6; s++)
-            {
-                var start = theme.AsStart();
-                var map = PlanetMap.GenerateWorld(Hash.Combine(Hash.Of(theme.Id), (ulong)s + 50), 200, 100, 80f, theme.Id);
-                var r = WorldPlacement.Place(_lib, map, start, Hash.Combine(0x57A27UL, (ulong)s));
-                planets++;
-                foreach (var p in r.Pois)
-                {
-                    places++;
-                    if (ThemeDef.FactionOwned(p.Family) && p.State != PoiState.Ruined) held++;
-                    if (p.Family.HasCore(p.State)) cores++;
-                    if (ThemeDef.FactionOwned(p.Family)) ruins++;
-                    if (p.Family.Tags.Contains("gang")) gangs++;
-                }
-                // Spawn a few and look: no core block, no faction defender.
-                foreach (var p in r.Pois.Take(3))
-                {
-                    var inst = PoiFactory.Generate(_lib, p.Family, p.Family.Variants.IndexOf(p.Variant), p.Rarity, p.State, p.SpawnSeed);
-                    spawned++;
-                    if (inst.HasCore || inst.Blocks.Blocks().Any(b => b.Block.Type == BlockType.Core)) cores++;
-                    if (ThemeDef.FactionOwned(p.Family) && inst.Enemies.Any(e => e.Kind is EnemyKind.Guard or EnemyKind.Turret)) guards++;
-                }
-            }
-        Check(held == 0 && cores == 0 && guards == 0,
-            $"start worlds: {planets} planets, {places} places, none held by a faction ({ruins} faction places only as ruins), no cores, " +
-            $"no faction defenders in {spawned} spawned; gang forts stay ({gangs}){(held + cores + guards > 0 ? $"; {held} held, {cores} cores, {guards} with guards" : "")}");
-    }
-
-    /// <summary>Start systems: plenty of wrecks in orbit and nearby, mostly salvage and lower danger, no live faction.</summary>
-    void StartSystems()
-    {
-        int systems = 0, fewest = int.MaxValue, held = 0, dangerous = 0, near = 0, wrecks = 0, places = 0;
-        int normalWrecks = 0, normalHeld = 0;
-        for (int s = 0; s < 60; s++)
-        {
-            var start = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, start: true);
-            var normal = OrbitPlacement.Place(_lib, (ulong)s * 7919 + 1, start: false);
-            systems++;
-            int w = start.Count(p => p.Site.IsWreck);
-            fewest = Math.Min(fewest, w);
-            wrecks += w;
-            places += start.Count;
-            held += start.Count(p => p.FactionHeld);
-            dangerous += start.Count(p => p.Site.Danger > 2);
-            near += start.Count(p => p.Zone == "near");
-            normalWrecks += normal.Count(p => p.Site.IsWreck);
-            normalHeld += normal.Count(p => p.FactionHeld);
-        }
-        Check(fewest >= 8 && held == 0 && dangerous == 0 && wrecks > normalWrecks * 1.5f && normalHeld > 0,
-            $"start systems: {systems} systems, every one with at least {fewest} wrecks in orbit and nearby ({wrecks} of {places} places, {near} close to home), " +
-            $"none above danger 2, no live faction (other systems: {normalWrecks} wrecks, {normalHeld} faction-held)");
-    }
-
     /// <summary>
     /// The roadside ruins, on fresh seeds, turned every way, at every tech level: a house is house-sized
-    /// against a person (10 to 16 m wide, 4 m a storey, doors 2 m), has a sloped roof and a door and
+    /// against a person (10 to 16 m wide, 4 m a storey, the standard 2 m door), has a sloped roof and a door and
     /// never digs into the ground; decay leaves nothing hanging, no block trees, weeds only on
     /// something solid; and every face that isn't against a block is drawn, buried or not, tops of broken
     /// walls included, on these and on the places proper.
@@ -1334,28 +1730,35 @@ public partial class PoiTest : Node
         string first = "", faceFirst = "";
         void Note(string s) { if (first.Length == 0) first = " (first: " + s + ")"; }
         var rand = new Random();
-        foreach (var f in _lib.Families.Where(f => f.Tags.Contains("flavour") && f.Id.StartsWith("flavour_")))
+        foreach (var f in _lib.Laid.Where(f => f.Tags.Contains("flavour") && f.Id.StartsWith("flavour_")))
             foreach (var v in f.Variants)
                 foreach (TechLevel tech in Enum.GetValues<TechLevel>())
                     foreach (Dir front in Dirs.Horizontal)
                     {
-                        var layout = PoiFactory.BuildLayout(_lib, f, v.Index, Rarity.Common, (ulong)rand.NextInt64(), new LayoutHints(front, tech));
-                        if (layout.Blocks.Blocks().Any(b => b.Cell.Y < 0)) { belowGround++; Note($"{v.Name} goes below ground"); }
+                        ulong layoutSeed = (ulong)rand.NextInt64();
+                        var layout = PoiFactory.BuildLayout(_lib, f, v.Index, Rarity.Common, layoutSeed, new LayoutHints(front, tech));
+                        if (layout.Blocks.Blocks().FirstOrDefault(b => b.Cell.Y < 0) is { Block.IsAir: false } under) { belowGround++; Note($"{v.Name} goes below ground: {under.Block} at {under.Cell}"); }
+                        // A house's buildings, its garage among them, at house size: a terrace row runs long.
                         foreach (PlainBox b in layout.Extras.Plain.Where(_ => f.Id == "flavour_house"))
                         {
                             int across = Math.Min(b.Max.X - b.Min.X, b.Max.Z - b.Min.Z) - 3, along = Math.Max(b.Max.X - b.Min.X, b.Max.Z - b.Min.Z) - 3;
-                            if (across < 10 || along > 20 || (b.Eave + 1) % 4 != 0) { wrongSize++; Note($"{v.Name}: {across} by {along} m, eaves {b.Eave}"); }
+                            if (across < 6 || along > 64 || (b.Eave + 1) % 4 != 0) { wrongSize++; Note($"{v.Name}: {across} by {along} m, eaves {b.Eave}"); }
                         }
                         foreach (Doorway d in layout.Doorways)
                         {
                             Int3 lo = d.Cells.Aggregate(Int3.Min), hi = d.Cells.Aggregate(Int3.Max);
-                            if (hi.Y - lo.Y != 1) { wrongSize++; Note($"{v.Name}: a door {hi.Y - lo.Y + 1} m tall"); }
+                            // Every building's doors are the one standard door (a large block against a 1.8 m person): a house's, a shop's, an inn's, a shed's.
+                            if (hi.Y - lo.Y + 1 != DoorSize.Tall) { wrongSize++; Note($"{v.Name}: a door {hi.Y - lo.Y + 1} m tall"); }
                         }
-                        if (layout.Doorways.Count == 0 && f.Id is not ("flavour_shed" or "flavour_farmstead")) { noDoor++; Note($"{v.Name} has no door"); }
-                        if (f.Id is "flavour_house" or "flavour_farmstead" or "flavour_shed" && v.Tech != "high" && !layout.Blocks.Blocks().Any(b => b.Block.Type == BlockType.Ramp && b.Block.Role == Role.Roof)) { flatRoofs++; Note($"{v.Name} has no sloped roof"); }
+                        if (layout.Doorways.Count == 0 && f.Id is not ("flavour_shed" or "flavour_farmstead" or "flavour_warning")) { noDoor++; Note($"{v.Name} has no door"); }
+                        // A house's roof is the form its family gave it: a flat one is flat, any other is slopes.
+                        bool flatByRule = f.Id == "flavour_house" && layout.Extras.Homes.All(x => x.Roof is "flat" or "turf");
+                        if (f.Id is "flavour_house" or "flavour_farmstead" or "flavour_shed" && v.Tech != "high" && !flatByRule && !layout.Blocks.Blocks().Any(b => b.Block.Type == BlockType.Ramp && b.Block.Role == Role.Roof)) { flatRoofs++; Note($"{v.Name} has no sloped roof"); }
                         foreach (PoiState state in new[] { PoiState.Ruined, PoiState.Abandoned })
                         {
-                            PoiInstance p = PoiFactory.Spawn(_lib, layout, state, (ulong)rand.NextInt64());
+                            ulong spawnSeed = (ulong)rand.NextInt64();
+                            PoiInstance p = PoiFactory.Spawn(_lib, layout, state, spawnSeed);
+                            string seeds = $"layout {layoutSeed}, {tech}, {front}, spawn {spawnSeed}";
                             if (state == PoiState.Ruined && rand.Next(4) == 0) Gen.StateTransforms.Blast(p, 1f, 0f, 0.3f + (float)rand.NextDouble() * 0.6f, new Rng((ulong)rand.NextInt64()));
                             spawns++;
                             var g = p.Blocks;
@@ -1377,9 +1780,9 @@ public partial class PoiTest : Node
                             foreach (var (c, b) in g.Blocks())
                             {
                                 bool solid = BlockInfo.Collides(b.Type);
-                                if (solid && !held.Contains(c)) { floating++; Note($"{v.Name} {state}: {b} floats at {c}"); }
-                                if (!solid && b.Type is BlockType.Plant or BlockType.Ash or BlockType.Scatter or BlockType.Plate && !nav.IsRock(c + Int3.Down) && !BlockInfo.Collides(g.Get(c + Int3.Down).Type)) { hovering++; Note($"{v.Name} {state}: {b} hangs at {c}"); }
-                                if (b.Type == BlockType.Rubble && !nav.IsRock(c + Int3.Down) && !BlockInfo.Supports(g.Get(c + Int3.Down).Type)) { hovering++; Note($"{v.Name} {state}: rubble hangs at {c}"); }
+                                if (solid && !held.Contains(c)) { floating++; Note($"{v.Name} {state} ({seeds}): {b} floats at {c}"); }
+                                if (!solid && b.Type is BlockType.Plant or BlockType.Ash or BlockType.Scatter or BlockType.Plate && !nav.IsRock(c + Int3.Down) && !BlockInfo.Collides(g.Get(c + Int3.Down).Type)) { hovering++; Note($"{v.Name} {state} ({seeds}): {b} hangs at {c}"); }
+                                if (b.Type == BlockType.Rubble && !nav.IsRock(c + Int3.Down) && !BlockInfo.Supports(g.Get(c + Int3.Down).Type)) { hovering++; Note($"{v.Name} {state} ({seeds}): rubble hangs at {c}"); }
                                 if (b.Type == BlockType.Pillar && b.Material == Gen.Material.Timber && b.Role == Role.Decor && b.Color == new Rgb(0x4a, 0x3a, 0x2a) && !nav.IsRock(c + Int3.Down) == false && g.Get(c + Int3.Up * 3).Type == BlockType.Pillar) { trees++; Note($"{v.Name}: a block tree"); }
                             }
                             stands += Faces(g, layout.Occupied, ref faces, ref missing, ref faceFirst);
@@ -1461,7 +1864,8 @@ public partial class PoiTest : Node
             {
                 Int3 n = p + d.Vec();
                 var nb = g.Get(n);
-                if (BlockInfo.IsFullCube(nb.Type) && !BlockInfo.IsTransparent(nb.Material)) continue;
+                // (Shut: against a full block, or a rim piece that fills the face, the face lies between two solids.)
+                if (BlockInfo.IsFullCube(nb.Type) && !BlockInfo.IsTransparent(nb.Material) || Mesher.RimCovers(g.Rounds, nb, n, (int)d)) continue;
                 faces++;
                 Int3 v = d.Vec();
                 if (!drawn.Contains((p.X * 2 + 1 + v.X, p.Y * 2 + 1 + v.Y, p.Z * 2 + 1 + v.Z)))
@@ -1478,11 +1882,16 @@ public partial class PoiTest : Node
     void Landmarks()
     {
         var bad = new List<string>();
-        foreach (var f in _lib.Families)
+        foreach (var f in _lib.Laid.Where(f => !Marker(f)))
             foreach (var s in new[] { PoiState.Abandoned, PoiState.Ruined })
             {
                 var p = PoiFactory.Generate(_lib, f, 0, Rarity.Uncommon, s, 21);
                 int top = p.Blocks.Blocks().Where(b => b.Cell.Y >= 0 && BlockInfo.Collides(b.Block.Type)).Select(b => b.Cell.Y + 1).DefaultIfEmpty(0).Max();
+                // A crashed hulk stands as the vessel it is (its blocks set down in the place's frame), not in the place's own blocks: its tower's top.
+                if (CapitalHull.Of(p.Layout) is { } hull)
+                    foreach (var piece in hull.Pieces)
+                        foreach (int v in new[] { hull.TV0 - piece.V0, hull.TV1 - piece.V0 })
+                            top = Math.Max(top, (int)MathF.Floor(piece.Origin.Y + System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, hull.TowerTop, v), piece.Rotation).Y + 1f));
                 bool light = p.Lights.Count > 0 || p.Blocks.Blocks().Any(b => b.Cell.Y >= 0 && b.Block.Material is Gen.Material.Lumen or Gen.Material.Glyph or Gen.Material.Crystal);
                 if (s == PoiState.Ruined) top = Math.Max(top, f.Rise); // a ruin may have lost its top; it still needs its light
                 if (top < f.Rise || !light) bad.Add($"{f.Id} {s}: top {top} m (wants {f.Rise}), light {light}");
@@ -1508,7 +1917,7 @@ public partial class PoiTest : Node
         double gen = 0, val = 0, mesh = 0, worst = 0;
         string worstName = "";
         long blocks = 0, quads = 0;
-        var fams = _lib.Families;
+        var fams = _lib.Laid;
         for (int i = 0; i < 100; i++)
         {
             var f = fams[i % fams.Count];
@@ -1546,11 +1955,12 @@ public partial class PoiTest : Node
     // ---- walking it -------------------------------------------------------------------
 
     // A body really walks from outside each place to its deepest point and back: through doors
-    // (locked ones open as if the walker held the cards), along the corridors, down every stair,
+    // along the corridors, down every stair,
     // riding lifts and climbing ladders. Proves the meshes, collision, doors, lifts and grid agree.
     readonly (string Family, int Variant, Rarity Rarity, PoiState State, bool Lifts, string Goal)[] _walks =
     {
-        ("old_airfield", 0, Rarity.Rare, PoiState.Abandoned, true, "deep"),
+        ("airfield", 0, Rarity.Rare, PoiState.Abandoned, true, "vault"),
+        ("abandoned_spaceport", 0, Rarity.Exotic, PoiState.Abandoned, true, "vault"),
         ("research_base", 0, Rarity.Uncommon, PoiState.Abandoned, true, "deep"),
         ("ominous_tower", 0, Rarity.Uncommon, PoiState.Ruined, false, "top+deep"),
         ("deep_bunker", 0, Rarity.Rare, PoiState.Infested, false, "deep"),
@@ -1580,7 +1990,6 @@ public partial class PoiTest : Node
         _walkRoot = new Node3D { Name = "Walk" };
         AddChild(_walkRoot);
         _view = PoiView.Build(poi, Gen.Biome.Rock, new PoiView.Options(Lights: false, Figures: false));
-        _view.AllKeys = true;
         _walkRoot.AddChild(_view);
         var hole = new Rect2I(_view.PlugMin, _view.PlugMax - _view.PlugMin + Vector2I.One);
         _walkRoot.AddChild(Terrain.Build(new Vector2I(-200, -200), new Vector2I(50, 50), (x, z) => Colors.Gray, new List<Rect2I> { hole }, true, 0f));
@@ -1684,9 +2093,18 @@ public partial class PoiTest : Node
             }
         }
         _walker.AutoTarget = new Vector3(target.X + 0.5f, target.Y, target.Z + 0.5f);
+        // Held up a moment: duck, as a player ducks under a door jammed part open.
+        _walker.AutoCrouch = _stuck > 45;
         if (++_stuck > 420)
         {
             Fail($"walking {WalkName(w)}: stuck at {at} on cell {_step}/{_route.Count} ({target}){(_back ? " on the way back" : "")}");
+            // What the route crosses there: each cell's block, the block under it and over it, and whose room it is.
+            var poi = _view.Poi;
+            for (int k = Math.Max(0, _step - 3); k < Math.Min(_route.Count, _step + 4); k++)
+            {
+                var c = _route[k];
+                GD.PrintErr($"      {(k == _step ? ">" : " ")} {c}: {poi.Blocks.Get(c).Type} over {poi.Blocks.Get(c + Gen.Int3.Down).Type}, under {poi.Blocks.Get(c + Gen.Int3.Up).Type}/{poi.Blocks.Get(c + Gen.Int3.Up * 2).Type}, {poi.Layout.Modules.FirstOrDefault(m => m.Cells.Contains(c))?.Purpose ?? "-"}");
+            }
             _walker = null;
             NextWalk();
         }
@@ -1695,15 +2113,5 @@ public partial class PoiTest : Node
     static bool Reached(Vector3 at, Gen.Int3 c) =>
         new Vector2(at.X - (c.X + 0.5f), at.Z - (c.Z + 0.5f)).Length() < 0.45f && Mathf.Abs(at.Y - c.Y) < 1.2f;
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

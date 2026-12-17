@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using GalHack.Claims;
 
 namespace PoiGenerator.Gen;
 
@@ -22,6 +23,7 @@ public enum Generator : byte
     Kit,        // the socket assembler joins faction-kit modules
     Building,   // the architect plans one building from a purpose program
     Site,       // the architect composes a whole site: buildings, yards, wrecks and features
+    Siting,     // none of the generator's: its siting rule makes its structure where it finds its site (siting buried: the sleepers' bunker)
 }
 
 /// <summary>
@@ -95,6 +97,8 @@ public sealed class FamilyDef
     // ---- added with the architect ---------------------------------------------------------
     public string? Program;                    // building program (data/programs.txt)
     public string? Site;                       // site plan (data/sites.txt)
+    /// <summary>Kinds of place it is planned as (data/place-types.txt), the first whose tech fits its world: sited from a sketch, each part a place of its own.</summary>
+    public List<string> Types = new();
     public CoreRule Core = CoreRule.Owned;
     bool _coreSet;
     /// <summary>"faction", "gang" (always hostile, no faction standing) or "none".</summary>
@@ -110,12 +114,18 @@ public sealed class FamilyDef
     /// <summary>A space POI: placed in orbit zones, never on a planet's surface.</summary>
     public bool Space;
     /// <summary>One line for the catalogue and the discovery card.</summary>
+    /// <summary>What it is made of, in the words of the world layers' rules: <c>open</c> stands under open sky, so it needs the air people built under to be breathable.</summary>
+    public List<string> Is = new();
     public string Pitch = "";
     /// <summary>
     /// The ground it wants on a planet: peak, ridge, hillside, valley, flat, open or any (planet
-    /// surface siting reads it; empty means it falls back to its own guess).
+    /// surface siting reads it; empty means it falls back to its own guess); or buried, a rule that sites and makes its own
+    /// structure under the ground once the world's places stand (<see cref="Generator.Siting"/>).
     /// </summary>
     public string Siting = "";
+
+    /// <summary>Its siting rule needs what stands: it is sited once the world's other places are.</summary>
+    public bool Buried => Siting == "buried";
     /// <summary>How far its landmark should stand above the ground it sits on, in metres (tests).</summary>
     public int Rise = 6;
     /// <summary>
@@ -132,8 +142,14 @@ public sealed class FamilyDef
     public string? Ground;
     /// <summary>The tech levels it belongs to (low, mid, high; data: tech before any variant). Empty: any level.</summary>
     public List<string> Techs = new();
+    /// <summary>What stands in its place on a world whose age it does not fit (data: instead), first that fits: the era's own equivalent, so a fall or a theme that brings it still has its place.</summary>
+    public List<string> Instead = new();
+    /// <summary>A port's lesser ports, where they are another kind of place (data: lesser): a launch site's airports.</summary>
+    public string? Lesser;
 
-    public Generator Generator => Site != null ? Generator.Site : Program != null ? Generator.Building : Generator.Kit;
+    public Generator Generator => Buried ? Generator.Siting : Site != null || Types.Count > 0 ? Generator.Site : Program != null ? Generator.Building : Generator.Kit;
+    /// <summary>Whether the poi factory lays the family out: every family but those the world build lays out itself (<see cref="Generator.Siting"/>).</summary>
+    public bool Laid => Generator != Generator.Siting;
 
     /// <summary>The rosters.txt section its defenders come from; the faction id unless set.</summary>
     public string Roster
@@ -195,7 +211,7 @@ public static class FamilyParser
                 case "tier": F().Tier = Enum<PoiTier>(p[1], Error); break;
                 case "style": F().Style = p[1]; break;
                 case "ground": F().Ground = p[1]; break;
-                case "faction": F().Faction = Enum<Faction>(p[1], Error); break;
+                case "faction": F().Faction = Factions.TryData(p[1], out Faction ff, out string fwhy) ? ff : throw Error(fwhy); break;
                 case "roster": F().Roster = p[1]; break;
                 case "kit": F().Kits["main"] = new KitRef(p[1], p.Length > 2 ? p[2] : ""); break;
                 case "deep": F().Kits["deep"] = new KitRef(p[1], p.Length > 2 ? p[2] : ""); break;
@@ -219,6 +235,8 @@ public static class FamilyParser
                 case "ominous": F().Ominous = Num(p[1]); break;
                 case "wrong": F().Wrong = Num(p[1]); break;
                 case "tags": F().Tags = p.Skip(1).ToList(); break;
+                case "types": F().Types.AddRange(p.Skip(1)); break;
+                case "is": F().Is = p.Skip(1).ToList(); break;
                 case "landmark": F().Landmark = true; break;
                 case "space": F().Space = true; break;
                 case "reveal":
@@ -250,6 +268,8 @@ public static class FamilyParser
                     break;
                 }
                 case "grow": V().Grow = p.Skip(1).Select(k => ParseKind(k, Error)).ToList(); break;
+                case "instead": F().Instead = p.Skip(1).ToList(); break;
+                case "lesser": F().Lesser = p[1]; break;
                 default: throw Error($"unknown keyword '{p[0]}'");
             }
         }
@@ -259,7 +279,9 @@ public static class FamilyParser
             fam.DefaultCore();
             bool kit = fam.Generator == Generator.Kit;
             if (kit && !fam.Kits.ContainsKey("main")) throw new FormatException($"{source}: family {fam.Id} has no kit");
-            if (fam.Variants.Count is < 3 or > 6) throw new FormatException($"{source}: family {fam.Id} needs 3 to 6 variants, has {fam.Variants.Count}");
+            // (A family its siting rule makes has no layouts of the generator's: none to count.)
+            if (fam.Generator == Generator.Siting ? fam.Variants.Count > 0 : fam.Variants.Count is < 3 or > 6)
+                throw new FormatException($"{source}: family {fam.Id} needs {(fam.Generator == Generator.Siting ? "no" : "3 to 6")} variants, has {fam.Variants.Count}");
             foreach (var vr in fam.Variants)
             {
                 if (kit && (vr.Path.Count < 2 || vr.Path[0].Kind != ModuleKind.Entrance || vr.Path[^1].Kind != ModuleKind.Vault))

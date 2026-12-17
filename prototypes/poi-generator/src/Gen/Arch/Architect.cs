@@ -15,6 +15,9 @@ public static class Architect
 {
     public const int MaxAttempts = 24;
 
+    /// <summary>For tests: a layout the checks turned down, and why.</summary>
+    public static Action<Layout, List<string>>? Rejected;
+
     /// <summary>Running totals for the tests: how many layouts were generated, failed and regenerated.</summary>
     public static class Stats
     {
@@ -32,16 +35,18 @@ public static class Architect
         string? last = null;
         for (int attempt = 0; attempt < MaxAttempts; attempt++)
         {
-            var rng = new Rng(Hash.Combine(seed, (ulong)rarity + 1, 0xA2C417EUL + (ulong)attempt * 0x9E37UL));
+            var rng = new Rng(Hash.Of(seed, (ulong)rarity + 1, 0xA2C417EUL + (ulong)attempt * 0x9E37UL));
             // The family's own style kit re-skins its program or site (a flavour, such as alien).
-            string kitId = family.Style ?? (family.Site != null || variant.Site != null
-                ? lib.Sites[variant.Site ?? family.Site!].Style
-                : lib.Programs[variant.Program ?? family.Program!].Style);
-            var canvas = new Canvas(lib.Kits[kitId]);
+            // A part of a typed place brings its own plan (PlaceTypes.Piece); otherwise the variant's or the family's.
+            SiteDef? site = hints?.Site ?? ((variant.Site ?? family.Site) is { } id ? lib.Sites[id] : null);
+            // A place type is sited from its sketch and each of its parts laid out on its own; off a world, its first building stands for it.
+            if (site == null && family.Types.Count > 0) site = PlaceTypes.Sample(lib, family, seed, hints?.Tech, variant.Port);
+            string kitId = family.Style ?? site?.Style ?? lib.Programs[variant.Program ?? family.Program!].Style;
+            var canvas = new Canvas(lib.Kits[kitId]) { Tech = hints?.Tech };
             canvas.X.Wrong = rng.Chance(family.Wrong);
             try
             {
-                if (variant.Site != null || family.Site != null) Sites.Compose(lib, canvas, lib.Sites[variant.Site ?? family.Site!], family, rarity, rng.Fork("site"), hints);
+                if (site != null) Sites.Compose(lib, canvas, site, family, rarity, rng.Fork("site"), hints);
                 else
                 {
                     var built = Building.Build(canvas, lib, family, rarity, new BuildingSpec { Program = lib.Programs[variant.Program ?? family.Program!] }, rng.Fork("building"));
@@ -55,7 +60,7 @@ public static class Architect
                 var layout = canvas.Finish(family, variant, rarity, seed, variant.Name);
                 var problems = LayoutCheck.Check(layout);
                 // A program guarantees its must-have rooms: a plan that left one out is planned again.
-                if (problems.Count == 0 && family.Site == null && variant.Site == null)
+                if (problems.Count == 0 && site == null)
                     foreach (string must in lib.Programs[variant.Program ?? family.Program!].Bands.Values.SelectMany(b => b).Where(d => d.Must).Select(d => d.Room).Distinct())
                         if (must != "vault" && !layout.Extras.Rooms.Any(r => r.Purpose == must)) { problems.Add($"the plan has no {must}, which the program requires"); break; }
                 lock (typeof(Stats)) Stats.Generated++;
@@ -67,6 +72,7 @@ public static class Architect
                     return layout;
                 }
                 last = problems[0];
+                Rejected?.Invoke(layout, problems);
             }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or KeyNotFoundException)
             {
@@ -185,15 +191,13 @@ public static class LayoutCheck
             if (room.Cells.Any(reach.Contains)) { problems.Add($"hidden room at {room.Min} is reachable without breaking in"); continue; }
             var broken = g.Clone();
             foreach (Int3 w in s.WallCells) broken.Set(w, Block.Air);
-            var reach2 = new NavGrid(broken, layout.Occupied, x.Lifts, x.InSpace).Reachable(layout.EntranceCell);
-            if (!room.Cells.Any(reach2.Contains)) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
+            if (!new NavGrid(broken, layout.Occupied, x.Lifts, x.InSpace).Reaches(layout.EntranceCell, new HashSet<Int3>(room.Cells))) problems.Add($"hidden room at {room.Min} stays shut after its wall breaks");
         }
 
         // Breaches are alternative ways in: from the lip, down the slope, into the room.
         foreach (var b in x.Breaches)
         {
-            var fromLip = nav.Reachable(b.SurfaceCell);
-            if (!layout.Modules[b.Module].Cells.Any(fromLip.Contains)) problems.Add($"breach at {b.SurfaceCell} doesn't lead into its room");
+            if (!nav.Reaches(b.SurfaceCell, new HashSet<Int3>(layout.Modules[b.Module].Cells))) problems.Add($"breach at {b.SurfaceCell} doesn't lead into its room");
         }
 
         var floating = Structure.Floating(g, layout.Occupied, x.InSpace ? StationAnchors(layout) : null);

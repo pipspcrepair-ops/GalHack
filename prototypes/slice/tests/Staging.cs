@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -35,11 +35,11 @@ public sealed partial class Staging
     public IEnumerable<int> Run(string view)
     {
         foreach (int x in _drive.UntilPlaying()) yield return x;
-        _game.Zone.Weather.Bridge.Calm = true;
+        if (_game.Zone.Weather.Bridge is { } weather) weather.Calm = true; // (an airless world has no weather)
         _game.Zone.Wildlife.Frozen = view != "dig";
         foreach (int x in Play.MakeTool()) yield return x;
         // Every view but the bunker's own starts out on the surface: up the stairs first, on foot.
-        if (view is not ("bunker" or "climb" or "bunkershot" or "bunkerclose"))
+        if (view is not ("bunker" or "climb" or "bunkershot" or "bunkerclose" or "bunkerwater" or "podaim" or "devicesides" or "podsigns"))
             foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         IEnumerable<int> script = view switch
         {
@@ -47,17 +47,30 @@ public sealed partial class Staging
             "skysweep" => SkySweep(),
             "climb" => Climb(),
             "dig" => Dig(),
+            "shotdamage" => ShotDamage(),
             "build" => Build(half: true),
             "liftoff" => Liftoff(),
             "flying" => Flying(),
             "cockpit" => Cockpit(),
+            "assist" => AssistView(),
             "menu" => Menu(),
             "settings" => SettingsView(),
+            "escmenu" => EscapeMenuShots(),
+            "escnewgame" => EscapeNewGameShots(),
+            "blueprints" => BlueprintShots(),
+            "stock" => StockShots(),
+            "uiround" => UiRoundShots(),
+            "notices" => NoticesShots(),
+            "markers" => MarkersShot(),
+            "placescan" => PlaceScanShot(),
+            "corescan" => CoreScanShot(),
+            "fabicons" => FabIconShots(),
             "loot" => Loot(),
             "bolt" => Bolt(),
             "bunkershot" => BunkerShot(),
             "torch" => Torch(),
             "base" => BaseView(),
+            "fields" => FieldViews(),
             "blockbase" => BaseView(survival: true),
             "constructor" => ConstructorBlocks(),
             "hand" => HandView(),
@@ -72,45 +85,161 @@ public sealed partial class Staging
             "ruin" => RuinView(),
             "place" => PlaceApproach(),
             "interior" => PlaceInterior(),
+            "ladderfoot" => LadderFoot(),
+            "furnished" => FurnishedView(),
             "tell" => PlaceTell(),
             "cache" => PlaceCache(),
             "town" => TownView(),
             "facades" => FacadeView(),
             "salvage" => Salvage(),
             "hoverbike" => HoverBikeView(),
+            "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
+            "locker" => LockerView(),
+            "podaim" => PodAim(),
+            "bunkerwater" => BunkerWaterView(),
+            "bunkerground" => BunkerGround(),
             "remotebar" => RemoteBarView(),
+            "shipbar" => ShipBarView(),
+            "shield" => ShieldView(),
             "decogallery" => DecoGalleryView(),
             "faces" => FacesView(),
             "cores" => CoresView(),
+            "devicesides" => DeviceSides(),
+            "podsigns" => PodSigns(),
+            "lightpanel" => LightPanelView(),
             "natural" => Natural(),
+            "barren" => BarrenView(),
+            "living" => LivingView(),
+            "flora" => FloraProof(),
+            "flora-trees" => FloraTrees(),
+            "florareach" => FloraReachView(),
+            "shadows" => ShadowView(),
+            "plantshadows" => PlantShadows(),
+            "plantshadows-ab" => PlantShadowsAb(),
             "crouch" => CrouchView(),
+            "seated" => SeatedView(),
+            "sleeper" => SleeperView(),
+            "sleeperface" => SleeperFaceView(),
+            "sleeperbody" => SleeperBodyView(),
+            "folk" => FolkView(),
+            "crowd" => CrowdView(),
+            "flee" => FleeView(),
+            "peoples" => PeoplesView(),
+            "outfits" => OutfitsView(),
+            "townnight" => TownNightView(),
+            "checkpoint" => CheckpointView(),
+            "wheel" => WheelView(),
+            "answer" => AnswerView(),
+            "farfolk" => FarFolkView(),
+            "fauna" => FaunaView(),
+            "peopleperf" => PeoplePerf(),
             "dark" => Dark(),
-            _ => OrbitViews(view),
+            "monsoon" => MonsoonCost(),
+            "funnel" => FunnelShot(),
+            "cirruslog" => CirrusLog(),
+            "storm" => StormShot(),
+            "front" => FrontShot(),
+            "lightning" => LightningShot(),
+            "spout" => SpoutShot(),
+            "regionfront" => RegionFront(),
+            "plainstornado" => PlainsTornado(),
+            "windbodies" => WindBodies(),
+            "treepath" => TreePath(),
+            "tornadowarning" => TornadoWarning(),
+            "frontgrowth" => FrontGrowth(),
+            "cloudgrain" => CloudGrain(),
+            "nightclouds" => NightClouds(),
+            "skylevel" => SkyLevel(),
+            "sunset" => Sunset(),
+            "underwater" => UnderwaterShot(),
+            "rain" => RainShot(),
+            "dust" => DustShot(),
+            "puff" => PuffShot(),
+            "stormcell" => StormCellShot(),
+            "clouds" => CloudTypes(),
+            "farland" => FarLandView(),
+            "farground" => FarGroundShots(),
+            "groundcost" => FarGroundCost(),
+            "shadecheck" => FarShadeCheck(),
+            "cliffshots" => CliffShots(),
+            "city" => CityView(),
+            "incidental" => IncidentalView(),
+            "strike" => StrikeView(),
+            "craters" => CraterViews(),
+            "horizon" => HorizonView(),
+            "loadrun" => LoadRun(),
+            "approach" => ApproachView(),
+            "popin" => PopInView(),
+            "husk-grab" => HuskGrab(),
+            "stomp" => StompView(),
+            "newgame" => NewGameShots(),
+            "galaxy-depth" => GalaxyDepth(),
+            "husk-den" => HuskDen(),
+            "own" => OwnView(),
+            "own-inside" => OwnInside(),
+            "wanderers" => WanderersView(),
+            "clash" => ClashView(),
+            "fieldfight" => FieldFightView(),
+            "husk-worms" => HuskWorms(),
+            "husk-carrier" => HuskCarrier(),
+            "layers-land" => LayersLand(),
+            "layers-mark" => LayersMark(),
+            "icons-bag" => IconBagView(),
+            "icons-sheet" => IconSheetView(),
+            "icons-hands" => IconHandsView(),
+            "blockdetail" => BlockDetailView(),
+            "placesurf" => PlaceSurfView(),
+            "decorooms" => DecoRooms(),
+            "dress" => DressView(),
+            "hulk" => HulkView(),
+            "skyship" => SkyshipView(),
+            "derelict-hull" => DerelictHullView(),
+            "visor" => VisorView(),
+            "feet" => FeetView(),
+            "zfight" => ZFightView(),
+            "zshots" => ZShots(),
+            "tiershots" => TierShots(),
+            "brokenfab" => BrokenFabs(),
+            "nightlights" => NightLightsView(),
+            "farbloom" => FarBloomView(),
+            "flash" => FlashView(),
+            _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;
         if (_args.TryGetValue("hud", out string hud)) _game.Visor.Visible = hud != "0";
     }
 
-    /// <summary>Inside the bunker: the castaway out of the one working cryopod, the dead sleepers in theirs.</summary>
+    /// <summary>The visor's glass at night, frosted and pulsing red at once (cold and hurt): the edge effects blended.</summary>
+    IEnumerable<int> VisorView()
+    {
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.9));
+        _game.Visor.PinnedGlass = ((float)Num("frost", 0.7), (float)Num("harm", 1.0));
+        foreach (int x in _drive.Wait(60)) yield return x;
+    }
+
+    /// <summary>The local sleeper's own cryopod.</summary>
+    Slice.Start.CryoPod Pod => _game.PodOf(_game.Local);
+
+    /// <summary>Inside the bunker: the sleeper out of their working cryopod, the dead sleepers in theirs.</summary>
     IEnumerable<int> BunkerView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         Slice.Start.Bunker b = _game.Bunker;
-        foreach (int x in _drive.WalkTo(b.CryoFront + (b.RoomCentre - b.CryoFront) * 0.4f, 0.3f, 10f)) yield return x;
+        foreach (int x in _drive.WalkTo(Pod.Front + (b.RoomCentre - Pod.Front) * 0.4f, 0.3f, 10f)) yield return x;
         Vector3 eye = b.At(new Vector3(-2.7f, 2.3f, -1.9f));
         _game.FixedCamera = new Transform3D(Basis.LookingAt(b.At(new Vector3(0.6f, 1.0f, 1.6f)) - eye, Vector3.Up), eye);
-        foreach (int x in _drive.LookAt(b.Locker, 10)) yield return x;
+        foreach (int x in _drive.LookAt(TestRows.LockerDoor(b.Ruin, Slice.Start.Bunker.LockerOf(Pod)), 10)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 
     /// <summary>Climbing the bunker's stairwell, the fallen-in top open to the morning sky.</summary>
     IEnumerable<int> Climb()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.31);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.31));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Slice.Start.Bunker b = _game.Bunker;
-        var way = b.WayOut;
+        var way = b.WayOut(Pod);
         int upTo = Math.Max(3, way.Count - 3);
         for (int i = 0; i < upTo; i++) foreach (int x in _drive.WalkTo(way[i], 0.45f, 30f)) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;
@@ -120,7 +249,7 @@ public sealed partial class Staging
     /// <summary>First person, digging into an iron deposit: the visor counting the ore in.</summary>
     IEnumerable<int> Dig()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.33);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 ore = DepositFinder.Nearest(_game.Zone, DepositKind.Iron, _game.Survivor.WorldFeet, 600f) ?? _game.Survivor.WorldFeet;
         Vector3 toOre = ore - _game.Survivor.WorldFeet;
@@ -137,11 +266,11 @@ public sealed partial class Staging
     /// <summary>A blueprint set down and built part way, the rest of it a ghost.</summary>
     IEnumerable<int> Build(bool half)
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.34);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.34));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         // Staging shortcut: the Skiff's parts in the bag and the tech open (the screenshots show building, not gathering).
         foreach (var (item, n) in _game.Builder.TotalCost(_game.StarterPlan)) _game.Pack.Add(item, n);
-        _game.Progress.Creative = true;
+        _game.Progress.AllOpen = true;
         _game.Builder.Project();
         Vector3 pod = _game.Start;
         Vector3 pad = default;
@@ -162,6 +291,7 @@ public sealed partial class Staging
         if (v == null) throw new InvalidOperationException("the blueprint would not go down anywhere near the start: see the lines above");
         int stop = half ? _game.StarterPlan.Count * 11 / 20 : int.MaxValue;
         foreach (int x in _drive.HoldPrimary(v.Body.Position.ToGodot(), 3000, () => _game.Builder.Underway == null || v.Structure.Count >= stop)) yield return x;
+        Playthrough.Fuel(v); // staging shortcut: its generator's fuel, as with its parts
         foreach (int x in _drive.UntilSettled()) yield return x;
         // Step round to a three-quarter view of it.
         Vector3 side = v.Body.ToParent(new N.Vector3(4.5f, 0f, -4.5f)).ToGodot();
@@ -172,7 +302,7 @@ public sealed partial class Staging
     Vessel BuiltSkiff()
     {
         foreach (Vessel v in _game.Zone.Vessels)
-            if (!v.IsRuin && v.Structure.Count == _game.StarterPlan.Count) return v;
+            if (v != _game.Bunker?.Ruin && v.Structure.Count == _game.StarterPlan.Count) return v;
         return null;
     }
 
@@ -191,7 +321,7 @@ public sealed partial class Staging
         Vector3 at = v.Body.Position.ToGodot();
         float heading = (float)Num("heading", 215) * Mathf.Pi / 180f;
         Vector3 eye = ground + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 17f;
-        eye.Y = MathF.Max(_game.Zone.GroundAt(eye.X, eye.Z).Y + 2.5f, at.Y - 3f);
+        eye.Y = MathF.Max(_game.Zone.Grounds.Natural(eye.X, eye.Z) + 2.5f, at.Y - 3f);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at + Vector3.Down * 1.5f - eye, Vector3.Up), eye);
         _game.Controls.Hold(Key.Space);
         foreach (int x in _drive.Wait(8)) yield return x;
@@ -227,6 +357,30 @@ public sealed partial class Staging
         foreach (int x in _drive.Board(v)) yield return x;
         _game.Survivor.Pitch = -0.32f;
         foreach (int x in _drive.Wait(40)) yield return x;
+    }
+
+    /// <summary>In a Skiff's chair, climbed clear of the ground, with flight assist just switched off (I): the active thrusters icon.</summary>
+    IEnumerable<int> AssistView()
+    {
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.5));
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        _game.Zone.Wildlife.Frozen = true;
+        Vector3 site = Play.FlatSpot(_game.Start, 40f, 0.6f, 0.4f, span: 14f);
+        Playthrough.Clearing(_game.Zone, site, 30f);
+        _game.Survivor.PlaceOutside((site + new Vector3(0f, 1f, 7f)).ToNumerics());
+        foreach (int x in _drive.Wait(60)) yield return x;
+        Vessel v = Vessel.Spawn(_game.Zone, CoreCraft.Skiff(_game.Zone.Data), (site + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v.Settle();
+        foreach (int x in _drive.Wait(10)) yield return x;
+        foreach (int x in _drive.Board(v)) yield return x;
+        _game.Controls.Hold(Key.Space);
+        foreach (int x in _drive.Wait(240)) yield return x;
+        _game.Controls.Hold(Key.Space, false);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        _game.Survivor.Pitch = -0.25f;
+        _game.Press(Key.I);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        GD.Print($"(assist off: {v.Flight.State.AssistOff}, {v.AboveGround:F0} m up)");
     }
 
     Vector3 FlatSpot(Vector3 near, float distance) => Play.FlatSpot(near, distance, span: 10f);

@@ -80,7 +80,7 @@ public partial class StructureView : Node3D
     void EmitBlock(Buffers solid, Buffers glass, Int3 p, in Block b)
     {
         Structure s = Structure;
-        BlockType t = s.TypeOf(b);
+        BlockType t = s.LookOf(b);
         Mat3 rot = Orientations.Matrix(b.Rot);
         float cell = s.Grid.CellSize;
         N.Vector3 centre = p.ToVector3();
@@ -101,7 +101,7 @@ public partial class StructureView : Node3D
 
         foreach (Part part in t.Parts)
         {
-            if (part.ClosedOnly && b.Open) continue;
+            if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
             foreach (Polygon poly in part.Polygons)
             {
                 if (poly.Boundary is Dir local && Hidden(p, Orientations.ToWorld(b.Rot, local))) continue;
@@ -162,8 +162,10 @@ public partial class StructureView : Node3D
             }
             if (_points.Count < 3) return;
             var n = new Vector3(normal.X, normal.Y, normal.Z);
-            Vector3 cross = (_points[1] - _points[0]).Cross(_points[2] - _points[0]);
-            bool ccw = cross.Dot(n) >= 0f;
+            // The winding from the whole outline (its area vector), not its first three points: those can lie on one line.
+            Vector3 area = Vector3.Zero;
+            for (int k = 0; k < _points.Count; k++) area += _points[k].Cross(_points[(k + 1) % _points.Count]);
+            bool ccw = area.Dot(n) >= 0f;
             int start = _v.Count;
             Color baseLinear = look.Base.SrgbToLinear(), accent = look.Accent.SrgbToLinear();
             foreach (Vector3 p in _points)

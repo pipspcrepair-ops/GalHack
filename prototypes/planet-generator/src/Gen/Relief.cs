@@ -124,10 +124,10 @@ public static class Relief
         var list = new List<(double, double)>(count);
         for (int tries = 0; list.Count < count && tries < count * 40; tries++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             int cell = map.CellAt(x, y);
             if (map.Has(cell, CellFlags.Water)) continue;
-            if (map.Elevation[cell] < 2f) continue;
+            if (map.AboveSea(cell) < 2f) continue;
             list.Add((x, y));
         }
         return list;

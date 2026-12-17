@@ -116,39 +116,60 @@ public sealed class ChunkStore
 
     public CellMaterial BaseMaterialAt(Int3 cell) => Base.Get(ChunkOf(cell)).MaterialAt(LocalIndex(cell));
 
-    public CellMaterial MaterialAt(Int3 cell)
+    public CellMaterial MaterialAt(Int3 cell) => MaterialAt(cell, _removed);
+
+    /// <param name="removed">What was dug, as <see cref="RemovedNow"/> took it (a worker reading the ground of one tick).</param>
+    public CellMaterial MaterialAt(Int3 cell, IReadOnlyDictionary<Int3, ulong[]> removed)
     {
         Int3 c = ChunkOf(cell);
         int i = LocalIndex(cell);
-        if (_removed.TryGetValue(c, out ulong[] m) && Bit(m, i)) return CellMaterial.Air;
+        if (removed.TryGetValue(c, out ulong[] m) && Bit(m, i)) return CellMaterial.Air;
         return Base.Get(c).MaterialAt(i);
     }
 
     public bool IsSolid(Int3 cell) => MaterialAt(cell) != CellMaterial.Air;
 
+    public bool IsSolid(Int3 cell, IReadOnlyDictionary<Int3, ulong[]> removed) => MaterialAt(cell, removed) != CellMaterial.Air;
+
     /// <summary>Density at a cell centre after edits: removed cells are fully open.</summary>
-    public float DensityAt(Int3 cell)
+    public float DensityAt(Int3 cell) => DensityAt(cell, _removed);
+
+    public float DensityAt(Int3 cell, IReadOnlyDictionary<Int3, ulong[]> removed)
     {
         Int3 c = ChunkOf(cell);
         int i = LocalIndex(cell);
-        if (_removed.TryGetValue(c, out ulong[] m) && Bit(m, i)) return -DensityLimit;
+        if (removed.TryGetValue(c, out ulong[] m) && Bit(m, i)) return -DensityLimit;
         return Base.Get(c).DensityAt(i);
+    }
+
+    /// <summary>
+    /// What is dug in some chunks as it is now, for a worker that reads the ground as it was on one tick (masks are never changed once
+    /// made, so this holds them as they are); a chunk not in it reads as generated.
+    /// </summary>
+    public Dictionary<Int3, ulong[]> RemovedNow(IEnumerable<Int3> chunks)
+    {
+        var now = new Dictionary<Int3, ulong[]>();
+        foreach (Int3 c in chunks)
+            if (_removed.TryGetValue(c, out ulong[] m)) now[c] = m;
+        return now;
     }
 
     /// <summary>
     /// Trilinear density at any point, interpolating cell-centre samples. Positive means inside
     /// the ground. Its zero surface is what the mesher draws, so this agrees with what players see.
     /// </summary>
-    public float SampleDensity(Vector3 p)
+    public float SampleDensity(Vector3 p) => SampleDensity(p, _removed);
+
+    public float SampleDensity(Vector3 p, IReadOnlyDictionary<Int3, ulong[]> removed)
     {
         float qx = p.X - 0.5f, qy = p.Y - 0.5f, qz = p.Z - 0.5f;
         int x0 = (int)MathF.Floor(qx), y0 = (int)MathF.Floor(qy), z0 = (int)MathF.Floor(qz);
         float fx = qx - x0, fy = qy - y0, fz = qz - z0;
 
-        float d000 = DensityAt(new Int3(x0, y0, z0)), d100 = DensityAt(new Int3(x0 + 1, y0, z0));
-        float d010 = DensityAt(new Int3(x0, y0 + 1, z0)), d110 = DensityAt(new Int3(x0 + 1, y0 + 1, z0));
-        float d001 = DensityAt(new Int3(x0, y0, z0 + 1)), d101 = DensityAt(new Int3(x0 + 1, y0, z0 + 1));
-        float d011 = DensityAt(new Int3(x0, y0 + 1, z0 + 1)), d111 = DensityAt(new Int3(x0 + 1, y0 + 1, z0 + 1));
+        float d000 = DensityAt(new Int3(x0, y0, z0), removed), d100 = DensityAt(new Int3(x0 + 1, y0, z0), removed);
+        float d010 = DensityAt(new Int3(x0, y0 + 1, z0), removed), d110 = DensityAt(new Int3(x0 + 1, y0 + 1, z0), removed);
+        float d001 = DensityAt(new Int3(x0, y0, z0 + 1), removed), d101 = DensityAt(new Int3(x0 + 1, y0, z0 + 1), removed);
+        float d011 = DensityAt(new Int3(x0, y0 + 1, z0 + 1), removed), d111 = DensityAt(new Int3(x0 + 1, y0 + 1, z0 + 1), removed);
 
         float a = d000 + (d100 - d000) * fx, b = d010 + (d110 - d010) * fx;
         float c = d001 + (d101 - d001) * fx, d = d011 + (d111 - d011) * fx;
@@ -654,32 +675,6 @@ public sealed class ChunkStore
             if (distance > maxDistance) return false;
             if (IsSolid(hit)) return true;
         }
-    }
-
-    /// <summary>Remaining (undug) cells of one material within a radius, nearest first.</summary>
-    public List<Int3> FindCells(CellMaterial material, Vector3 center, float radius, int max)
-    {
-        var found = new List<(float d2, Int3 cell)>();
-        Int3 lo = ChunkOf(Int3.Floor(center - new Vector3(radius))), hi = ChunkOf(Int3.Floor(center + new Vector3(radius)));
-        float r2 = radius * radius;
-        for (int cy = lo.Y; cy <= hi.Y; cy++)
-            for (int cz = lo.Z; cz <= hi.Z; cz++)
-                for (int cx = lo.X; cx <= hi.X; cx++)
-                {
-                    var chunk = new Int3(cx, cy, cz);
-                    BaseChunk b = Base.Get(chunk);
-                    if (b.IsUniform && b.UniformMaterial != material) continue;
-                    _removed.TryGetValue(chunk, out ulong[] mask);
-                    for (int i = 0; i < Volume; i++)
-                    {
-                        if (b.MaterialAt(i) != material || (mask != null && Bit(mask, i))) continue;
-                        Int3 cell = CellAt(chunk, i);
-                        float d2 = Vector3.DistanceSquared(cell.Center, center);
-                        if (d2 <= r2) found.Add((d2, cell));
-                    }
-                }
-        found.Sort((a, b) => a.d2 != b.d2 ? a.d2.CompareTo(b.d2) : a.cell.CompareTo(b.cell));
-        return found.Take(max).Select(f => f.cell).ToList();
     }
 
     /// <summary>The highest solid cell in a column, or WorldCells.Min.Y - 1 if there is none.</summary>

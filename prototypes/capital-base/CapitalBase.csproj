@@ -9,10 +9,18 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
+    <!-- Coplanar faces: found (tests) and set apart (meshers), engine-free. -->
+    <Compile Include="..\..\shared\Geometry\**\*.cs" />
+    <Compile Include="..\..\shared\Factions\**\*.cs" />
     <!-- Shared modules, compiled in where they live: physics (rules and engine adapters) and the
          planet as diggable voxels. -->
     <Compile Include="..\..\shared\Physics\**\*.cs" />
     <Compile Include="..\..\shared\Terrain\**\*.cs" />
+    <Compile Include="..\..\shared\Testing\AllocMeter.cs" />
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
     <!-- Other prototypes' pure cores, used in place and never changed here. -->
     <Compile Include="..\building\src\Structures\**\*.cs" />
     <Compile Include="..\ship-handling\src\Handling\**\*.cs" />
@@ -22,8 +30,15 @@
     <Compile Include="..\weather\src\Glue.cs" />
     <Compile Include="..\planet-generator\src\Gen\**\*.cs" />
     <Compile Include="..\planet-generator\src\Look\**\*.cs" />
+    <!-- The one star model the sky reads (and the galaxy's catalogue it sits in). -->
+    <Compile Include="..\..\shared\Galaxy\Core\**\*.cs" />
     <Compile Include="..\planet-generator\src\Surface\FloraMeshes.cs" />
+    <Compile Include="..\..\shared\Flora\**\*.cs" />
     <Compile Include="..\poi-generator\src\Gen\**\*.cs" />
+    <!-- The places' rooms say what the decorations library dresses them with (poi-generator Gen/RoomDecor). -->
+    <Compile Include="..\..\shared\Items\Core\**\*.cs" />
+    <Compile Include="..\..\shared\Deco\**\*.cs" />
+    <Compile Include="..\..\shared\View\**\*.cs" />
     <Compile Include="..\saves\src\Persistence\**\*.cs" />
     <!-- The bridges that tie building and the handling model to shared physics (physics-sandbox's). -->
     <Compile Include="..\physics-sandbox\src\Bridges\StructureBridge.cs" />
@@ -33,22 +48,54 @@
     <!-- Presentation helpers with no scene of their own: building's block mesher and livery
          material; planet-surface's planet build, voxel and far-ring meshing, palette and sky data. -->
     <Compile Include="..\building\src\Presentation\ChunkMesher.cs" />
+    <Compile Include="..\building\src\Presentation\ChunkMesher.Grooves.cs" />
+    <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
+    <Compile Include="..\building\src\Presentation\SignSet.cs" />
     <Compile Include="..\building\src\Presentation\DamageFx.cs" />
     <Compile Include="..\planet-surface\src\World\PlanetWorld.cs" />
+    <Compile Include="..\planet-surface\src\World\BuildContext.cs" />
+    <Compile Include="..\planet-surface\src\World\Generation.cs" />
     <Compile Include="..\planet-surface\src\World\RuinGrowth.cs" />
-    <!-- Only for PlanetWorld's NearestCopy: this prototype draws a fixed patch, not a stream. -->
+    <!-- The breathing rule a world's build reads (PoiSiting seats the buried start where air is free), and the body's rules it reads: as planet-surface compiles them. -->
+    <Compile Include="..\planet-surface\src\World\WorldRules.cs" />
+    <Compile Include="..\survival-vitals\src\Model\**\*.cs" />
+    <!-- PlanetWorld's NearestCopy. -->
+    <Compile Include="..\planet-surface\src\Terrain\TileGrid.cs" />
+    <!-- What FarBuilder, CoverBuilder, ClipGround and DetailReach read of the streamer: this prototype draws a fixed patch, not a stream. -->
     <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\RoadField.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\GroundField.cs" />
     <!-- The streamer's other half (solid flora colliders) and the rules it reads: compiled so the
          streamer compiles; with no flora-solids data loaded here, nothing is solid. -->
     <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.Solids.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.Collision.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\SolidQueue.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.Cover.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.Pop.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.Swap.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\TerrainStreamer.Shade.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\FarShade.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\DetailReach.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\RockLook.cs" />
+    <Compile Include="..\planet-surface\src\Fx\PopLog.cs" />
+    <Compile Include="..\planet-surface\src\Fx\Names.cs" />
     <Compile Include="..\planet-surface\src\Terrain\FloraSolids.cs" />
-    <Compile Include="..\planet-surface\src\World\Layers.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\PlanetFlora.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\CoverBuilder.cs" />
     <Compile Include="..\planet-surface\src\Terrain\VoxelMeshing.cs" />
     <Compile Include="..\planet-surface\src\Terrain\FarBuilder.cs" />
+    <Compile Include="..\planet-surface\src\Terrain\ClipGround*.cs" />
     <Compile Include="..\planet-surface\src\Terrain\GroundPalette.cs" />
     <Compile Include="..\planet-surface\src\Sky\SkySystem.cs" />
     <Compile Include="..\planet-surface\src\Sky\StarSystem.cs" />
+    <Compile Include="..\planet-surface\src\Sky\Anchor.cs" />
+    <Compile Include="..\planet-surface\src\Sky\Requirements.cs" />
+    <Compile Include="..\planet-surface\src\Sky\Geography.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.cs" />
+    <Compile Include="..\planet-surface\src\World\Footing.cs" />
+    <Compile Include="..\planet-surface\src\Poi\PoiSiting.Plan.cs" />
+    <Compile Include="..\planet-surface\src\Poi\PoiSiting.Types.cs" />
+    <Compile Include="..\planet-surface\src\Poi\PoiSiting.Buried.cs" />
   </ItemGroup>
 </Project>

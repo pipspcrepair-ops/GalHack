@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using GalHack.Physics.Engine;
+using Godot;
+using PlanetSurface.Terrain;
+using Slice.Orbit;
+using Slice.Player;
+using Slice.Surface;
+
+namespace Slice.Worlds;
+
+/// <summary>
+/// Interest points (ARCHITECTURE.md 2): what keeps a world in play, found again every tick in one fixed order, so no
+/// registration is kept to leak. A connected sleeper's world is occupied: it runs. A cabin's chain runs out to the world it is
+/// in (<see cref="Survivor.Zone"/>), and steps with it, to any depth. A crossing the local sleeper holds makes its destination
+/// a point too: prepared (parked, only its drawing streaming) until a jump wakes it under the tunnel. Every other world in play
+/// parks the same tick. NPC vessels are never points. Every world streams its collision round its own points (<see cref="PointsOn"/>),
+/// and draws only where a view will look: the drawn world, and the destinations of the local sleeper's held crossings (<see cref="Drawing"/>).
+/// </summary>
+public partial class WorldManager
+{
+    readonly HashSet<SurfaceZone> _running = new(), _prepared = new(), _held = new(), _woken = new(), _drawing = new();
+    bool _stopped;
+
+    public override void _Ready() => ProcessPhysicsPriority = -50; // before every world's tick, and the game's input (-20)
+
+    public override void _PhysicsProcess(double delta)
+    {
+        Settle();
+        FreeGone();
+    }
+
+    /// <summary>
+    /// The worlds' points found and each world in play set by them: running if one is on it or a woken destination, prepared if it
+    /// is only a destination, else parked. Each tick, and at once when a crossing moves the local sleeper.
+    /// </summary>
+    public void Settle()
+    {
+        if (_stopped) return; // the game is quitting: every world stays parked
+        _running.Clear();
+        _prepared.Clear();
+        _held.Clear();
+        _woken.Clear();
+        _drawing.Clear();
+        if (Game.Phase == Slice.Game.Phase.Playing)
+        {
+            foreach (Sleeper s in Game.Sleepers)
+                if (s.Connected) _running.Add(s.Body.Zone);
+        }
+        else if (_systems.Count > 0 && Home.First != null) (Game.Holding ? _prepared : _running).Add(Home.First); // the start's load: its preparation
+        if (Game.Spaceflight != null) Game.Spaceflight.HeldCrossings(_held, _woken); // (none till the start is made)
+        _running.UnionWith(_woken);
+        foreach (SurfaceZone z in _held)
+            if (!_running.Contains(z)) _prepared.Add(z);
+        _drawing.UnionWith(_held);
+        if (Game.Drawn != null) _drawing.Add(Game.Drawn);
+        foreach (SystemInPlay system in _systems)
+        {
+            if (system.Orbits.Count == 0 && system.First != null) Set(system.First);
+            foreach (OrbitZone o in system.Orbits)
+            {
+                Set(o);
+                foreach (Celestial c in o.Bodies)
+                    if (c.Surface != null) Set(c.Surface);
+            }
+        }
+    }
+
+    void Set(SurfaceZone z)
+    {
+        if (!z.IsInsideTree()) return; // made, not in play yet
+        bool runs = _running.Contains(z);
+        z.Prepared = !runs && _prepared.Contains(z);
+        z.Drawing = _drawing.Contains(z);
+        if (runs) OwnWorld.Of(z).Run();
+        else OwnWorld.Of(z).Park();
+    }
+
+    /// <summary>Whether a world has a point on it now: an occupant or a crossing's destination.</summary>
+    public bool Held(SurfaceZone z) => _running.Contains(z) || _prepared.Contains(z);
+
+    /// <summary>The worlds whose drawing streams (ARCHITECTURE.md rule 12): the drawn world, and each held crossing's destination. An undrawn world streams collision only.</summary>
+    public IReadOnlyCollection<SurfaceZone> Drawing => _drawing;
+
+    /// <summary>
+    /// The frame's room for putting meshes in shared by the worlds that draw (ARCHITECTURE.md 2b: "the drawn world half its room and the
+    /// other running worlds split the rest, for meshes only"): the drawn world all of it when it draws alone, else half, the
+    /// destinations streamed ahead the rest between them (all of it when the drawn world streams no ground, as an orbit). Collision
+    /// lands on each world's ticks, on no share of this.
+    /// </summary>
+    public void ShareUploads(double room)
+    {
+        int ahead = 0;
+        foreach (SurfaceZone z in _drawing)
+            if (z != Game.Drawn && z.Streamer != null) ahead++;
+        double drawn = ahead == 0 ? room : Game.Drawn?.Streamer != null ? room * 0.5 : 0;
+        foreach (SurfaceZone z in _drawing)
+            if (z.Streamer != null) z.Streamer.UploadBudgetMs = z == Game.Drawn ? drawn : (room - drawn) / ahead;
+    }
+
+    readonly Dictionary<SurfaceZone, List<TerrainStreamer.Interest>> _pointsOn = new();
+    readonly Dictionary<SurfaceZone, List<Sleeper>> _sleepersOn = new();
+
+    /// <summary>
+    /// The connected sleepers on a world (to any cabin depth), in the game's order: who its places, caves and underworld stand round and
+    /// keep their spawns out of sight of. One list per world, filled again on each read, nothing allocated.
+    /// </summary>
+    public IReadOnlyList<Sleeper> SleepersOn(SurfaceZone z)
+    {
+        if (!_sleepersOn.TryGetValue(z, out List<Sleeper> on)) _sleepersOn[z] = on = new();
+        on.Clear();
+        foreach (Sleeper s in Game.Sleepers)
+            if (s.Connected && s.Body.Zone == z) on.Add(s);
+        return on;
+    }
+
+    /// <summary>
+    /// Where a world streams its collision, read on its own ticks (ARCHITECTURE.md 2: "Collision streams around every interest
+    /// point"): each connected sleeper in it (to any cabin depth), at what they ride, how it moves, and whether they are held still
+    /// (before play, at a set-down till the ground round them is in, in a vessel landed and frozen); before play, the start's own point
+    /// on the start world. One list per world, filled again each time, nothing allocated.
+    /// </summary>
+    public IReadOnlyList<TerrainStreamer.Interest> PointsOn(SurfaceZone z)
+    {
+        if (!_pointsOn.TryGetValue(z, out List<TerrainStreamer.Interest> points)) _pointsOn[z] = points = new();
+        points.Clear();
+        bool playing = Game.Phase == Slice.Game.Phase.Playing;
+        foreach (Sleeper s in SleepersOn(z)) points.Add(PointOf(s, !playing));
+        if (Game.Local == null && z == Home.First) points.Add(new TerrainStreamer.Interest(z.IsBuilt ? Game.Start : Vector3.Zero, TerrainStreamer.Interest.Columns, Still: true));
+        return points;
+    }
+
+    /// <summary>A sleeper's body as a collision point: their feet, or the bike or vessel they ride (the streamer reaches ahead along its way), keyed by who they are (the start's own point is key 0).</summary>
+    static TerrainStreamer.Interest PointOf(Sleeper s, bool waiting)
+    {
+        Survivor b = s.Body;
+        Vector3 at = PointAt(b), moving = b.OnBike is Vehicles.HoverBike bike ? bike.Velocity : b.Seated is Vessels.Vessel v ? v.Body.Velocity.ToGodot() : b.Body.Velocity.ToGodot();
+        bool still = waiting || b.HeldAt != null || b.Seated?.Controller?.Frozen == true;
+        return new TerrainStreamer.Interest(at, TerrainStreamer.Interest.Columns, moving, still, (ulong)s.Id + 1);
+    }
+
+    /// <summary>Where a sleeper's body is as a point (zone frame): their feet, or the bike or vessel they ride.</summary>
+    public static Vector3 PointAt(Survivor b) => b.OnBike is Vehicles.HoverBike bike ? bike.Position : b.Seated is Vessels.Vessel v ? v.Body.Position.ToGodot() : b.WorldFeet;
+}

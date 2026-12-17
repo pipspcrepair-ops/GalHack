@@ -1,0 +1,438 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using GalHack.Arms;
+using GalHack.Claims;
+using GalHack.Items;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using Godot;
+using PhysicsSandbox.Bridges;
+using PlanetSurface.Terrain;
+using Slice.Arms;
+using Slice.Game;
+using Slice.Items;
+using Slice.Places;
+using Slice.Surface;
+using Slice.Vessels;
+using Wildlife;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
+using N = System.Numerics;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// Every ray and shape query through its world's one WorldQuery (root-fix task T2.2, slice 2). On a fresh world (a survivor town
+/// forced near the start, for its people's eyes):
+/// <list type="bullet">
+/// <item>no game code outside WorldQuery casts a ray or a shape query, or makes a ray or shape-cast node (a read of every script);</item>
+/// <item>E is one ordered query: the nearest usable thing along the look wins, the prompt and E pick the same thing, and nothing in
+/// your hands has a say (a replicator beside you, a locker in the bunker with the tool and with a blueprint projected, and in orbit a
+/// bag lying in front of a wreck's door, shut and open, and the door itself at 3 m with the tool and with a blueprint);</item>
+/// <item>one sight: a townsperson and a raider judged on the same staged lines (behind a trunk, into a crown, and in the clear) see
+/// alike and fire or hold alike (owner, 2 Dec: eyes see through leaves, nobody shoots through them), and a round fired into a crown
+/// stops there.</item>
+/// </list>
+///
+/// Run: .\tools\test.ps1 -Scene res://tests/QueryTest.tscn  (its cost on the min-spec stand-in: godot-q.ps1 -Console -After --minspec=1 --fixed-fps 60 --path prototypes/slice res://tests/QueryTest.tscn)
+/// </summary>
+public partial class QueryTest : Node
+{
+    const int WatchdogMinutes = 25;
+
+    Game.Game _game;
+    Driver _drive;
+    IEnumerator<int> _run;
+    readonly Dictionary<string, string> _args = new();
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    readonly Random _rng = new();
+    double _max;
+
+    public override void _Ready()
+    {
+        Backstop.Limit(WatchdogMinutes);
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            int eq = arg.IndexOf('=');
+            if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
+        }
+        MinSpec.Apply(_args);
+        _run = Scenario().GetEnumerator();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_args.ContainsKey("minspec") && Engine.GetProcessFrames() % 30 == 0) MinSpec.Hold();
+        if (_game?.Suit != null && _max > 0) _game.Suit.Vitals.Health = _max; // (nothing here is about being hurt)
+        bool more;
+        try { more = _run.MoveNext(); }
+        catch (Exception e)
+        {
+            Fail($"scenario threw: {e}");
+            more = false;
+        }
+        if (more) return;
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        SetProcess(false);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
+    }
+
+    IEnumerable<int> Scenario()
+    {
+        NoStrayQueryPath();
+        _game = new Game.Game { Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested with { Places = new[] { new PlanetSurface.Skies.PlaceWant("survivor_town") } } };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        _max = _game.Suit.Sim.Data.Vitals.Health.Max;
+        _game.Zone.Weather.Bridge.Calm = true;
+        GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")})");
+        foreach (int x in UseInTheBunker()) yield return x;
+        foreach (int x in OneSight()) yield return x;
+        foreach (int x in Aboard()) yield return x;
+        foreach (int x in UseInOrbit()) yield return x;
+    }
+
+    // ---- No query outside WorldQuery ----------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A read of every script and scene of game code (everything but tests): nothing calls a physics space's queries
+    /// (DirectSpaceState, IntersectRay, IntersectShape, IntersectPoint, GetRestInfo, CollideShape, CastMotion) or makes a RayCast3D
+    /// or ShapeCast3D, outside shared/Physics/Engine/WorldQuery.cs; and a mask is never made from bits by hand.
+    /// </summary>
+    void NoStrayQueryPath()
+    {
+        string repo = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", ".."));
+        var query = new Regex(@"\b(DirectSpaceState|IntersectRay|IntersectShape|IntersectPoint|GetRestInfo|CollideShape|CastMotion|SpaceGetDirectState|RayCast3D|ShapeCast3D)\b");
+        var rules = new Regex(@"\bMask\.Rules\(([^()]*)\)");
+        var stray = new List<string>();
+        int files = 0;
+        foreach (string root in new[] { "prototypes", "shared" })
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(repo, root), "*.*", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetRelativePath(repo, file).Replace('\\', '/');
+                bool cs = rel.EndsWith(".cs"), scene = rel.EndsWith(".tscn");
+                if (!cs && !scene || rel.Contains("/obj/") || rel.Contains("/.godot/") || rel.Contains("/tests/") || rel.StartsWith("shared/Testing/")) continue;
+                if (rel == "shared/Physics/Engine/WorldQuery.cs") continue;
+                files++;
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string code = cs ? Regex.Replace(lines[i], @"//.*$", "") : lines[i];
+                    if (query.Match(code) is { Success: true } m) stray.Add($"{rel}:{i + 1} {m.Value}");
+                    foreach (Match r in rules.Matches(code))
+                        if (!Regex.IsMatch(r.Groups[1].Value.Trim(), @"^(GalHack\.Physics\.)?Layers\.\w+$") && rel != "shared/Physics/Engine/GodotQuery.cs")
+                            stray.Add($"{rel}:{i + 1} a mask by hand: {r.Value}");
+                }
+            }
+        Check(files > 300 && stray.Count == 0, $"no game code casts a ray or a shape query, or makes a ray node, outside its world's WorldQuery, and no mask is made by hand " +
+            $"({files} scripts and scenes read; {(stray.Count == 0 ? "none" : $"{stray.Count}, among them " + string.Join(", ", stray.Take(8)))})");
+    }
+
+    // ---- E on the ground ----------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// In the bunker: the sleeper's own locker (a locker block of the bunker's ruin) taken by E with the Sleeper tool in
+    /// hand, and again with a blueprint projected: the prompt says so, and E opens it.
+    /// </summary>
+    IEnumerable<int> UseInTheBunker()
+    {
+        GD.Print("-- E in the bunker --");
+        if (_game.PodOf(_game.Local) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x;
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Slice.Start.CryoPod pod = _game.PodOf(_game.Local);
+        Slice.Vessels.LockerHold locker = _game.Bunker.Ruin.Hold(Slice.Start.Bunker.LockerOf(pod));
+        Vector3 front = TestRows.LockerDoor(_game.Bunker.Ruin, Slice.Start.Bunker.LockerOf(pod)), stand = TestRows.LockerStand(_game.Bunker.Ruin, Slice.Start.Bunker.LockerOf(pod));
+        _game.Survivor.PlaceOutside(stand.ToNumerics());
+        foreach (int x in _drive.Wait(20)) yield return x;
+        GD.Print($"  (staged: the sleeper at {stand}, their locker's door at {front}, {_game.Survivor.WorldEye().DistanceTo(front):F1} m from the eye)");
+        foreach (int x in ToolInHand()) yield return x;
+        foreach (bool blueprint in new[] { false, true })
+        {
+            if (blueprint) _game.Builder.Project();
+            foreach (int x in _drive.LookAt(front, 6)) yield return x;
+            string hand = blueprint ? $"a blueprint projected (projecting {_game.Builder.Projecting})" : $"the {_game.Pack.Hand} in hand";
+            foreach (int x in E(hand, "E  Open locker", () => _game.Opened?.Grid == locker.Grid, "opens the locker")) yield return x;
+            if (blueprint) _game.Builder.StopProjecting();
+        }
+    }
+
+    /// <summary>The Sleeper tool in the bag (the start kit is in the locker) and in hand.</summary>
+    IEnumerable<int> ToolInHand()
+    {
+        if (_game.Pack["sleeper-tool"] == 0) _game.Pack.Add("sleeper-tool", 1);
+        ItemGrid grid = _game.Pack.Grid;
+        int at = Enumerable.Range(0, grid.Count).FirstOrDefault(i => grid[i].Item == "sleeper-tool", -1);
+        if (at > 0) (grid[0].Item, grid[0].Count, grid[at].Item, grid[at].Count) = (grid[at].Item, grid[at].Count, grid[0].Item, grid[0].Count); // onto the toolbar's first slot
+        foreach (int x in _drive.Tap(Key.Key1)) yield return x;
+        GD.Print($"  (the Sleeper tool on the toolbar's first slot: {_game.Pack.Hand} in hand)");
+    }
+
+    /// <summary>The wildlife patch round the sleeper, after a long move, baked and settled: its sim the same for three seconds.</summary>
+    IEnumerable<int> PatchSettled()
+    {
+        WildlifePatch patch = _game.Zone.Wildlife;
+        for (int i = 0, same = 0; i < 60 * 20 && same < 180; i++)
+        {
+            WildSim was = patch.Sim;
+            yield return 0;
+            same = patch.Sim == was ? same + 1 : 0;
+        }
+    }
+
+    /// <summary>The prompt read, E pressed, and what it did: the prompt names what E does, and E does it.</summary>
+    IEnumerable<int> E(string where, string prompt, Func<bool> did, string what)
+    {
+        string said = _game.UsePrompt();
+        foreach (int x in _drive.Tap(Key.E)) yield return x;
+        foreach (int x in _drive.Wait(3)) yield return x;
+        bool done = did();
+        Check(said == prompt && done, $"{where}: the prompt says '{said}' (want '{prompt}') and E {what} ({done})");
+        if (_game.Menu.IsOpen) foreach (int x in _drive.Tap(Key.Tab)) yield return x;
+        _game.CloseContainer();
+        foreach (int x in _drive.Wait(3)) yield return x;
+    }
+
+    // ---- One sight ----------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A townsperson's eyes and firing line and a raider's, judged on the same staged lines from the raider's muzzle to a target's
+    /// chest: behind a trunk both lose sight and hold fire; into a crown (the target in its leaves) both see and both hold; in the
+    /// clear both see and both fire. A round fired into the crown stops at it.
+    /// </summary>
+    IEnumerable<int> OneSight()
+    {
+        GD.Print("-- one sight --");
+        var site = _game.Zone.Planet.Pois.FirstOrDefault(s => s.Family.Id == "survivor_town" && s.Instance?.Townsfolk != null);
+        if (!Check(site != null, "a survivor town stands on this world")) yield break;
+        Vector3 gate = _game.Zone.Planet.NearestCopy(new Vector3(site.Entrance.X + 0.5f, site.Entrance.Y, site.Entrance.Z + 0.5f), _game.Survivor.WorldFeet);
+        _game.Survivor.PlaceOutside(Ground(gate + Vector3.Right * 30f).ToNumerics());
+        for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
+        Town town = _game.Zone.Places.PlaceOf(site)?.Memory.Town;
+        if (!Check(town != null, $"its town stands ({site.Name})")) yield break;
+        MethodInfo seen = TownLine("Seen"), open = TownLine("Open");
+        GD.Print($"  (the town's eyes: {seen.Name}, its firing line: {open.Name})");
+
+        // A tree staged beside the town (set-up, printed): a trunk on the trees' own physics layer and a crown on the crowns', as
+        // the streamer gives a world's trees, so every kind has one to test (a treeless world's too); stood 30 to 60 m out from
+        // the gate, out of the town, on dry ground with none of the world's own solids within 12 m of it.
+        const float TrunkRadius = 0.35f, TrunkHalf = 3f, CrownRadius = 2.5f, CrownUp = 6.5f;
+        Vector3 foot = default;
+        bool stood = false;
+        for (int ring = 0; ring < 3 && !stood; ring++)
+            for (int h = 0; h < 16 && !stood; h++)
+            {
+                float a = h * MathF.Tau / 16f, r = 30f + ring * 15f;
+                foot = Ground(gate + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * r);
+                stood = foot.Y > 1f && !town.Covers(foot) && !_game.Zone.Streamer.SolidsNear(foot, 12f, canopies: true).Any();
+            }
+        if (!Check(stood, $"open, dry ground beside the town to stage a tree on, 30 to 60 m from its gate ({gate})")) yield break;
+        var tree = new StaticBody3D { Name = "Staged trunk", CollisionLayer = Layers.Flora, CollisionMask = 0 };
+        tree.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = TrunkRadius, Height = TrunkHalf * 2f }, Position = foot + Vector3.Up * (TrunkHalf - 0.25f) });
+        var leaves = new StaticBody3D { Name = "Staged crown", CollisionLayer = Layers.Canopy, CollisionMask = 0 };
+        leaves.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = CrownRadius }, Position = foot + Vector3.Up * CrownUp });
+        _game.Zone.AddChild(tree);
+        _game.Zone.AddChild(leaves);
+        Vector3 axis = foot + Vector3.Up * (TrunkHalf - 0.25f), along = Vector3.Up, crownAt = foot + Vector3.Up * CrownUp;
+        bool InTrunk(Vector3 p) => new Vector2(p.X - axis.X, p.Z - axis.Z).Length() <= TrunkRadius && MathF.Abs(p.Y - axis.Y) <= TrunkHalf;
+        Vector3 side = new Vector3(axis.X - gate.X, 0f, axis.Z - gate.Z).Normalized().Cross(Vector3.Up);
+        // The sleeper stands off to one side (out of every line).
+        _game.Survivor.PlaceOutside(Ground(foot + side * 14f).ToNumerics());
+        for (int i = 0; i < 600 && !_game.Zone.Streamer.SolidsReady; i++) yield return 0;
+        foreach (int x in PatchSettled()) yield return x;
+        GD.Print($"  (set-up: a tree staged at {foot}: a trunk {TrunkRadius:F2} m round and {TrunkHalf * 2f:F0} m tall, a crown {CrownRadius:F1} m round {CrownUp:F1} m up; the sleeper at {_game.Survivor.WorldFeet})");
+
+        // A raider with a rifle 10 m out from the trunk.
+        WildlifePatch patch = _game.Zone.Wildlife;
+        Species raider = patch.Life.People.Person((ulong)_rng.NextInt64(), PersonRole.Raider, Occupancy.Raider);
+        raider.Figure.Prop = "rifle";
+        Vector3 away = -side.Cross(Vector3.Up);
+        List<Creature> band = Staging.PutBand(patch.Sim, raider, patch.PatchLocal(Ground(foot + away * 10f)), 1);
+        if (!Check(band.Count == 1, "a raider with a rifle put down 10 m from the trunk")) yield break;
+        Creature c = band[0];
+        c.Herd.Home = c.Herd.Goal = c.Position;
+        c.Herd.GoalTimer = 1e9f;
+        foreach (int x in _drive.Wait(10)) yield return x;
+        SimArms arms = _game.Arms.People;
+        SimArms.Kit kit = arms.KitOf(c);
+        if (!Check(kit != null, $"the raider carries a gun ({c.Species.Figure?.Prop})")) yield break;
+        float off = new Vector2(patch.WorldOf(c).X - axis.X, patch.WorldOf(c).Z - axis.Z).Length();
+        if (!Check(off < 15f, $"the raider stands {off:F1} m from the trunk, at {patch.WorldOf(c)}")) yield break;
+
+        var dummy = new DummyTarget { Name = "staged target" };
+        // Each case's line, from where the raider's muzzle is now to a target's chest.
+        (bool raiderSees, bool raiderFires, bool townSees, bool townFires, Vector3 from, Vector3 to) Judge(Vector3 chest)
+        {
+            patch.SimOf(c, out Vector3 origin);
+            Vector3 from = arms.Muzzle(c, kit, origin);
+            dummy.Position = patch.PatchLocal(chest - Vector3.Up * Arming.Chest(dummy));
+            kit.LookedAt = -9f;
+            bool fires = arms.Arming.Reach(c, dummy) > 0f;
+            Vector3 to = dummy.Position + origin + Vector3.Up * Arming.Chest(dummy);
+            return (patch.SightClear(from, to), fires, (bool)seen.Invoke(town, new object[] { town.Local(from), town.Local(to) }),
+                (bool)open.Invoke(town, new object[] { town.Local(from), town.Local(to) }), from, to);
+        }
+        string Said((bool rs, bool rf, bool ts, bool tf, Vector3 from, Vector3 to) j) =>
+            $"raider {(j.rs ? "sees" : "blind")} and {(j.rf ? "fires" : "holds")}{(kit.Masked ? " (a body in the line)" : "")}, townsperson {(j.ts ? "sees" : "blind")} and {(j.tf ? "fires" : "holds")}; the line {j.from} to {j.to}";
+
+        // Behind the trunk: the line from the muzzle through the trunk's axis (where it stands at the muzzle's height, else its
+        // middle), on to a chest a metre past it.
+        patch.SimOf(c, out Vector3 o0);
+        Vector3 muzzle = arms.Muzzle(c, kit, o0);
+        float k0 = Math.Clamp(muzzle.Y - axis.Y, -TrunkHalf + 0.3f, TrunkHalf - 0.3f);
+        Vector3 through = axis + along * k0, past = (through - muzzle).Normalized();
+        var behind = Judge(through + past * (TrunkRadius + 1.0f));
+        bool meets = Enumerable.Range(1, 99).Select(k => behind.from.Lerp(behind.to, k / 100f)).Any(InTrunk);
+        Check(meets && !behind.raiderSees && !behind.townSees && !behind.raiderFires && !behind.townFires,
+            $"behind a trunk both lose sight and both hold fire (the line meets the trunk: {meets}): {Said(behind)}");
+
+        // Into the crown: the target in its leaves, a third of a metre in from where the line from the muzzle meets them, and
+        // nothing else between (no trunk, no ground: the test's own probes). Points on the crown's near side are tried, its middle
+        // first, till a line meets leaves first and only leaves.
+        PhysicsDirectSpaceState3D space = _game.Zone.GetWorld3D().DirectSpaceState;
+        Vector3 entry = default, inLeaf = default;
+        bool staged = false;
+        Vector3 facing = (crownAt - muzzle).Normalized(), across = facing.Cross(Vector3.Up).Normalized(), upward = across.Cross(facing);
+        for (int k = 0; k < 13 && !staged; k++)
+        {
+            Vector3 aim = k == 0 ? crownAt : crownAt + (across * MathF.Cos(k * MathF.Tau / 12f) + upward * MathF.Sin(k * MathF.Tau / 12f)) * CrownRadius * 0.6f;
+            Vector3 toward = (aim - muzzle).Normalized();
+            var leafHit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, aim, Layers.Canopy));
+            if (leafHit.Count == 0) continue;
+            entry = (Vector3)leafHit["position"];
+            inLeaf = entry + toward * 0.33f;
+            staged = space.IntersectRay(PhysicsRayQueryParameters3D.Create(muzzle, inLeaf, Layers.World | Layers.Hull | Layers.Flora)).Count == 0 && !InTrunk(inLeaf);
+        }
+        if (staged) GD.Print($"  (staged: into the crown, its leaves met at {entry})");
+        if (!Check(staged, "a line from the raider's muzzle meets a crown's leaves first, and nothing else, within 20 m")) yield break;
+        var crowned = Judge(inLeaf);
+        Check(crowned.raiderSees && crowned.townSees && !crowned.raiderFires && !crowned.townFires,
+            $"with leaves in between both see and both hold fire (the crown met {muzzle.DistanceTo(entry):F1} m out): {Said(crowned)}");
+
+        // A round fired into the crown stops at it.
+        _game.Arms.Sweep(crowned.from.ToNumerics(), (crowned.from + (crowned.to - crowned.from) * 2f).ToNumerics(), c, 1, 1f, out ShotHit shot);
+        Check(shot.Kind == HitKind.Ground && MathF.Abs(shot.Distance - crowned.from.DistanceTo(entry)) < 0.3f,
+            $"a round fired into the crown stops at its leaves ({shot.Kind} at {shot.Distance:F2} m; the crown {crowned.from.DistanceTo(entry):F2} m out)");
+
+        // In the clear: 8 m out from the raider with nothing between, the other way from the trunk or, where something stands
+        // there, the first of 12 headings round the raider that is clear; none clear fails. (Boulders are solids on the trunks'
+        // own layer, so the trunk's case is theirs too.)
+        Vector3 flat = new Vector3(past.X, 0f, past.Z).Normalized();
+        var clear = Judge(Ground(muzzle - flat * 8f) + Vector3.Up * 1.3f);
+        bool Empty() => space.IntersectRay(PhysicsRayQueryParameters3D.Create(clear.from, clear.to, uint.MaxValue)).Count == 0;
+        for (int turn = 1; turn < 12 && !Empty(); turn++) clear = Judge(Ground(muzzle - flat.Rotated(Vector3.Up, turn * MathF.Tau / 12f) * 8f) + Vector3.Up * 1.3f);
+        bool empty = Empty();
+        Check(empty && clear.raiderSees && clear.townSees && clear.raiderFires && clear.townFires,
+            $"in the clear both see and both fire{(empty ? "" : " (no line 8 m out on 12 headings round the raider is clear)")}: {Said(clear)}");
+        foreach (Creature q in band) q.Removed = true;
+        tree.QueueFree();
+        leaves.QueueFree();
+    }
+
+    /// <summary>The town's own line test by name, or the one it used for everything before (its eyes and its fire alike).</summary>
+    static MethodInfo TownLine(string name) =>
+        typeof(Town).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(Vector3) }, null)
+        ?? typeof(Town).GetMethod("Clear", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(Vector3) }, null);
+
+    Vector3 Ground(Vector3 at) => _game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.05f;
+
+    // ---- E in orbit ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>Up into the start world's orbit in the Skiff, by the game's own climb (the harness).</summary>
+    IEnumerable<int> Aboard()
+    {
+        GD.Print("-- aboard, and up --");
+        var harness = new Harness(_drive);
+        foreach (int x in harness.Aboard()) yield return x;
+        foreach (int x in AboardChecks()) yield return x;
+        foreach (int x in harness.ToOrbit()) yield return x;
+    }
+
+    /// <summary>
+    /// A wreck's door in orbit: a bag lying in front of it, the door shut and then open, looked at through the bag's reach (the
+    /// line over the sack meets the door behind it): E takes the bag. Then the door alone, 3 m off (nearer where the body would
+    /// touch the hull), with the tool in hand and with a blueprint projected: the prompt offers the door and E forces it.
+    /// </summary>
+    IEnumerable<int> UseInOrbit()
+    {
+        GD.Print("-- E in orbit --");
+        if (!Check(_game.InOrbit, $"in orbit ({_game.Zone.Name})")) yield break;
+        foreach (int x in _drive.Tap(Key.F)) yield return x; // up from the seat
+        foreach (int x in _drive.Wait(20)) yield return x;
+        Vessel ship = null;
+        for (int i = 0; i < 60 * 20 && ship == null; i++)
+        {
+            ship = _game.Zone.Vessels.Where(v => v.Derelict?.Door != null && OrbitTest.Boardable(v.Derelict.Site))
+                .OrderBy(v => v.Body.Position.ToGodot().DistanceTo(_game.Survivor.WorldFeet)).FirstOrDefault();
+            if (ship == null) yield return 0;
+        }
+        if (!Check(ship != null, $"a derelict with a door in orbit ({_game.Zone.Vessels.Count} vessels, {_game.Zone.Vessels.Count(v => v.Derelict != null)} derelicts, {_game.Zone.Vessels.Count(v => v.Derelict?.Door != null)} with a door)")) yield break;
+        Int3 cell = ship.Derelict.Door.Value;
+        // The door's leaf: its middle, its up and its normal, the normal turned to the side that leads out of the hull's bounds
+        // without meeting a block (a door can sit at the inner end of a tunnel through the shell: inwards lies the passage, then the
+        // far wall).
+        Transform3D leaf = ForceFields.DoorSheet(ship.Structure, cell, ship.Structure.Get(cell), out Vector2 span);
+        var (lo, hi) = ship.Structure.Bounds();
+        Int3 step = new((int)MathF.Round(leaf.Basis.Z.X), (int)MathF.Round(leaf.Basis.Z.Y), (int)MathF.Round(leaf.Basis.Z.Z));
+        bool Leads(Int3 d)
+        {
+            for (Int3 p = cell + d; p.X >= lo.X && p.Y >= lo.Y && p.Z >= lo.Z && p.X <= hi.X && p.Y <= hi.Y && p.Z <= hi.Z; p += d)
+                if (ship.Structure.Has(p) && ship.Structure.AnchorOf(p) != cell) return false;
+            return true;
+        }
+        N.Vector3 outward = (Leads(step) ? leaf.Basis.Z : -leaf.Basis.Z).ToNumerics();
+        Vector3 Door() => ship.ToWorld(leaf.Origin.ToNumerics());
+        Vector3 Out() => MathX.Rotate(ship.Body.Rotation, outward).ToGodot();
+        Vector3 Up() => MathX.Rotate(ship.Body.Rotation, leaf.Basis.Y.ToNumerics()).ToGodot();
+        bool Shut() => !ship.Structure.Get(cell).Open;
+        void SetDoor(bool shut) { if (Shut() != shut) { Building.Toggle(ship.Structure, cell); ship.ApplyEdits(); } }
+        // Floating upright on the door's own up, off out from the leaf's middle and the feet a hand over its sill (clear of the walls
+        // of a tunnel through the shell): the eye's distance to the door, as E measures it, printed.
+        IEnumerable<int> Stand(float off)
+        {
+            _game.Survivor.PlaceOutside((Door() - Up() * (span.Y / 2f - 0.1f) + Out() * off).ToNumerics());
+            Riding.SetUp(_game.Survivor.Body, Up().ToNumerics());
+            for (int i = 0; i < 6; i++) yield return 0;
+            GD.Print($"  (staged: the eye {_game.Survivor.WorldEye().DistanceTo(Door()):F2} m from the door's middle, {(_game.Survivor.Aboard == null ? "floating clear" : $"on {_game.Survivor.Aboard.Name}")}; E reaches {Game.Game.UseReach} m)");
+        }
+        var items = new Bill();
+        items.Add("stone", 1);
+        foreach (bool shut in new[] { true, false })
+        {
+            SetDoor(shut);
+            foreach (int x in Stand(3.0f)) yield return x;
+            // The bag a metre and a fifth out from the door, its sack just under the line from the eye to the door: the line runs
+            // through its reach and on to the door.
+            Vector3 up = Up(), at = Door() + Out() * 1.2f - up * 0.6f;
+            Lootable bag = _game.Zone.Loot.Bag(items, at, "Bag", Lootables.HideColour, Claim.None, null);
+            bag.Flying = null;
+            bag.Position = at;
+            bag.Up = up;
+            Vector3 x0 = up.Cross(Out()).Normalized();
+            bag.Node.GlobalTransform = new Transform3D(new Basis(x0, up, x0.Cross(up)), at);
+            GD.Print($"  (staged, door {(shut ? "shut" : "open")}: {ship.Name}'s door {cell} at {Door()}, the bag at {at}, the eye at {_game.Survivor.WorldEye()})");
+            foreach (int x in _drive.LookAt(Door() + Out() * 1.2f, 6)) yield return x;
+            bool was = Shut();
+            foreach (int x in E($"a bag in front of a {(shut ? "shut" : "open")} wreck door", "E  Open bag", () => _game.Opened?.Loot == bag && Shut() == was, "opens the bag and leaves the door")) yield return x;
+            _game.Zone.Loot.All.Remove(bag);
+            bag.Node.QueueFree();
+        }
+        foreach (bool blueprint in new[] { false, true })
+        {
+            SetDoor(true);
+            foreach (int x in Stand(3.0f)) yield return x;
+            foreach (int x in ToolInHand()) yield return x;
+            if (blueprint) _game.Builder.Project();
+            foreach (int x in _drive.LookAt(Door(), 6)) yield return x;
+            string hand = blueprint ? $"a blueprint projected (projecting {_game.Builder.Projecting})" : $"the {_game.Pack.Hand} in hand";
+            foreach (int x in E($"{hand}, a wreck door {_game.Survivor.WorldEye().DistanceTo(Door()):F1} m off", "E  Force the door", () => !Shut(), "forces it open")) yield return x;
+            if (blueprint) _game.Builder.StopProjecting();
+        }
+    }
+}

@@ -1,241 +1,209 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Planets.Gen;
 
 /// <summary>
-/// Picks a biome for every cell from temperature, humidity, altitude, slope and the archetype's
-/// special field. Each archetype variant has its own short rule list: that, more than anything,
-/// is what makes a dune world read differently from a canyon world.
+/// Every cell's biome from its world's facts, never its look (F11 climate (b); decisions.md "Climate bands from physics" and "Snow needs
+/// water"): the cell's temperature (its world's field at its height, today's, <see cref="WorldMap.Temperature"/>), its world's liquid and
+/// water share, and its life. Biomes change only where the temperature crosses a line: a world with life or a liquid that rises and falls
+/// has a cold, a mild and a hot band (<see cref="LadderOf"/>), each grown as its water and life let it, and its liquid's snow where colder
+/// than its snow line and the air brings it; any other world (molten, boiled dry, airless) is one ground, frosted where it is coldest.
+/// Each band is at least <see cref="ClimateField.FloorKm"/> wide along the world's line from its warmest point to its coldest; a band
+/// narrower goes into its wider neighbour, so a small world shows fewer. Steep ground is the world's rock, a low shore its beach, a
+/// river's banks its riverbank.
 /// </summary>
 static class BiomeRules
 {
-    readonly record struct Cell(float E, float T, float H, float Slope, float Special, float Patch, bool Coast);
+    /// <summary>
+    /// Snow lies only where the air brings it (owner, 15 Dec: "Where a frozen planet has snow or not depends on its hydrography"): its
+    /// cell's humidity of its world's liquid (<see cref="WorldMap.Humidity"/>: its seas, lakes and rivers near, its water share) at least
+    /// this. Under it, cold ground is bare (<see cref="Biome.Frost"/>), a polar desert as the Dry Valleys and Mars are: a desert is a place
+    /// with under about 250 mm of snow and rain a year.
+    /// </summary>
+    const float SnowH = 0.2f;
+
+    /// <summary>
+    /// The year's mean under which water's snow lasts, °C: glaciers' lines sit near a −6 to −10 °C year, so a world's high peaks keep their
+    /// snow on the scaled lapse (<see cref="ClimateField.LapseC"/>) away from its equator, as real 4 to 5 km ranges do. A liquid freezing
+    /// colder lasts under its own freezing point.
+    /// </summary>
+    const double SnowC = -10;
+
+    /// <summary>Where frost lies on a world with no liquid in its air and no life, °C: its coldest ground (Mars' caps, the Moon's polar cold traps).</summary>
+    const double FrostC = -36;
+
+    /// <summary>
+    /// Where living ground changes, °C: tundra under the owner's "jungle to tundra" line (<see cref="Archetypes.TundraC"/>), jungle over
+    /// its other end (<see cref="Archetypes.JungleC"/>), the mild band between.
+    /// </summary>
+    static readonly double[] LifeLines = { Archetypes.TundraC, Archetypes.JungleC };
+
+    /// <summary>
+    /// The yearly mean under which a forest is pine, °C: boreal forest stands where it is −5 to 5 °C (en.wikipedia.org/wiki/Taiga), tundra
+    /// past its cold end (<see cref="Archetypes.TundraC"/>), broadleaf past its warm one.
+    /// </summary>
+    const double PineC = 5;
+
+    /// <summary>Ground steeper than this is the world's rock.</summary>
+    const float SteepSlope = 0.75f;
+
+    /// <summary>A world's lines, °C ascending, and the biome of each band between them, the coldest first.</summary>
+    readonly record struct Ladder(double[] Lines, Biome[] Bands);
 
     public static void Run(WorldMap map)
     {
-        ArchetypeDef def = map.Def;
+        PlanetSpec spec = map.Spec;
+        Liquid liquid = spec.Sea.Liquid;
+        LiquidKind kind = Liquids.Get(liquid);
+        Ladder ladder = Pined(map.Climate, Floored(map.Climate, LadderOf(map.Climate)));
+        // Snow where the world's liquid falls and freezes: its own snow, a dead world's snowfield.
+        double snowLine = kind.Falls ? Math.Min(SnowC, kind.FreezeC) : double.NegativeInfinity;
+        Biome snow = spec.Life == Life.None ? Biome.Snowfield : Biome.Snow;
+        Biome rock = RockOf(spec), shore = liquid == Liquid.Lava ? Biome.Obsidian : kind.Falls ? Biome.Beach : Biome.SaltFlat;
+        Biome? bank = liquid == Liquid.Lava ? Biome.Obsidian : spec.Life switch { Life.Native => Biome.Riverbank, Life.Alien => Biome.SporeMarsh, _ => null };
         for (int k = 0; k < map.Count; k++)
         {
-            int i = k % map.Width, j = k / map.Width;
             byte flags = map.Flags[k];
-            float e = map.Elevation[k], t = map.Temperature[k];
+            float c = map.Temperature[k];
             Biome biome;
-            if ((flags & CellFlags.Water) != 0) biome = Sea(def, e, t, map.Special[k]);
-            else if ((flags & (CellFlags.River | CellFlags.Riparian)) != 0 && map.Slope[k] < 0.6f && t > 0.08f)
-                biome = def.RiverbankBiome;
+            if ((flags & CellFlags.Water) != 0) biome = Sea(liquid, map.Elevation[k], c);
             else
             {
-                float patch = map.Model.Patches(map.CellX(i), map.CellY(j));
-                var cell = new Cell(e, t, map.Humidity[k], map.Slope[k], map.Special[k], patch, (flags & CellFlags.Coast) != 0);
-                biome = Hint(def, (Landform)map.Landform[k], cell) ?? Land(def, cell);
+                bool frozen = c < snowLine;
+                int band = 0;
+                while (band < ladder.Lines.Length && c >= ladder.Lines[band]) band++;
+                biome = frozen ? map.Humidity[k] >= SnowH ? snow : Biome.Frost : ladder.Bands[band];
+                if (map.Slope[k] > SteepSlope) biome = frozen ? Biome.BlueIce : rock;
+                else if (!frozen && (flags & (CellFlags.River | CellFlags.Riparian)) != 0 && map.Slope[k] < 0.6f && bank is Biome b) biome = b;
+                else if (!frozen && (flags & CellFlags.Coast) != 0 && map.AboveSea(k) < 3.5f) biome = shore;
             }
             map.Biome[k] = (byte)biome;
         }
     }
 
     /// <summary>
-    /// The landform's biome hint, where it has one: a dune sea is sand on any world, wetlands are
-    /// swamp (or spore marsh, or glow moss), sea cliffs and fjord walls are bare rock or ice.
-    /// Only existing biomes are used, in the archetype's own palette where it has one, so every
-    /// world keeps its colours. Null leaves the cell to the variant's own rules.
+    /// A world's bands from its facts: with life, its cold, mild and hot ground as its water share lets it grow (dry, some, wet or sea);
+    /// alien life its own growths; dead with a liquid that falls, frozen ground and bare; dead with none, one ground (molten basalt,
+    /// a heavy airless world's ironstone or, frozen through, its ice; a light airless one's regolith, frosted where coldest; a boiled-dry one's sand).
     /// </summary>
-    static Biome? Hint(ArchetypeDef def, Landform landform, Cell c)
+    static Ladder LadderOf(ClimateField field)
     {
-        Archetype a = def.Archetype;
-        bool crystal = a == Archetype.Alien && def.Variant == 0;
-        Biome Rock() => a switch
+        PlanetSpec spec = field.Spec;
+        static Ladder One(Biome ground) => new(System.Array.Empty<double>(), new[] { ground });
+        Liquid liquid = spec.Sea.Liquid;
+        int water = Math.Max(1, ClimateWords.WaterIndex(ClimateWords.WaterOf(spec.Water)));
+        Biome By(Biome dry, Biome some, Biome wet, Biome sea) => water switch { 1 => dry, 2 => some, 3 => wet, _ => sea };
+        if (spec.Life == Life.Native)
+            return new(LifeLines, new[]
+            {
+                Biome.Tundra,
+                By(Biome.Scrub, Biome.Grassland, Biome.Forest, Biome.Forest),
+                By(Biome.Dunes, Biome.Scrub, Biome.Rainforest, Biome.Jungle),
+            });
+        if (spec.Life == Life.Alien)
+            return new(LifeLines, new[]
+            {
+                Biome.CrystalPlain,
+                By(Biome.CrystalPlain, Biome.GlowMoss, Biome.GlowMoss, Biome.FungalForest),
+                By(Biome.Mycelium, Biome.Mycelium, Biome.FungalForest, Biome.FungalForest),
+            });
+        // Dead ground changes only where its liquid freezes: frozen ground under it, bare over it (sand where dry).
+        if (Liquids.Get(liquid).Falls)
+            return new(new[] { Liquids.Get(liquid).FreezeC }, new[] { Biome.IceTundra, water == 1 ? Biome.Dunes : Biome.Badlands });
+        // Frost only where there is something to freeze: a light airless body's regolith holds ices in its cold traps, frosted where colder
+        // than the frost line; a heavy one is iron through, its ironstone holding nothing to freeze, unless the whole world is frozen (its
+        // base the frozen word's, under -40 °C), when the ice it was made with lies over all of it. Molten ground and boiled-dry sand: none.
+        if (liquid == Liquid.Lava || !spec.Airless) return One(liquid == Liquid.Lava ? Biome.Basalt : Biome.Dunes);
+        if (spec.HighGravity) return One(ClimateWords.LabelOf(field.BaseC) == "frozen" ? Biome.Frost : Biome.Ironstone);
+        return new(new[] { FrostC }, new[] { Biome.Frost, Biome.Regolith });
+    }
+
+    /// <summary>A world's rock on steep ground: obsidian where molten, crystal spires under alien life, regolith with no air, red rock where boiled dry, else cliff.</summary>
+    static Biome RockOf(PlanetSpec spec) =>
+        spec.Sea.Liquid == Liquid.Lava ? Biome.Obsidian : spec.Life == Life.Alien ? Biome.CrystalSpires : spec.Airless ? Biome.Regolith
+            : spec.Sea.Liquid == Liquid.None ? Biome.RedRock : Biome.Cliff;
+
+    /// <summary>
+    /// A world's ladder with each band at least <see cref="ClimateField.FloorKm"/> wide along its field's line at sea level
+    /// (<see cref="ClimateField.BandsKm"/>): while a band is narrower, the line between it and the wider of its two neighbours moves into
+    /// that neighbour, a quarter of a degree at a time, as far as the neighbour can give without falling under the floor itself; where that
+    /// is not far enough the line goes, the joined band taking the wider one's biome. So a small world keeps what bands it has room for.
+    /// Bands met only on high ground (none wide at sea level) stay: height takes a cell to them. A line between two bands of one biome is no line.
+    /// </summary>
+    static Ladder Floored(ClimateField field, Ladder ladder)
+    {
+        var lines = ladder.Lines.ToList();
+        var bands = ladder.Bands.ToList();
+        while (true)
         {
-            Archetype.Arid => Biome.RedRock,
-            Archetype.Ice => Biome.BlueIce,
-            Archetype.Lava => Biome.Obsidian,
-            Archetype.Alien => crystal ? Biome.CrystalSpires : Biome.Mycelium,
-            _ => Biome.Cliff,
-        };
-        switch (landform)
-        {
-            case Landform.DuneSea:
-                if (c.Slope > 0.9f) return Rock();
-                return a switch
-                {
-                    Archetype.Ice => Biome.Snowfield,
-                    Archetype.Lava => Biome.Ash,
-                    Archetype.Alien => crystal ? Biome.Chalk : Biome.Mycelium,
-                    _ => c.T < 0.2f ? Biome.Snow : c.Special > 0.55f ? Biome.Erg : Biome.Dunes,
-                };
-            case Landform.RockyDesert:
-                if (c.Slope > 0.5f) return Rock();
-                return a switch
-                {
-                    Archetype.Ice => Biome.IceTundra,
-                    Archetype.Lava => c.Patch > 0.35f ? Biome.Sulfur : Biome.Ash,
-                    Archetype.Alien => crystal ? Biome.CrystalPlain : Biome.Mycelium,
-                    Archetype.Arid => c.Patch > 0.42f ? Biome.SaltFlat : Biome.MesaTop,
-                    _ => c.Patch > 0.42f ? Biome.SaltFlat : Biome.Scrub,
-                };
-            case Landform.Badlands:
-                if (c.Slope > 0.6f) return Rock();
-                return a switch
-                {
-                    Archetype.Ice => Biome.IceTundra,
-                    Archetype.Lava => Biome.Ash,
-                    Archetype.Alien => crystal ? Biome.Chalk : Biome.Mycelium,
-                    _ => Biome.Badlands,
-                };
-            case Landform.Steppe:
-                return a switch
-                {
-                    // Golden open grass, few trees; scrub where it is driest, tundra where it is cold.
-                    Archetype.Temperate => c.T < 0.25f ? Biome.Tundra : c.H < 0.3f ? Biome.Scrub : Biome.Meadow,
-                    Archetype.Arid => c.Slope > 0.5f ? Rock() : Biome.Scrub,
-                    Archetype.Ice => Biome.IceTundra,
-                    _ => null,
-                };
-            case Landform.Wetlands or Landform.Delta:
-                if (c.T < 0.1f && a != Archetype.Lava) return a == Archetype.Ice ? Biome.IceTundra : Biome.Tundra;
-                return a switch
-                {
-                    Archetype.Temperate => landform == Landform.Delta && c.Patch > 0.1f ? Biome.Riverbank : Biome.Swamp,
-                    Archetype.Arid => Biome.Oasis,
-                    Archetype.Ice => def.Variant == 1 && c.Special > 0.6f ? Biome.HotSpring : Biome.IceTundra,
-                    Archetype.Lava => Biome.Basalt,
-                    _ => crystal ? Biome.GlowMoss : Biome.SporeMarsh,
-                };
-            case Landform.IcePlain:
-                if (a == Archetype.Ice) return c.E > 230f ? Biome.Glacier : Biome.Snowfield;
-                return a == Archetype.Temperate ? Biome.Snow : null;
-            case Landform.Mesas or Landform.Canyonlands:
-                if (c.Slope > (a == Archetype.Arid ? 0.42f : 0.6f)) return Rock();
-                return a switch
-                {
-                    Archetype.Arid => c.H > 0.46f ? Biome.Scrub : c.Special > 0.55f ? Biome.MesaTop : Biome.Badlands,
-                    Archetype.Lava => Biome.Basalt,
-                    Archetype.Alien => crystal ? Biome.Chalk : null,
-                    _ => null,
-                };
-            case Landform.VolcanicField:
-                if (a == Archetype.Lava) return null;
-                if (c.Slope > 0.6f) return Biome.Obsidian;
-                return a == Archetype.Ice && def.Variant == 1 && c.Special > 0.56f ? Biome.Sinter : Biome.Ash;
-            case Landform.BasaltPlains:
-                return a == Archetype.Lava ? null : Biome.Basalt;
-            case Landform.Fjords or Landform.CoastalCliffs or Landform.Karst:
-                return c.Slope > 0.65f ? Rock() : null;
-            default:
-                return null;
+            for (int b = bands.Count - 1; b > 0; b--)
+                if (bands[b] == bands[b - 1]) { bands.RemoveAt(b); lines.RemoveAt(b - 1); }
+            if (lines.Count == 0) break;
+            var (width, narrow, least) = field.BandsKm(lines);
+            if (least >= ClimateField.FloorKm) break;
+            int other = narrow == 0 ? 1 : narrow == bands.Count - 1 ? narrow - 1 : width[narrow - 1] >= width[narrow + 1] ? narrow - 1 : narrow + 1;
+            int low = Math.Min(narrow, other), kept = width[narrow] > width[other] ? narrow : other;
+            if (Widen(field, lines, low, narrow, other)) continue;
+            bands[low] = bands[kept];
+            bands.RemoveAt(low + 1);
+            lines.RemoveAt(low);
         }
+        return new(lines.ToArray(), bands.ToArray());
     }
 
-    static Biome Sea(ArchetypeDef def, float e, float t, float special)
+    /// <summary>
+    /// Moves the line between a narrow band and its neighbour into the neighbour until the narrow band is <see cref="ClimateField.FloorKm"/>
+    /// wide, stopping short of taking the neighbour under it; whether it got there (if not, the line is back where it was).
+    /// </summary>
+    static bool Widen(ClimateField field, List<double> lines, int line, int narrow, int other)
     {
-        bool frozen = def.SeaFreezes && t < (def.Archetype == Archetype.Ice ? 0.26f : 0.06f) && special < 0.55f;
-        if (frozen) return Biome.FrozenSea;
+        double start = lines[line], step = other > narrow ? StepC : -StepC;
+        for (int k = 0; k < MaxSteps; k++)
+        {
+            lines[line] += step;
+            double[] km = field.BandsKm(lines).Km;
+            if (km[other] < ClimateField.FloorKm) break;
+            if (km[narrow] >= ClimateField.FloorKm) return true;
+        }
+        lines[line] = start;
+        return false;
+    }
+
+    /// <summary>
+    /// A forest's cold part is pine (<see cref="PineC"/>): the settled ladder's forest band parted there, its other bands untouched. Where
+    /// one part would lie narrower than <see cref="ClimateField.FloorKm"/> at sea level the forest stays one, of the wider part's trees.
+    /// </summary>
+    static Ladder Pined(ClimateField field, Ladder ladder)
+    {
+        int forest = System.Array.IndexOf(ladder.Bands, Biome.Forest);
+        if (forest < 0 || forest > 0 && PineC <= ladder.Lines[forest - 1]) return ladder;
+        Ladder Whole() => ladder with { Bands = ladder.Bands.Select(b => b == Biome.Forest ? Biome.PineForest : b).ToArray() };
+        if (forest < ladder.Lines.Length && PineC >= ladder.Lines[forest]) return Whole();
+        var (lines, bands) = (ladder.Lines.ToList(), ladder.Bands.ToList());
+        lines.Insert(forest, PineC);
+        bands.Insert(forest, Biome.PineForest);
+        var (width, _, least) = field.BandsKm(lines);
+        return least >= ClimateField.FloorKm ? new(lines.ToArray(), bands.ToArray()) : width[forest] > width[forest + 1] ? Whole() : ladder;
+    }
+
+    /// <summary>How far a line moves at a time while a band is widened to the floor, °C, and how far it may go at most (60 °C).</summary>
+    const double StepC = 0.25;
+    const int MaxSteps = 240;
+
+    /// <summary>A world's bands at sea level after its floor, the coldest first, and the narrowest's width, km (the proof reads them).</summary>
+    public static (Biome[] Bands, double NarrowestKm) BandsOf(ClimateField field)
+    {
+        Ladder ladder = Pined(field, Floored(field, LadderOf(field)));
+        var (width, _, least) = field.BandsKm(ladder.Lines);
+        return (ladder.Bands.Where((_, b) => width[b] > 0).ToArray(), least);
+    }
+
+    /// <summary>Its sea, ice where the cell is colder than its liquid's freezing point (lava never: its crust is the land's).</summary>
+    static Biome Sea(Liquid liquid, float e, float c)
+    {
+        if (c < Liquids.Get(liquid).FreezeC && liquid != Liquid.Lava) return Biome.FrozenSea;
         return e < -30f ? Biome.DeepSea : Biome.ShallowSea;
-    }
-
-    static Biome Land(ArchetypeDef def, Cell c) => (def.Archetype, def.Variant) switch
-    {
-        (Archetype.Temperate, 0) => Meadow(c),
-        (Archetype.Temperate, _) => Rainforest(c),
-        (Archetype.Arid, 0) => Dunes(c),
-        (Archetype.Arid, _) => Canyon(c),
-        (Archetype.Ice, 0) => Glacier(c),
-        (Archetype.Ice, _) => HotSpring(c),
-        (Archetype.Lava, 0) => Volcanic(c),
-        (Archetype.Lava, _) => LavaOcean(c),
-        (Archetype.Alien, 0) => Crystal(c),
-        _ => Fungal(c),
-    };
-
-    static Biome Meadow(Cell c)
-    {
-        if (c.T < 0.1f) return Biome.Snow;
-        if (c.Slope > 0.85f) return Biome.Cliff;
-        if (c.E < 3.5f && c.Coast) return Biome.Beach;
-        if (c.T < 0.24f) return c.H > 0.5f ? Biome.PineForest : Biome.Tundra;
-        if (c.E > 300f) return c.Slope > 0.45f ? Biome.Cliff : Biome.Tundra;
-        if (c.H > 0.66f) return c.T < 0.4f ? Biome.PineForest : Biome.Forest;
-        if (c.Special > 0.6f) return Biome.Meadow;
-        return Biome.Grassland;
-    }
-
-    static Biome Rainforest(Cell c)
-    {
-        if (c.T < 0.14f) return Biome.Snow;
-        if (c.Slope > 0.95f) return Biome.Cliff;
-        if (c.E < 3f && c.Coast) return Biome.Beach;
-        if (c.H > 0.86f && c.Slope < 0.08f && c.E < 60f) return Biome.Swamp;
-        if (c.E > 260f || c.T < 0.42f) return Biome.CloudForest;
-        if (c.H < 0.5f) return Biome.Grassland;
-        return c.Special > 0.55f ? Biome.Jungle : Biome.Rainforest;
-    }
-
-    static Biome Dunes(Cell c)
-    {
-        if (c.Slope > 0.55f) return Biome.RedRock;
-        if (c.E < 5f && c.Coast) return Biome.SaltFlat;
-        if (c.H > 0.5f) return Biome.Scrub;
-        if (c.E > 150f) return Biome.Badlands;
-        return c.Special > 0.6f ? Biome.Erg : Biome.Dunes;
-    }
-
-    static Biome Canyon(Cell c)
-    {
-        if (c.Slope > 0.42f) return Biome.RedRock;
-        if (c.E < 6f && c.Coast) return Biome.SaltFlat;
-        if (c.H > 0.46f) return Biome.Scrub;
-        return c.Special > 0.55f ? Biome.MesaTop : Biome.Badlands;
-    }
-
-    static Biome Glacier(Cell c)
-    {
-        if (c.Slope > 0.7f) return Biome.BlueIce;
-        if (c.T > 0.2f && c.E < 90f) return Biome.IceTundra;
-        if (c.E > 230f || c.T < 0.06f) return Biome.Glacier;
-        return Biome.Snowfield;
-    }
-
-    static Biome HotSpring(Cell c)
-    {
-        if (c.Special > 0.74f && c.Slope < 0.3f) return Biome.HotSpring;
-        if (c.Special > 0.56f) return Biome.Sinter;
-        if (c.Special > 0.4f || (c.T > 0.3f && c.E < 60f)) return Biome.IceTundra;
-        if (c.Slope > 0.75f) return Biome.BlueIce;
-        if (c.E > 250f) return Biome.Glacier;
-        return Biome.Snowfield;
-    }
-
-    static Biome Volcanic(Cell c)
-    {
-        if (c.Special > 0.8f) return Biome.LavaField;
-        if (c.Slope > 0.6f) return Biome.Obsidian;
-        if (c.Special > 0.3f) return Biome.Ash;
-        if (c.Patch > 0.35f && c.E < 150f && c.Slope < 0.3f) return Biome.Sulfur;
-        return Biome.Basalt;
-    }
-
-    static Biome LavaOcean(Cell c)
-    {
-        if (c.Coast && c.E < 6f) return Biome.Obsidian;
-        if (c.Special > 0.8f) return Biome.LavaField;
-        if (c.Slope > 0.6f) return Biome.Obsidian;
-        if (c.Special > 0.3f) return Biome.Ash;
-        if (c.Patch > 0.4f && c.Slope < 0.3f) return Biome.Sulfur;
-        return Biome.Basalt;
-    }
-
-    static Biome Crystal(Cell c)
-    {
-        if (c.Slope > 0.65f) return Biome.CrystalSpires;
-        if (c.H > 0.62f) return Biome.GlowMoss;
-        if (c.E > 210f) return Biome.Chalk;
-        return c.Special > 0.55f ? Biome.CrystalSpires : Biome.CrystalPlain;
-    }
-
-    static Biome Fungal(Cell c)
-    {
-        if (c.H > 0.88f && c.Slope < 0.12f && c.E < 50f) return Biome.SporeMarsh;
-        if (c.Slope > 0.7f || c.E > 190f) return Biome.Mycelium;
-        if (c.Special > 0.5f || c.H > 0.62f) return Biome.FungalForest;
-        return Biome.GlowMoss;
     }
 }

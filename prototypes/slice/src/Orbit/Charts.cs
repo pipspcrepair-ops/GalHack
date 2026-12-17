@@ -5,12 +5,13 @@ using GalHack.Stars;
 using Planets.Gen;
 using PlanetSurface.Skies;
 using PlanetSurface.Poi;
+using Slice.Game;
 using Slice.Vessels;
 
 namespace Slice.Orbit;
 
-/// <summary>A thing on a chart: a place found, a deposit, a wreck, a mark of yours.</summary>
-public sealed record ChartMark(string Key, string Label, double X, double Z, string Kind);
+/// <summary>A thing on a chart: a place found, a deposit, a mark of yours, on the map of <see cref="World"/>, the world it is on.</summary>
+public sealed record ChartMark(string Key, string Label, double X, double Z, string Kind, WorldKey World);
 
 /// <summary>A body or a place on the system map.</summary>
 public sealed record SystemEntry(string Key, string Label, string Kind, float Size, float Orbit, float Bearing, string Note = "", string Parent = null, float Width = 0f);
@@ -19,82 +20,87 @@ public sealed record SystemEntry(string Key, string Label, string Kind, float Si
 public sealed record StarEntry(int Id, string Name, StarKind Kind, float X, float Z, float Height, float Light, bool Home, System.Numerics.Vector3 Direction);
 
 /// <summary>
-/// What is known, shared by everyone in the world (marks are shared, as the design has them): the
-/// map levels show only this. Places on the planet are found by going near them, deposits by the
-/// compass finding them, wrecks by flying within sight of them, and your own marks by making them.
+/// What the Sleepers know, held by their faction record (ARCHITECTURE.md 3: star charts and marks are the faction's, shared by every
+/// sleeper): the map levels show only this. Every mark is on one world's map and shown only there. Places on the planet are found
+/// by going near them, deposits by the compass finding them, wrecks by flying within sight of them, and your own marks by making them.
 /// The galaxy map shows the stars charted: where you have been and the neighbours in jump range of
 /// it, measured in true 3D (design: every game begins on a border world at the galaxy's rim, and
 /// each jump reveals more). The sky shows every star; only a chart names them.
 /// </summary>
 public sealed class Charts
 {
-    readonly Dictionary<string, ChartMark> _marks = new();
-    readonly List<SystemEntry> _wrecks = new();
-    readonly HashSet<string> _seenWrecks = new();
-    int _nextMark;
+    readonly Dictionary<(WorldKey, string), ChartMark> _marks = new();
+    readonly Dictionary<ulong, List<SystemEntry>> _wrecks = new();
+    readonly HashSet<(ulong, string)> _seenWrecks = new();
 
     /// <summary>How near you must be to find a place on the planet, m, and to make out a wreck in space.</summary>
     public const float PlaceRange = 500f, WreckRange = 3000f;
 
+    /// <summary>Every mark on every world's map.</summary>
     public IEnumerable<ChartMark> Marks => _marks.Values;
-    public IEnumerable<ChartMark> OfKind(string kind) => _marks.Values.Where(m => m.Kind == kind);
 
-    /// <summary>The wrecks found so far, on the system map.</summary>
-    public IReadOnlyList<SystemEntry> Wrecks => _wrecks;
+    /// <summary>What is charted on one world's map.</summary>
+    public IEnumerable<ChartMark> On(WorldKey world) => _marks.Values.Where(m => m.World == world);
 
-    /// <summary>The destination chosen on the system map (its key), with a route line to it, or null.</summary>
-    public string Destination;
+    /// <summary>What is charted of a kind on one world's map.</summary>
+    public IEnumerable<ChartMark> OfKind(string kind, WorldKey world) => On(world).Where(m => m.Kind == kind);
 
-    /// <summary>The star picked on the galaxy map, marked in the sky by the visor, or -1.</summary>
-    public int ChosenStar = -1;
+    /// <summary>Whether something is on a world's chart.</summary>
+    public bool Has(WorldKey world, string key) => _marks.ContainsKey((world, key));
 
-    /// <summary>The stars been to, whose neighbours are charted.</summary>
-    public readonly HashSet<int> Visited = new();
+    /// <summary>The wrecks found so far in a system (its root's key), on its system map (each names the body whose orbit it is in as its parent).</summary>
+    public IReadOnlyList<SystemEntry> WrecksAt(ulong system) => _wrecks.TryGetValue(system, out var list) ? list : Array.Empty<SystemEntry>();
 
-    /// <summary>Whether a star is charted: been to, or one jump from somewhere you have been.</summary>
-    public bool Charted(Galaxy galaxy, int star)
+    /// <summary>How many wrecks are charted, at every star.</summary>
+    public int WreckCount => _wrecks.Values.Sum(l => l.Count);
+
+    /// <summary>A wreck's key on the charts: its own ID's (made under its orbit world's key, so no two wrecks anywhere share one).</summary>
+    public static string WreckKey(Vessel wreck) => Seeds.Record(wreck.Id);
+
+    /// <summary>The systems been to (their roots' keys), whose neighbours are charted.</summary>
+    public readonly HashSet<ulong> Visited = new();
+
+    /// <summary>Whether a catalogue star is charted: its system been to, or one jump from one that has.</summary>
+    public bool Charted(Galaxy galaxy, int star) =>
+        Visited.Contains(Anchor.Root(galaxy, star).Key) || galaxy.Neighbours(star, Lanes.Range).Exists(n => Visited.Contains(Anchor.Root(galaxy, n).Key));
+
+    /// <summary>Finds something on a world's map. True the first time.</summary>
+    public bool Find(WorldKey world, string key, string label, double x, double z, string kind)
     {
-        foreach (int v in Visited)
-            if (v == star || System.Numerics.Vector3.Distance(galaxy.Stars[v].Position, galaxy.Stars[star].Position) <= Galaxy.JumpT1) return true;
-        return false;
-    }
-
-    /// <summary>Finds something on the world map. True the first time.</summary>
-    public bool Find(string key, string label, double x, double z, string kind)
-    {
-        if (_marks.ContainsKey(key)) return false;
-        _marks[key] = new ChartMark(key, label, x, z, kind);
+        if (_marks.ContainsKey((world, key))) return false;
+        _marks[(world, key)] = new ChartMark(key, label, x, z, kind, world);
         return true;
     }
 
-    /// <summary>Your own mark on the map, shared with everyone in the world.</summary>
-    public ChartMark Mark(double x, double z)
+    /// <summary>Your own mark on a world's map, shared with every sleeper: <paramref name="id"/> is its ID, made in play (its world's next count).</summary>
+    public ChartMark Mark(WorldKey world, double x, double z, ulong id)
     {
-        var m = new ChartMark($"mark{++_nextMark}", $"MARK {_nextMark}", x, z, "mark");
-        _marks[m.Key] = m;
+        var m = new ChartMark(Seeds.Record(id), $"MARK {OfKind("mark", world).Count() + 1}", x, z, "mark", world);
+        _marks[(world, m.Key)] = m;
         return m;
     }
 
     /// <summary>Takes down one of your own marks (nothing else on the chart can be removed).</summary>
-    public bool Unmark(string key) => _marks.TryGetValue(key, out ChartMark m) && m.Kind == "mark" && _marks.Remove(key);
+    public bool Unmark(ChartMark m) => m.Kind == "mark" && _marks.Remove((m.World, m.Key));
 
-    /// <summary>Places on the planet come onto the chart as you come near them (map metres, torus distance).</summary>
-    public void LookAround(IEnumerable<(string key, string label, double x, double z)> places, double x, double z, double width, double height)
+    /// <summary>Places on a world come onto its chart as you come near them (map metres, torus distance).</summary>
+    public void LookAround(WorldKey world, IEnumerable<(string key, string label, double x, double z)> places, double x, double z, double width, double height)
     {
         foreach (var (key, label, px, pz) in places)
         {
             double dx = Math.Abs(px - x), dz = Math.Abs(pz - z);
             dx = Math.Min(dx, width - dx);
             dz = Math.Min(dz, height - dz);
-            if (dx * dx + dz * dz <= PlaceRange * PlaceRange) Find(key, label, px, pz, "place");
+            if (dx * dx + dz * dz <= PlaceRange * PlaceRange) Find(world, key, label, px, pz, "place");
         }
     }
 
     /// <summary>A wreck comes onto the system map once you are within sight of it.</summary>
-    public bool SeeWreck(string key, string label, float distance, float orbit, float bearing, string kind)
+    public bool SeeWreck(ulong system, string key, string label, float distance, float orbit, float bearing, string kind, string parent)
     {
-        if (distance > WreckRange || !_seenWrecks.Add(key)) return false;
-        _wrecks.Add(new SystemEntry(key, label, kind, 0.02f, orbit, bearing));
+        if (distance > WreckRange || !_seenWrecks.Add((system, key))) return false;
+        if (!_wrecks.TryGetValue(system, out var list)) _wrecks[system] = list = new List<SystemEntry>();
+        list.Add(new SystemEntry(key, label, kind, 0.02f, orbit, bearing, Parent: parent));
         return true;
     }
 
@@ -105,21 +111,19 @@ public sealed class Charts
     /// a belt's width on the same scale. A moon names what it circles (<see cref="SystemEntry.Parent"/>):
     /// its true bearing round that, and for <see cref="SystemEntry.Orbit"/> its place out, nearest first.
     /// </summary>
-    public static List<SystemEntry> Bodies(StarSystem system, string world, double days, string star = "Star")
+    public static List<SystemEntry> Bodies(StarSystem system, double days, string star = "Star")
     {
         double farthest = 0;
         foreach (Orbiter b in system.Bodies)
             if (b.Parent == system.Star) farthest = Math.Max(farthest, b.Orbit + b.BeltWidth * 0.5);
         float Out(double r) => (float)Math.Sqrt(Math.Max(r, 0.0) / farthest) * 0.95f;
-        var keys = new Dictionary<Orbiter, string> { [system.Star] = "star", [system.Home] = "world" };
-        foreach (Orbiter b in system.Bodies)
-            if (!keys.ContainsKey(b)) keys[b] = $"body{keys.Count}";
+        Dictionary<Orbiter, string> keys = Keys(system);
         var list = new List<SystemEntry> { new("star", star, "star", 0.5f, 0f, 0f, $"{system.Luminosity:0.##} suns, {system.Bodies.Count - 1} bodies") };
         foreach (Orbiter b in system.Bodies)
         {
             if (b.Kind == OrbiterKind.Star) continue;
             string kind = b == system.Home ? "world" : b.Kind switch { OrbiterKind.GasGiant => "giant", OrbiterKind.Moon => "moon", OrbiterKind.Belt => "belt", _ => "planet" };
-            string label = b == system.Home ? world : Tidy(b.Name);
+            string label = Tidy(b.Name);
             float size = (float)Math.Clamp(b.Radius / 12000.0, 0.03, 0.3);
             if (b.Parent == system.Star)
             {
@@ -140,34 +144,52 @@ public sealed class Charts
         return list;
     }
 
-    /// <summary>A body's name for a chart: the model's "moon 2 of 3" is just Moon 2 there.</summary>
+    /// <summary>Every body's key on the system map: "star", "world" (the orbit world), every other body its anchor's key.</summary>
+    public static Dictionary<Orbiter, string> Keys(StarSystem system)
+    {
+        var keys = new Dictionary<Orbiter, string> { [system.Star] = "star", [system.Home] = "world" };
+        foreach (Orbiter b in system.Bodies)
+            keys.TryAdd(b, $"{b.Anchor.Key:x16}");
+        return keys;
+    }
+
+    /// <summary>The body with a key on the system map, or null.</summary>
+    public static Orbiter BodyOf(StarSystem system, string key) => key == null ? null : Keys(system).FirstOrDefault(k => k.Value == key).Key;
+
+    /// <summary>A body's key on the system map, or null.</summary>
+    public static string KeyOf(StarSystem system, Orbiter body) => body != null && Keys(system).TryGetValue(body, out string key) ? key : null;
+
+    /// <summary>A body's name for a chart: its name without its article, capitalised ("a moon of world 2" is Moon of world 2).</summary>
     public static string Tidy(string name)
     {
         string n = name;
         foreach (string lead in new[] { "the ", "a " })
             if (n.StartsWith(lead, StringComparison.Ordinal)) n = n[lead.Length..];
-        int of = n.IndexOf(" of ", StringComparison.Ordinal);
-        if (of > 0 && !n.StartsWith("moon of", StringComparison.Ordinal)) n = n[..of];
         return char.ToUpperInvariant(n[0]) + n[1..];
     }
 
     /// <summary>What the model knows of a body, for the side of the map.</summary>
     static string Facts(Orbiter b, StarSystem system)
     {
-        string where = b.Parent == system.Star ? $"{b.Orbit / StarSystem.AuMetres:0.0} AU, {b.Period:0}-day year" : $"{b.Orbit / 1000.0:0} km round {Tidy(b.Parent.Name)}, {b.Period:0.0}-day month";
+        string where = b.Parent == system.Star ? $"{b.Orbit / StarSystem.AuMetres:0.0} AU · YEAR {b.Period:0} d" : $"{b.Orbit / 1000.0:0} km · {Tidy(b.Parent.Name)} · MONTH {b.Period:0.0} d";
         string held = b.Deposits.Count == 0 ? "" : ", " + string.Join(", ", b.Deposits.ConvertAll(d => d.Replace('-', ' ')));
         return $"{where}, {b.Temperature:0} K{held}";
     }
 
-    /// <summary>Every star on the galaxy map: those been to, and their neighbours in jump range.</summary>
+    /// <summary>Every catalogue star on the galaxy map: those whose systems have been to, and their neighbours in jump range.</summary>
     public List<int> Shown(Galaxy galaxy)
     {
-        var shown = new HashSet<int>(Visited);
-        foreach (int v in Visited) shown.UnionWith(galaxy.Neighbours(v));
+        var shown = new HashSet<int>();
+        for (int i = 0; i < galaxy.Stars.Length; i++)
+            if (Visited.Contains(Anchor.Root(galaxy, i).Key))
+            {
+                shown.Add(i);
+                shown.UnionWith(galaxy.Neighbours(i, Lanes.Range));
+            }
         return shown.ToList();
     }
 
-    /// <summary>A star and its real neighbours within one hyperdrive jump, nearest first, read from the catalogue and the sky seen from there.</summary>
+    /// <summary>A star and its real neighbours within one fold drive jump, nearest first, read from the catalogue and the sky seen from there.</summary>
     public static List<StarEntry> Stars(Galaxy galaxy, SkyView sky, int here)
     {
         Star home = galaxy.Stars[here];
@@ -218,6 +240,18 @@ public sealed class GalaxyMapView
     }
 
     public void Zoom(int steps) => Distance = Math.Clamp(Distance * Math.Pow(1.25, steps), Closest, Widest);
+
+    /// <summary>Free move along the galaxy's plane: the map follows the pointer by pixels (middle drag), whatever the turn.</summary>
+    public void Slide(float dx, float dy, float focal)
+    {
+        float sp = (float)Math.Sin(Pitch);
+        if (Math.Abs(sp) < 0.15f) sp = sp < 0f ? -0.15f : 0.15f;
+        float g = -dx * (float)Distance / focal, f = -dy * (float)Distance / (focal * sp);
+        float cy = (float)Math.Cos(Yaw), sy = (float)Math.Sin(Yaw);
+        Focus += new System.Numerics.Vector3(cy, 0f, -sy) * g + new System.Numerics.Vector3(sy, 0f, cy) * f;
+        float r = new System.Numerics.Vector2(Focus.X, Focus.Z).Length();
+        if (r > 560f) Focus = new System.Numerics.Vector3(Focus.X * 560f / r, Focus.Y, Focus.Z * 560f / r);
+    }
 }
 
 /// <summary>
@@ -256,21 +290,40 @@ public sealed class WorldMapView
         return d > span / 2 ? d - span : d;
     }
 
-    /// <summary>A map point in panel pixels from the panel's centre: the copy of it nearest the centre.</summary>
-    public (double px, double py) ToView(double x, double z) => (Nearest(x - CentreX, Width) / MetresPerPixel, Nearest(z - CentreZ, Height) / MetresPerPixel);
+    /// <summary>The panel's height in pixels: north-south the view stops at the poles (the map's top and bottom edges), so it needs to know how tall it shows.</summary>
+    public double PanelHeight;
 
-    /// <summary>The map point under a pixel from the panel's centre.</summary>
-    public (double x, double z) FromView(double px, double py) => (Wrap(CentreX + px * MetresPerPixel, Width), Wrap(CentreZ + py * MetresPerPixel, Height));
+    /// <summary>Keeps the view between the poles: a map shorter than the panel sits with the equator across the middle.</summary>
+    public void Settle()
+    {
+        double half = PanelHeight * MetresPerPixel / 2;
+        CentreZ = half * 2 >= Height ? Height / 2 : Math.Clamp(CentreZ, half, Height - half);
+        CentreX = Wrap(CentreX, Width);
+    }
+
+    /// <summary>A map point in panel pixels from the panel's centre: east-west the copy of it nearest the centre, north-south the one map (the poles are its ends).</summary>
+    public (double px, double py) ToView(double x, double z) => (Nearest(x - CentreX, Width) / MetresPerPixel, (z - CentreZ) / MetresPerPixel);
+
+    /// <summary>The map point under a pixel from the panel's centre (north-south it may fall past a pole: <see cref="Past"/>).</summary>
+    public (double x, double z) FromView(double px, double py) => (Wrap(CentreX + px * MetresPerPixel, Width), CentreZ + py * MetresPerPixel);
+
+    /// <summary>Whether a north-south map position is off the map, past a pole.</summary>
+    public bool Past(double z) => z < 0 || z > Height;
 
     /// <summary>Drags the map by pixels.</summary>
     public void Drag(double px, double py)
     {
-        CentreX = Wrap(CentreX - px * MetresPerPixel, Width);
-        CentreZ = Wrap(CentreZ - py * MetresPerPixel, Height);
+        CentreX = CentreX - px * MetresPerPixel;
+        CentreZ -= py * MetresPerPixel;
+        Settle();
     }
 
     /// <summary>Zooms in (a step of the wheel up) or out, holding the middle.</summary>
-    public void Zoom(int steps) => MetresPerPixel = Math.Clamp(MetresPerPixel * Math.Pow(1.25, steps), Closest, _widest);
+    public void Zoom(int steps)
+    {
+        MetresPerPixel = Math.Clamp(MetresPerPixel * Math.Pow(1.25, steps), Closest, _widest);
+        Settle();
+    }
 
     public bool AtClosest => MetresPerPixel <= Closest * 1.001;
     public bool AtWidest => MetresPerPixel >= _widest * 0.999;

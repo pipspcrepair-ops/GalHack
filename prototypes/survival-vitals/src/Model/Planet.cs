@@ -6,19 +6,21 @@ namespace SurvivalVitals.Model;
 /// What the environment does to a body standing at one spot at one moment.
 /// <paramref name="Volume"/> is set inside a breathable room or cockpit, where suit oxygen
 /// refills. <paramref name="LavaMetres"/> is the distance to the nearest lava pool's edge
-/// (zero or less means standing in it).
+/// (zero or less means standing in it). <paramref name="Toxic"/>: the air is of a toxic kind,
+/// never breathed without the helmet whatever its oxygen.
 /// </summary>
 public readonly record struct Exposure(
-    double Temperature, double OxygenPercent, double Radiation, VolumeKind? Volume, string Place, double LavaMetres)
+    double Temperature, double OxygenPercent, double Radiation, VolumeKind? Volume, string Place, double LavaMetres, bool Toxic = false)
 {
     /// <summary>Shirt-sleeve conditions: what tests use for "no hazard at all".</summary>
     public static Exposure Mild => new(20, 21, 0, null, "Mild", double.PositiveInfinity);
 }
 
 /// <summary>
-/// The planet's climate as pure functions of place and time: hazard zones, breathable rooms,
-/// faction land, the day and night swing and seeded weather. Nothing here has state, so any
-/// spot can be asked about at any time, and the same seed always gives the same answers.
+/// The planet's climate as pure functions of place and time: hazard zones, breathable rooms
+/// and seeded weather. No clock-hour day: a game with a sky supplies its own light's swing
+/// (<see cref="SurvivalSim.Environment"/>). Nothing here has state, so any spot can be asked
+/// about at any time, and the same seed always gives the same answers.
 /// </summary>
 public sealed class Planet
 {
@@ -29,19 +31,6 @@ public sealed class Planet
     {
         Data = data;
         Seed = seed;
-    }
-
-    public double HourOfDay(double time) =>
-        ((Data.StartHour + time / Data.DayLengthSeconds * 24.0) % 24.0 + 24.0) % 24.0;
-
-    /// <summary>Warmest at 14:00, coldest at 02:00.</summary>
-    public double DayNightOffset(double time) =>
-        Data.DayNightSwing * Math.Sin(2 * Math.PI * (HourOfDay(time) - 8) / 24);
-
-    public bool IsNight(double time)
-    {
-        double h = HourOfDay(time);
-        return h < 6 || h >= 19;
     }
 
     /// <summary>
@@ -55,7 +44,7 @@ public sealed class Planet
         long index = (long)Math.Floor(time / Data.Weather.IntervalSeconds);
         double total = 0;
         foreach (WeatherKind k in kinds) total += k.Weight;
-        double pick = SeededHash.Unit(Seed, index, salt: 1) * total;
+        double pick = Hash.Unit(Hash.Of((uint)Seed, index, 1)) * total;
         foreach (WeatherKind k in kinds)
         {
             pick -= k.Weight;
@@ -65,7 +54,7 @@ public sealed class Planet
     }
 
     public double OpenGroundTemperature(double time) =>
-        Data.BaseTemperature + DayNightOffset(time) + WeatherAt(time).Temperature;
+        Data.BaseTemperature + WeatherAt(time).Temperature;
 
     /// <summary>1 inside a zone's radius, easing to 0 across its falloff.</summary>
     public static double ZoneWeight(Zone zone, Pos p)
@@ -81,13 +70,6 @@ public sealed class Planet
     {
         foreach (Volume v in Data.Volumes)
             if (v.Contains(p)) return v;
-        return null;
-    }
-
-    public Territory TerritoryAt(Pos p)
-    {
-        foreach (Territory t in Data.Territories)
-            if (t.Contains(p)) return t;
         return null;
     }
 

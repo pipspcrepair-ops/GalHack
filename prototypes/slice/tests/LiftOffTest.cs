@@ -1,0 +1,543 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using CapitalBase.World;
+using GalHack.Claims;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using PhysicsSandbox.Bridges;
+using Slice.Game;
+using Slice.Vessels;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// T1.16: nothing moves a structure but its own thrust, gravity or a hit. On a fresh world of the tested kind: the sleeper
+/// bunker, given a command chair, a generator, a container with fuel and a gyro, is switched to Flight and stays where it is,
+/// buried, reading 0 m/s; with no thrusters its lift-off is refused and nothing is cut. Given thrusters, its pilot lifts off:
+/// the ground is cut along the straight climb and crumbles before the hull moves, and the hull climbs under its own thrust out
+/// of its crater (DESIGN.md, Clean liftoff). Then a ship put down inside a building with its pilot seated (how it got in is
+/// T4.8's): neither the building nor its pilot standing up moves it. With --shots=DIR (a windowed run) each scene is shot from
+/// outside, framed on the hull.
+/// </summary>
+public partial class LiftOffTest : Node
+{
+    Game.Game _game;
+    Driver _drive;
+    IEnumerator<int> _run;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    string _shots;
+
+    public override void _Ready()
+    {
+        ProcessPhysicsPriority = 100;
+        Backstop.Limit(20);
+        _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?[8..];
+        _run = Scenarios().GetEnumerator();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        bool more;
+        try { more = _run.MoveNext(); }
+        catch (Exception e)
+        {
+            Fail($"scenario threw: {e}");
+            more = false;
+        }
+        if (more) return;
+        GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
+        SetPhysicsProcess(false);
+        Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
+    }
+
+    IEnumerable<int> Scenarios()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, Mode = GalHack.Items.GameMode.Creative, World = WorldChoice.Tested };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        _game.Zone.Weather.Bridge.Calm = true;
+        _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in Bunker()) yield return x;
+        // Hover is a soft force: a base buried within its plates' ride height lifts off on them, one buried past it is trapped.
+        foreach (int x in Hovering(0.5f, new Vector3(-30f, 0f, 10f))) yield return x;
+        foreach (int x in Hovering(5f, new Vector3(-30f, 0f, -20f))) yield return x;
+        foreach (int x in StandUp()) yield return x;
+        foreach (int x in Turned()) yield return x;
+    }
+
+    /// <summary>The rotation that points a thruster's thrust straight up the structure.</summary>
+    static int UpRot(Catalogue cat, string id)
+    {
+        int best = 0;
+        double most = 0;
+        for (int r = 0; r < 24; r++)
+        {
+            var s = new Structure(cat) { Mode = CoreMode.Flight };
+            s.Set(new Int3(8, 0, 0), Building.Make(s, cat.CoreType));
+            s.Set(new Int3(9, 0, 0), Building.Make(s, cat.Type("generator-t1")));
+            s.Set(new Int3(0, 0, 0), Building.Make(s, cat.Type(id), null, r));
+            double up = StructureStats.Compute(s).Thrust[(int)Dir.PosY];
+            if (up > most) (best, most) = (r, up);
+        }
+        return best;
+    }
+
+    /// <summary>Places a block on a live structure at the first of the cells that takes it.</summary>
+    static bool Put(Structure s, string id, IEnumerable<Int3> cells, int rot = 0)
+    {
+        foreach (Int3 c in cells)
+            if (Building.Place(s, c, Building.Make(s, s.Catalogue.Type(id), null, rot), Claim.Sleepers) == PlaceError.None) return true;
+        return false;
+    }
+
+    /// <summary>A cell of ground that stands (through the world's Ground service).</summary>
+    bool Solid(TerrainDigging.Terrain.Int3 cell) => _game.Zone.Grounds.Check(cell, TerrainDigging.Terrain.EditKind.Tool) != TerrainDigging.Terrain.Verdict.AlreadyAir;
+
+    /// <summary>Solid ground cells in a box round a hull (from under its keel to well over the surface): what a cut takes.</summary>
+    int Ground(Vessel v)
+    {
+        var (lo, hi) = v.Structure.Bounds();
+        float cell = v.Structure.Grid.CellSize, minX = float.MaxValue, minY = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue, maxZ = float.MinValue;
+        for (int k = 0; k < 8; k++)
+        {
+            Vector3 c = v.ToWorld(new N.Vector3((k & 1) == 0 ? lo.X - 0.5f : hi.X + 0.5f, (k & 2) == 0 ? lo.Y - 0.5f : hi.Y + 0.5f, (k & 4) == 0 ? lo.Z - 0.5f : hi.Z + 0.5f) * cell);
+            (minX, minY, minZ) = (MathF.Min(minX, c.X), MathF.Min(minY, c.Y), MathF.Min(minZ, c.Z));
+            (maxX, maxY, maxZ) = (MathF.Max(maxX, c.X), MathF.Max(maxY, c.Y), MathF.Max(maxZ, c.Z));
+        }
+        int n = 0;
+        for (int y = (int)MathF.Floor(minY) - 2; y <= (int)MathF.Ceiling(maxY) + 12; y++)
+            for (int z = (int)MathF.Floor(minZ) - 2; z <= (int)MathF.Ceiling(maxZ) + 2; z++)
+                for (int x = (int)MathF.Floor(minX) - 2; x <= (int)MathF.Ceiling(maxX) + 2; x++)
+                    if (Solid(new TerrainDigging.Terrain.Int3(x, y, z))) n++;
+        return n;
+    }
+
+    /// <summary>The pilot's thrust held up for some ticks, watching the hull and the ground: (moved, fastest, cells cut).</summary>
+    IEnumerable<int> Throttle(Vessel v, int ticks, N.Vector3 was, Action<float, float, int> seen)
+    {
+        int before = Ground(v);
+        float most = 0f, fastest = 0f;
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < ticks && v.Lifting == null; i++)
+        {
+            yield return 0;
+            most = MathF.Max(most, N.Vector3.Distance(v.Body.Position, was));
+            fastest = MathF.Max(fastest, v.Body.Velocity.Length());
+        }
+        _game.Controls.Hold(Key.Space, false);
+        seen(most, fastest, before - Ground(v));
+    }
+
+    /// <summary>Switched into a mode with no lift: nothing moves, nothing reads a speed, the ground stays whole; throttled up, nothing is cut and the console says why.</summary>
+    IEnumerable<int> NoLift(Vessel v, CoreMode mode, string what)
+    {
+        N.Vector3 was = v.Body.Position;
+        N.Quaternion turned = v.Body.Rotation;
+        int ground = Ground(v);
+        v.SwitchMode(mode);
+        float most = 0f, fastest = 0f;
+        for (int i = 0; i < 300; i++)
+        {
+            yield return 0;
+            most = MathF.Max(most, N.Vector3.Distance(v.Body.Position, was));
+            fastest = MathF.Max(fastest, v.Body.Velocity.Length());
+        }
+        int cut = ground - Ground(v);
+        Check(s(v).Mode == mode && most < 0.01f && fastest < 0.05f && cut == 0 && MathF.Abs(N.Quaternion.Dot(v.Body.Rotation, turned)) > 0.99999f,
+            $"{what} switched to {mode} with no lift stays keyed in where it is, reads 0 m/s and the ground stays whole (moved {most:F2} m in 5 s, fastest {fastest:F2} m/s, {cut} cells cut)");
+        if (_game.Survivor.Seated != v) _game.Survivor.Sit(v);
+        foreach (int x in Throttle(v, 120, was, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
+        string said = v.Controller?.ConsoleMessage ?? "";
+        Check(_game.Survivor.Seated == v && v.Lifting == null && cut == 0 && most < 0.01f && fastest < 0.05f && said.Length > 0,
+            $"{what} in {mode}, throttled up with no lift: nothing is cut, it stays, and the console says why ('{said}', {cut} cells cut, moved {most:F2} m)");
+    }
+
+    static Structure s(Vessel v) => v.Structure;
+
+    /// <summary>The lift margin the flight physics itself weighs it by, kN (after its numbers catch up with the build).</summary>
+    IEnumerable<int> Margin(Vessel v, Action<float> got)
+    {
+        v.ApplyEdits();
+        foreach (int x in _drive.Wait(3)) yield return x;
+        got(v.Flight?.Stats?.LiftMargin ?? float.NaN);
+    }
+
+    /// <summary>
+    /// Throttled up with lift: the ground along the climb crumbles a share at a time through the spool-up while the hull stays
+    /// put, stops crumbling when the throttle comes off, and once it has crumbled the hull climbs out of its crater.
+    /// </summary>
+    IEnumerable<int> Lift(Vessel v, string what, Dictionary<Int3, float> surface, float margin)
+    {
+        N.Vector3 was = v.Body.Position;
+        int start = Ground(v);
+        float most = 0f, fastest = 0f;
+        int cut = 0;
+        foreach (int x in Throttle(v, 60, was, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
+        int partway = cut;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        int idle = start - Ground(v) - partway;
+        Check(partway > 0 && idle == 0 && v.Lifting == null && most < 0.01f && fastest < 0.05f,
+            $"{what}, with lift ({margin:+0} kN past its weight): the ground crumbles through the spool-up while the hull stays put, and stops when the throttle comes off ({partway} cells in 1 s, {idle} more in the 1 s after; moved {most:F2} m)");
+        foreach (int x in Throttle(v, 600, was, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
+        LiftOff lift = v.Lifting;
+        int left = lift?.Plan.Cells.Count(c => Solid(c)) ?? -1;
+        Check(lift != null && lift.Plan.Ok && left == 0 && most < 0.01f,
+            $"{what}: once the spool-up has crumbled the whole cut, before the hull moves, it lifts off ({lift?.Plan.Cells.Count ?? 0} cells planned, {left} left, a {lift?.Plan.Climb ?? 0:F1} m climb; moved {most:F2} m; said '{v.Controller?.ConsoleMessage}')");
+        if (lift == null) yield break;
+        foreach (int x in Shot($"{what.Replace(' ', '-')}-3-cut")) yield return x;
+        // The world's dressing that stood on the ground the cut took (a banner, a table, a fence) went with it: nothing hangs on in the air.
+        var world = _game.Zone.Planet;
+        int over = 0, standing = 0;
+        foreach (var it in world.Dress.Items)
+        {
+            if (it.Site == PoiGenerator.Gen.DressSite.Wall) continue;
+            var (ax, az) = it.Across;
+            double half = it.Site == PoiGenerator.Gen.DressSite.Span ? it.Length / 2 : 0;
+            bool on = false;
+            foreach (double k in new[] { 0, -1, 1 })
+            {
+                double fx = it.X + ax * half * k, fz = it.Z + az * half * k;
+                Vector3 foot = world.NearestCopy(new Vector3((float)fx, 0f, (float)fz), v.Body.Position.ToGodot());
+                float top = world.Terrain.Natural(fx, fz);
+                on |= lift.Plan.Cells.Any(c => c.X == (int)MathF.Floor(foot.X) && c.Z == (int)MathF.Floor(foot.Z) && c.Y + 1 >= top - 1.5f);
+            }
+            if (!on) continue;
+            over++;
+            if (!world.Felled.Contains(PlanetSurface.Infra.InfraLayer.DressId(it))) standing++;
+        }
+        Check(standing == 0, $"{what}: nothing of the world's dressing is left standing on the ground the cut took ({over} pieces stood over it, {standing} left)");
+        bool hover = s(v).Mode == CoreMode.Hover;
+        for (int i = 0; i < 60 * 60 && (lift.Phase == LiftOffPhase.Cutting || lift.Phase == LiftOffPhase.Climbing && !hover); i++) yield return 0;
+        if (hover) // cut free, its pilot has it: up on its plates as they take it
+        {
+            _game.Controls.Hold(Key.Space);
+            foreach (int x in _drive.Wait(300)) yield return x;
+            _game.Controls.Hold(Key.Space, false);
+        }
+        float gained = v.Body.Position.Y - was.Y, clear = float.MaxValue;
+        foreach (var (p, _) in s(v).Cells())
+            if (surface.TryGetValue(p, out float top)) clear = MathF.Min(clear, v.ToWorld(StructureBridge.CellCenter(s(v), p)).Y - s(v).Grid.CellSize * 0.5f - top);
+        if (hover)
+            Check(_game.Survivor.Seated == v && gained > 0.5f,
+                $"{what}: cut free, its pilot has it and its plates lift it ({gained:F1} m up of a {lift.Plan.Climb:F1} m climb to clear its crater, ride height {v.Flight?.Stats?.RideHeight:F1} m; its lowest block {clear:F1} m over the top of the ground that was over it)");
+        else
+            Check(lift.Phase == LiftOffPhase.Done && lift.Stalls == 0 && gained >= lift.Plan.Climb - 0.1f && clear > 0f,
+                $"{what}: under its own thrust it climbs straight up out of its crater ({gained:F1} m gained of a {lift.Plan.Climb:F1} m climb, its lowest block {clear:F1} m over the top of the ground that was over it, {lift.Stalls} stalls, {lift.Sideways:F2} m sideways)");
+    }
+
+    /// <summary>
+    /// The top of the ground over each block before anything is cut (the top of the highest solid cell in its column, within
+    /// the climb's limit): what "out of its crater" is measured against.
+    /// </summary>
+    Dictionary<Int3, float> Surface(Vessel v)
+    {
+        var surface = new Dictionary<Int3, float>();
+        foreach (var (p, _) in s(v).Cells())
+        {
+            Vector3 c = v.ToWorld(StructureBridge.CellCenter(s(v), p));
+            int x = (int)MathF.Floor(c.X), z = (int)MathF.Floor(c.Z), top = int.MinValue;
+            for (int y = (int)MathF.Floor(c.Y); y < c.Y + Vessel.LiftRules.MaxClimb; y++)
+                if (Solid(new TerrainDigging.Terrain.Int3(x, y, z))) top = y;
+            if (top != int.MinValue) surface[p] = top + 1f;
+        }
+        return surface;
+    }
+
+    /// <summary>
+    /// The bunker as the owner fitted it: a command chair, a generator, a container with fuel and a gyro on its core. Switched to
+    /// Hover and to Flight with nothing to lift it, it stays keyed in; given thrusters to just under its weight nothing is cut;
+    /// one more and it lifts off.
+    /// </summary>
+    IEnumerable<int> Bunker()
+    {
+        Vessel v = _game.Bunker.Ruin;
+        Structure st = v.Structure;
+        GD.Print($"-- the bunker: {st.Count} blocks, core {st.Core != null} --");
+        IEnumerable<Int3> Floor() { for (int x = -3; x <= 3; x++) for (int z = -2; z <= 2; z++) yield return new Int3(x, 1, z); }
+        bool fitted = Put(st, "command-chair", Floor().OrderBy(c => Math.Abs(c.X) + Math.Abs(c.Z)))
+            & Put(st, "generator-t1", Floor().Reverse()) & Put(st, "container-t1", Floor().Reverse()) & Put(st, "gyro-t1", Floor());
+        v.ApplyEdits();
+        v.Storage.CapacitySu = GalHack.Items.Bridge.BuildingBridge.StorageCapacity(st); // (its new container's room, as the build tool gives it)
+        int fuel = v.Storage.Add("biofuel", 40);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        Dictionary<Int3, float> surface = Surface(v);
+        Vector3 site = v.ToWorld(N.Vector3.Zero);
+        float ground = _game.Zone.Grounds.Top(site.X, site.Z);
+        Frame(site, ground);
+        foreach (int x in Shot("bunker-1-base")) yield return x;
+
+        // Both modes in turn, Hover first unless --first=flight (each the first switch out of Base on some run).
+        bool flightFirst = OS.GetCmdlineUserArgs().Contains("--first=flight");
+        foreach (CoreMode mode in flightFirst ? new[] { CoreMode.Flight, CoreMode.Hover, CoreMode.Flight } : new[] { CoreMode.Hover, CoreMode.Flight })
+            foreach (int x in NoLift(v, mode, "the bunker")) yield return x;
+        foreach (int x in Shot("bunker-2-flight")) yield return x;
+
+        // Thrusters set into the ground beside it, as the build tool would: big ones while far short, then small ones, to just over its weight.
+        var round = new List<Int3>();
+        for (int y = 0; y <= 6; y++) for (int x = -7; x <= 7; x++) for (int z = -6; z <= 6; z++) round.Add(new Int3(x, y, z));
+        int big = UpRot(st.Catalogue, "thruster-t4"), small = UpRot(st.Catalogue, "thruster-t1"), thrusters = 0;
+        float margin = float.NaN;
+        foreach (int x in Margin(v, m => margin = m)) yield return x;
+        Int3? last = null;
+        while (thrusters < 80 && margin <= 0f)
+        {
+            bool far = margin < -14000f;
+            last = Place(st, far ? "thruster-t4" : "thruster-t1", round, far ? big : small);
+            if (last == null) break;
+            thrusters++;
+            foreach (int x in Margin(v, m => margin = m)) yield return x;
+        }
+        int gyros = st.Blocks().Count(b => st.TypeOf(b.block).Function == "gyro");
+        Check(fitted && fuel > 0 && gyros > 0 && thrusters > 0 && margin > 0f && v.Powered,
+            $"the bunker fitted: a command chair, a generator, {fuel} fuel in its container, {gyros} gyro(s) and {thrusters} thrusters facing up, powered (lift margin {margin:+0;-0} kN by the flight model's own numbers)");
+        if (last is not Int3 tipping) yield break;
+
+        // The last small thruster off: just under its weight.
+        Building.Remove(st, tipping, null);
+        float under = float.NaN;
+        foreach (int x in Margin(v, m => under = m)) yield return x;
+        float most = 0f, fastest = 0f;
+        int cut = 0;
+        foreach (int x in Throttle(v, 120, v.Body.Position, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
+        string said = v.Controller?.ConsoleMessage ?? "";
+        Check(under < 0f && cut == 0 && v.Lifting == null && most < 0.01f && said.Length > 0,
+            $"the bunker, thrust just under its weight ({under:+0;-0} kN): throttled up, nothing is cut, it stays, and the console says why ('{said}', {cut} cells cut)");
+
+        // Back on: just over.
+        Put(st, "thruster-t1", new[] { tipping }, small);
+        foreach (int x in Margin(v, m => margin = m)) yield return x;
+        foreach (int x in Lift(v, "the bunker", surface, margin)) yield return x;
+        Frame(site, ground);
+        foreach (int x in Shot("bunker-4-out")) yield return x;
+        _game.Survivor.StandUp();
+    }
+
+    /// <summary>Places a block at the first of the cells that takes it, and says where.</summary>
+    static Int3? Place(Structure s, string id, IEnumerable<Int3> cells, int rot)
+    {
+        foreach (Int3 c in cells)
+            if (Building.Place(s, c, Building.Make(s, s.Catalogue.Type(id), null, rot), Claim.Sleepers) == PlaceError.None) return c;
+        return null;
+    }
+
+    /// <summary>
+    /// Open, even ground near a point (no spire, overhang or bank within 5 m: the ground's top and its undug height within 2.5 m of each
+    /// other all round): the first of rings of spots round it, out to 110 m, with the highest and lowest ground within 3 m; null if none.
+    /// </summary>
+    (Vector3 At, float High, float Low)? OpenGround(Vector3 near)
+    {
+        for (int k = 0; k < 64; k++)
+        {
+            Vector3 spot = near + (k == 0 ? Vector3.Zero : new Vector3(MathF.Cos(k * 0.785f), 0f, MathF.Sin(k * 0.785f)) * (14f * (1 + k / 8)));
+            float high = float.MinValue, low = float.MaxValue, most = float.MinValue, least = float.MaxValue;
+            for (int x = -5; x <= 5; x++)
+                for (int z = -5; z <= 5; z++)
+                {
+                    float top = _game.Zone.Grounds.Top(spot.X + x, spot.Z + z), natural = _game.Zone.Grounds.Natural(spot.X + x, spot.Z + z);
+                    (most, least) = (MathF.Max(most, MathF.Max(top, natural)), MathF.Min(least, MathF.Min(top, natural)));
+                    if (Math.Abs(x) <= 3 && Math.Abs(z) <= 3) (high, low) = (MathF.Max(high, top), MathF.Min(low, top));
+                }
+            if (most - least <= 2.5f) return (spot, high, low);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A hover base built into the ground beside the start, its top <paramref name="under"/> m under the ground (its blocks in
+    /// the ground, earth over it): switched to Hover with no power it stays keyed in. Powered, its plates (3 m of ride height)
+    /// lift it: buried within their reach it is cut free and comes out on them; buried past it, it is trapped: nothing is cut,
+    /// it stays at 0 m/s and the console says so.
+    /// </summary>
+    IEnumerable<int> Hovering(float under, Vector3 off)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var b = new Structure(cat) { Name = "Move Hover" };
+        for (int x = -2; x <= 2; x++)
+            for (int z = -2; z <= 2; z++) b.Set(new Int3(x, 0, z), Building.Make(b, cat.Type((x + z) % 2 == 0 ? "hover-t2" : "iron-plated")));
+        b.Set(new Int3(-2, 1, 2), Building.Make(b, cat.CoreType));
+        b.Set(new Int3(2, 1, 2), Building.Make(b, cat.Type("generator-t1")));
+        b.Set(new Int3(-2, 1, 1), Building.Make(b, cat.Type("container-t1")));
+        b.Set(new Int3(0, 1, -1), Building.Make(b, cat.Type("command-chair")));
+        b.Set(new Int3(2, 1, -2), Building.Make(b, cat.Type("thruster-t1")));
+        b.DirtyChunks.Clear();
+        Vector3 at = _game.Start + off;
+        if (OpenGround(_game.Start + off) is not { } open) { Fail($"set-up: no open, even ground for a buried hover base round {_game.Start + off}"); yield break; }
+        (at, float high, float low) = open;
+        // Buried within reach: its top that far under the highest ground over it. Past reach: that far under the lowest.
+        float ground = under < 3f ? high : low;
+        at.Y = ground - under - 1.5f; // its floor's middle; its top 1.5 m over that
+        Vessel v = Vessel.SpawnBase(_game.Zone, b, at.ToNumerics(), 0f);
+        v.ClearGround(); // its blocks set into the ground, as the build tool sets them
+        v.Storage.Add("biofuel", 40);
+        v.PowerOn = false;
+        foreach (int x in _drive.Wait(10)) yield return x;
+        Dictionary<Int3, float> surface = Surface(v);
+        Frame(at, ground);
+        string what = under < 3f ? "a hover base buried within its plates' reach" : "a hover base buried past its plates' reach";
+        foreach (int x in NoLift(v, CoreMode.Hover, what)) yield return x;
+        v.PowerOn = true;
+        float margin = float.NaN;
+        foreach (int x in Margin(v, m => margin = m)) yield return x;
+        GD.Print($"  (powered: lift margin {margin:+0;-0} kN by the flight model's own numbers, ride height {v.Flight?.Stats?.RideHeight:F1} m)");
+        if (!(margin > 0f && v.Powered))
+        {
+            Fail($"set-up: the buried hover base's plates don't lift it (lift margin {margin:+0;-0} kN, powered {v.Powered})");
+            yield break;
+        }
+        if (under < 3f) foreach (int x in Lift(v, what, surface, margin)) yield return x;
+        else
+        {
+            float most = 0f, fastest = 0f;
+            int cut = 0;
+            foreach (int x in Throttle(v, 180, v.Body.Position, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
+            string said = v.Controller?.ConsoleMessage ?? "";
+            Check(cut == 0 && v.Lifting == null && most < 0.01f && fastest < 0.05f && said.Contains("TRAPPED"),
+                $"{what}, throttled up with its plates' lift (+{margin:F0} kN): it is trapped, nothing is cut, it stays at 0 m/s, and the console says so ('{said}', {cut} cells cut, moved {most:F2} m, fastest {fastest:F2} m/s)");
+        }
+        _game.Survivor.StandUp();
+    }
+
+    /// <summary>
+    /// A ship come to rest inside a building, its pilot seated, as the owner's was once the building's collision stood round it
+    /// (how it got in is T4.8's: here it is put there, landed, with the pilot in the chair). Its pilot stands up.
+    /// </summary>
+    IEnumerable<int> StandUp()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Move Skiff", Mode = CoreMode.Flight };
+        Block Make(string id, int rot = 0) => Building.Make(s, cat.Type(id), null, rot);
+        for (int x = -2; x <= 2; x++)
+            for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Make("iron-plated"));
+        s.Set(new Int3(-2, 1, 2), Building.Make(s, cat.CoreType));
+        s.Set(new Int3(2, 1, 2), Make("generator-t1"));
+        s.Set(new Int3(-2, 1, 1), Make("container-t1"));
+        s.Set(new Int3(0, 1, -1), Make("command-chair"));
+        int rot = UpRot(cat, "thruster-t3");
+        foreach (Int3 c in new[] { new Int3(-2, 1, -2), new Int3(2, 1, -2), new Int3(2, 1, 0), new Int3(-2, 1, 0) }) s.Set(c, Make("thruster-t3", rot));
+        s.DirtyChunks.Clear();
+        Vector3 pad = _game.Start + new Vector3(30f, 0f, 0f);
+        pad.Y = _game.Zone.Grounds.Top(pad.X, pad.Z);
+        Vessel v = Vessel.Spawn(_game.Zone, s, (pad + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v.Storage.Add("biofuel", 40);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        if (!_game.Survivor.Sit(v))
+        {
+            Fail("set-up: the pilot could not sit in the ship");
+            yield break;
+        }
+
+        // A building, solid, standing round the ship's middle: its deck 2 m up inside it.
+        var b = new Structure(cat) { Name = "Move Building" };
+        for (int x = -1; x <= 1; x++)
+            for (int y = 0; y <= 3; y++)
+                for (int z = -1; z <= 1; z++) b.Set(new Int3(x, y, z), Building.Make(b, cat.Type("iron-plated")));
+        b.Set(new Int3(0, 4, 0), Building.Make(b, cat.CoreType));
+        b.DirtyChunks.Clear();
+        Vessel.SpawnBase(_game.Zone, b, pad.ToNumerics() + new N.Vector3(0f, 0.5f, 0f), 0f);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        N.Vector3 inside = pad.ToNumerics() + new N.Vector3(0f, 2.5f, 0f);
+        v.Controller.PlaceLanded(v.Body, inside, 0f);
+        v.Binding.Teleport();
+        N.Vector3 last = v.Body.Position;
+        float step = 0f;
+        IEnumerable<int> Watch(int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                yield return 0;
+                step = MathF.Max(step, N.Vector3.Distance(v.Body.Position, last));
+                last = v.Body.Position;
+            }
+        }
+        foreach (int x in Watch(60)) yield return x;
+        Frame(inside.ToGodot(), pad.Y);
+        foreach (int x in Shot("standup-1-seated")) yield return x;
+        _game.Survivor.StandUp();
+        foreach (int x in Watch(120)) yield return x;
+        foreach (int x in Shot("standup-2-stood")) yield return x;
+        Check(step < 0.05f && _game.Survivor.Seated == null,
+            $"a pilot who stands up does not move the ship, nor does the building it is in (its largest step in a tick {step:F2} m, {N.Vector3.Distance(v.Body.Position, inside):F2} m from where it was, {v.Body.Position.Y - inside.Y:+0.00;-0.00} m up)");
+    }
+
+    /// <summary>
+    /// A turn is swept too: a landed ship on open ground is turned a little each tick, rolling its side down into the ground (as a
+    /// kick, a crash or a level-off would turn it). The turn stops where its side meets the ground; it never sinks in.
+    /// </summary>
+    IEnumerable<int> Turned()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Turn Skiff", Mode = CoreMode.Flight };
+        for (int x = -3; x <= 3; x++)
+            for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        s.Set(new Int3(0, 1, 0), Building.Make(s, cat.CoreType));
+        s.DirtyChunks.Clear();
+        // On open, even ground, over the highest of it under it, clear of it: what it then meets, its turn brings it to.
+        if (OpenGround(_game.Start + new Vector3(0f, 0f, 30f)) is not { } open) { Fail("set-up: no open, even ground to turn a ship on"); yield break; }
+        Vector3 pad = open.At with { Y = open.High };
+        Vessel v = Vessel.Spawn(_game.Zone, s, (pad + Vector3.Up * 1f).ToNumerics(), 0f, landed: true);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        float deepest = 0f;
+        N.Quaternion was = v.Body.Rotation;
+        for (int i = 0; i < 60; i++)
+        {
+            v.Body.Rotation = N.Quaternion.Normalize(v.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.03f));
+            yield return 0;
+            deepest = MathF.Max(deepest, Sunk(v));
+        }
+        float turned = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(N.Quaternion.Dot(was, v.Body.Rotation)))) * 180f / MathF.PI;
+        Check(deepest < 0.05f && turned > 1f, $"a ship turned on open ground, its side rolling into it, stops against the ground and never goes into it (deepest {deepest * 100f:F1} cm, turned {turned:F1}° of 103°)");
+        _game.Zone.Remove(v);
+    }
+
+    /// <summary>How deep a hull's deepest shape lies in the ground or a place or another hull, m.</summary>
+    float Sunk(Vessel v)
+    {
+        var space = _game.Zone.GetWorld3D().DirectSpaceState;
+        float most = 0f;
+        foreach (Node n in v.Binding.Collider.GetChildren())
+            if (n is CollisionShape3D cs && cs.Shape != null && !cs.Disabled)
+            {
+                var q = new PhysicsShapeQueryParameters3D { Shape = cs.Shape, Transform = cs.GlobalTransform, CollisionMask = Layers.World | Layers.Hull, Margin = 0f };
+                q.Exclude = new Godot.Collections.Array<Rid> { v.Binding.Collider.GetRid() };
+                var points = space.CollideShape(q, 16);
+                for (int i = 0; i + 1 < points.Count; i += 2) most = MathF.Max(most, points[i].DistanceTo(points[i + 1]));
+            }
+        return most;
+    }
+
+    /// <summary>From outside, 22 m off and 8 m up, looking at a point.</summary>
+    void Frame(Vector3 at, float ground)
+    {
+        Vector3 eye = at + new Vector3(16f, 0f, 16f);
+        eye.Y = MathF.Max(_game.Zone.Grounds.Top(eye.X, eye.Z), ground) + 8f;
+        Vector3 look = new(at.X, MathF.Max(at.Y, ground - 2f), at.Z);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
+    }
+
+    /// <summary>A shot into --shots, in a windowed run.</summary>
+    IEnumerable<int> Shot(string name)
+    {
+        if (_shots == null || DisplayServer.GetName() == "headless") yield break;
+        foreach (int x in _drive.Wait(8)) yield return x;
+        string file = System.IO.Path.Combine(_shots, $"{name}.png");
+        bool done = false;
+        RenderingServer.FramePostDraw += Save;
+        void Save()
+        {
+            RenderingServer.FramePostDraw -= Save;
+            GetViewport().GetTexture().GetImage().SavePng(file);
+            done = true;
+        }
+        for (int i = 0; i < 30 && !done; i++) yield return 0;
+        GD.Print($"  (shot {file}: {(done ? "saved" : "not drawn")})");
+    }
+}

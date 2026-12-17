@@ -53,7 +53,7 @@ public sealed class HullBinding : BodyBinding
 {
     public readonly CharacterBody3D Hull;
     readonly List<Contact> _contacts = new();
-    readonly HashSet<ulong> _seen = new();
+    readonly HashSet<(ulong, int)> _seen = new();
 
     public HullBinding(CharacterBody3D hull)
     {
@@ -67,11 +67,44 @@ public sealed class HullBinding : BodyBinding
     public override Node3D Node => Hull;
     public override CollisionObject3D Collider => Hull;
 
+    /// <summary>How far along gravity a still hull feels for what it rests on, m.</summary>
+    const float RestProbe = 0.03f;
+    KinematicCollision3D _rest;
+
+    /// <summary>The transform last checked for the trees it was put into while asleep.</summary>
+    Transform3D _put;
+
+    /// <summary>Its rotation after the last tick: where a turn this tick starts from.</summary>
+    N.Quaternion _turned;
+    bool _turnedSet;
+
+    /// <summary>A turn leaving every shape no deeper than this in what it touches is clear, m (resting contact).</summary>
+    const float TurnSlop = 0.005f;
+
+    /// <summary>The shares of a refused turn tried, largest first; none clear, it keeps the orientation it had.</summary>
+    static readonly float[] TurnShares = { 1f, 0.5f, 0.25f };
+
     public override void Move(PhysicsHost host, float dt)
     {
         Body b = Body;
-        Hull.GlobalTransform = GodotMath.TransformOf(b); // turning, gear lifts and settling happened in the rules
-        if (b.Asleep) return;
+        // A turn the rules made this tick (the flight model's, a hover's tilt, a hit's or a crash's kick, settling level after
+        // a landing) is swept: it never takes the hull into a solid (T1.16). A placement isn't a turn (Teleport: T4.8's).
+        if (_turnedSet && b.Rotation != _turned) b.Rotation = SweptTurn(b, _turned, b.Rotation);
+        _turned = b.Rotation;
+        _turnedSet = true;
+        // Turning, gear lifts and settling happened in the rules. Where it already stands it isn't set again: every shape and
+        // mesh a hull holds is told of a move, and a still wreck of two thousand of them was told every tick.
+        Transform3D at = GodotMath.TransformOf(b);
+        if (Hull.GlobalTransform != at) Hull.GlobalTransform = at;
+        if (b.Asleep)
+        {
+            // At rest it isn't swept. What set it where it stands (settling onto its legs, a placement, a toss lying as it
+            // landed) put it there without a sweep: the trees it was put into break, as a hull swept onto them breaks them.
+            // Nothing else moves it (T1.16): an overlap is prevented, never fixed by moving the hull out of it.
+            if (Hull.GlobalTransform != _put && host.World.Flora is { } flora) BreakTrees(flora);
+            _put = Hull.GlobalTransform;
+            return;
+        }
 
         Vector3 before = b.Velocity.ToGodot(), velocity = before;
         Vector3 motion = before * dt;
@@ -83,29 +116,188 @@ public sealed class HullBinding : BodyBinding
         // if turning swung it into a rock.
         for (int i = 0; i < 4; i++)
         {
+            Vector3 from = Hull.GlobalPosition;
             KinematicCollision3D hit = Hull.MoveAndCollide(motion, false, Hull.SafeMargin);
-            if (hit == null) break;
-            Vector3 n = hit.GetNormal();
-            GodotObject collider = hit.GetCollider();
-            if (_seen.Add(collider.GetInstanceId()))
+            if (hit == null)
             {
-                Body other = host.BodyOf(collider);
-                _contacts.Add(new Contact(hit.GetPosition().ToNumerics(), n.ToNumerics(), other,
-                    other != null ? Surface.Body : GodotQuery.SurfaceOf(collider)));
+                // Pushed back out of the safe margin and moved on, with nothing reported: pressing on something slower than
+                // the margin a tick. Trees it presses on are met all the same (the rules may break them), never hung on unseen.
+                if ((Hull.GlobalPosition - from - motion).LengthSquared() > 1e-8f && Hull.MoveAndCollide(Vector3.Zero, true, Hull.SafeMargin, true, 4) is { } rest)
+                    for (int k = 0; k < rest.GetCollisionCount(); k++)
+                        if (rest.GetCollider(k) == null && rest.GetColliderId(k) == 0) Add(host, rest, k);
+                break;
             }
+            Vector3 n = hit.GetNormal();
+            // A node gone: what it hit was freed this very tick (a streamed chunk), nothing to push against.
+            if (hit.GetCollider() == null && hit.GetColliderId() != 0) break;
+            Add(host, hit, 0);
             if (velocity.Dot(n) < 0f) velocity = velocity.Slide(n);
             motion = hit.GetRemainder().Slide(n);
             if (motion.LengthSquared() < 1e-10f) break;
         }
-
+        // At rest on something the sweep (of no motion) never meets it: feel a hair along gravity for what holds it, so a
+        // hull lying still after a crash knows it is down and comes to rest.
+        if (_contacts.Count == 0 && before.LengthSquared() * dt * dt < 1e-4f)
+        {
+            N.Vector3 g = host.World.GravityAt(b);
+            if (g.LengthSquared() > 1e-6f)
+            {
+                _rest ??= new KinematicCollision3D();
+                if (Hull.TestMove(Hull.GlobalTransform, N.Vector3.Normalize(g).ToGodot() * RestProbe, _rest, Hull.SafeMargin) && _rest.GetCollider() is GodotObject under)
+                {
+                    Body other = host.BodyOf(under);
+                    _contacts.Add(new Contact(_rest.GetPosition().ToNumerics(), _rest.GetNormal().ToNumerics(), other,
+                        other != null ? Surface.Body : GodotQuery.SurfaceOf(under)));
+                }
+            }
+        }
         b.Position = Hull.GlobalPosition.ToNumerics();
         b.Velocity = host.World.ResolveContacts(b, _contacts, before.ToNumerics(), velocity.ToNumerics());
     }
 
+    /// <summary>One contact per thing met: per node, or per shape of a body made on the physics server alone (the flora's: each a tree's part).</summary>
+    void Add(PhysicsHost host, KinematicCollision3D hit, int k)
+    {
+        GodotObject collider = hit.GetCollider(k);
+        if (!_seen.Add(collider != null ? (collider.GetInstanceId(), -1) : (hit.GetColliderRid(k).Id, hit.GetColliderShapeIndex(k)))) return;
+        Body other = host.BodyOf(collider);
+        Surface surface = other != null ? Surface.Body : collider != null ? GodotQuery.SurfaceOf(collider) : GodotQuery.SurfaceOf(hit.GetColliderRid(k));
+        _contacts.Add(new Contact(hit.GetPosition(k).ToNumerics(), hit.GetNormal(k).ToNumerics(), other, surface,
+            collider == null ? GodotQuery.PartOf(surface, hit.GetColliderRid(k), hit.GetColliderShapeIndex(k)) : null));
+    }
+
     public override void Teleport()
     {
+        _turned = Body.Rotation; // set, not turned: nothing to sweep
         Hull.GlobalTransform = GodotMath.TransformOf(Body);
         Hull.ResetPhysicsInterpolation();
+    }
+
+    /// <summary>
+    /// Breaks the trees a hull at rest was put into (set down landed, settled or turned without a sweep): a structure coming
+    /// down into a tree breaks it, as the shared rules break one it is swept onto. Rock and everything else it was put into
+    /// it is left in: the hold that keeps it from being put there is T4.8's.
+    /// </summary>
+    void BreakTrees(IFloraField flora)
+    {
+        if (!Hull.IsInsideTree() || !Gather()) return;
+        WorldQuery world = WorldQuery.Of(Hull);
+        Rid self = Hull.GetRid();
+        // Nothing near at all (in the air): one query of its bounds, and done.
+        _near ??= new BoxShape3D();
+        _near.Size = _local.Size + Vector3.One * 0.02f;
+        if (!world.Touches(_near, Hull.GlobalTransform * new Transform3D(Basis.Identity, _local.GetCenter()), Mask.Trees, self)) return;
+        Vector3 middle = Hull.GlobalTransform * _local.GetCenter();
+        foreach (CollisionShape3D cs in _shapes)
+        {
+            if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
+            foreach (Godot.Collections.Dictionary hit in world.Overlaps(cs.Shape, cs.GlobalTransform, Mask.Trees, 32, self))
+            {
+                Rid body = (Rid)hit["rid"];
+                int shape = (int)hit["shape"];
+                if (!flora.TreeAt(GodotQuery.PartOf(Surface.Flora, body, shape), out long tree, out _)) continue;
+                Vector3 at = PhysicsServer3D.BodyGetShapeTransform(body, shape).Origin;
+                flora.Fell(tree, at.ToNumerics(), (at - middle).ToNumerics());
+            }
+        }
+    }
+
+    /// <summary>
+    /// The turn from <paramref name="from"/> to <paramref name="to"/> where the hull stands, swept: taken whole if it leaves
+    /// every shape clear (resting contact) or no deeper into anything solid than it already was, else the largest share of it
+    /// that does (half, a quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep
+    /// holds a move. Nothing is moved out of anything.
+    /// </summary>
+    N.Quaternion SweptTurn(Body b, N.Quaternion from, N.Quaternion to)
+    {
+        if (!Hull.IsInsideTree() || !Gather()) return to;
+        WorldQuery world = WorldQuery.Of(Hull);
+        Rid self = Hull.GetRid();
+        Mask solid = Mask.Of(Hull).Without(Mask.Trees); // trees break when a hull meets them: they never hold a turn
+        Vector3 at = b.Position.ToGodot();
+        Transform3D Pose(N.Quaternion q) => new(new Basis(q.ToGodot()), at);
+        // Nothing near the turned hull at all (in the air): one query of its bounds, and the turn stands.
+        _near ??= new BoxShape3D();
+        _near.Size = _local.Size + Vector3.One * 0.02f;
+        if (!world.Touches(_near, Pose(to) * new Transform3D(Basis.Identity, _local.GetCenter()), solid, self)) return to;
+        float was = -1f;
+        foreach (float share in TurnShares)
+        {
+            N.Quaternion q = share >= 1f ? to : N.Quaternion.Slerp(from, to, share);
+            float deep = Depth(world, Pose(q), solid, self);
+            if (deep <= TurnSlop) return Stop(q, share);
+            if (was < 0f) was = Depth(world, Pose(from), solid, self);
+            if (deep <= was) return Stop(q, share); // no deeper than it was: never a little more each tick
+        }
+        return Stop(from, 0f);
+
+        N.Quaternion Stop(N.Quaternion q, float share)
+        {
+            if (share < 1f)
+            {
+                b.AngularVelocity = N.Vector3.Zero;
+                if (b.Controller is VesselController vessel) vessel.LocalSpin = N.Vector3.Zero;
+            }
+            return q;
+        }
+    }
+
+    /// <summary>How deep the hull's deepest shape lies in anything solid with the hull at a pose, m.</summary>
+    float Depth(WorldQuery world, Transform3D pose, Mask mask, Rid self)
+    {
+        float most = 0f;
+        foreach (CollisionShape3D cs in _shapes)
+        {
+            if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
+            Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, pose * cs.Transform, mask, 8, self);
+            for (int i = 0; i + 1 < points.Count; i += 2) most = Mathf.Max(most, points[i].DistanceTo(points[i + 1]));
+        }
+        return most;
+    }
+
+    /// <summary>Its shapes, and their bounds in its frame, gathered again only when they change (an edit swaps chunks). False if it has none.</summary>
+    bool Gather()
+    {
+        if (Hull.GetChildCount() != _childCount)
+        {
+            _childCount = Hull.GetChildCount();
+            _shapes.Clear();
+            bool first = true;
+            foreach (Node n in Hull.GetChildren())
+                if (n is CollisionShape3D cs && cs.Shape != null)
+                {
+                    _shapes.Add(cs);
+                    Aabb box = cs.Transform * BoundsOf(cs.Shape);
+                    _local = first ? box : _local.Merge(box);
+                    first = false;
+                }
+        }
+        return _shapes.Count > 0;
+    }
+
+    /// <summary>What it touched in its last move (for tests): a hull at rest still has what holds it.</summary>
+    public int Contacts => _contacts.Count;
+
+    BoxShape3D _near;
+    readonly List<CollisionShape3D> _shapes = new();
+    int _childCount = -1;
+    Aabb _local;
+    readonly Dictionary<Shape3D, Aabb> _bounds = new();
+
+    /// <summary>A hull shape's own bounds (boxes and convex hulls: what a structure's colliders are).</summary>
+    Aabb BoundsOf(Shape3D shape)
+    {
+        if (_bounds.TryGetValue(shape, out Aabb a)) return a;
+        if (shape is BoxShape3D box) a = new Aabb(-box.Size * 0.5f, box.Size);
+        else if (shape is ConvexPolygonShape3D hull && hull.Points.Length > 0)
+        {
+            a = new Aabb(hull.Points[0], Vector3.Zero);
+            foreach (Vector3 p in hull.Points) a = a.Expand(p);
+        }
+        else a = shape.GetDebugMesh().GetAabb();
+        if (_bounds.Count > 4096) _bounds.Clear(); // shapes swapped by edits: never grows without end
+        _bounds[shape] = a;
+        return a;
     }
 }
 
@@ -147,6 +339,14 @@ public sealed class FreeBinding : BodyBinding
     Vector3 _expected;
     bool _hasExpected;
     readonly List<Contact> _contacts = new();
+    int _still;
+
+    /// <summary>The friction against the ground a free body is given: the weather and everything else judge "can this push move it" by it.</summary>
+    public const float Friction = 0.8f;
+
+    /// <summary>Slower than this (m/s and rad/s) for <see cref="SleepAfter"/> ticks on end, a free body is at rest: it sleeps.</summary>
+    public const float RestSpeed = 0.05f;
+    public const int SleepAfter = 30;
 
     public FreeBinding(RigidBody3D rigid, Body body)
     {
@@ -167,7 +367,7 @@ public sealed class FreeBinding : BodyBinding
         rigid.CenterOfMassMode = RigidBody3D.CenterOfMassModeEnum.Custom;
         rigid.CenterOfMass = body.CenterOfMass.ToGodot();
         // Free bodies don't bounce, so a velocity change along the normal is the full closing speed.
-        rigid.PhysicsMaterialOverride ??= new PhysicsMaterial { Bounce = 0f, Friction = 0.8f };
+        rigid.PhysicsMaterialOverride ??= new PhysicsMaterial { Bounce = 0f, Friction = Friction };
     }
 
     public override Node3D Node => Rigid;
@@ -187,6 +387,22 @@ public sealed class FreeBinding : BodyBinding
         b.Velocity = vcom.ToNumerics() - N.Vector3.Cross(b.AngularVelocity, b.CenterOfMassPosition - b.Position);
         b.Asleep = Rigid.Sleeping;
         b.OnFloor = false;
+
+        // Gravity reaches a free body as a force every tick, and a force keeps the engine's body awake for ever: a prop lying
+        // still would be solved against the ground sixty times a second, creeping and hopping. One that has been still for half
+        // a second is put to sleep instead; anything that really pushes it (a strong enough gust, a hit, ground dug away) wakes it.
+        if (!b.Asleep && Rigid.LinearVelocity.Length() < RestSpeed && Rigid.AngularVelocity.Length() < RestSpeed && !b.Water.InWater)
+        {
+            if (++_still >= SleepAfter)
+            {
+                Rigid.LinearVelocity = Vector3.Zero;
+                Rigid.AngularVelocity = Vector3.Zero;
+                Rigid.Sleeping = true;
+                b.Asleep = true;
+                _still = 0;
+            }
+        }
+        else _still = 0;
 
         if (!_hasExpected) return;
         _hasExpected = false;

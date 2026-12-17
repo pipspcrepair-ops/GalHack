@@ -6,6 +6,8 @@ using PlanetSurface.Fx;
 using PlanetSurface.Terrain;
 using PlanetSurface.World;
 using TerrainDigging.Terrain;
+using GalHack.Physics.Engine;
+using Layers = GalHack.Physics.Layers;
 
 namespace PlanetSurface.Player;
 
@@ -13,7 +15,7 @@ namespace PlanetSurface.Player;
 /// The survival tool, with terrain-digging's feel: hold LMB to dig a small grid-aligned ball of
 /// cells under the crosshair, right click to place a 2 m building block. Aiming walks the cell
 /// grid (not the collision mesh), so the target is always the real terrain even mid-rebuild.
-/// Everything goes through <see cref="PlanetTerrain"/>, so digs on a seam land on both sides.
+/// Everything goes through <see cref="GalHack.Terrain.Ground"/>, so digs on a seam land on both sides.
 /// Ore is counted by the resource its deposit holds.
 /// </summary>
 public partial class SurvivalTool : Node
@@ -40,7 +42,7 @@ public partial class SurvivalTool : Node
     MeshInstance3D _cursor;
     StandardMaterial3D _cursorMaterial;
 
-    PlanetTerrain Terrain => Main.World.Terrain;
+    GalHack.Terrain.Ground Terrain => Main.World.Terrain;
     Walker Player => Main.Player;
 
     public override void _Ready()
@@ -85,19 +87,16 @@ public partial class SurvivalTool : Node
         Vector3 eye = Player.EyePosition, dir = Player.LookDirection;
         HasTarget = Terrain.Store.Raycast(ToN(eye), ToN(dir), Reach, out Int3 cell, out Int3 face, out float distance);
         AimingAtStructure = false;
-        var query = PhysicsRayQueryParameters3D.Create(eye, eye + dir * Reach, Layers.Structure | Layers.Poi);
-        var hit = Player.GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count > 0 && (!HasTarget || eye.DistanceTo((Vector3)hit["position"]) < distance))
+        WorldQuery world = WorldQuery.Of(Player);
+        if (world.Ray(eye, eye + dir * Reach, Mask.Hulls, out QueryHit hit) && (!HasTarget || hit.Distance < distance))
         {
             HasTarget = false;
             AimingAtStructure = true;
         }
         // A trunk or a boulder in front of the ground: a tree can be felled, a boulder only blocks the tool.
         AimingAtTree = false;
-        var flora = PhysicsRayQueryParameters3D.Create(eye, eye + dir * Reach, Layers.Flora);
-        var floraHit = Player.GetWorld3D().DirectSpaceState.IntersectRay(flora);
-        if (!AimingAtStructure && floraHit.Count > 0 && (!HasTarget || eye.DistanceTo((Vector3)floraHit["position"]) < distance)
-            && Main.Streamer.SolidHit((Rid)floraHit["rid"], (int)floraHit["shape"], out FloraSolid solid))
+        if (!AimingAtStructure && world.Ray(eye, eye + dir * Reach, Mask.Trees, out QueryHit floraHit) && (!HasTarget || floraHit.Distance < distance)
+            && Main.Streamer.SolidHit(floraHit.Rid, floraHit.Shape, out FloraSolid solid))
         {
             HasTarget = false;
             AimingAtTree = solid.Fellable;

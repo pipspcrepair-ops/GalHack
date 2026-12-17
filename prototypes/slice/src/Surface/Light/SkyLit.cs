@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using GalHack.Physics.Engine;
 using Godot;
 
 namespace Slice.Surface;
@@ -23,13 +24,20 @@ global uniform vec3 sky_field_size;
 global uniform sampler2D sky_ground : filter_linear, repeat_disable;
 global uniform vec4 sky_ground_rect;
 
-// How open to the sky a point is. Inside the field, the field. Past it, the coarse ground map: below
-// the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall.
-float sky_open(vec3 p, vec3 n) {
-	vec3 q = p + n;
+// How much of the field's word a point goes by: 1 inside it, 0 past it, over its last few metres.
+// Then how open to the sky a point is. Inside the field, the field. Past it, the coarse ground map: below
+// the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall. On a door's leaf (leaf 1)
+// the structures' open doorways read dark themselves, as shut ones do (SkyField.Shown), so a swing never changes how lit it is.
+float sky_inside(vec3 q) {
 	vec3 u = (q - sky_field_min) / sky_field_size;
 	vec3 e = min(u, 1.0 - u) * sky_field_size;
-	float inside = clamp(min(e.x, min(e.y, e.z)) / 4.0, 0.0, 1.0);
+	return clamp(min(e.x, min(e.y, e.z)) / 4.0, 0.0, 1.0);
+}
+
+float sky_open(vec3 p, vec3 n, float leaf) {
+	vec3 q = p + n;
+	vec3 u = (q - sky_field_min) / sky_field_size;
+	float inside = sky_inside(q);
 	float far_away = 1.0;
 	if (inside < 1.0) {
 		vec2 g = (q.xz - sky_ground_rect.xy) / sky_ground_rect.zw;
@@ -39,7 +47,8 @@ float sky_open(vec3 p, vec3 n) {
 		}
 	}
 	if (inside <= 0.0) return far_away;
-	float near = textureLod(sky_field, vec3(u.x, u.z, u.y), 0.0).r;
+	vec2 field = textureLod(sky_field, vec3(u.x, u.z, u.y), 0.0).rg;
+	float near = mix(field.r, field.g, leaf);
 	return mix(far_away, near * near, inside);
 }
 
@@ -59,7 +68,7 @@ bool sky_walled(vec3 p, vec3 eye) {
     const string Ending = @"
 	{
 		vec3 sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		AO = min(AO, sky_open(sky_at, mat3(INV_VIEW_MATRIX) * NORMAL));
+		AO = min(AO, sky_open(sky_at, mat3(INV_VIEW_MATRIX) * NORMAL, LEAF));
 		if (sky_walled(sky_at, CAMERA_POSITION_WORLD)) {
 			ALBEDO = vec3(0.0);
 			EMISSION = vec3(0.0);
@@ -68,6 +77,10 @@ bool sky_walled(vec3 p, vec3 eye) {
 		}
 	}
 ";
+
+    /// <summary>A structure's own baked dark, for one standing in the field: the field's word inside it (it knows how the doors stand), its own past it.</summary>
+    const string Standing = @"
+		AO = mix(AO, 1.0, in_sky * sky_inside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));";
 
     /// <summary>Where the field sits while there is none: everything then reads as open.</summary>
     public static readonly Vector3 Nowhere = new(1e7f, 1e7f, 1e7f);
@@ -80,9 +93,9 @@ bool sky_walled(vec3 p, vec3 eye) {
     {
         if (_declared) return;
         _declared = true;
-        var white = Image.CreateFromData(1, 1, false, Image.Format.R8, new byte[] { 255 });
+        var white = Image.CreateFromData(1, 1, false, Image.Format.Rg8, new byte[] { 255, 255 });
         var field = new ImageTexture3D();
-        field.Create(Image.Format.R8, 1, 1, 1, false, new Godot.Collections.Array<Image> { white });
+        field.Create(Image.Format.Rg8, 1, 1, 1, false, new Godot.Collections.Array<Image> { white });
         Keep.Add(field);
         var ground = ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.Rf, new byte[4]));
         Keep.Add(ground);
@@ -109,7 +122,8 @@ bool sky_walled(vec3 p, vec3 eye) {
             else if (code[i] == '}' && --depth == 0) close = i;
         }
         if (close < 0) return code;
-        code = code.Insert(close, Ending);
+        string ending = Ending.Replace("LEAF", code.Contains("varying flat float v_leaf") ? "v_leaf" : "0.0");
+        code = code.Insert(close, code.Contains("uniform float in_sky") ? Standing + ending : ending);
         return code.Insert(AfterHeader(code), Globals);
     }
 
@@ -167,7 +181,7 @@ uniform float metallic = 0.0;
 uniform float specular = 0.5;
 void fragment() {
 	vec4 c = albedo * texture(albedo_texture, UV);
-	if (vertex_albedo) c *= vec4(vertex_srgb ? pow(COLOR.rgb, vec3(2.2)) : COLOR.rgb, COLOR.a);
+	if (vertex_albedo) c *= vec4(vertex_srgb ? pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2)) : COLOR.rgb, COLOR.a);
 	ALBEDO = c.rgb;
 	OPACITY
 	ROUGHNESS = roughness;
@@ -204,13 +218,13 @@ void fragment() {
         if (Swappable(m))
         {
             var s = new ShaderMaterial { Shader = PlainOf(m.CullMode, m.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) };
-            s.SetShaderParameter("albedo", m.AlbedoColor);
-            if (m.AlbedoTexture != null) s.SetShaderParameter("albedo_texture", m.AlbedoTexture);
-            s.SetShaderParameter("vertex_albedo", m.VertexColorUseAsAlbedo);
-            s.SetShaderParameter("vertex_srgb", m.VertexColorIsSrgb);
-            s.SetShaderParameter("roughness", m.Roughness);
-            s.SetShaderParameter("metallic", m.Metallic);
-            s.SetShaderParameter("specular", m.MetallicSpecular);
+            s.SetShaderParameter(PlanetSurface.Fx.Names.Of("albedo"), m.AlbedoColor);
+            if (m.AlbedoTexture != null) s.SetShaderParameter(PlanetSurface.Fx.Names.Of("albedo_texture"), m.AlbedoTexture);
+            s.SetShaderParameter(PlanetSurface.Fx.Names.Of("vertex_albedo"), m.VertexColorUseAsAlbedo);
+            s.SetShaderParameter(PlanetSurface.Fx.Names.Of("vertex_srgb"), m.VertexColorIsSrgb);
+            s.SetShaderParameter(PlanetSurface.Fx.Names.Of("roughness"), m.Roughness);
+            s.SetShaderParameter(PlanetSurface.Fx.Names.Of("metallic"), m.Metallic);
+            s.SetShaderParameter(PlanetSurface.Fx.Names.Of("specular"), m.MetallicSpecular);
             made = s;
         }
         Converted.AddOrUpdate(m, made);
@@ -229,8 +243,38 @@ void fragment() {
 
     // ---- The world as it comes in ---------------------------------------------------------------
 
-    /// <summary>Every real light in the world, for <see cref="SkyLight.LightAt"/>. Sun and moon aren't in it.</summary>
-    public static readonly HashSet<Light3D> Lights = new();
+    /// <summary>
+    /// The lights a world lights by, for <see cref="SkyLight.LightAt"/>: every real light in play (<see cref="InPlay"/>) in a world is
+    /// filed with the world it lights (<see cref="OwnWorld.Lights"/>, the outermost world it is in, <see cref="WorldOf"/>: a cabin's
+    /// with the world its hull is in, at any depth). The view's own (the head torch, the hands' flashes) light no world: a sleeper's
+    /// torch is theirs, lit from their own state (<see cref="SkyLight"/>'s torches). Sun and moon aren't filed.
+    /// </summary>
+    public static IReadOnlyCollection<Light3D> LightsOf(Viewport world) => world is OwnWorld w ? w.Lights : System.Array.Empty<Light3D>();
+
+    /// <summary>Whether a light in the tree is filed with its world.</summary>
+    public static bool Taken(Light3D l) => WorldOf(l) is OwnWorld w && w.Lights.Contains(l);
+
+    /// <summary>The world a node lights: the outermost world it is in, out through every cabin, or the view's when it is in none.</summary>
+    public static Viewport WorldOf(Node n)
+    {
+        Viewport v = n.GetViewport();
+        while (v is OwnWorld w && OwnWorld.Of(w.GetParent()) is { } outer) v = outer;
+        return v;
+    }
+
+    /// <summary>A light's place in the frame of the world it lights: a cabin's taken out through each hull that holds its cabin world.</summary>
+    public static Transform3D PlaceOf(Light3D l)
+    {
+        Transform3D t = l.GlobalTransform;
+        for (Viewport v = l.GetViewport(); v is OwnWorld w && w.GetParent() is Node3D hull && OwnWorld.Of(hull) != null; v = hull.GetViewport())
+            t = hull.GlobalTransform * t;
+        return t;
+    }
+
+    static void File(Light3D l) { if (WorldOf(l) is OwnWorld w) w.Lights.Add(l); }
+
+    /// <summary>(Taken out while still in the tree, so still in the world it was filed with: a hull moved between worlds takes its cabins' lights out and puts them back.)</summary>
+    static void Unfile(Light3D l) { if (WorldOf(l) is OwnWorld w) w.Lights.Remove(l); }
 
     static SceneTree _watching;
 
@@ -241,11 +285,10 @@ void fragment() {
         Patch(GalHack.Structures.Presentation.BlockMaterials.Glass);
         if (_watching == tree) return;
         _watching = tree;
-        Lights.Clear();
         tree.NodeAdded += Adopt;
         tree.NodeRemoved += node =>
         {
-            if (node is Light3D l) Lights.Remove(l);
+            if (node is Light3D l) Unfile(l);
         };
         Walk(tree.Root);
     }
@@ -256,14 +299,22 @@ void fragment() {
         foreach (Node child in node.GetChildren()) Walk(child);
     }
 
+    /// <summary>
+    /// Whether the field reaches a node, by what it belongs to: a world in play (<see cref="OwnWorld"/>, a cabin nested in its
+    /// own included) or the view, outside every world (the head torch, the hands, the figure). An icon, a preview or any other
+    /// offscreen view holds a little scene of its own the field knows nothing of, so what is in one is left alone. The viewport a
+    /// node draws in is what it belongs to: its world (<see cref="OwnWorld.Of"/>), or the view's when it is in none.
+    /// </summary>
+    static bool InPlay(Node n) => n.GetViewport() is var v && (v is OwnWorld || v == n.GetTree().Root);
+
     static void Adopt(Node node)
     {
         if (node is Light3D light)
         {
-            if (light is not DirectionalLight3D && light.GetViewport() is not SubViewport) Lights.Add(light);
+            if (light is not DirectionalLight3D && InPlay(light)) File(light);
             return;
         }
-        if (node is not GeometryInstance3D g || g.GetViewport() is SubViewport) return;
+        if (node is not GeometryInstance3D g || !InPlay(g)) return;
         if (g.GetParent() is DiegeticUi.Screens.WorldScreen) return; // its bezel lights up through its own material
         if (g.MaterialOverride != null)
         {

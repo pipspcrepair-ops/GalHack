@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Threading;
+using GalHack.Geometry;
 
 namespace TerrainDigging.Terrain;
 
@@ -13,7 +13,7 @@ namespace TerrainDigging.Terrain;
 /// block size and angle. Collision is built from the same triangles, so walking matches the look.
 ///
 /// For each volume in turn, a triangle T that touches it loses T ∩ box, a convex polygon C,
-/// and T \ C is re-triangulated. The only new points on T's edges are where an edge enters or
+/// and T \ C is split in triangles again (<see cref="Split"/>). The only new points on T's edges are where an edge enters or
 /// leaves the box, and those are computed from the edge alone with its ends in a canonical order.
 /// The triangle on the other side of that edge (in this chunk or the next) gets the same points,
 /// to the bit, so the cut surface has no cracks or T-junctions across seams. A pure function of
@@ -23,15 +23,11 @@ namespace TerrainDigging.Terrain;
 /// </summary>
 public sealed class StructureClipper
 {
-    /// <summary>Triangles the cut couldn't re-triangulate cleanly (kept or dropped whole instead). Tests expect 0.</summary>
-    public static long Fallbacks => Interlocked.Read(ref _fallbacks);
-
-    static long _fallbacks;
-
     readonly List<Vector3> _pos = new(), _nrm = new();
     readonly List<CellMaterial> _mat = new();
     readonly List<Int3> _cube = new();
-    List<int> _tri = new(), _next = new();
+    List<int> _tri = new(), _cut = new();
+    List<int> _work = new(), _next = new(); // one ground triangle's pieces, before and after a volume
     List<byte> _blk = new(), _nextBlk = new();
     readonly Dictionary<(int, int, int), int> _added = new();
 
@@ -40,10 +36,19 @@ public sealed class StructureClipper
     readonly List<bool> _ringIn = new();
     readonly List<int> _pierce = new();
     readonly List<int> _poly = new();
-    readonly List<(int a, int b, int c)> _ears = new();
+    readonly List<(int a, int b, int c)> _pieces = new();
     readonly List<int> _split = new(2);
-    readonly List<(float angle, int vertex, int ring)> _c = new();
+    float[] _best = Array.Empty<float>();
+    int[] _apex = Array.Empty<int>();
+    readonly List<(int vertex, int ring)> _c = new();
+    readonly List<int> _close = new(); // the volumes near one ground triangle
+    readonly VolumeGrid _near = new();
+    readonly Dictionary<int, List<(StructureVolume Room, Vector3 Facing)>> _rooms = new();
     readonly Dictionary<int, Vector2> _flat = new();
+    readonly Dictionary<int, int> _on = new(); // which of the ground triangle's own sides a point lies on (bits: ab, bc, ca)
+    Vector3 _from;
+    int _drop;
+    float _sign;
 
     public ChunkMesh Clip(ChunkMesh mesh, StructureVolume[] volumes)
     {
@@ -63,29 +68,189 @@ public sealed class StructureClipper
         _blk.Clear();
         _blk.AddRange(mesh.TriangleBlocks);
 
+        _rooms.Clear();
+        _near.Set(mesh.Chunk * ChunkStore.Size, volumes);
         bool changed = false;
-        foreach (StructureVolume v in volumes)
+        _cut.Clear();
+        _nextBlk.Clear();
+        for (int t = 0; t < _blk.Count; t++)
         {
-            float tol = Tolerance(v);
-            _next.Clear();
-            _nextBlk.Clear();
-            for (int t = 0; t < _blk.Count; t++)
+            int a = _tri[t * 3], b = _tri[t * 3 + 1], c = _tri[t * 3 + 2];
+            _work.Clear();
+            _work.Add(a);
+            _work.Add(b);
+            _work.Add(c);
+            bool faced = false;
+
+            // The triangle's pieces less a volume (or split along it, on these of the triangle's own sides alone).
+            void Cut(in StructureVolume v, int sides = 0)
             {
-                int a = _tri[t * 3], b = _tri[t * 3 + 1], c = _tri[t * 3 + 2];
-                if (!Near(_pos[a], _pos[b], _pos[c], v, tol * 4f) || !ClipTriangle(a, b, c, _blk[t], v, tol))
+                float tol = Tolerance(v);
+                if (!Near(_pos[a], _pos[b], _pos[c], v, tol * 4f)) return;
+                if (!faced) Face(a, b, c);
+                faced = true;
+                _next.Clear();
+                bool cut = false;
+                for (int i = 0; i < _work.Count; i += 3)
                 {
-                    _next.Add(a);
-                    _next.Add(b);
-                    _next.Add(c);
-                    _nextBlk.Add(_blk[t]);
+                    int p = _work[i], q = _work[i + 1], r = _work[i + 2];
+                    if (Near(_pos[p], _pos[q], _pos[r], v, tol * 4f) && (sides == 0 ? ClipTriangle(p, q, r, v, tol) : SplitSides(p, q, r, v, sides, tol))) cut = true;
+                    else Keep(p, q, r);
                 }
-                else changed = true;
+                if (!cut) return;
+                changed = true;
+                (_work, _next) = (_next, _work);
+                Weld(_work, tol);
+                Unfold(_work, tol);
             }
-            (_tri, _next) = (_next, _tri);
-            (_blk, _nextBlk) = (_nextBlk, _blk);
+
+            _close.Clear();
+            foreach (int i in _near.Round(Vector3.Min(_pos[a], Vector3.Min(_pos[b], _pos[c])), Vector3.Max(_pos[a], Vector3.Max(_pos[b], _pos[c]))))
+            {
+                float tol = Tolerance(volumes[i]);
+                if (!Near(_pos[a], _pos[b], _pos[c], volumes[i], Coplanar.Laid + tol * 4f)) continue;
+                _close.Add(i);
+                if (!Holds(volumes[i], _pos[a], tol) || !Holds(volumes[i], _pos[b], tol) || !Holds(volumes[i], _pos[c], tol)) continue;
+                changed = true; // (one holds all of it: nothing to cut)
+                _work.Clear();
+                break;
+            }
+            for (int k = 0; k < _close.Count && _work.Count > 0; k++) Cut(volumes[_close[k]]);
+            foreach (int i in _close)
+            {
+                if (_work.Count == 0) break; // (all of it cut away already: most of what lies under a base)
+                foreach (var (room, facing) in Rooms(volumes, i))
+                    if (Lies(_pos[a], _pos[b], _pos[c], facing)) Cut(room);
+                    else if (Sides(_pos[a], _pos[b], _pos[c], facing) is var sides and not 0) Cut(room, sides);
+            }
+            _cut.AddRange(_work);
+            for (int i = 0; i < _work.Count; i += 3) _nextBlk.Add(_blk[t]);
         }
+        (_tri, _cut) = (_cut, _tri);
+        (_blk, _nextBlk) = (_nextBlk, _blk);
         if (!changed) return mesh;
         return Compact(mesh.Chunk, cubes);
+    }
+
+    /// <summary>
+    /// The room over each open face of a volume, as thick as a face laid on another may lie off it: the ground left
+    /// lying in it, facing as the face does (ground rising through a floor's top at a slope, cut at the face, runs on a hair
+    /// over it), would fight the face, so it is cut out of it as out of a volume (<see cref="Lies"/>). A face another volume
+    /// covers is none (the ground only meets a structure's outside).
+    /// </summary>
+    List<(StructureVolume Room, Vector3 Facing)> Rooms(StructureVolume[] volumes, int i)
+    {
+        if (_rooms.TryGetValue(i, out var rooms)) return rooms;
+        _rooms[i] = rooms = new();
+        StructureVolume v = volumes[i];
+        float tol = Tolerance(v);
+        for (int k = 0; k < 6; k++)
+        {
+            Vector3 n = (k >> 1) switch { 0 => v.AxisX, 1 => v.AxisY, _ => v.AxisZ } * ((k & 1) == 0 ? 1f : -1f), past = v.Center + n * (v.Half[k >> 1] + tol * 2f);
+            bool open = true;
+            foreach (int x in _near.Round(past, past)) open &= !volumes[x].Contains(past);
+            if (open) rooms.Add((v.Over(k, Coplanar.Laid, tol), n));
+        }
+        return rooms;
+    }
+
+    /// <summary>
+    /// The volumes cutting one chunk, by the cells they stand in or come within <see cref="VolumeGrid.Reach"/> of: a big base
+    /// lays hundreds in a chunk of its ground, and each triangle and face there meets a handful.
+    /// </summary>
+    sealed class VolumeGrid
+    {
+        const int Pad = ChunkStore.VolumeReach + 2, N = ChunkStore.Size + 2 * Pad;
+        readonly int[] _head = new int[N * N * N]; // the last of each cell's entries, and each entry's before it (-1: none)
+        readonly List<(int Volume, int Before)> _entries = new();
+        readonly List<int> _found = new();
+        int[] _asked = Array.Empty<int>(); // the last question each volume answered, so it answers once
+        int _question;
+        Int3 _lo;
+
+        /// <summary>How near a box a volume is found (m): more than any margin it is asked with.</summary>
+        const float Reach = 0.1f;
+
+        public void Set(Int3 corner, StructureVolume[] volumes)
+        {
+            _lo = corner - Int3.One * Pad;
+            Array.Fill(_head, -1);
+            _entries.Clear();
+            if (_asked.Length < volumes.Length) _asked = new int[volumes.Length * 2];
+            for (int i = 0; i < volumes.Length; i++)
+            {
+                Int3 lo = At(Int3.Floor(volumes[i].Min - new Vector3(Reach))), hi = At(Int3.Floor(volumes[i].Max + new Vector3(Reach)));
+                for (int y = lo.Y; y <= hi.Y; y++)
+                    for (int z = lo.Z; z <= hi.Z; z++)
+                        for (int x = lo.X; x <= hi.X; x++)
+                        {
+                            ref int head = ref _head[x + N * (z + N * y)];
+                            _entries.Add((i, head));
+                            head = _entries.Count - 1;
+                        }
+            }
+        }
+
+        /// <summary>A cell's place in the grid: beyond it, its edge's.</summary>
+        Int3 At(Int3 cell) => new(Math.Clamp(cell.X - _lo.X, 0, N - 1), Math.Clamp(cell.Y - _lo.Y, 0, N - 1), Math.Clamp(cell.Z - _lo.Z, 0, N - 1));
+
+        /// <summary>The volumes that may come near a box, in their own order (the next call's answer goes in the same list).</summary>
+        public List<int> Round(Vector3 min, Vector3 max)
+        {
+            _found.Clear();
+            _question++;
+            Int3 lo = At(Int3.Floor(min)), hi = At(Int3.Floor(max));
+            for (int y = lo.Y; y <= hi.Y; y++)
+                for (int z = lo.Z; z <= hi.Z; z++)
+                    for (int x = lo.X; x <= hi.X; x++)
+                        for (int e = _head[x + N * (z + N * y)]; e >= 0; e = _entries[e].Before)
+                        {
+                            int volume = _entries[e].Volume;
+                            if (_asked[volume] == _question) continue;
+                            _asked[volume] = _question;
+                            _found.Add(volume);
+                        }
+            _found.Sort();
+            return _found;
+        }
+    }
+
+    /// <summary>Whether a ground triangle lies along a face: it faces as it does, to 2.6 degrees (<see cref="Coplanar.CutFacing"/>; Godot's winding is clockwise from in front).</summary>
+    static bool Lies(Vector3 a, Vector3 b, Vector3 c, Vector3 facing)
+    {
+        Vector3 n = Vector3.Cross(b - a, c - a);
+        return Vector3.Dot(n, facing) <= -Coplanar.CutFacing * n.Length();
+    }
+
+    /// <summary>
+    /// The sides of a ground triangle that run along a face (bits: ab, bc, ca). One that does not lie along it keeps its ground,
+    /// but the triangle over such a side may lie along it and be cut, and the two must still meet point for point: the side is
+    /// split where the cut meets it. Read from the side alone, so both agree, and every side of a triangle that lies along the
+    /// face does: it climbs off it by 0.0447 of its length at the most, and the rounding.
+    /// </summary>
+    static int Sides(Vector3 a, Vector3 b, Vector3 c, Vector3 facing)
+    {
+        bool Along(Vector3 d) => MathF.Abs(Vector3.Dot(d, facing)) <= 0.046f * d.Length();
+        return (Along(b - a) ? 1 : 0) | (Along(c - b) ? 2 : 0) | (Along(a - c) ? 4 : 0);
+    }
+
+    /// <summary>Splits a piece where its sides that lie on these of the ground triangle's own meet a volume, and keeps all of it. False when none does.</summary>
+    bool SplitSides(int ia, int ib, int ic, StructureVolume v, int sides, float tol)
+    {
+        _ring.Clear();
+        _ringIn.Clear();
+        if (!(Side(ia, ib) | Side(ib, ic) | Side(ic, ia))) return false;
+        foreach (int r in _ring) Flatten(r);
+        _pieces.Clear();
+        Split(_ring);
+        foreach ((int p, int q, int r) in _pieces) Keep(p, q, r);
+        return true;
+
+        bool Side(int from, int to)
+        {
+            AddCorner(from, false);
+            return (_on.GetValueOrDefault(from) & _on.GetValueOrDefault(to) & sides) != 0 && AddSplits(from, to, v, tol);
+        }
     }
 
     /// <summary>
@@ -93,14 +258,16 @@ public sealed class StructureClipper
     /// float steps at the volume's distance from the origin (a streamed planet is kilometres wide).
     /// One number per volume, so both sides of a seam decide alike.
     /// </summary>
-    static float Tolerance(StructureVolume v)
+    static float Tolerance(in StructureVolume v)
     {
         float mag = MathF.Max(MathF.Abs(v.Center.X), MathF.Max(MathF.Abs(v.Center.Y), MathF.Abs(v.Center.Z))) + v.Half.Length();
         return MathF.Max(1e-4f, mag * 2.5e-7f);
     }
 
-    static bool Near(Vector3 a, Vector3 b, Vector3 c, StructureVolume v, float margin) =>
+    static bool Near(Vector3 a, Vector3 b, Vector3 c, in StructureVolume v, float margin) =>
         v.BoundsOverlap(Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)), margin);
+
+    static bool Holds(in StructureVolume v, Vector3 p, float tol) => InsideTol(v.Local(p), v.Half, tol);
 
     static bool InsideTol(Vector3 l, Vector3 h, float tol) =>
         MathF.Abs(l.X) <= h.X + tol && MathF.Abs(l.Y) <= h.Y + tol && MathF.Abs(l.Z) <= h.Z + tol;
@@ -109,7 +276,7 @@ public sealed class StructureClipper
     /// Replaces one triangle with what of it lies outside the volume. Returns false when the
     /// volume doesn't touch it (the caller keeps it as it is).
     /// </summary>
-    bool ClipTriangle(int ia, int ib, int ic, byte block, StructureVolume v, float tol)
+    bool ClipTriangle(int ia, int ib, int ic, in StructureVolume v, float tol)
     {
         Vector3 la = v.Local(_pos[ia]), lb = v.Local(_pos[ib]), lc = v.Local(_pos[ic]);
         bool inA = InsideTol(la, v.Half, tol), inB = InsideTol(lb, v.Half, tol), inC = InsideTol(lc, v.Half, tol);
@@ -132,78 +299,113 @@ public sealed class StructureClipper
 
         if (!splits && !inA && !inB && !inC && _pierce.Count == 0) return false;
 
-        // Flatten onto T's plane, turned so T runs anticlockwise.
-        Vector3 pa = _pos[ia], n = Vector3.Cross(_pos[ib] - pa, _pos[ic] - pa);
-        Vector3 an = Vector3.Abs(n);
-        int drop = an.X >= an.Y && an.X >= an.Z ? 0 : an.Y >= an.Z ? 1 : 2;
-        float sign = (drop == 0 ? n.X : drop == 1 ? n.Y : n.Z) >= 0f ? 1f : -1f;
-        _flat.Clear();
-        foreach (int r in _ring) Flatten(r, pa, drop, sign);
-        foreach (int p in _pierce) Flatten(p, pa, drop, sign);
-        float scale = MathF.Max(Vector3.DistanceSquared(_pos[ia], _pos[ib]), MathF.Max(Vector3.DistanceSquared(_pos[ib], _pos[ic]), Vector3.DistanceSquared(_pos[ic], _pos[ia])));
-        float areaEps = 1e-9f * MathF.Max(scale, 1e-6f);
+        foreach (int r in _ring) Flatten(r);
+        foreach (int p in _pierce) Flatten(p);
 
-        // C = T ∩ box: every ring point in the box and every pierce point, all on C's convex
-        // boundary, so sorting them by angle round their centroid walks that boundary anticlockwise.
-        _c.Clear();
-        Vector2 g = Vector2.Zero;
-        int count = 0;
-        for (int i = 0; i < _ring.Count; i++)
-            if (_ringIn[i]) { g += _flat[_ring[i]]; count++; }
-        foreach (int p in _pierce) { g += _flat[p]; count++; }
-        float area = 0f;
-        if (count >= 3)
-        {
-            g /= count;
-            for (int i = 0; i < _ring.Count; i++)
-                if (_ringIn[i]) _c.Add((Angle(_flat[_ring[i]] - g), _ring[i], i));
-            foreach (int p in _pierce) _c.Add((Angle(_flat[p] - g), p, -1));
-            _c.Sort((x, y) => x.angle.CompareTo(y.angle));
-            for (int i = 0; i < _c.Count; i++)
-            {
-                Vector2 p = _flat[_c[i].vertex], q = _flat[_c[(i + 1) % _c.Count].vertex];
-                area += p.X * q.Y - q.X * p.Y;
-            }
-            area *= 0.5f;
-        }
-
-        _ears.Clear();
-        if (area <= areaEps * 4f)
+        // C = T ∩ box, a convex polygon: the ring's points in the box, in the ring's own order, with the pierce points between them.
+        Order();
+        _pieces.Clear();
+        if (_c.Count < 3)
         {
             // The box only grazes T (a point or along an edge): keep all of it, split where its
             // edges were split so it still meets its neighbours point for point.
             if (!splits) return false;
-            _poly.Clear();
-            _poly.AddRange(_ring);
-            if (!EarClip(_poly, areaEps)) Fallback(_poly, keep: true);
+            Split(_ring);
         }
-        else if (AllIn())
-        {
-            return true; // T lies in the box to within the tolerance: dropped
-        }
-        else if (!AnyIn())
-        {
-            // The box pokes through T's middle without touching its edges: T with a hole.
-            if (!Holed(areaEps)) Fallback(_ring, keep: true);
-        }
-        else if (!Loops(areaEps))
-        {
-            // Couldn't walk C's boundary consistently: keep the ring whole if T is mostly outside.
-            _ears.Clear();
-            Vector3 mid = (la + lb + lc) / 3f;
-            _poly.Clear();
-            _poly.AddRange(_ring);
-            Fallback(_poly, keep: !InsideTol(mid, v.Half, 0f));
-        }
+        else if (AllIn()) return true; // T lies in the box to within the tolerance: dropped
+        else if (AnyIn()) Loops();
+        else Holed(); // the box pokes through T's middle without touching its edges: T with a hole
 
-        foreach ((int a, int b, int c) in _ears)
-        {
-            _next.Add(a);
-            _next.Add(b);
-            _next.Add(c);
-            _nextBlk.Add(block);
-        }
+        foreach ((int a, int b, int c) in _pieces) Keep(a, b, c);
         return true;
+    }
+
+    void Keep(int a, int b, int c)
+    {
+        _next.Add(a);
+        _next.Add(b);
+        _next.Add(c);
+    }
+
+    /// <summary>The plane a ground triangle's pieces are cut in, all of them: the triangle's own, turned so it runs anticlockwise.</summary>
+    void Face(int ia, int ib, int ic)
+    {
+        _from = _pos[ia];
+        Vector3 n = Vector3.Cross(_pos[ib] - _from, _pos[ic] - _from), an = Vector3.Abs(n);
+        _drop = an.X >= an.Y && an.X >= an.Z ? 0 : an.Y >= an.Z ? 1 : 2;
+        _sign = (_drop == 0 ? n.X : _drop == 1 ? n.Y : n.Z) >= 0f ? 1f : -1f;
+        _flat.Clear();
+        Flatten(ia);
+        Flatten(ib);
+        Flatten(ic);
+        _on.Clear();
+        _on[ia] = 1 | 4;
+        _on[ib] = 1 | 2;
+        _on[ic] = 2 | 4;
+    }
+
+    /// <summary>
+    /// Points of the pieces that count as one become one: where two blocks' cuts meet the same spot, each rounds its own point
+    /// there, and the needle between them can lie over the ground triangle next to this one. Only a point inside the ground
+    /// triangle moves (one on its sides is its neighbour's too, and is the neighbour's to the bit).
+    /// </summary>
+    void Weld(List<int> tris, float tol)
+    {
+        for (int i = 0; i < tris.Count; i++)
+        {
+            int v = tris[i];
+            if (_on.GetValueOrDefault(v) != 0) continue;
+            for (int k = 0; k < tris.Count; k++)
+            {
+                int u = tris[k];
+                if (u == v || _on.GetValueOrDefault(u) == 0 && u > v || Vector3.DistanceSquared(_pos[u], _pos[v]) > tol * tol) continue;
+                for (int j = 0; j < tris.Count; j++) if (tris[j] == v) tris[j] = u;
+                break;
+            }
+        }
+        for (int i = tris.Count - 3; i >= 0; i -= 3)
+            if (tris[i] == tris[i + 1] || tris[i + 1] == tris[i + 2] || tris[i + 2] == tris[i]) tris.RemoveRange(i, 3);
+    }
+
+    /// <summary>
+    /// Keeps the pieces of one ground triangle from folding. The cut's points are rounded to the world's floats (half a
+    /// millimetre, kilometres out), so a piece thinner than that can come out turned over, lying on the pieces beside it, and
+    /// the next volume would cut it as if it faced its own way. A piece that thin shares a side with the piece under
+    /// it: the two are split along their other diagonal, the same ground in two thicker pieces with the same sides round them.
+    /// (Each side is tried: where two cuts land a hair apart, a folded piece's two long sides are as long as each other.)
+    /// </summary>
+    void Unfold(List<int> tris, float tol)
+    {
+        for (bool again = true; again;)
+        {
+            again = false;
+            for (int i = 0; i < tris.Count; i += 3)
+                for (int side = 0; side < 3 && Height(tris[i], tris[i + 1], tris[i + 2]) <= tol; side++) again |= Flip(tris, i, side);
+        }
+    }
+
+    /// <summary>A piece and the one across one of its sides split along their other diagonal, where that leaves the thinner of the two thicker (so flips end). False when it doesn't.</summary>
+    bool Flip(List<int> tris, int i, int side)
+    {
+        int a = tris[i + side], b = tris[i + (side + 1) % 3], c = tris[i + (side + 2) % 3];
+        for (int e = 0; e < tris.Count; e++)
+        {
+            int j = e - e % 3, d = tris[j + (e + 2) % 3];
+            if (tris[e] != b || tris[j + (e + 1) % 3] != a) continue;
+            if (d == c || MathF.Min(Height(a, d, c), Height(d, b, c)) <= MathF.Min(Height(a, b, c), Height(b, a, d)) + 1e-6f) return false; // (a hair more than rounding, or the same flips go round and round)
+            (tris[i], tris[i + 1], tris[i + 2]) = (a, d, c);
+            (tris[j], tris[j + 1], tris[j + 2]) = (d, b, c);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>A piece's height over its longest side, negative when it is folded over it.</summary>
+    float Height(int a, int b, int c)
+    {
+        Vector2 p = _flat[a], q = _flat[b], r = _flat[c];
+        float longest = MathF.Max(Vector2.DistanceSquared(p, q), MathF.Max(Vector2.DistanceSquared(q, r), Vector2.DistanceSquared(r, p)));
+        return Cross(q - p, r - p) / MathF.Sqrt(MathF.Max(longest, 1e-20f));
     }
 
     bool AllIn()
@@ -229,7 +431,7 @@ public sealed class StructureClipper
     /// Computed from the edge alone, its ends in a canonical order, so both triangles that share
     /// the edge get the very same points.
     /// </summary>
-    bool AddSplits(int from, int to, StructureVolume v, float tol)
+    bool AddSplits(int from, int to, in StructureVolume v, float tol)
     {
         bool forward = Less(_pos[from], _pos[to]);
         int p = forward ? from : to, q = forward ? to : from;
@@ -271,6 +473,7 @@ public sealed class StructureClipper
         if (!forward) _split.Reverse();
         foreach (int s in _split)
         {
+            _on[s] = _on.GetValueOrDefault(s) | _on.GetValueOrDefault(p) & _on.GetValueOrDefault(q);
             _ring.Add(s);
             _ringIn.Add(true);
         }
@@ -300,8 +503,8 @@ public sealed class StructureClipper
         return index;
     }
 
-    /// <summary>The points where the box's twelve edges pass through T's interior (not near its edges).</summary>
-    void AddPierces(int ia, int ib, int ic, StructureVolume v, float tol)
+    /// <summary>The points where the box's twelve edges pass through T's interior (not those a point of T's own ring stands for).</summary>
+    void AddPierces(int ia, int ib, int ic, in StructureVolume v, float tol)
     {
         Vector3 a = _pos[ia], b = _pos[ib], c = _pos[ic];
         Vector3 e1 = b - a, e2 = c - a;
@@ -328,8 +531,10 @@ public sealed class StructureClipper
                 float st = Vector3.Dot(e2, qv) * inv;
                 if (st < 0f || st > 1f) continue;
                 Vector3 x = from + dir * st;
-                if (DistanceToSegment(x, a, b) <= tol * 2f || DistanceToSegment(x, b, c) <= tol * 2f || DistanceToSegment(x, c, a) <= tol * 2f)
-                    continue; // on T's edge: the edge's own split point stands for it
+                if (Stands(x, tol * 2f)) continue; // on T's edge: the edge's own split point (or a corner) stands for it
+                // Beside an edge that misses the box by a hair, no point of the edge's stands for it, and without it the cut would lose
+                // its corner (ground lying along a face: all of it). It is kept, its width off the edge, so the piece between is one.
+                x = Off(Off(Off(x, a, b, c, tol), b, c, a, tol), c, a, b, tol);
                 float bw = 1f - bu - bv;
                 Vector3 nrm = _nrm[ia] * bw + _nrm[ib] * bu + _nrm[ic] * bv;
                 nrm = nrm.LengthSquared() > 1e-12f ? Vector3.Normalize(nrm) : _nrm[ia];
@@ -340,18 +545,72 @@ public sealed class StructureClipper
         }
     }
 
-    static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)
+    /// <summary>Whether a point of T's ring that is in the box lies this near.</summary>
+    bool Stands(Vector3 x, float near)
     {
-        Vector3 ab = b - a;
-        float t = Math.Clamp(Vector3.Dot(p - a, ab) / MathF.Max(ab.LengthSquared(), 1e-20f), 0f, 1f);
-        return Vector3.Distance(p, a + ab * t);
+        for (int i = 0; i < _ring.Count; i++)
+            if (_ringIn[i] && Vector3.DistanceSquared(_pos[_ring[i]], x) <= near * near) return true;
+        return false;
     }
 
-    void Flatten(int vertex, Vector3 origin, int drop, float sign)
+    /// <summary>A point of a triangle moved in from one of its sides (p to q, r across from it) until it is this far off it.</summary>
+    static Vector3 Off(Vector3 x, Vector3 p, Vector3 q, Vector3 r, float far)
+    {
+        Vector3 along = Vector3.Normalize(q - p), up = r - p - along * Vector3.Dot(r - p, along);
+        float height = up.Length();
+        if (height <= far * 3f) return x; // (too thin to have room)
+        up /= height;
+        return x + up * MathF.Max(0f, far - Vector3.Dot(x - p, up));
+    }
+
+    void Flatten(int vertex)
     {
         if (_flat.ContainsKey(vertex)) return;
-        Vector3 d = _pos[vertex] - origin;
-        _flat[vertex] = drop == 0 ? new Vector2(d.Y * sign, d.Z) : drop == 1 ? new Vector2(d.Z * sign, d.X) : new Vector2(d.X * sign, d.Y);
+        Vector3 d = _pos[vertex] - _from;
+        _flat[vertex] = _drop == 0 ? new Vector2(d.Y * _sign, d.Z) : _drop == 1 ? new Vector2(d.Z * _sign, d.X) : new Vector2(d.X * _sign, d.Y);
+    }
+
+    /// <summary>
+    /// C's corners, anticlockwise, into _c. Those on T's boundary stand in the ring's own order: T is convex, so C meets them in
+    /// that order however thin it is. (Sorted by angle round its middle, a C a hair thin came out crossing itself, its middle
+    /// being in line with its corners: the cut failed, and the ground kept whole there was left folded.) The pierce points stand
+    /// where the ring leaves C, each in the gap it lies farthest out of, in the order they are met turning about the gap's start.
+    /// With none on T's boundary (a hole), they are sorted by angle round their middle.
+    /// </summary>
+    void Order()
+    {
+        _c.Clear();
+        for (int i = 0; i < _ring.Count; i++)
+            if (_ringIn[i]) _c.Add((_ring[i], i));
+        if (_c.Count == 0)
+        {
+            Vector2 g = Vector2.Zero;
+            foreach (int p in _pierce) g += _flat[p] / _pierce.Count;
+            foreach (int p in _pierce) _c.Add((p, -1));
+            _c.Sort((x, y) => Angle(_flat[x.vertex] - g).CompareTo(Angle(_flat[y.vertex] - g)));
+            return;
+        }
+        int corners = _c.Count;
+        foreach (int p in _pierce)
+        {
+            Vector2 x = _flat[p];
+            int gap = -1;
+            float most = float.MinValue;
+            for (int k = 0; k < _c.Count; k++)
+            {
+                if (_c[k].ring < 0 || _ringIn[(_c[k].ring + 1) % _ring.Count]) continue;
+                int e = k + 1;
+                while (_c[e % _c.Count].ring < 0) e++;
+                Vector2 s = _flat[_c[k].vertex], along = _flat[_c[e % _c.Count].vertex] - s;
+                float right = corners == 1 ? 0f : -Cross(along, x - s) / MathF.Max(along.Length(), 1e-12f);
+                if (right > most) (most, gap) = (right, k);
+            }
+            if (gap < 0) continue; // the ring never leaves C: T lies in the box
+            Vector2 from = _flat[_c[gap].vertex];
+            int at = gap + 1;
+            while (at < _c.Count && _c[at].ring < 0 && Cross(_flat[_c[at].vertex] - from, x - from) > 0f) at++;
+            _c.Insert(at, (p, -1));
+        }
     }
 
     static float Angle(Vector2 d) => MathF.Atan2(d.Y, d.X);
@@ -359,52 +618,33 @@ public sealed class StructureClipper
     /// <summary>
     /// T \ C where C touches T's edges: for every run of T's boundary outside C, from where it
     /// leaves C to where it meets it again, back along C's boundary to the start. Each such loop
-    /// is a simple polygon, ear-clipped.
+    /// is a simple polygon, split in triangles.
     /// </summary>
-    bool Loops(float areaEps)
+    void Loops()
     {
         int n = _ring.Count;
-        for (int i = 0; i < n; i++)
+        for (int k = 0; k < _c.Count; k++)
         {
-            if (!_ringIn[i] || _ringIn[(i + 1) % n]) continue;
+            int i = _c[k].ring;
+            if (i < 0 || _ringIn[(i + 1) % n]) continue;
             _poly.Clear();
             _poly.Add(_ring[i]);
             int j = (i + 1) % n;
-            while (!_ringIn[j])
-            {
-                _poly.Add(_ring[j]);
-                j = (j + 1) % n;
-            }
+            for (; !_ringIn[j]; j = (j + 1) % n) _poly.Add(_ring[j]);
             _poly.Add(_ring[j]);
-            // Back along C (clockwise) from where the ring came in to where it left.
-            int k = IndexInC(j);
-            if (k < 0) return false;
-            for (int steps = 0; ; steps++)
-            {
-                k = (k - 1 + _c.Count) % _c.Count;
-                (float _, int vertex, int ring) = _c[k];
-                if (ring == i) break;
-                if (ring >= 0 || steps > _c.Count) return false; // met another run of T's boundary first
-                _poly.Add(vertex);
-            }
-            if (!EarClip(_poly, areaEps)) return false;
+            int last = k;
+            while (last + 1 < _c.Count && _c[last + 1].ring < 0) last++;
+            for (; last > k; last--) _poly.Add(_c[last].vertex);
+            Split(_poly);
         }
-        return true;
     }
 
-    int IndexInC(int ringIndex)
-    {
-        for (int k = 0; k < _c.Count; k++)
-            if (_c[k].ring == ringIndex) return k;
-        return -1;
-    }
-
-    /// <summary>T with C as a hole: a bridge from a corner of T to a corner of C it can see, then ear clipping.</summary>
-    bool Holed(float areaEps)
+    /// <summary>T with C as a hole: a bridge from a corner of T to a corner of C it can see, then split in triangles.</summary>
+    void Holed()
     {
         int m = _c.Count;
         Vector2 corner = _flat[_ring[0]];
-        int best = -1;
+        int best = 0;
         float bestD = float.MaxValue;
         for (int k = 0; k < m; k++)
         {
@@ -418,76 +658,49 @@ public sealed class StructureClipper
                 best = k;
             }
         }
-        if (best < 0) return false;
         _poly.Clear();
         _poly.AddRange(_ring);
         _poly.Add(_ring[0]);
         for (int s = 0; s <= m; s++) _poly.Add(_c[((best - s) % m + m) % m].vertex);
-        return EarClip(_poly, areaEps);
+        Split(_poly);
     }
 
     static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 
-    /// <summary>Ear clipping of a small anticlockwise polygon (it may touch itself at a bridge). Appends to _ears.</summary>
-    bool EarClip(List<int> polygon, float areaEps)
+    /// <summary>
+    /// A small anticlockwise polygon (it may touch itself at a bridge) in triangles, appended to _pieces: of every way to split
+    /// it, the one whose thinnest triangle is thickest. Every corner of it is a corner of them, in line with its neighbours or
+    /// not: one left out (ears clipped in turn did, where the last few lay in line) is a crack against the triangle next to it.
+    /// </summary>
+    void Split(List<int> polygon)
     {
-        var idx = new List<int>(polygon);
-        int start = _ears.Count;
-        while (idx.Count > 3)
-        {
-            int count = idx.Count;
-            bool clipped = false;
-            for (int i = 0; i < count && !clipped; i++)
+        int n = polygon.Count;
+        if (_best.Length < n * n) (_best, _apex) = (new float[n * n], new int[n * n]);
+        for (int i = 0; i + 1 < n; i++) _best[i * n + i + 1] = float.MaxValue;
+        for (int span = 2; span < n; span++)
+            for (int i = 0; i + span < n; i++)
             {
-                int ip = idx[(i - 1 + count) % count], ic = idx[i], inx = idx[(i + 1) % count];
-                Vector2 a = _flat[ip], b = _flat[ic], c = _flat[inx];
-                if (Cross(b - a, c - b) <= areaEps) continue;
-                bool blocked = false;
-                for (int j = 0; j < count && !blocked; j++)
+                int j = i + span;
+                float most = float.MinValue;
+                for (int k = i + 1; k < j; k++)
                 {
-                    int k = idx[j];
-                    if (k == ip || k == ic || k == inx) continue;
-                    Vector2 p = _flat[k];
-                    if (p == a || p == b || p == c) continue;
-                    blocked = Cross(b - a, p - a) >= -areaEps && Cross(c - b, p - b) >= -areaEps && Cross(a - c, p - c) >= -areaEps;
+                    float least = MathF.Min(_best[i * n + k], _best[k * n + j]);
+                    if (least <= most) continue;
+                    least = MathF.Min(least, Height(polygon[i], polygon[k], polygon[j]));
+                    if (least > most) (most, _apex[i * n + j]) = (least, k);
                 }
-                if (blocked) continue;
-                _ears.Add((ip, ic, inx));
-                idx.RemoveAt(i);
-                clipped = true;
+                _best[i * n + j] = most;
             }
-            if (!clipped)
-            {
-                // Only slivers left (every corner flat, or nothing else will clip): done if it has no area.
-                if (PolygonArea(idx) <= areaEps * idx.Count) return true;
-                _ears.RemoveRange(start, _ears.Count - start);
-                return false;
-            }
-        }
-        if (idx.Count == 3 && Cross(_flat[idx[1]] - _flat[idx[0]], _flat[idx[2]] - _flat[idx[1]]) > areaEps)
-            _ears.Add((idx[0], idx[1], idx[2]));
-        return true;
-    }
+        Take(0, n - 1);
 
-    float PolygonArea(List<int> idx)
-    {
-        float area = 0f;
-        for (int i = 0; i < idx.Count; i++)
+        void Take(int i, int j)
         {
-            Vector2 p = _flat[idx[i]], q = _flat[idx[(i + 1) % idx.Count]];
-            area += p.X * q.Y - q.X * p.Y;
+            if (j - i < 2) return;
+            int k = _apex[i * n + j], a = polygon[i], b = polygon[k], c = polygon[j];
+            if (a != b && b != c && c != a) _pieces.Add((a, b, c));
+            Take(i, k);
+            Take(k, j);
         }
-        return MathF.Abs(area) * 0.5f;
-    }
-
-    /// <summary>When a cut can't be made cleanly: keep the polygon as a fan, or drop it. Counted for the tests.</summary>
-    void Fallback(List<int> polygon, bool keep)
-    {
-        Interlocked.Increment(ref _fallbacks);
-        if (!keep) return;
-        for (int i = 1; i + 1 < polygon.Count; i++)
-            if (polygon[0] != polygon[i] && polygon[i] != polygon[i + 1] && polygon[0] != polygon[i + 1])
-                _ears.Add((polygon[0], polygon[i], polygon[i + 1]));
     }
 
     static bool Less(Vector3 a, Vector3 b) => a.X != b.X ? a.X < b.X : a.Y != b.Y ? a.Y < b.Y : a.Z < b.Z;

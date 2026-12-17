@@ -23,8 +23,6 @@ namespace PlanetSurface.WeatherView;
 /// </summary>
 public partial class WeatherRig : Node3D, IWeatherScene
 {
-    public const int ParticleBudget = 5000;
-
     public Main Main;
     public WeatherSim Sim { get; private set; }
     public ForceModule Forces { get; } = new();
@@ -35,7 +33,6 @@ public partial class WeatherRig : Node3D, IWeatherScene
     public Camera3D Camera => Main.Camera;
     public Vector3 ToSun => Main.Sky.ToSun;
     public float CloudBaseY => Main.Sky.Air.CloudBase;
-    public IReadOnlyList<Hazard> Hazards => Sim?.Hazards ?? (IReadOnlyList<Hazard>)Array.Empty<Hazard>();
     public Vector2 Wind2D => Sim?.Current.Wind ?? Vector2.Zero;
     public string ArchetypeId { get; private set; } = "temperate";
 
@@ -101,9 +98,9 @@ public partial class WeatherRig : Node3D, IWeatherScene
     {
         _world = world;
         ArchetypeId = ArchetypeFor(world.Spec);
-        Sim = new WeatherSim(Data, ArchetypeId, world.Spec.Seed, WeatherKind.Clouds)
+        Sim = new WeatherSim(Data, ArchetypeId, world.Spec.Seed, WeatherKind.Clouds, baseC: (float)world.Map.Climate.BaseC)
         {
-            GroundHeight = (x, z) => world.GroundHeight(Mathx.WrapX(x, world.Width), Mathx.Wrap(z, world.Height)),
+            GroundHeight = (x, z) => world.Terrain.Natural(x, z),
         };
         Forces.Wind = Sim.WindAt;
         if (!_registered)
@@ -239,7 +236,7 @@ public partial class WeatherRig : Node3D, IWeatherScene
         GroundCover g = Sim.Ground;
         RenderingServer.GlobalShaderParameterSet("weather_wind", new Vector4(dir.X, dir.Y, speed, _windTravel));
         RenderingServer.GlobalShaderParameterSet("weather_ground", new Vector4(g.Wetness, g.Snow, g.Dust, c.Solar));
-        Vector3 flash = _lightning.FlashDirection;
+        Vector3 flash = _lightning.FlashAt; // where the cloud is lit from, in the world
         RenderingServer.GlobalShaderParameterSet("weather_flash", new Vector4(flash.X, flash.Y, flash.Z, _lightning.Flash));
         Main.Sfx.SetWeather(speed, c.Rain, _shelter);
     }
@@ -248,7 +245,7 @@ public partial class WeatherRig : Node3D, IWeatherScene
     {
         // Only someone at or below the ground's surface can be under rock: a pit, a cave, a
         // building. Above it nothing shelters you, and asking would generate terrain on this thread.
-        if (at.Y > Main.World.GroundHeight(Mathx.WrapX(at.X, Main.World.Width), Mathx.Wrap(at.Z, Main.World.Height)) + 2.5f) return false;
+        if (at.Y > Main.World.Terrain.Natural(at.X, at.Z) + 2.5f) return false;
         // Only chunks the streamer has already built are read: one that isn't loaded is open sky
         // (everything above the meshed range is), and generating it here would hitch the frame.
         var store = Main.World.Terrain.Store;
@@ -269,7 +266,7 @@ public partial class WeatherRig : Node3D, IWeatherScene
         foreach (Emitter e in _emitters)
             if (e.Node.Visible && e.Node.Emitting) count += (int)MathF.Round(e.Node.Amount * e.Node.AmountRatio);
         foreach (TornadoFx t in _tornadoes.Values) count += t.ActiveParticles();
-        return count + _lightning.ActiveParticles();
+        return count;
     }
 
     // ---- Keys -----------------------------------------------------------------------------
@@ -291,8 +288,7 @@ public partial class WeatherRig : Node3D, IWeatherScene
         }
         else if (key == Key.L)
         {
-            Sim.StartStrike(HazardKind.Lightning, Main.Player.GlobalPosition + Main.Player.LookDirection * 60f);
-            Main.Hud.Toast("A strike is charging ahead of you", Hud.Caution);
+            Sim.Strike(HazardKind.Lightning, Main.Player.GlobalPosition + Main.Player.LookDirection * 60f);
         }
         else if (key == Key.O)
         {

@@ -3,42 +3,6 @@ using System.Collections.Generic;
 
 namespace GalHack.Items.Deposits;
 
-/// <summary>Seeded hashing and lumpy value noise: deterministic on every machine.</summary>
-static class Rng
-{
-    public static ulong Mix(ulong x)
-    {
-        x += 0x9E3779B97F4A7C15UL;
-        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
-        x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
-        return x ^ (x >> 31);
-    }
-
-    public static ulong Of(ulong seed, long a, long b = 0, long c = 0) =>
-        Mix(seed ^ Mix((ulong)a ^ Mix((ulong)b * 0x632BE59BD9B4E019UL ^ Mix((ulong)c))));
-
-    public static double Unit(ulong h) => (h >> 11) * (1.0 / (1UL << 53));
-
-    /// <summary>A stable hash of a string (string.GetHashCode changes every run).</summary>
-    public static ulong OfText(string s)
-    {
-        ulong h = 14695981039346656037UL;
-        foreach (char c in s) h = (h ^ c) * 1099511628211UL;
-        return Mix(h);
-    }
-}
-
-/// <summary>A stream of seeded random numbers.</summary>
-sealed class Dice
-{
-    readonly ulong _seed;
-    long _n;
-    public Dice(ulong seed) => _seed = seed;
-    public double Next() => Rng.Unit(Rng.Of(_seed, _n++));
-    public double Range(double lo, double hi) => lo + (hi - lo) * Next();
-    public int Int(int lo, int hiInclusive) => lo + (int)Math.Min(hiInclusive - lo, Math.Floor(Next() * (hiInclusive - lo + 1)));
-}
-
 /// <summary>Smooth 3D value noise in -1..1 at a given wavelength: the lumpy outline of an ore body.</summary>
 sealed class Lumps
 {
@@ -56,7 +20,7 @@ sealed class Lumps
         x *= _inv; y *= _inv; z *= _inv;
         long ix = (long)Math.Floor(x), iy = (long)Math.Floor(y), iz = (long)Math.Floor(z);
         double fx = S(x - ix), fy = S(y - iy), fz = S(z - iz);
-        double L(long dx, long dy, long dz) => Rng.Unit(Rng.Of(_seed, ix + dx, iy + dy, iz + dz)) * 2 - 1;
+        double L(long dx, long dy, long dz) => Hash.Unit(Hash.Of(_seed, ix + dx, iy + dy, iz + dz)) * 2 - 1;
         double x00 = Lerp(L(0, 0, 0), L(1, 0, 0), fx), x10 = Lerp(L(0, 1, 0), L(1, 1, 0), fx);
         double x01 = Lerp(L(0, 0, 1), L(1, 0, 1), fx), x11 = Lerp(L(0, 1, 1), L(1, 1, 1), fx);
         return Lerp(Lerp(x00, x10, fy), Lerp(x01, x11, fy), fz);

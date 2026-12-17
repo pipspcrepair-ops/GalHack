@@ -7,6 +7,8 @@ using Godot;
 using Slice.Game;
 using Slice.Player;
 using WeatherKind = Weather.Model.WeatherKind;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -14,7 +16,8 @@ namespace Slice.Tests;
 /// Crouching, on a fresh random world, through the game's own keys: hold Ctrl and the eye eases
 /// down while the capsule shortens and the walk slows; a 1.2 m passage can't be walked standing and
 /// is walked crouched; under it, letting go of Ctrl doesn't stand you up (no room) until you are out
-/// from under; a crouched hop is low, and the jetpack still lifts a crouched body.
+/// from under; a crouched hop is low, and the jetpack still lifts a crouched body; and in shallow
+/// water a crouch goes down and stays there, steady, never setting you swimming.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/CrouchTest.tscn
 /// </summary>
@@ -24,7 +27,6 @@ public partial class CrouchTest : Node
     Game.Game _game;
     Driver _drive;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     Survivor S => _game.Survivor;
@@ -34,13 +36,7 @@ public partial class CrouchTest : Node
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -55,17 +51,11 @@ public partial class CrouchTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     /// <summary>Waits until a condition holds, for at most this many ticks.</summary>
     static IEnumerable<int> Until(Func<bool> done, int ticks)
@@ -75,7 +65,7 @@ public partial class CrouchTest : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = false, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = false, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -85,7 +75,7 @@ public partial class CrouchTest : Node
         // Out of the cryopod and up the bunker's stairs to the surface, on foot.
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(40)) yield return x;
-        foreach (int x in _drive.WalkTo(_game.Bunker.CryoFront, 0.3f, 10f)) yield return x;
+        foreach (int x in _drive.WalkTo(_game.PodOf(_game.Local).Front, 0.3f, 10f)) yield return x;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
 
         // A level pad with a 1.2 m passage in a bulkhead, on flat ground near the way out.
@@ -115,7 +105,7 @@ public partial class CrouchTest : Node
             $"Ctrl crouches: the capsule shortens to {S.CapsuleHeight:F2} m (the body's stuck-check shape {S.Body.Shape.Height:F2} m)");
         Check(falling && eyes.Any(e => e > Survivor.CrouchEyeHeight + 0.15f && e < Survivor.EyeHeight - 0.15f) && Mathf.Abs(eyes[^1] - Survivor.CrouchEyeHeight) < 0.02f,
             $"the eye eases down, not in one jump: {string.Join(" ", eyes.Take(8).Select(e => e.ToString("F2")))} ... {eyes[^1]:F2} m");
-        Check(_game.Target.Crouched, "wildlife is told: the player's target is crouched");
+        Check(_game.Local.Target.Crouched, "wildlife is told: the player's target is crouched");
 
         // ---- Crouch-walking is slow ------------------------------------------------------------------
         Keys.Hold(Key.W);
@@ -153,7 +143,7 @@ public partial class CrouchTest : Node
             if (Z < rig.Near && Z > rig.Far) crouchedAllTheWay &= S.Crouched;
             lowest = MathF.Min(lowest, S.Body.WorldPosition.Y - rig.Top);
         }
-        Check(Z < rig.Far - 1.5f && crouchedAllTheWay, $"crouched, it walks the whole passage and out the far end (z {Z:F2}, end {rig.Far:F2}); lowest feet {lowest:F2} m over the pad");
+        Check(Z < rig.Far - 1.5f && crouchedAllTheWay, $"crouched, it walks the whole passage and out the far end (z {Z:F2}, end {rig.Far:F2}); lowest feet {lowest:F2} m over the pad{(Z < rig.Far - 1.5f ? "" : $"; in the way: {InTheWay()}")}");
 
         // ---- Back in, then let go of Ctrl: no room to stand ----------------------------------------------
         Keys.Hold(Key.W, false);
@@ -204,6 +194,59 @@ public partial class CrouchTest : Node
         foreach (int x in Until(() => S.Body.OnFloor, 600)) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
         Check(S.Body.OnFloor && !S.Crouched && Mathf.IsEqualApprox(S.CapsuleHeight, Survivor.Height), "landed with Ctrl let go: standing, nothing stuck");
+
+        // ---- Crouching in shallow water: down and steady, never set swimming or floated off ----------------
+        GalHack.Physics.IWaterField dry = _game.Zone.Physics.Water;
+        foreach (float depth in new[] { 0.6f, 0.85f, 1.05f })
+        {
+            _game.Zone.Physics.Water = new StillWater(rig.Top + depth);
+            S.PlaceOutside(rig.Start.ToNumerics());
+            foreach (int x in _drive.Wait(60)) yield return x;
+            Keys.Hold(Key.Ctrl);
+            foreach (int x in _drive.Wait(90)) yield return x;
+            float eyeLo = float.MaxValue, eyeHi = float.MinValue, feetLo = float.MaxValue, feetHi = float.MinValue;
+            bool down = true, swam = false;
+            for (int i = 0; i < 120; i++)
+            {
+                yield return 0;
+                down &= S.Crouched;
+                swam |= S.Legs.Swimming;
+                eyeLo = MathF.Min(eyeLo, S.EyeAbove); eyeHi = MathF.Max(eyeHi, S.EyeAbove);
+                feetLo = MathF.Min(feetLo, S.WorldFeet.Y); feetHi = MathF.Max(feetHi, S.WorldFeet.Y);
+            }
+            Keys.ReleaseAll();
+            foreach (int x in _drive.Wait(30)) yield return x;
+            Check(down && !swam && eyeHi - eyeLo < 0.01f && feetHi - feetLo < 0.02f && Mathf.Abs(eyeHi - Survivor.CrouchEyeHeight) < 0.03f,
+                $"crouched in {depth:F2} m of still water it stays down and steady: never swimming, the eye at {eyeLo:F2} to {eyeHi:F2} m, the feet within {(feetHi - feetLo) * 100f:F1} cm");
+        }
+        _game.Zone.Physics.Water = dry;
+    }
+
+    /// <summary>What solid stands just ahead of the body, -Z (when a walk stops short).</summary>
+    string InTheWay()
+    {
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new SphereShape3D { Radius = 0.6f },
+            Transform = new Transform3D(Basis.Identity, S.WorldFeet + new Vector3(0f, 0.6f, -0.5f)),
+            CollisionMask = uint.MaxValue,
+        };
+        var names = new List<string>();
+        foreach (var hit in _game.Zone.GetWorld3D().DirectSpaceState.IntersectShape(query, 8))
+            if (hit["collider"].AsGodotObject() is Node n) names.Add(n.GetPath().ToString());
+        return names.Count == 0 ? "nothing in the scene's physics" : string.Join(", ", names.Distinct());
+    }
+
+    /// <summary>A sheet of still water at one level everywhere (the shallows a crouch is tried in).</summary>
+    sealed class StillWater : GalHack.Physics.IWaterField
+    {
+        readonly float _level;
+        public StillWater(float level) => _level = level;
+        public bool SurfaceAt(System.Numerics.Vector3 point, out float surface)
+        {
+            surface = _level;
+            return true;
+        }
     }
 
     /// <summary>Taps jump on the ground and reports how high the feet rose.</summary>

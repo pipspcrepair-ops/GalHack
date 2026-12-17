@@ -197,8 +197,8 @@ public sealed class LandformMix
 
         // One landform throughout: the variant's own single-landform worlds (an archipelago
         // world when the planet rolled the archipelago modifier).
-        float singleRoll = rng.NextFloat();
-        int singlePick = rng.Next(1 << 16);
+        float singleRoll = rng.Float();
+        int singlePick = rng.Below(1 << 16);
         if (def.SingleLandforms.Length > 0 && singleRoll < def.SingleChance)
         {
             Landform only = spec.Has(Modifier.Archipelago) && Array.IndexOf(def.SingleLandforms, Landform.Archipelago) >= 0
@@ -208,7 +208,7 @@ public sealed class LandformMix
         }
 
         // How many: two to five, three the most common.
-        float c = rng.NextFloat();
+        float c = rng.Float();
         int count = c < 0.3f ? 2 : c < 0.63f ? 3 : c < 0.87f ? 4 : 5;
 
         var weights = new float[LandformInfo.Count];
@@ -334,7 +334,7 @@ public sealed class LandformMix
         float total = 0f;
         for (int i = 0; i < weights.Length; i++)
             if (weights[i] > 0f && allowed((Landform)i)) total += squared ? weights[i] * weights[i] : weights[i];
-        float r = rng.NextFloat() * total;
+        float r = rng.Float() * total;
         Landform last = Landform.Plains;
         for (int i = 0; i < weights.Length; i++)
         {

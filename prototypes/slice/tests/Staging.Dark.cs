@@ -49,6 +49,21 @@ public sealed partial class Staging
         return Enumerable.Range(0, 48).Select(i => i / 48.0).OrderBy(t => (highest ? -1f : 1f) * sky.SunAt(t).Y).First();
     }
 
+    /// <summary>
+    /// The hour the sun stands a degree over the horizon as it rises (or, <paramref name="setting"/>, as it sets), read off the sky's
+    /// own track from noon; where it never comes that low, the hour it is lowest on that side of noon.
+    /// </summary>
+    public static double SunUp(Game.Game game, bool setting)
+    {
+        const int Steps = 2000;
+        var sky = game.Zone.Sky;
+        float[] up = Enumerable.Range(0, Steps).Select(k => sky.SunAt(k / (double)Steps).Y).ToArray();
+        int noon = Array.IndexOf(up, up.Max()), way = setting ? 1 : -1, at = noon;
+        for (int k = 1; k < Steps / 2 && up[at] >= MathF.Sin(Mathf.DegToRad(1f)); k++)
+            if (up[(noon + way * k + Steps) % Steps] < up[at]) at = (noon + way * k + Steps) % Steps;
+        return at / (double)Steps;
+    }
+
     float _gpuTotal;
     int _gpuFrames;
 
@@ -95,9 +110,9 @@ public sealed partial class Staging
     {
         var zone = _game.Zone;
         zone.Weather.Sim.Snap(WeatherKind.Clear);
-        zone.Sky.Paused = true;
+        zone.Game.ClockScale = 0;
         GD.Print($"DARK world {_game.World}");
-        zone.Sky.TimeOfDay = HighSun(_game);
+        Harness.TimeOfDay(zone, HighSun(_game));
         string only = _args.GetValueOrDefault("only", "");
 
         if (only is "" or "cave" && NearestCave(_game) is { } cave)
@@ -107,9 +122,9 @@ public sealed partial class Staging
             way = way.Normalized();
             Vector3 Eye(int i) => line[i] + Vector3.Up * 1.2f;
             Vector3 outside = cave.Mouth + way * 9f;
-            outside = outside with { Y = zone.GroundAt(outside.X, outside.Z).Y + 1.7f };
+            outside = outside with { Y = zone.Grounds.Natural(outside.X, outside.Z) + 1.7f };
             foreach (int x in DarkAt(outside, Eye(line.Length / 3))) yield return x;
-            zone.Sky.TimeOfDay = HighSun(_game);
+            Harness.TimeOfDay(zone, HighSun(_game));
             foreach (int x in _drive.Wait(30)) yield return x;
             DarkShot("cave-from-outside");
             int steps = line.Length - 1;
@@ -127,21 +142,21 @@ public sealed partial class Staging
             _game.Torch.Visible = false;
             foreach (int x in DarkAt(Eye(steps / 3), Eye(0))) yield return x;
             DarkShot("cave-looking-out");
-            zone.Sky.TimeOfDay = HighSun(_game, highest: false);
+            Harness.TimeOfDay(zone, HighSun(_game, highest: false));
             foreach (int x in _drive.Wait(30)) yield return x;
             foreach (int x in DarkAt(Eye(steps - 1), Eye(steps))) yield return x;
             DarkShot("cave-deep-midnight");
-            zone.Sky.TimeOfDay = HighSun(_game);
+            Harness.TimeOfDay(zone, HighSun(_game));
         }
         else GD.Print("DARK no cave mouth on this world");
 
         // A sealed room in the nearest place that has one.
         _game.FixedCamera = null;
-        foreach (PoiSite site in zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance.Blocks.Min.Y < -4).OrderBy(s => _game.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(6))
+        foreach (PoiSite site in zone.Planet.Pois.Where(s => s != _game.Bunker.Poi && s.Instance is { } i && i.Blocks.Min.Y < -4).OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)).Take(6))
         {
             foreach (int x in GoTo(site, Gate(site) + Vector3.Up * 0.1f)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
-            Place p = _game.Places.PlaceOf(site);
+            Place p = _game.Zone.Places.PlaceOf(site);
             if (p == null) continue;
             // The field reaches 32 m up and down: look for it from the bottom of the place.
             Int3 deepest = p.Nav().Reachable(p.Inst.Layout.EntranceCell).OrderBy(c => c.Y).First();
@@ -170,19 +185,19 @@ public sealed partial class Staging
 
         if (only == "room") yield break;
         Vector3 open = _game.Bunker.Ahead(10f);
-        open.Y = zone.GroundAt(open.X, open.Z).Y + 1.7f;
+        open.Y = zone.Grounds.Natural(open.X, open.Z) + 1.7f;
         foreach (int x in DarkAt(open, _game.Bunker.Ahead(90f) + Vector3.Up * 2f)) yield return x;
         DarkShot("open-noon");
-        zone.Sky.TimeOfDay = HighSun(_game, highest: false);
+        Harness.TimeOfDay(zone, HighSun(_game, highest: false));
         foreach (int x in DarkAt(open, _game.Bunker.Ahead(90f) + Vector3.Up * 2f)) yield return x;
         DarkShot("open-midnight");
-        zone.Sky.TimeOfDay = HighSun(_game);
+        Harness.TimeOfDay(zone, HighSun(_game));
 
         _game.FixedCamera = null;
 
         // A tunnel dug into the ground, slanting down from where the land is level, looking along it.
         Vector3 start = _game.Bunker.Ahead(14f);
-        start.Y = zone.GroundAt(start.X, start.Z).Y;
+        start.Y = zone.Grounds.Natural(start.X, start.Z);
         Vector3 down = (_game.Bunker.Ahead(15f) - _game.Bunker.Ahead(14f)).Normalized() + Vector3.Down * 0.55f;
         down = down.Normalized();
         foreach (int x in DarkAt(start + Vector3.Up * 1.7f, start + down * 6f)) yield return x;
@@ -204,20 +219,20 @@ public sealed partial class Staging
 
         // A vessel's own dark, with the field off as it is in orbit: the same sealed box, lit by its own bake or not at all.
         Vector3 shell = _game.Bunker.Ahead(34f);
-        shell.Y = zone.GroundAt(shell.X, shell.Z).Y + 8f;
-        var plan = new System.Text.StringBuilder("schema galhack.blueprint\nversion 1\nname \"Shell\"\ngrid large\nmode base\ngravity off\n");
-        for (int y = 0; y <= 3; y++)
+        shell.Y = zone.Grounds.Natural(shell.X, shell.Z) + 8f;
+        var plan = new System.Text.StringBuilder("schema galhack.blueprint\nversion 1\nname \"Shell\"\ngrid 1m\nmode base\ngravity off\n");
+        for (int y = 0; y <= 4; y++)
         for (int z = -3; z <= 3; z++)
         for (int bx = -3; bx <= 3; bx++)
-            if (y == 0 || y == 3 || Math.Abs(bx) == 3 || Math.Abs(z) == 3) plan.Append($"block {bx} {y} {z} {(y == 2 && z == -3 && bx == 0 ? "glass" : "steel")}\n");
+            if (y == 0 || y == 4 || Math.Abs(bx) == 3 || Math.Abs(z) == 3) plan.Append($"block {bx} {y} {z} {(y == 2 && z == -3 && bx == 0 ? "glass-plated" : "iron-plated")}\n");
         plan.Append("block 2 1 2 core\n");
         var built = GalHack.Structures.Blueprint.Load(plan.ToString(), zone.Data.Catalogue, out List<string> planErrors);
         if (built == null) GD.Print($"DARK shell: {string.Join("; ", planErrors)}");
         else
         {
-            var box = Slice.Vessels.Vessel.SpawnBase(zone, built, shell.ToNumerics(), 0f);
-            Vector3 inside = box.ToWorld(new System.Numerics.Vector3(0f, 3.2f, 3f));
-            foreach (int x in DarkAt(inside, box.ToWorld(new System.Numerics.Vector3(0f, 4f, -6f)))) yield return x;
+            var box = Slice.Vessels.Vessel.SpawnBase(zone, TestRows.Ours(built), shell.ToNumerics(), 0f);
+            Vector3 inside = box.ToWorld(new System.Numerics.Vector3(0f, 1.6f, 1.5f));
+            foreach (int x in DarkAt(inside, box.ToWorld(new System.Numerics.Vector3(0f, 2f, -3f)))) yield return x;
             zone.Light.Active = false;
             foreach (int x in _drive.Wait(30)) yield return x;
             DarkShot("vessel-own-dark-field-off");
@@ -230,10 +245,10 @@ public sealed partial class Staging
 
         // The start.
         Vector3 room = _game.Bunker.RoomCentre + Vector3.Up * 1.55f;
-        foreach (int x in DarkAt(room, _game.Bunker.CryoStand + Vector3.Up * 1.2f)) yield return x;
-        zone.Sky.TimeOfDay = HighSun(_game);
+        foreach (int x in DarkAt(room, _game.PodOf(_game.Local).Stand + Vector3.Up * 1.2f)) yield return x;
+        Harness.TimeOfDay(zone, HighSun(_game));
         foreach (int x in _drive.Wait(90)) yield return x;
-        GD.Print($"DARK bunker lights: {string.Join(", ", SkyLit.Lights.Where(l => l.GlobalPosition.DistanceTo(room) < 12f).Select(l => $"{l.Name} {l.Visible} {l.LightEnergy:F1}"))}");
+        GD.Print($"DARK bunker lights: {string.Join(", ", SkyLit.LightsOf(SkyLit.WorldOf(_game.Zone)).Where(l => l.GlobalPosition.DistanceTo(room) < 12f).Select(l => $"{l.Name} {l.Visible} {l.LightEnergy:F1}"))}");
         DarkShot("bunker");
         foreach (int x in DarkAt(room, _game.Bunker.Door + Vector3.Up * 1.2f)) yield return x;
         DarkShot("bunker-to-door");

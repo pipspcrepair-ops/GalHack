@@ -7,6 +7,8 @@ using DiegeticUi.Logic;
 using DiegeticUi.Screens;
 using DiegeticUi.World;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace DiegeticUi.Tests;
 
@@ -21,7 +23,6 @@ namespace DiegeticUi.Tests;
 /// </summary>
 public partial class UiTest : Node
 {
-    int _failures;
     Main _main;
     Drive _drive;
     bool Headless => DisplayServer.GetName() == "headless";
@@ -61,8 +62,8 @@ public partial class UiTest : Node
             Fail($"exception: {e}");
         }
         Engine.TimeScale = 1;
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- View-models ------------------------------------------------------------------------
@@ -642,15 +643,5 @@ public partial class UiTest : Node
 
     static bool Near(double a, double b) => Math.Abs(a - b) < 1e-9;
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

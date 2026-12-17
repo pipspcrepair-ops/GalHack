@@ -38,20 +38,20 @@ public sealed partial class Staging
         return s.Instance.Growth.Any(g => g.Cell.X == c.X && g.Cell.Z == c.Z);
     }
 
-    Vector3 Feet(Vector3 at) => at with { Y = _game.Zone.GroundAt(at.X, at.Z).Y + 0.2f };
+    Vector3 Feet(Vector3 at) => at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) + 0.2f };
 
     IEnumerable<int> Natural()
     {
         var planet = _game.Zone.Planet;
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.38);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         GD.Print($"NAT world {_game.World}");
         Vector3 start = _game.Survivor.WorldFeet;
 
         // A ruin that grew trees, nearest first; the camera lifted a little, far enough back to take in the land round it.
-        PoiSite site = planet.Pois.Where(s => Grown(s) > 0).OrderBy(s => _game.Places.DistanceTo(s, start)).FirstOrDefault()
-            ?? planet.Pois.OrderBy(s => _game.Places.DistanceTo(s, start)).First();
+        PoiSite site = planet.Pois.Where(s => Grown(s) > 0).OrderBy(s => _game.Zone.Places.DistanceTo(s, start)).FirstOrDefault()
+            ?? planet.Pois.OrderBy(s => _game.Zone.Places.DistanceTo(s, start)).First();
         GD.Print($"NAT ruin {site.Family.Id} {site.Instance.State} {site.Instance.Age}, {Grown(site)} trees, biome {planet.Palette.BiomeAt(site.Origin.X, site.Origin.Z)}, {planet.Pois.Count(s => Grown(s) > 0)} of {planet.Pois.Count} places grew trees");
         Vector3 gate = Gate(site);
         Int3 size = site.Instance.Blocks.Size, f = site.Instance.Layout.EntranceFacing.Vec();
@@ -152,8 +152,8 @@ public sealed partial class Staging
     /// <summary>Holds the tool on a point and snaps the moment a burst of chips is in the air.</summary>
     IEnumerable<int> Chips(Vector3 at, string name)
     {
-        at = at with { Y = _game.Zone.GroundAt(at.X, at.Z).Y - 0.3f };
-        var debris = _game.Tool.Debris;
+        at = at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.3f };
+        var debris = _game.Tool.Zone.Dust;
         int before = debris.Bursts;
         foreach (int x in _drive.HoldPrimary(at, 300, () => debris.Bursts > before)) yield return x;
         _game.Controls.Primary = true;

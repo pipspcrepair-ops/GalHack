@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using Godot;
 
 namespace GalHack.SkyCheck;
@@ -17,7 +15,7 @@ namespace GalHack.SkyCheck;
 ///   sky's sphere, which leaves a hole and rings at each axis).
 ///
 /// Headless runs draw nothing, so a gate scene that needs pictures starts itself again in a
-/// window placed off-screen (<see cref="RelaunchWindowed"/>), and passes on what it prints and its
+/// window placed off-screen (<see cref="GalHack.Testing.Windowed.Relaunch"/>), and passes on what it prints and its
 /// exit code. Every prototype with a sky of its own compiles this file in and has a
 /// <c>tests/SkySeamTest.tscn</c>.
 /// </summary>
@@ -270,48 +268,6 @@ public static class SkySeams
         }
         return failures;
     }
-
-    // ---- Running windowed from a headless gate ------------------------------------------------
-
-    /// <summary>
-    /// In a headless run, starts this scene again in a window placed off-screen, with the same
-    /// arguments, passes on what it prints and returns its exit code (1 if it ran too long).
-    /// Returns null when already windowed: the caller does the work itself.
-    /// </summary>
-    public static int? RelaunchWindowed(Node scene, int timeoutSeconds = 400)
-    {
-        if (DisplayServer.GetName() != "headless") return null;
-        var start = new ProcessStartInfo(OS.GetExecutablePath())
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (string a in new[] { "--path", ProjectSettings.GlobalizePath("res://"), scene.SceneFilePath, "--" })
-            start.ArgumentList.Add(a);
-        foreach (string a in OS.GetCmdlineUserArgs()) start.ArgumentList.Add(a);
-        var lines = new ConcurrentQueue<string>();
-        using var process = Process.Start(start);
-        if (process == null)
-        {
-            GD.Print("FAIL  could not start the windowed run");
-            return 1;
-        }
-        process.OutputDataReceived += (_, e) => { if (e.Data != null) lines.Enqueue(e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data != null && (e.Data.Contains("ERROR") || e.Data.Contains("FAIL"))) lines.Enqueue(e.Data); };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        bool done = process.WaitForExit(timeoutSeconds * 1000);
-        if (!done) process.Kill(entireProcessTree: true);
-        process.WaitForExit();
-        while (lines.TryDequeue(out string line)) GD.Print(line);
-        if (!done)
-        {
-            GD.Print($"FAIL  the windowed run took over {timeoutSeconds} s");
-            return 1;
-        }
-        return process.ExitCode;
-    }
 }
 
 /// <summary>
@@ -333,7 +289,7 @@ public abstract partial class SkySeamCheck : Node
 
     public override async void _Ready()
     {
-        if (SkySeams.RelaunchWindowed(this) is int code)
+        if (GalHack.Testing.Windowed.Relaunch(this) is int code)
         {
             GetTree().Quit(code);
             return;

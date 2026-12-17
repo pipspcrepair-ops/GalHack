@@ -19,6 +19,8 @@ using N = System.Numerics;
 using SInt3 = GalHack.Structures.Int3;
 using Structure = GalHack.Structures.Structure;
 using TInt3 = TerrainDigging.Terrain.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace CapitalBase.Tests;
 
@@ -38,7 +40,6 @@ public partial class CapitalTest : Node
     CapitalWorld _w;
     SaveGame _save;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly List<RescueInfo> _rescues = new();
     readonly List<ImpactInfo> _impacts = new();
@@ -50,8 +51,8 @@ public partial class CapitalTest : Node
     Craft Prospector => _w.CraftById("prospector");
     Craft Outpost => _w.CraftById("outpost");
 
-    /// <summary>Bastion's landing pad, in its own frame: the middle of the roof aft of the tower.</summary>
-    static readonly N.Vector3 Pad = new(0f, 7f, 6f);
+    /// <summary>Bastion's landing pad, in its own frame: the middle of its hall's roof.</summary>
+    static readonly N.Vector3 Pad = new(-0.5f, 5.5f, 2.5f);
 
     public override void _Ready()
     {
@@ -74,35 +75,20 @@ public partial class CapitalTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0
-            ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
-            : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0
+            ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)"
+            : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        if (_failures == 0 && _saveDir != null && Directory.Exists(_saveDir)) Directory.Delete(_saveDir, true); // test scratch only
+        if (Checks.Failures == 0 && _saveDir != null && Directory.Exists(_saveDir)) Directory.Delete(_saveDir, true); // test scratch only
         // C# wrappers the run dropped (collision results, rebuilt hull shapes) are finalized now,
         // while the engine is whole, not by the finalizer thread racing its teardown: that race
         // crashed the exit (0xC0000005 in GodotObject.Finalize) after every check had passed.
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok)
-        {
-            _passes++;
-            GD.Print($"  ok    {what}");
-        }
-        else Fail(what);
-    }
-
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"  FAIL  {what}");
-    }
 
     // ==== Pure rules ===============================================================================
 
@@ -156,10 +142,10 @@ public partial class CapitalTest : Node
         Check(CutFree.Plan(new[] { above }, 0f, rules, Flat).Cells.Count == 0, "a hull standing clear of the ground cuts nothing");
         Verdict Rock(TInt3 c) => c.Y < 10 ? Verdict.Bedrock : Verdict.AlreadyAir;
         CutPlan refused = CutFree.Plan(new[] { buried }, 0f, rules, Rock);
-        Check(!refused.Ok && refused.Refusal.Contains("bedrock"), $"keyed into bedrock: refused ({refused.Refusal})");
+        Check(!refused.Ok && refused.Refusal.Contains("BEDROCK"), $"keyed into bedrock: refused ({refused.Refusal})");
         var deep = new BlockBox(new N.Vector3(0.5f, -60f, 0.5f), N.Quaternion.Identity, new N.Vector3(1f), 0f);
         CutPlan tooDeep = CutFree.Plan(new[] { deep }, 0f, rules, Flat);
-        Check(!tooDeep.Ok && tooDeep.Refusal.Contains("buried"), "buried 70 m deep: refused, nothing cut");
+        Check(!tooDeep.Ok && tooDeep.Refusal.Contains("BURIED"), "buried 70 m deep: refused, nothing cut");
     }
 
     // ==== The world ================================================================================
@@ -178,7 +164,7 @@ public partial class CapitalTest : Node
         Check(_w.Spots.Count >= 4, $"planet built in {_w.PlanetBuildMs:F0} ms; {_w.Patch.ChunkCount} voxel chunks around the site; landing spots: {string.Join("; ", _w.Spots)}");
 
         Spot a = _w.Spots[0];
-        _w.SpawnBase("outpost", "outpost.gbp", _w.Spots[3].Flat, 0.6f);
+        _w.SpawnBase("outpost", "prototypes/slice/data/blueprints/outpost.gbp", _w.Spots[3].Flat, 0.6f);
         _w.SpawnFlying("bastion", "bastion.gbp", new N.Vector3(a.X, a.Ground + 45f, a.Z), 0f);
         _w.Spawn("prospector", "prospector.gbp", N.Vector3.Zero, N.Quaternion.Identity);
         _w.DockAt(Prospector, Bastion, Pad, 0f);
@@ -186,7 +172,7 @@ public partial class CapitalTest : Node
         _w.SetAutoTransmit(Prospector, true);
         for (int i = 0; i < 3; i++) yield return 0;
         Check(Outpost.State == CraftState.Anchored && Bastion.State == CraftState.Flying && Prospector.State == CraftState.Docked,
-            $"Outpost 2 set into the ground as a base ({Outpost.Structure.Count} blocks), Bastion 7 flying ({Bastion.Structure.Count} blocks, {Bastion.Tonnes:F0} t), Prospector 3 parked on its pad");
+            $"Outpost 2 set into the ground as a base ({Outpost.Structure.BlockCount} blocks), Bastion 7 flying ({Bastion.Structure.BlockCount} blocks, {Bastion.Tonnes:F0} t), Prospector 3 parked on its pad");
         Conserved("spawned");
         foreach (int x in Reload("the start")) yield return x;
 
@@ -209,14 +195,13 @@ public partial class CapitalTest : Node
         Craft b = Bastion;
         LandingGear gear = b.Vessel.Gear;
         gear.Probe(_w.Physics, b.Body);
-        var clearances = Enumerable.Range(0, gear.Count).Where(i => gear.FootFound[i])
-            .Select(i => b.Body.ToParent(gear.Leg(i).Hip).Y - gear.Leg(i).Length - gear.FootGround[i].Y).ToList();
-        float lowest = clearances.Min(), highest = clearances.Max();
-        int standing = clearances.Count(c => c <= 0.25f);
-        bool onGear = lowest <= 0.25f && n == 1;
-        Check(b.State == CraftState.Landed && b.Tilt < 12.01f * Mathf.Pi / 180f && (n > 1 || onGear),
-            $"landed on uneven ground: settled at {b.Tilt * 180f / Mathf.Pi:F1}° (gear allows 12°), its feet {lowest:F2} to {highest:F2} m off the ground under them, " +
-            (n == 1 ? "standing on its gear" : $"{standing} of six feet on the ground, beside foundation pylons from earlier cycles that reach as low as its feet"));
+        // Each telescoping leg reaches its own ground: the feet that touch stand on it, however uneven.
+        var legs = Enumerable.Range(0, gear.Count).Where(i => gear.FootFound[i]).ToList();
+        int standing = legs.Count(gear.Touching);
+        float longest = legs.Count == 0 ? 0f : legs.Max(gear.Reach), shortest = legs.Count == 0 ? 0f : legs.Min(gear.Reach);
+        Check(b.State == CraftState.Landed && b.Tilt < 12.01f * Mathf.Pi / 180f && (n > 1 || gear.Attached),
+            $"landed on uneven ground at {b.Tilt * 180f / Mathf.Pi:F1}°, legs out {shortest:F2} to {longest:F2} m, " +
+            (n == 1 ? $"attached on its gear ({standing} of {gear.Count} feet on their own ground)" : $"{standing} of {gear.Count} feet on the ground, beside foundation pylons from earlier cycles that reach as low as its feet"));
         Check(Prospector.State == CraftState.Docked && Prospector.Pin.Host == b.Body && PadPoseKept(),
             "Prospector 3 rode the flight and the landing on the pad, its pose on the pad unchanged to the bit");
         Conserved("landed");
@@ -250,16 +235,16 @@ public partial class CapitalTest : Node
         foreach (int x in Farm(n)) yield return x;
         foreach (int x in Reload($"cycle {n}, farmed and parked")) yield return x;
 
-        // 6. Back to capital mode.
+        // 6. Back to flight mode.
         b = Bastion;
         was = HealthOf(b);
         before = Fingerprint(b);
-        reply = _w.SwitchMode(b, CoreMode.Capital);
+        reply = _w.SwitchMode(b, CoreMode.Flight);
         yield return 0;
         Check(!b.IsBase && Fingerprint(b) == before && HealthOf(b) == was,
-            $"capital mode again: every block unchanged, storage, power and life support carried on ({reply})");
-        Conserved("capital mode");
-        foreach (int x in Reload($"cycle {n}, capital mode")) yield return x;
+            $"flight mode again: every block unchanged, storage, power and life support carried on ({reply})");
+        Conserved("flight mode");
+        foreach (int x in Reload($"cycle {n}, flight mode")) yield return x;
 
         // 7. Lift off clean.
         if (n == 3)
@@ -299,7 +284,10 @@ public partial class CapitalTest : Node
             yield return 0;
         }
         for (int i = 0; i < 40; i++) yield return 0;
-        Check(t < limit, $"{c.Name} landed at ({spot.X:F0}, {spot.Y:F0}) after {t / 60f:F1} s of flight");
+        LandingGear gear = c.Vessel.Gear;
+        Check(t < limit, $"{c.Name} landed at ({spot.X:F0}, {spot.Y:F0}) after {t / 60f:F1} s of flight" + (t < limit ? "" :
+            $" (still {c.State}: {MathX.Flat(c.Body.Position - over).Length():F1} m off the spot, {c.Body.Position.Y - altitude:+0.0;-0.0} m from the altitude asked, " +
+            $"{c.Body.Velocity.Length():F2} m/s, gear out {gear?.Extension:F2}, attached {gear?.Attached}, {(gear == null ? 0 : Enumerable.Range(0, gear.Count).Count(gear.Touching))} feet touching, on a floor {c.Body.OnFloor})"));
     }
 
     bool PadPoseKept()
@@ -362,16 +350,16 @@ public partial class CapitalTest : Node
         _w.Inventory.Creative = !survival;
         if (survival)
         {
-            _w.Inventory.Add(new Dictionary<string, int> { ["iron"] = 120 });
-            _w.Declare(120, 0); // a stock to build with, given on purpose
+            _w.Inventory.Add(new Dictionary<string, int> { ["polymer"] = 12, ["iron-plate"] = 48 });
+            _w.Declare(60, 0); // a stock to build with, given on purpose
         }
 
         // A foundation pylon from the keel, where the ground under the hull stands highest, built
         // down block by block until it is in the ground (at least the plane of the feet).
         SInt3 column = PylonColumn(b);
         Block hazard = s.Get(new SInt3(-3, 3, -1));
-        BlockType steel = Type("steel");
-        int iron = _w.Inventory["iron"];
+        BlockType steel = Type("iron-plated");
+        int polymer = _w.Inventory["polymer"], plates = _w.Inventory["iron-plate"];
         int cleared = 0, placed = 0, pylon = 0;
         for (int y = -1; y >= -6 && (y >= -3 || cleared == 0); y--)
         {
@@ -382,26 +370,45 @@ public partial class CapitalTest : Node
             cleared += cut;
         }
         placed += pylon;
-        // A container on the roof: more storage, built onto a base.
-        SInt3 roof = new[] { new SInt3(3, 4, -3), new SInt3(-3, 4, -3), new SInt3(3, 4, -4) }[n - 1];
-        var (containerError, _) = _w.PlaceBlock(b, roof, Building.Make(s, Type("container")));
+        // A container hung under the roof: more storage, built onto a base, wherever it goes whole.
+        Block container = Building.Make(s, Type("container-t1"));
+        var (containerError, _) = _w.PlaceBlock(b, UnderRoof(s, container), container);
         if (containerError == PlaceError.None) placed++;
         yield return 0;
         Check(placed == pylon + 1 && pylon >= 3 && cleared > 0,
             $"built onto the base in {(survival ? "survival" : "creative")}: a {pylon}-block foundation pylon into the ground (its ground cut through the edit API: {cleared} cells) and a container on the roof");
         if (survival)
         {
-            int cost = pylon * 10 + 16;
-            Check(_w.Inventory["iron"] == iron - cost, $"survival pays: {cost} iron for {pylon} steel blocks and a container ({iron} → {_w.Inventory["iron"]})");
-            BlockType combat = Type("combat");
+            // A plated block is its base block (one polymer) and four plates; a device's bill lives with the items, not here.
+            Check(_w.Inventory["polymer"] == polymer - pylon && _w.Inventory["iron-plate"] == plates - 4 * pylon,
+                $"survival pays: {pylon} polymer and {4 * pylon} iron plates for {pylon} iron-plated blocks ({plates} → {_w.Inventory["iron-plate"]} plates)");
+            BlockType combat = Type("combat-plated");
             int count = s.Count;
-            var (refusedError, _) = _w.PlaceBlock(b, new SInt3(-3, 4, -4), Building.Make(s, combat));
-            Check(refusedError == PlaceError.NotEnoughMaterials && s.Count == count, "survival refuses a block the player can't pay for (no tungsten), changing nothing");
+            Block plated = Building.Make(s, combat);
+            var (refusedError, _) = _w.PlaceBlock(b, UnderRoof(s, plated), plated);
+            Check(refusedError == PlaceError.NotEnoughMaterials && s.Count == count, "survival refuses a block the player can't pay for (no combat plates), changing nothing");
             _w.Inventory.Creative = true;
         }
-        else Check(_w.Inventory["iron"] == iron, "creative places for free");
+        else Check(_w.Inventory["polymer"] == polymer && _w.Inventory["iron-plate"] == plates, "creative places for free");
         Check(_w.Ground.History.Last(e => e.Why == Cut.Build).Removed > 0, "the cleared ground is in the terrain log");
         Conserved("built onto");
+    }
+
+    /// <summary>
+    /// The first free cell hung under the hull's top (highest first, bow to stern, starboard to port) where a block goes on whole:
+    /// found on the structure as it stands, so a device's size or an earlier cycle's block never puts it in the way.
+    /// </summary>
+    static SInt3 UnderRoof(Structure s, Block block)
+    {
+        var (lo, hi) = s.Bounds();
+        for (int y = hi.Y; y >= lo.Y; y--)
+            for (int z = lo.Z; z <= hi.Z; z++)
+                for (int x = hi.X; x >= lo.X; x--)
+                {
+                    var c = new SInt3(x, y, z);
+                    if (!s.Has(c) && s.TryGet(c + SInt3.UnitY, out Block over) && s.TypeOf(over).IsArmor && Building.Check(s, c, block) == PlaceError.None) return c;
+                }
+        throw new InvalidOperationException($"no free cell under {s.Name}'s roof takes a {s.TypeOf(block).Id}");
     }
 
     /// <summary>The keel column where the ground under the hull stands highest above the plane of the feet.</summary>
@@ -521,7 +528,7 @@ public partial class CapitalTest : Node
         if (run == null) yield break;
         GroundEdit cut = _w.Ground.History[edits];
         Check(cut.Why == Cut.LiftOff && cut.Removed == first.Cells.Count && first.Cells.All(c => !_w.Ground.Store.IsSolid(c)),
-            $"every cell of the plan was cut through the edit API and logged ({cut.Removed} cells: {Ground.Describe(cut.Materials)})");
+            $"every cell of the plan was cut through the edit API and logged ({cut.Removed} cells: {CapitalBase.World.Ground.Describe(cut.Materials)})");
         if (n == 1) Check(cut.Removed > 0, "the first lift-off had ground to cut: the foundation was keyed into it");
         int t = 0;
         for (; t < 1800 && _w.IsLiftingOff(b); t++)
@@ -553,29 +560,27 @@ public partial class CapitalTest : Node
     {
         Craft b = Bastion;
         Structure s = b.Structure;
-        BlockType combat = Type("combat");
+        BlockType combat = Type("combat-plated");
         Block dark = s.Get(new SInt3(-4, 1, 9));
         var bunker = new List<SInt3>();
-        foreach (int x in new[] { -5, 5 })
-        {
-            for (int z = 0; z <= 8; z++) bunker.Add(new SInt3(x, 2, z));
-            for (int z = 2; z <= 4; z++) bunker.Add(new SInt3(x, 3, z));
-        }
-        foreach (SInt3 c in bunker)
-        {
-            Block block = Building.Make(s, combat);
-            block.Paint = dark.Paint;
-            _w.PlaceBlock(b, c, block);
-        }
+        // Walls on both flanks, a course at a time, until the hull can't lift them: however much lift it has.
+        for (int y = 2; y < 64 && _w.LiftMargin(b).margin >= 0f; y++)
+            foreach (int x in new[] { -5, -4, 4, 5 })
+                for (int z = -3; z <= 8; z++)
+                {
+                    Block block = Building.Make(s, combat);
+                    block.Paint = dark.Paint;
+                    if (_w.PlaceBlock(b, new SInt3(x, y, z), block).error == PlaceError.None) bunker.Add(new SInt3(x, y, z));
+                }
         yield return 0;
         int edits = _w.Ground.History.Count;
         CraftState state = b.State;
         string reply = _w.LiftOffFrom(b);
         Check(reply.Contains("TOO HEAVY") && reply.Contains("Drop") && !_w.IsLiftingOff(b) && _w.Ground.History.Count == edits && b.State == state,
-            $"a bunker of {bunker.Count} combat-steel blocks ({bunker.Count * 4} t) makes it too heavy: refused with a clear message and nothing cut ({reply})");
+            $"a bunker of {bunker.Count} combat-plated blocks ({bunker.Count * combat.Mass:F0} t) makes it too heavy: refused with a clear message and nothing cut ({reply})");
         foreach (SInt3 c in bunker.AsEnumerable().Reverse()) _w.RemoveBlock(b, c);
         yield return 0;
-        Check(!bunker.Any(s.Has), $"the bunker comes off again (its materials to the player): {_w.Inventory["iron"]} iron in hand");
+        Check(!bunker.Any(s.Has), $"the bunker comes off again (its materials to the player): {_w.Inventory["combat-plate"]} combat plates in hand");
         Conserved("bunker built and taken down");
     }
 
@@ -856,17 +861,17 @@ public partial class CapitalTest : Node
     }
 
     /// <summary>What must carry on through a mode switch: power, storage and its contents, life support and sealed air.</summary>
-    readonly record struct Health(double PowerOut, double PowerUse, double Storage, string Cargo, bool LifeSupport, bool Gravity, int SealedRooms, int SealedCells)
+    readonly record struct Health(double PowerOut, double PowerUse, double Storage, string Cargo, double LifeSupport, bool Gravity, int SealedRooms, int SealedCells)
     {
         public override string ToString() =>
-            $"power {PowerOut:F1}/{PowerUse:F1} MW, storage {Storage:F0} SU holding [{Cargo}], life support {(LifeSupport ? "on" : "off")}, core gravity {(Gravity ? "on" : "off")}, {SealedRooms} sealed rooms ({SealedCells} cells of air)";
+            $"power {PowerOut:F1}/{PowerUse:F1} MW, storage {Storage:F0} SU holding [{Cargo}], life support {LifeSupport:F0} m³, core gravity {(Gravity ? "on" : "off")}, {SealedRooms} sealed rooms ({SealedCells} cells of air)";
     }
 
     static Health HealthOf(Craft c)
     {
         StructureStats s = c.Stats;
         RoomReport rooms = Rooms.Detect(c.Structure);
-        return new Health(s.PowerOut, s.PowerUse, s.StorageCapacity, c.Cargo.ToString(), s.LifeSupport, s.GravityActive,
+        return new Health(s.PowerOut, s.PowerUse, s.StorageCapacity, c.Cargo.ToString(), s.LifeSupportAir, s.GravityActive,
             rooms.Sealed.Count(), rooms.Sealed.Sum(r => r.Cells.Count));
     }
 }

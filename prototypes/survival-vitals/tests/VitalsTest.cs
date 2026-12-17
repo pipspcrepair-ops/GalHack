@@ -5,19 +5,19 @@ using System.Linq;
 using System.Reflection;
 using Godot;
 using SurvivalVitals.Model;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace SurvivalVitals;
 
 /// <summary>
 /// Headless test of survival. Run with:
 ///   godot --headless --path prototypes/survival-vitals res://tests/VitalsTest.tscn
-/// The model checks run without any scene; the last stage builds the playable scene and
-/// presses real keys in it. Exits 0 if every check passes, 1 if any fails.
+/// Every check runs on the model, without a scene. Exits 0 if every check passes, 1 if any fails.
 /// </summary>
 public partial class VitalsTest : Node
 {
     const double Dt = 1.0 / 60.0;
-    int _failures;
 
     public override void _Ready()
     {
@@ -27,16 +27,12 @@ public partial class VitalsTest : Node
         Section(RadiationZone);
         Section(Oxygen);
         Section(Feeding);
-        Section(Deploying);
-        Section(FoodDecay);
-        Section(HealingTools);
         Section(NoLingeringConditions);
-        Section(DeathDrops);
-        Section(Respawning);
+        Section(DeathAndWaking);
         Section(DamageIsNotCapped);
         Section(Determinism);
         Section(EarlyGameIsLightPressure);
-        StartSceneStage();
+        Finish();
     }
 
     // ---- Food, stamina and starving ------------------------------------------------------
@@ -75,12 +71,8 @@ public partial class VitalsTest : Node
         double drained = 300 - starving.Health, data = r.Food.StarvingDamagePerSecond * 10;
         Check(Math.Abs(drained - data) < 1e-6, $"at zero food health drains {drained:F2} in 10 s (data says {data:F2})");
 
-        var kit = new Inventory { Medkits = 1 };
         double before = starving.Health;
-        Outcome medkit = Healing.UseMedkit(starving, kit, r);
-        Outcome booth = Healing.UseBooth(starving, r);
-        Check(!medkit.Ok && !booth.Ok && kit.Medkits == 1 && starving.Health == before,
-            $"at zero food healing is blocked: \"{booth.Message}\"");
+        Check(starving.Heal(50) == 0 && starving.Health == before, "at zero food healing is blocked");
     }
 
     // ---- Every hazard flashes before it hurts --------------------------------------------
@@ -90,14 +82,14 @@ public partial class VitalsTest : Node
         SurvivalData d = Calm();
         VitalsRules r = d.Vitals;
         var planet = new Planet(d.Planet, 1);
-        double noon = TimeAtHour(d.Planet, 12), min = r.MinimumWarningSeconds;
+        double min = r.MinimumWarningSeconds;
         GearState light = GearOf(d, Suit("light"));
         Loadout sealedSuit = Suit("light");
         sealedSuit.HelmetOn = true;
         GearState helmet = GearOf(d, sealedSuit);
         GearState noSuit = GearOf(d, new Loadout());
         Exposure At(string zone, double east) =>
-            planet.Sample(new Pos(d.Planet.Zone(zone).Center.X + east, 0, d.Planet.Zone(zone).Center.Z), noon);
+            planet.Sample(new Pos(d.Planet.Zone(zone).Center.X + east, 0, d.Planet.Zone(zone).Center.Z), Moment);
         Exposure airless = At("airless-sinkhole", 0);
 
         var cases = new (string name, Vitals body, Exposure env, GearState gear, Alert flags)[]
@@ -119,7 +111,7 @@ public partial class VitalsTest : Node
         // Lava: sprint straight at a pool from 30 m out. The flash comes with distance to spare.
         Zone vent = d.Planet.Zone("volcanic-vent");
         double sprint = r.Movement.SprintSpeed, startX = vent.Center.X + vent.LavaRadius + 30;
-        Exposure Run(double t) => planet.Sample(new Pos(startX - sprint * t, 0, vent.Center.Z), noon);
+        Exposure Run(double t) => planet.Sample(new Pos(startX - sprint * t, 0, vent.Center.Z), Moment);
         var lavaBody = new Vitals(r, light.OxygenCapacity);
         var (lavaWarn, lavaHarm) = FirstWarnAndHarm(lavaBody, Run, light, Alert.Lava, 10);
         double warnedAt = Run(lavaWarn).LavaMetres;
@@ -156,11 +148,10 @@ public partial class VitalsTest : Node
         VitalsRules r = d.Vitals;
         TemperatureRules t = r.Temperature;
         var planet = new Planet(d.Planet, 1);
-        double noon = TimeAtHour(d.Planet, 12), midnight = TimeAtHour(d.Planet, 0);
         GearState light = GearOf(d, Suit("light"));
         GearState insulated = GearOf(d, Suit("light", "insulation"));
         Pos valley = d.Planet.Zone("frozen-valley").Center;
-        Exposure cold = planet.Sample(valley, noon);
+        Exposure cold = planet.Sample(valley, Moment);
 
         var body = new Vitals(r, light.OxygenCapacity);
         bool harmedInBand = false;
@@ -173,23 +164,19 @@ public partial class VitalsTest : Node
             if (double.IsNaN(firstHarm)) firstHarm = s;
         }
         Check(!harmedInBand && !double.IsNaN(firstHarm),
-            $"the valley ({cold.Temperature:F0} °C at noon) harms a light suit only once body temperature leaves the {t.ComfortBand.Low}-{t.ComfortBand.High} °C band, {firstHarm:F0} s in");
+            $"the valley ({cold.Temperature:F0} °C) harms a light suit only once body temperature leaves the {t.ComfortBand.Low}-{t.ComfortBand.High} °C band, {firstHarm:F0} s in");
 
-        Exposure open = planet.Sample(d.Planet.Start.Position, noon);
+        Exposure open = planet.Sample(d.Planet.Start.Position, Moment);
         double before = body.Health;
         TickReport outside = body.Tick(Dt, new Activity(Pace.Walk), open, light);
         Check(outside.Damage == 0 && outside.Harm == Alert.None && body.Health == before,
             $"leaving the valley stops harm on the next tick (body still {body.BodyTemperature:F1} °C, recovering)");
 
-        foreach (var (label, time) in new[] { ("noon", noon), ("midnight", midnight) })
-        {
-            Exposure env = planet.Sample(valley, time);
-            var warm = new Vitals(r, insulated.OxygenCapacity);
-            double lost = 0;
-            for (int i = 0; i < 300 * 60; i++) lost += warm.Tick(Dt, new Activity(Pace.Walk), env, insulated).Damage;
-            Check(lost == 0,
-                $"an insulation booster makes the valley harmless at {label} ({env.Temperature:F0} °C; body settles at {warm.BodyTemperature:F1} °C)");
-        }
+        var warm = new Vitals(r, insulated.OxygenCapacity);
+        double lost = 0;
+        for (int i = 0; i < 300 * 60; i++) lost += warm.Tick(Dt, new Activity(Pace.Walk), cold, insulated).Damage;
+        Check(lost == 0,
+            $"an insulation booster makes the valley harmless ({cold.Temperature:F0} °C; body settles at {warm.BodyTemperature:F1} °C)");
     }
 
     void RadiationZone()
@@ -236,8 +223,8 @@ public partial class VitalsTest : Node
         double used = Used(helmet, vacuum, 10);
         Check(vacuum.OxygenPercent == 0 && Math.Abs(used - o.DrainPerSecond * 10) < 1e-6,
             $"helmet on in the sinkhole's no air: -{used:F2} suit oxygen in 10 s (data says {o.DrainPerSecond * 10:F2})");
-        double thin = Used(helmet, Exposure.Mild with { OxygenPercent = o.BreathablePercent / 2 }, 10);
-        Check(Math.Abs(thin - used / 2) < 1e-6, $"thin air at {o.BreathablePercent / 2}% drains half as fast (-{thin:F2})");
+        double thinPercent = (o.BreathablePercent + o.FloorPercent) / 2, thin = Used(helmet, Exposure.Mild with { OxygenPercent = thinPercent }, 10);
+        Check(Math.Abs(thin - used / 2) < 1e-6, $"thin air at {thinPercent}%, halfway to the floor, drains half as fast as none (-{thin:F2})");
         Exposure field = planet.Sample(d.Planet.Start.Position, 0);
         Check(Used(open, field, 10) == 0 && Used(helmet, field, 10) == 0, "breathable open air costs no suit oxygen, helmet on or off");
 
@@ -264,55 +251,55 @@ public partial class VitalsTest : Node
         Refills(new Planet(d.Planet, 1), sink, VolumeKind.Cockpit, "cockpit parked in the airless sinkhole");
 
         var sim = new SurvivalSim(Fresh(), 1);
-        Inventory inv = sim.Player.Inventory;
         Vitals v = sim.Player.Vitals;
         double cap = sim.OxygenCapacity;
-        v.Oxygen = 100;
-        inv.SmallBottles = 1;
-        inv.LargeBottles = 2;
-        sim.UseBottle(large: false);
-        double afterSmall = v.Oxygen;
-        sim.UseBottle(large: true);
-        double afterLarge = v.Oxygen;
-        sim.UseBottle(large: true);
-        Check(afterSmall == 100 + o.SmallBottle && afterLarge == afterSmall + o.LargeBottle && v.Oxygen == cap,
-            $"bottles add {o.SmallBottle} and {o.LargeBottle}; topping up stops at {cap:F0} ({afterSmall:F0} -> {afterLarge:F0} -> {v.Oxygen:F0})");
-        inv.SmallBottles = 1;
-        Outcome wasted = sim.UseBottle(large: false);
-        Check(!wasted.Ok && inv.SmallBottles == 1, "a full suit refuses a bottle instead of wasting it");
-
         sim.Player.Position = sink;
         sim.Player.Gear.HelmetOn = false;
         sim.Tick(Dt, new Activity(Pace.Walk));
-        Check(sim.Player.Gear.HelmetOn && sim.Events.Any(e => e.StartsWith("Helmet sealed")),
+        Check(sim.Player.Gear.HelmetOn && sim.Events.Any(e => e.StartsWith("HELMET SEALED")),
             "walking into no air seals the helmet by itself");
+        bool notYet = sim.WantsAir;
         v.Oxygen = 50;
-        inv.LargeBottles = 1;
         sim.Tick(Dt, new Activity(Pace.Walk));
-        Check(inv.LargeBottles == 0 && v.Oxygen > 50 + o.LargeBottle - 1, $"low suit oxygen plugs in a bottle by itself ({v.Oxygen:F0})");
+        bool wants = sim.WantsAir;
+        sim.Breathe(cap);
+        Check(!notYet && wants && v.Oxygen == cap, $"low suit oxygen in no air asks for air to be plugged in, and air plugged in tops it up to {cap:F0}, never more");
     }
 
     // ---- Replicators and food ------------------------------------------------------------
+
+    /// <summary>A store of organics, kg, standing in for the game's pack.</summary>
+    sealed class Larder : IOrganics
+    {
+        public double Kg { get; set; }
+        public void Take(double kg) => Kg = Math.Max(0, Kg - kg);
+    }
+
+    /// <summary>A replicator's energy, standing in for the fuel in the game's device.</summary>
+    sealed class Tank : IEnergySource
+    {
+        public double Available { get; set; }
+        public void Draw(double amount) => Available = Math.Max(0, Available - amount);
+    }
+
+    static Replicator Portable(SurvivalData d, double energy) => new() { Tier = d.Food.Portable, Energy = new Tank { Available = energy } };
 
     void Feeding()
     {
         SurvivalData d = Fresh();
         double max = d.Vitals.Food.Max;
         var sim = new SurvivalSim(d, 1);
-        Pos start = d.Planet.Start.Position;
-        sim.Player.Position = start;
-        Check(sim.DeployOrPack(new Pos(start.X + 2, 0, start.Z)).Ok, "the survival replicator sets down in the open");
-        Replicator t1 = sim.Replicators.Last();
-        Inventory inv = sim.Player.Inventory;
+        Replicator t1 = Portable(d, 1500);
+        var larder = new Larder();
         Vitals v = sim.Player.Vitals;
 
         (double organics, double energy) Feed(double hunger)
         {
             v.Food = max - hunger;
-            inv.Organics = 100;
+            larder.Kg = 100;
             double fuel = t1.Energy.Available;
-            sim.Feed(t1);
-            return (100 - inv.Organics, fuel - t1.Energy.Available);
+            sim.Feed(t1, larder);
+            return (100 - larder.Kg, fuel - t1.Energy.Available);
         }
         var small = Feed(100);
         bool full = v.Food == max;
@@ -326,92 +313,16 @@ public partial class VitalsTest : Node
             string.Join(", ", quotes.Select(x => $"T{x.t.Tier} {x.q.Organics:F2} kg / {x.q.Energy:F0} energy")));
 
         v.Food = max - 300;
-        inv.Organics = 2;
-        sim.Feed(t1);
+        larder.Kg = 2;
+        sim.Feed(t1, larder);
         double expected = max - 300 + 2 * t1.Tier.NourishmentPerOrganic;
-        Check(Math.Abs(v.Food - expected) < 1e-9 && inv.Organics == 0, $"short of organics it feeds as far as they go ({v.Food:F0} of {max:F0})");
+        Check(Math.Abs(v.Food - expected) < 1e-9 && larder.Kg == 0, $"short of organics it feeds as far as they go ({v.Food:F0} of {max:F0})");
 
-        Replicator galley = sim.Replicators.First(x => x.Tier.Tier == 2);
-        v.Food = max - 160;
-        inv.Organics = 5;
-        double stored = sim.BaseStorage.Organics;
-        sim.Feed(galley);
-        Check(v.Food == max && inv.Organics == 5 && sim.BaseStorage.Organics < stored,
-            "the galley replicator feeds from the shelter's storage first");
-    }
-
-    void Deploying()
-    {
-        SurvivalData d = Fresh();
-        var sim = new SurvivalSim(d, 1);
-        Territory land = d.Planet.Territories.First();
-        int kits = sim.Player.Inventory.Kits.Count, replicators = sim.Replicators.Count;
-        sim.Player.Position = land.Center;
-        Outcome refused = sim.DeployOrPack(new Pos(land.Center.X + 1.5, 0, land.Center.Z));
-        Check(!refused.Ok && refused.Message.Contains(land.Name) && sim.Player.Inventory.Kits.Count == kits && sim.Replicators.Count == replicators,
-            $"T1 can't deploy in faction territory: \"{refused.Message}\"");
-
-        Pos start = d.Planet.Start.Position;
-        sim.Player.Position = start;
-        Check(sim.DeployOrPack(new Pos(start.X + 2, 0, start.Z)).Ok, "outside the ring it sets down");
-        Check(!Deployment.Check(d.Food.Tier(2), start, sim.Planet).Ok, "a galley replicator can't be carried about and set down");
-
-        sim.Player.Inventory.Kits.Clear();
-        sim.Player.Position = new Pos(start.X + 20, 0, start.Z);
-        Outcome noOre = sim.DeployOrPack(new Pos(start.X + 22, 0, start.Z));
-        sim.AddOre(sim.SurvivalTier.BuildOre);
-        Outcome built = sim.DeployOrPack(new Pos(start.X + 22, 0, start.Z));
-        Check(!noOre.Ok && built.Ok && sim.Player.Inventory.Ore == 0, $"with no kit, B builds one from ore: \"{built.Message}\"");
-    }
-
-    void FoodDecay()
-    {
-        SurvivalData d = Fresh();
-        FoodCatalog cat = d.Food;
-        FoodKind paste = cat.Food("ration-paste"), meal = cat.Food("meal"), haul = cat.Food("long-haul-ration");
-        Check(paste.ShelfLifeHours < meal.ShelfLifeHours && haul.ShelfLifeHours == null,
-            $"shelf life: T1 {paste.ShelfLifeHours} h, T2 {meal.ShelfLifeHours} h, T3 never");
-
-        var sim = new SurvivalSim(d, 1);
-        Pos start = d.Planet.Start.Position;
-        sim.Player.Position = start;
-        sim.DeployOrPack(new Pos(start.X + 2, 0, start.Z));
-        bool made = sim.Craft(sim.Replicators.Last(), 1).Ok
-            & sim.Craft(sim.Replicators.First(x => x.Tier.Tier == 2), 2).Ok
-            & sim.Craft(sim.Replicators.First(x => x.Tier.Tier == 3), 3).Ok
-            & !sim.Craft(sim.Replicators.First(x => x.Tier.Tier == 2), 3).Ok;
-        Check(made, "each replicator makes food up to its own tier (a galley can't make long-haul rations)");
-
-        double Freshness(string kind) =>
-            cat.NourishmentOf(sim.Player.Inventory.Food.First(f => f.Kind == kind), sim.Time) / cat.Food(kind).Nourishment;
-        string Line() => $"T1 {Freshness("ration-paste"):P0}, T2 {Freshness("meal"):P0}, T3 {Freshness("long-haul-ration"):P0}";
-
-        sim.AdvanceWorld(3600);
-        Check(Freshness("ration-paste") < 0.7 && Freshness("meal") > 0.98 && Freshness("long-haul-ration") == 1, $"after 1 h: {Line()}");
-        sim.AdvanceWorld(5 * 3600);
-        Check(Freshness("ration-paste") == cat.MinFreshness && Freshness("meal") is > 0.9 and < 1 && Freshness("long-haul-ration") == 1,
-            $"after 6 h: {Line()}");
-        sim.AdvanceWorld(994 * 3600);
-        Check(Freshness("ration-paste") == cat.MinFreshness && Freshness("meal") == cat.MinFreshness && Freshness("long-haul-ration") == 1
-            && sim.Player.Inventory.Food.Count(f => f.Kind != "ration-pack") == 3,
-            $"after 1,000 h: {Line()}, and all three still in the pack");
-    }
-
-    void HealingTools()
-    {
-        var sim = new SurvivalSim(Fresh(), 1);
-        Vitals v = sim.Player.Vitals;
-        VitalsRules r = sim.Data.Vitals;
-        int medkits = sim.Player.Inventory.Medkits;
-        v.Health = 100;
-        v.Radiation = 6;
-        v.BodyTemperature = 34;
-        sim.UseMedkit();
-        Check(v.Health == 100 + r.Healing.MedkitHealth && v.Health < r.Health.Max && sim.Player.Inventory.Medkits == medkits - 1,
-            $"a medkit restores part of your health (100 -> {v.Health:F0} of {r.Health.Max:F0})");
-        Outcome booth = sim.UseBooth();
-        Check(booth.Ok && v.Health == r.Health.Max && v.Radiation == 0 && v.BodyTemperature == r.Temperature.Normal,
-            "the healing booth restores full health and clears radiation and temperature");
+        Replicator dry = Portable(d, 0);
+        v.Food = max - 300;
+        larder.Kg = 50;
+        Outcome none = sim.Feed(dry, larder);
+        Check(!none.Ok && v.Food == max - 300 && larder.Kg == 50, $"with no fuel it feeds nothing and takes nothing: \"{none.Message}\"");
     }
 
     // ---- Nothing lingers -----------------------------------------------------------------
@@ -450,86 +361,22 @@ public partial class VitalsTest : Node
         Check(kinds.All(allowed.Contains), "harm is only health loss, from: " + string.Join(", ", kinds));
     }
 
-    // ---- Death and respawn ---------------------------------------------------------------
+    // ---- Death and waking ----------------------------------------------------------------
 
-    void DeathDrops()
+    void DeathAndWaking()
     {
-        foreach (DropRule rule in Enum.GetValues<DropRule>())
-        {
-            SurvivalData d = Fresh();
-            var sim = new SurvivalSim(d, 1) { DropRule = rule };
-            Inventory inv = sim.Player.Inventory;
-            sim.EquipBooster("insulation");
-            inv.Food.Add(new FoodItem { Kind = "ration-paste", MadeAt = 0 });
-            inv.Ore = 4;
-            string carried = inv.Fingerprint();
-            int items = inv.ItemCount;
-            sim.Player.Position = d.Planet.Zone("frozen-valley").Center;
-            sim.Kill();
-            Backpack pack = sim.LastBackpack;
-
-            bool dropped = rule switch
-            {
-                DropRule.Everything => pack != null && pack.Contents.ItemCount == items + 2 && pack.Contents.Suits.Any(s => s.Kind == "light")
-                    && pack.Contents.Boosters.Contains("insulation") && inv.IsEmpty && sim.Player.Gear.Suit == null,
-                DropRule.Inventory => pack != null && pack.Contents.Fingerprint() == carried && inv.IsEmpty
-                    && sim.Player.Gear.Suit?.Kind == "light" && sim.Player.Gear.Boosters.Contains("insulation"),
-                _ => pack == null && sim.World.Backpacks.Count == 0 && inv.Fingerprint() == carried,
-            };
-            Check(dropped && sim.Player.HasSurvivalTool,
-                $"drop setting '{rule}': backpack holds {pack?.Contents.ItemCount ?? 0} items, survival tool kept");
-            if (pack == null) continue;
-
-            string contents = pack.Contents.Fingerprint();
-            Pos where = pack.Position;
-            sim.Respawn(RespawnChoice.NearestTent);
-            sim.AdvanceWorld(1000 * 3600);
-            Backpack still = sim.World.Backpacks.FirstOrDefault(b => b.Id == pack.Id);
-            Check(still != null && still.OnMap && still.Position == where && still.Contents.Fingerprint() == contents,
-                $"'{rule}': the backpack is still there and on the map after 1,000 in-game hours");
-            Outcome back = sim.Recover(still);
-            FoodItem paste = inv.Food.FirstOrDefault(f => f.Kind == "ration-paste");
-            Check(back.Ok && sim.World.Backpacks.Count == 0 && paste != null && d.Food.NourishmentOf(paste, sim.Time) > 0,
-                $"'{rule}': {back.Message}");
-        }
-    }
-
-    void Respawning()
-    {
-        var first = new SurvivalSim(Fresh(), 3);
-        first.Kill();
-        Check(!first.RespawnOptions().First(o => o.Choice == RespawnChoice.Home).Available,
-            "no home is offered until a clone chamber is flagged");
-
-        foreach (RespawnChoice choice in Enum.GetValues<RespawnChoice>())
-        {
-            SurvivalData d = Fresh();
-            var sim = new SurvivalSim(d, 3);
-            VitalsRules r = d.Vitals;
-            sim.SetHome(sim.RespawnPoints.First(p => p.Kind == RespawnKind.CloneChamber));
-            Pos start = d.Planet.Start.Position;
-            sim.Player.Position = start;
-            sim.DeployOrPack(new Pos(start.X + 2, 0, start.Z));
-            string progress = sim.Player.Progress.Fingerprint();
-            int pods = sim.Pods.Count, structures = sim.Replicators.Count;
-
-            sim.Player.Vitals.Food = 0;
-            sim.Player.Position = d.Planet.Zone("radiation-crater").Center;
-            sim.Kill();
-            RespawnOption option = sim.RespawnOptions().First(o => o.Choice == choice);
-            Outcome back = sim.Respawn(choice);
-            Vitals v = sim.Player.Vitals;
-            Pos expected = choice == RespawnChoice.FreshStart
-                ? new Pos(sim.Pods.Last().Position.X + 2.5, 0, sim.Pods.Last().Position.Z + 2.5)
-                : option.Point.Stand;
-            bool ok = back.Ok && !sim.Player.Dead && v.Health == r.Health.Max && v.Food >= r.Death.RespawnFoodFloor * r.Food.Max
-                && sim.Player.Position == expected
-                && Math.Abs(sim.Player.Gear.Suit.Durability - (1 - r.Death.ArmorDurabilityLoss)) < 1e-12;
-            if (choice == RespawnChoice.FreshStart)
-                ok &= sim.Pods.Count == pods + 1 && sim.Pods.Last().Rations == d.Planet.EscapePod.Rations
-                    && sim.Player.Progress.Fingerprint() == progress && sim.Replicators.Count == structures;
-            Check(ok, $"respawn '{option.Label}': {back.Message} Full health, food {v.Food:F0}, armor at {sim.Player.Gear.Suit.Durability:P0}");
-        }
+        SurvivalData d = Fresh();
+        VitalsRules r = d.Vitals;
+        var sim = new SurvivalSim(d, 3);
+        sim.Player.Vitals.Food = 0;
+        sim.Player.Position = d.Planet.Zone("radiation-crater").Center;
+        sim.Kill();
+        bool dead = sim.Player.Dead && sim.Player.DeathPosition == d.Planet.Zone("radiation-crater").Center && sim.Events.Last() == "SELF-DESTRUCT (K)";
+        sim.Revive();
+        Vitals v = sim.Player.Vitals;
+        Check(dead && !sim.Player.Dead && v.Health == r.Health.Max && v.Food >= r.Death.RespawnFoodFloor * r.Food.Max
+              && Math.Abs(sim.Player.Gear.Suit.Durability - (1 - r.Death.ArmorDurabilityLoss)) < 1e-12,
+            $"dead where they fell, then awake at full health, food {v.Food:F0}, armor at {sim.Player.Gear.Suit.Durability:P0}");
     }
 
     void DamageIsNotCapped()
@@ -564,11 +411,12 @@ public partial class VitalsTest : Node
         var sim = new SurvivalSim(d, seed);
         Pos start = d.Planet.Start.Position, valley = d.Planet.Zone("frozen-valley").Center;
         Pos crater = d.Planet.Zone("radiation-crater").Center, sink = d.Planet.Zone("airless-sinkhole").Center;
-        Pos bush = d.Planet.Bushes[0];
+        Replicator t1 = Portable(d, 1500);
+        var larder = new Larder { Kg = 6 };
         var legs = new (double seconds, Pos to, Pace pace, bool mining)[]
         {
             (30, start, Pace.Idle, true),
-            (20, bush, Pace.Walk, false),
+            (20, start, Pace.Walk, false),
             (70, valley, Pace.Run, false),
             (120, valley, Pace.Walk, false),
             (60, crater, Pace.Sprint, false),
@@ -588,37 +436,25 @@ public partial class VitalsTest : Node
                 double f = (double)i / steps;
                 sim.Player.Position = new Pos(from.X + (to.X - from.X) * f, 0, from.Z + (to.Z - from.Z) * f);
                 sim.Tick(Dt, new Activity(pace, mining));
-                if (mining && tick % 90 == 0) sim.AddOre(1);
                 if (tick % 600 == 0)
                 {
                     Vitals v = sim.Player.Vitals;
                     trace.Append(FormattableString.Invariant($"{v.Health:R},{v.Food:R},{v.Stamina:R},{v.Oxygen:R},{v.BodyTemperature:R},{v.Radiation:R};"));
                 }
-                if (sim.Player.Dead)
-                {
-                    sim.Respawn(RespawnChoice.NearestTent);
-                    from = sim.Player.Position;
-                }
+                if (sim.Player.Dead) sim.Revive();
             }
             from = to;
             switch (leg++)
             {
                 case 0:
-                    sim.DeployOrPack(new Pos(start.X + 2, 0, start.Z));
-                    sim.Feed(sim.Replicators.Last());
-                    sim.Craft(sim.Replicators.Last(), 1);
-                    break;
-                case 1:
-                    sim.PickBush(sim.Bushes[0]);
-                    sim.Eat("fruit");
+                    sim.Feed(t1, larder);
                     break;
                 case 5:
                     sim.Land(16);
-                    sim.UseMedkit();
                     break;
             }
         }
-        return trace.Append(sim.Digest()).ToString();
+        return trace.Append(sim.Digest()).Append(FormattableString.Invariant($" organics={larder.Kg:R} energy={t1.Energy.Available:R}")).ToString();
     }
 
     // ---- Tuning: the condensed early game ------------------------------------------------
@@ -632,10 +468,10 @@ public partial class VitalsTest : Node
     {
         SurvivalData d = Fresh();
         var sim = new SurvivalSim(d, 5);
-        Pos start = d.Planet.Start.Position;
-        sim.Player.Position = start;
-        sim.DeployOrPack(new Pos(start.X + 2, 0, start.Z));
-        Replicator t1 = sim.Replicators.Last();
+        sim.Player.Position = d.Planet.Start.Position;
+        const double fuel0 = 1500;
+        Replicator t1 = Portable(d, fuel0);
+        var larder = new Larder();
         const double step = 0.1;
         int feeds = 0;
         double organicsUsed = 0, fuelUsed = 0, lost = 0;
@@ -646,189 +482,21 @@ public partial class VitalsTest : Node
                 {
                     lost += sim.Tick(step, new Activity(pace, mining)).Damage;
                     if ((sim.Last.Warnings & Alert.Food) == 0) continue;
-                    sim.Player.Inventory.Organics = 100;
+                    larder.Kg = 100;
                     double fuel = t1.Energy.Available;
-                    sim.Feed(t1);
-                    organicsUsed += 100 - sim.Player.Inventory.Organics;
+                    sim.Feed(t1, larder);
+                    organicsUsed += 100 - larder.Kg;
                     fuelUsed += fuel - t1.Energy.Available;
                     feeds++;
                 }
-        double startKit = d.Planet.Start.Inventory.Organics, bush = d.Food.Forage.OrganicsPerBush;
-        int bushes = (int)Math.Ceiling(Math.Max(0, organicsUsed - startKit) / bush);
-        Check(feeds <= 2 && lost == 0 && fuelUsed < t1.Tier.Fuel / 4,
-            $"90 min of mixed activity: fed {feeds} times ({organicsUsed:F1} kg organics: the starting kit plus {bushes} bushes; {fuelUsed:F0} of {t1.Tier.Fuel:F0} fuel), never harmed");
-    }
-
-    // ---- Scene stage: the playable scene with real key presses ---------------------------
-
-    Main _main;
-    int _tick, _stage, _count, _flashedAt;
-
-    void StartSceneStage()
-    {
-        GD.Print("-- SceneWithRealKeys");
-        ProcessPhysicsPriority = 100; // check after Main and the player have moved
-        _main = new Main();
-        AddChild(_main);
-    }
-
-    public override void _PhysicsProcess(double delta)
-    {
-        if (_main == null) return;
-        _tick++;
-        try { SceneStep(); }
-        catch (Exception e)
-        {
-            Fail($"scene stage threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
-            Finish();
-        }
-    }
-
-    void SceneStep()
-    {
-        SurvivalSim sim = _main.Sim;
-        PlanetData planet = sim.Data.Planet;
-        Inventory inv = sim.Player.Inventory;
-        switch (_stage)
-        {
-            case 0: // stand at the crash site, then try to set the replicator down on faction land
-                if (_tick == 30)
-                {
-                    Check(_main.Player.IsOnFloor() && !sim.Player.Dead && sim.Last.Harm == Alert.None,
-                        "the scene builds and the player stands unharmed at the crash site");
-                    Territory land = planet.Territories[0];
-                    _main.DebugPlace(land.Center.X + 4, land.Center.Z, 90f);
-                    _count = sim.Replicators.Count;
-                }
-                if (_tick == 32) Tap(Key.B);
-                if (_tick == 36)
-                {
-                    Check(sim.Replicators.Count == _count && LastMessage().StartsWith("Can't set down"),
-                        $"B inside faction territory is refused: \"{LastMessage()}\"");
-                    _main.DebugPlace(planet.Start.Position.X, planet.Start.Position.Z, 0f);
-                    Tap(Key.B);
-                }
-                if (_tick == 40)
-                {
-                    bool node = _main.GetChildren().Any(n => n.Name.ToString() == "Replicator_survival");
-                    Check(sim.Replicators.Count == _count + 1 && node, $"B outside it sets the survival replicator down: \"{LastMessage()}\"");
-                    sim.Player.Vitals.Food = 300;
-                    Tap(Key.F);
-                }
-                if (_tick == 44)
-                {
-                    Check(sim.Player.Vitals.Food > sim.Data.Vitals.Food.Max - 0.1, $"F feeds to full: \"{LastMessage()}\"");
-                    Tap(Key.Key1);
-                }
-                if (_tick == 48)
-                {
-                    Check(inv.CountFood("ration-paste") == 1, $"1 makes ration paste to carry: \"{LastMessage()}\"");
-                    _main.DebugPlace(planet.EscapePod.Position.X + 2.5, planet.EscapePod.Position.Z + 1.5, 0f);
-                    Tap(Key.E);
-                }
-                if (_tick == 52)
-                {
-                    Check(inv.CountFood("ration-pack") == planet.EscapePod.Rations, $"E at the wrecked pod: \"{LastMessage()}\"");
-                    Next();
-                }
-                break;
-
-            case 1: // mine a rock: ore comes in and food drains at the mining rate
-                if (_tick == 1)
-                {
-                    double[] rock = planet.Rocks[0];
-                    _main.DebugPlace(rock[0], rock[1] + 3.0, 0f, -25f);
-                    _main.DebugMining = true;
-                    _count = inv.Ore;
-                }
-                if (_tick == 200)
-                {
-                    _main.DebugMining = false;
-                    Check(_main.Mining && inv.Ore >= _count + 2, $"holding the mouse on a rock mines it: ore {_count} -> {inv.Ore}");
-                    Next();
-                }
-                break;
-
-            case 2: // walk into the airless sinkhole with the helmet open: it seals itself
-                if (_tick == 1)
-                {
-                    sim.Player.Gear.HelmetOn = false;
-                    Pos sink = planet.Zone("airless-sinkhole").Center;
-                    _main.DebugPlace(sink.X, sink.Z, 0f);
-                }
-                if (_tick == 30)
-                {
-                    Check(sim.Player.Gear.HelmetOn && sim.Player.Vitals.Oxygen < sim.OxygenCapacity && sim.Last.Harm == Alert.None,
-                        $"in the sinkhole the helmet seals by itself and suit oxygen drains ({sim.Player.Vitals.Oxygen:F1})");
-                    Tap(Key.H);
-                }
-                if (_tick == 34)
-                {
-                    Check(!sim.Player.Gear.HelmetOn && (sim.Last.Warnings & Alert.Breath) != 0 && sim.Last.Harm == Alert.None,
-                        "H opens it again: the visor flashes HOLD BREATH before any harm");
-                    Tap(Key.H);
-                    _main.DebugPlace(planet.Start.Position.X, planet.Start.Position.Z, 0f);
-                    Tap(Key.K);
-                }
-                if (_tick == 40)
-                {
-                    bool beam = _main.GetChildren().Any(n => n.Name.ToString().StartsWith("Backpack"));
-                    Check(sim.Player.Dead && _main.DeathScreen.Visible && sim.World.Backpacks.Count == 1 && beam,
-                        "K kills: the death screen opens and the backpack's beam stands where you fell");
-                    Tap(Key.Key3);
-                }
-                if (_tick == 44)
-                {
-                    RespawnPoint tent = sim.RespawnPoints.First(p => p.Kind == RespawnKind.SurvivalTent);
-                    Check(!sim.Player.Dead && !_main.DeathScreen.Visible && _main.Player.GlobalPosition.DistanceTo(_main.GroundAt(tent.Stand)) < 0.5f
-                        && sim.Player.Vitals.Health == sim.Data.Vitals.Health.Max && sim.World.Backpacks.Count == 1,
-                        "3 respawns at the survival tent at full health; the backpack waits");
-                    Next();
-                }
-                break;
-
-            case 3: // drop the real player from 25 m: the visor flashes before the landing hurts
-                if (_tick == 1)
-                {
-                    _main.Player.Teleport(_main.GroundAt(planet.Start.Position) + Vector3.Up * 25f, 0f);
-                    _flashedAt = -1;
-                }
-                if (_flashedAt < 0 && (sim.Last.Warnings & Alert.Fall) != 0) _flashedAt = _tick;
-                if (sim.Player.Vitals.Health < sim.Data.Vitals.Health.Max || _tick > 300)
-                {
-                    double lost = sim.Data.Vitals.Health.Max - sim.Player.Vitals.Health;
-                    Check(_flashedAt > 0 && lost > 0 && _flashedAt < _tick,
-                        $"a 25 m drop in the scene: IMPACT flashes {(_tick - _flashedAt) / 60f:F1} s before the landing costs {lost:F0} health");
-                    Next();
-                }
-                break;
-
-            default:
-                Finish();
-                break;
-        }
-    }
-
-    string LastMessage() => _main.RecentMessages().LastOrDefault().text ?? "";
-
-    void Next()
-    {
-        _stage++;
-        _tick = 0;
-    }
-
-    /// <summary>Presses and releases a key, as if from the keyboard.</summary>
-    static void Tap(Key key)
-    {
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = true });
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = false });
+        Check(feeds <= 2 && lost == 0 && fuelUsed < fuel0 / 4,
+            $"90 min of mixed activity: fed {feeds} times ({organicsUsed:F1} kg organics; {fuelUsed:F0} energy, {fuelUsed / t1.Tier.EnergyPerFuelUnit:F1} units of fuel), never harmed");
     }
 
     void Finish()
     {
-        _main = null;
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Helpers -------------------------------------------------------------------------
@@ -853,7 +521,8 @@ public partial class VitalsTest : Node
     static GearState GearOf(SurvivalData d, Loadout l) =>
         new(l.HasSuit, l.HelmetOn, l.OxygenCapacity(d.Armor, d.Vitals.Oxygen), l.Total(d.Armor));
 
-    static double TimeAtHour(PlanetData p, double hour) => (hour - p.StartHour + 24) % 24 / 24 * p.DayLengthSeconds;
+    /// <summary>The moment the hazards are read at: the patch has no clock-hour day, only its weather by the clock.</summary>
+    const double Moment = 0;
 
     /// <summary>Runs a hazard until it costs health: when did these flags first flash, and first hurt?</summary>
     static (double warn, double harm) FirstWarnAndHarm(Vitals body, Func<double, Exposure> env, GearState gear, Alert flags, double maxSeconds)
@@ -876,15 +545,5 @@ public partial class VitalsTest : Node
         catch (Exception e) { Fail($"{body.Method.Name} threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}"); }
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

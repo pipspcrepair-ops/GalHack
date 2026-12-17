@@ -37,7 +37,7 @@ Compile it in where it lives, never copy it:
 | Unique | gold `#ffbf2e` | 7 | 4 unique finds, 3 components made from them |
 
 - **Raw** (mined, dug or harvested): the design's ladder. Common: iron, copper, silicon and carbon ore, ice, stone (dug from any rock), biomass, burnstone. Uncommon: cobalt, magnesium, neodymium, gold, gravium. Rare: raw fold crystal, emberite, starsilver. Exotic: voidglass, stormcore, rimefire.
-- **Unique finds** can't be mined or crafted: precursor alloy, echo shards, lattice cores, lattice arrays. They come only from POIs, wrecks and derelicts; whatever needs one (lattice processors for CPU tier 3, charge plating, precursor armour) is marked as needing a find.
+- **Unique finds** can't be mined or crafted: precursor alloy and echo shards. They come only from POIs, wrecks and derelicts; whatever needs one (charge plating, precursor armour) is marked as needing a find.
 - **Refined** materials are made from raw ore only (bars, wafers, graphite, glass, polymer, ceramic, concrete mix, gravium ingots, fold crystal...). There is no smelter: a constructor refines ore as one more step of the chain (design section 10).
 - **Parts** (hull plates, wire, windings, circuit boards, servos, nozzles, barrels, magnets, machine frames, logic modules, propellant, charges) and **components** (control and power units, thrust assemblies, field emitters, warp coils, fusion cores, lenses...) take refined materials and parts, never raw ore.
 - **Consumables**, **ammo** (counted in boxes: a 12 mm belt is 200 rounds, a box of 40 mm shells 25) and one **tool**, the survival constructor.
@@ -91,7 +91,7 @@ Read for shape only; names, numbers and recipes are GalHack's own. The owner's t
 | Who makes which block? | `Templates.ecf`: `Target` lists constructors per recipe: basic hull everywhere from the survival constructor up, hardened only from large and advanced; the suit constructor makes no blocks | Tiers, derived from the bill. The suit fabricator makes the bare minimum and no blocks beyond the survival constructor |
 | Where does a block go? | `AllowPlacingAt`: `Base,MS`, `SS,GV`, and narrower (concrete and the deconstructor `Base`, landing gear `SS`, hover engines `GV`) | On any structure of its grid: the design makes bases and capital vessels one thing, and small and hover vessels one thing, so GalHack has no `AllowPlacingAt` |
 | Where does a structure start? | A core is placed first; everything else attaches | The same: a core item founds a base, a small, hover or capital vessel |
-| Taking a block down | The multi-tool's pick-up returns the block. Salvage mode breaks things into parts. No source found says damaged blocks are refused, and player posts describe picking them up, so GalHack gives them back whole | The tool's deconstruct mode. The block item comes back whole, damaged or not |
+| Taking a block down | The multi-tool's pick-up returns the block. Salvage mode breaks things into parts. No source found says damaged blocks are refused, and player posts describe picking them up, so GalHack gives them back whole | On a core of ours the block item comes back whole, damaged or not; off a wreck with no core it comes apart into its components (`BuildingBridge.Gives`) |
 | What is a structure's storage? | Containers on a structure, reached through a container controller and the logistics screen, with a dropdown choosing which structure and container | **One shared storage per core** across all its containers: GalHack's deliberate difference (the design doc). The Core tab picks the structure |
 | From how far? | Standing on the structure, or within 100 m of a wireless block | The structure's **area**: its bounding box plus a margin per class and a share of its size (the slice's `build.area`). GalHack has no wireless block; the margin stands in for it |
 | Where do constructors work from? | An assigned input and output container on the structure, chosen by dropdown; the suit constructor works from the player's own inventory | The core's one storage, in and out; the suit fabricator from the player's bag. They never reach into each other |
@@ -130,7 +130,7 @@ All of them take inputs from, and deliver to, the structure's one shared storage
 
 ## The starter small vessel
 
-`prototypes/manufacturing/data/blueprints/gadfly.gbp`: a one-seat shuttle of 249 small blocks (4.4 t, thrust to weight 3.5 g) with a glazed cabin round a command chair, generator, fuel tank, gyro, container, 11 thrusters and three legs.
+`prototypes/slice/data/blueprints/starter.gbp`: the Skiff, the cheapest flyer: an open-cockpit hopper of painted base blocks with a command chair, generator, fuel tank, gyro, eight Thruster T1s and three pads (written by `slice/tests/BlueprintSet.cs`).
 
 | | Ore | Crafting |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ The owner allowed Empyrion: Galactic Survival as guidance on manufacturing. Idea
 
 **Building** (`prototypes/building`): keep its files; compile in `Core` and `Bridge`, load the catalogue with `BuildingBridge.LoadCatalogue(data, extra components, extra materials)` to get the machines, guns and precursor armour, call `BuildingBridge.NameBlockItems` so block items carry building's names, and route the multi-tool through `BlockPlacer.Place`/`Remove`/`Upgrade` with the source storage and a `WorldRules` instead of `Building.Place(..., inventory)`. Its `cost`/`smallCost` fields can then go: `blocks.json` is the list. Call `BlockPlacer.Sync` after anything that changes containers, so capacity and cargo mass follow.
 
-**The vertical slice:** one `WorldRules` per world, one `SharedStorage` per structure (capacity from `BuildingBridge.StorageCapacity`), and a `Constructor`/`Deconstructor`/`BlueprintFactory` per machine block found with `BuildingBridge.MachinesOn`, ticked at a fixed step. Set `Constructor.Restock.InUse` from `BuildingBridge.AmmoInUse` whenever the structure changes; the guns take their ammo from the same storage. Save each storage's `Contents`, each crate, the queues' orders (sub-parts and restock replan themselves) and the deconstructor's carry. The screens in `prototypes/manufacturing/src/Screens` show how each machine's page reads the model.
+**The vertical slice:** one `WorldRules` per world, one `SharedStorage` per structure (capacity from `BuildingBridge.StorageCapacity`), and a `Constructor`/`Deconstructor`/`BlueprintFactory` per machine block found with `BuildingBridge.MachinesOn`, ticked at a fixed step. Set `Constructor.Restock.InUse` to the ammo the structure's guns fire whenever the structure changes; the guns take their ammo from the same storage. Save each storage's `Contents`, each crate, the queues' orders (sub-parts and restock replan themselves) and the deconstructor's carry. The screens in `prototypes/manufacturing/src/Screens` show how each machine's page reads the model.
 
 **Planet generator and terrain:** see [ORE-NOTES.md](ORE-NOTES.md#wiring-it-into-the-terrain-for-whoever-owns-sharedterrain). The `deposit` field in `items.json` maps every kind the generator places today to an ore; neodymium, gravium and the rare and exotic ores still need kinds or archetype rules there.
 
@@ -160,7 +160,7 @@ The owner allowed Empyrion: Galactic Survival as guidance on manufacturing. Idea
 
 - The numbers (recipe times and counts, bills, the 45 ore a minute) are first passes, tuned only against the starter vessel's one-to-two-hour target.
 - The tech tree lives in the slice (`Progress`): here, a constructor knows every recipe of its tier unless its `Lock` says otherwise, and the factory doesn't check unlocks.
-- Warp drives, warp cell tanks, hyperdrives and fold crystal tanks are data only: they craft and place, and do nothing yet. Warp cells (about 1 per AU) and fold crystal (about 1 per light year) are their fuels; "warp cell" is a name in data, and the owner may change it.
+- Warp drives, warp cell tanks, fold drives and fold crystal tanks are data only: they craft and place, and do nothing yet. Warp cells (about 1 per AU) and fold crystal (about 1 per light year) are their fuels; "warp cell" is a name in data, and the owner may change it.
 - Repairs cost nothing (building's `Repair` is still free); the design wants them to draw from storage.
 - Storage is one number per structure; docked craft, Home auto-transmit and trading are not here.
 - Wreck salvage at the deconstructor is per block at 50%; the multi-tool's own field salvage rates (33%, 65%, 80%) belong to whoever builds salvage.

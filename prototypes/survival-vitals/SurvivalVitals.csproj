@@ -4,4 +4,10 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>SurvivalVitals</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
+  </ItemGroup>
 </Project>

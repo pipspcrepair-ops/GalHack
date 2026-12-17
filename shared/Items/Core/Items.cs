@@ -31,36 +31,17 @@ public static class Rarities
 
 /// <summary>
 /// What kind of thing an item is. Raw and unique items have no recipe; everything else has exactly
-/// one. <see cref="Block"/> items are block families (Empyrion's way): one item per block and grid,
-/// carried in stacks and placed as any of the family's shapes.
+/// one. <see cref="Block"/> items are blocks (Empyrion's way): one item per block, carried in
+/// stacks and placed as any of its shapes (an armour block) or sizes (a door). <see cref="Weapon"/> items are hand
+/// weapons (shared/Arms has their rows).
 /// </summary>
-public enum ItemCategory { Raw, Unique, Refined, Part, Component, Consumable, Ammo, Tool, Block }
+public enum ItemCategory { Raw, Unique, Refined, Part, Component, Consumable, Ammo, Tool, Block, Weapon }
 
 /// <summary>
 /// What sort of block family a block item is: building material (placed in any shape), a device
 /// (a functional block: cores, machines, containers, lights, engines...), or a decoration.
 /// </summary>
 public enum BlockFamily { None, Armour, Device, Deco }
-
-/// <summary>
-/// The four classes of structure, as in Empyrion. A structure's class is its core and that core's
-/// mode: a Big Core in Base or Capital Mode, a Small Core in Vessel or Hover Mode. No block is
-/// limited to a class: bases and capital vessels share every large block, small and hover vessels
-/// every small one.
-/// </summary>
-public enum StructureClass { Base, Capital, Small, Hover }
-
-public static class StructureClasses
-{
-    public static bool IsSmallGrid(StructureClass c) => c is StructureClass.Small or StructureClass.Hover;
-    public static string Name(StructureClass c) => c switch
-    {
-        StructureClass.Base => "base",
-        StructureClass.Capital => "capital vessel",
-        StructureClass.Small => "small vessel",
-        _ => "hover vessel",
-    };
-}
 
 /// <summary>Where a raw or unique item comes from. Crafted items are <see cref="Crafted"/>.</summary>
 public enum ItemSource
@@ -75,6 +56,9 @@ public enum ItemSource
     /// <summary>Points of interest, wrecks and derelicts only. Never mined.</summary>
     Found,
 }
+
+/// <summary>A survival kit device an item is set down as (DESIGN 726): it runs on fuel put in its own storage.</summary>
+public enum DeviceKit { None, Climate, Replicator }
 
 /// <summary>One kind of item. Mass and volume are per unit, the two numbers a player juggles when packing.</summary>
 public sealed class ItemDef
@@ -95,6 +79,14 @@ public sealed class ItemDef
     /// <summary>The planet generator's deposit kind for this ore, if it places it today.</summary>
     public string DepositKind { get; init; }
     public int FuelUnits { get; init; }
+    /// <summary>Organics a replicator turns into food (data: <c>organic</c>): plant matter, creature meat and other biomass (DESIGN 689).</summary>
+    public bool Organic { get; init; }
+    /// <summary>The survival kit device it is set down as from a toolbar slot (data: <c>kit</c>), or none.</summary>
+    public DeviceKit Kit { get; init; }
+    /// <summary>Tools that reach: how far, m (data: <c>range</c>).</summary>
+    public float Range { get; init; }
+    /// <summary>Scanners: how far a scan marks places, m (data: <c>scan</c>).</summary>
+    public float Scan { get; init; }
     /// <summary>Ammo: rounds in one box, belt or rack.</summary>
     public int Rounds { get; init; }
     /// <summary>Ammo: the default auto-restock threshold, in boxes.</summary>
@@ -105,10 +97,7 @@ public sealed class ItemDef
     public Unlock Unlock { get; init; }
     /// <summary>Block items: building's block id this item places (any of its shapes, for armour).</summary>
     public string BlockId { get; init; }
-    /// <summary>Block items: true for the small grid, false for the large. The two grids are separate families.</summary>
-    public bool SmallGrid { get; init; }
     public BlockFamily Family { get; init; }
-    /// <summary>Block items: the structure classes it can be placed on (Empyrion's base, capital, small and hover vessels).</summary>
     /// <summary>A sub-group for long lists and the tech tree: a deco piece's theme set.</summary>
     public string Group { get; init; }
     /// <summary>True once the item was given its name explicitly (data), so building's names don't replace it.</summary>
@@ -129,6 +118,10 @@ public sealed class ItemDef
     public bool IsUniversalDeco => BlockId == DecoCatalogue.UniversalBlock;
     /// <summary>One deco piece's own item (an unlock node and a gallery entry): never crafted or carried, since the universal block places every piece.</summary>
     public bool IsDecoPiece => Family == BlockFamily.Deco && !IsUniversalDeco;
+    /// <summary>A block that only comes with another item (a force field's emitters, data: <c>part</c>): never crafted, listed or unlocked on its own.</summary>
+    public bool IsPart { get; init; }
+    /// <summary>Shown on constructor lists, the block palette and the tech tree: not a deco piece or a part.</summary>
+    public bool IsListed => !IsDecoPiece && !IsPart;
     public string ShortName => Short ?? Name;
 
     public override string ToString() => Id;
@@ -138,9 +131,13 @@ public sealed class ItemDef
 /// A tech-tree node, carried by the item or block it unlocks (there is no separate tree file):
 /// unlockable from character level <see cref="Level"/> for <see cref="Cost"/> points, once its
 /// <see cref="Parent"/> node is unlocked, shown on tab <see cref="Tab"/>. A parent is another
-/// node's id: an item id, or a block's <see cref="BlockBill.NodeId"/>.
+/// node's id: an item id (a block item's id is its block's).
 /// </summary>
-public sealed record Unlock(int Level, int Cost, string Parent, string Tab);
+public sealed record Unlock(int Level, int Cost, string Parent, string Tab)
+{
+    /// <summary>Not on the tree: it opens for a sleeper the first time they hold one (a find; owner, 15 Dec: "we don't get it in our tech tree unless we pick one up").</summary>
+    public bool Found { get; init; }
+}
 
 /// <summary>One recipe: a run turns <see cref="Inputs"/> into <see cref="Count"/> of the output.</summary>
 public sealed class Recipe

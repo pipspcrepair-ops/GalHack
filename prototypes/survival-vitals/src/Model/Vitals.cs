@@ -49,19 +49,19 @@ public sealed class TickReport
 }
 
 /// <summary>
-/// The body: health, food, stamina, suit oxygen, body temperature and radiation, with every
-/// rate and threshold from vitals.json.
+/// The body: health, food, stamina, body temperature and radiation, with every rate and threshold
+/// from vitals.json; it breathes as the one <see cref="Breather"/> does (suit oxygen and held breath).
 ///
 /// Exposure vitals (temperature, radiation, breath) lag behind the environment on purpose:
 /// the lag is the warning. A vital crosses its warning line, the visor flashes, and only some
 /// seconds later does it cross the line where health starts to drain. Health only drains while
 /// the cause is still there, so stepping out of a hazard stops harm on the very next tick.
 /// </summary>
-public sealed class Vitals
+public sealed class Vitals : Breather
 {
     readonly VitalsRules _r;
 
-    public double Health, Food, Stamina, Oxygen, BodyTemperature, Radiation, Breath;
+    public double Health, Food, Stamina, BodyTemperature, Radiation;
 
     /// <summary>Ran stamina dry: no running until it is back to <c>runAgainAt</c>.</summary>
     public bool Winded { get; private set; }
@@ -70,15 +70,13 @@ public sealed class Vitals
 
     bool _fallWarned;
 
-    public Vitals(VitalsRules rules, double oxygenCapacity)
+    public Vitals(VitalsRules rules, double oxygenCapacity) : base(rules.Oxygen, oxygenCapacity)
     {
         _r = rules;
         Health = rules.Health.Max;
         Food = rules.Food.Max;
         Stamina = rules.Stamina.Max;
-        Oxygen = oxygenCapacity;
         BodyTemperature = rules.Temperature.Normal;
-        Breath = rules.Oxygen.HoldBreathSeconds;
     }
 
     public bool CanRun => !Winded && Stamina > 0;
@@ -88,13 +86,6 @@ public sealed class Vitals
     /// <summary>Food per second at this pace, mining or not, with the suit's hunger multiplier.</summary>
     public double FoodDrainPerSecond(Pace pace, bool mining, Modifiers mods) =>
         _r.Food.DrainPerMinute / 60.0 * _r.Food.Pace.For(pace) * (mining ? _r.Food.MiningMultiplier : 1) * mods.Hunger;
-
-    /// <summary>Suit oxygen per second with the helmet on: full rate in no air, less in thin air.</summary>
-    public double OxygenDrainPerSecond(Exposure env, Modifiers mods)
-    {
-        double thinness = Math.Clamp(1 - env.OxygenPercent / _r.Oxygen.BreathablePercent, 0, 1);
-        return _r.Oxygen.DrainPerSecond * thinness * mods.OxygenUse;
-    }
 
     public TickReport Tick(double dt, Activity act, Exposure env, GearState gear)
     {
@@ -117,7 +108,13 @@ public sealed class Vitals
         double drift = t.DriftPerSecond * (1 + Math.Max(cold, heat) / 20); // the harsher the air, the sooner it tells
         BodyTemperature = MoveToward(BodyTemperature, target, (worsening ? drift : t.RecoverPerSecond) * dt);
 
-        // Stamina: running costs it, resting restores it (fastest standing still), heat saps it.
+        // Breathing thin air unaided, below the free-breathing figure, leaves you short of breath, the more the thinner it is down to
+        // the floor, and very cold or hot air adds to it; a room's air, or a sealed helmet with oxygen in it, ends it.
+        double hard = t.HardToBreathe(env.Temperature);
+        double shortness = Shortness(env, hard, gear.HelmetOn);
+
+        // Stamina: running costs it, resting restores it (fastest standing still), heat saps it. Short of breath, it comes back
+        // slower and goes faster, in step.
         StaminaRules s = _r.Stamina;
         double staminaRate = pace switch
         {
@@ -126,22 +123,14 @@ public sealed class Vitals
             Pace.Run => -s.RunDrainPerSecond * m.StaminaUse,
             _ => -s.SprintDrainPerSecond * m.StaminaUse,
         };
+        staminaRate *= staminaRate > 0 ? 1 - shortness : 1 + shortness;
         Stamina = Math.Clamp(Stamina + (staminaRate - heat * s.HeatDrainPerDegree) * dt, 0, s.Max);
         if (Stamina <= 0) Winded = true;
         else if (Winded && Stamina >= s.RunAgainAt) Winded = false;
 
-        // Oxygen: the suit only spends it with the helmet on in thin or no air, and refills in
-        // any breathable room or cockpit. With nothing to breathe you hold your breath first.
-        OxygenRules o = _r.Oxygen;
-        Oxygen = Math.Min(Oxygen, gear.OxygenCapacity); // capacity shrinks when an oxygen booster comes off
-        bool pressurised = env.Volume != null;
-        bool airOk = pressurised || env.OxygenPercent >= o.BreathablePercent;
-        if (pressurised) Oxygen = Math.Min(gear.OxygenCapacity, Oxygen + o.RefillPerSecond * dt);
-        else if (gear.HelmetOn && !airOk) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, m) * dt);
-        bool breathing = airOk || (gear.HelmetOn && Oxygen > 0);
-        Breath = breathing
-            ? Math.Min(o.HoldBreathSeconds, Breath + o.HoldBreathSeconds * dt)
-            : Math.Max(0, Breath - dt);
+        // Oxygen: the suit's tank, spent with the helmet sealed in step with the shortness it spares you, topped up in any
+        // breathable room or cockpit. With nothing to breathe you hold your breath first.
+        Breathing breath = Breathe(dt, env, hard, gear.OxygenCapacity, gear.HelmetOn, m.OxygenUse);
 
         // Radiation: the body's dose follows the shielded ambient level at a capped rate.
         RadiationRules r = _r.Radiation;
@@ -162,9 +151,9 @@ public sealed class Vitals
 
         if (Stamina < s.WarnBelow * s.Max) warn |= Alert.Stamina;
 
-        if (gear.HelmetOn && !airOk && Oxygen < o.WarnBelow * gear.OxygenCapacity) warn |= Alert.Oxygen;
-        if (!breathing) warn |= Alert.Breath;
-        if (!breathing && Breath <= 0) Hurt(Alert.Breath, DamageKind.Suffocation, o.SuffocationDamagePerSecond * dt);
+        if (breath.Low) warn |= Alert.Oxygen;
+        if (!breath.Breathes) warn |= Alert.Breath;
+        if (breath.Suffocating) Hurt(Alert.Breath, DamageKind.Suffocation, _r.Oxygen.SuffocationDamagePerSecond * dt);
 
         if (BodyTemperature < t.WarnBand.Low) warn |= Alert.Cold;
         if (BodyTemperature > t.WarnBand.High) warn |= Alert.Heat;
@@ -179,6 +168,7 @@ public sealed class Vitals
 
         if (env.LavaMetres <= _r.Lava.WarnMetres) warn |= Alert.Lava;
         if (env.LavaMetres <= 0) Hurt(Alert.Lava, DamageKind.Lava, _r.Lava.DamagePerSecond * dt);
+        else if (env.LavaMetres <= _r.Lava.BesideMetres) Hurt(Alert.Lava, DamageKind.Lava, _r.Lava.BesideDamagePerSecond * dt);
 
         _fallWarned = act.FallSpeed > _r.Fall.SafeSpeed;
         if (_fallWarned) warn |= Alert.Fall;
@@ -224,7 +214,7 @@ public sealed class Vitals
         return Health - before;
     }
 
-    /// <summary>Clears every exposure the body carries: what a healing booth does besides health.</summary>
+    /// <summary>Clears every exposure the body carries: what healing does besides health.</summary>
     public void Normalise()
     {
         BodyTemperature = _r.Temperature.Normal;

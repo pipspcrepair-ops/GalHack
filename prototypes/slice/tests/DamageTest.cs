@@ -15,6 +15,8 @@ using Slice.Vessels;
 using Weather.Model;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -30,7 +32,6 @@ public partial class DamageTest : Node
     Game.Game _game;
     Driver _drive;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly List<ImpactInfo> _impacts = new();
 
@@ -40,13 +41,7 @@ public partial class DamageTest : Node
     public override void _Ready()
     {
         ProcessPhysicsPriority = 100;
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(10));
-            Console.Error.WriteLine("FAIL  the run took over 10 minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true, Name = "DamageTest watchdog" };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(10);
         _run = Scenarios().GetEnumerator();
     }
 
@@ -60,21 +55,16 @@ public partial class DamageTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        GD.Print($"{(ok ? "PASS" : "FAIL")}  {what}");
-        if (ok) _passes++;
-        else _failures++;
-    }
 
     IEnumerable<int> Scenarios()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
+        _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -86,11 +76,10 @@ public partial class DamageTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
 
         // The slice's catalogue has blocks building's own doesn't: constructors, guns, precursor alloy.
-        foreach (GridDef grid in Cat.Grids)
         {
-            BlockBuilding.OcclusionCheck.Result r = BlockBuilding.OcclusionCheck.Run(Cat, grid);
-            foreach (string w in r.Worst) GD.Print($"      {grid.Id}: {w}");
-            Check(r.Holes == 0, $"no block leaves a hole: {grid.Id} grid, {r.Cases} cases, {r.Culled} cube faces hidden, {r.Holes} holes");
+            BlockBuilding.OcclusionCheck.Result r = BlockBuilding.OcclusionCheck.Run(Cat);
+            foreach (string w in r.Worst) GD.Print($"      {w}");
+            Check(r.Holes == 0, $"no block leaves a hole: {r.Cases} cases, {r.Culled} cube faces hidden, {r.Holes} holes");
         }
 
         foreach (int x in Shots()) yield return x;
@@ -110,14 +99,14 @@ public partial class DamageTest : Node
     N.Vector3 Spot(float east, float height)
     {
         Vector3 p = _game.Survivor.WorldFeet + new Vector3(east, 0f, 40f);
-        Vector3 g = Zone.GroundAt(p.X, p.Z);
+        Vector3 g = Zone.Grounds.NaturalAt(p.X, p.Z);
         return new N.Vector3(g.X, g.Y + height, g.Z);
     }
 
     /// <summary>A flat wall of blocks, x along it, z through it, as a base: nothing ever moves it.</summary>
-    Vessel Wall(int width, int height, N.Vector3 at, string type = "steel", GridSize grid = GridSize.Small, int depth = 1)
+    Vessel Wall(int width, int height, N.Vector3 at, string type = "steel", int depth = 1)
     {
-        var s = new Structure(Cat, Cat.Grid(grid)) { Name = $"Wall{_walls++}" };
+        var s = new Structure(Cat) { Name = $"Wall{_walls++}" };
         for (int x = 0; x < width; x++)
             for (int y = 0; y < height; y++)
                 for (int z = 0; z < depth; z++)
@@ -162,19 +151,21 @@ public partial class DamageTest : Node
         Check(v.Hits.Queued == 1 && v.Structure.Get(cell).Hp == max, "a hit waits for the frame: nothing changes in the middle of a physics step");
         foreach (int x in _drive.Wait(2)) yield return x;
         float hp = v.Structure.Get(cell).Hp, expected = max - (shot - 10f) * 0.9f;
-        Check(MathF.Abs(hp - expected) < 0.01f, $"a survival tool bolt lowers a block's hit points, armour and resistance applied: {max:F0} to {hp:F1}");
+        Check(MathF.Abs(hp - expected) < 0.01f, $"a Sleeper tool bolt lowers a block's hit points, armour and resistance applied: {max:F0} to {hp:F1}");
         Check(v.View.Rebuilt > rebuilt && v.View.Waiting == 0, "and its chunk is redrawn within two frames");
         Check(v.Body.Damage > 0f, $"and it counts on the hull, down the same path as a crash ({v.Body.Damage:F4})");
 
+        // A plated 1 m cube outlasts many tool bolts: heavier ones, sized to wear it away in six.
+        float wear = hp / 5.5f / 0.9f + 10f;
         var seen = new List<int>();
         for (int i = 0; i < 7 && v.Structure.Has(cell); i++)
         {
             seen.Add(WorstInMesh(v, cell));
-            Shoot(v, cell, shot);
+            Shoot(v, cell, wear);
             foreach (int x in _drive.Wait(2)) yield return x;
         }
         Check(!v.Structure.Has(cell) && seen.Distinct().Count() >= 3 && seen.SequenceEqual(seen.OrderBy(b => b)),
-            $"seven bolts wear a small steel block away stage by stage, then it's gone: {string.Join(" ", seen)}");
+            $"six heavy bolts wear a plated cube away stage by stage, then it's gone: {string.Join(" ", seen)}");
         Check(v.View.Fx.Marks > 0 && v.View.Fx.Bursts > 0, $"each hit leaves sparks and an impact mark ({v.View.Fx.Bursts} bursts, {v.View.Fx.Marks} marks)");
         Check(v.View.Fx.Chips > 0, $"a destroyed block throws chips ({v.View.Fx.Chips})");
 
@@ -191,7 +182,9 @@ public partial class DamageTest : Node
     {
         Structure s = Zone.Data.Blueprint("starter.gbp");
         s.Name = "Crasher";
-        Vessel v = Vessel.Spawn(Zone, s, Spot(30f, 14f), 0f, landed: false);
+        Playthrough.Clearing(Zone, Spot(30f, 0f).ToGodot(), 12f); // vessels collide with trunks and crowns: a crown would catch it
+        // Low over the ground: the Skiff's flight assist brakes at over 100 m/s² on its 1 m grid thrusters, and from higher it sets down gently.
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), Spot(30f, 5f), 0f, landed: false);
         var (min, max) = s.Bounds();
         int total = s.Count;
         float hp0 = s.Blocks().Sum(b => b.block.Hp);
@@ -229,7 +222,7 @@ public partial class DamageTest : Node
         s.Name = "Rammer";
         float cell = wall.Structure.Grid.CellSize;
         N.Vector3 middle = at + new N.Vector3(8f * cell, 3f * cell, -14f);
-        Vessel v = Vessel.Spawn(Zone, s, middle, 0f, landed: false);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), middle, 0f, landed: false);
         v.Body.Velocity = new N.Vector3(0f, 0f, 45f);
         _impacts.Clear();
         ImpactInfo hit = null;
@@ -276,17 +269,21 @@ public partial class DamageTest : Node
         for (int window = 0; window < 3; window++)
         {
             for (int i = 0; i < 200; i++) Shoot(v, new Int3(rng.Next(64), rng.Next(12), 0), 10.5f, DamageType.Kinetic);
+            // The hits land on the world's next tick (SurfaceZone.TickHolders, before this test's tick) and are drawn from that frame
+            // on: frames count from there, and that frame's cost is the landing's and the draw's.
+            yield return 0;
+            double landing = v.Hits.LastFlushMs;
             int rebuilt = v.View.Rebuilt, frames = 0;
             double worst = 0;
             var trace = new List<string>();
-            // Real frames: each one, StructureMesh's _Process applies the hits and redraws, and says what it spent.
+            // Real frames: each one, StructureMesh's _Process redraws and says what it spent.
             do
             {
                 int was = v.View.Rebuilt;
                 yield return 0;
-                frames++;
-                worst = Math.Max(worst, v.View.LastFrameMs);
-                trace.Add($"{v.View.Rebuilt - was} chunks {v.View.LastFrameMs:F2} ms");
+                double ms = v.View.LastFrameMs + (frames++ == 0 ? landing : 0.0);
+                worst = Math.Max(worst, ms);
+                trace.Add($"{v.View.Rebuilt - was} chunks {ms:F2} ms");
             }
             while ((v.View.Waiting > 0 || v.Hits.Queued > 0) && frames < 30);
             GD.Print($"      {label} barrage {window + 1}: {string.Join(", ", trace)}");
@@ -302,7 +299,7 @@ public partial class DamageTest : Node
         var rng = new Random(7);
 
         // The barrage the game should expect: a sound hull wall across several chunks, hit all over in one frame.
-        Vessel fresh = Wall(64, 12, Spot(-70f, 1f), grid: GridSize.Small, depth: 2);
+        Vessel fresh = Wall(64, 12, Spot(-70f, 1f), depth: 2);
         foreach (int x in _drive.Wait(3)) yield return x;
         var healthy = (ms: 0.0, frames: 0, chunks: 0);
         foreach (int x in Barrages(fresh, rng, "sound hull", r => healthy = r)) yield return x;
@@ -310,7 +307,7 @@ public partial class DamageTest : Node
         Check(fresh.View.Fx.Bursts <= 3 * 12, $"and shows as a handful of bursts, not 600 ({fresh.View.Fx.Bursts} all told)");
 
         // The dearest thing there is to redraw: both faces of a whole wall holed already.
-        Vessel v = Wall(64, 12, Spot(-90f, 1f), grid: GridSize.Small, depth: 2);
+        Vessel v = Wall(64, 12, Spot(-90f, 1f), depth: 2);
         foreach (var (p, b) in v.Structure.Blocks().ToList()) v.Structure.SetHp(p, v.Structure.MaxHp(b) * 0.24f);
         v.View.Queue(v.Structure.DirtyChunks);
         v.Structure.DirtyChunks.Clear();
@@ -337,14 +334,17 @@ public partial class DamageTest : Node
 
         // The same with blocks going: the edit path runs too, once a frame however many went.
         var lost = (ms: double.MaxValue, gone: 0);
-        Vessel w = Wall(64, 12, Spot(-110f, 1f), grid: GridSize.Small, depth: 2);
+        Vessel w = Wall(64, 12, Spot(-110f, 1f), depth: 2);
         foreach (int x in _drive.Wait(2)) yield return x;
         for (int window = 0; window < 3; window++)
         {
             for (int i = 0; i < 200; i++) Shoot(w, new Int3(rng.Next(64), rng.Next(12), 0), 40f, DamageType.Kinetic);
             int before = w.Hits.BlocksLost;
+            yield return 0; // landed on the world's tick (the edit path with it), drawn in that frame
+            double landing = w.Hits.LastFlushMs;
             yield return 0;
-            lost = w.View.LastFrameMs < lost.ms ? (w.View.LastFrameMs, w.Hits.BlocksLost - before) : lost;
+            double ms = landing + w.View.LastFrameMs;
+            lost = ms < lost.ms ? (ms, w.Hits.BlocksLost - before) : lost;
             foreach (int x in _drive.Wait(6)) yield return x;
         }
         GD.Print($"      a barrage that destroys {lost.gone} blocks at once: {lost.ms:F2} ms (best of three), {w.Structure.Count} blocks left");
@@ -363,7 +363,7 @@ public partial class DamageTest : Node
         int holed = WorstInMesh(v, cell);
 
         v.Storage.CapacitySu = 1000;
-        bool survival = !Zone.WorldRules.Creative;
+        bool survival = !Zone.Settings.Rules.Creative;
         Check(survival && v.Hits.Repair(cell) == RepairStatus.NotEnoughMaterials && v.Structure.Get(cell).Hp < max, "with its storage empty, nothing is repaired");
         Bill bill = v.Hits.RepairBill(cell);
         foreach (var (id, n) in bill) v.Storage.Add(id, n * 2);
@@ -379,7 +379,7 @@ public partial class DamageTest : Node
 
     IEnumerable<int> Severing()
     {
-        var s = new Structure(Cat, Cat.Grid(GridSize.Small)) { Name = "Spar" };
+        var s = new Structure(Cat) { Name = "Spar" };
         s.Set(Int3.Zero, Building.Make(s, Cat.CoreType));
         for (int x = 1; x < 8; x++) s.Set(new Int3(x, 0, 0), Building.Make(s, Cat.Type("steel")));
         s.DirtyChunks.Clear();
@@ -398,11 +398,11 @@ public partial class DamageTest : Node
     {
         Structure s = Zone.Data.Blueprint("starter.gbp");
         s.Name = "Seated";
-        Vessel v = Vessel.Spawn(Zone, s, Spot(-210f, 3f), 0f, landed: true);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), Spot(-210f, 3f), 0f, landed: true);
         foreach (int x in _drive.Wait(2)) yield return x;
-        Check(_game.Survivor.Sit(v), "the castaway sits at the controls");
+        Check(_game.Survivor.Sit(v), "the sleeper sits at the controls");
         foreach (int x in _drive.Wait(5)) yield return x;
-        Int3 cockpit = s.Blocks().First(b => s.TypeOf(b.block).IsCockpit).pos;
+        Int3 cockpit = s.Blocks().First(b => s.TypeOf(b.block).IsCommandChair).pos;
         Shoot(v, cockpit, 1e6f, DamageType.Kinetic);
         foreach (int x in _drive.Wait(3)) yield return x;
         Check(_game.Survivor.Seated == null && v.Seat == null, "the cockpit shot away, the pilot is out of the seat, and nothing falls over");
@@ -460,7 +460,7 @@ public partial class DamageTest : Node
 
     IEnumerable<int> Hull()
     {
-        var s = new Structure(Cat, Cat.Grid(GridSize.Small)) { Name = "Grown" };
+        var s = new Structure(Cat) { Name = "Grown" };
         s.Set(Int3.Zero, Building.Make(s, Cat.CoreType));
         s.DirtyChunks.Clear();
         Vessel v = Vessel.Spawn(Zone, s, Spot(-310f, 3f), 0f, landed: true);

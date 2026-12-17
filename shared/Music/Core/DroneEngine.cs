@@ -27,7 +27,7 @@ public sealed class DroneEngine
     public int Rate { get; }
 
     readonly MoodProfile _p;
-    readonly DroneRng _rng;
+    readonly Rng _rng;
     readonly Stratum[] _strata;
     readonly PadVoice[] _pads = new PadVoice[4];
     readonly ToneVoice[] _tones = new ToneVoice[ToneVoices];
@@ -73,10 +73,10 @@ public sealed class DroneEngine
         _p = Composer.Compose(world, scene, _voice);
         // Its own stream per scene, but its root, scale and theme are the world's, so scenes crossfade in key.
         ulong key = (ulong)scene.Place * 31UL + (ulong)scene.Ground * 7UL + (ulong)scene.Day;
-        _rng = new DroneRng(world.Seed * 0x9E3779B97F4A7C15UL ^ (key + 1) * 0xD1B54A32D192ED03UL);
+        _rng = new Rng(Hash.Of(world.Seed, key + 1));
         _dt = (float)Block / Rate;
         _target = MathF.Pow(10f, _p.LevelDb / 20f);
-        DroneRng rng = _rng;
+        Rng rng = _rng;
 
         _root = _voice.Root * _p.RootScale;
         _scale = _voice.Scale;
@@ -118,7 +118,7 @@ public sealed class DroneEngine
     float PickPitch(float register, int stratum)
     {
         // Low voices lean to the root and fifth, so the floor stays open; colour notes live higher.
-        float ratio = stratum <= 1 && _rng.Chance(0.7f) ? Nearest(_rng.Chance(0.6f) ? 1.5f : 1f) : _scale[_rng.Int(_scale.Length)];
+        float ratio = stratum <= 1 && _rng.Chance(0.7f) ? Nearest(_rng.Chance(0.6f) ? 1.5f : 1f) : _scale[_rng.Below(_scale.Length)];
         return _root * ratio * register;
     }
 
@@ -150,13 +150,13 @@ public sealed class DroneEngine
 
     void Compose()
     {
-        DroneRng rng = _rng;
+        Rng rng = _rng;
 
         // Harmony moves one voice at a time; the root itself moves rarely, and only by a mode step.
         if (_time >= _nextChange)
         {
             _nextChange = _time + rng.Range(_p.ChangeMin, _p.ChangeMax);
-            int i = _strata.Length > 1 ? 1 + rng.Int(_strata.Length - 1) : 0;
+            int i = _strata.Length > 1 ? 1 + rng.Below(_strata.Length - 1) : 0;
             if (_strata[i].Settled) _strata[i].Retune(PickPitch(_p.Registers[i], i), rng.Range(9f, 16f), rng.Range(12f, 22f));
         }
         if (_time >= _nextRoot && _strata[0].Settled)
@@ -177,7 +177,7 @@ public sealed class DroneEngine
             foreach (PadVoice v in _pads)
             {
                 if (v.Active) continue;
-                float hz = _root * _scale[rng.Int(_scale.Length)] * _p.PadRegister;
+                float hz = _root * _scale[rng.Below(_scale.Length)] * _p.PadRegister;
                 v.Start(_p.PadWave, hz, _p.PadBright * rng.Range(0.8f, 1.2f), _p.PadGain * rng.Range(0.7f, 1f), rng.Range(7f, 15f), rng.Range(10f, 22f), Rate, rng);
                 break;
             }
@@ -221,7 +221,7 @@ public sealed class DroneEngine
     /// </summary>
     void Melody()
     {
-        DroneRng rng = _rng;
+        Rng rng = _rng;
         if (_note < 0)
         {
             if (_time < _phraseAt) return;
@@ -394,9 +394,11 @@ public sealed class DroneEngine
         _fade = fade;
         _agc = _agcNext;
 
-        // The level is ridden slowly, over about ten seconds, so a seed's loudness matches its mood's
-        // and a thick moment doesn't get louder than a thin one by more than the swell intends.
-        const float RideSeconds = 10f;
+        // The level is ridden over a few seconds, so a seed's loudness matches its mood's and a thick
+        // moment doesn't get louder than a thin one by more than the swell intends. Ridden over ten, a
+        // lone horn in a sparse stretch lifted its ten seconds by 9-12 dB and the gain sagged after it
+        // (about one seed in four); over three, about one in a few hundred.
+        const float RideSeconds = 3f;
         float c = 1f - MathF.Exp(-_dt / (RideSeconds * 0.5f));
         _power += c * (energy / Block - _power);
         // Held to the mood's level, less in a thin section, so a sparse stretch stays sparse.

@@ -24,21 +24,22 @@ namespace Slice.Vessels;
 /// <see cref="Shot"/> and <see cref="Blast"/>, and what they deal goes back through the same path,
 /// so hull points count every kind of harm.
 ///
-/// Hits are queued as they happen and applied once a frame (<see cref="Flush"/>), however many
-/// physics ticks or hits there were. Hits that only wear blocks away just redraw the chunks they
+/// Hits are queued as they happen and applied once a tick of its world (<see cref="Flush"/>), however many
+/// hits there were: on the same tick on any machine, drawn or not (T1.11). Hits that only wear blocks away just redraw the chunks they
 /// touched; colliders, mass and the rest are only rebuilt when a block is actually gone.
 /// </summary>
 public sealed class VesselDamage : ILocatedDamageSink
 {
-    /// <summary>How much lightning does to a large block, per point it does to a person. Grids scale it, as they scale hit points.</summary>
-    const float LightningToBlocks = 6f;
+    /// <summary>How much lightning does to a block, per point it does to a person (a plated iron cube has 158 hit points).</summary>
+    const float LightningToBlocks = 1.9f;
 
     readonly record struct Pending(float Raw, float Hp, N.Vector3 Point, N.Vector3 Into, Int3 Cell, DamageType Type, float Radius, HitKind Kind);
 
-    enum HitKind { Crash, Shot, Blast }
+    enum HitKind { Crash, Shot, Wear, Blast }
 
     readonly Vessel _v;
     readonly List<Pending> _queue = new();
+    bool _broke; // a device broke since the last flush
     int _totalVersion = -1;
     float _totalHp;
 
@@ -46,6 +47,9 @@ public sealed class VesselDamage : ILocatedDamageSink
     public int Flushes { get; private set; }
     public int HitsTaken { get; private set; }
     public int BlocksLost { get; private set; }
+
+    /// <summary>Hits from shots and blasts (everything but crashes) since the start: what a vessel that runs from harm runs from.</summary>
+    public int ShotsTaken { get; private set; }
 
     /// <summary>The last flush's cost, ms, and how many chunks it left to redraw.</summary>
     public double LastFlushMs { get; private set; }
@@ -69,21 +73,41 @@ public sealed class VesselDamage : ILocatedDamageSink
         return raw;
     }
 
-    /// <summary>A bolt or a bite on one block: armour and resistance apply. World point, and the face's normal.</summary>
-    public void Shot(Int3 cell, N.Vector3 point, N.Vector3 normal, float amount, DamageType type) =>
-        _queue.Add(new Pending(0f, amount, _v.Body.ToLocal(point) / Cell, -MathX.Unrotate(_v.Body.Rotation, normal), cell, type, 0f, HitKind.Shot));
+    /// <summary>
+    /// What of a hit at a world point its shield takes (rippling where it is struck); returns what is left for the hull. A hit that
+    /// takes it to nothing breaks its shield generators (<see cref="GalHack.Items.Bridge.StructurePower.Absorb"/>): shown at the next flush.
+    /// </summary>
+    float Shielded(N.Vector3 point, float amount)
+    {
+        int version = S.Version;
+        float left = (float)_v.Power.Absorb(amount);
+        _broke |= S.Version != version;
+        if (left < amount) ShieldShell.On(_v).Struck(_v, _v.Body.ToLocal(point));
+        return left;
+    }
 
-    /// <summary>An explosion at a world point, radius in metres: falls off with distance, as <see cref="Damage.Blast"/> does.</summary>
-    public void Blast(N.Vector3 point, float radius, float amount, DamageType type = DamageType.Explosive) =>
+    /// <summary>A bolt or a bite on one block: its shield takes it first, then armour and resistance apply (unless <paramref name="wear"/>: the points come off whole). World point, and the face's normal.</summary>
+    public void Shot(Int3 cell, N.Vector3 point, N.Vector3 normal, float amount, DamageType type, bool wear = false)
+    {
+        if ((amount = Shielded(point, amount)) <= 0f) return;
+        _queue.Add(new Pending(0f, amount, _v.Body.ToLocal(point) / Cell, -MathX.Unrotate(_v.Body.Rotation, normal), cell, type, 0f, wear ? HitKind.Wear : HitKind.Shot));
+    }
+
+    /// <summary>An explosion at a world point, radius in metres: its shield takes it first, then it falls off with distance, as <see cref="Damage.Blast"/> does.</summary>
+    public void Blast(N.Vector3 point, float radius, float amount, DamageType type = DamageType.Explosive)
+    {
+        if ((amount = Shielded(point, amount)) <= 0f) return;
         _queue.Add(new Pending(0f, amount, _v.Body.ToLocal(point) / Cell, default, default, type, radius / Cell, HitKind.Blast));
+    }
 
-    /// <summary>Lightning that strikes close enough to a structure hits its blocks as a small blast.</summary>
+    /// <summary>Lightning that strikes close enough to a structure hits its blocks, and its force fields, as a small blast.</summary>
     public void OnWeather(WeatherEvent e)
     {
-        if (e.Kind != WeatherEventKind.LightningStrike || e.DamageRadius <= 0f || _v.Zone.VesselOf(_v.Body) != _v) return;
+        if (e.Kind != WeatherEventKind.LightningStrike || e.DamageRadius <= 0f) return;
         N.Vector3 at = new(e.Position.X, e.Position.Y, e.Position.Z);
+        ForceFields.Blast(_v, at, e.DamageRadius, e.Damage * LightningToBlocks);
         if (_v.DistanceFromHull(_v.Body.ToLocal(at), e.DamageRadius) >= e.DamageRadius) return;
-        Blast(at, e.DamageRadius, e.Damage * LightningToBlocks * S.Grid.HpScale, DamageType.Energy);
+        Blast(at, e.DamageRadius, e.Damage * LightningToBlocks, DamageType.Energy);
     }
 
     /// <summary>
@@ -92,14 +116,14 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// </summary>
     public static bool Struck(SurfaceZone zone, Creature c, Vector3 target)
     {
-        Vector3 from = zone.Wildlife.FromPatch(c.Position) + Vector3.Up * 0.8f, to = target - from;
+        Vector3 from = zone.Wildlife.WorldOf(c) + Vector3.Up * 0.8f, to = target - from;
         float reach = to.Length();
-        if (reach < 0.1f || !WorldRay.Cast(zone, null, from, to / reach, reach, GalHack.Physics.Layers.Hull, out LookHit hit) || !hit.OnBlock) return false;
+        if (reach < 0.1f || !zone.Look(from, to / reach, reach, Mask.Hulls, out LookHit hit) || !hit.OnBlock) return false;
         hit.Vessel.Hits.Shot(hit.Cell, hit.Point.ToNumerics(), hit.Normal.ToNumerics(), c.Stats.Damage, DamageType.Kinetic);
         return true;
     }
 
-    // ---- Once a frame -------------------------------------------------------------------------
+    // ---- Once a tick of its world (SurfaceZone.TickHolders) ------------------------------------
 
     /// <summary>The hit points a whole hull's integrity stands for: this share of the hull's points is this share of its blocks' health.</summary>
     float HpPerRaw()
@@ -107,31 +131,32 @@ public sealed class VesselDamage : ILocatedDamageSink
         if (_totalVersion != S.Version)
         {
             _totalVersion = S.Version;
-            _totalHp = 0f;
-            foreach (var (_, b) in S.Blocks()) _totalHp += S.MaxHp(b);
+            _totalHp = (float)StructureStats.Compute(S).MaxHp;
         }
         return _v.Body.Integrity > 0f ? _totalHp / _v.Body.Integrity : 0f;
     }
 
-    /// <summary>Applies everything queued since the last frame, in one go.</summary>
+    /// <summary>Applies everything queued since its world's last tick, in one go.</summary>
     public void Flush()
     {
-        if (_queue.Count == 0) return;
+        if (_queue.Count == 0 && !_broke) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        int version = S.Version;
         float perRaw = HpPerRaw();
         var report = new DamageReport();
         float harm = 0f;
         foreach (Pending p in _queue)
         {
             HitsTaken++;
+            if (p.Kind != HitKind.Crash) ShotsTaken++;
             float before = report.Dealt;
             switch (p.Kind)
             {
                 case HitKind.Crash:
                     Damage.Crash(S, p.Point, p.Into, p.Raw * perRaw, report);
                     break;
-                case HitKind.Shot:
-                    Damage.Hit(S, p.Cell, p.Type, p.Hp, report, p.Point, -p.Into);
+                case HitKind.Shot or HitKind.Wear:
+                    Damage.Hit(S, p.Cell, p.Type, p.Hp, report, p.Point, -p.Into, p.Kind == HitKind.Wear);
                     harm += report.Dealt - before;
                     break;
                 default:
@@ -146,7 +171,10 @@ public sealed class VesselDamage : ILocatedDamageSink
         // Crashes came through the world's path already; the rest count on the hull the same way.
         if (harm > 0f && perRaw > 0f) _v.Zone.Physics.Hurt(_v.Body, harm / perRaw);
 
+        bool broke = _broke || S.Version != version; // (a device broken by its shield going down, or by these)
+        _broke = false;
         if (report.Destroyed.Count > 0) Lost(report);
+        else if (broke) _v.ApplyEdits();
         else
         {
             // Nothing changed shape: redraw the worn chunks, and leave colliders, mass and sleepers alone.
@@ -160,6 +188,12 @@ public sealed class VesselDamage : ILocatedDamageSink
     void Lost(DamageReport report)
     {
         BlocksLost += report.Destroyed.Count;
+        // Remembered where they stood, for a repair to restore (a core comes back only by hand).
+        foreach (var (p, b) in report.Destroyed)
+        {
+            if (!S.TypeOf(b).IsCore) Fallen[p] = b with { Flags = b.Flags & ~BlockFlags.Broken }; // (restored, it is a new block)
+            Worked.Remove(p);
+        }
         if (_v.IsBase)
             foreach (var (p, _) in report.Destroyed) _v.Zone.Edits?.ReleaseStructure(new TerrainDigging.Terrain.VolumeKey(_v.Body.Id, p.X, p.Y, p.Z));
 
@@ -170,48 +204,63 @@ public sealed class VesselDamage : ILocatedDamageSink
         _v.Storage.CapacitySu = BuildingBridge.StorageCapacity(S);
         Bill overflow = _v.Storage.TakeOverflow();
         S.CargoSu = _v.Storage.UsedSu;
-        if (!overflow.IsEmpty) _v.Zone.Loot.Spill(overflow, new Vector3(at.X, MathF.Max(at.Y - 0.2f, _v.Zone.GroundAt(at.X, at.Z).Y), at.Z));
+        if (!overflow.IsEmpty) _v.Zone.Loot.Spill(overflow, at, S.Claim, null); // its cargo keeps its claim: a stranger's is never ours
 
         _v.ApplyEdits();
-        if (S.Count == 0)
-        {
-            _v.Zone.Physics.Unregister(_v.Body);
-            _v.Zone.Physics.StuckFields.Remove(_v.Field);
-            _v.Zone.Untrack(_v);
-            _v.Node.QueueFree();
-        }
+        if (S.Count == 0) _v.Zone.Remove(_v);
         else if (S.Core == null && _v.Body.Kind == BodyKind.Vessel) _v.Zone.Physics.MakeWreck(_v.Body); // no core, no power
     }
 
     // ---- Repair -------------------------------------------------------------------------------
 
+    /// <summary>Blocks destroyed by harm (not taken down), by the anchor cell they stood on: a repair can restore them.</summary>
+    public readonly Dictionary<Int3, Block> Fallen = new();
+
+    /// <summary>How much of its full hit points has been worked through on each block being taken apart (off no core), by its anchor cell: it stays when the work stops.</summary>
+    public readonly Dictionary<Int3, float> Worked = new();
+
     /// <summary>
     /// Gives a damaged block back a share of its health, paid for from the structure's shared
-    /// storage: that share of the block's bill, rounded up. The look steps back as it heals.
+    /// storage: what that much of its repair takes (<see cref="BuildingBridge.Mends"/>). The look steps back as it heals.
     /// </summary>
     public RepairStatus Repair(Int3 cell, float share = 1f)
     {
         if (!Building.IsDamaged(S, cell)) return RepairStatus.NotDamaged;
-        if (!_v.Zone.WorldRules.Creative)
+        if (!_v.Zone.Settings.Rules.Creative)
         {
             Bill bill = RepairBill(cell, share);
             if (!_v.Storage.TryTake(bill)) return RepairStatus.NotEnoughMaterials;
             S.CargoSu = _v.Storage.UsedSu;
         }
+        int version = S.Version;
         Building.Repair(S, cell, share);
-        _v.View.Queue(S.DirtyChunks);
-        S.DirtyChunks.Clear();
+        Mended(version);
         return RepairStatus.Repaired;
     }
 
-    /// <summary>What repairing this share of a block would cost.</summary>
-    public Bill RepairBill(Int3 cell, float share = 1f)
+    /// <summary>A block's hit points set (the Sleeper tool's repair, a little at a time, paid for as it goes): its look follows.</summary>
+    /// <param name="lot">For a destroyed device set back up (<see cref="Slice.Construction.BuildTool.Restore"/>): the draw it comes back broken with.</param>
+    public void Heal(Int3 cell, float hp, byte? lot = null)
     {
-        var bill = new Bill();
-        if (!S.TryGet(cell, out Block b) || !BuildingBridge.Priced(_v.Zone.Data.Items, S, b)) return bill;
-        float paid = Building.RepairShare(S, cell, share);
-        foreach (var (id, n) in BuildingBridge.BillOf(_v.Zone.Data.Items, S, b))
-            bill.Add(id, Math.Max(1, (int)MathF.Ceiling(n * paid)));
-        return bill;
+        int version = S.Version;
+        if (lot != null && S.TryGet(cell, out Block b) && S.TypeOf(b).Breaks && hp <= S.MaxHp(b) * Structure.BrokenAt) S.Break(cell, hp, lot);
+        else S.SetHp(cell, hp);
+        S.CargoSu = _v.Storage.UsedSu;
+        Mended(version);
     }
+
+    /// <summary>A block's hit points went up: its look follows, and a broken device that came to full (a change of <see cref="Structure.Version"/>) works again.</summary>
+    void Mended(int version)
+    {
+        if (S.Version != version) _v.ApplyEdits();
+        else
+        {
+            _v.View.Queue(S.DirtyChunks);
+            S.DirtyChunks.Clear();
+        }
+    }
+
+    /// <summary>What repairing this share of a block would cost.</summary>
+    public Bill RepairBill(Int3 cell, float share = 1f) =>
+        S.TryGetBlock(cell, out cell, out Block b) && BuildingBridge.Priced(_v.Zone.Data.Items, S, b) ? BuildingBridge.Mends(_v.Zone.Data.Items, S, cell, share) : new Bill();
 }

@@ -17,8 +17,6 @@ public sealed class BaseChunk
     public readonly CellMaterial UniformMaterial;
     public readonly int SolidCount;
 
-    public bool IsUniform => Density == null;
-
     BaseChunk(float[] density, CellMaterial[] material, float uniformDensity, CellMaterial uniformMaterial, int solidCount)
     {
         Density = density;
@@ -42,7 +40,7 @@ public sealed class BaseChunk
         CellMaterial[] material = _scratchMaterial ??= new CellMaterial[ChunkStore.Volume];
         Array.Clear(density);
         Array.Clear(material);
-        source.GenerateChunk(chunk, density, material);
+        source.GenerateChunk(chunk, ChunkCells.All, density, material);
 
         int solid = 0;
         bool uniform = true;

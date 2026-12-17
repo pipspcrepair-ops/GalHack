@@ -11,6 +11,8 @@ using Slice.Surface;
 using Slice.Vessels;
 using WeatherKind = Weather.Model.WeatherKind;
 using TInt3 = TerrainDigging.Terrain.Int3;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
 
@@ -26,20 +28,13 @@ public partial class DarkTest : Node
     const int WatchdogMinutes = 10;
     const float NearZero = 0.01f;
     IEnumerator<int> _run;
-    int _failures, _passes;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Game.Game _game;
     Driver _drive;
 
     public override void _Ready()
     {
-        var thread = new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(TimeSpan.FromMinutes(WatchdogMinutes));
-            Console.Error.WriteLine($"FAIL  the run took over {WatchdogMinutes} minutes: watchdog");
-            System.Environment.Exit(1);
-        }) { IsBackground = true };
-        thread.Start();
+        GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -54,17 +49,11 @@ public partial class DarkTest : Node
             more = false;
         }
         if (more) return;
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{_failures} CHECK(S) FAILED ({_passes} passed)");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
-        Wildlife.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    void Check(bool ok, string what)
-    {
-        if (ok) _passes++;
-        else _failures++;
-        GD.Print($"  {(ok ? "ok   " : "FAIL ")} {what}");
-    }
 
     SkyLight Light => _game.Zone.Light;
 
@@ -89,27 +78,29 @@ public partial class DarkTest : Node
 
     float At(Vector3 p, double time)
     {
-        _game.Zone.Sky.TimeOfDay = time;
+        Harness.TimeOfDay(_game.Zone, time);
         _game.Zone.Sky.Apply();
         return Light.LightAt(p);
     }
 
-    /// <summary>A sealed box of large blocks, a core inside: 8 m across inside, and nothing in it that lights.</summary>
+    /// <summary>A sealed box of iron, a core inside: 10 m across inside, and nothing in it that lights.</summary>
     static string SealedRoom()
     {
-        var b = new StringBuilder("schema galhack.blueprint\nversion 1\nname \"Sealed\"\ngrid large\nmode base\ngravity off\n");
+        // The room it was on the 2 m grid, each of its cells two 1 m blocks a side: 10 m inside, 6 m floor to ceiling.
+        var b = new StringBuilder("schema galhack.blueprint\nversion 1\nname \"Sealed\"\ngrid 1m\nmode base\ngravity off\n");
         for (int y = 0; y <= 4; y++)
         for (int z = -3; z <= 3; z++)
         for (int x = -3; x <= 3; x++)
-            if (y == 0 || y == 4 || Math.Abs(x) == 3 || Math.Abs(z) == 3) b.Append($"block {x} {y} {z} steel\n");
-        b.Append("block 2 1 2 core\n");
+            if (y == 0 || y == 4 || Math.Abs(x) == 3 || Math.Abs(z) == 3)
+                b.Append($"block {2 * x}..{2 * x + 1} {2 * y}..{2 * y + 1} {2 * z}..{2 * z + 1} iron-plated\n");
+        b.Append("block 4 2 4 core\n");
         return b.ToString();
     }
 
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
-        _game = new Game.Game { Interactive = false, World = WorldChoice.FromArgs(args) ?? WorldChoice.Tested, SkipIntro = true };
+        _game = new Game.Game { Interactive = false, World = WorldChoice.Tested, SkipIntro = true };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -118,11 +109,11 @@ public partial class DarkTest : Node
         zone.Weather.Bridge.Calm = true;
         zone.Weather.Sim.Snap(WeatherKind.Clear);
         zone.Wildlife.Frozen = true;
-        zone.Sky.Paused = true;
+        zone.Game.ClockScale = 0;
 
         // The open ground, by day and by night.
         Vector3 outside = _game.Bunker.Ahead(8f);
-        outside = zone.GroundAt(outside.X, outside.Z) + Vector3.Up * 0.3f;
+        outside = zone.Grounds.NaturalAt(outside.X, outside.Z) + Vector3.Up * 0.3f;
         foreach (int x in StandAt(outside)) yield return x;
         Check(Light.Field != null, $"a field was built ({Light.Floods} floods, last {Light.LastFloodMs:F1} ms)");
         double noon = Staging.HighSun(_game), midnight = Staging.HighSun(_game, highest: false);
@@ -135,8 +126,8 @@ public partial class DarkTest : Node
         // A sealed room, at either hour, then with a lamp, then breached.
         Structure s = Blueprint.Load(SealedRoom(), zone.Data.Catalogue, out List<string> errors);
         Check(s != null, $"the sealed room's blueprint loads {string.Join("; ", errors)}");
-        Vector3 site = zone.GroundAt(outside.X + 30f, outside.Z);
-        Vessel room = Vessel.SpawnBase(zone, s, (site + Vector3.Up * 4f).ToNumerics(), 0f);
+        Vector3 site = zone.Grounds.NaturalAt(outside.X + 30f, outside.Z);
+        Vessel room = Vessel.SpawnBase(zone, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         foreach (int x in Refreshed()) yield return x;
         Vector3 centre = room.ToWorld(new System.Numerics.Vector3(0f, 2f * 2f, 0f));
         Vector3 wall = room.ToWorld(new System.Numerics.Vector3(5f, 2f * 2f, 0f));
@@ -147,14 +138,13 @@ public partial class DarkTest : Node
         Check(Mathf.Abs(noonIn - nightIn) < 0.001f, "the same at both hours");
 
         // A vessel carries its dark with it, field or no field (flying, in orbit).
-        var own = new StructureSky();
-        own.Flood(s);
+        StructureSky own = new StructureSky().Flood(new GalHack.Structures.CellMap(s));
         Check(own.DarkAt(new Vector3(0f, 4f, 0f)) > 0.99f, $"the room's own flood is dark inside ({own.DarkAt(new Vector3(0f, 4f, 0f)):F2})");
         Check(own.DarkAt(new Vector3(0f, 12f, 0f)) < 0.01f, "and open over its roof");
         Check(own.DarkAt(new Vector3(9f, 4f, 0f)) < 0.01f, "and outside its walls");
 
         var lamp = new OmniLight3D { LightEnergy = 1.5f, OmniRange = 8f };
-        AddChild(lamp);
+        zone.AddChild(lamp); // (in the world it lights: a light outside every world lights none)
         lamp.GlobalPosition = centre + Vector3.Up * 2f;
         foreach (int x in _drive.Wait(2)) yield return x;
         float lit = At(centre, noon), farCorner = At(room.ToWorld(new System.Numerics.Vector3(4f, 3f, 4f)), noon);
@@ -165,15 +155,15 @@ public partial class DarkTest : Node
         Check(At(centre, noon) < NearZero, "with the lamp gone it's black again");
 
         // A hole in the wall: daylight comes in, the most near the hole.
-        for (int y = 1; y <= 2; y++) room.Structure.Clear(new Int3(3, y, 0));
+        for (int y = 2; y <= 5; y++) for (int x = 6; x <= 7; x++) for (int z = 0; z <= 1; z++) room.Structure.Clear(new Int3(x, y, z)); // the old 2 m cells (3, 1..2, 0)
         foreach (int x in Refreshed()) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
-        float byHole = At(wall, noon), farSide = At(room.ToWorld(new System.Numerics.Vector3(-5f, 4f, 0f)), noon);
+        float byHole = At(wall, noon), farSide = At(room.ToWorld(new System.Numerics.Vector3(-4.4f, 4f, 0f)), noon);
         Check(byHole > 0.15f, $"a breach lets daylight in ({byHole:F2} beside it)");
         Check(farSide < byHole, $"and it fades across the room ({farSide:F3} on the far side)");
 
         // A dug hole updates as you dig.
-        Vector3 ground = zone.GroundAt(outside.X - 16f, outside.Z - 16f);
+        Vector3 ground = zone.Grounds.NaturalAt(outside.X - 16f, outside.Z - 16f);
         var bottom = new Vector3(ground.X, ground.Y - 10f, ground.Z);
         foreach (int x in StandAt(ground + Vector3.Up * 0.5f)) yield return x;
         bool wasSolid = Light.Field.IsSolid(Mathf.FloorToInt(bottom.X), Mathf.FloorToInt(bottom.Y), Mathf.FloorToInt(bottom.Z));
@@ -199,9 +189,9 @@ public partial class DarkTest : Node
             Check(mouth > mid, $"and falls off inward ({mouth:F2} to {mid:F3})");
             Check(deepNoon < NearZero, $"deep in the cave it's black at noon ({deepNoon:F4})");
             Check(deepNight < NearZero, $"and at midnight ({deepNight:F4})");
-            _game.Torch.Visible = true;
-            float torch = Light.LightAt(_game.Torch.GlobalPosition - _game.Torch.GlobalTransform.Basis.Z * 1.5f);
-            _game.Torch.Visible = false;
+            _game.Torch.Visible = _game.Local.Lamp = true; // (the sleeper's own torch: creatures see by it, drawn or not)
+            float torch = Light.LightAt(_game.Survivor.WorldEye() + _game.Survivor.WorldLook() * 1.5f);
+            _game.Torch.Visible = _game.Local.Lamp = false;
             Check(torch > 0.2f, $"the head torch lights what's ahead ({torch:F2})");
         }
         else GD.Print("  (no cave mouth on this world: the cave checks are skipped)");

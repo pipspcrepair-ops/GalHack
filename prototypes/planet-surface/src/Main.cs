@@ -31,6 +31,10 @@ public partial class Main : Node3D
     public PlanetWorld World { get; private set; }
     public TerrainStreamer Streamer { get; private set; }
     public SkyRig Sky { get; private set; }
+
+    /// <summary>This viewer's own clock: a speed-up for the day cycle (T key), or held (tests' pictures).</summary>
+    public float TimeScale = 1f;
+    public bool Paused;
     public WeatherRig Weather { get; private set; }
     public PoiLayer Pois { get; private set; }
     /// <summary>Bridges, tunnel portals, railway track and what else stands along the old world's network.</summary>
@@ -85,16 +89,20 @@ public partial class Main : Node3D
         // Streaming allocates steadily on the workers; a blocking full collection would stall the
         // main thread for several milliseconds. Low-latency mode keeps full collections in the background.
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
-        PlanetTerrain.ConfigureWorldBounds();
+        GalHack.Terrain.Ground.ConfigureWorldBounds();
         FarBuilder.Solids ??= FloraSolidRules.Load(ProjectSettings.GlobalizePath("res://data/flora-solids.json"));
         Sky = new SkyRig { Name = "Sky" };
         AddChild(Sky);
         Streamer = new TerrainStreamer { Name = "Terrain" };
+        // Collision streams round the player, read on each tick (the free-fly camera turns it off: CollisionEnabled).
+        Streamer.Interests = () => new[] { new TerrainStreamer.Interest(Player.GlobalPosition, TerrainStreamer.Interest.Columns) };
+        Streamer.FocusOf = () => Flying ? Camera.GlobalPosition : Player.GlobalPosition; // the drawing round the eye in free flight
         AddChild(Streamer);
-        Pois = new PoiLayer { Name = "Pois" };
+        Pois = new PoiLayer { Name = "Pois", Sky = Sky };
         AddChild(Pois);
         Infra = new PlanetSurface.Infra.InfraLayer { Name = "Infra" };
         AddChild(Infra);
+        Streamer.AddSolidSource(points => Infra.WantSolids(Streamer.Arrivals, points)); // its solids on the world's ticks, after the ground's
         Structures = new StructureView { Name = "Structures" };
         AddChild(Structures);
 
@@ -128,7 +136,7 @@ public partial class Main : Node3D
         Weather = new WeatherRig { Name = "Weather", Main = this };
         AddChild(Weather);
 
-        Sea = new MeshInstance3D { Name = "Sea", Mesh = new PlaneMesh { Size = new Vector2(24000f, 24000f), SubdivideWidth = 0, SubdivideDepth = 0 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        Sea = new MeshInstance3D { Name = "Sea", Mesh = new PlaneMesh { Size = new Vector2(24000f, 24000f), SubdivideWidth = 95, SubdivideDepth = 95 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = TerrainStreamer.RoundSink(17000f) }; // subdivided to sink over the horizon with the land
         AddChild(Sea);
 
         // Under water the view closes in: the liquid's own murk instead of the sky, and a tint.
@@ -145,8 +153,21 @@ public partial class Main : Node3D
 
     // ---- Planets --------------------------------------------------------------------------
 
-    /// <summary>Leaves the current planet (saving its edits) and starts building the next one.</summary>
-    public void Arrive(PlanetSpec spec)
+    /// <summary>
+    /// The world a choice of kind and seed starts on, found by the one start search (T2.9, F66: <see cref="StartPlace.Of"/>): the
+    /// galaxy from the seed, the rim's first star whose system, carrying the start's set with the choice's kind and size fixed (a
+    /// test's start: its kind waives the breathing rule) and any places a shot wants, has the world, built with its share and with
+    /// what a test asked of its roll (<paramref name="force"/>, fixed before the roll like any requirement).
+    /// </summary>
+    public static PlanetWorld StartOf(PlanetSpec choice, PoiCatalog catalog, PoiGenerator.Gen.WorldForce force = null, params PlanetSurface.Skies.PlaceWant[] places)
+    {
+        PlanetSurface.Skies.Requirements set = PlanetSurface.Skies.Requirements.Start(0f).OfKind(choice.Archetype, choice.Variant);
+        StartPlace place = StartPlace.Of(choice.Seed, set with { WidthKm = choice.WidthKm, Places = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(set.Places, places)) });
+        return PlanetWorld.Build(place.Body.Spec, catalog, place.Context(force));
+    }
+
+    /// <summary>Leaves the current planet (saving its edits) and starts building the next one: the start a choice of kind and seed makes (<see cref="StartOf"/>), or what <paramref name="build"/> makes (another body of a system).</summary>
+    public void Arrive(PlanetSpec spec, Func<PlanetWorld> build = null)
     {
         if (World != null) SaveQuietly();
         IsReady = false;
@@ -163,7 +184,7 @@ public partial class Main : Node3D
         _arriving = Stopwatch.StartNew();
         _settledHeap = false;
         PoiCatalog catalog = Catalog;
-        _building = Task.Run(() => PlanetWorld.Build(spec, catalog));
+        _building = Task.Run(build ?? (() => StartOf(spec, catalog)));
     }
 
     void Arrived(PlanetWorld world)
@@ -183,9 +204,11 @@ public partial class Main : Node3D
         _water.SetShaderParameter("deep", look.Deep);
         _water.SetShaderParameter("lava", look.Lava);
         _water.SetShaderParameter("glow", look.LiquidGlow);
+        _water.SetShaderParameter("shine", look.Shine);
+        _water.SetShaderParameter("sea_map", world.SeaTexture());
+        _water.SetShaderParameter("sea_mask", WorldMap.SeaFrom);
         _seaMaterial = (ShaderMaterial)_water.Duplicate();
         _seaMaterial.SetShaderParameter("sea", true);
-        _seaMaterial.SetShaderParameter("sea_map", world.SeaTexture());
         Sea.MaterialOverride = _seaMaterial;
         _underwater = new Godot.Environment
         {
@@ -204,7 +227,7 @@ public partial class Main : Node3D
         _underwaterTint.Color = new Color(look.Shallow, 0.25f);
 
         Vector3 spawn = SpawnOverride ?? new Vector3((float)world.Landing.X, 0, (float)world.Landing.Y);
-        spawn.Y = world.GroundHeight(spawn.X, spawn.Z) + 0.3f;
+        spawn.Y = world.Terrain.Natural(spawn.X, spawn.Z) + 0.3f;
         Streamer.SetWorld(world, spawn, _water);
         Sky.SetWorld(world);
         Weather.SetWorld(world);
@@ -261,17 +284,17 @@ public partial class Main : Node3D
         if (World == null) return;
 
         long t0 = Stopwatch.GetTimestamp();
-        Vector3 focus = Flying ? Camera.GlobalPosition : Player.GlobalPosition;
-        Streamer.SetFocus(focus);
+        Vector3 focus = Streamer.FocusOf();
         Streamer.CollisionEnabled = !Flying;
         if (!IsReady && Streamer.ReadyAround(Player.GlobalPosition, 1, needCollision: !Flying)) BecomeReady();
 
         float latitude = (float)(Mathx.Wrap(focus.Z, World.Height) / World.Height * 2.0 - 1.0);
         long t1 = Stopwatch.GetTimestamp();
+        if (!Paused && Sky.System != null) Sky.Days += delta * TimeScale / (Sky.System.DayMinutes * 60.0); // its own clock: the sky keeps none
         Sky.Advance(delta, latitude, Weather.Air(Sky.ToSun.Y), Weather.Wind2D);
         long t2 = Stopwatch.GetTimestamp();
         UpdateValleyFog(delta, focus);
-        Sea.GlobalPosition = new Vector3(Camera.GlobalPosition.X, 0f, Camera.GlobalPosition.Z);
+        Sea.GlobalPosition = new Vector3(Camera.GlobalPosition.X, World.Source.WaterLevel, Camera.GlobalPosition.Z);
         UpdateUnderwater();
         long t3 = Stopwatch.GetTimestamp();
         UpdateHud();
@@ -308,8 +331,7 @@ public partial class Main : Node3D
         Player.Teleport(Player.GlobalPosition + shift, keepVelocity: true);
         Camera.GlobalPosition += shift;
         Camera.ResetPhysicsInterpolation();
-        Streamer.ShiftFrame(dx * World.Terrain.ChunksX, dz * World.Terrain.ChunksZ);
-        Streamer.SetFocus(Flying ? Camera.GlobalPosition : Player.GlobalPosition);
+        Streamer.Rekey(dx * World.Terrain.ChunksX, dz * World.Terrain.ChunksZ);
         FrameShifts++;
     }
 
@@ -334,14 +356,15 @@ public partial class Main : Node3D
         {
             _valleyTimer = 1.0;
             var heights = new List<float>(48);
+            float sea = World.Source.WaterLevel;
             for (int r = 1; r <= 3; r++)
             for (int a = 0; a < 16; a++)
             {
                 double angle = a * Math.Tau / 16;
-                heights.Add(Math.Max(0f, World.Map.Sample(World.Map.Elevation,
+                heights.Add(Math.Max(sea, World.Map.Sample(World.Map.Elevation,
                     Mathx.WrapX(focus.X + Math.Cos(angle) * r * 350, World.Width), Mathx.Wrap(focus.Z + Math.Sin(angle) * r * 350, World.Height))));
             }
-            heights.Add(Math.Max(0f, World.GroundHeight(focus.X, focus.Z)));
+            heights.Add(Math.Max(sea, World.Terrain.Natural(focus.X, focus.Z)));
             heights.Sort();
             _valleyFloor = heights[heights.Count / 6];
         }
@@ -443,7 +466,7 @@ public partial class Main : Node3D
             case Key.F5: Save(); break;
             case Key.F9: Load(); break;
             case Key.H: Hud.ToggleHelp(); break;
-            case Key.T: Sky.TimeScale = Sky.TimeScale > 1f ? 1f : 20f; Hud.Toast(Sky.TimeScale > 1f ? "Time ×20" : "Time ×1", Hud.Text); break;
+            case Key.T: TimeScale = TimeScale > 1f ? 1f : 20f; Hud.Toast(TimeScale > 1f ? "Time ×20" : "Time ×1", Hud.Text); break;
             case Key.Y: Sky.TimeOfDay = Sky.TimeOfDay < 0.2 || Sky.TimeOfDay >= 0.85 ? 0.26 : Sky.TimeOfDay < 0.4 ? 0.5 : Sky.TimeOfDay < 0.6 ? 0.74 : 0.95; break;
             default: Weather.HandleKey(k); break;
         }
@@ -462,7 +485,7 @@ public partial class Main : Node3D
         {
             Fly.Active = false;
             Vector3 p = Camera.GlobalPosition;
-            Player.Teleport(new Vector3(p.X, World.GroundHeight(p.X, p.Z) + 0.5f, p.Z));
+            Player.Teleport(new Vector3(p.X, World.Terrain.Natural(p.X, p.Z) + 0.5f, p.Z));
             Player.SetLook(Fly.Yaw, 0f);
             // Wait for collision under the new spot before walking (see _Process).
             IsReady = false;
@@ -473,7 +496,7 @@ public partial class Main : Node3D
     void UpdateHud()
     {
         Vector3 p = Flying ? Camera.GlobalPosition : Player.GlobalPosition;
-        float ground = World.GroundHeight(p.X, p.Z);
+        float ground = World.Terrain.Natural(p.X, p.Z);
         var gathered = new System.Text.StringBuilder();
         foreach (var (what, n) in Tool.Gathered) gathered.Append($"{what} {n}  ");
         string target = !Tool.HasTarget ? ""

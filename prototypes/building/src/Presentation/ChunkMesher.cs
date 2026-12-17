@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Godot;
+using GalHack.Geometry;
 using GalHack.Structures;
 using NVec = System.Numerics.Vector3;
 
@@ -18,8 +20,26 @@ public sealed class MeshBuffers
     public readonly List<Vector2> UV2s = new();
     public readonly List<int> Indices = new();
 
-    /// <summary>How dark each vertex is, 0 open to 1 cut off from the sky: left empty unless a game bakes it. See the opaque shader's AO.</summary>
-    public readonly List<float> Dark = new();
+    /// <summary>
+    /// How each vertex moves, for the opaque shader (<see cref="PartMotion"/>): pivot and rate (a spin's radians a second, a slide's
+    /// as minus), then axis or reach and phase, four floats a vertex each. Left empty until a moving piece comes; then every vertex has them.
+    /// </summary>
+    public readonly List<float> Move1 = new(), Move2 = new();
+
+    /// <summary>The motion of the polygons being added, in the mesh's frame (see <see cref="Move1"/>), or null: still.</summary>
+    public (System.Numerics.Vector4 A, System.Numerics.Vector4 B)? Moving;
+
+    /// <summary>
+    /// How its aimed pieces turn, in the mesh's frame, if it has any (<see cref="Aiming"/>): the pivot they turn through, the axis they yaw
+    /// about (its block's up) and the axis they pitch about; the shader's <c>aim_pivot</c>, <c>aim_axis</c> and <c>pitch_axis</c>.
+    /// </summary>
+    public (Vector3 Pivot, Vector3 Up, Vector3 Across)? Aim;
+
+    /// <summary>It is a door's leaf (<see cref="MotionKind.Leaf"/>), slid by how far open its door stands (<see cref="Structure.AjarAt"/>).</summary>
+    public bool Leaf;
+
+    /// <summary>The leaf's panes, drawn as glass and slid with it. Null: it has none.</summary>
+    public MeshBuffers Panes;
 
     public int VertexCount => Vertices.Count;
 
@@ -37,6 +57,10 @@ public sealed class MeshBuffers
         }
     }
 
+    /// <summary>The way a face's UV runs across it, and up it, for a face slot.</summary>
+    public static Vector3 Right(Dir slot) => Rights[(int)slot];
+    public static Vector3 Up(Dir slot) => Ups[(int)slot];
+
     public void Clear()
     {
         Vertices.Clear();
@@ -45,7 +69,12 @@ public sealed class MeshBuffers
         UVs.Clear();
         UV2s.Clear();
         Indices.Clear();
-        Dark.Clear();
+        Move1.Clear();
+        Move2.Clear();
+        Moving = null;
+        Aim = null;
+        Leaf = false;
+        Panes = null;
     }
 
     /// <summary>
@@ -77,7 +106,21 @@ public sealed class MeshBuffers
             uvs[i] = new Vector2(c.Dot(right), c.Dot(up));
             uv2s[i] = uv2;
         }
-        bool ccw = (points[1] - points[0]).Cross(points[2] - points[0]).Dot(normal) > 0;
+        // The winding from the whole outline (its area vector), not its first three points: those can lie on one line.
+        Vector3 area = Vector3.Zero;
+        for (int i = 0; i < count; i++) area += points[i].Cross(points[(i + 1) % count]);
+        bool ccw = area.Dot(normal) > 0;
+        if (Moving != null || Move1.Count > 0)
+        {
+            Still(start);
+            var (a, b) = Moving ?? default;
+            Span<float> m1 = Grow(Move1, count * 4), m2 = Grow(Move2, count * 4);
+            for (int i = 0; i < count; i++)
+            {
+                (m1[4 * i], m1[4 * i + 1], m1[4 * i + 2], m1[4 * i + 3]) = (a.X, a.Y, a.Z, a.W);
+                (m2[4 * i], m2[4 * i + 1], m2[4 * i + 2], m2[4 * i + 3]) = (b.X, b.Y, b.Z, b.W);
+            }
+        }
         Span<int> indices = Grow(Indices, (count - 2) * 3);
         for (int i = 1, n = 0; i + 1 < count; i++)
         {
@@ -85,6 +128,55 @@ public sealed class MeshBuffers
             indices[n++] = start + (ccw ? i + 1 : i);
             indices[n++] = start + (ccw ? i : i + 1);
         }
+    }
+
+    /// <summary>The vertices before <paramref name="to"/> with no motion yet move by nothing.</summary>
+    void Still(int to)
+    {
+        if (Move1.Count >= to * 4) return;
+        Grow(Move1, to * 4 - Move1.Count).Clear();
+        Grow(Move2, to * 4 - Move2.Count).Clear();
+    }
+
+    /// <summary>
+    /// The faces a device was made with round its own anchor cell (<see cref="DeviceMesh"/>), added where one stands, and with them what tells
+    /// it from another of its look: its pattern runs on from its neighbours', its wear has its own seed and its lamps their own time.
+    /// </summary>
+    public void AddStanding(MeshBuffers made, Int3 at, float cellSize)
+    {
+        int start = VertexCount, count = made.VertexCount;
+        Vector3 cell = ToGodot(at.ToVector3()), by = cell * cellSize;
+        Span<Vector3> vertices = Grow(Vertices, count);
+        Span<Color> colors = Grow(Colors, count);
+        Span<Vector2> uvs = Grow(UVs, count), uv2s = Grow(UV2s, count);
+        Normals.AddRange(made.Normals);
+        for (int i = 0; i < count; i++)
+        {
+            Color c = made.Colors[i];
+            Vector2 uv2 = made.UV2s[i];
+            int code = (int)(c.A * 255f), flags = (int)uv2.Y;
+            var slot = (Dir)(code & 7);
+            vertices[i] = made.Vertices[i] + by;
+            // (a sign's is its place on its picture, a gauge's the share it stands for, wherever it stands)
+            uvs[i] = (flags & BlockMaterials.SignMark) == BlockMaterials.SignMark || BlockMaterials.IsGauge(flags) ? made.UVs[i]
+                : made.UVs[i] + new Vector2(cell.Dot(Rights[(int)slot]), cell.Dot(Ups[(int)slot]));
+            // (its alpha says which way the face lies, and whether it is a light: ChunkMesher.AddPart)
+            colors[i] = (flags >> BlockMaterials.DamageShift & 3) == 0 ? new Color(c, 1f)
+                : ChunkMesher.WithSeed(c, ChunkMesher.FaceSeed(at, (code & ChunkMesher.GlowSeed) != 0 ? Dir.PosX : slot));
+            uv2s[i] = BlockMaterials.KeepsOwnTime(flags) ? uv2 with { X = uv2.X + ((ChunkMesher.FaceSeed(at, Dir.PosY) & 127) << 17) } : uv2;
+        }
+        if (made.Move1.Count > 0 || Move1.Count > 0)
+        {
+            Still(start);
+            Move1.AddRange(made.Move1);
+            Move2.AddRange(made.Move2);
+            for (int i = start * 4; i < Move1.Count; i += 4) (Move1[i], Move1[i + 1], Move1[i + 2]) = (Move1[i] + by.X, Move1[i + 1] + by.Y, Move1[i + 2] + by.Z);
+            Still(start + count);
+        }
+        foreach (int i in made.Indices) Indices.Add(start + i);
+        Leaf |= made.Leaf;
+        if (made.Aim is var (pivot, up, across)) Aim ??= (pivot + by, up, across);
+        if (made.Panes != null) (Panes ??= new MeshBuffers()).AddStanding(made.Panes, at, cellSize);
     }
 
     /// <summary>Lengthens a list by <paramref name="count"/> and hands back the new items to fill in.</summary>
@@ -100,18 +192,29 @@ public sealed class MeshBuffers
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = Vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = Normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = Colors.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = UVs.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV2] = UV2s.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = Indices.ToArray();
-        if (Dark.Count == VertexCount) arrays[(int)Mesh.ArrayType.Custom0] = Dark.ToArray();
+        // Straight from the lists' storage into Godot's packed arrays: one copy, not two.
+        arrays[(int)Mesh.ArrayType.Vertex] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Vertices));
+        arrays[(int)Mesh.ArrayType.Normal] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Normals));
+        arrays[(int)Mesh.ArrayType.Color] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Colors));
+        arrays[(int)Mesh.ArrayType.TexUV] = Variant.CreateFrom(CollectionsMarshal.AsSpan(UVs));
+        arrays[(int)Mesh.ArrayType.TexUV2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(UV2s));
+        arrays[(int)Mesh.ArrayType.Index] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Indices));
+        if (Moves)
+        {
+            arrays[(int)Mesh.ArrayType.Custom1] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Move1));
+            arrays[(int)Mesh.ArrayType.Custom2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Move2));
+        }
         return arrays;
     }
 
+    bool Moves => Move1.Count == VertexCount * 4 && VertexCount > 0;
+
     /// <summary>The surface format flags these arrays need.</summary>
-    public Mesh.ArrayFormat Format => Dark.Count == VertexCount ? (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) : 0;
+    public Mesh.ArrayFormat Format => Moves ? MoveFormat : 0;
+
+    /// <summary>How the motions are kept (<see cref="Move1"/> and <see cref="Move2"/>: four floats each).</summary>
+    public const Mesh.ArrayFormat MoveFormat = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift
+                                                                  | (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom2Shift);
 
     public static Vector3 ToGodot(NVec v) => new(v.X, v.Y, v.Z);
 }
@@ -123,16 +226,38 @@ public readonly record struct FaceLook(Color Base, uint Accent, int Flags);
 public sealed class ChunkMeshData
 {
     public readonly MeshBuffers Opaque = new(), Glass = new();
+    /// <summary>
+    /// The pieces moved by their own block's state (<see cref="PartMotion.Own"/>: those that spin up and down, a turret's aimed
+    /// head and barrels, and a door's leaf), a surface per block, by its anchor: each moves by its block's own clock and aim (the
+    /// shader's <c>spool_clock</c>, for a leaf how far open its door stands, <c>aim_yaw</c> and <c>aim_pitch</c>, set per instance), so a presentation that runs them draws each as
+    /// an instance of its own.
+    /// </summary>
+    public readonly Dictionary<Int3, MeshBuffers> Own = new();
+    /// <summary>The doors among them that stand open.</summary>
+    public readonly HashSet<Int3> Ajar = new();
+    /// <summary>The chunk's devices, each by the look it wears and its anchor: no face of theirs is in the lists above unless <see cref="ChunkMesher.Build"/> put it there.</summary>
+    public readonly List<(DeviceLook Look, Int3 At)> Devices = new();
     public readonly List<(Vector3 center, Vector3 size)> Boxes = new();
     public readonly List<Vector3[]> Hulls = new();
 
     /// <summary>Devices in this chunk so badly damaged they smoke and spark.</summary>
     public readonly List<Int3> Smoking = new();
 
+    /// <summary>A device's faces (<see cref="DeviceMesh"/>), where it stands.</summary>
+    public void Add(DeviceMesh.Faces made, Int3 at, float cellSize)
+    {
+        Opaque.AddStanding(made.Still, at, cellSize);
+        Glass.AddStanding(made.Glass, at, cellSize);
+        if (made.Own != null) (Own[at] = new MeshBuffers()).AddStanding(made.Own, at, cellSize);
+    }
+
     public void Clear()
     {
         Opaque.Clear();
         Glass.Clear();
+        Own.Clear();
+        Ajar.Clear();
+        Devices.Clear();
         Boxes.Clear();
         Hulls.Clear();
         Smoking.Clear();
@@ -141,9 +266,9 @@ public sealed class ChunkMeshData
 
 /// <summary>
 /// Turns one 16³ chunk into a mesh and colliders. Cube blocks are greedy-meshed (coplanar faces
-/// that look the same merge into one quad); every other shape and every component appends its
-/// own polygons. Faces hidden by a neighbour's full opaque face are culled, across chunk edges
-/// too. Colliders are boxes greedily merged in 3D, plus a convex hull per sloped block.
+/// that look the same merge into one quad); every other shape appends its own polygons. A component's
+/// are made once for each look it can have (<see cref="DeviceMesh"/>) and drawn wherever one stands. Faces hidden by a
+/// neighbour's full opaque face are culled, across chunk edges too. Colliders are boxes greedily merged in 3D, plus a convex hull per sloped block.
 ///
 /// The chunk is first copied with a one-cell border into flat arrays, along with each block's
 /// face masks from the catalogue, so the hot loops are plain array reads.
@@ -155,7 +280,7 @@ public sealed class ChunkMeshData
 /// how the faces happened to merge, so a remesh can't change it. The shader does the rest, for
 /// every material and shape.
 /// </summary>
-public static class ChunkMesher
+public static partial class ChunkMesher
 {
     const int S = Chunk.Size, P = S + 2;
     const int StrideY = P, StrideZ = P * P;
@@ -168,11 +293,13 @@ public static class ChunkMesher
     static readonly Basis[] Bases = new Basis[Orientations.Count];
 
     [ThreadStatic] static Block[] _pad;
-    [ThreadStatic] static byte[] _occlude, _full, _damage;
+    [ThreadStatic] static byte[] _occlude, _full, _damage, _fill, _rim;
     [ThreadStatic] static ushort[] _glass;
     [ThreadStatic] static bool[] _cube, _solid;
     [ThreadStatic] static long[] _mask;
-    [ThreadStatic] static Vector3[] _poly, _normals;
+    [ThreadStatic] static Vector3[] _polyOf, _normalsOf;
+    static Vector3[] _poly => _polyOf ??= new Vector3[64];
+    static Vector3[] _normals => _normalsOf ??= new Vector3[64];
 
     static ChunkMesher()
     {
@@ -185,30 +312,52 @@ public static class ChunkMesher
 
     static int Pad(int x, int y, int z) => (x + 1) + P * ((y + 1) + P * (z + 1));
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    /// <summary>The whole chunk as it is drawn, its devices' faces put in where they stand: for a picture of it, or a check of what it shows.</summary>
     public static ChunkMeshData Build(Structure s, Int3 chunk, ChunkMeshData data = null, bool colliders = true)
+    {
+        data = Blocks(s, chunk, data, colliders);
+        foreach (var (look, at) in data.Devices) data.Add(DeviceMesh.Of(look), at, s.Grid.CellSize);
+        return data;
+    }
+
+    /// <summary>
+    /// The chunk's blocks as faces, and its devices by the look each wears (<see cref="ChunkMeshData.Devices"/>), for <see cref="DeviceDraws"/>
+    /// to draw: an edit costs the blocks' faces, however many devices stand among them.
+    /// </summary>
+    public static ChunkMeshData Blocks(Structure s, Int3 chunk, ChunkMeshData data = null, bool colliders = true)
     {
         data ??= new ChunkMeshData();
         data.Clear();
+        if (!s.Chunks.TryGetValue(chunk, out Chunk own)) return data;
+        Int3 origin = Structure.ChunkOrigin(chunk);
+        float size = s.Grid.CellSize;
+        Border(s, origin, own);
+        GreedyCubes(s, origin, size, data);
+        Parts(s, origin, size, data);
+        Plugs(s, origin, size, data);
+        if (colliders) Colliders(s, origin, size, data);
+        return data;
+    }
+
+    /// <summary>Copies a chunk and the one cell round it into this thread's flat arrays, with each block's face masks.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void Border(Structure s, Int3 origin, Chunk own)
+    {
         if (_pad == null)
         {
             _pad = new Block[P * P * P];
             _occlude = new byte[P * P * P];
             _full = new byte[P * P * P];
             _damage = new byte[P * P * P];
+            _fill = new byte[P * P * P];
+            _rim = new byte[P * P * P];
             _glass = new ushort[P * P * P];
             _cube = new bool[P * P * P];
             _solid = new bool[S * S * S];
             _mask = new long[S * S];
-            _poly = new Vector3[64];
-            _normals = new Vector3[64];
         }
 
         Catalogue cat = s.Catalogue;
-        Int3 origin = Structure.ChunkOrigin(chunk);
-        s.Chunks.TryGetValue(chunk, out Chunk own);
-        if (own == null) return data;
-
         for (int z = -1; z <= S; z++)
             for (int y = -1; y <= S; y++)
                 for (int x = -1; x <= S; x++)
@@ -221,7 +370,7 @@ public static class ChunkMesher
                     _pad[i] = b;
                     if (b.IsEmpty)
                     {
-                        _occlude[i] = _full[i] = 0;
+                        _occlude[i] = _full[i] = _fill[i] = _rim[i] = 0;
                         _glass[i] = 0;
                         _cube[i] = false;
                         continue;
@@ -229,22 +378,18 @@ public static class ChunkMesher
                     BlockType t = cat.Types[b.Type];
                     _occlude[i] = cat.OccludeMask(b);
                     _full[i] = cat.FullMask(b);
+                    _rim[i] = cat.RimMask(b);
+                    _fill[i] = cat.FillMask(b);
                     _glass[i] = t.Transparent ? b.Type : (ushort)0;
                     _cube[i] = t.IsArmor && cat.Shapes[b.Shape].IsCube;
-                    _damage[i] = inside ? (byte)Damage.Bucket(b.Hp, cat.MaxHp(b, s.Grid)) : (byte)0;
+                    _damage[i] = inside ? (byte)Damage.Bucket(b.Hp, cat.MaxHp(b)) : (byte)0;
                 }
-
-        float size = s.Grid.CellSize;
-        GreedyCubes(s, origin, size, data);
-        Parts(s, origin, size, data);
-        if (colliders) Colliders(s, origin, size, data);
-        return data;
     }
 
     /// <summary>One block on its own, with nothing culled: the ghost preview.</summary>
     public static ChunkMeshData BuildSingle(Structure s, Block block)
     {
-        var scratch = new Structure(s.Catalogue, s.Grid);
+        var scratch = new Structure(s.Catalogue);
         foreach (Dir d in Dirs.All)
             if (block.Paint[d] != 0) block.Paint[d] = scratch.Palette.Intern(s.Palette[block.Paint[d]]);
         scratch.Set(Int3.Zero, block);
@@ -260,6 +405,9 @@ public static class ChunkMesher
         // Glass against the same glass: no inner panes.
         return _glass[i] != 0 && _glass[n] == _glass[i] && (_full[n] & back) != 0;
     }
+
+    /// <summary>True if a face is hidden and no groove beside it shows any of it (<see cref="GrooveShows"/>): one that is shown in part is drawn whole, its middle out of sight against the device, so a run of them is still one quad.</summary>
+    static bool Covered(int i, Dir d, int n) => Hidden(i, d, n) && (_rim[n] == 0 || !GrooveShows(new PadCells(i), d));
 
     // ---- Cubes ---------------------------------------------------------------------------
 
@@ -284,7 +432,7 @@ public static class ChunkMesher
                     {
                         int c = row + i * su;
                         long key = 0;
-                        if (_cube[c] && !Hidden(c, d, c + toNeighbour))
+                        if (_cube[c] && !Covered(c, d, c + toNeighbour))
                         {
                             ref Block b = ref _pad[c];
                             if (_damage[c] >= 2 && _glass[c] == 0)
@@ -352,7 +500,7 @@ public static class ChunkMesher
     }
 
     /// <summary>The shader's per-block seed, in the colour's alpha. Under 1, which means "work it out from the position" (merged faces).</summary>
-    static Color WithSeed(Color c, uint h) => new(c.R, c.G, c.B, (h & 0x7f) / 128f);
+    internal static Color WithSeed(Color c, uint h) => new(c.R, c.G, c.B, (h & 0x7f) / 128f);
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void DamagedFace(Structure s, ChunkMeshData data, Int3 origin, int c, Dir d, int a, int u, int v, int i, int j, int k, float size, Vector3 normal)
@@ -480,6 +628,7 @@ public static class ChunkMesher
 
     // ---- Shapes and components -----------------------------------------------------------
 
+    /// <summary>The chunk's shaped blocks, as faces, and its components, by their looks.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Parts(Structure s, Int3 origin, float size, ChunkMeshData data)
     {
@@ -489,43 +638,187 @@ public static class ChunkMesher
                 for (int x = 0; x < S; x++)
                 {
                     int c = Pad(x, y, z);
+                    // A block spanning several cells is drawn whole from its anchor; its fillers draw nothing.
+                    if (_pad[c].IsEmpty || _cube[c] || _pad[c].IsFiller) continue;
                     Block b = _pad[c];
-                    if (b.IsEmpty || _cube[c]) continue;
-                    BlockType t = cat.Types[b.Type];
-                    Vector3 centre = MeshBuffers.ToGodot((origin + new Int3(x, y, z)).ToVector3());
+                    BlockType t = cat.Look(b);
+                    Int3 at = origin + new Int3(x, y, z);
                     if (t.IsArmor)
                     {
-                        MeshBuffers target = t.Transparent ? data.Glass : data.Opaque;
-                        foreach (Polygon poly in cat.Shapes[b.Shape].Polygons)
-                            AddPart(s, b, c, centre, size, poly, NVec.Zero, PartStyle.Body, target);
+                        AddShaped(s, b, c, MeshBuffers.ToGodot(at.ToVector3()), size, cat.Shapes[b.Shape], t.Transparent ? data.Glass : data.Opaque);
+                        continue;
                     }
-                    else
-                    {
-                        if (_damage[c] == 3) data.Smoking.Add(origin + new Int3(x, y, z));
-                        foreach (Part part in t.Parts)
-                        {
-                            if (part.ClosedOnly && b.Open) continue;
-                            MeshBuffers target = part.Style == PartStyle.Glass ? data.Glass : data.Opaque;
-                            NVec partCentre = (part.Min + part.Max) * 0.5f;
-                            foreach (Polygon poly in part.Polygons)
-                                AddPart(s, b, c, centre, size, poly, partCentre, part.Style, target);
-                        }
-                    }
+                    if (_damage[c] == 3) data.Smoking.Add(at);
+                    if (t.IsDoor && b.Open) data.Ajar.Add(at);
+                    data.Devices.Add((LookOf(s, b, c, at, t, _damage[c]), at));
                 }
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static void AddPart(Structure s, in Block b, int c, Vector3 centre, float size, Polygon poly, NVec smoothCentre,
-        PartStyle style, MeshBuffers target)
+    /// <summary>The look a device wears where it stands (<paramref name="c"/>: its pad index).</summary>
+    static DeviceLook LookOf(Structure s, in Block b, int c, Int3 at, BlockType t, int damage)
     {
-        Basis basis = Bases[b.Rot];
+        Vector3 centre = MeshBuffers.ToGodot(at.ToVector3());
+        byte hidden = 0;
+        foreach (Dir local in Dirs.All)
+            if ((t.Sided & 1 << (int)local) != 0 && FaceHidden(s, b, c, centre, Orientations.ToWorld(b.Rot, local))) hidden |= (byte)(1 << (int)local);
+        // Its parts, then its detail, as the block stands: what sits on a hidden side is left out as it is drawn.
+        int all = Math.Min(64, t.Parts.Count + t.Detail.Count);
+        ulong shown = 0;
+        for (int k = 0; k < all; k++) if (PartOf(t, k).DrawnOn(b)) shown |= 1UL << k;
+        Paint? Coat(Dir d, in Block on) => on.Paint[d] is ushort p and not 0 ? s.Palette[p] : null;
+        return new DeviceLook(t, b.Rot, shown, hidden, (byte)damage, GoesDark(t, b), t.IsLight ? s.LightAt(at) : null,
+            new Coats(Coat(Dir.PosX, b), Coat(Dir.NegX, b), Coat(Dir.PosY, b), Coat(Dir.NegY, b), Coat(Dir.PosZ, b), Coat(Dir.NegZ, b)), s.Grid.CellSize);
+    }
+
+    /// <summary>Whether a device is drawn dark, its lights and screens out, by its own state: the one place that says so (a wreck's go out by its damage, a whole structure's with its power).</summary>
+    static bool GoesDark(BlockType t, in Block b) => t.Switches && b.Off || b.Broken;
+
+    static Part PartOf(BlockType t, int k) => k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
+
+    /// <summary>A look's faces (<see cref="DeviceMesh"/>), its parts each as drawn (<see cref="Drawn"/>: cut within it), round its own anchor cell.</summary>
+    internal static DeviceMesh.Faces Draw(in DeviceLook d)
+    {
+        MeshBuffers still = new(), glass = new(), own = null;
+        Polygon[][] drawn = Drawn(d.Type, d.Shown);
+        for (int k = 0; k < drawn.Length; k++)
+        {
+            if ((d.Shown & (1UL << k)) == 0) continue;
+            Part part = PartOf(d.Type, k);
+            if (part.Mount is Dir mount && (d.Hidden & 1 << (int)mount) != 0) continue;
+            bool leaf = part.Motion is { Kind: MotionKind.Leaf };
+            MeshBuffers target = part.Style == PartStyle.Glass && !leaf ? glass : part.Motion is { Own: true } ? own ??= new MeshBuffers() : still;
+            target.Leaf |= leaf;
+            if (leaf && part.Style == PartStyle.Glass) target = target.Panes ??= new MeshBuffers();
+            foreach (Polygon poly in drawn[k]) AddPart(d, poly, part, target);
+        }
+        return new DeviceMesh.Faces(still, glass, own);
+    }
+
+    /// <summary>
+    /// A device's parts and details as drawn when these show (a bit each, parts first), through the one rule against
+    /// z-fighting (<see cref="Coplanar.Cut"/>): where one lies on another the face underneath is cut. Worked out once for
+    /// each set that shows, in the block's own frame (stretched over its cells as it is drawn), and kept on the type, so
+    /// a look made pays nothing for it. It is all the cutting there is: a device's faces stay in its own cells and none
+    /// faces into them from their edge, so none lies on another block's, nor one of theirs on it (ZFightTest). What sits on a side a
+    /// neighbour hides lies on nothing that then still shows, so a hidden side is only left out. A display's
+    /// window (<see cref="Part.Window"/>) is never drawn: it only cuts what it lies on.
+    /// </summary>
+    internal static Polygon[][] Drawn(BlockType t, ulong shown)
+    {
+        lock (t.Drawn)
+            if (t.Drawn.TryGetValue(shown, out Polygon[][] known)) return known;
+        int all = Math.Min(64, t.Parts.Count + t.Detail.Count);
+        var cutOf = new Dictionary<(int, int), List<(int Tri, List<Coplanar.Piece> Pieces)>>();
+        // Pieces that move together are cut against each other only: a still face is never cut by a rotor that turns over it.
+        foreach (var group in Enumerable.Range(0, all).Where(k => (shown & (1UL << k)) != 0 && PartOf(t, k).Style != PartStyle.Glass) // glass blends: it never fights
+                     .GroupBy(k => PartOf(t, k).Motion is PartMotion m && m.Kind != MotionKind.Pulse ? m : (PartMotion?)null))
+        {
+            var faces = new List<Coplanar.Face>();
+            var part = new List<int>();
+            var from = new List<(int Part, int Poly, int Tri)>();
+            var window = new List<bool>();
+            foreach (int k in group)
+            {
+                Part p = PartOf(t, k);
+                List<Polygon> of = p.Shown ?? p.Polygons;
+                for (int q = 0; q < of.Count; q++)
+                {
+                    NVec[] pts = of[q].Points;
+                    NVec At(int i) => t.Multi ? Footprint.PartPoint(t, pts[i]) : pts[i];
+                    for (int i = 1; i + 1 < pts.Length; i++)
+                    {
+                        faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), of[q].Normal, k, k));
+                        part.Add(faces.Count - 1); // a polygon's triangle is its own part: one part may lay faces on its own
+                        from.Add((k, q, i));
+                        window.Add(p.Window);
+                    }
+                }
+            }
+            foreach (var (f, pieces) in Coplanar.Cut(faces, part, flush: window))
+            {
+                var (k, q, i) = from[f];
+                if (!cutOf.TryGetValue((k, q), out var list)) cutOf[(k, q)] = list = new();
+                list.Add((i, pieces));
+            }
+        }
+        var drawn = new Polygon[all][];
+        for (int k = 0; k < all; k++)
+        {
+            List<Polygon> polys = PartOf(t, k).Shown ?? PartOf(t, k).Polygons;
+            var res = new List<Polygon>(polys.Count);
+            for (int q = 0; q < polys.Count; q++)
+            {
+                Polygon poly = polys[q];
+                if (!cutOf.TryGetValue((k, q), out var tris)) { res.Add(poly); continue; }
+                // The polygon as its fan of triangles, each cut one as its pieces.
+                for (int i = 1; i + 1 < poly.Points.Length; i++)
+                {
+                    int at = tris.FindIndex(x => x.Tri == i);
+                    if (at < 0) { res.Add(Piece(poly, i, NVec.UnitX, NVec.UnitY, NVec.UnitZ)); continue; }
+                    foreach (Coplanar.Piece pc in tris[at].Pieces) res.Add(Piece(poly, i, pc.A, pc.B, pc.C));
+                }
+            }
+            drawn[k] = PartOf(t, k).Window ? Array.Empty<Polygon>() : res.ToArray();
+        }
+        lock (t.Drawn) t.Drawn[shown] = drawn;
+        return drawn;
+    }
+
+    /// <summary>A piece of a polygon's fan triangle (0, i, i + 1): three points given by their weights on its corners, normals blended alike.</summary>
+    static Polygon Piece(Polygon of, int i, NVec a, NVec b, NVec c)
+    {
+        static NVec Blend(NVec[] v, int i, NVec w) => v[0] * w.X + v[i] * w.Y + v[i + 1] * w.Z;
+        return new()
+        {
+            Points = new[] { Blend(of.Points, i, a), Blend(of.Points, i, b), Blend(of.Points, i, c) },
+            Normal = of.Normal,
+            Boundary = of.Boundary,
+            Normals = of.Normals == null ? null : new[] { NVec.Normalize(Blend(of.Normals, i, a)), NVec.Normalize(Blend(of.Normals, i, b)), NVec.Normalize(Blend(of.Normals, i, c)) },
+        };
+    }
+
+    /// <summary>A shaped block, from its shape turned (<see cref="ShapeDef.TurnedTo"/>); each side's look and whether it is hidden are asked once.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void AddShaped(Structure s, in Block b, int c, Vector3 centre, float size, ShapeDef shape, MeshBuffers target)
+    {
+        Span<sbyte> hidden = stackalloc sbyte[6] { -1, -1, -1, -1, -1, -1 };
+        Span<FaceLook> looks = stackalloc FaceLook[6];
+        int made = 0;
+        foreach (ShapeDef.Turned poly in shape.TurnedTo(b.Rot))
+        {
+            if (poly.Boundary is Dir world)
+            {
+                if (hidden[(int)world] < 0) hidden[(int)world] = (sbyte)(Covered(c, world, c + Steps[(int)world]) ? 1 : 0);
+                if (hidden[(int)world] == 1) continue;
+            }
+            int k = (int)poly.Slot;
+            if ((made & (1 << k)) == 0)
+            {
+                looks[k] = Look(s, b, poly.Slot, PartStyle.Body, _damage[c]);
+                // Every side of a shaped block carries its own seed: these faces never merge.
+                if (_damage[c] > 0) looks[k] = looks[k] with { Base = WithSeed(looks[k].Base, FaceSeed(Int3.Round(ToN(centre)), poly.Slot)) };
+                made |= 1 << k;
+            }
+            ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
+            for (int i = 0; i < points.Length; i++) _poly[i] = (centre + points[i]) * size;
+            target.AddPolygon(_poly.AsSpan(0, points.Length), ToG(poly.Normal), poly.Slot, size, looks[k],
+                poly.Normals != null ? MemoryMarshal.Cast<NVec, Vector3>(poly.Normals.AsSpan()) : default);
+        }
+    }
+
+    /// <summary>One polygon of one of a component's parts.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void AddPart(in DeviceLook d, Polygon poly, Part part, MeshBuffers target)
+    {
+        PartStyle style = part.Style;
+        Basis basis = Bases[d.Rot];
+        BlockType bt = d.Type;
+        float size = d.Size;
         Dir slot;
         if (poly.Boundary is Dir local)
         {
-            Dir world = Orientations.ToWorld(b.Rot, local);
-            Int3 step = world.Vec();
-            if (Hidden(c, world, c + step.X + step.Y * StrideY + step.Z * StrideZ)) return;
-            slot = world;
+            if ((d.Hidden & 1 << (int)local) != 0) return;
+            slot = Orientations.ToWorld(d.Rot, local);
         }
         else slot = Dirs.Closest(ToN(basis * ToG(poly.Normal)));
 
@@ -533,29 +826,101 @@ public static class ChunkMesher
         ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
         for (int i = 0; i < points.Length; i++)
         {
-            _poly[i] = (centre + basis * points[i]) * size;
-            if (poly.SmoothAxis >= 0)
-            {
-                NVec radial = Geometry.Set(poly.Points[i] - smoothCentre, poly.SmoothAxis, 0f);
-                _normals[i] = (basis * ToG(NVec.Normalize(radial))).Normalized();
-            }
+            // A block spanning several cells stretches its parts over all of them (Footprint.PartPoint).
+            Vector3 point = bt.Multi ? ToG(Footprint.PartPoint(bt, poly.Points[i])) : points[i];
+            _poly[i] = basis * point * size;
+            if (poly.Normals != null) _normals[i] = (basis * ToG(poly.Normals[i])).Normalized();
         }
-        FaceLook look = Look(s, b, slot, style, _damage[c]);
-        // Every polygon of a shaped or component block carries its own seed: these faces never merge.
-        if (_damage[c] > 0) look = look with { Base = WithSeed(look.Base, FaceSeed(Int3.Round(ToN(centre)), slot)) };
+        FaceLook look;
+        if (style != PartStyle.Glow) look = Look(bt, d.Paint[slot], style, d.Damage);
+        else if (bt.IsLight) look = Look(bt, null, style, d.Damage, dark: d.Dark, light: d.Light);
+        else look = StatusLook(bt, part.Finish, d.Damage, d.Dark);
+        if (part.Finish is PartFinish finish)
+        {
+            // Paint on a body face is the player's coat over the body's own finish: it wins. Every other piece keeps its finish.
+            if (style != PartStyle.Body || d.Paint[slot] == null) look = Finished(look, finish);
+            if (finish.Symbol != DeviceSymbol.None) look = WithSymbol(look, finish.Symbol, _poly.AsSpan(0, points.Length), slot, size);
+            if (finish.Sign is Sign paint) look = Signed(look, paint);
+            if (finish.Gauge is Gauge bar) look = Gauged(look, bar);
+        }
+        // Which way it faces goes in the alpha, for what is worked out where one stands (MeshBuffers.AddStanding): its pattern
+        // and its wear's seed. A device's lights share one seed, so a damaged one flickers as a whole.
+        look = look with { Base = new Color(look.Base, ((int)slot + (style == PartStyle.Glow ? GlowSeed : 0) + 0.5f) / 255f) };
+        target.Moving = part.Motion is PartMotion m && m.Kind != MotionKind.Pulse ? Moved(bt, m, basis, size) : null;
+        if (part.Motion is { AimedBy: > 0 } && target.Aim == null && Aiming.Of(bt) is Aiming aim)
+            target.Aim = (basis * ToG(bt.Multi ? Footprint.PartPoint(bt, aim.Pitch.Pivot) : aim.Pitch.Pivot) * size,
+                (basis * ToG(aim.Yaw.Axis)).Normalized(), (basis * ToG(aim.Pitch.Axis)).Normalized());
         target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
-            poly.SmoothAxis >= 0 ? _normals.AsSpan(0, points.Length) : default);
+            poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
+        target.Moving = null;
+        if (part.Finish?.Sign is Sign sign) Placed(poly, target, p => sign.On(p, bt.Size));
+        if (part.Finish?.Gauge is Gauge gauge && BlockMaterials.IsGauge(look.Flags)) Placed(poly, target, p => new(gauge.At(p), 0));
+    }
+
+    /// <summary>In a device's face's alpha, past its slot: it is a light.</summary>
+    internal const int GlowSeed = 8;
+
+    /// <summary>A part's motion in its device's frame, as the shader takes it (<see cref="MeshBuffers.Move1"/>): stretched over the block's cells and turned with it.</summary>
+    static (System.Numerics.Vector4, System.Numerics.Vector4) Moved(BlockType t, PartMotion m, Basis basis, float size)
+    {
+        NVec Stretch(NVec v) => t.Multi ? Footprint.PartPoint(t, v) - Footprint.PartPoint(t, NVec.Zero) : v;
+        Vector3 pivot = basis * ToG(t.Multi ? Footprint.PartPoint(t, m.Pivot) : m.Pivot) * size;
+        // Past the aim marks: turned by its block's aim (once yawed, twice pitched too), after any motion of its own; past the
+        // spool mark: on the part's own clock.
+        float rate = m.AimedBy * BlockMaterials.AimMark + (m.Kind is MotionKind.Yaw or MotionKind.Pitch ? 0f : m.Rate + (m.Spool != null ? BlockMaterials.SpoolMark : 0f));
+        if (m.Kind is MotionKind.Spin or MotionKind.Yaw or MotionKind.Pitch)
+        {
+            // A spin's axis is a direction: stretching never bends it off an axis the looks turn about.
+            Vector3 axis = (basis * ToG(m.Axis)).Normalized();
+            return (new(pivot.X, pivot.Y, pivot.Z, rate), new(axis.X, axis.Y, axis.Z, m.Phase));
+        }
+        Vector3 reach = basis * ToG(Stretch(m.Axis)) * size;
+        // A leaf: past the leaf mark, its cell's size in place of a phase (its pattern is slid with it, in cells).
+        if (m.Kind == MotionKind.Leaf) return (new(pivot.X, pivot.Y, pivot.Z, -BlockMaterials.LeafMark), new(reach.X, reach.Y, reach.Z, size));
+        return (new(pivot.X, pivot.Y, pivot.Z, -rate), new(reach.X, reach.Y, reach.Z, m.Phase));
     }
 
     static Vector3 ToG(NVec v) => new(v.X, v.Y, v.Z);
     static NVec ToN(Vector3 v) => new(v.X, v.Y, v.Z);
 
+    /// <summary>
+    /// True if the block's face towards <paramref name="world"/> is hidden. A block spanning several
+    /// cells is read from the structure, since its far cells can lie beyond the chunk's one-cell
+    /// border: that whole side is hidden only if every cell beyond it hides it, and no groove there shows any of it.
+    /// </summary>
+    static bool FaceHidden(Structure s, in Block b, int c, Vector3 centre, Dir world)
+    {
+        Int3 step = world.Vec();
+        if (!s.Catalogue.Types[b.Type].Multi) return Covered(c, world, c + Steps[(int)world]);
+        Int3 anchor = Int3.Round(ToN(centre)), origin = Structure.ChunkOrigin(Structure.ChunkOf(anchor));
+        int back = 1 << ((int)world ^ 1);
+        foreach (Int3 cell in s.CellsOf(anchor, b))
+        {
+            Int3 own = cell - origin;
+            if (own.X is >= 0 and < S && own.Y is >= 0 and < S && own.Z is >= 0 and < S)
+            {
+                int at = Pad(own.X, own.Y, own.Z), past = at + Steps[(int)world];
+                if (_pad[past].IsEmpty) return false;
+                if (cell + step + _pad[past].ToAnchor == anchor) continue;
+                if ((_occlude[past] & back) == 0 || _rim[past] != 0 && GrooveShows(new PadCells(at), world)) return false;
+                continue;
+            }
+            if (!s.TryGet(cell + step, out Block n)) return false;
+            if (cell + step + n.ToAnchor == anchor) continue;
+            if ((s.Catalogue.OccludeMask(n) & back) == 0 || s.Catalogue.RimMask(n) != 0 && GrooveShows(new FarCells(s, cell), world)) return false;
+        }
+        return true;
+    }
+
     // ---- Appearance ----------------------------------------------------------------------
 
+    public static FaceLook Look(Structure s, in Block b, Dir slot, PartStyle style, int damage, bool holed = false) =>
+        Look(s.Catalogue.Types[b.Type], b.Paint[slot] is ushort p and not 0 ? s.Palette[p] : null, style, damage, holed);
+
+    /// <summary>How a face of a block's style looks, painted or bare (null).</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public static FaceLook Look(Structure s, in Block b, Dir slot, PartStyle style, int damage, bool holed = false)
+    static FaceLook Look(BlockType t, Paint? coat, PartStyle style, int damage, bool holed = false, bool dark = false, LightSettings? light = null)
     {
-        BlockType t = s.Catalogue.Types[b.Type];
         DamageLook wear = t.DamageLook;
         switch (style)
         {
@@ -565,17 +930,105 @@ public static class ChunkMesher
                 return new FaceLook(Rgb(t.Accent), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, false, 1, 0, false, wear, holed));
             case PartStyle.Glow:
                 // Smashed badly enough, a light goes out.
-                bool lit = !(t.IsLight && b.Off) && damage < 3;
+                bool lit = !dark && damage < 3;
+                if (lit && light is LightSettings ls)
+                    return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, 0, 0, false, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
                 return new FaceLook(Rgb(lit ? t.GlowColor : 0x3a3a3a), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, lit, 0, 0, false, wear, holed));
         }
 
-        ushort slotPaint = b.Paint[slot];
-        if (slotPaint == 0)
+        if (coat is not Paint p)
             return new FaceLook(Rgb(t.Color), t.Accent, Flags(Pattern.None, 0, t.Texture, damage, false, t.Metal, 0, false, wear, holed));
-        Paint p = s.Palette[slotPaint];
+        if (p.IsLamp)
+        {
+            LightSettings ls = p.Lamp.Value;
+            return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags((Pattern)(int)p.Shape, 0, FaceTexture.Smooth, damage, true, 0, 0, true, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
+        }
         int stencil = p.Stencil >= '0' && p.Stencil <= '9' ? p.Stencil - '0' + 1 : 0;
-        return new FaceLook(Rgb(p.Base), p.Accent, Flags(p.Pattern, stencil, p.Texture, damage, false, t.Metal, p.Grime, true, wear, holed));
+        return new FaceLook(Rgb(p.Base), p.Accent, Flags(p.Pattern, stencil, t.Texture, damage, false, t.Metal, p.Grime, true, wear, holed));
     }
+
+    /// <summary>
+    /// A device's own light or screen: its type's glow colour (or its finish's), moving as the finish
+    /// says. It shows the device's state: out once the block is wrecked or switched off, and (in the shader) flickering
+    /// while it is damaged and, marked as a status light, dim without power.
+    /// </summary>
+    static FaceLook StatusLook(BlockType t, PartFinish finish, int damage, bool off)
+    {
+        uint colour = finish?.Color ?? t.GlowColor;
+        if (damage >= 3 || off) // wrecked, or switched off (a spotlight, a turret): dark
+            return new FaceLook(Rgb(0x3a3a3a), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, false, 0, 0, false, t.DamageLook, false));
+        int flags = Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, BlockMaterials.StatusMetal, 0, false, t.DamageLook, false)
+            | (finish?.Dark == true ? 1 << BlockMaterials.DarkShift : 0);
+        if (finish?.Unpowered is uint without) return new FaceLook(Rgb(colour), without, flags | (BlockMaterials.TwoStateLamp << LightSettings.AnimShift));
+        if (finish == null || finish.Anim == LightAnim.Steady || finish.Symbol != DeviceSymbol.None)
+            return new FaceLook(Rgb(colour), Paint.DefaultAccent, flags);
+        // Each device keeps its own time, so neighbouring devices don't blink in step: by its cell, where one stands (BlockMaterials.KeepsOwnTime).
+        LightSettings ls = LightSettings.Make(colour, finish.Anim, finish.Speed);
+        return new FaceLook(Rgb(colour), ls.PackAccent(), flags | ((int)finish.Anim << LightSettings.AnimShift));
+    }
+
+    /// <summary>A part's finish over its style's look: colour, accent, pattern, surface and polish where it sets them (a light keeps its own colour and surface).</summary>
+    static FaceLook Finished(FaceLook look, PartFinish f)
+    {
+        int flags = look.Flags;
+        bool glow = (flags & (1 << BlockMaterials.GlowShift)) != 0;
+        if (f.Color is uint c && !glow) look = look with { Base = Rgb(c) };
+        if (f.Accent is uint a) look = look with { Accent = a };
+        if (f.Pattern != 0) flags = Set(flags, BlockMaterials.PatternShift, 7, f.Pattern);
+        if (f.Texture is FaceTexture tx && !glow) flags = Set(flags, BlockMaterials.TextureShift, 3, (int)tx);
+        if (f.Metal >= 0 && !glow) flags = Set(flags, BlockMaterials.MetalShift, 3, f.Metal);
+        return look with { Flags = flags };
+    }
+
+    /// <summary>
+    /// A symbol on a polygon, centred on it and as big as fits. Where it goes rides in the accent: the
+    /// polygon's middle across and up its block, and its size, a byte each.
+    /// </summary>
+    static FaceLook WithSymbol(FaceLook look, DeviceSymbol symbol, ReadOnlySpan<Vector3> points, Dir slot, float size)
+    {
+        Vector3 right = MeshBuffers.Right(slot), up = MeshBuffers.Up(slot);
+        float u0 = float.MaxValue, u1 = float.MinValue, v0 = float.MaxValue, v1 = float.MinValue;
+        var half = new Vector3(0.5f, 0.5f, 0.5f);
+        foreach (Vector3 p in points)
+        {
+            Vector3 q = p / size + half;
+            float u = q.Dot(right), v = q.Dot(up);
+            u0 = MathF.Min(u0, u);
+            u1 = MathF.Max(u1, u);
+            v0 = MathF.Min(v0, v);
+            v1 = MathF.Max(v1, v);
+        }
+        float cu = (u0 + u1) * 0.5f, cv = (v0 + v1) * 0.5f;
+        cu -= MathF.Floor(cu);
+        cv -= MathF.Floor(cv);
+        float side = Math.Clamp(MathF.Min(u1 - u0, v1 - v0), 0f, 1f);
+        uint packed = ((uint)MathF.Round(cu * 255f) << 16) | ((uint)MathF.Round(cv * 255f) << 8) | (uint)MathF.Round(side * 255f);
+        int flags = Set(Set(look.Flags, BlockMaterials.PatternShift, 7, DetailPattern.Symbol), BlockMaterials.StencilShift, 15, (int)symbol);
+        // A symbol and a moving lamp would both ride in the accent: a screen holds steady.
+        flags &= ~(7 << LightSettings.AnimShift);
+        return look with { Accent = packed, Flags = flags };
+    }
+
+    /// <summary>A sign painted over a polygon's look: its picture's layer rides in the accent, and the polygon keeps its colour, surface, wear and damage. Paint never glows.</summary>
+    static FaceLook Signed(FaceLook look, Sign sign) =>
+        look with { Accent = (uint)sign.Layer, Flags = look.Flags & ~(1 << BlockMaterials.GlowShift | 7 << LightSettings.AnimShift) | BlockMaterials.SignMark };
+
+    /// <summary>A bar lit as far as its reading goes: the reading rides in the accent. Out with its device's lights (broken, switched off), it is as dark as an empty one.</summary>
+    static FaceLook Gauged(FaceLook look, Gauge bar) => (look.Flags >> BlockMaterials.GlowShift & 1) == 0 ? look with { Base = Rgb(BlockMaterials.GaugeEmpty) }
+        : look with { Accent = (uint)bar.Shows, Flags = look.Flags | BlockMaterials.GaugeLamp << LightSettings.AnimShift };
+
+    /// <summary>The polygon just added has places of its own for its UV (a sign's on its picture, a gauge's share of its reading), from its own points in its block's frame (the shader works out its face's).</summary>
+    static void Placed(Polygon poly, MeshBuffers into, Func<NVec, System.Numerics.Vector2> on)
+    {
+        int first = into.VertexCount - poly.Points.Length;
+        for (int i = 0; i < poly.Points.Length; i++)
+        {
+            System.Numerics.Vector2 at = on(poly.Points[i]);
+            into.UVs[first + i] = new Vector2(at.X, at.Y);
+        }
+    }
+
+    static int Set(int flags, int shift, int mask, int value) => (flags & ~(mask << shift)) | ((value & mask) << shift);
 
     static int Flags(Pattern pattern, int stencil, FaceTexture texture, int damage, bool glow, int metal, int grime, bool painted, DamageLook wear, bool holed) =>
         ((int)pattern << BlockMaterials.PatternShift)
@@ -605,27 +1058,34 @@ public static class ChunkMesher
                     int c = Pad(x, y, z);
                     Block b = _pad[c];
                     if (b.IsEmpty) continue;
-                    BlockType t = cat.Types[b.Type];
+                    BlockType t = cat.Look(b);
+                    // A solid block spanning several cells fills each of them, fillers too, so its
+                    // cells merge into boxes in whichever chunk holds them.
                     if (_cube[c] || (t.IsDoor ? !b.Open : !t.IsArmor && t.Collide == Collide.Cell))
                     {
                         _solid[x + S * (y + S * z)] = true;
                         continue;
                     }
+                    if (b.IsFiller) continue; // its parts' boxes come from the anchor
                     Vector3 centre = MeshBuffers.ToGodot((origin + new Int3(x, y, z)).ToVector3());
                     Basis basis = Bases[b.Rot];
                     if (t.IsArmor)
                     {
-                        NVec[] pts = cat.Shapes[b.Shape].HullPoints;
-                        var hull = new Vector3[pts.Length];
-                        for (int i = 0; i < hull.Length; i++) hull[i] = (centre + basis * ToG(pts[i])) * size;
-                        data.Hulls.Add(hull);
+                        foreach (NVec[] part in cat.Shapes[b.Shape].PartsTurnedTo(b.Rot))
+                        {
+                            var hull = new Vector3[part.Length];
+                            ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(part.AsSpan());
+                            for (int i = 0; i < hull.Length; i++) hull[i] = (centre + points[i]) * size;
+                            data.Hulls.Add(hull);
+                        }
                     }
                     else if (t.Collide == Collide.Parts || t.IsDoor)
                     {
+                        // Each part there as the block stands (a cryopod's lid while shut; an open door's frame, never its leaf).
                         foreach (Part part in t.Parts)
                         {
-                            if (part.ClosedOnly) continue;
-                            Vector3 p0 = basis * ToG(part.Min), p1 = basis * ToG(part.Max);
+                            if (!part.Shows(b)) continue;
+                            Vector3 p0 = basis * ToG(Footprint.PartPoint(t, part.Min)), p1 = basis * ToG(Footprint.PartPoint(t, part.Max));
                             Vector3 min = p0.Min(p1), max = p0.Max(p1);
                             data.Boxes.Add(((centre + (min + max) * 0.5f) * size, (max - min) * size));
                         }
@@ -669,21 +1129,30 @@ public static class ChunkMesher
 
     // ---- Godot resources -----------------------------------------------------------------
 
-    /// <summary>Builds the chunk's ArrayMesh: opaque surface, then glass if any. Null when empty.</summary>
-    public static ArrayMesh ToMesh(ChunkMeshData data)
+    /// <summary>
+    /// The chunk's ArrayMesh: opaque surface, glass if any, then the pieces moved by their own block's state, standing still (an open door's
+    /// leaf is in its frame: not drawn). Null when empty.
+    /// </summary>
+    /// <param name="opaque">What its solid faces are drawn with, if not <see cref="BlockMaterials.Opaque"/>: a structure's own.</param>
+    public static ArrayMesh ToMesh(ChunkMeshData data, Material opaque = null)
     {
-        if (data.Opaque.VertexCount == 0 && data.Glass.VertexCount == 0) return null;
         var mesh = new ArrayMesh();
-        if (data.Opaque.VertexCount > 0)
-        {
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Opaque.ToArrays(), null, null, data.Opaque.Format);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, BlockMaterials.Opaque);
-        }
-        if (data.Glass.VertexCount > 0)
-        {
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data.Glass.ToArrays());
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, BlockMaterials.Glass);
-        }
-        return mesh;
+        Add(mesh, data.Opaque, opaque ?? BlockMaterials.Opaque);
+        Add(mesh, data.Glass, BlockMaterials.Glass);
+        foreach (var (anchor, b) in data.Own) if (!(b.Leaf && data.Ajar.Contains(anchor))) AddOwn(mesh, b);
+        return mesh.GetSurfaceCount() > 0 ? mesh : null;
+    }
+
+    static void AddOwn(ArrayMesh mesh, MeshBuffers own)
+    {
+        Add(mesh, own, BlockMaterials.Opaque);
+        if (own.Panes != null) Add(mesh, own.Panes, BlockMaterials.Glass);
+    }
+
+    internal static void Add(ArrayMesh mesh, MeshBuffers b, Material material)
+    {
+        if (b.VertexCount == 0) return;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 }

@@ -49,14 +49,14 @@ public partial class JetShots : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _play = new Playthrough(_game);
         Driver drive = _play.Drive;
         foreach (int x in drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = 0.33;
+        Harness.TimeOfDay(_game.Zone, 0.33);
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _play.WakeAndLeave((_, _) => { })) yield return x;
         foreach (int x in drive.ClimbOut(_game.Bunker)) yield return x;

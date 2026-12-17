@@ -5,6 +5,8 @@ using System.Linq;
 using Godot;
 using Planets.Gen;
 using Planets.Look;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 
@@ -16,12 +18,11 @@ namespace Planets;
 public partial class GenTest : Node
 {
     // The landform checks live in GenTest.Landforms.cs.
-    int _failures;
 
     public override void _Ready()
     {
         var total = Stopwatch.StartNew();
-        // -- --only=Relief,Distinctness runs just the named checks (handy while tuning).
+        // -- --only=Relief,WorldsByFacts runs just the named checks (handy while tuning).
         var only = new HashSet<string>();
         foreach (string arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--only=")) only.UnionWith(arg["--only=".Length..].Split(','));
@@ -32,6 +33,7 @@ public partial class GenTest : Node
             if (arg.StartsWith("--world=")) DebugWorld(arg["--world=".Length..]);
             else if (arg.StartsWith("--list=")) ListWorlds(arg["--list=".Length..]);
         Run("Determinism", Determinism);
+        Run("NaturalCraters", NaturalCraters);
         Run("SeamlessWrap", SeamlessWrap);
         Run("Poles", Poles);
         Run("LandFraction", LandFraction);
@@ -40,7 +42,7 @@ public partial class GenTest : Node
         Run("StarterMaterials", StarterMaterials);
         Run("Relief", ReliefCheck);
         Run("Performance", Performance);
-        Run("Distinctness", Distinctness);
+        Run("WorldsByFacts", WorldsByFacts);
         Run("LandformDeterminism", LandformDeterminism);
         Run("LandformSeams", LandformSeams);
         Run("LandformVariety", LandformVariety);
@@ -49,12 +51,14 @@ public partial class GenTest : Node
         Run("FlatLand", FlatLand);
         Run("Globe", GlobeChecks);
         Run("EveryOreOnEveryPlanet", EveryOreOnEveryPlanet);
+        Run("IceRule", IceRule);
         Run("SizeClasses", SizeClasses);
         Run("SizedWorlds", SizedWorlds);
         Run("TerrainCeiling", TerrainCeiling);
+        Run("BarrenWorlds", BarrenWorlds);
         GD.Print($"total test time {total.Elapsed.TotalSeconds:F1} s");
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
     static IEnumerable<(Archetype a, int v)> Variants()
@@ -68,7 +72,7 @@ public partial class GenTest : Node
 
     void Determinism()
     {
-        var spec = new PlanetSpec(4242, Archetype.Arid, 1, Modifier.Cratered | Modifier.Mesas, 8);
+        var spec = PlanetSpec.Roll(4242, Archetype.Arid, 1, 8) with { Modifiers = Modifier.Cratered | Modifier.Mesas };
         ulong first = PlanetGenerator.Generate(spec).ComputeHash();
         ulong second = PlanetGenerator.Generate(spec).ComputeHash();
         ulong other = PlanetGenerator.Generate(spec with { Seed = 4243 }).ComputeHash();
@@ -87,45 +91,80 @@ public partial class GenTest : Node
     }
 
     /// <summary>
+    /// Natural impact craters only on the bodies that keep them (barren, airless rock: cratered arid, ice
+    /// and lava worlds): a living world's rolls never carry them, nor its terrain when asked for them.
+    /// Each small body's air is rolled as its system rolls it (<see cref="PlanetSpec.RollsAirless"/>). Fresh seeds every run.
+    /// </summary>
+    void NaturalCraters()
+    {
+        var rng = new Random();
+        int rolled = 0, wrong = 0, kept = 0, airless = 0;
+        foreach (var (a, v) in Variants())
+            for (int i = 0; i < 300; i++)
+            {
+                ulong seed = (ulong)rng.NextInt64(1, long.MaxValue);
+                var spec = PlanetSpec.Roll(seed, a, v, 8, PlanetSpec.RollsAirless(seed, 8));
+                bool craters = Archetypes.For(spec).CraterSpacing > 0f;
+                if (!spec.Has(Modifier.Cratered)) { if (craters) wrong++; continue; }
+                rolled++;
+                if (!PlanetSpec.Craters(a) || !craters || !spec.Airless) wrong++;
+                else { kept++; airless++; }
+            }
+        Check(wrong == 0 && kept > 0, $"natural craters: {rolled} cratered rolls, all on barren airless rock ({airless} airless); {wrong} wrong");
+        int forced = 0;
+        foreach (var (a, v) in Variants().Where(t => !PlanetSpec.Craters(t.a)))
+        {
+            var spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8) with { Modifiers = Modifier.Cratered };
+            if (Archetypes.For(spec).CraterSpacing == 0f && !spec.Airless) forced++;
+        }
+        Check(forced == Variants().Count(t => !PlanetSpec.Craters(t.a)), $"natural craters: a living world told it's cratered grows none and keeps its air ({forced} types)");
+    }
+
+    /// <summary>
     /// The planet is a torus: both seams, and the corner where they meet, must be invisible on the
-    /// world map and continuous in the fine terrain, heights and normals alike.
+    /// world map and continuous in the fine terrain, heights and normals alike. The map's cells and the
+    /// fine terrain are one ground model read at different spacings (on the torus's own coordinates),
+    /// so a tear anywhere along a seam is a gap in that ground that keeps its size as the gap closes:
+    /// judged at 400 points along each seam, the mean and the widest, not by whether the seam's map
+    /// line happens to be the bumpiest of its lines or hold the world's tallest wall (one line in
+    /// every few hundred does on honest ground; printed only). A fresh world each run.
     /// </summary>
     void SeamlessWrap()
     {
         foreach (var (a, v) in Variants())
         {
-            var map = PlanetGenerator.Generate(PlanetSpec.Roll(77, a, v, 8));
-            var (ewSeam, ewMax, ewInner, ewWidest) = SeamStep(map, eastWest: true);
-            var (nsSeam, nsMax, nsInner, nsWidest) = SeamStep(map, eastWest: false);
+            ulong seed = (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+            var map = PlanetGenerator.Generate(PlanetSpec.Roll(seed, a, v, 8));
+            var (ewSeam, ewWidest) = SeamStep(map, eastWest: true);
+            var (nsSeam, nsWidest) = SeamStep(map, eastWest: false);
 
             // The fine terrain must be continuous at each seam: a real step would stay the same
             // size as the gap shrinks, a slope shrinks with it. Same for the normals.
             var sampler = new SurfaceSampler(map);
             double W = map.WidthMeters, H = map.HeightMeters;
-            var (ewNear, ewNearer, ewTilt, ewTilter) = FineGap(sampler, k => (W, H * k / 400.0), (p, d) => (p.x - d, p.y), (p, d) => (d, p.y));
-            var (nsNear, nsNearer, nsTilt, nsTilter) = FineGap(sampler, k => (W * k / 400.0, H), (p, d) => (p.x, p.y - d), (p, d) => (p.x, d));
+            var (ewNear, ewNearer, ewPeak, ewPeaker, ewTilt, ewTilter) = FineGap(sampler, k => (W, H * k / 400.0), (p, d) => (p.x - d, p.y), (p, d) => (d, p.y));
+            var (nsNear, nsNearer, nsPeak, nsPeaker, nsTilt, nsTilter) = FineGap(sampler, k => (W * k / 400.0, H), (p, d) => (p.x, p.y - d), (p, d) => (p.x, d));
 
             // All four corners at once: (W-d, H-d), (d, H-d), (W-d, d), (d, d) are one spot.
             double cornerNear = CornerSpread(sampler, W, H, 0.05), cornerNearer = CornerSpread(sampler, W, H, 0.005);
 
-            bool mapOk = ewSeam <= ewWidest && ewMax <= ewInner && nsSeam <= nsWidest && nsMax <= nsInner;
-            bool fineOk = ewNearer <= ewNear * 0.2 + 1e-4 && nsNearer <= nsNear * 0.2 + 1e-4 && cornerNearer <= cornerNear * 0.2 + 1e-4;
+            bool fineOk = ewNearer <= ewNear * 0.2 + 1e-4 && nsNearer <= nsNear * 0.2 + 1e-4 && cornerNearer <= cornerNear * 0.2 + 1e-4
+                && ewPeaker <= ewPeak * 0.2 + 1e-4 && nsPeaker <= nsPeak * 0.2 + 1e-4;
             bool normalsOk = ewTilter <= ewTilt * 0.3 + 1e-3 && nsTilter <= nsTilt * 0.3 + 1e-3;
-            Check(mapOk && fineOk && normalsOk,
-                $"seamless wrap {a}/{v}: map step east-west {ewSeam:F2} m (others up to {ewWidest:F2}), north-south {nsSeam:F2} m (others up to {nsWidest:F2}); " +
-                $"fine gap 0.1 -> 0.01 m: east-west {ewNear:F4} -> {ewNearer:F5} m, north-south {nsNear:F4} -> {nsNearer:F5} m, " +
+            Check(fineOk && normalsOk,
+                $"seamless wrap {a}/{v} (seed {seed}): map step east-west {ewSeam:F2} m (others up to {ewWidest:F2}), north-south {nsSeam:F2} m (others up to {nsWidest:F2}); " +
+                $"fine gap 0.1 -> 0.01 m: east-west {ewNear:F4} -> {ewNearer:F5} m (widest {ewPeak:F4} -> {ewPeaker:F5}), north-south {nsNear:F4} -> {nsNearer:F5} m (widest {nsPeak:F4} -> {nsPeaker:F5}), " +
                 $"four corners {cornerNear:F4} -> {cornerNearer:F5} m; normals across the seams 0.1 -> 0.01 m apart: east-west {ewTilt:F3} -> {ewTilter:F4} deg, " +
                 $"north-south {nsTilt:F3} -> {nsTilter:F4} deg");
-            if (!mapOk) GD.PrintErr($"      map seam: east-west max step {ewMax:F2} (inner max {ewInner:F2}), north-south {nsMax:F2} ({nsInner:F2})");
         }
     }
 
-    /// <summary>Mean and max height step across the seam, and the max and widest mean over every other column (or row) pair.</summary>
-    static (double seam, double seamMax, double innerMax, double widest) SeamStep(WorldMap map, bool eastWest)
+    /// <summary>Mean height step across the seam, and the widest mean over every other column (or row) pair.</summary>
+    static (double seam, double widest) SeamStep(WorldMap map, bool eastWest)
     {
         int lines = eastWest ? map.Width : map.Height, along = eastWest ? map.Height : map.Width;
         var means = new List<double>();
-        double seam = 0, seamMax = 0, innerMax = 0;
+        double seam = 0;
         for (int l = 0; l < lines; l++)
         {
             double sum = 0;
@@ -133,36 +172,35 @@ public partial class GenTest : Node
             {
                 int here = eastWest ? map.Index(l, t) : map.Index(t, l);
                 int next = eastWest ? map.Index(l + 1, t) : map.Index(t, l + 1);
-                double d = Math.Abs(map.Elevation[next] - map.Elevation[here]);
-                sum += d;
-                if (l == lines - 1) seamMax = Math.Max(seamMax, d);
-                else innerMax = Math.Max(innerMax, d);
+                sum += Math.Abs(map.Elevation[next] - map.Elevation[here]);
             }
             if (l == lines - 1) seam = sum / along;
             else means.Add(sum / along);
         }
         means.Sort();
-        return (seam, seamMax, innerMax, means[^1]);
+        return (seam, means[^1]);
     }
 
     /// <summary>
-    /// Mean height difference, and mean angle between the surface normals, across a seam at
-    /// gaps of 0.1 and 0.01 m. Continuous ground shrinks both tenfold with the gap; a step or a
-    /// crease at the seam would not shrink at all.
+    /// Mean height difference, the widest one (and its gap at 0.01 m), and mean angle between the
+    /// surface normals, across a seam at gaps of 0.1 and 0.01 m. Continuous ground shrinks each
+    /// tenfold with the gap; a step or a crease at the seam, even at one point, would not shrink at all.
     /// </summary>
-    static (double near, double nearer, double tilt, double tilter) FineGap(SurfaceSampler s, Func<int, (double x, double y)> seamPoint,
+    static (double near, double nearer, double peak, double peaker, double tilt, double tilter) FineGap(SurfaceSampler s, Func<int, (double x, double y)> seamPoint,
         Func<(double x, double y), double, (double, double)> before, Func<(double x, double y), double, (double, double)> after)
     {
-        double near = 0, nearer = 0, tilt = 0, tilter = 0;
+        double near = 0, nearer = 0, peak = 0, peaker = 0, tilt = 0, tilter = 0;
         for (int k = 0; k < 400; k++)
         {
             var p = seamPoint(k);
             var (ax, ay) = before(p, 0.05);
             var (bx, by) = after(p, 0.05);
-            near += Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
+            double gap = Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
             (ax, ay) = before(p, 0.005);
             (bx, by) = after(p, 0.005);
-            nearer += Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
+            double gapper = Math.Abs(s.HeightAt(ax, ay, 1) - s.HeightAt(bx, by, 1));
+            (near, nearer) = (near + gap, nearer + gapper);
+            if (gap > peak) (peak, peaker) = (gap, gapper);
             if (k % 4 == 0)
             {
                 var (cx, cy) = before(p, 0.05);
@@ -173,7 +211,7 @@ public partial class GenTest : Node
                 tilter += Angle(Normal(s, cx, cy), Normal(s, dx, dy)) / 100;
             }
         }
-        return (near / 400, nearer / 400, tilt, tilter);
+        return (near / 400, nearer / 400, peak, peaker, tilt, tilter);
     }
 
     static (float x, float y, float z) Normal(SurfaceSampler s, double x, double y)
@@ -223,7 +261,7 @@ public partial class GenTest : Node
                 if (Math.Abs(j - map.Height / 2) < band) { equatorT += map.Temperature[k]; equatorN++; }
             }
             for (int i = 0; i < map.Width; i++)
-                seamStep += Math.Abs(map.Temperature[map.Index(i, 0)] - map.Temperature[map.Index(i, map.Height - 1)]) / map.Width;
+                seamStep += Math.Abs(ClimateField.Warmth(map.Temperature[map.Index(i, 0)]) - ClimateField.Warmth(map.Temperature[map.Index(i, map.Height - 1)])) / map.Width;
             all.Sort();
             polar.Sort();
             float p99 = all.Count > 0 ? all[(int)(all.Count * 0.99f)] : 0f, max = all.Count > 0 ? all[^1] : 0f;
@@ -309,13 +347,16 @@ public partial class GenTest : Node
             int outside = 0;
             for (int s = 0; s < 20; s++)
             {
-                var map = PlanetGenerator.Generate(PlanetSpec.Roll((ulong)(1000 + s * 7919), a, v, 8));
+                PlanetSpec spec = PlanetSpec.Roll((ulong)(1000 + s * 7919), a, v, 8);
+                if (spec.Airless) continue; // no air, no sea: an airless world is all land (PlanetGenerator.BareFloor)
+                var map = PlanetGenerator.Generate(spec);
                 min = Math.Min(min, map.LandFraction);
                 max = Math.Max(max, map.LandFraction);
-                if (map.LandFraction < def.LandMin - 0.01f || map.LandFraction > def.LandMax + 0.01f) outside++;
+                // Its land is its record's: what its water share leaves (PlanetSpec.Water), a share its look's water words take.
+                if (Math.Abs(map.LandFraction - spec.Sea.LandShare) > 0.02f || !def.Waters.Contains(ClimateWords.WaterOf(spec.Water))) outside++;
             }
             Check(outside == 0,
-                $"land fraction {a}/{def.VariantName}: {min:P0}-{max:P0} over 20 seeds, target {def.LandMin:P0}-{def.LandMax:P0}");
+                $"land fraction {a}/{def.VariantName}: {min:P0}-{max:P0} over 20 seeds, each within 2 points of its record's share, its water a word its look takes ({string.Join(", ", def.Waters)}); {outside} not");
         }
     }
 
@@ -353,10 +394,11 @@ public partial class GenTest : Node
     /// </summary>
     void StarterMaterials()
     {
-        const double Reach = 300;
+        const double Reach = 500; // a common ore's cell (three 200 m cells of ground) across its diagonal
         foreach (var (a, v) in Variants())
         {
-            double worst = 0, worstLanding = 0;
+            double worst = 0, worstLanding = 0, worstStart = 0, marks = 0;
+            int spots = 0;
             int deposits = 0, dry = 0, tooDeep = 0, unusable = 0;
             for (int s = 0; s < 4; s++)
             {
@@ -376,25 +418,68 @@ public partial class GenTest : Node
                 {
                     LandingSite site = Landing.Find(map, map.WidthMeters * l / 4, map.HeightMeters / 2);
                     for (int kind = 0; kind < DepositField.CommonKinds; kind++)
-                        worstLanding = Math.Max(worstLanding, field.Nearest((DepositKind)kind, site.X, site.Y));
+                        if ((DepositKind)kind != DepositKind.Water) // ice has its own rule: ice caps and ice worlds
+                            worstLanding = Math.Max(worstLanding, field.Nearest((DepositKind)kind, site.X, site.Y));
                 }
+
+                // The start's landing: the first ores within their promise.
+                LandingSite start = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
+                foreach (DepositKind first in new[] { DepositKind.Iron, DepositKind.Copper, DepositKind.Silicon, DepositKind.Carbon })
+                    worstStart = Math.Max(worstStart, field.Nearest(first, start.X, start.Y));
 
                 // And anywhere else a player could stand.
                 var rng = new Rng((ulong)(s + 1) * 977);
                 for (int p = 0, tries = 0; p < 300 && tries < 20000; tries++)
                 {
-                    double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+                    double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
                     if (!DepositField.Usable(map, map.CellAt(x, y))) continue;
                     p++;
                     for (int kind = 0; kind < DepositField.CommonKinds; kind++)
-                        worst = Math.Max(worst, field.Nearest((DepositKind)kind, x, y));
+                        if ((DepositKind)kind != DepositKind.Water)
+                            worst = Math.Max(worst, field.Nearest((DepositKind)kind, x, y));
+                    // The scanner's marks here: the kinds with a deposit within its 600 m.
+                    spots++;
+                    foreach (DepositKind kind in DepositField.EveryPlanet())
+                        if (field.Nearest(kind, x, y, 700) <= 600) marks++;
                 }
             }
             float dryShare = dry / (float)Math.Max(deposits, 1);
-            Check(worst <= Reach && worstLanding <= Reach && tooDeep == 0 && unusable == 0 && dryShare > 0.97f,
-                $"starter materials {a}/{v}: iron, copper, silicon, carbon, water and burnstone all within {worst:F0} m of any walkable spot " +
-                $"({worstLanding:F0} m from landing sites); {deposits / 4} deposits per planet, {dryShare:P1} on dry ground, none deeper than 3 m");
+            Check(worst <= Reach && worstLanding <= Reach && worstStart <= DepositField.StartReach + 1 && tooDeep == 0 && unusable == 0 && dryShare > 0.97f,
+                $"starter materials {a}/{v}: iron, copper, silicon, carbon and burnstone all within {worst:F0} m of any walkable spot " +
+                $"({worstLanding:F0} m from landing sites; iron, copper, silicon and carbon within {worstStart:F0} m of the start's); {deposits / 4} deposits per planet, {dryShare:P1} on dry ground, none deeper than 3 m; the scanner shows {marks / Math.Max(1, spots):F1} kinds on average");
         }
+    }
+
+    /// <summary>
+    /// The ice rule (owner's decision): ice ore on any ice world, in the ice caps (snow, glacier, snowfield, blue ice,
+    /// ice tundra and tundra) on any other living world, and never on an arid or lava world. Fresh worlds of every
+    /// type; the counts by archetype are printed.
+    /// </summary>
+    void IceRule()
+    {
+        var byArchetype = new Dictionary<Archetype, (int worlds, int withIce, int ice, int misplaced, int capCells)>();
+        foreach (var (a, v) in Variants())
+            for (int i = 0; i < 3; i++)
+            {
+                ulong seed = (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+                var map = PlanetGenerator.Generate(PlanetSpec.Roll(seed, a, v, 16));
+                var ice = map.Deposits.All().Where(d => d.Kind == DepositKind.Water).ToList();
+                int misplaced = ice.Count(d =>
+                {
+                    int cell = map.CellAt(d.X, d.Y);
+                    return a == Archetype.Ice ? false : a is Archetype.Arid or Archetype.Lava || !DepositField.IceCap((Biome)map.Biome[cell]);
+                });
+                int caps = 0;
+                for (int c = 0; c < map.Count; c++) if (DepositField.IceCap((Biome)map.Biome[c])) caps++;
+                var t = byArchetype.GetValueOrDefault(a);
+                byArchetype[a] = (t.worlds + 1, t.withIce + (ice.Count > 0 ? 1 : 0), t.ice + ice.Count, t.misplaced + misplaced, t.capCells + caps);
+            }
+        foreach (var (a, t) in byArchetype.OrderBy(k => k.Key))
+            GD.Print($"  ice {a}: {t.worlds} worlds, {t.ice} ice deposits ({t.ice / (float)t.worlds:F0} a world), {t.withIce} worlds with any, {t.misplaced} misplaced, {t.capCells / t.worlds} cap cells a world");
+        Check(byArchetype.All(k => k.Value.misplaced == 0), "ice deposits lie only where the rule allows: any ice world, ice caps elsewhere");
+        Check(byArchetype[Archetype.Arid].ice == 0 && byArchetype[Archetype.Lava].ice == 0, $"no ice on arid or lava worlds ({byArchetype[Archetype.Arid].worlds} arid, {byArchetype[Archetype.Lava].worlds} lava)");
+        Check(byArchetype[Archetype.Ice].withIce == byArchetype[Archetype.Ice].worlds && byArchetype[Archetype.Ice].ice / (float)byArchetype[Archetype.Ice].worlds >= 100,
+            $"ice worlds keep plenty: {byArchetype[Archetype.Ice].ice / (float)byArchetype[Archetype.Ice].worlds:F0} deposits a world");
     }
 
     /// <summary>
@@ -410,12 +495,14 @@ public partial class GenTest : Node
             DepositField field = map.Deposits;
             var deposits = field.All().ToList();
             var counts = deposits.GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Count());
-            var missing = DepositField.EveryPlanet().Where(k => !counts.ContainsKey(k)).ToList();
+            // Ice goes only where it belongs (the ice rule below): a world without ice caps has none, an arid or lava world never.
+            var ores = DepositField.EveryPlanet().Where(k => k != DepositKind.Water || a == Archetype.Ice).ToList();
+            var missing = ores.Where(k => !counts.ContainsKey(k)).ToList();
             float Size(DepositKind k) => deposits.Where(d => d.Kind == k).Average(d => d.Amount);
             double far = 0;
             var site = Landing.Find(map, map.WidthMeters / 2, map.HeightMeters / 2);
-            foreach (DepositKind k in DepositField.EveryPlanet()) far = Math.Max(far, field.Nearest(k, site.X, site.Y));
-            bool fewer = missing.Count == 0 && DepositField.EveryPlanet().Where(k => DepositField.IsScarce(k) && k != map.Def.Signature)
+            foreach (DepositKind k in ores) far = Math.Max(far, field.Nearest(k, site.X, site.Y));
+            bool fewer = missing.Count == 0 && ores.Where(k => DepositField.IsScarce(k) && k != map.Def.Signature)
                 .All(k => counts[k] < counts[DepositKind.Iron] / 4 && Size(k) < Size(DepositKind.Iron));
             bool dry = deposits.All(d => DepositField.Usable(map, map.CellAt(d.X, d.Y)) && d.Depth <= DepositField.MaxShallowDepth);
             Check(missing.Count == 0 && fewer && dry && far < 3000,
@@ -490,133 +577,128 @@ public partial class GenTest : Node
     }
 
     /// <summary>
-    /// The blind test, automated: simple feature vectors from what a player sees (colour map) and
-    /// the terrain, then a nearest-centroid classifier trained on some seeds and scored on others.
+    /// Each world reads by its facts, never its look's colours (owner, 23 Nov: every element in a myriad of colours, so a look has no
+    /// colours of its own; F11 climate (b): a world's form follows its facts, its sea's liquid, its water and its life, not its look).
+    /// Fresh worlds of every look with air, measured on the map and the globe's colour map: a molten world glows (its self-lit share),
+    /// a cold wet one is white with snow and ice, a dry living world out of the cold is thinly grown where a wet one is grown over, a world of alien
+    /// life stands in crystal and fungus. Colour's check is variety: worlds of one type differ in their land's colour.
     /// </summary>
-    void Distinctness()
+    void WorldsByFacts()
     {
-        const int train = 12, test = 10;
-        var trainSet = new List<(float[] f, int label, int variant)>();
-        var testSet = new List<(float[] f, int label)>();
+        const int seeds = 12;
+        var rng = new Random();
+        var worlds = new List<(PlanetSpec Spec, string Label, float[] F)>();
+        var landColours = new Dictionary<Archetype, List<Oklab>>();
         foreach (var (a, v) in Variants())
-        {
-            for (int s = 0; s < train + test; s++)
+            for (int s = 0; s < seeds; s++)
             {
-                ulong seed = (ulong)(s < train ? 20000 + s * 31 : 90000 + s * 17);
-                float[] f = Features(PlanetGenerator.Generate(PlanetSpec.Roll(seed, a, v, 8)));
-                if (s < train) trainSet.Add((f, (int)a, v));
-                else testSet.Add((f, (int)a));
+                PlanetSpec spec;
+                do spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8);
+                while (spec.Airless);
+                WorldMap map = PlanetGenerator.Generate(spec);
+                float[] f = Form(map, out Oklab? land);
+                worlds.Add((spec, ClimateWords.LabelOf(map.Climate.BaseC), f));
+                // (Today's look paints every world of a type alike, by design: its variety is the rest's.)
+                if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(a, out var colours) ? colours : landColours[a] = new List<Oklab>()).Add(l);
             }
-        }
+        string Water(PlanetSpec spec) => ClimateWords.WaterOf(spec.Water);
+        foreach (var g in worlds.GroupBy(w => (w.Spec.Sea.Liquid, w.Label, w.Spec.Life)).OrderBy(g => g.Key.ToString()))
+            GD.Print($"      {g.Key.Liquid,-8} {g.Key.Label,-10} {g.Key.Life,-7} {g.Count(),3} worlds: self-lit {g.Min(w => w.F[0]):P1}..{g.Max(w => w.F[0]):P1}, white {g.Min(w => w.F[1]):P0}..{g.Max(w => w.F[1]):P0}, cover {g.Min(w => w.F[2]):F2}..{g.Max(w => w.F[2]):F2}, crystal and fungus {g.Min(w => w.F[6]):P0}..{g.Max(w => w.F[6]):P0}");
+        List<float> Of(Func<PlanetSpec, string, bool> which, int d) => worlds.Where(w => which(w.Spec, w.Label)).Select(w => w.F[d]).OrderBy(x => x).ToList();
+        static float At(List<float> v, float q) => v.Count == 0 ? float.NaN : v[(int)(q * (v.Count - 1))];
 
-        // Standardise every feature so none dominates by its units.
-        int dims = trainSet[0].f.Length;
-        var mean = new float[dims];
-        var std = new float[dims];
-        foreach (var t in trainSet) for (int d = 0; d < dims; d++) mean[d] += t.f[d] / trainSet.Count;
-        foreach (var t in trainSet) for (int d = 0; d < dims; d++) std[d] += (t.f[d] - mean[d]) * (t.f[d] - mean[d]) / trainSet.Count;
-        for (int d = 0; d < dims; d++) std[d] = MathF.Sqrt(std[d]) + 1e-6f;
+        // Lava burns: every molten world shows fire, many times more than a world with no lava on average.
+        var lava = Of((s, _) => s.Sea.Liquid == Liquid.Lava, 0);
+        var other = Of((s, _) => s.Sea.Liquid != Liquid.Lava && s.Life != Life.Alien, 0);
+        Check(lava.Count > 0 && lava[0] > 0f && lava.Average() >= 0.05f && lava.Average() >= 10f * other.Average(),
+            $"lava glows: every molten world shows fire ({lava.Count} worlds, least {At(lava, 0f):P1}), {(lava.Count > 0 ? lava.Average() : 0f):P1} of one self-lit on average against {other.Average():P2} of a world with no lava");
+        // Types told apart by the bulk of their worlds, each far tail judged against the other's middle.
+        (bool ok, string low, string high) Apart(List<float> low, List<float> high, string n)
+        {
+            var (lMid, lHigh, lMost) = (At(low, 0.5f), At(low, 0.9f), At(low, 1f));
+            var (hMid, hLow, hLeast) = (At(high, 0.5f), At(high, 0.1f), At(high, 0f));
+            return (low.Count > 0 && high.Count > 0 && lHigh < hLow && lMost < hMid && hLeast > lMid,
+                $"median {lMid.ToString(n)}, 90th pct {lHigh.ToString(n)}, most {lMost.ToString(n)} ({low.Count})", $"median {hMid.ToString(n)}, 10th pct {hLow.ToString(n)}, least {hLeast.ToString(n)} ({high.Count})");
+        }
+        bool Falls(PlanetSpec s) => Liquids.Get(s.Sea.Liquid).Falls;
+        var white = Apart(Of((s, l) => l is "hot" or "scorched", 1), Of((s, l) => l is "frozen" && Falls(s) && Water(s) is "wet" or "sea", 1), "P0");
+        Check(white.ok, $"ice is ice: white with snow and ice, a hot or scorched world {white.low}; a frozen world of a wet liquid {white.high}");
+        // Cold thins a world's cover as drought does, so water is judged where it isn't cold.
+        bool Grows(PlanetSpec s, string l) => s.Life == Life.Native && l is not ("cold" or "frozen");
+        var grown = Apart(Of((s, l) => Grows(s, l) && Water(s) == "dry", 2), Of((s, l) => Grows(s, l) && Water(s) is "wet" or "sea", 2), "F2");
+        Check(grown.ok, $"a dry living world out of the cold is thinly grown, a wet one grown over: land covered by what grows, dry {grown.low}; wet {grown.high}");
+        // Its land out of snow and ice: a world frozen nearly over shows its life only where it thaws.
+        var alien = worlds.Where(w => w.Spec.Life == Life.Alien && w.F[7] >= 0.1f).Select(w => w.F[6]).OrderBy(x => x).ToList();
+        float otherStrange = Of((s, _) => s.Life != Life.Alien, 6).DefaultIfEmpty(0f).Max();
+        Check(alien.Count > 0 && alien[0] >= 0.3f && otherStrange == 0f, $"a world of alien life stands in crystal and fungus: at least {At(alien, 0f):P0} of every one's land out of snow and ice ({alien.Count} worlds with a tenth of their land out of it), none of any other");
 
-        // One centroid per archetype variant; a match on either variant names the archetype.
-        var centroids = new float[10][];
-        var labels = new int[10];
-        for (int c = 0; c < 10; c++) centroids[c] = new float[dims];
-        foreach (var t in trainSet)
+        // Colour's check is variety: the land's colour differs between worlds of one type.
+        foreach (var (a, colours) in landColours.OrderBy(k => k.Key))
         {
-            int c = t.label * 2 + t.variant;
-            labels[c] = t.label;
-            for (int d = 0; d < dims; d++) centroids[c][d] += (t.f[d] - mean[d]) / std[d] / train;
+            var gaps = new List<float>();
+            for (int i = 0; i < colours.Count; i++)
+                for (int j = i + 1; j < colours.Count; j++)
+                    gaps.Add(MathF.Sqrt(MathF.Pow(colours[i].L - colours[j].L, 2f) + MathF.Pow(colours[i].A - colours[j].A, 2f) + MathF.Pow(colours[i].B - colours[j].B, 2f)));
+            gaps.Sort();
+            Check(gaps[gaps.Count / 2] >= 0.05f, $"{Archetypes.Names[(int)a]} worlds' land colours vary: median Oklab gap between two of them {gaps[gaps.Count / 2]:F3} (at least 0.05)");
         }
-
-        int correct = 0;
-        var confusion = new int[5, 5];
-        foreach (var t in testSet)
-        {
-            int best = 0;
-            float bestDist = float.MaxValue;
-            for (int c = 0; c < 10; c++)
-            {
-                float dist = 0;
-                for (int d = 0; d < dims; d++)
-                {
-                    float z = (t.f[d] - mean[d]) / std[d] - centroids[c][d];
-                    dist += z * z;
-                }
-                if (dist < bestDist)
-                {
-                    bestDist = dist;
-                    best = c;
-                }
-            }
-            confusion[t.label, labels[best]]++;
-            if (labels[best] == t.label) correct++;
-        }
-        float accuracy = correct / (float)testSet.Count;
-        var rows = new System.Text.StringBuilder("      confusion (rows = truth): T  A  I  L  X\n");
-        for (int r = 0; r < 5; r++)
-        {
-            rows.Append($"      {Archetypes.Names[r],-10}               ");
-            for (int c = 0; c < 5; c++) rows.Append($"{confusion[r, c],2} ");
-            rows.Append('\n');
-        }
-        GD.Print(rows.ToString().TrimEnd());
-        Check(accuracy >= 0.95f, $"distinctness: nearest-centroid classifier names the archetype of {accuracy:P0} of {testSet.Count} unseen planets");
     }
 
-    static float[] Features(WorldMap map)
+    /// <summary>
+    /// What a world's form shows, measured: the share of its globe burning bright (lava), the share white with snow and ice,
+    /// how covered its land is by what grows (<see cref="WorldPalette.Cover"/>), its land fraction, mean slope, relief, and the
+    /// share of its land in crystal and fungus. <paramref name="land"/> is its land's own mean colour for variety, unshaded and
+    /// without its snow (white on any world, and grey where the relief shades it); none where all its land is snow.
+    /// </summary>
+    static float[] Form(WorldMap map, out Oklab? land)
     {
         var look = ArchetypeLook.For(map.Spec);
         var colors = ColorMap.Build(map, look, 192);
-        double lr = 0, lg = 0, lb = 0, wr = 0, wg = 0, wb = 0, luma2 = 0, luma = 0;
-        int land = 0, liquid = 0;
-        for (int p = 0; p < colors.Width * colors.Height; p++)
+        Rgb[] own = ColorMap.CellColors(map, look, out _);
+        int pixels = colors.Width * colors.Height, glowing = 0, white = 0, landCells = 0;
+        float lr = 0f, lg = 0f, lb = 0f;
+        for (int p = 0; p < pixels; p++)
         {
             float r = colors.Albedo[p * 4] / 255f, g = colors.Albedo[p * 4 + 1] / 255f, b = colors.Albedo[p * 4 + 2] / 255f;
-            if (colors.Albedo[p * 4 + 3] > 0) { wr += r; wg += g; wb += b; liquid++; }
-            else
-            {
-                lr += r; lg += g; lb += b; land++;
-                float l = 0.3f * r + 0.59f * g + 0.11f * b;
-                luma += l;
-                luma2 += l * l;
-            }
+            // Fire, not a luminous night's faint glow over everything (GlowingNights) or alien seas' shimmer.
+            if (0.3f * colors.Glow[p * 3] + 0.59f * colors.Glow[p * 3 + 1] + 0.11f * colors.Glow[p * 3 + 2] > 0.2f * 255f) glowing++;
+            Oklab o = Oklab.Of(new Rgb(r, g, b));
+            // Snow, or ice pale and blue (today's look paints sea ice so).
+            float hue = (o.Hue * 180f / MathF.PI + 360f) % 360f;
+            bool snow = o.L > 0.85f && o.Chroma < 0.06f || o.L > 0.8f && o.Chroma < 0.06f && hue is > 220f and < 260f;
+            if (snow) white++;
         }
-        land = Math.Max(land, 1);
-        liquid = Math.Max(liquid, 1);
-        double lumaMean = luma / land;
 
-        double slope = 0, elev = 0, elev2 = 0;
-        int cells = 0;
+        double slope = 0, elev = 0, elev2 = 0, cover = 0;
+        int cells = 0, dry = 0, strange = 0, open = 0;
         for (int k = 0; k < map.Count; k++)
         {
+            var biome = (Biome)map.Biome[k];
+            if (biome is not (Biome.DeepSea or Biome.ShallowSea or Biome.FrozenSea))
+            {
+                dry++;
+                cover += WorldPalette.Cover(biome);
+                if (biome is Biome.CrystalPlain or Biome.CrystalSpires or Biome.FungalForest or Biome.SporeMarsh or Biome.Mycelium or Biome.GlowMoss) strange++;
+                if (biome is not (Biome.Snow or Biome.Snowfield or Biome.Glacier or Biome.BlueIce or Biome.Frost)) open++;
+                if (biome is not (Biome.Snow or Biome.Snowfield or Biome.Glacier)) (lr, lg, lb, landCells) = (lr + own[k].R, lg + own[k].G, lb + own[k].B, landCells + 1);
+            }
             if (map.Flags[k] != 0 && !map.Has(k, CellFlags.Riparian) && !map.Has(k, CellFlags.Coast)) continue;
             slope += map.Slope[k];
             elev += map.Elevation[k];
             elev2 += map.Elevation[k] * map.Elevation[k];
             cells++;
         }
+        land = landCells > 0 ? Oklab.Of(new Rgb(lr / landCells, lg / landCells, lb / landCells)) : null;
         cells = Math.Max(cells, 1);
+        dry = Math.Max(dry, 1);
         double elevMean = elev / cells;
         return new[]
         {
-            (float)(lr / land), (float)(lg / land), (float)(lb / land),
-            (float)(wr / liquid), (float)(wg / liquid), (float)(wb / liquid),
-            map.LandFraction,
-            (float)(slope / cells),
-            (float)Math.Sqrt(Math.Max(0, elev2 / cells - elevMean * elevMean)) / 100f,
-            (float)Math.Sqrt(Math.Max(0, luma2 / land - lumaMean * lumaMean)),
+            glowing / (float)pixels, white / (float)pixels, (float)(cover / dry), map.LandFraction, (float)(slope / cells),
+            (float)Math.Sqrt(Math.Max(0, elev2 / cells - elevMean * elevMean)) / 100f, strange / (float)Math.Max(open, 1), open / (float)dry,
         };
     }
 
     // ---- Helpers ------------------------------------------------------------------------
 
-    internal void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else
-        {
-            _failures++;
-            GD.PrintErr($"FAIL  {what}");
-        }
-    }
 }

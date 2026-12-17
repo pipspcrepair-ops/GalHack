@@ -4,6 +4,7 @@ using DiegeticUi.Logic;
 using DiegeticUi.Pages;
 using DiegeticUi.Screens;
 using DiegeticUi.Theme;
+using GalHack.Orrery;
 using Godot;
 
 namespace DiegeticUi.World;
@@ -68,11 +69,11 @@ public partial class Main : Node3D
         AddChild(Player);
         Player.Place(Bridge.Spawn, 0);
 
-        Interactor = new Interactor { Name = "Interactor", Camera = Camera, HeadView = Player.HeadView, PickMask = Layers.Pick, BlockMask = Layers.World };
+        Interactor = new Interactor { Name = "Interactor", Camera = Camera, HeadView = Player.HeadView };
         AddChild(Interactor);
         // Look at a screen within reach and a cursor sits where you aim; click there. E still
         // steps in to frame it for close work (dragging roles).
-        Pointer = new ScreenPointer { Name = "Pointer", Camera = Camera, Reach = Interactor.Reach, PickMask = Layers.Pick, BlockMask = Layers.World };
+        Pointer = new ScreenPointer { Name = "Pointer", Camera = Camera, Reach = Interactor.Reach };
         AddChild(Pointer);
         Screens = new ScreenManager { Name = "ScreenManager", Camera = Camera };
         AddChild(Screens);
@@ -279,7 +280,7 @@ public partial class Main : Node3D
         TraderPage = new TraderPage(State.Trader, State.Suit, State.Hold, State.Wallet, State.Warnings);
         TraderScreen = Screen("TraderScreen", "TRADE LINK", Bridge.TraderScreen, new Vector2(1.28f, 0.72f), TraderPage);
 
-        HoloTable = new HoloTable { Name = "HoloTable", Map = State.Map, Position = Bridge.HoloTable };
+        HoloTable = new HoloTable { Name = "HoloTable", Map = new StarMapOrrery(State.Map), Position = Bridge.HoloTable };
         AddChild(HoloTable);
     }
 

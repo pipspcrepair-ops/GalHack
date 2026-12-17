@@ -12,19 +12,21 @@ namespace GalHack.Deco;
 /// </summary>
 public static class DecoLayout
 {
-    /// <summary>The piece's footprint in its own frame (x and z bounds) for a state and fall.</summary>
-    public static (Vector3 Min, Vector3 Max) LocalBounds(DecoForge forge, DecoPiece p, DecoState state, DecoFall fall, bool doors)
+    /// <summary>
+    /// A look's box in its own frame: all it is drawn as (<see cref="DecoForge.Bounds"/>: a fallen, broken or overgrown piece's
+    /// reach, as old as it is), and, standing as built, at least the footprint it is declared to take. Pieces clash by it.
+    /// </summary>
+    public static (Vector3 Min, Vector3 Max) LocalBounds(DecoForge forge, DecoLook look)
     {
-        bool declared = fall == DecoFall.None && !doors && state is not (DecoState.Open or DecoState.Buried);
-        if (declared) return (new Vector3(-p.Width / 2, 0, -p.Depth / 2), new Vector3(p.Width / 2, p.Height, p.Depth / 2));
-        DecoForge.Shape s = forge.ShapeOf(p.Id, state, fall, doors);
-        return (s.Min, s.Max);
+        var (min, max) = forge.Bounds(look);
+        if (look.Fall != DecoFall.None || look.Doors || look.State is DecoState.Open or DecoState.Buried) return (min, max);
+        DecoPiece p = forge.Catalogue.Piece(look.Piece);
+        return (Vector3.Min(min, new Vector3(-p.Width / 2, 0, -p.Depth / 2)), Vector3.Max(max, new Vector3(p.Width / 2, p.Height, p.Depth / 2)));
     }
 
     public static DecoRect Footprint(DecoForge forge, DecoPlacement pl)
     {
-        DecoPiece p = forge.Catalogue.Piece(pl.Piece);
-        var (min, max) = LocalBounds(forge, p, pl.State, pl.Fall, pl.Doors);
+        var (min, max) = LocalBounds(forge, pl.Look);
         return RectOf(min, max, pl.X, pl.Z, pl.Yaw);
     }
 
@@ -38,8 +40,7 @@ public static class DecoLayout
     /// <summary>Its height range above the room floor.</summary>
     public static (float Lo, float Hi) Heights(DecoForge forge, DecoPlacement pl)
     {
-        DecoPiece p = forge.Catalogue.Piece(pl.Piece);
-        var (min, max) = LocalBounds(forge, p, pl.State, pl.Fall, pl.Doors);
+        var (min, max) = LocalBounds(forge, pl.Look);
         return (pl.Y + min.Y, pl.Y + max.Y);
     }
 
@@ -57,22 +58,178 @@ public static class DecoLayout
         return Heights(forge, pl).Lo < 2.0f;
     }
 
-    /// <summary>Two placements that may not share floor: both block (or both stand on the floor), their heights overlap, and they aren't parts of one machine.</summary>
-    public static bool Clash(DecoForge forge, DecoPlacement a, DecoPlacement b)
+    /// <summary>What a placement clashes by (<see cref="Clash(in Body, in Body)"/>), worked out once: a planner tries each new piece against every one it has set down.</summary>
+    public readonly struct Body
     {
+        public readonly int Assembly, Support;
+        public readonly bool WalkOver;
+        /// <summary>A rug (a floor covering laid under a room's furniture), and a piece that stands on the floor or a top.</summary>
+        public readonly bool Rug, Stands;
+        public readonly float Lo, Hi;
+        /// <summary>Its footprint, the same a centimetre in all round, and the box round that (a rug's: round its cloth too).</summary>
+        public readonly DecoRect Foot, Rect;
+        public readonly Vector2 Min, Max;
+        /// <summary>A rug's cloth as it is drawn (not its declared box).</summary>
+        public readonly DecoRect Cloth;
+
+        public Body(DecoForge forge, DecoPlacement pl)
+        {
+            DecoPiece p = forge.Catalogue.Piece(pl.Piece);
+            (Assembly, Support, WalkOver) = (pl.Assembly, pl.Support, p.WalkOver);
+            (Rug, Stands) = (p.WalkOver && p.Has("rug"), !p.WalkOver && p.Mount is DecoMount.Floor or DecoMount.Top);
+            (Lo, Hi) = Heights(forge, pl);
+            Foot = Footprint(forge, pl);
+            Rect = Foot.Shrink(0.01f);
+            (Min, Max) = Rect.Bounds();
+            Cloth = default;
+            if (!Rug) return;
+            Cloth = Drawn(forge, pl);
+            var (lo, hi) = Cloth.Bounds();
+            (Min, Max) = (Vector2.Min(Min, lo), Vector2.Max(Max, hi));
+        }
+    }
+
+    /// <summary>
+    /// Two placements that may not share floor: both block (or both stand on the floor), their heights overlap, and they
+    /// aren't parts of one machine. A piece standing on the floor shares it with a rug only standing wholly on its cloth
+    /// (<see cref="Rest"/> sets it on its top), never half on, half off; with anything else walked over (a site's scar or
+    /// track, a mine's rails) as it falls. Pieces set on tops (screens on a bank of desks) share them as pieces share a floor;
+    /// what a piece is set on is no clash.
+    /// </summary>
+    public static bool Clash(DecoForge forge, DecoPlacement a, DecoPlacement b) => Clash(new Body(forge, a), new Body(forge, b));
+
+    public static bool Clash(in Body a, in Body b)
+    {
+        // Boxes a centimetre or more apart: the footprints can't overlap (far past any rounding in the test at the end).
+        if (a.Min.X > b.Max.X + 0.01f || b.Min.X > a.Max.X + 0.01f || a.Min.Y > b.Max.Y + 0.01f || b.Min.Y > a.Max.Y + 0.01f) return false;
         if (a.Assembly >= 0 && a.Assembly == b.Assembly) return false;
-        if (a.Support >= 0 || b.Support >= 0) return false;
-        DecoPiece pa = forge.Catalogue.Piece(a.Piece), pb = forge.Catalogue.Piece(b.Piece);
-        if (pa.WalkOver != pb.WalkOver && (pa.WalkOver || pb.WalkOver)) return false;
-        var (alo, ahi) = Heights(forge, a);
-        var (blo, bhi) = Heights(forge, b);
-        if (alo >= bhi - 0.01f || blo >= ahi - 0.01f) return false;
-        return Footprint(forge, a).Shrink(0.01f).Overlaps(Footprint(forge, b).Shrink(0.01f));
+        if (a.Support >= 0 || b.Support >= 0) return a.Support >= 0 && b.Support >= 0 && a.Lo < b.Hi - 0.01f && b.Lo < a.Hi - 0.01f && a.Rect.Overlaps(b.Rect);
+        if (a.WalkOver != b.WalkOver) return a.WalkOver ? HalfOn(a, b) : HalfOn(b, a);
+        if (a.Lo >= b.Hi - 0.01f || b.Lo >= a.Hi - 0.01f) return false;
+        return a.Rect.Overlaps(b.Rect);
+    }
+
+    /// <summary>Whether a piece standing on the floor stands half on a rug, half off: over its cloth, not wholly within it.</summary>
+    static bool HalfOn(in Body rug, in Body stood) => rug.Rug && stood.Stands && stood.Rect.Overlaps(rug.Cloth.Shrink(0.01f)) && !Within(stood.Foot, rug.Cloth);
+
+    /// <summary>What a piece covers as it is drawn (a rug's own cloth, a tray's own base), not the footprint it is declared to take.</summary>
+    static DecoRect Drawn(DecoForge forge, DecoPlacement pl)
+    {
+        var (min, max) = forge.Bounds(pl.Look);
+        return RectOf(min, max, pl.X, pl.Z, pl.Yaw);
+    }
+
+    /// <summary>Whether a footprint lies wholly within another (to a millimetre).</summary>
+    static bool Within(DecoRect r, DecoRect outer)
+    {
+        DecoRect s = r.Shrink(0.001f);
+        return outer.Contains(s.Centre - s.U - s.V) && outer.Contains(s.Centre + s.U - s.V) && outer.Contains(s.Centre + s.U + s.V) && outer.Contains(s.Centre - s.U + s.V);
+    }
+
+    /// <summary>
+    /// Every piece set down on what really lies under it, once a room's placements and looks are final: one set on another (a
+    /// tray on a counter) on the top that one is drawn with under it, dented, burnt or grown over as it is, never its declared
+    /// height; one standing wholly on something walked over (a chair on a rug, a cart on its rails) on that one's top (an old
+    /// rug's is worn thinner). Never through it: its feet and whatever it lays on the floor rest in that top's own plane. A
+    /// piece comes after what it is set on, so one set on a piece raised onto a rug goes up with it.
+    /// </summary>
+    public static void Rest(DecoForge forge, List<DecoPlacement> pls)
+    {
+        foreach (DecoPlacement s in pls)
+        {
+            if (s.Support >= 0)
+            {
+                if (TopUnder(forge, pls[s.Support], Drawn(forge, s)) is float on) s.Y = on;
+                continue;
+            }
+            if (forge.Catalogue.Piece(s.Piece) is not { WalkOver: false, Mount: DecoMount.Floor or DecoMount.Top }) continue;
+            DecoRect foot = Footprint(forge, s);
+            foreach (DecoPlacement f in pls)
+                if (f.Support < 0 && forge.Catalogue.Piece(f.Piece).WalkOver && !(f.Assembly >= 0 && f.Assembly == s.Assembly) && Within(foot, Drawn(forge, f))
+                    && TopUnder(forge, f, foot) is float top)
+                    s.Y = MathF.Max(s.Y, top);
+        }
+    }
+
+    /// <summary>
+    /// How far a top may stand proud of the surface things are set on and still be it: a hand-made top is no flatter, and
+    /// the thin flat things lying on one (papers, a napkin: 1.2 cm) are set on like it. What stands taller (a glass, a cup) takes the spot.
+    /// </summary>
+    const float Lip = 0.015f;
+
+    /// <summary>
+    /// Sets a piece on <paramref name="under"/> (a tray on a counter) at the top that one is drawn with under it, so long as
+    /// that top is the surface things are set on, give or take a <see cref="Lip"/>: false where a part of it stands proud there
+    /// (a counter's wells or sneeze guard, a desk's rail, a glass on a table), which the piece would stand in.
+    /// </summary>
+    public static bool SetOn(DecoForge forge, DecoPlacement top, DecoPlacement under)
+    {
+        if (TopUnder(forge, under, Drawn(forge, top)) is not float y || y > under.Y + forge.Catalogue.Piece(under.Piece).Surface + Lip) return false;
+        top.Y = y;
+        return true;
+    }
+
+    /// <summary>
+    /// The top of a placed piece as it is drawn over a footprint (room metres): the highest point of its mesh within the
+    /// footprint's column, or null where nothing of it lies there. What a piece set there rests on.
+    /// </summary>
+    public static float? TopUnder(DecoForge forge, DecoPlacement under, DecoRect foot)
+    {
+        // The footprint in the piece's own frame.
+        var at = new Vector2(under.X, under.Z);
+        var r = new DecoRect(DecoGeo.Yaw(foot.Centre - at, -under.Yaw), DecoGeo.Yaw(foot.U, -under.Yaw), DecoGeo.Yaw(foot.V, -under.Yaw));
+        var (lo, hi) = r.Bounds();
+        float top = float.MinValue;
+        foreach (DecoSurfaceData s in forge.Mesh(under.Look).Surfaces)
+            for (int t = 0; t + 2 < s.Positions.Count; t += 3)
+            {
+                Vector3 a = s.Positions[t], b = s.Positions[t + 1], c = s.Positions[t + 2];
+                if (MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) <= top
+                    || MathF.Max(a.X, MathF.Max(b.X, c.X)) < lo.X || MathF.Min(a.X, MathF.Min(b.X, c.X)) > hi.X
+                    || MathF.Max(a.Z, MathF.Max(b.Z, c.Z)) < lo.Y || MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > hi.Y) continue;
+                top = MathF.Max(top, TopWithin(a, b, c, r));
+            }
+        return top == float.MinValue ? null : under.Y + top;
+    }
+
+    /// <summary>The highest point of a triangle within a rectangle's column (seen from above), or MinValue where none of it is: the triangle cut by the rectangle's four sides.</summary>
+    static float TopWithin(Vector3 a, Vector3 b, Vector3 c, DecoRect r)
+    {
+        Span<Vector3> poly = stackalloc Vector3[8], next = stackalloc Vector3[8];
+        poly[0] = a; poly[1] = b; poly[2] = c;
+        int n = 3;
+        for (int side = 0; side < 4 && n > 0; side++)
+        {
+            Vector2 half = side < 2 ? r.U : r.V;
+            float len = half.Length();
+            if (len < 1e-6f) return float.MinValue;
+            Vector2 axis = half / len * (side % 2 == 0 ? 1f : -1f);
+            int m = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p = poly[i], q = poly[(i + 1) % n];
+                // How far inside this side each corner lies.
+                float dp = len - Vector2.Dot(new Vector2(p.X, p.Z) - r.Centre, axis), dq = len - Vector2.Dot(new Vector2(q.X, q.Z) - r.Centre, axis);
+                if (dp >= 0f) next[m++] = p;
+                if (dp >= 0f != dq >= 0f) next[m++] = p + (q - p) * (dp / (dp - dq));
+            }
+            Span<Vector3> swap = poly;
+            poly = next;
+            next = swap;
+            n = m;
+        }
+        float most = float.MinValue;
+        for (int i = 0; i < n; i++) most = MathF.Max(most, poly[i].Y);
+        return most;
     }
 
     /// <summary>Inside the room, within a millimetre: not through a wall.</summary>
-    public static bool Inside(DecoRoom room, DecoRect r, float eps = 0.001f) =>
-        r.Corners().All(c => c.X >= -eps && c.Y >= -eps && c.X <= room.Width + eps && c.Y <= room.Depth + eps);
+    public static bool Inside(DecoRoom room, DecoRect r, float eps = 0.001f)
+    {
+        // Its four corners, worked out as Corners() does them, with no iterator.
+        return In(r.Centre - r.U - r.V) && In(r.Centre + r.U - r.V) && In(r.Centre + r.U + r.V) && In(r.Centre - r.U + r.V);
+        bool In(Vector2 c) => c.X >= -eps && c.Y >= -eps && c.X <= room.Width + eps && c.Y <= room.Depth + eps;
+    }
 }
 
 /// <summary>
@@ -84,6 +241,11 @@ public sealed class DecoRaster
     public readonly float Cell;
     public readonly int Nx, Nz;
     readonly int[] _count;
+    // What Fits and Reach work in, kept for this raster's next call. What they return is good until the raster's next Fits or Reach.
+    int[] _sum;
+    bool[] _fit, _seen;
+    Queue<int> _queue;
+    List<int> _starts;
 
     public DecoRaster(float width, float depth, float cell)
     {
@@ -95,8 +257,9 @@ public sealed class DecoRaster
 
     public bool Blocked(int i, int j) => _count[j * Nx + i] > 0;
 
-    /// <summary>Adds (or with -1 removes) a footprint: every cell it covers, by a separating-axis test against the cell.</summary>
-    public void Add(DecoRect r, int delta)
+    /// <summary>Adds (or with -1 removes) a footprint: every cell it covers, by a separating-axis test against the cell. Cells it is the
+    /// first to cover go into <paramref name="covered"/>.</summary>
+    public void Add(DecoRect r, int delta, List<int> covered = null)
     {
         DecoRect s = r.Shrink(0.005f);
         var (min, max) = s.Bounds();
@@ -108,18 +271,19 @@ public sealed class DecoRaster
             for (int i = i0; i <= i1; i++)
             {
                 var cell = new DecoRect(new Vector2((i + 0.5f) * Cell, (j + 0.5f) * Cell), half, halfz);
-                if (s.Overlaps(cell)) _count[j * Nx + i] += delta;
+                if (s.Overlaps(cell) && (_count[j * Nx + i] += delta) == 1 && delta == 1) covered?.Add(j * Nx + i);
             }
     }
 
     /// <summary>Where a k-by-k agent fits (its low corner cell), from a prefix sum of blocked cells.</summary>
     public bool[] Fits(int k)
     {
-        var sum = new int[(Nx + 1) * (Nz + 1)];
+        var sum = _sum ??= new int[(Nx + 1) * (Nz + 1)]; // every entry is written below, the first row and column left at nought
         for (int j = 0; j < Nz; j++)
             for (int i = 0; i < Nx; i++)
                 sum[(j + 1) * (Nx + 1) + i + 1] = (Blocked(i, j) ? 1 : 0) + sum[j * (Nx + 1) + i + 1] + sum[(j + 1) * (Nx + 1) + i] - sum[j * (Nx + 1) + i];
-        var fit = new bool[Nx * Nz];
+        var fit = _fit ??= new bool[Nx * Nz];
+        Array.Clear(fit);
         for (int j = 0; j + k <= Nz; j++)
             for (int i = 0; i + k <= Nx; i++)
             {
@@ -133,6 +297,13 @@ public sealed class DecoRaster
     public List<int> DoorStarts(DecoRoom room, DecoDoor d, int k)
     {
         var list = new List<int>();
+        DoorStarts(room, d, k, list);
+        return list;
+    }
+
+    /// <summary>The same, added to a list the caller keeps.</summary>
+    public void DoorStarts(DecoRoom room, DecoDoor d, int k, List<int> list)
+    {
         float a = d.Offset - d.Width / 2, b = d.Offset + d.Width / 2;
         int lo = (int)MathF.Ceiling(a / Cell - 1e-4f), hi = (int)MathF.Floor(b / Cell + 1e-4f) - k;
         for (int t = lo; t <= hi; t++)
@@ -145,17 +316,42 @@ public sealed class DecoRaster
                 default: if (t >= 0 && t + k <= Nz && Nx - k >= 0) list.Add(t * Nx + Nx - k); break;
             }
         }
-        return list;
     }
 
     /// <summary>Every position a k-by-k agent reaches from the starts.</summary>
     public bool[] Reach(IEnumerable<int> starts, int k, bool[] fit = null)
     {
         fit ??= Fits(k);
-        var seen = new bool[Nx * Nz];
-        var q = new Queue<int>();
-        foreach (int s in starts)
-            if (s >= 0 && s < fit.Length && fit[s] && !seen[s]) { seen[s] = true; q.Enqueue(s); }
+        bool[] seen = Seen();
+        foreach (int s in starts) Start(s, fit, seen);
+        return Flood(fit, seen);
+    }
+
+    /// <summary>The same from a list (no enumerator made).</summary>
+    public bool[] Reach(List<int> starts, int k, bool[] fit = null)
+    {
+        fit ??= Fits(k);
+        bool[] seen = Seen();
+        for (int i = 0; i < starts.Count; i++) Start(starts[i], fit, seen);
+        return Flood(fit, seen);
+    }
+
+    bool[] Seen()
+    {
+        var seen = _seen ??= new bool[Nx * Nz];
+        Array.Clear(seen);
+        (_queue ??= new Queue<int>()).Clear();
+        return seen;
+    }
+
+    void Start(int s, bool[] fit, bool[] seen)
+    {
+        if (s >= 0 && s < fit.Length && fit[s] && !seen[s]) { seen[s] = true; _queue.Enqueue(s); }
+    }
+
+    bool[] Flood(bool[] fit, bool[] seen)
+    {
+        var q = _queue;
         while (q.Count > 0)
         {
             int c = q.Dequeue(), i = c % Nx, j = c / Nx;
@@ -177,10 +373,20 @@ public sealed class DecoRaster
     public bool DoorsJoined(DecoRoom room)
     {
         if (room.Doors.Count == 0) return true;
-        int k = Math.Max(1, (int)MathF.Ceiling(room.Agent / Cell - 1e-4f));
-        bool[] fit = Fits(k);
-        var starts = DoorStarts(room, room.Doors[0], k);
-        bool[] reach = Reach(starts, k, fit);
+        int k = AgentCells(room);
+        var starts = _starts ??= new List<int>();
+        starts.Clear();
+        DoorStarts(room, room.Doors[0], k, starts);
+        return Joined(room, k, Reach(starts, k, Fits(k)));
+    }
+
+    /// <summary>The room's agent, cells across.</summary>
+    public int AgentCells(DecoRoom room) => Math.Max(1, (int)MathF.Ceiling(room.Agent / Cell - 1e-4f));
+
+    /// <summary><see cref="DoorsJoined"/> for where a walker <paramref name="k"/> cells across gets to from the first doorway.</summary>
+    public bool Joined(DecoRoom room, int k, bool[] reach)
+    {
+        var starts = _starts ??= new List<int>();
         if (room.Doors.Count == 1)
         {
             var (at, inward) = room.DoorPoint(room.Doors[0]);
@@ -193,7 +399,13 @@ public sealed class DecoRaster
             return false;
         }
         for (int d = 1; d < room.Doors.Count; d++)
-            if (!DoorStarts(room, room.Doors[d], k).Any(s => reach[s])) return false;
+        {
+            starts.Clear();
+            DoorStarts(room, room.Doors[d], k, starts);
+            bool joined = false;
+            for (int i = 0; i < starts.Count && !joined; i++) joined = reach[starts[i]];
+            if (!joined) return false;
+        }
         return true;
     }
 }

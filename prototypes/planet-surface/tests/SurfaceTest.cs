@@ -16,9 +16,13 @@ using PoiGenerator.Gen;
 using TerrainDigging.Terrain;
 using Weather.Model;
 using Archetype = Planets.Gen.Archetype;
+using Deposit = Planets.Gen.Deposit;
 using TInt3 = TerrainDigging.Terrain.Int3;
 using PInt3 = PoiGenerator.Gen.Int3;
 using PoiSite = PlanetSurface.Poi.PoiSite;
+using Layers = GalHack.Physics.Layers;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace PlanetSurface;
 
@@ -31,15 +35,37 @@ namespace PlanetSurface;
 /// </summary>
 public partial class SurfaceTest : Node
 {
-    int _failures;
     Main _main;
+    PlanetSpec _choice; // the kind and seed last landed on (Land): a start of it
     readonly HashSet<string> _only = new();
     readonly Stopwatch _total = Stopwatch.StartNew();
+
+    /// <summary>
+    /// Worlds of a kind holding the places they want, without end: each the anchor of one of a fresh galaxy's stars, from a random
+    /// one on, its system carrying the set and its share made as any system's is (<see cref="StartPlace"/>), and how it is built.
+    /// </summary>
+    static IEnumerable<(PlanetSpec Spec, BuildContext Context)> Wanting(Random rand, Archetype kind, int variant, params PlaceWant[] wants)
+    {
+        // (With its kind's air (Requirements.OfKind): a world of a kind is that kind's, its air too, or nobody built on it.)
+        Requirements set = Requirements.None.OfKind(kind, variant) with { WidthKm = PlanetSpec.StartWidthKm, Places = wants };
+        GalHack.Stars.Galaxy galaxy = GalHack.Stars.Galaxy.Make((ulong)rand.NextInt64(1, long.MaxValue));
+        for (int star = rand.Next(galaxy.Stars.Length); ; star = (star + 1) % galaxy.Stars.Length)
+        {
+            StarSystem system = StarSystem.Of(galaxy, star, set);
+            var place = new StartPlace(galaxy, star, system, StartPlace.StartOn(system, set), set);
+            yield return (place.Body.Spec, place.Context());
+        }
+    }
 
     public override async void _Ready()
     {
         foreach (string arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--only=")) _only.UnionWith(arg["--only=".Length..].Split(','));
+        // A hung run quits on its own (--limit=SECONDS, 40 minutes by default) rather than wait for someone to kill it.
+        double limit = 2400;
+        foreach (string arg in OS.GetCmdlineUserArgs())
+            if (arg.StartsWith("--limit=")) limit = double.Parse(arg["--limit=".Length..], System.Globalization.CultureInfo.InvariantCulture);
+        GalHack.Testing.Backstop.Limit(limit / 60);
         // Planets save their edits when you leave them: start from untouched planets every run, in a
         // save folder of this run's own. Another run saving the same test planet into a shared
         // folder at the same moment made this run land on its edits ("dug 0 cells": already dug).
@@ -50,6 +76,10 @@ public partial class SurfaceTest : Node
         if (System.IO.Directory.Exists(saves)) System.IO.Directory.Delete(saves, recursive: true);
         try
         {
+            await Run("Shade", ShadeChecks);
+            await Run("Dump", DumpChecks);
+            await Run("Plans", PlanChecks);
+            await Run("Density", DensityChecks);
             await Run("Weather", WeatherChecks);
             await Run("Relief", ReliefChecks);
             await Run("Pois", PoiChecks);
@@ -63,12 +93,22 @@ public partial class SurfaceTest : Node
             await Run("CaveMouths", CaveChecks);
             await Run("Profile", ProfileChecks);
             await Run("Infra", InfraChecks);
-            await Run("StartTown", StartTownChecks);
+            await Run("City", CityChecks);
+            await Run("Eras", EraChecks);
+            await Run("Ground", GroundChecks);
+            await Run("Dug", DugChecks);
             await Run("Under", UnderChecks);
             await Run("Water", WaterChecks);
+            await Run("Shores", ShoreChecks);
+            await Run("Teeth", TeethChecks);
             await Run("Ports", PortChecks);
             await Run("Stitches", StitchChecks);
             await Run("Blast", BlastChecks);
+            await Run("RoadLines", RoadLineChecks);
+            await Run("Tracks", TrackChecks);
+            await Run("Lazy", LazyChecks);
+            await Run("Airport", () => TypedChecks("airfield", "airport", "airstrip"));
+            await Run("Spaceport", () => TypedChecks("abandoned_spaceport", "port_large", "port_medium", "port_small"));
             if (_only.Contains("InfraScan")) await Run("InfraScan", InfraScan);
             _main = new Main { Interactive = false };
             AddChild(_main);
@@ -89,10 +129,10 @@ public partial class SurfaceTest : Node
             Fail($"test crashed: {e}");
         }
         GD.Print($"total test time {_total.Elapsed.TotalSeconds:F1} s");
-        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} CHECK(S) FAILED");
+        GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
         try { System.IO.Directory.Delete(saves, recursive: true); }
         catch (Exception) { } // already gone, or a file still held: it is this run's own folder, nothing else reads it
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     async Task Run(string name, Func<Task> check)
@@ -141,6 +181,7 @@ public partial class SurfaceTest : Node
     /// <summary>Lands on a planet (optionally at a spot) and waits until the player can walk.</summary>
     async Task<bool> Land(PlanetSpec spec, Vector3? at = null)
     {
+        _choice = spec;
         _main.SpawnOverride = at;
         _main.Arrive(spec);
         bool ok = await Until(() => _main.IsReady, 90);
@@ -176,40 +217,43 @@ public partial class SurfaceTest : Node
         PlanetWorld w = _main.World;
         ChunkStore store = w.Terrain.Store;
         Vector3 p = _main.Player.GlobalPosition;
-        var rng = new Planets.Gen.Rng(99);
+        var rng = new Rng(99);
         int compared = 0, skipped = 0;
         double worstField = 0, sumField = 0, worstMesh = 0, sumMesh = 0;
         int meshCompared = 0;
         var space = _main.GetWorld3D().DirectSpaceState;
+        // Natural ground only: pads, cave mouths and river channels are meant to differ (a stamp changes the ground there: a pad, its
+        // blend, a road's bed and banks, the bunker's block).
+        bool Natural(int cx, int cz, out float natural)
+        {
+            double wx = Mathx.WrapX(cx + 0.5, w.Width), wz = Mathx.Wrap(cz + 0.5, w.Height);
+            natural = w.Source.NaturalHeight(wx, wz);
+            bool stamped = w.Source.StampWeight(wx, wz) > 0f || Math.Abs(w.Source.SurfaceHeight(wx, wz) - natural) > 0.001f;
+            return !stamped && !w.Source.Sampler.Sample(wx, wz, 1).InRiver && w.Source.CellDensity(cx, (int)MathF.Floor(natural - 0.5f), cz) > 0f;
+        }
         for (int k = 0; k < 300; k++)
         {
-            float x = p.X + (rng.NextFloat() - 0.5f) * 140f, z = p.Z + (rng.NextFloat() - 0.5f) * 140f;
-            int cx = (int)MathF.Floor(x), cz = (int)MathF.Floor(z);
-            double wx = Mathx.WrapX(cx + 0.5, w.Width), wz = Mathx.Wrap(cz + 0.5, w.Height);
-            // Compare natural ground only: pads, cave mouths and river channels are meant to differ.
-            float natural = w.Source.NaturalHeight(wx, wz);
-            GroundSample g = w.Source.Sampler.Sample(wx, wz, 1);
-            // (A stamp changes the ground there: a pad, its blend, a road's bed and banks.)
-            bool stamped = w.Source.StampWeight(wx, wz) > 0f || Math.Abs(w.Source.SurfaceHeight(wx, wz) - natural) > 0.001f;
-            if (stamped || g.InRiver || w.Source.CellDensity(cx, (int)MathF.Floor(natural - 0.5f), cz) <= 0f) { skipped++; continue; }
+            int cx = (int)MathF.Floor(p.X + (rng.Float() - 0.5f) * 140f), cz = (int)MathF.Floor(p.Z + (rng.Float() - 0.5f) * 140f);
+            if (!Natural(cx, cz, out float natural)) { skipped++; continue; }
             float field = FieldSurface(store, cx, cz, (int)MathF.Ceiling(natural) + 6, (int)MathF.Floor(natural) - 6);
             if (float.IsNaN(field)) { skipped++; continue; }
             double d = Math.Abs(field - natural);
             worstField = Math.Max(worstField, d);
             sumField += d;
             compared++;
-            // The mesh players walk on: ray down onto the collision within reach of the player.
-            if (Math.Abs(x - p.X) < 28 && Math.Abs(z - p.Z) < 28)
-            {
-                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(cx + 0.5f, natural + 20f, cz + 0.5f), new Vector3(cx + 0.5f, natural - 20f, cz + 0.5f), Layers.Terrain));
-                if (hit.Count > 0)
-                {
-                    double m = Math.Abs(((Vector3)hit["position"]).Y - natural);
-                    worstMesh = Math.Max(worstMesh, m);
-                    sumMesh += m;
-                    meshCompared++;
-                }
-            }
+        }
+        // The mesh players walk on: rays down onto the collision within reach of the player, drawn there on their own, so a pad or
+        // the bunker's block beside the landing leaves enough natural ground among them.
+        for (int k = 0; k < 300; k++)
+        {
+            int cx = (int)MathF.Floor(p.X + (rng.Float() - 0.5f) * 56f), cz = (int)MathF.Floor(p.Z + (rng.Float() - 0.5f) * 56f);
+            if (!Natural(cx, cz, out float natural)) { skipped++; continue; }
+            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(cx + 0.5f, natural + 20f, cz + 0.5f), new Vector3(cx + 0.5f, natural - 20f, cz + 0.5f), Layers.World));
+            if (hit.Count == 0) continue;
+            double m = Math.Abs(((Vector3)hit["position"]).Y - natural);
+            worstMesh = Math.Max(worstMesh, m);
+            sumMesh += m;
+            meshCompared++;
         }
         Check(compared > 150 && worstField < 0.05 && meshCompared > 20 && sumMesh / Math.Max(1, meshCompared) < 0.15 && worstMesh < 0.6,
             $"streamed heights match the planet generator: {compared} columns (density surface off by {sumField / Math.Max(1, compared):F4} m mean, " +
@@ -265,6 +309,7 @@ public partial class SurfaceTest : Node
         var byKind = new Dictionary<string, int>();
         var families = new HashSet<string>();
         var notes = new List<string>();
+        var floatNotes = new List<string>();
         var blockedWays = new List<string>();
         for (int a = 0; a < 5; a++)
         {
@@ -303,37 +348,43 @@ public partial class SurfaceTest : Node
                 }
                 // Nothing floats: everywhere the POI generator builds on rock (below floor level and
                 // outside the place's own rooms), there is solid ground, all the way down its deepest level.
+                int floatingBefore = floating;
+                string firstFloat = "";
                 for (int y = occ.Min.Y; y < 0; y++)
                 for (int z = 0; z < occ.Size.Z; z++)
                 for (int x = 0; x < occ.Size.X; x++)
                 {
                     var local = new PInt3(occ.Min.X + x, y, occ.Min.Z + z);
                     if (occ[local]) continue;
-                    if (!store.IsSolid(site.World(local))) floating++;
+                    if (!store.IsSolid(site.World(local)) && floating++ == floatingBefore) firstFloat = $"{local} under {inst.Blocks.Get(local + PInt3.Up * (-y)).Type}";
                 }
-                // A half-buried ruin keeps every room open however deep the ground rises round it.
+                if (floating > floatingBefore && floatNotes.Count < 6) floatNotes.Add($"{site.Family.Id} {site.Siting} {site.Name} at {site.Origin}: {floating - floatingBefore} cells (first {firstFloat}), rooms {occ.Min}..{occ.Min + occ.Size}");
+                // A half-buried ruin keeps every room open however deep the ground rises round it (its rooms: what its layout opens, the
+                // siting's own rule; where decay took an outer wall the ground it held back shows in the gap).
                 if (site.HalfBuried)
                     for (int y = 0; y < occ.Min.Y + occ.Size.Y; y++)
                     for (int z = 0; z < occ.Size.Z; z++)
                     for (int x = 0; x < occ.Size.X; x++)
                     {
                         var local = new PInt3(occ.Min.X + x, y, occ.Min.Z + z);
-                        if (occ[local] && inst.Blocks.Get(local).IsAir && store.IsSolid(site.World(local))) roomsFilled++;
+                        if (PoiGenerator.Gen.Structure.Opens(inst.Layout.Blocks, occ, local) && inst.Blocks.Get(local).IsAir && store.IsSolid(site.World(local))) roomsFilled++;
                     }
                 foreach (TerrainStamp extraStamp in site.Extra) shapes[extraStamp.Shape] = shapes.TryGetValue(extraStamp.Shape, out int sc) ? sc + 1 : 1;
                 // Made ground: the surface its purpose calls for; never grass on a desert world; eased in, never a hard edge.
                 madeChecked++;
-                if (t.Surface != PoiSiting.GroundFor(site.Family, (Archetype)a)) wrongGround++;
+                // (A typed place's made ground is laid in patches over its one grading; its parts' stamps are the land's own.)
+                if (site.Whole == null && t.Surface != PoiSiting.GroundFor(site.Family, (Archetype)a)) wrongGround++;
                 var (mcx, mcz) = site.Center;
                 Color centre = w.Palette.Made(w.Palette.Natural(mcx, mcz, pad, 1f, out _), t.Surface, 1f, t.Wear, mcx, mcz);
                 if (a == (int)Archetype.Arid && centre.G > centre.R * 1.08f && centre.G > centre.B * 1.08f) grassInDesert++;
-                for (int ray = 0; ray < 8; ray++)
+                for (int ray = 0; ray < 8 && !(site.Whole != null && site.Whole.Anchor != site); ray++)
                 {
                     double ra = ray * Math.PI / 4, first = -1, last = -1;
                     for (double d = 0; d < Math.Max(t.ReachX, t.ReachZ); d += 0.5)
                     {
                         // The place's own pad (a road leaving its gate has edges of its own).
-                        float mw = t.Weight(mcx + Math.Cos(ra) * d, mcz + Math.Sin(ra) * d);
+                        // (A typed place's parts stand on its one grading, which its main part holds and which eases out.)
+                        float mw = (site.Whole?.Stamp ?? t).Weight(mcx + Math.Cos(ra) * d, mcz + Math.Sin(ra) * d);
                         if (mw < 0.97f && first < 0) first = d;
                         if (mw <= 0.5f) { last = d; break; }
                     }
@@ -411,6 +462,7 @@ public partial class SurfaceTest : Node
             await Frames(1);
         }
         GD.Print("      " + string.Join("; ", notes));
+        foreach (string f in floatNotes) GD.Print($"      no ground under: {f}");
         Check(wrongGround == 0 && grassInDesert == 0 && hardEdges == 0,
             $"made ground: {madeChecked} pads laid in the surface their purpose calls for (tarmac and concrete aprons, gravel and dirt yards, the land's own ground for ruins); no grass on a desert world ({grassInDesert}); every edge eased over metres, never a hard line ({hardEdges})");
         Check(roomsFilled == 0 && shapes.Count >= 2, $"places sit in their land, not on flat pads: {string.Join(", ", shapes.Select(s => $"{s.Value} {s.Key.ToString().ToLowerInvariant()}"))} stamps beyond the pads; half-buried ruins keep their rooms open ({roomsFilled} room cells filled)");
@@ -472,8 +524,29 @@ public partial class SurfaceTest : Node
         Walker player = _main.Player;
         // The ground round the player streamed in with its collision, and the player standing on it.
         await Until(() => _main.Streamer.ReadyAround(player.GlobalPosition, 1, needCollision: true) && player.IsOnFloor(), 60);
-        Vector3 at = player.GlobalPosition + new Vector3(6, 0, 0);
-        var target = new TInt3((int)MathF.Floor(at.X), (int)MathF.Floor(w.GroundHeight(at.X, at.Z)) - 1, (int)MathF.Floor(at.Z));
+        // Dig into ground the tool may take, found near the player rather than at a set offset: a start's landing sits by its bunker,
+        // whose rooms are air under the ground (4242's: air from 5 m under the natural ground 6 m east of the player), and a river or a
+        // sea may lie anywhere close. Every cell of the tool's ball must be one it may remove.
+        TInt3? Diggable()
+        {
+            for (float r = 6f; r <= 24f; r += 2f)
+            for (int k = 0; k < 16; k++)
+            {
+                Vector3 p = player.GlobalPosition + new Vector3(MathF.Cos(k * MathF.Tau / 16) * r, 0f, MathF.Sin(k * MathF.Tau / 16) * r);
+                if (w.WaterSurfaceAt(p) != null) continue;
+                var cell = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(w.Terrain.Natural(p.X, p.Z)) - 1, (int)MathF.Floor(p.Z));
+                if (ChunkStore.SphereCells(cell, 1.42f).All(c => w.Terrain.Check(c, EditKind.Tool) == Verdict.Removable)) return cell;
+            }
+            return null;
+        }
+        if (Diggable() is not TInt3 target)
+        {
+            Vector3 q = player.GlobalPosition + new Vector3(6, 0, 0);
+            float nat = w.Terrain.Natural(q.X, q.Z);
+            string column = string.Join(" ", Enumerable.Range(-6, 9).Select(dy => { var c = new TInt3((int)MathF.Floor(q.X), (int)MathF.Floor(nat) + dy, (int)MathF.Floor(q.Z)); return $"{dy}:{w.Terrain.Check(c, EditKind.Tool)}"; }));
+            Fail($"no ground the tool may dig within 24 m of the player; 6 m east, natural {nat:F1} m, cells by height from it {column}");
+            return;
+        }
         PlanetEdit edit = _main.Dig(target, 1.42f);
         TInt3 chunk = ChunkStore.ChunkOf(target);
         bool remeshed = await Until(() => _main.Streamer.TryGetHash(chunk, out _) , 10);
@@ -524,7 +597,7 @@ public partial class SurfaceTest : Node
         await Until(() => _main.Streamer.ReadyAround(player.GlobalPosition, 2, needCollision: true), 20);
         // The chunk up to the ground a little way off: dug out with a cell round it, nothing's left to draw in it.
         Vector3 at = player.GlobalPosition + new Vector3(24, 0, 0);
-        int gy = (int)MathF.Floor(w.GroundHeight(at.X, at.Z));
+        int gy = (int)MathF.Floor(w.Terrain.Natural(at.X, at.Z));
         TInt3 chunk = ChunkStore.ChunkOf(new TInt3((int)MathF.Floor(at.X), gy, (int)MathF.Floor(at.Z)));
         for (int k = 0; k < 2 && !_main.Streamer.Collides(chunk); k++) chunk = new TInt3(chunk.X, chunk.Y - 1, chunk.Z);
         bool before = _main.Streamer.Collides(chunk);
@@ -549,7 +622,7 @@ public partial class SurfaceTest : Node
             if (dist < best) { best = dist; near = d; }
         }
         if (near is not Planets.Gen.Deposit tell) { Fail("no outcrop to break"); return; }
-        var rockAt = w.NearestCopy(new Vector3((float)tell.X, w.GroundHeight(tell.X, tell.Y), (float)tell.Y), player.GlobalPosition);
+        var rockAt = w.NearestCopy(new Vector3((float)tell.X, w.Terrain.Natural(tell.X, tell.Y), (float)tell.Y), player.GlobalPosition);
         player.Teleport(rockAt + new Vector3(0, 12, 0));
         await Until(() => infra.Built, 30);
         await Frames(4);
@@ -586,13 +659,13 @@ public partial class SurfaceTest : Node
 
         // Buried by a teleport (a bad load, a network correction): out within a few ticks.
         Vector3 here = player.GlobalPosition;
-        player.Teleport(new Vector3(here.X, w.GroundHeight(here.X, here.Z) - 3f, here.Z));
+        player.Teleport(new Vector3(here.X, w.Terrain.Natural(here.X, here.Z) - 3f, here.Z));
         bool freed = await UntilTicks(() => !_main.Guard.IsInside(store), 4);
 
         // Standing in a dug hole when a load brings back an older terrain without it.
         _main.Save();
         Vector3 spot = player.GlobalPosition + new Vector3(3, 0, 3);
-        var floor = new TInt3((int)MathF.Floor(spot.X), (int)MathF.Floor(w.GroundHeight(spot.X, spot.Z)) - 2, (int)MathF.Floor(spot.Z));
+        var floor = new TInt3((int)MathF.Floor(spot.X), (int)MathF.Floor(w.Terrain.Natural(spot.X, spot.Z)) - 2, (int)MathF.Floor(spot.Z));
         int rescuesBefore = _main.Guard.Rescues;
         // A deeper pit than the tool digs in one go: dig it cell by cell.
         var pit = new List<TInt3>();
@@ -640,7 +713,7 @@ public partial class SurfaceTest : Node
                 for (float m = 0f; m <= 8f; m += 0.5f)
                 for (float side = -0.6f; side <= 0.6f; side += 0.6f)
                 {
-                    float h = w.GroundHeight(Mathx.WrapX(p.X + m, w.Width), Mathx.Wrap(p.Z + side, w.Height));
+                    float h = w.Terrain.Natural(p.X + m, p.Z + side);
                     lo = MathF.Min(lo, h);
                     hi = MathF.Max(hi, h);
                 }
@@ -657,7 +730,7 @@ public partial class SurfaceTest : Node
             Fail("no level open ground within 300 m for the step check");
             return;
         }
-        var slab = new StaticBody3D { Name = "Slab", CollisionLayer = Layers.Solid, CollisionMask = 0 };
+        var slab = new StaticBody3D { Name = "Slab", CollisionLayer = Layers.World, CollisionMask = 0 };
         slab.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(5f, 1.5f, 3f) } });
         _main.AddChild(slab);
 
@@ -706,21 +779,21 @@ public partial class SurfaceTest : Node
             {
                 double a = k * Math.Tau / steps;
                 var p = new Vector3((float)(near.X + Math.Cos(a) * r), 0f, (float)(near.Z + Math.Sin(a) * r));
-                if (w.WaterSurfaceAt(p) is not float surface || surface - w.GroundHeight(p.X, p.Z) < depth) continue;
+                if (w.WaterSurfaceAt(p) is not float surface || surface - w.Terrain.Natural(p.X, p.Z) < depth) continue;
                 for (int d = 0; d < 16; d++)
                 {
                     var dir = new Vector3(MathF.Cos(d * MathF.Tau / 16), 0f, MathF.Sin(d * MathF.Tau / 16));
-                    float prev = w.GroundHeight(p.X, p.Z);
+                    float prev = w.Terrain.Natural(p.X, p.Z);
                     for (int m = 1; m <= 30; m++)
                     {
                         Vector3 q = p + dir * m;
-                        float h = w.GroundHeight(q.X, q.Z);
+                        float h = w.Terrain.Natural(q.X, q.Z);
                         if (MathF.Abs(h - prev) > 0.6f || w.Source.StampWeight(q.X, q.Z) > 0f) break; // too steep to walk, or a pad
                         prev = h;
                         if (m < 6 || w.WaterSurfaceAt(q) != null || h < surface + 0.3f) continue;
                         Vector3 shore = q + dir * 2f;
-                        if (w.WaterSurfaceAt(shore) != null || MathF.Abs(w.GroundHeight(shore.X, shore.Z) - h) > 1.2f) break;
-                        return (new Vector3(shore.X, w.GroundHeight(shore.X, shore.Z) + 0.1f, shore.Z), new Vector3(p.X, surface, p.Z));
+                        if (w.WaterSurfaceAt(shore) != null || MathF.Abs(w.Terrain.Natural(shore.X, shore.Z) - h) > 1.2f) break;
+                        return (new Vector3(shore.X, w.Terrain.Natural(shore.X, shore.Z) + 0.1f, shore.Z), new Vector3(p.X, surface, p.Z));
                     }
                 }
             }
@@ -757,7 +830,7 @@ public partial class SurfaceTest : Node
         {
             everInside |= _main.Guard.IsInside(w.Terrain.Store);
             Vector3 p = player.GlobalPosition;
-            belowGround |= p.Y < w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height)) - 0.5f;
+            belowGround |= p.Y < w.Terrain.Natural(p.X, p.Z) - 0.5f;
         }
 
         // Walk in until the water is deep enough to swim, then swim on out over deep water.
@@ -772,7 +845,7 @@ public partial class SurfaceTest : Node
         float DepthHere()
         {
             Vector3 p = player.GlobalPosition;
-            return (w.WaterSurfaceAt(p) ?? float.NegativeInfinity) - w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+            return (w.WaterSurfaceAt(p) ?? float.NegativeInfinity) - w.Terrain.Natural(p.X, p.Z);
         }
         int swimOut = 0;
         while (DepthHere() < 3.5f && swimOut++ < 1800)
@@ -831,13 +904,27 @@ public partial class SurfaceTest : Node
 
     // ---- 6c. Solid trees and boulders -------------------------------------------------------------
 
-    /// <summary>The nearest pine forest (trees and rocks both) to a point, searching outward on a 40 m lattice.</summary>
-    static Vector3? FindForest(PlanetWorld w, Vector3 near) => FindBiome(w, near, b => b == Planets.Gen.Biome.PineForest);
+    /// <summary>
+    /// The nearest wooded ground to a point, searching outward on a 40 m lattice: ground whose flora stands at least
+    /// <see cref="WoodlandDensity"/> trees with trunks and wood (data/flora-solids.json) per 1000 m², whatever its biome is called.
+    /// </summary>
+    static Vector3? FindForest(PlanetWorld w, Vector3 near) => FindBiome(w, near, Woodland);
+
+    /// <summary>Whether a biome's ground is rocky: rocks at least 0.6 per 1000 m² (big ones are the largest third of them).</summary>
+    static bool Rocky(Planets.Gen.Biome b) => BiomeLook.FloraOf(b).Any(r => r.Kind == Flora.Rock && r.Density >= 0.6f);
+
+    /// <summary>Whether a biome's flora is woodland: at least <see cref="WoodlandDensity"/> trees with trunks and wood per 1000 m².</summary>
+    static bool Woodland(Planets.Gen.Biome b) =>
+        BiomeLook.FloraOf(b).Where(r => FarBuilder.Solids.Of(r.Kind) is { Trunk: not null, Wood: > 0 }).Sum(r => r.Density) >= WoodlandDensity;
+
+    /// <summary>Trees with trunks per 1000 m² that make woodland: a forest stands 8 to 12, open ground with a few trees under 3.</summary>
+    const float WoodlandDensity = 4f;
 
     /// <summary>The middle of the nearest ground of the wanted biomes (all round for 60 m) to a point, searching outward on a 40 m lattice.</summary>
     static Vector3? FindBiome(PlanetWorld w, Vector3 near, Func<Planets.Gen.Biome, bool> want)
     {
-        for (double r = 0; r < 6000; r += 40)
+        double reach = Math.Sqrt(w.Width * w.Width + w.Height * w.Height) / 2; // the whole world, round its seams
+        for (double r = 0; r < reach; r += 40)
         {
             int steps = Math.Max(1, (int)Math.Ceiling(r * Math.Tau / 40));
             for (int k = 0; k < steps; k++)
@@ -849,7 +936,7 @@ public partial class SurfaceTest : Node
                 bool deep = true;
                 for (int d = 0; d < 8 && deep; d++)
                     deep = want(w.Palette.BiomeAt(Mathx.WrapX(x + Math.Cos(d * Math.Tau / 8) * 60, w.Width), Mathx.Wrap(z + Math.Sin(d * Math.Tau / 8) * 60, w.Height)));
-                if (deep) return new Vector3((float)x, w.GroundHeight(x, z) + 0.3f, (float)z);
+                if (deep) return new Vector3((float)x, w.Terrain.Natural(x, z) + 0.3f, (float)z);
             }
         }
         return null;
@@ -871,7 +958,7 @@ public partial class SurfaceTest : Node
             for (float m = 0f; m <= distance + 2.5f && clear; m += 0.5f)
             {
                 Vector3 q = from - dir * m;
-                float h = w.GroundHeight(Mathx.WrapX(q.X, w.Width), Mathx.Wrap(q.Z, w.Height));
+                float h = w.Terrain.Natural(q.X, q.Z);
                 clear = float.IsNaN(prev) || MathF.Abs(h - prev) < 0.35f;
                 clear &= w.WaterSurfaceAt(q) == null;
                 prev = h;
@@ -886,7 +973,7 @@ public partial class SurfaceTest : Node
                 if (along > -1f && along < distance + 3f && across < 2f + other.Extents.X) clear = false;
             }
             if (!clear) continue;
-            from.Y = w.GroundHeight(Mathx.WrapX(from.X, w.Width), Mathx.Wrap(from.Z, w.Height)) + 0.1f;
+            from.Y = w.Terrain.Natural(from.X, from.Z) + 0.1f;
             return (from, MathF.Atan2(dir.X, dir.Z)); // facing -dir
         }
         return null;
@@ -951,14 +1038,55 @@ public partial class SurfaceTest : Node
     /// </summary>
     async Task Solids()
     {
+        // On a fresh wooded world (a world grows woods only where its facts do, wet enough with life), then back to the world before.
+        PlanetSpec back = _choice;
+        if (back == null) return;
+        var (wooded, context) = Wooded(new Random());
+        _main.SpawnOverride = null;
+        _main.Arrive(wooded, () => PlanetWorld.Build(wooded, Main.Catalog, context));
+        if (!await Until(() => _main.IsReady, 90)) { Fail($"landing on {wooded} did not finish (pending {_main.Streamer.Pending})"); return; }
+        byte[] landed = _main.World.Map.Biome;
+        GD.Print($"   solids on a wooded world: {wooded} ({string.Join("/", BiomeRules.BandsOf(ClimateField.Of(wooded)).Bands)}); its map's woodland "
+            + $"{landed.Count(c => Woodland((Planets.Gen.Biome)c)) / (double)landed.Length:P1}, rocky {landed.Count(c => Rocky((Planets.Gen.Biome)c)) / (double)landed.Length:P1}");
+        try { await SolidsOn(); }
+        finally { await Land(back); }
+    }
+
+    /// <summary>
+    /// A fresh start-sized world, with how it is built, whose bands at sea level hold wooded ground (<see cref="Woodland"/>) and rocky
+    /// ground (<see cref="Rocky"/>, its boulders and pebbles), and whose map has each over at least a hundredth of it (height takes ground
+    /// out of a band): the start body of the first such system of a fresh galaxy, from a random star on.
+    /// </summary>
+    static (PlanetSpec Spec, BuildContext Context) Wooded(Random rng)
+    {
+        Requirements set = Requirements.None with { WidthKm = PlanetSpec.StartWidthKm };
+        GalHack.Stars.Galaxy galaxy = GalHack.Stars.Galaxy.Make((ulong)rng.NextInt64(1, long.MaxValue));
+        int from = rng.Next(galaxy.Stars.Length);
+        for (int k = 0; k < galaxy.Stars.Length; k++)
+        {
+            int star = (from + k) % galaxy.Stars.Length;
+            StarSystem system = StarSystem.Of(galaxy, star, set);
+            Orbiter start = StartPlace.StartOn(system, set);
+            if (start?.Spec is not PlanetSpec s) continue; // no body here a start could be
+            var place = new StartPlace(galaxy, star, system, start, set);
+            Planets.Gen.Biome[] bands = BiomeRules.BandsOf(ClimateField.Of(s)).Bands;
+            if (!bands.Any(Woodland) || !bands.Any(Rocky)) continue;
+            byte[] cells = PlanetGenerator.Generate(s).Biome;
+            if (cells.Count(c => Woodland((Planets.Gen.Biome)c)) * 100 >= cells.Length && cells.Count(c => Rocky((Planets.Gen.Biome)c)) * 100 >= cells.Length)
+                return (s, place.Context());
+        }
+        throw new InvalidOperationException("no wooded world in a whole galaxy");
+    }
+
+    async Task SolidsOn()
+    {
         PlanetWorld w = _main.World;
-        if (w == null) return;
         Walker player = _main.Player;
         TerrainStreamer streamer = _main.Streamer;
 
         // The landing site, where a player first spawns: never inside a trunk or a boulder.
         var landing = new Vector3((float)w.Landing.X, 0f, (float)w.Landing.Y);
-        landing.Y = w.GroundHeight(landing.X, landing.Z) + 0.3f;
+        landing.Y = w.Terrain.Natural(landing.X, landing.Z) + 0.3f;
         player.Teleport(_main.World.NearestCopy(landing, player.GlobalPosition));
         await Streamed();
         await SolidsIn();
@@ -968,7 +1096,7 @@ public partial class SurfaceTest : Node
         Vector3? forest = FindForest(w, player.GlobalPosition);
         if (forest == null)
         {
-            Fail("no pine forest within 6 km of the landing site");
+            Fail("no wooded ground (trees with trunks and wood) on the whole world");
             return;
         }
         player.Teleport(_main.World.NearestCopy(forest.Value, player.GlobalPosition));
@@ -979,17 +1107,17 @@ public partial class SurfaceTest : Node
         // Colliders only near: every solid body within the ground's collision reach, far fewer
         // colliders than the solid flora the finest far rings hold.
         int loaded = streamer.SolidsNear(here, 192f).Count();
-        Check(streamer.SolidColliders > 0 && streamer.SolidReach <= streamer.CollisionRadius + 1 && loaded > 3 * streamer.SolidColliders,
+        Check(streamer.SolidColliders > 0 && streamer.SolidReach <= PlanetSurface.Terrain.TerrainStreamer.Interest.Columns + 1 && loaded > 3 * streamer.SolidColliders,
             $"solid flora has colliders in the near rings only: {streamer.SolidColliders} trunks and boulders in {streamer.SolidBodies} bodies, none more than {streamer.SolidReach} columns out " +
-            $"(collision reach {streamer.CollisionRadius}), of {loaded} solids the finest far rings hold");
+            $"(collision reach {PlanetSurface.Terrain.TerrainStreamer.Interest.Columns}), of {loaded} solids the finest far rings hold");
 
         // A trunk stops a walker.
-        var trees = streamer.SolidsNear(here, 30f).Where(t => t.solid.Fellable && t.solid.Kind == Flora.Conifer).OrderBy(t => (t.solid.Center + t.offset).DistanceTo(here)).ToList();
+        var trees = streamer.SolidsNear(here, 30f).Where(t => t.solid.Fellable && t.solid.IsTrunk).OrderBy(t => (t.solid.Center + t.offset).DistanceTo(here)).ToList();
         (FloraSolid solid, Vector3 offset) tree = default;
         (Vector3 from, float yaw)? path = null;
         foreach (var t in trees)
             if ((path = Approach(w, t.solid, t.offset, 3.5f)) != null) { tree = t; break; }
-        if (path == null) { Fail("no conifer with open ground in front of it"); return; }
+        if (path == null) { Fail("no tree with a trunk and open ground in front of it in the wood"); return; }
         player.Teleport(path.Value.from);
         player.SetLook(path.Value.yaw, 0f);
         await SolidsIn();
@@ -1002,23 +1130,24 @@ public partial class SurfaceTest : Node
             $"a navigation grid would mark the trunk blocked and the open ground before it not ({blocked})");
 
         // A big boulder stops a walker; a pebble under the step height is walked over.
-        // Big boulders are the largest third of rocks, and a pine forest has few rocks (0.4 per
-        // 1000 mÂ² against 10 conifers), so look through the ground the finest far rings hold round
+        // Big boulders are the largest third of rocks, and a wood has few rocks (under one per
+        // 1000 m² against 8 to 12 trees), so look through the ground the finest far rings hold round
         // the forest (150 m, inside their reach), then (if none there has open ground before it) on the nearest rocky ground.
         (FloraSolid solid, Vector3 offset) boulder = default;
         path = null;
         bool FindBoulder(Vector3 at)
         {
-            var big = streamer.SolidsNear(at, 150f).Where(b => !b.solid.IsTrunk && b.solid.Center.Y + b.solid.Extents.Y - w.GroundHeight(Mathx.WrapX(b.solid.Center.X, w.Width), Mathx.Wrap(b.solid.Center.Z, w.Height)) > 1f)
+            var big = streamer.SolidsNear(at, 150f).Where(b => !b.solid.IsTrunk && b.solid.Center.Y + b.solid.Extents.Y - w.Terrain.Natural(b.solid.Center.X, b.solid.Center.Z) > 1f)
                 .OrderBy(b => (b.solid.Center + b.offset).DistanceTo(at));
             foreach (var b in big)
                 if ((path = Approach(w, b.solid, b.offset, 4f)) != null) { boulder = b; return true; }
             return false;
         }
         string boulderPlace = "the forest";
-        if (!FindBoulder(here) && FindBiome(w, here, b => BiomeLook.FloraOf(b).Any(r => r.Kind == Flora.Rock && r.Density >= 0.6f)) is Vector3 rocky)
+        Vector3 rocks = here; // where the boulder and the pebble are looked for: the wood, else the nearest rocky ground
+        if (!FindBoulder(here) && FindBiome(w, here, Rocky) is Vector3 rocky)
         {
-            Vector3 there = _main.World.NearestCopy(rocky, here);
+            Vector3 there = rocks = _main.World.NearestCopy(rocky, here);
             await GoTo(there);
             boulderPlace = $"{w.Palette.BiomeAt(rocky.X, rocky.Z)} {new Vector2(there.X - here.X, there.Z - here.Z).Length():F0} m from the forest";
             FindBoulder(player.GlobalPosition);
@@ -1041,7 +1170,8 @@ public partial class SurfaceTest : Node
             Vector3 c = t.solid.Center + t.offset;
             return Mathf.Abs(c.X - a.X) < 1.6f + t.solid.Extents.X && c.Z > Mathf.Min(a.Z, b.Z) - 1.6f && c.Z < Mathf.Max(a.Z, b.Z) + 1.6f;
         });
-        Transform3D pebble = streamer.FloraNear(Flora.Rock, here, 150f).FirstOrDefault(t =>
+        if (rocks != here) await GoTo(rocks);
+        Transform3D pebble = streamer.FloraNear(Flora.Rock, rocks, 150f).FirstOrDefault(t =>
             (0.25f + 0.6f) * t.Basis.Y.Length() - FloraSolidRules.Sink <= rules.MinRockHeight
             && OpenPath(t.Origin + Vector3.Back * 3f, t.Origin + Vector3.Forward * 3f) && w.WaterSurfaceAt(t.Origin) == null);
         bool pebbleWalked = false;
@@ -1050,7 +1180,7 @@ public partial class SurfaceTest : Node
         {
             Vector3 dir = Vector3.Forward;
             Vector3 from = pebble.Origin - dir * 3f;
-            from.Y = w.GroundHeight(Mathx.WrapX(from.X, w.Width), Mathx.Wrap(from.Z, w.Height)) + 0.1f;
+            from.Y = w.Terrain.Natural(from.X, from.Z) + 0.1f;
             player.Teleport(from);
             player.SetLook(0f, 0f); // facing -z, over the pebble
             await SolidsIn();
@@ -1071,11 +1201,11 @@ public partial class SurfaceTest : Node
         async Task<(bool stopped, string what)> Sweep(Vector3 start, Vector3 dir, float length, float clearance, float? level = null)
         {
             // Riding the ground at a set clearance (and seeing only trunks and boulders: the ground is not the point here).
-            float GroundAt(Vector3 p) => w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+            float GroundAt(Vector3 p) => w.Terrain.Natural(p.X, p.Z);
             float Ride(Vector3 p) => (level ?? GroundAt(p)) + clearance + 0.75f;
             // Colliders live only near the player: stand them beside the middle of the sweep first.
             Vector3 middle = start + dir * (length * 0.5f) + new Vector3(-dir.Z, 0f, dir.X) * 8f;
-            await GoTo(middle with { Y = w.GroundHeight(Mathx.WrapX(middle.X, w.Width), Mathx.Wrap(middle.Z, w.Height)) + 0.3f });
+            await GoTo(middle with { Y = w.Terrain.Natural(middle.X, middle.Z) + 0.3f });
             hull.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), start with { Y = Ride(start) });
             // No settling wait: MoveAndCollide sweeps from the transform just set, and every step below waits its tick first.
             for (float gone = 0f; gone < length; gone += 0.5f)
@@ -1098,7 +1228,7 @@ public partial class SurfaceTest : Node
         {
             Vector3 b = boulder.solid.Center + boulder.offset;
             Vector3 toward = (b - path.Value.from) with { Y = 0 };
-            float boulderGround = w.GroundHeight(Mathx.WrapX(b.X, w.Width), Mathx.Wrap(b.Z, w.Height));
+            float boulderGround = w.Terrain.Natural(b.X, b.Z);
             (intoBoulder, boulderSweep) = await Sweep(b - toward.Normalized() * 9f, toward.Normalized(), 14f, 0.3f, boulderGround); // level, 0.3 m over the ground at the boulder
         }
         hull.GetParent().RemoveChild(hull);
@@ -1106,7 +1236,7 @@ public partial class SurfaceTest : Node
         Check(throughGrove && intoBoulder,
             $"a hover-vessel-sized hull (4 x 1.5 x 7 m) can't pass through a grove: riding 1.5 m up it hits a trunk {groveNote}; low over the ground it hits the boulder {boulderSweep}");
 
-        // Fell the conifer with the survival tool: its collider goes that frame.
+        // Fell the tree with the survival tool: its collider goes that frame.
         await GoTo(here);
         var stand = Approach(w, tree.solid, tree.offset, 2.2f);
         if (stand == null) { Fail("nowhere to stand to fell the tree"); return; }
@@ -1118,7 +1248,7 @@ public partial class SurfaceTest : Node
         bool aimed = _main.Tool.AimingAtTree && _main.Tool.TargetTree.Id == tree.solid.Id;
         bool felled = _main.Tool.FellAtTarget();
         Vector3 eye = player.EyePosition;
-        var ray = PhysicsRayQueryParameters3D.Create(eye, eye + player.LookDirection * 4f, Layers.Flora);
+        var ray = PhysicsRayQueryParameters3D.Create(eye, eye + player.LookDirection * 4f, Layers.Flora | Layers.Canopy);
         bool goneAtOnce = player.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
         (progress, _) = await WalkForward(1.5f);
         bool walkThrough = progress > 3.2f;
@@ -1126,7 +1256,7 @@ public partial class SurfaceTest : Node
 
         // Unload it (walk 700 m away and stream there) and come back: still felled.
         Vector3 back = player.GlobalPosition;
-        player.Teleport(back + new Vector3(700f, 0f, 0f) with { Y = w.GroundHeight(Mathx.WrapX(back.X + 700f, w.Width), Mathx.Wrap(back.Z, w.Height)) + 0.5f });
+        player.Teleport(back + new Vector3(700f, 0f, 0f) with { Y = w.Terrain.Natural(back.X + 700f, back.Z) + 0.5f });
         await Streamed();
         bool unloaded = !streamer.SolidsNear(axis, 2f).Any();
         player.Teleport(stand.Value.from);
@@ -1148,15 +1278,15 @@ public partial class SurfaceTest : Node
         await SolidsIn();
         bool afterLoad = StillFelled() && w.Felled.Contains(tree.solid.Id);
         Check(aimed && felled && goneAtOnce && walkThrough && gotWood > 0 && unloaded && afterReload && stoodAgain && afterLoad,
-            $"the survival tool fells a conifer for {gotWood} wood: its collider is gone that frame ({goneAtOnce}) and the player walks through where it stood ({progress:F1} m); " +
+            $"the survival tool fells a {tree.solid.Kind} for {gotWood} wood: its collider is gone that frame ({goneAtOnce}) and the player walks through where it stood ({progress:F1} m); " +
             $"it stays felled after unloading and reloading its ground ({afterReload}) and after a save and load ({afterLoad}; with the felled set cleared it stood again: {stoodAgain})");
 
         // Inside a trunk after a teleport (a load, a spawn): moved out within a few ticks. The
         // landing site itself is never inside one.
-        var standing = streamer.SolidsNear(player.GlobalPosition, 30f).FirstOrDefault(t => t.solid.IsTrunk && t.solid.Id != tree.solid.Id);
+        var standing = streamer.SolidsNear(player.GlobalPosition, 30f).FirstOrDefault(t => t.solid.IsTrunk && t.solid.Fellable && t.solid.Id != tree.solid.Id); // a tree's own trunk, its foot on the ground
         int rescues = _main.Guard.Rescues;
         Vector3 inside = standing.solid.Center + standing.offset;
-        inside.Y = w.GroundHeight(Mathx.WrapX(inside.X, w.Width), Mathx.Wrap(inside.Z, w.Height)) + 0.05f;
+        inside.Y = w.Terrain.Natural(inside.X, inside.Z) + 0.05f;
         Vector3? guardSays = streamer.OutOfSolids(inside, Walker.StandHeight, Walker.Radius);
         player.Teleport(inside);
         await Until(() => _main.Guard.InsideSolid() == null, 5); // moved out (by the guard, or the character controller first)
@@ -1266,10 +1396,10 @@ public partial class SurfaceTest : Node
         for (double x = 400; x < w.Width - 400; x += 37)
         {
             bool good = true;
-            float prev = w.GroundHeight(x, w.Height - 40);
+            float prev = w.Terrain.Natural(x, w.Height - 40);
             for (double z = -40; z <= 40 && good; z += 2)
             {
-                float h = w.GroundHeight(x, Mathx.Wrap(z, w.Height));
+                float h = w.Terrain.Natural(x, z);
                 good = h > 2f && Math.Abs(h - prev) < 0.7f && w.Source.StampWeight(x, Mathx.Wrap(z, w.Height)) == 0f;
                 prev = h;
             }
@@ -1288,7 +1418,7 @@ public partial class SurfaceTest : Node
         if (!await Land(spec, spot)) return;
         await Streamed();
         PlanetWorld w = _main.World;
-        PlanetTerrain t = w.Terrain;
+        GalHack.Terrain.Ground t = w.Terrain;
 
         // Heights and normals across the seam and at the corner: a ghost chunk past the north edge
         // meshes exactly like its canonical twin at the south edge, moved by the planet's height.
@@ -1340,12 +1470,29 @@ public partial class SurfaceTest : Node
                 if (f.Origin.Z >= -64f && f.Origin.Z < 0f) beyond++;
                 else if (f.Origin.Z >= 0f && f.Origin.Z < 64f) before++;
             }
-        Check(farGround == farSamples && beyond > 0 && beyond > before / 3,
+        // The strip holds exactly what the chunk cut short at the seam scatters: what the far builder lays out there on its own.
+        PlanetWorld seamWorld = _main.World;
+        var tiles = FarBuilder.Tiles(seamWorld.Terrain.Width, seamWorld.Terrain.Height);
+        int expected = 0, lastRow = tiles.CountZ - 1;
+        double seamX = Mathx.WrapX(p.X, seamWorld.Width);
+        for (int dfx = -2; dfx <= 2; dfx++)
+        {
+            int fx = tiles.Canonical((int)(seamX / FarBuilder.Size) + dfx, 0).I;
+            var job = new FarJob { Fx = fx, Fz = lastRow, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(lastRow) };
+            FarBuilder.Build(job, seamWorld.Source, seamWorld.Palette, new HashSet<long>(), seamWorld.Felled);
+            foreach (FloraBatch b in job.Flora)
+                for (int i = 0; i < b.Count; i++)
+                {
+                    double fxm = fx * (double)FarBuilder.Size + b.Buffer[i * 16 + 3], fzm = lastRow * (double)FarBuilder.Size + b.Buffer[i * 16 + 11] - seamWorld.Height;
+                    if (Math.Abs(Mathx.WrapDelta(fxm - seamX, seamWorld.Width)) <= 120.0 && fzm >= -64.0 && fzm < 0.0) expected++;
+                }
+        }
+        Check(farGround == farSamples && beyond == expected,
             $"the far grid tiles the planet across the north-south seam: far ground under all {farSamples} points of the last 64 m strip before it, " +
-            $"and {beyond} flora there beside {before} in the 64 m just past it");
+            $"and its flora is all there, {beyond} of {expected} scattered, beside {before} in the 64 m just past it");
 
         // An edit straddling the seam shows on both sides, and survives a save and load.
-        var centre = new TInt3((int)MathF.Floor(p.X) + 3, (int)MathF.Floor(w.GroundHeight(p.X + 3, 0)) - 1, 0);
+        var centre = new TInt3((int)MathF.Floor(p.X) + 3, (int)MathF.Floor(w.Terrain.Natural(p.X + 3, 0)) - 1, 0);
         PlanetEdit edit = _main.Dig(centre, 1.42f);
         var north = new TInt3(centre.X, centre.Y, -1);
         var twinNorth = new TInt3(centre.X, centre.Y, t.Height - 1);
@@ -1366,7 +1513,7 @@ public partial class SurfaceTest : Node
             $"meshes beyond and before the seam agree {sameShape}");
     }
 
-    static TerrainDigging.Terrain.ChunkMesh BuildChunk(PlanetTerrain t, TInt3 chunk) => new SurfaceNetsMesher().Build(t.Store.CaptureNeighborhood(chunk));
+    static TerrainDigging.Terrain.ChunkMesh BuildChunk(GalHack.Terrain.Ground t, TInt3 chunk) => new SurfaceNetsMesher().Build(t.Store.CaptureNeighborhood(chunk));
 
     // ---- 9. Walking across the north edge ---------------------------------------------------
 
@@ -1403,7 +1550,7 @@ public partial class SurfaceTest : Node
     async Task<(bool walked, double budget, string report)> WalkAcrossOnce(PlanetWorld w, double x)
     {
         Walker player = _main.Player;
-        player.Teleport(new Vector3((float)x, w.GroundHeight(x, 14) + 0.2f, 14f));
+        player.Teleport(new Vector3((float)x, w.Terrain.Natural(x, 14) + 0.2f, 14f));
         await Streamed();
         // A jump across the planet is an arrival: settle the heap as landing does (Main.BecomeReady),
         // so a full collection owed by the checks before this one doesn't fall inside the walk.
@@ -1435,7 +1582,7 @@ public partial class SurfaceTest : Node
                 foreach (TimeSpan pause in gcInfo.PauseDurations)
                     longestPause = Math.Max(longestPause, pause.TotalMilliseconds);
             Vector3 p = player.GlobalPosition;
-            float ground = w.GroundHeight(Mathx.WrapX(p.X, w.Width), Mathx.Wrap(p.Z, w.Height));
+            float ground = w.Terrain.Natural(p.X, p.Z);
             lowest = Math.Min(lowest, p.Y - ground);
             // The first half second is getting into stride; after it, every frame counts.
             if (ticks == 30) probe.Reset();
@@ -1488,7 +1635,6 @@ public partial class SurfaceTest : Node
                 same &= a.Current[k] == b.Current[k];
                 differs |= a.Current[k] != c.Current[k];
             }
-            same &= a.Hazards.Count == b.Hazards.Count;
             strikes += a.Events.Count;
         }
         Check(same && differs, $"weather is deterministic from its seed: two hours identical for the same seed ({strikes} hazard events), different for another");
@@ -1520,20 +1666,74 @@ public partial class SurfaceTest : Node
         float dawn = Atmosphere.Compute(sky, sim.Current, 0.02f).ValleyFog, noon = Atmosphere.Compute(sky, sim.Current, 0.8f).ValleyFog;
         float dry = Atmosphere.Compute(SkySystem.For(PlanetSpec.Roll(1, Archetype.Arid, 0)), sim.Current, 0.02f).ValleyFog;
         Check(dawn > 0.5f && noon < 0.05f && dry < 0.2f, $"valley fog pools at dawn on a humid world ({dawn:F2}), burns off by noon ({noon:F2}), stays thin in dusty air ({dry:F2})");
+        FrontChecks(data);
         await Frames(1);
+    }
+
+    /// <summary>
+    /// Storms come on a front (fresh seeds every run): it forms upwind in sight before it arrives, advances
+    /// with the storm's wind at its own pace, reaches the observer, and is the same at every copy of a point
+    /// on the wrapping world (no seam), its cells lined up just behind its edge.
+    /// </summary>
+    void FrontChecks(WeatherData data)
+    {
+        var rng = new Random();
+        int formed = 0, reached = 0, seamless = 0, probes = 0, cellsOnEdge = 0, cells = 0;
+        float worstAlign = 1f, worstPace = 0f;
+        double shortestLead = double.MaxValue;
+        for (int run = 0; run < 8; run++)
+        {
+            var sim = new WeatherSim(data, "storm", (ulong)rng.NextInt64(1, long.MaxValue), WeatherKind.Clear);
+            float width = rng.Next(3) switch { 0 => 16000f, 1 => 32000f, _ => 64000f };
+            sim.WorldSize = new Vector2(width, width / 2f);
+            var me = new Vector3(rng.NextSingle() * width, 0f, rng.NextSingle() * width / 2f);
+            Front seen = null;
+            float startAhead = 0f;
+            double startTime = 0;
+            for (int i = 0; i < 4 * 3600; i++)
+            {
+                sim.Step(1f, me);
+                Front f = sim.Front;
+                if (f != null && f != seen)
+                {
+                    seen = f;
+                    formed++;
+                    startAhead = f.Ahead(me);
+                    startTime = sim.Time;
+                    Segment s = sim.SegmentAt(sim.Time + startAhead / f.Speed);
+                    Vector2 wind = s.To.Wind.LengthSquared() > 0.01f ? s.To.Wind.Normalized() : f.Heading;
+                    worstAlign = MathF.Min(worstAlign, f.Heading.Dot(wind));
+                    shortestLead = Math.Min(shortestLead, startAhead / f.Speed);
+                    // The same front at every copy of a point across the wrap.
+                    for (int k = 0; k < 20; k++)
+                    {
+                        var p = new Vector3(rng.NextSingle() * width, 0f, rng.NextSingle() * width / 2f);
+                        var q = p + new Vector3(width * rng.Next(-2, 3), 0f, width / 2f * rng.Next(-2, 3));
+                        probes++;
+                        if (MathF.Abs(f.Ahead(p) - f.Ahead(q)) < 0.5f && MathF.Abs(f.Cover(p) - f.Cover(q)) < 1e-3f) seamless++;
+                    }
+                }
+                if (f != null && f == seen && sim.Time - startTime == 10)
+                    worstPace = MathF.Max(worstPace, MathF.Abs((startAhead - f.Ahead(me)) / 10f - f.Speed) / f.Speed);
+                if (f != null && f.Kind == FrontKind.Storm && f.Strength > 0.9f && i % 60 == 0)
+                    foreach (StormCell c in sim.Cells)
+                    {
+                        if (!c.OnFront || c.Strength < 0.5f) continue;
+                        cells++;
+                        float a = f.Ahead(c.Position);
+                        if (a < 0f && a > -c.Radius * 1.6f) cellsOnEdge++;
+                    }
+                if (f != null && f.Ahead(me) < 0f && f.Strength > 0.5f) { reached++; seen = f; }
+            }
+        }
+        Check(formed >= 3 && shortestLead >= 60.0, $"storms come on fronts that form in sight before they arrive: {formed} fronts in 32 hours of storm-world weather, the shortest lead {shortestLead:F0} s");
+        Check(worstAlign > 0.9f && worstPace < 0.02f, $"a front advances with its storm's wind: heading within {MathF.Acos(MathF.Min(1f, worstAlign)) * 57.3f:F0} degrees of it, its pace off by at most {worstPace * 100f:F1}%");
+        Check(reached > 0, $"a front reaches the observer and passes over ({reached} seconds under its storm)");
+        Check(probes > 0 && seamless == probes, $"a front is the same at every copy of a point across the wrap: {seamless} of {probes} points");
+        Check(cells > 0 && cellsOnEdge == cells, $"a front's cells line up just behind its edge: {cellsOnEdge} of {cells} looks");
     }
 
     // ---- Reporting ---------------------------------------------------------------------------
 
-    void Check(bool ok, string what)
-    {
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

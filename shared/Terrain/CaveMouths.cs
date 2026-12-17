@@ -42,30 +42,39 @@ public sealed partial class PlanetTerrainSource
 
     CaveMouth MouthIn(int cx, int cz)
     {
-        if (Stamps.Count == 0) return null; // the bare land a world is planned on: its caves come later
+        if (Bare) return null; // the bare land a world is planned on: its caves come later
         int nx = Width / MouthCell, nz = Height / MouthCell;
         int wx = Mod(cx, nx), wz = Mod(cz, nz);
         return _mouths.GetOrAdd((long)wx << 32 | (uint)wz, static (k, self) => new Lazy<CaveMouth>(() => self.FindMouth((int)(k >> 32), (int)(k & 0xFFFFFFFF))), this).Value;
     }
 
-    /// <summary>The mouths whose passages can touch a chunk column, or null.</summary>
+    /// <summary>The mouths whose passages can touch a chunk column, or null. Asked for every cell sampled, so kept a column at a time (nothing made per ask).</summary>
     List<CaveMouth> MouthsNear(int ox, int oz)
     {
-        List<CaveMouth> list = null;
-        foreach (CaveMouth m in CaveMouths(ox - MouthReach, oz - MouthReach, ox + S + MouthReach, oz + S + MouthReach))
-            (list ??= new List<CaveMouth>()).Add(m);
-        return list;
+        if (Bare) return null; // the bare land: no caves yet, and nothing kept from it
+        long key = (long)ox << 32 | (uint)oz;
+        if (_mouthsNear.TryGetValue(key, out List<CaveMouth> near)) return near;
+        int cx0 = (int)Math.Floor((ox - MouthReach) / MouthCell), cx1 = (int)Math.Floor((ox + S + MouthReach) / MouthCell);
+        int cz0 = (int)Math.Floor((oz - MouthReach) / MouthCell), cz1 = (int)Math.Floor((oz + S + MouthReach) / MouthCell);
+        for (int z = cz0; z <= cz1; z++)
+        for (int x = cx0; x <= cx1; x++)
+            if (MouthIn(x, z) is { } m) (near ??= new List<CaveMouth>()).Add(m);
+        if (_mouthsNear.Count > 1 << 16) _mouthsNear.Clear(); // the columns walked away from
+        _mouthsNear[key] = near;
+        return near;
     }
+
+    readonly ConcurrentDictionary<long, List<CaveMouth>> _mouthsNear = new();
 
     /// <summary>A cell's spot of land, a cell at a time: the land there tells whether a mouth belongs in it, and which way it goes in.</summary>
     CaveMouth FindMouth(int cx, int cz)
     {
         ulong seed = Hash.Of(Map.Spec.Seed, cx, cz, 0xCA4E);
         var rng = new Rng(seed);
-        if (rng.NextFloat() >= MouthChance) return null;
+        if (rng.Float() >= MouthChance) return null;
         for (int attempt = 0; attempt < 6; attempt++)
         {
-            double x = (cx + rng.NextFloat()) * MouthCell, z = (cz + rng.NextFloat()) * MouthCell;
+            double x = (cx + rng.Float()) * MouthCell, z = (cz + rng.Float()) * MouthCell;
             if (TryMouth(x, z) is { } m) return m;
         }
         return null;
@@ -74,7 +83,7 @@ public sealed partial class PlanetTerrainSource
     CaveMouth TryMouth(double x, double z)
     {
         float h = SurfaceHeight(x, z);
-        if (h < 4f || CaveStrength(x, z, h) <= 0.02f || StampWeight(x, z) > 0f || WaterSurfaceAt(x, z, out _)) return null;
+        if (h < WaterLevel + 4f || CaveStrength(x, z, h) <= 0.02f || StampWeight(x, z) > 0f || Reserved(x, z, 20f) || WaterSurfaceAt(x, z, out _)) return null;
 
         // Which way the land rises, and how it lies either side.
         const int Dirs = 12;
@@ -161,19 +170,4 @@ public sealed partial class PlanetTerrainSource
         return d;
     }
 
-    /// <summary>A small fixed sequence of numbers from a seed: a mouth's spot is a pure function of its cell.</summary>
-    struct Rng
-    {
-        ulong _s;
-        public Rng(ulong seed) => _s = seed;
-        public float NextFloat()
-        {
-            _s += 0x9E3779B97F4A7C15UL;
-            ulong z = _s;
-            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-            z ^= z >> 31;
-            return (z >> 40) / (float)(1UL << 24);
-        }
-    }
 }

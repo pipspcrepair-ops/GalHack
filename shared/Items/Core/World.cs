@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace GalHack.Items;
 
-/// <summary>Building and manufacturing run in one of two modes, chosen per world or session.</summary>
+/// <summary>Building and manufacturing run in one of two modes, chosen for the whole game.</summary>
 public enum GameMode
 {
     /// <summary>Placing a block costs its bill from shared storage and removing it refunds it; machines use real materials.</summary>
@@ -14,15 +14,15 @@ public enum GameMode
 }
 
 /// <summary>
-/// The one per-world setting every system reads: block placement, the constructors, the
-/// deconstructor and the blueprint factory all ask this, so the mode can never disagree between
-/// them. Changing it mid-session is safe: nothing in flight is lost.
+/// The game's mode, one object for the whole game: block placement, the constructors, the deconstructor and the blueprint
+/// factory hold this same object and ask it when they act, so the mode can never disagree between them or between worlds.
+/// Never copied into a world or a machine. Changing it mid-session is safe: nothing in flight is lost.
 /// </summary>
-public sealed class WorldRules
+public sealed class GameRules
 {
     GameMode _mode;
 
-    public WorldRules(GameMode mode = GameMode.Survival) => _mode = mode;
+    public GameRules(GameMode mode = GameMode.Survival) => _mode = mode;
 
     public GameMode Mode
     {

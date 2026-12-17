@@ -15,11 +15,11 @@ namespace GalHack.Terrain;
 /// seed, so every machine generates the same pad, and digging rules still apply on top of it.
 /// Coordinates are world cells on the torus; distances wrap across both seams.
 /// </summary>
-/// <summary>What the ground of a stamped place is made of: its own land, or a made surface laid on it.</summary>
-public enum StampSurface : byte { Natural, Concrete, Tarmac, Gravel, Dirt }
+/// <summary>What the ground of a stamped place is made of: its own land, or a made surface laid on it. Lawn: levelled, and the land's own ground left showing (a garden, a park).</summary>
+public enum StampSurface : byte { Natural, Concrete, Tarmac, Gravel, Dirt, Lawn }
 
 /// <summary>What a stamp does to the ground: see <see cref="TerrainStamp.Shape"/>.</summary>
-public enum StampShape : byte { Pad, Bowl, Terraces, Cut, Tilt, Furrow, Road, Buried }
+public enum StampShape : byte { Pad, Bowl, Terraces, Cut, Tilt, Furrow, Road, Buried, Pit }
 
 /// <summary>What a stretch of a road stamp does: lies on the ground (cut and filled to its deck), crosses on a bridge (the ground is left alone), or runs in a tunnel (the ground is left alone and a bore is kept open).</summary>
 public enum RoadSpan : byte { Ground, Bridge, Tunnel }
@@ -106,7 +106,7 @@ public sealed class TerrainStamp
     public float Weight(double x, double z)
     {
         if (Shape == StampShape.Road) return RoadWeight(x, z);
-        if (Shape == StampShape.Buried) return OverCarve(x, z) ? 0.01f : 0f;
+        if (Shape == StampShape.Buried) return OverCarve(x, z) || Raises(x, z) ? 0.01f : 0f;
         Offset(x, z, out double dx, out double dz);
         double ox = Math.Max(0, Math.Abs(dx) - _halfX), oz = Math.Max(0, Math.Abs(dz) - _halfZ);
         if (ox > Apron + Blend || oz > Apron + Blend) return 0f;
@@ -163,9 +163,30 @@ public sealed class TerrainStamp
         return wall;
     }
 
+    /// <summary>The floor of every room it digs below ground, for <see cref="PlanetTerrainSource.Floods"/> (<see cref="DugFloors(bool[], int, int, int, int, int, int, int)"/>).</summary>
+    public System.Collections.Generic.IEnumerable<System.Numerics.Vector3> DugFloors() => DugFloors(_carve, _carveX, _carveY, _carveZ, _carveW, _carveH, _carveD, PadY);
+
+    /// <summary>
+    /// The floor of every room a carve digs below a pad, world metres: the bottom of each carved cell under the layer a ground
+    /// floor sits in (the pad's top cell, poi-generator's Assembler.GroundY) that has no carved cell beneath it, at the cell's
+    /// middle. A place standing on its pad digs only that layer, and has none. The carve as a stamp holds it (layers of rows from
+    /// the box's corner).
+    /// </summary>
+    public static System.Collections.Generic.IEnumerable<System.Numerics.Vector3> DugFloors(bool[] carve, int x0, int y0, int z0, int w, int h, int d, int padY)
+    {
+        if (carve == null) yield break;
+        for (int y = 0; y < h && y0 + y < padY - 1; y++)
+        for (int z = 0; z < d; z++)
+        for (int x = 0; x < w; x++)
+        {
+            int i = (y * d + z) * w + x;
+            if (carve[i] && (y == 0 || !carve[i - w * d])) yield return new System.Numerics.Vector3(x0 + x + 0.5f, y0 + y, z0 + z + 0.5f);
+        }
+    }
+
     /// <summary>Lowest world y any carved cell reaches, or <see cref="PadY"/> when nothing is carved.</summary>
     public int CarveBottom => Shape == StampShape.Road ? (_boreBottom == float.MaxValue ? PadY : (int)MathF.Floor(_boreBottom) - 1)
-        : _carve != null ? _carveY : PadY - (Shape is StampShape.Bowl or StampShape.Furrow ? (int)Math.Ceiling(Depth) + 1 : 0);
+        : _carve != null ? _carveY : PadY - (Shape is StampShape.Bowl or StampShape.Furrow or StampShape.Pit ? (int)Math.Ceiling(Depth) + 1 : 0);
 
 
     // ---- shapes beyond the flat pad ----------------------------------------------------------
@@ -177,6 +198,10 @@ public sealed class TerrainStamp
     public StampSurface Surface { get; init; } = StampSurface.Natural;
     /// <summary>How long it has been left: 0 kept up, 1 a century of weather (cracked, sand and weeds drifted over).</summary>
     public float Wear { get; init; }
+    /// <summary>Open ground with nothing built on it (a park): the land's plants grow on it, grass always, trees once it's worn past keeping.</summary>
+    public bool Wild { get; init; }
+    /// <summary>Its made ground is drawn by the terrain shader from <see cref="GroundPatch"/>es (set when they are planned): the mesh's colours leave it to them.</summary>
+    public bool Painted { get; set; }
 
     /// <summary>The stamp's shape: Pad (the default), Bowl, Terraces, Cut, Tilt or Furrow.</summary>
     public StampShape Shape { get; init; } = StampShape.Pad;
@@ -222,9 +247,27 @@ public sealed class TerrainStamp
         StampShape.Terraces => Math.Max(_halfX, _halfZ) + Length * 2 + Width + 40,
         StampShape.Cut => Math.Max(_halfX, _halfZ) + Length * 2 + Width + 40,
         StampShape.Furrow => Math.Max(_halfX, _halfZ) + Length + Width + StripBlend,
+        StampShape.Pit => Radius + Length + Width + Depth * 2,
         StampShape.Road => Math.Max(_halfX, _halfZ) + HalfWidth + BankMax + StripBlend,
-        _ => 0,
+        _ => Math.Max(Clear > 0f ? Clear + ClearReach : 0, RisesReach()),
     };
+
+    /// <summary>
+    /// A circle round its middle, m, that nothing set down as the ground streams in (a crown, a boulder, an ore tell, the world's
+    /// dressing) reaches into: its ground and the sky over it kept clear (a buried bunker's way out). 0: none.
+    /// </summary>
+    public float Clear { get; init; }
+
+    /// <summary>The widest reach anything set down asks <see cref="Clears"/> with (a big crown), m: the stamp is found that far past its circle.</summary>
+    const float ClearReach = 24f;
+
+    /// <summary>Whether something this far across (a crown, a boulder, a stall) at a point reaches into its clear circle.</summary>
+    public bool Clears(double x, double z, float reach)
+    {
+        if (Clear <= 0f) return false;
+        Offset(x, z, out double dx, out double dz);
+        return dx * dx + dz * dz < (double)(Clear + reach) * (Clear + reach);
+    }
 
     /// <summary>Along the stamp's direction from the footprint's edge (t), and across it (s).</summary>
     void Strip(double x, double z, out double t, out double s)
@@ -241,7 +284,7 @@ public sealed class TerrainStamp
     /// <summary>The height this stamp wants at a point and how much it applies there, given the height so far.</summary>
     float Shaped(float height, double x, double z, float padWeight = 0f)
     {
-        if (Shape == StampShape.Buried) return height;
+        if (Shape == StampShape.Buried) return Raised(height, x, z);
         if (Shape != StampShape.Pad && Kept(x, z)) return height;
         switch (Shape)
         {
@@ -250,10 +293,8 @@ public sealed class TerrainStamp
                 // A crater: a glassy bowl, a thrown rim, then back to the land round it.
                 Offset(x, z, out double dx, out double dz);
                 float d = (float)Math.Sqrt(dx * dx + dz * dz), rw = Radius * 0.5f;
-                float target, w = 1f;
-                if (d <= Radius) target = PadY + Rim - (Depth + Rim) * (1f - d * d / (Radius * Radius));
-                else if (d <= Radius + rw) target = PadY + Rim * (1f - (d - Radius) / rw);
-                else { target = PadY; w = 1f - Smooth((d - Radius - rw) / Blend); }
+                float target = PadY + CraterShape.Profile(d / Radius, Depth, Rim), w = 1f;
+                if (d > Radius + rw) w = 1f - Smooth((d - Radius - rw) / Blend);
                 return height + (target - height) * w;
             }
             case StampShape.Terraces:
@@ -316,11 +357,28 @@ public sealed class TerrainStamp
                     bed = CuttingHalf(far);
                 }
                 if (s <= bed) return target;
+                // A waterfront road: on its wall's side the top runs on to the wall's line, and past it the
+                // land is its own, dropping to the water in front of the wall (InfraLayer draws the wall's face).
+                if (WallSide != 0 && SideOf(x, z) == WallSide) return s <= bed + WallStep ? target : height;
                 if (s >= bed + ease) return height;
                 // A place's ground blending out over a road's banks: the banks give way to it as it comes in,
                 // so a pad above or below the road meets it in a slope, not a step along the pad's edge.
                 float w = (1f - Smooth((s - bed) / ease)) * (1f - padWeight * Smooth((s - bed) / MathF.Min(ease, 12f)));
                 return height + (target - height) * w;
+            }
+            case StampShape.Pit:
+            {
+                // A recessed pad: a level floor Depth under the pad within Radius (its wall stands round the edge), and a
+                // ramp down to it Width wide along Dir from the rim over Length, its sides easing back to the land.
+                Offset(x, z, out double dx, out double dz);
+                double r = Math.Sqrt(dx * dx + dz * dz);
+                if (r <= Radius) return PadY - Depth;
+                double t = dx * DirX + dz * DirZ - Math.Sqrt(Math.Max(0, Radius * Radius - Width * Width / 4)), s = Math.Abs(-dx * DirZ + dz * DirX);
+                float ease = Depth * 1.5f;
+                if (t < -Width || t > Length || s > Width / 2 + ease) return height;
+                float target = PadY - Depth * (1f - Math.Clamp((float)t / Length, 0f, 1f));
+                if (target >= height) return height;
+                return height + (target - height) * (1f - Smooth(((float)s - Width / 2) / ease));
             }
             case StampShape.Furrow:
             {
@@ -354,6 +412,28 @@ public sealed class TerrainStamp
     public float BankMax { get; init; } = 28f;
     /// <summary>Road: how far its deck heaves up and down (a neglected road's buckling), metres.</summary>
     public float Buckle { get; init; }
+    /// <summary>Road: a waterfront road's seawall side (+1 left of its way, -1 right, 0 none): no bank there, the ground left to drop away past the wall's line, <see cref="WallStep"/> beyond the deck.</summary>
+    public int WallSide { get; init; }
+    /// <summary>How far past a waterfront road's deck its wall's line stands (the walk along the top), metres.</summary>
+    public const float WallStep = 1.5f;
+
+    /// <summary>Which side of the path a point lies (+1 left of its way, -1 right), by the nearest stretch.</summary>
+    int SideOf(double x, double z)
+    {
+        Offset(x, z, out double dxd, out double dzd);
+        float dx = (float)dxd, dz = (float)dzd, best = float.MaxValue;
+        int side = 0;
+        for (int i = 0; i + 1 < _px.Length; i++)
+        {
+            float ax = _px[i], az = _pz[i], ex = _px[i + 1] - ax, ez = _pz[i + 1] - az, len2 = ex * ex + ez * ez;
+            float u = len2 > 1e-6f ? Math.Clamp(((dx - ax) * ex + (dz - az) * ez) / len2, 0f, 1f) : 0f;
+            float qx = ax + ex * u - dx, qz = az + ez * u - dz, d2 = qx * qx + qz * qz;
+            if (d2 >= best) continue;
+            best = d2;
+            side = ex * (dz - az) - ez * (dx - ax) >= 0 ? 1 : -1;
+        }
+        return side;
+    }
 
     /// <summary>Smooth noise in [0, 1] on an 8 m lattice that repeats exactly round the planet (so a road heaves the same on both sides of a seam).</summary>
     float Heave(double x, double z)
@@ -364,32 +444,110 @@ public sealed class TerrainStamp
         float tx = (float)(gx - ix), tz = (float)(gz - iz);
         tx = tx * tx * (3 - 2 * tx);
         tz = tz * tz * (3 - 2 * tz);
-        float L(int i, int k)
-        {
-            ulong h = (ulong)(((i % nx + nx) % nx) * 73856093L ^ ((k % nz + nz) % nz) * 19349663L ^ 0x5EAL);
-            h ^= h >> 33; h *= 0xff51afd7ed558ccdUL; h ^= h >> 33;
-            return (h & 0xFFFF) / 65535f;
-        }
+        float L(int i, int k) => Hash.Unit(Hash.Of(0x5EA, (i % nx + nx) % nx, (k % nz + nz) % nz));
         float a = L(ix, iz), b = L(ix + 1, iz), c = L(ix, iz + 1), d = L(ix + 1, iz + 1);
         return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
     }
 
-    // ---- buried: cells taken out of the ground, nothing changed on its surface -------------------
+    // ---- buried: cells taken out of the ground, and the ground it brings with it -----------------
 
     bool[] _columns;
+    Rise[] _rises;
+    (double X, double Z, float Radius)? _through;
+
+    /// <summary>Buried: whether a point is where its own blocks come up through the ground, so nothing roots there.</summary>
+    public bool ComesThrough(double x, double z) =>
+        _through is var (tx, tz, r) && Math.Pow(Wrap(x - tx, _width), 2) + Math.Pow(Wrap(z - tz, _height), 2) < r * r;
 
     /// <summary>
-    /// Cells opened underground with the surface left as it is: a stretch of sewer, a station. carve
-    /// holds height layers of sizeZ rows of sizeX cells. Its weight is the merest trace over a column
-    /// it opens, and nothing elsewhere, so chunks look for its cells and the ground, flora and made
-    /// surfaces above go on as they were.
+    /// A box of ground a buried stamp brings with it, turned to any heading: raised to its height wherever the land is lower (the
+    /// mound over rooms dug below), or, <see cref="Level"/>, cut and filled to it (the ground at a way out). Round the box it eases
+    /// back to the land, <see cref="Run"/> metres out for each metre it stands off the land there, and never further than
+    /// <see cref="Most"/>. Its middle (<see cref="X"/>, <see cref="Z"/>) is in world metres; its own x runs along
+    /// (<see cref="AlongX"/>, <see cref="AlongZ"/>), a unit vector, and its own z a quarter turn on from that, as a yaw turns them.
     /// </summary>
-    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight)
+    public readonly record struct Rise(double X, double Z, float AlongX, float AlongZ, float HalfX, float HalfZ, float Y, bool Level, float Most)
     {
-        var t = new TerrainStamp(name, minX, minZ, minX + sizeX, minZ + sizeZ, bottomY + height, 0f, 0f, planetWidth, planetHeight, minX, bottomY, minZ, sizeX, height, sizeZ, carve)
+        /// <summary>Metres out per metre up or down where it eases back to the land (21 degrees at its steepest, <see cref="Ease"/>).</summary>
+        public const float Run = 5.2f;
+
+        /// <summary>How far past its box's edge a point is, given its offset from the middle.</summary>
+        float Out(double dx, double dz)
+        {
+            float lx = (float)(dx * AlongX + dz * AlongZ), lz = (float)(dz * AlongX - dx * AlongZ);
+            float ox = MathF.Max(0f, MathF.Abs(lx) - HalfX), oz = MathF.Max(0f, MathF.Abs(lz) - HalfZ);
+            return MathF.Sqrt(ox * ox + oz * oz);
+        }
+
+        /// <summary>The ground at an offset from its middle, given the height so far.</summary>
+        public float Apply(float height, double dx, double dz)
+        {
+            float off = Y - height;
+            if (!Level && off <= 0f) return height;
+            float run = Math.Clamp(Run * MathF.Abs(off), 1f, Most), d = Out(dx, dz);
+            return d >= run ? height : height + off * (1f - Ease(d / run));
+        }
+
+        /// <summary>
+        /// Its ease back to the land, 0 to 1 over its run: two parabolas, the least bend a rise over its run can have (a third
+        /// less than a smoothstep's), so ground read off a 2 m grid between its points (the creatures' own) sags under it the least.
+        /// </summary>
+        static float Ease(float t) => t < 0.5f ? 2f * t * t : 1f - 2f * (1f - t) * (1f - t);
+
+        /// <summary>Whether it can change the ground at an offset from its middle, or comes within a margin of it.</summary>
+        public bool Reaches(double dx, double dz, float margin = 0f) => Out(dx, dz) < Most + margin;
+    }
+
+    /// <summary>The ground with its rises laid over it in order (a site's plan reads it so, before its stamp is made).</summary>
+    public static float Raised(System.Collections.Generic.IReadOnlyList<Rise> rises, float height, double x, double z, double planetWidth, double planetHeight)
+    {
+        foreach (Rise r in rises) height = r.Apply(height, Wrap(x - r.X, planetWidth), Wrap(z - r.Z, planetHeight));
+        return height;
+    }
+
+    float Raised(float height, double x, double z) => _rises == null ? height : Raised(_rises, height, x, z, _width, _height);
+
+    bool Raises(double x, double z)
+    {
+        if (_rises == null) return false;
+        foreach (Rise r in _rises)
+            if (r.Reaches(Wrap(x - r.X, _width), Wrap(z - r.Z, _height))) return true;
+        return false;
+    }
+
+    /// <summary>How far from its middle its rises reach.</summary>
+    double RisesReach()
+    {
+        double most = 0;
+        if (_rises != null)
+            foreach (Rise r in _rises)
+                most = Math.Max(most, Math.Sqrt(Math.Pow(Wrap(r.X - _cx, _width), 2) + Math.Pow(Wrap(r.Z - _cz, _height), 2)) + Math.Sqrt(r.HalfX * r.HalfX + r.HalfZ * r.HalfZ) + r.Most);
+        return most;
+    }
+
+    /// <summary>
+    /// Cells opened underground: a stretch of sewer, a station, the sleepers' bunker. carve holds height layers of sizeZ rows of
+    /// sizeX cells. With no <paramref name="rises"/> the surface is left as it is: its weight is the merest trace over a column it
+    /// opens, and nothing elsewhere, so chunks look for its cells and the ground, flora and made surfaces above go on as they were.
+    /// Its <paramref name="rises"/> are the ground it brings with it (<see cref="Rise"/>), the same trace of weight wherever they
+    /// reach, so no cave undercuts them. <paramref name="clear"/> (m, 0 none) keeps that far round its cells clear: its
+    /// <see cref="Clear"/> circle round them, and its footprint the square round that circle, so what is planned round places
+    /// (which keeps off their footprints) keeps off it. <paramref name="through"/> is where its own blocks come up through the ground
+    /// (<see cref="ComesThrough"/>).
+    /// </summary>
+    public static TerrainStamp Buried(string name, int minX, int minZ, int sizeX, int sizeZ, int bottomY, int height, bool[] carve, double planetWidth, double planetHeight, int clear = 0, Rise[] rises = null, (double X, double Z, float Radius)? through = null)
+    {
+        // (The circle's square: about the cells' middle, a whole number of metres each way.)
+        int reach = clear > 0 ? (int)Math.Ceiling(Math.Sqrt((double)sizeX * sizeX + (double)sizeZ * sizeZ) * 0.5 + clear) : 0;
+        int cx = minX + sizeX / 2, cz = minZ + sizeZ / 2;
+        var t = new TerrainStamp(name, clear > 0 ? cx - reach : minX, clear > 0 ? cz - reach : minZ, clear > 0 ? cx + reach : minX + sizeX, clear > 0 ? cz + reach : minZ + sizeZ,
+            bottomY + height, 0f, 0f, planetWidth, planetHeight, minX, bottomY, minZ, sizeX, height, sizeZ, carve)
         {
             Shape = StampShape.Buried,
+            Clear = reach,
         };
+        t._rises = rises;
+        t._through = through;
         var columns = new bool[sizeX * sizeZ];
         for (int y = 0; y < height; y++)
             for (int z = 0; z < sizeZ; z++)
@@ -431,7 +589,7 @@ public sealed class TerrainStamp
     public static TerrainStamp Road(string name, System.Collections.Generic.IReadOnlyList<double> xs, System.Collections.Generic.IReadOnlyList<double> zs,
         System.Collections.Generic.IReadOnlyList<float> ys, System.Collections.Generic.IReadOnlyList<RoadSpan> spans,
         float halfWidth, StampSurface surface, float wear, double planetWidth, double planetHeight, float boreHalfWidth = 4f, float boreHeight = 6f, float buckle = 0f,
-        System.Collections.Generic.IReadOnlyList<float> mouth = null)
+        System.Collections.Generic.IReadOnlyList<float> mouth = null, int wallSide = 0)
     {
         double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue;
         for (int i = 0; i < xs.Count; i++)
@@ -446,7 +604,7 @@ public sealed class TerrainStamp
         foreach (float y in ys) lowest = Math.Min(lowest, y);
         var t = new TerrainStamp(name, minX, minZ, maxX, maxZ, (int)MathF.Floor(lowest), 0f, 0f, planetWidth, planetHeight)
         {
-            Shape = StampShape.Road, HalfWidth = halfWidth, Surface = surface, Wear = wear, BoreHalfWidth = boreHalfWidth, BoreHeight = boreHeight, Buckle = buckle,
+            Shape = StampShape.Road, HalfWidth = halfWidth, Surface = surface, Wear = wear, BoreHalfWidth = boreHalfWidth, BoreHeight = boreHeight, Buckle = buckle, WallSide = wallSide,
         };
         int n = xs.Count;
         t._px = new float[n];

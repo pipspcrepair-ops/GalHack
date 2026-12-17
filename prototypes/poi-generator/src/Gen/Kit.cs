@@ -3,32 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using GalHack.Claims;
 
 namespace PoiGenerator.Gen;
-
-/// <summary>
-/// The design's faction ids, the same ones the encounters prototype uses. None is for places
-/// nobody living built, such as Precursor ruins.
-/// </summary>
-public enum Faction : byte { None, Meridian, Exchange, Vharn, Kessari, Reavers, Freeholders, Hollow }
-
-public static class Factions
-{
-    /// <summary>The id in data files and saves: meridian, exchange, vharn, kessari, reavers, freeholders, hollow.</summary>
-    public static string Id(this Faction f) => f.ToString().ToLowerInvariant();
-
-    public static string DisplayName(this Faction f) => f switch
-    {
-        Faction.Meridian => "Meridian Combine",
-        Faction.Exchange => "Ledger Exchange",
-        Faction.Vharn => "Vharn Dominion",
-        Faction.Kessari => "Kessari Clans",
-        Faction.Reavers => "Carrion Reavers",
-        Faction.Freeholders => "Freeholders",
-        Faction.Hollow => "Hollow Bloom",
-        _ => "No one living",
-    };
-}
 
 public enum ModuleKind : byte { Entrance, Corridor, Room, Hall, Vault, Tower, Descent, Stair, Lift, Outdoor, Cave }
 
@@ -57,11 +34,11 @@ public sealed class PaletteEntry
         // Trim of several colours is a painted stripe, regular enough to read as meant.
         if (Type == BlockType.Cube && Role == Role.Decor)
             return Colors[((p.X + p.Y + p.Z) >> 1 & 0xffff) % Colors.Length];
-        if (Role is not (Role.Wall or Role.Roof or Role.Floor)) return Colors[Hash.Cell(p, 17) % (uint)Colors.Length];
+        if (Role is not (Role.Wall or Role.Roof or Role.Floor)) return Colors[Hash.Of(17, p.X, p.Y, p.Z) % (uint)Colors.Length];
         int w = Kit?.PanelWidth ?? 8, h = Kit?.PanelHeight ?? 4;
         int course = Across(p.Y, h);
-        int shift = (int)(Hash.Cell(new Int3(course, 0, 0), 19) % (uint)w); // courses don't line up, like laid sheets
-        uint sheet = Hash.Cell(new Int3(Across(p.X + shift, w), course, Across(p.Z + shift, w)), 17);
+        int shift = (int)(Hash.Of(19, course, 0, 0) % (uint)w); // courses don't line up, like laid sheets
+        uint sheet = (uint)Hash.Of(17, Across(p.X + shift, w), course, Across(p.Z + shift, w));
         if (sheet % 1000 >= (Kit?.PanelShare ?? 0.2f) * 1000f) return Colors[0];
         return Colors[1 + (sheet >> 10) % (uint)(Colors.Length - 1)];
     }
@@ -158,6 +135,8 @@ public sealed class Kit
     public string Name = "";
     public Faction Faction;
     public Rgb Light = new(255, 220, 170);
+    /// <summary>The mood this kit's lights keep (warm, dying, hostile, cold, sealed), or empty to leave them as built. See PoiLights.</summary>
+    public string Mood = "";
     public List<PaletteEntry> Palette = new();
     public Dictionary<char, short> Symbols = new();
     public List<ModuleTemplate> Modules = new();
@@ -167,8 +146,20 @@ public sealed class Kit
     /// <summary>How the second and later colours of a wall, roof or floor show: as sheets this wide and tall (cells), on this share of them.</summary>
     public int PanelWidth = 8, PanelHeight = 4;
     public float PanelShare = 0.2f;
-    /// <summary>What a building of this kit wears outside: the course at the ground, the top of its walls, the frame of a door. See <see cref="Facade"/>.</summary>
+    /// <summary>
+    /// What a building of this kit wears outside: the course at the ground, the top of its walls, and the frame of a
+    /// door to the outside: only in the building's own trim (its coping), and only where the style calls for one;
+    /// null for none. Never a hazard colour: hazard stripes are a dangerous opening's own (a blast door's). See <see cref="Facade"/>.
+    /// </summary>
     public Rgb? BaseCourse, Coping, DoorFrame;
+    /// <summary>What its facade line said of door frames: "trim" or "none".</summary>
+    public string DoorFrameRule = "";
+    /// <summary>What its faces are finished in, by material, role and side (its "finish" lines; data/finishes.txt has the defaults).</summary>
+    public readonly FinishTable Finishes = new();
+    /// <summary>"rooms keep": every room keeps the kit's own finishes, whatever it is for (an alien or faction kit's rooms are not carpeted offices).</summary>
+    public bool KeepRooms;
+    /// <summary>"alien": built by no one human; its finishes' alien conditions hold.</summary>
+    public bool Alien;
 
     public PaletteEntry Entry(short i) => Palette[i];
     public PaletteEntry? BySymbol(char c) => Symbols.TryGetValue(c, out short i) ? Palette[i] : null;
@@ -181,7 +172,9 @@ public sealed class Kit
 ///   kit vharn
 ///   faction vharn
 ///   panels 8 4 0.25              (sheets of a wall's other colours: wide, tall, share)
-///   facade 1a0c18 cdb98f cdb98f  (base course, coping, door frame)
+///   facade 1a0c18 cdb98f trim    (base course, coping, door frame: trim, the coping's colour, or none)
+///   finish chitin wall out:chitin in:chitin   (what faces are finished in; see data/finishes.txt)
+///   rooms keep                   (rooms keep the kit's finishes, whatever they are for)
 ///   palette
 ///     #  cube  chitin  3d1d36|46213e  wall
 ///   module vh_gullet
@@ -274,8 +267,9 @@ public static class KitParser
             {
                 case "kit": kit.Id = parts[1]; break;
                 case "name": kit.Name = string.Join(' ', parts.Skip(1)); break;
-                case "faction": kit.Faction = ParseEnum<Faction>(parts[1], Error); break;
+                case "faction": kit.Faction = Factions.TryData(parts[1], out Faction kf, out string kwhy) ? kf : throw Error(kwhy); break;
                 case "light": kit.Light = Rgb.Parse(parts[1]); break;
+                case "mood": kit.Mood = parts[1]; break;
                 case "palette": inPalette = true; break;
                 case "panels":
                     kit.PanelWidth = int.Parse(parts[1], CultureInfo.InvariantCulture);
@@ -285,9 +279,19 @@ public static class KitParser
                 case "facade":
                     kit.BaseCourse = Rgb.Parse(parts[1]);
                     kit.Coping = Rgb.Parse(parts[2]);
-                    kit.DoorFrame = Rgb.Parse(parts[3]);
+                    // A door to the outside is framed in the building's own trim or not at all, never in a colour of its own.
+                    kit.DoorFrameRule = parts[3];
+                    kit.DoorFrame = parts[3] switch
+                    {
+                        "trim" => kit.Coping,
+                        "none" => null,
+                        _ => throw Error($"facade's door frame is 'trim' (the coping's colour) or 'none', not '{parts[3]}'"),
+                    };
                     break;
                 case "cap": kit.CapEntry = Symbol(kit, parts[1][0], Error); break;
+                case "finish": kit.Finishes.ParseLine(parts, Error); break;
+                case "rooms": kit.KeepRooms = parts.Length > 1 && parts[1] == "keep"; break;
+                case "alien": kit.Alien = true; break;
                 case "module":
                     draft = new ModuleDraft { Line = lineNo };
                     draft.T.Id = parts[1];

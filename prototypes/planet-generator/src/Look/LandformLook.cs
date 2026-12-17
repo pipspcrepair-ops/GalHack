@@ -45,7 +45,7 @@ public static class LandformLook
             rgba[p * 4] = rgb[p * 3];
             rgba[p * 4 + 1] = rgb[p * 3 + 1];
             rgba[p * 4 + 2] = rgb[p * 3 + 2];
-            rgba[p * 4 + 3] = map.Sample(map.Elevation, (px + 0.5) * sx, (py + 0.5) * sy) < 0f ? (byte)255 : (byte)0;
+            rgba[p * 4 + 3] = map.AboveSea((px + 0.5) * sx, (py + 0.5) * sy) < 0f ? (byte)255 : (byte)0;
         }
         return rgba;
     }
@@ -65,7 +65,7 @@ public static class LandformLook
             for (int px = 0; px < width; px++)
             {
                 double x = (px + 0.5) * sx, y = (py + 0.5) * sy;
-                float e = map.Sample(map.Elevation, x, y);
+                float e = map.AboveSea(x, y);
                 Rgb col;
                 if (e < 0f) col = Rgb.Lerp(shallow, sea, Mathx.Smooth(0f, 60f, -e));
                 else
@@ -75,8 +75,8 @@ public static class LandformLook
                     for (int i = 0; i < blend.Count; i++) col += Color(blend.LandformAt(i)) * blend.WeightAt(i);
                     // Relief shading from the north-west.
                     float d = (float)map.CellSize;
-                    float gx = Math.Max(0f, map.Sample(map.Elevation, x + d, y)) - Math.Max(0f, map.Sample(map.Elevation, x - d, y));
-                    float gy = Math.Max(0f, map.Sample(map.Elevation, x, y + d)) - Math.Max(0f, map.Sample(map.Elevation, x, y - d));
+                    float gx = Math.Max(0f, map.AboveSea(x + d, y)) - Math.Max(0f, map.AboveSea(x - d, y));
+                    float gy = Math.Max(0f, map.AboveSea(x, y + d)) - Math.Max(0f, map.AboveSea(x, y - d));
                     float shade = Math.Clamp(1f + (gx + gy) * -0.012f, 0.55f, 1.3f);
                     col *= shade;
                 }

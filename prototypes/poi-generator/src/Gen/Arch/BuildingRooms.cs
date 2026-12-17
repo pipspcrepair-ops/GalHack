@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace PoiGenerator.Gen;
 
-/// <summary>Rooms and features of a building: purposes, doors, furniture, keycards, breaches, caverns, roofs.</summary>
+/// <summary>Rooms and features of a building: purposes, doors, furniture, breaches, caverns, roofs.</summary>
 public sealed partial class Building
 {
     // ---- purposes ------------------------------------------------------------------------
@@ -118,11 +118,30 @@ public sealed partial class Building
 
     static IEnumerable<RoomPlan> Neighbours(RoomPlan r) => r.Adj.Concat(r.Across).Where(n => !n.Secret).Distinct();
 
+    /// <summary>How far a room stands from the middle of its storey's plan, as a share of the plan's half size (0 the middle, 1 its edge).</summary>
+    float ToMiddle(RoomPlan r) => ToMiddle(r.Storey, r.Mid.x, r.Mid.z);
+
+    float ToMiddle(int storey, float px, float pz)
+    {
+        var foot = _foot[storey];
+        int x0 = W, x1 = 0, z0 = D, z1 = 0;
+        for (int z = 0; z < D; z++)
+            for (int x = 0; x < W; x++)
+                if (foot[x, z]) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); z0 = Math.Min(z0, z); z1 = Math.Max(z1, z); }
+        return Math.Max(Math.Abs(px - (x0 + x1) / 2f) / Math.Max(1f, (x1 - x0) / 2f), Math.Abs(pz - (z0 + z1) / 2f) / Math.Max(1f, (z1 - z0) / 2f));
+    }
+
     float Score(RoomPlan r, RoomDef def)
     {
         float s = 0f;
         int w = Math.Max(r.Width, r.Depth);
         s += w >= def.WMin && w <= def.WMax + 2 ? 2f : -0.5f * (w < def.WMin ? def.WMin - w : w - def.WMax);
+        // Its floor area as a room of its purpose has (data/rooms.txt "area", from the references): a cell block isn't a cupboard.
+        if (def.AMax > 0)
+        {
+            float a = r.Area;
+            s += a >= def.AMin * 0.75f && a <= def.AMax * 1.5f ? 2f : -6f * (a < def.AMin ? (def.AMin - a) / def.AMin : (a - def.AMax) / def.AMax);
+        }
         if (def.Kind == ModuleKind.Hall && r.Area >= 60) s += 1.5f;
         float toCore = (Math.Abs(r.Mid.x - (Cx + 2)) + Math.Abs(r.Mid.z - Zs)) / (W + D), toEntrance = r.Mid.x / W;
         switch (def.Prefer)
@@ -130,6 +149,7 @@ public sealed partial class Building
             case "entrance": s += Hut ? -toCore * 3f : -toEntrance * 4f; break;
             case "end": s += toCore * 3f + toEntrance * 1.5f; break;
             case "core": s -= toCore * 3f; break;
+            case "middle": s -= ToMiddle(r) * 12f; break;
         }
         foreach (var n in Neighbours(r))
         {
@@ -196,7 +216,9 @@ public sealed partial class Building
         foreach (var (x, z) in new[] { spot.a, spot.b })
         {
             plan.K[x, z] = DoorK; // a doorway from now on: never a jamb, never another room's corridor
-            for (int k = 0; k < 3; k++) cells.Add(L(x, plan.Y + k, z));
+            for (int k = 0; k < DoorSize.Tall; k++) cells.Add(L(x, plan.Y + k, z));
+            // The wall closes over the standard door, up to the storey's ceiling.
+            for (int k = DoorSize.Tall; k < Pitch - 1; k++) C.Set(L(x, plan.Y + k, z), InnerWall(L(x, plan.Y + k, z)));
         }
         return C.AddDoorway(cells, R(DirOf(spot.d)), from, to);
     }
@@ -217,7 +239,7 @@ public sealed partial class Building
                 var spots = DoorSpots(plan, r, (x, z) => K[x, z] == Corr);
                 if (spots.Count == 0) continue;
                 var mid = r.Mid;
-                var spot = spots.OrderBy(s => Math.Abs(s.a.x + 0.5f - mid.x) + Math.Abs(s.a.z + 0.5f - mid.z) + Rng.Float(0f, 1.5f)).First();
+                var spot = spots.OrderBy(s => Math.Abs(s.a.x + 0.5f - mid.x) + Math.Abs(s.a.z + 0.5f - mid.z) + Rng.Range(0f, 1.5f)).First();
                 r.Door = MakeDoor(plan, spot, plan.Corridor, r.Module);
                 reached.Add(r);
             }
@@ -254,8 +276,8 @@ public sealed partial class Building
                 C.Modules[r.Module].Shape.Occupied.Clear();
             }
             // Rooms that belong together get a door between them, as well as their own.
-            foreach (var r in plan.Rooms.Where(r => !r.Secret && r.Door >= 0 && r.Def?.Lock == null))
-                foreach (var n in r.Adj.Where(n => !n.Secret && !n.Walled && n.Def != null && n.Def.Lock == null && r.Module < n.Module))
+            foreach (var r in plan.Rooms.Where(r => !r.Secret && r.Door >= 0 && r.Def?.Secure != true))
+                foreach (var n in r.Adj.Where(n => !n.Secret && !n.Walled && n.Def != null && !n.Def.Secure && r.Module < n.Module))
                 {
                     if (!(r.Def!.Near.Contains(n.Def!.Id) || n.Def.Near.Contains(r.Def.Id)) || !Rng.Chance(0.6f)) continue;
                     var spots = DoorSpots(plan, r, (x, z) => plan.R[x, z] == plan.Rooms.IndexOf(n));
@@ -313,10 +335,7 @@ public sealed partial class Building
         Int3 front = L(spot.a.x + dx, y, spot.a.z + dz), front2 = L(spot.b.x + dx, y, spot.b.z + dz);
         secret.TellCells.Add(front);
         secret.TellCells.Add(front2);
-        secret.Tells.Add("cracked wall panel, a shade off the rest");
-        secret.Tells.Add("a draft through the cracks");
-        secret.Tells.Add("scuff marks on the floor in front");
-        secret.Tells.Add("the plan has a gap here no door explains");
+        secret.Tells.AddRange(SecretRoom.Usual);
         C.Set(front, new Block(BlockType.Scorch, Material.Ash, new Rgb(0x3a, 0x30, 0x28), Role.Story, Dir.North, 2));
         C.X.Sounds.Add(new SoundHook("draft", front2 + Int3.Up, 0.6f, r.Storey));
         C.X.Secrets.Add(secret);
@@ -525,9 +544,13 @@ public sealed partial class Building
             C.Slots.Add(new Slot { Kind = SlotKind.Terminal, Cell = L(c.x, y, c.z), Module = r.Module, Sure = true });
             terms--;
         }
-        if (def.Has("core") && Fam.Core == CoreRule.Owned && C.CoreModule < 0 && Spec.MayHoldCore)
+        // A program with a core vault keeps its core there (rule E5, owner 13 Nov), whatever other core room came first.
+        bool coreVault = def.Id == "core-vault";
+        if (def.Has("core") && Fam.Core == CoreRule.Owned && (C.CoreModule < 0 || coreVault) && Spec.MayHoldCore)
         {
-            var spot = interior.Where(c => !Perimeter(c) && !keep.Contains(c)).OrderBy(c => Math.Abs(c.x - r.Mid.x) + Math.Abs(c.z - r.Mid.z)).FirstOrDefault();
+            if (coreVault) C.Slots.RemoveAll(s => s.Kind == SlotKind.Core);
+            // (In a core vault, the spot nearest the middle of the plan: the core sits deep in the base.)
+            var spot = interior.Where(c => !Perimeter(c) && !keep.Contains(c)).OrderBy(c => coreVault ? ToMiddle(r.Storey, c.x, c.z) : Math.Abs(c.x - r.Mid.x) + Math.Abs(c.z - r.Mid.z)).FirstOrDefault();
             if (spot != default) needsAccess.Add(spot);
             if (spot != default && Take(spot))
             {
@@ -548,7 +571,7 @@ public sealed partial class Building
         // Islands: rows of pods or beds with aisles, tables in the middle.
         if (def.Island.Count > 0 && r.Width >= 6 && r.Depth >= 5)
         {
-            string island = def.Island[Rng.Range(0, def.Island.Count)];
+            string island = def.Island[Rng.Below(def.Island.Count)];
             foreach (var c in interior.OrderBy(c => c.z).ThenBy(c => c.x))
             {
                 bool deep = true;
@@ -606,72 +629,13 @@ public sealed partial class Building
         _ => S.Kit.Light,
     };
 
-    // ---- keycards ----------------------------------------------------------------------
+    // ---- blast doors -------------------------------------------------------------------
 
-    static readonly string[] Clearances = { "staff", "science", "security", "command" };
-
-    /// <summary>
-    /// Secure rooms get locked doors; each clearance's keycard lies in a room you can reach with
-    /// every lock still shut, on the same storey or above, where someone would have carried it.
-    /// </summary>
-    void Locks()
+    /// <summary>A room whose library entry says so gets a blast door: heavy to look at, opened by hand like the rest.</summary>
+    void Blasts()
     {
-        var all = _plans.Values.SelectMany(p => p.Rooms).Where(r => !r.Secret && r.Def != null && r.Door >= 0 && r.Module >= 0).ToList();
-        var locked = new List<(RoomPlan Room, string Clearance)>();
-        foreach (var r in all)
-        {
-            string? c = r.Def!.Lock;
-            if (r.Def.Id == "vault") c ??= "command";
-            if (c == null) continue;
-            locked.Add((r, c));
-            C.X.Locks.Add(new DoorLock { Doorway = r.Door, Clearance = c, Blast = r.Def.Blast });
-        }
-        if (locked.Count == 0) return;
-        // What can be walked to with every lock shut.
-        var lockedDoors = new HashSet<int>(locked.Select(l => l.Room.Door));
-        var shut = new HashSet<(int, int)>(lockedDoors.Select(i => (C.Doorways[i].ModuleA, C.Doorways[i].ModuleB)));
-        var adj = new Dictionary<int, List<int>>();
-        foreach (var (a, b) in C.Edges)
-        {
-            if (shut.Contains((a, b)) || shut.Contains((b, a))) continue;
-            (adj.TryGetValue(a, out var la) ? la : adj[a] = new List<int>()).Add(b);
-            (adj.TryGetValue(b, out var lb) ? lb : adj[b] = new List<int>()).Add(a);
-        }
-        var open = new HashSet<int> { Out.EntranceModule };
-        var q = new Queue<int>();
-        q.Enqueue(Out.EntranceModule);
-        while (q.Count > 0)
-        {
-            int m = q.Dequeue();
-            if (!adj.TryGetValue(m, out var next)) continue;
-            foreach (int n in next) if (open.Add(n)) q.Enqueue(n);
-        }
-        foreach (string clearance in Clearances)
-        {
-            var doors = locked.Where(l => l.Clearance == clearance).ToList();
-            if (doors.Count == 0) continue;
-            int shallowest = doors.Max(l => l.Room.Storey);
-            var candidates = all.Where(r => open.Contains(r.Module) && !locked.Any(l => l.Room == r))
-                .OrderByDescending(r => r.Storey >= shallowest ? 1 : 0).ThenByDescending(r => r.Def!.Has("keyspot") ? 2 : 0)
-                .ThenBy(r => Math.Abs(r.Storey - shallowest)).ThenBy(_ => Rng.Float()).ToList();
-            if (candidates.Count == 0) continue;
-            foreach (var room in candidates)
-            {
-                var plan = _plans[room.Storey];
-                int y = plan.Y;
-                Int3? spot = null;
-                foreach (var (x, z) in room.Cells.OrderBy(c => Rng.Float()))
-                {
-                    Int3 p = L(x, y, z);
-                    if (C.Get(p).IsAir && !C.Get(p + Int3.Down).IsAir && !C.Slots.Any(s => s.Cell == p) && !C.Doorways.Any(d => d.Cells.Any(dc => dc.Manhattan(p) <= 2))) { spot = p; break; }
-                }
-                if (spot is not Int3 sp) continue;
-                C.Set(sp, new Block(BlockType.Remains, Material.Cloth, new Rgb(0x7a, 0x74, 0x64), Role.Story, R(Dir.North), 2));
-                C.X.Keys.Add(new KeyCard { Clearance = clearance, Cell = sp, Module = room.Module, On = "remains" });
-                C.X.Story.Add(new StoryProp("keycard", sp, $"A {clearance} keycard, still clipped to what's left of its owner."));
-                break;
-            }
-        }
+        foreach (var r in _plans.Values.SelectMany(p => p.Rooms).Where(r => !r.Secret && r.Def is { Blast: true } && r.Door >= 0 && r.Module >= 0))
+            C.X.BlastDoors.Add(r.Door);
     }
 
     // ---- below ground ------------------------------------------------------------------
@@ -716,7 +680,7 @@ public sealed partial class Building
                 if (k == 0) C.X.CorridorCells.Remove(p);
             }
         int len = Rng.Between(12, 20);
-        float phase = Rng.Float(0f, 6.28f);
+        float phase = Rng.Range(0f, 6.28f);
         for (int t = 2; t < len; t++)
         {
             float u = t / (float)len;
@@ -826,14 +790,14 @@ public sealed partial class Building
             {
                 Int3 lip = L(x, -1, z0 + dz);
                 var b = C.Get(lip);
-                if (b.Role == Role.Floor && Hash.Cell(lip, 91) % 3 == 0)
+                if (b.Role == Role.Floor && Hash.Of(91, lip.X, lip.Y, lip.Z) % 3 == 0)
                 {
                     b.Color = b.Color.Lerp(new Rgb(0x2a, 0x24, 0x20), 0.5f);
                     C.Set(lip, b);
                 }
                 Int3 top = lip + Int3.Up;
                 bool onSlope = dz is 0 or 1 && x >= x0 - 1 && x <= x0 + rise + 1;
-                if (!onSlope && C.Get(top).IsAir && !C.Occ.Contains(top) && !C.Get(lip).IsAir && Hash.Cell(top, 92) % 5 == 0 && !breach.Cells.Contains(lip))
+                if (!onSlope && C.Get(top).IsAir && !C.Occ.Contains(top) && !C.Get(lip).IsAir && Hash.Of(92, top.X, top.Y, top.Z) % 5 == 0 && !breach.Cells.Contains(lip))
                     C.Set(top, new Block(BlockType.Rubble, Material.Rock, rubble, Role.Debris));
             }
         breach.SurfaceCell = L(x0 + rise, 0, z0);
@@ -908,7 +872,7 @@ public sealed partial class Building
                 {
                     if (InFoot(s, x, z) || !InFoot(s - 1, x, z)) continue;
                     bool edge = InFoot(s, x + 1, z) || InFoot(s, x - 1, z) || InFoot(s, x, z + 1) || InFoot(s, x, z - 1);
-                    uint h = Hash.Cell(new Int3(x, s, z), 617);
+                    uint h = (uint)Hash.Of(617, x, s, z);
                     if (!(edge && h % 3 == 0) && h % 11 != 0) continue;
                     Int3 at = L(x, WalkY(s), z);
                     if (C.Get(at - Int3.Up).IsAir || !C.Get(at).IsAir || C.Occ.Contains(at)) continue;
@@ -925,7 +889,7 @@ public sealed partial class Building
     void BrokenCrown(int y)
     {
         var steel = new Rgb(0x4a, 0x4c, 0x50);
-        float slope = Rng.Float(-0.8f, 0.8f), cut = Rng.Float(0.3f, 0.55f) * Wm;
+        float slope = Rng.Range(-0.8f, 0.8f), cut = Rng.Range(0.3f, 0.55f) * Wm;
         bool west = Rng.Chance(0.5f);
         bool Torn(int x, int z) => (west ? Wm - 1 - x : x) + slope * (z - Zm) > cut;
         bool Clear(int x, int z) => !(x >= Cx - 3 && x <= CoreEnd + 3 && z <= Zs + 4) && !(P.Roof == "pad" && Math.Abs(x - Math.Min(Wm - 6, Wm * 3 / 4)) <= 5 && Math.Abs(z - (Zs + 4)) <= 5)
@@ -937,7 +901,7 @@ public sealed partial class Building
                 Int3 roof = L(x, y - 1, z);
                 if (C.Get(roof).IsAir) continue;
                 bool edge = !InFoot(Top, x - 1, z) || !InFoot(Top, x + 1, z) || !InFoot(Top, x, z - 1) || !InFoot(Top, x, z + 1);
-                uint h = Hash.Cell(new Int3(x, Top, z), 501);
+                uint h = (uint)Hash.Of(501, x, Top, z);
                 if (x % 4 == 0 && z % 4 == 0)
                 {
                     // A girder, taller the further into the torn side, with a stub of slab at its head.

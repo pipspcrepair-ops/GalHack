@@ -54,7 +54,7 @@ public sealed class Ship
         if (body.Kind == BodyKind.Vessel)
         {
             Spec = new StructureVessel(structure, world.Handling);
-            Flight = new HandlingFlight(Spec, world.Handling);
+            Flight = new HandlingFlight(Spec, world.Handling) { Base = structure.Mode == CoreMode.Base };
         }
         Seat = StructureBridge.SeatOf(structure);
     }
@@ -72,8 +72,8 @@ public sealed class Ship
             Label = s.Name,
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
+            Inertia = mass.Inertia,
             DragArea = StructureBridge.DragArea(s),
-            Class = StructureBridge.ClassOf(new StructureVessel(s, world.Handling)),
             Shape = StructureBridge.ShapeOf(s),
             Position = at,
             Rotation = MathX.Yaw(heading),
@@ -162,7 +162,7 @@ public sealed class Ship
                 owner.AddChild(Fx);
                 Fx.Setup(this);
             }
-            if (Interior.Count > 0) owner.AddChild(CabinLight());
+            if (Interior.Cells().Any()) owner.AddChild(CabinLight());
         }
         Cabin = CabinWorld.Create("CabinWorld");
         owner.AddChild(Cabin);
@@ -212,6 +212,7 @@ public sealed class Ship
     /// </summary>
     public void ApplyEdits()
     {
+        foreach (var (anchor, _) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) World.Physics.NotifyChanged(RegionOf(new[] { Structure.ChunkOf(anchor) })); // a door's swing is no edit
         if (Structure.DirtyChunks.Count == 0) return;
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
@@ -225,6 +226,7 @@ public sealed class Ship
             MassProperties mass = StructureBridge.Mass(Structure);
             Body.Mass = mass.Mass;
             Body.CenterOfMass = mass.CenterOfMass;
+            Body.Inertia = mass.Inertia;
             Body.Shape = StructureBridge.ShapeOf(Structure);
             if (Binding is FreeBinding free)
             {
@@ -307,11 +309,9 @@ public sealed class Ship
         return (report.Destroyed, wrecks);
     }
 
-    /// <summary>The cells that mount the port engine pod to the hull: shoot these and the pod comes off.</summary>
-    public static readonly Int3[] PortPodMount =
-    {
-        new(-4, 1, 6), new(-4, 2, 6), new(-4, 3, 6), new(-3, 1, 6), new(-3, 2, 6), new(-3, 3, 6),
-    };
+    /// <summary>The Shuttle's pylons that mount its engine pods to the hull: shoot one and its pod comes off.</summary>
+    public static readonly Int3[] PortPodMount = { new(-4, 0, 2), new(-4, 1, 2), new(-4, 0, 3), new(-4, 1, 3) },
+        StarboardPodMount = { new(3, 0, 2), new(3, 1, 2), new(3, 0, 3), new(3, 1, 3) };
 
     /// <summary>
     /// Makes a body for a section that has just been split off this structure (it has the same
@@ -397,7 +397,7 @@ public sealed class Ship
         {
             float bm = Units.Kilograms(s.StatsOf(b).Mass);
             m += bm;
-            p += bm * body.PointVelocity(body.ToParent(StructureBridge.CellCenter(s, cell)));
+            p += bm * body.PointVelocity(body.ToParent(StructureBridge.BlockCenter(s, cell, b)));
         }
         mass = (float)m;
         return p;

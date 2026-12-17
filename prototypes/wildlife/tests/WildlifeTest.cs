@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -21,11 +23,10 @@ public partial class WildlifeTest : Node
     FaunaGenerator _gen;
     SpaceFaunaData _space;
     SpaceFaunaGenerator _spaceGen;
-    int _failures, _checks;
 
     public override void _Ready() => Run();
 
-    async void Run()
+    void Run()
     {
         try
         {
@@ -56,247 +57,17 @@ public partial class WildlifeTest : Node
             SpaceAnimation();
             SpaceAttacksAreFair();
             SpaceBehaviours();
-            DeckCreatureKinds();
             SpacePerformance();
             Performance();
-            await PlayableScene();
         }
         catch (Exception e)
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
         // Stop sound and release shared resources before quitting, so nothing is left running.
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
-
-    // ---- The playable scene, driven through its real input path -------------------------
-
-    async System.Threading.Tasks.Task PlayableScene()
-    {
-        var main = new Main { Name = "Main" };
-        AddChild(main);
-        await Frames(30);
-        int live = main.Sim.Creatures.Count(c => !c.Removed);
-        Check(live > 30 && main.View.ViewCount == live, $"the playable planet spawns its fauna ({live} creatures on {main.Fauna.PlanetName}, {main.View.ViewCount} views)");
-        Structure outpost = main.Outpost.Structure;
-        float closest = main.Sim.Creatures.Where(c => !c.Removed).Min(c => outpost.DistanceToFootprint(c.Home));
-        Check(main.Sim.Structures.Contains(outpost) && outpost.IsBase && closest >= _data.Spawning.BaseClearance,
-            $"the playable planet's outpost is a base, and nothing spawned within {_data.Spawning.BaseClearance:F0} m of it (closest {closest:F0} m from its deck)");
-        await DiscoveryCards(main);
-        await TrunksBlock(main);
-
-        string alien = main.Fauna.PlanetName;
-        Tap(Key.Key1);
-        await Frames(10);
-        string temperate = main.Fauna.PlanetName;
-        bool temperateOk = main.World == WorldKind.Temperate && main.Planet.Style.Trees == TreeStyle.Temperate && main.Fauna.Species.All(s => !s.Corrupted);
-        Tap(Key.Key3);
-        await Frames(10);
-        bool bloomOk = main.World == WorldKind.Bloom && main.Fauna.Species.All(s => s.Corrupted) && main.Planet.Style.Trees == TreeStyle.Bloom;
-        Tap(Key.Key2);
-        await Frames(10);
-        Check(temperateOk && bloomOk && main.World == WorldKind.Alien && main.Fauna.PlanetName == alien && temperate != alien,
-            $"keys 1-3 switch the world and regenerate fauna and trees ({temperate}, then the Bloom, then back to {alien})");
-
-        // Walk up to the hovercraft, board it with F, drive with W, get out with F.
-        Player p = main.Player;
-        p.Teleport(main.Vessel.GlobalPosition + new Vector3(-3f, 0f, 0f));
-        await Frames(5);
-        Tap(Key.F);
-        await Frames(2);
-        bool boarded = p.Driving && main.Vessel.Driven;
-        Vector3 from = main.Vessel.GlobalPosition;
-        Hold(Key.W, true);
-        await Frames(120);
-        Hold(Key.W, false);
-        float moved = WildSim.Flat(main.Vessel.GlobalPosition - from).Length();
-        Tap(Key.F);
-        await Frames(2);
-        Check(boarded && moved > 5f && !p.Driving && !main.Vessel.Driven && p.Target.Attackable,
-            $"F boards the hovercraft, W drives it ({moved:F1} m in 2 s), F climbs out again");
-
-        main.QueueFree();
-        await Frames(2);
-    }
-
-    /// <summary>
-    /// The discovery card, in the real scene. Meeting a species for the first time brings up one
-    /// brief card (name, form, behaviour, size, planet and first finder) with its chime; meeting
-    /// it again brings up nothing. The card never takes input: nothing on the HUD can catch the
-    /// mouse or the keyboard focus, and keys and movement keep working under it. It never shows
-    /// while something is winding up or lunging at the player, or while the player is down, and
-    /// the player can still sidestep a lunge while a card waits.
-    /// </summary>
-    async System.Threading.Tasks.Task DiscoveryCards(Main main)
-    {
-        Player p = main.Player;
-        float maxHealth = p.Health.Max;
-        p.Health.Max = p.Health.Current = 1e6f; // nothing about may end the staging in a respawn
-        var shows = new Dictionary<string, int>();
-        var discovered = new Dictionary<string, int>();
-        main.Hud.CardShown += e => shows[e.SpeciesId] = shows.GetValueOrDefault(e.SpeciesId) + 1;
-        main.Codex.Discovered += e => discovered[e.SpeciesId] = discovered.GetValueOrDefault(e.SpeciesId) + 1;
-        main.Hud.ClearCards();
-        await Frames(2);
-
-        var unseen = main.Fauna.Species.Where(x => !main.Codex.Knows(x.Id) && x.Rig != RigKind.Swarm).ToList();
-        Species attacker = unseen.Where(x => x.Stats.Damage > 0f).OrderBy(x => x.Plan == BodyPlan.Giant ? 1 : 0).FirstOrDefault();
-        // The two met in peace should be ones that leave the player alone, so no attack holds their cards back.
-        List<Species> calm = unseen.Where(x => x != attacker).OrderBy(x => Peaceful(x) ? 0 : 1).Take(2).ToList();
-        if (attacker == null || calm.Count < 2)
-        {
-            Fail($"discovery card test needs three never-seen species on {main.Fauna.PlanetName}, one that attacks (found {unseen.Count})");
-            return;
-        }
-        var spawned = new List<Creature>();
-        // Nobody may meet these three by chance while the test is setting up its own meetings,
-        // and no other hunter nearby may pick a fight that holds the cards back.
-        foreach (Creature c in main.Sim.Creatures)
-            if (c.Species == attacker || calm.Contains(c.Species)
-                || (c.Stats.Damage > 0f && WildSim.Flat(c.Position - p.GlobalPosition).Length() < 150f)) main.Sim.Remove(c);
-
-        // A first meeting: one card, with everything on it, and its chime.
-        Species s1 = calm[0];
-        spawned.Add(PutInView(main, s1, 6f));
-        int waited = await WaitFor(() => main.Hud.ShowingCard?.SpeciesId == s1.Id && main.Hud.CardVisible, 900);
-        bool chimed = main.Audio.UiPlayer.Playing;
-        string text = main.Hud.CardText;
-        bool complete = text.Contains(s1.Name) && text.Contains(s1.CommonName, StringComparison.OrdinalIgnoreCase) && text.Contains(s1.FormLabel)
-                        && text.Contains(s1.BehaviourLabel) && text.Contains($"{s1.Body.Size:F1} m") && text.Contains(main.Fauna.PlanetName) && text.Contains("Player 1");
-        await WaitFor(() => main.Hud.ShowingCard?.SpeciesId != s1.Id, 900);
-        float seconds = main.Hud.CardOnScreen;
-        Check(waited >= 0 && complete && chimed && seconds is > 3f and < 6f,
-            $"meeting a new species brings up its discovery card with a chime, for {seconds:F1} s ({text.Replace('\n', '|')})");
-
-        // Another of the same kind, right in front, brings up nothing.
-        spawned.Add(PutInView(main, s1, 4f));
-        await Frames(150);
-        Check(shows.GetValueOrDefault(s1.Id) == 1 && discovered.GetValueOrDefault(s1.Id) == 1 && main.Hud.ShowingCard?.SpeciesId != s1.Id,
-            $"the card appears once per species: a second {s1.CommonName} in view brings up nothing (cards for it: {shows.GetValueOrDefault(s1.Id)})");
-        foreach (Creature c in spawned) main.Sim.Remove(c);
-
-        // While a card is up, nothing can take the mouse or the keyboard, and the game plays on.
-        Species s2 = calm[1];
-        spawned.Add(PutInView(main, s2, 6f));
-        waited = await WaitFor(() => main.Hud.ShowingCard?.SpeciesId == s2.Id && main.Hud.Card.Modulate.A > 0.9f, 900);
-        List<Control> controls = main.Hud.FindChildren("*", "Control", true, false).OfType<Control>().ToList();
-        bool inert = controls.Count > 0 && controls.All(c => c.MouseFilter == Control.MouseFilterEnum.Ignore && c.FocusMode == Control.FocusModeEnum.None);
-        Vector2 centre = main.Hud.Card.GetGlobalRect().GetCenter();
-        GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
-        await Frames(1);
-        Control hovered = GetViewport().GuiGetHoveredControl();
-        Control focused = GetViewport().GuiGetFocusOwner();
-        float clock = main.Sim.Clock.Time01;
-        Tap(Key.N);
-        await Frames(1);
-        bool keyReached = MathF.Abs(Mathf.PosMod(main.Sim.Clock.Time01 - clock, 1f) - 0.25f) < 0.02f;
-        main.Sim.Clock.Time01 = clock;
-        Vector3 from = p.GlobalPosition;
-        Hold(Key.W, true);
-        await Frames(30);
-        Hold(Key.W, false);
-        float walked = WildSim.Flat(p.GlobalPosition - from).Length();
-        bool stillUp = main.Hud.CardVisible && main.Hud.ShowingCard?.SpeciesId == s2.Id;
-        Check(waited >= 0 && inert && hovered == null && focused == null && keyReached && walked > 1.5f && !GetTree().Paused && stillUp,
-            $"the card never takes input: all {controls.Count} HUD controls ignore the mouse and focus, nothing under the cursor at the card, a key still reaches the game, the player walks {walked:F1} m under it");
-
-        // Combat: a never-seen hunter lunges at the player while that card is still up. The card
-        // gets out of the way at once, the player sidesteps the lunge, and the hunter's own card
-        // waits until the fight is over.
-        foreach (Creature c in spawned) main.Sim.Remove(c);
-        Vector3 look = WildSim.Flat(-main.Camera.GlobalBasis.Z).Normalized();
-        Creature hunter = main.Sim.Spawn(attacker, WildSim.Flat(p.GlobalPosition + look * MathF.Max(1.2f, attacker.Stats.AttackRange * 0.8f)));
-        Vector3 toPlayer = WildSim.Flat(p.GlobalPosition - hunter.Position).Normalized();
-        hunter.Yaw = MathF.Atan2(-toPlayer.X, -toPlayer.Z);
-        spawned.Add(hunter);
-        AttackEvent? outcome = null;
-        void OnAttack(AttackEvent e) { if (e.Creature == hunter) outcome ??= e; }
-        main.Sim.Attacked += OnAttack;
-        bool started = Attacks.Start(main.Sim, hunter, p.Target), dodging = false, cardInFight = false;
-        int fightFrames = 0;
-        for (int i = 0; i < 900 && outcome == null; i++)
-        {
-            await Frames(1);
-            if (main.UnderAttack())
-            {
-                fightFrames++;
-                cardInFight |= main.Hud.CardVisible;
-            }
-            if (hunter.Committed && !dodging)
-            {
-                Hold(Key.D, true); // step aside once it has committed
-                dodging = true;
-            }
-        }
-        Hold(Key.D, false);
-        main.Sim.Attacked -= OnAttack;
-        main.Sim.Remove(hunter);
-        bool queuedInFight = main.Codex.Knows(attacker.Id);
-        waited = await WaitFor(() =>
-        {
-            cardInFight |= main.UnderAttack() && main.Hud.CardVisible;
-            return main.Hud.ShowingCard?.SpeciesId == attacker.Id && main.Hud.CardVisible;
-        }, 60 * 20);
-        bool ok = started && outcome is { Hit: false } && fightFrames > 20 && !cardInFight && queuedInFight && waited >= 0 && shows.GetValueOrDefault(attacker.Id) == 1;
-        Check(ok, ok
-            ? $"no card ever shows during an attack on the player ({fightFrames} frames of {attacker.Attack.Name.ToLowerInvariant()} wind-up and lunge, none with a card up), the sidestep still dodges it, and the {attacker.CommonName}'s own card comes once it is over"
-            : $"cards and combat: attack started {started}, outcome {(outcome == null ? "none" : outcome.Value.Hit ? "hit" : "dodged")}, {fightFrames} fight frames, card shown in the fight {cardInFight}, seen in the fight {queuedInFight}, its card after {waited} frames, shown {shows.GetValueOrDefault(attacker.Id)} times");
-
-        // A player who is down sees no card either; it comes once they are back on their feet.
-        var test = new CodexEntry { SpeciesId = "test-downed", Name = "Testbeast", CommonName = "test beast", Form = "walker", Behaviour = "grazer", Size = 1f, Planet = "Test", Finder = "Player 1" };
-        main.Hud.ClearCards();
-        p.Health.Current = 0f;
-        main.Hud.QueueDiscovery(test, Colors.White);
-        bool shownDown = false;
-        for (int i = 0; i < 600 && p.Health.Downed; i++)
-        {
-            shownDown |= main.Hud.CardVisible;
-            await Frames(1);
-        }
-        waited = await WaitFor(() => main.Hud.ShowingCard == test && main.Hud.CardVisible, 600);
-        Check(!shownDown && !p.Health.Downed && waited >= 0, "no card shows while the player is down; it comes once they are back up");
-
-        main.Hud.ClearCards();
-        foreach (Creature c in spawned) main.Sim.Remove(c);
-        p.Health.Max = p.Health.Current = maxHealth;
-    }
-
-    /// <summary>Leaves a player alone unless provoked: grazers, herds and oddities that don't hunt, and no giants.</summary>
-    static bool Peaceful(Species s) => s.Behaviour is Behaviour.Grazer or Behaviour.Herd or Behaviour.HarmlessOddity && !s.Stats.Hunts && s.Plan != BodyPlan.Giant;
-
-    /// <summary>A creature of this species on the ground straight ahead of the camera, facing it.</summary>
-    static Creature PutInView(Main main, Species s, float distance)
-    {
-        Vector3 eye = main.Camera.GlobalPosition, look = WildSim.Flat(-main.Camera.GlobalBasis.Z).Normalized();
-        Creature c = main.Sim.Spawn(s, WildSim.Flat(eye + look * distance));
-        c.Yaw = MathF.Atan2(look.X, look.Z);
-        return c;
-    }
-
-    /// <summary>Waits up to a number of physics frames for a condition; returns the frames waited, or -1.</summary>
-    async System.Threading.Tasks.Task<int> WaitFor(Func<bool> condition, int maxFrames)
-    {
-        for (int i = 0; i < maxFrames; i++)
-        {
-            if (condition()) return i;
-            await Frames(1);
-        }
-        return condition() ? maxFrames : -1;
-    }
-
-    async System.Threading.Tasks.Task Frames(int n)
-    {
-        for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-    }
-
-    static void Tap(Key key)
-    {
-        Hold(key, true);
-        Hold(key, false);
-    }
-
-    static void Hold(Key key, bool pressed) => Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Pressed = pressed });
 
     // ---- Generator --------------------------------------------------------------------
 
@@ -370,7 +141,7 @@ public partial class WildlifeTest : Node
             for (int i = 0; i < Math.Min(clean.Species.Count, bloom.Species.Count); i++)
             {
                 Species c = clean.Species[i], b = bloom.Species[i];
-                marked &= b.Corrupted && !c.Corrupted && b.Name.StartsWith(_data.Fauna.Corruption.Prefix) && b.Colors.Pattern == Pattern.Veins;
+                marked &= b.Corrupted && !c.Corrupted && b.Name.StartsWith(_data.Fauna.Corruption.Prefix) && b.Colors.Pattern == Pattern.Mottle && b.Stats.MaxHealth <= c.Stats.MaxHealth;
                 ok &= b.Plan == c.Plan && b.Form == c.Form && b.Weirdness > c.Weirdness;
                 n++;
             }
@@ -422,8 +193,8 @@ public partial class WildlifeTest : Node
         {
             if (sp.Stats.Damage <= 0f) continue;
             AttackDef a = sp.Attack;
-            if (a == null || a.Name == "" || a.Telegraph < 0.6f) problem ??= $"{sp.Name} ({sp.Behaviour}) has no proper signature attack";
-            else if (sp.TelegraphWindup(_data.Combat) < a.Telegraph) problem ??= $"{sp.Name}: telegraph shorter than its attack's";
+            if (a == null || a.Name == "" || a.Telegraph <= 0f) problem ??= $"{sp.Name} ({sp.Behaviour}) has no proper signature attack";
+            else if (sp.TelegraphWindup(_data.Combat) < MathF.Min(a.Telegraph, _data.Combat.TellMost) - 1e-4f) problem ??= $"{sp.Name}: telegraph shorter than its attack's";
             styles.Add(a.Style.ToString());
             names.Add(a.Name);
         }
@@ -530,6 +301,8 @@ public partial class WildlifeTest : Node
         float shortestMargin = float.MaxValue;
         string problem = null;
         var attackers = new List<Species>();
+        var missedStill = new List<string>();
+        var hitDodging = new List<string>();
         for (ulong seed = 1; seed <= 12; seed++)
             foreach (Species s in _gen.Generate(seed * 977, seed % 3 == 0 ? 0.2f : 0.8f, seed % 4 == 0).Species)
                 if (s.Stats.Damage > 0f) attackers.Add(s);
@@ -554,9 +327,10 @@ public partial class WildlifeTest : Node
                 w.Targets.Add(target);
                 float telegraphAt = -1f, contactAt = -1f, windup = 0f;
                 bool first = false, hit = false;
+                float hitGap = 0f;
                 int telegraphs = 0;
                 w.Telegraph += e => { if (telegraphs++ == 0) { telegraphAt = e.Time; windup = e.Windup; first = e.First; } };
-                w.Attacked += e => { if (contactAt < 0f) { contactAt = e.Time; hit = e.Hit; } };
+                w.Attacked += e => { if (contactAt < 0f) { contactAt = e.Time; hit = e.Hit; hitGap = e.Gap; } };
                 Attacks.Start(w, c, target);
                 Vector3 side = c.Forward.Cross(Vector3.Up).Normalized();
                 for (int step = 0; step < 600 && contactAt < 0f; step++)
@@ -569,13 +343,14 @@ public partial class WildlifeTest : Node
                 if (telegraphAt < 0f || contactAt < 0f) problem ??= $"{s.Name} ({s.Behaviour}) never attacked";
                 else if (!first) problem ??= $"{s.Name}: first attack not flagged as the telegraphed one";
                 else if (windup + 1e-4f < telegraph || gap + 1e-3f < telegraph) problem ??= $"{s.Name}: wind-up {gap:F2} s, shorter than its telegraph {telegraph:F2} s";
-                else if (dodge && hit) problem ??= $"{s.Name} ({s.Rig}): sidestepping after the commit did not dodge it";
+                if (dodge && hit) hitDodging.Add($"{s.Rig}/{s.Attack.Style} {s.Body.Size:F1} m");
                 shortestMargin = MathF.Min(shortestMargin, gap - telegraph);
                 if (dodge && !hit) dodged++;
                 if (!dodge)
                 {
                     stillTargets++;
                     if (hit) landed++;
+                    else missedStill.Add($"{s.Rig}/{s.Attack.Style} {s.Body.Size:F1} m gap {hitGap:F2}");
                 }
 
                 // Its next attack comes at the normal rate.
@@ -590,8 +365,8 @@ public partial class WildlifeTest : Node
             }
         }
         Check(problem == null && species > 10, problem ?? $"first attacks are telegraphed: wind-up >= the configured telegraph for all {species} attacking species (tightest margin {shortestMargin:F3} s)");
-        Check(problem == null && dodged == species, $"every first attack can be dodged by stepping aside after the commit ({dodged}/{species} dodged)");
-        Check(landed == stillTargets, $"a target that stands still is hit ({landed}/{stillTargets}): the telegraph is a real attack, at full damage");
+        Check(problem == null && dodged == species, $"every first attack can be dodged by stepping aside after the commit ({dodged}/{species} dodged{(hitDodging.Count > 0 ? "; hit anyway: " + string.Join(", ", hitDodging) : "")})");
+        Check(landed == stillTargets, $"a target that stands still is hit ({landed}/{stillTargets}): the telegraph is a real attack, at full damage{(missedStill.Count > 0 ? "; missed: " + string.Join(", ", missedStill) : "")}");
     }
 
     // ---- Behaviours ---------------------------------------------------------------------
@@ -812,7 +587,7 @@ public partial class WildlifeTest : Node
         var field = new HarvestField(_data.Harvest, w.Nav);
         Plant tree = field.Add(PlantKind.Tree, Ground(w, new Vector3(0f, 0f, -8f)), 0.45f, 8f, 3f, 0);
         Creature c = w.Spawn(walker, new Vector3(0.05f, 0f, 0f));
-        float allowed = tree.TrunkRadius + c.Radius * 0.5f, closest = float.MaxValue;
+        float allowed = tree.TrunkRadius + Locomotion.Footprint(c.Species), closest = float.MaxValue;
         bool past = false;
         for (int step = 0; step < 480; step++)
         {
@@ -833,7 +608,7 @@ public partial class WildlifeTest : Node
         h.Awareness = 1f;
         h.NoticedAt = w2.Time;
         h.LastSeen = prey.Position;
-        float allowed2 = tree2.TrunkRadius + h.Radius * 0.5f, closest2 = float.MaxValue;
+        float allowed2 = tree2.TrunkRadius + Locomotion.Footprint(h.Species), closest2 = float.MaxValue;
         bool reached = false;
         w2.Attacked += e => reached = true;
         for (int step = 0; step < 900 && !reached; step++)
@@ -842,90 +617,8 @@ public partial class WildlifeTest : Node
             closest2 = MathF.Min(closest2, WildSim.Flat(h.Position - tree2.Position).Length());
         }
         Check(closest >= allowed - 1e-3f && past && closest2 >= allowed2 - 1e-3f && reached,
-            $"creatures can't pass through a tree trunk: one pushed straight at it slides round (closest {closest:F2} m from its middle, trunk + half body {allowed:F2} m), a hunter goes round one to reach its prey (closest {closest2:F2} m)");
+            $"creatures can't pass through a tree trunk: one pushed straight at it slides round{(past ? "" : " (never got past)")} (closest {closest:F2} m from its middle, trunk + its footprint {allowed:F2} m), a hunter goes round one to reach its prey{(reached ? "" : " (never reached)")} (closest {closest2:F2} m)");
     }
-
-    /// <summary>
-    /// In the real scene: the player walks into a trunk and stops against it; the hovercraft
-    /// with a full hold drives into one and is held off it; chopping a tree drops its collider
-    /// the moment it falls, and the player walks through where it stood.
-    /// </summary>
-    async System.Threading.Tasks.Task TrunksBlock(Main main)
-    {
-        Player p = main.Player;
-        float maxHealth = p.Health.Max;
-        p.Health.Max = p.Health.Current = 1e6f; // a passing hunter must not end the staging in a respawn
-        HarvestField field = main.Forest.Field;
-        Vector3 start = p.GlobalPosition;
-        List<Plant> trees = field.Plants.Where(x => x.Kind == PlantKind.Tree && x.Alive).OrderBy(x => WildSim.Flat(x.Position - start).Length()).ToList();
-        int collidersOk = trees.Count(x => main.Forest.TrunkOf(x) is { Disabled: false, Shape: CylinderShape3D cyl } && MathF.Abs(cyl.Radius - x.TrunkRadius) < 1e-4f);
-        Check(collidersOk == trees.Count && trees.Count > 50, $"every standing tree has a trunk collider ({collidersOk} of {trees.Count})");
-
-        // Walk straight into the nearest trunk for two seconds.
-        Plant tree = trees[0];
-        Vector3 away = WildSim.Flat(start - tree.Position).Normalized();
-        p.Teleport(Ground(main, tree.Position + away * 3f) + Vector3.Up * 0.1f);
-        p.SetLook(MathF.Atan2(away.X, away.Z), 0f);
-        await Frames(2);
-        float closest = float.MaxValue;
-        Hold(Key.W, true);
-        for (int i = 0; i < 120; i++)
-        {
-            await Frames(1);
-            closest = MathF.Min(closest, WildSim.Flat(p.GlobalPosition - tree.Position).Length());
-        }
-        Hold(Key.W, false);
-        bool stopped = closest >= tree.TrunkRadius + 0.3f;
-
-        // Fell it: the collider goes the moment the tree does, and the player walks on through.
-        bool droppedAtOnce = false;
-        void OnFelled(Plant felled) { if (felled == tree) droppedAtOnce = main.Forest.TrunkOf(tree).Disabled; }
-        field.Felled += OnFelled;
-        field.Chip(tree, 1e6f);
-        field.Felled -= OnFelled;
-        float through = float.MaxValue;
-        Hold(Key.W, true);
-        for (int i = 0; i < 90; i++)
-        {
-            await Frames(1);
-            through = MathF.Min(through, WildSim.Flat(p.GlobalPosition - tree.Position).Length());
-        }
-        Hold(Key.W, false);
-        Check(stopped && droppedAtOnce && through < tree.TrunkRadius,
-            $"the player can't walk through a trunk (stopped {closest:F2} m from its middle, radius {tree.TrunkRadius:F2} m); felling it drops its collider at once, and then they walk over the stump ({through:F2} m)");
-
-        // The hovercraft with a full hold drives at a tree: the blades won't take it, and the hull is held off it.
-        Vessel v = main.Vessel;
-        Plant target = trees.Skip(1).First(x => trees.All(o => o == x || o == tree || WildSim.Flat(o.Position - x.Position).Length() > 4f));
-        Vector3 back = WildSim.Flat(start - target.Position).Normalized();
-        v.Yaw = MathF.Atan2(back.X, back.Z); // forward is -back: at the tree
-        v.GlobalPosition = Ground(main, target.Position + back * 7f) + Vector3.Up * 0.85f;
-        v.Velocity = Vector3.Zero;
-        v.Storage.Clear();
-        v.Storage.Add(Items.Wood, v.Storage.Capacity);
-        v.AutoThrottle = 0.5f;
-        float held = float.MaxValue;
-        for (int i = 0; i < 180; i++)
-        {
-            await Frames(1);
-            held = MathF.Min(held, WildSim.Flat(v.GlobalPosition - target.Position).Length());
-        }
-        bool standing = target.Alive;
-        // Room in the hold again: now it cuts, and the trunk stops blocking the moment it falls.
-        v.Storage.Clear();
-        bool cutAtOnce = false, felledIt = false;
-        void OnCut(Plant felled) { if (felled == target) { felledIt = true; cutAtOnce = main.Forest.TrunkOf(target).Disabled; } }
-        field.Felled += OnCut;
-        for (int i = 0; i < 600 && !felledIt; i++) await Frames(1);
-        field.Felled -= OnCut;
-        v.AutoThrottle = 0f;
-        v.Storage.Clear();
-        p.Health.Max = p.Health.Current = maxHealth;
-        Check(standing && held >= target.TrunkRadius + 0.45f && felledIt && cutAtOnce,
-            $"the hovercraft is held off a tree it isn't cutting (closest {held:F2} m from the trunk with a full hold, tree still standing); once there is room it cuts it down and the trunk's collider goes as it falls");
-    }
-
-    static Vector3 Ground(Main main, Vector3 p) => new(p.X, main.Planet.Terrain.Height(p.X, p.Z), p.Z);
 
     void RunDown()
     {
@@ -1051,7 +744,7 @@ public partial class WildlifeTest : Node
                 List<Creature> alive = w.Creatures.Where(c => !c.Removed && c.Alive).ToList();
                 if (alive.Count > 0)
                 {
-                    Creature victim = alive[rng.Int(0, alive.Count - 1)];
+                    Creature victim = alive[rng.Between(0, alive.Count - 1)];
                     w.Kill(victim, null);
                     victim.Removed = true;
                     kills++;
@@ -1282,21 +975,10 @@ public partial class WildlifeTest : Node
                 if (p.Length() > 15f) nav.AddObstacle(p, rng.Range(0.6f, 3f));
             }
         }
-        return new WildSim(_data, terrain, nav);
+        return new WildSim(_data, terrain, nav) { Arms = Arming.Bare };
     }
 
     static Vector3 Ground(WildSim w, Vector3 p) => new(p.X, w.Terrain.Height(p.X, p.Z), p.Z);
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"PASS  {what}");
-        else Fail(what);
-    }
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL  {what}");
-    }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -34,10 +35,10 @@ public sealed partial class Staging
     /// <summary>The Tab menu on one tab (--tab=you|tech|stats|core|map), by the pod with a survival constructor set down and working.</summary>
     IEnumerable<int> Menu()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.33);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Hand(("iron-ore", 160), ("copper-ore", 80), ("carbon-ore", 70), ("silicon-ore", 30), ("biomass", 14), ("stone", 22), ("ice", 12), ("meat", 6), ("hide", 2));
-        _game.Progress.Earn(420, "staging");
+        _game.Progress.Earn(420, "staging", false);
         foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
         foreach (int x in Play.Order("fab", "survival-constructor", 1)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
@@ -49,12 +50,12 @@ public sealed partial class Staging
         // Out from the hatch, then set it down a few metres on.
         Vector3 away = _game.Bunker.Ahead(5f);
         foreach (int x in _drive.WalkTo(away, 1f, 20f)) yield return x;
-        Vector3 spot = _game.Zone.GroundAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
+        Vector3 spot = _game.Zone.Grounds.NaturalAt(_game.Bunker.Ahead(9f, 2f).X, _game.Bunker.Ahead(9f, 2f).Z);
         foreach (int x in Play.PlaceOnGround(2, spot)) yield return x;
         if (_game.Zone.Devices.FirstOrDefault() is Device fab)
         {
             fab.Storage.AddAll(new Bill().Add("iron-ore", 60).Add("carbon-ore", 40).Add("copper-ore", 30));
-            fab.Constructor.Order("big-core", 1);
+            fab.Constructor.Order("core", 1);
             fab.Tick(3); // under way
         }
         foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
@@ -62,18 +63,18 @@ public sealed partial class Staging
         foreach (int x in _drive.DragWidget($"bag:{Play.BagSlotOf("biomass")}", "bar:4")) yield return x;
         var target = Enum.Parse<MenuTab>(_args.TryGetValue("tab", out string t) ? t : "you", true);
         if (target != MenuTab.You) foreach (int x in Play.OpenMenu(target)) yield return x;
-        if (target == MenuTab.Tech) foreach (int x in _drive.ClickWidget($"tech:tab:{(_args.TryGetValue("techtab", out string tt) ? tt : "base")}")) yield return x;
+        if (target == MenuTab.Tech) foreach (int x in _drive.ClickWidget($"tech:tab:{(_args.TryGetValue("techtab", out string tt) ? tt : "structures")}")) yield return x;
         // --scroll=end: the tech tree scrolled to its far corner (a screenshot of the long tabs' far end).
         if (target == MenuTab.Tech && _args.TryGetValue("scroll", out string sc) && sc == "end") _game.Menu.Root.Tech.ColOff = _game.Menu.Root.Tech.RowOff = 999;
         if (target == MenuTab.Tech && _args.TryGetValue("coloff", out string co) && int.TryParse(co, out int cols)) _game.Menu.Root.Tech.ColOff = cols;
         if (target == MenuTab.Tech && _args.TryGetValue("rowoff", out string ro) && int.TryParse(ro, out int rows)) _game.Menu.Root.Tech.RowOff = rows;
-        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in _drive.Wait(target == MenuTab.Tech ? 120 : 30)) yield return x; // the tech tiles' icons render a few a frame
     }
 
     /// <summary>A creature brought down with the tool and its body opened beside the bag.</summary>
     IEnumerable<int> Loot()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.34);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.34));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         var w = _game.Zone.Wildlife;
         Vector3 feet = _game.Survivor.WorldFeet;
@@ -96,11 +97,11 @@ public sealed partial class Staging
         if (body == null)
         {
             // STAGING: the hunt didn't land (the creature out of reach): a body set down in front
-            // of the castaway with what that creature drops, to show the loot view.
-            Vector3 at = _game.Zone.GroundAt(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z) + _game.Survivor.WorldLook() * 2.5f;
-            at = _game.Zone.GroundAt(at.X, at.Z);
+            // of the sleeper with what that creature drops, to show the loot view.
+            Vector3 at = _game.Zone.Grounds.NaturalAt(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z) + _game.Survivor.WorldLook() * 2.5f;
+            at = _game.Zone.Grounds.NaturalAt(at.X, at.Z);
             int[] size = _game.Zone.Data.Rules.Containers.Corpse;
-            body = _game.Zone.Loot.Create(LootKind.Corpse, $"{prey.Species.CommonName} body", at, size[0], size[1], new GalHack.Items.Bill().Add("meat", 8).Add("hide", 2));
+            body = _game.Zone.Loot.Create(LootKind.Corpse, $"{prey.Species.CommonName} body", at, size[0], size[1], Claim.None, new GalHack.Items.Bill().Add("meat", 8).Add("hide", 2));
             GD.Print("STAGING: the hunt didn't land; a body set down to show the loot view");
         }
         foreach (int x in _drive.WalkTo(body.Position, 1.6f, 30f)) yield return x;
@@ -112,10 +113,10 @@ public sealed partial class Staging
     /// <summary>A shot in flight from the tool's muzzle, beside the sparks and scorches of the two before it.</summary>
     IEnumerable<int> Bolt()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clouds);
         Vector3 feet = _game.Survivor.WorldFeet;
-        Vector3 rock = _game.Zone.GroundAt(feet.X + 14f, feet.Z - 8f);
+        Vector3 rock = _game.Zone.Grounds.NaturalAt(feet.X + 14f, feet.Z - 8f);
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in Play.ShootAt(() => rock)) yield return x;
         foreach (int x in Play.ShootAt(() => rock + new Vector3(1.2f, 0f, 0.6f))) yield return x;
@@ -129,9 +130,9 @@ public sealed partial class Staging
     /// <summary>Inside the bunker, a shot at its wall: the bolt, and the scorch on the wall.</summary>
     IEnumerable<int> BunkerShot()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.3);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.3));
         foreach (int x in _drive.WalkTo(_game.Bunker.At(new Vector3(-1.5f, 0.25f, -0.5f)), 0.4f, 15f)) yield return x;
-        Vector3 wall = _game.Bunker.At(new Vector3(3.25f, 1.3f, -0.6f));
+        Vector3 wall = _game.Bunker.At(new Vector3(2f, 1.3f, -2.5f)); // its front wall, to starboard of the way out
         foreach (int x in Play.ShootAt(() => wall)) yield return x;
         foreach (int x in Play.ShootAt(() => wall + new Vector3(0f, 0.25f, 0f))) yield return x;
         foreach (int x in _drive.LookAt(wall + new Vector3(0, 0.1f, 0), 4)) yield return x;
@@ -144,7 +145,7 @@ public sealed partial class Staging
     /// <summary>Night, the head torch on, out by the bunker's stairs.</summary>
     IEnumerable<int> Torch()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.02);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.02));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         Vector3 out1 = _game.Bunker.Ahead(6f, 3f);
         foreach (int x in _drive.WalkTo(out1, 1f, 30f)) yield return x;
@@ -162,7 +163,7 @@ public sealed partial class Staging
         dir.Y = 0;
         Vector3 stand = at + (dir.LengthSquared() > 0.01f ? dir.Normalized() : Vector3.Back) * back;
         // STAGING: straight there, on the ground beside the face.
-        _game.Survivor.PlaceOutside(_game.Zone.GroundAt(stand.X, stand.Z).ToNumerics() + N.Vector3.UnitY * 0.1f);
+        _game.Survivor.PlaceOutside(_game.Zone.Grounds.NaturalAt(stand.X, stand.Z).ToNumerics() + N.Vector3.UnitY * 0.1f);
         foreach (int x in _drive.Wait(25)) yield return x;
         foreach (int x in Play.PlaceBlock(slot, v, on, face)) yield return x;
     }
@@ -170,20 +171,20 @@ public sealed partial class Staging
     /// <summary>A base built by hand: its core, a container, a generator, a small constructor, steel and glass, the survival constructor beside it. With survival, from carried block stacks.</summary>
     IEnumerable<int> BaseView(bool survival = false)
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         if (!survival) _game.Mode = GameMode.Creative; // STAGING: free blocks, everything unlocked
-        else Hand((Play.BlockItem("container", false), 3), (Play.BlockItem("generator", false), 2), (Play.BlockItem("smallfab", false), 2), (Play.BlockItem("steel", false), 40), (Play.BlockItem("glass", false), 12));
-        Hand(("big-core", 1), ("survival-constructor", 1));
-        foreach (int x in Play.ToToolbar("big-core", 3)) yield return x;
+        else Hand((Play.BlockItem("container"), 3), (Play.BlockItem("generator"), 2), (Play.BlockItem("smallfab"), 2), (Play.BlockItem("steel"), 40), (Play.BlockItem("glass"), 12));
+        Hand(("core", 1), ("survival-constructor", 1));
+        foreach (int x in Play.ToToolbar("core", 3)) yield return x;
         foreach (int x in Play.ToToolbar("survival-constructor", 2)) yield return x;
         foreach (var (b, s) in new[] { ("container", 4), ("generator", 5), ("smallfab", 6), ("steel", 7), ("glass", 8) })
-            foreach (int x in Play.BlockToToolbar(b, false, s)) yield return x;
+            foreach (int x in Play.BlockToToolbar(b, s)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         Vector3 site = Play.FlatSpot(_game.Start, 24f, 1.0f, 0.6f);
         foreach (int x in Play.StandOff(site, _game.Start, 7f)) yield return x;
         foreach (int x in Play.PlaceOnGround(3, site)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && !v.IsRuin);
+        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         var steps = new (int slot, Int3 on, Dir face)[]
         {
@@ -195,7 +196,7 @@ public sealed partial class Staging
         Vector3 core = b0.Body.Position.ToGodot();
         Vector3 fabAt = b0.ToWorld(new N.Vector3(0f, -1f, -6f));
         foreach (int x in _drive.WalkTo(b0.ToWorld(new N.Vector3(0f, -1f, -9f)), 1f, 20f)) yield return x;
-        foreach (int x in Play.PlaceOnGround(2, _game.Zone.GroundAt(fabAt.X, fabAt.Z))) yield return x;
+        foreach (int x in Play.PlaceOnGround(2, _game.Zone.Grounds.NaturalAt(fabAt.X, fabAt.Z))) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;
         // From the first side with a clear view of it (no tree or hill in the way).
         Vector3 eye = core;
@@ -204,7 +205,7 @@ public sealed partial class Staging
         {
             float heading = (first + k * 30f) * Mathf.Pi / 180f;
             eye = core + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 15f;
-            eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 5f;
+            eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 5f;
             var ray = PhysicsRayQueryParameters3D.Create(eye, core, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Props);
             var hit = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             bool ground = hit.Count > 0 && ((Vector3)hit["position"]).DistanceTo(core) >= 6f;
@@ -221,21 +222,20 @@ public sealed partial class Staging
     /// <summary>A small vessel built by hand on its core, lifting off.</summary>
     IEnumerable<int> VesselTakeoff()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.37);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.37));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Mode = GameMode.Creative; // STAGING: free blocks, everything unlocked
-        Hand(("small-core", 1));
-        foreach (int x in Play.ToToolbar("small-core", 3)) yield return x;
-        var slots = new Dictionary<string, int> { ["chair"] = 4, ["generator"] = 5, ["fueltank"] = 6, ["gyro"] = 7, ["thruster"] = 8, ["steel"] = 1, ["gear"] = 2 };
-        foreach (var (b, s) in slots) foreach (int x in Play.BlockToToolbar(b, true, s)) yield return x;
+        Hand(("core", 1));
+        foreach (int x in Play.ToToolbar("core", 3)) yield return x;
+        foreach (var (b, s) in Playthrough.VesselSlots) foreach (int x in Play.BlockToToolbar(b, s)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
         Vector3 pad = Play.FlatSpot(_game.Start, 20f, 2.0f, 0.3f);
         foreach (int x in Play.StandOff(pad, _game.Start, 5f)) yield return x;
         foreach (int x in Play.PlaceOnGround(3, pad)) yield return x;
-        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && !x.IsRuin);
+        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && x != _game.Bunker?.Ruin);
         if (v == null) yield break;
-        v.SwitchMode(CoreMode.Vessel);
-        foreach (int x in Play.BuildVessel(v, slots, _ => { })) yield return x;
+        v.SwitchMode(CoreMode.Flight);
+        foreach (int x in Play.BuildVessel(v, Playthrough.VesselSlots, _ => { })) yield return x;
         Vector3 ground = v.Body.Position.ToGodot();
         foreach (int x in _drive.Board(v)) yield return x;
         _game.Visor.Visible = false;
@@ -246,7 +246,7 @@ public sealed partial class Staging
         Vector3 now = v.Body.Position.ToGodot();
         float heading = (float)Num("heading", 140) * Mathf.Pi / 180f;
         Vector3 eye = ground + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 11f;
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 1.7f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(now - eye, Vector3.Up), eye);
         foreach (int x in _drive.Wait(4)) yield return x;
     }

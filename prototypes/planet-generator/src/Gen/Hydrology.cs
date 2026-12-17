@@ -84,7 +84,7 @@ static class Hydrology
         for (int r = 0; r < reached; r++)
         {
             int c = order[r];
-            if (catchment[c] < (riverArea != null ? riverArea[c] : map.Def.RiverArea)) continue;
+            if (catchment[c] < (riverArea != null ? riverArea[c] : Liquids.RiverArea)) continue;
             map.RiverFlow[c] = catchment[c];
             map.RiverLevel[c] = Math.Max(0.3f, elevation[c]);
             map.Flags[c] |= CellFlags.River;
@@ -96,14 +96,17 @@ static class Hydrology
                 map.RiverLevel[down] = Math.Min(map.RiverLevel[down], map.RiverLevel[c]);
         }
         for (int k = 0; k < n; k++)
+        {
+            map.SeaDepth[k] = -elevation[k];
             if (map.Has(k, CellFlags.River)) elevation[k] = Math.Min(elevation[k], map.RiverLevel[k] - 1f);
+        }
 
         MarkBanks(map);
         TraceRivers(map);
     }
 
     public static float RiverWidth(WorldMap map, float flow) =>
-        Math.Clamp(3f + 4.5f * MathF.Sqrt(flow / map.Def.RiverArea), 4f, 40f);
+        Math.Clamp(3f + 4.5f * MathF.Sqrt(flow / Liquids.RiverArea), 4f, 40f);
 
     static bool TouchesLand(WorldMap map, int k)
     {

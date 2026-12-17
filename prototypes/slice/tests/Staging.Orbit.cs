@@ -7,6 +7,7 @@ using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
 using PlanetSurface.Skies;
+using Slice.Game;
 using Slice.Orbit;
 using Slice.Vessels;
 using N = System.Numerics;
@@ -34,9 +35,15 @@ public sealed partial class Staging
         "derelict" => DerelictView(),
         "landing" => LandingView(),
         "seam" => SeamView(),
+        "smoke-orbit" => SmokeOrbit(),
+        "smoke-ground" => SmokeGround(),
         "ascent" => ClimbView(),
         "rings" => RingsView(),
         "bodies" => BodiesView(),
+        "moon" => MoonView(),
+        "moon2" => MoonView(second: true),
+        "moonlight" => MoonLightView(),
+        "orbitweather" => OrbitWeatherView(),
         "map-world" => MapView(Slice.Ui.MapLevel.World),
         "map-system" => MapView(Slice.Ui.MapLevel.System),
         "map-stars" => MapView(Slice.Ui.MapLevel.Galaxy),
@@ -48,10 +55,14 @@ public sealed partial class Staging
     /// <summary>Builds the Skiff and takes its seat.</summary>
     IEnumerable<int> Seated()
     {
-        _pilot = new Pilot(_game, _drive);
+        _pilot = _drive.Pilot;
         _game.Said += (text, _) => _said = text;
+        if (_args.ContainsKey("time")) Harness.TimeOfDay(_game.Zone, Num("time", 0.5)); // the same moment for a before-and-after pair
         foreach (int x in Build(half: false)) yield return x;
         Vessel v = Skiff;
+        float g = _game.Zone.Physics.Zone.Strength;
+        GD.Print($"(climb: a {_game.Zone.Spec.WidthKm} km world, gravity {g:F2} m/s² ({_game.Zone.Spec.GravityScale:F2} g); " + (v == null ? $"no Skiff finished: {string.Join(", ", _game.Zone.Vessels.Where(o => o != _game.Bunker?.Ruin).Select(o => $"{o.Name} {o.Structure.Count} of {_game.StarterPlan.Count} blocks"))}; last said {_said}; the tool's verdict {_game.Builder.Verdict})"
+            : $"the Skiff's thrust up {v.Stats.Thrust[(int)ShipHandling.Handling.Direction.Up]:F0} against {v.Stats.Mass * g:F0} of weight ({v.Stats.Mass:F1} t), {v.Stats.Thrust[(int)ShipHandling.Handling.Direction.Up] / (v.Stats.Mass * g):F2} to 1)"));
         foreach (int x in _pilot.Board(v)) yield return x;
         GD.Print($"(boarding: seated {_game.Survivor.Seated?.Name}, said: {_said})");
     }
@@ -68,9 +79,7 @@ public sealed partial class Staging
     {
         foreach (int x in Seated()) yield return x;
         Hurry(4);
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
-        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Harness.Climb()) yield return x;
         Hurry(1);
         GD.Print($"(screenshot: {(_game.InOrbit ? "in orbit" : "still on the surface")}, the Skiff at {Skiff.Body.Position.ToGodot()})");
         if (!_game.InOrbit) yield break;
@@ -90,11 +99,11 @@ public sealed partial class Staging
             foreach (int x in FlyRound(Skiff, at + up * 200f, 200f, 90f)) yield return x;
             Hurry(1);
             for (int i = 0; i < 70; i++) yield return 0;
-            _game.Spaceflight.Charts.Destination = _game.Spaceflight.Charts.Wrecks.FirstOrDefault()?.Key;
+            _game.Local.Destination = _game.SleepersFaction.Charts.WrecksAt(_game.Spaceflight.SystemHere.Root.Key).FirstOrDefault()?.Key;
         }
         else
         {
-            _game.Spaceflight.Charts.Mark(_game.Start.X + 900, _game.Start.Z - 500);
+            _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), _game.Start.X + 900, _game.Start.Z - 500, _game.Worlds.Made(_game.Zone));
             for (int i = 0; i < 70; i++) yield return 0;
         }
         foreach (int x in _drive.Tap(Key.Tab)) yield return x;
@@ -142,7 +151,7 @@ public sealed partial class Staging
         _game.Survivor.Pitch = seatPitch;
         Hurry(3);
         _game.Controls.Hold(Key.Space);
-        foreach (float height in new[] { 400f, 650f, 800f, 900f, 1000f })
+        foreach (float height in _args.TryGetValue("heights", out string hs) ? hs.Split(',').Select(float.Parse).ToArray() : new[] { 400f, 650f, 800f, 900f, 1000f })
         {
             for (int i = 0; i < 60 * 60 && v.Body.Position.Y < height; i++)
             {
@@ -191,16 +200,17 @@ public sealed partial class Staging
     /// The whole climb and back, frames at fixed heights from a real flight: --cam=cabin (the seat's
     /// own view) or --cam=out (over the hull, --pitch degrees below level, one frame for each of
     /// --yaws, degrees from north, and with --straight=1 one more straight down, from under the
-    /// hull). --body=1 stops the clock at a moment with the biggest body well up, and every frame
+    /// hull) or --cam=vessel (from outside, 18 m off the hull at each yaw, framed on it). --body=1 stops the clock at a moment with the biggest body well up, and every frame
     /// looks one way, at it; --side=1 or -1 picks a moment with the eye on that side of its ring plane,
-    /// 0 one nearly in the plane. --down=1 flies back down through them. Prints what each frame cost to draw.
+    /// 0 one nearly in the plane. --down=1 flies back down through them, and --across=1 forward too while in the band (a way across
+    /// it, as a descent comes in from far round the globe). Prints what each frame cost to draw.
     /// </summary>
     IEnumerable<int> ClimbView()
     {
         foreach (int x in Seated()) yield return x;
+        if (_args.TryGetValue("weather", out string kind)) _game.Zone.Weather.Sim.Snap(Enum.Parse<Weather.Model.WeatherKind>(kind)); // --weather=Clouds: a deck to climb through
         Vessel v = Skiff;
         _game.Visor.Visible = false;
-        if (_args.TryGetValue("time", out string clock)) _game.Zone.Sky.TimeOfDay = double.Parse(clock, System.Globalization.CultureInfo.InvariantCulture);
         bool cabin = _args.GetValueOrDefault("cam", "cabin") == "cabin";
         float pitch = (float)Num("pitch", 8) * Mathf.Pi / 180f;
         float[] yaws = _args.GetValueOrDefault("yaws", "0").Split(',').Select(y => float.Parse(y, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -209,7 +219,7 @@ public sealed partial class Staging
         if (_args.GetValueOrDefault("body") == "1")
         {
             var sky = _game.Zone.Sky;
-            sky.Paused = true;
+            _game.ClockScale = 0;
             float best = -2f;
             double when = sky.TimeOfDay;
             int target = 0;
@@ -218,7 +228,7 @@ public sealed partial class Staging
             int side = sided ? int.Parse(sideText) : 0;
             for (double t = 0.0; t < (sided ? 40.0 : 1.0); t += 0.01)
             {
-                sky.Days = from + t;
+                Harness.Days(_game.Zone, from + t);
                 sky.Track();
                 if (sky.Drawn.Count == 0) continue;
                 // Which side of the ring plane the eye is on: the sign of the way to the giant along its normal.
@@ -229,7 +239,7 @@ public sealed partial class Staging
                 float up = fits && sky.Drawn[target].Direction.Y > 0.15f ? sky.Drawn[target].Direction.Y - MathF.Abs(sky.ToSun.Y - 0.35f) : -2f;
                 if (up > best) (best, when) = (up, from + t);
             }
-            sky.Days = when;
+            Harness.Days(_game.Zone, when);
             sky.Track();
             atBody = sky.Drawn[target].Direction;
             float over = -atBody.Value.Dot(sky.NeighbourRing);
@@ -250,6 +260,13 @@ public sealed partial class Staging
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(Vector3.Down, Vector3.Forward), at + new Vector3(0f, -3f, 12f));
                 return;
             }
+            if (_args.GetValueOrDefault("cam") == "vessel")
+            {
+                // From outside, framed on the hull: 18 m off it at the yaw, a little over it.
+                Vector3 from = at + new Vector3(MathF.Sin(yaw) * 18f, 4f, -MathF.Cos(yaw) * 18f);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(at - from, Vector3.Up), from);
+                return;
+            }
             Vector3 eye = at + Vector3.Up * 5f;
             Vector3 ahead = atBody ?? new Vector3(MathF.Sin(yaw), 0f, -MathF.Cos(yaw)) * MathF.Cos(pitch) + Vector3.Down * MathF.Sin(pitch);
             _game.FixedCamera = new Transform3D(Basis.LookingAt(ahead, Vector3.Up), eye);
@@ -266,8 +283,8 @@ public sealed partial class Staging
                 }
                 string name = float.IsNaN(yaw) ? $"{tag}-down" : yaws.Length > 1 || !cabin ? $"{tag}-y{yaw:0}" : tag;
                 Snap(name);
-                if (_game.InOrbit && _game.Surface.Planet.StarSystem.Home.Rings) GD.Print($"(ring fit {name}: {_game.Orbit.Globe.RingFit.Off:F1} m off the sheet's centre, inner edge {_game.Orbit.Globe.RingFit.Inner:F2} radii of the sheet)");
-                GD.Print($"(frame {name}: y {v.Body.Position.Y:F1}, {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):F2} ms cpu, {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):F2} ms gpu, shroud {_game.Spaceflight.Shrouded:F2}, screen {(_game.InOrbit ? "orbit" : "surface")})");
+                if (_game.InOrbit && _game.Surface.Planet.StarSystem.Home.Ring != null) GD.Print($"(ring fit {name}: {_game.Orbit.Globe.RingFit.Off:F1} m off the sheet's centre, inner edge {_game.Orbit.Globe.RingFit.Inner:F2} radii of the sheet)");
+                GD.Print($"(frame {name}: y {v.Body.Position.Y:F1}, {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):F2} ms cpu, {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):F2} ms gpu, screen {(_game.InOrbit ? "orbit" : "surface")})");
             }
         }
         float[] heights = _args.GetValueOrDefault("heights", "500,700,850,950,1000,1040,1058,1062,1100,1160,1250,1405,1600,1800,2100,2600,3300,4300,5600,7500")
@@ -299,9 +316,11 @@ public sealed partial class Staging
             Hurry(height > 1900 || height < 950 ? 3 : 1);
             for (int i = 0; i < 60 * 90 && Up() > height; i++)
             {
+                _game.Controls.Hold(Key.W, _args.GetValueOrDefault("across") == "1" && _game.InOrbit && Up() < _game.Spaceflight.Here.Ceiling + _game.Orbit.Rules.Crossing.Band);
                 Look(yaws[0] * Mathf.Pi / 180f);
                 yield return 0;
             }
+            _game.Controls.Hold(Key.W, false);
             Hurry(1);
             foreach (int x in Frames($"dn{height:0}")) yield return x;
             GD.Print($"(descent at {height:0}: {(_game.InOrbit ? "orbit" : "surface")})");
@@ -334,7 +353,7 @@ public sealed partial class Staging
         _game.Controls.ReleaseAll();
         _game.Visor.Visible = false;
         var sky = _game.Surface.Sky;
-        sky.Paused = true;
+        _game.ClockScale = 0;
         OrbitZone o = _game.Orbit;
         o.Globe.Hidden = true;
         StarSystem model = _game.Surface.Planet.StarSystem;
@@ -343,7 +362,7 @@ public sealed partial class Staging
         Basis turn = o.Turn.ToBasis();
         foreach (Orbiter b in model.Bodies)
             GD.Print($"(body: {b.Name}, {b.Kind}, {b.Radius / 1000:F1} km, zone {b.Zone}, {b.Spec?.Archetype.ToString() ?? "-"}{(b.Spec != null ? " " + b.Spec.Variant + " on " + b.Spec.WidthKm + " km" : "")}, layer {sky.Surfaces.LayerOf(b)})");
-        Orbiter moon = model.FuelMoon, giant = model.Bodies.FirstOrDefault(b => b.Kind == OrbiterKind.GasGiant);
+        Orbiter moon = WorldChoice.MoonOf(_game.Place), giant = model.Bodies.FirstOrDefault(b => b.Kind == OrbiterKind.GasGiant);
         Orbiter planet = model.Bodies.Where(b => b.Kind == OrbiterKind.Planet && b.Parent == model.Star && b != model.Home).OrderBy(b => (model.Position(b, days) - model.Position(model.Home, days)).Length).First();
         foreach (var (tag, body, radii) in new (string, Orbiter, double[])[]
         {
@@ -461,10 +480,10 @@ public sealed partial class Staging
         Vessel piece = NearestWreck(w => w.Derelict.Site.Kind == "field" && !w.Derelict.Site.Id.Contains("pod"));
         if (piece == null) yield break;
         Vector3 centre = piece.Body.Position.ToGodot();
-        // Its own pieces (a site's kind can stand in more than one place): "site3-debris-1" and so on.
-        string field = piece.Derelict.Id[..piece.Derelict.Id.LastIndexOf('-')];
-        foreach (Vessel w in _game.Orbit.Wrecks.Where(w => w.Derelict.Id.StartsWith(field + "-"))) centre += w.Body.Position.ToGodot();
-        centre /= 1 + _game.Orbit.Wrecks.Count(w => w.Derelict.Id.StartsWith(field + "-"));
+        // Its own pieces (a site's kind can stand in more than one place): those of its site.
+        ulong field = piece.Derelict.SiteKey;
+        foreach (Vessel w in _game.Orbit.Wrecks.Where(w => w != piece && w.Derelict.SiteKey == field)) centre += w.Body.Position.ToGodot();
+        centre /= _game.Orbit.Wrecks.Count(w => w.Derelict.SiteKey == field);
         Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot();
         Vector3 up = (centre - world).Normalized();
         Hurry(3);
@@ -496,10 +515,10 @@ public sealed partial class Staging
         foreach (int x in _pilot.FlyTo(v, Along, within, seconds)) yield return x;
     }
 
-    /// <summary>The derelict ship nearest, and its hull door in the world.</summary>
+    /// <summary>The derelict hull with a door nearest (a ship's or a station's), and its door in the world.</summary>
     (Vessel ship, Vector3 door, Vector3 outward) Derelict()
     {
-        Vessel ship = NearestWreck(w => w.Derelict.Site.Kind == "wreck" && w.Derelict.Door != null);
+        Vessel ship = NearestWreck(w => OrbitTest.Boardable(w.Derelict.Site) && w.Derelict.Door != null);
         if (ship == null) return default;
         Int3 cell = ship.Derelict.Door.Value;
         Vector3 door = ship.ToWorld(StructureBridge.CellCenter(ship.Structure, cell));
@@ -588,8 +607,13 @@ public sealed partial class Staging
         Vector3 at = v.Body.Position.ToGodot();
         float heading = (float)Num("heading", 215) * Mathf.Pi / 180f;
         Vector3 eye = at + new Vector3(MathF.Sin(heading) * 15f, 0f, MathF.Cos(heading) * 15f);
-        eye.Y = _game.Zone.GroundAt(eye.X, eye.Z).Y + 2f;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 2f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at + Vector3.Up * 1.5f - eye, Vector3.Up), eye);
         for (int i = 0; i < 4; i++) yield return 0;
+        // Back on the ground, the surface's sun alone draws shadows (a dark disc after a return was the orbit's sun or a ring still in the shadow map).
+        var casting = _game.GetTree().Root.FindChildren("*", nameof(DirectionalLight3D), true, false).Cast<DirectionalLight3D>()
+            .Where(l => l.IsVisibleInTree() && l.ShadowEnabled && Driver.InDrawnWorld(l)).Select(l => $"{l.GetParent().Name}/{l.Name} energy {l.LightEnergy:F2}").ToList();
+        var rings = _game.GetTree().Root.FindChildren("Ring*", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>().Count(m => m.IsVisibleInTree() && m.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off);
+        GD.Print($"LANDED shadow-casting suns: {casting.Count} ({string.Join(", ", casting)}); rings casting shadows: {rings}");
     }
 }

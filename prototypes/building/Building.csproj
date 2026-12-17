@@ -8,7 +8,16 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The sky seam check every prototype with a sky of its own runs (tests/SkySeamTest). -->
-    <Compile Include="..\..\shared\Sky\**\*.cs" />
+    <!-- The one random stream and hash (shared/Core): every seed and roll in the game. -->
+    <Compile Include="..\..\shared\Core\**\*.cs" />
+    <Using Include="GalHack" />
+    <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <!-- The one rule against z-fighting the block mesher keeps (Coplanar.Cut). -->
+    <Compile Include="..\..\shared\Geometry\**\*.cs" />
+    <Compile Include="..\..\shared\Factions\**\*.cs" />
+    <!-- Every ray and shape query goes through its world's WorldQuery (ARCHITECTURE.md section 6), on the one layer table. -->
+    <Compile Include="..\..\shared\Physics\Core\Layers.cs" />
+    <Compile Include="..\..\shared\Physics\Engine\WorldQuery.cs" />
+    <Compile Include="..\..\shared\Physics\Engine\OwnWorld.cs" />
   </ItemGroup>
 </Project>

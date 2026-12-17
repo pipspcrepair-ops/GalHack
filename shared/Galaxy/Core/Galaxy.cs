@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace GalHack.Stars;
@@ -28,7 +29,7 @@ public readonly record struct Satellite(string Name, Vector3 Centre, float Radiu
 /// </summary>
 public sealed class Galaxy
 {
-    /// <summary>The disc's radius, ly; the hyperdrive's reach (design: T1 about 30 LY, T2 60); where the rim starts.</summary>
+    /// <summary>The disc's radius, ly; the fold drive's reach (design: T1 about 30 LY, T2 60); where the rim starts.</summary>
     public const float DiscRadius = 500f, JumpT1 = 30f, JumpT2 = 60f, RimFrom = 400f;
 
     public readonly ulong Seed;
@@ -50,17 +51,102 @@ public sealed class Galaxy
             long key = Key(s.Position);
             if (!_grid.TryGetValue(key, out List<int> list)) _grid[key] = list = new List<int>(8);
             list.Add(s.Id);
+            if (InBulge(s.Position)) BulgeStars++;
         }
+        Hole = Heart.Of(seed, stars[HoleId].Position);
+        var rng = new Rng(Hash.Of(seed, 0x42554C47));
+        BulgeOffset = new Vector3(rng.Range(0f, 32f), rng.Range(0f, 32f), rng.Range(0f, 32f));
     }
 
-    /// <summary>What picks among the rim stars for a home of this kind.</summary>
-    public static ulong HomeKey(ulong seed, StarKind kind, bool inNebula) => Mix.Of(seed, (long)kind, inNebula ? 1 : 0);
+    // ---- The core's bulge and its heart ---------------------------------------------------------
+
+    /// <summary>The central black hole's place in the catalogue: the first star of every galaxy.</summary>
+    public const int HoleId = 0;
+
+    /// <summary>The central black hole, its shadow and its accretion disc, as every sky draws it.</summary>
+    public readonly Heart Hole;
+
+    /// <summary>
+    /// The bulge's shape, the generator's own (<see cref="GalaxyGen"/>): its stars fall off from the
+    /// centre over <see cref="BulgeScale"/> ly, it is squashed to <see cref="BulgeFlat"/> of that
+    /// up and down, and it ends at <see cref="BulgeEdge"/>.
+    /// </summary>
+    public const float BulgeScale = 27f, BulgeFlat = 0.62f, BulgeEdge = CoreRadius * 1.15f;
+
+    /// <summary>The catalogue's stars inside the bulge: it stands for the countless more there.</summary>
+    public readonly int BulgeStars;
+
+    /// <summary>Where this galaxy's star clouds fall in the bulge: its own, from its seed.</summary>
+    public readonly Vector3 BulgeOffset;
+
+    /// <summary>A place in the bulge's own measure: 1 at its edge, wherever round it.</summary>
+    public static float BulgeReach(Vector3 p) => new Vector3(p.X, p.Y / BulgeFlat, p.Z).Length() / BulgeEdge;
+
+    public static bool InBulge(Vector3 p) => BulgeReach(p) <= 1f;
+
+    /// <summary>The softening at the bulge's very centre, ly: its density climbs toward the hole but never without end.</summary>
+    const float BulgeSoft = 1.6f;
+
+    /// <summary>
+    /// The bulge's stars per cubic light year at a point, the catalogue's few standing for the
+    /// many, before they gather into clouds: the generator's own spread (a fall-off from the
+    /// centre, the same in every direction before the squash). Times <see cref="Clouds"/> it is
+    /// the bulge itself; summed along a line of sight, the core's glow.
+    /// </summary>
+    public float BulgeSmooth(Vector3 p)
+    {
+        var q = new Vector3(p.X, p.Y / BulgeFlat, p.Z);
+        float r2 = q.LengthSquared();
+        if (r2 >= BulgeEdge * BulgeEdge) return 0f;
+        float r = MathF.Sqrt(r2);
+        // Radius drawn as an exponential in every direction alike: per unit volume, that over 4 pi r^2 (and the squash).
+        float smooth = MathF.Exp(-r / BulgeScale) / (4f * MathF.PI * BulgeScale * BulgeFlat * (r2 + BulgeSoft * BulgeSoft));
+        float edge = 1f - r2 / (BulgeEdge * BulgeEdge);
+        return smooth * edge * edge * Hollow(p) * BulgeStars;
+    }
+
+    /// <summary>The bulge's stars per cubic light year at a point, gathered into star clouds with thinner reaches between, the way a real bulge looks from inside.</summary>
+    public float BulgeDensity(Vector3 p) => BulgeSmooth(p) * Clouds(p);
+
+    /// <summary>Round the hole the bulge's stars thin away, 0 to 1: torn up, swallowed or flung out, nearly all within half its reach.</summary>
+    public float Hollow(Vector3 p)
+    {
+        float h = Math.Clamp((Vector3.Distance(p, Hole.Position) / Heart.Reach - HollowFrom) / (HollowTo - HollowFrom), 0f, 1f);
+        return 0.03f + 0.97f * h * h * (3f - 2f * h);
+    }
+
+    public const float HollowFrom = 0.1f, HollowTo = 0.5f;
+
+    /// <summary>The bulge's star clouds, about 1 on average: thick clouds, and thin reaches between.</summary>
+    public float Clouds(Vector3 p)
+    {
+        float big = LatticeNoise.Fractal(p / 20f + BulgeOffset, 3);
+        float c = Math.Clamp((big - 0.38f) / 0.3f, 0f, 1f);
+        return 0.06f + 2.4f * c * c * (3f - 2f * c);
+    }
+
+    /// <summary>
+    /// The core's dust, per light year: dark clouds and rifts strewn through the bulge, most of
+    /// them near the galaxy's plane and toward the centre. It dims, and reddens, what lies behind.
+    /// </summary>
+    public float BulgeDust(Vector3 p)
+    {
+        float r = new Vector2(p.X, p.Z).Length();
+        float sheet = MathF.Exp(-MathF.Abs(p.Y) / 9f - r / 50f);
+        if (sheet < 0.02f) return 0f;
+        Vector3 w = p / 8f + BulgeOffset * 1.7f;
+        w += new Vector3(LatticeNoise.Value(w * 0.5f), LatticeNoise.Value(w * 0.5f + new Vector3(4.1f, 2.3f, 7.9f)), LatticeNoise.Value(w * 0.5f + new Vector3(8.7f, 5.5f, 1.2f))) * 1.6f;
+        float lanes = Math.Clamp((LatticeNoise.Fractal(w, 3) - 0.57f) / 0.12f, 0f, 1f);
+        return DustPerLy * sheet * lanes * lanes * Hollow(p);
+    }
+
+    public const float DustPerLy = 0.2f;
 
     /// <summary>Makes the galaxy for a seed. Same seed, same galaxy.</summary>
     public static Galaxy Make(ulong seed) => GalaxyGen.Make(seed);
 
     /// <summary>The seed a star's system is generated from, the first time anyone visits it.</summary>
-    public ulong SystemSeed(int id) => Mix.Of(Seed, 0x53595354, id);
+    public ulong SystemSeed(int id) => Hash.Of(Seed, 0x53595354, id);
 
     /// <summary>A star's name, worked out when asked for: names take no room in the catalogue.</summary>
     public string Name(int id) => GalaxyNames.Star(Seed, id);
@@ -130,34 +216,82 @@ public sealed class Galaxy
         return best;
     }
 
+    /// <summary>A rim nebula's most share of an arm's width off its centre line: well inside the arm, never the gap beside it.</summary>
+    public const float TipShare = 0.6f;
+
+    /// <summary>Where the arms end, out on the rim (depth 0), and the core's edge (depth 1), ly from the centre.</summary>
+    public const float TipRadius = 490f, CoreRadius = 85f;
+
     /// <summary>
-    /// The player's home: a real star of the world's own class out on the rim (design: every game
-    /// begins on a border world), with neighbours in jump reach. <paramref name="key"/> picks among
-    /// the candidates; a world whose sky holds a nebula gets a star inside one you can see, and
-    /// the rest get one in the open. Each step down gives a little up, so there is always a home.
+    /// How deep in the galaxy a place lies, from 0 at the arms' outer tips on the rim to 1 at the
+    /// core, by its distance from the centre. The satellites and anything past the tips are 0.
     /// </summary>
-    public int Home(StarKind kind, ulong key, bool inNebula)
+    public static float Depth(Vector3 p)
     {
-        List<int> rim = new(), wider = new(), any = new();
+        float r = new Vector2(p.X, p.Z).Length();
+        return Math.Clamp((TipRadius - r) / (TipRadius - CoreRadius), 0f, 1f);
+    }
+
+    public float DepthOf(int id) => Depth(Stars[id].Position);
+
+    /// <summary>The galaxy map's word for a depth: RIM, OUTER, INNER or CORE (the world roll's zones rim, arm, inner and core).</summary>
+    public static string Band(float depth) => depth < 0.25f ? "RIM" : depth < 0.5f ? "OUTER" : depth < 0.8f ? "INNER" : "CORE";
+
+    /// <summary>
+    /// The stars of a set's search (T2.9), in the order it takes them: each one of <paramref name="kinds"/> (any when empty), out of
+    /// the satellites and clear of the hole, as near <paramref name="depth"/> as there is one (0 the rim, the arms' outer tips; design:
+    /// every game begins on a border world unless a new game asks for deeper). The band round that depth widens from 0.02 as its stars
+    /// are taken, and in it <paramref name="key"/> (the game's seed) picks the next, so the same seed always walks the same stars. It
+    /// checks nothing else of a star: what a start needs of its world is the start's to check (<c>StartPlace</c>).
+    /// </summary>
+    public IEnumerable<int> Search(StarKind[] kinds, float depth, ulong key)
+    {
+        var left = new List<int>();
         foreach (ref readonly Star s in Stars.AsSpan())
+            if ((kinds.Length == 0 || Array.IndexOf(kinds, s.Kind) >= 0) && s.Region != Region.Satellite && Vector3.Distance(s.Position, Hole.Position) > Heart.Reach) left.Add(s.Id);
+        if (left.Count == 0) throw new InvalidOperationException($"galaxy {Seed} has no star of {string.Join(", ", kinds)}");
+        ulong pick = Hash.Mix(key ^ 0x46494E44);
+        for (float within = 0.02f; left.Count > 0; within *= 2f)
         {
-            if (s.Kind != kind || s.Region == Region.Satellite) continue;
-            any.Add(s.Id);
-            float r = new Vector2(s.Position.X, s.Position.Z).Length();
-            if (r >= RimFrom) rim.Add(s.Id);
-            if (r >= 250f) wider.Add(s.Id);
+            var near = left.FindAll(id => MathF.Abs(DepthOf(id) - depth) <= within);
+            while (near.Count > 0)
+            {
+                int star = near[(int)(pick % (ulong)near.Count)];
+                near.Remove(star);
+                left.Remove(star);
+                yield return star;
+            }
         }
-        int Pick(List<int> list) => list[(int)(Mix.Hash(key ^ 0x484F4D45) % (ulong)list.Count)];
-        bool Reach(int id, int least) => Neighbours(id).Count >= least;
-        bool Seen(int id) => Stars[id].Nebula >= 0 && Nebulae[Stars[id].Nebula].Kind != NebulaKind.Dark;
-        // Out in the open the crowded spots are skipped: the rim is meant to be lonely. A nebula's stars crowd by nature.
-        bool Lonely(int id) => Neighbours(id).Count <= 70;
-        var fits = rim.FindAll(id => Reach(id, 4) && (inNebula ? Seen(id) : Stars[id].Nebula < 0 && Lonely(id)));
-        if (fits.Count == 0) fits = rim.FindAll(id => Reach(id, 4) && Stars[id].Nebula < 0);
-        if (fits.Count == 0) fits = rim.FindAll(id => Reach(id, 1));
-        if (fits.Count == 0) fits = wider.FindAll(id => Reach(id, 1));
-        if (fits.Count == 0) fits = any;
-        return Pick(fits);
+    }
+
+    /// <summary>The first star of a set's search (<see cref="Search"/>).</summary>
+    public int Find(StarKind[] kinds, float depth, ulong key) => Search(kinds, depth, key).First();
+}
+
+/// <summary>
+/// The central black hole as it really stands: a shadow nothing comes back out of, and the
+/// accretion disc round it in the plane its <see cref="Axis"/> says, from <see cref="Inner"/> (the
+/// last steady orbit) out to <see cref="Outer"/>, ly. One thing in one place: every sky works out
+/// how it looks from where it is, so from the rim it is a point in the bulge's heart and deep in
+/// the core a disc with a dark centre, and the same from the ground as from orbit.
+/// <see cref="Zero"/> lies in the disc's plane: the disc's own pattern is measured round from it.
+/// </summary>
+public readonly record struct Heart(Vector3 Position, Vector3 Axis, Vector3 Zero, float Shadow, float Inner, float Outer)
+{
+    /// <summary>The hole's own size (its event horizon's radius, ly): its shadow is 2.6 of it, its disc starts at 3.</summary>
+    public const float Horizon = 0.19f;
+
+    /// <summary>How near the hole no home lies, ly: closer is the expedition's ground (tides, radiation, the disc itself).</summary>
+    public const float Reach = 12f;
+
+    /// <summary>The disc's tilt to the galaxy's plane, its own for each seed: seen from out in the plane it shows as an open ellipse.</summary>
+    public static Heart Of(ulong seed, Vector3 at)
+    {
+        var rng = new Rng(Hash.Of(seed, 0x48454152));
+        float tilt = rng.Range(0.42f, 1.05f), round = rng.Range(0f, MathF.Tau);
+        var hinge = new Vector3(MathF.Cos(round), 0f, MathF.Sin(round));
+        Vector3 axis = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(hinge, tilt)));
+        return new Heart(at, axis, hinge, Horizon * 2.6f, Horizon * 3f, rng.Range(2.6f, 3.2f)); // the hinge lies in both planes
     }
 }
 
@@ -260,7 +394,7 @@ public sealed class Nebula
     /// <summary>Points of its own density, the same every time: how the map draws it.</summary>
     public (Vector3 at, float density, float size, Vector3 colour)[] Wisps(int count)
     {
-        var rng = new GalaxyRng(Mix.Of(0x57495350, (long)(Offset.X * 1000f), Id));
+        var rng = new Rng(Hash.Of(0x57495350, (long)(Offset.X * 1000f), Id));
         var list = new System.Collections.Generic.List<(Vector3, float, float, Vector3)>(count);
         for (int tries = 0; tries < count * 600 && list.Count < count; tries++)
         {
@@ -272,62 +406,31 @@ public sealed class Nebula
     }
 }
 
-/// <summary>The catalogue's hashing and random numbers (SplitMix64): its own, so nothing outside can shift a galaxy.</summary>
-public static class Mix
+/// <summary>The catalogue's draws in space: points, directions and turns from the one <see cref="Rng"/>.</summary>
+public static class SpaceDraws
 {
-    public static ulong Hash(ulong z)
-    {
-        z += 0x9E3779B97F4A7C15UL;
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        return z ^ (z >> 31);
-    }
-
-    public static ulong Of(ulong seed, long a, long b = 0) => Hash(seed ^ Hash((ulong)a ^ Hash((ulong)b + 0x632BE59BD9B4E019UL)));
-
-    public static float Unit(ulong hash) => (Hash(hash) >> 40) * (1f / (1 << 24));
-}
-
-public struct GalaxyRng
-{
-    ulong _state;
-
-    public GalaxyRng(ulong seed) => _state = seed;
-
-    public ulong Next() => Mix.Hash(_state += 0x9E3779B97F4A7C15UL);
-
-    /// <summary>Uniform in [0, 1).</summary>
-    public float Float() => (Next() >> 40) * (1f / (1 << 24));
-
-    public float Range(float a, float b) => a + (b - a) * Float();
-
-    public int Int(int count) => (int)((Next() >> 33) % (ulong)count);
-
-    /// <summary>Uniform between two values on a log scale.</summary>
-    public float Log(float a, float b) => a * MathF.Pow(b / a, Float());
-
-    public Vector3 InBall()
+    public static Vector3 InBall(this Rng rng)
     {
         while (true)
         {
-            var v = new Vector3(Float() * 2f - 1f, Float() * 2f - 1f, Float() * 2f - 1f);
+            var v = new Vector3(rng.Float() * 2f - 1f, rng.Float() * 2f - 1f, rng.Float() * 2f - 1f);
             if (v.LengthSquared() <= 1f) return v;
         }
     }
 
-    public Vector3 Direction()
+    public static Vector3 Direction(this Rng rng)
     {
         while (true)
         {
-            Vector3 v = InBall();
+            Vector3 v = rng.InBall();
             float l = v.Length();
             if (l > 1e-3f) return v / l;
         }
     }
 
-    public Quaternion Turn()
+    public static Quaternion Turn(this Rng rng)
     {
-        var q = new Quaternion(Float() * 2f - 1f, Float() * 2f - 1f, Float() * 2f - 1f, Float() * 2f - 1f);
+        var q = new Quaternion(rng.Float() * 2f - 1f, rng.Float() * 2f - 1f, rng.Float() * 2f - 1f, rng.Float() * 2f - 1f);
         return Quaternion.Normalize(q.LengthSquared() > 1e-4f ? q : Quaternion.Identity);
     }
 }
@@ -341,7 +444,7 @@ public static class LatticeNoise
     static float[] Make()
     {
         var v = new float[N * N * N];
-        for (int i = 0; i < v.Length; i++) v[i] = Mix.Unit(0x4E4F495345UL + (ulong)i);
+        for (int i = 0; i < v.Length; i++) v[i] = Hash.Unit(0x4E4F495345UL + (ulong)i);
         return v;
     }
 

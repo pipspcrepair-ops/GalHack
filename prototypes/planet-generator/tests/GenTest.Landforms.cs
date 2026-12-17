@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Planets.Gen;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Planets;
 
@@ -19,7 +21,7 @@ public partial class GenTest
     static PlanetSpec RandomSpec(ulong seed, int widthKm)
     {
         var rng = new Rng(Hash.Of(seed, 0x535045));
-        int a = rng.Next(5), v = rng.Next(PlanetSpec.VariantCount);
+        int a = rng.Below(5), v = rng.Below(PlanetSpec.VariantCount);
         return PlanetSpec.Roll(seed, (Archetype)a, v, widthKm);
     }
 
@@ -61,7 +63,7 @@ public partial class GenTest
         var rng = new Rng(99);
         for (int k = 0; k < 400; k++)
         {
-            double x = rng.NextFloat() * a.Width, y = rng.NextFloat() * a.Height;
+            double x = rng.Float() * a.Width, y = rng.Float() * a.Height;
             LandformBlend p = a.Landforms.At(x, y), q = b.Landforms.At(x, y);
             if (p.Count != q.Count || p.Dominant != q.Dominant || p.W0 != q.W0) mismatched++;
         }
@@ -194,7 +196,7 @@ public partial class GenTest
             WorldMap map = PlanetGenerator.Generate(spec);
             fjordWorlds++;
             for (int k = 0; k < map.Count; k++)
-                if (map.Landform[k] == (byte)Landform.Fjords) fjordTemps.Add(map.Temperature[k]);
+                if (map.Landform[k] == (byte)Landform.Fjords) fjordTemps.Add(ClimateField.Warmth(map.Temperature[k]));
         }
         fjordTemps.Sort();
         float fjord95 = fjordTemps.Count > 0 ? fjordTemps[(int)(fjordTemps.Count * 0.95f)] : 0f;
@@ -205,13 +207,15 @@ public partial class GenTest
         // Deserts in the dry places. On a mixed-climate world the deserts (dune seas, rocky
         // deserts) take its dry belts, interiors and rain shadows. On an arid world everything is
         // desert country (mesas and canyons too), and there the dune seas take the driest of it.
+        // Fresh worlds each run, enough of them that the share is the rule's, not one world's flip.
         int desertWorlds = 0, drier = 0, aridWorlds = 0, aridDrier = 0;
         double desertDry = 0, otherDry = 0;
-        for (ulong seed = 1; seed < 3000 && (desertWorlds < 14 || aridWorlds < 10); seed++)
+        ulong from = (ulong)Random.Shared.NextInt64(1, long.MaxValue / 16);
+        for (ulong seed = from; seed < from + 12000 && (desertWorlds < 40 || aridWorlds < 20); seed++)
         {
             PlanetSpec spec = RandomSpec(seed * 13 + 1, 16);
             bool arid = spec.Archetype == Archetype.Arid;
-            if (arid ? aridWorlds >= 10 : desertWorlds >= 14) continue;
+            if (arid ? aridWorlds >= 20 : desertWorlds >= 40) continue;
             TerrainModel model = ModelOf(spec);
             if (model.Mix.Single) continue;
             bool Desert(Landform l) => arid ? l == Landform.DuneSea : l is Landform.DuneSea or Landform.RockyDesert;
@@ -262,7 +266,7 @@ public partial class GenTest
         int water = 0, tried = 0;
         for (int t = 0; t < 400000 && spots.Count < points; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             if (map.LandformsAt(x, y).Weight(l) < 0.85f) continue;
             if (!coastal && layer.CoastDistance(x, y) < 250f) continue;
             tried++;
@@ -440,7 +444,7 @@ public partial class GenTest
         int profiles = 0;
         for (int t = 0; t < 40000 && profiles < 16; t++)
         {
-            double x0 = rng.NextFloat() * map.WidthMeters, y0 = rng.NextFloat() * map.HeightMeters;
+            double x0 = rng.Float() * map.WidthMeters, y0 = rng.Float() * map.HeightMeters;
             const int N = 300;
             const double Step = 4;
             bool ok = true;
@@ -541,7 +545,7 @@ public partial class GenTest
         int gentle = 0, n = 0;
         for (int t = 0; t < points * 20 && n < points; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             if (map.Sample(map.Elevation, x, y) < 0.3f) continue;
             if (sampler.HeightAt(x, y, 1) < 0.3f) continue;
             n++;
@@ -586,7 +590,7 @@ public partial class GenTest
         var counted = new int[LandformInfo.Count];
         for (int t = 0; t < 6000; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             if (sampler.HeightAt(x, y, 1) < 0.3f) continue;
             int l = (int)map.LandformsAt(x, y).Dominant;
             counted[l]++;
@@ -601,7 +605,7 @@ public partial class GenTest
         int shown = 0;
         for (int t = 0; t < 200000 && shown < 4; t++)
         {
-            double x = rng.NextFloat() * map.WidthMeters, y = rng.NextFloat() * map.HeightMeters;
+            double x = rng.Float() * map.WidthMeters, y = rng.Float() * map.HeightMeters;
             Landform dom = map.LandformsAt(x, y).Dominant;
             if (dom != Landform.Hills || map.LandformsAt(x, y).W0 < 0.95f || map.Landforms.CoastDistance(x, y) < 300) continue;
             float lo = float.MaxValue, hi = float.MinValue;

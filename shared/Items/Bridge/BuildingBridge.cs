@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json.Nodes;
 using GalHack.Structures;
 
 namespace GalHack.Items.Bridge;
@@ -11,70 +10,74 @@ namespace GalHack.Items.Bridge;
 /// The adapter between building's structure model (prototypes/building/src/Structures) and the
 /// item catalogue. Building keeps its own files: its catalogue is loaded from where it lives, with
 /// any extra block files appended, and every block is priced through shared/Items/data/blocks.json
-/// by its id. Pure translation, no rules.
+/// by its id. Pure translation, but for the rules of what a block is worth, taken apart (<see cref="Gives(ItemCatalogue, Structure, Int3)"/>)
+/// and mended (BuildingBridge.Worth.cs).
 /// </summary>
-public static class BuildingBridge
+public static partial class BuildingBridge
 {
     /// <summary>
-    /// Loads building's catalogue from its data folder, appending extra component files (the
-    /// production machines and guns in building-parts.json, the sandbox's vessel parts) and extra
-    /// material files (precursor armour). Nothing in building's folder is copied or changed.
+    /// The block id a type is priced and carried as: a style family's head (every door is a door, every gear a gear), and the
+    /// universal deco block for every living fitting that is flavour only (T7.40: one block each, whatever the piece; the personal
+    /// locker, holding things, is its own item).
     /// </summary>
-    public static Catalogue LoadCatalogue(string buildingData, IEnumerable<string> extraComponents = null, IEnumerable<string> extraMaterials = null)
-    {
-        var components = (extraComponents ?? Array.Empty<string>()).ToList();
-        var materials = (extraMaterials ?? Array.Empty<string>()).ToList();
-        return Catalogue.Load(name =>
-        {
-            string text = File.ReadAllText(Path.Combine(buildingData, name));
-            List<string> extra = name == Catalogue.ComponentsFile ? components : name == Catalogue.MaterialsFile ? materials : null;
-            if (extra == null || extra.Count == 0) return text;
-            string key = name == Catalogue.ComponentsFile ? "components" : "materials";
-            JsonNode root = JsonNode.Parse(text, documentOptions: DataJson.Options);
-            JsonArray list = root[key].AsArray();
-            foreach (string file in extra)
-                foreach (JsonNode c in JsonNode.Parse(File.ReadAllText(file), documentOptions: DataJson.Options)[key].AsArray().ToList())
-                    list.Add(c.DeepClone());
-            return root.ToJsonString();
-        });
-    }
+    public static string ItemBlockOf(BlockType t) => t.Flavour ? DecoCatalogue.UniversalBlock : (t.Head ?? t).Id;
 
-    public static bool IsSmall(Structure s) => s.Grid.Size == GridSize.Small;
-
-    /// <summary>A structure's blocks as a build list (by block id and grid).</summary>
+    /// <summary>A structure's blocks as a build list, by item: a style family counts its blocks' units.</summary>
     public static List<BlockCount> BlocksOf(Structure s) =>
-        s.Blocks().GroupBy(x => s.TypeOf(x.block).Id)
-            .Select(g => new BlockCount(g.Key, IsSmall(s), g.Count()))
+        s.Blocks().GroupBy(x => ItemBlockOf(s.TypeOf(x.block)))
+            .Select(g => new BlockCount(g.Key, g.Sum(x => s.TypeOf(x.block).Units)))
             .OrderBy(b => b.BlockId, StringComparer.Ordinal).ToList();
 
-    /// <summary>The block family item a placed block is made from (any shape of an armour material is its family's item), or null.</summary>
-    public static ItemDef ItemOf(ItemCatalogue items, Structure s, in Block b) => items.BlockItem(s.TypeOf(b).Id, IsSmall(s));
+    /// <summary>The block item a placed block is made from (any shape of an armour block, any size of a door), or null.</summary>
+    public static ItemDef ItemOf(ItemCatalogue items, Structure s, in Block b) => items.BlockItem(ItemBlockOf(s.TypeOf(b)));
 
-    /// <summary>A structure's class: its core and that core's mode, nothing else.</summary>
-    public static StructureClass ClassOf(Structure s) => s.Mode switch
+    /// <summary>What placing a block uses: one of its item, or a family block's units (one a cell) of the family's item.</summary>
+    public static Bill ItemsOf(ItemCatalogue items, Structure s, in Block b) =>
+        ItemOf(items, s, b) is ItemDef item ? Bill.Of((item.Id, s.TypeOf(b).Units)) : new Bill();
+
+    /// <summary>
+    /// What taking the block anchored here apart gives, whoever takes it and wherever it stands (owner, 4 Dec): whole and attached to a core of
+    /// ours, what placing it used, whole; damaged (owner, 6 Dec), or on anything else (a wreck with no core, a stranger's hull), its
+    /// construction components, as many as are left in it (<see cref="Parts"/>).
+    /// </summary>
+    public static Bill Gives(ItemCatalogue items, Structure s, Int3 anchor)
     {
-        CoreMode.Base => StructureClass.Base,
-        CoreMode.Capital => StructureClass.Capital,
-        CoreMode.Hover => StructureClass.Hover,
-        _ => StructureClass.Small,
-    };
+        Block b = s.Get(anchor);
+        return s.Claim.Ours && Whole(s, b) ? ItemsOf(items, s, b) : Parts(items, s, anchor);
+    }
 
-    /// <summary>Names the block items after building's blocks: "Steel block (large)", "Thruster (small)".</summary>
-    public static void NameBlockItems(ItemCatalogue items, Catalogue blocks) =>
-        items.NameBlockItems(id => blocks.TryGetType(id, out BlockType t) ? (t.IsArmor ? $"{t.Name} block" : t.Name) : null);
+    /// <summary>The same rule for what is set on a structure as one item and is no block of its own: a deco piece (the deco block), a force field (its tier's component).</summary>
+    public static Bill Gives(Structure s, ItemDef item) => s.Claim.Ours || item.Recipe == null ? Bill.Of((item.Id, 1)) : item.Recipe.InputsFor(1);
 
-    /// <summary>The bill of one placed block. Every shape of a material shares its cube's bill.</summary>
-    public static Bill BillOf(ItemCatalogue items, Structure s, in Block b) => items.Blocks.For(s.TypeOf(b).Id, IsSmall(s));
+    /// <summary>
+    /// Links the block items to building's blocks: named after them ("Iron plated block", "Thruster
+    /// T1"), and each bill told how many cells one of its item fills (for its assembly time and XP): a family's item is one cell.
+    /// </summary>
+    public static void NameBlockItems(ItemCatalogue items, Catalogue blocks)
+    {
+        // An armour item says it is a block, once: "Iron plated block", and "Base block" as it is.
+        items.NameBlockItems(id => blocks.TryGetType(id, out BlockType t)
+            ? (t.IsArmor && !t.Name.EndsWith(" block", StringComparison.OrdinalIgnoreCase) ? $"{t.Name} block" : t.Name) : null);
+        foreach (BlockBill bill in items.Blocks.All)
+            if (bill.Family != BlockFamily.Deco && blocks.TryGetType(bill.BlockId, out BlockType t)) bill.Cells = t.Cells / t.Units;
+    }
+
+    /// <summary>The bill of one placed block. Every shape of an armour block shares its cube's bill; a family block is its units of the family's.</summary>
+    public static Bill BillOf(ItemCatalogue items, Structure s, in Block b)
+    {
+        BlockType t = s.TypeOf(b);
+        Bill one = items.Blocks.For(ItemBlockOf(t));
+        return t.Units == 1 ? one : new Bill().Add(one, t.Units);
+    }
+
+    /// <summary>Seconds the blueprint factory takes to fit one placed block, and a deconstructor to take it apart.</summary>
+    public static double AssemblySeconds(ItemCatalogue items, Structure s, in Block b) =>
+        items.Blocks.TryGet(ItemBlockOf(s.TypeOf(b)), out BlockBill bill) ? bill.AssemblySeconds * s.TypeOf(b).Units : 0.4;
 
     /// <summary>True if the block has a bill (creative can place anything; survival only what it can price).</summary>
-    public static bool Priced(ItemCatalogue items, Structure s, in Block b) => items.Blocks.TryGet(s.TypeOf(b).Id, out _);
+    public static bool Priced(ItemCatalogue items, Structure s, in Block b) => items.Blocks.TryGet(ItemBlockOf(s.TypeOf(b)), out _);
 
-    /// <summary>The ammo the structure's guns fire, in a stable order: what its constructors restock.</summary>
-    public static List<string> AmmoInUse(ItemCatalogue items, Structure s) =>
-        s.Blocks().Select(x => items.Blocks.AmmoFor(s.TypeOf(x.block).Id)).Where(a => a != null)
-            .Distinct().OrderBy(a => a, StringComparer.Ordinal).ToList();
-
-    /// <summary>The structure's shared storage capacity: every container's, capped per grid.</summary>
+    /// <summary>The structure's shared storage capacity: every container's, capped.</summary>
     public static double StorageCapacity(Structure s) => StructureStats.Compute(s).StorageCapacity;
 
     /// <summary>Production machines on a structure, with where they sit.</summary>

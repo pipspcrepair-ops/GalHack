@@ -15,7 +15,7 @@ public sealed partial class Staging
 {
     IEnumerable<int> CrouchView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.38);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = _args.GetValueOrDefault("out", "crouch");
         Directory.CreateDirectory(dir);

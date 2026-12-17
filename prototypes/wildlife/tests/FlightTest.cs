@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 
 namespace Wildlife;
 
@@ -19,7 +21,6 @@ public partial class FlightTest : Node
 
     WildlifeData _data;
     FaunaGenerator _gen;
-    int _failures, _checks;
     readonly Random _rng = Random.Shared;
 
     /// <summary>Samples across every sim here of something airborne and going nowhere that isn't a hoverer on a rapid beat.</summary>
@@ -53,8 +54,8 @@ public partial class FlightTest : Node
         {
             Fail($"crashed: {e}");
         }
-        GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} OF {_checks} CHECK(S) FAILED");
-        Shutdown.Quit(this, _failures == 0 ? 0 : 1);
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
+        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Fixtures -----------------------------------------------------------------------------
@@ -658,19 +659,7 @@ public partial class FlightTest : Node
 
     // ---- Reporting ----------------------------------------------------------------------------
 
-    void Check(bool ok, string what)
-    {
-        _checks++;
-        if (ok) GD.Print($"  ok: {what}");
-        else Fail(what);
-    }
 
     void Note(string what) => GD.Print($"  note: {what}");
 
-    void Fail(string what)
-    {
-        _failures++;
-        GD.PrintErr($"FAIL: {what}");
-        GD.Print($"FAIL: {what}");
-    }
 }

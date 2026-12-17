@@ -50,7 +50,7 @@ public sealed class BuiltBuilding
 ///      where a room meets a corridor or (enfilade) the next room, and anything left without a way in
 ///      becomes a hidden room behind a breakable wall or is walled up solid;
 ///   5. no two storeys alike: a storey whose plan signature matches one below it is re-planned;
-///   6. then the features: keycards, the vault at the deepest point, collapse breaches, a cavern,
+///   6. then the features: blast doors, the vault at the deepest point, collapse breaches, a cavern,
 ///      holes in floors, roofs, landmarks, light and furniture (see BuildingRooms.cs).
 /// Everything is cell-exact on the 1 m grid and seeded.
 /// </summary>
@@ -197,7 +197,7 @@ public sealed partial class Building
         foreach (var plan in _plans.Values.OrderBy(p => p.S))
             foreach (var r in plan.Rooms.Where(r => !r.Secret && !r.Walled)) Furnish(r, plan);
         foreach (var plan in _plans.Values) Notes(plan);
-        Locks();
+        Blasts();
         if (Rng.Chance(P.Cavern) && Levels > 0) Cavern();
         Roofscape();
         Levelinfo();
@@ -247,7 +247,7 @@ public sealed partial class Building
         Lift = Rng.Chance(P.Lift) && Floors + Levels >= 3 && Wm - 13 >= 6;
         if (Lift) maxCx = Wm - 13;
         // The stair sits a third of the way along, away from any wing that would cut the north band.
-        Cx = Math.Clamp((int)(Wm * Rng.Float(0.22f, 0.4f)), 6, Math.Max(6, maxCx));
+        Cx = Math.Clamp((int)(Wm * Rng.Range(0.22f, 0.4f)), 6, Math.Max(6, maxCx));
         Lx = Cx + 5;
         CoreEnd = Lift ? Cx + 7 : Cx + 4;
         if ((Rng.Chance(P.SecondStair) || Wm >= 40) && Wm - (CoreEnd + 1) >= 18 && !Hut) Cx2 = Wm - 10;
@@ -296,7 +296,7 @@ public sealed partial class Building
         {
             if (!Rng.Chance(P.Setback * 0.7f)) continue;
             int nx = Rng.Between(5, Math.Max(5, Math.Min(10, Wm / 3))), nz = Rng.Between(4, Math.Max(4, Math.Min(8, Dm / 3)));
-            int pick = corners[Rng.Range(0, corners.Count)];
+            int pick = corners[Rng.Below(corners.Count)];
             corners.Remove(pick);
             bool east = (pick & 1) != 0, south = (pick & 2) != 0;
             int x0 = east ? Wm - nx : 0, x1 = east ? Wm - 1 : nx - 1;
@@ -324,7 +324,7 @@ public sealed partial class Building
             return f;
         }
         var bars = _bars.ToList();
-        bool setback = s >= 2 && P.Setback > 0f && Hash.Cell(new Int3(s, (int)Spec.X, (int)Spec.Z), (uint)(Wm * 7 + Dm)) % 1000 / 1000f < P.Setback;
+        bool setback = s >= 2 && P.Setback > 0f && Hash.Of((uint)(Wm * 7 + Dm), s, (int)Spec.X, (int)Spec.Z) % 1000 / 1000f < P.Setback;
         if (s < 0 && Basement == "bar") bars = bars.Where(b => !b.Wing).ToList();
         if (setback && s >= 2) bars = bars.Where(b => !b.Wing || b.Z1 - b.Z0 < 12).ToList();
         foreach (var b in bars)
@@ -341,7 +341,7 @@ public sealed partial class Building
                 for (int x = 0; x < W; x++)
                 {
                     int u = eastCorner ? W - 1 - x : x, v = Zm + Dm - 1 - z;
-                    if (u + v * 1.2f < k + (Hash.Cell(new Int3(x, s, z), 613) % 3)) f[x, z] = false;
+                    if (u + v * 1.2f < k + (Hash.Of(613, x, s, z) % 3)) f[x, z] = false;
                 }
         }
         foreach (var n in _notches.Where(n => s >= n.From))
@@ -632,7 +632,9 @@ public sealed partial class Building
     void Partition(Plan plan, Rng rng, string pattern)
     {
         var K = plan.K;
-        int maxW = pattern == "hall" ? 22 : 11, maxD = pattern == "hall" ? 18 : 9, maxA = pattern == "hall" ? 300 : 84;
+        // High tech plans its rooms three to four times larger (rule P2: a median near 90 m2, 6 m across and more).
+        bool high = C.Tech == TechLevel.High;
+        int maxW = pattern == "hall" ? 22 : high ? 15 : 11, maxD = pattern == "hall" ? 18 : high ? 12 : 9, maxA = pattern == "hall" ? 300 : high ? 160 : 84;
         var pieces = new List<List<(int x, int z)>>();
         foreach (var comp in Components(K, Free))
             SplitInto(comp, pieces, K, rng, maxW, maxD, maxA);
@@ -648,11 +650,11 @@ public sealed partial class Building
             }
             plan.Rooms.Add(r);
         }
-        if (hall != null && plan.Rooms.Count > 0)
+        // (Only if the storey has a room big enough to be one: a small storey's biggest room is no hall.)
+        if (hall != null && plan.Rooms.Count > 0 && plan.Rooms.Where(r => !r.Secret).MaxBy(r => r.Area) is { } biggest && biggest.Area >= Lib.Room(hall).AMin * 0.75f)
         {
-            var big = plan.Rooms.Where(r => !r.Secret).OrderByDescending(r => r.Area).First();
-            big.Def = Lib.Room(hall);
-            big.Hall = true;
+            biggest.Def = Lib.Room(hall);
+            biggest.Hall = true;
         }
         // Mines keep only the stopes at the drifts: the rest is rock.
         if (pattern == "drifts")
@@ -753,7 +755,7 @@ public sealed partial class Building
             var positions = Enumerable.Range(lo, hi - lo + 1).ToList();
             rng.Shuffle(positions);
             // Prefer cuts near the middle, so rooms come out even.
-            positions = positions.OrderBy(p => Math.Abs(p - (lo + hi) / 2) + rng.Float(0f, 3f)).ToList();
+            positions = positions.OrderBy(p => Math.Abs(p - (lo + hi) / 2) + rng.Range(0f, 3f)).ToList();
             foreach (int pos in positions)
             {
                 var line = comp.Where(c => (alongX ? c.x : c.z) == pos).ToList();
@@ -875,7 +877,7 @@ public sealed partial class Building
                     int along = runsX ? x : z, bay = along % Bay;
                     bool pilaster = above && !corner && open == 1 && bay == 0 && !(Hut && s == 0);
                     bool glazed = above && !corner && open == 1 && bay is 2 or 3 && k >= 1
-                                  && (Hash.Cell(new Int3(along / Bay, s, runsX ? z : x), 31) % 1000) / 1000f < 1f - (1f - P.Windows) * (1f - P.Windows);
+                                  && (Hash.Of(31, along / Bay, s, runsX ? z : x) % 1000) / 1000f < 1f - (1f - P.Windows) * (1f - P.Windows);
                     if (P.Cab && s == Top && above && !corner && !pilaster) C.Set(p, S.Window.Make(p));
                     else if (pilaster)
                     {
@@ -915,7 +917,7 @@ public sealed partial class Building
             }
         var cells = new List<Int3>();
         for (int x = Cx + 2; x <= Cx + 3; x++)
-            for (int k = 0; k < 3; k++) cells.Add(L(x, y + k, Zs - 1));
+            for (int k = 0; k < DoorSize.Tall; k++) cells.Add(L(x, y + k, Zs - 1));
         _roofDoorCells = cells;
     }
 
@@ -1194,7 +1196,10 @@ public sealed partial class Building
             int y = WalkY(s);
             var door = new List<Int3>();
             for (int x = Lx; x <= Lx + 1; x++)
-                for (int k = 0; k < 3; k++) door.Add(L(x, y + k, Zs - 1));
+            {
+                for (int k = 0; k < DoorSize.Tall; k++) door.Add(L(x, y + k, Zs - 1));
+                for (int k = DoorSize.Tall; k < Pitch - 1; k++) C.Set(L(x, y + k, Zs - 1), InnerWall(L(x, y + k, Zs - 1)));
+            }
             int d = C.AddDoorway(door, R(Dir.North), _plans[s].Corridor, _liftModule);
             lift.StopDoors.Add(d);
         }
@@ -1205,7 +1210,7 @@ public sealed partial class Building
     {
         List<Int3> cells = new();
         for (int z = Zs; z <= Zs + 1; z++)
-            for (int k = 0; k < 3; k++) cells.Add(L(Hut ? Cx - 2 : 0, k, z));
+            for (int k = 0; k < DoorSize.Tall; k++) cells.Add(L(Hut ? Cx - 2 : 0, k, z));
         Dir facing = R(Dir.West);
         foreach (Int3 c in cells) C.Clear(c);
         Out.ExitCells = cells;
@@ -1213,18 +1218,18 @@ public sealed partial class Building
         Int3 min = cells.Aggregate(Int3.Min);
         Out.EntranceCell = min + facing.Vec() * 2;
         Out.EntranceModule = _plans[0].Corridor;
-        // A canopy over the way in on two posts, so the door reads from across the yard.
+        // A canopy over the way in on two posts, so the door reads from across the yard: at the door's headroom, a metre over its head.
         Dir across = facing is Dir.North or Dir.South ? Dir.East : Dir.South;
         Int3 lo = min, hi = cells.Aggregate(Int3.Max);
         int span = (hi - lo).X + (hi - lo).Z;
         for (int d = 1; d <= 2; d++)
             for (int a = -1; a <= span + 1; a++)
             {
-                Int3 c = (lo with { Y = 3 }) + facing.Vec() * d + across.Vec() * a;
+                Int3 c = (lo with { Y = DoorSize.Headroom }) + facing.Vec() * d + across.Vec() * a;
                 if (!C.Blocks.ContainsKey(c)) C.Blocks[c] = S.Accent.Make(c);
             }
         foreach (int a in new[] { -1, span + 1 })
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < DoorSize.Headroom; k++)
             {
                 Int3 post = (lo with { Y = k }) + facing.Vec() * 2 + across.Vec() * a;
                 if (!C.Blocks.ContainsKey(post)) C.Blocks[post] = new Block(BlockType.Pillar, Material.Steel, S.Machine.Colors[0], Role.Decor);
@@ -1247,7 +1252,7 @@ public sealed partial class Building
         {
             int z = placed % 2 == 0 ? Zm + 2 : Zm + Dm - 3;
             if (!InFoot(-1, x, z) || NearBreach(L(x, 0, z)) || C.Get(L(x, -1, z)).Role != Role.Floor || C.Get(L(x, -1, z)).Type != BlockType.Cube || !C.Get(L(x, 0, z)).IsAir) continue;
-            int h = 3 + (int)(Hash.Cell(new Int3(x, 0, z), 71) % 3);
+            int h = 3 + (int)(Hash.Of(71, x, 0, z) % 3);
             for (int k = 0; k < h; k++) C.Blocks[L(x, k, z)] = new Block(BlockType.Cube, Material.Steel, vent.Scale(0.85f + 0.05f * (k % 2)), Role.Decor);
             C.Blocks[L(x, h, z)] = new Block(BlockType.Tank, Material.Steel, vent.Scale(0.7f), Role.Decor);
             C.X.Markers.Add(new Marker("vent", L(x, h + 1, z), "a thin breath of air from below"));

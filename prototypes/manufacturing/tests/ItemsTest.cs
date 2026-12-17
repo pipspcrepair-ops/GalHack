@@ -1,7 +1,11 @@
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Items.Deposits;
@@ -23,13 +27,14 @@ public partial class ItemsTest : TestBase
 
     // The deposit kinds the planet generator places today (Planets.Gen.DepositKind), and the commons
     // it guarantees on every planet near any start.
-    static readonly string[] PlanetKinds = { "Iron", "Copper", "Silicon", "Carbon", "Water", "Burnstone", "Magnesium", "Cobalt", "Neodymium", "Gold", "Gravium", "Crystal", "Resin" };
+    static readonly string[] PlanetKinds = { "Iron", "Copper", "Silicon", "Carbon", "Water", "Burnstone", "Magnesium", "Cobalt", "Neodymium", "Gold", "Gravium", "Crystal", "Resin", "WarpFuel", "Starsilver" };
     static readonly string[] EveryPlanet = { "Iron", "Copper", "Silicon", "Carbon", "Water", "Burnstone" };
 
     protected override void RunAll()
     {
         Run("Catalogue loads and keeps the design rules", TestCatalogue);
         Run("Blocks are craftable items", TestBlockItems);
+        Run("Device sizes follow the ladder rules", TestDeviceSizes);
         Run("Deco pieces join as block items", TestDecoItems);
         Run("No cycles in the tree", TestNoCycles);
         Run("Rarity is never lower than any input", TestRarity);
@@ -38,6 +43,7 @@ public partial class ItemsTest : TestBase
         Run("Names are GalHack's own", TestNames);
         Run("Breaking down never makes material", TestDeconstructionValue);
         Run("The constructor ladder builds itself", TestLadder);
+        Run("Generator fuel: a tier ladder, the early fuel the least efficient", TestFuels);
         Run("Starter small vessel: price and time", TestStarterVessel);
         Run("Ore deposit shapes", TestDeposits);
         Run("Deposit placement rules", TestDepositRules);
@@ -63,7 +69,8 @@ public partial class ItemsTest : TestBase
         }
         Check(Enum.GetValues<Rarity>().All(r => _items.Items.Any(i => i.Rarity == r)), "every step of the rarity ladder has items");
         Check(Rarities.Color(Rarity.Exotic) == 0xa64dff && Rarities.Color(Rarity.Unique) == 0xffbf2e, "exotic is purple and unique is gold");
-        foreach (ItemCategory c in Enum.GetValues<ItemCategory>())
+        // Hand weapons are the slice's own items (their rows are in shared/Arms), so the shared catalogue has none.
+        foreach (ItemCategory c in Enum.GetValues<ItemCategory>().Where(c => c != ItemCategory.Weapon))
             Check(_items.InCategory(c).Any(), $"the catalogue has {c} items");
 
         // A broken file is refused at load, not discovered later.
@@ -74,65 +81,191 @@ public partial class ItemsTest : TestBase
             catch (InvalidDataException) { return true; }
         }
         Check(Refused(n => n == ItemCatalogue.RecipesFile ? Read(n).Replace("\"iron-ore\": 2 }", "\"unobtainium\": 2 }") : null), "a recipe naming an unknown item is refused");
-        Check(Refused(n => n == ItemCatalogue.BlocksFile ? Read(n).Replace("{ \"hull-plate\": 1 },", "{ \"hull-plate\": 0 },") : null), "a zero count in a bill is refused");
+        Check(Refused(n => n == ItemCatalogue.BlocksFile ? Read(n).Replace("\"bill\": {\"polymer\": 1}", "\"bill\": {\"polymer\": 0}") : null), "a zero count in a bill is refused");
     }
 
     void TestBlockItems()
     {
         BuildingBridge.NameBlockItems(_items, _blocks);
-        foreach (bool small in new[] { true, false })
-        {
-            Check(_items.BlockItem("cpuext3", small).Recipe.InputsFor(1)["lattice-core"] > 0 && _items.BlockItem("cpuext4", small).Recipe.InputsFor(1)["lattice-array"] > 0,
-                $"the T3 and T4 CPU extenders ({(small ? "small" : "large")} grid) take lattice parts");
-        }
-        Check(new[] { "lattice-core", "lattice-array" }.All(id => _items.Item(id).Recipe == null && _items.Item(id).Source == ItemSource.Found), "lattice parts are found, never made");
-        Check(_items.BlockItem("factory", true) == null && _items.BlockItem("factory", false) != null, "the blueprint factory goes on bases and capital vessels only: the large grid, never the small");
-        int families = 0;
+        int blocks = 0;
         foreach (BlockBill b in _items.Blocks.All)
-            foreach (bool small in new[] { true, false })
-            {
-                if (!b.On(small)) continue;
-                ItemDef item = b.ItemFor(small);
-                families++;
-                bool ok = item != null && item.Category == ItemCategory.Block && item.Recipe != null && item.StackSize > 0 && item.MassKg > 0 && item.VolumeSu > 0
-                          && item.Unlock != null && item.BlockId == b.BlockId && item.SmallGrid == small && item.Recipe.InputsFor(1).Equals(b.For(small));
-                if (!ok) Check(false, $"block {b.BlockId} on the {(small ? "small" : "large")} grid is a block item with recipe, stack, mass, volume, unlock and classes");
-            }
-        Check(_items.BlockItems.Count() == families, $"every block family on both grids is an item: {families} block items, each with a recipe, stack, mass, volume, unlock and classes");
-        ItemDef steelL = _items.BlockItem("steel", false), steelS = _items.BlockItem("steel", true);
-        Check(steelL != steelS && steelL.Name == "Steel block (large)" && steelS.Name == "Steel block (small)", $"small and large are separate families: {steelS.Name}, {steelL.Name}");
-        Check(steelL.StackSize > _items.BlockItem("thruster", false).StackSize, $"armour stacks deep ({steelL.StackSize}), devices don't ({_items.BlockItem("thruster", false).StackSize})");
-        Check(Math.Abs(steelL.MassKg - _items.MassOf(_items.Blocks.For("steel", false))) < 1e-9 && Math.Abs(steelL.VolumeSu - _items.VolumeOf(_items.Blocks.For("steel", false))) < 1e-9,
-            $"a block item weighs and packs as what it is made of ({steelL.MassKg} kg, {steelL.VolumeSu} SU)");
-        Check(_items.BlockItem("core", false).Id == "big-core" && _items.BlockItem("core", false).Name == "Big Core" && _items.BlockItem("core", true).Id == "small-core" && _items.BlockItem("core", true).Name == "Small Core", "the core block's items are the Big Core and the Small Core");
-        var cores = _items.Items.Where(i => i.BlockId == "core" || i.Id.EndsWith("-core") && i.Category != ItemCategory.Part && i.Name.EndsWith("Core", StringComparison.OrdinalIgnoreCase) && i.Id != "fusion-core" && i.Id != "lattice-core").Select(i => i.Id).OrderBy(i => i).ToList();
-        Check(cores.SequenceEqual(new[] { "big-core", "small-core" }), $"there are exactly two cores: {string.Join(", ", cores)}");
-        foreach (var (old, now) in new[] { ("base-core", "big-core"), ("capital-core", "big-core"), ("vessel-core", "small-core"), ("hover-core", "small-core") })
-            Check(_items.Item(old).Id == now && _items.TryGet(old, out ItemDef item) && item.Id == now, $"the old id {old} loads as {now}");
+        {
+            ItemDef item = b.Item;
+            blocks++;
+            bool ok = item != null && item.Id == b.BlockId && item.Category == ItemCategory.Block && item.Recipe != null && item.StackSize > 0 && item.MassKg > 0
+                      && item.VolumeSu > 0 && item.Unlock != null && item.BlockId == b.BlockId && item.Recipe.InputsFor(1).Equals(b.Bill);
+            if (!ok) Check(false, $"block {b.BlockId} is one block item, by its own id, with recipe, stack, mass, volume and unlock");
+        }
+        Check(_items.BlockItems.Count() == blocks, $"one item per block: {blocks} block items, each with a recipe, stack, mass, volume and unlock");
+        Check(_items.BlockItems.All(i => !i.Id.Contains('@') && !i.Name.Contains("small", StringComparison.OrdinalIgnoreCase) && !i.Name.Contains("large", StringComparison.OrdinalIgnoreCase)),
+            "no block item is per grid or named small or large");
+        ItemDef steel = _items.BlockItem("iron-plated");
+        Check(steel.Name == "Iron plated block" && steel.StackSize > _items.BlockItem("thruster-t1").StackSize,
+            $"{steel.Name} stacks deep ({steel.StackSize}), devices don't ({_items.BlockItem("thruster-t1").StackSize})");
+        Check(Math.Abs(steel.MassKg - _items.MassOf(_items.Blocks.For("iron-plated"))) < 1e-9 && Math.Abs(steel.VolumeSu - _items.VolumeOf(_items.Blocks.For("iron-plated"))) < 1e-9,
+            $"a block item weighs and packs as what it is made of ({steel.MassKg} kg, {steel.VolumeSu} SU)");
+
+        // Old ids, the per-grid items among them, read as the items that replaced them.
+        var was = new (string old, string now)[]
+        {
+            ("steel@large", "iron-plated"), ("steel@small", "iron-plated"), ("cpuext@large", "iron-plated"), ("cpuext4@small", "iron-plated"),
+            ("hardened@large", "hardened-plated"), ("glass@small", "glass-plated"), ("thruster@small", "thruster-t1"), ("thruster@large", "thruster-t3"),
+            ("generator@large", "generator-t3"), ("container@large", "container-t4"), ("gear@large", "gear-standard"), ("pad-t3", "gear-standard"), ("door@small", "door-plain-1x2x1"),
+            ("chair@large", "command-chair"), ("smallfab@large", "fabricator-t1"), ("big-core", "core"), ("small-core", "core"), ("hover-core", "core"),
+            ("hull-plate", "iron-plate"),
+        };
+        foreach (var (old, now) in was)
+            Check(_items.TryGet(old, out ItemDef item) && item.Id == now, $"the old id {old} loads as {now}");
         var kept = new SharedStorage(_items, "old save", 500);
-        kept.Add("hover-core", 1);
-        kept.Add("vessel-core", 1);
-        Check(kept.Count("small-core") == 2 && kept.Count("hover-core") == 2 && kept.Stacks.Count() == 1, "stacks saved under old ids land on the one core's stack");
-        Check(_items.BlockItem("container", false).Unlock?.Level == 1, "devices (containers) are items too, unlocked in the tech tree");
-        // The two drives (data only): warp on small and capital vessels, hyperdrive on capital only, each with its own fuel and tank.
-        ItemDef warp = _items.BlockItem("warpdrive", true), hyper = _items.BlockItem("hyperdrive1", false);
-        Check(warp != null && _items.BlockItem("warpdrive", false) != null && _items.BlockItem("warptank", true) != null,
-            "a warp drive and its warp cell tank come on both grids");
-        Check(hyper != null && _items.BlockItem("hyperdrive1", true) == null && _items.BlockItem("hyperdrive2", false) != null && _items.BlockItem("foldtank", true) == null,
-            "hyperdrives T1 and T2 and the fold crystal tank are large-grid only");
-        Check(_items.Item("warp-cell").Recipe.Tier <= 1 && _items.Item("warp-cell").Recipe.Inputs.All(i => i.Item.Rarity == Rarity.Common), "warp cells are made in constructors from common materials");
-        Check(_items.Item("fold-crystal").Uses.Contains("Hyperdrive") && _items.Item("fold-crystal").Uses.Contains("shields"), "fold crystal is hyperdrive fuel and still feeds shields");
-        // The constructor tiers make the right blocks.
-        Constructor Make(string tier) => new(_items, _items.Machines.Get(tier), SharedStorage.Unbounded(_items, "t"), new WorldRules());
+        kept.Add("big-core", 1);
+        kept.Add("small-core", 1);
+        Check(kept.Count("core") == 2 && kept.Stacks.Count() == 1, "stacks saved under the two old cores land on the one core's stack");
+        var cores = _items.BlockItems.Where(i => _blocks.TryGetType(i.BlockId, out BlockType t) && t.IsCore).Select(i => i.Id).ToList();
+        Check(cores.SequenceEqual(new[] { "core" }) && _items.Item("core").Name == "Core", $"there is one core: {string.Join(", ", cores)}");
+
+        // Plates: a plated block is its base block's bill plus its plates.
+        foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.IsPlated))
+        {
+            Bill want = _items.Blocks.For(t.Base.Id).Add(t.Plate, t.Plates);
+            Check(_items.Blocks.For(t.Id).Equals(want) && _items.Item(t.Plate).Category == ItemCategory.Part, $"{t.Id} is {t.Base.Id} plus {t.Plates} {t.Plate}");
+        }
+        // One item places every style and size of a family (the doors, the landing gear), a block taking one a cell it fills.
+        foreach (var (head, name) in new[] { ("door-plain-1x2x1", "Door"), ("gear-standard", "Landing gear") })
+        {
+            BlockType first = _blocks.Type(head);
+            Check(_blocks.VariantsOf(first).All(d => !_items.Blocks.TryGet(d.Id, out _) == (d != first)) && _items.Item(head).Name == name && _items.Blocks.Get(head).Cells == 1,
+                $"the {first.Group} family is one item, {name}, and one bill for a cell");
+        }
+        var s = new Structure(_blocks);
+        Block big = Building.Make(s, _blocks.Type("door-plain-3x3x1"));
+        Check(BuildingBridge.ItemOf(_items, s, big)?.Id == "door-plain-1x2x1" && BuildingBridge.ItemsOf(_items, s, big).Equals(Bill.Of(("door-plain-1x2x1", 9)))
+              && BuildingBridge.BillOf(_items, s, big).Equals(new Bill().Add(_items.Blocks.For("door-plain-1x2x1"), 9)),
+            "a 3x3 door is placed from the door item and takes 9 of them");
+        Check(_items.Blocks.Get("iron-plated").Xp == 1 && _items.Blocks.Get("thruster-t5").Xp == 8
+              && Math.Abs(_items.Blocks.Get("core").AssemblySeconds - 0.4) < 1e-9 && Math.Abs(_items.Blocks.Get("fabricator-t2").AssemblySeconds - 1.6) < 1e-9,
+            "assembly time and XP go by the cells a block fills (0.4 s at one cell, 1.6 s at eight; 1 XP an armour block, up to 8 a device)");
+
+        // The fabricator tiers make the right blocks.
+        Constructor Make(string tier) => new(_items, _items.Machines.Get(tier), SharedStorage.Unbounded(_items, "t"), new GameRules());
         Constructor survival = Make("survival"), smallFab = Make("small"), large = Make("large");
-        foreach (string id in new[] { "steel", "glass", "concrete", "container", "generator", "fueltank", "smallfab", "light", "ladder" })
-            Check(survival.Knows(_items.BlockItem(id, false)), $"the survival constructor makes {_items.BlockItem(id, false).Name}");
-        Check(survival.Knows(_items.BlockItem("core", false)), "the survival constructor makes the Big Core");
-        foreach (string id in new[] { "thruster", "chair", "gyro", "gear", "core" })
-            Check(!survival.Knows(_items.BlockItem(id, true)) && smallFab.Knows(_items.BlockItem(id, true)), $"{_items.BlockItem(id, true).Name} needs the small constructor");
-        foreach (string id in new[] { "hardened", "combat", "thruster" })
-            Check(!smallFab.Knows(_items.BlockItem(id, false)) && large.Knows(_items.BlockItem(id, false)), $"{_items.BlockItem(id, false).Name} needs the large constructor");
-        Check(_items.BlockItem("steel", false).Recipe.Tier == 0 && _items.BlockItem("hardened", false).Recipe.Tier == 2, "steel is a survival-tier block, hardened a large-constructor block (as Empyrion's hardened steel)");
+        foreach (string id in new[] { "base-block", "iron-plated", "glass-plated", "concrete-plated", "container-t1", "generator-t1", "fabricator-t1", "light", "ladder", "core" })
+            Check(survival.Knows(_items.BlockItem(id)), $"the survival constructor makes {_items.BlockItem(id).Name}");
+        foreach (string id in new[] { "thruster-t1", "command-chair", "gyro-t1", "gear-standard", "hover-t1" })
+            Check(!survival.Knows(_items.BlockItem(id)) && smallFab.Knows(_items.BlockItem(id)), $"{_items.BlockItem(id).Name} needs Fabricator T1");
+        foreach (string id in new[] { "hardened-plated", "combat-plated", "thruster-t3" })
+            Check(!smallFab.Knows(_items.BlockItem(id)) && large.Knows(_items.BlockItem(id)), $"{_items.BlockItem(id).Name} needs Fabricator T2");
+        Check(_items.Item("warp-cell").Recipe.Tier <= 1 && _items.Item("warp-cell").Recipe.Inputs.All(i => i.Item.Id == "pentaxite") && _items.Item("pentaxite").IsGathered && _items.Current("warp-fuel-ore") == "pentaxite",
+            "warp cells are refined from pentaxite, a mined ore (the old warp fuel ore reads as it), never made from common materials");
+        Check(_items.Item("fold-crystal").Uses.Contains("Fold fuel") && _items.Item("fold-crystal").Uses.Contains("shields"), "fold crystal is fold fuel and still feeds shields");
+    }
+
+    // ---- Device sizes ---------------------------------------------------------------------
+
+    /// <summary>
+    /// T7.34's rules (docs/device-sizes-table.md, the owner's sizes of 12 Dec), read from the data rather than copied from the table: a
+    /// ladder is a T1 and the tiers its unlock chain hangs on it (the drill T1, then the mining laser T2 and T3); up it each tier holds
+    /// more cells than the one below, puts out 1.25 times as much per cell (a range, which is no sum, 2.5 times; comms reach a wider
+    /// scope), and weighs and draws 0.9 times as much per cell. What a shield and a drive draw is T4.11's, set by how fast they empty a
+    /// bank: more a tier, on no ratio. A working part's ladder (slice.json "working": drills, mining lasers,
+    /// harvesters) runs 2.5 times faster and hungrier a tier (owner, 7 Dec), its size the owner's, so the drill's laser T2 is smaller than T1. Flat parts are one cell thick; weapons, turrets, landing
+    /// gear, doors and seats have no tiers; no cockpit is left; Fabricator T1 is 2x2x2 and Container T1 1x1x2. A style family (doors, landing
+    /// gear) costs one of its item per cell, and every door style comes in the same five sizes, its id naming its style and size.
+    /// </summary>
+    void TestDeviceSizes()
+    {
+        PowerRules power = PowerRules.LoadDirectory(DataPaths.Items, _items);
+        JsonNode slice = JsonNode.Parse(File.ReadAllText(Path.Combine(DataPaths.Repo, "prototypes", "slice", "data", "slice.json")), documentOptions: DataJson.Options);
+        // A range (scanner reach, warp and fold reach); anything else a device gives, by its function.
+        var scopes = new[] { "zone", "world", "system" };
+        double Range(BlockType t) => t.Function switch
+        {
+            "scanner" => (double)slice["scanners"][t.Id],
+            "warp-drive" or "fold-drive" => power.Drives[t.Function].Reach[t.Id],
+            "comms" => Array.IndexOf(scopes, (string)slice["comms"][t.Id]["scope"]) + 1, // a scope, not a distance: each tier's is wider
+            _ => 0,
+        };
+        JsonNode Working(BlockType t) => slice["working"][t.Id];
+        double Output(BlockType t) => t.Function switch
+        {
+            "thruster" => t.Thrust, "generator" or "solar" => t.Power, "container" => t.Storage, "gyro" => t.Torque, "hover" => t.Lift,
+            "life-support" => t.Air, "constructor" => _items.Machines.ForBlock(t.Id).Speed, "shield" => power.Shields[t.Id].Hp, "capacitor" => t.Charge,
+            _ when Working(t) is JsonNode w => (double)(w["rate"] ?? w["wear"]), // a working part's: how fast it digs or mows
+            _ => 0,
+        };
+        static bool Close(double got, double want) => Math.Abs(got - want) <= 0.015 * Math.Abs(want); // the table rounds to three figures, a T1's to two
+        static double Per(double v, BlockType t) => v / t.Cells;
+
+        // Each ladder from the data: its T1, then each tier whose unlock hangs on the tier below.
+        static int Tier(BlockType t) => Regex.Match(t.Id, @"-t(\d+)$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+        var tiered = _blocks.Types.Skip(1).Where(t => Tier(t) > 0).ToList();
+        BlockType Below(BlockType t) => _items.Blocks.TryGet(t.Id, out BlockBill b) && b.Unlock?.Parent is string up
+            ? tiered.FirstOrDefault(lo => _items.Blocks.TryGet(lo.Id, out BlockBill l) && l.Item?.Id == up && Tier(lo) == Tier(t) - 1) : null;
+        var ladders = tiered.Where(t => Tier(t) == 1).Select(t1 =>
+        {
+            var rungs = new List<BlockType> { t1 };
+            while (tiered.FirstOrDefault(t => Below(t) == rungs[^1]) is BlockType next) rungs.Add(next);
+            return rungs;
+        }).ToList();
+        var stray = tiered.Except(ladders.SelectMany(l => l)).Select(t => t.Id).ToList();
+        Check(stray.Count == 0, $"every tier is on a ladder: its unlock hangs on the tier below ({ladders.Count} ladders{(stray.Count > 0 ? "; not " + string.Join(", ", stray) : "")})");
+        foreach (List<BlockType> rungs in ladders)
+        {
+            bool working = Working(rungs[0]) != null;
+            Check(rungs.All(r => Output(r) > 0 || Range(r) > 0), $"{string.Join(" > ", rungs.Select(r => r.Id))}: each with an output or a range");
+            for (int i = 1; i < rungs.Count; i++)
+            {
+                BlockType lo = rungs[i - 1], hi = rungs[i];
+                bool range = Range(lo) > 0;
+                bool output = working ? Close(Output(hi), Output(lo) * 2.5) : range ? (lo.Function == "comms" ? Range(hi) > Range(lo) : Close(Range(hi), Range(lo) * 2.5))
+                    : Close(Per(Output(hi), hi), Per(Output(lo), lo) * 1.25);
+                bool recharge = hi.Function != "shield" || Close(Per(power.Shields[hi.Id].Recharge, hi), Per(power.Shields[lo.Id].Recharge, lo) * 1.25);
+                bool mass = Close(Per(hi.Mass, hi), Per(lo.Mass, lo) * 0.9);
+                bool drains = hi.Function is "shield" or "warp-drive" or "fold-drive"; // (T4.11: sized against the bank)
+                bool draw = lo.Power >= 0 && hi.Power >= 0 || drains && hi.Power < lo.Power || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
+                Check((working || hi.Cells > lo.Cells) && output && recharge && mass && draw,
+                    $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(working ? $"output {Output(lo):G4} to {Output(hi):G4} (x2.5)" : range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5, a comms' scope wider)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
+                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} ({(drains ? "more in all" : "x0.9 where it draws")})")}");
+            }
+        }
+        // Every tier costs more (owner, 16 Dec: "high tier components require more ore, and rare ore or rare parts"): about 2.5 times the
+        // ore of the tier below, and from T3 up something rare in it. A container T3 holds none: its machine frame is the step (the review's table C).
+        double Ore(BlockType t) => _items.Graph.RawCost(_items.Blocks.For(t.Id)).Sum(kv => kv.Value);
+        foreach (List<BlockType> rungs in ladders)
+        {
+            List<double> ore = rungs.Select(Ore).ToList();
+            var common = rungs.Where(t => Tier(t) >= 3 && t.Id != "container-t3" && _items.BlockItem(t.Id).Rarity < Rarity.Rare).Select(t => t.Id).ToList();
+            Check(ore.Zip(ore.Skip(1)).All(p => p.Second >= p.First * 2.3) && common.Count == 0,
+                $"{rungs[0].Id}'s ladder costs {string.Join(" / ", ore.Select(o => $"{o:F0}"))} ore, 2.3 times or more a tier, its T3s and up holding something rare{(common.Count > 0 ? "; not " + string.Join(", ", common) : "")}"
+                + (Output(rungs[0]) > 0 ? $" ({string.Join(" / ", rungs.Select((r, i) => $"{ore[i] / Output(r):G3}"))} ore for each unit it gives)" : ""));
+        }
+        // The least constructor that makes each block: the first drives' is Fabricator T1 (owner, 4 Dec), the second drives' T2.
+        var makers = new (string Id, int Tier)[] { ("warp-drive-t1", 1), ("fold-drive-t1", 1), ("warp-drive-t2", 2), ("fold-drive-t2", 2), ("drill-t1", 1), ("container-t2", 0), ("container-t4", 1), ("turret-plasma", 2), ("shield-t1", 1), ("grav-lift", 1), ("shield-t2", 2), ("shield-t3", 2), ("scanner-t3", 2), ("generator-t3", 2), ("capacitor-t3", 2), ("force-field-t3", 3), ("generator-t4", 3), ("capacitor-t4", 3) };
+        var moved = makers.Where(m => _items.Graph.TierNeeded(_items.Item(m.Id)) != m.Tier).Select(m => $"{m.Id} {_items.Graph.TierNeeded(_items.Item(m.Id))}").ToList();
+        Check(moved.Count == 0, $"each is made in its Fabricator: {string.Join(", ", makers.Select(m => $"{m.Id} T{m.Tier}"))}{(moved.Count > 0 ? "; but " + string.Join(", ", moved) : "")}");
+
+        // A force field has no size ladder: its tier sets the strength it holds and how fast it grows back, 2.5 times a tier.
+        var fields = slice["forceFields"]["tiers"].AsObject().OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => (Strength: (double)f.Value["strength"], Rate: (double)f.Value["strength"] / (double)f.Value["regrowSeconds"])).ToList();
+        Check(fields.Count >= 2 && fields.Zip(fields.Skip(1)).All(p => Close(p.Second.Strength, p.First.Strength * 2.5) && Close(p.Second.Rate, p.First.Rate * 2.5)),
+            $"force fields: strength {string.Join(", ", fields.Select(f => f.Strength))} and regrowth 2.5 times a tier");
+
+        var devices = _blocks.Types.Skip(1).Where(t => !t.IsArmor).ToList();
+        var flat = devices.Where(t => t.Function is "solar" or "hover").ToList();
+        Check(flat.Count > 0 && flat.All(t => t.Size.Y == 1), $"flat parts stay one cell thick: {string.Join(", ", flat.Select(t => $"{t.Id} {t.Size.X}x{t.Size.Y}x{t.Size.Z}"))}");
+        var untiered = devices.Where(t => t.Function is "weapon" or "turret" or "gear" or "door" or "chair").ToList();
+        Check(untiered.All(t => !Regex.IsMatch(t.Id, @"-t\d+$")), $"no weapon, turret, landing gear, door or seat has tiers ({untiered.Count} checked)");
+        Check(!_blocks.Types.Skip(1).Any(t => t.Id.StartsWith("cockpit")) && !_items.Blocks.All.Any(b => b.BlockId.StartsWith("cockpit")), "no cockpit is left: craft are flown from the command chair");
+        Check(_blocks.Type("fabricator-t1").Size == new Int3(2, 2, 2) && _blocks.Type("container-t1").Size == new Int3(1, 1, 2), "Fabricator T1 is 2x2x2 and Container T1 1x1x2");
+
+        // Style families: one tier, a block costing one of the family's item per cell it fills; every door style in the same five sizes.
+        var families = devices.Where(t => t.Group != null && t.Living == null).GroupBy(t => t.Group).ToList(); // (a living fitting of any size is one deco block)
+        Check(families.Select(f => f.Key).OrderBy(k => k).SequenceEqual(new[] { "door", "gear" }) && families.SelectMany(f => f).All(t => t.Units == t.Cells && t.Id.StartsWith(t.Group + "-")),
+            $"doors and landing gear are style families, each block costing a unit a cell ({string.Join(", ", families.SelectMany(f => f).Select(t => $"{t.Id} {t.Units}"))})");
+        var doorStyles = families.First(f => f.Key == "door").Select(t => (Match: Regex.Match(t.Id, @"^door-([a-z]+)-(\d+)x(\d+)x(\d+)$"), Type: t)).ToList();
+        bool named = doorStyles.All(d => d.Match.Success && d.Type.Size == new Int3(int.Parse(d.Match.Groups[2].Value), int.Parse(d.Match.Groups[3].Value), int.Parse(d.Match.Groups[4].Value)));
+        var sizesByStyle = doorStyles.Where(d => d.Match.Success).GroupBy(d => d.Match.Groups[1].Value, d => d.Type.Size).ToList();
+        var sizes = sizesByStyle.FirstOrDefault()?.ToHashSet() ?? new HashSet<Int3>();
+        Check(named && sizes.Count == 5 && sizesByStyle.All(g => g.ToHashSet().SetEquals(sizes)),
+            $"every door style ({string.Join(", ", sizesByStyle.Select(g => g.Key))}) comes in the same five sizes, its id naming style and size");
     }
 
     void TestDecoItems()
@@ -141,17 +274,19 @@ public partial class ItemsTest : TestBase
         DecoCatalogue deco = DecoCatalogue.LoadDirectory(DataPaths.Items);
         int before = items.Items.Count;
         deco.AddBillsTo(items);
-        int grids = deco.Pieces.Sum(p => (p.OnLarge ? 1 : 0) + (p.OnSmall ? 1 : 0));
-        Check(items.Items.Count == before + grids, $"every intact deco piece is a block item on each grid it goes on ({grids} items from {deco.Pieces.Count} pieces)");
+        Check(items.Items.Count == before + deco.Pieces.Count, $"every intact deco piece is one block item ({deco.Pieces.Count})");
         DecoPiece first = deco.Pieces[0];
-        ItemDef d = items.BlockItem(first.Id, false);
+        ItemDef d = items.BlockItem(first.Id);
         Check(d != null && d.Family == BlockFamily.Deco && d.Name == first.Name && d.Group == first.Set && d.Unlock?.Tab == "deco" && d.Recipe.InputsFor(1).Equals(first.Bill),
             $"{d?.Name}: a deco block item, made from its bill, on the deco tab, in its set ({d?.Group})");
-        Check(d.Id == first.NodeId(false) && d.Unlock.Level == first.UnlockLarge.Level && d.Unlock.Parent == first.UnlockLarge.Parent, "its unlock is the piece's node, mapped one to one");
-        Check(!items.Has(first.BlockId(DecoState.Broken)) && items.BlockItem(first.BlockId(DecoState.Broken), false) == null, "damaged states are Creative and POI only: no item");
+        Check(d.Id == first.Id && d.Unlock == first.Unlock, "its unlock is the piece's node");
+        Check(!items.Has(first.BlockId(DecoState.Broken)) && items.BlockItem(first.BlockId(DecoState.Broken)) == null, "damaged states are Creative and POI only: no item");
         List<string> problems = items.Validate();
         foreach (string p in problems.Take(10)) Note("rule broken: " + p);
         Check(problems.Count == 0, $"the catalogue with deco keeps every design rule ({problems.Count} broken)");
+        var decon = new Deconstructor(items, items.Machines.Deconstructor, SharedStorage.Unbounded(items, "bench"), new GameRules());
+        var gives = deco.Pieces.Where(p => decon.ReturnsOf(items.BlockItem(p.Id), 1).Any(r => r.Key == "field-emitter")).Select(p => p.Id).ToList();
+        Check(gives.Count == 0, $"scrapping a deco piece never gives a field emitter, the costly part ({gives.Count} of {deco.Pieces.Count} do{(gives.Count > 0 ? ": " + string.Join(", ", gives) : "")})");
     }
 
     void TestNoCycles()
@@ -163,7 +298,7 @@ public partial class ItemsTest : TestBase
 
         // A cycle slipped into the data is caught at load and named.
         string recipes = File.ReadAllText(Path.Combine(DataPaths.Items, ItemCatalogue.RecipesFile))
-            .Replace("\"from\": { \"iron-ore\": 2 }", "\"from\": { \"hull-plate\": 2 }");
+            .Replace("\"from\": { \"iron-ore\": 2 }", "\"from\": { \"iron-plate\": 2 }");
         try
         {
             ItemCatalogue.Load(n => n == ItemCatalogue.RecipesFile ? recipes : File.ReadAllText(Path.Combine(DataPaths.Items, n)));
@@ -171,7 +306,7 @@ public partial class ItemsTest : TestBase
         }
         catch (InvalidDataException e)
         {
-            Check(e.Message.Contains("cycle") && e.Message.Contains("iron-bar") && e.Message.Contains("hull-plate"), $"a recipe cycle is refused and named ({e.Message})");
+            Check(e.Message.Contains("cycle") && e.Message.Contains("iron-bar") && e.Message.Contains("iron-plate"), $"a recipe cycle is refused and named ({e.Message})");
         }
     }
 
@@ -188,24 +323,21 @@ public partial class ItemsTest : TestBase
         // Raw rarity follows the design table.
         Check(_items.Item("iron-ore").Rarity == Rarity.Common && _items.Item("cobalt-ore").Rarity == Rarity.Uncommon
             && _items.Item("fold-crystal-raw").Rarity == Rarity.Rare && _items.Item("voidglass-shard").Rarity == Rarity.Exotic
-            && _items.Item("lattice-core").Rarity == Rarity.Unique, "ore rarities follow the design's ladder");
+            && _items.Item("echo-shard").Rarity == Rarity.Unique, "ore rarities follow the design's ladder");
         // Rarity reaches all the way up: an item made from an exotic is exotic, from a unique is unique.
-        Check(_items.Item("voidglass-lens").Rarity == Rarity.Exotic && _items.Item("lattice-processor").Rarity == Rarity.Unique, "rarity carries up the tree");
+        Check(_items.Item("voidglass-lens").Rarity == Rarity.Exotic && _items.Item("charge-plating").Rarity == Rarity.Unique, "rarity carries up the tree");
     }
 
     void TestBlocksHavePaths()
     {
         int checkedBlocks = 0, uniqueOnly = 0;
-        foreach (BlockType t in _blocks.Types.Skip(1))
+        foreach (BlockType t in _blocks.Types.Skip(1).Where(t => BuildingBridge.ItemBlockOf(t) == t.Id)) // a door of any size is placed from the family's one item, a living fitting from the deco block
         {
             bool hasBill = Check(_items.Blocks.TryGet(t.Id, out BlockBill bill), $"{t.Id} has a bill");
             if (!hasBill) continue;
             checkedBlocks++;
-            foreach (bool small in new[] { true, false })
             {
-                if (!bill.On(small)) continue;
-                Bill b = bill.For(small);
-                string grid = small ? "small" : "large";
+                Bill b = bill.Bill;
                 var blockers = new List<string>();
                 foreach (string id in b.Ids)
                 {
@@ -214,31 +346,31 @@ public partial class ItemsTest : TestBase
                 }
                 if (bill.UniqueOnly)
                 {
-                    Check(blockers.Count > 0 && blockers.All(id => _items.Item(id).IsUnique), $"{t.Id} ({grid}) is unique-only and needs only unique finds beyond ore");
-                    if (small) uniqueOnly++;
+                    Check(blockers.Count > 0 && blockers.All(id => _items.Item(id).IsUnique), $"{t.Id} is unique-only and needs only unique finds beyond ore");
+                    uniqueOnly++;
                 }
                 else
                 {
-                    Check(blockers.Count == 0, $"{t.Id} ({grid}) is made from mined ore alone{(blockers.Count > 0 ? ": blocked by " + string.Join(", ", blockers) : "")}");
+                    Check(blockers.Count == 0, $"{t.Id} is made from mined ore alone{(blockers.Count > 0 ? ": blocked by " + string.Join(", ", blockers) : "")}");
                     int tier = b.Ids.Max(id => _items.Graph.TierNeeded(_items.Item(id)));
-                    Check(tier <= 3, $"{t.Id} ({grid}) can be made by some constructor (needs {_items.Machines.TierName(tier)})");
+                    Check(tier <= 3, $"{t.Id} can be made by some constructor (needs {_items.Machines.TierName(tier)})");
                 }
             }
         }
-        Note($"{checkedBlocks} block types priced on both grids ({uniqueOnly} unique-only: precursor armour, lattice extenders)");
-        // Every armour upgrade's bill holds the one it upgrades, so upgrading never loses material.
+        Note($"{checkedBlocks} block types priced ({uniqueOnly} unique-only: precursor plating)");
+        // Every plating up keeps the base under it, so upgrading never loses the block.
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.Upgrade != null))
-            foreach (bool small in new[] { true, false })
-                Check(_items.Blocks.For(t.Upgrade.Id, small).Covers(_items.Blocks.For(t.Id, small)), $"{t.Upgrade.Id} costs at least what {t.Id} does");
+            Check(_items.Blocks.For(t.Upgrade.Id)["polymer"] >= _items.Blocks.For(t.Id)["polymer"], $"{t.Upgrade.Id} is the same base block under new plates as {t.Id}");
         // Weapons say what they fire.
-        Check(_items.Blocks.AmmoFor("turret") == "shells-40mm" && _items.Blocks.AmmoFor("gatling") == "belt-12mm" && _items.Blocks.AmmoFor("rocketpod") == "rocket",
+        Check(_items.Blocks.AmmoFor("turret-minigun") == "belt-12mm" && _items.Blocks.AmmoFor("gun-gatling") == "belt-12mm" && _items.Blocks.AmmoFor("gun-rocket") == "rocket"
+            && _items.Blocks.AmmoFor("turret-flak") == "shells-40mm" && _items.Blocks.AmmoFor("turret-artillery") == "artillery-shell",
             "every gun names its ammo");
     }
 
     void TestUniques()
     {
         var uniques = _items.InCategory(ItemCategory.Unique).ToList();
-        Check(uniques.Count >= 4, $"the design's unique finds are in ({string.Join(", ", uniques.Select(u => u.Name))})");
+        Check(uniques.Count >= 2, $"the design's unique finds are in ({string.Join(", ", uniques.Select(u => u.Name))})");
         Check(uniques.All(u => u.Recipe == null && u.Source == ItemSource.Found && u.DepositKind == null), "unique finds have no recipe, no deposit, and come from exploring");
         Check(!_items.Items.Any(i => i.IsGathered && i.Rarity == Rarity.Unique), "nothing gathered from the ground is unique");
         Check(!_items.Recipes.Any(r => r.Output.IsUnique), "no recipe makes a unique find");
@@ -260,7 +392,7 @@ public partial class ItemsTest : TestBase
         double rate = _items.Machines.DeconstructorReturn;
         int checkedItems = 0;
         var storage = SharedStorage.Unbounded(_items, "bench");
-        var decon = new Deconstructor(_items, _items.Machines.Deconstructor, storage, new WorldRules());
+        var decon = new Deconstructor(_items, _items.Machines.Deconstructor, storage, new GameRules());
         foreach (ItemDef item in _items.Items.Where(i => i.Recipe != null))
         {
             var before = _items.Graph.RawCost(item);
@@ -281,7 +413,7 @@ public partial class ItemsTest : TestBase
         // Each machine's bill needs only recipes a lower tier knows (Validate checks it; say it here).
         foreach (MachineDef m in _items.Machines.All)
         {
-            Bill bill = m.ItemId != null ? _items.Item(m.ItemId).Recipe.InputsFor(1) : _items.Blocks.For(m.BlockId, false);
+            Bill bill = m.ItemId != null ? _items.Item(m.ItemId).Recipe.InputsFor(1) : _items.Blocks.For(m.BlockId);
             int need = bill.Ids.Max(id => _items.Graph.TierNeeded(_items.Item(id)));
             string what = m.Kind == MachineKind.Constructor ? $"tier {m.Tier}" : m.Kind == MachineKind.Deconstructor ? "returns " + _items.Machines.DeconstructorReturn.ToString("P0") : "factory";
             Note($"{m.Name,-22} {what,-12} speed {m.Speed:0.##}x  built with a {_items.Machines.TierName(need)} constructor");
@@ -289,30 +421,55 @@ public partial class ItemsTest : TestBase
         // The foothold base needs nothing the carried survival constructor can't make.
         Bill foothold = _items.Blocks.Total(_items.Machines.Reference.Foothold);
         Expansion e = _items.Graph.Expand(foothold);
-        Check(e.MaxTier == 0, $"the foothold base (core, power, fuel, small constructor, storage, floor) is built from survival-constructor recipes (needs tier {e.MaxTier})");
+        Check(e.MaxTier == 0, $"the foothold base (core, power, small constructor, storage for its fuel, floor) is built from survival-constructor recipes (needs tier {e.MaxTier})");
+    }
+
+    // ---- Generator fuel ---------------------------------------------------------------------
+
+    /// <summary>
+    /// Empyrion's ladder (ItemsConfig: bio fuel 10, small energy cell 15, energy cell 30, large 150, fusion 300): every item
+    /// with fuel units is generator fuel, and up the tech tree each holds more per item and per storage unit than the one
+    /// before. Each is made at its tier's constructor, biofuel from plant matter; the fold crystal is no generator fuel.
+    /// </summary>
+    void TestFuels()
+    {
+        var fuels = _items.Items.Where(i => i.FuelUnits > 0).OrderBy(i => i.Unlock?.Level ?? 0).ThenBy(i => i.FuelUnits).ToList();
+        foreach (ItemDef f in fuels)
+            Note($"{f.Name,-22} {f.FuelUnits,4} units  {f.VolumeSu,4:0.##} SU  {f.FuelUnits / f.VolumeSu,6:0.#} a SU  level {f.Unlock?.Level}  {_items.Machines.TierName(f.Recipe?.Tier ?? -1)} constructor, from {_items.Describe(f.Recipe?.InputsFor(1))}");
+        Check(fuels.Select(f => f.Id).SequenceEqual(new[] { "biofuel", "energy-cell", "fuel-pack", "large-fuel-pack", "fusion-cell" })
+              && fuels.Select(f => f.FuelUnits).SequenceEqual(new[] { 10, 15, 30, 150, 300 }),
+            $"five generator fuels on Empyrion's values: {string.Join(", ", fuels.Select(f => $"{f.Id} {f.FuelUnits}"))}");
+        bool climbs = fuels.Zip(fuels.Skip(1), (a, b) => b.FuelUnits > a.FuelUnits && b.FuelUnits / b.VolumeSu > a.FuelUnits / a.VolumeSu).All(x => x);
+        Check(climbs, "each fuel up the tree holds more units per item and per storage unit than the one before");
+        Check(fuels.All(f => f.Recipe != null && f.Unlock != null) && fuels.Zip(fuels.Skip(1), (a, b) => b.Recipe.Tier >= a.Recipe.Tier && b.Unlock.Level >= a.Unlock.Level).All(x => x),
+            "each is crafted, at a constructor tier and a level no lower than the fuel before it");
+        ItemDef bio = _items.Item("biofuel");
+        Check(bio.Recipe.Tier == 0 && bio.Unlock.Level == 1 && bio.Recipe.Inputs.All(i => i.Item.Source == ItemSource.Harvested),
+            "biofuel, the first, comes from plant matter at the survival constructor from level 1");
+        Check(_items.Item("fold-crystal").FuelUnits == 0 && _items.Item("warp-cell").FuelUnits == 0, "the jump fuels are not generator fuel");
     }
 
     // ---- The starter small vessel ---------------------------------------------------------
 
     void TestStarterVessel()
     {
-        Structure gadfly = DataPaths.LoadBlueprint("gadfly.gbp");
-        List<BlockCount> blocks = BuildingBridge.BlocksOf(gadfly);
+        Structure skiff = DataPaths.LoadBlueprint(DataPaths.Slice("starter.gbp"));
+        List<BlockCount> blocks = BuildingBridge.BlocksOf(skiff);
         Bill parts = _items.Blocks.Total(blocks);
         Expansion vessel = _items.Graph.Expand(parts);
         ReferenceRates reference = _items.Machines.Reference;
         Expansion foothold = _items.Graph.Expand(_items.Blocks.Total(reference.Foothold));
         Expansion fuel = _items.Graph.Expand(reference.StarterFuel);
 
-        var stats = StructureStats.Compute(gadfly);
-        Note($"Gadfly: {gadfly.Count} small blocks, {stats.Mass * 1000:0} kg, thrust/weight {stats.ThrustToWeightMax:0.0} g, flies: {stats.Flies}");
+        var stats = StructureStats.Compute(skiff);
+        Note($"Skiff: {skiff.BlockCount} blocks, {stats.Mass * 1000:0} kg, thrust/weight {stats.ThrustToWeightMax:0.0} g, flies: {stats.Flies}");
         Note($"  parts: {_items.Describe(parts)}");
         Note($"  ore:   {_items.Describe(vessel.Leaves)}  = {vessel.Leaves.Total} ore");
         Note($"  craft: {vessel.Runs} constructor runs, {vessel.Seconds / 60:0.0} min on a small constructor");
         Note($"Foothold base: {_items.Describe(foothold.Leaves)} = {foothold.Leaves.Total} ore, {foothold.Seconds / 60 / _items.Machines.Get("survival").Speed:0.0} min on the survival constructor");
         Note($"Fuel (20 energy cells): {fuel.Leaves.Total} ore");
 
-        Check(stats.Flies && stats.ThrustToWeightMax > 1.2, "the Gadfly is a working small vessel (powered, lifts its own weight)");
+        Check(stats.Flies && stats.ThrustToWeightMax > 1.2, "the Skiff is a working small vessel (powered, lifts its own weight)");
         var allowed = new HashSet<string>(_items.Items.Where(i => i.IsRaw && (EveryPlanet.Contains(i.DepositKind) || i.Source == ItemSource.Dug)).Select(i => i.Id));
         Check(vessel.Leaves.Ids.All(allowed.Contains) && foothold.Leaves.Ids.All(allowed.Contains) && fuel.Leaves.Ids.All(allowed.Contains),
             "everything for the first vessel comes from what every planet has (iron, copper, silicon, carbon, ice, dug stone)");
@@ -321,25 +478,20 @@ public partial class ItemsTest : TestBase
         double ore = vessel.Leaves.Total + foothold.Leaves.Total + fuel.Leaves.Total;
         double gather = ore / reference.GatherOrePerMinute;
         double craft = foothold.Seconds / 60 / _items.Machines.Get("survival").Speed + (vessel.Seconds + fuel.Seconds) / 60 / _items.Machines.Get("small").Speed;
-        double place = (gadfly.Count + reference.Foothold.Sum(b => b.Count)) * reference.PlaceSecondsPerBlock / 60;
+        double place = (skiff.BlockCount + reference.Foothold.Sum(b => b.Count)) * reference.PlaceSecondsPerBlock / 60;
         double worst = gather + craft + place;                    // nothing overlaps
         double best = Math.Max(gather, craft) + place;            // the constructor works while the player gathers
         Note($"TOTAL first vessel from the crash: {ore:0} ore; gather {gather:0} min at {reference.GatherOrePerMinute:0}/min, craft {craft:0} min, place {place:0} min");
         Note($"  => {best:0} to {worst:0} minutes for an experienced player (the design asks for 1 to 2 hours)");
-        Check(vessel.Leaves.Total is >= 400 and <= 2500, $"the vessel costs a sensible amount of ore ({vessel.Leaves.Total})");
-        Check(best >= 30 && worst <= 120, $"the first vessel takes {best:0}-{worst:0} min, inside an hour or two with the rest of survival");
+        Check(vessel.Leaves.Total is >= 400 and < 750, $"the vessel costs a sensible amount of ore ({vessel.Leaves.Total})");
+        // The Skiff is the cheapest flyer (owner, 13 Nov: about 600 ore, every world has the ores), which brings the
+        // first vessel under the design's hour: at least 20 minutes, never past two hours.
+        Check(best >= 20 && worst <= 120, $"the first vessel takes {best:0}-{worst:0} min, at least 20 minutes and never past two hours with the rest of survival");
 
-        // For comparison: the physics sandbox's walk-in shuttle, if it is there.
-        string corsairPath = Path.Combine(DataPaths.Repo, "prototypes", "physics-sandbox", "data", "blueprints", "corsair.gbp");
-        if (File.Exists(corsairPath))
-        {
-            Structure corsair = Blueprint.Load(File.ReadAllText(corsairPath), _blocks, out List<string> errors);
-            if (corsair != null && errors.Count == 0)
-            {
-                Expansion c = _items.Graph.Expand(_items.Blocks.Total(BuildingBridge.BlocksOf(corsair)));
-                Note($"Corsair 9 (walk-in shuttle, {corsair.Count} blocks): {c.Leaves.Total} ore, {c.Seconds / 60:0} min of crafting");
-            }
-        }
+        // For comparison: the walk-in Shuttle.
+        Structure shuttle = DataPaths.LoadBlueprint(DataPaths.Slice("shuttle.gbp"));
+        Expansion c = _items.Graph.Expand(_items.Blocks.Total(BuildingBridge.BlocksOf(shuttle)));
+        Note($"Shuttle (walk-in, {shuttle.BlockCount} blocks): {c.Leaves.Total} ore, {c.Seconds / 60:0} min of crafting");
     }
 
     // ---- Deposits ---------------------------------------------------------------------------

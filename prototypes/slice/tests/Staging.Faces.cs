@@ -31,7 +31,7 @@ public sealed partial class Staging
     /// <summary>Stands off a point with the ground at their feet, and looks at another.</summary>
     IEnumerable<int> StandAndLook(Vector3 stand, Vector3 look, int settle = 30)
     {
-        stand.Y = _game.Zone.GroundAt(stand.X, stand.Z).Y + 0.2f;
+        stand.Y = _game.Zone.Grounds.Natural(stand.X, stand.Z) + 0.2f;
         _game.Survivor.PlaceOutside(stand.ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         foreach (int x in _drive.Wait(settle)) yield return x;
@@ -40,7 +40,7 @@ public sealed partial class Staging
 
     IEnumerable<int> FacesView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.4);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.4));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = _args.GetValueOrDefault("out", "faces");
         System.IO.Directory.CreateDirectory(dir);
@@ -66,7 +66,7 @@ public sealed partial class Staging
             foreach (int x in Shot($"{dir}/poi-{n}-corner-b.png")) yield return x;
             // Dig at the foot of the wall with the tool, and look.
             Vector3 foot = other + new Vector3(-1.2f, 0f, 1.1f);
-            float top = _game.Zone.GroundAt(foot.X, foot.Z).Y;
+            float top = _game.Zone.Grounds.Natural(foot.X, foot.Z);
             foreach (int x in StandAndLook(foot + new Vector3(0f, 0f, 3.2f), foot)) yield return x;
             for (int k = 0; k < 6; k++)
                 for (int side = -1; side <= 1; side++)
@@ -74,7 +74,7 @@ public sealed partial class Staging
             foreach (int x in _drive.Wait(20)) yield return x;
             foreach (int x in StandAndLook(foot + new Vector3(0.4f, 0f, 3.4f), new Vector3(foot.X, top - 1.3f, foot.Z - 0.7f))) yield return x;
             foreach (int x in Shot($"{dir}/poi-{n}-dug.png")) yield return x;
-            Place p = _game.Places.PlaceOf(site);
+            Place p = _game.Zone.Places.PlaceOf(site);
             if (p != null && p.Memory.Rooms.Count > 0)
             {
                 var (room, eye, look) = RoomView(p);

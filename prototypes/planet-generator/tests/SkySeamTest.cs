@@ -16,7 +16,7 @@ public partial class SkySeamTest : SkySeamCheck
     protected override IEnumerable<(string name, Material sky)> Skies()
     {
         SkySeams.RealStars = true;
-        var galaxy = new GalaxySky((ulong)System.Random.Shared.NextInt64(), StarKind.YellowDwarf, false);
+        var galaxy = new GalaxySky((ulong)System.Random.Shared.NextInt64());
         galaxy.Finish();
         var ground = new ShaderMaterial { Shader = Shaders.Sky };
         galaxy.Bind(ground);

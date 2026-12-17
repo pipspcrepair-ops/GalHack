@@ -32,7 +32,6 @@ public partial class SliceMusic : Node
     DroneMix _mix;
     SceneDwell _ground, _sky;
     AudioStreamPlayer _drone;
-    AudioStreamGeneratorPlayback _playback;
     Thread _worker;
     volatile bool _running;
     long _pushed;
@@ -47,16 +46,30 @@ public partial class SliceMusic : Node
     /// <summary>The scene playing on the ground.</summary>
     public MusicScene GroundScene => _mix?.Ground ?? default;
 
-    /// <summary>The game's world is generated after this node exists, so a game's music starts when there is a world to read.</summary>
-    bool WorldReady => Game == null || (Game.Surface?.Planet != null && Game.Survivor != null && Game.Places != null);
+    /// <summary>The world whose music plays: in a game, the one the listener last stood on.</summary>
+    public MusicWorld Playing => _mix?.World;
+
+    /// <summary>The key of the world whose music plays (in a game).</summary>
+    WorldKey? _playing;
+
+    /// <summary>The game's world is generated after this node exists, so a game's music starts when the listener has a world to read.</summary>
+    bool WorldReady => Game == null || Game.Local is { Body.Zone.Planet: not null };
+
+    /// <summary>In a game, the listener's world's music once they stand on another world (with ground: in space the last one's plays on, under the sky's).</summary>
+    void Follow()
+    {
+        if (Game.Local.Body.Zone is not { Planet: not null } here || Game.Worlds.WorldKeyOf(here) == _playing) return;
+        _playing = Game.Worlds.WorldKeyOf(here);
+        _mix.World = MusicScenes.WorldOf(Game);
+    }
 
     void Start()
     {
-        World ??= MusicScenes.WorldOf(Game);
         MusicScene start = Game != null ? MusicScenes.Ground(Game) : Scene;
         _ground = new SceneDwell(start);
         _sky = new SceneDwell(new MusicScene(MusicPlace.HighOrbit));
         _mix = new DroneMix(World, Rate, Chunk) { Ground = start };
+        if (Game != null) Follow();
         _drone = new AudioStreamPlayer
         {
             Name = "Drones", Bus = "Music", VolumeDb = DroneDb,
@@ -64,28 +77,45 @@ public partial class SliceMusic : Node
         };
         AddChild(_drone);
         _drone.Play();
-        _playback = (AudioStreamGeneratorPlayback)_drone.GetStreamPlayback();
+        var playback = (AudioStreamGeneratorPlayback)_drone.GetStreamPlayback();
         _running = true;
-        _worker = new Thread(Work) { Name = "Music", IsBackground = true, Priority = ThreadPriority.BelowNormal };
+        _worker = new Thread(() => Work(playback)) { Name = "Music", IsBackground = true, Priority = ThreadPriority.BelowNormal };
         _worker.Start();
     }
 
-    /// <summary>The worker: tops the buffer up, then sleeps. A new scene's engine is made here, off the main thread.</summary>
-    void Work()
+    /// <summary>Music workers running now, in every game (a game torn down leaves none).</summary>
+    public static int Workers => Volatile.Read(ref _workers);
+    static int _workers;
+
+    /// <summary>
+    /// The worker: tops the buffer up, then sleeps. A new scene's engine is made here, off the main thread. The playback handle is
+    /// its own: it lets it go on its way out, so a game torn down while a scene is still being made (past the join's wait) never
+    /// pushes to a handle already gone.
+    /// </summary>
+    void Work(AudioStreamGeneratorPlayback playback)
     {
-        var left = new float[Chunk];
-        var right = new float[Chunk];
-        var frames = new Vector2[Chunk];
-        while (_running)
+        Interlocked.Increment(ref _workers);
+        try
         {
-            while (_running && _playback.GetFramesAvailable() >= Chunk)
+            var left = new float[Chunk];
+            var right = new float[Chunk];
+            var frames = new Vector2[Chunk];
+            while (_running)
             {
-                _mix.Render(left, right, Chunk);
-                for (int i = 0; i < Chunk; i++) frames[i] = new Vector2(left[i], right[i]);
-                _playback.PushBuffer(frames);
-                Interlocked.Add(ref _pushed, Chunk);
+                while (_running && playback.GetFramesAvailable() >= Chunk)
+                {
+                    _mix.Render(left, right, Chunk);
+                    for (int i = 0; i < Chunk; i++) frames[i] = new Vector2(left[i], right[i]);
+                    playback.PushBuffer(frames);
+                    Interlocked.Add(ref _pushed, Chunk);
+                }
+                Thread.Sleep(40);
             }
-            Thread.Sleep(40);
+        }
+        finally
+        {
+            playback.Dispose();
+            Interlocked.Decrement(ref _workers);
         }
     }
 
@@ -105,19 +135,18 @@ public partial class SliceMusic : Node
             _mix.Ground = Scene;
             return;
         }
-        if (!Game.InOrbit) _mix.Ground = _ground.Feed(MusicScenes.Ground(Game), ReadEvery);
+        Follow();
+        if (!Game.InSpace) _mix.Ground = _ground.Feed(MusicScenes.Ground(Game), ReadEvery);
         if (_mix.Space > 0f) _mix.Sky = _sky.Feed(MusicScenes.Sky(Game), ReadEvery);
     }
 
     public void StopAll() => _drone?.Stop();
 
-    /// <summary>The worker goes first, then the playback handle, or the engine reports it leaked at exit.</summary>
+    /// <summary>The worker is told to stop and waited on: it lets the playback handle go, or the engine reports it leaked at exit.</summary>
     public override void _ExitTree()
     {
         _running = false;
-        _worker?.Join();
+        _worker?.Join(2000); // a worker that is stuck must not hold the way out
         _worker = null;
-        _playback?.Dispose();
-        _playback = null;
     }
 }

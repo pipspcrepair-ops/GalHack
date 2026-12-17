@@ -19,7 +19,7 @@ public sealed partial class Staging
     /// <summary>The hover bike set down from the toolbar, mounted with F, and ridden at speed, seen from behind.</summary>
     IEnumerable<int> HoverBikeView()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.36);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.36));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         GiveBike();
         foreach (int x in Play.Select(1)) yield return x;

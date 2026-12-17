@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Places;
+using Slice.Surface;
 using Slice.Ui;
 using Slice.Vessels;
 using Layers = GalHack.Physics.Layers;
@@ -14,182 +16,219 @@ using Survivor = Slice.Player.Survivor;
 namespace Slice.Game;
 
 /// <summary>
-/// The planet's places as part of the game: they stand up as real structures as you come near
-/// (<see cref="PoiPlaces"/>), E opens their doors, takes their keycards and opens their caches,
-/// the survival tool salvages them and breaks their hidden walls, ladders and lift shafts carry
-/// you, their creatures and caves live and hunt, and their towns go about their day.
+/// Each world's places as part of the game (their stack is the world's own: <see cref="SurfaceZone.Places"/>): E opens their doors
+/// and their caches, the Sleeper tool salvages them and breaks their hidden walls, ladders and lift shafts carry you, and their
+/// towns' guns, falls and blasts reach the game.
 /// </summary>
 public partial class Game
 {
-    public PoiPlaces Places { get; private set; }
-    public Caves Caves { get; private set; }
+    /// <summary>The view's: the door blocks of the world the local sleeper is in.</summary>
+    public BlockDoors Doors => Local.Body.Zone.Doors;
 
-    /// <summary>Door blocks on bases and vessels: the same doors, E and sliding leaves, opening for you on your own.</summary>
-    public BlockDoors Doors { get; private set; }
+    /// <summary>The view's: the force fields of the world the local sleeper is in.</summary>
+    public ForceFields Fields => Local.Body.Zone.Fields;
 
-    /// <summary>The keycards, lowest clearance first: a card opens its own doors and every lower one's.</summary>
-    public static readonly string[] Clearances = { "staff", "science", "security", "command" };
-
-    readonly HashSet<Town> _towns = new();
-
-    void SetUpPlaces()
+    /// <summary>
+    /// The game's hooks on a world, joined as the world comes into play (<see cref="Slice.Worlds.WorldManager.AddWorld"/>), the same
+    /// for every world, so they reach every sleeper in whatever world they are in: its towns' guns and falls, its blasts, its
+    /// creatures' deaths and every shot and blow its towns hear; its creatures' and weather's events on a sleeper, the Husks'
+    /// holds and what is offered at gunpoint. The world holds them (nothing of it is kept here), so they go with it.
+    /// </summary>
+    internal void Join(SurfaceZone world)
     {
-        PlaceRules rules = PlaceRules.Shared;
-        Places = new PoiPlaces
+        world.Places.TownMet += t => OnTownMet(world, t);
+        world.Places.Exploded += (at, radius, damage) => OnExploded(world, at, radius, damage);
+        world.Wildlife.Died += (c, killer) => OnCreatureDied(world, c, killer);
+        world.Wildlife.Loud += (at, radius, dir, by) =>
         {
-            Name = "Places", Zone = Zone, Focus = Focus, Holds = HoldsClearance,
-            BuildRadius = rules.BuildRadius, DropRadius = rules.DropRadius, BudgetMs = rules.BudgetMs,
-            Fauna = new PlaceFauna.Deep(Zone.Data.Wildlife, Zone.Wildlife.Fauna, Zone.Planet, Zone.Wildlife.Livable),
+            foreach (Town t in world.Places.Met) t.Gunfire(at, radius, dir, by); // every town in earshot hears it
         };
-        Zone.AddChild(Places);
-        Zone.Infra.WreckStood += Places.WreckStood;
-        Zone.AddChild(new RuinLoot { Name = "Ruin loot", Zone = Zone, Focus = Focus });
-        Caves = new Caves
-        {
-            Name = "Caves", Zone = Zone, Feet = () => Survivor.WorldFeet, Look = () => Survivor.WorldLook(), Deep = Places.Fauna,
-            OnFoot = () => Survivor.Seated == null && Survivor.Body.Frame == null && !Suit.Dead,
-            Indoors = () => Places.PlaceAt(Survivor.WorldFeet) != null || Bunker.Inside(Survivor.WorldFeet, Zone),
-        };
-        Zone.AddChild(Caves);
-        Doors = new BlockDoors { Name = "BlockDoors", Zone = Zone, Feet = () => Survivor.WorldFeet };
-        Zone.AddChild(Doors);
-        Tool.Places = Places;
-        Zone.Light.Places = () => Places.Standing;
-        Tool.Salvaged += () => Progress.Earn(2, "salvage");
-        Places.WallBroken += (p, s) => Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Clank, p.WorldOf(s.WallCells[0], 1f), 0.5f, -2f);
-        Places.Stood += OnPlaceStood;
-        Places.CoreDestroyed += p => Say($"{p.Site.Name.ToUpperInvariant()}: ITS CORE IS DESTROYED", Tones.Good);
-        Places.WarmUp(); // still loading: the first build's one-off costs are paid now
+        WildlifePatch life = world.Wildlife;
+        life.Attacked += OnBitten;
+        life.Quaked += e => OnQuake(world, e);
+        life.Seized += OnSeized;
+        life.LetGo += OnLetGo;
+        life.Telegraphed += e => OnTelegraphed(world, e);
+        life.Offered += (c, to, at, fear) => OnOffered(world, c, at, fear);
+        life.Turned += e => OnTurned(world, e);
+        world.Weather.Happened += e => OnWeather(world, e);
     }
 
-    void OnPlaceStood(Place p)
+    /// <summary>The share of a hazard's damage the survivor takes: a suit stands it better than a wall.</summary>
+    const float BlastOnSurvivor = 0.5f;
+
+    /// <summary>
+    /// A hazard went up in a world's place (a blasting crate, a fuel drum, gas): a flash, a bang and a cloud of grit, and every
+    /// sleeper, creature and structure of that world within its reach takes it by how near they are, as a structure's blocks do
+    /// (the place's own blocks already have). Its neighbours follow on their own.
+    /// </summary>
+    void OnExploded(SurfaceZone world, Vector3 at, float radius, float damage)
     {
-        if (p.Memory.Town is not Town t || !_towns.Add(t)) return;
+        float Falloff(float d) => 1f - d / radius * 0.75f;
+        foreach (Slice.Player.Sleeper s in Sleepers)
+        {
+            float near = (s.Body.WorldFeet + Vector3.Up * 0.9f).DistanceTo(at);
+            if (s.Body.Zone == world && near < radius) s.Hurt(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit, at);
+        }
+        var caught = new List<Wildlife.Creature>();
+        for (int i = 0; i < world.Wildlife.SimCount; i++) caught.AddRange(world.Wildlife.SimAt(i, out _).Creatures);
+        foreach (Wildlife.Creature c in caught)
+        {
+            float d = world.Wildlife.WorldOf(c).DistanceTo(at);
+            if (!c.Dead && d < radius) world.Wildlife.Damage(c, damage * Falloff(d), source: null);
+        }
+        var point = new System.Numerics.Vector3(at.X, at.Y, at.Z);
+        foreach (Vessel v in world.Vessels)
+            if (v.DistanceFromHull(v.Body.ToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage);
+        var rng = new RandomNumberGenerator();
+        for (int i = 0; i < 5; i++)
+            world.Dust.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);
+        world.Dust.Sparks(at, Vector3.Up, new Color(1f, 0.62f, 0.25f));
+        world.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Boom, at, 0.75f, 6f);
+        SoundCues.Cue(at, 1.5f);
+        var flash = new OmniLight3D { Name = "Blast flash", LightColor = new Color(1f, 0.72f, 0.4f), LightEnergy = 10f, OmniRange = radius * 3f };
+        world.AddChild(flash);
+        flash.GlobalPosition = at;
+        Tween fade = flash.CreateTween();
+        fade.TweenProperty(flash, "light_energy", 0f, 0.45f);
+        fade.TweenCallback(Callable.From(flash.QueueFree));
+    }
+
+    void OnTownMet(SurfaceZone world, Town t)
+    {
         t.Aimed += from =>
         {
             Visor.Threat(from);
-            Say("A GUARD IS TAKING AIM", Tones.Warning);
-            Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, from, 0.5f, -4f);
+            Alerts.Attack("hostile", from);
+            world.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Ping, from, 0.5f, -4f);
         };
-        t.Fired += (from, to, clear) =>
-        {
-            Shots.Fire(from, to, default, null);
-            if (!clear || Suit.Dead) return;
-            double lost = Suit.Hit(12, SurvivalVitals.Model.DamageKind.Hit);
-            Visor.Hurt(from);
-            Say($"Shot by a guard: -{lost:F0} health", Tones.Warning);
-        };
-        t.TurnedHostile += () => Say($"{p.Site.Name.ToUpperInvariant()} TURNS ON YOU: its people run for cover", Tones.Warning);
+        // Their own weapon, fired (or swung) from their own hands at you or at whatever they're fighting: the same shots and blows as the player's.
+        t.ShotFired += (who, def, muzzle, dir, unsteady, meant) => world.Arms.FireFrom(def, muzzle, dir, unsteady, who, who.Now > 0.6f, who.Model, meant);
+        // Where one falls, what they carried: their weapon and what's left of its ammo, and a little besides.
+        t.Fell += who => PersonFell(world, t, who);
     }
 
-    /// <summary>Whether the bag holds a keycard of this clearance or a higher one.</summary>
-    bool HoldsClearance(string clearance)
+    /// <summary>A townsperson falls: their body holds their weapon, its ammo and the goods of their trade (blown apart or burned away, their bag drops from them).</summary>
+    void PersonFell(SurfaceZone world, Town t, Town.Person who)
     {
-        int need = Array.IndexOf(Clearances, clearance);
-        for (int i = Math.Max(0, need); i < Clearances.Length; i++)
-            if (Pack.Storage.Count($"keycard-{Clearances[i]}") > 0) return true;
-        return false;
+        if (who.Looks == null) return;
+        GalHack.Items.Bill drops = t.Leaves(who);
+        foreach (var kv in BodyDrops(world, who.Looks, Hash.Of(who.Looks.Seed, (long)t.People.IndexOf(who)))) drops.Add(kv.Key, kv.Value);
+        Vector3 fell = who.Rig?.HitDir ?? Vector3.Zero;
+        if (EndPerson(world, t, who, out Vector3 left)) DropBag(world, who.Looks, drops, left, fell, who);
+        else Corpse(world, who.Looks, drops, t.World(who.Pos), who, () => who.Gone);
     }
 
     /// <summary>
-    /// Out of reach of whatever walks the surface: down in the ground (a cave, a hole, a basement)
-    /// or under a place's roof. The wildlife patch reads the planet's surface, not rooms.
+    /// Out of reach of whatever walks the surface, at a spot in the zone: down in the ground (a cave, a hole, a basement) or under a
+    /// place's roof; wind and tornadoes can't touch what stands there. The wildlife patch reads the planet's surface, not rooms.
     /// </summary>
-    public bool Sheltered()
+    public bool Sheltered(Vector3 feet)
     {
-        Vector3 feet = Survivor.WorldFeet;
-        if (feet.Y < Zone.GroundAt(feet.X, feet.Z).Y - 2.5f) return true;
-        return Places?.PlaceAt(feet) is Place p && p.Roofed(feet);
+        if (feet.Y < Zone.Grounds.Natural(feet.X, feet.Z) - 2.5f) return true;
+        return Zone.Places.PlaceAt(feet) is Place p && p.Roofed(feet);
+    }
+
+    /// <summary>
+    /// Out of a storm's reach: in shelter, inside a vessel, or under something solid (a base's roof, an
+    /// overhang; aboard, the structure's own, through its cabin). Only from a physics step.
+    /// </summary>
+    public bool UnderCover(Survivor body)
+    {
+        if (Sheltered(body.WorldFeet) || body.Seated != null || (body.Aboard != null && !body.OnOuterHull)) return true;
+        return body.Zone.Look(body.WorldEye(), Vector3.Up, 20f, Mask.Cover, out _, body.Aboard);
     }
 
     // ---- Climbing ---------------------------------------------------------------------------------
 
-    /// <summary>What holds the survivor up this tick: a ladder (W climbs), a lift shaft (Space and Ctrl ride it, easing level with a stop when let go).</summary>
+    /// <summary>What holds the survivor up this tick: a ladder they reach (climbed the way they look, Space lets go), a lift shaft (Space and Ctrl ride it, easing level with a stop when let go).</summary>
     void Climb(Controls c)
     {
-        Survivor s = Survivor;
-        if (Places == null || s.Body.Frame != null) { s.Legs.Climb = ClimbMode.None; return; }
-        ClimbMode mode = Places.ClimbAt(s.WorldFeet, out Place place, out int lift);
+        Survivor s = Local.Body;
+        // A ladder someone built (a base's, a vessel's) is climbed like a place's, inside its cabin or out.
+        if (BuiltLadderAt(s, out LadderHold built))
+        {
+            s.Legs.Climb = ClimbMode.Ladder;
+            s.Legs.Ladder = built;
+            if (s.Body.Frame == null) foreach (Place p in s.Zone.Places.Standing) p.Ride(-1, 0f);
+            return;
+        }
+        s.Legs.Ladder = default;
+        if (s.Body.Frame != null) { s.Legs.Climb = ClimbMode.None; return; }
+        PoiPlaces places = s.Zone.Places;
+        ClimbMode mode = places.ClimbAt(s.WorldFeet, s.Body.Shape.Height, out Place place, out int lift, out LadderHold ladder);
         s.Legs.Climb = mode;
-        foreach (Place p in Places.Standing) p.Ride(p == place && mode == ClimbMode.Shaft ? lift : -1, place == p ? p.FromWorld(s.WorldFeet).Y : 0f);
+        s.Legs.Ladder = ladder;
+        foreach (Place p in places.Standing) p.Ride(p == place && mode == ClimbMode.Shaft ? lift : -1, place == p ? p.FromWorld(s.WorldFeet).Y : 0f);
         if (mode != ClimbMode.Shaft || s.Legs.Vertical != 0f) return;
         float y = place.FromWorld(s.WorldFeet).Y, stop = place.NearestStop(lift, y);
         s.Legs.Vertical = Mathf.Clamp((stop + 0.05f - y) * 1.5f, -0.5f, 0.5f);
     }
 
-    // ---- E ------------------------------------------------------------------------------------------
-
-    /// <summary>E on a keycard lying in reach: it goes in the bag. On a built door: it opens or shuts.</summary>
-    bool UseKeycard(Vector3 eye, Vector3 dir)
+    /// <summary>
+    /// A ladder block of a built structure the survivor reaches in their column (<see cref="LadderHold.Reach"/>), as the climber
+    /// holds it: it looks out from the face it is mounted on, in the survivor's own world (the cabin's when they ride the
+    /// structure, the zone's when they don't).
+    /// </summary>
+    bool BuiltLadderAt(Survivor s, out LadderHold ladder)
     {
-        if (Places == null) return false;
-        if (Doors.Along(eye, dir, UseReach) is var (vessel, cell, _) && Doors.Use(vessel, cell)) return true;
-        foreach (Place p in Places.Standing)
+        ladder = default;
+        System.Numerics.Vector3 world = s.Body.WorldPosition;
+        foreach (Vessel v in Zone.Vessels)
         {
-            KeyCard k = p.KeyAlong(eye, dir, UseReach);
-            if (k == null) continue;
-            Bill left = Pack.Add($"keycard-{k.Clearance}", 1);
-            if (!left.IsEmpty) { Say("No room in the bag", Tones.Caution); return true; }
-            p.TakeKey(k);
-            Say($"Taken: a {k.Clearance.ToUpperInvariant()} keycard. Doors marked {k.Clearance} open for you now", Tones.Good);
-            Zone.Sfx?.Play(PlanetSurface.Fx.Sfx.Sound.Ping, eye + dir, 1.8f, -12f);
+            GalHack.Structures.Structure st = v.Structure;
+            float cell = st.Grid.CellSize;
+            bool riding = s.Body.Frame == v.Body;
+            System.Numerics.Vector3 local = riding ? s.Body.Position : v.Body.ToLocal(world);
+            GalHack.Structures.Int3 column = GalHack.Structures.Int3.Round(local / cell);
+            GalHack.Structures.Int3 At(int y) => new(column.X, y, column.Z);
+            if (!LadderHold.Reach(local.Y, s.Body.Shape.Height, y => (int)MathF.Floor(y / cell + 0.5f), y => st.TryGet(At(y), out GalHack.Structures.Block b) && st.TypeOf(b).IsLadder,
+                    out int held, out bool below, out bool top))
+                continue;
+            GalHack.Structures.Int3 at = At(held);
+            st.TryGet(at, out GalHack.Structures.Block block);
+            // Mounted by its +z face: it looks out the other way.
+            GalHack.Structures.Int3 mount = GalHack.Structures.Dirs.Vec(GalHack.Structures.Orientations.ToWorld(block.Rot, GalHack.Structures.Dir.PosZ));
+            var o = new System.Numerics.Vector3(-mount.X, -mount.Y, -mount.Z);
+            var mid = new System.Numerics.Vector3(at.X, at.Y, at.Z) * cell;
+            var behind = new GalHack.Structures.Int3(at.X + mount.X, at.Y + mount.Y, at.Z + mount.Z);
+            ladder = new LadderHold
+            {
+                Out = riding ? o : System.Numerics.Vector3.Transform(o, v.Body.Rotation),
+                Centre = riding ? mid : v.Body.ToParent(mid),
+                Backed = st.TryGet(behind, out GalHack.Structures.Block wall) && !st.TypeOf(wall).IsLadder,
+                Below = below,
+                Top = top,
+            };
             return true;
         }
         return false;
     }
 
-    /// <summary>E on a place: a door opens or shuts (or says what it needs), a shaft door calls its car.</summary>
-    bool UsePlace(LookHit look)
+    // ---- E ------------------------------------------------------------------------------------------
+
+    /// <summary>E on a place: a door opens or shuts (a shaft door calls its car), a cache opens.</summary>
+    void UsePlace(PoiPlaces.Hit h)
     {
-        if (Places == null || !Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h)) return false;
-        if (h.Door != null)
-        {
-            var (ok, message) = h.Place.UseDoor(h.Door);
-            if (message != "") Say(message, ok ? Tones.Good : Tones.Caution);
-            h.Place.Memory.Entered = true;
-            return true;
-        }
-        Block b = h.Place.Inst.Blocks.Get(h.Cell);
+        h.Place.Memory.Entered = true;
         if (CacheAt(h) is Slice.Items.Lootable loot)
         {
             Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
-            h.Place.Memory.Entered = true;
-            return true;
+            return;
         }
-        if (b.Type == BlockType.Core)
-        {
-            Say("A faction's core: shoot it out to free the place (hijacking waits for the factions)", Tones.Caution);
-            return true;
-        }
-        if (b.Type == BlockType.Terminal)
-        {
-            Say(h.Place.Inst.State == PoiState.Active ? "The terminal hums; its screen shows the doors on this level" : "The terminal is dead", Tones.Text);
-            return true;
-        }
-        return false;
+        var (ok, message) = h.Place.UseDoor(h.Door);
+        if (!ok && message != "") Say(message, Tones.Caution); // only what stops you
     }
 
     /// <summary>The cache a hit is on, if it was one.</summary>
-    static Slice.Items.Lootable CacheAt(PoiPlaces.Hit h)
-    {
-        foreach (var (c, loot) in h.Place.Memory.Caches)
-            if (c.Cell == h.Cell) return loot;
-        return null;
-    }
+    static Slice.Items.Lootable CacheAt(PoiPlaces.Hit h) => h.Place.Memory.Caches.GetValueOrDefault(h.Cell);
 
-    /// <summary>What E would do on a place under the crosshair, for the prompt.</summary>
-    string PlacePrompt(Vector3 eye, Vector3 dir, bool hit, LookHit look)
+    /// <summary>What E would do on a place's door or cache, for the prompt.</summary>
+    string PlacePrompt(PoiPlaces.Hit h)
     {
-        if (Places == null) return "";
-        if (Doors.Along(eye, dir, UseReach) is var (_, _, open)) return open ? "E  Shut the door" : "E  Open the door";
-        foreach (Place p in Places.Standing)
-            if (p.KeyAlong(eye, dir, UseReach) is KeyCard k) return $"E  Take the {k.Clearance} keycard";
-        if (!hit || !Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h)) return "";
-        if (CacheAt(h) is Slice.Items.Lootable cache) return $"E  Open the {cache.Name.ToLowerInvariant()}";
-        if (h.Door == null) return "";
+        if (CacheAt(h) is Slice.Items.Lootable cache) return $"E  Open {cache.Name.ToLowerInvariant()}";
         Place.Door d = h.Door;
-        if (d.Jammed) return "Jammed";
-        if (d.Clearance != null && !Places.HasClearance(d.Clearance)) return $"LOCKED  {d.Clearance.ToUpperInvariant()} keycard";
+        if (d.Jammed) return "JAMMED";
         if (d.Lift >= 0) return "E  Lift door";
         return d.Target > 0.5f ? "E  Shut the door" : "E  Open the door";
     }

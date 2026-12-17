@@ -5,7 +5,8 @@ namespace GalHack.Physics;
 
 /// <summary>
 /// Holds a hover vessel at its ride height (ported from ship-handling's physics module, the
-/// same rules). Each hover engine probes straight down for ground or water; the vessel rides
+/// same rules). Each hover engine probes along the command chair's down for ground or water, and
+/// pushes the craft away along it; the vessel rides
 /// at the engines' average clearance. Look-ahead probes read the ground in front so it rises
 /// over rocks early instead of snagging.
 ///
@@ -18,15 +19,15 @@ namespace GalHack.Physics;
 /// not by the face at one point: a crater's short, steep lip is climbed, a long ramp or cliff
 /// steeper than the limit is refused.
 ///
-/// Height is a velocity servo, not a spring: the target climb rate is the ground's own rise
-/// rate (from its attitude) plus a gain times the height error, reached within fixed
-/// acceleration limits. It tracks bumps tightly and can't oscillate.
+/// Height rides on a cushion (<see cref="Cushion"/>): a damped spring to ride height, so it gives
+/// on landing and bobs once or twice over a bump or a step, then settles. The cushion is vertical
+/// only; the attitude is the ground following above and nothing else, so no bounce rolls or flips it.
 /// </summary>
 public sealed class HoverController
 {
     readonly Vector3[] _engines;
     readonly Vector3[] _seen;   // this tick's probe hits: engines, then look-ahead
-    float _lift, _jumpCooldown, _jumpGrace;
+    float _lift, _jumpCooldown;
     static readonly float[] Reaches = { 0.5f, 1f }, Sides = { -1f, 1f };
 
     /// <summary>
@@ -47,9 +48,6 @@ public sealed class HoverController
     /// <summary>The attitude the vessel tilts to: the plane through what the engines and the look-ahead probes see.</summary>
     public Vector3 Attitude { get; private set; } = Vector3.UnitY;
 
-    /// <summary>How far the look-ahead has raised the vessel above ride height, m.</summary>
-    public float LookAheadLift => _lift;
-
     /// <summary>True while a slope ahead or underneath is steeper than the limit.</summary>
     public bool SlopeRefused { get; private set; }
 
@@ -60,6 +58,13 @@ public sealed class HoverController
 
     /// <summary>Look-ahead probes on. Only switched off to prove what they are for.</summary>
     public bool LookAhead = true;
+
+    /// <summary>
+    /// The command chair's down in the vessel's frame: the engines probe for ground along it and push the craft away
+    /// along it. Tipped onto its side or its roof, its engines face nothing below and hold nothing up: it falls and
+    /// its levelling turns it back onto them.
+    /// </summary>
+    public Vector3 Down = -Vector3.UnitY;
 
     /// <param name="engines">Engine positions in the vessel's frame: the plane they ride on.</param>
     public HoverController(Vector3[] engines)
@@ -74,7 +79,6 @@ public sealed class HoverController
     {
         _lift = 0f;
         _jumpCooldown = 0f;
-        _jumpGrace = 0f;
         Clearance = float.PositiveInfinity;
         SlopeRefused = false;
         SteepestAhead = 0f;
@@ -96,22 +100,22 @@ public sealed class HoverController
         var horizontal = MathX.Flat(velocity);
 
         _jumpCooldown -= dt;
-        _jumpGrace -= dt;
 
-        // Engine probes: the ground (or water) under each engine.
+        // Engine probes: the ground (or water) under each engine, along the chair's down. On its side or its roof
+        // they face away from the ground and find none (it falls, levelling).
+        Vector3 down = MathX.Rotate(basis, Down);
         int hits = 0;
         float groundSum = 0f, engineSum = 0f;
         Vector3 normalSum = Vector3.Zero;
         foreach (Vector3 engine in _engines)
         {
             Vector3 p = pos + MathX.Rotate(basis, engine);
-            if (!world.Query.Ray(p + Vector3.UnitY * ride, p - Vector3.UnitY * depth, Layers.ProbeMask, body, out RayHit hit)
-                || hit.Normal.Y < 0.1f)
+            if (down.Y > -0.3f || !Probe(world, body, p + Vector3.UnitY * ride, p.Y - depth, out Vector3 point, out Vector3 normal) || normal.Y < 0.1f)
                 continue;
-            _seen[hits++] = hit.Point;
-            groundSum += hit.Point.Y;
+            _seen[hits++] = point;
+            groundSum += point.Y;
             engineSum += p.Y;
-            normalSum += hit.Normal;
+            normalSum += normal;
         }
 
         Grounded = hits > 0;
@@ -122,7 +126,7 @@ public sealed class HoverController
             SlopeRefused = false;
             SteepestAhead = 0f;
             velocity.Y -= g * dt;
-            orientation = MathX.TiltToward(orientation, Vector3.UnitY, 1f - MathF.Exp(-h.LevelRate * dt));
+            orientation = Follow(orientation, Vector3.UnitY, 1f - MathF.Exp(-h.LevelRate * dt));
             return;
         }
 
@@ -160,11 +164,9 @@ public sealed class HoverController
                 foreach (float lateral in Sides)
                 {
                     Vector3 q = pos + dir * distance + side * halfWidth * lateral;
-                    if (!world.Query.Ray(new Vector3(q.X, probeTop, q.Z), new Vector3(q.X, GroundRef - depth, q.Z),
-                            Layers.ProbeMask, body, out RayHit hit))
-                        continue;
-                    _seen[hits++] = hit.Point;
-                    steepest = MathF.Max(steepest, (hit.Point.Y - GroundRef) / distance);
+                    if (!Probe(world, body, new Vector3(q.X, probeTop, q.Z), GroundRef - depth, out Vector3 point, out _)) continue;
+                    _seen[hits++] = point;
+                    steepest = MathF.Max(steepest, (point.Y - GroundRef) / distance);
                 }
             }
         }
@@ -193,22 +195,16 @@ public sealed class HoverController
         {
             velocity.Y = MathF.Max(velocity.Y, 0f) + h.JumpSpeed;
             _jumpCooldown = h.JumpCooldown;
-            _jumpGrace = 0.25f;
         }
 
-        // Height servo. Grip (pulling down) only works close to the ground, so jumps fly.
-        float error = GroundRef + ride + _lift - engineY;
+        // The cushion, vertical only. Jumps and ledges fly: it never pulls down.
         if (!canHover) velocity.Y -= g * dt; // too heavy: the engines can't hold it up
         else
         {
-            bool gripping = Clearance < ride + _lift + h.GripBand && _jumpGrace <= 0f;
-            float wanted = groundRise + h.VerticalGain * error;
-            if (!gripping && error < 0f) velocity.Y -= g * dt;
-            else
-            {
-                float limit = (wanted > velocity.Y ? h.MaxRise : h.MaxGrip) * dt;
-                velocity.Y = MathX.MoveToward(velocity.Y, wanted, limit);
-            }
+            float vy = velocity.Y;
+            velocity.Y = Cushion(h, GroundRef + ride + _lift - engineY, vy, groundRise, g, dt);
+            // The engines push along the chair's down: what they change in the climb, tipped, pushes it sideways too.
+            velocity += new Vector3(-down.X, 0f, -down.Z) / -down.Y * (velocity.Y - vy);
         }
 
         // Slope limit: never climb into a slope steeper than the limit; slide off one it is on (the
@@ -228,7 +224,71 @@ public sealed class HoverController
         Vector3 targetUp = Clearance < ride * 2.5f ? Attitude : Vector3.UnitY;
         float tilt = MathX.Angle(targetUp, Vector3.UnitY), maxTilt = Units.Radians(h.MaxSlope);
         if (tilt > maxTilt) targetUp = MathX.Slerp(Vector3.UnitY, targetUp, maxTilt / tilt);
-        orientation = MathX.TiltToward(orientation, targetUp, 1f - MathF.Exp(-h.LevelRate * dt));
+        orientation = Follow(orientation, targetUp, 1f - MathF.Exp(-h.LevelRate * dt));
+    }
+
+    /// <summary>
+    /// The hover cushion, shared by every hover vessel and the bike: a damped spring that holds the craft at its ride
+    /// height, vertical only (it has no say in pitch or roll). Below ride height it lifts harder the lower it is, so a
+    /// landing gives and a bump or a step sets it bobbing once or twice before it settles. Stiffness m·ω² and damping
+    /// 2ζ·m·ω scale with the craft's mass, so as an acceleration one spring (the rules' frequency and damping ratio)
+    /// rides a 220 kg bike and a 17 t rover alike. The damping works against the climb relative to the ground's own
+    /// rise, so it rides up a slope without lagging into it. Stepped implicitly (backward Euler), so it can't blow up
+    /// at any tick rate. It only pushes: it never pulls down harder than gravity (a jump, a ledge, a crest fly), and
+    /// never lifts harder than maxRise.
+    /// </summary>
+    /// <param name="error">How far below ride height it is, m (negative above it).</param>
+    /// <param name="climb">Its climb now, m/s.</param>
+    /// <param name="groundRise">How fast the ground under it rises as it moves, m/s.</param>
+    /// <returns>Its climb after this tick, m/s.</returns>
+    public static float Cushion(PhysicsRules.HoverData h, float error, float climb, float groundRise, float g, float dt)
+    {
+        float w = 2f * MathF.PI * h.RideFrequency, relative = climb - groundRise;
+        float next = (relative + dt * w * w * error) / (1f + dt * (2f * h.RideDamping * w + dt * w * w));
+        return climb + Math.Clamp(next - relative, -g * dt, h.MaxRise * dt);
+    }
+
+    /// <summary>
+    /// What a probe straight down from <paramref name="from"/> to <paramref name="bottom"/> rides on: the ground, or
+    /// the water's surface where that lies higher (from the world's water field, so any water the world has counts,
+    /// whether or not it has a surface to hit). Water is level, so its up is straight up. A probe that starts under
+    /// the surface reads it too: like the ground, water is ridden on, never driven under.
+    /// </summary>
+    static bool Probe(PhysicsWorld world, Body body, Vector3 from, float bottom, out Vector3 point, out Vector3 normal)
+    {
+        bool hit = world.Query.Ray(from, new Vector3(from.X, bottom, from.Z), Layers.ProbeMask, body, out RayHit ground);
+        point = ground.Point;
+        normal = ground.Normal;
+        if (world.Water != null && world.Water.SurfaceAt(from, out float surface) && surface >= bottom
+            && (!hit || surface > point.Y))
+        {
+            point = new Vector3(from.X, surface, from.Z);
+            normal = Vector3.UnitY;
+            hit = true;
+        }
+        return hit;
+    }
+
+    /// <summary>
+    /// Tips <paramref name="q"/> so its up turns toward <paramref name="targetUp"/> by a share of the angle, keeping
+    /// its heading exactly: the nose stays over the same line on the ground however it pitches and rolls. (Tipping by
+    /// the smallest rotation turns the heading a little each time it pitches and rolls together, and those add up: a
+    /// rover driven down a ramp with the ground rolling under it slewed several degrees with nobody steering.)
+    /// </summary>
+    static Quaternion Follow(Quaternion q, Vector3 targetUp, float share)
+    {
+        Vector3 up = Vector3.Normalize(MathX.Slerp(Vector3.Normalize(MathX.Up(q)), targetUp, share));
+        Vector3 heading = MathX.Flat(MathX.Forward(q));
+        if (heading.LengthSquared() < 1e-6f) return MathX.TiltToward(q, targetUp, share);
+        // Forward lies in the upright plane through the heading, square to the new up.
+        Vector3 across = Vector3.Normalize(Vector3.Cross(heading, Vector3.UnitY));
+        Vector3 forward = Vector3.Normalize(Vector3.Cross(up, across));
+        Vector3 right = Vector3.Cross(forward, up);
+        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(
+            right.X, right.Y, right.Z, 0f,
+            up.X, up.Y, up.Z, 0f,
+            -forward.X, -forward.Y, -forward.Z, 0f,
+            0f, 0f, 0f, 1f)));
     }
 
     /// <summary>
@@ -266,7 +326,8 @@ public sealed class HoverController
         Vector3 axis = Vector3.Cross(normal, Vector3.UnitY);
         if (axis.LengthSquared() < 1e-4f) return orientation;
         float angle = MathF.Min(0.35f, closing * 0.03f);
-        return MathX.ThenWorld(orientation, MathX.AxisAngle(Vector3.Normalize(axis), -angle));
+        // It tips, but never turns: a knock against the ground has no say in where the nose points.
+        return Follow(orientation, MathX.Rotate(MathX.AxisAngle(Vector3.Normalize(axis), -angle), MathX.Up(orientation)), 1f);
     }
 
     /// <summary>Takes out the part of horizontal velocity heading up a slope with this normal.</summary>

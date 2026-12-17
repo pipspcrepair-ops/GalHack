@@ -1,4 +1,5 @@
 using System;
+using GalHack.Physics.Engine;
 using Godot;
 
 namespace Slice.Surface;
@@ -61,7 +62,7 @@ public partial class BloodFx : Node3D
     {
         const int Size = 64;
         var image = Image.CreateEmpty(Size, Size, false, Image.Format.Rgba8);
-        var rng = new Wildlife.Rng(5);
+        var rng = new Rng(5);
         var lumps = new Vector3[9];
         for (int i = 0; i < lumps.Length; i++)
         {
@@ -111,10 +112,8 @@ public partial class BloodFx : Node3D
 
     void Splat(Vector3 at, Vector3 dir, float reach, Color blood, float size)
     {
-        var ray = PhysicsRayQueryParameters3D.Create(at, at + dir.Normalized() * reach, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull);
-        Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-        if (hit.Count == 0) return; // nothing there: nothing hangs in the air
-        Vector3 point = (Vector3)hit["position"], normal = (Vector3)hit["normal"];
+        if (!WorldQuery.Of(this).Ray(at, at + dir.Normalized() * reach, Mask.Solid, out QueryHit hit)) return; // nothing there: nothing hangs in the air
+        Vector3 point = hit.Point, normal = hit.Normal;
         int i = _nextSplat++ % SplatCount;
         MeshInstance3D m = _splats[i];
         Vector3 side = MathF.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up;
@@ -148,7 +147,7 @@ public partial class BloodFx : Node3D
         }
     }
 
-    /// <summary>The world's frame moved: everything lying in it moves too.</summary>
+    /// <summary>The focus went round the map: the blood lying round it goes round with it.</summary>
     public void Shift(Vector3 by)
     {
         foreach (MeshInstance3D m in _splats) if (m.Visible) m.GlobalPosition += by;

@@ -16,12 +16,14 @@ public sealed class VoxelJob
 {
     public Int3 Key;            // the chunk, in the frame it was captured in
     public int Version;         // bumped by every edit: a stale result is still shown, then replaced
+    public PlanetSurface.World.Generation.Stamp Of; // the streamer's world when it began: dropped if that was cleared meanwhile
     public ChunkNeighborhood Hood;
-    public bool NeedFaces;      // near the player: build the collision triangles too
-
-    public Vector3[] Positions, Normals, Faces;
+    public Vector3[] Positions, Normals;
     public Color[] Colors;
     public Vector2[] Flags;
+
+    /// <summary>How far the ground rises above each vertex and falls below it nearby (UV2: a cliff's top and foot, for its rock).</summary>
+    public Vector2[] Relief;
     public int[] Indices;
     public ulong Hash;
     public double Milliseconds;
@@ -32,12 +34,30 @@ public sealed class VoxelJob
 
 /// <summary>
 /// Builds voxel chunk meshes on worker threads: terrain-digging's Surface Nets (crack-free seams,
-/// soft chamfered holes), coloured by the ground palette at canonical map coordinates, plus the
-/// triangle soup for collision. Pure function of the snapshot, so a chunk always rebuilds the same.
+/// soft chamfered holes), coloured by the ground palette at canonical map coordinates; and the ground's collision
+/// (<see cref="GroundFaces"/>) from the same mesher. Pure functions of the snapshot, so a chunk always builds the same.
 /// </summary>
 public static class VoxelMeshing
 {
     static readonly ThreadLocal<SurfaceNetsMesher> Meshers = new(() => new SurfaceNetsMesher());
+    static readonly ulong[][] NoEdits = new ulong[27][];
+
+    /// <summary>A chunk's neighbourhood with nothing dug or built in it, from the kept base chunks (worker-safe: only the generated ground is read).</summary>
+    public static ChunkNeighborhood UndugHood(BaseCache ground, Int3 chunk) => new(chunk, ground, NoEdits);
+
+    /// <summary>
+    /// One chunk of the ground as the streamer draws it before anything is dug there (what is set on the ground is cut against it), from only
+    /// the cells its mesh reads (<see cref="ChunkNeighborhood.Undug"/>): nothing is kept for chunks that may never be streamed.
+    /// </summary>
+    public static ChunkMesh Undug(ITerrainSource ground, Int3 chunk) => Meshers.Value.Build(ChunkNeighborhood.Undug(chunk, ground));
+
+    /// <summary>A chunk's collision: the triangles its mesh is drawn with (null for an empty chunk), and the mesh's hash.</summary>
+    public static Vector3[] GroundFaces(ChunkNeighborhood hood, out ulong hash)
+    {
+        ChunkMesh mesh = Meshers.Value.Build(hood);
+        hash = mesh.ComputeHash();
+        return mesh.IsEmpty ? null : Faces(Unsafe.As<Vector3[]>(mesh.Positions), mesh.Indices);
+    }
 
     public static void Build(VoxelJob job, PlanetTerrainSource source, GroundPalette palette, double width, double height)
     {
@@ -55,6 +75,7 @@ public static class VoxelMeshing
                 job.Indices = mesh.Indices;
                 job.Colors = new Color[job.Positions.Length];
                 job.Flags = new Vector2[job.Positions.Length];
+                job.Relief = new Vector2[job.Positions.Length];
                 List<Deposit> deposits = null;
                 PlanetTerrainSource.Column column = source.ColumnAt(job.Key.X, job.Key.Z);
                 float cornerX = job.Key.X * ChunkStore.Size, cornerZ = job.Key.Z * ChunkStore.Size;
@@ -62,6 +83,8 @@ public static class VoxelMeshing
                 {
                     Vector3 p = job.Positions[i];
                     double x = Wrap(p.X, width), z = Wrap(p.Z, height);
+                    var (rise, fall) = PlanetTerrainSource.Relief(column, p.X - cornerX, p.Z - cornerZ, p.Y);
+                    job.Relief[i] = new Vector2(rise, fall);
                     CellMaterial m = mesh.Materials[i];
                     if (m is CellMaterial.Soil or CellMaterial.Rock)
                     {
@@ -74,7 +97,7 @@ public static class VoxelMeshing
                         {
                             float slope2 = PlanetTerrainSource.BroadSlope2(column, fx, fz);
                             job.Colors[i] = palette.Natural(x, z, p.Y, source.SoilCover(x, z, slope2), out job.Flags[i]);
-                            StampSurface made = source.MadeGround(x, z, out float madeWeight, out float wear);
+                            StampSurface made = source.MadeGround(x, z, out float madeWeight, out float wear, roads: false);
                             if (madeWeight > 0f) job.Colors[i] = palette.Made(job.Colors[i], made, madeWeight, wear, x, z);
                             continue;
                         }
@@ -83,7 +106,6 @@ public static class VoxelMeshing
                     if (m == CellMaterial.Ore) ore = NearestDeposit(palette.Map, x, z, ref deposits);
                     job.Colors[i] = palette.Vertex(m, x, z, p.Y, out job.Flags[i], ore);
                 }
-                if (job.NeedFaces) job.Faces = Faces(job.Positions, job.Indices);
             }
             job.Milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }

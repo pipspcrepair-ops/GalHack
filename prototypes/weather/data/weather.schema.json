@@ -13,13 +13,10 @@
     "strike": {
       "type": "object",
       "properties": {
-        "buildUpSeconds": { "$ref": "#/$defs/positive", "description": "Lightning: how long the charge glows before it strikes." },
-        "fallSeconds": { "$ref": "#/$defs/positive", "description": "Debris: how long the warning ring shows before impact." },
         "radius": { "type": "number", "minimum": 0, "description": "Lightning hits the highest point within this many metres of its aim." },
         "strikeOffset": { "$ref": "#/$defs/positive", "description": "Strikes are aimed this far from the player at most." },
         "damage": { "type": "number", "minimum": 0 },
-        "damageRadius": { "type": "number", "minimum": 0 },
-        "maxConcurrent": { "type": "integer", "minimum": 1 }
+        "damageRadius": { "type": "number", "minimum": 0, "description": "Everything this close to a hit is hurt, less with distance." }
       }
     }
   },
@@ -41,8 +38,7 @@
       "type": "object",
       "properties": {
         "wetRate": { "type": "number" }, "dryRate": { "type": "number" },
-        "snowRate": { "type": "number" }, "meltRate": { "type": "number" },
-        "dustRate": { "type": "number" }, "dustClearRate": { "type": "number" }
+        "snowRate": { "type": "number" }, "meltRate": { "type": "number" }
       }
     },
     "lightning": { "$ref": "#/$defs/strike" },
@@ -50,10 +46,22 @@
     "tornado": {
       "type": "object",
       "description": "Path and lift profile. Radii in metres, speeds in m/s.",
-      "required": ["formSeconds", "lifetime", "captureRadius", "liftSpeed", "releaseHeight", "flingHealthFloor"],
+      "required": ["formSeconds", "lifetime", "captureRadius", "liftSpeed", "releaseHeight"],
       "properties": {
         "formSeconds": { "$ref": "#/$defs/positive", "description": "The funnel lowers from the cloud base for this long before touchdown." },
-        "flingHealthFloor": { "$ref": "#/$defs/unit", "description": "A fling and its landing never take a player below this share of max health." }
+        "speedMax": { "type": "number", "exclusiveMinimum": 0, "maximum": 16.7, "description": "The cap on a tornado's ground speed, m/s (60 km/h)." },
+        "lifeSlow": { "$ref": "#/$defs/positive", "description": "Seconds a tornado lives at the slowest speed; a faster one lives less, down to lifeFast at the cap." },
+        "lifeFast": { "$ref": "#/$defs/positive" },
+        "shapes": {
+          "type": "array", "minItems": 1,
+          "description": "Rope, pipe, cone or wedge, each leaning to a share of the speed range (0 slowest, 1 the cap) and scaling the base tornado's pull, lift, liftable mass and width.",
+          "items": {
+            "type": "object",
+            "required": ["shape", "speed"],
+            "properties": { "shape": { "enum": ["Rope", "Pipe", "Cone", "Wedge"] }, "speed": { "$ref": "#/$defs/unit" } },
+            "additionalProperties": { "type": "number" }
+          }
+        }
       },
       "additionalProperties": { "type": "number" }
     },
@@ -87,6 +95,7 @@
           "moveSpeed": { "$ref": "#/$defs/unit" },
           "exposure": { "type": "number", "minimum": 0, "description": "Extra suit drain, % per second." },
           "exposureLabel": { "type": "string" },
+          "cellular": { "type": "number", "minimum": 0, "maximum": 1, "description": "How much of the rain falls only under storm cells." },
           "durationMin": { "$ref": "#/$defs/positive" },
           "durationMax": { "$ref": "#/$defs/positive" },
           "forecastLead": { "$ref": "#/$defs/positive" },
@@ -98,11 +107,10 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "baseTemperature", "weights"],
+        "required": ["id", "name", "weights"],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
-          "baseTemperature": { "type": "number" },
           "weights": { "type": "object", "propertyNames": { "$ref": "#/$defs/kind" }, "additionalProperties": { "$ref": "#/$defs/positive" } }
         }
       }

@@ -6,6 +6,7 @@ using Planets.Gen;
 using PoiGenerator.Gen;
 using Slice.Orbit;
 using Slice.Places;
+using Slice.Surface;
 using Slice.Vessels;
 using Biome = Planets.Gen.Biome;
 
@@ -18,11 +19,11 @@ namespace Slice.Game;
 /// </summary>
 public static class MusicScenes
 {
-    /// <summary>A world's mood. Airless and Bloom-taken worlds aren't in the data yet, so the caller says.</summary>
-    public static DroneMood MoodOf(PlanetSpec spec, bool airless = false, bool bloom = false)
+    /// <summary>A world's mood: a world with no air (its record's) plays the airless drone; a Bloom-taken world isn't in the data yet, so the caller says.</summary>
+    public static DroneMood MoodOf(PlanetSpec spec, bool bloom = false)
     {
         if (bloom) return DroneMood.Hollow;
-        if (airless) return DroneMood.Airless;
+        if (spec.Airless) return DroneMood.Airless;
         return spec.Archetype switch
         {
             Archetype.Arid => DroneMood.Arid,
@@ -58,44 +59,57 @@ public static class MusicScenes
 
     public static float TechOf(TechLevel level) => level switch { TechLevel.Low => 0.1f, TechLevel.High => 0.9f, _ => 0.5f };
 
-    /// <summary>The fixed facts of the world being played.</summary>
+    /// <summary>The fixed facts of the world the listener is on.</summary>
     public static MusicWorld WorldOf(Game game)
     {
-        var planet = game.Surface.Planet;
+        var planet = game.Local.Body.Zone.Planet;
         WorldMap map = planet.Map;
         float heat = 0f, damp = 0f;
         int cells = map.Temperature.Length, step = Math.Max(1, cells / 512), count = 0;
         for (int i = 0; i < cells; i += step, count++)
         {
-            heat += map.Temperature[i];
+            heat += ClimateField.Warmth(map.Temperature[i]);
             damp += map.Humidity[i];
         }
         var star = planet.StarSystem.Star.Color;
         WorldProfile profile = planet.Profile;
-        return new MusicWorld(MoodOf(planet.Spec), game.World.Seed)
+        WorldReading layers = planet.Reading;
+        return new MusicWorld(MoodOf(planet.Spec, bloom: layers.HollowWorld), planet.Spec.Seed) // its own voice, from its own seed
         {
             Heat = heat / Math.Max(1, count),
             Damp = damp / Math.Max(1, count),
             Star = Mathf.Clamp(0.5f + (star.B - star.R) * 0.8f, 0f, 1f),
             Tech = TechOf(profile.Before),
             Inhabited = profile.Inhabited,
-            Theme = profile.Exodus ? MusicTheme.Exodus : MusicTheme.None,
+            Theme = ThemeOf(profile, layers),
+            Desolate = layers.Desolate,
+            Strife = layers.Strife,
+            Living = layers.Living,
         };
     }
+
+    /// <summary>What became of the world, as its layers read: everyone gone, ash in the air, grown over, or twisted.</summary>
+    public static MusicTheme ThemeOf(WorldProfile profile, WorldReading layers) =>
+        profile.Exodus ? MusicTheme.Exodus
+        : layers.Ash > 0.6f ? MusicTheme.Nuclear
+        : MathF.Max(layers.Mutagen, layers.Swollen) > 0.5f ? MusicTheme.Mutagenic
+        : layers.Overgrown > 0.5f || layers.HollowWorld ? MusicTheme.Overgrown
+        : MusicTheme.None;
 
     /// <summary>Where on the surface the listener is now. Called about once a second, so it stays cheap.</summary>
     public static MusicScene Ground(Game g)
     {
         var s = g.Survivor;
         Vector3 eye = s.WorldEye();
-        var planet = g.Surface.Planet;
+        SurfaceZone w = s.Zone; // the world they are on
+        var planet = w.Planet;
         WorldMap map = planet.Map;
         int cell = map.Index((int)(eye.X / map.WidthMeters * map.Width), (int)(eye.Z / map.HeightMeters * map.Height));
         MusicGround ground = (map.Flags[cell] & CellFlags.Coast) != 0 ? MusicGround.Shore : GroundOf((Biome)map.Biome[cell]);
-        DayPart day = DayOf(g.Surface.Sky.TimeOfDay);
+        DayPart day = DayOf(w.Sky.TimeOfDay);
 
         Place inside = null;
-        foreach (Place p in g.Places.Standing)
+        foreach (Place p in w.Places.Standing)
             if (p.Roofed(eye))
             {
                 inside = p;
@@ -104,26 +118,25 @@ public static class MusicScenes
         float hollow = inside?.Inst.State == PoiState.Infested ? 0.7f : 0f;
 
         MusicPlace place = MusicPlace.Open;
-        Vessel aboard = s.Aboard;
-        if (g.Bunker != null && g.Bunker.Inside(eye, g.Surface)) place = MusicPlace.Bunker;
-        else if (aboard != null && !s.OnOuterHull) place = aboard.IsBase ? MusicPlace.Base : MusicPlace.Ship;
-        else if (s.Legs.Swimming && eye.Y < 0f) place = MusicPlace.Underwater;
+        if (s.Within(out _) is { } within && !s.OnOuterHull) place = within == g.Bunker?.Ruin ? MusicPlace.Bunker : within.IsBase ? MusicPlace.Base : MusicPlace.Ship;
+        else if (s.Legs.Swimming && eye.Y < planet.Source.WaterLevel) place = MusicPlace.Underwater;
         else if (inside != null) place = MusicPlace.Ruin;
-        else if (g.Places.TownAt(eye) != null) place = MusicPlace.Town;
-        else if (eye.Y < planet.GroundHeight(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;
+        else if (w.Places.TownAt(eye) != null) place = MusicPlace.Town;
+        else if (eye.Y < planet.Terrain.Natural(eye.X, eye.Z) - 3f) place = MusicPlace.Cave;
         return new MusicScene(place, ground, day, hollow);
     }
 
     /// <summary>Where in space: near the world, out beyond it, or wherever this star sits in the galaxy.</summary>
     public static MusicScene Sky(Game g)
     {
-        GalaxySky stars = g.Surface.Sky.Stars;
+        GalaxySky stars = g.Spaceflight.Stars;
         if (stars?.Galaxy != null && stars.Here >= 0)
         {
             Star here = stars.Galaxy.Stars[stars.Here];
-            if (here.Region == Region.Core) return new MusicScene(MusicPlace.GalacticCore);
+            if (here.Region == GalHack.Stars.Region.Core) return new MusicScene(MusicPlace.GalacticCore);
             if (here.Nebula >= 0) return new MusicScene(MusicPlace.Nebula);
         }
+        if (g.Zone is OrbitZone { HasGlobe: false }) return new MusicScene(MusicPlace.DeepSpace);
         if (g.Zone is OrbitZone orbit && orbit.AboveShell(g.Survivor.WorldEye()) > orbit.GlobeRadius * 3f) return new MusicScene(MusicPlace.DeepSpace);
         return new MusicScene(MusicPlace.HighOrbit);
     }

@@ -1,31 +1,421 @@
-// Block shapes, in a cell running from -0.5 to 0.5 on each axis. +Y is up and -Z is forward;
-// sloped sides face up and forward. Each shape is the convex hull of its points ("box" and
-// "cylinder" are shorthands). Volume, which faces are full (to attach and to seal air) and the
-// mirror symmetry are all worked out from the geometry. The first shape must be the cube.
+// Block shapes: the base and window blocks take any of them (T7.38). A cell runs from -0.5 to 0.5 on each axis; +Y is up
+// and -Z is forward. Slopes rise toward +Z (high at the back); a way up rises that way.
+// Each shape is a union of convex parts, each from one generator:
+//   box     [x0, y0, z0, x1, y1, z1]
+//   prism   a 2D profile along an axis ("along" x, y or z; its (u, v) is (z, y), (x, z) or (x, y)), "from" and "to" (default
+//           the cell), optionally lofted to an "end" profile in "slices". Profile elements: [u, v]; {"arc": [cu, cv, ru, rv,
+//           from°, to°, segments]}; {"line": [u0, v0, u1, v1, segments]}; {"rect": [u0, v0, u1, v1, rays]}. A concave
+//           profile is cut into convex pieces.
+//   hull    the convex hull of "points", "arcs" ({c, u, v, deg, n}: c + u cos t + v sin t; "flat" drops its smooth normals)
+//           and "ellipsoids" ({c, r, lat, lon, n}).
+//   sweep   a circle of radius r swept round a bend (centre c, "axis", from direction "start", radius R, "deg", "steps").
+//   beyond  a "box" less an ellipsoid ({c, r, lat, lon, n}): the box's pieces beyond the patch's tangent planes.
+// Any part may "repeat" round an axis through the cell's middle. Volume, full faces, collision (a hull per part), smooth
+// shading and mirror symmetry are worked out from the parts. "way": "step" or "slope" marks a way up as the shape stands.
+// "was": old ids the shape replaced. The first shape must be the cube. The list: docs shape-list.md (owner, 12 Dec).
 {
   "schema": "galhack.shapes",
   "version": 1,
-  "shapes": [
-    { "id": "cube", "name": "Cube", "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5] },
+  "families": [
     {
-      "id": "slope", "name": "Slope",
-      "hull": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5]]
+      "id": "blocks", "name": "Blocks",
+      "shapes": [
+        {"id": "cube", "name": "Cube", "parts": [{"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]}] },
+        {"id": "half", "name": "Half block", "way": "step", "parts": [{"box": [-0.5, -0.5, -0.5, 0.5, 0, 0.5]}] },
+        {"id": "half-wall", "name": "Half-thick wall", "parts": [{"box": [-0.5, -0.5, 0, 0.5, 0.5, 0.5]}] },
+        {"id": "quarter-post", "name": "Quarter post", "parts": [{"box": [-0.5, -0.5, 0, 0, 0.5, 0.5]}] },
+        {"id": "quarter-kerb", "name": "Quarter kerb", "way": "step", "parts": [{"box": [-0.5, -0.5, 0, 0.5, 0, 0.5]}] },
+        {"id": "eighth", "name": "Eighth", "way": "step", "parts": [{"box": [-0.5, -0.5, 0, 0, 0, 0.5]}] },
+        {"id": "three-quarter", "name": "Three-quarter wall", "parts": [
+          {"box": [-0.5, -0.5, 0, 0.5, 0.5, 0.5]},
+          {"box": [0, -0.5, -0.5, 0.5, 0.5, 0]}
+        ] }
+      ]
     },
     {
-      "id": "corner", "name": "Corner",
-      "hull": [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, 0.5]]
+      "id": "stairs", "name": "Stairs",
+      "shapes": [
+        {"id": "stairs", "name": "Stairs", "way": "step", "parts": [
+          {"box": [-0.5, -0.5, -0.5, 0.5, 0, 0.5]},
+          {"box": [-0.5, 0, 0, 0.5, 0.5, 0.5]}
+        ] },
+        {"id": "stairs-outer", "name": "Stairs, outer corner", "way": "step", "parts": [
+          {"box": [-0.5, -0.5, -0.5, 0.5, 0, 0.5]},
+          {"box": [0, 0, 0, 0.5, 0.5, 0.5]}
+        ] },
+        {"id": "stairs-inner", "name": "Stairs, inner corner", "parts": [
+          {"box": [-0.5, -0.5, -0.5, 0.5, 0, 0.5]},
+          {"box": [-0.5, 0, 0, 0.5, 0.5, 0.5]},
+          {"box": [0, 0, -0.5, 0.5, 0.5, 0]}
+        ] },
+        {"id": "stairs-narrow", "name": "Stairs, half width", "way": "step", "parts": [
+          {"box": [-0.5, -0.5, -0.5, 0, 0, 0.5]},
+          {"box": [-0.5, 0, 0, 0, 0.5, 0.5]}
+        ] }
+      ]
     },
     {
-      "id": "invcorner", "name": "Inverted corner",
-      "hull": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, 0.5],
-               [0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5]]
+      "id": "slopes", "name": "Slopes",
+      "shapes": [
+        {"id": "slope", "name": "Slope 45°", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5]]}}
+        ] },
+        {"id": "slope-2-low", "name": "Slope 1:2, low", "way": "slope", "was": ["wedge"], "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0]]}}
+        ] },
+        {"id": "slope-2-high", "name": "Slope 1:2, high", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0]]}}
+        ] },
+        {"id": "slope-3-low", "name": "Slope 1:3, low", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.166667]]}}
+        ] },
+        {"id": "slope-3-mid", "name": "Slope 1:3, middle", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.166667], [-0.5, -0.166667]]}}
+        ] },
+        {"id": "slope-3-high", "name": "Slope 1:3, high", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.166667]]}}
+        ] },
+        {"id": "steep-low", "name": "Steep slope 2:1, lower", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0, 0.5]]}}
+        ] },
+        {"id": "steep-high", "name": "Steep slope 2:1, upper", "parts": [
+          {"prism": {"along": "x", "profile": [[0, -0.5], [0.5, -0.5], [0.5, 0.5]]}}
+        ] },
+        {"id": "ridge", "name": "Ridge", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0, 0]]}}
+        ] },
+        {"id": "ridge-steep", "name": "Steep ridge", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0, 0.5]]}}
+        ] },
+        {"id": "slope-narrow", "name": "Slope 45°, half width", "way": "slope", "parts": [
+          {"prism": {"along": "x", "from": -0.5, "to": 0, "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5]]}}
+        ] },
+        {"id": "slope-2-low-narrow", "name": "Slope 1:2 low, half width", "way": "slope", "parts": [
+          {"prism": {"along": "x", "from": -0.5, "to": 0, "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0]]}}
+        ] },
+        {"id": "slope-2-high-narrow", "name": "Slope 1:2 high, half width", "way": "slope", "parts": [
+          {"prism": {"along": "x", "from": -0.5, "to": 0, "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0]]}}
+        ] },
+        {"id": "slope-to-gentle", "name": "Slope 45° to 1:2", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5]], "end": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0]], "slices": 4}}
+        ] },
+        {"id": "slope-to-steep", "name": "Slope 45° to 2:1", "parts": [
+          {"prism": {"along": "x", "from": 0.5, "to": -0.5, "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0, 0.5]], "end": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0.5, 0.5]], "slices": 4}}
+        ] }
+      ]
     },
     {
-      "id": "wedge", "name": "Wedge",
-      "hull": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, 0.0, 0.5], [0.5, 0.0, 0.5]]
+      "id": "slope-corners", "name": "Slope corners",
+      "shapes": [
+        {"id": "corner", "name": "Outer corner", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, 0.5]]}}
+        ] },
+        {"id": "invcorner", "name": "Inner corner", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5]]}}
+        ] },
+        {"id": "hip-45", "name": "Hip 45°", "way": "slope", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5]]}}
+        ] },
+        {"id": "valley-45", "name": "Valley 45°", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5]]}},
+          {"prism": {"along": "z", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5]]}}
+        ] },
+        {"id": "hip-1-2-low", "name": "Hip 1:2 low", "way": "slope", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0, 0.5]]}}
+        ] },
+        {"id": "valley-1-2-low", "name": "Valley 1:2 low", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0]]}},
+          {"prism": {"along": "z", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0]]}}
+        ] },
+        {"id": "hip-1-2-high", "name": "Hip 1:2 high", "way": "slope", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, 0, -0.5], [0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0.5, 0.5]]}}
+        ] },
+        {"id": "valley-1-2-high", "name": "Valley 1:2 high", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0]]}},
+          {"prism": {"along": "z", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0]]}}
+        ] },
+        {"id": "hip-1-3-low", "name": "Hip 1:3 low", "way": "slope", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, -0.166667, 0.5]]}}
+        ] },
+        {"id": "valley-1-3-low", "name": "Valley 1:3 low", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.166667]]}},
+          {"prism": {"along": "z", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.166667]]}}
+        ] },
+        {"id": "hip-1-3-middle", "name": "Hip 1:3 middle", "way": "slope", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, -0.166667, -0.5], [0.5, -0.166667, -0.5], [-0.5, -0.166667, 0.5], [0.5, 0.166667, 0.5]]}}
+        ] },
+        {"id": "valley-1-3-middle", "name": "Valley 1:3 middle", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.166667], [-0.5, -0.166667]]}},
+          {"prism": {"along": "z", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.166667], [-0.5, -0.166667]]}}
+        ] },
+        {"id": "hip-1-3-high", "name": "Hip 1:3 high", "way": "slope", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, 0.166667, -0.5], [0.5, 0.166667, -0.5], [-0.5, 0.166667, 0.5], [0.5, 0.5, 0.5]]}}
+        ] },
+        {"id": "valley-1-3-high", "name": "Valley 1:3 high", "way": "slope", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.166667]]}},
+          {"prism": {"along": "z", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.166667]]}}
+        ] },
+        {"id": "pyramid", "name": "Pyramid", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0, 0.5, 0]]}}
+        ] },
+        {"id": "pyramid-low", "name": "Low pyramid", "way": "slope", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0, 0, 0]]}}
+        ] },
+        {"id": "corner-2", "name": "Outer corner 1:2", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [-0.5, 0, 0.5]]}}
+        ] },
+        {"id": "invcorner-2", "name": "Inner corner 1:2", "parts": [
+          {"box": [-0.5, -0.5, -0.5, 0.5, 0, 0.5]},
+          {"hull": {"points": [[-0.5, 0, 0.5], [0.5, 0, 0.5], [-0.5, 0, -0.5], [-0.5, 0.5, 0.5]]}}
+        ] }
+      ]
     },
-    { "id": "half", "name": "Half block", "box": [-0.5, -0.5, -0.5, 0.5, 0.0, 0.5] },
-    { "id": "plate", "name": "Thin plate", "box": [-0.5, -0.5, -0.5, 0.5, -0.375, 0.5] },
-    { "id": "cylinder", "name": "Cylinder", "cylinder": { "axis": "y", "radius": 0.5, "segments": 16 } }
+    {
+      "id": "chamfers", "name": "Chamfers",
+      "shapes": [
+        {"id": "chamfer-small", "name": "Small edge chamfer", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.25, 0.5], [-0.5, 0.25]]}}
+        ] },
+        {"id": "chamfer", "name": "Edge chamfer", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0, 0.5], [-0.5, 0]]}}
+        ] },
+        {"id": "chamfer-double", "name": "Double chamfer", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0, -0.5], [0.5, 0], [0.5, 0.5], [0, 0.5], [-0.5, 0]]}}
+        ] },
+        {"id": "octagon", "name": "Octagon prism", "parts": [
+          {"prism": {"along": "y", "profile": [[-0.207107, -0.5], [0.207107, -0.5], [0.5, -0.207107], [0.5, 0.207107], [0.207107, 0.5], [-0.207107, 0.5], [-0.5, 0.207107], [-0.5, -0.207107]]}}
+        ] },
+        {"id": "corner-cut", "name": "Cut corner", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0, 0.5, -0.5], [-0.5, 0, -0.5], [-0.5, 0.5, 0]]}}
+        ] },
+        {"id": "chamfer-half", "name": "Chamfered half block", "way": "step", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0], [-0.25, 0], [-0.5, -0.25]]}}
+        ] }
+      ]
+    },
+    {
+      "id": "rounds", "name": "Rounds",
+      "shapes": [
+        {"id": "round-edge", "name": "Round edge", "parts": [
+          {"prism": {"along": "x", "profile": [[0.5, -0.5], {"arc": [0.5, -0.5, 1, 1, 90, 180, 8]}]}}
+        ] },
+        {"id": "round-edge-small", "name": "Rounded block", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], {"arc": [0, 0, 0.5, 0.5, 90, 180, 8]}]}}
+        ] },
+        {"id": "round-edge-low", "name": "Low round edge", "parts": [
+          {"prism": {"along": "x", "profile": [[0.5, -0.5], {"arc": [0.5, -0.5, 1, 0.5, 90, 180, 8]}]}}
+        ] },
+        {"id": "rounded-half", "name": "Rounded half block", "way": "step", "parts": [
+          {"prism": {"along": "x", "profile": [[0.5, -0.5], [0.5, 0], {"arc": [0, -0.5, 0.5, 0.5, 90, 180, 8]}]}}
+        ] },
+        {"id": "cove", "name": "Cove", "parts": [
+          {"prism": {"along": "x", "profile": [[0.5, -0.5], {"arc": [-0.5, 0.5, 1, 1, 0, -90, 8]}]}}
+        ] },
+        {"id": "round-corner", "name": "Round corner", "parts": [
+          {"hull": {"points": [[0.5, -0.5, 0.5]], "ellipsoids": [{"c": [0.5, -0.5, 0.5], "r": [1, 1, 1], "lat": [0, 90], "lon": [180, 270], "n": [4, 4]}]}}
+        ] },
+        {"id": "round-corner-low", "name": "Low round corner", "parts": [
+          {"hull": {"points": [[0.5, -0.5, 0.5]], "ellipsoids": [{"c": [0.5, -0.5, 0.5], "r": [1, 0.5, 1], "lat": [0, 90], "lon": [180, 270], "n": [4, 4]}]}}
+        ] },
+        {"id": "round-corner-inner", "name": "Inner round corner", "parts": [
+          {"beyond": {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "c": [0.5, 0.5, -0.5], "r": [1, 1, 1], "lat": [-90, 0], "lon": [90, 180], "n": [4, 4]}}
+        ] },
+        {"id": "round-hip", "name": "Round hip", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5]], "arcs": [{"c": [0.5, -0.5, 0.5], "u": [-1, 0, 0], "v": [0, 1, 0], "deg": [0, 90], "n": 8}, {"c": [0.5, -0.5, 0.5], "u": [0, 0, -1], "v": [0, 1, 0], "deg": [0, 90], "n": 8}, {"c": [0.5, -0.5, 0.5], "u": [-1, 0, -1], "v": [0, 1, 0], "deg": [0, 90], "n": 8, "flat": true}]}}
+        ] },
+        {"id": "round-valley", "name": "Round valley", "parts": [
+          {"prism": {"along": "x", "profile": [[0.5, -0.5], {"arc": [0.5, -0.5, 1, 1, 90, 180, 8]}]}},
+          {"prism": {"along": "z", "profile": [[0.5, -0.5], {"arc": [0.5, -0.5, 1, 1, 90, 180, 8]}]}}
+        ] },
+        {"id": "half-cylinder", "name": "Half cylinder", "parts": [
+          {"prism": {"along": "x", "profile": [{"arc": [0, -0.5, 0.5, 0.5, 0, 180, 16]}]}}
+        ] },
+        {"id": "dome", "name": "Dome cap", "parts": [
+          {"hull": {"ellipsoids": [{"c": [0, -0.5, 0], "r": [0.5, 0.5, 0.5], "lat": [0, 90], "lon": [0, 360], "n": [4, 16]}]}}
+        ] }
+      ]
+    },
+    {
+      "id": "cylinders", "name": "Cylinders and pipes",
+      "shapes": [
+        {"id": "cylinder", "name": "Cylinder", "parts": [
+          {"prism": {"along": "y", "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}}
+        ] },
+        {"id": "cylinder-short", "name": "Short cylinder", "way": "step", "parts": [
+          {"prism": {"along": "y", "from": -0.5, "to": 0, "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}}
+        ] },
+        {"id": "cylinder-elbow", "name": "Cylinder elbow", "parts": [
+          {"sweep": {"c": [0, -0.5, 0.5], "axis": "x", "start": [0, 0, -1], "R": 0.5, "r": 0.5, "deg": [0, 90], "steps": 6, "n": 16}}
+        ] },
+        {"id": "cylinder-tee", "name": "Cylinder tee", "parts": [
+          {"prism": {"along": "y", "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}},
+          {"prism": {"along": "z", "from": 0, "to": 0.5, "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}}
+        ] },
+        {"id": "cylinder-cross", "name": "Cylinder cross", "parts": [
+          {"prism": {"along": "x", "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}},
+          {"prism": {"along": "y", "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}},
+          {"prism": {"along": "z", "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}}
+        ] },
+        {"id": "pipe", "name": "Pipe", "parts": [
+          {"prism": {"along": "y", "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}}
+        ] },
+        {"id": "pipe-elbow", "name": "Pipe elbow", "parts": [
+          {"sweep": {"c": [0, -0.5, 0.5], "axis": "x", "start": [0, 0, -1], "R": 0.5, "r": 0.25, "deg": [0, 90], "steps": 6, "n": 16}}
+        ] },
+        {"id": "pipe-tee", "name": "Pipe tee", "parts": [
+          {"prism": {"along": "y", "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"prism": {"along": "z", "from": 0, "to": 0.5, "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}}
+        ] },
+        {"id": "pipe-cross", "name": "Pipe cross", "parts": [
+          {"prism": {"along": "x", "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"prism": {"along": "z", "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}}
+        ] },
+        {"id": "pipe-node", "name": "Pipe node", "parts": [
+          {"prism": {"along": "x", "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"prism": {"along": "y", "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"prism": {"along": "z", "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}}
+        ] },
+        {"id": "pipe-end", "name": "Pipe end", "parts": [
+          {"prism": {"along": "y", "from": -0.5, "to": 0, "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"hull": {"ellipsoids": [{"c": [0, 0, 0], "r": [0.25, 0.25, 0.25], "lat": [0, 90], "lon": [0, 360], "n": [4, 16]}]}}
+        ] },
+        {"id": "pipe-bend-3d", "name": "Pipe corner", "parts": [
+          {"prism": {"along": "y", "from": -0.5, "to": 0, "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"prism": {"along": "x", "from": 0, "to": 0.5, "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"prism": {"along": "z", "from": 0, "to": 0.5, "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"hull": {"ellipsoids": [{"c": [0, 0, 0], "r": [0.25, 0.25, 0.25], "lat": [-90, 90], "lon": [0, 360], "n": [8, 16]}]}}
+        ] },
+        {"id": "cone", "name": "Cone", "parts": [
+          {"hull": {"points": [[0, 0.5, 0]], "arcs": [{"c": [0, -0.5, 0], "u": [0.5, 0, 0], "v": [0, 0, 0.5], "deg": [0, 360], "n": 16}]}}
+        ] },
+        {"id": "cone-cut", "name": "Truncated cone", "parts": [
+          {"hull": {"arcs": [{"c": [0, -0.5, 0], "u": [0.5, 0, 0], "v": [0, 0, 0.5], "deg": [0, 360], "n": 16}, {"c": [0, 0.5, 0], "u": [0.25, 0, 0], "v": [0, 0, 0.25], "deg": [0, 360], "n": 16}]}}
+        ] },
+        {"id": "tube", "name": "Tube", "parts": [
+          {"prism": {"along": "y", "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 22.5, 1]}, {"arc": [0, 0, 0.375, 0.375, 22.5, 0, 1]}]}, "repeat": {"axis": "y", "count": 16}}
+        ] }
+      ]
+    },
+    {
+      "id": "connectors", "name": "Connectors",
+      "shapes": [
+        {"id": "square-round", "name": "Square to round", "parts": [
+          {"prism": {"along": "z", "profile": [{"rect": [-0.5, -0.5, 0.5, 0.5, 16]}], "end": [{"arc": [0, 0, 0.5, 0.5, 0, 337.5, 15]}], "slices": 4}}
+        ] },
+        {"id": "cylinder-cube", "name": "Cylinder to block", "parts": [
+          {"prism": {"along": "z", "from": -0.5, "to": 0, "profile": [{"arc": [0, 0, 0.5, 0.5, 0, 360, 16]}]}},
+          {"box": [-0.5, -0.5, 0, 0.5, 0.5, 0.5]}
+        ] },
+        {"id": "pipe-flange", "name": "Pipe flange", "parts": [
+          {"prism": {"along": "z", "from": -0.5, "to": 0.375, "profile": [{"arc": [0, 0, 0.25, 0.25, 0, 360, 16]}]}},
+          {"box": [-0.5, -0.5, 0.375, 0.5, 0.5, 0.5]}
+        ] },
+        {"id": "slope-taper", "name": "Slope taper", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, -0.5, -0.5]]}}
+        ] },
+        {"id": "round-to-block", "name": "Round edge to block", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], {"arc": [0, 0, 0.5, 0.5, 90, 180, 8]}], "end": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], {"arc": [-0.5, 0.5, 0, 0, 90, 180, 8]}], "slices": 4}}
+        ] },
+        {"id": "round-to-slope", "name": "Round edge to slope", "parts": [
+          {"prism": {"along": "x", "profile": [[0.5, -0.5], {"arc": [0.5, -0.5, 1, 1, 90, 180, 8]}], "end": [[0.5, -0.5], {"line": [0.5, 0.5, -0.5, -0.5, 8]}], "slices": 4}}
+        ] },
+        {"id": "slope-to-round-corner", "name": "Hip to round corner", "parts": [
+          {"hull": {"points": [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5]], "arcs": [{"c": [0.5, -0.5, 0.5], "u": [-1, 0, 0], "v": [0, 1, 0], "deg": [0, 90], "n": 8}, {"c": [0.5, -0.5, -0.5], "u": [-1, 0, 0], "v": [0, 1, 1], "deg": [0, 90], "n": 8, "flat": true}]}}
+        ] }
+      ]
+    },
+    {
+      "id": "thin", "name": "Thin parts",
+      "shapes": [
+        {"id": "plate", "name": "Thin plate", "parts": [{"box": [-0.5, -0.5, -0.5, 0.5, -0.375, 0.5]}] },
+        {"id": "panel", "name": "Wall panel", "parts": [{"box": [-0.5, -0.5, -0.5, 0.5, -0.25, 0.5]}] },
+        {"id": "plate-l", "name": "Plate corner", "parts": [
+          {"box": [-0.5, -0.5, -0.5, 0.5, -0.375, 0.5]},
+          {"box": [-0.5, -0.375, 0.375, 0.5, 0.5, 0.5]}
+        ] },
+        {"id": "plate-tri", "name": "Triangular plate", "parts": [
+          {"prism": {"along": "y", "from": -0.5, "to": -0.375, "profile": [[-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]}}
+        ] },
+        {"id": "plate-round", "name": "Rounded plate", "parts": [
+          {"prism": {"along": "y", "from": -0.5, "to": -0.375, "profile": [[0.5, 0.5], [-0.5, 0.5], [-0.5, 0], {"arc": [0, 0, 0.5, 0.5, 180, 360, 8]}]}}
+        ] },
+        {"id": "beam", "name": "Beam", "parts": [{"box": [-0.125, -0.125, -0.5, 0.125, 0.125, 0.5]}] },
+        {"id": "beam-l", "name": "Beam corner", "parts": [
+          {"box": [-0.125, -0.125, -0.125, 0.125, 0.125, 0.5]},
+          {"box": [0.125, -0.125, -0.125, 0.5, 0.125, 0.125]}
+        ] },
+        {"id": "beam-t", "name": "Beam tee", "parts": [
+          {"box": [-0.125, -0.125, -0.5, 0.125, 0.125, 0.5]},
+          {"box": [0.125, -0.125, -0.125, 0.5, 0.125, 0.125]}
+        ] },
+        {"id": "beam-cross", "name": "Beam cross", "parts": [
+          {"box": [-0.125, -0.125, -0.5, 0.125, 0.125, 0.5]},
+          {"box": [-0.5, -0.125, -0.125, -0.125, 0.125, 0.125]},
+          {"box": [0.125, -0.125, -0.125, 0.5, 0.125, 0.125]}
+        ] },
+        {"id": "plate-slope", "name": "Sloped plate", "parts": [
+          {"prism": {"along": "x", "profile": [[-0.5, -0.5], [-0.323223, -0.5], [0.5, 0.323223], [0.5, 0.5]]}}
+        ] }
+      ]
+    },
+    {
+      "id": "frames", "name": "Frames",
+      "shapes": [
+        {"id": "frame", "name": "Frame cube", "parts": [
+          {"box": [-0.5, -0.5, -0.5, -0.375, 0.5, -0.375]},
+          {"box": [0.375, -0.5, -0.5, 0.5, 0.5, -0.375]},
+          {"box": [-0.5, -0.5, 0.375, -0.375, 0.5, 0.5]},
+          {"box": [0.375, -0.5, 0.375, 0.5, 0.5, 0.5]},
+          {"box": [-0.375, -0.5, -0.5, 0.375, -0.375, -0.375]},
+          {"box": [-0.375, -0.5, 0.375, 0.375, -0.375, 0.5]},
+          {"box": [-0.375, 0.375, -0.5, 0.375, 0.5, -0.375]},
+          {"box": [-0.375, 0.375, 0.375, 0.375, 0.5, 0.5]},
+          {"box": [-0.5, -0.5, -0.375, -0.375, -0.375, 0.375]},
+          {"box": [0.375, -0.5, -0.375, 0.5, -0.375, 0.375]},
+          {"box": [-0.5, 0.375, -0.375, -0.375, 0.5, 0.375]},
+          {"box": [0.375, 0.375, -0.375, 0.5, 0.5, 0.375]}
+        ] },
+        {"id": "frame-face", "name": "Frame face", "parts": [
+          {"box": [-0.5, -0.5, 0.375, -0.375, 0.5, 0.5]},
+          {"box": [0.375, -0.5, 0.375, 0.5, 0.5, 0.5]},
+          {"box": [-0.375, -0.5, 0.375, 0.375, -0.375, 0.5]},
+          {"box": [-0.375, 0.375, 0.375, 0.375, 0.5, 0.5]}
+        ] },
+        {"id": "truss", "name": "Truss bay", "parts": [
+          {"box": [-0.5, -0.5, -0.5, -0.375, 0.5, -0.375]},
+          {"box": [0.375, -0.5, -0.5, 0.5, 0.5, -0.375]},
+          {"box": [-0.5, -0.5, 0.375, -0.375, 0.5, 0.5]},
+          {"box": [0.375, -0.5, 0.375, 0.5, 0.5, 0.5]},
+          {"box": [-0.375, -0.5, -0.5, 0.375, -0.375, -0.375]},
+          {"box": [-0.375, -0.5, 0.375, 0.375, -0.375, 0.5]},
+          {"box": [-0.375, 0.375, -0.5, 0.375, 0.5, -0.375]},
+          {"box": [-0.375, 0.375, 0.375, 0.375, 0.5, 0.5]},
+          {"box": [-0.5, -0.5, -0.375, -0.375, -0.375, 0.375]},
+          {"box": [0.375, -0.5, -0.375, 0.5, -0.375, 0.375]},
+          {"box": [-0.5, 0.375, -0.375, -0.375, 0.5, 0.375]},
+          {"box": [0.375, 0.375, -0.375, 0.5, 0.5, 0.375]},
+          {"prism": {"along": "x", "from": -0.5, "to": -0.375, "profile": [[-0.5, -0.5], [-0.323223, -0.5], [0.5, 0.323223], [0.5, 0.5], [0.323223, 0.5], [-0.5, -0.323223]]}},
+          {"prism": {"along": "x", "from": 0.375, "to": 0.5, "profile": [[0.5, -0.5], [0.323223, -0.5], [-0.5, 0.323223], [-0.5, 0.5], [-0.323223, 0.5], [0.5, -0.323223]]}},
+          {"prism": {"along": "z", "from": -0.5, "to": -0.375, "profile": [[-0.5, -0.5], [-0.323223, -0.5], [0.5, 0.323223], [0.5, 0.5], [0.323223, 0.5], [-0.5, -0.323223]]}},
+          {"prism": {"along": "z", "from": 0.375, "to": 0.5, "profile": [[0.5, -0.5], [0.323223, -0.5], [-0.5, 0.323223], [-0.5, 0.5], [-0.323223, 0.5], [0.5, -0.323223]]}}
+        ] },
+        {"id": "truss-panel", "name": "Truss panel", "parts": [
+          {"box": [-0.5, -0.5, 0.375, -0.375, 0.5, 0.5]},
+          {"box": [0.375, -0.5, 0.375, 0.5, 0.5, 0.5]},
+          {"box": [-0.375, -0.5, 0.375, 0.375, -0.375, 0.5]},
+          {"box": [-0.375, 0.375, 0.375, 0.375, 0.5, 0.5]},
+          {"prism": {"along": "z", "from": 0.375, "to": 0.5, "profile": [[-0.5, -0.5], [-0.323223, -0.5], [0.5, 0.323223], [0.5, 0.5], [0.323223, 0.5], [-0.5, -0.323223]]}}
+        ] },
+        {"id": "rail", "name": "Rail", "parts": [
+          {"box": [-0.05, -0.5, 0.4, 0.05, 0.4, 0.5]},
+          {"box": [-0.5, 0.4, 0.4, 0.5, 0.5, 0.5]}
+        ] },
+        {"id": "rail-corner", "name": "Rail corner", "parts": [
+          {"box": [0.4, -0.5, 0.4, 0.5, 0.4, 0.5]},
+          {"box": [-0.5, 0.4, 0.4, 0.5, 0.5, 0.5]},
+          {"box": [0.4, 0.4, -0.5, 0.5, 0.5, 0.4]}
+        ] }
+      ]
+    }
   ]
 }

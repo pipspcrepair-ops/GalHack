@@ -55,14 +55,14 @@ public partial class GunFeelShots : Node
 
     IEnumerable<int> Scenario()
     {
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.FromArgs(OS.GetCmdlineUserArgs(), WorldChoice.Tested) };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _play = new Playthrough(_game);
         Driver drive = _play.Drive;
         foreach (int x in drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        _game.Zone.Sky.TimeOfDay = _light == "torch" ? 0.0 : 0.33;
+        Harness.TimeOfDay(_game.Zone, _light == "torch" ? 0.0 : 0.33);
         if (_light == "torch") _game.Torch.Visible = true;
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in _play.WakeAndLeave((_, _) => { })) yield return x;
@@ -71,17 +71,17 @@ public partial class GunFeelShots : Node
             foreach (int x in drive.ClimbOut(_game.Bunker)) yield return x;
             foreach (int x in drive.UntilSettled()) yield return x;
         }
-        foreach (int x in _play.Tool(_feel is "gather" or "hold" ? ToolMode.Gather : ToolMode.Shoot)) yield return x;
+        foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
         Vector3 feet = _game.Survivor.WorldFeet;
         Vector3 target = _where == "outside"
-            ? _game.Zone.GroundAt(feet.X + 7f, feet.Z + 4f)
-            : _game.Bunker.At(new Vector3(3.25f, 1.4f, -1.0f));
+            ? _game.Zone.Grounds.NaturalAt(feet.X + 7f, feet.Z + 4f)
+            : _game.Bunker.At(new Vector3(2f, 1.4f, -2.5f)); // its front wall, to starboard of the way out
         if (_feel == "gather")
         {
             Vector3 away = feet - _game.Bunker.At(Vector3.Zero); // the ground on the far side from the bunker, so no block is in the way
             away.Y = 0f;
             away = away.LengthSquared() < 1e-4f ? Vector3.Right : away.Normalized();
-            target = _game.Zone.GroundAt(feet.X + away.X * 3f, feet.Z + away.Z * 3f);
+            target = _game.Zone.Grounds.NaturalAt(feet.X + away.X * 3f, feet.Z + away.Z * 3f);
         }
         foreach (int x in drive.LookAt(target, 8)) yield return x;
         foreach (int x in drive.Wait(20)) yield return x;
@@ -96,7 +96,7 @@ public partial class GunFeelShots : Node
             _game.Shots.SetProcess(false);
             _game.Hands.SetProcess(false);
             foreach (int x in drive.Wait(2)) yield return x;
-            GD.Print($"gather: beam showing {_game.Shots.BeamShowing}");
+            GD.Print($"gather: lightning showing {_game.Shots.SparksShowing}");
             yield break;
         }
         GunFeel feel = GunFeel.Get(_feel);
@@ -105,8 +105,8 @@ public partial class GunFeelShots : Node
         Vector3 muzzle = _game.Tool.Muzzle();
         if (feel == GunFeel.Tool)
         {
-            _game.Shots.Fire(muzzle, target, default, null, feel.Id, _game.Tool.HeldMuzzle);
-            yield return 0; // a tick on, the beam is out of the barrel and the flash still up
+            _game.Shots.Lightning(_game.Tool.Muzzle, target, ShotFx.LightningBlue, _game.Zone.Data.Rules.Tool.Lightning);
+            yield return 0; // a tick on, the bolt is out and the flash still up
         }
         else _game.Shots.Muzzle(feel.Id, muzzle, _game.Survivor.WorldLook());
         _game.Shots.SetProcess(false); // in this very tick, before any frame has counted the flash down

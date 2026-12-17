@@ -83,7 +83,7 @@ public readonly record struct VoiceProfile
 /// <see cref="Thrust"/>, <see cref="On"/> and <see cref="Air"/> from anywhere; call
 /// <see cref="Render"/> from one thread.
 /// </summary>
-public sealed class ThrusterVoice
+public sealed class ThrusterVoice : ISynth
 {
     public const int Rate = 22050;
 
@@ -98,7 +98,7 @@ public sealed class ThrusterVoice
 
     VoiceProfile _p;
     VoiceProfile? _pending;
-    uint _rng;
+    ulong _rng;
     float _spool, _gate, _air = 1f;
     float _low, _band, _rumbleLp, _wobble1, _wobble2;
     double _phaseRumble, _phaseWhine, _phaseWhine2;
@@ -125,13 +125,7 @@ public sealed class ThrusterVoice
         else _pending = profile;
     }
 
-    float Noise()
-    {
-        _rng ^= _rng << 13;
-        _rng ^= _rng >> 17;
-        _rng ^= _rng << 5;
-        return (_rng >> 8) * (2f / 16777216f) - 1f;
-    }
+    float Noise() => Rng.Float(ref _rng) * 2f - 1f;
 
     static float Coeff(float seconds) => 1f - MathF.Exp(-1f / (Math.Max(seconds, 0.005f) * Rate));
 

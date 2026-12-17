@@ -1,157 +1,241 @@
-// Blocks manufacturing needs that building's catalogue doesn't have yet: the production machines
-// and two fixed weapons with their own ammo. Same format as prototypes/building/data/
-// components.json (stats for a large-grid block; each grid scales them). Whoever loads the
-// building catalogue appends these to its components, as the physics sandbox does with its vessel
-// parts; nothing in prototypes/building changes. Their bills are in blocks.json.
+// Blocks manufacturing needs that building's catalogue doesn't have yet: the production machines,
+// the drives, the ship weapons, the spotlight, the force field emitter, the scanners, the shields, the solar panels and Life Support. Same format and units as
+// prototypes/building/data/components.json. Whoever loads the building catalogue appends these to
+// its components, as the physics sandbox does with its vessel parts; nothing in
+// prototypes/building changes. Their bills are in blocks.json. The fabricator ladder is the
+// portable fabricator plus Fabricator T1 to T3 (machines.json gives each its speed and tier).
+// The factory has no figures yet: its 2 m stats are scaled to a 1 m cell (hp x 0.316, mass x 0.089,
+// power / 8).
 {
   "schema": "galhack.components",
   "version": 1,
   "components": [
     {
-      "id": "warpdrive", "name": "Warp drive", "function": "warp-drive",
-      "hp": 700, "armor": 15, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 8, "cpu": 6000, "power": -4, "color": "3d5a80", "glow": "8ecae6",
-      "attach": "all", "airtight": "all", "covers": "all",
+      "id": "warp-drive-t1", "front": "-z", "name": "Warp drive T1", "function": "warp-drive", "hp": 790, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 11.9, "color": "3d5a80", "glow": "8ecae6", "attach": "all", "size": [3, 2, 5], "power": -16, "was": ["warpdrive", "warp-drive"]
+    },
+    {
+      "id": "warp-drive-t2", "front": "-z", "name": "Warp drive T2", "function": "warp-drive", "hp": 1422, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 19.28, "color": "3d5a80", "glow": "8ecae6", "attach": "all", "size": [3, 3, 6], "power": -54
+    },
+    {
+      "id": "fold-drive-t1", "front": "-z", "name": "Fold Drive T1", "function": "fold-drive", "hp": 327, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 9.27, "color": "5a189a", "glow": "c77dff", "attach": "all", "size": [3, 3, 3], "was": ["hyperdrive1", "hyperdrive-t1"], "power": -16
+    },
+    {
+      "id": "fold-drive-t2", "front": "-z", "name": "Fold Drive T2", "function": "fold-drive", "hp": 2614, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 66.74, "color": "3c096c", "glow": "e0aaff", "attach": "all", "size": [6, 6, 6], "was": ["hyperdrive2", "hyperdrive-t2"], "power": -54
+    },
+    // Scanners: a structure's detector. A scan from the structure marks the places within its tier's
+    // range for a while (the slice's data: slice.json scanners; design: vehicle detector 2.5 to 10 km).
+    // A turntable on a foot, a mast, a dish tilted up and a lit coil at its focus; each tier a wider dish.
+    {
+      "id": "scanner-t1", "name": "Scanner T1", "function": "scanner", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "4d5563", "glow": "2ec4b6", "attach": ["-y"], "collide": "parts"
+    },
+    {
+      "id": "scanner-t2", "name": "Scanner T2", "function": "scanner", "hp": 720, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.432, "color": "3d5a80", "glow": "2ec4b6", "attach": ["-y"], "collide": "parts", "size": [3, 2, 1]
+    },
+    {
+      "id": "scanner-t3", "name": "Scanner T3", "function": "scanner", "hp": 1080, "armor": 20, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.15}, "mass": 0.583, "color": "1b263b", "glow": "6ff2e0", "attach": ["-y"], "collide": "parts", "size": [3, 3, 1]
+    },
+    {
+      "id": "comms-t1", "name": "Comms T1", "function": "comms", "hp": 360, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.24, "color": "9aa3b1", "glow": "e8eef5", "attach": ["-y"], "size": [1, 3, 1], "power": -0.0015
+    },
+    {
+      "id": "comms-t2", "name": "Comms T2", "function": "comms", "hp": 600, "armor": 15, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.36, "color": "9aa3b1", "glow": "e8eef5", "attach": ["-y"], "size": [1, 5, 1], "power": -0.00225
+    },
+    {
+      "id": "comms-t3", "name": "Comms T3", "function": "comms", "hp": 6480, "armor": 20, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 3.4992, "color": "9aa3b1", "glow": "e8eef5", "attach": ["-y"], "size": [3, 6, 3], "power": -0.02187
+    },
+    // Shields: a structure-wide shield (shared/Items/data/power.json "shield" has each tier's hit points,
+    // recharge and fold crystal), purple like every shield. T1 is Empyrion's small shield generator read in
+    // 1 m cells. A drum standing on a plinth, two lit coil rings round it.
+    {
+      "id": "shield-t1", "name": "Shield T1", "function": "shield", "hp": 500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 3.26, "color": "3c096c", "glow": "b14aed", "attach": "all", "collide": "parts", "size": [2, 1, 2], "power": -6.5, "was": ["shield-generator"]
+    },
+    {
+      "id": "shield-t2", "name": "Shield T2", "function": "shield", "hp": 2250, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 13.2, "color": "3c096c", "glow": "b14aed", "attach": "all", "collide": "parts", "size": [3, 2, 3], "power": -35
+    },
+    {
+      "id": "shield-t3", "name": "Shield T3", "function": "shield", "hp": 6000, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.2}, "mass": 31.69, "color": "3c096c", "glow": "b14aed", "attach": "all", "collide": "parts", "size": [4, 3, 4], "power": -80
+    },
+    // Solar panels: charge the capacitors by daylight before any fuel burns (power.json "solar"). Flat, one cell
+    // thick, growing in area by tier. Power is what one gives in full sun: Empyrion's solar panel efficiency of 1.8
+    // read as 1.8 kW a cell at T1. A dark frame, the cells under glass on top.
+    {
+      "id": "solar-t1", "outside": ["+y"], "name": "Solar panel T1", "function": "solar", "hp": 360, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.54, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "collide": "parts", "power": 0.0054, "size": [2, 1, 3], "was": ["solar-panel"]
+    },
+    {
+      "id": "solar-t2", "outside": ["+y"], "name": "Solar panel T2", "function": "solar", "hp": 720, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.972, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "collide": "parts", "power": 0.0135, "size": [4, 1, 3]
+    },
+    {
+      "id": "solar-t3", "outside": ["+y"], "name": "Solar panel T3", "function": "solar", "hp": 1440, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 1.75, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "collide": "parts", "power": 0.03375, "size": [4, 1, 6]
+    },
+    {
+      "id": "life-support-t1", "name": "Life Support T1", "function": "life-support", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.6, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.006, "size": [1, 2, 1], "air": 3000, "was": ["life-support-pod"]
+    },
+    {
+      "id": "life-support-t2", "name": "Life Support T2", "function": "life-support", "hp": 1800, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 3.24, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.0324, "size": [2, 3, 2], "air": 22500
+    },
+    {
+      "id": "life-support-t3", "name": "Life Support T3", "function": "life-support", "hp": 5400, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.748, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.08748, "size": [3, 4, 3], "air": 84375
+    },
+    // The cryopod (owner, 25 Nov: the respawn point is "the cryopod we start the game in, reused"; 15 Dec: standing in it heals
+    // you gradually, using energy): the start bunker's pod made a fixed 1x3x1 block a person stands in, on the floor. Figures from Empyrion's CloneChamber by the grid rules (grid-figures.md
+    // 2.3's cloning-bay row: a capital part, mass and power x1/8 per cell; hit points over the capital steel cube's 500, x158): one
+    // 2 m cube's 1,065 kg and 10 kW come to 133 kg and 1.25 kW a cell, so 0.4 t and 3.75 kW over three cells; it states no hit
+    // points, so its material's (metal, 50) come to 16. Its heal, health a second to whoever stands in it while it draws its power
+    // (power.json "healing"): no doc sets one, so Empyrion's gradual heals set it (StatusEffects.ecf, health 500 as ours): its
+    // Nurturing heal, 25 every 2 s (12.5 a second), between its slow well-fed regeneration (1 every 5 s) and its medkits
+    // (15 to 30 a second for 5 to 15 s); its medic station, the healing booth's model, gives all 500 at once. So a pod heals 500 in 40 s,
+    // drawing its 0.00375 for that time: 0.15 MJ, a twelfth of a core's own charge.
+    {
+      "id": "cryopod", "name": "Cryopod", "function": "cryopod", "hp": 16, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.4, "color": "4d5563", "glow": "48cae4", "attach": ["-y"], "power": -0.00375, "heal": 12.5, "size": [1, 3, 1]
+    },
+    // The healing booth (owner, 14 Dec: "It completely heals us when we use it, using some energy each use"; 15 Dec: "Instead of a booth,
+    // make it a unit we can interact with to heal", "visually, it has to be distinct from the cryo booths"): a 1x3x1 unit on the floor, used
+    // from its front, never stood in. Figures from Empyrion's MedicStationHV by the grid rules (grid-figures.md's medical-bay row: a
+    // small-grid part, mass and power x8, hit points over its grid's steel cube x158): 1.04 t, 158 hp, 80 kW. A use is paid at once, its
+    // power for power.json's "send" seconds: 0.16 MJ, about what a cryopod takes to heal as much over 40 s. A core alone can't give it out.
+    {
+      "id": "healing-booth", "name": "Healing Booth", "function": "healing-booth", "hp": 158, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 1.04, "color": "4d5563", "glow": "7fe0c8", "attach": ["-y"], "power": -0.08, "size": [1, 3, 1]
+    },
+    // The personal locker (owner: "Lockers <-- yeah, the one exception to the whole faction rule. personal lockers per player."; 15 Dec,
+    // living-fittings-list.md: "A working device, not flavour"): the start bunker's locker made a block, a living fitting that holds one
+    // sleeper's own things outside its structure's shared storage (DESIGN.md, Storage and logistics), kept on its block's record. Drawn
+    // 0.9 x 1.9 x 0.55 m at the back of its cells, used from the front. Figures from Empyrion's ContainerPersonal (block 686) by the grid
+    // rules, as the cryopod's: one 2 m cube's 150 kg comes to 19 kg a cell, so 0.0375 t over two; its hit points are container-t1's,
+    // 632, its cells under the same rule as its capacity (PLANNING, 16 Dec); its 1 W is left out (a lamp's trickle, no power block's
+    // worth). It holds what a container of its size holds (PLANNING, 16 Dec): container-t1's 2,000 SU over its two cells, in SU as every storage figure here.
+    {
+      "id": "locker", "name": "Locker", "function": "locker", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.0375, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y", "+z"], "storage": 2000,
+      "living": {"replaces": ["ship-locker", "gun-locker", "wardrobe", "suit-rack", "weapon-rack"], "roles": ["locker", "stow"], "use": ["-z"], "join": "run"}
+    },
+    {
+      "id": "teleporter", "name": "Teleporter", "function": "teleporter", "hp": 111, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.3125, "color": "4d5563", "glow": "c9a6ff", "attach": "all", "power": -0.375, "size": [2, 3, 2]
+    },
+    {
+      // Weather Forecast (T7.34 step 2, device-sizes-table.md): fixed, no tiers, a 1x2x1 mast of instruments whose top must see the
+      // sky ("sky": its outside faces clear of the structure, or it can't be placed); 0.25 t, 2 kW. Its reach is slice.json forecastRange.
+      "id": "weather-forecast", "name": "Weather Forecast", "function": "forecast", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.25, "color": "4d5563", "glow": "7fd4ff", "attach": ["-y"], "outside": ["+y"], "sky": true, "airtight": "none", "collide": "parts", "power": -0.002, "size": [1, 2, 1],
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.3, -0.3, -0.51, 0.3, 0.3, -0.5], "style": "glow" }
+        {"box": [-0.32, -0.5, -0.32, 0.32, -0.46, 0.32], "style": "body"},
+        {"box": [-0.04, -0.46, -0.04, 0.04, 0.36, 0.04], "style": "dark"},
+        {"cylinder": "y", "segments": 16, "box": [-0.18, -0.1, -0.18, 0.18, 0, 0.18], "style": "body"},
+        {"box": [-0.08, -0.08, -0.19, 0.08, -0.02, -0.16], "style": "glow"},
+        {"box": [-0.42, 0.2, -0.025, 0.42, 0.22, 0.025], "style": "dark"},
+        {"box": [-0.42, 0.14, -0.06, -0.32, 0.2, 0.06], "style": "body"},
+        {"box": [0.32, 0.14, -0.06, 0.42, 0.2, 0.06], "style": "body"},
+        {"cylinder": "y", "segments": 16, "box": [-0.12, 0.36, -0.12, 0.12, 0.46, 0.12], "style": "body"},
+        {"box": [-0.035, 0.46, -0.035, 0.035, 0.5, 0.035], "style": "glow"}
       ]
     },
     {
-      "id": "warptank", "name": "Warp cell tank", "function": "warp-tank",
-      "hp": 700, "armor": 15, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 2, "cpu": 500, "power": 0, "color": "3d5a80", "glow": "ffb400",
-      "attach": "all", "airtight": "all", "covers": "all",
+      // Grav lift (owner, 12 and 14 Dec): an open 2x2x2 frame, stacked into shafts; inside it, while it has power, there is no
+      // gravity and you move as in zero g; its LEDs along the struts are lit by the same power. This is style A (styles.json): four
+      // struts and four top rails, 1 cm in from its sides so frames side by side never touch; stacked, its struts stand on the rails below.
+      // 0.08 t and 1 kW a block, as Empyrion's 2 m ElevatorMS of the same volume (grid-figures.md).
+      "id": "grav-lift", "name": "Grav Lift", "function": "grav-lift", "hp": 120, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "4d5563", "glow": "5ee0e6", "attach": ["+y", "-y"], "airtight": "none", "collide": "parts", "power": -0.001, "size": [2, 2, 2],
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.3, -0.3, -0.51, 0.3, 0.3, -0.5], "style": "glow" }
+        {"box": [-0.495, -0.5, -0.495, -0.47, 0.475, -0.47], "style": "body"},
+        {"box": [-0.495, -0.5, 0.47, -0.47, 0.475, 0.495], "style": "body"},
+        {"box": [0.47, -0.5, -0.495, 0.495, 0.475, -0.47], "style": "body"},
+        {"box": [0.47, -0.5, 0.47, 0.495, 0.475, 0.495], "style": "body"},
+        {"box": [-0.495, 0.475, -0.495, 0.495, 0.5, -0.47], "style": "body"},
+        {"box": [-0.495, 0.475, 0.47, 0.495, 0.5, 0.495], "style": "body"},
+        {"box": [-0.495, 0.475, -0.47, -0.47, 0.5, 0.47], "style": "body"},
+        {"box": [0.47, 0.475, -0.47, 0.495, 0.5, 0.47], "style": "body"},
+        {"box": [-0.4725, -0.49, -0.48625, -0.46875, 0.465, -0.47875], "style": "glow", "dark": true},
+        {"box": [-0.48625, -0.49, -0.4725, -0.47875, 0.465, -0.46875], "style": "glow", "dark": true},
+        {"box": [-0.4725, -0.49, 0.47875, -0.46875, 0.465, 0.48625], "style": "glow", "dark": true},
+        {"box": [-0.48625, -0.49, 0.46875, -0.47875, 0.465, 0.4725], "style": "glow", "dark": true},
+        {"box": [0.46875, -0.49, -0.48625, 0.4725, 0.465, -0.47875], "style": "glow", "dark": true},
+        {"box": [0.47875, -0.49, -0.4725, 0.48625, 0.465, -0.46875], "style": "glow", "dark": true},
+        {"box": [0.46875, -0.49, 0.47875, 0.4725, 0.465, 0.48625], "style": "glow", "dark": true},
+        {"box": [0.47875, -0.49, 0.46875, 0.48625, 0.465, 0.4725], "style": "glow", "dark": true},
+        {"box": [-0.46, 0.48375, -0.4725, 0.46, 0.49125, -0.46875], "style": "glow", "dark": true},
+        {"box": [-0.46, 0.48375, 0.46875, 0.46, 0.49125, 0.4725], "style": "glow", "dark": true},
+        {"box": [-0.4725, 0.48375, -0.46, -0.46875, 0.49125, 0.46], "style": "glow", "dark": true},
+        {"box": [0.46875, 0.48375, -0.46, 0.4725, 0.49125, 0.46], "style": "glow", "dark": true}
       ]
     },
     {
-      "id": "hyperdrive1", "name": "Hyperdrive T1", "function": "hyperdrive",
-      "hp": 700, "armor": 15, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 16, "cpu": 12000, "power": -10, "color": "5a189a", "glow": "c77dff",
-      "attach": "all", "airtight": "all", "covers": "all",
+      "id": "portable-fabricator", "front": "-z", "name": "Portable fabricator", "function": "constructor", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.08, "color": "3a3f47", "glow": "ffb400", "attach": "all", "airtight": "all", "was": ["portfab"], "power": -0.005, "size": [1, 2, 1],
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.3, -0.3, -0.51, 0.3, 0.3, -0.5], "style": "glow" }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
+        {"box": [0.02, -0.12, -0.424, 0.42, 0.3, -0.419], "style": "dark", "bay": true},
+        {"box": [-0.28, -0.3, -0.5, 0.28, -0.22, -0.495], "style": "glow"}
       ]
     },
     {
-      "id": "hyperdrive2", "name": "Hyperdrive T2", "function": "hyperdrive",
-      "hp": 700, "armor": 15, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 20, "cpu": 18000, "power": -14, "color": "3c096c", "glow": "e0aaff",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.3, -0.3, -0.51, 0.3, 0.3, -0.5], "style": "glow" }
-      ]
+      "id": "fabricator-t1", "front": "-z", "name": "Fabricator T1", "function": "constructor", "hp": 632, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.1}, "mass": 4.1, "color": "f4a100", "glow": "ffb400", "texture": "ribbed", "attach": "all", "was": ["smallfab"], "power": -0.006, "size": [2, 2, 2]
     },
     {
-      "id": "foldtank", "name": "Fold crystal tank", "function": "fold-tank",
-      "hp": 700, "armor": 15, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 3, "cpu": 800, "power": 0, "color": "5a189a", "glow": "ffb400",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.3, -0.3, -0.51, 0.3, 0.3, -0.5], "style": "glow" }
-      ]
+      "id": "fabricator-t2", "front": "-z", "name": "Fabricator T2", "function": "constructor", "hp": 2133, "armor": 25, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 12.45, "color": "e85d04", "glow": "ffb400", "texture": "plates", "attach": "all", "size": [3, 3, 3], "was": ["largefab"], "power": -0.01823
     },
     {
-      "id": "portfab", "name": "Portable constructor", "function": "constructor",
-      "hp": 500, "armor": 10, "resist": { "kinetic": 0.1, "explosive": 0.1, "energy": 0.1 },
-      "mass": 3, "cpu": 1200, "power": -0.3, "color": "3a3f47", "glow": "ffb400",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.32, -0.12, -0.505, 0.32, 0.3, -0.5], "style": "dark" },
-        { "box": [-0.28, -0.3, -0.505, 0.28, -0.22, -0.5], "style": "glow" }
-      ]
+      "id": "fabricator-t3", "front": "-z", "name": "Fabricator T3", "function": "constructor", "hp": 5056, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 26.57, "color": "1b263b", "glow": "6ff2e0", "texture": "plates", "attach": "all", "size": [4, 4, 4], "was": ["advfab"], "power": -0.03888
     },
     {
-      "id": "smallfab", "name": "Small constructor", "function": "constructor",
-      "hp": 700, "armor": 15, "resist": { "kinetic": 0.15, "explosive": 0.1, "energy": 0.1 },
-      "mass": 5, "cpu": 3000, "power": -0.6, "color": "f4a100", "glow": "ffb400", "texture": "ribbed",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.36, -0.1, -0.505, 0.36, 0.34, -0.5], "style": "dark" },
-        { "box": [-0.3, -0.34, -0.505, 0.3, -0.24, -0.5], "style": "glow" },
-        { "box": [-0.5, 0.5, -0.5, 0.5, 0.505, -0.3], "style": "accent" }
-      ]
+      "id": "decon", "front": "-z", "name": "Deconstructor", "function": "deconstructor", "hp": 79, "armor": 20, "resist": {"kinetic": 0.15, "explosive": 0.15, "energy": 0.1}, "mass": 1.0, "color": "0a9396", "glow": "ff5e3a", "texture": "ribbed", "attach": "all", "size": [2, 2, 2], "power": -0.4125
     },
     {
-      "id": "largefab", "name": "Large constructor", "function": "constructor",
-      "hp": 1200, "armor": 25, "resist": { "kinetic": 0.2, "explosive": 0.15, "energy": 0.15 },
-      "mass": 9, "cpu": 6000, "power": -1.5, "color": "e85d04", "glow": "ffb400", "texture": "plates",
-      "attach": "all", "airtight": "all", "covers": "all",
+      "id": "factory", "front": "-z", "name": "Blueprint factory", "function": "factory", "hp": 632, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 1.42, "color": "2b2d42", "glow": "5fe8ff", "texture": "plates", "attach": "all", "airtight": "all", "power": -0.5,
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.4, -0.16, -0.505, 0.4, 0.4, -0.5], "style": "dark" },
-        { "box": [-0.36, -0.38, -0.505, 0.36, -0.26, -0.5], "style": "glow" },
-        { "box": [0.5, -0.3, -0.3, 0.505, 0.3, 0.3], "style": "dark" }
+        {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
+        {"box": [-0.5, 0.36, -0.5, 0.5, 0.42, -0.494], "style": "glow"},
+        {"box": [-0.5, 0.36, 0.494, 0.5, 0.42, 0.5], "style": "glow"},
+        {"box": [-0.5, 0.36, -0.494, -0.494, 0.42, 0.494], "style": "glow"},
+        {"box": [0.494, 0.36, -0.494, 0.5, 0.42, 0.494], "style": "glow"},
+        {"box": [-0.04, -0.42, -0.424, 0.44, 0.28, -0.419], "style": "dark", "bay": true},
+        {"box": [-0.5, 0.495, -0.5, 0.5, 0.5, 0.5], "style": "accent"}
       ]
     },
+    // Ship weapons (T7.43, owner 12 Dec): shaped per weapon, no tiers, each its own look (building's Looks.cs, styles.json) and
+    // tile on its page of the weapons' tile table. Each mounts by its underside, the only face it seals; its front is its muzzle
+    // end or, for a turret, its zero bearing. Fixed guns are Empyrion's small-vessel guns at twice their size (mass and draw x 8,
+    // hit points over its small steel cube's 50 x 158), turrets its capital turrets with the air round the head in the block (mass
+    // and draw / 8, hit points over the large cube's 500 x 158); power is the figures' kW x 0.0005 (docs grid-figures.md 1.1).
+    // Point defence has no Empyrion block: the minigun turret's figures by its footprint (4/9). The salvage laser and the mining and
+    // salvage turret are the mining laser T2 on other mounts (owner, 12 Dec): its draw, and its hit points and mass by volume.
+    // Their gun figures are in shared/Arms/data/mounted.json, the salvage lasers' work in the slice's "working".
+    {"id": "gun-gatling", "name": "Gatling gun", "function": "weapon", "page": "FIXED GUNS", "front": "-z", "hp": 1675, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 2.92, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [1, 1, 4], "was": ["gatling"]},
+    {"id": "gun-cannon", "name": "Cannon", "function": "weapon", "page": "FIXED GUNS", "front": "-z", "hp": 1675, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 15.168, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [1, 1, 6]},
+    {"id": "gun-rocket", "name": "Rocket launcher", "function": "weapon", "page": "FIXED GUNS", "front": "-z", "hp": 1675, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 4.168, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [1, 1, 3], "was": ["rocketpod"]},
+    {"id": "gun-laser", "name": "Laser", "function": "weapon", "page": "FIXED GUNS", "front": "-z", "hp": 1675, "armor": 15, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 13.16, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [1, 1, 4]},
+    {"id": "gun-salvage", "name": "Salvage laser", "function": "mining-laser", "page": "FIXED GUNS", "front": "-z", "hp": 1264, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.52, "color": "9aa3b1", "glow": "b98cff", "attach": ["-y"], "size": [1, 1, 4], "power": -3.75},
+    {"id": "turret-minigun", "name": "Minigun turret", "function": "turret", "page": "TURRETS", "front": "-z", "hp": 1090, "armor": 30, "resist": {"kinetic": 0.3, "explosive": 0.3, "energy": 0.3}, "mass": 0.765, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [3, 3, 3], "was": ["turret"]},
+    {"id": "turret-flak", "name": "Flak turret", "function": "turret", "page": "TURRETS", "front": "-z", "hp": 1090, "armor": 30, "resist": {"kinetic": 0.3, "explosive": 0.3, "energy": 0.3}, "mass": 0.722, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [3, 3, 3]},
+    {"id": "turret-pd", "name": "Point defence", "function": "turret", "page": "TURRETS", "front": "-z", "hp": 484, "armor": 30, "resist": {"kinetic": 0.3, "explosive": 0.3, "energy": 0.3}, "mass": 0.34, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [2, 3, 2]},
+    {"id": "turret-rocket", "name": "Rocket turret", "function": "turret", "page": "TURRETS", "front": "-z", "hp": 1090, "armor": 30, "resist": {"kinetic": 0.3, "explosive": 0.3, "energy": 0.3}, "mass": 0.722, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [3, 3, 3]},
+    {"id": "turret-salvage", "name": "Mining and salvage turret", "function": "mining-laser", "page": "TURRETS", "front": "-z", "hp": 711, "armor": 30, "resist": {"kinetic": 0.3, "explosive": 0.3, "energy": 0.3}, "mass": 1.208, "color": "9aa3b1", "glow": "b98cff", "attach": ["-y"], "size": [3, 3, 3], "power": -3.75},
+    {"id": "turret-plasma", "name": "Plasma turret", "function": "turret", "page": "HEAVY TURRETS", "front": "-z", "hp": 1090, "armor": 30, "resist": {"kinetic": 0.3, "explosive": 0.3, "energy": 0.3}, "mass": 1.061, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [4, 4, 4]},
+    {"id": "turret-artillery", "name": "Artillery turret", "function": "turret", "page": "HEAVY TURRETS", "front": "-z", "hp": 1343, "armor": 30, "resist": {"kinetic": 0.3, "explosive": 0.3, "energy": 0.3}, "mass": 2.475, "color": "9aa3b1", "glow": "33d0e0", "attach": ["-y"], "size": [5, 5, 5]},
+    // An exterior spotlight: a lamp on the hull throwing a beam out of its lens (-z), switched with the
+    // structure's other spotlights from the pilot's toolbar, apart from the lights inside. Figures
+    // from Empyrion's spotlight (hp, a little power), scaled like the light.
     {
-      "id": "advfab", "name": "Advanced constructor", "function": "constructor",
-      "hp": 1600, "armor": 30, "resist": { "kinetic": 0.25, "explosive": 0.2, "energy": 0.2 },
-      "mass": 12, "cpu": 10000, "power": -3, "color": "1b263b", "glow": "6ff2e0", "texture": "plates",
-      "attach": "all", "airtight": "all", "covers": "all",
+      "id": "spotlight", "name": "Spotlight", "function": "spotlight", "hp": 120, "armor": 5, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.02, "color": "3a3f47", "glow": "fff1d0", "attach": ["+z"], "airtight": "none", "collide": "parts", "power": -0.001,
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.4, -0.16, -0.505, 0.4, 0.4, -0.5], "style": "dark" },
-        { "box": [-0.36, -0.38, -0.505, 0.36, -0.26, -0.5], "style": "glow" },
-        { "box": [-0.505, 0.22, -0.505, 0.505, 0.27, 0.505], "style": "glow" }
+        {"box": [-0.32, -0.32, 0.42, 0.32, 0.32, 0.5], "style": "dark"},
+        {"cylinder": "z", "segments": 14, "box": [-0.26, -0.26, -0.1, 0.26, 0.26, 0.42], "style": "body"},
+        {"cylinder": "z", "segments": 14, "box": [-0.3, -0.3, -0.16, 0.3, 0.3, -0.1], "style": "dark"},
+        {"cylinder": "z", "segments": 14, "box": [-0.22, -0.22, -0.165, 0.22, 0.22, -0.16], "style": "glow"}
       ]
     },
+    // A force field's corner emitter: an L whose arms (+x, +y) run along the field's two edges from
+    // its corner, the field across its face (z). It comes with the field (one force field component
+    // makes a field of any size and its four emitters); one destroyed destroys the rest and the field.
+    // Plated like armour, from the same plates: the plated ones are their base under plates (same shape
+    // and work). Nothing collides with it (people, creatures and vessels pass through, owner 16 Nov);
+    // shots and the build tool's aim meet its parts (ForceFields.EmitterAlong). Its light, one strip
+    // along the whole inner side of the L, is drawn with the field (lit only while it holds).
     {
-      "id": "decon", "name": "Deconstructor", "function": "deconstructor",
-      "hp": 900, "armor": 20, "resist": { "kinetic": 0.15, "explosive": 0.15, "energy": 0.1 },
-      "mass": 7, "cpu": 3000, "power": -1, "color": "0a9396", "glow": "ff5e3a", "texture": "ribbed",
-      "attach": "all", "airtight": "all", "covers": "all",
+      "id": "forcefield-emitter", "name": "Force field emitter", "function": "field-emitter", "hp": 120, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 0.05, "color": "2b2d42","attach": ["-x", "-y", "+z", "-z"], "airtight": "none", "collide": "none",
       "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.38, -0.3, -0.505, 0.38, 0.3, -0.5], "style": "dark" },
-        { "box": [-0.3, -0.04, -0.51, 0.3, 0.04, -0.505], "style": "glow" },
-        { "box": [-0.5, -0.5, -0.505, 0.5, -0.4, -0.5], "style": "accent" }
+        {"box": [-0.5, -0.5, -0.087, -0.42, -0.42, 0.087], "style": "dark"},
+        {"box": [-0.42, -0.5, -0.073, 0.5, -0.42, 0.073], "style": "body"},
+        {"box": [-0.5, -0.42, -0.073, -0.42, 0.5, 0.073], "style": "body"}
       ]
     },
-    {
-      "id": "factory", "name": "Blueprint factory", "function": "factory",
-      "hp": 2000, "armor": 30, "resist": { "kinetic": 0.25, "explosive": 0.2, "energy": 0.2 },
-      "mass": 16, "cpu": 12000, "power": -4, "color": "2b2d42", "glow": "5fe8ff", "texture": "plates",
-      "attach": "all", "airtight": "all", "covers": "all",
-      "parts": [
-        { "box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body" },
-        { "box": [-0.505, 0.36, -0.505, 0.505, 0.42, 0.505], "style": "glow" },
-        { "box": [-0.42, -0.42, -0.505, 0.42, 0.28, -0.5], "style": "dark" },
-        { "box": [-0.5, 0.5, -0.5, 0.5, 0.505, 0.5], "style": "accent" }
-      ]
-    },
-    {
-      "id": "gatling", "name": "Gatling gun", "function": "weapon",
-      "hp": 500, "armor": 15, "resist": { "kinetic": 0.2, "explosive": 0.15, "energy": 0.15 },
-      "mass": 2, "cpu": 1800, "power": -0.2, "color": "3a3f47", "glow": "ff8a1c",
-      "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts",
-      "parts": [
-        { "box": [-0.3, -0.3, -0.1, 0.3, 0.3, 0.5], "style": "body" },
-        { "cylinder": "z", "segments": 12, "box": [-0.2, -0.2, -0.5, 0.2, 0.2, -0.1], "style": "dark" },
-        { "cylinder": "z", "segments": 8, "box": [-0.08, -0.08, -0.505, 0.08, 0.08, -0.45], "style": "glow" }
-      ]
-    },
-    {
-      "id": "rocketpod", "name": "Rocket pod", "function": "weapon",
-      "hp": 600, "armor": 15, "resist": { "kinetic": 0.2, "explosive": 0.1, "energy": 0.15 },
-      "mass": 2.5, "cpu": 2200, "power": -0.1, "color": "4d5563", "accent": "e85d04",
-      "attach": ["+z"], "airtight": ["+z"], "covers": ["+z"], "collide": "parts",
-      "parts": [
-        { "box": [-0.42, -0.36, -0.45, 0.42, 0.36, 0.5], "style": "body" },
-        { "box": [-0.32, 0.06, -0.455, -0.06, 0.28, -0.45], "style": "dark" },
-        { "box": [0.06, 0.06, -0.455, 0.32, 0.28, -0.45], "style": "dark" },
-        { "box": [-0.32, -0.28, -0.455, -0.06, -0.06, -0.45], "style": "dark" },
-        { "box": [0.06, -0.28, -0.455, 0.32, -0.06, -0.45], "style": "dark" },
-        { "box": [-0.425, -0.05, -0.2, 0.425, 0.05, 0.2], "style": "accent" }
-      ]
-    }
+    {"id": "forcefield-emitter-iron", "name": "Iron plated emitter", "base": "forcefield-emitter", "airtight": "none", "plate": "iron-plate", "plates": 2, "hp": 300, "armor": 12, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.15}, "mass": 0.09, "color": "c9c1ae", "metal": 1},
+    {"id": "forcefield-emitter-hardened", "name": "Hardened plated emitter", "base": "forcefield-emitter", "airtight": "none", "plate": "hardened-plate", "plates": 2, "hp": 600, "armor": 25, "resist": {"kinetic": 0.45, "explosive": 0.2, "energy": 0.2}, "mass": 0.14, "color": "8b97a3", "metal": 2},
+    {"id": "forcefield-emitter-combat", "name": "Combat plated emitter", "base": "forcefield-emitter", "airtight": "none", "plate": "combat-plate", "plates": 2, "hp": 1200, "armor": 50, "resist": {"kinetic": 0.3, "explosive": 0.55, "energy": 0.3}, "mass": 0.22, "color": "4d5563", "metal": 3}
   ]
 }

@@ -43,15 +43,15 @@ public sealed class PlanetMap
             Biomes = new Biome[width * height], Territory = new string[width * height], Deposit = new bool[width * height],
         };
         float freqScale = 40f / side;
-        var rng = new Rng(Hash.Combine(seed, 0x91A4E7UL));
-        ulong sTemp = rng.NextU64(), sWet = rng.NextU64(), sAsh = rng.NextU64(), sRock = rng.NextU64(), sOre = rng.NextU64();
+        var rng = new Rng(Hash.Of(seed, 0x91A4E7UL));
+        ulong sTemp = rng.Next(), sWet = rng.Next(), sAsh = rng.Next(), sRock = rng.Next(), sOre = rng.Next();
 
         // Two or so capitals per faction; whoever is nearest owns a cell, if it's close enough.
         string[] factions = { "vharn", "meridian", "freeholders", "kessari" };
         var capitals = new List<(float x, float y, string f)>();
         foreach (string f in factions)
             for (int i = rng.Between(1, 2); i > 0; i--)
-                capitals.Add((rng.Float(0.1f, 0.9f) * width, rng.Float(0.1f, 0.9f) * height, f));
+                capitals.Add((rng.Range(0.1f, 0.9f) * width, rng.Range(0.1f, 0.9f) * height, f));
         float reach = side * 0.3f;
 
         for (int y = 0; y < height; y++)
@@ -82,7 +82,7 @@ public sealed class PlanetMap
 public static class Noise
 {
     static float Lattice(ulong seed, int x, int y) =>
-        (Hash.Combine(seed, (ulong)(uint)x, (ulong)(uint)y) >> 40) / (float)(1UL << 24);
+        (Hash.Of(seed, (ulong)(uint)x, (ulong)(uint)y) >> 40) / (float)(1UL << 24);
 
     static float Smooth(float t) => t * t * (3f - 2f * t);
 
@@ -165,13 +165,13 @@ public static class Placement
     public static List<(PlanetMap Map, List<PlacedPoi> Pois)> PlaceSystem(PoiLibrary lib, ulong systemSeed, IReadOnlyList<PlanetSize> planets,
         PlayerKnowledge knowledge, float rareChance = 0.35f)
     {
-        var rng = new Rng(Hash.Combine(systemSeed, 0x5157E3UL));
+        var rng = new Rng(Hash.Of(systemSeed, 0x5157E3UL));
         var sys = new SystemContext();
-        int rarePlanet = rng.Chance(rareChance) ? rng.Range(0, planets.Count) : -1;
+        int rarePlanet = rng.Chance(rareChance) ? rng.Below(planets.Count) : -1;
         var result = new List<(PlanetMap, List<PlacedPoi>)>();
         for (int i = 0; i < planets.Count; i++)
         {
-            var map = PlanetMap.Generate(Hash.Combine(systemSeed, (ulong)i), planets[i], $"Planet {(char)('A' + i)}");
+            var map = PlanetMap.Generate(Hash.Of(systemSeed, (ulong)i), planets[i], $"Planet {(char)('A' + i)}");
             result.Add((map, PlacePlanet(lib, map, sys, knowledge, rng.Fork("planet" + i), i == rarePlanet)));
         }
         return result;
@@ -190,7 +190,7 @@ public static class Placement
     static void PlaceSome(PoiLibrary lib, PlanetMap map, SystemContext sys, PlayerKnowledge knowledge, Rng rng,
         List<PlacedPoi> placed, Rarity rarity, int count)
     {
-        var families = lib.Families.Where(f => f.Rarity == rarity).ToList();
+        var families = lib.Laid.Where(f => f.Rarity == rarity).ToList();
         for (int n = 0; n < count; n++)
         {
             // Try families in a random order until one has an unused layout and somewhere to go.
@@ -203,10 +203,10 @@ public static class Placement
 
                 var variant = ChooseVariant(free, knowledge, rng);
                 var (x, y) = rng.Pick(spots);
-                int state = rng.PickWeighted(ThemeDef.Thinned(family.StateWeights, false));
+                int state = rng.PickWeighted(ThemeDef.Thinned(family.StateWeights));
                 placed.Add(new PlacedPoi
                 {
-                    Family = family, Variant = variant, State = (PoiState)Math.Max(0, state), SpawnSeed = rng.NextU64(),
+                    Family = family, Variant = variant, State = (PoiState)Math.Max(0, state), SpawnSeed = rng.Next(),
                     CellX = x, CellY = y, X = (x + 0.5f) * map.CellSize, Z = (y + 0.5f) * map.CellSize, Planet = map.Name,
                 });
                 sys.UsedLayouts.Add(variant.Key);
@@ -336,7 +336,7 @@ public sealed class Regrowth
                 continue;
             }
             _cleared.Remove(p);
-            p.SpawnSeed = Hash.Combine(p.SpawnSeed, 0x6E6F7721UL);
+            p.SpawnSeed = Hash.Of(p.SpawnSeed, 0x6E6F7721UL);
             regrown.Add(p);
         }
         return regrown;

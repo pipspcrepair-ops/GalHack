@@ -102,7 +102,7 @@ public sealed partial class Building
                 if (along > -6 && across <= 3) return 0;
                 float d = MathF.Sqrt((x + 0.5f - cx) * (x + 0.5f - cx) + (z + 0.5f - cz) * (z + 0.5f - cz)) / r;
                 if (d >= 1f) return 0;
-                float lump = (Hash.Cell(new Int3(x / 3, 7, z / 3), 911) % 100) / 100f;
+                float lump = (Hash.Of(911, x / 3, 7, z / 3) % 100) / 100f;
                 return (int)MathF.Round((9f + lump * 3f) * (1f - d * d));
             }
             HeightShell(Height, 0, (x, y, z) => new Block(BlockType.Cube, Material.Chitin, shell.Scale(0.65f + 0.08f * ((x * 3 + z * 5 + y) & 3)), Role.Wall), slopes: true);
@@ -213,7 +213,7 @@ public sealed partial class Building
         {
             for (int k = 0; k < count; k++)
             {
-                double ang = Rng.Float(0f, MathF.Tau);
+                double ang = Rng.Range(0f, MathF.Tau);
                 int dist = Rng.Between(4, 12);
                 Int3 mid = Middle();
                 Int3 at = new(mid.X + (int)(Math.Cos(ang) * (HalfSpan() + dist)), 0, mid.Z + (int)(Math.Sin(ang) * (HalfSpan() + dist)));
@@ -247,19 +247,14 @@ public sealed partial class Building
         {
             for (int k = 0; k < 4; k++)
             {
-                double ang = k * Math.PI / 2 + Rng.Float(-0.4f, 0.4f);
+                double ang = k * Math.PI / 2 + Rng.Range(-0.4f, 0.4f);
                 int r = Rng.Between(3, 6);
                 Int3 mid = Middle();
                 Int3 at = new(mid.X + (int)(Math.Cos(ang) * (HalfSpan() + r + 3)), 0, mid.Z + (int)(Math.Sin(ang) * (HalfSpan() + r + 3)));
                 if (NearDoor(at)) continue;
-                for (int y = 0; y <= r; y++)
-                    for (int dz = -r; dz <= r; dz++)
-                        for (int dx = -r; dx <= r; dx++)
-                        {
-                            float d = MathF.Sqrt(dx * dx + dz * dz + y * y * 1.3f);
-                            if (d > r) continue;   // solid mounds: every cell rests on the one below
-                            Put(at + new Int3(dx, y, dz), new Block(BlockType.Cube, Material.Chitin, shell.Scale(0.8f + 0.05f * ((dx + dz + y) & 3)), Role.Wall));
-                        }
+                // Solid mounds, round at every course: every cell rests on the one below; nothing laid where something stands.
+                Round.Lay(C, at.X + 0.5, at.Z + 0.5, at.Y, at.Y + r, y => (Math.Sqrt(Math.Max(0, r * r - 1.3 * (y - at.Y) * (y - at.Y))), 0),
+                    y => new Block(BlockType.Cube, Material.Chitin, shell.Scale(0.8f + 0.05f * ((y - at.Y) & 3)), Role.Wall), hollow: q => !Free(q));
             }
         }
 

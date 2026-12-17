@@ -84,7 +84,7 @@ public sealed class LandformLayer
 
         // Prevailing wind for the dunes: east-west give or take, per world.
         var wrng = new Rng(Hash.Of(_seed, 0x57494E44));
-        float windAngle = wrng.Range(-0.6f, 0.6f) + (wrng.NextFloat() < 0.5f ? 0f : MathF.PI);
+        float windAngle = wrng.Range(-0.6f, 0.6f) + (wrng.Float() < 0.5f ? 0f : MathF.PI);
         WindX = MathF.Cos(windAngle);
         WindY = MathF.Sin(windAngle);
 
@@ -144,7 +144,8 @@ public sealed class LandformLayer
         var foothill = new float[n];
         if (ranges) TraceRanges(mix, land, u, line0, passes, mountain, foothill);
 
-        // Rough height, temperature and latitude.
+        // Rough height, temperature (the world's own field before any fall, on the ground's 0-to-1 scale) and latitude.
+        ClimateField climate = model.Climate;
         var e = new float[n];
         var temp = new float[n];
         var lat = new float[n];
@@ -154,7 +155,7 @@ public sealed class LandformLayer
             int k = j * Nx + i;
             lat[k] = (float)(Y(j) / Height) * 2f - 1f;
             e[k] = Math.Max(0f, b[k] - ProtoSea) + mountain[k] * def.MountainHeight * 0.7f;
-            temp[k] = def.BaseTemperature - def.LatitudeRange * lat[k] * lat[k] - e[k] * 0.0005f + noise[k] * 0.03f;
+            temp[k] = ClimateField.Warmth(ClimateField.AtHeightC(climate.SeaLevelC(X(i), Y(j)), e[k])) + noise[k] * 0.03f;
         }
 
         // Dryness: subtropical dry belts, continental interiors, and rain shadows downwind of ranges.

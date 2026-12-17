@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using PlanetSurface.Poi;
 using PoiGenerator.Gen;
 using Slice.Game;
 using Slice.Places;
@@ -116,7 +115,7 @@ public sealed class PlaceWalk
     /// <summary>Growths cut out of the way so far.</summary>
     public int GrowthsCut;
 
-    /// <summary>To a cell, cutting through whatever the Bloom has grown over the way with the survival tool.</summary>
+    /// <summary>To a cell, cutting through whatever the Bloom has grown over the way with the Sleeper tool.</summary>
     public IEnumerable<int> CutWay(Place p, Int3 goal, Action<bool> done)
     {
         PNav nav = p.Nav();
@@ -191,9 +190,10 @@ public sealed class PlaceWalk
             while (j + 1 < path.Count && path[j + 1].Y == b.Y && path[j].Y == a.Y && Same(path[j + 1] - path[j], b - a)
                    && p.Inst.Blocks.Get(path[j + 1]).Type is not (BlockType.Stair or BlockType.Ladder)
                    && !p.Doors.Any(d => d.Cells.Contains(path[j + 1]) || d.Cells.Contains(path[j + 1] + Int3.Up))) j++;
+            int run = j - i; // a large place's halls are long: the time allowed goes by the length of the run
             i = j;
             bool reached = true;
-            foreach (int x in Step(Feet(p, path[j]), 0.3f, 6f + (j - i) * 0.5f, r => reached = r)) yield return x;
+            foreach (int x in Step(Feet(p, path[j]), 0.3f, 6f + run * 0.5f, r => reached = r)) yield return x;
             if (!reached)
             {
                 Stuck++;
@@ -268,7 +268,7 @@ public sealed class PlaceWalk
             }
             if (d.Open < 0.9f)
             {
-                Notes.Add($"door {d.Index} would not open ({(d.Clearance != null ? $"locked: {d.Clearance}" : "shut")}, lift {d.Lift}, stop {d.Stop}, target {d.Target:F1}, feet {p.FromWorld(_game.Survivor.WorldFeet)}, in shaft {p.ShaftAt(p.FromWorld(_game.Survivor.WorldFeet))}, aim '{_game.UsePrompt()}')");
+                Notes.Add($"door {d.Index} would not open (shut, lift {d.Lift}, stop {d.Stop}, target {d.Target:F1}, feet {p.FromWorld(_game.Survivor.WorldFeet)}, in shaft {p.ShaftAt(p.FromWorld(_game.Survivor.WorldFeet))}, aim '{_game.UsePrompt()}')");
                 done(false);
                 yield break;
             }
@@ -332,89 +332,8 @@ public sealed class PlaceWalk
         }
         Controls.Hold(Key.W, false);
         Controls.Hold(Key.S, false);
+        if (ticks >= 600) Notes.Add($"the ladder from {a} to {b} didn't bring us there (feet {p.FromWorld(_game.Survivor.WorldFeet):F2}, target {p.FromWorld(target):F2}, climb {_game.Survivor.Legs.Climb}, on floor {_game.Survivor.Body.OnFloor}, ladder out {_game.Survivor.Legs.Ladder.Out:F1})");
         done(ticks < 600);
-    }
-
-    // ---- Over the land -------------------------------------------------------------------------
-
-    /// <summary>
-    /// A way over the land a person would walk, worked out as a player picks one by eye: on a 4 m
-    /// grid, no step steeper than about 31 degrees, no sea, no water deeper than wading, round cave
-    /// mouths (the ground's own density, read straight from the generator) and round other places.
-    /// Null if there is none within the search box.
-    /// </summary>
-    public List<Vector3> Overland(Vector3 from, Vector3 to, PoiSite target) =>
-        Overland(from, to, target, 160f, 0.6f, false) ?? Overland(from, to, target, 420f, 0.6f, false) ?? Overland(from, to, target, 420f, 0.85f, false)
-        ?? Overland(from, to, target, 420f, 0.85f, true) // swimming a river
-        ?? Overland(from, to, target, 420f, 1.4f, true); // and last, up the banks on the jetpack (the walk hops them)
-
-    List<Vector3> Overland(Vector3 from, Vector3 to, PoiSite target, float margin, float slope, bool swim)
-    {
-        var zone = _game.Zone;
-        var src = zone.Planet.Source;
-        const float cell = 4f;
-        Vector3 lo = new(MathF.Min(from.X, to.X) - margin, 0, MathF.Min(from.Z, to.Z) - margin);
-        int nx = (int)((MathF.Max(from.X, to.X) + margin - lo.X) / cell) + 1, nz = (int)((MathF.Max(from.Z, to.Z) + margin - lo.Z) / cell) + 1;
-        var height = new Dictionary<int, float>();
-        var others = zone.Planet.Pois.Where(s => s != target && _game.Places.DistanceTo(s, (from + to) / 2f) < from.DistanceTo(to)).ToList();
-        float H(int i, int j)
-        {
-            int k = j * nx + i;
-            if (height.TryGetValue(k, out float h)) return h;
-            float x = lo.X + i * cell, z = lo.Z + j * cell;
-            h = zone.GroundAt(x, z).Y;
-            bool ok = h >= 1.5f;
-            double wx = Planets.Gen.Mathx.WrapX(x, zone.Planet.Width), wz = Planets.Gen.Mathx.Wrap(z, zone.Planet.Height);
-            if (ok && !swim && src.WaterSurfaceAt(wx, wz, out float w) && w - h > 0.4f) ok = false;
-            // A cave mouth: no ground under the surface the map says is there.
-            bool near = new Vector2(x - to.X, z - to.Z).Length() <= 18f || new Vector2(x - from.X, z - from.Z).Length() <= 10f;
-            if (ok && !near)
-                foreach (float down in new[] { 0.7f, 1.7f, 2.7f })
-                    if (src.CellDensity((int)MathF.Floor((float)wx), (int)MathF.Floor(h - down), (int)MathF.Floor((float)wz)) < 0f) { ok = false; break; }
-            if (ok && new Vector2(x - to.X, z - to.Z).Length() > 18f && others.Any(s => _game.Places.DistanceTo(s, new Vector3(x, 0, z)) < 4f)) ok = false;
-            // Round the place you are walking to, to its way in (a town is walked into from any side).
-            if (ok && target?.Instance.Townsfolk == null && target != null && new Vector2(x - to.X, z - to.Z).Length() > 18f && _game.Places.DistanceTo(target, new Vector3(x, 0, z)) < 2f) ok = false;
-            return height[k] = ok ? h : float.NaN;
-        }
-        (int, int) Cell(Vector3 p) => ((int)MathF.Round((p.X - lo.X) / cell), (int)MathF.Round((p.Z - lo.Z) / cell));
-        var start = Cell(from);
-        var goal = Cell(to);
-        var open = new PriorityQueue<(int, int), float>();
-        var cost = new Dictionary<(int, int), float> { [start] = 0f };
-        var came = new Dictionary<(int, int), (int, int)>();
-        open.Enqueue(start, 0f);
-        int expanded = 0;
-        while (open.TryDequeue(out var cur, out _))
-        {
-            if (Math.Abs(cur.Item1 - goal.Item1) <= 1 && Math.Abs(cur.Item2 - goal.Item2) <= 1)
-            {
-                var path = new List<Vector3> { to };
-                for (var c = cur; came.ContainsKey(c); c = came[c]) path.Add(new Vector3(lo.X + c.Item1 * cell, H(c.Item1, c.Item2), lo.Z + c.Item2 * cell));
-                path.Reverse();
-                return path;
-            }
-            if (++expanded > 200_000) break;
-            float hc = cur == start ? from.Y : H(cur.Item1, cur.Item2);
-            for (int dj = -1; dj <= 1; dj++)
-            for (int di = -1; di <= 1; di++)
-            {
-                if (di == 0 && dj == 0) continue;
-                int i = cur.Item1 + di, j = cur.Item2 + dj;
-                if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
-                float h = H(i, j);
-                if (float.IsNaN(h)) continue;
-                float run = cell * (di != 0 && dj != 0 ? 1.414f : 1f);
-                if (MathF.Abs(h - hc) > run * slope) continue;
-                float c = cost[cur] + run + MathF.Abs(h - hc) * 3f;
-                var n = (i, j);
-                if (cost.TryGetValue(n, out float old) && old <= c) continue;
-                cost[n] = c;
-                came[n] = cur;
-                open.Enqueue(n, c + new Vector2(i - goal.Item1, j - goal.Item2).Length() * cell);
-            }
-        }
-        Notes.Add($"no way over the land ({expanded} cells searched, {height.Count} probed, {height.Values.Count(float.IsNaN)} refused; start {start} {H(start.Item1, start.Item2):F1}, goal {goal} {H(goal.Item1, goal.Item2):F1})");
-        return null;
     }
 
     static Vector3 Look(Dir d)

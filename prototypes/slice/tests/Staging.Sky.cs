@@ -22,7 +22,7 @@ public partial class Staging
 {
     IEnumerable<int> SkySweep()
     {
-        _game.Zone.Sky.TimeOfDay = Num("time", 0.27);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.27));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clouds);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -39,7 +39,7 @@ public partial class Staging
         float antiSolar = MathF.Atan2(sun.X, sun.Z); // the heading that looks away from the sun
         foreach (var (name, eye) in places)
         {
-            // STAGING: the castaway is set down on the hilltop (the view, not the walk, is tested).
+            // STAGING: the sleeper is set down on the hilltop (the view, not the walk, is tested).
             if (name == "hilltop")
             {
                 _game.Survivor.PlaceOutside(hill.ToNumerics());
@@ -81,12 +81,12 @@ public partial class Staging
     /// <summary>The highest natural ground within a distance of a point.</summary>
     Vector3 Hilltop(Vector3 near, float within)
     {
-        Vector3 best = _game.Zone.GroundAt(near.X, near.Z);
+        Vector3 best = _game.Zone.Grounds.NaturalAt(near.X, near.Z);
         for (float r = 20f; r <= within; r += 20f)
         for (int i = 0; i < 24; i++)
         {
             float a = i * MathF.Tau / 24f;
-            Vector3 g = _game.Zone.GroundAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+            Vector3 g = _game.Zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
             if (g.Y > best.Y && g.Y > 2f) best = g;
         }
         return best;
@@ -117,7 +117,7 @@ public partial class Staging
         for (float t = 30f; t <= far; t = t < 800f ? t + 8f : t * 1.04f)
         {
             Vector3 p = o + dir * t;
-            if (p.Y < _game.Zone.GroundAt(p.X, p.Z).Y) return t;
+            if (p.Y < _game.Zone.Grounds.Natural(p.X, p.Z)) return t;
         }
         return -1f;
     }
@@ -176,14 +176,14 @@ public partial class Staging
                 for (float t = 30f; t <= 4000f; t = t < 800f ? t + 8f : t * 1.04f)
                 {
                     Vector3 p = o + dir * t;
-                    if (p.Y < _game.Zone.GroundAt(p.X, p.Z).Y) { hit = t; break; }
+                    if (p.Y < _game.Zone.Grounds.Natural(p.X, p.Z)) { hit = t; break; }
                 }
                 int kind = 0;
                 if (hit < 0f) kind = 1; // open sky
                 else if (hit <= 800f)
                 {
                     Vector3 deeper = o + dir * (hit + 6f);
-                    if (deeper.Y < _game.Zone.GroundAt(deeper.X, deeper.Z).Y - 3f) kind = 2; // solid ground
+                    if (deeper.Y < _game.Zone.Grounds.Natural(deeper.X, deeper.Z) - 3f) kind = 2; // solid ground
                 }
                 int i = (x + y * w) * 3;
                 if (kind == 1) openColours.Add((d[i], d[i + 1], d[i + 2]));
@@ -213,5 +213,52 @@ public partial class Staging
             }
         }
         return holes;
+    }
+
+    /// <summary>
+    /// The night sky through cloud, at the darkest hour of a fresh world, from a lookout: clear, under broken
+    /// cloud, with a storm front's deck coming in (--ahead m ahead of its edge, 2,500: its warning is up) and
+    /// with it overhead (--behind m behind its edge, 1,500), each looking up --pitch (0.45 rad) toward the
+    /// front, saved as clear, broken, coming and storm .png in the --out folder.
+    /// </summary>
+    IEnumerable<int> NightClouds()
+    {
+        var sky = _game.Zone.Sky;
+        _game.ClockScale = 0;
+        double midnight = 0.0;
+        for (double t = 0.0; t < 1.0; t += 0.002) if (sky.SunAt(t).Y < sky.SunAt(midnight).Y) midnight = t;
+        Harness.TimeOfDay(_game.Zone, midnight);
+        _game.Visor.Visible = false;
+        _game.Hands.Visible = false;
+        _game.Alerts.Visible = false;
+        WeatherSim sim = _game.Zone.Weather.Sim;
+        sim.FrontsOff = true;
+        sim.ClearFront();
+        sim.ClearTornadoes();
+        sim.Snap(WeatherKind.Clear);
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        sky.Stars.Finish();
+        Vector2 wind = sim.Current.Wind.LengthSquared() > 0.01f ? sim.Current.Wind : new Vector2(1f, 0f);
+        Vector2 way = Front.Lattice(wind, sim.WorldSize, 5500f).heading;
+        var toward = new Vector3(-way.X, 0f, -way.Y);
+        Vector3 eye = Lookout(_game.Survivor.WorldFeet, toward, 2f);
+        _game.Survivor.PlaceOutside((eye + Vector3.Up).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 2f;
+        float pitch = (float)Num("pitch", 0.45);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(toward * MathF.Cos(pitch) + Vector3.Up * MathF.Sin(pitch), Vector3.Up), eye);
+        _game.Zone.Weather.ShaftsHidden = true;
+        string dir = _args.GetValueOrDefault("out", "nightclouds");
+        System.IO.Directory.CreateDirectory(dir);
+        foreach (var (name, weather, front) in new[] { ("clear", WeatherKind.Clear, float.NaN), ("broken", WeatherKind.Clouds, float.NaN),
+                     ("coming", WeatherKind.Clouds, (float)Num("ahead", 2500)), ("storm", WeatherKind.Thunderstorm, -(float)Num("behind", 1500)) })
+        {
+            sim.ClearFront();
+            sim.Snap(weather);
+            if (!float.IsNaN(front)) sim.StartFront(FrontKind.Storm, eye, front, wind);
+            foreach (int x in _drive.Wait(60)) yield return x;
+            GD.Print($"(nightclouds {name}: sun y {sky.ToSun.Y:F2}, cover {sky.Air.CloudCover:F2}, overcast {sky.Air.Overcast:F2}, front {(sim.Front == null ? "none" : $"{sim.Front.Ahead(eye):F0} m off")}, places glowing {sky.GlowingPlaces})");
+            foreach (int x in Shot(System.IO.Path.Combine(dir, name + ".png"))) yield return x;
+        }
     }
 }

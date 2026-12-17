@@ -21,10 +21,12 @@ public static class GlobeChecks
             * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitX, p) * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, r));
     }
 
-    static double AngleBetween(N.Quaternion a, N.Quaternion b)
+    /// <summary>The turn from one orientation to another, degrees: from the axis part of the turn between them, so two alike read 0
+    /// (the acos of their dot reads float noise near 1 as hundredths of a degree).</summary>
+    public static double AngleBetween(N.Quaternion a, N.Quaternion b)
     {
-        double d = Math.Abs(N.Quaternion.Dot(N.Quaternion.Normalize(a), N.Quaternion.Normalize(b)));
-        return 2 * Math.Acos(Math.Min(1, d)) * 180 / Math.PI;
+        N.Quaternion q = N.Quaternion.Conjugate(N.Quaternion.Normalize(a)) * N.Quaternion.Normalize(b);
+        return 2 * Math.Atan2(new N.Vector3(q.X, q.Y, q.Z).Length(), Math.Abs(q.W)) * 180 / Math.PI;
     }
 
     static double HeadingError(double a, double b)
