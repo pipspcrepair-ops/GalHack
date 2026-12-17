@@ -75,7 +75,7 @@ public static class DeviceDetail
     public const float PaneDepth = 0.006f;
 
     /// <summary>
-    /// Metres: how far proud of a screen's pane what is drawn on it in play stands (a constructor's world screen, a locker's marks and
+    /// Metres: how far proud of a screen's pane what is drawn on it in play stands (a locker's marks and
     /// lamp readout, a cryopod's marks): half the pane's depth, so its face is clear of the pane by more than the depth buffer ever tells apart
     /// (<see cref="GalHack.Geometry.Coplanar.Gap"/>) and still short of the face's plane, inside the window.
     /// </summary>
@@ -89,7 +89,7 @@ public static class DeviceDetail
 
     /// <summary>
     /// Where a look's display is on its front, across the face in the -0.5..0.5 box (<see cref="OnFace"/>'s u and v): the window of
-    /// the pane it draws for one (<see cref="Part.Display"/>), which a base constructor's world screen fills. Null: it draws none.
+    /// the pane it draws for one (<see cref="Part.Display"/>). Null: it draws none.
     /// </summary>
     public static (float U0, float V0, float U1, float V1)? DisplayOn(BlockType look)
     {

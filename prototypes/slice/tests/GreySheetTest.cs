@@ -113,6 +113,16 @@ public partial class GreySheetTest : Node
             foreach (int x in Booths()) yield return x;
             yield break;
         }
+        if (_only == "fabricators")
+        {
+            foreach (int x in Fabricators()) yield return x;
+            yield break;
+        }
+        if (_only == "containers")
+        {
+            foreach (int x in Containers()) yield return x;
+            yield break;
+        }
         // (--only=cryopod, --only=sides: those sheets alone.)
         if (_only == null)
         {

@@ -22,7 +22,7 @@ public sealed partial class Vessel
         if (_liftsVersion != Structure.Version)
         {
             _liftsVersion = Structure.Version;
-            _lifts = Structure.Devices().Where(x => Structure.TypeOf(x.block).IsGravLift)
+            _lifts = Structure.Working().Where(x => Structure.TypeOf(x.block).IsGravLift)
                 .SelectMany(x => Structure.CellsOf(x.pos, x.block)).ToHashSet();
         }
         if (_lifts.Count == 0 || !Powered) return false;

@@ -75,7 +75,7 @@ public partial class Game
     {
         var ranges = Zone.Data.Rules.Scanners;
         float best = 0f;
-        foreach (var (_, block) in v.Structure.Blocks())
+        foreach (var (_, block) in v.Structure.Working())
             if (v.Structure.TypeOf(block) is { IsScanner: true } t && ranges.TryGetValue(t.Id, out float r)) best = System.Math.Max(best, r);
         return best;
     }

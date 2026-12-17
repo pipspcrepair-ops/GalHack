@@ -685,7 +685,7 @@ public sealed class SleeperTool
         {
             v.Hits.Shot(cell, at.ToNumerics(), normal.ToNumerics(), amount, GalHack.Structures.DamageType.Energy, wear: true);
             if (max > 0f && dealt > 0f)
-                foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.Gives(Zone.Data.Items, s, b))
+                foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, s, b))
                     Earn(id, n * Bolt.ExtractShare * dealt / max, got);
         }
         Extracted++;
@@ -745,8 +745,9 @@ public sealed class SleeperTool
             float max = v.Structure.StatsOf(b).MaxHp, gain = MathF.Min(r.Rate * dt, max - b.Hp);
             if (Pay(_mending.Mend(v, anchor, b, gain, Stores(v), out bool took), took) == null)
             {
-                LastMend = $"short of {Zone.Data.Items.Describe(BillOf(v, b), 3)} for {anchor}";
-                if (pulse) Said?.Invoke($"REPAIR · {Zone.Data.Items.Describe(BillOf(v, b), 3)} NEEDED", Tones.Caution);
+                string lacks = Zone.Data.Items.Describe(_mending.Lacks(v, anchor, b, gain, Stores(v)), 3);
+                LastMend = $"short of {lacks} for {anchor}";
+                if (pulse) Said?.Invoke($"REPAIR · {lacks} NEEDED", Tones.Caution);
                 return;
             }
             LastMend = $"mending {anchor}";
@@ -761,19 +762,19 @@ public sealed class SleeperTool
         foreach (var (v, cell, fallen) in FallenInCone(eye, dir, r.Range, cos))
         {
             if (v.Structure.Has(cell)) { v.Hits.Fallen.Remove(cell); continue; }
-            if (_mending.Pay(v, cell, fallen, r.RestoreShare, Stores(v), out _, commit: false) == null) { why = $"REPAIR · {Zone.Data.Items.Describe(BillOf(v, fallen), 3)} NEEDED"; continue; }
-            why = Builder.Restore(v, cell, fallen, v.Structure.StatsOf(fallen).MaxHp * r.RestoreShare);
+            float hp = v.Structure.StatsOf(fallen).MaxHp * r.RestoreShare;
+            byte lot = v.Structure.LotAt(cell, hp);
+            Bill due = _mending.RestoreBill(v, cell, fallen, lot, r.RestoreShare);
+            if (_mending.Holding(due, Stores(v)) is not SharedStorage from) { why = $"REPAIR · {Zone.Data.Items.Describe(due, 3)} NEEDED"; continue; }
+            why = Builder.Restore(v, cell, fallen, hp, lot);
             if (why != null) continue;
-            Pay(_mending.Pay(v, cell, fallen, r.RestoreShare, Stores(v), out bool took), took);
+            Pay(from, !due.IsEmpty && from.TryTake(due));
             v.Hits.Fallen.Remove(cell);
             Restored++;
             return;
         }
         if (why != null) Said?.Invoke(LastMend = why, Tones.Caution);
     }
-
-    /// <summary>What a whole block costs to mend from nothing: its bill (a plated block, its plates).</summary>
-    public Bill BillOf(Slice.Vessels.Vessel v, GalHack.Structures.Block b) => _mending.BillOf(v, b);
 
     /// <summary>Mending and what it costs (shared with a mining laser's repair beam).</summary>
     readonly Mending _mending;

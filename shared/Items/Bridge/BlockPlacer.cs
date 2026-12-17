@@ -30,7 +30,7 @@ public readonly record struct TakeDownResult(RemoveResult Removal, Bill Refunded
 ///
 /// Survival: placing a block uses one of its family item from the source the caller names (a
 /// player's stack, or a structure's one shared storage), and taking it down gives what
-/// <see cref="BuildingBridge.Gives(ItemCatalogue, Structure, in Block)"/> says, nothing lost; whatever the storage can't take goes into a spill crate that never
+/// <see cref="BuildingBridge.Gives(ItemCatalogue, Structure, Int3)"/> says, nothing lost; whatever the storage can't take goes into a spill crate that never
 /// despawns. A container taken away shrinks storage (<see cref="Sync"/>), and what no longer fits
 /// spills the same way. Creative: placing is free and unlimited, removing gives nothing, and every
 /// block can be placed. Any block goes on any structure.
@@ -72,15 +72,15 @@ public sealed class BlockPlacer
     }
 
     /// <summary>
-    /// Takes a block down with the tool's deconstruct mode. Survival gives its item (off no core of ours, its
-    /// components) into <paramref name="into"/>, damaged or not, and spills what
+    /// Takes a block down with the tool's deconstruct mode. Survival gives its item (damaged or off no core of ours, the
+    /// components left in it) into <paramref name="into"/>, and spills what
     /// doesn't fit into a crate at (x, y, z). Sections it cuts loose become wrecks, blocks and all.
     /// Call <see cref="Sync"/> after taking a container away.
     /// </summary>
     public TakeDownResult Remove(Structure s, Int3 p, SharedStorage into, double x = 0, double y = 0, double z = 0)
     {
-        if (!s.TryGet(p, out Block b)) return new(Building.Remove(s, p, null), new Bill(), new Bill(), null);
-        Bill refund = Rules.Survival ? BuildingBridge.Gives(Items, s, b) : new Bill();
+        if (!s.TryGetBlock(p, out Int3 anchor, out _)) return new(Building.Remove(s, p, null), new Bill(), new Bill(), null);
+        Bill refund = Rules.Survival ? BuildingBridge.Gives(Items, s, anchor) : new Bill();
         RemoveResult removal = Building.Remove(s, p, null);
         if (removal.Status != RemoveStatus.Removed) return new(removal, new Bill(), new Bill(), null);
 

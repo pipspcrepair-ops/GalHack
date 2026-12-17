@@ -141,6 +141,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     {
         if (_queue.Count == 0 && !_broke) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        int version = S.Version;
         float perRaw = HpPerRaw();
         var report = new DamageReport();
         float harm = 0f;
@@ -170,7 +171,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         // Crashes came through the world's path already; the rest count on the hull the same way.
         if (harm > 0f && perRaw > 0f) _v.Zone.Physics.Hurt(_v.Body, harm / perRaw);
 
-        bool broke = _broke;
+        bool broke = _broke || S.Version != version; // (a device broken by its shield going down, or by these)
         _broke = false;
         if (report.Destroyed.Count > 0) Lost(report);
         else if (broke) _v.ApplyEdits();
@@ -220,7 +221,7 @@ public sealed class VesselDamage : ILocatedDamageSink
 
     /// <summary>
     /// Gives a damaged block back a share of its health, paid for from the structure's shared
-    /// storage: that share of the block's bill, rounded up. The look steps back as it heals.
+    /// storage: what that much of its repair takes (<see cref="BuildingBridge.Mends"/>). The look steps back as it heals.
     /// </summary>
     public RepairStatus Repair(Int3 cell, float share = 1f)
     {
@@ -238,10 +239,12 @@ public sealed class VesselDamage : ILocatedDamageSink
     }
 
     /// <summary>A block's hit points set (the Sleeper tool's repair, a little at a time, paid for as it goes): its look follows.</summary>
-    public void Heal(Int3 cell, float hp)
+    /// <param name="lot">For a destroyed device set back up (<see cref="Slice.Construction.BuildTool.Restore"/>): the draw it comes back broken with.</param>
+    public void Heal(Int3 cell, float hp, byte? lot = null)
     {
         int version = S.Version;
-        S.SetHp(cell, hp);
+        if (lot != null && S.TryGet(cell, out Block b) && S.TypeOf(b).Breaks && hp <= S.MaxHp(b) * Structure.BrokenAt) S.Break(cell, hp, lot);
+        else S.SetHp(cell, hp);
         S.CargoSu = _v.Storage.UsedSu;
         Mended(version);
     }
@@ -258,13 +261,6 @@ public sealed class VesselDamage : ILocatedDamageSink
     }
 
     /// <summary>What repairing this share of a block would cost.</summary>
-    public Bill RepairBill(Int3 cell, float share = 1f)
-    {
-        var bill = new Bill();
-        if (!S.TryGet(cell, out Block b) || !BuildingBridge.Priced(_v.Zone.Data.Items, S, b)) return bill;
-        float paid = Building.RepairShare(S, cell, share);
-        foreach (var (id, n) in BuildingBridge.BillOf(_v.Zone.Data.Items, S, b))
-            bill.Add(id, Math.Max(1, (int)MathF.Ceiling(n * paid)));
-        return bill;
-    }
+    public Bill RepairBill(Int3 cell, float share = 1f) =>
+        S.TryGetBlock(cell, out cell, out Block b) && BuildingBridge.Priced(_v.Zone.Data.Items, S, b) ? BuildingBridge.Mends(_v.Zone.Data.Items, S, cell, share) : new Bill();
 }

@@ -152,7 +152,7 @@ public partial class Spaceflight
                     j.Now = Jump.Stage.Tunnel;
                     GD.Print($"[jump: into the tunnel, {j.Burnt} burnt]");
                 }
-                else if (!p.Engaged(j.Drive)) Stop(j, "NO POWER");
+                else if (!p.Engaged(j.Drive)) Stop(j, p.Missing(j.Drive) ?? "NO POWER");
                 else if (Game.Zone != j.From) { p.Disengage(); Stop(j, "LEFT SPACE"); }
                 else j.Spooled = p.SpoolShare;
                 break;

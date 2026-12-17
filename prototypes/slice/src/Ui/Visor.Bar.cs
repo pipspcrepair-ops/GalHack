@@ -31,7 +31,7 @@ public partial class Visor
         {
             if (slots[i] is not BarSlot f) continue;
             bool on = v.Bar.IsOn(f);
-            string value = f.Act switch
+            string value = v.Bar.Broken(f) ? "BROKEN" : f.Act switch
             {
                 BarAct.Toggle when on && f.Kind.Id == StructureBar.Shields => $"{100 * v.Power.ShieldHp / System.Math.Max(1, v.Power.ShieldMaxHp):F0}%", // the shield's charge
                 BarAct.Toggle => on ? "ON" : "OFF",

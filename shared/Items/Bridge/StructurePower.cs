@@ -150,6 +150,9 @@ public sealed partial class StructurePower
     /// <summary>The bank: its core's charge and its capacitors' (none without a core).</summary>
     public double CapacityMJ { get { Refresh(); return _bankMJ; } }
 
+    /// <summary>The functions with a broken device aboard: one with none that works says BROKEN, not NOT FITTED.</summary>
+    readonly HashSet<string> _broken = new(StringComparer.Ordinal);
+
     /// <summary>The most the bank gives out at once, MW: each block's charge over the seconds it gives it out in, summed.</summary>
     public double BankMW { get { Refresh(); return _bankMW; } }
     double _bankMJ, _bankMW;
@@ -358,11 +361,18 @@ public sealed partial class StructurePower
         _loads.Clear();
         _functions.Clear();
         _blockIds.Clear();
+        _broken.Clear();
+        double bank = _bankMJ, charge = ChargeMJ;
         _generators = _solar = _bankMJ = _bankMW = ShieldMaxHp = _shieldRecharge = 0;
         foreach (var (cell, b) in _s.Devices())
         {
-            if (b.Broken) continue; // does nothing, draws nothing
             BlockType t = _s.TypeOf(b);
+            if (t.Charge > 0) Lock(cell, b, bank > 0 ? charge * t.Charge / bank : 0);
+            if (b.Broken) // does nothing, draws nothing
+            {
+                _broken.Add(t.Function);
+                continue;
+            }
             _functions.Add(t.Function);
             _blockIds.Add(t.Id);
             if (_s.Core != null) (_bankMJ, _bankMW) = (_bankMJ + t.Charge, _bankMW + t.GivesMW);
@@ -371,5 +381,14 @@ public sealed partial class StructurePower
             else if (t.Power > 0) _generators += t.Power;
             else if (t.Power < 0 && _rules.Draw.TryGetValue(t.Function, out var rule)) _loads.Add(new Load(cell, b, -t.Power, rule.Select(r => (r.State, r.Share, _rules.First.Contains(r.State))).ToArray()));
         }
+    }
+
+    /// <summary>A capacitor just broken keeps its share of the bank's charge locked in it (owner, 16 Dec), and one just mended gives it back; its block's record holds it meanwhile.</summary>
+    void Lock(Int3 cell, in Block b, double share)
+    {
+        BlockRecord record = _s.RecordAt(cell);
+        if (record.Broke is not Breakage broke || b.Broken == broke.Charge is not null) return;
+        ChargeMJ = Math.Max(0, ChargeMJ + (b.Broken ? -share : broke.Charge.Value));
+        _s.SetRecord(cell, record with { Broke = b.Broken ? broke with { Charge = share } : null });
     }
 }

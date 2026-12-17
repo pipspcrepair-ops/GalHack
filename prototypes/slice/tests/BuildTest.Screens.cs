@@ -13,16 +13,15 @@ using Slice.Vessels;
 using Structure = GalHack.Structures.Structure;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
+using N = System.Numerics;
 
 namespace Slice.Tests;
 
 /// <summary>
-/// The machines' screens (owner, 12 Dec, T7.41): a core has none (its settings are on the CORE tab); a constructor block's
-/// screen fills the window its look draws for a display, in its front face, inside the block, for every tier and style in all 24
-/// turns, meets none of its own model from where its user stands, and is down while its front is covered; a look that draws no
-/// window has no screen. On the base this test founded: no screen at its core, one on the front of each constructor that draws a
-/// window; one walled in behind and along its flanks shows its display to the room and takes an order there by look-to-use. Then
-/// the survival constructor's mast screen, and up close no marker and no use prompt covers it.
+/// The machines' screens (owner, 12 and 17 Dec): a base's core and fabricators have none (the CORE tab runs them), and no look
+/// of a fabricator draws a display. The survival constructor, set down on its own, has one on its mast: it meets none of its
+/// own cabinet from where its user stands, and up close no marker and no use prompt covers it. A base's devices' own displays
+/// (owner, 16 Dec: "The bars and such on units don't mean any thing right now") read what its sim does, and redraw nothing to do it.
 /// </summary>
 public partial class BuildTest
 {
@@ -63,85 +62,106 @@ public partial class BuildTest
         return blocked;
     }
 
-    /// <summary>Does a ray in the structure's frame (metres) meet a triangle it draws?</summary>
-    static Func<Vector3, Vector3, bool> MeetsDrawn(Structure s)
+    /// <summary>One base with every display a look has, its figures moved: each shows its own, no chunk is redrawn for it (in a window, a picture of each in F:\Galhack test\f8b-displays).</summary>
+    IEnumerable<int> DisplayChecks()
     {
-        var tris = new List<Vector3>();
-        foreach (Int3 chunk in s.Chunks.Keys)
+        GD.Print("-- the devices' displays: each shows its structure's own figure --");
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Displays", Mode = CoreMode.Base };
+        Block plate = Building.Make(s, cat.Type("iron-plated"));
+        int along = 0;
+        void Stand(string id, int style, int z = 0)
         {
-            ChunkMeshData d = ChunkMesher.Build(s, chunk, colliders: false);
-            foreach (MeshBuffers m in d.Own.Values.Append(d.Opaque).Append(d.Glass)) tris.AddRange(m.Indices.Select(k => m.Vertices[k]));
+            BlockType t = cat.Type(id);
+            s.Set(new Int3(along, 1, z) - Footprint.Box(t, Orientations.Identity).min, Building.Make(s, t, null, Orientations.Identity, style));
+            along += t.Size.X + 1;
         }
-        return (a, b) => Enumerable.Range(0, tris.Count / 3).Any(k => Geometry3D.SegmentIntersectsTriangle(a, b, tris[k * 3], tris[k * 3 + 1], tris[k * 3 + 2]).VariantType != Variant.Type.Nil);
+        foreach (var (id, style) in new[] { ("capacitor-t1", 0), ("capacitor-t1", 1), ("capacitor-t1", 2), ("generator-t1", 1), ("life-support-t1", 0), ("shield-t1", 0), ("warp-drive-t1", 1), ("fold-drive-t1", 0), ("fold-drive-t1", 1) }) Stand(id, style);
+        int wide = along;
+        along = 0;
+        for (int i = 0; i < 4; i++) Stand("capacitor-t4", i % 3, 8);
+        for (int x = -1; x <= Math.Max(wide, along); x++)
+            for (int z = -3; z <= 13; z++) s.Set(new Int3(x, 0, z), plate);
+        s.SetCore(new Int3(0, 1, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        Vessel v = Vessel.SpawnBase(_game.Zone, s, (_play.FlatSpot(_game.Start, 200f, 1.4f, 0.5f, span: 26f) + Vector3.Up * 0.3f).ToNumerics(), 0f);
+        foreach (var (c, _) in s.Blocks().ToList()) v.ClearGround(c);
+        v.Storage.CapacitySu = 1e6;
+        v.Storage.Add("warp-cell", 50);
+        v.Storage.Add(v.Power.Rules.Fuels[0].Id, 50);
+        Vector3 At(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z) * s.Grid.CellSize);
+        _game.Survivor.PlaceOutside(At(-1, 1.2f, -2).ToNumerics());
+        bool seen = DisplayServer.GetName() != "headless";
+        if (seen)
+        {
+            Harness.TimeOfDay(_game.Zone, 0.4);
+            _game.Visor.Visible = false;
+            Vector3 eye = At(wide / 2f, 5f, -15f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((At(wide / 2f, 1.5f, 0) - eye).Normalized(), Vector3.Up), eye);
+        }
+        void Shot(string name) { if (seen) GetViewport().GetTexture().GetImage().SavePng($"F:/Galhack test/f8b-displays/{name}.png"); }
+        foreach (int x in _drive.Wait(120)) yield return x;
+        int built = v.View.Rebuilt;
+        var p = v.Power;
+        var wrong = new List<string>();
+        void Read(string when, float charge, float shield)
+        {
+            Readouts r = v.View.Readouts;
+            float output = (float)(p.OutputMW / p.GeneratorMW);
+            if (MathF.Abs(r.Output - output) > 0.02f || charge < 0.9f && output < 0.1f) wrong.Add($"{when}: the generator's bar {r.Output:P0}, its output {output:P0}");
+            if (MathF.Abs(r.Charge - charge) > 0.02f || MathF.Abs(r.Shield - shield) > 0.06f || r.Low != p.Low) wrong.Add($"{when}: {r}, the bank {p.ChargeMJ:F0} of {p.CapacityMJ:F0} MJ");
+        }
+        foreach (float share in new[] { 1f, 0.62f, 0.03f })
+        {
+            (p.ChargeMJ, p.ShieldHp) = (p.CapacityMJ * share, p.ShieldMaxHp * share);
+            foreach (int x in _drive.Wait(25)) yield return x;
+            Read($"{share:P0}", share, share);
+            Shot($"charge-{share * 100:F0}");
+        }
+        (p.ChargeMJ, p.ShieldHp) = (p.CapacityMJ, p.ShieldMaxHp);
+        v.SetSystem(StructureBar.Shields, false);
+        foreach (int x in _drive.Wait(25)) yield return x;
+        string stopped = p.Engage("warp-drive", 1);
+        Readouts before = v.View.Readouts;
+        foreach (int x in _drive.Wait(240)) yield return x;
+        Readouts during = v.View.Readouts;
+        Shot("warp-spooling");
+        p.Disengage();
+        Check(wrong.Count == 0, $"the capacitors' bars and their red, the shield's and the generator's follow the bank, the shield and the output, full, at 62% and at 3%: {(wrong.Count == 0 ? "all" : string.Join("; ", wrong))}");
+        Check(stopped == null && during.Charge < before.Charge && during.Warp is > 0.2f and < 0.8f && during.Fold == 0 && during.Shield == 0,
+            $"a spooling warp drive fills its own bar, and the capacitors' fall as it draws: {stopped ?? "spooling"}, warp {during.Warp:P0}, fold {during.Fold:P0}, charge {before.Charge:P0} to {during.Charge:P0}, shields off {during.Shield:P0}");
+        Check(v.View.Rebuilt == built, $"and not a chunk is redrawn for any of it ({v.View.Rebuilt - built})");
+        v.PowerOn = false;
+        Int3 cap = -Footprint.Box(cat.Type("capacitor-t1"), Orientations.Identity).min + Int3.UnitY;
+        foreach (int x in _drive.Wait(25)) yield return x;
+        Check(!v.View.Powered, "without power they are dark");
+        Shot("no-power");
+        v.PowerOn = true;
+        p.ChargeMJ = p.CapacityMJ;
+        v.Hits.Shot(cap, v.ToWorld(N.Vector3.One).ToNumerics(), N.Vector3.UnitY, s.MaxHp(s.Get(cap)) * 0.8f, DamageType.Kinetic, wear: true);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        Check(s.Get(cap).Broken, "a capacitor shot till it breaks is broken");
+        Shot("broken");
+        _game.FixedCamera = null;
+        _game.Visor.Visible = true;
     }
 
     IEnumerable<int> MachineScreenChecks()
     {
-        GD.Print("-- machine screens: in the display a constructor draws on its front, none on a core --");
+        GD.Print("-- machine screens: the survival constructor's, none on a base --");
+        _game.MachineScreens.Sync();
         Catalogue cat = _game.Zone.Data.Catalogue;
-        BlockType armour = cat.Types.First(t => t != null && t.IsArmor);
-        var core = new Structure(cat);
-        core.Set(Int3.Zero, Building.Make(core, cat.CoreType));
-        Check(cat.CoreType.Front == null && MachineScreens.ScreenOn(core, Int3.Zero) == null, "a core has no display and no screen");
-
-        var kinds = cat.Types.Where(t => t != null && !t.IsArmor && Items.Machines.ForBlock(t.Id)?.Kind == MachineKind.Constructor).ToList();
-        int cast = 0, blocked = 0, cases = 0, bare = 0;
-        var wrong = new List<string>();
-        foreach (var (t, style) in kinds.SelectMany(k => Enumerable.Range(0, k.StyleCount).Select(n => (k, n))))
-            for (int rot = 0; rot < Orientations.Count; rot++)
-            {
-                var st = new Structure(cat);
-                Block made = Building.Make(st, t, rot: rot, style: style);
-                st.Set(Int3.Zero, made);
-                // The pane its look draws for a display, its corners in the structure's frame: none, and it has no screen.
-                var drawn = st.LookOf(made).Detail.Where(p => p.Display).SelectMany(p => p.Polygons).SelectMany(q => q.Points).Select(q => (st.PointOf(Int3.Zero, made, q) * st.Grid.CellSize).ToGodot()).ToList();
-                if (MachineScreens.ScreenOn(st, Int3.Zero) is not var (pane, size) || t.Front is not Dir f)
-                {
-                    bare++;
-                    if (drawn.Count > 0) wrong.Add($"{t.Id} style {style} turn {rot}: draws a window and has no screen");
-                    continue;
-                }
-                cases++;
-                if (drawn.Count == 0) wrong.Add($"{t.Id} style {style} turn {rot}: a screen, and no window drawn for it");
-                // Inside its window: its corners between the front face's plane and the pane, within the block's box.
-                var own = Footprint.Cells(Int3.Zero, t, rot).ToHashSet();
-                float cs = st.Grid.CellSize;
-                Vector3 lo = new Vector3(own.Min(c => c.X), own.Min(c => c.Y), own.Min(c => c.Z)) * cs - Vector3.One * (cs / 2f);
-                Vector3 hi = new Vector3(own.Max(c => c.X), own.Max(c => c.Y), own.Max(c => c.Z)) * cs + Vector3.One * (cs / 2f);
-                Dir front = Orientations.ToWorld(rot, f);
-                Vector3 n = front.Normal().ToGodot();
-                float plane = n.Dot(n.X + n.Y + n.Z > 0 ? hi : lo);
-                foreach (var (cx, cy) in new[] { (-1f, -1f), (1f, -1f), (1f, 1f), (-1f, 1f) })
-                {
-                    Vector3 c = pane * new Vector3(cx * size.X / 2f, cy * size.Y / 2f, 0f);
-                    if (n.Dot(c) - plane is not (> -DeviceDetail.PaneDepth + 1e-3f and < -1e-3f) || c.X < lo.X - 1e-3f || c.Y < lo.Y - 1e-3f || c.Z < lo.Z - 1e-3f || c.X > hi.X + 1e-3f || c.Y > hi.Y + 1e-3f || c.Z > hi.Z + 1e-3f)
-                        wrong.Add($"{t.Id} turn {rot}: a corner of its glass not between its front face and its pane at {c}");
-                    if (!drawn.Any(q => q.DistanceTo(c - n * DeviceDetail.OnPane) < 1e-3f)) wrong.Add($"{t.Id} style {style} turn {rot}: its glass doesn't fill its window, a corner at {c}");
-                }
-                if (pane.Basis.Z.Normalized().Dot(n) < 0.999f) wrong.Add($"{t.Id} turn {rot}: its glass faces {pane.Basis.Z.Normalized()}, not out of its front {n}");
-                blocked += RaysBlocked(pane, size, MeetsDrawn(st), out int rays);
-                cast += rays;
-                // Boxed in on every side but the front, it shows; a block against its front puts it down.
-                foreach (Int3 c in own)
-                    foreach (Dir d in Dirs.All)
-                        if (d != front && !own.Contains(c + d.Vec()) && !st.Has(c + d.Vec())) st.Set(c + d.Vec(), Building.Make(st, armour));
-                if (MachineScreens.FrontCovered(st, Int3.Zero)) wrong.Add($"{t.Id} turn {rot}: boxed in but for its front, its front counts as covered");
-                Int3 before = own.First(c => !own.Contains(c + front.Vec())) + front.Vec();
-                st.Set(before, Building.Make(st, armour));
-                if (!MachineScreens.FrontCovered(st, Int3.Zero)) wrong.Add($"{t.Id} turn {rot}: a block against its front leaves it uncovered");
-            }
-        Check(cases > 0 && bare > 0 && wrong.Count == 0, $"every constructor block that draws a window ({kinds.Count} types in every style, {cases} cases in 24 turns) has its glass filling it, between its front face and its pane, inside the block, up when only its front is open and down when that is covered; one that draws none has no screen ({bare} cases){(wrong.Count > 0 ? ": " + string.Join("; ", wrong.Take(6)) : "")}");
-        Check(cases > 0 && blocked == 0, $"and from where its user stands nothing of its own model is over the glass: {blocked} of {cast} rays blocked");
-
-        if (_base != null)
-            foreach (int x in BaseScreens()) yield return x;
+        var fabs = cat.Types.Where(t => t != null && Items.Machines.ForBlock(t.Id)?.Kind == MachineKind.Constructor).ToList();
+        var drawing = fabs.Where(t => DeviceDetail.DisplayOn(t) != null).Select(t => t.Id).ToList();
+        Check(fabs.Count > 0 && drawing.Count == 0 && _game.MachineScreens.Screens.Keys.All(d => _game.Zone.Devices.Contains(d)),
+            $"none of the {fabs.Count} fabricators draws a display ({string.Join(", ", drawing)}), and every screen up is a set-down device's ({_game.MachineScreens.Screens.Count})");
 
         // The survival constructor and a screen near it, from where its user stands.
         Vector3 spot = Ground(_site + new Vector3(-9f, 0f, 6f));
         Device dev = Device.Place(_game.Zone, Items.Machines.Get("survival"), "survival-constructor", spot, 0.6f, Claim.Sleepers);
         _game.MachineScreens.Sync();
         foreach (int x in _drive.Wait(3)) yield return x;
-        MachineScreens.Mounted m = _game.MachineScreens.Screens.TryGetValue((dev, Int3.Zero), out var mm) ? mm : null;
+        MachineScreens.Mounted m = _game.MachineScreens.Screens.TryGetValue(dev, out var mm) ? mm : null;
         if (m == null) { Check(false, "the survival constructor has a screen"); yield break; }
         var meshes = new List<(Vector3 Lo, Vector3 Hi)>();
         foreach (Node nd in dev.FindChildren("*", "MeshInstance3D", true, false))
@@ -216,81 +236,5 @@ public partial class BuildTest
         _game.Zone.Devices.Remove(dev);
         dev.QueueFree();
         _game.MachineScreens.Sync();
-    }
-
-    /// <summary>SETUP SHORTCUT (printed), for --only=screens: a container and a small constructor set straight into the founded base, its storage sized to them.</summary>
-    void ScreensBase()
-    {
-        if (_base == null) return;
-        Structure s = _base.Structure;
-        foreach (var (id, at) in new[] { ("container-t1", new Int3(-2, 0, 0)), ("fabricator-t1", new Int3(0, 0, 3)) })
-        {
-            BlockType t = s.Catalogue.Type(id);
-            if (Footprint.Cells(at, t, Orientations.Identity).Any(s.Has)) continue;
-            s.Set(at, Building.Make(s, t));
-        }
-        _base.ApplyEdits();
-        _base.Storage.CapacitySu = GalHack.Items.Bridge.BuildingBridge.StorageCapacity(s);
-        _game.CraftTimeScale = 40f;
-        GD.Print($"  (setup shortcut: a container and a small constructor set into the base: {_base.Machines.Count} constructors, {_base.Storage.CapacitySu:F0} SU)");
-    }
-
-    /// <summary>
-    /// The base this test founded: no screen at its core, nor on its small constructor, whose look draws no window; a portable
-    /// fabricator, whose look draws one, walled in, shows its display to the room, and takes an order there.
-    /// </summary>
-    IEnumerable<int> BaseScreens()
-    {
-        Structure s = _base.Structure;
-        Int3 cell = Staging.PortableFab(_base);
-        _game.MachineScreens.Sync();
-        var mine = _game.MachineScreens.Screens.Where(e => e.Key.owner == _base).ToList();
-        var open = _base.Machines.Keys.Where(c => !MachineScreens.FrontCovered(s, c)).ToList();
-        var windowed = open.Where(c => s.LookOf(s.Get(c)).Detail.Any(p => p.Display)).ToList();
-        Check(windowed.Contains(cell) && windowed.Count < open.Count && mine.Select(e => e.Key.cell).ToHashSet().SetEquals(windowed) && !windowed.Contains(s.Core.Value),
-            $"on the base: no screen at its core, one on each uncovered constructor that draws a window and none on the rest ({mine.Count} screens, {_base.Machines.Count} constructors, {open.Count} with an open front, {windowed.Count} of them windowed; at {string.Join(" ", mine.Select(e => e.Key.cell))}; core at {s.Core})");
-
-        // SETUP SHORTCUT (printed): a wall of armour set straight into the base, behind the constructor and along its flanks.
-        Constructor c = _base.Machines[cell];
-        Block b = s.Get(cell);
-        BlockType t = s.TypeOf(b);
-        Dir front = Orientations.ToWorld(b.Rot, t.Front.Value);
-        BlockType armour = s.Catalogue.Types.First(k => k != null && k.IsArmor);
-        var own = Footprint.Cells(cell, t, b.Rot).ToHashSet();
-        var walls = new List<Int3>();
-        foreach (Int3 o in own)
-            foreach (Dir d in Dirs.All.Where(d => d != front && d.Vec().Y == 0))
-                if (!own.Contains(o + d.Vec()) && !s.Has(o + d.Vec()) && !walls.Contains(o + d.Vec())) walls.Add(o + d.Vec());
-        GD.Print($"  (setup shortcut: {walls.Count} armour blocks set into the base behind and beside its constructor at {cell}, its front {front})");
-        foreach (Int3 w in walls) s.Set(w, Building.Make(s, armour));
-        _base.ApplyEdits();
-        _game.MachineScreens.Sync();
-        MachineScreens.Mounted m = _game.MachineScreens.Screens.TryGetValue((_base, cell), out var mm) ? mm : null;
-        Vector3 room = (_base.Node.GlobalBasis * front.Normal().ToGodot()).Normalized();
-        Check(m != null && m.Screen.GlobalBasis.Z.Normalized().Dot(room) > 0.99f, $"walled in behind and along its flanks, the constructor shows its display to the room ({(m == null ? "no screen" : $"facing {m.Screen.GlobalBasis.Z.Normalized()}, the room {room}")})");
-        if (m == null) yield break; // (failed above: no display to order from)
-        string steel = Item("steel");
-        _base.Storage.TryAdd(Bill.Of(("iron-ore", 60), ("carbon-ore", 60), ("stone", 10)));
-        int had = _base.Storage.Count(steel);
-        foreach (int x in StandAt(m.Screen.GlobalPosition + room * 1.3f)) yield return x;
-        foreach (int x in _drive.LookAt(m.Screen.GlobalPosition, 10)) yield return x;
-        foreach (int x in _drive.Wait(30)) yield return x; // seen, its panel draws
-        foreach (int x in _play.ScreenClick(m, $"order:screen:{steel}:1", "screen:down")) yield return x;
-        bool taken = c.Orders.Any(j => j.Item.Id == steel) || _base.Storage.Count(steel) > had;
-        Check(taken, $"looking at its display, an order picked there is taken ({c.Orders.Count} orders, {c.Status}; the cursor on {(_game.MachineScreens.Pointer.Target == m.Screen ? "its glass" : _game.MachineScreens.Pointer.Target?.Name ?? "nothing")})");
-
-        // A block against its front puts the screen down; taken away, it is back.
-        Int3 shut = own.First(o => !own.Contains(o + front.Vec()) && !s.Has(o + front.Vec())) + front.Vec();
-        s.Set(shut, Building.Make(s, armour));
-        _base.ApplyEdits();
-        _game.MachineScreens.Sync();
-        bool down = !_game.MachineScreens.Screens.ContainsKey((_base, cell));
-        s.Clear(shut);
-        foreach (Int3 w in walls) s.Clear(w);
-        _base.ApplyEdits();
-        _game.MachineScreens.Sync();
-        Check(down && _game.MachineScreens.Screens.ContainsKey((_base, cell)), "a block against its front puts its screen down, and taken away it is back");
-        s.Clear(cell); // the base as it was, its small constructor its only one
-        _base.ApplyEdits();
     }
 }

@@ -35,7 +35,8 @@ public sealed partial class StructurePower
 
     /// <summary>
     /// A hit on the structure: the shield, while up, takes what it can of it. Returns what is left for the hull. One that takes it to
-    /// nothing breaks every shield generator at work, which share its points (owner, 16 Dec); nothing else that brings a shield down does.
+    /// nothing breaks every shield generator at work, which share its points (owner, 16 Dec); nothing else that brings a shield down does
+    /// (a generator shot to a quarter of its health breaks by itself, as any device does).
     /// </summary>
     public double Absorb(double amount)
     {
@@ -81,16 +82,23 @@ public sealed partial class StructurePower
 
     /// <summary>
     /// Starts a drive spooling for a jump of so far (AU or LY). Null when it starts; else what stops it, as the console
-    /// shows it: NOT FITTED, SPOOLING, SHIELDS UP, or what <see cref="JumpFault"/> says. A refusal draws nothing.
+    /// shows it: NOT FITTED, BROKEN, SPOOLING, SHIELDS UP, or what <see cref="JumpFault"/> says. A refusal draws nothing.
     /// </summary>
     public string Engage(string function, double distance)
     {
-        if (Range(function) is not { } range) return "NOT FITTED";
+        if (Missing(function) is string missing) return missing;
         if (Spooling != null) return "SPOOLING";
         if (ShieldUp) return "SHIELDS UP";
         if (JumpFault(function, distance) is string far) return far;
         (Spooling, SpoolLeft, _jump) = (function, _rules.Drives[function].Spool, distance);
         return null;
+    }
+
+    /// <summary>Why there is no drive of this function to use: NOT FITTED, or BROKEN with none aboard that works; null with one.</summary>
+    public string Missing(string function)
+    {
+        Refresh();
+        return _functions.Contains(function) ? null : _broken.Contains(function) ? "BROKEN" : "NOT FITTED";
     }
 
     /// <summary>
@@ -101,6 +109,7 @@ public sealed partial class StructurePower
     /// </summary>
     public string JumpFault(string function, double distance)
     {
+        if (Missing(function) is string missing) return missing;
         if (Range(function) is not { } range) return "NOT FITTED";
         if (JumpReach(function) < distance) return "OUT OF RANGE";
         if (range.Reach < distance) return "NO FUEL";
@@ -127,9 +136,9 @@ public sealed partial class StructurePower
     void TickDrive(double dt, bool on)
     {
         if (Spooling == null) return;
-        if (!on)
+        if (!on || Missing(Spooling) != null)
         {
-            Spooling = null; // power off: the spool winds down and nothing burns
+            Spooling = null; // power off, or its last drive broken or gone: the spool winds down and nothing burns
             return;
         }
         SpoolLeft -= dt * Supply;

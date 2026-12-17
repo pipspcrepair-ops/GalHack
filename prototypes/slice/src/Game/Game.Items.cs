@@ -103,6 +103,11 @@ public partial class Game
     {
         Aimed aim = Aim();
         LookHit look = aim.Look;
+        if (Broken(aim))
+        {
+            Say("BROKEN", Tones.Caution);
+            return;
+        }
         switch (aim.Kind)
         {
             case UseKind.Loot:
@@ -172,12 +177,17 @@ public partial class Game
         }
     }
 
+    /// <summary>What is aimed at is a broken device, which does nothing until it is repaired.</summary>
+    static bool Broken(Aimed aim) =>
+        aim is { Thing: Vessel v, Kind: UseKind.LifeSupport or UseKind.Machine or UseKind.Teleporter or UseKind.Booth } && v.Structure.TryGetBlock(aim.Look.Cell, out _, out Block b) && b.Broken;
+
     /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
     public string UsePrompt()
     {
         if (Local == null || Local.Suit.Dead || Local.Body.Seated != null || Local.Body.OnBike != null || Menu.IsOpen) return "";
         if (ShutPodAround(Local) != null) return "F  Open the pod";
         Aimed aim = Aim();
+        if (Broken(aim)) return "BROKEN";
         switch (aim.Kind)
         {
             case UseKind.Loot: return $"E  Open {((Lootable)aim.Thing).Name.ToLowerInvariant()}";
@@ -390,6 +400,7 @@ public partial class Game
         double full = s.Suit.Sim.Data.Vitals.Health.Max;
         if (body.Health >= full) return "NOT HURT";
         if (body.Starving) return "STARVING";
+        if (v.Structure.TryGetBlock(cell, out _, out Block booth) && booth.Broken) return "BROKEN";
         if (!v.PowerOn) return "POWER OFF";
         if (v.IsWreck || !v.Structure.TryGet(cell, out Block b) || !v.Power.Send(-v.Structure.TypeOf(b).Power)) return "NO POWER";
         body.Heal(full);

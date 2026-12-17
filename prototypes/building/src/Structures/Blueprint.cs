@@ -21,6 +21,8 @@ public sealed class BlueprintBlock
     public Claim Claim;
     /// <summary>Its own ID (id=, its record's: <see cref="BlockRecord"/>), 0 when left out.</summary>
     public ulong Id;
+    /// <summary>How it broke (broken=, its record's: <see cref="Breakage"/>), null for a whole one.</summary>
+    public Breakage? Broke;
     /// <summary>Whose it is (owner=, a locker's sleeper: <see cref="BlockRecord.Owner"/>), 0 when left out (nobody's).</summary>
     public ulong Owner;
     /// <summary>What it holds of its own (held=id:n,id:n, a locker's contents: <see cref="BlockRecord.Held"/>), null when left out.</summary>
@@ -206,7 +208,7 @@ public static class Blueprint
                 if (token == "open") proto.Flags |= BlockFlags.Open;
                 else if (token == "off") proto.Flags |= BlockFlags.Off;
                 else if (token == "alt") proto.Flags |= BlockFlags.Alt;
-                else if (token == "broken") proto.Flags |= BlockFlags.Broken;
+                else if (token == "broken") (proto.Flags, proto.Broke) = (proto.Flags | BlockFlags.Broken, new Breakage(0));
                 else if (proto.Shape == null) proto.Shape = token;
                 else error($"unexpected '{token}'");
                 continue;
@@ -244,6 +246,15 @@ public static class Blueprint
                 if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float hp)) proto.Hp = hp;
                 else error($"bad hp '{v}'");
             }
+            else if (key == "broken")
+            {
+                string[] broke = v.Split(':', 2);
+                double charge = 0;
+                if (byte.TryParse(broke[0], NumberStyles.None, CultureInfo.InvariantCulture, out byte lot) && lot < Breakage.Lots
+                    && (broke.Length == 1 || double.TryParse(broke[1], NumberStyles.Float, CultureInfo.InvariantCulture, out charge) && charge >= 0))
+                    (proto.Flags, proto.Broke) = (proto.Flags | BlockFlags.Broken, new Breakage(lot, broke.Length == 1 ? null : charge));
+                else error($"bad broken '{v}' (its draw, below {Breakage.Lots}, and the charge locked in it, MJ, if any)");
+            }
             else if (key == "light")
             {
                 if (LightSettings.TryParse(v, out LightSettings ls)) proto.Light = ls;
@@ -273,7 +284,7 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Light = proto.Light, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
                     });
         return (int)count;
     }
@@ -310,7 +321,7 @@ public static class Blueprint
                     Error($"unknown paint '{name}'");
             if ((b.Flags & BlockFlags.Open) != 0 && !type.Opens) Error($"only doors and cryopods can be open, not '{b.Type}'");
             if ((b.Flags & BlockFlags.Off) != 0 && !type.Switches) Error($"only lights and turrets can be off, not '{b.Type}'");
-            if ((b.Flags & BlockFlags.Broken) != 0 && type.IsArmor) Error($"only a device breaks, not '{b.Type}'");
+            if ((b.Flags & BlockFlags.Broken) != 0 && !type.Breaks) Error($"only a device that does a job breaks, not '{b.Type}'");
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
             if ((b.Owner != 0 || b.Held != null) && !type.IsLocker) Error($"only a locker takes an owner or holds things of its own, not '{b.Type}'");
@@ -394,7 +405,7 @@ public static class Blueprint
                 foreach (Dir d in Dirs.All) block.Paint[d] = slots[b.Paint[(int)d]];
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
-            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light));
+            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke));
         }
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
@@ -465,7 +476,7 @@ public static class Blueprint
         void Line(string text) => sb.Append(text).Append('\n');
 
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
-        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
+        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken=<draw>[:<MJ>]] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
@@ -529,8 +540,12 @@ public static class Blueprint
         if (b.Open) sb.Append(" open");
         if (b.Off) sb.Append(" off");
         if (b.Alt) sb.Append(" alt");
-        if (b.Broken) sb.Append(" broken");
         BlockRecord record = s.RecordAt(pos);
+        if (b.Broken)
+        {
+            sb.Append(" broken=").Append((record.Broke?.Lot ?? 0).ToString(CultureInfo.InvariantCulture));
+            if (record.Broke?.Charge is double locked) sb.Append(':').Append(Num(locked));
+        }
         if (record.Id != 0) sb.Append(" id=").Append(record.Id.ToString("x16", CultureInfo.InvariantCulture));
         if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));
         if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}:{kv.Value}").ToList() is { Count: > 0 } held)
