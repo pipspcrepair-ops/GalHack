@@ -118,10 +118,9 @@ public partial class TileTableTest : Node
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot=")) is string shot)
             foreach (string family in new[] { "slopes", "rounds", "connectors" })
             {
-                // Turned to the page, its icons waited for, then the shot: FILE-family.png.
+                // Turned to the page, then the shot: FILE-family.png.
                 int page = families.ToList().FindIndex(f => f.Id == family);
                 while (Tiles.Page != page) foreach (int x in _drive.Tap(Key.N)) yield return x;
-                for (int i = 0; i < 600 && pages[page].Tiles.Any(t => ItemIcons.Shared?.GetModel(t.Icon) == null); i++) yield return 0;
                 foreach (int x in _drive.Wait(10)) yield return x;
                 string file = System.IO.Path.ChangeExtension(shot[7..], null) + $"-{family}.png";
                 Error err = GetViewport().GetTexture().GetImage().SavePng(file);

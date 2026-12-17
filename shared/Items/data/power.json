@@ -42,6 +42,7 @@
 //   send        a teleporter's send: paid once, at the moment of sending, off the sending structure's bank, its block's
 //               power (Empyrion's capital teleporter, 6,000 kW, x1/8 as a capital part) for these seconds: all of it or
 //               nothing, and no faster than the bank gives out. Idle it draws nothing, and the receiving end none (owner, 12 Nov).
+//               A healing booth's heal is paid the same way, at the moment of use (owner, 14 Dec: "using some energy each use").
 //   solar       solar panels (function "solar", their power the most they give in full sun) charge the
 //               capacitors before any fuel burns: their share is the sun's height (day, night and latitude)
 //               times what the cloud lets through (1 - cloudCut x cover).

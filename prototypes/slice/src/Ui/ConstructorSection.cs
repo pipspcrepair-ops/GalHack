@@ -101,7 +101,7 @@ public sealed class ConstructorSection : IMenuSection
             var row = new Rect2(o.X, y, area.Size.X, RowH);
             g.Fill(row, g.Back(new Color(known && allowed ? C.Panel : C.Glass, 0.75f)));
             g.Fill(new Rect2(row.Position, new Vector2(4, row.Size.Y)), new Color(Rarities.Color(item.Rarity) << 8 | 0xff));
-            if (ItemIcons.Shared?.Get(item) is Texture2D icon)
+            if (ItemIcons.Shared.Get(item) is Texture2D icon)
                 g.Image(icon, new Rect2(row.Position + new Vector2(7, 2), new Vector2(RowH - 4, RowH - 4)), new Color(1, 1, 1, known && allowed ? 1f : 0.45f));
             float x = row.Position.X + RowH + 8;
             g.TextIn(HudLayout.Fit(UiTheme.Label, 14, $"{item.Name}{(item.Recipe.Count > 1 ? $" ×{item.Recipe.Count}" : "")}", nameW), new Rect2(x, y, nameW, RowH), known && allowed ? C.Text : C.Dim, 14);

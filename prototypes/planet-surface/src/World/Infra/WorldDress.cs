@@ -238,7 +238,7 @@ public sealed class WorldDress
                         foreach (var c in list)
                             // Flat things may lie under a span's line, never under one another or a solid.
                             if (Dist(x, z, c.X, c.Z) < (solid || c.Solid ? r + c.R : (r + c.R) * 0.6f)) return false;
-            return !_w.Source.Reserved(x, z, r); // the bunker's ground, and the sky over it, stays clear
+            return true;
         }
 
         void Claim(double x, double z, float r, bool solid)
@@ -253,11 +253,11 @@ public sealed class WorldDress
         /// <summary>Open ground: no water, no place's pad, no house, no wreck, no way into an underground, not too steep under it.</summary>
         bool Ground(double x, double z, float r)
         {
-            PlanetTerrainSource src = _w.Source;
+            PlanetTerrainSource src = _w.Laid;
             double wx = Mathx.WrapX(x, _width), wz = Mathx.Wrap(z, _height);
             if (src.WaterSurfaceAt(wx, wz, out _)) return false;
             foreach (PoiSite p in _w.Pois)
-                if (Math.Abs(Mathx.WrapDelta(p.Center.X - x, _width)) < p.Stamp.ReachX + r + 4 && Math.Abs(Mathx.WrapDelta(p.Center.Z - z, _height)) < p.Stamp.ReachZ + r + 4 && Near(p.Stamp, x, z, r + 2)) return false;
+                if (p.Buried == null && Math.Abs(Mathx.WrapDelta(p.Center.X - x, _width)) < p.Stamp.ReachX + r + 4 && Math.Abs(Mathx.WrapDelta(p.Center.Z - z, _height)) < p.Stamp.ReachZ + r + 4 && Near(p.Stamp, x, z, r + 2)) return false;
             foreach (FlavourRuin f in _net.Ruins)
             {
                 var (fx, fz) = f.Center;
@@ -329,7 +329,8 @@ public sealed class WorldDress
 
         void Add(DressItem item, float reach)
         {
-            _d.Items.Add(item);
+            // Planned as if no bunker stood (so a world's dressing is the same with one or without), and gone where its ground came down on it.
+            if (!_w.Source.Reserved(item.X, item.Z, reach) && _w.Source.SurfaceHeight(item.X, item.Z) == _w.Laid.SurfaceHeight(item.X, item.Z)) _d.Items.Add(item);
             Claim(item.X, item.Z, reach, item.Part.Solid);
         }
 

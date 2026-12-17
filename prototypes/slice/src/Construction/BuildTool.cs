@@ -269,13 +269,13 @@ public sealed partial class BuildTool
         }
         Structure s = TargetVessel.Structure;
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(0.45f, 0.7f, 1f, 0.9f));
-        ItemDef back = FieldOf(s, s.AnchorOf(TargetCell)) is ForceField whole ? Items.Item(whole.Tier) : BuildingBridge.ItemOf(Items, s, b);
+        Bill back = FieldOf(s, s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(s, Items.Item(whole.Tier)) : BuildingBridge.Gives(Items, s, b);
         if (s.TypeOf(b).IsCore) Verdict = CoreStays;
-        else Verdict = Creative ? $"{s.TypeOf(b).Name}" : $"{s.TypeOf(b).Name} · +{s.TypeOf(b).Units} {back?.Name ?? "nothing"}";
+        else Verdict = Creative ? s.TypeOf(b).Name : $"{s.TypeOf(b).Name} · +{Items.Describe(back, 3)}";
         return true;
     }
 
-    /// <summary>Takes down a block the Sleeper tool's blast met, whole into the bag (a field's emitter, the whole field), or the deco piece <see cref="AimTakeDown"/> is on there.</summary>
+    /// <summary>Takes down a block the Sleeper tool's blast took apart (a field's emitter, the whole field), or the deco piece <see cref="AimTakeDown"/> is on there.</summary>
     public void TakeDown(Vessel v, Int3 cell)
     {
         if (TargetVessel == v && DecoToDeconstruct(out _)) RemoveDecoNear(v);
@@ -893,7 +893,7 @@ public sealed partial class BuildTool
     public const string CoreStays = "CORE · CAN'T REMOVE";
 
     /// <summary>
-    /// Takes a block down: Survival gives its item back, whole, and sets down whatever has nowhere
+    /// Takes a block down: Survival gives what <see cref="BuildingBridge.Gives(ItemCatalogue, Structure, in Block)"/> says, and sets down whatever has nowhere
     /// to go; sections it cuts loose become wrecks. The core stays: it can only be destroyed or
     /// hijacked, even when it is the last block.
     /// </summary>
@@ -909,8 +909,7 @@ public sealed partial class BuildTool
         }
         N.Vector3 centre = StructureBridge.BlockCenter(s, cell, b);
         List<Int3> left = s.CellsOf(cell, b).ToList();
-        ItemDef item = BuildingBridge.ItemOf(Items, s, b);
-        Bill back = Creative || item == null ? new Bill() : Bill.Of((item.Id, 1));
+        Bill back = Creative ? new Bill() : BuildingBridge.Gives(Items, s, b);
         RemoveResult r = Building.Remove(s, cell, null);
         if (r.Status == RemoveStatus.CoreHoldsStructure)
         {
@@ -920,6 +919,7 @@ public sealed partial class BuildTool
         if (r.Status != RemoveStatus.Removed) return;
         // A base's blocks hold the ground off their faces: the ones that left it (the block's own, the pieces' it cut loose) let go.
         foreach (Int3 p in left.Concat(r.Wrecks.SelectMany(w => w.Cells().Select(x => x.pos)))) v.ReleaseGround(p);
+        v.Hits.Worked.Remove(cell);
         TakenDown++;
         Vector3 at = v.ToWorld(centre);
         GiveBack(back, v, at);

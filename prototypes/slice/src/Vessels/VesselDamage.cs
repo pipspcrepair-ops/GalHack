@@ -189,7 +189,10 @@ public sealed class VesselDamage : ILocatedDamageSink
         BlocksLost += report.Destroyed.Count;
         // Remembered where they stood, for a repair to restore (a core comes back only by hand).
         foreach (var (p, b) in report.Destroyed)
+        {
             if (!S.TypeOf(b).IsCore) Fallen[p] = b with { Flags = b.Flags & ~BlockFlags.Broken }; // (restored, it is a new block)
+            Worked.Remove(p);
+        }
         if (_v.IsBase)
             foreach (var (p, _) in report.Destroyed) _v.Zone.Edits?.ReleaseStructure(new TerrainDigging.Terrain.VolumeKey(_v.Body.Id, p.X, p.Y, p.Z));
 
@@ -211,6 +214,9 @@ public sealed class VesselDamage : ILocatedDamageSink
 
     /// <summary>Blocks destroyed by harm (not taken down), by the anchor cell they stood on: a repair can restore them.</summary>
     public readonly Dictionary<Int3, Block> Fallen = new();
+
+    /// <summary>How much of its full hit points has been worked through on each block being taken apart (off no core), by its anchor cell: it stays when the work stops.</summary>
+    public readonly Dictionary<Int3, float> Worked = new();
 
     /// <summary>
     /// Gives a damaged block back a share of its health, paid for from the structure's shared

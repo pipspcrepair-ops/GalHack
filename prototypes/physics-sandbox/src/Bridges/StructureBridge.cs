@@ -194,7 +194,11 @@ public static class StructureBridge
             .Concat(last == first ? Enumerable.Empty<N.Vector3>() : part.Points.Select(q => (last.ToVector3() + rot.Apply(q)) * cell))
             .ToArray();
 
-    /// <summary>A door's own colliders: shut, all its cells; open, its frame as it is drawn (its jambs, head and sill).</summary>
+    /// <summary>A plate this thin (m) is walked over as the deck it lies on: a body's feet would be lifted off the deck to clear it.</summary>
+    const float Plate = 0.005f;
+    static bool Underfoot(BoxCollider x) => MathF.Min(x.Size.X, MathF.Min(x.Size.Y, x.Size.Z)) < Plate;
+
+    /// <summary>A door's own colliders: shut, all its cells; open, its frame as it is drawn (its jambs and head; its sill lies flat on the deck, and nothing meets it).</summary>
     static DoorCollider Door(Structure s, Int3 p, in Block b)
     {
         BlockType t = s.LookOf(b);
@@ -206,7 +210,7 @@ public static class StructureBridge
             return new BoxCollider((p.ToVector3() + (min + max) * 0.5f) * cell, (max - min) * cell);
         }
         return new DoorCollider((p.X, p.Y, p.Z), Over(new N.Vector3(-0.5f), new N.Vector3(0.5f)),
-            t.Parts.Where(x => !x.ClosedOnly).Select(x => Over(x.Min, x.Max)).ToArray(), b.Open);
+            t.Parts.Where(x => !x.ClosedOnly).Select(x => Over(x.Min, x.Max)).Where(x => !Underfoot(x)).ToArray(), b.Open);
     }
 
     /// <summary>The doors swung since last asked, each one's own collision switched to how it stands now in every one of <paramref name="shapes"/>: all that a swing does to a body.</summary>

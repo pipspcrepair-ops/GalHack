@@ -89,7 +89,7 @@ public partial class TileTable : MenuPanel
         _lastPage[_table] = Page;
     }
 
-    protected override string Signature() => $"{Page}|{_picked}|{_table}|{ItemIcons.Shared?.Count}";
+    protected override string Signature() => $"{Page}|{_picked}|{_table}";
 
     static float TabWidth(string name) => Paint.TextWidth(UiTheme.Label, (int)TabFont, name) + 24;
 
@@ -131,7 +131,7 @@ public partial class TileTable : MenuPanel
                 _pick?.Invoke(t.Id);
                 Visible = false;
             }
-            g.Image(ItemIcons.Shared?.GetModel(t.Icon), new Rect2(r.Position + new Vector2((Side - Icon) / 2f, 4), new Vector2(Icon, Icon)), Colors.White);
+            g.Image(ItemIcons.Shared.GetModel(t.Icon), new Rect2(r.Position + new Vector2((Side - Icon) / 2f, 4), new Vector2(Icon, Icon)), Colors.White);
             SealPictogram(g, r.Position + new Vector2(Side - 4 * Net - 6, 6), t.Seal, lit ? C.Glass : C.Text);
             var (lines, size) = Label(t.Label);
             for (int k = 0; k < lines.Length; k++)

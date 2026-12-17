@@ -264,7 +264,7 @@ public partial class Visor : CanvasLayer
     /// <summary>Whether the cockpit's impact warning is up right now (never on foot).</summary>
     public bool ImpactWarning => Game.Survivor?.Seated is Vessel v && CockpitImpact(v, out _);
 
-    /// <summary>The cockpit warning: the sign of an impact (data/signs/impact.png) where the set has one, flashing under the flight line; the word until it does.</summary>
+    /// <summary>The cockpit warning: the sign of an impact (impact) where the set has one, flashing under the flight line; the word until it does.</summary>
     void DrawCockpitImpact(Vessel v)
     {
         if (!CockpitImpact(v, out _) || Mathf.PosMod((float)_time * 4f, 1f) >= 0.6f) return;
@@ -618,7 +618,7 @@ public partial class Visor : CanvasLayer
             _hud.Block(box, new Color(on ? (remote ? C.Holo : C.Accent) : remote ? C.Holo.Darkened(0.55f) : C.Glass, on ? 0.9f : 0.55f));
             if (remote && !on) _hud.Frame(box, new Color(C.Holo, 0.6f), 1.5f * s);
             string iconId = remote ? rs?.ItemId : pack.Grid[i].Block ?? pack.Grid[i].Item;
-            Texture2D icon = iconId == null ? null : ItemIcons.Shared?.Get(iconId);
+            Texture2D icon = iconId == null ? null : ItemIcons.Shared.Get(iconId);
             Color ink = on ? C.Glass : empty || out_ ? C.Dim : C.Text;
             if (icon != null)
             {
@@ -679,7 +679,7 @@ public partial class Visor : CanvasLayer
             var box = new Rect2(r.Position + new Vector2(98 * s + i * (cw + gap), 0), new Vector2(cw, r.Size.Y));
             bool on = p.Id == cur.Id;
             _hud.Block(box, new Color(on ? C.Accent2 : C.Glass, on ? 0.92f : 0.55f));
-            Texture2D icon = ItemIcons.Shared?.GetModel(p.Icon);
+            Texture2D icon = ItemIcons.Shared.GetModel(p.Icon);
             float side = r.Size.Y - 16 * s;
             if (icon != null) _hud.DrawTextureRect(icon, new Rect2(box.Position + new Vector2((cw - side) / 2, 1 * s), new Vector2(side, side)), false);
             _hud.TextIn(UiTheme.Label, (int)(8 * s), new Rect2(box.Position + new Vector2(1, r.Size.Y - 14 * s), new Vector2(cw - 2, 13 * s)),

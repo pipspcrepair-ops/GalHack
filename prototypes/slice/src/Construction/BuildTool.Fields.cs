@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using GalHack.Claims;
 using GalHack.Items;
+using GalHack.Items.Bridge;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -181,11 +182,11 @@ public sealed partial class BuildTool
         return null;
     }
 
-    /// <summary>Takes a field down whole, as a block is: its emitters (any plating back by their share) and its one component, home the way a block's item goes.</summary>
+    /// <summary>Takes a field down whole, as a block is: its emitters (any plating back by their share) and its one component (off no core of ours, what that is made of), home the way a block's item goes.</summary>
     void TakeDown(Vessel v, ForceField f)
     {
         Structure s = v.Structure;
-        Bill back = Creative ? new Bill() : Bill.Of((f.Tier, 1));
+        Bill back = Creative ? new Bill() : BuildingBridge.Gives(s, Items.Item(f.Tier));
         for (int i = 0; i < 4; i++)
         {
             Int3 c = f.Corner(i);
@@ -193,6 +194,7 @@ public sealed partial class BuildTool
             if (!Creative) foreach (var (id, n) in Building.PlatingWorth(s, b)) back.Add(id, n);
             RemoveResult r = Building.Remove(s, c, null);
             v.ReleaseGround(c);
+            v.Hits.Worked.Remove(c);
             foreach (Structure piece in r.Wrecks) v.Sever(piece);
         }
         s.Fields.Remove(f);

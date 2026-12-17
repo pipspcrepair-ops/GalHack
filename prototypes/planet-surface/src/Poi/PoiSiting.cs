@@ -393,20 +393,11 @@ public static partial class PoiSiting
         LastPlanMs = LastSetDownMs = 0;
         var sites = new List<PoiSite>();
         // The places its set wants (a start's, a test's), each by its family's own rule, before the plan's: the roll and plan drew
-        // nothing for them, so the plan's places only keep clear of them. A want whose rule needs what stands (siting buried) is sited
-        // once the plan's places are, in the set's order.
-        bool Buried(PlanetSurface.Skies.PlaceWant want) => lib.Families.FirstOrDefault(f => f.Id == want.Family)?.Buried == true;
-        void Want(int n)
-        {
-            build.Phase = $"places: siting {set.Places[n].Family}";
-            string why = null;
-            List<PoiSite> made = build.Times.Time($"places: siting {set.Places[n].Family}", () => SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out why)) ?? throw new PlaceWantUnmet(spec, set.Places[n], why);
-            foreach (PoiSite s in made) s.Want = set.Places[n];
-            sites.AddRange(made);
-            build.Phase = "places";
-        }
+        // nothing for them, so the plan's places only keep clear of them. A want whose rule needs what is laid (siting buried) is sited
+        // last of all, on the finished ground (PlaceBuried).
         for (int n = 0; n < set.Places.Length; n++)
-            if (!Buried(set.Places[n])) Want(n);
+            if (!IsBuried(lib, set.Places[n]))
+                sites.AddRange(Wanted(build, spec, n, (out string why) => SeatWanted(lib, set.Places[n], n, map, bare, landing, profile, build, sites, out why)));
         // Every world is laid out by the plan of its own roll, lived on or not (T2.6), and set down as it is planned (a plan with few
         // places sets down those, and none is a world with none).
         if (roll != null)
@@ -419,9 +410,34 @@ public static partial class PoiSiting
             build.Times.Add("places: plan", LastPlanMs);
             build.Times.Add("places: set down rest", LastSetDownMs - LastLayoutMs - LastSeatMs);
         }
-        for (int n = 0; n < set.Places.Length; n++)
-            if (Buried(set.Places[n])) Want(n);
         return sites;
+    }
+
+    /// <summary>
+    /// The wants of a world's set whose rule needs what is laid (siting buried: the sleepers' bunker), sited last of all in the set's
+    /// order, each on the finished ground among the places and all else laid on the world, the one before it too (the caller lays each
+    /// one's ground before it asks for the next).
+    /// </summary>
+    /// <param name="n">which of the set's wants</param>
+    /// <param name="stands">whether anything laid on the world stands within a distance of a point (x, z, metres)</param>
+    public static PoiSite PlaceBuried(PoiCatalog catalog, WorldMap map, PlanetTerrainSource laid, LandingSite landing, BuildContext build, int n, IReadOnlyList<PoiSite> sites, Func<double, double, float, bool> stands) =>
+        !IsBuried(catalog.Library, build.Set.Places[n]) ? null
+        : Wanted(build, map.Spec, n, (out string why) => SeatBuried(catalog.Library.Families.First(f => f.Id == build.Set.Places[n].Family), map, laid, landing, PlanetSurface.World.BreathingRule.Shared.FreeAir(map.Spec), sites, stands, out why)).Single();
+
+    static bool IsBuried(PoiLibrary lib, PlanetSurface.Skies.PlaceWant want) => lib.Families.FirstOrDefault(f => f.Id == want.Family)?.Buried == true;
+
+    delegate List<PoiSite> Seating(out string why);
+
+    /// <summary>One of a set's wants seated, timed and named in its build's phase; where none stands, <see cref="PlaceWantUnmet"/>.</summary>
+    static List<PoiSite> Wanted(BuildContext build, PlanetSpec spec, int n, Seating seat)
+    {
+        PlanetSurface.Skies.PlaceWant want = build.Set.Places[n];
+        string was = build.Phase, why = null;
+        build.Phase = $"places: siting {want.Family}";
+        List<PoiSite> made = build.Times.Time(build.Phase, () => seat(out why)) ?? throw new PlaceWantUnmet(spec, want, why);
+        foreach (PoiSite s in made) s.Want = want;
+        build.Phase = was;
+        return made;
     }
 
     /// <summary>A world's set wants a place that cannot stand there (its want, and why): the world is never built. A start's game counts it no start.</summary>
@@ -444,7 +460,6 @@ public static partial class PoiSiting
         why = null;
         PlanetSurface.Skies.Requirements set = build.Set;
         FamilyDef family = lib.Families.FirstOrDefault(f => f.Id == want.Family) ?? throw new InvalidOperationException($"a wanted place: no family {want.Family}");
-        if (family.Buried) return SeatBuried(family, map, bare, landing, PlanetSurface.World.BreathingRule.Shared.FreeAir(map.Spec), sites, out why);
         if (want.Type != null && !family.Types.Contains(want.Type)) { why = $"{family.Id} is never a {want.Type}"; return null; }
         if (want.Mood != null && !family.Tags.Contains("settlement")) { why = $"{family.Id} is no settlement: only a settlement's people have a temper"; return null; }
         if (want.Variant is int asked && (asked < 0 || asked >= family.Variants.Count)) { why = $"{family.Id} has {family.Variants.Count} variants"; return null; }

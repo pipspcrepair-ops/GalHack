@@ -57,6 +57,11 @@
     "cryopod": [
       {"id": "a", "name": "A", "look": "cryopod"}
     ],
+    "healing-booth": [
+      {"id": "a", "name": "A", "look": "healing-arm"},
+      {"id": "b", "name": "B", "look": "healing-dispenser"},
+      {"id": "c", "name": "C", "look": "healing-frame"}
+    ],
     "generator": [
       {"id": "a", "name": "A", "look": "generator-a"},
       {"id": "b", "name": "B", "look": "generator-b"},

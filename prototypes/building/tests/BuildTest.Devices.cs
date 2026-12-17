@@ -31,6 +31,7 @@ public partial class BuildTest
         Run("Styles: picked per placement, sealed by their own shape, saved in a blueprint, A when none is named", TestStyles);
         Run("Drawn looks: every kind's styles, seals as the sheet labels them, and every moving piece's sweep inside its box", TestDrawnLooks);
         Run("Device sides: each names what it shows, none a copy of another, every recess in hull", TestDeviceSides);
+        Run("Device signs: in the set, inside their faces, square and the right way round", TestDeviceSigns);
         Run("Ship weapons: own forms, the mount face their only seal, turrets aimed inside their box, clear arcs and lines of fire", TestWeapons);
     }
 
@@ -136,8 +137,8 @@ public partial class BuildTest
                         held[i] = more = true;
             }
             pieces += t.Detail.Count;
-            var loose = Enumerable.Range(0, t.Detail.Count).Where(k => Enumerable.Range(0, each.Count).Any(i => each[i].k == k && !held[i])).ToList();
-            if (loose.Count > 0) floating.Add($"{Named(t)}: {string.Join(" ", loose.Select(k => $"detail{k} {t.Detail[k].Min:F2}..{t.Detail[k].Max:F2}"))}");
+            var loose = Enumerable.Range(0, each.Count).Where(i => !held[i]).ToList();
+            if (loose.Count > 0) floating.Add($"{Named(t)}: {loose.Count} loose, {string.Join(" ", loose.Take(8).Select(i => $"detail{each[i].k} {each[i].p.Min:F3}..{each[i].p.Max:F3}"))}");
         }
         Check(floating.Count == 0 && pieces > 0, $"every part stands on its box's side or on a part that does, and every one of {pieces} detail pieces touches its block ({string.Join("; ", floating)})");
     }
@@ -257,7 +258,7 @@ public partial class BuildTest
     /// The approved device sheet (owner, 12 Dec: "Alright, lets go with that"): each kind has its styles, A first; what each seals
     /// is what the sheet labels it (machines all round; a solar panel and the shields their bottom, a hover plate and gear their
     /// mount top, a drill, laser or harvester its mount back and never its front; masts, lights and ladders nothing; a teleporter's
-    /// booth all round, its glass tube its top and bottom, its ring gate its bottom; a cryopod its bottom, its base, its flanks and roof short of its other faces);
+    /// booth all round, its glass tube its top and bottom, its ring gate its bottom; a cryopod its bottom, its base, its flanks and roof short of its other faces; a healing booth its bottom, its open frame nothing);
     /// every kind the sheet says moves has a moving or pulsing piece; and every moving piece, swept through its whole turn or
     /// stroke on the block's true size as the shader moves it, stays inside its box.
     /// </summary>
@@ -267,7 +268,7 @@ public partial class BuildTest
         {
             ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
             ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3,
-            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1,
+            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
         };
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
         var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 3 : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
@@ -309,6 +310,7 @@ public partial class BuildTest
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "scanner" or "comms" or "light" or "ladder" => m == 0,
                 "cryopod" => m == Bit(Dir.NegY),
+                "healing-booth" => m == (t.StyleName == "C" ? 0 : Bit(Dir.NegY)), // its foot; C's two runners cover none
                 _ => m == all,
             };
             return ok ? null : $"{Named(t)} seals {m:x} whole, {some:x} in part";
@@ -725,7 +727,7 @@ public partial class BuildTest
                             faces.Add(new GalHack.Geometry.Coplanar.Face(At(0), At(i), At(i + 1), look == 0 ? poly.Normal : -poly.Normal, look, k));
                             group.Add(k);
                         }
-            var span = new Dictionary<(int, int), (float Area, float Gap)>();
+            var span = new Dictionary<(int, int), (float Area, float Gap, N.Vector3 At)>();
             foreach (var p in GalHack.Geometry.Coplanar.Find(faces, Near, group: group))
             {
                 bool drawnFirst = faces[p.P].Look == 0;
@@ -733,12 +735,15 @@ public partial class BuildTest
                 // The turned face in front of the drawn one with a gap between (behind it, the parts overlap); each pair once.
                 if (p.Above != drawnFirst || p.Gap <= Touching || faces[drawn].Source > faces[turned].Source) continue;
                 var key = (faces[drawn].Source, faces[turned].Source);
-                var had = span.GetValueOrDefault(key, (Area: 0f, Gap: float.MaxValue));
-                span[key] = (had.Area + p.Area, MathF.Min(had.Gap, p.Gap));
+                var had = span.GetValueOrDefault(key, (Area: 0f, Gap: float.MaxValue, At: faces[drawn].A));
+                span[key] = (had.Area + p.Area, MathF.Min(had.Gap, p.Gap), had.At);
             }
-            foreach (var ((a, c), (area, gap)) in span)
+            foreach (var ((a, c), (area, gap, at)) in span)
+            {
+                Godot.GD.Print($"    (slit, {Named(t)}: {Name(t, a)}/{Name(t, c)} {gap * 1000f:F0} mm over {area * 1e4f:F0} cm2 by {at:F3}, {string.Join(" and ", new[] { a, c }.Select(k => $"{parts[k].Mount} #{parts[k].Finish?.Color:x}"))})");
                 if (worst == null || area > worst.Value.Area)
                     worst = (area, $"{Name(t, a)}/{Name(t, c)} {gap * 1000f:F0} mm apart over {area * 1e4f:F0} cm2{(b.Flags != 0 ? $" ({b.Flags})" : "")}");
+            }
         }
         return worst;
     }

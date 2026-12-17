@@ -10,13 +10,14 @@ namespace BlockBuilding;
 /// <summary>
 /// Does a block hide a cube's face without really covering it? Asked of the meshes themselves, not
 /// the catalogue's masks: a cube is meshed with the block beside it, and if the cube's touching
-/// face is gone, the block meshed alone must draw opaque triangles over every point of that face.
-/// A point left uncovered is a hole you can see through the construct. Shared with the slice's
+/// face is gone, the block meshed alone must draw opaque triangles on the face's plane all along the
+/// edge of its own side, where one sees past the block, and behind every point inside it (a recess's back). A point
+/// left uncovered is a hole you can see through the construct. Shared with the slice's
 /// tests, whose catalogue has more blocks in it.
 /// </summary>
 public static class OcclusionCheck
 {
-    const int Samples = 9;
+    const int Samples = 9, Edge = 25;
 
     public sealed class Result
     {
@@ -34,15 +35,18 @@ public static class OcclusionCheck
             if (t.IsArmor)
                 foreach (ShapeDef shape in cat.Shapes) yield return ($"{t.Id}/{shape.Id}", Building.Make(s, t, shape));
             else
-            {
-                Block b = Building.Make(s, t);
-                yield return (t.Id, b);
-                if (t.IsDoor)
+                for (int look = 0; look < t.StyleCount * t.FormCount; look++) // every style, and each form it joins in
                 {
-                    b.Flags |= BlockFlags.Open;
-                    yield return ($"{t.Id} (open)", b);
+                    Block b = Building.Make(s, t);
+                    b.Shape = (byte)look;
+                    string name = $"{t.Id}/{cat.Look(b).StyleId}";
+                    yield return (name, b);
+                    if (t.IsDoor)
+                    {
+                        b.Flags |= BlockFlags.Open;
+                        yield return ($"{name} (open)", b);
+                    }
                 }
-            }
         }
     }
 
@@ -76,29 +80,30 @@ public static class OcclusionCheck
 
         ChunkMeshData both = ChunkMesher.Build(s, Int3.Zero, colliders: false);
         result.Cases++;
-        var face = TrianglesOn(both.Opaque, axis, plane, outward);
+        var face = Triangles(both.Opaque, axis, plane, outward);
         if (Covered(face, at, axis, d, size) == Samples * Samples) return; // the cube's face is there: nothing to hide it
         result.Culled++;
 
         var alone = new Structure(cat);
         alone.Set(beside, block);
         ChunkMeshData solo = ChunkMesher.Build(alone, Int3.Zero, colliders: false);
-        int covered = Covered(TrianglesOn(solo.Opaque, axis, plane, -outward), at, axis, d, size);
-        if (covered < Samples * Samples)
+        int covered = Covered(Triangles(solo.Opaque, axis, null, -outward), at, axis, d, size), along = OnEdge(Triangles(solo.Opaque, axis, plane, -outward), alone, at, at + d.Vec(), axis, size, out int edge);
+        if (covered < Samples * Samples || along < edge)
         {
             result.Holes++;
-            if (result.Worst.Count < 12) result.Worst.Add($"{name} rot {block.Rot} on {Dirs.Names[(int)d]}: {covered} of {Samples * Samples} points covered");
+            if (result.Worst.Count < 12) result.Worst.Add($"{name} rot {block.Rot} on {Dirs.Names[(int)d]}: {covered} of {Samples * Samples} points covered, {along} of {edge} along the edge");
         }
         else result.Hiders.Add(name);
     }
 
-    static List<(Vector3 a, Vector3 b, Vector3 c)> TrianglesOn(MeshBuffers m, int axis, float plane, Vector3 facing)
+    /// <summary>The triangles facing a way: on a plane, or at any depth.</summary>
+    static List<(Vector3 a, Vector3 b, Vector3 c)> Triangles(MeshBuffers m, int axis, float? plane, Vector3 facing)
     {
         var found = new List<(Vector3, Vector3, Vector3)>();
         for (int i = 0; i + 2 < m.Indices.Count; i += 3)
         {
             Vector3 a = m.Vertices[m.Indices[i]], b = m.Vertices[m.Indices[i + 1]], c = m.Vertices[m.Indices[i + 2]];
-            if (MathF.Abs(a[axis] - plane) > 1e-3f || MathF.Abs(b[axis] - plane) > 1e-3f || MathF.Abs(c[axis] - plane) > 1e-3f) continue;
+            if (plane is float on && (MathF.Abs(a[axis] - on) > 1e-3f || MathF.Abs(b[axis] - on) > 1e-3f || MathF.Abs(c[axis] - on) > 1e-3f)) continue;
             if (m.Normals[m.Indices[i]].Dot(facing) < 0.5f) continue;
             found.Add((a, b, c));
         }
@@ -123,11 +128,29 @@ public static class OcclusionCheck
         return covered;
     }
 
+    /// <summary>How many of the points along the cell's face's edges, a millimetre in, some triangle covers: <paramref name="asked"/> of them, along the edges where the block beside it (its cell there <paramref name="beside"/>) ends.</summary>
+    static int OnEdge(List<(Vector3 a, Vector3 b, Vector3 c)> triangles, Structure block, Int3 cell, Int3 beside, int axis, float size, out int asked)
+    {
+        int u = (axis + 1) % 3, v = (axis + 2) % 3, covered = 0;
+        asked = 0;
+        for (int side = 0; side < 4; side++)
+            for (int i = 0; i < Edge; i++)
+            {
+                if (!block.Get(beside + Dirs.All.First(e => e.Axis() == (side < 2 ? v : u) && e.Sign() > 0 == (side % 2 == 1)).Vec()).IsEmpty) break; // the block goes on there
+                asked++;
+                float along = (i + 0.5f) / Edge, off = side % 2 == 0 ? 0.001f : 0.999f;
+                float pu = (cell[u] - 0.5f + (side < 2 ? along : off)) * size, pv = (cell[v] - 0.5f + (side < 2 ? off : along)) * size;
+                if (triangles.Any(t => Inside(pu, pv, t.a, t.b, t.c, u, v))) covered++;
+            }
+        return covered;
+    }
+
+    /// <summary>Is a point in a triangle, to a tenth of a millimetre (a point on the edge two of them share is in both)?</summary>
     static bool Inside(float px, float py, Vector3 a, Vector3 b, Vector3 c, int u, int v)
     {
-        float e0 = (b[u] - a[u]) * (py - a[v]) - (b[v] - a[v]) * (px - a[u]);
-        float e1 = (c[u] - b[u]) * (py - b[v]) - (c[v] - b[v]) * (px - b[u]);
-        float e2 = (a[u] - c[u]) * (py - c[v]) - (a[v] - c[v]) * (px - c[u]);
-        return (e0 >= 0 && e1 >= 0 && e2 >= 0) || (e0 <= 0 && e1 <= 0 && e2 <= 0);
+        const float Hair = 1e-4f;
+        float Off(Vector3 p, Vector3 q) => ((q[u] - p[u]) * (py - p[v]) - (q[v] - p[v]) * (px - p[u])) / MathF.Max(1e-6f, MathF.Sqrt((q[u] - p[u]) * (q[u] - p[u]) + (q[v] - p[v]) * (q[v] - p[v])));
+        float e0 = Off(a, b), e1 = Off(b, c), e2 = Off(c, a);
+        return (e0 >= -Hair && e1 >= -Hair && e2 >= -Hair) || (e0 <= Hair && e1 <= Hair && e2 <= Hair);
     }
 }
