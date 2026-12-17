@@ -69,6 +69,8 @@ public partial class BlueprintTest : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        // Set-up (printed): the sleeper's health kept full (minutes in cabins with no Life Support, on an ice world too): this is about the craft.
+        if (_game?.Suit is { Dead: false } suit) suit.Vitals.Health = suit.Sim.Data.Vitals.Health.Max;
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -116,6 +118,7 @@ public partial class BlueprintTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         _game.Mode = GameMode.Creative;
+        GD.Print("  (set-up: the sleeper's health kept full)");
         foreach (var (file, plan, _) in plans)
             foreach (int x in InWorld(plan, file.EndsWith("starter.gbp"))) yield return x;
     }
