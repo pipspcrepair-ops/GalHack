@@ -174,13 +174,16 @@ public sealed class Pilot
         yield return 0;
     }
 
-    /// <summary>Down on the gear, as a pilot would: the height under it sets the sink rate, sideslipping toward a point if given. Returns once it has settled or after the time limit.</summary>
+    /// <summary>Down on the gear, as a pilot would: the height under it sets the sink rate, flown across to a point first if given. Returns once it has settled or after the time limit (the crossing's time on top).</summary>
     public IEnumerable<int> Land(Vessel v, Vector3? over = null, float seconds = 150f)
     {
+        float Off() => over is Vector3 p ? ((p - v.Body.Position.ToGodot()) with { Y = 0f }).Length() : 0f;
+        seconds += Off() / 25f;
         for (int i = 0; i < seconds * 60 && v.Controller is { Frozen: false }; i++) // no controller: wrecked
         {
             float agl = v.AboveGround, vy = v.Body.Velocity.Y;
             float wanted = agl > 260f ? -50f : agl > 70f ? -16f : agl > 25f ? -6f : agl > 6f ? -2.5f : -1f;
+            if (Off() > 60f && agl < 300f) wanted = agl > 150f ? 0f : 10f; // (high over the ground between till it is over the spot: sinking all the way, it came down short)
             // Hands off once it stands on its gear (or rests just over the ground), and it settles: how high its middle
             // stands then goes by the gear and the ground under it, so a height alone can leave a pilot nudging it down for ever.
             bool onGear = v.Controller.Gear?.Attached == true || agl < 3f && MathF.Abs(vy) < 0.4f;
@@ -192,15 +195,16 @@ public sealed class Pilot
         C.ReleaseAll();
     }
 
-    /// <summary>Sideslips gently toward a point on the way down, on the thrusters, keeping the heading.</summary>
+    /// <summary>Sideslips toward a point, on the thrusters, keeping the heading: briskly from far off, gently near it.</summary>
     public void Creep(Vessel v, Vector3 over, bool on)
     {
         Vector3 to = MathX.Unrotate(v.Body.Rotation, (over - v.Body.Position.ToGodot()).ToNumerics()).ToGodot();
         Vector3 speed = MathX.Unrotate(v.Body.Rotation, v.Body.Velocity).ToGodot();
-        C.Hold(Key.W, on && to.Z < -1.5f && speed.Z > -MathF.Min(8f, -to.Z * 0.3f));
-        C.Hold(Key.S, on && to.Z > 1.5f && speed.Z < MathF.Min(8f, to.Z * 0.3f));
-        C.Hold(Key.D, on && to.X > 1.5f && speed.X < MathF.Min(8f, to.X * 0.3f));
-        C.Hold(Key.A, on && to.X < -1.5f && speed.X > -MathF.Min(8f, -to.X * 0.3f));
+        static float Pace(float off) => MathF.Min(off * 0.3f, Math.Clamp(off * 0.1f, 8f, 40f));
+        C.Hold(Key.W, on && to.Z < -1.5f && speed.Z > -Pace(-to.Z));
+        C.Hold(Key.S, on && to.Z > 1.5f && speed.Z < Pace(to.Z));
+        C.Hold(Key.D, on && to.X > 1.5f && speed.X < Pace(to.X));
+        C.Hold(Key.A, on && to.X < -1.5f && speed.X > -Pace(-to.X));
     }
 
     // ---- Floating ------------------------------------------------------------------------------

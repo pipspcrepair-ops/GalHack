@@ -718,6 +718,13 @@ public partial class OrbitTest : Node
 
     internal static Vector3 FlatSpot(SurfaceZone zone, Vector3 near, float distance)
     {
+        Flat(zone, near, distance, out Vector3 at);
+        return at;
+    }
+
+    /// <summary>Dry, level ground about <paramref name="distance"/> off; with none there it says so, and the spot is whatever ground lies that way, the sea's bed too.</summary>
+    internal static bool Flat(SurfaceZone zone, Vector3 near, float distance, out Vector3 at)
+    {
         for (int i = 0; i < 64; i++)
         {
             float a = i * 0.61f, r = distance + (i / 16) * 6f;
@@ -728,8 +735,10 @@ public partial class OrbitTest : Node
                 float b = k * MathF.Tau / 8f;
                 spread = MathF.Max(spread, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(b) * 4f, p.Z + MathF.Sin(b) * 4f) - h0));
             }
-            if (h0 > 1f && spread < 0.35f) return zone.Grounds.NaturalAt(p.X, p.Z);
+            at = zone.Grounds.NaturalAt(p.X, p.Z);
+            if (h0 > 1f && spread < 0.35f) return true;
         }
-        return zone.Grounds.NaturalAt(near.X + distance, near.Z);
+        at = zone.Grounds.NaturalAt(near.X + distance, near.Z);
+        return false;
     }
 }
