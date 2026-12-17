@@ -63,7 +63,7 @@ public static partial class Looks
         ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
         ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
         ["container-a"] = At(CargoA, 2, 2, 3), ["container-b"] = At(CargoB, 2, 2, 3), ["container-c"] = At(CargoC, 2, 2, 3),
-        ["fabricator-a"] = At(FabA, 3, 3, 3), ["fabricator-b"] = At(FabB, 3, 3, 3), ["fabricator-c"] = At(FabC, 3, 3, 3),
+        ["fabricator-a"] = Own(FabA), ["fabricator-b"] = Own(FabB), ["fabricator-c"] = Own(FabC), ["fabricator-portable"] = Own(FabPortable),
         ["decon-a"] = At(DecA, 2, 2, 2), ["decon-b"] = At(DecB, 2, 2, 2),
         ["warp-a"] = At(WarpA, 5, 2, 3), ["warp-b"] = At(WarpB, 3, 2, 5), ["warp-c"] = At(WarpC, 3, 2, 5),
         ["fold-a"] = At(FoldA, 3, 3, 3), ["fold-b"] = At(FoldB, 3, 3, 3), ["fold-c"] = At(FoldC, 3, 3, 3),
@@ -378,74 +378,6 @@ public static partial class Looks
     {
         s.Body(); s.Tier(2, H); s.Rect("+z", 0.4f, 0.3f, 1.6f, 1.3f, DK); s.Rect("+z", 0.55f, 0.75f, 1.45f, 0.85f, YEL);
         foreach (float z in new[] { 0.5f, 1.5f, 2.5f }) { s.Rect("+x", z - 0.08f, 0, z + 0.08f, H, YEL); s.Rect("+y", 0, z - 0.08f, W, z + 0.08f, YEL); }
-    }
-
-    /// <summary>Glass set flush in a hollow's mouth, with a highlight.</summary>
-    static void Glaze(Sheet s, float u0, float v0, float u1, float v1)
-    {
-        s.Pane("+z", R(u0, v0, u1, v1));
-    }
-
-    static void FabA(Sheet s, float W, float H, float D)
-    {
-        s.Body(Hole("+z", R(0.3f, 0.7f, 2.7f, 2.3f), 1.2f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP);
-        s.Rect("+z", 0.75f, 2.58f, 2.7f, 2.72f, YEL); s.Rect("+z", 0.3f, 0.36f, 1.7f, 0.5f, YEL, true);
-        s.Rect("+z", 1.95f, 0.27f, 2.7f, 0.59f, DP); s.Rect("+z", 2.0f, 0.31f, 2.65f, 0.55f, GLASS, true); Glaze(s, 0.3f, 0.7f, 2.7f, 2.3f);
-        s.Layer = -1;
-        s.Box(1.2f, 0.7f, 2.4f, 1.8f, 1.0f, 2.95f, DK);                                                          // plinth on the chamber floor
-        s.Moving = PartMotion.Pulse(1.2f);
-        s.Box(1.36f, 1.0f, 2.55f, 1.64f, 1.28f, 2.83f, YEL, true);                                            // the part on it, building up
-        foreach (var (a, b, c, d) in new[] { (0.3f, 0.55f, 1.2f, 1.36f), (2.7f, 2.45f, 1.8f, 1.64f) })        // left arm, right arm
-        {
-            s.Moving = null;
-            s.Box(MathF.Min(a, b), 1.55f, 2.7f, MathF.Max(a, b), 1.85f, 2.92f, LT);                             // shoulder, on the side wall
-            // The arm works: in towards the part and back, the finger reaching it at the arm's furthest in.
-            s.Moving = PartMotion.Slide(s.Vector(c > 1.5f ? 0.1f : -0.1f, 0, 0), 2.2f, a);
-            float into = c > 1.5f ? 0.12f : -0.12f;
-            s.Box(MathF.Min(b + into, c), 1.64f, 2.74f, MathF.Max(b + into, c), 1.76f, 2.88f, LT);              // upper arm, out of the shoulder
-            float e = c + (c > 1.5f ? 0.12f : -0.12f);
-            s.Box(MathF.Min(c, e), 1.1f, 2.74f, MathF.Max(c, e), 1.64f, 2.88f, LT);                             // forearm, down from it
-            float tip = d + (c > 1.5f ? 0.1f : -0.1f);
-            s.Box(MathF.Min(c, tip), 1.1f, 2.76f, MathF.Max(c, tip), 1.2f, 2.86f, YEL);                         // finger, touching the part at its furthest in
-        }
-        s.Moving = null;
-        s.Layer = 0;
-    }
-
-    static void FabB(Sheet s, float W, float H, float D)
-    {
-        var hs = s.Body(Enumerable.Range(0, 3).Select(i => Hole("+z", R(0.3f, 0.3f + i * 0.72f, 2.7f, 0.88f + i * 0.72f), 0.15f, 0x6f7886)).ToArray()); s.Tier(2, H);
-        s.Rect("+z", 0.75f, 2.58f, 1.75f, 2.72f, YEL); s.Rect("+z", 1.95f, 2.42f, 2.8f, 2.88f, DP); s.Rect("+z", 2.0f, 2.47f, 2.75f, 2.83f, GLASS, true);
-        for (int i = 0; i < 3; i++)
-        {
-            float v = 0.3f + i * 0.72f;
-            s.Moving = PartMotion.Pulse(0.9f + 0.35f * i);                                                          // status bands fill in turn
-            hs[i].Inlay(R(0.45f, v + 0.34f, 0.45f + new[] { 1.5f, 1.0f, 0.55f }[i], v + 0.46f), YEL, true);
-            s.Moving = null;
-            hs[i].Inlay(R(0.45f, v + 0.1f, 1.95f, v + 0.2f), DK);
-            for (int k = 0; k < 3; k++) hs[i].Inlay(R(2.1f + k * 0.17f, v + 0.1f, 2.2f + k * 0.17f, v + 0.46f), DK);
-        }
-    }
-
-    static void FabC(Sheet s, float W, float H, float D)
-    {
-        s.Body(Hole("+z", R(0.3f, 1.0f, 2.7f, 1.9f), 0.9f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.75f, 2.58f, 2.7f, 2.72f, YEL);
-        for (int k = 0; k < 2; k++) s.Rect("+z", 0.9f, 2.08f + k * 0.18f, new[] { 2.7f, 1.9f }[k], 2.18f + k * 0.18f, YEL, true);
-        s.Rect("+z", 0.3f, 0.32f, 1.4f, 0.86f, DK); s.Rect("+z", 1.6f, 0.32f, 2.7f, 0.86f, DK); s.Rect("+z", 1.7f, 0.4f, 2.6f, 0.78f, GLASS, true); Glaze(s, 0.3f, 1.0f, 2.7f, 1.9f);
-        s.Layer = -1; s.Box(0.3f, 1.0f, 2.35f, 2.7f, 1.12f, 2.95f, LT);                                        // bed, wall to wall on the floor
-        int n = 0;
-        foreach (var (x, w, h) in new[] { (0.7f, 0.2f, 0.1f), (1.45f, 0.3f, 0.2f), (2.1f, 0.34f, 0.3f) })
-        {
-            s.Moving = PartMotion.Slide(s.Vector(0.08f, 0, 0), 1.1f, n);                                            // the part steps along the bed
-            s.Box(x, 1.12f, 2.52f, x + w, 1.12f + h, 2.52f + w, YEL, true);
-            s.Moving = PartMotion.Slide(s.Vector(0, 0.06f, 0), 2.4f, n++);                                          // the tool rises and falls
-            s.Box(x + w / 2 - 0.05f, 1.18f + h + 0.06f, 2.6f, x + w / 2 + 0.05f, 1.89f, 2.7f, LT);               // up into its collar
-        }
-        s.Moving = null;
-        // The tools hang from the chamber roof on fixed collars, so the moving tools never leave it.
-        foreach (var (x, w, _) in new[] { (0.7f, 0.2f, 0.1f), (1.45f, 0.3f, 0.2f), (2.1f, 0.34f, 0.3f) })
-            s.Box(x + w / 2 - 0.07f, 1.84f, 2.58f, x + w / 2 + 0.07f, 1.9f, 2.72f, DK);
-        s.Layer = 0;
     }
 
     /// <summary>A drum mouth: two spiked drums turning against each other, their spike rings interleaved (owner, 12 Dec: "The decon, and the drills need spikes").</summary>

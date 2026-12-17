@@ -110,6 +110,9 @@
       {"id": "b", "name": "B", "look": "fabricator-b"},
       {"id": "c", "name": "C", "look": "fabricator-c"}
     ],
+    "portable-fabricator": [
+      {"id": "a", "name": "A", "look": "fabricator-portable"}
+    ],
     "deconstructor": [
       {"id": "a", "name": "A", "look": "decon-a"},
       {"id": "b", "name": "B", "look": "decon-b"}
