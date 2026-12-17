@@ -340,7 +340,7 @@ public static class PoiFactory
         var inst = new PoiInstance
         {
             Layout = layout, State = state, SpawnSeed = spawnSeed, Blocks = layout.Blocks.Clone(),
-            HasCore = layout.Family.HasCore(state), World = world,
+            HasCore = layout.Family.HasCore(state), World = world, Occupancy = occupancy,
         };
         inst.Age = PoiInstance.AgeFor(layout.Family, state, layout.Extras.InSpace);
         inst.Ruin = world?.Ruin ?? RuinAge.Fallback;

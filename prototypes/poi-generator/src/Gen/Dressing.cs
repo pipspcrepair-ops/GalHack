@@ -143,9 +143,10 @@ public static class Dressing
 
     /// <summary>
     /// A cache's tier: the place's rarity, how deep and dangerous its storey is, and what kind of
-    /// container it is (side cache, vault, hidden stash). Higher tiers roll rarer items.
+    /// container it is (side cache, vault, hidden stash). Higher tiers roll rarer items, and danger pays: a place the Bloom took
+    /// rolls one tier up, a place someone fights to keep two (owner, 16 Dec: "exploring and raiding is where a lot of the fun lives").
     /// </summary>
-    public static int CacheTier(PoiInstance inst, LootCache cache)
+    public static int CacheTier(PoiLibrary lib, PoiInstance inst, LootCache cache)
     {
         int tier = (int)inst.Rarity;
         var lvl = Decay.LevelAt(inst.Layout, cache.Cell.Y);
@@ -156,16 +157,22 @@ public static class Dressing
         if (lvl.Depth >= 4) tier++;
         if (cache.InVault) tier += 1;
         if (cache.Secret) tier += 1 + (lvl.Depth >= 2 ? 1 : 0);
-        if (inst.State == PoiState.Infested) tier += 1;   // danger pays
+        tier += Held(lib, inst) ? 2 : inst.State == PoiState.Infested ? 1 : 0;
         return Math.Clamp(tier, 0, 6);
     }
+
+    /// <summary>Someone fights to keep it: its own guards are on duty, or a gang or a faction has taken it.</summary>
+    public static bool Held(PoiLibrary lib, PoiInstance inst) => OnDuty(lib, inst) || inst.Occupancy is { ByForce: true };
+
+    /// <summary>A working place's own guards: a faction's, or the old world's security, awake while there is power.</summary>
+    static bool OnDuty(PoiLibrary lib, PoiInstance inst) => inst.State == PoiState.Active && lib.Roster(inst.Family.Roster).Any(e => e.Kind == EnemyKind.Guard);
 
     static void Loot(PoiLibrary lib, PoiInstance inst, Rng rng)
     {
         var tags = new HashSet<string>(inst.Family.Tags);
         foreach (var cache in inst.Caches)
         {
-            cache.Tier = CacheTier(inst, cache);
+            cache.Tier = CacheTier(lib, inst, cache);
             var roomTags = new HashSet<string>(tags);
             var m = inst.Layout.Modules[cache.Module];
             if (lib.Rooms.TryGetValue(m.Purpose, out var def)) roomTags.UnionWith(def.Tags);
@@ -219,8 +226,6 @@ public static class Dressing
         var bloom = lib.Roster(Faction.Hollow.Id());
         var natives = bloom.Where(e => e.Kind == EnemyKind.Hollow).ToList();
         var fauna = lib.Roster("fauna");
-        // Owned places have their faction on duty; the old world's places have their dormant security, awake while powered.
-        bool owned = guards.Count > 0;
 
         // Spawn spots: the authored slots that are still clear, then any floor on the path.
         var spots = layout.Slots.Where(s => s.Kind == SlotKind.Spawn && nav.Standable(s.Cell) && inst.Blocks.Get(s.Cell).IsAir).Select(s => (s.Cell, s.Module)).ToList();
@@ -259,7 +264,7 @@ public static class Dressing
 
         switch (inst.State)
         {
-            case PoiState.Active when owned:
+            case PoiState.Active when OnDuty(lib, inst):
                 for (int i = 0; i < count; i++) { var d = rng.Pick(guards); Spawn(d, EnemyKind.Guard, d.Name, true); }
                 for (int i = 0; i <= Math.Min(2, (int)inst.Rarity) && vaultFloor.Count > 0; i++)
                 {
