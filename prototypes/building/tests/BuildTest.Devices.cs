@@ -267,11 +267,15 @@ public partial class BuildTest
         var styles = new Dictionary<string, int>
         {
             ["generator"] = 3, ["capacitor"] = 3, ["solar"] = 3, ["gyro"] = 3, ["hover"] = 3, ["gear"] = 1, ["door"] = 3, ["life-support"] = 3,
-            ["container"] = 3, ["deconstructor"] = 2, ["warp-drive"] = 3, ["fold-drive"] = 3, ["shield"] = 3,
-            ["scanner"] = 3, ["comms"] = 3, ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
+            ["container"] = 3, ["deconstructor"] = 2,
+            ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
         };
-        var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || t.Id.StartsWith("fabricator-t")).ToList();
-        var wrong = kinds.Where(t => t.StyleCount != (t.Id.StartsWith("fabricator-t") ? 1 : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
+        // Each tier its own look (owner, 17 Dec: "keep the look between tiers distinct"); warp A and fold C stay, second styles of their tier 2.
+        var tiers = new Dictionary<string, int> { ["fabricator-t1"] = 1, ["fabricator-t2"] = 1, ["fabricator-t3"] = 1, ["warp-drive-t1"] = 1, ["warp-drive-t2"] = 2, ["fold-drive-t1"] = 1, ["fold-drive-t2"] = 2 };
+        foreach (string line in new[] { "shield", "scanner", "comms" }) for (int i = 1; i <= 3; i++) tiers[$"{line}-t{i}"] = 1;
+        var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || tiers.ContainsKey(t.Id)).ToList();
+        var wrong = kinds.Where(t => t.StyleCount != (tiers.TryGetValue(t.Id, out int own) ? own : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
+        wrong.AddRange(Looks(kinds.Where(t => tiers.ContainsKey(t.Id))).GroupBy(t => t.Look).Where(g => g.Count() > 1).Select(g => $"{g.Key} on {string.Join(" and ", g.Select(Named))}"));
         Check(wrong.Count == 0 && styles.Keys.All(f => kinds.Any(t => t.Function == f)), $"every kind has its styles, every tier ({string.Join(", ", wrong)})");
 
         // Bores (owner, 13 Dec: "you need a hole in the barrel for bullets/rockets/projectiles to come out of. lasers don't"): a weapon whose
@@ -302,7 +306,8 @@ public partial class BuildTest
             {
                 "solar" => m == Bit(Dir.NegY),
                 "shield" => (m & Bit(Dir.NegY)) != 0 && (some & Bit(Dir.PosY)) == 0,
-                "fold-drive" when t.StyleName == "B" => m == Bit(Dir.NegY) && (some & Bit(Dir.PosY)) == 0,
+                "fold-drive" when t.Look == "fold-a" => m == (Bit(Dir.NegY) | Bit(Dir.PosY)),
+                "fold-drive" when t.Look == "fold-b" => m == Bit(Dir.NegY) && (some & Bit(Dir.PosY)) == 0,
                 "teleporter" when t.StyleName == "B" => m == (Bit(Dir.NegY) | Bit(Dir.PosY)),
                 "teleporter" when t.StyleName == "C" => m == Bit(Dir.NegY),
                 "hover" or "gear" => m == Bit(Dir.PosY),
@@ -320,11 +325,11 @@ public partial class BuildTest
         Check(seals.Count == 0, $"each style seals as the sheet labels it ({string.Join(", ", seals)})");
 
         var moves = new[] { "generator/a", "generator/c", "gyro/b", "gyro/c", "fabricator/a", "deconstructor/a", "deconstructor/b",
-            "warp-drive/a", "warp-drive/c", "fold-drive/a", "fold-drive/b", "scanner/a", "scanner/b", "drill/a", "drill/b", "drill/c", "mining-laser/a", "mining-laser/b",
+            "warp-a", "warp-c", "fold-a", "fold-b", "scanner-t1", "scanner-t2", "scanner-t3", "drill/a", "drill/b", "drill/c", "mining-laser/a", "mining-laser/b",
             "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
         bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;
-        var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList();
+        var still = Looks(kinds).Where(t => (moves.Contains(Kind(t)) || moves.Contains(t.Look)) && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList();
         Check(still.Count == 0, $"every kind the sheet says moves has a moving piece ({string.Join(", ", still)})");
 
         var (swept, outside) = Sweep(Looks(kinds));

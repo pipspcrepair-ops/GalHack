@@ -70,9 +70,9 @@ public static partial class Looks
         ["decon-a"] = At(DecA, 2, 2, 2), ["decon-b"] = At(DecB, 2, 2, 2),
         ["warp-a"] = At(WarpA, 5, 2, 3), ["warp-b"] = At(WarpB, 3, 2, 5), ["warp-c"] = At(WarpC, 3, 2, 5),
         ["fold-a"] = At(FoldA, 3, 3, 3), ["fold-b"] = At(FoldB, 3, 3, 3), ["fold-c"] = At(FoldC, 3, 3, 3),
-        ["shield-a"] = At(ShA, 3, 2, 3), ["shield-b"] = At(ShB, 3, 2, 3), ["shield-c"] = At(ShC, 3, 2, 3),
-        ["scanner-a"] = At(ScanA, 1, 1, 1) with { Even = "xz" }, ["scanner-b"] = At(ScanB, 1, 1, 1) with { Even = "xz" }, ["scanner-c"] = At(ScanC, 1, 1, 1) with { Even = "xz" },
-        ["comms-a"] = At(CommsA, 1, 3, 1), ["comms-b"] = At(CommsB, 1, 3, 1), ["comms-c"] = At(CommsC, 1, 3, 1),
+        ["shield-t1"] = Own(ShieldT1), ["shield-t2"] = Own(ShieldT2), ["shield-t3"] = Own(ShieldT3),
+        ["scanner-t1"] = Own(ScannerT1), ["scanner-t2"] = Own(ScannerT2), ["scanner-t3"] = Own(ScannerT3),
+        ["comms-t1"] = Own(CommsT1), ["comms-t2"] = Own(CommsT2), ["comms-t3"] = Own(CommsT3),
         ["drill-a"] = At(DrillA, 3, 3, 4) with { Spool = Worked }, ["drill-b"] = At(DrillB, 3, 3, 4) with { Spool = Worked }, ["drill-c"] = At(DrillC, 3, 3, 4) with { Spool = Worked },
         ["mining-laser"] = Own(Laser), ["mining-laser-b"] = Own(LaserSalvage),
         ["harvester-a"] = Own((s, W, H, D) => Harv(s, W, H, D, 'A')) with { Spool = Worked }, ["harvester-b"] = Own((s, W, H, D) => Harv(s, W, H, D, 'B')) with { Spool = Worked },
@@ -413,22 +413,23 @@ public static partial class Looks
     // ==================================================================== TRAVEL (blue)
     static void WarpA(Sheet s, float W, float H, float D)
     {
-        s.Body(Hole("+z", R(0.4f, 0.45f, W - 0.4f, 1.4f), 0.6f)); s.Tier(1, H); s.Rect("+z", 0.6f, 1.6f, W - 0.4f, 1.72f, BLU);
+        s.Body(Hole("+z", R(0.4f, 0.45f, W - 0.4f, 1.4f), 0.6f)); s.Tier(1, H); s.Rect("+z", 0.6f, 1.6f, W - 1.25f, 1.72f, BLU); s.Warn(s.TrueW - 0.15f, s.TrueH - 0.35f, 0.4f);
         s.Layer = -1;
         for (int i = 0; i < 7; i++) s.Box(0.7f + i * 0.57f, 0.45f, D - 0.45f, 0.9f + i * 0.57f, 1.4f, D - 0.15f, BLU, true, pulse: 1.6f + 0.25f * i); // coils, a running wave
         s.Layer = 0;
+        WarpSidesA(s);
     }
 
     static void WarpB(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(1, H); s.Display(0.3f, 0.55f, 2.7f, 1.35f).Gauge(Reading.Warp, 0.5f, 0.82f, 2.5f, 1.08f, BLU);
-        foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
+        s.Body(); s.Tier(1, H); s.Display(0.3f, 0.55f, 2.7f, 1.35f).Gauge(Reading.Warp, 0.5f, 0.82f, 2.5f, 1.08f, BLU); s.Warn(s.TrueW - 0.15f, s.TrueH - 0.35f, 0.4f);
+        WarpSidesB(s);
     }
 
     static void WarpC(Sheet s, float W, float H, float D)
     {
-        s.Body(new[] { 0.8f, 2.2f }.Select(cx => Hole("+z", s.Disc("+z", cx, 1.0f, 0.62f), 1.4f)).ToArray()); s.Tier(1, H);
-        foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
+        s.Body(new[] { 0.8f, 2.2f }.Select(cx => Hole("+z", s.Disc("+z", cx, 1.0f, 0.62f), 1.4f)).ToArray()); s.Tier(1, H); s.Warn(s.TrueW - 0.15f, s.TrueH - 0.35f, 0.4f);
+        WarpSidesC(s);
         foreach (float cx in new[] { 0.8f, 2.2f })
         {
             s.Layer = -1; s.Frustum(2, cx, 1.0f, 0.28f, 0.28f, 3.6f, 4.85f, 0xa3aec4, glowCap: BLU);           // coil core, fixed to the bore's back
@@ -440,25 +441,34 @@ public static partial class Looks
         s.Layer = 0;
     }
 
+    /// <summary>The crystal in its clamps, seen from all four sides (owner, 16 Dec): a floor and a roof on four corner posts, each opening eight-sided; the four sides don't seal, the top and bottom do.</summary>
     static void FoldA(Sheet s, float W, float H, float D)
     {
-        s.Body(Hole("+z", Octagon(0.6f, 0.35f, 2.4f, 2.75f, 0.3f), 1.1f));
+        const float lo = 0.35f, hi = 2.75f, a = 0.6f, b = 2.4f, c = 0.3f;
+        s.Box(0, 0, 0, W, lo, D, ST); s.Warn(s.TrueW - 0.08f, 0.175f, 0.28f); s.Box(0, hi, 0, W, H, D, ST);
+        foreach (float x in new[] { 0f, b }) foreach (float z in new[] { 0f, b }) s.Box(x, lo, z, x + a, hi, z + a, ST);
+        foreach (float n in new[] { 0f, b }) // the openings' cut corners
+            foreach (var (p, q) in new[] { (a, a + c), (b, b - c) })
+                foreach (var (v, w) in new[] { (lo, lo + c), (hi, hi - c) })
+                {
+                    s.Hull(ST, new Vector3(p, v, n), new Vector3(q, v, n), new Vector3(p, w, n), new Vector3(p, v, n + a), new Vector3(q, v, n + a), new Vector3(p, w, n + a)); // front and back
+                    s.Hull(ST, new Vector3(n, v, p), new Vector3(n, v, q), new Vector3(n, w, p), new Vector3(n + a, v, p), new Vector3(n + a, v, q), new Vector3(n + a, w, p)); // the flanks
+                }
+        s.Box(1.25f, lo, 1.25f, 1.75f, 0.7f, 1.75f, DK); s.Box(1.25f, 2.3f, 1.25f, 1.75f, hi, 1.75f, DK); // the clamps, on its floor and under its roof
+        s.Moving = PartMotion.Spin(s.Point(1.5f, 0, 1.5f), s.Axis(1), 0.7f);                              // the crystal turns, its glow pulsing
+        s.Frustum(1, 1.5f, 1.5f, 0.14f, 0.45f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Frustum(1, 1.5f, 1.5f, 0.45f, 0.14f, 1.5f, 2.3f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Moving = null;
+        s.Plane(0, 0, 0, W, H, D);
         foreach (float u in new[] { 0.28f, 2.5f }) s.Display(u, 0.71f, u + 0.22f, 2.29f).Gauge(Reading.Fold, u + 0.04f, 0.75f, u + 0.18f, 2.25f, BLU, true);
         s.Tier(1, H);
-        s.Rect("+x", 0.2f, 0.2f, 0.4f, 2.8f, DP); s.Rect("+x", 2.6f, 0.2f, 2.8f, 2.8f, DP);
-        s.Layer = -1;
-        s.Box(1.25f, 0.35f, 2.25f, 1.75f, 0.7f, 2.75f, DK);                                                    // lower clamp, on the niche floor
-        s.Moving = PartMotion.Spin(s.Point(1.5f, 0, 2.5f), s.Axis(1), 0.7f);                                       // the crystal turns, its glow pulsing
-        s.Frustum(1, 1.5f, 2.5f, 0.14f, 0.45f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
-        s.Frustum(1, 1.5f, 2.5f, 0.45f, 0.14f, 1.5f, 2.3f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
-        s.Moving = null;
-        s.Box(1.25f, 2.3f, 2.25f, 1.75f, 2.75f, 2.75f, DK);                                                     // upper clamp, under the niche roof
-        s.Layer = 0;
+        foreach (string face in new[] { "+z", "-z", "-x", "+x" }) s.Face(face, "the crystal in its clamps");
+        FoldClamps(s, 0.28f);
     }
 
     static void FoldB(Sheet s, float W, float H, float D)
     {
-        s.Box(0, 0, 0, W, 0.3f, D, ST); s.Display(0.56f, 0.06f, W - 0.26f, 0.24f).Gauge(Reading.Fold, 0.6f, 0.09f, W - 0.3f, 0.21f, BLU);
+        s.Box(0, 0, 0, W, 0.3f, D, ST); s.Display(0.56f, 0.06f, W - 0.66f, 0.24f).Gauge(Reading.Fold, 0.6f, 0.09f, W - 0.7f, 0.21f, BLU); s.Warn(s.TrueW - 0.1f, 0.3f, 0.5f);
         foreach (var (x, z) in new[] { (0f, 0f), (W - 0.25f, 0f), (0f, D - 0.25f), (W - 0.25f, D - 0.25f) }) s.Box(x, 0.3f, z, x + 0.25f, H, z + 0.25f, DP);
         foreach (var (x0, z0, x1, z1) in new[] { (0.25f, 0f, W - 0.25f, 0.25f), (0.25f, D - 0.25f, W - 0.25f, D), (0f, 0.25f, 0.25f, D - 0.25f), (W - 0.25f, 0.25f, W, D - 0.25f) })
             s.Box(x0, H - 0.25f, z0, x1, H, z1, MID);                                                       // top frame, post to post
@@ -467,88 +477,14 @@ public static partial class Looks
         s.Frustum(1, 1.5f, 1.5f, 0.3f, 0.85f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
         s.Frustum(1, 1.5f, 1.5f, 0.85f, 0.1f, 1.5f, 2.6f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
         s.Moving = null;
+        foreach (string face in new[] { "+z", "-z", "-x", "+x", "+y" }) s.Face(face, "the crystal in its socket");
+        FoldClamps(s, 0.4f, top: false);
     }
 
     static void FoldC(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(1, H);
-        for (int i = 0; i < 3; i++)
-        {
-            float v = 0.3f + i * 0.82f;
-            var dia = new[] { (1.6f, v), (2.5f, v + 0.35f), (1.6f, v + 0.7f), (0.7f, v + 0.35f) };
-            s.Decal("+z", dia, BLU, true); s.Decal("+x", dia.Select(p => (p.Item1 - 0.1f, p.Item2)).ToArray(), DK);
-        }
-    }
-
-    // ==================================================================== DEFENCE (cyan)
-    static void Plinth(Sheet s, float W, float D, float h)
-    {
-        s.Box(0, 0, 0, W, h, D, ST); s.Tier(2, h); s.Display(0.76f, h * 0.25f - 0.04f, W - 0.16f, h * 0.25f + 0.18f).Gauge(Reading.Shield, 0.8f, h * 0.25f, W - 0.2f, h * 0.25f + 0.14f, CYN);
-    }
-
-    static void ShA(Sheet s, float W, float H, float D)
-    {
-        Plinth(s, W, D, 1.0f); s.Frustum(1, 1.5f, 1.5f, 1.2f, 0.9f, 1.0f, 1.45f, CYN, keep: 1.0f); s.Frustum(1, 1.5f, 1.5f, 0.9f, 0.35f, 1.45f, 1.9f, 0x8fe6ef, keep: 1.0f);
-    }
-
-    static void ShB(Sheet s, float W, float H, float D)
-    {
-        Plinth(s, W, D, 0.6f); s.Frustum(1, 1.5f, 1.5f, 0.45f, 0.2f, 0.6f, 1.8f, 0xb7c8cc); s.Frustum(1, 1.5f, 1.5f, 0.18f, 0, 1.8f, 2.0f, CYN);
-        foreach (float t in new[] { 0.9f, 1.25f, 1.6f }) s.Frustum(1, 1.5f, 1.5f, 0.47f - (t - 0.6f) * 0.21f, 0.46f - (t - 0.6f) * 0.21f, t, t + 0.06f, CYN, caps: false);
-    }
-
-    static void ShC(Sheet s, float W, float H, float D)
-    {
-        Plinth(s, W, D, 1.0f);
-        foreach (var (cx, cz) in new[] { (0.8f, 0.8f), (2.2f, 0.8f), (1.5f, 2.2f) }) { s.Frustum(1, cx, cz, 0.36f, 0.2f, 1.0f, 1.7f, LT, 12); s.Frustum(1, cx, cz, 0.2f, 0.12f, 1.7f, 1.95f, CYN, 12); }
-    }
-
-    // ==================================================================== SENSORS (white)
-    static void ScanA(Sheet s, float W, float H, float D)
-    {
-        s.Box(0.3f, 0, 0.3f, 0.7f, 0.18f, 0.7f, DP); s.Frustum(1, 0.5f, 0.5f, 0.08f, 0.08f, 0.18f, 0.5f, DK, 10);
-        s.Moving = PartMotion.Spin(s.Point(0.5f, 0, 0.5f), s.Axis(1), 0.8f);                                       // the dish turns
-        s.Frustum(1, 0.5f, 0.5f, 0.12f, 0.46f, 0.5f, 0.75f, 0xc3cad5, keep: 0.5f); s.Frustum(1, 0.5f, 0.5f, 0.04f, 0.04f, 0.75f, 0.95f, WHT, 8, keep: 0.5f);
-        s.Moving = null;
-    }
-
-    static void ScanB(Sheet s, float W, float H, float D)
-    {
-        s.Box(0.3f, 0, 0.3f, 0.7f, 0.2f, 0.7f, DP); s.Frustum(1, 0.5f, 0.5f, 0.08f, 0.08f, 0.2f, 0.6f, DK, 10);
-        // The bar sweeps round: its ends reach 0.45 out from the mast, so it is cut to the circle that stays in the box.
-        s.Moving = PartMotion.Spin(s.Point(0.5f, 0, 0.5f), s.Axis(1), 1.4f);
-        s.Box(0.07f, 0.6f, 0.38f, 0.93f, 0.86f, 0.62f, 0xc3cad5); s.Rect("+z", 0.06f, 0.06f, 0.8f, 0.2f, WHT);
-        s.Moving = null;
-    }
-
-    static void ScanC(Sheet s, float W, float H, float D)
-    {
-        s.Box(0.25f, 0, 0.25f, 0.75f, 0.2f, 0.75f, DP); s.Frustum(1, 0.5f, 0.5f, 0.1f, 0.1f, 0.2f, 0.36f, DK, 10);
-        static float Rr(float y) => MathF.Sqrt(MathF.Max(0f, 0.09f - (y - 0.62f) * (y - 0.62f)));
-        for (int k = 0; k < 6; k++) { float y0 = 0.32f + 0.1f * k, y1 = y0 + 0.1f; s.Frustum(1, 0.5f, 0.5f, Rr(y0), Rr(y1), y0, y1, k == 3 ? WHT : 0xc9d0da, 16, keep: 0.32f); }
-    }
-
-    static void Mast(Sheet s) { s.Box(0.25f, 0, 0.25f, 0.75f, 0.25f, 0.75f, DP); s.Frustum(1, 0.5f, 0.5f, 0.11f, 0.07f, 0.25f, 2.85f, DK, 12); }
-    static void Tip(Sheet s) => s.Frustum(1, 0.5f, 0.5f, 0.1f, 0.1f, 2.85f, 3.0f, WHT, 8, glowCap: WHT, keep: 2.85f);
-
-    static void CommsA(Sheet s, float W, float H, float D)
-    {
-        Mast(s);
-        foreach (var (y, half) in new[] { (1.1f, 0.44f), (1.7f, 0.34f), (2.3f, 0.24f) }) s.Box(0.5f - half, y, 0.38f, 0.5f + half, y + 0.1f, 0.62f, MID);
-        Tip(s);
-    }
-
-    static void CommsB(Sheet s, float W, float H, float D)
-    {
-        Mast(s); s.Frustum(2, 0.5f, 2.0f, 0.1f, 0.42f, 0.5f, 0.8f, 0xc3cad5, 20, keep: 0.5f); s.Frustum(2, 0.5f, 2.0f, 0.04f, 0.04f, 0.8f, 0.96f, WHT, 8, keep: 0.5f); Tip(s);
-    }
-
-    static void CommsC(Sheet s, float W, float H, float D)
-    {
-        Mast(s); s.Box(0.08f, 1.6f, 0.52f, 0.92f, 2.7f, 0.64f, 0xc3cad5);
-        for (int i = 1; i < 4; i++) s.Rect("+z", i * 0.21f - 0.015f, 0.05f, i * 0.21f + 0.015f, 1.05f, DK);
-        for (int j = 1; j < 5; j++) s.Rect("+z", 0.05f, j * 0.22f - 0.015f, 0.79f, j * 0.22f + 0.015f, DK);
-        Tip(s);
+        s.Body(); s.Tier(1, H); s.Warn(s.TrueW - 0.15f, s.TrueH - 0.45f, 0.6f);
+        FoldSidesC(s);
     }
 
     // ==================================================================== TELEPORTER (violet)
@@ -1230,6 +1166,7 @@ public static partial class Looks
             _off = (_true - _drawn * _k) * 0.5f;
             Match tier = Regex.Match(t.Id, @"-t(\d)$");
             _tier = tier.Success ? int.Parse(tier.Groups[1].Value) : 0;
+            _warnings = Warnings(t).ToArray();
         }
 
         /// <summary>A sheet point in the type's box units.</summary>

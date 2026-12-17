@@ -110,7 +110,7 @@ void fragment() {
     IEnumerable<int> SideRow(Catalogue cat, BlockType t, string title, int style = 0, int SideH = SideH)
     {
         var s = new Structure(cat);
-        var (anchor, block) = LivingTest.At(s, t, Int3.Zero, Facing(t));
+        var (anchor, block) = LivingTest.At(s, t, Int3.Zero, Facing(t.Styles?[style] ?? t));
         block = Building.Make(s, t, rot: block.Rot, style: style);
         BlockType look = t.Styles?[style] ?? t;
         s.Set(anchor, block);

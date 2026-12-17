@@ -236,19 +236,20 @@ public static partial class Looks
 
             // ---- pieces lying in it
 
-            /// <summary>A hose or pipe through points (u, v, w in from the face), its corners rounded to <paramref name="bend"/>, its ends open against what they meet.</summary>
+            /// <summary>A hose or pipe through points (u, v, w in from the face), its corners rounded to <paramref name="bend"/>, its ends open against what they meet; its radius and bend in the recess's units, as a rod's.</summary>
             public Rec Hose(float r, uint col, float bend, params (float U, float V, float W)[] path)
             {
-                if (path.Min(p => p.W) - r < Least) throw new ArgumentException($"a hose {path.Min(p => p.W) - r} in from its face, past it");
-                foreach (List<Polygon> run in _s.Swept(path.Select(p => _s.ToTrue(On(p.U, p.V, p.W))).ToArray(), r, bend)) Add(run, col);
+                if (path.Min(p => p.W) - r * _unit / _inward < Least) throw new ArgumentException($"a hose {path.Min(p => p.W) - r * _unit / _inward} in from its face, past it");
+                foreach (List<Polygon> run in _s.Swept(path.Select(p => _s.ToTrue(On(p.U, p.V, p.W))).ToArray(), r * _unit, bend * _unit)) Add(run, col);
                 return this;
             }
 
             /// <summary>A cut piece lying in the recess: the hull of points (u, v, w in from the face).</summary>
-            public Rec Gem(uint col, params (float U, float V, float W)[] points)
+            public Rec Gem(uint col, params (float U, float V, float W)[] points) => Gem(col, false, points);
+            public Rec Gem(uint col, bool glow, params (float U, float V, float W)[] points)
             {
                 if (points.Min(p => p.W) < Least) throw new ArgumentException($"a cut piece {points.Min(p => p.W)} in from its face, past it");
-                Add(Geometry.ConvexHull(points.Select(p => On(p.U, p.V, p.W)).ToList()), col);
+                Add(Geometry.ConvexHull(points.Select(p => On(p.U, p.V, p.W)).ToList()), col, glow);
                 return this;
             }
 

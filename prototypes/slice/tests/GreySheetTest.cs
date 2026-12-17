@@ -118,6 +118,11 @@ public partial class GreySheetTest : Node
             foreach (int x in Fabricators()) yield return x;
             yield break;
         }
+        if (_only?.StartsWith("tiers:") == true)
+        {
+            foreach (int x in Tiers(_only[6..])) yield return x;
+            yield break;
+        }
         if (_only == "containers")
         {
             foreach (int x in Containers()) yield return x;
