@@ -734,9 +734,9 @@ def _star(radii, rot=0):
                  for i, r in enumerate(radii)])
 
 
-def a_life_support():
-    # Something alive, with a line in and a line out.
-    return [rect(-B, -50, 96, 28), rect(16, 22, 96, 28), circ(0, 0, 60)]
+def s_life_support():
+    # Air made here: no_air's three waves, not struck out, in its frame (owner, 17 Dec).
+    return [wave(y, -94, 94, 18, 28) for y in (-58, 0, 58)]
 
 
 def a_water():
@@ -1054,6 +1054,7 @@ RESTYLE = {
 SIGNS = [
     ("pressurised",      "Pressurised area",       "Void",    0, s_pressurised),
     ("no_air",           "No air beyond",          "Void",    3, s_no_air),
+    ("life_support",     "Life support",           "Void",    0, s_life_support),
     ("airlock",          "Airlock",                "Void",    0, s_airlock),
     ("bulkhead",         "Bulkhead door",          "Void",    0, a_bulkhead),
     ("suit",             "Suit required",          "Void",    2, s_suit),
@@ -1094,7 +1095,6 @@ SIGNS = [
     ("food_store",       "Food store",             "Life",    0, s_food_store),
     ("galley",           "Galley",                 "Life",    0, a_galley),
     ("water",            "Water",                  "Life",    0, a_water),
-    ("life_support",     "Life support",           "Life",    0, a_life_support),
     ("clone",            "Clone chamber",          "Life",    0, a_clone),
     ("quarters",         "Quarters",               "Life",    0, a_quarters),
     ("washroom",         "Washroom",               "Life",    0, a_washroom),
@@ -1299,7 +1299,7 @@ def sheets(masters: Path):
         d.text((x + 56, legend_y + 54), covers, font=font(14), fill="#555555")
     d.text((margin, legend_y + 96), "Bottom bar: no pips = a place.  One pip = take care.  Two = dangerous.  "
            "Three = lethal without protection.", font=font(20), fill=INK)
-    d.text((margin, legend_y + 126), "The 25 signs with the firmer frame are new in draft 3. "
+    d.text((margin, legend_y + 126), "The signs with the firmer frame are new in draft 3. "
            "Older signs stay as approved: see signs-restyle.png for proposed changes.", font=font(18), fill="#555555")
     sheet.save(ROOT / "sign-sheet.png", optimize=True)
 
