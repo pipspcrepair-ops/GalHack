@@ -2,7 +2,7 @@
 // "Alright, lets go with that"). A style is a per-placement choice of a device's form and seal only: its stats, size and id stay
 // its type's, and it is picked on the tile table as a shape is (the block's shape index holds it; a blueprint names it after the
 // id, as a shape: "block 0 0 0 generator-t2 b"). A block or blueprint that names no style is A.
-// Listed by a block's own id ("fabricator-t1": each tier its own machine), else by line (an id less its tier) or by function, every
+// Listed by a block's own id ("fabricator-t1": each tier its own look, owner, 17 Dec), else by line (an id less its tier) or by function, every
 // tier taking them, in tile order:
 //   id, name   its id in a blueprint and its name on a tile; a row with id a is A, the type itself, and comes first
 //   look       a drawn look (building's Looks.cs: the approved device sheet's scripts, followed closely), the sheet's front on
@@ -123,30 +123,46 @@
       {"id": "a", "name": "A", "look": "decon-a"},
       {"id": "b", "name": "B", "look": "decon-b"}
     ],
-    "warp-drive": [
-      {"id": "a", "name": "A", "look": "warp-a", "front": "-x"},
-      {"id": "b", "name": "B", "look": "warp-b"},
-      {"id": "c", "name": "C", "look": "warp-c"}
+    "warp-drive-t1": [
+      {"id": "a", "name": "A", "look": "warp-b", "was": ["b", "c"]}
     ],
-    "fold-drive": [
-      {"id": "a", "name": "A", "look": "fold-a"},
-      {"id": "b", "name": "B", "look": "fold-b"},
-      {"id": "c", "name": "C", "look": "fold-c"}
+    "warp-drive-t2": [
+      {"id": "a", "name": "A", "look": "warp-c", "was": ["c"]},
+      {"id": "b", "name": "B", "look": "warp-a", "front": "-x"}
     ],
-    "shield": [
-      {"id": "a", "name": "A", "look": "shield-a"},
-      {"id": "b", "name": "B", "look": "shield-b"},
-      {"id": "c", "name": "C", "look": "shield-c"}
+    "fold-drive-t1": [
+      {"id": "a", "name": "A", "look": "fold-a", "was": ["b", "c"]}
     ],
-    "scanner": [
-      {"id": "a", "name": "A", "look": "scanner-a"},
-      {"id": "b", "name": "B", "look": "scanner-b"},
-      {"id": "c", "name": "C", "look": "scanner-c"}
+    "fold-drive-t2": [
+      {"id": "a", "name": "A", "look": "fold-b"},
+      {"id": "b", "name": "B", "look": "fold-c", "was": ["c"]}
     ],
-    "comms": [
-      {"id": "a", "name": "A", "look": "comms-a"},
-      {"id": "b", "name": "B", "look": "comms-b"},
-      {"id": "c", "name": "C", "look": "comms-c"}
+    "shield-t1": [
+      {"id": "a", "name": "A", "look": "shield-t1", "was": ["b", "c"]}
+    ],
+    "shield-t2": [
+      {"id": "a", "name": "A", "look": "shield-t2", "was": ["b", "c"]}
+    ],
+    "shield-t3": [
+      {"id": "a", "name": "A", "look": "shield-t3", "was": ["b", "c"]}
+    ],
+    "scanner-t1": [
+      {"id": "a", "name": "A", "look": "scanner-t1", "was": ["b", "c"]}
+    ],
+    "scanner-t2": [
+      {"id": "a", "name": "A", "look": "scanner-t2", "was": ["b", "c"]}
+    ],
+    "scanner-t3": [
+      {"id": "a", "name": "A", "look": "scanner-t3", "was": ["b", "c"]}
+    ],
+    "comms-t1": [
+      {"id": "a", "name": "A", "look": "comms-t1", "was": ["b", "c"]}
+    ],
+    "comms-t2": [
+      {"id": "a", "name": "A", "look": "comms-t2", "was": ["b", "c"]}
+    ],
+    "comms-t3": [
+      {"id": "a", "name": "A", "look": "comms-t3", "was": ["b", "c"]}
     ],
     "drill": [
       {"id": "a", "name": "A", "look": "drill-a"},

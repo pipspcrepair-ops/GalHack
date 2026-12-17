@@ -346,11 +346,13 @@ public partial class FoldTest : Node
         SurfaceZone surface = c.Surface;
         if (!Check(_game.Zone == surface && _ship.Zone == surface && _game.Survivor.Seated == _ship && Flight.Crossings[^1].Audit.Count == 0,
                 $"down through its crossing onto {name}'s ground, seated, nothing lost ({_game.Zone.Name})")) yield break;
-        // On dry land, flat: the nearest such ground within a few km of where it came down.
-        Vector3 under = _ship.Body.Position.ToGodot();
-        Vector3 pad = new[] { 40f, 300f, 900f, 2000f, 4000f }.Select(d => OrbitTest.FlatSpot(surface, under, d)).FirstOrDefault(p => p.Y > 1f, OrbitTest.FlatSpot(surface, under, 40f));
+        // On dry land, flat: the nearest such ground to where it came down, however much of the world is sea.
+        Vector3 under = _ship.Body.Position.ToGodot(), pad = under;
+        int rings = (int)(surface.Planet.Width / 2 / 300);
+        if (!Check(Enumerable.Range(0, rings + 1).Any(k => OrbitTest.Flat(surface, under, k == 0 ? 40f : 300f * k, out pad)), $"{name} has dry, level ground to land on")) yield break;
+        GD.Print($"  (the landing spot: {pad}, {pad.DistanceTo(under with { Y = pad.Y }):F0} m from where it came down)");
         foreach (int x in _drive.Harness.Land(_ship, pad)) yield return x;
-        Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, the suit's air {_game.Suit.OxygenShare:P0})");
+        Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, {((_ship.Body.Position.ToGodot() - pad) with { Y = 0f }).Length():F0} m from the spot, the suit's air {_game.Suit.OxygenShare:P0})");
 
         // The world is the one in A's system, by its own rules; nothing of home's world shows.
         PlanetSurface.World.PlanetWorld start = _game.Surface.Planet, here = surface.Planet;

@@ -76,7 +76,7 @@ public partial class BuildTest
             s.Set(new Int3(along, 1, z) - Footprint.Box(t, Orientations.Identity).min, Building.Make(s, t, null, Orientations.Identity, style));
             along += t.Size.X + 1;
         }
-        foreach (var (id, style) in new[] { ("capacitor-t1", 0), ("capacitor-t1", 1), ("capacitor-t1", 2), ("generator-t1", 1), ("life-support-t1", 0), ("shield-t1", 0), ("warp-drive-t1", 1), ("fold-drive-t1", 0), ("fold-drive-t1", 1) }) Stand(id, style);
+        foreach (var (id, style) in new[] { ("capacitor-t1", 0), ("capacitor-t1", 1), ("capacitor-t1", 2), ("generator-t1", 1), ("life-support-t1", 0), ("shield-t1", 0), ("warp-drive-t1", 0), ("fold-drive-t1", 0), ("fold-drive-t2", 0) }) Stand(id, style);
         int wide = along;
         along = 0;
         for (int i = 0; i < 4; i++) Stand("capacitor-t4", i % 3, 8);
