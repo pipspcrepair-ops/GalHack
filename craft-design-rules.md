@@ -93,7 +93,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
 
 Each craft has a systems sheet. It lists each system, what the craft carries and whether that's enough, and a missing or short line fails the craft (owner, 14 Dec: "Yes, add all nine.").
 
-1. **Power:** the capacitors' output covers hovering, the strongest push one way, turning, shields recharging, Life Support and weapons firing, all together; the generators cover at least 1.5 times a steady hover at home gravity (16 Dec, root-fix-tasks.md T4.11). A craft with a drive carries the charge of a whole jump. A craft with a shield can fill it from nothing in one go while parked, on a full bank and its generators (17 Dec).
+1. **Power:** the capacitors' output covers hovering, the strongest push one way, turning, shields recharging, Life Support and weapons firing, all together; the generators cover at least 1.5 times a steady hover at home gravity (16 Dec, root-fix-tasks.md T4.11). A craft with a drive carries the charge of a whole jump. A craft with a shield can fill it from nothing in one go while parked, on a full bank and its generators (17 Dec; for craft we design, never a limit on what a player builds).
 2. **Cargo containers** for fuel and cargo, sized to the role.
 3. **Gyros** enough for the craft's mass and length.
 4. **Lift:** upward thrust to hover and take off on the heaviest worlds its role should reach. Hovercraft get enough hover plates for their mass.
