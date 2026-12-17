@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Items;
 using Godot;
 using Slice.Items;
+using Slice.Tools;
 using Slice.Ui;
 using WeatherKind = Weather.Model.WeatherKind;
 
@@ -28,8 +29,6 @@ public sealed partial class Staging
         for (int i = 0; i < own.Length; i++)
             foreach (int x in Play.ToToolbar(own[i], i + 1)) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
-        // Icons render a few a frame: wait for every one the screen shows.
-        foreach (int x in _drive.Wait(150)) yield return x;
         _game.Pack.Selected = 0;
         _game.Controls.Mouse = new Vector2(1300f, 780f); // off every slot, so no tooltip
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -64,14 +63,9 @@ public sealed partial class Staging
     {
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         ItemCatalogue items = _game.Zone.Data.Items;
-        ItemIcons icons = _game.Icons;
-        List<ItemDef> list = items.Items.Where(i => ItemModels.Has(i, out _)).OrderBy(i => icons.SourceOf(i)).ThenBy(i => i.Rarity).ThenBy(i => i.Id).ToList();
-        foreach (ItemDef item in list) icons.Get(item);
-        for (int i = 0; i < 900 && list.Any(item => icons.Rendered(item.Id) == null && !icons.Failed(item.Id)); i++)
-        {
-            foreach (ItemDef item in list) icons.Get(item);
-            yield return 0;
-        }
+        ItemIcons icons = ItemIcons.Shared;
+        var studio = new PictureStudio();
+        List<ItemDef> list = items.Items.Where(i => ItemModels.Has(i, out _)).OrderBy(i => studio.SourceOf(i)).ThenBy(i => i.Rarity).ThenBy(i => i.Id).ToList();
         string dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_args.GetValueOrDefault("out", "sheet.png"))) ?? ".", "raw");
         Directory.CreateDirectory(dir);
         var layer = new CanvasLayer { Layer = 200 };
@@ -85,7 +79,7 @@ public sealed partial class Staging
         layer.AddChild(grid);
         foreach (ItemDef item in list)
         {
-            Texture2D tex = icons.Rendered(item.Id);
+            Texture2D tex = icons.Get(item);
             var cell = new VBoxContainer();
             var frame = new PanelContainer();
             var tile = new ColorRect { Color = new Color("2b3548"), CustomMinimumSize = new Vector2(ItemIcons.Size * 2 + 12, ItemIcons.Size * 2 + 12) };
@@ -96,7 +90,7 @@ public sealed partial class Staging
                 tex.GetImage().SavePng(Path.Combine(dir, item.Id + ".png"));
             }
             cell.AddChild(frame);
-            cell.AddChild(new Label { Text = $"{item.Name}  ({icons.SourceOf(item)}{(tex == null ? ", NO ICON" : "")})", CustomMinimumSize = new Vector2(ItemIcons.Size * 2 + 12, 0) });
+            cell.AddChild(new Label { Text = $"{item.Name}  ({studio.SourceOf(item)}{(tex == null ? ", NO ICON" : "")})", CustomMinimumSize = new Vector2(ItemIcons.Size * 2 + 12, 0) });
             grid.AddChild(cell);
         }
         _game.AddChild(layer);

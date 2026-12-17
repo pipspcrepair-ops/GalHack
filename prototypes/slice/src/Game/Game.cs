@@ -269,7 +269,6 @@ public partial class Game : Node3D
                 case AudioStreamPlayer2D p: p.Stop(); break;
                 case AudioStreamPlayer3D p: p.Stop(); break;
             }
-        if (Slice.Ui.ItemIcons.Shared == Icons) Slice.Ui.ItemIcons.Shared = null;
         parent.RemoveChild(this);
         QueueFree();
         parent.AddChild(Next);
@@ -295,6 +294,7 @@ public partial class Game : Node3D
     {
         GD.Print($"world: {World}");
         WorldChoice world = World;
+        Slice.Ui.ItemIcons.Load();
         _findingFor = System.Diagnostics.Stopwatch.StartNew();
         _finding = System.Threading.Tasks.Task.Run(world.Place);
     }
@@ -406,10 +406,7 @@ public partial class Game : Node3D
         Local.Suit.Said += line => Say(line, Tones.Caution);
         Local.Pack.Storage.Changed += (id, n) => Notices.Item(id, data.Items.Item(id).Name, n);
         Slice.Items.ItemViews.Reset();
-        Icons = new Slice.Ui.ItemIcons { Name = "Icons" };
-        AddChild(Icons);
-        Icons.Setup(data.Items, data.Catalogue);
-        Slice.Ui.ItemIcons.Shared = Icons;
+        _ = Slice.Ui.ItemIcons.Shared; // (loading since Begin: in by now, and before play whatever)
         Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules);
         Builder = new BuildTool(Local, this);
         Builder.Said += Say;
@@ -474,9 +471,6 @@ public partial class Game : Node3D
 
     /// <summary>Roof, walls, lee and relief round the eye: what the weather's sound hears.</summary>
     public AmbientExposure Exposure { get; private set; }
-
-    /// <summary>Small 3D icons of items, each rendered once.</summary>
-    public Slice.Ui.ItemIcons Icons { get; private set; }
 
     /// <summary>The view's: the arms of the world the local sleeper is in (its shots in flight, stuck or set down, and what they meet).</summary>
     public Slice.Arms.ArmsHost Arms => Local.Body.Zone.Arms;

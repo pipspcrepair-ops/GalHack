@@ -106,6 +106,13 @@ public partial class BuildTest : Node
             IconSourceChecks();
         }
 
+        if (only == "icons")
+        {
+            // -- --only=icons: where the items' pictures come from, alone; no world.
+            IconSourceChecks();
+            yield break;
+        }
+
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
