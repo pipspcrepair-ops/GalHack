@@ -33,6 +33,8 @@ public sealed class SpaceSiteDef
     /// <summary>Only over a world with a main starport of this class (data: port a): its highport and yards. None: anywhere.</summary>
     public Starport Port = Starport.None;
     public bool IsWreck => Kind is "wreck" or "field" or "hulk" or "broken";
+    /// <summary>A wreck of a kind that had a warp drive: its holds carry the drive's metal (slice/data/orbit.json).</summary>
+    public bool HadWarp => IsWreck && Tags.Contains("warp_drive");
 }
 
 /// <summary>How a system's space is filled: how many places, how many of them wrecks, how dangerous.</summary>
@@ -56,6 +58,9 @@ public sealed class OrbitPoi
     public float RadiusKm, Bearing;
     public PoiState State;
     public ulong Seed;
+    /// <summary>Over its world, where a craft of thrusters reaches it: not by a moon, in a belt or out in deep space.</summary>
+    public bool Overhead => Over(Zone);
+    public static bool Over(string zone) => zone is "near" or "orbit";
     /// <summary>Held by a faction right now: its people are home and its core is live.</summary>
     public bool FactionHeld => Site.Held && State == PoiState.Active;
     public override string ToString() => $"{Site.Id} ({State}) in {Zone} at {RadiusKm:F0} km";
@@ -129,7 +134,8 @@ public static class OrbitPlacement
         ?? new OrbitTheme { Id = "default", Set = lib.SpaceSites.Select(s => (s.Id, 1f)).ToList() };
 
     /// <param name="port">The class of the main starport below, if known: its orbital works hang over it.</param>
-    public static List<OrbitPoi> Place(PoiLibrary lib, ulong systemSeed, Starport port = Starport.None)
+    /// <param name="drive">A wreck that had a warp drive hangs over its world whatever is rolled (it has no other way to a first one): where none does, one of its wrecks is such a one, by a roll of its own.</param>
+    public static List<OrbitPoi> Place(PoiLibrary lib, ulong systemSeed, Starport port = Starport.None, bool drive = false)
     {
         var theme = Theme(lib);
         var rng = new Rng(Hash.Of(systemSeed, 0x0B17UL));
@@ -139,15 +145,16 @@ public static class OrbitPlacement
         int wrecks = Math.Min(n, Math.Max(theme.WrecksMin, (int)MathF.Round(n * theme.WreckShare)));
         var result = new List<OrbitPoi>();
         float Weight((SpaceSiteDef Site, float Weight) s) => s.Weight / (1f + (int)s.Site.Rarity * (int)s.Site.Rarity * 0.6f);
-        void Add(List<(SpaceSiteDef Site, float Weight)> from)
+        OrbitPoi? Roll(Rng rng, List<(SpaceSiteDef Site, float Weight)> from, bool overhead = false)
         {
             int k = rng.PickWeighted(from.Select(Weight).ToList());
-            if (k < 0) return;
+            if (k < 0) return null;
             var site = from[k].Site;
+            List<string> zones = overhead ? site.Zones.FindAll(OrbitPoi.Over) : site.Zones;
             PoiState state = site.IsWreck ? (rng.Chance(0.1f) ? PoiState.Infested : PoiState.Abandoned)
                 : site.Held && rng.Chance(0.7f) ? PoiState.Active
                 : rng.Chance(0.5f) ? PoiState.Abandoned : PoiState.Ruined;
-            string zone = site.Zones.Count == 0 ? "orbit" : site.Zones[rng.Below(site.Zones.Count)];
+            string zone = zones.Count == 0 ? "orbit" : zones[rng.Below(zones.Count)];
             float radius = zone switch
             {
                 "near" => rng.Range(200f, 2000f),
@@ -156,12 +163,24 @@ public static class OrbitPlacement
                 "belt" => rng.Range(2e6f, 9e6f),
                 _ => rng.Range(1e7f, 5e7f),
             };
-            result.Add(new OrbitPoi { Site = site, Zone = zone, RadiusKm = radius, Bearing = rng.Range(0f, 360f), State = state, Seed = rng.Next() });
+            return new OrbitPoi { Site = site, Zone = zone, RadiusKm = radius, Bearing = rng.Range(0f, 360f), State = state, Seed = rng.Next() };
+        }
+        void Add(List<(SpaceSiteDef Site, float Weight)> from)
+        {
+            if (Roll(rng, from) is { } poi) result.Add(poi);
         }
         var wreckSet = set.Where(s => s.Site.IsWreck).ToList();
         var otherSet = set.Where(s => !s.Site.IsWreck).ToList();
         for (int i = 0; i < wrecks && wreckSet.Count > 0; i++) Add(wreckSet);
         for (int i = wrecks; i < n && otherSet.Count > 0; i++) Add(otherSet);
+        if (drive && !result.Any(p => p.Overhead && p.Site.HadWarp))
+        {
+            var own = new Rng(Hash.Of(systemSeed, 0x0D21UL));
+            int at = own.Below(Math.Max(1, wrecks));
+            if (Roll(own, wreckSet.Where(s => s.Site.HadWarp && s.Site.Zones.Exists(OrbitPoi.Over)).ToList(), overhead: true) is { } wreck)
+                if (at < result.Count) result[at] = wreck;
+                else result.Add(wreck);
+        }
         // The great port's orbital works, dead or alive, over the world they served.
         foreach (SpaceSiteDef works in lib.SpaceSites.Where(s => s.Port != Starport.None && port >= s.Port)) Add(new List<(SpaceSiteDef Site, float Weight)> { (works, 1f) });
         return result;

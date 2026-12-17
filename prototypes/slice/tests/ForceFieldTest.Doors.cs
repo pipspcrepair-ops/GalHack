@@ -105,6 +105,7 @@ public partial class ForceFieldTest
         var swapped = new List<string>();
         var shut = Stands();
         double worst = 0, sum = 0, quiet = 0;
+        string late = "";
         int frames = 0;
         ulong from = FrameProbe.Cycles();
         void Frame(ref double most)
@@ -128,7 +129,9 @@ public partial class ForceFieldTest
                 for (int i = 0; i < 30; i++)
                 {
                     yield return 0;
+                    double before = worst;
                     Frame(ref worst);
+                    if (worst > before) late = $"{Named(at)} {(open ? "opening" : "shutting")}, frame {i}";
                     if (i != 12 && i != 29) continue;
                     Dictionary<ulong, ulong> now = Stands();
                     if (open && i == 29) Measure(at);
@@ -143,7 +146,7 @@ public partial class ForceFieldTest
         }
         Check(swapped.Count == 0, $"{doors.Count} doors, every style and size: shut, moving and open each is the same meshes on the same collision ({swapped.Count} changed: {string.Join(", ", swapped)})");
         Check(low.Count == 0, $"each stands open at least as high as the tallest person ({Wildlife.Figure.HeightCap} m) under a head a fiftieth of its height deep, its head, sill and jambs stopping a body where they are drawn ({string.Join("; ", low.Take(8))})");
-        Check(worst < 1000.0 / 60, $"no frame of their {doors.Count * 2} swings is late: the worst {worst:F1} ms, the mean {sum / frames:F1} ({s.BlockCount} blocks; standing still {quiet:F1} and {mean})");
+        Check(worst < 1000.0 / 60, $"no frame of their {doors.Count * 2} swings is late: the worst {worst:F1} ms ({late}), the mean {sum / frames:F1} ({s.BlockCount} blocks; standing still {quiet:F1} and {mean})");
 
         // Its leaf, posed as the shader poses it; and how far past the frame's edge it goes into that puts a point of it (less than nothing: short of it, in the doorway).
         static Vector3 Reach(MeshBuffers leaf, int i) => new(leaf.Move2[i * 4], leaf.Move2[i * 4 + 1], leaf.Move2[i * 4 + 2]);
@@ -161,9 +164,14 @@ public partial class ForceFieldTest
             Vector3 size = s.TypeOf(b).Size.ToVector3().ToGodot(), middle = s.CentreOf(at, b).ToGodot(), half = size * 0.5f + Vector3.One * 0.001f;
             ChunkMeshData drawn = ChunkMesher.Build(s, Structure.ChunkOf(at), colliders: false);
             if (!drawn.Own.TryGetValue(at, out MeshBuffers leaf)) { wrong.Add($"{Named(at)}: no leaf of its own"); continue; }
-            // Nothing of it stands still in the doorway: no still face, solid or glass, where the shut leaf is, and at half open and right open its panes too have left the way clear.
+            // Nothing of it stands still in the doorway: no still face, solid or glass, where the shut leaf is clear of the frame (its slots are the frame's), and at half open and right open its panes too have left the way clear.
             Vector3 lo = leaf.Vertices.Aggregate((a, p) => a.Min(p)) + Vector3.One * 0.02f, hi = leaf.Vertices.Aggregate((a, p) => a.Max(p)) - Vector3.One * 0.02f;
             (lo.Z, hi.Z) = (lo.Z - 0.03f, hi.Z + 0.03f);
+            var frame = s.LookOf(b).Parts.Where(p => !p.ClosedOnly).Select(p => (Lo: p.Min.ToGodot() * size, Hi: p.Max.ToGodot() * size)).ToList();
+            foreach (var f in frame.Where(f => f.Lo.Y < 0f && f.Hi.Y > 0f))
+                if (f.Hi.X < 0f) lo.X = MathF.Max(lo.X, middle.X + f.Hi.X + 0.02f); else if (f.Lo.X > 0f) hi.X = MathF.Min(hi.X, middle.X + f.Lo.X - 0.02f);
+            foreach (var f in frame.Where(f => f.Lo.X < 0f && f.Hi.X > 0f))
+                if (f.Hi.Y < 0f) lo.Y = MathF.Max(lo.Y, middle.Y + f.Hi.Y + 0.02f); else if (f.Lo.Y > 0f) hi.Y = MathF.Min(hi.Y, middle.Y + f.Lo.Y - 0.02f);
             foreach (MeshBuffers still in new[] { drawn.Opaque, drawn.Glass })
                 for (int t = 0; t < still.Indices.Count; t += 3)
                     if (new Aabb(lo, hi - lo).HasPoint((still.Vertices[still.Indices[t]] + still.Vertices[still.Indices[t + 1]] + still.Vertices[still.Indices[t + 2]]) / 3f)) { wrong.Add($"{Named(at)}: {(still == drawn.Glass ? "a pane" : "a piece")} of it stays in the doorway"); break; }
