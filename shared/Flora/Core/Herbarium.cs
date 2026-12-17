@@ -40,7 +40,10 @@ public sealed class Herbarium
     public IReadOnlyList<Plant> Plants => _plants;
 
     /// <summary>Nothing grows here.</summary>
-    public bool Barren => _plants.Count == 0;
+    public bool Barren => _plants.TrueForAll(p => Mineral(p.Family));
+
+    /// <summary>A family that is no plant, though it stands as one: crystal and ice, which need neither life nor air.</summary>
+    public static bool Mineral(PlantFamily f) => f is PlantFamily.Crystal or PlantFamily.Ice;
 
     /// <summary>The colour green land takes on this world (whatever its green is), or null where nothing grows.</summary>
     public Tone? Verdure => Barren ? null : Style.Leaves[0] * 1.08f;
@@ -76,17 +79,18 @@ public sealed class Herbarium
     {
         var dice = new Rng(Hash.Of(c.Seed, 0x464C4F52));
         var book = new Herbarium(c, RollStyle(c, dice));
-        if (c.Life <= 0f || c.Air <= 0f) return book;
+        bool dead = c.Life <= 0f || c.Air <= 0f;
 
         List<Habitat> all = habitats.ToList();
         var wanted = new SortedDictionary<PlantFamily, List<Habitat>>();
         foreach (Habitat h in all)
             foreach (PlantFamily f in h.Families.Distinct())
             {
+                if (dead && !Mineral(f)) continue;
                 if (!wanted.TryGetValue(f, out List<Habitat> list)) wanted[f] = list = new List<Habitat>();
                 list.Add(h);
             }
-        if (c.Life >= 0.3f) wanted[PlantFamily.Crop] = new List<Habitat>();
+        if (!dead && c.Life >= 0.3f) wanted[PlantFamily.Crop] = new List<Habitat>();
 
         foreach (var (family, homes) in wanted)
         {

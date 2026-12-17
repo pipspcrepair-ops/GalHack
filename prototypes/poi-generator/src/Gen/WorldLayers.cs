@@ -213,7 +213,8 @@ public sealed class WorldRoll
 
         /// <summary>
         /// What the body already was before any fall, by fact (its warmth: <c>temp</c>): the climate value naming it is rolled, where one
-        /// can stand. A climate value names a fact before its fall as <c>fact0</c>, or, naming none, as <c>fact</c>.
+        /// can stand. A climate value names a fact before its fall as <c>fact0</c>, or, naming none, as <c>fact</c>. And whether anything
+        /// lives on it (<c>life</c>: none, or some, how much still its type's).
         /// </summary>
         public readonly Dictionary<string, string> Facts = new();
 
@@ -462,7 +463,9 @@ public sealed class WorldRoll
         roll.Type = roll.One(LayerKind.Type);
         w.One(LayerKind.Air);
         w.One(LayerKind.Climate, given.Fits);
-        roll.Facts["life"] = w.Fork("life").Pick(roll.Type?.Allows.GetValueOrDefault("life") ?? new List<string> { "mid" });
+        var lives = roll.Type?.Allows.GetValueOrDefault("life") ?? new List<string> { "mid" };
+        string? alive = given.Facts.GetValueOrDefault("life"); // the body's own record over its type's
+        roll.Facts["life"] = alive == "none" ? "none" : w.Fork("life").Pick(alive == null || lives.All(l => l == "none") ? lives : lives.Where(l => l != "none").ToList());
         w.Many(LayerKind.Land, 2, 2);
 
         if (profile.Inhabited)

@@ -90,6 +90,8 @@ public sealed class PoiInstance
     public int GrowthWanted;
     /// <summary>The world it stands on, when placed on one: its tech levels decide the living's animals and gear.</summary>
     public WorldProfile? World;
+    /// <summary>Plants grow in the open where it stands (the layers' rule: its world has air and life). Off a world: they do.</summary>
+    public bool Grows => World?.Barred.Contains("plants") != true;
     /// <summary>The colours its world gives made things (set by <see cref="WorldPaint.Apply"/>), for anything dressed in it later: null off a world.</summary>
     public WorldPaint? Paint;
     /// <summary>"New on old": held by people of a higher level than the ruins round it (the world round it shows the old level).</summary>
@@ -367,13 +369,17 @@ public static class PoiFactory
                 if (!k.InVault || inst.Caches.Count(v => v.InVault) > 1) { inst.Blocks.Set(k.Cell, Block.Air); inst.Caches.Remove(k); }
         using (Prof.Time("aftermath")) StateTransforms.Aftermath(inst, rng.Fork("aftermath"));
         Structure.DropUntethered(inst.Blocks); // cables and tendrils always hang from something
+        // Where nothing grows, no weeds, moss, dead leaves or hedges, whatever plan or pass put them there.
+        if (!inst.Grows)
+            foreach (var (p, b) in inst.Blocks.Blocks().ToList())
+                if (b.Material == Material.Plant && b.Role is (Role.Debris or Role.Decor)) inst.Blocks.Set(p, Block.Air);
         // Repair after decay: anything the passes above left hanging in the air (a canopy cut off by a
         // ruin, a wall stub after the timber rotted) comes down. The flood fill in Spawn then checks the way in.
         var anchors = layout.Extras.InSpace ? LayoutCheck.StationAnchors(layout) : null;
         foreach (Int3 p in Structure.Floating(inst.Blocks, layout.Occupied, anchors, layout.Extras.Plain.Count > 0)) inst.Blocks.Set(p, Block.Air);
         Structure.DropUntethered(inst.Blocks);
         // A plain ruin's weeds and moss come last, on what's left.
-        if (layout.Extras.Plain.Count > 0 && state != PoiState.Active) StateTransforms.Overgrow(inst, rng.Fork("overgrow"));
+        if (inst.Grows && layout.Extras.Plain.Count > 0 && state != PoiState.Active) StateTransforms.Overgrow(inst, rng.Fork("overgrow"));
         if (state != PoiState.Active) StateTransforms.Rest(inst);
         // What the rest pass took down may have been all a strand hung from: it comes down too.
         Structure.DropUntethered(inst.Blocks);

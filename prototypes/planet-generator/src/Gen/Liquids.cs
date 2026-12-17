@@ -15,7 +15,7 @@ public enum Ph { Neutral, Acid, Alkaline }
 /// <summary>
 /// One liquid's facts (floorplan-refs/15-spaceengine-lessons.md rule 4): where it freezes and boils at a normal world's air (1 atm), K, its
 /// heat of boiling over the gas constant, K (how far its boiling point climbs under thicker air), whether it is acid or alkaline, whether
-/// it rises as damp and falls as rain and snow, and how brightly it glows.
+/// it rises as damp and falls as rain and snow, and how brightly it glows of itself.
 /// </summary>
 public readonly record struct LiquidKind(double FreezeK, double BoilK, double Latent, Ph Ph, bool Falls, float Glow)
 {
@@ -45,6 +45,16 @@ public static class Liquids
     };
 
     public static LiquidKind Get(Liquid liquid) => Table[(int)liquid];
+
+    /// <summary>How brightly alien life in a sea, lake or river makes it glow, against lava's 2.2 (owner, 16 Dec: "The properties of it, inluding the glow").</summary>
+    public const float LifeGlow = 0.25f;
+
+    /// <summary>How brightly a world's seas, lakes and rivers glow: their liquid's own fire, or the alien life in them.</summary>
+    public static float GlowOf(PlanetSpec spec)
+    {
+        LiquidKind kind = Get(spec.Sea.Liquid);
+        return kind.Falls && spec.Life == Life.Alien ? LifeGlow : kind.Glow;
+    }
 
     /// <summary>Where a runaway greenhouse starts, K (lessons 15 rule 1: 330 K), and the air at least that thick: a world past both has turned its water to sulphuric acid, as Venus.</summary>
     public const double RunawayK = 330, ThickAir = 1.4;

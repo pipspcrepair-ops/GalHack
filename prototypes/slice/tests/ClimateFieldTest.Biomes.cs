@@ -12,7 +12,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Biomes from the field, water and life (climate (b) slice 2; decisions.md "Climate bands from physics"), over the sky's own worlds:
-/// every band at least the floor wide where a world shows more than one; a temperate living world two or three bands where its sea level
+/// every band at least the floor wide where a world shows more than one; a temperate living world two to four bands (pine the fourth, where wet) where its sea level
 /// crosses a line between them; an extreme or dry
 /// dead world one, with frost or frozen ground where it is coldest; and a world of each climate label mapped small, medium and large,
 /// every cell with a biome, its picture coloured by biome (not height) to --maps=DIR.
@@ -34,14 +34,14 @@ public partial class ClimateFieldTest
         Check(thin.Count == 0, $"biomes: no band at sea level narrower than the floor ({ClimateField.FloorKm} km) on any of {worlds.Count} worlds, "
             + $"the narrowest {bands.Where(w => w.Of.Bands.Length > 1).Select(w => w.Of.NarrowestKm).DefaultIfEmpty(0).Min():F2} km{(thin.Count > 0 ? $"; {thin.Count} under, first {Line(thin[0].Spec)}" : "")}");
 
-        // A temperate living world whose sea level crosses a line between its bands (tundra's or jungle's) keeps two or three after the
+        // A temperate living world whose sea level crosses a line between its bands (tundra's or jungle's) keeps two to four after the
         // floor; one whose whole range lies between them (thick air's even warmth) is one band, as it should be.
         var temperate = bands.Where(w => w.Spec.Life == Life.Native && Label(w.Spec) == "temperate").ToList();
         var living = temperate.Where(w => ClimateField.Of(w.Spec).BandsKm(new[] { Archetypes.TundraC, Archetypes.JungleC }).Km.Count(k => k > 0) >= 2).ToList();
         GD.Print("-- temperate living worlds by bands: " + string.Join(", ", living.GroupBy(w => w.Of.Bands.Length).OrderBy(g => g.Key).Select(g => $"{g.Key} bands {g.Count()}"))
             + "; their bands: " + string.Join(", ", living.GroupBy(w => string.Join("/", w.Of.Bands)).OrderByDescending(g => g.Count()).Take(6).Select(g => $"{g.Key} {g.Count()}")) + " --");
-        var off = living.Where(w => w.Of.Bands.Length is < 2 or > 3).ToList();
-        Check(living.Count > 0 && off.Count == 0, $"biomes: every temperate world with life whose sea level crosses a line shows two or three bands at sea level after the floor: {living.Count - off.Count} of {living.Count} ({temperate.Count - living.Count} more inside one band){(off.Count > 0 ? $"; first not {Line(off[0].Spec)} ({string.Join("/", off[0].Of.Bands)})" : "")}");
+        var off = living.Where(w => w.Of.Bands.Length is < 2 or > 4).ToList();
+        Check(living.Count > 0 && off.Count == 0, $"biomes: every temperate world with life whose sea level crosses a line shows two to four bands at sea level after the floor: {living.Count - off.Count} of {living.Count} ({temperate.Count - living.Count} more inside one band){(off.Count > 0 ? $"; first not {Line(off[0].Spec)} ({string.Join("/", off[0].Of.Bands)})" : "")}");
 
         var dead = bands.Where(w => w.Spec.Life == Life.None && (Label(w.Spec) is "frozen" or "scorched" || ClimateWords.WaterIndex(Water(w.Spec)) <= 1)).ToList();
         bool One((Biome[] Bands, double) b) => b.Bands.Length == 1 || b.Bands.Length == 2 && b.Bands[0] is Biome.Frost or Biome.IceTundra;

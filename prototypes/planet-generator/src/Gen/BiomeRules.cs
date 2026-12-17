@@ -40,6 +40,12 @@ static class BiomeRules
     /// </summary>
     static readonly double[] LifeLines = { Archetypes.TundraC, Archetypes.JungleC };
 
+    /// <summary>
+    /// The yearly mean under which a forest is pine, °C: boreal forest stands where it is −5 to 5 °C (en.wikipedia.org/wiki/Taiga), tundra
+    /// past its cold end (<see cref="Archetypes.TundraC"/>), broadleaf past its warm one.
+    /// </summary>
+    const double PineC = 5;
+
     /// <summary>Ground steeper than this is the world's rock.</summary>
     const float SteepSlope = 0.75f;
 
@@ -51,7 +57,7 @@ static class BiomeRules
         PlanetSpec spec = map.Spec;
         Liquid liquid = spec.Sea.Liquid;
         LiquidKind kind = Liquids.Get(liquid);
-        Ladder ladder = Floored(map.Climate, LadderOf(map.Climate));
+        Ladder ladder = Pined(map.Climate, Floored(map.Climate, LadderOf(map.Climate)));
         // Snow where the world's liquid falls and freezes: its own snow, a dead world's snowfield.
         double snowLine = kind.Falls ? Math.Min(SnowC, kind.FreezeC) : double.NegativeInfinity;
         Biome snow = spec.Life == Life.None ? Biome.Snowfield : Biome.Snow;
@@ -165,6 +171,23 @@ static class BiomeRules
         return false;
     }
 
+    /// <summary>
+    /// A forest's cold part is pine (<see cref="PineC"/>): the settled ladder's forest band parted there, its other bands untouched. Where
+    /// one part would lie narrower than <see cref="ClimateField.FloorKm"/> at sea level the forest stays one, of the wider part's trees.
+    /// </summary>
+    static Ladder Pined(ClimateField field, Ladder ladder)
+    {
+        int forest = System.Array.IndexOf(ladder.Bands, Biome.Forest);
+        if (forest < 0 || forest > 0 && PineC <= ladder.Lines[forest - 1]) return ladder;
+        Ladder Whole() => ladder with { Bands = ladder.Bands.Select(b => b == Biome.Forest ? Biome.PineForest : b).ToArray() };
+        if (forest < ladder.Lines.Length && PineC >= ladder.Lines[forest]) return Whole();
+        var (lines, bands) = (ladder.Lines.ToList(), ladder.Bands.ToList());
+        lines.Insert(forest, PineC);
+        bands.Insert(forest, Biome.PineForest);
+        var (width, _, least) = field.BandsKm(lines);
+        return least >= ClimateField.FloorKm ? new(lines.ToArray(), bands.ToArray()) : width[forest] > width[forest + 1] ? Whole() : ladder;
+    }
+
     /// <summary>How far a line moves at a time while a band is widened to the floor, °C, and how far it may go at most (60 °C).</summary>
     const double StepC = 0.25;
     const int MaxSteps = 240;
@@ -172,7 +195,7 @@ static class BiomeRules
     /// <summary>A world's bands at sea level after its floor, the coldest first, and the narrowest's width, km (the proof reads them).</summary>
     public static (Biome[] Bands, double NarrowestKm) BandsOf(ClimateField field)
     {
-        Ladder ladder = Floored(field, LadderOf(field));
+        Ladder ladder = Pined(field, Floored(field, LadderOf(field)));
         var (width, _, least) = field.BandsKm(ladder.Lines);
         return (ladder.Bands.Where((_, b) => width[b] > 0).ToArray(), least);
     }

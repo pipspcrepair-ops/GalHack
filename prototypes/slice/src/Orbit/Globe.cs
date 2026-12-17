@@ -915,7 +915,7 @@ public partial class Globe : Node3D
         _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("glow_map"), ImageTexture.CreateFromImage(paint.Glow));
         _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("relief_map"), ImageTexture.CreateFromImage(paint.Relief));
         _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("lights_map"), ImageTexture.CreateFromImage(paint.Lights));
-        _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("day_glow"), look.LiquidGlow > 0 ? 0.9f : 0.5f);
+        _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("day_glow"), look.Lava ? 0.9f : 0.5f);
         _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("night_glow"), look.GlowingNights ? 2.5f : 1.4f);
         _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("radius"), radius);
         _ground.SetShaderParameter(PlanetSurface.Fx.Names.Of("map_size"), mapSize);

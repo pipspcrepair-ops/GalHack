@@ -92,7 +92,7 @@ public partial class OrbitView : Node3D
     {
         _planet.SetShaderParameter("albedo_map", albedo);
         _planet.SetShaderParameter("glow_map", glow);
-        _planet.SetShaderParameter("day_glow", look.LiquidGlow > 0 ? 0.9f : 0.5f);
+        _planet.SetShaderParameter("day_glow", look.Lava ? 0.9f : 0.5f);
         _planet.SetShaderParameter("night_glow", look.GlowingNights ? 2.5f : 1.4f);
         _clouds.SetShaderParameter("cloud_map", clouds);
         _atmosphere.SetShaderParameter("color", C(look.Atmosphere));

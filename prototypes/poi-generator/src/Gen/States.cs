@@ -406,7 +406,7 @@ public static partial class StateTransforms
             }
         }
         // Moss on what's left of the roofs.
-        foreach (var (p, _) in g.Blocks())
+        if (inst.Grows) foreach (var (p, _) in g.Blocks())
         {
             ref Block b = ref g.At(p);
             if (b.Role is Role.Roof or Role.Wall && g.Get(p + Int3.Up).IsAir && Hash.Of(103 + (uint)inst.SpawnSeed % 7, p.X >> 2, p.Y >> 2, p.Z >> 2) % 100 < 45 * wear)

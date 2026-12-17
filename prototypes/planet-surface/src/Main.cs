@@ -204,6 +204,7 @@ public partial class Main : Node3D
         _water.SetShaderParameter("deep", look.Deep);
         _water.SetShaderParameter("lava", look.Lava);
         _water.SetShaderParameter("glow", look.LiquidGlow);
+        _water.SetShaderParameter("shine", look.Shine);
         _water.SetShaderParameter("sea_map", world.SeaTexture());
         _water.SetShaderParameter("sea_mask", WorldMap.SeaFrom);
         _seaMaterial = (ShaderMaterial)_water.Duplicate();
