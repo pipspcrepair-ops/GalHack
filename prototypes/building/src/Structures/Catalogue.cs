@@ -371,6 +371,8 @@ public sealed class BlockType
     public bool IsTeleporter => Function == "teleporter";
     /// <summary>A cryopod: a sleeper's wake point that heals them slowly while they stand in it, its lid shut until it opens (the start bunker's pod made a block; owner, 25 Nov and 15 Dec).</summary>
     public bool IsCryopod => Function == "cryopod";
+    /// <summary>A healing booth: used from its front, it gives a sleeper all their health back at once, off its structure's bank; never a wake point (owner, 15 Dec).</summary>
+    public bool IsHealingBooth => Function == "healing-booth";
     /// <summary>A block that stands open or shut (<see cref="BlockFlags.Open"/>): a door, a cryopod's lid.</summary>
     public bool Opens => IsDoor || IsCryopod;
     public int Cells => Size.X * Size.Y * Size.Z;

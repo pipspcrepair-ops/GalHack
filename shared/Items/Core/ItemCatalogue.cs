@@ -411,10 +411,11 @@ public sealed class ItemCatalogue
         _ => 1,
     };
 
-    /// <summary>A tech-tree node (<c>{ "level", "cost", "parent", "tab" }</c>) under <paramref name="key"/>, or null if there is none.</summary>
+    /// <summary>A tech-tree node (<c>{ "level", "cost", "parent", "tab" }</c>, or <c>{ "found": true }</c>: no node, opened by holding one) under <paramref name="key"/>, or null if there is none.</summary>
     static Unlock ReadUnlock(JsonElement e, string where, string key = "unlock")
     {
         if (!e.TryGetProperty(key, out JsonElement u) || u.ValueKind != JsonValueKind.Object) return null;
+        if (DataJson.Bool(u, "found", false)) return new Unlock(1, 0, null, DataJson.Str(u, "tab", "structures")) { Found = true };
         int level = DataJson.Int(u, "level", 1), cost = DataJson.Int(u, "cost", 0);
         if (level < 1 || cost < 0) throw new InvalidDataException($"{where}: unlock level must be at least 1 and cost not negative");
         return new Unlock(level, cost, DataJson.Str(u, "parent", null), DataJson.Str(u, "tab", "misc"));

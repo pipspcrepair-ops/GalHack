@@ -978,7 +978,7 @@ public partial class BuildTest : Node
         // Every structure block (not deco, not a weapon) is on Structures and grows from the core.
         string Root(TechNode n) { while (n?.Unlock.Parent != null) n = fresh.Node(n.Unlock.Parent); return n?.Id; }
         bool Weapon(GalHack.Items.ItemDef item) => data.Catalogue.TryGetType(item.BlockId, out BlockType t) && t.Function is "weapon" or "turret"; // (a laser has no ammo)
-        var offTree = data.Items.Blocks.All.Where(b => b.Family != BlockFamily.Deco && !Weapon(b.Item))
+        var offTree = data.Items.Blocks.All.Where(b => b.Family != BlockFamily.Deco && !Weapon(b.Item) && !b.Unlock.Found)
             .Select(b => fresh.Node(b.Item.Id)).Where(n => n == null || n.Tab != "structures" || Root(n) != "core").Select(n => n?.Id ?? "?").ToList();
         Check(fresh.Node("core").Tab == "structures" && fresh.Node("core").Unlock.Parent == null && offTree.Count == 0,
             $"the core heads the Structures tab, every structure block on it and reached from the core{(offTree.Count > 0 ? ": not " + string.Join(", ", offTree) : "")}");

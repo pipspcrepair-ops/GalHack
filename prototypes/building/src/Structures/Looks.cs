@@ -81,6 +81,7 @@ public static partial class Looks
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
         ["cryopod"] = At(Cryopod, 1, 3, 1),
+        ["healing-arm"] = At(HealingArm, 1, 3, 1), ["healing-dispenser"] = At(HealingDispenser, 1, 3, 1), ["healing-frame"] = At(HealingFrame, 1, 3, 1),
     };
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
@@ -267,12 +268,12 @@ public static partial class Looks
 
     // ==================================================================== CONTROL (red)
     /// <summary>
-    /// A door: jambs, lintel and a 1 cm sill frame the leaf, set back <paramref name="depth"/> from each face, both faces alike,
+    /// A door: jambs, lintel and a 3 mm sill frame the leaf, set back <paramref name="depth"/> from each face, both faces alike,
     /// a lamp on the lintel. The leaf is two halves, its <paramref name="inlays"/> laid across both, that part where the look says: at
     /// the middle, each sliding into the jamb on its side, or at <paramref name="seam"/> metres up, the upper into the head and the
     /// lower into the sill, both there together (<see cref="PartMotion.Leaf"/>): the one thing drawn shut, moving and open. A
     /// <paramref name="window"/> is an opening right through the half it lies in, framed, with one clear sheet in it. The leaf closes
-    /// the doorway only while the door is shut; the sill trips nothing. The frame stays thin on every size (owner, 17 Dec:
+    /// the doorway only while the door is shut; the sill is a plate lying flat on the deck, which nothing walking through meets. The frame stays thin on every size (owner, 17 Dec:
     /// "thin the frames on the bigger doors too"): the head is a fiftieth of the door's height, right across, which on a 2 m door leaves just the
     /// tallest person's height under it, and a side is <paramref name="jamb"/> in true metres, less on a door narrower than the sheet. What is on
     /// the leaf is laid out over the opening that leaves. The lamp sits in the middle of the head: green while the structure has power, so a force
@@ -282,7 +283,7 @@ public static partial class Looks
         float? seam = null, (float X0, float Y0, float X1, float Y1)? window = null)
     {
         // (The sheet's own leaf is drawn jamb to jamb, and up to a head of a jamb and 10 cm.)
-        float side = MathF.Min(jamb, s.TrueX(jamb)), head = H / 50f, sill = s.TrueY(0.01f), top = H - head, taller = top / (H - jamb - 0.1f), wider = (W / 2 - side) / (W / 2 - jamb);
+        float side = MathF.Min(jamb, s.TrueX(jamb)), head = H / 50f, sill = s.TrueY(0.003f), top = H - head, taller = top / (H - jamb - 0.1f), wider = (W / 2 - side) / (W / 2 - jamb);
         float Wide(float x) => W / 2 + (x - W / 2) * wider;
         inlays = inlays.Select(i => i with { U0 = Wide(i.U0), V0 = i.V0 * taller, U1 = Wide(i.U1), V1 = i.V1 * taller }).ToArray();
         if (seam is float drawnAt) seam = drawnAt * taller;
@@ -1382,8 +1383,10 @@ public static partial class Looks
             return part;
         }
 
-        /// <summary>Sheet metres for a true length up the box (a 1 cm sill stays 1 cm on every size).</summary>
+        /// <summary>Sheet metres for a true length across the box (a thin jamb stays thin on every size).</summary>
         public float TrueX(float metres) => metres / _k.X;
+
+        /// <summary>Sheet metres for a true length up the box (a 3 mm sill stays 3 mm on every size).</summary>
         public float TrueY(float metres) => metres / _k.Y;
 
         /// <summary>Sets the box that face pieces (<see cref="Decal"/>) lie on, without drawing it.</summary>
@@ -1586,7 +1589,7 @@ public static partial class Looks
         // ---- on faces ---------------------------------------------------------------------------------------------------
 
         /// <summary>A box in sheet metres whose faces take decals and relief.</summary>
-        readonly record struct Slab(float X0, float Y0, float Z0, float X1, float Y1, float Z1);
+        internal readonly record struct Slab(float X0, float Y0, float Z0, float X1, float Y1, float Z1);
 
         /// <summary>A point of the last box's face, (u, v) from the face's lower left as seen from outside, w in from it.</summary>
         Vector3 OnFace(string face, float u, float v, float w = 0f) => OnFace(_on, face, u, v, w);
