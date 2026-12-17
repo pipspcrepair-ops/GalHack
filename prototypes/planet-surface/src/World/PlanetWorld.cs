@@ -25,6 +25,8 @@ public sealed partial class PlanetWorld
     public readonly WorldMap Map;
     public readonly GroundPalette Palette;
     public readonly PlanetTerrainSource Source;
+    /// <summary>The ground as everything but the start's bunker left it: what the bunker was sited on, and what is planned later reads, so nothing goes round it. <see cref="Source"/> itself on a world with none.</summary>
+    public readonly PlanetTerrainSource Laid;
     public readonly GalHack.Terrain.Ground Terrain;
     public readonly LandingSite Landing;
     public readonly IReadOnlyList<PoiSite> Pois;
@@ -181,7 +183,7 @@ public sealed partial class PlanetWorld
         return true;
     }
 
-    PlanetWorld(PlanetSpec spec, WorldProfile profile, WorldMap map, LandingSite landing, IReadOnlyList<PoiSite> pois, object around, PlanetTerrainSource source, double ms, PoiGenerator.Gen.WorldReading reading,
+    PlanetWorld(PlanetSpec spec, WorldProfile profile, WorldMap map, LandingSite landing, IReadOnlyList<PoiSite> pois, object around, PlanetTerrainSource laid, PlanetTerrainSource source, double ms, PoiGenerator.Gen.WorldReading reading,
         IReadOnlyList<PoiGenerator.Gen.Strike> blasts)
     {
         Spec = spec;
@@ -193,6 +195,7 @@ public sealed partial class PlanetWorld
         Pois = pois;
         Blasts = blasts ?? Array.Empty<PoiGenerator.Gen.Strike>();
         Source = source;
+        Laid = laid;
         Terrain = new GalHack.Terrain.Ground(source);
         // Its sky from its record: its star's light through its air, black space where it has none.
         Sky = SkySystem.For(spec);
@@ -283,13 +286,34 @@ public sealed partial class PlanetWorld
         times.Time("finishing: blasts", () => PoiSiting.Blast(pois, blasts, map.WidthMeters, map.HeightMeters));
         var source = times.Time("finishing: ground", () => new PlanetTerrainSource(map, stamps, anchors));
         FinishAround(spec, source, pois, around, times);
+        // Last of all, what brings its own ground (siting buried: the sleepers' bunker): sited on that finished ground, off everything laid
+        // on the world, and its block laid over it.
+        PlanetTerrainSource laid = source;
+        for (int n = 0; catalog != null && n < context.Set.Places.Length; n++)
+        {
+            PlanetTerrainSource ground = source;
+            bool Stands(double x, double z, float radius)
+            {
+                bool stands = false;
+                StandsAround(map, ground, around, x, z, radius, ref stands);
+                return stands;
+            }
+            if (PoiSiting.PlaceBuried(catalog, map, ground, landing, context, n, pois, Stands) is not { } last) continue;
+            last.Load = context.Load;
+            pois.Add(last);
+            // (Lists of their own: the ground it was sited on keeps what it was made from.)
+            stamps = new List<TerrainStamp>(stamps);
+            stamps.AddRange(last.Stamps);
+            anchors = new List<TerrainDigging.Terrain.PoiSite>(anchors) { new(last.Name, last.Footprint) };
+            source = times.Time("finishing: its ground", () => new PlanetTerrainSource(map, stamps, anchors) { Grounds = ground.Grounds });
+        }
         // What stands off a place's footprint goes by the real ground, now that it's known.
         foreach (PoiSite p in pois)
         {
             PoiSite site = p;
             site.Fit.Add(inst => PoiGenerator.Gen.StateTransforms.Settle(inst, (x, z) => source.SurfaceHeight(Mathx.WrapX(site.Origin.X + x + 0.5, source.Width), Mathx.Wrap(site.Origin.Z + z + 0.5, source.Height)) - site.Origin.Y, 3));
         }
-        var world = times.Time("finishing: world", () => new PlanetWorld(spec, profile, map, landing, pois, around, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(roll), blasts) { Depth = depth, Layers = roll, Library = catalog?.Library, Context = context });
+        var world = times.Time("finishing: world", () => new PlanetWorld(spec, profile, map, landing, pois, around, laid, source, watch.Elapsed.TotalMilliseconds, PoiGenerator.Gen.WorldReading.Of(roll), blasts) { Depth = depth, Layers = roll, Library = catalog?.Library, Context = context });
         // Its clock is its system's, whichever world of it this is.
         if (context.Share != null) world.Sky = world.Sky with { DayMinutes = context.Share.System.DayMinutes };
         context.Phase = "built";
@@ -302,6 +326,8 @@ public sealed partial class PlanetWorld
     /// <summary>Starts reading what the world round the places reads of the bare land (<paramref name="ahead"/>, given to <see cref="PlanAround"/>).</summary>
     static partial void ReadAhead(WorldMap map, PlanetTerrainSource bare, WorldProfile profile, ref object ahead);
     static partial void FinishAround(PlanetSpec spec, PlanetTerrainSource source, List<PoiSite> pois, object around, BuildTimes times);
+    /// <summary>Whether anything laid on a world being built stands within a distance of a point: its finished ground's stamps, and what stands on it round the places.</summary>
+    static partial void StandsAround(WorldMap map, PlanetTerrainSource ground, object around, double x, double z, float radius, ref bool stands);
 
     /// <summary>A world's profile as it is built: its roll, as its set and what a new game forced have it.</summary>
     public static WorldProfile ProfileOf(PlanetSpec spec, BuildContext context) =>
