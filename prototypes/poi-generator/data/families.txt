@@ -224,7 +224,7 @@ family precursor_vault
     grow corridor hall
 
 # The sleepers' bunker: the cryopod chamber every start wakes in (Requirements.Start wants one). Its rule, siting buried, finds
-# its site on the bare ground once the world's places stand (PlanetSurface's PoiSiting.Buried) and makes its own structure
+# its site on the finished ground once all else is laid (PlanetSurface's PoiSiting.Buried) and makes its own structure
 # there, set down by the game as the Sleepers' base: no generator's layout, and never rolled on any world, only wanted.
 family sleeper_bunker
   name Cryo Bunker
