@@ -59,6 +59,8 @@ public partial class OrbitTest : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        // Set-up: the sleeper's health kept full on the ground, where they build the Skiff by hand for minutes, in a blizzard too: this is about the flight.
+        if (_game is { InOrbit: false, Suit: { Dead: false } suit }) suit.Vitals.Health = suit.Sim.Data.Vitals.Health.Max;
         bool more;
         try
         {

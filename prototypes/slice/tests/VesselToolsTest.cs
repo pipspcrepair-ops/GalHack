@@ -607,12 +607,15 @@ public partial class VesselToolsTest : Node
         var (lo, hi) = shape.Bounds();
         float span = new Vector3(hi.X - lo.X + 1, hi.Y - lo.Y + 1, hi.Z - lo.Z + 1).Length() * shape.Grid.CellSize; // (the rig corner to corner)
         // (three trees at most, then three smaller plants: a crown hanging low over the rig's hull breaks as it sets down, topples, and is passed)
-        foreach (var candidate in plants.Where(f => TreeFx.IsTree(f.Kind)).Take(3).Concat(plants.Where(f => !TreeFx.IsTree(f.Kind)).Take(3)))
+        float Trunk(TerrainStreamer.PlantSighting f) => (_game.Zone.SpeciesOf(f.Plant)?.TrunkRadius ?? 0.4f) * f.Scale;
+        // (A low plant's arms stand as low as the rig's nose: it is set down clear of them, not only of the stem, so one its blades reach from there.)
+        float Off(TerrainStreamer.PlantSighting f) => TreeFx.IsTree(f.Kind) ? standoff : MathF.Max(standoff, (_game.Zone.SpeciesOf(f.Plant)?.CrownRadius ?? 0f) * f.Scale - Trunk(f) + 0.3f);
+        float reach = _game.Zone.Data.Rules.Working[front].Reach;
+        foreach (var candidate in plants.Where(f => TreeFx.IsTree(f.Kind)).Take(3).Concat(plants.Where(f => !TreeFx.IsTree(f.Kind) && Off(f) < reach - 0.2f).Take(3)))
         {
             tree = candidate;
-            trunk = (_game.Zone.SpeciesOf(tree.Plant)?.TrunkRadius ?? 0.4f) * tree.Scale;
-            // (A low plant's arms stand as low as the rig's nose: it is set down clear of them, not only of the stem.)
-            float clear = TreeFx.IsTree(tree.Kind) ? standoff : MathF.Max(standoff, (_game.Zone.SpeciesOf(tree.Plant)?.CrownRadius ?? 0f) * tree.Scale - trunk + 0.3f);
+            trunk = Trunk(tree);
+            float clear = Off(tree);
             // Every other tree and boulder round it felled, out past the rig's far end by a crown, so only this one stands in the
             // harvester's way and no crown reaches its hull (one broken by it topples).
             Clear(tree.Root, face + standoff + span + 10f, tree.Id);
