@@ -87,6 +87,51 @@ public partial class PoiTest
         Check(places > 0 && faults.Count == 0, $"faction bases keep their program, size, core vault (deep, low, away from the loot, reached, seen, cased only in glass) and guard: {faults.Sum(k => k.Value.Count)} faults in {places} places");
     }
 
+    /// <summary>
+    /// Raids pay (owner, 16 Dec): on one layout of every family with guards, the same caches hold two tiers up (six at most) while its
+    /// guards are on duty and while a gang has it, against the place standing empty. What a raid gives is printed, a component's average two a find.
+    /// </summary>
+    void HeldPays()
+    {
+        var rand = new Random();
+        int compared = 0, places = 0, taken = 0;
+        var wrong = new List<string>();
+        var gives = new Dictionary<string, (int Places, int Emitters, int Coils)>();
+        foreach (FamilyDef f in _lib.Laid.Where(f => _lib.Roster(f.Roster).Any(e => e.Kind == EnemyKind.Guard)))
+        {
+            Layout layout = PoiFactory.SpawnLayout(_lib, f, rand.Next(f.Variants.Count), f.Rarity, (ulong)rand.NextInt64(), new LayoutHints(Dirs.Horizontal[rand.Next(4)], null), out _);
+            if (layout == null) continue;
+            ulong spawn = (ulong)rand.NextInt64();
+            PoiInstance empty = PoiFactory.Spawn(_lib, layout, PoiState.Abandoned, spawn);
+            places++;
+            Gives("empty", empty);
+            Pays("on duty", PoiFactory.Spawn(_lib, layout, PoiState.Active, spawn));
+            if (!OccupancyLayer.Applies(f, PoiState.Abandoned)) continue;
+            taken++;
+            Pays("a gang's", PoiFactory.Spawn(_lib, layout, PoiState.Abandoned, spawn, null, new OccupancyRoll(Occupant.Gang)));
+
+            void Pays(string who, PoiInstance held)
+            {
+                Gives(who, held);
+                foreach (LootCache c in held.Caches)
+                    if (empty.Caches.FirstOrDefault(e => e.Cell == c.Cell && e.InVault == c.InVault && e.Secret == c.Secret) is { } e)
+                    {
+                        compared++;
+                        if (c.Tier != Math.Min(6, e.Tier + 2)) wrong.Add($"{f.Id} {who} tier {c.Tier} over {e.Tier}");
+                    }
+            }
+        }
+        void Gives(string who, PoiInstance p)
+        {
+            if (!p.Family.Tags.Contains("military")) return;
+            var g = gives.GetValueOrDefault(who);
+            gives[who] = (g.Places + 1, g.Emitters + p.Caches.Sum(c => c.Items.Count(i => i.Id == "field-emitter")), g.Coils + p.Caches.Sum(c => c.Items.Count(i => i.Id == "warp-coil")));
+        }
+        GD.Print($"    (military places: {string.Join("; ", gives.Select(g => $"{g.Key} {g.Value.Places} with {2f * g.Value.Emitters / g.Value.Places:F2} emitters and {2f * g.Value.Coils / g.Value.Places:F2} coils each"))})");
+        Check(places > 0 && taken > 0 && compared > places && wrong.Count == 0,
+            $"raids pay: {compared} caches of {places} places, {taken} of them in a gang's hands too, roll two tiers up while someone holds them ({wrong.Count} not{(wrong.Count > 0 ? ": " + string.Join(", ", wrong.Take(4)) : "")})");
+    }
+
     /// <summary>Whether a straight sight line from a standing eye to the core's middle passes only air, glass and the core.</summary>
     static bool Sees(BlockGrid g, Int3 eye, Int3 core)
     {
