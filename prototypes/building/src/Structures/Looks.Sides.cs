@@ -322,18 +322,24 @@ public static partial class Looks
             }
 
             /// <summary>Slats across the recess, each leaning out from its foot's far edge to its lip: a louvre.</summary>
-            public Rec Louvre(bool acrossU, float u0, float v0, float u1, float v1, int n, uint col = DK, float lip = 0.016f)
+            public Rec Louvre(bool acrossU, float u0, float v0, float u1, float v1, int n, uint col = DK, float lip = 0.016f) => Slats(acrossU, u0, v0, u1, v1, n, col, lip, 0.1f, 0.1f, 0.26f, 0.76f);
+
+            /// <summary>Ribs pressed across the recess, sloping both ways, their tops <paramref name="lip"/> in from its face: corrugated sheet, a shutter's slats.</summary>
+            public Rec Ribs(bool acrossU, float u0, float v0, float u1, float v1, int n, float lip, uint col = MID) => Slats(acrossU, u0, v0, u1, v1, n, col, lip, 0.14f, 0.3f, 0.7f, 0.86f);
+
+            /// <summary>n slats over a span, each from <paramref name="from"/> to <paramref name="to"/> of its pitch at its foot and <paramref name="a1"/> to <paramref name="b1"/> at its lip.</summary>
+            Rec Slats(bool acrossU, float u0, float v0, float u1, float v1, int n, uint col, float lip, float from, float a1, float b1, float to)
             {
                 float a0 = acrossU ? v0 : u0, p = ((acrossU ? v1 : u1) - a0) / n;
                 for (int i = 0; i < n; i++)
                 {
-                    float a = a0 + i * p + p * 0.1f, b = a + p * 0.66f;
-                    var cut = new[] { (T: a, W: lip), (T: a + p * 0.16f, W: lip), (T: b, W: Depth), (T: a, W: Depth) };
+                    float foot = a0 + i * p;
+                    var cut = new[] { (T: foot + p * a1, W: lip), (T: foot + p * b1, W: lip), (T: foot + p * to, W: Depth), (T: foot + p * from, W: Depth) };
                     Vector3 At((float T, float W) q, bool far) => acrossU ? On(far ? u1 : u0, q.T, q.W) : On(q.T, far ? v1 : v0, q.W);
                     Vector3 In(float t, float w) => acrossU ? Way(0, t, w) : Way(t, 0, w);
                     var slat = new List<Polygon>
                     {
-                        Relief.Facet(new[] { At(cut[3], false), At(cut[0], false), At(cut[0], true), At(cut[3], true) }, In(-1, 0)),
+                        Relief.Facet(new[] { At(cut[3], false), At(cut[0], false), At(cut[0], true), At(cut[3], true) }, In(-1, a1 > from ? 1 : 0)),
                         Relief.Facet(new[] { At(cut[0], false), At(cut[1], false), At(cut[1], true), At(cut[0], true) }, In(0, 1)),
                         Relief.Facet(new[] { At(cut[1], false), At(cut[2], false), At(cut[2], true), At(cut[1], true) }, In(1, 1)),
                         Relief.Facet(cut.Select(q => At(q, false)).ToArray(), acrossU ? Way(-1, 0, 0) : Way(0, -1, 0)),
