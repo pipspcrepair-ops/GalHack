@@ -557,3 +557,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On showing a low capacitor (17 Dec, in the Director's session): "We can even make the text red when it's below 5%"; "and the bar red too, if it has a guage"
 - On the greyed fabricator drawings, three styles at three tiers and the portable one (17 Dec, in Planning's session): "Those are good, but make the styles represent different tiers, not styles"
 - On cargo containers (17 Dec, in the designer's session): "The top of cargo containers need detail too btw"
+- On the portable fabricator's new drawing (17 Dec, in the designer's session): "I assume the displays are being removed from the portable fabricators entirely? I'm fine with that"
