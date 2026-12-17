@@ -617,7 +617,7 @@ public partial class GenTest : Node
                 while (spec.Airless);
                 WorldMap map = PlanetGenerator.Generate(spec);
                 wet.Count(map);
-                if (s < 4) wet.Stand(map, new Rng(Hash.Of(map.Spec.Seed, 0x706F6F6C)));
+                wet.Stand(map, new Rng(Hash.Of(map.Spec.Seed, 0x706F6F6C)));
                 if (s < 3) banks.Walk(map);
                 float[] f = Form(map, out Oklab? land);
                 worlds.Add((spec, ClimateWords.LabelOf(map.Climate.BaseC), f));
@@ -636,8 +636,9 @@ public partial class GenTest : Node
             wet.Stand(map, new Rng(Hash.Of(spec.Seed, 0x706F6F6C)));
         }
         wet.Judge();
-        // A living, wet world of each bigger size, for its banks.
+        // Living, wet worlds of each bigger size, for their banks: more where the first has few rivers, or no wide one.
         foreach (int km in new[] { 16, 64 })
+        for (int rolls = 0; rolls < 1 || rolls < 10 && !banks.Enough(km); rolls++)
         {
             PlanetSpec spec;
             do spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), (Archetype)(rng.Next(2) * 4), rng.Next(PlanetSpec.VariantCount), km);

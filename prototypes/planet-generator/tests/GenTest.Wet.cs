@@ -87,6 +87,9 @@ public partial class GenTest
     {
         readonly List<(int Km, float River, float Bank)> _walks = new();
 
+        /// <summary>Whether a size of world has walks enough to judge it by, wide rivers' among them all.</summary>
+        public bool Enough(int km) => _walks.Count(w => w.Km == km) >= 20 && _walks.Count(w => w.River > 15f) >= 5;
+
         /// <summary>Out from a few of a living world's rivers, at right angles from the drawn water's edge to the last of its bank, m.</summary>
         public void Walk(WorldMap map)
         {
