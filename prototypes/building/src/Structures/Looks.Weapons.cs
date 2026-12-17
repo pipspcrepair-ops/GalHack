@@ -597,7 +597,7 @@ public static partial class Looks
             }
             case "minigun":
                 s.Face(f, "drive motor and its gear");
-                s.On(f).Cut(0.1f, 0.05f, len - 0.1f, top, deep).Finned(true, v, 0.15f, 0.1f, 0.135f, 0.16f, 0.62f, 5, 0.045f).Rod(true, v, 0.15f, 0.05f, 0.62f, 0.74f, LT).Gear(0.92f, v, 0.12f, 0.035f, 12, 0.08f).Disc(0.92f, v, 0.05f, 0.125f, LT);
+                s.On(f).Cut(0.1f, 0.05f, len - 0.1f, top, deep).Finned(true, v, 0.15f, 0.1f, 0.135f, 0.16f, 0.62f, 5, 0.045f).Rod(true, v, 0.15f, 0.05f, 0.62f, 0.74f, LT).Gear(0.92f, v, 0.12f, 0.028f, 12, 0.08f).Disc(0.92f, v, 0.05f, 0.125f, LT);
                 break;
             case "flak" when right:
             {

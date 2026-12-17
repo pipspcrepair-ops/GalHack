@@ -77,7 +77,7 @@ public static partial class Looks
         Housing(s, W, H, 2, (int)MathF.Round(m * 2));
         ModeLights(s, "+x", 1.3f, 0.7f * H);
         s.Face("+z", "a ribbed barrel, its lens");
-        s.On("-z", "the barrel's rear mirror").At(0, 0, m).Hole(1, 1, 0.71f, 0.34f, HB, 36).Ring(1, 1, 0.62f, 0.67f, 0.08f).Ring(1, 1, 0.48f, 0.6f, 0.17f, MID).Ring(1, 1, 0.32f, 0.44f, 0.25f).Disc(1, 1, 0.26f, 0.14f, LT).Bolts(1, 1, 0.54f, 3, 0.075f, 0.3f, MathF.PI / 2);
+        s.On("-z", "the barrel's rear mirror").At(0, 0, m).Hole(1, 1, 0.71f, 0.34f, HB, 36).Ring(1, 1, 0.63f, 0.68f, 0.08f).Ring(1, 1, 0.48f, 0.6f, 0.17f, MID).Ring(1, 1, 0.32f, 0.44f, 0.25f).Disc(1, 1, 0.26f, 0.14f, LT).Bolts(1, 1, 0.54f, 3, 0.075f, 0.3f, MathF.PI / 2);
         foreach (float u in new[] { 0.16f, 1.84f }) s.On("-z").At(0, 0, m).Hole(u, 0.16f, 0.1f, 0.12f).Ring(u, 0.16f, 0.03f, 0.07f, 0.1f, LT, 16);
         s.On("-x", "the barrel in its window").Cut(0.42f, 0.45f, 1.88f, 1.55f, 0.32f).Finned(true, 1, 0.48f, 0.4f, 0.46f, 0.42f, 1.88f, 6, 0.07f, DK);
         s.On("+x", "its power unit's louvre").Cut(0.62f, 0.5f, 1.58f, 1.22f, 0.14f).Louvre(false, 0.66f, 0.5f, 1.54f, 1.22f, 7);
@@ -152,7 +152,7 @@ public static partial class Looks
         float c = H / 2;
         if (tier == 1)
         {
-            s.On("-z", "its chain, two sprockets").Cut(0.2f, 0.12f, W - 0.2f, H - 0.12f, 0.08f).Belt(0, 0.04f, 0.055f, LT, (0.62f, c, 0.24f), (2.3f, c, 0.15f)).Disc(0.62f, c, 0.24f, 0.04f, MID, 20).Disc(2.3f, c, 0.15f, 0.04f, MID, 14)
+            s.On("-z", "its chain, two sprockets").Cut(0.2f, 0.12f, W - 0.2f, H - 0.12f, 0.08f).Belt(0, 0.04f, 0.055f, LT, (0.62f, c, 0.24f), (2.3f, c, 0.15f)).Disc(0.62f, c, 0.245f, 0.04f, MID, 20).Disc(2.3f, c, 0.155f, 0.04f, MID, 14)
                 .Disc(0.62f, c, 0.08f, 0.07f, DK, 6).Disc(2.3f, c, 0.06f, 0.07f, DK, 6).Pad(1.2f, c - 0.1f, 1.75f, c + 0.1f, 0.05f);
             return;
         }

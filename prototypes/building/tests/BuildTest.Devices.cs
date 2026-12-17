@@ -431,11 +431,13 @@ public partial class BuildTest
             var pieces = t.Parts.Concat(t.Detail).SelectMany(p => Pieces(p).Select(g => (Motion: p.Motion is { Kind: not MotionKind.Pulse } m ? m : (PartMotion?)null, Faces: g))).ToList();
             if (pieces.Select(x => x.Motion).Distinct().Count() < 2) continue;
             bool spins = pieces.Any(x => x.Motion is { Kind: MotionKind.Spin or MotionKind.Slide });
-            // What turns in a recess is clear of the body the recess is cut in (a convex piece here, so whole): it is tried against what else stands in it.
+            // What turns in a recess is clear of the body the recess is cut in (a convex piece here, so whole): it is tried against what else stands in it, not its walls.
             var recesses = SideReading.Recesses(t, new List<string>());
             bool In(SideReading.Cut c, N.Vector3[][] piece) => piece.SelectMany(f => f).Select(q => (q + new N.Vector3(0.5f)) * size)
                 .All(q => N.Vector3.Min(q - c.Min, c.Max - q) is var m && MathF.Min(m.X, MathF.Min(m.Y, m.Z)) > -1e-3f);
-            var within = pieces.Select(x => recesses.FindIndex(c => In(c, x.Faces))).ToArray();
+            bool Walls(SideReading.Cut c, N.Vector3[][] piece) => piece.SelectMany(f => f).Select(q => (q + new N.Vector3(0.5f)) * size).ToList() is var at
+                && (at.Aggregate(N.Vector3.Min) - c.Min).Length() + (at.Aggregate(N.Vector3.Max) - c.Max).Length() < 2e-3f;
+            var within = pieces.Select(x => recesses.FindIndex(c => In(c, x.Faces) && !Walls(c, x.Faces))).ToArray();
             int yaws = aim != null ? 16 : 1, pitches = aim != null ? 7 : 1, turns = spins ? 5 : 1; // five turns: never a rotary's symmetry
             for (int pose = 0; pose < yaws * pitches * turns; pose++)
             {

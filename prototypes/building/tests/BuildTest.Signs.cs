@@ -59,7 +59,8 @@ public partial class BuildTest
                     var area = new Dictionary<int, float>();
                     foreach (Int3 chunk in s.Chunks.Keys.ToList())
                     {
-                        MeshBuffers m = ChunkMesher.Build(s, chunk).Opaque;
+                        ChunkMeshData made = ChunkMesher.Build(s, chunk);
+                        foreach (MeshBuffers m in made.Own.Values.Prepend(made.Opaque)) // (a turret's head is drawn apart)
                         for (int i = 0; i < m.Indices.Count; i += 3)
                         {
                             int a = m.Indices[i], b = m.Indices[i + 1], c = m.Indices[i + 2];
