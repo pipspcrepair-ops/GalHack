@@ -17,27 +17,34 @@ public static partial class ChunkMesher
 {
     const int Solid = 0, Cut = 1, Open = 2;
 
-    /// <summary>The cells round one, by their offset (each axis -1 to 1): what each fills and where it is crimped.</summary>
-    interface ICells { (byte Fill, byte Rim) At(Int3 off); }
+    /// <summary>The cells round one, each by the sum of the steps to it (<see cref="Steps"/>): what each fills and where it is crimped.</summary>
+    interface ICells { (byte Fill, byte Rim) At(int off); }
 
-    /// <summary>Round a cell of the chunk, from its arrays.</summary>
+    /// <summary>Round a cell of the chunk, from its arrays (held, since each thread has its own and finding them costs more than reading them).</summary>
     readonly struct PadCells : ICells
     {
+        readonly byte[] _fills, _rims;
         readonly int _c;
-        public PadCells(int c) => _c = c;
-        public (byte Fill, byte Rim) At(Int3 o) { int i = _c + o.X + o.Y * StrideY + o.Z * StrideZ; return (_fill[i], _rim[i]); }
+        public PadCells(int c) => (_fills, _rims, _c) = (_fill, _rim, c);
+        public (byte Fill, byte Rim) At(int o) => (_fills[_c + o], _rims[_c + o]);
     }
 
-    /// <summary>Round any cell of the structure: a device's far cells can lie past the chunk's border.</summary>
+    /// <summary>Round a cell past the chunk, where a device's far cells can lie: from the structure.</summary>
     readonly struct FarCells : ICells
     {
         readonly Structure _s;
         readonly Int3 _at;
         public FarCells(Structure s, Int3 at) => (_s, _at) = (s, at);
-        public (byte Fill, byte Rim) At(Int3 o) => _s.TryGet(_at + o, out Block b) ? (_s.Catalogue.FillMask(b), _s.Catalogue.RimMask(b)) : ((byte)0, (byte)0);
+        public (byte Fill, byte Rim) At(int o)
+        {
+            o += 1 + StrideY + StrideZ; // (each axis 0 to 2)
+            Int3 p = _at + new Int3(o % P - 1, o / P % P - 1, o / StrideZ - 1);
+            return _s.TryGet(p, out Block b) ? (_s.Catalogue.FillMask(b), _s.Catalogue.RimMask(b)) : ((byte)0, (byte)0);
+        }
     }
 
-    static int PadStep(Dir d) => d.Sign() * Stride[d.Axis()];
+    /// <summary>From a cell to the one past each of its faces, in the chunk's arrays.</summary>
+    static readonly int[] Steps = { 1, -1, StrideY, -StrideY, StrideZ, -StrideZ };
 
     /// <summary>What a cell leaves at its corner between two of its faces.</summary>
     static int Corner((byte Fill, byte Rim) cell, int d, int e)
@@ -49,8 +56,8 @@ public static partial class ChunkMesher
     /// <summary>The four cells round the edge between faces d and e of the middle cell: it, the one past d, the one past both, the one past e.</summary>
     static (int Own, int PastD, int Across, int PastE) Round<T>(in T cells, Dir d, Dir e) where T : struct, ICells
     {
-        int a = (int)d, b = (int)e;
-        return (Corner(cells.At(Int3.Zero), a, b), Corner(cells.At(d.Vec()), a ^ 1, b), Corner(cells.At(d.Vec() + e.Vec()), a ^ 1, b ^ 1), Corner(cells.At(e.Vec()), a, b ^ 1));
+        int a = (int)d, b = (int)e, pastD = Steps[a], pastE = Steps[b];
+        return (Corner(cells.At(0), a, b), Corner(cells.At(pastD), a ^ 1, b), Corner(cells.At(pastD + pastE), a ^ 1, b ^ 1), Corner(cells.At(pastE), a, b ^ 1));
     }
 
     /// <summary>Whether the groove in a cut corner (the first) opens on a cell that leaves its own open, straight on or through the cuts of the cells between; the rest in order round the edge.</summary>
@@ -69,7 +76,7 @@ public static partial class ChunkMesher
             int k = System.Numerics.BitOperations.TrailingZeroCount(met & ~asked), x = k & 1, y = k >> 1 & 1, z = k >> 2;
             asked |= 1 << k;
             int sides = 1 << ((int)d ^ x) | 1 << ((int)e ^ y) | 1 << ((int)f ^ z);
-            var (fill, rim) = cells.At(d.Vec() * x + e.Vec() * y + f.Vec() * z);
+            var (fill, rim) = cells.At(Steps[(int)d] * x + Steps[(int)e] * y + Steps[(int)f] * z);
             if ((fill & sides) != sides) return true;
             if (System.Numerics.BitOperations.PopCount((uint)(rim & sides)) >= 2) met |= 1 << (k ^ 1) | 1 << (k ^ 2) | 1 << (k ^ 4); // an edge of it here is cut
         }
@@ -158,34 +165,51 @@ public static partial class ChunkMesher
 
     /// <summary>
     /// The plugs: where a crimped cell's groove is closed in all along an edge, a dark face across its own share of it, as far in from an
-    /// open end as the cut is deep. Four cuts round an edge make a whole diamond; beside plain hull a device's share stands alone.
+    /// open end as the cut is deep. Four cuts round an edge make a whole diamond and two side by side half of one, each drawn once, by the cell
+    /// whose faces there point up the grid; otherwise a device's share stands alone.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Plugs(Structure s, Int3 origin, float size, ChunkMeshData data)
     {
         const float C = Looks.Crimp;
-        Span<Vector3> plug = stackalloc Vector3[3];
+        Span<Vector3> plug = stackalloc Vector3[4];
         for (int z = 0; z < S; z++)
             for (int y = 0; y < S; y++)
                 for (int x = 0; x < S; x++)
                 {
                     int c = Pad(x, y, z);
-                    if (_rim[c] == 0) continue;
                     var cells = new PadCells(c);
+                    var (fill, rim) = cells.At(0);
+                    int cut = fill & rim;
+                    if (cut == 0) continue;
+                    FaceLook dark = Look(s, _pad[c], Dir.PosX, PartStyle.Dark, 0);
                     Vector3 centre = MeshBuffers.ToGodot((origin + new Int3(x, y, z)).ToVector3());
                     for (int d = 0; d < 4; d++)
                         for (int e = (d | 1) + 1; e < 6; e++)
                         {
-                            var at = Round(cells, (Dir)d, (Dir)e);
-                            if (at.Own != Cut || SeesOut(at.PastD, at.Across, at.PastE)) continue;
+                            if ((cut & 1 << d) == 0 || (cut & 1 << e) == 0) continue;
+                            // (Asked one at a time: most grooves open straight on one of the first two, and have no plug.)
+                            int besideD = Corner(cells.At(Steps[d]), d ^ 1, e), besideE = besideD == Open ? Open : Corner(cells.At(Steps[e]), d, e ^ 1);
+                            if (besideE == Open) continue;
+                            int across = Corner(cells.At(Steps[d] + Steps[e]), d ^ 1, e ^ 1);
+                            if (SeesOut(besideD, across, besideE)) continue;
+                            bool pastD = besideD == Cut, pastE = besideE == Cut, whole = pastD && pastE && across == Cut;
+                            if (!whole && (across == Cut || pastD && pastE)) pastD = pastE = false; // (three cuts, or two across from each other: each its own)
+                            if (pastD && (d & 1) != 0 || pastE && (e & 1) != 0) continue;
                             Vector3 nd = ToG(((Dir)d).Normal()), ne = ToG(((Dir)e).Normal());
                             for (int high = 0; high < 2; high++)
                             {
                                 Dir end = Along(3 - (d >> 1) - (e >> 1), high);
                                 if (!CornerOpen(cells, (Dir)d, (Dir)e, end, from: 0)) continue;
                                 Vector3 n = ToG(end.Normal()), tip = centre + (nd + ne) * 0.5f + n * (0.5f - C);
-                                (plug[0], plug[1], plug[2]) = (tip * size, (tip - nd * C) * size, (tip - ne * C) * size);
-                                data.Opaque.AddPolygon(plug, n, end, size, Look(s, _pad[c], end, PartStyle.Dark, 0));
+                                // Round it: in from the edge along one face, out past it if that share is drawn too, and the same along the other.
+                                int m = 0;
+                                plug[m++] = (tip - nd * C) * size;
+                                if (pastE) plug[m++] = (tip + ne * C) * size;
+                                if (pastD) plug[m++] = (tip + nd * C) * size;
+                                if (!pastD && !pastE) plug[m++] = tip * size;
+                                plug[m++] = (tip - ne * C) * size;
+                                data.Opaque.AddPolygon(plug[..m], n, end, size, dark);
                             }
                         }
                 }

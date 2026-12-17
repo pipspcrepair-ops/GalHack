@@ -794,7 +794,7 @@ public static partial class ChunkMesher
                 // Hidden: 1 plus what the neighbour's groove shows of it (Grooves).
                 if (hidden[(int)world] < 0)
                 {
-                    int n = c + PadStep(world);
+                    int n = c + Steps[(int)world];
                     hidden[(int)world] = (sbyte)(!Hidden(c, world, n) ? 0 : 1 + (_rim[n] != 0 ? Strips(Grooves(new PadCells(c), world), strips) : 0));
                 }
                 if (hidden[(int)world] == 1) continue;
@@ -907,17 +907,25 @@ public static partial class ChunkMesher
         Int3 step = world.Vec();
         if (!s.Catalogue.Types[b.Type].Multi)
         {
-            int beside = c + PadStep(world);
+            int beside = c + Steps[(int)world];
             return Hidden(c, world, beside) && (_rim[beside] == 0 || Grooves(new PadCells(c), world) == 0);
         }
-        Int3 anchor = Int3.Round(ToN(centre));
+        Int3 anchor = Int3.Round(ToN(centre)), origin = Structure.ChunkOrigin(Structure.ChunkOf(anchor));
         int back = 1 << ((int)world ^ 1);
         foreach (Int3 cell in s.CellsOf(anchor, b))
         {
+            Int3 own = cell - origin;
+            if (own.X is >= 0 and < S && own.Y is >= 0 and < S && own.Z is >= 0 and < S)
+            {
+                int at = Pad(own.X, own.Y, own.Z), past = at + Steps[(int)world];
+                if (_pad[past].IsEmpty) return false;
+                if (cell + step + _pad[past].ToAnchor == anchor) continue;
+                if ((_occlude[past] & back) == 0 || _rim[past] != 0 && Grooves(new PadCells(at), world) != 0) return false;
+                continue;
+            }
             if (!s.TryGet(cell + step, out Block n)) return false;
             if (cell + step + n.ToAnchor == anchor) continue;
-            if ((s.Catalogue.OccludeMask(n) & back) == 0) return false;
-            if (s.Catalogue.RimMask(n) != 0 && Grooves(new FarCells(s, cell), world) != 0) return false;
+            if ((s.Catalogue.OccludeMask(n) & back) == 0 || s.Catalogue.RimMask(n) != 0 && Grooves(new FarCells(s, cell), world) != 0) return false;
         }
         return true;
     }
