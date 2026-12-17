@@ -398,7 +398,7 @@ public sealed class StructureVessel : IVesselStructure
         bool hovering = mode == CoreMode.Hover;
         _cockpit = GVector3.Zero;
 
-        foreach (var (p, b) in _s.Devices())
+        foreach (var (p, b) in _s.Working())
         {
             BlockType t = _s.TypeOf(b);
             N.Vector3 centre = StructureBridge.BlockCenter(_s, p, b);

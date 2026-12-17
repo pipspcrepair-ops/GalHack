@@ -22,7 +22,8 @@ public readonly record struct BlockHit(Int3 Cell, float Dealt, float MaxHp, bool
 /// <summary>
 /// Per-block hit points. Each hit loses the block's armour (a flat amount) and then its
 /// resistance to the damage type. A block at zero is gone, and so is whatever it did: a
-/// destroyed thruster no longer pushes. Sections cut off from the core split into wrecks.
+/// destroyed thruster no longer pushes. A device stops working before that, at a quarter of its
+/// health (<see cref="Structure.Break"/>). Sections cut off from the core split into wrecks.
 /// </summary>
 public static class Damage
 {

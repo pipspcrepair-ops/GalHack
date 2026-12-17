@@ -135,7 +135,8 @@ public sealed class CoreSection : IMenuSection
                 Constructor c = v2.Machines.Values.ElementAt(i);
                 if (g.Tab($"core:machine:{i}", new Rect2(machines.Position + new Vector2(i * 140, 0), new Vector2(130, 30)), c.Def.Tag, i == _machine, C.Accent2)) _machine = i;
             }
-            if (!v2.Powered) g.Text(v2.PowerOn ? "NO POWER" : "POWER OFF", machines.Position + new Vector2(300, 6), C.Danger, 15);
+            bool broken = _machine < v2.Machines.Count && v2.Structure.Get(v2.Machines.Keys.ElementAt(Math.Max(0, _machine))).Broken;
+            if (broken || !v2.Powered) g.Text(broken ? "BROKEN" : v2.PowerOn ? "NO POWER" : "POWER OFF", machines.Position + new Vector2(300, 6), C.Danger, 15);
             _constructor.Build(g, new Rect2(machines.Position + new Vector2(0, 40), new Vector2(machines.Size.X, machines.Size.Y - 40)));
         }
         var column = new Rect2(body.Position + new Vector2(1060, 0), new Vector2(area.End.X - body.Position.X - 1060, body.Size.Y));
@@ -454,6 +455,7 @@ public sealed class StructureSection : IMenuSection
         // The drives' reach on the jump fuel in storage (the drives themselves come in phase 2).
         foreach (var (function, label) in new[] { ("warp-drive", "WARP"), ("fold-drive", "FOLD DRIVE") })
             if (p.Range(function) is { } r) Row(label, $"{r.Reach:F0} {r.Unit}", r.Reach >= 1 ? C.Text : C.Danger);
+            else if (p.Missing(function) is "BROKEN" and var broken) Row(label, broken, C.Danger);
         Row("STORAGE", $"{v.Storage.UsedSu:F0} / {st.StorageCapacity:F0} SU", C.Text);
         if (v.Stats is HandlingStats h && !v.IsBase)
         {

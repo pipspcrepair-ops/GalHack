@@ -522,7 +522,7 @@ public partial class VesselToolsTest : Node
         foreach (var (p, _) in ts.Blocks().Where(b => ts.TypeOf(b.block).IsArmor).ToList()) target.Hits.Heal(p, max * 0.4f); // (its health set: here, worn to 40%)
         float Hp() => ts.Blocks().Where(b => ts.TypeOf(b.block).IsArmor).Sum(b => b.block.Hp);
         Check(Hp() < 9 * max * 0.41f, $"the slab under it worn to 40% ({Hp():F0} of {9 * max:F0})");
-        Bill bill = new Mending(() => _game.Zone).BillOf(target, ts.Get(Int3.Zero));
+        Bill bill = GalHack.Items.Bridge.BuildingBridge.MendedWith(_game.Zone.Data.Items, ts, Int3.Zero, ts.Get(Int3.Zero));
         foreach (var (id, n) in bill) v.Storage.Add(id, n * 9);
         Bill held = v.Storage.Contents;
         foreach (int x in Press(v, "lasers")) yield return x;

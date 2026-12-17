@@ -383,6 +383,21 @@ public sealed class BlockType
     public bool IsHealingBooth => Function == "healing-booth";
     /// <summary>A block that stands open or shut (<see cref="BlockFlags.Open"/>): a door, a cryopod's lid.</summary>
     public bool Opens => IsDoor || IsCryopod;
+    /// <summary>
+    /// A device that does a job, which it stops doing at a quarter of its health (<see cref="Structure.Break"/>; owner, 16 Dec). The core, doors,
+    /// containers, ladders, chairs, lights, gear and living fittings never break: they are whole until they are destroyed.
+    /// </summary>
+    public bool Breaks => Breaking.Contains(Function ?? "");
+
+    static readonly HashSet<string> Breaking = new(StringComparer.Ordinal)
+    {
+        "thruster", "hover", "gyro", "generator", "capacitor", "solar", "shield", "warp-drive", "fold-drive", "weapon", "turret", "drill", "mining-laser", "harvester",
+        "scanner", "comms", "forecast", "life-support", "constructor", "deconstructor", "factory", "teleporter", "grav-lift", "field-emitter", "cryopod", "healing-booth",
+    };
+
+    /// <summary>How its moving pieces spin up and down, as its look (one of its <see cref="Styles"/>) names it, or null: worked out once, as it is asked every tick.</summary>
+    internal (bool Known, Spool? Spool) Spools;
+
     public int Cells => Size.X * Size.Y * Size.Z;
 
     public static bool Has(int mask, Dir d) => (mask & (1 << (int)d)) != 0;

@@ -200,6 +200,7 @@ public sealed partial class Staging
             "zfight" => ZFightView(),
             "zshots" => ZShots(),
             "tiershots" => TierShots(),
+            "brokenfab" => BrokenFabs(),
             "nightlights" => NightLightsView(),
             "farbloom" => FarBloomView(),
             "flash" => FlashView(),

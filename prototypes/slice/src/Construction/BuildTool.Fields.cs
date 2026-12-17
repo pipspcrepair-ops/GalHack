@@ -186,12 +186,11 @@ public sealed partial class BuildTool
     void TakeDown(Vessel v, ForceField f)
     {
         Structure s = v.Structure;
-        Bill back = Creative ? new Bill() : BuildingBridge.Gives(s, Items.Item(f.Tier));
+        Bill back = Creative ? new Bill() : BuildingBridge.Gives(Items, s, f);
         for (int i = 0; i < 4; i++)
         {
             Int3 c = f.Corner(i);
             if (!s.TryGet(c, out Block b) || !s.TypeOf(b).IsFieldEmitter) continue;
-            if (!Creative) foreach (var (id, n) in Building.PlatingWorth(s, b)) back.Add(id, n);
             RemoveResult r = Building.Remove(s, c, null);
             v.ReleaseGround(c);
             v.Hits.Worked.Remove(c);

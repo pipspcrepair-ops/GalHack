@@ -41,6 +41,7 @@ public sealed partial class Vessel
         Power.ShieldsOn = SystemOn(StructureBar.Shields);
         Bar.Cool(dt);
         TickRooms();
+        RunMoving();
         Structure.TickSpools((float)dt); // its parts' spin, on the sim's tick (the mesh only turns them by their clocks)
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
         _healing.Clear();
@@ -78,7 +79,7 @@ public sealed partial class Vessel
             if (_sendsAt == Structure.Version) return _sendMW;
             _sendsAt = Structure.Version;
             _sendMW = 0;
-            foreach (var (_, b) in Structure.Devices())
+            foreach (var (_, b) in Structure.Working())
                 if (Structure.TypeOf(b) is { IsTeleporter: true } t) _sendMW = System.Math.Max(_sendMW, -t.Power);
             return _sendMW;
         }
@@ -129,6 +130,34 @@ public sealed partial class Vessel
         PowerState.Gravity => GravityHolds ? 1 : 0, // (on a bank that can't hold it, it takes nothing from what can run)
         PowerState.Healing => _healing.Contains(cell) ? 1 : 0,
         _ => 0,
+    };
+
+    int _movesAt = -1;
+    readonly System.Collections.Generic.List<Int3> _moves = new();
+
+    /// <summary>
+    /// Every device with moving parts runs them while it works, and eases them still when it doesn't (owner, 17 Dec): all but the tools, guns and
+    /// teleporters, whose trigger or send runs theirs.
+    /// </summary>
+    void RunMoving()
+    {
+        if (_movesAt != Structure.Version)
+        {
+            _movesAt = Structure.Version;
+            _moves.Clear();
+            foreach (var (cell, b) in Structure.Devices())
+                if (Spooling.Of(Structure.LookOf(b)) is { Worked: false }) _moves.Add(cell);
+        }
+        foreach (Int3 cell in _moves) Structure.SpinInput(cell, Works(cell, Structure.Get(cell)));
+    }
+
+    /// <summary>A device at work now: powered, whole, switched on; and a fabricator only while it makes something.</summary>
+    public bool Works(Int3 cell, in Block b) => Powered && !b.Broken && !b.Off && Structure.TypeOf(b).Function switch
+    {
+        "constructor" => SystemOn(StructureBar.Fabricators) && Machines.TryGetValue(cell, out Constructor c) && c.Current != null,
+        "life-support" => SystemOn(StructureBar.LifeSupport),
+        "shield" => SystemOn(StructureBar.Shields),
+        _ => true,
     };
 
     /// <summary>Its cryopods healing someone since its last power tick, by anchor: each draws its power (power.json "healing").</summary>

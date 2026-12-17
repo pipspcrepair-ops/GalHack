@@ -36,7 +36,7 @@ public static partial class Looks
     /// <summary>
     /// A look: its builder, the size it is drawn at (metres), whether it is drawn at the type's own size instead, and the sheet
     /// axes it keeps at one scale (centred) so what turns in their plane stays round and inside the box on every tier; and, set,
-    /// how its moving pieces spin up and down, moving only while the part is in use.
+    /// how its moving pieces spin up and down, worked by hand; unset, as any device's do while it works (<see cref="Running"/>).
     /// </summary>
     sealed record Look(Builder Fn, Vector3 Drawn, bool OwnSize = false, string Even = "")
     {
@@ -48,6 +48,9 @@ public static partial class Looks
 
     /// <summary>A teleporter's lights run while it sends, and on the pad it arrives at: up in half a second, still again over one. (Before All: statics start in order.)</summary>
     static readonly Spool Sending = new(0.5f, 1f);
+
+    /// <summary>Every other device's moving pieces, while it works (owner, 17 Dec): up in a second, easing still over a second and a half.</summary>
+    static readonly Spool Running = new(1f, 1.5f, Worked: false);
 
     static Look At(Builder fn, float w, float h, float d) => new(fn, new Vector3(w, h, d));
     static Look Own(Builder fn) => new(fn, Vector3.One, true);
@@ -92,9 +95,8 @@ public static partial class Looks
         Look l = All.TryGetValue(look, out Look device) ? device : Living[look];
         var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even) { Form = form };
         l.Fn(s, s.W, s.H, s.D);
-        if (l.Spool is Spool spool)
-            foreach (Part p in s.Parts.Concat(s.Detail))
-                if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = spool };
+        foreach (Part p in s.Parts.Concat(s.Detail))
+            if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = l.Spool ?? Running };
         var detail = Part.Merge(s.Detail);
         if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
         return (s.Parts, detail, s.Shows);
@@ -393,8 +395,7 @@ public static partial class Looks
         s.Rect("+z", 1.95f, 0.27f, 2.7f, 0.59f, DP); s.Rect("+z", 2.0f, 0.31f, 2.65f, 0.55f, GLASS, true); Glaze(s, 0.3f, 0.7f, 2.7f, 2.3f);
         s.Layer = -1;
         s.Box(1.2f, 0.7f, 2.4f, 1.8f, 1.0f, 2.95f, DK);                                                          // plinth on the chamber floor
-        s.Moving = PartMotion.Pulse(1.2f);
-        s.Box(1.36f, 1.0f, 2.55f, 1.64f, 1.28f, 2.83f, YEL, true);                                            // the part on it, building up
+        s.Box(1.36f, 1.0f, 2.55f, 1.64f, 1.28f, 2.83f, YEL, true);                                            // the part on it, its glow steady: nothing on it moves idle
         foreach (var (a, b, c, d) in new[] { (0.3f, 0.55f, 1.2f, 1.36f), (2.7f, 2.45f, 1.8f, 1.64f) })        // left arm, right arm
         {
             s.Moving = null;
@@ -419,9 +420,7 @@ public static partial class Looks
         for (int i = 0; i < 3; i++)
         {
             float v = 0.3f + i * 0.72f;
-            s.Moving = PartMotion.Pulse(0.9f + 0.35f * i);                                                          // status bands fill in turn
-            hs[i].Inlay(R(0.45f, v + 0.34f, 0.45f + new[] { 1.5f, 1.0f, 0.55f }[i], v + 0.46f), YEL, true);
-            s.Moving = null;
+            hs[i].Inlay(R(0.45f, v + 0.34f, 0.45f + new[] { 1.5f, 1.0f, 0.55f }[i], v + 0.46f), YEL, true);           // status bands, steady: nothing on it moves idle
             hs[i].Inlay(R(0.45f, v + 0.1f, 1.95f, v + 0.2f), DK);
             for (int k = 0; k < 3; k++) hs[i].Inlay(R(2.1f + k * 0.17f, v + 0.1f, 2.2f + k * 0.17f, v + 0.46f), DK);
         }
@@ -1718,7 +1717,7 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
 
     /// <summary>
     /// Set: it moves only while its block's spin input is held, spinning up and down (<see cref="Structures.Spool"/>), on its block's
-    /// own clock (<see cref="Spooling.Clock"/>) in place of the shader's. Unset: it always moves.
+    /// own clock (<see cref="Spooling.Clock"/>) in place of the shader's. Every look's spins and slides have one (<see cref="Looks.Make"/>).
     /// </summary>
     public Spool? Spool { get; init; }
 
@@ -1752,7 +1751,9 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
 /// still to full speed over <see cref="Up"/> seconds while its spin input is held, back to still over <see cref="Down"/> once let go.
 /// Any look may name one (a drill's bits, a harvester's drums, a gun's barrels).
 /// </summary>
-public readonly record struct Spool(float Up, float Down);
+/// <param name="Worked">Run by whoever works it (a trigger, a send), and heard; else it runs by itself while its device works (owner, 17 Dec:
+/// "the animated bit in devices need not animate when broken or unpowered").</param>
+public readonly record struct Spool(float Up, float Down, bool Worked = true);
 
 /// <summary>
 /// A placed part's spin input and where its spin has got to: its speed (0 still to 1 full) ramps toward the input, and its clock, the
@@ -1775,8 +1776,11 @@ public sealed class Spooling
     }
 
     /// <summary>A look's spool: the first its moving pieces name (null: none spins up).</summary>
-    public static Spool? Of(BlockType look) =>
-        look.Parts.Concat(look.Detail).Select(p => p.Motion?.Spool).FirstOrDefault(sp => sp != null);
+    public static Spool? Of(BlockType look)
+    {
+        if (!look.Spools.Known) look.Spools = (true, look.Parts.Concat(look.Detail).Select(p => p.Motion?.Spool).FirstOrDefault(sp => sp != null));
+        return look.Spools.Spool;
+    }
 }
 
 /// <summary>A look's bores (<see cref="Part.Mouth"/>): where the rounds of a gun that fires them leave.</summary>

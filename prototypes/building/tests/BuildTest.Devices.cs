@@ -323,18 +323,18 @@ public partial class BuildTest
             "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
         bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;
-        var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList();
+        var still = Looks(kinds).Where(t => moves.Contains(Kind(t)) && Kind(t) != "fabricator" && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList(); // (a fabricator's stacked one only shows its bands, steady: nothing on it moves idle)
         Check(still.Count == 0, $"every kind the sheet says moves has a moving piece ({string.Join(", ", still)})");
 
         var (swept, outside) = Sweep(Looks(kinds));
         Check(swept > 0 && outside.Count == 0, $"all {swept} moving pieces stay inside their box through their whole turn or stroke ({string.Join(", ", outside.Distinct().Take(10))})");
 
-        // Tools in use only (owner, 12 Dec): a drill's bits and a harvester's drums spin up and down; every other kind's work as they always do.
-        // A teleporter's lights run only while it sends (and on the pad it sends to), up in half a second, down in one.
+        // Tools in use only (owner, 12 Dec): a drill's bits and a harvester's drums spin up and down while worked, and a teleporter's lights run only
+        // while it sends (and on the pad it sends to), up in half a second, down in one; every other kind's run by themselves while it works (17 Dec).
         bool Tool(BlockType t) => t.Function is "drill" or "harvester";
-        var spooled = Looks(kinds).Where(t => t.Parts.Concat(t.Detail).Any(p => p.Motion is { Kind: not MotionKind.Pulse } m && (m.Spool != null) != (Tool(t) || t.IsTeleporter))).Select(Named).ToList();
+        var spooled = Looks(kinds).Where(t => t.Parts.Concat(t.Detail).Any(p => p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m && m.Spool?.Worked != (Tool(t) || t.IsTeleporter))).Select(Named).ToList();
         Check(spooled.Count == 0 && Looks(kinds).Where(Tool).All(t => Spooling.Of(t) == new Spool(1f, 1.5f)) && Looks(kinds).Where(t => t.IsTeleporter).All(t => Spooling.Of(t) == new Spool(0.5f, 1f)),
-            $"a drill's and a harvester's moving pieces spin only in use, up in 1 s and down in 1.5 s, a teleporter's only as it sends, up in 0.5 s and down in 1 s; no other kind's ({string.Join(", ", spooled)})");
+            $"a drill's and a harvester's moving pieces spin only in use, up in 1 s and down in 1.5 s, a teleporter's only as it sends, up in 0.5 s and down in 1 s; every other kind's on its own clock too, run while it works ({string.Join(", ", spooled)})");
         var spin = new Spooling(new Spool(1f, 1.5f)) { Input = true };
         var clocks = new List<double>();
         for (int i = 0; i < 40; i++) { if (i == 15) spin.Input = false; spin.Tick(0.1f); clocks.Add(spin.Clock); }

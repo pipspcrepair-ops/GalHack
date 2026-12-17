@@ -300,7 +300,8 @@ public partial class StructureMesh : Node3D
                 part.Set("aim_pitch", pitch);
             }
             if (Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
-            part.Set("spool_clock", (float)sp.Clock);
+            if (part.Clock != sp.Clock) part.Set("spool_clock", (float)(part.Clock = sp.Clock));
+            if (!sp.Spool.Worked) continue; // only a tool worked is heard
             string f = Structure.TypeOf(b).Function;
             var (speed, n, at) = _spin.GetValueOrDefault(f);
             _spin[f] = (speed + sp.Speed, n + 1, at + new Vector3(anchor.X + 0.5f, anchor.Y + 0.5f, anchor.Z + 0.5f) * cell);
