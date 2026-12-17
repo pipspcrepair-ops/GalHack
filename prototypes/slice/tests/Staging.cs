@@ -111,6 +111,7 @@ public sealed partial class Staging
             "lightpanel" => LightPanelView(),
             "natural" => Natural(),
             "barren" => BarrenView(),
+            "living" => LivingView(),
             "flora" => FloraProof(),
             "flora-trees" => FloraTrees(),
             "florareach" => FloraReachView(),

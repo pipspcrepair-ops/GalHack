@@ -32,6 +32,7 @@ public sealed class ColorMap
     /// <summary>How far biome borders wander, in map cells, and the longest wave they wander on (metres). Colours and biomes share both.</summary>
     public const float BorderWander = 2.6f;
     public const double BorderWave = 300;
+    const float WaterGlow = 0.3f; // of its glow, what a living sea gives off: water.gdshader's
     const int SoftenPasses = 8;  // about two cells of spread: past the stair-steps a 32 m grid leaves in a border
 
     /// <param name="land">The ground's own colour at a map point (metres), for a map that must match the land you stand on; null: the biomes' colours.</param>
@@ -93,7 +94,6 @@ public sealed class ColorMap
         RasterizeRivers(map, x0, y0, metres, width, height, rivers);
         var jitter = new Fractal(Hash.Of(map.Spec.Seed, 0x6A6974), BorderWave, 4);
         Rgb riverColor = Rgb.Lerp(look.ShallowSea, look.DeepSea, 0.25f);
-        bool lava = map.Spec.Sea.Liquid == Liquid.Lava;
 
         Parallel.For(0, height, py =>
         {
@@ -124,8 +124,9 @@ public sealed class ColorMap
                     if (map.Biome[map.Index(fi, fj + 1)] == (byte)Biome.FrozenSea) frozen += (1 - vx) * vy;
                     if (map.Biome[map.Index(fi + 1, fj + 1)] == (byte)Biome.FrozenSea) frozen += vx * vy;
                     col = Rgb.Lerp(look.Sea(Biome.ShallowSea, -e), look.FrozenSea, Mathx.Smooth(0.1f, 0.9f, frozen));
-                    // Lava glows its own colour shifted towards red: adding orange to orange would wash out to yellow.
-                    if (look.LiquidGlow > 0) emit = new Rgb(col.R, col.G * 0.55f, col.B * 0.4f) * look.LiquidGlow * 0.35f;
+                    // Lava glows its own colour shifted towards red: adding orange to orange would wash out to yellow. A living sea glows as its
+                    // water does on the ground (water.gdshader), where it isn't frozen over.
+                    emit = look.Lava ? new Rgb(col.R, col.G * 0.55f, col.B * 0.4f) * look.LiquidGlow * 0.35f : look.SeaShine * (look.LiquidGlow * WaterGlow * (1f - frozen));
                 }
                 else
                 {
@@ -165,7 +166,7 @@ public sealed class ColorMap
                     if (r > 0f)
                     {
                         col = Rgb.Lerp(col, riverColor, r);
-                        if (lava) emit = Rgb.Lerp(emit, look.DeepSea * look.LiquidGlow * 0.5f, r);
+                        if (look.LiquidGlow > 0f) emit = Rgb.Lerp(emit, look.Lava ? look.DeepSea * look.LiquidGlow * 0.5f : look.SeaShine * (look.LiquidGlow * WaterGlow), r);
                     }
                 }
 

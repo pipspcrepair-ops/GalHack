@@ -23,6 +23,7 @@ uniform vec3 shallow : source_color = vec3(0.1, 0.45, 0.5);
 uniform vec3 deep : source_color = vec3(0.02, 0.12, 0.2);
 uniform bool lava = false;
 uniform float glow = 0.0;
+uniform vec3 shine : source_color = vec3(0.0); // what the life in a glowing sea shines with
 uniform float daylight = 1.0;   // how lit the underside is from above
 uniform float rain = 0.0;       // what's falling where the camera is
 uniform vec3 rim = vec3(0.0, 0.0, -1.0);  // the sea ends with the land's own mesh: see past_rim
@@ -137,7 +138,7 @@ void fragment() {
 		ROUGHNESS = 0.06;
 		METALLIC = 0.0;
 		SPECULAR = 0.5;
-		if (glow > 0.0) EMISSION = shallow * glow * 0.3;
+		if (glow > 0.0) EMISSION = shine * glow * 0.3;
 		EMISSION += vec3(0.8, 0.88, 0.95) * splash * 0.5 * daylight;
 	}
 }

@@ -343,6 +343,7 @@ public static partial class PoiSiting
         var given = new WorldRoll.Given();
         // Its climate before its fall is its orbit's, its air's and its type's (ClimateField): the climate value of that word.
         given.Facts["temp"] = ClimateField.Of(spec).TempBefore;
+        given.Facts["life"] = spec.Life == Life.None ? "none" : "some";
         // Its air by the one breathing rule (open, thin, foul or none: sealed-places-spec 1, the rule decides, not the kind's word).
         string air = PlanetSurface.World.BreathingRule.Shared.AirWord(spec);
         given.Set(LayerKind.Air, air);

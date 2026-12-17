@@ -18,7 +18,7 @@ public partial class FloraTest
         float keep = PlanetFlora.TreeDensity;
         foreach (var (a, v) in new[] { (Archetype.Temperate, 0), (Archetype.Temperate, 1), (Archetype.Alien, 1), (Archetype.Arid, 0) })
         {
-            PlanetSpec spec = PlanetSpec.Roll(Fresh(), a, v, 8);
+            PlanetSpec spec = Living(Fresh(), a, v);
             ulong chunkSeed = Fresh();
             var per = new double[2];
             for (int pass = 0; pass < 2; pass++)

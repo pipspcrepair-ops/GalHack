@@ -76,7 +76,7 @@ public partial class PlacesRollTest : Node
             asked.Add(("plain", PlanetSpec.Roll(w.Seed, w.Type.Archetype, w.Type.Variant), new BuildContext()));
 
         var mixes = new List<(string Roll, string Mix)>();
-        int places = 0, judged = 0, wrong = 0, breaksOver = 0, airless = 0, typeWrong = 0, sealedWorlds = 0, sealedPlaces = 0, openOnSealed = 0, airWrong = 0;
+        int places = 0, judged = 0, wrong = 0, breaksOver = 0, airless = 0, typeWrong = 0, sealedWorlds = 0, sealedPlaces = 0, openOnSealed = 0, airWrong = 0, dead = 0, lifeWrong = 0;
         string firstWrong = null, firstOver = null, firstType = null, firstOpen = null, firstAir = null;
         // A world whose old air bars open building is wanted too: past the run's own worlds, other systems' airless and foul-aired
         // bodies are rolled until one comes up (each judged as the rest, and counted with them).
@@ -107,6 +107,10 @@ public partial class PlacesRollTest : Node
             string air = Ruled(spec);
             WorldLayer linked = PoiSiting.LinkedType(lib, spec, w.Map.Def.VariantName);
             if (air == "none") airless++;
+            // Life as its record has it: none is none, and then no plants, crops or beasts in its places.
+            bool lifeless = spec.Life == Life.None;
+            if (lifeless) dead++;
+            if (lifeless != (roll.Fact("life") == "none") || lifeless && !(roll.Barred.Contains("plants") && roll.Barred.Contains("crops") && roll.Barred.Contains("beasts"))) lifeWrong++;
             if (!AirMatches(spec, roll))
             {
                 airWrong++;
@@ -195,6 +199,7 @@ public partial class PlacesRollTest : Node
         Check(sealedWorlds > 0 && openOnSealed == 0, sealedWorlds == 0 ? $"SET-UP MISS, no world whose old air bars open building among the {asked.Count} the run built"
             : $"nothing open-air stands where the old air bars it: {sealedWorlds} such worlds, {sealedPlaces} places and roadside ruins, {openOnSealed} open-air or city streets{(firstOpen != null ? ", first " + firstOpen : "")}");
         Check(typeWrong == 0, $"every world's type is the one its kind links to, or one whose air its body has where its air rules that out ({typeWrong} of {asked.Count} not, {airless} airless{(firstType != null ? ", first " + firstType : "")})");
+        Check(lifeWrong == 0, $"every world's places know whether anything lives on it, by its own record: {lifeWrong} of {asked.Count} don't ({dead} lifeless)");
         Check(airWrong == 0, $"every world's air0 is what the breathing rule says at its sea level: freely breathable open, short of breath thin, no breath foul or none ({airWrong} of {asked.Count} not{(firstAir != null ? ", first " + firstAir : "")})");
         foreach (int step in AirWords(lib)) yield return step;
         int rolls = mixes.Select(m => m.Roll).Distinct().Count(), mixed = mixes.Select(m => m.Mix).Distinct().Count();

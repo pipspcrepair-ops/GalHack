@@ -581,6 +581,7 @@ public partial class SurfaceZone : Node3D
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("deep"), look.Deep);
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("lava"), look.Lava);
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("glow"), look.LiquidGlow);
+        water.SetShaderParameter(PlanetSurface.Fx.Names.Of("shine"), look.Shine);
         // Rivers read the sea's mask too: where one reaches the sea, the sea draws it.
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea_map"), _seaMap ??= Planet.SeaTexture());
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea_mask"), Planets.Gen.WorldMap.SeaFrom);

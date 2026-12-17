@@ -23,7 +23,7 @@ public partial class FloraTest
         foreach (var (a, v) in new[] { (Archetype.Temperate, 0), (Archetype.Alien, 1), (Archetype.Temperate, 2) })
         {
             ulong seed = Fresh();
-            PlanetSpec spec = PlanetSpec.Roll(seed, a, v, 8);
+            PlanetSpec spec = Living(seed, a, v);
             PlanetWorld w = PlanetWorld.Build(spec, null);
             var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             var mine = new Dictionary<PlantFamily, (float, float)>();
@@ -39,7 +39,7 @@ public partial class FloraTest
             int trees = 0, outside = 0, mismatch = 0, noFar = 0, proud = 0, young = 0, old = 0;
             float smallest = 9999f, tallest = 0f;
             var ratio = new Dictionary<(int, int), (float Lo, float Hi)>();
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < 600 && (i < 60 || trees <= 150); i++) // (a thinly wooded world takes more ground to show enough)
             {
                 int fx = (int)(rng.Float() * tiles.CountX), fz = (int)(rng.Float() * tiles.CountZ);
                 var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
