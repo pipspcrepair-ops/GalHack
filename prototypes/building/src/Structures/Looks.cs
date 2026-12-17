@@ -417,18 +417,19 @@ public static partial class Looks
         s.Layer = -1;
         for (int i = 0; i < 7; i++) s.Box(0.7f + i * 0.57f, 0.45f, D - 0.45f, 0.9f + i * 0.57f, 1.4f, D - 0.15f, BLU, true, pulse: 1.6f + 0.25f * i); // coils, a running wave
         s.Layer = 0;
+        WarpSidesA(s);
     }
 
     static void WarpB(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(1, H); s.Display(0.3f, 0.55f, 2.7f, 1.35f).Gauge(Reading.Warp, 0.5f, 0.82f, 2.5f, 1.08f, BLU);
-        foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
+        WarpSidesB(s);
     }
 
     static void WarpC(Sheet s, float W, float H, float D)
     {
         s.Body(new[] { 0.8f, 2.2f }.Select(cx => Hole("+z", s.Disc("+z", cx, 1.0f, 0.62f), 1.4f)).ToArray()); s.Tier(1, H);
-        foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
+        WarpSidesC(s);
         foreach (float cx in new[] { 0.8f, 2.2f })
         {
             s.Layer = -1; s.Frustum(2, cx, 1.0f, 0.28f, 0.28f, 3.6f, 4.85f, 0xa3aec4, glowCap: BLU);           // coil core, fixed to the bore's back
@@ -440,20 +441,29 @@ public static partial class Looks
         s.Layer = 0;
     }
 
+    /// <summary>The crystal in its clamps, seen from all four sides (owner, 16 Dec): a floor and a roof on four corner posts, each opening eight-sided; the four sides don't seal, the top and bottom do.</summary>
     static void FoldA(Sheet s, float W, float H, float D)
     {
-        s.Body(Hole("+z", Octagon(0.6f, 0.35f, 2.4f, 2.75f, 0.3f), 1.1f));
+        const float lo = 0.35f, hi = 2.75f, a = 0.6f, b = 2.4f, c = 0.3f;
+        s.Box(0, 0, 0, W, lo, D, ST); s.Box(0, hi, 0, W, H, D, ST);
+        foreach (float x in new[] { 0f, b }) foreach (float z in new[] { 0f, b }) s.Box(x, lo, z, x + a, hi, z + a, ST);
+        foreach (float n in new[] { 0f, b }) // the openings' cut corners
+            foreach (var (p, q) in new[] { (a, a + c), (b, b - c) })
+                foreach (var (v, w) in new[] { (lo, lo + c), (hi, hi - c) })
+                {
+                    s.Hull(ST, new Vector3(p, v, n), new Vector3(q, v, n), new Vector3(p, w, n), new Vector3(p, v, n + a), new Vector3(q, v, n + a), new Vector3(p, w, n + a)); // front and back
+                    s.Hull(ST, new Vector3(n, v, p), new Vector3(n, v, q), new Vector3(n, w, p), new Vector3(n + a, v, p), new Vector3(n + a, v, q), new Vector3(n + a, w, p)); // the flanks
+                }
+        s.Box(1.25f, lo, 1.25f, 1.75f, 0.7f, 1.75f, DK); s.Box(1.25f, 2.3f, 1.25f, 1.75f, hi, 1.75f, DK); // the clamps, on its floor and under its roof
+        s.Moving = PartMotion.Spin(s.Point(1.5f, 0, 1.5f), s.Axis(1), 0.7f);                              // the crystal turns, its glow pulsing
+        s.Frustum(1, 1.5f, 1.5f, 0.14f, 0.45f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Frustum(1, 1.5f, 1.5f, 0.45f, 0.14f, 1.5f, 2.3f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
+        s.Moving = null;
+        s.Plane(0, 0, 0, W, H, D);
         foreach (float u in new[] { 0.28f, 2.5f }) s.Display(u, 0.71f, u + 0.22f, 2.29f).Gauge(Reading.Fold, u + 0.04f, 0.75f, u + 0.18f, 2.25f, BLU, true);
         s.Tier(1, H);
-        s.Rect("+x", 0.2f, 0.2f, 0.4f, 2.8f, DP); s.Rect("+x", 2.6f, 0.2f, 2.8f, 2.8f, DP);
-        s.Layer = -1;
-        s.Box(1.25f, 0.35f, 2.25f, 1.75f, 0.7f, 2.75f, DK);                                                    // lower clamp, on the niche floor
-        s.Moving = PartMotion.Spin(s.Point(1.5f, 0, 2.5f), s.Axis(1), 0.7f);                                       // the crystal turns, its glow pulsing
-        s.Frustum(1, 1.5f, 2.5f, 0.14f, 0.45f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
-        s.Frustum(1, 1.5f, 2.5f, 0.45f, 0.14f, 1.5f, 2.3f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
-        s.Moving = null;
-        s.Box(1.25f, 2.3f, 2.25f, 1.75f, 2.75f, 2.75f, DK);                                                     // upper clamp, under the niche roof
-        s.Layer = 0;
+        foreach (string face in new[] { "+z", "-z", "-x", "+x" }) s.Face(face, "the crystal in its clamps");
+        FoldClamps(s, 0.28f);
     }
 
     static void FoldB(Sheet s, float W, float H, float D)
@@ -467,17 +477,14 @@ public static partial class Looks
         s.Frustum(1, 1.5f, 1.5f, 0.3f, 0.85f, 0.7f, 1.5f, 0x8fb0ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
         s.Frustum(1, 1.5f, 1.5f, 0.85f, 0.1f, 1.5f, 2.6f, 0xc4d4ff, 6, glow: true, pulse: 0.5f, keep: 0.7f);
         s.Moving = null;
+        foreach (string face in new[] { "+z", "-z", "-x", "+x", "+y" }) s.Face(face, "the crystal in its socket");
+        FoldClamps(s, 0.4f, top: false);
     }
 
     static void FoldC(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(1, H);
-        for (int i = 0; i < 3; i++)
-        {
-            float v = 0.3f + i * 0.82f;
-            var dia = new[] { (1.6f, v), (2.5f, v + 0.35f), (1.6f, v + 0.7f), (0.7f, v + 0.35f) };
-            s.Decal("+z", dia, BLU, true); s.Decal("+x", dia.Select(p => (p.Item1 - 0.1f, p.Item2)).ToArray(), DK);
-        }
+        FoldSidesC(s);
     }
 
     // ==================================================================== DEFENCE (cyan)

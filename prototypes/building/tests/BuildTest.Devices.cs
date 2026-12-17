@@ -302,6 +302,7 @@ public partial class BuildTest
             {
                 "solar" => m == Bit(Dir.NegY),
                 "shield" => (m & Bit(Dir.NegY)) != 0 && (some & Bit(Dir.PosY)) == 0,
+                "fold-drive" when t.StyleName == "A" => m == (Bit(Dir.NegY) | Bit(Dir.PosY)),
                 "fold-drive" when t.StyleName == "B" => m == Bit(Dir.NegY) && (some & Bit(Dir.PosY)) == 0,
                 "teleporter" when t.StyleName == "B" => m == (Bit(Dir.NegY) | Bit(Dir.PosY)),
                 "teleporter" when t.StyleName == "C" => m == Bit(Dir.NegY),

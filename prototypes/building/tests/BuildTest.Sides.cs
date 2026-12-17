@@ -17,7 +17,7 @@ public partial class BuildTest
     static readonly string[] SidesWaiting =
     {
         "light-a", "light-b", "ladder", "gyro-a", "gyro-b", "hover-a", "hover-b", "hover-c", "drill-a", "drill-b", "drill-c",
-        "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c", "warp-a", "warp-b", "warp-c", "fold-a", "fold-b", "fold-c", "scanner-a", "scanner-b", "scanner-c",
+        "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c", "scanner-a", "scanner-b", "scanner-c",
         "comms-a", "comms-b", "comms-c", "shield-a", "shield-b", "shield-c", "solar-a", "solar-b", "solar-c", "life-support-b", "life-support-c", "cryopod",
         "teleporter-a", "teleporter-b", "teleporter-c",
         "gun-gatling", "gun-cannon", "gun-rocket", "gun-laser", "gun-salvage", "turret-minigun", "turret-flak", "turret-pd", "turret-rocket", "turret-salvage", "turret-plasma", "turret-artillery",
@@ -29,6 +29,9 @@ public partial class BuildTest
 
     /// <summary>A unit whose body stands in from its box's faces, seen round and past: it is no wall, and seals only where its shape does.</summary>
     static bool StandsClear(BlockType t) => t.IsHealingBooth || t.Function == "constructor";
+
+    /// <summary>Open on more than one side to the same works, seen from all round (the fold drive's crystal; owner, 16 Dec): its open sides are alike, and only its closed ones seal.</summary>
+    static bool OpenRound(BlockType t) => t.Look is "fold-a" or "fold-b";
 
     void TestDeviceSides()
     {
@@ -63,7 +66,7 @@ public partial class BuildTest
             faults.AddRange(SideReading.Strays(t, recesses).Select(d => $"{d} draws outside its recesses"));
             var deep = Dirs.All.ToDictionary(d => d, d => SideReading.Depths(t, d, grid));
             foreach (Dir a in Dirs.All)
-                foreach (Dir b in Dirs.All.Where(b => b < a))
+                foreach (Dir b in Dirs.All.Where(b => b < a && !(OpenRound(t) && t.SealOn(a) != Coverage.Full && t.SealOn(b) != Coverage.Full)))
                 {
                     float apart = SideReading.Unlike(deep[a], deep[b]);
                     alike = MathF.Min(alike, apart);
@@ -73,7 +76,7 @@ public partial class BuildTest
             byte[] shape = SealGeometry.Derive(t);
             int said = Dirs.All.Count(d => t.SealOn(d) == Coverage.Full), made = Dirs.All.Count(d => shape.Aggregate(0, (m, c) => m | c) is int m && BlockType.Has(m, d));
             bool own = t.AirtightCells is byte[] cells ? cells.SequenceEqual(shape) : shape.All(m => m == t.AirtightFaces);
-            if (!own || said != 6 && !StandsClear(t) || SealFaults(t).Any()) faults.Add($"seals {made} sides of the {said} its data says");
+            if (!own || said != 6 && !StandsClear(t) && !OpenRound(t) || SealFaults(t).Any()) faults.Add($"seals {made} sides of the {said} its data says");
             if (faults.Count > 0) wrong.Add($"{Named(t)}: {string.Join(", ", faults.Take(4))}");
         }
         Check(drawn.Count > 0 && bare.Count == 0 && done.Count == 0 && wrong.Count == 0,

@@ -245,10 +245,11 @@ public static partial class Looks
             }
 
             /// <summary>A cut piece lying in the recess: the hull of points (u, v, w in from the face).</summary>
-            public Rec Gem(uint col, params (float U, float V, float W)[] points)
+            public Rec Gem(uint col, params (float U, float V, float W)[] points) => Gem(col, false, points);
+            public Rec Gem(uint col, bool glow, params (float U, float V, float W)[] points)
             {
                 if (points.Min(p => p.W) < Least) throw new ArgumentException($"a cut piece {points.Min(p => p.W)} in from its face, past it");
-                Add(Geometry.ConvexHull(points.Select(p => On(p.U, p.V, p.W)).ToList()), col);
+                Add(Geometry.ConvexHull(points.Select(p => On(p.U, p.V, p.W)).ToList()), col, glow);
                 return this;
             }
 
