@@ -126,6 +126,15 @@ public partial class PopRoute : Node
             if (top > best) (best, way) = (top, d);
         }
         GD.Print($"ROUTE toward {way} (ground up to {best - zone.Grounds.Natural(start.X, start.Z):F0} m above the start)");
+        // --from=wetland: from inside the world's widest, warmest wetland instead, through the middle of it.
+        if (_args.GetValueOrDefault("from") == "wetland")
+        {
+            if (Widest(zone.Planet.Source.Map) is not var (wet, share)) { GD.Print("ROUTE wetland: none on this world"); yield break; }
+            (start, way) = (wet - Vector3.Right * 150f, Vector3.Right);
+            GD.Print($"ROUTE wetland: at {wet.X:F0},{wet.Z:F0}, {share:P0} of the 400 m round it wetland, {(Planets.Gen.Biome)zone.Planet.Source.Map.Biome[zone.Planet.Source.Map.CellAt(wet.X, wet.Z)]}");
+            foreach (int x in Settle(start)) yield return x;
+            GD.Print($"ROUTE wetland: {zone.Streamer.FloraNear(Lift(wet, 0f), 60f).Count()} plants stand within 60 m of it");
+        }
         _planted0 = (zone.Planet.Palette.Planted as System.Collections.ICollection)?.Count;
         if (_args.ContainsKey("edges-only"))
         {
@@ -221,6 +230,32 @@ public partial class PopRoute : Node
 
     int? _planted0;
 
+    /// <summary>Held at a point far off until the ground there has come in.</summary>
+    IEnumerable<int> Settle(Vector3 at)
+    {
+        _hold = Lift(at, 0.3f);
+        for (int i = 0; i < 60; i++) yield return 0;
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
+    }
+
+    /// <summary>The middle of a world's widest wetland, the warmest of those as wide (the most water and trees), and the share of the ground within 200 m that is one; null with none.</summary>
+    static (Vector3 Mid, float Share)? Widest(Planets.Gen.WorldMap map)
+    {
+        int r = Math.Max(1, (int)(200 / map.CellSize)), all = (2 * r + 1) * (2 * r + 1), best = -1;
+        float most = 0f, share = 0f;
+        for (int k = 0; k < map.Count; k++)
+        {
+            if (!map.Has(k, Planets.Gen.CellFlags.Wetland)) continue;
+            int n = 0;
+            for (int j = -r; j <= r; j++)
+            for (int i = -r; i <= r; i++)
+                if (map.Has(map.Index(k % map.Width + i, k / map.Width + j), Planets.Gen.CellFlags.Wetland)) n++;
+            float score = n / (float)all + 0.02f * Math.Clamp(map.Temperature[k], 0f, 30f);
+            if (score > most) (most, best, share) = (score, k, n / (float)all);
+        }
+        return best < 0 ? null : (new Vector3((float)((best % map.Width + 0.5) * map.CellSize), 0f, (float)((best / map.Width + 0.5) * map.CellSize)), share);
+    }
+
     /// <summary>The densest growth within 240 m of a point, on a 60 m lattice (30 m round each).</summary>
     Vector3 Densest(Vector3 start)
     {
@@ -250,7 +285,8 @@ public partial class PopRoute : Node
         return (new Vector3((float)x, 0f, (float)z), (float)Math.Max(town.Stamp.MaxX - town.Stamp.MinX, town.Stamp.MaxZ - town.Stamp.MinZ) * 0.5f, $"{town.Name} ({town.Family.Id}, {town.Tier})");
     }
 
-    Vector3 Lift(Vector3 p, float up) => p with { Y = _game.Zone.Grounds.Natural(p.X, p.Z) + up };
+    /// <summary>A point this far over the ground, or over the water where it stands over that.</summary>
+    Vector3 Lift(Vector3 p, float up) => p with { Y = MathF.Max(_game.Zone.Grounds.Natural(p.X, p.Z), _game.Zone.Planet.WaterSurfaceAt(p) ?? float.MinValue) + up };
 
     /// <param name="pops">the pops pass: plants popping in view sampled every tenth of a second, and nothing else measured (--shots=dir: ringed frames of them)</param>
     /// <param name="level">flown level at <paramref name="up"/> over the sea (no lower than 50 m over the ground), looking 2 km ahead, instead of following the ground</param>

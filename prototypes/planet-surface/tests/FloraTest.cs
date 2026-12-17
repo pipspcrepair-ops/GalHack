@@ -149,6 +149,23 @@ public partial class FloraTest : Node
         Check(f.Book.Fingerprint() != other.Book.Fingerprint(), "another seed rolls another book");
         double x = m.WidthMeters * 0.31, z = m.HeightMeters * 0.62;
         Check(f.RegionAt(x, z) == again.RegionAt(x, z) && f.RegionAt(x, z) == f.RegionAt(x + m.WidthMeters, z), "the region field is stable, and tiles the planet");
+        // A wetland's trees under every history a world can have (a swollen one's bottles crashed the world's build, 17 Dec).
+        int rolled = 0, rooted = 0;
+        string threw = null;
+        foreach (FloraMood mood in new[] { FloraMood.None, new FloraMood(Dead: 1f), new FloraMood(Swollen: 1f), new FloraMood(Burnt: 1f), new FloraMood(Overgrown: 1f), new FloraMood(Fungal: 1f) })
+            for (int i = 0; i < 12; i++)
+            {
+                float warm = i / 11f;
+                var climate = new FloraClimate(Fresh(), warm, 0.8f, 1f, new Tone(0.25f, 0.5f, 0.2f), i % 4 == 3 ? 1f : 0f, 1f, mood);
+                try
+                {
+                    Herbarium book = Herbarium.Roll(climate, new[] { new Habitat(1, warm, 0.9f, 1f, new[] { PlantFamily.Swamp, PlantFamily.Drowned }) });
+                    rolled += book.Plants.Count(p => p.Family is PlantFamily.Swamp or PlantFamily.Drowned);
+                    rooted += book.Plants.Count(p => p.Genome.Roots > 0f);
+                }
+                catch (Exception e) { threw ??= $"{mood} at {warm:F1}: {e.Message}"; }
+            }
+        Check(threw == null && rolled > 200 && rooted > rolled / 4, $"a wetland's trees grow whatever its world has been through: {rolled} species, {rooted} on roots of their own{(threw == null ? "" : $"; {threw}")}");
     }
 
     void Working()

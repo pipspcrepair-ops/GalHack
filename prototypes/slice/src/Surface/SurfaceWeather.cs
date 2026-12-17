@@ -769,7 +769,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
             TreesUprooted++;
             _trees.Hole(root, MathF.Max(0.6f, tree.Extents.X * 3f));
         }
-        _trees.Fell(root, away, height, tree.Extents.X, leaf, crown: true, body: _felledMesh, turn: _felledTurn, stump: snaps, custom: _felledTint);
+        _trees.Fell(root, away, height, tree.Extents.X, leaf, crown: true, body: _felledMesh, turn: _felledTurn, stump: snaps, custom: _felledTint, stilts: Zone.SpeciesOf(tree.Plant)?.Genome.Stilts > 0);
     }
 
     /// <summary>Takes a tree out of the world for good, and where it stood: false if it is already gone.</summary>

@@ -126,7 +126,31 @@ public sealed class SurfaceSampler
     }
 
     /// <summary>How much a point (canonical metres) is wetland ground, 0 outside to 1: the same edge its water stops at. And that water's surface.</summary>
-    public float Wetland(double x, double y, out float surface) => Mathx.Smooth(WetGround.Edge - 0.05f, WetGround.Edge + 0.05f, _wet.Within(x, y, out surface));
+    public float Wetland(double x, double y, out float surface)
+    {
+        float within = _wet.Within(x, y, out surface);
+        if (within <= 0f) return 0f;
+        _model.Meander(x, y, out double mx, out double my);
+        if (NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out float level, out float width, out _))
+        {
+            surface -= _sea;
+            Beside(d, width * 0.5f, level, ref within, ref surface);
+            surface += _sea;
+        }
+        return Mathx.Smooth(WetGround.Edge - 0.05f, WetGround.Edge + 0.05f, within);
+    }
+
+    /// <summary>
+    /// A wetland beside a river (<paramref name="d"/> from its line): its water comes to the river's own level, so its channels run out into it
+    /// with no levee between; where the two stand too far apart the river runs in its bed through dry ground.
+    /// </summary>
+    static void Beside(float d, float half, float level, ref float within, ref float table)
+    {
+        float beside = Mathx.Smooth(half + Reach, half, d);
+        if (beside <= 0f) return;
+        within *= Mathx.Lerp(1f, Mathx.Smooth(2.5f, 1.2f, Math.Abs(table - (level - RiverDrop))), beside);
+        table = Mathx.Lerp(table, level - RiverDrop, beside);
+    }
 
     /// <summary>
     /// How still and stained the water at a point is (canonical metres), 1 a wetland's, 0 a river's own. A pool is its wetland's wherever it
@@ -185,18 +209,12 @@ public sealed class SurfaceSampler
         bool river = NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out float level, out float width, out float hold);
         float half = width * 0.5f;
 
-        // A wetland's ground, cut under its water. Beside a river its water comes to the river's own level, so its channels run out
-        // into it with no levee between; where the two stand too far apart the river runs in its bed through dry ground.
+        // A wetland's ground, cut under its water.
         float within = _wet.Within(x, y, out float table), wet = 0f;
         if (within > 0f)
         {
             table -= _sea;
-            float beside = river ? Mathx.Smooth(half + Reach, half, d) : 0f;
-            if (beside > 0f)
-            {
-                within *= Mathx.Lerp(1f, Mathx.Smooth(2.5f, 1.2f, Math.Abs(table - (level - RiverDrop))), beside);
-                table = Mathx.Lerp(table, level - RiverDrop, beside);
-            }
+            if (river) Beside(d, half, level, ref within, ref table);
             e = _wet.Shape(x, y, spacing, e, table, within, Drawn(x, y, e), out wet);
         }
         bool pool = wet > 0f && e < table;

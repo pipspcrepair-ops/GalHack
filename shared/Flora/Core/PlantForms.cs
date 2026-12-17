@@ -110,7 +110,7 @@ internal static class PlantForms
     {
         const float Deep = -1.6f;
         bool stilts = g.Stilts > 0;
-        int n = far ? 4 : stilts ? g.Stilts : d.Between(5, 7), sides = far ? 3 : 4;
+        int n = far ? 3 : stilts ? g.Stilts : d.Between(5, 7);
         float r = g.TrunkRadius, phase = d.Range(0f, MathF.Tau);
         Vector3 On(float y)
         {
@@ -126,25 +126,28 @@ internal static class PlantForms
             {
                 float y = g.Roots * d.Range(0.8f, 1.35f), out_ = g.Roots * d.Range(0.6f, 1.05f), thick = r * d.Range(0.24f, 0.36f);
                 Vector3 top = On(y), knee = top with { Y = y * 0.82f } + Ring(angle, out_ * 0.5f), shin = new Vector3(top.X, y * 0.36f, top.Z) + Ring(angle, out_ * 0.88f);
-                s.Tube(new[] { top, knee, shin, new Vector3(top.X, Deep, top.Z) + Ring(angle, out_ * 1.05f) }, new[] { thick, thick, thick * 0.85f, thick * 0.6f }, sides, c.Bark, c.BarkLow);
-                if (far || !d.Chance(0.5f)) continue;
+                Vector3 foot = new Vector3(top.X, Deep, top.Z) + Ring(angle, out_ * 1.05f);
+                s.Tube(far ? new[] { top, foot } : new[] { top, knee, shin, foot }, far ? new[] { thick, thick } : new[] { thick, thick, thick * 0.85f, thick * 0.6f }, 3, c.Bark, c.BarkLow, cap: false);
+                if (far || !d.Chance(0.4f)) continue;
                 float turn = angle + (d.Chance(0.5f) ? 0.5f : -0.5f);
-                s.Tube(new[] { knee, new Vector3(top.X, y * 0.4f, top.Z) + Ring(turn, out_ * 0.95f), new Vector3(top.X, Deep, top.Z) + Ring(turn, out_ * 1.2f) }, new[] { thick * 0.7f, thick * 0.6f, thick * 0.4f }, sides, c.Bark, c.BarkLow);
+                s.Tube(new[] { knee, new Vector3(top.X, y * 0.4f, top.Z) + Ring(turn, out_ * 0.95f), new Vector3(top.X, Deep, top.Z) + Ring(turn, out_ * 1.2f) }, new[] { thick * 0.7f, thick * 0.6f, thick * 0.4f }, 3, c.Bark, c.BarkLow, cap: false);
             }
             else
             {
                 // Wide where it stands in the mud and drawn in above the water, so the swell shows over it.
                 float y = g.Roots * d.Range(0.8f, 1.2f), thick = r * d.Range(0.5f, 0.68f);
                 Vector3 top = On(y);
-                s.Tube(new[] { top, new Vector3(top.X, y * 0.5f, top.Z) + Ring(angle, r * 1.1f), new Vector3(top.X, 0f, top.Z) + Ring(angle, r * 2.5f), new Vector3(top.X, Deep, top.Z) + Ring(angle, r * 3.4f) }, new[] { r * 0.3f, thick, thick * 1.2f, thick }, sides, c.Bark, c.BarkLow);
+                Vector3 foot = new Vector3(top.X, 0f, top.Z) + Ring(angle, r * 2.5f);
+                s.Tube(far ? new[] { top, foot } : new[] { top, new Vector3(top.X, y * 0.5f, top.Z) + Ring(angle, r * 1.1f), foot, new Vector3(top.X, Deep, top.Z) + Ring(angle, r * 3.4f) },
+                    far ? new[] { r * 0.3f, thick * 1.2f } : new[] { r * 0.3f, thick, thick * 1.2f, thick }, 3, c.Bark, c.BarkLow, cap: false);
             }
         }
         if (stilts || far) return;
-        for (int i = d.Between(4, 8); i > 0; i--)
+        for (int i = d.Between(3, 6); i > 0; i--)
         {
             float h = g.Roots * d.Range(0.35f, 0.7f), thick = d.Range(0.1f, 0.17f);
             Vector3 at = Ring(d.Range(0f, MathF.Tau), r * 3.4f + g.Roots * d.Range(0.2f, 1f));
-            s.Tube(new[] { at with { Y = Deep }, at with { Y = h * 0.5f }, at with { Y = h } + Ring(d.Range(0f, MathF.Tau), thick * 0.5f) }, new[] { thick * 1.2f, thick, thick * 0.45f }, 4, c.BarkLow, c.Bark);
+            s.Tube(new[] { at with { Y = Deep }, at with { Y = h * 0.5f }, at with { Y = h } + Ring(d.Range(0f, MathF.Tau), thick * 0.5f) }, new[] { thick * 1.2f, thick, thick * 0.45f }, 3, c.BarkLow, c.Bark);
         }
     }
 
@@ -302,7 +305,7 @@ internal static class PlantForms
         }
         s.Lump(new Vector3(top.X, centre + crown * (far ? 0f : 0.2f), top.Z), new Vector3(R * (far ? 1f : 0.7f), crown * (far ? 0.55f : 0.42f), R * (far ? 1f : 0.7f)), d, c.Top, c.Mid, 0.16f, 0.7f);
         int strips = far ? 6 : g.Fronds;
-        float width = MathF.Tau * R / strips * 0.86f; // gaps between them: curtains, not a wall
+        float width = MathF.Tau * R / strips * (g.Roots > 0f ? 0.42f : 0.86f); // gaps between them: curtains, not a wall; a swamp tree's hang well apart, like moss
         Vector4 fade = Vector4.Lerp(c.Mid, c.Under, 0.55f);
         for (int i = 0; i < strips; i++)
         {

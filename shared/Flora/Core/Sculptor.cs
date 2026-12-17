@@ -268,13 +268,17 @@ internal sealed class Sculptor
         Begin(PartKind.Wood);
         TubeCore(path, radii, sides, from, to, cap);
         // Its columns: a straight run every two nodes, wide enough to hold the tube there however it bends
-        // (each node's ring, wherever the node strays from the run's line).
-        for (int i = 0; i + 1 < path.Count; i += 2)
+        // (each node's ring, wherever the node strays from the run's line), or one where it bends by more than
+        // its own thickness (a stilt root's knee), so nobody is stopped by the air beside it. A run reaches past
+        // the joint it ends at by the tube's thickness, to fill the corner there.
+        for (int i = 0, j; i + 1 < path.Count; i = j)
         {
-            int j = Math.Min(i + 2, path.Count - 1);
+            j = Math.Min(i + 2, path.Count - 1);
+            if (j == i + 2 && OffLine(path[i + 1], path[i], path[j]) > radii[i + 1]) j = i + 1;
             float r = 0f;
             for (int k = i; k <= j; k++) r = MathF.Max(r, radii[k] + OffLine(path[k], path[i], path[j]));
-            Column(path[i], path[j], r);
+            Vector3 run = Vector3.Normalize(path[j] - path[i]);
+            Column(i == 0 ? path[i] : path[i] - run * radii[i], j == path.Count - 1 ? path[j] : path[j] + run * radii[j], r);
         }
         End();
     }

@@ -140,7 +140,7 @@ void fragment() {
 		vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = mix(shallow, deep, smoothstep(0.0, 0.6, depth));
-		ROUGHNESS = 0.06;
+		ROUGHNESS = mix(0.06, 0.015, still); // (with no ripples to break it up, the sun in it is a small disc)
 		METALLIC = 0.0;
 		SPECULAR = 0.5;
 		if (still > 0.0) {

@@ -837,7 +837,8 @@ public sealed record WorldPalette
         Biome.Jungle or Biome.Riverbank or Biome.Oasis => today ? 0.5f : 0.65f,
         Biome.Forest or Biome.Rainforest => today ? 0.5f : 0.55f,
         Biome.PineForest or Biome.CloudForest => today ? 0.45f : 0.5f,
-        Biome.Swamp or Biome.Marsh or Biome.Bog or Biome.SporeMarsh or Biome.GlowMoss => today ? 0.35f : 0.45f,
+        Biome.Bog or Biome.Marsh or Biome.SporeMarsh => today ? 0.65f : 0.75f, // moss and sedge to the water's edge (owner's photos, 17 Dec)
+        Biome.Swamp or Biome.GlowMoss => today ? 0.45f : 0.5f,
         Biome.Tundra or Biome.Scrub or Biome.HotSpring => today ? 0.22f : 0.3f,
         _ => 0f,
     };

@@ -553,11 +553,12 @@ public sealed class Herbarium
             case PlantForm.LeafCrop: g.Height = d.Range(0.3f, 0.6f); g.Fronds = d.Between(8, 12); g.FrondWidth = d.Range(0.14f, 0.26f); break;
             case PlantForm.VineCrop: g.Height = d.Range(1.2f, 2f); g.Fronds = d.Between(7, 10); g.FrondLength = 0.22f; g.FrondWidth = 0.12f; break;
         }
-        if (family == PlantFamily.Swamp)
+        if (family == PlantFamily.Swamp && form != PlantForm.Bottle) // (a bottle's own swell is its foot: it has no trunk for roots to leave)
         {
             // Stilts arch out of warm water; where it is cooler, a foot that swells into the mud, and knees that come up to breathe.
             g.TrunkRadius *= 1.15f;
-            g.Stilts = d.Chance(0.2f + 0.6f * warm) ? d.Between(6, 9) : 0;
+            g.Stilts = d.Chance(0.2f + 0.6f * warm) ? d.Between(5, 7) : 0;
+            (g.Lobes, g.Forks, g.Sides, g.Fronds) = (4, 2, 5, Math.Min(g.Fronds, 9)); // a plainer crown pays for its roots
             g.Roots = H * (g.Stilts > 0 ? d.Range(0.17f, 0.26f) : d.Range(0.18f, 0.28f));
         }
         return g;

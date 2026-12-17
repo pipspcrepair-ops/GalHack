@@ -74,7 +74,8 @@ public partial class GenTest
             string Water() => string.Join(", ", _water.Where(w => w.Value.Points > 0).Select(w => $"{w.Key} {w.Value.Wet / (float)w.Value.Points:P0} under water, {w.Value.Sum / Math.Max(1, w.Value.Wet):F1} m deep, {w.Value.Deep / (float)Math.Max(1, w.Value.Wet):P0} of it past wading"));
             float Share(Biome b) => _water[b].Wet / (float)Math.Max(1, _water[b].Points);
             var held = _water.Where(w => w.Value.Points >= 300).ToList();
-            Check(held.Count > 0 && held.All(w => Share(w.Key) is > 0.1f and < 0.85f && w.Value.Deep < w.Value.Wet * 0.4f), $"every kind of wetland holds standing water, with ground between, most of it shallow enough to wade: {Water()}");
+            // (A dead world's hollow is open from side to side, for nothing fills it: PLANNING, 17 Dec.)
+            Check(held.Count > 0 && held.All(w => Share(w.Key) > 0.1f && (w.Key == Biome.Mud || Share(w.Key) < 0.85f && w.Value.Deep < w.Value.Wet * 0.4f)), $"every kind of wetland holds standing water, and a living one ground between, most of it shallow enough to wade: {Water()}");
             if (_water[Biome.Bog].Points >= 300 && _water[Biome.Swamp].Points >= 300)
                 Check(Share(Biome.Swamp) > Share(Biome.Bog) * 1.3f, $"a swamp is more water than a bog, which is mostly growth: {Share(Biome.Swamp):P0} against {Share(Biome.Bog):P0}");
             Check(_hung <= _edges / 200, $"no wetland's water stands over the dry ground at its edge: {_hung} of {_edges} edges{(_hang == null ? "" : $", first {_hang}")}");
@@ -103,14 +104,19 @@ public partial class GenTest
                         (x, y) = (Mathx.WrapX(r.X[p] - dy / len * m, map.WidthMeters), Mathx.Wrap(r.Y[p] + dx / len * m, map.HeightMeters));
                         return surface.Sample(x, y, 1) is { InWater: true, Boggy: false } g && g.Height < g.Level - SurfaceSampler.RiverDrop; // under the river's water, not a wetland's pool past its bank
                     }
-                    // The river is drawn up to its meander off its line: find its far edge, then its bank's end.
+                    // The river is drawn up to its meander off its line: find the water nearest it, that water's far edge, then its bank's end.
                     float edge = float.NaN;
-                    for (float m = -75f; m <= 75f; m++) if (In(m, out _, out _)) edge = m;
+                    for (float m = 0f; m <= 75f && float.IsNaN(edge); m++) edge = In(m, out _, out _) ? m : In(-m, out _, out _) ? -m : float.NaN;
                     if (float.IsNaN(edge)) continue;
+                    while (edge < 75f && In(edge + 1f, out _, out _)) edge++;
+                    // By the level it is drawn at (it runs under the map's own where it cuts down); not at its mouth, where a lake's bank or the sea's shore takes over.
+                    (double ex, double ey) = Ground(edge);
+                    float level = surface.Sample(ex, ey, 1).Level;
+                    if (level < map.Spec.Sea.Level + 1f) continue;
                     // Its bank's whole width only where the ground beside it lies low: a rise over the water ends it sooner.
                     (double lx, double ly) = Ground(edge + SurfaceSampler.BankWidth(r.Width[p]) * 1.2f);
                     GroundSample far = surface.Sample(lx, ly, 2);
-                    if (far.Boggy || map.Sample(map.Elevation, lx, ly) - map.Spec.Sea.Level - r.Level[p] > 1.5f) continue;
+                    if (far.Boggy || map.Sample(map.Elevation, lx, ly) - level > 1.5f) continue;
                     float end = edge;
                     for (float m = edge + 1f; m <= edge + 90f && surface.Bank(Ground(m).X, Ground(m).Y) > 0.5f; m++) end = m;
                     _walks.Add(((int)(map.WidthMeters / 1000), r.Width[p], end - edge));

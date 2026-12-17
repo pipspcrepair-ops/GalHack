@@ -82,21 +82,21 @@ public sealed partial class TreeFx : Node3D
 
     /// <summary>
     /// A tree felled: the trunk and crown topple away along <paramref name="away"/>, lie, and fade;
-    /// a stump stays.
+    /// a stump stays. One on <paramref name="stilts"/> goes over on its own roots: its trunk never met the ground.
     /// </summary>
-    public void Fell(Vector3 root, Vector3 away, float height, float radius, Color leaf, bool crown, Color? barkColour = null, Mesh body = null, Basis turn = default, bool stump = true, Color custom = default)
+    public void Fell(Vector3 root, Vector3 away, float height, float radius, Color leaf, bool crown, Color? barkColour = null, Mesh body = null, Basis turn = default, bool stump = true, Color custom = default, bool stilts = false)
     {
         away.Y = 0f;
         away = away.LengthSquared() < 1e-4f ? Vector3.Forward : away.Normalized();
         Color bark = barkColour ?? new Color(0.36f, 0.25f, 0.16f);
-        if (stump)
+        if (stump && !stilts)
             _stumps.AddChild(new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = radius * 0.85f, BottomRadius = radius * 1.15f, Height = 0.5f },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = bark, Roughness = 0.95f },
                 Position = root + Vector3.Up * 0.2f,
             });
-        AddChild(new FallingTree(root, away, height, radius, bark, leaf, crown, body, turn, stump ? 0f : radius * 1.5f, custom));
+        AddChild(new FallingTree(root, away, height, radius, bark, leaf, crown, body, turn, stump || stilts ? 0f : radius * 1.5f, custom));
     }
 
     /// <summary>
