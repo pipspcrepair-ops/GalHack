@@ -47,16 +47,20 @@ public partial class BuildTest
             for (int style = 0; style < t.StyleCount; style++)
             {
                 BlockType look = t.Styles?[style] ?? t;
-                var signs = Signed(look).Select(p => p.Finish.Sign).ToList();
-                if (signs.Count == 0) continue;
+                if (!Signed(look).Any()) continue;
+                foreach (BlockFlags stands in look.Parts.Any(p => p.OpenOnly) ? new[] { BlockFlags.None, BlockFlags.Open } : new[] { BlockFlags.None }) // a cryopod's lid carries its signs round
                 for (int rot = 0; rot < Orientations.Count; rot++)
                 {
                     var s = new Structure(GameData.Catalogue);
-                    s.Set(new Int3(8, 8, 8), Building.Make(s, t, rot: rot, style: style));
+                    Block on = Building.Make(s, t, rot: rot, style: style);
+                    on.Flags |= stands;
+                    var signs = Signed(look).Where(p => p.Shows(on)).Select(p => p.Finish.Sign).ToList();
+                    s.Set(new Int3(8, 8, 8), on);
                     var area = new Dictionary<int, float>();
                     foreach (Int3 chunk in s.Chunks.Keys.ToList())
                     {
-                        MeshBuffers m = ChunkMesher.Build(s, chunk).Opaque;
+                        ChunkMeshData made = ChunkMesher.Build(s, chunk);
+                        foreach (MeshBuffers m in made.Own.Values.Prepend(made.Opaque)) // (a turret's head is drawn apart)
                         for (int i = 0; i < m.Indices.Count; i += 3)
                         {
                             int a = m.Indices[i], b = m.Indices[i + 1], c = m.Indices[i + 2];
