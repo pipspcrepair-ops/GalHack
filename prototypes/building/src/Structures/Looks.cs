@@ -592,7 +592,7 @@ public static partial class Looks
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
         const float back = 0.12f;                                                                           // the back's front face, where the flanks start
         const float Sunk = 0.025f;                     // the flanks' panels: past 2 cm, so the lid slid open over the port one leaves no slit
-        const float OnLid = 0.2f, Flank = 0.27f;      // its two signs, side by side: on the lid at the sleeper's chest, and on both flanks for who comes from the side
+        const float OnLid = 0.2f;                      // its two signs, side by side on the lid's glass and nowhere else (owner, 17 Dec)
         // The body's relief, the box whole behind each recess: the base's toe groove across the front, a sunk panel in the back's
         // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
@@ -611,12 +611,9 @@ public static partial class Looks
         s.On("-z").Cut(0.08f, 0.1f, 0.84f, 0.54f, 0.03f).Stand(Octagon(0.18f, 0.18f, 0.56f, 0.46f, 0.1f), DK, false, 0.012f).Disc(0.37f, 0.32f, 0.09f, 0.02f, MID).Pad(0.56f, 0.28f, 0.74f, 0.36f, 0.01f, MID).Disc(0.72f, 0.32f, 0.06f, 0.02f, LT);
         foreach (var (x0, x1, face) in new[] { (fOut, fIn, "-x"), (W - fIn, W - fOut, "+x") })            // starboard flank, port flank
         {
-            s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell); s.On(face, "its cryo sign and its heart");
+            s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell); s.On(face, "its two sunk panels");
             s.Recess(new Sheet.Hollow(face, R(0.1f, 0.2f, 0.73f, 0.95f), Sunk, Panel, Panel));
-            Sheet.Rec upper = s.Recess(new Sheet.Hollow(face, R(0.1f, 1.05f, 0.73f, 1.875f), Sunk, Panel, Panel));
-            s.Leaf = face == "+x"; // port's while the lid is shut: slid open over them, the lid's own pair stands there
-            upper.Sign("cryo", 0.265f, 1.5f, Flank, Panel).Sign("medical", 0.565f, 1.5f, Flank, Panel);
-            s.Leaf = false;
+            s.Recess(new Sheet.Hollow(face, R(0.1f, 1.05f, 0.73f, 1.875f), Sunk, Panel, Panel));
         }
         s.Box(0, roof, z0, W, top, z1, Lips);                                                               // roof: its front band
         Sheet.Rec ports = s.On("+y", "three coolant ports").Hole(0.5f, 0.49f, 0.33f, 0.075f);
@@ -649,7 +646,8 @@ public static partial class Looks
         Label("+x", W - fOut + 0.03f, 0.27f, W - fOut + 0.035f, 0.73f);
         s.Stowed = false;
 
-        // The lid's own signs, a thin plate on the outside of its glass (owner, 17 Dec: "Put on the glass", "Put them about chest height": a 1.8 m
+        // The lid's own signs, a thin plate on the outside of its glass (owner, 17 Dec: "the cryo chambers only need
+        // their decals on the glass", "Put them about chest height": a 1.8 m
         // body's chest is fullest 1.37 m over its feet): they go where the lid goes.
         void Label(string face, float x0, float z0, float x1, float z1)
         {

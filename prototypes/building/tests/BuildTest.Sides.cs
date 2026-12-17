@@ -30,7 +30,7 @@ public partial class BuildTest
 
     /// <summary>
     /// A side that shows only its edge (a panel, a flat lamp, a ladder's rail), under a quarter of its face: what it is shows on its others, and
-    /// its edges are alike, as on the approved sheets. A cryopod's two flanks are alike too, as built: both wear its signs.
+    /// its edges are alike, as on the approved sheets. A cryopod's two flanks are alike too, as built: its signs are on its glass.
     /// </summary>
     static bool EdgeOn(BlockType t, Dir d, float[,] deep) => t.Function == "cryopod" && d.Axis() == 0 || deep.Cast<float>().Count(q => !float.IsInfinity(q)) < deep.Length / 4;
 
