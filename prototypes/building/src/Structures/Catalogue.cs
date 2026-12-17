@@ -502,12 +502,15 @@ public sealed partial class Catalogue
     /// <summary>Plating building's materials don't have, from the repository root (precursor armour).</summary>
     public static readonly string[] MoreMaterialsFiles = { "shared/Items/data/building-materials.json" };
 
+    /// <summary>The guns mounted on structures (shared/Arms): each names its block, what a shot of it takes and how many it fires a minute.</summary>
+    public const string GunsFile = "shared/Arms/data/mounted.json";
+
     /// <summary>
     /// The game's catalogue, the one every project builds from: building's data folder plus <see cref="PartsFiles"/> and
     /// <see cref="MoreMaterialsFiles"/>, read through <paramref name="readRepoFile"/> by their paths from the repository root.
     /// </summary>
     public static Catalogue LoadGame(Func<string, string> readRepoFile) =>
-        Load(name => readRepoFile($"{DataFolder}/{name}"), PartsFiles.Select(readRepoFile), MoreMaterialsFiles.Select(readRepoFile));
+        Load(name => readRepoFile($"{DataFolder}/{name}"), PartsFiles.Select(readRepoFile), MoreMaterialsFiles.Select(readRepoFile), readRepoFile(GunsFile));
 
     /// <summary><see cref="LoadGame"/> from a repository on disk (tools, servers, tests outside the engine).</summary>
     public static Catalogue LoadGameFrom(string repoRoot) => LoadGame(p => File.ReadAllText(Path.Combine(repoRoot, p)));
@@ -517,7 +520,7 @@ public sealed partial class Catalogue
     /// <paramref name="moreMaterials"/> are further components and materials files' text, appended in order. The game's
     /// catalogue is <see cref="LoadGame"/>; this alone is for tests that change a file.
     /// </summary>
-    public static Catalogue Load(Func<string, string> readFile, IEnumerable<string> moreComponents = null, IEnumerable<string> moreMaterials = null)
+    public static Catalogue Load(Func<string, string> readFile, IEnumerable<string> moreComponents = null, IEnumerable<string> moreMaterials = null, string guns = null)
     {
         var c = new Catalogue();
         c.LoadGrids(Parse(readFile(GridsFile), "galhack.grids"));
@@ -526,6 +529,9 @@ public sealed partial class Catalogue
         foreach (string more in moreMaterials ?? Enumerable.Empty<string>()) c.LoadMaterials(Parse(more, "galhack.materials"));
         c.LoadComponents(Parse(readFile(ComponentsFile), "galhack.components"));
         foreach (string more in moreComponents ?? Enumerable.Empty<string>()) c.LoadComponents(Parse(more, "galhack.components"));
+        if (guns != null) // before the looks are drawn: a gun's warnings go by its load
+            foreach (JsonElement g in Parse(guns, "galhack.weapons").GetProperty("weapons").EnumerateArray())
+                c.Type(g.GetProperty("item").GetString()).Shots(g.GetProperty("energy").GetDouble(), 60 / g.GetProperty("rpm").GetDouble());
         Dictionary<string, JsonElement[]> styles = LoadStyles(Parse(readFile(StylesFile), "galhack.styles"));
         foreach (BlockType t in c._types.Skip(1))
         {

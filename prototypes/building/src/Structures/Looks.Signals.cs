@@ -22,7 +22,7 @@ public static partial class Looks
     public static IEnumerable<string> Warnings(BlockType t)
     {
         if (t.Function is "generator" or "warp-drive" or "fold-drive") yield return "radiation";
-        if (t.Function == "capacitor" || MathF.Abs(t.Power) >= 5) yield return "high_voltage";
+        if (t.Function == "capacitor" || MathF.Max(t.Power, (float)t.FullLoad) >= 5) yield return "high_voltage";
         if (t.IsLifeSupport) yield return "life_support";
     }
 
