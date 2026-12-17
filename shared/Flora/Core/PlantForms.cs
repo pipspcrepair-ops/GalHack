@@ -85,8 +85,8 @@ internal static class PlantForms
         var path = new Vector3[nodes + 2];
         var radii = new float[nodes + 2];
         Vector3 lean = new(MathF.Cos(g.LeanAngle), 0f, MathF.Sin(g.LeanAngle));
-        float flare = g.Stilts > 0 ? 0.8f : g.Flare, foot = g.Stilts > 0 ? g.Roots * 0.72f : 0f;
-        path[0] = new Vector3(0f, g.Stilts > 0 ? foot : Under, 0f);
+        float flare = g.Stilts > 0 ? 0.8f : g.Flare, foot = g.Perched ? g.Roots * 0.72f : 0f;
+        path[0] = new Vector3(0f, g.Perched ? foot : Under, 0f);
         radii[0] = radius * flare;
         for (int i = 0; i <= nodes; i++)
         {

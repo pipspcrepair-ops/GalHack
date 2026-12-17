@@ -348,7 +348,7 @@ public sealed class Herbarium
     {
         FloraStyle st = book.Style;
         var p = new Plant { Index = book._plants.Count, Family = family, Form = form, Warmth = warm, Wetness = wet };
-        p.Genome = RollGenome(family, form, warm, wet, st, d);
+        p.Genome = RollGenome(family, form, warm, wet, book.Climate.Gravity, st, d);
 
         bool fungal = family is PlantFamily.Fungus or PlantFamily.GiantFungus or PlantFamily.Pins;
         Tone leaf = fungal ? d.Pick(st.Caps) : st.Leaves[d.Between(0, family == PlantFamily.Crop ? 3 : 2)];
@@ -465,7 +465,10 @@ public sealed class Herbarium
         p.TrunkRadius = MathF.Max(body.StemRadius * 0.92f, 0.12f);
     }
 
-    static Genome RollGenome(PlantFamily family, PlantForm form, float warm, float wet, FloraStyle st, Rng d)
+    /// <summary>The pull under which stilts bear a whole tree, g.</summary>
+    const float LightWorld = 0.5f;
+
+    static Genome RollGenome(PlantFamily family, PlantForm form, float warm, float wet, float gravity, FloraStyle st, Rng d)
     {
         float H = family switch
         {
@@ -556,8 +559,10 @@ public sealed class Herbarium
         if (family == PlantFamily.Swamp && form != PlantForm.Bottle) // (a bottle's own swell is its foot: it has no trunk for roots to leave)
         {
             // Stilts arch out of warm water; where it is cooler, a foot that swells into the mud, and knees that come up to breathe.
+            // On a light world most stand on stilts, and on nothing else.
             g.TrunkRadius *= 1.15f;
-            g.Stilts = d.Chance(0.2f + 0.6f * warm) ? d.Between(5, 7) : 0;
+            g.Stilts = d.Chance(gravity < LightWorld ? 0.85f : 0.2f + 0.6f * warm) ? d.Between(5, 7) : 0;
+            g.Perched = g.Stilts > 0 && gravity < LightWorld;
             (g.Lobes, g.Forks, g.Sides, g.Fronds) = (4, 2, 5, Math.Min(g.Fronds, 9)); // a plainer crown pays for its roots
             g.Roots = H * (g.Stilts > 0 ? d.Range(0.17f, 0.26f) : d.Range(0.18f, 0.28f));
         }

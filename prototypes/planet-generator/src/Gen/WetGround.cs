@@ -37,14 +37,14 @@ public sealed class WetGround
     readonly WorldMap _map;
     readonly Torus _torus;
     readonly bool[] _near;   // a cell with a wetland in it or beside it: none reaches further
-    readonly Fractal _edge, _pools, _peat, _sheets, _channels, _lumps;
+    readonly Fractal _edge, _pools, _peat, _sheets, _channels, _bends, _lumps;
 
     public WetGround(WorldMap map)
     {
         _map = map;
         _torus = map.Model.Torus;
         Fractal Of(int salt, double wave, int octaves) => new(Hash.Of(map.Spec.Seed, 0x776574, salt), wave, octaves);
-        (_edge, _pools, _peat, _sheets, _channels, _lumps) = (Of(0, 70, 2), Of(1, 64, 3), Of(5, 34, 2), Of(2, 600, 1), Of(3, 260, 2), Of(4, 9, 2));
+        (_edge, _pools, _peat, _sheets, _channels, _bends, _lumps) = (Of(0, 70, 2), Of(1, 64, 3), Of(5, 34, 2), Of(2, 600, 1), Of(3, 260, 1), Of(6, 95, 2), Of(4, 9, 2));
         _near = new bool[map.Count];
         for (int k = 0; k < map.Count; k++)
         {
@@ -108,14 +108,37 @@ public sealed class WetGround
         // higher islands; the water is wading depth.
         float steep = Mathx.Lerp(9f, 3.5f, warm), most = over > 0f ? Mathx.Lerp(0.3f, 0.4f, warm) + 0.5f * Mathx.Smooth(0.15f, 0.55f, -sheet) : 1f;
         float h = MathF.CopySign(most * (1f - MathF.Exp(-Math.Abs(over) * steep / most)), over);
-        // Channels: where a broad noise crosses zero, lines that wind, part and run out at its edge, its rivers and the sea. Wide and
-        // waist-deep or more where warm; where cold, thin ones that the pools string together.
-        float half = Mathx.Lerp(0.012f, 0.05f, warm);
-        float channel = Mathx.Smooth(half * 1.6f, half * 0.4f, Math.Abs(_channels.Fbm(p, 16))) * Mathx.Smooth(28f, 12f, (float)spacing);
+        // Wide and waist-deep or more where warm; where cold, thin ones that the pools string together.
+        float channel = spacing < 28 ? Channel(x, y, Mathx.Lerp(1.2f, 4f, warm) * (1f + 0.5f * sheet)) * Mathx.Smooth(28f, 12f, (float)spacing) : 0f;
         h = Mathx.Lerp(h, Math.Min(h, -Mathx.Lerp(1.2f, 2.2f, warm)), channel);
         h += 0.28f * _lumps.Fbm(p, spacing);
         return h - Math.Max(0f, under - Fill(dead, warm));
     }
+
+    /// <summary>
+    /// How much of a channel's bed a point is, 1 in its middle, one <paramref name="half"/> m to its side: where a broad noise crosses
+    /// zero, its ground pulled about so the line winds like a creek. Where the noise lies level two such lines meet in a cross, which
+    /// no water cuts, so there they run out (owner, 18 Dec: "unnatural looking intersections").
+    /// </summary>
+    float Channel(double x, double y, float half)
+    {
+        const double Step = 2;
+        float at = Line(x, y);
+        if (Math.Abs(at) > 0.3f) return 0f;
+        float dx = (Line(x + Step, y) - at) / (float)Step, dy = (Line(x, y + Step) - at) / (float)Step, steep = MathF.Sqrt(dx * dx + dy * dy);
+        half *= Mathx.Smooth(Level * 0.5f, Level * 1.5f, steep);
+        return half < 0.3f ? 0f : Mathx.Smooth(half * 1.6f, half * 0.4f, Math.Abs(at) / steep);
+    }
+
+    float Line(double x, double y)
+    {
+        P4 p = _torus.At(x, y);
+        return _channels.Fbm(_torus.At(x + Bend * _bends.Fbm(p, 4), y + Bend * _bends.Fbm(p.Swap, 4)), 4);
+    }
+
+    /// <summary>How far a channel's line is pulled aside, m; and how little its noise rises a metre where two would cross.</summary>
+    const double Bend = 24;
+    const float Level = 0.006f;
 
     /// <summary>How deep a hollow its ground has filled in, m: none where nothing lives, and deepest where cold.</summary>
     static float Fill(bool dead, float warm) => dead ? 0f : Mathx.Lerp(6f, 3f, warm);

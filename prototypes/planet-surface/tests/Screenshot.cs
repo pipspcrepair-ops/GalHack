@@ -118,7 +118,7 @@ public partial class Screenshot : Node
         int a = Int("archetype", 0), variant = Int("variant", 0);
         GalHack.Stars.StarKind? star = _args.TryGetValue("star", out string named) ? Enum.Parse<GalHack.Stars.StarKind>(named) : null; // --star=RedDwarf..BlackHole: the same world under another star
         ulong seed = (ulong)Int("seed", 1);
-        var planet = PlanetSpec.Roll(seed, (Archetype)a, variant, star: star);
+        var planet = PlanetSpec.Roll(seed, (Archetype)a, variant, Int("km", PlanetSpec.StartWidthKm), star: star); // --km=8: a small world, a fifth of the pull
         // --world=GALAXY,STAR,SEED: a body of a game's own sky, built as the game builds it (its record, its share of its system), not a new start of its kind.
         Func<PlanetSurface.World.PlanetWorld> itself = null;
         if (_args.TryGetValue("world", out string which) && which.Split(',') is { Length: 3 } of)

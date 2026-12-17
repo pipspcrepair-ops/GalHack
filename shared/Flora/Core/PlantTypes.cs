@@ -61,9 +61,9 @@ public enum PlantForm
 /// Pigment is the leaf colour its starlight evolved (the planet's to work out); Alien 0..1 pulls forms
 /// from the familiar to the strange; Life 0..1 is how much grows at all, and 0 means nothing does. Light,
 /// on a world in today's look, is the sunlight's colour, and its plants' colours are picked from it as
-/// they were before the palette.
+/// they were before the palette. Gravity is the ground's pull, in g.
 /// </summary>
-public sealed record FloraClimate(ulong Seed, float Warmth, float Wetness, float Air, Tone Pigment, float Alien, float Life, FloraMood Mood = null, Tone? Light = null)
+public sealed record FloraClimate(ulong Seed, float Warmth, float Wetness, float Air, Tone Pigment, float Alien, float Life, FloraMood Mood = null, Tone? Light = null, float Gravity = 1f)
 {
     /// <summary>What the world's history has done to its plants (none where nothing says).</summary>
     public FloraMood Moods => Mood ?? FloraMood.None;
@@ -113,6 +113,9 @@ public sealed class Genome
     /// <summary>A tree that stands in water: how high its roots come up its trunk, m (0 for one that doesn't), and how many stilts hold it clear of the water, 0 for a flared foot with knees round it.</summary>
     public float Roots;
     public int Stilts;
+
+    /// <summary>It stands on its stilts alone, its trunk ending clear of the water: only where next to nothing weighs on them (owner, 18 Dec).</summary>
+    public bool Perched;
 
     /// <summary>Its numbers side by side, each scaled to about 0..1, for measuring how far apart two plants are.</summary>
     public float[] Vector() => new[]

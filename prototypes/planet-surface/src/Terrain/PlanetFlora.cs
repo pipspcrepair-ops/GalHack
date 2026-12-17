@@ -129,7 +129,7 @@ public sealed class PlanetFlora
         // The leaf pigment this world's starlight evolved: the palette's, which its water's plankton share.
         Rgb leaf = sky.Palette.Leaf;
         Tone? light = sky.Palette.Today ? new Tone(sky.StarColor.R, sky.StarColor.G, sky.StarColor.B) : null; // today's look: its plants from the starlight, as they were
-        var climate = new FloraClimate(Hash.Of(spec.Seed, 0x466C7261, (long)spec.Archetype, spec.Variant), meanWarm, meanWet, air, new Tone(leaf.R, leaf.G, leaf.B), alien, life, mood, light);
+        var climate = new FloraClimate(Hash.Of(spec.Seed, 0x466C7261, (long)spec.Archetype, spec.Variant), meanWarm, meanWet, air, new Tone(leaf.R, leaf.G, leaf.B), alien, life, mood, light, spec.GravityScale);
         return new PlanetFlora(map, Herbarium.Roll(climate, habitats), meanWet);
     }
 

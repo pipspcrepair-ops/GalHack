@@ -150,22 +150,29 @@ public partial class FloraTest : Node
         double x = m.WidthMeters * 0.31, z = m.HeightMeters * 0.62;
         Check(f.RegionAt(x, z) == again.RegionAt(x, z) && f.RegionAt(x, z) == f.RegionAt(x + m.WidthMeters, z), "the region field is stable, and tiles the planet");
         // A wetland's trees under every history a world can have (a swollen one's bottles crashed the world's build, 17 Dec).
-        int rolled = 0, rooted = 0;
+        int rolled = 0, rooted = 0, hung = 0, perched = 0;
         string threw = null;
         foreach (FloraMood mood in new[] { FloraMood.None, new FloraMood(Dead: 1f), new FloraMood(Swollen: 1f), new FloraMood(Burnt: 1f), new FloraMood(Overgrown: 1f), new FloraMood(Fungal: 1f) })
             for (int i = 0; i < 12; i++)
             {
                 float warm = i / 11f;
-                var climate = new FloraClimate(Fresh(), warm, 0.8f, 1f, new Tone(0.25f, 0.5f, 0.2f), i % 4 == 3 ? 1f : 0f, 1f, mood);
+                var climate = new FloraClimate(Fresh(), warm, 0.8f, 1f, new Tone(0.25f, 0.5f, 0.2f), i % 4 == 3 ? 1f : 0f, 1f, mood, Gravity: i % 3 == 0 ? 0.2f : 1f);
                 try
                 {
                     Herbarium book = Herbarium.Roll(climate, new[] { new Habitat(1, warm, 0.9f, 1f, new[] { PlantFamily.Swamp, PlantFamily.Drowned }) });
                     rolled += book.Plants.Count(p => p.Family is PlantFamily.Swamp or PlantFamily.Drowned);
                     rooted += book.Plants.Count(p => p.Genome.Roots > 0f);
+                    // Its trunk is its first part: down in the mud, or, on a light world's stilts, clear of the water.
+                    foreach (Plant p in book.Plants.Where(p => p.Genome.Stilts > 0))
+                    {
+                        float foot = p.Columns[0].Where(c => c.Part == 1).Min(c => Math.Min(c.A.Y, c.B.Y));
+                        if (climate.Gravity < 0.5f ? foot > 0.5f : foot < -0.2f) perched += climate.Gravity < 0.5f ? 1 : 0; else hung++;
+                    }
                 }
                 catch (Exception e) { threw ??= $"{mood} at {warm:F1}: {e.Message}"; }
             }
         Check(threw == null && rolled > 200 && rooted > rolled / 4, $"a wetland's trees grow whatever its world has been through: {rolled} species, {rooted} on roots of their own{(threw == null ? "" : $"; {threw}")}");
+        Check(hung == 0 && perched > 20, $"a tree on stilts has its trunk in the mud, and only a light world's stands on them alone: {perched} of those, {hung} wrong");
     }
 
     void Working()
