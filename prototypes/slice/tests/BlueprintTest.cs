@@ -291,7 +291,7 @@ public partial class BlueprintTest : Node
         bool craft = plan.Mode != CoreMode.Base;
         Check(!v.Powered, $"{name}: with nothing in its storage it has no power ({v.Power.ChargeMJ:F1} MJ)");
         int fuel = v.Storage.Add("energy-cell", FuelCells);
-        foreach (int x in _drive.Wait(5)) yield return x;
+        for (int i = 0; i < 60 * 10 && !v.Powered; i++) yield return 0; // (its bank holds a little again first)
         Check(fuel == FuelCells && v.Powered && v.Power.ChargeMJ > 0, $"{name}: {fuel} energy cells in its storage, its generator charges the capacitor ({v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F0} MJ)");
         double fuelled = v.Power.FuelUnits;
         if (plan.Mode == CoreMode.Flight)
