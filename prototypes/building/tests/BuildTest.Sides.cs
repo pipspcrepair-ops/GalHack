@@ -16,7 +16,7 @@ public partial class BuildTest
     /// <summary>Looks F8b has still to draw sides for, by look (a device without a drawn look, by its id): each leaves as it is drawn, until none is left.</summary>
     static readonly string[] SidesWaiting =
     {
-        "container-a", "container-b", "container-c", "light-a", "light-b", "ladder", "gyro-a", "gyro-b", "hover-a", "hover-b", "hover-c", "drill-a", "drill-b", "drill-c",
+        "light-a", "light-b", "ladder", "gyro-a", "gyro-b", "hover-a", "hover-b", "hover-c", "drill-a", "drill-b", "drill-c",
         "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c", "warp-a", "warp-b", "warp-c", "fold-a", "fold-b", "fold-c", "scanner-a", "scanner-b", "scanner-c",
         "comms-a", "comms-b", "comms-c", "shield-a", "shield-b", "shield-c", "solar-a", "solar-b", "solar-c", "life-support-b", "life-support-c", "cryopod",
         "teleporter-a", "teleporter-b", "teleporter-c", "decon-a", "decon-b",

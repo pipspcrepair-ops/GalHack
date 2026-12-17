@@ -65,7 +65,7 @@ public static partial class Looks
         ["gear"] = Own(Gear),
         ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
         ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
-        ["container-a"] = At(CargoA, 2, 2, 3), ["container-b"] = At(CargoB, 2, 2, 3), ["container-c"] = At(CargoC, 2, 2, 3),
+        ["container-a"] = Own(CargoA), ["container-b"] = Own(CargoB), ["container-c"] = Own(CargoC),
         ["fabricator-press"] = Own(FabPress), ["fabricator-carousel"] = Own(FabCarousel), ["fabricator-cell"] = Own(FabCell), ["fabricator-portable"] = Own(FabPortable),
         ["decon-a"] = At(DecA, 2, 2, 2), ["decon-b"] = At(DecB, 2, 2, 2),
         ["warp-a"] = At(WarpA, 5, 2, 3), ["warp-b"] = At(WarpB, 3, 2, 5), ["warp-c"] = At(WarpC, 3, 2, 5),
@@ -364,30 +364,6 @@ public static partial class Looks
     }
 
     // ==================================================================== LOGISTICS (yellow)
-    static void CargoA(Sheet s, float W, float H, float D)
-    {
-        s.Body(); s.Tier(2, H); s.Rect("+z", 0.3f, 0.15f, 1.7f, 1.38f, 0x7f8896); s.Rect("+z", 0.97f, 0.15f, 1.03f, 1.38f, DP); s.Rect("+z", 0.7f, 1.6f, 1.85f, 1.72f, YEL);
-        for (int i = 1; i < 12; i++) { s.Rect("+x", i * D / 12 - 0.03f, 0.15f, i * D / 12 + 0.03f, 0.75f, DK); s.Rect("+x", i * D / 12 - 0.03f, 1.1f, i * D / 12 + 0.03f, 1.85f, DK); }
-        s.Rect("+x", 0.3f, 0.85f, D - 0.3f, 1.0f, YEL);
-    }
-
-    static void CargoB(Sheet s, float W, float H, float D)
-    {
-        s.Body(); s.Tier(2, H);
-        foreach (var (f, w) in new[] { ("+x", D), ("+z", W) })
-        {
-            s.Decal(f, new[] { (0.1f, 0.1f), (0.25f, 0.1f), (w - 0.1f, H - 0.25f), (w - 0.1f, H - 0.1f), (w - 0.25f, H - 0.1f), (0.1f, 0.25f) }, DK);
-            s.Rect(f, 0, 0, w, 0.1f, DP); s.Rect(f, 0, H - 0.1f, w, H, DP);
-        }
-        s.Rect("+z", 1.15f, 0.2f, 1.8f, 0.5f, YEL);
-    }
-
-    static void CargoC(Sheet s, float W, float H, float D)
-    {
-        s.Body(); s.Tier(2, H); s.Rect("+z", 0.4f, 0.3f, 1.6f, 1.3f, DK); s.Rect("+z", 0.55f, 0.75f, 1.45f, 0.85f, YEL);
-        foreach (float z in new[] { 0.5f, 1.5f, 2.5f }) { s.Rect("+x", z - 0.08f, 0, z + 0.08f, H, YEL); s.Rect("+y", 0, z - 0.08f, W, z + 0.08f, YEL); }
-    }
-
     /// <summary>A drum mouth: two spiked drums turning against each other, their spike rings interleaved (owner, 12 Dec: "The decon, and the drills need spikes").</summary>
     static void DecA(Sheet s, float W, float H, float D)
     {

@@ -9,7 +9,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The fabricators (--only=fabricators): the portable one and each tier's, in their own colours, a row from their fronts and a row from
-/// their backs at one scale, someone beside each. Prints what each costs to draw.
+/// their backs at one scale, someone beside each. The cargo containers (--only=containers): each style's tiers from above, one alone and
+/// two stacked, then each style's sides, a row a tier. Prints what each costs to draw.
 /// </summary>
 public partial class GreySheetTest
 {
@@ -17,11 +18,8 @@ public partial class GreySheetTest
 
     IEnumerable<int> Fabricators()
     {
-        foreach (BlockType t in Fabs.Select(f => _cat.Type(f.Id)))
-            GD.Print($"COST {t.Id} {t.Look}: {t.Parts.Count} parts, {t.Detail.Count} detail, {t.Parts.Concat(t.Detail).Sum(p => p.Polygons.Sum(q => q.Points.Length - 2))} triangles");
-        (_sun.LightEnergy, _sun.DirectionalShadowMaxDistance, _sun.ShadowBias) = (0.8f, 24f, 0.03f);
-        _lamp.Visible = false;
-        _cam.Projection = Camera3D.ProjectionType.Perspective;
+        foreach (var (id, _) in Fabs) Cost(_cat.Type(id));
+        Daylight();
         var rows = new List<Image>();
         foreach (float turn in new[] { -35f, 145f })
         {
@@ -34,6 +32,65 @@ public partial class GreySheetTest
             rows.Add(Beside(row));
         }
         Save(Stacked(rows), "fabricators.png");
+    }
+
+    void Daylight()
+    {
+        (_sun.LightEnergy, _sun.DirectionalShadowMaxDistance, _sun.ShadowBias) = (0.8f, 24f, 0.03f);
+        _lamp.Visible = false;
+        _cam.Projection = Camera3D.ProjectionType.Perspective;
+    }
+
+    static void Cost(BlockType t) =>
+        GD.Print($"COST {t.Id} {t.Look}: {t.Parts.Count} parts, {t.Detail.Count} detail, {t.Parts.Concat(t.Detail).Sum(p => p.Polygons.Sum(q => q.Points.Length - 2))} triangles");
+
+    IEnumerable<int> Containers()
+    {
+        var tiers = Enumerable.Range(1, 4).Select(k => _cat.Type($"container-t{k}")).ToList();
+        Daylight();
+        var rows = new List<Image>();
+        for (int style = 0; style < tiers[0].StyleCount; style++)
+        {
+            var row = new List<Image>();
+            foreach (BlockType t in tiers)
+            {
+                Cost(t.Styles?[style] ?? t);
+                var s = new Structure(_cat);
+                // One alone, and behind it two, one on the other.
+                foreach (var low in new[] { Int3.Zero, new Int3(-t.Size.X - 1, 0, 0), new Int3(-t.Size.X - 1, t.Size.Y, 0) })
+                {
+                    var (a, b) = LivingTest.At(s, t, low, Facing(t), style);
+                    s.Set(a, b);
+                }
+                Aabb box = Show(s, greyed: false);
+                Vector3 mid = box.GetCenter() with { Y = t.Size.Y * 0.8f };
+                _view.Size = new Vector2I(900, 760);
+                _cam.Fov = 30f;
+                _sun.LookAtFromPosition(new Vector3(0.4f, 1.1f, -0.8f) * 5f, Vector3.Zero, Vector3.Up);
+                _cam.LookAtFromPosition(mid + new Vector3(0.45f, 0.75f, -0.85f).Normalized() * box.Size.Length() * 2.1f, mid, Vector3.Up);
+                for (int f = 0; f < 2; f++) yield return 0;
+                Captions(Array.Empty<(string, Vector3, bool)>());
+                Write($"{"ABC"[style]}   T{Tier(t)}", new Vector2(450, 720), 26, centred: true);
+                for (int f = 0; f < 6; f++) yield return 0;
+                _shot = _view.GetTexture().GetImage();
+                _shot.Convert(Image.Format.Rgba8);
+                row.Add(_shot);
+            }
+            rows.Add(Beside(row));
+        }
+        Save(Stacked(rows), "containers.png");
+        SideStudio();
+        _view.Size = new Vector2I(SideW, SideH);
+        for (int style = 0; style < tiers[0].StyleCount; style++)
+        {
+            rows.Clear();
+            foreach (BlockType t in tiers)
+            {
+                foreach (int x in SideRow(_cat, t, $"{"ABC"[style]}  T{Tier(t)}", style)) yield return x;
+                rows.Add(_shot);
+            }
+            Save(Stacked(rows), $"containers-{"abc"[style]}.png");
+        }
     }
 
     /// <summary>One fabricator on the floor, <paramref name="turn"/> degrees round from its front; someone beside its front.</summary>
