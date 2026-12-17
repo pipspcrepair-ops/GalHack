@@ -280,7 +280,7 @@ public sealed class ChunkMeshData
 /// how the faces happened to merge, so a remesh can't change it. The shader does the rest, for
 /// every material and shape.
 /// </summary>
-public static class ChunkMesher
+public static partial class ChunkMesher
 {
     const int S = Chunk.Size, P = S + 2;
     const int StrideY = P, StrideZ = P * P;
@@ -293,7 +293,7 @@ public static class ChunkMesher
     static readonly Basis[] Bases = new Basis[Orientations.Count];
 
     [ThreadStatic] static Block[] _pad;
-    [ThreadStatic] static byte[] _occlude, _full, _damage;
+    [ThreadStatic] static byte[] _occlude, _full, _damage, _fill, _rim;
     [ThreadStatic] static ushort[] _glass;
     [ThreadStatic] static bool[] _cube, _solid;
     [ThreadStatic] static long[] _mask;
@@ -334,6 +334,7 @@ public static class ChunkMesher
         Border(s, origin, own);
         GreedyCubes(s, origin, size, data);
         Parts(s, origin, size, data);
+        Plugs(s, origin, size, data);
         if (colliders) Colliders(s, origin, size, data);
         return data;
     }
@@ -348,6 +349,8 @@ public static class ChunkMesher
             _occlude = new byte[P * P * P];
             _full = new byte[P * P * P];
             _damage = new byte[P * P * P];
+            _fill = new byte[P * P * P];
+            _rim = new byte[P * P * P];
             _glass = new ushort[P * P * P];
             _cube = new bool[P * P * P];
             _solid = new bool[S * S * S];
@@ -367,7 +370,7 @@ public static class ChunkMesher
                     _pad[i] = b;
                     if (b.IsEmpty)
                     {
-                        _occlude[i] = _full[i] = 0;
+                        _occlude[i] = _full[i] = _fill[i] = _rim[i] = 0;
                         _glass[i] = 0;
                         _cube[i] = false;
                         continue;
@@ -375,6 +378,8 @@ public static class ChunkMesher
                     BlockType t = cat.Types[b.Type];
                     _occlude[i] = cat.OccludeMask(b);
                     _full[i] = cat.FullMask(b);
+                    _rim[i] = cat.RimMask(b);
+                    _fill[i] = cat.FillMask(b);
                     _glass[i] = t.Transparent ? b.Type : (ushort)0;
                     _cube[i] = t.IsArmor && cat.Shapes[b.Shape].IsCube;
                     _damage[i] = inside ? (byte)Damage.Bucket(b.Hp, cat.MaxHp(b)) : (byte)0;
@@ -424,7 +429,12 @@ public static class ChunkMesher
                     {
                         int c = row + i * su;
                         long key = 0;
-                        if (_cube[c] && !Hidden(c, d, c + toNeighbour))
+                        if (!_cube[c]) { }
+                        else if (Hidden(c, d, c + toNeighbour))
+                        {
+                            if (_rim[c + toNeighbour] != 0) CubeStrips(s, data, origin, c, d, a, u, v, i, j, k, size, normal);
+                        }
+                        else
                         {
                             ref Block b = ref _pad[c];
                             if (_damage[c] >= 2 && _glass[c] == 0)
@@ -712,13 +722,14 @@ public static class ChunkMesher
             foreach (int k in group)
             {
                 Part p = PartOf(t, k);
-                for (int q = 0; q < p.Polygons.Count; q++)
+                List<Polygon> of = p.Shown ?? p.Polygons;
+                for (int q = 0; q < of.Count; q++)
                 {
-                    NVec[] pts = p.Polygons[q].Points;
+                    NVec[] pts = of[q].Points;
                     NVec At(int i) => t.Multi ? Footprint.PartPoint(t, pts[i]) : pts[i];
                     for (int i = 1; i + 1 < pts.Length; i++)
                     {
-                        faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), p.Polygons[q].Normal, k, k));
+                        faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), of[q].Normal, k, k));
                         part.Add(faces.Count - 1); // a polygon's triangle is its own part: one part may lay faces on its own
                         from.Add((k, q, i));
                         window.Add(p.Window);
@@ -735,7 +746,7 @@ public static class ChunkMesher
         var drawn = new Polygon[all][];
         for (int k = 0; k < all; k++)
         {
-            List<Polygon> polys = PartOf(t, k).Polygons;
+            List<Polygon> polys = PartOf(t, k).Shown ?? PartOf(t, k).Polygons;
             var res = new List<Polygon>(polys.Count);
             for (int q = 0; q < polys.Count; q++)
             {
@@ -774,12 +785,18 @@ public static class ChunkMesher
     {
         Span<sbyte> hidden = stackalloc sbyte[6] { -1, -1, -1, -1, -1, -1 };
         Span<FaceLook> looks = stackalloc FaceLook[6];
+        Span<Vector4> strips = stackalloc Vector4[4];
         int made = 0;
         foreach (ShapeDef.Turned poly in shape.TurnedTo(b.Rot))
         {
             if (poly.Boundary is Dir world)
             {
-                if (hidden[(int)world] < 0) hidden[(int)world] = (sbyte)(FaceHidden(s, b, c, centre, world) ? 1 : 0);
+                // Hidden: 1 plus what the neighbour's groove shows of it (Grooves).
+                if (hidden[(int)world] < 0)
+                {
+                    int n = c + PadStep(world);
+                    hidden[(int)world] = (sbyte)(!Hidden(c, world, n) ? 0 : 1 + (_rim[n] != 0 ? Strips(Grooves(new PadCells(c), world), strips) : 0));
+                }
                 if (hidden[(int)world] == 1) continue;
             }
             int k = (int)poly.Slot;
@@ -791,6 +808,12 @@ public static class ChunkMesher
                 made |= 1 << k;
             }
             ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
+            if (poly.Boundary is Dir side && hidden[(int)side] > 1)
+            {
+                Strips(Grooves(new PadCells(c), side), strips);
+                for (int i = 0; i < hidden[(int)side] - 1; i++) ClippedTo(strips[i], points, side, centre, size, looks[k], target);
+                continue;
+            }
             for (int i = 0; i < points.Length; i++) _poly[i] = (centre + points[i]) * size;
             target.AddPolygon(_poly.AsSpan(0, points.Length), ToG(poly.Normal), poly.Slot, size, looks[k],
                 poly.Normals != null ? MemoryMarshal.Cast<NVec, Vector3>(poly.Normals.AsSpan()) : default);
@@ -875,18 +898,26 @@ public static class ChunkMesher
     /// <summary>
     /// True if the block's face towards <paramref name="world"/> is hidden. A block spanning several
     /// cells is read from the structure, since its far cells can lie beyond the chunk's one-cell
-    /// border: that whole side is hidden only if every cell beyond it hides it.
+    /// border: that whole side is hidden only if every cell beyond it hides it. A side a neighbour's groove shows any of
+    /// (<see cref="Grooves"/>) is drawn whole: a device's faces are its look's one mesh, and a crimped box's own cut meets the
+    /// groove, so this is only a device that fills a side without being a crimped box.
     /// </summary>
     static bool FaceHidden(Structure s, in Block b, int c, Vector3 centre, Dir world)
     {
         Int3 step = world.Vec();
-        if (!s.Catalogue.Types[b.Type].Multi) return Hidden(c, world, c + step.X + step.Y * StrideY + step.Z * StrideZ);
+        if (!s.Catalogue.Types[b.Type].Multi)
+        {
+            int beside = c + PadStep(world);
+            return Hidden(c, world, beside) && (_rim[beside] == 0 || Grooves(new PadCells(c), world) == 0);
+        }
         Int3 anchor = Int3.Round(ToN(centre));
         int back = 1 << ((int)world ^ 1);
         foreach (Int3 cell in s.CellsOf(anchor, b))
         {
             if (!s.TryGet(cell + step, out Block n)) return false;
-            if (cell + step + n.ToAnchor != anchor && (s.Catalogue.OccludeMask(n) & back) == 0) return false;
+            if (cell + step + n.ToAnchor == anchor) continue;
+            if ((s.Catalogue.OccludeMask(n) & back) == 0) return false;
+            if (s.Catalogue.RimMask(n) != 0 && Grooves(new FarCells(s, cell), world) != 0) return false;
         }
         return true;
     }

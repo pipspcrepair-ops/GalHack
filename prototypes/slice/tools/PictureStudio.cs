@@ -115,25 +115,39 @@ public sealed class PictureStudio
     static float TurnToward(ModelSource source) => source == ModelSource.Placed ? 40f : 22f;
 
     /// <summary>
-    /// Where a block's icon camera sits, looking at the origin: above, to the right and behind, one three-quarter view for every
-    /// block, so a slope shows its ramp (rising toward +z) and its upright back face both, and a cube its top and two sides.
+    /// Where armour's icon camera sits, looking at the origin: above, to the right and behind, one three-quarter view for every
+    /// shape, so a slope shows its ramp (rising toward +z) and its upright back face both, and a cube its top and two sides.
     /// </summary>
     static readonly Vector3 BlockCameraAt = new Vector3(1f, 1.25f, 0.65f).Normalized() * 2.95f;
 
+    /// <summary>Where a device's icon camera sits: in front of it and a little above, its front turned to +z (<see cref="FrontToViewer"/>).</summary>
+    static readonly Vector3 DeviceCameraAt = new Vector3(0.5f, 0.55f, 1f).Normalized() * 2.95f;
+
+    /// <summary>How a device is turned for its picture: its front, as its data gives it, to +z, upright as its look is drawn.</summary>
+    static Basis FrontToViewer(BlockType look)
+    {
+        Vector3 front = MeshBuffers.ToGodot((look.Front ?? Dir.NegZ).Normal()), up = look.Front?.Axis() == 1 ? Vector3.Forward : Vector3.Up;
+        return new Basis(up.Cross(front), up, front).Transposed();
+    }
+
     /// <summary>An item's picture set up to draw: its model in a tiny viewport of its own, in no tree yet.</summary>
-    public SubViewport Render(ItemDef item) => Render(ModelOf(item, out ModelSource? source), source, SourceOf(item) == Source.Block);
+    public SubViewport Render(ItemDef item) => Render(ModelOf(item, out ModelSource? source), source,
+        SourceOf(item) != Source.Block ? null : _blocks.Type(item.BlockId).IsArmor ? BlockCameraAt : DeviceCameraAt);
 
     /// <summary>A model's picture set up to draw.</summary>
-    public SubViewport Render(IconModel model) => Render(ModelOf(model), null, model.Kind != IconModelKind.Piece);
+    public SubViewport Render(IconModel model) => Render(ModelOf(model), null,
+        model.Kind switch { IconModelKind.Piece => null, IconModelKind.Shape => BlockCameraAt, _ => DeviceCameraAt });
 
-    static SubViewport Render(Node3D model, ModelSource? source, bool block)
+    /// <summary>A model's picture, a block's seen from <paramref name="from"/> (null: no block).</summary>
+    static SubViewport Render(Node3D model, ModelSource? source, Vector3? from)
     {
+        bool block = from != null;
         var view = new SubViewport
         {
             Size = new Vector2I(ItemIcons.Size, ItemIcons.Size), TransparentBg = true, OwnWorld3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X,
         };
-        Vector3 eye = block ? BlockCameraAt : CameraAt;
+        Vector3 eye = from ?? CameraAt;
         Node3D holder = source is ModelSource shown ? FaceRight(model, shown) : Boxed(model, eye);
         view.AddChild(holder);
         // A block's faces read apart in three tones (top lightest, its +z side mid, its +x side dark: a key light from above
@@ -314,10 +328,11 @@ public sealed class PictureStudio
         s.Set(Int3.Zero, b);
         var data = new ChunkMeshData();
         var root = new Node3D();
+        Basis turn = type.IsArmor ? Basis.Identity : FrontToViewer(_blocks.Look(b));
         foreach (Int3 chunk in s.Chunks.Keys)
         {
             ChunkMesher.Build(s, chunk, data);
-            root.AddChild(new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data) });
+            root.AddChild(new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data), Basis = turn });
         }
         return root;
     }
