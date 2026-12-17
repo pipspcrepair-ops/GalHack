@@ -72,7 +72,7 @@ Every component in DESIGN.md 12's catalogue, one row each, with its ids in the d
 - **Higher tiers:** the owner's sizes (12 Dec), listed under each device.
 - **T1 figures** are today's T1 from the test build (`shared/Items/data/building-parts.json`, `prototypes/building/data/components.json`, `prototypes/physics-sandbox/data/vessel-parts.json`, `power.json`, `machines.json`, `slice.json`). That keeps flight and power tuned where they are now. A T1 that grows in size takes Empyrion's mass.
 - **Output** is T1's output per cell × cells × 1.25 per tier above T1; ranges ×2.5 per tier.
-- **Mass and draw** are T1's per cell × cells × 0.9 per tier above T1, so a bigger tier is lighter and thriftier for its size (Planning's figure, 12 Dec; it replaces 11 Dec's ×1.8 per tier, which assumed doubling).
+- **Mass and draw** are T1's per cell × cells × 0.9 per tier above T1, so a bigger tier is lighter and thriftier for its size (Planning's figure, 12 Dec; it replaces 11 Dec's ×1.8 per tier, which assumed doubling). Since 17 Dec (test-build 0dad9bbf) the power balance, root-fix-tasks.md T4.11, sets generators, capacitors and every draw in the tables below in its place, from the data.
 - **Units:** mass in tonnes; draw and power out in components.json's power unit (power.json: Empyrion's 1 kW is 0.0005 of it); thrust and lift in kN; storage in SU.
 - **Source, read only, nothing copied:** Empyrion's `Content/Configuration/BlocksConfig.ecf` (`SizeInBlocks`, `Mass`, `EnergyIn`, `EnergyOut`, `ThrusterForce`, `HVEngineForce`, `Torque`, `RangeAU`, `RangeLY`, `Range`, `ShieldCapacity`, `VolumeCapacity`). Each table quotes the Empyrion figures it draws on.
 
@@ -85,11 +85,11 @@ The owner's own ladder (12 Dec): the end face is always square (width × height)
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | kN thrust | Per cell | kN per t | Today |
 |---|---|---|---|---|---|---|---|---|
-| T1 | 1×1×2 | 2 | 1.47 | 0.08 | 300 | 150 | 204 | 1×1×1, 1.47 t, 0.08, 300 |
-| T2 | 2×2×3 | 12 | 7.94 | 0.432 | 2,250 | 188 | 283 | 1×1×2, 2.26 t, 0.128, 680 |
-| T3 | 3×3×5 | 45 | 26.8 | 1.46 | 10,500 | 234 | 393 | 1×1×2, 0.551 t, 0.0498, 1,045 |
-| T4 | 4×4×7 | 112 | 60.0 | 3.27 | 32,800 | 293 | 547 | 2×2×4, 2.82 t, 0.279, 13,100 |
-| T5 | 5×5×9 | 225 | 109 | 5.91 | 82,400 | 366 | 759 | 3×3×6, 7.86 t, 0.78, 57,500 |
+| T1 | 1×1×2 | 2 | 1.47 | 1.2 | 300 | 150 | 204 | 1×1×1, 1.47 t, 0.08, 300 |
+| T2 | 2×2×3 | 12 | 7.94 | 6.48 | 2,250 | 188 | 283 | 1×1×2, 2.26 t, 0.128, 680 |
+| T3 | 3×3×5 | 45 | 26.8 | 21.9 | 10,500 | 234 | 393 | 1×1×2, 0.551 t, 0.0498, 1,045 |
+| T4 | 4×4×7 | 112 | 60.0 | 49 | 32,800 | 293 | 547 | 2×2×4, 2.82 t, 0.279, 13,100 |
+| T5 | 5×5×9 | 225 | 109 | 88.6 | 82,400 | 366 | 759 | 3×3×6, 7.86 t, 0.78, 57,500 |
 
 #### Generator
 
@@ -97,21 +97,21 @@ Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyri
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | power out | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 1×1×2 | 2 | 2.36 | — | 5.6 | 2.8 | 1×1×1, 1.18 t, 2.8 |
-| T2 | 2×2×3 | 12 | 12.7 | — | 42 | 3.5 | 1×2×1, 2.1 t, 6.15 |
-| T3 | 3×3×4 | 36 | 34.4 | — | 158 | 4.38 | 3×1×1, 1.67 t, 10.15 |
-| T4 | 4×4×5 | 80 | 68.8 | — | 438 | 5.47 | 6×2×2, 4.67 t, 89.5 |
+| T1 | 1×1×2 | 2 | 3.5 | — | 3 | 1.5 | 1×1×1, 1.18 t, 2.8 |
+| T2 | 2×2×3 | 12 | 19.1 | — | 22.5 | 1.88 | 1×2×1, 2.1 t, 6.15 |
+| T3 | 3×3×4 | 36 | 51.6 | — | 84.4 | 2.34 | 3×1×1, 1.67 t, 10.15 |
+| T4 | 4×4×5 | 80 | 103 | — | 234 | 2.92 | 6×2×2, 4.67 t, 89.5 |
 
 #### Capacitor
 
 Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyrion: capacitor 2×1×1 on both grids (200 kg, 500 kg).
 
-| Tier | Size (cells) | Cells | Mass (t) | Draw | charge (T4.11 sets T1) | Per cell | Today |
+| Tier | Size (cells) | Cells | Mass (t) | Draw | charge | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 2×2×1 | 4 | 1 | — | — | — | none |
-| T2 | 3×3×2 | 18 | 4.05 | — | — | — | — |
-| T3 | 3×4×4 | 48 | 9.72 | — | — | — | — |
-| T4 | 4×5×5 | 100 | 18.2 | — | — | — | — |
+| T1 | 2×2×1 | 4 | 3 | — | 30 MJ | 7.5 | none |
+| T2 | 3×3×2 | 18 | 12.2 | — | 168.75 MJ | 9.38 | — |
+| T3 | 3×4×4 | 48 | 29.2 | — | 562.5 MJ | 11.7 | — |
+| T4 | 4×5×5 | 100 | 54.6 | — | 1,464.84 MJ | 14.6 | — |
 
 #### Cargo container
 
@@ -140,8 +140,8 @@ Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | AU reach | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 3×2×5 | 30 | 11.9 | 0.1 | 15 | 0.5 | 3×2×5, 11.9 t, 0.1, no reach |
-| T2 | 3×3×6 | 54 | 19.3 | 0.162 | 37.5 | 0.694 | — |
+| T1 | 3×2×5 | 30 | 11.9 | 16 | 15 | 0.5 | 3×2×5, 11.9 t, 0.1, no reach |
+| T2 | 3×3×6 | 54 | 19.3 | 54 | 37.5 | 0.694 | — |
 
 #### Fold drive
 
@@ -149,8 +149,8 @@ Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | LY reach | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 3×3×3 | 27 | 9.27 | 0.0113 | 30 | 1.11 | 3×2×5, 10.3 t, 0.0125, 30 LY |
-| T2 | 6×6×6 | 216 | 66.7 | 0.081 | 75 | 0.347 | 3×2×5, 10.3 t, 0.0125, 60 LY |
+| T1 | 3×3×3 | 27 | 9.27 | 16 | 30 | 1.11 | 3×2×5, 10.3 t, 0.0125, 30 LY |
+| T2 | 6×6×6 | 216 | 66.7 | 54 | 75 | 0.347 | 3×2×5, 10.3 t, 0.0125, 60 LY |
 
 #### Shield generator
 
@@ -158,9 +158,9 @@ Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyri
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | shield hp (recharge follows too) | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 2×1×2 | 4 | 3.26 | 0.0036 | 8,000 | 2,000 | 1×1×2, 1.63 t, 0.0018, 4,000 hp |
-| T2 | 3×2×3 | 18 | 13.2 | 0.0146 | 45,000 | 2,500 | — |
-| T3 | 4×3×4 | 48 | 31.7 | 0.035 | 150,000 | 3,125 | — |
+| T1 | 2×1×2 | 4 | 3.26 | 6.5 | 8,000 | 2,000 | 1×1×2, 1.63 t, 0.0018, 4,000 hp |
+| T2 | 3×2×3 | 18 | 13.2 | 35 | 45,000 | 2,500 | — |
+| T3 | 4×3×4 | 48 | 31.7 | 80 | 150,000 | 3,125 | — |
 
 #### Hover plate
 
@@ -168,9 +168,9 @@ Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyri
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | kN lift | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 1×1×1 | 1 | 1.12 | 0.04 | 320 | 320 | 1×1×1, 1.12 t, 0.04, 320 kN, ride 1.5 m |
-| T2 | 2×1×2 | 4 | 4.03 | 0.144 | 1,600 | 400 | 2×1×2, 2.72 t, 0.16, 1,408 kN, ride 3 m |
-| T3 | 3×1×3 | 9 | 8.16 | 0.292 | 4,500 | 500 | — |
+| T1 | 1×1×1 | 1 | 1.12 | 0.6 | 320 | 320 | 1×1×1, 1.12 t, 0.04, 320 kN, ride 1.5 m |
+| T2 | 2×1×2 | 4 | 4.03 | 2.16 | 1,600 | 400 | 2×1×2, 2.72 t, 0.16, 1,408 kN, ride 3 m |
+| T3 | 3×1×3 | 9 | 8.16 | 4.37 | 4,500 | 500 | — |
 
 #### Gyro
 
@@ -178,9 +178,9 @@ Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyri
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | torque | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 1×1×1 | 1 | 2.05 | 0.04 | 4,800 | 4,800 | 1×1×1, 2.05 t, 0.04, 4,800 |
-| T2 | 2×2×2 | 8 | 14.8 | 0.288 | 48,000 | 6,000 | 1×1×1, 2.0 t, 0.0016, 7,500 |
-| T3 | 3×3×3 | 27 | 44.8 | 0.875 | 202,500 | 7,500 | 1×1×1, 2.4 t, 0.0031, 112,800 |
+| T1 | 1×1×1 | 1 | 2.05 | 0.6 | 4,800 | 4,800 | 1×1×1, 2.05 t, 0.04, 4,800 |
+| T2 | 2×2×2 | 8 | 14.8 | 4.32 | 48,000 | 6,000 | 1×1×1, 2.0 t, 0.0016, 7,500 |
+| T3 | 3×3×3 | 27 | 44.8 | 13.1 | 202,500 | 7,500 | 1×1×1, 2.4 t, 0.0031, 112,800 |
 
 #### Weather Forecast block
 
