@@ -275,7 +275,7 @@ A few planets are exotic places. Storm, shattered, cryo-fire and petrified fores
 
 **Weather**
 
-Weather comes from each world's facts, never its type (owner, 15 Dec): what each kind needs in air, water, temperature and gravity; wind from a per-world field of belts, pressure, terrain and rain shadow; drifting high and low pressure systems carry it. The "Where" column below is its first draft, until that job lands.
+Weather comes from each world's facts, never its type (owner, 15 Dec): what each kind needs in air, water, temperature and gravity; wind from a per-world field of belts, pressure, terrain and rain shadow; drifting high and low pressure systems carry it. The sharper hot and cold meet, the stronger the storms born there, so such a band is a world's stormiest; hurricanes are born over warm sea (owner, 17 Dec). The "Where" column below is its first draft, until that job lands.
 
 | Weather | Where | What it does |
 | --- | --- | --- |
