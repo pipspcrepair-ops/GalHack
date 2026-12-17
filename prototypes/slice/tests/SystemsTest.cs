@@ -85,6 +85,7 @@ public partial class SystemsTest : Node
         OneRecord(systems);
         Moons(systems);
         StartMoons(systems);
+        WayToADrive(systems);
         Planes(systems);
         Rings(systems);
         SunsAndGiants(systems);
@@ -422,6 +423,33 @@ public partial class SystemsTest : Node
         Check(near < systems.Count, $"start: a start is an ordinary system, no vacuum moon made for it: {near} of {systems.Count} fresh starts ({near * 100.0 / systems.Count:F1}%) have one within {Reach:F0} of their world's radii; {inOrbit} ({inOrbit * 100.0 / systems.Count:F1}%) have a moon in their world's orbit world");
     }
 
+    /// <summary>
+    /// Every world has a way to a first warp drive (T4.3; owner, 9 Dec): its metal in reach of a craft of thrusters, or a wreck that
+    /// had one overhead. Every orbit world of every system here, the start's and the rest; one that rolls a way already keeps its places as rolled.
+    /// </summary>
+    void WayToADrive(List<StarSystem> systems)
+    {
+        OrbitRules rules = OrbitRules.Shared;
+        PoiGenerator.Gen.PoiLibrary library = WorldChoice.Library;
+        int worlds = 0, needing = 0, given = 0, without = 0, changed = 0;
+        string first = null;
+        foreach (StarSystem s in systems)
+            foreach (Orbiter b in s.Bodies.Where(b => b.Spec != null && !(b.Parent is { Kind: not OrbiterKind.Star } parent && Slice.Worlds.WorldManager.Stays(rules, parent, b))))
+            {
+                static bool Drove(List<PoiGenerator.Gen.OrbitPoi> places) => places.Any(p => p.Overhead && p.Site.HadWarp);
+                static string Told(List<PoiGenerator.Gen.OrbitPoi> places) => string.Join("; ", places.Select(p => $"{p} {p.Bearing} {p.Seed}"));
+                var places = Derelicts.Over(library, rules, s, b);
+                var plain = PoiGenerator.Gen.OrbitPlacement.Place(library, OrbitZone.OrbitSeed(s, b));
+                worlds++;
+                bool needs = Derelicts.NeedsDrive(rules, s, b), had = Drove(plain);
+                if (needs) needing++;
+                if (needs && !had) given++;
+                if (needs && !Drove(places)) { without++; first ??= $"{b.Name}, {b.Spec}, orbit {OrbitZone.OrbitSeed(s, b)}"; }
+                if ((!needs || had) && Told(places) != Told(plain)) changed++;
+            }
+        Check(without == 0 && given > 0 && changed == 0, $"a way to a first warp drive on every world: of {worlds} orbits {worlds - needing} have its metal in reach by thrusters, {needing} need a wreck that had one and {given} of those rolled none and are given one; {without} without{(first != null ? $" (first: {first})" : "")}, {changed} orbits with a way already changed");
+    }
+
     /// <summary>What a deposit yields dug out, in ore: its sphere of ore at the terrain's radius, a dug cell giving 12 (the poorest grade, 0.6).</summary>
     static double Units(Planets.Gen.Deposit d)
     {
@@ -551,7 +579,7 @@ public partial class SystemsTest : Node
         for (int i = 0; i < 30; i++)
         {
             var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
-            foreach (DerelictPlan p in Derelicts.Plan(library, (ulong)rng.NextInt64(), map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items))
+            foreach (DerelictPlan p in Derelicts.Plan(library, PoiGenerator.Gen.OrbitPlacement.Place(library, (ulong)rng.NextInt64()), map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items))
             {
                 sites++;
                 if (p.Loot["warp-cell"] > 0) spaceWarp++;

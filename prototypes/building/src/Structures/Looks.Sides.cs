@@ -244,6 +244,14 @@ public static partial class Looks
                 return this;
             }
 
+            /// <summary>A cut piece lying in the recess: the hull of points (u, v, w in from the face).</summary>
+            public Rec Gem(uint col, params (float U, float V, float W)[] points)
+            {
+                if (points.Min(p => p.W) < Least) throw new ArgumentException($"a cut piece {points.Min(p => p.W)} in from its face, past it");
+                Add(Geometry.ConvexHull(points.Select(p => On(p.U, p.V, p.W)).ToList()), col);
+                return this;
+            }
+
             /// <summary>
             /// A turned piece lying in the recess along u or v, its axis <paramref name="c"/> across and <paramref name="w"/> in from the face:
             /// its radius at each place along it, in order (two at one place: a step). Round and smooth, and cut off where it meets the back, so
