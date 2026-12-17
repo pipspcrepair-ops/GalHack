@@ -57,15 +57,15 @@ public static partial class Looks
 
     static readonly Dictionary<string, Look> All = new()
     {
-        ["generator-a"] = At(GenA, 2, 2, 3), ["generator-b"] = At(GenB, 2, 2, 3), ["generator-c"] = At(GenC, 2, 2, 3),
-        ["capacitor-a"] = At(CapA, 3, 3, 2), ["capacitor-b"] = At(CapB, 3, 3, 2), ["capacitor-c"] = At(CapC, 3, 3, 2),
+        ["generator-a"] = At(GenA, 2, 2, 3), ["generator-b"] = At(GenB, 2, 2, 3), ["generator-c"] = At(GenC, 2, 2, 3), ["generator-d"] = Own(GenD),
+        ["capacitor-a"] = At(CapA, 3, 3, 2), ["capacitor-b"] = At(CapB, 3, 3, 2), ["capacitor-c"] = At(CapC, 3, 3, 2), ["capacitor-d"] = Own(CapD),
         ["solar-a"] = At(SolarA, 2, 1, 3), ["solar-b"] = At(SolarB, 2, 1, 3), ["solar-c"] = At(SolarC, 2, 1, 3),
         ["gyro-a"] = At(GyroA, 2, 2, 2), ["gyro-b"] = At(GyroB, 2, 2, 2),
         ["hover-a"] = At(HovA, 2, 1, 2), ["hover-b"] = At(HovB, 2, 1, 2), ["hover-c"] = At(HovC, 2, 1, 2),
         ["gear"] = Own(Gear),
         ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
         ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
-        ["container-a"] = Own(CargoA), ["container-b"] = Own(CargoB), ["container-c"] = Own(CargoC),
+        ["container-a"] = Own(CargoA), ["container-b"] = Own(CargoB), ["container-c"] = Own(CargoC), ["container-d"] = Own(CargoD),
         ["fabricator-press"] = Own(FabPress), ["fabricator-carousel"] = Own(FabCarousel), ["fabricator-cell"] = Own(FabCell), ["fabricator-portable"] = Own(FabPortable),
         ["decon-a"] = At(DecA, 2, 2, 2), ["decon-b"] = At(DecB, 2, 2, 2),
         ["warp-a"] = At(WarpA, 5, 2, 3), ["warp-b"] = At(WarpB, 3, 2, 5), ["warp-c"] = At(WarpC, 3, 2, 5),
@@ -131,21 +131,24 @@ public static partial class Looks
         }
         s.Frustum(2, 1, 1, 0.15f, 0.15f, D - 0.35f, D - 0.04f, DK, 12, glowCap: AMB, keep: D - 0.35f); s.Layer = 0;
         s.Moving = null;
-        s.Rect("+z", 0, 0, W, 0.12f, AMB); s.Tier(2, H);
+        s.Rect("+z", 0, 0, W, 0.12f, AMB); s.Tier(2, H); s.Warn(s.TrueW - 0.06f, s.TrueH - 0.2f, 0.29f);
         GeneratorSides(s, 'A');
     }
 
     static void GenB(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(2, H);
-        s.Recess(Hole("+z", R(0.2f, 0.7f, 1.8f, 1.3f), 0.1f, DK)); // the panel, its display under it
+        s.Body(); s.Tier(2, H); s.Warn(s.TrueW - 0.1f, s.TrueH - 0.18f, 0.24f);
+        // The panel, two dials and a row of switches, its display under it.
+        var panel = s.Recess(Hole("+z", R(0.72f, 0.7f, 1.8f, 1.3f), 0.1f, DK));
+        foreach (float u in new[] { 0.95f, 1.3f }) panel.Ring(u, 1, 0.09f, 0.14f, 0.07f, LT).Disc(u, 1, 0.04f, 0.05f, AMB);
+        foreach (float v in new[] { 0.86f, 1f, 1.14f }) panel.Pad(1.55f, v - 0.04f, 1.7f, v + 0.04f, 0.06f, LT);
         s.Display(0.2f, 0.2f, 1.8f, 0.52f).Gauge(Reading.Output, 0.28f, 0.28f, 1.72f, 0.44f, AMB);
         GeneratorSides(s, 'B');
     }
 
     static void GenC(Sheet s, float W, float H, float D)
     {
-        s.Body(Hole("+z", R(0.25f, 0.45f, 1.75f, 1.25f), 0.5f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.12f, AMB);
+        s.Body(Hole("+z", R(0.25f, 0.45f, 1.75f, 1.25f), 0.5f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.12f, AMB); s.Warn(s.TrueW - 0.15f, s.TrueH - 0.4f, 0.45f);
         s.Layer = -1;
         int k = 0;
         foreach (float cy in new[] { 0.68f, 1.02f }) // rods, wall to wall, pulsing in turn
@@ -162,6 +165,7 @@ public static partial class Looks
     {
         s.Body(); s.Tier(2, H);
         for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; Cell(s, u, 0.2f, u + 0.42f, 2.3f, 0.1f, true, i, 5); }
+        s.Warn(s.TrueW - 0.15f, s.TrueH - 0.35f, 0.45f);
         CapacitorSides(s, 'A');
     }
 
@@ -173,6 +177,7 @@ public static partial class Looks
             float u = 0.2f + i % 3 * 0.9f, v = 0.2f + i / 3 * 0.75f;
             Cell(s, u, v, u + 0.8f, v + 0.62f, 0.1f, false, i, 9);
         }
+        s.Warn(s.TrueW - 0.2f, s.TrueH - 0.45f, 0.6f);
         CapacitorSides(s, 'B');
     }
 
@@ -183,6 +188,7 @@ public static partial class Looks
         var fins = s.Recess(Hole("+z", R(0.15f, 0.2f, 2.3f, 2.19f), 0.08f, ST));
         for (int i = 0; i < 9; i++) fins.Stand(R(0.15f, 0.2f + i * 0.24f, 2.3f, 0.27f + i * 0.24f), DK);
         Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f, true);
+        s.Warn(s.TrueW - 0.1f, s.TrueH - 0.2f, 0.3f);
         CapacitorSides(s, 'C');
     }
 
@@ -344,30 +350,28 @@ public static partial class Looks
     {
         s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); AirDisplay(s);
         // The filter cartridges, each set into the front.
-        for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Recess(Hole("+z", R(u, 0.35f, u + 0.32f, 2.3f), 0.1f, 0x6f7d75)).Pad(u + 0.05f, 0.42f, u + 0.27f, 2.23f, 0.06f, MID); }
-        LifeSupportSides(s);
+        for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Recess(Hole("+z", R(u, 0.35f, u + 0.32f, 1.95f), 0.1f, 0x6f7d75)).Pad(u + 0.05f, 0.42f, u + 0.27f, 1.88f, 0.06f, MID); }
+        s.Warn(s.TrueW - 0.15f, 2.26f, 0.44f);
+        LifeSupportSides(s, "filter cartridges", 0.1f);
     }
 
     static void LsB(Sheet s, float W, float H, float D)
     {
-        s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 2.3f), 0.8f)); s.Tier(2, H); AirDisplay(s);
-        s.Layer = -1;
-        foreach (float cx in new[] { 0.6f, 1.36f })
-        {
-            s.Frustum(1, cx, 1.64f, 0.32f, 0.32f, 0.3f, 2.3f, 0xb9c7c0, 16);                              // tank, floor to roof
-            s.Frustum(1, cx, 1.64f, 0.34f, 0.34f, 1.5f, 1.68f, GRN, 16, caps: false);                         // its collar
-        }
-        s.Layer = 0;
+        s.Body(); s.Tier(2, H); AirDisplay(s); s.Warn(s.TrueW - 0.2f, 3f, 0.56f);
+        // Two tanks, floor to roof, a lit collar round each.
+        var bay = s.Recess(Hole("+z", R(0.2f, 0.3f, 1.8f, 1.95f), 0.4f));
+        foreach (float cx in new[] { 0.6f, 1.4f }) bay.Rod(false, cx, 0.33f, 0.32f, 0.3f, 1.95f, 0xb9c7c0).Rod(false, cx, 0.33f, 0.345f, 1.3f, 1.48f, GRN);
+        bay.Rod(false, 1, 0.14f, 0.05f, 0.3f, 1.95f);
+        LifeSupportSides(s, "two air tanks", 0.4f);
     }
 
     static void LsC(Sheet s, float W, float H, float D)
     {
-        var h = s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 2.35f), 0.5f))[0];
-        h.Inlay(R(0.3f, 0.4f, 1.7f, 2.25f), 0x2a8a4c, true);
-        AirDisplay(s); s.Tier(2, H);
-        s.Layer = -1;
-        for (int i = 0; i < 7; i++) s.Box(0.2f, 0.5f + i * 0.27f, 1.72f, 1.8f, 0.58f + i * 0.27f, 1.96f, 0x8a968f); // slats, wall to wall
-        s.Layer = 0;
+        var h = s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 1.95f), 0.14f))[0];
+        h.Inlay(R(0.3f, 0.4f, 1.7f, 1.85f), 0x2a8a4c, true);
+        AirDisplay(s); s.Tier(2, H); s.Warn(s.TrueW - 0.07f, 1.49f, 0.28f);
+        for (int i = 0; i < 6; i++) h.Pad(0.2f, 0.4f + i * 0.25f, 1.8f, 0.5f + i * 0.25f, 0.11f, 0x8a968f); // slats, wall to wall
+        LifeSupportSides(s, "its purifier, behind slats", 0.14f);
     }
 
     // ==================================================================== LOGISTICS (yellow)

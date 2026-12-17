@@ -18,7 +18,7 @@ public partial class BuildTest
     {
         "light-a", "light-b", "ladder", "gyro-a", "gyro-b", "hover-a", "hover-b", "hover-c", "drill-a", "drill-b", "drill-c",
         "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c",
-        "solar-a", "solar-b", "solar-c", "life-support-b", "life-support-c", "cryopod",
+        "solar-a", "solar-b", "solar-c", "cryopod",
         "teleporter-a", "teleporter-b", "teleporter-c",
         "gun-gatling", "gun-cannon", "gun-rocket", "gun-laser", "gun-salvage", "turret-minigun", "turret-flak", "turret-pd", "turret-rocket", "turret-salvage", "turret-plasma", "turret-artillery",
         "weather-forecast", "grav-lift", "factory", "spotlight",

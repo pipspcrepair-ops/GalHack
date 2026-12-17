@@ -4,7 +4,7 @@ using System.Linq;
 namespace GalHack.Structures;
 
 /// <summary>
-/// The sides of the generators, the capacitors and Life Support A (F8; look A's as the owner approved them drawn, 16 Dec): each
+/// The sides of the generators, the capacitors and Life Support (F8; look A's as the owner approved them drawn, 16 Dec): each
 /// style its own shaping of the same machine parts on the same sides, each tier the same machine at its size, with more of its
 /// heads, cells and tanks. Drawn in true metres (<see cref="Sheet.Side"/>): the numbers are the approved drawings', at T2.
 /// </summary>
@@ -347,25 +347,35 @@ public static partial class Looks
     }
 
     // ==================================================================== Life Support A: blower, filters, air tanks
-    static void LifeSupportSides(Sheet s)
+    /// <summary>Life Support's sides: its front named, its own cut <paramref name="front"/> sheet metres deep, which the sides' stop short of.</summary>
+    static void LifeSupportSides(Sheet s, string shows, float front)
     {
         float W = s.TrueW, H = s.TrueH, D = s.TrueD;
         int tier = Math.Clamp(s.Level, 1, 3), tanks = tier > 2 ? 3 : 2;
-        float p = new[] { 0.5f, 1f, 1.3f }[tier - 1], h = H / p, d = D / p;
-        s.Face("+z", "filter cartridges");
+        float p = new[] { 0.5f, 1f, 1.3f }[tier - 1], h = H / p, d = (D - front * D / s.D) / p + 0.1f;
+        s.Face("+z", shows);
 
         // Back: the air tanks, joined at their necks by one valve.
         float pitch = (W / p - 0.4f) / tanks, r = pitch * 0.425f, deep = r + 0.06f;
-        var back = s.Face("-z", "the air tanks, joined by a valve").At(0, 0, p).Cut(0.18f, 0.3f, W / p - 0.18f, h - 0.4f, deep);
+        bool tubes = tier > 2; // the biggest has its tanks in front
+        var back = s.Face("-z", tubes ? "a heat exchanger's tubes" : "the air tanks, joined by a valve").At(0, 0, p).Cut(0.18f, 0.3f, W / p - 0.18f, h - 0.4f, deep);
         float neck = h - 0.64f, tall = neck - 0.26f;
-        for (int i = 0; i < tanks; i++)
+        if (tubes)
+        {
+            float wide = W / p, hi = h - 0.4f;
+            for (int i = 0; i < 9; i++) back.Rod(false, 0.3f + (i + 0.5f) * (wide - 0.6f) / 9, deep - 0.06f, 0.065f, 0.55f, hi - 0.25f, LT);
+            foreach (float v in new[] { 0.3f, hi - 0.25f }) back.Pad(0.18f, v, wide - 0.18f, v + 0.25f, deep - 0.05f, MID);
+            foreach (float k in new[] { 0.33f, 0.66f }) back.Pad(0.18f, 0.55f + (hi - 0.8f) * k - 0.04f, wide - 0.18f, 0.55f + (hi - 0.8f) * k + 0.04f, 0.15f);
+            foreach (var (u, v) in new[] { (0.5f, hi - 0.125f), (wide - 0.5f, 0.425f) }) back.Ring(u, v, 0.05f, 0.1f, deep - 0.016f, LT);
+        }
+        for (int i = 0; i < (tubes ? 0 : tanks); i++)
         {
             float u = 0.2f + (i + 0.5f) * pitch;
             back.Tank(false, u, deep, r, 0.42f, tall).Rod(false, u, deep * 0.7f, 0.06f, tall - 0.3f, neck, LT);
             foreach (float k in new[] { 0.25f, 0.75f }) { float v = 0.42f + (tall - 0.42f) * k; back.Pad(u - r - 0.014f, v - 0.045f, u + r + 0.014f, v + 0.045f, deep - 0.016f); }
         }
-        back.Rod(true, neck, deep * 0.7f, 0.06f, 0.2f + pitch * 0.5f - 0.06f, 0.2f + pitch * (tanks - 0.5f) + 0.06f, LT);
-        for (int i = 1; i < tanks; i++) back.Disc(0.2f + i * pitch, neck, 0.14f, deep * 0.3f + 0.12f).Disc(0.2f + i * pitch, neck, 0.06f, deep * 0.3f + 0.17f, LT);
+        if (!tubes) back.Rod(true, neck, deep * 0.7f, 0.06f, 0.2f + pitch * 0.5f - 0.06f, 0.2f + pitch * (tanks - 0.5f) + 0.06f, LT);
+        for (int i = 1; i < (tubes ? 0 : tanks); i++) back.Disc(0.2f + i * pitch, neck, 0.14f, deep * 0.3f + 0.12f).Disc(0.2f + i * pitch, neck, 0.06f, deep * 0.3f + 0.17f, LT);
 
         // Left: the clean air's way out, and the tray that catches what it drips.
         float u0 = deep + 0.1f, u1 = d - 0.18f;
@@ -375,7 +385,7 @@ public static partial class Looks
 
         // Right: the blower and its duct up; the biggest has two.
         int blowers = tier > 2 ? 2 : 1;
-        float from = 0.2f, across = d - deep - 0.12f - from, b = MathF.Min(across / blowers / 1.3f, 1.05f);
+        float from = D / p - d + 0.2f, across = D / p - deep - 0.12f - from, b = MathF.Min(across / blowers / 1.3f, 1.05f);
         var rec = s.Face("+x", "the blower and its duct").At(0, 0, p).Cut(from, 0.35f, from + across, h - 0.4f, 0.24f);
         for (int i = 0; i < blowers; i++)
         {

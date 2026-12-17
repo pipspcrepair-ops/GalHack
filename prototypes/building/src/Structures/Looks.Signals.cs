@@ -16,12 +16,14 @@ public static partial class Looks
 
     /// <summary>
     /// The signs a device carries for the dangers it poses (owner, 15 Dec: "they get the warning for the danger they pose"), from its own
-    /// data: radiation from what gives it off while it runs; high voltage where it draws or makes 5 MW or more (Planning, 17 Dec).
+    /// data: radiation from what gives it off while it runs; high voltage where it draws, makes or banks 5 MW or more (Planning, 17 Dec);
+    /// and the air sign on what makes air to breathe.
     /// </summary>
     public static IEnumerable<string> Warnings(BlockType t)
     {
-        if (t.Function is "warp-drive" or "fold-drive") yield return "radiation";
-        if (MathF.Abs(t.Power) >= 5) yield return "high_voltage";
+        if (t.Function is "generator" or "warp-drive" or "fold-drive") yield return "radiation";
+        if (t.Function == "capacitor" || MathF.Abs(t.Power) >= 5) yield return "high_voltage";
+        if (t.IsLifeSupport) yield return "life_support";
     }
 
     public sealed partial class Sheet
