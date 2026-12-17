@@ -61,7 +61,7 @@ public partial class OcclusionTest
                 var aim = new Vector3(Near(), Near(), Near());
                 if (rand.Next(3) > 0) aim[rand.Next(3)] = (float)rand.NextDouble() - 0.5f;
                 aim += new Vector3(cell.X, cell.Y, cell.Z);
-                Vector3 dir = new Vector3((float)rand.NextDouble() - 0.5f, (float)rand.NextDouble() - 0.5f, (float)rand.NextDouble() - 0.5f).Normalized(), from = aim - dir * 60f; // past every device there
+                Vector3 dir = new Vector3((float)rand.NextDouble() - 0.5f, (float)rand.NextDouble() - 0.5f, (float)rand.NextDouble() - 0.5f).Normalized(), from = aim; // (measured from where it aims, back as well as on: from far off, rounding alone misses a seam)
                 (float near, bool back) = (float.MaxValue, false);
                 foreach (var (a, b, c) in tris)
                 {
@@ -72,7 +72,7 @@ public partial class OcclusionTest
                     float u = o.Dot(h) / det, v = dir.Dot(o.Cross(e1)) / det, t = e2.Dot(o.Cross(e1)) / det;
                     bool behind = dir.Dot(e1.Cross(e2)) <= 0f; // (Godot's fronts wind clockwise)
                     float hair = behind ? -1e-3f : 1e-4f; // a front is met at its very edge, a back only well inside it
-                    if (u < -hair || v < -hair || u + v > 1 + hair || t < 0 || t > near + 2e-4f) continue;
+                    if (u < -hair || v < -hair || u + v > 1 + hair || t < -60f || t > near + 2e-4f) continue;
                     if (t < near - 2e-4f) (near, back) = (t, behind);
                     else back &= behind; // two meet there: a front one is seen
                 }
@@ -106,6 +106,8 @@ public partial class OcclusionTest
             Catalogue cat = GameData.Load();
             Block b = Building.Make(new Structure(cat), cat.Type("generator-t1"));
             BlockType t = cat.Look(b);
+            foreach (Part p in t.Parts) p.Shown = null; // uncrimped: beside a lone crimped device the hull draws its whole face for the groove, hole or none
+            t.Redrawn();
             if (cut)
             {
                 NVec[] On(float x) => new NVec[] { new(x, -0.1f, -0.5f), new(x, 0.1f, -0.5f), new(x, 0.1f, 0.5f), new(x, -0.1f, 0.5f) }; // end to end of the side

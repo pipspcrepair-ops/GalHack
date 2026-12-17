@@ -406,6 +406,9 @@ public static partial class ChunkMesher
         return _glass[i] != 0 && _glass[n] == _glass[i] && (_full[n] & back) != 0;
     }
 
+    /// <summary>True if a face is hidden and no groove beside it shows any of it (<see cref="GrooveShows"/>): one that is shown in part is drawn whole, its middle out of sight against the device, so a run of them is still one quad.</summary>
+    static bool Covered(int i, Dir d, int n) => Hidden(i, d, n) && (_rim[n] == 0 || !GrooveShows(new PadCells(i), d));
+
     // ---- Cubes ---------------------------------------------------------------------------
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -429,12 +432,7 @@ public static partial class ChunkMesher
                     {
                         int c = row + i * su;
                         long key = 0;
-                        if (!_cube[c]) { }
-                        else if (Hidden(c, d, c + toNeighbour))
-                        {
-                            if (_rim[c + toNeighbour] != 0) CubeStrips(s, data, origin, c, d, a, u, v, i, j, k, size, normal);
-                        }
-                        else
+                        if (_cube[c] && !Covered(c, d, c + toNeighbour))
                         {
                             ref Block b = ref _pad[c];
                             if (_damage[c] >= 2 && _glass[c] == 0)
@@ -785,18 +783,12 @@ public static partial class ChunkMesher
     {
         Span<sbyte> hidden = stackalloc sbyte[6] { -1, -1, -1, -1, -1, -1 };
         Span<FaceLook> looks = stackalloc FaceLook[6];
-        Span<Vector4> strips = stackalloc Vector4[4];
         int made = 0;
         foreach (ShapeDef.Turned poly in shape.TurnedTo(b.Rot))
         {
             if (poly.Boundary is Dir world)
             {
-                // Hidden: 1 plus what the neighbour's groove shows of it (Grooves).
-                if (hidden[(int)world] < 0)
-                {
-                    int n = c + Steps[(int)world];
-                    hidden[(int)world] = (sbyte)(!Hidden(c, world, n) ? 0 : 1 + (_rim[n] != 0 ? Strips(Grooves(new PadCells(c), world), strips) : 0));
-                }
+                if (hidden[(int)world] < 0) hidden[(int)world] = (sbyte)(Covered(c, world, c + Steps[(int)world]) ? 1 : 0);
                 if (hidden[(int)world] == 1) continue;
             }
             int k = (int)poly.Slot;
@@ -808,12 +800,6 @@ public static partial class ChunkMesher
                 made |= 1 << k;
             }
             ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
-            if (poly.Boundary is Dir side && hidden[(int)side] > 1)
-            {
-                Strips(Grooves(new PadCells(c), side), strips);
-                for (int i = 0; i < hidden[(int)side] - 1; i++) ClippedTo(strips[i], points, side, centre, size, looks[k], target);
-                continue;
-            }
             for (int i = 0; i < points.Length; i++) _poly[i] = (centre + points[i]) * size;
             target.AddPolygon(_poly.AsSpan(0, points.Length), ToG(poly.Normal), poly.Slot, size, looks[k],
                 poly.Normals != null ? MemoryMarshal.Cast<NVec, Vector3>(poly.Normals.AsSpan()) : default);
@@ -898,18 +884,12 @@ public static partial class ChunkMesher
     /// <summary>
     /// True if the block's face towards <paramref name="world"/> is hidden. A block spanning several
     /// cells is read from the structure, since its far cells can lie beyond the chunk's one-cell
-    /// border: that whole side is hidden only if every cell beyond it hides it. A side a neighbour's groove shows any of
-    /// (<see cref="Grooves"/>) is drawn whole: a device's faces are its look's one mesh, and a crimped box's own cut meets the
-    /// groove, so this is only a device that fills a side without being a crimped box.
+    /// border: that whole side is hidden only if every cell beyond it hides it, and no groove there shows any of it.
     /// </summary>
     static bool FaceHidden(Structure s, in Block b, int c, Vector3 centre, Dir world)
     {
         Int3 step = world.Vec();
-        if (!s.Catalogue.Types[b.Type].Multi)
-        {
-            int beside = c + Steps[(int)world];
-            return Hidden(c, world, beside) && (_rim[beside] == 0 || Grooves(new PadCells(c), world) == 0);
-        }
+        if (!s.Catalogue.Types[b.Type].Multi) return Covered(c, world, c + Steps[(int)world]);
         Int3 anchor = Int3.Round(ToN(centre)), origin = Structure.ChunkOrigin(Structure.ChunkOf(anchor));
         int back = 1 << ((int)world ^ 1);
         foreach (Int3 cell in s.CellsOf(anchor, b))
@@ -920,12 +900,12 @@ public static partial class ChunkMesher
                 int at = Pad(own.X, own.Y, own.Z), past = at + Steps[(int)world];
                 if (_pad[past].IsEmpty) return false;
                 if (cell + step + _pad[past].ToAnchor == anchor) continue;
-                if ((_occlude[past] & back) == 0 || _rim[past] != 0 && Grooves(new PadCells(at), world) != 0) return false;
+                if ((_occlude[past] & back) == 0 || _rim[past] != 0 && GrooveShows(new PadCells(at), world)) return false;
                 continue;
             }
             if (!s.TryGet(cell + step, out Block n)) return false;
             if (cell + step + n.ToAnchor == anchor) continue;
-            if ((s.Catalogue.OccludeMask(n) & back) == 0 || s.Catalogue.RimMask(n) != 0 && Grooves(new FarCells(s, cell), world) != 0) return false;
+            if ((s.Catalogue.OccludeMask(n) & back) == 0 || s.Catalogue.RimMask(n) != 0 && GrooveShows(new FarCells(s, cell), world)) return false;
         }
         return true;
     }

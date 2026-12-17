@@ -8,8 +8,8 @@ namespace GalHack.Structures.Presentation;
 
 /// <summary>
 /// What shows in the grooves between crimped devices (<see cref="Looks.Crimp"/>). A crimped device hides its neighbour's face but for
-/// a rim along its cut edges, so there the neighbour draws a strip as wide as the cut, never its whole face; and where the cells round
-/// an edge close the groove in, a dark plug just behind its open end ends the view, so a wall of devices is whole to the eye as it is
+/// a rim along its cut edges, so a face a groove shows any of is drawn (<see cref="GrooveShows"/>); and where the cells round an edge
+/// close the groove in, a dark plug just behind its open end ends the view, so a wall of devices is whole to the eye as it is
 /// in fact. All of it comes from one question asked at an edge of the grid: each of the four cells round it fills its corner there
 /// (<see cref="Solid"/>), fills it but for a crimp (<see cref="Cut"/>), or leaves it <see cref="Open"/>.
 /// </summary>
@@ -83,85 +83,29 @@ public static partial class ChunkMesher
         return false;
     }
 
-    /// <summary>
-    /// What the neighbour's grooves show of a cell's face it hides: a bit for each edge of the face a strip along it shows (low and high
-    /// along the first cross axis, then the second), then for each corner only its patch shows (low low, high low, low high, high high).
-    /// </summary>
-    static int Grooves<T>(in T cells, Dir d) where T : struct, ICells
+    /// <summary>Whether a groove shows any of a cell's face its neighbour hides: along an edge, or at a corner of it only.</summary>
+    static bool GrooveShows<T>(in T cells, Dir d) where T : struct, ICells
     {
-        int a = d.Axis(), shown = 0, cut = 0, own = 0;
+        int a = d.Axis(), cut = 0, own = 0;
         for (int k = 0; k < 4; k++)
         {
-            Dir e = Along((a + 1 + (k >> 1)) % 3, k & 1);
-            var at = Round(cells, d, e);
+            var at = Round(cells, d, Along((a + 1 + (k >> 1)) % 3, k & 1));
             if (at.Own == Cut) own |= 1 << k; // its own cut meets the groove: no face of it is there
             else if (at.PastD == Cut)
             {
+                if (SeesOut(at.Own, at.PastE, at.Across)) return true;
                 cut |= 1 << k;
-                if (SeesOut(at.Own, at.PastE, at.Across)) shown |= 1 << k;
             }
         }
-        if (cut == 0) return 0;
-        for (int k = 0; k < 4; k++)
+        for (int k = 0; k < 4 && cut != 0; k++)
         {
             int ends = 1 << (k & 1) | 4 << (k >> 1);
-            if ((shown & ends) == 0 && (own & ends) == 0 && (cut & ends) != 0 && CornerOpen(cells, d, Along((a + 1) % 3, k & 1), Along((a + 2) % 3, k >> 1), from: 1)) shown |= 16 << k;
+            if ((own & ends) == 0 && (cut & ends) != 0 && CornerOpen(cells, d, Along((a + 1) % 3, k & 1), Along((a + 2) % 3, k >> 1), from: 1)) return true;
         }
-        return shown;
+        return false;
     }
 
     static Dir Along(int axis, int high) => (Dir)(axis * 2 + 1 - high);
-
-    /// <summary>The rectangles (low u, low v, high u, high v, the face 0 to 1 each way) of what shows (<see cref="Grooves"/>), none over another, and how many.</summary>
-    static int Strips(int shown, Span<Vector4> into)
-    {
-        const float C = Looks.Crimp;
-        int n = 0;
-        if (shown == 0) return 0;
-        float u0 = (shown & 1) != 0 ? C : 0, u1 = (shown & 2) != 0 ? 1 - C : 1;
-        if ((shown & 1) != 0) into[n++] = new Vector4(0, 0, C, 1);
-        if ((shown & 2) != 0) into[n++] = new Vector4(1 - C, 0, 1, 1);
-        if ((shown & 4) != 0) into[n++] = new Vector4(u0, 0, u1, C);
-        if ((shown & 8) != 0) into[n++] = new Vector4(u0, 1 - C, u1, 1);
-        for (int k = 0; k < 4; k++)
-            if ((shown & 16 << k) != 0)
-            {
-                float u = (k & 1) * (1 - C), v = (k >> 1) * (1 - C);
-                into[n++] = new Vector4(u, v, u + C, v + C);
-            }
-        return n;
-    }
-
-    /// <summary>The strips of a cube's hidden face that the groove beside it shows.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static void CubeStrips(Structure s, ChunkMeshData data, Int3 origin, int c, Dir d, int a, int u, int v, int i, int j, int k, float size, Vector3 normal)
-    {
-        Span<Vector4> strips = stackalloc Vector4[4];
-        int n = Strips(Grooves(new PadCells(c), d), strips);
-        if (n == 0) return;
-        FaceLook look = Look(s, _pad[c], d, PartStyle.Body, _damage[c]);
-        if (_damage[c] > 0) look = look with { Base = WithSeed(look.Base, FaceSeed(origin + Int3.Zero.With(a, k).With(u, i).With(v, j), d)) };
-        var f = new FaceFrame(a, u, v, origin[a] + k + d.Sign() * 0.5f, origin[u] + i - 0.5f, origin[v] + j - 0.5f, d.Sign(), size);
-        Span<Vector3> quad = stackalloc Vector3[4];
-        for (int q = 0; q < n; q++)
-        {
-            Vector4 r = strips[q];
-            (quad[0], quad[1], quad[2], quad[3]) = (f.At(r.X, r.Y, 0), f.At(r.Z, r.Y, 0), f.At(r.Z, r.W, 0), f.At(r.X, r.W, 0));
-            (_glass[c] != 0 ? data.Glass : data.Opaque).AddPolygon(quad, normal, d, size, look);
-        }
-    }
-
-    /// <summary>What of a shaped block's side (its points round the block's middle) lies in a strip of its cell's face.</summary>
-    static void ClippedTo(Vector4 strip, ReadOnlySpan<Vector3> points, Dir side, Vector3 centre, float size, in FaceLook look, MeshBuffers target)
-    {
-        int a = side.Axis(), u = (a + 1) % 3, v = (a + 2) % 3;
-        var flat = new System.Collections.Generic.List<System.Numerics.Vector2>(points.Length);
-        foreach (Vector3 p in points) flat.Add(new(p[u] + 0.5f, p[v] + 0.5f));
-        flat = CoverGeometry.Clip(flat, strip.X, strip.Y, strip.Z, strip.W);
-        if (flat.Count < 3) return;
-        for (int i = 0; i < flat.Count; i++) _poly[i] = (centre + Corner(a, u, v, side.Sign() * 0.5f, flat[i].X - 0.5f, flat[i].Y - 0.5f)) * size;
-        target.AddPolygon(_poly.AsSpan(0, flat.Count), ToG(side.Normal()), side, size, look);
-    }
 
     /// <summary>
     /// The plugs: where a crimped cell's groove is closed in all along an edge, a dark face across its own share of it, as far in from an
