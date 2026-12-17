@@ -99,6 +99,9 @@
       // comes away as its hit points do (a block blasted to nothing gives this share of its bill).
       "blockPerSecond": 5,
       "extractShare": 0.3,
+      // A block on no core (a wreck's): hit points a second worked through, times the tier's rate, of its full hit points however
+      // worn it is; worked through, it comes apart into its components (an iron plated block, 158, in about 2 s).
+      "apartPerSecond": 80,
       // The tool shakes in the hand with each bolt (owner: a shake, not a kick; the view stays still):
       // seconds, metres, Hz, and a gathering pulse's (every digInterval) as a share of a blast's.
       "shakeSeconds": 0.12,
