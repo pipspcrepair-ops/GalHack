@@ -15,7 +15,7 @@ namespace Slice.Tests;
 /// The tile table, through the game's own keys and mouse on a fresh world: with armour in hand the shape key opens it
 /// on a page per shape family, every listed shape a tile on one of them; the page key turns to the next family; a tile
 /// clicked is the shape built in and shuts the table, and the table opens again on that page with it lit. A door in
-/// hand has its sizes in every style on it; a container its styles; a weapon the weapons' pages (fixed guns, turrets, heavy
+/// hand has its sizes in every style on it; a healing booth its styles; a weapon the weapons' pages (fixed guns, turrets, heavy
 /// turrets), one tile each, the one clicked what goes down. With --shot=FILE (run windowed, so the icons
 /// render) it saves the table open on the slopes, rounds and connectors pages, its icons drawn: FILE-slopes.png and so on.
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/TileTableTest.tscn
@@ -62,11 +62,11 @@ public partial class TileTableTest : Node
         _game.Zone.Wildlife.Frozen = true;
         Catalogue cat = _game.Zone.Data.Catalogue;
 
-        string armour = _play.BlockItem("iron-plated"), door = _play.BlockItem("door-plain-1x2x1"), box = _play.BlockItem("container-t1"), gun = _play.BlockItem("gun-gatling");
-        foreach (var id in new[] { armour, door, box, gun }) _game.Pack.Add(id, 20);
+        string armour = _play.BlockItem("iron-plated"), door = _play.BlockItem("door-plain-1x2x1"), booth = _play.BlockItem("healing-booth"), gun = _play.BlockItem("gun-gatling");
+        foreach (var id in new[] { armour, door, booth, gun }) _game.Pack.Add(id, 20);
         foreach (int x in _play.ToToolbar(armour, 1)) yield return x;
         foreach (int x in _play.ToToolbar(door, 2)) yield return x;
-        foreach (int x in _play.ToToolbar(box, 3)) yield return x;
+        foreach (int x in _play.ToToolbar(booth, 3)) yield return x;
         foreach (int x in _play.ToToolbar(gun, 4)) yield return x;
         foreach (int x in _play.CloseMenu()) yield return x;
         foreach (int x in _play.Select(1)) yield return x;
@@ -143,12 +143,12 @@ public partial class TileTableTest : Node
         foreach (int x in _drive.ClickWidget("tile:door-plain-2x2x1")) yield return x;
         Check(!Tiles.Visible && _game.Builder.Picked(doorType) == "door-plain-2x2x1", $"and the size clicked is the one that goes down ({_game.Builder.Picked(doorType)})");
 
-        // A device with styles and one size (a container): its styles, A first.
+        // A device with styles and one size (a healing booth): its styles, A first.
         foreach (int x in _play.Select(3)) yield return x;
         foreach (int x in _drive.Tap(Key.B)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(Tiles.Visible && Tiles.Pages.Count == 1 && Tiles.Pages[0].Tiles.Select(t => t.Label).SequenceEqual(new[] { "A", "B", "C" }),
-            $"a device with styles (a container) has them on its table, A first ({string.Join(", ", Tiles.Pages.SelectMany(p => p.Tiles).Select(t => t.Label))})");
+            $"a device with styles (a healing booth) has them on its table, A first ({string.Join(", ", Tiles.Pages.SelectMany(p => p.Tiles).Select(t => t.Label))})");
         foreach (int x in _drive.Tap(Key.B)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
 

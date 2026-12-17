@@ -63,7 +63,7 @@ public partial class ItemListTest : FocusScene
         Vector3 feet = _game.Survivor.WorldFeet;
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (feet + new Vector3(0f, 0.5f, 7f)).ToNumerics(), 0f);
         List<ItemDef> all = _game.Zone.Data.Items.Items.ToList();
-        foreach (string id in new[] { Play.BlockItem("iron-plated"), Play.BlockItem("door-plain-1x2x1"), Play.BlockItem("container-t1"), Play.BlockItem("gun-gatling"), DecoCatalogue.UniversalItem })
+        foreach (string id in new[] { Play.BlockItem("iron-plated"), Play.BlockItem("door-plain-1x2x1"), Play.BlockItem("healing-booth"), Play.BlockItem("gun-gatling"), DecoCatalogue.UniversalItem })
         {
             _game.Pack.Add(id, 2);
             _game.Pack.Grid.Reconcile();
@@ -112,7 +112,7 @@ public partial class ItemListTest : FocusScene
         foreach (int x in Judged("a blueprint's bill", Click("bp:entry:1"))) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
 
-        foreach (var (name, item) in new[] { ("shapes", "iron-plated"), ("a door's sizes", "door-plain-1x2x1"), ("a container's styles", "container-t1"), ("weapons", "gun-gatling") })
+        foreach (var (name, item) in new[] { ("shapes", "iron-plated"), ("a door's sizes", "door-plain-1x2x1"), ("a healing booth's styles", "healing-booth"), ("weapons", "gun-gatling") })
         {
             string id = Play.BlockItem(item);
             foreach (int x in Play.Select(Enumerable.Range(0, PlayerInventory.ToolbarSlots).First(i => _game.Pack.Grid[i].Item == id))) yield return x;
