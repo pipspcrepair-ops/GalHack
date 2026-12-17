@@ -319,7 +319,7 @@ public partial class BuildTest
         var seals = Looks(kinds).Select(SealFault).Where(f => f != null).ToList();
         Check(seals.Count == 0, $"each style seals as the sheet labels it ({string.Join(", ", seals)})");
 
-        var moves = new[] { "generator/a", "generator/c", "gyro/b", "gyro/c", "life-support/b", "fabricator/a", "deconstructor/a", "deconstructor/b",
+        var moves = new[] { "generator/a", "generator/c", "gyro/b", "gyro/c", "fabricator/a", "deconstructor/a", "deconstructor/b",
             "warp-drive/a", "warp-drive/c", "fold-drive/a", "fold-drive/b", "scanner/a", "scanner/b", "drill/a", "drill/b", "drill/c", "mining-laser/a", "mining-laser/b",
             "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;

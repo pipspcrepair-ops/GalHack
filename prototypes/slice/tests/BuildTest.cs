@@ -141,6 +141,7 @@ public partial class BuildTest : Node
             // -- --only=screens: a base's ground founded, and the machine screens' checks.
             foreach (int x in Founding()) yield return x;
             foreach (int x in MachineScreenChecks()) yield return x;
+            foreach (int x in DisplayChecks()) yield return x;
             yield break;
         }
         if (only == "ui")
