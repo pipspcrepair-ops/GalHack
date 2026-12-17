@@ -398,10 +398,10 @@ public static partial class Looks
                 s.On("-x").Cut(0.42f, 0.06f, depth - 0.3f, 0.68f, 0.24f).Finned(true, 0.37f, 0.24f, 0.11f, 0.21f, 0.42f, depth - 0.3f, 9, 0.16f, COPPER);
                 s.Face("-z", "breech and its lever");
                 var b = s.On("-z").Hole(m, h, 0.37f, 0.28f);
-                b.Ring(m, h, 0.29f, 0.35f, 0.1f, MID).Spokes(m, h, 0.1f, 0.26f, 4, 0.17f, 0.2f, 0.13f, MathF.PI / 4).Disc(m, h, 0.15f, 0.19f, MID).Bar(m - 0.02f, h - 0.02f, m + 0.2f, h + 0.2f, 0.08f, 0.06f, 0.25f, LT);
+                b.Ring(m, h, 0.29f, 0.34f, 0.1f, MID).Spokes(m, h, 0.1f, 0.26f, 4, 0.17f, 0.2f, 0.13f, MathF.PI / 4).Disc(m, h, 0.15f, 0.19f, MID).Bar(m - 0.02f, h - 0.02f, m + 0.2f, h + 0.2f, 0.08f, 0.06f, 0.25f, LT);
                 s.Face("+y", "cooling fins across");
                 var t = s.On("+y").Cut(0.28f, 0.3f, 0.76f, depth - 0.35f, 0.08f);
-                for (int i = 0; i < 14; i++) { float v = 0.36f + i * (depth - 0.79f) / 13; t.Pad(0.28f, v, 0.76f, v + 0.07f, 0.05f); }
+                for (int i = 0; i < 14; i++) { float v = 0.36f + i * (depth - 0.82f) / 13; t.Pad(0.28f, v, 0.76f, v + 0.07f, 0.05f); }
                 break;
             }
             case "rocket":
@@ -420,7 +420,7 @@ public static partial class Looks
                 foreach (float u in new[] { 0.41f, 0.95f })
                 {
                     l.Pad(u, 0.11f, u + 0.5f, 0.63f, 0.035f, MID).Pad(u + 0.17f, 0.34f, u + 0.33f, 0.4f, 0.08f, LT);
-                    foreach (float v in new[] { 0.16f, 0.5f }) l.Pad(u < 0.5f ? u - 0.03f : u + 0.43f, v, u < 0.5f ? u + 0.07f : u + 0.53f, v + 0.08f, 0.065f);
+                    foreach (float v in new[] { 0.16f, 0.5f }) l.Pad(u < 0.5f ? 0.36f : u + 0.43f, v, u < 0.5f ? u + 0.07f : 1.5f, v + 0.08f, 0.065f);
                 }
                 s.Face("-z", "four blast nozzles");
                 foreach (float u in new[] { 0.22f, 0.62f }) foreach (float v in new[] { 0.21f, 0.61f })
@@ -460,7 +460,7 @@ public static partial class Looks
                 l.Disc(0.8f, 0.36f, 0.26f, 0.1f, MID, 24).Disc(0.8f, 0.36f, 0.12f, 0.16f).Disc(0.8f, 0.36f, 0.05f, 0.21f, LT).Bolts(0.8f, 0.36f, 0.2f, 8, 0.03f, 0.135f).Finned(true, 0.2f, 0.16f, 0.09f, 0.125f, 1.0f, depth - 0.25f, 8, 0.05f, DK);
                 s.Face("-z", "crusher's toothed rollers");
                 var b = s.On("-z").Cut(0.08f, 0.06f, 0.76f, 0.76f, 0.26f);
-                b.Finned(true, 0.235f, 0.2f, 0.085f, 0.18f, 0.08f, 0.76f, 3, 0.1f, MID, foot: 0.12f).Finned(true, 0.585f, 0.2f, 0.085f, 0.18f, 0.19f, 0.65f, 2, 0.1f, MID, foot: 0.12f);
+                b.Finned(true, 0.25f, 0.2f, 0.085f, 0.18f, 0.08f, 0.76f, 3, 0.1f, MID, foot: 0.12f).Finned(true, 0.57f, 0.2f, 0.085f, 0.18f, 0.19f, 0.65f, 2, 0.1f, MID, foot: 0.12f);
                 s.Face("+y", "its power cable, clipped");
                 var t = s.On("+y").Cut(0.36f, 0.25f, 0.66f, depth - 0.35f, 0.09f);
                 t.Rod(false, 0.51f, 0.075f, 0.055f, 0.25f, depth - 0.35f, DK);
@@ -538,7 +538,7 @@ public static partial class Looks
             {
                 s.Face("-z", "ammunition drum");
                 var b = s.On("-z").Hole(m, h / 2, 0.27f, 0.3f);
-                b.Ring(m, h / 2, 0.215f, 0.255f, 0.2f, MID).Disc(m, h / 2, 0.06f, 0.24f, LT);
+                b.Ring(m, h / 2, 0.2f, 0.24f, 0.2f, MID).Disc(m, h / 2, 0.06f, 0.24f, LT);
                 for (int i = 0; i < 9; i++) { float a = MathF.Tau * i / 9; b.Disc(m + 0.14f * MathF.Cos(a), h / 2 + 0.14f * MathF.Sin(a), 0.04f, 0.15f, COPPER); }
                 break;
             }
@@ -574,7 +574,7 @@ public static partial class Looks
             {
                 s.Face("-z", "breech and its lever");
                 var b = s.On("-z").Hole(m, h / 2, 0.4f, 0.5f);
-                b.Ring(m, h / 2, 0.31f, 0.385f, 0.2f, MID).Spokes(m, h / 2, 0.1f, 0.28f, 3, 0.2f, 0.26f, 0.26f, MathF.PI / 6).Disc(m, h / 2, 0.17f, 0.34f, MID).Bar(m - 0.04f, h / 2 + 0.04f, m + 0.24f, h / 2 - 0.24f, 0.09f, 0.07f, 0.42f, LT);
+                b.Ring(m, h / 2, 0.31f, 0.37f, 0.2f, MID).Spokes(m, h / 2, 0.1f, 0.28f, 3, 0.2f, 0.26f, 0.26f, MathF.PI / 6).Disc(m, h / 2, 0.17f, 0.34f, MID).Bar(m - 0.04f, h / 2 + 0.04f, m + 0.24f, h / 2 - 0.24f, 0.09f, 0.07f, 0.42f, LT);
                 break;
             }
         }
@@ -611,12 +611,12 @@ public static partial class Looks
             {
                 s.Face(f, "recoil springs");
                 var r = s.On(f).Cut(0.1f, 0.05f, len - 0.1f, top, deep);
-                foreach (float y in new[] { 0.05f + tall * 0.27f, 0.05f + tall * 0.73f }) r.Finned(true, y, 0.12f, 0.06f, 0.1f, 0.3f, len - 0.35f, 10, 0.045f, LT).Rod(true, y, 0.12f, 0.105f, 0.13f, 0.3f, DK).Rod(true, y, 0.12f, 0.105f, len - 0.35f, len - 0.16f, DK);
+                foreach (float y in new[] { 0.05f + tall * 0.27f, 0.05f + tall * 0.73f }) r.Finned(true, y, 0.12f, 0.06f, 0.1f, 0.3f, len - 0.35f, 8, 0.045f, LT).Rod(true, y, 0.12f, 0.105f, 0.13f, 0.3f, DK).Rod(true, y, 0.12f, 0.105f, len - 0.35f, len - 0.16f, DK);
                 break;
             }
             case "pd" when right:
                 s.Face(f, "drum magazine");
-                s.On(f).Hole(len / 2, v, 0.165f, deep).Ring(len / 2, v, 0.115f, 0.15f, 0.11f, MID).Spokes(len / 2, v, 0.03f, 0.1f, 6, 0.03f, 0.03f, 0.06f).Disc(len / 2, v, 0.045f, 0.115f, LT);
+                s.On(f).Hole(len / 2, v, 0.165f, deep).Ring(len / 2, v, 0.1f, 0.135f, 0.11f, MID).Spokes(len / 2, v, 0.03f, 0.105f, 6, 0.03f, 0.03f, 0.06f).Disc(len / 2, v, 0.045f, 0.115f, LT);
                 break;
             case "pd":
             {
@@ -627,7 +627,7 @@ public static partial class Looks
             }
             case "salvage" when right:
                 s.Face(f, "mode lights, ribbed hose");
-                s.On(f).Cut(0.9f, 0.05f, len - 0.08f, top, deep).Finned(false, (0.9f + len - 0.08f) / 2, 0.15f, 0.1f, 0.13f, 0.05f, top, 6, 0.04f, DK);
+                s.On(f).Cut(0.9f, 0.05f, len - 0.08f, top, deep).Finned(false, (0.9f + len - 0.08f) / 2, 0.15f, 0.1f, 0.13f, 0.05f, top, 5, 0.04f, DK);
                 break;
             case "salvage":
                 s.Face(f, "scrap screw");
@@ -680,6 +680,6 @@ public static partial class Looks
             return;
         }
         s.Face("-x", "tilting gear");
-        s.On("-x").Cut(0.05f, 0.05f, 0.35f, 0.65f, 0.1f).Gear(0.2f, 0.46f, 0.11f, 0.03f, 14, 0.045f).Disc(0.2f, 0.46f, 0.045f, 0.085f, LT).Gear(0.2f, 0.265f, 0.045f, 0.025f, 7, 0.07f, 0.2f, DK).Rod(false, 0.2f, 0.06f, 0.028f, 0.05f, 0.2f, LT);
+        s.On("-x").Cut(0.05f, 0.05f, 0.35f, 0.65f, 0.1f).Gear(0.2f, 0.46f, 0.1f, 0.025f, 14, 0.045f).Disc(0.2f, 0.46f, 0.045f, 0.085f, LT).Gear(0.2f, 0.265f, 0.045f, 0.025f, 7, 0.07f, 0.2f, DK).Rod(false, 0.2f, 0.06f, 0.028f, 0.05f, 0.2f, LT);
     }
 }

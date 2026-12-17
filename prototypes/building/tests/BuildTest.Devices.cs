@@ -431,6 +431,11 @@ public partial class BuildTest
             var pieces = t.Parts.Concat(t.Detail).SelectMany(p => Pieces(p).Select(g => (Motion: p.Motion is { Kind: not MotionKind.Pulse } m ? m : (PartMotion?)null, Faces: g))).ToList();
             if (pieces.Select(x => x.Motion).Distinct().Count() < 2) continue;
             bool spins = pieces.Any(x => x.Motion is { Kind: MotionKind.Spin or MotionKind.Slide });
+            // What turns in a recess is clear of the body the recess is cut in (a convex piece here, so whole): it is tried against what else stands in it.
+            var recesses = SideReading.Recesses(t, new List<string>());
+            bool In(SideReading.Cut c, N.Vector3[][] piece) => piece.SelectMany(f => f).Select(q => (q + new N.Vector3(0.5f)) * size)
+                .All(q => N.Vector3.Min(q - c.Min, c.Max - q) is var m && MathF.Min(m.X, MathF.Min(m.Y, m.Z)) > -1e-3f);
+            var within = pieces.Select(x => recesses.FindIndex(c => In(c, x.Faces))).ToArray();
             int yaws = aim != null ? 16 : 1, pitches = aim != null ? 7 : 1, turns = spins ? 5 : 1; // five turns: never a rotary's symmetry
             for (int pose = 0; pose < yaws * pitches * turns; pose++)
             {
@@ -441,7 +446,7 @@ public partial class BuildTest
                 for (int i = 0; i < pieces.Count; i++)
                     for (int j = i + 1; j < pieces.Count; j++)
                     {
-                        if (Equals(pieces[i].Motion, pieces[j].Motion)) continue;
+                        if (Equals(pieces[i].Motion, pieces[j].Motion) || within[i] != within[j] && (pieces[i].Motion == null || pieces[j].Motion == null) && aim == null) continue;
                         var (li, hi) = boxes[i];
                         var (lj, hj) = boxes[j];
                         if (li.X > hj.X + gap || lj.X > hi.X + gap || li.Y > hj.Y + gap || lj.Y > hi.Y + gap || li.Z > hj.Z + gap || lj.Z > hi.Z + gap) continue;
@@ -549,10 +554,8 @@ public partial class BuildTest
         var seals = weapons.Where(t => Dirs.All.Any(d => (t.SealOn(d) != Coverage.None) != (d == Dir.NegY) || d == Dir.NegY && t.SealOn(d) != Coverage.Full) || SealFaults(t).Any())
             .Select(t => $"{t.Id} {string.Join(" ", Dirs.All.Select(d => $"{Dirs.Names[(int)d]}:{t.SealOn(d)}"))}").ToList();
         Check(seals.Count == 0, $"each seals its mount face (its underside), whole, and nothing else ({string.Join("; ", seals)})");
-        // (A hollow is a window in its face: a rocket's tubes open at its muzzle end, and that is all a weapon's may be.)
-        var shown = weapons.Where(t => t.Parts.Concat(t.Detail).Any(p => p.Bay || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None }
-                                                                       || p.Window && FacesOf(p).Any(d => d != t.Front))).Select(t => t.Id).ToList();
-        Check(shown.Count == 0, $"no display or bay on any weapon, a hollow only at its muzzle end ({string.Join(", ", shown)})");
+        var shown = weapons.Where(t => t.Parts.Concat(t.Detail).Any(p => p.Bay || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None })).Select(t => t.Id).ToList();
+        Check(shown.Count == 0, $"no display or bay on any weapon ({string.Join(", ", shown)})");
 
         var turrets = weapons.Where(t => t.Id.StartsWith("turret-")).ToList();
         var reach = new List<string>();

@@ -57,8 +57,8 @@ public static partial class Looks
         Sheet.Side top = s.On("+y", "lifting lugs, a hatch");
         foreach (float u in new[] { 0.6f, 2.4f }) top.Hole(u, 0.3f, 0.21f, 0.18f).Pad(u - 0.05f, 0.11f, u + 0.05f, 0.49f, 0.15f, LT);
         top.Cut(1, 0.14f, 2, 0.5f, 0.07f).Pad(1.05f, 0.19f, 1.95f, 0.45f, 0.035f, MID).Bolts(c, 0.32f, 0.36f, 2, 0.04f, 0.055f);
-        Sheet.Rec grille = s.On("-y", "a grille for the spoil").Cut(0.4f, 0.5f, 2.6f, 0.88f, 0.18f);
-        for (int i = 0; i < 9; i++) grille.Pad(0.5f + i * 0.235f, 0.5f, 0.6f + i * 0.235f, 0.88f, 0.15f);
+        Sheet.Rec grille = s.On("-y", "a grille for the spoil").Cut(0.3f, 0.14f, 2.7f, 0.86f, 0.18f);
+        for (int i = 0; i < 9; i++) grille.Pad(0.4f + i * 0.27f, 0.14f, 0.5f + i * 0.27f, 0.86f, 0.15f);
 
         s.Moving = turn;
         s.Frustum(2, c, c, 1.35f, 0.06f, 1.0f, 4.0f, 0xc8b89a);
@@ -77,13 +77,13 @@ public static partial class Looks
         Housing(s, W, H, 2, (int)MathF.Round(m * 2));
         ModeLights(s, "+x", 1.3f, 0.7f * H);
         s.Face("+z", "a ribbed barrel, its lens");
-        s.On("-z", "the barrel's rear mirror").At(0, 0, m).Hole(1, 1, 0.8f, 0.34f, HB, 36).Ring(1, 1, 0.64f, 0.75f, 0.08f).Ring(1, 1, 0.48f, 0.6f, 0.17f, MID).Ring(1, 1, 0.32f, 0.44f, 0.25f).Disc(1, 1, 0.26f, 0.14f, LT).Bolts(1, 1, 0.54f, 3, 0.075f, 0.3f, MathF.PI / 2);
-        foreach (float u in new[] { 0.23f, 1.77f }) s.On("-z").At(0, 0, m).Hole(u, 0.23f, 0.14f, 0.12f).Ring(u, 0.23f, 0.05f, 0.1f, 0.1f, LT, 16);
+        s.On("-z", "the barrel's rear mirror").At(0, 0, m).Hole(1, 1, 0.71f, 0.34f, HB, 36).Ring(1, 1, 0.62f, 0.67f, 0.08f).Ring(1, 1, 0.48f, 0.6f, 0.17f, MID).Ring(1, 1, 0.32f, 0.44f, 0.25f).Disc(1, 1, 0.26f, 0.14f, LT).Bolts(1, 1, 0.54f, 3, 0.075f, 0.3f, MathF.PI / 2);
+        foreach (float u in new[] { 0.16f, 1.84f }) s.On("-z").At(0, 0, m).Hole(u, 0.16f, 0.1f, 0.12f).Ring(u, 0.16f, 0.03f, 0.07f, 0.1f, LT, 16);
         s.On("-x", "the barrel in its window").Cut(0.42f, 0.45f, 1.88f, 1.55f, 0.32f).Finned(true, 1, 0.48f, 0.4f, 0.46f, 0.42f, 1.88f, 6, 0.07f, DK);
         s.On("+x", "its power unit's louvre").Cut(0.62f, 0.5f, 1.58f, 1.22f, 0.14f).Louvre(false, 0.66f, 0.5f, 1.54f, 1.22f, 7);
-        Sheet.Rec tanks = s.On("+y", "two coolant tanks").Cut(0.28f, 0.14f, 1.72f, 1.64f, 0.26f);
-        foreach (float u in new[] { 0.66f, 1.34f }) tanks.Tank(false, u, 0.26f, 0.23f, 0.2f, 1.36f).Rod(false, u, 0.2f, 0.06f, 1.15f, 1.52f, LT).Pad(u - 0.27f, 0.46f, u + 0.27f, 0.54f, 0.24f).Pad(u - 0.27f, 1.02f, u + 0.27f, 1.1f, 0.24f);
-        tanks.Rod(true, 1.52f, 0.2f, 0.06f, 0.6f, 1.4f, LT);
+        Sheet.Rec tanks = s.On("+y", "two coolant tanks").Cut(0.28f, 0.14f, 1.72f, 1.61f, 0.26f);
+        foreach (float u in new[] { 0.66f, 1.34f }) tanks.Tank(false, u, 0.26f, 0.23f, 0.2f, 1.36f).Rod(false, u, 0.2f, 0.06f, 1.15f, 1.5f, LT).Pad(u - 0.27f, 0.46f, u + 0.27f, 0.54f, 0.24f).Pad(u - 0.27f, 1.02f, u + 0.27f, 1.1f, 0.24f);
+        tanks.Rod(true, 1.5f, 0.2f, 0.06f, 0.6f, 1.4f, LT);
         s.On("-y", "mounting rails, its power cable").Cut(0.35f, 0.45f, 1.65f, 1.85f, 0.16f).Pad(0.45f, 0.45f, 0.65f, 1.85f, 0.14f, MID).Pad(1.35f, 0.45f, 1.55f, 1.85f, 0.14f, MID)
             .Rod(false, 1, 0.1f, 0.08f, 0.45f, 1.5f, DK).Pad(0.82f, 1.45f, 1.18f, 1.75f, 0.13f).Pad(0.85f, 0.8f, 1.15f, 0.9f, 0.145f);
         s.Decal("+z", s.Disc("+z", cx, cy, 0.9f * m), DK);                                                              // the barrel's seat, inlaid in the front
@@ -112,15 +112,15 @@ public static partial class Looks
         s.Face("+z", "twin prongs, the emitter between");
 
         // Left: the crystal between its flash lamps.
-        Sheet.Rec bay = s.On("-x", "its crystal between flash lamps").Cut(0.35f, 0.5f, 2.15f, 2.5f, 0.36f, DP);
-        foreach (float v in new[] { 0.86f, 2.14f }) bay.Rod(true, v, 0.2f, 0.11f, 0.5f, 2f, LT).Rod(true, v, 0.2f, 0.17f, 0.35f, 0.56f, DK).Rod(true, v, 0.2f, 0.17f, 1.94f, 2.15f, DK);
-        foreach (float u in new[] { 0.35f, 1.89f }) bay.Pad(u, 1.18f, u + 0.26f, 1.82f, 0.3f, MID);
+        Sheet.Rec bay = s.On("-x", "its crystal between flash lamps").Cut(0.4f, 0.5f, 2.15f, 2.5f, 0.36f, DP);
+        foreach (float v in new[] { 0.86f, 2.14f }) bay.Rod(true, v, 0.2f, 0.11f, 0.5f, 2f, LT).Rod(true, v, 0.2f, 0.17f, 0.4f, 0.6f, DK).Rod(true, v, 0.2f, 0.17f, 1.94f, 2.15f, DK);
+        foreach (float u in new[] { 0.4f, 1.89f }) bay.Pad(u, 1.18f, u + 0.26f, 1.82f, 0.3f, MID);
         s.Moving = PartMotion.Pulse(3f);
-        bay.Gem(VIO, true, Enumerable.Range(0, 6).SelectMany(i => new[] { 0.61f, 1.89f }.Select(u => (u, 1.5f + 0.2f * MathF.Cos(MathF.Tau * i / 6), 0.22f + 0.13f * MathF.Sin(MathF.Tau * i / 6)))).ToArray());
+        bay.Gem(VIO, true, Enumerable.Range(0, 6).SelectMany(i => new[] { 0.66f, 1.89f }.Select(u => (u, 1.5f + 0.2f * MathF.Cos(MathF.Tau * i / 6), 0.22f + 0.13f * MathF.Sin(MathF.Tau * i / 6)))).ToArray());
         s.Moving = null;
 
         // Right: three cells that fire it, under its mode lights.
-        Sheet.Rec cells = s.On("+x", "the cells that fire it").Cut(0.35f, 0.5f, 2.15f, 1.65f, 0.34f);
+        Sheet.Rec cells = s.On("+x", "the cells that fire it").Cut(0.35f, 0.5f, 2.1f, 1.65f, 0.34f);
         foreach (float u in new[] { 0.68f, 1.25f, 1.82f }) cells.Rod(false, u, 0.26f, 0.22f, 0.6f, 1.45f).Rod(false, u, 0.26f, 0.235f, 0.78f, 0.86f, COPPER).Rod(false, u, 0.26f, 0.235f, 1.18f, 1.26f, COPPER).Rod(false, u, 0.26f, 0.08f, 1.45f, 1.58f, LT);
         cells.Pad(0.6f, 1.5f, 1.9f, 1.58f, 0.12f, COPPER);
 
@@ -133,9 +133,9 @@ public static partial class Looks
         }
 
         // Top: a radiator, its fins lengthwise between two headers.
-        Sheet.Rec fins = s.On("+y", "a radiator, its two headers").Cut(0.35f, 0.3f, 2.65f, 2.2f, 0.3f);
-        for (int i = 0; i < 11; i++) fins.Pad(0.46f + i * 0.2f, 0.62f, 0.54f + i * 0.2f, 1.88f, 0.26f, MID);
-        foreach (float v in new[] { 0.46f, 2.04f }) fins.Rod(true, v, 0.17f, 0.13f, 0.35f, 2.65f, LT);
+        Sheet.Rec fins = s.On("+y", "a radiator, its two headers").Cut(0.35f, 0.3f, 2.65f, 2.1f, 0.3f);
+        for (int i = 0; i < 11; i++) fins.Pad(0.46f + i * 0.2f, 0.62f, 0.54f + i * 0.2f, 1.78f, 0.26f, MID);
+        foreach (float v in new[] { 0.46f, 1.94f }) fins.Rod(true, v, 0.18f, 0.13f, 0.35f, 2.65f, LT);
 
         // Bottom: four mounts and the plug between them.
         Sheet.Side foot = s.On("-y", "four mounts round a plug");
@@ -152,7 +152,7 @@ public static partial class Looks
         float c = H / 2;
         if (tier == 1)
         {
-            s.On("-z", "its chain, two sprockets").Cut(0.2f, 0.12f, W - 0.2f, H - 0.12f, 0.08f).Belt(0.012f, 0.05f, 0.055f, LT, (0.62f, c, 0.24f), (2.3f, c, 0.15f)).Disc(0.62f, c, 0.24f, 0.04f, MID, 20).Disc(2.3f, c, 0.15f, 0.04f, MID, 14)
+            s.On("-z", "its chain, two sprockets").Cut(0.2f, 0.12f, W - 0.2f, H - 0.12f, 0.08f).Belt(0, 0.04f, 0.055f, LT, (0.62f, c, 0.24f), (2.3f, c, 0.15f)).Disc(0.62f, c, 0.24f, 0.04f, MID, 20).Disc(2.3f, c, 0.15f, 0.04f, MID, 14)
                 .Disc(0.62f, c, 0.08f, 0.07f, DK, 6).Disc(2.3f, c, 0.06f, 0.07f, DK, 6).Pad(1.2f, c - 0.1f, 1.75f, c + 0.1f, 0.05f);
             return;
         }
@@ -169,8 +169,8 @@ public static partial class Looks
         {
             float Out(float far) => W / 2 + k * far;
             (float, float) Span(float a, float b) => (MathF.Min(Out(a), Out(b)), MathF.Max(Out(a), Out(b)));
-            var (m0, m1) = Span(1.45f, 2.95f); var (j0, j1) = Span(1.15f, 1.45f);
-            bay.Finned(true, c, 0.5f, 0.4f, 0.46f, m0, m1, 9, 0.07f).Rod(true, c, 0.28f, 0.16f, j0, j1, LT).Pad(m0 + 0.2f, 0.45f, m0 + 0.42f, 1.05f, 0.2f).Pad(m1 - 0.42f, 0.45f, m1 - 0.2f, 1.05f, 0.2f);
+            var (m0, m1) = Span(1.45f, 2.95f); var (j0, j1) = Span(0.86f, 1.45f);
+            bay.Finned(true, c, 0.5f, 0.4f, 0.46f, m0, m1, 9, 0.07f).Rod(true, c, 0.28f, 0.16f, j0, j1, LT).Pad(m0 + 0.2f, 0.45f, m0 + 0.42f, 1.2f, 0.2f).Pad(m1 - 0.42f, 0.45f, m1 - 0.2f, 1.2f, 0.2f);
         }
     }
 
