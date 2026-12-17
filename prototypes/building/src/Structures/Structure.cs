@@ -37,6 +37,8 @@ public enum BlockFlags : byte
     Off = 2,
     /// <summary>A device in its other mode (a mining laser repairing, a cryopod dead): parts shown in one mode only follow it.</summary>
     Alt = 4,
+    /// <summary>A device broken (<see cref="Structure.Break"/>): it does nothing and draws nothing until it is repaired to full.</summary>
+    Broken = 8,
 }
 
 /// <summary>
@@ -82,6 +84,7 @@ public struct Block
     public readonly bool Open => (Flags & BlockFlags.Open) != 0;
     public readonly bool Off => (Flags & BlockFlags.Off) != 0;
     public readonly bool Alt => (Flags & BlockFlags.Alt) != 0;
+    public readonly bool Broken => (Flags & BlockFlags.Broken) != 0;
 
     /// <summary>One cell of a block that spans several, other than its anchor: it only points back.</summary>
     public readonly bool IsFiller => Ox != 0 || Oy != 0 || Oz != 0;
@@ -559,7 +562,8 @@ public sealed class Structure
     /// <summary>
     /// Changes only a block's hit points: damage that doesn't destroy it, or a repair. Nothing
     /// about its shape changes, so only its own chunk redraws (never a neighbour across a chunk
-    /// edge) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid.
+    /// edge) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid. A broken device brought
+    /// to full works again (<see cref="Break"/>), and that is a change like any other.
     /// </summary>
     public void SetHp(Int3 p, float hp)
     {
@@ -568,8 +572,30 @@ public sealed class Structure
         if (!_chunks.TryGetValue(c, out Chunk chunk)) return;
         ref Block cell = ref chunk.Cells[Chunk.Index(p.X, p.Y, p.Z)];
         if (cell.IsEmpty) return;
+        if (cell.Broken && hp >= MaxHp(cell) - 0.01f)
+        {
+            Mark(p, cell, hp, broken: false);
+            return;
+        }
         cell.Hp = hp;
         DirtyChunks.Add(c);
+    }
+
+    /// <summary>
+    /// Breaks a device: it keeps at most a quarter of its health, and does nothing until it is repaired to full (<see cref="SetHp"/>).
+    /// The mark is the block's own: it is saved with it and goes with it when it is cut away.
+    /// </summary>
+    public void Break(Int3 p)
+    {
+        if (TryGetBlock(p, out p, out Block b) && !b.Broken) Mark(p, b, MathF.Min(b.Hp, MaxHp(b) * 0.25f), broken: true);
+    }
+
+    /// <summary>The one place a device's broken mark is set or cleared, its health with it: an edit (<see cref="Set"/>), as all that is counted from its blocks goes by it.</summary>
+    void Mark(Int3 p, Block b, float hp, bool broken)
+    {
+        b.Hp = hp;
+        b.Flags = broken ? b.Flags | BlockFlags.Broken : b.Flags & ~BlockFlags.Broken;
+        Set(p, b);
     }
 
     /// <summary>Hits since the presentation last looked, for sparks and marks. Capped: nobody may be looking.</summary>

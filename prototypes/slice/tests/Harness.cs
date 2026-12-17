@@ -118,7 +118,7 @@ public sealed class Harness
     // ---- Travel ---------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// SETUP SHORTCUT (printed): the Skiff with a fold drive T1 and a warp drive at its tail and six more lift jets, set down whole
+    /// SETUP SHORTCUT (printed): the Skiff with a fold drive T1, a warp drive and their two Capacitor T2 at its tail and more lift jets, set down whole
     /// on the flat, dry, clear ground nearest the sleeper; in its hold generator fuel for hours of full thrust, fold crystal for
     /// five of the drive's longest folds (one a light year) and warp cells for every warp; its capacitor full. Once per harness.
     /// </summary>
@@ -134,6 +134,8 @@ public sealed class Harness
             if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
             if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
                 throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
+            for (int i = 0; i < 2; i++) // the two whose charge starts the fold
+                if (!Fit(s, "capacitor-t2", Enumerable.Range(3, 16), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -2, 2 })) throw new InvalidOperationException("harness: two Capacitor T2 don't fit behind the Skiff's drives");
             // The flat ground nearest the sleeper: they walk there only where a straight walk gets there (Aboard; on a cliff's top 57 m
             // up, boarding by walking failed).
             Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, span: 12f);
@@ -143,8 +145,9 @@ public sealed class Harness
             _ship.Power.ChargeMJ = _ship.Power.CapacityMJ;
             _ship.Storage.Add("fold-crystal", 300);
             _ship.Storage.Add("warp-cell", 60);
-            GD.Print($"  (setup: the Skiff with a fold drive, a warp drive and six more lift jets set down whole at {pad}; in its hold 200 {fuel.Id}, 300 fold crystal and 60 warp cells; its capacitor full)");
+            GD.Print($"  (setup: the Skiff with a fold drive, a warp drive, the two Capacitor T2 that start them and six more lift jets set down whole at {pad}; in its hold 200 {fuel.Id}, 300 fold crystal and 60 warp cells; its capacitor full)");
             foreach (int x in _drive.Wait(30)) yield return x;
+            Lift(_ship, new Int3(0, 1, 5), Game.Zone.Physics.Zone.Strength);
         }
         set(_ship);
     }
@@ -176,14 +179,17 @@ public sealed class Harness
         Structure s = v.Structure;
         BlockType jet = v.Zone.Data.Catalogue.Type("thruster-t2");
         int[] rots = Enumerable.Range(0, 24).Where(r => Vessel.PushOf(Building.Make(s, jet, null, r)) == Direction.Up).ToArray();
-        float up = v.Stats.Thrust[(int)Direction.Up];
+        // Counted from its blocks: the craft's own stats are its last tick's, before the drives just fitted.
+        StructureStats st = StructureStats.Compute(s);
+        double Up() => st.Thrust[(int)GalHack.Structures.Dir.PosY];
+        double up = Up();
         int belly = s.Bounds().min.Y, added = 0;
         var errors = new Dictionary<PlaceError, int>();
         foreach (int z in Enumerable.Range(near.Z - 1, 7))
             foreach (int side in new[] { near.X - 1, near.X + 3, near.X - 2, near.X + 4 })
                 foreach (int y in new[] { near.Y, near.Y + 1, near.Y - 1 })
                 {
-                    if (v.Stats.Thrust[(int)Direction.Up] >= v.Stats.Mass * g * 1.6f || added >= 14) break;
+                    if (Up() >= st.Mass * g * 1.6 || added >= 14) break;
                     var p = new Int3(side, y, z);
                     if (s.Has(p) || y < belly) continue;
                     foreach (int r in rots)
@@ -191,11 +197,12 @@ public sealed class Harness
                         PlaceError e = Building.Place(s, p, Building.Make(s, jet, null, r), Claim.None);
                         if (e != PlaceError.None) { errors[e] = errors.GetValueOrDefault(e) + 1; continue; }
                         added++;
-                        v.ApplyEdits();
+                        st = StructureStats.Compute(s);
                         break;
                     }
                 }
-        GD.Print($"  (setup: {added} lift jets added beside {near} ({rots.Length} turns push up; refused: {string.Join(", ", errors.Select(e => $"{e.Key} {e.Value}"))}): up thrust {up:F0} -> {v.Stats.Thrust[(int)Direction.Up]:F0} for a mass of {v.Stats.Mass:F1} at {g:F1} m/s²)");
+        v.ApplyEdits();
+        GD.Print($"  (setup: {added} lift jets added beside {near} ({rots.Length} turns push up; refused: {string.Join(", ", errors.Select(e => $"{e.Key} {e.Value}"))}): up thrust {up:F0} -> {Up():F0} for a mass of {st.Mass:F1} at {g:F1} m/s²)");
     }
 
     /// <summary>
@@ -232,6 +239,7 @@ public sealed class Harness
         var galaxy = Flight.Stars.Galaxy;
         _ship.Power.ShieldsOn = false;
         Flight.Target = JumpTarget.ToStar(star);
+        Charge(_ship);
         // The fold drive's own entry: null once it spools, else what stops it.
         foreach (int x in Through(Flight.FoldTo(star), $"the fold to {galaxy.Name(star)}")) yield return x;
         if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
@@ -307,9 +315,17 @@ public sealed class Harness
         if (Game.InOrbit) foreach (int x in _pilot.Stop()) yield return x;
     }
 
-    /// <summary>A short-range warp (a body of the world you are round) goes from speed: W held, nose first, till past the speed it needs (20 s at most), and left held through the spool.</summary>
+    /// <summary>SETUP SHORTCUT (printed): the bank filled for a jump. A spool takes most of it, and a T1 generator is a minute or two making the next.</summary>
+    public static void Charge(Vessel v)
+    {
+        GD.Print($"  (setup: the {v.Name}'s bank filled for the jump, from {v.Power.ChargeMJ:F0} to {v.Power.CapacityMJ:F0} MJ)");
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+    }
+
+    /// <summary>Ready to warp: its spool's charge (<see cref="Charge"/>), and a short-range warp (a body of the world you are round) goes from speed: W held, nose first, till past the speed it needs (20 s at most), and left held through the spool.</summary>
     public IEnumerable<int> WarpSpeed(Vessel v, Orbiter body)
     {
+        Charge(v);
         if (!Flight.Route(body).Short) yield break;
         Game.Controls.Hold(Key.W);
         for (int i = 0; i < 60 * 20 && v.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;

@@ -70,9 +70,9 @@ public static class Paint
     /// see what a switch would cost before you flip it.
     /// </summary>
     public static void Segments(this CanvasItem ci, Rect2 rect, double value, double max, Color fill,
-        double preview = 0, int count = 24, float gap = 5, float alpha = 1)
+        double preview = 0, int count = 24, float gap = 5, float alpha = 1, Color? empty = null)
     {
-        Color rule = new(C.Rule, C.Rule.A * alpha);
+        Color rule = empty ?? new(C.Rule, C.Rule.A * alpha);
         float w = (rect.Size.X - gap * (count - 1)) / count;
         double per = max / count;
         double after = value + preview;

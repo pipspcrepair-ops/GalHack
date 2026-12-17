@@ -41,26 +41,31 @@ public static partial class BlueprintSet
     static Int3 P(int x, int y, int z) => new(x, y, z);
 
     /// <summary>
-    /// T4.11 (owner, 7 Dec: every device draws from capacitors): a structure whose devices draw carries a bank that gives its full
-    /// load. One tier for all of it, the one whose blocks weigh least for the charge wanted (then the fewer blocks, then the lower
-    /// tier) that goes on whole and keeps a craft's lift over its mass (<see cref="LiftReach"/>, or no farther off than it was); each placed
-    /// by <see cref="Place"/>. Called by each design before its text, its lift sized with the bank's mass in it.
+    /// T4.11 (owner, 7 Dec: every device draws from capacitors): a structure whose devices draw carries a bank that gives all it runs at
+    /// once (<see cref="StructureStats.AtOnceMW"/> at 1 g; a base's, its full load). One tier for all of it, the one whose blocks weigh
+    /// least for the output wanted (then the fewer blocks, then the lower tier) that goes on whole and keeps a craft's lift over its mass
+    /// (<see cref="LiftReach"/>, or no farther off than it was); each placed by <see cref="Place"/>. Called by each design before its text,
+    /// its lift sized with the bank's mass in it.
     /// </summary>
     static void Bank(Designer d)
     {
         Structure s = d.S;
-        StructureStats st = StructureStats.Compute(s);
-        double need = (st.PowerUse - st.BankMW) * s.Grid.BankSeconds; // MJ
+        double Lacks()
+        {
+            StructureStats st = StructureStats.Compute(s);
+            return (s.Mode == CoreMode.Base ? st.PowerUse : st.AtOnceMW(s.Mode, StructureStats.G)) - st.BankMW;
+        }
+        double need = Lacks(); // MW
         if (need <= 1e-9) return;
         float reach = s.Mode == CoreMode.Base ? float.PositiveInfinity : MathF.Max(LiftReach, LiftOff(s)); // (a base has no lift to keep)
         var tiers = s.Catalogue.Types.Where(t => t?.Function == "capacitor" && t.Charge > 0)
-            .Select(t => (Type: t, Count: (int)Math.Ceiling(need / t.Charge - 1e-9)))
+            .Select(t => (Type: t, Count: (int)Math.Ceiling(need / t.GivesMW - 1e-9)))
             .OrderBy(o => o.Count * o.Type.Mass).ThenBy(o => o.Count).ThenBy(o => o.Type.Charge);
-        foreach (var (t, count) in tiers)
+        foreach (var (t, _) in tiers)
         {
             var undo = new List<(Int3 At, List<(Int3 At, Block Block)> Took)>();
-            while (undo.Count < count && Place(s, t, d.Bays) is { } put) undo.Add(put);
-            if (undo.Count == count && LiftOff(s) <= reach) return;
+            while (Lacks() > 1e-9 && Place(s, t, d.Bays) is { } put) undo.Add(put); // (each one's own weight is held up too)
+            if (Lacks() <= 1e-9 && LiftOff(s) <= reach) return;
             foreach (var (at, took) in Enumerable.Reverse(undo)) Restore(s, at, took); // (no room for so many, or its weight off the lift: the next tier)
         }
     }
@@ -78,8 +83,8 @@ public static partial class BlueprintSet
     /// <summary>
     /// One capacitor put down: standing on armour or a machine, or hung under one (never a jet, a plate, a leg, a lamp, a door or a
     /// seat), clear of doors, stairs, chairs, exhaust lines and the design's bays, in the place of hull armour no one stands on (as machines sit in a
-    /// hull, adding next to no mass) where it can, else in open air no one walks or stands in; nearest over where its lift acts (a
-    /// base's core), low and lying flat where it can; joined to the core, and leaving no machine, locker or chair shut in a room no
+    /// hull, adding next to no mass) where it can, else in open air no one walks or stands in; nearest over where its lift acts, as far on
+    /// the other side of it as its mass lies off it (a base's core), low and lying flat where it can; joined to the core, and leaving no machine, locker or chair shut in a room no
     /// one walks to. Its anchor and the armour it took the place of, or null.
     /// </summary>
     static (Int3 At, List<(Int3 At, Block Block)> Took)? Place(Structure s, BlockType t, IEnumerable<Int3> bays)
@@ -95,6 +100,7 @@ public static partial class BlueprintSet
         bool Bears(Int3 c, IReadOnlyCollection<Int3> own) => !own.Contains(c) && s.TryGet(c, out Block u) && s.TypeOf(u) is var k
             && !(k.IsThruster || k.IsLight || k.IsDoor || k.IsCommandChair || k.Function is "hover" or "gear");
         System.Numerics.Vector3 centre = LiftCentre(s);
+        if (s.Mode != CoreMode.Base) centre += centre - PhysicsSandbox.Bridges.StructureBridge.Mass(s).CenterOfMass / s.Grid.CellSize;
         var (lo, hi) = s.Bounds();
         var fits = new List<(Int3 Anchor, int Rot, float D)>();
         for (int y = lo.Y; y <= hi.Y + 1; y++)

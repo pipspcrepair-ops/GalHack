@@ -42,8 +42,21 @@ public static class Checks
     /// <summary>Counts and prints one failure that has no condition of its own (any thread).</summary>
     public static void Fail(string what)
     {
-        Interlocked.Increment(ref Failures);
+        int n = Interlocked.Increment(ref Failures);
         GD.Print(Section.Length > 0 ? $"  FAIL  [{Section}] {what}" : "  FAIL  " + what);
+        Picture(n);
+    }
+
+    /// <summary>
+    /// In a run with a window (tools\test.ps1 -Window, a failure replayed to be looked at), what the screen shows as a check fails:
+    /// fail-1.png, the first six failures of a run.
+    /// </summary>
+    static void Picture(int n)
+    {
+        string to = System.Environment.GetEnvironmentVariable("GALHACK_FAIL_SHOTS");
+        if (string.IsNullOrEmpty(to) || n > 6 || DisplayServer.GetName() == "headless" || OS.GetThreadCallerId() != OS.GetMainThreadId() || Engine.GetMainLoop() is not SceneTree { Root: { } view }) return;
+        view.GetTexture().GetImage().SavePng($"{to}/fail-{n}.png");
+        GD.Print($"  (picture: {to}/fail-{n}.png)");
     }
 
     static readonly HashSet<string> Heard = new();

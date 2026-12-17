@@ -94,6 +94,7 @@ public partial class SkyshipTest : Node
         {
             int made = 0, valid = 0, flies = 0, standards = 0, freeholder = 0, unlike = 0, roleParts = 0, balanced = 0;
             var sizes = new HashSet<int>();
+            var pack = data.Items.Item("fuel-pack");
             var problems = new List<string>();
             long ms = 0;
             for (int i = 0; i < rolls; i++)
@@ -117,11 +118,12 @@ public partial class SkyshipTest : Node
                 if (missing.Count == 0 && h.LiftMargin > 0f) flies++;
                 else problems.Add($"seed {seed} g {g:F1}: missing {string.Join(", ", missing)}, lift margin {h.LiftMargin:F0} kN");
                 float side = MathF.Min(h.Accel(Direction.Left), h.Accel(Direction.Right));
-                double hours = st.StorageCapacity * CraftNeeds.Default.FuelMJPerSu / (3600 * Math.Max(st.PowerUse, 1e-6));
+                string power = st.PowerFault(CoreMode.Flight, g);
+                bool room = CraftNeeds.Default.FuelMJ(st, g) / (pack.FuelUnits * data.Power.FuelUnitMJ) * pack.VolumeSu <= st.StorageCapacity; // its fuel goes in its hold
                 bool meets = h.UpwardThrust / h.Weight >= 1.3f && h.Accel(Direction.Forward) >= 5f && h.Accel(Direction.Back) >= 5f && side >= 2f
-                             && h.Accel(Direction.Down) >= 2f && h.TurnRate >= data.Handling.Turning.Floor && st.PowerOut >= 1.2 * st.PowerUse && hours >= 1;
+                             && h.Accel(Direction.Down) >= 2f && h.TurnRate >= data.Handling.Turning.Floor && power == null && room;
                 if (meets) standards++;
-                else problems.Add($"seed {seed} g {g:F1}: lift x{h.UpwardThrust / h.Weight:F2}, fwd {h.Accel(Direction.Forward):F1}, back {h.Accel(Direction.Back):F1}, side {side:F1}, down {h.Accel(Direction.Down):F1}, turn {h.TurnRate:F0}, {st.PowerOut:F2}/{st.PowerUse:F2} MW, {hours:F1} h");
+                else problems.Add($"seed {seed} g {g:F1}: lift x{h.UpwardThrust / h.Weight:F2}, fwd {h.Accel(Direction.Forward):F1}, back {h.Accel(Direction.Back):F1}, side {side:F1}, down {h.Accel(Direction.Down):F1}, turn {h.TurnRate:F0}, power {power ?? "ok"}, its fuel {(room ? "fits" : "doesn't fit")}");
                 // Every exhaust faces open air, as the player's standards ask.
                 bool open = s.Blocks().Where(x => s.TypeOf(x.block).IsThruster).All(x =>
                 {
@@ -143,7 +145,7 @@ public partial class SkyshipTest : Node
             Check(made == rolls, $"{role} {form}: {made} of {rolls} rolls at random gravities (5 to 15 m/s²) met the needs (slowest {ms} ms)");
             Check(valid == made, $"{role} {form}: {valid} of {made} pass the player's blueprint validation (every block joined to the core, built as a player builds)");
             Check(flies == made, $"{role} {form}: {flies} of {made} lack nothing for Flight Mode, with a positive lift margin on their gravity");
-            Check(standards == made, $"{role} {form}: {standards} of {made} meet the player's flight standards: lift 1.3x weight, push and brake 5, slide 2, down 2 m/s², the turn floor, 1.2x power, room for an hour of fuel");
+            Check(standards == made, $"{role} {form}: {standards} of {made} meet the player's flight standards: lift 1.3x weight, push and brake 5, slide 2, down 2 m/s², the turn floor, the build rule's power, room for their fuel");
             Check(balanced == made, $"{role} {form}: {balanced} of {made} have every exhaust facing open air");
             Check(freeholder == made, $"{role} {form}: {freeholder} of {made} in the Freeholder look (theirs, faded mismatched coats, grimy, patched, a hand-painted number)");
             Check(unlike == made, $"{role} {form}: {unlike} of {made} unlike every stock blueprint");
@@ -269,7 +271,7 @@ public partial class SkyshipTest : Node
         double skyMs = 0, skyWorst = 0;
         var skyTimes = new List<double>();
         int skyTicks = 0, collected = 0;
-        double tookOff = double.NaN, landedWith = double.NaN, leastCharge = double.PositiveInfinity, leastSupply = 1;
+        double tookOff = double.NaN, landedWith = double.NaN, leastCharge = double.PositiveInfinity, leastHeld = 1, leastSupply = 1;
         SkyPhase lastPhase = ship.Phase;
         if (ship.Phase != SkyPhase.Landed) tookOff = v.Power.FuelUnits; // already off the ground when the watch began
         bool Done() => places.Count >= 3 && ship.Landings >= 1 && ship.Departures >= 2;
@@ -303,6 +305,7 @@ public partial class SkyshipTest : Node
             if (ship.Phase != SkyPhase.Landed)
             {
                 leastCharge = Math.Min(leastCharge, v.Power.ChargeMJ);
+                leastHeld = Math.Min(leastHeld, v.Power.Held);
                 leastSupply = Math.Min(leastSupply, v.Power.Supply);
             }
             if (ship.Phase != SkyPhase.Landed)
@@ -329,7 +332,8 @@ public partial class SkyshipTest : Node
         }
         Report("the ship flying", window);
         Check(landedWith < tookOff, $"its generators burn the fuel in its hold as it flies: {tookOff:F0} fuel units at take-off, {landedWith:F0} on landing");
-        Check(leastCharge > 0 && leastSupply >= 0.999, $"never on an empty capacitor: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, every draw met ({leastSupply:P1} at worst)");
+        // (Pushing several ways at once can ask more than its bank gives: its pushes ease then, never its lift.)
+        Check(leastCharge > 0.5 * v.Power.CapacityMJ && leastHeld >= 0.999, $"never on an empty capacitor, nor short of lift: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, its lift {leastHeld:P0} met at worst (its pushes {leastSupply:P0})");
         Check(ship.Bumps == 0, $"clear of structures and terrain: {ship.Bumps} knocks in flight");
 
         // Shot at, it runs.

@@ -60,8 +60,9 @@
     { "make": "power-unit",       "count": 1, "from": { "winding": 4, "circuit-board": 1, "iron-plate": 2 }, "seconds": 10, "tier": 1 },
     { "make": "thrust-assembly",  "count": 1, "from": { "nozzle": 2, "magnet": 2, "iron-plate": 2 }, "seconds": 10, "tier": 2 },
     // A drive's own parts come from its worlds (owner, 22 Nov): the warp coil's starsilver from vacuum worlds,
-    // the field emitter's fold crystal from high-gravity ones.
-    { "make": "field-emitter",    "count": 1, "from": { "fold-crystal": 2, "logic-module": 1, "winding": 2 }, "seconds": 14, "tier": 2 },
+    // the field emitter's fold crystal from high-gravity ones. The emitter is the part that gates what is built past
+    // the middle tiers (owner, 16 Dec: "they're costly and require rare ores to assemble"): ten minutes at a Fabricator T2.
+    { "make": "field-emitter",    "count": 1, "from": { "fold-crystal": 8, "logic-module": 4, "control-unit": 3, "winding": 6, "magnet": 4 }, "seconds": 5000, "tier": 2 },
     { "make": "warp-coil",        "count": 1, "from": { "starsilver-bar": 4, "magnet": 4 }, "seconds": 30, "tier": 2 },
     { "make": "fusion-core",      "count": 1, "from": { "emberite": 2, "magnet": 2, "machine-frame": 1 }, "seconds": 30, "tier": 3 },
     { "make": "voidglass-lens",   "count": 1, "from": { "voidglass": 1, "glass": 2 },    "seconds": 14,  "tier": 3 },
@@ -70,7 +71,7 @@
     { "make": "charge-plating",   "count": 1, "from": { "echo-shard": 2, "gravium-ingot": 2 }, "seconds": 16, "tier": 3 },
     { "make": "force-field-t1",   "count": 1, "from": { "iron-plate": 6, "copper-wire": 8, "circuit-board": 2, "winding": 2 }, "seconds": 12, "tier": 1 },
     { "make": "force-field-t2",   "count": 1, "from": { "iron-plate": 10, "control-unit": 2, "power-unit": 1, "winding": 6 }, "seconds": 20, "tier": 2 },
-    { "make": "force-field-t3",   "count": 1, "from": { "field-emitter": 2, "logic-module": 2, "power-unit": 2, "control-unit": 2 }, "seconds": 30, "tier": 3 },
+    { "make": "force-field-t3",   "count": 1, "from": { "fold-crystal": 4, "logic-module": 4, "winding": 4, "power-unit": 2, "control-unit": 2 }, "seconds": 30, "tier": 3 },
 
     // ---- Consumables --------------------------------------------------------------------------
     { "make": "o2-bottle",        "count": 1, "from": { "iron-bar": 1 },                    "seconds": 2,   "tier": 0 },

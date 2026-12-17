@@ -108,7 +108,7 @@ public static class CoreCraft
         foreach (Int3 p in spots)
         {
             StructureStats st = StructureStats.Compute(s);
-            if (st.BankMW >= st.PowerUse) return;
+            if (st.BankMW >= st.AtOnceMW(s.Mode, 2.2 * StructureStats.G)) return; // (on the heaviest world)
             Building.Place(s, p, Building.Make(s, blocks.Type("capacitor-t1")), Claim.None);
         }
     }

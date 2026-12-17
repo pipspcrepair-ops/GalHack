@@ -41,6 +41,9 @@ public sealed class Gun
     /// <summary>Rounds an ammo item gives when the weapon doesn't say (the item's own count).</summary>
     public Func<string, int> RoundsOf = _ => 1;
 
+    /// <summary>Pays for one shot before it goes (a mounted gun's, off its structure's bank). False, and it doesn't go: no round used, nothing fired.</summary>
+    public Func<bool> Pay = () => true;
+
     public event Action<GunEvent, int> Did;
 
     readonly Dictionary<string, int> _loose = new(StringComparer.Ordinal);
@@ -139,7 +142,7 @@ public sealed class Gun
                 if (pressed && Cooldown <= 0f) shots = 1;
                 break;
             case Trigger.Auto:
-                while (held && Cooldown <= 0f && Loaded - shots > 0 && shots < 8)
+                while (held && Cooldown <= 0f && Loaded - shots > 0 && shots < 8 && Pay())
                 {
                     shots++;
                     Cooldown += d.SecondsPerShot;
@@ -149,7 +152,7 @@ public sealed class Gun
             case Trigger.Hold:
                 // A cone burns while held, a tick at a time.
                 float every = d.Cone != null ? 1f / Math.Max(1f, d.Cone.Ticks) : d.SecondsPerShot;
-                while (held && Cooldown <= 0f && Loaded - shots > 0 && shots < 8)
+                while (held && Cooldown <= 0f && Loaded - shots > 0 && shots < 8 && Pay())
                 {
                     shots++;
                     Cooldown += every;
@@ -188,7 +191,7 @@ public sealed class Gun
                 }
                 break;
         }
-        if (shots <= 0) return 0;
+        if (shots <= 0 || d.Trigger != Trigger.Auto && !Pay()) return 0;
         Shoot(shots, d);
         if (d.Trigger == Trigger.Charge) return shots; // stage already set
         return shots;

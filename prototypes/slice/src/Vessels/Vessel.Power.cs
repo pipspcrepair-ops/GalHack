@@ -18,8 +18,8 @@ public sealed partial class Vessel
     /// <summary>Its capacitor bank, generators and draw.</summary>
     public StructurePower Power { get; private set; }
 
-    /// <summary>Power to its devices: switched on, and power to give (charge, or a generator with fuel).</summary>
-    public bool Powered => PowerOn && Power.Supply > 0;
+    /// <summary>Power to its devices: switched on, and power to give (charge, the sun, or a generator with fuel), however short it runs.</summary>
+    public bool Powered => PowerOn && Power.Live;
 
     System.Func<PowerState, Int3, Block, double> _doing;
 
@@ -29,8 +29,8 @@ public sealed partial class Vessel
     /// <summary>
     /// One tick of its power at <paramref name="clock"/> (the galaxy clock), by its holder's tick: what its devices draw and its generators
     /// burn over the clock's step since the last, in one step, as though they stood as they do now (T3.2 orders a long gap's events)
-    /// (<paramref name="free"/>: Creative's rule, its generators burn nothing). The share it met is what its flight gets; its core's
-    /// gravity holds only while its draw is met (<see cref="GravityHolds"/>).
+    /// (<paramref name="free"/>: Creative's rule, its generators burn nothing). What holds it up gets the share met of what is paid
+    /// first, its push and its turn the share met of the rest; its core's gravity holds while it has power (<see cref="GravityHolds"/>).
     /// </summary>
     public void TickPower(double clock, bool free)
     {
@@ -45,7 +45,7 @@ public sealed partial class Vessel
         Power.Tick(dt, PowerOn && !IsWreck && Structure.Core != null, free, _doing);
         _healing.Clear();
         ShowSends();
-        if (Flight != null) Flight.Power = Powered ? (float)Power.Supply : 0f;
+        if (Flight != null) (Flight.LiftPower, Flight.Power) = Powered ? ((float)Power.Held, (float)Power.Supply) : (0f, 0f);
         bool gravity = GravityHolds;
         if (Body.Core != null && Body.Core.On != gravity)
         {
@@ -96,10 +96,11 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// Its core's gravity holds: switched on, and its draw (power.json's "core") met in full last tick. A core's own charge gives out
-    /// too little to hold it alone, so it takes a capacitor bank (owner, 12 Dec: "Gravity needs power, definitely").
+    /// Its core's gravity holds: switched on, and power to give, however short (it is paid with its lift, so a hard fight never drops
+    /// it): it fails in a brownout, and with nothing making power. A core's own charge gives out too little to hold it alone, so it
+    /// takes a capacitor bank (owner, 12 Dec: "Gravity needs power, definitely").
     /// </summary>
-    public bool GravityHolds => Structure.GravityOn && Power.Supply >= 1 - 1e-9;
+    public bool GravityHolds => Structure.GravityOn && PowerOn && Power.Runs(-Structure.Catalogue.CoreType.Power);
 
     /// <summary>Flying under its own power: on the flight model and not landed.</summary>
     bool Flying => Flight != null && Structure.Mode != CoreMode.Base && Controller is { Frozen: false };
@@ -113,20 +114,21 @@ public sealed partial class Vessel
     /// <summary>What a device is doing now, 0 to 1, in a state its function draws in (power.json).</summary>
     double Doing(PowerState state, Int3 cell, Block b) => state switch
     {
-        PowerState.Throttle => Flying ? Flight.Throttle[(int)PushOf(b)] : 0,
+        PowerState.Lifting => Flying ? Flight.Lifting[(int)PushOf(b)] : 0,
+        PowerState.Throttle => Flying ? Flight.Throttle[(int)PushOf(b)] - Flight.Lifting[(int)PushOf(b)] : 0,
         PowerState.Turning => Flying ? Flight.Turning : 0,
-        PowerState.Hovering => Flying && Structure.Mode == CoreMode.Hover ? 1 : 0,
+        PowerState.Hovering => Flying ? Flight.Hovering : 0,
         PowerState.Lit => b.Off ? 0 : 1,
         PowerState.Working => Machines.TryGetValue(cell, out Constructor c) && c.Current != null ? 1 : 0,
         PowerState.Seated => SeatTaken(cell) ? 1 : 0,
-        PowerState.On => 1,
+        PowerState.On or PowerState.Airing => 1,
         PowerState.Firing => Bar.Firing(cell) ? 1 : 0,
         PowerState.Up => Power.ShieldUp && !Power.ShieldRecharging ? 1 : 0,
         PowerState.Recharging => Power.ShieldRecharging ? 1 : 0,
         PowerState.Engaged => Power.Engaged(Structure.TypeOf(b).Function) ? 1 : 0,
-        PowerState.Gravity => Structure.GravityOn ? 1 : 0,
+        PowerState.Gravity => GravityHolds ? 1 : 0, // (on a bank that can't hold it, it takes nothing from what can run)
         PowerState.Healing => _healing.Contains(cell) ? 1 : 0,
-        _ => 0, // a turret's idle and tracking: turrets have no aim of their own in the slice yet
+        _ => 0,
     };
 
     /// <summary>Its cryopods healing someone since its last power tick, by anchor: each draws its power (power.json "healing").</summary>
