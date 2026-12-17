@@ -511,8 +511,8 @@ public sealed partial class MapLevels
         if (yours)
         {
             // The drive's reach on the warp cells in the craft's core storage (the drive itself is phase 2).
-            var range = (_game.Survivor.Seated ?? _game.Survivor.Aboard)?.Power.Range("warp-drive");
-            g.Text(range is { } r ? $"WARP DRIVE: {r.Reach:F0} {r.Unit}" : "WARP DRIVE: NOT FITTED", side.Position + new Vector2(0, 62), C.Dim, 14);
+            var power = (_game.Survivor.Seated ?? _game.Survivor.Aboard)?.Power;
+            g.Text(power?.Range("warp-drive") is { } r ? $"WARP DRIVE: {r.Reach:F0} {r.Unit}" : $"WARP DRIVE: {power?.Missing("warp-drive") ?? "NOT FITTED"}", side.Position + new Vector2(0, 62), C.Dim, 14);
             g.Text("WRECKS", side.Position + new Vector2(0, 84), C.Dim, 14);
         }
         float y = 112;

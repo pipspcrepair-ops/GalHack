@@ -77,11 +77,16 @@ public partial class HulkTest
                 // (A structure's stats count thrust only once a core flies it: summed here as the stats would.)
                 var st = StructureStats.Compute(r.Structure);
                 double up = r.Structure.Blocks().Where(b => !b.block.IsFiller && r.Structure.TypeOf(b.block).IsThruster && Orientations.ToWorld(b.block.Rot, GalHack.Structures.Dir.NegZ) == GalHack.Structures.Dir.PosY).Sum(b => (double)r.Structure.TypeOf(b.block).Thrust);
-                Bad(up > st.Mass * StructureStats.G * 1.3 && st.PowerOut >= st.PowerUse, $"{name}{r.Piece.Name}: lift {up / 1000:F0} MN for {st.Mass * StructureStats.G * 1.3 / 1000:F0} MN, power {st.PowerOut:F0} of {st.PowerUse:F0} MW");
+                double gives = r.Structure.Blocks().Where(b => !b.block.IsFiller).Sum(b => r.Structure.TypeOf(b.block).GivesMW), hover = st.HoverMW(CoreMode.Flight, StructureStats.G), once = st.AtOnceMW(CoreMode.Flight, StructureStats.G);
+                Bad(up > st.Mass * StructureStats.G * 1.3 && st.PowerOut >= StructureStats.Reserve * hover && gives >= once,
+                    $"{name}{r.Piece.Name}: lift {up / 1000:F0} MN for {st.Mass * StructureStats.G * 1.3 / 1000:F0} MN, generators {st.PowerOut:F0} MW for {hover:F0} of hover, bank {gives:F0} for {once:F0} at once");
             }
-            // The wreck as found: measured from its blocks.
+            // The wreck as found: measured from its blocks. What does a job in it is broken, each device at its own health, a quarter at most.
             foreach (HullVessel.Result r in wrecks)
             {
+                var jobs = r.Structure.Devices().Where(b => r.Structure.TypeOf(b.block).Breaks).Select(b => (b.block.Broken, Left: b.block.Hp / r.Structure.MaxHp(b.block))).ToList();
+                Bad(jobs.All(j => j.Broken && j.Left is > 0 and <= 0.2501f) && (jobs.Count < 5 || jobs.Max(j => j.Left) - jobs.Min(j => j.Left) > 0.05f),
+                    $"{name}{r.Piece.Name}: {jobs.Count(j => !j.Broken)} of {jobs.Count} devices not broken, at {jobs.Select(j => j.Left).DefaultIfEmpty().Min():P0} to {jobs.Select(j => j.Left).DefaultIfEmpty().Max():P0}");
                 WreckAudit a = WreckAudit.Of(r.Structure);
                 var loose = a.LowCells.Where(c => !r.Crushed.Contains(c) && !Stair(r, c)).ToList();
                 GD.Print($"      {name}{r.Piece.Name}: {a}; {r.Decor.Count} pieces of dressing; built in {clock.Elapsed.TotalMilliseconds / wrecks.Count:F0} ms" +

@@ -214,6 +214,7 @@ public partial class RulesTest : Node
         if (heavy == null) { Fail("the start system has no high-g world (every system holds one)"); yield break; }
         foreach (int x in Harness.ToOrbit()) yield return x;
         if (!_game.InOrbit) yield break;
+        Harness.Charge(_game.Survivor.Seated);
         string refused = Flight.Warp(heavy);
         if (refused != null) { Fail($"the warp to {heavy.Name} won't spool: {refused}"); yield break; }
         foreach (int x in Harness.UntilJumped()) yield return x;

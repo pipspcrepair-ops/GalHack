@@ -165,7 +165,8 @@ public partial class ItemsTest : TestBase
     /// T7.34's rules (docs/device-sizes-table.md, the owner's sizes of 12 Dec), read from the data rather than copied from the table: a
     /// ladder is a T1 and the tiers its unlock chain hangs on it (the drill T1, then the mining laser T2 and T3); up it each tier holds
     /// more cells than the one below, puts out 1.25 times as much per cell (a range, which is no sum, 2.5 times; comms reach a wider
-    /// scope), and weighs and draws 0.9 times as much per cell. A working part's ladder (slice.json "working": drills, mining lasers,
+    /// scope), and weighs and draws 0.9 times as much per cell. What a shield and a drive draw is T4.11's, set by how fast they empty a
+    /// bank: more a tier, on no ratio. A working part's ladder (slice.json "working": drills, mining lasers,
     /// harvesters) runs 2.5 times faster and hungrier a tier (owner, 7 Dec), its size the owner's, so the drill's laser T2 is smaller than T1. Flat parts are one cell thick; weapons, turrets, landing
     /// gear, doors and seats have no tiers; no cockpit is left; Fabricator T1 is 2x2x2 and Container T1 1x1x2. A style family (doors, landing
     /// gear) costs one of its item per cell, and every door style comes in the same five sizes, its id naming its style and size.
@@ -191,7 +192,7 @@ public partial class ItemsTest : TestBase
             _ when Working(t) is JsonNode w => (double)(w["rate"] ?? w["wear"]), // a working part's: how fast it digs or mows
             _ => 0,
         };
-        static bool Close(double got, double want) => Math.Abs(got - want) <= 0.01 * Math.Abs(want); // the table rounds to three or four figures
+        static bool Close(double got, double want) => Math.Abs(got - want) <= 0.015 * Math.Abs(want); // the table rounds to three figures, a T1's to two
         static double Per(double v, BlockType t) => v / t.Cells;
 
         // Each ladder from the data: its T1, then each tier whose unlock hangs on the tier below.
@@ -219,12 +220,29 @@ public partial class ItemsTest : TestBase
                     : Close(Per(Output(hi), hi), Per(Output(lo), lo) * 1.25);
                 bool recharge = hi.Function != "shield" || Close(Per(power.Shields[hi.Id].Recharge, hi), Per(power.Shields[lo.Id].Recharge, lo) * 1.25);
                 bool mass = Close(Per(hi.Mass, hi), Per(lo.Mass, lo) * 0.9);
-                bool draw = lo.Power >= 0 && hi.Power >= 0 || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
+                bool drains = hi.Function is "shield" or "warp-drive" or "fold-drive"; // (T4.11: sized against the bank)
+                bool draw = lo.Power >= 0 && hi.Power >= 0 || drains && hi.Power < lo.Power || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
                 Check((working || hi.Cells > lo.Cells) && output && recharge && mass && draw,
                     $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(working ? $"output {Output(lo):G4} to {Output(hi):G4} (x2.5)" : range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5, a comms' scope wider)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
-                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} (x0.9 where it draws)")}");
+                    $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} ({(drains ? "more in all" : "x0.9 where it draws")})")}");
             }
         }
+        // Every tier costs more (owner, 16 Dec: "high tier components require more ore, and rare ore or rare parts"): about 2.5 times the
+        // ore of the tier below, and from T3 up something rare in it. A container T3 holds none: its machine frame is the step (the review's table C).
+        double Ore(BlockType t) => _items.Graph.RawCost(_items.Blocks.For(t.Id)).Sum(kv => kv.Value);
+        foreach (List<BlockType> rungs in ladders)
+        {
+            List<double> ore = rungs.Select(Ore).ToList();
+            var common = rungs.Where(t => Tier(t) >= 3 && t.Id != "container-t3" && _items.BlockItem(t.Id).Rarity < Rarity.Rare).Select(t => t.Id).ToList();
+            Check(ore.Zip(ore.Skip(1)).All(p => p.Second >= p.First * 2.3) && common.Count == 0,
+                $"{rungs[0].Id}'s ladder costs {string.Join(" / ", ore.Select(o => $"{o:F0}"))} ore, 2.3 times or more a tier, its T3s and up holding something rare{(common.Count > 0 ? "; not " + string.Join(", ", common) : "")}"
+                + (Output(rungs[0]) > 0 ? $" ({string.Join(" / ", rungs.Select((r, i) => $"{ore[i] / Output(r):G3}"))} ore for each unit it gives)" : ""));
+        }
+        // The least constructor that makes each block: the first drives' is Fabricator T1 (owner, 4 Dec), the second drives' T2.
+        var makers = new (string Id, int Tier)[] { ("warp-drive-t1", 1), ("fold-drive-t1", 1), ("warp-drive-t2", 2), ("fold-drive-t2", 2), ("drill-t1", 1), ("container-t2", 0), ("container-t4", 1), ("turret-plasma", 2), ("shield-t1", 1), ("grav-lift", 1), ("shield-t2", 2), ("shield-t3", 2), ("scanner-t3", 2), ("generator-t3", 2), ("capacitor-t3", 2), ("force-field-t3", 3), ("generator-t4", 3), ("capacitor-t4", 3) };
+        var moved = makers.Where(m => _items.Graph.TierNeeded(_items.Item(m.Id)) != m.Tier).Select(m => $"{m.Id} {_items.Graph.TierNeeded(_items.Item(m.Id))}").ToList();
+        Check(moved.Count == 0, $"each is made in its Fabricator: {string.Join(", ", makers.Select(m => $"{m.Id} T{m.Tier}"))}{(moved.Count > 0 ? "; but " + string.Join(", ", moved) : "")}");
+
         // A force field has no size ladder: its tier sets the strength it holds and how fast it grows back, 2.5 times a tier.
         var fields = slice["forceFields"]["tiers"].AsObject().OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => (Strength: (double)f.Value["strength"], Rate: (double)f.Value["strength"] / (double)f.Value["regrowSeconds"])).ToList();
         Check(fields.Count >= 2 && fields.Zip(fields.Skip(1)).All(p => Close(p.Second.Strength, p.First.Strength * 2.5) && Close(p.Second.Rate, p.First.Rate * 2.5)),
@@ -266,6 +284,9 @@ public partial class ItemsTest : TestBase
         List<string> problems = items.Validate();
         foreach (string p in problems.Take(10)) Note("rule broken: " + p);
         Check(problems.Count == 0, $"the catalogue with deco keeps every design rule ({problems.Count} broken)");
+        var decon = new Deconstructor(items, items.Machines.Deconstructor, SharedStorage.Unbounded(items, "bench"), new GameRules());
+        var gives = deco.Pieces.Where(p => decon.ReturnsOf(items.BlockItem(p.Id), 1).Any(r => r.Key == "field-emitter")).Select(p => p.Id).ToList();
+        Check(gives.Count == 0, $"scrapping a deco piece never gives a field emitter, the costly part ({gives.Count} of {deco.Pieces.Count} do{(gives.Count > 0 ? ": " + string.Join(", ", gives) : "")})");
     }
 
     void TestNoCycles()
@@ -462,7 +483,7 @@ public partial class ItemsTest : TestBase
         double best = Math.Max(gather, craft) + place;            // the constructor works while the player gathers
         Note($"TOTAL first vessel from the crash: {ore:0} ore; gather {gather:0} min at {reference.GatherOrePerMinute:0}/min, craft {craft:0} min, place {place:0} min");
         Note($"  => {best:0} to {worst:0} minutes for an experienced player (the design asks for 1 to 2 hours)");
-        Check(vessel.Leaves.Total is >= 400 and <= 2500, $"the vessel costs a sensible amount of ore ({vessel.Leaves.Total})");
+        Check(vessel.Leaves.Total is >= 400 and < 750, $"the vessel costs a sensible amount of ore ({vessel.Leaves.Total})");
         // The Skiff is the cheapest flyer (owner, 13 Nov: about 600 ore, every world has the ores), which brings the
         // first vessel under the design's hour: at least 20 minutes, never past two hours.
         Check(best >= 20 && worst <= 120, $"the first vessel takes {best:0}-{worst:0} min, at least 20 minutes and never past two hours with the rest of survival");

@@ -165,6 +165,7 @@ public sealed class BlueprintLibrary
         {
             Block whole = b;
             whole.Hp = s.StatsOf(b).MaxHp;
+            whole.Flags &= ~BlockFlags.Broken;
             copy.Set(p, whole);
             copy.SetRecord(p, s.RecordAt(p).Settings);
         }

@@ -121,6 +121,8 @@ public sealed class GameData
         {
             if (!catalogue.TryGetType(w.Item, out BlockType t) || t.Function is not ("weapon" or "turret")) throw new InvalidDataException($"mounted gun '{w.Id}': '{w.Item}' is not a weapon or turret block");
             if (w.Ammo != "" && !items.TryGet(w.Ammo, out _)) throw new InvalidDataException($"mounted gun '{w.Id}': no ammo item '{w.Ammo}'");
+            if (w.Energy <= 0f || t.Power != 0f) throw new InvalidDataException($"mounted gun '{w.Id}': it pays by the shot (\"energy\"), its block no power of its own");
+            t.Shots(w.Energy, w.SecondsPerShot);
         }
         return mounts;
     }

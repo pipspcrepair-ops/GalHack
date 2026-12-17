@@ -56,7 +56,7 @@ public partial class Spaceflight
         N.Vector3 feet = s.Body.WorldPosition;
         foreach (Vessel v in s.Zone.Vessels)
             if (v.IsPlayers && v.SendMW > 0)
-                foreach (var (cell, b) in v.Structure.Blocks())
+                foreach (var (cell, b) in v.Structure.Working())
                     if (v.Structure.TypeOf(b).IsTeleporter && N.Vector3.Distance(v.Body.ToParent(PadAt(v.Structure, cell, b)), feet) < OnPad) return (v, cell);
         return null;
     }
@@ -85,7 +85,7 @@ public partial class Spaceflight
             string world = WorldName(Worlds.BodyOf(z), z is OrbitZone);
             foreach (Vessel v in z.Vessels)
                 if (v.IsPlayers && v.SendMW > 0)
-                    foreach (var (cell, b) in v.Structure.Blocks())
+                    foreach (var (cell, b) in v.Structure.Working())
                         if (v.Structure.TypeOf(b).IsTeleporter) pads.Add(new TeleportPad(Seeds.Record(v.Id), cell, v.Name, world, Worlds.SystemOf(z).Stars.Here, v));
         }
         foreach (WorldKey zone in Worlds.Ledger.Zones())
@@ -100,7 +100,7 @@ public partial class Spaceflight
                 if (type != "structure" || !claim.Ours || place.Blueprint == null || Worlds.Find(id) != null) continue;
                 BlueprintData kept = KeptBlueprint(id, place.Blueprint);
                 foreach (BlueprintBlock k in kept.Blocks)
-                    if (k.Type == Teleporter) pads.Add(new TeleportPad(id, k.Pos, kept.Name, WorldName(system.Bodies[body], !surface), star, null, body, surface));
+                    if (k.Type == Teleporter && (k.Flags & BlockFlags.Broken) == 0) pads.Add(new TeleportPad(id, k.Pos, kept.Name, WorldName(system.Bodies[body], !surface), star, null, body, surface));
             }
         }
         return pads;

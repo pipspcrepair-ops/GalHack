@@ -351,7 +351,7 @@ public sealed partial class Vessel
             {
                 _commsVersion = Structure.Version;
                 var reaches = Zone.Data.Rules.Comms;
-                _comms = Structure.Devices().Select(b => reaches.GetValueOrDefault(Structure.TypeOf(b.block).Id)).Where(r => r != null).MaxBy(r => (r.Rank, r.Metres));
+                _comms = Structure.Working().Select(b => reaches.GetValueOrDefault(Structure.TypeOf(b.block).Id)).Where(r => r != null).MaxBy(r => (r.Rank, r.Metres));
             }
             return Powered ? _comms : null;
         }
@@ -368,17 +368,18 @@ public sealed partial class Vessel
             if (_forecastVersion != Structure.Version)
             {
                 _forecastVersion = Structure.Version;
-                _hasForecast = Structure.Devices().Any(b => Structure.TypeOf(b.block).IsForecast);
+                _hasForecast = Structure.Working().Any(b => Structure.TypeOf(b.block).IsForecast);
             }
             return Powered && _hasForecast;
         }
     }
 
-    /// <summary>Runs its machines for a tick at the share of power they get, when its fabricators are switched on (the time scale is the tests' marked speed-up): short of power they slow, without any they stop.</summary>
+    /// <summary>Runs its machines that aren't broken for a tick at the share of power they get, when its fabricators are switched on (the time scale is the tests' marked speed-up): short of power they slow, without any they stop.</summary>
     public void TickMachines(double dt)
     {
         if (!Powered || !SystemOn(StructureBar.Fabricators)) return; // switched off, their jobs wait where they stand
-        foreach (Constructor c in Machines.Values) c.Tick(dt * Power.Supply);
+        foreach (var (cell, c) in Machines)
+            if (!Structure.Get(cell).Broken) c.Tick(dt * Power.Supply); // (broken, its jobs wait till it is repaired)
     }
 
     // ---- Spawning ---------------------------------------------------------------------------

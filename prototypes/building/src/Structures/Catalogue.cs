@@ -38,8 +38,6 @@ public sealed class GridDef
     public string Id;
     public float CellSize;
     public double StorageCap;
-    /// <summary>A capacitor bank gives out at most its whole charge over this many seconds: its output, MW, is its charge over this.</summary>
-    public double BankSeconds;
 }
 
 public sealed class Part
@@ -47,6 +45,9 @@ public sealed class Part
     public PartStyle Style;
     public List<Polygon> Polygons;
     public Vector3 Min, Max;
+
+    /// <summary>Its faces as drawn, where they differ from the solid it is (<see cref="Polygons"/>: what seals, collides, covers and stops light): a whole box's, its edges crimped (<see cref="Looks.Crimp"/>). Null: the solid's.</summary>
+    public List<Polygon> Shown;
 
     /// <summary>Solid, and closing what it stands in, only while its block is closed: a door's leaf, a cryopod's lid shut. Drawn only then too, but for a door's leaf (<see cref="DrawnOn"/>).</summary>
     public bool ClosedOnly;
@@ -82,7 +83,7 @@ public sealed class Part
     /// </summary>
     public bool Window;
 
-    /// <summary>The pane of the look's display, set back behind its window on the front: where a machine's world screen goes (<see cref="DeviceDetail.DisplayOn"/>).</summary>
+    /// <summary>The pane of the look's display, set back behind its window on the front (<see cref="DeviceDetail.DisplayOn"/>).</summary>
     public bool Display;
 
     /// <summary>How it moves as the device works (a rotor turning, an arm working, a glow pulsing), or null: still. Seals and collision take it at rest.</summary>
@@ -182,8 +183,15 @@ public sealed class BlockType
     public bool Multi;
     public string Function = "";
     public float Power, Thrust, Storage;
-    /// <summary>MJ it adds to the structure's capacitor bank (the core's own meagre charge, a capacitor's).</summary>
-    public float Charge;
+    /// <summary>MJ it adds to the structure's capacitor bank (the core's own meagre charge, a capacitor's), and the seconds it gives the whole of it out in.</summary>
+    public float Charge, ChargeSeconds;
+    /// <summary>The most its charge gives out at once, MW.</summary>
+    public double GivesMW => Charge > 0 ? Charge / (double)ChargeSeconds : 0;
+    /// <summary>MW it draws at full load: its power, or a gun's shots firing without a stop (<see cref="Shots"/>).</summary>
+    public double FullLoad => _shots > 0 ? _shots : Math.Max(0, -Power);
+    double _shots;
+    /// <summary>A gun's full load, worked out from its one figure, the energy a shot takes (shared/Arms' mounted.json), and the seconds between two.</summary>
+    public void Shots(double mj, double seconds) => _shots = mj / seconds;
     // What the handling model reads: gyro torque, hover lift (kN) and ride height (m), leg reach (m).
     public float Torque, Lift, RideHeight, LegLength;
     /// <summary>Life Support: m³ of sealed interior one unit keeps aired; a structure's units add up, wherever they stand.</summary>
@@ -264,6 +272,9 @@ public sealed class BlockType
 
     /// <summary>What each of its cells hides behind it, shut and open, and whether light passes it (<see cref="CoverGeometry"/>): a component's, worked out from its drawn shape.</summary>
     internal (byte[] Hides, bool StopsLight) Cover, CoverOpen;
+
+    /// <summary>It is drawn as its whole box with crimped edges (<see cref="Part.Shown"/>): along them its neighbours show in the groove.</summary>
+    public bool Crimped { get; private set; }
     public Collide Collide = Collide.Cell;
     public List<Part> Parts = new();
 
@@ -287,6 +298,8 @@ public sealed class BlockType
     public BlockType[] Styles;
     /// <summary>This look's style: its id in a blueprint and its name on a tile ("a" and "A" for the type itself).</summary>
     public string StyleId = "a", StyleName = "A";
+    /// <summary>Styles of this block that are no more, which old saves and blueprints still name: they load as this one.</summary>
+    public string[] StyleWas = Array.Empty<string>();
     /// <summary>The drawn look it wears (<see cref="Looks"/>), or null for one built from the data's parts or DeviceDetail.</summary>
     public string Look;
     /// <summary>What each of its sides shows, by name, for a look that gives its device its sides (<see cref="Looks.Sheet.Face"/>); empty for one that doesn't.</summary>
@@ -318,7 +331,7 @@ public sealed class BlockType
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => (Drawn, _sided) = (new Dictionary<ulong, Polygon[][]>(), -1);
+    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null));
 
     /// <summary>Its own sides that, hidden by a neighbour, change how it is drawn, a bit each: something is mounted on one, or a face of it lies there.</summary>
     internal int Sided
@@ -378,6 +391,21 @@ public sealed class BlockType
     public bool IsHealingBooth => Function == "healing-booth";
     /// <summary>A block that stands open or shut (<see cref="BlockFlags.Open"/>): a door, a cryopod's lid.</summary>
     public bool Opens => IsDoor || IsCryopod;
+    /// <summary>
+    /// A device that does a job, which it stops doing at a quarter of its health (<see cref="Structure.Break"/>; owner, 16 Dec). The core, doors,
+    /// containers, ladders, chairs, lights, gear and living fittings never break: they are whole until they are destroyed.
+    /// </summary>
+    public bool Breaks => Breaking.Contains(Function ?? "");
+
+    static readonly HashSet<string> Breaking = new(StringComparer.Ordinal)
+    {
+        "thruster", "hover", "gyro", "generator", "capacitor", "solar", "shield", "warp-drive", "fold-drive", "weapon", "turret", "drill", "mining-laser", "harvester",
+        "scanner", "comms", "forecast", "life-support", "constructor", "deconstructor", "factory", "teleporter", "grav-lift", "field-emitter", "cryopod", "healing-booth",
+    };
+
+    /// <summary>How its moving pieces spin up and down, as its look (one of its <see cref="Styles"/>) names it, or null: worked out once, as it is asked every tick.</summary>
+    internal (bool Known, Spool? Spool) Spools;
+
     public int Cells => Size.X * Size.Y * Size.Z;
 
     public static bool Has(int mask, Dir d) => (mask & (1 << (int)d)) != 0;
@@ -424,6 +452,7 @@ public sealed partial class Catalogue
     public static bool TryGetStyle(BlockType t, string id, out int style)
     {
         style = Array.FindIndex(t.Styles ?? new[] { t }, s => s.StyleId == id);
+        if (style < 0) style = Array.FindIndex(t.Styles ?? new[] { t }, s => s.StyleWas.Contains(id));
         return style >= 0;
     }
 
@@ -506,7 +535,7 @@ public sealed partial class Catalogue
         }
         // Each device's styles; a device whose A is no drawn look takes its detail from the rules.
         foreach (BlockType t in c._types.Skip(1).Where(t => !t.IsArmor))
-            if (!((styles.TryGetValue(Regex.Replace(t.Id, @"-t\d$", ""), out JsonElement[] rows) || styles.TryGetValue(t.Function, out rows)) && c.Restyle(t, rows)))
+            if (!((styles.TryGetValue(t.Id, out JsonElement[] rows) || styles.TryGetValue(Regex.Replace(t.Id, @"-t\d$", ""), out rows) || styles.TryGetValue(t.Function, out rows)) && c.Restyle(t, rows)))
                 t.Detail = DeviceDetail.For(t);
         foreach (var (old, now) in c._was)
             if (!c._typeById.TryAdd(old, c.Type(now))) throw new InvalidDataException($"'{old}' is listed as replaced but is a block id");
@@ -542,6 +571,12 @@ public sealed partial class Catalogue
         BlockType look = Look(b);
         return ToWorld(b.Rot, (b.Open ? look.CoverOpen : look.Cover).Hides[Footprint.CellIndex(t, Footprint.LocalCell(b))]);
     }
+
+    /// <summary>The block's own outer faces whose edges are crimped (none, or every one): where two of them meet there is a groove.</summary>
+    public byte RimMask(in Block b) => !_types[b.Type].IsArmor && Look(b).Crimped ? Footprint.OuterMask(_types[b.Type], b) : (byte)0;
+
+    /// <summary>World faces the cell fills to their edges but for a crimp: those it hides its neighbours behind, and a crimped box's own inner ones.</summary>
+    public byte FillMask(in Block b) => (byte)(OccludeMask(b) | (RimMask(b) is byte rim and not 0 ? ~rim & 0x3f : 0));
 
     /// <summary>A set of a block's own faces, as the world's faces they are turned to.</summary>
     static byte ToWorld(int rot, byte local)
@@ -645,7 +680,7 @@ public sealed partial class Catalogue
     void LoadGrids(JsonElement root)
     {
         JsonElement g = root.GetProperty("grids").EnumerateArray().Single();
-        Grid = new GridDef { Id = Str(g, "id"), CellSize = Num(g, "cellSize"), StorageCap = Num(g, "storageCap"), BankSeconds = Num(g, "bankSeconds") };
+        Grid = new GridDef { Id = Str(g, "id"), CellSize = Num(g, "cellSize"), StorageCap = Num(g, "storageCap") };
         CargoMassPerSu = Num(root, "cargoMassPerSu", 0.001f);
     }
 
@@ -692,7 +727,7 @@ public sealed partial class Catalogue
             {
                 // A plated component is its base under plates: the same shape, faces and work, its own hit points, armour and colour.
                 BlockType b = Type(under.GetString());
-                (t.Function, t.Power, t.Charge, t.Size, t.Multi, t.Collide, t.Parts, t.GlowColor, t.Accent) = (b.Function, b.Power, b.Charge, b.Size, b.Multi, b.Collide, b.Parts, b.GlowColor, b.Accent);
+                (t.Function, t.Power, t.Charge, t.ChargeSeconds, t.Size, t.Multi, t.Collide, t.Parts, t.GlowColor, t.Accent) = (b.Function, b.Power, b.Charge, b.ChargeSeconds, b.Size, b.Multi, b.Collide, b.Parts, b.GlowColor, b.Accent);
                 (t.AttachFaces, t.Front, t.OutsideFaces) = (b.AttachFaces, b.Front, b.OutsideFaces);
                 Seals(t, c);
                 (t.Base, t.Plate, t.Plates) = (b, Str(c, "plate"), Int(c, "plates", 1));
@@ -703,6 +738,8 @@ public sealed partial class Catalogue
             t.Function = Str(c, "function", "");
             t.Power = Num(c, "power", 0);
             t.Charge = Num(c, "charge", 0);
+            t.ChargeSeconds = Num(c, "chargeSeconds", 0);
+            if (t.Charge > 0 && t.ChargeSeconds <= 0) throw new InvalidDataException($"{t.Id}: a charge needs the seconds it is given out in (\"chargeSeconds\")");
             t.Thrust = Num(c, "thrust", 0);
             t.Storage = Num(c, "storage", 0);
             t.Torque = Num(c, "torque", 0);
@@ -773,7 +810,7 @@ public sealed partial class Catalogue
         root.GetProperty("styles").EnumerateObject().ToDictionary(f => f.Name, f => f.Value.EnumerateArray().ToArray());
 
     /// <summary>
-    /// A type's styles, from its line's rows (its id less its tier: "fabricator") or else its function's: A (itself), then each
+    /// A type's styles, from its own rows (by its id: each fabricator tier is its own machine), else its line's (its id less its tier) or its function's: A (itself), then each
     /// row's, each its own form and seal, and optionally its own collide. A row's form is a drawn look (<see cref="Looks"/>,
     /// "look", optionally on its own "front"), whose seal comes from its shape unless stated, or its own "parts" (box units, so
     /// it fits every tier), whose seal ("airtight") is required. A row with A's id restyles the type itself, and comes first.
@@ -800,6 +837,7 @@ public sealed partial class Catalogue
                     s.Forms = Enumerable.Range(0, t.FormCount).Select(f => f == 0 ? s : Draw(s.Restyled(s.StyleId, s.StyleName, new List<Part>()), r, look.GetString(), t, front, f)).ToArray();
             }
             else Seals(s, r);
+            if (r.TryGetProperty("was", out JsonElement was)) s.StyleWas = was.EnumerateArray().Select(w => w.GetString()).ToArray();
             s.Collide = CollideOf(r, s.Collide);
             if (t.Living != null)
                 s.Makers = r.TryGetProperty("makers", out JsonElement makers) && makers.GetArrayLength() > 0

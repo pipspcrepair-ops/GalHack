@@ -130,8 +130,8 @@ public partial class BuildTest
         Check(_game.Survivor.Sit(floor), "seated in the base's chair");
         foreach (int x in _drive.Wait(10)) yield return x;
         Gauge[] sg = _game.Visor.StructureGauges(floor);
-        Check(string.Join(",", sg.Select(x => x.Label)) == "CAP,FUEL,WARP,FOLD" && sg.All(x => x.Value == "--"),
-            $"structure gauges: {string.Join("  ", sg.Select(x => $"{x.Label} {x.Value}"))} (no generator and no drives on it: nothing to read)");
+        Check(string.Join(",", sg.Select(x => x.Label)) == "CAP,FUEL,WARP,FOLD" && sg[0].Value == $"{100 * floor.Power.ChargeMJ / floor.Power.CapacityMJ:F0}%" && sg.Skip(1).All(x => x.Value == "--"),
+            $"structure gauges: {string.Join("  ", sg.Select(x => $"{x.Label} {x.Value}"))} (its core's own charge; no generator and no drives on it: nothing else to read)");
         IconState[] icons = _game.Visor.StructureIcons(floor);
         bool gravity = floor.Structure.GravityOn;
         floor.Structure.GravityOn = !gravity;

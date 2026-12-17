@@ -41,46 +41,6 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(30)) yield return x;
     }
 
-    /// <summary>SET-UP (printed): a portable fabricator, a constructor whose look draws a window, set straight onto the end of a base's row through its core, facing out; its cell.</summary>
-    internal static Int3 PortableFab(Vessel v)
-    {
-        Structure s = v.Structure;
-        BlockType t = s.Catalogue.Type("portable-fabricator");
-        int rot = Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.PosY) == Dir.PosY && Orientations.ToWorld(r, t.Front.Value) == Dir.NegX);
-        Int3 end = Enumerable.Range(0, 40).Select(k => s.Core.Value + Dir.NegX.Vec() * k).Last(s.Has), cell = end + Dir.NegX.Vec();
-        s.Set(cell, Building.Make(s, t, rot: rot));
-        v.ApplyEdits();
-        GD.Print($"  (set-up: a portable fabricator set into the base at {cell})");
-        return cell;
-    }
-
-    /// <summary>The owner's angle: standing at a base's portable fabricator, looking at its screen, with markers about and the use prompt up.</summary>
-    IEnumerable<int> MachineScreenView()
-    {
-        foreach (int x in BaseView(survival: true)) yield return x;
-        Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
-        if (b0 == null) yield break;
-        _game.FixedCamera = null;
-        PortableFab(b0);
-        _game.MachineScreens.Sync();
-        foreach (int x in _drive.Wait(10)) yield return x;
-        var m = _game.MachineScreens.Screens.FirstOrDefault(e => e.Key.owner == b0 && b0.Machines.ContainsKey(e.Key.cell)).Value;
-        if (m == null) yield break;
-        Vector3 normal = m.Screen.GlobalBasis.Z.Normalized();
-        Vector3 face = m.Screen.GlobalPosition;
-        foreach (int x in StandAndLook(new Vector3(face.X, 0f, face.Z) + normal * 1.3f, face, 20)) yield return x;
-        Vector3 eye = _game.Camera.GlobalPosition;
-        Vector3 flat = new Vector3(-normal.X, 0f, -normal.Z).Normalized();
-        for (int k = -2; k <= 2; k++)
-        {
-            Vector3 w = eye + flat.Rotated(Vector3.Up, k * 0.1f) * (35f + 5f * System.Math.Abs(k));
-            _game.SleepersFaction.Charts.Mark(_game.Worlds.WorldKeyOf(_game.Zone), w.X, w.Z, _game.Worlds.Made(_game.Zone));
-        }
-        _game.Scan();
-        foreach (int x in _drive.Wait(150)) yield return x;
-        GD.Print($"(the screen at {face}, facing {normal}; the prompt \"{_game.UsePrompt()}\"; {_game.Visor.Drawn.Count} markers up, {_game.Visor.ScreenBoxes(new Vector2(1920, 1080), 1f).Count} screen boxes)");
-    }
-
     /// <summary>The visor with a block family in hand: a long name, the count from the chosen source, the shape picked.</summary>
     IEnumerable<int> HandView()
     {

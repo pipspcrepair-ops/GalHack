@@ -36,7 +36,7 @@ public static partial class Looks
     /// <summary>
     /// A look: its builder, the size it is drawn at (metres), whether it is drawn at the type's own size instead, and the sheet
     /// axes it keeps at one scale (centred) so what turns in their plane stays round and inside the box on every tier; and, set,
-    /// how its moving pieces spin up and down, moving only while the part is in use.
+    /// how its moving pieces spin up and down, worked by hand; unset, as any device's do while it works (<see cref="Running"/>).
     /// </summary>
     sealed record Look(Builder Fn, Vector3 Drawn, bool OwnSize = false, string Even = "")
     {
@@ -48,6 +48,9 @@ public static partial class Looks
 
     /// <summary>A teleporter's lights run while it sends, and on the pad it arrives at: up in half a second, still again over one. (Before All: statics start in order.)</summary>
     static readonly Spool Sending = new(0.5f, 1f);
+
+    /// <summary>Every other device's moving pieces, while it works (owner, 17 Dec): up in a second, easing still over a second and a half.</summary>
+    static readonly Spool Running = new(1f, 1.5f, Worked: false);
 
     static Look At(Builder fn, float w, float h, float d) => new(fn, new Vector3(w, h, d));
     static Look Own(Builder fn) => new(fn, Vector3.One, true);
@@ -63,7 +66,7 @@ public static partial class Looks
         ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
         ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
         ["container-a"] = At(CargoA, 2, 2, 3), ["container-b"] = At(CargoB, 2, 2, 3), ["container-c"] = At(CargoC, 2, 2, 3),
-        ["fabricator-a"] = Own(FabA), ["fabricator-b"] = Own(FabB), ["fabricator-c"] = Own(FabC), ["fabricator-portable"] = Own(FabPortable),
+        ["fabricator-press"] = Own(FabPress), ["fabricator-carousel"] = Own(FabCarousel), ["fabricator-cell"] = Own(FabCell), ["fabricator-portable"] = Own(FabPortable),
         ["decon-a"] = At(DecA, 2, 2, 2), ["decon-b"] = At(DecB, 2, 2, 2),
         ["warp-a"] = At(WarpA, 5, 2, 3), ["warp-b"] = At(WarpB, 3, 2, 5), ["warp-c"] = At(WarpC, 3, 2, 5),
         ["fold-a"] = At(FoldA, 3, 3, 3), ["fold-b"] = At(FoldB, 3, 3, 3), ["fold-c"] = At(FoldC, 3, 3, 3),
@@ -92,9 +95,8 @@ public static partial class Looks
         Look l = All.TryGetValue(look, out Look device) ? device : Living[look];
         var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even) { Form = form };
         l.Fn(s, s.W, s.H, s.D);
-        if (l.Spool is Spool spool)
-            foreach (Part p in s.Parts.Concat(s.Detail))
-                if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = spool };
+        foreach (Part p in s.Parts.Concat(s.Detail))
+            if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = l.Spool ?? Running };
         var detail = Part.Merge(s.Detail);
         if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
         return (s.Parts, detail, s.Shows);
@@ -106,6 +108,12 @@ public static partial class Looks
 
     static (float U, float V)[] Octagon(float u0, float v0, float u1, float v1, float c) =>
         new[] { (u0 + c, v0), (u1 - c, v0), (u1, v0 + c), (u1, v1 - c), (u1 - c, v1), (u0 + c, v1), (u0, v1 - c), (u0, v0 + c) };
+
+    /// <summary>
+    /// How far every edge of a look that fills its block is cut, metres: stacked, each device reads apart (owner, 15 Dec). It is only
+    /// drawn: the block seals, collides and stops light as its whole box, and the mesher draws what shows in the groove (<see cref="Presentation.ChunkMesher"/>).
+    /// </summary>
+    public const float Crimp = 0.03f;
 
     static Sheet.Hollow Hole(string face, (float, float)[] outline, float depth, uint back = HB) => new(face, outline, depth, HW, back);
 
@@ -1347,7 +1355,37 @@ public static partial class Looks
             _on = new Slab(x0, y0, z0, x1, y1, z1);
             var points = new List<Vector3>();
             foreach (float x in new[] { x0, x1 }) foreach (float y in new[] { y0, y1 }) foreach (float z in new[] { z0, z1 }) points.Add(Point(x, y, z));
-            return Add(Geometry.ConvexHull(points), col, glow, pulse);
+            Part part = Add(Geometry.ConvexHull(points), col, glow, pulse);
+            // The whole block's own box: its edges are crimped, as drawn only.
+            if (part.Motion == null && part.Style != PartStyle.Glass && points.All(p => Dirs.All.Count(d => Vector3.Dot(p, d.Normal()) > 0.5f - 1e-4f) == 3))
+                (part.Shown, _crimped) = (Crimped(), _on);
+            return part;
+        }
+
+        /// <summary>The box its crimped edges are cut on (<see cref="Crimp"/>), once it is drawn.</summary>
+        Slab? _crimped;
+
+        /// <summary>The whole block with every edge cut (<see cref="Crimp"/>), the same on any size.</summary>
+        List<Polygon> Crimped()
+        {
+            var points = new List<Vector3>();
+            foreach (int x in new[] { -1, 1 }) foreach (int y in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 })
+                for (int k = 0; k < 3; k++) // each corner's three points, one on each face there
+                {
+                    Vector3 cut = new(k == 0 ? 0 : Crimp, k == 1 ? 0 : Crimp, k == 2 ? 0 : Crimp), q = new Vector3(x, y, z) * (new Vector3(0.5f) - cut / _true);
+                    points.Add(_ex * q.X + _ey * q.Y + _ez * q.Z);
+                }
+            return Geometry.ConvexHull(points);
+        }
+
+        /// <summary>An outline on the last box's face, stopped at the crimp where that box's edges are cut: a band that runs to an edge ends at the cut.</summary>
+        (float U, float V)[] ToCrimp(string face, (float U, float V)[] outline)
+        {
+            if (_crimped != _on) return outline;
+            var (eu, ev, _) = FaceAxes(face);
+            float cu = Crimp / Vector3.Dot(Vector3.Abs(eu), _k), cv = Crimp / Vector3.Dot(Vector3.Abs(ev), _k);
+            float wide = Vector3.Dot(Vector3.Abs(eu), _drawn), high = Vector3.Dot(Vector3.Abs(ev), _drawn);
+            return CoverGeometry.Clip(outline.Select(p => new Vector2(p.U, p.V)).ToList(), cu, cv, wide - cu, high - cv).Select(p => (p.X, p.Y)).ToArray();
         }
 
         /// <summary>
@@ -1542,7 +1580,7 @@ public static partial class Looks
         public Part Decal(string face, (float U, float V)[] outline, uint col, bool glow = false)
         {
             Dir d = FaceDir(face);
-            return Add(new List<Polygon> { Relief.Flat(outline.Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, col, glow, mount: OnBoundary(face) ? d : null, detail: true);
+            return Add(new List<Polygon> { Relief.Flat(ToCrimp(face, outline).Select(p => OnFace(face, p.U, p.V)), d.Normal()) }, col, glow, mount: OnBoundary(face) ? d : null, detail: true);
         }
 
         public Part Rect(string face, float u0, float v0, float u1, float v1, uint col, bool glow = false) => Decal(face, R(u0, v0, u1, v1), col, glow);
@@ -1650,7 +1688,7 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
 
     /// <summary>
     /// Set: it moves only while its block's spin input is held, spinning up and down (<see cref="Structures.Spool"/>), on its block's
-    /// own clock (<see cref="Spooling.Clock"/>) in place of the shader's. Unset: it always moves.
+    /// own clock (<see cref="Spooling.Clock"/>) in place of the shader's. Every look's spins and slides have one (<see cref="Looks.Make"/>).
     /// </summary>
     public Spool? Spool { get; init; }
 
@@ -1684,7 +1722,9 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
 /// still to full speed over <see cref="Up"/> seconds while its spin input is held, back to still over <see cref="Down"/> once let go.
 /// Any look may name one (a drill's bits, a harvester's drums, a gun's barrels).
 /// </summary>
-public readonly record struct Spool(float Up, float Down);
+/// <param name="Worked">Run by whoever works it (a trigger, a send), and heard; else it runs by itself while its device works (owner, 17 Dec:
+/// "the animated bit in devices need not animate when broken or unpowered").</param>
+public readonly record struct Spool(float Up, float Down, bool Worked = true);
 
 /// <summary>
 /// A placed part's spin input and where its spin has got to: its speed (0 still to 1 full) ramps toward the input, and its clock, the
@@ -1707,8 +1747,11 @@ public sealed class Spooling
     }
 
     /// <summary>A look's spool: the first its moving pieces name (null: none spins up).</summary>
-    public static Spool? Of(BlockType look) =>
-        look.Parts.Concat(look.Detail).Select(p => p.Motion?.Spool).FirstOrDefault(sp => sp != null);
+    public static Spool? Of(BlockType look)
+    {
+        if (!look.Spools.Known) look.Spools = (true, look.Parts.Concat(look.Detail).Select(p => p.Motion?.Spool).FirstOrDefault(sp => sp != null));
+        return look.Spools.Spool;
+    }
 }
 
 /// <summary>A look's bores (<see cref="Part.Mouth"/>): where the rounds of a gun that fires them leave.</summary>

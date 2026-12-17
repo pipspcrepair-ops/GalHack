@@ -2,7 +2,8 @@
 // "Alright, lets go with that"). A style is a per-placement choice of a device's form and seal only: its stats, size and id stay
 // its type's, and it is picked on the tile table as a shape is (the block's shape index holds it; a blueprint names it after the
 // id, as a shape: "block 0 0 0 generator-t2 b"). A block or blueprint that names no style is A.
-// Listed by line (an id less its tier: "fabricator") or else by function, in tile order; every tier takes them:
+// Listed by a block's own id ("fabricator-t1": each tier its own machine), else by line (an id less its tier) or by function, every
+// tier taking them, in tile order:
 //   id, name   its id in a blueprint and its name on a tile; a row with id a is A, the type itself, and comes first
 //   look       a drawn look (building's Looks.cs: the approved device sheet's scripts, followed closely), the sheet's front on
 //              the type's front unless the row gives its own "front"; its seal comes from its shape (SealGeometry: a face seals
@@ -10,6 +11,7 @@
 //   parts      instead of a look, its whole form in the components files' part format (box units, -0.5..0.5 over the whole
 //              size), with "airtight" required as a component's
 //   collide    optional: cell, parts or none in place of the type's (a look that doesn't fill its box collides by its parts)
+//   was        optional: ids of styles that are no more, which old saves and blueprints name: they load as this one
 //   makers     a living fitting's: whose places it furnishes (old-low, old-mid, old-high: the old civilisation's tech; or a
 //              faction's id). Furnishing picks only a style of the place's maker (Catalogue.StyleFor); players build every style
 {
@@ -105,10 +107,14 @@
       {"id": "b", "name": "B", "look": "container-b"},
       {"id": "c", "name": "C", "look": "container-c"}
     ],
-    "fabricator": [
-      {"id": "a", "name": "A", "look": "fabricator-a"},
-      {"id": "b", "name": "B", "look": "fabricator-b"},
-      {"id": "c", "name": "C", "look": "fabricator-c"}
+    "fabricator-t1": [
+      {"id": "a", "name": "A", "look": "fabricator-press", "was": ["b", "c"]}
+    ],
+    "fabricator-t2": [
+      {"id": "a", "name": "A", "look": "fabricator-carousel", "was": ["b", "c"]}
+    ],
+    "fabricator-t3": [
+      {"id": "a", "name": "A", "look": "fabricator-cell", "was": ["b", "c"]}
     ],
     "portable-fabricator": [
       {"id": "a", "name": "A", "look": "fabricator-portable"}

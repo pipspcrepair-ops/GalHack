@@ -280,7 +280,7 @@ public sealed class ChunkMeshData
 /// how the faces happened to merge, so a remesh can't change it. The shader does the rest, for
 /// every material and shape.
 /// </summary>
-public static class ChunkMesher
+public static partial class ChunkMesher
 {
     const int S = Chunk.Size, P = S + 2;
     const int StrideY = P, StrideZ = P * P;
@@ -293,7 +293,7 @@ public static class ChunkMesher
     static readonly Basis[] Bases = new Basis[Orientations.Count];
 
     [ThreadStatic] static Block[] _pad;
-    [ThreadStatic] static byte[] _occlude, _full, _damage;
+    [ThreadStatic] static byte[] _occlude, _full, _damage, _fill, _rim;
     [ThreadStatic] static ushort[] _glass;
     [ThreadStatic] static bool[] _cube, _solid;
     [ThreadStatic] static long[] _mask;
@@ -334,6 +334,7 @@ public static class ChunkMesher
         Border(s, origin, own);
         GreedyCubes(s, origin, size, data);
         Parts(s, origin, size, data);
+        Plugs(s, origin, size, data);
         if (colliders) Colliders(s, origin, size, data);
         return data;
     }
@@ -348,6 +349,8 @@ public static class ChunkMesher
             _occlude = new byte[P * P * P];
             _full = new byte[P * P * P];
             _damage = new byte[P * P * P];
+            _fill = new byte[P * P * P];
+            _rim = new byte[P * P * P];
             _glass = new ushort[P * P * P];
             _cube = new bool[P * P * P];
             _solid = new bool[S * S * S];
@@ -367,7 +370,7 @@ public static class ChunkMesher
                     _pad[i] = b;
                     if (b.IsEmpty)
                     {
-                        _occlude[i] = _full[i] = 0;
+                        _occlude[i] = _full[i] = _fill[i] = _rim[i] = 0;
                         _glass[i] = 0;
                         _cube[i] = false;
                         continue;
@@ -375,6 +378,8 @@ public static class ChunkMesher
                     BlockType t = cat.Types[b.Type];
                     _occlude[i] = cat.OccludeMask(b);
                     _full[i] = cat.FullMask(b);
+                    _rim[i] = cat.RimMask(b);
+                    _fill[i] = cat.FillMask(b);
                     _glass[i] = t.Transparent ? b.Type : (ushort)0;
                     _cube[i] = t.IsArmor && cat.Shapes[b.Shape].IsCube;
                     _damage[i] = inside ? (byte)Damage.Bucket(b.Hp, cat.MaxHp(b)) : (byte)0;
@@ -401,6 +406,9 @@ public static class ChunkMesher
         return _glass[i] != 0 && _glass[n] == _glass[i] && (_full[n] & back) != 0;
     }
 
+    /// <summary>True if a face is hidden and no groove beside it shows any of it (<see cref="GrooveShows"/>): one that is shown in part is drawn whole, its middle out of sight against the device, so a run of them is still one quad.</summary>
+    static bool Covered(int i, Dir d, int n) => Hidden(i, d, n) && (_rim[n] == 0 || !GrooveShows(new PadCells(i), d));
+
     // ---- Cubes ---------------------------------------------------------------------------
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -424,7 +432,7 @@ public static class ChunkMesher
                     {
                         int c = row + i * su;
                         long key = 0;
-                        if (_cube[c] && !Hidden(c, d, c + toNeighbour))
+                        if (_cube[c] && !Covered(c, d, c + toNeighbour))
                         {
                             ref Block b = ref _pad[c];
                             if (_damage[c] >= 2 && _glass[c] == 0)
@@ -663,7 +671,7 @@ public static class ChunkMesher
     }
 
     /// <summary>Whether a device is drawn dark, its lights and screens out, by its own state: the one place that says so (a wreck's go out by its damage, a whole structure's with its power).</summary>
-    static bool GoesDark(BlockType t, in Block b) => t.Switches && b.Off;
+    static bool GoesDark(BlockType t, in Block b) => t.Switches && b.Off || b.Broken;
 
     static Part PartOf(BlockType t, int k) => k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
 
@@ -712,13 +720,14 @@ public static class ChunkMesher
             foreach (int k in group)
             {
                 Part p = PartOf(t, k);
-                for (int q = 0; q < p.Polygons.Count; q++)
+                List<Polygon> of = p.Shown ?? p.Polygons;
+                for (int q = 0; q < of.Count; q++)
                 {
-                    NVec[] pts = p.Polygons[q].Points;
+                    NVec[] pts = of[q].Points;
                     NVec At(int i) => t.Multi ? Footprint.PartPoint(t, pts[i]) : pts[i];
                     for (int i = 1; i + 1 < pts.Length; i++)
                     {
-                        faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), p.Polygons[q].Normal, k, k));
+                        faces.Add(new Coplanar.Face(At(0), At(i), At(i + 1), of[q].Normal, k, k));
                         part.Add(faces.Count - 1); // a polygon's triangle is its own part: one part may lay faces on its own
                         from.Add((k, q, i));
                         window.Add(p.Window);
@@ -735,7 +744,7 @@ public static class ChunkMesher
         var drawn = new Polygon[all][];
         for (int k = 0; k < all; k++)
         {
-            List<Polygon> polys = PartOf(t, k).Polygons;
+            List<Polygon> polys = PartOf(t, k).Shown ?? PartOf(t, k).Polygons;
             var res = new List<Polygon>(polys.Count);
             for (int q = 0; q < polys.Count; q++)
             {
@@ -779,7 +788,7 @@ public static class ChunkMesher
         {
             if (poly.Boundary is Dir world)
             {
-                if (hidden[(int)world] < 0) hidden[(int)world] = (sbyte)(FaceHidden(s, b, c, centre, world) ? 1 : 0);
+                if (hidden[(int)world] < 0) hidden[(int)world] = (sbyte)(Covered(c, world, c + Steps[(int)world]) ? 1 : 0);
                 if (hidden[(int)world] == 1) continue;
             }
             int k = (int)poly.Slot;
@@ -875,18 +884,28 @@ public static class ChunkMesher
     /// <summary>
     /// True if the block's face towards <paramref name="world"/> is hidden. A block spanning several
     /// cells is read from the structure, since its far cells can lie beyond the chunk's one-cell
-    /// border: that whole side is hidden only if every cell beyond it hides it.
+    /// border: that whole side is hidden only if every cell beyond it hides it, and no groove there shows any of it.
     /// </summary>
     static bool FaceHidden(Structure s, in Block b, int c, Vector3 centre, Dir world)
     {
         Int3 step = world.Vec();
-        if (!s.Catalogue.Types[b.Type].Multi) return Hidden(c, world, c + step.X + step.Y * StrideY + step.Z * StrideZ);
-        Int3 anchor = Int3.Round(ToN(centre));
+        if (!s.Catalogue.Types[b.Type].Multi) return Covered(c, world, c + Steps[(int)world]);
+        Int3 anchor = Int3.Round(ToN(centre)), origin = Structure.ChunkOrigin(Structure.ChunkOf(anchor));
         int back = 1 << ((int)world ^ 1);
         foreach (Int3 cell in s.CellsOf(anchor, b))
         {
+            Int3 own = cell - origin;
+            if (own.X is >= 0 and < S && own.Y is >= 0 and < S && own.Z is >= 0 and < S)
+            {
+                int at = Pad(own.X, own.Y, own.Z), past = at + Steps[(int)world];
+                if (_pad[past].IsEmpty) return false;
+                if (cell + step + _pad[past].ToAnchor == anchor) continue;
+                if ((_occlude[past] & back) == 0 || _rim[past] != 0 && GrooveShows(new PadCells(at), world)) return false;
+                continue;
+            }
             if (!s.TryGet(cell + step, out Block n)) return false;
-            if (cell + step + n.ToAnchor != anchor && (s.Catalogue.OccludeMask(n) & back) == 0) return false;
+            if (cell + step + n.ToAnchor == anchor) continue;
+            if ((s.Catalogue.OccludeMask(n) & back) == 0 || s.Catalogue.RimMask(n) != 0 && GrooveShows(new FarCells(s, cell), world)) return false;
         }
         return true;
     }

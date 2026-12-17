@@ -370,6 +370,7 @@ public static class Derelicts
             List<string> errors = Blueprint.Validate(data, catalogue).Where(e => !e.StartsWith("no core")).ToList();
             if (errors.Count > 0) throw new InvalidOperationException($"wreck '{name}': " + string.Join("; ", errors.Take(5)));
             Structure s = Blueprint.Build(data, catalogue);
+            s.BreakAll(Hash.Of(text.ToString()));
             s.DirtyChunks.Clear();
             return new DerelictPlan { Name = name, Structure = s, Rotation = N.Quaternion.Identity, Door = _door };
         }

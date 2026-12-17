@@ -243,7 +243,7 @@ block 3 1 -4 rocketpod
         float max = ts.StatsOf(ts.Get(Int3.Zero)).MaxHp;
         foreach (var (p, _) in ts.Blocks().Where(b => ts.TypeOf(b.block).IsArmor).ToList()) target.Hits.Heal(p, max * 0.4f); // (worn to 40% for the mend)
         float worn = Hp();
-        Bill bill = new Mending(() => _game.Zone).BillOf(target, ts.Get(Int3.Zero));
+        Bill bill = GalHack.Items.Bridge.BuildingBridge.MendedWith(_game.Zone.Data.Items, ts, Int3.Zero, ts.Get(Int3.Zero));
         foreach (var (item, n) in bill) v.Storage.Add(item, n * 9);
         Bill held = v.Storage.Contents;
         float mended = v.Bar.Work.Mended;

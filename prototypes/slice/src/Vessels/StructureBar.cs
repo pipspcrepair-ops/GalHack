@@ -48,11 +48,20 @@ public sealed class StructureBar
     readonly List<(Int3 At, BlockType Type)> _running = new();
     StructureWork _work;
     readonly Dictionary<Int3, Gun> _loaded = new();
-    /// <summary>Each gun block's seconds of firing left (a cadence after each shot), or working part's (a pulse after the trigger), while it draws its power.</summary>
+    /// <summary>Each gun block's seconds of firing left (a cadence after each shot), its barrels spinning, or working part's (a pulse after the trigger), while it draws its power.</summary>
     readonly Dictionary<Int3, double> _firing = new();
     /// <summary>The switched kinds with any of their blocks on (a block switched changes the structure, so this follows).</summary>
     readonly HashSet<string> _lit = new(StringComparer.Ordinal);
+    /// <summary>The slots with a block that works.</summary>
+    readonly HashSet<string> _works = new(StringComparer.Ordinal);
     int _version = -1;
+
+    /// <summary>Every block a slot runs is broken: it does nothing until one is repaired.</summary>
+    public bool Broken(BarSlot f)
+    {
+        _ = Functions;
+        return !_works.Contains(f.Key);
+    }
 
     /// <summary>The gun slots picked for the trigger, by key (the pilot's, not saved).</summary>
     public readonly HashSet<string> Picked = new(StringComparer.Ordinal);
@@ -98,9 +107,13 @@ public sealed class StructureBar
             }
             _picks.Clear();
             _lit.Clear();
+            _works.Clear();
             foreach (var (at, b) in s.Devices())
             {
                 BlockType t = s.TypeOf(b);
+                foreach (BarSlot f in _functions)
+                    if ((f.Type == t || f.Type == null && Brings(f.Kind, t)) && !b.Broken) _works.Add(f.Key);
+                if (b.Broken) continue;
                 if (_functions.FirstOrDefault(f => f.Act == BarAct.Select && (f.Type == t || f.Type == null && Brings(f.Kind, t))) is BarSlot pick) _picks.Add((at, pick));
                 if (t.Switches && !b.Off)
                     foreach (BarKind k in Kinds)
@@ -198,7 +211,7 @@ public sealed class StructureBar
     /// <summary>Whether a kind of the bar's devices may work now: the structure has power to give (each draws its share of it as it works).</summary>
     public bool Powered(BarKind kind) => _v.Powered;
 
-    /// <summary>Is the gun at this cell firing (a cadence after its last shot): it draws its power while it is.</summary>
+    /// <summary>Is the gun or working part at this cell at work (a gun a cadence after its last shot): a part draws its power while it is, a gun pays by the shot.</summary>
     public bool Firing(Int3 at) => _firing.TryGetValue(at, out double left) && left > 0;
 
     /// <summary>The guns' firing runs down with time (the power tick calls this).</summary>
@@ -216,8 +229,8 @@ public sealed class StructureBar
     // ---- Guns -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// A gun block's magazine and cadence (shared/Arms' Gun), its ammo taken from core storage; a gun with no ammo (an energy weapon,
-    /// design section 15) loads from the structure's power, which it draws as it fires.
+    /// A gun block's magazine and cadence (shared/Arms' Gun), its ammo taken from core storage (a gun with none, an energy weapon,
+    /// fires on its power alone); each shot's energy is paid at once off the structure's bank, and a shot it can't pay isn't fired.
     /// </summary>
     Gun GunAt(Int3 at, WeaponDef def)
     {
@@ -225,6 +238,7 @@ public sealed class StructureBar
         var items = _v.Zone.Data.Items;
         gun = new Gun(def)
         {
+            Pay = () => _v.Power.Pay(def.Energy),
             Take = (id, n) => id == "" ? n : _v.Storage.Remove(id, n),
             Available = id => id == "" ? 1 : _v.Storage.Count(id),
             RoundsOf = id => items.TryGet(id, out var it) && it.Rounds > 0 ? it.Rounds : 1,
@@ -282,7 +296,7 @@ public sealed class StructureBar
     {
         Structure s = _v.Structure;
         if (!s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) return;
-        bool on = _v.Powered && !b.Off;
+        bool on = _v.Powered && !b.Off && !b.Broken;
         held &= on;
         pressed &= on;
         Gun gun = GunAt(at, def);

@@ -76,7 +76,7 @@ public partial class HulkTest : Node
         return site ?? throw new InvalidOperationException("no crashed capital hulk on this world");
     }
 
-    /// <summary>Every block of the plan the wreck lacks, put back as Creative builds (repeatedly, as each needs a neighbour to hang on).</summary>
+    /// <summary>Every block of the plan the wreck lacks, put back as Creative builds (repeatedly, as each needs a neighbour to hang on), and its broken devices mended.</summary>
     public static int Fill(Vessel v, Catalogue catalogue)
     {
         HullVessel.Result hull = v.Derelict.Hull;
@@ -89,6 +89,7 @@ public partial class HulkTest : Node
                 if (!b.IsFiller && !v.Structure.Has(p) && GalHack.Structures.Building.Place(v.Structure, p, b, Claim.Sleepers) == PlaceError.None) placed++;
             if (placed == before) break;
         }
+        foreach (var (p, b) in v.Structure.Devices().ToList()) v.Structure.SetHp(p, v.Structure.MaxHp(b));
         v.ApplyEdits();
         return placed;
     }
@@ -126,7 +127,10 @@ public partial class HulkTest : Node
         GD.Print("-- a coreless vessel of real blocks --");
         var stats = StructureStats.Compute(v.Structure);
         Check(wrecks.All(w => w.Structure.Core == null && w.IsDerelict), $"{v.Name}: no core, a wreck of {v.Structure.Count} blocks, {v.Decos.Count} pieces of dressing on its grid");
-        Check(stats.Thrusters > 0 && stats.Generators > 0 && stats.Containers > 0, $"its devices count as devices: {stats.Thrusters} thrusters, {stats.Generators} generators, {stats.Containers} containers");
+        var jobs = v.Structure.Devices().Where(d => v.Structure.TypeOf(d.block).Breaks).ToList();
+        int Stand(string function) => jobs.Count(d => v.Structure.TypeOf(d.block).Function == function);
+        Check(Stand("thruster") > 0 && Stand("generator") > 0 && stats.Containers > 0 && jobs.All(d => d.block.Broken) && stats.Thrusters + stats.Generators == 0,
+            $"its devices stand broken, none counted as working: {Stand("thruster")} thrusters, {Stand("generator")} generators, {jobs.Count} in all, beside {stats.Containers} containers");
         int chairs = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).IsCommandChair);
         Check(wrecks.Sum(w => w.Structure.Blocks().Count(b => w.Structure.TypeOf(b.block).IsCommandChair)) >= 1, "command chairs came through");
         Check(!v.Storage.IsEmpty, "its holds carry salvage");
@@ -164,8 +168,8 @@ public partial class HulkTest : Node
         double weight = stats.Mass * StructureStats.G * _game.Zone.Physics.Zone.Strength / 9.81;
         double up = stats.Thrust[(int)GalHack.Structures.Dir.PosY];
         Check(put > 0 && missingFor.Count == 0, $"{put} blocks put back; Flight Mode lacks nothing{(missingFor.Count > 0 ? ": " + string.Join(", ", missingFor) : "")}");
-        Check(up > weight && stats.Powered && stats.PowerOut >= stats.PowerUse * 0.99,
-            $"thrust {up / 1000:F0} MN up against {weight / 1000:F0} MN of weight, {stats.PowerOut:F0} MW for {stats.PowerUse:F0} MW drawn");
+        Check(up > weight && stats.PowerFault(GalHack.Structures.CoreMode.Flight, StructureStats.G) is null,
+            $"thrust {up / 1000:F0} MN up against {weight / 1000:F0} MN of weight, {stats.PowerOut:F0} MW of generators for {stats.HoverMW(GalHack.Structures.CoreMode.Flight, StructureStats.G):F0} of hover, {stats.BankMW:F0} from its bank for {stats.AtOnceMW(GalHack.Structures.CoreMode.Flight, StructureStats.G):F0} at once");
 
         for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
         GD.Print($"-- lifted off, the ground crumbling away (its place stood up: {_game.Zone.Places.PlaceOf(site)?.Ready ?? false}) --");

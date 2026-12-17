@@ -160,7 +160,7 @@ public partial class SkyTraffic : Node
         GD.Print($"skyship: a {role} ({s.BlockCount} blocks, {StructureStats.Compute(s).Mass:F0} t) landed by {home.Family.Name}, {Distance(home, _start):F0} m from the start");
     }
 
-    /// <summary>Its holds: usable goods for a trader, a little for a scout; its generator fuel (CraftNeeds' hours at full load) in core storage, its capacitor charged.</summary>
+    /// <summary>Its holds: usable goods for a trader, a little for a scout; its generator fuel (CraftNeeds' minutes of its own hover) in core storage, its capacitor charged.</summary>
     void Stock(Vessel v, CraftRole role)
     {
         var items = Zone.Data.Items;
@@ -169,7 +169,7 @@ public partial class SkyTraffic : Node
             foreach (var (item, least, most) in Slice.Orbit.OrbitRules.Shared.LootFor(i % 2 == 0 ? "scrap" : "salvage"))
                 if (items.Has(item) && _rng.Between(least, most) is int n && n > 0) bill.Add(item, n);
         if (items.TryGet("fuel-pack", out var pack) && pack.FuelUnits > 0)
-            bill.Add(pack.Id, (int)Math.Ceiling(CraftNeeds.Default.FuelMJ(StructureStats.Compute(v.Structure)) / (pack.FuelUnits * v.Power.Rules.FuelUnitMJ)));
+            bill.Add(pack.Id, (int)Math.Ceiling(CraftNeeds.Default.FuelMJ(StructureStats.Compute(v.Structure), Zone.Physics.Zone.Strength) / (pack.FuelUnits * v.Power.Rules.FuelUnitMJ)));
         v.Storage.AddAll(bill);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
     }

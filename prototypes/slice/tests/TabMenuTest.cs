@@ -128,7 +128,7 @@ public partial class TabMenuTest : FocusScene
         // Its own screen, at eye height on its mast: step up to it, look at the Big Core's +1, click.
         foreach (int x in Drive.WalkTo(_fab.GlobalTransform * new Vector3(0f, 0f, -1.4f), 0.4f, 15f)) yield return x;
         _game.MachineScreens.Sync();
-        MachineScreens.Mounted screen = _game.MachineScreens.Screens.TryGetValue((_fab, Int3.Zero), out var m) ? m : null;
+        MachineScreens.Mounted screen = _game.MachineScreens.Screens.TryGetValue(_fab, out var m) ? m : null;
         if (screen != null) foreach (int x in Play.ScreenClick(screen, "order:screen:core:1", "screen:down")) yield return x;
         Check(screen != null && _fab.Constructor.Orders.Any(j => j.Item.Id == "core") && ScreenMount.AtEyeHeight(screen.Screen, _fab.GlobalPosition.Y, 0.15f, 15f),
             "its own screen, at eye height: +1 on the Big Core clicked there orders it");

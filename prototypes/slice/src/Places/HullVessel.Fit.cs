@@ -340,27 +340,34 @@ public sealed partial class HullVessel
     }
 
     /// <summary>
-    /// Generators enough for everything that draws power, a fifth over, then capacitors whose bank gives that full load (every
-    /// device draws from the bank, never straight from a generator): the reactor's stacked to its ceiling from its middle out, a
-    /// walk round them, then the generator rooms' along their walls; each the catalogue's part for what is still wanted
-    /// (<see cref="Sized"/>).
+    /// Power for what it is built to at 1 g (<see cref="StructureStats.PowerFault"/>: every device draws from the bank, never straight
+    /// from a generator): the reactor's stacked to its ceiling from its middle out, a walk round them, then the generator rooms'
+    /// along their walls; each the catalogue's part for what is still wanted (<see cref="Sized"/>). What goes in has its own weight
+    /// to hold up, so it is looked at again.
     /// </summary>
     void Power()
     {
-        var all = S.Blocks().Where(b => !b.block.IsFiller).Select(b => S.TypeOf(b.block).Power).ToList();
-        double use = all.Sum(p => -Math.Min(0f, p));
-        Stack("generator", t => t.Power, all.Sum(p => Math.Max(0f, p)), use * 1.2 + 4, 2);
-        Stack("capacitor", t => t.Charge, StructureStats.Compute(S).BankMJ, use * S.Grid.BankSeconds, 1);
+        if (!Live.Any(s => s.Purpose is "reactor" or "generator-room")) return; // a torn-off piece its power never stood in
+        for (int round = 0; round < 4; round++)
+        {
+            StructureStats st = StructureStats.Compute(S);
+            double bank = S.Devices().Where(b => S.TypeOf(b.block).Function == "capacitor").Sum(b => S.TypeOf(b.block).GivesMW); // (no core yet: its stats count none)
+            double need = StructureStats.Reserve * st.HoverMW(CoreMode.Flight, StructureStats.G), once = st.AtOnceMW(CoreMode.Flight, StructureStats.G);
+            if (round > 0 && st.PowerOut >= need && bank >= once) return;
+            Stack("generator", t => t.Power, st.PowerOut, need, round == 0 ? 2 : 0);
+            Stack("capacitor", t => (float)t.GivesMW, bank, once, round == 0 ? 1 : 0);
+        }
     }
 
     /// <summary>
-    /// Parts of one function stood in the reactor and generator rooms until their output comes to what is wanted, at least
-    /// <paramref name="least"/> of them: the first sized for its share of what's wanted, each next for what's left.
+    /// Parts of one function stood in the reactor and generator rooms, and where those are full along the walls of the other rooms that
+    /// hold machines and stores, until their output comes to what is wanted, at least <paramref name="least"/> of them: the first
+    /// sized for its share of what's wanted, each next for what's left.
     /// </summary>
     void Stack(string function, Func<BlockType, float> output, double made, double want, int least)
     {
         int rot = Turn(Dir.PosY, Dir.NegZ), placed = 0;
-        foreach (Space room in Live.Where(s => s.Purpose is "reactor" or "generator-room").OrderBy(s => s.Purpose == "reactor" ? 0 : 1).ToList())
+        foreach (Space room in new[] { "reactor", "generator-room", "engine-room", "workshop", "magazine", "stores" }.SelectMany(p => Live.Where(s => s.Purpose == p)).ToList())
         {
             bool reactor = room.Purpose == "reactor";
             double cu = (room.U0 + room.U1) / 2.0, cv = (room.V0 + room.V1) / 2.0;

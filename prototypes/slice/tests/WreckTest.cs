@@ -66,7 +66,12 @@ public partial class WreckTest : FocusScene
         foreach (int x in Hands.Harness.ToOrbit()) yield return x;
         Vessel ship = _game.Survivor.Seated;
         Vector3 held = ship.Body.Position.ToGodot(); // (brought to a stop first: let go, it holds its course and carries on away)
-        foreach (int x in Hands.Pilot.FlyTo(ship, () => held, 40f, 30f)) yield return x;
+        string Going() => $"{ship.Body.Velocity.Length():F1} m/s, its bank at {100 * ship.Power.ChargeMJ / ship.Power.CapacityMJ:F0}%";
+        string up = Going();
+        ulong from = Engine.GetPhysicsFrames();
+        foreach (int x in Hands.Pilot.FlyTo(ship, () => held, 40f, 180f)) yield return x;
+        GD.Print($"  (set-up: up in orbit the ship went {up}; stopped {(Engine.GetPhysicsFrames() - from) / 60f:F0} s on, {Going()})");
+        if (ship.Body.Velocity.Length() > 1f) { Fail($"set-up: the ship never stopped in orbit: {Going()}"); yield break; }
         foreach (int x in Hands.Tap(Key.F)) yield return x;
         foreach (int x in Hands.Wait(30)) yield return x;
         if (_game.Survivor.Seated != null) { Fail("set-up: the sleeper never left the seat in orbit"); yield break; }

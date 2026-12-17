@@ -5,7 +5,7 @@
 # rate and rests on its keel: no gyros and no pads.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -49,8 +49,7 @@ block 3 -1 0 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -4 -1 1 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 1 iron-plated paint=hull,hull,deck,belly,hull,hull
 block 3 -1 1 iron-plated paint=hull,hull,hull,belly,hull,hull
-block -4 -1 2 iron-plated paint=hull,hull,hull,belly,hull,hull
-block -3 -1 2 capacitor-t1
+block -4..-2 -1 2 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -1 -1 2 capacitor-t1
 block 1..3 -1 2 iron-plated paint=hull,hull,hull,belly,hull,hull
 block -3..2 -1 3 iron-plated paint=chev
@@ -78,6 +77,7 @@ block 3 0 0 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 1 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 0 1 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 2 iron-plated paint=hull
+block -3..-2 0 2 iron-plated paint=hull,hull,hull,hull,hull,inner
 block 1..2 0 2 iron-plated paint=hull,hull,hull,hull,hull,inner
 block 3 0 2 iron-plated paint=hull
 block -3 0 3 iron-plated paint=chev
@@ -164,10 +164,13 @@ block -4 3 -4 iron-plated paint=hull
 block -3..2 3 -4 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 3 3 -4 iron-plated paint=hull
 block -4 3 -3 iron-plated paint=hull
-block -3..2 3 -3 iron-plated paint=hull,hull,hull,inner,hull,hull
+block -3..-2 3 -3 iron-plated paint=hull,hull,hull,inner,hull,hull
+block 1..2 3 -3 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 3 3 -3 iron-plated paint=hull
 block -4 3 -2 iron-plated paint=hull
-block -3..2 3 -2 iron-plated paint=hull,hull,hull,inner,hull,hull
+block -3..-2 3 -2 iron-plated paint=hull,hull,hull,inner,hull,hull
+block -1 3 -2 capacitor-t1 rot=+x+y
+block 1..2 3 -2 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 3 3 -2 iron-plated paint=hull
 block -4 3 -1 iron-plated paint=hull
 block -3..2 3 -1 iron-plated paint=hull,hull,hull,inner,hull,hull

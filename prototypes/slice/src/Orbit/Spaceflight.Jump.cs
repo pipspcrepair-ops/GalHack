@@ -28,7 +28,7 @@ public partial class Spaceflight
     public double WorstArrivalMs { get; private set; }
 
 
-    (int Items, int Blocks) _jumpTotals;
+    (int Items, int Blocks) _jumpTotals; // (its items the more by what its generators had taken by then: they take more while its world is made)
     string _arrivalLaps = "";
     (Jump, SurfaceZone)? _leaving;
 
@@ -152,7 +152,7 @@ public partial class Spaceflight
                     j.Now = Jump.Stage.Tunnel;
                     GD.Print($"[jump: into the tunnel, {j.Burnt} burnt]");
                 }
-                else if (!p.Engaged(j.Drive)) Stop(j, "NO POWER");
+                else if (!p.Engaged(j.Drive)) Stop(j, p.Missing(j.Drive) ?? "NO POWER");
                 else if (Game.Zone != j.From) { p.Disengage(); Stop(j, "LEFT SPACE"); }
                 else j.Spooled = p.SpoolShare;
                 break;
@@ -206,6 +206,7 @@ public partial class Spaceflight
             return;
         }
         _jumpTotals = Worlds.TotalsKept();
+        _jumpTotals.Items += j.Carrier?.Power.FuelTaken ?? 0;
         if (!Worlds.Ledger.Begin(Worlds.Holders(), Crosser(j.Carrier), Worlds.WorldKeyOf(a.Zone)))
         {
             Refused();
@@ -294,7 +295,7 @@ public partial class Spaceflight
         if (to != from)
         {
             _leaving = (j, from);
-            j.Audit = Worlds.Ledger.Audit(Worlds.Holders(), _jumpTotals, Worlds.TotalsKept());
+            j.Audit = Worlds.Ledger.Audit(Worlds.Holders(), (_jumpTotals.Items - (j.Carrier?.Power.FuelTaken ?? 0), _jumpTotals.Blocks), Worlds.TotalsKept());
             foreach (string problem in j.Audit) GD.PrintErr($"jump audit: {problem}");
         }
         GD.Print($"[jump: arrived at {j.To.Name} in {to.Name} after {j.InTunnel:F1} s in the tunnel, {watch.Elapsed.TotalMilliseconds:F1} ms: {_arrivalLaps}; the slowest piece of making it {j.LongestStepMs:F1} ms, {j.LongestStep}]");

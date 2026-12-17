@@ -116,6 +116,8 @@ public sealed class WeaponDef
     /// its file's <c>recoilScale</c>, one factor for every gun.
     /// </summary>
     public float Recoil { get; init; }
+    /// <summary>MJ a mounted gun takes off its structure's bank for each shot, all at once: the gun's one power figure (its full load is this over <see cref="SecondsPerShot"/>).</summary>
+    public float Energy { get; init; }
     /// <summary>How far the shot is heard, metres: creatures in earshot turn to it.</summary>
     public float Noise { get; init; } = 40f;
     /// <summary>A multiplier on hits to blocks (0: blocks are unharmed).</summary>
@@ -284,6 +286,7 @@ public sealed class Armoury
             SpreadMoving = Num(e, "spreadMoving", 1.5f),
             Shake = Num(e, "shake", 0.5f),
             Recoil = Num(e, "recoil", 0f) * recoilScale,
+            Energy = Num(e, "energy", 0f),
             Noise = Num(e, "noise", 40f),
             Blocks = Num(e, "blocks", 1f),
             Gravity = Num(e, "gravity", 0f),

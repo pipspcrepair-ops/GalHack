@@ -37,6 +37,8 @@ public enum BlockFlags : byte
     Off = 2,
     /// <summary>A device in its other mode (a mining laser repairing, a cryopod dead): parts shown in one mode only follow it.</summary>
     Alt = 4,
+    /// <summary>A device broken (<see cref="Structure.Break"/>): it does nothing and draws nothing until it is repaired to full.</summary>
+    Broken = 8,
 }
 
 /// <summary>
@@ -52,12 +54,22 @@ public enum BlockFlags : byte
 /// blueprint text writes it as id:count pairs), null for nothing;</item>
 /// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
 /// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady.</item>
+/// <item>while it is broken (<see cref="Structure.Break"/>), how: the draw made as it broke, and the charge locked in it.</item>
 /// </list>
 /// </summary>
-public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null)
+public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null)
 {
     /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
     public BlockRecord Settings => new(Light: Light);
+}
+
+/// <summary>
+/// What a broken device keeps of its breaking: <see cref="Lot"/>, drawn once as it broke (0 to <see cref="Lots"/> - 1, so one of up to six
+/// kinds comes of it evenly), which says which rare part it kept; and the charge locked in it, MJ (a capacitor's), null until its bank has let it go.
+/// </summary>
+public readonly record struct Breakage(byte Lot, double? Charge = null)
+{
+    public const int Lots = 60;
 }
 
 /// <summary>One placed block. A small struct so a chunk is a flat array the mesher can scan quickly.</summary>
@@ -82,6 +94,7 @@ public struct Block
     public readonly bool Open => (Flags & BlockFlags.Open) != 0;
     public readonly bool Off => (Flags & BlockFlags.Off) != 0;
     public readonly bool Alt => (Flags & BlockFlags.Alt) != 0;
+    public readonly bool Broken => (Flags & BlockFlags.Broken) != 0;
 
     /// <summary>One cell of a block that spans several, other than its anchor: it only points back.</summary>
     public readonly bool IsFiller => Ox != 0 || Oy != 0 || Oz != 0;
@@ -269,7 +282,7 @@ public sealed class Structure
     {
         List<Int3> gone = null;
         foreach (var (anchor, sp) in _spools)
-            if (TryGet(anchor, out Block b) && Spooling.Of(LookOf(b)) is Spool spool && spool == sp.Spool) sp.Tick(dt);
+            if (TryGet(anchor, out Block b) && Spooling.Of(LookOf(b)) == sp.Spool) sp.Tick(dt);
             else (gone ??= new()).Add(anchor);
         if (gone != null) foreach (Int3 a in gone) _spools.Remove(a);
     }
@@ -559,7 +572,8 @@ public sealed class Structure
     /// <summary>
     /// Changes only a block's hit points: damage that doesn't destroy it, or a repair. Nothing
     /// about its shape changes, so only its own chunk redraws (never a neighbour across a chunk
-    /// edge) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid.
+    /// edge) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid. A device brought down to a
+    /// quarter breaks, and a broken one brought to full works again (<see cref="Break"/>): a change like any other.
     /// </summary>
     public void SetHp(Int3 p, float hp)
     {
@@ -568,8 +582,62 @@ public sealed class Structure
         if (!_chunks.TryGetValue(c, out Chunk chunk)) return;
         ref Block cell = ref chunk.Cells[Chunk.Index(p.X, p.Y, p.Z)];
         if (cell.IsEmpty) return;
+        if (cell.Broken && hp >= MaxHp(cell) - 0.01f)
+        {
+            Mark(p, cell, hp, broken: false);
+            return;
+        }
+        if (hp < cell.Hp && !cell.Broken && hp <= MaxHp(cell) * BrokenAt && Catalogue.Types[cell.Type].Breaks)
+        {
+            Break(p, hp);
+            return;
+        }
         cell.Hp = hp;
         DirtyChunks.Add(c);
+    }
+
+    /// <summary>The share of its health a device breaks at.</summary>
+    public const float BrokenAt = 0.25f;
+
+    /// <summary>
+    /// Breaks a device (<see cref="BlockType.Breaks"/>), leaving it <paramref name="hp"/> hit points, a quarter of its health at most: it does nothing
+    /// until it is repaired to full (<see cref="SetHp"/>). The mark is the block's own, with what was drawn as it broke (<see cref="Breakage"/>):
+    /// saved with it, and with it when it is cut away.
+    /// </summary>
+    /// <param name="lot">Its draw, when it is known already (<see cref="LotAt"/>); drawn now when left out.</param>
+    public void Break(Int3 p, float hp = float.PositiveInfinity, byte? lot = null)
+    {
+        if (!TryGetBlock(p, out p, out Block b) || b.Broken || !TypeOf(b).Breaks) return;
+        hp = MathF.Min(MathF.Min(b.Hp, hp), MaxHp(b) * BrokenAt);
+        hp = MathF.Max(0.1f, MathF.Floor(hp * 10f + 0.01f) / 10f); // as a blueprint writes it, so a load changes nothing it holds
+        SetRecord(p, RecordAt(p) with { Broke = new Breakage(lot ?? LotAt(p, hp)) });
+        Mark(p, b, hp, broken: true);
+    }
+
+    /// <summary>The draw a device breaking here now is given: from where it stands, the health left it and the edits so far, so the same in every sleeper's game.</summary>
+    public byte LotAt(Int3 p, float hp) =>
+        (byte)(Hash.Of(Hash.Of((ulong)Version, BitConverter.SingleToInt32Bits(hp), Count), p.X, p.Y, p.Z) % Breakage.Lots);
+
+    /// <summary>
+    /// Every device aboard broken, as a wreck's are (owner, 16 Dec: "a quarter or less! It doesn't have to be fucking exact"), each left its own share of
+    /// the quarter a device breaks at, from <paramref name="seed"/> and where it stands. A pod holding its dead stays as it is.
+    /// </summary>
+    public void BreakAll(ulong seed)
+    {
+        foreach (var (p, b) in Devices().ToList())
+            if (!(b.Alt && TypeOf(b).IsCryopod)) Break(p, MaxHp(b) * BrokenAt * MathF.Max(0.02f, Hash.Unit(Hash.Of(seed, p.X, p.Y, p.Z))));
+    }
+
+    /// <summary>
+    /// The one place a device's broken mark is set or cleared, its health with it: an edit (<see cref="Set"/>), as all that is counted from its blocks
+    /// goes by it. Mended, how it broke is forgotten, but a charge locked in it, which its bank takes back first.
+    /// </summary>
+    void Mark(Int3 p, Block b, float hp, bool broken)
+    {
+        if (!broken && RecordAt(p) is { Broke.Charge: null } record) SetRecord(p, record with { Broke = null });
+        b.Hp = hp;
+        b.Flags = broken ? b.Flags | BlockFlags.Broken : b.Flags & ~BlockFlags.Broken;
+        Set(p, b);
     }
 
     /// <summary>Hits since the presentation last looked, for sparks and marks. Capped: nobody may be looking.</summary>
@@ -588,14 +656,17 @@ public sealed class Structure
         Version++;
         Int3 c = ChunkOf(p);
         DirtyChunks.Add(c);
-        foreach (Dir d in Dirs.All)
-        {
-            Int3 n = ChunkOf(p + d.Vec());
-            if (n != c) DirtyChunks.Add(n);
-            // A block spanning several cells is drawn from its anchor's chunk: a change beside any
-            // of its cells can hide or show its faces there.
-            if (_fillers > 0 && TryGet(p + d.Vec(), out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(p + d.Vec() + nb.ToAnchor));
-        }
+        // Every cell round it, across its edges and corners too: what a groove shows depends on them (ChunkMesher.Grooves).
+        for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+                for (int z = -1; z <= 1; z++)
+                {
+                    Int3 at = p + new Int3(x, y, z), n = ChunkOf(at);
+                    if (n != c) DirtyChunks.Add(n);
+                    // A block spanning several cells is drawn from its anchor's chunk: a change beside any
+                    // of its cells can hide or show its faces there.
+                    if (_fillers > 0 && at != p && TryGet(at, out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
+                }
     }
 
     /// <summary>
@@ -618,6 +689,9 @@ public sealed class Structure
                 if (!chunk.Cells[i].IsEmpty) yield return (origin + Chunk.At(i), chunk.Cells[i]);
         }
     }
+
+    /// <summary>Its devices that aren't broken: what looks for one to do its job walks these.</summary>
+    public IEnumerable<(Int3 pos, Block block)> Working() => Devices().Where(d => !d.block.Broken);
 
     /// <summary>Where a chunk's devices are anchored (<see cref="Devices"/>).</summary>
     sealed record DeviceCells(ushort[] At);

@@ -24,18 +24,24 @@ namespace Slice.Tests;
 public partial class SystemsTest
 {
     /// <summary>Each drive's block and its line in the power rules (what it burns).</summary>
-    static readonly (string Block, string Drive)[] Drives = { ("warp-drive-t1", "warp-drive"), ("fold-drive-t1", "fold-drive"), ("fold-drive-t2", "fold-drive") };
+    static readonly (string Block, string Drive)[] Drives = { ("warp-drive-t1", "warp-drive"), ("warp-drive-t2", "warp-drive"), ("fold-drive-t1", "fold-drive"), ("fold-drive-t2", "fold-drive") };
+
+    /// <summary>The capacitors whose full charge starts each drive (T4.11: it spools only on its whole spool's charge), of the tier each is meant to fly with.</summary>
+    static readonly Dictionary<string, (string Id, int Count)> Banks = new()
+    {
+        ["warp-drive-t1"] = ("capacitor-t2", 1), ["fold-drive-t1"] = ("capacitor-t2", 2), ["warp-drive-t2"] = ("capacitor-t3", 1), ["fold-drive-t2"] = ("capacitor-t3", 2),
+    };
 
     /// <summary>Fold crystal the proof makes for a first fold jump: ten light years at one a light year.</summary>
     const int FirstFoldCrystal = 10;
 
-    /// <summary>A drive's whole bill: the block, the least constructor that makes everything in it, and fuel for a first jump.</summary>
+    /// <summary>A drive's whole bill: the block, the capacitors that start it, the least constructor that makes everything in it, and fuel for a first jump.</summary>
     static Bill DriveBill(GameData data, string block, string drive, int fuel)
     {
         ItemCatalogue items = data.Items;
-        int tier = items.Graph.TierNeeded(items.Item(block));
+        int tier = Math.Max(items.Graph.TierNeeded(items.Item(block)), items.Graph.TierNeeded(items.Item(Banks[block].Id)));
         MachineDef fab = items.Machines.Constructors.First(m => m.Tier == tier && m.BlockId != null);
-        return Bill.Of((block, 1), (fab.BlockId, 1), (data.Power.Drives[drive].Item, fuel));
+        return Bill.Of((block, 1), Banks[block], (fab.BlockId, 1), (data.Power.Drives[drive].Item, fuel));
     }
 
     /// <summary>What a high-gravity world gives for the fold drive, as raw ore: the drive less its warp coils (the vacuum worlds'), and fold crystal for a first fold.</summary>
@@ -72,7 +78,13 @@ public partial class SystemsTest
         var kinds = Drives.ToDictionary(d => d.Block, d => KindsOf(items, DriveBill(data, d.Block, d.Drive, 1), none));
         HashSet<DepositKind> warp = kinds["warp-drive-t1"];
         string Names(IEnumerable<DepositKind> ks) => string.Join(", ", ks.Select(k => SliceItems.OreFor(items, k.ToString())?.Id ?? k.ToString()));
-        Check(none.Count == 0, $"drives: every raw of every drive, its constructor and its fuel is mined from a deposit ({(none.Count == 0 ? "none is not" : string.Join(", ", none.Distinct()) + " no deposit gives")})");
+        foreach (var (block, bank) in Banks)
+        {
+            var type = data.Catalogue.Type(block);
+            double spool = -type.Power * data.Power.Drives[type.Function].Spool, charge = data.Catalogue.Type(bank.Id).Charge;
+            Check(bank.Count * charge >= spool && (bank.Count - 1) * charge + data.Catalogue.CoreType.Charge < spool, $"{block}: {bank.Count} {bank.Id} start it, no fewer ({bank.Count * charge:F0} MJ for a spool of {spool:F0})");
+        }
+        Check(none.Count == 0, $"drives: every raw of every drive, its capacitors, its constructor and its fuel is mined from a deposit ({(none.Count == 0 ? "none is not" : string.Join(", ", none.Distinct()) + " no deposit gives")})");
 
         // The warp drive: all of it on every vacuum world, the light ones too, so it never needs a high-gravity world.
         int vacuum = 0, light = 0;
@@ -109,7 +121,7 @@ public partial class SystemsTest
             foreach (var (id, n) in need)
                 if (Enum.TryParse(items.Item(id).DepositKind, out DepositKind k) && g.Ore.GetValueOrDefault(k) < n) thin.Add($"{g.Body.Spec} {g.Ore.GetValueOrDefault(k):F0} of {n} {id}");
         }
-        Check(airless > 0 && thin.Count == 0, $"warp drive: all {airless} airless worlds hold the ore for it, its advanced constructor and {FirstJumpCells} warp cells ({need}) ({thin.Count} short{(thin.Count > 0 ? ": " + thin[0] : "")})");
+        Check(airless > 0 && thin.Count == 0, $"warp drive: all {airless} airless worlds hold the ore for it, its constructor and {FirstJumpCells} warp cells ({need}) ({thin.Count} short{(thin.Count > 0 ? ": " + thin[0] : "")})");
 
         // And every high-gravity world, where its ore digs as itself, the fold drive's and a first fold's.
         Bill fold = FoldOre(items);
@@ -123,7 +135,7 @@ public partial class SystemsTest
     // ---- 12. Proof: dig the drives' ore where it lies and make them ------------------------------------------------------
 
     /// <summary>
-    /// On fresh systems: an advanced constructor, the warp drive, warp cells for a first jump and the fold drive's warp
+    /// On fresh systems: a Fabricator T1 (it makes both first drives: owner, 4 Dec), the warp drive, warp cells for a first jump and the fold drive's warp
     /// coils, all from ore dug out of an airless world's own ground at the game's resolution; then the fold drive and fold
     /// crystal for a first jump from the system's smallest high-gravity world, the coils carried there. Dug as the sleeper's
     /// tool digs (an ore cell gives its body's ore, a rock cell stone) and made by the constructors' own queues. Each world
@@ -133,19 +145,20 @@ public partial class SystemsTest
     {
         ItemCatalogue items = GameData.Shared.Items;
         int coils = items.Blocks.For("fold-drive-t1")["warp-coil"];
+        (string, int) caps = (Banks["fold-drive-t1"].Id, Banks["fold-drive-t1"].Count); // (one ship's bank, the fold's: it starts the warp too)
         foreach (StarSystem s in systems)
         {
             Orbiter moon = s.Bodies.Where(b => b.Spec is { Airless: true }).MinBy(b => b.Spec.WidthKm), heavy = s.Bodies.Where(b => b.Spec is { HighGravity: true }).MinBy(b => b.Spec.WidthKm);
             var hold = new SharedStorage(items, "moon", 1e9);
-            Bill want = items.Graph.Expand(Bill.Of(("fabricator-t3", 1), ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils))).Leaves;
+            Bill want = items.Graph.Expand(Bill.Of(("fabricator-t1", 1), ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils), caps)).Leaves;
             string lacked = Mine(moon.Spec, want, hold, out Bill dug);
-            bool made = lacked == null && Make(items, hold, "large", ("fabricator-t3", 1)) && Make(items, hold, "advanced", ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils));
-            Check(made, $"proof: dug out of {moon.Name} ({moon.Spec}): {dug}; made from it an advanced constructor, a warp drive, {FirstJumpCells} warp cells and the fold drive's {coils} warp coils{(lacked != null ? $" (short of {lacked})" : "")}");
+            bool made = lacked == null && Make(items, hold, "survival", ("fabricator-t1", 1)) && Make(items, hold, "small", ("warp-drive-t1", 1), ("warp-cell", FirstJumpCells), ("warp-coil", coils), caps);
+            Check(made, $"proof: dug out of {moon.Name} ({moon.Spec}): {dug}; made from it a Fabricator T1, a warp drive, the {caps.Item2} {caps.Item1} that start either drive, {FirstJumpCells} warp cells and the fold drive's {coils} warp coils{(lacked != null ? $" (short of {lacked})" : "")}");
 
             var there = new SharedStorage(items, "heavy", 1e9);
             there.TryAdd(Bill.Of(("warp-coil", coils)));
             lacked = Mine(heavy.Spec, FoldOre(items), there, out dug);
-            made = lacked == null && Make(items, there, "advanced", ("fold-drive-t1", 1), ("fold-crystal", FirstFoldCrystal));
+            made = lacked == null && Make(items, there, "small", ("fold-drive-t1", 1), ("fold-crystal", FirstFoldCrystal));
             Check(made, $"proof: dug out of {heavy.Name} ({heavy.Spec}, {heavy.Spec.GravityScale} g): {dug}; made from it, with the coils from the moon, a fold drive and {FirstFoldCrystal} fold crystal{(lacked != null ? $" (short of {lacked})" : "")}");
         }
     }
