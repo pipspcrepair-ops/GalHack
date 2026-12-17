@@ -272,13 +272,14 @@ public partial class GalaxyTest : Node
                 bool warp = kind.Tags.Contains("warp_drive"), fold = kind.Tags.Contains("fold_drive");
                 sites++;
                 met.Add(warp && fold ? "both" : warp ? "warp" : fold ? "fold" : "none");
-                if ((hold["starsilver-bar"] > 0) == warp && (hold["fold-crystal"] > 0) == fold) continue;
+                bool paid = (warp ? hold["starsilver-bar"] >= 4 : hold["starsilver-bar"] == 0) && (fold ? hold["fold-crystal"] >= 3 : hold["fold-crystal"] == 0);
+                if (paid) continue;
                 wrongLoot++;
                 firstWrong ??= $"{kind.Id} on orbit seed {at}: {hold}";
             }
         }
         Check(met.SetEquals(new[] { "both", "warp", "none" }) && wrongLoot == 0,
-            met.SetEquals(new[] { "both", "warp", "none" }) ? $"#746: every default-theme derelict's hold carries starsilver if its kind had a warp drive and fold crystal if a fold drive, and neither otherwise ({wrongLoot} of {sites} not{(firstWrong != null ? ", first " + firstWrong : "")})"
+            met.SetEquals(new[] { "both", "warp", "none" }) ? $"#746: every default-theme derelict's hold carries 4 starsilver bars or more if its kind had a warp drive and 3 fold crystals or more if a fold drive, and neither otherwise ({wrongLoot} of {sites} not{(firstWrong != null ? ", first " + firstWrong : "")})"
                 : $"#746: SET-UP MISS, wrecks with both drives, a warp drive only and none not all met in 64 fresh default-theme orbits (met: {string.Join(", ", met)})");
     }
 

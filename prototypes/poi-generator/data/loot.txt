@@ -56,8 +56,8 @@ gold-ore            uncommon  ore,mine                   Gold ore
 fold-crystal        rare      science,alien,ship,wreck   Fold crystal
 emberite            rare      industry,volcanic          Refined emberite
 starsilver-bar      rare      metal,vault                Starsilver bar
-field-emitter       rare      tech,science               Field emitter
-warp-coil           rare      ship,tech                  Warp coil
+field-emitter       rare      tech,science,military,vault,reactor Field emitter
+warp-coil           rare      ship,tech,industry,military Warp coil
 fusion-core         rare      ship,industry,reactor      Fusion core
 fusion-cell         rare      reactor,fuel               Fusion cell
 plasma-charge       rare      military,ammo              Plasma charge
