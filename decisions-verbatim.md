@@ -572,3 +572,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the sheets for solar, gyro and hover, one look per tier, and the new sides of the landing gear, lights, ladder, teleporters and cryopod (17 Dec, in the designer's session): "Yes, all good"
 - On the engine (17 Dec): "Would it be cheap to add Contact Shadows?"; told they come with Godot 4.8: "When do you think we should upgrade to 4.8?"; told after 4.8.1 and just before the fog and clouds job, and asked "Put the 4.8 upgrade on the list there?": "Yes, add it"
 - On the cryopod's front signs, seen through the lid on its back wall, asked whether to keep them there or put them on the glass (17 Dec, in the designer's session): "Put on the glass"; then, to Planning: "Put them about chest height"
+- On the harvesters (17 Dec): "All the harvester tiers have to be twice as long as they already are"
