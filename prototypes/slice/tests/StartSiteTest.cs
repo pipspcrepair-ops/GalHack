@@ -253,7 +253,7 @@ public partial class StartSiteTest : Node
     static float Water(PlanetSurface.World.PlanetWorld w, List<(double X, double Z)> block) => block.Select(p =>
     {
         Planets.Gen.GroundSample g = w.Source.Sampler.Sample(p.X, p.Z, 1);
-        return MathF.Max(w.Map.IsSea(p.X, p.Z) ? w.Source.WaterLevel : float.NegativeInfinity, g.InRiver ? g.RiverLevel - Planets.Gen.SurfaceSampler.RiverDrop : float.NegativeInfinity);
+        return MathF.Max(w.Map.IsSea(p.X, p.Z) ? w.Source.WaterLevel : float.NegativeInfinity, g.InWater ? g.Level - Planets.Gen.SurfaceSampler.RiverDrop : float.NegativeInfinity);
     }).Max();
 
     /// <summary>The checks on a built world's bunker: sited within a second, on dry land with nothing laid meeting its block, its floor above the water, and its block standing in the built ground.</summary>

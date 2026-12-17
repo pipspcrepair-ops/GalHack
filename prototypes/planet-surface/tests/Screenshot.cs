@@ -376,11 +376,11 @@ public partial class Screenshot : Node
             int best = -1, most = 0;
             for (int k = 0; k < map.Count; k++)
             {
-                if (map.Land[k] != (byte)kind) continue;
+                if (map.Biome[k] != (byte)kind) continue;
                 int near = 0;
                 for (int j = -4; j <= 4; j++)
                     for (int i = -4; i <= 4; i++)
-                        if (map.Land[map.Index(k % map.Width + i, k / map.Width + j)] == (byte)kind) near++;
+                        if (map.Biome[map.Index(k % map.Width + i, k / map.Width + j)] == (byte)kind) near++;
                 if (near > most) (most, best) = (near, k);
             }
             if (best >= 0) At(kind.ToString().ToLowerInvariant(), map.CellX(best % map.Width), map.CellY(best / map.Width) + 40, 0f);

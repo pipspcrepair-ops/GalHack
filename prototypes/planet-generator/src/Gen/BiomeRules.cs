@@ -59,7 +59,6 @@ static class BiomeRules
         LiquidKind kind = Liquids.Get(liquid);
         Ladder ladder = Pined(map.Climate, Floored(map.Climate, LadderOf(map.Climate)));
         // Snow where the world's liquid falls and freezes: its own snow, a dead world's snowfield.
-        double snowLine = kind.Falls ? Math.Min(SnowC, kind.FreezeC) : double.NegativeInfinity;
         Biome snow = spec.Life == Life.None ? Biome.Snowfield : Biome.Snow;
         Biome rock = RockOf(spec), shore = liquid == Liquid.Lava ? Biome.Obsidian : kind.Falls ? Biome.Beach : Biome.SaltFlat;
         for (int k = 0; k < map.Count; k++)
@@ -70,35 +69,34 @@ static class BiomeRules
             if ((flags & CellFlags.Water) != 0) biome = Sea(liquid, map.Elevation[k], c);
             else
             {
-                bool frozen = c < snowLine;
+                bool frozen = Frozen(map, k);
                 int band = 0;
                 while (band < ladder.Lines.Length && c >= ladder.Lines[band]) band++;
                 biome = frozen ? map.Humidity[k] >= SnowH ? snow : Biome.Frost : ladder.Bands[band];
                 if (map.Slope[k] > SteepSlope) biome = frozen ? Biome.BlueIce : rock;
                 else if (!frozen && (flags & CellFlags.Coast) != 0 && map.AboveSea(k) < 3.5f) biome = shore;
-                else if (!frozen && Waterlogged(map, k)) biome = Wetland(map, k, biome);
             }
             map.Land[k] = (byte)biome;
-            if ((flags & (CellFlags.River | CellFlags.Riparian)) != 0 && BankOf(map, k) is Biome bank) biome = bank;
+            if ((flags & CellFlags.Wetland) != 0) biome = WetlandOf(map, k);
+            else if ((flags & (CellFlags.River | CellFlags.Riparian)) != 0 && BankOf(map, k) is Biome bank) biome = bank;
             map.Biome[k] = (byte)biome;
         }
     }
 
-    /// <summary>Ground this wet (<see cref="WorldMap.Wetness"/>) and no steeper than this stands waterlogged.</summary>
-    const float LoggedWet = 0.5f, LoggedSlope = 0.06f;
-
-    static bool Waterlogged(WorldMap map, int k) => map.Wetness[k] >= LoggedWet && map.Slope[k] < LoggedSlope;
+    /// <summary>Whether a cell's ground is frozen the year round: what falls there lasts as snow, and no water stands.</summary>
+    public static bool Frozen(WorldMap map, int k) => Liquids.Get(map.Spec.Sea.Liquid) is { Falls: true } kind && map.Temperature[k] < Math.Min(SnowC, kind.FreezeC);
 
     /// <summary>
-    /// What waterlogged ground is, by its facts (owner, 16 Dec: "This should permit marsh, bogs and swamps to form naturally due to an
+    /// What a wetland by a cell is, by its facts (owner, 16 Dec: "This should permit marsh, bogs and swamps to form naturally due to an
     /// intersection between systems"): bare mud with no life, spore marsh under alien life; under native life bog where too cold for
-    /// broadleaf trees, swamp where its own ground grows a forest, else open marsh.
+    /// broadleaf trees, swamp where the world is wet enough for its ground to grow a forest, else open marsh. Asked of any cell, as a
+    /// wetland's edge wanders off its own.
     /// </summary>
-    static Biome Wetland(WorldMap map, int k, Biome ground) => map.Spec.Life switch
+    public static Biome WetlandOf(WorldMap map, int k) => map.Spec.Life switch
     {
         Life.None => Biome.Mud,
         Life.Alien => Biome.SporeMarsh,
-        _ => map.Temperature[k] < PineC ? Biome.Bog : ground is Biome.Forest or Biome.Rainforest or Biome.Jungle ? Biome.Swamp : Biome.Marsh,
+        _ => map.Temperature[k] < PineC ? Biome.Bog : ClimateWords.WaterIndex(ClimateWords.WaterOf(map.Spec.Water)) >= 3 ? Biome.Swamp : Biome.Marsh,
     };
 
     /// <summary>
@@ -107,11 +105,9 @@ static class BiomeRules
     /// </summary>
     public static Biome? BankOf(WorldMap map, int k)
     {
-        LiquidKind kind = Liquids.Get(map.Spec.Sea.Liquid);
-        if ((kind.Falls && map.Temperature[k] < Math.Min(SnowC, kind.FreezeC)) || map.Slope[k] >= 0.6f) return null;
+        if (Frozen(map, k) || map.Slope[k] >= 0.6f) return null;
         if (map.Spec.Sea.Liquid == Liquid.Lava) return Biome.Obsidian;
         if (map.Spec.Life == Life.None) return null;
-        if (Waterlogged(map, k)) return Wetland(map, k, (Biome)map.Land[k]);
         return map.Spec.Life == Life.Alien ? Biome.GlowMoss : Biome.Riverbank;
     }
 

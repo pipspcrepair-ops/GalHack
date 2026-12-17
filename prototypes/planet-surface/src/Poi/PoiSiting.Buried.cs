@@ -562,7 +562,7 @@ public static partial class PoiSiting
                     var p = new N.Vector3(site.Origin.X + dx, 0f, site.Origin.Z + dz);
                     double x = Mathx.WrapX(p.X, _w), z = Mathx.Wrap(p.Z, _h);
                     GroundSample g = _laid.Ground(x, z, 1);
-                    float water = MathF.Max(_map.IsSea(x, z) ? _sea : float.NegativeInfinity, g.InRiver ? g.RiverLevel - SurfaceSampler.RiverDrop : float.NegativeInfinity);
+                    float water = MathF.Max(_map.IsSea(x, z) ? _sea : float.NegativeInfinity, g.InWater ? g.Level - SurfaceSampler.RiverDrop : float.NegativeInfinity);
                     if (water > top && (site.Over(p, PlanetTerrainSource.FloodReach) || TerrainStamp.Raised(block, g.Height, p.X, p.Z, _w, _h) != g.Height)) top = water;
                 }
                 if (top == most) return site;

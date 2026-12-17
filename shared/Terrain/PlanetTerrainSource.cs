@@ -308,7 +308,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
         // the sea is drawn the land stands clear of the water. Inside, it eases back to its own height by the
         // map's own coast, so where the land dips at the sea's drawn edge it makes the shore by its own shape
         // (lifted most where the edge is), not along the mask's.
-        if (h < WaterLevel + ShoreRise && !s.InRiver)
+        if (h < WaterLevel + ShoreRise && !s.InWater)
         {
             float clear = Math.Clamp(1f - (Map.Sample(Map.SeaDepth, x, z) - WorldMap.SeaFrom) / -WorldMap.SeaFrom, 0f, 1f);
             h += (WaterLevel + ShoreRise - h) * clear;
@@ -448,7 +448,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     public const float ShoreRise = 0.1f;
 
     /// <summary>
-    /// The water over a column, if it holds any: a river's surface in its channel, or the sea at
+    /// The water over a column, if it holds any: a river's surface in its channel, a wetland's in its pools, or the sea at
     /// sea level where the sea is drawn (<see cref="WorldMap.IsSea"/>), wherever the ground there is
     /// lower; exactly where that water is drawn. Water is a volume: everything under the surface and
     /// over the ground. Decided by the generator (and stamps) alone, never by digging, as
@@ -459,14 +459,14 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     /// <summary>The same water over a ground sample taken at any spacing (a coarser one is cheaper).</summary>
     public bool WaterOver(GroundSample g, double x, double z, out float surface)
     {
-        surface = g.RiverLevel - SurfaceSampler.RiverDrop;
-        if (g.InRiver && surface > g.Height) return true;
+        surface = g.Level - SurfaceSampler.RiverDrop;
+        if (g.InWater && surface > g.Height) return true;
         surface = WaterLevel;
         return g.Height < WaterLevel && Map.IsSea(x, z);
     }
 
-    /// <summary>Ground too wet to set anything on: a river's channel, or under <paramref name="clear"/> metres over its sea.</summary>
-    public bool Wet(GroundSample g, float clear) => g.InRiver || g.Height < WaterLevel + clear;
+    /// <summary>Ground too wet to set anything on: a river's channel, a wetland, or under <paramref name="clear"/> metres over its sea.</summary>
+    public bool Wet(GroundSample g, float clear) => g.InWater || g.Boggy || g.Height < WaterLevel + clear;
 
     /// <summary>
     /// How far from a floor water may lie and still be drawn over it, m. A river's sheet runs on in under its banks so the

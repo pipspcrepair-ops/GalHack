@@ -7,7 +7,7 @@ using static GalHack.Testing.Checks;
 
 namespace Planets;
 
-/// <summary>Wetlands and banks: where waterlogged ground lies, and how wide the banks are on the ground.</summary>
+/// <summary>Wetlands and banks: where waterlogged ground lies, the water standing in it, and how wide the banks are on the ground.</summary>
 public partial class GenTest
 {
     /// <summary>The wetlands of many worlds: what kinds turn up, and whether any lies where its facts don't allow it.</summary>
@@ -16,7 +16,9 @@ public partial class GenTest
         static readonly Biome[] Kinds = { Biome.Swamp, Biome.Marsh, Biome.Bog, Biome.SporeMarsh, Biome.Mud };
         readonly Dictionary<Biome, (int Worlds, int Cells, int Away)> _seen = Kinds.ToDictionary(b => b, _ => (0, 0, 0));
         int _worlds, _wrong;
-        string _first;
+        string _first, _hang;
+        readonly Dictionary<Biome, (int Points, int Wet, int Deep, float Sum)> _water = Kinds.ToDictionary(b => b, _ => (0, 0, 0, 0f));
+        int _edges, _hung;
 
         public void Count(WorldMap map)
         {
@@ -25,7 +27,7 @@ public partial class GenTest
             double frozen = Math.Min(-10, Liquids.Get(map.Spec.Sea.Liquid).FreezeC);   // the game's frozen line, or its liquid's own where that is colder
             for (int k = 0; k < map.Count; k++)
             {
-                var b = (Biome)map.Land[k];
+                var b = (Biome)map.Biome[k];
                 if (!_seen.TryGetValue(b, out var n)) continue;
                 _seen[b] = (n.Worlds + (here.Add(b) ? 1 : 0), n.Cells + 1, n.Away + (map.Has(k, CellFlags.River | CellFlags.Riparian | CellFlags.Coast) ? 0 : 1));
                 bool own = map.Spec.Life switch { Life.None => b == Biome.Mud, Life.Alien => b == Biome.SporeMarsh, _ => b is Biome.Swamp or Biome.Marsh or Biome.Bog };
@@ -35,11 +37,47 @@ public partial class GenTest
             }
         }
 
+        /// <summary>The water of some of a world's wetlands, on the ground: how much of each is under it, how deep, and whether any edge of it stands over the land beside it.</summary>
+        public void Stand(WorldMap map, Rng rng)
+        {
+            int[] cells = Enumerable.Range(0, map.Count).Where(k => _water.ContainsKey((Biome)map.Biome[k])).ToArray();
+            if (cells.Length == 0) return;
+            var surface = new SurfaceSampler(map);
+            for (int n = 0; n < 1500; n++)
+            {
+                int k = cells[(int)(rng.Float() * cells.Length) % cells.Length];
+                double x = (k % map.Width + rng.Float()) * map.CellSize, y = (k / map.Width + rng.Float()) * map.CellSize;
+                GroundSample g = surface.Sample(x, y, 1);
+                float top = g.Level - SurfaceSampler.RiverDrop, depth = g.InWater ? Math.Max(0f, top - g.Height) : 0f;
+                if (g.Boggy)
+                {
+                    var b = (Biome)map.Biome[k];
+                    var w = _water[b];
+                    _water[b] = (w.Points + 1, w.Wet + (depth > 0f ? 1 : 0), w.Deep + (depth > 1.4f ? 1 : 0), w.Sum + depth);
+                }
+                if (depth <= 0f) continue;
+                // A step on from water the ground stands out of it, or is under it too, or under the sea's.
+                GroundSample o = surface.Sample(x + 1, y, 1);
+                if (o.InWater) continue;
+                _edges++;
+                if (o.Height >= top - 0.12f || map.IsSea(Mathx.WrapX(x + 1, map.WidthMeters), y)) continue;
+                _hung++;
+                _hang ??= $"{(Biome)map.Biome[k]} on {map.Spec} at {x:F0},{y:F0}: its water {top - o.Height:F2} m over the ground a metre on";
+            }
+        }
+
         public void Judge()
         {
             string All() => string.Join(", ", _seen.Select(s => $"{s.Key} on {s.Value.Worlds} ({s.Value.Cells} cells, {s.Value.Away} away from any water)"));
             Check(_seen.Values.All(s => s.Worlds > 0 && s.Away > 0), $"every wetland forms somewhere over {_worlds} fresh worlds, and away from rivers too: {All()}");
             Check(_wrong == 0, $"no wetland lies on steep, frozen or dry ground, or under another life's world: {_wrong} cells{(_first == null ? "" : $", first {_first}")}");
+            string Water() => string.Join(", ", _water.Where(w => w.Value.Points > 0).Select(w => $"{w.Key} {w.Value.Wet / (float)w.Value.Points:P0} under water, {w.Value.Sum / Math.Max(1, w.Value.Wet):F1} m deep, {w.Value.Deep / (float)Math.Max(1, w.Value.Wet):P0} of it past wading"));
+            float Share(Biome b) => _water[b].Wet / (float)Math.Max(1, _water[b].Points);
+            var held = _water.Where(w => w.Value.Points >= 300).ToList();
+            Check(held.Count > 0 && held.All(w => Share(w.Key) is > 0.1f and < 0.85f && w.Value.Deep < w.Value.Wet * 0.4f), $"every kind of wetland holds standing water, with ground between, most of it shallow enough to wade: {Water()}");
+            if (_water[Biome.Bog].Points >= 300 && _water[Biome.Swamp].Points >= 300)
+                Check(Share(Biome.Swamp) > Share(Biome.Bog) * 1.3f, $"a swamp is more water than a bog, which is mostly growth: {Share(Biome.Swamp):P0} against {Share(Biome.Bog):P0}");
+            Check(_hung <= _edges / 200, $"no wetland's water stands over the dry ground at its edge: {_hung} of {_edges} edges{(_hang == null ? "" : $", first {_hang}")}");
         }
     }
 
@@ -63,12 +101,16 @@ public partial class GenTest
                     bool In(float m, out double x, out double y)
                     {
                         (x, y) = (Mathx.WrapX(r.X[p] - dy / len * m, map.WidthMeters), Mathx.Wrap(r.Y[p] + dx / len * m, map.HeightMeters));
-                        return surface.Sample(x, y, 1).InRiver;
+                        return surface.Sample(x, y, 1).InWater;
                     }
                     // The river is drawn up to its meander off its line: find its far edge, then its bank's end.
                     float edge = float.NaN;
                     for (float m = -75f; m <= 75f; m++) if (In(m, out _, out _)) edge = m;
                     if (float.IsNaN(edge)) continue;
+                    // Its bank's whole width only where the ground beside it lies low: a rise over the water ends it sooner.
+                    (double lx, double ly) = Ground(edge + SurfaceSampler.BankWidth(r.Width[p]) * 1.2f);
+                    GroundSample far = surface.Sample(lx, ly, 2);
+                    if (far.Boggy || map.Sample(map.Elevation, lx, ly) - map.Spec.Sea.Level - r.Level[p] > 1.5f) continue;
                     float end = edge;
                     for (float m = edge + 1f; m <= edge + 90f && surface.Bank(Ground(m).X, Ground(m).Y) > 0.5f; m++) end = m;
                     _walks.Add(((int)(map.WidthMeters / 1000), r.Width[p], end - edge));

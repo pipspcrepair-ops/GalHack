@@ -24,6 +24,9 @@ uniform vec3 deep : source_color = vec3(0.02, 0.12, 0.2);
 uniform bool lava = false;
 uniform float glow = 0.0;
 uniform vec3 shine : source_color = vec3(0.0); // what the life in a glowing sea shines with
+// A wetland's still water (its sheet's vertex colours say where, FarBuilder): the mud its shallows show, and the skin that grows over it.
+uniform vec3 mire : source_color = vec3(0.12, 0.1, 0.08);
+uniform vec3 skin : source_color = vec3(0.4, 0.5, 0.12);
 uniform float daylight = 1.0;   // how lit the underside is from above
 uniform float rain = 0.0;       // what's falling where the camera is
 uniform vec3 rim = vec3(0.0, 0.0, -1.0);  // the sea ends with the land's own mesh: see past_rim
@@ -132,12 +135,30 @@ void fragment() {
 		}
 		// Ripples a pixel can't hold beat against the screen as rings across the whole sea: they lie down with distance.
 		g *= 1.0 - smoothstep(120.0, 700.0, length(wpos - CAMERA_POSITION_WORLD));
+		float still = sea ? 0.0 : COLOR.r;
+		g *= 1.0 - 0.85 * still;
 		vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = mix(shallow, deep, smoothstep(0.0, 0.6, depth));
 		ROUGHNESS = 0.06;
 		METALLIC = 0.0;
 		SPECULAR = 0.5;
+		if (still > 0.0) {
+			// Dark to the eye where it is deep, the mud of its bed where it is shallow: what grows and rots in it stains it.
+			float over = COLOR.g * 2.0;
+			ALBEDO = mix(ALBEDO, mix(mire, deep * 0.35, smoothstep(0.02, 0.5, over)), still);
+			// Its skin: small floating growth, thick in the shallows and the lee, broken where it is deep, never glossy.
+			float patches = pnoise(vec3(p.x * 0.07, 0.0, p.y * 0.07), planet_size * 0.07) * 0.6
+				+ pnoise(vec3(p.x * 0.45, 3.0, p.y * 0.45), planet_size * 0.45) * 0.28
+				+ pnoise(vec3(p.x * 3.0, 7.0, p.y * 3.0), planet_size * 3.0) * 0.12;
+			float bare = mix(0.44, 0.66, smoothstep(0.1, 1.0, over)) + 0.2 * (1.0 - COLOR.b);
+			float green = smoothstep(bare - 0.015, bare + 0.015, patches) * still * step(0.01, COLOR.b);
+			float grain = pnoise(vec3(p.x * 9.0, 11.0, p.y * 9.0), planet_size * 9.0);
+			ALBEDO = mix(ALBEDO, skin * (0.7 + 0.6 * grain), green);
+			ROUGHNESS = mix(ROUGHNESS, 0.9, green);
+			SPECULAR = mix(SPECULAR, 0.15, green);
+			NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), green));
+		}
 		if (glow > 0.0) EMISSION = shine * glow * 0.3;
 		EMISSION += vec3(0.8, 0.88, 0.95) * splash * 0.5 * daylight;
 	}

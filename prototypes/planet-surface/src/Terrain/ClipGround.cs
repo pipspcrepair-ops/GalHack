@@ -519,8 +519,8 @@ public sealed partial class ClipGround : Node3D
             {
                 GroundSample sample = source.Ground(x0 + (i - 1) * s, z0 + (j - 1) * s, s);
                 h[j * g + i] = sample.Height;
-                water[j * g + i] = sample.RiverLevel;
-                wet[j * g + i] = sample.InRiver;
+                water[j * g + i] = sample.Level;
+                wet[j * g + i] = sample.InWater;
             }
             int span = (N - 1) * (int)s;
             FarBuilder.Surface surface = FarBuilder.Shape(grid, span, span, s, x0, z0, h, wet, source, palette, Margin);

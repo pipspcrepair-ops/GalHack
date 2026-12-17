@@ -57,4 +57,5 @@ public static class CellFlags
     public const byte Riparian = 1 << 2;   // land on a river's or a lake's bank
     public const byte Lake = 1 << 3;       // beside Water: the water is a lake's, too small a body for a beach
     public const byte Coast = 1 << 4;      // land next to the sea
+    public const byte Wetland = 1 << 5;    // waterlogged land that holds standing water (WorldMap.WaterTable)
 }

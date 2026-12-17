@@ -16,6 +16,7 @@ namespace Planets.Gen;
 static class Hydrology
 {
     const float FillGradient = 0.01f; // metres per cell across filled pits
+    const float PitDepth = 0.1f;      // filled deeper than this a cell lies in a pit, not on a flat the fill only tilted
     static readonly int[] DI = { 1, -1, 0, 0, 1, 1, -1, -1 };
     static readonly int[] DJ = { 0, 0, 1, -1, 1, -1, 1, -1 };
     static readonly float[] Step = { 1f, 1f, 1f, 1f, 1.41421356f, 1.41421356f, 1.41421356f, 1.41421356f };
@@ -23,7 +24,7 @@ static class Hydrology
     /// <summary>What the rivers' making knows of every cell, rivers or not, for its wetness (<see cref="Wetness"/>).</summary>
     /// <param name="Catchment">the land draining through it, km² by its rain</param>
     /// <param name="Waterline">the level of the first water down its stream, m over the sea</param>
-    /// <param name="Hollow">how deep it lies under the rim its water must rise to, m: a pit the land drains into</param>
+    /// <param name="Hollow">how deep it lies under the rim its water must rise to, m: a pit the land drains into (none where a river runs through the pit, which its gorge drains)</param>
     public readonly record struct Drainage(float[] Catchment, float[] Waterline, float[] Hollow);
 
     public static Drainage Run(WorldMap map, float[] rain, float[] riverArea = null)
@@ -103,12 +104,15 @@ static class Hydrology
         }
         // The first water down each cell's stream (downstream cells come first), and the pits, as the land lies before the channels are cut.
         float[] waterline = new float[n], hollow = new float[n];
+        var drained = new bool[n];
         for (int r = 0; r < reached; r++)
         {
             int c = order[r], down = map.Downstream[c];
             waterline[c] = map.Has(c, CellFlags.River) ? map.RiverLevel[c] : down >= 0 ? waterline[down] : elevation[c];
             hollow[c] = filled[c] - elevation[c];
+            drained[c] = hollow[c] > PitDepth && (map.Has(c, CellFlags.River) || down >= 0 && drained[down]);
         }
+        for (int k = 0; k < n; k++) if (drained[k]) hollow[k] = 0f;
         for (int k = 0; k < n; k++)
         {
             map.SeaDepth[k] = -elevation[k];

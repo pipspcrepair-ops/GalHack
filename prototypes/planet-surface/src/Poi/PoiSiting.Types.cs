@@ -121,7 +121,7 @@ public static partial class PoiSiting
                         {
                             int c = (j * f + b) * map.Width + i * f + a;
                             t += map.Elevation[c];
-                            if (map.AboveSea(c) < 2.5f || map.RiverFlow[c] > 0f && Hydrology.RiverWidth(map, map.RiverFlow[c]) > Culvert) isWet[j * W + i] = true;
+                            if (map.AboveSea(c) < 2.5f || map.Has(c, CellFlags.Wetland) || map.RiverFlow[c] > 0f && Hydrology.RiverWidth(map, map.RiverFlow[c]) > Culvert) isWet[j * W + i] = true;
                         }
                     mean[j * W + i] = t / (f * f);
                 }
@@ -385,7 +385,7 @@ public static partial class PoiSiting
             {
                 double sx = Mathx.WrapX(cx0 + core.W * i / (nx - 1), width), sz = cz0 + core.D * k / (nz - 1);
                 GroundSample g = bare.Sampler.Sample(sx, sz, 2);
-                if (g.Height < bare.WaterLevel + 2.5f || g.InRiver && Wide(bare.Map, sx, sz)) return (0, 0, 0, Reject.Wet);
+                if (g.Height < bare.WaterLevel + 2.5f || g.Boggy || g.InWater && Wide(bare.Map, sx, sz)) return (0, 0, 0, Reject.Wet);
                 h[k * nx + i] = g.Height;
             }
         for (int i = 0; i <= 8; i++)

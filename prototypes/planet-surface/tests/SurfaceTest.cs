@@ -229,7 +229,7 @@ public partial class SurfaceTest : Node
             double wx = Mathx.WrapX(cx + 0.5, w.Width), wz = Mathx.Wrap(cz + 0.5, w.Height);
             natural = w.Source.NaturalHeight(wx, wz);
             bool stamped = w.Source.StampWeight(wx, wz) > 0f || Math.Abs(w.Source.SurfaceHeight(wx, wz) - natural) > 0.001f;
-            return !stamped && !w.Source.Sampler.Sample(wx, wz, 1).InRiver && w.Source.CellDensity(cx, (int)MathF.Floor(natural - 0.5f), cz) > 0f;
+            return !stamped && !w.Source.Sampler.Sample(wx, wz, 1).InWater && w.Source.CellDensity(cx, (int)MathF.Floor(natural - 0.5f), cz) > 0f;
         }
         for (int k = 0; k < 300; k++)
         {

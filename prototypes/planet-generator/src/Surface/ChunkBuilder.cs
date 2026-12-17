@@ -52,8 +52,8 @@ static class ChunkBuilder
             GroundSample s = pal.Sampler.Sample(x0 + (i - 1) * step, z0 + (j - 1) * step, step);
             int k = j * g + i;
             height[k] = s.Height;
-            level[k] = s.RiverLevel;
-            river[k] = s.InRiver;
+            level[k] = s.Level;
+            river[k] = s.InWater;
         }
 
         int skirt = 4 * n;

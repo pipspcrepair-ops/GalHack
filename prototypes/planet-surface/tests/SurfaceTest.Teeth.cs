@@ -137,7 +137,7 @@ public partial class SurfaceTest
             for (int i = 0; i < g; i++)
             {
                 GroundSample s = w.Source.Ground(x0 + (i - 1) * _step, z0 + (j - 1) * _step, _step);
-                (height[j * g + i], river[j * g + i]) = (s.Height, s.InRiver);
+                (height[j * g + i], river[j * g + i]) = (s.Height, s.InWater);
             }
             return _chunks[(fx, fz)] = FarBuilder.Shape(grid, span, span, _step, x0, z0, height, river, w.Source, w.Palette, 0);
         }

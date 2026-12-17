@@ -586,6 +586,7 @@ public partial class SurfaceZone : Node3D
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea_map"), _seaMap ??= Planet.SeaTexture());
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea_mask"), Planets.Gen.WorldMap.SeaFrom);
         water.SetShaderParameter(PlanetSurface.Fx.Names.Of("sea"), sea);
+        Planet.StillWater(water);
         return water;
     }
 

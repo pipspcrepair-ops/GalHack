@@ -371,6 +371,13 @@ public sealed partial class PlanetWorld
     public float? WaterSurfaceAt(Vector3 p) =>
         !Look.Lava && Source.WaterSurfaceAt(Mathx.WrapX(p.X, Width), Mathx.Wrap(p.Z, Height), out float surface) ? surface : null;
 
+    /// <summary>What a wetland's still water shows on this world: its mud, and the skin its own green grows over it.</summary>
+    public void StillWater(ShaderMaterial water)
+    {
+        water.SetShaderParameter(Fx.Names.Of("mire"), C(Palette.Mire));
+        if (Flora?.Book.Verdure is { } v) water.SetShaderParameter(Fx.Names.Of("skin"), new Color(v.R * 1.25f, v.G * 1.35f, v.B * 0.9f));
+    }
+
     /// <summary>
     /// The sea mask for the water shader: the map's sea depth per cell (<see cref="WorldMap.SeaDepth"/>,
     /// negative on land), one texel a cell, so the shader's filtered read is the very bilinear blend the

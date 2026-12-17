@@ -114,6 +114,7 @@ public static class PlanetGenerator
         {
             map.Elevation[k] += level;
             map.RiverLevel[k] += level;
+            if (map.Has(k, CellFlags.Wetland)) map.WaterTable[k] += level;
             if (!map.Has(k, CellFlags.Water)) land++;
         }
         map.LandFraction = land / (float)n;

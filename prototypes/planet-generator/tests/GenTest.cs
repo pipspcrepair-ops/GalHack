@@ -324,7 +324,7 @@ public partial class GenTest : Node
                             for (double dx = -120; dx <= 120; dx += 1)
                             {
                                 GroundSample g = sampler.Sample(x + dx, seam + side * 0.5, 1);
-                                if (!g.InRiver || g.Height >= g.RiverLevel) continue;
+                                if (!g.InWater || g.Height >= g.Level) continue;
                                 carved++;
                                 break;
                             }
@@ -598,6 +598,7 @@ public partial class GenTest : Node
                 while (spec.Airless);
                 WorldMap map = PlanetGenerator.Generate(spec);
                 wet.Count(map);
+                if (s < 4) wet.Stand(map, new Rng(Hash.Of(map.Spec.Seed, 0x706F6F6C)));
                 if (s < 3) banks.Walk(map);
                 float[] f = Form(map, out Oklab? land);
                 worlds.Add((spec, ClimateWords.LabelOf(map.Climate.BaseC), f));

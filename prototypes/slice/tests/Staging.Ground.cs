@@ -51,7 +51,7 @@ public sealed partial class Staging
                 Vector3 p = start + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * r;
                 double cx = Planets.Gen.Mathx.WrapX(p.X, W), cz = Planets.Gen.Mathx.Wrap(p.Z, H);
                 if (road == null && source.OnRoad(cx, cz, out _)) road = p;
-                if (river == null && source.Ground(cx, cz, 4).InRiver) river = p;
+                if (river == null && source.Ground(cx, cz, 4).InWater) river = p;
             }
 
         var views = new List<(string Tag, Vector3 Eye, Vector3 At, double Time)>

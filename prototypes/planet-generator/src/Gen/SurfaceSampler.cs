@@ -4,21 +4,23 @@ using System.Collections.Generic;
 namespace Planets.Gen;
 
 /// <summary>
-/// One fine terrain sample: ground height and, if a river runs here, its surface. Bank is the
-/// height the ground must keep here for the river beside it to stay in its bed, stamps or no stamps.
+/// One fine terrain sample: ground height and the level of the water on the land by it, a river's or a wetland's (its surface stands
+/// <see cref="SurfaceSampler.RiverDrop"/> under that), and whether the point is in that water. Bank is the height the ground must keep
+/// here for the river beside it to stay in its bed, stamps or no stamps. Boggy: a wetland's ground, in its pools or between them.
 /// </summary>
-public readonly record struct GroundSample(float Height, float RiverLevel, bool InRiver, float Bank = float.NegativeInfinity);
+public readonly record struct GroundSample(float Height, float Level, bool InWater, float Bank = float.NegativeInfinity, bool Boggy = false);
 
 /// <summary>
 /// Fine-detail terrain for the area around the player, sampled on demand at 1-2 m. It evaluates
-/// the same TerrainModel as the world map at a finer spacing (so the extra octaves appear), then
-/// cuts river channels along the map's smoothed river polylines. Thread-safe: chunk builders
+/// the same TerrainModel as the world map at a finer spacing (so the extra octaves appear), cuts its
+/// wetlands' pools and channels, then river channels along the map's smoothed river polylines. Thread-safe: chunk builders
 /// call it from worker threads.
 /// </summary>
 public sealed class SurfaceSampler
 {
     public readonly WorldMap Map;
     readonly TerrainModel _model;
+    readonly WetGround _wet;
 
     /// <summary>Its sea's level in the world's frame (its record's): the model and the rivers work round the waterline; every sample stands there.</summary>
     readonly float _sea;
@@ -47,6 +49,7 @@ public sealed class SurfaceSampler
     {
         Map = map;
         _model = map.Model;
+        _wet = new WetGround(map);
         _sea = map.Spec.Sea.Level;
         _width = map.WidthMeters;
         _height = map.HeightMeters;
@@ -75,7 +78,13 @@ public sealed class SurfaceSampler
     /// <summary>A bank runs this many of its river's widths out from the water each side, between these, m; a lake's runs a fixed way.</summary>
     const float BankWidths = 1.5f, BankLeast = 6f, BankMost = 60f, LakeBank = 20f;
 
-    /// <summary>How far a river's bank runs out from its drawn edge, m: with the river, and the same on every world size.</summary>
+    /// <summary>
+    /// Ground this far over its river is past its bank, m: what grows by water grows where its roots reach it (owner's diagrams, 17 Dec,
+    /// reference-photos/riparian), so a low side has a wide bank and a bluff next to none.
+    /// </summary>
+    const float BankHigh = 3.5f;
+
+    /// <summary>How far a river's bank runs out from its drawn edge over low ground, m: with the river, and the same on every world size.</summary>
     public static float BankWidth(float river) => Math.Clamp(river * BankWidths, BankLeast, BankMost);
 
     /// <summary>Whether a bank could be at a point at all (canonical metres), before the dearer <see cref="Bank"/>.</summary>
@@ -95,7 +104,7 @@ public sealed class SurfaceSampler
 
     /// <summary>
     /// How much a point is a river's or lake's bank, 1 from the water out, falling to 0 round its edge, a half at its width (canonical
-    /// metres): by its metres from the water as drawn, so a bank bends with its river.
+    /// metres): by its metres from the water as drawn, so a bank bends with its river, and by its height over it (the map's).
     /// </summary>
     public float Bank(double x, double y)
     {
@@ -108,34 +117,57 @@ public sealed class SurfaceSampler
             bank = Mathx.Smooth(LakeBank * 1.15f, LakeBank * 0.85f, over / slope);
         }
         _model.Meander(x, y, out double mx, out double my);
-        if (NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out _, out float width, out _))
+        if (NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out float level, out float width, out _))
         {
-            float reach = BankWidth(width);
-            bank = Math.Max(bank, Mathx.Smooth(reach * 1.15f, reach * 0.85f, d - width * 0.5f));
+            float reach = BankWidth(width), over = Map.Sample(Map.Elevation, x, y) - _sea - level;
+            bank = Math.Max(bank, Mathx.Smooth(reach * 1.15f, reach * 0.85f, d - width * 0.5f) * Mathx.Smooth(BankHigh * 1.3f, BankHigh * 0.7f, over));
         }
         return bank;
     }
 
-    /// <summary>The biome on the ground at a point (canonical metres) whose borders have wandered to <paramref name="cell"/>: the bank's by the water, else the land's.</summary>
+    /// <summary>How much a point (canonical metres) is wetland ground, 0 outside to 1: the same edge its water stops at. And that water's surface.</summary>
+    public float Wetland(double x, double y, out float surface) => Mathx.Smooth(WetGround.Edge - 0.05f, WetGround.Edge + 0.05f, _wet.Within(x, y, out surface));
+
+    /// <summary>Whether a wetland could reach into a cell at all.</summary>
+    public bool NearWetland(int cell) => _wet.Near(cell);
+
+    /// <summary>The biome on the ground at a point (canonical metres) whose borders have wandered to <paramref name="cell"/>: the wetland's in one, the bank's by the water, else the land's.</summary>
     public Biome BiomeAt(double x, double y, int cell) =>
         Map.Has(cell, CellFlags.Water) ? (Biome)Map.Biome[cell]
+            : Wetland(x, y, out _) > 0.5f ? BiomeRules.WetlandOf(Map, cell)
             : Bank(x, y) > 0.5f && BiomeRules.BankOf(Map, cell) is Biome bank ? bank : (Biome)Map.Land[cell];
 
     public double Width => _width;
     public double Height => Map.HeightMeters;
 
-    /// <summary>Ground and river at a point in metres. x and y may be outside the map: both wrap.</summary>
+    /// <summary>Ground and water at a point in metres. x and y may be outside the map: both wrap.</summary>
     public GroundSample Sample(double x, double y, double spacing)
     {
         x = Mathx.WrapX(x, _width);
         y = Mathx.Wrap(y, _height);
         float e = _model.Elevation(x, y, spacing, out float meander);
         _model.Meander(x, y, meander, out double mx, out double my);
-        if (!NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out float level, out float width, out float hold))
-            return new GroundSample(e + _sea, _sea, false);
+        bool river = NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out float level, out float width, out float hold);
+        float half = width * 0.5f;
+
+        // A wetland's ground, cut under its water. Beside a river its water comes to the river's own level, so its channels run out
+        // into it with no levee between; where the two stand too far apart the river runs in its bed through dry ground.
+        float within = _wet.Within(x, y, out float table), wet = 0f;
+        if (within > 0f)
+        {
+            table -= _sea;
+            float beside = river ? Mathx.Smooth(half + Reach, half, d) : 0f;
+            if (beside > 0f)
+            {
+                within *= Mathx.Lerp(1f, Mathx.Smooth(2.5f, 1.2f, Math.Abs(table - (level - RiverDrop))), beside);
+                table = Mathx.Lerp(table, level - RiverDrop, beside);
+            }
+            e = _wet.Shape(x, y, spacing, e, table, within, Drawn(x, y, e), out wet);
+        }
+        bool pool = wet > 0f && e < table;
+        if (!river) return new GroundSample(e + _sea, (within > 0f ? table + RiverDrop : 0f) + _sea, pool, Boggy: wet > 0.5f);
 
         // A rounded channel below the river surface, then banks that rise away from it.
-        float half = width * 0.5f;
         float depth = 0.8f + width * 0.09f;
         float target;
         if (d < half) target = level - depth * (1f - d * d / (half * half));
@@ -159,12 +191,17 @@ public sealed class SurfaceSampler
         float bank = float.NegativeInfinity;
         if (d >= half)
         {
-            float sea = Mathx.Smooth(WorldMap.SeaFrom, WorldMap.SeaFrom + 0.5f, Map.Sample(Map.SeaDepth, x, y)) * Mathx.Smooth(0.5f, 0f, e);
-            bank = hold - sea * Reach;
+            // Nor in a wetland, whose water stands at the river's own level there.
+            bank = hold - Math.Max(Drawn(x, y, e), wet) * Reach;
             h = Math.Max(h, bank);
         }
-        return new GroundSample(h + _sea, level + _sea, d < half + 1.5f, bank + _sea);
+        bool channel = d < half + 1.5f;
+        return new GroundSample(h + _sea, (channel || within <= 0f ? level : table + RiverDrop) + _sea, channel || wet > 0f && h < table, bank + _sea, wet > 0.5f);
     }
+
+    /// <summary>How much land at height <paramref name="e"/> lies out where the sea is drawn over it, 0 to 1.</summary>
+    float Drawn(double x, double y, float e) =>
+        e >= 0.5f ? 0f : Mathx.Smooth(WorldMap.SeaFrom, WorldMap.SeaFrom + 0.5f, Map.Sample(Map.SeaDepth, x, y)) * Mathx.Smooth(0.5f, 0f, e);
 
     public float HeightAt(double x, double y, double spacing = 2) => Sample(x, y, spacing).Height;
 

@@ -110,9 +110,10 @@ public static class CoverBuilder
             if (plant == null) continue;
 
             GroundSample s = source.Ground(x, z, 1);
-            float ground = s.Height, over = ground - source.WaterLevel;
+            // Over the water it stands by: its wetland's own, whose growth runs down to the edge and a little way in, or the sea.
+            float ground = s.Height, over = ground - (s.Boggy ? s.Level - SurfaceSampler.RiverDrop : source.WaterLevel);
             bool reed = family == PlantFamily.Reed;
-            if (reed ? s.InRiver || over < 0.1f || (over > 1.6f && biome is not (Biome.Swamp or Biome.Marsh or Biome.SporeMarsh or Biome.HotSpring or Biome.Oasis or Biome.Riverbank)) : s.InRiver || over < 0.6f) continue;
+            if (s.Boggy ? over < (reed ? -0.5f : family == PlantFamily.Grass ? -0.1f : 0.02f) || (reed && over > 0.5f) : reed ? s.InWater || over < 0.1f || (over > 1.6f && biome is not (Biome.Swamp or Biome.Marsh or Biome.SporeMarsh or Biome.HotSpring or Biome.Oasis or Biome.Riverbank)) : s.InWater || over < 0.6f) continue;
             if (pal.DeadZones.Count > 0 && roll < pal.Deadness(x, z)) continue;
             // Ground cover thins out into a place's made ground over its blend and apron (and creeps a little way onto an old
             // one's yard), rather than stopping in a hard line round it.

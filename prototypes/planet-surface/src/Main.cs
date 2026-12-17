@@ -207,6 +207,7 @@ public partial class Main : Node3D
         _water.SetShaderParameter("shine", look.Shine);
         _water.SetShaderParameter("sea_map", world.SeaTexture());
         _water.SetShaderParameter("sea_mask", WorldMap.SeaFrom);
+        world.StillWater(_water);
         _seaMaterial = (ShaderMaterial)_water.Duplicate();
         _seaMaterial.SetShaderParameter("sea", true);
         Sea.MaterialOverride = _seaMaterial;
