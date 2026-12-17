@@ -40,6 +40,7 @@ public sealed class SurfaceSampler
     readonly int _bx, _by;
     readonly double _bucketW, _bucketH, _height;
     readonly List<int>[] _buckets;
+    readonly bool[] _near;   // a bucket with a river in it or beside it: a bank can reach no further
     readonly List<(float ax, float ay, float bx, float by, float la, float lb, float wa, float wb)> _segments = new();
 
     public SurfaceSampler(WorldMap map)
@@ -61,7 +62,64 @@ public sealed class SurfaceSampler
             for (int k = 0; k + 1 < r.Count; k++)
                 AddSegment(r.X[k], r.Y[k], r.X[k + 1], r.Y[k + 1], levels[n][k], levels[n][k + 1], r.Width[k], r.Width[k + 1]);
         }
+        _near = new bool[_buckets.Length];
+        for (int b = 0; b < _buckets.Length; b++)
+        {
+            if (_buckets[b] == null) continue;
+            for (int dj = -1; dj <= 1; dj++)
+            for (int di = -1; di <= 1; di++)
+                _near[(b / _bx + dj + _by) % _by * _bx + (b % _bx + di + _bx) % _bx] = true;
+        }
     }
+
+    /// <summary>A bank runs this many of its river's widths out from the water each side, between these, m; a lake's runs a fixed way.</summary>
+    const float BankWidths = 1.5f, BankLeast = 6f, BankMost = 60f, LakeBank = 20f;
+
+    /// <summary>How far a river's bank runs out from its drawn edge, m: with the river, and the same on every world size.</summary>
+    public static float BankWidth(float river) => Math.Clamp(river * BankWidths, BankLeast, BankMost);
+
+    /// <summary>Whether a bank could be at a point at all (canonical metres), before the dearer <see cref="Bank"/>.</summary>
+    public bool NearBank(double x, double y)
+    {
+        int i = Math.Clamp((int)(x / _bucketW), 0, _bx - 1), j = Math.Clamp((int)(y / _bucketH), 0, _by - 1);
+        return _near[j * _bx + i] || LakeBy(x, y);
+    }
+
+    bool LakeBy(double x, double y)
+    {
+        int i = (int)(x / Map.CellSize), j = (int)(y / Map.CellSize), k = Map.Index(i, j);
+        return Map.Has(k, CellFlags.Lake) || (Map.Has(k, CellFlags.Riparian)
+            && (Map.Has(Map.Index(i + 1, j), CellFlags.Lake) || Map.Has(Map.Index(i - 1, j), CellFlags.Lake)
+                || Map.Has(Map.Index(i, j + 1), CellFlags.Lake) || Map.Has(Map.Index(i, j - 1), CellFlags.Lake)));
+    }
+
+    /// <summary>
+    /// How much a point is a river's or lake's bank, 1 from the water out, falling to 0 round its edge, a half at its width (canonical
+    /// metres): by its metres from the water as drawn, so a bank bends with its river.
+    /// </summary>
+    public float Bank(double x, double y)
+    {
+        if (!NearBank(x, y)) return 0f;
+        float bank = 0f;
+        if (LakeBy(x, y))
+        {
+            float over = -Map.Sample(Map.SeaDepth, x, y);
+            float slope = Math.Max(0.02f, Map.Slope[Map.Index((int)(x / Map.CellSize), (int)(y / Map.CellSize))]);
+            bank = Mathx.Smooth(LakeBank * 1.15f, LakeBank * 0.85f, over / slope);
+        }
+        _model.Meander(x, y, out double mx, out double my);
+        if (NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out _, out float width, out _))
+        {
+            float reach = BankWidth(width);
+            bank = Math.Max(bank, Mathx.Smooth(reach * 1.15f, reach * 0.85f, d - width * 0.5f));
+        }
+        return bank;
+    }
+
+    /// <summary>The biome on the ground at a point (canonical metres) whose borders have wandered to <paramref name="cell"/>: the bank's by the water, else the land's.</summary>
+    public Biome BiomeAt(double x, double y, int cell) =>
+        Map.Has(cell, CellFlags.Water) ? (Biome)Map.Biome[cell]
+            : Bank(x, y) > 0.5f && BiomeRules.BankOf(Map, cell) is Biome bank ? bank : (Biome)Map.Land[cell];
 
     public double Width => _width;
     public double Height => Map.HeightMeters;

@@ -39,6 +39,9 @@ public static class BiomeLook
         Biome.Jungle => Rgb.Hex("3b6829"),
         Biome.Rainforest => Rgb.Hex("345d2b"),
         Biome.Swamp => Rgb.Hex("4f5a31"),
+        Biome.Marsh => Rgb.Hex("566338"),
+        Biome.Bog => Rgb.Hex("4a4030"),
+        Biome.Mud => Rgb.Hex("4d4238"),
         Biome.CloudForest => Rgb.Hex("486848"),
         Biome.Dunes => Rgb.Hex("c99860"),
         Biome.Erg => Rgb.Hex("d6ad76"),
@@ -90,6 +93,7 @@ public static class BiomeLook
         Set(Biome.Forest, "2e7d32"); Set(Biome.PineForest, "1e5c45"); Set(Biome.Tundra, "8f9a6a");
         Set(Biome.Snow, "f3f6fa"); Set(Biome.Cliff, "7b6a5f"); Set(Biome.Riverbank, "4caf50");
         Set(Biome.Jungle, "22a045"); Set(Biome.Rainforest, "136b3a"); Set(Biome.Swamp, "556b2f");
+        Set(Biome.Marsh, "7d9a45"); Set(Biome.Bog, "6b5a3a"); Set(Biome.Mud, "5a4a3c");
         Set(Biome.CloudForest, "3c8f78");
 
         Set(Biome.Dunes, "e8984a"); Set(Biome.Erg, "f2c27c"); Set(Biome.SaltFlat, "f2ebdc");
@@ -143,6 +147,8 @@ public static class BiomeLook
         Set(Biome.Jungle, R(Flora.JungleTree, 9f, "1f9a40"), R(Flora.Palm, 1.5f, "2aa040"), R(Flora.Shrub, 3f, "2a8a30"));
         Set(Biome.Rainforest, R(Flora.JungleTree, 7f, "146a34"), R(Flora.Broadleaf, 5f, "1f7a3a"));
         Set(Biome.Swamp, R(Flora.JungleTree, 5f, "4a6a2a"), R(Flora.Shrub, 4f, "5a6a2a"));
+        Set(Biome.Marsh, R(Flora.Shrub, 1.2f, "5f7a34"));
+        Set(Biome.Bog, R(Flora.Shrub, 1.8f, "6a6a3a"), R(Flora.Conifer, 0.4f, "2f5238"));
         Set(Biome.CloudForest, R(Flora.Conifer, 4f, "2a6a5a"), R(Flora.Broadleaf, 4f, "3a8a6a"));
 
         Set(Biome.Dunes, R(Flora.Rock, 0.04f, "a0583a"), R(Flora.Cactus, 0.1f, "5a8a3a"));

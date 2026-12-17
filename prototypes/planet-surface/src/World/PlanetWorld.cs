@@ -202,7 +202,7 @@ public sealed partial class PlanetWorld
         // What grows here: the type's, as its layers have shaped it (overgrown, dead, swollen, fungal, burned, sparse, stranger).
         var r = Reading;
         Flora = PlanetFlora.For(map, Sky, mood: new GalHack.Plants.FloraMood(r.Overgrown, r.Dead, r.Swollen, r.Fungal, r.Burnt, r.Sparse), lean: r.Alien);
-        Palette = new GroundPalette(map, Sky.Palette, Flora);
+        Palette = new GroundPalette(source.Sampler, Sky.Palette, Flora);
         // Every blast's dead zone shows in the ground's colour, fading back to the land's own, and nothing grows
         // in it (the scatter and the cover read the same zones); its crater shows on the map as in the ground.
         // An old shell hole's dead ground has all grown back: only its bowl is left.

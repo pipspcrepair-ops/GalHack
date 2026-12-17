@@ -197,30 +197,41 @@ public sealed class GroundPalette
     /// <summary>How strongly rock faces show horizontal strata (0-1): canyons and mesas show them most.</summary>
     public readonly float Strata;
 
-    readonly Rgb[] _cells;
+    readonly Rgb[] _cells, _banks;
+    readonly SurfaceSampler _surface;
     readonly float[] _glow;
     readonly Fractal _jitter, _tone;
 
     /// <param name="colours">the world's natural colours (its sky's palette)</param>
-    public GroundPalette(WorldMap map, WorldPalette colours, PlanetFlora flora = null)
+    public GroundPalette(SurfaceSampler surface, WorldPalette colours, PlanetFlora flora = null)
     {
+        WorldMap map = surface.Map;
         Map = map;
+        _surface = surface;
         Flora = flora;
         _jitter = new Fractal(Hash.Of(map.Spec.Seed, 0x6A6974), ColorMap.BorderWave, 4);
         _tone = new Fractal(Hash.Of(map.Spec.Seed, 0x746F6E), 700, 3);
         _cells = new Rgb[map.Count];
         _glow = new float[map.Count];
         GalHack.Plants.Tone? verdure = flora?.Book.Verdure;
-        for (int k = 0; k < map.Count; k++)
+        _banks = new Rgb[map.Count];
+        Rgb Grown(Biome biome, int k)
         {
-            var biome = (Biome)map.Biome[k];
             // The soil the cell's own climate weathers from the world's rock (or the mineral the biome is), under the
             // colour of whatever grows on it: russet under russet trees, bare where nothing grows.
             float warm = ClimateField.Warmth(map.Temperature[k]), wet = map.Humidity[k];
-            _cells[k] = verdure is GalHack.Plants.Tone v ? colours.Land(biome, warm, wet, new Rgb(v.R, v.G, v.B)) : colours.Ground(biome, warm, wet);
-            _glow[k] = biome switch { Biome.LavaField => 1f, Biome.HotSpring => 0.12f, Biome.GlowMoss => 0.1f, _ => 0f };
+            return verdure is GalHack.Plants.Tone v ? colours.Land(biome, warm, wet, new Rgb(v.R, v.G, v.B)) : colours.Ground(biome, warm, wet);
+        }
+        for (int k = 0; k < map.Count; k++)
+        {
+            var land = (Biome)map.Land[k];
+            _cells[k] = Grown(land, k);
+            _glow[k] = land switch { Biome.LavaField => 1f, Biome.HotSpring => 0.12f, Biome.GlowMoss => 0.1f, _ => 0f };
         }
         _cells = ColorMap.Soften(map, _cells);
+        // The colour of the bank a river or lake has by each cell, where one can be; the land's own where its bank is no different.
+        for (int k = 0; k < map.Count; k++)
+            _banks[k] = surface.NearBank(map.CellX(k % map.Width), map.CellY(k / map.Width)) && BiomeRules.BankOf(map, k) is Biome bank ? Grown(bank, k) : _cells[k];
 
         // The rock is the world's own mineral, alien worlds' too (their soils keep their own chemistry).
         Rock = colours.Bedrock;
@@ -245,8 +256,9 @@ public sealed class GroundPalette
         Jitter(x, z, out double gx, out double gz);
         Rgb c = default;
         float g = 0f, total = 0f;
-        Around(gx, gz, ref c, ref g, ref total);
-        if (total <= 0f) Around(x / Map.CellSize - 0.5, z / Map.CellSize - 0.5, ref c, ref g, ref total); // by the shore a border can wander right out over water
+        float bank = _surface.Bank(x, z);
+        Around(gx, gz, bank, ref c, ref g, ref total);
+        if (total <= 0f) Around(x / Map.CellSize - 0.5, z / Map.CellSize - 0.5, bank, ref c, ref g, ref total); // by the shore a border can wander right out over water
         if (total <= 0f)
         {
             glow = 0f;
@@ -285,7 +297,7 @@ public sealed class GroundPalette
     public Biome BiomeAt(double x, double z)
     {
         Jitter(x, z, out double gx, out double gz);
-        return (Biome)Map.Biome[Map.Index((int)Math.Round(gx), (int)Math.Round(gz))];
+        return _surface.BiomeAt(x, z, Map.Index((int)Math.Round(gx), (int)Math.Round(gz)));
     }
 
     /// <summary>
@@ -464,14 +476,14 @@ public sealed class GroundPalette
 
     static float Lattice(long x, long z, int salt) => Hash.Unit(Hash.Of((ulong)salt, x, z));
 
-    void Around(double gx, double gz, ref Rgb c, ref float g, ref float total)
+    void Around(double gx, double gz, float bank, ref Rgb c, ref float g, ref float total)
     {
         int i0 = (int)Math.Floor(gx), j0 = (int)Math.Floor(gz);
         float tx = (float)(gx - i0), tz = (float)(gz - j0);
-        Add(i0, j0, (1 - tx) * (1 - tz), ref c, ref g, ref total);
-        Add(i0 + 1, j0, tx * (1 - tz), ref c, ref g, ref total);
-        Add(i0, j0 + 1, (1 - tx) * tz, ref c, ref g, ref total);
-        Add(i0 + 1, j0 + 1, tx * tz, ref c, ref g, ref total);
+        Add(i0, j0, (1 - tx) * (1 - tz), bank, ref c, ref g, ref total);
+        Add(i0 + 1, j0, tx * (1 - tz), bank, ref c, ref g, ref total);
+        Add(i0, j0 + 1, (1 - tx) * tz, bank, ref c, ref g, ref total);
+        Add(i0 + 1, j0 + 1, tx * tz, bank, ref c, ref g, ref total);
     }
 
     void Jitter(double x, double z, out double gx, out double gz)
@@ -481,11 +493,11 @@ public sealed class GroundPalette
         gz = z / Map.CellSize - 0.5 + _jitter.Fbm(p.Swap, 4) * ColorMap.BorderWander;
     }
 
-    void Add(int i, int j, float w, ref Rgb c, ref float g, ref float total)
+    void Add(int i, int j, float w, float bank, ref Rgb c, ref float g, ref float total)
     {
         int k = Map.Index(i, j);
         if (Map.Has(k, CellFlags.Water)) return;
-        c += _cells[k] * w;
+        c += (bank > 0f ? Rgb.Lerp(_cells[k], _banks[k], bank) : _cells[k]) * w;
         g += _glow[k] * w;
         total += w;
     }

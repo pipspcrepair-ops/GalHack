@@ -112,7 +112,7 @@ public static class CoverBuilder
             GroundSample s = source.Ground(x, z, 1);
             float ground = s.Height, over = ground - source.WaterLevel;
             bool reed = family == PlantFamily.Reed;
-            if (reed ? s.InRiver || over < 0.1f || (over > 1.6f && biome is not (Biome.Swamp or Biome.SporeMarsh or Biome.HotSpring or Biome.Oasis or Biome.Riverbank)) : s.InRiver || over < 0.6f) continue;
+            if (reed ? s.InRiver || over < 0.1f || (over > 1.6f && biome is not (Biome.Swamp or Biome.Marsh or Biome.SporeMarsh or Biome.HotSpring or Biome.Oasis or Biome.Riverbank)) : s.InRiver || over < 0.6f) continue;
             if (pal.DeadZones.Count > 0 && roll < pal.Deadness(x, z)) continue;
             // Ground cover thins out into a place's made ground over its blend and apron (and creeps a little way onto an old
             // one's yard), rather than stopping in a hard line round it.

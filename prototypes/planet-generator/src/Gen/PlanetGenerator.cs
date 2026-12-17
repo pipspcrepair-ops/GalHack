@@ -99,9 +99,10 @@ public static class PlanetGenerator
 
         Climate.Temperature(map);
         Lap("temperature");
-        Hydrology.Run(map, rain, riverArea);
+        Hydrology.Drainage drainage = Hydrology.Run(map, rain, riverArea);
         Lap("hydrology");
         Climate.Moisture(map, dry);
+        Wetness.Run(map, drainage);
         Lap("moisture");
         BiomeRules.Run(map);
         Lap("biomes");

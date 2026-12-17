@@ -37,7 +37,7 @@ public static class MusicScenes
     public static MusicGround GroundOf(Biome biome) => biome switch
     {
         Biome.Forest or Biome.PineForest or Biome.Jungle or Biome.Rainforest or Biome.CloudForest => MusicGround.Forest,
-        Biome.Swamp or Biome.Riverbank or Biome.Oasis or Biome.HotSpring or Biome.SporeMarsh => MusicGround.Wet,
+        Biome.Swamp or Biome.Marsh or Biome.Bog or Biome.Mud or Biome.Riverbank or Biome.Oasis or Biome.HotSpring or Biome.SporeMarsh => MusicGround.Wet,
         Biome.Dunes or Biome.Erg or Biome.SaltFlat or Biome.Scrub => MusicGround.Dry,
         Biome.Cliff or Biome.RedRock or Biome.Badlands or Biome.MesaTop or Biome.Chalk => MusicGround.Stone,
         Biome.Tundra or Biome.Snow or Biome.Glacier or Biome.Snowfield or Biome.IceTundra or Biome.BlueIce or Biome.FrozenSea => MusicGround.Snow,

@@ -20,7 +20,13 @@ static class Hydrology
     static readonly int[] DJ = { 0, 0, 1, -1, 1, -1, 1, -1 };
     static readonly float[] Step = { 1f, 1f, 1f, 1f, 1.41421356f, 1.41421356f, 1.41421356f, 1.41421356f };
 
-    public static void Run(WorldMap map, float[] rain, float[] riverArea = null)
+    /// <summary>What the rivers' making knows of every cell, rivers or not, for its wetness (<see cref="Wetness"/>).</summary>
+    /// <param name="Catchment">the land draining through it, km² by its rain</param>
+    /// <param name="Waterline">the level of the first water down its stream, m over the sea</param>
+    /// <param name="Hollow">how deep it lies under the rim its water must rise to, m: a pit the land drains into</param>
+    public readonly record struct Drainage(float[] Catchment, float[] Waterline, float[] Hollow);
+
+    public static Drainage Run(WorldMap map, float[] rain, float[] riverArea = null)
     {
         int w = map.Width, h = map.Height, n = map.Count;
         float[] elevation = map.Elevation;
@@ -95,6 +101,14 @@ static class Hydrology
             if (down >= 0 && map.Has(c, CellFlags.River) && map.Has(down, CellFlags.River))
                 map.RiverLevel[down] = Math.Min(map.RiverLevel[down], map.RiverLevel[c]);
         }
+        // The first water down each cell's stream (downstream cells come first), and the pits, as the land lies before the channels are cut.
+        float[] waterline = new float[n], hollow = new float[n];
+        for (int r = 0; r < reached; r++)
+        {
+            int c = order[r], down = map.Downstream[c];
+            waterline[c] = map.Has(c, CellFlags.River) ? map.RiverLevel[c] : down >= 0 ? waterline[down] : elevation[c];
+            hollow[c] = filled[c] - elevation[c];
+        }
         for (int k = 0; k < n; k++)
         {
             map.SeaDepth[k] = -elevation[k];
@@ -103,6 +117,7 @@ static class Hydrology
 
         MarkBanks(map);
         TraceRivers(map);
+        return new(catchment, waterline, hollow);
     }
 
     public static float RiverWidth(WorldMap map, float flow) =>
@@ -116,9 +131,38 @@ static class Hydrology
         return false;
     }
 
-    /// <summary>Riparian land along every river (wider rivers get wider banks), and the coastline.</summary>
+    /// <summary>A body of water under this is a lake, km², the same on every world size: about a kilometre across, too short a reach of open water for the waves that make a beach.</summary>
+    const float LakeKm2 = 1f;
+
+    /// <summary>Tells the lakes from the sea: each body of water joined across its cells' sides (both axes wrap), by its area.</summary>
+    static void MarkLakes(WorldMap map)
+    {
+        int w = map.Width, most = (int)(LakeKm2 * 1e6f / (map.CellSize * map.CellSize));
+        var seen = new bool[map.Count];
+        var body = new List<int>();
+        for (int k = 0; k < map.Count; k++)
+        {
+            if (seen[k] || !map.Has(k, CellFlags.Water)) continue;
+            body.Clear();
+            body.Add(k);
+            seen[k] = true;
+            for (int at = 0; at < body.Count; at++)
+                for (int d = 0; d < 4; d++)
+                {
+                    int nb = map.Index(body[at] % w + DI[d], body[at] / w + DJ[d]);
+                    if (seen[nb] || !map.Has(nb, CellFlags.Water)) continue;
+                    seen[nb] = true;
+                    body.Add(nb);
+                }
+            if (body.Count < most)
+                foreach (int c in body) map.Flags[c] |= CellFlags.Lake;
+        }
+    }
+
+    /// <summary>Riparian land along every river (wider rivers get wider banks) and round every lake, and the sea's coastline.</summary>
     static void MarkBanks(WorldMap map)
     {
+        MarkLakes(map);
         int w = map.Width, h = map.Height;
         for (int k = 0; k < map.Count; k++)
         {
@@ -137,9 +181,10 @@ static class Hydrology
             {
                 for (int d = 0; d < 4; d++)
                 {
-                    if (map.Has(map.Index(i + DI[d], j + DJ[d]), CellFlags.Water))
+                    int nb = map.Index(i + DI[d], j + DJ[d]);
+                    if (map.Has(nb, CellFlags.Water))
                     {
-                        map.Flags[k] |= CellFlags.Coast;
+                        map.Flags[k] |= map.Has(nb, CellFlags.Lake) ? CellFlags.Riparian : CellFlags.Coast;
                         break;
                     }
                 }

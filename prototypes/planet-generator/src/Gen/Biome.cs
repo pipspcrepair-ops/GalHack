@@ -27,6 +27,9 @@ public enum Biome : byte
 
     // Barren (airless): grey regolith, dark mare basalt, bright highland, iron-rich metal ground, frost
     Regolith, Mare, Highland, Ironstone, Frost,
+
+    // Waterlogged ground, on any world its facts allow (BiomeRules.Wetland): open marsh, cold bog, and a dead world's bare mud
+    Marsh, Bog, Mud,
 }
 
 /// <summary>What a barren world's ground is made of, for its colours (the palette maps each to a colour by its star and its minerals).</summary>
@@ -51,6 +54,7 @@ public static class CellFlags
 {
     public const byte Water = 1 << 0;      // sea (or lava sea, or alien sea) below sea level
     public const byte River = 1 << 1;      // a river runs through this cell
-    public const byte Riparian = 1 << 2;   // land on a river bank
+    public const byte Riparian = 1 << 2;   // land on a river's or a lake's bank
+    public const byte Lake = 1 << 3;       // beside Water: the water is a lake's, too small a body for a beach
     public const byte Coast = 1 << 4;      // land next to the sea
 }

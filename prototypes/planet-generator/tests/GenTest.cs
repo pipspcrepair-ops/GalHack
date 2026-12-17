@@ -589,6 +589,7 @@ public partial class GenTest : Node
         var rng = new Random();
         var worlds = new List<(PlanetSpec Spec, string Label, float[] F)>();
         var landColours = new Dictionary<Archetype, List<Oklab>>();
+        var (wet, banks) = (new Wetlands(), new Banks());
         foreach (var (a, v) in Variants())
             for (int s = 0; s < seeds; s++)
             {
@@ -596,11 +597,23 @@ public partial class GenTest : Node
                 do spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8);
                 while (spec.Airless);
                 WorldMap map = PlanetGenerator.Generate(spec);
+                wet.Count(map);
+                if (s < 3) banks.Walk(map);
                 float[] f = Form(map, out Oklab? land);
                 worlds.Add((spec, ClimateWords.LabelOf(map.Climate.BaseC), f));
                 // (Today's look paints every world of a type alike, by design: its variety is the rest's.)
                 if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(a, out var colours) ? colours : landColours[a] = new List<Oklab>()).Add(l);
             }
+        wet.Judge();
+        // A living, wet world of each bigger size, for its banks.
+        foreach (int km in new[] { 16, 64 })
+        {
+            PlanetSpec spec;
+            do spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), (Archetype)(rng.Next(2) * 4), rng.Next(PlanetSpec.VariantCount), km);
+            while (spec.Life == Life.None || spec.Water < 0.35f);
+            banks.Walk(PlanetGenerator.Generate(spec));
+        }
+        banks.Judge();
         string Water(PlanetSpec spec) => ClimateWords.WaterOf(spec.Water);
         foreach (var g in worlds.GroupBy(w => (w.Spec.Sea.Liquid, w.Label, w.Spec.Life)).OrderBy(g => g.Key.ToString()))
             GD.Print($"      {g.Key.Liquid,-8} {g.Key.Label,-10} {g.Key.Life,-7} {g.Count(),3} worlds: self-lit {g.Min(w => w.F[0]):P1}..{g.Max(w => w.F[0]):P1}, white {g.Min(w => w.F[1]):P0}..{g.Max(w => w.F[1]):P0}, cover {g.Min(w => w.F[2]):F2}..{g.Max(w => w.F[2]):F2}, crystal and fungus {g.Min(w => w.F[6]):P0}..{g.Max(w => w.F[6]):P0}");

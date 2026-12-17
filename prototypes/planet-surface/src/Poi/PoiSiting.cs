@@ -601,7 +601,7 @@ public static partial class PoiSiting
     public static PBiome ToPoiBiome(GBiome b, Archetype a) => b switch
     {
         GBiome.Grassland or GBiome.Meadow or GBiome.Forest or GBiome.PineForest or GBiome.Riverbank or GBiome.Jungle
-            or GBiome.Rainforest or GBiome.Swamp or GBiome.CloudForest or GBiome.Scrub or GBiome.Oasis => PBiome.Steppe,
+            or GBiome.Rainforest or GBiome.Swamp or GBiome.Marsh or GBiome.Bog or GBiome.CloudForest or GBiome.Scrub or GBiome.Oasis => PBiome.Steppe,
         GBiome.Tundra or GBiome.Cliff or GBiome.RedRock or GBiome.MesaTop or GBiome.CrystalPlain or GBiome.CrystalSpires or GBiome.Sinter or GBiome.Basalt => PBiome.Rock,
         GBiome.Snow or GBiome.Glacier or GBiome.Snowfield or GBiome.IceTundra or GBiome.BlueIce or GBiome.HotSpring or GBiome.FrozenSea => PBiome.Ice,
         GBiome.Ash or GBiome.LavaField or GBiome.Obsidian or GBiome.Sulfur => PBiome.Ash,

@@ -404,7 +404,7 @@ public partial class FloraTest : Node
             var (m, s, _) = Roll(seed, a, v);
             PlanetFlora none = PlanetFlora.For(m, s, vacuum: true);
             Check(none.Book.Barren && none.Book.Verdure == null, $"a vacuum {a} world rolls nothing that lives");
-            var pal = new GroundPalette(m, s.Palette, none);
+            var pal = new GroundPalette(new SurfaceSampler(m), s.Palette, none);
             var source = new GalHack.Terrain.PlanetTerrainSource(m);
             int plants = 0, cover = 0;
             var rng = new Rng(Fresh());

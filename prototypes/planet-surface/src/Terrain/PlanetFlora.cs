@@ -267,6 +267,8 @@ public sealed class PlanetFlora
         Biome.Jungle => new CoverMix(0.65f, 0.03f, 0f, 0f, 0f, 0f),
         Biome.Rainforest => new CoverMix(0.6f, 0.02f, 0f, 0f, 0.15f, 0f),
         Biome.Swamp => new CoverMix(0.45f, 0f, 0f, 0.4f, 0.1f, 0f),
+        Biome.Marsh => new CoverMix(0.5f, 0.04f, 0f, 0.45f, 0f, 0f),
+        Biome.Bog => new CoverMix(0.3f, 0.03f, 0.04f, 0f, 0.5f, 0f),
         Biome.CloudForest => new CoverMix(0.5f, 0.04f, 0f, 0f, 0.25f, 0f),
         Biome.Scrub => new CoverMix(0.18f, 0.02f, 0.3f, 0f, 0f, 0f),
         Biome.MesaTop => new CoverMix(0.08f, 0f, 0.14f, 0f, 0f, 0f),
