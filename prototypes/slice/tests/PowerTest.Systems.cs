@@ -229,8 +229,8 @@ public partial class PowerTest
             $"set down with fuel in its storage: powered, its gravity on, its shield full ({p.ShieldHp:F0})");
 
         // The sun on its panel: the sun's height here, less the cloud.
-        float height = _game.Zone.Sky.ToSun.Y;
-        Check(p.Sun >= 0 && p.Sun <= Math.Max(0, height) + 1e-6 && (height > 0 || p.Sun == 0) && Math.Abs(p.SolarNowMW - p.SolarMW * p.Sun) < 1e-12,
+        float height = _game.Zone.ToSunAt(v.Body.WorldPosition.ToGodot()).Y; // (where the panel is: at the sleeper's eye, up to 50 m off, the sun stands a little otherwise)
+        Check(p.Sun >= 0 && p.Sun <= Math.Max(0, height) + 1e-3 && (height > 0 || p.Sun == 0) && Math.Abs(p.SolarNowMW - p.SolarMW * p.Sun) < 1e-12,
             $"its panel gets the sun's share: the sun {height:F2} high, {p.Sun:P0} of full sun, {p.SolarNowMW * 1000:F2} kW");
 
         // The gun: it draws while it fires, its belts from core storage.
