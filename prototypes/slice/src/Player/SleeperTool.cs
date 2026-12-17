@@ -32,7 +32,8 @@ public enum ToolMode { Gather, Repair }
 /// flash that lights the surroundings and a kick. What it meets decides what it does (the shot
 /// pipeline's own hit test, <see cref="Slice.Arms.ArmsHost.Sweep"/>): a person gets a short arc that
 /// chips a little damage and stuns them in their flinch; a creature takes the blast; a block on a
-/// core a sleeper owns, or on no core, comes away whole into the bag; a block on anyone else's core
+/// core a sleeper owns comes away whole into the bag at once; one on no core (a wreck's) is worked through
+/// and comes apart into its components; a block on anyone else's core
 /// takes damage, arcs crawling over it, and gives up a share of what it was made of as it goes; ore,
 /// ground, plants and places are gathered as before (terrain-digging's rules: bedrock and anchored
 /// ground refuse), with the lightning arcing to what is worked. Repair is a luminous green cone,
@@ -63,7 +64,7 @@ public sealed class SleeperTool
     ShotFx Fx => Zone.Arms.Flashes;
     /// <summary>The world's shot pipeline: its hit test, its sound pool and the hit confirmation.</summary>
     public Slice.Arms.ArmsHost Arms => Zone.Arms;
-    /// <summary>The build tool: blocks that come away whole go through its take-down, destroyed ones come back through its restore (passed in when it is made).</summary>
+    /// <summary>The build tool: blocks that come away go through its take-down, destroyed ones come back through its restore (passed in when it is made).</summary>
     public readonly Slice.Construction.BuildTool Builder;
 
     /// <summary>Every bolt the tool throws, on the tick it is drawn: a sharper jolt on top of the tool's shake (a gathering pulse's lighter, by this share of a blast's).</summary>
@@ -168,9 +169,9 @@ public sealed class SleeperTool
     {
         _cooldown -= dt;
         Aim();
-        // On a block of ours: outlined, with what comes back. Someone else's isn't ours to take down.
+        // On a block of ours or a wreck's: outlined, with what it gives. Someone else's isn't ours to take down.
         OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown();
-        if (OnStructure && Builder.TargetDevice == null && !TakesWhole(Builder.TargetVessel)) { OnStructure = false; Builder.Hide(); }
+        if (OnStructure && Builder.TargetDevice == null && Builder.TargetVessel.Structure.Claim is { Ours: false } c && c != Claim.None) { OnStructure = false; Builder.Hide(); }
         if (OnStructure) TargetLabel = Builder.Verdict;
         BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Bolt.Range);
         Firing = trigger && !_suit.Dead && Mode == ToolMode.Gather;
@@ -186,7 +187,14 @@ public sealed class SleeperTool
     {
         if (!Zone.Look(_survivor, range, Mask.Work, out LookHit look)) return PlantOn();
         if (look.Vessel is Slice.Vessels.Vessel v)
-            return v.Structure.TryGetBlock(look.Cell, out _, out GalHack.Structures.Block b) ? (b.Hp, v.Structure.StatsOf(b).MaxHp) : null;
+        {
+            if (!v.Structure.TryGetBlock(look.Cell, out SInt3 anchor, out GalHack.Structures.Block b)) return null;
+            float max = v.Structure.StatsOf(b).MaxHp;
+            if (Mode != ToolMode.Gather || v.Structure.Claim != Claim.None) return (b.Hp, max);
+            // A wreck's: what is left to work through, of the piece on it or of the block.
+            if (Builder.TargetVessel == v && Builder.AimedDeco() is { } deco) return (DecoHp(deco.Piece) - deco.Worn, DecoHp(deco.Piece));
+            return (max - v.Hits.Worked.GetValueOrDefault(anchor), max);
+        }
         if (Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return Places.Health(h);
         return PlantOn();
     }
@@ -517,7 +525,7 @@ public sealed class SleeperTool
             TakenWhole++;
             return;
         }
-        // Our own block or deco piece, outlined (from inside, the cabin's walls are met as ground): it comes back whole.
+        // Our own or a wreck's block or deco piece, outlined (from inside, the cabin's walls are met as ground).
         if (OnStructure)
         {
             Blocks(Builder.TargetVessel, Builder.TargetCell, at, -dir);
@@ -632,15 +640,9 @@ public sealed class SleeperTool
     static float DecoHp(string piece) => Decor.Shared.Catalogue.Piece(piece).Hp is > 0 and var hp ? hp : 120f;
 
     /// <summary>
-    /// A structure whose blocks come back whole: one of ours, or one with no core, so no claim (owner, 4 Dec: a block not attached
-    /// to our core comes back as its construction components). Anyone else's core holds its blocks.
-    /// </summary>
-    public static bool TakesWhole(Slice.Vessels.Vessel v) => v.Structure.Claim == Claim.None || v.Structure.Claim.Ours;
-
-    /// <summary>
-    /// A structure's block: ours (a sleeper's core, or none), it comes away whole into the bag at once;
-    /// on anyone else's core it takes damage, arcs crawling over it, and gives up a share of its bill
-    /// as its hit points go.
+    /// A structure's block or a piece set on it, by whose core holds it (what it gives is <see cref="GalHack.Items.Bridge.BuildingBridge"/>'s
+    /// one rule): ours comes away at once; on no core (a wreck's) it is worked through its full hit points, however worn it is, and then
+    /// comes apart; on anyone else's it takes damage, arcs crawling over it, and gives up a share as its hit points go.
     /// </summary>
     void Blocks(Slice.Vessels.Vessel v, SInt3 cell, Vector3 at, Vector3 normal)
     {
@@ -648,7 +650,19 @@ public sealed class SleeperTool
         if (!s.TryGetBlock(cell, out SInt3 anchor, out GalHack.Structures.Block b)) return;
         float size = s.Grid.CellSize;
         Vector3 centre = v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.BlockCenter(s, anchor, b));
-        if (TakesWhole(v))
+        if (s.Claim == Claim.None)
+        {
+            _suit.Worked();
+            Fx.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
+            Strike(centre, Vector3.One * size * 0.5f, 3);
+            float work = Bolt.ApartPerSecond * _rules.ShotInterval * Tier.Rate;
+            bool through = Builder.TargetVessel == v && Builder.AimedDeco() is { } piece
+                ? (piece.Worn += work) >= DecoHp(piece.Piece)
+                : (v.Hits.Worked[anchor] = v.Hits.Worked.GetValueOrDefault(anchor) + work) >= s.StatsOf(b).MaxHp;
+            if (through) Builder.TakeDown(v, cell);
+            return;
+        }
+        if (s.Claim.Ours)
         {
             Strike(centre, Vector3.One * size * 0.5f, 3);
             int before = Builder.TakenDown, decos = v.Decos.Count;
@@ -660,17 +674,18 @@ public sealed class SleeperTool
         var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
         if (Builder.AimedDeco() is { } deco && Builder.TargetVessel == v)
         {
-            // A piece set on it: worn the same, and it comes away as a piece does (the whole piece's bill is the one deco block).
+            // A piece set on it: worn the same, and it comes away as a piece does.
             float hp = DecoHp(deco.Piece);
             deco.Worn += amount;
-            Earn(DecoCatalogue.UniversalItem, Bolt.ExtractShare * MathF.Min(amount, hp) / hp, got);
+            foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.Gives(s, Zone.Data.Items.Item(DecoCatalogue.UniversalItem)))
+                Earn(id, n * Bolt.ExtractShare * MathF.Min(amount, hp) / hp, got);
             if (deco.Worn >= hp) Builder.RemoveDecoNear(v);
         }
         else
         {
             v.Hits.Shot(cell, at.ToNumerics(), normal.ToNumerics(), amount, GalHack.Structures.DamageType.Energy, wear: true);
             if (max > 0f && dealt > 0f)
-                foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, s, b))
+                foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.Gives(Zone.Data.Items, s, b))
                     Earn(id, n * Bolt.ExtractShare * dealt / max, got);
         }
         Extracted++;

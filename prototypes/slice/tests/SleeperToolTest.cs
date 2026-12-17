@@ -30,7 +30,7 @@ namespace Slice.Tests;
 /// - Two modes only, Q between them: gather (blue) and repair (green).
 /// - A blast is lightning: a bolt, a flash that lights the surroundings, a crackle and a thunderclap
 ///   from the shot pipeline's sound pool, and the tool kicks.
-/// - A block on a core the sleeper owns, or on no core, comes back whole to the bag at once.
+/// - A block on a core the sleeper owns comes back whole to the bag at once; one on no core is worked through and comes apart into its components.
 /// - A block on a core that isn't a sleeper's takes damage with arcs over it, and gives up a share of
 ///   its bill as it goes (blasted to nothing: about that share, never the block itself).
 /// - A person in front: a short arc, a chip of damage, held stunned in their flinch for the data's
@@ -272,21 +272,24 @@ public partial class SleeperToolTest : Node
 
     IEnumerable<int> Blocks()
     {
-        GD.Print("-- blocks: ours come back whole; someone else's give up a share --");
+        GD.Print("-- blocks: ours come back whole, a wreck's as components; someone else's give up a share --");
         ItemCatalogue items = _game.Zone.Data.Items;
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
-        foreach (var (label, core) in new[] { ("ours", true), ("no core", false) })
+        foreach (bool ours in new[] { true, false })
         {
-            Vessel v = Row(Claim.Sleepers, core, NextBearing(), out S.Int3[] cells);
+            Vessel v = Row(Claim.Sleepers, ours, NextBearing(), out S.Int3[] cells);
             foreach (int x in _drive.Wait(30)) yield return x;
             S.Int3 end = cells[3]; // the block stood on the first: up where the core can't be in front of it
             string item = BuildingBridge.ItemOf(items, v.Structure, v.Structure.Get(end)).Id;
-            int bag = _game.Pack[item], whole = Tool.TakenWhole, count = v.Structure.Count;
+            Bill parts = BuildingBridge.BillOf(items, v.Structure, v.Structure.Get(end)), had = _game.Pack.Storage.Contents.Clone();
+            int whole = Tool.TakenWhole, count = v.Structure.Count;
             foreach (int x in _drive.LookAt(FaceOf(v, end), 6)) yield return x;
             string aimed = Aimed(v);
-            foreach (int x in Blast(FaceOf(v, end))) yield return x;
-            Check(SleeperTool.TakesWhole(v) && v.Structure.Count < count && _game.Pack[item] == bag + 1 && Tool.TakenWhole == whole + 1,
-                $"{label}: one blast and the block is back in the bag, whole (+{_game.Pack[item] - bag} {items.Item(item).Name}; core {(v.Structure.Core != null ? v.Structure.Claim : "none")}; {aimed})");
+            if (ours) foreach (int x in Blast(FaceOf(v, end))) yield return x;
+            else foreach (int x in _drive.HoldPrimary(FaceOf(v, end), 300, () => v.Structure.Count < count)) yield return x;
+            Bill gave = _game.Pack.Storage.Contents.Minus(had);
+            Check(v.Structure.Count == count - 1 && gave.Equals(ours ? Bill.Of((item, 1)) : parts) && Tool.TakenWhole == whole + (ours ? 1 : 0),
+                $"{(ours ? "ours: one blast and the block is back in the bag, whole" : "on no core: worked through, the block is in the bag as its components")} (+{items.Describe(gave)}; core {(v.Structure.Core != null ? v.Structure.Claim : "none")}; {aimed})");
         }
 
         // Someone else's core: damaged a share at a time, arcs over it, a share of its bill as it goes.
@@ -306,7 +309,7 @@ public partial class SleeperToolTest : Node
         string blockItem = BuildingBridge.ItemOf(items, ts, b).Id;
         var before = bill.ToDictionary(kv => kv.Key, kv => bag0.GetValueOrDefault(kv.Key));
         int whole0 = bag0.GetValueOrDefault(blockItem);
-        Check(!SleeperTool.TakesWhole(theirs) && hurt.Count == 1 && Tool.Extracted == extracted + 1 && Fx.LightningArcs >= arcs + 3,
+        Check(hurt.Count == 1 && Tool.Extracted == extracted + 1 && Fx.LightningArcs >= arcs + 3,
             $"a raider core's block takes damage instead ({max:F0} to {hp:F0} hit points), the lightning arcing over it ({Fx.LightningArcs - arcs} arcs; {Aimed(theirs)}; on a block {Tool.OnBlock}, on a place {Tool.OnPlace}; the tool's look {(_game.Zone.Look(_game.Survivor, 10f, GalHack.Physics.Engine.Mask.Work, out LookHit lk) ? $"{lk.Vessel?.Name ?? (lk.Collider as Node)?.Name ?? "?"} at {lk.Distance:F2} m" : "nothing")}, hand {_game.Pack.Hand}, mode {Tool.Mode}, menu {_game.Menu.IsOpen}, screen {_game.MachineScreens?.Pointer?.Target != null})");
         foreach (int x in _drive.LookAt(FaceOf(theirs, cell), 6)) yield return x;
         foreach (int x in _drive.HoldPrimary(FaceOf(theirs, cell), 3000, () => !ts.Has(cell))) yield return x;
@@ -343,7 +346,7 @@ public partial class SleeperToolTest : Node
         var plan = _game.Builder.PlanDeco(a, panel, _game.Builder.TargetCell, _game.Builder.PlaceCell, 0);
         DecoPlaced placed = plan.Why == null ? a.AddDeco(panel.Id, _game.Builder.PlaceCell, 0, plan.Cells, plan.Local) : null;
         foreach (int x in _drive.HoldPrimary(top, 2400, () => placed == null || !a.Decos.Contains(placed))) yield return x;
-        Check(placed != null && placed.Worn > 0f && !a.Decos.Contains(placed) && SleeperTool.TakesWhole(a) == false,
+        Check(placed != null && placed.Worn > 0f && !a.Decos.Contains(placed),
             $"a deco piece on someone else's structure is worn ({placed?.Worn ?? 0f:F0} hit points) and comes away ({plan.Why}; placed {placed != null}, pieces {a.Decos.Count}, cells {plan.Cells?.Count}, aimed {_game.Builder.AimedDeco() != null} on {_game.Builder.TargetCell}/{_game.Builder.PlaceCell}; block {a.Structure.Get(under).Hp:F0}; {Aimed(a)})");
 
         // A door.
