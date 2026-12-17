@@ -57,13 +57,21 @@ public static partial class ChunkMesher
     static bool SeesOut(int next, int across, int last) =>
         next == Open || last == Open || across == Open && (next == Cut || last == Cut);
 
-    /// <summary>Whether any of the eight cells round a corner of the middle cell leaves it open: a groove that ends there is seen into.</summary>
-    static bool CornerOpen<T>(in T cells, Dir d, Dir e, Dir f) where T : struct, ICells
+    /// <summary>
+    /// Whether the groove that ends at a corner of the middle cell (its faces d, e and f) is seen into there: from the cut cell
+    /// <paramref name="from"/> of the eight round it (past d 1, e 2, f 4), on through each cut cell it meets face to face, to one that leaves its corner open.
+    /// </summary>
+    static bool CornerOpen<T>(in T cells, Dir d, Dir e, Dir f, int from) where T : struct, ICells
     {
-        for (int k = 0; k < 8; k++)
+        int met = 1 << from, asked = 0;
+        while (met != asked)
         {
-            int x = k & 1, y = k >> 1 & 1, z = k >> 2, need = 1 << ((int)d ^ x) | 1 << ((int)e ^ y) | 1 << ((int)f ^ z);
-            if ((cells.At(d.Vec() * x + e.Vec() * y + f.Vec() * z).Fill & need) != need) return true;
+            int k = System.Numerics.BitOperations.TrailingZeroCount(met & ~asked), x = k & 1, y = k >> 1 & 1, z = k >> 2;
+            asked |= 1 << k;
+            int sides = 1 << ((int)d ^ x) | 1 << ((int)e ^ y) | 1 << ((int)f ^ z);
+            var (fill, rim) = cells.At(d.Vec() * x + e.Vec() * y + f.Vec() * z);
+            if ((fill & sides) != sides) return true;
+            if (System.Numerics.BitOperations.PopCount((uint)(rim & sides)) >= 2) met |= 1 << (k ^ 1) | 1 << (k ^ 2) | 1 << (k ^ 4); // an edge of it here is cut
         }
         return false;
     }
@@ -90,7 +98,7 @@ public static partial class ChunkMesher
         for (int k = 0; k < 4; k++)
         {
             int ends = 1 << (k & 1) | 4 << (k >> 1);
-            if ((shown & ends) == 0 && (own & ends) == 0 && (cut & ends) != 0 && CornerOpen(cells, d, Along((a + 1) % 3, k & 1), Along((a + 2) % 3, k >> 1))) shown |= 16 << k;
+            if ((shown & ends) == 0 && (own & ends) == 0 && (cut & ends) != 0 && CornerOpen(cells, d, Along((a + 1) % 3, k & 1), Along((a + 2) % 3, k >> 1), from: 1)) shown |= 16 << k;
         }
         return shown;
     }
@@ -174,7 +182,7 @@ public static partial class ChunkMesher
                             for (int high = 0; high < 2; high++)
                             {
                                 Dir end = Along(3 - (d >> 1) - (e >> 1), high);
-                                if (!CornerOpen(cells, (Dir)d, (Dir)e, end)) continue;
+                                if (!CornerOpen(cells, (Dir)d, (Dir)e, end, from: 0)) continue;
                                 Vector3 n = ToG(end.Normal()), tip = centre + (nd + ne) * 0.5f + n * (0.5f - C);
                                 (plug[0], plug[1], plug[2]) = (tip * size, (tip - nd * C) * size, (tip - ne * C) * size);
                                 data.Opaque.AddPolygon(plug, n, end, size, Look(s, _pad[c], end, PartStyle.Dark, 0));
