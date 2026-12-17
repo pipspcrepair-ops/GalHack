@@ -355,7 +355,7 @@ public partial class FloraTest : Node
 
     static Flora KindOf(PlantFamily f) => f switch
     {
-        PlantFamily.Conifer => Flora.Conifer, PlantFamily.Broadleaf => Flora.Broadleaf, PlantFamily.Jungle => Flora.JungleTree, PlantFamily.Palm => Flora.Palm,
+        PlantFamily.Conifer => Flora.Conifer, PlantFamily.Broadleaf => Flora.Broadleaf, PlantFamily.Jungle or PlantFamily.Swamp or PlantFamily.Drowned => Flora.JungleTree, PlantFamily.Palm => Flora.Palm,
         PlantFamily.Cactus => Flora.Cactus, PlantFamily.Crystal => Flora.Crystal, PlantFamily.GiantFungus => Flora.GiantMushroom, PlantFamily.Ice => Flora.IceShard, _ => Flora.Shrub,
     };
 

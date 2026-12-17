@@ -388,6 +388,7 @@ public static partial class PoiSiting
                 if (g.Height < bare.WaterLevel + 2.5f || g.Boggy || g.InWater && Wide(bare.Map, sx, sz)) return (0, 0, 0, Reject.Wet);
                 h[k * nx + i] = g.Height;
             }
+        if (bare.Sampler.AnyWetland(cx0, cz0, cx0 + core.W, cz0 + core.D)) return (0, 0, 0, Reject.Wet);
         for (int i = 0; i <= 8; i++)
             if (bare.Sampler.Sample(Mathx.WrapX(bx0 + (bx1 - bx0) * (i % 3) / 2, width), bz0 + (bz1 - bz0) * (i / 3) / 2, 2).Height < bare.WaterLevel + 2.5f) return (0, 0, 0, Reject.Wet);
         float dx = (float)(core.W / (nx - 1)), dz = (float)(core.D / (nz - 1)), worst = 0f;

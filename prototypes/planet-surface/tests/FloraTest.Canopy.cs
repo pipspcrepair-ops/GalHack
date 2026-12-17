@@ -23,7 +23,7 @@ public partial class FloraTest
 {
     static Flora TreeKindOf(PlantFamily f) => f switch
     {
-        PlantFamily.Conifer => Flora.Conifer, PlantFamily.Broadleaf => Flora.Broadleaf, PlantFamily.Jungle => Flora.JungleTree,
+        PlantFamily.Conifer => Flora.Conifer, PlantFamily.Broadleaf => Flora.Broadleaf, PlantFamily.Jungle or PlantFamily.Swamp or PlantFamily.Drowned => Flora.JungleTree,
         PlantFamily.Palm => Flora.Palm, PlantFamily.Cactus => Flora.Cactus, _ => Flora.GiantMushroom,
     };
 

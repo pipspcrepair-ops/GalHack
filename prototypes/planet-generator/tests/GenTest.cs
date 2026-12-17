@@ -605,6 +605,17 @@ public partial class GenTest : Node
                 // (Today's look paints every world of a type alike, by design: its variety is the rest's.)
                 if (!WorldPalette.IsToday(spec) && land is Oklab l) (landColours.TryGetValue(a, out var colours) ? colours : landColours[a] = new List<Oklab>()).Add(l);
             }
+        // Dead worlds wet and mild enough for mud are one roll in a hundred: gone looking for, so mud is seen on every run.
+        for (int rolls = 0, dead = 0; rolls < 20000 && dead < 6; rolls++)
+        {
+            var (a, v) = Variants().ElementAt(rng.Next(Variants().Count()));
+            PlanetSpec spec = PlanetSpec.Roll((ulong)rng.NextInt64(1, long.MaxValue), a, v, 8);
+            if (spec.Life != Life.None || spec.Airless || spec.Water < 0.45f || !Liquids.Get(spec.Sea.Liquid).Falls) continue;
+            dead++;
+            WorldMap map = PlanetGenerator.Generate(spec);
+            wet.Count(map);
+            wet.Stand(map, new Rng(Hash.Of(spec.Seed, 0x706F6F6C)));
+        }
         wet.Judge();
         // A living, wet world of each bigger size, for its banks.
         foreach (int km in new[] { 16, 64 })

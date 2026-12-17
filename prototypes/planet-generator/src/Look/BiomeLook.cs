@@ -146,9 +146,9 @@ public static class BiomeLook
         Set(Biome.Riverbank, R(Flora.Shrub, 4f, "3f9a3a"), R(Flora.Broadleaf, 1.6f, "2f8a3a"));
         Set(Biome.Jungle, R(Flora.JungleTree, 9f, "1f9a40"), R(Flora.Palm, 1.5f, "2aa040"), R(Flora.Shrub, 3f, "2a8a30"));
         Set(Biome.Rainforest, R(Flora.JungleTree, 7f, "146a34"), R(Flora.Broadleaf, 5f, "1f7a3a"));
-        Set(Biome.Swamp, R(Flora.JungleTree, 5f, "4a6a2a"), R(Flora.Shrub, 4f, "5a6a2a"));
-        Set(Biome.Marsh, R(Flora.Shrub, 1.2f, "5f7a34"));
-        Set(Biome.Bog, R(Flora.Shrub, 1.8f, "6a6a3a"), R(Flora.Conifer, 0.4f, "2f5238"));
+        Set(Biome.Swamp, R(Flora.JungleTree, 14f, "4a6a2a"), R(Flora.Shrub, 4f, "5a6a2a"));
+        Set(Biome.Marsh, R(Flora.Shrub, 1.2f, "5f7a34"), R(Flora.JungleTree, 1f, "5f7a34"));
+        Set(Biome.Bog, R(Flora.Shrub, 1.8f, "6a6a3a"), R(Flora.Conifer, 1.2f, "2f5238"));
         Set(Biome.CloudForest, R(Flora.Conifer, 4f, "2a6a5a"), R(Flora.Broadleaf, 4f, "3a8a6a"));
 
         Set(Biome.Dunes, R(Flora.Rock, 0.04f, "a0583a"), R(Flora.Cactus, 0.1f, "5a8a3a"));
@@ -177,7 +177,7 @@ public static class BiomeLook
         Set(Biome.Chalk, R(Flora.Crystal, 0.4f, "f0a0e0"), R(Flora.Rock, 0.4f, "d0b0c8"), R(Flora.Palm, 1.2f, "a080a0"), R(Flora.Shrub, 1.2f, "a080a0"));
         Set(Biome.GlowMoss, R(Flora.Mushroom, 1.2f, "40e0b0"), R(Flora.Crystal, 0.4f, "60f0d0"), R(Flora.JungleTree, 2.5f, "30a080"));
         Set(Biome.FungalForest, R(Flora.GiantMushroom, 5f, "e0602a"), R(Flora.GiantMushroom, 1.5f, "f0c040"), R(Flora.Mushroom, 3f, "c04a8a"));
-        Set(Biome.SporeMarsh, R(Flora.Mushroom, 4f, "a0a030"), R(Flora.JungleTree, 3f, "6a7a30"), R(Flora.Shrub, 2f, "7a8a30"));
+        Set(Biome.SporeMarsh, R(Flora.Mushroom, 4f, "a0a030"), R(Flora.JungleTree, 8f, "6a7a30"), R(Flora.Shrub, 2f, "7a8a30"));
         Set(Biome.Mycelium, R(Flora.Mushroom, 1.6f, "e08a5a"), R(Flora.GiantMushroom, 1.2f, "e0602a"));
 
         // Nothing grows on barren ground: only the boulders impacts threw out.

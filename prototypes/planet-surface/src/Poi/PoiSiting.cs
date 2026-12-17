@@ -711,7 +711,7 @@ public static partial class PoiSiting
             float median = samples[samples.Count / 2];
             int pad = (int)MathF.Round(median);
             float cut = MathF.Max(samples[^1] - pad, pad - samples[0]);
-            if (cut > MaxCutFill) return;
+            if (cut > MaxCutFill || bare.Sampler.AnyWetland(cx - halfX - Apron, cz - halfZ - Apron, cx + halfX + Apron, cz + halfZ + Apron)) return;
             // Sand only where no firm ground lies within the search at all (the middle of a dune sea).
             bool sandy = heavy && PlanetSurface.World.Footing.SandShare(map, cx, cz, halfX + Apron, halfZ + Apron) > 0.12f;
 

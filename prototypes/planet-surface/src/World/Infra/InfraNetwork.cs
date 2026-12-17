@@ -1606,6 +1606,7 @@ public sealed class InfraNetwork
             // Over water (a river, a lake, the sea) the deck clears it.
             if (water[i]) ground[i] = Math.Max(ground[i], surface + (kind == RouteKind.Track ? 1.8f : 3f));
         }
+        OneCrossing(ground, water, pins);
         // Smoothed ground: the deck's first guess.
         int half = Math.Max(1, (int)(SmoothRun(kind) / Spacing / 2));
         var deck = new float[n];
@@ -1795,6 +1796,27 @@ public sealed class InfraNetwork
                 for (int k = i; k < j; k++) spans[k] = RoadSpan.Ground;
             }
             i = j;
+        }
+    }
+
+    /// <summary>
+    /// Water with a short low piece of dry land in it (a wetland's hump, an islet) is one crossing, on one bridge, never a string of small
+    /// ones (PLANNING, 17 Dec). Land that stands well over the bridges to either side is ground to run on, as is land a junction lies on.
+    /// </summary>
+    static void OneCrossing(float[] ground, bool[] water, List<(int Index, float Y)> pins)
+    {
+        const int Most = (int)(60 / Spacing);
+        for (int i = 0; i < water.Length; i++)
+        {
+            if (!water[i] || i + 1 >= water.Length || water[i + 1]) continue;
+            int j = i + 1;
+            while (j < water.Length && !water[j] && j - i <= Most) j++;
+            if (j >= water.Length || !water[j]) continue;
+            float over = Math.Max(ground[i], ground[j]);
+            bool islet = !pins.Any(p => p.Index > i && p.Index < j);
+            for (int k = i + 1; k < j && islet; k++) islet = ground[k] < over + 1f;
+            if (!islet) continue;
+            for (int k = i + 1; k < j; k++) (ground[k], water[k]) = (Math.Max(ground[k] + 1.2f, over), true);
         }
     }
 
@@ -2034,7 +2056,7 @@ public sealed class InfraNetwork
         readonly int _nx, _nz;
         readonly double _w, _h;
         readonly float[] _height;
-        readonly byte[] _water;     // 1 dry, 2 river or lake, 3 sea
+        readonly byte[] _water;     // 1 dry, 2 river, lake or wetland, 3 sea
         readonly bool[] _blocked;
         readonly int[] _road, _rail;   // route id + 1 laid through a cell
         readonly float[] _cost;
@@ -2304,11 +2326,13 @@ public sealed class RoadGround
     /// <summary>
     /// The bare ground's height at a point at a sample spacing (coarser is cheaper), and the water over it as
     /// <see cref="PlanetTerrainSource.WaterSurfaceAt"/> decides it: a river in its channel, or the sea where the map lies below sea level.
+    /// A wetland is one water to a road, its pools and the soft ground between them alike: it goes round, or over the whole of it at once.
     /// </summary>
     public static float Read(PlanetTerrainSource bare, double x, double z, double spacing, out bool wet, out float surface)
     {
         GroundSample g = bare.Sampler.Sample(x, z, spacing);
         wet = bare.WaterOver(g, x, z, out surface);
+        if (!wet && g.Boggy) (wet, surface) = (true, g.Level - SurfaceSampler.RiverDrop);
         return g.Height;
     }
 }

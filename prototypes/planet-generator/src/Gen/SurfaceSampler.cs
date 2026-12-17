@@ -128,6 +128,41 @@ public sealed class SurfaceSampler
     /// <summary>How much a point (canonical metres) is wetland ground, 0 outside to 1: the same edge its water stops at. And that water's surface.</summary>
     public float Wetland(double x, double y, out float surface) => Mathx.Smooth(WetGround.Edge - 0.05f, WetGround.Edge + 0.05f, _wet.Within(x, y, out surface));
 
+    /// <summary>
+    /// How still and stained the water at a point is (canonical metres), 1 a wetland's, 0 a river's own. A pool is its wetland's wherever it
+    /// lies; a river takes a wetland's colour on over some 80 m as it runs in, and loses it as slowly.
+    /// </summary>
+    public float Still(double x, double y)
+    {
+        float own = Wetland(x, y, out _);
+        _model.Meander(x, y, out double mx, out double my);
+        if (!NearestRiver(Mathx.WrapX(x + mx, _width), Mathx.Wrap(y + my, _height), out float d, out _, out float width, out _)) return own;
+        float river = Mathx.Smooth(width * 0.5f + 12f, width * 0.5f, d), round = own;
+        if (river <= 0f) return own;
+        for (int i = 0; i < 12; i++)
+        {
+            (double sin, double cos) = Math.SinCos(i * Math.Tau / 6 + (i < 6 ? 0 : 0.52));
+            double away = i < 6 ? 20 : 42;
+            round += Wetland(Mathx.WrapX(x + cos * away, _width), Mathx.Wrap(y + sin * away, _height), out _);
+        }
+        return Mathx.Lerp(own, round / 13f, river);
+    }
+
+    /// <summary>Whether any of a box of ground (canonical metres, x over the seam allowed) is wetland, however small: asked by what must stand dry, whose own samples a pool lies between.</summary>
+    public bool AnyWetland(double x0, double y0, double x1, double y1)
+    {
+        double cell = Map.CellSize, step = cell / 4;
+        for (double j = Math.Floor(y0 / cell) * cell; j <= y1; j += cell)
+        for (double i = Math.Floor(x0 / cell) * cell; i <= x1; i += cell)
+        {
+            if (!_wet.Near(Map.CellAt(Mathx.WrapX(i + cell / 2, _width), Mathx.Wrap(j + cell / 2, _height)))) continue;
+            for (double y = Math.Max(y0, j); y <= Math.Min(y1, j + cell); y += step)
+            for (double x = Math.Max(x0, i); x <= Math.Min(x1, i + cell); x += step)
+                if (Wetland(Mathx.WrapX(x, _width), Mathx.Wrap(y, _height), out _) > 0f) return true;
+        }
+        return false;
+    }
+
     /// <summary>Whether a wetland could reach into a cell at all.</summary>
     public bool NearWetland(int cell) => _wet.Near(cell);
 

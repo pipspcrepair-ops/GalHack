@@ -40,6 +40,8 @@ public enum PlantFamily
     Grass, Forb, Twig, Reed, Moss, Pins,
     // Sown, for whatever farms a world has.
     Crop,
+    // Stands in water: a swamp's own trees, up on their roots, and the dead trunks of what the water drowned.
+    Swamp, Drowned,
 }
 
 /// <summary>The body plans a genome can take.</summary>
@@ -108,6 +110,10 @@ public sealed class Genome
     public float Spread, Arch, FrondLength, FrondWidth, Ribs, Bloom;
     public int Layers, Forks, Lobes, Fronds, Sides, Clump;
 
+    /// <summary>A tree that stands in water: how high its roots come up its trunk, m (0 for one that doesn't), and how many stilts hold it clear of the water, 0 for a flared foot with knees round it.</summary>
+    public float Roots;
+    public int Stilts;
+
     /// <summary>Its numbers side by side, each scaled to about 0..1, for measuring how far apart two plants are.</summary>
     public float[] Vector() => new[]
     {
@@ -159,8 +165,14 @@ public sealed class Plant
     /// <summary>Bands of height (m above its foot) and how far out each reaches: the room it needs.</summary>
     public (float From, float To, float Radius)[] Reach;
 
-    public bool Large => Family is PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle or PlantFamily.Palm or PlantFamily.Cactus or PlantFamily.GiantFungus or PlantFamily.Ice;
-    public bool Tree => Family is PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle or PlantFamily.Palm or PlantFamily.Cactus or PlantFamily.GiantFungus;
+    public bool Large => Tree || Family is PlantFamily.Ice;
+    public bool Tree => IsTree(Family);
+
+    /// <summary>The families that stand as a tree does, cacti and giant fungi too.</summary>
+    public static bool IsTree(PlantFamily f) => Leafy(f) || f is PlantFamily.Cactus or PlantFamily.GiantFungus;
+
+    /// <summary>The trees proper: wood and leaves.</summary>
+    public static bool Leafy(PlantFamily f) => f is PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle or PlantFamily.Palm or PlantFamily.Swamp or PlantFamily.Drowned;
     public bool Cover => Family is >= PlantFamily.Grass and <= PlantFamily.Pins;
 
     /// <summary>The mineral growths take their colour from the ground they stand on, not from a palette of leaves.</summary>

@@ -146,7 +146,7 @@ void fragment() {
 		if (still > 0.0) {
 			// Dark to the eye where it is deep, the mud of its bed where it is shallow: what grows and rots in it stains it.
 			float over = COLOR.g * 2.0;
-			ALBEDO = mix(ALBEDO, mix(mire, deep * 0.35, smoothstep(0.02, 0.5, over)), still);
+			ALBEDO = mix(ALBEDO, mix(mire, mix(mire, deep, 0.3) * 0.3, smoothstep(0.02, 0.45, over)), still);
 			// Its skin: small floating growth, thick in the shallows and the lee, broken where it is deep, never glossy.
 			float patches = pnoise(vec3(p.x * 0.07, 0.0, p.y * 0.07), planet_size * 0.07) * 0.6
 				+ pnoise(vec3(p.x * 0.45, 3.0, p.y * 0.45), planet_size * 0.45) * 0.28

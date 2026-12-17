@@ -101,7 +101,7 @@ public partial class GenTest
                     bool In(float m, out double x, out double y)
                     {
                         (x, y) = (Mathx.WrapX(r.X[p] - dy / len * m, map.WidthMeters), Mathx.Wrap(r.Y[p] + dx / len * m, map.HeightMeters));
-                        return surface.Sample(x, y, 1).InWater;
+                        return surface.Sample(x, y, 1) is { InWater: true, Boggy: false } g && g.Height < g.Level - SurfaceSampler.RiverDrop; // under the river's water, not a wetland's pool past its bank
                     }
                     // The river is drawn up to its meander off its line: find its far edge, then its bank's end.
                     float edge = float.NaN;

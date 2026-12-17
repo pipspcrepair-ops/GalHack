@@ -158,6 +158,8 @@ public sealed class Herbarium
             PlantFamily.Conifer => new[] { (PlantForm.Spire, 3f * known), (PlantForm.Pagoda, 2.2f * known), (PlantForm.Spindle, 1.8f * known), (PlantForm.Stacked, 1f + 3f * a), (PlantForm.Pole, 1f), (PlantForm.CloudPads, 1.3f * known), (PlantForm.Antler, 4f * a) },
             PlantFamily.Broadleaf => new[] { (PlantForm.Domed, 3f * known), (PlantForm.Umbrella, 2f), (PlantForm.Weeping, 1.6f), (PlantForm.CloudPads, 1.5f * known), (PlantForm.Spindle, 0.8f * known), (PlantForm.Bottle, 1f), (PlantForm.Pole, 0.6f + a), (PlantForm.Antler, 4f * a), (PlantForm.Lantern, 4f * a), (PlantForm.Stacked, 3f * a) },
             PlantFamily.Jungle => new[] { (PlantForm.Domed, 2.4f * known), (PlantForm.Umbrella, 2.4f), (PlantForm.Weeping, 1.2f), (PlantForm.Pole, 1.6f), (PlantForm.FanPalm, 1f), (PlantForm.CloudPads, 1f * known), (PlantForm.Snag, 0.5f), (PlantForm.Lantern, 3f * a), (PlantForm.Antler, 2f * a) },
+            PlantFamily.Swamp => new[] { (PlantForm.Domed, 2.4f * known), (PlantForm.Umbrella, 2f), (PlantForm.Weeping, 2f), (PlantForm.Pole, 1f), (PlantForm.CloudPads, 1f * known), (PlantForm.Lantern, 3f * a), (PlantForm.Antler, 2f * a) },
+            PlantFamily.Drowned => new[] { (PlantForm.Snag, 1f) },
             PlantFamily.Palm => new[] { (PlantForm.Palm, 3.5f * known + 0.6f), (PlantForm.FanPalm, 1.8f), (PlantForm.SpikeTree, 1.6f), (PlantForm.Bottle, 1f), (PlantForm.Pole, 0.8f), (PlantForm.Lantern, 3f * a) },
             PlantFamily.Cactus => new[] { (PlantForm.Candelabra, 3f), (PlantForm.Barrel, 2f), (PlantForm.Whips, 1.6f), (PlantForm.Paddles, 2f), (PlantForm.SpikeTree, 1f) },
             PlantFamily.GiantFungus => new[] { (PlantForm.Capped, 3f), (PlantForm.Parasol, 2f), (PlantForm.Trumpet, 1.6f), (PlantForm.Organ, 1.6f) },
@@ -172,10 +174,10 @@ public sealed class Herbarium
             PlantFamily.Pins => new[] { (PlantForm.PinStalks, 1f) },
             _ => new[] { (PlantForm.GrainCrop, 1f), (PlantForm.LeafCrop, 1f), (PlantForm.VineCrop, 1f) },
         };
-        if (family is PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle && (snag > 0f || bulge > 0f))
+        if (family is PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle or PlantFamily.Swamp && (snag > 0f || bulge > 0f))
         {
             var more = new List<(PlantForm, float)>(forms);
-            if (snag > 0f) more.Add((PlantForm.Snag, snag));
+            if (snag > 0f && family != PlantFamily.Swamp) more.Add((PlantForm.Snag, snag)); // (a swamp's dead are its drowned)
             if (bulge > 0f) { more.Add((PlantForm.Bottle, bulge)); more.Add((PlantForm.Lantern, bulge)); }
             forms = more.ToArray();
         }
@@ -359,7 +361,7 @@ public sealed class Herbarium
         // On a green world the odd tree has turned: a species, so russet woods come and go with the region.
         if (Familiar(book.Climate) && family == PlantFamily.Broadleaf && d.Chance(0.16f)) leaf = Tone.Hsv(d.Range(16f, 44f), d.Range(0.46f, 0.6f), d.Range(0.4f, 0.5f));
         FloraMood mood = book.Climate.Moods;
-        bool tree = family is PlantFamily.Conifer or PlantFamily.Broadleaf or PlantFamily.Jungle or PlantFamily.Palm;
+        bool tree = Plant.Leafy(family);
         // A mutagenic world's growth: some species gone a colour nothing here should be, and swollen at the base.
         if (mood.Swollen > 0f && !fungal && d.Chance(mood.Swollen * 0.6f)) leaf = Tone.Hsv(d.Range(270f, 350f), d.Range(0.36f, 0.56f), d.Range(0.34f, 0.5f));
         // A dead world's trees: whole species standing grey, with nothing in flower.
@@ -469,10 +471,11 @@ public sealed class Herbarium
         {
             PlantFamily.Conifer => d.Range(11f, 22f), PlantFamily.Broadleaf => d.Range(9f, 18f), PlantFamily.Jungle => d.Range(16f, 26f),
             PlantFamily.Palm => d.Range(7f, 15f), PlantFamily.Cactus => d.Range(2.5f, 6.5f), PlantFamily.GiantFungus => d.Range(5f, 14f),
+            PlantFamily.Swamp => d.Range(11f, 20f), PlantFamily.Drowned => d.Range(7f, 14f),
             PlantFamily.Fungus => d.Range(0.5f, 1.2f), PlantFamily.Shrub => d.Range(1f, 2.1f), PlantFamily.Crystal => d.Range(3f, 6f),
             PlantFamily.Ice => d.Range(3.5f, 7f), _ => 1f,
         };
-        bool stands = family < PlantFamily.Grass;
+        bool stands = family < PlantFamily.Grass || Plant.Leafy(family);
         if (stands && family != PlantFamily.Crystal && family != PlantFamily.Ice) H *= st.Stature * (0.86f + 0.18f * MathF.Sqrt(warm * wet));
         float slender = st.Slender;
         var g = new Genome
@@ -543,12 +546,19 @@ public sealed class Herbarium
             case PlantForm.Tussock: g.Height = d.Range(0.5f, 0.95f); g.Fronds = d.Between(6, 8); g.FrondWidth = d.Range(0.1f, 0.18f); g.Arch = d.Range(0.05f, 0.28f); g.Spread = d.Range(0.12f, 0.24f); g.Flare = d.Range(0.25f, 0.6f); break;
             case PlantForm.Flowers: g.Height = d.Range(0.2f, 0.42f); g.Fronds = d.Between(3, 4); g.FrondLength = d.Range(0.03f, 0.05f); g.FrondWidth = d.Range(0.06f, 0.1f); g.Spread = d.Range(0.25f, 0.45f); g.Bloom = 1f; break;
             case PlantForm.Twigs: g.Height = d.Range(0.28f, 0.6f); g.Fronds = d.Between(3, 4); g.FrondLength = 0.1f; g.FrondWidth = 0.05f; g.Spread = d.Range(0.25f, 0.5f); break;
-            case PlantForm.Reeds: g.Height = d.Range(1.2f, 2.2f); g.Fronds = d.Between(6, 8); g.FrondWidth = d.Range(0.06f, 0.1f); g.Spread = d.Range(0.28f, 0.45f); break;
+            case PlantForm.Reeds: g.Height = d.Range(1.9f, 3f); g.Fronds = d.Between(10, 13); g.FrondWidth = d.Range(0.07f, 0.11f); g.Spread = d.Range(0.28f, 0.45f); break;
             case PlantForm.Lichen: g.Height = d.Range(0.16f, 0.28f); g.Fronds = d.Between(7, 10); g.FrondWidth = d.Range(0.09f, 0.14f); g.Spread = d.Range(0.3f, 0.5f); break;
             case PlantForm.PinStalks: g.Height = d.Range(0.22f, 0.5f); g.Fronds = d.Between(3, 4); g.FrondLength = d.Range(0.05f, 0.1f); g.FrondWidth = d.Range(0.012f, 0.02f); g.Spread = d.Range(0.25f, 0.45f); break;
             case PlantForm.GrainCrop: g.Height = d.Range(0.8f, 1.5f); g.Fronds = d.Between(6, 9); g.FrondWidth = d.Range(0.04f, 0.07f); g.Spread = 0.32f; break;
             case PlantForm.LeafCrop: g.Height = d.Range(0.3f, 0.6f); g.Fronds = d.Between(8, 12); g.FrondWidth = d.Range(0.14f, 0.26f); break;
             case PlantForm.VineCrop: g.Height = d.Range(1.2f, 2f); g.Fronds = d.Between(7, 10); g.FrondLength = 0.22f; g.FrondWidth = 0.12f; break;
+        }
+        if (family == PlantFamily.Swamp)
+        {
+            // Stilts arch out of warm water; where it is cooler, a foot that swells into the mud, and knees that come up to breathe.
+            g.TrunkRadius *= 1.15f;
+            g.Stilts = d.Chance(0.2f + 0.6f * warm) ? d.Between(6, 9) : 0;
+            g.Roots = H * (g.Stilts > 0 ? d.Range(0.17f, 0.26f) : d.Range(0.18f, 0.28f));
         }
         return g;
     }

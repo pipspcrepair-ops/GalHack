@@ -15,6 +15,8 @@ internal sealed class Anatomy
 {
     public Vector3 StemTop = Vector3.UnitY;
     public float StemRadius = 0.3f, Foot = 0.4f;
+    /// <summary>Its trunk's line, foot to top.</summary>
+    public Vector3[] Trunk;
 }
 
 /// <summary>
@@ -71,30 +73,79 @@ internal static class PlantForms
             case PlantForm.LeafCrop: LeafCrop(g, s, d, c); break;
             case PlantForm.VineCrop: VineCrop(g, s, d, c); break;
         }
+        if (g.Roots > 0f) Roots(g, s, d, c, far, a);
         if (PlantAudit.Joined(p.Form)) s.Weld(d, c.Bark, MathF.Min(g.TrunkRadius * 0.5f, 0.3f), PlantAudit.Crowned(p.Form) ? a.StemTop : null);
     }
 
     static Vector3 Ring(float angle, float radius, float y = 0f) => new(MathF.Cos(angle) * radius, y, MathF.Sin(angle) * radius);
 
-    /// <summary>A trunk: flared into the ground, tapering, leaning and bending by the genome.</summary>
+    /// <summary>A trunk: flared into the ground (or ending over it, where stilts hold it up), tapering, leaning and bending by the genome.</summary>
     static (Vector3[] Path, float[] Radii) Trunk(Genome g, Rng d, float height, float radius, float top, int nodes, Anatomy a)
     {
         var path = new Vector3[nodes + 2];
         var radii = new float[nodes + 2];
         Vector3 lean = new(MathF.Cos(g.LeanAngle), 0f, MathF.Sin(g.LeanAngle));
-        path[0] = new Vector3(0f, Under, 0f);
-        radii[0] = radius * g.Flare;
+        float flare = g.Stilts > 0 ? 0.8f : g.Flare, foot = g.Stilts > 0 ? g.Roots * 0.72f : 0f;
+        path[0] = new Vector3(0f, g.Stilts > 0 ? foot : Under, 0f);
+        radii[0] = radius * flare;
         for (int i = 0; i <= nodes; i++)
         {
-            float t = i / (float)nodes, y = MathF.Max(0.1f, height * t);
+            float t = i / (float)nodes, y = MathF.Max(foot + 0.1f * (i + 1), height * t);
             Vector3 wander = i > 0 ? new Vector3(d.Range(-1f, 1f), 0f, d.Range(-1f, 1f)) * height * 0.012f : Vector3.Zero;
             path[i + 1] = new Vector3(0f, y, 0f) + lean * height * (g.Lean * t + g.Bend * t * t) + wander;
-            radii[i + 1] = i == 0 ? radius * g.Flare : radius + (top - radius) * MathF.Pow(t, 0.8f);
+            radii[i + 1] = i == 0 ? radius * flare : radius + (top - radius) * MathF.Pow(t, 0.8f);
         }
+        a.Trunk = path;
         a.StemTop = path[^1];
         a.StemRadius = (radius + top) * 0.5f;
         a.Foot = MathF.Max(a.Foot, radius * MathF.Min(g.Flare, 1.5f));
         return (path, radii);
+    }
+
+    /// <summary>
+    /// The roots of a tree that stands in water, up out of it: stilts arching from its trunk into the mud, some of them forked; or
+    /// a foot that swells into ribs, with knees standing round it. Each goes well under its foot, for a bed lies uneven.
+    /// </summary>
+    static void Roots(Genome g, Sculptor s, Rng d, Paints c, bool far, Anatomy a)
+    {
+        const float Deep = -1.6f;
+        bool stilts = g.Stilts > 0;
+        int n = far ? 4 : stilts ? g.Stilts : d.Between(5, 7), sides = far ? 3 : 4;
+        float r = g.TrunkRadius, phase = d.Range(0f, MathF.Tau);
+        Vector3 On(float y)
+        {
+            int i = 1;
+            while (i < a.Trunk.Length - 1 && a.Trunk[i].Y < y) i++;
+            Vector3 p = a.Trunk[i - 1], q = a.Trunk[i];
+            return Vector3.Lerp(p, q, Math.Clamp((y - p.Y) / MathF.Max(q.Y - p.Y, 0.01f), 0f, 1f));
+        }
+        for (int i = 0; i < n; i++)
+        {
+            float angle = phase + (i + d.Range(-0.28f, 0.28f)) * MathF.Tau / n;
+            if (stilts)
+            {
+                float y = g.Roots * d.Range(0.8f, 1.35f), out_ = g.Roots * d.Range(0.6f, 1.05f), thick = r * d.Range(0.24f, 0.36f);
+                Vector3 top = On(y), knee = top with { Y = y * 0.82f } + Ring(angle, out_ * 0.5f), shin = new Vector3(top.X, y * 0.36f, top.Z) + Ring(angle, out_ * 0.88f);
+                s.Tube(new[] { top, knee, shin, new Vector3(top.X, Deep, top.Z) + Ring(angle, out_ * 1.05f) }, new[] { thick, thick, thick * 0.85f, thick * 0.6f }, sides, c.Bark, c.BarkLow);
+                if (far || !d.Chance(0.5f)) continue;
+                float turn = angle + (d.Chance(0.5f) ? 0.5f : -0.5f);
+                s.Tube(new[] { knee, new Vector3(top.X, y * 0.4f, top.Z) + Ring(turn, out_ * 0.95f), new Vector3(top.X, Deep, top.Z) + Ring(turn, out_ * 1.2f) }, new[] { thick * 0.7f, thick * 0.6f, thick * 0.4f }, sides, c.Bark, c.BarkLow);
+            }
+            else
+            {
+                // Wide where it stands in the mud and drawn in above the water, so the swell shows over it.
+                float y = g.Roots * d.Range(0.8f, 1.2f), thick = r * d.Range(0.5f, 0.68f);
+                Vector3 top = On(y);
+                s.Tube(new[] { top, new Vector3(top.X, y * 0.5f, top.Z) + Ring(angle, r * 1.1f), new Vector3(top.X, 0f, top.Z) + Ring(angle, r * 2.5f), new Vector3(top.X, Deep, top.Z) + Ring(angle, r * 3.4f) }, new[] { r * 0.3f, thick, thick * 1.2f, thick }, sides, c.Bark, c.BarkLow);
+            }
+        }
+        if (stilts || far) return;
+        for (int i = d.Between(4, 8); i > 0; i--)
+        {
+            float h = g.Roots * d.Range(0.35f, 0.7f), thick = d.Range(0.1f, 0.17f);
+            Vector3 at = Ring(d.Range(0f, MathF.Tau), r * 3.4f + g.Roots * d.Range(0.2f, 1f));
+            s.Tube(new[] { at with { Y = Deep }, at with { Y = h * 0.5f }, at with { Y = h } + Ring(d.Range(0f, MathF.Tau), thick * 0.5f) }, new[] { thick * 1.2f, thick, thick * 0.45f }, 4, c.BarkLow, c.Bark);
+        }
     }
 
     static Vector3 Along(Vector3[] path, float t)
@@ -857,7 +908,7 @@ internal static class PlantForms
         }
     }
 
-    /// <summary>Tall stiff stems at the water's edge, with seed heads.</summary>
+    /// <summary>Tall stiff stems at the water's edge, over a person's head, with seed heads on some.</summary>
     static void Reeds(Genome g, Sculptor s, Rng d, Paints c)
     {
         for (int i = 0; i < g.Fronds; i++)
@@ -865,9 +916,9 @@ internal static class PlantForms
             Vector3 foot = Ring(d.Range(0f, MathF.Tau), g.Spread * MathF.Sqrt(d.Float()), -0.5f);
             float h = g.Height * d.Range(0.75f, 1.08f);
             Vector3 top = foot + new Vector3(d.Range(-0.14f, 0.14f), h, d.Range(-0.14f, 0.14f));
-            s.Blade(foot, top - foot, h, g.FrondWidth, 0f, 1, c.Under, c.Top, 0f, 0.1f);
-            if (i % 3 == 0)
-                s.Tube(new[] { Vector3.Lerp(foot, top, 0.8f), Vector3.Lerp(foot, top, 0.93f) }, new[] { g.FrondWidth * 0.42f, g.FrondWidth * 0.3f }, 3, c.BarkLow, c.Bark);
+            s.Blade(foot, top - foot, h, g.FrondWidth, i % 3 == 1 ? 0.14f : 0f, 2, c.Under, c.Top, 0f, 0.5f);
+            if (i % 4 == 0)
+                s.Tube(new[] { Vector3.Lerp(foot, top, 0.83f), Vector3.Lerp(foot, top, 0.94f) }, new[] { g.FrondWidth * 0.26f, g.FrondWidth * 0.22f }, 3, c.BarkLow, c.Bark);
         }
     }
 

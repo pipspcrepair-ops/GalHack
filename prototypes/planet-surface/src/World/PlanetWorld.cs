@@ -374,8 +374,8 @@ public sealed partial class PlanetWorld
     /// <summary>What a wetland's still water shows on this world: its mud, and the skin its own green grows over it.</summary>
     public void StillWater(ShaderMaterial water)
     {
-        water.SetShaderParameter(Fx.Names.Of("mire"), C(Palette.Mire));
-        if (Flora?.Book.Verdure is { } v) water.SetShaderParameter(Fx.Names.Of("skin"), new Color(v.R * 1.25f, v.G * 1.35f, v.B * 0.9f));
+        water.SetShaderParameter(Fx.Names.Of("mire"), new Color(Palette.Mire.R, Palette.Mire.G, Palette.Mire.B));
+        if (Flora?.Book.Verdure is { } v) water.SetShaderParameter(Fx.Names.Of("skin"), new Color(v.R, v.G * 0.95f, v.B * 0.7f));
     }
 
     /// <summary>

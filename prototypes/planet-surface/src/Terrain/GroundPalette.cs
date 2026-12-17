@@ -305,6 +305,9 @@ public sealed class GroundPalette
         return FarGround(Mathx.WrapX(x, w), Mathx.Wrap(z, h), height, normal.Y, out _);
     }
 
+    /// <summary>Whether a point lies in a wetland, or on its edge.</summary>
+    public bool InWetland(double x, double z) => _surface.Wetland(x, z, out _) > 0f;
+
     /// <summary>The biome at a point, with the same wandering borders as the colours.</summary>
     public Biome BiomeAt(double x, double z)
     {
@@ -384,7 +387,7 @@ public sealed class GroundPalette
 
     /// <summary>A wetland's bare black mud round its pools: the last of the ground over its water and all of it under, in patches as growth takes hold.</summary>
     Rgb Mired(Rgb c, float bog, float over, double x, double z) =>
-        bog <= 0f ? c : Rgb.Lerp(c, Mire, bog * 0.9f * SmoothStep(0.32f, 0.04f, over + 0.35f * (ValueNoise(x * 0.4, z * 0.4, 71) - 0.5f)));
+        bog <= 0f ? c : Rgb.Lerp(c, Mire, bog * 0.9f * SmoothStep(0.16f, 0.02f, over + 0.16f * (ValueNoise(x * 0.4, z * 0.4, 71) - 0.5f)));
 
     /// <summary>
     /// The colour of undug ground: soil over rock by <paramref name="cover"/> (0 bare rock, 1 all

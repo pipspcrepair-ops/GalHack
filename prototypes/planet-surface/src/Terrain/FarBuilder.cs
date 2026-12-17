@@ -583,11 +583,11 @@ public static class FarBuilder
             if (!river[s] && y > source.WaterLevel)
             {
                 float ground = job.Lod == 0 ? MathF.Min(height[s], source.SurfaceHeight(x0 + i * step, z0 + j * step)) : height[s];
-                y = MathF.Min(y, ground - 0.3f);
+                y = MathF.Min(y, ground - (job.Lod == 0 ? 0.1f : 0.3f)); // (no deeper than it must: the water by it would sag)
             }
             verts.Add(new Vector3(i * step, y, j * step));
             double wx = x0 + i * step, wz = z0 + j * step;
-            float calm = source.Sampler.Wetland(Mathx.WrapX(wx, map.WidthMeters), Mathx.Wrap(wz, map.HeightMeters), out _);
+            float calm = source.Sampler.Still(Mathx.WrapX(wx, map.WidthMeters), Mathx.Wrap(wz, map.HeightMeters));
             float grown = calm <= 0f || map.Spec.Life == Life.None ? 0f : Mathx.Lerp(1f, 0.45f, WetGround.Peaty(map.Sample(map.Temperature, wx, wz)));
             still.Add(new Color(calm, Math.Clamp((l - SurfaceSampler.RiverDrop - height[s]) * 0.5f, 0f, 1f), grown));
             vertexOf[s] = v;
@@ -708,8 +708,8 @@ public static class FarBuilder
             if (Dug(dug, cx, cz)) continue;
             GroundSample under = source.Ground(x, z, 1);
             float h = under.Height;
-            // In a swamp trees stand in its water, as deep as a person could wade; elsewhere in a wetland all growth keeps to what stands out of it.
-            if (under.Boggy ? under.Level - SurfaceSampler.RiverDrop - h > (large && biome is Biome.Swamp or Biome.SporeMarsh ? 1.1f : -0.05f) : under.InWater || h < source.WaterLevel + 0.6f) continue;
+            // A swamp's trees stand in its water, as deep as a person could wade, and so do the trunks it drowned; all other growth keeps to what stands out of it.
+            if (under.Boggy ? under.Level - SurfaceSampler.RiverDrop - h > (plant?.Family is PlantFamily.Swamp or PlantFamily.Drowned ? 1.1f : -0.05f) : under.InWater || h < source.WaterLevel + 0.6f) continue;
             if (source.CellDensity(cx, (int)Math.Floor(h - 0.6f), cz) <= 0f) continue; // a cave mouth or overhang: nothing to root in
 
             float scale = plant != null ? Mathx.Lerp(0.78f, 1.24f, size) : Mathx.Lerp(0.7f, 1.35f, size) * FloraMeshes.BaseScale(rule.Kind);

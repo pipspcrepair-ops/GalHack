@@ -365,10 +365,11 @@ public partial class Screenshot : Node
         var shots = new List<Shot>();
         void At(string name, double x, double z, float heading)
         {
-            if (which != "all" && which != name) return;
+            if (which != "all" && which != name.TrimEnd('2', '3')) return;
             float ground = m.World.Terrain.Natural(Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters));
+            if (m.World.Source.WaterSurfaceAt(Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters), out float water)) ground = Math.Max(ground, water);
             GD.Print($"wet {name} --x={x:F0} --z={z:F0} --heading={heading:F0}, ground {ground:F1}");
-            shots.Add(new Shot($"{name}-air", new Vector3((float)x, ground + 30f, (float)z), heading, -24f));
+            shots.Add(new Shot($"{name}-air", new Vector3((float)x, ground + 48f, (float)z), heading, -30f));   // clear of the tallest swamp trees
             shots.Add(new Shot($"{name}-eye", new Vector3((float)x, ground + 1.7f, (float)z), heading, -4f));
         }
         foreach (Biome kind in new[] { Biome.Swamp, Biome.Marsh, Biome.Bog, Biome.SporeMarsh, Biome.Mud })
@@ -383,7 +384,35 @@ public partial class Screenshot : Node
                         if (map.Biome[map.Index(k % map.Width + i, k / map.Width + j)] == (byte)kind) near++;
                 if (near > most) (most, best) = (near, k);
             }
-            if (best >= 0) At(kind.ToString().ToLowerInvariant(), map.CellX(best % map.Width), map.CellY(best / map.Width) + 40, 0f);
+            if (best < 0) continue;
+            // From its water's edge, the way most of its water lies before one's feet.
+            (double X, double Z, float Heading, float Score) stand = (map.CellX(best % map.Width), map.CellY(best / map.Width), 0f, -1f);
+            (double cx, double cz) = (stand.X, stand.Z);
+            var stands = new List<(double X, double Z, float Heading, float Score)>();
+            SurfaceSampler ground = m.World.Source.Sampler;
+            for (int n = 0; n < 900; n++)
+            {
+                double px = cx + (Hash.Unit(Hash.Of((ulong)n, 1), 0) - 0.5) * 900, pz = cz + (Hash.Unit(Hash.Of((ulong)n, 2), 0) - 0.5) * 900;
+                GroundSample g = ground.Sample(px, pz, 1);
+                if (!g.Boggy || g.InWater || g.Height - g.Level + SurfaceSampler.RiverDrop > 0.5f || map.Biome[map.CellAt(Mathx.WrapX(px, map.WidthMeters), Mathx.Wrap(pz, map.HeightMeters))] != (byte)kind) continue;
+                for (int h = 0; h < 8; h++)
+                {
+                    float angle = h * Mathf.Tau / 8f, score = 0f;
+                    for (int a = -2; a <= 2; a++)
+                        foreach (float away in new[] { 4f, 9f, 18f, 34f, 60f })
+                        {
+                            GroundSample o = ground.Sample(px + Math.Sin(angle + a * 0.2f) * away, pz - Math.Cos(angle + a * 0.2f) * away, 1);
+                            if (o.Boggy && o.InWater) score += away < 20f ? 1.5f : 1f;
+                        }
+                    if (score > 0f) stands.Add((px, pz, Mathf.RadToDeg(angle), score));
+                }
+            }
+            // The best three of them apart: a tree stands before one's nose at some.
+            var taken = new List<(double X, double Z, float Heading, float Score)>();
+            foreach (var s in stands.OrderByDescending(s => s.Score))
+                if (taken.Count < 3 && taken.All(t => Math.Abs(t.X - s.X) + Math.Abs(t.Z - s.Z) > 60)) taken.Add(s);
+            if (taken.Count == 0) taken.Add(stand);
+            for (int i = 0; i < taken.Count; i++) At(kind.ToString().ToLowerInvariant() + (i == 0 ? "" : $"{i + 1}"), taken[i].X, taken[i].Z, taken[i].Heading);
         }
         (River River, int At) wide = default;
         foreach (River r in map.Rivers)

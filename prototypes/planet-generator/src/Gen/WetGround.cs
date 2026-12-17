@@ -37,14 +37,14 @@ public sealed class WetGround
     readonly WorldMap _map;
     readonly Torus _torus;
     readonly bool[] _near;   // a cell with a wetland in it or beside it: none reaches further
-    readonly Fractal _edge, _pools, _sheets, _channels, _lumps;
+    readonly Fractal _edge, _pools, _peat, _sheets, _channels, _lumps;
 
     public WetGround(WorldMap map)
     {
         _map = map;
         _torus = map.Model.Torus;
         Fractal Of(int salt, double wave, int octaves) => new(Hash.Of(map.Spec.Seed, 0x776574, salt), wave, octaves);
-        (_edge, _pools, _sheets, _channels, _lumps) = (Of(0, 70, 2), Of(1, 90, 3), Of(2, 600, 1), Of(3, 260, 2), Of(4, 9, 2));
+        (_edge, _pools, _peat, _sheets, _channels, _lumps) = (Of(0, 70, 2), Of(1, 64, 3), Of(5, 34, 2), Of(2, 600, 1), Of(3, 260, 2), Of(4, 9, 2));
         _near = new bool[map.Count];
         for (int k = 0; k < map.Count; k++)
         {
@@ -99,17 +99,21 @@ public sealed class WetGround
         P4 p = _torus.At(x, y);
         float warm = 1f - Peaty(_map.Sample(_map.Temperature, x, y));
         bool dead = _map.Spec.Life == Life.None;
-        float share = (dead ? DeadShare : Mathx.Lerp(ColdShare, WarmShare, warm)) + 0.35f * _sheets.Fbm(p, spacing) + 0.4f * (_map.Sample(_map.Wetness, x, y) - 0.7f);
-        float over = _pools.Fbm(p, spacing) - Spread * (Math.Clamp(share, 0.08f, 0.85f) - 0.5f);
-        // Peat holds a steep side and stands low and level; warm mud runs out shallow, with higher islands. Wading depth either way.
-        float steep = Mathx.Lerp(9f, 3.5f, warm), most = over > 0f ? Mathx.Lerp(0.45f, 0.8f, warm) : 1f;
+        float sheet = _sheets.Fbm(p, spacing);
+        float share = (dead ? DeadShare : Mathx.Lerp(ColdShare, WarmShare, warm)) + 0.35f * sheet + 0.4f * (_map.Sample(_map.Wetness, x, y) - 0.7f);
+        // Wide pools where warm, many small ones where cold (each noise by its part, kept to one spread).
+        float pools = Mathx.Lerp(_peat.Fbm(p, spacing), _pools.Fbm(p, spacing), warm) / MathF.Sqrt(warm * warm + (1f - warm) * (1f - warm));
+        float over = pools - Spread * (Math.Clamp(share, 0.08f, 0.85f) - 0.5f);
+        // Peat holds a steep side; warm mud runs out shallow. What stands out stands low, so its mud shows, but for the drier parts'
+        // higher islands; the water is wading depth.
+        float steep = Mathx.Lerp(9f, 3.5f, warm), most = over > 0f ? Mathx.Lerp(0.3f, 0.4f, warm) + 0.5f * Mathx.Smooth(0.15f, 0.55f, -sheet) : 1f;
         float h = MathF.CopySign(most * (1f - MathF.Exp(-Math.Abs(over) * steep / most)), over);
         // Channels: where a broad noise crosses zero, lines that wind, part and run out at its edge, its rivers and the sea. Wide and
         // waist-deep or more where warm; where cold, thin ones that the pools string together.
         float half = Mathx.Lerp(0.012f, 0.05f, warm);
         float channel = Mathx.Smooth(half * 1.6f, half * 0.4f, Math.Abs(_channels.Fbm(p, 16))) * Mathx.Smooth(28f, 12f, (float)spacing);
         h = Mathx.Lerp(h, Math.Min(h, -Mathx.Lerp(1.2f, 2.2f, warm)), channel);
-        h += 0.25f * _lumps.Fbm(p, spacing);
+        h += 0.28f * _lumps.Fbm(p, spacing);
         return h - Math.Max(0f, under - Fill(dead, warm));
     }
 
