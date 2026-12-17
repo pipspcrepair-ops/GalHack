@@ -460,6 +460,7 @@ public partial class FoldTest : Node
     IEnumerable<int> Warp(Orbiter to)
     {
         GD.Print($"-- the warp to {Charts.Tidy(to.Name)} ({Flight.Route(to).Cells} cells; {Fuel()}) --");
+        Harness.Charge(_ship);
         string refused = Flight.Warp(to);
         if (!Check(refused == null, $"the warp to {Charts.Tidy(to.Name)} spools ({refused ?? $"{Flight.Jumping.Distance:F2} AU"})")) yield break;
         foreach (int x in _drive.Harness.UntilJumped()) yield return x;
@@ -504,6 +505,7 @@ public partial class FoldTest : Node
         Bill hold = _ship.Storage.Contents.Clone();
         GD.Print($"-- fold: {Catalogue.Name(from)} → {Catalogue.Name(star)}, {ly:F1} LY --");
         _ship.Power.ShieldsOn = false;
+        Harness.Charge(_ship);
         // The owner's flow: the galaxy map open, the star clicked, J.
         foreach (int x in PickOnMap(star)) yield return x;
         string fault = Flight.FoldFault(_ship, star);

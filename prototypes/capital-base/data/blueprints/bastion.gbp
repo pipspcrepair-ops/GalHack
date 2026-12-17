@@ -6,7 +6,7 @@
 # six pads.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -207,12 +207,14 @@ block 5 3 -7 iron-plated paint=saffron,saffron,hull,hull,hull,hull
 block -6 3 -6 iron-plated paint=saffron,saffron,hull,hull,hull,hull
 block 5 3 -6 iron-plated paint=saffron,saffron,hull,hull,hull,hull
 block -6 3 -5 iron-plated paint=saffron,saffron,hull,hull,hull,hull
-block -5..3 3 -5 iron-plated paint=saffron,saffron,hull,hull,inner,hull
-block 5 3 -5 capacitor-t2 rot=+y+x
+block -5..4 3 -5 iron-plated paint=saffron,saffron,hull,hull,inner,hull
+block 5 3 -5 iron-plated paint=saffron,saffron,hull,hull,hull,hull
 block -8 3 -4 thruster-t2 rot=+z+y
 block -6 3 -4 iron-plated paint=saffron,saffron,hull,hull,hull,hull
+block 5 3 -4 iron-plated paint=saffron,saffron,hull,hull,hull,hull
 block 6 3 -4 thruster-t2 rot=+z+y
 block -6 3 -3 iron-plated paint=saffron,saffron,hull,hull,hull,hull
+block 5 3 -3 iron-plated paint=saffron,saffron,hull,hull,hull,hull
 block -8..-7 3 -2 iron-plated paint=chev
 block -6 3 -2 iron-plated paint=saffron,saffron,hull,hull,hull,hull
 block 5 3 -2 iron-plated paint=saffron,saffron,hull,hull,hull,hull
@@ -275,9 +277,12 @@ block 5 4 -7 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 4 -6 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 4 -6 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 4 -5 iron-plated paint=hull
-block -5..3 4 -5 iron-plated paint=hull,hull,hull,hull,inner,hull
+block -5..4 4 -5 iron-plated paint=hull,hull,hull,hull,inner,hull
+block 5 4 -5 iron-plated paint=hull
 block -6 4 -4 iron-plated paint=inner,hull,hull,hull,hull,hull
+block 5 4 -4 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 4 -3 iron-plated paint=inner,hull,hull,hull,hull,hull
+block 5 4 -3 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 4 -2 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 5 4 -2 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -6 4 -1 iron-plated paint=inner,hull,hull,hull,hull,hull
@@ -330,11 +335,13 @@ block 5 5 -7 iron-plated paint=hull
 block -6 5 -6 iron-plated paint=hull
 block -5..4 5 -6 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 5 5 -6 iron-plated paint=hull
-block -6..3 5 -5 iron-plated paint=hull
+block -6..5 5 -5 iron-plated paint=hull
 block -6 5 -4 iron-plated paint=hull,hull,hazard,hull,hull,hull
-block -5..3 5 -4 iron-plated paint=hull,hull,hazard,inner,hull,hull
+block -5..4 5 -4 iron-plated paint=hull,hull,hazard,inner,hull,hull
+block 5 5 -4 iron-plated paint=hull,hull,hazard,hull,hull,hull
 block -6 5 -3 iron-plated paint=hull,hull,hazard,hull,hull,hull
-block -5..3 5 -3 iron-plated paint=hull,hull,pad,inner,hull,hull
+block -5..4 5 -3 iron-plated paint=hull,hull,pad,inner,hull,hull
+block 5 5 -3 iron-plated paint=hull,hull,hazard,hull,hull,hull
 block -6 5 -2 iron-plated paint=hull,hull,hazard,hull,hull,hull
 block -5..4 5 -2 iron-plated paint=hull,hull,pad,inner,hull,hull
 block 5 5 -2 iron-plated paint=hull,hull,hazard,hull,hull,hull

@@ -69,6 +69,8 @@ public partial class BlueprintTest : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        // Set-up (printed): the sleeper's health kept full (minutes in cabins with no Life Support, on an ice world too): this is about the craft.
+        if (_game?.Suit is { Dead: false } suit) suit.Vitals.Health = suit.Sim.Data.Vitals.Health.Max;
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -116,6 +118,7 @@ public partial class BlueprintTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         _game.Mode = GameMode.Creative;
+        GD.Print("  (set-up: the sleeper's health kept full)");
         foreach (var (file, plan, _) in plans)
             foreach (int x in InWorld(plan, file.EndsWith("starter.gbp"))) yield return x;
     }
@@ -172,13 +175,15 @@ public partial class BlueprintTest : Node
         Check(chairs.Count > 0 && chairs.All(c => walk.SeatReached(c.pos, c.block)),
             $"{name}: {chairs.Count} chair(s) ({string.Join(", ", chairs.Select(c => s.TypeOf(c.block).Id).Distinct())}), each reached on foot from the ground outside");
 
-        // Power, and room in its storage for fuel (there are no fuel tanks): an hour of full load in the early energy cells.
+        // Power, and room in its storage for fuel (there are no fuel tanks): half an hour of a craft's own hover at 1 g, or an hour
+        // of a base's full load, in the early energy cells.
         ItemDef cell = data.Items.Item("energy-cell");
-        double hourSu = st.PowerUse * 3600 / (data.Power.FuelUnitMJ * cell.FuelUnits) * cell.VolumeSu;
-        Check(st.Powered && st.PowerOut >= 1.2 * st.PowerUse && st.StorageCapacity >= hourSu,
-            $"{name}: {st.PowerOut:F2} MW out against {st.PowerUse:F2} MW at full load; {st.StorageCapacity:0} SU of storage, an hour of that in energy cells takes {hourSu:0}");
+        double holds = st.HoverMW(s.Mode, StructureStats.G), fuelSu = (craft ? holds * 1800 : st.PowerUse * 3600) / (data.Power.FuelUnitMJ * cell.FuelUnits) * cell.VolumeSu;
+        Check(st.Powered && st.StorageCapacity >= fuelSu, $"{name}: {st.StorageCapacity:0} SU of storage, {(craft ? "half an hour of hover" : "an hour at full load")} in energy cells takes {fuelSu:0}");
         var bank = s.Blocks().Where(x => s.TypeOf(x.block).Function == "capacitor").GroupBy(x => s.TypeOf(x.block).Id).Select(g => $"{g.Count()} {g.Key}");
-        Check(st.BankMW >= st.PowerUse, $"{name}: its capacitors give {st.BankMW:F2} MW against {st.PowerUse:F2} MW at full load, every device drawing from them (T4.11: {string.Join(", ", bank)})");
+        // (A base holds nothing up: its generators cover all it runs but its guns, a fifth over, and its bank those too.)
+        string fault = craft ? st.PowerFault(s.Mode, StructureStats.G) : st.PowerOut < 1.2 * (st.PowerUse - st.GunLoad) ? $"generators {st.PowerOut:F2} MW" : st.BankMW < st.PowerUse ? $"capacitors {st.BankMW:F2} MW" : null;
+        Check(fault == null, $"{name}: {st.PowerOut:F2} MW of generators, {st.BankMW:F2} MW from its bank ({string.Join(", ", bank)}), for {(craft ? $"{holds:F2} of hover and {st.AtOnceMW(s.Mode, StructureStats.G):F2} of all it runs at once" : $"{st.PowerUse:F2} at full load")}{(fault != null ? ": " + fault : "")}");
         if (!craft)
         {
             var machines = BuildingBridge.MachinesOn(data.Items, s).Select(m => m.Machine.Name).ToList();
@@ -286,7 +291,7 @@ public partial class BlueprintTest : Node
         bool craft = plan.Mode != CoreMode.Base;
         Check(!v.Powered, $"{name}: with nothing in its storage it has no power ({v.Power.ChargeMJ:F1} MJ)");
         int fuel = v.Storage.Add("energy-cell", FuelCells);
-        foreach (int x in _drive.Wait(5)) yield return x;
+        for (int i = 0; i < 60 * 10 && !v.Powered; i++) yield return 0; // (its bank holds a little again first)
         Check(fuel == FuelCells && v.Powered && v.Power.ChargeMJ > 0, $"{name}: {fuel} energy cells in its storage, its generator charges the capacitor ({v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F0} MJ)");
         double fuelled = v.Power.FuelUnits;
         if (plan.Mode == CoreMode.Flight)

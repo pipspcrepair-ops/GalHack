@@ -3,13 +3,16 @@
 #   .\tools\test.ps1
 #   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/StartTest.tscn -Extra '--seed=123','--type=canyon'   # a replay: two arguments, never one string
 # -Extra: the test's own arguments, passed after Godot's "--". -Lead: the run is inside a quiet window of this script's caller.
+# -Window: in a window, for a failure to be looked at: each failing check saves what the screen shows in F:\Galhack test\fails (owner,
+#   17 Dec). Replay the failure's own --seed and --type with it.
 # Each run plays the world the queue gives it (godot-q.ps1): a fresh seed on the next kind, unless -Extra names its own.
 
 param(
     [string]$Project = "prototypes/slice",
     [string]$Scene = "res://tests/StartTest.tscn",
     [string[]]$Extra = @(),
-    [switch]$Lead
+    [switch]$Lead,
+    [switch]$Window
 )
 
 . "$PSScriptRoot\env.ps1"
@@ -25,5 +28,12 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $argsFile = Join-Path $path (($Scene -replace '^res://', '') -replace '\.tscn$', '.args')
 $godotExtra = @()
 if (Test-Path $argsFile) { $godotExtra = (Get-Content $argsFile -Raw).Trim() -split '\s+' }
-& (Join-Path $PSScriptRoot "godot-q.ps1") -Console -Headless -Lead:$Lead -After $Extra @godotExtra --path $path $Scene
+$env:GALHACK_FAIL_SHOTS = ""
+if ($Window) {
+    $env:GALHACK_FAIL_SHOTS = "F:/Galhack test/fails/{0}-{1}" -f [IO.Path]::GetFileNameWithoutExtension($Scene), (Get-Date -Format "MMdd-HHmmss")
+    New-Item -ItemType Directory -Force -Path $env:GALHACK_FAIL_SHOTS | Out-Null
+    $godotExtra += @("--resolution", "1280x720")
+    Write-Host "pictures of what fails: $env:GALHACK_FAIL_SHOTS"
+}
+& (Join-Path $PSScriptRoot "godot-q.ps1") -Console -Headless:(-not $Window) -Lead:$Lead -After $Extra @godotExtra --path $path $Scene
 exit $LASTEXITCODE

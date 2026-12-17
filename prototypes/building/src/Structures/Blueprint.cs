@@ -206,6 +206,7 @@ public static class Blueprint
                 if (token == "open") proto.Flags |= BlockFlags.Open;
                 else if (token == "off") proto.Flags |= BlockFlags.Off;
                 else if (token == "alt") proto.Flags |= BlockFlags.Alt;
+                else if (token == "broken") proto.Flags |= BlockFlags.Broken;
                 else if (proto.Shape == null) proto.Shape = token;
                 else error($"unexpected '{token}'");
                 continue;
@@ -309,6 +310,7 @@ public static class Blueprint
                     Error($"unknown paint '{name}'");
             if ((b.Flags & BlockFlags.Open) != 0 && !type.Opens) Error($"only doors and cryopods can be open, not '{b.Type}'");
             if ((b.Flags & BlockFlags.Off) != 0 && !type.Switches) Error($"only lights and turrets can be off, not '{b.Type}'");
+            if ((b.Flags & BlockFlags.Broken) != 0 && type.IsArmor) Error($"only a device breaks, not '{b.Type}'");
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
             if ((b.Owner != 0 || b.Held != null) && !type.IsLocker) Error($"only a locker takes an owner or holds things of its own, not '{b.Type}'");
@@ -463,7 +465,7 @@ public static class Blueprint
         void Line(string text) => sb.Append(text).Append('\n');
 
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
-        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
+        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
@@ -527,6 +529,7 @@ public static class Blueprint
         if (b.Open) sb.Append(" open");
         if (b.Off) sb.Append(" off");
         if (b.Alt) sb.Append(" alt");
+        if (b.Broken) sb.Append(" broken");
         BlockRecord record = s.RecordAt(pos);
         if (record.Id != 0) sb.Append(" id=").Append(record.Id.ToString("x16", CultureInfo.InvariantCulture));
         if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));

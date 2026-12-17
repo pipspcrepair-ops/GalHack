@@ -66,7 +66,7 @@ public partial class Spaceflight
 
     /// <summary>
     /// Why a structure can't fold to a star now, as the console shows it, or null if it can: SPOOLING or IN FOLD, NOT PILOTING,
-    /// NOT FITTED, NOT IN FLIGHT, NOT IN SPACE, HERE, SHIELDS UP, OUT OF RANGE, NO FUEL, NO POWER.
+    /// NOT FITTED, NOT IN FLIGHT, NOT IN SPACE, HERE, SHIELDS UP, or what its drive says (<see cref="GalHack.Items.Bridge.StructurePower.JumpFault"/>).
     /// </summary>
     public string FoldFault(Vessel v, int star)
     {
@@ -77,9 +77,7 @@ public partial class Spaceflight
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
         if (star < 0 || star == StarHere) return "HERE";
         if (v.Power.ShieldUp) return "SHIELDS UP";
-        if (v.Power.JumpFault(FoldDrive, LightYearsTo(star)) is string far) return far;
-        if (v.Power.Supply <= 0) return "NO POWER";
-        return null;
+        return v.Power.JumpFault(FoldDrive, LightYearsTo(star));
     }
 
     /// <summary>

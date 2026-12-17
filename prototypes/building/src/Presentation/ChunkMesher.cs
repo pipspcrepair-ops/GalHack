@@ -671,7 +671,7 @@ public static partial class ChunkMesher
     }
 
     /// <summary>Whether a device is drawn dark, its lights and screens out, by its own state: the one place that says so (a wreck's go out by its damage, a whole structure's with its power).</summary>
-    static bool GoesDark(BlockType t, in Block b) => t.Switches && b.Off;
+    static bool GoesDark(BlockType t, in Block b) => t.Switches && b.Off || b.Broken;
 
     static Part PartOf(BlockType t, int k) => k < t.Parts.Count ? t.Parts[k] : t.Detail[k - t.Parts.Count];
 

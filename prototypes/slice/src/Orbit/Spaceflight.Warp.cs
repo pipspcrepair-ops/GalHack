@@ -107,9 +107,7 @@ public partial class Spaceflight
         if (wreck == null && Here.Body == body && v.Body.Position.ToGodot().DistanceTo(Here.Centre) < HighOrbit(Orbit, Here) + 500f) return "HERE";
         if (isShort && v.Body.Velocity.Length() < Warping.ShortRangeSpeed) return $"UNDER {Warping.ShortRangeSpeed:F0} M/S";
         if (v.Power.ShieldUp) return "SHIELDS UP";
-        if (v.Power.JumpFault(WarpDrive, au) is string far) return far;
-        if (v.Power.Supply <= 0) return "NO POWER";
-        return null;
+        return v.Power.JumpFault(WarpDrive, au);
     }
 
     /// <summary>Starts a warp to a body of the system, carried by <paramref name="carrier"/> (the pilot's if none). Null once it spools; else what stops it.</summary>

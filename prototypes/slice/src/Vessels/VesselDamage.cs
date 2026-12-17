@@ -39,6 +39,7 @@ public sealed class VesselDamage : ILocatedDamageSink
 
     readonly Vessel _v;
     readonly List<Pending> _queue = new();
+    bool _broke; // a device broke since the last flush
     int _totalVersion = -1;
     float _totalHp;
 
@@ -72,10 +73,15 @@ public sealed class VesselDamage : ILocatedDamageSink
         return raw;
     }
 
-    /// <summary>What of a hit at a world point its shield takes (rippling where it is struck); returns what is left for the hull.</summary>
+    /// <summary>
+    /// What of a hit at a world point its shield takes (rippling where it is struck); returns what is left for the hull. A hit that
+    /// takes it to nothing breaks its shield generators (<see cref="GalHack.Items.Bridge.StructurePower.Absorb"/>): shown at the next flush.
+    /// </summary>
     float Shielded(N.Vector3 point, float amount)
     {
+        int version = S.Version;
         float left = (float)_v.Power.Absorb(amount);
+        _broke |= S.Version != version;
         if (left < amount) ShieldShell.On(_v).Struck(_v, _v.Body.ToLocal(point));
         return left;
     }
@@ -133,7 +139,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// <summary>Applies everything queued since its world's last tick, in one go.</summary>
     public void Flush()
     {
-        if (_queue.Count == 0) return;
+        if (_queue.Count == 0 && !_broke) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         float perRaw = HpPerRaw();
         var report = new DamageReport();
@@ -164,7 +170,10 @@ public sealed class VesselDamage : ILocatedDamageSink
         // Crashes came through the world's path already; the rest count on the hull the same way.
         if (harm > 0f && perRaw > 0f) _v.Zone.Physics.Hurt(_v.Body, harm / perRaw);
 
+        bool broke = _broke;
+        _broke = false;
         if (report.Destroyed.Count > 0) Lost(report);
+        else if (broke) _v.ApplyEdits();
         else
         {
             // Nothing changed shape: redraw the worn chunks, and leave colliders, mass and sleepers alone.
@@ -181,7 +190,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         // Remembered where they stood, for a repair to restore (a core comes back only by hand).
         foreach (var (p, b) in report.Destroyed)
         {
-            if (!S.TypeOf(b).IsCore) Fallen[p] = b;
+            if (!S.TypeOf(b).IsCore) Fallen[p] = b with { Flags = b.Flags & ~BlockFlags.Broken }; // (restored, it is a new block)
             Worked.Remove(p);
         }
         if (_v.IsBase)
@@ -222,19 +231,30 @@ public sealed class VesselDamage : ILocatedDamageSink
             if (!_v.Storage.TryTake(bill)) return RepairStatus.NotEnoughMaterials;
             S.CargoSu = _v.Storage.UsedSu;
         }
+        int version = S.Version;
         Building.Repair(S, cell, share);
-        _v.View.Queue(S.DirtyChunks);
-        S.DirtyChunks.Clear();
+        Mended(version);
         return RepairStatus.Repaired;
     }
 
     /// <summary>A block's hit points set (the Sleeper tool's repair, a little at a time, paid for as it goes): its look follows.</summary>
     public void Heal(Int3 cell, float hp)
     {
+        int version = S.Version;
         S.SetHp(cell, hp);
         S.CargoSu = _v.Storage.UsedSu;
-        _v.View.Queue(S.DirtyChunks);
-        S.DirtyChunks.Clear();
+        Mended(version);
+    }
+
+    /// <summary>A block's hit points went up: its look follows, and a broken device that came to full (a change of <see cref="Structure.Version"/>) works again.</summary>
+    void Mended(int version)
+    {
+        if (S.Version != version) _v.ApplyEdits();
+        else
+        {
+            _v.View.Queue(S.DirtyChunks);
+            S.DirtyChunks.Clear();
+        }
     }
 
     /// <summary>What repairing this share of a block would cost.</summary>

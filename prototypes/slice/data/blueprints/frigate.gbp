@@ -6,7 +6,7 @@
 # retros, Thruster T2 jets.
 # Written by slice/tests/BlueprintSet.cs (Designer); regenerate rather than edit.
 # GalHack blueprint. One statement per line; '#' starts a comment.
-# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
+# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]
 # Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.
 schema galhack.blueprint
 version 1
@@ -1199,4 +1199,4 @@ block -2 11 -10 thruster-t2 rot=+z-y
 block 2 11 -10 thruster-t2 rot=+z-y
 block -5 11 -7 iron-plated cylinder paint=roof
 block 4 11 -7 iron-plated cylinder paint=roof
-block -3 14 -8 capacitor-t4 rot=+x-z
+block -2 13 -7 capacitor-t3 rot=+x-z
