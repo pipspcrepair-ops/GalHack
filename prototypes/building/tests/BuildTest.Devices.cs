@@ -268,11 +268,12 @@ public partial class BuildTest
         {
             ["gear"] = 1, ["door"] = 3,
             ["deconstructor"] = 2,
-            ["drill"] = 3, ["mining-laser"] = 2, ["harvester"] = 3, ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
+            ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
         };
         // Each tier its own look (owner, 17 Dec: "keep the look between tiers distinct"); warp A and fold C stay, second styles of their tier 2.
-        var tiers = new Dictionary<string, int> { ["fabricator-t1"] = 1, ["fabricator-t2"] = 1, ["fabricator-t3"] = 1, ["warp-drive-t1"] = 1, ["warp-drive-t2"] = 2, ["fold-drive-t1"] = 1, ["fold-drive-t2"] = 2 };
-        foreach (string line in new[] { "shield", "scanner", "comms", "solar", "gyro", "hover" }) for (int i = 1; i <= 3; i++) tiers[$"{line}-t{i}"] = 1;
+        var tiers = new Dictionary<string, int> { ["fabricator-t1"] = 1, ["fabricator-t2"] = 1, ["fabricator-t3"] = 1, ["warp-drive-t1"] = 1, ["warp-drive-t2"] = 2, ["fold-drive-t1"] = 1, ["fold-drive-t2"] = 2,
+            ["drill-t1"] = 1, ["mining-laser-t2"] = 1, ["mining-laser-t3"] = 1 };
+        foreach (string line in new[] { "shield", "scanner", "comms", "solar", "gyro", "hover", "harvester" }) for (int i = 1; i <= 3; i++) tiers[$"{line}-t{i}"] = 1;
         foreach (string line in new[] { "generator", "capacitor", "container", "life-support" }) for (int i = 1; i <= (line == "life-support" ? 3 : 4); i++) tiers[$"{line}-t{i}"] = 1;
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || tiers.ContainsKey(t.Id)).ToList();
         var wrong = kinds.Where(t => t.StyleCount != (tiers.TryGetValue(t.Id, out int own) ? own : t.Page != null ? 1 : styles[t.Function])).Select(t => $"{t.Id} {t.StyleCount}").ToList();
@@ -326,8 +327,8 @@ public partial class BuildTest
         Check(seals.Count == 0, $"each style seals as the sheet labels it ({string.Join(", ", seals)})");
 
         var moves = new[] { "generator-a", "generator-c", "generator-d", "gyro-b", "gyro-d", "fabricator/a", "deconstructor/a", "deconstructor/b",
-            "warp-a", "warp-c", "fold-a", "fold-b", "scanner-t1", "scanner-t2", "scanner-t3", "drill/a", "drill/b", "drill/c", "mining-laser/a", "mining-laser/b",
-            "harvester/a", "harvester/b", "harvester/c", "teleporter/a", "teleporter/b", "teleporter/c" };
+            "warp-a", "warp-c", "fold-a", "fold-b", "scanner-t1", "scanner-t2", "scanner-t3", "drill-a", "mining-laser", "mining-laser-b",
+            "harvester-a", "harvester-b", "harvester-c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
         bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;
         var still = Looks(kinds).Where(t => (moves.Contains(Kind(t)) || moves.Contains(t.Look)) && !t.Parts.Concat(t.Detail).Any(Moving)).Select(Named).ToList();
