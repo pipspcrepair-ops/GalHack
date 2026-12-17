@@ -10,7 +10,7 @@ namespace GalHack.Items.Bridge;
 /// The adapter between building's structure model (prototypes/building/src/Structures) and the
 /// item catalogue. Building keeps its own files: its catalogue is loaded from where it lives, with
 /// any extra block files appended, and every block is priced through shared/Items/data/blocks.json
-/// by its id. Pure translation, no rules.
+/// by its id. Pure translation, but for the one rule of what taking a block apart gives (<see cref="Gives(ItemCatalogue, Structure, in Block)"/>).
 /// </summary>
 public static class BuildingBridge
 {
@@ -30,9 +30,18 @@ public static class BuildingBridge
     /// <summary>The block item a placed block is made from (any shape of an armour block, any size of a door), or null.</summary>
     public static ItemDef ItemOf(ItemCatalogue items, Structure s, in Block b) => items.BlockItem(ItemBlockOf(s.TypeOf(b)));
 
-    /// <summary>What placing a block uses, and taking it down gives back: one of its item, or a family block's units (one a cell) of the family's item.</summary>
+    /// <summary>What placing a block uses: one of its item, or a family block's units (one a cell) of the family's item.</summary>
     public static Bill ItemsOf(ItemCatalogue items, Structure s, in Block b) =>
         ItemOf(items, s, b) is ItemDef item ? Bill.Of((item.Id, s.TypeOf(b).Units)) : new Bill();
+
+    /// <summary>
+    /// What taking a block apart gives, whoever takes it and wherever it stands (owner, 4 Dec): attached to a core of ours, what placing
+    /// it used, whole; on anything else (a wreck with no core, a stranger's hull) its construction components, the whole bill.
+    /// </summary>
+    public static Bill Gives(ItemCatalogue items, Structure s, in Block b) => s.Claim.Ours ? ItemsOf(items, s, b) : BillOf(items, s, b);
+
+    /// <summary>The same rule for what is set on a structure as one item and is no block of its own: a deco piece (the deco block), a force field (its tier's component).</summary>
+    public static Bill Gives(Structure s, ItemDef item) => s.Claim.Ours || item.Recipe == null ? Bill.Of((item.Id, 1)) : item.Recipe.InputsFor(1);
 
     /// <summary>
     /// Links the block items to building's blocks: named after them ("Iron plated block", "Thruster
