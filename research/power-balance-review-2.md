@@ -120,7 +120,7 @@ Hands-on hours are mining + half the crafting + trips (25 min for a first warp, 
 | Found whole today | 2 in each intact wreck's warp drive, about 5 min each; 0.2 to 0.9 a place | Research base 1.4, biolab 1.9 a place, so 8 to 11 min each on a 15 min raid. Elsewhere 0.1 to 0.9 |
 
 - At today's price no raid is worth it: one crystal body makes 170 emitters.
-- **Where loot is too thin** [calc, `loot.py`; one vault, one hidden stash and four side caches a place is assumed]. A garrison with guards gives 0.28 emitters, the same as an empty factory: 54 min of raiding for one. Common places give 0.1 to 0.25, which is fine for what they are.
+- **Where loot is too thin** [calc, `loot.py`; one vault, one hidden stash and four side caches a place is assumed]. **(Corrected 17 Dec: real places average 20 caches, a Meridian garrison 113, so every figure a place here is low; root-fix-tasks.md T4.3 "Raids pay" has the measured ones.)** A garrison with guards gives 0.28 emitters, the same as an empty factory: 54 min of raiding for one. Common places give 0.1 to 0.25, which is fine for what they are.
 - **Loot figures to change*** (all in existing tables): places someone holds roll two tiers up, as infested ones roll one up now; `field-emitter` also tagged military, vault and reactor; `warp-coil` also industry and military; a drive wreck's hold 4 starsilver bars (1 to 2 now) and 3 fold crystals (1 now). A held garrison then gives 1.5 emitters, 1.5 coils and 6.7 bars; a military base 1.6 and 1.6.
 
 **Two versions of the gate**
