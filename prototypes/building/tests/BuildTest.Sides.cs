@@ -19,12 +19,12 @@ public partial class BuildTest
         "light-a", "light-b", "ladder", "gyro-a", "gyro-b", "hover-a", "hover-b", "hover-c", "drill-a", "drill-b", "drill-c",
         "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c", "warp-a", "warp-b", "warp-c", "fold-a", "fold-b", "fold-c", "scanner-a", "scanner-b", "scanner-c",
         "comms-a", "comms-b", "comms-c", "shield-a", "shield-b", "shield-c", "solar-a", "solar-b", "solar-c", "life-support-b", "life-support-c", "cryopod",
-        "teleporter-a", "teleporter-b", "teleporter-c", "decon-a", "decon-b",
+        "teleporter-a", "teleporter-b", "teleporter-c",
         "gun-gatling", "gun-cannon", "gun-rocket", "gun-laser", "gun-salvage", "turret-minigun", "turret-flak", "turret-pd", "turret-rocket", "turret-salvage", "turret-plasma", "turret-artillery",
         "weather-forecast", "grav-lift", "factory", "spotlight",
     };
 
-    /// <summary>What keeps the sides it has: the kept parts (core, command chair, thruster, force field emitter), doors and landing gear; and a home's fittings, which are no device.</summary>
+    /// <summary>What keeps the sides it has: the kept parts (core, command chair, thruster, force field emitter) and landing gear; a door, whose two faces are alike and its two jambs; and a home's fittings, which are no device.</summary>
     static bool SidesKept(BlockType t) => t.IsCore || t.IsDoor || t.Living != null || t.Function is "chair" or "thruster" or "field-emitter" or "gear";
 
     /// <summary>A unit whose body stands in from its box's faces, seen round and past: it is no wall, and seals only where its shape does.</summary>

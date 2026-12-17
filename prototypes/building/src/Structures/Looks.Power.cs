@@ -352,7 +352,7 @@ public static partial class Looks
         float W = s.TrueW, H = s.TrueH, D = s.TrueD;
         int tier = Math.Clamp(s.Level, 1, 3), tanks = tier > 2 ? 3 : 2;
         float p = new[] { 0.5f, 1f, 1.3f }[tier - 1], h = H / p, d = D / p;
-        s.Face("+z", "filter cartridges, gauges");
+        s.Face("+z", "filter cartridges");
 
         // Back: the air tanks, joined at their necks by one valve.
         float pitch = (W / p - 0.4f) / tanks, r = pitch * 0.425f, deep = r + 0.06f;
