@@ -100,7 +100,7 @@ public partial class PoiTest
         Check(unfaced == 0 && untopped == 0 && faces > 1000, $"only a full cube, or a rim piece that fills it, hides a face: {faces} faces of floors, walls and ceilings beside things drawn, {unfaced} missing; {tops} floors under things painted with the finish round them, {untopped} holed or painted otherwise{first}");
 
         // The same places, young and old, gentle and violent: decay scales with the fall's age and force.
-        int older = 0, greener = 0, sootier = 0, lit = 0, pairs = 0;
+        int older = 0, greener = 0, sootier = 0, lit = 0, pairs = 0, weeds = 0, grown = 0;
         foreach (FamilyDef f in Arch.Where(f => !f.Space && f.StateWeights[(int)PoiState.Ruined] > 0f).OrderBy(_ => rand.Next()).Take(10))
         {
             ulong seed = (ulong)rand.NextInt64();
@@ -111,6 +111,10 @@ public partial class PoiTest
             if (old.RemovedFraction > young.RemovedFraction) older++;
             int Green(PoiInstance p) => p.Blocks.Blocks().Count(t => t.Block.Material == Gen.Material.Plant) + p.GrowthWanted;
             if (Green(old) > Green(young)) greener++;
+            // The old one again, on a world where nothing grows.
+            int Wild(PoiInstance p) => p.Blocks.Blocks().Count(t => t.Block.Material == Gen.Material.Plant && t.Block.Role is (Role.Debris or Role.Decor));
+            weeds += Wild(old);
+            grown += Wild(PoiFactory.Spawn(_lib, layout, PoiState.Ruined, seed + 1, new WorldProfile { Ruin = old.Ruin, Barred = new HashSet<string> { "plants" } }));
             int Soot(PoiInstance p) => p.Blocks.Blocks().Count(t => t.Block.Role is Role.Wall or Role.Roof or Role.Floor && t.Block.Color.R + t.Block.Color.G + t.Block.Color.B < 140) + p.Blocks.Blocks().Count(t => t.Block.Type == BlockType.Ash);
             if (Soot(blasted) >= Soot(old)) sootier++;
             // Mid-collapse the power still runs.
@@ -118,6 +122,7 @@ public partial class PoiTest
         }
         Check(older >= pairs * 0.8f && greener >= pairs * 0.7f && sootier >= pairs * 0.7f && lit == pairs,
             $"decay scales with the fall: of {pairs} places, {older} lost more structure old than mid-collapse, {greener} greener, {sootier} as scorched or more after a violent fall, {lit} with the lights on mid-collapse");
+        Check(weeds > 0 && grown == 0, $"no weeds, moss, dead leaves or hedges in a ruin on a world where nothing grows: {grown}, against {weeds} in the same {pairs} where things do");
     }
 
     /// <summary>

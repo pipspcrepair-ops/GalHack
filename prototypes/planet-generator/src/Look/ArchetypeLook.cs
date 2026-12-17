@@ -15,7 +15,9 @@ public sealed record ArchetypeLook
     public Rgb DeepSea { get; init; }
     public Rgb ShallowSea { get; init; }
     public Rgb FrozenSea { get; init; } = Rgb.Hex("b8d8ee");
-    public float LiquidGlow { get; init; }        // lava seas light themselves
+    public float LiquidGlow { get; init; }        // lava seas light themselves, and so does the alien life in a sea
+    public bool Lava { get; init; }               // its seas are molten
+    public Rgb SeaShine { get; init; }            // what the life in its seas shines with (the palette's)
 
     // Sky from the surface
     public Rgb SkyTop { get; init; }
@@ -57,7 +59,8 @@ public sealed record ArchetypeLook
         if (lava != look.LiquidGlow > 0f)
             look = lava
                 ? look with { DeepSea = LavaDeep, ShallowSea = LavaShallow, LiquidGlow = Liquids.Get(Liquid.Lava).Glow }
-                : look with { DeepSea = p.Deep, ShallowSea = p.Shallow, LiquidGlow = 0f };
+                : look with { DeepSea = p.Deep, ShallowSea = p.Shallow };
+        look = look with { Lava = lava, LiquidGlow = lava ? look.LiquidGlow : Liquids.GlowOf(spec), SeaShine = p.Shine };
         if (spec.Has(Modifier.PerpetualStorm))
         {
             look = look with

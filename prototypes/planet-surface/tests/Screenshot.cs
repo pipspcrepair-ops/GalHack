@@ -15,7 +15,7 @@ namespace PlanetSurface;
 /// Renders one view of the planet surface to a PNG. Run windowed:
 ///   godot --path prototypes/planet-surface res://tests/Screenshot.tscn -- --view=NAME --out=FILE.png
 /// Named views are in <see cref="Views"/>; "look" takes everything from arguments:
-///   --archetype=0-4 --variant=0|1 --seed=N --x= --z= (metres) --up= (above ground) --heading= --pitch= (degrees)
+///   --archetype=0-4 --variant=0|1 --seed=N | --world=GALAXY,STAR,SEED (a body of that sky) [--thick=1: where most grows, counted] --x= --z= (metres) --up= (above ground) --heading= --pitch= (degrees)
 ///   --time=0..1 --weather=Kind [--hud=1] [--star=RedDwarf|Orange|Yellow|White|BlueWhite] [--coast=1] [--airless=1] [--tonemap=Agx] [--body=1]
 ///   [--ore=Copper: up close to the nearest deposit of that ore breaking the surface]
 ///   --batch=FILE: many "look" shots in one run, a line of these arguments for each
@@ -59,7 +59,7 @@ public partial class Screenshot : Node
     /// <summary>The batch's next line in place of the last: its own arguments only, nothing forced carried over.</summary>
     void NextInBatch()
     {
-        foreach (string key in new[] { "star", "tonemap", "airless", "body", "out", "pitch", "inland", "ore" }) _args.Remove(key);
+        foreach (string key in new[] { "star", "tonemap", "airless", "body", "world", "x", "z", "thick", "out", "pitch", "inland", "ore" }) _args.Remove(key);
         Grade.Force = null;
         Read(_batch.Dequeue().Split(' ', StringSplitOptions.RemoveEmptyEntries));
         _out = _args.GetValueOrDefault("out", _out);
@@ -89,12 +89,47 @@ public partial class Screenshot : Node
         _main.Arrive(_spec.Planet, _spec.World ?? (_spec.Want is { } want ? () => Main.StartOf(_spec.Planet, Main.Catalog, null, want) : null));
     }
 
+    /// <summary>Counts what grows (crystal and ice don't) over an even spread of tiles, and stands south of the fullest on gentle dry ground.</summary>
+    static (double X, double Z) Thickest(PlanetSurface.World.PlanetWorld w)
+    {
+        var tiles = PlanetSurface.Terrain.FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
+        const int Side = 24;
+        int all = 0, read = 0, most = -1;
+        (double X, double Z) best = (w.Landing.X, w.Landing.Y);
+        for (int i = 0; i < Side * Side; i++)
+        {
+            int fx = i % Side * tiles.CountX / Side, fz = i / Side * tiles.CountZ / Side;
+            var job = new PlanetSurface.Terrain.FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)tiles.SpanX(fx), SpanZ = (int)tiles.SpanZ(fz) };
+            PlanetSurface.Terrain.FarBuilder.Build(job, w.Source, w.Palette, new HashSet<long>());
+            if (job.Error is Exception error) throw error;
+            int n = job.Flora.Where(b => b.Plant >= 0 && w.Flora.Book.Plants[b.Plant].Family is not (GalHack.Plants.PlantFamily.Crystal or GalHack.Plants.PlantFamily.Ice)).Sum(b => b.Count);
+            all += n;
+            read++;
+            double x = (fx + 0.5) * PlanetSurface.Terrain.FarBuilder.Size, z = (fz + 0.5) * PlanetSurface.Terrain.FarBuilder.Size;
+            float g = w.Terrain.Natural(x, z);
+            if (n > most && Math.Abs(w.Terrain.Natural(x, z + 20) - g) < 3 && Math.Abs(w.Terrain.Natural(x, z - 20) - g) < 3 && !w.Map.IsSea(x, z)) (most, best) = (n, (x, z + 20));
+        }
+        GD.Print($"plants: {all} on {read} tiles, {most} on the fullest, at {best.X:F0},{best.Z:F0}");
+        return best;
+    }
+
     ViewSpec Look()
     {
         int a = Int("archetype", 0), variant = Int("variant", 0);
         GalHack.Stars.StarKind? star = _args.TryGetValue("star", out string named) ? Enum.Parse<GalHack.Stars.StarKind>(named) : null; // --star=RedDwarf..BlackHole: the same world under another star
         ulong seed = (ulong)Int("seed", 1);
         var planet = PlanetSpec.Roll(seed, (Archetype)a, variant, star: star);
+        // --world=GALAXY,STAR,SEED: a body of a game's own sky, built as the game builds it (its record, its share of its system), not a new start of its kind.
+        Func<PlanetSurface.World.PlanetWorld> itself = null;
+        if (_args.TryGetValue("world", out string which) && which.Split(',') is { Length: 3 } of)
+        {
+            var galaxy = GalHack.Stars.Galaxy.Make(ulong.Parse(of[0]));
+            int at = int.Parse(of[1]);
+            StarSystem system = StarSystem.Of(galaxy, at, Requirements.None);
+            Orbiter body = system.Bodies.First(b => b.Spec?.Seed == ulong.Parse(of[2]));
+            planet = body.Spec;
+            itself = () => PlanetSurface.World.PlanetWorld.Build(body.Spec, Main.Catalog, new PlanetSurface.World.BuildContext { Share = new PlanetSurface.World.SystemShare(galaxy, at, system, body, Requirements.None, null) });
+        }
         if (_args.TryGetValue("tonemap", out string tone)) Grade.Force = Enum.Parse<Grade.Curve>(tone); // --tonemap=Filmic|Agx|Aces|Linear: to compare them
         if (_args.ContainsKey("airless")) planet = PlanetSpec.Roll(seed, (Archetype)a, variant, airless: true, star: planet.Star); // the same world with no air (an ice or lava one cratered)
         WeatherKind? weather = _args.TryGetValue("weather", out string w) ? Enum.Parse<WeatherKind>(w) : null;
@@ -122,6 +157,7 @@ public partial class Screenshot : Node
         PlanetSurface.Infra.InfraNetwork.NoLanes = _args.GetValueOrDefault("lanes") == "0";
         return new ViewSpec(planet, m =>
         {
+            if (itself != null) GD.Print($"drawn: {m.World.Spec}, life {m.World.Spec.Life}, {m.World.Spec.Sea.Liquid}");
             // A place's own frame: the camera and what it looks at, in the place's cells.
             if (force != null && _args.TryGetValue("cam", out string cam))
             {
@@ -150,11 +186,12 @@ public partial class Screenshot : Node
             }
             if (_args.TryGetValue("ore", out string ore) && OreView(m.World, Enum.Parse<DepositKind>(ore)) is { } o) return o;
             if (_args.ContainsKey("coast")) { var c = CoastView(m.World, Num("inland", 150)); return (c.pos, c.heading, (float)Num("pitch", c.pitch)); } // --pitch= to look down at the water or up at the sky
-            double x = Num("x", m.World.Landing.X), z = Num("z", m.World.Landing.Y);
+            (double X, double Z) thick = _args.ContainsKey("thick") ? Thickest(m.World) : (m.World.Landing.X, m.World.Landing.Y); // --thick=1: where most plants grow, counted
+            double x = Num("x", thick.X), z = Num("z", thick.Z);
             float ground = m.World.Terrain.Natural(x, z);
             return (new Vector3((float)x, ground + (float)Num("up", 20), (float)z), (float)Num("heading", 0), (float)Num("pitch", -8));
         }, Num("time", 0.42), weather, Want: want, BeforeCapture: AddFigure,
-            World: asked.Empty ? null : () => Main.StartOf(planet, Main.Catalog, asked, want == null ? Array.Empty<PlanetSurface.Skies.PlaceWant>() : new[] { want }),
+            World: itself ?? (asked.Empty ? null : () => Main.StartOf(planet, Main.Catalog, asked, want == null ? Array.Empty<PlanetSurface.Skies.PlaceWant>() : new[] { want })),
             Prepare: _args.ContainsKey("airfield") ? m => { foreach (var p in m.World.Pois.Where(p => p.Whole != null)) p.Build(); } : null,
             Series: _args.TryGetValue("airfield", out string airfieldView) ? m => AirfieldShots(m, airfieldView)
                 : _args.TryGetValue("ground", out string groundView) ? m => GroundShots(m, groundView)
@@ -783,7 +820,7 @@ public partial class Screenshot : Node
         if (_batch.Count > 0)
         {
             NextInBatch();
-            _main.Arrive(_spec.Planet);
+            _main.Arrive(_spec.Planet, _spec.World);
             (_elapsed, _settled, _stage, _series, _shot, _moved) = (0, 0, 0, null, 0, 0);
             return;
         }

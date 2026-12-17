@@ -412,6 +412,8 @@ public sealed record WorldLook
     public Color Deep { get; init; }
     public bool Lava { get; init; }
     public float LiquidGlow { get; init; }
+    /// <summary>What the life in a glowing sea shines with (<see cref="WorldPalette.Shine"/>).</summary>
+    public Color Shine { get; init; }
 
     public static WorldLook For(WorldMap map, SkySystem sky)
     {
@@ -428,13 +430,13 @@ public sealed record WorldLook
             (Archetype.Barren, _) => new(), // no snow and no water: its dust is regolith (the palette's hand table, WorldPalette.Hand)
             _ => new() { SnowAltitude = 500f, Glow = new("30ffc0") },
         };
-        // Its seas are its record's liquid: lava is its own fire; every other kind's are the palette's, each glowing as its kind does (Liquids).
+        // Its seas are its record's liquid: lava is its own fire; every other kind's are the palette's, glowing where alien life is in them (Liquids).
         WorldPalette p = sky.Palette;
         look = look with { Dust = C(p.Dust) };
-        float glow = Liquids.Get(map.Spec.Sea.Liquid).Glow;
+        float glow = Liquids.GlowOf(map.Spec);
         return map.Spec.Sea.Liquid == Liquid.Lava
             ? look with { Shallow = new("8a1a0a"), Deep = new("ff6a18"), Lava = true, LiquidGlow = glow }
-            : look with { Shallow = C(p.Shallow), Deep = C(p.Deep), LiquidGlow = glow };
+            : look with { Shallow = C(p.Shallow), Deep = C(p.Deep), LiquidGlow = glow, Shine = C(p.Shine) };
     }
 
     static Color C(Rgb c) => new(c.R, c.G, c.B);

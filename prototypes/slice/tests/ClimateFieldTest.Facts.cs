@@ -43,6 +43,7 @@ public partial class ClimateFieldTest
         Seas(sky);
         Mixes(aired.Where(b => !StarSystem.TidallyHeated(b)).ToList());
         BiomeBands(sky);
+        Living(sky);
 
         int alien = aired.Count(b => Archetypes.For(b.Spec).Lives.All(l => l == Life.Alien));
         Check(alien >= AlienBefore * aired.Count,

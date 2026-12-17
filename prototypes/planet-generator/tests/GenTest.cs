@@ -580,7 +580,7 @@ public partial class GenTest : Node
     /// Each world reads by its facts, never its look's colours (owner, 23 Nov: every element in a myriad of colours, so a look has no
     /// colours of its own; F11 climate (b): a world's form follows its facts, its sea's liquid, its water and its life, not its look).
     /// Fresh worlds of every look with air, measured on the map and the globe's colour map: a molten world glows (its self-lit share),
-    /// a cold wet one is white with snow and ice, a dry living world is thinly grown where a wet one is grown over, a world of alien
+    /// a cold wet one is white with snow and ice, a dry living world out of the cold is thinly grown where a wet one is grown over, a world of alien
     /// life stands in crystal and fungus. Colour's check is variety: worlds of one type differ in their land's colour.
     /// </summary>
     void WorldsByFacts()
@@ -623,8 +623,10 @@ public partial class GenTest : Node
         bool Falls(PlanetSpec s) => Liquids.Get(s.Sea.Liquid).Falls;
         var white = Apart(Of((s, l) => l is "hot" or "scorched", 1), Of((s, l) => l is "frozen" && Falls(s) && Water(s) is "wet" or "sea", 1), "P0");
         Check(white.ok, $"ice is ice: white with snow and ice, a hot or scorched world {white.low}; a frozen world of a wet liquid {white.high}");
-        var grown = Apart(Of((s, l) => s.Life == Life.Native && Water(s) == "dry", 2), Of((s, l) => s.Life == Life.Native && Water(s) is "wet" or "sea", 2), "F2");
-        Check(grown.ok, $"a dry living world is thinly grown, a wet one grown over: land covered by what grows, dry {grown.low}; wet {grown.high}");
+        // Cold thins a world's cover as drought does, so water is judged where it isn't cold.
+        bool Grows(PlanetSpec s, string l) => s.Life == Life.Native && l is not ("cold" or "frozen");
+        var grown = Apart(Of((s, l) => Grows(s, l) && Water(s) == "dry", 2), Of((s, l) => Grows(s, l) && Water(s) is "wet" or "sea", 2), "F2");
+        Check(grown.ok, $"a dry living world out of the cold is thinly grown, a wet one grown over: land covered by what grows, dry {grown.low}; wet {grown.high}");
         // Its land out of snow and ice: a world frozen nearly over shows its life only where it thaws.
         var alien = worlds.Where(w => w.Spec.Life == Life.Alien && w.F[7] >= 0.1f).Select(w => w.F[6]).OrderBy(x => x).ToList();
         float otherStrange = Of((s, _) => s.Life != Life.Alien, 6).DefaultIfEmpty(0f).Max();

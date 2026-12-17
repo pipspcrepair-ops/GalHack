@@ -151,11 +151,11 @@ public sealed class PlanetFlora
             float trees = 0f;
             foreach (FloraRule r in rules)
             {
-                if (FamilyOf(r.Kind) is not PlantFamily family) kept.Add(r);
+                if (FamilyOf(r.Kind) is not PlantFamily family || Herbarium.Mineral(family)) kept.Add(r);
                 else if (!book.Barren)
                 {
-                    kept.Add(r with { Density = r.Density * (family is PlantFamily.Crystal or PlantFamily.Ice ? 1f : lush) * (Planets.Surface.FloraMeshes.IsTree(r.Kind) ? TreeDensity : 1f) });
-                    if (family is not (PlantFamily.Crystal or PlantFamily.Ice)) trees += r.Density;
+                    kept.Add(r with { Density = r.Density * lush * (Planets.Surface.FloraMeshes.IsTree(r.Kind) ? TreeDensity : 1f) });
+                    trees += r.Density;
                 }
             }
             // Where the world is fungal, the fungus stands among the trees, a share of their number.
@@ -169,7 +169,7 @@ public sealed class PlanetFlora
         }
     }
 
-    /// <summary>The scatter rules of a biome on this world: rocks everywhere, plants only as far as the world's life allows.</summary>
+    /// <summary>The scatter rules of a biome on this world: rocks, crystal and ice everywhere, plants only as far as the world's life allows.</summary>
     public FloraRule[] RulesOf(Biome b) => _rules[(int)b];
 
     /// <summary>Where a spot lies on the world's region axis, 0..1, wrapping: slow, so regions run for kilometres.</summary>

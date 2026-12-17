@@ -129,6 +129,9 @@ public sealed record WorldPalette
     public Rgb Deep { get; init; }
     /// <summary>Four metres of the same water over the world's own sand.</summary>
     public Rgb Shallow { get; init; }
+    /// <summary>What the life in a glowing sea shines with: its shallows' hue, at least as bright as a clear sea's, however dark what is dissolved in it makes the water by day.</summary>
+    public Rgb Shine => Shallow * MathF.Max(1f, ClearSea / MathF.Max(0.01f, MathF.Max(Shallow.R, MathF.Max(Shallow.G, Shallow.B))));
+    const float ClearSea = 0.8f;
     /// <summary>Sea ice under a skin of snow.</summary>
     public Rgb Ice { get; init; }
 
@@ -147,8 +150,8 @@ public sealed record WorldPalette
     /// </summary>
     public static Func<PlanetSpec, WorldPalette> Of = spec => Make(spec, 5800f, spec.Airless ? AirMix.None : new AirMix(1f, Particles.Clean, 0.1f, true));
 
-    /// <summary>How much of a world lives, by type: what its plants, plankton and soils' humus come from.</summary>
-    public static float LifeOf(PlanetSpec spec) => spec.Airless ? 0f : spec.Archetype switch
+    /// <summary>How much of a world lives, what its plants, plankton and soils' humus come from: nothing where its record has no life, else by type.</summary>
+    public static float LifeOf(PlanetSpec spec) => spec.Airless || spec.Life == Gen.Life.None ? 0f : spec.Archetype switch
     {
         Archetype.Temperate => 1f, Archetype.Alien => 0.85f, Archetype.Arid => 0.45f, Archetype.Ice => 0.4f, _ => 0.12f,
     };

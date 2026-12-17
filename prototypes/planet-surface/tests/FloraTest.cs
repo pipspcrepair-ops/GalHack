@@ -70,20 +70,30 @@ public partial class FloraTest : Node
         GalHack.Testing.Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
+    /// <summary>A world of a kind with life on it, from a seed: its own or the first after it (one without grows nothing: the slice's ClimateFieldTest).</summary>
+    static PlanetSpec Living(ulong seed, Archetype a, int v)
+    {
+        PlanetSpec spec = PlanetSpec.Roll(seed, a, v, 8);
+        for (int i = 0; i < 500 && spec.Life == Life.None; i++) spec = PlanetSpec.Roll(seed = Hash.Of(seed, i), a, v, 8);
+        return spec.Life != Life.None ? spec : throw new InvalidOperationException($"no {a} {v} world with life in 500 seeds");
+    }
+
     static (WorldMap map, SkySystem sky, PlanetFlora flora) Roll(ulong seed, Archetype a, int v)
     {
-        PlanetSpec spec = PlanetSpec.Roll(seed, a, v, 8) with { Modifiers = Modifier.None };
+        PlanetSpec spec = Living(seed, a, v) with { Modifiers = Modifier.None };
         WorldMap map = PlanetGenerator.Generate(spec);
         SkySystem sky = SkySystem.For(spec);
         return (map, sky, PlanetFlora.For(map, sky));
     }
 
-    /// <summary>How far apart two worlds' plants are: for each of A's stand species, the gap to the nearest of its family on B, in form, numbers and colour.</summary>
+    /// <summary>How far apart two worlds' plants are: for each of A's stand species, the gap to the nearest of its family on B, in form, numbers and colour; with no stand family in common, as far as can be, and where neither has any, as far as their low plants are.</summary>
     static float Gap(Herbarium a, Herbarium b)
     {
+        static bool Stand(Plant p) => p.Family < PlantFamily.Grass && !p.Mineral;
+        bool low = !a.Plants.Any(Stand) && !b.Plants.Any(Stand);
         float sum = 0f;
         int n = 0;
-        foreach (Plant p in a.Plants.Where(p => p.Family < PlantFamily.Grass && !p.Mineral))
+        foreach (Plant p in a.Plants.Where(p => low ? !p.Mineral : Stand(p)))
         {
             float best = float.MaxValue;
             foreach (Plant q in b.Plants.Where(q => q.Family == p.Family))
@@ -96,7 +106,7 @@ public partial class FloraTest : Node
             sum += best;
             n++;
         }
-        return n == 0 ? 0f : sum / n;
+        return n == 0 ? 1f : sum / n;
     }
 
     void Differ()
@@ -351,8 +361,11 @@ public partial class FloraTest : Node
 
     void Regions()
     {
+        // A world with broadleaf trees, and the biome they stand in: its forest or its grassland, else whichever has them.
         var (m, _, f) = Roll(Fresh(), Archetype.Temperate, 0);
-        Biome biome = Biome.Forest;
+        Biome[] Broad(PlanetFlora of) => new[] { Biome.Forest, Biome.Grassland }.Concat(Enum.GetValues<Biome>()).Where(b => of.Book.Pick((int)b, PlantFamily.Broadleaf, 0f, 0.5f) != null).ToArray();
+        for (int i = 0; i < 20 && Broad(f).Length == 0; i++) (m, _, f) = Roll(Fresh(), Archetype.Temperate, 0);
+        Biome biome = Broad(f).First();
         float At(float region, Plant p)
         {
             int n = 0;
@@ -360,11 +373,6 @@ public partial class FloraTest : Node
             return n / 400f;
         }
         Plant first = f.Book.Pick((int)biome, PlantFamily.Broadleaf, 0f, 0.5f);
-        if (first == null)
-        {
-            biome = Biome.Grassland;
-            first = f.Book.Pick((int)biome, PlantFamily.Broadleaf, 0f, 0.5f);
-        }
         var dominant = new HashSet<int>();
         float worstStep = 0f;
         for (int r = 0; r < 100; r++)
@@ -395,7 +403,7 @@ public partial class FloraTest : Node
             ulong seed = Fresh();
             var (m, s, _) = Roll(seed, a, v);
             PlanetFlora none = PlanetFlora.For(m, s, vacuum: true);
-            Check(none.Book.Barren && none.Book.Verdure == null, $"a vacuum {a} world rolls no species");
+            Check(none.Book.Barren && none.Book.Verdure == null, $"a vacuum {a} world rolls nothing that lives");
             var pal = new GroundPalette(m, s.Palette, none);
             var source = new GalHack.Terrain.PlanetTerrainSource(m);
             int plants = 0, cover = 0;
@@ -406,7 +414,7 @@ public partial class FloraTest : Node
                 var job = new FarJob { Fx = fx, Fz = fz, Lod = 0 };
                 FarBuilder.Build(job, source, pal, new HashSet<long>());
                 if (job.Error != null) throw job.Error;
-                plants += job.Flora.Count(b => b.Plant >= 0 || b.Kind is not (Flora.Rock or Flora.LavaRock));
+                plants += job.Flora.Count(b => b.Kind is not (Flora.Rock or Flora.LavaRock or Flora.Crystal or Flora.IceShard));
                 cover += CoverBuilder.Build(fx * 8, fz * 8, source, pal, new HashSet<long>()).Plants.Count;
             }
             Check(plants == 0 && cover == 0, $"no plant and no cover scattered on it ({plants}, {cover})");
@@ -431,7 +439,7 @@ public partial class FloraTest : Node
         var e = new List<string>();
         foreach (var (a, v) in new[] { (Archetype.Temperate, 0), (Archetype.Temperate, 1), (Archetype.Alien, 0) })
         {
-            PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(Fresh(), a, v, 8), Main.Catalog);
+            PlanetWorld w = PlanetWorld.Build(Living(Fresh(), a, v), Main.Catalog);
             var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             var dug = w.Source.Stamps.Where(st => st.Shape == GalHack.Terrain.StampShape.Pad && st.CarveBottom < st.PadY).Take(14).ToList();
             foreach (GalHack.Terrain.TerrainStamp st in dug)
@@ -496,7 +504,7 @@ public partial class FloraTest : Node
         foreach (var (a, v) in new[] { (Archetype.Temperate, 0), (Archetype.Alien, 1) })
         {
             ulong seed = Fresh();
-            PlanetSpec spec = PlanetSpec.Roll(seed, a, v, 8);
+            PlanetSpec spec = Living(seed, a, v);
             PlanetWorld w = PlanetWorld.Build(spec, null);
             var tiles = FarBuilder.Tiles(w.Terrain.Width, w.Terrain.Height);
             var rng = new Rng(Fresh());
