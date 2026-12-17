@@ -614,14 +614,17 @@ public sealed class Structure
         Version++;
         Int3 c = ChunkOf(p);
         DirtyChunks.Add(c);
-        foreach (Dir d in Dirs.All)
-        {
-            Int3 n = ChunkOf(p + d.Vec());
-            if (n != c) DirtyChunks.Add(n);
-            // A block spanning several cells is drawn from its anchor's chunk: a change beside any
-            // of its cells can hide or show its faces there.
-            if (_fillers > 0 && TryGet(p + d.Vec(), out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(p + d.Vec() + nb.ToAnchor));
-        }
+        // Every cell round it, across its edges and corners too: what a groove shows depends on them (ChunkMesher.Grooves).
+        for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+                for (int z = -1; z <= 1; z++)
+                {
+                    Int3 at = p + new Int3(x, y, z), n = ChunkOf(at);
+                    if (n != c) DirtyChunks.Add(n);
+                    // A block spanning several cells is drawn from its anchor's chunk: a change beside any
+                    // of its cells can hide or show its faces there.
+                    if (_fillers > 0 && at != p && TryGet(at, out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
+                }
     }
 
     /// <summary>

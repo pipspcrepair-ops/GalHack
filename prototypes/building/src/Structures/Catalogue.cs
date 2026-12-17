@@ -46,6 +46,9 @@ public sealed class Part
     public List<Polygon> Polygons;
     public Vector3 Min, Max;
 
+    /// <summary>Its faces as drawn, where they differ from the solid it is (<see cref="Polygons"/>: what seals, collides, covers and stops light): a whole box's, its edges crimped (<see cref="Looks.Crimp"/>). Null: the solid's.</summary>
+    public List<Polygon> Shown;
+
     /// <summary>Solid, and closing what it stands in, only while its block is closed: a door's leaf, a cryopod's lid shut. Drawn only then too, but for a door's leaf (<see cref="DrawnOn"/>).</summary>
     public bool ClosedOnly;
 
@@ -269,6 +272,9 @@ public sealed class BlockType
 
     /// <summary>What each of its cells hides behind it, shut and open, and whether light passes it (<see cref="CoverGeometry"/>): a component's, worked out from its drawn shape.</summary>
     internal (byte[] Hides, bool StopsLight) Cover, CoverOpen;
+
+    /// <summary>It is drawn as its whole box with crimped edges (<see cref="Part.Shown"/>): along them its neighbours show in the groove.</summary>
+    public bool Crimped { get; private set; }
     public Collide Collide = Collide.Cell;
     public List<Part> Parts = new();
 
@@ -323,7 +329,7 @@ public sealed class BlockType
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => (Drawn, _sided) = (new Dictionary<ulong, Polygon[][]>(), -1);
+    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null));
 
     /// <summary>Its own sides that, hidden by a neighbour, change how it is drawn, a bit each: something is mounted on one, or a face of it lies there.</summary>
     internal int Sided
@@ -547,6 +553,12 @@ public sealed partial class Catalogue
         BlockType look = Look(b);
         return ToWorld(b.Rot, (b.Open ? look.CoverOpen : look.Cover).Hides[Footprint.CellIndex(t, Footprint.LocalCell(b))]);
     }
+
+    /// <summary>The block's own outer faces whose edges are crimped (none, or every one): where two of them meet there is a groove.</summary>
+    public byte RimMask(in Block b) => !_types[b.Type].IsArmor && Look(b).Crimped ? Footprint.OuterMask(_types[b.Type], b) : (byte)0;
+
+    /// <summary>World faces the cell fills to their edges but for a crimp: those it hides its neighbours behind, and a crimped box's own inner ones.</summary>
+    public byte FillMask(in Block b) => (byte)(OccludeMask(b) | (RimMask(b) is byte rim and not 0 ? ~rim & 0x3f : 0));
 
     /// <summary>A set of a block's own faces, as the world's faces they are turned to.</summary>
     static byte ToWorld(int rot, byte local)

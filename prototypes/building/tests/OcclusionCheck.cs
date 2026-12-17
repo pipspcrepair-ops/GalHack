@@ -10,7 +10,7 @@ namespace BlockBuilding;
 /// <summary>
 /// Does a block hide a cube's face without really covering it? Asked of the meshes themselves, not
 /// the catalogue's masks: a cube is meshed with the block beside it, and if the cube's touching
-/// face is gone, the block meshed alone must draw opaque triangles on the face's plane all along the
+/// face is gone, the block meshed alone (with the strip the cube draws where the block is crimped) must draw opaque triangles on the face's plane all along the
 /// edge of its own side, where one sees past the block, and behind every point inside it (a recess's back). A point
 /// left uncovered is a hole you can see through the construct. Shared with the slice's
 /// tests, whose catalogue has more blocks in it.
@@ -66,7 +66,7 @@ public static class OcclusionCheck
         return result;
     }
 
-    static void One(Catalogue cat, BlockType cubeType, string name, Block block, Dir d, Result result)
+    internal static void One(Catalogue cat, BlockType cubeType, string name, Block block, Dir d, Result result)
     {
         var s = new Structure(cat);
         // A block spanning several cells grows away from the cube, as the build tool places it: touching, never overlapping.
@@ -87,7 +87,7 @@ public static class OcclusionCheck
         var alone = new Structure(cat);
         alone.Set(beside, block);
         ChunkMeshData solo = ChunkMesher.Build(alone, Int3.Zero, colliders: false);
-        int covered = Covered(Triangles(solo.Opaque, axis, null, -outward), at, axis, d, size), along = OnEdge(Triangles(solo.Opaque, axis, plane, -outward), alone, at, at + d.Vec(), axis, size, out int edge);
+        int covered = Covered(Triangles(solo.Opaque, axis, null, -outward), at, axis, d, size), along = OnEdge(Triangles(solo.Opaque, axis, plane, -outward).Concat(face).ToList(), alone, at, at + d.Vec(), axis, size, cat.Look(block).Crimped ? new[] { 0.001f, Looks.Crimp + 0.001f } : new[] { 0.001f }, out int edge);
         if (covered < Samples * Samples || along < edge)
         {
             result.Holes++;
@@ -128,8 +128,8 @@ public static class OcclusionCheck
         return covered;
     }
 
-    /// <summary>How many of the points along the cell's face's edges, a millimetre in, some triangle covers: <paramref name="asked"/> of them, along the edges where the block beside it (its cell there <paramref name="beside"/>) ends.</summary>
-    static int OnEdge(List<(Vector3 a, Vector3 b, Vector3 c)> triangles, Structure block, Int3 cell, Int3 beside, int axis, float size, out int asked)
+    /// <summary>How many of the points along the cell's face's edges, each of <paramref name="ins"/> in (a millimetre; on a crimped device just past its cut too), some triangle covers: <paramref name="asked"/> of them, along the edges where the block beside it (its cell there <paramref name="beside"/>) ends.</summary>
+    static int OnEdge(List<(Vector3 a, Vector3 b, Vector3 c)> triangles, Structure block, Int3 cell, Int3 beside, int axis, float size, float[] ins, out int asked)
     {
         int u = (axis + 1) % 3, v = (axis + 2) % 3, covered = 0;
         asked = 0;
@@ -137,10 +137,14 @@ public static class OcclusionCheck
             for (int i = 0; i < Edge; i++)
             {
                 if (!block.Get(beside + Dirs.All.First(e => e.Axis() == (side < 2 ? v : u) && e.Sign() > 0 == (side % 2 == 1)).Vec()).IsEmpty) break; // the block goes on there
-                asked++;
-                float along = (i + 0.5f) / Edge, off = side % 2 == 0 ? 0.001f : 0.999f;
-                float pu = (cell[u] - 0.5f + (side < 2 ? along : off)) * size, pv = (cell[v] - 0.5f + (side < 2 ? off : along)) * size;
-                if (triangles.Any(t => Inside(pu, pv, t.a, t.b, t.c, u, v))) covered++;
+                float along = (i + 0.5f) / Edge;
+                foreach (float into in ins)
+                {
+                    float off = side % 2 == 0 ? into : 1 - into;
+                    float pu = (cell[u] - 0.5f + (side < 2 ? along : off)) * size, pv = (cell[v] - 0.5f + (side < 2 ? off : along)) * size;
+                    asked++;
+                    if (triangles.Any(t => Inside(pu, pv, t.a, t.b, t.c, u, v))) covered++;
+                }
             }
         return covered;
     }

@@ -37,6 +37,8 @@ public partial class OcclusionTest : Node
         ChunkMeshData panes = ChunkMesher.Build(Pair("glass-plated", "iron-plated"), Int3.Zero, colliders: false);
         Check(beside == 6 && panes.Glass.VertexCount > 0, $"glass hides nothing: the cube beside it keeps all 6 of its faces ({beside})");
         Seams();
+        Grooves();
+        PlantedCut();
         Cost();
 
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");

@@ -115,25 +115,43 @@ public sealed class PictureStudio
     static float TurnToward(ModelSource source) => source == ModelSource.Placed ? 40f : 22f;
 
     /// <summary>
-    /// Where a block's icon camera sits, looking at the origin: above, to the right and behind, one three-quarter view for every
-    /// block, so a slope shows its ramp (rising toward +z) and its upright back face both, and a cube its top and two sides.
+    /// Where armour's icon camera sits, looking at the origin: above, to the right and behind, one three-quarter view for every
+    /// shape, so a slope shows its ramp (rising toward +z) and its upright back face both, and a cube its top and two sides.
     /// </summary>
     static readonly Vector3 BlockCameraAt = new Vector3(1f, 1.25f, 0.65f).Normalized() * 2.95f;
 
+    /// <summary>Where a device's icon camera sits: in front of it and a little above, its front turned to +z (<see cref="FrontToViewer"/>).</summary>
+    static readonly Vector3 DeviceCameraAt = new Vector3(0.5f, 0.55f, 1f).Normalized() * 2.95f;
+
+    /// <summary>
+    /// How a device is turned for its picture: its front to +z, upright as its look is drawn. Its front is its data's: the one it names,
+    /// else a side it keeps to the outside (a thruster's nozzle), else -z, where every look's is.
+    /// </summary>
+    static Basis FrontToViewer(BlockType look)
+    {
+        Dir side = look.Front ?? Dirs.All.Where(d => d.Axis() != 1 && BlockType.Has(look.OutsideFaces, d)).Append(Dir.NegZ).First();
+        Vector3 front = MeshBuffers.ToGodot(side.Normal()), up = side.Axis() == 1 ? Vector3.Forward : Vector3.Up;
+        return new Basis(up.Cross(front), up, front).Transposed();
+    }
+
     /// <summary>An item's picture set up to draw: its model in a tiny viewport of its own, in no tree yet.</summary>
-    public SubViewport Render(ItemDef item) => Render(ModelOf(item, out ModelSource? source), source, SourceOf(item) == Source.Block);
+    public SubViewport Render(ItemDef item) => Render(ModelOf(item, out ModelSource? source), source,
+        SourceOf(item) != Source.Block ? null : _blocks.Type(item.BlockId).IsArmor ? BlockCameraAt : DeviceCameraAt);
 
     /// <summary>A model's picture set up to draw.</summary>
-    public SubViewport Render(IconModel model) => Render(ModelOf(model), null, model.Kind != IconModelKind.Piece);
+    public SubViewport Render(IconModel model) => Render(ModelOf(model), null,
+        model.Kind switch { IconModelKind.Piece => null, IconModelKind.Shape => BlockCameraAt, _ => DeviceCameraAt });
 
-    static SubViewport Render(Node3D model, ModelSource? source, bool block)
+    /// <summary>A model's picture, a block's seen from <paramref name="from"/> (null: no block).</summary>
+    static SubViewport Render(Node3D model, ModelSource? source, Vector3? from)
     {
+        bool block = from != null;
         var view = new SubViewport
         {
             Size = new Vector2I(ItemIcons.Size, ItemIcons.Size), TransparentBg = true, OwnWorld3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X,
         };
-        Vector3 eye = block ? BlockCameraAt : CameraAt;
+        Vector3 eye = from ?? CameraAt;
         Node3D holder = source is ModelSource shown ? FaceRight(model, shown) : Boxed(model, eye);
         view.AddChild(holder);
         // A block's faces read apart in three tones (top lightest, its +z side mid, its +x side dark: a key light from above
@@ -166,12 +184,14 @@ public sealed class PictureStudio
     /// A block's lines, seen from <paramref name="eye"/> (the model's frame): a thin dark line on its outline and on every crease
     /// where its faces' shading turns more than 20° (a smoothed surface, a round's or a twisted slope's, shades as one: no lines
     /// across it), so slopes, chamfers and rounds show their form. Each line stands a hair toward the eye off the faces it
-    /// borders, never lying in them.
+    /// borders, never lying in them. A flat surface laid out in several pieces (cut round what is set in it) has no line where they meet.
     /// </summary>
     static MeshInstance3D Lines(Node3D model, Vector3 eye)
     {
         const float Crease = 0.94f; // cos 20°
         var normals = new List<(Vector3 N, Vector3 At)>();
+        var flats = new List<(Vector3 N, float At, List<(Vector3 A, Vector3 B, Vector3 C)> Of)>(); // the triangles of each plane
+        var flat = new List<int>(); // each face's
         // Each edge: its ends, and each face along it with its shading normals at those ends.
         var edges = new Dictionary<(Vector3I, Vector3I), (Vector3 A, Vector3 B, List<(int Face, Vector3 NA, Vector3 NB)> Faces)>();
         static Vector3I Key(Vector3 v) => new(Mathf.RoundToInt(v.X * 1000f), Mathf.RoundToInt(v.Y * 1000f), Mathf.RoundToInt(v.Z * 1000f));
@@ -187,6 +207,15 @@ public sealed class PictureStudio
                     Vector3 n = (b - a).Cross(c - a);
                     if (n.LengthSquared() < 1e-12f) continue;
                     normals.Add((-n.Normalized(), a)); // Godot's front faces wind clockwise
+                    Vector3 facing = normals[^1].N;
+                    int plane = flats.FindIndex(f => f.N.Dot(facing) > 0.99999f && Mathf.Abs(f.At - facing.Dot(a)) < 1e-3f);
+                    if (plane < 0)
+                    {
+                        plane = flats.Count;
+                        flats.Add((facing, facing.Dot(a), new()));
+                    }
+                    flats[plane].Of.Add((a, b, c));
+                    flat.Add(plane);
                     for (int k = 0; k < 3; k++)
                     {
                         int i = idx[t + k], j = idx[t + (k + 1) % 3];
@@ -199,12 +228,23 @@ public sealed class PictureStudio
                 }
             }
         bool Facing(int f) => normals[f].N.Dot(eye - normals[f].At) > 0f;
+        // Whether a face's surface goes on past an edge only it has: a point a hair either side of the edge's middle is on it.
+        bool GoesOn(int f, Vector3 a, Vector3 b)
+        {
+            Vector3 n = normals[f].N, mid = (a + b) * 0.5f, off = (b - a).Cross(n).Normalized() * 0.0005f;
+            bool On(Vector3 p) => flats[flat[f]].Of.Any(t =>
+            {
+                float u = (t.B - t.A).Cross(p - t.A).Dot(n), v = (t.C - t.B).Cross(p - t.B).Dot(n), w = (t.A - t.C).Cross(p - t.C).Dot(n);
+                return u <= 1e-7f && v <= 1e-7f && w <= 1e-7f;
+            });
+            return On(mid + off) && On(mid - off);
+        }
         var lines = new ImmediateMesh();
         lines.SurfaceBegin(Mesh.PrimitiveType.Lines, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.07f, 0.08f, 0.09f) });
         int drawn = 0;
         foreach (var (a, b, faces) in edges.Values)
         {
-            bool outline = faces.Count == 1 ? Facing(faces[0].Face) : faces.Any(f => Facing(f.Face)) && !faces.All(f => Facing(f.Face));
+            bool outline = faces.Count == 1 ? Facing(faces[0].Face) && !GoesOn(faces[0].Face, a, b) : faces.Any(f => Facing(f.Face)) && !faces.All(f => Facing(f.Face));
             bool crease = faces.Count > 1 && faces.Any(f => Facing(f.Face)) && faces.Skip(1).Any(f => f.NA.Dot(faces[0].NA) < Crease || f.NB.Dot(faces[0].NB) < Crease);
             if (!outline && !crease) continue;
             foreach (Vector3 p in new[] { a, b }) lines.SurfaceAddVertex(p + (eye - p).Normalized() * 0.006f);
@@ -314,10 +354,11 @@ public sealed class PictureStudio
         s.Set(Int3.Zero, b);
         var data = new ChunkMeshData();
         var root = new Node3D();
+        Basis turn = type.IsArmor ? Basis.Identity : FrontToViewer(_blocks.Look(b));
         foreach (Int3 chunk in s.Chunks.Keys)
         {
             ChunkMesher.Build(s, chunk, data);
-            root.AddChild(new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data) });
+            root.AddChild(new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data), Basis = turn });
         }
         return root;
     }
