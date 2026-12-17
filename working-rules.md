@@ -94,6 +94,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 - **Main is the approved build**: main moves only to a build the owner played and called good. Old failing checks are a list, not a lock (14 Nov 2026).
 - **Moving-picture check**: pop-in, shadow flicker and frame time are checked against the last build the owner called good, with the owner's settings. Owner: "IT looks like shit taken as a whole" (14 Nov 2026).
 - **Full gate on the owner's word**: merges get only the quick gate with the task's own scenes. Owner: "Merge gates should only be 10 to 15 minutes long" and "only when I tell you" (29 Nov 2026).
+- **Item pictures follow the looks** (once T4.10's item pictures are on test-build): a job that changes an item's look or a block shader runs `tools\item-pictures.ps1` after its last merge and commits what it writes; PicturesTest is in every gate and fails otherwise (the Director, 17 Dec 2026).
 - **Pause when the owner plays**: pause the run queue and hold merges while they judge performance (14 and 25 Nov 2026).
 - **Screenshots from the test build**: send shots taken from the test build (the try folder, saved to the capture drive), never from the main checkout, which is an older build agents don't touch, nor from a worktree that will be deleted (owner, 7 Dec 2026: "Okay"; replaces 6 Nov's "from main").
 
