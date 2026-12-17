@@ -66,7 +66,7 @@ public static partial class Looks
         ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
         ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
         ["container-a"] = At(CargoA, 2, 2, 3), ["container-b"] = At(CargoB, 2, 2, 3), ["container-c"] = At(CargoC, 2, 2, 3),
-        ["fabricator-a"] = At(FabA, 3, 3, 3), ["fabricator-b"] = At(FabB, 3, 3, 3), ["fabricator-c"] = At(FabC, 3, 3, 3),
+        ["fabricator-press"] = Own(FabPress), ["fabricator-carousel"] = Own(FabCarousel), ["fabricator-cell"] = Own(FabCell), ["fabricator-portable"] = Own(FabPortable),
         ["decon-a"] = At(DecA, 2, 2, 2), ["decon-b"] = At(DecB, 2, 2, 2),
         ["warp-a"] = At(WarpA, 5, 2, 3), ["warp-b"] = At(WarpB, 3, 2, 5), ["warp-c"] = At(WarpC, 3, 2, 5),
         ["fold-a"] = At(FoldA, 3, 3, 3), ["fold-b"] = At(FoldB, 3, 3, 3), ["fold-c"] = At(FoldC, 3, 3, 3),
@@ -138,7 +138,8 @@ public static partial class Looks
     static void GenB(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        s.Recess(Hole("+z", R(0.2f, 0.2f, 1.8f, 1.3f), 0.1f, DK)).Stand(R(0.35f, 0.35f, 1.65f, 0.6f), AMB, true, 0.04f); // the panel, its lit strip a lens on it
+        s.Recess(Hole("+z", R(0.2f, 0.7f, 1.8f, 1.3f), 0.1f, DK)); // the panel, its display under it
+        s.Display(0.2f, 0.2f, 1.8f, 0.52f).Gauge(Reading.Output, 0.28f, 0.28f, 1.72f, 0.44f, AMB);
         GeneratorSides(s, 'B');
     }
 
@@ -153,26 +154,25 @@ public static partial class Looks
         GeneratorSides(s, 'C');
     }
 
-    /// <summary>A capacitor's cell: a sunk well, its charge strip a lit lens standing on its floor.</summary>
-    static void Cell(Sheet s, float u0, float v0, float u1, float v1, float depth, uint back, (float U, float V)[] strip) =>
-        s.Recess(Hole("+z", R(u0, v0, u1, v1), depth, back)).Stand(strip, AMB, true, depth / 2);
+    /// <summary>A capacitor's cell: a display, its charge bar on it, <paramref name="rim"/> in from its edges, the <paramref name="i"/>th of <paramref name="n"/> that show the charge between them.</summary>
+    static void Cell(Sheet s, float u0, float v0, float u1, float v1, float rim, bool up, int i = 0, int n = 1) =>
+        s.Display(u0, v0, u1, v1).Gauge(Reading.Charge, u0 + rim, v0 + rim, u1 - rim, v1 - rim, AMB, up, i / (float)n, (i + 1) / (float)n);
 
     static void CapA(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; Cell(s, u, 0.2f, u + 0.42f, 2.3f, 0.12f, DK, R(u + 0.12f, 0.3f, u + 0.3f, 1.6f)); }
+        for (int i = 0; i < 5; i++) { float u = 0.18f + i * 0.55f; Cell(s, u, 0.2f, u + 0.42f, 2.3f, 0.1f, true, i, 5); }
         CapacitorSides(s, 'A');
     }
 
     static void CapB(Sheet s, float W, float H, float D)
     {
         s.Body(); s.Tier(2, H);
-        for (int i = 0; i < 3; i++)
-            for (int j = 0; j < 3; j++)
-            {
-                float u = 0.2f + i * 0.9f, v = 0.2f + j * 0.75f;
-                Cell(s, u, v, u + 0.8f, v + 0.62f, 0.1f, DK, R(u + 0.1f, v + 0.08f, u + 0.7f, v + 0.36f));
-            }
+        for (int i = 0; i < 9; i++) // filled along each row, the lowest first
+        {
+            float u = 0.2f + i % 3 * 0.9f, v = 0.2f + i / 3 * 0.75f;
+            Cell(s, u, v, u + 0.8f, v + 0.62f, 0.1f, false, i, 9);
+        }
         CapacitorSides(s, 'B');
     }
 
@@ -182,7 +182,7 @@ public static partial class Looks
         // Fins on the front, standing in a sunk panel, wall to wall across it.
         var fins = s.Recess(Hole("+z", R(0.15f, 0.2f, 2.3f, 2.19f), 0.08f, ST));
         for (int i = 0; i < 9; i++) fins.Stand(R(0.15f, 0.2f + i * 0.24f, 2.3f, 0.27f + i * 0.24f), DK);
-        Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f, DP, R(2.56f, 0.26f, 2.79f, 1.7f));
+        Cell(s, 2.5f, 0.2f, 2.85f, 2.35f, 0.08f, true);
         CapacitorSides(s, 'C');
     }
 
@@ -331,24 +331,25 @@ public static partial class Looks
         }, 0x5d646f, 0.2f, 0.15f);
 
     // ==================================================================== LIFE (green)
+    /// <summary>Life Support's display, over its working front.</summary>
+    static void AirDisplay(Sheet s) => s.Display(0.7f, 2.56f, 1.85f, 2.76f).Gauge(Reading.Air, 0.75f, 2.61f, 1.8f, 2.71f, GRN);
+
     static void LsA(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.7f, 2.6f, 1.85f, 2.72f, GRN, true);
-        // The filter cartridges, each set into the front with its lit gauge a lens standing on it.
-        for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Recess(Hole("+z", R(u, 0.35f, u + 0.32f, 2.3f), 0.1f, 0x6f7d75)).Stand(R(u + 0.08f, 2.1f, u + 0.24f, 2.2f), GRN, true, 0.05f); }
+        s.Body(); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); AirDisplay(s);
+        // The filter cartridges, each set into the front.
+        for (int i = 0; i < 4; i++) { float u = 0.15f + i * 0.45f; s.Recess(Hole("+z", R(u, 0.35f, u + 0.32f, 2.3f), 0.1f, 0x6f7d75)).Pad(u + 0.05f, 0.42f, u + 0.27f, 2.23f, 0.06f, MID); }
         LifeSupportSides(s);
     }
 
     static void LsB(Sheet s, float W, float H, float D)
     {
-        s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 2.3f), 0.8f)); s.Tier(2, H); s.Rect("+z", 0.7f, 2.6f, 1.85f, 2.72f, GRN, true);
+        s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 2.3f), 0.8f)); s.Tier(2, H); AirDisplay(s);
         s.Layer = -1;
         foreach (float cx in new[] { 0.6f, 1.36f })
         {
             s.Frustum(1, cx, 1.64f, 0.32f, 0.32f, 0.3f, 2.3f, 0xb9c7c0, 16);                              // tank, floor to roof
-            s.Moving = PartMotion.Slide(s.Vector(0, 0.45f, 0), 0.7f, cx);                                       // its level band rises and falls
-            s.Frustum(1, cx, 1.64f, 0.34f, 0.34f, 1.5f, 1.68f, GRN, 16, caps: false);
-            s.Moving = null;
+            s.Frustum(1, cx, 1.64f, 0.34f, 0.34f, 1.5f, 1.68f, GRN, 16, caps: false);                         // its collar
         }
         s.Layer = 0;
     }
@@ -357,7 +358,7 @@ public static partial class Looks
     {
         var h = s.Body(Hole("+z", R(0.2f, 0.3f, 1.8f, 2.35f), 0.5f))[0];
         h.Inlay(R(0.3f, 0.4f, 1.7f, 2.25f), 0x2a8a4c, true);
-        s.Rect("+z", 0.7f, 2.6f, 1.8f, 2.72f, GRN, true); s.Tier(2, H);
+        AirDisplay(s); s.Tier(2, H);
         s.Layer = -1;
         for (int i = 0; i < 7; i++) s.Box(0.2f, 0.5f + i * 0.27f, 1.72f, 1.8f, 0.58f + i * 0.27f, 1.96f, 0x8a968f); // slats, wall to wall
         s.Layer = 0;
@@ -386,71 +387,6 @@ public static partial class Looks
     {
         s.Body(); s.Tier(2, H); s.Rect("+z", 0.4f, 0.3f, 1.6f, 1.3f, DK); s.Rect("+z", 0.55f, 0.75f, 1.45f, 0.85f, YEL);
         foreach (float z in new[] { 0.5f, 1.5f, 2.5f }) { s.Rect("+x", z - 0.08f, 0, z + 0.08f, H, YEL); s.Rect("+y", 0, z - 0.08f, W, z + 0.08f, YEL); }
-    }
-
-    /// <summary>Glass set flush in a hollow's mouth, with a highlight.</summary>
-    static void Glaze(Sheet s, float u0, float v0, float u1, float v1)
-    {
-        s.Pane("+z", R(u0, v0, u1, v1));
-    }
-
-    static void FabA(Sheet s, float W, float H, float D)
-    {
-        s.Body(Hole("+z", R(0.3f, 0.7f, 2.7f, 2.3f), 1.2f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP);
-        s.Rect("+z", 0.75f, 2.58f, 2.7f, 2.72f, YEL); s.Rect("+z", 0.3f, 0.36f, 1.7f, 0.5f, YEL, true);
-        s.Rect("+z", 1.95f, 0.27f, 2.7f, 0.59f, DP); s.Rect("+z", 2.0f, 0.31f, 2.65f, 0.55f, GLASS, true); Glaze(s, 0.3f, 0.7f, 2.7f, 2.3f);
-        s.Layer = -1;
-        s.Box(1.2f, 0.7f, 2.4f, 1.8f, 1.0f, 2.95f, DK);                                                          // plinth on the chamber floor
-        s.Box(1.36f, 1.0f, 2.55f, 1.64f, 1.28f, 2.83f, YEL, true);                                            // the part on it, its glow steady: nothing on it moves idle
-        foreach (var (a, b, c, d) in new[] { (0.3f, 0.55f, 1.2f, 1.36f), (2.7f, 2.45f, 1.8f, 1.64f) })        // left arm, right arm
-        {
-            s.Moving = null;
-            s.Box(MathF.Min(a, b), 1.55f, 2.7f, MathF.Max(a, b), 1.85f, 2.92f, LT);                             // shoulder, on the side wall
-            // The arm works: in towards the part and back, the finger reaching it at the arm's furthest in.
-            s.Moving = PartMotion.Slide(s.Vector(c > 1.5f ? 0.1f : -0.1f, 0, 0), 2.2f, a);
-            float into = c > 1.5f ? 0.12f : -0.12f;
-            s.Box(MathF.Min(b + into, c), 1.64f, 2.74f, MathF.Max(b + into, c), 1.76f, 2.88f, LT);              // upper arm, out of the shoulder
-            float e = c + (c > 1.5f ? 0.12f : -0.12f);
-            s.Box(MathF.Min(c, e), 1.1f, 2.74f, MathF.Max(c, e), 1.64f, 2.88f, LT);                             // forearm, down from it
-            float tip = d + (c > 1.5f ? 0.1f : -0.1f);
-            s.Box(MathF.Min(c, tip), 1.1f, 2.76f, MathF.Max(c, tip), 1.2f, 2.86f, YEL);                         // finger, touching the part at its furthest in
-        }
-        s.Moving = null;
-        s.Layer = 0;
-    }
-
-    static void FabB(Sheet s, float W, float H, float D)
-    {
-        var hs = s.Body(Enumerable.Range(0, 3).Select(i => Hole("+z", R(0.3f, 0.3f + i * 0.72f, 2.7f, 0.88f + i * 0.72f), 0.15f, 0x6f7886)).ToArray()); s.Tier(2, H);
-        s.Rect("+z", 0.75f, 2.58f, 1.75f, 2.72f, YEL); s.Rect("+z", 1.95f, 2.42f, 2.8f, 2.88f, DP); s.Rect("+z", 2.0f, 2.47f, 2.75f, 2.83f, GLASS, true);
-        for (int i = 0; i < 3; i++)
-        {
-            float v = 0.3f + i * 0.72f;
-            hs[i].Inlay(R(0.45f, v + 0.34f, 0.45f + new[] { 1.5f, 1.0f, 0.55f }[i], v + 0.46f), YEL, true);           // status bands, steady: nothing on it moves idle
-            hs[i].Inlay(R(0.45f, v + 0.1f, 1.95f, v + 0.2f), DK);
-            for (int k = 0; k < 3; k++) hs[i].Inlay(R(2.1f + k * 0.17f, v + 0.1f, 2.2f + k * 0.17f, v + 0.46f), DK);
-        }
-    }
-
-    static void FabC(Sheet s, float W, float H, float D)
-    {
-        s.Body(Hole("+z", R(0.3f, 1.0f, 2.7f, 1.9f), 0.9f)); s.Tier(2, H); s.Rect("+z", 0, 0, W, 0.2f, DP); s.Rect("+z", 0.75f, 2.58f, 2.7f, 2.72f, YEL);
-        for (int k = 0; k < 2; k++) s.Rect("+z", 0.9f, 2.08f + k * 0.18f, new[] { 2.7f, 1.9f }[k], 2.18f + k * 0.18f, YEL, true);
-        s.Rect("+z", 0.3f, 0.32f, 1.4f, 0.86f, DK); s.Rect("+z", 1.6f, 0.32f, 2.7f, 0.86f, DK); s.Rect("+z", 1.7f, 0.4f, 2.6f, 0.78f, GLASS, true); Glaze(s, 0.3f, 1.0f, 2.7f, 1.9f);
-        s.Layer = -1; s.Box(0.3f, 1.0f, 2.35f, 2.7f, 1.12f, 2.95f, LT);                                        // bed, wall to wall on the floor
-        int n = 0;
-        foreach (var (x, w, h) in new[] { (0.7f, 0.2f, 0.1f), (1.45f, 0.3f, 0.2f), (2.1f, 0.34f, 0.3f) })
-        {
-            s.Moving = PartMotion.Slide(s.Vector(0.08f, 0, 0), 1.1f, n);                                            // the part steps along the bed
-            s.Box(x, 1.12f, 2.52f, x + w, 1.12f + h, 2.52f + w, YEL, true);
-            s.Moving = PartMotion.Slide(s.Vector(0, 0.06f, 0), 2.4f, n++);                                          // the tool rises and falls
-            s.Box(x + w / 2 - 0.05f, 1.18f + h + 0.06f, 2.6f, x + w / 2 + 0.05f, 1.89f, 2.7f, LT);               // up into its collar
-        }
-        s.Moving = null;
-        // The tools hang from the chamber roof on fixed collars, so the moving tools never leave it.
-        foreach (var (x, w, _) in new[] { (0.7f, 0.2f, 0.1f), (1.45f, 0.3f, 0.2f), (2.1f, 0.34f, 0.3f) })
-            s.Box(x + w / 2 - 0.07f, 1.84f, 2.58f, x + w / 2 + 0.07f, 1.9f, 2.72f, DK);
-        s.Layer = 0;
     }
 
     /// <summary>A drum mouth: two spiked drums turning against each other, their spike rings interleaved (owner, 12 Dec: "The decon, and the drills need spikes").</summary>
@@ -501,7 +437,7 @@ public static partial class Looks
 
     static void WarpB(Sheet s, float W, float H, float D)
     {
-        s.Body(); s.Tier(1, H); s.Rect("+z", 0.3f, 0.55f, 2.7f, 1.35f, DK); s.Rect("+z", 0.5f, 0.82f, 2.5f, 1.08f, BLU, true);
+        s.Body(); s.Tier(1, H); s.Display(0.3f, 0.55f, 2.7f, 1.35f).Gauge(Reading.Warp, 0.5f, 0.82f, 2.5f, 1.08f, BLU);
         foreach (float z in new[] { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f }) { s.Rect("+x", D - z - 0.12f, 0, D - z + 0.12f, H, 0x5d6a86); s.Rect("+y", 0, D - z - 0.12f, W, D - z + 0.12f, 0x5d6a86); }
     }
 
@@ -523,7 +459,8 @@ public static partial class Looks
     static void FoldA(Sheet s, float W, float H, float D)
     {
         s.Body(Hole("+z", Octagon(0.6f, 0.35f, 2.4f, 2.75f, 0.3f), 1.1f));
-        s.Rect("+z", 0.32f, 0.75f, 0.46f, 2.25f, BLU, true); s.Rect("+z", 2.54f, 0.75f, 2.68f, 2.25f, BLU, true); s.Tier(1, H);
+        foreach (float u in new[] { 0.28f, 2.5f }) s.Display(u, 0.71f, u + 0.22f, 2.29f).Gauge(Reading.Fold, u + 0.04f, 0.75f, u + 0.18f, 2.25f, BLU, true);
+        s.Tier(1, H);
         s.Rect("+x", 0.2f, 0.2f, 0.4f, 2.8f, DP); s.Rect("+x", 2.6f, 0.2f, 2.8f, 2.8f, DP);
         s.Layer = -1;
         s.Box(1.25f, 0.35f, 2.25f, 1.75f, 0.7f, 2.75f, DK);                                                    // lower clamp, on the niche floor
@@ -537,7 +474,7 @@ public static partial class Looks
 
     static void FoldB(Sheet s, float W, float H, float D)
     {
-        s.Box(0, 0, 0, W, 0.3f, D, ST); s.Rect("+z", 0.6f, 0.09f, W - 0.3f, 0.21f, BLU, true);
+        s.Box(0, 0, 0, W, 0.3f, D, ST); s.Display(0.56f, 0.06f, W - 0.26f, 0.24f).Gauge(Reading.Fold, 0.6f, 0.09f, W - 0.3f, 0.21f, BLU);
         foreach (var (x, z) in new[] { (0f, 0f), (W - 0.25f, 0f), (0f, D - 0.25f), (W - 0.25f, D - 0.25f) }) s.Box(x, 0.3f, z, x + 0.25f, H, z + 0.25f, DP);
         foreach (var (x0, z0, x1, z1) in new[] { (0.25f, 0f, W - 0.25f, 0.25f), (0.25f, D - 0.25f, W - 0.25f, D), (0f, 0.25f, 0.25f, D - 0.25f), (W - 0.25f, 0.25f, W, D - 0.25f) })
             s.Box(x0, H - 0.25f, z0, x1, H, z1, MID);                                                       // top frame, post to post
@@ -562,7 +499,7 @@ public static partial class Looks
     // ==================================================================== DEFENCE (cyan)
     static void Plinth(Sheet s, float W, float D, float h)
     {
-        s.Box(0, 0, 0, W, h, D, ST); s.Tier(2, h); s.Rect("+z", 0.8f, h * 0.25f, W - 0.2f, h * 0.25f + 0.14f, CYN, true);
+        s.Box(0, 0, 0, W, h, D, ST); s.Tier(2, h); s.Display(0.76f, h * 0.25f - 0.04f, W - 0.16f, h * 0.25f + 0.18f).Gauge(Reading.Shield, 0.8f, h * 0.25f, W - 0.2f, h * 0.25f + 0.14f, CYN);
     }
 
     static void ShA(Sheet s, float W, float H, float D)
@@ -749,7 +686,7 @@ public static partial class Looks
     /// </summary>
     static void Cryopod(Sheet s, float W, float H, float D)
     {
-        const uint Shell = 0x8d99ae, Panel = 0x7d899e, Lips = 0x1b263b, Bezel = 0x3d405b, Pane = 0x0b1320, Live = 0x48cae4, Dead = 0x6a040f;
+        const uint Shell = 0x8d99ae, Panel = 0x7d899e, Lips = 0x1b263b, Live = 0x48cae4, Dead = 0x6a040f;
         const uint Cold = 0xcfefff, Unlit = 0x4a5262;
         const float baseTop = CryopodFloor, roof = 2.125f, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
@@ -778,8 +715,7 @@ public static partial class Looks
         // lamp's to port, its readout cold blue or a dull red; its slot's marks' to starboard (the pod's own, drawn on the pane).
         foreach (float u in new[] { CryopodMarks, 1 - CryopodMarks })
         {
-            s.Rect("+z", u - 0.155f, 0.01f, u + 0.155f, 0.11f, Bezel);
-            var pane = s.Recess(new Sheet.Hollow("+z", R(u - 0.14f, 0.025f, u + 0.14f, 0.095f), DeviceDetail.PaneDepth, Lips, Pane));
+            var pane = s.Display(u - 0.14f, 0.025f, u + 0.14f, 0.095f);
             if (u == CryopodMarks) continue;
             s.Mode = false; pane.Inlay(R(u - 0.09f, 0.045f, u + 0.09f, 0.075f), Live, true);
             s.Mode = true; pane.Inlay(R(u - 0.09f, 0.045f, u + 0.09f, 0.075f), Dead, true);
@@ -1712,6 +1648,19 @@ public static partial class Looks
 
         /// <summary>A recess into the last box's face, what stands in it drawn in the mouth's own (u, v) sheet metres (<see cref="Rec"/>).</summary>
         public Rec Recess(Hollow h) => new(this, h, default);
+
+        /// <summary>
+        /// The one way a look's front has a display (owner, 12 Dec: "Screens are set into a face"; 15 Dec, on lit bars standing in wells:
+        /// "Aren't these displays?"): a dark pane a few millimetres into the last box's front, a rim round it, to inlay its readout on in
+        /// sheet metres. Its depth and rim are true ones at any size.
+        /// </summary>
+        public Rec Display(float u0, float v0, float u1, float v1)
+        {
+            const uint Rim = 0x3d405b, Glass = 0x0b1320;
+            float x = TrueX(0.015f), y = TrueY(0.015f);
+            Rect("+z", u0 - x, v0 - y, u1 + x, v1 + y, Rim);
+            return Recess(new Hollow("+z", R(u0, v0, u1, v1), DeviceDetail.PaneDepth / _k.Z, Rim, Glass));
+        }
 
         /// <summary>How far relief stops short of its face (unset, a piece stands this far in), in its recess's units, so nothing of it lies in the face's plane.</summary>
         public const float StandOff = 0.012f;

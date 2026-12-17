@@ -37,6 +37,12 @@ public partial class StructureMesh : Node3D
     /// <summary>Whether its devices show power now (the shader's per-chunk <c>powered</c>).</summary>
     public bool Powered { get; private set; } = true;
 
+    /// <summary>What its devices' displays read, asked with the power. Null: all full.</summary>
+    public System.Func<Readouts> ReadoutSource;
+
+    /// <summary>What its displays show now (the shader's <c>readouts</c>).</summary>
+    public Readouts Readouts { get; private set; } = Readouts.Full;
+
     /// <summary>Sparks, chips, marks and smoke on this structure.</summary>
     public DamageFx Fx { get; private set; }
 
@@ -125,6 +131,12 @@ public partial class StructureMesh : Node3D
         {
             Relight();
             if (PowerSource != null && PowerSource() != Powered) ShowAll("powered", Powered = !Powered);
+            if (ReadoutSource != null && ReadoutSource() is var now && now != Readouts)
+            {
+                Readouts = now;
+                foreach (var (_, devices) in _chunks.Values)
+                    foreach (GeometryInstance3D g in devices.Nodes) BlockMaterials.SetReadouts(g, now);
+            }
             if (SkySource != null && SkySource() != _inSky) ShowAll("in_sky", _inSky = !_inSky);
             UpdateLights();
         }
@@ -178,6 +190,7 @@ public partial class StructureMesh : Node3D
     {
         if (!Powered) m.SetInstanceShaderParameter("powered", 0f);
         if (_inSky) m.SetInstanceShaderParameter("in_sky", 1f);
+        if (Readouts != Readouts.Full) BlockMaterials.SetReadouts(m, Readouts);
     }
 
     /// <summary>If the structure changed, floods its light again on a worker: its blocks' material has it once it is done (<see cref="_Process"/>).</summary>

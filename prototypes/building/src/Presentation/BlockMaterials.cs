@@ -26,6 +26,23 @@ public static class BlockMaterials
     /// <summary>The lamp number, past the animations' (<see cref="LightAnim"/>), of a status light with one colour with power and another, its accent, without (<see cref="PartFinish.Unpowered"/>).</summary>
     public const int TwoStateLamp = 5;
 
+    /// <summary>The lamp number of a bar lit as far as a reading of its structure's goes (<see cref="Gauge"/>): the reading is its accent, the share each point stands for its UV.</summary>
+    public const int GaugeLamp = 6;
+
+    /// <summary>A bar where its reading doesn't reach, and where the charge is low.</summary>
+    public const uint GaugeEmpty = 0x1a2130, GaugeLow = 0xff2a1c;
+
+    /// <summary>Whether a face is a gauge's bar.</summary>
+    public static bool IsGauge(int flags) =>
+        (flags >> GlowShift & 1) == 1 && (flags >> PaintedShift & 1) == 0 && (flags >> MetalShift & 3) == StatusMetal && (flags >> LightSettings.AnimShift & 7) == GaugeLamp;
+
+    /// <summary>What the gauges in a drawing read: values handed to it, nothing rebuilt.</summary>
+    public static void SetReadouts(GeometryInstance3D g, in Readouts r)
+    {
+        g.SetInstanceShaderParameter("readouts", new Vector4(r.Charge, r.Output, r.Air, r.Shield));
+        g.SetInstanceShaderParameter("readouts2", new Vector4(r.Warp, r.Fold, r.Low ? 1f : 0f, 0f));
+    }
+
     /// <summary>Whether a face's lamp moves in its device's own time, neighbours out of step: a status light with an animation (its place in the time is its accent's bits 17 to 23: <see cref="MeshBuffers.AddStanding"/>).</summary>
     public static bool KeepsOwnTime(int flags) =>
         (flags >> GlowShift & 1) == 1 && (flags >> PaintedShift & 1) == 0 && (flags >> MetalShift & 3) == StatusMetal && (flags >> LightSettings.AnimShift & 7) is > 0 and < TwoStateLamp;
@@ -257,6 +274,10 @@ instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
 // 1 while it stands where the world's own light is worked out (the game's SkyLit reads this): that light, which knows its doors,
 // says how dark it is in there, not its own (dark_field), which takes every door as shut.
 instance uniform float in_sky = 0.0;
+// What the structure's gauges read (SetReadouts): Reading's figures in its order, four then two, then whether the charge is low. All full till it is set.
+instance uniform vec4 readouts = vec4(1.0);
+instance uniform vec4 readouts2 = vec4(1.0, 1.0, 0.0, 0.0);
+bool is_gauge(int flags) { return ((flags >> 11) & 1) == 1 && ((flags >> 16) & 1) == 0 && ((flags >> 12) & 3) == 3 && ((flags >> 20) & 7) == " + GaugeLamp + @"; }
 // The light in the structure's cells (the game's StructureSky): how open each is to the sky, and (green) whether it is air. All open till it is set.
 uniform sampler3D dark_field : hint_default_white, filter_linear, repeat_disable;
 uniform vec3 dark_min = vec3(0.0);
@@ -315,9 +336,9 @@ void vertex() {
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
     v_dark = dark_at(VERTEX + NORMAL * dark_cell * 0.5);
-    // A sign's polygon brings its place on its picture: its face's own UV, which its surface, grime and damage go by, is worked out here as the mesher lays it.
+    // A sign's polygon brings its place on its picture, a gauge's the share of its reading: its face's own UV, which its surface, grime and damage go by, is worked out here as the mesher lays it.
     v_sign = UV;
-    if ((int(UV2.y + 0.5) & " + SignMark + @") == " + SignMark + @") {
+    if ((int(UV2.y + 0.5) & " + SignMark + @") == " + SignMark + @" || is_gauge(int(UV2.y + 0.5))) {
         vec3 rise = abs(NORMAL.y) > 0.7 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
         UV = vec2(dot(VERTEX + 0.5, cross(rise, NORMAL)), dot(VERTEX + 0.5, rise));
     }
@@ -565,6 +586,14 @@ void fragment() {
     vec3 accent = unpack_rgb(accent_rgb);
     bool two_state = status && lamp == " + TwoStateLamp + @";
     if (two_state) base = mix(accent, base, clamp(powered, 0.0, 1.0));
+    // A gauge's bar: lit up to its reading, empty past it, and all of it without power.
+    float filled = 1.0;
+    if (is_gauge(flags)) {
+        float reading = accent_rgb < 4 ? readouts[accent_rgb] : readouts2[accent_rgb - 4];
+        filled = (1.0 - aastep(mix(-0.01, 1.01, reading), v_sign.x)) * clamp(powered, 0.0, 1.0);
+        if (accent_rgb == 0 && readouts2.z > 0.5) base = unpack_rgb(" + GaugeLow + @");
+        base = mix(unpack_rgb(" + GaugeEmpty + @"), base, filled);
+    }
     vec2 uv = UV;
     vec2 f = fract(uv);
 
@@ -700,6 +729,7 @@ void fragment() {
         float on = status && !two_state ? clamp(powered, 0.0, 1.0) : 1.0;
         bool dark = ((flags >> 23) & 1) == 1;
         k *= dark ? on : mix(0.05, 1.0, on);
+        k *= filled;
         float energy = symbolic ? 1.6 : (pattern == 6 && !lampPaint) ? 1.3 : 3.2;
         // Scorches, cracks and grime dim the glow under them, so the marks still show.
         float kept = clamp(luma(col) / max(luma(clean), 1e-4), 0.0, 1.0);

@@ -73,7 +73,6 @@ public sealed partial class Staging
             "fields" => FieldViews(),
             "blockbase" => BaseView(survival: true),
             "constructor" => ConstructorBlocks(),
-            "machinescreen" => MachineScreenView(),
             "hand" => HandView(),
             "storage" => StorageFilter(),
             "vessel" => VesselTakeoff(),

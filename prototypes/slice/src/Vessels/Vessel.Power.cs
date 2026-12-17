@@ -151,6 +151,18 @@ public sealed partial class Vessel
         foreach (Int3 cell in _moves) Structure.SpinInput(cell, Works(cell, Structure.Get(cell)));
     }
 
+    /// <summary>What its devices' displays show, each from the figure the sim keeps, to a two-hundredth (a bar shows no finer).</summary>
+    public Readouts Readouts
+    {
+        get
+        {
+            static float Share(double part, double whole) => whole <= 0 ? 0f : (float)(System.Math.Round(System.Math.Clamp(part / whole, 0, 1) * 200) / 200);
+            float Spool(string drive) => Share(Power.Engaged(drive) ? Power.SpoolShare : 0, 1);
+            return new(Share(Power.ChargeMJ, Power.CapacityMJ), Share(Power.OutputMW, Power.GeneratorMW), Share(AirLevel, 1),
+                Share(Power.ShieldsOn ? Power.ShieldHp : 0, Power.ShieldMaxHp), Spool("warp-drive"), Spool("fold-drive"), Power.Low);
+        }
+    }
+
     /// <summary>A device at work now: powered, whole, switched on; and a fabricator only while it makes something.</summary>
     public bool Works(Int3 cell, in Block b) => Powered && !b.Broken && !b.Off && Structure.TypeOf(b).Function switch
     {

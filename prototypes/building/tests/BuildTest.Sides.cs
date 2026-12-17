@@ -19,16 +19,16 @@ public partial class BuildTest
         "container-a", "container-b", "container-c", "light-a", "light-b", "ladder", "gyro-a", "gyro-b", "hover-a", "hover-b", "hover-c", "drill-a", "drill-b", "drill-c",
         "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c", "warp-a", "warp-b", "warp-c", "fold-a", "fold-b", "fold-c", "scanner-a", "scanner-b", "scanner-c",
         "comms-a", "comms-b", "comms-c", "shield-a", "shield-b", "shield-c", "solar-a", "solar-b", "solar-c", "life-support-b", "life-support-c", "cryopod",
-        "teleporter-a", "teleporter-b", "teleporter-c", "fabricator-a", "fabricator-b", "fabricator-c", "decon-a", "decon-b",
+        "teleporter-a", "teleporter-b", "teleporter-c", "decon-a", "decon-b",
         "gun-gatling", "gun-cannon", "gun-rocket", "gun-laser", "gun-salvage", "turret-minigun", "turret-flak", "turret-pd", "turret-rocket", "turret-salvage", "turret-plasma", "turret-artillery",
-        "weather-forecast", "grav-lift", "portable-fabricator", "factory", "spotlight",
+        "weather-forecast", "grav-lift", "factory", "spotlight",
     };
 
     /// <summary>What keeps the sides it has: the kept parts (core, command chair, thruster, force field emitter), doors and landing gear; and a home's fittings, which are no device.</summary>
     static bool SidesKept(BlockType t) => t.IsCore || t.IsDoor || t.Living != null || t.Function is "chair" or "thruster" or "field-emitter" or "gear";
 
     /// <summary>A unit whose body stands in from its box's faces, seen round and past: it is no wall, and seals only where its shape does.</summary>
-    static bool StandsClear(BlockType t) => t.IsHealingBooth;
+    static bool StandsClear(BlockType t) => t.IsHealingBooth || t.Function == "constructor";
 
     void TestDeviceSides()
     {
@@ -72,7 +72,8 @@ public partial class BuildTest
             // Its seal as the data says: the whole of it, as each side's hull stands behind its recesses; a unit that stands clear of its box's faces, what its own shape does.
             byte[] shape = SealGeometry.Derive(t);
             int said = Dirs.All.Count(d => t.SealOn(d) == Coverage.Full), made = Dirs.All.Count(d => shape.Aggregate(0, (m, c) => m | c) is int m && BlockType.Has(m, d));
-            if (said != made || said != 6 && !StandsClear(t) || SealFaults(t).Any()) faults.Add($"seals {made} sides of the {said} its data says");
+            bool own = t.AirtightCells is byte[] cells ? cells.SequenceEqual(shape) : shape.All(m => m == t.AirtightFaces);
+            if (!own || said != 6 && !StandsClear(t) || SealFaults(t).Any()) faults.Add($"seals {made} sides of the {said} its data says");
             if (faults.Count > 0) wrong.Add($"{Named(t)}: {string.Join(", ", faults.Take(4))}");
         }
         Check(drawn.Count > 0 && bare.Count == 0 && done.Count == 0 && wrong.Count == 0,
