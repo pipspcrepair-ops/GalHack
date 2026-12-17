@@ -9,7 +9,7 @@ namespace GalHack.Structures;
 /// The fabricators (F8b; owner, 17 Dec: "Can we have the fabricators as detailed as those healing booths, too?", "The fabricators need
 /// not seal"): self-contained factories, open to the room, nothing fed in or handed out at them. Each style is its own machine: A a
 /// robot cell, its arms round a turntable; B a press, its rams on four columns; C a carousel, its stations under a ring of spindles; and
-/// the portable one a small gantry on a chest. Drawn at each tier's own size in true metres, a higher tier has more of the machine's
+/// the portable one a bench mill on a chest. Drawn at each tier's own size in true metres, a higher tier has more of the machine's
 /// working parts (arms, rams, stations), not the same ones larger. Every side is its own part of the machine.
 /// </summary>
 public static partial class Looks
@@ -84,14 +84,14 @@ public static partial class Looks
         }
     }
 
-    /// <summary>The underside every fabricator stands on: a tray with its cross beams and its levelling feet.</summary>
-    static void Underside(Sheet s, string shows)
+    /// <summary>The underside every fabricator stands on: a tray with its cross beams and its levelling feet, its corners cut as the base's are.</summary>
+    static void Underside(Sheet s, string shows, float corner)
     {
-        float S = s.W, e = 0.08f * S, m = S / 2;
-        var tray = s.Face("-y", shows).Cut(e, e, S - e, S - e, 0.07f);
-        foreach (float k in new[] { 0.3f, 0.7f }) tray.Pad(k * S - 0.04f, e, k * S + 0.04f, S - e, 0.035f, MID);
-        tray.Pad(e, m - 0.04f, S - e, m + 0.04f, 0.03f, MID);
-        foreach (float u in new[] { 0.17f, 0.83f }) foreach (float v in new[] { 0.17f, 0.83f }) tray.Disc(u * S, v * S, 0.1f, 0.045f, MID).Disc(u * S, v * S, 0.045f, 0.062f, LT, 6);
+        float S = s.W, e = 0.08f * S, m = S / 2, k = S / 2, q = corner * S;
+        var tray = s.Face("-y", shows).Cut(Octagon(e, e, S - e, S - e, MathF.Max(0.02f * S, q * 0.7f)), 0.07f * k);
+        foreach (float u in new[] { 0.3f, 0.7f }) tray.Pad(u * S - 0.03f * S, e, u * S + 0.03f * S, S - e, 0.035f * k, MID);
+        tray.Pad(e, m - 0.03f * S, S - e, m + 0.03f * S, 0.03f * k, MID);
+        foreach (float u in new[] { 0.2f, 0.8f }) foreach (float v in new[] { 0.2f, 0.8f }) tray.Disc(u * S, v * S, 0.05f * S, 0.045f * k, MID).Disc(u * S, v * S, 0.022f * S, 0.062f * k, LT, 6);
     }
 
     // ==================================================================== A: the robot cell
@@ -103,24 +103,29 @@ public static partial class Looks
     {
         float S = W;
         int tier = s.Level;
-        float b = 0.3f + 0.2f * tier, hd = 0.17f + 0.13f * tier, top = S - hd, c = 0.2f * S, cx = 0.5f * S, cz = 0.59f * S;
-        Underside(s, "levelling feet, cross beams");
+        float b = 0.3f + 0.2f * tier, hd = 0.17f + 0.13f * tier, top = S - hd, c = 0.2f * S, cx = 0.5f * S, cz = 0.59f * S, k = S / 2; // k: what is deep or thick at T1's size, at this one's
+        Underside(s, "levelling feet, cross beams", 0);
 
         // The plinth: the table's gearing in its front, its brake on the left, the oil cooler on the right.
         s.Box(0, 0, 0, S, b, S, ST);
-        var gears = s.On("+z", "arms round a turntable").Cut(0.14f * S, 0.1f, 0.86f * S, b - 0.1f, 0.16f);
-        float gv = b / 2, gr = b / 2 - 0.14f;
-        gears.Rod(true, gv, 0.1f, 0.03f, 0.14f * S, 0.86f * S, LT);
-        foreach (float u in new[] { 0.22f, 0.78f }) gears.Pad(u * S - 0.05f, 0.1f, u * S + 0.05f, b - 0.1f, 0.12f, DK);
-        gears.Finned(true, gv, 0.1f, 0.05f, MathF.Min(0.085f, gr + 0.02f), cx - 0.16f * S, cx + 0.16f * S, 9 + 3 * tier, 0.02f, LT);       // the worm
-        foreach (float u in new[] { 0.29f, 0.71f }) gears.Rod(true, gv, 0.1f, 0.075f, u * S - 0.04f, u * S + 0.04f, DK);
-        var brake = s.On("-x", "the table's drive and brake").Cut(0.12f * S, 0.09f, 0.88f * S, b - 0.09f, 0.16f);
+        var gears = s.On("+z", "arms round a turntable").Cut(0.14f * S, 0.1f, 0.86f * S, b - 0.1f, 0.16f * k);
+        float gv = b / 2, gr = b / 2 - 0.1f;
+        gears.Rod(true, gv, 0.09f * k, 0.03f * k, 0.14f * S, 0.86f * S, LT);
+        foreach (float u in new[] { 0.22f, 0.78f }) gears.Pad(u * S - 0.05f * k, 0.1f, u * S + 0.05f * k, b - 0.1f, 0.12f * k, DK);
+        gears.Finned(true, gv, 0.09f * k, 0.05f * k, MathF.Min(0.08f * k, gr * 0.6f), cx - 0.16f * S, cx + 0.16f * S, 13, 0.011f * S, LT);       // the worm
+        foreach (float u in new[] { 0.29f, 0.71f }) gears.Rod(true, gv, 0.09f * k, 0.07f * k, u * S - 0.03f * S, u * S + 0.02f * S, DK);
+        for (int i = 0; i < 4 + 2 * tier; i++) gears.Disc((0.36f + 0.28f * i / (3 + 2 * tier)) * S, 0.1f + 0.14f * (b - 0.2f), 0.012f * S, 0.03f * k, LT, 6);
+        var brake = s.On("-x", "the table's drive and brake").Cut(0.12f * S, 0.09f, 0.88f * S, b - 0.09f, 0.16f * k);
         float br = b / 2 - 0.12f;
-        brake.Gear(0.3f * S, b / 2, br, 0.025f, 16, 0.06f).Disc(0.3f * S, b / 2, br * 0.4f, 0.1f, LT).Bolts(0.3f * S, b / 2, br * 0.66f, 6, 0.016f, 0.075f);
-        brake.Belt(0, 0.022f, 0.12f, DK, (0.3f * S, b / 2, br * 0.28f), (0.62f * S, b / 2, br * 0.5f)).Disc(0.62f * S, b / 2, br * 0.5f, 0.1f, MID).Disc(0.62f * S, b / 2, 0.03f, 0.14f, LT, 6);
-        var cooler = s.On("+x", "the oil cooler, a hose reel over it").Cut(0.12f * S, 0.09f, 0.88f * S, b - 0.09f, 0.14f);
-        for (int i = 0; i < 12 + 6 * tier; i++) { float u = 0.14f * S + i * (0.5f * S) / (12 + 6 * tier); cooler.Pad(u, 0.12f, u + 0.016f, b - 0.12f, 0.1f, LT); }
-        cooler.Tank(true, b / 2, 0.075f, MathF.Min(0.066f, br), 0.68f * S, 0.86f * S, MID);
+        brake.Gear(0.3f * S, b / 2, br, 0.025f * k, 16, 0.06f * k).Disc(0.3f * S, b / 2, br * 0.4f, 0.1f * k, LT).Bolts(0.3f * S, b / 2, br * 0.66f, 6, 0.016f * k, 0.075f * k);
+        brake.Belt(0, 0.022f * k, 0.12f * k, DK, (0.3f * S, b / 2, br * 0.28f), (0.62f * S, b / 2, br * 0.5f)).Disc(0.62f * S, b / 2, br * 0.5f, 0.1f * k, MID).Disc(0.62f * S, b / 2, 0.03f * k, 0.14f * k, LT, 6);
+        brake.Pad(0.74f * S, 0.09f + 0.14f * (b - 0.18f), 0.85f * S, b - 0.09f - 0.14f * (b - 0.18f), 0.11f * k, MID);
+        var cooler = s.On("+x", "the oil cooler and its tank").Cut(0.12f * S, 0.09f, 0.88f * S, b - 0.09f, 0.14f * k);
+        for (int i = 0; i < 12 + 6 * tier; i++) { float u = 0.14f * S + i * (0.5f * S) / (12 + 6 * tier); cooler.Pad(u, 0.12f, u + 0.008f * S, b - 0.12f, 0.1f * k, LT); }
+        cooler.Tank(true, b / 2, 0.072f * k, MathF.Min(0.062f * k, br), 0.68f * S, 0.86f * S, MID);
+        var drain = s.On("-z").Cut(0.12f * S, 0.1f, 0.88f * S, b - 0.1f, 0.13f * k);                     // the table's pump behind: motor, lines, filter
+        drain.Finned(true, b / 2, 0.066f * k, 0.042f * k, 0.056f * k, 0.18f * S, 0.4f * S, 12, 0.009f * S, MID).Rod(true, b / 2, 0.066f * k, 0.02f * k, 0.4f * S, 0.5f * S, LT).Pad(0.47f * S, 0.14f, 0.6f * S, b - 0.14f, 0.1f * k, DK)
+            .Rod(true, 0.1f + 0.25f * (b - 0.2f), 0.06f * k, 0.018f * k, 0.6f * S, 0.88f * S, LT).Rod(true, 0.1f + 0.75f * (b - 0.2f), 0.06f * k, 0.018f * k, 0.6f * S, 0.88f * S, LT).Pad(0.7f * S, 0.12f, 0.78f * S, b - 0.12f, 0.095f * k, MID);
 
         // The table, its jaws and the engine being built on it.
         float table = 0.25f * S, t0 = b + 0.05f * S, t1 = b + 0.085f * S;
@@ -156,16 +161,16 @@ public static partial class Looks
         float cab = 0.05f * S;
         s.Box(cab, b, 0, S - cab, top, c, ST);
         float ch = top - b, cw = S - 2 * cab;
-        var rack = s.On("+z").Cut(0.06f * S, 0.1f * ch, cw - 0.06f * S, 0.9f * ch, 0.09f);
+        var rack = s.On("+z").Cut(0.06f * S, 0.1f * ch, cw - 0.06f * S, 0.9f * ch, 0.09f * k);
         for (int row = 0; row < 1 + tier; row++)
         {
             float v = (0.2f + 0.7f * row / (1 + tier)) * ch;
-            rack.Pad(0.08f * S, v, cw - 0.08f * S, v + 0.035f, 0.06f, MID);
-            int n = 5 + 2 * tier;
+            rack.Pad(0.08f * S, v, cw - 0.08f * S, v + 0.035f * k, 0.06f * k, MID);
+            int n = 6 + tier;
             for (int i = 0; i < n; i++)
             {
-                float u = 0.12f * S + i * (cw - 0.24f * S) / (n - 1), long_ = new[] { 0.11f, 0.15f, 0.08f, 0.13f }[(i + row) % 4] * MathF.Min(1.4f, S / 2);
-                rack.Rod(false, u, 0.045f, 0.022f, v + 0.035f, v + 0.08f, DK).Rod(false, u, 0.045f, 0.013f, v - long_, v, LT, 0.006f);
+                float u = 0.12f * S + i * (cw - 0.24f * S) / (n - 1), long_ = new[] { 0.11f, 0.15f, 0.08f, 0.13f }[(i + row) % 4] * MathF.Min(1.5f, k);
+                rack.Rod(false, u, 0.045f * k, 0.024f * k, v + 0.035f * k, v + 0.08f * k, DK).Rod(false, u, 0.045f * k, 0.015f * k, v - long_, v, LT, 0.008f * k);
             }
         }
         var rear = s.On("-z", "cooling fans, the mains trunk");
@@ -173,23 +178,23 @@ public static partial class Looks
         for (int i = 0; i < 2; i++)
         {
             float v = (0.27f + 0.46f * i) * ch, u = 0.3f * cw;
-            rear.Hole(u, v, fr, 0.12f).Ring(u, v, fr * 0.9f, fr * 0.97f, 0.1f, MID).Spokes(u, v, 0.02f, fr * 0.86f, 7, 0.03f * S, 0.07f * S, 0.05f, 0.3f * i, LT).Disc(u, v, fr * 0.26f, 0.08f, DK);
+            rear.Hole(u, v, fr, 0.12f * k).Ring(u, v, fr * 0.9f, fr * 0.97f, 0.1f * k, MID).Spokes(u, v, 0.02f, fr * 0.86f, 7, 0.03f * S, 0.07f * S, 0.05f * k, 0.3f * i, LT).Disc(u, v, fr * 0.26f, 0.08f * k, DK);
         }
-        var mains = rear.Cut(0.62f * cw, 0.08f * ch, 0.92f * cw, 0.92f * ch, 0.11f);
-        foreach (float u in new[] { 0.69f, 0.77f, 0.85f }) mains.Rod(false, u * cw, 0.06f, 0.026f * MathF.Sqrt(S / 2), 0.08f * ch, 0.92f * ch, LT);
-        for (int i = 0; i < 2 + tier; i++) { float v = (0.2f + 0.6f * i / (1 + tier)) * ch; mains.Pad(0.64f * cw, v - 0.025f, 0.9f * cw, v + 0.025f, 0.1f, DK); }
-        var wheel = s.On("-x").Cut(0.12f * c, 0.14f * ch, 0.88f * c, 0.86f * ch, 0.09f);
+        var mains = rear.Cut(0.62f * cw, 0.08f * ch, 0.92f * cw, 0.92f * ch, 0.11f * k);
+        foreach (float u in new[] { 0.69f, 0.77f, 0.85f }) mains.Rod(false, u * cw, 0.055f * k, 0.026f * k, 0.08f * ch, 0.92f * ch, LT);
+        for (int i = 0; i < 2 + tier; i++) { float v = (0.2f + 0.6f * i / (1 + tier)) * ch; mains.Pad(0.64f * cw, v - 0.02f * k, 0.9f * cw, v + 0.02f * k, 0.1f * k, DK); }
+        var wheel = s.On("-x").Cut(0.12f * c, 0.14f * ch, 0.88f * c, 0.86f * ch, 0.09f * k);
         for (int i = 0; i < 2 * tier + 2; i++)
         {
             float v = (0.2f + 0.6f * (i + 0.5f) / (2 * tier + 2)) * ch;
-            wheel.Ring(0.5f * c, v, 0.1f * c, 0.2f * c, 0.06f, LT).Bar(0.2f * c, v, 0.3f * c, v, 0.03f, 0.03f, 0.04f, MID);
+            wheel.Ring(0.5f * c, v, 0.1f * c, 0.2f * c, 0.06f * k, LT).Bar(0.2f * c, v, 0.3f * c, v, 0.03f * k, 0.03f * k, 0.04f * k, MID);
         }
-        var valves = s.On("+x").Cut(0.12f * c, 0.14f * ch, 0.88f * c, 0.86f * ch, 0.12f);
-        valves.Rod(false, 0.32f * c, 0.07f, 0.022f, 0.14f * ch, 0.86f * ch, LT).Rod(false, 0.68f * c, 0.07f, 0.022f, 0.14f * ch, 0.86f * ch, LT);
+        var valves = s.On("+x").Cut(0.12f * c, 0.14f * ch, 0.88f * c, 0.86f * ch, 0.12f * k);
+        valves.Rod(false, 0.32f * c, 0.07f * k, 0.022f * k, 0.14f * ch, 0.86f * ch, LT).Rod(false, 0.68f * c, 0.07f * k, 0.022f * k, 0.14f * ch, 0.86f * ch, LT);
         for (int i = 0; i < 1 + tier; i++)
         {
             float v = (0.26f + 0.5f * i / MathF.Max(1, tier)) * ch;
-            valves.Pad(0.22f * c, v - 0.04f, 0.78f * c, v + 0.04f, 0.08f, MID).Ring(0.5f * c, v, 0.035f, 0.05f, 0.11f).Spokes(0.5f * c, v, 0.005f, 0.04f, 3, 0.012f, 0.012f, 0.1f);
+            valves.Pad(0.22f * c, v - 0.04f * k, 0.78f * c, v + 0.04f * k, 0.08f * k, MID).Ring(0.5f * c, v, 0.035f * k, 0.05f * k, 0.11f * k).Spokes(0.5f * c, v, 0.005f, 0.04f * k, 3, 0.012f * k, 0.012f * k, 0.1f * k);
         }
 
         // The head on its two posts: the rail the hung arm rides, its work lamps, the cable chain in its front, the hoist on top.
@@ -198,22 +203,30 @@ public static partial class Looks
         s.Raised(top, S, ST, (0, 0), (S, 0), (S, (1 - cut) * S), ((1 - cut) * S, S), (cut * S, S), (0, (1 - cut) * S));
         s.Coat = false;
         s.Plane(0, top, 0, S, S, S);
-        var chain = s.On("+z").Cut(0.2f * S, 0.2f * hd, 0.8f * S, 0.8f * hd, 0.1f);
-        int links = 10 + 4 * tier;
-        for (int i = 0; i < links; i++) { float u = 0.22f * S + i * 0.54f * S / links; chain.Pad(u, 0.3f * hd, u + 0.4f * S / links, 0.7f * hd, i % 2 == 0 ? 0.07f : 0.05f, i % 2 == 0 ? LT : MID); }
-        var hoist = s.On("+y", "the head's hoist and its fan").Cut(0.14f * S, 0.2f * S, 0.86f * S, 0.8f * S, 0.12f);
-        hoist.Finned(true, 0.36f * S, 0.075f, 0.04f, 0.068f, 0.24f * S, 0.62f * S, 14, 0.4f * S / 28, LT).Pad(0.19f * S, 0.28f * S, 0.24f * S, 0.44f * S, 0.1f).Pad(0.62f * S, 0.28f * S, 0.72f * S, 0.44f * S, 0.1f);
-        hoist.Ring(0.36f * S, 0.64f * S, 0.1f * S, 0.12f * S, 0.1f, MID).Spokes(0.36f * S, 0.64f * S, 0.02f, 0.1f * S, 8, 0.02f * S, 0.045f * S, 0.05f, 0, LT).Disc(0.36f * S, 0.64f * S, 0.03f * S, 0.08f);
-        for (int i = 0; i < 6; i++) hoist.Pad(0.58f * S, (0.54f + 0.035f * i) * S, 0.8f * S, (0.554f + 0.035f * i) * S, 0.06f, MID);
+        var chain = s.On("+z").Cut(0.2f * S, 0.2f * hd, 0.8f * S, 0.8f * hd, 0.1f * k);
+        int links = 12 + 2 * tier;
+        for (int i = 0; i < links; i++) { float u = 0.22f * S + i * 0.54f * S / links; chain.Pad(u, 0.3f * hd, u + 0.4f * S / links, 0.7f * hd, (i % 2 == 0 ? 0.07f : 0.05f) * k, i % 2 == 0 ? LT : MID); }
+        var breakers = s.On("-x").Cut(0.14f * S, 0.2f * hd, 0.76f * S, 0.8f * hd, 0.08f * k);            // the head's sides: breakers left, the arms' air lines right
+        for (int i = 0; i < 5 + tier; i++) { float u = (0.18f + 0.52f * i / (4 + tier)) * S; breakers.Pad(u - 0.02f * S, 0.28f * hd, u + 0.02f * S, 0.72f * hd, 0.045f * k, MID).Pad(u - 0.008f * S, 0.5f * hd, u + 0.008f * S, 0.64f * hd, 0.068f * k, LT); }
+        var air = s.On("+x").Cut(0.24f * S, 0.2f * hd, 0.86f * S, 0.8f * hd, 0.08f * k);
+        foreach (float v in new[] { 0.36f, 0.64f }) air.Rod(true, v * hd, 0.045f * k, 0.026f * k, 0.24f * S, 0.86f * S, LT);
+        foreach (float u in new[] { 0.36f, 0.55f, 0.74f }) air.Pad((u - 0.022f) * S, 0.24f * hd, (u + 0.022f) * S, 0.76f * hd, 0.07f * k, DK);
+        var hoist = s.On("+y", "the head's hoist and its fan").Cut(0.14f * S, 0.2f * S, 0.86f * S, 0.8f * S, 0.12f * k);
+        hoist.Finned(true, 0.36f * S, 0.075f * k, 0.04f * k, 0.066f * k, 0.24f * S, 0.62f * S, 14, 0.4f * S / 28, LT).Pad(0.19f * S, 0.28f * S, 0.24f * S, 0.44f * S, 0.1f * k).Pad(0.62f * S, 0.28f * S, 0.72f * S, 0.44f * S, 0.1f * k);
+        hoist.Ring(0.36f * S, 0.64f * S, 0.1f * S, 0.12f * S, 0.1f * k, MID).Spokes(0.36f * S, 0.64f * S, 0.02f, 0.1f * S, 8, 0.02f * S, 0.045f * S, 0.05f * k, 0, LT).Disc(0.36f * S, 0.64f * S, 0.03f * S, 0.08f * k);
+        for (int i = 0; i < 6; i++) hoist.Pad(0.58f * S, (0.54f + 0.035f * i) * S, 0.8f * S, (0.554f + 0.035f * i) * S, 0.06f * k, MID);
         foreach (float x in new[] { 0.055f, 0.945f })
         {
             float pz = 0.83f * S, r = 0.03f * S + 0.01f;
             s.Frustum(1, x * S, pz, r, r, b, top, LT, 16);
             s.Finely(() => { s.Frustum(1, x * S, pz, r * 1.35f, r * 1.35f, b, b + 0.04f * S, DK, 16); s.Frustum(1, x * S, pz, r * 1.35f, r * 1.35f, top - 0.04f * S, top, DK, 16); });
         }
-        foreach (float z in new[] { 0.42f, 0.56f }) s.Box(0.1f * S, top - 0.03f * S, z * S - 0.015f * S, 0.9f * S, top, z * S + 0.015f * S, LT);
-        s.Box(0.2f * S, top - 0.035f * S, 0.76f * S, 0.8f * S, top, 0.82f * S, DK);                      // the lamp bar
-        s.Finely(() => { for (int i = 0; i < 4; i++) s.Box((0.23f + 0.14f * i) * S, top - 0.045f * S, 0.77f * S, (0.33f + 0.14f * i) * S, top - 0.035f * S, 0.81f * S, WHT); });
+        s.Finely(() =>
+        {
+            foreach (float z in new[] { 0.42f, 0.56f }) s.Box(0.1f * S, top - 0.03f * S, z * S - 0.015f * S, 0.9f * S, top, z * S + 0.015f * S, LT);
+            s.Box(0.2f * S, top - 0.035f * S, 0.76f * S, 0.8f * S, top, 0.82f * S, DK);                  // the lamp bar
+            for (int i = 0; i < 4; i++) s.Box((0.23f + 0.14f * i) * S, top - 0.045f * S, 0.77f * S, (0.33f + 0.14f * i) * S, top - 0.035f * S, 0.81f * S, WHT);
+        });
 
         // The arms.
         float ar = 0.032f * S + 0.012f;
@@ -225,8 +238,8 @@ public static partial class Looks
         if (tier >= 2) s.RobotArm(P(0.5f, U(0.8f), 0.2f), Vector3.UnitZ, new Vector3(cx, U(0.8f), c + 4f * ar), P(0.5f, U(0.9f), 0.45f), P(0.5f, w3 + 0.14f * S, 0.55f), new Vector3(cx, w3, cz), ar, grips: true);
         if (tier >= 3) s.RobotArm(P(0.83f, b, 0.8f), Vector3.UnitY, P(0.83f, b + 4f * ar, 0.8f), P(0.89f, U(0.42f), 0.86f), P(0.72f, w1 + 0.02f * S, 0.72f), new Vector3(cx + core * 0.72f, w0 + 0.1f * S, cz + core * 0.72f), ar, grips: false);
         // Their lines: from the cabinet's foot to the deck arm, from the head to the hung one.
-        s.Hose(0.016f, WHT, 0.05f, (0.17f * S, b + 0.03f, c), (0.17f * S, b + 0.03f, 0.5f * S - 2f * ar));
-        s.Hose(0.016f, WHT, 0.08f, (0.93f * S, top, 0.49f * S), (0.93f * S, U(0.62f), 0.49f * S), (0.82f * S + 1.5f * ar, top - 0.06f * S - 4f * ar, 0.49f * S));
+        s.Hose(0.016f * k, WHT, 0.05f, (0.17f * S, b + 0.03f * k, c), (0.17f * S, b + 0.03f * k, 0.5f * S - 2f * ar));
+        s.Hose(0.016f * k, WHT, 0.08f, (0.93f * S, top, 0.49f * S), (0.93f * S, U(0.62f), 0.49f * S), (0.82f * S + 1.5f * ar, top - 0.06f * S - 4f * ar, 0.49f * S));
     }
 
     // ==================================================================== B: the press
@@ -238,8 +251,8 @@ public static partial class Looks
     {
         float S = W;
         int tier = s.Level;
-        float bh = 0.26f * S, ch = 0.24f * S, cb = S - ch, m = S / 2, col = 0.15f * S, cr = 0.05f * S;
-        Underside(s, "levelling feet, cross beams");
+        float bh = 0.26f * S, ch = 0.24f * S, cb = S - ch, m = S / 2, col = 0.15f * S, cr = 0.05f * S, k = S / 2;
+        Underside(s, "levelling feet, cross beams", 0.08f);
 
         // The bed: the bolster's screw jacks in its front, its flywheel on the left, the oil tank's end on the right, the transformer behind.
         const float chamfer = 0.08f;
@@ -247,26 +260,26 @@ public static partial class Looks
         s.Raised(0, bh, ST, Octagon(0, 0, S, S, chamfer * S));
         s.Coat = false;
         s.Plane(0, 0, 0, S, bh, S);
-        var jacks = s.On("+z", "a ram over a die on four columns").Cut(0.16f * S, 0.2f * bh, 0.84f * S, 0.8f * bh, 0.14f);
+        var jacks = s.On("+z", "a ram over a die on four columns").Cut(0.16f * S, 0.2f * bh, 0.84f * S, 0.8f * bh, 0.14f * k);
         float jv = 0.5f * bh;
-        jacks.Rod(true, jv, 0.08f, 0.025f, 0.16f * S, 0.84f * S, LT);
+        jacks.Rod(true, jv, 0.08f * k, 0.025f * k, 0.16f * S, 0.84f * S, LT);
         for (int i = 0; i < 2 + tier; i++)
         {
             float u = (0.24f + 0.52f * i / (1 + tier)) * S;
-            jacks.Pad(u - 0.06f * S, 0.2f * bh, u + 0.06f * S, 0.8f * bh, 0.05f, MID).Finned(false, u, 0.08f, 0.03f, 0.042f, 0.22f * bh, 0.78f * bh, 7, 0.018f, LT).Pad(u - 0.045f * S, jv - 0.1f * bh, u + 0.045f * S, jv + 0.1f * bh, 0.125f, DK);
+            jacks.Pad(u - 0.06f * S, 0.2f * bh, u + 0.06f * S, 0.8f * bh, 0.05f * k, MID).Finned(false, u, 0.08f * k, 0.03f * k, 0.042f * k, 0.22f * bh, 0.78f * bh, 7, 0.009f * S, LT).Pad(u - 0.036f * S, jv - 0.1f * bh, u + 0.036f * S, jv + 0.1f * bh, 0.125f * k, DK);
         }
         float fw = 0.4f * bh;
-        var fly = s.On("-x", "the pump's flywheel").Cut(0.14f * S, 0.1f * bh, 0.86f * S, 0.9f * bh, 0.15f);
-        fly.Disc(0.34f * S, 0.5f * bh, fw * 0.95f, 0.05f, MID).Ring(0.34f * S, 0.5f * bh, fw * 0.74f, fw * 0.95f, 0.12f, LT).Spokes(0.34f * S, 0.5f * bh, 0.02f, fw * 0.8f, 5, 0.03f * S, 0.022f * S, 0.1f, 0.2f, LT).Disc(0.34f * S, 0.5f * bh, fw * 0.2f, 0.13f);
-        fly.Belt(0, 0.018f, 0.075f, DK, (0.34f * S, 0.5f * bh, fw * 0.6f), (0.7f * S, 0.5f * bh, fw * 0.35f)).Disc(0.7f * S, 0.5f * bh, fw * 0.35f, 0.07f, MID).Disc(0.7f * S, 0.5f * bh, 0.03f, 0.11f, LT, 6);
-        var oil = s.On("+x", "gas bottles that drive the ram").Cut(0.14f * S, 0.14f * bh, 0.86f * S, 0.86f * bh, 0.14f);
-        oil.Tank(true, 0.5f * bh, 0.07f, MathF.Min(0.062f, 0.3f * bh), 0.18f * S, 0.56f * S, MID).Pad(0.25f * S, 0.2f * bh, 0.28f * S, 0.8f * bh, 0.06f).Pad(0.46f * S, 0.2f * bh, 0.49f * S, 0.8f * bh, 0.06f)
-            .Pad(0.62f * S, 0.24f * bh, 0.82f * S, 0.76f * bh, 0.06f, MID).Disc(0.72f * S, 0.5f * bh, 0.22f * bh, 0.09f, WHT).Ring(0.72f * S, 0.5f * bh, 0.22f * bh, 0.27f * bh, 0.11f);
-        var fins = s.On("-z", "the heating coil's transformer").Cut(0.14f * S, 0.12f * bh, 0.86f * S, 0.88f * bh, 0.12f);
-        for (int i = 0; i < 14 + 6 * tier; i++) { float u = 0.16f * S + i * 0.68f * S / (14 + 6 * tier); fins.Pad(u, 0.16f * bh, u + 0.018f, 0.84f * bh, 0.1f, LT); }
+        var fly = s.On("-x", "the pump's flywheel").Cut(0.14f * S, 0.1f * bh, 0.86f * S, 0.9f * bh, 0.15f * k);
+        fly.Disc(0.34f * S, 0.5f * bh, fw * 0.95f, 0.05f * k, MID).Ring(0.34f * S, 0.5f * bh, fw * 0.74f, fw * 0.95f, 0.12f * k, LT).Spokes(0.34f * S, 0.5f * bh, 0.02f, fw * 0.8f, 5, 0.03f * S, 0.022f * S, 0.1f * k, 0.2f, LT).Disc(0.34f * S, 0.5f * bh, fw * 0.2f, 0.13f * k);
+        fly.Belt(0, 0.018f * k, 0.075f * k, DK, (0.34f * S, 0.5f * bh, fw * 0.6f), (0.7f * S, 0.5f * bh, fw * 0.35f)).Disc(0.7f * S, 0.5f * bh, fw * 0.35f, 0.07f * k, MID).Disc(0.7f * S, 0.5f * bh, 0.03f * k, 0.11f * k, LT, 6);
+        var oil = s.On("+x", "gas bottles that drive the ram").Cut(0.14f * S, 0.14f * bh, 0.86f * S, 0.86f * bh, 0.14f * k);
+        oil.Tank(true, 0.5f * bh, 0.07f * k, MathF.Min(0.062f * k, 0.3f * bh), 0.18f * S, 0.56f * S, MID).Pad(0.25f * S, 0.2f * bh, 0.28f * S, 0.8f * bh, 0.06f * k).Pad(0.46f * S, 0.2f * bh, 0.49f * S, 0.8f * bh, 0.06f * k)
+            .Pad(0.62f * S, 0.24f * bh, 0.82f * S, 0.76f * bh, 0.06f * k, MID).Disc(0.72f * S, 0.5f * bh, 0.22f * bh, 0.09f * k, WHT).Ring(0.72f * S, 0.5f * bh, 0.22f * bh, 0.27f * bh, 0.11f * k);
+        var fins = s.On("-z", "the heating coil's transformer").Cut(0.14f * S, 0.12f * bh, 0.86f * S, 0.88f * bh, 0.12f * k);
+        for (int i = 0; i < 14 + 6 * tier; i++) { float u = 0.16f * S + i * 0.68f * S / (14 + 6 * tier); fins.Pad(u, 0.16f * bh, u + 0.009f * S, 0.84f * bh, 0.1f * k, LT); }
 
         // The columns, nutted over the bed and under the crown, the ram's sleeves on them.
-        float ram0 = bh + 0.25f * S, ram1 = ram0 + 0.09f * S;
+        float ram0 = bh + 0.285f * S, ram1 = ram0 + 0.075f * S;
         foreach (float x in new[] { col, S - col })
             foreach (float z in new[] { col, S - col })
             {
@@ -275,14 +288,14 @@ public static partial class Looks
                 {
                     s.Frustum(1, x, z, cr * 1.7f, cr * 1.7f, bh, bh + 0.035f * S, DK, 6);
                     s.Frustum(1, x, z, cr * 1.7f, cr * 1.7f, cb - 0.035f * S, cb, DK, 6);
-                    foreach (var (y0, y1, r) in new[] { (ram0 - 0.035f * S, ram0, 1.4f), (ram1, ram1 + 0.06f * S, 1.4f) }) s.Frustum(1, x, z, cr * r, cr * r, y0, y1, MID, 20);
+                    foreach (var (y0, y1, r) in new[] { (ram0 - 0.035f * S, ram0, 1.4f), (ram1, ram1 + 0.045f * S, 1.4f) }) s.Frustum(1, x, z, cr * r, cr * r, y0, y1, MID, 20);
                 });
             }
         s.Coat = true;
         s.Raised(ram0, ram1, ST, Octagon(0.06f * S, 0.06f * S, 0.94f * S, 0.94f * S, 0.06f * S));
         s.Coat = false;
         s.Plane(0.06f * S, ram0, 0.06f * S, 0.94f * S, ram1, 0.94f * S);
-        foreach (string f in new[] { "+z", "-z", "-x", "+x" }) s.On(f).Cut(0.17f * S, 0.018f * S, 0.71f * S, 0.072f * S, 0.03f).Bolts(0.44f * S, 0.045f * S, 0.0001f, 1, 0.02f * S, 0.02f).Pad(0.2f * S, 0.035f * S, 0.36f * S, 0.055f * S, 0.02f, MID).Pad(0.52f * S, 0.035f * S, 0.68f * S, 0.055f * S, 0.02f, MID);
+        foreach (string f in new[] { "+z", "-z", "-x", "+x" }) s.On(f).Cut(0.17f * S, 0.018f * S, 0.71f * S, 0.057f * S, 0.04f * k).Bolts(0.44f * S, 0.0375f * S, 0.0001f, 1, 0.016f * S, 0.03f * k).Pad(0.2f * S, 0.028f * S, 0.36f * S, 0.047f * S, 0.026f * k, MID).Pad(0.52f * S, 0.028f * S, 0.68f * S, 0.047f * S, 0.026f * k, MID);
 
         // The die and the part on it, its heating coil round it, the punch over it.
         float d0 = bh + 0.04f * S, d1 = d0 + 0.05f * S, p1 = d1 + 0.04f * S;
@@ -296,9 +309,9 @@ public static partial class Looks
         s.Frustum(1, m, m, 0.055f * S, 0.055f * S, ram0 - 0.075f * S, ram0 - 0.06f * S, LT, 24);
         s.Fine = false;
         float hr = 0.011f * S, round = 0.155f * S;
-        for (int k = 0; k < 2; k++)
+        for (int coil = 0; coil < 2; coil++)
         {
-            float y = d1 + (0.012f + 0.034f * k) * S, side = k == 0 ? -1 : 1;
+            float y = d1 + (0.012f + 0.034f * coil) * S, side = coil == 0 ? -1 : 1;
             var loop = Enumerable.Range(0, 33).Select(i => { float a = -MathF.PI / 2 + side * (0.12f + (MathF.Tau - 0.24f) * i / 32); return (m + round * MathF.Cos(a), y, m + round * MathF.Sin(a)); }).ToList();
             (float X, float Y, float Z) a0 = loop[0], a1 = loop[^1];
             s.Hose(hr, LT, 0.01f, loop.Prepend((a0.X, y, 0.14f * S)).Append((a1.X, y, 0.14f * S)).ToArray());
@@ -306,8 +319,8 @@ public static partial class Looks
 
         // The coil's power post behind, on the bed, between the rear columns.
         s.Box(0.36f * S, bh, 0.03f * S, 0.64f * S, ram0 - 0.05f * S, 0.14f * S, ST);
-        var post = s.On("-z").Cut(0.04f * S, 0.03f * S, 0.24f * S, 0.17f * S, 0.04f);
-        foreach (float u in new[] { 0.09f, 0.19f }) post.Finned(false, u * S, 0.024f, 0.008f, 0.014f, 0.04f * S, 0.16f * S, 6, 0.012f, LT);
+        var post = s.On("-z").Cut(0.04f * S, 0.03f * S, 0.24f * S, 0.2f * S, 0.05f * k);
+        foreach (float u in new[] { 0.08f, 0.14f, 0.2f }) post.Finned(false, u * S, 0.026f * k, 0.01f * k, 0.018f * k, 0.04f * S, 0.19f * S, 7, 0.011f * S, LT);
 
         // Bottles on the right, bed to crown; the valve block and its pipes on the left.
         int bottles = 2 + tier;
@@ -319,8 +332,8 @@ public static partial class Looks
             s.Finely(() => { s.Frustum(1, x, z, r, r * 0.4f, cb - 0.12f * S, cb - 0.08f * S, MID, 20); s.Frustum(1, x, z, r * 0.35f, r * 0.35f, cb - 0.08f * S, cb, LT, 12); s.Frustum(1, x, z, r * 1.08f, r * 1.08f, bh + 0.08f * S, bh + 0.1f * S, DK, 20); });
         }
         s.Box(0.01f * S, bh, 0.33f * S, 0.055f * S, ram0 - 0.05f * S, 0.67f * S, DK);
-        var block = s.On("-x").Cut(0.03f * S, 0.02f * S, 0.31f * S, 0.18f * S, 0.025f);
-        for (int i = 0; i < 3; i++) block.Disc((0.08f + 0.09f * i) * S, 0.1f * S, 0.03f * S, 0.018f, LT);
+        var block = s.On("-x").Cut(0.03f * S, 0.02f * S, 0.31f * S, 0.2f * S, 0.04f * k);
+        for (int i = 0; i < 3; i++) block.Disc((0.08f + 0.09f * i) * S, 0.1f * S, 0.032f * S, 0.018f * k, MID).Disc((0.08f + 0.09f * i) * S, 0.1f * S, 0.016f * S, 0.033f * k, LT, 6);
         for (int i = 0; i < 1 + tier; i++)
         {
             float z = (0.5f + (i - tier / 2f) * 0.08f) * S;
@@ -334,35 +347,37 @@ public static partial class Looks
         s.Plane(0, cb, 0, S, S, S);
         foreach (var (x, z) in tier switch { 1 => new[] { (0.5f, 0.5f) }, 2 => new[] { (0.36f, 0.5f), (0.64f, 0.5f) }, _ => new[] { (0.37f, 0.37f), (0.63f, 0.37f), (0.37f, 0.63f), (0.63f, 0.63f) } })
         {
-            float r = (tier == 1 ? 0.12f : tier == 2 ? 0.095f : 0.085f) * S, low = ram1 + 0.14f * S;
+            float r = (tier == 1 ? 0.12f : tier == 2 ? 0.095f : 0.085f) * S, low = ram1 + 0.085f * S;
             s.Frustum(1, x * S, z * S, r, r, low, cb, ST, 24);
-            s.Frustum(1, x * S, z * S, r * 0.55f, r * 0.55f, ram1, low, LT, 20);
             s.Finely(() =>
             {
+                s.Frustum(1, x * S, z * S, r * 0.55f, r * 0.55f, ram1, low, LT, 20);
                 s.Frustum(1, x * S, z * S, r * 1.12f, r * 1.12f, low - 0.025f * S, low + 0.02f * S, DK, 24);
                 s.Frustum(1, x * S, z * S, r * 1.12f, r * 1.12f, cb - 0.03f * S, cb, DK, 24);
                 s.Frustum(1, x * S, z * S, r * 0.85f, r * 0.85f, ram1, ram1 + 0.02f * S, DK, 24);
             });
         }
-        var gauges = s.On("+z").Cut(0.2f * S, 0.2f * ch, 0.8f * S, 0.8f * ch, 0.08f);
-        gauges.Rod(true, 0.3f * ch, 0.045f, 0.018f, 0.2f * S, 0.8f * S, LT);
+        var gauges = s.On("+z").Cut(0.2f * S, 0.2f * ch, 0.8f * S, 0.8f * ch, 0.08f * k);
+        gauges.Rod(true, 0.3f * ch, 0.045f * k, 0.018f * k, 0.2f * S, 0.8f * S, LT);
         for (int i = 0; i < 2 + tier; i++)
         {
             float u = (0.28f + 0.44f * i / (1 + tier)) * S, r = 0.17f * ch, a = 0.6f + 1.1f * i;
-            gauges.Disc(u, 0.58f * ch, r, 0.045f, WHT).Ring(u, 0.58f * ch, r, r * 1.25f, 0.065f).Bar(u, 0.58f * ch, u + 0.8f * r * MathF.Cos(a), 0.58f * ch + 0.8f * r * MathF.Sin(a), 0.014f, 0.01f, 0.056f).Rod(false, u, 0.045f, 0.012f, 0.3f * ch, 0.4f * ch, LT);
+            gauges.Disc(u, 0.58f * ch, r, 0.045f * k, WHT).Ring(u, 0.58f * ch, r, r * 1.25f, 0.065f * k).Bar(u, 0.58f * ch, u + 0.8f * r * MathF.Cos(a), 0.58f * ch + 0.8f * r * MathF.Sin(a), 0.014f * k, 0.01f * k, 0.056f * k).Rod(false, u, 0.045f * k, 0.012f * k, 0.3f * ch, 0.4f * ch, LT);
         }
-        foreach (var (f, n) in new[] { ("-x", 3), ("+x", 2) }) // the crown's ribs and lifting eyes
-        {
-            var ribs = s.On(f).Cut(0.16f * S, 0.18f * ch, 0.84f * S, 0.82f * ch, 0.07f);
-            for (int i = 1; i <= n; i++) ribs.Pad((0.16f + 0.68f * i / (n + 1)) * S - 0.02f * S, 0.18f * ch, (0.16f + 0.68f * i / (n + 1)) * S + 0.02f * S, 0.82f * ch, 0.055f, MID);
-        }
-        var bus = s.On("-z").Cut(0.2f * S, 0.2f * ch, 0.8f * S, 0.8f * ch, 0.09f);
-        for (int i = 0; i < 3; i++) bus.Rod(true, (0.32f + 0.18f * i) * ch, 0.05f, 0.022f * S, 0.2f * S, 0.8f * S, LT);
-        foreach (float u in new[] { 0.3f, 0.7f }) bus.Pad(u * S - 0.02f * S, 0.22f * ch, u * S + 0.02f * S, 0.78f * ch, 0.08f);
-        var pumps = s.On("+y", "the cylinders' caps and their pump").Cut(0.14f * S, 0.14f * S, 0.86f * S, 0.86f * S, 0.1f);
-        foreach (var (u, v) in tier switch { 1 => new[] { (0.5f, 0.6f) }, 2 => new[] { (0.34f, 0.62f), (0.66f, 0.62f) }, _ => new[] { (0.3f, 0.72f), (0.5f, 0.72f), (0.7f, 0.72f), (0.5f, 0.5f) } })
-            pumps.Disc(u * S, v * S, (tier == 1 ? 0.13f : 0.09f) * S, 0.04f, MID).Ring(u * S, v * S, (tier == 1 ? 0.07f : 0.045f) * S, (tier == 1 ? 0.1f : 0.07f) * S, 0.07f, LT).Bolts(u * S, v * S, (tier == 1 ? 0.115f : 0.08f) * S, 8, 0.01f * S, 0.052f);
-        pumps.Finned(true, 0.29f * S, 0.06f, 0.035f, 0.05f, 0.24f * S, 0.54f * S, 10, 0.014f * S, MID).Rod(true, 0.29f * S, 0.06f, 0.02f, 0.54f * S, 0.66f * S, LT).Disc(0.71f * S, 0.29f * S, 0.055f * S, 0.08f, DK);
+        var starters = s.On("-x").Cut(0.16f * S, 0.18f * ch, 0.84f * S, 0.82f * ch, 0.08f * k);        // the crown's sides: the pumps' starters left, its lifting ribs right
+        for (int i = 0; i < 3; i++) starters.Pad((0.2f + 0.21f * i) * S, 0.26f * ch, (0.38f + 0.21f * i) * S, 0.74f * ch, 0.045f * k, MID).Disc((0.25f + 0.21f * i) * S, 0.5f * ch, 0.02f * S, 0.068f * k, LT).Pad((0.3f + 0.21f * i) * S, 0.36f * ch, (0.35f + 0.21f * i) * S, 0.64f * ch, 0.06f * k, DK);
+        var ribs = s.On("+x").Cut(0.16f * S, 0.18f * ch, 0.84f * S, 0.82f * ch, 0.09f * k);
+        foreach (float u in new[] { 0.28f, 0.44f, 0.56f, 0.72f }) ribs.Pad((u - 0.014f) * S, 0.18f * ch, (u + 0.014f) * S, 0.82f * ch, 0.07f * k, MID);
+        ribs.Rod(true, 0.5f * ch, 0.045f * k, 0.028f * k, 0.44f * S, 0.56f * S, LT);
+        var bus = s.On("-z").Cut(0.2f * S, 0.2f * ch, 0.8f * S, 0.8f * ch, 0.09f * k);
+        for (int i = 0; i < 3; i++) bus.Rod(true, (0.32f + 0.18f * i) * ch, 0.048f * k, 0.036f * k, 0.2f * S, 0.8f * S, LT);
+        foreach (float u in new[] { 0.3f, 0.7f }) bus.Pad(u * S - 0.02f * S, 0.22f * ch, u * S + 0.02f * S, 0.78f * ch, 0.08f * k);
+        var pumps = s.On("+y", "the cylinders' caps and their pump").Cut(0.14f * S, 0.14f * S, 0.86f * S, 0.86f * S, 0.1f * k);
+        float cap = (tier == 1 ? 0.14f : tier == 2 ? 0.12f : 0.09f) * S;
+        foreach (var (u, v) in tier switch { 1 => new[] { (0.5f, 0.62f) }, 2 => new[] { (0.33f, 0.64f), (0.67f, 0.64f) }, _ => new[] { (0.28f, 0.73f), (0.5f, 0.73f), (0.28f, 0.51f), (0.5f, 0.51f) } })
+            pumps.Disc(u * S, v * S, cap, 0.035f * k, MID).Ring(u * S, v * S, cap * 0.5f, cap * 0.74f, 0.07f * k, LT).Bolts(u * S, v * S, cap * 0.87f, 8, cap * 0.09f, 0.05f * k).Disc(u * S, v * S, cap * 0.2f, 0.085f * k, DK, 6);
+        if (tier == 3) for (int i = 0; i < 6; i++) pumps.Pad(0.64f * S, (0.45f + 0.06f * i) * S, 0.82f * S, (0.475f + 0.06f * i) * S, 0.06f * k, MID);
+        pumps.Finned(true, 0.29f * S, 0.06f * k, 0.036f * k, 0.05f * k, 0.2f * S, 0.5f * S, 12, 0.012f * S, MID).Rod(true, 0.29f * S, 0.06f * k, 0.02f * k, 0.5f * S, 0.64f * S, LT).Disc(0.72f * S, 0.29f * S, 0.08f * S, 0.06f * k, DK).Ring(0.72f * S, 0.29f * S, 0.03f * S, 0.055f * S, 0.085f * k, LT);
     }
 
     // ==================================================================== C: the carousel
@@ -374,8 +389,8 @@ public static partial class Looks
     {
         float S = W;
         int tier = s.Level, n = 2 + 2 * tier;
-        float bh = 0.28f * S, m = S / 2, table = 0.42f * S, cy = 0.52f * S; // the table's middle stands a little forward of the mast
-        Underside(s, "levelling feet, cross beams");
+        float bh = 0.28f * S, m = S / 2, table = 0.42f * S, cy = 0.52f * S, w = S / 2; // the table's middle stands a little forward of the mast
+        Underside(s, "levelling feet, cross beams", 0.2f);
 
         // The base: the table's ring gear in its front, the drive motor left, the manifold right.
         const float chamfer = 0.2f;
@@ -384,18 +399,25 @@ public static partial class Looks
         s.Coat = false;
         s.Plane(0, 0, 0, S, bh, S);
         float gr = 0.34f * bh;
-        var train = s.On("+z", "stations round a column, spindles over them").Cut(0.23f * S, 0.1f * bh, 0.77f * S, 0.9f * bh, 0.14f);
-        train.Gear(0.36f * S, 0.5f * bh, gr, 0.022f * S, 14, 0.06f, 0, LT).Gear(0.36f * S + gr * 1.66f + 0.012f * S, 0.5f * bh, gr * 0.62f, 0.022f * S, 9, 0.06f, 0.35f, MID).Disc(0.36f * S, 0.5f * bh, gr * 0.5f, 0.09f, DK).Bolts(0.36f * S, 0.5f * bh, gr * 0.72f, 6, 0.012f * S, 0.075f)
-            .Disc(0.36f * S, 0.5f * bh, gr * 0.22f, 0.12f, LT, 6).Disc(0.36f * S + gr * 1.66f + 0.012f * S, 0.5f * bh, gr * 0.25f, 0.1f, LT, 6);
-        var motor = s.On("-x", "the table's drive motor").Cut(0.23f * S, 0.12f * bh, 0.77f * S, 0.88f * bh, 0.15f);
-        motor.Finned(true, 0.5f * bh, 0.08f, MathF.Min(0.055f, 0.2f * bh), MathF.Min(0.068f, 0.25f * bh), 0.3f * S, 0.56f * S, 12, 0.011f * S, MID).Rod(true, 0.5f * bh, 0.08f, 0.028f, 0.56f * S, 0.64f * S, LT).Pad(0.64f * S, 0.2f * bh, 0.74f * S, 0.8f * bh, 0.12f).Pad(0.25f * S, 0.3f * bh, 0.3f * S, 0.7f * bh, 0.1f);
-        var taps = s.On("+x", "the air manifold").Cut(0.23f * S, 0.12f * bh, 0.77f * S, 0.88f * bh, 0.12f);
-        taps.Rod(true, 0.32f * bh, 0.07f, 0.03f, 0.23f * S, 0.77f * S, LT);
+        var train = s.On("+z", "stations round a column, spindles over them").Cut(0.23f * S, 0.1f * bh, 0.77f * S, 0.9f * bh, 0.14f * w);
+        train.Gear(0.36f * S, 0.5f * bh, gr, 0.022f * S, 14, 0.06f * w, 0, LT).Gear(0.36f * S + gr * 1.66f + 0.012f * S, 0.5f * bh, gr * 0.62f, 0.022f * S, 9, 0.06f * w, 0.35f, MID).Disc(0.36f * S, 0.5f * bh, gr * 0.5f, 0.09f * w, DK).Bolts(0.36f * S, 0.5f * bh, gr * 0.72f, 6, 0.012f * S, 0.075f * w)
+            .Disc(0.36f * S, 0.5f * bh, gr * 0.22f, 0.12f * w, LT, 6).Disc(0.36f * S + gr * 1.66f + 0.012f * S, 0.5f * bh, gr * 0.25f, 0.1f * w, LT, 6)
+            .Pad(0.71f * S, 0.2f * bh, 0.75f * S, 0.8f * bh, 0.1f * w, DK);
+        var motor = s.On("-x", "the table's drive motor").Cut(0.23f * S, 0.12f * bh, 0.77f * S, 0.88f * bh, 0.15f * w);
+        motor.Finned(true, 0.5f * bh, 0.08f * w, 0.055f * w, 0.068f * w, 0.3f * S, 0.56f * S, 12, 0.011f * S, MID).Rod(true, 0.5f * bh, 0.08f * w, 0.028f * w, 0.56f * S, 0.64f * S, LT).Pad(0.64f * S, 0.2f * bh, 0.74f * S, 0.8f * bh, 0.12f * w).Pad(0.25f * S, 0.3f * bh, 0.3f * S, 0.7f * bh, 0.1f * w);
+        var taps = s.On("+x", "the air manifold").Cut(0.23f * S, 0.12f * bh, 0.77f * S, 0.88f * bh, 0.12f * w);
+        taps.Rod(true, 0.32f * bh, 0.07f * w, 0.03f * w, 0.23f * S, 0.77f * S, LT);
         for (int i = 0; i < 3 + tier; i++)
         {
             float u = (0.28f + 0.44f * i / (2 + tier)) * S;
-            taps.Rod(false, u, 0.07f, 0.016f, 0.32f * bh, 0.88f * bh, LT).Pad(u - 0.022f * S, 0.55f * bh, u + 0.022f * S, 0.72f * bh, 0.09f, MID);
+            taps.Rod(false, u, 0.07f * w, 0.016f * w, 0.32f * bh, 0.88f * bh, LT).Pad(u - 0.022f * S, 0.55f * bh, u + 0.022f * S, 0.72f * bh, 0.09f * w, MID);
         }
+
+        var tank = s.On("-z").Cut(0.23f * S, 0.12f * bh, 0.77f * S, 0.88f * bh, 0.14f * w);                // behind, under the mast: the coolant tank and its filter
+        tank.Tank(true, 0.5f * bh, 0.07f * w, 0.06f * w, 0.27f * S, 0.55f * S, MID).Pad(0.32f * S, 0.14f * bh, 0.345f * S, 0.86f * bh, 0.07f * w).Pad(0.475f * S, 0.14f * bh, 0.5f * S, 0.86f * bh, 0.07f * w).Rod(true, 0.5f * bh, 0.07f * w, 0.02f * w, 0.55f * S, 0.64f * S, LT)
+            .Disc(0.68f * S, 0.5f * bh, 0.05f * S, 0.07f * w, DK).Ring(0.68f * S, 0.5f * bh, 0.025f * S, 0.038f * S, 0.1f * w, LT);
+        s.Finely(() => { foreach (float a in new[] { 45f, 135f, 225f, 315f }) foreach (float off in new[] { -0.06f, 0.06f }) // hold-down bolts on its cut corners
+            { float q = a * MathF.PI / 180, x = m + 0.52f * S * MathF.Cos(q) - off * S * MathF.Sin(q), z = m + 0.52f * S * MathF.Sin(q) + off * S * MathF.Cos(q); s.Frustum(1, x, z, 0.018f * S, 0.018f * S, bh, bh + 0.014f * S, LT, 6); } });
 
         // The table, the column, the head that carries the spindles.
         float t0 = bh + 0.03f * S, t1 = bh + 0.075f * S, h0 = 0.72f * S, h1 = 0.8f * S;
@@ -450,26 +472,27 @@ public static partial class Looks
         // The mast behind: the lines up to the slip ring, its bracket on the head.
         float mz = cy - table - 0.012f * S;
         s.Box(0.34f * S, bh, 0, 0.66f * S, S, mz, ST);
-        var trunk = s.On("-z", "the mast, its lines to the head").Cut(0.05f * S, 0.04f * S, 0.27f * S, S - bh - 0.05f * S, 0.05f);
-        foreach (float u in new[] { 0.09f, 0.16f, 0.23f }) trunk.Rod(false, u * S, 0.028f, 0.018f, 0.04f * S, S - bh - 0.05f * S, LT);
-        for (int i = 0; i < 2 + tier; i++) { float v = (0.12f + 0.5f * i / (1 + tier)) * S; trunk.Pad(0.05f * S, v, 0.27f * S, v + 0.03f * S, 0.044f, DK); }
+        var trunk = s.On("-z", "the mast, its lines to the head").Cut(0.05f * S, 0.04f * S, 0.27f * S, S - bh - 0.05f * S, 0.06f * w);
+        foreach (float u in new[] { 0.09f, 0.16f, 0.23f }) trunk.Rod(false, u * S, 0.032f * w, 0.022f * w, 0.04f * S, S - bh - 0.05f * S, LT);
+        for (int i = 0; i < 2 + tier; i++) { float v = (0.12f + 0.5f * i / (1 + tier)) * S; trunk.Pad(0.05f * S, v, 0.27f * S, v + 0.03f * S, 0.053f * w, DK); }
         s.Box(0.4f * S, h1 + 0.1f * S, mz, 0.6f * S, h1 + 0.15f * S, cy - 0.1f * S, DK);
         s.Box(0.42f * S, bh, mz, 0.58f * S, t0 - 0.004f * S, cy - table * 0.79f, DK);
     }
 
     // ==================================================================== the portable one
     /// <summary>
-    /// One block wide and two tall: a chest on skids with its motor and batteries in it, a small gantry on top with a tool head over the work
-    /// plate, a carrying bar across its top. What it makes is worked 1.1 m up, in front of whoever set it down.
+    /// One block wide and two tall: a chest on skids with its motor and batteries in it, a bench mill on top, its head on a column over a part
+    /// in a vice, a carrying bar across its top. What it makes is worked 1.1 m up, in front of whoever set it down.
     /// </summary>
     static void FabPortable(Sheet s, float W, float H, float D)
     {
-        var under = s.Face("-y", "two skids, the drain plug");
+        var under = s.Face("-y", "two skids, cleated");
         foreach (float x in new[] { 0.1f, 0.76f })
         {
             s.Hull(DK, new[] { x, x + 0.14f }.SelectMany(u => new[] { new Vector3(u, 0, 0.1f), new Vector3(u, 0, 0.9f), new Vector3(u, 0.09f, 0.02f), new Vector3(u, 0.09f, 0.98f) }).ToArray());
-            var sole = s.On("-y").Cut(0.035f, 0.12f, 0.105f, 0.76f, 0.03f);
-            for (int i = 0; i < 6; i++) sole.Pad(0.035f, 0.13f + i * 0.105f, 0.105f, 0.19f + i * 0.105f, 0.02f, MID);
+            s.Plane(x, 0, 0.1f, x + 0.14f, 0.09f, 0.9f);
+            var sole = s.On("-y").Cut(0.035f, 0.06f, 0.105f, 0.74f, 0.03f);
+            for (int i = 0; i < 6; i++) sole.Pad(0.035f, 0.08f + i * 0.11f, 0.105f, 0.14f + i * 0.11f, 0.02f, MID);
         }
 
         // The chest: the belt drive in its front, batteries on the left, the fan right, the cable reel behind.
@@ -477,7 +500,7 @@ public static partial class Looks
         s.Raised(0.09f, 0.9f, ST, Octagon(0.06f, 0.06f, 0.94f, 0.94f, 0.07f));
         s.Coat = false;
         s.Plane(0.06f, 0.09f, 0.06f, 0.94f, 0.9f, 0.94f);
-        var belt = s.On("+z", "a tool head on a gantry over its plate").Cut(0.12f, 0.1f, 0.76f, 0.7f, 0.15f);
+        var belt = s.On("+z", "a mill over a vice, its belt drive").Cut(0.12f, 0.1f, 0.76f, 0.7f, 0.15f);
         belt.Belt(0, 0.02f, 0.09f, DK, (0.3f, 0.28f, 0.1f), (0.6f, 0.28f, 0.055f), (0.58f, 0.58f, 0.04f));
         belt.Disc(0.3f, 0.28f, 0.1f, 0.07f, MID).Spokes(0.3f, 0.28f, 0.02f, 0.085f, 5, 0.02f, 0.02f, 0.1f, 0.2f, LT).Disc(0.3f, 0.28f, 0.03f, 0.12f, LT, 6).Disc(0.6f, 0.28f, 0.055f, 0.1f, LT).Disc(0.58f, 0.58f, 0.04f, 0.1f, LT).Disc(0.6f, 0.28f, 0.02f, 0.12f, DK, 6).Disc(0.58f, 0.58f, 0.016f, 0.12f, DK, 6);
         belt.Tank(false, 0.2f, 0.075f, 0.055f, 0.45f, 0.68f, WHT).Rod(false, 0.2f, 0.075f, 0.06f, 0.52f, 0.545f, DK).Rod(false, 0.2f, 0.075f, 0.06f, 0.6f, 0.625f, DK).Pad(0.3f, 0.5f, 0.46f, 0.66f, 0.08f, MID).Bolts(0.38f, 0.58f, 0.055f, 4, 0.012f, 0.095f, MathF.PI / 4);
@@ -489,38 +512,75 @@ public static partial class Looks
         reel.Disc(0.44f, 0.4f, 0.11f, 0.1f, MID).Ring(0.44f, 0.4f, 0.25f, 0.275f, 0.11f, MID).Disc(0.44f, 0.4f, 0.03f, 0.12f, LT, 6);
         reel.Hose(0.018f, WHT, 0.01f, Enumerable.Range(0, 97).Select(i => { float a = MathF.Tau * i / 24, r = 0.135f + 0.024f * i / 24; return (0.44f + r * MathF.Cos(a), 0.4f + r * MathF.Sin(a), 0.08f); }).ToArray());
 
-        // The plate and what is being made on it: a hand tool, held in two blocks.
-        s.Box(0.12f, 0.9f, 0.14f, 0.88f, 0.94f, 0.88f, LT);
-        s.Finely(() => { for (int i = 0; i < 5; i++) s.Box(0.2f + 0.14f * i, 0.94f, 0.18f, 0.22f + 0.14f * i, 0.946f, 0.84f, DK); });
-        foreach (float x in new[] { 0.31f, 0.61f }) s.Box(x, 0.946f, 0.44f, x + 0.08f, 1.02f, 0.58f, DK);
-        s.Frustum(0, 1.035f, 0.51f, 0.035f, 0.035f, 0.29f, 0.71f, WHT, 18);
-        s.Finely(() => { s.Frustum(0, 1.035f, 0.51f, 0.026f, 0.026f, 0.71f, 0.8f, LT, 14); s.Frustum(0, 1.035f, 0.51f, 0.042f, 0.042f, 0.44f, 0.5f, MID, 18); });
-
-        // The gantry: two masts on the chest's sides, the beam between them, the head on its slide.
-        foreach (float x in new[] { 0.07f, 0.85f })
+        // The cross-slide and its two handwheels, the vice on it, the part being cut.
+        s.Box(0.2f, 0.9f, 0.4f, 0.8f, 0.94f, 0.9f, DK);
+        s.Box(0.1f, 0.94f, 0.48f, 0.88f, 0.99f, 0.8f, LT);
+        s.Finely(() =>
         {
-            s.Box(x, 0.9f, 0.4f, x + 0.08f, 1.78f, 0.62f, ST);
-            var slot = s.On(x < 0.5f ? "-x" : "+x").Cut(0.06f, 0.08f, 0.16f, 0.8f, 0.03f);
-            slot.Finned(false, 0.11f, 0.02f, 0.008f, 0.013f, 0.08f, 0.8f, 24, 0.014f, LT);
-        }
-        s.Box(0.15f, 1.44f, 0.43f, 0.85f, 1.56f, 0.53f, DK);
-        s.Finely(() => { foreach (float y in new[] { 1.465f, 1.515f }) s.Box(0.15f, y, 0.53f, 0.85f, y + 0.02f, 0.545f, LT); });
-        s.Box(0.44f, 1.38f, 0.545f, 0.64f, 1.62f, 0.66f, ST);
-        var face = s.On("+z").Cut(0.03f, 0.04f, 0.17f, 0.2f, 0.03f);
-        face.Ring(0.1f, 0.12f, 0.035f, 0.055f, 0.02f, LT).Disc(0.1f, 0.12f, 0.02f, 0.015f, MID);
-        s.Box(0.49f, 1.3f, 0.49f, 0.59f, 1.38f, 0.64f, MID);
-        s.Frustum(1, 0.54f, 0.51f, 0.04f, 0.04f, 1.2f, 1.3f, DK, 18);
-        s.Frustum(1, 0.54f, 0.51f, 0.018f, 0.032f, 1.12f, 1.2f, LT, 14);
-        s.Frustum(1, 0.54f, 0.51f, 0.006f, 0.012f, 1.07f, 1.12f, DK, 10);
-        s.Hose(0.016f, WHT, 0.07f, (0.6f, 1.62f, 0.59f), (0.6f, 1.72f, 0.59f), (0.8f, 1.72f, 0.5f), (0.85f, 1.7f, 0.5f));
+            foreach (float z in new[] { 0.53f, 0.63f, 0.73f }) s.Box(0.1f, 0.99f, z, 0.88f, 0.994f, z + 0.02f, DK);
+            foreach (float z in new[] { 0.55f, 0.73f }) s.Box(0.28f, 0.994f, z - 0.02f, 0.72f, 1.01f, z + 0.02f, DK);        // the vice's bed
+            s.Frustum(0, 1.03f, 0.64f, 0.014f, 0.014f, 0.2f, 0.4f, LT, 10);                                                  // its screw and bar
+            s.Box(0.205f, 0.97f + 0.03f, 0.632f, 0.22f, 1.09f, 0.648f, LT);
+            Wheel(s, 0, 0.965f, 0.64f, 0.065f, 0.88f, 0.93f);
+            Wheel(s, 2, 0.42f, 0.93f, 0.06f, 0.9f, 0.95f);
+            s.Frustum(1, 0.5f, 0.64f, 0.045f, 0.045f, 1.07f, 1.1f, WHT, 20);
+            s.Frustum(1, 0.5f, 0.64f, 0.058f, 0.058f, 1.075f, 1.085f, MID, 20);
+        });
+        foreach (float x in new[] { 0.36f, 0.58f }) s.Box(x, 0.994f, 0.54f, x + 0.06f, 1.065f, 0.74f, DK);
+        s.Box(0.42f, 1.01f, 0.56f, 0.58f, 1.07f, 0.72f, WHT);
 
-        // Its lamp, its spares in a rail on the beam's back, and the bar it is carried by.
-        var back = s.Face("+y", "its carrying bar");
-        s.Box(0.07f, 1.78f, 0.4f, 0.93f, 1.83f, 0.62f, DK);
-        s.Box(0.25f, 1.755f, 0.47f, 0.75f, 1.78f, 0.57f, WHT);
-        foreach (float x in new[] { 0.16f, 0.78f }) s.Box(x, 1.83f, 0.48f, x + 0.06f, 1.95f, 0.54f, DK);
-        s.Frustum(0, 1.95f, 0.51f, 0.03f, 0.03f, 0.14f, 0.86f, LT, 18);
-        s.Finely(() => s.Frustum(0, 1.95f, 0.51f, 0.042f, 0.042f, 0.34f, 0.66f, DK, 18));
-        s.Finely(() => { for (int i = 0; i < 5; i++) s.Frustum(1, 0.3f + 0.1f * i, 0.41f, 0.014f, 0.014f, 1.42f + 0.02f * (i % 3), 1.6f, LT, 10); });
+        // The column: switch box on its left, the head's lead screw up its back, the feed's gears on its right.
+        s.Coat = true;
+        s.Box(0.3f, 0.9f, 0.08f, 0.7f, 1.8f, 0.36f, ST);
+        s.Coat = false;
+        var screw = s.On("-z").Cut(0.1f, 0.08f, 0.3f, 0.82f, 0.06f);
+        screw.Finned(false, 0.2f, 0.034f, 0.016f, 0.025f, 0.08f, 0.82f, 34, 0.011f, LT).Rod(false, 0.13f, 0.034f, 0.01f, 0.08f, 0.82f, MID).Rod(false, 0.27f, 0.034f, 0.01f, 0.08f, 0.82f, MID).Pad(0.11f, 0.5f, 0.29f, 0.62f, 0.052f, DK);
+        var box = s.On("-x").Cut(0.05f, 0.1f, 0.23f, 0.4f, 0.05f);
+        box.Pad(0.07f, 0.13f, 0.21f, 0.24f, 0.03f, MID).Disc(0.1f, 0.32f, 0.022f, 0.04f, LT).Disc(0.17f, 0.32f, 0.022f, 0.04f, DK).Bar(0.14f, 0.16f, 0.14f, 0.21f, 0.02f, 0.02f, 0.043f, LT);
+        var feed = s.On("+x").Cut(0.05f, 0.1f, 0.23f, 0.42f, 0.06f);
+        feed.Gear(0.14f, 0.19f, 0.06f, 0.01f, 14, 0.03f).Disc(0.14f, 0.19f, 0.02f, 0.05f, DK, 6).Gear(0.14f, 0.325f, 0.05f, 0.01f, 12, 0.03f, 0.2f, LT).Disc(0.14f, 0.325f, 0.016f, 0.05f, DK, 6);
+
+        // The head: its depth dial in front, the quill's lever on its right, the spindle under it and the motor over it.
+        s.Coat = true;
+        s.Raised(1.4f, 1.7f, ST, Octagon(0.28f, 0.36f, 0.72f, 0.84f, 0.06f));
+        s.Coat = false;
+        s.Plane(0.28f, 1.4f, 0.36f, 0.72f, 1.7f, 0.84f);
+        var face = s.On("+z").Cut(0.09f, 0.05f, 0.35f, 0.25f, 0.04f);
+        face.Disc(0.16f, 0.15f, 0.05f, 0.018f, WHT).Ring(0.16f, 0.15f, 0.05f, 0.062f, 0.03f).Bar(0.16f, 0.15f, 0.19f, 0.18f, 0.01f, 0.006f, 0.025f).Rod(false, 0.29f, 0.02f, 0.01f, 0.05f, 0.25f, LT).Pad(0.265f, 0.12f, 0.315f, 0.16f, 0.033f, MID);
+        s.Frustum(1, 0.5f, 0.64f, 0.07f, 0.07f, 1.3f, 1.4f, MID, 22);
+        s.Frustum(1, 0.5f, 0.64f, 0.11f, 0.11f, 1.7f, 1.88f, MID, 24);
+        s.Finely(() =>
+        {
+            s.Frustum(1, 0.5f, 0.64f, 0.032f, 0.052f, 1.22f, 1.3f, LT, 18);
+            s.Frustum(1, 0.5f, 0.64f, 0.016f, 0.016f, 1.1f, 1.22f, DK, 10);
+            for (int i = 0; i < 3; i++) s.Frustum(1, 0.5f, 0.64f, 0.024f, 0.024f, 1.115f + 0.03f * i, 1.13f + 0.03f * i, LT, 6);          // the cutter's teeth
+            for (int i = 0; i < 6; i++) s.Frustum(1, 0.5f, 0.64f, 0.122f, 0.122f, 1.715f + 0.024f * i, 1.725f + 0.024f * i, DK, 24);
+            s.Frustum(1, 0.5f, 0.64f, 0.08f, 0.06f, 1.88f, 1.91f, DK, 24);
+            s.Frustum(0, 1.52f, 0.56f, 0.035f, 0.035f, 0.72f, 0.79f, DK, 14);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = 0.5f + MathF.Tau * i / 3, y = MathF.Cos(a), z = MathF.Sin(a);
+                s.Strut(new Vector3(0.77f, 1.52f, 0.56f), new Vector3(0.83f, 1.52f + 0.16f * y, 0.56f + 0.16f * z), 0.01f, 0.01f, LT, 10);
+                s.Strut(new Vector3(0.83f, 1.52f + 0.15f * y, 0.56f + 0.15f * z), new Vector3(0.84f, 1.52f + 0.19f * y, 0.56f + 0.19f * z), 0.02f, 0.02f, DK, 12);
+            }
+        });
+        s.Hose(0.012f, WHT, 0.06f, (0.36f, 1.25f, 0.36f), (0.36f, 1.25f, 0.6f), (0.46f, 1.13f, 0.635f));                             // coolant on the cut
+
+        // The bar it is carried by, on the column's top.
+        s.Face("+y", "its motor, its carrying bar");
+        foreach (float x in new[] { 0.32f, 0.62f }) s.Box(x, 1.8f, 0.19f, x + 0.06f, 1.95f, 0.25f, DK);
+        s.Frustum(0, 1.95f, 0.22f, 0.03f, 0.03f, 0.14f, 0.86f, LT, 18);
+        s.Finely(() => { foreach (float x in new[] { 0.15f, 0.69f }) s.Frustum(0, 1.95f, 0.22f, 0.042f, 0.042f, x, x + 0.16f, DK, 18); });
+    }
+
+    /// <summary>A handwheel: its rim, hub, two spokes and grip, along an axis (0 x, 2 z) from where its shaft comes out to its outer face.</summary>
+    static void Wheel(Sheet s, int axis, float c0, float c1, float r, float t0, float t1)
+    {
+        float w = t1 - t0;
+        s.Frustum(axis, c0, c1, r * 0.22f, r * 0.22f, t0, t1, LT, 10);
+        Vector3 P(float a, float o, float t) => axis == 0 ? new(t, c0 + o * MathF.Cos(a), c1 + o * MathF.Sin(a)) : new(c0 + o * MathF.Cos(a), c1 + o * MathF.Sin(a), t);
+        for (int i = 0; i < 16; i++) s.Strut(P(MathF.Tau * i / 16, r, t1 - 0.4f * w), P(MathF.Tau * (i + 1) / 16, r, t1 - 0.4f * w), r * 0.14f, r * 0.14f, LT, 8);
+        for (int i = 0; i < 3; i++) s.Strut(P(MathF.Tau * i / 3, r * 0.15f, t1 - 0.4f * w), P(MathF.Tau * i / 3, r, t1 - 0.4f * w), r * 0.1f, r * 0.1f, LT, 8);
+        s.Strut(P(0.7f, r, t1 - 0.4f * w), P(0.7f, r, t1 + 0.3f * w), r * 0.16f, r * 0.16f, DK, 10);
     }
 }
