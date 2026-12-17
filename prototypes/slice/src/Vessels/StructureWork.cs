@@ -103,7 +103,7 @@ public sealed class StructureWork
         bool mow = part.Work == "mow";
         int across = mow ? Math.Max(1, t.Size.X) : 1;
         float drop = mow ? mid.Y - Zone.Grounds.Natural(mid.X, mid.Z) - RowGap * 0.5f : 0f;
-        int down = Math.Clamp((int)MathF.Ceiling(drop / RowGap), 0, MaxRows);
+        int down = Math.Clamp((int)MathF.Ceiling(drop / RowGap), 0, MaxRows + (int)(t.Size.Y * cell * 0.5f / RowGap)); // (from its middle)
         float gap = down > 0 ? MathF.Min(RowGap, drop / down) : 0f;
         for (int i = 0; i < across; i++)
         {
@@ -113,7 +113,7 @@ public sealed class StructureWork
         }
     }
 
-    /// <summary>A harvester's rays under its blades: half a metre apart, at most six rows down (3 m: a person under a hover rig).</summary>
+    /// <summary>A harvester's rays under its blades, whatever its height: half a metre apart, at most six rows down (3 m: a person under a hover rig).</summary>
     const float RowGap = 0.5f;
     const int MaxRows = 6;
 
@@ -245,7 +245,7 @@ public sealed class StructureWork
                 if (c.Dead && c.Species.Id == CharacterModel.Sleeper.Id) continue;
                 Vector3 mid = c.Dead ? Carcass.At(Zone, c) : patch.FromPatch(c.Position), d = mid - face;
                 float along = d.Dot(ahead), r = c.Radius;
-                if (along < -0.5f - r || along > part.Reach + r || MathF.Abs(d.Dot(across)) > half + r || d.Dot(up) > high || d.Dot(up) < -MaxRows * RowGap - r) continue;
+                if (along < -0.5f - r || along > part.Reach + r || MathF.Abs(d.Dot(across)) > half + r || d.Dot(up) > high || d.Dot(up) < -high - MaxRows * RowGap - r) continue;
                 if (!_struck.Add(c)) continue;
                 if (c.Dead) Consume(c, part.Consume);
                 else Hurt(c, by, living, mid);

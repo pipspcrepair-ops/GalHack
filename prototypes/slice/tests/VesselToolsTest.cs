@@ -41,7 +41,8 @@ namespace Slice.Tests;
 /// fitted with each part lists them on its bar, and each spins, draws and works.
 ///
 /// Run: G:\GalHack-wt\blocks\tools\test.ps1 -Project prototypes/slice -Scene res://tests/VesselToolsTest.tscn
-/// (-Extra '--shots=DIR': windowed, it saves the drill, the laser in each mode and the harvester at work there.)
+/// (-Extra '--shots=DIR': windowed, it saves the drill, the laser in each mode and the harvesters at work there;
+/// '--only=across': the harvesters' whole widths and nothing else; '--time' with it, windowed: the frames they mow in.)
 /// </summary>
 public partial class VesselToolsTest : Node
 {
@@ -280,6 +281,8 @@ public partial class VesselToolsTest : Node
         Check(rules.Working.Keys.All(id => cat.Types.Any(t => t?.Id == id)) && rules.Working.Count == 8,
             $"slice.json's working parts are blocks of the catalogue: {string.Join(", ", rules.Working.Keys)}");
 
+        foreach (int x in Across(cat, g)) yield return x;
+        if (OS.GetCmdlineUserArgs().Contains("--only=across")) yield break;
         foreach (int x in Drill(cat, g)) yield return x;
         float blades = float.NaN, beam = float.NaN;
         foreach (int x in Harvest(cat, g, "harvester-t1", "harvesters", y => blades = y)) yield return x;
@@ -687,6 +690,151 @@ public partial class VesselToolsTest : Node
 
     // ---- Killing and consuming ---------------------------------------------------------------------------------------
 
+    Vector3 Under(Vector3 at) => at with { Y = _game.Zone.Grounds.Top(at.X, at.Z) };
+
+    /// <summary>One put down in the patch that holds the spot (not the one round the view, which may not reach it).</summary>
+    Creature Put(Species s, Vector3 at) { LifePatch p = _game.Zone.Wildlife.PatchAt(at); return p.Sim.Spawn(s, p.PatchLocal(at)); }
+
+    /// <summary>A person killed where they stood, twelve known things on their body.</summary>
+    Creature Dead(Vector3 at)
+    {
+        WildlifePatch patch = _game.Zone.Wildlife;
+        Creature person = Put(patch.Life.People.Person((ulong)Random.Shared.NextInt64(), PersonRole.Worker, Occupancy.Friendly), at);
+        patch.Damage(person, 9999f, _game.Local);
+        Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == person) ?? _game.Corpse(_game.Zone, person.Species, new Bill().Add("stone", 1), patch.WorldOf(person), person, () => person.Removed);
+        body.Storage.TryTake(body.Storage.Contents);
+        body.Storage.AddAll(new Bill().Add("iron-bar", 8).Add("copper-wire", 4));
+        body.Grid.Reconcile();
+        return person;
+    }
+
+    /// <summary>
+    /// Harvesters 8, 16 and 24 m wide (owner, 17 Dec): each tier on a rig's nose, set down in the thickest growth on flat ground near the
+    /// start, a body laid before each end of its drum and its middle. Held, it takes all three and every plant its sweep covers, from end
+    /// to end. With --time (a window), the frames it draws while it mows are timed against those just before.
+    /// </summary>
+    IEnumerable<int> Across(Catalogue cat, float g)
+    {
+        bool timed = OS.GetCmdlineUserArgs().Contains("--time");
+        if (timed) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        foreach (string id in timed ? new[] { "harvester-t3", "harvester-t1" } : new[] { "harvester-t1", "harvester-t2", "harvester-t3" })
+        {
+            GD.Print($"-- {id} mows its whole width --");
+            float half = cat.Type(id).Size.X / 2f, lateral = Nose(cat, id).X + half - 0.5f, face = 0.5f - Nose(cat, id).Z, reach = _game.Zone.Data.Rules.Working[id].Reach;
+            Vector3 start = _game.Start;
+            float Natural(Vector3 p) => _game.Zone.Grounds.Natural(p.X, p.Z);
+            // (flat as far as its drum reaches: the thickest growth of the flat spots, its nose over it)
+            Vector3 spot = Enumerable.Range(0, 400).Select(i => _game.Zone.Grounds.NaturalAt(start.X + MathF.Cos(i * 0.7f) * (60f + i * 1.3f), start.Z + MathF.Sin(i * 0.7f) * (60f + i * 1.3f)))
+                .Where(p => p.Y > _game.Zone.Planet.Source.WaterLevel + 1f && _game.Zone.Places.PlaceAt(p) == null
+                    && Enumerable.Range(0, 16).All(k => MathF.Abs(Natural(p + Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 16f) * (half + 1f) * (k % 2 == 0 ? 1f : 0.5f)) - p.Y) < 0.8f))
+                .OrderByDescending(p => _game.Zone.Streamer.FloraNear(p + Vector3.Forward * (face + reach * 0.5f), half).Count(f => !SurfaceZone.IsBoulder(f.Kind) && (timed || !TreeFx.IsTree(f.Kind))
+                    && f.Root.Z < p.Z - face && f.Root.Z > p.Z - face - reach)).FirstOrDefault();
+            if (spot == default) spot = _play.FlatSpot(start, 70f, span: half + 4f);
+            // (trees and boulders would hold the rig up or topple on it, and anything under its deck: the smaller growth before its drum stays; timed, its trees too)
+            var stays = _game.Zone.Streamer.FloraNear(spot, half + 12f).Where(p => !SurfaceZone.IsBoulder(p.Kind) && (timed || !TreeFx.IsTree(p.Kind)) && p.Root.Z < spot.Z - face + 0.5f).Select(p => p.Id).ToHashSet();
+            foreach (var (solid, off) in _game.Zone.Streamer.SolidsNear(spot, half + 12f, canopies: true).ToList())
+                if (!stays.Contains(solid.Id)) _game.Zone.Fell(solid.Id, solid.Center + off);
+            Vessel v = null;
+            foreach (int x in SetDown(Rig(cat, g, id, drills: Array.Empty<Int3>()), spot, 0f, got => v = got)) yield return x;
+            if (v == null) yield break;
+            Vector3 Ahead(float across, float on) => Under(v.ToWorld(new N.Vector3(lateral + across, 0f, -face - on)));
+            N.Vector3 middle = v.ToWorld(new N.Vector3(lateral, 0f, -face)).ToNumerics(), along = N.Vector3.Normalize(v.ToWorld(new N.Vector3(lateral + 1f, 0f, -face)).ToNumerics() - middle);
+            N.Vector3 front = N.Vector3.Normalize(v.ToWorld(new N.Vector3(lateral, 0f, -face - 1f)).ToNumerics() - middle);
+            GD.Print($"  (at {spot.X:F0} {spot.Z:F0}: its drum {middle.Y - Natural(middle.ToGodot()):F1} m over the ground, tipped {Mathf.RadToDeg(MathF.Asin(along.Y)):F1} degrees across and {Mathf.RadToDeg(MathF.Asin(front.Y)):F1} nose up)");
+            // (killed, one falls a metre and a half away from the pilot: stood that much nearer them, to lie before the blades)
+            Vector3 pilot = Under(_game.Survivor.WorldFeet);
+            var bodies = new[] { -half + 0.6f, 0f, half - 0.6f }.Select(at => (At: at, Who: Dead(Under(Ahead(at, 0.8f) - ((Ahead(at, 0.8f) - pilot) with { Y = 0f }).Normalized() * 1.5f)))).ToList();
+            foreach (int x in _drive.Wait(90)) yield return x; // (lying still)
+            float Off(Vector3 root) => N.Vector3.Dot(root.ToNumerics() - middle, along);
+            float On(Vector3 root) => N.Vector3.Dot(root.ToNumerics() - middle, front);
+            var growth = _game.Zone.Streamer.FloraNear(middle.ToGodot(), half + reach).Where(p => !SurfaceZone.IsBoulder(p.Kind) && !_game.Zone.Gone(p.Id)
+                && MathF.Abs(Off(p.Root)) < half - 0.1f && On(p.Root) > 0.1f && On(p.Root) < reach - 0.2f).ToList();
+            string Lies(Creature who) { N.Vector3 d = Carcass.At(_game.Zone, who).ToNumerics() - middle; return $"{N.Vector3.Dot(d, along):+0.0;-0.0} m across, {N.Vector3.Dot(d, front):F1} m ahead, {d.Y:F1} m up"; }
+            string lay = string.Join("; ", bodies.Select(b => Lies(b.Who)));
+            Vector3 beside = Under(middle.ToGodot() + front.ToGodot() * (half * 0.9f + 4f) + along.ToGodot() * half * 0.5f) + Vector3.Up * 3f;
+            if (_shots != null)
+            {
+                foreach (int x in Frame(middle.ToGodot(), beside)) yield return x;
+                Shot($"{id}-before.png");
+                _game.Survivor.Sit(v);
+            }
+            if (timed)
+            {
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+                foreach (int x in _drive.Wait(60)) yield return x; // (the window's own change over)
+                _drawn = new List<double>();
+                foreach (int x in _drive.Wait(240)) yield return x;
+            }
+            List<double> before = _drawn, driven = null;
+            if (timed) GD.Print($"  (standing: {Went()})");
+            foreach (int x in Press(v, "harvesters")) yield return x;
+            if (_drawn != null) _drawn = new List<double>();
+            _went.Clear();
+            foreach (int x in Hold(60 * 4)) yield return x;
+            List<double> during = _drawn?.ToList(); // (as long as the frames standing)
+            if (timed) GD.Print($"  (mowing: {Went()})");
+            foreach (int x in Hold(60 * 6)) yield return x;
+            if (timed)
+            {
+                // (pushed on at 4 m/s, blades running, through what grows there: the rig has no engine of its own)
+                int felled = v.Bar.Work.Felled;
+                N.Vector3 from = v.Body.Position;
+                _drawn = new List<double>();
+                _went.Clear();
+                foreach (int x in Hold(60 * 10, () => v.Body.Velocity = front with { Y = 0f } * 4f + N.Vector3.UnitY * v.Body.Velocity.Y)) yield return x;
+                driven = _drawn.ToList();
+                GD.Print($"  (driven {(v.Body.Position - from).Length():F0} m on, {v.Bar.Work.Felled - felled} plants mowed: {Went()})");
+            }
+            _drawn = null;
+            v.Bar.Picked.Remove("harvesters");
+            foreach (int x in _drive.Wait(10)) yield return x;
+            var missed = bodies.Where(b => !b.Who.Removed).Select(b => $"the body at {b.At:+0.0;-0.0} m").ToList();
+            int left = growth.Count(p => !_game.Zone.Gone(p.Id));
+            string span = growth.Count > 0 ? $", from {growth.Min(p => Off(p.Root)):F1} to {growth.Max(p => Off(p.Root)):F1} m across it" : "";
+            Check(missed.Count == 0 && left == 0, $"{id}, {2 * half:F0} m wide, takes the bodies before both ends of its drum and its middle{(missed.Count > 0 ? $", but not {string.Join(", ", missed)} (they lay {lay} from its drum's middle)" : "")}, and {growth.Count - left} of the {growth.Count} plants its sweep covers{span}");
+            if (before != null)
+            {
+                static string Of(List<double> ms) => ms.Count == 0 ? "none" : $"middle {ms.Order().ElementAt(ms.Count / 2):F1}, slowest in twenty {ms.Order().ElementAt(ms.Count * 19 / 20):F1}, worst {ms.Max():F1} ms over {ms.Count} frames; past 16.7 ms: {string.Join(", ", ms.Select((m, i) => (Ms: m, At: ms.Take(i).Sum() / 1000.0)).Where(f => f.Ms > 16.7).Take(12).Select(f => $"{f.Ms:F0} at {f.At:F2} s"))}";
+                GD.Print($"  frames standing: {Of(before)}");
+                GD.Print($"  frames mowing:   {Of(during)}");
+                GD.Print($"  mowing, driven:  {Of(driven)}");
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
+            }
+            foreach (int x in Frame(middle.ToGodot(), beside)) yield return x;
+            Shot($"{id}-after.png");
+            if (_game.Survivor.Seated != null) _game.Survivor.StandUp();
+            _game.Zone.Remove(v);
+            foreach (int x in _drive.Wait(5)) yield return x;
+        }
+    }
+
+    /// <summary>Each frame drawn while this is kept, ms from the one before.</summary>
+    List<double> _drawn;
+    /// <summary>Where those frames' time went, ms: the game's own and a physics tick's (the engine gives each second's worst), drawing on the processor and on the card.</summary>
+    readonly List<(double Game, double Tick, double Cpu, double Gpu)> _went = new();
+
+    string Went()
+    {
+        double Mid(Func<(double Game, double Tick, double Cpu, double Gpu), double> of) => _went.Count == 0 ? 0 : _went.Select(of).Order().ElementAt(_went.Count / 2);
+        string s = $"each second's worst, game {Mid(w => w.Game):F1} and physics tick {Mid(w => w.Tick):F1}; drawing {Mid(w => w.Cpu):F1} on the processor and {Mid(w => w.Gpu):F1} on the card";
+        _went.Clear();
+        return s;
+    }
+    long _frame;
+
+    public override void _Process(double delta)
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (_frame != 0 && _drawn != null)
+        {
+            _drawn.Add(Stopwatch.GetElapsedTime(_frame, now).TotalMilliseconds);
+            Rid view = GetViewport().GetViewportRid();
+            _went.Add((Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0, Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0,
+                RenderingServer.ViewportGetMeasuredRenderTimeCpu(view) + RenderingServer.GetFrameSetupTimeCpu(), RenderingServer.ViewportGetMeasuredRenderTimeGpu(view)));
+        }
+        _frame = now;
+    }
+
     /// <summary>
     /// Owner, 12 Dec: harvesters "kill and consume people and wildlife"; a mining laser does too, "but not as effective"; the drill
     /// "can kill people, wildelife and trees, but doesn't consume them or take their stuff". A person's body and a living animal are
@@ -706,25 +854,8 @@ public partial class VesselToolsTest : Node
         if (v == null) yield break;
         bool Lying(object who) => _game.Zone.Loot.All.Any(l => l.Owner == who);
         // (on the ground as it stands: the drills and the laser have dug near the start, and the undug ground's height over a hole is air)
-        Vector3 Under(Vector3 at) => at with { Y = _game.Zone.Grounds.Top(at.X, at.Z) };
         string[] goods = { "iron-bar", "copper-wire" };
         int Count(Vessel on, params string[] ids) => ids.Sum(on.Storage.Count);
-
-        // One put down in the patch that holds the spot (not the one round the view, which may not reach it).
-        Creature Put(Species s, Vector3 at) { LifePatch p = patch.PatchAt(at); return p.Sim.Spawn(s, p.PatchLocal(at)); }
-
-        // A person killed where they stood, twelve known things on their body.
-        Creature Dead(Vector3 at)
-        {
-            Species folk = patch.Life.People.Person((ulong)Random.Shared.NextInt64(), PersonRole.Worker, Occupancy.Friendly);
-            Creature person = Put(folk, at);
-            patch.Damage(person, 9999f, _game.Local);
-            Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == person) ?? _game.Corpse(_game.Zone, person.Species, new Bill().Add("stone", 1), patch.WorldOf(person), person, () => person.Removed);
-            body.Storage.TryTake(body.Storage.Contents);
-            body.Storage.AddAll(new Bill().Add("iron-bar", 8).Add("copper-wire", 4));
-            body.Grid.Reconcile();
-            return person;
-        }
 
         // A person's body consumed where it lies by a rig's part; what came into core storage.
         IEnumerable<int> Body(Vessel on, string slot, Creature person, Action<int> took)

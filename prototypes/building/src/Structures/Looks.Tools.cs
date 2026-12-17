@@ -146,31 +146,50 @@ public static partial class Looks
         SalvageEnd(s, W, W / 2, H / 2, D / 2, D);
     }
 
-    /// <summary>What turns a harvester's shaft, seen in its back: a chain (T1), a gearbox with a shaft to both arms (T2), or a motor each side of one gear (T3).</summary>
-    static void Drive(Sheet s, int tier, float W, float H)
+    /// <summary>
+    /// What turns a harvester's shaft, seen in its back: a motor driving a chain to each end (T1), gearboxes on one shaft to both arms (T2),
+    /// or a motor each side of one gear behind every drum (T3).
+    /// </summary>
+    static void Drive(Sheet s, int tier, float W, float H, int drums)
     {
         float c = H / 2;
+        Sheet.Side back = s.On("-z", tier switch { 1 => "a chain to each end", 2 => "gearboxes on one long shaft", _ => "two motors on every gear" });
         if (tier == 1)
         {
-            s.On("-z", "its chain, two sprockets").Cut(0.2f, 0.12f, W - 0.2f, H - 0.12f, 0.08f).Belt(0, 0.04f, 0.055f, LT, (0.62f, c, 0.24f), (2.3f, c, 0.15f)).Disc(0.62f, c, 0.245f, 0.04f, MID, 20).Disc(2.3f, c, 0.155f, 0.04f, MID, 14)
-                .Disc(0.62f, c, 0.08f, 0.07f, DK, 6).Disc(2.3f, c, 0.06f, 0.07f, DK, 6).Pad(1.2f, c - 0.1f, 1.75f, c + 0.1f, 0.05f);
+            Sheet.Rec run = back.Cut(0.2f, 0.12f, W - 0.2f, H - 0.12f, 0.08f);
+            foreach (int k in new[] { -1, 1 })
+            {
+                float far = W / 2 + k * (W / 2 - 0.62f), near = W / 2 + k * 0.62f, mid = (far + near) / 2;
+                run.Belt(0, 0.04f, 0.055f, LT, (far, c, 0.24f), (near, c, 0.15f)).Disc(far, c, 0.245f, 0.04f, MID, 20).Disc(near, c, 0.155f, 0.04f, MID, 14)
+                    .Disc(far, c, 0.08f, 0.07f, DK, 6).Disc(near, c, 0.06f, 0.07f, DK, 6);
+                foreach (float u in new[] { mid - 0.75f, mid + 0.45f }) run.Pad(u, c - 0.07f, u + 0.3f, c + 0.07f, 0.05f);
+            }
+            run.Pad(W / 2 - 0.3f, 0.2f, W / 2 + 0.3f, H - 0.2f, 0.06f);
             return;
         }
+        float span = W / drums;
         if (tier == 2)
         {
-            Sheet.Rec box = s.On("-z", "its gearbox, a shaft to both arms").Cut(0.2f, 0.2f, W - 0.2f, H - 0.2f, 0.2f).Rod(true, c, 0.14f, 0.1f, 0.6f, W - 0.6f, LT).Stand(Octagon(W / 2 - 0.55f, 0.45f, W / 2 + 0.55f, 1.55f, 0.25f), DK, false, 0.12f)
-                .Disc(W / 2, c, 0.36f, 0.16f, MID).Disc(W / 2, c, 0.15f, 0.185f, LT, 6);
+            Sheet.Rec box = back.Cut(0.2f, 0.2f, W - 0.2f, H - 0.2f, 0.2f).Rod(true, c, 0.14f, 0.1f, 0.6f, W - 0.6f, LT);
+            for (int i = 0; i < drums; i++)
+            {
+                float mid = span * (i + 0.5f);
+                box.Stand(Octagon(mid - 0.55f, 0.45f, mid + 0.55f, 1.55f, 0.25f), DK, false, 0.12f).Disc(mid, c, 0.36f, 0.16f, MID).Disc(mid, c, 0.15f, 0.185f, LT, 6);
+                foreach (float u in new[] { mid - 1.8f, mid + 1.8f }) box.Pad(u - 0.09f, 0.2f, u + 0.09f, H - 0.2f, 0.187f);
+            }
             foreach (float u in new[] { 0.72f, W - 0.72f }) box.Disc(u, c, 0.42f, 0.09f).Disc(u, c, 0.24f, 0.165f, MID).Bolts(u, c, 0.33f, 8, 0.035f, 0.12f);
-            foreach (float u in new[] { 1.45f, W - 1.45f }) box.Pad(u - 0.09f, 0.2f, u + 0.09f, H - 0.2f, 0.187f);
             return;
         }
-        Sheet.Rec bay = s.On("-z", "a motor each side of one gear").Cut(0.3f, 0.45f, W - 0.3f, H - 0.45f, 0.29f).Gear(W / 2, c, 0.72f, 0.1f, 28, 0.14f).Disc(W / 2, c, 0.4f, 0.19f, DK).Disc(W / 2, c, 0.16f, 0.25f, LT, 6).Bolts(W / 2, c, 0.28f, 6, 0.04f, 0.22f);
-        foreach (int k in new[] { -1, 1 })
+        for (int i = 0; i < drums; i++)
         {
-            float Out(float far) => W / 2 + k * far;
-            (float, float) Span(float a, float b) => (MathF.Min(Out(a), Out(b)), MathF.Max(Out(a), Out(b)));
-            var (m0, m1) = Span(1.45f, 2.95f); var (j0, j1) = Span(0.86f, 1.45f);
-            bay.Finned(true, c, 0.5f, 0.4f, 0.46f, m0, m1, 9, 0.07f).Rod(true, c, 0.28f, 0.16f, j0, j1, LT).Pad(m0 + 0.2f, 0.45f, m0 + 0.42f, 1.2f, 0.2f).Pad(m1 - 0.42f, 0.45f, m1 - 0.2f, 1.2f, 0.2f);
+            float mid = span * (i + 0.5f);
+            Sheet.Rec bay = back.Cut(mid - span / 2 + 0.4f, 0.45f, mid + span / 2 - 0.4f, H - 0.45f, 0.29f).Gear(mid, c, 0.72f, 0.1f, 28, 0.14f).Disc(mid, c, 0.4f, 0.19f, DK).Disc(mid, c, 0.16f, 0.25f, LT, 6).Bolts(mid, c, 0.28f, 6, 0.04f, 0.22f);
+            foreach (int k in new[] { -1, 1 })
+            {
+                (float, float) Span(float near, float far) => k > 0 ? (mid + near, mid + far) : (mid - far, mid - near);
+                var (m0, m1) = Span(1.65f, 3.25f); var (j0, j1) = Span(0.86f, 1.65f);
+                bay.Finned(true, c, 0.5f, 0.4f, 0.46f, m0, m1, 9, 0.07f).Rod(true, c, 0.28f, 0.16f, j0, j1, LT).Pad(m0 + 0.2f, 0.45f, m0 + 0.42f, 1.2f, 0.2f).Pad(m1 - 0.42f, 0.45f, m1 - 0.2f, 1.2f, 0.2f);
+            }
         }
     }
 
@@ -179,7 +198,8 @@ public static partial class Looks
     /// from the plate to a bearing that holds the shaft. Nothing walls the ends or the top. Every drum, wheel and disc carries
     /// raked cutting blades round its rim (owner, 12 Dec), inside the box; B's wheels and C's discs stand close (owner, 12 Dec:
     /// "With the harvest blades, B and C should be more dense with wheels"). One look per tier (owner, 17 Dec): T1 bladed rings on a drum,
-    /// turned by a chain; T2 bladed hub wheels on a shaft, turned through a gearbox; T3 toothed saw discs, turned by two motors.
+    /// T2 bladed hub wheels on a shaft, T3 toothed saw discs. 8, 16 and 24 m wide (owner, 17 Dec): a drum to every 8 m, an arm with
+    /// its bearing between one and the next.
     /// </summary>
     static void Harv(Sheet s, float W, float H, float D, int tier)
     {
@@ -188,17 +208,23 @@ public static partial class Looks
         s.Rect("+y", 0.15f, 0.03f, W - 0.15f, 0.06f, VIO);
         for (int i = 0; i < (int)m; i++) s.Rect("+y", 0.15f + i * 0.24f, pl - 0.1f, 0.28f + i * 0.24f, pl - 0.07f, 0xf2f2f2); // tier bars along the plate's top
         var arm = new[] { (0.1f * m, pl), (cy - 0.5f * big, cz - 0.1f * big), (cy, cz + 0.5f * big), (cy + 0.5f * big, cz - 0.1f * big), (0.9f * m, pl) };
-        Drive(s, tier, W, H);
-        s.Coat = true; s.Prism(arm, 0, ak, HOUSE); s.Coat = false; s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, 0, ak, DP, 16, keep: 0);                 // far arm and its bearing
+        s.Warn(W - ak - 0.1f, (cy + big + H) / 2, 0.8f * (H - cy - big), HOUSE); // over the blades, where they are faced
+        int drums = Math.Max(1, (int)MathF.Round(W / 8f));
+        Drive(s, tier, W, H, drums);
+        // An arm at each end and one between every two drums, each with its bearing.
+        float[] arms = Enumerable.Range(0, drums + 1).Select(i => i == 0 ? 0f : i == drums ? W - ak : W * i / drums - ak / 2).ToArray();
+        for (int i = 0; i <= drums; i++)
+        {
+            s.Coat = true; s.Prism(arm, arms[i], arms[i] + ak, HOUSE); s.Coat = false;
+            s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, arms[i], arms[i] + ak, DP, 16, glowCap: i == drums ? VIO : null, keep: i == drums ? arms[i] : 0);
+        }
         // The far bearing's cap, let into the arm round the shaft.
         Sheet.Rec cap = s.Face("-x", "the shaft's bearing cap").Hole(cz, cy, 0.22f * big, 0.5f * ak).Disc(cz, cy, 0.15f * big, 0.2f * ak, MID).Disc(cz, cy, 0.06f * big, 0.42f * ak, LT, 6);
         cap.Bolts(cz, cy, 0.11f * big, 2 + 2 * tier, 0.018f * big, 0.3f * ak);
         s.Face("+x", "its lit hub");
         string drum = tier switch { 1 => "bladed rings", 2 => "bladed wheels", _ => "saw discs" };
         s.Face("+z", drum); s.Face("+y", $"{drum}, its tier"); s.Face("-y", $"{drum}, from below");
-        float run = W - 2 * ak, p = tier switch { 1 => 0.22f + 0.14f * m, 2 => 0.2f + 0.1f * m, _ => 0.18f + 0.1f * m };
-        int cnt = (int)((run - 0.1f * m) / p);
-        var teeth = Enumerable.Range(0, cnt).Select(k => ak + (run - (cnt - 1) * p) / 2 - 0.2f * p + p * k).ToArray();
+        float p = tier switch { 1 => 0.22f + 0.14f * m, 2 => 0.2f + 0.1f * m, _ => 0.18f + 0.1f * m };
         s.Moving = PartMotion.Spin(s.Point(0, cy, cz), s.Axis(0), 3f);
         void Blades(float x0, float x1, float r0, int n, float ph = 0)
         {
@@ -211,23 +237,21 @@ public static partial class Looks
             }
             s.Fine = false;
         }
-        if (tier == 1)
+        // Each drum's shaft, and its rings, wheels or discs round it: how thick along it, their rim, the blades on it.
+        var (shaft, rim, thick, steps, n, turn) = tier switch { 1 => (0.6f, 0.8f, 0.4f, 14, 10, 0.3f), 2 => (0.3f, 0.55f, 0.08f, 16, 6, 0.5f), _ => (0.25f, 0.84f, 0.16f, 18, 16, 0f) };
+        for (int d = 0; d < drums; d++)
         {
-            s.Drum(0, cy, cz, ak, W - ak, 0.6f * big, 0.8f * big, teeth, 0.4f * p, DK, 0xc8ccd4);
-            for (int i = 0; i < teeth.Length; i++) Blades(teeth[i], teeth[i] + 0.4f * p, 0.78f * big, 10, i * 0.3f);
-        }
-        else if (tier == 2)
-        {
-            s.Drum(0, cy, cz, ak, W - ak, 0.3f * big, 0.55f * big, teeth.Select(t => t + 0.1f * p).ToArray(), 0.08f * p, DK, 0x8b93a3, 16);
-            for (int i = 0; i < teeth.Length; i++) Blades(teeth[i] + 0.1f * p, teeth[i] + 0.18f * p, 0.53f * big, 6, i * 0.5f);
-        }
-        else
-        {
-            s.Drum(0, cy, cz, ak, W - ak, 0.25f * big, 0.84f * big, teeth.Select(t => t + 0.12f * p).ToArray(), 0.16f * p, DK, 0xc8ccd4, 18);
-            foreach (float t in teeth) Blades(t + 0.12f * p, t + 0.28f * p, 0.82f * big, 16);
+            float x0 = arms[d] + ak, x1 = arms[d + 1], run = x1 - x0;
+            int cnt = (int)((run - 0.1f * m) / p);
+            s.Frustum(0, cy, cz, shaft * big, shaft * big, x0, x1, DK, steps);
+            for (int i = 0; i < cnt; i++)
+            {
+                float at = x0 + (run - (cnt - 1) * p - thick * p) / 2 + p * i;
+                s.Fine = true; s.Frustum(0, cy, cz, rim * big, rim * big, at, at + thick * p, tier == 2 ? 0x8b93a3u : 0xc8ccd4u, steps); s.Fine = false;
+                Blades(at, at + thick * p, (rim - 0.02f) * big, n, i * turn);
+            }
         }
         s.Moving = null;
-        s.Coat = true; s.Prism(arm, W - ak, W, HOUSE); s.Coat = false; s.Frustum(0, cy, cz, 0.3f * big, 0.3f * big, W - ak, W, DP, 16, glowCap: VIO, keep: W - ak);
     }
 
     /// <summary>A mining laser's mode lights on the last box's face: violet lit in mine mode, green lit in repair (its block's other mode), the other dark.</summary>
