@@ -137,20 +137,32 @@
       {"id": "a", "name": "A", "look": "fold-b"},
       {"id": "b", "name": "B", "look": "fold-c", "was": ["c"]}
     ],
-    "shield": [
-      {"id": "a", "name": "A", "look": "shield-a"},
-      {"id": "b", "name": "B", "look": "shield-b"},
-      {"id": "c", "name": "C", "look": "shield-c"}
+    "shield-t1": [
+      {"id": "a", "name": "A", "look": "shield-t1", "was": ["b", "c"]}
     ],
-    "scanner": [
-      {"id": "a", "name": "A", "look": "scanner-a"},
-      {"id": "b", "name": "B", "look": "scanner-b"},
-      {"id": "c", "name": "C", "look": "scanner-c"}
+    "shield-t2": [
+      {"id": "a", "name": "A", "look": "shield-t2", "was": ["b", "c"]}
     ],
-    "comms": [
-      {"id": "a", "name": "A", "look": "comms-a"},
-      {"id": "b", "name": "B", "look": "comms-b"},
-      {"id": "c", "name": "C", "look": "comms-c"}
+    "shield-t3": [
+      {"id": "a", "name": "A", "look": "shield-t3", "was": ["b", "c"]}
+    ],
+    "scanner-t1": [
+      {"id": "a", "name": "A", "look": "scanner-t1", "was": ["b", "c"]}
+    ],
+    "scanner-t2": [
+      {"id": "a", "name": "A", "look": "scanner-t2", "was": ["b", "c"]}
+    ],
+    "scanner-t3": [
+      {"id": "a", "name": "A", "look": "scanner-t3", "was": ["b", "c"]}
+    ],
+    "comms-t1": [
+      {"id": "a", "name": "A", "look": "comms-t1", "was": ["b", "c"]}
+    ],
+    "comms-t2": [
+      {"id": "a", "name": "A", "look": "comms-t2", "was": ["b", "c"]}
+    ],
+    "comms-t3": [
+      {"id": "a", "name": "A", "look": "comms-t3", "was": ["b", "c"]}
     ],
     "drill": [
       {"id": "a", "name": "A", "look": "drill-a"},

@@ -17,8 +17,8 @@ public partial class BuildTest
     static readonly string[] SidesWaiting =
     {
         "light-a", "light-b", "ladder", "gyro-a", "gyro-b", "hover-a", "hover-b", "hover-c", "drill-a", "drill-b", "drill-c",
-        "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c", "scanner-a", "scanner-b", "scanner-c",
-        "comms-a", "comms-b", "comms-c", "shield-a", "shield-b", "shield-c", "solar-a", "solar-b", "solar-c", "life-support-b", "life-support-c", "cryopod",
+        "mining-laser", "mining-laser-b", "harvester-a", "harvester-b", "harvester-c",
+        "solar-a", "solar-b", "solar-c", "life-support-b", "life-support-c", "cryopod",
         "teleporter-a", "teleporter-b", "teleporter-c",
         "gun-gatling", "gun-cannon", "gun-rocket", "gun-laser", "gun-salvage", "turret-minigun", "turret-flak", "turret-pd", "turret-rocket", "turret-salvage", "turret-plasma", "turret-artillery",
         "weather-forecast", "grav-lift", "factory", "spotlight",
@@ -28,10 +28,10 @@ public partial class BuildTest
     static bool SidesKept(BlockType t) => t.IsCore || t.IsDoor || t.Living != null || t.Function is "chair" or "thruster" or "field-emitter" or "gear";
 
     /// <summary>A unit whose body stands in from its box's faces, seen round and past: it is no wall, and seals only where its shape does.</summary>
-    static bool StandsClear(BlockType t) => t.IsHealingBooth || t.Function == "constructor";
+    static bool StandsClear(BlockType t) => t.IsHealingBooth || t.Function is "constructor" or "shield";
 
-    /// <summary>Open on more than one side to the same works, seen from all round (the fold drive's crystal; owner, 16 Dec): its open sides are alike, and only its closed ones seal.</summary>
-    static bool OpenRound(BlockType t) => t.Look is "fold-a" or "fold-b";
+    /// <summary>Open on more than one side to the same works, seen from all round (the fold drive's crystal, owner, 16 Dec; an aerial on its mast, as on the approved comms sheet): its open sides are alike, and only its closed ones seal.</summary>
+    static bool OpenRound(BlockType t) => t.Look is "fold-a" or "fold-b" || t.Function is "scanner" or "comms";
 
     void TestDeviceSides()
     {
