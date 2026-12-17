@@ -21,6 +21,10 @@ public sealed record OccupancyRoll(Occupant Main, Occupant? Second = null, Shari
     /// <summary>The world theme's tags: what its people left behind, whoever is in the place now.</summary>
     public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
 
+    /// <summary>A gang or a faction has taken it by force and fights for it.</summary>
+    public bool ByForce => ByForceOf(Main) || Second is { } s && ByForceOf(s);
+    static bool ByForceOf(Occupant o) => o is Occupant.Gang or Occupant.Faction;
+
     public override string ToString() => Second is { } s ? $"{Main} and {s} ({How})" : Trace is { } t ? $"{Main}, with traces of {t}" : Main.ToString();
 }
 
@@ -168,7 +172,6 @@ public static class OccupancyLayer
     /// <summary>Who's in a place, in place of who the state put there. Runs last, on the place as decay left it.</summary>
     public static void Apply(PoiLibrary lib, PoiInstance inst, OccupancyRoll occ, Rng rng)
     {
-        inst.Occupancy = occ;
         inst.Enemies.Clear();
         var x = new Ctx { Lib = lib, Inst = inst, Nav = inst.Nav(), R = rng };
         var rooms = inst.Layout.Modules.Where(m => m.Kind is ModuleKind.Room or ModuleKind.Hall or ModuleKind.Vault or ModuleKind.Cave or ModuleKind.Corridor && m.Shape.Occupied.Count > 40).ToList();
