@@ -599,3 +599,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the geology course (18 Dec): "Here's all the lectures I could find for that course.", with five links, then 28 more and https://geoweb.uwyo.edu/geol2100/GeoTimescale.pdf, sent without words (files under https://geoweb.uwyo.edu/geol2100/)
 - On deltas (18 Dec): a fourth picture, sent without words (a beach bar and lagoon across a river mouth on a cold mountain coast)
 - On the geology course (18 Dec): "Go ahead and read the documents and draw lessons from them now"
+- On land shaped by ice (18 Dec), asked "Add land shaped by ice as a job on the list?": "Yes, add it"
