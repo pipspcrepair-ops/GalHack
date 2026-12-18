@@ -595,3 +595,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On dust storms (18 Dec): "And dust storms with the new weather can occur with strong wind over bone dry dusty regions?", then "Yes, add it"
 - On deltas (18 Dec), with a satellite picture: "here's a river delta satellite map"
 - On deltas (18 Dec): two more pictures, sent without words (a stony braided delta on a cold coast; a dry delta on Mars)
+- On deltas (18 Dec): the link https://geoweb.uwyo.edu/geol2100/Deltas.pdf, sent without words
