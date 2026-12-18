@@ -592,3 +592,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On Nick McDonald's code (18 Dec), told the weather code was off limits for want of a licence: "come the fuck on, it's not like we're doing a commercial game. At least take lessons from the code.", then "Take lessons from these, using code that's helpful"
 - On Nick McDonald's pages (18 Dec): "On a seperate note, for procgen buildings." with the Markov chain buildings post, and the wind erosion post without words
 - On fault lines (18 Dec), asked "Should squeezing fault lines raise mountains, and parting ones open rifts?": "Yes, add it"
+- On dust storms (18 Dec): "And dust storms with the new weather can occur with strong wind over bone dry dusty regions?", then "Yes, add it"
