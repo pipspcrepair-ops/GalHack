@@ -602,3 +602,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On land shaped by ice (18 Dec), asked "Add land shaped by ice as a job on the list?": "Yes, add it"
 - On mountains (18 Dec): "our mountans don't seem to get very tall"
 - On mountains (18 Dec), asked "Make the mountains taller under the same 1,060 m cap?": "No, okay. Just want I see 900m peaks are very rare"
+- On terrain lessons (18 Dec): "are the lessons we're taking even helpful?>", "well, yeah no good if these lessons can't be used in the procgen", "should an agent with higher effort have a think about our lessons in this context?", "Do it now, can carry on if it runs out"
+- On climate and terrain (18 Dec): "weather ties into terrain, so that should be accounted for too", "moisture, temperature, has big impacts in terrain and climate"
