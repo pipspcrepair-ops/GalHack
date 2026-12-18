@@ -103,11 +103,11 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 - **Captures go to the capture drive** (F:), not the code drive (3 Dec 2026).
 - **The owner's two screens**: 60 Hz at 1920x1080 and 240 Hz at 2560x1440; frame checks judge spikes over 16.7 ms at 60 Hz and even pacing at 240 Hz (15 Nov 2026).
 
-## Merging and test-build
+## Merging into main
 
-- **One branch, test-build**: every reviewed branch merges into it and it is pushed after every merge. Owner: "Yes one branch but it should be test-build" (25 Nov 2026).
+- **One branch, main**: from proto/cryo-glass's merge on, every reviewed branch is cut from main and merges into main, pushed after every merge, and test-build is removed, here and on GitHub (18 Dec 2026, owner: "then why bother having test if main is exactly the same as test?", and "Yes, remove it"; replaces 25 Nov's "Yes one branch but it should be test-build"). Until that merge, both are pushed as below. Where these docs say test-build, read main.
 - **Scan before pushing**: before a push, scan the merge for Kenney assets (`git grep -il kenney` and file names) and for private files (reference-photos, floorplan-refs, asset-notes, research PDFs, Empyrion files) (Nov 2026).
-- **Main follows test-build**: every merge pushed to test-build goes to main too, by a plain push, never forced (18 Dec 2026, owner: "Dude, we are so, so far beyond main that test might as well be main"; replaces 14 Nov's "main moves only to a build the owner played and called good"). Merges still pass their gate first. The owner plays main from G:\GalHack ("Play Latest Main.cmd" pulls it, builds and plays), so a merge not pushed to main doesn't reach them. Old failing checks are a list, not a lock (14 Nov 2026).
+- **Main gets every merge**: every merge goes to main by a plain push, never forced (18 Dec 2026, owner: "Dude, we are so, so far beyond main that test might as well be main"; replaces 14 Nov's "main moves only to a build the owner played and called good"). Merges still pass their gate first. The owner plays main from G:\GalHack ("Play Latest Main.cmd" pulls it, builds and plays), so a merge not pushed to main doesn't reach them. Old failing checks are a list, not a lock (14 Nov 2026).
 - **Moving-picture check**: pop-in, shadow flicker and frame time are checked against the last build the owner called good, with the owner's settings. Owner: "IT looks like shit taken as a whole" (14 Nov 2026).
 - **Full gate on the owner's word**: merges get only the quick gate with the task's own scenes. Owner: "Merge gates should only be 10 to 15 minutes long" and "only when I tell you" (29 Nov 2026).
 - **Item pictures follow the looks**: a job that changes an item's look or a block shader runs `tools\item-pictures.ps1` after its last merge and commits what it writes; PicturesTest is in every gate and fails otherwise (the Director, 17 Dec 2026).
