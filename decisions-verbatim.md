@@ -589,3 +589,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On streams (18 Dec): "I noticed with streams, they terminate unnaturally into rounded ends"
 - On the cryopod's shut lid (18 Dec, in the designer's session): "On the new door, is there a gap between the door and the box>" and, asked whether to set it back between the side walls, "Yes, set it back"
 - On Nick McDonald's erosion, weather and wind simulations (18 Dec): "Found a website for this guys erosion sims and procgen weather sim", "Any use, do you think?" and, asked whether to add them as references, "Yes, add them"
+- On Nick McDonald's code (18 Dec), told the weather code was off limits for want of a licence: "come the fuck on, it's not like we're doing a commercial game. At least take lessons from the code.", then "Take lessons from these, using code that's helpful"
+- On Nick McDonald's pages (18 Dec): "On a seperate note, for procgen buildings." with the Markov chain buildings post, and the wind erosion post without words
