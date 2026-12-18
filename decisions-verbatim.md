@@ -587,3 +587,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On healing steam for the healing booth (18 Dec, in the designer's session): "You don't step into the healing booth, so cryopod only"
 - On the test-build branch (18 Dec): "then why bother having test if main is exactly the same as test?", "Do we still have test branch? I thought we removed it" and, asked whether to remove it once the cryopod is in and use only main, "Yes, remove it"
 - On streams (18 Dec): "I noticed with streams, they terminate unnaturally into rounded ends"
+- On the cryopod's shut lid (18 Dec, in the designer's session): "On the new door, is there a gap between the door and the box>" and, asked whether to set it back between the side walls, "Yes, set it back"
