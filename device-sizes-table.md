@@ -238,7 +238,7 @@ One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands i
 | Core | 1×1×1 | core 1×1×1 | 1×1×1 | One core, no tiers |
 | Command chair | 1×2×3 | open cockpit 1×2×3; captain chair 1×1×1 on the large grid | 1×2×3 | The chair a structure is flown and run from. Empyrion's large-grid chair read as 1 m cells is the "far too small" chair the owner rejected, so the open cockpit's proportions are used |
 | Seats and benches | 1×1×1, many styles, picked like a construction block's shape | chairs, benches and passenger seats 1×1×1 | not built | Owner, 12 Dec: "We should have other chairs, like benches and seats that are one block with multiple styles" |
-| Cryopod | 1×3×1 | — | 1×3×1 | Owner, 25 Nov |
+| Cryopod | 1×3×1, owning the 1×3×1 in front (1×3×2 in all) | — | 1×3×1 | Owner, 25 Nov; the front column kept clear as its own, owner, 18 Dec |
 | Healing booth | 1×3×1 | medic station 2×2×1 | not built; built in F8 with the buildable cryopod | Used, not stood in (owner, 15 Dec: it "instantly replenishes all health when we interact with it"); off the tech tree, picking one up unlocks it; heals completely, some energy each use (owner, 14 Dec: "We need the healing booth. It completely heals us when we use it, using some energy each use.") |
 | Refrigeration | 1×2×1 | fridge 1×1×1 | not built | |
 | Harvester | Tiered: T1 8×1×1, T2 16×2×2, T3 24×3×3 (owner, 17 Dec; were 3, 5 and 7 wide); all mechanical, front-mounted cylindrical grinders, each tier faster and hungrier (owner, 12 Dec). Output follows volume like the other tiered devices | none: Empyrion has no grinder block; its nearest is the harvest box 2×1×1 a harvest controller fills | not built | Owner, 12 Dec |
