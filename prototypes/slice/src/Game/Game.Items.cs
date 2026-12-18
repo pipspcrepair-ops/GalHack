@@ -362,14 +362,27 @@ public partial class Game
         if (body.Seated != null) return null;
         if (body.HeldIn is { } held)
         {
+            if (body.Leaving) return null; // stepping out, eased to its front
             CryoPod holding = body.Zone.Pods.FirstOrDefault(p => p.Holder == held);
-            if (holding != null && !(body.StepsOut && holding.LetsOut(s, _sleepers))) return holding;
-            body.SetDown(holding?.Outside ?? held.At);
+            if (holding == null)
+            {
+                body.SetDown(held.At);
+                return null;
+            }
+            if (!body.StepsOut) return holding;
+            if (!holding.Open) holding.OpenLid(); // moving to step out opens its lid, and they wait till it has slid round
+            if (!holding.LetsOut(s, _sleepers)) return holding;
+            body.EaseOut(holding.Outside);
+            holding.Used(); // it shuts again shortly after
             return null;
         }
         Vector3 feet = body.WorldFeet;
         CryoPod pod = body.Zone.Pods.FirstOrDefault(p => p.StandsIn(feet) && !_sleepers.Any(o => !o.Suit.Dead && o.Body.HeldIn == p.Holder));
-        if (pod != null) body.StandIn(pod.Holder);
+        if (pod != null)
+        {
+            body.StandIn(pod.Holder);
+            pod.Used(); // it shuts behind them
+        }
         return pod;
     }
 

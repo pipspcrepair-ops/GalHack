@@ -16,7 +16,8 @@ public partial class BuildTest
         var wrong = new List<string>();
         static IEnumerable<Part> Signed(BlockType t) => t.Parts.Concat(t.Detail).Where(p => p.Finish?.Sign != null);
 
-        // Every sign a look names: in the set, and on a face of the look all over, as drawn (its mouths are cut away).
+        // Every sign a look names: in the set, and on a face of the look all over, as drawn (its mouths are cut away): a face of its own
+        // kind, opaque for a painted sign, glass for one printed in a pane (a cryopod's lid).
         int laid = 0;
         foreach (BlockType t in Looks(AllDevices))
             foreach (Part p in Signed(t))
@@ -25,7 +26,8 @@ public partial class BuildTest
                 Sign sign = p.Finish.Sign;
                 if (!SignSet.Has(sign.Name)) wrong.Add($"{Named(t)} names '{sign.Name}', which the set doesn't have");
                 N.Vector3 size = t.Size.ToVector3(), facing = p.Polygons[0].Normal;
-                var level = t.Parts.Concat(t.Detail).Where(q => q.Finish?.Sign == null && q.Style != PartStyle.Glass).SelectMany(q => q.Polygons.Select(g => (q.Window, Face: g)))
+                bool glass = p.Style == PartStyle.Glass;
+                var level = t.Parts.Concat(t.Detail).Where(q => q.Finish?.Sign == null && (q.Style == PartStyle.Glass) == glass).SelectMany(q => q.Polygons.Select(g => (q.Window, Face: g)))
                     .Where(g => N.Vector3.Dot(g.Face.Normal, facing) > 0.999f && MathF.Abs(N.Vector3.Dot(g.Face.Points[0] * size - sign.Middle, facing)) < 1e-3f).ToList();
                 const int grid = 24;
                 for (int i = 0; i <= grid; i++)
@@ -48,19 +50,20 @@ public partial class BuildTest
             {
                 BlockType look = t.Styles?[style] ?? t;
                 if (!Signed(look).Any()) continue;
-                foreach (BlockFlags stands in look.Parts.Any(p => p.OpenOnly) ? new[] { BlockFlags.None, BlockFlags.Open } : new[] { BlockFlags.None }) // a cryopod's lid carries its signs round
+                foreach (BlockFlags stands in look.Parts.Concat(look.Detail).Any(p => p.Motion is { Kind: MotionKind.Lid }) ? new[] { BlockFlags.None, BlockFlags.Open } : new[] { BlockFlags.None }) // a cryopod's lid carries its signs round
                 for (int rot = 0; rot < Orientations.Count; rot++)
                 {
                     var s = new Structure(GameData.Catalogue);
                     Block on = Building.Make(s, t, rot: rot, style: style);
                     on.Flags |= stands;
-                    var signs = Signed(look).Where(p => p.Shows(on)).Select(p => p.Finish.Sign).ToList();
+                    var signs = Signed(look).Where(p => p.DrawnOn(on)).Select(p => p.Finish.Sign).ToList();
                     s.Set(new Int3(8, 8, 8), on);
                     var area = new Dictionary<int, float>();
                     foreach (Int3 chunk in s.Chunks.Keys.ToList())
                     {
                         ChunkMeshData made = ChunkMesher.Build(s, chunk);
-                        foreach (MeshBuffers m in made.Own.Values.Prepend(made.Opaque)) // (a turret's head is drawn apart)
+                        // (a turret's head is drawn apart; a lid's panes with it; a sign in glass with the glass)
+                        foreach (MeshBuffers m in made.Own.Values.SelectMany(o => o.Panes == null ? new[] { o } : new[] { o, o.Panes }).Prepend(made.Glass).Prepend(made.Opaque))
                         for (int i = 0; i < m.Indices.Count; i += 3)
                         {
                             int a = m.Indices[i], b = m.Indices[i + 1], c = m.Indices[i + 2];

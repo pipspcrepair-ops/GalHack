@@ -88,6 +88,8 @@ public sealed class DeviceDraws
         public GeometryInstance3D[] Nodes;
         /// <summary>It is a door's leaf, drawn so far open.</summary>
         public bool Leaf;
+        /// <summary>It is a lid: drawn open as well as shut.</summary>
+        public bool Stays;
         public float Open;
         /// <summary>The clock its pieces were last turned to.</summary>
         public double Clock;
@@ -162,7 +164,7 @@ public sealed class DeviceDraws
             string name = $"Spool{at.X}_{at.Y}_{at.Z}";
             solid?.Show(this, name, _opaque);
             glass?.Show(this, name + "Glass", BlockMaterials.Glass);
-            var moving = new Moving { Leaf = own.Leaf, Nodes = new[] { solid, glass }.Where(p => p != null).Select(p => (GeometryInstance3D)p.Node).ToArray() };
+            var moving = new Moving { Leaf = own.Leaf, Stays = own.Stays, Nodes = new[] { solid, glass }.Where(p => p != null).Select(p => (GeometryInstance3D)p.Node).ToArray() };
             foreach (GeometryInstance3D n in moving.Nodes) BlockMaterials.SetAim(n, own.Aim);
             _own[at] = moving;
         }

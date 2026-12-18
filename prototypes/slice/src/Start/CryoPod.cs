@@ -42,7 +42,7 @@ public partial class CryoPod : Node3D
     public int Slot { get; private set; } = -1;
 
     /// <summary>Where a sleeper stands in it (feet, on its base) and just outside its front, in its structure's frame, m; its up there, and out of its front.</summary>
-    N.Vector3 _stand, _front, _up, _ahead;
+    N.Vector3 _stand, _front, _up, _ahead, _face;
 
     /// <summary>
     /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at its
@@ -58,7 +58,7 @@ public partial class CryoPod : Node3D
         var pod = new CryoPod
         {
             Name = "Cryopod", Vessel = v, Cell = cell, Id = id,
-            _stand = foot + up * Looks.CryopodFloor, _front = foot + front * Out, _up = up, _ahead = front,
+            _stand = foot + up * Looks.CryopodFloor, _front = foot + front * Out, _up = up, _ahead = front, _face = foot + front * 0.5f,
         };
         at.AddChild(pod);
         pod.Transform = new Transform3D(Basis.LookingAt(front.ToGodot(), up.ToGodot()), foot.ToGodot());
@@ -223,7 +223,12 @@ public partial class CryoPod : Node3D
         if (IsNodeReady()) Look();
     }
 
-    public override void _Ready() => Look();
+    public override void _Ready()
+    {
+        _lid = Open ? 1f : 0f;
+        _lidTo = System.MathF.Max(_lidTo, _lid); // (opened before it came in: it opens now)
+        Look();
+    }
 
     bool _alive;
 
@@ -261,8 +266,75 @@ public partial class CryoPod : Node3D
         foreach (Node n in _look) AddChild(n);
     }
 
-    /// <summary>Opens the lid: it slides round behind the port flank, and the way out is clear at once.</summary>
-    public void OpenLid() => Vessel.FlagBlock(Cell, BlockFlags.Open, true, _ => false);
+    /// <summary>Opens the lid: it swings out and slides round behind the port flank; once it lies there the way out is clear (<see cref="Open"/>).</summary>
+    public void OpenLid() => _lidTo = 1f;
+
+    /// <summary>Where its lid stands and is going, and whether it shuts once nobody is in its way (for a test's account).</summary>
+    public string LidState => $"lid {_lid:F2} going {_lidTo:F0}{(_used ? ", to shut" : "")}, {(Open ? "open" : "shut")}";
+
+    /// <summary>How far open its lid stands (0 shut, 1 slid round), and where it is going.</summary>
+    float _lid, _lidTo;
+    bool _ajar;
+
+    /// <summary>Seconds its lid takes to swing out and slide round, or back; and how long it stands open with nobody to use it before it shuts.</summary>
+    const float LidSeconds = 1.4f, ShutAfter = 1f;
+
+    /// <summary>Seconds it has stood open with nobody stepping in or out of it.</summary>
+    float _unused;
+
+    /// <summary>A sleeper has stepped in or out since its lid last shut: it shuts once nobody else is in its way.</summary>
+    bool _used;
+
+    /// <summary>A sleeper stepped into it or out of it (Game.PodHolding): its lid shuts behind them, or shortly after they have gone.</summary>
+    public void Used()
+    {
+        _used = true;
+        _unused = 0f;
+    }
+
+    /// <summary>
+    /// Its lid, each tick (owner, 18 Dec: "the cryo booth doors with swing outward and then slide into a recess along the chamber"; "The door
+    /// should close behind when entering, and close against after shortly departing"): it moves toward where it is going, drawn by the
+    /// block's own lid (<see cref="Structure.SetAjar"/>). Standing open with nobody but the body it holds in its way for a moment, it shuts:
+    /// behind a sleeper who steps in, and after one who has stepped out (<see cref="Used"/>); opened for any other reason, it stands open; and it
+    /// never shuts on anyone. The block's Open flag stays the
+    /// truth for collision and the way out: set as the lid comes to lie open, cleared as it starts to shut.
+    /// </summary>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (!IsInstanceValid(Vessel?.Node) || !Vessel.Structure.TryGet(Cell, out Block b)) return;
+        float dt = (float)delta;
+        if (_lid == _lidTo && b.Open != _lid > 0.5f) _lid = _lidTo = b.Open ? 1f : 0f; // (set open or shut by something else: a blueprint, the build tool)
+        bool inWay = InWay();
+        if (_used && _lidTo > 0.5f && _lid >= 1f)
+        {
+            _unused = inWay ? 0f : _unused + dt;
+            if (_unused >= ShutAfter) (_lidTo, _used) = (0f, false);
+        }
+        else _unused = 0f;
+        if (_lidTo < 0.5f && _lid > 0f && inWay) _lidTo = 1f;
+        if (_lid == _lidTo)
+        {
+            if (_ajar) Vessel.Structure.SetAjar(Cell, null);
+            _ajar = false;
+            return;
+        }
+        float was = _lid;
+        _lid = Mathf.MoveToward(_lid, _lidTo, dt / LidSeconds);
+        Vessel.Structure.SetAjar(Cell, (was, _lid));
+        _ajar = true;
+        if (_lid >= 1f && !b.Open) Vessel.FlagBlock(Cell, BlockFlags.Open, true, _ => false);
+        else if (_lidTo < 0.5f && b.Open) Vessel.FlagBlock(Cell, BlockFlags.Open, false, _ => false);
+    }
+
+    /// <summary>A sleeper stands where its lid swings or in it, other than the body it holds.</summary>
+    bool InWay()
+    {
+        Holder held = Holder;
+        Vector3 face = Vessel.ToWorld(_face);
+        return World.Sleepers.Any(s => !s.Suit.Dead && s.Body.Zone == World && s.Body.HeldIn != held
+            && (StandsIn(s.Body.WorldFeet) || s.Body.WorldFeet.DistanceTo(face) < 1.3f)); // (its lid swings 0.88 m out of its front, and a body is 0.35 m round)
+    }
 
     /// <summary>A dead sleeper: every part grey and on the main render layer (the sleeper's own figure is hidden in first person).</summary>
     static void Grey(Node n)

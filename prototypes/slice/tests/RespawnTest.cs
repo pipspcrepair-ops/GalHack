@@ -80,6 +80,25 @@ public partial class RespawnTest : FocusScene
         }
     }
 
+    /// <summary>Opens a pod's lid and waits while it swings out and slides round (under 2 s), till the pod stands open.</summary>
+    static IEnumerable<int> LidOpen(CryoPod pod)
+    {
+        pod.OpenLid();
+        for (int i = 0; i < 120 && !pod.Open; i++) yield return 0;
+    }
+
+    /// <summary>Waits while a body stood into its pod eases to its stand (about a second at most), till it stands still there.</summary>
+    static IEnumerable<int> SteppedIn(Slice.Player.Survivor body)
+    {
+        for (int i = 0; i < 180 && body.Easing; i++) yield return 0;
+    }
+
+    /// <summary>Waits while a body steps out of its pod, eased to its front (under 1 s), till it is let go.</summary>
+    static IEnumerable<int> SteppedOut(Slice.Player.Survivor body)
+    {
+        for (int i = 0; i < 180 && body.HeldIn != null; i++) yield return 0;
+    }
+
     IEnumerable<int> Ticks(int n)
     {
         for (int i = 0; i < n; i++) { TopUp(); yield return 0; }
@@ -125,13 +144,15 @@ public partial class RespawnTest : FocusScene
             $"each one's locker is theirs, holding the kit, open to them; the other two pods are dead and their lockers held for them, sealed ({string.Join("; ", bunker.Pods.Select(Pod))})");
 
         // The pods are the cryopod block (F8): each one a cryopod on the bunker's structure, as it stands (A's open, B's shut, both
-        // working; the dead two shut and in their other mode), with nothing drawn or collided by hand beside it.
+        // working; the dead two shut and in their other mode), with nothing drawn or collided by hand beside it. A's lid, opened as
+        // they woke, swings out and slides round first (under 2 s).
+        for (int i = 0; i < 120 && pa is { Open: false }; i++) yield return 0;
         string Block(CryoPod p)
         {
             bool on = bunker.Ruin.Structure.TryGet(p.Cell, out GalHack.Structures.Block b) && bunker.Ruin.Structure.TypeOf(b).IsCryopod && !b.IsFiller;
             // By hand: a collider anywhere under it, or a box of its own (its children are its marks, its light and its slumped sleeper).
             int hand = p.FindChildren("*", "CollisionObject3D", true, false).Count + p.GetChildren().Count(n => n is MeshInstance3D);
-            return $"pod {p.Slot + 1}: {(on ? "a cryopod" : "no cryopod block")} at {p.Cell}, {(b.Open ? "open" : "shut")}, {(b.Alt ? "dead" : "working")}, {hand} hand-built";
+            return $"pod {p.Slot + 1}: {(on ? "a cryopod" : "no cryopod block")} at {p.Cell}, {(b.Open ? "open" : "shut")}, {(b.Alt ? "dead" : "working")}, {p.LidState}, {hand} hand-built";
         }
         bool Right(CryoPod p) => bunker.Ruin.Structure.TryGet(p.Cell, out GalHack.Structures.Block b) && bunker.Ruin.Structure.TypeOf(b).IsCryopod
             && b.Open == (p == pa) && b.Alt == !p.Alive && Block(p).EndsWith(" 0 hand-built");
@@ -342,7 +363,7 @@ public partial class RespawnTest : FocusScene
         // the stand itself keeps the bag out of it: the placement sets it down clear of the body).
         CryoPod bPod = _game.PodOf(_b);
         Vector3 inward = (bPod.Stand - bPod.Front).Normalized();
-        bPod.OpenLid();
+        foreach (int x in LidOpen(bPod)) yield return x;
         _b.Body.PlaceOutside((bPod.Stand - inward * 0.75f).ToNumerics());
         _b.Body.Yaw = MathF.Atan2(-inward.X, -inward.Z);
         foreach (int x in Ticks(10)) yield return x;
@@ -680,7 +701,7 @@ public partial class RespawnTest : FocusScene
     }
 
     /// <summary>The sleeper's body made one of this shape (a big or small person's: the sleeper's own is typical), its capsule and its body's measure.</summary>
-    static void Reshape(Slice.Player.Survivor s, GalHack.Physics.StuckShape shape)
+    internal static void Reshape(Slice.Player.Survivor s, GalHack.Physics.StuckShape shape)
     {
         CollisionShape3D cs = s.Node.GetChildren().OfType<CollisionShape3D>().First();
         var c = (CapsuleShape3D)cs.Shape;
@@ -802,13 +823,14 @@ public partial class RespawnTest : FocusScene
                 $"the shut lid of the pod {where} keeps B in at their stand as they move to step out ({(shut ? "shut" : "open")}; {shutOff:F3} m off its stand, {(_b.Body.HeldIn != null ? "held" : "let go")})");
 
             // B held in it, its lid open: still at its stand till B's own legs move (not the keys: another sleeper's step is the same step), then set down out of its front.
-            pod.OpenLid();
+            foreach (int x in LidOpen(pod)) yield return x;
             float bDrift = 0f;
             for (int i = 0; i < 60; i++) { bDrift = MathF.Max(bDrift, _b.Body.WorldFeet.DistanceTo(pod.Stand)); yield return 0; }
             bool bHeld = _b.Body.HeldIn != null;
             _b.Body.Legs.Move = new N.Vector2(0f, -1f);
             foreach (int x in Ticks(2)) yield return x;
             _b.Body.Legs.Move = N.Vector2.Zero;
+            foreach (int x in SteppedOut(_b.Body)) yield return x;
             string bOut = Out(pod, _b.Body, v, out bool bClear);
             Check(bHeld && bDrift < 0.01f && bClear && _b.Body.HeldIn == null,
                 $"B held in the pod {where}, its lid open, stays at its stand till B's legs move, then steps out of its front ({bDrift:F3} m off its stand at most over a second, {(bHeld ? "held" : "let go")}; stepped, {bOut}, {(_b.Body.HeldIn == null ? "let go" : "still held")})");
@@ -822,6 +844,7 @@ public partial class RespawnTest : FocusScene
                 _b.Body.StandIn(pod.Holder);
                 string built = _game.Builder.Restore(v, before, wall, v.Structure.MaxHp(wall));
                 StandAgain();
+                foreach (int x in SteppedIn(_b.Body)) yield return x; // (stood in from just before it, they ease to its stand)
                 foreach (int x in Ticks(10)) yield return x;
                 _b.Body.Legs.Move = new N.Vector2(0f, -1f);
                 foreach (int x in Ticks(10)) yield return x;
@@ -836,11 +859,13 @@ public partial class RespawnTest : FocusScene
                 foreach (int x in Ticks(5)) yield return x;
                 bool unwalled = !v.Structure.TryGet(before, out _), takenAgain = pod.Take(_game.Sleepers, bodies[2].Shape);
                 _b.Body.StandIn(pod.Holder);
+                foreach (int x in LidOpen(pod)) yield return x;
                 foreach (int x in Ticks(10)) yield return x;
                 _b.Body.Legs.Move = new N.Vector2(0f, -1f);
                 foreach (int x in Ticks(2)) yield return x;
                 _b.Body.Legs.Move = N.Vector2.Zero;
-                string outAgain = Out(pod, _b.Body, v, out bool clearAgain);
+                foreach (int x in SteppedOut(_b.Body)) yield return x;
+                string outAgain = Out(pod, _b.Body, v, out bool clearAgain) + $", {pod.LidState}{(_b.Body.Leaving ? ", leaving" : "")}";
                 Check(built == null && walledHeld && walledOff < 0.01f && walledRefused && unwalled && takenAgain && clearAgain && _b.Body.HeldIn == null,
                     $"{what} set before the pod {where} keeps B in at their stand as they move to step out, and the pod refuses a body; taken away, it takes one and B steps out ({(built ?? "built")}; {walledOff:F3} m off its stand, {(walledHeld ? "held" : "let go")}; {(walledRefused ? "refused" : "taken")}; {(unwalled ? "taken away" : "still there")}, {(takenAgain ? "taken" : "refused")}; stepped, {outAgain}, {(_b.Body.HeldIn == null ? "let go" : "still held")})");
             }

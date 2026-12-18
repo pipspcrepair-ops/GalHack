@@ -82,7 +82,20 @@ public static class BlockMaterials
 
     // After the sky's bodies and rings (priorities 2 to 10 in the slice's SpaceSky and Globe), which draw into the
     // same transparent queue and write the depth glass doesn't: a lower number puts a planet over the window.
-    public static ShaderMaterial Glass => _glass ??= new ShaderMaterial { Shader = new Shader { Code = GlassCode }, RenderPriority = 20 };
+    public static ShaderMaterial Glass
+    {
+        get
+        {
+            lock (Painting)
+            {
+                _glass ??= new ShaderMaterial { Shader = new Shader { Code = GlassCode }, RenderPriority = 20 };
+                // (signs printed in a pane: the one set of every sign's picture, the opaque material's, shared)
+                GodotObject set = Opaque.GetShaderParameter("signs").AsGodotObject();
+                if (_glass.GetShaderParameter("signs").AsGodotObject() != set) _glass.SetShaderParameter("signs", set);
+                return _glass;
+            }
+        }
+    }
 
     /// <summary>A translucent hologram for the ghost preview, tinted per use. Fill 0 draws only the edges.</summary>
     public static ShaderMaterial Ghost(Color tint, float fill = 0.3f)
@@ -179,6 +192,19 @@ vec3 slide_leaf(inout vec3 p, vec3 n, inout vec2 uv, vec3 jamb, vec4 reach) {
     p += by - cut;
     return cut;
 }
+const float LID_MARK = " + LidMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
+// A lid, as far as it stands open: the first half a quarter turn out about the box axis reach.w names through its hinge, eased; the
+// second a slide by reach.xyz, eased. Its pattern and pictures go with it.
+void swing_lid(inout vec3 p, inout vec3 n, vec3 hinge, vec4 reach) {
+    int k = int(reach.w + 0.5);
+    float s = (k & 1) == 0 ? 1.0 : -1.0;
+    vec3 axis = vec3(k / 2 == 0 ? s : 0.0, k / 2 == 1 ? s : 0.0, k / 2 == 2 ? s : 0.0);
+    float a = 1.5707963 * smoothstep(0.0, 1.0, clamp(spool_clock * 2.0, 0.0, 1.0));
+    float c = cos(a), sn = sin(a);
+    vec3 q = p - hinge;
+    p = hinge + q * c + cross(axis, q) * sn + axis * dot(axis, q) * (1.0 - c) + reach.xyz * smoothstep(0.0, 1.0, clamp(spool_clock * 2.0 - 1.0, 0.0, 1.0));
+    n = n * c + cross(axis, n) * sn + axis * dot(axis, n) * (1.0 - c);
+}
 ";
 
     const string Common = @"
@@ -244,6 +270,9 @@ float scratches(vec2 f, float seed) {
 
     /// <summary>A door's leaf (<see cref="MotionKind.Leaf"/>) has minus this for its rate (Move1.w), far past every slide's.</summary>
     public const float LeafMark = 100000f;
+
+    /// <summary>A lid (<see cref="MotionKind.Lid"/>) has minus this for its rate, past a leaf's.</summary>
+    public const float LidMark = 3 * LeafMark;
 
     /// <summary>An aimed block's own instance (<see cref="MeshBuffers.Aim"/>): the pivot and axes its aim turns its pieces about.</summary>
     public static void SetAim(GeometryInstance3D g, (Vector3, Vector3, Vector3)? aim)
@@ -347,7 +376,10 @@ void vertex() {
     // then aimed by its block: pitched about the barrels' axis (twice past), then yawed about the block's up.
     float rate = CUSTOM1.w, clock = TIME;
     v_leaf = rate < -LEAF_MARK * 0.5 ? 1.0 : 0.0;
-    if (v_leaf > 0.5) {
+    if (rate < -LID_MARK * 0.5) {
+        swing_lid(VERTEX, NORMAL, CUSTOM1.xyz, CUSTOM2);
+        rate = 0.0;
+    } else if (v_leaf > 0.5) {
         vec3 cut = slide_leaf(VERTEX, NORMAL, UV, CUSTOM1.xyz, CUSTOM2);
         v_local -= cut;
         rate = 0.0;
@@ -746,13 +778,18 @@ void fragment() {
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque, specular_schlick_ggx;
 varying flat float v_flags;
+varying flat vec2 v_paint;
 varying float v_plane;
+uniform sampler2DArray signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D behind : hint_screen_texture, filter_linear, repeat_disable;
 " + OwnState + Common + @"
 void vertex() {
     v_flags = UV2.y;
     v_plane = dot(VERTEX, NORMAL);
+    v_paint = UV2;
     v_leaf = CUSTOM1.w < -LEAF_MARK * 0.5 ? 1.0 : 0.0;
-    if (v_leaf > 0.5) slide_leaf(VERTEX, NORMAL, UV, CUSTOM1.xyz, CUSTOM2);
+    if (CUSTOM1.w < -LID_MARK * 0.5) swing_lid(VERTEX, NORMAL, CUSTOM1.xyz, CUSTOM2);
+    else if (v_leaf > 0.5) slide_leaf(VERTEX, NORMAL, UV, CUSTOM1.xyz, CUSTOM2);
 }
 
 void fragment() {
@@ -798,11 +835,17 @@ void fragment() {
 
     vec3 frameCol = mix(mix(vec3(0.06, 0.065, 0.075), vec3(0.015), gasket), vec3(0.32, 0.34, 0.37), bolt);
     vec3 pane = mix(mix(frosted ? tint : tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
-    ALBEDO = mix(pane, vec3(0.8, 0.86, 0.9), crazed);
-    ALPHA = max(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), crazed * 0.92);
-    ROUGHNESS = mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.6, crazed);
-    METALLIC = frosted ? 0.0 : 0.3;
-    SPECULAR = frosted ? 0.5 : 0.9;
+    // A sign printed in the pane (a cryopod's lid): its picture in the glass itself, under its cracks. A print on glass is a filter,
+    // as stained glass is: what is seen through it is the light behind it in the print's own colour, never mixed with the pane's tint
+    // or the room's, so its red stays red, lit or dark (decisions.md, 14 Dec: no pink on signs), and what lies behind shows through.
+    vec4 ink = (int(v_flags + 0.5) & " + SignMark + @") == " + SignMark + @" ? textureGrad(signs, vec3(UV, v_paint.x), dFdx(UV), dFdy(UV)) : vec4(0.0);
+    vec3 through = ink.a > 0.0 ? textureLod(behind, SCREEN_UV, 0.0).rgb * ink.rgb : vec3(0.0);
+    ALBEDO = mix(mix(pane, ink.rgb * 0.45, ink.a), vec3(0.8, 0.86, 0.9), crazed);
+    EMISSION = through * ink.a * (1.0 - crazed);
+    ALPHA = max(mix(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), 1.0, ink.a), crazed * 0.92);
+    ROUGHNESS = mix(mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.5, ink.a), 0.6, crazed);
+    METALLIC = mix(frosted ? 0.0 : 0.3, 0.0, ink.a);
+    SPECULAR = mix(frosted ? 0.5 : 0.9, 0.3, ink.a);
 }
 ";
 

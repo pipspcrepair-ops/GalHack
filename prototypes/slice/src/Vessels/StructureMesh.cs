@@ -282,7 +282,7 @@ public partial class StructureMesh : Node3D
 
     void ListOwn() => _own = _chunks.Values.SelectMany(c => c.Devices.Own).ToList();
 
-    /// <summary>Each door's leaf drawn as far open as it stands between the last two ticks; right back, it is all in its frame and not drawn.</summary>
+    /// <summary>Each door's leaf drawn as far open as it stands between the last two ticks; right back, it is all in its frame and not drawn (a lid is, where it lies open).</summary>
     void Slide()
     {
         if (_own.Count == 0) return;
@@ -294,7 +294,7 @@ public partial class StructureMesh : Node3D
             if (open == leaf.Open) continue;
             leaf.Open = open;
             leaf.Set("spool_clock", open);
-            foreach (GeometryInstance3D n in leaf.Nodes) n.Visible = open < 1f;
+            foreach (GeometryInstance3D n in leaf.Nodes) n.Visible = open < 1f || leaf.Stays; // (a lid is drawn open too, swung and slid round)
         }
     }
 
