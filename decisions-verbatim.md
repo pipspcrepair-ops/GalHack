@@ -600,3 +600,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On deltas (18 Dec): a fourth picture, sent without words (a beach bar and lagoon across a river mouth on a cold mountain coast)
 - On the geology course (18 Dec): "Go ahead and read the documents and draw lessons from them now"
 - On land shaped by ice (18 Dec), asked "Add land shaped by ice as a job on the list?": "Yes, add it"
+- On mountains (18 Dec): "our mountans don't seem to get very tall"
