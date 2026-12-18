@@ -609,3 +609,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On mountains and gravity (18 Dec): "well, it would stand to reason that in low-grav worlds, there's higher chance of 900m mountains"
 - On mountains without faults (18 Dec), told it was their ruling that a world with no faults keeps its mountains where they are today: "I did?" (it was Planning's line, not theirs)
 - On gravity (18 Dec), asked "but what of moon like planets than?" and "well, what's different between the moon and our planet? No tectonics?", then told six changes (low clouds, squat plants and drier lees on heavy worlds; moon craters and one mountain ring; volcanoes on heated moons; more 900 m peaks on light worlds with air; worn ranges on quiet worlds; 5 g land half as high; 2.2 g peaks left alone): "Yes, add them"
+- On great peaks at 2.2 g (18 Dec), told Planning had left out the agent's rarer great peaks there: "I agree with it, idiot" (with the agent)
