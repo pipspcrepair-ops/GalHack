@@ -601,3 +601,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the geology course (18 Dec): "Go ahead and read the documents and draw lessons from them now"
 - On land shaped by ice (18 Dec), asked "Add land shaped by ice as a job on the list?": "Yes, add it"
 - On mountains (18 Dec): "our mountans don't seem to get very tall"
+- On mountains (18 Dec), asked "Make the mountains taller under the same 1,060 m cap?": "No, okay. Just want I see 900m peaks are very rare"
