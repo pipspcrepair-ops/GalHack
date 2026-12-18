@@ -3,7 +3,7 @@
 #                                   picked by the reviewer). Each step's time and the total are printed; past 15 minutes it says
 #                                   "OVER BUDGET" (not a fail: trim the list next time).
 #   .\tools\gate.ps1 -Full          steps 1 to 4 with every scene. Only when the owner asks; nothing calls it.
-#   1. Diff scan: the lines this branch adds against test-build, for ARCHITECTURE.md section 10's patterns (below). Every hit is
+#   1. Diff scan: the lines this branch adds against main (origin/main: the local main moves only when the main checkout is updated), for ARCHITECTURE.md section 10's patterns (below). Every hit is
 #      printed and fails the gate unless the reviewer accepts it by id (-Accept id,id); accepted hits are echoed. Then the test bar
 #      (test-bar.ps1, T1.15) on the branch's test diff, its hits accepted the same way. Then start-identity.ps1 (F66): no code
 #      outside the tests asks whether a world or system is the start, but for its allow-list.
@@ -11,7 +11,7 @@
 #   3. test-all.ps1 (up to 4 scenes at once through the queue, each on the batch's next kind, a .quiet scene that fails there rerun
 #      alone in a quiet window on the same world), each scene under a hard timeout. Every FAIL line must match an entry in known-failures.tsv for its scene; an unlisted FAIL line
 #      fails the gate, even in a listed scene. A scene past its timeout fails and its Godot PID is printed (nothing is killed).
-#   4. (-Full) ab.ps1, quiet and once --live: only a frame check that fails on the branch and passes on the baseline (test-build's
+#   4. (-Full) ab.ps1, quiet and once --live: only a frame check that fails on the branch and passes on the baseline (main's
 #      tip) on the same seed is a regression, and it fails the gate only if a second run on a fresh seed shows it again.
 # known-failures.tsv, tab-separated: scene ("<project> <SceneName>"), a regex matched against the FAIL line (stable text, not the
 # numbers, and without the "FAIL" in front), the cause, the owner (a T task, or "outside the root fixes" plus its playtest-list.md
@@ -41,7 +41,8 @@ foreach ($n in $Only) { if (-not (Get-ChildItem (Join-Path $root "prototypes\*\t
 if (-not $Full -and -not $Only) { Say "no scenes named: scan and build only" }
 
 # ---- 1. diff scan -------------------------------------------------------------------------------------------------------
-$base = git -C $root merge-base test-build HEAD
+$base = git -C $root merge-base origin/main HEAD
+if (-not $base) { Stop-Gate "no origin/main to compare this branch with" }
 $worlds = 'SurfaceZone|OrbitZone|Zone|World\w*'
 $rules = @(
     @{ n = "readonly-world"; re = "\breadonly\s+(?:$worlds)\b";                    say = "a readonly world field (a world is held by its thing's one World field, set by Attach)" },
@@ -96,7 +97,7 @@ foreach ($h in $hits) {
     else { $bad++; Say ("  HIT      {0}  {1}:{2}  {3}`n           {4}" -f $h.id, $h.f, $h.l, $h.t.Trim(), $h.say) }
 }
 if ($bad) { Stop-Gate "$bad diff-scan hit(s) not accepted (a reviewer accepts one by id: -Accept <id>)" }
-Say "PASS  diff scan against test-build ($($hits.Count) hit(s), all accepted)"
+Say "PASS  diff scan against main ($($hits.Count) hit(s), all accepted)"
 & (Join-Path $PSScriptRoot "test-bar.ps1") -Base $base -Accept $Accept *>&1 | ForEach-Object { Say "$_" }
 if ($LASTEXITCODE) { Stop-Gate "the test bar refuses the branch's test diff (a reviewer accepts a false hit by id: -Accept <id>)" }
 Say "PASS  test bar"
@@ -213,7 +214,7 @@ function Invoke-Ab([string[]]$extra) {
     ,@($res.branch | Where-Object { $res.baseline -notcontains $_ })
 }
 foreach ($mode in @(@("quiet", @()), @("live", @("--live")))) {
-    Say "frames ($($mode[0])): same-seed A/B against test-build's tip"
+    Say "frames ($($mode[0])): same-seed A/B against main's tip"
     $flips = Invoke-Ab $mode[1]
     if ($flips) {
         Say "frames ($($mode[0])): $($flips.Count) check(s) fail on the branch and pass on the baseline; confirming on a fresh seed"
