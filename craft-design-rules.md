@@ -165,7 +165,7 @@ By role, on top of section 6:
   - mining lasers T2–T3 (which also salvage) or the T1 drill, on miners and salvage craft;
   - harvesters T1–T3 on harvesting craft.
 - **Lights:** in every room (an unlit one fails, section 2), placed by section 4's ceiling light rule.
-- **Spotlights:** on craft that land or work on surfaces at night. Aimed where it makes sense, using the angled styles: the ground under the landing feet, a work face, a hold or ramp door, the way ahead (owner, 18 Dec: "spotlights should be included, and angled in directions that that make sense").
+- **Spotlights:** on craft that land or work on surfaces at night, stock and NPC alike (owner, 18 Dec: "We'll need spotlights for NPC ships too, when we get around to those"). Aimed where it makes sense, using the angled styles: the ground under the landing feet, a work face, a hold or ramp door, the way ahead (owner, 18 Dec: "spotlights should be included, and angled in directions that that make sense").
 - **Solar panels:** where the role sits still in light, such as bases and outposts.
 - **Optional:** teleporters, displays, shutters and the remote-control console go where a builder would want them on craft big enough to use them; none is ever required.
 
