@@ -44,6 +44,8 @@ The exponents were read off a poor scan, so check them against the cited papers 
 
 ## 4. Fetched, not read yet
 
+All 33 files are kept in G:/GalHack-docs/geology-course (local only).
+
 - **Scans, no text in them, to be read as pictures:** Weathering, SedimentTransport, Structures (faults and folds), GlacialEnvironment, Coasts, Deepwater, Chemical Sediments, CarbonateEnvirons. Most use to us, in order (Ours): GlacialEnvironment, Coasts, Structures, Weathering, SedimentTransport.
 - **Lecture slides** (02, 05, 09, 11, 12, 13, 18, 19 and the rest up to 40): mostly pictures with a few words each.
 - **Text, not read for us:** SedimentaryRocks and CarbonateChemistry (how rock is classed and limestone chemistry).
