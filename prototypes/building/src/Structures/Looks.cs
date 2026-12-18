@@ -641,9 +641,9 @@ public static partial class Looks
         // slide into a recess along the chamber"); shutting, the same way back. One model, moved by how far open the pod stands.
         // A real pane, 36 mm thick (owner, 18 Dec: "the glass door should be more than a pixel thick"): the most its recess holds, 2 mm
         // clear of the flank and of the box's side; its edge ground 25 mm round, so its thickness shows as it swings and from the side
-        // (past 2 cm: the clear pane is never a slit's width from the flanks, base or roof round it). Shut, it sits on the flanks' front
-        // ends, 4 mm in from the roof's lip.
-        const float lidT = 0.036f, lidZ0 = 0.95f, lidZ1 = lidZ0 + lidT, rim = 0.025f;
+        // (past 2 cm: the clear pane is never a slit's width from the flanks, base or roof round it). Shut, it laps 15 mm in between
+        // the flanks, its sides against their inner faces (owner, 18 Dec: "Yes, set it back"), 19 mm in from the roof's lip.
+        const float lidT = 0.036f, lidZ0 = 0.935f, lidZ1 = lidZ0 + lidT, rim = 0.025f;
         float lidOut = W - fOut + 0.002f;                                              // its inner face against the flank, open
         s.Leaf = true;
         s.Moving = PartMotion.Lid(s.Point(lidOut + lidT / 2f, 0f, (lidZ0 + lidZ1) / 2f), s.Vector(0f, 1f, 0f), s.Vector(0f, 0f, -0.915f));
