@@ -584,3 +584,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the cryopod (18 Dec, in the designer's session): "look, one thing you can do like we did for the command chair (for behind), is keep the block in front of the cryo pod as occupied space, so when you place it the wireframe won't allow planting it face first against an obstruction, and anything placed in future can't be placed in front of it"
 - On the cryopod (18 Dec, in the designer's session): "The sleeper needs to animate properly when entering and leaving, and when he's in there he's lerped to the standing position"
 - On the cryopod (18 Dec, in the designer's session): "Also, while walking them into the pod, have them turn to face outwards." and "And while healing, have light blue steam jet in from the sides to indicate healing is occuring"
+- On healing steam for the healing booth (18 Dec, in the designer's session): "You don't step into the healing booth, so cryopod only"
