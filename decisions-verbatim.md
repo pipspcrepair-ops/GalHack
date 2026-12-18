@@ -607,3 +607,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On dunes (18 Dec), asked "Add a small dune job to the list?": "Yes, add it"
 - On gravity (18 Dec): "Another worth have an agent thing about - how high vs low grav will effect world formation and cliamte"
 - On mountains and gravity (18 Dec): "well, it would stand to reason that in low-grav worlds, there's higher chance of 900m mountains"
+- On mountains without faults (18 Dec), told it was their ruling that a world with no faults keeps its mountains where they are today: "I did?" (it was Planning's line, not theirs)
