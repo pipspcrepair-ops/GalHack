@@ -40,6 +40,11 @@ public partial class BunkerTest : FocusScene
     {
         World = World.WithMoon().FirstOrDefault() ?? World; // (none rolled: the set-up miss, failed by name)
         foreach (int x in Waking()) yield return x;
+        if (Pictures != null && LidOnly)
+        {
+            foreach (int x in LidShots()) yield return x;
+            yield break;
+        }
         if (Pictures != null)
         {
             foreach (int x in Shots()) yield return x;

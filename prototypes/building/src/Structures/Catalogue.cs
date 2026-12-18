@@ -64,8 +64,14 @@ public sealed class Part
     /// <summary>Is it there on this block, as the block stands (a door open, a device switched off, in its other mode)?</summary>
     public bool Shows(in Block b) => !(ClosedOnly && b.Open) && !(OpenOnly && !b.Open) && !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt);
 
-    /// <summary>Is it drawn on this block as it stands? A door's leaf always is: it slides into its frame (<see cref="MotionKind.Leaf"/>) and is never taken away.</summary>
-    public bool DrawnOn(in Block b) => Motion is { Kind: MotionKind.Leaf } || Shows(b);
+    /// <summary>
+    /// Is it drawn on this block as it stands? A door's leaf, or a lid, is shut or open alike: it slides into its frame
+    /// (<see cref="MotionKind.Leaf"/>) or round its side (<see cref="MotionKind.Lid"/>) and is never taken away; in its block's mode only
+    /// (a cryopod's clear lid working, its frosted one dead), and switched on or off as its block is.
+    /// </summary>
+    public bool DrawnOn(in Block b) => Motion is { Kind: MotionKind.Leaf or MotionKind.Lid }
+        ? !(OnOnly && b.Off) && !(OffOnly && !b.Off) && !(MainOnly && b.Alt) && !(AltOnly && !b.Alt)
+        : Shows(b);
 
     /// <summary>How its faces depart from the style's look (colour, pattern, a screen's symbol, a pulse), or null.</summary>
     public PartFinish Finish;

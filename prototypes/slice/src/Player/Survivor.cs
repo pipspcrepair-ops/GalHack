@@ -232,6 +232,19 @@ public sealed class Survivor
         if (HeldIn is Holder held)
         {
             if (Legs.Move == N.Vector2.Zero && !Legs.Jump) _restedHeld = true;
+            if (_ease is var (from, to, t, leaving))
+            {
+                _ease = (from, to, MathF.Min(1f, t + dt / EaseTime(from, to)), leaving);
+                if (_ease.Value.T >= 1f)
+                {
+                    _ease = null;
+                    if (leaving)
+                    {
+                        SetDown(to);
+                        return;
+                    }
+                }
+            }
             Rest(held);
             return;
         }
@@ -452,10 +465,41 @@ public sealed class Survivor
     /// </summary>
     public void StandIn(Holder holder)
     {
-        if (Rides(holder.Vessel.Body)) PlaceAboard(holder.Vessel, holder.At);
-        else PlaceOutside(holder.Vessel.Body.ToParent(holder.At));
+        // (owner, 18 Dec: "the lurch when going into and out of cryo booths needs to smooth out into a lerp"): a body that steps in
+        // eases from where it stands to its place; one put there from elsewhere (a respawn) is put there.
+        N.Vector3? from = Body.Frame == null || Body.Frame == holder.Vessel.Body ? (Body.Frame == null ? holder.Vessel.Body.ToLocal(Body.Position) : Body.Position) : null;
+        if (from is { } f && N.Vector3.Distance(f, holder.At) > 1.5f) from = null;
+        N.Vector3 start = from ?? holder.At;
+        if (Rides(holder.Vessel.Body)) PlaceAboard(holder.Vessel, start);
+        else PlaceOutside(holder.Vessel.Body.ToParent(start));
+        _ease = from is { } go ? (go, holder.At, 0f, false) : null;
         HoldIn(holder);
     }
+
+    /// <summary>
+    /// The held body eases out of its holder to a spot in its holder's frame (a cryopod's front, <see cref="Slice.Start.CryoPod.Outside"/>),
+    /// along the way its holder found clear, and is set down there (<see cref="SetDown"/>); held, it collides with nothing on the way.
+    /// </summary>
+    public void EaseOut(N.Vector3 at)
+    {
+        if (HeldIn is not Holder h) return;
+        _ease = (h.At, at, 0f, true);
+    }
+
+    /// <summary>Stepping out of its holder, eased to where it is set down (<see cref="EaseOut"/>).</summary>
+    public bool Leaving => _ease is { Out: true };
+
+    /// <summary>A held body easing into its holder's place or out to where it is set down, in its holder's frame: from, to, how far along (0 to 1), and which.</summary>
+    (N.Vector3 From, N.Vector3 To, float T, bool Out)? _ease;
+
+    /// <summary>
+    /// How long a body takes to ease into a cryopod or out of it, s: at its quickest (midway) 2 m/s, a slow step, and never under 0.4 s;
+    /// the same for every body.
+    /// </summary>
+    static float EaseTime(N.Vector3 from, N.Vector3 to) => MathF.Max(0.4f, 1.5f * N.Vector3.Distance(from, to) / EasePeak);
+
+    /// <summary>A body easing into or out of a cryopod moves at most this fast, m/s (smoothstep: half again its average).</summary>
+    const float EasePeak = 2f;
 
     /// <summary>
     /// The one hold, a seat's and a cryopod's (PLANNING, 16 Dec): held, the body rests where its holder holds it, still (asleep, colliding
@@ -471,6 +515,7 @@ public sealed class Survivor
         HeldIn = holder;
         if (holder is not Holder h)
         {
+            _ease = null;
             Binding.HeldUp = null;
             if (was == null) return;
             Body.Asleep = false;
@@ -490,7 +535,9 @@ public sealed class Survivor
     /// <summary>The held body at rest where its holder holds it, this tick.</summary>
     void Rest(Holder h)
     {
-        Body.Position = In(h, h.At);
+        N.Vector3 at = h.At;
+        if (_ease is var (from, to, t, _)) at = N.Vector3.Lerp(from, to, t * t * (3f - 2f * t)); // (eased in and out: it never jumps)
+        Body.Position = In(h, at);
         Body.Velocity = N.Vector3.Zero;
         Body.Asleep = true;
         Binding.Teleport();

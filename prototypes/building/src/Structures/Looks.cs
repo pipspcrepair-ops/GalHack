@@ -592,7 +592,7 @@ public static partial class Looks
         const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
         const float back = 0.12f;                                                                           // the back's front face, where the flanks start
         const float Sunk = 0.025f;                     // the flanks' panels: past 2 cm, so the lid slid open over the port one leaves no slit
-        const float OnLid = 0.2f;                      // its two signs, side by side on the lid's glass and nowhere else (owner, 17 Dec)
+        const float OnLid = 0.2f;                      // its two signs, side by side in the lid's glass and nowhere else (owner, 17 and 18 Dec)
         // The body's relief, the box whole behind each recess: the base's toe groove across the front, a sunk panel in the back's
         // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
         s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
@@ -636,23 +636,23 @@ public static partial class Looks
             s.Mode = true; pane.Inlay(R(u - 0.09f, 0.045f, u + 0.09f, 0.075f), Dead, true);
             s.Mode = null;
         }
-        s.Leaf = true;                                                                                       // the lid, shut across the front onto the flanks
-        s.Mode = false; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, LidGlass);
-        s.Mode = true; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, Frosted);
-        s.Mode = null; Label("+z", 0.27f, 0.965f, 0.73f, 0.97f);
+        // The lid, shut across the front onto the flanks (it collides only shut). Opening, it swings out a quarter turn about its port
+        // edge, then slides back into its recess along the port flank's outer face, 2 mm off it (owner, 18 Dec: "swing outward and then
+        // slide into a recess along the chamber"); shutting, the same way back. One model, moved by how far open the pod stands.
+        float lidOut = W - fOut + 0.002f;                                              // its inner face against the flank, open
+        s.Leaf = true;
+        s.Moving = PartMotion.Lid(s.Point(lidOut + 0.015f, 0f, 0.95f), s.Vector(0f, 1f, 0f), s.Vector(0f, 0f, -0.915f));
+        s.Mode = false; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, LidGlass); Signs(LidGlass);
+        s.Mode = true; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, Frosted); Signs(Frosted);
+        s.Mode = null; s.Moving = null;
         s.Leaf = false;
-        s.Stowed = true;                                                                                     // open: slid round against the port flank's outer face
-        s.Box(W - fOut, baseTop, 0.1f, W - fOut + 0.03f, roof, 0.9f, LidGlass);
-        Label("+x", W - fOut + 0.03f, 0.27f, W - fOut + 0.035f, 0.73f);
-        s.Stowed = false;
 
-        // The lid's own signs, a thin plate on the outside of its glass (owner, 17 Dec: "the cryo chambers only need
-        // their decals on the glass", "Put them about chest height": a 1.8 m
-        // body's chest is fullest 1.37 m over its feet): they go where the lid goes.
-        void Label(string face, float x0, float z0, float x1, float z1)
+        // Its two signs printed in the glass itself, partly see-through (owner, 18 Dec: "ONE THE GLASS, perhaps semi-transparent, not
+        // on a plaque"), at a sleeper's chest (17 Dec: "Put them about chest height": a 1.8 m body's chest is fullest 1.37 m over its feet).
+        void Signs(uint glass)
         {
-            s.Fine = true; s.Box(x0, baseTop + 1.26f, z0, x1, baseTop + 1.48f, z1, Shell); s.Fine = false;
-            s.Sign(face, "cryo", 0.12f, 0.11f, OnLid, Shell); s.Sign(face, "medical", 0.34f, 0.11f, OnLid, Shell);
+            float mid = (W - 2 * fIn) / 2f, chest = 1.37f;
+            s.Sign("+z", "cryo", mid - 0.11f, chest, OnLid, glass); s.Sign("+z", "medical", mid + 0.11f, chest, OnLid, glass);
         }
     }
 
@@ -672,8 +672,6 @@ public static partial class Looks
         public PartMotion? Moving;
         /// <summary>Pieces made while set are a door's leaf: there only while it is closed.</summary>
         public bool Leaf;
-        /// <summary>Pieces made while set are there only while their block stands open (a cryopod's lid slid round behind its side).</summary>
-        public bool Stowed;
         /// <summary>Pieces made while set are body in their own colour (a housing, a door's leaf): they take the block's paint.</summary>
         public bool Coat;
         /// <summary>Pieces made while set show only in the block's main mode (false) or only in its other mode (true).</summary>
@@ -793,7 +791,6 @@ public static partial class Looks
                 Finish = col == Frosted ? FrostedGlass : col == LidGlass ? ClearSheet : FinishOf(col, glow, pulse),
                 Motion = Moving,
                 ClosedOnly = Leaf,
-                OpenOnly = Stowed,
                 MainOnly = Mode == false,
                 AltOnly = Mode == true,
             };
@@ -1158,7 +1155,7 @@ public static partial class Looks
 /// How a moving piece of a device moves: turning about an axis, sliding to and fro, a glow pulsing, aimed by its block (a
 /// turret's head yaws; its barrels pitch, then yaw with the head), or a door's leaf sliding into its frame.
 /// </summary>
-public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch, Leaf }
+public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch, Leaf, Lid }
 
 /// <summary>
 /// A piece's motion, in its block's box units: a spin about <see cref="Axis"/> through <see cref="Pivot"/> at <see cref="Rate"/>
@@ -1167,12 +1164,13 @@ public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch, Leaf }
 /// <see cref="Pivot"/>, or a pitch about <see cref="Axis"/> through <see cref="Pivot"/> (on the yaw's axis) from its least turn
 /// <see cref="Phase"/> to its most <see cref="Rate"/>, radians, then the yaw; a spin or slide may ride an aimed piece
 /// (<see cref="Rides"/>), turned by the aim after its own motion; a leaf, slid by <see cref="Axis"/> when its door stands wide open,
-/// whatever is past the plane across that way through <see cref="Pivot"/> cut away. The mesher hands it to the shader: nothing is remeshed as it moves.
+/// whatever is past the plane across that way through <see cref="Pivot"/> cut away; a lid, as far as it stands open, swung a quarter turn out
+/// about the block axis <see cref="Phase"/> names (<see cref="Lid"/>) through its hinge <see cref="Pivot"/>, then slid by <see cref="Axis"/>. The mesher hands it to the shader: nothing is remeshed as it moves.
 /// </summary>
 public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3 Axis, float Rate, float Phase)
 {
     /// <summary>Moved by its own block's state (its spin, its aim, how far open it stands), not the shared clock: drawn as an instance of its block's own.</summary>
-    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch or MotionKind.Leaf || Rides != null;
+    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch or MotionKind.Leaf or MotionKind.Lid || Rides != null;
 
     /// <summary>The aimed piece it rides, <see cref="MotionKind.Yaw"/> (the head) or <see cref="MotionKind.Pitch"/> (the barrels), if any: a minigun's rotary spins on its barrels.</summary>
     public MotionKind? Rides { get; init; }
@@ -1192,6 +1190,25 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
     public static PartMotion Pulse(float rate) => new(MotionKind.Pulse, Vector3.Zero, Vector3.Zero, rate, 0f);
     /// <summary>Half a door's leaf: it slides by <paramref name="reach"/> into the jamb that stands across its way at <paramref name="jamb"/>.</summary>
     public static PartMotion Leaf(Vector3 jamb, Vector3 reach) => new(MotionKind.Leaf, jamb, reach, 0f, 0f);
+    /// <summary>
+    /// A lid that swings out and slides round (a cryopod's): a quarter turn about <paramref name="up"/> through its <paramref name="hinge"/>,
+    /// then a slide by <paramref name="slide"/>, both by how far open its block stands, so it lies drawn and never jumps. Its up is one of
+    /// the box's six axes, kept as its index (+x, -x, +y, -y, +z, -z) in place of a phase.
+    /// </summary>
+    public static PartMotion Lid(Vector3 hinge, Vector3 up, Vector3 slide) => new(MotionKind.Lid, hinge, slide, 0f, AxisIndex(up));
+
+    /// <summary>The nearest of a box's six axes to a direction, as its index: +x, -x, +y, -y, +z, -z.</summary>
+    public static int AxisIndex(Vector3 v)
+    {
+        Vector3 a = Vector3.Abs(v);
+        int k = a.X >= a.Y && a.X >= a.Z ? 0 : a.Y >= a.Z ? 1 : 2;
+        float s = k == 0 ? v.X : k == 1 ? v.Y : v.Z;
+        return k * 2 + (s < 0 ? 1 : 0);
+    }
+
+    /// <summary>The box axis an index names (<see cref="AxisIndex"/>).</summary>
+    public static Vector3 AxisOf(int k) => (k >> 1) switch { 0 => Vector3.UnitX, 1 => Vector3.UnitY, _ => Vector3.UnitZ } * ((k & 1) == 0 ? 1f : -1f);
+
     public static PartMotion Yaw(Vector3 pivot, Vector3 up) => new(MotionKind.Yaw, pivot, Vector3.Normalize(up), 0f, 0f);
     /// <summary>A pitch about <paramref name="axis"/> (positive raises the front when it is the block's left), from <paramref name="least"/> to <paramref name="most"/> radians.</summary>
     public static PartMotion Pitch(Vector3 pivot, Vector3 axis, float least, float most) => new(MotionKind.Pitch, pivot, Vector3.Normalize(axis), most, least);

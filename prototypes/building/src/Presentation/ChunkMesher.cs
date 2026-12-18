@@ -38,6 +38,9 @@ public sealed class MeshBuffers
     /// <summary>It is a door's leaf (<see cref="MotionKind.Leaf"/>), slid by how far open its door stands (<see cref="Structure.AjarAt"/>).</summary>
     public bool Leaf;
 
+    /// <summary>It is a lid (<see cref="MotionKind.Lid"/>): drawn open as well as shut, where it has swung and slid to.</summary>
+    public bool Stays;
+
     /// <summary>The leaf's panes, drawn as glass and slid with it. Null: it has none.</summary>
     public MeshBuffers Panes;
 
@@ -73,7 +76,7 @@ public sealed class MeshBuffers
         Move2.Clear();
         Moving = null;
         Aim = null;
-        Leaf = false;
+        Leaf = Stays = false;
         Panes = null;
     }
 
@@ -685,9 +688,10 @@ public static partial class ChunkMesher
             if ((d.Shown & (1UL << k)) == 0) continue;
             Part part = PartOf(d.Type, k);
             if (part.Mount is Dir mount && (d.Hidden & 1 << (int)mount) != 0) continue;
-            bool leaf = part.Motion is { Kind: MotionKind.Leaf };
+            bool leaf = part.Motion is { Kind: MotionKind.Leaf or MotionKind.Lid };
             MeshBuffers target = part.Style == PartStyle.Glass && !leaf ? glass : part.Motion is { Own: true } ? own ??= new MeshBuffers() : still;
             target.Leaf |= leaf;
+            target.Stays |= part.Motion is { Kind: MotionKind.Lid };
             if (leaf && part.Style == PartStyle.Glass) target = target.Panes ??= new MeshBuffers();
             foreach (Polygon poly in drawn[k]) AddPart(d, poly, part, target);
         }
@@ -876,6 +880,12 @@ public static partial class ChunkMesher
         }
         Vector3 reach = basis * ToG(Stretch(m.Axis)) * size;
         // A leaf: past the leaf mark, its cell's size in place of a phase (its pattern is slid with it, in cells).
+        // A lid: past the lid mark, the box axis it swings about, turned with its block, in place of a phase.
+        if (m.Kind == MotionKind.Lid)
+        {
+            Vector3 up = basis * ToG(PartMotion.AxisOf((int)m.Phase));
+            return (new(pivot.X, pivot.Y, pivot.Z, -BlockMaterials.LidMark), new(reach.X, reach.Y, reach.Z, PartMotion.AxisIndex(new NVec(up.X, up.Y, up.Z))));
+        }
         if (m.Kind == MotionKind.Leaf) return (new(pivot.X, pivot.Y, pivot.Z, -BlockMaterials.LeafMark), new(reach.X, reach.Y, reach.Z, size));
         return (new(pivot.X, pivot.Y, pivot.Z, -rate), new(reach.X, reach.Y, reach.Z, m.Phase));
     }
