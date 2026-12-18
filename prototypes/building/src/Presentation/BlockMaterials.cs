@@ -781,6 +781,7 @@ varying flat float v_flags;
 varying flat vec2 v_paint;
 varying float v_plane;
 uniform sampler2DArray signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D behind : hint_screen_texture, filter_linear, repeat_disable;
 " + OwnState + Common + @"
 void vertex() {
     v_flags = UV2.y;
@@ -834,13 +835,17 @@ void fragment() {
 
     vec3 frameCol = mix(mix(vec3(0.06, 0.065, 0.075), vec3(0.015), gasket), vec3(0.32, 0.34, 0.37), bolt);
     vec3 pane = mix(mix(frosted ? tint : tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
-    // A sign printed in the pane (a cryopod's lid): its picture in the glass itself, partly see-through, under its cracks.
+    // A sign printed in the pane (a cryopod's lid): its picture in the glass itself, under its cracks. A print on glass is a filter,
+    // as stained glass is: what is seen through it is the light behind it in the print's own colour, never mixed with the pane's tint
+    // or the room's, so its red stays red, lit or dark (decisions.md, 14 Dec: no pink on signs), and what lies behind shows through.
     vec4 ink = (int(v_flags + 0.5) & " + SignMark + @") == " + SignMark + @" ? textureGrad(signs, vec3(UV, v_paint.x), dFdx(UV), dFdy(UV)) : vec4(0.0);
-    ALBEDO = mix(mix(pane, ink.rgb, ink.a), vec3(0.8, 0.86, 0.9), crazed);
-    ALPHA = max(mix(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), 0.6, ink.a), crazed * 0.92);
-    ROUGHNESS = mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.6, crazed);
-    METALLIC = frosted ? 0.0 : 0.3;
-    SPECULAR = frosted ? 0.5 : 0.9;
+    vec3 through = ink.a > 0.0 ? textureLod(behind, SCREEN_UV, 0.0).rgb * ink.rgb : vec3(0.0);
+    ALBEDO = mix(mix(pane, ink.rgb * 0.45, ink.a), vec3(0.8, 0.86, 0.9), crazed);
+    EMISSION = through * ink.a * (1.0 - crazed);
+    ALPHA = max(mix(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), 1.0, ink.a), crazed * 0.92);
+    ROUGHNESS = mix(mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.5, ink.a), 0.6, crazed);
+    METALLIC = mix(frosted ? 0.0 : 0.3, 0.0, ink.a);
+    SPECULAR = mix(frosted ? 0.5 : 0.9, 0.3, ink.a);
 }
 ";
 
