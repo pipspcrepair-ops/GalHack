@@ -1,5 +1,5 @@
 # Same-seed A/B of the moving picture: this branch against a baseline, one seed, both in quiet windows (quietpop.ps1).
-# The baseline is test-build's tip (or its first parent, when HEAD is test-build's tip itself; its reflog is empty), built in one persistent worktree that is created once and only ever moved with `checkout --detach`, never removed.
+# The baseline is main's tip on GitHub, origin/main (or its first parent, when HEAD is that tip itself), built in one persistent worktree that is created once and only ever moved with `checkout --detach`, never removed.
 # The seed is random each run and the kind the next of the kinds (T1.15), both shared by both sides: a fixed world lives only inside an A/B.
 #   .\tools\ab.ps1                       # owner's settings, the whole route
 #   .\tools\ab.ps1 -Baseline <sha> -Only <routes> -Extra --live
@@ -16,8 +16,8 @@ param(
 . "$PSScriptRoot\env.ps1"
 if (-not $Type) { $kinds = Get-Kinds; $Type = $kinds[(Step-Kinds) % $kinds.Count] }
 if (-not $Baseline) {
-    $tip = git -C $root rev-parse test-build
-    $Baseline = if ((git -C $root rev-parse HEAD) -eq $tip) { git -C $root rev-parse "test-build^1" } else { $tip }
+    $tip = git -C $root rev-parse origin/main
+    $Baseline = if ((git -C $root rev-parse HEAD) -eq $tip) { git -C $root rev-parse "origin/main^1" } else { $tip }
 }
 $Baseline = (git -C $root rev-parse "$Baseline^{commit}")
 if (-not (Test-Path $BaselineTree)) {

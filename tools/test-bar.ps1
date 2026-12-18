@@ -1,5 +1,5 @@
 # The test bar at merge (T1.15; root-fix-tasks.md "A test counts only if"; ARCHITECTURE.md 9, "No silent pass" and "Seeds stay random"):
-# one check, run by gate.ps1 on the branch's test diff (the lines it adds in prototypes/*/tests against test-build, or -Base). It refuses
+# one check, run by gate.ps1 on the branch's test diff (the lines it adds in prototypes/*/tests against main, or -Base). It refuses
 # the merge unless every new or changed check (an added line calling Check) is listed, in one of the branch's commit messages, with its
 # red run and its 5 runs on 5 kinds, one line a check (a line covers every added check whose call holds its text):
 #   Bar: <Scene> "<part of the check's text>" red <kind> <seed> <how: the planted break, or the commit it failed on before the fix>; green <kind> <seed>, <kind> <seed>, <kind> <seed>, <kind> <seed>, <kind> <seed>
@@ -14,7 +14,7 @@
 param([string]$Base = "", [string]$Head = "HEAD", [string[]]$Accept = @())
 
 . "$PSScriptRoot\env.ps1"
-if (-not $Base) { $Base = git -C $root merge-base test-build $Head }
+if (-not $Base) { $Base = git -C $root merge-base origin/main $Head }
 $kinds = Get-Kinds
 $utf8 = New-Object Text.UTF8Encoding($false)
 $sha = [Security.Cryptography.SHA1]::Create()
