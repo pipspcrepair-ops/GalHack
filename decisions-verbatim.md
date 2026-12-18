@@ -615,3 +615,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On new animals (19 Dec): "If there's nay other new animal archetypes and pieces that could be dreamed up, that would be great to add to the pile. We lack pseudopods, crustaceans, and tentacled critters"
 - On plants and animals (19 Dec): "And, another agent to dream up flora. We are very limited in flora right now, including carnivorous flora. We need huge varieties of flora and fauna parts and types."
 - On animals that hold (19 Dec), asked "May some animals grab or swallow you, if you can always break free?": "No, only Husks"
+- On plants that hold (19 Dec), asked "Should plants stop grabbing and swallowing you too?": "No, keep plants"

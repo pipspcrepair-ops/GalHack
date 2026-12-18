@@ -365,7 +365,7 @@ Steps 1 to 6 need no Harm work, so they needn't wait for T4.1. Step 2 touches th
 
 ## 12. Owner choices
 
-1. **May a plant hold or swallow you?** F24 names both; the animal study leaves holding out. *My pick:* no holding. Keep the pit, but open, with a way to walk out, and harm only in the juice.
+1. **May a plant hold or swallow you?** Answered (owner, 19 Dec): "No, keep plants", so H1 and H2 stand. F24 names both; the animal study leaves holding out. *My pick:* no holding. Keep the pit, but open, with a way to walk out, and harm only in the juice.
 2. **How different must two worlds of one type be?** F24 says "a set share" with no figure. *My pick:* at most one kind in four shared.
 3. **How strange may an ordinary green world get?** *My pick:* one odd type and up to two dangerous kinds, always rare, so every world has something to remember and alien worlds still feel alien.
 
