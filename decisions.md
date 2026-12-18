@@ -411,7 +411,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Nothing bespoke**: everything emerges from generated parts. "nothing should be bespoke" (7 Nov) → §4, §5
 - **Discovery card**: a brief, non-blocking card on first meeting a species (Nov) → §6
 - **No Earth**: the setting never refers to Earth or Earth's natives (7 Nov) → §1
-- **No puzzles in POIs**: the challenge is exploring and fighting, not mechanisms. "We don't need story logs" came with it (5 Nov) → §5
+- **No puzzles in POIs**: the challenge is exploring and fighting, not mechanisms: no puzzle doors, no logic puzzles. "We don't need story logs" came with it (5 Nov); "And yes, no logic puzles" (18 Dec) → §5
 
 ### Docs
 
