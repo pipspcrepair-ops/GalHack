@@ -117,6 +117,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 ## Docs and pushing
 
 - **Docs have one home**: every doc lives once on the docs branch, never in a code branch. Owner: "one point of truth for ALL branches" (26 Nov 2026). Stage files by name, never `git add -A` there.
+- **Leave out what isn't there**: a "no" ruling is written only where the thing was built, planned in the docs, or keeps being added by agents; something the game never had gets no mention at all. Owner: "Just don't even include mention of logic puzzles. In fact, a lot of the 'no' rulings likely don't need a mention at all" (18 Dec 2026).
 - **Check what is staged**: before every docs commit read `git diff --cached --stat` and the diff; where a file also holds another session's edits, stage only your own hunks (`git apply --cached`) and never revert theirs. On 1 Dec 2026 a commit staged whole files and pushed Planning's unreviewed sweep; a scripted edit once cut 402 lines of DESIGN.md.
 - **Design doc sync**: the design doc is edited in git. A cheap, low-effort agent copies changes into the shared doc, never the reverse (6 Nov 2026).
 - **Review before push**: draft doc changes in a staging worktree, have a fresh agent review every edit, report to the owner, push only on their go. Owner: "have it reviewed and report back to me BEFORE updating the docs" (1 Dec 2026).
