@@ -606,3 +606,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On climate and terrain (18 Dec): "weather ties into terrain, so that should be accounted for too", "moisture, temperature, has big impacts in terrain and climate"
 - On dunes (18 Dec), asked "Add a small dune job to the list?": "Yes, add it"
 - On gravity (18 Dec): "Another worth have an agent thing about - how high vs low grav will effect world formation and cliamte"
+- On mountains and gravity (18 Dec): "well, it would stand to reason that in low-grav worlds, there's higher chance of 900m mountains"
