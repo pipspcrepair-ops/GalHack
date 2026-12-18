@@ -319,7 +319,7 @@ Steps 1 and 2 change which animals existing worlds roll, so land them together, 
 
 ## 14. Owner choices, doubts, sources
 
-1. **May any animal hold, slow or blind you?** Pick: no. Being seized stays the Husks' own horror. Ink or dust may hang in the world and hide the animal, never cover your screen.
+1. **May any animal hold, slow or blind you?** Answered for grabbing and swallowing (owner, 19 Dec): "No, only Husks". Pick for the rest: no. Being seized stays the Husks' own horror. Ink or dust may hang in the world and hide the animal, never cover your screen.
 2. **Should one world's animals look related?** Pick: yes, one or two shared traits on about three in four.
 3. **More kinds per world?** Pick: keep 6 to 10 on land; add 2 to 4 in clean water and 2 to 4 small harmless ones.
 
