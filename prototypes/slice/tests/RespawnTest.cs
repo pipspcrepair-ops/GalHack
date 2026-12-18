@@ -87,10 +87,16 @@ public partial class RespawnTest : FocusScene
         for (int i = 0; i < 120 && !pod.Open; i++) yield return 0;
     }
 
+    /// <summary>Waits while a body stood into its pod eases to its stand (about a second at most), till it stands still there.</summary>
+    static IEnumerable<int> SteppedIn(Slice.Player.Survivor body)
+    {
+        for (int i = 0; i < 180 && body.Easing; i++) yield return 0;
+    }
+
     /// <summary>Waits while a body steps out of its pod, eased to its front (under 1 s), till it is let go.</summary>
     static IEnumerable<int> SteppedOut(Slice.Player.Survivor body)
     {
-        for (int i = 0; i < 60 && body.HeldIn != null; i++) yield return 0;
+        for (int i = 0; i < 180 && body.HeldIn != null; i++) yield return 0;
     }
 
     IEnumerable<int> Ticks(int n)
@@ -838,7 +844,8 @@ public partial class RespawnTest : FocusScene
                 _b.Body.StandIn(pod.Holder);
                 string built = _game.Builder.Restore(v, before, wall, v.Structure.MaxHp(wall));
                 StandAgain();
-                foreach (int x in Ticks(40)) yield return x; // (stood in from just before it, they ease to its stand)
+                foreach (int x in SteppedIn(_b.Body)) yield return x; // (stood in from just before it, they ease to its stand)
+                foreach (int x in Ticks(10)) yield return x;
                 _b.Body.Legs.Move = new N.Vector2(0f, -1f);
                 foreach (int x in Ticks(10)) yield return x;
                 _b.Body.Legs.Move = N.Vector2.Zero;

@@ -125,9 +125,9 @@ public partial class Game
         float climb = System.Numerics.Vector3.Dot(v, up);
         var m = new Slice.Player.SleeperMotion
         {
-            Speed = (v - up * climb).Length(),
-            Climb = climb,
-            Grounded = s.Body.OnFloor,
+            Speed = s.HeldIn != null ? s.HeldStep : (v - up * climb).Length(), // (held in a cryopod, it steps in, about and out at its ease's pace)
+            Climb = s.HeldIn != null ? 0f : climb,
+            Grounded = s.HeldIn != null || s.Body.OnFloor,
             Crouched = s.Crouched,
             Jetting = legs.JetpackFiring || local && Spaceflight?.EvaThrusting == true,
             Swimming = legs.Swimming,

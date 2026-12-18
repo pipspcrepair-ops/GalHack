@@ -65,7 +65,7 @@ public partial class BunkerTest
 
             // Out: held still a moment, then walking out of its front and on, till its lid has shut after them.
             for (int i = 0; i < 20; i++) { Grab(); yield return 0; }
-            float drift = 0f;
+            float drift = 0f, outStep = 0f;
             int letGo = -1, shutAt = -1;
             var walk = Play.Drive.WalkStraight(stand + ahead * 3.2f, 0.15f, 6 * 60).GetEnumerator();
             bool walking = true;
@@ -79,9 +79,11 @@ public partial class BunkerTest
                 Grab();
                 yield return 0;
                 if (body.HeldIn != null) drift = MathF.Max(drift, N.Vector3.Distance(was, body.Body.Position));
+                if (body.HeldIn != null) outStep = MathF.Max(outStep, body.HeldStep);
             }
             Play.Drive.ReleaseAll();
             for (int i = 0; i < 30; i++) { Grab(); yield return 0; }
+            Check(outStep > 0.3f, $"{name}: stepping out, its legs walk ({outStep:F2} m/s at most, never a glide)");
             Check(letGo > 0 && shutAt > 0 && drift < 0.035f,
                 $"{name}: stepping out of the pod{(wasShut ? ", shut, its lid swings out and slides round," : ", open,")} the body eases out (at most {drift * 1000:F0} mm a tick, 35 the most, no jump), and the lid shuts after them ({(letGo > 0 ? $"let go after {letGo / 60f:F2} s" : "never let go")}, {(shutAt > 0 ? $"shut {(shutAt - letGo) / 60f:F2} s after" : "never shut")})");
 
@@ -91,7 +93,7 @@ public partial class BunkerTest
             Game.FixedCamera = still;
             foreach (int x in Play.Drive.Tap(Key.F)) yield return x;
             for (int i = 0; i < 3 * 60 && !pod.Open; i++) { Grab(); yield return 0; }
-            float inDrift = 0f;
+            float inDrift = 0f, stepped = 0f;
             int taken = -1, shutIn = -1;
             walk = Play.Drive.WalkTo(stand, 0.05f, 4f, sprint: false, dig: false, hop: false).GetEnumerator();
             walking = true;
@@ -105,10 +107,15 @@ public partial class BunkerTest
                 Grab();
                 yield return 0;
                 if (taken >= 0) inDrift = MathF.Max(inDrift, N.Vector3.Distance(was, body.Body.Position));
+                if (taken >= 0) stepped = MathF.Max(stepped, body.HeldStep);
             }
             Play.Drive.ReleaseAll();
             for (int i = 0; i < 30; i++) { Grab(); yield return 0; }
             float off = body.WorldFeet.DistanceTo(stand);
+            Vector3 look = body.WorldLook(); look -= up * look.Dot(up);
+            float facing = look.Normalized().Dot(ahead);
+            Check(stepped > 0.3f && facing > 0.9f && !body.Easing,
+                $"{name}: stepping in, its legs walk ({stepped:F2} m/s at most, never a glide), and it turns about to face out of the pod ({Mathf.RadToDeg(MathF.Acos(Math.Clamp(facing, -1f, 1f))):F0} deg off)");
             Check(taken > 0 && shutIn > 0 && inDrift < 0.035f && off < 0.01f,
                 $"{name}: walked into the open pod, the body eases to its stand (at most {inDrift * 1000:F0} mm a tick, 35 the most, {off * 1000:F0} mm off it), and the lid shuts behind them ({(taken > 0 ? $"taken after {taken / 60f:F2} s" : "never taken")}, {(shutIn > 0 ? $"shut {(shutIn - taken) / 60f:F2} s after" : "never shut")}); {frame} frames");
 

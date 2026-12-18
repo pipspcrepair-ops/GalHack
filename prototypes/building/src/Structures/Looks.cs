@@ -639,19 +639,30 @@ public static partial class Looks
         // The lid, shut across the front onto the flanks (it collides only shut). Opening, it swings out a quarter turn about its port
         // edge, then slides back into its recess along the port flank's outer face, 2 mm off it (owner, 18 Dec: "swing outward and then
         // slide into a recess along the chamber"); shutting, the same way back. One model, moved by how far open the pod stands.
+        // A real pane, 36 mm thick (owner, 18 Dec: "the glass door should be more than a pixel thick"): the most its recess holds, 2 mm
+        // clear of the flank and of the box's side; its edge ground 25 mm round, so its thickness shows as it swings and from the side
+        // (past 2 cm: the clear pane is never a slit's width from the flanks, base or roof round it). Shut, it sits on the flanks' front
+        // ends, 4 mm in from the roof's lip.
+        const float lidT = 0.036f, lidZ0 = 0.95f, lidZ1 = lidZ0 + lidT, rim = 0.025f;
         float lidOut = W - fOut + 0.002f;                                              // its inner face against the flank, open
         s.Leaf = true;
-        s.Moving = PartMotion.Lid(s.Point(lidOut + 0.015f, 0f, 0.95f), s.Vector(0f, 1f, 0f), s.Vector(0f, 0f, -0.915f));
-        s.Mode = false; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, LidGlass); Signs(LidGlass);
-        s.Mode = true; s.Box(fIn, baseTop, 0.935f, W - fIn, roof, 0.965f, Frosted); Signs(Frosted);
+        s.Moving = PartMotion.Lid(s.Point(lidOut + lidT / 2f, 0f, (lidZ0 + lidZ1) / 2f), s.Vector(0f, 1f, 0f), s.Vector(0f, 0f, -0.915f));
+        s.Mode = false;                                                                // working: clear, its edge ground
+        s.Box(fIn + rim, baseTop + rim, lidZ0, W - fIn - rim, roof - rim, lidZ1, LidGlass); Signs(LidGlass, rim);
+        s.Box(fIn, baseTop, lidZ0, fIn + rim, roof, lidZ1, Frosted);
+        s.Box(W - fIn - rim, baseTop, lidZ0, W - fIn, roof, lidZ1, Frosted);
+        s.Box(fIn + rim, baseTop, lidZ0, W - fIn - rim, baseTop + rim, lidZ1, Frosted);
+        s.Box(fIn + rim, roof - rim, lidZ0, W - fIn - rim, roof, lidZ1, Frosted);
+        s.Mode = true; s.Box(fIn, baseTop, lidZ0, W - fIn, roof, lidZ1, Frosted); Signs(Frosted, 0f); // dead: frosted through
         s.Mode = null; s.Moving = null;
         s.Leaf = false;
 
         // Its two signs printed in the glass itself, partly see-through (owner, 18 Dec: "ONE THE GLASS, perhaps semi-transparent, not
-        // on a plaque"), at a sleeper's chest (17 Dec: "Put them about chest height": a 1.8 m body's chest is fullest 1.37 m over its feet).
-        void Signs(uint glass)
+        // on a plaque"), at a sleeper's chest (17 Dec: "Put them about chest height": a 1.8 m body's chest is fullest 1.37 m over its feet),
+        // on the pane just made, its lower left <paramref name="inset"/> in from the lid's.
+        void Signs(uint glass, float inset)
         {
-            float mid = (W - 2 * fIn) / 2f, chest = 1.37f;
+            float mid = (W - 2 * fIn) / 2f - inset, chest = 1.37f - inset;
             s.Sign("+z", "cryo", mid - 0.11f, chest, OnLid, glass); s.Sign("+z", "medical", mid + 0.11f, chest, OnLid, glass);
         }
     }

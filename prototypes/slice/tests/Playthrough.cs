@@ -216,10 +216,12 @@ public sealed class Playthrough
         foreach (int x in MakeTool()) yield return x;
         check(Pack.Grid[0].Item == "sleeper-tool" && Pack.Hand == HandKind.Tool && Game.ToolHint == null, $"{label}Tab: the suit fabricator makes the Sleeper tool, free; dragged to the toolbar, it is in hand and the hint is gone");
         foreach (int x in Drive.Tap(Key.F)) yield return x;
-        foreach (int x in Drive.Wait(40)) yield return x;
+        foreach (int x in WaitFor(() => pod.Open, 3)) yield return x; // (its lid swings out and slides round, under 2 s)
         check(pod.Open, $"{label}F opens the cryopod");
         foreach (int x in Drive.WalkTo(pod.Front, 0.3f, 10f)) yield return x;
-        check(Game.Survivor.WorldFeet.DistanceTo(pod.Stand) > 0.7f && Game.Survivor.Body.OnFloor, $"{label}and the sleeper steps out into the chamber");
+        foreach (int x in WaitFor(() => !Game.Survivor.Easing && Game.Survivor.Body.OnFloor, 3)) yield return x; // (eased out, then on their feet)
+        check(Game.Survivor.WorldFeet.DistanceTo(pod.Stand) > 0.7f && Game.Survivor.Body.OnFloor,
+            $"{label}and the sleeper steps out into the chamber ({Game.Survivor.WorldFeet.DistanceTo(pod.Stand):F2} m from its stand, easing {Game.Survivor.Easing}, on the floor {Game.Survivor.Body.OnFloor}, held {Game.Survivor.HeldIn != null})");
 
         Slice.Vessels.Vessel ruin = Game.Bunker.Ruin;
         GalHack.Structures.Int3 lockerAt = Slice.Start.Bunker.LockerOf(pod);

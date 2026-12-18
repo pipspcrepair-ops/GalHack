@@ -232,10 +232,20 @@ public sealed class Survivor
         if (HeldIn is Holder held)
         {
             if (Legs.Move == N.Vector2.Zero && !Legs.Jump) _restedHeld = true;
+            HeldStep = 0f;
+            if (_turn is var (y0, y1, u, span))
+            {
+                float now = MathF.Min(1f, u + dt / span);
+                Yaw = y0 + MathX.WrapAngle(y1 - y0) * (now * now * (3f - 2f * now));
+                HeldStep = MathF.Abs(MathX.WrapAngle(y1 - y0)) * 6f * now * (1f - now) / span * TurnStride;
+                _turn = now >= 1f ? null : (y0, y1, now, span);
+            }
             if (_ease is var (from, to, t, leaving))
             {
-                _ease = (from, to, MathF.Min(1f, t + dt / EaseTime(from, to)), leaving);
-                if (_ease.Value.T >= 1f)
+                float time = EaseTime(from, to), now = MathF.Min(1f, t + dt / time);
+                _ease = (from, to, now, leaving);
+                HeldStep = MathF.Max(HeldStep, N.Vector3.Distance(from, to) * 6f * now * (1f - now) / time); // (the smoothstep's own speed: the legs keep pace with it)
+                if (now >= 1f)
                 {
                     _ease = null;
                     if (leaving)
@@ -473,7 +483,9 @@ public sealed class Survivor
         if (Rides(holder.Vessel.Body)) PlaceAboard(holder.Vessel, start);
         else PlaceOutside(holder.Vessel.Body.ToParent(start));
         _ease = from is { } go ? (go, holder.At, 0f, false) : null;
+        _turn = null;
         HoldIn(holder);
+        if (from is { } went) TurnAbout(holder, went, holder.At);
     }
 
     /// <summary>
@@ -484,10 +496,41 @@ public sealed class Survivor
     {
         if (HeldIn is not Holder h) return;
         _ease = (h.At, at, 0f, true);
+        _turn = null;
     }
+
+    /// <summary>
+    /// Stepping in, the body turns about as it goes to face the way it came in, out of its holder, there facing out as it arrives (owner,
+    /// 18 Dec: "The sleeper needs to animate properly when entering and leaving"; "while walking them into the pod, have them turn to face
+    /// outwards"), eased as its steps are, over the steps' time or a turn's own if that is longer; its view turns with it, free again once it has.
+    /// </summary>
+    void TurnAbout(Holder h, N.Vector3 from, N.Vector3 to)
+    {
+        N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, ViewFrame), back = In(h, from) - In(h, to);
+        back -= up * N.Vector3.Dot(back, up);
+        if (back.LengthSquared() < 0.0025f) return;
+        N.Vector3 d = N.Vector3.Transform(back, N.Quaternion.Conjugate(ViewFrame));
+        float yaw = MathF.Atan2(-d.X, -d.Z);
+        if (MathF.Abs(MathX.WrapAngle(yaw - Yaw)) > 0.05f) _turn = (Yaw, yaw, 0f, MathF.Max(EaseTime(from, to), TurnTime(Yaw, yaw)));
+    }
+
+    /// <summary>How long turning about takes, s: a half turn 0.75 s, the same for every body.</summary>
+    static float TurnTime(float from, float to) => 0.25f + 0.5f * MathF.Abs(MathX.WrapAngle(to - from)) / MathF.PI;
+
+    /// <summary>Metres a foot steps for each radian the body turns about where it stands (its feet a stride's half apart).</summary>
+    const float TurnStride = 0.3f;
+
+    /// <summary>A held body turning about as it steps in, its view's yaw from, to, how far along (0 to 1) and over how long, s.</summary>
+    (float From, float To, float T, float Span)? _turn;
+
+    /// <summary>How fast a held body's feet step this tick, m/s: easing in or out, or turning about; still, none. Its figure walks at it.</summary>
+    public float HeldStep { get; private set; }
 
     /// <summary>Stepping out of its holder, eased to where it is set down (<see cref="EaseOut"/>).</summary>
     public bool Leaving => _ease is { Out: true };
+
+    /// <summary>Easing into its holder's place or out of it: not yet still.</summary>
+    public bool Easing => _ease != null || _turn != null;
 
     /// <summary>A held body easing into its holder's place or out to where it is set down, in its holder's frame: from, to, how far along (0 to 1), and which.</summary>
     (N.Vector3 From, N.Vector3 To, float T, bool Out)? _ease;
@@ -516,6 +559,8 @@ public sealed class Survivor
         if (holder is not Holder h)
         {
             _ease = null;
+            _turn = null;
+            HeldStep = 0f;
             Binding.HeldUp = null;
             if (was == null) return;
             Body.Asleep = false;
