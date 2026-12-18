@@ -64,7 +64,7 @@ Source: https://nickmcd.me/2020/12/03/clustered-convection-for-simulating-plate-
 
 Heat under the crust pushes rigid plates of small pieces; where they meet the heavier goes under and the other piles up, where they part new crust opens.
 
-**The ruling stands: "Fault lines, not plates" (decisions.md).** The one idea that fits it: a line where land is squeezed raises mountains, and a line where it pulls apart opens a rift. Whether our fault lines get such a kind is the owner's to say.
+**The ruling stands: "Fault lines, not plates" (decisions.md).** The one idea that fits it: a line where land is squeezed raises mountains, and a line where it pulls apart opens a rift. Our fault lines get such a kind (owner, 18 Dec: "Yes, add it").
 
 ## 6. Wind-blown sand
 
