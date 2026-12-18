@@ -121,14 +121,14 @@ words: star, stars, sun, suns, system, systems, galaxy, nebula, nebulae, black h
 words: device, devices, part, parts, block, blocks, component, components, generator, thruster, turret, weapon, weapons, door, chair, container, constructor, shield, furniture, fitting, fittings
 - rules: device-sizes-table.md > Component directory; one-metre-grid.md; shape-list.md; living-fittings-list.md; ship-weapons-spec.md; craft-design-rules.md > 4. Rooms, corridors and devices; grid-figures.md; DESIGN.md > 11. Building system; DESIGN.md > 12. Structure classes and components; DESIGN.md > 15. Combat; ship-weapons-spec.md > Fixed guns; ship-weapons-spec.md > Turrets and heavy turrets; ship-weapons-spec.md > Faces, seals and arcs
 - lessons: floorplan-refs/09-empyrion-ship-plans.md > Device footprints; floorplan-refs/09-empyrion-ship-plans.md > Shapes and rotation
-- references: G:/GalHack/asset-notes (the owner's notes); Empyrion configs at Z:/Steam/steamapps/common/Empyrion - Galactic Survival (read only); G:/GalHack-docs/weapons-sheet-src
+- references: G:/GalHack/asset-notes (the owner's notes from the asset viewer, branch proto/asset-viewer, not on test-build; each note's `seed` and `options` rebuild what they saw); Empyrion configs at Z:/Steam/steamapps/common/Empyrion - Galactic Survival (read only); G:/GalHack-docs/weapons-sheet-src
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
 
 ### People, creatures and peoples
 words: people, person, sleeper, sleepers, npc, npcs, creature, creatures, animal, animals, husk, husks, hollow, hollows, alien, aliens, species, faction, factions, culture, pose, poses, body, bodies
 - rules: alien-peoples.md; body-language-and-sound.md; DESIGN.md > 17. NPCs, factions and threats; DESIGN.md > 16. Boarding and core hijacking
-- lessons: research/culture.md; floorplan-refs/20-alien-structures-lessons.md > Builders' bodies and societies; floorplan-refs/24-cyberpunk-cyborgs-lessons.md; floorplan-refs/24-cyberpunk-cyborgs-lessons.csv; floorplan-refs/23-placement-audit.md; floorplan-refs/23-placement-stats.csv
-- references: reference-photos/people-poses; mockups (beast-*); G:/GalHack-docs/pose-bench
+- lessons: research/culture.md; floorplan-refs/20-alien-structures-lessons.md > Builders' bodies and societies; floorplan-refs/24-cyberpunk-cyborgs-lessons.md; floorplan-refs/24-cyberpunk-cyborgs-lessons.csv; floorplan-refs/23-placement-audit.md; floorplan-refs/23-placement-stats.csv; research/creature-feel.md
+- references: reference-photos/people-poses; mockups (beast-*); G:/GalHack-docs/pose-bench; the Pose Bench artifact https://claude.ai/artifact/AzRoFqLX7DqhYgDpXG4fAo (the owner's saved poses, `keyframes` collection)
 
 ### Weapons and combat
 words: weapon, weapons, gun, guns, turret, turrets, ammo, armour, armor, shield, shields, damage, combat, grenade, explosive, melee

@@ -362,6 +362,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Only real enemies**: no triggered ambush rooms or held-back spawns; every enemy is there from the start; what is out is the 7 Days/Empyrion kind, scripted to burst from a fake wall, closet or ceiling. Real enemies lying in wait is fine. "Remove them, only real enemies"; "Ambushing behavior itself is acceptable" (9 Dec) → §5, place-patterns.md Rule E8
 - **Hidden rooms stay** (13 Nov) → §5, place-patterns.md
 - **POIs redone, not repurposed**: rules per type, real proportions scaled down. "a 500m runway is fine" (14 Nov) → §5 "Rules, not templates"
+- **Which game for which look**: modern layouts follow 7 Days to Die's POIs, futuristic ones Empyrion's; where an Empyrion POI is bigger than ours its size is the floor, and ours may go bigger (3 Dec; 11 Nov) → place-patterns.md, floorplan-refs/12-layout-digest.md
 - **Space POIs**: the space-POI line covers POI pods only, since built pods wake (4 Dec) → §4 "Space POIs"
 - **Wires anchored**: sag between two points or hang from one; power lines only where sensible. "Be sensible where you place them!" (6 Nov) → §4 "Infrastructure"
 - **Every town on a once-inhabited world has an underground**, on any world, never tied to the start: "every town on a once-inhabited world has one", "yes, this stays!", "Because the underground - sewers and such are tied to a town!" (9 Dec) → root-fix-tasks.md F66. "So, underground should be able to appear on any world like any other" (9 Dec). "Yes, add it"; it runs straight after T2.6: "Yes, right after"; and the start world stops being special: "we're trying to *remove* starter worlds as being special worlds" (9 Dec)
@@ -409,6 +410,8 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **No written logs, no dialogue** (for now): "NO WRITTEN LOGS, NO DIALOG" (7 Nov, restated 26 Nov); signs, labels and wordless radio murmur are fine → §5, §17
 - **Nothing bespoke**: everything emerges from generated parts. "nothing should be bespoke" (7 Nov) → §4, §5
 - **Discovery card**: a brief, non-blocking card on first meeting a species (Nov) → §6
+- **No Earth**: the setting never refers to Earth or Earth's natives (7 Nov) → §1
+- **No puzzles in POIs**: the challenge is exploring and fighting, not mechanisms. "We don't need story logs" came with it (5 Nov) → §5
 
 ### Docs
 
