@@ -642,3 +642,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On thin air slowing how fast outside heat or cold gets into you, on planets, moons and in space alike (19 Dec): "Yes definitely."
 - On how far out a fold arrives, how cultists behave, and a retest of lag (19 Dec): "YEs on your fold arrives, yes on your cultists behaving. Lags areas are much better overall but still bad around cities."
 - On city towers and lag around cities (19 Dec): "I think it would help if we downscaled the towers, by reducing their number by making most of them into ruins"; "plus, right now what's the point of a city block besides looking cool on the horizon? not much"
+- On finding the cause of city lag before cutting towers (19 Dec): "But yeah, first identify why cities load like shit. I expect it's the NPCs"
