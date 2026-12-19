@@ -629,3 +629,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the cost of masses (19 Dec): "there'd be ways to greatly simplify crowd AI"; then "I mean as there'd be effecient ways to manage crowd AI"
 - On making the AI cheaper (19 Dec): "Efficiency is what I'd be looking for in improving our current AI, too. Did you pose the question to the agent in that framing?"; "Yeah, I remember telling you about the procedural animation, and how a lot of it should be canned animations"
 - On guided crowds (19 Dec): "With crowds it would make it possible to have crowds being shepherded around by gunmen, or other situations where a crowd is guided"; then, on adding it to the masses job: "Yes please."
+- On signs of execution (19 Dec): "I guess we could also include things like hangings, crucifixion's, remains of executions, and the like"
