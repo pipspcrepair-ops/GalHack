@@ -631,3 +631,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On guided crowds (19 Dec): "With crowds it would make it possible to have crowds being shepherded around by gunmen, or other situations where a crowd is guided"; then, on adding it to the masses job: "Yes please."
 - On signs of execution (19 Dec): "I guess we could also include things like hangings, crucifixion's, remains of executions, and the like"
 - More on signs of execution (19 Dec): "Yeah, doesn't have to be exact to my wording. Crucifixions on power lines or people hanged from trees, and any variety of things"
+- On cultists (19 Dec): "I guess another NPC role could be cultist, with their own set of behavior"
