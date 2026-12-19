@@ -132,7 +132,7 @@ words: device, devices, part, parts, block, blocks, component, components, gener
 
 ### People, creatures and peoples
 words: people, person, sleeper, sleepers, npc, npcs, creature, creatures, animal, animals, husk, husks, hollow, hollows, alien, aliens, species, faction, factions, culture, pose, poses, body, bodies
-- rules: alien-peoples.md; research/new-animals.md; research/gravity-and-life.md; body-language-and-sound.md; DESIGN.md > 17. NPCs, factions and threats; DESIGN.md > 16. Boarding and core hijacking
+- rules: alien-peoples.md; research/new-animals.md; research/mega-fauna.md; research/gravity-and-life.md; body-language-and-sound.md; DESIGN.md > 17. NPCs, factions and threats; DESIGN.md > 16. Boarding and core hijacking
 - lessons: research/culture.md; floorplan-refs/20-alien-structures-lessons.md > Builders' bodies and societies; floorplan-refs/24-cyberpunk-cyborgs-lessons.md; floorplan-refs/24-cyberpunk-cyborgs-lessons.csv; floorplan-refs/23-placement-audit.md; floorplan-refs/23-placement-stats.csv; research/creature-feel.md
 - references: reference-photos/people-poses; mockups (beast-*); G:/GalHack-docs/pose-bench; the Pose Bench artifact https://claude.ai/artifact/AzRoFqLX7DqhYgDpXG4fAo (the owner's saved poses, `keyframes` collection)
 
