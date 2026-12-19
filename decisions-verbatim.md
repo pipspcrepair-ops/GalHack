@@ -634,3 +634,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On cultists (19 Dec): "I guess another NPC role could be cultist, with their own set of behavior"
 - On how hard world hazards hit, with a mix of mild ground and gear-gated pockets recommended (19 Dec): "I agree with you."
 - On heat in space (19 Dec): "And on top of that, heat in space should be accurate but scaled to our world. So warping to a star unshielded, what would the temperature be"; then "scaled to the games universe, that is"
+- On bigger generators' radiation (19 Dec): "radiation in brackets based on tier. T1 1 meter, T2 2 meter, T3 3 meter. With T2 outer meter is same as T1, but in the closest meter it's double, and in T3 the outer ring is T1 rad, second ring T2 rad, inner ring double T2, etc"
