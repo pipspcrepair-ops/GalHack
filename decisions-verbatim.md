@@ -649,3 +649,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the tower test (19 Dec): "THe building just disappeared when cut at the base..."
 - On cities, standing still (19 Dec): "Still lots of freezing and stuttering going on even while stationary in the city"
 - On creatures in buildings (19 Dec): "Well, it's unlikely we need that many creatures in dwellings at all. In fact, how we manage where creatures spawn now is pretty silly, with every room holding at least three creatures"
+- On placing things by plan, not by dice (19 Dec): "Eh, everything, including where enemies spawn, really needs structure around it"
