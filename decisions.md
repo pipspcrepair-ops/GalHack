@@ -418,6 +418,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Docs
 
+- **Back to the core, and a shorter list** (19 Dec): after the trees and memory leak jobs the Director does T3.3a, then T2.7; fonts and the next living banks work wait behind them or fit in a gap; finished work moves to root-fix-history.md and the giant jobs are split, nothing open dropped. Offered by Planning: "Yes, go ahead" → root-fix-tasks.md "Working order now"
 - **The Claude Doc carries everything**: it gets a full catch-up from DESIGN.md, not a shorter version; DESIGN.md stays the working copy and changes are copied into the Doc. "Everything" (9 Dec)
 
 ## Open

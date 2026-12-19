@@ -14,6 +14,7 @@ The one copy of every GalHack document, for every branch (owner, 26 Nov: "one po
 - `DESIGN.md`: the game design, section by section.
 - `ARCHITECTURE.md`: how the code is meant to be built.
 - `root-fix-tasks.md`: the approved task list, in order.
+- `root-fix-history.md`: finished tasks, moved out of the list word for word.
 - `playtest-list.md`: the owner's playtest reports and their status.
 - `solar-systems.md`: stars, worlds, scale and interstellar travel rules (section 8).
 - `world-layers.md` and `world-themes.md`: what a world rolls, its layers and themes.

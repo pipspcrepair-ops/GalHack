@@ -163,6 +163,6 @@ words: code, generator, architecture, test, tests, prototype, refactor, merge
 ## Every doc
 
 Every file and folder below must be named somewhere in this directory; `tools/maker.py --check` fails on any doc, lessons file or reference folder that is not. When a doc is added, place it under its topics above and here.
-- docs: DESIGN.md; ARCHITECTURE.md; README.md; decisions.md; decisions-verbatim.md; working-rules.md; root-fix-tasks.md; playtest-list.md; docs-map.md; resource-directory.md; computer-notes.md
+- docs: DESIGN.md; ARCHITECTURE.md; README.md; decisions.md; decisions-verbatim.md; working-rules.md; root-fix-tasks.md; root-fix-history.md; playtest-list.md; docs-map.md; resource-directory.md; computer-notes.md
 - generated: docs-map.md (tools/docfind.py --map)
 - sound: G:/GalHack-docs/music-samples (reference-music shortlist: music-shortlist.html)
