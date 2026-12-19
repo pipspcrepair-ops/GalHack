@@ -32,7 +32,7 @@ words: overlap, float, floats, z-fighting, door, doors, scale
 ### World layers: who made it and where it stands
 words: world layer, world layers, layer, layers, people, fall, present, surface, theme, themes, tech level, era, gravity, air, danger, faction, factions, culture
 - rules: world-layers.md > 2. The stack at a glance; world-layers.md > 3. Rules kept; world-layers.md > 4.1 The body: what the world is; world-layers.md > 4.2 The people: who lived here and how; world-layers.md > 4.3 The fall: what happened; world-layers.md > 4.4 The present: who and what is here now; world-layers.md > 4.5 The surface: what you meet; world-layers.md > 4.6 Room dressing sets; world-layers.md > 5. Themes: what's left; world-layers.md > 7. Compatibility rules; world-layers.md > 11. Owner's decisions; world-themes.md > A. Exodus and abandonment; world-themes.md > Apocalypses: how this world fell; world-themes.md > How apocalypse, theme and tech level combine; world-themes.md > Occupancy; world-themes.md > How the generator uses a theme as data; world-themes.md > New POI families, by number of entries that want them; world-themes.md > World types; DESIGN.md > 4. World generation
-- references: layer-coverage.md > 5. The 15 missing references with the most weight; layer-coverage.md > 2. Themes
+- references: layer-coverage.md > 5. The 15 missing references with the most weight; layer-coverage.md > 2. Themes; layers-impact.md
 - tools: G:/GalHack-wt/docs-staging/world-layers-tools/roll_worlds.py
 
 ### The owner's words and where things stand
