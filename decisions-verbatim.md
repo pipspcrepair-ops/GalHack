@@ -655,3 +655,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On plumes (19 Dec): "Aah plumes is something that intersects between terrain and weather"
 - On volcanoes and gas hollows (19 Dec), asked "Should I add erupting volcanoes and gas hollows to the list?" and "Can an eruption ever bury ground or wreck a base?": "1. Yes, 2. No"
 - On collapsing buildings (19 Dec): "Another question, is there a plan to what happens to decos and NPCs on a collapsing building?"; "Is the building collapsing concept to complex"; offered a played fall instead of physics: "Yes. This aligns with finding ways to mass delete huge amounts of voxels at once. We can't physics our way out of it."
+- On the same (19 Dec): "My line about physics wasn't intended as a rule, but as an observation of limitations"
