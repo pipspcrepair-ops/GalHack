@@ -163,5 +163,5 @@ It would be felt because the first places and first people both change. It will 
 2. **May a hostile holder lead near the rim,** or should early worlds lean to empty, survivors and keepers?
 3. **Do slice 1 before finishing the partly built themes?** Recommended.
 4. **The merges and drops in section 4.**
-5. **Hazard strength:** a nuisance ordinary gear handles, or ground you can't enter until you have better gear? And are real mines wanted? They are the costly part.
+5. **Hazard strength:** a nuisance ordinary gear handles, or ground you can't enter until you have better gear? (Answered by the owner, 19 Dec: both, mild over most of a world with pockets that need better gear; F28.) And are real mines wanted? They are the costly part.
 6. **Is "what is plentiful or scarce here" wanted?** It is my addition.

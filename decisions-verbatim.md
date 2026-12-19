@@ -632,3 +632,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On signs of execution (19 Dec): "I guess we could also include things like hangings, crucifixion's, remains of executions, and the like"
 - More on signs of execution (19 Dec): "Yeah, doesn't have to be exact to my wording. Crucifixions on power lines or people hanged from trees, and any variety of things"
 - On cultists (19 Dec): "I guess another NPC role could be cultist, with their own set of behavior"
+- On how hard world hazards hit, with a mix of mild ground and gear-gated pockets recommended (19 Dec): "I agree with you."
+- On heat in space (19 Dec): "And on top of that, heat in space should be accurate but scaled to our world. So warping to a star unshielded, what would the temperature be"; then "scaled to the games universe, that is"
