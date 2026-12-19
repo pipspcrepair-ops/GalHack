@@ -641,3 +641,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On heat on spacewalks (19 Dec): "Is the damage from heat going to be based on how we manage heat planetside, where there's delay? following the same pattern from sun exposure to the sun on a moon of a earth like planet in a goldy locks zone?"; then "Yes, one pattern"
 - On thin air slowing how fast outside heat or cold gets into you, on planets, moons and in space alike (19 Dec): "Yes definitely."
 - On how far out a fold arrives, how cultists behave, and a retest of lag (19 Dec): "YEs on your fold arrives, yes on your cultists behaving. Lags areas are much better overall but still bad around cities."
+- On city towers and lag around cities (19 Dec): "I think it would help if we downscaled the towers, by reducing their number by making most of them into ruins"; "plus, right now what's the point of a city block besides looking cool on the horizon? not much"
