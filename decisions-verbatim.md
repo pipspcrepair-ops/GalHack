@@ -637,3 +637,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On bigger generators' radiation (19 Dec): "radiation in brackets based on tier. T1 1 meter, T2 2 meter, T3 3 meter. With T2 outer meter is same as T1, but in the closest meter it's double, and in T3 the outer ring is T1 rad, second ring T2 rad, inner ring double T2, etc"
 - On thrusters and the warp and fold drives using the generators' radiation brackets (19 Dec): "Yes, same brackets"
 - On where a fold arrives, given the star's heat there (19 Dec): "I think we'll need to be parked further way when folding in"
+- On hulls and devices taking heat damage (19 Dec): "I don't, not at this stage, no."
