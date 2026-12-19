@@ -639,3 +639,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On where a fold arrives, given the star's heat there (19 Dec): "I think we'll need to be parked further way when folding in"
 - On hulls and devices taking heat damage (19 Dec): "I don't, not at this stage, no."
 - On heat on spacewalks (19 Dec): "Is the damage from heat going to be based on how we manage heat planetside, where there's delay? following the same pattern from sun exposure to the sun on a moon of a earth like planet in a goldy locks zone?"; then "Yes, one pattern"
+- On thin air slowing how fast outside heat or cold gets into you, on planets, moons and in space alike (19 Dec): "Yes definitely."
