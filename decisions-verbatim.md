@@ -616,3 +616,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On plants and animals (19 Dec): "And, another agent to dream up flora. We are very limited in flora right now, including carnivorous flora. We need huge varieties of flora and fauna parts and types."
 - On animals that hold (19 Dec), asked "May some animals grab or swallow you, if you can always break free?": "No, only Husks"
 - On plants that hold (19 Dec), asked "Should plants stop grabbing and swallowing you too?": "No, keep plants"
+- On mega fauna (19 Dec): "Was the point about mega fauna and mega flora been raised before?"; asked "Should an agent work out mega fauna properly?": "Yes, do it"; asked "May a dangerous giant damage your base if you shoot at it from there?": "Yes, only then"

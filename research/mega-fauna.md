@@ -242,7 +242,7 @@ Steps 2 and 3 are about L together, and most of it serves mega flora too.
 ## 14. Owner choices
 
 1. **May you stand on a moving one?** (a) It stops while you are on it. (b) It keeps walking with you aboard, stiff-backed kinds only, at large cost. (c) Never; you slide off. **Pick: (a) now, (b) later if you miss it.**
-2. **Can one ever damage a player's base?** (a) Never. (b) Only the dangerous kinds, and only if shot at from that base. **Pick: (b).** A base that can shell one for free is dull. Harmless kinds never do.
+2. **Can one ever damage a player's base?** Answered (owner, 19 Dec): "Yes, only then", which is (b). (a) Never. (b) Only the dangerous kinds, and only if shot at from that base. **Pick: (b).** A base that can shell one for free is dull. Harmless kinds never do.
 3. **How common?** (a) About two rich worlds in five. (b) Nearly every living world. (c) Only special worlds. **Pick: (a).** On every world they are scenery; on special worlds most players never see one.
 
 ## 15. Doubts
