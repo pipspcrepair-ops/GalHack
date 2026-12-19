@@ -4,6 +4,8 @@ Code review only, 19 Dec 2026, origin/main 8f3aa345. Nothing was built, run or t
 
 Every statement is marked: **[read]** proven by reading the code; **[measured]** someone timed it, source given; **[estimate]** my arithmetic or judgement, to be timed first. `Sim/`, `Rigs/`, `View/` and `Core/` are under `shared/Bestiary/`. `Surface/` and `Places/` are under `prototypes/slice/src/`.
 
+**Not weighed here** (Planning, 19 Dec): the owner's ruling that motion which can be a played clip is a clip (decisions.md "Procedural animation only where it's needed", 13 Dec). The reviewer wasn't given it. T4.10 weighs it first.
+
 ## Verdict
 
 **The thinking is mostly fine. The waste is in moving and posing bodies.** A calm creature thinks about twice a second, staggered, and the costly sight checks come last. But its body is moved and posed up to 60 times a second, whether or not it is moving, in view or alive. **[read]**
