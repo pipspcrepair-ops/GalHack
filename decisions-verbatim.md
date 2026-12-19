@@ -623,3 +623,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On trees and harvesters (19 Dec): "With the trees, consider that we still need to making contact with harvest blades without damaging the blades"
 - On trees and harvesters (19 Dec), told running blades would never take damage from a tree: "Huh??? But hulls and blades should take damage when ramming trees, depending on the mass of the dress"
 - On the fix list, told about 45 rows under finished jobs were never marked (19 Dec): "this is extremely concerning, as one of the critical reasons for forming the fix list was to actually fucking track what has and has not been completed. This is extremely disappointing if things aren't been kept up to date"
+- On the partly built themes and falls becoming F10's first step, and how worlds play (19 Dec): "Yeah where it is is fine. With our current layers and themes, they are all feel very similar to each other in play."
