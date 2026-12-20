@@ -107,7 +107,8 @@ public static class FarBuilder
 
     /// <param name="dug">columns (canonical x, z) whose surface has been dug: no flora there</param>
     /// <param name="felled">scatter ids of trees that have been felled: gone for good</param>
-    public static void Build(FarJob job, PlanetTerrainSource source, GroundPalette palette, IReadOnlySet<long> dug, IReadOnlySet<long> felled = null)
+    /// <param name="cut">scatter ids of trees being eaten where they stand: solid still, but drawn by what eats them</param>
+    public static void Build(FarJob job, PlanetTerrainSource source, GroundPalette palette, IReadOnlySet<long> dug, IReadOnlySet<long> felled = null, IReadOnlySet<long> cut = null)
     {
         try
         {
@@ -147,7 +148,7 @@ public static class FarBuilder
             // (Only the finest level lays talus at the foot of cliffs, by the relief.)
             ReliefField relief = job.Lod == 0 ? Relief(job.SpanX, job.SpanZ, grid, step, x0, z0, height, source) : null;
             BuildRiverWater(job, grid, step, level, river, height, source, x0, z0);
-            Scatter(job, source, palette, dug, felled, grid, step, height, river, up, relief);
+            Scatter(job, source, palette, dug, felled, cut, grid, step, height, river, up, relief);
             job.Milliseconds = watch.Elapsed.TotalMilliseconds;
         }
         catch (Exception e)
@@ -625,7 +626,7 @@ public static class FarBuilder
     /// Scatter on a jittered 4 m grid. Every candidate draws the same random numbers at every
     /// level of detail, so trees stay put when a chunk sharpens; the coarser level skips small kinds.
     /// </summary>
-    static void Scatter(FarJob job, PlanetTerrainSource source, GroundPalette pal, IReadOnlySet<long> dug, IReadOnlySet<long> felled,
+    static void Scatter(FarJob job, PlanetTerrainSource source, GroundPalette pal, IReadOnlySet<long> dug, IReadOnlySet<long> felled, IReadOnlySet<long> cut,
         Grid grid, float step, float[] height, bool[] river, float[] up, ReliefField relief)
     {
         // A whole chunk is 32 cells each way; one cut short at a seam has fewer. Cells keep their
@@ -796,6 +797,7 @@ public static class FarBuilder
         void Add(Flora kind, Plant plant, int variant, float lx, float y, float lz, Basis basis, Rgb tint, float glow)
         {
             taken[current] = true;
+            if (cut != null && cut.Contains(ScatterId(job.Fx, job.Fz, current % cellsX, current / cellsX))) return;
             var key = (Kind: kind, Plant: plant?.Index ?? -1, Variant: plant == null ? 0 : variant);
             if (!buffers.TryGetValue(key, out List<float> list)) buffers[key] = list = new List<float>();
             // MultiMesh layout: a 3x4 row-major transform, then four custom floats (tint and glow).

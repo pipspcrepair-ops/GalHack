@@ -265,6 +265,11 @@ public partial class VehicleGroundTest
             foreach (int x in SetDown(e, r => v = r)) yield return x;
             if (!Check(v != null && v.Flight != null && _game.Survivor.Sit(v), $"woods: the {e.Name} set down whole and seated")) continue;
             foreach (int x in LetDownOnTrees(v, heavy)) yield return x;
+            if (_ramShots != null)
+            {
+                foreach (int x in LookOn(v, v.Body.Position.ToGodot(), -v.DrawTransform.Basis.Z, v.DrawTransform.Basis.X, 40f)) yield return x;
+                RamShot($"{e.Name.ToLowerInvariant()}-let-down.png");
+            }
             _game.Survivor.StandUp();
             foreach (int x in _drive.Wait(5)) yield return x;
             _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
@@ -327,7 +332,7 @@ public partial class VehicleGroundTest
             q.Shape = cs.Shape;
             q.Transform = cs.GlobalTransform;
             var rest = space.GetRestInfo(q);
-            if (rest.Count > 0 && rest["normal"].AsVector3().Y > 0.3f && _game.Zone.TreeAt(((Rid)rest["rid"], (int)rest["shape"]), out long tree, out float r) && r > 0f) trees.Add(tree);
+            if (rest.Count > 0 && rest["normal"].AsVector3().Y > 0.3f && _game.Zone.TreeAt(((Rid)rest["rid"], (int)rest["shape"]), out FloraTree tree) && tree.Mass > 0f) trees.Add(tree.Id);
         }
         return trees.Count;
     }
@@ -346,7 +351,7 @@ public partial class VehicleGroundTest
             foreach (Godot.Collections.Dictionary hit in space.IntersectShape(q, 16))
             {
                 if (hit["collider"].AsGodotObject() is Node node) touching.Add(node.GetPath().ToString());
-                else if (_game.Zone.TreeAt(((Rid)hit["rid"], (int)hit["shape"]), out long tree, out float r)) { if (r > 0f) touching.Add($"tree {tree} ({r:F2} m)"); }
+                else if (_game.Zone.TreeAt(((Rid)hit["rid"], (int)hit["shape"]), out FloraTree tree)) { if (tree.Mass > 0f) touching.Add($"tree {tree.Id} ({tree.Trunk:F2} m)"); }
                 else touching.Add(_game.Zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out FloraSolid rock) || rock.Extents != Vector3.Zero ? $"rock ({rock.Kind}, plant {rock.Plant})" : "a trunkless crown");
             }
         }
@@ -376,6 +381,7 @@ public partial class VehicleGroundTest
         var nearest = before.OrderBy(t => new Vector2(t.At.X - spot.X, t.At.Z - spot.Z).Length()).FirstOrDefault();
         GD.Print($"  ({name}, {v.Body.Mass / 1000f:F0} t: over {before.Count} trees within 30 m, the one under it {nearest.Radius:F2} m thick (takes {_game.Zone.Physics.Rules.Flora.Takes(nearest.Radius) / 1000f:F0} kN, it weighs {weight / 1000f:F0} kN), {above - _game.Zone.Grounds.Natural(spot.X, spot.Z):F0} m up, streamed in {wait / 60f:F1} s)");
 
+        float hurt = v.Body.Damage;
         // The pilot lets it down: Ctrl to sink, gently near the ground, and hands off once it stands on something or stops sinking.
         var probe = new PlanetSurface.FrameProbe(this);
         int rescued = 0;
@@ -422,6 +428,7 @@ public partial class VehicleGroundTest
 
         VesselController ctl = v.Controller;
         LandingGear gear = ctl.Gear;
+        Check(v.Body.Damage == hurt, $"{name}: let down gently among trees, it isn't hurt: {v.Body.Damage - hurt:F3} damage, {broke} trees broken under it");
         Vector3 at = v.Body.Position.ToGodot();
         float over = at.Y - feet - _game.Zone.Grounds.Natural(at.X, at.Z);
         var onTree = Enumerable.Range(0, gear?.Count ?? 0).Where(i => gear.Touching(i) && gear.FootTree[i] != 0).ToList();

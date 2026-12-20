@@ -195,9 +195,9 @@ public sealed class HullBinding : BodyBinding
             {
                 Rid body = (Rid)hit["rid"];
                 int shape = (int)hit["shape"];
-                if (!flora.TreeAt(GodotQuery.PartOf(Surface.Flora, body, shape), out long tree, out _)) continue;
+                if (!flora.TreeAt(GodotQuery.PartOf(Surface.Flora, body, shape), out FloraTree tree)) continue;
                 Vector3 at = PhysicsServer3D.BodyGetShapeTransform(body, shape).Origin;
-                flora.Fell(tree, at.ToNumerics(), (at - middle).ToNumerics());
+                flora.Fell(tree.Id, at.ToNumerics(), (at - middle).ToNumerics());
             }
         }
     }

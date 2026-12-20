@@ -51,8 +51,8 @@ namespace Slice.Surface
         /// The plant a look meets, from the planet streamer's own scatter: each its stem, from its root up to its height (at least
         /// about its scale), as wide as its trunk really is, so a plant you aren't pointing at never takes the pulse from the ground
         /// you are, and a beam meets a tall trunk at any height (a hover rig's laser, level with its deck). A tree being shredded
-        /// stands drawn whole till it is eaten, though its trunk's and crown's colliders left with the scatter at its first bite, so
-        /// it is met by the shape it is drawn with: its crown about its stem.
+        /// stands drawn whole till it is eaten, though its crown's colliders left at its first bite, so it is met by the shape it is
+        /// drawn with: its crown about its stem.
         /// </summary>
         bool PlantAlong(Vector3 eye, Vector3 dir, float reach, out float best, out TerrainStreamer.PlantSighting found)
         {
