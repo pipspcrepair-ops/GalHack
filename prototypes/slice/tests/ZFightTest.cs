@@ -109,7 +109,7 @@ public partial class ZFightTest : Node
         var opts = new Dictionary<string, string> { ["check"] = "1" };
         foreach (string a in args)
             if (a.StartsWith("--") && a.IndexOf('=') is int eq and > 2) opts[a[2..eq]] = a[(eq + 1)..];
-        foreach (int x in new Staging(_game, opts).Run("zfight")) yield return x;
+        foreach (int x in new Staging(_game, opts).ShotsFrom(GetViewport()).Run("zfight")) yield return x;
         Section = "";
     }
 

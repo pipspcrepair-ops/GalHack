@@ -81,7 +81,7 @@ public partial class WarpTest : Node
             string[] kv = a.TrimStart('-').Split('=', 2);
             _args[kv[0]] = kv.Length > 1 ? kv[1] : "1";
         }
-        _shots = _args.GetValueOrDefault("shots");
+        _shots = _args.GetValueOrDefault("shots") ?? GalHack.Testing.Checks.FailShots; // (a window run's pictures go with its failures' when no --shots is given)
         if (_args.TryGetValue("legs", out string legs)) Legs = legs.Split(','); // --legs=refusals,table: those steps alone
         MinSpec.Apply(_args);
         ProcessPhysicsPriority = 100;
@@ -874,7 +874,7 @@ public partial class WarpTest : Node
 
     void Shot(string name)
     {
-        if (DisplayServer.GetName() == "headless") return;
+        if (DisplayServer.GetName() == "headless" || _shots == null) return;
         System.IO.Directory.CreateDirectory(_shots);
         string file = System.IO.Path.Combine(_shots, $"{++_shot:00}-{name.Replace(' ', '-').ToLowerInvariant()}.png");
         Error err = GetViewport().GetTexture().GetImage().SavePng(file);

@@ -75,7 +75,7 @@ public partial class PowerTest
                 for (; hits[i] > 0; hits[i]--)
                 {
                     bool up = side[i].ShieldUp;
-                    hull[i] -= side[i].Absorb(gun.Damage);
+                    hull[i] -= Struck(side[i], gun.Damage);
                     if (up && !side[i].ShieldUp) fried = Math.Min(fried, t);
                 }
             if (hull.Min() <= 0) return (t, fried);
@@ -196,7 +196,7 @@ public partial class PowerTest
         // One tick of it: the fire it takes, its trigger, its push.
         void Beat(bool guns, bool push)
         {
-            if (beat % 6 == 0) v.Hits.Shot(hull, v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, hull)).ToNumerics(), N.Vector3.UnitY, (float)(SteadyFire / 10), DamageType.Kinetic);
+            if (beat % 6 == 0) Struck(v, hull, (float)(SteadyFire / 10));
             _game.Controls.Primary = guns;
             _game.Controls.PrimaryPressed = guns && beat == 0;
             Push(beat, push);
@@ -256,7 +256,7 @@ public partial class PowerTest
         Int3 gen = s.Blocks().First(b => s.TypeOf(b.block).Function == "shield").pos;
         (p.ChargeMJ, p.ShieldHp) = (p.CapacityMJ, 100);
         foreach (int x in _drive.Wait(2)) yield return x;
-        v.Hits.Shot(hull, v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, hull)).ToNumerics(), N.Vector3.UnitY, 5000f, DamageType.Kinetic);
+        Struck(v, hull, 5000f);
         foreach (int x in _drive.Wait(120)) yield return x;
         bool broken = s.Get(gen).Broken && p.ShieldMaxHp == 0 && p.ShieldHp == 0;
         foreach (var (id, n) in v.Hits.RepairBill(gen)) v.Storage.Add(id, n);

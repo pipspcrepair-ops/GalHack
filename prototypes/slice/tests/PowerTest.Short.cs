@@ -59,11 +59,11 @@ public partial class PowerTest
     }
 
     /// <summary>
-    /// A craft up at 150 m, clear of any cliff, with its sleeper at its controls, its bank and its shield full: put there, its engines lit, as a hull set down can
+    /// A craft up at 150 m (or so high as given), clear of any cliff, with its sleeper at its controls, its bank and its shield full: put there, its engines lit, as a hull set down can
     /// be wedged in the ground (full thrust and no movement, on test-build too) and what it does aloft is what is looked at.
     /// The sleeper is stood back where they were when it is done with (<see cref="Leave"/>).
     /// </summary>
-    IEnumerable<int> Aloft(Structure s, float distance, Action<Vessel> got)
+    IEnumerable<int> Aloft(Structure s, float distance, Action<Vessel> got, float rise = 150f)
     {
         Controls c = _game.Controls;
         _stood = _game.Survivor.WorldFeet;
@@ -77,11 +77,11 @@ public partial class PowerTest
         c.Hold(Key.Space);
         foreach (int x in _drive.Wait(20)) yield return x;
         c.Hold(Key.Space, false);
-        v.Body.Position += N.Vector3.UnitY * 150f; // STAGING
+        v.Body.Position += N.Vector3.UnitY * rise; // STAGING
         v.Body.Velocity = v.Body.AngularVelocity = N.Vector3.Zero;
         foreach (int x in _drive.Wait(120)) yield return x;
         float up = Height(v);
-        if (v.Controller.Frozen || up < 100f) throw new InvalidOperationException($"setup: {v.Name} put up at 150 m is {up:F1} m up, its controls {(v.Controller.Frozen ? "frozen" : "live")}");
+        if (v.Controller.Frozen || up < 100f) throw new InvalidOperationException($"setup: {v.Name} put up at {rise:F0} m is {up:F1} m up, its controls {(v.Controller.Frozen ? "frozen" : "live")}");
         Full(v);
         got(v);
     }
@@ -127,7 +127,7 @@ public partial class PowerTest
         foreach (int x in FirstBase(data)) yield return x;
         GD.Print("-- short of power: lift first --");
         Vessel v = null;
-        foreach (int x in Aloft(Shielded(data), 40f, got => v = got)) yield return x;
+        foreach (int x in Aloft(Shielded(data), 40f, got => v = got, rise: 500f)) yield return x; // (a heavy one with a big bank falls 150 m in its outages, onto the ground)
         float g = _game.Zone.Physics.Zone.Strength;
         double hover = StructureStats.Compute(v.Structure).HoverMW(CoreMode.Flight, g), shield = MwOf(v.Structure, "shield");
         GD.Print($"    {v.Name}: {StructureStats.Compute(v.Structure).Mass:F1} t at {g:F1} m/s², {v.Power.GeneratorMW:F1} MW of generators for {hover:F2} of hover and {shield:F3} of shield; bank {v.Power.CapacityMJ:F0} MJ");
@@ -143,6 +143,7 @@ public partial class PowerTest
         }
         outs.Judge("a bank run to nothing browns out, its generators running");
         v.SetSystem(StructureBar.Shields, false);
+        v.Body.Velocity = N.Vector3.Zero; // STAGING: its shield against a hover, not against braking a long fall
         int before = 0;
         for (int t = 0; t < 60 * 7; t++)
         {
