@@ -666,6 +666,52 @@ public partial class BuildTest
         return (t.Size.Z - nozzle, nozzle);
     }
 
+    /// <summary>
+    /// Corners of a part's drawn pieces that lie partway along another piece's edge in the same flat face, which has no corner
+    /// there: the two edges are rounded apart as they are drawn, and what is behind shows through in specks.
+    /// </summary>
+    static (int Count, string First) Unshared(BlockType t, Polygon[][] drawn, Part[] parts)
+    {
+        const float Off = 2e-5f, Near = 1e-4f, Same = 1e-5f; // m: how far off the edge counts as on it, how far from its ends as partway along, how near two corners are one
+        int count = 0;
+        string first = "";
+        for (int k = 0; k < drawn.Length; k++)
+        {
+            if (!parts[k].Shows(default) || parts[k].Style == PartStyle.Glass) continue;
+            // Two solids merged into one part and set side by side are no one face: each is taken alone (a piece is the smallest face's it lies in).
+            var solids = (parts[k].Pieces ?? new List<Part> { parts[k] }).SelectMany((p, i) => (p.Shown ?? p.Polygons).Select(q => (Of: i, Face: q, Area: Enumerable.Range(1, q.Points.Length - 2).Sum(c =>
+                N.Vector3.Cross(q.Points[c] - q.Points[0], q.Points[c + 1] - q.Points[0]).Length())))).OrderBy(q => q.Area).ToList();
+            int Solid(Polygon poly) => solids.FirstOrDefault(s => N.Vector3.Dot(s.Face.Normal, poly.Normal) > 0.999f && poly.Points.All(v => Enumerable.Range(0, s.Face.Points.Length).All(i =>
+            {
+                N.Vector3 a = s.Face.Points[i], e = s.Face.Points[(i + 1) % s.Face.Points.Length] - a;
+                return MathF.Abs(N.Vector3.Dot(s.Face.Normal, v - a)) < 1e-4f && (e.Length() < 1e-6f || N.Vector3.Dot(N.Vector3.Cross(s.Face.Normal, N.Vector3.Normalize(e)), v - a) > -1e-4f);
+            })), (-1, null, 0f)).Of;
+            var faces = drawn[k].Select(poly => (Of: Solid(poly), N: poly.Normal, P: poly.Points.Select(v => t.Multi ? Footprint.PartPoint(t, v) : v).ToArray())).ToList();
+            foreach (var flat in faces.GroupBy(f => (f.Of, (int)MathF.Round(f.N.X * 500f), (int)MathF.Round(f.N.Y * 500f), (int)MathF.Round(f.N.Z * 500f), (int)MathF.Round(N.Vector3.Dot(f.N, f.P[0]) * 2000f))))
+            {
+                if (flat.Count() == 1) continue;
+                var corners = flat.SelectMany(f => f.P).Distinct().ToList();
+                foreach (var f in flat)
+                    for (int i = 0; i < f.P.Length; i++)
+                    {
+                        N.Vector3 a = f.P[i], d = f.P[(i + 1) % f.P.Length] - a;
+                        float len = d.Length();
+                        if (len < 2f * Near) continue;
+                        N.Vector3 b = a + d;
+                        if (flat.Any(g => Enumerable.Range(0, g.P.Length).Any(j => N.Vector3.Distance(g.P[j], b) < Same && N.Vector3.Distance(g.P[(j + 1) % g.P.Length], a) < Same))) continue; // (one edge, shared whole)
+                        d /= len;
+                        foreach (N.Vector3 c in corners)
+                        {
+                            float along = N.Vector3.Dot(c - a, d);
+                            if (along < Near || along > len - Near || f.P.Contains(c) || (c - a - d * along).Length() > Off) continue;
+    if (count++ == 0) first = $"{Name(t, k)} at {c.X:F3}, {c.Y:F3}, {c.Z:F3}";
+                        }
+                    }
+            }
+        }
+        return (count, first);
+    }
+
     /// <summary>What a device draws standing closed and switched on: its parts, then its detail, each cut where another lies on it.</summary>
     static (Polygon[][] Drawn, Part[] Parts) AsDrawn(BlockType t)
     {
@@ -681,6 +727,7 @@ public partial class BuildTest
         var past = new List<string>();
         var laid = new List<string>();
         var slits = new List<(float Area, string Text)>();
+        var cracks = new List<(int Count, string Text)>();
         const float Box = 0.5f + 1e-4f;
         foreach (BlockType t in types)
         {
@@ -707,10 +754,14 @@ public partial class BuildTest
             if (pairs.Count > 0)
                 laid.Add($"{Named(t)}: {string.Join(" ", pairs.Select(p => (faces[p.P].Source, faces[p.Q].Source)).Distinct().Take(6).Select(p => $"{Name(t, p.Item1)}/{Name(t, p.Item2)}"))}");
 
+            var (open, first) = Unshared(t, drawn, parts);
+            if (open > 0) cracks.Add((open, $"{Named(t)} {open}, first {first}"));
+
             if (Slit(t, parts) is { } slit) slits.Add((slit.Area, $"{Named(t)}: {slit.Text}"));
         }
         Check(past.Count == 0, $"nothing a device draws stands outside its box ({string.Join("; ", past)})");
         Check(laid.Count == 0, $"no two surfaces of a device lie in one plane facing one way ({string.Join("; ", laid)})");
+        Check(cracks.Count == 0, $"the pieces of a device's cut faces share every corner along their edges, no hairline for light to come through ({cracks.Sum(c => c.Count)} unshared on {cracks.Count} looks{(cracks.Count == 0 ? "" : ", worst first: ")}{string.Join("; ", cracks.OrderByDescending(c => c.Count).Take(12).Select(c => c.Text))})");
         Check(slits.Count == 0, $"no two parts of a device face each other within 2 cm without touching, a slit to see through ({slits.Count} looks, worst first: {string.Join("; ", slits.OrderByDescending(s => s.Area).Select(s => s.Text))})");
     }
 

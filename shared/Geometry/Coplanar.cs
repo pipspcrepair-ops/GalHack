@@ -353,8 +353,9 @@ public static class Coplanar
     /// card) is in the list twice, its back a second entry facing the other way, of its part, that <paramref name="drawn"/>
     /// names the front of: what lies on either side is cut out of the one face. Faces marked <paramref name="flush"/> stand
     /// for what may stand flush against the mesh, never drawn (a wall at a piece's side): what lies on one is cut away, merged
-    /// with what stands there. Returns each cut face's kept pieces (none: it is covered whole); faces not in it are drawn as
-    /// they are.
+    /// with what stands there. Returns each cut face's kept pieces (none: it is covered whole), every corner shared along their
+    /// edges (<see cref="Share"/>: a face beside a cut one is in it too where the cut left corners on the edge between them);
+    /// faces not in it are drawn as they are.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static Dictionary<int, List<Piece>> Cut(IReadOnlyList<Face> faces, IReadOnlyList<int> part, IReadOnlyList<bool>? grid = null, IReadOnlyList<int>? drawn = null, IReadOnlyList<bool>? flush = null)
@@ -409,7 +410,9 @@ public static class Coplanar
             if (!under.TryGetValue(face, out var over)) under[face] = over = new();
             over.Add((back == p.P ? p.Q : p.P, back));
         }
-        foreach (var (face, over) in under) cuts[face] = Subtract(faces[face], over, faces);
+        var left = new Dictionary<int, List<List<Vector2>>>(under.Count);
+        foreach (var (face, over) in under) left[face] = Subtract(faces[face], over, faces);
+        Share(faces, left, drawn, flush, cuts);
         return cuts;
     }
 
@@ -457,18 +460,14 @@ public static class Coplanar
     /// <see cref="Find"/> sees what they share, so a face tilted a hair off it is taken out where the check sees it.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (seldom run, so left in the runtime's first slow code: a wall with 57 devices' faces on it took 9 ms the first time)
-    static List<Piece> Subtract(Face t, List<(int Over, int Side)> over, IReadOnlyList<Face> faces)
+    static List<List<Vector2>> Subtract(Face t, List<(int Over, int Side)> over, IReadOnlyList<Face> faces)
     {
-        static double Dot(Vector3 a, Vector3 b) => (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
-        Vector3 e1 = t.B - t.A, e2 = t.C - t.A, nt = Facing(t);
-        double d00 = Dot(e1, e1), d01 = Dot(e1, e2), d11 = Dot(e2, e2), den = d00 * d11 - d01 * d01;
-        Vector3 along = nt;
+        var flat = new Flat(t);
+        Vector3 nt = Facing(t), along = nt;
         Vector2 Uv(Vector3 p)
         {
             Vector3 d = p - t.A;
-            d -= along * (Vector3.Dot(nt, d) / Vector3.Dot(nt, along));
-            double d20 = Dot(d, e1), d21 = Dot(d, e2);
-            return new Vector2((float)((d11 * d20 - d01 * d21) / den), (float)((d00 * d21 - d01 * d20) / den));
+            return flat.Uv(d - along * (Vector3.Dot(nt, d) / Vector3.Dot(nt, along)));
         }
         var pieces = new List<List<Vector2>> { new() { Vector2.Zero, Vector2.UnitX, Vector2.UnitY } };
         foreach (var (f, side) in over)
@@ -482,14 +481,291 @@ public static class Coplanar
             foreach (List<Vector2> poly in pieces) Minus(poly, a, b, c, next);
             pieces = next;
         }
-        // Slivers under a square millimetre are dropped: nothing a pixel ever shows.
-        float least = 1e-6f / (float)Math.Max(Math.Sqrt(Math.Max(den, 0.0)), 1e-12);
-        var kept = new List<Piece>();
-        static Vector3 W(Vector2 p) => new(1f - p.X - p.Y, p.X, p.Y);
-        foreach (List<Vector2> poly in pieces)
-            for (int i = 1; i + 1 < poly.Count; i++)
-                if (Cross(poly[i] - poly[0], poly[i + 1] - poly[0]) * 0.5f >= least) kept.Add(new Piece(W(poly[0]), W(poly[i]), W(poly[i + 1])));
-        return kept;
+        return pieces;
+    }
+
+    /// <summary>How near two corners, or a corner and an edge, are one (m): past what single precision rounds a place's coordinates to, under what a pixel shows.</summary>
+    const float Weld = 2e-5f;
+
+    /// <summary>A face's own plane: its corners' weights (u on B, v on C) from a point off A, worked in double (<see cref="Subtract"/>), and metres in it.</summary>
+    readonly struct Flat
+    {
+        readonly Vector3 _a, _e1, _e2;
+        readonly double _d00, _d01, _d11, _den;
+
+        public Flat(Face t)
+        {
+            (_a, _e1, _e2) = (t.A, t.B - t.A, t.C - t.A);
+            (_d00, _d01, _d11) = (Dot(_e1, _e1), Dot(_e1, _e2), Dot(_e2, _e2));
+            _den = _d00 * _d11 - _d01 * _d01;
+        }
+
+        static double Dot(Vector3 a, Vector3 b) => (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
+
+        /// <summary>Whether it is too thin to have an inside.</summary>
+        public bool Line => _d00 <= 0.0 || _den <= _d00 * Weld * Weld;
+
+        /// <summary>The weights of a point of its plane, <paramref name="d"/> off its corner A.</summary>
+        public Vector2 Uv(Vector3 d)
+        {
+            double d20 = Dot(d, _e1), d21 = Dot(d, _e2);
+            return new Vector2((float)((_d11 * d20 - _d01 * d21) / _den), (float)((_d00 * d21 - _d01 * d20) / _den));
+        }
+
+        /// <summary>Metres in its plane, along its first edge and across it.</summary>
+        public Vector2 Metres(Vector2 uv)
+        {
+            double len = Math.Sqrt(_d00);
+            return new Vector2((float)(uv.X * len + uv.Y * _d01 / len), (float)(uv.Y * Math.Sqrt(_den) / len));
+        }
+
+        public Vector3 Point(Vector2 uv) => _a + _e1 * uv.X + _e2 * uv.Y;
+    }
+
+    /// <summary>
+    /// What is left of a face, put together: its corners, each once, and its pieces as rings of them (each the way round its face is),
+    /// every ring with every corner that lies on its edges. Pieces the cut split for no need are one again (<see cref="Join"/>).
+    /// </summary>
+    sealed class Sheet
+    {
+        public readonly Flat Flat;
+        readonly Vector3 _a;
+        readonly List<Vector2> _uv = new() { Vector2.Zero, Vector2.UnitX, Vector2.UnitY }, _at = new();
+        readonly List<bool> _used = new() { true, true, true };
+        readonly List<List<int>> _rings = new();
+        readonly bool _cut;
+        bool _given;
+
+        public Sheet(Face t, List<List<Vector2>>? pieces)
+        {
+            (Flat, _a, _cut) = (new Flat(t), t.A, pieces != null);
+            foreach (Vector2 uv in _uv) _at.Add(Flat.Metres(uv));
+            if (pieces == null || Flat.Line) { _rings.Add(new List<int> { 0, 1, 2 }); return; }
+            foreach (List<Vector2> poly in pieces)
+            {
+                var ring = new List<int>(poly.Count);
+                foreach (Vector2 uv in poly)
+                {
+                    int c = Corner(uv);
+                    if (!ring.Contains(c)) ring.Add(c);
+                }
+                if (ring.Count >= 3) _rings.Add(ring);
+            }
+            Fill();
+            Join();
+        }
+
+        int Corner(Vector2 uv)
+        {
+            Vector2 at = Flat.Metres(uv);
+            for (int i = 0; i < _at.Count; i++)
+                if (MathF.Abs(_at[i].X - at.X) <= Weld && MathF.Abs(_at[i].Y - at.Y) <= Weld) { _used[i] = true; return i; }
+            _uv.Add(uv);
+            _at.Add(at);
+            _used.Add(true);
+            return _at.Count - 1;
+        }
+
+        /// <summary>A corner the face beside it has on the edge between them.</summary>
+        public void Add(Vector3 p)
+        {
+            Corner(Flat.Uv(p - _a));
+            _given = true;
+        }
+
+        /// <summary>Where along the edge from a to b a corner lies, m, or -1 off it or at its ends.</summary>
+        float On(int c, Vector2 a, Vector2 way, float len)
+        {
+            Vector2 d = _at[c] - a;
+            float along = Vector2.Dot(d, way);
+            return along > Weld && along < len - Weld && MathF.Abs(Cross(way, d)) <= Weld ? along : -1f;
+        }
+
+        /// <summary>The corners partway along one of the face's own edges (0: A to B, 1: B to C, 2: C to A).</summary>
+        public IEnumerable<Vector3> Rim(int edge)
+        {
+            Vector2 a = _at[edge], way = _at[(edge + 1) % 3] - a;
+            float len = way.Length();
+            way /= len;
+            for (int c = 3; c < _at.Count; c++)
+                if (_used[c] && On(c, a, way, len) >= 0f) yield return Flat.Point(_uv[c]);
+        }
+
+        /// <summary>Gives every ring the corners that lie partway along its edges.</summary>
+        void Fill()
+        {
+            var on = new List<(float Along, int C)>();
+            for (int r = 0; r < _rings.Count; r++)
+            {
+                List<int> ring = _rings[r];
+                var full = new List<int>(ring.Count + 4);
+                for (int i = 0; i < ring.Count; i++)
+                {
+                    int p = ring[i], q = ring[(i + 1) % ring.Count];
+                    full.Add(p);
+                    Vector2 a = _at[p], way = _at[q] - a;
+                    float len = way.Length();
+                    way /= len;
+                    on.Clear();
+                    for (int c = 0; c < _at.Count; c++)
+                        if (_used[c] && On(c, a, way, len) is >= 0f and float along && !ring.Contains(c) && !full.Contains(c)) on.Add((along, c));
+                    on.Sort();
+                    foreach (var (_, c) in on) full.Add(c);
+                }
+                _rings[r] = full;
+            }
+        }
+
+        /// <summary>Whether a ring turns the right way at b between a and c, or runs straight on (within <paramref name="slack"/> of it, m).</summary>
+        bool Turns(int a, int b, int c, float slack) => Cross(_at[b] - _at[a], _at[c] - _at[b]) >= slack * Vector2.Distance(_at[a], _at[c]);
+
+        /// <summary>
+        /// Makes one ring of two that share an edge wherever that one is convex: the cut runs on along each edge of what it takes
+        /// out, splitting pieces far from it. Then takes out the corners no ring turns at any more.
+        /// </summary>
+        void Join()
+        {
+            var of = new Dictionary<(int, int), int>();
+            for (int r = 0; r < _rings.Count; r++)
+                for (int i = 0; i < _rings[r].Count; i++) of[(_rings[r][i], _rings[r][(i + 1) % _rings[r].Count])] = r;
+            for (int r = 0; r < _rings.Count; r++)
+                for (int i = 0; i < _rings[r].Count; i++)
+                {
+                    List<int> ring = _rings[r];
+                    int n = ring.Count;
+                    int Beside(int k) => of.TryGetValue((ring[(k + 1) % n], ring[k % n]), out int s) ? s : -1;
+                    int other = Beside(i);
+                    if (other < 0 || other == r || Beside(i + n - 1) == other) continue; // (taken at the first edge they share)
+                    int shared = 1, all = 0;
+                    while (shared < n && Beside(i + shared) == other) shared++;
+                    for (int k = 0; k < n; k++) if (Beside(k) == other) all++;
+                    List<int> next = _rings[other];
+                    int m = next.Count, from = i, to = (i + shared) % n;
+                    if (all != shared || shared >= n - 1 || shared >= m - 1) continue;
+                    int u = next.IndexOf(ring[from]), w = next.IndexOf(ring[to]);
+                    if (u < 0 || w < 0 || (w + shared) % m != u) continue; // (two pieces a hair over each other hold one edge the same way round: the map names only one of them)
+                    // Round this ring from the end of what they share to its start, then round the other back to the end.
+                    if (!Turns(ring[(from + n - 1) % n], ring[from], next[(u + 1) % m], -Weld * 0.1f) || !Turns(next[(w + m - 1) % m], ring[to], ring[(to + 1) % n], -Weld * 0.1f)) continue;
+                    var one = new List<int>(n + m);
+                    for (int k = to; ; k = (k + 1) % n) { one.Add(ring[k]); if (k == from) break; }
+                    for (int k = (u + 1) % m; k != w; k = (k + 1) % m) one.Add(next[k]);
+                    if (new HashSet<int>(one).Count != one.Count) continue;
+                    for (int k = 0; k < shared; k++)
+                    {
+                        of.Remove((ring[(from + k) % n], ring[(from + k + 1) % n]));
+                        of.Remove((ring[(from + k + 1) % n], ring[(from + k) % n]));
+                    }
+                    for (int k = 0; k < one.Count; k++) of[(one[k], one[(k + 1) % one.Count])] = r;
+                    _rings[r] = one;
+                    _rings[other] = new List<int>();
+                    i = -1; // (its edges are new: from the first again)
+                }
+            _rings.RemoveAll(ring => ring.Count == 0);
+            for (int c = 3; c < _used.Count; c++) _used[c] = false;
+            foreach (List<int> ring in _rings)
+                for (int i = 0; i < ring.Count; i++)
+                    if (Bends(ring, i)) _used[ring[i]] = true;
+            foreach (List<int> ring in _rings) ring.RemoveAll(c => !_used[c]);
+            _rings.RemoveAll(ring => ring.Count < 3);
+        }
+
+        bool Bends(List<int> ring, int i) => Turns(ring[(i + ring.Count - 1) % ring.Count], ring[i], ring[(i + 1) % ring.Count], Weld * 0.5f);
+
+        /// <summary>Its pieces as triangles, with every corner on their edges; null if it is the whole face still.</summary>
+        public List<Piece>? Pieces()
+        {
+            if (_given) Fill();
+            if (!_cut && _rings[0].Count == 3) return null;
+            var kept = new List<Piece>();
+            var ring = new List<(int C, bool Real)>();
+            Vector3 W(int c) => new(1f - _uv[c].X - _uv[c].Y, _uv[c].X, _uv[c].Y);
+            foreach (List<int> full in _rings)
+            {
+                ring.Clear();
+                int real = 0;
+                for (int i = 0; i < full.Count; i++)
+                {
+                    bool bends = Bends(full, i);
+                    ring.Add((full[i], bends));
+                    if (bends) real++;
+                }
+                // Cut off at its bends, the shortest way across first, never so that what is left is a line: no triangle is flat, and
+                // none is dropped with a corner on it. (A ring with fewer than three bends is thinner than the weld.)
+                while (real >= 3)
+                {
+                    int n = ring.Count, best = 0;
+                    if (n > 3)
+                    {
+                        float least = float.MaxValue;
+                        for (int i = 0; i < n; i++)
+                        {
+                            var (before, after) = (ring[(i + n - 1) % n], ring[(i + 1) % n]);
+                            if (!ring[i].Real || real == 3 && before.Real && after.Real) continue;
+                            float d = Vector2.DistanceSquared(_at[before.C], _at[after.C]);
+                            if (d < least) (least, best) = (d, i);
+                        }
+                    }
+                    int pre = (best + n - 1) % n, post = (best + 1) % n;
+                    kept.Add(new Piece(W(ring[pre].C), W(ring[best].C), W(ring[post].C)));
+                    if (n == 3) break;
+                    real += (ring[pre].Real ? 0 : 1) + (ring[post].Real ? 0 : 1) - 1;
+                    ring[pre] = (ring[pre].C, true);
+                    ring[post] = (ring[post].C, true);
+                    ring.RemoveAt(best);
+                }
+            }
+            return kept;
+        }
+    }
+
+    /// <summary>
+    /// The pieces left of the cut faces as triangles that share every corner along their common edges. The cut leaves a corner of
+    /// one piece partway along another's edge; drawn so, the two edges are rounded apart and specks of what is behind show between
+    /// them. So each edge is given every corner that lies on it, inside one face and across the edge to the face beside it
+    /// (the other half of a plate, the side that meets it), which is then in the answer too.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void Share(IReadOnlyList<Face> faces, Dictionary<int, List<List<Vector2>>> left, IReadOnlyList<int>? drawn, IReadOnlyList<bool>? flush, Dictionary<int, List<Piece>> cuts)
+    {
+        static (int, int, int) Key(Vector3 v) => ((int)MathF.Round(v.X * 1e4f), (int)MathF.Round(v.Y * 1e4f), (int)MathF.Round(v.Z * 1e4f));
+        static Vector3 End(Face f, int k) => k == 0 ? f.A : k == 1 ? f.B : f.C;
+        static ((int, int, int), (int, int, int)) Edge((int, int, int) a, (int, int, int) b) => a.CompareTo(b) <= 0 ? (a, b) : (b, a);
+        var sheets = new Dictionary<int, Sheet>(left.Count);
+        var rims = new Dictionary<((int, int, int), (int, int, int)), List<Vector3>>();
+        foreach (var (i, pieces) in left)
+        {
+            var sheet = new Sheet(faces[i], pieces);
+            if (pieces.Count == 0 || sheet.Flat.Line) { cuts[i] = new List<Piece>(); continue; }
+            sheets[i] = sheet;
+            for (int e = 0; e < 3; e++)
+                foreach (Vector3 p in sheet.Rim(e))
+                {
+                    var edge = Edge(Key(End(faces[i], e)), Key(End(faces[i], (e + 1) % 3)));
+                    if (!rims.TryGetValue(edge, out var on)) rims[edge] = on = new List<Vector3>();
+                    on.Add(p);
+                }
+        }
+        if (rims.Count > 0)
+            for (int i = 0; i < faces.Count; i++)
+            {
+                if (flush != null && flush[i] || drawn != null && drawn[i] != i || cuts.ContainsKey(i)) continue;
+                Face f = faces[i];
+                var (a, b, c) = (Key(f.A), Key(f.B), Key(f.C));
+                sheets.TryGetValue(i, out Sheet? sheet);
+                for (int e = 0; e < 3; e++)
+                {
+                    if (!rims.TryGetValue(e == 0 ? Edge(a, b) : e == 1 ? Edge(b, c) : Edge(c, a), out var on)) continue;
+                    if (sheet == null)
+                    {
+                        sheet = new Sheet(f, null);
+                        if (sheet.Flat.Line) break;
+                        sheets[i] = sheet;
+                    }
+                    foreach (Vector3 p in on) sheet.Add(p);
+                }
+            }
+        foreach (var (i, sheet) in sheets)
+            if (sheet.Pieces() is { } pieces) cuts[i] = pieces;
     }
 
     /// <summary>
