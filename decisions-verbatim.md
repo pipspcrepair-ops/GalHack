@@ -658,3 +658,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the same (19 Dec): "My line about physics wasn't intended as a rule, but as an observation of limitations"
 - On https://pmc.ncbi.nlm.nih.gov/articles/PMC10799725/ (19 Dec): "take lessons if we can"; on survivors' wildlife: "Depends, how would that actually manifest in game?", then "Yes, add it"
 - On rim lighting (20 Dec): "I think there is call to add Rim Lighting to npcs. Npcs too easily blend in with the terrain (earth tones on earth tones)"
+- On trees and collisions (20 Dec): "the same speed at which we take damage from collisions based on mass and speed, we'd use for colliding with trees. Trees can still topple, but it depends on their mass and the mass of the vehicle colliding with them"
