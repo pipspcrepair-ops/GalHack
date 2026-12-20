@@ -62,7 +62,10 @@ public sealed partial class Staging
             Vector3 knee = rig.Pose[rig.Layout.Pieces.FindIndex(q => q.Name == "leg0l")].Origin;
             Vector3 hips = rig.Pose[rig.Layout.Pieces.FindIndex(q => q.Name == "body")].Origin;
             Vector3 side = rig.Side * MathF.Sign((knee - hips).Dot(rig.Side));
-            Look(knee + side * 0.42f + rig.Facing * 0.22f + Vector3.Up * 0.04f, knee);
+            // (Its own camera: Look lifts an eye to 1.2 m over the ground, over a seated or crouched knee.)
+            Vector3 eye = knee + side * 0.42f + rig.Facing * 0.22f + Vector3.Up * 0.04f;
+            eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z) + 0.12f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((knee - eye).Normalized(), Vector3.Up), eye);
             foreach (int x in _drive.Wait(4)) yield return x;
             foreach (int x in Shot(Path.Combine(dir, $"{name}-knee.png"))) yield return x;
         }
