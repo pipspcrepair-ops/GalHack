@@ -37,11 +37,15 @@ public sealed class FaultInjector
 
     public long PointsReached => _reached;
 
+    /// <summary>Called at every point reached, on the thread writing (a test holds a commit there, to see that nothing else waits on it).</summary>
+    public Action<string> OnPoint { get; set; }
+
     /// <summary>Counts a crash point. True if the process should die here.</summary>
     public bool Due(string point)
     {
         long n = _reached++;
         Trace?.Add(point);
+        OnPoint?.Invoke(point);
         return n == CrashAt;
     }
 

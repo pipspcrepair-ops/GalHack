@@ -212,6 +212,20 @@ public partial class SurfaceZone : Node3D
     /// <summary>Standalone devices set down on the ground (the survival constructor).</summary>
     public readonly List<Device> Devices = new();
 
+    /// <summary>
+    /// A holder of this world gone for good, by its ID (ARCHITECTURE.md 4c): a structure taken out of the world (<see cref="Remove(Vessel)"/>),
+    /// a container emptied and taken away or a body gone (<see cref="Slice.Items.Lootables.Removed"/>), a device taken down
+    /// (<see cref="TakeDown"/>). The ledger hears it; nothing else takes a record for gone.
+    /// </summary>
+    public event System.Action<ulong> HolderGone;
+
+    /// <summary>A device set down here taken away for good (taken down into the bag).</summary>
+    public void TakeDown(Device d)
+    {
+        if (!Devices.Remove(d)) return;
+        HolderGone?.Invoke(d.Id);
+    }
+
     /// <summary>The game's one settings object (its mode, the host's simulation), the same for every world; set by whoever makes the world, read when acting.</summary>
     public GameSettings Settings;
 
@@ -281,7 +295,15 @@ public partial class SurfaceZone : Node3D
     public readonly GalHack.Arms.ShotPool Shots = new(256);
 
     /// <summary>Containers on the ground: creature bodies and bags.</summary>
-    public Slice.Items.Lootables Loot { get => Has(_loot, "loot"); protected set => _loot = value; }
+    public Slice.Items.Lootables Loot
+    {
+        get => Has(_loot, "loot");
+        protected set
+        {
+            _loot = value;
+            value.Removed += l => HolderGone?.Invoke(l.Id); // (every world's, an orbit's too: what goes from it is gone for good)
+        }
+    }
 
     /// <summary>The cryopods this world holds: its structures' (<see cref="Vessel.Pods"/>).</summary>
     public IEnumerable<Slice.Start.CryoPod> Pods => Vessels.SelectMany(v => v.Pods.Values);
@@ -723,6 +745,7 @@ public partial class SurfaceZone : Node3D
     {
         if (!Vessels.Contains(vessel)) return;
         Removing?.Invoke(vessel);
+        HolderGone?.Invoke(vessel.Id);
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
         foreach (Node n in vessel.Node.GetChildren())

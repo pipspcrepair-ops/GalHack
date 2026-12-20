@@ -291,7 +291,7 @@ public sealed partial class BuildTool
         var back = new Bill();
         back.Add(kit.ItemId, 1);
         foreach (var (id, n) in kit.Storage.Contents) back.Add(id, n);
-        Zone.Devices.Remove(kit);
+        Zone.TakeDown(kit);
         kit.QueueFree();
         TakenDown++;
         GiveBack(back, null, kit.GlobalPosition);

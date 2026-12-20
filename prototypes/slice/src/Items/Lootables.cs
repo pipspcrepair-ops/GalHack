@@ -83,7 +83,7 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>The containers sleepers have open right now (a body isn't taken away while open).</summary>
     public readonly HashSet<Lootable> Open = new();
 
-    /// <summary>A container was emptied and taken away.</summary>
+    /// <summary>A container went for good: emptied and taken away, or a body gone (what was left on it now in a bag of its own).</summary>
     public event Action<Lootable> Removed;
 
     /// <summary>A bag came to rest.</summary>
@@ -273,6 +273,7 @@ public partial class Lootables : Node3D, ILookTargets
                 Leftovers(l.Storage.Contents, l.Position, l.Colour, l.Claim, l.Owner);
                 l.Node.QueueFree();
                 All.RemoveAt(i);
+                Removed?.Invoke(l);
                 continue;
             }
             if (l.Creature != null && !l.Creature.Removed && BodyAt != null && BodyAt(l.Creature) is var at && at.DistanceSquaredTo(l.Position) > 1e-4f)

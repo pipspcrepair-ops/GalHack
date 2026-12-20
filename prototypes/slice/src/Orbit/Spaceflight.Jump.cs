@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using GalHack.Items.Bridge;
 using GalHack.Physics.Engine;
 using Godot;
@@ -176,10 +177,6 @@ public partial class Spaceflight
                 }
                 else if (j.InTunnel >= j.TripSeconds) BeginArrival(j);
                 break;
-            case Jump.Stage.Arriving:
-                if (j.Carrier != null) Hold(j);
-                if (!Worlds.Ledger.Committing) FinishArrival(j);
-                break;
         }
         WorstArrivalMs = Math.Max(WorstArrivalMs, j.Holding || j.Now == Jump.Stage.Done ? Stopwatch.GetElapsedTime(started).TotalMilliseconds : 0);
     }
@@ -195,38 +192,17 @@ public partial class Spaceflight
         j.Carrier.Binding.Teleport();
     }
 
-    /// <summary>Out of the tunnel: where it arrives is worked out now, and its record committed if it changes zone.</summary>
+    /// <summary>Out of the tunnel: where it arrives is worked out now, and it arrives at once (its record saved later by the commit queue).</summary>
     void BeginArrival(Jump j)
     {
         JumpArrival a = j.To.Arrival(this, j.Carrier);
         j.Arrived = a;
-        if (a.Zone == Game.Zone)
+        if (a.Zone != Game.Zone)
         {
-            Arrive(j, a);
-            return;
+            _jumpTotals = Worlds.TotalsKept();
+            _jumpTotals.Items += j.Carrier?.Power.FuelTaken ?? 0;
         }
-        _jumpTotals = Worlds.TotalsKept();
-        _jumpTotals.Items += j.Carrier?.Power.FuelTaken ?? 0;
-        if (!Worlds.Ledger.Begin(Worlds.Holders(), Crosser(j.Carrier), Worlds.WorldKeyOf(a.Zone)))
-        {
-            Refused();
-            Stop(j, "REFUSED");
-            return;
-        }
-        j.Now = Jump.Stage.Arriving;
-    }
-
-    void FinishArrival(Jump j)
-    {
-        if (!Worlds.Ledger.Finish())
-        {
-            Refused();
-            Stop(j, "REFUSED");
-            return;
-        }
-        // Where it arrives worked out again now: a fast moon moved on its rails (300 m) while the record was committed.
-        j.Arrived = j.To.Arrival(this, j.Carrier);
-        Arrive(j, j.Arrived.Value);
+        Arrive(j, a);
     }
 
     /// <summary>
@@ -241,11 +217,11 @@ public partial class Spaceflight
         Survivor s = g.Local.Body;
         Vessel v = j.Carrier;
         if (v != null) v.Body.AngularVelocity = N.Vector3.Zero;
+        // Standing aboard what the arrival says: the sleeper's record into its cabin, by the ledger's move.
         void Board()
         {
             if (a.Aboard is not { } on) return;
-            s.PlaceAboard(on, on.Body.ToLocal(a.Position));
-            Worlds.Ledger.Moved(Crosser(null), Worlds.CabinKeyOf(on));
+            if (!Worlds.Ledger.Move(Worlds.Holders().ToList(), Crosser(null), Worlds.CabinKeyOf(on), attach: () => s.PlaceAboard(on, on.Body.ToLocal(a.Position)))) Refused();
         }
         if (v == null)
         {
@@ -258,11 +234,14 @@ public partial class Spaceflight
             {
                 s.LetGo(); // out of a seat or a pod first: a held body rests on what holds it
                 if (s.Body.Frame != null) s.Leave(); // off the structure it was sent from, into its world's frame, to move alone
-                _arrivalLaps = Enter(from, to, () =>
+                if (!Move(from, to, s, null, a.Position, a.Rotation, N.Vector3.Zero, join => Enter(from, to, join)))
                 {
-                    Move(from, to, s, null, a.Position, a.Rotation, N.Vector3.Zero);
-                    Board();
-                });
+                    Refused();
+                    Stop(j, "REFUSED");
+                    return;
+                }
+                _arrivalLaps = _steps;
+                Board();
                 if (to is OrbitZone into)
                 {
                     if (from is not OrbitZone && into.Home.Surface != from) ShowSurface(false); // another body's orbit: the ground left is not the one below
@@ -285,7 +264,12 @@ public partial class Spaceflight
             StreamAhead(false, default);
             to.Visible = true;
             double shown = watch.Elapsed.TotalMilliseconds;
-            Move(from, to, s, v, a.Position, a.Rotation, N.Vector3.Zero);
+            if (!Move(from, to, s, v, a.Position, a.Rotation, N.Vector3.Zero))
+            {
+                Refused();
+                Stop(j, "REFUSED");
+                return;
+            }
             double moved = watch.Elapsed.TotalMilliseconds;
             Worlds.Settle(); // the world left parks the same tick, unless a point stays on it
             if (to is OrbitZone orbit) InOrbitOf(orbit);
