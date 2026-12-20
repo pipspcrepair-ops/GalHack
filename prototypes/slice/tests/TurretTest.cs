@@ -141,7 +141,7 @@ public partial class TurretTest : Node
         Vector3 eyes = v.ToWorld(s.PointOf(Gun, s.Get(Gun), Aiming.Of(s.LookOf(s.Get(Gun))).Value.Pitch.Pivot) * s.Grid.CellSize);
         Vector3 Open(Vector3 way, float off, float from = 0f)
         {
-            for (int k = 0; k < 60; k++)
+            for (int k = 0; k < 180; k++) // (the whole way round, the nearest to the way asked first)
             {
                 Vector3 at = Ground(site + way.Rotated(Vector3.Up, from + Mathf.DegToRad(2f) * (k % 2 == 0 ? k / 2 : -(k + 1) / 2)) * off);
                 Block gun = v.Structure.Get(Gun);
