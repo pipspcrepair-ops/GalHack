@@ -19,13 +19,16 @@ public static class SkyLit
 {
     const string Globals = @"
 global uniform sampler3D sky_field : filter_linear, repeat_disable;
+global uniform sampler3D sky_was : filter_linear, repeat_disable;
 global uniform vec3 sky_field_min;
+global uniform vec3 sky_was_min;
+global uniform float sky_turn;
 global uniform vec3 sky_field_size;
 global uniform sampler2D sky_ground : filter_linear, repeat_disable;
 global uniform vec4 sky_ground_rect;
 
 // How much of the field's word a point goes by: 1 inside it, 0 past it, over its last few metres.
-// Then how open to the sky a point is. Inside the field, the field. Past it, the coarse ground map: below
+// Then how open to the sky a point is. Inside the field, the field (while the light turns, sky_turn of the way to it from the one before it). Past it, the coarse ground map: below
 // the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall. On a door's leaf (leaf 1)
 // the structures' open doorways read dark themselves, as shut ones do (SkyField.Shown), so a swing never changes how lit it is.
 float sky_inside(vec3 q) {
@@ -49,7 +52,16 @@ float sky_open(vec3 p, vec3 n, float leaf) {
 	if (inside <= 0.0) return far_away;
 	vec2 field = textureLod(sky_field, vec3(u.x, u.z, u.y), 0.0).rg;
 	float near = mix(field.r, field.g, leaf);
-	return mix(far_away, near * near, inside);
+	near *= near;
+	if (sky_turn < 1.0) {
+		vec3 w = (q - sky_was_min) / sky_field_size;
+		if (all(greaterThan(w, vec3(0.0))) && all(lessThan(w, vec3(1.0)))) {
+			vec2 was = textureLod(sky_was, vec3(w.x, w.z, w.y), 0.0).rg;
+			float before = mix(was.r, was.g, leaf);
+			near = mix(before * before, near, sky_turn);
+		}
+	}
+	return mix(far_away, near, inside);
 }
 
 // The voxel ground stops streaming about 80 m out, so a long passage ends in a hole that looks out on
@@ -100,7 +112,10 @@ bool sky_walled(vec3 p, vec3 eye) {
         var ground = ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.Rf, new byte[4]));
         Keep.Add(ground);
         RenderingServer.GlobalShaderParameterAdd("sky_field", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
+        RenderingServer.GlobalShaderParameterAdd("sky_was", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
         RenderingServer.GlobalShaderParameterAdd("sky_field_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        RenderingServer.GlobalShaderParameterAdd("sky_was_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        RenderingServer.GlobalShaderParameterAdd("sky_turn", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("sky_field_size", RenderingServer.GlobalShaderParameterType.Vec3, new Vector3(SkyField.SizeX, SkyField.SizeY, SkyField.SizeZ));
         RenderingServer.GlobalShaderParameterAdd("sky_ground", RenderingServer.GlobalShaderParameterType.Sampler2D, ground.GetRid());
         RenderingServer.GlobalShaderParameterAdd("sky_ground_rect", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(Nowhere.X, Nowhere.Z, 1f, 1f));

@@ -357,6 +357,21 @@ public sealed class Structure
         else _ajar.Remove(anchor);
     }
 
+    readonly HashSet<Int3> _shutting = new();
+
+    /// <summary>The open doors whose leaves are on their way shut, by anchor: light reads them as shut already, so it has gone by the time they meet.</summary>
+    public IReadOnlyCollection<Int3> Shutting => _shutting;
+
+    /// <summary>Moves on whenever a door opens, shuts or starts to shut: what light gets through them is worked out again by this.</summary>
+    public int Headings => _swings + _turns;
+    int _turns;
+
+    /// <summary>Says whether a door's leaves are on their way shut.</summary>
+    public void SetShutting(Int3 anchor, bool on)
+    {
+        if (on ? _shutting.Add(anchor) : _shutting.Remove(anchor)) _turns++;
+    }
+
     /// <summary>Occupied cells. A block that spans several cells counts each of them (<see cref="BlockCount"/> counts it once).</summary>
     public int Count { get; private set; }
 
