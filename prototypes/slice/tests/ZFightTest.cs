@@ -382,11 +382,13 @@ public partial class ZFightTest : Node
         if (life == null) { Check(false, "the world has life to draw"); return; }
         var tally = new Tally("the world's people and animals", Depth);
         var bodies = new List<(string Name, IReadOnlyList<Piece> Pieces)>();
+        var people = new List<(string Name, Species Body)>();
         for (int i = 0; i < 20; i++)
         {
             var role = (PersonRole)(i % 10);
             Species p = life.People.Person((ulong)_rng.NextInt64(), role);
             bodies.Add(($"{p.Figure.Folk?.Covering ?? "human"} {role}", HumanBody.Build(p).Pieces));
+            people.Add((bodies[^1].Name, p));
         }
         foreach (Species s in life.Fauna.Species) bodies.Add(($"{s.CommonName} ({s.Rig})", Rig.Create(s, null).Layout.Pieces));
         foreach (var (name, pieces) in bodies)
@@ -411,5 +413,34 @@ public partial class ZFightTest : Node
             }
         }
         tally.Report();
+
+        // A bent joint: the two pieces either side of a knee or an elbow, posed seated and crouched, each on its bone as drawn. The
+        // lower one's end ball turns inside the upper one's (HumanBody.JointInset); at one radius they lay over each other, and from
+        // a step or two away the shin showed through the thigh as a pale tab on the kneecap (T7.2: the start bunker's Cryopod 1).
+        var bent = new Tally("people's bent knees and elbows, seated and crouched", Depth);
+        foreach (var (name, p) in people)
+            foreach (bool sit in new[] { true, false })
+            {
+                var rig = new HumanRig(p);
+                rig.Drive(new Gesture { Sit = sit ? 1f : 0f, Crouch = sit ? 0f : 1f });
+                IReadOnlyList<Piece> pieces = rig.Layout.Pieces;
+                MeshBuilder.Prepared m = MeshBuilder.Skinning(pieces);
+                foreach (string limb in new[] { "leg0", "leg1", "arm0", "arm1" })
+                {
+                    int up = pieces.ToList().FindIndex(q => q.Name == limb + "u"), low = pieces.ToList().FindIndex(q => q.Name == limb + "l");
+                    if (up < 0 || low < 0) continue;
+                    var faces = new List<Coplanar.Face>();
+                    for (int t = 0; t + 2 < m.I.Length; t += 3)
+                    {
+                        int a = m.I[t], b = m.I[t + 1], c = m.I[t + 2], bone = m.Bones[a * 4];
+                        if (bone != up && bone != low) continue;
+                        Transform3D at = rig.Pose[bone];
+                        Color k = m.C[a];
+                        faces.Add(new Coplanar.Face(N(at * m.V[a]), N(at * m.V[c]), N(at * m.V[b]), NV3.Zero, Coplanar.Look((int)(m.Uv[a].Y * 16f), new NV4(k.R, k.G, k.B, k.A)), bone));
+                    }
+                    bent.Add($"{name}, {(sit ? "seated" : "crouched")}, {limb}", faces, Coplanar.Reach.Body);
+                }
+            }
+        bent.Report();
     }
 }
