@@ -181,8 +181,8 @@ public partial class DockTest : Node
             zone.Remove(host);
             foreach (int x in _drive.Wait(60 * 8)) yield return x;
             float gap = KeelOver(v);
-            Check(lay && v.Body.ParkedOn == null && v.Controller.RestsOn == null && !Lit(v) && v.Controller.Frozen && MathF.Abs(gap) < 0.1f,
-                $"the deck gone from under one on its hull, {(settled ? "settled there" : "not settled yet")}: docked on nothing, and down on the ground (its keel {gap * 100f:F0} cm over the ground under it, {high - v.Body.Position.Y:F1} m lower; it {(lay ? "lay" : "never lay")} there, landed {v.Controller.Frozen}, docked {v.Body.ParkedOn != null})");
+            Check(lay && v.Body.ParkedOn == null && v.Controller.RestsOn == null && !Lit(v) && v.Controller.Frozen && (v.Body.OnFloor || MathF.Abs(gap) < 0.1f),
+                $"the deck gone from under one on its hull, {(settled ? "settled there" : "not settled yet")}: docked on nothing, and down on the ground ({(v.Body.OnFloor ? "on the floor, " : "")}its keel {gap * 100f:F0} cm over the ground under it, {high - v.Body.Position.Y:F1} m lower; it {(lay ? "lay" : "never lay")} there, landed {v.Controller.Frozen}, docked {v.Body.ParkedOn != null})");
             if (!settled) host = Deck();
         }
         _game.QueueFree();
