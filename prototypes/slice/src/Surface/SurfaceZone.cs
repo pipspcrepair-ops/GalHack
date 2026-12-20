@@ -102,12 +102,15 @@ public partial class SurfaceZone : Node3D
     PlanetSurface.Fx.Sfx _sfx;
     BlockDoors _doors;
     ForceFields _fields;
+    Shields _shields;
     Slice.Vehicles.HoverBikes _bikes;
 
     /// <summary>Its structures' door blocks: E and the sliding leaves, and opening for the sleepers in it (<see cref="BlockDoors"/>).</summary>
     public BlockDoors Doors { get => Has(_doors, "block doors"); protected set => _doors = value; }
     /// <summary>Its structures' force fields, placed ones and the open outer doors' own, each run on its own structure's power.</summary>
     public ForceFields Fields { get => Has(_fields, "force fields"); protected set => _fields = value; }
+    /// <summary>Its structures' shield bubbles: what they stop, and where two meet.</summary>
+    public Shields Shields => _shields ??= new Shields(this);
     /// <summary>The hover bikes standing in it, and the ground they ride on.</summary>
     public Slice.Vehicles.HoverBikes Bikes { get => Has(_bikes, "hover bikes"); protected set => _bikes = value; }
 
@@ -804,6 +807,7 @@ public partial class SurfaceZone : Node3D
             v.TickAir(clock);
         }
         for (int i = 0; i < Vessels.Count; i++) Vessels[i].Turrets.Tick((float)Math.Min(step, 0.1), Arms); // (by index: what a shot breaks away joins the list)
+        Shields.Tick();
     }
 
     double _heldAt = double.NaN;

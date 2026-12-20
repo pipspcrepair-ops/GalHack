@@ -77,7 +77,7 @@ public sealed class StructureWork
             foreach (var (from, dir) in Faces(at, b, t, part))
             {
                 ShotHit hit = default;
-                bool met = arms.Sweep(from.ToNumerics(), (from + dir * part.Reach).ToNumerics(), _v, pilot?.Id ?? 0, 0f, out hit);
+                bool met = arms.Sweep(from.ToNumerics(), (from + dir * part.Reach).ToNumerics(), _v, pilot?.Id ?? 0, 0f, part.Beam ? ShieldsPassed.None : ShieldsPassed.All, out hit); // (a beam stops at a shield bubble; a drill's head goes in)
                 Vector3 end = met ? hit.Point.ToGodot() : from + dir * part.Reach;
                 if (part.Beam) arms.Flashes.Beam(() => Face(at, t), end, (_v, at), repair ? RepairBeam : MineBeam);
                 if (pulse && share > 0f) Work(pilot, part, repair, from, dir, met ? hit : default, seconds);
@@ -179,6 +179,10 @@ public sealed class StructureWork
                 return;
             case HitKind.Block when !mow && hit.Thing is Vessel v && v.Structure.TryGetBlock(new Int3(hit.CellX, hit.CellY, hit.CellZ), out Int3 anchor, out _):
                 v.Hits.Shot(anchor, hit.Point, hit.Normal, harm, DamageType.Energy, wear: true);
+                Harmed += harm;
+                return;
+            case HitKind.Shield when hit.Thing is Vessel sv && sv.Power.BubbleAt(new Int3(hit.CellX, hit.CellY, hit.CellZ)) is { } shell:
+                sv.Hits.Absorb(shell, harm, hit.Point);
                 Harmed += harm;
                 return;
             case HitKind.Ground when !mow:

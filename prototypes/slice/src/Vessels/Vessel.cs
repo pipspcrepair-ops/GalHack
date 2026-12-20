@@ -54,6 +54,9 @@ public sealed partial class Vessel
     /// <summary>Where damage lands on its blocks, and how they're repaired.</summary>
     public VesselDamage Hits { get; }
 
+    /// <summary>Its shield bubbles as drawn (<see cref="Shields.ShellOf"/>).</summary>
+    public System.Collections.Generic.Dictionary<GalHack.Items.Bridge.ShieldBubble, ShieldShell> Shells { get; } = new();
+
     /// <summary>The cockpit is gone: whoever sat in it gets up, while <see cref="Seat"/> still says where it was.</summary>
     public event Action SeatLost;
 
