@@ -843,9 +843,9 @@ internal static class PlantForms
         if (g.Bloom > 0.3f)
         {
             float mast = H * 1.9f;
-            s.Tube(new[] { Vector3.UnitY * 0.1f, new Vector3(0f, mast, 0f) }, new[] { H * 0.035f, H * 0.012f }, 3, c.Stalk, c.Stalk);
-            for (int k = 0; k < 6; k++)
-                s.Blossom(new Vector3(0f, mast * (0.68f + k * 0.06f), 0f) + Ring(k * 2.2f, H * 0.02f), Ring(k * 2.2f, 1f, 0.4f), H * 0.05f, c.Petal, c.Heart);
+            s.Tube(new[] { Vector3.UnitY * 0.1f, new Vector3(0f, mast, 0f) }, new[] { H * 0.035f, 0f }, 3, c.Stalk, c.Stalk);
+            for (int k = 0; k < 6; k++) // (each on the stalk, as wide as it is there)
+                s.Blossom(new Vector3(0f, mast * (0.68f + k * 0.06f), 0f) + Ring(k * 2.2f, H * 0.035f * (0.32f - k * 0.06f)), Ring(k * 2.2f, 1f, 0.4f), H * 0.05f, c.Petal, c.Heart);
         }
         a.Foot = H * 0.11f;
     }

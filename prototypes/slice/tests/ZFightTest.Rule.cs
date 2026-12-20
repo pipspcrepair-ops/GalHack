@@ -86,6 +86,43 @@ static class CoplanarCases
             }
         }
         yield return ("a leaf a millimetre off a cabinet's back, seen from behind, is cut into it: no two faces fight", Fighting(faces) == 0);
+
+        // Two long thin faces of a limb, side by side, with one to three others of its tree's laid along them, whose edges run nearly with theirs:
+        // where a piece left of them narrowed to nothing the piece beside it was lost too, and the limb had a hole.
+        int holes = 0, under = 0;
+        for (int k = 0; k < 1000; k++)
+        {
+            at = Anywhere();
+            float R(float low, float high) => low + (float)rng.NextDouble() * (high - low);
+            float length = R(0.3f, 3f), wide = R(0.02f, 0.15f);
+            NV3 On(float off) => new(R(-0.1f, 1.1f) * length, off, R(-0.2f, 1.2f) * wide);
+            NV3 a = new(0, 0, 0), b = new(length, 0, 0), c = new(length * R(0.9f, 1f), 0, wide), d = new(length * R(0f, 0.1f), 0, wide);
+            var limb = new List<Coplanar.Face> { Face(at, a, b, c, NV3.UnitY, 1), Face(at, a, c, d, NV3.UnitY, 1) };
+            for (int n = rng.Next(1, 4); n > 0; n--) limb.Add(Face(at, On(0.0005f) with { X = R(-0.1f, 0.1f) * length }, On(0.0005f) with { X = R(0.9f, 1.1f) * length }, On(0.0005f), NV3.UnitY, 1 + n));
+            var part = new List<int> { 0, 0 };
+            while (part.Count < limb.Count) part.Add(part.Count);
+            Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(limb, part, drawn: Parts(limb.Count));
+            foreach (int f in new[] { 0, 1 })
+                for (int n = 0; n < 60; n++)
+                {
+                    float u = R(0.01f, 0.98f), v = R(0.01f, 0.99f) * (1f - u);
+                    NV3 w = new(1f - u - v, u, v), q = limb[f].A * w.X + limb[f].B * w.Y + limb[f].C * w.Z;
+                    float clear = float.MaxValue;
+                    for (int o = 2; o < limb.Count; o++) clear = MathF.Min(clear, Out(q, limb[o].A, limb[o].B, limb[o].C));
+                    if (clear < 0f) { under++; continue; } // (what lies on it may take it, or be cut itself)
+                    if (clear < 0.002f || !cuts.TryGetValue(f, out List<Coplanar.Piece> left)) continue;
+                    if (left.TrueForAll(x => Out(w, x.A, x.B, x.C) > 1e-3f)) holes++;
+                }
+        }
+        yield return ($"no hole in a limb where others of its tree lie along it: of {1000 * 120 - under} points with nothing on them all but {holes} are drawn", holes == 0 && under > 0);
+    }
+
+    /// <summary>How far a point lies outside a triangle, in its plane, m; under nought inside it.</summary>
+    static float Out(NV3 q, NV3 a, NV3 b, NV3 c)
+    {
+        NV3 n = NV3.Normalize(NV3.Cross(b - a, c - a));
+        float Off(NV3 s, NV3 e) => NV3.Dot(NV3.Cross(NV3.Normalize(e - s), n), q - s);
+        return MathF.Max(Off(a, b), MathF.Max(Off(b, c), Off(c, a)));
     }
 
     static Coplanar.Face Face(Matrix at, NV3 a, NV3 b, NV3 c, NV3 front, int look) =>
