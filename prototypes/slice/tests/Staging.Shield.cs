@@ -28,7 +28,7 @@ public sealed partial class Staging
         string dir = _args.GetValueOrDefault("dir", "shield");
         Directory.CreateDirectory(dir);
         _game.Visor.Visible = false;
-        _game.Hands.Visible = false;
+        _game.Pack.Selected = 8; // an empty hand
         Vector3 site = Play.FlatSpot(_game.Survivor.WorldFeet, 40f, span: 34f);
         Fell(site, 34f);
         _game.Survivor.PlaceOutside((site + new Vector3(14f, 2f, 10f)).ToNumerics());
@@ -66,16 +66,16 @@ public sealed partial class Staging
         foreach (int x in Hit(v, stand, centre, "7-night-struck")) yield return x;
         ShieldBubble last = v.Power.Bubbles[0];
         v.Hits.Absorb(last, (float)last.Block.Hp + 1f, (centre + (stand - centre).Normalized() * 8f).ToNumerics());
-        foreach (int x in _drive.Wait(8)) yield return x;
+        foreach (int x in _drive.Wait(40)) yield return x;
         foreach (int x in Shot(Path.Combine(dir, "8-fried.png"))) yield return x;
         _game.Zone.Remove(v);
 
         Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
-        Vector3 up = site + Vector3.Up * 14f;
+        Vector3 up = site + Vector3.Up * 26f;
         Vessel keel = PowerTest.Keel(_game, up, 40, ("shield-t1", 4), ("shield-t1", 34));
         foreach (int x in _drive.Wait(240)) yield return x;
         Vector3 middle = keel.ToWorld(new System.Numerics.Vector3(0f, 0f, 19f));
-        foreach (int x in StandAndLook(new Vector3(middle.X + 38f, site.Y, middle.Z), middle)) yield return x;
+        foreach (int x in StandAndLook(new Vector3(middle.X + 30f, site.Y, middle.Z), middle)) yield return x;
         foreach (int x in Shot(Path.Combine(dir, "9-two.png"))) yield return x;
 
         IEnumerable<int> Hit(Vessel of, Vector3 eye, Vector3 at, string name)
