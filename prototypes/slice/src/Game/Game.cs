@@ -167,14 +167,15 @@ public partial class Game : Node3D
         // The world stops with the escape menu open, whatever runs it (a test's or the screenshots' node runs on through a pause).
         ProcessMode = ProcessModeEnum.Pausable;
         LoadSettings();
+        // The last game's world let go of (its streets' layouts forgotten, sound drained, shared caches released, collected) before this one is built.
+        // Asked before this game's own worlds are in the tree: it stops the work of every world it finds there, and none of this game's ever ran again.
+        if (AskWorld) _settling = Settle();
         AddChild(Worlds = new Slice.Worlds.WorldManager { Name = "Worlds", Game = this }); // before the start is found: it makes the worlds
         // The command line pins the world and the mode: -- --seed 123 --type meadow --depth 0.7 --fall famine --creative (WorldChoice.FromArgs)
         // A game started by NEW GAME pins nothing: it asks, as at launch. A test's game plays the run's world (WorldChoice.Tested).
         string[] args = AskWorld ? Array.Empty<string>() : OS.GetCmdlineUserArgs();
         if (Array.IndexOf(args, "--creative") >= 0) Mode = GameMode.Creative;
         World ??= Interactive || AskWorld ? WorldChoice.FromArgs(args) : WorldChoice.Tested;
-        // The last game's world let go of (its streets' layouts forgotten, sound drained, shared caches released, collected) before this one is built.
-        if (AskWorld) _settling = Settle();
         if (World == null && (Interactive || AskWorld))
         {
             // A new game: the start screen asks for the mode, the planet type and (if any) a seed.
@@ -526,7 +527,7 @@ public partial class Game : Node3D
         }
         if (c.KeyWasPressed(Key.Escape) && Menu.IsOpen && !Slice.Items.ItemViews.Escape()) Menu.Close();
         if (c.KeyWasPressed(Key.Slash) && Menu.IsOpen && Slice.Items.ItemViews.Focused == null) Menu.FocusFilter();
-        if (Menu.IsOpen && c.KeyWasPressed(Key.A) && c.ModifierHeld(Key.Ctrl) && Slice.Items.ItemViews.Focused == null) Slice.Ui.Slots.SelectAll();
+        if (Menu.IsOpen && c.KeyWasPressed(Key.A) && c.ModifierHeld(Key.Ctrl) && Slice.Items.ItemViews.Focused == null) Menu.Root.Gui.Picks.SelectAll();
         if (Menu.IsOpen) Menu.Input(c);
         if (Local?.Body.Seated != _viewSeat) ThirdPerson = (_viewSeat = Local?.Body.Seated) != null;
         if (c.WasPressed(Key.V) && !Menu.IsOpen) ThirdPerson = !ThirdPerson;

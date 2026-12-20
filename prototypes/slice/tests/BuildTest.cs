@@ -48,6 +48,7 @@ public partial class BuildTest : Node
     ItemCatalogue Items => _game?.Zone.Data.Items ?? GameData.Shared.Items;
     Catalogue Blocks => GameData.Shared.Catalogue;
     PlayerInventory Pack => _game.Pack;
+    Selection Picks => _game.Menu.Root.Gui.Picks;
     /// <summary>The item a block, by any id it has had, is placed from.</summary>
     string Item(string block) => Items.BlockItem(BuildingBridge.ItemBlockOf(Blocks.Type(block))).Id;
 
@@ -637,7 +638,7 @@ public partial class BuildTest : Node
         _base.Storage.Remove(conc, _base.Storage.Count(conc));
         Pack.Add(steel, 20);
         Pack.Add(conc, 6);
-        Selection.Clear();
+        Picks.Clear();
         ItemViews.Get("bag").Clear();
         _game.Menu.Open(MenuTab.You);
         foreach (int x in _drive.ClickWidget("you:fab")) yield return x;
@@ -683,14 +684,14 @@ public partial class BuildTest : Node
         var order = new[] { steel, conc, "iron-bar", "copper-bar" }.Select(i => Pack.Grid.IndexOf(i)).OrderBy(i => i).ToList();
         foreach (int x in _drive.ClickWidgetWith($"bag:{order[0]}")) yield return x;
         foreach (int x in _drive.ClickWidgetWith($"bag:{order[2]}", ctrl: true)) yield return x;
-        Check(Selection.Slots.SetEquals(new[] { order[0], order[2] }), "Ctrl+click adds a stack to the selection");
+        Check(Picks.Slots.SetEquals(new[] { order[0], order[2] }), "Ctrl+click adds a stack to the selection");
         foreach (int x in _drive.ClickWidgetWith($"bag:{order[1]}", shift: true)) yield return x;
-        Check(Selection.Slots.Contains(order[1]) && Selection.Slots.Contains(order[0]), "Shift+click selects the range from the last click");
+        Check(Picks.Slots.Contains(order[1]) && Picks.Slots.Contains(order[0]), "Shift+click selects the range from the last click");
         ItemViews.Get("bag").Text = "bar";
         foreach (int x in _drive.Wait(2)) yield return x;
-        Selection.Clear();
-        Check(Slots.SelectAll() && Selection.Slots.Count == 2 && Selection.Slots.All(i => Pack.Grid[i].Item is "iron-bar" or "copper-bar"), $"Ctrl+A selects everything the text filter shows ({Selection.Slots.Count})");
-        foreach (int x in _drive.DragWidget($"bag:{Selection.Slots.Min()}", tab)) yield return x;
+        Picks.Clear();
+        Check(Picks.SelectAll() && Picks.Slots.Count == 2 && Picks.Slots.All(i => Pack.Grid[i].Item is "iron-bar" or "copper-bar"), $"Ctrl+A selects everything the text filter shows ({Picks.Slots.Count})");
+        foreach (int x in _drive.DragWidget($"bag:{Picks.Slots.Min()}", tab)) yield return x;
         Check(_base.Storage.Count("iron-bar") >= 5 && _base.Storage.Count("copper-bar") >= 5 && Pack["iron-bar"] == 0 && Pack["copper-bar"] == 0, "dragging one selected stack sends them all");
         ItemViews.Get("bag").Clear();
 
@@ -701,7 +702,7 @@ public partial class BuildTest : Node
         foreach (int x in _drive.DoubleClickWidget($"bag:{Pack.Grid.IndexOf(conc)}")) yield return x;
         Check(carried > 0 && Pack[conc] == 0 && _base.Storage.Count(conc) == before + carried, $"double-click sends the stack across ({carried} moved, {Pack[conc]} left)");
         _game.Said -= Hear;
-        Selection.Clear();
+        Picks.Clear();
         foreach (int x in _play.CloseMenu()) yield return x;
         _base.Storage.Remove(steel, _base.Storage.Count(steel));
         Pack.Remove(steel, Pack[steel]);

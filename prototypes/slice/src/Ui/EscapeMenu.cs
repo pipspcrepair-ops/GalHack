@@ -74,7 +74,7 @@ public partial class EscapeMenu : CanvasLayer
     {
         if (!IsOpen) return;
         Root.Visible = false;
-        Root.Gui.DragId = null;
+        Root.Gui.Shut();
         Root.Options.EndCapture();
         Game.Controls.EndTick();
         if (Game.Visor != null) Game.Visor.Visible = _visorWas;

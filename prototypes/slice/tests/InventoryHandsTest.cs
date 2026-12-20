@@ -32,6 +32,7 @@ public partial class InventoryHandsTest : FocusScene
     Game.Game _game;
     Driver Drive => Play.Drive;
     PlayerInventory Pack => _game.Pack;
+    Selection Picks => _game.Menu.Root.Gui.Picks;
 
     protected override IEnumerable<int> Scenario()
     {
@@ -105,7 +106,7 @@ public partial class InventoryHandsTest : FocusScene
         var stacks = ItemViews.Get("box").Visible(body.Grid).Where(i => body.Grid[i].Item != null).ToList();
         foreach (int x in Drive.ClickWidget($"box:{stacks[0]}")) yield return x;
         foreach (int x in Drive.ClickWidget($"box:{stacks[2]}", shift: true)) yield return x;
-        var picked = Selection.Grid == body.Grid ? Selection.Slots.Select(i => body.Grid[i].Item).Where(i => i != null).ToList() : new List<string>();
+        var picked = Picks.Grid == body.Grid ? Picks.Slots.Select(i => body.Grid[i].Item).Where(i => i != null).ToList() : new List<string>();
         var bagBefore = picked.ToDictionary(i => i, i => Pack[i]);
         var inBody = picked.ToDictionary(i => i, i => body.Storage.Count(i));
         foreach (int x in Drive.DragWidget($"box:{stacks[0]}", $"bag:{FreeBagSlot()}")) yield return x;

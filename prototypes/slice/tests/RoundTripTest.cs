@@ -412,7 +412,7 @@ public partial class RoundTripTest : Node
 
     /// <summary>What the engine and the game hold after a step, once collected.</summary>
     sealed record Level(int Loop, string Step, double Objects, double Nodes, double Orphans, double Resources, double TextureMb, double BufferMb,
-        double StaticMb, double ManagedMb, int Bodies, int Pending, int Threads, double P50, double P99);
+        double StaticMb, double ManagedMb, int Bodies, string Labels, int Pending, int Threads, double P50, double P99);
 
     readonly List<Level> _levels = new();
 
@@ -442,6 +442,7 @@ public partial class RoundTripTest : Node
             Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount), Performance.GetMonitor(Performance.Monitor.ObjectResourceCount),
             Mb(Performance.Monitor.RenderTextureMemUsed), Mb(Performance.Monitor.RenderBufferMemUsed), Mb(Performance.Monitor.MemoryStatic),
             GC.GetTotalMemory(true) / 1048576.0, zones.Sum(z => z.Physics?.Bodies.Count ?? 0),
+            string.Join("; ", zones.Where(z => z.Physics?.Bodies.Count > 0).Select(z => $"{z.Name}: {string.Join(", ", z.Physics.Bodies.GroupBy(b => $"{b.Kind} {b.Label}").Select(g => $"{g.Count()} {g.Key}"))}")),
             (int)System.Threading.ThreadPool.PendingWorkItemCount, System.Threading.ThreadPool.ThreadCount,
             frames.Count > 0 ? frames[frames.Count / 2] : 0, frames.Count > 0 ? frames[(int)(frames.Count * 0.99)] : 0);
         _levels.Add(level);
@@ -668,6 +669,7 @@ public partial class RoundTripTest : Node
             Near("static memory", l.StaticMb, first.StaticMb, 0.05, 16);
             Near("managed heap", l.ManagedMb, first.ManagedMb, 0.1, 24);
             Near("physics bodies", l.Bodies, first.Bodies, 0, 2);
+            if (l.Bodies > first.Bodies + 2) GD.Print($"  (bodies then: {first.Labels}\n   now: {l.Labels})");
             Near("pool items waiting", l.Pending, first.Pending, 0, 8);
             Check(drifts.Count == 0, $"loop {l.Loop}, {l.Step}: everything back at loop {Settled}'s level{(drifts.Count > 0 ? ": " + string.Join(", ", drifts) : "")}");
             Check(l.P99 <= first.P99 * 1.3 + 3, $"loop {l.Loop}, {l.Step}: frame times level, p99 {l.P99:F1} ms against {first.P99:F1} (p50 {l.P50:F1} against {first.P50:F1}; CPU time, headless, machine shared)");
