@@ -233,8 +233,14 @@
     "turret-plasma": [{"id": "a", "name": "A", "look": "turret-plasma"}],
     "turret-artillery": [{"id": "a", "name": "A", "look": "turret-artillery"}],
     "light": [
-      {"id": "a", "name": "A", "look": "light-a", "front": "-y"},
-      {"id": "b", "name": "B", "look": "light-b", "front": "-y"}
+      {"id": "a", "name": "A", "look": "lamp-panel", "front": "-y"},
+      {"id": "b", "name": "B", "look": "lamp-cage", "front": "-y"}
+    ],
+    "spotlight": [
+      {"id": "a", "name": "A", "look": "spotlight-drum", "front": "-y"},
+      {"id": "b", "name": "B", "look": "spotlight-yoke", "front": "-y"},
+      {"id": "c", "name": "C", "look": "spotlight-pod", "front": "-y"},
+      {"id": "d", "name": "D", "look": "spotlight-flood", "front": "-y"}
     ],
     "ladder": [
       {"id": "a", "name": "A", "look": "ladder"}
