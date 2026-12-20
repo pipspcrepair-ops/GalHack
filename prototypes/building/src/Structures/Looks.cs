@@ -736,8 +736,7 @@ public static partial class Looks
                 foreach (char a in even) _k = Geometry.Set(_k, a - 'x', k);
             }
             _off = (_true - _drawn * _k) * 0.5f;
-            Match tier = Regex.Match(t.Id, @"-t(\d)$");
-            _tier = tier.Success ? int.Parse(tier.Groups[1].Value) : 0;
+            _tier = TierOf(t);
             _warnings = Warnings(t).ToArray();
         }
 

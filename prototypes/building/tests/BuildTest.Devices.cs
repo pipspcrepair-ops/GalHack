@@ -829,10 +829,14 @@ public partial class BuildTest
         var (body, nozzle) = Thruster(t3);
         float split = 0.5f - (float)nozzle / t3.Size.Z;
         Check(Math.Abs(t3.Parts[0].Max.Z - split) < 1e-4f, $"T3's body ends at its block boundary (z {t3.Parts[0].Max.Z:F3} of the box, {split:F3})");
-        float low = t3.Detail.Min(p => p.Min.Z);
-        Check(low >= split - 1e-4f && t3.Detail.Max(p => p.Max.Z) <= 0.5f + 1e-4f,
-            $"its nozzle's detail lies within the nozzle blocks (z {low:F3}..{t3.Detail.Max(p => p.Max.Z):F3}, blocks from {split:F3})");
-        Check(t3.Size.X >= 3 && t3.Detail.Count > _cat.Type("thruster-t1").Detail.Count, "a wider bell carries more ribs");
+        // The nozzle's own detail: the warning signs are the body's, and stay off the nozzle.
+        static (List<Part> Bell, List<Part> Signs) Split(BlockType t) => (t.Detail.Where(p => p.Finish?.Sign == null).ToList(), t.Detail.Where(p => p.Finish?.Sign != null).ToList());
+        var (bell, signs) = Split(t3);
+        float low = bell.Min(p => p.Min.Z), high = bell.Max(p => p.Max.Z), signed = signs.Count == 0 ? 1f : signs.Max(p => p.Max.Z);
+        Check(low >= split - 1e-4f && high <= 0.5f + 1e-4f, $"its nozzle's detail lies within the nozzle blocks (z {low:F3}..{high:F3}, blocks from {split:F3})");
+        Check(signed <= split + 1e-4f, $"its {signs.Count} warning signs lie on its body (to z {signed:F3}, the nozzle from {split:F3})");
+        int ribs = bell.Count, narrow = Split(_cat.Type("thruster-t1")).Bell.Count;
+        Check(t3.Size.X >= 3 && ribs > narrow, $"a wider bell carries more ribs ({ribs} parts to {narrow})");
 
         foreach (int z0 in new[] { 1, -1 })
         {
