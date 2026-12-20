@@ -35,6 +35,9 @@ public partial class PowerTest
         _ => 0,
     };
 
+    /// <summary>A hit on a structure's only shield bubble: what is left of it (all of it with none).</summary>
+    static double Struck(StructurePower p, double amount) => p.Bubbles.Count > 0 ? p.Absorb(p.Bubbles[0], amount) : amount;
+
     static double MwOf(Structure s, string function) =>
         s.Blocks().Where(x => s.TypeOf(x.block).Function == function).Sum(x => -s.TypeOf(x.block).Power);
 
@@ -90,7 +93,7 @@ public partial class PowerTest
         Run(p, most / recharge + 1, doing);
         Check(p.ShieldHp == most && !p.ShieldRecharging && Math.Abs(p.DrawMW - 0.01 * mw) < 1e-12 && store.Count("fold-crystal") == Crystals - Taken(most),
             $"full in {most / recharge:F0} s at {recharge:F0} a second; holding, it draws a hundredth ({p.DrawMW * 1000:F2} kW); {Taken(most)} whole crystal burnt, the rest owed");
-        double hull = p.Absorb(most / 4);
+        double hull = Struck(p, most / 4);
         Check(hull == 0 && p.ShieldHp == most * 0.75, $"a hit of {most / 4:F0} the shield takes whole: nothing reaches the hull");
         p.Tick(1.0 / 60, true, false, doing);
         Check(p.ShieldRecharging && p.ShieldHp > most * 0.75, "the tick after, it is building up again: it rebuilds under fire");
@@ -109,7 +112,7 @@ public partial class PowerTest
         }
         bool lit = !Dark();
         Redraws();
-        hull = p.Absorb(most * 2);
+        hull = Struck(p, most * 2);
         bool fried = Redraws() && Dark();
         Run(p, 20, doing);
         Check(hull > 0 && s.Get(gen).Broken && s.Get(gen).Hp == max * 0.25f && Damage.Bucket(s.Get(gen).Hp, max) == 3 && p.ShieldMaxHp == 0 && p.ShieldHp == 0 && p.DrawMW == 0,
@@ -132,7 +135,7 @@ public partial class PowerTest
 
         p.ShieldsOn = false;
         p.Tick(1.0 / 60, true, false, doing);
-        Check(p.ShieldHp == 0 && p.Absorb(100) == 100 && p.DrawMW == 0, "switched off, it is down and draws nothing: hits go to the hull");
+        Check(p.ShieldHp == 0 && Struck(p, 100) == 100 && p.DrawMW == 0, "switched off, it is down and draws nothing: hits go to the hull");
         p.ShieldsOn = true;
         store.Remove("fold-crystal", store.Count("fold-crystal"));
         Run(p, 20, doing);
@@ -272,21 +275,18 @@ public partial class PowerTest
         Int3 at = new(-2, 0, 0);
         float before = v.Structure.Get(at).Hp;
         double shield = p.ShieldHp;
-        v.Hits.Shot(at, v.ToWorld(StructureBridge.CellCenter(v.Structure, at)).ToNumerics(), -N.Vector3.UnitX, 160f, DamageType.Kinetic);
+        Struck(v, at, 160f);
         foreach (int x in _drive.Wait(5)) yield return x;
         string ShieldSlot() => _game.Visor.BarSlots(v).FirstOrDefault(x => x?.Icon == Slice.Ui.HudIcon.Shield)?.Value;
         Check(p.ShieldHp >= shield - 160 && p.ShieldHp < shield && v.Structure.Get(at).Hp == before && ShieldSlot() == $"{100 * p.ShieldHp / p.ShieldMaxHp:F0}%",
             $"a 160 round on the hull is the shield's: {shield:F0} to {p.ShieldHp:F0} five ticks on, already building up again, the plate untouched; the bar's SHIELD slot reads {ShieldSlot()}");
         ShieldShell shell = v.Node.GetChildren().OfType<ShieldShell>().FirstOrDefault();
-        Check(shell is { Visible: true, Rippling: true }, "the shield ripples where it was struck: its shell shows");
-        float underside = (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;
-        Check(shell != null && shell.Floor >= underside - 1e-4f && shell.Position.Y - shell.Scale.Y < underside,
-            $"on a grounded base it is a dome: nothing drawn below its lowest cell ({shell?.Floor:F2} m, the ellipsoid reaching {shell?.Position.Y - shell?.Scale.Y:F2})");
+        Check(shell is { Visible: true, Rippling: true }, "the shield ripples where it was struck");
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(shell is { Visible: false, Rippling: false }, "and fades out within a second, hidden till the next hit");
+        Check(shell is { Visible: true, Rippling: false }, "and is still again within a second, its bubble showing all the while it is up");
         v.SetSystem(StructureBar.Shields, false);
         foreach (int x in _drive.Wait(2)) yield return x;
-        v.Hits.Shot(at, v.ToWorld(StructureBridge.CellCenter(v.Structure, at)).ToNumerics(), -N.Vector3.UnitX, 160f, DamageType.Kinetic);
+        Struck(v, at, 160f);
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(p.ShieldHp == 0 && ShieldSlot() == "OFF" && v.Structure.Get(at).Hp < before,
             $"the bar's SHIELD switched off: down, and the next round hits the plate ({before:F0} to {v.Structure.Get(at).Hp:F0})");

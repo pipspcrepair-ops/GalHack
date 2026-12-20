@@ -149,8 +149,8 @@ public static class Damage
         return report;
     }
 
-    /// <summary>The same blast into a running report, without splitting (a frame's hits are split once, together).</summary>
-    public static void BlastInto(Structure s, Vector3 centre, float radius, DamageType type, float amount, DamageReport report)
+    /// <summary>The same blast into a running report, without splitting (a frame's hits are split once, together); <paramref name="share"/>: what of it reaches a cell (a shield over it), 0 to 1.</summary>
+    public static void BlastInto(Structure s, Vector3 centre, float radius, DamageType type, float amount, DamageReport report, Func<Int3, float> share = null)
     {
         int r = (int)MathF.Ceiling(radius);
         Int3 c = Int3.Round(centre);
@@ -168,8 +168,10 @@ public static class Damage
                 }
         foreach (var (p, distance) in nearest.Values)
         {
+            float reaches = share?.Invoke(p) ?? 1f;
+            if (reaches <= 0f) continue;
             Vector3 away = p.ToVector3() - centre;
-            Hit(s, p, type, amount * (1f - distance / radius * 0.75f), report, p.ToVector3(),
+            Hit(s, p, type, amount * (1f - distance / radius * 0.75f) * reaches, report, p.ToVector3(),
                 away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.Zero);
         }
     }

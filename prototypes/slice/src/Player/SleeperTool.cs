@@ -481,7 +481,7 @@ public sealed class SleeperTool
             return;
         }
         ShotHit hit = default;
-        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _user, _user.Id, 0f, out hit);
+        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _user, _user.Id, 0f, Slice.Vessels.ShieldsPassed.Ours, out hit); // (a tool works on ours through its own shield)
         Vector3 at = met ? hit.Point.ToGodot() : eye + dir * Bolt.Range;
         if (Harvest(eye, dir, met ? hit.Distance : Bolt.Range)) return;
         switch (met ? hit.Kind : HitKind.Ground)
@@ -510,6 +510,11 @@ public sealed class SleeperTool
                 }
                 Slice.Vessels.ForceFields.Hit(f.Vessel, f.Field, damage);
                 Strike(at, new Vector3(0.6f, 0.6f, 0.05f), 3, attack: true);
+                return;
+            case HitKind.Shield:
+                var sv = (Slice.Vessels.Vessel)hit.Thing;
+                if (sv.Power.BubbleAt(new SInt3(hit.CellX, hit.CellY, hit.CellZ)) is { } shell) sv.Hits.Absorb(shell, BlastWear, hit.Point);
+                Strike(at, Vector3.One * 0.4f, 3, attack: true);
                 return;
             case HitKind.Ground when hit.Thing is WormMass mass:
                 Arms.HurtMass(mass, damage);

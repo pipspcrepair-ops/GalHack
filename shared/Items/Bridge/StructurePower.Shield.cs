@@ -1,66 +1,125 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
+using System.Numerics;
 using GalHack.Structures;
 
 namespace GalHack.Items.Bridge;
 
 /// <summary>
-/// A structure's shield and its jump drives, on its power (design section 13). The shield takes hits before the hull;
-/// it holds on a trickle of power, and refills on its generators' full draw plus dribbles of fold crystal from core
-/// storage, under fire or not. Switched off, or with no power, it is down; shot to nothing, its generators break. A drive
-/// spools on its block's power, then burns its jump fuel from core storage; shields must be down to jump.
+/// A structure's shields and its jump drives, on its power (design sections 13 and 15). Each shield generator throws its own bubble
+/// (<see cref="ShieldBubble"/>) with its own hit points, which takes hits before what is inside it; it holds on a trickle of power, and
+/// refills on its generator's full draw plus dribbles of fold crystal from core storage, under fire or not. Switched off, or with no
+/// power, it is down; shot to nothing, its generator breaks. A drive spools on its block's power, then burns its jump fuel from core
+/// storage; shields must be down to jump.
 /// </summary>
 public sealed partial class StructurePower
 {
-    double _shieldRecharge, _foldOwed;
+    double _foldOwed;
+    ShieldBubble[] _bubbles = Array.Empty<ShieldBubble>();
 
-    /// <summary>The shield's hit points now and at most (its shield blocks' sum).</summary>
-    public double ShieldHp { get; set; }
-    public double ShieldMaxHp { get; private set; }
+    /// <summary>The bubble of each shield generator that works, up or not.</summary>
+    public IReadOnlyList<ShieldBubble> Bubbles { get { Refresh(); return _bubbles; } }
 
-    /// <summary>The shield's switch (the chair bar's SHIELD toggle; the holder sets it each tick).</summary>
-    public bool ShieldsOn { get; set; } = true;
-
-    /// <summary>Holding: switched on with hit points left.</summary>
-    public bool ShieldUp => ShieldsOn && ShieldHp > 0;
-
-    /// <summary>This tick, refilling: switched on, short of its most, and fold crystal in core storage.</summary>
-    public bool ShieldRecharging { get; private set; }
-
-    bool RechargeDue()
+    /// <summary>The bubble of the generator at an anchor cell, or null.</summary>
+    public ShieldBubble BubbleAt(Int3 cell)
     {
         Refresh();
-        return ShieldsOn && ShieldMaxHp > 0 && ShieldHp < ShieldMaxHp && _storage.Count(_rules.ShieldFuel) > 0;
+        foreach (ShieldBubble b in _bubbles)
+            if (b.Cell == cell) return b;
+        return null;
+    }
+
+    /// <summary>All its bubbles' hit points now (set by tests alone: every bubble stands whole with its share of so many), and at most.</summary>
+    public double ShieldHp
+    {
+        get
+        {
+            double n = 0;
+            foreach (ShieldBubble b in _bubbles) n += b.Hp;
+            return n;
+        }
+        set
+        {
+            double share = ShieldMaxHp > 0 ? value / ShieldMaxHp : 0;
+            foreach (ShieldBubble b in _bubbles) (b.Hp, b.Grown) = (b.Block.Hp * share, share > 0 ? 1 : 0);
+        }
+    }
+    public double ShieldMaxHp
+    {
+        get
+        {
+            double n = 0;
+            foreach (ShieldBubble b in Bubbles) n += b.Block.Hp;
+            return n;
+        }
+    }
+
+    /// <summary>The shields' switch (the chair bar's SHIELD toggle; the holder sets it each tick).</summary>
+    public bool ShieldsOn { get; set; } = true;
+
+    /// <summary>Any of them holding: switched on with hit points left.</summary>
+    public bool ShieldUp => ShieldsOn && ShieldHp > 0;
+
+    /// <summary>This tick, any of them refilling: switched on, short of its most, and fold crystal in core storage.</summary>
+    public bool ShieldRecharging { get; private set; }
+
+    /// <summary>Which bubbles refill this tick.</summary>
+    void DueShields(bool runs)
+    {
+        bool any = runs && ShieldsOn && _storage.Count(_rules.ShieldFuel) > 0;
+        ShieldRecharging = false;
+        foreach (ShieldBubble b in _bubbles) ShieldRecharging |= b.Recharging = any && b.Hp < b.Block.Hp;
     }
 
     /// <summary>
-    /// A hit on the structure: the shield, while up, takes what it can of it. Returns what is left for the hull. One that takes it to
-    /// nothing breaks every shield generator at work, which share its points (owner, 16 Dec); nothing else that brings a shield down does
-    /// (a generator shot to a quarter of its health breaks by itself, as any device does).
+    /// A hit on one of its bubbles, which takes what it can of it. Returns what is left, for what is inside. One that takes it to nothing
+    /// breaks its generator (owner, 16 Dec), and no other: the rest of the structure's bubbles hold. Nothing else that brings a bubble down
+    /// does (a generator shot to a quarter of its health breaks by itself, as any device does).
     /// </summary>
-    public double Absorb(double amount)
+    public double Absorb(ShieldBubble b, double amount)
     {
-        if (!ShieldUp || amount <= 0) return amount;
-        double taken = Math.Min(ShieldHp, amount);
-        ShieldHp -= taken;
-        if (ShieldHp <= 0)
-            foreach (Int3 cell in _s.Devices().Where(b => _rules.Shields.ContainsKey(_s.TypeOf(b.block).Id)).Select(b => b.pos).ToList()) _s.Break(cell);
+        if (!ShieldsOn || !b.Up || amount <= 0) return amount;
+        double taken = Math.Min(b.Hp, amount);
+        b.Hp -= taken;
+        if (b.Hp <= 0) Fry(b);
         return amount - taken;
     }
 
-    void TickShield(double dt, bool on)
+    /// <summary>A bubble gone and its generator broken with it, until it is repaired: shot to nothing, or its edge met another's.</summary>
+    public void Fry(ShieldBubble b)
     {
-        if (!Live || !ShieldsOn || ShieldMaxHp <= 0) // (a short share only stops it building)
+        (b.Hp, b.Grown) = (0, 0);
+        _s.Break(b.Cell);
+    }
+
+    void TickShield(double dt)
+    {
+        bool holds = Live && ShieldsOn; // (a short share only stops them building)
+        foreach (ShieldBubble b in _bubbles)
         {
-            ShieldHp = 0; // down: it builds up again from nothing
-            return;
+            if (holds && b.Recharging)
+            {
+                double gain = Math.Min(b.Block.Hp - b.Hp, b.Block.Recharge * Supply * dt);
+                _foldOwed += gain * _rules.ShieldFoldPerHp;
+                b.Hp += gain;
+            }
+            if (!holds) b.Hp = 0; // down: it builds up again from nothing
+            b.Grown = b.Hp > 0 ? Math.Min(1, b.Grown + dt / _rules.ShieldGrowSeconds) : 0;
         }
-        ShieldHp = Math.Min(ShieldHp, ShieldMaxHp);
-        if (!ShieldRecharging) return;
-        double gain = Math.Min(ShieldMaxHp - ShieldHp, _shieldRecharge * Supply * dt);
-        _foldOwed += gain * _rules.ShieldFoldPerHp;
         while (_foldOwed >= 1 && _storage.Remove(_rules.ShieldFuel, 1) > 0) _foldOwed -= 1;
-        ShieldHp += gain;
+    }
+
+    /// <summary>The working generators' bubbles again when the build changes: one that still stands where it did keeps its bubble as it is.</summary>
+    void RefreshShields(List<(Int3 Cell, Block Block, ShieldBlock Figures)> generators)
+    {
+        ShieldBubble[] old = _bubbles;
+        _bubbles = new ShieldBubble[generators.Count];
+        for (int i = 0; i < _bubbles.Length; i++)
+        {
+            var (cell, block, figures) = generators[i];
+            Vector3 centre = _s.CentreOf(cell, block) * _s.Grid.CellSize;
+            _bubbles[i] = Array.Find(old, o => o.Cell == cell && o.Block == figures && o.Centre == centre) ?? new ShieldBubble(cell, figures, centre, _rules.ShieldAcross);
+        }
     }
 
     // ---- Drives ---------------------------------------------------------------------------------
