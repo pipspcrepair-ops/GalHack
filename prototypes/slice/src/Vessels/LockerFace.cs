@@ -1,5 +1,6 @@
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using DiegeticUi.Screens;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Start;
@@ -25,8 +26,7 @@ public partial class LockerFace : Node3D
     public Node3D Marks { get; private set; }
     public bool ShowsOpen { get; private set; }
 
-    readonly StandardMaterial3D _ink = new() { AlbedoColor = new Color("cfefff"), Roughness = 0.6f, EmissionEnabled = true, Emission = new Color("cfefff"), EmissionEnergyMultiplier = 1.2f };
-    readonly StandardMaterial3D _lamp = new() { EmissionEnabled = true, EmissionEnergyMultiplier = 1.8f };
+    readonly LampMaterial _ink = new(new Color("cfefff"), 1.2f, roughness: 0.6f), _lamp = new();
     ulong? _owner;
     bool? _open;
 
@@ -76,9 +76,7 @@ public partial class LockerFace : Node3D
         {
             _open = open;
             ShowsOpen = open;
-            Color c = open ? new Color("38b000") : new Color("c1121f");
-            _lamp.AlbedoColor = c;
-            _lamp.Emission = c;
+            _lamp.Show(open ? new Color("38b000") : new Color("c1121f"), 1.8f);
         }
     }
 }
