@@ -239,6 +239,7 @@ public partial class EscapeMenuTest : Node
             }
             // A few seconds on the start screen, as a player takes to choose: the last world's work still on worker threads ends.
             while (watch.Elapsed.TotalSeconds < 4) yield return 0;
+            foreach (int x in MemoryCensus.Rested()) yield return x;
             GC.Collect(); // what was dropped is finalized on its own thread, then collected again as it is counted
             foreach (int x in Wait(20)) yield return x;
             Left left = Count();

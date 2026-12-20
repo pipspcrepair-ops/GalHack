@@ -245,8 +245,8 @@ public sealed class Harness
         if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
     }
 
-    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, set down on its ground (<see cref="SetDown"/>), and out onto it beside the ship.</summary>
-    public IEnumerable<int> Arrive(Orbiter body)
+    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, set down on its ground (<see cref="SetDown"/>), and out onto it beside the ship. A <paramref name="pad"/> given is where it is set down (the world turns: the ground under its crossing is another each time).</summary>
+    public IEnumerable<int> Arrive(Orbiter body, Vector3? pad = null)
     {
         foreach (int x in ToOrbit()) yield return x;
         foreach (int x in WarpSpeed(_ship, body)) yield return x;
@@ -258,7 +258,7 @@ public sealed class Harness
         if (Flight.Here != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
         foreach (int x in Descend(c, _ship)) yield return x;
         if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
-        foreach (int x in SetDown(_ship, Pad(_ship.Body.Position.ToGodot(), 40f))) yield return x;
+        foreach (int x in SetDown(_ship, pad ?? Pad(_ship.Body.Position.ToGodot(), 40f))) yield return x;
         foreach (int x in StepOut(_ship, 7f)) yield return x;
     }
 
@@ -268,6 +268,9 @@ public sealed class Harness
     /// </summary>
     public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 12f);
 
+    /// <summary>Where a vessel was last set down (<see cref="SetDown"/>).</summary>
+    public Vector3 LastPad { get; private set; }
+
     /// <summary>
     /// SETUP SHORTCUT (printed): a vessel come down through a world's crossing set down on its gear on the ground at a pad, its
     /// heading kept, and held there till the ground's collision round it is built (a minute at most by the clock: it is built on
@@ -275,6 +278,7 @@ public sealed class Harness
     /// </summary>
     public IEnumerable<int> SetDown(Vessel v, Vector3 pad)
     {
+        LastPad = pad;
         Game.Controls.ReleaseAll();
         float from = v.AboveGround;
         v.Controller.PlaceLanded(v.Body, pad.ToNumerics() + N.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.Rotation));

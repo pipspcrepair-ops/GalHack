@@ -253,28 +253,34 @@ public static class MemoryCensus
     }
 
     /// <summary>
-    /// The arrays the runtime keeps for the next to ask (ArrayPool's, one of a size a thread; no walk reaches them: they hang off the
-    /// threads): no world's, at most one of a size for each thread there is, and let go of once unused for some seconds.
+    /// The pool's threads gone home (the runtime retires one idle for 20 s; 45 s at most, by the clock, with nothing given them to do),
+    /// then collected. Each keeps its own scratch while it lives (the meshers' and chunks' [ThreadStatic] buffers, ArrayPool's arrays): fixed
+    /// buffers, one set a thread, no world's, and no walk reaches them. 37 threads held 130 MB of it on a start screen, all gone as they
+    /// retired, so a level read with however many happened to be awake says how many they were, not what was left behind.
     /// </summary>
-    public static long Pooled() => Kept<float>() + Kept<Half>() + Kept<int>() + Kept<byte>() + Kept<char>();
-
-    static long Kept<T>() where T : unmanaged
+    public static IEnumerable<int> Rested()
     {
-        object pool = System.Buffers.ArrayPool<T>.Shared;
-        long bytes = 0;
-        if (pool.GetType().GetField("_allTlsBuffers", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(pool) is IEnumerable threads)
-            foreach (object entry in threads)
-                if (entry.GetType().GetProperty("Key")?.GetValue(entry) is Array sizes)
-                    foreach (object kept in sizes)
-                        if (kept.GetType().GetField("Array")?.GetValue(kept) is T[] array) bytes += array.Length * (long)Unsafe.SizeOf<T>();
-        return bytes;
+        long before = GC.GetTotalMemory(false);
+        int threads = System.Threading.ThreadPool.ThreadCount;
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 45 && System.Threading.ThreadPool.ThreadCount > 0;) yield return 0;
+        Collect();
+        yield return 0;
+        Collect();
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"    (the pool's threads' own scratch: {(before - GC.GetTotalMemory(false)) / Mb:F0} MB, let go of as {threads - System.Threading.ThreadPool.ThreadCount} of {threads} retired)"));
     }
 
     /// <summary>Everything reached from every root, by type: the objects and their bytes (two taken apart say what a step left behind).</summary>
-    public static Dictionary<Type, (long Bytes, long Count)> ByType(Node tree)
+    public static Dictionary<Type, (long Bytes, long Count)> ByType(Node tree, out Dictionary<string, int> kb)
     {
         var walk = new HeapWalk { ByType = new(), CountByType = new() };
-        foreach (var (name, root) in Roots(tree)) walk.From(root, name, everyNode: true);
+        kb = new(); // by the root each was first reached from, KB
+        foreach (var (name, root) in Roots(tree))
+        {
+            long before = walk.Bytes;
+            walk.From(root, name, everyNode: true);
+            string by = name.StartsWith("engine object") ? string.Join(' ', name.Split(' ').Take(3)) : name;
+            kb[by] = kb.GetValueOrDefault(by) + (int)((walk.Bytes - before) >> 10);
+        }
         return walk.ByType.ToDictionary(kv => kv.Key, kv => (kv.Value, walk.CountByType[kv.Key]));
     }
 
@@ -399,6 +405,10 @@ public sealed class HeapWalk
                 try { v = f.GetValue(o); } catch { continue; }
                 Into(stack, o, f.Name, v);
             }
+            // A weak table holds each value for as long as its key lives, by a handle no field shows.
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(ConditionalWeakTable<,>))
+                foreach (object entry in (IEnumerable)o)
+                    Into(stack, o, "weak value", entry.GetType().GetProperty("Value").GetValue(entry));
         }
     }
 

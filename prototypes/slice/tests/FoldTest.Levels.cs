@@ -60,13 +60,18 @@ public partial class FoldTest
     /// <summary>Settled, then nothing let go of is still reached; each that is, by what (<see cref="MemoryCensus.WhoHolds"/>).</summary>
     IEnumerable<int> NothingHeld(string after)
     {
+        // A job a world started may still be ending on its worker, and reaches it till then: half a minute at most, by the clock
+        // (it was 1800 ticks, and headless those pass in a few seconds: a game a job still had was called held, and was gone by the next look).
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         foreach (int x in Settle()) yield return x;
-        // A job the world started may still be ending on its worker: half a minute at most.
-        for (int i = 0; i < 30 && _gone.Any(g => g.Ref.IsAlive); i++)
+        for (double next = 1; clock.Elapsed.TotalSeconds < 30 && _gone.Any(g => g.Ref.IsAlive);)
         {
-            foreach (int x in _drive.Wait(60)) yield return x;
+            yield return 0;
+            if (clock.Elapsed.TotalSeconds < next) continue;
             MemoryCensus.Collect();
+            next = clock.Elapsed.TotalSeconds + 1;
         }
+        GD.Print($"  (let go of in {clock.Elapsed.TotalSeconds:F1} s)");
         foreach (int x in Settle()) yield return x;
         var held = _gone.Where(g => g.Ref.IsAlive).ToList();
         Check(held.Count == 0, $"{after}: nothing holds what was left: {_gone.Count} watched, {held.Count} still held{(held.Count > 0 ? ": " + string.Join(", ", held.Select(h => h.What)) : "")}");
@@ -85,24 +90,28 @@ public partial class FoldTest
     }
 
     Dictionary<Type, (long Bytes, long Count)> _types;
-    Dictionary<string, int> _branches;
+    Dictionary<string, int> _branches, _roots;
 
-    /// <summary>A trip's levels (<see cref="Measure"/>); with -- --census=1, where the nodes and the managed bytes went since the last.</summary>
-    Levels Level(string where)
+    /// <summary>
+    /// A trip's levels (<see cref="Measure"/>), read with the game paused and the pool's threads gone home (<see cref="MemoryCensus.Rested"/>);
+    /// with -- --census=1, where the nodes and the managed bytes went since the last.
+    /// </summary>
+    IEnumerable<int> Level(string where, List<Levels> into)
     {
-        Levels l = Measure(where);
-        if (!_args.ContainsKey("census")) return l;
-        GD.Print($"    (census, {MemoryCensus.Pooled() / 1048576.0:F1} MB in the threads' array pools, {System.Threading.ThreadPool.ThreadCount} pool threads; nodes by zone: {string.Join(", ", Zones().Select(z => $"{z.Name} {z.FindChildren("*", "", true, false).Count} (round {z.Streamer?.Settled})"))})");
-        var types = MemoryCensus.ByType(GetTree().Root);
+        ProcessMode = ProcessModeEnum.Always;
+        GetTree().Paused = true;
+        foreach (int x in MemoryCensus.Rested()) yield return x;
+        into.Add(Measure(where));
+        GetTree().Paused = false;
+        if (!_args.ContainsKey("census")) yield break;
+        var types = MemoryCensus.ByType(GetTree().Root, out var roots);
         var branches = MemoryCensus.Branches(GetTree().Root, 9);
-        if (_types != null) GD.Print($"    (census, nodes: {MemoryCensus.Grown(_branches, branches)}\n     managed: {MemoryCensus.Grown(_types, types)})");
-        (_types, _branches) = (types, branches);
-        return l;
+        if (_types != null) GD.Print($"    (census, nodes: {MemoryCensus.Grown(_branches, branches)}\n     managed: {MemoryCensus.Grown(_types, types)}\n     KB by root: {MemoryCensus.Grown(_roots, roots, 16)})");
+        (_types, _branches, _roots) = (types, branches, roots);
     }
 
     IEnumerable<int> LevelScenario()
     {
-        if (_args.TryGetValue("trips", out string asked)) Trips = int.Parse(asked);
         Harness harness = _drive.Harness;
         _game.Mode = GameMode.Creative;
         GD.Print("  (set-up: the sleeper's vitals kept full through every trip)");
@@ -123,24 +132,28 @@ public partial class FoldTest
             Watch($"fold {k}", Flight.YourSystem.Zones);
             foreach (int x in harness.FoldTo(home)) yield return x;
             foreach (int x in NothingHeld($"fold {k}, home again")) yield return x;
-            folds.Add(Level($"home after fold {k}"));
+            foreach (int x in Level($"home after fold {k}", folds)) yield return x;
         }
         EndLevel("folds there and back", folds);
 
         foreach (int x in Warp(start)) yield return x;
         Orbiter moon = Landable(Flight.SystemHere, start);
+        // Every trip to the first's own pad: the world turns, and its nodes are the ground's streamed round where you stand (2729 to 3143 of
+        // them over ten pads 600 to 900 m apart), so only the same ground says whether a trip leaves anything behind.
+        Vector3 pad = default;
         var moons = new List<Levels>();
         for (int k = 1; k <= Trips; k++)
         {
             GD.Print($"-- moon trip {k} of {Trips}: {Charts.Tidy(moon.Name)} ({moon.Kind}) and back --");
             Provision();
-            foreach (int x in harness.Arrive(moon)) yield return x;
+            foreach (int x in harness.Arrive(moon, k > 1 ? pad : null)) yield return x;
+            pad = harness.LastPad;
             foreach (int x in harness.ToOrbit()) yield return x;
             foreach (int x in harness.WarpSpeed(_ship, start)) yield return x;
             foreach (int x in Warp(start)) yield return x;
             _game.Controls.ReleaseAll();
             foreach (int x in Settle()) yield return x;
-            moons.Add(Level($"round the start world after moon trip {k}"));
+            foreach (int x in Level($"round the start world after moon trip {k}", moons)) yield return x;
         }
         EndLevel("moon trips", moons);
 
@@ -155,7 +168,7 @@ public partial class FoldTest
             (_drive, _pilot, _ship, harness) = (new Driver(_game), null, null, null);
             for (int i = 0; i < 60 * 60 && (_game.StartScreen?.Root == null || !_game.Settled); i++) yield return 0;
             foreach (int x in NothingHeld($"NEW GAME {k}, on the start screen")) yield return x;
-            games.Add(Level($"on the start screen of NEW GAME {k}"));
+            foreach (int x in Level($"on the start screen of NEW GAME {k}", games)) yield return x;
             if (!Check(WakeUp(), $"NEW GAME {k}: the start screen is up, and WAKE UP starts a world")) yield break;
             foreach (int x in _drive.UntilPlaying()) yield return x;
             GD.Print($"  (NEW GAME {k} plays on {_game.World})");
