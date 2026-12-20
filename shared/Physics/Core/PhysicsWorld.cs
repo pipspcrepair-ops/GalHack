@@ -121,12 +121,23 @@ public sealed class PhysicsWorld
         if (!_bodies.Remove(body)) return;
         Stuck.Forget(body);
         Unpark(body);
+        (body.Controller as VesselController)?.LeaveRest();
+        foreach (Body b in _bodies)
+            if (b.Frame == body) Riding.LeaveCabin(b);
+        HostGone(body);
+        Unregistered?.Invoke(body);
+    }
+
+    /// <summary>A body others may stand on is there for them no more: each lets go of it, and comes down.</summary>
+    void HostGone(Body host)
+    {
         foreach (Body b in _bodies)
         {
-            if (b.Frame == body) Riding.LeaveCabin(b);
-            if (b.ParkedOn == body) Unpark(b);
+            bool parked = b.ParkedOn == host;
+            if (parked) Unpark(b);
+            if (b.Underfoot == host) b.Underfoot = null;
+            (b.Controller as VesselController)?.HostGone(b, host, parked);
         }
-        Unregistered?.Invoke(body);
     }
 
     /// <summary>
@@ -147,9 +158,9 @@ public sealed class PhysicsWorld
             _bodies.Remove(b);
             Stuck.Forget(b);
             Unpark(b);
+            (b.Controller as VesselController)?.LeaveRest();
         }
-        foreach (Body b in _bodies)
-            if (b.ParkedOn != null && leaving.Contains(b.ParkedOn)) Unpark(b);
+        foreach (Body b in leaving) HostGone(b);
         foreach (Body b in leaving) Unregistered?.Invoke(b);
         return leaving;
     }
@@ -814,12 +825,7 @@ public sealed class PhysicsWorld
         body.Asleep = false;
         // A wreck is nobody's host and parks nowhere: vessels landed on it are knocked loose.
         Unpark(body);
-        foreach (Body b in _bodies)
-        {
-            if (b.ParkedOn != body) continue;
-            Unpark(b);
-            if (b.Controller is VesselController v) v.Wake(b);
-        }
+        HostGone(body);
         MotionChanged?.Invoke(body);
     }
 

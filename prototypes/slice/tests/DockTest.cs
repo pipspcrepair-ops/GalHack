@@ -72,13 +72,17 @@ public partial class DockTest : Node
 
         // A base's deck, 25 m square, and a scout put 9 m over it, flying.
         Vector3 site = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 45f, span: 26f);
-        var deck = new Structure(cat) { Name = "Deck", Mode = CoreMode.Base };
-        for (int x = -12; x <= 12; x++)
-            for (int z = -12; z <= 12; z++)
-                for (int y = -3; y <= 0; y++) deck.Set(new Int3(x, y, z), Building.Make(deck, cat.Type("iron-plated")));
-        deck.SetCore(new Int3(12, 1, 12), Building.Make(deck, cat.CoreType), GalHack.Claims.Claim.Sleepers);
-        deck.DirtyChunks.Clear();
-        Vessel host = Vessel.SpawnBase(zone, deck, (site + Vector3.Up * 2f).ToNumerics(), 0f);
+        Vessel Deck()
+        {
+            var deck = new Structure(cat) { Name = "Deck", Mode = CoreMode.Base };
+            for (int x = -12; x <= 12; x++)
+                for (int z = -12; z <= 12; z++)
+                    for (int y = -3; y <= 0; y++) deck.Set(new Int3(x, y, z), Building.Make(deck, cat.Type("iron-plated")));
+            deck.SetCore(new Int3(12, 1, 12), Building.Make(deck, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+            deck.DirtyChunks.Clear();
+            return Vessel.SpawnBase(zone, deck, (site + Vector3.Up * 2f).ToNumerics(), 0f);
+        }
+        Vessel host = Deck();
         float g = zone.Physics.Zone.Strength;
         Vessel v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (site + Vector3.Up * 14f).ToNumerics(), 0f, landed: true);
         v.Storage.Add("energy-cell", 50);
@@ -114,7 +118,7 @@ public partial class DockTest : Node
 
         // One with no legs under it comes down on its hull: it lands there the same (its engines don't hold it up for good), docked on
         // the deck, and not on the ground.
-        IEnumerable<int> OnItsHull(Vector3 over)
+        IEnumerable<int> OnItsHull(Vector3 over, bool settled = true)
         {
             _game.Survivor.StandUp();
             zone.Remove(v);
@@ -127,9 +131,9 @@ public partial class DockTest : Node
             sat = _game.Survivor.Sit(v);
             foreach (int x in _drive.Wait(10)) yield return x;
             _game.Controls.Hold(Key.Ctrl);
-            foreach (int x in _drive.Wait(60 * 8)) yield return x;
+            for (int k = 0; k < 60 * 8 && (settled || v.Controller.RestsOn == null); k++) yield return 0;
             _game.Controls.Hold(Key.Ctrl, false);
-            foreach (int x in _drive.Wait(120)) yield return x;
+            if (settled) foreach (int x in _drive.Wait(120)) yield return x;
         }
         Vector3 ground = new Playthrough(_game).FlatSpot(site, 60f, span: 16f);
         foreach (int x in OnItsHull(ground)) yield return x;
@@ -138,6 +142,9 @@ public partial class DockTest : Node
         foreach (int x in OnItsHull(site)) yield return x;
         Check(sat && v.Controller.Gear == null && v.Controller.Frozen && v.Body.ParkedOn == host.Body && Lit(v),
             $"one with no legs comes down on its hull on the deck: landed ({v.Controller.Frozen}) and docked ({v.Body.ParkedOn != null}) there, {v.Body.Position.Y - host.Body.Position.Y:F2} m over it");
+        v.Controller.Place(v.Body, v.Body.Position + N.Vector3.UnitY * 20f, 0f);
+        foreach (int x in _drive.Wait(5)) yield return x;
+        Check(v.Body.ParkedOn == null && v.Controller.RestsOn == null, $"put up in the air, it keeps no hold of the deck it lay on ({v.Controller.RestsOn?.Kind.ToString() ?? "none"})");
         docks = Heard(Sfx.Sound.Dock) - 1;
 
         _game.Survivor.StandUp();
@@ -151,6 +158,19 @@ public partial class DockTest : Node
         v.Settle();
         foreach (int x in _drive.Wait(90)) yield return x;
         Check(onDeck && !Lit(v) && Heard(Sfx.Sound.Dock) == docks + 1, $"one put down docked already shows it and makes no sound ({onDeck}); one landed on the ground is not docked");
+
+        // The deck taken out of the world from under one, as it touches down and once it has settled: docked on nothing, it comes down.
+        foreach (bool settled in new[] { false, true })
+        {
+            foreach (int x in OnItsHull(site, settled)) yield return x;
+            bool lay = v.Controller.RestsOn == host.Body && v.Controller.Frozen == settled;
+            float high = v.Body.Position.Y;
+            zone.Remove(host);
+            foreach (int x in _drive.Wait(60 * 8)) yield return x;
+            Check(lay && v.Body.ParkedOn == null && v.Controller.RestsOn == null && !Lit(v) && v.Controller.Frozen && v.Body.Position.Y < high - 1.5f,
+                $"the deck gone from under one on its hull, {(settled ? "settled there" : "not settled yet")}: docked on nothing, and down on the ground ({high - v.Body.Position.Y:F1} m lower; it {(lay ? "lay" : "never lay")} there, landed {v.Controller.Frozen}, docked {v.Body.ParkedOn != null})");
+            if (!settled) host = Deck();
+        }
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
     }
