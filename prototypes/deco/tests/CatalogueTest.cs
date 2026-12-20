@@ -31,6 +31,7 @@ public partial class CatalogueTest : TestBase
         Run("Collision", TestCollision);
         Run("Fits its declared grid size", TestFit);
         Run("Knocked over rests on the floor", TestKnocked);
+        Run("Every look is made, or is gone", TestGone);
         Run("Doors and lids open clear of the floor", TestDoorsClear);
         Run("Every cable is attached", TestCables);
         Run("Godot meshes and shapes", TestGodot);
@@ -199,6 +200,39 @@ public partial class CatalogueTest : TestBase
                 Check(hull.Count >= 3 && inside, $"{p.Id} fallen {f}: {contacts.Count} floor contacts hold its centre of mass");
             }
         Note($"{n} knocked-over poses checked");
+    }
+
+    /// <summary>
+    /// Every look a piece can be found in (its states and falls, new, old, or old and out in the weather, its doors shut or open) is either made,
+    /// or is known to have nothing left of it, so no room sets it down (hay rotted, then burnt). A fall empties no piece that stood.
+    /// </summary>
+    void TestGone()
+    {
+        int looks = 0, gone = 0;
+        var threw = new List<string>();
+        var emptied = new List<string>();
+        var none = new SortedSet<string>();
+        foreach (DecoPiece p in _cat.Pieces)
+            foreach (DecoState s in p.States)
+                foreach (var (age, exposed) in new[] { (DecoAge.Fresh, false), (DecoAge.Preserved, false), (DecoAge.OldWorld, false), (DecoAge.OldWorld, true) })
+                    foreach (bool doors in _forge.Model(p.Id).Parts.Any(x => x.Is(PartFlags.Door)) ? new[] { false, true } : new[] { false })
+                        foreach (DecoFall f in new[] { DecoFall.None }.Concat(p.Falls).Distinct())
+                        {
+                            looks++;
+                            string look = $"{p.Id} {s}{(f != DecoFall.None ? $" fallen {f}" : "")} {age}{(exposed ? " exposed" : "")}{(doors ? " doors open" : "")}";
+                            if (_forge.Gone(p.Id, s, f, doors, age, exposed))
+                            {
+                                gone++;
+                                none.Add($"{p.Id} {s} {age}{(exposed ? " exposed" : "")}");
+                                if (!_forge.Gone(p.Id, s, DecoFall.None, doors, age, exposed)) emptied.Add(look);
+                                continue;
+                            }
+                            try { _forge.ShapeOf(p.Id, s, f, doors, age, exposed); }
+                            catch (Exception e) { threw.Add($"{look}: {e.Message}"); }
+                        }
+        Note($"{looks} looks, {gone} with nothing left: {string.Join(", ", none)}");
+        Check(threw.Count == 0, $"every look with something left of it is made ({threw.Count} threw: {string.Join("; ", threw.Take(4))})");
+        Check(emptied.Count == 0, $"a fall empties no piece that stood ({emptied.Count}: {string.Join("; ", emptied.Take(6))})");
     }
 
     /// <summary>

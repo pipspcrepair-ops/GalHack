@@ -21,6 +21,8 @@ namespace Slice.Vessels;
 public partial class StructureMesh : Node3D
 {
     const int MaxLights = 8, MaxSpots = 6;
+    /// <summary>How far a lamp lights, m: to the corners of a room seven metres square from its middle.</summary>
+    const float LampReach = 6.5f;
 
     /// <summary>What damage may spend redrawing in one frame, ms. One chunk always goes, so the queue always drains.</summary>
     const double BudgetMs = 5.0;
@@ -387,7 +389,7 @@ public partial class StructureMesh : Node3D
             Vector3 eye = GalHack.View.Viewer.Of(this) is { } camera ? ToLocal(camera.GlobalPosition) / Structure.Grid.CellSize : Vector3.Zero; // no viewer: from its middle
             lights = lights.OrderBy(l => new Vector3(l.pos.X, l.pos.Y, l.pos.Z).DistanceSquaredTo(eye)).Take(MaxLights).ToList();
         }
-        string key = string.Join(";", lights.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{Structure.LightAt(l.pos).ToText()}")) + "|" + string.Join(";", spots.ConvertAll(l => $"{l.pos}/{l.block.Rot}"));
+        string key = string.Join(";", lights.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{Structure.LightAt(l.pos).ToText()}")) + "|" + string.Join(";", spots.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{l.block.Shape}"));
         if (key == _lightKey) return;
         _lightKey = key;
         foreach (Light3D l in _lights) l.QueueFree();
@@ -402,7 +404,7 @@ public partial class StructureMesh : Node3D
                 Position = (new Vector3(pos.X, pos.Y, pos.Z) + new Vector3(out_.X, out_.Y, out_.Z)) * cell,
                 LightColor = ChunkMesher.Rgb(Structure.LightAt(pos).Color),
                 LightEnergy = 1.4f,
-                OmniRange = 4f,
+                OmniRange = LampReach,
                 OmniAttenuation = 1.2f,
             };
             AddChild(light);
@@ -410,19 +412,20 @@ public partial class StructureMesh : Node3D
             _lights.Add(light);
             _lightSettings.Add(Structure.LightAt(pos));
         }
-        // A spotlight's beam leaves its lens along its facing (-z), out from the hull: after the lights, which animate by index.
+        // A spotlight's beam leaves its lens the way its style aims: after the lights, which animate by index.
         foreach (var (pos, block) in spots)
         {
-            System.Numerics.Vector3 lens = Structure.PointOf(pos, block, new System.Numerics.Vector3(0, 0, -0.2f)) * cell,
-                ahead = Structure.PointOf(pos, block, new System.Numerics.Vector3(0, 0, -1f)) * cell;
-            Vector3 at = new(lens.X, lens.Y, lens.Z), dir = (new Vector3(ahead.X, ahead.Y, ahead.Z) - at).Normalized();
+            Looks.LampBeam beam = Structure.LookOf(block).Beam;
+            Vector3 In(System.Numerics.Vector3 p) => Structure.PointOf(pos, block, p) is var q ? new Vector3(q.X, q.Y, q.Z) * cell : default;
+            Vector3 at = In(beam.Lens), dir = (In(beam.Lens + beam.Aim) - at).Normalized();
             var spot = new SpotLight3D
             {
                 Name = "Spotlight",
                 LightColor = ChunkMesher.Rgb(Structure.TypeOf(block).GlowColor),
-                LightEnergy = 6f,
+                LightEnergy = 9f,
                 SpotRange = 60f,
-                SpotAngle = 22f,
+                SpotAngle = SpotAngle,
+                SpotAngleAttenuation = 0.45f, // bright in its middle, fading all the way to its edge
                 SpotAttenuation = 0.9f,
                 ShadowEnabled = false,
             };
@@ -430,7 +433,56 @@ public partial class StructureMesh : Node3D
             if (_handOff) PlanetSurface.Poi.FarLights.HandOff(spot);
             spot.Position = at;
             spot.Basis = Basis.LookingAt(dir, MathF.Abs(dir.Y) > 0.9f ? Vector3.Forward : Vector3.Up);
+            spot.AddChild(new MeshInstance3D // the air its beam lights up, faint, gone within a few metres
+            {
+                Name = "Shaft", Mesh = Shaft(beam.Rim.Select(In).ToArray(), dir, ShaftLength), MaterialOverride = ShaftLook,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Transform = spot.Transform.AffineInverse(),
+            });
             _lights.Add(spot);
         }
+    }
+
+    /// <summary>A spotlight's angle from its beam's middle to its edge, degrees, and how far its beam is seen in the air, m.</summary>
+    const float SpotAngle = 30f, ShaftLength = 9f;
+
+    static readonly ShaderMaterial ShaftLook = new()
+    {
+        Shader = new Shader
+        {
+            Code = @"shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+void fragment() {
+    float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
+    ALBEDO = vec3(1.0, 0.93, 0.78) * 0.11 * pow(1.0 - clamp(UV.y, 0.0, 1.0), 2.2) * pow(face, 1.6);
+}",
+        },
+    };
+
+    /// <summary>
+    /// The sides of a lamp's beam: from its mouth's edge (<paramref name="rim"/>, in order round it) out along <paramref name="aim"/>, its
+    /// shape kept as it widens to the spotlight's own cone: it starts on its lamp, whatever shape that is, and ends where the light it
+    /// throws does. UV.y: 0 at the lamp to 1 at its end.
+    /// </summary>
+    public static ArrayMesh Shaft(Vector3[] rim, Vector3 aim, float length)
+    {
+        Vector3 middle = rim.Aggregate(Vector3.Zero, (a, b) => a + b) / rim.Length;
+        float wide = rim.Max(p => p.DistanceTo(middle));
+        float spread = MathF.Tan(Mathf.DegToRad(SpotAngle)) - wide / length;
+        Vector3 End(Vector3 p) => p + (aim + (p - middle) / wide * spread) * length;
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        bool round = rim.Length > 8; // a round mouth's sides are shaded smooth, a square one's flat
+        for (int i = 0; i < rim.Length; i++)
+        {
+            Vector3 a = rim[i], b = rim[(i + 1) % rim.Length], flat = (End(a) - a).Cross(b - a).Normalized();
+            void Corner(Vector3 p, Vector3 from, float along)
+            {
+                tool.SetNormal(round ? ((from - middle).Normalized() - aim * spread).Normalized() : flat);
+                tool.SetUV(new Vector2(0f, along));
+                tool.AddVertex(p);
+            }
+            foreach (var (from, along) in new[] { (a, 0f), (b, 0f), (b, 1f), (a, 0f), (b, 1f), (a, 1f) }) Corner(along > 0f ? End(from) : from, from, along);
+        }
+        return tool.Commit();
     }
 }
