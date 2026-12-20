@@ -301,14 +301,16 @@ instance uniform vec3 aim_pivot = vec3(0.0);
 instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
 // 1 while it stands where the world's own light is worked out (the game's SkyLit reads this): that light, which knows its doors,
-// says how dark it is in there, not its own (dark_field), which takes every door as shut.
+// says how dark it is in there, not its own (dark_field).
 instance uniform float in_sky = 0.0;
 // What the structure's gauges read (SetReadouts): Reading's figures in its order, four then two, then whether the charge is low. All full till it is set.
 instance uniform vec4 readouts = vec4(1.0);
 instance uniform vec4 readouts2 = vec4(1.0, 1.0, 0.0, 0.0);
 bool is_gauge(int flags) { return ((flags >> 11) & 1) == 1 && ((flags >> 16) & 1) == 0 && ((flags >> 12) & 3) == 3 && ((flags >> 20) & 7) == " + GaugeLamp + @"; }
-// The light in the structure's cells (the game's StructureSky): how open each is to the sky, and (green) whether it is air. All open till it is set.
+// The light in the structure's cells (the game's StructureSky): how open each is to the sky, and (green) whether it is air; the same before it last
+// changed (blue, alpha), and how far it has turned from that to this. All open till it is set.
 uniform sampler3D dark_field : hint_default_white, filter_linear, repeat_disable;
+uniform float dark_turn = 1.0;
 uniform vec3 dark_min = vec3(0.0);
 uniform vec3 dark_size = vec3(1.0);
 uniform float dark_cell = 1.0;
@@ -334,9 +336,9 @@ const int SYMBOL_B[" + Symbols.Length + @"] = { " + sb + @" };
 " + Common + @"
 // How dark a spot in the structure is, 0 open to 1 cut off: the air round it, solid cells left out.
 float dark_at(vec3 p) {
-    vec2 open = textureLod(dark_field, ((p / dark_cell - dark_min + 0.5) / dark_size).xzy, 0.0).rg;
-    float air = open.g > 0.002 ? min(open.r / open.g, 1.0) : 0.0;
-    return 1.0 - air * air;
+    vec4 open = textureLod(dark_field, ((p / dark_cell - dark_min + 0.5) / dark_size).xzy, 0.0);
+    vec2 air = vec2(open.g > 0.002 ? min(open.r / open.g, 1.0) : 0.0, open.a > 0.002 ? min(open.b / open.a, 1.0) : 0.0);
+    return 1.0 - mix(air.y * air.y, air.x * air.x, dark_turn);
 }
 float glyph(int digit, vec2 g) {
     if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
