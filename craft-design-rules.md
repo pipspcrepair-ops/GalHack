@@ -5,7 +5,7 @@ Every rule for designing a ship, hovercraft or base is in this file: the stock b
 ## 0. When design starts
 
 - **Not before every component is ready** (owner, 14 Dec: "Look, we can't start making ship designs until all the components for them are ready."). No craft is designed until every device it carries is built and working.
-  - **Still to build (20 Dec):** shield bubbles (F32; their reach is already set in device-sizes-table.md) and turrets that fire (F58 slice 3). The rest of the 14 Dec list is built.
+  - **Still to build (20 Dec):** shield bubbles (F32), turrets that aim and fire (F58 slice 3), the docking sign and sound (F70) and refrigeration that keeps food (F33, F36). All four are the designer's, before the first blueprint (owner, 20 Dec: "Before we can build a frigate, all the components that going into one should be complete and functional. That's the road we've been going down.").
   - **Who builds them:** the procgen designer (owner, 14 Dec: "Get designer working on them, since they're needed for it to do its fucking job.").
 - **One design at a time, the hardest first** (owner, 20 Dec: "This will be reviews on a case by case base. The first blueprint design should be the most complex - an armed and loaded frigate/carrier."). Each craft goes through the owner's two gates on its own before the next one starts.
 - **Hand-made** (owner, 12 Dec). The stock set is designed by hand in the Designer, not rolled by a generator. Each craft is still built from shared rules and parts.
