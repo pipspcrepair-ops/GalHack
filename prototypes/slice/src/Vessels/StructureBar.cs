@@ -63,6 +63,15 @@ public sealed class StructureBar
         return !_works.Contains(f.Key);
     }
 
+    /// <summary>A turret's block function: its group on the bar is a slot per turret type, picked for the gunner's hand.</summary>
+    public const string Turret = "turret";
+
+    /// <summary>
+    /// Is the turret group of this type picked (its slot on the bar): its turrets follow the gunner's aim and trigger, and their own AI
+    /// stands down (DESIGN.md 12: gunnery by turret group). A group not picked is the AI's.
+    /// </summary>
+    public bool Holds(BlockType t) => t.Function == Turret && Functions.Any(f => f.Act == BarAct.Select && f.Type == t && Picked.Contains(f.Key));
+
     /// <summary>The gun slots picked for the trigger, by key (the pilot's, not saved).</summary>
     public readonly HashSet<string> Picked = new(StringComparer.Ordinal);
 
@@ -272,6 +281,7 @@ public sealed class StructureBar
             if (!s.TryGet(at, out Block b)) continue;
             BlockType t = s.TypeOf(b);
             bool on = Picked.Contains(f.Key) && Powered(f.Kind);
+            if (t.Function == Turret) continue; // (a turret group picked is the gunner's: Turrets aims and fires it)
             if (_v.Zone.Data.Mounts.OfItem(t.Id) is WeaponDef)
             {
                 Shoot(at, pilot, arms, dt, on && held, on && pressed);
@@ -330,7 +340,7 @@ public sealed class StructureBar
         int n = 0;
         foreach (var (at, f) in _picks)
         {
-            if (!Picked.Contains(f.Key) || !s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) continue;
+            if (!Picked.Contains(f.Key) || !s.TryGet(at, out Block b) || s.TypeOf(b).Function == Turret || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) continue;
             var (mouth, behind) = MuzzleOf(at, b, _volley.GetValueOrDefault(at) + 1);
             Vector3 end = mouth + (mouth - behind).Normalized() * (def.Speed * def.Life);
             sum += arms.Sweep(mouth.ToNumerics(), end.ToNumerics(), _v, 0, 0f, out var hit) ? hit.Point.ToGodot() : end;

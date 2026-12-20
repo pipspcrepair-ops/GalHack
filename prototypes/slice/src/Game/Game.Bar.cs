@@ -1,3 +1,5 @@
+using GalHack.Physics.Engine;
+using PhysicsSandbox.Bridges;
 using Slice.Vessels;
 
 namespace Slice.Game;
@@ -22,5 +24,20 @@ public partial class Game
         if (Local.Body.Seated is not Vessel v || Local.Suit.Dead) return;
         bool trigger = !Menu.IsOpen && v.Roles.Pilot == Vessel.Player;
         v.Bar.Fire(Local, v.Zone.Arms, dt, trigger && Controls.Primary, trigger && Controls.PrimaryPressed);
+        // The gunner's turret groups, on the same trigger (one player may hold both roles): onto what the view's middle is on.
+        if (v.Roles.Gunner != Vessel.Player) return;
+        bool pull = !Menu.IsOpen;
+        v.Turrets.Man(Local, GunnerMark(v), pull && Controls.Primary, pull && Controls.PrimaryPressed);
+    }
+
+    /// <summary>How far a gunner's mark is looked for along the view, m: past any turret's reach.</summary>
+    const float GunnerReach = 2000f;
+
+    /// <summary>What the middle of the view is on (the gunner's mark), first or third person, the hull itself left out; its reach's end if nothing.</summary>
+    Godot.Vector3 GunnerMark(Vessel v)
+    {
+        Godot.Transform3D eye = Camera.GlobalTransform;
+        Godot.Vector3 from = eye.Origin, to = from - eye.Basis.Z.Normalized() * GunnerReach;
+        return v.Zone.Arms.Sweep(from.ToNumerics(), to.ToNumerics(), v, 0, 0f, out GalHack.Arms.ShotHit hit) ? hit.Point.ToGodot() : to;
     }
 }

@@ -65,7 +65,10 @@ public partial class TurretTest : Node
     /// <summary>The turret's anchor: on top of a two-block mast amidships, so it sees all round over its deck.</summary>
     static readonly Int3 Gun = new(0, 3, 0);
 
-    static Structure Deck(Catalogue cat, string turret, bool shield = false)
+    /// <summary>A command chair on the deck, beside the mast (F40's gunner).</summary>
+    static readonly Int3 Chair = new(-1, 1, -1);
+
+    static Structure Deck(Catalogue cat, string turret, bool shield = false, bool chair = false)
     {
         var s = new Structure(cat) { Name = "Turret deck", Mode = GalHack.Structures.CoreMode.Base };
         Block Make(string id) => Building.Make(s, cat.Type(id));
@@ -80,6 +83,7 @@ public partial class TurretTest : Node
         s.Set(new Int3(-3, 1, 3), Make("generator-t1"));
         s.Set(new Int3(-3, 1, 1), Make("container-t1"));
         if (shield) s.Set(new Int3(-2, 1, -2), Make("shield-t1"));
+        if (chair) s.Set(Chair, Make("command-chair"));
         CoreCraft.Bank(s, cat, new[] { new Int3(3, 1, -3), new Int3(3, 1, -1), new Int3(3, 1, 1), new Int3(3, 1, 3) });
         s.DirtyChunks.Clear();
         return s;
@@ -145,6 +149,7 @@ public partial class TurretTest : Node
             for (int k = 0; k < 180; k++) // (the whole way round, the nearest to the way asked first)
             {
                 Vector3 at = Ground(site + way.Rotated(Vector3.Up, from + Mathf.DegToRad(2f) * (k % 2 == 0 ? k / 2 : -(k + 1) / 2)) * off);
+                if (zone.Water != null && zone.Water.LiquidAt(at.X, at.Z, out _)) continue; // (a body in a sea or a lake is under its surface)
                 Block gun = v.Structure.Get(Gun);
                 Aiming turn = Aiming.Of(v.Structure.LookOf(gun)).Value;
                 var (yaw, pitch) = Arcs.Angles(v.Structure, gun, turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (at + Vector3.Up - eyes).ToNumerics()));
@@ -159,8 +164,9 @@ public partial class TurretTest : Node
         {
             if (c.Dead) return "";
             Vector3 mark = _game.Arms.Where(c, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(c);
+            string wet = zone.Water != null && zone.Water.LiquidAt(mark.X, mark.Z, out float top) ? $", in liquid to {top - mark.Y:F1} m over its mark" : "";
             bool met = _game.Arms.Sweep(eyes.ToNumerics(), (mark + (mark - eyes).Normalized()).ToNumerics(), v, 0, 1f, out ShotHit hit);
-            return $"; one still up {mark.DistanceTo(eyes):F1} m off, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing is Node n ? $"{n.GetPath()} in {string.Join(",", n.GetGroups())}" : hit.Thing is Rid rid && zone.Streamer.SolidHit(rid, hit.CellX, out FloraSolid tree) ? $"a plant of kind {tree.Id}" : hit.Thing ?? "the voxel ground")}) {hit.Point.Y - eyes.Y:F1} m up from the gun" : "nothing")}";
+            return $"; one still up {mark.DistanceTo(eyes):F1} m off{wet}, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing is Node n ? $"{n.GetPath()} in {string.Join(",", n.GetGroups())}" : hit.Thing is Rid rid && zone.Streamer.SolidHit(rid, hit.CellX, out FloraSolid tree) ? $"a plant of kind {tree.Id}" : hit.Thing ?? "the voxel ground")}) {hit.Point.Y - eyes.Y:F1} m up from the gun" : "nothing")}";
         }
 
         // ---- A grazer --------------------------------------------------------------------------------------
@@ -281,6 +287,97 @@ public partial class TurretTest : Node
             $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off with its first ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
         zone.Remove(v);
 
+        // ---- A gunner's hand (F40): a sleeper in the chair takes the turret group, aims it and fires it; standing up hands it back --
+        v = Vessel.SpawnBase(zone, TestRows.Ours(Deck(cat, "turret-minigun", chair: true)), (Ground(site) + Vector3.Up * 0.5f).ToNumerics(), heading);
+        v.Storage.Add("biofuel", 20);
+        v.Storage.Add("belt-12mm", 40);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        foreach (int x in Gunning(v, Gun, "a base", Open(side, 22f), Open(-side, 18f), Husk, Fired)) yield return x;
+        // The kill is the gunner's: the view on a Husk, the trigger held till it is down.
+        Creature mark = Husk(Open(ahead, 20f));
+        double earned = 0;
+        void Earned(double amount, string why) { if (why.EndsWith("brought down")) earned += amount; }
+        _game.Local.Progress.Earned += Earned;
+        int kills = _game.Stats.Kills;
+        var hits = new Dictionary<string, int>();
+        void Dealt(GalHack.Arms.HitKind kind, object thing, float amount)
+        {
+            string k = thing == mark ? $"{kind} on it" : $"{kind} {thing?.GetType().Name}";
+            hits[k] = hits.GetValueOrDefault(k) + 1;
+        }
+        _game.Arms.Dealt += Dealt;
+        was = Fired();
+        for (int t = 0; t < 60 * 10 && !mark.Dead; t++)
+        {
+            Vector3 on = _game.Arms.Where(mark, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(mark) + Vector3.Up;
+            View(v, eyes + Vector3.Up * 0.6f - (on - eyes).Normalized() * 1.5f, on);
+            _game.Controls.Primary = true;
+            _game.Controls.PrimaryPressed = t == 0;
+            yield return 0;
+            if (t == 40) Shot("gunner-kill.png");
+        }
+        _game.Controls.Primary = false;
+        if (!mark.Dead)
+        {
+            Vector3 on = wild.WorldOf(mark);
+            View(v, on + (eyes - on).Normalized() * 8f + side * 6f + Vector3.Up * 4f, on);
+            yield return 0;
+            yield return 0;
+            Shot("gunner-kill-side.png");
+        }
+        _game.Arms.Dealt -= Dealt;
+        Check(mark.Dead && _game.Stats.Kills == kills + 1 && earned > 0,
+            $"the gunner's view on a Husk and the trigger held: it is down, the kill the gunner's ({Fired() - was} rounds, kills {_game.Stats.Kills - kills}, {earned:0} XP of its {mark.Species.Stats.Xp}){Why(mark)}{(mark.Dead ? "" : $"; hits: {string.Join(", ", hits.Select(h => $"{h.Value} {h.Key}"))}, found by the arms {_game.Arms.Where(mark, out _)}, {mark.Species.CommonName} at {mark.Health:0.##} health")}");
+        // Up out of the chair: the group is the AI's again, and its kill no one's.
+        _game.Survivor.StandUp();
+        _game.FixedCamera = null;
+        foreach (int x in _drive.Wait(10)) yield return x;
+        Creature after = Husk(Open(ahead, 18f));
+        earned = 0;
+        kills = _game.Stats.Kills;
+        for (int t = 0; t < 60 * 10 && !after.Dead; t++) yield return 0;
+        _game.Local.Progress.Earned -= Earned;
+        Check(after.Dead && _game.Stats.Kills == kills && earned == 0 && v.Roles.Gunner == null,
+            $"the gunner stood up: the turret's own AI takes a Husk again and brings it down, its kill no one's ({earned:0} XP, the role {(v.Roles.Gunner ?? "free")}){Why(after)}");
+        zone.Remove(v);
+
+        // ---- The same on a flown ship: the sleeper's own Skiff with a minigun turret on its roof, in the air ---------------------------
+        Structure sk = CoreCraft.Skiff(zone.Data);
+        Int3 top = Roof(sk, cat.Type("turret-minigun"));
+        Vessel ship = Vessel.Spawn(zone, sk, (Ground(site + ahead * 30f) + Vector3.Up * 2f).ToNumerics(), heading, landed: true);
+        ship.Storage.Add("energy-cell", 50);
+        ship.Storage.Add("belt-12mm", 40);
+        ship.Power.ChargeMJ = ship.Power.CapacityMJ;
+        _game.Survivor.PlaceOutside(ship.Body.Position + N.Vector3.UnitY * 4f);
+        bool aboard = _game.Survivor.Sit(ship);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        _game.Controls.Hold(Key.Space);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        _game.Controls.Hold(Key.Space, false);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Vector3 over = ship.ToWorld(N.Vector3.Zero);
+        Check(aboard && !ship.Body.OnFloor && ship.Roles.Pilot == Vessel.Player && ship.Roles.Gunner == Vessel.Player,
+            $"one sleeper holds both roles on the {ship.Name}, flying {over.Y - zone.Grounds.Natural(over.X, over.Z):F1} m up (pilot {ship.Roles.Pilot}, gunner {ship.Roles.Gunner})");
+        // A way off its side the turret can point (its own hull hides some), well round from where it points now; a Husk the other way.
+        Block rt = sk.Get(top);
+        Aiming rtAim = Aiming.Of(sk.LookOf(rt)).Value;
+        Vector3 rtFrom = ship.ToWorld(sk.PointOf(top, rt, rtAim.Pitch.Pivot) * sk.Grid.CellSize);
+        float rtYaw = (sk.AimOf(top) ?? (0f, 0f)).Yaw;
+        Vector3 way = Enumerable.Range(0, 36).Select(k => side.Rotated(Vector3.Up, Mathf.DegToRad(10f * k)))
+            .FirstOrDefault(w =>
+            {
+                var (y, p) = Arcs.Angles(sk, rt, rtAim, GalHack.Physics.MathX.Unrotate(ship.Body.Rotation, (w * 40f + Vector3.Up * 2f).ToNumerics()));
+                return p >= rtAim.Least && p <= rtAim.Most && Arcs.Clear(sk, top, y, p) && MathF.Abs(MathF.IEEERemainder(y - rtYaw, MathF.Tau)) > 0.8f;
+            });
+        if (way == Vector3.Zero) throw new InvalidOperationException("setup: no way round the Skiff its turret can point");
+        foreach (int x in Gunning(ship, top, "a flown ship", rtFrom + way * 40f + Vector3.Up * 2f, Ground(over - way * 16f), Husk, Fired)) yield return x;
+        _game.Survivor.StandUp();
+        _game.FixedCamera = null;
+        zone.Remove(ship);
+        _game.Survivor.PlaceOutside(aside.ToNumerics()); // (back where it stood, out of the turret's way)
+        foreach (int x in _drive.Wait(20)) yield return x;
+
         // ---- Inside its own shield bubble: its rounds go out free (F32), and the bubble keeps its points ---------------------------
         v = Vessel.SpawnBase(zone, TestRows.Ours(Deck(cat, "turret-minigun", shield: true)), (Ground(site) + Vector3.Up * 0.5f).ToNumerics(), heading);
         v.Storage.Add("biofuel", 20);
@@ -304,8 +401,78 @@ public partial class TurretTest : Node
         }
         Check(outside && beyond2.Dead && downOutside && Fired() > was && v.Power.ShieldUp && Math.Abs(bubble.Hp - points) < 1e-6,
             $"a turret inside its own shield bubble fires out through it at a Husk outside, and the bubble keeps its points ({Fired() - was} rounds; the Husk {(beyond2.Dead ? "down" : "up")}{(downOutside ? " outside the bubble" : " inside it")}; {bubble.Hp:F0} of {points:F0} points{(v.Power.ShieldUp ? "" : ", the bubble down")}{Why(beyond2)})");
+        zone.Remove(v);
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>A turret set on a structure's roof, as high and as near its middle as it goes on: its cell.</summary>
+    static Int3 Roof(Structure s, BlockType turret)
+    {
+        var (min, max) = s.Bounds();
+        foreach (Int3 p in s.Blocks().Where(b => s.IsSolid(b.block)).Select(b => b.pos + Int3.UnitY).Where(p => !s.Has(p))
+                     .OrderByDescending(p => p.Y).ThenBy(p => Math.Abs(2 * p.X - min.X - max.X) + Math.Abs(2 * p.Z - min.Z - max.Z)))
+            if (Building.Place(s, p, Building.Make(s, turret), Claim.None) == PlaceError.None) return p;
+        throw new InvalidOperationException($"setup: no room on the {s.Name}'s roof for a {turret.Name}");
+    }
+
+    /// <summary>
+    /// A sleeper in <paramref name="v"/>'s chair with its turret group picked on the bar, a Husk near (<paramref name="lure"/>) that its
+    /// AI would take: the turret turns onto where the gunner's view is on (<paramref name="aim"/>, ground clear of the Husk) at no more
+    /// than its own rate, fires nothing till the trigger and the Husk is left alone; on the trigger it fires there.
+    /// </summary>
+    IEnumerable<int> Gunning(Vessel v, Int3 gun, string what, Vector3 aim, Vector3 lure, Func<Vector3, Creature> husk, Func<int> fired)
+    {
+        Structure s = v.Structure;
+        if (_game.Survivor.Seated != v)
+        {
+            _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 3f);
+            _game.Survivor.Sit(v, Chair);
+            foreach (int x in _drive.Wait(10)) yield return x;
+        }
+        string[] keys = v.Bar.Arranged().Select(f => f?.Key).ToArray();
+        string group = $"gunner.{s.TypeOf(s.Get(gun)).Id}";
+        foreach (int x in _drive.Tap(Key.Key1 + Array.IndexOf(keys, group))) yield return x;
+        Check(v.Roles.Gunner == Vessel.Player && v.Bar.Holds(s.TypeOf(s.Get(gun))),
+            $"{what}: seated, the sleeper is its gunner, and the turret group's number on the bar takes it ({group} in slot {Array.IndexOf(keys, group) + 1}; held {v.Bar.Holds(s.TypeOf(s.Get(gun)))})");
+        Creature near = husk(lure);
+        Block b = s.Get(gun);
+        Aiming turn = Aiming.Of(s.LookOf(b)).Value;
+        WeaponDef def = v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id);
+        Vector3 From() => v.ToWorld(s.PointOf(gun, s.Get(gun), turn.Pitch.Pivot) * s.Grid.CellSize);
+        float Off()
+        {
+            var (yaw, pitch) = Arcs.Angles(s, s.Get(gun), turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (aim - From()).ToNumerics()));
+            var (y, p) = s.AimOf(gun) ?? (0f, 0f);
+            return MathF.Max(MathF.Abs(MathF.IEEERemainder(yaw - y, MathF.Tau)), MathF.Abs(Math.Clamp(pitch, turn.Least, turn.Most) - p));
+        }
+        int was = fired();
+        float fastest = 0f, start = Off();
+        var last = s.AimOf(gun) ?? (0f, 0f);
+        for (int t = 0; t < 60 * 4; t++)
+        {
+            View(v, From() - (aim - From()).Normalized() * 1.5f, aim); // (the view's line through the turret's pivot: what it is on is the aim)
+            yield return 0;
+            var now = s.AimOf(gun) ?? (0f, 0f);
+            fastest = MathF.Max(fastest, MathF.Max(MathF.Abs(MathF.IEEERemainder(now.Yaw - last.Yaw, MathF.Tau)), MathF.Abs(now.Pitch - last.Pitch)) * 60f);
+            last = now;
+        }
+        float off = Off();
+        var (wy, wp) = Arcs.Angles(s, s.Get(gun), turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (aim - From()).ToNumerics()));
+        var (ay, ap) = s.AimOf(gun) ?? (0f, 0f);
+        string angles = $"wanted {wy:F2}/{wp:F2}, at {ay:F2}/{ap:F2}, clear there {Arcs.Clear(s, gun, wy, Math.Clamp(wp, turn.Least, turn.Most))}";
+        Check(off < 0.03f && start > 0.3f && fastest <= Mathf.DegToRad(def.Turn) * 1.02f && v.Turrets.TargetOf(gun) == null && fired() == was && !near.Dead,
+            $"{what}: the gunner's view on the ground off to one side, a Husk the other way: the turret turns there at its own rate ({start:F2} rad to {off:F3}, at most {Mathf.RadToDeg(fastest):F0} of its {def.Turn:F0} deg/s; {angles}), its AI quiet (its target {(v.Turrets.TargetOf(gun) == null ? "none" : "taken")}), no round without the trigger ({fired() - was}), the Husk {(near.Dead ? "down" : "left alone")}");
+        for (int t = 0; t < 60; t++)
+        {
+            View(v, From() - (aim - From()).Normalized() * 1.5f, aim); // (the view's line through the turret's pivot: what it is on is the aim)
+            _game.Controls.Primary = true;
+            _game.Controls.PrimaryPressed = t == 0;
+            yield return 0;
+        }
+        _game.Controls.Primary = false;
+        Check(fired() > was && !near.Dead && Off() < 0.03f, $"{what}: on the trigger it fires where the gunner aims ({fired() - was} rounds), the Husk still left alone");
+        v.Zone.Wildlife.Sim.Kill(near, null);
     }
 
     void View(Vessel v, Vector3 eye, Vector3 at) => _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
