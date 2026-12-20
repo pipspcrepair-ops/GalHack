@@ -243,6 +243,7 @@ public static class DeviceDetail
     static void Thruster(Kit k, BlockType t)
     {
         Part flange = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark);
+        float end = t.Parts.First(p => p.Style == PartStyle.Body).Max.Z; // where its body ends
         // Along the exhaust a metre is 1 / length of the box: the lip and soot are metres deep on every tier, not stretched with it.
         float m = 1f / t.Size.Z, zf = flange?.Max.Z ?? 0.26f, lipZ = 0.5f - 0.06f * m, step = (lipZ - zf) / 3f;
         // Thrust per cell: T1 and T2 push 300-340 kN a cell, T3 about 520, T5 over 1,000.
@@ -272,6 +273,13 @@ public static class DeviceDetail
                         points.Add(new Vector3(c * rad - s * w, s * rad + c * w, z));
             k.Hull(points, PartStyle.Dark, Bare).Mount = Dir.PosZ;
         }
+        // Its warnings on the middle of each flank of its body, side by side, upright (toward its mount on the top and bottom): it goes in
+        // a hull any way round, and whichever flank is stood beside says what it does. Bigger on a bigger body.
+        string[] warnings = Looks.Warnings(t).ToArray();
+        float size = Math.Clamp(0.2f * t.Size.X, 0.3f, 0.8f);
+        foreach (Dir d in new[] { Dir.PosX, Dir.NegX, Dir.PosY, Dir.NegY })
+            for (int i = 0; i < warnings.Length; i++)
+                k.Sign(d, warnings[i], new Vector3(0f, 0f, (end - 0.5f) / 2f), (i - (warnings.Length - 1) / 2f) * size * 1.12f, size, t);
     }
 
     /// <summary>
@@ -413,6 +421,17 @@ public static class DeviceDetail
             p.Min = p.Polygons.SelectMany(q => q.Points).Aggregate(Vector3.Min);
             p.Max = p.Polygons.SelectMany(q => q.Points).Aggregate(Vector3.Max);
             return p;
+        }
+
+        /// <summary>
+        /// A sign of the set painted on a face of the type's body: upright along the face's own up, <paramref name="size"/> m wide, its
+        /// middle <paramref name="aside"/> m to the reader's right of where <paramref name="over"/> (box units) lies on the face.
+        /// </summary>
+        public Part Sign(Dir d, string name, Vector3 over, float aside, float size, BlockType t)
+        {
+            Vector3 up = OnFace(d, 0f, 1f, 0f), right = OnFace(d, 1f, 0f, 0f), box = t.Size.ToVector3();
+            var sign = new Sign(name, (over + d.Normal() * 0.5f) * box + right * aside, up, d.Normal(), size);
+            return Add(PartStyle.Body, new PartFinish { Texture = FaceTexture.Smooth, Sign = sign }, new List<Polygon> { Relief.Flat(sign.Outline(t.Size), d.Normal()) }, d);
         }
 
         /// <summary>

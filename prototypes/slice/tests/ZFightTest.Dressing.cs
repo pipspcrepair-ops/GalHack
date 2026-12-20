@@ -79,6 +79,7 @@ static class DressingCases
                 Piece = p.Id, State = st, Fall = p.Falls.Count > 0 && rng.Next(2) == 0 ? p.Falls[rng.Next(p.Falls.Count)] : DecoFall.None, Palette = p.Palette,
                 Cover = rng.Next(2) == 0 ? DecoCover.Vines : DecoCover.Bloom, Age = age, Exposed = age == DecoAge.OldWorld && rng.Next(2) == 0,
             };
+            if (forge.Gone(pl)) { i--; continue; } // nothing left of it (old hay, burnt): no room sets it down
             DecoMeshData m = forge.Mesh(pl.Look);
             DecoRect foot = DecoLayout.Footprint(forge, pl).Shrink(-0.01f), drawn = DecoLayout.RectOf(m.Min, m.Max, 0f, 0f, 0f);
             if (drawn.Corners().All(foot.Contains)) continue;

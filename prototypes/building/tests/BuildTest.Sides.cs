@@ -16,14 +16,14 @@ public partial class BuildTest
     /// <summary>Looks F8b has still to draw sides for, by look (a device without a drawn look, by its id): each leaves as it is drawn, until none is left.</summary>
     static readonly string[] SidesWaiting =
     {
-        "weather-forecast", "grav-lift", "factory", "spotlight",
+        "weather-forecast", "grav-lift", "factory",
     };
 
     /// <summary>What keeps the sides it has: the kept parts (core, command chair, thruster, force field emitter) and landing gear; a door, whose two faces are alike and its two jambs; and a home's fittings, which are no device.</summary>
     static bool SidesKept(BlockType t) => t.IsCore || t.IsDoor || t.Living != null || t.Function is "chair" or "thruster" or "field-emitter" or "gear";
 
     /// <summary>A unit whose body stands in from its box's faces, seen round and past: it is no wall, and seals only where its shape does.</summary>
-    static bool StandsClear(BlockType t) => t.IsHealingBooth || t.Page != null || t.Function is "constructor" or "shield" or "drill" or "mining-laser" or "solar" or "hover" or "light" or "ladder" or "cryopod";
+    static bool StandsClear(BlockType t) => t.IsHealingBooth || t.Page != null || t.Function is "constructor" or "shield" or "drill" or "mining-laser" or "solar" or "hover" or "light" or "spotlight" or "ladder" or "cryopod";
 
     /// <summary>Open on more than one side to the same works, seen from all round (the fold drive's crystal, owner, 16 Dec; an aerial on its mast, as on the approved comms sheet): its open sides are alike, and only its closed ones seal.</summary>
     static bool OpenRound(BlockType t) => t.Look is "fold-a" or "fold-b" or "teleporter-b" or "teleporter-c" || t.Function is "scanner" or "comms" or "harvester";
