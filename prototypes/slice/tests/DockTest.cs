@@ -110,7 +110,35 @@ public partial class DockTest : Node
         _game.Controls.Hold(Key.Space);
         foreach (int x in _drive.Wait(120)) yield return x;
         _game.Controls.Hold(Key.Space, false);
-        Check(v.Body.ParkedOn == null && !Lit(v) && Heard(Sfx.Sound.Undock) == undocks + 1 && Heard(Sfx.Sound.Dock) == docks + 1, "lifted off: the icon goes dark, and they are heard letting go, once");
+        Check(v.Body.ParkedOn == null && !Lit(v) && Heard(Sfx.Sound.Undock) == undocks + 1 && Heard(Sfx.Sound.Dock) == docks + 1, $"lifted off: the icon goes dark, and they are heard letting go, once ({Heard(Sfx.Sound.Undock) - undocks}, {Heard(Sfx.Sound.Dock) - docks - 1} more taking hold; {v.Body.Position.Y - host.Body.Position.Y:F1} m over the deck, parked {v.Body.ParkedOn != null})");
+
+        // One with no legs under it comes down on its hull: it lands there the same (its engines don't hold it up for good), docked on
+        // the deck, and not on the ground.
+        IEnumerable<int> OnItsHull(Vector3 over)
+        {
+            _game.Survivor.StandUp();
+            zone.Remove(v);
+            Structure bare = SmallCraftOn(cat, g);
+            foreach (Int3 leg in bare.Blocks().Where(b => bare.TypeOf(b.block).Function == "gear").Select(b => b.pos).ToList()) bare.Clear(leg);
+            v = Vessel.Spawn(zone, TestRows.Ours(bare), (over + Vector3.Up * 8f).ToNumerics(), 0f, landed: true);
+            v.Storage.Add("energy-cell", 50);
+            v.Power.ChargeMJ = v.Power.CapacityMJ;
+            _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
+            sat = _game.Survivor.Sit(v);
+            foreach (int x in _drive.Wait(10)) yield return x;
+            _game.Controls.Hold(Key.Ctrl);
+            foreach (int x in _drive.Wait(60 * 8)) yield return x;
+            _game.Controls.Hold(Key.Ctrl, false);
+            foreach (int x in _drive.Wait(120)) yield return x;
+        }
+        Vector3 ground = new Playthrough(_game).FlatSpot(site, 60f, span: 16f);
+        foreach (int x in OnItsHull(ground)) yield return x;
+        Check(sat && v.Controller.Gear == null && v.Controller.Frozen && v.Body.ParkedOn == null && !Lit(v),
+            $"one with no legs comes down on its hull on the ground: landed ({v.Controller.Frozen}), and docked on nothing");
+        foreach (int x in OnItsHull(site)) yield return x;
+        Check(sat && v.Controller.Gear == null && v.Controller.Frozen && v.Body.ParkedOn == host.Body && Lit(v),
+            $"one with no legs comes down on its hull on the deck: landed ({v.Controller.Frozen}) and docked ({v.Body.ParkedOn != null}) there, {v.Body.Position.Y - host.Body.Position.Y:F2} m over it");
+        docks = Heard(Sfx.Sound.Dock) - 1;
 
         _game.Survivor.StandUp();
         zone.Remove(v);
@@ -119,8 +147,7 @@ public partial class DockTest : Node
         foreach (int x in _drive.Wait(90)) yield return x;
         bool onDeck = v.Body.ParkedOn == host.Body && Lit(v);
         zone.Remove(v);
-        Vector3 bare = new Playthrough(_game).FlatSpot(site, 60f, span: 16f);
-        v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (bare + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (ground + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         foreach (int x in _drive.Wait(90)) yield return x;
         Check(onDeck && !Lit(v) && Heard(Sfx.Sound.Dock) == docks + 1, $"one put down docked already shows it and makes no sound ({onDeck}); one landed on the ground is not docked");
@@ -128,9 +155,9 @@ public partial class DockTest : Node
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 
-    static Structure SmallCraftOn(Catalogue cat, float g)
+    Structure SmallCraftOn(Catalogue cat, float g)
     {
-        for (int i = 0, seed = Random.Shared.Next(); i < 120; i++)
+        for (int i = 0, seed = _game.World.Seed.GetHashCode() & 0xFFFFFF; i < 120; i++)
             if (SmallCraft.Roll(cat, CraftRole.Scout, CraftStyle.Freeholder, seed + i, g) is { } s && Building.Refused(s).Count == 0) return s;
         throw new InvalidOperationException("setup: no scout of 120 rolled");
     }

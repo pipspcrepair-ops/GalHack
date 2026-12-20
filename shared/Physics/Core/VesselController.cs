@@ -132,9 +132,12 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
     bool _footingGone;
 
-    // Where its hull last rested on a floor: still there, it still rests on it, though the assist holding a craft let go
-    // there presses it on nothing any more (no contact is met without a move).
+    // Where its hull last rested, on a floor or on another structure's (then in that one's own frame, as a deck may be moving):
+    // still there, it still rests on it, though the assist holding a craft let go there presses it on nothing any more (no
+    // contact is met without a move). As near as a foot of its gear counts as on (LandingGear.Touch): the assist catches it a few
+    // centimetres off.
     Vector3? _restAt;
+    Body _restOn;
 
     // Placed down landed (or docked) but not yet looked under: the first tick checks whether its
     // feet are on a host, and parks it there.
@@ -306,7 +309,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     }
 
     /// <summary>The registered body the vessel rests on: under its feet, or under its hull.</summary>
-    Body RestingOn(Body body) => Gear?.StandingOn ?? body.Underfoot;
+    Body RestingOn(Body body) => Gear?.StandingOn ?? body.Underfoot ?? (_restAt != null ? _restOn : null);
 
     /// <summary>
     /// Thrown by the weather: no thrust, no assist, no hover cushion holding it. It flies and turns as it
@@ -459,8 +462,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         bool tooHeavy = !Stats.CanLiftOff && Zone.Gravity > 0f;
         // Attached by its gear, or resting on its hull: nothing floats. A craft riding working hover
         // plates never sets down on its hull: they hold it off whatever it touches.
-        if (body.OnFloor) _restAt = body.Position;
-        else if (_restAt is Vector3 rest && Vector3.DistanceSquared(rest, body.Position) > 1e-4f) _restAt = null;
+        Body deckUnder = PhysicsWorld.CanHost(body.Underfoot, body) ? body.Underfoot : null;
+        if (body.OnFloor || deckUnder != null) (_restOn, _restAt) = (deckUnder, deckUnder?.ToLocal(body.Position) ?? body.Position);
+        else if (_restAt is Vector3 rest && Vector3.DistanceSquared(_restOn?.ToParent(rest) ?? rest, body.Position) > LandingGear.Touch * LandingGear.Touch) (_restOn, _restAt) = (null, null);
         bool onGround = Gear is { Attached: true } || _restAt != null && (Hover == null || tooHeavy);
         // Slow against whatever it is standing on: a deck can be moving.
         Vector3 under = RestingOn(body) is Body deck ? deck.PointVelocity(body.Position) : Vector3.Zero;
