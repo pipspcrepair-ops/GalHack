@@ -237,8 +237,8 @@ public partial class ForceFields : Node3D
         if (f.Take(amount, TierOf(v, f).RegrowDelay)) v.Structure.AirChanged();
     }
 
-    /// <summary>An explosion at a world point: each field within its radius takes it, less with distance.</summary>
-    public static void Blast(Vessel v, N.Vector3 at, float radius, float amount)
+    /// <summary>An explosion at a world point: each field within its radius takes what the shield bubbles leave of it, less with distance.</summary>
+    public static void Blast(Vessel v, N.Vector3 at, float radius, float amount, BlastCover cover)
     {
         Structure s = v.Structure;
         if (s.Fields.Count == 0) return;
@@ -247,7 +247,7 @@ public partial class ForceFields : Node3D
         foreach (ForceField f in s.Fields.ToArray())
         {
             float d = f.DistanceTo(local) * cell;
-            if (d < radius) Hit(v, f, amount * (1f - d / radius));
+            if (d < radius) Hit(v, f, amount * (1f - d / radius) * cover.Share(v.Body.ToParent((f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f * cell)));
         }
     }
 

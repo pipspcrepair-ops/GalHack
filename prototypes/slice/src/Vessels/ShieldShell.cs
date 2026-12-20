@@ -57,11 +57,9 @@ void fragment() {
         for (int i = 0; i < Ripples; i++) _ages[i] = Life;
     }
 
-    /// <summary>A bubble's shell on its vessel, made the first time it comes up.</summary>
-    public static ShieldShell Of(Vessel v, ShieldBubble bubble)
+    /// <summary>A new shell for a bubble on its vessel (<see cref="Shields.ShellOf"/> keeps one a bubble).</summary>
+    public static ShieldShell On(Vessel v, ShieldBubble bubble)
     {
-        foreach (Node child in v.Node.GetChildren())
-            if (child is ShieldShell shell && shell.Bubble == bubble) return shell;
         _shader ??= new Shader { Code = Code };
         var made = new ShieldShell
         {

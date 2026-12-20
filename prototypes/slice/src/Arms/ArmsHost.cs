@@ -928,7 +928,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         foreach (Vessel v in Zone.Vessels)
         {
             if (!GodotObject.IsInstanceValid(v.Node)) continue;
-            ForceFields.Blast(v, at, r, blast.Damage * blast.Blocks);
+            ForceFields.Blast(v, at, r, blast.Damage * blast.Blocks, cover);
             float gap = v.DistanceFromHull(v.Body.ToLocal(at), r, out N.Vector3 near);
             if (gap >= r) continue;
             // Its round's push, by the blast's falloff, at the hull nearest it and away from it (on the hull, into its face).
