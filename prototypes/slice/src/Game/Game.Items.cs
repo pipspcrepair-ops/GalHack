@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart, Booth }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart, Booth, Replicator }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -86,7 +86,7 @@ public partial class Game
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             if (type.IsLocker) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look);
-            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth
+            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth : type.IsReplicator ? UseKind.Replicator
                 : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
@@ -162,6 +162,9 @@ public partial class Game
             case UseKind.Booth:
                 if (BoothHeal(Local, (Vessel)aim.Thing, look.Cell) is string no) Say(no, Tones.Caution);
                 break;
+            case UseKind.Replicator:
+                Report(Feed(Local, (Vessel)aim.Thing, look.Cell));
+                break;
             case UseKind.Chart when aim.Thing is (GalHack.Orrery.HoloTable table, GalHack.Orrery.OrreryBody body):
                 table.Map.Select(body); // the jump target, as the map sets it
                 break;
@@ -179,7 +182,7 @@ public partial class Game
 
     /// <summary>What is aimed at is a broken device, which does nothing until it is repaired.</summary>
     static bool Broken(Aimed aim) =>
-        aim is { Thing: Vessel v, Kind: UseKind.LifeSupport or UseKind.Machine or UseKind.Teleporter or UseKind.Booth } && v.Structure.TryGetBlock(aim.Look.Cell, out _, out Block b) && b.Broken;
+        aim is { Thing: Vessel v, Kind: UseKind.LifeSupport or UseKind.Machine or UseKind.Teleporter or UseKind.Booth or UseKind.Replicator } && v.Structure.TryGetBlock(aim.Look.Cell, out _, out Block b) && b.Broken;
 
     /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
     public string UsePrompt()
@@ -210,6 +213,7 @@ public partial class Game
             case UseKind.Machine: return "E  Machine";
             case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Booth: return "E  Heal";
+            case UseKind.Replicator: return $"E  Eat  ·  ORGANICS {new StoredOrganics(((Vessel)aim.Thing).StorageGrid).Kg:F0} kg";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return "LOCKER · SEALED";
@@ -227,7 +231,23 @@ public partial class Game
     }
 
     /// <summary>A sleeper fed to full at a survival replicator (the world's), from the organics in their pack.</summary>
-    public Outcome Feed(Sleeper s, Device replicator) => s.Suit.Sim.Feed(replicator.Replicator, new PackOrganics(s.Pack));
+    public Outcome Feed(Sleeper s, Device replicator) => s.Suit.Sim.Feed(replicator.Replicator, new StoredOrganics(s.Pack.Grid));
+
+    /// <summary>
+    /// A sleeper fed to full at a replicator built into a structure, by the same rule as the portable one, its tier's figures: from the
+    /// organics in the structure's shared storage (its cargo containers, never a locker) and the energy in its bank. Broken, switched off
+    /// or without power it says so, and takes nothing.
+    /// </summary>
+    public Outcome Feed(Sleeper s, Vessel v, Int3 cell)
+    {
+        if (!v.Structure.TryGetBlock(cell, out _, out Block b) || s.Body.Zone.Data.Food.OfBlock(v.Structure.TypeOf(b).Id) is not { } tier) return Outcome.No("");
+        if (b.Broken) return Outcome.No("BROKEN");
+        if (!v.PowerOn) return Outcome.No("POWER OFF");
+        if (v.IsWreck || !v.Powered || v.Power.ChargeMJ <= 0) return Outcome.No("NO POWER");
+        // (A unit of its energy is what the portable's fuel gives: so much a fuel unit, which is so many MJ in a generator.)
+        var bank = new BankEnergy(v.Power, v.Power.Rules.FuelUnitMJ / s.Body.Zone.Data.Food.Portable.EnergyPerFuelUnit);
+        return s.Suit.Sim.Feed(new Replicator { Tier = tier, Energy = bank }, new StoredOrganics(v.StorageGrid));
+    }
 
     /// <summary>
     /// The suit asks for air (vitals.json autoBottle): one air item from the sleeper's pack plugged in (any the data gives oxygen), the

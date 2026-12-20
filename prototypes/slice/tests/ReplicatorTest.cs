@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Claims;
+using GalHack.Items;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using GalHack.Physics.Engine;
+using Slice.Game;
+using Slice.Player;
+using Slice.Vessels;
+using SurvivalVitals.Model;
+using static GalHack.Testing.Checks;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The galley and advanced replicators feed you (F36), through the real game on a fresh world every run: on a base and on a landed
+/// vessel, E at each feeds a hungry sleeper full, the organics out of the structure's shared storage and the charge out of its bank by
+/// the figures in food.json, the advanced one using less of both. Broken, switched off, out of charge or out of organics it says which
+/// and takes nothing, whatever the sleeper carries or keeps in a locker there.
+///
+/// The shortcuts, printed: each structure set down whole, its bank charged and its storage filled; the sleeper stood before each, their
+/// hunger set.
+/// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ReplicatorTest.tscn
+/// </summary>
+public partial class ReplicatorTest : FocusScene
+{
+    const string Organic = "biomass";
+    static readonly (string Id, Int3 Low, float X)[] Both = { ("replicator-galley", new Int3(-2, 1, 3), -2f), ("replicator-advanced", new Int3(1, 1, 3), 1.5f) };
+
+    protected override double WatchdogMinutes => 10;
+
+    Game.Game _game;
+    Driver _drive;
+    string _said;
+    Sleeper A => _game.Local;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        Quiet(_game);
+        GD.Print($"world: {_game.World}");
+        if (_game.PodOf(A) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x;
+        _game.Said += (text, _) => _said = text;
+
+        Vector3 open = ClimateTest.OpenGround(_game, _game.Start + new Vector3(-45f, 0f, 0f));
+        foreach (CoreMode mode in new[] { CoreMode.Base, CoreMode.Flight })
+        {
+            Vessel v = Galley(mode, open);
+            string on = mode == CoreMode.Base ? "base" : "vessel";
+            A.Body.PlaceAboard(v, new N.Vector3(0f, 0.55f, 0f));
+            foreach (int x in _drive.UntilSettled()) yield return x;
+            foreach (int x in Feeds(v, on)) yield return x;
+            A.Body.PlaceOutside(v.Body.Position + new N.Vector3(0f, 6f, 12f));
+            foreach (int x in _drive.Wait(5)) yield return x;
+            _game.Zone.Remove(v);
+            foreach (int x in _drive.Wait(5)) yield return x;
+        }
+        _game.QueueFree();
+        yield return 0;
+    }
+
+    /// <summary>What one press of E did: what it offered and said, the food after, and what went from the store, the bank, the pack and the locker.</summary>
+    record struct Press(string Prompt, string Said, double Food, double Kg, double Paid, int Own);
+
+    IEnumerable<int> Feeds(Vessel v, string on)
+    {
+        double full = A.Suit.Sim.Data.Vitals.Food.Max, kg = _game.Zone.Data.Items.Item(Organic).MassKg;
+        FoodCatalog food = _game.Zone.Data.Food;
+        double mj = v.Power.Rules.FuelUnitMJ / food.Portable.EnergyPerFuelUnit;
+        var locker = v.Hold(v.Structure.Devices().First(d => v.Structure.TypeOf(d.Item2).IsLocker).Item1);
+        Press p = default;
+        // (Organics in the sleeper's own pack and in a locker there the whole time: neither is ever touched.)
+        A.Pack.Add(Organic, 40);
+        locker.Grid.Storage.Add(Organic, 40);
+        int Own() => A.Pack[Organic] + locker.Grid.Storage.Count(Organic);
+        IEnumerable<int> Use(int which, double hungry, int stored, double charge)
+        {
+            float x0 = Both[which].X;
+            A.Body.PlaceAboard(v, new N.Vector3(x0, 0.55f, 1.4f));
+            v.Storage.Remove(Organic, v.Storage.Count(Organic));
+            v.Storage.Add(Organic, stored);
+            v.StorageGrid.Reconcile();
+            foreach (int x in _drive.Wait(20)) yield return x;
+            foreach (int x in _drive.LookAt(v.ToWorld(new N.Vector3(x0, 1.6f, 3f)), 20)) yield return x;
+            foreach (int x in _drive.Wait(10)) yield return x;
+            v.Power.ChargeMJ = charge;
+            foreach (int x in _drive.Wait(2)) yield return x;
+            A.Suit.Vitals.Food = hungry;
+            double was = v.Power.ChargeMJ;
+            int own = Own();
+            _said = "";
+            string prompt = _game.UsePrompt();
+            foreach (int x in _drive.Tap(Key.E)) yield return x;
+            p = new(prompt, _said, A.Suit.Vitals.Food, (stored - v.Storage.Count(Organic)) * kg, was - v.Power.ChargeMJ, own - Own());
+        }
+        string Seen() => $"\"{p.Prompt}\"{(p.Said == "" ? "" : $", \"{p.Said}\"")}: food {p.Food:F0} of {full:F0}, {p.Kg:F2} kg and {p.Paid:F3} MJ taken, {p.Own} of their own";
+        double hungry0 = full * 0.2, bank = v.Power.CapacityMJ;
+        bool Nothing() => Math.Abs(p.Food - hungry0) < 1 && p.Kg == 0 && p.Paid < 0.05 && p.Own == 0;
+
+        var costs = new List<(double Kg, double MJ)>();
+        for (int i = 0; i < Both.Length; i++)
+        {
+            ReplicatorTier t = food.OfBlock(Both[i].Id);
+            double wantKg = (full - hungry0) / t.NourishmentPerOrganic, wantMJ = (full - hungry0) * t.EnergyPerNourishment * mj;
+            foreach (int x in Use(i, hungry0, 60, bank)) yield return x;
+            costs.Add((p.Kg, p.Paid));
+            Check(p.Prompt.StartsWith("E  Eat") && p.Food > full - 1 && p.Kg >= wantKg - 1e-6 && p.Kg < wantKg + kg + 1e-6 && Math.Abs(p.Paid - wantMJ) < 0.1 * wantMJ && p.Own == 0,
+                $"on a {on}, E at the {t.Name.ToLowerInvariant()} feeds a hungry sleeper full from its storage and its bank: {Seen()} (its row's {wantKg:F2} kg and {wantMJ:F2} MJ)");
+        }
+        Check(costs[1].Kg < costs[0].Kg && costs[1].MJ < costs[0].MJ, $"on a {on}, the advanced one takes less than the galley's: {costs[1].Kg:F2} kg and {costs[1].MJ:F2} MJ against {costs[0].Kg:F2} and {costs[0].MJ:F2}");
+
+        foreach (int x in Use(0, hungry0, 4, bank)) yield return x;
+        double part = hungry0 + 4 * kg * food.OfBlock(Both[0].Id).NourishmentPerOrganic;
+        Check(Math.Abs(p.Food - part) < 1 && Math.Abs(p.Kg - 4 * kg) < 1e-6 && p.Own == 0, $"on a {on}, short of organics it feeds as far as they go: {Seen()} (to {part:F0})");
+
+        // What it refuses, saying which, with nothing taken.
+        foreach (int x in Use(1, hungry0, 0, bank)) yield return x;
+        Check(Nothing() && p.Said.Contains("ORGANICS"), $"on a {on}, no organics stored: {Seen()}");
+        v.PowerOn = false;
+        foreach (int x in Use(1, hungry0, 60, bank)) yield return x;
+        Check(Nothing() && p.Said == "POWER OFF", $"on a {on}, switched off: {Seen()}");
+        v.PowerOn = true;
+        foreach (int x in Use(1, hungry0, 60, 0)) yield return x;
+        Check(Nothing() && p.Said == "NO POWER", $"on a {on}, its bank empty: {Seen()}");
+        Int3 at = v.Structure.Devices().First(d => v.Structure.TypeOf(d.Item2).Id == Both[1].Id).Item1;
+        v.Structure.SetHp(at, v.Structure.MaxHp(v.Structure.Get(at)) * 0.1f);
+        foreach (int x in Use(1, hungry0, 60, bank)) yield return x;
+        Check(Nothing() && p.Said == "BROKEN" && p.Prompt == "BROKEN", $"on a {on}, broken: {Seen()}");
+        A.Pack.Remove(Organic, A.Pack[Organic]);
+    }
+
+    /// <summary>A deck open to the sky: both replicators along a wall, a locker, a container, a core and a capacitor, with nothing that makes power.</summary>
+    Vessel Galley(CoreMode mode, Vector3 open)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = $"Galley {mode}", Mode = mode };
+        for (int x = -5; x <= 5; x++)
+        for (int z = -4; z <= 4; z++)
+        for (int y = 0; y <= 3; y++)
+            if (y == 0 || z == 4) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new Int3(-5, 1, -1), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        void Put(string id, Int3 low, int rot)
+        {
+            var (a, b) = LivingTest.At(s, cat.Type(id), low, rot);
+            if (Building.Place(s, a, b, Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"set-up: the {mode} galley's {id}: {why}");
+        }
+        foreach (var (id, low, _) in Both) Put(id, low, GreySheetTest.Facing(cat.Type(id)));
+        Put("capacitor-t1", new Int3(4, 1, -1), Orientations.Identity);
+        Put("container-t1", new Int3(4, 1, -4), Orientations.Identity);
+        Put("locker", new Int3(-5, 1, 3), GreySheetTest.Facing(cat.Type("locker")));
+        s.DirtyChunks.Clear();
+        N.Vector3 at = (open + Vector3.Up * (mode == CoreMode.Base ? 4f : 1.5f)).ToNumerics();
+        Vessel v = mode == CoreMode.Base ? Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), at, 0f) : Vessel.Spawn(_game.Zone, TestRows.Ours(s), at, 0f, landed: true);
+        GD.Print($"  (set-up: {v.Name} set down whole, its bank {v.Power.CapacityMJ:F1} MJ)");
+        return v;
+    }
+}
