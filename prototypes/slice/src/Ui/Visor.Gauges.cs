@@ -127,6 +127,29 @@ public partial class Visor
         new IconState(HudIcon.Docked, v.Docked, C.Good),
     };
 
+    /// <summary>The docked icon's place in the structure's row, from the right.</summary>
+    const int DockedIcon = 4;
+
+    /// <summary>Where the name of the structure a craft is docked to stands: in the row, left of the docked icon.</summary>
+    public static Rect2 DockedNameAt(HudLayout l)
+    {
+        Rect2 icon = HudLayout.IconAt(l.StructureIcons, DockedIcon, l.Scale, true);
+        float x0 = l.StructureIcons.Position.X;
+        return new Rect2(x0, icon.Position.Y, icon.Position.X - HudLayout.IconGap * l.Scale - x0, icon.Size.Y);
+    }
+
+    /// <summary>Its size, px.</summary>
+    static int DockedNameSize(HudLayout l) => (int)(12 * l.Scale);
+
+    /// <summary>
+    /// The name of the structure a craft is docked to, by the docked icon (F70): a plain label, cut to fit its space as the craft's own
+    /// name is by the toolbar; empty when it is docked to nothing.
+    /// </summary>
+    public string DockedTo(Vessel v, HudLayout l) =>
+        v.Docked && v.Body.ParkedOn is { } host && v.Zone.VesselOf(host) is { } on
+            ? HudLayout.Fit(UiTheme.Label, DockedNameSize(l), on.Name.ToUpperInvariant(), DockedNameAt(l).Size.X)
+            : "";
+
     // ---- Drawing them --------------------------------------------------------------------------
 
     /// <summary>The sleeper's gauges and icon row; calm, they fade like the rest of the vitals.</summary>
@@ -141,6 +164,8 @@ public partial class Visor
     {
         DrawGauges(layout.Structure, layout.Scale, StructureGauges(v), 1f, C.Accent);
         DrawIcons(layout.StructureIcons, layout.Scale, StructureIcons(v), 1f, true);
+        if (DockedTo(v, layout) is { Length: > 0 } on)
+            _hud.TextIn(UiTheme.Label, DockedNameSize(layout), DockedNameAt(layout), on, C.Good, HorizontalAlignment.Right);
     }
 
     /// <summary>The temperature here at the upper left: its label and value, no bar.</summary>

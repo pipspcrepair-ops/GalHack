@@ -9,6 +9,7 @@ using Godot;
 using PlanetSurface.Fx;
 using Slice.Game;
 using Slice.Ui;
+
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
 using Int3 = GalHack.Structures.Int3;
@@ -140,11 +141,23 @@ public partial class DockTest : Node
         Check(sat && v.Controller.Gear == null && v.Controller.Frozen && v.Body.ParkedOn == null && !Lit(v),
             $"one with no legs comes down on its hull on the ground: landed ({v.Controller.Frozen}), and docked on nothing");
         foreach (int x in OnItsHull(site)) yield return x;
+        HudLayout layout = HudLayout.Compute(new Vector2(1920, 1080), 1f);
+        string named = _game.Visor.DockedTo(v, layout);
+        string was = host.Name;
+        host.Structure.Name = "Freeholders' Deep Orbital Ring Station Number Seven";
+        string cut = _game.Visor.DockedTo(v, layout);
+        float room = Visor.DockedNameAt(layout).Size.X, width = DiegeticUi.Theme.Paint.TextWidth(DiegeticUi.Theme.UiTheme.Label, (int)(12 * layout.Scale), cut);
+        Check(cut.EndsWith("...") && cut.Length > 3 && host.Name.ToUpperInvariant().StartsWith(cut[..^3]) && width <= room,
+            $"a long name is cut to fit its space: \"{cut}\", {width:F0} of {room:F0} px");
+        host.Structure.Name = was;
         Check(sat && v.Controller.Gear == null && v.Controller.Frozen && v.Body.ParkedOn == host.Body && Lit(v),
             $"one with no legs comes down on its hull on the deck: landed ({v.Controller.Frozen}) and docked ({v.Body.ParkedOn != null}) there, {v.Body.Position.Y - host.Body.Position.Y:F2} m over it");
         v.Controller.Place(v.Body, v.Body.Position + N.Vector3.UnitY * 20f, 0f);
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(v.Body.ParkedOn == null && v.Controller.RestsOn == null, $"put up in the air, it keeps no hold of the deck it lay on ({v.Controller.RestsOn?.Kind.ToString() ?? "none"})");
+        foreach (int x in _drive.Wait(30)) yield return x;
+        string gone = _game.Visor.DockedTo(v, layout);
+        Check(named == host.Name.ToUpperInvariant() && gone == "", $"docked, the host's name stands by the icon (\"{named}\"); lifted off, it is gone (\"{gone}\")");
         docks = Heard(Sfx.Sound.Dock) - 1;
 
         _game.Survivor.StandUp();
@@ -167,12 +180,29 @@ public partial class DockTest : Node
             float high = v.Body.Position.Y;
             zone.Remove(host);
             foreach (int x in _drive.Wait(60 * 8)) yield return x;
-            Check(lay && v.Body.ParkedOn == null && v.Controller.RestsOn == null && !Lit(v) && v.Controller.Frozen && v.Body.Position.Y < high - 1.5f,
-                $"the deck gone from under one on its hull, {(settled ? "settled there" : "not settled yet")}: docked on nothing, and down on the ground ({high - v.Body.Position.Y:F1} m lower; it {(lay ? "lay" : "never lay")} there, landed {v.Controller.Frozen}, docked {v.Body.ParkedOn != null})");
+            float gap = KeelOver(v);
+            Check(lay && v.Body.ParkedOn == null && v.Controller.RestsOn == null && !Lit(v) && v.Controller.Frozen && MathF.Abs(gap) < 0.1f,
+                $"the deck gone from under one on its hull, {(settled ? "settled there" : "not settled yet")}: docked on nothing, and down on the ground (its keel {gap * 100f:F0} cm over the ground under it, {high - v.Body.Position.Y:F1} m lower; it {(lay ? "lay" : "never lay")} there, landed {v.Controller.Frozen}, docked {v.Body.ParkedOn != null})");
             if (!settled) host = Deck();
         }
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>How far a craft's keel is over the highest ground under its lowest blocks, m (as <see cref="Vessel.Settle"/> sets one down).</summary>
+    static float KeelOver(Vessel v)
+    {
+        Structure s = v.Structure;
+        int low = s.Bounds().min.Y;
+        float top = float.NegativeInfinity, keel = float.PositiveInfinity, half = s.Grid.CellSize * 0.5f;
+        foreach (var (cell, _) in s.Cells())
+        {
+            if (cell.Y != low) continue;
+            N.Vector3 at = v.Body.ToParent(PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, cell));
+            top = MathF.Max(top, v.Zone.Grounds.Top(at.X, at.Z));
+            keel = MathF.Min(keel, at.Y - half);
+        }
+        return keel - top;
     }
 
     Structure SmallCraftOn(Catalogue cat, float g)
