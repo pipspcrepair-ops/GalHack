@@ -81,6 +81,8 @@ public static partial class Looks
         ["gun-salvage"] = Own(GunSalvage), ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
+        ["spotlight-drum"] = Own((s, _, _, _) => s.SpotDrum()), ["spotlight-yoke"] = Own((s, _, _, _) => s.SpotYoke()), ["spotlight-pod"] = Own((s, _, _, _) => s.SpotPod()), ["spotlight-flood"] = Own((s, _, _, _) => s.SpotFlood()),
+        ["lamp-panel"] = Own((s, _, _, _) => s.LampPanel()), ["lamp-cage"] = Own((s, _, _, _) => s.LampCage()),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
         ["cryopod"] = At(Cryopod, 1, 3, 2),
@@ -90,7 +92,7 @@ public static partial class Looks
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
 
     /// <summary>A look's parts and detail for a type, and what each side it draws shows (<see cref="Sheet.Face"/>), its sheet front set on <paramref name="front"/>; a living fitting's in one of its forms (<see cref="Joins"/>).</summary>
-    public static (List<Part> Parts, List<Part> Detail, Dictionary<Dir, string> Sides) Make(string look, BlockType t, Dir front, int form = 0)
+    public static (List<Part> Parts, List<Part> Detail, Dictionary<Dir, string> Sides, (Vector3 Lens, Vector3 Aim)? Beam) Make(string look, BlockType t, Dir front, int form = 0)
     {
         Look l = All.TryGetValue(look, out Look device) ? device : Living[look];
         var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even) { Form = form };
@@ -99,7 +101,7 @@ public static partial class Looks
             if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = l.Spool ?? Running };
         var detail = Part.Merge(s.Detail);
         if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
-        return (s.Parts, detail, s.Shows);
+        return (s.Parts, detail, s.Shows, s.Beam);
     }
 
     // ---- the scripts' outlines ----------------------------------------------------------------------------------------

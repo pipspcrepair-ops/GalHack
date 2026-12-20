@@ -113,6 +113,11 @@ public partial class GreySheetTest : Node
             foreach (int x in Booths()) yield return x;
             yield break;
         }
+        if (_only == "lights")
+        {
+            foreach (int x in Lights()) yield return x;
+            yield break;
+        }
         if (_only == "fabricators")
         {
             foreach (int x in Fabricators()) yield return x;

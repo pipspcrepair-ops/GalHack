@@ -21,6 +21,8 @@ namespace Slice.Vessels;
 public partial class StructureMesh : Node3D
 {
     const int MaxLights = 8, MaxSpots = 6;
+    /// <summary>How far a lamp lights, m: to the corners of a room seven metres square from its middle.</summary>
+    const float LampReach = 6.5f;
 
     /// <summary>What damage may spend redrawing in one frame, ms. One chunk always goes, so the queue always drains.</summary>
     const double BudgetMs = 5.0;
@@ -398,7 +400,7 @@ public partial class StructureMesh : Node3D
                 Position = (new Vector3(pos.X, pos.Y, pos.Z) + new Vector3(out_.X, out_.Y, out_.Z)) * cell,
                 LightColor = ChunkMesher.Rgb(Structure.LightAt(pos).Color),
                 LightEnergy = 1.4f,
-                OmniRange = 4f,
+                OmniRange = LampReach,
                 OmniAttenuation = 1.2f,
             };
             AddChild(light);
@@ -409,24 +411,53 @@ public partial class StructureMesh : Node3D
         // A spotlight's beam leaves its lens along its facing (-z), out from the hull: after the lights, which animate by index.
         foreach (var (pos, block) in spots)
         {
-            System.Numerics.Vector3 lens = Structure.PointOf(pos, block, new System.Numerics.Vector3(0, 0, -0.2f)) * cell,
-                ahead = Structure.PointOf(pos, block, new System.Numerics.Vector3(0, 0, -1f)) * cell;
+            var (from, aim) = Structure.LookOf(block).Beam.Value;
+            System.Numerics.Vector3 lens = Structure.PointOf(pos, block, from) * cell, ahead = Structure.PointOf(pos, block, from + aim) * cell;
             Vector3 at = new(lens.X, lens.Y, lens.Z), dir = (new Vector3(ahead.X, ahead.Y, ahead.Z) - at).Normalized();
             var spot = new SpotLight3D
             {
                 Name = "Spotlight",
                 LightColor = ChunkMesher.Rgb(Structure.TypeOf(block).GlowColor),
-                LightEnergy = 6f,
+                LightEnergy = 9f,
                 SpotRange = 60f,
-                SpotAngle = 22f,
+                SpotAngle = 30f,
+                SpotAngleAttenuation = 0.45f, // bright in its middle, fading all the way to its edge
                 SpotAttenuation = 0.9f,
                 ShadowEnabled = false,
             };
             AddChild(spot);
             if (_handOff) PlanetSurface.Poi.FarLights.HandOff(spot);
             spot.Position = at;
+            spot.AddChild(Shaft());
             spot.Basis = Basis.LookingAt(dir, MathF.Abs(dir.Y) > 0.9f ? Vector3.Forward : Vector3.Up);
             _lights.Add(spot);
         }
     }
+
+    const float ShaftLength = 9f;
+
+    static readonly CylinderMesh ShaftMesh = new() { BottomRadius = 0.22f, TopRadius = ShaftLength * 0.36f, Height = ShaftLength, RadialSegments = 40, Rings = 1, CapTop = false, CapBottom = false };
+
+    static readonly ShaderMaterial ShaftLook = new()
+    {
+        Shader = new Shader
+        {
+            Code = @"shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+varying float along;
+void vertex() { along = VERTEX.y / " + "9.0" + @" + 0.5; }
+void fragment() {
+    float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
+    float fade = pow(1.0 - clamp(along, 0.0, 1.0), 2.2);
+    ALBEDO = vec3(1.0, 0.93, 0.78) * 0.11 * fade * pow(face, 1.6);
+}",
+        },
+    };
+
+    /// <summary>The air a spotlight's beam lights up, from its lens out: faint, gone within a few metres.</summary>
+    static MeshInstance3D Shaft() => new()
+    {
+        Name = "Shaft", Mesh = ShaftMesh, MaterialOverride = ShaftLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        Transform = new Transform3D(new Basis(Vector3.Right, -Mathf.Pi / 2f), new Vector3(0f, 0f, -ShaftLength / 2f)),
+    };
 }
