@@ -179,12 +179,7 @@
       "id": "factory", "front": "-z", "name": "Blueprint factory", "function": "factory", "hp": 632, "armor": 30, "resist": {"kinetic": 0.25, "explosive": 0.2, "energy": 0.2}, "mass": 1.42, "color": "2b2d42", "glow": "5fe8ff", "texture": "plates", "attach": "all", "airtight": "all", "power": -0.5,
       "parts": [
         {"box": [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], "style": "body"},
-        {"box": [-0.5, 0.36, -0.5, 0.5, 0.42, -0.494], "style": "glow"},
-        {"box": [-0.5, 0.36, 0.494, 0.5, 0.42, 0.5], "style": "glow"},
-        {"box": [-0.5, 0.36, -0.494, -0.494, 0.42, 0.494], "style": "glow"},
-        {"box": [0.494, 0.36, -0.494, 0.5, 0.42, 0.494], "style": "glow"},
-        {"box": [-0.04, -0.42, -0.424, 0.44, 0.28, -0.419], "style": "dark", "bay": true},
-        {"box": [-0.5, 0.495, -0.5, 0.5, 0.5, 0.5], "style": "accent"}
+        {"box": [-0.04, -0.42, -0.424, 0.44, 0.28, -0.419], "style": "dark", "bay": true}
       ]
     },
     // Ship weapons (T7.43, owner 12 Dec): shaped per weapon, no tiers, each its own look (building's Looks.cs, styles.json) and
