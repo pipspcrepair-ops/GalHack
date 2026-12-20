@@ -664,6 +664,7 @@ public sealed partial class Catalogue
                     look.Clear = t.Multi ? look.ClearCells() : null;
                     look.CoverOpen = look.Opens ? (CoverGeometry.Hides(look, true), CoverGeometry.StopsLight(look, true)) : look.Cover;
                 }
+            if (t.Styles != null) t.Clear = (t.Styles[0].Forms ?? new[] { t.Styles[0] })[0].Clear; // the type's own: its first look's
             for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : t.StyleCount * t.FormCount); shape++)
                 for (int rot = 0; rot < Orientations.Count; rot++)
                     for (int open = 0; open < 2; open++)

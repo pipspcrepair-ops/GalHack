@@ -10,6 +10,7 @@ using Planets.Gen;
 using PhysicsSandbox.Bridges;
 using Slice.Game;
 using Slice.Items;
+using Slice.Places;
 using Slice.Surface;
 using Slice.Ui;
 using Slice.Vessels;
@@ -1235,38 +1236,37 @@ public sealed class Playthrough
         return n;
     }
 
-    /// <summary>A ruin, a road's works or a building within a span of this point: they stand on the flat ground, and the ground's height doesn't show them.</summary>
+    /// <summary>
+    /// A ruin, a road's works or a building within a span of this point, from half a metre over its ground to two spans up: they stand on
+    /// the flat ground, and the ground's height doesn't show them. A place not built yet stands wherever its footprint is.
+    /// </summary>
     public bool RuinAt(Vector3 ground, float span)
     {
+        if (Standing(ground + Vector3.Up * (span + 0.5f), span, span * 2f) is Node body)
+        {
+            if (!_ruinSaid) GD.Print($"  (no pad near {ground}: {body.GetPath()} stands there)");
+            _ruinSaid = true;
+            return true;
+        }
+        PoiPlaces places = Game.Zone.Places;
+        return Game.Zone.Planet.Pois.Any(s => places.PlaceOf(s) is not { Ready: true } && places.DistanceTo(s, ground) <= span);
+    }
+
+    /// <summary>A body of a place, a ruin or a road's works (whatever it is named: its own node holds it) in an upright round about this middle, or null.</summary>
+    Node Standing(Vector3 middle, float radius, float height)
+    {
+        static bool Built(Node n) => n != null && (n is Place or PlanetSurface.Poi.PoiLayer or PlanetSurface.Infra.InfraLayer || Built(n.GetParent()));
         var query = new PhysicsShapeQueryParameters3D
         {
-            Shape = new SphereShape3D { Radius = span },
-            Transform = new Transform3D(Basis.Identity, ground + Vector3.Up * (span + 0.5f)),
+            Shape = new CylinderShape3D { Radius = radius, Height = height },
+            Transform = new Transform3D(Basis.Identity, middle),
             CollisionMask = PlanetSurface.Poi.PoiLayer.PlaceLayer,
         };
-        foreach (var hit in Game.Zone.GetWorld3D().DirectSpaceState.IntersectShape(query))
-            if (hit["collider"].AsGodotObject() is Node { Name: var name } body && name == "Collision")
-            {
-                if (!_ruinSaid) GD.Print($"  (no pad near {ground}: {body.GetPath()} stands there)");
-                _ruinSaid = true;
-                return true;
-            }
-        return false;
+        return Game.Zone.GetWorld3D().DirectSpaceState.IntersectShape(query, 256).Select(h => h["collider"].AsGodotObject() as Node).FirstOrDefault(Built);
     }
 
     bool _ruinSaid;
 
     /// <summary>Whether anything a place, ruin or road's works stands (their collision) within a round of this point, 80 m above and below it.</summary>
-    bool PlacesIn(Vector3 ground, float span)
-    {
-        var query = new PhysicsShapeQueryParameters3D
-        {
-            Shape = new CylinderShape3D { Radius = span, Height = 160f },
-            Transform = new Transform3D(Basis.Identity, ground),
-            CollisionMask = PlanetSurface.Poi.PoiLayer.PlaceLayer,
-        };
-        foreach (var hit in Game.Zone.GetWorld3D().DirectSpaceState.IntersectShape(query, 64))
-            if (hit["collider"].AsGodotObject() is Node { Name: var name } && name == "Collision") return true;
-        return false;
-    }
+    bool PlacesIn(Vector3 ground, float span) => Standing(ground, span, 160f) != null;
 }

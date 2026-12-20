@@ -111,11 +111,25 @@ public partial class CryoPod : Node3D
     /// (<see cref="WayOut"/>: a block, a body) makes it refuse, as a seat refuses a body it can't hold, so it never takes a body it can't
     /// let out again; and the open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
     /// </summary>
-    public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
+    public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape) => Refusal(sleepers, shape) == null;
+
+    /// <summary>Why it can't take a body of this shape now (<see cref="Take"/>), and what is in the way; null when it takes it.</summary>
+    public string Refusal(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
     {
-        if (Busy(sleepers)) return false;
+        if (Busy(sleepers)) return "a sleeper is in it or just before it";
         SetOut();
-        return Clear(Stand, shape) && WayOut(shape);
+        if (!Clear(Stand, shape)) return $"in its stand: {InWayAt(Stand, shape)}";
+        return Blocked(shape) is Vector3 at ? $"in its way out: {InWayAt(at, shape)}" : null;
+    }
+
+    /// <summary>What a body of this shape with its feet here overlaps (<see cref="Clear"/>), by name and place, for a refusal's account.</summary>
+    string InWayAt(Vector3 feet, GalHack.Physics.StuckShape shape)
+    {
+        var (capsule, at) = Body(feet, shape);
+        var names = World.Query.Overlaps(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(h =>
+            h["collider"].AsGodotObject() is Node n ? $"{n.GetParent()?.Name}/{n.Name} shape {h["shape"]}" : $"body {h["rid"].AsRid().Id} shape {h["shape"]} at {PhysicsServer3D.BodyGetState(h["rid"].AsRid(), PhysicsServer3D.BodyState.Transform).AsTransform3D().Origin}");
+        var touch = World.Query.Collide(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(p => Vessel.Body.ToLocal(p.ToNumerics()).ToString("F2"));
+        return $"{string.Join(", ", names)}; touching at {string.Join(" ", touch)} in its structure's frame, the feet at {Vessel.Body.ToLocal(feet.ToNumerics()):F2}";
     }
 
     /// <summary>
@@ -135,11 +149,14 @@ public partial class CryoPod : Node3D
     /// the pod stands, overlaps nothing (<see cref="Clear"/>) just out of its face, at its step, nor anywhere between (no more than its own
     /// radius apart). A body is set down at the step, not walked there, so a thin wall against the pod must stop it here.
     /// </summary>
-    bool WayOut(GalHack.Physics.StuckShape shape)
+    bool WayOut(GalHack.Physics.StuckShape shape) => Blocked(shape) == null;
+
+    /// <summary>The first place (feet, in the world) on the way out of it where a body of this shape overlaps something (<see cref="WayOut"/>), or null.</summary>
+    Vector3? Blocked(GalHack.Physics.StuckShape shape)
     {
         float back = Out - Vessel.Structure.Grid.CellSize / 2f - shape.Radius - 0.01f; // from its step to just out of its face
         int parts = System.Math.Max(1, Mathf.CeilToInt(back / shape.Radius));
-        return Enumerable.Range(0, parts + 1).All(i => Clear(Vessel.ToWorld(Outside - _ahead * (back * i / parts)), shape));
+        return Enumerable.Range(0, parts + 1).Select(i => (Vector3?)Vessel.ToWorld(Outside - _ahead * (back * i / parts))).FirstOrDefault(at => !Clear(at.Value, shape));
     }
 
     /// <summary>
@@ -181,9 +198,16 @@ public partial class CryoPod : Node3D
     /// </summary>
     public bool Clear(Vector3 feet, GalHack.Physics.StuckShape shape)
     {
+        var (capsule, at) = Body(feet, shape);
+        return !World.Query.Touches(capsule, at, GalHack.Physics.Engine.Mask.Stand);
+    }
+
+    /// <summary>A body of this shape as a capsule, its feet here, standing as the pod stands.</summary>
+    (CapsuleShape3D Capsule, Transform3D At) Body(Vector3 feet, GalHack.Physics.StuckShape shape)
+    {
         Vector3 up = Up;
-        return !World.Query.Touches(new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
-            new Transform3D(new Basis(new Quaternion(Vector3.Up, up)), feet + up * (shape.Height / 2f + 0.01f)), GalHack.Physics.Engine.Mask.Stand);
+        return (new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
+            new Transform3D(new Basis(new Quaternion(Vector3.Up, up)), feet + up * (shape.Height / 2f + 0.01f)));
     }
 
     /// <summary>A body with its feet here stands in it: half a metre up its <see cref="Up"/> from them lies in its box.</summary>
