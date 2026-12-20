@@ -1,60 +1,92 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using GalHack.Claims;
-using GalHack.Physics.Engine;
+using GalHack.Items.Bridge;
 using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Vessels;
-using N = System.Numerics;
 using WeatherKind = Weather.Model.WeatherKind;
 
 namespace Slice.Tests;
 
 /// <summary>
-/// --view=shield: <see cref="BarTest.Rig"/>'s vessel with a shield generator on its floor, by day on real ground, seen low from
-/// beside it, its shield struck by two rounds on its lowest blocks facing you: a moment after the second (1-ripple.png), and as
-/// they fade (2-fading.png). Grounded, the shield is a dome: nothing of it shows in the ground.
+/// --view=shield: the shield bubbles (F32) as they look. <see cref="BarTest.Rig"/>'s vessel on real ground with a T1 generator on its deck:
+/// its bubble growing (1 and 2), whole (3) and struck (4) by day, from inside by day (5), whole (6) and struck (7) by night, and going as
+/// its generator fries (8). Then a long keel in the air with two, a gap between them (9).
 /// --dir=DIR is the folder.
 /// </summary>
 public sealed partial class Staging
 {
     IEnumerable<int> ShieldView()
     {
-        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.ClockScale = 0;
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         string dir = _args.GetValueOrDefault("dir", "shield");
         Directory.CreateDirectory(dir);
         Vector3 site = Play.FlatSpot(_game.Survivor.WorldFeet, 40f, span: 34f);
-        Fell(site, 26f);
+        Fell(site, 34f);
         _game.Survivor.PlaceOutside((site + new Vector3(14f, 2f, 10f)).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         Vessel v = BarTest.Rig(_game, site, 0f, out _);
         Structure s = v.Structure;
+        v.SetSystem(StructureBar.Shields, false);
         BlockType shield = s.Catalogue.Type("shield-t1");
-        foreach (Int3 cell in from x in Enumerable.Range(-3, 7) from z in Enumerable.Range(-3, 7) select new Int3(x, 1, z))
-            if (Building.Place(s, cell, Building.Make(s, shield), Claim.None) == PlaceError.None) break;
+        foreach (Int3 cell in (from x in Enumerable.Range(-3, 7) from z in Enumerable.Range(-3, 7) select new Int3(x, 1, z)).OrderBy(c => c.X * c.X + c.Z * c.Z))
+            if (Building.Place(s, cell, Building.Make(s, shield), GalHack.Claims.Claim.None) == PlaceError.None) break;
         v.ApplyEdits();
         v.Storage.Add("fold-crystal", 4);
-        foreach (int x in _drive.Wait(60 * 10)) yield return x; // the shield fills
-        GD.Print($"  (shield {v.Power.ShieldHp:F0} of {v.Power.ShieldMaxHp:F0})");
+        foreach (int x in _drive.Wait(30)) yield return x;
 
-        // Low, from beside it: the hits land on its lowest blocks on that side, where the dome is cut at its underside.
-        var (lo, hi) = s.Bounds();
-        Vector3 centre = v.ToWorld(new N.Vector3(lo.X + hi.X, lo.Y + hi.Y, lo.Z + hi.Z) * 0.5f * s.Grid.CellSize);
-        Vector3 stand = v.ToWorld(new N.Vector3(hi.X + 7f, lo.Y, hi.Z + 5f) * s.Grid.CellSize);
+        Vector3 centre = v.ToWorld(v.Power.Bubbles[0].Centre);
+        Vector3 stand = centre + new Vector3(17f, 0f, 15f);
         foreach (int x in StandAndLook(stand, centre)) yield return x;
-        foreach (Int3 cell in s.Blocks().Select(b => b.pos).Where(p => p.Y == lo.Y)
-                     .OrderBy(p => v.ToWorld(StructureBridge.CellCenter(s, p)).DistanceTo(stand)).Take(2))
+        v.SetSystem(StructureBar.Shields, true);
+        foreach (int x in _drive.Wait(40)) yield return x;
+        foreach (int x in Shot(Path.Combine(dir, "1-growing.png"))) yield return x;
+        foreach (int x in _drive.Wait(50)) yield return x;
+        foreach (int x in Shot(Path.Combine(dir, "2-growing.png"))) yield return x;
+        foreach (int x in _drive.Wait(150)) yield return x;
+        foreach (int x in Shot(Path.Combine(dir, "3-whole.png"))) yield return x;
+        foreach (int x in Hit(v, stand, centre, "4-struck")) yield return x;
+
+        Vector3 deck = v.ToWorld(new System.Numerics.Vector3(2f, 1f, 2f) * s.Grid.CellSize);
+        foreach (int x in StandAndLook(deck, deck + new Vector3(10f, 1.5f, 8f))) yield return x;
+        foreach (int x in Shot(Path.Combine(dir, "5-inside.png"))) yield return x;
+
+        Harness.TimeOfDay(_game.Zone, 0.0);
+        foreach (int x in StandAndLook(stand, centre)) yield return x;
+        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in Shot(Path.Combine(dir, "6-night.png"))) yield return x;
+        foreach (int x in Hit(v, stand, centre, "7-night-struck")) yield return x;
+        ShieldBubble last = v.Power.Bubbles[0];
+        v.Hits.Absorb(last, (float)last.Block.Hp + 1f, (centre + (stand - centre).Normalized() * 8f).ToNumerics());
+        foreach (int x in _drive.Wait(8)) yield return x;
+        foreach (int x in Shot(Path.Combine(dir, "8-fried.png"))) yield return x;
+        _game.Zone.Remove(v);
+
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
+        Vector3 up = site + Vector3.Up * 14f;
+        Vessel keel = PowerTest.Keel(_game, up, 40, ("shield-t1", 4), ("shield-t1", 34));
+        foreach (int x in _drive.Wait(240)) yield return x;
+        Vector3 middle = keel.ToWorld(new System.Numerics.Vector3(0f, 0f, 19f));
+        foreach (int x in StandAndLook(new Vector3(middle.X + 38f, site.Y, middle.Z), middle)) yield return x;
+        foreach (int x in Shot(Path.Combine(dir, "9-two.png"))) yield return x;
+
+        IEnumerable<int> Hit(Vessel of, Vector3 eye, Vector3 at, string name)
         {
-            v.Hits.Shot(cell, v.ToWorld(StructureBridge.CellCenter(s, cell)).ToNumerics(), N.Vector3.UnitX, 160f, DamageType.Kinetic);
-            foreach (int x in _drive.Wait((int)Num("gap", 12))) yield return x;
+            // Where the line from the eye to the craft goes into the bubble, and one beside it a moment after.
+            ShieldBubble b = of.Power.Bubbles[0];
+            foreach (Vector3 aside in new[] { new Vector3(-1.5f, 1.5f, 1f), new Vector3(1.5f, 2.5f, -1.5f) })
+            {
+                System.Numerics.Vector3 from = (eye + Vector3.Up * 1.6f).ToNumerics(), to = (at + aside).ToNumerics();
+                if (Shields.At(of, b).Enters(from, to, out float share)) of.Hits.Absorb(b, 160f, System.Numerics.Vector3.Lerp(from, to, share));
+                foreach (int x in _drive.Wait((int)Num("gap", 10))) yield return x;
+            }
+            foreach (int x in _drive.Wait(4)) yield return x;
+            foreach (int x in Shot(Path.Combine(dir, name + ".png"))) yield return x;
         }
-        foreach (int x in _drive.Wait((int)Num("after", 4))) yield return x;
-        foreach (int x in Shot(Path.Combine(dir, "1-ripple.png"))) yield return x;
-        foreach (int x in _drive.Wait(18)) yield return x;
-        foreach (int x in Shot(Path.Combine(dir, "2-fading.png"))) yield return x;
     }
 }

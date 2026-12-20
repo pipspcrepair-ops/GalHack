@@ -29,7 +29,7 @@ namespace Slice.Tests;
 /// craft run dry sinks onto the ground. The jump fuels: gathered, refined, in core storage, a drive's reach read from it.
 /// The start: the first core, generator, storage and fuel come before a climate node needs them.
 ///
-/// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/PowerTest.tscn [-Extra --pure]
+/// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/PowerTest.tscn [-Extra --pure | --bubbles]
 /// </summary>
 public partial class PowerTest : Node
 {
@@ -66,7 +66,9 @@ public partial class PowerTest : Node
         GameData data = GameData.Shared;
         if (OS.GetCmdlineUserArgs().Contains("--fleet")) { Fleet(data); yield break; }
         if (OS.GetCmdlineUserArgs().Contains("--broken")) { Broken(data); yield break; }
-        bool brief = OS.GetCmdlineUserArgs().Contains("--short");
+        bool bubbles = OS.GetCmdlineUserArgs().Contains("--bubbles"); // (the shield bubbles alone)
+        if (bubbles) Edges();
+        bool brief = bubbles || OS.GetCmdlineUserArgs().Contains("--short");
         if (!brief)
         {
             Model(data);
@@ -74,6 +76,7 @@ public partial class PowerTest : Node
             JumpFuels(data);
             Sun(data);
             Shield(data);
+            Edges();
             Drives(data);
             Broken(data);
             Duels(data);
@@ -89,6 +92,8 @@ public partial class PowerTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         GD.Print($"-- in the world: {_game.World} --");
+        foreach (int x in Bubbles(data)) yield return x;
+        if (bubbles) yield break;
         foreach (int x in Short(data)) yield return x;
         foreach (int x in FirstFlyer(data)) yield return x;
         foreach (int x in Fight(data)) yield return x;
