@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text.RegularExpressions;
 
 namespace GalHack.Structures;
 
@@ -16,15 +17,21 @@ public static partial class Looks
 
     /// <summary>
     /// The signs a device carries for the dangers it poses (owner, 15 Dec: "they get the warning for the danger they pose"), from its own
-    /// data: radiation from what gives it off while it runs; high voltage where it draws, makes or banks 5 MW or more (Planning, 17 Dec);
-    /// and the air sign on what makes air to breathe.
+    /// data: radiation from what gives it off while it runs; heat beside a thruster above the first tier (owner, 15 Dec: "heat for when
+    /// you're beside a unit like a t2 or higher thruster", "as well as radiation"; those two are all a thruster carries); high voltage
+    /// where anything else draws, makes or banks 5 MW or more (Planning, 17 Dec); and the air sign on what makes air to breathe.
     /// </summary>
     public static IEnumerable<string> Warnings(BlockType t)
     {
-        if (t.Function is "generator" or "warp-drive" or "fold-drive") yield return "radiation";
+        if (t.IsThruster || t.Function is "generator" or "warp-drive" or "fold-drive") yield return "radiation";
+        if (t.IsThruster && TierOf(t) > 1) yield return "extreme_heat";
+        if (t.IsThruster) yield break;
         if (t.Function == "capacitor" || MathF.Max(t.Power, (float)t.FullLoad) >= 5) yield return "high_voltage";
         if (t.IsLifeSupport) yield return "life_support";
     }
+
+    /// <summary>A type's tier, as its id names it ("thruster-t2": 2), 0 for one with none.</summary>
+    static int TierOf(BlockType t) => Regex.Match(t.Id, @"-t(\d)$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 
     public sealed partial class Sheet
     {
