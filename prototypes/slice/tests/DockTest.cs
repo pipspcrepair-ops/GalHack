@@ -73,6 +73,9 @@ public partial class DockTest : Node
 
         // A base's deck, 25 m square, and a scout put 9 m over it, flying.
         Vector3 site = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 45f, span: 26f);
+        // The deck is set down here, not built: what the build tool fells under a structure it places (BuildTool.FellUnder) is felled
+        // round the site first, or a plant left standing up through the deck holds the scout off it (canyon 7382950155578055951).
+        GD.Print($"  (set-up: {Playthrough.Clearing(zone, site, 26f)} trees and boulders felled round the deck)");
         Vessel Deck()
         {
             var deck = new Structure(cat) { Name = "Deck", Mode = CoreMode.Base };
