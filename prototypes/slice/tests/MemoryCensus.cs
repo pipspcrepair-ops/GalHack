@@ -273,6 +273,14 @@ public static class MemoryCensus
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"    (the pool's threads' own scratch: {threads} of them at {before / Mb:F0} MB managed, {System.Threading.ThreadPool.ThreadCount} at {GC.GetTotalMemory(false) / Mb:F0} MB)"));
     }
 
+    /// <summary>The managed bytes reached from one holder.</summary>
+    public static long Reached(object root)
+    {
+        var walk = new HeapWalk();
+        walk.From(root);
+        return walk.Bytes;
+    }
+
     /// <summary>Everything reached from every root, by type: the objects and their bytes (two taken apart say what a step left behind).</summary>
     public static Dictionary<Type, (long Bytes, long Count)> ByType(Node tree, out Dictionary<string, int> kb)
     {

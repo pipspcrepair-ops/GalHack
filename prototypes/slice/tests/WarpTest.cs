@@ -320,7 +320,7 @@ public partial class WarpTest : Node
         float turned = 0;
         while (j.Now == Jump.Stage.Spool) { yield return 0; turned = MathF.Max(turned, Mathf.RadToDeg(Forward(_ship).AngleTo(nose))); }
         Check(away > 90f && turned < 1f, $"warped from the table with its nose {away:0}° off its target, never turned toward it as it spooled ({turned:0.0}° at most)");
-        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        foreach (int x in Harness.Jumping(j)) yield return x;
         foreach (int x in _drive.Wait(90)) yield return x; // settled in, as every warp of the trip
         foreach (int x in UntilParked()) yield return x;
         if (j.Now != Jump.Stage.Done) { Fail($"the table's warp to {route.Name} ended {j.Now}: {j.Trouble}"); _ok = false; yield break; }
@@ -478,10 +478,10 @@ public partial class WarpTest : Node
         string no = Flight.Warp(far);
         Jump j = Flight.Jumping;
         bool same = false;
-        for (int i = 0; i < 60 * 240 && no == null && j.Running; i++)
+        if (no == null) foreach (int x in Harness.Jumping(j))
         {
             if (asked?.Orbit != null && j.To.Zone != null) same = j.To.Zone == asked.Orbit;
-            yield return 0;
+            yield return x;
         }
         _game.Controls.ReleaseAll();
         List<SurfaceZone> worlds = WorldsOf(far);
@@ -598,9 +598,9 @@ public partial class WarpTest : Node
         var views = new List<SeatView>();
         Jump.Stage stage = j.Now;
         SplitStart();
-        for (int i = 0; i < 60 * 240 && j.Running; i++)
+        foreach (int x in Harness.Jumping(j))
         {
-            yield return 0;
+            yield return x;
             bool kept = _keep != null; // the frame keeping for the seat's proof slows its frames: not counted
             if (!kept) Frame(probe, $"warp to {route.Name}, {j.Now}");
             if (j.Now != stage) { SplitReport($"{route.Name}, {stage}"); stage = j.Now; }

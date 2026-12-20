@@ -335,11 +335,23 @@ public sealed class Harness
         for (int i = 0; i < 60 * 20 && v.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
     }
 
-    /// <summary>The jump under way, waited through (four minutes at most), and a second after it ends.</summary>
+    /// <summary>
+    /// A tick each till something made on the workers is done, four minutes at most by the clock: headless, the game's ticks pass
+    /// many times faster than the clock the workers keep, so four minutes of ticks were up in under one while a world was still being made.
+    /// </summary>
+    static IEnumerable<int> Until(Func<bool> made)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!made() && clock.Elapsed.TotalMinutes < 4) yield return 0;
+    }
+
+    /// <summary>A tick each while a jump runs: its tunnel holds till the world it goes to is made (<see cref="Until"/>).</summary>
+    public static IEnumerable<int> Jumping(Slice.Orbit.Jump j) => Until(() => !j.Running);
+
+    /// <summary>The jump under way, waited through (<see cref="Jumping"/>), and a second after it ends.</summary>
     public IEnumerable<int> UntilJumped()
     {
-        Slice.Orbit.Jump j = Flight.Jumping;
-        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        foreach (int x in Jumping(Flight.Jumping)) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
     }
 
@@ -351,11 +363,8 @@ public sealed class Harness
         if (Flight.Jumping.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"harness: {what} ended {Flight.Jumping.Now}: {Flight.Jumping.Trouble}");
     }
 
-    /// <summary>Waits (four minutes at most) for a body to be the one below, its globe painted and its ground arrived.</summary>
-    public IEnumerable<int> UntilUp(OrbitZone o, Celestial c)
-    {
-        for (int i = 0; i < 60 * 240 && (Flight.Here != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
-    }
+    /// <summary>Waits (<see cref="Until"/>) for a body to be the one below, its globe painted and its ground arrived.</summary>
+    public IEnumerable<int> UntilUp(OrbitZone o, Celestial c) => Until(() => Flight.Here == c && c.Ready && c.Surface.Arrived);
 
     /// <summary>
     /// Down onto a body from over it: turned upright over the point under it, nose north (again, twice at most, while more than

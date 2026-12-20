@@ -95,20 +95,24 @@ public partial class FoldTest
 
     /// <summary>
     /// A trip's levels (<see cref="Measure"/>), read with the game paused and the pool's threads gone home (<see cref="MemoryCensus.Rested"/>);
-    /// where the nodes went since the last, and the one cache as big as this, by its own figure; with -- --census=1, the managed bytes too.
+    /// where the nodes went since the last; with -- --census=1, the managed bytes too. The devices' looks kept (<see cref="DeviceMesh"/>) are
+    /// counted apart, by what they hold: a cache the game fills over its worlds, at 93 bytes a vertex and a million vertices at most, then the
+    /// oldest let go. From the third NEW GAME of a run to the ninth it was 26.4 of the 27.4 MB added (688 to 984 thousand vertices).
     /// </summary>
     IEnumerable<int> Level(string where, List<Levels> into)
     {
         ProcessMode = ProcessModeEnum.Always;
         GetTree().Paused = true;
         foreach (int x in MemoryCensus.Rested()) yield return x;
-        into.Add(Measure(where));
+        Levels level = Measure(where);
+        var (looks, vertices) = DeviceMesh.Kept();
+        long bytes = MemoryCensus.Reached(DeviceMesh.Held);
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"    (of it, devices' looks kept: {bytes / 1048576.0:F1} MB, {looks} of them, {vertices} vertices of a million at most)"));
+        into.Add(level with { Managed = level.Managed - bytes });
         GetTree().Paused = false;
         var branches = MemoryCensus.Branches(GetTree().Root, 9);
         if (_branches != null) GD.Print($"    (nodes since the last: {MemoryCensus.Grown(_branches, branches)})");
         _branches = branches;
-        var (looks, vertices) = DeviceMesh.Kept();
-        GD.Print($"    (devices' looks kept: {looks}, {vertices} vertices of a million at most, the oldest let go)");
         if (!_args.ContainsKey("census")) yield break;
         var types = MemoryCensus.ByType(GetTree().Root, out var roots);
         if (_types != null) GD.Print($"    (census, managed: {MemoryCensus.Grown(_types, types)}\n     KB by root: {MemoryCensus.Grown(_roots, roots, 16)})");

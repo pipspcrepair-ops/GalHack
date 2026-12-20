@@ -532,8 +532,9 @@ public partial class FoldTest : Node
         int ticks = 0, unpowered = 0;
         bool tunnelShot = false;
         double leastSupply = 1;
-        while (Flight.Folds.Count() == folds && Flight.Jumping.Running && ticks++ < 60 * 120)
+        foreach (int x in Harness.Jumping(Flight.Jumping))
         {
+            ticks++;
             if (Shooting && !tunnelShot && Flight.Jumping.Holding && Flight.Jumping.InTunnel > 1.0)
             {
                 tunnelShot = true;
@@ -541,7 +542,7 @@ public partial class FoldTest : Node
             }
             leastSupply = Math.Min(leastSupply, _ship.Power.Supply);
             if (!_ship.Powered) unpowered++;
-            yield return 0;
+            yield return x;
         }
         GD.Print($"    (the Skiff's power through it: least supply {leastSupply:P0}, {unpowered} ticks unpowered; {Fuel()})");
         for (int i = 0; i < 120; i++) yield return 0; // a couple of seconds after, the arrival's settling in
