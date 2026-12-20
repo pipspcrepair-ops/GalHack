@@ -12,13 +12,14 @@
       "energyPerFuelUnit": 50
     },
     {
-      // Small vessels, bases and capital vessels.
-      "tier": 2, "id": "galley", "name": "Galley replicator", "portable": false,
+      // Small vessels, bases and capital vessels. Built in ("block"), it takes organics from its structure's shared storage and
+      // its energy off the structure's bank; a unit of energy is worth what the portable's fuel gives it, in the generators' MJ.
+      "tier": 2, "id": "galley", "block": "replicator-galley", "name": "Galley replicator", "portable": false,
       "nourishmentPerOrganic": 80, "energyPerNourishment": 0.15
     },
     {
       // Bases and capital vessels.
-      "tier": 3, "id": "advanced", "name": "Advanced replicator", "portable": false,
+      "tier": 3, "id": "advanced", "block": "replicator-advanced", "name": "Advanced replicator", "portable": false,
       "nourishmentPerOrganic": 120, "energyPerNourishment": 0.1
     }
   ]
