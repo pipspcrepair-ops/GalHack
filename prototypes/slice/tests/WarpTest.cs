@@ -425,14 +425,18 @@ public partial class WarpTest : Node
         foreach (int x in _drive.Tap(Key.J)) yield return x;
         Check(j?.Now == Jump.Stage.Cancelled && _ship.Storage.Count("warp-cell") == cells,
             $"J again while it spools calls the warp to {Charts.Tidy(fresh.Name)} off, nothing burnt ({j?.Now}, {j?.Trouble}, {_ship.Storage.Count("warp-cell")} cells of {cells})");
-        int waited = 0;
-        for (; waited < 60 * 20 && made.Exists(w => w.IsAlive); waited++)
+        // Freed once the workers making it have stopped: 20 s by the clock (headless, 20 s of ticks were up in about 4 while they still ran).
+        var waited = Stopwatch.StartNew();
+        for (double next = 0.5; waited.Elapsed.TotalSeconds < 20 && made.Exists(w => w.IsAlive);)
         {
-            if (waited % 30 == 29) { GC.Collect(); GC.WaitForPendingFinalizers(); }
             yield return 0;
+            if (waited.Elapsed.TotalSeconds < next) continue;
+            MemoryCensus.Collect();
+            next = waited.Elapsed.TotalSeconds + 0.5;
         }
         Check(made.Count > 0 && !made.Exists(w => w.IsAlive),
-            $"the {made.Count} zones made for the warp called off are freed and nothing holds them ({made.Count(w => w.IsAlive)} still reachable after {waited / 60f:F1} s)");
+            $"the {made.Count} zones made for the warp called off are freed and nothing holds them ({made.Count(w => w.IsAlive)} still reachable after {waited.Elapsed.TotalSeconds:F1} s)");
+        MemoryCensus.PrintHolders(made.Select(w => ("a zone made for it", w)), GetTree().Root);
         Flight.Target = null;
     }
 
