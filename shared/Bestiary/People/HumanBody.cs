@@ -200,6 +200,9 @@ public static class HumanBody
         Piece[] shin = { layout.Pieces.Find(q => q.Name == "leg0l"), layout.Pieces.Find(q => q.Name == "leg1l") };
         if (body == null || thigh.Concat(shin).Any(q => q == null)) return;
         float[] thighR = thigh.Select(Girth).ToArray(), shinR = shin.Select(Girth).ToArray();
+        // (A shin's panel goes round the knee too, whose round is the thigh's end: the shin starts inside it, JointInset.)
+        for (int side = 0; side < 2; side++)
+            shinR[side] = MathF.Max(shinR[side], thigh[side].Prims.Where(q => q.Shape == Shape.Taper).Select(q => q.Size.Z * 0.5f).DefaultIfEmpty(0f).Max());
         Vector3 hip = HipJoint(f, 1);
         float crease = hip.Y - thigh.Max(t => t.Prims.Where(q => q.Shape == Shape.Taper).Select(q => q.Size.X * 0.5f).DefaultIfEmpty(0f).Max());
         float knee = hip.Y - f.UpperLeg;
