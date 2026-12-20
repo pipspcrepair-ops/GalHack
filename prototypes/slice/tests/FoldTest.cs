@@ -709,10 +709,12 @@ public partial class FoldTest : Node
         int star = Zones().OfType<OrbitZone>().Where(o => !o.HasGlobe).Sum(o => o.FindChildren("*", "", true, false).Count + 1);
         // The view's held models, each made the first time its item is in hand and kept (Hands.Held): the sleeper's, not a world's.
         int held = _game.Hands?.FindChildren("*", "", true, false).Count ?? 0; // (none on a start screen)
+        // And the sleepers': one woken on the way stays in the game, asleep where they were left, and is no world's.
+        int sleepers = Zones().Sum(z => z.Physics?.Bodies.Count(b => b.Kind == BodyKind.Player) ?? 0);
         var l = new Levels(where, (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), star, held, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount),
-            Zones().Sum(z => z.Physics?.Bodies.Count ?? 0), GC.GetTotalMemory(false), (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic),
+            Zones().Sum(z => z.Physics?.Bodies.Count(b => b.Kind != BodyKind.Player) ?? 0), GC.GetTotalMemory(false), (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic),
             (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed), (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed));
-        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone, {l.HeldNodes} the view's hands), {l.Objects} objects, {l.Bodies} physics bodies, {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
+        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone, {l.HeldNodes} the view's hands), {l.Objects} objects, {l.Bodies} physics bodies and {sleepers} sleepers', {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
         return l;
     }
 
