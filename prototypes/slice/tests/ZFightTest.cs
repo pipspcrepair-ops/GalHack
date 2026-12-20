@@ -174,6 +174,8 @@ public partial class ZFightTest : Node
         public int Pieces, Bad, Pairs;
         readonly int[] _gaps = new int[4];
         readonly Dictionary<string, int> _by = new();
+        /// <summary>The first piece that fights, its two faces' parts, where and how near (so a failure can be traced from its line alone).</summary>
+        string _first;
 
         public void Add(string piece, List<Coplanar.Face> faces, float reach, Func<int, string> source = null)
         {
@@ -183,6 +185,14 @@ public partial class ZFightTest : Node
             Bad++;
             Pairs += pairs.Count;
             foreach (Coplanar.Pair p in pairs) _gaps[p.Gap < 0.002f ? 0 : p.Gap < 0.005f ? 1 : p.Gap < 0.02f ? 2 : 3]++;
+            if (_first == null)
+            {
+                Coplanar.Pair w = pairs.OrderByDescending(p => p.Area).First();
+                Coplanar.Face f = faces[w.P], g = faces[w.Q];
+                NV3 mid = (f.A + f.B + f.C) / 3f;
+                string Of(Coplanar.Face x) => source?.Invoke(x.Source) ?? $"part {x.Source}";
+                _first = $"{piece}: {Of(f)} and {Of(g)} at ({mid.X:F3}, {mid.Y:F3}, {mid.Z:F3}), {w.Gap * 1000f:F1} mm apart over {w.Area * 1e4f:F1} cm2";
+            }
             if (source == null) _by[piece] = _by.GetValueOrDefault(piece) + pairs.Count;
             else foreach (var (k, n) in Coplanar.BySource(faces, pairs, source)) _by[$"{piece}: {k}"] = _by.GetValueOrDefault($"{piece}: {k}") + n;
         }
@@ -191,7 +201,7 @@ public partial class ZFightTest : Node
         {
             foreach (var kv in _by.OrderByDescending(k => k.Value).Take(10)) GD.Print($"    {kv.Value,6}  {kv.Key}");
             GD.Print($"    by gap: {_gaps[0]} under 2 mm, {_gaps[1]} to 5 mm, {_gaps[2]} to 2 cm, {_gaps[3]} to 5 cm");
-            Check(Pairs == 0, $"no two faces of {what} fight: {Pairs} pairs in {Bad} of {Pieces}");
+            Check(Pairs == 0, $"no two faces of {what} fight: {Pairs} pairs in {Bad} of {Pieces}{(_first == null ? "" : $"; the first, {_first}")}");
         }
     }
 
@@ -440,7 +450,7 @@ public partial class ZFightTest : Node
                         Color k = m.C[a];
                         faces.Add(new Coplanar.Face(N(at * m.V[a]), N(at * m.V[c]), N(at * m.V[b]), NV3.Zero, Coplanar.Look((int)(m.Uv[a].Y * 16f), new NV4(k.R, k.G, k.B, k.A)), bone));
                     }
-                    bent.Add($"{name}, {how}, {limb}", faces, Coplanar.Reach.Body);
+                    bent.Add($"{name}, {how}, {limb}", faces, Coplanar.Reach.Body, bone => pieces[bone].Name);
                 }
             }
         bent.Report();

@@ -223,6 +223,11 @@ public static class HumanBody
             body.Prims[k] = p;
             if (loft.Z.Min() >= crease) continue;
             for (int side = 0; side < 2; side++)
+            {
+                // The thigh's panel's width at the knee: the shin's keeps ClothGap inside it there. Both come to their leg's offset from
+                // the middle where that is wider than the leg, and a bent knee laid the two panels' outer sides parallel at the same
+                // width, side by side (T7.2: a seated Raider's and Farmer's knees fought).
+                float kneeWide = float.PositiveInfinity;
                 foreach (var (piece, girth, top, bottom) in new[] { (thigh[side], thighR[side], crease, knee), (shin[side], shinR[side], knee, float.NegativeInfinity) })
                 {
                     if (loft.Z.Min() >= top) continue;
@@ -236,13 +241,17 @@ public static class HumanBody
                     var rings = loft.Span(bottom, top).Select(s =>
                     {
                         float most = Mathf.Lerp(hips, c + r, Math.Clamp((crease - s.Z) / (crease - knee), 0f, 1f));
-                        float w = MathF.Max(MathF.Max(MathF.Min(s.W, most) - c, c), r), end = MathF.Acos(Math.Clamp((inner - c) / w, -1f, 1f));
+                        float w = MathF.Max(MathF.Max(MathF.Min(s.W, most) - c, c), r);
+                        if (top == knee) w = MathF.Max(MathF.Min(w, kneeWide - ClothGap), r);
+                        float end = MathF.Acos(Math.Clamp((inner - c) / w, -1f, 1f));
                         return new LoftRing(s.Z, w, r, 0f, sign * c, side == 0 ? MathF.PI - end : -end, 2f * end);
                     }).ToList();
+                    if (top == crease && rings.Count > 0) kneeWide = rings.MinBy(q => q.Z).W;
                     // In the leg's frame as it hangs standing: its bone down along its +Y, +Z ahead.
                     var rest = new Transform3D(new Basis(Vector3.Right, Vector3.Down, Vector3.Forward), joint);
                     piece.Prims.Add(p with { Loft = LoftProfile.Of(rings), Local = rest.AffineInverse() * p.Local });
                 }
+            }
         }
     }
 
