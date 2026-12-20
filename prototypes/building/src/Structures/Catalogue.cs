@@ -218,7 +218,7 @@ public sealed class BlockType
     public Vector3 SitPoint(Func<Part, float> back)
     {
         float z = float.MaxValue;
-        foreach (Part p in Parts.Concat(Detail))
+        foreach (Part p in Solids)
             if (p.Min.Z > Seat.Z && p.Max.Y > Seat.Y + 0.01f && back(p) is float reach && reach > float.NegativeInfinity)
                 z = MathF.Min(z, p.Min.Z - reach / Size.Z);
         return z == float.MaxValue ? Seat : Seat with { Z = z };
@@ -306,6 +306,9 @@ public sealed class BlockType
     /// (<see cref="DeviceDetail"/>). Never solid, never covering a face, never sealing one.
     /// </summary>
     public List<Part> Detail = new();
+
+    /// <summary>Its parts and every piece of its detail, each with its own box: a merged part's box takes in the empty room between its pieces.</summary>
+    public IEnumerable<Part> Solids => Parts.Concat(Detail.SelectMany(d => d.Pieces ?? new List<Part> { d }));
 
     /// <summary>
     /// Its parts' and details' polygons as drawn, by which of them show (a bit each, parts first): where one lies on another
