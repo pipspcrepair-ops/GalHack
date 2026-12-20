@@ -24,6 +24,7 @@ namespace Slice.Tests;
 /// With --settings (the owner's), full screen and vsync on, as he plays; without, vsync off and no cap. --shot=PATH saves the view;
 /// --bare=1 times the same deck and tower with no devices on it, the baseline; --devices=50 goes round the looks again till so many stand
 /// there; --kind=constructor fills it with every tier of one function instead, the fabricators making something; --minspec=1 is the 4-core stand-in (<see cref="MinSpec"/>).
+/// --lamps=1 times a room of lamps and spotlights instead (DeviceRoomPerf.Lamps).
 /// Prints p50, p95 and the worst frame, and the renderer's own CPU and GPU time, beside the same view with the room hidden.
 /// </summary>
 public partial class DeviceRoomPerf : Node
@@ -115,6 +116,17 @@ public partial class DeviceRoomPerf : Node
             .ToList();
     }
 
+    /// <summary>Warms the view up, then times <see cref="Frames"/> frames of it.</summary>
+    IEnumerable<int> Timed()
+    {
+        _times = new List<double>();
+        while (_times.Count < Warm) yield return 0;
+        _times.Clear(); _cpu.Clear(); _gpu.Clear();
+        while (_times.Count < Frames) yield return 0;
+    }
+
+    static double At(List<double> l, double q) { var o = l.OrderBy(t => t).ToList(); return o[Math.Min(o.Count - 1, (int)(q * o.Count))]; }
+
     IEnumerable<int> Scenario()
     {
         var play = new Playthrough(_game);
@@ -129,6 +141,12 @@ public partial class DeviceRoomPerf : Node
         else
             Check(DisplayServer.GetName() != "headless" && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen && window.X >= asked.X && window.Y >= asked.Y,
                 $"windowed at {window.X} x {window.Y} (the project's {asked.X} x {asked.Y}), vsync off, on the {DisplayServer.GetName()} display");
+
+        if (_args.ContainsKey("lamps"))
+        {
+            foreach (int x in Lamps(play)) yield return x;
+            yield break;
+        }
 
         // ---- The room: a deck, the devices packed on it in rows, a tower at its front to look from --------------------
         Catalogue cat = _game.Zone.Data.Catalogue;
@@ -210,14 +228,6 @@ public partial class DeviceRoomPerf : Node
         }
 
         // ---- The frames ----------------------------------------------------------------------------------------------
-        IEnumerable<int> Timed()
-        {
-            _times = new List<double>();
-            while (_times.Count < Warm) yield return 0;
-            _times.Clear(); _cpu.Clear(); _gpu.Clear();
-            while (_times.Count < Frames) yield return 0;
-        }
-        static double At(List<double> l, double q) { var o = l.OrderBy(t => t).ToList(); return o[Math.Min(o.Count - 1, (int)(q * o.Count))]; }
         // The same view in the same world without the room first: what is over it is the room's own cost.
         v.Node.Visible = false;
         foreach (int x in Timed()) yield return x;

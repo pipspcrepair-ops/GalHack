@@ -383,6 +383,8 @@ public sealed class BlockType
     public bool IsLight => Function == "light";
     /// <summary>An exterior spotlight: a lamp throwing a beam outward from the hull, switched apart from the lights inside.</summary>
     public bool IsSpotlight => Function == "spotlight";
+    /// <summary>Where a spotlight's beam leaves it (its lens's middle, box units) and the way it goes, as its look draws them.</summary>
+    public Looks.LampBeam Beam;
     /// <summary>A lamp: a light or a spotlight.</summary>
     public bool IsLamp => IsLight || IsSpotlight;
     public bool IsTurret => Function == "turret";
@@ -904,7 +906,7 @@ public sealed partial class Catalogue
         Dir front = r.TryGetProperty("front", out JsonElement f)
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
             : typeFront ?? Dir.NegZ;
-        (s.Parts, s.Detail, s.Sides) = Looks.Make(look, s, front, form);
+        (s.Parts, s.Detail, s.Sides, s.Beam) = Looks.Make(look, s, front, form);
         s.Look = look;
         s.Front = front;
         s.Redrawn();
