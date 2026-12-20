@@ -467,3 +467,4 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Dialogue** (7 Nov): may come later; none for now → §5
 - **Husk and Hollow names** (8 Nov): the owner may rename them → §1
 - **Skill tree detail** (4 Dec, answer 22): "We can discuss this further if you wish" → §7
+- **Shadows from lamps** (20 Dec): told that the sun and the torch cast shadows, doors included, and that lamps and spotlights cast none: "It's something to think about later." In no job.

@@ -674,3 +674,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the frigate's hangar (20 Dec): "Would room for three be okay?"; then: "No, it should be an open bay with room for three small smaller ships. The area can double has a cargo bay and is sealed from space by a force field."
 - On a second hangar layout (20 Dec): "I'd be interested to see a variant with the seperate stalls, but if there were, I'd suggest four stalls - two on left two on right"
 - On what each hangar does to the hull (20 Dec): "I think it's obvious what the design ramifications here are. An open bay frigate would be wide, a stalled bay frigate would be long."
+- On lamps casting shadows (20 Dec): "Will doors cast shadows as they open and close?"; then: "It's something to think about later."
