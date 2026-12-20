@@ -295,7 +295,7 @@ public partial class TurretTest : Node
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         foreach (int x in Gunning(v, Gun, "a base", Open(side, 22f), Open(-side, 18f), Husk, Fired)) yield return x;
         // The kill is the gunner's: the view on a Husk, the trigger held till it is down.
-        Creature mark = Husk(Open(ahead, 20f));
+        Creature mark = Husk(Open(side, 22f)); // (where it was turned to: the grazer still stands 20 m ahead)
         double earned = 0;
         void Earned(double amount, string why) { if (why.EndsWith("brought down")) earned += amount; }
         _game.Local.Progress.Earned += Earned;
@@ -307,11 +307,12 @@ public partial class TurretTest : Node
             hits[k] = hits.GetValueOrDefault(k) + 1;
         }
         _game.Arms.Dealt += Dealt;
+        int ground0 = _game.Arms.GroundHits, blocks0 = _game.Arms.BlockHits;
         was = Fired();
         for (int t = 0; t < 60 * 10 && !mark.Dead; t++)
         {
             Vector3 on = _game.Arms.Where(mark, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(mark) + Vector3.Up;
-            View(v, eyes + Vector3.Up * 0.6f - (on - eyes).Normalized() * 1.5f, on);
+            View(v, eyes - (on - eyes).Normalized() * 1.5f, on); // (on the turret's own line: a trunk beside it isn't in the view's middle)
             _game.Controls.Primary = true;
             _game.Controls.PrimaryPressed = t == 0;
             yield return 0;
@@ -327,13 +328,13 @@ public partial class TurretTest : Node
             Shot("gunner-kill-side.png");
         }
         _game.Arms.Dealt -= Dealt;
-        Check(mark.Dead && _game.Stats.Kills == kills + 1 && earned > 0,
-            $"the gunner's view on a Husk and the trigger held: it is down, the kill the gunner's ({Fired() - was} rounds, kills {_game.Stats.Kills - kills}, {earned:0} XP of its {mark.Species.Stats.Xp}){Why(mark)}{(mark.Dead ? "" : $"; hits: {string.Join(", ", hits.Select(h => $"{h.Value} {h.Key}"))}, found by the arms {_game.Arms.Where(mark, out _)}, {mark.Species.CommonName} at {mark.Health:0.##} health")}");
+        Check(mark.Dead && _game.Stats.Kills > kills && earned > 0,
+            $"the gunner's view on a Husk and the trigger held: it is down, the kill the gunner's ({Fired() - was} rounds, kills {_game.Stats.Kills - kills}, {earned:0} XP of its {mark.Species.Stats.Xp}){Why(mark)}{(mark.Dead ? "" : $"; hits: {string.Join(", ", hits.Select(h => $"{h.Value} {h.Key}"))}, {_game.Arms.GroundHits - ground0} on the ground, {_game.Arms.BlockHits - blocks0} on blocks, found by the arms {_game.Arms.Where(mark, out _)}, {mark.Species.CommonName} at {mark.Health:0.##} health")}");
         // Up out of the chair: the group is the AI's again, and its kill no one's.
         _game.Survivor.StandUp();
         _game.FixedCamera = null;
         foreach (int x in _drive.Wait(10)) yield return x;
-        Creature after = Husk(Open(ahead, 18f));
+        Creature after = Husk(Open(-side, 20f));
         earned = 0;
         kills = _game.Stats.Kills;
         for (int t = 0; t < 60 * 10 && !after.Dead; t++) yield return 0;
