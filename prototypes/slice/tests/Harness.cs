@@ -245,8 +245,8 @@ public sealed class Harness
         if (Flight.StarHere != star) throw new InvalidOperationException($"harness: the fold arrived round star {Flight.StarHere}, not {star}");
     }
 
-    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, set down on its ground (<see cref="SetDown"/>), and out onto it beside the ship.</summary>
-    public IEnumerable<int> Arrive(Orbiter body)
+    /// <summary>To a body of the system the sleeper is in: up to orbit if on the ground, a warp to it, down through its crossing, set down on its ground (<see cref="SetDown"/>), and out onto it beside the ship. A <paramref name="pad"/> given is where it is set down (the world turns: the ground under its crossing is another each time).</summary>
+    public IEnumerable<int> Arrive(Orbiter body, Vector3? pad = null)
     {
         foreach (int x in ToOrbit()) yield return x;
         foreach (int x in WarpSpeed(_ship, body)) yield return x;
@@ -258,7 +258,7 @@ public sealed class Harness
         if (Flight.Here != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
         foreach (int x in Descend(c, _ship)) yield return x;
         if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
-        foreach (int x in SetDown(_ship, Pad(_ship.Body.Position.ToGodot(), 40f))) yield return x;
+        foreach (int x in SetDown(_ship, pad ?? Pad(_ship.Body.Position.ToGodot(), 40f))) yield return x;
         foreach (int x in StepOut(_ship, 7f)) yield return x;
     }
 
@@ -268,6 +268,9 @@ public sealed class Harness
     /// </summary>
     public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 12f);
 
+    /// <summary>Where a vessel was last set down (<see cref="SetDown"/>).</summary>
+    public Vector3 LastPad { get; private set; }
+
     /// <summary>
     /// SETUP SHORTCUT (printed): a vessel come down through a world's crossing set down on its gear on the ground at a pad, its
     /// heading kept, and held there till the ground's collision round it is built (a minute at most by the clock: it is built on
@@ -275,6 +278,7 @@ public sealed class Harness
     /// </summary>
     public IEnumerable<int> SetDown(Vessel v, Vector3 pad)
     {
+        LastPad = pad;
         Game.Controls.ReleaseAll();
         float from = v.AboveGround;
         v.Controller.PlaceLanded(v.Body, pad.ToNumerics() + N.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.Rotation));
@@ -331,11 +335,23 @@ public sealed class Harness
         for (int i = 0; i < 60 * 20 && v.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
     }
 
-    /// <summary>The jump under way, waited through (four minutes at most), and a second after it ends.</summary>
+    /// <summary>
+    /// A tick each till something made on the workers is done, four minutes at most by the clock: headless, the game's ticks pass
+    /// many times faster than the clock the workers keep, so four minutes of ticks were up in under one while a world was still being made.
+    /// </summary>
+    static IEnumerable<int> Until(Func<bool> made)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!made() && clock.Elapsed.TotalMinutes < 4) yield return 0;
+    }
+
+    /// <summary>A tick each while a jump runs: its tunnel holds till the world it goes to is made (<see cref="Until"/>).</summary>
+    public static IEnumerable<int> Jumping(Slice.Orbit.Jump j) => Until(() => !j.Running);
+
+    /// <summary>The jump under way, waited through (<see cref="Jumping"/>), and a second after it ends.</summary>
     public IEnumerable<int> UntilJumped()
     {
-        Slice.Orbit.Jump j = Flight.Jumping;
-        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        foreach (int x in Jumping(Flight.Jumping)) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
     }
 
@@ -347,11 +363,8 @@ public sealed class Harness
         if (Flight.Jumping.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"harness: {what} ended {Flight.Jumping.Now}: {Flight.Jumping.Trouble}");
     }
 
-    /// <summary>Waits (four minutes at most) for a body to be the one below, its globe painted and its ground arrived.</summary>
-    public IEnumerable<int> UntilUp(OrbitZone o, Celestial c)
-    {
-        for (int i = 0; i < 60 * 240 && (Flight.Here != c || !c.Ready || !c.Surface.Arrived); i++) yield return 0;
-    }
+    /// <summary>Waits (<see cref="Until"/>) for a body to be the one below, its globe painted and its ground arrived.</summary>
+    public IEnumerable<int> UntilUp(OrbitZone o, Celestial c) => Until(() => Flight.Here == c && c.Ready && c.Surface.Arrived);
 
     /// <summary>
     /// Down onto a body from over it: turned upright over the point under it, nose north (again, twice at most, while more than

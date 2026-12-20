@@ -153,6 +153,9 @@ public partial class TerrainStreamer : Node3D
     /// dozens a second, and freeing and creating nodes cost more main-thread time than meshing.
     /// </summary>
     readonly Stack<MeshInstance3D> _spareMeshes = new();
+
+    /// <summary>The mesh nodes waiting for a chunk, with the chunks' own never more than the most drawn at once since the world was made (tests).</summary>
+    public int SpareMeshes => _spareMeshes.Count;
     readonly Dictionary<Int3, VChunk> _chunks = new();
     readonly ConcurrentQueue<(int Cx, int Cz, Generation.Stamp Of)> _heightsDone = new();
 

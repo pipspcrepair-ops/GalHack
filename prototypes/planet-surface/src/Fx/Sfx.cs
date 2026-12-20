@@ -12,7 +12,7 @@ namespace PlanetSurface.Fx;
 /// </summary>
 public partial class Sfx : Node3D
 {
-    public enum Sound { Dig, Ore, Clank, Place, Boom, Ping, Thunder }
+    public enum Sound { Dig, Ore, Clank, Place, Boom, Ping, Thunder, Dock, Undock }
 
     const int Rate = 22050;
     const int Voices = 10;
@@ -34,6 +34,7 @@ public partial class Sfx : Node3D
             {
                 [Sound.Dig] = Render(0.18f, Dig), [Sound.Ore] = Render(0.45f, Ore), [Sound.Clank] = Render(0.3f, Clank), [Sound.Place] = Render(0.22f, Place),
                 [Sound.Boom] = Render(1.1f, Boom), [Sound.Ping] = Render(0.8f, Ping), [Sound.Thunder] = Render(3.2f, Thunder),
+                [Sound.Dock] = Render(0.9f, Dock), [Sound.Undock] = Render(0.7f, Undock),
             };
         }
         _wind = Loop("Wind", _windClip);
@@ -79,8 +80,12 @@ public partial class Sfx : Node3D
     public float WindDb => _wind.VolumeDb;
     public float RainDb => _rain.VolumeDb;
 
+    /// <summary>How often each sound has played (tests).</summary>
+    public readonly int[] Played = new int[Enum.GetValues<Sound>().Length];
+
     public void Play(Sound sound, Vector3 at, float pitch = 1f, float volumeDb = 0f)
     {
+        Played[(int)sound]++;
         AudioStreamPlayer3D voice = _voices[_next];
         _next = (_next + 1) % Voices;
         voice.Stream = _clips[sound];
@@ -89,6 +94,9 @@ public partial class Sfx : Node3D
         voice.VolumeDb = volumeDb;
         voice.Play();
     }
+
+    /// <summary>A sound's clip.</summary>
+    public AudioStreamWav Clip(Sound sound) => _clips[sound];
 
     /// <summary>Peak and RMS level of each clip (0..1), so tests can catch a silent or clipping sound.</summary>
     public IEnumerable<(Sound sound, float peak, float rms, int clipped)> Levels()
@@ -182,6 +190,23 @@ public partial class Sfx : Node3D
     static float Thunder(float t, Noise n) =>
         n.White() * 0.9f * Mathf.Exp(-t * 30f)
         + n.LowPass(0.02f + 0.05f * Mathf.Exp(-t * 2f)) * 7f * Mathf.Exp(-t * 1.1f) * (0.7f + 0.3f * Mathf.Sin(Mathf.Tau * 1.3f * t));
+
+    /// <summary>A craft's clamps taking hold: a heavy thud through the deck, the hull's low ring, and the latch shutting a moment after.</summary>
+    static float Dock(float t, Noise n)
+    {
+        float latch = t - 0.17f;
+        return Mathf.Sin(Mathf.Tau * (70f - 30f * Mathf.Min(t, 0.5f)) * t) * 0.9f * Mathf.Exp(-t * 11f) + n.LowPass(0.2f) * 1.1f * Mathf.Exp(-t * 34f)
+            + (Mathf.Sin(Mathf.Tau * 187f * t) * 0.22f + Mathf.Sin(Mathf.Tau * 311f * t) * 0.14f + Mathf.Sin(Mathf.Tau * 468f * t) * 0.08f) * Mathf.Exp(-t * 6.5f)
+            + (latch < 0f ? 0f : (Mathf.Sin(Mathf.Tau * 415f * latch) * 0.3f + Mathf.Sin(Mathf.Tau * 1130f * latch) * 0.16f) * Mathf.Exp(-latch * 30f) + n.White() * 0.3f * Mathf.Exp(-latch * 130f));
+    }
+
+    /// <summary>The clamps letting go: the latch springs open, then a breath of pressure let out.</summary>
+    static float Undock(float t, Noise n)
+    {
+        float breath = t - 0.05f;
+        return (Mathf.Sin(Mathf.Tau * 360f * t) * 0.35f + Mathf.Sin(Mathf.Tau * 905f * t) * 0.18f) * Mathf.Exp(-t * 26f) + Mathf.Sin(Mathf.Tau * 95f * t) * 0.5f * Mathf.Exp(-t * 18f)
+            + (breath < 0f ? 0f : (n.White() * 0.2f + n.LowPass(0.35f) * 0.35f) * Mathf.Clamp(breath * 30f, 0f, 1f) * Mathf.Exp(-breath * 6f));
+    }
 
     /// <summary>Wind: low-passed noise with slow swells. Loops: the swell is a whole number of cycles.</summary>
     static float Wind(float t, Noise n) => n.LowPass(0.03f) * 4f * (0.7f + 0.3f * Mathf.Sin(Mathf.Tau * 0.5f * t));

@@ -228,13 +228,104 @@ public static class MemoryCensus
     }
 
     /// <summary>
+    /// What still holds each of these that should be gone, printed (<see cref="WhoHolds"/>). Weak handles in, and none of them made strong
+    /// in the caller: a scenario is an iterator, which keeps its locals, so one that looked for itself became the holder.
+    /// </summary>
+    public static void PrintHolders(IEnumerable<(string What, WeakReference Ref)> gone, Node tree)
+    {
+        foreach (var (what, at) in gone)
+            if (at.Target is { } o) GD.Print($"    {what} held by: {WhoHolds(o, tree)}");
+    }
+
+    /// <summary>
     /// What still reaches an object that should be gone: a path to it from every type's statics, or from under a node
     /// (the game's tree), as field names. Empty when nothing reaches it.
     /// </summary>
     public static string WhoHolds(object target, Node tree)
     {
         var walk = new HeapWalk { Track = true };
-        // Every assembly's statics (a WeakReference's target isn't followed: it doesn't hold).
+        foreach (var (name, root) in Roots(tree))
+        {
+            walk.From(root, name, everyNode: true);
+            if (walk.Path(target) is { } path) return path;
+        }
+        return "nothing walkable (a thread's stack, a task, or an engine callable's handle)";
+    }
+
+    /// <summary>
+    /// The pool's threads gone home (the runtime retires one idle for 20 s; 45 s at most, by the clock, with nothing given them to do),
+    /// then collected. Each keeps its own scratch while it lives, at the size its biggest job took it to: the meshers' and chunks' buffers (1 to 2 MB),
+    /// the route searches' tables (65,536 cells at most, about 5 MB), ArrayPool's arrays. No world's, and no walk reaches them. 37 threads (the most
+    /// seen, on 16 cores) held 383 MB of it at the worst, 10 MB each, usually 60 to 100 in all and no more from trip to trip, all gone as they
+    /// retired, so a level read with however many happened to be awake says how many they were, not what was left behind.
+    /// </summary>
+    public static IEnumerable<int> Rested()
+    {
+        Collect();
+        yield return 0;
+        Collect();
+        long before = GC.GetTotalMemory(false);
+        int threads = System.Threading.ThreadPool.ThreadCount;
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 45 && System.Threading.ThreadPool.ThreadCount > 0;) yield return 0;
+        Collect();
+        yield return 0;
+        Collect();
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"    (the pool's threads' own scratch: {threads} of them at {before / Mb:F0} MB managed, {System.Threading.ThreadPool.ThreadCount} at {GC.GetTotalMemory(false) / Mb:F0} MB)"));
+    }
+
+    /// <summary>The managed bytes reached from one holder.</summary>
+    public static long Reached(object root)
+    {
+        var walk = new HeapWalk();
+        walk.From(root);
+        return walk.Bytes;
+    }
+
+    /// <summary>Everything reached from every root, by type: the objects and their bytes (two taken apart say what a step left behind).</summary>
+    public static Dictionary<Type, (long Bytes, long Count)> ByType(Node tree, out Dictionary<string, int> kb)
+    {
+        var walk = new HeapWalk { ByType = new(), CountByType = new() };
+        kb = new(); // by the root each was first reached from, KB
+        foreach (var (name, root) in Roots(tree))
+        {
+            long before = walk.Bytes;
+            walk.From(root, name, everyNode: true);
+            string by = name.StartsWith("engine object") ? string.Join(' ', name.Split(' ').Take(3)) : name;
+            kb[by] = kb.GetValueOrDefault(by) + (int)((walk.Bytes - before) >> 10);
+        }
+        return walk.ByType.ToDictionary(kv => kv.Key, kv => (kv.Value, walk.CountByType[kv.Key]));
+    }
+
+    /// <summary>The types that grew or shrank most from one <see cref="ByType"/> to the next, and all of them together.</summary>
+    public static string Grown(Dictionary<Type, (long Bytes, long Count)> was, Dictionary<Type, (long Bytes, long Count)> now, int top = 14) =>
+        string.Create(CultureInfo.InvariantCulture, $"reached {now.Values.Sum(v => v.Bytes) / Mb:F1} MB ({(now.Values.Sum(v => v.Bytes) - was.Values.Sum(v => v.Bytes)) / Mb:+0.0;-0.0}): ")
+        + string.Join(", ", now.Keys.Union(was.Keys).Select(t => (Type: t, Bytes: now.GetValueOrDefault(t).Bytes - was.GetValueOrDefault(t).Bytes, Count: now.GetValueOrDefault(t).Count - was.GetValueOrDefault(t).Count))
+            .Where(d => d.Bytes != 0).OrderByDescending(d => Math.Abs(d.Bytes)).Take(top).Select(d => string.Create(CultureInfo.InvariantCulture, $"{Short(d.Type)} {d.Bytes / 1024.0:+0;-0} KB ({d.Count:+0;-0;0})")));
+
+    /// <summary>The nodes under each of a node's branches, two deep, by path (two taken apart say where nodes were left).</summary>
+    public static Dictionary<string, int> Branches(Node root, int deep = 4)
+    {
+        var count = new Dictionary<string, int>();
+        void Walk(Node n, string path, int depth)
+        {
+            string at = depth <= deep ? $"{path}/{(n.Name.ToString().Contains('@') ? n.GetType().Name : n.Name)}" : path;
+            count[at] = count.GetValueOrDefault(at) + 1;
+            foreach (Node k in n.GetChildren(true)) Walk(k, at, depth + 1);
+        }
+        Walk(root, "", 0);
+        return count;
+    }
+
+    public static string Grown(Dictionary<string, int> was, Dictionary<string, int> now, int top = 12) =>
+        string.Join(", ", now.Keys.Union(was.Keys).Select(k => (Key: k, By: now.GetValueOrDefault(k) - was.GetValueOrDefault(k))).Where(d => d.By != 0)
+            .OrderByDescending(d => Math.Abs(d.By)).Take(top).Select(d => $"{d.Key} {d.By:+0;-0}"));
+
+    /// <summary>
+    /// Where a walk of what is alive starts: every assembly's statics (a WeakReference's target isn't followed: it doesn't hold), the
+    /// tree, then every engine object's managed side still alive (the engine holds a handle to each, strong while it holds the object).
+    /// </summary>
+    static IEnumerable<(string Name, object Root)> Roots(Node tree)
+    {
         foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
         {
             Type[] types;
@@ -247,23 +338,15 @@ public static class MemoryCensus
                     if (f.IsLiteral || f.FieldType.IsPointer || f.FieldType.IsPrimitive) continue;
                     object v;
                     try { v = f.GetValue(null); } catch { continue; }
-                    if (v == null) continue;
-                    walk.From(v, $"static {t.Name}.{f.Name}", everyNode: true);
-                    if (walk.Path(target) is { } path) return path;
+                    if (v != null) yield return ($"static {t.Name}.{f.Name}", v);
                 }
             }
         }
-        walk.From(tree, tree.Name, everyNode: true);
-        if (walk.Path(target) is { } inTree) return inTree;
-        // Every engine object's managed side still alive: the engine holds a handle to each, strong while it holds the object.
+        yield return (tree.Name, tree);
         if (typeof(GodotObject).Assembly.GetType("Godot.DisposablesTracker")?.GetField("GodotObjectInstances", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null) is IDictionary all)
             foreach (object key in all.Keys)
                 if (key is WeakReference<GodotObject> w && w.TryGetTarget(out GodotObject g))
-                {
-                    walk.From(g, $"engine object {g.GetType().Name} {(GodotObject.IsInstanceValid(g) ? g.GetInstanceId().ToString() : "(freed)")}", everyNode: true);
-                    if (walk.Path(target) is { } path) return path;
-                }
-        return "nothing walkable (a thread's stack, a task, or an engine callable's handle)";
+                    yield return ($"engine object {g.GetType().Name} {(GodotObject.IsInstanceValid(g) ? g.GetInstanceId().ToString() : "(freed)")}", g);
     }
 }
 
@@ -283,6 +366,9 @@ public sealed class HeapWalk
 
     /// <summary>When set, the bytes reached by type.</summary>
     public Dictionary<Type, long> ByType;
+
+    /// <summary>When set (with <see cref="ByType"/>), the objects reached by type.</summary>
+    public Dictionary<Type, long> CountByType;
 
     /// <summary>Keep where each object was reached from (<see cref="Path"/>).</summary>
     public bool Track;
@@ -331,6 +417,10 @@ public sealed class HeapWalk
                 try { v = f.GetValue(o); } catch { continue; }
                 Into(stack, o, f.Name, v);
             }
+            // A weak table holds each value for as long as its key lives, by a handle no field shows.
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(ConditionalWeakTable<,>))
+                foreach (object entry in (IEnumerable)o)
+                    Into(stack, o, "weak value", entry.GetType().GetProperty("Value").GetValue(entry));
         }
     }
 
@@ -363,7 +453,7 @@ public sealed class HeapWalk
         Count++;
         long size = SizeOf(o);
         Bytes += size;
-        if (ByType != null) { Type t = o.GetType(); ByType[t] = ByType.GetValueOrDefault(t) + size; }
+        if (ByType != null) { Type t = o.GetType(); ByType[t] = ByType.GetValueOrDefault(t) + size; if (CountByType != null) CountByType[t] = CountByType.GetValueOrDefault(t) + 1; }
         return true;
     }
 

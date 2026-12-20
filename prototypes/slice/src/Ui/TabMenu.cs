@@ -104,8 +104,9 @@ public partial class TabMenu : CanvasLayer
         if (!IsOpen) return;
         Root.Visible = false;
         Tiles.Visible = false;
-        Root.Gui.DragId = null;
-        Root.Blueprints?.CloseSave();
+        Root.Gui.Shut();
+        Root.Blueprints?.Shut();
+        Root.Core.Shut();
         Game.CloseContainer();
         Sounded?.Invoke("close");
     }

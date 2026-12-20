@@ -79,7 +79,7 @@ public static class Derelicts
 
     /// <summary>The wrecks of an orbit's places (<see cref="Over"/>), built: those over its world, the rest lying in other zones.</summary>
     public static List<DerelictPlan> Plan(PoiLibrary library, List<OrbitPoi> places, GlobeMap globe, double atmosphereRadius,
-        OrbitRules rules, Catalogue catalogue, ItemCatalogue items)
+        OrbitRules rules, Catalogue catalogue, ItemCatalogue items, Slice.Places.Decor decor)
     {
         var plans = new List<DerelictPlan>();
         foreach (OrbitPoi poi in places)
@@ -91,7 +91,7 @@ public static class Derelicts
             double x = poi.Bearing / 360.0 * globe.Width, z = (90 - latitude) / 180 * globe.Height;
             float above = Altitude(poi, rules.Wrecks);
             N.Vector3 centre = globe.Direction(x, z) * (float)(atmosphereRadius + above);
-            List<DerelictPlan> pieces = poi.Site.Hull != null && library.Sites.TryGetValue(poi.Site.Hull, out SiteDef hull) ? Capital(library, hull, poi, catalogue, items, rules) : poi.Site.Kind switch
+            List<DerelictPlan> pieces = poi.Site.Hull != null && library.Sites.TryGetValue(poi.Site.Hull, out SiteDef hull) ? Capital(library, hull, poi, catalogue, items, rules, decor) : poi.Site.Kind switch
             {
                 "field" when poi.Site.Id.Contains("pod") => Pods(rng, poi, catalogue),
                 "field" => Field(rng, poi, catalogue),
@@ -150,14 +150,14 @@ public static class Derelicts
     /// dressed and lit, damaged as its state says, no core; its pieces float apart as the break left them. Its holds
     /// carry a few rolls of its salvage grade.
     /// </summary>
-    static List<DerelictPlan> Capital(PoiLibrary library, SiteDef site, OrbitPoi poi, Catalogue catalogue, ItemCatalogue items, OrbitRules rules)
+    static List<DerelictPlan> Capital(PoiLibrary library, SiteDef site, OrbitPoi poi, Catalogue catalogue, ItemCatalogue items, OrbitRules rules, Slice.Places.Decor decor)
     {
         SitePart part = site.Parts[0];
         CapitalHull.HullPlan plan = CapitalHull.Plan(library.Kits[site.Style], WorldProfile.Parse(part.Arg("tech", "mid")), CapitalHull.SpecOf(part), poi.Seed);
         var pieces = new List<DerelictPlan>();
         var rng = new Rng(Hash.Of(poi.Seed, 0x17));
         N.Vector3 first = plan.Pieces[0].Origin;
-        List<Slice.Places.HullVessel.Result> built = Slice.Places.Hulks.Build(plan, catalogue, poi.State, poi.Seed, Slice.Places.Decor.Shared.Poi);
+        List<Slice.Places.HullVessel.Result> built = Slice.Places.Hulks.Build(plan, catalogue, poi.State, poi.Seed, decor);
         for (int i = 0; i < built.Count; i++)
         {
             Slice.Places.HullVessel.Result hull = built[i];

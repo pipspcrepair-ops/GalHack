@@ -126,7 +126,7 @@ public sealed class YouSection : IMenuSection
             var rect = new Rect2(c + new Vector2((i + 2) * (tabW + 6), 0), new Vector2(tabW, 36));
             if (g.Tab($"stab:{t.Key}", rect, HudLayout.Fit(UiTheme.Label, 18, t.Title, rect.Size.X - 14), _tab == t.Key, C.Holo)) _tab = t.Key;
             // Drop on a tab to send items to that container; hover over it with something held to open it.
-            if (g.DropTarget($"stab:{t.Key}", rect, out object onTab) && onTab is SlotRef carried) Slots.Drop(_game, carried, t.Grid, -1);
+            if (g.DropTarget($"stab:{t.Key}", rect, out object onTab) && onTab is SlotRef carried) Slots.Drop(g, _game, carried, t.Grid, -1);
             if (g.Drawing) { }
             else if (g.DragOver(rect) && _tab != t.Key)
             {

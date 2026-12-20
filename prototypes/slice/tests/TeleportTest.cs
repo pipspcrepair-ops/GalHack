@@ -189,7 +189,7 @@ public partial class TeleportTest : FocusScene
     /// <summary>Waits a send through and checks it arrived standing on the pad (the structure given, or any).</summary>
     IEnumerable<int> Arrived(Jump j, Vessel at, Int3 cell, string what)
     {
-        for (int i = 0; i < 60 * 240 && j.Running; i++) yield return 0;
+        foreach (int x in Harness.Jumping(j)) yield return x;
         foreach (int x in _drive.Wait(90)) yield return x;
         Vessel on = A.Body.Aboard;
         float off = on == null ? float.MaxValue : Off(A.Body, on, cell);

@@ -71,6 +71,9 @@ public sealed class DeviceMesh
         return mesh._faces;
     }
 
+    /// <summary>What keeps them, for its bytes to be counted (tests).</summary>
+    public static object Held => Made;
+
     /// <summary>How many looks are kept, and their vertices (tests).</summary>
     public static (int Looks, int Vertices) Kept() { lock (Known) return (Made.Count, _held); }
 }

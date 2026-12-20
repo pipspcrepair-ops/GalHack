@@ -171,7 +171,7 @@ public sealed class PlaceFauna
             if (byIndex.TryGetValue(d.ModuleB, out PoiRoom pb)) pb.Doors.Add((mid, -outOfChild));
         }
         // A crashed capital hulk's inside is its vessel, lying in the hollow: its holds, engine rooms and decks.
-        if (hull != null && HullSpace.Of(inst) is { } vessel) plan.Rooms.AddRange(vessel.Rooms(layout.Modules.Count));
+        if (hull != null && HullSpace.Of(inst, memory.Decor) is { } vessel) plan.Rooms.AddRange(vessel.Rooms(layout.Modules.Count));
         plan.Kept = KeptBy(inst, plan.Holder);
         PoiPopulation pop;
         lock (deep.Lock) pop = PoiFauna.Populate(plan, deep.Fauna, deep.Data.Deep);
@@ -365,12 +365,12 @@ public sealed class PlaceFauna
     /// <summary>A place's cells as its creatures meet them, and their bounds (max exclusive): its blocks, and a crashed hulk's vessel where it lies (out past the place's grid, the ground).</summary>
     public readonly record struct Cells(Func<int, int, int, bool> Solid, Vector3I Min, Vector3I Max);
 
-    public static Cells CellsOf(PoiInstance inst)
+    public static Cells CellsOf(PoiInstance inst, Decor decor)
     {
         BlockGrid g = inst.Blocks;
         var min = new Vector3I(g.Min.X, g.Min.Y, g.Min.Z);
         var max = new Vector3I(g.Min.X + g.Size.X, g.Min.Y + g.Size.Y, g.Min.Z + g.Size.Z);
-        if (HullSpace.Of(inst) is not { } hull) return new Cells((x, y, z) => Solid(inst, x, y, z), min, max);
+        if (HullSpace.Of(inst, decor) is not { } hull) return new Cells((x, y, z) => Solid(inst, x, y, z), min, max);
         return new Cells((x, y, z) => hull.Cell(x, y, z) ?? (g.InBounds(new PInt3(x, y, z)) ? Solid(inst, x, y, z) : y <= Assembler.GroundY),
             new Vector3I(Math.Min(min.X, hull.Min.X), Math.Min(min.Y, hull.Min.Y), Math.Min(min.Z, hull.Min.Z)),
             new Vector3I(Math.Max(max.X, hull.Max.X), Math.Max(max.Y, hull.Max.Y), Math.Max(max.Z, hull.Max.Z)));
@@ -381,9 +381,9 @@ public sealed class PlaceFauna
     /// a floor and the earth, a solid cell (open air flooded from the sky, the way in and every room, six ways). Whoever
     /// lives in a place can come out of it where you can see them.
     /// </summary>
-    public static Func<Creature, bool> Reach(PoiInstance inst, PoiPlan plan)
+    public static Func<Creature, bool> Reach(PoiInstance inst, PoiPlan plan, Decor decor)
     {
-        Cells cells = CellsOf(inst);
+        Cells cells = CellsOf(inst, decor);
         PInt3 min = new(cells.Min.X, cells.Min.Y, cells.Min.Z), size = new(cells.Max.X - min.X, cells.Max.Y - min.Y, cells.Max.Z - min.Z);
         // The test holds only the cells reached: the flood's stack and the place's cells go once it is done (a test kept them,
         // up to 256 MB a world's places, T1.8).
@@ -443,7 +443,7 @@ public sealed class PlaceFauna
     {
         PoiInstance inst = m.Inst;
         BlockGrid g = inst.Blocks;
-        Cells cells = CellsOf(inst);
+        Cells cells = CellsOf(inst, m.Decor);
         return new BlockSpace(cells.Solid, cells.Min, cells.Max)
         {
             Slope = (x, y, z) =>
@@ -481,13 +481,13 @@ public sealed class PlaceFauna
         PlanetSurface.World.PlanetWorld planet = deep.Planet;
         var terrain = new WTerrain((x, z) => planet.Terrain.Natural(o.X + x, o.Z + z) - o.Y, half);
         var sim = new WildSim(deep.Data, terrain, new WNav(terrain.HalfSize, 3f)) { SpaceNav = deep.Paths, Made = deep.Made };
-        Cells cells = CellsOf(inst);
+        Cells cells = CellsOf(inst, memory.Decor);
         _cells = new SolidCells(inst, cells);
         var space = new BlockSpace(_cells.Get, cells.Min, cells.Max) { Slope = _cells.Slope, Parts = PlaceParts.Of(memory) };
         // Each one's ID from its place's and its slot in the place's population.
         ulong site = memory.Site.Id;
         lock (deep.Lock) sim.Generate(n => Slice.Game.Seeds.Seed(world, site, Slice.Game.Roll.Creature, n), () => PoiFauna.Spawn(sim, Population, space, Fair(deep, seen, planet, o, space)));
-        _reaches = Reach(inst, Rooms);
+        _reaches = Reach(inst, Rooms, memory.Decor);
         CullUnreached(sim, _reaches);
         Sim = sim;
         // Those that would have appeared in your sight wait, and are put down once they can be unseen.

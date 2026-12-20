@@ -263,7 +263,7 @@ public partial class GalaxyTest : Node
         for (int i = 0; i < 64 && met.Count < 3; i++)
         {
             ulong at = (ulong)rng.NextInt64();
-            foreach (var site in Derelicts.Plan(WorldChoice.Library, PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, at), map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).GroupBy(p => p.SiteKey))
+            foreach (var site in Derelicts.Plan(WorldChoice.Library, PoiGenerator.Gen.OrbitPlacement.Place(WorldChoice.Library, at), map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items, Slice.Places.Decor.Shared).GroupBy(p => p.SiteKey))
             {
                 var hold = new GalHack.Items.Bill();
                 foreach (DerelictPlan piece in site) hold.Add(piece.Loot);

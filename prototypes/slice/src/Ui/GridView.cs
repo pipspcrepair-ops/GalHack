@@ -13,31 +13,32 @@ namespace Slice.Ui;
 /// <summary>
 /// What is selected in the menu, in one grid: Ctrl+click adds or removes a stack, Shift+click selects
 /// the range from the last click, Ctrl+A selects everything the grid shows (so a text filter limits it).
-/// Dragging one selected stack drags them all.
+/// Dragging one selected stack drags them all. A panel's own (<see cref="Gui.Picks"/>), so a grid is held no longer than the panel shows it:
+/// one kept past that held its storage, and through it the whole world or game left behind.
 /// </summary>
-public static class Selection
+public sealed class Selection
 {
-    public static ItemGrid Grid { get; private set; }
-    public static readonly HashSet<int> Slots = new();
-    public static int Anchor = -1;
+    public ItemGrid Grid { get; private set; }
+    public readonly HashSet<int> Slots = new();
+    public int Anchor = -1;
 
-    public static bool Has(ItemGrid grid, int index) => Grid == grid && Slots.Contains(index);
+    public bool Has(ItemGrid grid, int index) => Grid == grid && Slots.Contains(index);
 
-    public static void Clear()
+    public void Clear()
     {
         Grid = null;
         Slots.Clear();
         Anchor = -1;
     }
 
-    static void Own(ItemGrid grid)
+    void Own(ItemGrid grid)
     {
         if (Grid == grid) return;
         Slots.Clear();
         Grid = grid;
     }
 
-    public static void Set(ItemGrid grid, int index)
+    public void Set(ItemGrid grid, int index)
     {
         Own(grid);
         Slots.Clear();
@@ -45,7 +46,7 @@ public static class Selection
         Anchor = index;
     }
 
-    public static void Toggle(ItemGrid grid, int index)
+    public void Toggle(ItemGrid grid, int index)
     {
         Own(grid);
         if (!Slots.Remove(index)) Slots.Add(index);
@@ -53,7 +54,7 @@ public static class Selection
     }
 
     /// <summary>From the anchor to a slot, in the order the grid shows its stacks (empty slots don't count).</summary>
-    public static void Range(ItemGrid grid, int index, IReadOnlyList<int> shown)
+    public void Range(ItemGrid grid, int index, IReadOnlyList<int> shown)
     {
         Own(grid);
         var order = shown.ToList();
@@ -64,7 +65,7 @@ public static class Selection
     }
 
     /// <summary>Every stack the grid shows.</summary>
-    public static void All(ItemGrid grid, IReadOnlyList<int> shown)
+    public void All(ItemGrid grid, IReadOnlyList<int> shown)
     {
         Own(grid);
         Slots.Clear();
@@ -74,8 +75,43 @@ public static class Selection
     }
 
     /// <summary>The selected slots that still hold something, in slot order.</summary>
-    public static List<int> Live(ItemGrid grid) =>
+    public List<int> Live(ItemGrid grid) =>
         Grid != grid ? new List<int>() : Slots.Where(i => i < grid.Count && !grid[i].IsEmpty).OrderBy(i => i).ToList();
+
+    // The grid being laid out and what it shows (for range selection), and the grid the pointer is over (for Ctrl+A).
+    ItemGrid _laid, _hover;
+    IReadOnlyList<int> _laidShown, _hoverShown;
+
+    // The last click, for double clicks.
+    ItemGrid _clickGrid;
+    int _clickIndex = -1;
+    double _clickAt = -10;
+
+    /// <summary>A grid laid out, showing these of its slots; under the pointer, it is the one Ctrl+A takes.</summary>
+    public void Laid(ItemGrid grid, IReadOnlyList<int> shown, bool under)
+    {
+        (_laid, _laidShown) = (grid, shown);
+        if (under) (_hover, _hoverShown) = (grid, shown);
+    }
+
+    /// <summary>What the grid shows, or every slot of one never laid out.</summary>
+    public IReadOnlyList<int> ShownOf(ItemGrid grid) => _laid == grid && _laidShown != null ? _laidShown : Enumerable.Range(0, grid.Count).ToList();
+
+    /// <summary>A slot clicked; true for the second of a double click.</summary>
+    public bool Clicked(ItemGrid grid, int index, double now, bool plain)
+    {
+        bool twice = _clickGrid == grid && _clickIndex == index && now - _clickAt < 0.45 && plain;
+        (_clickGrid, _clickIndex, _clickAt) = (grid, index, twice ? -10 : now);
+        return twice;
+    }
+
+    /// <summary>Ctrl+A: selects every stack the grid under the pointer shows (a text filter limits it).</summary>
+    public bool SelectAll()
+    {
+        if (_hover == null) return false;
+        All(_hover, _hoverShown);
+        return Slots.Count > 0;
+    }
 }
 
 /// <summary>
@@ -93,25 +129,6 @@ public static class Selection
 public static class Slots
 {
     static Palette C => UiTheme.Colors;
-
-    // The grid being laid out and what it shows (for range selection), and the grid the pointer is over (for Ctrl+A).
-    static ItemGrid _shownGrid;
-    static IReadOnlyList<int> _shown;
-    public static ItemGrid HoverGrid { get; private set; }
-    public static IReadOnlyList<int> HoverShown { get; private set; }
-
-    // The last click, for double clicks.
-    static ItemGrid _clickGrid;
-    static int _clickIndex = -1;
-    static double _clickAt = -10;
-
-    /// <summary>Ctrl+A: selects every stack the grid under the pointer shows (a text filter limits it).</summary>
-    public static bool SelectAll()
-    {
-        if (HoverGrid == null) return false;
-        Selection.All(HoverGrid, HoverShown);
-        return Selection.Slots.Count > 0;
-    }
 
     /// <summary>
     /// One slot: drag it to move its stack (onto another slot, another grid, a storage tab, or out of
@@ -135,7 +152,7 @@ public static class Slots
             label = shown.ShortName;
             count = s.Count > 1 ? s.Count.ToString() : "";
         }
-        bool picked = Selection.Has(grid, index);
+        bool picked = g.Picks.Has(grid, index);
         if (g.Drawing)
         {
             g.Fill(r, g.Back(new Color(C.Glass, 0.9f)));
@@ -148,13 +165,13 @@ public static class Slots
             int n = s.Block != null ? 0 : s.Count;
             g.SetTip(r, () => Tooltips.For(game, shown, n));
         }
-        List<int> live = picked ? Selection.Live(grid) : null;
+        List<int> live = picked ? g.Picks.Live(grid) : null;
         object payload = s.IsEmpty ? null : new SlotRef(grid, index, Math.Max(1, s.Count)) { Group = live is { Count: > 1 } ? live : null };
         if (g.Draggable(id, r, payload, label, tone)) Click(g, game, grid, index, other);
         if (g.RightClick(id, r) && grid.Split(index)) g.Sound = "drop";
         if (g.DropTarget(id, r, out object dropped))
         {
-            if (dropped is SlotRef from) Drop(game, from, grid, index);
+            if (dropped is SlotRef from) Drop(g, game, from, grid, index);
             else if (dropped is BlockRef block && game.Mode == GameMode.Creative && grid == game.Pack.Grid && index < grid.Toolbar) grid.SetBlock(index, block.BlockId);
         }
     }
@@ -184,29 +201,24 @@ public static class Slots
 
     static void Click(Gui g, Game.Game game, ItemGrid grid, int index, ItemGrid other)
     {
-        double now = g.Clock();
-        bool twice = _clickGrid == grid && _clickIndex == index && now - _clickAt < 0.45 && !g.Ctrl && !g.Shift;
-        _clickGrid = grid;
-        _clickIndex = index;
-        _clickAt = twice ? -10 : now;
-        if (twice)
+        if (g.Picks.Clicked(grid, index, g.Clock(), plain: !g.Ctrl && !g.Shift))
         {
-            SendAcross(game, grid, index, other ?? grid);
+            SendAcross(g, game, grid, index, other ?? grid);
             g.Sound = "drop";
             return;
         }
-        if (g.Ctrl) Selection.Toggle(grid, index);
-        else if (g.Shift) Selection.Range(grid, index, _shownGrid == grid && _shown != null ? _shown : Enumerable.Range(0, grid.Count).ToList());
-        else Selection.Set(grid, index);
+        if (g.Ctrl) g.Picks.Toggle(grid, index);
+        else if (g.Shift) g.Picks.Range(grid, index, g.Picks.ShownOf(grid));
+        else g.Picks.Set(grid, index);
     }
 
     /// <summary>Double-click: the stack (or every selected stack, if it is one of them) goes across to the other grid.</summary>
-    public static void SendAcross(Game.Game game, ItemGrid grid, int index, ItemGrid to)
+    public static void SendAcross(Gui g, Game.Game game, ItemGrid grid, int index, ItemGrid to)
     {
-        List<int> live = Selection.Has(grid, index) ? Selection.Live(grid) : null;
+        List<int> live = g.Picks.Has(grid, index) ? g.Picks.Live(grid) : null;
         var from = live is { Count: > 1 } ? live : new List<int> { index };
         SendStacks(game, grid, from, to, int.MaxValue);
-        Selection.Clear();
+        g.Picks.Clear();
     }
 
     /// <summary>
@@ -232,25 +244,25 @@ public static class Slots
     /// Something dragged was let go on a slot (or, with <paramref name="index"/> -1, on a storage tab):
     /// the whole stack, the chosen amount, or the whole selection.
     /// </summary>
-    public static void Drop(Game.Game game, SlotRef from, ItemGrid grid, int index)
+    public static void Drop(Gui g, Game.Game game, SlotRef from, ItemGrid grid, int index)
     {
         if (from.Group is { Count: > 1 } group && (index < 0 || from.Grid != grid))
         {
             SendStacks(game, from.Grid, group, grid, int.MaxValue);
-            Selection.Clear();
+            g.Picks.Clear();
             return;
         }
         if (index < 0)
         {
             if (from.Grid != grid) SendStacks(game, from.Grid, new[] { from.Index }, grid, from.Amount);
-            Selection.Clear();
+            g.Picks.Clear();
             return;
         }
         int want = Math.Min(from.Amount, from.Grid[from.Index].Count);
         int moved = ItemGrid.Move(from.Grid, from.Index, grid, index, from.Amount);
         if (from.Grid != grid && moved < want)
             game.Say($"{grid.Name.ToUpperInvariant()} FULL · {moved}/{want} MOVED", Tones.Caution);
-        Selection.Clear();
+        g.Picks.Clear();
     }
 
     public static string Short(string name) => name.Length <= 9 ? name.ToUpperInvariant() : name[..9].ToUpperInvariant();
@@ -265,13 +277,7 @@ public static class Slots
         int rows = Math.Max(1, (int)((area.Size.Y + 6) / (cell + 6)));
         IReadOnlyList<int> shown = view?.Visible(grid, first, count);
         shown ??= Enumerable.Range(first, Math.Max(0, Math.Min(count, grid.Count - first))).ToList();
-        if (!g.Drawing && g.Over(area.Grow(2)))
-        {
-            HoverGrid = grid;
-            HoverShown = shown;
-        }
-        _shownGrid = grid;
-        _shown = shown;
+        g.Picks.Laid(grid, shown, under: !g.Drawing && g.Over(area.Grow(2)));
         int total = shown.Count;
         for (int k = 0; k < columns * rows; k++)
         {

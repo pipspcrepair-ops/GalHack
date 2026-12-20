@@ -346,7 +346,7 @@ public partial class FarMoonTest : Node
         if (!Check(no == null, $"the warp to {Charts.Tidy(to.Name)} spools ({no})")) yield break;
         SurfaceZone was = _game.Zone;
         Slice.Orbit.Jump j = Flight.Jumping;
-        for (int i = 0; i < 60 * 240 && j.Running; i++)
+        foreach (int x in Harness.Jumping(j))
         {
             if (_game.Zone != was)
             {

@@ -79,6 +79,12 @@ public static class UiTheme
     public static Font Display3D => _display3D ??= Emboldened(LoadFont(FontPath("Michroma/Michroma-Regular.ttf"), msdf: true));
     public static Font Label3D => _label3D ??= Weighted(LoadFont(FontPath("Oxanium/Oxanium-Variable.ttf"), msdf: true), 700);
 
+    /// <summary>Reads every face now. A host calls it once its fonts are in place, so a font that can't be read stops the run at the start, not at the first draw.</summary>
+    public static void Preload()
+    {
+        _ = (Display, Label, Heavy, Body, Mono, Display3D, Label3D);
+    }
+
     // Type sizes for a screen roughly 1280 px wide seen from arm's length. Large on purpose.
     public const int SizeTitle = 40, SizeHeading = 30, SizeLabel = 26, SizeSmall = 20, SizeBig = 56;
 
@@ -88,11 +94,31 @@ public static class UiTheme
 
     static string FontPath(string file) => FontRoot.TrimEnd('/', '\\') + "/" + file;
 
+    /// <summary>
+    /// What a host adds to a font failure: where its fonts come from, as it knows it (the slice names the pack it mounted
+    /// and whether the file is still there). Set before anything draws.
+    /// </summary>
+    public static System.Func<string> FontSource { get; set; }
+
+    /// <summary>A font that can't be read ends the run (exit 1) as it throws. Only a test that probes the failure itself turns this off.</summary>
+    public static bool StopOnFontFailure { get; set; } = true;
+
+    /// <summary>
+    /// Reads a face. A file that can't be opened, has no bytes, or holds no face Godot reads stops the run, naming its path
+    /// and what Godot said: never a quiet fall back to the engine's plain face (the owner's screenshot, 18 Dec).
+    /// </summary>
     public static FontFile LoadFont(string path, bool msdf = false)
     {
+        byte[] bytes = null;
+        using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Read))
+        {
+            if (file == null) throw FontFailed(path, $"it will not open ({FileAccess.GetOpenError()})");
+            bytes = file.GetBuffer((long)file.GetLength());
+        }
+        if (bytes == null || bytes.Length == 0) throw FontFailed(path, "it has no bytes");
         var font = new FontFile
         {
-            Data = FileAccess.GetFileAsBytes(path),
+            Data = bytes,
             Antialiasing = TextServer.FontAntialiasing.Gray,
             Hinting = TextServer.Hinting.Light,
             GenerateMipmaps = msdf,
@@ -103,7 +129,19 @@ public static class UiTheme
             font.MsdfPixelRange = 12;
             font.MsdfSize = 64;
         }
+        if (font.GetFaceCount() < 1 || !font.HasChar('A')) throw FontFailed(path, $"its {bytes.Length} bytes hold no face Godot reads");
         return font;
+    }
+
+    static System.Exception FontFailed(string path, string what)
+    {
+        string source = "";
+        try { source = FontSource?.Invoke() is { Length: > 0 } s ? " " + s : ""; } catch (System.Exception e) { source = " (" + e.Message + ")"; }
+        string message = $"font {path}: {what}.{source}";
+        GD.PushError(message);
+        GD.PrintErr(message);
+        if (StopOnFontFailure) (Engine.GetMainLoop() as SceneTree)?.Quit(1);
+        return new System.IO.FileLoadException(message, path);
     }
 
     /// <summary>Michroma has one (light) weight; chunky screens want it heavier.</summary>

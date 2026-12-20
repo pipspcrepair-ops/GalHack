@@ -39,6 +39,9 @@ public partial class SurfaceZone : Node3D
     /// </summary>
     public readonly PlanetSurface.World.Generation Generation = new();
 
+    /// <summary>The decorations library its places and wrecks are dressed from, with the looks made for it.</summary>
+    public readonly Slice.Places.Decor Decor = new(Slice.Places.Decor.Shared);
+
     /// <summary>What the ore scanner has counted left in each ore body near (DepositFinder), recounted only once the ground round it is dug.</summary>
     internal readonly Dictionary<(int, int, int), (ulong[][] Masks, int Left)> OreLeft = new();
 
@@ -805,6 +808,7 @@ public partial class SurfaceZone : Node3D
         {
             v.TickPower(clock, (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers); // Creative's free power is the player's own: others burn theirs
             v.TickAir(clock);
+            v.TickDock();
         }
         for (int i = 0; i < Vessels.Count; i++) Vessels[i].Turrets.Tick((float)Math.Min(step, 0.1), Arms); // (by index: what a shot breaks away joins the list)
         Shields.Tick();

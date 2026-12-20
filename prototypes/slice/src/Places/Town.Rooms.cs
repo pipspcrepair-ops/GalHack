@@ -61,7 +61,7 @@ public sealed partial class Town
             _own.Add(null);
         }
         if (m.Rooms == null) return;
-        Decor decor = Decor.Shared;
+        Decor decor = m.Decor;
         var tags = m.Inst.Family.Tags;
         bool shop = tags.Contains("shop") || tags.Contains("market") || tags.Contains("trade") || tags.Contains("settlement");
         var reach = Spots.Count > 0 ? _nav.Reachable(Spots[0].Cell) : new HashSet<PInt3>();

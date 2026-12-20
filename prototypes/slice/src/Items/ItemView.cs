@@ -117,7 +117,10 @@ public sealed class ItemView
 
     // ---- Grids ---------------------------------------------------------------------------------
 
-    (ItemGrid grid, int version, int changes, int first, int count) _key;
+    // The grid last listed, by name only: a view outlives what it listed (it is kept by key for the whole session), and a container held
+    // here kept its world, or the game left for a new one, in memory.
+    readonly WeakReference<ItemGrid> _listed = new(null);
+    (int version, int changes, int first, int count) _key;
     List<int> _visible = new();
 
     /// <summary>
@@ -128,8 +131,8 @@ public sealed class ItemView
     public IReadOnlyList<int> Visible(ItemGrid grid, int first = 0, int count = int.MaxValue)
     {
         grid.Reconcile();
-        var key = (grid, grid.Version, _changes, first, count);
-        if (key == _key) return _visible;
+        var key = (grid.Version, _changes, first, count);
+        if (key == _key && _listed.TryGetTarget(out ItemGrid listed) && listed == grid) return _visible;
         int end = (int)Math.Min(grid.Count, (long)first + count);
         var list = new List<int>(Math.Max(0, end - first));
         if (!Filtering && _sort == ItemSort.Slot)
@@ -153,6 +156,7 @@ public sealed class ItemView
         }
         _visible = list;
         _key = key;
+        _listed.SetTarget(grid);
         return _visible;
     }
 
