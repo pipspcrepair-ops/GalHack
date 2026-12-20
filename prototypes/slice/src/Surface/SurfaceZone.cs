@@ -802,6 +802,7 @@ public partial class SurfaceZone : Node3D
         {
             v.TickPower(clock, (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers); // Creative's free power is the player's own: others burn theirs
             v.TickAir(clock);
+            v.TickDock();
         }
     }
 

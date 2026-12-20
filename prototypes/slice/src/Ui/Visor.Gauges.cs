@@ -13,7 +13,7 @@ namespace Slice.Ui;
 public readonly record struct Gauge(string Label, string Value, double? Share, Color Tone, bool Warned, bool Harmed, bool Low = false);
 
 /// <summary>The icons of the visor's icon rows and the structure's toolbar, each drawn by code.</summary>
-public enum HudIcon { HelmetShut, HelmetOpen, Vacuum, Core, Power, Gravity, Atmosphere, ThrustersPassive, ThrustersActive, Spotlight, Gun, Turret, Scanner, Shield, Fabricator, Drill, Laser, Harvester }
+public enum HudIcon { HelmetShut, HelmetOpen, Vacuum, Core, Power, Gravity, Atmosphere, ThrustersPassive, ThrustersActive, Spotlight, Gun, Turret, Scanner, Shield, Fabricator, Drill, Laser, Harvester, Docked }
 
 /// <summary>An icon in a row: lit (on) or dim, in its tone.</summary>
 public readonly record struct IconState(HudIcon Icon, bool On, Color Tone);
@@ -115,8 +115,8 @@ public partial class Visor
 
     /// <summary>
     /// The structure's icon row, right to left (mirroring the sleeper's): power, gravity, active air, and its thrusters, passive
-    /// (flight assist on: they hold it fixed) or active (assist off: they fire only when told). Dim where it is off or there is
-    /// none (a base has no thrusters).
+    /// (flight assist on: they hold it fixed) or active (assist off: they fire only when told), and docked to another structure (F70). Dim
+    /// where it is off or there is none (a base has no thrusters).
     /// </summary>
     public IconState[] StructureIcons(Vessel v) => new[]
     {
@@ -124,6 +124,7 @@ public partial class Visor
         new IconState(HudIcon.Gravity, v.Structure.GravityOn, v.Body.Core?.On == true ? C.Holo : C.Danger), // switched on and not holding: lit in danger
         new IconState(HudIcon.Atmosphere, Game.Suit.HoldsAir(v), C.Holo),
         new IconState(v.Flight?.Assisted == false ? HudIcon.ThrustersActive : HudIcon.ThrustersPassive, v.Flight != null, C.Accent),
+        new IconState(HudIcon.Docked, v.Docked, C.Good),
     };
 
     // ---- Drawing them --------------------------------------------------------------------------
@@ -247,6 +248,15 @@ public partial class Visor
                 Ring(-5, 4, 5);
                 Ring(6, 5, 4);
                 Ring(1, -6, 4);
+                break;
+            case HudIcon.Docked:
+                // A craft held by its two clamps on the deck under it.
+                _hud.DrawColoredPolygon(new[] { P(-5, -11), P(5, -11), P(9, -4), P(9, 1), P(-9, 1), P(-9, -4) }, ink);
+                Line(-6, 1, -6, 7);
+                Line(6, 1, 6, 7);
+                Line(-9, 7, -3, 7);
+                Line(3, 7, 9, 7);
+                Line(-12, 11, 12, 11);
                 break;
             case HudIcon.ThrustersPassive:
                 // A nozzle, then the hull held between two opposed pushes.

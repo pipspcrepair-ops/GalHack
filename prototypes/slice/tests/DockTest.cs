@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using PlanetSurface.Fx;
+using Slice.Game;
+using Slice.Ui;
+using Slice.Vessels;
+using static GalHack.Testing.Checks;
+using Int3 = GalHack.Structures.Int3;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// Docking shows and sounds (F70), on a fresh random world: a scout, flown by its pilot's keys, is let down onto a base's deck. Once its
+/// gear holds there the docked icon lights at its controls and its clamps are heard, once; lifted off, the icon goes dark and they are
+/// heard letting go, once. A craft put down docked already shows it without a sound, and one landed on the ground is not docked.
+///
+/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/DockTest.tscn
+/// (windowed with -Extra '--shots=DIR' it saves the docked craft's view there, and the two sounds as WAVs.)
+/// </summary>
+public partial class DockTest : Node
+{
+    Game.Game _game;
+    Driver _drive;
+    IEnumerator<int> _run;
+    string _shots;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    public override void _Ready()
+    {
+        ProcessPhysicsPriority = 100;
+        _shots = OS.GetCmdlineUserArgs().Where(a => a.StartsWith("--shots=")).Select(a => a["--shots=".Length..]).FirstOrDefault();
+        if (_shots != null) System.IO.Directory.CreateDirectory(_shots);
+        _run = Scenario().GetEnumerator();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        bool more;
+        try { more = _run.MoveNext(); }
+        catch (Exception e)
+        {
+            Check(false, $"scenario threw: {e}");
+            more = false;
+        }
+        if (more) return;
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        SetPhysicsProcess(false);
+        Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
+    }
+
+    IEnumerable<int> Scenario()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        GD.Print($"-- {_game.World} --");
+        var zone = _game.Zone;
+        zone.Weather.Bridge.Calm = true;
+        zone.Wildlife.Frozen = true;
+        Catalogue cat = zone.Data.Catalogue;
+        int Heard(Sfx.Sound s) => zone.Sfx.Played[(int)s];
+        bool Lit(Vessel of) => _game.Visor.StructureIcons(of).Single(i => i.Icon == HudIcon.Docked).On;
+
+        // A base's deck, 25 m square, and a scout put 9 m over it, flying.
+        Vector3 site = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 45f, span: 26f);
+        var deck = new Structure(cat) { Name = "Deck", Mode = CoreMode.Base };
+        for (int x = -12; x <= 12; x++)
+            for (int z = -12; z <= 12; z++)
+                for (int y = -3; y <= 0; y++) deck.Set(new Int3(x, y, z), Building.Make(deck, cat.Type("iron-plated")));
+        deck.SetCore(new Int3(12, 1, 12), Building.Make(deck, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        deck.DirtyChunks.Clear();
+        Vessel host = Vessel.SpawnBase(zone, deck, (site + Vector3.Up * 2f).ToNumerics(), 0f);
+        float g = zone.Physics.Zone.Strength;
+        Vessel v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (site + Vector3.Up * 14f).ToNumerics(), 0f, landed: true);
+        v.Storage.Add("energy-cell", 50);
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
+        bool sat = _game.Survivor.Sit(v);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        _game.Controls.Hold(Key.Space);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        _game.Controls.Hold(Key.Space, false);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        int docks = Heard(Sfx.Sound.Dock), undocks = Heard(Sfx.Sound.Undock);
+        Check(sat && v.Body.ParkedOn == null && !Lit(v), $"a scout ({v.Name}) flying over the deck: its docked icon is dark");
+
+        _game.Controls.Hold(Key.Ctrl);
+        int t = 0;
+        for (; t < 60 * 20 && (t < 30 || v.Body.Velocity.Y < -0.05f); t++) yield return 0; // (held down on it, its thrusters push: it docks once they stop)
+        _game.Controls.Hold(Key.Ctrl, false);
+        foreach (int x in _drive.Wait(90)) yield return x;
+        Check(v.Body.ParkedOn == host.Body && Lit(v) && Heard(Sfx.Sound.Dock) == docks + 1 && Heard(Sfx.Sound.Undock) == undocks,
+            $"let down onto it in {t / 60f:F1} s and the key let go: the icon is lit and its clamps are heard, once ({Heard(Sfx.Sound.Dock) - docks}, {Heard(Sfx.Sound.Undock) - undocks} letting go)");
+        if (_shots != null)
+        {
+            foreach (int x in _drive.Wait(20)) yield return x;
+            GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shots, "docked.png"));
+            foreach (Sfx.Sound s in new[] { Sfx.Sound.Dock, Sfx.Sound.Undock }) zone.Sfx.Clip(s).SaveToWav(System.IO.Path.Combine(_shots, $"{s}.wav"));
+        }
+
+        _game.Controls.Hold(Key.Space);
+        foreach (int x in _drive.Wait(120)) yield return x;
+        _game.Controls.Hold(Key.Space, false);
+        Check(v.Body.ParkedOn == null && !Lit(v) && Heard(Sfx.Sound.Undock) == undocks + 1 && Heard(Sfx.Sound.Dock) == docks + 1, "lifted off: the icon goes dark, and they are heard letting go, once");
+
+        _game.Survivor.StandUp();
+        zone.Remove(v);
+        v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (site + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v.Settle();
+        foreach (int x in _drive.Wait(90)) yield return x;
+        bool onDeck = v.Body.ParkedOn == host.Body && Lit(v);
+        zone.Remove(v);
+        Vector3 bare = new Playthrough(_game).FlatSpot(site, 60f, span: 16f);
+        v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (bare + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v.Settle();
+        foreach (int x in _drive.Wait(90)) yield return x;
+        Check(onDeck && !Lit(v) && Heard(Sfx.Sound.Dock) == docks + 1, $"one put down docked already shows it and makes no sound ({onDeck}); one landed on the ground is not docked");
+        _game.QueueFree();
+        foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    static Structure SmallCraftOn(Catalogue cat, float g)
+    {
+        for (int i = 0, seed = Random.Shared.Next(); i < 120; i++)
+            if (SmallCraft.Roll(cat, CraftRole.Scout, CraftStyle.Freeholder, seed + i, g) is { } s && Building.Refused(s).Count == 0) return s;
+        throw new InvalidOperationException("setup: no scout of 120 rolled");
+    }
+}
