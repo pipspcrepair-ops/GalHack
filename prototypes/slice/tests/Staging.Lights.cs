@@ -101,4 +101,63 @@ public sealed partial class Staging
         _game.FixedCamera = null;
         _game.Visor.Visible = true;
     }
+
+    /// <summary>
+    /// Every spotlight style at night on a wall, a floor and a ceiling, lit one at a time: --view=spots --out=DIR, STYLE-MOUNT.png.
+    /// </summary>
+    IEnumerable<int> SpotsView()
+    {
+        string dir = _args.GetValueOrDefault("out", "spots");
+        System.IO.Directory.CreateDirectory(dir);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0f));
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        _game.Zone.Weather.Bridge.Calm = true;
+        _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        BlockType spot = cat.Type("spotlight");
+        var s = new Structure(cat) { Name = "Spots", Mode = CoreMode.Base };
+        Block plate = Building.Make(s, cat.Type("iron-plated"));
+        static int Rot(Dir back, Dir tilt) => Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.PosZ) == back && Orientations.ToWorld(o, Dir.NegY) == tilt);
+        // A floor and a roof, a wall between them at their back, open at the front and the ends.
+        for (int x = -12; x <= 12; x++)
+        {
+            for (int z = -9; z <= 0; z++) { s.Set(new Int3(x, 0, z), plate); s.Set(new Int3(x, 8, z), plate); }
+            for (int y = 0; y <= 8; y++) s.Set(new Int3(x, y, 1), plate);
+        }
+        var mounts = new[]
+        {
+            (Name: "wall", At: new Int3(0, 5, 0), Rot: Rot(Dir.PosZ, Dir.NegY), Eye: new Vector3(-4.5f, 4.5f, -6.5f), To: new Vector3(0.6f, 3.6f, -1f)),
+            (Name: "floor", At: new Int3(0, 1, -3), Rot: Rot(Dir.NegY, Dir.PosZ), Eye: new Vector3(-4.5f, 3.2f, -8.5f), To: new Vector3(0.6f, 3f, -1.5f)),
+            (Name: "ceiling", At: new Int3(0, 7, -3), Rot: Rot(Dir.PosY, Dir.PosZ), Eye: new Vector3(-4.5f, 4.4f, -8.5f), To: new Vector3(0.6f, 4.4f, -1.5f)),
+        };
+        Int3 Cell(int style, int mount) => mounts[mount].At + new Int3(-9 + style * 6, 0, 0);
+        for (int k = 0; k < spot.StyleCount; k++) for (int m = 0; m < mounts.Length; m++)
+        {
+            Block b = Building.Make(s, spot, rot: mounts[m].Rot, style: k);
+            b.Flags |= BlockFlags.Off;
+            s.Set(Cell(k, m), b);
+        }
+        s.SetCore(new Int3(12, 1, 0), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        Vector3 ground = Play.FlatSpot(_game.Start, 70f, span: 28f);
+        Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Up * 0.5f).ToNumerics(), 0f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(ground.X, ground.Z + 16f) + Vector3.Up * 0.2f).ToNumerics());
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
+        _game.Visor.Visible = false;
+        GD.Print($"LAMPS powered {v.Powered}");
+        for (int k = 0; k < spot.StyleCount; k++) for (int m = 0; m < mounts.Length; m++)
+        {
+            v.FlagBlock(Cell(k, m), BlockFlags.Off, false, t => t.IsSpotlight);
+            var by = new Vector3(-9 + k * 6, 0f, 0f);
+            Vector3 at = v.ToWorld((mounts[m].Eye + by).ToNumerics()), look = v.ToWorld((mounts[m].To + by).ToNumerics());
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((look - at).Normalized(), Vector3.Up), at);
+            foreach (int x in _drive.Wait(30)) yield return x;
+            foreach (int x in Shot($"{dir}/{(char)('a' + k)}-{mounts[m].Name}.png")) yield return x;
+            v.FlagBlock(Cell(k, m), BlockFlags.Off, true, t => t.IsSpotlight);
+        }
+        _game.FixedCamera = null;
+        _game.Visor.Visible = true;
+    }
 }

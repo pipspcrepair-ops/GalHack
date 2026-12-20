@@ -424,7 +424,7 @@ public partial class StructureMesh : Node3D
                 LightColor = ChunkMesher.Rgb(Structure.TypeOf(block).GlowColor),
                 LightEnergy = 9f,
                 SpotRange = 60f,
-                SpotAngle = 30f,
+                SpotAngle = SpotAngle,
                 SpotAngleAttenuation = 0.45f, // bright in its middle, fading all the way to its edge
                 SpotAttenuation = 0.9f,
                 ShadowEnabled = false,
@@ -442,8 +442,8 @@ public partial class StructureMesh : Node3D
         }
     }
 
-    /// <summary>How far a beam is seen in the air, m, and how much it widens on the way, m a metre.</summary>
-    const float ShaftLength = 9f, ShaftSpread = 0.36f;
+    /// <summary>A spotlight's angle from its beam's middle to its edge, degrees, and how far its beam is seen in the air, m.</summary>
+    const float SpotAngle = 30f, ShaftLength = 9f;
 
     static readonly ShaderMaterial ShaftLook = new()
     {
@@ -460,12 +460,14 @@ void fragment() {
 
     /// <summary>
     /// The sides of a lamp's beam: from its mouth's edge (<paramref name="rim"/>, in order round it) out along <paramref name="aim"/>, its
-    /// shape kept as it widens, so it starts on its lamp whatever shape that is. UV.y: 0 at the lamp to 1 at its end.
+    /// shape kept as it widens to the spotlight's own cone: it starts on its lamp, whatever shape that is, and ends where the light it
+    /// throws does. UV.y: 0 at the lamp to 1 at its end.
     /// </summary>
-    public static ArrayMesh Shaft(Vector3[] rim, Vector3 aim, float length, float spread = ShaftSpread)
+    public static ArrayMesh Shaft(Vector3[] rim, Vector3 aim, float length)
     {
         Vector3 middle = rim.Aggregate(Vector3.Zero, (a, b) => a + b) / rim.Length;
         float wide = rim.Max(p => p.DistanceTo(middle));
+        float spread = MathF.Tan(Mathf.DegToRad(SpotAngle)) - wide / length;
         Vector3 End(Vector3 p) => p + (aim + (p - middle) / wide * spread) * length;
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
