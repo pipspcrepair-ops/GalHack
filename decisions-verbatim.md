@@ -675,3 +675,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On a second hangar layout (20 Dec): "I'd be interested to see a variant with the seperate stalls, but if there were, I'd suggest four stalls - two on left two on right"
 - On what each hangar does to the hull (20 Dec): "I think it's obvious what the design ramifications here are. An open bay frigate would be wide, a stalled bay frigate would be long."
 - On lamps casting shadows (20 Dec): "Will doors cast shadows as they open and close?"; then: "It's something to think about later."
+- On daylight indoors (20 Dec, to the Director, on the pictures of "The light follows a door"): "In those door light screenshots, shouldn't the light coming through the door be cast into the room, with the interior wall corners in darkness?"
