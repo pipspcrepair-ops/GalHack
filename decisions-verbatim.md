@@ -672,3 +672,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the frigate and its components (20 Dec): "Before we can build a frigate, all the components that going into one should be complete and functional. That's the road we've been going down."
 - On a ship's crew (20 Dec): "Assume a large sleeper ship such as a frigate can have max crew of 4, since that's our player cap."
 - On the frigate's hangar (20 Dec): "Would room for three be okay?"; then: "No, it should be an open bay with room for three small smaller ships. The area can double has a cargo bay and is sealed from space by a force field."
+- On a second hangar layout (20 Dec): "I'd be interested to see a variant with the seperate stalls, but if there were, I'd suggest four stalls - two on left two on right"
