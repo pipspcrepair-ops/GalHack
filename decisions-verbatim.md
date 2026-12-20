@@ -657,3 +657,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On collapsing buildings (19 Dec): "Another question, is there a plan to what happens to decos and NPCs on a collapsing building?"; "Is the building collapsing concept to complex"; offered a played fall instead of physics: "Yes. This aligns with finding ways to mass delete huge amounts of voxels at once. We can't physics our way out of it."
 - On the same (19 Dec): "My line about physics wasn't intended as a rule, but as an observation of limitations"
 - On https://pmc.ncbi.nlm.nih.gov/articles/PMC10799725/ (19 Dec): "take lessons if we can"; on survivors' wildlife: "Depends, how would that actually manifest in game?", then "Yes, add it"
+- On rim lighting (20 Dec): "I think there is call to add Rim Lighting to npcs. Npcs too easily blend in with the terrain (earth tones on earth tones)"
