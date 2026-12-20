@@ -54,6 +54,13 @@ public static partial class Looks
     /// <summary>What <paramref name="draw"/> draws is body in its own colour: it takes the block's paint.</summary>
     static void Painted(Sheet s, Action draw) { s.Coat = true; draw(); s.Coat = false; }
 
+    /// <summary>Takes out a piece's face on one side of the sheet ("-y", "+x"): it lies wholly against another solid (a book's foot on its board), so it is never seen.</summary>
+    static void Against(Part piece, Sheet s, string side)
+    {
+        Vector3 to = s.Axis(side[1] - 'x') * (side[0] == '-' ? -1 : 1);
+        piece.Polygons.RemoveAll(q => Vector3.Dot(q.Normal, to) > 0.999f);
+    }
+
     /// <summary>A panel let into the last box's face, in its own paint: a cupboard's door, a drawer's front.</summary>
     static void LetIn(Sheet s, string face, float u0, float v0, float u1, float v1, uint col, uint edge, float depth = 0.012f) =>
         Painted(s, () => s.Recess(new Sheet.Hollow(face, R(u0, v0, u1, v1), depth, edge, col)));
@@ -68,7 +75,7 @@ public static partial class Looks
         const float z0 = 0.05f, z1 = 1.95f, fold = 0.57f, turned = 0.45f; // the mattress's ends; the blanket's and its turned-down sheet's tops
         foreach (float x in new[] { x0, x1 - 0.04f }) s.Box(x, mt - 0.14f, 0.025f, x + 0.04f, mt - 0.08f, 1.975f, FRAME);
         foreach (float z in new[] { 0.025f, 1.975f }) Pipe(s, 0, mt - 0.11f, z, 0.015f, x0 + 0.03f, x1 - 0.03f);
-        Trim(s, () => { for (int i = 0; i < 9; i++) s.Box(x0 + 0.04f, mt - 0.1f, 0.1f + i * 0.21f, x1 - 0.04f, mt - 0.08f, 0.2f + i * 0.21f, WOOD); });
+        Trim(s, () => { for (int i = 0; i < 9; i++) Against(s.Box(x0 + 0.04f, mt - 0.1f, 0.1f + i * 0.21f, x1 - 0.04f, mt - 0.08f, 0.2f + i * 0.21f, WOOD), s, "+y"); });
         s.Box(x0 + 0.02f, mt - 0.08f, z0, x1 - 0.02f, mt, z1, TICK);
         float w = x1 - x0 - 0.04f;
         int heads = w > 1.2f ? 2 : 1;
@@ -83,8 +90,8 @@ public static partial class Looks
             foreach (bool left in new[] { true, false }) // the blanket's sides, down to the rails
             {
                 float x = left ? x0 : x1 - 0.02f;
-                s.Box(x, mt - 0.08f, turned, x + 0.02f, mt, fold, PILLOW);
-                s.Box(x, mt - 0.08f, fold, x + 0.02f, mt, z1, cloth);
+                Against(s.Box(x, mt - 0.08f, turned, x + 0.02f, mt, fold, PILLOW), s, left ? "+x" : "-x");
+                Against(s.Box(x, mt - 0.08f, fold, x + 0.02f, mt, z1, cloth), s, left ? "+x" : "-x");
                 foreach (float v in new[] { 0.18f, 0.27f })
                 {
                     s.Rect("+y", 0, v, 0.02f, v + 0.045f, band);
@@ -613,7 +620,7 @@ public static partial class Looks
             float from = yb < 1 ? 0.1f : 0.6f;
             if (yb is > 0.9f and < 1f or < 0.1f) // a box at one end of the row
             {
-                s.Box(0.1f, yb, 0.68f, 0.38f, yb + 0.22f, 0.95f, yb < 0.1f ? OLIVE : CLAY);
+                Against(s.Box(0.1f, yb, 0.68f, 0.38f, yb + 0.22f, 0.95f, yb < 0.1f ? OLIVE : CLAY), s, "-y");
                 s.Box(0.19f, yb + 0.13f, 0.95f, 0.29f, yb + 0.16f, 0.965f, CHROME);
                 from = 0.46f;
             }
@@ -622,7 +629,7 @@ public static partial class Looks
                 float w = widths[rnd.Next(4)], h = heights[rnd.Next(4)], zf = fronts[rnd.Next(2)];
                 uint col = cols[rnd.Next(cols.Length)];
                 if (x + w > 0.9f) break;
-                s.Box(x, yb, zf - 0.24f, x + w, yb + h, zf, col);
+                Against(s.Box(x, yb, zf - 0.24f, x + w, yb + h, zf, col), s, "-y");
                 foreach (float v in new[] { 0.12f, 0.8f }) s.Rect("+z", 0, h * v, w, h * v + 0.012f, col == CREAM ? HIDE : BAND); // bands on a blank spine
                 x += w + (rnd.NextDouble() < 0.15 ? 0.08f : 0);
             }
