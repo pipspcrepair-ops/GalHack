@@ -135,16 +135,30 @@ public partial class TurretTest : Node
         Creature Put(Species sp, Vector3 at) => wild.Sim.Spawn(sp, wild.PatchLocal(Ground(at)));
         Creature Husk(Vector3 at) => Put(Husks.Turn(CharacterModel.Corpse(true), 7, DataFiles.LoadWildlife().Husks), at);
         int Fired() => _game.Arms.MountedFired;
-        // So far from the turret, as near a way as the ground lets it see a body stand there: no trunk, crystal or rise between.
+        // So far from the turret, as near a way as it can point at a body there and see it: not past its own deck's corner, and no trunk,
+        // crystal or rise between.
         Vector3 eyes = v.ToWorld(s.PointOf(Gun, s.Get(Gun), Aiming.Of(s.LookOf(s.Get(Gun))).Value.Pitch.Pivot) * s.Grid.CellSize);
         Vector3 Open(Vector3 way, float off, float from = 0f)
         {
             for (int k = 0; k < 60; k++)
             {
                 Vector3 at = Ground(site + way.Rotated(Vector3.Up, from + Mathf.DegToRad(2f) * (k % 2 == 0 ? k / 2 : -(k + 1) / 2)) * off);
+                Block gun = v.Structure.Get(Gun);
+                Aiming turn = Aiming.Of(v.Structure.LookOf(gun)).Value;
+                var (yaw, pitch) = Arcs.Angles(v.Structure, gun, turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (at + Vector3.Up - eyes).ToNumerics()));
+                if (pitch < turn.Least || pitch > turn.Most || !Arcs.Clear(v.Structure, Gun, yaw, pitch)) continue;
                 if (Enumerable.Range(0, 4).All(h => !_game.Arms.Sweep(eyes.ToNumerics(), (at + Vector3.Up * (0.5f + 0.4f * h)).ToNumerics(), v, 0, 1f, out _))) return at;
             }
             throw new InvalidOperationException($"setup: nothing {off:F0} m off is in the turret's sight");
+        }
+
+        // What keeps one that should be down up: how far it is, and what its line meets.
+        string Why(Creature c)
+        {
+            if (c.Dead) return "";
+            Vector3 mark = _game.Arms.Where(c, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(c);
+            bool met = _game.Arms.Sweep(eyes.ToNumerics(), (mark + (mark - eyes).Normalized()).ToNumerics(), v, 0, 1f, out ShotHit hit);
+            return $"; one still up {mark.DistanceTo(eyes):F1} m off, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m" : "nothing")}";
         }
 
         // ---- A grazer --------------------------------------------------------------------------------------
@@ -173,7 +187,7 @@ public partial class TurretTest : Node
             if (nearAt < 0 && near.Dead) nearAt = ticks;
             if (_shots != null && (ticks % 20 == 0 && ticks <= 120 || ticks == firedAt)) Shot($"turn-{ticks:000}.png");
         }
-        Check(first == near && near.Dead && far.Dead, $"two Husks behind it, 18 and 27 m off: it takes the closer, down {nearAt / 60f:F1} s on, then the other, {ticks / 60f:F1} s in all, with {Fired() - was} rounds");
+        Check(first == near && near.Dead && far.Dead, $"two Husks behind it, 18 and 27 m off: it takes the closer, down {nearAt / 60f:F1} s on, then the other, {ticks / 60f:F1} s in all, with {Fired() - was} rounds{Why(near)}{Why(far)}");
         Check(firedAt > 0 && fastest <= def.Turn * 1.02f * MathF.PI / 180f && fastest > def.Turn * 0.5f * MathF.PI / 180f,
             $"it turns onto them, never at once: at most {Mathf.RadToDeg(fastest):F0}° a second (its row's {def.Turn:F0}), its first round {firedAt / 60f:F1} s after they came");
         _game.FixedCamera = null;
@@ -199,6 +213,22 @@ public partial class TurretTest : Node
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         for (int t = 0; t < 60 * 6 && !hidden.Dead; t++) yield return 0;
         Check(hidden.Dead && Fired() > was, $"the sleeper out of the way: it fires, and the Husk is down ({Fired() - was} rounds)");
+
+        // ---- Its own structure in the way --------------------------------------------------------------------
+        spot = Open(ahead, 26f);
+        var screen = new List<Int3>();
+        const int z = -3; // (the deck's edge on that side)
+        for (int x = -3; x <= 3; x++) for (int y = 1; y <= 7; y++) if (!s.Has(new Int3(x, y, z))) screen.Add(new Int3(x, y, z));
+        foreach (Int3 c in screen) s.Set(c, Building.Make(s, cat.Type("iron-plated")));
+        float sound = s.Blocks().Sum(b => b.block.Hp);
+        foreach (int x in _drive.Wait(20)) yield return x;
+        Creature past = Husk(spot);
+        was = Fired();
+        foreach (int x in _drive.Wait(150)) yield return x;
+        bool held0 = Fired() == was && !past.Dead && s.Blocks().Sum(b => b.block.Hp) >= sound - 0.01f;
+        foreach (Int3 c in screen) s.Clear(c);
+        for (int t = 0; t < 60 * 10 && !past.Dead; t++) yield return 0;
+        Check(held0 && past.Dead, $"a Husk past a wall of its own deck: it holds its fire ({held0}, no block of its own touched), and with the wall gone the Husk is down ({Fired() - was} rounds)");
 
         // ---- On the run ------------------------------------------------------------------------------------
         Creature runner = Husk(Open(-ahead, 30f));
@@ -232,7 +262,7 @@ public partial class TurretTest : Node
         Creature off = Husk(beyond);
         for (int t = 0; t < 60 * 10 && !off.Dead; t++) yield return 0;
         Check(held && off.Dead && v.Structure.Blocks().All(b => !b.block.Broken),
-            $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off ({Fired() - was} rockets)");
+            $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
     }
