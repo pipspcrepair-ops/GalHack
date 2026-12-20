@@ -12,7 +12,7 @@ public enum ShieldsPassed { None, Ours, All }
 
 /// <summary>
 /// The shield bubbles up in one world, every structure's alike (F32): what crosses one from outside is that bubble's to take, what
-/// starts inside goes out free, and bubbles whose edges meet fry their generators. Crashes and bodies pass them.
+/// starts inside goes out free, and bubbles whose edges meet fry generators. Crashes and bodies pass them.
 /// </summary>
 public sealed class Shields
 {
@@ -25,8 +25,9 @@ public sealed class Shields
     public static Ovaloid At(Vessel v, ShieldBubble b) => new(v.Body.ToParent(b.Centre), v.Body.Rotation, b.Half);
 
     /// <summary>
-    /// After its structures' power, once a tick: every bubble whose edge meets another's, on one structure or two, fries with it
-    /// (owner, 12 and 14 Dec), and each one up has its shell to be seen by.
+    /// After its structures' power, once a tick: where two bubbles' edges meet, on one structure or two, one still growing fries and
+    /// one that stands whole does not (owner, 14 Dec: "the shield unit fries"); two growing, or two whole brought together, both fry
+    /// (owner, 12 Nov). And each one up has its shell to be seen by.
     /// </summary>
     public void Tick()
     {
@@ -41,12 +42,15 @@ public sealed class Shields
                 ShellOf(v, b);
             }
         }
+        System.Span<bool> young = _up.Count <= 64 ? stackalloc bool[_up.Count] : new bool[_up.Count];
+        for (int i = 0; i < _up.Count; i++) young[i] = _up[i].Bubble.Grown < 1;
         for (int i = 0; i < _up.Count; i++)
             for (int j = i + 1; j < _up.Count; j++)
             {
                 if (!_up[i].At.Meets(_up[j].At)) continue;
-                _up[i].Vessel.Hits.Fry(_up[i].Bubble);
-                _up[j].Vessel.Hits.Fry(_up[j].Bubble);
+                bool first = young[i], second = young[j];
+                if (first || !second) _up[i].Vessel.Hits.Fry(_up[i].Bubble);
+                if (second || !first) _up[j].Vessel.Hits.Fry(_up[j].Bubble);
             }
     }
 

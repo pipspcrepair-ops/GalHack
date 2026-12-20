@@ -18,8 +18,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The shield bubbles (F32): one round each generator, its size power.json's; what crosses one from outside is that bubble's, and what
-/// starts inside it or lies outside every one is not; shot to nothing it breaks its own generator alone; two whose edges meet fry both
-/// generators, on one structure or two, and one wholly inside another lives.
+/// starts inside it or lies outside every one is not; shot to nothing it breaks its own generator alone; two whose edges meet both fry if
+/// both grow or both stand whole, only the growing one if the other stands; and one wholly inside another lives.
 /// </summary>
 public partial class PowerTest
 {
@@ -137,11 +137,15 @@ public partial class PowerTest
         bool nested = v.Power.Bubbles.Count == 2 && v.Power.Bubbles.All(b => b.Up && b.Grown == 1);
         Check(nested, "a Shield T1 grown up wholly inside a Shield T2's bubble: no edges meet, and both hold");
 
-        // And on two structures: the second comes up beside the first.
+        // And on two structures: the second comes up beside the first, then is there whole, as though it had flown up.
         Vessel beside = Keel(_game, site + new Vector3(20f, 0f, 20f), 4, (T1, 2));
         foreach (int x in _drive.Wait(240)) yield return x;
-        int big = v.Structure.Blocks().First(b => v.Structure.TypeOf(b.block).Id == "shield-t2").pos is var t2 && v.Structure.Get(t2).Broken ? 1 : 0;
-        Check(big == 1 && beside.Structure.Blocks().Any(b => b.block.Broken) && v.Power.Bubbles.Count == 1 && v.Power.Bubbles[0].Up, "another structure's bubble comes up across the bigger one's edge: both those generators fry, the one inside is left");
+        Check(beside.Power.Bubbles.Count == 0 && v.Power.Bubbles.Count == 2 && v.Power.Bubbles.All(b => b.Up), "another structure's bubble grows into the bigger one's edge: its own generator fries, and the two that stood still stand");
+        _game.Zone.Remove(beside);
+        beside = Keel(_game, site + new Vector3(20f, 0f, 20f), 4, (T1, 2));
+        beside.Power.ShieldHp = beside.Power.ShieldMaxHp; // STAGING: whole at once
+        foreach (int x in _drive.Wait(10)) yield return x;
+        Check(beside.Power.Bubbles.Count == 0 && v.Power.Bubbles.Count == 1 && v.Power.Bubbles[0].Block == figures, "whole when its edge meets the bigger one's: both those generators fry, and the one inside is left");
         _game.Zone.Remove(beside);
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
