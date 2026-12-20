@@ -13,15 +13,22 @@ using NV = System.Numerics.Vector3;
 namespace PlanetSurface.Infra;
 
 /// <summary>
-/// The decorations library for the world round the places: one a world (<see cref="PlanetWorld.Deco"/>), loaded on first need,
-/// shared by its tiles; its caches (the looks it has made and their meshes) go with the world (T1.8: a static one grew by every
+/// The decorations library for the world round the places and the alien places' far dressing: one a world
+/// (<see cref="PlanetWorld.Deco"/>), made on first need, shared by its tiles; its caches (the looks it has made and their meshes) go with the world (T1.8: a static one grew by every
 /// world's looks). Planning a site is not thread-safe in the library, so tiles take turns.
 /// </summary>
 public sealed class InfraDeco
 {
     readonly object _gate = new();
-    DecoPoi _poi;
+    volatile DecoPoi _poi;
     DecoMeshCache _meshes;
+
+    /// <summary>What ships, read once for the game: no world changes it.</summary>
+    static readonly Lazy<(DecoCatalogue Catalogue, DecoArrangements Arrangements)> Shipped = new(() =>
+    {
+        var catalogue = DecoCatalogue.LoadDirectory(ItemsData);
+        return (catalogue, DecoArrangements.LoadDirectory(ItemsData, catalogue));
+    });
 
     static string ItemsData => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "shared", "Items", "data"));
 
@@ -30,12 +37,8 @@ public sealed class InfraDeco
     {
         get
         {
-            lock (_gate)
-            {
-                if (_poi != null) return _poi;
-                var catalogue = DecoCatalogue.LoadDirectory(ItemsData);
-                return _poi = new DecoPoi(new DecoForge(catalogue), DecoArrangements.LoadDirectory(ItemsData, catalogue));
-            }
+            if (_poi is { } made) return made; // (no wait for a tile that is planning a site)
+            lock (_gate) return _poi ??= new DecoPoi(new DecoForge(Shipped.Value.Catalogue), Shipped.Value.Arrangements);
         }
     }
 

@@ -98,6 +98,8 @@ public partial class PopRoute
         foreach (World w in extra.Where(w => w.Holder != null))
         {
             gone.Add((w.Key, new WeakReference(w.Zone.Planet), new WeakReference(w.Zone.Places)));
+            _drive.Harness.MoveSleeper(w.Sleeper, _game.Zone, start); // a world is freed once no sleeper is on it: its stand-in goes first, back to the start world
+            w.Sleeper.Connected = false;
             _game.Worlds.Free(w.Zone); // its world with it
             _worlds.Remove(w);
         }
@@ -120,9 +122,7 @@ public partial class PopRoute
         foreach (var (key, planet, places) in gone)
         {
             Checks.Check(!planet.IsAlive && !places.IsAlive, $"{key} freed: its planet {(planet.IsAlive ? "still held" : "gone")}, its places {(places.IsAlive ? "still held" : "gone")}");
-            if (!_args.ContainsKey("census")) continue;
-            if (planet.Target is { } p) GD.Print($"WORLDS {key}'s planet held by: {MemoryCensus.WhoHolds(p, GetTree().Root)}");
-            if (places.Target is { } q) GD.Print($"WORLDS {key}'s places held by: {MemoryCensus.WhoHolds(q, GetTree().Root)}");
+            MemoryCensus.PrintHolders(new[] { ($"WORLDS {key}'s planet", planet), ($"WORLDS {key}'s places", places) }, GetTree().Root);
         }
     }
 

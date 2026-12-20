@@ -65,7 +65,7 @@ public static class PlaceParts
             {
                 HashSet<int> taken = m.DecoTaken.GetValueOrDefault(room.Module);
                 for (int i = 0; i < room.Plan.Placements.Count; i++)
-                    if (taken == null || !taken.Contains(i)) AddPiece(parts, Decor.Shared, room, i);
+                    if (taken == null || !taken.Contains(i)) AddPiece(parts, m.Decor, room, i);
             }
         return parts;
     }

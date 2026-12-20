@@ -95,16 +95,16 @@ public partial class Hulks : Node
             CapitalHull.HullPlan plan = CapitalHull.Of(site.Layout);
             PoiState state = site.State;
             ulong seed = site.Layout.Seed;
-            _ = Decor.Shared; // (the library loaded here, on the main thread)
-            _building[site] = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("hulks", () => HullSpace.Of(plan, state, seed).Pieces), BuildLead, "a hulk's vessel");
+            Decor decor = Zone.Decor;
+            _building[site] = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("hulks", () => HullSpace.Of(plan, state, seed, decor).Pieces), BuildLead, "a hulk's vessel");
         }
     }
 
-    /// <summary>Every piece of a hulk's plan as a wreck, its dressing's looks made ready (worker-safe).</summary>
-    public static List<HullVessel.Result> Build(CapitalHull.HullPlan plan, Catalogue catalogue, PoiState state, ulong seed, GalHack.Deco.DecoPoi deco)
+    /// <summary>Every piece of a hulk's plan as a wreck, its dressing's looks made ready in its world's library (worker-safe).</summary>
+    public static List<HullVessel.Result> Build(CapitalHull.HullPlan plan, Catalogue catalogue, PoiState state, ulong seed, Decor decor)
     {
-        var pieces = plan.Pieces.Select((piece, i) => HullVessel.Build(plan, piece, catalogue, state, seed + (ulong)i * 7919UL, deco)).ToList();
-        foreach (HullVessel.Dressing d in pieces.SelectMany(p => p.Decor)) Decor.Shared.Meshes.Prepare(d.Look);
+        var pieces = plan.Pieces.Select((piece, i) => HullVessel.Build(plan, piece, catalogue, state, seed + (ulong)i * 7919UL, decor.Poi)).ToList();
+        foreach (HullVessel.Dressing d in pieces.SelectMany(p => p.Decor)) decor.Meshes.Prepare(d.Look);
         foreach (HullVessel.Result r in pieces) r.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(r.Structure);
         return pieces;
     }
@@ -136,7 +136,7 @@ public partial class Hulks : Node
 
     /// <summary>Builds and sets down a crash site's vessels now (also for tests).</summary>
     public List<Vessel> SetDown(PoiSite site) =>
-        Down.TryGetValue(site, out var done) ? done : SetDown(site, CapitalHull.Of(site.Layout) is { } plan ? HullSpace.Of(plan, site.State, site.Layout.Seed).Pieces : new());
+        Down.TryGetValue(site, out var done) ? done : SetDown(site, CapitalHull.Of(site.Layout) is { } plan ? HullSpace.Of(plan, site.State, site.Layout.Seed, Zone.Decor).Pieces : new());
 
     List<Vessel> SetDown(PoiSite site, List<HullVessel.Result> pieces)
     {
@@ -154,7 +154,7 @@ public partial class Hulks : Node
             var at = (origin + new Vector3(piece.Origin.X, piece.Origin.Y, piece.Origin.Z)).ToNumerics();
             Vessel v = Vessel.SpawnGroundWreck(Zone, r.Structure, at, piece.Rotation, r.Colliders, Slice.Game.Seeds.Seed(world, site.Id, Slice.Game.Roll.Wreck, list.Count)); // the site's piece
             v.Derelict = new Slice.Orbit.DerelictPlan { Name = r.Structure.Name, Structure = r.Structure, Position = at, Rotation = piece.Rotation, Door = r.Door, Hull = r };
-            _dressing.Enqueue(v.DressSteps(r.Decor).GetEnumerator());
+            _dressing.Enqueue(v.DressSteps(r.Decor, Zone.Decor).GetEnumerator());
             Stock(v, rng, site);
             list.Add(v);
             v.Attached.OnDetach(() => list.Remove(v)); // freed (or claimed and flown off), it is no longer the site's
@@ -199,17 +199,17 @@ public sealed class HullSpace
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CapitalHull.HullPlan, HullSpace> Known = new();
 
     /// <summary>The hulk's vessel of a place (built the first time it is asked for), or null where the place is no hulk.</summary>
-    public static HullSpace Of(PoiInstance inst) => CapitalHull.Of(inst.Layout) is { } plan ? Of(plan, inst.State, inst.Layout.Seed) : null;
+    public static HullSpace Of(PoiInstance inst, Decor decor) => CapitalHull.Of(inst.Layout) is { } plan ? Of(plan, inst.State, inst.Layout.Seed, decor) : null;
 
     /// <summary>A hull plan's vessel, built once whoever asks first (the place's creatures or the hulk set down).</summary>
-    public static HullSpace Of(CapitalHull.HullPlan plan, PoiState state, ulong seed)
+    public static HullSpace Of(CapitalHull.HullPlan plan, PoiState state, ulong seed, Decor decor)
     {
-        lock (Known) return Known.GetValue(plan, _ => new HullSpace(plan, state, seed));
+        lock (Known) return Known.GetValue(plan, _ => new HullSpace(plan, state, seed, decor));
     }
 
-    HullSpace(CapitalHull.HullPlan plan, PoiState state, ulong seed)
+    HullSpace(CapitalHull.HullPlan plan, PoiState state, ulong seed, Decor decor)
     {
-        Pieces = Hulks.Build(plan, Slice.Game.GameData.Shared.Catalogue, state, seed, Decor.Shared.Poi);
+        Pieces = Hulks.Build(plan, Slice.Game.GameData.Shared.Catalogue, state, seed, decor);
         foreach (HullVessel.Result r in Pieces)
         {
             Structure st = r.Structure;

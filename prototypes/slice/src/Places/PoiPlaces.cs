@@ -86,7 +86,7 @@ public partial class PoiPlaces : Node3D
 
     public PlaceMemory MemoryOf(PoiSite site)
     {
-        if (!_memory.TryGetValue(site.Id, out PlaceMemory m)) _memory[site.Id] = m = new PlaceMemory(site);
+        if (!_memory.TryGetValue(site.Id, out PlaceMemory m)) _memory[site.Id] = m = new PlaceMemory(site, Zone.Decor);
         return m;
     }
 
@@ -235,7 +235,7 @@ public partial class PoiPlaces : Node3D
     {
         long from = Stopwatch.GetTimestamp();
         double budget = Math.Max(PlanetSurface.Fx.LoadBudget.Left(1.0), 0.001);
-        var meshes = Decor.Shared.Meshes;
+        var meshes = Zone.Decor.Meshes;
         while (Stopwatch.GetElapsedTime(from).TotalMilliseconds < budget)
         {
             if (_warming.Room == null || _warm.Contains(_warming.Room)) _warming = (NextCold(), 0);
@@ -353,7 +353,7 @@ public partial class PoiPlaces : Node3D
 
     TickJob<Worked> Meshing(PlaceMemory memory)
     {
-        Decor decor = Decor.Shared; // loaded on the main thread the first time
+        Decor decor = memory.Decor;
         PlaceFauna.Deep deep = Fauna;
         PlaceFauna.Deep.Sight seen = deep?.Seen; // as seen on this tick, never as the worker finds it
         PlanetSurface.World.PlanetWorld planet = Zone.Planet;
@@ -583,7 +583,7 @@ public partial class PoiPlaces : Node3D
         Vector3 from = NearestPoint(Vector3.Zero);
         // The dissolves' copies of the dressing's, the blocks' and the creatures' materials, made while loading, and each put on a speck
         // in its vertex format so its pipelines are compiled now (the first cube of a kind to dissolve in took 250 ms in play).
-        PlanetSurface.Fx.Fade.Warm(Decor.Shared.Meshes.Materials.BySurface, Zone, Speck(true));
+        PlanetSurface.Fx.Fade.Warm(Zone.Decor.Meshes.Materials.BySurface, Zone, Speck(true));
         // (A surface's faces carry their finish codes, or none: two formats.)
         foreach (bool coded in new[] { true, false }) PlanetSurface.Fx.Fade.Warm(new PoiGenerator.BlockMaterials().BySurface, Zone, Speck(false, coded));
         PlanetSurface.Fx.Fade.CopyOf(Wildlife.CreatureMaterials.Clothed);

@@ -131,7 +131,7 @@ public partial class OccupantTest
             if (s != null && i < 4) { s = s.Resized(s.Body.Size); s.FleesIntoCracks = false; }
             if (s != null && Floor(space, r, SpaceNav.BodyOf(s), rng) is { } at) sim.SpawnIn(s, space, at);
         }
-        PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, fauna.Rooms));
+        PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, fauna.Rooms, Decor.Shared));
         if (sim.Creatures.Count(c => !c.Removed) < 3) return false;
         var person = SpaceNav.Body.Of(false, 2);
         Vector3? start = Floor(space, rooms[0], person, rng);

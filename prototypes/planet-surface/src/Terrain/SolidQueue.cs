@@ -252,18 +252,7 @@ public sealed class SolidQueue
         }
     }
 
-    static readonly System.Collections.Concurrent.BlockingCollection<Work> _builds = new();
-    static readonly System.Threading.Thread _builder = StartBuilder();
-
-    static System.Threading.Thread StartBuilder()
-    {
-        var thread = new System.Threading.Thread(() =>
-        {
-            foreach (Work work in _builds.GetConsumingEnumerable()) work.Run();
-        }) { Name = "Solid builds", IsBackground = true };
-        thread.Start();
-        return thread;
-    }
+    static readonly GalHack.WorkLine _builds = new("Solid builds");
 
     /// <summary>
     /// A build on the one thread every world's ground collision is built on, first asked first built: the pool's drawing work can't
@@ -272,7 +261,7 @@ public sealed class SolidQueue
     public static Work Build(Action build)
     {
         var work = new Work(build);
-        _builds.Add(work);
+        _builds.Ask(() => work.Run());
         return work;
     }
 

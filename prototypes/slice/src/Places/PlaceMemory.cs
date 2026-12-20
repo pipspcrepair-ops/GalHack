@@ -20,9 +20,14 @@ public sealed class PlaceMemory
     public readonly PoiSite Site;
     public PoiInstance Inst => Site.Build();
 
-    public PlaceMemory(PoiSite site)
+    /// <summary>The library its rooms are dressed from: its world's own.</summary>
+    public readonly Decor Decor;
+
+    /// <param name="decor">Null for a place of no world (tests): the shipped library's.</param>
+    public PlaceMemory(PoiSite site, Decor decor = null)
     {
         Site = site;
+        Decor = decor ?? Decor.Shared;
         Mood = site.Build().Mood; // a place remembered is one standing or about to: built here, asked
     }
 

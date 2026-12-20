@@ -62,7 +62,7 @@ public partial class OccupantTest
         BlockSpace space = PlaceFauna.SpaceOf(m);
         List<Creature> made = PoiFauna.Spawn(sim, pop, space);
         PoiFauna.PutDeferred(sim, pop, space, null);
-        t.Culled += PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, fauna.Rooms));
+        t.Culled += PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, fauna.Rooms, Decor.Shared));
         HashSet<(int, int, int)> open = Reach(inst, space, fauna.Rooms.Rooms);
         foreach (Creature c in sim.Creatures.ToArray())
         {

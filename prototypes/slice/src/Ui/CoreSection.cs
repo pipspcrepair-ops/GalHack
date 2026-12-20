@@ -28,7 +28,9 @@ public sealed class CoreSection : IMenuSection
 {
     static Palette C => UiTheme.Colors;
     readonly Game.Game _game;
-    object _picked;
+    // Remembered for the next time the tab is open, not held: a structure kept here held its whole world once that was freed.
+    readonly WeakReference _pick = new(null);
+    object _picked { get => _pick.Target; set => _pick.Target = value; }
     int _machine;
     readonly ConstructorSection _constructor;
     int _storageScroll;
@@ -80,6 +82,9 @@ public sealed class CoreSection : IMenuSection
         _picked = thing;
         _machine = index;
     }
+
+    /// <summary>The menu shut: the teleporters listed, each with its structure, are let go (listed afresh when next shown).</summary>
+    public void Shut() => (_pads, _padsAt) = (new(), 0);
 
     Constructor CurrentMachine => _picked switch
     {

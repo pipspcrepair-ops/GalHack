@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,16 +14,7 @@ public static class Crew
     /// <summary>Hands besides the caller's: a four-core machine's other cores.</summary>
     const int Hands = 3;
 
-    static readonly BlockingCollection<Action> _asked = new();
-
-    static Crew()
-    {
-        for (int i = 0; i < Hands; i++)
-            new Thread(() =>
-            {
-                foreach (Action ask in _asked.GetConsumingEnumerable()) ask();
-            }) { Name = $"Crew {i}", IsBackground = true, Priority = ThreadPriority.Highest }.Start();
-    }
+    static readonly WorkLine _line = new("Crew", Hands, ThreadPriority.Highest);
 
     /// <summary>Runs <paramref name="each"/> for 0 up to <paramref name="count"/>, in any order and on any hand, and returns with all done. Work within it may ask for hands too.</summary>
     public static void Run(int count, Action<int> each)
@@ -42,7 +32,7 @@ public static class Crew
                 if (Interlocked.Decrement(ref left) == 0) done.Set();
             }
         }
-        for (int i = 0; i < Math.Min(Hands, count - 1); i++) _asked.Add(Help);
+        for (int i = 0; i < Math.Min(Hands, count - 1); i++) _line.Ask(Help);
         Help();
         // Woken as the last is done. (Turning round and round, it gave its core to whatever else was ready for a whole time slice: a frame
         // with 4 ms to do took 21 on the minimum spec's stand-in.)
@@ -54,7 +44,7 @@ public static class Crew
     public static Task<T> Later<T>(Func<T> work)
     {
         var task = new Task<T>(work);
-        _asked.Add(task.RunSynchronously);
+        _line.Ask(task.RunSynchronously);
         return task;
     }
 

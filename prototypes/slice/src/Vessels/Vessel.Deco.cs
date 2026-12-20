@@ -36,17 +36,17 @@ public sealed partial class Vessel
     /// <summary>The piece taking a cell, if any.</summary>
     public bool DecoAt(Int3 cell, out DecoPlaced placed) => _decoCells.TryGetValue(cell, out placed);
 
-    /// <summary>Sets a piece on the grid: its node under the hull at <paramref name="local"/> (structure frame), the cells it takes marked.</summary>
-    public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, DecoLook? worn = null)
+    /// <summary>Sets a piece on the grid: its node under the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
+    public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, (DecoLook Look, Decor Library)? worn = null)
     {
-        Decor decor = Decor.Shared;
+        Decor decor = worn?.Library ?? Decor.Shared;
         if (!decor.Catalogue.TryGet(piece, out DecoPiece def)) return null;
         if (_decoRoot == null)
         {
             _decoRoot = new Node3D { Name = "Deco" };
             Node.AddChild(_decoRoot);
         }
-        DecoLook look = worn ?? new DecoLook(piece, DecoState.Intact, DecoFall.None, true, DecoCover.Vines, def.Palette);
+        DecoLook look = worn?.Look ?? new DecoLook(piece, DecoState.Intact, DecoFall.None, true, DecoCover.Vines, def.Palette);
         // Scenery: no collision (the hull's colliders are the structure's blocks), but real lights where it still has power.
         DecoNode node = DecoNode.Create(decor.Meshes, look, local, collide: false, lights: look.Powered);
         _decoRoot.AddChild(node);
@@ -62,12 +62,12 @@ public sealed partial class Vessel
     /// Sets a wreck's dressing on its grid (HullVessel): each piece as its room's plan left it, worn as the wreck is, a
     /// step at a time inside a slice of the frame (yielding between), so hundreds of pieces never stall a frame.
     /// </summary>
-    public IEnumerable<int> DressSteps(IEnumerable<HullVessel.Dressing> pieces, double budgetMs = 1.5)
+    public IEnumerable<int> DressSteps(IEnumerable<HullVessel.Dressing> pieces, Decor decor, double budgetMs = 1.5)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         foreach (HullVessel.Dressing d in pieces ?? Enumerable.Empty<HullVessel.Dressing>())
         {
-            AddDeco(d.Look.Piece, d.Anchor, -1, d.Cells, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(d.Yaw)), new Vector3(d.At.X, d.At.Y, d.At.Z)), d.Look);
+            AddDeco(d.Look.Piece, d.Anchor, -1, d.Cells, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(d.Yaw)), new Vector3(d.At.X, d.At.Y, d.At.Z)), (d.Look, decor));
             if (clock.Elapsed.TotalMilliseconds < budgetMs) continue;
             yield return 0;
             clock.Restart();
