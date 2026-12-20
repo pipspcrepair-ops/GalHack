@@ -17,7 +17,7 @@ public partial class CryoPod
     const float JetReach = 0.3f, JetTime = 0.55f, Puff = 0.2f;
 
     CpuParticles3D[] _steam;
-    static QuadMesh _puff;
+    QuadMesh _puff;
 
     /// <summary>It is healing the sleeper standing in it: steam jets from its sides.</summary>
     public bool Steaming => _heals > 0;
