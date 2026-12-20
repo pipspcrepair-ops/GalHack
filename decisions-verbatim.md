@@ -677,3 +677,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On lamps casting shadows (20 Dec): "Will doors cast shadows as they open and close?"; then: "It's something to think about later."
 - On daylight indoors (20 Dec, to the Director, on the pictures of "The light follows a door"): "In those door light screenshots, shouldn't the light coming through the door be cast into the room, with the interior wall corners in darkness?"
 - On the spotlight styles (21 Dec, in the designer's session, marking C and D on the grey sheet): "The spotlights are ok, but the light cone show line up with the emitter. See these two in particular"
+- On the new lamps and the lighting (21 Dec, in the designer's session, asked "Should I use the two new lamps (the ribbed panel and the caged dome) and the brighter lighting that reaches further, or do you want to change something first?"): "Use both"
