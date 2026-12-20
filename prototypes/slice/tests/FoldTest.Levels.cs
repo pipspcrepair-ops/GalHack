@@ -45,7 +45,7 @@ public partial class FoldTest
         {
             _gone.Add(($"{z.Name} ({when})", new WeakReference(z)));
             if (z.Planet != null) _gone.Add(($"{z.Name}'s planet ({when})", new WeakReference(z.Planet)));
-            if (z.Places != null) _gone.Add(($"{z.Name}'s places ({when})", new WeakReference(z.Places)));
+            if (z.GetNodeOrNull("Places") is { } places) _gone.Add(($"{z.Name}'s places ({when})", new WeakReference(places))); // (none yet on a world still being made)
             if (_args.ContainsKey("hold") && z.Planet != null) _planted.Add(z.Planet);
         }
     }
