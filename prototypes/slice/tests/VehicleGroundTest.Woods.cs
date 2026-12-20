@@ -378,6 +378,8 @@ public partial class VehicleGroundTest
         }
         foreach (int x in _drive.Wait(30)) yield return x;
         var before = TrunksNear(spot, 30f);
+        // Those that leave a stump when felled: trees, not a cactus, and not one on stilts.
+        var stumped = _game.Zone.Streamer.FloraNear(spot, 30f).Where(f => Player.TreeFx.IsTree(f.Kind) && _game.Zone.SpeciesOf(f.Plant)?.Genome.Perched != true).Select(f => f.Id).ToHashSet();
         var nearest = before.OrderBy(t => new Vector2(t.At.X - spot.X, t.At.Z - spot.Z).Length()).FirstOrDefault();
         GD.Print($"  ({name}, {v.Body.Mass / 1000f:F0} t: over {before.Count} trees within 30 m, the one under it {nearest.Radius:F2} m thick (takes {_game.Zone.Physics.Rules.Flora.Takes(nearest.Radius) / 1000f:F0} kN, it weighs {weight / 1000f:F0} kN), {above - _game.Zone.Grounds.Natural(spot.X, spot.Z):F0} m up, streamed in {wait / 60f:F1} s)");
 
@@ -449,7 +451,9 @@ public partial class VehicleGroundTest
             int standing = under.Count(b => !_game.Zone.Planet.Felled.Contains(b.Id)), bearing = TreesBearing(v);
             Check(ctl.Frozen && gear is { Attached: true } && onTree.Count == 0 && under.Count > standing && bearing == 0,
                 $"{name}: let down on a wood, it ends on its gear on the ground, {under.Count - standing} of the {under.Count} trees under it felled, none left bearing it up ({bearing}; {standing} short ones still standing beneath; {how})");
-            Check(_game.Zone.Trees.Stumps > 0, $"{name}: the trees it broke leave what harvesting leaves: {_game.Zone.Trees.Stumps} stumps, their trunks and crowns fallen");
+            int leaves = before.Count(b => stumped.Contains(b.Id) && _game.Zone.Planet.Felled.Contains(b.Id));
+            if (leaves == 0) GD.Print($"  ({name}: nothing it broke leaves a stump on this world: cacti, or trees on stilts)");
+            else Check(_game.Zone.Trees.Stumps >= leaves, $"{name}: the trees it broke leave what harvesting leaves: {_game.Zone.Trees.Stumps} stumps of {leaves} trees, their trunks and crowns fallen");
             Check(broke > 0 && worstBreaking < 16.7,
                 $"{name}: no frame a tree breaks or falls in goes over the budget in CPU time: worst {worstBreaking:F1} ms (frame {worstAt} of {breakingFrames}), {broke} trees (budget 16.7; headless)");
         }

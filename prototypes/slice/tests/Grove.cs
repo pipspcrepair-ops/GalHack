@@ -5,6 +5,7 @@ using Godot;
 using PlanetSurface.Terrain;
 using Planets.Look;
 using Slice.Game;
+using static GalHack.Testing.Checks;
 using Plant = GalHack.Plants.Plant;
 using PlantFamily = GalHack.Plants.PlantFamily;
 
@@ -44,13 +45,17 @@ public static class Grove
         return kinds.OrderBy(k => k.Tonnes).ToList();
     }
 
+    /// <summary>How much an even strip may step in 6 m, m.</summary>
+    const float Even = 1.2f;
+
     static readonly List<Vector3> Used = new();
     static Game.Game _usedIn;
 
     /// <summary>
     /// Dry ground 1.2 to 2.6 km from the start, away from places and roads, the most even of those looked at over a strip <paramref name="length"/> m
-    /// ahead of it and <paramref name="half"/> each side: its near end's middle, and the way it runs. Each call gives another, 300 m or
-    /// more from every one before it (ground already brought in takes no more trees).
+    /// ahead of it and <paramref name="half"/> each side: its near end's middle, and the way it runs. Where none there is even enough to fly low
+    /// over (a craft level over ground that drops away clears a low tree), or it is all water, it looks on, farther and farther out. Each call
+    /// gives another, 300 m or more from every one before it (ground already brought in takes no more trees).
     /// </summary>
     public static (Vector3 From, Vector3 Way) Strip(Game.Game game, float length, float half, int which = 0)
     {
@@ -59,9 +64,9 @@ public static class Grove
         if (_usedIn != game) Used.Clear();
         _usedIn = game;
         (Vector3 From, Vector3 Way, float Worst) best = (default, Vector3.Forward, float.MaxValue);
-        for (int i = 0; i < 240; i++)
+        for (int i = 0; i < 240 || best.Worst > Even && i < 1400; i++)
         {
-            float a = (i + which * 37) * 2.399f, r = 1200f + (i * 53 + which * 211) % 1400;
+            float a = (i + which * 37) * 2.399f, r = 1200f + (i * 53 + which * 211) % (1400 + 4 * Math.Max(0, i - 240));
             Vector3 at = game.Start + new Vector3(MathF.Cos(a) * r, 0f, MathF.Sin(a) * r), c = planet.Canonical(at);
             if (at.X < 300f || at.X > planet.Width - 300f || at.Z < 300f || at.Z > planet.Height - 300f || Used.Any(u => new Vector2(u.X - at.X, u.Z - at.Z).Length() < 300f)) continue;
             for (int k = 0; k < 4; k++)
@@ -85,6 +90,7 @@ public static class Grove
             }
         }
         GD.Print($"  (set-up: a strip {length:F0} by {half * 2f:F0} m at {best.From}, its ground stepping {best.Worst:F1} m at most in 6)");
+        if (best.Worst >= 1000f) Fail($"SET-UP MISS: no dry ground {length:F0} by {half * 2f:F0} m clear of places and roads within 7 km of the start");
         Used.Add(best.From);
         return (best.From, best.Way);
     }
