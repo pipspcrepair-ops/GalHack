@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using GalHack.Geometry;
 using GalHack.Physics.Engine;
+using GalHack.Testing;
 using Godot;
 
 namespace Slice.Tests;
@@ -12,7 +15,7 @@ namespace Slice.Tests;
 /// </summary>
 public sealed partial class Staging
 {
-    IEnumerable<int> FrameSpot(Vector3 at, Vector3 normal, string file)
+    IEnumerable<int> FrameSpot(Vector3 at, Vector3 normal, float width, string file)
     {
         float back = (float)Num("back", 0);
         int frames = (int)Num("frames", 1);
@@ -27,7 +30,11 @@ public sealed partial class Staging
         foreach (int x in UntilQuiet(false, at, 10f)) yield return x;
         // The sleeper stands under the eye: its figure out of the shot (its helmet filled the frame's foot).
         _game.Figure.Visible = false;
-        for (int k = 0; k < frames; k++)
+        float lit = _game.Torch.LightEnergy;
+        (_game.Torch.Visible, _game.Torch.LightEnergy) = (true, lit * 0.1f); // (most of a place's rooms are dark; at arm's length its full light whites out what it falls on)
+        int clear = 5;
+        if (back <= 0f) (eye, clear) = Unhidden(at, normal, side, eye, width);
+        for (int k = 0; k < frames && clear > 0; k++)
         {
             Vector3 drift = frames > 1 ? side.Cross(normal).Normalized() * (k / (float)(frames - 1) - 0.5f) : Vector3.Zero;
             for (int i = 0; i < (frames > 1 ? 120 / frames : 20); i++) { _game.FixedCamera = new Transform3D(Basis.LookingAt(at - (eye + drift), Vector3.Up), eye + drift); yield return 0; }
@@ -35,6 +42,43 @@ public sealed partial class Staging
             foreach (int x in Shot(name)) yield return x;
         }
         _game.FixedCamera = null;
+        (_game.Torch.Visible, _game.Torch.LightEnergy) = (false, lit);
         _game.Figure.Visible = true;
+    }
+
+    /// <summary>
+    /// Where to see a spot on a face from: as given if nothing drawn stands between, else the next that is clear, tilted round the
+    /// face's front and then nearer to it; the clearest if none is (by the spot and four round it, a hand's breadth off), and how many
+    /// of the five it sees (none unless the spot itself): none, and no one can stand where it shows. A sliver is seen from near, where it is a few pixels wide.
+    /// </summary>
+    (Vector3 Eye, int Clear) Unhidden(Vector3 at, Vector3 normal, Vector3 side, Vector3 given, float width)
+    {
+        var drawn = new CoplanarScene();
+        drawn.Gather(_game, at, given, 2f);
+        Vector3 up = side.Cross(normal).Normalized();
+        var spots = new[] { Vector3.Zero, side * 0.06f, side * -0.06f, up * 0.06f, up * -0.06f };
+        bool Open(Vector3 eye, Vector3 o)
+        {
+            Vector3 to = at + o + normal * 0.02f;
+            return !drawn.Faces.Any(f => Geometry3D.SegmentIntersectsTriangle(eye, to, at + f.A.ToGodot(), at + f.B.ToGodot(), at + f.C.ToGodot()).VariantType != Variant.Type.Nil);
+        }
+        int Seen(Vector3 eye) => Open(eye, spots[0]) ? spots.Count(o => Open(eye, o)) : 0;
+        float most = width / Coplanar.Pixel / 4f;
+        var from = new List<Vector3>();
+        if (most >= 1.25f) from.Add(given);
+        foreach (float away in new[] { 1.25f, 0.8f, 0.5f, 0.3f }.Where(d => d <= MathF.Max(most, 0.3f)))
+            foreach (var (s, u) in new[] { (0f, 0.3f), (0.6f, 0.3f), (-0.6f, 0.3f), (0f, -0.5f), (1.4f, 0.3f), (-1.4f, 0.3f), (0f, 1.4f) })
+                from.Add(at + (normal + side * s + up * u).Normalized() * away);
+        Vector3 best = given;
+        int clear = -1;
+        foreach (Vector3 eye in from)
+        {
+            int seen = Seen(eye);
+            if (seen > clear) (best, clear) = (eye, seen);
+            if (seen == spots.Length) break;
+        }
+        GD.Print(clear > 0 ? $"  (framed from {best.DistanceTo(at):F2} m off, {clear} of {spots.Length} points clear)"
+            : $"  (hidden: other faces stand before it from each of {from.Count} places round it, {best.DistanceTo(at):F2} m off and nearer; no picture)");
+        return (best, clear);
     }
 }

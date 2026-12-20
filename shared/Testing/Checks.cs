@@ -47,14 +47,16 @@ public static class Checks
         Picture(n);
     }
 
+    /// <summary>The folder a run with a window saves its pictures of what fails in (tools\test.ps1 -Window); null without one.</summary>
+    public static string FailShots => System.Environment.GetEnvironmentVariable("GALHACK_FAIL_SHOTS") is { Length: > 0 } to && DisplayServer.GetName() != "headless" ? to : null;
+
     /// <summary>
     /// In a run with a window (tools\test.ps1 -Window, a failure replayed to be looked at), what the screen shows as a check fails:
     /// fail-1.png, the first six failures of a run.
     /// </summary>
     static void Picture(int n)
     {
-        string to = System.Environment.GetEnvironmentVariable("GALHACK_FAIL_SHOTS");
-        if (string.IsNullOrEmpty(to) || n > 6 || DisplayServer.GetName() == "headless" || OS.GetThreadCallerId() != OS.GetMainThreadId() || Engine.GetMainLoop() is not SceneTree { Root: { } view }) return;
+        if (n > 6 || FailShots is not { } to || OS.GetThreadCallerId() != OS.GetMainThreadId() || Engine.GetMainLoop() is not SceneTree { Root: { } view }) return;
         view.GetTexture().GetImage().SavePng($"{to}/fail-{n}.png");
         GD.Print($"  (picture: {to}/fail-{n}.png)");
     }

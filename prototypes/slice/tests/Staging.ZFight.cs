@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// pair fights where the depth buffer can't tell its faces apart as far off as both are drawn and seen
 /// (<see cref="CoplanarScene.Fighting"/>). Pairs are printed by source, worst first ("ZFIGHT" lines); --check=1 makes
 /// each stop a check that fails on any pair. In a window the worst --shots (3) pairs over all stops are framed from a
-/// metre and a half by day into --dir, led by --tag; --why=1 prints every pair's two nodes.
+/// metre and a half by day, the torch on, into --dir (or beside a replay's pictures of what failed), led by --tag; --why=1 prints every pair's two nodes.
 /// </summary>
 public sealed partial class Staging
 {
@@ -35,10 +35,10 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Visor.Visible = false;
         bool check = _args.ContainsKey("check");
-        string dir = _args.GetValueOrDefault("dir", "."), tag = _args.GetValueOrDefault("tag", "zf");
+        string dir = _args.GetValueOrDefault("dir", FailShots ?? "."), tag = _args.GetValueOrDefault("tag", "zf");
         float radius = (float)Num("radius", 30);
         var totals = new Dictionary<string, int>();
-        var worst = new List<(string Source, int Count, Vector3 At, Vector3 Normal, string Stop)>();
+        var worst = new List<(string Source, int Count, Vector3 At, Vector3 Normal, float Width, string Stop)>();
         int all = 0;
 
         // Round a stop's own point (where the sleeper was put, not where the step's physics left them: a seed counts the same faces every run).
@@ -66,11 +66,11 @@ public sealed partial class Staging
             {
                 Coplanar.Pair p = pairs.Where(q => PairSources(scene, q) == src).MaxBy(q => q.Area);
                 Coplanar.Face f = scene.Faces[p.P];
-                var mid = (f.A + f.B + f.C) / 3f;
+                var mid = Shared(f, scene.Faces[p.Q]);
                 var nrm = Coplanar.Front(f);
                 Vector3 where = at + new Vector3(mid.X, mid.Y, mid.Z);
-                worst.Add((src, n, where, new Vector3(nrm.X, nrm.Y, nrm.Z), stop));
-                GD.Print($"ZFIGHT   e.g. {src}: {p.Area * 1e4f:F1} cm2, {p.Gap * 1000f:F2} mm apart at {where}");
+                worst.Add((src, n, where, new Vector3(nrm.X, nrm.Y, nrm.Z), p.Width, stop));
+                GD.Print($"ZFIGHT   e.g. {src}: {p.Area * 1e4f:F1} cm2, {p.Gap * 1000f:F2} mm apart, {p.Width * 1000f:F1} mm wide (under a pixel past {p.Width / Coplanar.Pixel:F1} m) at {where}");
             }
             if (check) Check(pairs.Count == 0, $"no faces fight at {stop}: {pairs.Count} pairs{(by.Count > 0 ? $", the most between {by[0].Sources}" : "")}");
             if (_args.ContainsKey("why")) WhyDump(stop, at, eye, within ?? radius);
@@ -155,13 +155,13 @@ public sealed partial class Staging
         var spots = worst.Where(w => w.Normal.Y > -0.5f).GroupBy(w => w.Source).Select(g => g.MaxBy(w => w.Count)).OrderByDescending(w => w.Count).ToList();
         if (_args.TryGetValue("at", out string given))
             spots = given.Split(';').Select(s => s.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray())
-                .Select(v => (Source: "given", Count: 0, At: new Vector3(v[0], v[1], v[2]), Normal: new Vector3(v[3], v[4], v[5]), Stop: "given")).ToList();
+                .Select(v => (Source: "given", Count: 0, At: new Vector3(v[0], v[1], v[2]), Normal: new Vector3(v[3], v[4], v[5]), Width: 1f, Stop: "given")).ToList();
         foreach (var w in spots)
         {
             if (taken++ >= shots) break;
             GD.Print(System.FormattableString.Invariant($"ZFIGHT spot {w.At.X},{w.At.Y},{w.At.Z},{w.Normal.X:F2},{w.Normal.Y:F2},{w.Normal.Z:F2}"));
             GD.Print($"ZFIGHT shot {taken}: {w.Source} at {w.Stop}, {w.At}");
-            foreach (int x in FrameSpot(w.At, w.Normal, System.IO.Path.Combine(dir, $"{tag}-{taken}.png"))) yield return x;
+            foreach (int x in FrameSpot(w.At, w.Normal, w.Width, System.IO.Path.Combine(dir, $"{tag}-{taken}.png"))) yield return x;
         }
     }
 
@@ -355,6 +355,28 @@ public sealed partial class Staging
             var nr = Coplanar.Front(a);
             GD.Print(System.FormattableString.Invariant($"WHY {stop} | gap {p.Gap * 1000f:F3} mm area {p.Area * 1e4f:F2} cm2 n ({nr.X:F3},{nr.Y:F3},{nr.Z:F3}) at {F(at + new Vector3(mid.X, mid.Y, mid.Z))} | {Side(a)} | {Side(b)}"));
         }
+    }
+
+    /// <summary>The middle of what two faces in one plane both cover: one cut by the other's edges (a wall's triangle is metres long, what fights on it a hand's breadth).</summary>
+    static System.Numerics.Vector3 Shared(Coplanar.Face a, Coplanar.Face b)
+    {
+        var part = new List<System.Numerics.Vector3> { a.A, a.B, a.C };
+        var n = Coplanar.Front(b);
+        foreach (var (p, q, r) in new[] { (b.A, b.B, b.C), (b.B, b.C, b.A), (b.C, b.A, b.B) })
+        {
+            var into = System.Numerics.Vector3.Cross(n, q - p);
+            if (System.Numerics.Vector3.Dot(into, r - p) < 0f) into = -into;
+            var left = new List<System.Numerics.Vector3>();
+            for (int i = 0; i < part.Count; i++)
+            {
+                var (u, v) = (part[i], part[(i + 1) % part.Count]);
+                float du = System.Numerics.Vector3.Dot(u - p, into), dv = System.Numerics.Vector3.Dot(v - p, into);
+                if (du >= 0f) left.Add(u);
+                if (du >= 0f != dv >= 0f) left.Add(u + (v - u) * (du / (du - dv)));
+            }
+            part = left;
+        }
+        return part.Count > 0 ? part.Aggregate((x, y) => x + y) / part.Count : (a.A + a.B + a.C) / 3f;
     }
 
     static string PairSources(CoplanarScene scene, Coplanar.Pair p)
