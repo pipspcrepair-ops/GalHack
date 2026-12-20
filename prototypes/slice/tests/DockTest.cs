@@ -95,7 +95,7 @@ public partial class DockTest : Node
 
         _game.Controls.Hold(Key.Ctrl);
         int t = 0;
-        for (; t < 60 * 20 && (t < 30 || v.Body.Velocity.Y < -0.05f); t++) yield return 0; // (held down on it, its thrusters push: it docks once they stop)
+        for (int still = 0; t < 60 * 20 && (t < 60 || still < 30); t++) { still = MathF.Abs(v.Body.Velocity.Y) < 0.05f ? still + 1 : 0; yield return 0; } // (till it has settled: let go on a bounce, it hovers there) // (held down on it, its thrusters push: it docks once they stop)
         _game.Controls.Hold(Key.Ctrl, false);
         foreach (int x in _drive.Wait(90)) yield return x;
         Check(v.Body.ParkedOn == host.Body && Lit(v) && Heard(Sfx.Sound.Dock) == docks + 1 && Heard(Sfx.Sound.Undock) == undocks,
