@@ -664,3 +664,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On falling trees (20 Dec): "hm. I see falling trees phase through a ships interior as it passes through it"
 - On the designer's queue (20 Dec): "Have it continue doing what's next on the queue, idiot. It can wait for the Director"; then, told the bunks came next: "We're skipping bunks."
 - On bunks (20 Dec): "We stop worrying about having NPC's fit on them perfectly, it's good enough"
+- On the living fittings' looks, shown the whole sheet (20 Dec): "Yes, they're good to go"
