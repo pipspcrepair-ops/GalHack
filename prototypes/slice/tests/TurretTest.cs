@@ -8,6 +8,7 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
+using PlanetSurface.Terrain;
 using Slice.Game;
 using Slice.Player;
 using Slice.Surface;
@@ -158,7 +159,7 @@ public partial class TurretTest : Node
             if (c.Dead) return "";
             Vector3 mark = _game.Arms.Where(c, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(c);
             bool met = _game.Arms.Sweep(eyes.ToNumerics(), (mark + (mark - eyes).Normalized()).ToNumerics(), v, 0, 1f, out ShotHit hit);
-            return $"; one still up {mark.DistanceTo(eyes):F1} m off, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m" : "nothing")}";
+            return $"; one still up {mark.DistanceTo(eyes):F1} m off, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing is Node n ? $"{n.GetPath()} in {string.Join(",", n.GetGroups())}" : hit.Thing is Rid rid && zone.Streamer.SolidHit(rid, hit.CellX, out FloraSolid tree) ? $"a plant of kind {tree.Id}" : hit.Thing ?? "the voxel ground")}) {hit.Point.Y - eyes.Y:F1} m up from the gun" : "nothing")}";
         }
 
         // ---- A grazer --------------------------------------------------------------------------------------
@@ -231,18 +232,32 @@ public partial class TurretTest : Node
         Check(held0 && past.Dead, $"a Husk past a wall of its own deck: it holds its fire ({held0}, no block of its own touched), and with the wall gone the Husk is down ({Fired() - was} rounds)");
 
         // ---- On the run ------------------------------------------------------------------------------------
-        Creature runner = Husk(Open(-ahead, 30f));
-        wild.Frozen = false;
-        Vector3 from = wild.WorldOf(runner), last = from;
-        was = Fired();
+        // Judged by the time it spends in the turret's sight: one that runs behind a trunk is rightly not shot at, so it is
+        // taken away and another let go in the open.
+        bool InSight(Creature c) => _game.Arms.Where(c, out N.Vector3 m)
+            && !(_game.Arms.Sweep(eyes.ToNumerics(), m, v, 0, 1f, out ShotHit met) && met.Thing != c);
+        Creature runner = null;
+        int seen = 0, letGo = 0;
         float ran = 0f;
-        for (int t = 0; t < 60 * 10 && !runner.Dead; t++)
+        was = Fired();
+        for (; letGo < 5 && seen < 60 * 5 && runner?.Dead != true; letGo++)
         {
-            yield return 0;
-            ran += wild.WorldOf(runner).DistanceTo(last);
-            last = wild.WorldOf(runner);
+            wild.Frozen = true;
+            if (runner != null) wild.SimAt(0, out _).Kill(runner, null); // STAGING: the one out of sight
+            runner = Husk(Open(letGo % 2 == 0 ? -ahead : ahead, 30f));
+            wild.Frozen = false;
+            Vector3 last = wild.WorldOf(runner);
+            (seen, ran) = (0, 0f);
+            for (int t = 0; t < 60 * 12 && seen < 60 * 5 && !runner.Dead; t++)
+            {
+                yield return 0;
+                if (runner.Dead) break;
+                ran += wild.WorldOf(runner).DistanceTo(last);
+                last = wild.WorldOf(runner);
+                if (InSight(runner)) seen++;
+            }
         }
-        Check(runner.Dead, $"a Husk let go 30 m off: down after {ran:F1} m of running, {Fired() - was} rounds");
+        Check(runner.Dead, $"a Husk let go 30 m off: down after {ran:F1} m of running, {Fired() - was} rounds; {seen / 60f:F1} s in the turret's sight, the {letGo}. let go{Why(runner)}");
         wild.Frozen = true;
         zone.Remove(v);
 
