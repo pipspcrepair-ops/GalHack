@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using GalHack.Claims;
 using GalHack.Items;
+using GalHack.Structures.Presentation;
 using GalHack.Testing;
 using Godot;
 using PlanetSurface.Skies;
@@ -94,7 +95,7 @@ public partial class FoldTest
 
     /// <summary>
     /// A trip's levels (<see cref="Measure"/>), read with the game paused and the pool's threads gone home (<see cref="MemoryCensus.Rested"/>);
-    /// with -- --census=1, where the nodes and the managed bytes went since the last.
+    /// where the nodes went since the last, and the one cache as big as this, by its own figure; with -- --census=1, the managed bytes too.
     /// </summary>
     IEnumerable<int> Level(string where, List<Levels> into)
     {
@@ -103,11 +104,15 @@ public partial class FoldTest
         foreach (int x in MemoryCensus.Rested()) yield return x;
         into.Add(Measure(where));
         GetTree().Paused = false;
+        var branches = MemoryCensus.Branches(GetTree().Root, 9);
+        if (_branches != null) GD.Print($"    (nodes since the last: {MemoryCensus.Grown(_branches, branches)})");
+        _branches = branches;
+        var (looks, vertices) = DeviceMesh.Kept();
+        GD.Print($"    (devices' looks kept: {looks}, {vertices} vertices of a million at most, the oldest let go)");
         if (!_args.ContainsKey("census")) yield break;
         var types = MemoryCensus.ByType(GetTree().Root, out var roots);
-        var branches = MemoryCensus.Branches(GetTree().Root, 9);
-        if (_types != null) GD.Print($"    (census, nodes: {MemoryCensus.Grown(_branches, branches)}\n     managed: {MemoryCensus.Grown(_types, types)}\n     KB by root: {MemoryCensus.Grown(_roots, roots, 16)})");
-        (_types, _branches, _roots) = (types, branches, roots);
+        if (_types != null) GD.Print($"    (census, managed: {MemoryCensus.Grown(_types, types)}\n     KB by root: {MemoryCensus.Grown(_roots, roots, 16)})");
+        (_types, _roots) = (types, roots);
     }
 
     IEnumerable<int> LevelScenario()

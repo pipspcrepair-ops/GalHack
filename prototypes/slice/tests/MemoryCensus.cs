@@ -254,8 +254,9 @@ public static class MemoryCensus
 
     /// <summary>
     /// The pool's threads gone home (the runtime retires one idle for 20 s; 45 s at most, by the clock, with nothing given them to do),
-    /// then collected. Each keeps its own scratch while it lives (the meshers' and chunks' [ThreadStatic] buffers, ArrayPool's arrays): fixed
-    /// buffers, one set a thread, no world's, and no walk reaches them. 37 threads held 130 MB of it on a start screen, all gone as they
+    /// then collected. Each keeps its own scratch while it lives, at the size its biggest job took it to: the meshers' and chunks' buffers (1 to 2 MB),
+    /// the route searches' tables (65,536 cells at most, about 5 MB), ArrayPool's arrays. No world's, and no walk reaches them. 37 threads (the most
+    /// seen, on 16 cores) held 383 MB of it at the worst, 10 MB each, usually 60 to 100 in all and no more from trip to trip, all gone as they
     /// retired, so a level read with however many happened to be awake says how many they were, not what was left behind.
     /// </summary>
     public static IEnumerable<int> Rested()
@@ -269,7 +270,7 @@ public static class MemoryCensus
         Collect();
         yield return 0;
         Collect();
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"    (the pool's threads' own scratch: {(before - GC.GetTotalMemory(false)) / Mb:F0} MB, let go of as {threads - System.Threading.ThreadPool.ThreadCount} of {threads} retired)"));
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"    (the pool's threads' own scratch: {threads} of them at {before / Mb:F0} MB managed, {System.Threading.ThreadPool.ThreadCount} at {GC.GetTotalMemory(false) / Mb:F0} MB)"));
     }
 
     /// <summary>Everything reached from every root, by type: the objects and their bytes (two taken apart say what a step left behind).</summary>
