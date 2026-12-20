@@ -21,7 +21,7 @@ public sealed record DriveFuel(string Item, double Per, string Unit, double Spoo
 }
 
 /// <summary>A shield generator's figures: the hit points it holds and how many it recharges a second at full power.</summary>
-/// <param name="Reach">The bubble's long semi-axis R in metres, along the craft's fore-aft axis; the other two are 0.6 R, centred on the generator (F32 builds the bubbles).</param>
+/// <param name="Reach">The bubble's long semi-axis R in metres, along the craft's fore-aft axis (<see cref="ShieldBubble"/>).</param>
 public readonly record struct ShieldBlock(double Hp, double Recharge, double Reach);
 
 /// <summary>
@@ -52,6 +52,10 @@ public sealed class PowerRules
 
     /// <summary>Fold crystal a shield burns per hit point it recharges, and each shield block's figures by id.</summary>
     public double ShieldFoldPerHp { get; private init; }
+
+    /// <summary>A bubble's half width and half height over its reach, and the seconds it takes to grow out from its generator to its full size.</summary>
+    public double ShieldAcross { get; private init; }
+    public double ShieldGrowSeconds { get; private init; }
 
     /// <summary>The item a shield burns while it recharges (fold crystal).</summary>
     public string ShieldFuel { get; private init; }
@@ -103,6 +107,8 @@ public sealed class PowerRules
             Drives = drives,
             ShieldFuel = items.Has(DataJson.Str(shield, "fuel")) ? DataJson.Str(shield, "fuel") : throw new InvalidDataException("power.json: the shield burns an unknown item"),
             ShieldFoldPerHp = DataJson.Num(shield, "foldPerHp"),
+            ShieldAcross = DataJson.Num(shield, "across"),
+            ShieldGrowSeconds = DataJson.Num(shield, "grow"),
             Shields = shields,
             SolarCloudCut = DataJson.Num(root.GetProperty("solar"), "cloudCut"),
             SendSeconds = DataJson.Num(root, "send"),
@@ -281,7 +287,7 @@ public sealed partial class StructurePower
         Refresh();
         if (!Low) Brownout = false;
         bool runs = on && !Brownout;
-        ShieldRecharging = runs && RechargeDue();
+        DueShields(runs);
         double first = 0, rest = 0;
         if (runs)
         {
@@ -318,7 +324,7 @@ public sealed partial class StructurePower
         double Met(double want, double got) => !Live ? 0 : want > 1e-12 ? Math.Min(1, got / want) : 1;
         Held = Met(first * dt, held);
         Supply = Met(rest * dt, given - held);
-        TickShield(dt, on);
+        TickShield(dt);
         TickDrive(dt, runs);
         Brownout |= need > 1e-12 && ChargeMJ <= 1e-9; // (from the next tick: what this one gave still counts, a drive's last of its spool too)
     }
@@ -363,7 +369,8 @@ public sealed partial class StructurePower
         _blockIds.Clear();
         _broken.Clear();
         double bank = _bankMJ, charge = ChargeMJ;
-        _generators = _solar = _bankMJ = _bankMW = ShieldMaxHp = _shieldRecharge = 0;
+        _generators = _solar = _bankMJ = _bankMW = 0;
+        var shields = new List<(Int3, Block, ShieldBlock)>();
         foreach (var (cell, b) in _s.Devices())
         {
             BlockType t = _s.TypeOf(b);
@@ -376,11 +383,12 @@ public sealed partial class StructurePower
             _functions.Add(t.Function);
             _blockIds.Add(t.Id);
             if (_s.Core != null) (_bankMJ, _bankMW) = (_bankMJ + t.Charge, _bankMW + t.GivesMW);
-            if (_rules.Shields.TryGetValue(t.Id, out ShieldBlock sb)) (ShieldMaxHp, _shieldRecharge) = (ShieldMaxHp + sb.Hp, _shieldRecharge + sb.Recharge);
+            if (_rules.Shields.TryGetValue(t.Id, out ShieldBlock sb)) shields.Add((cell, b, sb));
             if (t.Power > 0 && t.Function == "solar") _solar += t.Power;
             else if (t.Power > 0) _generators += t.Power;
             else if (t.Power < 0 && _rules.Draw.TryGetValue(t.Function, out var rule)) _loads.Add(new Load(cell, b, -t.Power, rule.Select(r => (r.State, r.Share, _rules.First.Contains(r.State))).ToArray()));
         }
+        RefreshShields(shields);
     }
 
     /// <summary>A capacitor just broken keeps its share of the bank's charge locked in it (owner, 16 Dec), and one just mended gives it back; its block's record holds it meanwhile.</summary>

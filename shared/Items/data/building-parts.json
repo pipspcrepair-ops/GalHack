@@ -43,7 +43,7 @@
     {
       "id": "comms-t3", "name": "Comms T3", "function": "comms", "hp": 6480, "armor": 20, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 3.4992, "color": "9aa3b1", "glow": "e8eef5", "attach": ["-y"], "size": [3, 6, 3], "power": -0.02187
     },
-    // Shields: a structure-wide shield (shared/Items/data/power.json "shield" has each tier's hit points,
+    // Shields: each throws a bubble round itself (shared/Items/data/power.json "shield" has each tier's hit points, reach,
     // recharge and fold crystal), purple like every shield. T1 is Empyrion's small shield generator read in
     // 1 m cells. A drum standing on a plinth, two lit coil rings round it.
     {

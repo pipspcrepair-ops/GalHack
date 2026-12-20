@@ -4,7 +4,7 @@ using System.Numerics;
 namespace GalHack.Arms;
 
 /// <summary>What a shot met.</summary>
-public enum HitKind { Nothing, Ground, Block, Creature, Person, Player, Field }
+public enum HitKind { Nothing, Ground, Block, Creature, Person, Player, Field, Shield }
 
 /// <summary>
 /// One thing a sweep met: where, its surface normal, how far along, what it was (a creature, a
@@ -301,7 +301,7 @@ public sealed class ShotPool
                 return;
             }
 
-            // Ground, a block or a force field.
+            // Ground, a block, a force field or a shield bubble.
             if (d.Placed != null && w.Hold(hit, out Anchor pa))
             {
                 StickTo(ref s, pa, hit, w, ShotNote.Placed);
@@ -330,8 +330,15 @@ public sealed class ShotPool
                 Detonate(ref s, w, hit.Normal);
                 return;
             }
-            if (hit.Kind is HitKind.Block or HitKind.Field) w.Strike(ref s, hit, s.Damage);
-            if (d.Arc != null) ArcFrom(ref s, hit, w);
+            if (hit.Kind is HitKind.Block or HitKind.Field or HitKind.Shield) w.Strike(ref s, hit, s.Damage);
+            if (hit.Kind == HitKind.Shield && s.Damage > 0f && d.Blast == null)
+            {
+                // More than the bubble had left: it is gone, and the round flies on with the rest of its harm.
+                from = hit.Point;
+                move = left;
+                continue;
+            }
+            if (d.Arc != null && hit.Kind != HitKind.Shield) ArcFrom(ref s, hit, w); // (nothing arcs in through a bubble)
             if (d.Stick != null && w.Hold(hit, out Anchor sa)) { StickTo(ref s, sa, hit, w, ShotNote.Stuck); return; }
             if (d.Blast != null) { s.Pos = hit.Point; Detonate(ref s, w, hit.Normal); return; }
             if (s.PierceLeft > 0 && hit.Kind == HitKind.Block)

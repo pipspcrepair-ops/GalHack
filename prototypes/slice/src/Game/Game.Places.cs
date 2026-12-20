@@ -65,21 +65,23 @@ public partial class Game
     void OnExploded(SurfaceZone world, Vector3 at, float radius, float damage)
     {
         float Falloff(float d) => 1f - d / radius * 0.75f;
+        var point = new System.Numerics.Vector3(at.X, at.Y, at.Z);
+        BlastCover cover = world.Shields.Blast(point, radius, damage); // (a shield bubble it went off outside of covers what is inside)
+        float Reaches(Vector3 p) => cover.Share(new System.Numerics.Vector3(p.X, p.Y, p.Z));
         foreach (Slice.Player.Sleeper s in Sleepers)
         {
             float near = (s.Body.WorldFeet + Vector3.Up * 0.9f).DistanceTo(at);
-            if (s.Body.Zone == world && near < radius) s.Hurt(damage * BlastOnSurvivor * Falloff(near), SurvivalVitals.Model.DamageKind.Hit, at);
+            if (s.Body.Zone == world && near < radius) s.Hurt(damage * BlastOnSurvivor * Falloff(near) * Reaches(s.Body.WorldFeet + Vector3.Up * 0.9f), SurvivalVitals.Model.DamageKind.Hit, at);
         }
         var caught = new List<Wildlife.Creature>();
         for (int i = 0; i < world.Wildlife.SimCount; i++) caught.AddRange(world.Wildlife.SimAt(i, out _).Creatures);
         foreach (Wildlife.Creature c in caught)
         {
             float d = world.Wildlife.WorldOf(c).DistanceTo(at);
-            if (!c.Dead && d < radius) world.Wildlife.Damage(c, damage * Falloff(d), source: null);
+            if (!c.Dead && d < radius) world.Wildlife.Damage(c, damage * Falloff(d) * Reaches(world.Wildlife.WorldOf(c)), source: null);
         }
-        var point = new System.Numerics.Vector3(at.X, at.Y, at.Z);
         foreach (Vessel v in world.Vessels)
-            if (v.DistanceFromHull(v.Body.ToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage);
+            if (v.DistanceFromHull(v.Body.ToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage, cover);
         var rng = new RandomNumberGenerator();
         for (int i = 0; i < 5; i++)
             world.Dust.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);

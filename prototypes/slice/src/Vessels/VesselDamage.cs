@@ -33,7 +33,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// <summary>How much lightning does to a block, per point it does to a person (a plated iron cube has 158 hit points).</summary>
     const float LightningToBlocks = 1.9f;
 
-    readonly record struct Pending(float Raw, float Hp, N.Vector3 Point, N.Vector3 Into, Int3 Cell, DamageType Type, float Radius, HitKind Kind);
+    readonly record struct Pending(float Raw, float Hp, N.Vector3 Point, N.Vector3 Into, Int3 Cell, DamageType Type, float Radius, HitKind Kind, BlastCover Cover = null);
 
     enum HitKind { Crash, Shot, Wear, Blast }
 
@@ -74,30 +74,40 @@ public sealed class VesselDamage : ILocatedDamageSink
     }
 
     /// <summary>
-    /// What of a hit at a world point its shield takes (rippling where it is struck); returns what is left for the hull. A hit that
-    /// takes it to nothing breaks its shield generators (<see cref="GalHack.Items.Bridge.StructurePower.Absorb"/>): shown at the next flush.
+    /// What of a hit at a world point one of its shield bubbles takes (rippling where it is struck); returns what is left for what is
+    /// inside. A hit that takes it to nothing breaks its generator (<see cref="StructurePower.Absorb"/>): shown at the next flush.
     /// </summary>
-    float Shielded(N.Vector3 point, float amount)
+    public float Absorb(ShieldBubble bubble, float amount, N.Vector3 point)
     {
         int version = S.Version;
-        float left = (float)_v.Power.Absorb(amount);
+        float left = (float)_v.Power.Absorb(bubble, amount);
         _broke |= S.Version != version;
-        if (left < amount) ShieldShell.On(_v).Struck(_v, _v.Body.ToLocal(point));
+        if (left < amount) Shields.ShellOf(_v, bubble).Struck(_v.Body.ToLocal(point));
         return left;
     }
 
-    /// <summary>A bolt or a bite on one block: its shield takes it first, then armour and resistance apply (unless <paramref name="wear"/>: the points come off whole). World point, and the face's normal.</summary>
+    /// <summary>One of its shield bubbles met another's edge: it is gone, and its generator broken.</summary>
+    public void Fry(ShieldBubble bubble)
+    {
+        _v.Power.Fry(bubble);
+        _broke = true;
+    }
+
+    /// <summary>
+    /// A bolt or a bite that has come to one block (what crosses a shield bubble is that bubble's first: <see cref="Shields.Along"/>): armour
+    /// and resistance apply (unless <paramref name="wear"/>: the points come off whole). World point, and the face's normal.
+    /// </summary>
     public void Shot(Int3 cell, N.Vector3 point, N.Vector3 normal, float amount, DamageType type, bool wear = false)
     {
-        if ((amount = Shielded(point, amount)) <= 0f) return;
+        if (amount <= 0f) return;
         _queue.Add(new Pending(0f, amount, _v.Body.ToLocal(point) / Cell, -MathX.Unrotate(_v.Body.Rotation, normal), cell, type, 0f, wear ? HitKind.Wear : HitKind.Shot));
     }
 
-    /// <summary>An explosion at a world point, radius in metres: its shield takes it first, then it falls off with distance, as <see cref="Damage.Blast"/> does.</summary>
-    public void Blast(N.Vector3 point, float radius, float amount, DamageType type = DamageType.Explosive)
+    /// <summary>An explosion at a world point, radius in metres, as its world's shield bubbles leave it (<see cref="Shields.Blast"/>): it falls off with distance, as <see cref="Damage.Blast"/> does.</summary>
+    public void Blast(N.Vector3 point, float radius, float amount, BlastCover cover, DamageType type = DamageType.Explosive)
     {
-        if ((amount = Shielded(point, amount)) <= 0f) return;
-        _queue.Add(new Pending(0f, amount, _v.Body.ToLocal(point) / Cell, default, default, type, radius / Cell, HitKind.Blast));
+        if (amount <= 0f) return;
+        _queue.Add(new Pending(0f, amount, _v.Body.ToLocal(point) / Cell, default, default, type, radius / Cell, HitKind.Blast, cover.None ? null : cover));
     }
 
     /// <summary>Lightning that strikes close enough to a structure hits its blocks, and its force fields, as a small blast.</summary>
@@ -105,9 +115,11 @@ public sealed class VesselDamage : ILocatedDamageSink
     {
         if (e.Kind != WeatherEventKind.LightningStrike || e.DamageRadius <= 0f) return;
         N.Vector3 at = new(e.Position.X, e.Position.Y, e.Position.Z);
-        ForceFields.Blast(_v, at, e.DamageRadius, e.Damage * LightningToBlocks);
+        float amount = e.Damage * LightningToBlocks;
+        BlastCover cover = _v.Zone.Shields.Lightning(at, e.DamageRadius, amount);
+        ForceFields.Blast(_v, at, e.DamageRadius, amount, cover);
         if (_v.DistanceFromHull(_v.Body.ToLocal(at), e.DamageRadius) >= e.DamageRadius) return;
-        Blast(at, e.DamageRadius, e.Damage * LightningToBlocks, DamageType.Energy);
+        Blast(at, e.DamageRadius, amount, cover, DamageType.Energy);
     }
 
     /// <summary>
@@ -160,7 +172,7 @@ public sealed class VesselDamage : ILocatedDamageSink
                     harm += report.Dealt - before;
                     break;
                 default:
-                    Damage.BlastInto(S, p.Point, p.Radius, p.Type, p.Hp, report);
+                    Damage.BlastInto(S, p.Point, p.Radius, p.Type, p.Hp, report, p.Cover == null ? null : c => p.Cover.Share(_v.Body.ToParent(StructureBridge.CellCenter(S, c))));
                     harm += report.Dealt - before;
                     break;
             }
