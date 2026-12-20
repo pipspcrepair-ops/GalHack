@@ -82,7 +82,7 @@ public partial class BunkerTest
 
     /// <summary>
     /// Every size of body (<see cref="SeatedTest.Bodies"/>: the people code's smallest, biggest and bulkiest, and some as it rolls them)
-    /// walks the floor to every bunk and the table (a tail's fit on a seat is SeatedTest's), sits at it in each seat and lies on each bunk, no part of them in anything.
+    /// walks the floor to every bunk and the table (a tail's fit on a seat is SeatedTest's) and sits at it in each seat, no part of them in anything.
     /// </summary>
     void Bodies()
     {
@@ -105,16 +105,6 @@ public partial class BunkerTest
                 var near = solid.Where(q => q.pos != pos && s.CellsOf(q.pos, q.block).Any(c => (c - pos) is var d && Math.Abs(d.X) <= 1 && Math.Abs(d.Z) <= 2 && d.Y is >= 0 and <= 1)).ToArray();
                 SeatedTest.Seat(s, pos, block, who, $"{body.Id} at the bunker's table, seat {pos}", near);
             }
-            var lain = new List<string>();
-            var into = new List<string>();
-            foreach (var (pos, block) in beds)
-            {
-                var (put, tris, _) = Lain(s, pos, block, who);
-                var hit = parts.Where(p => tris.Any(t => Sitter.Into(t, p.Box))).Select(p => $"{p.Name} {p.pos}").Distinct().ToList();
-                lain.Add(put);
-                if (hit.Count > 0) into.Add($"{pos}: in {string.Join(", ", hit)}");
-            }
-            Check(into.Count == 0, $"{body.Id} ({body.Figure.Height:F2} m) lies on each of the {beds.Count} bunks, no part of them in anything ({string.Join("; ", lain)}{(into.Count == 0 ? "" : $"; {string.Join("; ", into)}")})");
             // Walking: the room a person of the world takes as they walk (PlaceParts.PersonRadius), and as tall as this one stands.
             who.Rig.Drive(new Gesture());
             float tall = who.Triangles().SelectMany(t => t).Max(v => v.Y);

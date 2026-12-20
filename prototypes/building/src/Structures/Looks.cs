@@ -1153,6 +1153,13 @@ public static partial class Looks
         /// <summary>How far relief stops short of its face (unset, a piece stands this far in), in its recess's units, so nothing of it lies in the face's plane.</summary>
         public const float StandOff = 0.012f;
 
+        /// <summary>A rim standing <paramref name="high"/> out of the last box's face (sheet metres), between two outlines of as many points each: a seat on its pan.</summary>
+        public Part Rim(string face, (float U, float V)[] inner, (float U, float V)[] outer, float high, uint col)
+        {
+            (Vector3[], Vector3[]) At((float U, float V)[] at) => (at.Select(p => OnFace(face, p.U, p.V)).ToArray(), at.Select(p => OnFace(face, p.U, p.V, -high)).ToArray());
+            return Add(Relief.Ring(At(inner), At(outer), FaceDir(face).Normal()), col, false, detail: true);
+        }
+
         /// <summary>Glass set flush in a hollow's mouth on the last box's face.</summary>
         public void Pane(string face, (float U, float V)[] outline)
         {
