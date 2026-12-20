@@ -371,7 +371,7 @@ public partial class OrbitTest : Node
         Vessel v = _skiff;
         Check(orbit.Wrecks.All(w => w.IsDerelict && w.Structure.Core == null && w.Body.Core == null), "none of them has a core or any gravity");
         PlanetSurface.Skies.StarSystem system = _game.Worlds.HomeSystem;
-        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, Derelicts.Over(SurfaceZone.PoiCatalog.Library, OrbitRules.Shared, system, system.Home), orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items);
+        var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, Derelicts.Over(SurfaceZone.PoiCatalog.Library, OrbitRules.Shared, system, system.Home), orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items, Slice.Places.Decor.Shared);
         Check(planned.Select(p => (p.SiteKey, p.Piece)).SequenceEqual(orbit.Plans.Select(p => (p.SiteKey, p.Piece))), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
         Vector3 from = v.Body.Position.ToGodot();
         _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();

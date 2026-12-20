@@ -53,6 +53,17 @@ public sealed class Gui
     public Color DragColour;
     Vector2 _dragFrom;
 
+    /// <summary>What is picked in the panel's grids.</summary>
+    public Selection Picks { get; private set; } = new();
+
+    /// <summary>The panel shut: what was dragged or picked is let go, so a shut panel holds nothing of the world it showed.</summary>
+    public void Shut()
+    {
+        DragId = null;
+        DragPayload = null;
+        Picks = new();
+    }
+
     /// <summary>A sound to play for what the last input pass did ("click", "drop", "tab").</summary>
     public string Sound;
 

@@ -148,7 +148,7 @@ public partial class OccupantTest
         var sim = new WildSim(_data, terrain, new Wildlife.NavGrid(terrain.HalfSize, 3f)) { Arms = Arming.Bare };
         BlockSpace space = PlaceFauna.SpaceOf(new PlaceMemory(new PoiSite { Instance = inst, Family = inst.Family, Name = "" }));
         List<Creature> made = PoiFauna.Spawn(sim, pop, space).Where(c => c.Species.Passive && c.Species.Role == DeepRole.Crawler).ToList();
-        PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, planned.Rooms));
+        PlaceFauna.CullUnreached(sim, PlaceFauna.Reach(inst, planned.Rooms, Decor.Shared));
         for (int i = 0; i < 60; i++) sim.Step(0.05f);
         int off = 0;
         foreach (Creature c in made)

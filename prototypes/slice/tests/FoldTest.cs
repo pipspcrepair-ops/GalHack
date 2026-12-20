@@ -39,7 +39,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class FoldTest : Node
 {
-    const int WatchdogMinutes = 22;
+    int WatchdogMinutes => Trips > 0 ? 60 : 22;
     Game.Game _game;
     Driver _drive;
     Pilot _pilot;
@@ -53,6 +53,11 @@ public partial class FoldTest : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            int eq = arg.IndexOf('=');
+            if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
+        }
         _minSpec = MinSpec.Apply(_args);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
@@ -62,6 +67,7 @@ public partial class FoldTest : Node
     {
         // Held: something in the run resets the process's cores (read back 0xffff once).
         if (_minSpec) MinSpec.Hold();
+        if (Trips > 0) Spare();
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -147,6 +153,11 @@ public partial class FoldTest : Node
         if (_minSpec)
         {
             Check((long)Process.GetCurrentProcess().ProcessorAffinity == 0x55, "the stand-in holds 4 cores (affinity read back)");
+        }
+        if (Trips > 0)
+        {
+            foreach (int x in LevelScenario()) yield return x;
+            yield break;
         }
         _game.Mode = GameMode.Creative; // free power: the generators run on nothing, the drive still burns its crystal
         foreach (int x in _drive.Harness.Ship(v => _ship = v)) yield return x;
@@ -521,8 +532,9 @@ public partial class FoldTest : Node
         int ticks = 0, unpowered = 0;
         bool tunnelShot = false;
         double leastSupply = 1;
-        while (Flight.Folds.Count() == folds && Flight.Jumping.Running && ticks++ < 60 * 120)
+        foreach (int x in Harness.Jumping(Flight.Jumping))
         {
+            ticks++;
             if (Shooting && !tunnelShot && Flight.Jumping.Holding && Flight.Jumping.InTunnel > 1.0)
             {
                 tunnelShot = true;
@@ -530,7 +542,7 @@ public partial class FoldTest : Node
             }
             leastSupply = Math.Min(leastSupply, _ship.Power.Supply);
             if (!_ship.Powered) unpowered++;
-            yield return 0;
+            yield return x;
         }
         GD.Print($"    (the Skiff's power through it: least supply {leastSupply:P0}, {unpowered} ticks unpowered; {Fuel()})");
         for (int i = 0; i < 120; i++) yield return 0; // a couple of seconds after, the arrival's settling in
@@ -697,11 +709,15 @@ public partial class FoldTest : Node
         // The space round a star (any body with no ground): its own nodes go with its system's bodies, counted apart.
         int star = Zones().OfType<OrbitZone>().Where(o => !o.HasGlobe).Sum(o => o.FindChildren("*", "", true, false).Count + 1);
         // The view's held models, each made the first time its item is in hand and kept (Hands.Held): the sleeper's, not a world's.
-        int held = _game.Hands.FindChildren("*", "", true, false).Count;
-        var l = new Levels(where, (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), star, held, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount),
-            Zones().Sum(z => z.Physics?.Bodies.Count ?? 0), GC.GetTotalMemory(false), (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic),
+        int held = _game.Hands?.FindChildren("*", "", true, false).Count ?? 0; // (none on a start screen)
+        // And the sleepers': one woken on the way stays in the game, asleep where they were left, and is no world's.
+        int sleepers = Zones().Sum(z => z.Physics?.Bodies.Count(b => b.Kind == BodyKind.Player) ?? 0);
+        // And the ground's spare mesh nodes, empty, kept by each world for its next chunks (as many as it ever drew at once, at most).
+        int spare = Zones().Sum(z => z.Streamer?.SpareMeshes ?? 0);
+        var l = new Levels(where, (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount) - spare, star, held, (int)Performance.GetMonitor(Performance.Monitor.ObjectCount),
+            Zones().Sum(z => z.Physics?.Bodies.Count(b => b.Kind != BodyKind.Player) ?? 0), GC.GetTotalMemory(false), (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic),
             (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed), (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed));
-        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone, {l.HeldNodes} the view's hands), {l.Objects} objects, {l.Bodies} physics bodies, {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
+        GD.Print($"  levels {where}: {l.Nodes} nodes ({l.StarNodes} the star's zone, {l.HeldNodes} the view's hands) and {spare} spare for the ground's chunks, {l.Objects} objects, {l.Bodies} physics bodies and {sleepers} sleepers', {l.Managed >> 20} MB managed, {l.Static >> 20} MB static, {l.Textures >> 20} MB textures, {l.Video >> 20} MB video");
         return l;
     }
 

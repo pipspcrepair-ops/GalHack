@@ -1,10 +1,11 @@
 using System;
-using System.IO;
 using System.Linq;
 using GalHack.Deco;
 using GalHack.Deco.Engine;
 using GalHack.Items;
 using Godot;
+using PlanetSurface.Infra;
+using PlanetSurface.World;
 using PoiGenerator.Gen;
 
 namespace PlanetSurface.Poi;
@@ -13,15 +14,10 @@ namespace PlanetSurface.Poi;
 /// Alien places on the planet are dressed from the decorations library's alien set, room by room,
 /// the same way the POI viewer does it: each room's size and doorways go in, the library arranges
 /// its pieces. The pieces are scenery here (no collision), so they never close a way the architect
-/// checked. The library loads once, on first need.
+/// checked. The library is the world's own (<see cref="PlanetWorld.Deco"/>): its looks go with it.
 /// </summary>
 public partial class PoiLayer
 {
-    static DecoPoi _decoPoi;
-    static DecoMeshCache _decoMeshes;
-
-    static string ItemsData => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "shared", "Items", "data"));
-
     /// <summary>Rooms dressed on the planet so far (tests read it).</summary>
     public int DecoRooms { get; private set; }
 
@@ -30,14 +26,7 @@ public partial class PoiLayer
     void DressFromDecoLibrary(Node3D node, PoiInstance inst)
     {
         if (!Alien(inst)) return;
-        if (_decoPoi == null)
-        {
-            // Shipped data: a library that can't be read throws.
-            var catalogue = DecoCatalogue.LoadDirectory(ItemsData);
-            var forge = new DecoForge(catalogue);
-            _decoPoi = new DecoPoi(forge, DecoArrangements.LoadDirectory(ItemsData, catalogue));
-            _decoMeshes = new DecoMeshCache(forge);
-        }
+        InfraDeco deco = _world.Deco;
         var layout = inst.Layout;
         var holder = new Node3D { Name = "Deco" };
         node.AddChild(holder);
@@ -65,8 +54,8 @@ public partial class PoiLayer
             }
             try
             {
-                DecoPlan plan = _decoPoi.Dress(room);
-                var view = DecoPlanView.Create(_decoMeshes, plan, collide: false, lights: false);
+                DecoPlan plan = deco.Poi.Dress(room);
+                var view = DecoPlanView.Create(deco.Meshes, plan, collide: false, lights: false);
                 view.Position = new Vector3(x0, m.Min.Y + DecoPlanView.Lift, z0);
                 holder.AddChild(view);
                 DecoRooms++;

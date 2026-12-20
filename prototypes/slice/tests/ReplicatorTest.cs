@@ -50,6 +50,22 @@ public partial class ReplicatorTest : FocusScene
         if (_game.PodOf(A) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x;
         _game.Said += (text, _) => _said = text;
 
+        // Built like any device that does a job: each from an item of its own at its bill, after life support, never the one deco block.
+        var items = _game.Zone.Data.Items;
+        var seen = new List<string>();
+        bool own = true;
+        string after = "life-support-t1";
+        foreach (var (id, _, _) in Both)
+        {
+            BlockType t = _game.Zone.Data.Catalogue.Type(id);
+            bool billed = items.Blocks.TryGet(id, out GalHack.Items.BlockBill bill) && bill.Item != null && bill.Bill.Any();
+            bool offered = _game.Builder.DecoChoices().Any(c => c.Living?.Id == id);
+            own &= billed && GalHack.Items.Bridge.BuildingBridge.ItemBlockOf(t) == id && !offered && bill.Unlock?.Parent == after && bill.Unlock.Level > 1;
+            seen.Add($"{id}: {(billed ? $"{bill.Item.Name}, {string.Join(" ", bill.Bill.Select(kv => $"{kv.Value} {kv.Key}"))}, level {bill.Unlock?.Level} after {bill.Unlock?.Parent}" : "no item")}{(offered ? ", in the deco gallery" : "")}");
+            after = id;
+        }
+        Check(own, $"each replicator is built from an item of its own at its bill, unlocked after life support, and not from the deco block ({string.Join("; ", seen)})");
+
         Vector3 open = ClimateTest.OpenGround(_game, _game.Start + new Vector3(-45f, 0f, 0f));
         foreach (CoreMode mode in new[] { CoreMode.Base, CoreMode.Flight })
         {

@@ -13,7 +13,11 @@ using NV2 = System.Numerics.Vector2;
 
 namespace Slice.Places;
 
-/// <summary>The decorations library, loaded once for the game: catalogue, forge, arrangements and the mesh cache.</summary>
+/// <summary>
+/// The decorations library: catalogue, forge, arrangements and the mesh cache. What ships is loaded once for the game (<see cref="Shared"/>);
+/// every world dresses from its own (<see cref="Slice.Surface.SurfaceZone.Decor"/>), as the streets have theirs (PlanetSurface.Infra.InfraDeco):
+/// its looks are worn its way and in its paint, so they go with it (one for the game grew by every world's, 50 to 100 MB a fold).
+/// </summary>
 public sealed class Decor
 {
     public readonly DecoCatalogue Catalogue;
@@ -30,19 +34,25 @@ public sealed class Decor
         Meshes = new DecoMeshCache(Forge);
     }
 
+    /// <summary>A world's own, with no looks made yet: the catalogue and the arrangements are the shipped ones.</summary>
+    public Decor(Decor shipped)
+    {
+        Catalogue = shipped.Catalogue;
+        Forge = new DecoForge(Catalogue);
+        Poi = new DecoPoi(Forge, shipped.Poi.Arrangements);
+        Meshes = new DecoMeshCache(Forge);
+    }
+
     static Decor _shared;
 
-    /// <summary>The library. It is shipped data: one that can't be read throws (<see cref="Decor(string)"/>), never a null that leaves every room bare.</summary>
+    /// <summary>
+    /// The library as shipped. One that can't be read throws (<see cref="Decor(string)"/>), never a null that leaves every room bare. In play
+    /// its looks are only those of pieces as made, set by hand or held up to be: one a piece of the catalogue at most.
+    /// </summary>
     public static Decor Shared
     {
         get => _shared ??= new Decor(GameData.SharedPath("Items", "data"));
     }
-
-    /// <summary>
-    /// Lets the library go with its caches (a NEW GAME: the last world's looks, in its own paint, are no use to the
-    /// next); the next use loads it afresh. Anything of the last world still working keeps the old one to itself.
-    /// </summary>
-    public static void Forget() => _shared = null;
 
     /// <summary>
     /// Works out how each room of a place is dressed (worker-safe): the room's interior, its doors,
@@ -574,7 +584,7 @@ public partial class Place
 
     IEnumerable<int> DressRoom(PlaceRoom room)
     {
-        Decor decor = Decor.Shared;
+        Decor decor = Memory.Decor;
         if (_dressed.ContainsKey(room.Module)) yield break;
         // A hair off the floor: nothing the dressing lays flat is ever coplanar with the blocks.
         var d = new Dressed { Node = new Node3D { Name = $"Deco {room.Module}", Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + GalHack.Deco.Engine.DecoPlanView.Lift, room.Corner.Z) } };

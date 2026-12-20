@@ -614,7 +614,7 @@ public partial class SystemsTest : Node
         for (int i = 0; i < 30; i++)
         {
             var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
-            foreach (DerelictPlan p in Derelicts.Plan(library, PoiGenerator.Gen.OrbitPlacement.Place(library, (ulong)rng.NextInt64()), map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items))
+            foreach (DerelictPlan p in Derelicts.Plan(library, PoiGenerator.Gen.OrbitPlacement.Place(library, (ulong)rng.NextInt64()), map, 16000 / Math.Tau * 1.2, rules, data.Catalogue, data.Items, Slice.Places.Decor.Shared))
             {
                 sites++;
                 if (p.Loot["warp-cell"] > 0) spaceWarp++;

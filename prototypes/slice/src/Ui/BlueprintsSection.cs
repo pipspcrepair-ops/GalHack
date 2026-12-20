@@ -346,6 +346,13 @@ public sealed class BlueprintsSection : IMenuSection
         if (ItemViews.Focused == NameBox) ItemViews.Focused = null;
     }
 
+    /// <summary>The menu shut: no dialog, and the structure it would save let go (found afresh when next shown).</summary>
+    public void Shut()
+    {
+        CloseSave();
+        _target = null;
+    }
+
     /// <summary>Saves the target under the name typed. True if it was saved.</summary>
     public bool ConfirmSave()
     {

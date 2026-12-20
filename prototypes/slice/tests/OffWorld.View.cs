@@ -114,5 +114,9 @@ public static partial class OffWorld
         Color yours = Lootables.BagColour(CharacterModel.Sleeper.Figure);
         Check(bag != null && here.Loot.All.Contains(bag) && bag.Grid.Columns == size[0] && bag.Grid.Slots.Count == size[0] * size[1] && bag.Colour == yours,
             $"{where}: a sleeper dying here leaves their bag in this world ({(met ? bag == null ? "no bag" : here.Loot.All.Contains(bag) ? "here" : "elsewhere" : "no death met")}): {bag?.Grid.Columns} across, {bag?.Grid.Slots.Count} slots (its rules' {size[0]} by {size[1]}), coloured {bag?.Colour} (a sleeper's {yours})");
+        // Back on the start world and off the game: a connected sleeper, dead or not, keeps the world they are on in play, and this one
+        // was the test's (FoldTest's fold home found their system still loaded, 607 MB of it).
+        drive.Harness.MoveSleeper(b, g.Surface, g.Start);
+        b.Connected = false;
     }
 }

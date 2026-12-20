@@ -135,7 +135,7 @@ public partial class EscapeMenuTest : Node
 
     /// <summary>
     /// What is left running, counted on the start screen: nodes (and of them orphans, and those beside the test under the
-    /// root: the shared deco animator, made once the first deco piece shows), sound players, the music's and thrusters'
+    /// root: the shared deco animator and shadows, made once the first deco piece shows), sound players, the music's and thrusters'
     /// workers, threads, memory.
     /// </summary>
     readonly record struct Left(long Nodes, long Orphans, int Beside, string BesideNames, int Players, int Workers, int Threads, int PoolThreads, long ManagedMb, long StaticMb)
@@ -145,7 +145,7 @@ public partial class EscapeMenuTest : Node
     }
 
     /// <summary>The nodes that may stand beside the test under the root: made once, shared by every game.</summary>
-    static readonly string[] SharedNodes = { "DecoAnimator" };
+    static readonly string[] SharedNodes = { "DecoAnimator", "DecoShadows" };
 
     Left Count()
     {
@@ -230,6 +230,7 @@ public partial class EscapeMenuTest : Node
                 $"NEW GAME {k + 1}, YES: the world torn down and freed, and in its place the start screen as at launch (preset {start?.CurrentPreset}, {start?.Pickers.Count} options and the seed)");
             Check(!held.Game.IsAlive && !held.Zone.IsAlive && !held.Planet.IsAlive,
                 $"NEW GAME {k + 1}: nothing holds the last game, its zone or its planet after a collection (game {held.Game.IsAlive}, zone {held.Zone.IsAlive}, planet {held.Planet.IsAlive}; {watch.Elapsed.TotalSeconds:F1} s)");
+            MemoryCensus.PrintHolders(new[] { ("the last game", held.Game), ("its zone", held.Zone), ("its planet", held.Planet) }, GetTree().Root);
             Check(next.Settings.Fov == 90f, $"NEW GAME {k + 1}: the settings were written first and read again (field of view {next.Settings.Fov:F0})");
             if (k == 0)
             {
@@ -238,6 +239,7 @@ public partial class EscapeMenuTest : Node
             }
             // A few seconds on the start screen, as a player takes to choose: the last world's work still on worker threads ends.
             while (watch.Elapsed.TotalSeconds < 4) yield return 0;
+            foreach (int x in MemoryCensus.Rested()) yield return x;
             GC.Collect(); // what was dropped is finalized on its own thread, then collected again as it is counted
             foreach (int x in Wait(20)) yield return x;
             Left left = Count();

@@ -130,12 +130,13 @@ public partial class OrbitZone : SurfaceZone
         float shell = ShellRadius;
         var library = PoiCatalog.Library;
         SystemShare share = below.Context.Share;
+        Slice.Places.Decor decor = Decor;
         _preparedOf = Generation.Now;
         _preparing = Generation.Run(_ =>
         {
             var watch = Stopwatch.StartNew();
             GlobePaint paint = GlobePaint.Make(below.Spec, below.Map, rules.Globe, cloudCoverage, (x, z) => below.Palette.FarGround(x, z, 64f), below.Pois);
-            List<DerelictPlan> wrecks = Derelicts.Plan(library, Derelicts.Over(library, rules, share.System, share.Body), map, shell, rules, data.Catalogue, data.Items);
+            List<DerelictPlan> wrecks = Derelicts.Plan(library, Derelicts.Over(library, rules, share.System, share.Body), map, shell, rules, data.Catalogue, data.Items, decor);
             foreach (DerelictPlan p in wrecks) p.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(p.Structure);
             PrepareMs = watch.Elapsed.TotalMilliseconds;
             return (paint, wrecks);
@@ -233,7 +234,7 @@ public partial class OrbitZone : SurfaceZone
             Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater,
                 Derelicts.IdOf(Game.Worlds.WorldKeyOf(this), p));
             wreck.Derelict = p;
-            foreach (int x in wreck.DressSteps(p.Hull?.Decor)) yield return x;
+            foreach (int x in wreck.DressSteps(p.Hull?.Decor, Decor)) yield return x;
             if (!p.Loot.IsEmpty)
             {
                 GalHack.Items.Bill left = wreck.Storage.AddAll(p.Loot);
