@@ -414,15 +414,17 @@ public partial class ZFightTest : Node
         }
         tally.Report();
 
-        // A bent joint: the two pieces either side of a knee or an elbow, posed seated and crouched, each on its bone as drawn. The
-        // lower one's end ball turns inside the upper one's (HumanBody.JointInset); at one radius they lay over each other, and from
-        // a step or two away the shin showed through the thigh as a pale tab on the kneecap (T7.2: the start bunker's Cryopod 1).
-        var bent = new Tally("people's bent knees and elbows, seated and crouched", Depth);
+        // A bent joint: the two pieces either side of a knee or an elbow, posed standing, a little bent to crouched, and seated, each on
+        // its bone as drawn. The lower one's end ball turns inside the upper one's (HumanBody.JointInset); at one radius they lay over
+        // each other, nearly face to face at a slight bend, and the shin showed through the thigh as a pale tab on the kneecap (T7.2:
+        // the sleeper in the start bunker's Cryopod 1, its legs tucked 0.3 as off the ground, CharacterModel).
+        var bent = new Tally("people's bent knees and elbows, standing to crouched and seated", Depth);
+        people.Add(("the sleeper", Slice.Player.CharacterModel.Sleeper));
         foreach (var (name, p) in people)
-            foreach (bool sit in new[] { true, false })
+            foreach (var (how, sit, crouch) in new[] { ("standing", 0f, 0f), ("tucked 0.15", 0f, 0.15f), ("tucked 0.3", 0f, 0.3f), ("crouched 0.6", 0f, 0.6f), ("crouched", 0f, 1f), ("seated", 1f, 0f) })
             {
                 var rig = new HumanRig(p);
-                rig.Drive(new Gesture { Sit = sit ? 1f : 0f, Crouch = sit ? 0f : 1f });
+                rig.Drive(new Gesture { Sit = sit, Crouch = crouch });
                 IReadOnlyList<Piece> pieces = rig.Layout.Pieces;
                 MeshBuilder.Prepared m = MeshBuilder.Skinning(pieces);
                 foreach (string limb in new[] { "leg0", "leg1", "arm0", "arm1" })
@@ -438,7 +440,7 @@ public partial class ZFightTest : Node
                         Color k = m.C[a];
                         faces.Add(new Coplanar.Face(N(at * m.V[a]), N(at * m.V[c]), N(at * m.V[b]), NV3.Zero, Coplanar.Look((int)(m.Uv[a].Y * 16f), new NV4(k.R, k.G, k.B, k.A)), bone));
                     }
-                    bent.Add($"{name}, {(sit ? "seated" : "crouched")}, {limb}", faces, Coplanar.Reach.Body);
+                    bent.Add($"{name}, {how}, {limb}", faces, Coplanar.Reach.Body);
                 }
             }
         bent.Report();
