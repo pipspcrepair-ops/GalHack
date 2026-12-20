@@ -389,7 +389,7 @@ public partial class StructureMesh : Node3D
             Vector3 eye = GalHack.View.Viewer.Of(this) is { } camera ? ToLocal(camera.GlobalPosition) / Structure.Grid.CellSize : Vector3.Zero; // no viewer: from its middle
             lights = lights.OrderBy(l => new Vector3(l.pos.X, l.pos.Y, l.pos.Z).DistanceSquaredTo(eye)).Take(MaxLights).ToList();
         }
-        string key = string.Join(";", lights.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{Structure.LightAt(l.pos).ToText()}")) + "|" + string.Join(";", spots.ConvertAll(l => $"{l.pos}/{l.block.Rot}"));
+        string key = string.Join(";", lights.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{Structure.LightAt(l.pos).ToText()}")) + "|" + string.Join(";", spots.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{l.block.Shape}"));
         if (key == _lightKey) return;
         _lightKey = key;
         foreach (Light3D l in _lights) l.QueueFree();
@@ -412,7 +412,7 @@ public partial class StructureMesh : Node3D
             _lights.Add(light);
             _lightSettings.Add(Structure.LightAt(pos));
         }
-        // A spotlight's beam leaves its lens along its facing (-z), out from the hull: after the lights, which animate by index.
+        // A spotlight's beam leaves its lens the way its style aims: after the lights, which animate by index.
         foreach (var (pos, block) in spots)
         {
             Looks.LampBeam beam = Structure.LookOf(block).Beam;

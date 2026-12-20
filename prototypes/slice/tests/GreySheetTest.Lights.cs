@@ -8,7 +8,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The spotlights and the lamps, greyed (--only=lights): each spotlight on a wall, close, from before it and from its side, a cone showing
-/// the way it aims; the four on a hull's nose, belly, flank and back; and the lamps, today's beside the new ones.
+/// the way it aims; the four on a hull's nose, belly, flank and back; and the lamps, from before and from behind.
 /// </summary>
 public partial class GreySheetTest
 {
@@ -44,19 +44,19 @@ public partial class GreySheetTest
         Daylight();
         _sun.LightEnergy = 0.9f;
         BlockType spot = _cat.Type("spotlight"), light = _cat.Type("light");
-        IEnumerable<int> Close(BlockType t, int style, Vector3 eye, Vector3 at, string name, bool beam = false, int wide = 480, int high = 440)
+        IEnumerable<int> Close(BlockType t, int style, Vector3 eye, Vector3 at, string name, bool beam = false, bool wall = true)
         {
             var s = new Structure(_cat);
-            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s.Set(new Int3(x, y + 1, 1), Building.Make(s, _iron));
+            if (wall) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s.Set(new Int3(x, y + 1, 1), Building.Make(s, _iron));
             int rot = Turned(Dir.PosZ, Dir.NegY);
             s.Set(new Int3(0, 1, 0), Building.Make(s, t, rot: rot, style: style));
             Cost(t.Styles[style]);
             Show(s);
             if (beam) Beam(new Int3(0, 1, 0), rot, style, 0.9f);
-            _view.Size = new Vector2I(wide, high);
+            _view.Size = new Vector2I(480, 440);
             _cam.Fov = 32f;
             _cam.LookAtFromPosition(at + eye.Normalized() * 3.1f, at, Vector3.Up);
-            _sun.LookAtFromPosition(new Vector3(1.2f, 2f, -2f), Vector3.Zero, Vector3.Up);
+            _sun.LookAtFromPosition(new Vector3(1.2f, 2f, wall ? -2f : 2f), Vector3.Zero, Vector3.Up);
             for (int f = 0; f < 2; f++) yield return 0;
             Captions(name == null ? new List<(string, Vector3, bool)>() : new List<(string, Vector3, bool)> { (name, at + Vector3.Down * 0.62f, false) });
             for (int f = 0; f < 5; f++) yield return 0;
@@ -77,9 +77,9 @@ public partial class GreySheetTest
         Save(Above(rows), "greyed-spotlights.png");
 
         var lamps = new List<Image>();
-        foreach (var (k, name) in new[] { (0, "today's A"), (2, "new A, a ribbed panel"), (1, "today's B"), (3, "new B, a caged dome") })
+        foreach (var (k, name) in new[] { (0, "A, a ribbed panel"), (1, "B, a caged dome") }) foreach (bool behind in new[] { false, true })
         {
-            foreach (int x in Close(light, k, new Vector3(-0.8f, 0.45f, -1f), new Vector3(0, 0.95f, 0.2f), name)) yield return x;
+            foreach (int x in Close(light, k, new Vector3(-0.8f, 0.45f, behind ? 1f : -1f), new Vector3(0, 0.95f, behind ? 0.5f : 0.2f), behind ? "from behind" : name, wall: !behind)) yield return x;
             lamps.Add(_shot);
         }
         Save(Beside(lamps), "greyed-lamps.png");

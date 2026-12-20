@@ -85,31 +85,6 @@ public static partial class Looks
         }
     }
 
-    // ==================================================================== lights: each stands on its back (the sheet's bottom)
-    static void LightEdges(Sheet s)
-    {
-        foreach (string f in new[] { "+x", "-x", "+z", "-z" }) s.On(f, "edge on");
-    }
-
-    static void LightA(Sheet s, float W, float H, float D)
-    {
-        s.Box(0.15f, 0, 0.15f, 0.85f, 0.08f, 0.85f, DP); LightEdges(s); s.On("+y", "a flat square lamp");
-        var back = s.On("-y", "lamp socket, cable way, four screw holes");
-        back.Hole(0.35f, 0.35f, 0.2f, 0.055f).Ring(0.35f, 0.35f, 0.12f, 0.165f, 0.035f, MID).Disc(0.35f, 0.35f, 0.04f, 0.04f, LT);
-        back.Cut(0.31f, 0.58f, 0.39f, 0.68f, 0.055f, DP);
-        foreach (float u in new[] { 0.09f, 0.61f }) foreach (float v in new[] { 0.09f, 0.61f }) back.Hole(u, v, 0.035f, 0.055f, DP, 12);
-        s.Box(0.25f, 0.08f, 0.25f, 0.75f, 0.12f, 0.75f, LAMP, true);
-    }
-
-    static void LightB(Sheet s, float W, float H, float D)
-    {
-        s.Box(0.3f, 0, 0.3f, 0.7f, 0.1f, 0.7f, DP); LightEdges(s); s.On("+y", "a round lamp");
-        var back = s.On("-y", "a small round socket, two screw holes");
-        back.Hole(0.2f, 0.2f, 0.1f, 0.06f).Ring(0.2f, 0.2f, 0.055f, 0.075f, 0.04f, MID).Disc(0.2f, 0.2f, 0.03f, 0.045f, LT);
-        foreach (float at in new[] { 0.05f, 0.35f }) back.Hole(at, at, 0.025f, 0.06f, DP, 12);
-        s.Frustum(1, 0.5f, 0.5f, 0.17f, 0.17f, 0.1f, 0.45f, LAMP, glow: true, glowCap: LAMP, keep: 0.1f);
-    }
-
     // ==================================================================== ladder
     /// <summary>Two rails standing off the wall it hangs on, each held to it by two brackets on plates, and four rungs between them.</summary>
     static void Ladder(Sheet s, float W, float H, float D)

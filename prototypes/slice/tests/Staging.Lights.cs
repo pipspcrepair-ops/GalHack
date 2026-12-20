@@ -66,10 +66,9 @@ public sealed partial class Staging
         // Two rooms side by side, seven metres square and four high inside, a wall between them.
         for (int x = -8; x <= 8; x++) for (int y = 0; y <= 5; y++) for (int z = -4; z <= 4; z++)
             if (Math.Abs(x) == 8 || x == 0 || Math.Abs(z) == 4 || y is 0 or 5) s.Set(new Int3(x, y, z), wall);
-        int first = _args.ContainsKey("new") ? 2 : 0; // (the new lamps in place of today's)
         var hung = new[] { new Int3(-4, 4, 0), new Int3(4, 4, 0) };
-        for (int k = 0; k < 2; k++) s.Set(hung[k], Building.Make(s, lamp, rot: Rot(Dir.PosZ, Dir.PosY), style: first + k));
-        for (int k = 0; k < 2; k++) s.Set(new Int3(-4 + k * 8, 3, 3), Building.Make(s, lamp, rot: Rot(Dir.PosY, Dir.PosZ), style: first + k));
+        for (int k = 0; k < 2; k++) s.Set(hung[k], Building.Make(s, lamp, rot: Rot(Dir.PosZ, Dir.PosY), style: k));
+        for (int k = 0; k < 2; k++) s.Set(new Int3(-4 + k * 8, 3, 3), Building.Make(s, lamp, rot: Rot(Dir.PosY, Dir.PosZ), style: k));
         // Outside: a spotlight on the end wall, and a wall ten metres from it.
         var spot = new Int3(9, 3, 0);
         s.Set(spot, Building.Make(s, cat.Type("spotlight"), rot: Rot(Dir.PosY, Dir.NegX)));

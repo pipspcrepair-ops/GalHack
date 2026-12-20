@@ -133,6 +133,10 @@ public static partial class Looks
         public void LampPanel()
         {
             Box(0.12f, 0, 0.12f, 0.88f, 0.06f, 0.88f, HOUSE);
+            var back = On("-y", "lamp socket, cable way, four screw holes");
+            back.Hole(0.38f, 0.38f, 0.2f, 0.045f).Ring(0.38f, 0.38f, 0.12f, 0.165f, 0.03f, MID).Disc(0.38f, 0.38f, 0.04f, 0.035f, LT);
+            back.Cut(0.34f, 0.61f, 0.42f, 0.71f, 0.045f, DP);
+            foreach (float a in new[] { 0.09f, 0.67f }) foreach (float b in new[] { 0.09f, 0.67f }) back.Hole(a, b, 0.035f, 0.045f, DP, 12);
             foreach (var (x0, z0, x1, z1) in new[] { (0.12f, 0.12f, 0.88f, 0.2f), (0.12f, 0.8f, 0.88f, 0.88f), (0.12f, 0.2f, 0.2f, 0.8f), (0.8f, 0.2f, 0.88f, 0.8f) })
                 Hull(LT, new Vector3(x0, 0.06f, z0), new Vector3(x1, 0.06f, z0), new Vector3(x0, 0.06f, z1), new Vector3(x1, 0.06f, z1),
                     new Vector3(x0 + 0.02f, 0.13f, z0 + 0.02f), new Vector3(x1 - 0.02f, 0.13f, z0 + 0.02f), new Vector3(x0 + 0.02f, 0.13f, z1 - 0.02f), new Vector3(x1 - 0.02f, 0.13f, z1 - 0.02f));
@@ -145,7 +149,9 @@ public static partial class Looks
         public void LampCage()
         {
             Vector3 m = new(0.5f, 0, 0.5f), up = Vector3.UnitY;
-            Strut(m, m + up * 0.06f, 0.26f, 0.26f, DK, 24);
+            Hoop(m, up, 0.1f, 0.26f, 0f, 0.06f, DK);
+            Strut(m + up * 0.02f, m + up * 0.055f, 0.11f, 0.11f, MID, 24); // (its socket, sunk in its back)
+            Strut(m + up * 0.005f, m + up * 0.02f, 0.04f, 0.04f, LT, 16);
             Strut(m + up * 0.06f, m + up * 0.11f, 0.22f, 0.2f, LT, 24);
             Hull(LAMP, true, new[] { (0.11f, 0.15f), (0.26f, 0.15f), (0.33f, 0.12f), (0.37f, 0.05f) }.SelectMany(k => Enumerable.Range(0, 20).Select(i =>
                 m + up * k.Item1 + new Vector3(MathF.Cos(MathF.Tau * i / 20), 0, MathF.Sin(MathF.Tau * i / 20)) * k.Item2)).ToArray());
