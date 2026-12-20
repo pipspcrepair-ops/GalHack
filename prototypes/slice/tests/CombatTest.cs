@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using GalHack.Arms;
+using GalHack.Items.Bridge;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
@@ -11,9 +12,11 @@ using Slice.Arms;
 using Slice.Game;
 using Slice.Places;
 using Slice.Surface;
+using Slice.Vessels;
 using Wildlife;
 using GalHack.Testing;
 using static GalHack.Testing.Checks;
+using N = System.Numerics;
 
 namespace Slice.Tests;
 
@@ -415,6 +418,30 @@ public partial class CombatTest : Node
         if (town.Blows == 0 && brawl != null) GD.Print($"  (the brawler: engaged {brawl.Engaged}, part {brawl.Part}, kit {brawl.Kit?.Def.Id} strike {brawl.Kit?.Strike}, {(town.World(brawl.Pos) - game.Survivor.WorldFeet).Length():F1} m from you, way {brawl.Step}/{brawl.Path?.Count ?? -1}, sees {brawl.Sees}, winding {brawl.Winding:F2}, swing in {brawl.SwingIn:F2}, fleeing {brawl.Fleeing}, scared {brawl.ScaredFor:F1}, dead {brawl.Dead})");
         GD.Print($"  (fight: {town.Engagements} engaged, {town.Flanks} flanking, {town.FallBacks} fell back, {town.Shots} shots, {town.Blows} blows)");
         Check(town.Blows > 0 && town.WorstBlowFacing <= 20f, $"anyone who hits you faces you as it lands: {town.Blows} blows ({brawler}, you at their side), the chest at worst {town.WorstBlowFacing:F1} degrees off you (at most 20)");
+
+        // A blast outside a shield bubble one of them stands in: the bubble stops half of it, then, gone, none of the same again.
+        if (town.People.FirstOrDefault(p => !p.Dead && p.Looks != null) is not { } held) { new Wanted("one of the gang alive after the fight").Lacked(world.ToString()); yield break; }
+        Vessel over = PowerTest.Keel(game, town.World(held.Pos) + Vector3.Up * 30f, 4, ("shield-t1", 2));
+        for (int i = 0; i < 10; i++) { game.Suit.Vitals.Health = max; yield return 0; }
+        ShieldBubble bubble = over.Power.Bubbles[0];
+        Vector3 at = town.World(held.Pos), off = new Vector3(0.8f, 0.6f, 0f);
+        over.Body.Position += at.ToNumerics() + off.ToNumerics() * (bubble.Full.X - 1f) - over.Body.ToParent(bubble.Centre); // STAGING: its edge a metre past them
+        WeaponDef shell = game.Arms.Table.All.First(w => w.Blast != null);
+        var blast = new BlastPart(6f, 40f, 10f);
+        over.Power.ShieldHp = blast.Damage * blast.Blocks * 0.5; // STAGING: up, and holding half of what is coming
+        float Lost()
+        {
+            held.Health.Current = 1000f; // STAGING: they live through it
+            N.Vector3 from = (at - off * 2f).ToNumerics();
+            var s = new Shot { Live = true, Def = shell, Source = game.Local.Id, Pos = from, Vel = off.ToNumerics(), Damage = shell.Damage, State = ShotState.Flying };
+            game.Arms.Blast(ref s, from, N.Vector3.UnitY, blast);
+            return 1000f - held.Health.Current;
+        }
+        float part = Lost();
+        bool broke = !bubble.Up;
+        float whole = Lost();
+        Check(broke && whole > 0f && MathF.Abs(part / whole - 0.5f) < 0.02f, $"one of them in a shield bubble that stops half a blast takes half of it: {part:F1} of the {whole:F1} it does with the bubble gone");
+        game.Zone.Remove(over);
     }
 
     /// <summary>Out in the wild: a raider's rifle, a band's rally, a machine's mount, a club's blow.</summary>

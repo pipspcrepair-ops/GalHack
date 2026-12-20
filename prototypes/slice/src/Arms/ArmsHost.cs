@@ -945,7 +945,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             {
                 if (person.Dead) continue;
                 float d = t.World(person.Pos).DistanceTo(p);
-                if (d < r && cover.Share(t.World(person.Pos).ToNumerics()) > 0f) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), 1f - d / r, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * (1f - d / r), DamageClass.Explosive, shooter); PersonHits++; caught++; if (person.Dead) killed++; }
+                if (d < r && cover.Share(t.World(person.Pos).ToNumerics()) * (1f - d / r) is > 0f and var reaches) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), reaches, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * reaches, DamageClass.Explosive, shooter); PersonHits++; caught++; if (person.Dead) killed++; }
             }
         }
         BlastWorld(p, n, blast, hulls);
