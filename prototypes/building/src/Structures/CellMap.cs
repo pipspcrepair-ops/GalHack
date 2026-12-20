@@ -20,6 +20,9 @@ public sealed class CellMap
     /// <summary>The cells its held force fields stand in: they seal and cover like a wall (<see cref="Structure.HeldCells"/>).</summary>
     public readonly Int3[] Held;
 
+    /// <summary>The anchors of its open doors on their way shut (<see cref="Structure.Shutting"/>): they let no light through.</summary>
+    public readonly HashSet<Int3> Shutting;
+
     /// <summary>Its open doors hold the air (<see cref="Structure.DoorFields"/>).</summary>
     public readonly bool DoorFields;
 
@@ -31,6 +34,7 @@ public sealed class CellMap
         CellSize = s.Grid.CellSize;
         DoorFields = s.DoorFields;
         Held = s.HeldCells().ToArray();
+        Shutting = new(s.Shutting);
         if (Count > 0) (Min, Max) = s.Bounds();
         _parts = s.Chunks.Select(c => c.Value.Counted((s, c.Key), Read)).ToArray();
     }

@@ -83,8 +83,10 @@ public partial class StructureMesh : Node3D
     readonly List<LightSettings> _lightSettings = new();
     string _lightKey = "";
     Slice.Surface.StructureSky _sky = new();
-    int _litVersion = -1;
+    int _litVersion = -1, _litHeadings;
     double _sinceLit;
+    /// <summary>How far its light has turned to what it is from what it was before it last changed (<c>dark_turn</c>).</summary>
+    float _turned = 1f;
     /// <summary>Its light being flooded on a worker, from the structure as it stood at <see cref="_litVersion"/>.</summary>
     Task<Slice.Surface.StructureSky> _flood;
 
@@ -104,7 +106,7 @@ public partial class StructureMesh : Node3D
         _opaque = BlockMaterials.OwnOpaque();
         Lit(new Slice.Surface.StructureSky().Flood(new CellMap(structure)));
         _flood = null;
-        _litVersion = structure.Version;
+        (_litVersion, _litHeadings) = (structure.Version, structure.Headings);
         _edited.Clear();
         _editedOnes.Remove(this);
         if (!deferred) Remesh(structure.Chunks.Keys.Select(c => (this, c)).ToList());
@@ -123,11 +125,13 @@ public partial class StructureMesh : Node3D
         Slide();
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
+        if (_turned < 1f) _opaque.SetShaderParameter("dark_turn", _turned = MathF.Min(1f, _turned + (float)delta / Slice.Surface.SkyLight.Turn));
         if (_flood is { IsCompleted: true })
         {
-            Lit(_flood.Result);
+            if (Lit(_flood.Result)) _opaque.SetShaderParameter("dark_turn", _turned = 0f);
             _flood = null;
         }
+        if (Structure != null && Structure.Headings != _litHeadings) Relight(); // a door moves: its light with it
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
         if ((_sinceLit += delta) > 0.25)
         {
@@ -146,7 +150,7 @@ public partial class StructureMesh : Node3D
         if (Rebuilt != rebuilt || queued > 0) LastFrameMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
     }
 
-    void Lit(Slice.Surface.StructureSky sky) => (_sky = sky).Light(_opaque);
+    bool Lit(Slice.Surface.StructureSky sky) => (_sky = sky).Light(_opaque);
 
     static ulong _drawFrame;
     static double _drawSpent;
@@ -195,12 +199,12 @@ public partial class StructureMesh : Node3D
         if (Readouts != Readouts.Full) BlockMaterials.SetReadouts(m, Readouts);
     }
 
-    /// <summary>If the structure changed, floods its light again on a worker: its blocks' material has it once it is done (<see cref="_Process"/>).</summary>
+    /// <summary>If the structure or a door of it changed, floods its light again on a worker, once the last has turned: its blocks' material has it once it is done (<see cref="_Process"/>).</summary>
     void Relight()
     {
         _sinceLit = 0;
-        if (_flood != null || Structure == null || Structure.Version == _litVersion) return;
-        _litVersion = Structure.Version;
+        if (_flood != null || _turned < 1f || Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings) return;
+        (_litVersion, _litHeadings) = (Structure.Version, Structure.Headings);
         Slice.Surface.StructureSky lit = _sky;
         var cells = new CellMap(Structure);
         _flood = Task.Run(() => lit.Flood(cells));

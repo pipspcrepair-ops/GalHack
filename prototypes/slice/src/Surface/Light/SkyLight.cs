@@ -37,7 +37,7 @@ public partial class SkyLight : Node
         public Slice.Player.Sleeper Who;
         public SkyField Field, Spare = new();
         public TickJob<(SkyField Field, double Ms)> Job;
-        public bool Dirty = true;
+        public bool Dirty = true, Door;
         public long Started = long.MinValue / 2;
     }
 
@@ -66,15 +66,22 @@ public partial class SkyLight : Node
     const int MoveCells = 6;
     /// <summary>Ticks: between floods when something changed and when only the sleeper moved, between looks for a change, and a flood's lead.</summary>
     const int Spacing = 6, MovingSpacing = 18, Poll = 12, Lead = 15;
+    /// <summary>A door's flood's lead, ticks, and how long the light then takes to turn, s: the two end within the door's own swing (0.4 s), and no flood is taken while the last still turns.</summary>
+    const int DoorLead = 9;
+    public const float Turn = 0.14f;
     const int GroundTexels = 96, GroundCell = 16;
 
     Task<(float[] Heights, float X, float Z)> _groundJob;
-    ImageTexture3D _texture;
+    /// <summary>The field's texture and the one before it, turned from: a new field goes into the older one, and they change places.</summary>
+    ImageTexture3D _texture, _was;
+    /// <summary>Their low corners.</summary>
+    Vector3 _at = SkyLit.Nowhere, _wasAt = SkyLit.Nowhere;
     ImageTexture _groundTexture;
     Image _groundImage;
     Vector4 _groundRect;
     readonly Godot.Collections.Array<Image> _layers = new();
     readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ * 2];
+    float _turn = 1f;
     bool _nowhere;
     long _key;
     /// <summary>The local sleeper's field taken on the tick, still to go to the shaders.</summary>
@@ -83,6 +90,9 @@ public partial class SkyLight : Node
 
     /// <summary>Something that stops light changed: the field is redone soon.</summary>
     public void Touch() { foreach (Flood f in _floods) f.Dirty = true; }
+
+    /// <summary>A door of a structure standing here began to open or shut: the field is redone at once, for the way it is going.</summary>
+    public void DoorMoves() { foreach (Flood f in _floods) f.Dirty = f.Door = true; }
 
     /// <summary>The focus went round the map by a whole planet: the field goes round with it, so a seam shows nothing.</summary>
     public void Shift(Vector3 by)
@@ -98,7 +108,9 @@ public partial class SkyLight : Node
             f.Field.MinX += dx;
             f.Field.MinZ += dz;
         }
-        if (Field is { } shown && !_nowhere) Place(new Vector3(shown.MinX, shown.MinY, shown.MinZ), _groundRect);
+        _at += new Vector3(dx, 0f, dz);
+        _wasAt += new Vector3(dx, 0f, dz);
+        if (_texture != null && !_nowhere) Place(_at, _groundRect);
     }
 
     /// <summary>
@@ -150,6 +162,7 @@ public partial class SkyLight : Node
         if (!Zone.Arrived) return; // its world not yet arrived (its one readiness signal)
         if (_nowhere && _toShow == null) _toShow = Field; // drawn again: its sleeper's field as it stands
         Finish();
+        if (_turn < 1f) RenderingServer.GlobalShaderParameterSet("sky_turn", _turn = MathF.Min(1f, _turn + (float)delta / Turn));
         Vector3 eye = Zone.Camera?.GlobalPosition ?? Zone.Focus();
         if (_groundJob == null && (MathF.Abs(eye.X - _groundX) > GroundCell * 4 || MathF.Abs(eye.Z - _groundZ) > GroundCell * 4)) StartGround(eye);
         EyeOpen += (Openness(eye) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
@@ -235,6 +248,8 @@ public partial class SkyLight : Node
         foreach (Vessel v in Zone.Vessels)
             if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), v.Node.GlobalTransform));
         SkyField spare = f.Spare;
+        int lead = f.Door ? DoorLead : Lead;
+        f.Door = false;
         f.Spare = null;
         f.Job = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("sky light", () =>
         {
@@ -242,7 +257,7 @@ public partial class SkyLight : Node
             Fill(spare, snap);
             spare.Flood();
             return (spare, (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-        }), Lead, "a sleeper's sky light");
+        }), lead, "a sleeper's sky light");
     }
 
     static void Fill(SkyField f, Snapshot s)
@@ -378,20 +393,24 @@ public partial class SkyLight : Node
             if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.Rg8, _layer));
             else _layers[y].SetData(W, H, false, Image.Format.Rg8, _layer);
         }
+        (_texture, _was, _wasAt, _at) = (_was, _texture, _at, new Vector3(f.MinX, f.MinY, f.MinZ));
         if (_texture == null)
         {
             _texture = new ImageTexture3D();
             _texture.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
-            RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
         }
         else _texture.Update(_layers);
+        RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
+        if (_was != null) RenderingServer.GlobalShaderParameterSet("sky_was", _was.GetRid());
+        RenderingServer.GlobalShaderParameterSet("sky_turn", _turn = _nowhere || _was == null ? 1f : 0f); // (drawn again, it stands as it is)
         _nowhere = false;
-        Place(new Vector3(f.MinX, f.MinY, f.MinZ), _groundRect);
+        Place(_at, _groundRect);
     }
 
-    static void Place(Vector3 field, Vector4 ground)
+    void Place(Vector3 field, Vector4 ground)
     {
         RenderingServer.GlobalShaderParameterSet("sky_field_min", field);
+        RenderingServer.GlobalShaderParameterSet("sky_was_min", _wasAt);
         RenderingServer.GlobalShaderParameterSet("sky_ground_rect", ground);
     }
 
