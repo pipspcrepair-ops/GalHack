@@ -15,6 +15,9 @@ public sealed class Attachment
     /// <summary>One registration made, and the step that undoes it.</summary>
     public void OnDetach(Action undo) => (_undo ?? throw new InvalidOperationException("a registration made on a handle already detached")).Add(undo);
 
+    /// <summary>Its registrations still stand (not detached yet).</summary>
+    public bool Joined => _undo != null;
+
     /// <summary>Undoes every registration, last first. Detaching twice is a fault.</summary>
     public void Detach()
     {

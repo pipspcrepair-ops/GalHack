@@ -110,16 +110,27 @@ public partial class WorldManager
     /// <summary>The structure in play under a record id, or null.</summary>
     public Vessel Find(string id) => AllZones().SelectMany(z => z.Vessels).FirstOrDefault(v => Slice.Game.Seeds.Record(v.Id) == id);
 
+    /// <summary>
+    /// A world's holders that go for good report it to the ledger, the only way a record leaves it (ARCHITECTURE.md 4c: gone only
+    /// when destroyed): a structure taken out of the world, a container emptied and taken away or a body gone, a device taken down.
+    /// A world parked, freed or loading reports nothing: its records wait as they are.
+    /// </summary>
+    internal void Report(SurfaceZone zone) => zone.HolderGone += id => Ledger?.Gone(Slice.Game.Seeds.Record(id));
+
+    /// <summary>Every record brought up to date and a snapshot asked for, before a world goes (a park, a free): nothing waits on the disk.</summary>
+    internal void Keep()
+    {
+        if (Ledger != null && Game.Local != null) Ledger.Snapshot(Holders().ToList());
+    }
+
     // ---- What was left out among the stars --------------------------------------------------------
 
-    /// <summary>The ledger keeps the records of every world in a system out of play (its anchor's system is none that has arrived).</summary>
-    bool KeptInLedger(Slice.Game.WorldKey zone) => zone.Kind == Slice.Game.WorldKind.Anchored && !_systems.Exists(s => s.Arrived && s.System.Root.Key == zone.Anchor.System);
-
-    /// <summary>The totals of what is held: in play now, and kept in the ledger for systems out of play.</summary>
+    /// <summary>The totals of what is held: in play now, and kept in the ledger for what no holder in play has (worlds out of play).</summary>
     internal (int Items, int Blocks) TotalsKept()
     {
-        var (items, blocks) = ZoneLedger.Totals(Holders());
-        var (keptItems, keptBlocks) = Ledger.KeptTotals();
+        List<Holder> held = Holders().ToList();
+        var (items, blocks) = ZoneLedger.Totals(held);
+        var (keptItems, keptBlocks) = Ledger.UnheldTotals(held);
         return (items + keptItems, blocks + keptBlocks);
     }
 

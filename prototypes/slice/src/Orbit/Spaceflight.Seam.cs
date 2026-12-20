@@ -393,13 +393,12 @@ public partial class Spaceflight
 
     /// <summary>
     /// The local sleeper's held crossings as interest points (ARCHITECTURE.md 2), from "transition likely" until arrival or cancel:
-    /// the surface streamed ahead of a descent, and a climb's or descent's zone held at the seam, prepared; a jump's destination,
+    /// the surface streamed ahead of a descent; a jump's destination,
     /// prepared till it is woken under the tunnel, then running (its arrival's first piece).
     /// </summary>
     internal void HeldCrossings(HashSet<SurfaceZone> held, HashSet<SurfaceZone> woken)
     {
         if (_streaming) held.Add(Below);
-        if (_pending != null) held.Add(_pending.To);
         if (Jumping is { Running: true } j && j.To.Zone is { } to)
         {
             held.Add(to);

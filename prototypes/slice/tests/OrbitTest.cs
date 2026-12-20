@@ -702,8 +702,21 @@ public partial class OrbitTest : Node
         double best = worst.Min();
         GD.Print($"  (the seam and the skies took at most {_game.Spaceflight.WorstSeamMs:F2} ms of any frame across those crossings, the skies {_game.Spaceflight.WorstSkyMs:F2} ms of that: {_game.Spaceflight.WorstSeamParts})");
         Check(best < 33.4, $"no frame over 33 ms across a hand-over up and down, best of three: {best:F1} ms ({string.Join(", ", worst.Select(w => w.ToString("F1")))})");
-        Check(_game.Spaceflight.Crossings.All(c => c.Audit.Count == 0 && c.PositionBefore == c.PositionAfter && c.VelocityBefore == c.VelocityAfter),
-            $"all {_game.Spaceflight.Crossings.Count} crossings carried everything straight across");
+        // Every crossing, the climb's and the descent's too: each world keeps its own frame (ARCHITECTURE.md 2, "Frames"), so what
+        // crosses keeps its height over the ground and its velocity turned through the map's frame at the place under it, never its
+        // numbers; and the ledger's audit after it found nothing lost or doubled.
+        var off = new List<string>();
+        for (int i = 0; i < _game.Spaceflight.Crossings.Count; i++)
+        {
+            Crossing c = _game.Spaceflight.Crossings[i];
+            float before = c.Up ? c.PositionBefore.Y : _game.Orbit.Home.Height(c.PositionBefore.ToGodot());
+            float after = c.Up ? _game.Orbit.Home.Height(c.PositionAfter.ToGodot()) : c.PositionAfter.Y;
+            float slip = N.Vector3.Distance(N.Vector3.Transform(c.VelocityBefore, c.Frame), c.VelocityAfter);
+            if (c.Audit.Count > 0 || MathF.Abs(after - before) >= 0.01f || slip >= 0.001f)
+                off.Add($"{i} {(c.Up ? "up" : "down")}: {before:F2} m up before, {after:F2} m after, {slip:G3} m/s off, audit [{string.Join("; ", c.Audit)}]");
+        }
+        Check(off.Count == 0, $"all {_game.Spaceflight.Crossings.Count} crossings carried everything straight across, through the map's frame: nothing lost or doubled, the height over the ground and the velocity kept"
+            + (off.Count > 0 ? $" ({string.Join("; ", off)})" : ""));
     }
 
     string IdOf(Vessel v) => _game.Worlds.Holders().First(h => h.Name == v.Name && h.Type == "structure").Id;
