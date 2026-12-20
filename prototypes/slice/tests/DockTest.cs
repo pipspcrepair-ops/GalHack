@@ -189,20 +189,24 @@ public partial class DockTest : Node
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 
-    /// <summary>How far a craft's keel is over the highest ground under its lowest blocks, m (as <see cref="Vessel.Settle"/> sets one down).</summary>
+    /// <summary>
+    /// How far a craft's keel is over the ground, m: the least gap between the foot of one of its lowest blocks and the ground's collision
+    /// straight under it (what it lies on, as its own ground probe sees it). Down on the ground, some block touches it (nearly 0),
+    /// whatever its tilt; held up, every block is clear; sunk, below 0.
+    /// </summary>
     static float KeelOver(Vessel v)
     {
         Structure s = v.Structure;
         int low = s.Bounds().min.Y;
-        float top = float.NegativeInfinity, keel = float.PositiveInfinity, half = s.Grid.CellSize * 0.5f;
+        float least = float.PositiveInfinity, half = s.Grid.CellSize * 0.5f;
         foreach (var (cell, _) in s.Cells())
         {
             if (cell.Y != low) continue;
             N.Vector3 at = v.Body.ToParent(PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, cell));
-            top = MathF.Max(top, v.Zone.Grounds.Top(at.X, at.Z));
-            keel = MathF.Min(keel, at.Y - half);
+            if (v.Zone.Physics.Query.Ray(at + N.Vector3.UnitY * 2f, at - N.Vector3.UnitY * 50f, GalHack.Physics.Layers.ProbeMask, v.Body, out GalHack.Physics.RayHit ground))
+                least = MathF.Min(least, at.Y - half - ground.Point.Y);
         }
-        return keel - top;
+        return least;
     }
 
     Structure SmallCraftOn(Catalogue cat, float g)
