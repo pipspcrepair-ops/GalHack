@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Godot;
 using Slice.Start;
 using static GalHack.Testing.Checks;
@@ -13,7 +14,8 @@ namespace Slice.Tests;
 /// seen close and side-on, lit and dark, with the sleeper seen through them; no two faces fighting, shut and open; and clips (a frame
 /// every 5 ticks, in a folder each) of it swinging out and sliding round, the body easing out of it, the lid shutting after them, and
 /// the body walking back in, eased to its stand, the lid shutting behind them: from a fixed eye, in first person and in third, on the
-/// typical body, and from the fixed eye on the biggest and the smallest.
+/// typical body, and from the fixed eye on the biggest and the smallest; the sleeper seen whole from its front in third person; and, healing,
+/// the steam jetting in from its sides, lit and dark.
 /// </summary>
 public partial class BunkerTest
 {
@@ -58,20 +60,40 @@ public partial class BunkerTest
             int frame = 0, t = 0;
             void Grab()
             {
+                Watch();
                 if (t++ % 5 == 0) GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, $"{frame++:D3}.png"));
             }
             bool Shut() => !pod.Open && Ruin.Structure.AjarAt(pod.Cell, 1f) == 0f;
             bool wasShut = Shut();
+            // In third person: how far the camera jumps in a frame, and whether it shows the sleeper whole (head, feet and both sides) from before the pod.
+            float jump = 0f;
+            int outBy = 0; // nearly two seconds past letting go
+            Vector3? eyeWas = null;
+            void Watch()
+            {
+                Vector3 eye = Game.Camera.GlobalPosition;
+                if (view == 2 && t > 5 && eyeWas is { } w && (body.HeldIn != null || t < outBy)) jump = MathF.Max(jump, w.DistanceTo(eye));
+                eyeWas = eye;
+            }
+            string Whole()
+            {
+                Camera3D cam = Game.Camera;
+                Rect2 screen = GetViewport().GetVisibleRect();
+                var marks = new[] { stand, stand + up * shape.Height, stand + up + across * shape.Radius, stand + up - across * shape.Radius };
+                float out_ = (cam.GlobalPosition - stand).Dot(ahead);
+                return marks.All(m => !cam.IsPositionBehind(m) && screen.HasPoint(cam.UnprojectPosition(m))) && out_ > 0.6f ? null : $"the camera {out_:F2} m out of its front";
+            }
 
             // Out: held still a moment, then walking out of its front and on, till its lid has shut after them.
             for (int i = 0; i < 20; i++) { Grab(); yield return 0; }
+            string wholeOut = view == 2 ? Whole() : null;
             float drift = 0f, outStep = 0f;
             int letGo = -1, shutAt = -1;
             var walk = Play.Drive.WalkStraight(stand + ahead * 3.2f, 0.15f, 6 * 60).GetEnumerator();
             bool walking = true;
             for (int i = 0; i < 9 * 60 && shutAt < 0; i++)
             {
-                if (letGo < 0 && body.HeldIn == null) letGo = i;
+                if (letGo < 0 && body.HeldIn == null) (letGo, outBy) = (i, t + 110);
                 if (walking) walking = walk.MoveNext();
                 else Play.Drive.ReleaseAll();
                 if (letGo >= 0 && i > letGo + 10 && Shut()) shutAt = i;
@@ -91,6 +113,7 @@ public partial class BunkerTest
             Game.FixedCamera = null;
             foreach (int x in Play.Drive.WalkTo(pod.Front, 0.2f, 8f, sprint: false, dig: false, hop: false)) yield return x;
             Game.FixedCamera = still;
+            eyeWas = null;
             foreach (int x in Play.Drive.Tap(Key.F)) yield return x;
             for (int i = 0; i < 3 * 60 && !pod.Open; i++) { Grab(); yield return 0; }
             float inDrift = 0f, stepped = 0f;
@@ -112,6 +135,10 @@ public partial class BunkerTest
             Play.Drive.ReleaseAll();
             for (int i = 0; i < 30; i++) { Grab(); yield return 0; }
             float off = body.WorldFeet.DistanceTo(stand);
+            string wholeIn = view == 2 ? Whole() : null;
+            if (view == 2)
+                Check(wholeOut == null && wholeIn == null && jump < 0.2f,
+                    $"{name}: the sleeper standing in the pod is seen whole from before it, through its glass, and the camera eases out there and back (before stepping out {wholeOut ?? "whole"}, stepped in {wholeIn ?? "whole"}; {jump * 100:F0} cm a frame at most, 20 the most)");
             Vector3 look = body.WorldLook(); look -= up * look.Dot(up);
             float facing = look.Normalized().Dot(ahead);
             Check(stepped > 0.3f && facing > 0.9f && !body.Easing,
@@ -131,6 +158,16 @@ public partial class BunkerTest
             }
             Ruin.SwitchBlocks(b => b.IsLight, true);
             Fights();
+            // Healing: steam jets in from its sides.
+            foreach (bool dark in new[] { false, true })
+            {
+                Ruin.SwitchBlocks(b => b.IsLight, !dark);
+                Game.Suit.Vitals.Health = Game.Suit.Sim.Data.Vitals.Health.Max * 0.3;
+                foreach (int x in Play.Drive.Wait(60)) yield return x;
+                foreach (int x in Snap($"steam-{(dark ? "dark" : "lit")}", chest + ahead * 1.6f + across * 0.35f - up * 0.2f, chest - up * 0.4f)) yield return x;
+            }
+            Ruin.SwitchBlocks(b => b.IsLight, true);
+            Game.Suit.Vitals.Health = Game.Suit.Sim.Data.Vitals.Health.Max;
         }
         Check(heldAtStart, "the sleeper wakes held in their pod");
         RespawnTest.Reshape(body, typical);

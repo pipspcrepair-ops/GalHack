@@ -27,9 +27,9 @@ public partial class BunkerTest
     Dictionary<Int3, Int3> Walkable()
     {
         Structure s = Ruin.Structure;
-        bool Open(Int3 c) => !s.TryGet(c, out Block b) || s.TypeOf(b) is var t && (t.Collide == Collide.None || t.IsDoor);
+        bool Open(Int3 c) => Room(s, c) || s.TryGet(c, out Block b) && s.TypeOf(b).IsDoor;
         bool Inside(Int3 c) => BuriedPlan.Rooms.Any(r => r.Holds(c.X, c.Z)) || BuriedPlan.Doors.Any(d => d != BuriedPlan.Out && d.Holds(c.X, c.Z));
-        var start = new Int3(BuriedPlan.Pods[0], 1, BuriedPlan.PodZ - 1);
+        var start = new Int3(BuriedPlan.Pods[0], 1, BuriedPlan.PodFront);
         var came = new Dictionary<Int3, Int3> { [start] = start };
         var todo = new Queue<Int3>(came.Keys);
         while (todo.TryDequeue(out Int3 c))
@@ -37,6 +37,9 @@ public partial class BunkerTest
                 if (Inside(n) && !came.ContainsKey(n) && Open(n) && Open(n + Int3.UnitY) && !Open(n - Int3.UnitY)) { came[n] = c; todo.Enqueue(n); }
         return came;
     }
+
+    /// <summary>A body has room in a cell: it is empty, or its block is none a body meets, or only keeps it clear (before a cryopod).</summary>
+    static bool Room(Structure s, Int3 c) => !s.TryGet(c, out Block b) || s.TypeOf(b).Collide == Collide.None || s.Catalogue.KeptClear(b);
 
     /// <summary>The cells of the door in one of its doorways.</summary>
     IEnumerable<Int3> DoorCells(BuriedPlan.Doorway d)
@@ -69,7 +72,7 @@ public partial class BunkerTest
             bool any = t.Function is "table" or "seat";
             var ways = any ? new[] { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ } : (t.Living?.Use ?? new[] { s.LookOf(b).Front ?? Dir.NegZ }).Select(u => Orientations.ToWorld(b.Rot, u)).ToArray();
             var from = ways.SelectMany(d => cells.Select(c => c + d.Vec())).Where(c => !cells.Contains(c)).ToList();
-            bool Reached(Int3 c) => floor.ContainsKey(new Int3(c.X, 1, c.Z)) && (!s.TryGet(c, out Block over) || s.TypeOf(over).Collide == Collide.None);
+            bool Reached(Int3 c) => floor.ContainsKey(new Int3(c.X, 1, c.Z)) && Room(s, c);
             bool ok = any ? from.Any(Reached) || t.Function == "table" && from.Any(c => s.TryGet(c, out Block o) && s.TypeOf(o).Function == "seat") : from.All(Reached);
             (ok ? used : blocked).Add($"{t.Id} {at}");
         }
@@ -145,7 +148,7 @@ public partial class BunkerTest
     void Dusty()
     {
         Structure s = Ruin.Structure;
-        var bare = BuriedPlan.Rooms.SelectMany(r => r.Cells()).Select(c => new Int3(c.X, 1, c.Z)).Where(c => !s.Has(c)).ToHashSet();
+        var bare = BuriedPlan.Rooms.SelectMany(r => r.Cells()).Select(c => new Int3(c.X, 1, c.Z)).Where(c => !s.TryGet(c, out Block b) || s.Catalogue.KeptClear(b)).ToHashSet();
         var sheets = Ruin.Node.FindChildren("Dust", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>().ToList();
         var faces = sheets.SelectMany(m => Sitter.Faces(m.Mesh, Ruin.Node.GlobalTransform.AffineInverse() * m.GlobalTransform)).ToList();
         var under = faces.Select(t => (t[0] + t[1] + t[2]) / 3f).Select(c => new Int3(Mathf.RoundToInt(c.X), 1, Mathf.RoundToInt(c.Z))).ToList();

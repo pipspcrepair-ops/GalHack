@@ -316,7 +316,7 @@ public partial class BuildTest
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "scanner" or "comms" or "light" or "ladder" => m == 0,
-                "cryopod" => m == Bit(Dir.NegY),
+                "cryopod" => m == 0 && some == Bit(Dir.NegY), // its base, under its back cell alone: the one before it is open
                 "healing-booth" => m == (t.StyleName == "C" ? 0 : Bit(Dir.NegY)), // its foot; C's two runners cover none
                 "constructor" => (m & ~Bit(Dir.NegY)) == 0, // open to the room (owner, 17 Dec): its foot at most
                 _ => m == all,

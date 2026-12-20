@@ -492,7 +492,7 @@ public sealed class PhysicsWorld
         float most = 0f;
         body.Underfoot = null;
         // Trees first: what gives way is gone before the rest is met; what holds is met like the ground.
-        Vector3 held = Trees(body, contacts, before, ref velocity);
+        Vector3 held = Trees(body, contacts, ref before, ref velocity);
         for (int i = 0; i < contacts.Count; i++)
         {
             Contact c = contacts[i];
@@ -518,80 +518,140 @@ public sealed class PhysicsWorld
     }
 
     readonly HashSet<int> _gave = new();
-    readonly List<(int Contact, long Tree)> _trees = new();
+    readonly List<(int Contact, FloraTree Tree)> _trees = new();
+    readonly HashSet<long> _broken = new();
 
     /// <summary>
-    /// A vessel's contacts with trees this move (<see cref="IFloraField"/>). A tree breaks, felled for good at once, when the
-    /// load on it is more than its trunk takes (<see cref="PhysicsRules.FloraData"/>): the weight resting on it (the craft
-    /// and all it carries, by the share of the contact under it) and the blow into it. And a craft is held up only where it
-    /// can land: trees bearing it up (together: it can be wedged in a fork) that none of its feet stands on give way too, as
-    /// its gear can't stand there, and so do any under a hover craft without gear (its plates see only the ground, and it
-    /// never sets down on its hull). One with neither rests on its hull, and lands there. Only vessels break trees;
-    /// creatures and sleepers are held by them, and rock never gives way. Returns the sum of the normals of the trees that hold it.
+    /// A vessel's contacts with trees this move (<see cref="IFloraField"/>), nearest first, each tree once. One that what is
+    /// left of the craft's way, or the weight resting on it, breaks (<see cref="Breaks"/>) is felled for good at once: it takes
+    /// its share of that way, and the hull takes the damage two masses meeting do it, as from a craft it rams
+    /// (<see cref="Impacts"/>: the one formula, the one safe speed). One that stands is met like the ground, and keeps what the
+    /// hit wore off it. And a craft is held up only where it can land: trees bearing it up (together: it can be wedged in a fork)
+    /// that none of its feet stands on give way too once it has come to rest on them, as its gear can't stand there, and so do
+    /// any under a hover craft without gear (its plates see only the ground, and it never sets down on its hull). One with
+    /// neither rests on its hull, and lands there. Only vessels break trees; creatures and sleepers are held by them, and rock
+    /// never gives way. <paramref name="before"/> comes out as the way it has left for what it meets past them. Returns the sum
+    /// of the normals of the trees that hold it.
     /// </summary>
-    Vector3 Trees(Body body, IReadOnlyList<Contact> contacts, Vector3 before, ref Vector3 velocity)
+    Vector3 Trees(Body body, IReadOnlyList<Contact> contacts, ref Vector3 before, ref Vector3 velocity)
     {
         _gave.Clear();
         _trees.Clear();
-        Vector3 held = Vector3.Zero;
+        _broken.Clear();
+        Vector3 held = Vector3.Zero, met = before;
         if (Flora == null || body.Kind != BodyKind.Vessel) return held;
-        float weight = WeightOf(body), mass = body.Mass + body.Carried;
+        float mass = body.Mass + body.Carried;
         for (int i = 0; i < contacts.Count; i++)
         {
             Contact c = contacts[i];
-            if (c.Surface != Surface.Flora || !Flora.TreeAt(c.Part, out long tree, out float trunk)) continue;
-            float load = weight * MathF.Max(0f, c.Normal.Y) + mass * MathF.Max(0f, -Vector3.Dot(before, c.Normal)) / Rules.Flora.BlowTime;
-            if (trunk <= 0f || load > Rules.Flora.Takes(trunk)) Give(i, tree);
-            else
+            if (c.Surface != Surface.Flora || !Flora.TreeAt(c.Part, out FloraTree tree)) continue;
+            if (_broken.Contains(tree.Id)) { _gave.Add(i); continue; }
+            Vector3 blow = Blow(tree, c.Point, c.Normal, met);
+            float into = MathF.Max(0f, -Vector3.Dot(met, blow));
+            bool known = _trees.Exists(t => t.Tree.Id == tree.Id);
+            if (!known && Breaks(body, tree, c.Point, blow, met, out float after))
             {
-                _trees.Add((i, tree));
-                held += c.Normal;
+                Give(i, tree.Id);
+                if (tree.Mass <= 0f) continue; // felled already, or a shrub: nothing to meet
+                met += blow * (into - after);
+                float damage = Impacts.Damage(Impacts.ReducedMass(body.Mass, tree.Mass), into, Rules.Contacts, body.Kind);
+                Hurt(body, damage, c.Point, c.Normal);
+                if (into > Rules.Contacts.EventSpeed) Impact?.Invoke(new ImpactInfo(body, null, c.Point, c.Normal, into, damage, c.Surface, 0f));
+                continue;
             }
+            if (!known && into > Rules.Contacts.EventSpeed) Flora.Wear(tree.Id, Rules.Flora.Spent(mass, tree, into), c.Point, Away(i));
+            _trees.Add((i, tree));
+            held += c.Normal;
         }
-        if (held.LengthSquared() > 1e-6f && Vector3.Normalize(held).Y > 0.3f && body.Controller is VesselController { Gear: var gear, Hover: var hover } && (gear != null || hover != null))
+        if (held.LengthSquared() > 1e-6f && Vector3.Normalize(held).Y > 0.3f && -Vector3.Dot(met, Vector3.Normalize(held)) <= Rules.Contacts.EventSpeed
+            && body.Controller is VesselController { Gear: var gear, Hover: var hover } && (gear != null || hover != null))
         {
             bool stands = false;
-            foreach (var (_, tree) in _trees) stands |= gear?.Stands(tree) == true;
+            foreach (var (_, tree) in _trees) stands |= gear?.Stands(tree.Id) == true;
             if (!stands)
             {
-                foreach (var (i, tree) in _trees) Give(i, tree);
+                foreach (var (i, tree) in _trees) Give(i, tree.Id);
                 held = Vector3.Zero;
             }
         }
-        // What gave way is as if never met: the sweep's slide along it is put back.
-        foreach (int i in _gave)
+        // What gave way stops nothing: the way it has left is slid along the rest, as the sweep would have had those not been there.
+        // (Putting the sweep's slides back one by one sped a craft up where two trees met it at an angle to each other.)
+        if (_gave.Count > 0)
         {
-            Vector3 n = contacts[i].Normal;
-            float into = Vector3.Dot(before, n), now = Vector3.Dot(velocity, n);
-            if (into < now) velocity += n * (into - now);
+            velocity = met;
+            for (int i = 0; i < contacts.Count; i++)
+                if (!_gave.Contains(i)) velocity -= contacts[i].Normal * MathF.Min(0f, Vector3.Dot(velocity, contacts[i].Normal));
         }
+        before = met;
         return held;
+
+        // It falls away from the craft's middle, the way the craft was going.
+        Vector3 Away(int i) => contacts[i].Point - body.CenterOfMassPosition + met;
 
         void Give(int i, long tree)
         {
-            if (!_gave.Add(i)) return;
-            // It falls away from the craft's middle, the way the craft was going.
-            Flora.Fell(tree, contacts[i].Point, contacts[i].Point - body.CenterOfMassPosition + before);
+            _gave.Add(i);
+            if (_broken.Add(tree)) Flora.Fell(tree, contacts[i].Point, Away(i));
         }
     }
 
     /// <summary>
+    /// The way a craft's blow on a tree is met, out of the tree: where it was touched, or level from its stem, whichever it closes on
+    /// faster. (A crown hands the blow to the stem it hangs on: a leaf's slant doesn't turn it aside.)
+    /// </summary>
+    static Vector3 Blow(in FloraTree tree, Vector3 point, Vector3 normal, Vector3 velocity)
+    {
+        if (tree.Stem is not { } stem) return normal;
+        Vector3 from = (point - stem) with { Y = 0f };
+        if (from.LengthSquared() < 1e-4f) return normal;
+        from = Vector3.Normalize(from);
+        return Vector3.Dot(velocity, from) < Vector3.Dot(velocity, normal) ? from : normal;
+    }
+
+    /// <summary>
+    /// Whether a tree gives way to a craft (it and all it carries) meeting it with a velocity, by the one rule of hull and gear
+    /// alike: it has the energy to break the tree's mass off and take it along (<see cref="PhysicsRules.FloraData.Through"/>, by
+    /// how fast the place that strikes it goes, so a hull swung into it counts, and by how hard it pushes), or more weight rests
+    /// on it than its trunk takes. <paramref name="after"/>: how fast it goes on into it, m/s; weight alone never slows a craft
+    /// let down gently.
+    /// </summary>
+    bool Breaks(Body body, in FloraTree tree, Vector3 point, Vector3 normal, Vector3 velocity, out float after)
+    {
+        PhysicsRules.FloraData rules = Rules.Flora;
+        float mass = body.Mass + body.Carried, into = MathF.Max(0f, -Vector3.Dot(velocity, normal));
+        after = into;
+        if (tree.Mass <= 0f) return true;
+        float swung = MathF.Max(into, -Vector3.Dot(velocity + Vector3.Cross(body.AngularVelocity, point - body.Position), normal));
+        // Pushing is level: what bears down on it is its weight's.
+        float push = MathF.Max(0f, -Vector3.Dot(body.PendingTotalForce with { Y = 0f }, normal));
+        if (rules.Through(mass, tree, swung, into <= Rules.Contacts.EventSpeed ? push : 0f) is { } through)
+        {
+            after = MathF.Min(into, through);
+            return true;
+        }
+        after = MathF.Min(into, Rules.Contacts.EventSpeed);
+        return WeightOf(body) * MathF.Max(0f, normal.Y) > rules.Takes(tree.Trunk) * tree.Left;
+    }
+
+    /// <summary>
     /// The first thing under a structure's foot it can stand on (<see cref="Layers.GearMask"/>): the ground, a deck, rock,
-    /// or a tree that takes its weight and the blow it is coming down with (<paramref name="tree"/>: which, or 0), the most
-    /// its hull could put on that tree (<see cref="Trees"/>). A tree that can't is looked through: coming down on it, the
-    /// hull breaks it, so the gear never stands on what won't hold the craft.
+    /// or a tree that takes its weight and the blow it is coming down with (<paramref name="tree"/>: which, or 0), by the
+    /// hull's own rule (<see cref="Breaks"/>). A tree that can't is looked through: coming down on it, the hull breaks it,
+    /// so the gear never stands on what won't hold the craft.
     /// </summary>
     public bool Footing(Body body, Vector3 from, Vector3 to, out RayHit hit, out long tree)
     {
-        Vector3 along = Vector3.Normalize(to - from);
-        float load = WeightOf(body) + (body.Mass + body.Carried) * MathF.Max(0f, -body.Velocity.Y) / Rules.Flora.BlowTime;
+        Vector3 along = Vector3.Normalize(to - from), down = new(0f, MathF.Min(0f, body.Velocity.Y), 0f);
         tree = 0;
         for (int i = 0; i < 8; i++)
         {
             if (!Query.Ray(from, to, Layers.GearMask, body, out hit)) return false;
-            if (hit.Surface != Surface.Flora || Flora == null || !Flora.TreeAt(hit.Part, out tree, out float trunk)) return true;
-            if (load <= Rules.Flora.Takes(trunk)) return true;
-            tree = 0;
+            if (hit.Surface != Surface.Flora || Flora == null || !Flora.TreeAt(hit.Part, out FloraTree met)) return true;
+            if (!Breaks(body, met, hit.Point, Vector3.UnitY, down, out _))
+            {
+                tree = met.Id;
+                return true;
+            }
             from = hit.Point + along * 0.05f; // (a ray from inside a crown passes out of it)
         }
         hit = default;

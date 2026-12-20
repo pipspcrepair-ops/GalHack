@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Arms;
 using GalHack.Items;
+using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Terrain;
@@ -219,7 +220,8 @@ public sealed class StructureWork
 
     /// <summary>
     /// A harvester's sweep: every plant rooted under its blades or ahead of them, its width wide and out to its reach, and no higher
-    /// than its blades' top, is eaten where it stands from the blades' height down (rocks are ridden over), however low it grows; and
+    /// than its blades' top, and every tree whose trunk, limbs or crown come within them (<see cref="Met"/>), is eaten where it
+    /// stands from the blades' height down (rocks are ridden over), however low it grows; and
     /// every animal there is harmed, or its body consumed, however small (its rays, a metre apart, pass either side of one).
     /// </summary>
     void MowAround(Slice.Player.Sleeper by, Int3 at, Block b, SliceRules.WorkingPart part, float seconds)
@@ -230,12 +232,13 @@ public sealed class StructureWork
         float half = edge.Length(), high = top.Length();
         if (half < 1e-3f || high < 1e-3f) return;
         Vector3 across = edge / half, up = top / high;
-        foreach (TerrainStreamer.PlantSighting p in Zone.Streamer.FloraNear(face + ahead * part.Reach * 0.5f, part.Reach * 0.5f + half + 0.5f).Concat(Zone.Shredding).ToList())
+        HashSet<long> met = Met(face, ahead, across, up, half, high, part.Reach);
+        foreach (TerrainStreamer.PlantSighting p in Zone.Streamer.FloraNear(face + ahead * part.Reach * 0.5f, part.Reach * 0.5f + half + (met.Count > 0 ? SurfaceZone.TreeReach : 0.5f)).Concat(Zone.Shredding).ToList())
         {
             if (Zone.Gone(p.Id) || SurfaceZone.IsBoulder(p.Kind)) continue;
             Vector3 d = p.Root - face;
             float along = d.Dot(ahead);
-            if (along < -0.5f || along > part.Reach || MathF.Abs(d.Dot(across)) > half + 0.3f || d.Dot(up) > high) continue;
+            if (!met.Contains(p.Id) && (along < -0.5f || along > part.Reach || MathF.Abs(d.Dot(across)) > half + Brush || d.Dot(up) > high)) continue;
             Mow(p, part.Wear * part.Consume * seconds, MathF.Max(0.2f, -d.Dot(up)), part.Consume, ahead);
         }
         float living = part.Harm * part.Consume * seconds;
@@ -250,6 +253,29 @@ public sealed class StructureWork
                 if (c.Dead) Consume(c, part.Consume);
                 else Hurt(c, by, living, mid);
             }
+    }
+
+    readonly BoxShape3D _swept = new();
+
+    /// <summary>How far past its drum's ends a harvester still takes what it brushes by, m.</summary>
+    const float Brush = 0.3f;
+
+    /// <summary>
+    /// The trees with any of their solid self in a harvester's way: across its blades, out to its reach, from its hull's top down to
+    /// what hangs under it. Found by their colliders, as the hull meets them: by their roots alone a thick trunk or a low crown stopped the hull
+    /// before the blades had it in reach.
+    /// </summary>
+    HashSet<long> Met(Vector3 face, Vector3 ahead, Vector3 across, Vector3 up, float half, float high, float reach)
+    {
+        const float Behind = 0.5f;
+        var (_, hi) = S.Bounds();
+        float top = MathF.Max(high, (_v.ToWorld(N.Vector3.UnitY * (hi.Y + 0.5f) * S.Grid.CellSize) - face).Dot(up)), under = high + MaxRows * RowGap;
+        _swept.Size = new Vector3((half + Brush) * 2f, top + under, reach + Behind);
+        var at = new Transform3D(new Basis(across, up, -ahead), face + ahead * (reach - Behind) * 0.5f + up * (top - under) * 0.5f);
+        var met = new HashSet<long>();
+        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(_swept, at, Mask.Trees, 64))
+            if (Zone.TreeAt(((Rid)hit["rid"], (int)hit["shape"]), out FloraTree tree) && tree.Mass > 0f) met.Add(tree.Id);
+        return met;
     }
 
     /// <summary>A living animal harmed by a part, in a spray of blood.</summary>

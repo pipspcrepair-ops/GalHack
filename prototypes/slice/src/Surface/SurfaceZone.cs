@@ -780,6 +780,7 @@ public partial class SurfaceZone : Node3D
         TakeBroken();
         if (!Arrived) return;
         Topple();
+        Scrap();
         AdvanceSky(delta);
         TickHolders();
     }

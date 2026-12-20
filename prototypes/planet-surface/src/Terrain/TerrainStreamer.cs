@@ -784,11 +784,11 @@ public partial class TerrainStreamer : Node3D
         }
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
-        IReadOnlySet<long> dug = _dug, felled = _felledSnapshot;
+        IReadOnlySet<long> dug = _dug, felled = _felledSnapshot, cut = _cutSnapshot;
         job.Of = _world.Now;
         Task.Run(() => GalHack.Testing.AllocMeter.Measure("far chunks", () =>
         {
-            FarBuilder.Build(job, source, palette, dug, felled);
+            FarBuilder.Build(job, source, palette, dug, felled, cut);
             _farDone.Enqueue((job, job.Version));
         }));
     }
@@ -980,7 +980,7 @@ public partial class TerrainStreamer : Node3D
     /// The flora drawn within a radius of a point (frame coordinates): each plant's kind, where its
     /// trunk meets the ground, its scale and its scatter id (the one <see cref="PlanetWorld.Felled"/>
     /// and <see cref="Fell"/> take). Read from the far chunks' own scatter, so it works with or
-    /// without a renderer; felled plants are left out at once.
+    /// without a renderer; felled plants are left out at once, and those being eaten (<see cref="Cut"/>: whoever eats them has them).
     /// </summary>
     public IEnumerable<PlantSighting> FloraNear(Vector3 at, float radius)
     {
@@ -1001,7 +1001,7 @@ public partial class TerrainStreamer : Node3D
                     // The scatter cell it was rolled in: its offset in the chunk, a cell to a ScatterCell.
                     long id = FarBuilder.ScatterId(f.Fx, f.Fz, (int)(buffer[o + 3] / FarBuilder.ScatterCell), (int)(buffer[o + 11] / FarBuilder.ScatterCell));
                     var turn = new Basis(new Vector3(buffer[o], buffer[o + 4], buffer[o + 8]), new Vector3(buffer[o + 1], buffer[o + 5], buffer[o + 9]), new Vector3(buffer[o + 2], buffer[o + 6], buffer[o + 10]));
-                    if (!World.Felled.Contains(id)) yield return new PlantSighting(b.Kind, root, buffer[o + 5], id, b.Plant, b.Variant, turn, new Color(buffer[o + 12], buffer[o + 13], buffer[o + 14], buffer[o + 15]));
+                    if (!World.Felled.Contains(id) && !_cut.Contains(id)) yield return new PlantSighting(b.Kind, root, buffer[o + 5], id, b.Plant, b.Variant, turn, new Color(buffer[o + 12], buffer[o + 13], buffer[o + 14], buffer[o + 15]));
                 }
             }
         }

@@ -42,7 +42,7 @@ namespace Slice.Tests;
 ///
 /// Run: G:\GalHack-wt\blocks\tools\test.ps1 -Project prototypes/slice -Scene res://tests/VesselToolsTest.tscn
 /// (-Extra '--shots=DIR': windowed, it saves the drill, the laser in each mode and the harvesters at work there;
-/// '--only=across': the harvesters' whole widths and nothing else; '--time' with it, windowed: the frames they mow in.)
+/// '--only=across': the harvesters' whole widths and nothing else; '--only=wood': the harvesters through a wood, and rammed into trees; '--time' with it, windowed: the frames they mow in.)
 /// </summary>
 public partial class VesselToolsTest : Node
 {
@@ -281,6 +281,11 @@ public partial class VesselToolsTest : Node
         Check(rules.Working.Keys.All(id => cat.Types.Any(t => t?.Id == id)) && rules.Working.Count == 8,
             $"slice.json's working parts are blocks of the catalogue: {string.Join(", ", rules.Working.Keys)}");
 
+        if (OS.GetCmdlineUserArgs().Contains("--only=wood"))
+        {
+            foreach (int x in Wood(cat, g)) yield return x;
+            yield break;
+        }
         foreach (int x in Across(cat, g)) yield return x;
         if (OS.GetCmdlineUserArgs().Contains("--only=across")) yield break;
         foreach (int x in Drill(cat, g)) yield return x;
@@ -302,15 +307,7 @@ public partial class VesselToolsTest : Node
         {
             rolled++;
             GD.Print($"  (set-up: nothing harvested on {_game.World}; a world of another kind, {world})");
-            _game.QueueFree();
-            foreach (int x in _drive.Wait(5)) yield return x;
-            _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
-            AddChild(_game);
-            _drive = new Driver(_game);
-            _play = new Playthrough(_game);
-            foreach (int x in _drive.UntilPlaying()) yield return x;
-            _game.Zone.Weather.Bridge.Calm = true;
-            _game.Zone.Wildlife.Frozen = true;
+            foreach (int x in Onto(world)) yield return x;
             blades = beam = float.NaN;
             foreach (int x in Harvest(_game.Zone.Data.Catalogue, _game.Zone.Physics.Zone.Strength, "harvester-t1", "harvesters", y => blades = y)) yield return x;
             if (!float.IsNaN(blades)) foreach (int x in Harvest(_game.Zone.Data.Catalogue, _game.Zone.Physics.Zone.Strength, "mining-laser-t2", "lasers", y => beam = y)) yield return x;
@@ -318,6 +315,21 @@ public partial class VesselToolsTest : Node
         }
         if (float.IsNaN(beam)) Fail($"SET-UP MISS: nothing grows near the start of the run's world or of a world of any of the {rolled} other kinds, so no tree was shredded where it stands and the mining laser was never compared with a harvester");
         else Check(beam > 0f && beam < blades, $"a mining laser takes some of a tree, less than a harvester ({beam:P0} of what it is worth, against {blades:P0}{(rolled > 0 ? $"; on a world of another kind, {_game.World.Kind}" : "")})");
+        foreach (int x in Wood(_game.Zone.Data.Catalogue, _game.Zone.Physics.Zone.Strength)) yield return x;
+    }
+
+    /// <summary>The game left for a fresh one on another world, played, its weather calm and its creatures still.</summary>
+    IEnumerable<int> Onto(WorldChoice world)
+    {
+        _game.QueueFree();
+        foreach (int x in _drive.Wait(5)) yield return x;
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        _play = new Playthrough(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        _game.Zone.Weather.Bridge.Calm = true;
+        _game.Zone.Wildlife.Frozen = true;
     }
 
     // ---- Painted devices -------------------------------------------------------------------------------------------

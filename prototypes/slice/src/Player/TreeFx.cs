@@ -100,7 +100,7 @@ public sealed partial class TreeFx : Node3D
     }
 
     /// <summary>
-    /// A tree a harvester has begun to eat where it stands: its own mesh, kept with the stumps (what is left below the cut is
+    /// A tree a harvester has begun to eat where it stands: its own mesh, kept with the stumps (it ends as
     /// one when it is eaten).
     /// </summary>
     public ShreddingTree Shred(Vector3 root, Mesh body, Basis turn, Color leaf, Color custom, float cut)
@@ -151,11 +151,15 @@ public sealed partial class TreeFx : Node3D
 
 /// <summary>
 /// A tree eaten where it stands (owner, 12 Dec: harvesters "shred rather than topple"): its own mesh twice, the part below the cut
-/// standing and the part above it sinking through the cut as it is eaten, so it goes down from the point of contact. Nothing falls.
+/// eaten down to a low stump and the part above it sinking through the cut, so it goes from the point of contact. Nothing falls, and
+/// nothing is left cut short.
 /// </summary>
 public sealed partial class ShreddingTree : Node3D
 {
-    readonly ShaderMaterial _above;
+    /// <summary>The height of the stump left when it is eaten, m.</summary>
+    const float Stump = 0.25f;
+
+    readonly ShaderMaterial _above, _below;
     readonly MeshInstance3D _top;
     readonly float _cut, _height;
 
@@ -164,7 +168,7 @@ public sealed partial class ShreddingTree : Node3D
         Position = root;
         _cut = cut;
         _height = (new Transform3D(turn, Vector3.Zero) * body.GetAabb()).End.Y;
-        AddChild(new MeshInstance3D { Mesh = body, MaterialOverride = Clipped(-1f), Basis = turn });
+        AddChild(new MeshInstance3D { Mesh = body, MaterialOverride = _below = Clipped(-1f), Basis = turn });
         AddChild(_top = new MeshInstance3D { Mesh = body, MaterialOverride = _above = Clipped(1f), Basis = turn });
 
         ShaderMaterial Clipped(float side)
@@ -176,10 +180,11 @@ public sealed partial class ShreddingTree : Node3D
         }
     }
 
-    /// <summary>How much of it is eaten (0 to 1): the part above the cut that much of the way down through it.</summary>
+    /// <summary>How much of it is eaten (0 to 1): the part above the cut that much of the way down through it, the part below that much of the way to its stump.</summary>
     public void Eat(float share)
     {
         if (!IsInstanceValid(_top)) return;
+        _below.SetShaderParameter(PlanetSurface.Fx.Names.Of("cut"), Mathf.Lerp(_cut, MathF.Min(_cut, Stump), Mathf.Clamp(share, 0f, 1f)));
         if (share >= 1f)
         {
             _top.QueueFree();

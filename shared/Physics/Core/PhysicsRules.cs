@@ -245,19 +245,54 @@ public sealed class PhysicsRules
     }
 
     /// <summary>
-    /// What a tree takes from a structure before it breaks, by its trunk (<see cref="PhysicsWorld.ResolveContacts"/>): the weight on it
-    /// or the blow into it. One rule for every craft and tree, so a heavy ship breaks an ordinary tree and a giant may hold a light one.
+    /// What a tree is to a structure that meets it: a mass, worked out from its own size, that the craft has to break off its
+    /// stump and take along. One rule for every craft and tree (owner, 20 Dec: trees topple by "their mass and the mass of the
+    /// vehicle colliding with them"): <see cref="Through"/>. What is left standing is met like the ground.
     /// </summary>
     public sealed class FloraData
     {
-        /// <summary>The load a trunk takes per square metre of its cross-section, Pa.</summary>
+        /// <summary>The load a trunk takes resting on it per square metre of its cross-section, Pa.</summary>
         public float Strength { get; set; } = 200_000f;
 
-        /// <summary>A blow is the momentum it brings, stopped over this long, s.</summary>
-        public float BlowTime { get; set; } = 0.1f;
+        /// <summary>Living wood, kg/m³.</summary>
+        public float Density { get; set; } = 1000f;
 
-        /// <summary>The most a trunk of this radius takes, N.</summary>
+        /// <summary>A whole tree's wood, crown and all, as a share of a cylinder as thick as its trunk and as tall as the tree.</summary>
+        public float Form { get; set; } = 0.65f;
+
+        /// <summary>What it takes to break a tree off, J per kg of it.</summary>
+        public float BreakEnergy { get; set; } = 100f;
+
+        /// <summary>How far a tree leans before it breaks under a craft pushing on it, m: its push over this is work into it.</summary>
+        public float Give { get; set; } = 0.5f;
+
+        /// <summary>The most weight a trunk of this radius takes, N.</summary>
         public float Takes(float trunkRadius) => Strength * MathF.PI * trunkRadius * trunkRadius;
+
+        /// <summary>A tree's mass by its own size, kg.</summary>
+        public float MassOf(float trunkRadius, float height) => Density * Form * MathF.PI * trunkRadius * trunkRadius * height;
+
+        /// <summary>
+        /// The speed a craft of <paramref name="craft"/> kg meeting a tree at <paramref name="speed"/> goes on with once it has
+        /// broken it, m/s, or null: it stands. The tree takes its share of the craft's way (the two as one, by their masses),
+        /// and breaking it takes <see cref="BreakEnergy"/> of every kilogram of it, less what is worn off it; what is left of the
+        /// craft's energy is its speed after. <paramref name="push"/>: the force it presses on it with, N.
+        /// </summary>
+        public float? Through(float craft, in FloraTree tree, float speed, float push = 0f)
+        {
+            float shared = speed * craft / (craft + tree.Mass);
+            float left = 0.5f * craft * shared * shared + push * Give - Breaking(tree);
+            return left < 0f ? null : MathF.Min(shared, MathF.Sqrt(2f * left / craft));
+        }
+
+        /// <summary>The share of a tree's whole strength a hit it stood up to took off it.</summary>
+        public float Spent(float craft, in FloraTree tree, float speed)
+        {
+            float shared = speed * craft / (craft + tree.Mass);
+            return tree.Mass <= 0f ? 0f : 0.5f * craft * shared * shared / (BreakEnergy * tree.Mass);
+        }
+
+        float Breaking(in FloraTree tree) => BreakEnergy * tree.Mass * tree.Left;
     }
 
     public sealed class StuckData
