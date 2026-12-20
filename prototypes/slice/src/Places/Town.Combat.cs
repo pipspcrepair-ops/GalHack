@@ -111,6 +111,9 @@ public sealed partial class Town
         return p.Job == PersonRole.Raider && p.Nerve > 0.55f || p.Emptied != null && p.Nerve > 0.4f;
     }
 
+    /// <summary>Is this one of a hostile place's fighters, up and not running: what a turret takes for a target?</summary>
+    public bool Hostile(Person p) => Memory.Mood == Mood.Hostile && !p.Dead && !p.Gone && !p.Fleeing && p.ScaredFor <= 0f && Fighter(p);
+
     /// <summary>The town knows where you are: everyone who fights takes it in, the nearest and boldest first.</summary>
     void Alert(Vector3 at)
     {

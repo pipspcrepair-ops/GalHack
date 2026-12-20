@@ -238,14 +238,14 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public int MountedFired;
 
     /// <summary>
-    /// A structure's fixed gun goes off (its pilot's trigger): the row's shot from its muzzle along its facing, carried at
-    /// the structure's velocity, the pilot's shot (its source: it counts as theirs), its flash and report. Its own structure is
+    /// A structure's gun goes off (its pilot's trigger, or a turret by itself: no pilot, so its kills are no one's): the row's shot from
+    /// its muzzle along its barrel, carried at the structure's velocity, the pilot's shot (its source: it counts as theirs), its flash and report. Its own structure is
     /// looked past, so a gun behind a fin never shoots its own hull. Ammo is the structure's to count.
     /// </summary>
     public void FireMounted(WeaponDef d, Vector3 muzzle, Vector3 dir, Vector3 carry, Vessel from, Sleeper pilot)
     {
         int count = d.Pellets?.Count ?? 1;
-        Rng rounds = SpreadOf(pilot);
+        Rng rounds = pilot == null && from != null ? from.Turrets.Spread : SpreadOf(pilot);
         for (int p = 0; p < count; p++)
         {
             Vector3 v = Jitter(dir, d.Spread + (count > 1 ? d.Pellets.Spread : 0f), rounds) * d.Speed + carry;
@@ -620,6 +620,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public bool Where(object target, out N.Vector3 at)
     {
         at = default;
+        if (target is Town.Person { Dead: false, Gone: false } p)
+        {
+            at = (p.Town.World(p.Pos) + Vector3.Up * 1.1f).ToNumerics();
+            return true;
+        }
         if (target is not Creature c || c.Dead || c.Removed) return false;
         Zone.Wildlife.SimOf(c, out Vector3 so);
         at = Centre(c, so).ToNumerics();
