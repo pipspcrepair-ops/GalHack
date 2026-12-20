@@ -140,10 +140,10 @@ public partial class BuildTest
         floor.PowerOn = false;
         bool off = _game.Visor.StructureIcons(floor)[0].On;
         floor.PowerOn = true;
-        Check(string.Join(",", icons.Select(x => x.Icon)) == "Power,Gravity,Atmosphere,ThrustersPassive"
+        Check(string.Join(",", icons.Select(x => x.Icon)) == "Power,Gravity,Atmosphere,ThrustersPassive,Docked"
               && icons[0].On == floor.PowerOn && (icons[0].Tone == UiTheme.Colors.Good) == floor.Powered && icons[1].On == gravity && flipped == !gravity && !off
-              && icons[2].On == _game.Suit.HoldsAir(floor) && !icons[3].On,
-            $"structure icons: power {(icons[0].On ? floor.Powered ? "on" : "on, none to give" : "off")} (dark switched off), gravity {(gravity ? "on" : "off")} (follows its switch), air {(icons[2].On ? "on" : "off")}, thrusters dark on a base");
+              && icons[2].On == _game.Suit.HoldsAir(floor) && !icons[3].On && !icons[4].On,
+            $"structure icons: power {(icons[0].On ? floor.Powered ? "on" : "on, none to give" : "off")} (dark switched off), gravity {(gravity ? "on" : "off")} (follows its switch), air {(icons[2].On ? "on" : "off")}, thrusters and docked dark on a base");
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(_game.Survivor.Seated == null, "stood up: the structure's corner is the seat's alone");
