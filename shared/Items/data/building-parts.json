@@ -77,7 +77,8 @@
       "id": "life-support-t3", "name": "Life Support T3", "function": "life-support", "hp": 5400, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.748, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.08748, "size": [3, 4, 3], "air": 84375
     },
     // The cryopod (owner, 25 Nov: the respawn point is "the cryopod we start the game in, reused"; 15 Dec: standing in it heals
-    // you gradually, using energy): the start bunker's pod made a fixed 1x3x1 block a person stands in, on the floor. Figures from Empyrion's CloneChamber by the grid rules (grid-figures.md
+    // you gradually, using energy): the start bunker's pod made a fixed block a person stands in, on the floor: a 1x3x1 pod and the cells before it, 1x3x2 in all, its own as the
+    // command chair's behind its seat are (owner, 18 Dec: "keep the block in front of the cryo pod as occupied space"), where its lid swings and a sleeper steps out. Figures from Empyrion's CloneChamber by the grid rules (grid-figures.md
     // 2.3's cloning-bay row: a capital part, mass and power x1/8 per cell; hit points over the capital steel cube's 500, x158): one
     // 2 m cube's 1,065 kg and 10 kW come to 133 kg and 1.25 kW a cell, so 0.4 t and 3.75 kW over three cells; it states no hit
     // points, so its material's (metal, 50) come to 16. Its heal, health a second to whoever stands in it while it draws its power
@@ -86,7 +87,7 @@
     // (15 to 30 a second for 5 to 15 s); its medic station, the healing booth's model, gives all 500 at once. So a pod heals 500 in 40 s,
     // drawing its 0.00375 for that time: 0.15 MJ, a twelfth of a core's own charge.
     {
-      "id": "cryopod", "name": "Cryopod", "function": "cryopod", "hp": 16, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.4, "color": "4d5563", "glow": "48cae4", "attach": ["-y"], "power": -0.00375, "heal": 12.5, "size": [1, 3, 1]
+      "id": "cryopod", "name": "Cryopod", "function": "cryopod", "hp": 16, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.4, "color": "4d5563", "glow": "48cae4", "attach": ["-y"], "power": -0.00375, "heal": 12.5, "size": [1, 3, 2]
     },
     // The healing booth (owner, 14 Dec: "It completely heals us when we use it, using some energy each use"; 15 Dec: "Instead of a booth,
     // make it a unit we can interact with to heal", "visually, it has to be distinct from the cryo booths"): a 1x3x1 unit on the floor, used

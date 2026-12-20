@@ -22,8 +22,11 @@ namespace Slice.Start;
 /// </summary>
 public partial class CryoPod : Node3D
 {
-    /// <summary>How far out of its front a body steps out of it, m.</summary>
-    const float Out = 1.2f;
+    /// <summary>
+    /// How far out of its middle a body steps out of it, m: clear of it, and within the cell before it, its own (a body 0.35 m round ends
+    /// 5 cm short of whatever stands past that cell).
+    /// </summary>
+    const float Out = 1.1f;
 
     /// <summary>Its ID, what a sleeper's respawn choices hold: its block's own (<see cref="Vessel.BlockId"/>).</summary>
     public PodId Id { get; private set; }
@@ -45,8 +48,8 @@ public partial class CryoPod : Node3D
     N.Vector3 _stand, _front, _up, _ahead, _face;
 
     /// <summary>
-    /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at its
-    /// block's bottom middle, facing out of the block's front (only <see cref="Vessel.Pods"/> makes one).
+    /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at the
+    /// bottom middle of its back cells, the pod itself (the front ones are its way out, its own and empty), facing out of the block's front (only <see cref="Vessel.Pods"/> makes one).
     /// </summary>
     public static CryoPod On(Vessel v, Int3 cell, PodId id, Node3D at)
     {
@@ -54,7 +57,8 @@ public partial class CryoPod : Node3D
         s.TryGet(cell, out Block b);
         Mat3 turn = Orientations.Matrix(b.Rot);
         N.Vector3 up = turn.Apply(N.Vector3.UnitY), front = turn.Apply((s.LookOf(b).Front ?? Dir.NegZ).Normal());
-        N.Vector3 foot = s.PointOf(cell, b, new N.Vector3(0f, -0.5f, 0f)) * s.Grid.CellSize;
+        float before = (s.TypeOf(b).Size[(s.LookOf(b).Front ?? Dir.NegZ).Axis()] - 1) / 2f; // from its back cells' middle to its block's
+        N.Vector3 foot = (s.PointOf(cell, b, new N.Vector3(0f, -0.5f, 0f)) - front * before) * s.Grid.CellSize;
         var pod = new CryoPod
         {
             Name = "Cryopod", Vessel = v, Cell = cell, Id = id,
@@ -164,9 +168,12 @@ public partial class CryoPod : Node3D
         return In(mid) || In(mid + new Vector3(r, 0f, 0f)) || In(mid - new Vector3(r, 0f, 0f)) || In(mid + new Vector3(0f, 0f, r)) || In(mid - new Vector3(0f, 0f, r));
     }
 
-    /// <summary>A point lies inside its block's box (the cells it fills on its structure).</summary>
-    public bool In(Vector3 p) =>
-        Vessel.Structure.TryGetBlock(StructureBridge.CellAt(Vessel.Structure, Vessel.Body.ToLocal(p.ToNumerics())), out Int3 anchor, out _) && anchor == Cell;
+    /// <summary>A point lies inside the pod: in its block's cells on its structure, behind its front face (the cells before that are its way out).</summary>
+    public bool In(Vector3 p)
+    {
+        N.Vector3 at = Vessel.Body.ToLocal(p.ToNumerics());
+        return Vessel.Structure.TryGetBlock(StructureBridge.CellAt(Vessel.Structure, at), out Int3 anchor, out _) && anchor == Cell && N.Vector3.Dot(at - _face, _ahead) <= 0f;
+    }
 
     /// <summary>
     /// A body of this shape with its feet here, standing as the pod stands (along its <see cref="Up"/>), overlaps nothing it collides
@@ -304,6 +311,7 @@ public partial class CryoPod : Node3D
     {
         if (!IsInstanceValid(Vessel?.Node) || !Vessel.Structure.TryGet(Cell, out Block b)) return;
         float dt = (float)delta;
+        Steam();
         if (_lid == _lidTo && b.Open != _lid > 0.5f) _lid = _lidTo = b.Open ? 1f : 0f; // (set open or shut by something else: a blueprint, the build tool)
         bool inWay = InWay();
         if (_used && _lidTo > 0.5f && _lid >= 1f)

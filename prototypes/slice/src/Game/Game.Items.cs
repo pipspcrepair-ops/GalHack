@@ -389,7 +389,8 @@ public partial class Game
     /// <summary>
     /// Standing in a working cryopod on a structure of ours that has power to give heals a hurt sleeper gradually (owner, 15 Dec: "cryo
     /// pod healing requires us to stand in the pod and it gradually heals us"): its heal a second, by the share of the structure's draw
-    /// met, while the pod draws its power from the structure's capacitors like any device (power.json "healing"). Unpowered or dead, it
+    /// met, while the pod draws its power from the structure's capacitors like any device (power.json "healing") and steam jets from its
+    /// sides (<see cref="CryoPod.Heals"/>). Unpowered or dead, it
     /// heals nothing; starving, healing doesn't work (<see cref="Vitals.Heal"/>), and the pod draws nothing.
     /// </summary>
     void PodHeal(Sleeper s, CryoPod pod, float dt)
@@ -398,7 +399,9 @@ public partial class Game
         if (pod is not { Alive: true } || !pod.Vessel.IsPlayers || !pod.Vessel.Powered) return;
         Vessel v = pod.Vessel;
         BlockType t = v.Structure.TypeOf(pod.Block);
-        if (t.Heal > 0 && s.Suit.Vitals.Heal(t.Heal * dt * v.Power.Supply) > 0) v.Healing(pod.Cell);
+        if (t.Heal <= 0 || s.Suit.Vitals.Heal(t.Heal * dt * v.Power.Supply) <= 0) return;
+        v.Healing(pod.Cell);
+        pod.Heals();
     }
 
     /// <summary>

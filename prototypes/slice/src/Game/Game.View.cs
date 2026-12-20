@@ -17,7 +17,7 @@ namespace Slice.Game;
 /// its distance round the middle, and the mouse swings it round without turning you or steering;
 /// let go and it eases back behind, into the frame again. The wheel zooms it between just outside
 /// the body or hull and several of its lengths, remembered per mode for the session. It never ends
-/// up inside the ground, a wall or the hull.
+/// up inside the ground, a wall or the hull. Round a sleeper standing in a cryopod it looks in from the pod's front (Game.View.Pod.cs).
 /// </summary>
 public partial class Game
 {
@@ -110,12 +110,7 @@ public partial class Game
         Basis Turn(Basis frame) => held <= 0f ? frame : new Basis(frame.GetRotationQuaternion().Slerp(_holdWas.Slerp(_hold, f), held));
         Camera.Fov = Settings.Fov;
         if (Local.Body.Seated is Vessel v) return Chase(Zone, v, _zoomShown, Turn);
-        // On foot or on the bike: round the eye, behind it along its look (in the vessel's frame aboard one).
-        Transform3D eye = Local.Body.Eye();
-        Basis b = Turn(eye.Basis.Orthonormalized());
-        Vector3 back = b * new Vector3(0f, 0.13f, 1f);
-        float d = Clear(Zone, Local.Body.Aboard, null, eye.Origin, back, _zoomShown * back.Length(), 0.3f) / back.Length();
-        return new Transform3D(b, eye.Origin + back * d);
+        return BodyView(dt, Turn);
     }
 
     /// <summary>
