@@ -666,3 +666,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On bunks (20 Dec): "We stop worrying about having NPC's fit on them perfectly, it's good enough"
 - On the living fittings' looks, shown the whole sheet (20 Dec): "Yes, they're good to go"
 - On rolling the old asset sets into the living fittings (20 Dec): "Will existing asset sets be rolled together into this new pool?"; then: "We have a lot of assets already for existing poi interiors."
+- On the pieces nothing replaces (20 Dec): "And the ones that haven't been replaced with be re-evaluated and updated?"; "Should be review these on a per-poi basis?"; then: "Yes, add it that way."

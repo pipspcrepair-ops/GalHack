@@ -389,6 +389,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Only real enemies**: no triggered ambush rooms or held-back spawns; every enemy is there from the start; what is out is the 7 Days/Empyrion kind, scripted to burst from a fake wall, closet or ceiling. Real enemies lying in wait is fine. "Remove them, only real enemies"; "Ambushing behavior itself is acceptable" (9 Dec) → §5, place-patterns.md Rule E8
 - **Hidden rooms stay** (13 Nov) → §5, place-patterns.md
 - **POIs redone, not repurposed**: rules per type, real proportions scaled down. "a 500m runway is fine" (14 Nov) → §5 "Rules, not templates"
+- **Old place pieces are reviewed place by place** (20 Dec): "Should be review these on a per-poi basis?", then "Yes, add it that way". The deco pieces no new fitting replaces are judged in their rooms as each place type is redone: keep, touch up, redraw or drop → F10
 - **Which game for which look**: modern layouts follow 7 Days to Die's POIs, futuristic ones Empyrion's; where an Empyrion POI is bigger than ours its size is the floor, and ours may go bigger (3 Dec; 11 Nov) → place-patterns.md, floorplan-refs/12-layout-digest.md
 - **Space POIs**: the space-POI line covers POI pods only, since built pods wake (4 Dec) → §4 "Space POIs"
 - **Wires anchored**: sag between two points or hang from one; power lines only where sensible. "Be sensible where you place them!" (6 Nov) → §4 "Infrastructure"
