@@ -170,7 +170,10 @@ public partial class VesselToolsTest
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 
-    /// <summary>The smallest harvester's rig and the widest's, each run at a light and a heavy tree too fast with its blades running, and with them stopped.</summary>
+    /// <summary>
+    /// The smallest harvester's rig and the widest's, each run at a light and a heavy tree too fast with its blades running, and with them
+    /// stopped: what the tree met is hurt, the blades like any block (a low crown meets the hull over them first), worse by the heavier.
+    /// </summary>
     IEnumerable<int> Rams(Catalogue cat, float g, List<Grove.Kind> kinds)
     {
         GD.Print("-- harvesters rammed into trees --");
@@ -179,7 +182,7 @@ public partial class VesselToolsTest
         foreach (string id in new[] { Tiers[0], Tiers[2] })
             foreach (bool running in new[] { true, false })
             {
-                var hurt = new List<(float Damage, float Blades)>();
+                var hurt = new List<(float Damage, bool Where)>();
                 var of = new List<string>();
                 bool eaten = false;
                 foreach (Grove.Kind kind in new[] { kinds[kinds.Count / 4], kinds[^1] })
@@ -209,17 +212,28 @@ public partial class VesselToolsTest
                     v.Controller.Wake(v.Body);
                     v.Body.Velocity = way.ToNumerics() * Fast;
                     N.Vector3 start = v.Body.Position;
+                    var cells = v.Structure.Blocks().SelectMany(b => Footprint.Cells(b.pos, v.Structure.TypeOf(b.block), b.block.Rot).Select(c => (Cell: c, Blade: v.Structure.TypeOf(b.block).Id == id))).ToList();
+                    bool? onBlades = null; // where the first blow that hurt fell
+                    void Met(ImpactInfo hit)
+                    {
+                        if (hit.Body != v.Body || hit.Damage <= 0f || onBlades != null) return;
+                        N.Vector3 p = v.Body.ToLocal(hit.Point) / v.Structure.Grid.CellSize;
+                        float Off(Int3 c) => N.Vector3.Max(N.Vector3.Abs(p - new N.Vector3(c.X, c.Y, c.Z)) - new N.Vector3(0.5f), N.Vector3.Zero).Length();
+                        onBlades = cells.Where(c => c.Blade).Min(c => Off(c.Cell)) <= cells.Where(c => !c.Blade).Min(c => Off(c.Cell));
+                    }
+                    _game.Zone.Physics.Impact += Met;
                     foreach (int x in Run(v, way.ToNumerics(), Fast, running, 90, () => v.Body.Damage > damage || N.Vector3.Dot(v.Body.Position - start, way.ToNumerics()) > 40f)) yield return x;
                     foreach (int x in _drive.Wait(5)) yield return x;
+                    _game.Zone.Physics.Impact -= Met;
                     (float Blades, float Hull) now = v.Controller == null ? (float.MaxValue, float.MaxValue) : Worn(v, id);
-                    hurt.Add((v.Body.Damage - damage, now.Blades - was.Blades));
+                    hurt.Add((v.Body.Damage - damage, onBlades is bool on && (on ? now.Blades > was.Blades : now.Hull > was.Hull)));
                     // (a light one may be through the blades before the hull is on it, even so fast: eaten, not rammed)
                     if (hurt.Count == 1) eaten = running && hurt[0].Damage == 0f && _game.Zone.Gone(tree[0].Id) && !Lying().Except(lying).Any() && _game.Zone.Toppling == 0;
-                    of.Add($"a {kind} {v.Body.Damage - damage:F2} damage, {now.Blades - was.Blades:F0} hit points off its blades and {now.Hull - was.Hull:F0} off the hull{(_game.Zone.Planet.Felled.Contains(tree[0].Id) ? "" : ", the tree still standing")}");
+                    of.Add($"a {kind} {v.Body.Damage - damage:F2} damage, {now.Blades - was.Blades:F0} hit points off its blades and {now.Hull - was.Hull:F0} off the hull, met on {(onBlades switch { true => "its blades", false => "its hull", null => "nothing" })}{(_game.Zone.Planet.Felled.Contains(tree[0].Id) ? "" : ", the tree still standing")}");
                     foreach (int x in Gone(v)) yield return x;
                 }
-                Check((eaten || hurt[0].Damage > 0f && hurt[0].Blades > 0f) && hurt[1].Blades > 0f && hurt[1].Damage > hurt[0].Damage && hurt[1].Blades >= hurt[0].Blades,
-                    $"{id} at {Fast:F0} m/s, its blades {(running ? "running" : "stopped")}, is hurt by the tree it rams, blades and all, worse by the heavier{(eaten ? " (the light one it had eaten first)" : "")}: {string.Join("; ", of)}");
+                Check((eaten || hurt[0].Where) && hurt[1].Where && hurt[1].Damage > hurt[0].Damage,
+                    $"{id} at {Fast:F0} m/s, its blades {(running ? "running" : "stopped")}, is hurt by the tree it rams where it meets it, blades or hull, worse by the heavier{(eaten ? " (the light one it had eaten first)" : "")}: {string.Join("; ", of)}");
             }
     }
 }
