@@ -811,7 +811,7 @@ public sealed partial class Vessel
             drop = FloorUnder(look, sit, cell);
             // The seat's parts in the figure's frame (feet on the floor under the hips, -z ahead as the seat's).
             Aabb Box(Part p) => new(((p.Min - sit) * size + N.Vector3.UnitY * drop).ToGodot(), ((p.Max - p.Min) * size).ToGodot());
-            own = look.Parts.Concat(look.Detail).Select(Box).ToArray();
+            own = look.Solids.Select(Box).ToArray();
             pose = who.SitOn(drop, pan.Select(Box).ToList(), own);
         }
         var seating = new Seating(sit, drop, pose, false, own, default);
@@ -836,7 +836,7 @@ public sealed partial class Vessel
         {
             Block b = s.Get(a);
             BlockType look = s.LookOf(b);
-            foreach (Part p in look.Parts.Concat(look.Detail))
+            foreach (Part p in look.Solids)
             {
                 Vector3 lo = Vector3.Inf, hi = -Vector3.Inf;
                 for (int k = 0; k < 8; k++)

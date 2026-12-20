@@ -27,6 +27,7 @@ public partial class BuildTest
         _far = _box2.Size - new Int3(1, 1, 1);
         Run("Multi-cell: placement in all 24 orientations", TestMultiPlacement);
         Run("Multi-cell: refused on any blocked cell", TestMultiBlocked);
+        Run("Multi-cell: the cells before a cryopod kept clear", TestKeptClear);
         Run("Multi-cell: mirror symmetry", TestMultiSymmetry);
         Run("Multi-cell: removal from a filler", TestMultiRemoval);
         Run("Multi-cell: damage from a filler", TestMultiDamage);
@@ -126,6 +127,44 @@ public partial class BuildTest
         Int3 pillar = high + _far * 2;
         for (int y = 1; y <= 5; y++) air.Set(new Int3(pillar.X, y, pillar.Z), Building.Make(air, steel));
         Check(Building.Check(air, high, box) == PlaceError.None, "a pillar beside one of its outer faces is enough to attach it");
+    }
+
+    /// <summary>
+    /// A cryopod owns the cells before it (owner, 18 Dec: "keep the block in front of the cryo pod as occupied space, so when you place it
+    /// the wireframe won't allow planting it face first against an obstruction, and anything placed in future can't be placed in front of
+    /// it"), whichever way it is turned; and it never stands by them alone.
+    /// </summary>
+    void TestKeptClear()
+    {
+        BlockType pod = _cat.Type("cryopod");
+        var wrong = new List<string>();
+        foreach (int rot in Enumerable.Range(0, Orientations.Count).Where(o => Orientations.ToWorld(o, Dir.PosY) == Dir.PosY))
+        {
+            Block b = Building.Make(new Structure(_cat), pod, rot: rot);
+            Dir front = Orientations.ToWorld(rot, _cat.Look(b).Front ?? Dir.NegZ);
+            var cells = Footprint.Cells(Int3.Zero, pod, rot).ToList();
+            var before = cells.Where(c => !cells.Contains(c + front.Vec())).ToList();
+            Structure Deck(IEnumerable<Int3> under)
+            {
+                var s = new Structure(_cat);
+                foreach (Int3 c in under.Where(c => c.Y == 0)) s.Set(c - Int3.UnitY, Building.Make(s, _steel));
+                return s;
+            }
+            Structure deck = Deck(cells);
+            PlaceError open = Building.Check(deck, Int3.Zero, b);
+            if (cells.Count != 6 || before.Count != 3 || open != PlaceError.None) wrong.Add($"turn {rot}: {before.Count} of its {cells.Count} cells before it, in the open {open}");
+            foreach (Int3 c in before)
+            {
+                Structure walled = Deck(cells);
+                walled.Set(c, Building.Make(walled, _steel));
+                if (Building.Check(walled, Int3.Zero, b) != PlaceError.Occupied) wrong.Add($"turn {rot}: it goes against a block at {c}");
+            }
+            deck.Set(Int3.Zero, b);
+            foreach (Int3 c in before)
+                if (Building.Check(deck, c, Building.Make(deck, _steel)) != PlaceError.Occupied) wrong.Add($"turn {rot}: a block goes before it at {c}");
+            if (Building.Check(Deck(before), Int3.Zero, b) == PlaceError.None) wrong.Add($"turn {rot}: it hangs past the floor's edge, floor under its front cells alone");
+        }
+        Check(wrong.Count == 0, $"a cryopod goes against nothing in the cells before it, nothing goes there after it, and it never stands by them alone, at any of its four turns ({string.Join("; ", wrong)})");
     }
 
     /// <summary>Mirror symmetry mirrors the size too: the copy fills exactly the mirrored cells, and a block across the plane is placed once.</summary>

@@ -43,7 +43,7 @@ public sealed partial class BunkerDust : MeshInstance3D
     {
         _laid = Structure.Version;
         _bare ??= new HashSet<Int3>(Over);
-        if (_bare.RemoveWhere(c => Structure.Has(c) || !Structure.Has(c - Int3.UnitY)) == 0 && Mesh != null) return;
+        if (_bare.RemoveWhere(c => Structure.TryGet(c, out Block b) && !Structure.Catalogue.KeptClear(b) || !Structure.Has(c - Int3.UnitY)) == 0 && Mesh != null) return;
         Mesh = null;
         if (_bare.Count == 0) return;
         var sheet = new SurfaceTool();

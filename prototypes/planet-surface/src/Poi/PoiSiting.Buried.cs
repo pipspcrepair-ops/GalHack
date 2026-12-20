@@ -98,11 +98,11 @@ public sealed record BuriedPlan(N.Vector3 Origin, float Heading, int Steps, N.Ve
     public static readonly Box Extent = new(Rooms.Min(r => r.Walls.X0), Rooms.Max(r => r.Walls.X1), Rooms.Min(r => r.Walls.Z0), Rooms.Max(r => r.Walls.Z1));
 
     /// <summary>
-    /// Its four cryopods (1x3x1 blocks) along the back wall, their cells across the room numbered 1 to 4 from port, and the row's
-    /// cells back from the middle (against the back wall, facing the room).
+    /// Its four cryopods along the back wall, their cells across the room numbered 1 to 4 from port, and the row's cells back from the
+    /// middle (against the back wall, facing the room); and the cells before them, the pods' own (1x3x2 blocks, anchored there), kept clear.
     /// </summary>
     public static readonly int[] Pods = { -2, -1, 1, 2 };
-    public const int PodZ = 2;
+    public const int PodZ = 2, PodFront = PodZ - 1;
     /// <summary>Its Life Support's cell across the room: in the pods' row, in the gap between the middle two.</summary>
     public const int LifeX = 0;
     /// <summary>
@@ -382,7 +382,7 @@ public static partial class PoiSiting
         // Its Life Support, between the middle two pods, facing the room.
         b.AppendLine($"block {BuriedPlan.LifeX} 1 {BuriedPlan.PodZ} life-support-t1");
         // Its four cryopods along the back wall, facing the room, numbered 1 to 4 from port (BuriedPlan.Pods).
-        foreach (int x in BuriedPlan.Pods) b.AppendLine($"block {x} 1 {BuriedPlan.PodZ} cryopod");
+        foreach (int x in BuriedPlan.Pods) b.AppendLine($"block {x} 1 {BuriedPlan.PodFront} cryopod");
         // Their lockers, one a pod by slot, against the side walls (BuriedPlan.Lockers).
         foreach (var (x, z) in BuriedPlan.Lockers) b.AppendLine($"block {x} 1 {z} locker rot=+y{(x < 0 ? "+x" : "-x")}");
 

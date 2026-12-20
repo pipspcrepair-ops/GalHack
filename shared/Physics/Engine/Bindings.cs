@@ -121,10 +121,17 @@ public sealed class HullBinding : BodyBinding
             if (hit == null)
             {
                 // Pushed back out of the safe margin and moved on, with nothing reported: pressing on something slower than
-                // the margin a tick. Trees it presses on are met all the same (the rules may break them), never hung on unseen.
+                // the margin a tick, or a move that ends just touching it. Trees it presses on are met all the same (the rules may
+                // break them), never hung on unseen, and stop its way into them as one the sweep meets does (left with it, it hit
+                // them again the next tick).
                 if ((Hull.GlobalPosition - from - motion).LengthSquared() > 1e-8f && Hull.MoveAndCollide(Vector3.Zero, true, Hull.SafeMargin, true, 4) is { } rest)
                     for (int k = 0; k < rest.GetCollisionCount(); k++)
-                        if (rest.GetCollider(k) == null && rest.GetColliderId(k) == 0) Add(host, rest, k);
+                    {
+                        if (rest.GetCollider(k) != null || rest.GetColliderId(k) != 0) continue;
+                        Add(host, rest, k);
+                        Vector3 against = rest.GetNormal(k);
+                        if (velocity.Dot(against) < 0f) velocity = velocity.Slide(against);
+                    }
                 break;
             }
             Vector3 n = hit.GetNormal();
@@ -195,9 +202,9 @@ public sealed class HullBinding : BodyBinding
             {
                 Rid body = (Rid)hit["rid"];
                 int shape = (int)hit["shape"];
-                if (!flora.TreeAt(GodotQuery.PartOf(Surface.Flora, body, shape), out long tree, out _)) continue;
+                if (!flora.TreeAt(GodotQuery.PartOf(Surface.Flora, body, shape), out FloraTree tree)) continue;
                 Vector3 at = PhysicsServer3D.BodyGetShapeTransform(body, shape).Origin;
-                flora.Fell(tree, at.ToNumerics(), (at - middle).ToNumerics());
+                flora.Fell(tree.Id, at.ToNumerics(), (at - middle).ToNumerics());
             }
         }
     }

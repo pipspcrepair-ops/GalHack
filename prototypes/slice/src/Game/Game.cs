@@ -806,6 +806,7 @@ public partial class Game : Node3D
         {
             s.Body.AfterPhysics(dt);
             Slice.Start.CryoPod pod = PodHolding(s);
+            if (s == Local) _viewPod = pod;
             s.Suit.Tick(dt, s.Body);
             PodHeal(s, pod, dt);
             if (s.Suit.Sim.WantsAir) PlugAir(s);

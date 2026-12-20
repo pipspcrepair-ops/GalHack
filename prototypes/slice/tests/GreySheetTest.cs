@@ -128,6 +128,12 @@ public partial class GreySheetTest : Node
             foreach (int x in Containers()) yield return x;
             yield break;
         }
+        if (_only == "living") // the living fittings in their own colours
+        {
+            Daylight();
+            foreach (int x in Sheets("living", Living(), greyed: false, packed: 17)) yield return x;
+            yield break;
+        }
         // (--only=cryopod, --only=sides: those sheets alone.)
         if (_only == null)
         {
@@ -332,8 +338,8 @@ public partial class GreySheetTest : Node
 
     // ---- strips into sheets ----------------------------------------------------------------------------------------
 
-    /// <summary>Lays the ladders into strips (several to a strip while it stays within <see cref="Packed"/>), shoots each, and packs them into sheets.</summary>
-    IEnumerable<int> Sheets(string name, IEnumerable<Ladder> ladders)
+    /// <summary>Lays the ladders into strips (several to a strip while it stays within <paramref name="packed"/> metres), shoots each, and packs them into sheets.</summary>
+    IEnumerable<int> Sheets(string name, IEnumerable<Ladder> ladders, bool greyed = true, float packed = Packed)
     {
         static int Gap(int depth) => 1 + (int)MathF.Ceiling(0.45f * depth);
         static int Span(Piece p) => p.Width + Gap(p.Depth);
@@ -346,14 +352,14 @@ public partial class GreySheetTest : Node
             int width = 2;
             foreach (Piece p in ladder.Pieces)
             {
-                if (parts[^1].Count > 0 && width + Span(p) > Packed + 4) { parts.Add(new()); width = 2; }
+                if (parts[^1].Count > 0 && width + Span(p) > packed + 4) { parts.Add(new()); width = 2; }
                 parts[^1].Add(p);
                 width += Span(p);
             }
             for (int i = 0; i < parts.Count; i++)
             {
                 int need = 2 + parts[i].Sum(Span);
-                if (now == null || now.C + need > Packed) strips.Add(now = new Strip { S = new Structure(_cat) });
+                if (now == null || now.C + need > packed) strips.Add(now = new Strip { S = new Structure(_cat) });
                 // The person at the ladder's left, its title over them.
                 now.People.Add(new Vector3(-now.C, -0.5f, 0.3f));
                 now.Labels.Add((parts.Count > 1 ? $"{ladder.Title} ({i + 1}/{parts.Count})" : ladder.Title, new Vector3(-now.C + 0.6f, 1.9f, 0f), true));
@@ -370,7 +376,7 @@ public partial class GreySheetTest : Node
         var shots = new List<Image>();
         foreach (Strip st in strips)
         {
-            foreach (int x in Shoot(st)) yield return x;
+            foreach (int x in Shoot(st, greyed)) yield return x;
             shots.Add(_shot);
         }
         // Into sheets, top to bottom, a thin rule between strips.
@@ -394,9 +400,9 @@ public partial class GreySheetTest : Node
     }
 
     /// <summary>Shoots one strip into <see cref="_shot"/>: framed whole, 1920 wide, at most 150 px a metre and half a sheet tall.</summary>
-    IEnumerable<int> Shoot(Strip st)
+    IEnumerable<int> Shoot(Strip st, bool greyed = true)
     {
-        Aabb box = Show(st.S);
+        Aabb box = Show(st.S, greyed);
         // Framed on what is there: each block's own box and each person's (the strip's whole box overreaches on screen).
         var boxes = st.S.Blocks().Select(x => st.S.CellsOf(x.pos, x.block).Select(q => new Aabb(new Vector3(q.X, q.Y, q.Z) - Vector3.One * 0.5f, Vector3.One))
             .Aggregate((a, b) => a.Merge(b))).ToList();

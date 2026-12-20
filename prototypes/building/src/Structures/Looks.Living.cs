@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace GalHack.Structures;
@@ -13,8 +14,12 @@ namespace GalHack.Structures;
 /// </summary>
 public static partial class Looks
 {
-    // The sheet's greys: the first style is the form alone.
-    const uint TOP = 0xd3d7dc, FRAME = 0x7e848d, DARK = 0x585e67, SOFT = 0xc3c8ce, SOIL = 0x6a645c, BODY = ST;
+    // The first style's materials (F8b): the old civilisation's everyday, mid-tech things (living-fittings-list.md, "Styles: whose look"):
+    // satin steel tube, oak, cream laminate, ceramic, plain cloth. What a block's paint covers is drawn in the sheet's Coat.
+    const uint FRAME = 0x8d96a3, DARK = 0x4b515b, SOFT = 0xc3c8ce, SOIL = 0x4a3a2c, BODY = ST, RUBBER = 0x24262b, CHROME = 0xc9d0d9,
+        OAK = 0x7d5430, CREAM = 0xe9dfc4, CREAMD = 0x9c8c69, SLATE = 0x454b57, CERAMIC = 0xeeece4, GROUT = 0xc3c9cc, WATER = 0x6db9c8,
+        TICK = 0xd6cbb0, SHEET = 0xdcd8cb, PILLOW = 0xf6f2e8, CLOTH = 0x2a7f86, BAND = 0xe0a63a, HIDE = 0xb4552d, HIDED = 0x7f3a1e,
+        OLIVE = 0x5f6d4c, CLAY = 0xb5623c, CLAYD = 0x8a4527, LEAF = 0x4c8b3f, LEAFL = 0x74b04e, PANE = 0x0b1320, TEAL = 0x3c9aa0;
 
     static readonly Dictionary<string, Look> Living = new()
     {
@@ -40,17 +45,82 @@ public static partial class Looks
         s.Frame();
     }
 
+    /// <summary>A round steel tube along an axis (0 x, 1 y, 2 z) centred at (c0, c1) on the other two. Its steps put a corner, never a flat, towards a face beside it.</summary>
+    static Part Pipe(Sheet s, int axis, float c0, float c1, float r, float t0, float t1, uint col = FRAME, int n = 8) => s.Frustum(axis, c0, c1, r, r, t0, t1, col, n);
+
+    /// <summary>What <paramref name="draw"/> draws is fine detail on the piece: it is no body to stand on, sit against or walk into.</summary>
+    static void Trim(Sheet s, Action draw) { s.Fine = true; draw(); s.Fine = false; }
+
+    /// <summary>What <paramref name="draw"/> draws is body in its own colour: it takes the block's paint.</summary>
+    static void Painted(Sheet s, Action draw) { s.Coat = true; draw(); s.Coat = false; }
+
+    /// <summary>A panel let into the last box's face, in its own paint: a cupboard's door, a drawer's front.</summary>
+    static void LetIn(Sheet s, string face, float u0, float v0, float u1, float v1, uint col, uint edge, float depth = 0.012f) =>
+        Painted(s, () => s.Recess(new Sheet.Hollow(face, R(u0, v0, u1, v1), depth, edge, col)));
+
     // ==================================================================== SLEEPING
-    static void BedLevel(Sheet s, float mt, float x0 = 0.05f, float x1 = 0.95f)
+    /// <summary>
+    /// A bed's lying part, its mattress top at <paramref name="mt"/>: side rails from post to post, slats under the mattress, the sheet, a
+    /// blanket over the edges with its top turned down, and a pillow a head: pressed flat where the head lies, so a body lies on the mattress.
+    /// </summary>
+    static void BedLevel(Sheet s, float mt, float x0 = 0.05f, float x1 = 0.95f, uint cloth = CLOTH, uint band = BAND)
     {
-        s.Box(x0, mt - 0.14f, 0.05f, x1, mt - 0.08f, 1.95f, FRAME);
-        s.Box(x0 + 0.02f, mt - 0.08f, 0.05f, x1 - 0.02f, mt, 1.95f, SOFT);
+        const float z0 = 0.05f, z1 = 1.95f, fold = 0.57f, turned = 0.45f; // the mattress's ends; the blanket's and its turned-down sheet's tops
+        foreach (float x in new[] { x0, x1 - 0.04f }) s.Box(x, mt - 0.14f, 0.025f, x + 0.04f, mt - 0.08f, 1.975f, FRAME);
+        foreach (float z in new[] { 0.025f, 1.975f }) Pipe(s, 0, mt - 0.11f, z, 0.015f, x0 + 0.03f, x1 - 0.03f);
+        Trim(s, () => { for (int i = 0; i < 9; i++) s.Box(x0 + 0.04f, mt - 0.1f, 0.1f + i * 0.21f, x1 - 0.04f, mt - 0.08f, 0.2f + i * 0.21f, WOOD); });
+        s.Box(x0 + 0.02f, mt - 0.08f, z0, x1 - 0.02f, mt, z1, TICK);
+        float w = x1 - x0 - 0.04f;
+        int heads = w > 1.2f ? 2 : 1;
+        s.Rect("+y", 0, z1 - turned, w, z1 - z0, SHEET);
+        s.Rect("+y", 0, z1 - fold, w, z1 - turned, PILLOW);
+        s.Rect("+y", 0, 0, w, z1 - fold, cloth);
+        s.Rect("+z", 0, 0.008f, w, 0.08f, cloth); // (short of the whole face: laid on one its own size, either could be drawn)
+        foreach (float v in new[] { 0.18f, 0.27f }) s.Rect("+y", 0, v, w, v + 0.045f, band);
+        for (int i = 0; i < heads; i++) s.Rect("+y", w * (i + 0.5f) / heads - 0.3f, z1 - 0.36f, w * (i + 0.5f) / heads + 0.3f, z1 - 0.09f, PILLOW);
+        Trim(s, () =>
+        {
+            foreach (bool left in new[] { true, false }) // the blanket's sides, down to the rails
+            {
+                float x = left ? x0 : x1 - 0.02f;
+                s.Box(x, mt - 0.08f, turned, x + 0.02f, mt, fold, PILLOW);
+                s.Box(x, mt - 0.08f, fold, x + 0.02f, mt, z1, cloth);
+                foreach (float v in new[] { 0.18f, 0.27f })
+                {
+                    s.Rect("+y", 0, v, 0.02f, v + 0.045f, band);
+                    float u = left ? z1 - fold - v - 0.045f : v;
+                    s.Rect(left ? "-x" : "+x", u, 0, u + 0.045f, 0.08f, band);
+                }
+            }
+            for (int i = 0; i < heads; i++) // the pillow, plump either side of the head
+                foreach (int k in new[] { -1, 1 })
+                {
+                    float m = x0 + 0.02f + w * (i + 0.5f) / heads;
+                    Vector3 P(float x, float y, float z) => new(m + k * x, mt + y, z);
+                    s.Hull(PILLOW, P(0.13f, 0, 0.1f), P(0.13f, 0, 0.35f), P(0.3f, 0, 0.09f), P(0.3f, 0, 0.36f), P(0.2f, 0.05f, 0.13f), P(0.2f, 0.05f, 0.32f), P(0.265f, 0.055f, 0.12f), P(0.265f, 0.055f, 0.33f));
+                }
+        });
     }
 
-    static void Posts(Sheet s, float top, float x0 = 0.05f, float x1 = 0.95f)
+    /// <summary>A bed's four posts of steel tube up to <paramref name="top"/>, its head's to <paramref name="head"/>: rubber feet on the floor, collars where they stand on the level below, caps where they end.</summary>
+    static void Posts(Sheet s, float top, float x0 = 0.05f, float x1 = 0.95f, float? head = null, bool foot = true, bool cap = true)
     {
-        foreach (float x in new[] { x0, x1 - 0.05f })
-            foreach (float z in new[] { 0f, 1.95f }) s.Box(x, 0, z, x + 0.05f, top, z + 0.05f, FRAME);
+        foreach (float x in new[] { x0 + 0.025f, x1 - 0.025f })
+            foreach (float z in new[] { 0.025f, 1.975f })
+            {
+                float end = z < 1 ? head ?? top : top;
+                Pipe(s, 1, x, z, 0.025f, 0, 0.04f, foot ? RUBBER : CHROME, 12);
+                Pipe(s, 1, x, z, 0.022f, 0.04f, cap ? end - 0.015f : end, FRAME, 12);
+                if (cap) s.Frustum(1, x, z, 0.025f, 0.018f, end - 0.015f, end, CHROME, 12);
+            }
+    }
+
+    /// <summary>A bed's headboard over its mattress, post to post: oak, a panel let into each face.</summary>
+    static void Headboard(Sheet s, float mt, float x0, float x1)
+    {
+        Painted(s, () => s.Box(x0 + 0.04f, mt, 0.008f, x1 - 0.04f, 0.82f, 0.042f, WOOD));
+        foreach (string face in new[] { "+z", "-z" }) LetIn(s, face, 0.05f, 0.05f, x1 - x0 - 0.13f, 0.82f - mt - 0.05f, WOOD, OAK, 0.01f);
+        s.Box(x0 + 0.04f, 0.82f, 0.002f, x1 - 0.04f, 0.84f, 0.048f, OAK);
     }
 
     /// <summary>The bed's mattress tops in a stack (owner, 13 Dec: 0.45, 1.6 and 2.75, 1.0 m clear above each).</summary>
@@ -64,28 +134,49 @@ public static partial class Looks
     /// </summary>
     static void Bed(Sheet s, float W, float H, float D)
     {
-        if (s.Form == 0) { Posts(s, 0.5f); BedLevel(s, 0.5f); return; }
+        if (s.Form == 0) { Posts(s, 0.5f, head: 0.88f); BedLevel(s, 0.5f); Headboard(s, 0.5f, 0.05f, 0.95f); return; }
         int level = s.Form switch { 1 => 0, 2 or 3 => 1, _ => 2 };
         bool top = s.Form >= 3;
-        float mt = Tops[level] - level, ptop = top ? mt + 0.15f : 1f;
-        Posts(s, ptop);
+        float mt = Tops[level] - level;
+        Posts(s, top ? mt + 0.15f : 1f, foot: level == 0, cap: top);
         BedLevel(s, mt);
-        if (top) s.Box(0.05f, mt + 0.05f, 0.05f, 0.09f, mt + 0.12f, 1.95f, FRAME); // guard rail, post to post
+        foreach (float y in new[] { mt + 0.05f, mt + 0.11f })
+        {
+            Pipe(s, 0, y, 0.025f, 0.01f, 0.07f, 0.93f);            // the head's rails
+            if (top) Pipe(s, 2, 0.075f, y, 0.01f, 0.025f, 1.975f); // and the top level's guard rails, post to post
+        }
         for (float y = 0.28f; y < level + 1 && y < Tops[top ? level : 2] - 0.1f; y += 0.3f)
-            if (y >= level) s.Box(0.1f, y - level, 1.955f, 0.9f, y - level + 0.03f, 1.995f, DARK); // a rung, foot post to foot post
+            if (y >= level) Pipe(s, 0, y - level + 0.015f, 1.975f, 0.015f, 0.09f, 0.91f, CHROME); // a rung, foot post to foot post
     }
 
-    static void DoubleBed(Sheet s, float W, float H, float D) { Posts(s, 0.5f, 0.25f, 1.75f); BedLevel(s, 0.5f, 0.25f, 1.75f); }
+    /// <summary>A double bed: the bed's frame, wide enough for two, a middle rail on two legs under it.</summary>
+    static void DoubleBed(Sheet s, float W, float H, float D)
+    {
+        Posts(s, 0.5f, 0.25f, 1.75f, 0.88f);
+        BedLevel(s, 0.5f, 0.25f, 1.75f, HIDE, CREAM);
+        Headboard(s, 0.5f, 0.25f, 1.75f);
+        s.Box(0.98f, 0.36f, 0.025f, 1.02f, 0.4f, 1.975f, FRAME);
+        foreach (float z in new[] { 0.6f, 1.4f }) Pipe(s, 1, 1f, z, 0.018f, 0, 0.36f);
+    }
 
     // ==================================================================== EATING
+    /// <summary>A table: a laminate top in an oak edge, on tapered steel legs and a flat bar under the top; a long one a pedestal in its middle. All solid parts: whoever sits at it is fitted to them.</summary>
     static void Table(Sheet s, float W, float H, float D)
     {
-        s.Box(0, 0.71f, 0, W, 0.75f, D, TOP);
-        foreach (float x in new[] { 0.04f, W - 0.1f })
-            foreach (float z in new[] { 0.04f, D - 0.1f }) s.Box(x, 0, z, x + 0.06f, 0.71f, z + 0.06f, FRAME);
+        s.Box(0, 0.71f, 0, W, 0.75f, D, WOOD);
+        s.Rect("+y", 0.025f, 0.025f, W - 0.025f, D - 0.025f, CREAM);
+        foreach (float x in new[] { 0.07f, W - 0.07f })
+            foreach (float z in new[] { 0.07f, D - 0.07f })
+            {
+                Pipe(s, 1, x, z, 0.02f, 0, 0.03f, RUBBER);
+                s.Frustum(1, x, z, 0.016f, 0.028f, 0.03f, 0.71f, FRAME, 8);
+            }
+        foreach (float z in new[] { 0.06f, D - 0.08f }) s.Box(0.08f, 0.69f, z, W - 0.08f, 0.71f, z + 0.02f, FRAME);
+        foreach (float x in new[] { 0.06f, W - 0.08f }) s.Box(x, 0.69f, 0.08f, x + 0.02f, 0.71f, D - 0.08f, FRAME);
         if (W < 3) return;
+        s.Frustum(1, W / 2, D / 2, 0.3f, 0.27f, 0, 0.03f, FRAME, 20);
         s.Frustum(1, W / 2, D / 2, 0.07f, 0.07f, 0.03f, 0.71f, FRAME, 12);
-        s.Frustum(1, W / 2, D / 2, 0.3f, 0.3f, 0, 0.03f, FRAME, 20);
+        s.Frustum(1, W / 2, D / 2, 0.16f, 0.2f, 0.685f, 0.71f, FRAME, 16);
     }
 
     /// <summary>A counter: a wall unit (one deep, against the back) or an island (two 0.6 m runs back to back, used from both sides), or the corner unit.</summary>
@@ -106,54 +197,102 @@ public static partial class Looks
     }
 
     /// <summary>
-    /// The sheet's counter(W, D): plinth, carcass, top, a door each half metre; a sink's bowl let into the top, or a hob and oven.
+    /// The sheet's counter(W, D): plinth, cream carcass, slate top; each half metre a drawer over a door, or three drawers, let into its
+    /// front with a steel pull each; a sink's steel bowl let into the top, or a range: its oven behind a window, its knobs and its rings.
     /// Joined in a run (counters, sinks and hobs alike), the plinth runs on through each joint: it returns only at the run's ends.
     /// </summary>
     static void CounterUnit(Sheet s, float W, float D, bool sink = false, bool hob = false)
     {
-        float z0 = D - 0.6f, body = sink ? 0.7f : 0.86f;
+        float z0 = D - 0.6f, zf = D - 0.03f, body = sink ? 0.7f : 0.86f;
         var (minus, plus) = Run(s);
-        s.Box(minus ? 0 : 0.03f, 0, z0, plus ? W : W - 0.03f, 0.1f, D - 0.09f, DARK);
-        s.Box(0, 0.1f, z0, W, body, D - 0.03f, BODY);
-        if (!sink) s.Box(0, 0.86f, z0, W, 0.9f, D, TOP);
+        s.Box(minus ? 0 : 0.03f, 0, z0, plus ? W : W - 0.03f, 0.1f, D - 0.09f, RUBBER);
+        Painted(s, () => s.Box(0, 0.1f, z0, W, body, zf, CREAM));
+        void Pull(float x, float y, bool across) =>
+            Trim(s, () => s.Box(x - (across ? 0.08f : 0.011f), y - (across ? 0.011f : 0.08f), zf - 0.012f, x + (across ? 0.08f : 0.011f), y + (across ? 0.011f : 0.08f), zf + 0.018f, CHROME));
+        int n = hob ? 0 : (int)MathF.Round(W * 2);
+        for (int i = 0; i < n; i++)
+        {
+            float x = i * W / n, wide = W / n, mid = x + wide / 2;
+            bool drawers = i % 2 == 1 && !sink;
+            foreach (var (v0, v1) in drawers ? new[] { (0.03f, 0.27f), (0.31f, 0.55f), (0.59f, 0.73f) } : sink ? new[] { (0.03f, 0.57f) } : new[] { (0.03f, 0.55f), (0.59f, 0.73f) })
+            {
+                bool door = v1 - v0 > 0.3f;
+                s.Plane(0, 0.1f, z0, W, body, zf);
+                LetIn(s, "+z", x + 0.03f, v0, x + wide - 0.03f, v1, CREAM, CREAMD);
+                Pull(door ? i % 2 == 0 ? x + wide - 0.07f : x + 0.07f : mid, 0.1f + (door ? v1 - 0.13f : (v0 + v1) / 2), !door);
+            }
+        }
+        if (!sink) s.Box(0, 0.86f, z0, W, 0.9f, D, SLATE);
         else
         {
-            // a bowl let into the top: a ring round it, its floor, and the top's ring
-            s.Box(0.2f, 0.7f, D - 0.5f, 0.8f, 0.72f, D - 0.12f, DARK);
-            foreach (var (y0, y1, col) in new[] { (0.7f, 0.86f, BODY), (0.86f, 0.9f, TOP) })
+            // a steel bowl let into the top: the carcass's and the top's rings round it, its floor and its walls
+            const float a = 0.16f, b = 0.84f, t = 0.025f;
+            float back = D - 0.5f, front = D - 0.1f;
+            foreach (var (y0, y1, top) in new[] { (0.7f, 0.86f, false), (0.86f, 0.9f, true) })
             {
-                s.Box(0, y0, z0, W, y1, D - 0.5f, col); s.Box(0, y0, D - 0.12f, W, y1, col == TOP ? D : D - 0.03f, col);
-                s.Box(0, y0, D - 0.5f, 0.2f, y1, D - 0.12f, col); s.Box(0.8f, y0, D - 0.5f, W, y1, D - 0.12f, col);
+                s.Coat = !top;
+                uint col = top ? SLATE : CREAM;
+                s.Box(0, y0, z0, W, y1, back, col); s.Box(0, y0, back, a, y1, front, col); s.Box(b, y0, back, W, y1, front, col);
+                s.Box(0, y0, front, W, y1, top ? D : zf, col);
+                s.Coat = false;
+                if (!top) LetIn(s, "+z", 0.03f, 0.01f, W - 0.03f, 0.13f, CREAM, CREAMD);
             }
-            s.Frustum(1, 0.5f, D - 0.55f, 0.02f, 0.02f, 0.9f, 0.95f, DARK, 8);
-            s.Box(0.48f, 0.95f, D - 0.57f, 0.52f, 0.99f, D - 0.38f, DARK);
-        }
-        int n = (int)MathF.Round(W * 2);
-        for (int i = 0; i < n; i++) // doors: one per half metre, a gap line and a pull each
-        {
-            float x = i * W / n;
-            s.Plane(0, 0.1f, z0, W, body, D - 0.03f);
-            if (i > 0) s.Rect("+z", x - 0.006f, 0.03f, x + 0.006f, body - 0.13f, DARK);
-            if (hob) break;
-            float hx = x + (i % 2 == 0 ? W / n - 0.12f : 0.08f), hy = sink ? 0.5f : 0.62f;
-            s.Box(hx, hy, D - 0.03f, hx + 0.04f, hy + 0.1f, D - 0.01f, DARK);
+            s.Box(a, 0.7f, back, b, 0.725f, front, CHROME);
+            s.Box(a, 0.725f, back, b, 0.9f, back + t, CHROME); s.Box(a, 0.725f, front - t, b, 0.9f, front, CHROME);
+            s.Box(a, 0.725f, back + t, a + t, 0.9f, front - t, CHROME); s.Box(b - t, 0.725f, back + t, b, 0.9f, front - t, CHROME);
+            Trim(s, () => { Pipe(s, 1, 0.5f, D - 0.3f, 0.035f, 0.725f, 0.731f, DARK, 12); Pipe(s, 1, 0.5f, D - 0.3f, 0.02f, 0.725f, 0.737f, RUBBER); });
+            Tap(s, 0.5f, 0.9f, D - 0.55f, 0.17f);
         }
         if (!hob) return;
-        s.Plane(0, 0.1f, z0, W, 0.86f, D - 0.03f); // the oven door, its window and its bar; four rings on the top
-        s.Rect("+z", 0.12f, 0.08f, 0.88f, 0.62f, FRAME);
-        s.Rect("+z", 0.22f, 0.18f, 0.78f, 0.45f, DARK);
-        s.Box(0.15f, 0.66f, D - 0.03f, 0.85f, 0.69f, D - 0.01f, DARK);
-        foreach (float cx in new[] { 0.3f, 0.7f })
-            foreach (float cz in new[] { D - 0.43f, D - 0.17f }) s.Frustum(1, cx, cz, 0.1f, 0.1f, 0.9f, 0.912f, DARK, 16);
+        s.Plane(0, 0.1f, z0, W, 0.86f, zf); // the oven: a dark cavity with two racks behind its window, in a door; its bar; the knobs
+        foreach (var (u0, v0, u1, v1) in new[] { (0.06f, 0.05f, 0.94f, 0.058f), (0.06f, 0.592f, 0.94f, 0.6f), (0.06f, 0.058f, 0.068f, 0.592f), (0.932f, 0.058f, 0.94f, 0.592f) }) s.Rect("+z", u0, v0, u1, v1, DARK);
+        s.Recess(new Sheet.Hollow("+z", R(0.18f, 0.12f, 0.82f, 0.42f), 0.14f, RUBBER, BOREHOLE)).Rod(true, 0.2f, 0.06f, 0.008f, 0.18f, 0.82f, CHROME).Rod(true, 0.31f, 0.06f, 0.008f, 0.18f, 0.82f, CHROME);
+        s.Plane(0, 0.1f, z0, W, 0.86f, zf);
+        s.Pane("+z", R(0.18f, 0.12f, 0.82f, 0.42f));
+        Trim(s, () =>
+        {
+            foreach (float x in new[] { 0.16f, 0.82f }) s.Box(x, 0.62f, zf, x + 0.02f, 0.64f, zf + 0.018f, CHROME);
+            Pipe(s, 0, 0.63f, zf + 0.017f, 0.011f, 0.12f, 0.88f, CHROME);
+            for (int i = 0; i < 5; i++) s.Frustum(2, 0.2f + i * 0.15f, 0.78f, 0.026f, 0.021f, zf, zf + 0.027f, RUBBER, 12);
+        });
+        s.Plane(0, 0.86f, z0, W, 0.9f, D);
+        s.Rect("+y", 0.06f, 0.04f, 0.94f, 0.56f, RUBBER);
+        Trim(s, () =>
+        {
+            foreach (var (cx, cz, r) in new[] { (0.29f, D - 0.43f, 0.085f), (0.71f, D - 0.43f, 0.105f), (0.29f, D - 0.17f, 0.105f), (0.71f, D - 0.17f, 0.085f) })
+            {
+                Pipe(s, 1, cx, cz, r, 0.9f, 0.906f, DARK, 16); // a hotplate, its raised middle
+                Pipe(s, 1, cx, cz, r * 0.5f, 0.9f, 0.912f, SLATE, 12);
+            }
+        });
     }
 
-    /// <summary>The joined unit where like neighbours sit at -x and in front: top and carcass turn an L along the back and +x walls.</summary>
+    /// <summary>A mixer tap standing at (x, y, z), its spout <paramref name="reach"/> out over the bowl, a lever either side.</summary>
+    static void Tap(Sheet s, float x, float y, float z, float reach)
+    {
+        Pipe(s, 1, x, z, 0.014f, y, y + 0.075f, CHROME);
+        Pipe(s, 2, x, y + 0.075f, 0.012f, z - 0.012f, z + reach, CHROME);
+        Trim(s, () =>
+        {
+            Pipe(s, 1, x, z + reach - 0.013f, 0.011f, y + 0.045f, y + 0.075f, CHROME);
+            foreach (int k in new[] { -1, 1 })
+            {
+                Pipe(s, 1, x + k * 0.09f, z, 0.017f, y, y + 0.03f, CHROME);
+                s.Box(x + k * 0.09f - 0.03f, y + 0.03f, z - 0.007f, x + k * 0.09f + 0.03f, y + 0.042f, z + 0.007f, CHROME);
+            }
+        });
+    }
+
+    /// <summary>The joined unit where like neighbours sit at -x and in front: top and carcass turn an L along the back and +x walls, a door in each of its two fronts.</summary>
     static void CounterCorner(Sheet s)
     {
-        s.Box(0, 0, 0, 1, 0.1f, 0.51f, DARK); s.Box(0.49f, 0, 0.51f, 1, 0.1f, 1.0f, DARK);
-        s.Box(0, 0.1f, 0, 1, 0.86f, 0.57f, BODY); s.Box(0.43f, 0.1f, 0.57f, 1, 0.86f, 1.0f, BODY);
-        s.Box(0, 0.86f, 0, 1, 0.9f, 0.6f, TOP); s.Box(0.4f, 0.86f, 0.6f, 1, 0.9f, 1.0f, TOP);
-        s.Box(0.2f, 0.62f, 0.57f, 0.24f, 0.72f, 0.59f, DARK); s.Box(0.41f, 0.62f, 0.8f, 0.43f, 0.72f, 0.84f, DARK);
+        s.Box(0, 0, 0, 1, 0.1f, 0.51f, RUBBER); s.Box(0.49f, 0, 0.51f, 1, 0.1f, 1.0f, RUBBER);
+        Painted(s, () => s.Box(0, 0.1f, 0, 1, 0.86f, 0.57f, CREAM));
+        LetIn(s, "+z", 0.03f, 0.03f, 0.4f, 0.73f, CREAM, CREAMD);
+        Painted(s, () => s.Box(0.43f, 0.1f, 0.57f, 1, 0.86f, 1.0f, CREAM));
+        LetIn(s, "-x", 0.03f, 0.03f, 0.4f, 0.73f, CREAM, CREAMD);
+        s.Box(0, 0.86f, 0, 1, 0.9f, 0.6f, SLATE); s.Box(0.4f, 0.86f, 0.6f, 1, 0.9f, 1.0f, SLATE);
+        Trim(s, () => { s.Box(0.059f, 0.62f, 0.558f, 0.081f, 0.78f, 0.588f, CHROME); s.Box(0.412f, 0.62f, 0.919f, 0.442f, 0.78f, 0.941f, CHROME); });
     }
 
     // ==================================================================== WORKING
@@ -209,16 +348,39 @@ public static partial class Looks
         Steel(s, b0, Low, b0 + Tube, b0 + Tube, Low + Tube, 1);
     }
 
-    /// <summary>A console: a cabinet with a sloped panel at 1.0 and a row of keys; no text.</summary>
+    /// <summary>A console: a steel cabinet, its louvred hatch and a band of buttons let into its front, under a sloped panel of keys, switches and dials; no text, and nothing on it lit.</summary>
     static void Console(Sheet s, float W, float H, float D) => Wall(s, 0.5f, () =>
     {
-        s.Box(0.1f, 0, 0.5f, 0.9f, 0.8f, 0.98f, BODY);
-        s.Prism(new[] { (0.8f, 0.5f), (0.8f, 1.0f), (0.88f, 1.0f), (0.995f, 0.5f) }, 0.1f, 0.9f, BODY);
-        (float Y, float Z) P(float t) => (0.88f + 0.115f * t, 1.0f - 0.5f * t);
+        s.Box(0.13f, 0, 0.5f, 0.87f, 0.08f, 0.93f, RUBBER);
+        s.Box(0.1f, 0.08f, 0.5f, 0.9f, 0.8f, 0.98f, BODY);
+        s.Recess(new Sheet.Hollow("+z", R(0.06f, 0.06f, 0.74f, 0.44f), 0.04f, HW, DP)).Louvre(true, 0.06f, 0.08f, 0.74f, 0.42f, 7, DARK);
+        var band = s.Recess(new Sheet.Hollow("+z", R(0.06f, 0.5f, 0.74f, 0.66f), 0.025f, HW, DP));
+        for (int i = 0; i < 6; i++) band.Disc(0.12f + i * 0.112f, 0.58f, 0.03f, 0.013f, i switch { 0 => RED, 3 => BAND, _ => CREAM });
+        s.Prism(new[] { (0.8f, 0.5f), (0.8f, 1.0f), (0.85f, 1.0f), (0.965f, 0.5f) }, 0.1f, 0.9f, BODY);
+        s.Prism(new[] { (0.85f, 1.0f), (0.88f, 1.0f), (0.995f, 0.5f), (0.965f, 0.5f) }, 0.1f, 0.9f, DP);
         Vector2 n = Vector2.Normalize(new Vector2(0.5f, 0.115f));
-        var (a, b) = (P(0.15f), P(0.85f));
-        s.Prism(new[] { a, b, (b.Y + n.X * 0.008f, b.Z + n.Y * 0.008f), (a.Y + n.X * 0.008f, a.Z + n.Y * 0.008f) }, 0.2f, 0.8f, DARK);
-        for (int i = 0; i < 4; i++) s.Box(0.2f + i * 0.17f, 0.6f, 0.98f, 0.3f + i * 0.17f, 0.66f, 1.0f, DARK);
+        (float Y, float Z) P(float t, float up) => (0.88f + 0.115f * t + n.X * up, 1.0f - 0.5f * t + n.Y * up);
+        void On(float x0, float x1, float t0, float t1, float high, uint col) => s.Prism(new[] { P(t0, 0), P(t1, 0), P(t1, high), P(t0, high) }, x0, x1, col);
+        Trim(s, () =>
+        {
+            for (int row = 0; row < 3; row++)
+                for (int i = 0; i < 8; i++)
+                    On(0.175f + i * 0.05f, 0.205f + i * 0.05f, 0.14f + row * 0.1f, 0.19f + row * 0.1f, 0.007f, (row * 3 + i) % 7 == 0 ? BAND : CREAM); // the keys
+            for (int i = 0; i < 4; i++) // sliders, each in its slot
+            {
+                float x = 0.64f + i * 0.055f, t = 0.2f + (i * 7 % 4) * 0.04f;
+                On(x - 0.004f, x + 0.004f, 0.14f, 0.4f, 0.006f, CHROME);
+                On(x - 0.014f, x + 0.014f, t, t + 0.04f, 0.014f, TEAL);
+            }
+            for (int i = 0; i < 3; i++) // dials, each needle its own way
+            {
+                float x = 0.19f + i * 0.17f;
+                On(x, x + 0.13f, 0.5f, 0.76f, 0.006f, CHROME);
+                On(x + 0.012f, x + 0.118f, 0.525f, 0.735f, 0.012f, CREAM);
+                On(x + 0.04f + i * 0.02f, x + 0.046f + i * 0.02f, 0.55f, 0.71f, 0.018f, RED);
+            }
+            for (int i = 0; i < 4; i++) On(0.72f + i % 2 * 0.06f, 0.75f + i % 2 * 0.06f, 0.52f + i / 2 * 0.13f, 0.59f + i / 2 * 0.13f, 0.008f, i == 1 ? RED : CHROME);
+        });
     });
 
     /// <summary>
@@ -229,71 +391,141 @@ public static partial class Looks
     {
         var (minus, plus) = Run(s);
         const float y0 = 0.92f, y1 = 1.88f;
-        s.Box(minus ? 0 : 0.02f, y0, 0, plus ? 1 : 0.98f, y1, 0.035f, DARK);
+        s.Box(minus ? 0 : 0.02f, y0, 0, plus ? 1 : 0.98f, y1, 0.035f, PANE);
         s.Plane(0.02f, y0, 0, 0.98f, y1, 0.035f); // the sheet's panel face: its pictures measured from it
-        if (plus) s.Rect("+z", 0.956f, 0.02f, 0.98f, y1 - y0 - 0.02f, FRAME); // the joint with the next screen, its half on each
-        if (minus) s.Rect("+z", -0.02f, 0.02f, -0.016f, y1 - y0 - 0.02f, FRAME);
+        if (plus) s.Rect("+z", 0.956f, 0.02f, 0.98f, y1 - y0 - 0.02f, HB); // the joint with the next screen, its half on each
+        if (minus) s.Rect("+z", -0.02f, 0.02f, -0.016f, y1 - y0 - 0.02f, HB);
         const float u = 0.04f;
         float[] bars = { 0.18f, 0.32f, 0.24f, 0.42f, 0.3f };
-        for (int k = 0; k < bars.Length; k++) s.Rect("+z", u + 0.06f + k * 0.08f, 0.1f, u + 0.11f + k * 0.08f, 0.1f + bars[k], SOFT, true);
-        s.Decal("+z", new[] { (u + 0.5f, 0.12f), (u + 0.62f, 0.3f), (u + 0.72f, 0.22f), (u + 0.86f, 0.5f), (u + 0.86f, 0.54f), (u + 0.72f, 0.27f), (u + 0.62f, 0.35f), (u + 0.5f, 0.17f) }, TOP, true);
-        s.Decal("+z", s.Disc("+z", u + 0.25f, 0.72f, 0.11f), BODY, true);
-        s.Decal("+z", s.Disc("+z", u + 0.25f, 0.72f, 0.05f), DARK);
+        for (int k = 0; k < bars.Length; k++) s.Rect("+z", u + 0.06f + k * 0.08f, 0.1f, u + 0.11f + k * 0.08f, 0.1f + bars[k], CYN, true);
+        s.Decal("+z", new[] { (u + 0.5f, 0.12f), (u + 0.62f, 0.3f), (u + 0.72f, 0.22f), (u + 0.86f, 0.5f), (u + 0.86f, 0.54f), (u + 0.72f, 0.27f), (u + 0.62f, 0.35f), (u + 0.5f, 0.17f) }, BAND, true);
+        s.Decal("+z", s.Disc("+z", u + 0.25f, 0.72f, 0.11f), GRN, true);
+        s.Decal("+z", s.Disc("+z", u + 0.25f, 0.72f, 0.05f), PANE);
         s.Rect("+z", u + 0.5f, 0.66f, u + 0.82f, 0.7f, SOFT, true);
         s.Rect("+z", u + 0.5f, 0.75f, u + 0.72f, 0.79f, SOFT, true);
-        s.Box(0, y0 - 0.02f, 0, 1, y0, 0.045f, FRAME);
-        s.Box(0, y1, 0, 1, y1 + 0.02f, 0.045f, FRAME);
-        if (!minus) s.Box(0, y0, 0, 0.02f, y1, 0.045f, FRAME);
-        if (!plus) s.Box(0.98f, y0, 0, 1, y1, 0.045f, FRAME);
+        s.Box(0, y0 - 0.02f, 0, 1, y0, 0.045f, HB);
+        s.Box(0, y1, 0, 1, y1 + 0.02f, 0.045f, HB);
+        if (!minus) s.Box(0, y0, 0, 0.02f, y1, 0.045f, HB);
+        if (!plus) s.Box(0.98f, y0, 0, 1, y1, 0.045f, HB);
     }
 
     // ==================================================================== WASHING
+    /// <summary>A toilet: a ceramic pan and cistern, its seat down and its lid up; its waste and water pipes run back to the wall it hangs on.</summary>
     static void Toilet(Sheet s, float W, float H, float D)
     {
-        s.Box(0.3f, 0, 0.3f, 0.7f, 0.75f, 0.48f, BODY);                                         // cistern
-        s.Box(0.38f, 0, 0.48f, 0.62f, 0.2f, 0.85f, BODY); s.Box(0.3f, 0.2f, 0.48f, 0.7f, 0.37f, 1.0f, BODY); // pedestal, bowl
-        s.Box(0.31f, 0.37f, 0.5f, 0.69f, 0.4f, 0.99f, SOFT); s.Box(0.31f, 0.37f, 0.48f, 0.69f, 0.74f, 0.5f, SOFT); // seat, raised lid
+        // A round-fronted outline (x, z) out to rx either side and to the front, its back straight.
+        static (float X, float Z)[] Round(float rx, float back, float front)
+        {
+            var at = new List<(float, float)> { (0.5f + rx, back), (0.5f - rx, back) };
+            float mid = front - rx * 1.25f;
+            for (int i = 0; i <= 12; i++) at.Add((0.5f - rx * MathF.Cos(MathF.PI * i / 12), mid + (front - mid) * MathF.Sin(MathF.PI * i / 12)));
+            return at.ToArray();
+        }
+        static Vector3[] Between((float X, float Z)[] low, float y0, (float X, float Z)[] high, float y1) =>
+            low.Select(p => new Vector3(p.X, y0, p.Z)).Concat(high.Select(p => new Vector3(p.X, y1, p.Z))).ToArray();
+        Painted(s, () =>
+        {
+            s.Box(0.38f, 0, 0.3f, 0.62f, 0.4f, 0.48f, CERAMIC);
+            s.Box(0.3f, 0.4f, 0.3f, 0.7f, 0.72f, 0.48f, CERAMIC);
+            s.Hull(CERAMIC, Between(Round(0.13f, 0.48f, 0.86f), 0, Round(0.105f, 0.48f, 0.82f), 0.14f));
+            s.Hull(CERAMIC, Between(Round(0.105f, 0.48f, 0.82f), 0.14f, Round(0.175f, 0.48f, 0.96f), 0.25f));
+            s.Hull(CERAMIC, Between(Round(0.175f, 0.48f, 0.96f), 0.25f, Round(0.19f, 0.48f, 0.985f), 0.37f));
+            s.Box(0.285f, 0.72f, 0.285f, 0.715f, 0.75f, 0.485f, CERAMIC);
+        });
+        Trim(s, () => Pipe(s, 1, 0.5f, 0.385f, 0.03f, 0.75f, 0.757f, CHROME, 12));
+        s.Plane(0.3f, 0.2f, 0.48f, 0.7f, 0.37f, 1.0f);
+        (float U, float V)[] Up((float X, float Z)[] at) => at.Select(p => (p.X - 0.3f, 1.0f - p.Z)).ToArray();
+        s.Rim("+y", Up(Round(0.13f, 0.58f, 0.925f)), Up(Round(0.2f, 0.51f, 1.0f)), 0.03f, WOOD);
+        s.Recess(new Sheet.Hollow("+y", Up(Round(0.13f, 0.58f, 0.925f)), 0.11f, CERAMIC, WATER));
+        s.Hull(WOOD, new[] { 0.48f, 0.5f }.SelectMany(z => Round(0.19f, 0.4f, 0.715f).Select(p => new Vector3(p.X, p.Z, z))).ToArray()); // the lid, up
+        Pipe(s, 2, 0.5f, 0.18f, 0.05f, 0, 0.3f, CERAMIC, 12);
+        Pipe(s, 2, 0.36f, 0.52f, 0.01f, 0, 0.3f, CHROME);
     }
 
-    /// <summary>A basin hung on its wall; like neighbours join into one trough, its side walls only at the ends.</summary>
+    /// <summary>A ceramic basin hung on its wall, its trap under it; like neighbours join into one trough, its side walls only at the ends, a tap and a drain a unit.</summary>
     static void Basin(Sheet s, float W, float H, float D) => Wall(s, 0.55f, () =>
     {
         var (minus, plus) = Run(s);
         float x0 = minus ? 0 : 0.225f, x1 = plus ? 1 : 0.775f;
-        s.Box(x0, 0.66f, 0.55f, x1, 0.7f, 1.0f, BODY);
-        s.Box(x0, 0.7f, 0.55f, x1, 0.85f, 0.62f, BODY); s.Box(x0, 0.7f, 0.96f, x1, 0.85f, 1.0f, BODY);
-        if (!minus) s.Box(0.225f, 0.7f, 0.62f, 0.265f, 0.85f, 0.96f, BODY);
-        if (!plus) s.Box(0.735f, 0.7f, 0.62f, 0.775f, 0.85f, 0.96f, BODY);
-        s.Frustum(1, 0.5f, 0.585f, 0.02f, 0.02f, 0.85f, 0.91f, DARK, 8); s.Box(0.48f, 0.91f, 0.565f, 0.52f, 0.95f, 0.72f, DARK);
+        Painted(s, () =>
+        {
+            s.Box(x0, 0.66f, 0.55f, x1, 0.7f, 1.0f, CERAMIC);
+            s.Box(x0, 0.7f, 0.55f, x1, 0.85f, 0.64f, CERAMIC); s.Box(x0, 0.7f, 0.96f, x1, 0.85f, 1.0f, CERAMIC);
+            if (!minus) s.Box(0.225f, 0.7f, 0.64f, 0.265f, 0.85f, 0.96f, CERAMIC);
+            if (!plus) s.Box(0.735f, 0.7f, 0.64f, 0.775f, 0.85f, 0.96f, CERAMIC);
+            // its belly, drawn in under it
+            s.Hull(CERAMIC, new Vector3(x0, 0.66f, 0.55f), new(x1, 0.66f, 0.55f), new(x0, 0.66f, 0.98f), new(x1, 0.66f, 0.98f),
+                new(minus ? 0 : 0.33f, 0.58f, 0.55f), new(plus ? 1 : 0.67f, 0.58f, 0.55f), new(minus ? 0 : 0.33f, 0.58f, 0.88f), new(plus ? 1 : 0.67f, 0.58f, 0.88f));
+        });
+        Pipe(s, 1, 0.5f, 0.78f, 0.02f, 0.42f, 0.58f, CHROME);
+        Pipe(s, 2, 0.5f, 0.44f, 0.018f, 0.55f, 0.8f, CHROME);
+        Trim(s, () => { Pipe(s, 1, 0.5f, 0.8f, 0.03f, 0.7f, 0.706f, CHROME, 12); Pipe(s, 1, 0.5f, 0.8f, 0.017f, 0.7f, 0.712f, RUBBER); Pipe(s, 1, 0.5f, 0.78f, 0.03f, 0.49f, 0.52f, CHROME); });
+        Tap(s, 0.5f, 0.85f, 0.595f, 0.16f);
     });
 
     /// <summary>
-    /// A shower stall, 2 by 2: tray, back and side walls, top rails and a corner post; glass in front and at the side, the front's
-    /// half by the post a door leaf (stepped through, so drawn on the frame's face, not solid), its hinge line; pipe, arm and rose.
+    /// A shower stall, 2 by 2: tray and its drain, tiled back and side walls, top rails and a corner post; glass in front and at the side, the
+    /// front's half by the post a door leaf (stepped through, so drawn on the frame's face, not solid), its hinge line; mixer, pipe, arm and rose.
     /// </summary>
     static void Shower(Sheet s, float W, float H, float D)
     {
-        s.Box(0, 0, 0, 2, 0.06f, 2, BODY);
-        s.Box(0, 0.06f, 0, 2, 2.3f, 0.04f, BODY); s.Box(0, 0.06f, 0.04f, 0.04f, 2.3f, 1.995f, BODY);
+        void Tiles(string face, float wide)
+        {
+            foreach (var (from, v) in new[] { (0.2f, 1.2f), (0.4f, 1.4f) }) // a chequered band, waist to shoulder
+                for (float u = from; u < wide - 0.05f; u += 0.4f) s.Rect(face, u, v, MathF.Min(u + 0.2f, wide), v + 0.2f, TEAL);
+            for (float v = 0.4f; v < 2.2f; v += 0.4f) s.Rect(face, 0, v - 0.004f, wide, v + 0.004f, GROUT);
+            for (float u = 0.4f; u < wide - 0.05f; u += 0.4f) s.Rect(face, u - 0.004f, 0, u + 0.004f, 2.24f, GROUT);
+        }
+        Painted(s, () => s.Box(0, 0, 0, 2, 0.06f, 2, CERAMIC));
+        s.Recess(new Sheet.Hollow("+y", s.Disc("+y", 1.0f, 1.0f, 0.09f), 0.03f, CHROME, BOREHOLE)).Pad(0.91f, 0.99f, 1.09f, 1.01f, 0.018f, CHROME).Pad(0.99f, 1.01f, 1.01f, 1.08f, 0.018f, CHROME).Pad(0.99f, 0.92f, 1.01f, 0.99f, 0.018f, CHROME);
+        Painted(s, () => s.Box(0, 0.06f, 0, 2, 2.3f, 0.04f, CERAMIC)); Tiles("+z", 2);
+        Painted(s, () => s.Box(0, 0.06f, 0.04f, 0.04f, 2.3f, 1.995f, CERAMIC)); Tiles("+x", 1.955f);
         s.Box(0.04f, 2.26f, 1.955f, 1.955f, 2.3f, 1.995f, FRAME); s.Box(1.955f, 2.26f, 0.04f, 1.995f, 2.3f, 1.955f, FRAME);
         s.Box(1.955f, 0.06f, 1.955f, 1.995f, 2.3f, 1.995f, FRAME);
         s.Box(1.955f, 0.06f, 0.04f, 1.995f, 0.1f, 1.955f, FRAME);
-        s.Box(1.975f, 0.1f, 0.04f, 1.995f, 2.22f, 1.955f, Glazing);                                // the side's glass
+        s.Box(1.975f, 0.1f, 0.04f, 1.995f, 2.22f, 1.955f, LidGlass);                                // the side's glass
         s.Box(0.04f, 0.06f, 1.955f, 1.955f, 0.1f, 1.995f, FRAME);
-        s.Box(0.04f, 0.1f, 1.975f, 0.99f, 2.22f, 1.995f, Glazing);                                 // the front's fixed glass
+        s.Box(0.04f, 0.1f, 1.975f, 0.99f, 2.22f, 1.995f, LidGlass);                                 // the front's fixed glass
         s.Plane(0.04f, 0.06f, 1.955f, 1.955f, 0.1f, 1.995f);
-        s.Rect("+z", 0.97f, 0.04f, 1.915f, 2.16f, Glazing);                                         // the door leaf
+        s.Rect("+z", 0.97f, 0.04f, 1.915f, 2.16f, LidGlass);                                         // the door leaf
         s.Rect("+z", 0.95f, 0.04f, 0.97f, 2.16f, FRAME);
-        s.Frustum(1, 1.0f, 0.06f, 0.02f, 0.02f, 0.06f, 2.2f, DARK, 8); s.Box(0.98f, 2.2f, 0.04f, 1.02f, 2.24f, 0.5f, DARK);
-        s.Frustum(1, 1.0f, 0.45f, 0.08f, 0.08f, 2.1f, 2.2f, DARK, 16);
+        s.Box(0.88f, 1.02f, 0.04f, 1.12f, 1.1f, 0.1f, CHROME);                                      // the mixer, a knob at each end
+        Pipe(s, 1, 1.0f, 0.07f, 0.016f, 1.1f, 2.2f, CHROME); s.Box(0.98f, 2.2f, 0.04f, 1.02f, 2.24f, 0.5f, CHROME);
+        s.Frustum(1, 1.0f, 0.45f, 0.1f, 0.03f, 2.12f, 2.2f, CHROME, 12);
+        Trim(s, () =>
+        {
+            foreach (var (x0, x1) in new[] { (0.83f, 0.88f), (1.12f, 1.17f) }) Pipe(s, 0, 1.06f, 0.07f, 0.025f, x0, x1, RUBBER, 8);
+            foreach (float y in new[] { 1.45f, 1.85f }) s.Box(0.975f, y, 0.04f, 1.025f, y + 0.02f, 0.09f, CHROME); // the pipe's clips
+            Pipe(s, 1, 1.0f, 0.45f, 0.085f, 2.115f, 2.12f, RUBBER, 12);
+        });
     }
 
+    /// <summary>A bath: an enamel tub with a rolled rim, its back sloped to lie against, panels let into its sides; its tap, drain and overflow at the foot.</summary>
     static void Bath(Sheet s, float W, float H, float D)
     {
-        s.Box(0.125f, 0, 0.3f, 0.875f, 0.08f, 2.0f, BODY);
-        s.Box(0.125f, 0.08f, 0.3f, 0.875f, 0.55f, 0.38f, BODY); s.Box(0.125f, 0.08f, 1.92f, 0.875f, 0.55f, 2.0f, BODY);
-        s.Box(0.125f, 0.08f, 0.38f, 0.185f, 0.55f, 1.92f, BODY); s.Box(0.815f, 0.08f, 0.38f, 0.875f, 0.55f, 1.92f, BODY);
-        s.Frustum(1, 0.5f, 1.96f, 0.02f, 0.02f, 0.55f, 0.65f, DARK, 8); s.Box(0.48f, 0.65f, 1.81f, 0.52f, 0.69f, 1.98f, DARK);
+        const float a = 0.125f, b = 0.875f, z0 = 0.3f, z1 = 1.99f, rim = 0.51f;
+        Painted(s, () =>
+        {
+            s.Box(a, 0, z0, b, 0.08f, z1, CERAMIC);
+            s.Box(a, 0.08f, z0, b, rim, 0.38f, CERAMIC); s.Box(a, 0.08f, 1.91f, b, rim, z1, CERAMIC);
+            s.Box(a, 0.08f, 0.38f, 0.185f, rim, 1.91f, CERAMIC);
+        });
+        LetIn(s, "-x", 0.06f, 0.05f, 0.74f, 0.36f, TEAL, GROUT); LetIn(s, "-x", 0.8f, 0.05f, 1.48f, 0.36f, TEAL, GROUT);
+        Painted(s, () => s.Box(0.815f, 0.08f, 0.38f, b, rim, 1.91f, CERAMIC));
+        LetIn(s, "+x", 0.05f, 0.05f, 0.73f, 0.36f, TEAL, GROUT); LetIn(s, "+x", 0.79f, 0.05f, 1.47f, 0.36f, TEAL, GROUT);
+        Painted(s, () =>
+        {
+            s.Box(0.11f, rim, 0.285f, 0.89f, 0.55f, 0.38f, CERAMIC); s.Box(0.11f, rim, 1.91f, 0.89f, 0.55f, 2.0f, CERAMIC);
+            s.Box(0.11f, rim, 0.38f, 0.185f, 0.55f, 1.91f, CERAMIC); s.Box(0.815f, rim, 0.38f, 0.89f, 0.55f, 1.91f, CERAMIC);
+            s.Prism(new[] { (0.08f, 0.38f), (0.5f, 0.38f), (0.08f, 0.66f) }, 0.185f, 0.815f, CERAMIC);
+        });
+        Trim(s, () => { Pipe(s, 1, 0.5f, 1.7f, 0.032f, 0.08f, 0.086f, CHROME, 12); Pipe(s, 1, 0.5f, 1.7f, 0.018f, 0.08f, 0.092f, RUBBER); Pipe(s, 2, 0.5f, 0.42f, 0.03f, 1.9f, 1.91f, CHROME, 12); });
+        Pipe(s, 1, 0.5f, 1.955f, 0.016f, 0.55f, 0.65f, CHROME); Pipe(s, 2, 0.5f, 0.65f, 0.014f, 1.78f, 1.97f, CHROME);
+        Trim(s, () =>
+        {
+            Pipe(s, 1, 0.5f, 1.794f, 0.012f, 0.62f, 0.65f, CHROME);
+            foreach (float x in new[] { 0.37f, 0.63f }) { Pipe(s, 1, x, 1.955f, 0.02f, 0.55f, 0.585f, CHROME); s.Box(x - 0.035f, 0.585f, 1.947f, x + 0.035f, 0.599f, 1.963f, CHROME); }
+        });
     }
 
     // ==================================================================== STORING
@@ -327,60 +559,111 @@ public static partial class Looks
         }
     });
 
+    /// <summary>A cabinet: an oak bedside chest on four short legs, two drawers standing proud of its front, a knob on each.</summary>
     static void Cabinet(Sheet s, float W, float H, float D) => Wall(s, 0.5f, () =>
     {
-        s.Box(0.27f, 0, 0.52f, 0.73f, 0.04f, 0.98f, DARK); s.Box(0.27f, 0.04f, 0.5f, 0.73f, 0.51f, 0.98f, BODY); s.Box(0.25f, 0.51f, 0.5f, 0.75f, 0.55f, 1.0f, TOP);
-        s.Plane(0.27f, 0.04f, 0.5f, 0.73f, 0.51f, 0.98f);
-        foreach (float v in new[] { 0.23f, 0.45f }) s.Rect("+z", 0.02f, v - 0.006f, 0.44f, v + 0.006f, DARK);
-        foreach (float y in new[] { 0.14f, 0.34f }) s.Box(0.47f, y, 0.98f, 0.53f, y + 0.03f, 1.0f, DARK);
+        foreach (float x in new[] { 0.3f, 0.7f })
+            foreach (float z in new[] { 0.53f, 0.925f }) s.Frustum(1, x, z, 0.013f, 0.022f, 0, 0.1f, OAK, 8);
+        Painted(s, () => s.Box(0.27f, 0.1f, 0.5f, 0.73f, 0.51f, 0.955f, OAK));
+        s.Box(0.25f, 0.51f, 0.5f, 0.75f, 0.55f, 1.0f, WOOD);
+        foreach (float y in new[] { 0.12f, 0.312f })
+        {
+            Trim(s, () => Painted(s, () => s.Box(0.295f, y, 0.955f, 0.705f, y + 0.17f, 0.975f, WOOD)));
+            Trim(s, () => { s.Frustum(2, 0.5f, y + 0.085f, 0.011f, 0.018f, 0.975f, 0.998f, CHROME, 12); });
+        }
     });
 
+    /// <summary>A footlocker: a painted steel trunk, panels pressed into its sides, its lid's edge lapping over, two latches, a hasp with no lock, corners and a handle at each end.</summary>
     static void Chest(Sheet s, float W, float H, float D)
     {
-        s.Box(0.1f, 0, 0.55f, 0.9f, 0.41f, 1.0f, BODY);
-        s.Rect("+z", 0.12f, 0, 0.18f, 0.41f, FRAME); s.Rect("+z", 0.62f, 0, 0.68f, 0.41f, FRAME); s.Rect("+z", 0.36f, 0.28f, 0.44f, 0.38f, DARK);
-        s.Box(0.1f, 0.41f, 0.55f, 0.9f, 0.45f, 1.0f, TOP);
-        foreach (float x in new[] { 0.06f, 0.9f }) s.Box(x, 0.28f, 0.7f, x + 0.04f, 0.32f, 0.85f, DARK);
+        Painted(s, () => s.Box(0.1f, 0, 0.56f, 0.9f, 0.37f, 0.97f, OLIVE));
+        foreach (string face in new[] { "+z", "-z" })
+            for (int i = 0; i < 2; i++) LetIn(s, face, 0.07f + i * 0.35f, 0.05f, 0.38f + i * 0.35f, 0.27f, OLIVE, DARK);
+        Painted(s, () => s.Box(0.09f, 0.37f, 0.55f, 0.91f, 0.45f, 0.98f, OLIVE));
+        for (int i = 0; i < 3; i++) LetIn(s, "+y", 0.05f + i * 0.25f, 0.06f, 0.27f + i * 0.25f, 0.37f, OLIVE, DARK, 0.008f);
+        Trim(s, () =>
+        {
+            foreach (float x in new[] { 0.25f, 0.69f }) { s.Box(x, 0.395f, 0.98f, x + 0.06f, 0.435f, 0.995f, CHROME); s.Box(x + 0.01f, 0.3f, 0.97f, x + 0.05f, 0.395f, 0.99f, CHROME); }
+            s.Box(0.47f, 0.3f, 0.97f, 0.53f, 0.43f, 0.998f, BAND);
+            foreach (float x in new[] { 0.1f, 0.86f }) foreach (float z in new[] { 0.97f, 0.55f }) s.Box(x, 0, z, x + 0.04f, 0.06f, z + 0.01f, CHROME); // corner plates
+        });
+        foreach (int k in new[] { 0, 1 })
+        {
+            float x0 = k == 0 ? 0.06f : 0.9f;
+            s.Box(x0, 0.27f, 0.66f, x0 + 0.04f, 0.3f, 0.69f, DARK); s.Box(x0, 0.27f, 0.84f, x0 + 0.04f, 0.3f, 0.87f, DARK);
+            Pipe(s, 2, k == 0 ? 0.072f : 0.928f, 0.262f, 0.01f, 0.65f, 0.88f, CHROME);
+        }
     }
 
-    /// <summary>A shelf, top board within reach; like neighbours join into one range, sides only at its ends. Books with blank spines.</summary>
+    /// <summary>A shelf, oak boards on steel ends, top board within reach; like neighbours join into one range, ends only at its ends. Books with blank spines, and a box or two.</summary>
     static void Shelf(Sheet s, float W, float H, float D) => Wall(s, 0.6f, () =>
     {
         var (minus, plus) = Run(s);
-        if (!minus) s.Box(0.05f, 0, 0.6f, 0.08f, 1.9f, 1.0f, FRAME);
-        if (!plus) s.Box(0.92f, 0, 0.6f, 0.95f, 1.9f, 1.0f, FRAME);
+        if (!minus) { s.Box(0.05f, 0, 0.6f, 0.08f, 1.9f, 1.0f, FRAME); LetIn(s, "-x", 0.04f, 0.1f, 0.36f, 1.8f, SOFT, DARK, 0.008f); }
+        if (!plus) { s.Box(0.92f, 0, 0.6f, 0.95f, 1.9f, 1.0f, FRAME); LetIn(s, "+x", 0.04f, 0.1f, 0.36f, 1.8f, SOFT, DARK, 0.008f); }
         float x0 = minus ? 0 : 0.08f, x1 = plus ? 1 : 0.92f;
-        s.Box(x0, 0, 0.6f, x1, 1.9f, 0.62f, BODY);
-        foreach (var (y0, y1) in new[] { (0f, 0.06f), (0.45f, 0.48f), (0.9f, 0.93f), (1.35f, 1.38f), (1.78f, 1.82f) }) s.Box(x0, y0, 0.62f, x1, y1, 0.98f, TOP);
-        var rnd = new Random(7);
+        Painted(s, () => s.Box(x0, 0, 0.6f, x1, 1.9f, 0.62f, CREAM));
+        foreach (var (y0, y1) in new[] { (0f, 0.06f), (0.45f, 0.48f), (0.9f, 0.93f), (1.35f, 1.38f), (1.78f, 1.82f) }) { s.Box(x0, y0, 0.62f, x1, y1, 0.98f, WOOD); s.Rect("+z", 0, 0, x1 - x0, 0.008f, OAK); }
+        var rnd = new Random(7 + s.Form);
         float[] widths = { 0.03f, 0.04f, 0.05f, 0.06f }, heights = { 0.2f, 0.24f, 0.27f, 0.3f }, fronts = { 0.95f, 0.94f };
-        uint[] cols = { BODY, FRAME, SOFT, DARK };
+        uint[] cols = { HIDE, CLOTH, CREAM, 0x2b3a67, OLIVE, 0x6b2737 };
         s.Fine = true; // books are fine detail on their boards
         foreach (float yb in new[] { 0.06f, 0.48f, 0.93f, 1.38f })
-            for (float x = yb < 1 ? 0.1f : 0.6f; x < 0.8f;)
+        {
+            float from = yb < 1 ? 0.1f : 0.6f;
+            if (yb is > 0.9f and < 1f or < 0.1f) // a box at one end of the row
+            {
+                s.Box(0.1f, yb, 0.68f, 0.38f, yb + 0.22f, 0.95f, yb < 0.1f ? OLIVE : CLAY);
+                s.Box(0.19f, yb + 0.13f, 0.95f, 0.29f, yb + 0.16f, 0.965f, CHROME);
+                from = 0.46f;
+            }
+            for (float x = from; x < 0.8f;)
             {
                 float w = widths[rnd.Next(4)], h = heights[rnd.Next(4)], zf = fronts[rnd.Next(2)];
+                uint col = cols[rnd.Next(cols.Length)];
                 if (x + w > 0.9f) break;
-                s.Box(x, yb, zf - 0.24f, x + w, yb + h, zf, cols[rnd.Next(4)]);
+                s.Box(x, yb, zf - 0.24f, x + w, yb + h, zf, col);
+                foreach (float v in new[] { 0.12f, 0.8f }) s.Rect("+z", 0, h * v, w, h * v + 0.012f, col == CREAM ? HIDE : BAND); // bands on a blank spine
                 x += w + (rnd.NextDouble() < 0.15 ? 0.08f : 0);
             }
+        }
         s.Fine = false;
     });
 
     // ==================================================================== SITTING
+    /// <summary>A dining chair: steel tube legs, a padded seat and back, each on an oak shell. Every standing piece is a solid part: a sitter is fitted to them, one box each.</summary>
     static void Seat(Sheet s, float W, float H, float D)
     {
-        foreach (float x in new[] { 0.275f, 0.685f }) { s.Box(x, 0, 0.5f, x + 0.04f, 0.9f, 0.54f, FRAME); s.Box(x, 0, 0.93f, x + 0.04f, 0.41f, 0.97f, FRAME); }
-        s.Box(0.275f, 0.41f, 0.54f, 0.725f, 0.45f, 0.97f, SOFT); s.Box(0.315f, 0.55f, 0.505f, 0.685f, 0.88f, 0.535f, BODY);
+        foreach (float x in new[] { 0.297f, 0.703f })
+        {
+            Pipe(s, 1, x, 0.52f, 0.02f, 0, 0.9f); Pipe(s, 1, x, 0.95f, 0.018f, 0, 0.41f);
+            s.Box(x - 0.01f, 0.36f, 0.53f, x + 0.01f, 0.38f, 0.94f, FRAME);
+        }
+        s.Box(0.275f, 0.41f, 0.54f, 0.725f, 0.45f, 0.97f, HIDE);
+        foreach (string face in new[] { "+z", "-z", "+x", "-x" }) s.Rect(face, 0, 0, face[1] == 'z' ? 0.45f : 0.43f, 0.014f, WOOD);
+        foreach (float u in new[] { 0.14f, 0.3f }) s.Rect("+y", u, 0.03f, u + 0.008f, 0.4f, HIDED);
+        s.Box(0.315f, 0.55f, 0.505f, 0.685f, 0.88f, 0.535f, HIDE);
+        foreach (float u in new[] { 0.1f, 0.26f }) s.Rect("+z", u, 0.02f, u + 0.008f, 0.31f, HIDED);
+        s.Rect("-z", 0.012f, 0.012f, 0.358f, 0.318f, WOOD);
     }
 
-    /// <summary>A bench, seat 0.45, 0.5 deep; like neighbours join into one seat, its arms only at the run's ends and a leg at each joint.</summary>
+    /// <summary>
+    /// A bench, seat 0.45, 0.5 deep, of oak slats; like neighbours join into one seat, its arms only at the run's ends (a steel end and an
+    /// oak rest) and a leg at each joint. Its ends are solid parts, as a chair's.
+    /// </summary>
     static void Bench(Sheet s, float W, float H, float D)
     {
         var (minus, plus) = Run(s);
-        s.Box(minus ? 0 : 0.10f, 0.40f, 0.5f, plus ? 1 : 0.90f, 0.45f, 1.0f, SOFT);
-        if (!minus) s.Box(0.04f, 0, 0.5f, 0.10f, 0.65f, 1.0f, FRAME);
-        if (!plus) s.Box(0.90f, 0, 0.5f, 0.96f, 0.65f, 1.0f, FRAME);
+        float x0 = minus ? 0 : 0.10f, x1 = plus ? 1 : 0.90f;
+        s.Box(x0, 0.40f, 0.5f, x1, 0.45f, 1.0f, WOOD);
+        for (int i = 1; i < 5; i++) s.Rect("+y", 0, i * 0.1f - 0.005f, x1 - x0, i * 0.1f + 0.005f, OAK);
+        s.Rect("+z", 0, 0, x1 - x0, 0.012f, OAK);
+        foreach (var (end, x) in new[] { (!minus, 0.04f), (!plus, 0.90f) })
+        {
+            if (!end) continue;
+            s.Box(x, 0, 0.5f, x + 0.06f, 0.62f, 1.0f, FRAME);
+            s.Box(x, 0.62f, 0.5f, x + 0.06f, 0.65f, 1.0f, WOOD);
+        }
         if (minus) s.Box(0, 0, 0.55f, 0.02f, 0.40f, 0.95f, FRAME);
         if (plus) s.Box(0.98f, 0, 0.55f, 1, 0.40f, 0.95f, FRAME);
     }
@@ -412,12 +695,14 @@ public static partial class Looks
         float deep = W > 1 ? 0.8f : 0.6f, b0 = 1.0f, b1 = 1.25f, x0 = 0.2f, x1 = W - 0.2f, bd = 0.3f;
         s.Box(0, 0, 0, W, b0, deep, SHELL);                                    // lower body: the bay's floor is its top
         LitEdges(s, W, b0);
-        s.Rect("+z", 0.08f, 0.06f, W - 0.08f, 0.1f, DARK);                     // plinth seam
-        for (int i = 1; i < W; i++) s.Rect("+z", i - 0.005f, 0.1f, i + 0.005f, b0 - 0.04f, SEAM);
+        s.Recess(new Sheet.Hollow("+z", R(0.1f, 0.05f, W - 0.1f, 0.13f), 0.04f, SEAM, HB)).Louvre(false, 0.1f, 0.05f, W - 0.1f, 0.13f, (int)W * 12, SEAM); // its air, at the foot
+        for (int i = 0; i < W; i++) LetIn(s, "+z", i + 0.1f, 0.19f, i + 0.9f, 0.9f, SHELL, SEAM);
+        if (W > 1) s.Rect("+z", 0.995f, 0.16f, 1.005f, b0 - 0.04f, SEAM);
         s.Box(0, b1, 0, W, 2.0f, deep, SHELL);                                 // upper body
         LitEdges(s, W, 2.0f - b1 - 0.02f);
         s.Rect("+z", 0.02f, 2.0f - b1 - 0.05f, W - 0.02f, 2.0f - b1 - 0.02f, LIT, true);
         Pictos(s, 0.2f, 0.1f);
+        s.Recess(new Sheet.Hollow("+z", R(0.1f, 0.27f, W - 0.1f, 0.62f), 0.04f, SEAM, HB)).Louvre(true, 0.1f, 0.27f, W - 0.1f, 0.62f, 8, SEAM); // and over the bay
         s.Box(0, b0, 0, x0, b1, deep, SHELL); s.Box(x1, b0, 0, W, b1, deep, SHELL); // bay cheeks
         s.Box(x0, b0, 0, x1, b1, deep - bd, DARK);                              // bay back: a closed-back recess
         s.Moving = PartMotion.Pulse(0.8f);
@@ -426,18 +711,20 @@ public static partial class Looks
         s.Box(x0, b1 - 0.07f, deep - 0.03f, x1, b1 - 0.025f, deep - 0.01f, VIO); // bay door's lip, sliding up into the roof
         s.Moving = null;
         for (int k = 0; k < W; k++)                                            // food delivered, on the bay floor
-            s.Frustum(1, W == 1 ? 0.5f : 0.55f + k * 0.9f, deep - 0.16f, 0.08f, 0.1f, b0, b0 + 0.05f, TOP, 14);
+            s.Frustum(1, W == 1 ? 0.5f : 0.55f + k * 0.9f, deep - 0.16f, 0.08f, 0.1f, b0, b0 + 0.05f, CREAM, 14);
     }
 
     /// <summary>Refrigeration, 1×2×1: a sealed tall unit 0.6 deep, flush with the counters' fronts; its door (the leaf: gone while open) opened by hand.</summary>
     static void Refrigeration(Sheet s, float W, float H, float D)
     {
         s.Box(0, 0, 0, 1, 2.0f, 0.57f, SHELL);
+        Larder(s, 0.1f, 1.92f, 4);
         s.Leaf = true;
         s.Box(0, 0, 0.57f, 1, 2.0f, 0.6f, SHELL);                              // the door, the unit's whole front
         LitEdges(s, 1, 2.0f);
         s.Rect("+z", 0.08f, 0.06f, 0.92f, 0.1f, DARK);
         s.Rect("+z", 0.08f, 1.2f, 0.92f, 1.21f, SEAM);
+        LetIn(s, "+z", 0.1f, 0.16f, 0.74f, 1.14f, SHELL, SEAM); LetIn(s, "+z", 0.1f, 1.27f, 0.74f, 1.64f, SHELL, SEAM);
         Pictos(s, 0.2f, 1.7f);
         s.Rect("+z", 0.8f, 0.45f, 0.86f, 1.15f, VIO); s.Rect("+z", 0.8f, 1.27f, 0.86f, 1.6f, VIO); // door pulls, inlaid
         s.Leaf = false;
@@ -449,13 +736,35 @@ public static partial class Looks
         var (minus, plus) = Run(s);
         s.Box(minus ? 0 : 0.03f, 0, 0, plus ? 1 : 0.97f, 0.1f, 0.51f, DARK);
         s.Box(0, 0.1f, 0, 1, 0.86f, 0.54f, SHELL);
+        Larder(s, 0.05f, 0.7f, 2);
         s.Leaf = true;
         s.Box(0, 0.1f, 0.54f, 1, 0.86f, 0.57f, SHELL);                         // the door
         LitEdges(s, 1, 0.76f);
         Pictos(s, 0.2f, 0.62f);
         s.Rect("+z", 0.12f, 0.5f, 0.88f, 0.55f, VIO);
+        LetIn(s, "+z", 0.1f, 0.07f, 0.9f, 0.45f, SHELL, SEAM);
         s.Leaf = false;
-        s.Box(0, 0.86f, 0, 1, 0.9f, 0.6f, TOP);
+        s.Box(0, 0.86f, 0, 1, 0.9f, 0.6f, SLATE);
+    }
+
+    /// <summary>What an open cold store's door shows, let into the last box's front from <paramref name="v0"/> to <paramref name="v1"/>: lit from its top, its shelves and the food on them.</summary>
+    static void Larder(Sheet s, float v0, float v1, int shelves)
+    {
+        const float a = 0.08f, b = 0.92f, deep = 0.42f;
+        var cold = s.Recess(new Sheet.Hollow("+z", R(a, v0, b, v1), deep, WHT, WHT));
+        cold.Inlay(R(0.3f, v1 - 0.05f, 0.7f, v1 - 0.025f), LIT, true);
+        float step = (v1 - v0) / shelves;
+        uint[] food = { LEAFL, HIDE, BAND, CREAM, RED, TEAL };
+        for (int i = 0; i < shelves; i++)
+        {
+            float v = v0 + i * step;
+            if (i > 0) cold.Pad(a, v, b, v + 0.015f, deep - 0.04f, GLASS);
+            for (int k = 0; k < 4; k++)
+            {
+                float u = a + 0.03f + k * 0.2f, foot = i > 0 ? v + 0.015f : v;
+                if ((i * 3 + k) % 4 != 3) cold.Pad(u, foot, u + 0.1f + (i + k) % 3 * 0.03f, foot + step * (0.35f + (i + 2 * k) % 3 * 0.12f), 0.2f + (i + k) % 3 * 0.06f, food[(i * 2 + k) % food.Length]);
+            }
+        }
     }
 
     /// <summary>
@@ -471,70 +780,152 @@ public static partial class Looks
         s.Frustum(1, cx, cz, 0.8f, 1.05f, 0.8f, 0.96f, cream, 40);
         s.Frustum(1, cx, cz, 1.09f, 1.09f, 0.955f, 1.025f, orange, 40);
         s.Frustum(1, cx, cz, 0.92f, 0.92f, 1.015f, 1.035f, glass, 40);
+        Trim(s, () =>
+        {
+            for (int i = 0; i < 8; i++) // ribs up the column, foot to flare
+            {
+                float a = MathF.Tau * (i + 0.5f) / 8;
+                Vector3 outward = new(MathF.Cos(a), 0, MathF.Sin(a)), along = new(-outward.Z, 0, outward.X), mid = new(cx, 0, cz);
+                var rib = new List<Vector3>();
+                foreach (var (r, y) in new[] { (0.85f, 0.08f), (0.91f, 0.08f), (0.66f, 0.78f), (0.715f, 0.78f) })
+                    foreach (int k in new[] { -1, 1 }) rib.Add(mid + outward * r + along * (k * 0.035f) + Vector3.UnitY * y);
+                s.Hull(glass, rib.ToArray());
+            }
+        });
     }
 
     // ==================================================================== MEDICAL
+    /// <summary>A hospital bed on castors: the bed's frame raised, boards at its head and foot against the mattress, a guard rail along one side.</summary>
     static void MedBed(Sheet s, float W, float H, float D)
     {
-        foreach (float x in new[] { 0.05f, 0.9f }) { s.Box(x, 0, 0, x + 0.05f, 0.95f, 0.05f, FRAME); s.Box(x, 0, 1.95f, x + 0.05f, 0.62f, 2.0f, FRAME); }
-        s.Box(0.1f, 0.5f, 0, 0.9f, 0.95f, 0.04f, BODY); // head board, post to post
-        BedLevel(s, 0.7f);
-        foreach (float z in new[] { 0.5f, 1.5f }) s.Box(0.05f, 0.62f, z, 0.07f, 0.85f, z + 0.03f, DARK);
-        s.Box(0.05f, 0.85f, 0.45f, 0.07f, 0.89f, 1.58f, DARK);
+        foreach (float x in new[] { 0.075f, 0.925f })
+            foreach (var (z, wheel, top) in new[] { (0.025f, 0.05f, 0.95f), (1.975f, 1.95f, 0.8f) })
+            {
+                Pipe(s, 0, 0.05f, wheel, 0.05f, x - 0.015f, x + 0.015f, RUBBER, 12);
+                Pipe(s, 1, x, z, 0.022f, 0.08f, top, FRAME, 12);
+            }
+        Trim(s, () => { foreach (float x in new[] { 0.055f, 0.94f }) foreach (float z in new[] { 0.05f, 1.95f }) Pipe(s, 0, 0.05f, z, 0.018f, x, x + 0.005f, CHROME); });
+        BedLevel(s, 0.7f, cloth: 0x9cc4c8, band: CREAM);
+        foreach (var (z0, z1, top, face) in new[] { (0.01f, 0.05f, 0.93f, "-z"), (1.95f, 1.99f, 0.78f, "+z") })
+        {
+            Painted(s, () => s.Box(0.09f, 0.48f, z0, 0.91f, top, z1, CREAM));
+            LetIn(s, face, 0.06f, 0.06f, 0.76f, top - 0.54f, TEAL, CREAMD);
+        }
+        foreach (float z in new[] { 0.5f, 1.0f, 1.5f }) Pipe(s, 1, 0.06f, z, 0.01f, 0.6f, 0.88f, CHROME);
+        foreach (float y in new[] { 0.8f, 0.88f }) Pipe(s, 2, 0.06f, y, 0.01f, 0.45f, 1.55f, CHROME);
     }
 
+    /// <summary>A drip stand: five feet on castors, a steel pole, two bags on its crossbar and their lines down to a pump clamped to the pole.</summary>
     static void MedStand(Sheet s, float W, float H, float D)
     {
-        s.Frustum(1, 0.5f, 0.7f, 0.29f, 0.29f, 0, 0.04f, FRAME, 20); s.Frustum(1, 0.5f, 0.7f, 0.015f, 0.015f, 0.04f, 1.86f, DARK, 8);
-        s.Box(0.35f, 1.86f, 0.685f, 0.65f, 1.89f, 0.715f, DARK);
-        foreach (float x in new[] { 0.36f, 0.54f }) { s.Box(x + 0.04f, 1.83f, 0.69f, x + 0.06f, 1.86f, 0.71f, DARK); s.Box(x, 1.55f, 0.67f, x + 0.1f, 1.83f, 0.73f, SOFT); }
+        const float cx = 0.5f, cz = 0.7f;
+        for (int i = 0; i < 5; i++)
+        {
+            float a = MathF.PI / 2 + MathF.Tau * i / 5;
+            Vector3 outward = new(MathF.Cos(a), 0, MathF.Sin(a)), along = new(-outward.Z, 0, outward.X), mid = new(cx, 0, cz);
+            var leg = new List<Vector3>();
+            foreach (var (r, y0, y1, w) in new[] { (0.02f, 0.05f, 0.1f, 0.018f), (0.26f, 0.035f, 0.055f, 0.012f) })
+                foreach (int k in new[] { -1, 1 }) foreach (float y in new[] { y0, y1 }) leg.Add(mid + outward * r + along * (k * w) + Vector3.UnitY * y);
+            s.Hull(FRAME, leg.ToArray());
+            Pipe(s, 1, cx + outward.X * 0.245f, cz + outward.Z * 0.245f, 0.02f, 0, 0.04f, RUBBER);
+        }
+        s.Frustum(1, cx, cz, 0.045f, 0.03f, 0.05f, 0.13f, FRAME, 12);
+        Pipe(s, 1, cx, cz, 0.015f, 0.13f, 1.86f, CHROME);
+        s.Box(0.35f, 1.86f, 0.685f, 0.65f, 1.89f, 0.715f, CHROME);
+        Painted(s, () => s.Box(0.42f, 0.98f, 0.7f, 0.58f, 1.2f, 0.79f, CREAM)); // the pump
+        s.Recess(new Sheet.Hollow("+z", R(0.02f, 0.02f, 0.14f, 0.2f), 0.02f, CREAMD, DP)).Disc(0.05f, 0.06f, 0.014f, 0.01f, BAND).Disc(0.11f, 0.06f, 0.014f, 0.01f, CREAM).Ring(0.08f, 0.14f, 0.022f, 0.035f, 0.01f, CHROME);
+        foreach (float x in new[] { 0.36f, 0.54f })
+        {
+            s.Box(x + 0.04f, 1.83f, 0.69f, x + 0.06f, 1.86f, 0.71f, CHROME);
+            Vector3[] Bag(float y0, float w0, float y1, float w1) => new[] { (y0, w0), (y1, w1) }.SelectMany(q => new[] { -1, 1 }.SelectMany(k => new[] { 0.675f, 0.725f }.Select(z => new Vector3(x + 0.05f + k * q.Item2, q.Item1, z)))).ToArray();
+            s.Hull(PILLOW, Bag(1.7f, 0.05f, 1.83f, 0.035f));
+            s.Hull(WATER, Bag(1.56f, 0.025f, 1.7f, 0.05f));
+            float line = x < 0.5f ? 0.445f : 0.555f;
+            Trim(s, () => { Pipe(s, 1, x + 0.05f, 0.7f, 0.008f, 1.5f, 1.57f, CHROME); s.Hull(SOFT, new[] { -1, 1 }.SelectMany(k => new[] { -1, 1 }.SelectMany(q => new Vector3[] { new(x + 0.05f + k * 0.004f, 1.505f, 0.7f + q * 0.004f), new(line + k * 0.004f, 1.195f, 0.74f + q * 0.004f) })).ToArray()); });
+        }
     }
 
     // ==================================================================== ANY ROOM
-    /// <summary>A curtain hung from the ceiling on drop rods, its rail at 1.95, its hem 0.1 off the floor; like neighbours join along one rail.</summary>
+    /// <summary>
+    /// A curtain hung from the ceiling on drop rods, its rail at 1.95, its hem 0.1 off the floor, in folds from its rings; like neighbours join
+    /// along one rail, their folds running on.
+    /// </summary>
     static void Curtain(Sheet s, float W, float H, float D)
     {
         var (minus, plus) = Run(s);
-        foreach (float x in new[] { 0.08f, 0.9f }) s.Box(x, 1.97f, 0.94f, x + 0.02f, 2.0f, 0.96f, DARK);
-        float r0 = minus ? 0 : 0.02f, r1 = plus ? 1 : 0.98f, f0 = minus ? 0 : 0.04f, f1 = plus ? 1 : 0.96f;
-        s.Box(r0, 1.94f, 0.93f, r1, 1.97f, 0.97f, DARK);
-        for (int i = 0; i < 8; i++)
+        foreach (float x in new[] { 0.09f, 0.91f }) Pipe(s, 1, x, 0.95f, 0.01f, 1.965f, 2.0f, DARK);
+        Pipe(s, 0, 1.955f, 0.95f, 0.014f, minus ? 0 : 0.02f, plus ? 1 : 0.98f, CHROME);
+        float f0 = minus ? 0 : 0.04f, f1 = plus ? 1 : 0.96f;
+        const int n = 32, folds = 8;
+        float X(int i) => f0 + (f1 - f0) * i / n;
+        float Z(int i) => 0.95f + 0.028f * MathF.Sin(MathF.Tau * folds * i / n);
+        Trim(s, () => // cloth: it stops nobody
         {
-            float x = f0 + i * (f1 - f0) / 8, z0 = i % 2 == 0 ? 0.935f : 0.95f;
-            s.Box(x, 0.1f, z0, x + (f1 - f0) / 8, 1.94f, z0 + 0.015f, SOFT);
-        }
+            for (int i = 0; i < n; i++)
+                foreach (var (y0, y1, col) in new[] { (0.1f, 0.15f, TEAL), (0.15f, 1.935f, CLOTH) })
+                    s.Hull(col, new[] { y0, y1 }.SelectMany(y => new Vector3[] { new(X(i), y, Z(i) - 0.004f), new(X(i), y, Z(i) + 0.004f), new(X(i + 1), y, Z(i + 1) - 0.004f), new(X(i + 1), y, Z(i + 1) + 0.004f) }).ToArray());
+            for (int i = 0; i < folds; i++) Pipe(s, 0, 1.955f, 0.95f, 0.026f, X(i * 4 + 2) - 0.004f, X(i * 4 + 2) + 0.004f, DARK, 8);
+        });
     }
 
+    /// <summary>A woven rug: borders round a field of diamonds, a fringe at each end.</summary>
     static void Rug(Sheet s, float W, float H, float D)
     {
-        s.Box(0.03f, 0, 0.03f, 0.97f, 0.02f, 0.97f, SOFT); s.Rect("+y", 0.06f, 0.06f, 0.88f, 0.88f, BODY); s.Rect("+y", 0.14f, 0.14f, 0.80f, 0.80f, SOFT);
+        s.Box(0.03f, 0, 0.05f, 0.97f, 0.02f, 0.95f, HIDE);
+        s.Rect("+y", 0.05f, 0.05f, 0.89f, 0.85f, CREAM); s.Rect("+y", 0.075f, 0.075f, 0.865f, 0.825f, CLOTH); s.Rect("+y", 0.15f, 0.15f, 0.79f, 0.75f, HIDE);
+        for (int i = 0; i < 3; i++)
+            for (int k = 0; k < 2; k++)
+            {
+                float u = 0.15f + 0.64f * (i + 0.5f) / 3, v = 0.15f + 0.6f * (k + 0.5f) / 2;
+                foreach (var (r, col) in new[] { (1f, BAND), (0.66f, CREAM), (0.36f, CLOTH) }) s.Decal("+y", new[] { (u - 0.09f * r, v), (u, v - 0.13f * r), (u + 0.09f * r, v), (u, v + 0.13f * r) }, col);
+            }
+        Trim(s, () => { for (int i = 0; i < 24; i++) foreach (var (z0, z1) in new[] { (0.01f, 0.05f), (0.95f, 0.99f) }) s.Box(0.04f + i * 0.0388f, 0, z0, 0.054f + i * 0.0388f, 0.006f, z1, CREAM); });
     }
 
+    /// <summary>A clay pot and its plant: broad leaves on their stems out of the soil, blades round its edge.</summary>
     static void Planter(Sheet s, float W, float H, float D)
     {
-        const float cx0 = 0.5f, cz0 = 0.72f;
-        s.Frustum(1, cx0, cz0, 0.2f, 0.25f, 0, 0.46f, BODY, 20); s.Frustum(1, cx0, cz0, 0.27f, 0.27f, 0.46f, 0.5f, BODY, 20); s.Frustum(1, cx0, cz0, 0.24f, 0.24f, 0.5f, 0.51f, SOIL, 20);
-        foreach (var (dx, dz, h) in new[] { (0f, 0f, 0.98f), (0.1f, 0.08f, 0.86f), (-0.12f, 0.05f, 0.8f), (0.06f, -0.12f, 0.92f), (-0.08f, -0.1f, 0.76f) })
+        const float cx0 = 0.5f, cz0 = 0.72f, soil = 0.47f;
+        s.Frustum(1, cx0, cz0, 0.19f, 0.2f, 0, 0.03f, CLAYD, 20);
+        Painted(s, () => { s.Frustum(1, cx0, cz0, 0.18f, 0.24f, 0.03f, 0.43f, CLAY, 20); s.Frustum(1, cx0, cz0, 0.265f, 0.27f, 0.43f, 0.5f, CLAY, 20); });
+        s.Plane(cx0 - 0.27f, 0.43f, cz0 - 0.27f, cx0 + 0.27f, 0.5f, cz0 + 0.27f);
+        s.Recess(new Sheet.Hollow("+y", s.Disc("+y", 0.27f, 0.27f, 0.235f, 20), 0.03f, CLAYD, SOIL));
+        void Frond(Vector3 at, Vector3 out1, float length, float wide, uint col)
         {
-            float cx = cx0 + dx, cz = cz0 + dz;
-            s.Frustum(1, cx, cz, 0.014f, 0.008f, 0.51f, h, FRAME, 6);
-            float[] ys = { h - 0.06f, h - 0.2f, h - 0.32f };
-            for (int j = 0; j < 3; j++)
-                for (int k = 0; k < 3; k++)
-                {
-                    float a = 2.1f * k + j + dx * 9;
-                    s.Spike(new Vector3(cx, ys[j], cz), new Vector3(MathF.Cos(a), 0.6f, MathF.Sin(a)), 0.025f, 0.15f, SOFT);
-                }
+            Vector3 along = Vector3.Normalize(out1), side = Vector3.Normalize(Vector3.Cross(along, Vector3.UnitY)), up = Vector3.Cross(side, along);
+            Vector3 broad = at + along * (length * 0.45f);
+            s.Hull(col, at, broad + side * wide, broad - side * wide, broad - up * 0.006f, at + along * length - Vector3.UnitY * (length * 0.18f));
         }
-        for (int k = 0; k < 7; k++) // blades from the soil
+        Trim(s, () =>
         {
-            float a = MathF.Tau * k / 7, r = 0.16f;
-            s.Spike(new Vector3(cx0 + r * MathF.Cos(a), 0.505f, cz0 + r * MathF.Sin(a)), new Vector3(0.25f * MathF.Cos(a), 1, 0.25f * MathF.Sin(a)), 0.02f, 0.36f, BODY);
-        }
+            foreach (var (dx, dz, h) in new[] { (0f, 0f, 0.96f), (0.1f, 0.08f, 0.86f), (-0.12f, 0.05f, 0.8f), (0.06f, -0.12f, 0.91f), (-0.08f, -0.1f, 0.75f) })
+            {
+                float cx = cx0 + dx, cz = cz0 + dz;
+                s.Frustum(1, cx, cz, 0.012f, 0.006f, soil - 0.005f, h, OLIVE, 6);
+                for (int j = 0; j < 3; j++)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float a = 2.1f * k + j * 1.3f + dx * 9, y = h - 0.03f - j * 0.11f;
+                        Frond(new Vector3(cx, y, cz), new Vector3(MathF.Cos(a), 0.35f, MathF.Sin(a)), 0.13f, 0.035f, (j + k) % 2 == 0 ? LEAF : LEAFL);
+                    }
+            }
+            for (int k = 0; k < 9; k++) // blades from the soil
+            {
+                float a = MathF.Tau * k / 9, r = 0.17f;
+                s.Spike(new Vector3(cx0 + r * MathF.Cos(a), soil - 0.004f, cz0 + r * MathF.Sin(a)), new Vector3(0.22f * MathF.Cos(a), 1, 0.22f * MathF.Sin(a)), 0.012f, 0.22f + 0.05f * (k % 3), k % 2 == 0 ? LEAF : LEAFL);
+            }
+        });
     }
 
+    /// <summary>A pedal bin: a steel drum on a rubber foot, its domed lid and the pedal that lifts it.</summary>
     static void Bin(Sheet s, float W, float H, float D)
     {
-        s.Frustum(1, 0.5f, 0.78f, 0.18f, 0.2f, 0, 0.46f, BODY, 18); s.Frustum(1, 0.5f, 0.78f, 0.21f, 0.21f, 0.46f, 0.5f, FRAME, 18);
+        const float x = 0.5f, z = 0.76f;
+        s.Frustum(1, x, z, 0.185f, 0.185f, 0, 0.03f, RUBBER, 20);
+        Painted(s, () => s.Frustum(1, x, z, 0.18f, 0.195f, 0.03f, 0.42f, TEAL, 20));
+        s.Frustum(1, x, z, 0.205f, 0.205f, 0.42f, 0.445f, CHROME, 20);
+        s.Frustum(1, x, z, 0.2f, 0.12f, 0.445f, 0.485f, CHROME, 20);
+        Pipe(s, 1, x, z, 0.022f, 0.485f, 0.5f, RUBBER, 12);
+        s.Box(0.46f, 0.008f, 0.94f, 0.54f, 0.022f, 0.995f, CHROME);
     }
 }

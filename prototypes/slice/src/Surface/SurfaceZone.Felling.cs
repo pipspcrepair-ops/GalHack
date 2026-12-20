@@ -12,13 +12,13 @@ namespace Slice.Surface;
 
 /// <summary>
 /// The one way a plant goes for good, whatever takes it (the Sleeper tool, a structure coming down on it, PLACE
-/// clearing a site), and the planet's trees as the shared physics sees them: a vessel breaks one whose trunk can't
-/// take it (<see cref="PhysicsWorld.ResolveContacts"/>), and it goes as a harvested tree goes.
+/// clearing a site), and the planet's trees as the shared physics sees them, each by its own size: a vessel breaks one it has
+/// the mass and speed for (<see cref="PhysicsWorld.ResolveContacts"/>), and it goes as a harvested tree goes.
 /// </summary>
 public partial class SurfaceZone : IFloraField
 {
     /// <summary>How far round a felled plant anything resting on it is woken, and its stand-in looked for, m: a crown's reach.</summary>
-    const float TreeReach = 16f;
+    public const float TreeReach = 16f;
 
     /// <summary>What felled trees leave: stumps, and their trunks and crowns falling.</summary>
     public TreeFx Trees
@@ -123,8 +123,11 @@ public partial class SurfaceZone : IFloraField
 
     // ---- Hit points ----------------------------------------------------------------------------------
 
-    /// <summary>Hit points worn off standing plants, by plant id: the Sleeper tool's blast and weapons wear the one count.</summary>
-    readonly Dictionary<long, float> _plantWorn = new();
+    /// <summary>Hit points worn off standing plants, and whole, by plant id: the Sleeper tool's blast, weapons, blades and hulls wear the one count.</summary>
+    readonly Dictionary<long, (float Worn, float Max)> _plantWorn = new();
+
+    /// <summary>The share of a plant's hit points it has left.</summary>
+    float Left(long id) => _plantWorn.TryGetValue(id, out var hp) ? Mathf.Max(0f, 1f - hp.Worn / hp.Max) : 1f;
 
     public static bool IsBoulder(Flora kind) => kind is Flora.Rock or Flora.LavaRock or Flora.Crystal or Flora.IceShard;
 
@@ -142,34 +145,51 @@ public partial class SurfaceZone : IFloraField
     public (float Hp, float Max) PlantHealth(in TerrainStreamer.PlantSighting s)
     {
         float max = PlantMax(s);
-        return (Mathf.Max(0f, max - _plantWorn.GetValueOrDefault(s.Id)), max);
+        return (Mathf.Max(0f, max - _plantWorn.GetValueOrDefault(s.Id).Worn), max);
     }
 
     /// <summary>
-    /// Wears a standing plant (the tool's blast, a shot, a blast): <paramref name="damage"/> hit points off it; gives the share of
-    /// its whole that was (what it yields comes by that share). Spent, it is felled, falling away along <paramref name="away"/>;
-    /// <paramref name="batch"/> fells it with the rest of the tick's (a blast takes many at once).
+    /// Wears a standing plant (the tool's blast, a shot, a blast, a hull it stood up to): <paramref name="damage"/> hit points off
+    /// it; gives the share of its whole that was (what it yields comes by that share). Spent, it is felled, falling away along
+    /// <paramref name="away"/>; <paramref name="batch"/> fells it with the rest of the tick's (a blast takes many at once). One
+    /// being shredded goes on down as it is (<see cref="Shred"/>).
     /// </summary>
     public float WearPlant(in TerrainStreamer.PlantSighting s, float damage, Vector3 away, bool batch = false)
     {
+        if (_shredding.ContainsKey(s.Id)) return Shred(s, damage, 0f, blades: false);
         if (damage <= 0f || Planet.Felled.Contains(s.Id)) return 0f;
-        float max = PlantMax(s), done = _plantWorn.GetValueOrDefault(s.Id), dealt = Mathf.Min(damage, max - done);
-        if (done + damage < max) _plantWorn[s.Id] = done + damage;
-        else
+        if (Worn(s, damage, out float share)) Fell(s, away, broken: batch);
+        return share;
+    }
+
+    /// <summary>Hit points off a plant's count: the share of its whole that was, and whether that was the last of them.</summary>
+    bool Worn(in TerrainStreamer.PlantSighting s, float damage, out float share)
+    {
+        float max = PlantMax(s), done = _plantWorn.GetValueOrDefault(s.Id).Worn;
+        share = Mathf.Min(damage, max - done) / max;
+        if (done + damage < max)
         {
-            _plantWorn.Remove(s.Id);
-            Fell(s, away, broken: batch);
+            _plantWorn[s.Id] = (done + damage, max);
+            return false;
         }
-        return dealt / max;
+        _plantWorn.Remove(s.Id);
+        return true;
     }
 
     // ---- Shredding ----------------------------------------------------------------------------------
 
+    /// <summary>A tree being eaten: as it stood, how it is drawn, and the tick a blade was last in it.</summary>
+    sealed record Eaten(TerrainStreamer.PlantSighting Plant, ShreddingTree Look)
+    {
+        public long Bitten;
+    }
+
     /// <summary>
     /// Trees a harvester is eating where they stand, by id (owner, 12 Dec: "the harvester's consume trees, so they shred rather than
-    /// topple"): gone from the scatter at the first bite, each drawn as itself going down through the cut until it is eaten.
+    /// topple"): each drawn as itself going down through the cut until it is eaten, and only then felled. Its crown is stripped at the
+    /// first bite; its trunk stands, as solid as any tree's, with the strength and the mass it has left.
     /// </summary>
-    readonly Dictionary<long, (TerrainStreamer.PlantSighting Plant, ShreddingTree Look)> _shredding = new();
+    readonly Dictionary<long, Eaten> _shredding = new();
 
     /// <summary>The trees being eaten, still there to bite.</summary>
     public IEnumerable<TerrainStreamer.PlantSighting> Shredding => _shredding.Values.Select(e => e.Plant);
@@ -177,38 +197,62 @@ public partial class SurfaceZone : IFloraField
     /// <summary>A plant gone for good: felled, and not still being eaten.</summary>
     public bool Gone(long id) => Planet.Felled.Contains(id) && !_shredding.ContainsKey(id);
 
+    /// <summary>How long what is left of a tree broken off as it was being eaten lies under the blades before it has gone to pieces, s.</summary>
+    const float ScrapTime = 1f;
+
     /// <summary>
     /// Eats a standing plant where it stands, <paramref name="damage"/> hit points of it, a tree from <paramref name="cut"/> m up
     /// its trunk (where the blades meet it) down; gives the share of its whole that was, as <see cref="WearPlant"/> does. Nothing
-    /// falls: a tree goes down through the cut and is gone, what stood below the cut left. Smaller plants are worn away as ever.
+    /// falls: a tree goes down through the cut and is gone, a low stump left. Smaller plants are worn away as ever.
+    /// <paramref name="blades"/>: false for other harm to one already being eaten.
     /// </summary>
-    public float Shred(in TerrainStreamer.PlantSighting s, float damage, float cut)
+    public float Shred(in TerrainStreamer.PlantSighting s, float damage, float cut, bool blades = true)
     {
         if (!TreeFx.IsTree(s.Kind)) return WearPlant(s, damage, Vector3.Zero);
-        if (damage <= 0f) return 0f;
-        if (!_shredding.TryGetValue(s.Id, out var eating))
+        if (damage <= 0f || Gone(s.Id)) return 0f;
+        if (!_shredding.TryGetValue(s.Id, out Eaten eating))
         {
-            if (!Fell(s.Id, s.Root)) return 0f;
             Mesh mesh = Streamer.MeshOf(s);
             ShreddingTree look = mesh == null ? null : Trees.Shred(s.Root, mesh, s.Turn, TreeFx.LeafOf(s.Kind, SpeciesOf(s.Plant)), s.OwnTint, cut);
-            _shredding[s.Id] = eating = (s, look);
+            _shredding[s.Id] = eating = new Eaten(s, look);
+            Read(ChunkAt(Planet.Canonical(s.Root)));
+            Streamer.Cut(s.Id);
+            Physics.NotifyChanged(Region.Around(s.Root.ToNumerics(), TreeReach), footingGone: true); // (what rested on its crown)
         }
-        float max = PlantMax(eating.Plant), done = _plantWorn.GetValueOrDefault(s.Id), dealt = Mathf.Min(damage, max - done);
-        done += dealt;
-        eating.Look?.Eat(done / max);
-        if (done < max) _plantWorn[s.Id] = done;
-        else
+        if (blades) eating.Bitten = Tick;
+        bool spent = Worn(eating.Plant, damage, out float share);
+        eating.Look?.Eat(spent ? 1f : 1f - Left(s.Id));
+        if (spent)
         {
-            _plantWorn.Remove(s.Id);
             _shredding.Remove(s.Id);
+            Fell(s.Id, s.Root, broken: true);
         }
-        return dealt / max;
+        return share;
     }
 
-    /// <summary>A standing plant by its id, near a point (its near self over its far stand-in).</summary>
+    /// <summary>What is left of a tree broken off (by a hull too fast for its blades, a storm, PLACE) while it was being eaten: the blades have it a moment longer, then it has gone to pieces.</summary>
+    void Scrap()
+    {
+        if (_shredding.Count == 0) return;
+        foreach (var (id, e) in _shredding.ToList())
+        {
+            if (!Planet.Felled.Contains(id) || (Tick - e.Bitten) < ScrapTime * Godot.Engine.PhysicsTicksPerSecond) continue;
+            _shredding.Remove(id);
+            _plantWorn.Remove(id);
+            e.Look?.QueueFree();
+            Trees.Leaves(e.Plant.Root + Vector3.Up, TreeFx.LeafOf(e.Plant.Kind, SpeciesOf(e.Plant.Plant)), 30, 1.8f);
+        }
+    }
+
+    /// <summary>A standing plant by its id, near a point (its near self over its far stand-in), or one being eaten.</summary>
     public bool Sighting(long id, Vector3 near, out TerrainStreamer.PlantSighting found)
     {
         found = default;
+        if (_shredding.TryGetValue(id, out Eaten eating))
+        {
+            found = eating.Plant;
+            return true;
+        }
         bool any = false;
         foreach (TerrainStreamer.PlantSighting s in Streamer.FloraNear(near, TreeReach))
         {
@@ -217,7 +261,7 @@ public partial class SurfaceZone : IFloraField
             any = true;
             if (s.Variant >= 0) break;
         }
-        return any && !Planet.Felled.Contains(id);
+        return any;
     }
 
     /// <summary>The species a plant is, in the world's herbarium, or null for a rock.</summary>
@@ -227,10 +271,9 @@ public partial class SurfaceZone : IFloraField
         return index >= 0 && index < plants.Count ? plants[index] : null;
     }
 
-    public bool TreeAt(object part, out long tree, out float trunkRadius)
+    public bool TreeAt(object part, out FloraTree tree)
     {
-        tree = 0;
-        trunkRadius = 0f;
+        tree = default;
         if (Planet == null || part is not (Rid body, int shape)) return false;
         bool standing = Streamer.SolidHit(body, shape, out FloraSolid solid);
         Vector3 at = solid.Extents == Vector3.Zero ? PhysicsServer3D.BodyGetShapeTransform(body, shape).Origin : solid.Center;
@@ -239,29 +282,46 @@ public partial class SurfaceZone : IFloraField
         Read(ChunkAt(at));
         if (solid.Extents == Vector3.Zero)
         {
-            // A crown with nothing else of its tree in its column: its tree by where it stands, and that tree's trunk if it
-            // has one (a crown spilling over from the next column holds as its tree does; a shrub's gives way to any structure).
-            if (!CrownAt(at, out tree)) return false;
-            trunkRadius = Planet.Felled.Contains(tree) ? 0f : _trunks.GetValueOrDefault(tree);
+            // A crown with nothing else of its tree in its column: its tree by where it stands, whole, if it has a trunk
+            // (a crown spilling over from the next column is its tree; a shrub's gives way to any structure).
+            if (!CrownAt(at, out long of)) return false;
+            tree = Planet.Felled.Contains(of) || !_trunks.TryGetValue(of, out var its) ? new FloraTree(of, 0f, 0f) : Standing(of, its, body);
             return true;
         }
-        tree = solid.Id;
+        tree = new FloraTree(solid.Id, 0f, 0f);
         if (!standing) return true; // felled, its collider not yet gone: nothing left to hold
         if (solid.Fellable)
         {
-            trunkRadius = solid.Extents.X;
+            tree = Standing(solid.Id, (solid.Extents.X, MassOf(solid), solid.Center), body);
             return true;
         }
         if (FarBuilder.Solids?.Of(solid.Kind) is not { Wood: > 0 }) return false; // rock, a crystal's shard: never gives way
-        return TrunkOf(tree, solid.Center, out trunkRadius); // a limb: the tree is its trunk
+        if (!TrunkOf(solid.Id, solid.Center, out var trunk)) return false; // a limb: the tree is its trunk
+        tree = Standing(solid.Id, trunk, body);
+        return true;
+    }
+
+    /// <summary>A tree as it stands now: worn, it has less strength; being eaten, there is less of it.</summary>
+    FloraTree Standing(long id, in (float Radius, float Mass, Vector3 Stem) its, Rid body)
+    {
+        N.Vector3 stem = (PhysicsServer3D.BodyGetState(body, PhysicsServer3D.BodyState.Transform).AsTransform3D() * its.Stem).ToNumerics();
+        return _shredding.ContainsKey(id) ? new FloraTree(id, its.Radius, its.Mass * Left(id), 1f, stem) : new FloraTree(id, its.Radius, its.Mass, Left(id), stem);
     }
 
     /// <summary>
-    /// The trees' trunks (id: radius) and crown shapes (where each stands: its tree) of every far chunk a lookup has needed,
+    /// A tree's mass by its own size, its stem's radius and its whole height, crown and all (<see cref="PhysicsRules.FloraData.MassOf"/>), kg.
+    /// (The stem's, not its collider's: the lowest piece of that is as wide as the tree's foot.)
+    /// </summary>
+    float MassOf(in FloraSolid trunk) => SpeciesOf(trunk.Plant) is { } kind
+        ? Physics.Rules.Flora.MassOf(kind.TrunkRadius * trunk.Scale, kind.Height * trunk.Scale)
+        : Physics.Rules.Flora.MassOf(trunk.Extents.X, trunk.Extents.Y * 2f);
+
+    /// <summary>
+    /// The trees' trunks (id: radius, the tree's mass, where it stands) and crown shapes (where each stands: its tree) of every far chunk a lookup has needed,
     /// read from the chunk while it is in. Feet and hulls meet limbs and crowns every tick, and a chunk being rebuilt (a tree
     /// felled in it) lists nothing for a moment: what a tree is never changes, so it is read once and kept.
     /// </summary>
-    readonly Dictionary<long, float> _trunks = new();
+    readonly Dictionary<long, (float Radius, float Mass, Vector3 Stem)> _trunks = new();
     readonly Dictionary<(int, int, int), long> _crowns = new();
     readonly HashSet<(int, int)> _read = new();
 
@@ -270,7 +330,7 @@ public partial class SurfaceZone : IFloraField
 
     // A tree's trunk, and the tree a crown shape is, from what is read; not there, the far chunk round the place (planet
     // coordinates) is read again (it may have been read while still coming in). False if still unknown: it holds this tick.
-    bool TrunkOf(long tree, Vector3 at, out float radius) => _trunks.TryGetValue(tree, out radius) || Reread(at) && _trunks.TryGetValue(tree, out radius);
+    bool TrunkOf(long tree, Vector3 at, out (float Radius, float Mass, Vector3 Stem) trunk) => _trunks.TryGetValue(tree, out trunk) || Reread(at) && _trunks.TryGetValue(tree, out trunk);
 
     bool CrownAt(Vector3 at, out long tree) => _crowns.TryGetValue(Key(at), out tree) || Reread(at) && _crowns.TryGetValue(Key(at), out tree);
 
@@ -300,22 +360,20 @@ public partial class SurfaceZone : IFloraField
         var middle = new Vector3((chunk.x + 0.5f) * FarBuilder.Size, 0f, (chunk.z + 0.5f) * FarBuilder.Size);
         foreach (var (s, _) in Streamer.SolidsNear(Planet.NearestCopy(middle, Focus()), FarBuilder.Size * 0.5f + TreeReach, canopies: true))
             if (s.IsCanopy) _crowns[Key(s.ShapeTransform.Origin)] = s.Id;
-            else if (s.Fellable) _trunks[s.Id] = s.Extents.X;
+            else if (s.Fellable) _trunks[s.Id] = (s.Extents.X, MassOf(s), s.Center);
         return true;
+    }
+
+    public void Wear(long tree, float share, N.Vector3 point, N.Vector3 away)
+    {
+        if (Sighting(tree, point.ToGodot(), out TerrainStreamer.PlantSighting s)) WearPlant(s, share * PlantMax(s), away.ToGodot(), batch: true);
     }
 
     public void Fell(long tree, N.Vector3 point, N.Vector3 away)
     {
         if (Planet.Felled.Contains(tree)) return; // broken already this step (its trunk and crown both met), or gone
-        Vector3 at = point.ToGodot();
-        TerrainStreamer.PlantSighting? found = null;
-        foreach (TerrainStreamer.PlantSighting s in Streamer.FloraNear(at, TreeReach))
-        {
-            if (s.Id != tree) continue;
-            found = s;
-            if (s.Variant >= 0) break; // its near self (its own variant and tint) over its far stand-in
-        }
-        if (found is { } plant) Fell(plant, away.ToGodot(), broken: true);
-        else Fell(tree, at, broken: true);
+        // (One being eaten doesn't topple: what is left of it is the blades' a moment longer, <see cref="Scrap"/>.)
+        if (!_shredding.ContainsKey(tree) && Sighting(tree, point.ToGodot(), out TerrainStreamer.PlantSighting plant)) Fell(plant, away.ToGodot(), broken: true);
+        else Fell(tree, point.ToGodot(), broken: true);
     }
 }

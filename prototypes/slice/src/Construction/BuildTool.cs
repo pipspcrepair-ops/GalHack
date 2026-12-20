@@ -356,7 +356,7 @@ public sealed partial class BuildTool
         Structure s = TargetVessel.Structure;
         Block b = Make(s, type, AutoOrient(type, Rot));
         // A block spanning several cells grows out from the face it's built on; its anchor may sit away from the aimed cell.
-        Int3 anchor = Footprint.AnchorFor(type, b.Rot, PlaceCell, Dirs.Closest((PlaceCell - TargetCell).ToVector3()));
+        Int3 anchor = Footprint.AnchorFor(s.LookOf(b), b.Rot, PlaceCell, Dirs.Closest((PlaceCell - TargetCell).ToVector3()));
         var copies = Copies(s, anchor, b);
         string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();

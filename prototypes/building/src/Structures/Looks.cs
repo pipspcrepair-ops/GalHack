@@ -83,7 +83,7 @@ public static partial class Looks
         ["light-a"] = At(LightA, 1, 1, 1), ["light-b"] = At(LightB, 1, 1, 1), ["ladder"] = At(Ladder, 1, 1, 1),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
-        ["cryopod"] = At(Cryopod, 1, 3, 1),
+        ["cryopod"] = At(Cryopod, 1, 3, 2),
         ["healing-arm"] = At(HealingArm, 1, 3, 1), ["healing-dispenser"] = At(HealingDispenser, 1, 3, 1), ["healing-frame"] = At(HealingFrame, 1, 3, 1),
     };
 
@@ -565,6 +565,9 @@ public static partial class Looks
     /// <summary>The top of a cryopod's base over its block's bottom, m: where a sleeper in it stands.</summary>
     public const float CryopodFloor = 0.05f;
 
+    /// <summary>The inner faces of a cryopod's flanks either side of its middle, and its roof's underside over its block's bottom, m.</summary>
+    public const float CryopodInner = 0.41f, CryopodRoof = 2.125f;
+
     /// <summary>
     /// A cryopod's roof's front band, its block's middle out (m): its middle's height and the face's depth; and its marks' screen's
     /// middle across it from starboard (the sheet's x), where a pod's slot is marked on the pane.
@@ -574,28 +577,29 @@ public static partial class Looks
     /// <summary>
     /// The cryopod (F8; owner, 25 Nov: "the cryopod we start the game in, reused"; 15 Dec: it respawns you and, while you
     /// stand in it, heals you gradually), a sleeper's wake point: the start bunker's pod as built, an upright capsule
-    /// of a dark base and roof, two flanks and a back, its glass lid shut across the front, made a 1x3x1 block (its 4 cm roof and base
+    /// of a dark base and roof, two flanks and a back, its glass lid shut across the front, made a block: 1x3x1 at the back of its 1x3x2 cells, the front ones
+    /// empty and its own (owner, 18 Dec: "keep the block in front of the cryo pod as occupied space"), where the lid swings and a sleeper steps out (its 4 cm roof and base
     /// lips trimmed to 1 m; it stands 2.245 m of the 3). The lid slides round behind its port flank as it opens (owner, 15 Dec: "Slides
     /// round"), drawn where it stands open as a door slid open is: the flanks stand 4 cm in from the box's sides so it lies in the box, running
     /// in the base and under the roof as in a track, against the flank's outer face. Shut, the lid is clear glass while the pod works and frosted when it is
     /// dead (its other mode); the status lamp's readout on its screen in the roof's front, cold blue or a dull red, the same. Every piece stands on the base
     /// and under the roof, touching them; walls that meet, meet (owner, 15 Dec: "I see gapes in the polygons here"): the back runs
     /// across the flanks' ends, the flanks start at its front face, and the shut lid closes onto the flanks' inner faces. The base
-    /// is the box's whole floor, the step in; it seals the bottom. It wears the cryo sign and the healing heart side by side (owner, 15 Dec): on
+    /// is the back cell's whole floor, the step in; it seals the bottom there. It wears the cryo sign and the healing heart side by side (owner, 15 Dec): on
     /// its lid's glass at a sleeper's chest, for who comes to its front, and on each flank's upper panel at eye height, for who comes from the side. Port is the sheet's +x (a sleeper standing in it facing out has it on the left).
     /// </summary>
     static void Cryopod(Sheet s, float W, float H, float D)
     {
         const uint Shell = 0x8d99ae, Panel = 0x7d899e, Lips = 0x1b263b, Live = 0x48cae4, Dead = 0x6a040f;
         const uint Cold = 0xcfefff, Unlit = 0x4a5262;
-        const float baseTop = CryopodFloor, roof = 2.125f, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
-        const float fOut = 0.04f, fIn = 0.09f;                                                              // a flank 5 cm thick, its outer face 4 cm in
+        const float baseTop = CryopodFloor, roof = CryopodRoof, top = 2.245f, z0 = 0.5f - CryopodFace, z1 = 0.5f + CryopodFace; // the roof's lips 1 cm in
+        const float fOut = 0.04f, fIn = 0.5f - CryopodInner;                                                       // a flank 5 cm thick, its outer face 4 cm in
         const float back = 0.12f;                                                                           // the back's front face, where the flanks start
         const float Sunk = 0.025f;                     // the flanks' panels: past 2 cm, so the lid slid open over the port one leaves no slit
         const float OnLid = 0.2f;                      // its two signs, side by side in the lid's glass and nowhere else (owner, 17 and 18 Dec)
         // The body's relief, the box whole behind each recess: the base's toe groove across the front, a sunk panel in the back's
         // inner face, two in each flank's outer face (under the lid where it lies open), the cold light let into the roof's underside.
-        s.Box(0, 0, 0, W, baseTop, D, Lips);                                                                // base, the whole floor of its box
+        s.Box(0, 0, 0, W, baseTop, 1f, Lips);                                                               // base, the whole floor of its back cell
         s.Recess(new Sheet.Hollow("+z", R(fOut, 0.012f, W - fOut, 0.037f), 0.02f, Lips, Lips));
         s.On("+z", "the pod, its glass lid");
         s.On("-y", "its feet, the meltwater drain").Cut(0.08f, 0.08f, 0.92f, 0.92f, 0.032f).Pad(0.13f, 0.08f, 0.25f, 0.92f, 0.02f, MID).Pad(0.75f, 0.08f, 0.87f, 0.92f, 0.02f, MID).Ring(0.5f, 0.5f, 0.06f, 0.12f, 0.02f, LT);
@@ -1152,6 +1156,13 @@ public static partial class Looks
 
         /// <summary>How far relief stops short of its face (unset, a piece stands this far in), in its recess's units, so nothing of it lies in the face's plane.</summary>
         public const float StandOff = 0.012f;
+
+        /// <summary>A rim standing <paramref name="high"/> out of the last box's face (sheet metres), between two outlines of as many points each: a seat on its pan.</summary>
+        public Part Rim(string face, (float U, float V)[] inner, (float U, float V)[] outer, float high, uint col)
+        {
+            (Vector3[], Vector3[]) At((float U, float V)[] at) => (at.Select(p => OnFace(face, p.U, p.V)).ToArray(), at.Select(p => OnFace(face, p.U, p.V, -high)).ToArray());
+            return Add(Relief.Ring(At(inner), At(outer), FaceDir(face).Normal()), col, false, detail: true);
+        }
 
         /// <summary>Glass set flush in a hollow's mouth on the last box's face.</summary>
         public void Pane(string face, (float U, float V)[] outline)
