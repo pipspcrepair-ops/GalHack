@@ -24,6 +24,15 @@ public static class Arcs
         return (s.PointOf(anchor, b, aim.Pitch.Pivot), level * MathF.Cos(pitch) + up * MathF.Sin(pitch));
     }
 
+    /// <summary>The yaw and pitch that point an aimed block's barrels along a direction (the structure's frame): <see cref="Line"/> the other way round.</summary>
+    public static (float Yaw, float Pitch) Angles(Structure s, in Block b, Aiming aim, Vector3 dir)
+    {
+        Mat3 m = Orientations.Matrix(b.Rot);
+        Vector3 up = Vector3.Normalize(m.Apply(aim.Yaw.Axis)), front = m.Apply((s.LookOf(b).Front ?? Dir.NegZ).Normal());
+        float ahead = Vector3.Dot(dir, front), aside = Vector3.Dot(dir, Vector3.Cross(up, front));
+        return (MathF.Atan2(aside, ahead), MathF.Atan2(Vector3.Dot(dir, up), MathF.Sqrt(ahead * ahead + aside * aside)));
+    }
+
     /// <summary>Is the turret anchored here clear to aim at this yaw and pitch?</summary>
     public static bool Clear(Structure s, Int3 anchor, float yaw, float pitch)
     {

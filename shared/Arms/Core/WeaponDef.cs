@@ -116,6 +116,8 @@ public sealed class WeaponDef
     /// its file's <c>recoilScale</c>, one factor for every gun.
     /// </summary>
     public float Recoil { get; init; }
+    /// <summary>The fastest a turret turns onto its target, degrees a second (0 for a gun that doesn't turn).</summary>
+    public float Turn { get; init; }
     /// <summary>MJ a mounted gun takes off its structure's bank for each shot, all at once: the gun's one power figure (its full load is this over <see cref="SecondsPerShot"/>).</summary>
     public float Energy { get; init; }
     /// <summary>How far the shot is heard, metres: creatures in earshot turn to it.</summary>
@@ -286,6 +288,7 @@ public sealed class Armoury
             SpreadMoving = Num(e, "spreadMoving", 1.5f),
             Shake = Num(e, "shake", 0.5f),
             Recoil = Num(e, "recoil", 0f) * recoilScale,
+            Turn = Num(e, "turn", 0f),
             Energy = Num(e, "energy", 0f),
             Noise = Num(e, "noise", 40f),
             Blocks = Num(e, "blocks", 1f),
