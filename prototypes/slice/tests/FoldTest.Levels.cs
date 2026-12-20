@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// system where no moon can be lifted off); and three NEW GAMEs. After each, once everything unreachable is collected: nothing
 /// holds a world, its planet or its places that was freed, nor a game that was left, and the nodes, the managed heap and the
 /// engine's static memory end level with the second of its kind (the first makes what a first visit makes).
-/// -- --hold=1 keeps the planet of the first world freed in a static: the run must then fail.
+/// -- --hold=1 keeps the planet of every world freed in a static: the run must then fail.
 /// </summary>
 public partial class FoldTest
 {
@@ -35,7 +35,7 @@ public partial class FoldTest
     /// <summary>What was let go of, held weakly: nothing may reach it after a collection.</summary>
     readonly List<(string What, WeakReference Ref)> _gone = new();
 
-    static object _planted;
+    static readonly List<object> _planted = new();
 
     /// <summary>Worlds about to be left for good: each, its planet and its places watched. (Never in a scenario itself: an iterator keeps its locals.)</summary>
     void Watch(string when, IEnumerable<SurfaceZone> worlds)
@@ -45,7 +45,7 @@ public partial class FoldTest
             _gone.Add(($"{z.Name} ({when})", new WeakReference(z)));
             if (z.Planet != null) _gone.Add(($"{z.Name}'s planet ({when})", new WeakReference(z.Planet)));
             if (z.Places != null) _gone.Add(($"{z.Name}'s places ({when})", new WeakReference(z.Places)));
-            if (_args.ContainsKey("hold") && z.Planet != null) _planted ??= z.Planet;
+            if (_args.ContainsKey("hold") && z.Planet != null) _planted.Add(z.Planet);
         }
     }
 
@@ -169,7 +169,7 @@ public partial class FoldTest
             for (int i = 0; i < 60 * 60 && (_game.StartScreen?.Root == null || !_game.Settled); i++) yield return 0;
             foreach (int x in NothingHeld($"NEW GAME {k}, on the start screen")) yield return x;
             foreach (int x in Level($"on the start screen of NEW GAME {k}", games)) yield return x;
-            if (!Check(WakeUp(), $"NEW GAME {k}: the start screen is up, and WAKE UP starts a world")) yield break;
+            if (!WakeUp()) { Fail($"set-up: NEW GAME {k}'s start screen isn't up"); yield break; }
             foreach (int x in _drive.UntilPlaying()) yield return x;
             GD.Print($"  (NEW GAME {k} plays on {_game.World})");
             foreach (int x in _drive.Wait(60 * 5)) yield return x;

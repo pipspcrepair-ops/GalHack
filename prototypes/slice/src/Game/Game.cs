@@ -211,12 +211,8 @@ public partial class Game : Node3D
     /// <summary>The last game's world let go of (at once for a game that followed none).</summary>
     public bool Settled => _settling?.IsCompleted ?? true;
 
-    /// <summary>What the last world left in the shared caches, keyed to it (its looks in its own paint), forgotten; then the sound drained, the creature caches released and all of it collected. (Its streets' layouts and its vehicles' looks went with it: they are its own.)</summary>
-    System.Threading.Tasks.Task Settle()
-    {
-        Slice.Places.Decor.Forget();
-        return Wildlife.Shutdown.Quiet(this);
-    }
+    /// <summary>The sound drained, the creature caches released and all the last game left collected. (Its worlds' looks and layouts went with them: they are their own.)</summary>
+    System.Threading.Tasks.Task Settle() => Wildlife.Shutdown.Quiet(this);
 
     async void BeginSettled()
     {

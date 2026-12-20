@@ -34,7 +34,7 @@ public partial class HulkTest
         GD.Print("-- fresh hulls, every capital site, built away from the world --");
         PoiLibrary lib = WorldChoice.Library;
         Catalogue cat = _game.Zone.Data.Catalogue;
-        var deco = Decor.Shared.Poi;
+        var deco = Decor.Shared;
         var sites = lib.Sites.Values.Where(s => s.Parts.Count > 0 && s.Parts[0].Arg("what") == "capital").ToList();
         var specs = sites.Select(s => (Site: s, Spec: CapitalHull.SpecOf(s.Parts[0]))).ToList();
         string[] roles = { "freighter", "warship", "liner", "miner", "carrier" }, sizes = { "medium", "large", "huge" }, crashes = { "broken", "nose", "scattered", "long" };
@@ -167,7 +167,7 @@ public partial class HulkTest
         var data = _game.Zone.Data;
         DerelictPlan ship = null;
         var map = new GlobeMap(16000, 8000, 16000 / Math.Tau);
-        DerelictPlan Of(ulong system) => Derelicts.Plan(WorldChoice.Library, OrbitPlacement.Place(WorldChoice.Library, system), map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items).FirstOrDefault(p => p.Hull != null);
+        DerelictPlan Of(ulong system) => Derelicts.Plan(WorldChoice.Library, OrbitPlacement.Place(WorldChoice.Library, system), map, 16000 / Math.Tau * 1.2, OrbitRules.Shared, data.Catalogue, data.Items, Decor.Shared).FirstOrDefault(p => p.Hull != null);
         ulong seed = 0;
         for (int i = 0; i < 12 && ship == null; i++)
         {

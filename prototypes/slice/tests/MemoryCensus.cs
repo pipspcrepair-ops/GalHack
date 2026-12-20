@@ -260,6 +260,9 @@ public static class MemoryCensus
     /// </summary>
     public static IEnumerable<int> Rested()
     {
+        Collect();
+        yield return 0;
+        Collect();
         long before = GC.GetTotalMemory(false);
         int threads = System.Threading.ThreadPool.ThreadCount;
         for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 45 && System.Threading.ThreadPool.ThreadCount > 0;) yield return 0;
