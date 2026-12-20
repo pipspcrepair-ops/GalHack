@@ -42,6 +42,8 @@ public sealed class Turrets
         public float Rest;
         /// <summary>Its target's middle when last looked at, and how it moves (smoothed), world.</summary>
         public Vector3 At, Moves;
+        /// <summary>From the point it turns on to where its shots are to meet it, world.</summary>
+        public Vector3 Onto;
         public bool Moving;
         /// <summary>Turning the long way round: the short way is shut by its own structure.</summary>
         public bool Round;
@@ -91,7 +93,7 @@ public sealed class Turrets
             // Its trigger is its own only while it has something to shoot at, and till its magazine is full again after.
             if (held) g.Rest = def.Reload + 1f;
             else if (g.Target == null && (g.Rest -= dt) <= 0f) continue;
-            _v.Bar.Shoot(at, null, arms, dt, held, held); // (pressed too: an empty gun loads on a pull)
+            _v.Bar.Shoot(at, null, arms, dt, held, held, from + g.Onto); // (pressed too: an empty gun loads on a pull)
         }
     }
 
@@ -183,6 +185,7 @@ public sealed class Turrets
             float t = to.Length() / def.Speed;
             to = mark - from + by * t - falls * (0.5f * t * t);
         }
+        g.Onto = to;
         var (yaw, pitch) = Arcs.Angles(_v.Structure, b, aim, Local(to));
         if (pitch < aim.Least || pitch > aim.Most) return false;
         return Turn(g, at, aim, yaw, pitch, Mathf.DegToRad(def.Turn), dt);

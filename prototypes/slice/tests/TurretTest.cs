@@ -163,10 +163,10 @@ public partial class TurretTest : Node
 
         // ---- A grazer --------------------------------------------------------------------------------------
         Species grazer = CreatureShotTest.FaunaOf(_game).Species.Where(p => !p.Flies && p.Rig == RigKind.Legged && !p.Husk).OrderByDescending(p => p.Body.Size).First();
-        Creature quiet = Put(grazer, site + ahead * 16f);
+        Creature quiet = Put(grazer, Open(ahead, 20f));
         int was = Fired();
         foreach (int x in _drive.Wait(90)) yield return x;
-        Check(v.Turrets.TargetOf(Gun) == null && Fired() == was && s.AimOf(Gun) == (0f, 0f) && !quiet.Dead, $"a {grazer.Name} 16 m ahead, minding its own business: the turret doesn't stir");
+        Check(v.Turrets.TargetOf(Gun) == null && Fired() == was && s.AimOf(Gun) == (0f, 0f) && !quiet.Dead, $"a {grazer.Name} 20 m ahead in plain sight, minding its own business: the turret doesn't stir");
         wild.Sim.Kill(quiet, null);
 
         // ---- Two Husks behind it: the closer first -----------------------------------------------------------
@@ -261,8 +261,8 @@ public partial class TurretTest : Node
         wild.Sim.Kill(close, null);
         Creature off = Husk(beyond);
         for (int t = 0; t < 60 * 10 && !off.Dead; t++) yield return 0;
-        Check(held && off.Dead && v.Structure.Blocks().All(b => !b.block.Broken),
-            $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
+        Check(held && off.Dead && Fired() - was == 1 && v.Structure.Blocks().All(b => !b.block.Broken),
+            $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off with its first ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
     }
