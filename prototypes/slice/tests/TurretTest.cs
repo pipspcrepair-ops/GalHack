@@ -65,7 +65,7 @@ public partial class TurretTest : Node
     /// <summary>The turret's anchor: on top of a two-block mast amidships, so it sees all round over its deck.</summary>
     static readonly Int3 Gun = new(0, 3, 0);
 
-    static Structure Deck(Catalogue cat, string turret)
+    static Structure Deck(Catalogue cat, string turret, bool shield = false)
     {
         var s = new Structure(cat) { Name = "Turret deck", Mode = GalHack.Structures.CoreMode.Base };
         Block Make(string id) => Building.Make(s, cat.Type(id));
@@ -79,6 +79,7 @@ public partial class TurretTest : Node
         s.SetCore(new Int3(-3, 1, -3), Building.Make(s, cat.CoreType), Claim.Sleepers);
         s.Set(new Int3(-3, 1, 3), Make("generator-t1"));
         s.Set(new Int3(-3, 1, 1), Make("container-t1"));
+        if (shield) s.Set(new Int3(-2, 1, -2), Make("shield-t1"));
         CoreCraft.Bank(s, cat, new[] { new Int3(3, 1, -3), new Int3(3, 1, -1), new Int3(3, 1, 1), new Int3(3, 1, 3) });
         s.DirtyChunks.Clear();
         return s;
@@ -278,6 +279,31 @@ public partial class TurretTest : Node
         for (int t = 0; t < 60 * 10 && !off.Dead; t++) yield return 0;
         Check(held && off.Dead && Fired() - was == 1 && v.Structure.Blocks().All(b => !b.block.Broken),
             $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off with its first ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
+        zone.Remove(v);
+
+        // ---- Inside its own shield bubble: its rounds go out free (F32), and the bubble keeps its points ---------------------------
+        v = Vessel.SpawnBase(zone, TestRows.Ours(Deck(cat, "turret-minigun", shield: true)), (Ground(site) + Vector3.Up * 0.5f).ToNumerics(), heading);
+        v.Storage.Add("biofuel", 20);
+        v.Storage.Add("belt-12mm", 20);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        GalHack.Items.Bridge.ShieldBubble bubble = v.Power.Bubbles[0];
+        v.Power.ShieldHp = 0; // STAGING: down while the spot is found, then up and whole at once
+        Vector3 clearOf = Open(ahead, MathF.Max(bubble.Full.X, bubble.Full.Z) + 10f);
+        v.Power.ShieldHp = v.Power.ShieldMaxHp;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        double points = bubble.Hp;
+        bool outside = !Shields.At(v, bubble).Holds((clearOf + Vector3.Up).ToNumerics());
+        Creature beyond2 = Husk(clearOf);
+        was = Fired();
+        bool downOutside = false;
+        for (int t = 0; t < 60 * 10 && !beyond2.Dead; t++)
+        {
+            downOutside = !Shields.At(v, bubble).Holds((wild.WorldOf(beyond2) + Vector3.Up).ToNumerics());
+            yield return 0;
+        }
+        Check(outside && beyond2.Dead && downOutside && Fired() > was && v.Power.ShieldUp && Math.Abs(bubble.Hp - points) < 1e-6,
+            $"a turret inside its own shield bubble fires out through it at a Husk outside, and the bubble keeps its points ({Fired() - was} rounds; the Husk {(beyond2.Dead ? "down" : "up")}{(downOutside ? " outside the bubble" : " inside it")}; {bubble.Hp:F0} of {points:F0} points{(v.Power.ShieldUp ? "" : ", the bubble down")}{Why(beyond2)})");
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
     }
