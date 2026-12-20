@@ -417,18 +417,21 @@ public sealed class BlockType
     public bool IsCryopod => Function == "cryopod";
     /// <summary>A healing booth: used from its front, it gives a sleeper all their health back at once, off its structure's bank; never a wake point (owner, 15 Dec).</summary>
     public bool IsHealingBooth => Function == "healing-booth";
+
+    /// <summary>A replicator built in (E feeds you: DESIGN 8, "Food and replicators").</summary>
+    public bool IsReplicator => Function == "replicator";
     /// <summary>A block that stands open or shut (<see cref="BlockFlags.Open"/>): a door, a cryopod's lid.</summary>
     public bool Opens => IsDoor || IsCryopod;
     /// <summary>
     /// A device that does a job, which it stops doing at a quarter of its health (<see cref="Structure.Break"/>; owner, 16 Dec). The core, doors,
-    /// containers, ladders, chairs, lights, gear and living fittings never break: they are whole until they are destroyed.
+    /// containers, ladders, chairs, lights, gear and living fittings (all but the replicators, which feed you) never break: they are whole until they are destroyed.
     /// </summary>
     public bool Breaks => Breaking.Contains(Function ?? "");
 
     static readonly HashSet<string> Breaking = new(StringComparer.Ordinal)
     {
         "thruster", "hover", "gyro", "generator", "capacitor", "solar", "shield", "warp-drive", "fold-drive", "weapon", "turret", "drill", "mining-laser", "harvester",
-        "scanner", "comms", "forecast", "life-support", "constructor", "deconstructor", "factory", "teleporter", "grav-lift", "field-emitter", "cryopod", "healing-booth",
+        "scanner", "comms", "forecast", "life-support", "constructor", "deconstructor", "factory", "teleporter", "grav-lift", "field-emitter", "cryopod", "healing-booth", "replicator",
     };
 
     /// <summary>How its moving pieces spin up and down, as its look (one of its <see cref="Styles"/>) names it, or null: worked out once, as it is asked every tick.</summary>

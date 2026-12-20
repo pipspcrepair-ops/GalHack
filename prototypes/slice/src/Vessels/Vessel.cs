@@ -201,6 +201,10 @@ public sealed partial class Vessel
     /// <summary>Its toolbar in a command chair: the functions its blocks bring, their arrangement, its guns.</summary>
     public StructureBar Bar => _bar ??= new StructureBar(this);
 
+    Turrets _turrets;
+    /// <summary>Its turrets' own aim and fire.</summary>
+    public Turrets Turrets => _turrets ??= new Turrets(this);
+
     /// <summary>Gives one light block (or, with no cell, every light block) new colour and animation settings; <paramref name="change"/> maps what a light has now to what it should have.</summary>
     public int StyleLights(Int3? cell, System.Func<LightSettings, LightSettings> change)
     {

@@ -2,7 +2,7 @@
 // approved 13 Dec), in components.json's format and units. Each is drawn by its function's look in styles.json (Looks.Living.cs)
 // at its real size inside its cells; every one is placed from the one universal deco block (BuildingBridge.ItemBlockOf) and
 // costs one, whatever its size. Flavour only: no storage or job; the galley devices (replicators, refrigeration: the owner's
-// galley sheet, galley_sheet.py, 13 Dec) draw power (power.json), their food is F36's.
+// galley sheet, galley_sheet.py, 13 Dec) are the exception: E at a replicator feeds you (food.json); the food it makes to carry is F36's.
 //   living     roles   the room roles it fills, one an occupant (a double bed sleeps two): what a room's purpose reads
 //              use     the faces it is used from, in the type's frame (front -z)
 //              join    how like neighbours (the same "with", by default its function, and style) join: run (sides only at a run's

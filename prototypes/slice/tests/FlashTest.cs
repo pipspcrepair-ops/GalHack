@@ -54,14 +54,6 @@ public partial class FlashTest : Node
         var opts = new Dictionary<string, string> { ["check"] = "1" };
         foreach (string a in args)
             if (a.StartsWith("--") && a.IndexOf('=') is int eq and > 2) opts[a[2..eq]] = a[(eq + 1)..];
-        var staging = new Staging(game, opts);
-        // (--shots=DIR: the view's shots saved from the next frame drawn.)
-        staging.TakeShot = file => RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() =>
-        {
-            GetViewport().GetTexture().GetImage().SavePng(file);
-            GD.Print($"saved {file}");
-            staging.Snapping = false;
-        }), (uint)GodotObject.ConnectFlags.OneShot);
-        foreach (int x in staging.Run("flash")) yield return x;
+        foreach (int x in new Staging(game, opts).ShotsFrom(GetViewport()).Run("flash")) yield return x; // (--shots=DIR: the view's shots)
     }
 }

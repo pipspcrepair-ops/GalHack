@@ -17,12 +17,24 @@ namespace Slice.Tests;
 /// </summary>
 public sealed partial class Staging
 {
-    /// <summary>A shot taken part way through a view; set by the screenshot scene.</summary>
+    /// <summary>A shot taken part way through a view; set by the screenshot scene, or by <see cref="ShotsFrom"/>. With none set a view takes no shots and goes on.</summary>
     public Action<string> TakeShot;
     public bool Snapping;
 
+    /// <summary>For a test that runs a view itself: its shots saved from the next frame drawn.</summary>
+    public Staging ShotsFrom(Viewport view)
+    {
+        TakeShot = file => RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() =>
+        {
+            GD.Print(view.GetTexture().GetImage().SavePng(file) == Error.Ok ? $"saved {file}" : $"could not save {file}");
+            Snapping = false;
+        }), (uint)GodotObject.ConnectFlags.OneShot);
+        return this;
+    }
+
     IEnumerable<int> Shot(string file)
     {
+        if (TakeShot == null) yield break;
         Snapping = true;
         TakeShot(file);
         while (Snapping) yield return 0;

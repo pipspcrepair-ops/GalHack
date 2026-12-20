@@ -119,7 +119,7 @@ public sealed class StructureBar
                     foreach (BarKind k in Kinds)
                         if (Brings(k, t)) _lit.Add(k.Id);
             }
-            foreach (Int3 gone in _loaded.Keys.Where(c => !_picks.Any(g => g.At == c)).ToList()) _loaded.Remove(gone);
+            foreach (Int3 gone in _loaded.Keys.Where(c => !(s.TryGet(c, out Block g) && _v.Zone.Data.Mounts.OfItem(s.TypeOf(g).Id) == _loaded[c].Def)).ToList()) _loaded.Remove(gone); // (a turret's too: it isn't on the trigger)
             Picked.RemoveWhere(k => _functions.All(f => f.Key != k));
             return _functions;
         }
@@ -289,10 +289,11 @@ public sealed class StructureBar
     /// The one shot path of every weapon block on the structure, a fixed gun on the pilot's trigger or a turret on its own fire input
     /// (its gunner or its aim, F58 slice 3): one tick of its trigger, held or just pressed. While powered and switched on it fires along
     /// its barrels from its muzzle (a turret's as aimed), carried at the structure's own velocity, through shared/Arms' shots (whoever
-    /// is <paramref name="by"/>'s), with core storage's ammo; its recoil and shake go with each shot (<see cref="Slice.Arms.ArmsHost.FireMounted"/>).
-    /// Its barrels spin up while held, down once let go (<see cref="Cool"/>).
+    /// is <paramref name="by"/>'s; no one's for a turret firing by itself), with core storage's ammo; its recoil and shake go with each shot (<see cref="Slice.Arms.ArmsHost.FireMounted"/>).
+    /// Its barrels spin up while held, down once let go (<see cref="Cool"/>). Aimed <paramref name="onto"/> a point, its bores meet there,
+    /// each off to a side of the line it turns on as it is: along that line they would all pass beside what is smaller than the gun.
     /// </summary>
-    public void Shoot(Int3 at, Slice.Player.Sleeper by, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed)
+    public void Shoot(Int3 at, Slice.Player.Sleeper by, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed, Vector3? onto = null)
     {
         Structure s = _v.Structure;
         if (!s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) return;
@@ -312,7 +313,7 @@ public sealed class StructureBar
         for (int k = 0; k < shots; k++)
         {
             var (from, behind) = MuzzleOf(at, b, _volley[at] = _volley.GetValueOrDefault(at) + 1);
-            arms.FireMounted(def, from, (from - behind).Normalized(), _v.Body.Velocity.ToGodot(), _v, by);
+            arms.FireMounted(def, from, ((onto ?? from + from - behind) - from).Normalized(), _v.Body.Velocity.ToGodot(), _v, by);
         }
     }
 

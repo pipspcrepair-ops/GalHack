@@ -64,7 +64,7 @@ public static class Coplanar
     }
 
     /// <summary>One pixel's angle (rad): the owner's 1440p screen at the game's 75 degree view.</summary>
-    const float Pixel = 1.066e-3f;
+    public const float Pixel = 1.066e-3f;
 
     /// <summary>How far apart two faces must lie not to fight when seen from <paramref name="seen"/> metres: two steps of the depth buffer there, and never under <see cref="Gap"/>.</summary>
     public static float Apart(float seen, Depth depth) => MathF.Max(Gap, 2f * depth.Step(seen));

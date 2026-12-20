@@ -245,6 +245,8 @@ public sealed class ReplicatorTier
     public string Id { get; set; }
     public string Name { get; set; }
     public bool Portable { get; set; }
+    /// <summary>The block it is, for one built into a structure (null: none).</summary>
+    public string Block { get; set; }
     public double NourishmentPerOrganic { get; set; }
     public double EnergyPerNourishment { get; set; }
     /// <summary>Energy from one unit of fuel drawn from its own storage, for replicators that carry their own (0: a structure's power).</summary>
@@ -259,6 +261,9 @@ public sealed class FoodCatalog
 
     /// <summary>The replicator carried and set down in the field.</summary>
     public ReplicatorTier Portable => Replicators.First(r => r.Portable);
+
+    /// <summary>The replicator a block is, or null.</summary>
+    public ReplicatorTier OfBlock(string block) => Replicators.FirstOrDefault(r => r.Block != null && r.Block == block);
 }
 
 // ---- planet.json --------------------------------------------------------------------------

@@ -807,6 +807,7 @@ public partial class SurfaceZone : Node3D
             v.TickAir(clock);
             v.TickDock();
         }
+        for (int i = 0; i < Vessels.Count; i++) Vessels[i].Turrets.Tick((float)Math.Min(step, 0.1), Arms); // (by index: what a shot breaks away joins the list)
         Shields.Tick();
     }
 
