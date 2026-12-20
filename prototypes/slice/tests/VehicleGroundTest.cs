@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// stays level in the air and lands rideable; thrown onto its roof it rights itself and drives on without a
 /// remount. After those (as test-build ran them): ridden at a trunk and a crown it stops short of each, and in Survival it comes
 /// from the pack and goes back by the game's own keys (VehicleGroundTest.Controls). Heavy ships break trees, light ones land on or
-/// clear a crown (VehicleGroundTest.Woods; --woods-only for those alone). Run with:
+/// clear a crown (VehicleGroundTest.Woods; --woods-only for those alone); trees stop and hurt what flies into them (VehicleGroundTest.Rams). Run with:
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/VehicleGroundTest.tscn
 /// </summary>
 public partial class VehicleGroundTest : Node
@@ -33,6 +33,7 @@ public partial class VehicleGroundTest : Node
     Driver _drive;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
+    readonly Dictionary<string, string> _args = new();
 
     /// <summary>The deepest a hover bike's hull may go into anything solid, m.</summary>
     const float BikeTolerance = 0.05f;
@@ -42,11 +43,18 @@ public partial class VehicleGroundTest : Node
         ProcessPhysicsPriority = 100; // checks after the game has stepped
         ProcessPriority = 1000; // and each drawn frame after it has posed the figure
         GalHack.Testing.Backstop.Limit(20);
+        if (MinSpec.Apply(_args)) // (--minspec=1, with --wood-frames: as PopRoute sets its picture up)
+        {
+            DisplayServer.WindowSetCurrentScreen(int.Parse(_args["screen"]));
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+            DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
+        }
         _run = Scenarios().GetEnumerator();
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        if (MinSpec.On) MinSpec.Hold();
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -65,14 +73,14 @@ public partial class VehicleGroundTest : Node
     {
         string[] args = OS.GetCmdlineUserArgs();
         // TEST SHORTCUT: generators burn no fuel; this tests flight and handling, not fuel (PowerTest does).
-        _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
+        _game = new Game.Game { FreePower = true, Interactive = false, SkipIntro = true, SettingsPath = _args.GetValueOrDefault("settings"), World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
         // The weather stays live (a bike's own drag through the air is part of what tipped it); the creatures keep still.
         _game.Zone.Wildlife.Frozen = true;
         GD.Print($"-- world {_game.World} --");
-        foreach (GameMode mode in args.Contains("--woods-only") ? Array.Empty<GameMode>() : new[] { GameMode.Survival, GameMode.Creative })
+        foreach (GameMode mode in args.Contains("--woods-only") || args.Contains("--rams-only") ? Array.Empty<GameMode>() : new[] { GameMode.Survival, GameMode.Creative })
         {
             _game.Mode = mode;
             GD.Print($"== {mode} ==");
@@ -81,7 +89,10 @@ public partial class VehicleGroundTest : Node
             if (!args.Contains("--bike-only")) foreach (int x in Vessels(mode.ToString())) yield return x;
         }
         _game.Mode = GameMode.Creative;
-        if (!args.Contains("--bike-only")) foreach (int x in Woods()) yield return x;
+        if (args.Contains("--bike-only")) yield break;
+        bool woods = args.Contains("--woods-only"), rams = args.Contains("--rams-only"); // (both: both)
+        if (woods || !rams) foreach (int x in Woods()) yield return x;
+        if (rams || !woods) foreach (int x in TreeRams()) yield return x;
     }
 
     // ---- Where ----------------------------------------------------------------------------------

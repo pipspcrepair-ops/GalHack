@@ -56,6 +56,10 @@ public partial class TerrainStreamer
     readonly Dictionary<(bool, int, int, int), (Rid Shape, int Users)> _solidShapes = new();
     HashSet<long> _felledSnapshot = new();
 
+    /// <summary>Trees being eaten where they stand (<see cref="Cut"/>), and the set as the builds under way read it.</summary>
+    readonly HashSet<long> _cut = new();
+    HashSet<long> _cutSnapshot = new();
+
     /// <summary>Solid colliders (trunks, boulders, crowns) in the live columns right now, the columns holding any, and the farthest of them from the first point (columns).</summary>
     public int SolidColliders { get; private set; }
     public int SolidBodies { get; private set; }
@@ -76,9 +80,9 @@ public partial class TerrainStreamer
         if (_lod0.TryGetValue((fx, fz), out Lod0 held)) return held;
         PlanetTerrainSource source = World.Source;
         GroundPalette palette = World.Palette;
-        IReadOnlySet<long> dug = _dug, felled = _felledSnapshot;
+        IReadOnlySet<long> dug = _dug, felled = _felledSnapshot, cut = _cutSnapshot;
         var job = new FarJob { Fx = fx, Fz = fz, Lod = 0, SpanX = (int)FarTiles.SpanX(fx), SpanZ = (int)FarTiles.SpanZ(fz), Of = _world.Now };
-        var work = new SolidQueue.Work(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled)));
+        var work = new SolidQueue.Work(() => GalHack.Testing.AllocMeter.Measure("far chunks", () => FarBuilder.Build(job, source, palette, dug, felled, cut)));
         Task.Run(() => work.Run());
         var lod0 = new Lod0 { Job = job, Task = work.Task, Work = work };
         return _lod0[(fx, fz)] = lod0;
@@ -158,8 +162,8 @@ public partial class TerrainStreamer
         return true;
     }
 
-    /// <summary>A solid that stands: not felled, and its plant's ground not dug from under it.</summary>
-    bool Stands(in FloraSolid s) => !World.Felled.Contains(s.Id) && !FarBuilder.Dug(_dug, s.RootX, s.RootZ);
+    /// <summary>A solid that stands: not felled, its plant's ground not dug from under it, and no crown of a tree being eaten.</summary>
+    bool Stands(in FloraSolid s) => !World.Felled.Contains(s.Id) && !(s.IsCanopy && _cut.Contains(s.Id)) && !FarBuilder.Dug(_dug, s.RootX, s.RootZ);
 
     /// <summary>
     /// The solids standing in a column (frame key), from the known far chunks it lies in and near (a plant's limb can reach over the edge of
@@ -334,6 +338,8 @@ public partial class TerrainStreamer
         _known.Clear();
         _knowing.Clear();
         _lod0.Clear();
+        _cut.Clear();
+        _cutSnapshot = new HashSet<long>();
         _felledSnapshot = new HashSet<long>();
         foreach (Rid shape in _canopyShapes.Values) PhysicsServer3D.FreeRid(shape);
         _canopyShapes.Clear();
@@ -359,16 +365,41 @@ public partial class TerrainStreamer
     /// </summary>
     public void Fell(params ReadOnlySpan<long> ids)
     {
+        Lose(ids, trunks: true);
+        _felledSnapshot = new HashSet<long>(World.Felled);
+        Redraw(ids, drawn: id => !_cut.Remove(id)); // (one being eaten had gone from the drawing already)
+    }
+
+    /// <summary>
+    /// A blade is in a tree: it is drawn by whoever eats it from now on, so it goes from the scatter, and its crown holds nothing more;
+    /// its trunk and limbs stand, as solid as ever, till it is eaten and felled (<see cref="Fell"/>).
+    /// </summary>
+    public void Cut(long id)
+    {
+        if (!_cut.Add(id)) return;
+        _cutSnapshot = new HashSet<long>(_cut);
+        Lose([id], trunks: false);
+        Redraw([id], drawn: _ => true);
+    }
+
+    /// <summary>Plants' colliders in the live columns go: their crowns, and their trunks too.</summary>
+    void Lose(ReadOnlySpan<long> ids, bool trunks)
+    {
         foreach (LiveColumn c in _live.Values)
         {
-            for (int i = 0; i < c.Solids.Count; i++)
+            for (int i = 0; trunks && i < c.Solids.Count; i++)
                 if (ids.Contains(c.Solids[i].Id)) PhysicsServer3D.BodySetShapeDisabled(c.Body, i, true);
             for (int i = 0; i < c.CrownSolids.Count; i++)
                 if (ids.Contains(c.CrownSolids[i].Id)) PhysicsServer3D.BodySetShapeDisabled(c.Crowns, i, true);
         }
-        _felledSnapshot = new HashSet<long>(World.Felled);
+    }
+
+    /// <summary>The far chunks of plants that were <paramref name="drawn"/> in them are drawn again.</summary>
+    void Redraw(ReadOnlySpan<long> ids, Func<long, bool> drawn)
+    {
         foreach (long id in ids)
         {
+            if (!drawn(id)) continue;
             var key = FarBuilder.ChunkOfScatter(id);
             _lod0.Remove(key);
             if (_far.TryGetValue(key, out FarChunk f))

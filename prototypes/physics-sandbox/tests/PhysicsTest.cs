@@ -217,6 +217,8 @@ public partial class PhysicsTest : Node
               && Impacts.CraterRadius(60f, 40f, rules.Craters) == 0f,
             $"craters: none below 25 m/s or under 1 m, 2·∛MJ above ({small:F2} m for the Corsair at 30 m/s), capped at the terrain's 6 m (a 970 t ship at 60 m/s would be {uncapped:F0} m)");
 
+        TreeChecks();
+
         // Integrity is per tonne, and a player lands on their legs: their own safe speed, the same
         // formula. Small hops, jetpack landings and drops up to about 12 m never hurt; only a
         // genuinely high fall does.
