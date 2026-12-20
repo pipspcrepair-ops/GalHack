@@ -38,6 +38,8 @@ public sealed class Turrets
     {
         public object Target;
         public float LookIn;
+        /// <summary>How long its gun is still looked after with nothing to fire at, s.</summary>
+        public float Rest;
         /// <summary>Its target's middle when last looked at, and how it moves (smoothed), world.</summary>
         public Vector3 At, Moves;
         public bool Moving;
@@ -47,6 +49,9 @@ public sealed class Turrets
 
     readonly Vessel _v;
     readonly Dictionary<Int3, Gunner> _gunners = new();
+    /// <summary>Its turrets and their rows, read again when the build changes.</summary>
+    readonly List<(Int3 At, WeaponDef Row)> _turrets = new();
+    int _version = -1;
     readonly List<(object Who, Vector3 At, float Far)> _hostile = new();
 
     /// <summary>Its turrets' spread, a stream of their own.</summary>
@@ -61,11 +66,18 @@ public sealed class Turrets
     {
         if (dt <= 0f || arms == null || !_v.IsPlayers || !_v.Powered) { _gunners.Clear(); return; }
         Structure s = _v.Structure;
-        bool listed = false;
-        foreach (var (at, b) in s.Devices())
+        if (_version != s.Version)
         {
-            if (s.TypeOf(b).Function != "turret" || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) continue;
-            if (b.Off || b.Broken || Aiming.Of(s.LookOf(b)) is not Aiming aim) { _gunners.Remove(at); continue; }
+            _version = s.Version;
+            _turrets.Clear();
+            foreach (var (at, b) in s.Devices())
+                if (s.TypeOf(b).Function == "turret" && _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is WeaponDef row) _turrets.Add((at, row));
+            foreach (Int3 gone in _gunners.Keys.Where(k => !_turrets.Any(t => t.At == k)).ToList()) _gunners.Remove(gone);
+        }
+        bool listed = false;
+        foreach (var (at, def) in _turrets)
+        {
+            if (!s.TryGet(at, out Block b) || b.Off || b.Broken || Aiming.Of(s.LookOf(b)) is not Aiming aim) { _gunners.Remove(at); continue; }
             if (!_gunners.TryGetValue(at, out Gunner g)) _gunners[at] = g = new Gunner { LookIn = LookEvery * (_gunners.Count % 4) / 4f };
             Vector3 from = _v.ToWorld(s.PointOf(at, b, aim.Pitch.Pivot) * s.Grid.CellSize);
             bool there = g.Target != null && Stands(g.Target, arms, out _);
@@ -76,6 +88,9 @@ public sealed class Turrets
                 Look(g, at, b, aim, def, from, arms);
             }
             bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, def, from, g.At, arms);
+            // Its trigger is its own only while it has something to shoot at, and till its magazine is full again after.
+            if (held) g.Rest = def.Reload + 1f;
+            else if (g.Target == null && (g.Rest -= dt) <= 0f) continue;
             _v.Bar.Shoot(at, null, arms, dt, held, held); // (pressed too: an empty gun loads on a pull)
         }
     }

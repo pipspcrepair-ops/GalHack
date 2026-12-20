@@ -459,7 +459,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         // A structure's own gun's shot passes its structure, so it meets the world rather than the cabin it was fired from.
         // Aboard, the cabin answers for the structure the sleeper firing is in (the look's rule).
         Vessel aboard = skip == null && Zone.Whose(source) is Sleeper by ? by.Body.Aboard : null;
-        if (Zone.Look(a, dir, len, Mask.ShotStop, out LookHit look, aboard))
+        // (Its own structure is left out of the look, however many of its blocks the line goes through; parts with a collider of their own are passed below.)
+        if (Zone.Look(a, dir, len, Mask.ShotStop, out LookHit look, aboard, skip?.Binding?.Collider as CollisionObject3D))
         {
             Vector3 point = look.Point, normal = look.Normal;
             float d = look.Distance;
