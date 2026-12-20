@@ -58,6 +58,9 @@ public partial class BuildTest : Node
     {
         // Its own time limit: a hung run quits itself.
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
+        // The game's fonts and shaders come from the pack: mounted before the HUD checks measure text in its faces, which run before
+        // any game is made (unmounted, they measured Godot's plain face).
+        Slice.Boot.ResourceMount.Mount();
         ProcessPhysicsPriority = 100;
         _run = Scenarios().GetEnumerator();
     }
