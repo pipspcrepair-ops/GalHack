@@ -671,3 +671,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the cryo door's place in the queue (20 Dec): "6. Okay, of you aren't going to place this job sensibility, than take it off the queue, I'll tell you when I want it."
 - On the frigate and its components (20 Dec): "Before we can build a frigate, all the components that going into one should be complete and functional. That's the road we've been going down."
 - On a ship's crew (20 Dec): "Assume a large sleeper ship such as a frigate can have max crew of 4, since that's our player cap."
+- On the frigate's hangar (20 Dec): "Would room for three be okay?"; then: "No, it should be an open bay with room for three small smaller ships. The area can double has a cargo bay and is sealed from space by a force field."
