@@ -75,7 +75,7 @@ public partial class SeatedTest : Node
         var chairs = cat.Types.Where(t => t != null && Vessel.IsChair(t)).ToList();
         Check(chairs.Count >= 1, $"chairs in the catalogue (a structure is flown from its command chair; no cockpits, owner 12 Dec): {string.Join(", ", chairs.Select(t => t.Id))}");
         Vector3 site = new Playthrough(_game).FlatSpot(_game.Start, 40f, span: 14f);
-        var rng = new Random();
+        var rng = new Random((int)(WorldChoice.Tested.Seed % int.MaxValue)); // (the same people for the same world)
         foreach (S.BlockType chair in chairs)
         {
             site += new Vector3(18f, 0f, 0f);

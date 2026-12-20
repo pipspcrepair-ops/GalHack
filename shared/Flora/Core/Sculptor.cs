@@ -71,13 +71,6 @@ internal sealed class Sculptor
     public PlantMesh Finish()
     {
         PlantMesh m = Laid();
-        for (int pass = 0; pass < 8 && Cut(m) is PlantMesh cut; pass++) m = cut;
-        return m;
-    }
-
-    /// <summary>One pass of the cut over a mesh: the mesh with what lay on another part's faces cut away, or null if nothing did.</summary>
-    static PlantMesh Cut(PlantMesh m)
-    {
         int n = m.Triangles;
         var faces = new List<Coplanar.Face>(n * 2);
         var part = new List<int>(n * 2);
@@ -87,7 +80,9 @@ internal sealed class Sculptor
         {
             int i = t * 3;
             Vector3 front = m.Normals[i] + m.Normals[i + 1] + m.Normals[i + 2];
-            var f = new Coplanar.Face(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2], front, Coplanar.Look(0, Kept(m.Colors[i]), Kept(m.Colors[i + 1]), Kept(m.Colors[i + 2])), m.PartOf[t]);
+            Vector4 ca = Kept(m.Colors[i]), cb = Kept(m.Colors[i + 1]), cc = Kept(m.Colors[i + 2]);
+            // (One whose colour runs across it looks like no other: the same corners' colours elsewhere on the plane are others where the two meet.)
+            var f = new Coplanar.Face(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2], front, Coplanar.Look(ca == cb && cb == cc ? 0 : t + 1, ca, cb, cc), m.PartOf[t]);
             foreach (Coplanar.Face side in new[] { f, f with { Front = -front } })
             {
                 faces.Add(side);
@@ -95,8 +90,8 @@ internal sealed class Sculptor
                 drawn.Add(2 * t);
             }
         }
-        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, drawn: drawn);
-        if (cuts.Count == 0) return null;
+        Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, part, drawn: drawn, again: true);
+        if (cuts.Count == 0) return m;
         var p = new List<Vector3>(m.Positions.Length);
         var nr = new List<Vector3>(m.Positions.Length);
         var c = new List<Vector4>(m.Positions.Length);
@@ -289,6 +284,7 @@ internal sealed class Sculptor
         var rings = new Vector3[n][];
         Vector3 u = Perpendicular(Vector3.Normalize(path[1] - path[0]));
         Vector3 tangent = Vector3.UnitY;
+        bool point = radii[n - 1] <= Tip && radii[n - 1] <= radii[n - 2] * 0.5f; // (a stalk as thin all along ends as wide as it is)
         for (int i = 0; i < n; i++)
         {
             tangent = Vector3.Normalize(path[Math.Min(i + 1, n - 1)] - path[Math.Max(i - 1, 0)]);
@@ -298,7 +294,7 @@ internal sealed class Sculptor
             for (int k = 0; k < sides; k++)
             {
                 float a = k * MathF.Tau / sides;
-                rings[i][k] = path[i] + (u * MathF.Cos(a) + v * MathF.Sin(a)) * radii[i];
+                rings[i][k] = path[i] + (u * MathF.Cos(a) + v * MathF.Sin(a)) * (point && i == n - 1 ? 0f : radii[i]);
             }
         }
         for (int i = 0; i + 1 < n; i++)
@@ -308,10 +304,16 @@ internal sealed class Sculptor
             {
                 int j = (k + 1) % sides;
                 Vector3 outward = (rings[i][k] + rings[i][j]) * 0.5f - path[i];
-                Quad(rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k], outward, c0, c0, c1, c1);
+                if (point && i == n - 2) Tri(rings[i][k], rings[i][j], path[n - 1], outward, c0, c0, c1);
+                else Quad(rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k], outward, c0, c0, c1, c1);
             }
         }
-        if (!cap || radii[n - 1] <= 0f) return;
+        if (!cap || point) return;
+        if (sides == 3 || radii[n - 1] <= Tip) // (three sides close with one triangle)
+        {
+            for (int k = 1; k + 1 < sides; k++) Tri(rings[n - 1][0], rings[n - 1][k], rings[n - 1][k + 1], tangent, to, to, to);
+            return;
+        }
         Vector3 top = path[n - 1] + tangent * radii[n - 1] * 0.4f;
         for (int k = 0; k < sides; k++)
             Tri(rings[n - 1][k], rings[n - 1][(k + 1) % sides], top, tangent, to, to, to);
@@ -337,6 +339,9 @@ internal sealed class Sculptor
         End();
     }
 
+    /// <summary>How narrow the end of a turned shape or a tapering tube is a point, not a ring (its radius, m): a ring there is two triangles a side round a hole. A stalk that ends as thin without tapering is closed flat.</summary>
+    const float Tip = 0.02f;
+
     void LatheCore(Vector3 at, Vector3 axis, (float R, float Y)[] profile, int sides, Func<int, Vector4> band, float ribs = 0f, float wobble = 0f, Rng dice = null, float squash = 1f, float phase = 0f)
     {
         axis = Vector3.Normalize(axis);
@@ -350,6 +355,7 @@ internal sealed class Sculptor
                 float a = (k + phase) * MathF.Tau / sides;
                 float r = profile[i].R * (1f + (k % 2 == 0 ? ribs : -ribs));
                 if (wobble > 0f && dice != null) r *= 1f + dice.Range(-wobble, wobble);
+                if ((i == 0 || i == profile.Length - 1) && profile[i].R <= Tip) r = 0f;
                 ring[i][k] = at + (u * MathF.Cos(a) * squash + v * MathF.Sin(a)) * r + axis * profile[i].Y;
             }
         }
@@ -366,7 +372,9 @@ internal sealed class Sculptor
                 side -= axis * Vector3.Dot(side, axis);
                 if (side.LengthSquared() > 1e-8f) side = Vector3.Normalize(side);
                 Vector3 outward = side * nr + axis * ny;
-                Quad(ring[i][k], ring[i][j], ring[i + 1][j], ring[i + 1][k], outward, c0, c0, c1, c1);
+                if (ring[i][k] == ring[i][j]) Tri(ring[i][k], ring[i + 1][j], ring[i + 1][k], outward, c0, c1, c1);
+                else if (ring[i + 1][k] == ring[i + 1][j]) Tri(ring[i][k], ring[i][j], ring[i + 1][j], outward, c0, c0, c1);
+                else Quad(ring[i][k], ring[i][j], ring[i + 1][j], ring[i + 1][k], outward, c0, c0, c1, c1);
             }
         }
     }
