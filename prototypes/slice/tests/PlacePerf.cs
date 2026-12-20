@@ -377,7 +377,7 @@ public partial class PlacePerf : Node
         var zone = _game.Zone;
         GD.Print($"PERF world {_game.World}; places {zone.Planet.Pois.Count}, grand {zone.Planet.Pois.Count(s => s.Family.Tags.Contains("grand"))}");
         foreach (var s in zone.Planet.Pois.OrderBy(s => _game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet)))
-            GD.Print($"PERF site {s.Family.Id} '{s.Name}' {s.State} {_game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet):F0} m, footprint {s.Footprint.Max.X - s.Footprint.Min.X}x{s.Footprint.Max.Z - s.Footprint.Min.Z}, {(s.Built is { } b ? $"blocks {b.Blocks.CountBlocks()}" : "not built yet")}");
+            GD.Print($"PERF site {s.Family.Id} '{s.Name}' {s.State} {_game.Zone.Places.DistanceTo(s, _game.Survivor.WorldFeet):F0} m, footprint {s.Footprint.Max.X - s.Footprint.Min.X}x{s.Footprint.Max.Z - s.Footprint.Min.Z}, {(s.Built?.Blocks is { } b ? $"blocks {b.CountBlocks()}" : s.Built != null ? "built, its blocks let go" : "not built yet")}");
         foreach (int x in Measure("start", 120)) yield return x;
         if (_args.ContainsKey("audit"))
         {

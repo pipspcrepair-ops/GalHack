@@ -90,7 +90,7 @@ public partial class WorldScreen : Node3D, IFocusTarget
     static readonly Color BezelColour = new("15171c");
 
     ShaderMaterial _material;
-    StandardMaterial3D _bezel;
+    LampMaterial _bezel;
     float _cursorSize = DefaultCursorSize;
     bool _renderQueued;
     double _nextPoll;
@@ -127,7 +127,7 @@ public partial class WorldScreen : Node3D, IFocusTarget
 
         if (Bezel > 0)
         {
-            _bezel = new StandardMaterial3D { AlbedoColor = BezelColour, Roughness = 0.45f, Metallic = 0.3f };
+            _bezel = new LampMaterial(BezelColour, roughness: 0.45f, metallic: 0.3f);
             AddChild(new MeshInstance3D { Name = "Bezel", Mesh = Frame(SizeMeters, Bezel), MaterialOverride = _bezel });
         }
 
@@ -374,11 +374,7 @@ public partial class WorldScreen : Node3D, IFocusTarget
         InUse = inUse;
         _material.SetShaderParameter("cursor_on", inUse ? 1f : 0f);
         if (_bezel != null && BezelLit is { } lit)
-        {
-            _bezel.AlbedoColor = inUse ? lit : BezelColour;
-            _bezel.EmissionEnabled = inUse;
-            _bezel.Emission = lit.Darkened(0.5f);
-        }
+            _bezel.Show(inUse ? lit : BezelColour, lit.Darkened(0.5f), inUse ? 1f : 0f);
         if (inUse) Viewport.NotifyMouseEntered();
         else
         {

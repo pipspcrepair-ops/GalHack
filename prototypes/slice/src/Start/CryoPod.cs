@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using DiegeticUi.Screens;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Player;
@@ -219,7 +220,7 @@ public partial class CryoPod : Node3D
 
     /// <summary>Its slot's marks (<see cref="CountedMarks"/>), drawn on the pane of the screen in its roof's front band; lit while it works, dark dead. Null with no slot.</summary>
     public Node3D Marks { get; private set; }
-    readonly StandardMaterial3D _ink = new() { Roughness = 0.6f };
+    readonly LampMaterial _ink = new(new Color("cfefff"), roughness: 0.6f);
     readonly List<Node> _look = new();
 
     /// <summary>
@@ -278,10 +279,7 @@ public partial class CryoPod : Node3D
         foreach (Node n in _look) n.QueueFree();
         _look.Clear();
         bool alive = _alive = Alive;
-        _ink.AlbedoColor = alive ? new Color("cfefff") : new Color("4a5262"); // dead: dull, unlit, still read on the band
-        _ink.EmissionEnabled = alive;
-        _ink.Emission = new Color("cfefff");
-        _ink.EmissionEnergyMultiplier = 1.5f;
+        _ink.Show(alive ? new Color("cfefff") : new Color("4a5262"), alive ? 1.5f : 0f); // dead: dull, unlit, still read on the band
         if (alive) _look.Add(new OmniLight3D { Name = "Glow", Position = new Vector3(0f, 1.885f, -0.1f), LightColor = new Color(0.45f, 0.8f, 1f), LightEnergy = 1.4f, OmniRange = 3.5f });
         else if (Block.Alt)
         {

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using GalHack.Physics.Engine;
+using DiegeticUi.Screens;
 using Godot;
 
 namespace Slice.Surface;
@@ -19,13 +20,16 @@ public static class SkyLit
 {
     const string Globals = @"
 global uniform sampler3D sky_field : filter_linear, repeat_disable;
+global uniform sampler3D sky_was : filter_linear, repeat_disable;
 global uniform vec3 sky_field_min;
+global uniform vec3 sky_was_min;
+global uniform float sky_turn;
 global uniform vec3 sky_field_size;
 global uniform sampler2D sky_ground : filter_linear, repeat_disable;
 global uniform vec4 sky_ground_rect;
 
 // How much of the field's word a point goes by: 1 inside it, 0 past it, over its last few metres.
-// Then how open to the sky a point is. Inside the field, the field. Past it, the coarse ground map: below
+// Then how open to the sky a point is. Inside the field, the field (while the light turns, sky_turn of the way to it from the one before it). Past it, the coarse ground map: below
 // the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall. On a door's leaf (leaf 1)
 // the structures' open doorways read dark themselves, as shut ones do (SkyField.Shown), so a swing never changes how lit it is.
 float sky_inside(vec3 q) {
@@ -49,7 +53,16 @@ float sky_open(vec3 p, vec3 n, float leaf) {
 	if (inside <= 0.0) return far_away;
 	vec2 field = textureLod(sky_field, vec3(u.x, u.z, u.y), 0.0).rg;
 	float near = mix(field.r, field.g, leaf);
-	return mix(far_away, near * near, inside);
+	near *= near;
+	if (sky_turn < 1.0) {
+		vec3 w = (q - sky_was_min) / sky_field_size;
+		if (all(greaterThan(w, vec3(0.0))) && all(lessThan(w, vec3(1.0)))) {
+			vec2 was = textureLod(sky_was, vec3(w.x, w.z, w.y), 0.0).rg;
+			float before = mix(was.r, was.g, leaf);
+			near = mix(before * before, near, sky_turn);
+		}
+	}
+	return mix(far_away, near, inside);
 }
 
 // The voxel ground stops streaming about 80 m out, so a long passage ends in a hole that looks out on
@@ -78,6 +91,40 @@ bool sky_walled(vec3 p, vec3 eye) {
 	}
 ";
 
+    /// <summary>
+    /// The light on a surface: the engine's own (Burley and GGX, as it has them), and of a lamp's a little whichever way the surface
+    /// faces (lamps.gdshaderinc, the ground's light too), so no face in a lit room is pure black.
+    /// </summary>
+    const string Lamps = @"
+#include ""res://shaders/lamps.gdshaderinc""
+varying vec3 sky_f0;
+float sky_fresnel(float u) { float m = 1.0 - u, n = m * m; return n * n * m; }
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0), nv = max(dot(NORMAL, VIEW), 1e-4);
+	vec3 h = normalize(VIEW + LIGHT);
+	float nh = clamp(dot(NORMAL, h), 0.0, 1.0), lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	vec3 lit = LIGHT_COLOR / PI * ATTENUATION;
+	float fd = 2.0 * lh * lh * ROUGHNESS - 0.5;
+	float burley = (1.0 + fd * sky_fresnel(nv)) * (1.0 + fd * sky_fresnel(nl)) * nl;
+	DIFFUSE_LIGHT += lit * (burley + (LIGHT_IS_DIRECTIONAL ? 0.0 : LAMP_BOUNCE));
+	if (ROUGHNESS > 0.0 && nl > 0.0) {
+		float a = ROUGHNESS * ROUGHNESS;
+		float k = nh * a, d = a / (1.0 - nh * nh + k * k);
+		float D = d * d / PI, G = 0.5 / mix(2.0 * nl * nv, nl + nv, a);
+		vec3 f = sky_f0 + (clamp(dot(sky_f0, vec3(16.5)), METALLIC, 1.0) - sky_f0) * sky_fresnel(lh);
+		SPECULAR_LIGHT += nl * D * G * f * LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT;
+	}
+}
+";
+
+    /// <summary>Whether a shader's lamps can be given <see cref="Lamps"/>: it takes the engine's stock light, with nothing of its own (the far shade's shaders light themselves).</summary>
+    static bool Stock(string code)
+    {
+        string modes = RenderModes(code);
+        return !code.Contains("void light(") && !code.Contains("shade.gdshaderinc") && !modes.Contains("diffuse_toon") && !modes.Contains("diffuse_lambert") && !modes.Contains("specular_toon") && !modes.Contains("specular_disabled")
+            && !code.Contains("BACKLIGHT") && !code.Contains("SSS_") && !code.Contains("CLEARCOAT") && !code.Contains("RIM =") && !code.Contains("ANISOTROPY");
+    }
+
     /// <summary>A structure's own baked dark, for one standing in the field: the field's word inside it (it knows how the doors stand), its own past it.</summary>
     const string Standing = @"
 		AO = mix(AO, 1.0, in_sky * sky_inside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));";
@@ -100,7 +147,10 @@ bool sky_walled(vec3 p, vec3 eye) {
         var ground = ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.Rf, new byte[4]));
         Keep.Add(ground);
         RenderingServer.GlobalShaderParameterAdd("sky_field", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
+        RenderingServer.GlobalShaderParameterAdd("sky_was", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
         RenderingServer.GlobalShaderParameterAdd("sky_field_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        RenderingServer.GlobalShaderParameterAdd("sky_was_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        RenderingServer.GlobalShaderParameterAdd("sky_turn", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("sky_field_size", RenderingServer.GlobalShaderParameterType.Vec3, new Vector3(SkyField.SizeX, SkyField.SizeY, SkyField.SizeZ));
         RenderingServer.GlobalShaderParameterAdd("sky_ground", RenderingServer.GlobalShaderParameterType.Sampler2D, ground.GetRid());
         RenderingServer.GlobalShaderParameterAdd("sky_ground_rect", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(Nowhere.X, Nowhere.Z, 1f, 1f));
@@ -123,7 +173,10 @@ bool sky_walled(vec3 p, vec3 eye) {
         }
         if (close < 0) return code;
         string ending = Ending.Replace("LEAF", code.Contains("varying flat float v_leaf") ? "v_leaf" : "0.0");
+        bool stock = Stock(code);
+        if (stock) ending += "\n\tsky_f0 = mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, METALLIC);\n";
         code = code.Insert(close, code.Contains("uniform float in_sky") ? Standing + ending : ending);
+        if (stock) code = code.Insert(code.IndexOf("void fragment()", System.StringComparison.Ordinal), Lamps);
         return code.Insert(AfterHeader(code), Globals);
     }
 
@@ -204,7 +257,8 @@ void fragment() {
     /// <summary>
     /// Whether a plain material can be swapped: lit, in the world, nothing a shader line doesn't
     /// cover. Glowing ones and see-through fx are left alone: code animates those through their
-    /// own StandardMaterial3D, and they shine or barely show in the dark anyway.
+    /// own StandardMaterial3D, and they shine or barely show in the dark anyway. So what can stop
+    /// glowing in play is never one: it is a <see cref="DiegeticUi.Screens.LampMaterial"/>.
     /// </summary>
     static bool Swappable(BaseMaterial3D m) =>
         m.ShadingMode == BaseMaterial3D.ShadingModeEnum.PerPixel && m.BillboardMode == BaseMaterial3D.BillboardModeEnum.Disabled
@@ -315,7 +369,6 @@ void fragment() {
             return;
         }
         if (node is not GeometryInstance3D g || !InPlay(g)) return;
-        if (g.GetParent() is DiegeticUi.Screens.WorldScreen) return; // its bezel lights up through its own material
         if (g.MaterialOverride != null)
         {
             g.MaterialOverride = Adapted(g.MaterialOverride);

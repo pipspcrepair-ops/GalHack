@@ -135,17 +135,32 @@ public partial class BlockDoors : Node3D, ILookTargets
             _slides[(v, cell)] = s = new Slide { Vessel = v, Cell = cell, Open = open ? 0f : 1f };
             v.Structure.SetAjar(cell, (s.Open, s.Open));
         }
-        s.Target = open ? 1f : 0f;
+        Head(s, open);
         if (open && !IsOpen(v, cell)) Flip(v, cell); // the way is clear at once
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, v.ToWorld(Centre(v, cell)), 1.1f, -14f);
         if (open) Opened++;
         else Shut++;
     }
 
+    /// <summary>Sends a door's leaves open or shut, and the light that comes through it with them.</summary>
+    void Head(Slide s, bool open)
+    {
+        s.Target = open ? 1f : 0f;
+        s.Vessel.Structure.SetShutting(s.Cell, !open);
+        if (SkyLight.Stands(s.Vessel)) Zone.Light?.DoorMoves();
+    }
+
     static void Flip(Vessel v, Int3 cell)
     {
         Building.Toggle(v.Structure, cell);
         v.ApplyEdits();
+    }
+
+    /// <summary>A door's leaves have stopped: it stands as its block does.</summary>
+    static void Stop(GalHack.Structures.Structure of, Int3 cell)
+    {
+        of.SetAjar(cell, null);
+        of.SetShutting(cell, false);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -156,16 +171,16 @@ public partial class BlockDoors : Node3D, ILookTargets
             GalHack.Structures.Structure of = s.Vessel.Structure;
             if (!GodotObject.IsInstanceValid(s.Vessel.Node) || !of.TryGet(s.Cell, out Block b) || !of.TypeOf(b).IsDoor)
             {
-                of.SetAjar(s.Cell, null);
+                Stop(of, s.Cell);
                 _slides.Remove(key);
                 continue;
             }
             // The block is the truth: opening flips it at once, so leaves opening on a shut block were shut from outside them (a
             // hand on the structure, a build edit) and follow it. Shutting on someone: it opens again (a door never shuts on anyone).
-            if (s.Target > 0.5f && !IsOpen(s.Vessel, s.Cell)) s.Target = 0f;
+            if (s.Target > 0.5f && !IsOpen(s.Vessel, s.Cell)) Head(s, false);
             if (s.Target < 0.5f && (s.Open > 0f || IsOpen(s.Vessel, s.Cell)) && InWay(s.Vessel, s.Cell))
             {
-                s.Target = 1f;
+                Head(s, true);
                 if (!IsOpen(s.Vessel, s.Cell)) Flip(s.Vessel, s.Cell);
             }
             float was = s.Open;
@@ -174,7 +189,7 @@ public partial class BlockDoors : Node3D, ILookTargets
             if (s.Open != s.Target) continue;
             if (s.Target < 0.5f && IsOpen(s.Vessel, s.Cell)) Flip(s.Vessel, s.Cell); // the leaves have met: solid again
             if (was != s.Open) continue; // (the last of its way is drawn over this tick)
-            of.SetAjar(s.Cell, null);
+            Stop(of, s.Cell);
             _slides.Remove(key);
         }
         if (++_tick % 6 != 0) return;

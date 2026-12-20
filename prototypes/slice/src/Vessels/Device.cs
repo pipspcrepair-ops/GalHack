@@ -4,6 +4,7 @@ using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Production;
 using GalHack.Physics;
+using DiegeticUi.Screens;
 using Godot;
 using Slice.Items;
 using Slice.Surface;
@@ -38,7 +39,7 @@ public partial class Device : Node3D, IEnergySource
     public SharedStorage Storage => Grid?.Storage;
     StaticBody3D _body;
     MeshInstance3D _panel;
-    StandardMaterial3D _panelMaterial;
+    LampMaterial _panelMaterial;
 
     /// <summary>The hopper's room, storage units.</summary>
     public const double Capacity = 1500;
@@ -114,7 +115,7 @@ public partial class Device : Node3D, IEnergySource
     /// replicator a small teal cabinet, its band lit while it has fuel; anything else a constructor's cabinet on hazard feet.
     /// Procedural, no assets. The inventory icon is this same model.
     /// </summary>
-    static Node3D Look(DeviceKit kit, out MeshInstance3D panel, out StandardMaterial3D panelMaterial)
+    static Node3D Look(DeviceKit kit, out MeshInstance3D panel, out LampMaterial panelMaterial)
     {
         var root = new Node3D { Name = "Look" };
         var dark = new StandardMaterial3D { AlbedoColor = new Color("1b263b"), Roughness = 0.7f };
@@ -127,7 +128,7 @@ public partial class Device : Node3D, IEnergySource
         if (kit == DeviceKit.Climate)
         {
             var drum = new StandardMaterial3D { AlbedoColor = new Color("6c757d"), Roughness = 0.5f, Metallic = 0.5f };
-            panelMaterial = new StandardMaterial3D { AlbedoColor = new Color("2ec4b6"), EmissionEnabled = true, Emission = new Color("2ec4b6"), EmissionEnergyMultiplier = 0.15f };
+            panelMaterial = new LampMaterial(new Color("2ec4b6"), 0.15f);
             Add(new CylinderMesh { TopRadius = 0.55f, BottomRadius = 0.55f, Height = 0.12f }, Vector3.Up * 0.06f, dark);
             Add(new CylinderMesh { TopRadius = 0.32f, BottomRadius = 0.42f, Height = 0.9f }, Vector3.Up * 0.57f, drum);
             panel = Add(new CylinderMesh { TopRadius = 0.36f, BottomRadius = 0.37f, Height = 0.08f }, Vector3.Up * 0.72f, panelMaterial);
@@ -135,7 +136,7 @@ public partial class Device : Node3D, IEnergySource
             return root;
         }
         var shell = new StandardMaterial3D { AlbedoColor = new Color("0a9396"), Roughness = 0.55f, Metallic = 0.3f };
-        panelMaterial = new StandardMaterial3D { AlbedoColor = new Color("f4a100"), EmissionEnabled = true, Emission = new Color("f4a100"), EmissionEnergyMultiplier = 0.6f };
+        panelMaterial = new LampMaterial(new Color("f4a100"), 0.6f);
         if (kit == DeviceKit.Replicator)
         {
             // The shell in two, above and below its band, both standing on the plinth: nothing passes through anything.
@@ -182,14 +183,14 @@ public partial class Device : Node3D, IEnergySource
         {
             case DeviceKit.Climate:
                 Take(_burn * dt);
-                _panelMaterial.EmissionEnergyMultiplier = Running ? 2.2f : 0.15f;
+                _panelMaterial.Glow = Running ? 2.2f : 0.15f;
                 return;
             case DeviceKit.Replicator:
-                _panelMaterial.EmissionEnergyMultiplier = FuelLeft > 0 ? 1.6f : 0.15f;
+                _panelMaterial.Glow = FuelLeft > 0 ? 1.6f : 0.15f;
                 return;
         }
         Constructor.Tick(dt);
-        if (_panelMaterial != null) _panelMaterial.EmissionEnergyMultiplier = Constructor.Current != null ? 2.2f : 0.6f;
+        if (_panelMaterial != null) _panelMaterial.Glow = Constructor.Current != null ? 2.2f : 0.6f;
     }
 
     /// <summary>Where it stands, at the middle of its front.</summary>
