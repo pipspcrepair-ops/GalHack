@@ -97,6 +97,7 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
 5. **Drives by role:** a warp drive where the role travels between planets; a fold drive, with shields, on a capital. All are powered and fuelled.
 6. **Air that holds:** every room meant to hold air is airtight. Every hatch, hangar and cargo opening has an airlock or a force field.
 7. **Crew needs by role:**
+   - a large sleeper ship, such as the frigate/carrier, is laid out for a crew of 4 at most, the player cap (owner, 20 Dec: "Assume a large sleeper ship such as a frigate can have max crew of 4, since that's our player cap."): 4 seats, the pilot's chair among them, and 4 berths. NPC ships keep their own crews;
    - a seat for every crew member;
    - a berth for every crew member and passenger;
    - a replicator and refrigeration (the 1×2×1 unit or the counter fridge) wherever people live;
