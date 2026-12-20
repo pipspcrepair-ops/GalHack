@@ -22,23 +22,21 @@ public partial class GreySheetTest
 
     static Vector3 World(int rot, Vector3 v) { var q = Orientations.Matrix(rot).Apply(new System.Numerics.Vector3(v.X, v.Y, v.Z)); return new(q.X, q.Y, q.Z); }
 
-    /// <summary>A see-through cone from a lamp the way it shines.</summary>
-    void Beam(Vector3 from, Vector3 aim, float length)
+    /// <summary>The beam of a spotlight at a block, see-through, from its own lamp's edge the way it shines: the one the game draws.</summary>
+    void Beam(Int3 at, int rot, int style, float length)
     {
-        aim = aim.Normalized();
-        var cone = new MeshInstance3D
+        Looks.LampBeam beam = _cat.Type("spotlight").Styles[style].Beam;
+        Vector3 Place(System.Numerics.Vector3 p) => new Vector3(at.X, at.Y, at.Z) + World(rot, new Vector3(p.X, p.Y, p.Z));
+        _stage.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = length * 0.4f, BottomRadius = 0.2f, Height = length, RadialSegments = 32, CapTop = false, CapBottom = false },
+            Mesh = Slice.Vessels.StructureMesh.Shaft(beam.Rim.Select(Place).ToArray(), Place(beam.Lens + beam.Aim) - Place(beam.Lens), length),
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor = new Color(1f, 0.72f, 0.1f, 0.3f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        _stage.AddChild(cone);
-        Vector3 side = aim.Cross(Mathf.Abs(aim.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized();
-        cone.Transform = new Transform3D(new Basis(side, aim, side.Cross(aim)), from + aim * length * 0.5f);
+        });
     }
 
     IEnumerable<int> Lights()
@@ -46,7 +44,7 @@ public partial class GreySheetTest
         Daylight();
         _sun.LightEnergy = 0.9f;
         BlockType spot = _cat.Type("spotlight"), light = _cat.Type("light");
-        IEnumerable<int> Close(BlockType t, int style, Vector3 eye, Vector3 at, string name, Vector3? aim, int wide = 480, int high = 440)
+        IEnumerable<int> Close(BlockType t, int style, Vector3 eye, Vector3 at, string name, bool beam = false, int wide = 480, int high = 440)
         {
             var s = new Structure(_cat);
             for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s.Set(new Int3(x, y + 1, 1), Building.Make(s, _iron));
@@ -54,7 +52,7 @@ public partial class GreySheetTest
             s.Set(new Int3(0, 1, 0), Building.Make(s, t, rot: rot, style: style));
             Cost(t.Styles[style]);
             Show(s);
-            if (aim is { } a) Beam(new Vector3(0, 1, 0) + World(rot, a.Normalized()) * 0.35f, World(rot, a), 0.9f);
+            if (beam) Beam(new Int3(0, 1, 0), rot, style, 0.9f);
             _view.Size = new Vector2I(wide, high);
             _cam.Fov = 32f;
             _cam.LookAtFromPosition(at + eye.Normalized() * 3.1f, at, Vector3.Up);
@@ -71,7 +69,7 @@ public partial class GreySheetTest
             var row = new List<Image>();
             for (int k = 0; k < 4; k++)
             {
-                foreach (int x in Close(spot, k, eye, new Vector3(0, 0.95f, 0), beam ? null : Aims[k].Name, beam ? Aims[k].Aim : null)) yield return x;
+                foreach (int x in Close(spot, k, eye, new Vector3(0, 0.95f, 0), beam ? null : Aims[k].Name, beam)) yield return x;
                 row.Add(_shot);
             }
             rows.Add(Beside(row));
@@ -81,7 +79,7 @@ public partial class GreySheetTest
         var lamps = new List<Image>();
         foreach (var (k, name) in new[] { (0, "today's A"), (2, "new A, a ribbed panel"), (1, "today's B"), (3, "new B, a caged dome") })
         {
-            foreach (int x in Close(light, k, new Vector3(-0.8f, 0.45f, -1f), new Vector3(0, 0.95f, 0.2f), name, null)) yield return x;
+            foreach (int x in Close(light, k, new Vector3(-0.8f, 0.45f, -1f), new Vector3(0, 0.95f, 0.2f), name)) yield return x;
             lamps.Add(_shot);
         }
         Save(Beside(lamps), "greyed-lamps.png");
@@ -99,7 +97,7 @@ public partial class GreySheetTest
         };
         foreach (var q in on) hull.Set(q.At, Building.Make(hull, spot, rot: q.Rot, style: q.Style));
         Show(hull);
-        foreach (var q in on) Beam(new Vector3(q.At.X, q.At.Y, q.At.Z) + World(q.Rot, Aims[q.Style].Aim.Normalized()) * 0.35f, World(q.Rot, Aims[q.Style].Aim), 1.8f);
+        foreach (var q in on) Beam(q.At, q.Rot, q.Style, 1.8f);
         Person(new Vector3(-3.5f, -0.5f, -2.5f));
         _view.Size = new Vector2I(W, 900);
         _cam.Fov = 34f;

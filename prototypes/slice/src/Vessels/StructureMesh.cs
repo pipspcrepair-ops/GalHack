@@ -415,9 +415,9 @@ public partial class StructureMesh : Node3D
         // A spotlight's beam leaves its lens along its facing (-z), out from the hull: after the lights, which animate by index.
         foreach (var (pos, block) in spots)
         {
-            var (from, aim) = Structure.LookOf(block).Beam.Value;
-            System.Numerics.Vector3 lens = Structure.PointOf(pos, block, from) * cell, ahead = Structure.PointOf(pos, block, from + aim) * cell;
-            Vector3 at = new(lens.X, lens.Y, lens.Z), dir = (new Vector3(ahead.X, ahead.Y, ahead.Z) - at).Normalized();
+            Looks.LampBeam beam = Structure.LookOf(block).Beam;
+            Vector3 In(System.Numerics.Vector3 p) => Structure.PointOf(pos, block, p) is var q ? new Vector3(q.X, q.Y, q.Z) * cell : default;
+            Vector3 at = In(beam.Lens), dir = (In(beam.Lens + beam.Aim) - at).Normalized();
             var spot = new SpotLight3D
             {
                 Name = "Spotlight",
@@ -432,15 +432,18 @@ public partial class StructureMesh : Node3D
             AddChild(spot);
             if (_handOff) PlanetSurface.Poi.FarLights.HandOff(spot);
             spot.Position = at;
-            spot.AddChild(Shaft());
             spot.Basis = Basis.LookingAt(dir, MathF.Abs(dir.Y) > 0.9f ? Vector3.Forward : Vector3.Up);
+            spot.AddChild(new MeshInstance3D // the air its beam lights up, faint, gone within a few metres
+            {
+                Name = "Shaft", Mesh = Shaft(beam.Rim.Select(In).ToArray(), dir, ShaftLength), MaterialOverride = ShaftLook,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Transform = spot.Transform.AffineInverse(),
+            });
             _lights.Add(spot);
         }
     }
 
-    const float ShaftLength = 9f;
-
-    static readonly CylinderMesh ShaftMesh = new() { BottomRadius = 0.22f, TopRadius = ShaftLength * 0.36f, Height = ShaftLength, RadialSegments = 40, Rings = 1, CapTop = false, CapBottom = false };
+    /// <summary>How far a beam is seen in the air, m, and how much it widens on the way, m a metre.</summary>
+    const float ShaftLength = 9f, ShaftSpread = 0.36f;
 
     static readonly ShaderMaterial ShaftLook = new()
     {
@@ -448,20 +451,36 @@ public partial class StructureMesh : Node3D
         {
             Code = @"shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-varying float along;
-void vertex() { along = VERTEX.y / " + "9.0" + @" + 0.5; }
 void fragment() {
     float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
-    float fade = pow(1.0 - clamp(along, 0.0, 1.0), 2.2);
-    ALBEDO = vec3(1.0, 0.93, 0.78) * 0.11 * fade * pow(face, 1.6);
+    ALBEDO = vec3(1.0, 0.93, 0.78) * 0.11 * pow(1.0 - clamp(UV.y, 0.0, 1.0), 2.2) * pow(face, 1.6);
 }",
         },
     };
 
-    /// <summary>The air a spotlight's beam lights up, from its lens out: faint, gone within a few metres.</summary>
-    static MeshInstance3D Shaft() => new()
+    /// <summary>
+    /// The sides of a lamp's beam: from its mouth's edge (<paramref name="rim"/>, in order round it) out along <paramref name="aim"/>, its
+    /// shape kept as it widens, so it starts on its lamp whatever shape that is. UV.y: 0 at the lamp to 1 at its end.
+    /// </summary>
+    public static ArrayMesh Shaft(Vector3[] rim, Vector3 aim, float length, float spread = ShaftSpread)
     {
-        Name = "Shaft", Mesh = ShaftMesh, MaterialOverride = ShaftLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        Transform = new Transform3D(new Basis(Vector3.Right, -Mathf.Pi / 2f), new Vector3(0f, 0f, -ShaftLength / 2f)),
-    };
+        Vector3 middle = rim.Aggregate(Vector3.Zero, (a, b) => a + b) / rim.Length;
+        float wide = rim.Max(p => p.DistanceTo(middle));
+        Vector3 End(Vector3 p) => p + (aim + (p - middle) / wide * spread) * length;
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        bool round = rim.Length > 8; // a round mouth's sides are shaded smooth, a square one's flat
+        for (int i = 0; i < rim.Length; i++)
+        {
+            Vector3 a = rim[i], b = rim[(i + 1) % rim.Length], flat = (End(a) - a).Cross(b - a).Normalized();
+            void Corner(Vector3 p, Vector3 from, float along)
+            {
+                tool.SetNormal(round ? ((from - middle).Normalized() - aim * spread).Normalized() : flat);
+                tool.SetUV(new Vector2(0f, along));
+                tool.AddVertex(p);
+            }
+            foreach (var (from, along) in new[] { (a, 0f), (b, 0f), (b, 1f), (a, 0f), (b, 1f), (a, 1f) }) Corner(along > 0f ? End(from) : from, from, along);
+        }
+        return tool.Commit();
+    }
 }

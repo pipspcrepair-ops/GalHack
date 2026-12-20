@@ -12,12 +12,20 @@ namespace GalHack.Structures;
 /// </summary>
 public static partial class Looks
 {
+    /// <summary>
+    /// A lamp that shines a beam, in its type's frame: its lens's middle, the way it faces, and the edge of its mouth, in order round it.
+    /// The light leaves the lens and the beam seen in the air starts on that edge, so neither ever stands off its lamp.
+    /// </summary>
+    public sealed record LampBeam(Vector3 Lens, Vector3 Aim, Vector3[] Rim);
+
     public sealed partial class Sheet
     {
-        /// <summary>Where the look's lamp shines from and to: its lens's middle and the way it faces, in the type's frame.</summary>
-        public (Vector3 Lens, Vector3 Aim)? Beam;
+        /// <summary>The look's lamp, if it shines a beam (<see cref="LampBeam"/>).</summary>
+        public LampBeam Beam;
 
-        void Shine(Vector3 lens, Vector3 aim) => Beam = (Point(lens.X, lens.Y, lens.Z), Vector3.Normalize(Vector(aim.X, aim.Y, aim.Z)));
+        /// <summary>Its lamp's middle, the way it faces and the edge its light comes out of, in order round it.</summary>
+        void Shine(Vector3 lens, Vector3 aim, IEnumerable<Vector3> rim) =>
+            Beam = new LampBeam(Point(lens.X, lens.Y, lens.Z), Vector3.Normalize(Vector(aim.X, aim.Y, aim.Z)), rim.Select(p => Point(p.X, p.Y, p.Z)).ToArray());
 
         /// <summary>A hoop round an axis any way it lies: from <paramref name="back"/> to <paramref name="front"/> along it from a point, between two radii.</summary>
         void Hoop(Vector3 at, Vector3 aim, float r0, float r1, float back, float front, uint col, int n = 24)
@@ -41,9 +49,9 @@ public static partial class Looks
         /// <summary>A round lamp's face: its bezel standing <paramref name="deep"/> out round a lens, the glass a shallow dome, two guard bars across.</summary>
         void Lamp(Vector3 at, Vector3 aim, float lens, float rim, float deep, uint bezel)
         {
-            Shine(at + aim * deep * 0.45f, aim);
             Hoop(at, aim, lens, rim, 0f, deep, bezel);
             Vector3 u = Vector3.Normalize(Vector3.Cross(aim, MathF.Abs(aim.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX)), v = Vector3.Cross(aim, u);
+            Shine(at + aim * deep * 0.45f, aim, Enumerable.Range(0, 32).Select(i => at + aim * deep + (u * MathF.Cos(MathF.Tau * i / 32) + v * MathF.Sin(MathF.Tau * i / 32)) * lens));
             Hull(LAMP, true, Enumerable.Range(0, 24).SelectMany(i => new[] { (lens, 0f), (lens * 0.75f, deep * 0.45f) }.Select(k =>
                 at + aim * k.Item2 + (u * MathF.Cos(MathF.Tau * i / 24) + v * MathF.Sin(MathF.Tau * i / 24)) * k.Item1)).ToArray());
             Finely(() =>
@@ -107,7 +115,7 @@ public static partial class Looks
             Vector3 c = new(0.565f, 0.4f, 0.565f);
             Vector3 P(float a, float b, float t) => c + u * a + v * b + n * t;
             Vector3[] Slab(float a0, float b0, float a1, float b1, float t0, float t1) => new[] { t0, t1 }.SelectMany(t => new[] { P(a0, b0, t), P(a1, b0, t), P(a1, b1, t), P(a0, b1, t) }).ToArray();
-            Shine(P(0, 0, 0.02f), n);
+            Shine(P(0, 0, 0.02f), n, new[] { P(-0.35f, -0.21f, 0.05f), P(0.35f, -0.21f, 0.05f), P(0.35f, 0.21f, 0.05f), P(-0.35f, 0.21f, 0.05f) });
             Hull(DK, new[] { 0f, 0.05f }.SelectMany(y => new[] { new Vector3(0.1f, y, 0.1f), new Vector3(0.62f, y, 0.1f), new Vector3(0.62f, y, 0.3f), new Vector3(0.3f, y, 0.62f), new Vector3(0.1f, y, 0.62f) }).ToArray());
             Strut(new Vector3(0.36f, 0.09f, 0.36f), P(0, -0.06f, -0.14f), 0.1f, 0.08f, MID, 12);
             Hull(HOUSE, Slab(-0.38f, -0.25f, 0.38f, 0.25f, -0.06f, 0f).Concat(Slab(-0.3f, -0.17f, 0.3f, 0.17f, -0.16f, -0.16f)).ToArray());

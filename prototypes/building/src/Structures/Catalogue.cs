@@ -384,7 +384,7 @@ public sealed class BlockType
     /// <summary>An exterior spotlight: a lamp throwing a beam outward from the hull, switched apart from the lights inside.</summary>
     public bool IsSpotlight => Function == "spotlight";
     /// <summary>Where a spotlight's beam leaves it (its lens's middle, box units) and the way it goes, as its look draws them.</summary>
-    public (Vector3 Lens, Vector3 Aim)? Beam;
+    public Looks.LampBeam Beam;
     /// <summary>A lamp: a light or a spotlight.</summary>
     public bool IsLamp => IsLight || IsSpotlight;
     public bool IsTurret => Function == "turret";

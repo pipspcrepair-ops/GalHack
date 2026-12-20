@@ -92,7 +92,7 @@ public static partial class Looks
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
 
     /// <summary>A look's parts and detail for a type, and what each side it draws shows (<see cref="Sheet.Face"/>), its sheet front set on <paramref name="front"/>; a living fitting's in one of its forms (<see cref="Joins"/>).</summary>
-    public static (List<Part> Parts, List<Part> Detail, Dictionary<Dir, string> Sides, (Vector3 Lens, Vector3 Aim)? Beam) Make(string look, BlockType t, Dir front, int form = 0)
+    public static (List<Part> Parts, List<Part> Detail, Dictionary<Dir, string> Sides, LampBeam Beam) Make(string look, BlockType t, Dir front, int form = 0)
     {
         Look l = All.TryGetValue(look, out Look device) ? device : Living[look];
         var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even) { Form = form };
