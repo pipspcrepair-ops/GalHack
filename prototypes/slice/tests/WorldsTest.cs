@@ -366,13 +366,12 @@ public partial class WorldsTest : Node
     }
 
     /// <summary>
-    /// The lights (but suns) and meshes a viewport draws: a world's own and its cabins', never an offscreen view's held in it, nor a
-    /// screen's own glass and bezel, which keep their materials (SkyLit leaves them: the bezel lights up through its own in use).
+    /// The lights (but suns) and meshes a viewport draws: a world's own and its cabins', never an offscreen view's held in it.
     /// </summary>
     static IEnumerable<Node> Drawn(Node n, bool top = true)
     {
         if (!top && n is Viewport and not OwnWorld) yield break;
-        if (n is Light3D and not DirectionalLight3D || n is GeometryInstance3D && n.GetParent() is not DiegeticUi.Screens.WorldScreen) yield return n;
+        if (n is Light3D and not DirectionalLight3D || n is GeometryInstance3D) yield return n;
         foreach (Node k in n.GetChildren())
             foreach (Node d in Drawn(k, false)) yield return d;
     }

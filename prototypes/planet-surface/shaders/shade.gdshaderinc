@@ -8,6 +8,8 @@
 // specular) with the shade applied to the sun alone, and sets far_sun in its fragment():
 //     far_sun = far_lit(world position, CAMERA_POSITION_WORLD);
 
+#include "res://shaders/lamps.gdshaderinc"
+
 uniform sampler2D shade_map : filter_linear, repeat_disable;
 uniform vec4 shade_rect = vec4(0.0, 0.0, 0.0, 0.0);     // x0, z0, side (0: none)
 uniform vec4 shade_sun = vec4(0.0, 1.0, 0.0, 1.0);     // toward the sun (unit), and its rise (a tangent)
@@ -40,6 +42,7 @@ void light() {
 	float att = ATTENUATION;
 	// The far shade is the sun's: not the moon's or a lamp's.
 	if (LIGHT_IS_DIRECTIONAL && dot(LIGHT, shade_sun.xyz) > 0.98) att = min(att, far_sun);
+	if (!LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += LAMP_BOUNCE / PI * att * LIGHT_COLOR;
 	if (cndl > 0.0 && att > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
 		float cndv = max(dot(NORMAL, VIEW), 1e-4);
