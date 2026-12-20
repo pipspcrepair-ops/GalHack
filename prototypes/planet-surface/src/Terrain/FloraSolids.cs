@@ -75,7 +75,7 @@ public sealed class FloraSolidRules
         Basis lean = new Basis(new Quaternion(Vector3.Up, axis)) * turn;
         float mass = plant.TrunkHeight / rule.Trunk.Height * Mathf.Pow(plant.TrunkRadius / rule.Trunk.Radius, 2f);
         int wood = rule.Wood > 0 ? Math.Max(1, Mathf.RoundToInt(rule.Wood * Math.Clamp(mass, 0.5f, 3f))) : 0;
-        solid = new FloraSolid(id, kind, true, foot + axis * (height * 0.5f), lean.Orthonormalized(), new Vector3(radius, height * 0.5f, radius), wood, plant.Index, root: foot);
+        solid = new FloraSolid(id, kind, true, foot + axis * (height * 0.5f), lean.Orthonormalized(), new Vector3(radius, height * 0.5f, radius), wood, plant.Index, scale: scale, root: foot);
         return true;
     }
 
@@ -120,7 +120,7 @@ public sealed class FloraSolidRules
             if (length < 0.02f) continue;
             along /= length;
             Basis basis = along.Y < -0.999f ? new Basis(Vector3.Right, Mathf.Pi) : new Basis(new Quaternion(Vector3.Up, along));
-            into.Add(new FloraSolid(id, kind, true, (a + b) * 0.5f, basis.Orthonormalized(), new Vector3(c.Radius * scale, length * 0.5f, c.Radius * scale), first ? main.Wood : 0, plant.Index, root: foot));
+            into.Add(new FloraSolid(id, kind, true, (a + b) * 0.5f, basis.Orthonormalized(), new Vector3(c.Radius * scale, length * 0.5f, c.Radius * scale), first ? main.Wood : 0, plant.Index, scale: scale, root: foot));
             first = false;
         }
         if (first) into.Add(main);
@@ -180,7 +180,7 @@ public readonly struct FloraSolid
     /// <summary>The species it is in the world's herbarium, or -1 for a rock.</summary>
     public readonly int Plant;
 
-    /// <summary>A canopy hull: which near mesh of the species (variant), which hull of it (part, 0 up), and the tree's scale. Part is -1 for trunks and boulders.</summary>
+    /// <summary>A canopy hull: which near mesh of the species (variant), which hull of it (part, 0 up). Part is -1 for trunks and boulders. And the plant's scale (1 where it has no species).</summary>
     public readonly int Variant, Part;
     public readonly float Scale;
     public bool IsCanopy => Part >= 0;

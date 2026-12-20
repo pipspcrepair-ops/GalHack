@@ -389,7 +389,8 @@ public partial class Game
     /// <summary>
     /// Standing in a working cryopod on a structure of ours that has power to give heals a hurt sleeper gradually (owner, 15 Dec: "cryo
     /// pod healing requires us to stand in the pod and it gradually heals us"): its heal a second, by the share of the structure's draw
-    /// met, while the pod draws its power from the structure's capacitors like any device (power.json "healing"). Unpowered or dead, it
+    /// met, while the pod draws its power from the structure's capacitors like any device (power.json "healing") and steam jets from its
+    /// sides (<see cref="CryoPod.Heals"/>). Unpowered or dead, it
     /// heals nothing; starving, healing doesn't work (<see cref="Vitals.Heal"/>), and the pod draws nothing.
     /// </summary>
     void PodHeal(Sleeper s, CryoPod pod, float dt)
@@ -398,7 +399,9 @@ public partial class Game
         if (pod is not { Alive: true } || !pod.Vessel.IsPlayers || !pod.Vessel.Powered) return;
         Vessel v = pod.Vessel;
         BlockType t = v.Structure.TypeOf(pod.Block);
-        if (t.Heal > 0 && s.Suit.Vitals.Heal(t.Heal * dt * v.Power.Supply) > 0) v.Healing(pod.Cell);
+        if (t.Heal <= 0 || s.Suit.Vitals.Heal(t.Heal * dt * v.Power.Supply) <= 0) return;
+        v.Healing(pod.Cell);
+        pod.Heals();
     }
 
     /// <summary>
@@ -432,7 +435,7 @@ public partial class Game
         if (!s.Down) return false;
         if (Choices(s).FirstOrDefault(p => p.Take(_sleepers, BodyShape)) is not CryoPod pod)
         {
-            GD.PushError($"no pod of theirs in this star system takes them (home {s.Respawn.Home?.ToString() ?? "none"}, start {s.Respawn.Start}; a pod in another system is a jump away, T2.8a); nobody wakes");
+            GD.PushError($"no pod of theirs in this star system takes them (home {s.Respawn.Home?.ToString() ?? "none"}, start {s.Respawn.Start}; a pod in another system is a jump away, T2.8a); nobody wakes. {Refusals(s)}");
             return false;
         }
         SurfaceZone from = s.Body.Zone, to = pod.World;
@@ -449,6 +452,15 @@ public partial class Game
         s.Suit.Sim.Revive();
         s.Down = false;
         return true;
+    }
+
+    /// <summary>Why each pod that could take a sleeper doesn't (<see cref="CryoPod.Refusal"/>), and how their start pod stands if it is no choice.</summary>
+    string Refusals(Sleeper s)
+    {
+        var choices = Choices(s).ToList();
+        string each = choices.Count == 0 ? "No pod to choose from" : string.Join("; ", choices.Select(p => $"{p.Id} in {p.Vessel.Name}: {p.Refusal(_sleepers, BodyShape) ?? "takes them now"}"));
+        return Pod(s.Respawn.Start) is CryoPod start && !choices.Contains(start)
+            ? $"{each}; their start pod is in {start.World.Name}, on {start.Vessel.Name}{(start.Vessel.IsPlayers ? "" : ", not ours")}{(start.Alive ? "" : start.Block.Broken ? ", broken" : ", dead")}" : each;
     }
 
     // ---- Creatures' bodies ---------------------------------------------------------------------

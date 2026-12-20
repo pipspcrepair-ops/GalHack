@@ -84,7 +84,7 @@ public sealed class Bunker
         int[] pods = BuriedPlan.Pods;
         for (int slot = 0; slot < pods.Length; slot++)
         {
-            var cell = new Int3(pods[slot], 1, BuriedPlan.PodZ);
+            var cell = new Int3(pods[slot], 1, BuriedPlan.PodFront);
             if (!Ruin.Pods.TryGetValue(cell, out CryoPod pod)) throw new InvalidOperationException($"the bunker's blueprint has no cryopod at {cell}");
             pod.Name = $"Cryopod {slot + 1}";
             pod.InRow(slot);

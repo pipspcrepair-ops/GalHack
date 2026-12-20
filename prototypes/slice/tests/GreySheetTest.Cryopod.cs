@@ -37,7 +37,7 @@ public partial class GreySheetTest
     /// side cut away at the body's flank. Only the pieces there as it stands count. Prints and checks, in metres: the least gap from the
     /// body to the pod on each side (left and right as seen from the front, back, front, over the head) and under
     /// the feet (it stands on the pad: none); the step-in sill (the highest piece under 30 cm reaching the mouth); every piece inside
-    /// the 1x3x1 box; and how deep any two of the pod's own pieces pass into each other (none may; touching is 0). A gap is the
+    /// the 1x3x1 at the back of its 1x3x2 box; and how deep any two of the pod's own pieces pass into each other (none may; touching is 0). A gap is the
     /// widest of the separating axes tried between two convex pieces, so the true gap is never less.
     /// </summary>
     IEnumerable<int> Fit(BlockType pod, string state, BlockFlags flags)
@@ -62,15 +62,18 @@ public partial class GreySheetTest
         N.Vector3 lo = cells.Aggregate(N.Vector3.Min) - new N.Vector3(0.5f), hi = cells.Aggregate(N.Vector3.Max) + new N.Vector3(0.5f);
         float floor = lo.Y;
 
-        // The pad: the highest piece under 30 cm; the body stands on its middle.
+        // The pad: the highest piece under 30 cm lying under the middle of its back cells, where a body stands (not the shut lid's rail); the body stands on its middle.
         var low = originals.Select(p => (Lo: N.Vector3.Min(M(p.Min), M(p.Max)), Hi: N.Vector3.Max(M(p.Min), M(p.Max)))).Where(b => b.Hi.Y - floor < 0.3f).ToList();
-        var pad = low.OrderByDescending(b => b.Hi.Y).First();
+        N.Vector3 under = (lo + hi) * 0.5f - s.PointOf(anchor, block, look.Front.Value.Normal() * 0.25f) * s.Grid.CellSize + s.PointOf(anchor, block, N.Vector3.Zero) * s.Grid.CellSize;
+        var pad = low.Where(b => b.Lo.X < under.X && b.Hi.X > under.X && b.Lo.Z < under.Z && b.Hi.Z > under.Z).OrderByDescending(b => b.Hi.Y).First();
         var spot = (pad.Lo + pad.Hi) * 0.5f;
         float stands = pad.Hi.Y - floor;
         // The sill: the highest piece under 30 cm that reaches the mouth (the front face: the look's front turned into the world).
         N.Vector3 front = s.PointOf(anchor, block, look.Front.Value.Normal() * 0.5f) * s.Grid.CellSize - s.PointOf(anchor, block, N.Vector3.Zero) * s.Grid.CellSize;
         front = N.Vector3.Normalize(front);
-        float mouth = N.Vector3.Dot(front, (lo + hi) * 0.5f) + 0.5f * MathF.Abs(N.Vector3.Dot(front, hi - lo));
+        // The pod stands in its back cells; the ones before them are its way out, empty.
+        float mouth = N.Vector3.Dot(front, (lo + hi) * 0.5f) - 0.5f * MathF.Abs(N.Vector3.Dot(front, hi - lo)) + s.Grid.CellSize;
+        float past = pieces.SelectMany(c => c.Points).Max(v => N.Vector3.Dot(front, v)) - mouth;
         float sill = low.Where(b => MathF.Max(N.Vector3.Dot(front, b.Lo), N.Vector3.Dot(front, b.Hi)) > mouth - 0.01f).Max(b => b.Hi.Y) - floor;
 
         Show(s);
@@ -123,7 +126,7 @@ public partial class GreySheetTest
         Check(sides.Take(5).All(k => gaps[k] > 0.005f), $"{name}: the standing body clears every piece round it and over it by more than 5 mm ({numbers})");
         Check(MathF.Abs(gaps["under feet"]) <= 0.002f, $"{name}: the body stands on its pad, its soles on it within 2 mm (under feet {gaps["under feet"]:F4} m)");
         Check(deepest >= -0.0005f, $"{name}: no two of its {pieces.Count} pieces pass into each other (deepest {-deepest * 1000:F1} mm{worst})");
-        Check(outside <= 0.0005f, $"{name}: every piece inside its 1x3x1 box (farthest out {MathF.Max(outside, 0f) * 1000:F1} mm)");
+        Check(MathF.Max(outside, past) <= 0.0005f, $"{name}: every piece inside the 1x3x1 at its back (farthest out {MathF.Max(MathF.Max(outside, past), 0f) * 1000:F1} mm)");
 
         // The sheet: the front on the left, on the right the side cut away just outside the body's left flank (as seen from the front).
         var halves = new List<Image>();

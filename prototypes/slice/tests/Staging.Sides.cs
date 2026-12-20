@@ -230,7 +230,7 @@ public sealed partial class Staging
             for (int z = 0; z < 12; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         s.SetCore(new Int3(11, 1, 11), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
         int turn = Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.PosY) == Dir.PosY && Orientations.ToWorld(r, pod.Front ?? Dir.NegZ) == Dir.NegX);
-        Int3 whole = new(7, 1, 5), hurt = new(7, 1, 8);
+        Int3 whole = new(6, 1, 5), hurt = new(6, 1, 8); // (their front cells: the pods stand at x 7)
         s.Set(whole, Building.Make(s, pod, rot: turn));
         Block worn = Building.Make(s, pod, rot: turn);
         worn.Hp = (ushort)(worn.Hp * 0.4f);

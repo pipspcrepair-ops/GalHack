@@ -22,8 +22,11 @@ namespace Slice.Start;
 /// </summary>
 public partial class CryoPod : Node3D
 {
-    /// <summary>How far out of its front a body steps out of it, m.</summary>
-    const float Out = 1.2f;
+    /// <summary>
+    /// How far out of its middle a body steps out of it, m: clear of it, and within the cell before it, its own (a body 0.35 m round ends
+    /// 5 cm short of whatever stands past that cell).
+    /// </summary>
+    const float Out = 1.1f;
 
     /// <summary>Its ID, what a sleeper's respawn choices hold: its block's own (<see cref="Vessel.BlockId"/>).</summary>
     public PodId Id { get; private set; }
@@ -45,8 +48,8 @@ public partial class CryoPod : Node3D
     N.Vector3 _stand, _front, _up, _ahead, _face;
 
     /// <summary>
-    /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at its
-    /// block's bottom middle, facing out of the block's front (only <see cref="Vessel.Pods"/> makes one).
+    /// The pod of the cryopod block anchored at <paramref name="cell"/> on a structure, set under its node <paramref name="at"/> at the
+    /// bottom middle of its back cells, the pod itself (the front ones are its way out, its own and empty), facing out of the block's front (only <see cref="Vessel.Pods"/> makes one).
     /// </summary>
     public static CryoPod On(Vessel v, Int3 cell, PodId id, Node3D at)
     {
@@ -54,7 +57,8 @@ public partial class CryoPod : Node3D
         s.TryGet(cell, out Block b);
         Mat3 turn = Orientations.Matrix(b.Rot);
         N.Vector3 up = turn.Apply(N.Vector3.UnitY), front = turn.Apply((s.LookOf(b).Front ?? Dir.NegZ).Normal());
-        N.Vector3 foot = s.PointOf(cell, b, new N.Vector3(0f, -0.5f, 0f)) * s.Grid.CellSize;
+        float before = (s.TypeOf(b).Size[(s.LookOf(b).Front ?? Dir.NegZ).Axis()] - 1) / 2f; // from its back cells' middle to its block's
+        N.Vector3 foot = (s.PointOf(cell, b, new N.Vector3(0f, -0.5f, 0f)) - front * before) * s.Grid.CellSize;
         var pod = new CryoPod
         {
             Name = "Cryopod", Vessel = v, Cell = cell, Id = id,
@@ -107,11 +111,25 @@ public partial class CryoPod : Node3D
     /// (<see cref="WayOut"/>: a block, a body) makes it refuse, as a seat refuses a body it can't hold, so it never takes a body it can't
     /// let out again; and the open ground's search for room (<see cref="Placement.Spot"/>) never stands in for it.
     /// </summary>
-    public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
+    public bool Take(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape) => Refusal(sleepers, shape) == null;
+
+    /// <summary>Why it can't take a body of this shape now (<see cref="Take"/>), and what is in the way; null when it takes it.</summary>
+    public string Refusal(IEnumerable<Sleeper> sleepers, GalHack.Physics.StuckShape shape)
     {
-        if (Busy(sleepers)) return false;
+        if (Busy(sleepers)) return "a sleeper is in it or just before it";
         SetOut();
-        return Clear(Stand, shape) && WayOut(shape);
+        if (!Clear(Stand, shape)) return $"in its stand: {InWayAt(Stand, shape)}";
+        return Blocked(shape) is Vector3 at ? $"in its way out: {InWayAt(at, shape)}" : null;
+    }
+
+    /// <summary>What a body of this shape with its feet here overlaps (<see cref="Clear"/>), by name and place, for a refusal's account.</summary>
+    string InWayAt(Vector3 feet, GalHack.Physics.StuckShape shape)
+    {
+        var (capsule, at) = Body(feet, shape);
+        var names = World.Query.Overlaps(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(h =>
+            h["collider"].AsGodotObject() is Node n ? $"{n.GetParent()?.Name}/{n.Name} shape {h["shape"]}" : $"body {h["rid"].AsRid().Id} shape {h["shape"]} at {PhysicsServer3D.BodyGetState(h["rid"].AsRid(), PhysicsServer3D.BodyState.Transform).AsTransform3D().Origin}");
+        var touch = World.Query.Collide(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(p => Vessel.Body.ToLocal(p.ToNumerics()).ToString("F2"));
+        return $"{string.Join(", ", names)}; touching at {string.Join(" ", touch)} in its structure's frame, the feet at {Vessel.Body.ToLocal(feet.ToNumerics()):F2}";
     }
 
     /// <summary>
@@ -131,11 +149,14 @@ public partial class CryoPod : Node3D
     /// the pod stands, overlaps nothing (<see cref="Clear"/>) just out of its face, at its step, nor anywhere between (no more than its own
     /// radius apart). A body is set down at the step, not walked there, so a thin wall against the pod must stop it here.
     /// </summary>
-    bool WayOut(GalHack.Physics.StuckShape shape)
+    bool WayOut(GalHack.Physics.StuckShape shape) => Blocked(shape) == null;
+
+    /// <summary>The first place (feet, in the world) on the way out of it where a body of this shape overlaps something (<see cref="WayOut"/>), or null.</summary>
+    Vector3? Blocked(GalHack.Physics.StuckShape shape)
     {
         float back = Out - Vessel.Structure.Grid.CellSize / 2f - shape.Radius - 0.01f; // from its step to just out of its face
         int parts = System.Math.Max(1, Mathf.CeilToInt(back / shape.Radius));
-        return Enumerable.Range(0, parts + 1).All(i => Clear(Vessel.ToWorld(Outside - _ahead * (back * i / parts)), shape));
+        return Enumerable.Range(0, parts + 1).Select(i => (Vector3?)Vessel.ToWorld(Outside - _ahead * (back * i / parts))).FirstOrDefault(at => !Clear(at.Value, shape));
     }
 
     /// <summary>
@@ -164,9 +185,12 @@ public partial class CryoPod : Node3D
         return In(mid) || In(mid + new Vector3(r, 0f, 0f)) || In(mid - new Vector3(r, 0f, 0f)) || In(mid + new Vector3(0f, 0f, r)) || In(mid - new Vector3(0f, 0f, r));
     }
 
-    /// <summary>A point lies inside its block's box (the cells it fills on its structure).</summary>
-    public bool In(Vector3 p) =>
-        Vessel.Structure.TryGetBlock(StructureBridge.CellAt(Vessel.Structure, Vessel.Body.ToLocal(p.ToNumerics())), out Int3 anchor, out _) && anchor == Cell;
+    /// <summary>A point lies inside the pod: in its block's cells on its structure, behind its front face (the cells before that are its way out).</summary>
+    public bool In(Vector3 p)
+    {
+        N.Vector3 at = Vessel.Body.ToLocal(p.ToNumerics());
+        return Vessel.Structure.TryGetBlock(StructureBridge.CellAt(Vessel.Structure, at), out Int3 anchor, out _) && anchor == Cell && N.Vector3.Dot(at - _face, _ahead) <= 0f;
+    }
 
     /// <summary>
     /// A body of this shape with its feet here, standing as the pod stands (along its <see cref="Up"/>), overlaps nothing it collides
@@ -174,9 +198,16 @@ public partial class CryoPod : Node3D
     /// </summary>
     public bool Clear(Vector3 feet, GalHack.Physics.StuckShape shape)
     {
+        var (capsule, at) = Body(feet, shape);
+        return !World.Query.Touches(capsule, at, GalHack.Physics.Engine.Mask.Stand);
+    }
+
+    /// <summary>A body of this shape as a capsule, its feet here, standing as the pod stands.</summary>
+    (CapsuleShape3D Capsule, Transform3D At) Body(Vector3 feet, GalHack.Physics.StuckShape shape)
+    {
         Vector3 up = Up;
-        return !World.Query.Touches(new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
-            new Transform3D(new Basis(new Quaternion(Vector3.Up, up)), feet + up * (shape.Height / 2f + 0.01f)), GalHack.Physics.Engine.Mask.Stand);
+        return (new CapsuleShape3D { Radius = shape.Radius, Height = shape.Height },
+            new Transform3D(new Basis(new Quaternion(Vector3.Up, up)), feet + up * (shape.Height / 2f + 0.01f)));
     }
 
     /// <summary>A body with its feet here stands in it: half a metre up its <see cref="Up"/> from them lies in its box.</summary>
@@ -304,6 +335,7 @@ public partial class CryoPod : Node3D
     {
         if (!IsInstanceValid(Vessel?.Node) || !Vessel.Structure.TryGet(Cell, out Block b)) return;
         float dt = (float)delta;
+        Steam();
         if (_lid == _lidTo && b.Open != _lid > 0.5f) _lid = _lidTo = b.Open ? 1f : 0f; // (set open or shut by something else: a blueprint, the build tool)
         bool inWay = InWay();
         if (_used && _lidTo > 0.5f && _lid >= 1f)

@@ -469,26 +469,36 @@ public partial class RespawnTest : FocusScene
         double hurt = _b.Suit.Sim.Data.Vitals.Health.Max * 0.4;
         GalHack.Structures.BlockType t = v.Structure.TypeOf(v.Structure.TryGet(pod.Cell, out GalHack.Structures.Block b) ? b : default);
         double Stored() => v.Power.ChargeMJ + v.Power.FuelUnits * v.Power.Rules.FuelUnitMJ;
+        // Its steam: its jets blowing, on how many of the ticks stayed (past the first few, as it starts and stops).
+        bool Steam(CryoPod p) => p.Steaming && p.GetChildren().OfType<CpuParticles3D>().Count(j => j.Emitting) == 2;
+        int steamed = 0;
         // Over n ticks with B's feet at a spot, hurt: health gained a second, energy spent a second (MW), seconds.
         (double Gained, double Spent, double Seconds) result = default;
-        IEnumerable<int> Stay(Vector3 at, int n)
+        IEnumerable<int> Stay(Vector3 at, int n, bool full = false)
         {
+            steamed = 0;
             _b.Body.PlaceOutside(at.ToNumerics());
             foreach (int x in Ticks(5)) yield return x;
-            _b.Suit.Vitals.Health = hurt;
+            _b.Suit.Vitals.Health = full ? _b.Suit.Sim.Data.Vitals.Health.Max : hurt;
             double h0 = _b.Suit.Vitals.Health, c0 = Stored(), t0 = _game.Clock;
             for (int i = 0; i < n; i++)
             {
                 _b.Suit.Vitals.Oxygen = _b.Suit.Sim.OxygenCapacity;
+                if (full) _b.Suit.Vitals.Health = _b.Suit.Sim.Data.Vitals.Health.Max; // (kept full: what they lose to the air is healed back, a puff at a time)
                 yield return 0;
+                if (i >= 10 && _game.Bunker.Pods.Any(Steam)) steamed++;
             }
             double secs = _game.Clock - t0;
             result = ((_b.Suit.Vitals.Health - h0) / secs, (c0 - Stored()) / secs, secs);
         }
         foreach (int x in Stay(_game.Bunker.BeforeDoor, 120)) yield return x;
         var idle = result;
+        int outside = steamed;
         foreach (int x in Stay(pod.Stand, 120)) yield return x;
         var heal = result;
+        int healing = steamed;
+        foreach (int x in Stay(pod.Stand, 60, full: true)) yield return x;
+        int atFull = steamed;
         double gain = heal.Gained - idle.Gained, extra = heal.Spent - idle.Spent, draw = -t.Power;
         Check(gain > t.Heal * 0.7 && gain < t.Heal * 1.3 && extra > draw * 0.7 && extra < draw * 1.3,
             $"hurt, standing in their working pod, B heals gradually while the bunker's stored energy falls by the pod's draw ({gain:F2} health a second over {idle.Gained:F2} out of it, {t.Heal:F1} asked, over {heal.Seconds:F2} s; {extra * 1000:F2} kW over the bunker's {idle.Spent * 1000:F2} kW, the pod's {draw * 1000:F2} kW; stored {Stored():F3} MJ)");
@@ -496,7 +506,16 @@ public partial class RespawnTest : FocusScene
         v.PowerOn = false;
         foreach (int x in Stay(pod.Stand, 60)) yield return x;
         var off = result;
+        int unpowered = steamed;
         v.PowerOn = true;
+        v.Structure.TryGet(pod.Cell, out GalHack.Structures.Block sound);
+        v.Structure.SetHp(pod.Cell, 1);
+        bool broke = !pod.Alive;
+        foreach (int x in Stay(pod.Stand, 60)) yield return x;
+        int broken = steamed;
+        v.Structure.SetHp(pod.Cell, sound.Hp);
+        Check(healing == 110 && outside == 0 && atFull == 0 && unpowered == 0 && broke && broken == 0 && pod.Alive,
+            $"steam jets from both sides of B's pod all the while it heals them ({healing} of 110 ticks), and none with them out of it ({outside}), at full health ({atFull}), with the bunker switched off ({unpowered}) or the pod {(broke ? "broken" : "still sound")} ({broken})");
         (double Gained, double Spent, double Seconds) inDead = (double.NaN, 0, 0);
         if (dead != null)
         {
@@ -718,8 +737,8 @@ public partial class RespawnTest : FocusScene
     /// wreck lies and as a base stands (fixed, the world's gravity on its deck, <see cref="Slice.Vessels.Vessel.SpawnGroundWreck"/>,
     /// <see cref="Slice.Vessels.Vessel.SpawnBase"/>), and as a ship landed with its core's gravity off and on. Each time the pod takes a
     /// big, a typical and a small body standing as it stands, and refuses with something fixed in its stand and with another sleeper in
-    /// it; B held in it stays at its stand, still, till B's legs move, and is set down out of its front; with its lid shut, or a block or
-    /// a thin wall panel before it, B stays held (and the pod refuses a body), till it is opened or taken away; a free body on its deck keeps its
+    /// it; B held in it stays at its stand, still, till B's legs move, and is set down out of its front; nothing is built in the cells before it,
+    /// its own; with its lid shut, or something fixed before it, B stays held (and the pod refuses a body), till it is opened or taken away; a free body on its deck keeps its
     /// gravity's up; A sits in its chair leaning with it and stands up to their gravity's up; and, flagged home, A dies and wakes in it in
     /// a big, a small and a typical body, held standing as it stands, at its stand, heals in it from hurt to full at its full rate with its
     /// lid open, never leaving its stand, and steps out of its front with a step (PLANNING, 16 Dec: a pod holds its body still, as a seat
@@ -767,7 +786,7 @@ public partial class RespawnTest : FocusScene
             N.Quaternion headed = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, heading);
             s.TryGet(cell, out S.Block podBlock);
             N.Vector3 podAhead = S.Orientations.Matrix(podBlock.Rot).Apply(S.Dirs.Normal(s.LookOf(podBlock).Front ?? S.Dir.NegZ)), podFront = N.Vector3.Transform(podAhead, headed);
-            S.Int3 before = cell + new S.Int3((int)MathF.Round(podAhead.X), (int)MathF.Round(podAhead.Y), (int)MathF.Round(podAhead.Z)); // the cell its step is in
+            S.Int3 before = cell + new S.Int3((int)MathF.Round(podAhead.X), (int)MathF.Round(podAhead.Y), (int)MathF.Round(podAhead.Z)); // the cell past its front ones
             N.Vector3 axis = tilt >= 20f ? N.Vector3.Normalize(N.Vector3.Cross(N.Vector3.UnitY, podFront with { Y = 0f })) : new N.Vector3(MathF.Cos(way), 0f, MathF.Sin(way));
             N.Quaternion turn = N.Quaternion.CreateFromAxisAngle(axis, Mathf.DegToRad(tilt)) * headed;
             float ground = Enumerable.Range(0, 121).Max(i => world.Grounds.Natural(spot.X + i % 11 - 5f, spot.Z + i / 11 - 5f));
@@ -835,16 +854,35 @@ public partial class RespawnTest : FocusScene
             Check(bHeld && bDrift < 0.01f && bClear && _b.Body.HeldIn == null,
                 $"B held in the pod {where}, its lid open, stays at its stand till B's legs move, then steps out of its front ({bDrift:F3} m off its stand at most over a second, {(bHeld ? "held" : "let go")}; stepped, {bOut}, {(_b.Body.HeldIn == null ? "let go" : "still held")})");
 
-            // A block in its way out, filling the cell before it or a thin wall panel against its face: B held in it can't step out through it and
-            // stays at its stand, and the pod refuses a body (respawn never wakes anyone in a pod nobody can leave); taken away, both work again.
+            // The cells before it are its own (owner, 18 Dec: "anything placed in future can't be placed in front of it"): a block and a thin wall
+            // panel are refused in each, and a wall just past them leaves its way out clear.
             S.ShapeDef thin = cat.Shape("panel");
-            int against = Enumerable.Range(0, 24).First(r => N.Vector3.Dot(S.Orientations.Matrix(r).Apply(-N.Vector3.UnitY), -podAhead) > 0.99f); // its slab on the pod's side
-            foreach (var (what, wall) in new[] { ("a block", S.Building.Make(v.Structure, cat.Type("iron-plated"))), ("a wall panel", S.Building.Make(v.Structure, cat.Type("iron-plated"), thin, against)) })
+            S.Block solid = S.Building.Make(v.Structure, cat.Type("iron-plated"));
+            S.Block[] walls = { solid, S.Building.Make(v.Structure, cat.Type("iron-plated"), thin, Enumerable.Range(0, 24).First(r => N.Vector3.Dot(S.Orientations.Matrix(r).Apply(-N.Vector3.UnitY), -podAhead) > 0.99f)) }; // its slab on the pod's side
+            S.Int3 stepCell = PhysicsSandbox.Bridges.StructureBridge.CellAt(v.Structure, v.Body.ToLocal((pod.Step + pod.Up * 0.5f).ToNumerics())); // the lowest of them: where its step ends
+            var refusals = walls.SelectMany(w => Enumerable.Range(0, 3).Select(y => _game.Builder.Restore(v, stepCell + S.Int3.UnitY * y, w, v.Structure.MaxHp(w)))).ToList();
+            StandAgain();
+            foreach (int x in Ticks(2)) yield return x;
+            bool itsOwn = v.Pods.GetValueOrDefault(cell) == pod;
+            var past = Enumerable.Range(0, 3).Select(y => before + S.Int3.UnitY * y).ToList();
+            List<string> walled = past.Select(c => _game.Builder.Restore(v, c, solid, v.Structure.MaxHp(solid))).ToList();
+            StandAgain();
+            _b.Body.PlaceOutside(_game.Bunker.BeforeDoor.ToNumerics());
+            foreach (int x in Ticks(5)) yield return x;
+            bool takesWalled = pod.Take(_game.Sleepers, bodies[0].Shape);
+            for (int y = past.Count - 1; y >= 0; y--) _game.Builder.Remove(v, past[y]); // from the top: nothing left hanging
+            StandAgain();
+            foreach (int x in Ticks(5)) yield return x;
+            Check(refusals.All(r => r == "OCCUPIED") && itsOwn && walled.All(w => w == null) && takesWalled,
+                $"nothing is built in the cells before the pod {where}, its own, a block or a wall panel ({string.Join(", ", refusals.Select(r => r ?? "built").Distinct())}); a wall just past them leaves its way out clear for the biggest body ({string.Join(", ", walled.Select(w => w ?? "built").Distinct())}, {(takesWalled ? "taken" : "refused")})");
+
+            // Something fixed in its way out: B held in it can't step out through it and stays at their stand, and the pod refuses a body
+            // (respawn never wakes anyone in a pod nobody can leave); taken away, both work again.
             {
                 _b.Body.StandIn(pod.Holder);
-                string built = _game.Builder.Restore(v, before, wall, v.Structure.MaxHp(wall));
-                StandAgain();
-                foreach (int x in SteppedIn(_b.Body)) yield return x; // (stood in from just before it, they ease to its stand)
+                StaticBody3D bar = Plant(pod);
+                bar.Position = pod.Step + pod.Up * 0.9f;
+                foreach (int x in SteppedIn(_b.Body)) yield return x;
                 foreach (int x in Ticks(10)) yield return x;
                 _b.Body.Legs.Move = new N.Vector2(0f, -1f);
                 foreach (int x in Ticks(10)) yield return x;
@@ -854,10 +892,9 @@ public partial class RespawnTest : FocusScene
                 _b.Body.PlaceOutside(_game.Bunker.BeforeDoor.ToNumerics());
                 foreach (int x in Ticks(2)) yield return x;
                 bool walledRefused = !pod.Take(_game.Sleepers, bodies[2].Shape);
-                _game.Builder.Remove(v, before);
-                StandAgain();
+                bar.QueueFree();
                 foreach (int x in Ticks(5)) yield return x;
-                bool unwalled = !v.Structure.TryGet(before, out _), takenAgain = pod.Take(_game.Sleepers, bodies[2].Shape);
+                bool takenAgain = pod.Take(_game.Sleepers, bodies[2].Shape);
                 _b.Body.StandIn(pod.Holder);
                 foreach (int x in LidOpen(pod)) yield return x;
                 foreach (int x in Ticks(10)) yield return x;
@@ -866,8 +903,8 @@ public partial class RespawnTest : FocusScene
                 _b.Body.Legs.Move = N.Vector2.Zero;
                 foreach (int x in SteppedOut(_b.Body)) yield return x;
                 string outAgain = Out(pod, _b.Body, v, out bool clearAgain) + $", {pod.LidState}{(_b.Body.Leaving ? ", leaving" : "")}";
-                Check(built == null && walledHeld && walledOff < 0.01f && walledRefused && unwalled && takenAgain && clearAgain && _b.Body.HeldIn == null,
-                    $"{what} set before the pod {where} keeps B in at their stand as they move to step out, and the pod refuses a body; taken away, it takes one and B steps out ({(built ?? "built")}; {walledOff:F3} m off its stand, {(walledHeld ? "held" : "let go")}; {(walledRefused ? "refused" : "taken")}; {(unwalled ? "taken away" : "still there")}, {(takenAgain ? "taken" : "refused")}; stepped, {outAgain}, {(_b.Body.HeldIn == null ? "let go" : "still held")})");
+                Check(walledHeld && walledOff < 0.01f && walledRefused && takenAgain && clearAgain && _b.Body.HeldIn == null,
+                    $"something fixed before the pod {where} keeps B in at their stand as they move to step out, and the pod refuses a body; taken away, it takes one and B steps out ({walledOff:F3} m off its stand, {(walledHeld ? "held" : "let go")}; {(walledRefused ? "refused" : "taken")}; {(takenAgain ? "taken" : "refused")}; stepped, {outAgain}, {(_b.Body.HeldIn == null ? "let go" : "still held")})");
             }
 
             // A free body on its deck, two and a half cells out of the pod's front, clear of what leans over it: nothing holds it, so its up is its gravity's, as today.

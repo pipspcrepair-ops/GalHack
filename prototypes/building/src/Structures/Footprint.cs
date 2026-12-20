@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Numerics;
 
 namespace GalHack.Structures;
@@ -111,14 +112,24 @@ public static class Footprint
     /// <summary>
     /// Where the anchor goes so that the block's turned size holds <paramref name="target"/> and
     /// grows away from the face it is built against: out along <paramref name="away"/> (the
-    /// direction from the block clicked to the new cell), and towards + on the other two axes.
+    /// direction from the block clicked to the new cell), and towards + on the other two axes. Built against a face, the cell at
+    /// <paramref name="target"/> is the nearest to that corner that the block stands in, not one it keeps clear
+    /// (<see cref="Catalogue.KeptClear"/>: before a cryopod, under a T2 scanner's ends), which holds on to nothing. <paramref name="t"/>:
+    /// the block's look (<see cref="Structure.LookOf"/>), or its type for its first one.
     /// </summary>
     public static Int3 AnchorFor(BlockType t, int rot, Int3 target, Dir? away = null)
     {
         var (min, max) = Box(t, rot);
         Int3 anchor = target - min;
         if (away is Dir d && d.Sign() < 0) anchor = anchor.With(d.Axis(), target[d.Axis()] - max[d.Axis()]);
-        return anchor;
+        if (away is not Dir out1 || t.Clear == null || !t.Clear.Contains(true)) return anchor;
+        Mat3 m = Orientations.Matrix(rot);
+        Int3 corner = target - anchor;
+        int Off(Int3 c) => Math.Abs(c.X - corner.X) + Math.Abs(c.Y - corner.Y) + Math.Abs(c.Z - corner.Z);
+        var stands = Enumerable.Range(0, t.Cells).Where(i => !t.Clear[i])
+            .Select(i => m.Apply(new Int3(i % t.Size.X, i / t.Size.X % t.Size.Y, i / (t.Size.X * t.Size.Y))))
+            .Where(c => c[out1.Axis()] == corner[out1.Axis()]).OrderBy(Off).ThenBy(c => c.X).ThenBy(c => c.Y).ToList();
+        return stands.Count == 0 ? anchor : target - stands[0];
     }
 
     /// <summary>The anchor of a block's mirror image across a plane: the mirrored cells, filled by the mirrored turn.</summary>

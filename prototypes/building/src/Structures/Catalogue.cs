@@ -281,6 +281,21 @@ public sealed class BlockType
     /// <summary>What each of its cells hides behind it, shut and open, and whether light passes it (<see cref="CoverGeometry"/>): a component's, worked out from its drawn shape.</summary>
     internal (byte[] Hides, bool StopsLight) Cover, CoverOpen;
 
+    /// <summary>Its cells nothing of it stands in, by <see cref="Footprint.CellIndex"/>, kept clear (before a cryopod); null for a block of one cell.</summary>
+    internal bool[] Clear;
+
+    /// <summary>Which of its cells none of its parts reaches into.</summary>
+    internal bool[] ClearCells() => Enumerable.Range(0, Cells).Select(i =>
+    {
+        var cell = new Vector3(i % Size.X, i / Size.X % Size.Y, i / (Size.X * Size.Y));
+        const float eps = 1e-3f;
+        return Parts.Count > 0 && !Parts.Any(p =>
+        {
+            Vector3 lo = Footprint.PartPoint(this, p.Min) - cell, hi = Footprint.PartPoint(this, p.Max) - cell;
+            return hi.X > eps - 0.5f && lo.X < 0.5f - eps && hi.Y > eps - 0.5f && lo.Y < 0.5f - eps && hi.Z > eps - 0.5f && lo.Z < 0.5f - eps;
+        });
+    }).ToArray();
+
     /// <summary>It is drawn as its whole box with crimped edges (<see cref="Part.Shown"/>): along them its neighbours show in the groove.</summary>
     public bool Crimped { get; private set; }
     public Collide Collide = Collide.Cell;
@@ -574,9 +589,16 @@ public sealed partial class Catalogue
     // component's face list says for that side, so "+z" means the whole +z side of the block.
 
     /// <summary>World faces the block touches at all (full or partial): it can attach through these.</summary>
-    public byte TouchMask(in Block b) => Outer(b, _touch[FaceIndex(b)]);
+    public byte TouchMask(in Block b) => KeptClear(b) ? (byte)0 : Outer(b, _touch[FaceIndex(b)]);
     /// <summary>World faces the block covers completely.</summary>
-    public byte FullMask(in Block b) => Outer(b, _full[FaceIndex(b)]);
+    public byte FullMask(in Block b) => KeptClear(b) ? (byte)0 : Outer(b, _full[FaceIndex(b)]);
+
+    /// <summary>
+    /// This cell of a block is its own but empty (before a cryopod, where its lid swings and a sleeper steps out): nothing else goes there,
+    /// and nothing stands there, so it holds nothing up and hangs from nothing.
+    /// </summary>
+    public bool KeptClear(in Block b) => _types[b.Type].Multi && Look(b).Clear is { } clear && clear[Footprint.CellIndex(_types[b.Type], Footprint.LocalCell(b))];
+
     /// <summary>World faces fully and opaquely covered: the neighbour's face behind is hidden.</summary>
     public byte OccludeMask(in Block b)
     {
@@ -639,8 +661,10 @@ public sealed partial class Catalogue
                 foreach (BlockType look in (t.Styles ?? new[] { t }).SelectMany(s => s.Forms ?? new[] { s }))
                 {
                     look.Cover = (CoverGeometry.Hides(look, false), CoverGeometry.StopsLight(look, false));
+                    look.Clear = t.Multi ? look.ClearCells() : null;
                     look.CoverOpen = look.Opens ? (CoverGeometry.Hides(look, true), CoverGeometry.StopsLight(look, true)) : look.Cover;
                 }
+            if (t.Styles != null) t.Clear = (t.Styles[0].Forms ?? new[] { t.Styles[0] })[0].Clear; // the type's own: its first look's
             for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : t.StyleCount * t.FormCount); shape++)
                 for (int rot = 0; rot < Orientations.Count; rot++)
                     for (int open = 0; open < 2; open++)
