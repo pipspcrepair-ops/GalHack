@@ -38,7 +38,7 @@ public static class DeviceDetail
         {
             case "core": Core(k); break;
             case "constructor": Fabricator(k, t, DeviceSymbol.Gear); break;
-            case "factory": Fabricator(k, t, DeviceSymbol.Grid); break;
+            case "factory": Fabricator(k, t, DeviceSymbol.Grid); FactoryMarks(k); break;
             case "thruster": Thruster(k, t); break;
             case "chair": Chair(k, t); break;
             case "forecast": break; // its mast and instruments are its own parts
@@ -318,6 +318,22 @@ public static class DeviceDetail
         const float e = 0.01f;
         return t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark && Vector3.Max(p.Min, screen.Min) is var lo
             && Vector3.Min(p.Max, screen.Max) is var hi && lo.X <= hi.X + e && lo.Y <= hi.Y + e && lo.Z <= hi.Z + e);
+    }
+
+    /// <summary>
+    /// The factory's top in its accent colour with 5 mm of it down each side, and a lit strip round it: flat marks inlaid, so its
+    /// hopper's mouth and its screen's window open through all there is of them (a plate laid in a face kept its other sides across
+    /// what was cut through it). The top's in two halves: the smaller of two faces in one plane keeps its place, and whole it would be
+    /// the body's own size.
+    /// </summary>
+    static void FactoryMarks(Kit k)
+    {
+        foreach (float u in new[] { -0.5f, 0f }) k.Inlay(Dir.PosY, u, -0.5f, u + 0.5f, 0.5f, PartStyle.Accent, null);
+        foreach (Dir d in Sides)
+        {
+            k.Inlay(d, -0.5f, 0.495f, 0.5f, 0.5f, PartStyle.Accent, null);
+            k.Inlay(d, -0.5f, 0.36f, 0.5f, 0.42f, PartStyle.Glow, null);
+        }
     }
 
     /// <summary>Any other device: hazard trim along its front foot and a status lamp.</summary>
