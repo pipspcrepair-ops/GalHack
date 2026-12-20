@@ -256,10 +256,14 @@ public partial class VehicleGroundTest
         int t = 0;
         var speeds = new List<string>();
         (float In, int Trees, float At)? stopped = null; // (brought to a stand the first time, its engines still flat out)
+        var fell = new List<string>();
+        var gone = new HashSet<long>();
         for (; t < 60 * 20 && v.Controller != null && Into() < Deep + 10f; t++)
         {
             yield return 0;
             if (t % 15 == 14) speeds.Add($"{N.Vector3.Dot(v.Body.Velocity, ahead):F0}");
+            foreach (Grove.Stood w in wood.Where(w => _game.Zone.Planet.Felled.Contains(w.Id) && gone.Add(w.Id)))
+                fell.Add($"{w.Of.Tonnes:F2} t at {t / 60f:F2} s (now {N.Vector3.Dot(v.Body.Velocity, ahead):F0} m/s{(stopped != null ? ", after the stand" : "")})");
             if (stopped != null || N.Vector3.Dot(v.Body.Velocity, ahead) >= 1f) continue;
             stopped = (Into(), Down(), t / 60f);
             if (_ramShots == null) continue;
@@ -275,6 +279,7 @@ public partial class VehicleGroundTest
         int down = Down();
         bool wrecked = v.Controller == null || v.Structure.Count < blocks * 0.5f;
         GD.Print($"  ({e.Name}, {v.Body.Mass / 1000f:F0} t, full ahead at {Speed:F0} m/s into a wood of {wood.Count} trees, {all[0]} to {all[^1]}: {into:F0} m in after {t / 60f:F1} s, {down} trees down, {v.Body.Damage - damage:F2} of its {whole:F0} hull points, {blocks - v.Structure.Count} blocks gone; m/s every quarter of a second: {string.Join(" ", speeds.Take(40))}; its engines give it {v.Stats?.Accel(ShipHandling.Handling.Direction.Forward):F0} m/s² ahead)");
+        GD.Print($"  (trees down, in turn: {string.Join("; ", fell)})");
         Check(stands && (wrecked || stopped is { Trees: <= 10 }) && v.Body.Damage > damage, $"the {e.Name} flown into a wood under full power is {(wrecked ? "broken in it" : stopped is { } at0 ? $"brought to a stand {at0.In:F0} m in after {at0.At:F1} s, {at0.Trees} trees down" : "not stopped")}, within a few trees, and hurt by it ({v.Body.Damage - damage:F2} of its {whole:F0} hull points; {into:F0} m in and {down} trees down after {t / 60f:F0} s)");
         foreach (int x in Away(v)) yield return x;
     }
