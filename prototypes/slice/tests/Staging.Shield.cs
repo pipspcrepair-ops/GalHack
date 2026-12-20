@@ -20,13 +20,15 @@ namespace Slice.Tests;
 /// </summary>
 public sealed partial class Staging
 {
+    /// <summary>(The galaxy clock runs: a shield fills by it.)</summary>
     IEnumerable<int> ShieldView()
     {
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        _game.ClockScale = 0;
         Harness.TimeOfDay(_game.Zone, Num("time", 0.45));
         string dir = _args.GetValueOrDefault("dir", "shield");
         Directory.CreateDirectory(dir);
+        _game.Visor.Visible = false;
+        _game.Hands.Visible = false;
         Vector3 site = Play.FlatSpot(_game.Survivor.WorldFeet, 40f, span: 34f);
         Fell(site, 34f);
         _game.Survivor.PlaceOutside((site + new Vector3(14f, 2f, 10f)).ToNumerics());
