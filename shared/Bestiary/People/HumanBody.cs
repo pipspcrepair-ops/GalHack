@@ -13,6 +13,14 @@ namespace Wildlife;
 /// </summary>
 public static class HumanBody
 {
+    /// <summary>
+    /// How much narrower a limb's lower piece starts than its upper one ends, at the knee and the elbow: its end ball turns inside the
+    /// upper one's however far the joint bends. The same radius made two balls of the same size at the same point, whose facets, turned,
+    /// showed through each other: a pale tab on a bent knee (T7.2). A ball's facets come as close as 0.9 of its radius (MeshBuilder.Taper:
+    /// seven or eight sides, four rows to a cap), so the lower ball keeps inside 0.85.
+    /// </summary>
+    const float JointInset = 0.85f;
+
     /// <summary>Only one thing fits on each of these. "" for what can go with anything.</summary>
     public static string Slot(string id) => id switch
     {
@@ -104,14 +112,14 @@ public static class HumanBody
             var au = new Piece($"arm{side}u");
             au.Taper(Vector3.Zero, Vector3.Up * upper, 0.05f * u * b * pad, 0.04f * u * b * pad, longArm ? f.Skin : sleeve, 0f, 0f, Mat.Skin, 7);
             var al = new Piece($"arm{side}l");
-            al.Taper(Vector3.Zero, Vector3.Up * fore * 0.86f, 0.04f * u * b * pad, 0.03f * u * pad, longArm ? f.Skin : forearm, 0f, 0f, longArm || forearm == f.Skin ? skinMat : Mat.Skin, 7);
+            al.Taper(Vector3.Zero, Vector3.Up * fore * 0.86f, 0.04f * u * b * pad * JointInset, 0.03f * u * pad, longArm ? f.Skin : forearm, 0f, 0f, longArm || forearm == f.Skin ? skinMat : Mat.Skin, 7);
             FolkBody.Glow(al, f, fore, forearm == f.Skin);
             Color bare = longArm ? f.Skin : hand;
             HandMake.Build(layout, f, side, bare, bare.Lightened(0.2f), hand == f.Leather ? Mat.Skin : skinMat, FolkBody.Clawed(f));
             var lu = new Piece($"leg{side}u");
             lu.Taper(Vector3.Zero, Vector3.Up * f.UpperLeg, 0.082f * u * b * pad, 0.056f * u * b * pad, trouser, 0f, 0f, Mat.Skin, 8);
             var ll = new Piece($"leg{side}l");
-            ll.Taper(Vector3.Zero, Vector3.Up * f.LowerLeg, 0.056f * u * b * pad, 0.036f * u * pad, shin, 0f, 0f, Mat.Skin, 8);
+            ll.Taper(Vector3.Zero, Vector3.Up * f.LowerLeg, 0.056f * u * b * pad * JointInset, 0.036f * u * pad, shin, 0f, 0f, Mat.Skin, 8);
             if (f.Has("mukluks"))
             {
                 // Mukluks: soft hide to below the knee, a fur cuff at the top.
