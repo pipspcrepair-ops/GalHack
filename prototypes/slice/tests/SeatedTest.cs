@@ -194,7 +194,7 @@ public partial class SeatedTest : Node
         var (place, tris, drop, pose, fits) = Seat(s, sa, sb, who, "a seat at a desk", (da, db));
         if (!fits) return false;
         S.BlockType look = s.LookOf(db);
-        var boxes = look.Parts.Concat(look.Detail).Select((p, i) => (name: $"desk part {i}", box: PartBox(s, da, db, p))).ToList();
+        var boxes = look.Solids.Select((p, i) => (name: $"desk part {i}", box: PartBox(s, da, db, p))).ToList();
         // Under it, the legs (the forearms may lie on its top).
         var under = who.Triangles(new[] { "leg0u", "leg1u", "leg0l", "leg1l" }).Select(q => q.Select(v => place * v).ToArray()).ToList();
         float seatTop = place.Origin.Y + drop, gap = float.MaxValue;
@@ -283,7 +283,7 @@ public partial class SeatedTest : Node
         // unless the feet are planted).
         float knee = Enumerable.Range(0, 2).Max(k => 180f - Mathf.RadToDeg((who.At($"leg{k}l") - who.At($"leg{k}u")).AngleTo(who.At($"leg{k}f") - who.At($"leg{k}l"))));
         Check(sole < 0.0001f || knee <= 120f, $"-- {look.Name}: its knees bend to {knee:F0} degrees at the straightest, its feet {(sole < 0.0001f ? "planted" : $"hanging {sole * 100f:F1} cm")} (no straighter than 120 unless planted)");
-        var boxes = new[] { (anchor, block) }.Concat(near).SelectMany(q => s.LookOf(q.block).Parts.Concat(s.LookOf(q.block).Detail).Select((p, i) => (name: $"{s.LookOf(q.block).Id} part {i}", box: PartBox(s, q.anchor, q.block, p)))).ToList();
+        var boxes = new[] { (anchor, block) }.Concat(near).SelectMany(q => s.LookOf(q.block).Solids.Select((p, i) => (name: $"{s.LookOf(q.block).Id} part {i}", box: PartBox(s, q.anchor, q.block, p)))).ToList();
         string eye = "";
         if (Vessel.IsChair(look))
         {
