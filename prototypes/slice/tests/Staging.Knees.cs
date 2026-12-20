@@ -10,7 +10,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// --view=knees: the bent knee (T7.2) on three bodies, the smallest and the biggest grown human the people code rolls (the
-/// biggest in the bulkiest dress, <see cref="SeatedTest.End"/>) and one rolled as it rolls them, each seated, crouched and
+/// biggest in the bulkiest dress, <see cref="SeatedTest.End"/>) and one rolled as it rolls them, and the sleeper's own (where the tab was seen, in a cryopod), each seated, crouched and
 /// standing as in a pod: a line-up, then a close-up of each one's knee from beside and in front. --out=DIR is the folder.
 /// </summary>
 public sealed partial class Staging
@@ -29,6 +29,7 @@ public sealed partial class Staging
             ("smallest", SeatedTest.End(SeatedTest.Person(rng, Sex.Female), false, 1f)),
             ("rolled", SeatedTest.Person(rng)),
             ("biggest", SeatedTest.End(SeatedTest.Person(rng, Sex.Male), true, SeatedTest.Bulkiest)),
+            ("sleeper", Player.CharacterModel.Sleeper),
         };
         string[] poses = { "seated", "crouched", "standing" };
         Vector3 spot = Ground(Play.FlatSpot(_game.Survivor.WorldFeet, 30f, span: 14f));
@@ -39,7 +40,7 @@ public sealed partial class Staging
             for (int p = 0; p < poses.Length; p++)
             {
                 var rig = new HumanRig(bodies[b].Body);
-                Vector3 at = Ground(spot + new Vector3((p - 1) * 1.6f, 0f, (b - 1) * 2.2f));
+                Vector3 at = Ground(spot + new Vector3((p - 1) * 1.6f, 0f, (b - 1.5f) * 2.2f));
                 // Seated with its hips at a chair's height over the ground: the feet go up as a seat lifts them (Sitter.Lift).
                 Vector3 feet = poses[p] == "seated" ? at + Vector3.Up * Player.Sitter.Lift(bodies[b].Body.Figure, 0.45f, 0f) : at;
                 rig.Drive(new Gesture { Feet = feet, Yaw = MathF.PI, Clock = 0f, Sit = poses[p] == "seated" ? 1f : 0f, Crouch = poses[p] == "crouched" ? 1f : 0f });
@@ -57,8 +58,11 @@ public sealed partial class Staging
         foreach (int x in Shot(Path.Combine(dir, "lineup.png"))) yield return x;
         foreach (var (name, rig) in shown)
         {
+            // From the knee's own side, level with it and a little ahead: the kneecap and the thigh's end against the shin's.
             Vector3 knee = rig.Pose[rig.Layout.Pieces.FindIndex(q => q.Name == "leg0l")].Origin;
-            Look(knee + new Vector3(0.45f, 0.15f, 0.45f), knee);
+            Vector3 hips = rig.Pose[rig.Layout.Pieces.FindIndex(q => q.Name == "body")].Origin;
+            Vector3 side = rig.Side * MathF.Sign((knee - hips).Dot(rig.Side));
+            Look(knee + side * 0.42f + rig.Facing * 0.22f + Vector3.Up * 0.04f, knee);
             foreach (int x in _drive.Wait(4)) yield return x;
             foreach (int x in Shot(Path.Combine(dir, $"{name}-knee.png"))) yield return x;
         }
