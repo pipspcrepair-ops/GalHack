@@ -21,6 +21,15 @@ public partial class OcclusionTest : Node
 
     public override void _Ready()
     {
+        // A throw fails the test and ends it: left to the engine, the scene would stay open and the run hang.
+        try { Run(); }
+        catch (Exception e) { GD.PushError(e.ToString()); Fail($"the test threw: {e.GetType().Name}: {e.Message}"); }
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+    }
+
+    void Run()
+    {
         _cat = GameData.Catalogue;
         {
             OcclusionCheck.Result r = OcclusionCheck.Run(_cat);
@@ -39,10 +48,8 @@ public partial class OcclusionTest : Node
         Seams();
         Grooves();
         PlantedCut();
+        PlantedClaim();
         Cost();
-
-        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
     }
 
 

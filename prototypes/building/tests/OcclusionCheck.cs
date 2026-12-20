@@ -66,11 +66,16 @@ public static class OcclusionCheck
         return result;
     }
 
+    /// <summary>Where the cube stands, in the middle of chunk 0.</summary>
+    internal static readonly Int3 At = new(8, 8, 8);
+
+    /// <summary>Where a block's anchor goes for it to stand against the cube's side <paramref name="d"/>: grown away from the cube, as the build tool places it, touching and never overlapping.</summary>
+    internal static Int3 Beside(Catalogue cat, in Block block, Dir d) => Footprint.AnchorFor(cat.Types[block.Type], block.Rot, At + d.Vec(), d);
+
     internal static void One(Catalogue cat, BlockType cubeType, string name, Block block, Dir d, Result result)
     {
         var s = new Structure(cat);
-        // A block spanning several cells grows away from the cube, as the build tool places it: touching, never overlapping.
-        Int3 at = new Int3(8, 8, 8), beside = Footprint.AnchorFor(cat.Types[block.Type], block.Rot, at + d.Vec(), d);
+        Int3 at = At, beside = Beside(cat, block, d);
         s.Set(at, Building.Make(s, cubeType));
         s.Set(beside, block);
         float size = cat.Grid.CellSize;
@@ -86,8 +91,10 @@ public static class OcclusionCheck
 
         var alone = new Structure(cat);
         alone.Set(beside, block);
-        ChunkMeshData solo = ChunkMesher.Build(alone, Int3.Zero, colliders: false);
-        int covered = Covered(Triangles(solo.Opaque, axis, null, -outward), at, axis, d, size), along = OnEdge(Triangles(solo.Opaque, axis, plane, -outward).Concat(face).ToList(), alone, at, at + d.Vec(), axis, size, cat.Look(block).Crimped ? new[] { 0.001f, Looks.Crimp + 0.001f } : new[] { 0.001f }, out int edge);
+        // Every chunk the block reaches into: it is drawn whole by the one its anchor stands in, which for a block wider than half a chunk
+        // need not be the cube's.
+        List<MeshBuffers> solo = alone.Chunks.Keys.ToList().Select(c => ChunkMesher.Build(alone, c, colliders: false).Opaque).ToList();
+        int covered = Covered(solo.SelectMany(m => Triangles(m, axis, null, -outward)).ToList(), at, axis, d, size), along = OnEdge(solo.SelectMany(m => Triangles(m, axis, plane, -outward)).Concat(face).ToList(), alone, at, at + d.Vec(), axis, size, cat.Look(block).Crimped ? new[] { 0.001f, Looks.Crimp + 0.001f } : new[] { 0.001f }, out int edge);
         if (covered < Samples * Samples || along < edge)
         {
             result.Holes++;
