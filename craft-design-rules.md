@@ -5,12 +5,9 @@ Every rule for designing a ship, hovercraft or base is in this file: the stock b
 ## 0. When design starts
 
 - **Not before every component is ready** (owner, 14 Dec: "Look, we can't start making ship designs until all the components for them are ready."). No craft is designed until every device it carries is built and working.
-  - **Still to build, all on proto/blocks:**
-    - the grav lift, Weather Forecast block and shield reach (T7.34 step 2's leftovers);
-    - the buildable cryopod and healing booth (F8);
-    - shields (F32);
-    - turret and vehicle aiming (F58).
+  - **Still to build (20 Dec):** shield bubbles (F32; their reach is already set in device-sizes-table.md) and turrets that fire (F58 slice 3). The rest of the 14 Dec list is built.
   - **Who builds them:** the procgen designer (owner, 14 Dec: "Get designer working on them, since they're needed for it to do its fucking job.").
+- **One design at a time, the hardest first** (owner, 20 Dec: "This will be reviews on a case by case base. The first blueprint design should be the most complex - an armed and loaded frigate/carrier."). Each craft goes through the owner's two gates on its own before the next one starts.
 - **Hand-made** (owner, 12 Dec). The stock set is designed by hand in the Designer, not rolled by a generator. Each craft is still built from shared rules and parts.
 - **All open to the player** (owner, 14 Dec: "Just have all the blueprints available to the player, dude. If they can build them, they'd have the things required to do so."). There is no tech-stage gate; the only gate is having the devices and materials.
 
