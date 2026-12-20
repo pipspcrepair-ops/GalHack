@@ -337,10 +337,11 @@ public sealed class BlockType
     /// <summary>A living fitting's rules (T7.40): the room roles it fills, its use faces, how it joins like neighbours; null for any other block.</summary>
     public Living Living;
     /// <summary>
-    /// A living fitting that is flavour only, holding nothing of its own (living.json's header): placed, priced and given back as the one
-    /// universal deco block. One that holds things (the personal locker, <see cref="IsLocker"/>) is a device with an item of its own.
+    /// A living fitting that is flavour only, holding nothing of its own and doing no job (living.json's header): placed, priced and given
+    /// back as the one universal deco block. One that holds things (the personal locker, <see cref="IsLocker"/>) or does a job (one that
+    /// <see cref="Breaks"/>: the replicators) is a device with an item of its own.
     /// </summary>
-    public bool Flavour => Living != null && Storage == 0;
+    public bool Flavour => Living != null && Storage == 0 && !Breaks;
     /// <summary>A joining fitting's looks, one a form (<see cref="Joins"/>), the first this look itself; null for a block that never joins.</summary>
     public BlockType[] Forms;
     /// <summary>Forms a joining fitting's shape index holds a style (shape = style × forms + form): one for any other block.</summary>
