@@ -50,6 +50,9 @@ public partial class LightningFx : Node3D
     /// <summary>How bright the strike's real light is now.</summary>
     public float StrikeEnergy => _strikeLight.Visible ? _strikeLight.LightEnergy : 0f;
 
+    /// <summary>Strikes it has shown (tests).</summary>
+    public int Shown { get; private set; }
+
     const float BoltLife = 0.55f;
     /// <summary>A channel's glow, as a multiple of its core's old width: the strip is this much wider than the core it carries.</summary>
     const float Halo = 5f;
@@ -129,6 +132,7 @@ public partial class LightningFx : Node3D
         FlashAt = cloud + Vector3.Up * 120f;
         LastNearness = Nearness(eye.GlobalPosition.DistanceTo(target));
         _drawBolt = LastNearness > 0.15f || _rng.Randf() < FarBoltChance; // far off, mostly hidden in the cloud
+        Shown++;
         _segments.Clear();
         Jag(_segments, cloud, target, 7, 1.1f, 1f, 0);
     }

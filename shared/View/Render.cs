@@ -79,16 +79,19 @@ public static class Render
     }
 
     /// <summary>
-    /// Every global the view owns, against what the drawn picture's view set: how many there are, and those the engine holds otherwise
-    /// (tests; the engine's own value is read back from the renderer, which is slow: never in play).
+    /// Every global the view owns, against the drawn picture's: how many there are, and those last written to the engine otherwise
+    /// (tests). The engine's own value can't be read back outside the editor: that nothing else writes one is the source's to show
+    /// (every writer goes through here).
     /// </summary>
     public static int Check(List<string> wrong)
     {
         int n = 0;
         foreach (StringName name in Names())
         {
+            Variant want = Expected(name);
+            if (want.VariantType == Variant.Type.Nil) continue; // (none to hold: never offered, no default)
             n++;
-            Variant want = Expected(name), has = RenderingServer.GlobalShaderParameterGet(name);
+            Variant has = _written.TryGetValue(name, out Variant w) ? w : Project(name);
             if (!Same(want, has)) wrong.Add($"{name} {has} where the drawn world's is {want}");
         }
         return n;
@@ -112,18 +115,32 @@ public static class Render
     static Variant Expected(StringName name)
     {
         if (_drawn != null && _offered.TryGetValue(_drawn, out Offered o) && o.Values.TryGetValue(name, out var v)) return v.Value;
-        if (_defaults.TryGetValue(name, out Variant d)) return d;
-        Variant set = ProjectSettings.GetSetting("shader_globals/" + name);
+        return _defaults.TryGetValue(name, out Variant d) ? d : Project(name);
+    }
+
+    /// <summary>A global's value in the project's settings, or nothing.</summary>
+    static Variant Project(StringName name)
+    {
+        Variant set = ProjectSettings.GetSetting(ProjectGlobals + name);
         return set.VariantType == Variant.Type.Dictionary ? set.AsGodotDictionary()["value"] : default;
     }
 
-    /// <summary>Every global: those the renderer holds (the project's and those added), and those defaulted or offered here.</summary>
+    /// <summary>Every global: the project's (read once from its settings: the renderer's own list is the editor's alone), and those added, defaulted or offered here.</summary>
     static IEnumerable<StringName> Names()
     {
+        if (_project == null)
+        {
+            _project = new List<StringName>();
+            foreach (Godot.Collections.Dictionary p in ProjectSettings.Singleton.GetPropertyList())
+                if (p["name"].AsString() is { } key && key.StartsWith(ProjectGlobals)) _project.Add(key[ProjectGlobals.Length..]);
+        }
         var all = new HashSet<StringName>(_names);
-        foreach (StringName name in RenderingServer.GlobalShaderParameterGetList()) all.Add(name);
+        all.UnionWith(_project);
         return all;
     }
+
+    const string ProjectGlobals = "shader_globals/";
+    static List<StringName> _project;
 
     /// <summary>Written only when it changes: a texture set anew rebinds every material that reads it (SkyLight: a frame of 25 to 31 ms).</summary>
     static void Write(StringName name, Variant value)

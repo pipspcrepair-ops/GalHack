@@ -93,6 +93,9 @@ public static class SunShadows
         if (light != null && _lights.TryGetValue(light, out Made m)) m.Star = star;
     }
 
+    /// <summary>The star a light made here shows, or the light itself where its sky hasn't said (tests).</summary>
+    public static object StarOf(DirectionalLight3D light) => _lights.TryGetValue(light, out Made m) && m.Star != null ? m.Star : light;
+
     /// <summary>Whether a light's sky would have it cast shadows now (the sun over the horizon; the night light once it has set), and how dark they fall.</summary>
     public static void Want(DirectionalLight3D light, bool cast, float opacity = 1f)
     {
