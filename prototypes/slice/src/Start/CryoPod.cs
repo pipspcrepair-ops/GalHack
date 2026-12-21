@@ -123,6 +123,9 @@ public partial class CryoPod : Node3D
         return Blocked(shape) is Vector3 at ? $"in its way out: {InWayAt(at, shape)}" : null;
     }
 
+    /// <summary>A refusal's head for a sleeper to read (<see cref="Refusal"/>): what is wrong, without the account of what is in the way.</summary>
+    public static string Head(string refusal) => refusal.Split(':')[0] is var head && head.StartsWith("in its") ? $"something {head}" : head;
+
     /// <summary>What a body of this shape with its feet here overlaps (<see cref="Clear"/>), by name and place, for a refusal's account.</summary>
     string InWayAt(Vector3 feet, GalHack.Physics.StuckShape shape)
     {

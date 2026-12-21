@@ -555,7 +555,15 @@ public partial class RespawnTest : FocusScene
         if (!island && S.Building.Place(s, new S.Int3(0, 1, 2), S.Building.Make(s, cat.Type("container-t1")), GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
             throw new InvalidOperationException($"the base's container: {why}");
         s.DirtyChunks.Clear();
-        return Slice.Vessels.Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f }).ToNumerics(), 0f);
+        // STAGING: founded as the build tool founds a base set down whole (BuildTool.Whole): the plants under it and its head room
+        // felled first, then the ground in its cells cleared (fungal 2006952502198669605: crystals left standing through its deck
+        // leant into its pod's way out, and R rightly passed the pod over).
+        var frame = new Transform3D(Basis.Identity, at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f });
+        _game.Builder.FellUnder(s, frame);
+        Slice.Vessels.Vessel v = Slice.Vessels.Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), frame.Origin.ToNumerics(), 0f);
+        v.ClearGround();
+        v.ApplyEdits();
+        return v;
     }
 
     /// <summary>The one block holding a base's island to it (<see cref="Base"/>): shot away, the island is cut off.</summary>
@@ -589,6 +597,25 @@ public partial class RespawnTest : FocusScene
             $"a cryopod built on a base of ours registers its ID as it is placed, its block's own in its structure's record, found by it, one of A's respawn choices, in the one registry the bunker's pods are in ({why ?? "placed"}; {(pod == null ? "no pod" : $"{pod.Id}, its block's record {Slice.Game.Seeds.Record(v.Structure.RecordAt(cell).Id)}, found {_game.Pod(pod.Id)?.Id.ToString() ?? "nothing"}")}; A's choices {Ids(choices)}; the bunker's {string.Join(", ", _game.Bunker.Pods.Select(p => p.Vessel.Pods.GetValueOrDefault(p.Cell) == p ? "in its structure's" : "not in its structure's"))})");
         if (pod == null) yield break;
         PodId id = pod.Id;
+
+        // The pod they built can't take them (B standing in it): R passes it over for the next of their choices, and says so, and why.
+        foreach (int x in Kill(A, _ => { })) yield return x;
+        Vector3 bWas = _b.Body.WorldFeet;
+        _b.Body.PlaceOutside(pod.Stand.ToNumerics());
+        foreach (int x in Ticks(5)) yield return x;
+        string heard = null;
+        void Heard(string text, Color _) => heard ??= text.Contains("CAN'T TAKE YOU") ? text : null;
+        _game.Said += Heard;
+        CryoPod next = _game.Choices(A).Skip(1).FirstOrDefault(p => p.Take(_game.Sleepers, new GalHack.Physics.StuckShape(Slice.Player.Survivor.Height, Slice.Player.Survivor.Radius)));
+        string refused = pod.Refusal(_game.Sleepers, new GalHack.Physics.StuckShape(Slice.Player.Survivor.Height, Slice.Player.Survivor.Radius));
+        foreach (int x in _drive.Tap(Key.R)) yield return x;
+        foreach (int x in Ticks(20)) yield return x;
+        _game.Said -= Heard;
+        bool elsewhere = !A.Suit.Dead && next != null && A.Body.WorldFeet.DistanceTo(next.Stand) < 0.3f;
+        Check(refused != null && elsewhere && heard != null && heard.Contains(pod.Vessel.Name.ToUpperInvariant()) && heard.Contains(next.Vessel.Name.ToUpperInvariant()),
+            $"A, by R, the pod they built taken by B standing in it: awake in their next choice, and told which pod couldn't take them and why ({(A.Suit.Dead ? "still dead" : $"{(next == null ? "no next choice" : $"{A.Body.WorldFeet.DistanceTo(next.Stand):F2} m from {next.Vessel.Name}'s pod {next.Id}")}")}; the built pod: {refused ?? "takes them"}; heard: {heard ?? "nothing"})");
+        _b.Body.PlaceOutside(bWas.ToNumerics());
+        foreach (int x in Ticks(5)) yield return x;
 
         // A dies out here and wakes in the pod they built, the nearest of theirs (no home flagged).
         foreach (int x in Kill(A, _ => { })) yield return x;
