@@ -310,13 +310,15 @@ public sealed class PlaceFauna
         {
             int i = Index(x, y, z);
             byte k = _known[i];
-            if (k == 0) _known[i] = k = _solid(x, y, z) ? (byte)2 : (byte)1;
-            return k == 2;
+            if (k != 0) return k == 2;
+            bool solid = _solid(x, y, z);
+            if (_inst.Blocks != null) _known[i] = solid ? (byte)2 : (byte)1; // (read while the place is down, it is shut for now only: see Solid)
+            return solid;
         }
 
         public void Forget(PInt3 c)
         {
-            if (!_inst.Blocks.InBounds(c) || c.X < _min.X || c.Y < _min.Y || c.Z < _min.Z || c.X >= _min.X + _size.X || c.Y >= _min.Y + _size.Y || c.Z >= _min.Z + _size.Z) return;
+            if (_inst.Blocks is { } g && !g.InBounds(c) || c.X < _min.X || c.Y < _min.Y || c.Z < _min.Z || c.X >= _min.X + _size.X || c.Y >= _min.Y + _size.Y || c.Z >= _min.Z + _size.Z) return;
             _known[Index(c.X, c.Y, c.Z)] = 0;
             _slope[Index(c.X, c.Y, c.Z)] = 0;
         }
@@ -331,7 +333,8 @@ public sealed class PlaceFauna
             byte k = _slope[i];
             if (k == 0)
             {
-                Block b = _inst.Blocks.InBounds(new PInt3(x, y, z)) ? _inst.Blocks.Get(new PInt3(x, y, z)) : default;
+                if (_inst.Blocks is not { } g) return -1; // the place is down (see Solid); read again once it stands
+                Block b = g.InBounds(new PInt3(x, y, z)) ? g.Get(new PInt3(x, y, z)) : default;
                 PInt3 v = b.Facing.Vec();
                 int slope = b.Type is BlockType.Stair or BlockType.Ramp && Get(x, y, z) ? Wildlife.Slopes.Of(v.X, v.Z) : -1;
                 _slope[i] = k = (byte)(slope + 2);
@@ -356,8 +359,11 @@ public sealed class PlaceFauna
     /// </summary>
     public static bool Solid(PoiInstance inst, int x, int y, int z)
     {
+        // While the place is down its blocks are let go (PoiSiting.DropGrid) and made again if it stands again; whatever still reads
+        // it then (a creature's search asked as it stood and run on a worker since, its sim, which outlives the stand) finds it shut.
+        if (inst.Blocks is not { } g) return true;
         var c = new PInt3(x, y, z);
-        Block b = inst.Blocks.Get(c);
+        Block b = g.Get(c);
         if (b.IsAir) return y <= Assembler.GroundY && !inst.Layout.Occupied[c];
         return PlaceParts.Legacy ? Built(b) : Built(b) && !BlockInfo.IsPart(b.Type);
     }
@@ -371,7 +377,9 @@ public sealed class PlaceFauna
         var min = new Vector3I(g.Min.X, g.Min.Y, g.Min.Z);
         var max = new Vector3I(g.Min.X + g.Size.X, g.Min.Y + g.Size.Y, g.Min.Z + g.Size.Z);
         if (HullSpace.Of(inst, decor) is not { } hull) return new Cells((x, y, z) => Solid(inst, x, y, z), min, max);
-        return new Cells((x, y, z) => hull.Cell(x, y, z) ?? (g.InBounds(new PInt3(x, y, z)) ? Solid(inst, x, y, z) : y <= Assembler.GroundY),
+        // (the grid's bounds by value: the cells never hold the grid itself, which goes while the place is down)
+        bool InGrid(int x, int y, int z) => x >= min.X && y >= min.Y && z >= min.Z && x < max.X && y < max.Y && z < max.Z;
+        return new Cells((x, y, z) => hull.Cell(x, y, z) ?? (InGrid(x, y, z) ? Solid(inst, x, y, z) : y <= Assembler.GroundY),
             new Vector3I(Math.Min(min.X, hull.Min.X), Math.Min(min.Y, hull.Min.Y), Math.Min(min.Z, hull.Min.Z)),
             new Vector3I(Math.Max(max.X, hull.Max.X), Math.Max(max.Y, hull.Max.Y), Math.Max(max.Z, hull.Max.Z)));
     }

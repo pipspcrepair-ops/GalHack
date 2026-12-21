@@ -152,9 +152,12 @@ public partial class DeepSite : Node3D
         Sim.Seized -= OnSeized;
         Sim.LetGo -= OnLetGo;
         Sim.Murmured -= OnMurmured;
-        foreach (FrameTarget t in _sleepers.Values) Sim.Targets.Remove(t);
+        // Its frames go stale with it: off the sim's list, and each one fixed where it last stood and no longer to be attacked, so a
+        // creature still holding one (chasing, watching, mid-attack; the sim outlives its site when a place is stood again) lets go by
+        // its own rules, and none reads this node once it is freed.
+        foreach (FrameTarget t in _sleepers.Values) { Sim.Targets.Remove(t); t.Release(); }
         _sleepers.Clear();
-        foreach (HostFrame t in _people.Values) Sim.Targets.Remove(t);
+        foreach (HostFrame t in _people.Values) { Sim.Targets.Remove(t); t.Release(); }
         _people.Clear();
         Sim.SightLine = null;
     }
@@ -535,13 +538,23 @@ public class FrameTarget : ITarget
         _world = world;
     }
 
+    /// <summary>Its frame let go of it (<see cref="Release"/>): where it last stood, never to be attacked again.</summary>
+    Vector3? _left;
+
     public ITarget Inner => _inner;
     public string Name => _inner.Name;
-    public Vector3 Position => _world() - _origin();
+    public Vector3 Position => _left ?? _world() - _origin();
     public Vector3 Forward => _inner.Forward;
     public Health Health => _inner.Health;
-    /// <summary>What lives in a place or a cave can reach you there, under its roof: only on foot and alive.</summary>
-    public bool Attackable => _inner is Slice.Player.SleeperTarget p ? p.OnFoot : _inner.Attackable;
+    /// <summary>What lives in a place or a cave can reach you there, under its roof: only on foot and alive, and only while its frame stands.</summary>
+    public bool Attackable => _left == null && (_inner is Slice.Player.SleeperTarget p ? p.OnFoot : _inner.Attackable);
+
+    /// <summary>
+    /// Its frame is gone (its site let go): fixed where it stood, no longer attackable, its frame never read again. Whatever still
+    /// holds it drops it as it drops anyone it can't reach. Called while the frame is still whole.
+    /// </summary>
+    public void Release() => _left ??= _world() - _origin();
+    public bool Released => _left != null;
     public float ThreatScale => _inner.ThreatScale;
     public bool Crouched => _inner.Crouched;
 }

@@ -40,7 +40,7 @@ public partial class CombatTest : Node
     const int WatchdogMinutes = 12;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = new((int)(WorldChoice.Tested.Seed % int.MaxValue)); // the run's dice, from its world's seed: --seed rolls the same run again
 
     public override void _Ready()
     {
@@ -220,13 +220,27 @@ public partial class CombatTest : Node
             deep.Town = town;
             place.AddChild(deep);
         }
-        Species beast = patch.Life.Fauna.Species.Where(s => CrossReactions.Hunts(s) && !s.Husk && !s.Mechanical && !s.Flies && s.Rig == RigKind.Legged && s.Body.Size < 2f).OrderBy(_ => _rng.Next()).FirstOrDefault();
+        // A walking kind that goes out after people on sight, as the game meets it indoors (DeepFauna.Indoor: a person's height or so),
+        // put down only where it has room to turn (CaveFauna.Roomy), as the game puts its place's creatures. A predator or a pack hunter,
+        // never an ambusher (it keeps to its hide until someone comes within its strike, and these people run: volcanic 4586361930225312748,
+        // a skitterer hid 6 to 7 m off while all three fled) nor a herd beast (it stands its ground and goes for no one: meadow
+        // 7170518514952662422's longneck); and never drawn as it is outdoors (a full-size skitterer chased a worker 3.8 m off for 45 s
+        // and never reached them, dune 1565671764356495956).
+        DeepFauna indoors = patch.Life.Deep();
+        var hunters = patch.Life.Fauna.Species.Where(s => CrossReactions.Hunts(s) && !s.Husk && !s.Mechanical && !s.Flies && s.Rig == RigKind.Legged)
+            .Where(s => s.Behaviour is Behaviour.Predator or Behaviour.PackHunter).Select(indoors.Indoor).Where(s => s != null && CrossReactions.Hunts(s)).ToList();
+        GD.Print($"  (the walking hunters: {string.Join(", ", hunters.Select(s => $"{s.CommonName} {s.Behaviour}{(s.IsDeep ? $" deep {s.Role}" : "")} {s.Body.Size:F1} m"))})");
+        Species beast = hunters.OrderBy(_ => _rng.Next()).FirstOrDefault();
         if (beast == null) { new Wanted("walking hunter").Lacked(world.ToString()); game.QueueFree(); yield break; }
         var beasts = new List<Creature>();
         for (int i = 0; i < 3; i++)
         {
             Town.Person near = outs[i % outs.Count];
-            Creature c = deep.Sim.SpawnIn(beast, space, deep.Local(town.World(near.Pos)) + new Vector3(i - 1, 0f, 1f) * 2.5f);
+            Vector3 by = deep.Local(town.World(near.Pos));
+            Vector3? room = Enumerable.Range(0, 24).Select(k => by + new Vector3(MathF.Cos(k * 2.4f + i), 0f, MathF.Sin(k * 2.4f + i)) * (2f + k * 0.25f))
+                .Cast<Vector3?>().FirstOrDefault(p => CaveFauna.Roomy(space, p.Value, beast) && SpaceMath.Clear(space, p.Value + Vector3.Up, by + Vector3.Up)); // (in their sight: in rainforest 6735157250465567915 three put down near them out of sight wandered 45 s and noticed nobody)
+            if (room == null) continue;
+            Creature c = deep.Sim.SpawnIn(beast, space, room.Value);
             if (!c.Removed) beasts.Add(c);
         }
         Check(beasts.Count > 0, $"{beasts.Count} {beast.CommonName} put down in its rooms near its people");
