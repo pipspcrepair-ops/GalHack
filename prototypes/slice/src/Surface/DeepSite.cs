@@ -554,7 +554,6 @@ public class FrameTarget : ITarget
     /// holds it drops it as it drops anyone it can't reach. Called while the frame is still whole.
     /// </summary>
     public void Release() => _left ??= _world() - _origin();
-    public bool Released => _left != null;
     public float ThreatScale => _inner.ThreatScale;
     public bool Crouched => _inner.Crouched;
 }

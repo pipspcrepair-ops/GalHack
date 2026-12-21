@@ -311,8 +311,11 @@ public sealed class PlaceFauna
             int i = Index(x, y, z);
             byte k = _known[i];
             if (k != 0) return k == 2;
+            BlockGrid before = _inst.Blocks;
             bool solid = _solid(x, y, z);
-            if (_inst.Blocks != null) _known[i] = solid ? (byte)2 : (byte)1; // (read while the place is down, it is shut for now only: see Solid)
+            // Kept only when read off the place's own blocks, standing throughout: read while it is down (it is shut for now only,
+            // see Solid) or while it was stood again, it is read afresh next time.
+            if (before != null && _inst.Blocks == before) _known[i] = solid ? (byte)2 : (byte)1;
             return solid;
         }
 
