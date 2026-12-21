@@ -1117,6 +1117,31 @@ public partial class WildlifePatch : Node3D, ILookTargets
         GalHack.Physics.PhysicsRules rules = Zone.Physics.Rules;
         sim.FallHurt = speed => Slice.Player.Survivor.FallShare(rules, speed);
         (sim.SwimShare, sim.WadeShare) = (rules.Water.SwimDepth, rules.Water.WadeDepth); // (as the sleeper swims and wades)
+        // Its searches through a cave or a place on a worker, each way taken on its tick (T4.10: a path search never holds the tick;
+        // one through a furnished tower first was 800 ms on the tick).
+        SurfaceZone zone = Zone;
+        sim.SearchLater = search => new SearchJob(zone.Later(_ => GalHack.Testing.AllocMeter.Measure("creature ways", search), SearchLead, "a creature's way through a cave or a place"), zone);
+    }
+
+    /// <summary>Ticks from a creature's search through a cave or a place asked for on a worker to the tick its way is taken.</summary>
+    const int SearchLead = 12;
+
+    /// <summary>A creature's search on a worker (<see cref="WildSim.SearchLater"/>), its answer taken on its tick.</summary>
+    sealed class SearchJob : IPathJob
+    {
+        readonly TickJob<PathAnswer> _job;
+        readonly SurfaceZone _zone;
+
+        public SearchJob(TickJob<PathAnswer> job, SurfaceZone zone) => (_job, _zone) = (job, zone);
+
+        public bool Taken(out PathAnswer answer)
+        {
+            answer = default;
+            if (!_job.Taken(_zone.Tick)) return false;
+            // (One that threw found nothing, as a search cut short does.)
+            answer = _job.Task.IsCompletedSuccessfully ? _job.Task.Result : new PathAnswer(System.Array.Empty<Vector3>(), false);
+            return true;
+        }
     }
 
     /// <summary>The ground dug or blasted away: the creatures' ground over it read again, so whatever stood there falls into the hole.</summary>
