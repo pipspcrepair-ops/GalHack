@@ -64,6 +64,7 @@ public partial class ShotFeelTest
         drive.Face(from + dir * (reach * 0.93f));
         for (int i = 0; i < 20; i++) { game.Suit.Vitals.Health = max; yield return 0; }
 
+        string was = Struck(arms);
         arms.FireFrom(d, from, dir, 0f, null);
         Shot[] shots = arms.Pool.Shots;
         int slot = -1;
@@ -101,9 +102,10 @@ public partial class ShotFeelTest
             $"then over its last leg it slows sharply and drops: {end.Speed / v0:P0} of its speed at its range's end (its row's {d.Spent.End:P0}), {end.Below:F1} m below its line");
         Check(end.Harm < harm0 && MathF.Abs(end.Harm / harm0 - end.Speed / v0) < 0.1f,
             $"its harm falls with its speed: {harm0:F0} at the muzzle, {end.Harm:F0} spent ({end.Harm / harm0:P0})");
-        bool landed = shots[slot].Id != id || !shots[slot].Live;
-        Check(landed && log[^1].Up < 2f && age < d.Life + d.Spent.Fall - 0.1f,
-            $"it ends on the ground, never in the air: {(landed ? "gone" : "still flying")} {log[^1].Along:F0} m out, {log[^1].Up:F1} m off the ground where it was last, {age:F2} s after it left (its life {d.Life:F2} s)");
+        // It ends where it meets something: the ground, or on the way down a tree or a rock (a tally of what shots met moved).
+        bool landed = shots[slot].Id != id || !shots[slot].Live, met = Struck(arms) != was;
+        Check(landed && (log[^1].Up < 2f || met) && age < d.Life + d.Spent.Fall - 0.1f,
+            $"it ends on the ground, never in the air: {(landed ? "gone" : "still flying")} {log[^1].Along:F0} m out, {log[^1].Up:F1} m off the ground where it was last{(met ? " (it met something)" : "")}, {age:F2} s after it left (its life {d.Life:F2} s)");
     }
 
     /// <summary>A rocket fired up into open sky goes off where its burn ends, in the air.</summary>
