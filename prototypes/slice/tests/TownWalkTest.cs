@@ -225,7 +225,7 @@ public partial class TownWalkTest : Node
     /// A place's parts over many door moves (T4.10): the place walked with the most doors that move has each moved open and shut in
     /// turn, 400 moves in all, a frozen copy taken every 20 as a search on a worker asks for one; then three of its furniture blocks
     /// are made again and a dressed piece taken (every remover). The slots its set holds stay within the most parts it held at once,
-    /// and a copy's bytes stay level; the set, its slots freed and taken again, answers as one built fresh from the same parts round
+    /// and a copy of it takes no more than one of the same parts built fresh; the set, its slots freed and taken again, answers as one built fresh from the same parts round
     /// every change; and a copy taken before more removals and reuse answers as it did when it was taken.
     /// </summary>
     void Churn()
@@ -260,8 +260,16 @@ public partial class TownWalkTest : Node
         }
         foreach (DoorWay d in doors) DoorWays.Put(parts, d, was[d]);
         most = Math.Max(most, parts.Count);
-        Check(parts.Slots <= Math.Max(slots0, most) && copies[^1].Bytes <= copies[0].Bytes * 1.1,
-            $"a place's part set frees the slots its doors' moves leave: {Moves} door moves in {_churnName} ({doors.Count} doors), {parts.Count} parts held in {parts.Slots} slots (from {slots0}, at most {most} parts held at once); a frozen copy {copies[0].Bytes / 1024.0:F1} KiB after 20 moves, {copies[^1].Bytes / 1024.0:F1} KiB after {Moves}");
+        // (A copy's bytes step with its map of cells' size, which grows by primes: it is weighed against a copy of the same parts in a set built fresh.)
+        (long Bytes, double Ms) end = Copy(), built;
+        {
+            PartSet made = Fresh(parts);
+            (long b, double ms) = (PartSet.CopiesBytes, PartSet.CopiesMs);
+            made.Frozen();
+            built = (PartSet.CopiesBytes - b, PartSet.CopiesMs - ms);
+        }
+        Check(parts.Slots <= Math.Max(slots0, most) && end.Bytes <= built.Bytes * 1.05,
+            $"a place's part set frees the slots its doors' moves leave: {Moves} door moves in {_churnName} ({doors.Count} doors), {parts.Count} parts held in {parts.Slots} slots (from {slots0}, at most {most} parts held at once); a frozen copy {copies[0].Bytes / 1024.0:F1} KiB after 20 moves, {end.Bytes / 1024.0:F1} KiB after {Moves} and its doors put back, {built.Bytes / 1024.0:F1} KiB of the same parts built fresh");
 
         // Every remover: furniture blocks made again, a dressed piece taken. The cells round every change are asked.
         var near = new HashSet<PInt3>();
