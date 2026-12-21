@@ -703,3 +703,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
 - On the animation study's six questions (21 Dec: 1 settle on heavy things, 2 door unlatch pause, 3 turret ease-in, 4 held item swap, 5 menus, 6 lamp warm-up): "1. Need more info. 2. Definitely add easing. At the end of the animation. Unlatch depends on size of door. 3. Depends, which heavy turrets? 4. Yes. 5. As they are now, instant. 6. Sure, bit a short warm up."
 - Then, told what a settle looks like and that the plasma and artillery turrets are the heavy ones (21 Dec): "Settle on the big ones. No wind up on turrets."
+- Then, the next message (21 Dec): "But, there should be a delay between shots."
