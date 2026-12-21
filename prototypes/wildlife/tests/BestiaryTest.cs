@@ -760,6 +760,7 @@ public partial class BestiaryTest : Node
         bool veinsOnSurfaces = true, veinsInRooms = true, facing = true;
         int walls = 0, floors = 0;
         float widest = 0f;
+        var against = new List<(int Den, float Sev, PoiPlan Plan, Dictionary<int, int> Hops, List<(string What, Vector3 At, int Room)> Counted)>();
         for (int i = 0; i < 60; i++)
         {
             bool light = i % 2 == 0;
@@ -769,10 +770,16 @@ public partial class BestiaryTest : Node
             var hops = PoiFauna.Hops(plan);
             dens++;
             bool Front(int room) => hops.TryGetValue(room, out int h) && h <= 1;
-            front += pop.Masses.Count(m => Front(m.Room)) + pop.Spawns.Count(s => s.Species.Husk && Front(s.Room))
-                     + pop.VeinRoots.Count(v => plan.Rooms.Where(r => Front(r.Index)).Any(r => Inside(r, v.At)));
+            // What is counted against the den, each with where it stands (printed when the check fails).
+            var counted = new List<(string What, Vector3 At, int Room)>();
+            foreach (var m in pop.Masses.Where(m => Front(m.Room))) counted.Add(($"a worm mass {m.Size:F2} m across", m.Position, m.Room));
+            foreach (PoiSpawn s in pop.Spawns.Where(s => s.Species.Husk && Front(s.Room))) counted.Add(($"a Husk, {s.Role}, {s.Species.Id}", s.Position, s.Room));
+            foreach (var v in pop.VeinRoots)
+                if (plan.Rooms.FirstOrDefault(r => Front(r.Index) && Inside(r, v.At)) is { } vr) counted.Add(("a vein's root", v.At, vr.Index));
+            front += counted.Count;
             var sim = new WildSim(_data, new Terrain((x, z) => 0f, 80f), new NavGrid(80f, 3f)) { Arms = Arming.Bare };
             PoiFauna.Spawn(sim, pop, space);
+            if (counted.Count > 0) against.Add((i, sev, plan, hops, counted));
             foreach (WormMass m in sim.Masses)
             {
                 facing &= PoiFauna.Faces(space, m);
@@ -807,6 +814,16 @@ public partial class BestiaryTest : Node
             }
         }
         Check(front == 0, $"{dens} dens: nothing in the way in or the rooms off it ({front} Husks, masses or veins there)");
+        foreach (var d in against)
+        {
+            GD.Print($"    den {d.Den} (severity {d.Sev:F2}, {d.Plan.Rooms.Count} rooms, the deepest {d.Hops.Values.Max()} doorways in):");
+            foreach (var (what, at, room) in d.Counted)
+            {
+                PoiRoom r = d.Plan.Rooms[room];
+                GD.Print($"      {what} at ({at.X:F1}, {at.Y:F1}, {at.Z:F1}), in room {room}, a {r.Kind}, {d.Hops[room]} doorway(s) from the way in"
+                    + $" (box {r.Min.X:F0},{r.Min.Y:F0},{r.Min.Z:F0} to {r.Max.X:F0},{r.Max.Y:F0},{r.Max.Z:F0}; linked to {string.Join(", ", r.Links.Select(l => $"{l} ({d.Hops.GetValueOrDefault(l, -1)} in)"))})");
+            }
+        }
         Check(veinsOnSurfaces && veinsInRooms, "every vein lies on a floor, a wall or a ceiling, and none reaches the way in");
         Check(facing && walls > 0 && floors > 0, $"every mass is rooted in its surface, its open side away from it ({floors} on floors, {walls} on walls, some rooms running past their boxes)");
         Check(widest <= Veins.Widest + 1e-4f, $"no vein thicker than {Veins.Widest * 100f:F1} cm at its root ({widest * 100f:F1} cm the thickest)");
