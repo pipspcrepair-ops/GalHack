@@ -19,7 +19,9 @@ public partial class ShieldShards : Node3D
 
     readonly Vector3[] _at = new Vector3[Most * PerBurst], _vel = new Vector3[Most * PerBurst], _axis = new Vector3[Most * PerBurst];
     readonly float[] _spin = new float[Most * PerBurst], _size = new float[Most * PerBurst];
-    readonly float[] _age = new float[Most];
+    readonly float[] _age = new float[Most], _angle = new float[Most * PerBurst];
+    readonly float[] _buffer = new float[Most * PerBurst * Stride]; // (every shard's transform and colour, handed over in one call a frame)
+    const int Stride = 16; // (a 3x4 transform by rows, then its colour)
     readonly Basis[] _turn = new Basis[Most * PerBurst];
     MultiMesh _mesh;
     MultiMeshInstance3D _view;
@@ -81,6 +83,7 @@ public partial class ShieldShards : Node3D
             _axis[i] = new Vector3(next() - 0.5f, next() - 0.5f, next() - 0.5f).Normalized();
             if (!_axis[i].IsNormalized()) _axis[i] = Vector3.Up;
             _spin[i] = 4f + 8f * next();
+            _angle[i] = 0f;
             _size[i] = Mathf.Clamp(widest * 0.16f, 0.4f, 3f) * (0.6f + 0.7f * next());
             _turn[i] = new Basis(normal.Cross(Vector3.Up).LengthSquared() > 1e-4f ? normal.Cross(Vector3.Up).Normalized() : Vector3.Right, next() * Mathf.Tau);
         }
@@ -145,12 +148,18 @@ public partial class ShieldShards : Node3D
                 int i = b * PerBurst + k;
                 _vel[i] *= Mathf.Exp(-1.5f * dt); // (slowed a little, as if through the bubble's own field)
                 _at[i] += _vel[i] * dt;
-                _turn[i] = _turn[i].Rotated(_axis[i], _spin[i] * dt).Orthonormalized();
-                _mesh.SetInstanceTransform(shown, new Transform3D(_turn[i].Scaled(Vector3.One * _size[i] * (1f - 0.4f * t)), _at[i]));
-                _mesh.SetInstanceColor(shown, c);
-                shown++;
+                _angle[i] += _spin[i] * dt;
+                Basis turn = new Basis(_axis[i], _angle[i]) * _turn[i];
+                float size = _size[i] * (1f - 0.4f * t);
+                int o = shown++ * Stride;
+                Span<float> row = _buffer.AsSpan(o, Stride);
+                (row[0], row[1], row[2], row[3]) = (turn.Row0.X * size, turn.Row0.Y * size, turn.Row0.Z * size, _at[i].X);
+                (row[4], row[5], row[6], row[7]) = (turn.Row1.X * size, turn.Row1.Y * size, turn.Row1.Z * size, _at[i].Y);
+                (row[8], row[9], row[10], row[11]) = (turn.Row2.X * size, turn.Row2.Y * size, turn.Row2.Z * size, _at[i].Z);
+                (row[12], row[13], row[14], row[15]) = (c.R, c.G, c.B, c.A);
             }
         }
+        if (shown > 0) RenderingServer.MultimeshSetBuffer(_mesh.GetRid(), _buffer); // (one call for them all, not two a shard)
         _mesh.VisibleInstanceCount = shown;
         (Flying, Bursts) = (shown, bursts);
         if (bursts == 0)
