@@ -2,7 +2,7 @@
 
 **Everything here is a PROPOSAL.** Nothing is ruled. Every list is examples, never a fixed set (owner, 21 Dec, decisions.md:212: "THESE SHOULD NOT BE CONSIDERED AS FIXED RULES"). Planning reviews; the owner picks.
 
-**Reworked 22 Dec.** The owner, on the first pass: "Those are cool poi ideas, and can be largely decorative. Yes, rework based around the technology sleepers and factions have at their disposal. Keep the old ideas in a seperate list so we don't lose them". Then: "Cities *don't* have to be blueprints, but also can? With the ease of construction comes the ability to make bespoke structures with east [ease]". The main body (sections 0 to 11) now reasons from how sleepers and factions actually build. The first pass is kept, whole, at the end: **"Earlier ideas, kept: POI and decorative ideas"**.
+**Reworked 22 Dec.** The owner, on the first pass: "Those are cool poi ideas, and can be largely decorative. Yes, rework based around the technology sleepers and factions have at their disposal. Keep the old ideas in a seperate list so we don't lose them". Then: "Cities *don't* have to be blueprints, but also can? With the ease of construction comes the ability to make bespoke structures with east [ease]". The main body (sections 0 to 12) now reasons from how sleepers and factions actually build. The first pass is kept, whole, at the end: **"Earlier ideas, kept: POI and decorative ideas"**.
 
 Read for this pass, besides the first pass's reading: `tools/maker.py base` and `tools/maker.py ship` packets; DESIGN.md 11 and 12 (888-1106), 13 (1107-1136), 8 food (700-711), 17 faction sites (505, 531, 566); craft-design-rules.md 6, 7, 9; decisions.md Cores, modes and vessels and Devices sections (cited per line); `tools/components.py` (44 rows).
 
@@ -369,7 +369,130 @@ Cross-reference only; the kept section stays intact.
 
 **On vacuum worlds** (owner, 22 Dec, decisions.md:368): "I suppose inhabited vacc settlements will be core tech. Uninhabited vacc settlements can be either core tech or pre". A pre-core vacuum colony that lost its plant died with it.
 
-## 11. What we have today (from the first pass)
+---
+
+## 11. Vacuum worlds
+
+The owner (22 Dec): "Yes, add a vacuum world section". Everything here is Proposed; examples only. Read for it: sealed-places-spec.md 1-4, place-patterns.md 1.8, DESIGN.md 222-240 (archetypes), 481 (ruins fit their world's air), 692 (airless worlds), 782-830 (resources); decisions.md air wording (117), heat (173), radiation (271-273), gravity (214); root-fix-tasks.md "Moon life" (2225) and "Vacuum fauna" (1949).
+
+### 11.1 What the world gives
+
+- **The vacuum rule** (DESIGN.md:692): grey regolith, craters, black sky with stars at noon, hard shadows, no weather, no outside sound. Exposure by the body's own temperature kills a sleeper left outside without shelter.
+- **Heat and cold by the star**: heat in space is accurate, scaled to the game's distances (decisions.md:173), harming people only. Close to a star, the day side bakes; far out, everything is deep cold. Shade matters: a crater's shadow or a hull's lee.
+- **Radiation**: barren worlds carry it (DESIGN.md:231). Generators, thrusters and drives add their own, T1 1 m, T2 2 m, T3 3 m (decisions.md:271-273), kept off foot traffic (sealed-places-spec.md "Emitters clear of foot traffic").
+- **Gravity**: mostly 0.2 g on small airless bodies (decisions.md:31). Long leaps, long falls. Inside a powered core, its own gravity (decisions.md:214).
+- **Ores** (DESIGN.md:782-830): iron everywhere; cobalt and neodymium rich on moons; starsilver on every vacuum world; gravium and starsilver on barren metal worlds; ice at poles and in shaded craters.
+- **Life**: about one airless world in five is alive, with moon striders and long leapers on the surface ("Moon life", root-fix-tasks.md:2225); airless caves get vacuum fauna later (root-fix-tasks.md:1949). Most stay dead.
+- **Who's there**: Vharn outposts on barren worlds (DESIGN.md:231); the Vharn expand into the vacuum and seize ruins (DESIGN.md:71).
+- **Wording**: air is said by how breathable it is, never "oxygen" (decisions.md:117).
+
+### 11.2 Living settlements (core era)
+
+Inhabited vacuum settlements are core tech (owner, 22 Dec).
+
+- **Every building a sealed core structure.** Rooms airtight; Life Support T1 500, T2 3,750, T3 about 14,060 m³ (decisions.md:285); one air level per structure. Sealed volume is dear, so halls stay small and work yards stay open to vacuum, suits on.
+- **Ways in:** two doors in series at every way in, the outer one with a force field (sealed-places-spec.md 2, S2); hangar mouths plugged by force fields (craft-design-rules.md 7). Every door opens by hand.
+- **Buried volume.** Rock is free shielding from radiation and heat. Most of a settlement under the regolith, keyed-in bases with head-houses, pads and turrets on top (sealed-places-spec.md S5; place-patterns.md 1.8).
+- **Pads and dust.** Landing fields on flattened regolith; spotlights on every pad (craft-design-rules.md 9). No weather, so dust kicked up by craft is the only "weather" (Proposed: dressing only).
+- **Power.** Generators on refined fuel; solar panels where the sun is strong and the night short. No rule found that scales solar by star distance or day length: owner call. Long-night worlds lean on generators.
+- **Getting around.** Suited walks across regolith between buildings; sealed tubes only inside a cluster (sealed-places-spec.md S3); between clusters, craft or teleporters. Each building stands alone (owner, 22 Dec), so no shared air between cores: a tube between two cores is a sealed coreless piece welded to one of them (DESIGN.md:1010).
+- **Food**: replicators on organics brought in or grown under a dome (Proposed: a dome garden is a sealed room of plants as dressing; no farming, DESIGN.md:700).
+- **Reads**: from orbit, a few lit domes and pad lights on a grey plain; on the ground, hatches, masts, solar fields, parked craft, footprints and tracks.
+
+### 11.3 Dead settlements (either era)
+
+Uninhabited vacuum settlements can be either core or pre-core (owner, 22 Dec).
+
+- **Pre-core colony that died with its plant.** One central plant fed air, heat and power to every pod by pipe and grid (section 10). It failed and the whole colony died at once. Reads: a ring of pods round one gutted plant hall; frozen or sun-baked inside; every door shut where people sealed themselves in.
+- **Core-era outpost left dark.** Each building on its own core; some flew off (empty pads, lift-off holes, section 5), the rest dark. One may still run on solar.
+- **Breached, insides kept.** A place that lost its air in a breach: no air, no weather, no rot, so everything inside stays as it was, dust-free and still (Proposed: dressing reads "preserved", not decayed). Hard vacuum keeps what an open-air ruin would lose.
+- **Still sealed.** A dark sealed building keeps the air it had (DESIGN.md:1073). Behind a shut door may be old, breathable air, or none.
+- **Frozen or baked.** Far from the star: frost on everything, ice in the low rooms (Proposed dressing). Close in: bleached, heat-cracked paint, warped panels (dressing; hulls take no heat damage, decisions.md:173).
+
+### 11.4 Infrastructure (both eras; examples only)
+
+| Kind | Era | Built from (working parts are real devices) | Abandoned / fallen | Pays |
+|---|---|---|---|---|
+| **Landing fields** | both | landing gear pads, spotlights, lights | empty pads, a stranded craft | a claimable craft; landing gear |
+| **Mass driver / ore line** | pre-core (core era rarely needs one) | decorative rail; a core structure at each end with generators, capacitors T3-T4, cargo | rail broken; ore pods scattered downrange; capacitor halls | capacitors, cargo of ore |
+| **Sealed tube network** (world-layers.md:366 `net tube`) | pre-core between clusters; core era only inside one | blocks, doors, lights | sheared tubes, breaches; preserved stretches | doors, lights, salvage |
+| **Beacon lines** across regolith | both | lights on posts, signs (decisions.md:115) | dead posts still mark the safe route round crevasses and craters | lights |
+| **Comms masts** | both | comms arrays T1-T3, scanners | still on solar; turrets on the old alarm | comms arrays, scanners |
+| **Mining works** | both | drill T1, mining lasers T2-T3, cargo, fabricators | a mining craft parked full with no fuel; spoil heaps | ore (starsilver, cobalt, neodymium), fabricators |
+| **Ice works** in shaded craters | both | drills, cargo, fabricators | dark pits in permanent shade | ice for fuels (DESIGN.md:782-830) |
+| **Rover tracks** (world-layers.md:366 "rover routes") | both | none: compacted regolith | tracks stay for ever with no weather (Proposed) | nothing; they lead somewhere |
+
+### 11.5 POIs (Proposed; each with example encounters)
+
+Only real enemies, present from the start (decisions.md:421). No traps, no triggers, no motion sensors. Vacuum: nothing that breathes roams outside except the airless world's own life (sealed-places-spec.md 4).
+
+**Dome colony (core era, inhabited)**
+- What: clusters of sealed cores under a central plaza dome, pads round it.
+- Encounters: traders under faction truce · guards at the locks · a suited work crew in the open yards · a breach drill: a room vented, crew sealing it · long leapers hunting the pad edge on a live world · Husk-held craft trying to dock.
+- Pays: trade; healing booths and teleporters at Friendly standing.
+
+**Plant-death colony (pre-core, dead)**
+- What: pods round one dead plant hall; tubes between.
+- Encounters: suited scavengers stripping the plant · a sealed pod still holding old air, with a squatter inside · turrets on the old alarm at the plant · Husks nesting in a pod with air · Vharn surveying it for seizure · nothing at all, just the sealed doors.
+- Pays: generators and capacitors in the plant (repairable), Life Support, bulk salvage.
+
+**Breached station, insides kept (either era)**
+- What: one cluster opened by a breach; everything in place.
+- Encounters: preserved rooms in full vacuum · a sealed back section with air · scavengers in suits · a turret still powered on solar · a crashed craft that caused the breach.
+- Pays: devices broken at a quarter (DESIGN.md:952), stores untouched.
+
+**Vharn outpost (in use)**
+- What: a Vharn core compound on a barren world (DESIGN.md:231), dug in, shielded.
+- Encounters: Vharn guards and patrols in the open · turrets and a shield lattice · a seized human ruin beside it being stripped · Vharn landing craft on the pads · prisoners' work crews (grim, never freed by rule: Sleepers are visitors) · a Husk attack on its edge.
+- Pays: Vharn devices and stores at war cost.
+
+**Starsilver mine (either era)**
+- What: pits, a head-house over a shaft, ore cargo, a pad.
+- Encounters: a rival crew in suits working it · a mining craft parked full · Vharn claim markers · vacuum fauna in the deep tunnels (when built) · a cave-in that cut the shaft in two.
+- Pays: starsilver, cobalt, mining lasers, cargo.
+
+**Mass-driver yard (pre-core)**
+- What: a long decorative rail with a capacitor hall at its foot; ore pods downrange.
+- Encounters: scavengers pulling capacitors · pods' craters with ore in them · turrets guarding the hall · a faction relighting it to sell ore off-world · nothing moving for kilometres.
+- Pays: capacitors T3-T4, ore.
+
+**Ice crater works (either era)**
+- What: works in a crater floor in permanent shade.
+- Encounters: deep cold in the shade · a crew camped in a hull on the rim · a breach in the processing hall · long leapers hunting along the rim's sunlit edge (live worlds) · Husks in the dark.
+- Pays: ice, fuels in cargo.
+
+**Beacon line and wayhouse (either era)**
+- What: a line of posts across a plain to a small sealed shelter with Life Support.
+- Encounters: a stranded scavenger in the shelter · a dead shelter, its air long gone · bandits watching the line · moon striders walking across it (harmless) · a crashed rover with its crew in suits.
+- Pays: Life Support T1, lights, a refuge.
+
+**Crashed landing field (either era)**
+- What: a pad field with wrecks on and round it.
+- Encounters: claimable coreless wrecks (DESIGN.md:1008) · scavengers cutting them · a turret on a wreck still powered · Husk-held hull · Vharn salvage team.
+- Pays: whole craft, devices.
+
+**Comms mast hill (either era)**
+- What: a mast on a crater rim with a small sealed hut.
+- Encounters: a broadcast still on air (pictograms and sound, no text) · a faction listening post · turrets on the old alarm · nobody.
+- Pays: comms arrays, scanners.
+
+### 11.6 How vacuum ruins read differently
+
+- **No weather, no rot.** Nothing overgrows, nothing rusts in air. Ruins stay as they fell: sharp, dusty, still. Tracks and footprints last.
+- **Breaches, not collapse.** The ruin is told by which rooms hold air and which don't.
+- **Heat and cold do the ageing** (dressing): frost far out, bleaching close in.
+- **Pre-core dies whole; core-era dies by building.** A pre-core colony is all dead at once; a core-era settlement has a lit building beside dark ones and empty pads.
+
+### 11.7 Owner calls found
+
+- **Solar by star distance and day length**: no rule found. Owner call.
+- **Dust from craft as the only vacuum "weather"**: Proposed dressing.
+- **Preserved insides after a breach**: Proposed dressing rule (decay roll softer in vacuum).
+- **Space-pois.md's "welded" pressure-door state** clashes with "No locks" (decisions.md:417); this section doesn't use it.
+
+---
+
+## 12. What we have today (from the first pass)
 
 ### Built (code on origin/main)
 
