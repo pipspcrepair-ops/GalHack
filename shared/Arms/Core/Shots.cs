@@ -183,6 +183,24 @@ public sealed class ShotPool
         Live = 0;
     }
 
+    /// <summary>
+    /// Something taken out of the world for good (a vessel removed): the rounds still flying let go of it, as what they last met
+    /// or passed out of, what they home on and whom they were fired at. A round fired from a vessel looks past that vessel's own
+    /// hull by it, and a hull freed while its rounds fly must not be looked at again.
+    /// </summary>
+    public void Forget(object thing)
+    {
+        if (thing == null) return;
+        for (int i = 0; i < Shots.Length; i++)
+        {
+            ref Shot s = ref Shots[i];
+            if (!s.Live) continue;
+            if (s.LastHit == thing) s.LastHit = null;
+            if (s.Target == thing) s.Target = null;
+            if (s.Meant == thing) s.Meant = null;
+        }
+    }
+
     /// <summary>Everything moves by a whole map: the frame of what the shots meet went round it.</summary>
     public void Shift(Vector3 by)
     {

@@ -771,10 +771,15 @@ public partial class SurfaceZone : Node3D
         _vesselOf[vessel.Body] = vessel;
     }
 
+    /// <summary>
+    /// Off the world's list: the vessel leaves it, taken away for good or gone to another world (a fold, the seam). The rounds still
+    /// flying here let go of it, so none looks at a hull that is no longer in this world (one freed would throw, and stop them all).
+    /// </summary>
     public void Untrack(Vessel vessel)
     {
         Vessels.Remove(vessel);
         _vesselOf.Remove(vessel.Body);
+        Shots.Forget(vessel);
     }
 
     /// <summary>A vessel about to be taken out of the world: whoever is in it is set out first (the sleeper listens).</summary>
