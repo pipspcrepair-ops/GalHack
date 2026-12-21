@@ -708,6 +708,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, told near-black shadows would fall under overhangs, undersides and deep recesses (21 Dec): "4. Wouldn't that be lighting? I wouldn't apply this the way you suggest at all."
 - Shown grit round 4's 5 m close sheets, Meridian and Freeholder (21 Dec): "No film grain, thanks. The ones in the attached picture look great, and should be the basis"; then "especially the last one"
 - Asked whether T2.7 should move ahead of T4.10's big city work, after the three small jobs (21 Dec): "Yes, move it ahead"
+- Asked whether to put "Life Support switched off may still draw power" (Planning's reading of the code) on the fix list (21 Dec): "Yes, put it on the list"
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
