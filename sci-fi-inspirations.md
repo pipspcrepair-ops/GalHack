@@ -206,7 +206,7 @@ Grouped by where they plug in. Reuse names are real files or data in the batch w
 - Trope: time dilation, and homecoming to a changed world.
 - Plugs in: rare POI family on any inhabited world.
 - Reuses: `rocket` part, `landing_clearing`, `Town` roles, deco's fresh age (`Age.New`).
-- New: one uniform set, a few lines, pristine old-world gear as stock.
+- New: one uniform set, pristine old-world gear as stock; no lines (owner, 22 Dec: no dialogue): their not knowing shows in what they do and carry: a ship's map lit with the old ports, heading for a port that is ruins, gesturing for directions, trading at old prices, and their shock at what they see.
 - Why: an encounter that turns the player into the one with the bad news.
 
 **24. The One Before You (S).** A failed first base near a bunker, built in your own blocks: a half-finished hover vessel, a survival tent, a skeleton in your suit. Some got further than others.
@@ -240,7 +240,7 @@ Grouped by where they plug in. Reuse names are real files or data in the batch w
 **28. Sealed Believers (M).** A living enclave that thinks the outside is death. You can't enter. A hatch and a trade slot let you barter, and a sealed door, warning lights and barricades keep you back. The air outside is fine.
 - Trope: the sealed city that won't believe the world survives.
 - Plugs in: `habitat_dome`, `deep_bunker`, as an SQT variant.
-- Reuses: `Town`, trade screen, door locks.
+- Reuses: `Town`, trade screen, a barred settlement's doors (decisions.md "Barred settlements"; no locks, owner, 22 Dec).
 - New: a hatch trade point, and one rule to keep the door shut.
 - Why: a settlement you experience entirely from outside.
 

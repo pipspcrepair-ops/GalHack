@@ -344,6 +344,8 @@ Alien peoples (alien-peoples.md) change how a touch looks, never what it is: squ
 
 ## 5. Doc conflicts found
 
+**Settled by the owner, 22 Dec** (decisions.md "Six doc conflicts settled"): 1, 3, 4 and 5 fixed in the docs as proposed; 2 replaced by fuel containers that blow; 6 left as it is, with an SOS encounter added to F49.
+
 1. **"Traps" in dungeons** (DESIGN.md:506: "Multi-room fights, traps, a boss room") against no proximity sensors and no triggers (place-patterns.md:791-792; decisions.md:419). Nothing defines a trap that fires without a trigger. Likewise space-pois.md D39 reaver_cache "Hidden, and trapped". Planning to rule: drop "traps", or define them as hazards that act on harm only.
 2. **Fuel tanks that blow.** 19-rimworld-lessons.md:224 keeps "a volatile fuel tank in a room, which blows on damage"; place-patterns.md:797 drops it ("not an owner-asked feature").
 3. **Late Arrivals has "a few lines"** (sci-fi-inspirations.md:209) against no dialogue (decisions.md:469).

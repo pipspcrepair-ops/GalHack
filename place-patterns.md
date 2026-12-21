@@ -794,7 +794,7 @@ What a lesson suggests, and the ruling that drops it.
 - **A terminal that calls in raiders** (19 r27, r31): dropped as a trigger. The structure's one alarm, its screens and lights going red, is the only alarm.
 - **Ambushes from false walls or closets** (12 several types): dropped. False walls hide caches (2.8).
 - **Plant rooms off the arrival hall** (16 r9): dropped. Emitters stay out of foot traffic (T7.42).
-- **Fuel tanks that blow on damage** (19 r27–28; r31 would keep them): dropped. Not an owner-asked feature.
+- **Fuel tanks that blow on damage** (19 r27–28; r31 would keep them): replaced (owner, 22 Dec): there are no fuel tanks; a cargo container holding fuel may blow when it breaks, burning the fuel inside, and obvious mid-tech fuel containers (red barrels, drums, jerrycans) blow as the drums already do.
 - **A doorless sealed hall** (19 r36): given an ordinary door. Doors open by hand; hidden rooms stay.
 - **Stairs and ladders in squat-lander places** (any lesson): replaced by ramps, single levels and lifts.
 - **Skyscraper cities on high-gravity worlds** (12 skyscraper, lc city_tower): not rolled there.

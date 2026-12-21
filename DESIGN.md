@@ -456,7 +456,7 @@ One flora module is the source of every plant: each world rolls its own species,
 
 **No spawning near bases.** No creature spawns or respawns within a radius of any base (a structure whose core is in base mode), measured from the structure's edge so bigger bases get bigger zones. Creatures already outside may still wander in, and invasions still reach bases. The radius is a data value.
 
-**Space creatures (rare).** Space has its own rare fauna, built the same way: drifting grazers in nebulae, hull-clinging leeches on derelicts, creatures in gas giants' upper atmospheres and, very rarely, a huge void leviathan. They reach the player as encounter-director spawns and signal leads, and drop rare, exotic and sometimes unique materials.
+**Space creatures (rare).** Space has its own rare fauna, built the same way: drifting grazers in nebulae, hull-clinging leeches on derelicts, creatures in gas giants' upper atmospheres and, very rarely, a huge void leviathan. They reach the player as encounter-director events (arrivals near players, never spawned inside a place) and signal leads, and drop rare, exotic and sometimes unique materials. Creatures of open space are weirder than anything on a world (owner, 22 Dec): forms with no planet's logic; those met inside a contained hulk stay closer to ordinary life.
 
 ## 5. Points of interest, ships and visual style
 
@@ -503,7 +503,7 @@ Structures are ominous and mysterious. There are never any written logs or dialo
 | Wrecks and derelicts | Crashed shuttles, broken freighters, silent hulks with no power, ghost ships with ultra-rare crates, derelict stations that can be repaired and claimed | Surface, orbit, deep space | Salvage, loot, claim |
 | Abandoned sites | Mines, factories, farms, failed colonies, mines that turn into dungeons deeper down | Most planets | Early loot, shelter, salvage |
 | Faction sites | Dominion garrisons, fortresses, relay towers and mining facilities; Meridian stations and refineries; Ledger trading stations; Carrion Reaver havens hollowed out of ice asteroids; Kessari machine villages and relay spires; Freeholder settlements | By territory | Trade, fights, raids, capture; no scripted missions (owner, 4 Dec) |
-| Dungeons | Underground labs, buried temples, a pyramid still guarded by its old defenses, infested freighters, corrupted outposts | Hostile and alien worlds; orbits | Multi-room fights, traps, a boss room |
+| Dungeons | Underground labs, buried temples, a pyramid still guarded by its old defenses, infested freighters, corrupted outposts | Hostile and alien worlds; orbits | Multi-room fights, old defences and hazards that need no trigger (turrets still on the place's alarm, live wiring, rotten floors, bad air; owner, 22 Dec), a boss room |
 | Ruins and digs | Excavations over bombarded cities, half-buried capital ships, graveyards, precursor shrines | Dead, graveyard and alien worlds | Unique materials, codex entries |
 | Space features | Resource asteroid fields, ice rings, comets with debris tails, broken moons, nebula orbits, mining convoys with tug ships, distress beacons | Orbits and deep space | Mining, salvage, signal leads |
 | Anomalies and spectacles | Crystal forests, floating rock fields, megastructure fragments, giant fossils, pulsar storms | Rare systems and archetypes | Discovery XP, survey data, screenshots |

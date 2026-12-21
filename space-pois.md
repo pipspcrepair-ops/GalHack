@@ -1912,9 +1912,9 @@ These owe nothing to the system round them, so a player can meet any of them any
 - Hazards/rewards: Falling rock; a strange find, survey data.
 - Fit: H | belt_field giant_trojan | any | U | any
 
-**D39. The Reaver Hoard** (`reaver_cache`) - Hidden, and trapped.
+**D39. The Reaver Hoard** (`reaver_cache`) - Hidden, and guarded (no traps: nothing fires without a trigger; owner, 22 Dec).
 - Happened: A dead Reaver chief hid a hoard and told no one.
-- Where: `belt_lane`, a dark rock. Varies: trap; rival's skeleton at the door; empty.
+- Where: `belt_lane`, a dark rock. Varies: a turret still on its old alarm; rival's skeleton at the door; empty.
 - Families: top: pirate_hideout. NEW: hollow_rock.
 - Inside: A trapped corridor, a chest room.
 - Occ: EMP 70, BOT 15, GNG 15.
