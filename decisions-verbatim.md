@@ -730,6 +730,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - (21 Dec): "One thing for cities, we're missing parks and parking, in single and multistory lots. I don't believe shopping centre POI's have been belt yet"
 - (21 Dec): "we don't have city ports, or ports at all."
 - (21 Dec): "train station and rails are unfinished to, but I believe those are pushed way back, along with making existing infrastructure into destructible blocks and objects" (told where they stand: already listed, F10 rows 9 and 10, T4.1)
+- (22 Dec): "These are all mid-tech. What counts as high tech? Things with core-structure tech?"; then "Sure, wouldn't hurt. If high tech is where all the good stuff is at, then why bother looking though low-tech and mid-tech buildings?"; asked to record that each band pays in goods only it has: "Yes please." "I'd say yes, and that there's a distinction between high-tech, and high-tech and currently in use, if that makes sense? Space fairing civilization is orientated around the safety of post-collapse faction bases/compounds on planets and in space."
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
