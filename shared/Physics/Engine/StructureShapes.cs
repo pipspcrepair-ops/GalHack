@@ -41,6 +41,9 @@ public sealed class StructureShapes
     public CollisionObject3D Owner => _owner;
     public int ShapeCount { get; private set; }
 
+    /// <summary>Its doors' shapes switched off now: how its doors stand as it collides (two runs of one seed are told apart by it).</summary>
+    public int DoorShapesOff => _doors.Values.Sum(c => c.Values.Sum(d => (d.Shut.Disabled ? 1 : 0) + d.Open.Count(s => s.Disabled)));
+
     /// <summary>Chunks whose shapes were swapped by the last <see cref="Apply"/>.</summary>
     public int LastRebuilt { get; private set; }
 

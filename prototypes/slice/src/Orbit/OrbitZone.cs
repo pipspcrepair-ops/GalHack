@@ -263,6 +263,7 @@ public partial class OrbitZone : SurfaceZone
 
     public override void _PhysicsProcess(double delta)
     {
+        StepTick(); // its worker answers are taken on its own ticks too (a structure's rooms), as on a surface
         Move(); // no seams to wrap in space: the bodies move instead
         HoldAtEdge();
         if (Arrived) TickHolders();

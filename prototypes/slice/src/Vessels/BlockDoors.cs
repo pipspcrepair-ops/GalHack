@@ -76,7 +76,13 @@ public partial class BlockDoors : Node3D, ILookTargets
         Int3 n = SizeOf(v, cell);
         return v.Structure.Grid.CellSize * 0.5f * Math.Max(n.X, Math.Max(n.Y, n.Z));
     }
-    int _tick;
+
+    /// <summary>
+    /// Every how many of its world's ticks the doors look for sleepers near: on the world's own tick (<see cref="SurfaceZone.Tick"/>,
+    /// counted from its arrival), never a count of this node's own, which began while the world was still being made on a worker, so
+    /// its phase was the machine's (T2.12: a bunker's door opened some ticks apart in two runs of one seed, and its shapes with it).
+    /// </summary>
+    const int LookEvery = 6;
 
     /// <summary>Times a door has opened or shut for you (tests).</summary>
     public int Opened { get; private set; }
@@ -165,6 +171,7 @@ public partial class BlockDoors : Node3D, ILookTargets
 
     public override void _PhysicsProcess(double delta)
     {
+        if (!Zone.Arrived) return; // its world not yet arrived (its one readiness signal): no tick of its own yet
         float dt = (float)delta;
         foreach (var (key, s) in _slides.ToList())
         {
@@ -192,7 +199,7 @@ public partial class BlockDoors : Node3D, ILookTargets
             Stop(of, s.Cell);
             _slides.Remove(key);
         }
-        if (++_tick % 6 != 0) return;
+        if (Zone.Tick % LookEvery != 0) return;
         foreach (Vessel v in Zone.Vessels)
         {
             if (v.Body.Kind == BodyKind.Wreck || v.Structure.Count == 0) continue; // your own bases and vessels, and hulks on the ground

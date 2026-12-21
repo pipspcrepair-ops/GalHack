@@ -792,8 +792,19 @@ public partial class SurfaceZone : Node3D
         _riverMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("rain"), Weather.RainHere);
     }
 
-    /// <summary>Its ticks so far: the clock its simulation's worker answers are taken on (<see cref="Later{T}"/>).</summary>
+    /// <summary>
+    /// Its ticks so far since it arrived: the clock its simulation's worker answers are taken on (<see cref="Later{T}"/>), and the one
+    /// every step it takes every few ticks is phased by. Never the ticks it spent being made: how many those are is how long its worker
+    /// took, the machine's and not the seed's (T2.12: counted from its node's first tick, a door's look and the sky light's fell on
+    /// other ticks of the same play in two runs of one seed).
+    /// </summary>
     public long Tick { get; private set; }
+
+    /// <summary>One more of its ticks, once it has arrived (<see cref="Tick"/>): every kind of world steps it, first thing on its tick.</summary>
+    protected void StepTick()
+    {
+        if (Arrived) Tick++;
+    }
 
     /// <summary>
     /// Work for its simulation on a worker, taken on its tick <paramref name="lead"/> ticks from this one (<see cref="TickJob{T}"/>):
@@ -803,7 +814,7 @@ public partial class SurfaceZone : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        Tick++;
+        StepTick();
         if (Planet != null) Wrap();
         if (Streamer != null) HoldLoose();
         TakeBroken();
