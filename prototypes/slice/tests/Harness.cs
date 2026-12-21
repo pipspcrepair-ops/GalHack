@@ -327,18 +327,40 @@ public sealed class Harness
     }
 
     /// <summary>Ready to warp: its spool's charge (<see cref="Charge"/>), and a short-range warp (a body of the world you are round) goes from speed: W held, nose first, till past the speed it needs (20 s at most), and left held through the spool.</summary>
+    static Vector3 Forward(Vessel v) => N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.Rotation).ToGodot();
+
     public IEnumerable<int> WarpSpeed(Vessel v, Orbiter body)
     {
         Charge(v);
         if (!Flight.Route(body).Short)
         {
-            // A warp winds up pointed at where it goes, and a T1 held still (owner, 21 Dec): flown round onto it as a pilot would, then let settle.
+            // SETUP SHORTCUT (printed): a warp winds up pointed at where it goes, and a T1 held still (owner, 21 Dec). The pilot's
+            // seat is turned onto the target and the craft held still, its top kept as near as it goes: flying round onto it, and
+            // the wind-up stopping when it isn't, are WarpTest's (WindUp), proved with the pilot at the stick.
+            // Hands off first, the stick let back to the middle (it dies away over half a second): a turn cut short leaves it over,
+            // and it would turn the craft straight off what it was set on.
+            Game.Controls.ReleaseAll();
+            for (int i = 0; i < 45; i++) yield return 0;
             PlanetSurface.Skies.StarSystem model = Flight.SystemHere;
-            Vector3 to = (Spaceflight.FromSystem(Game.Orbit, model.Position(body, Game.DaysIn(model))) - v.Body.Position).ToGodot().Normalized();
-            Vector3 up = v.Body.Rotation.ToGodot() * Vector3.Up;
-            foreach (int x in _pilot.TurnTo(v, to, Mathf.Abs(up.Dot(to)) > 0.95f ? v.Body.Rotation.ToGodot() * Vector3.Back : up, within: 1f)) yield return x;
-            for (int i = 0; i < 60 * 10 && Flight.WarpHold(v, body) != null; i++) yield return 0;
-            GD.Print($"  (the {v.Name} pointed at {Charts.Tidy(body.Name)} for the warp: {Flight.WarpHold(v, body) ?? "pointed and still"}, {v.Body.Velocity.Length():F2} m/s)");
+            D3 d = model.Position(body, Game.DaysIn(model)) - Spaceflight.ToSystem(Game.Orbit, v.Body.Position);
+            Vector3 to = N.Vector3.Transform(new N.Vector3((float)d.X, (float)d.Y, (float)d.Z), N.Quaternion.Conjugate(Spaceflight.WorldToSystem(Game.Orbit))).ToGodot().Normalized();
+            Basis hull = new Basis(v.Body.Rotation.ToGodot()), seat = v.Flight.State.Seat;
+            Vector3 top = hull * seat * Vector3.Up, up = top - to * top.Dot(to);
+            if (up.LengthSquared() < 1e-4f) up = to.Cross(hull * seat * Vector3.Right);
+            Basis seatWorld = Basis.LookingAt(to, up.Normalized());
+            N.Quaternion turned = (seatWorld * seat.Inverse()).Orthonormalized().GetRotationQuaternion().ToNumerics();
+            float off = Mathf.RadToDeg(Forward(v).AngleTo(to));
+            Game.Controls.ReleaseAll();
+            v.Body.Rotation = turned;
+            v.Body.Velocity = N.Vector3.Zero;
+            v.Body.AngularVelocity = N.Vector3.Zero;
+            ShipHandling.Handling.FlightState st = v.Flight.State;
+            (st.Orientation, st.Velocity, st.AngularVelocity, st.Cruise) = (new Basis(turned.ToGodot()), Vector3.Zero, Vector3.Zero, false);
+            v.Flight.State = st;
+            v.Binding.Teleport();
+            yield return 0;
+            GD.Print($"  (setup: the {v.Name} turned {off:F0}° onto {Charts.Tidy(body.Name)} and held still for the warp: the turning is WarpTest's)");
+            if (Flight.WarpHold(v, body) is string hold) GD.Print($"  (setup: still {hold} after the turn: {Flight.HoldSeen})");
             yield break;
         }
         Game.Controls.Hold(Key.W);

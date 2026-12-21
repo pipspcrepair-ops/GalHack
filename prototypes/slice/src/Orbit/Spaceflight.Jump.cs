@@ -159,6 +159,7 @@ public partial class Spaceflight
                 {
                     // Turned off its target, or moving where its drive must be still: it winds down as J does, nothing burnt, and the visor says why.
                     p.Disengage();
+                    GD.Print($"[jump: the wind-up lost, {HoldSeen}]");
                     Stop(j, why);
                     Game.Say($"WARP STOPPED · {why}", Slice.Game.Tones.Warning);
                 }

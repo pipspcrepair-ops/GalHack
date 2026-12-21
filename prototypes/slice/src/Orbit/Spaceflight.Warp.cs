@@ -118,12 +118,16 @@ public partial class Spaceflight
     /// <see cref="WarpRules.PointedWithin"/> degrees; and held still, unless its best warp drive is one flown through its wind-up
     /// (<see cref="WarpRules.Flown"/>). NOT POINTED or NOT STILL, or null.
     /// </summary>
+    /// <summary>What the last <see cref="WarpHold"/> measured, for the log when a wind-up stops.</summary>
+    public string HoldSeen { get; private set; }
+
     public string WarpHold(Vessel v, Orbiter body)
     {
         StarSystem model = SystemHere;
         D3 here = ToSystem(Orbit, v.Body.Position), to = model.Position(body, Game.DaysIn(model)) - here;
         N.Vector3 nose = N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), N.Quaternion.Normalize(WorldToSystem(Orbit) * v.Body.Rotation));
         double cos = (nose.X * to.X + nose.Y * to.Y + nose.Z * to.Z) / (nose.Length() * to.Length);
+        HoldSeen = $"the nose {Math.Acos(Math.Clamp(cos, -1, 1)) * 180 / Math.PI:F1}° off {body.Name}, {v.Body.Velocity.Length():F2} m/s";
         if (to.Length < 1 || cos < Math.Cos(Warping.PointedWithin * Math.PI / 180)) return "NOT POINTED";
         if (!Warping.Flown.Any(v.Power.Fitted) && v.Body.Velocity.Length() > Warping.StillUnder) return "NOT STILL";
         return null;
