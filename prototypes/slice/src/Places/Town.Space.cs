@@ -205,6 +205,7 @@ public sealed partial class Town
     {
         var town = new Town(m, new Townsfolk(), new FactionRecord(), Slice.Game.Seeds.Seed(default, m.Site.Id, Slice.Game.Roll.Town)); // nobody lives there: no one's standing is read
         town._nav = Place.FootNavOf(m);
+        town._lifts = Place.LiftDoors(m);
         town._parts = PlaceParts.Of(m);
         town._fixed = PlaceParts.Fixed(m);
         town._ways = DoorWays.Of(m);

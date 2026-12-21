@@ -1138,7 +1138,8 @@ public partial class WildlifePatch : Node3D, ILookTargets
         {
             answer = default;
             if (!_job.Taken(_zone.Tick)) return false;
-            // (One that threw found nothing, as a search cut short does.)
+            // (One that threw is reported, as every fault in the game's own work is, and found nothing, as a search cut short does.)
+            if (_job.Task.IsFaulted) _zone.Fault("a creature's way through a cave or a place", _job.Task.Exception);
             answer = _job.Task.IsCompletedSuccessfully ? _job.Task.Result : new PathAnswer(System.Array.Empty<Vector3>(), false);
             return true;
         }

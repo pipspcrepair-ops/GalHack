@@ -20,8 +20,10 @@ namespace Wildlife;
 /// - A climber holds the parts' faces as it holds the walls (<see cref="Distance"/> joins the place's
 ///   density), so it climbs over a monitor on a wall rather than into it.
 ///
-/// Positions are in the frame of the place's cells. Safe to read from several threads; changes
-/// (<see cref="AddBox"/>, <see cref="Remove"/>) are made by one.
+/// Positions are in the frame of the place's cells. The parts are read and changed (<see cref="AddBox"/>, <see cref="Remove"/>) on
+/// one thread, its world's tick. A search on a worker reads <see cref="Frozen"/> instead, a copy taken on that thread when the search
+/// is asked for: a change made while it searches (a door moved, a block broken) never reaches it, and its answer is the parts' as they
+/// stood on the tick it was asked on, whatever the machine (T4.10: a town's route search threw as a door's leaves were put under it).
 /// </summary>
 public sealed class PartSet
 {
@@ -91,13 +93,40 @@ public sealed class PartSet
     /// <summary>How far up a body's capsule starts over its feet: low enough that the litter at a body's edge is met, not stepped over.</summary>
     const float Lift = 0.04f;
 
-    readonly List<Box> _boxes = new();
-    readonly List<bool> _gone = new();
-    readonly Dictionary<long, List<int>> _cells = new();
-    readonly Dictionary<long, List<int>> _owned = new();
-    readonly Dictionary<(long Cell, int Body, int Walls), Vector3?> _spots = new();
-    readonly Dictionary<(long A, long B, int Body), bool> _sweeps = new();
-    readonly object _lock = new();
+    readonly List<Box> _boxes;
+    readonly List<bool> _gone;
+    /// <summary>Each cell's parts within reach: an array never changed once made (a change makes the cell another), so a frozen copy shares them.</summary>
+    readonly Dictionary<long, int[]> _cells;
+    readonly Dictionary<long, List<int>> _owned;
+
+    /// <summary>
+    /// What has been worked out over the parts as they stand (where a body fits in a cell, the ways from one cell to the next, a
+    /// cell's points), kept for every later asking, under its own lock (several searches ask at once). Their frozen copy shares
+    /// it while they stand so; a change begins another.
+    /// </summary>
+    sealed class Known
+    {
+        public readonly Dictionary<(long Cell, int Body, int Walls), Vector3?> Spots = new();
+        public readonly Dictionary<(long A, long B, int Body), bool> Sweeps = new();
+        public readonly Dictionary<(long A, long B, int Body), Vector3[]> Vias = new();
+        public readonly Dictionary<(long Cell, int Floor, int Body, int Walls), sbyte[]> Lattices = new();
+    }
+
+    Known _known = new();
+
+    /// <summary>A frozen copy (<see cref="Frozen"/>): never changed.</summary>
+    readonly bool _still;
+
+    /// <summary>The frozen copy of the parts as they stand now, while they stand so (null: none taken since the last change).</summary>
+    PartSet _copy;
+
+    public PartSet()
+    {
+        _boxes = new();
+        _gone = new();
+        _cells = new();
+        _owned = new();
+    }
 
     /// <summary>Parts held (not removed).</summary>
     public int Count { get; private set; }
@@ -118,28 +147,51 @@ public sealed class PartSet
     public void Add(Vector3 centre, Vector3 x, Vector3 y, Vector3 z, Vector3 half, long owner)
     {
         if (half.X <= 0f || half.Y <= 0f || half.Z <= 0f) return;
+        Changing();
         var box = new Box(centre, x, y, z, half, owner);
-        lock (_lock)
+        int i = _boxes.Count;
+        _boxes.Add(box);
+        _gone.Add(false);
+        Count++;
+        for (int cz = Fl(box.Lo.Z - Reach); cz <= Fl(box.Hi.Z + Reach); cz++)
+        for (int cy = Fl(box.Lo.Y - Reach); cy <= Fl(box.Hi.Y + Reach); cy++)
+        for (int cx = Fl(box.Lo.X - Reach); cx <= Fl(box.Hi.X + Reach); cx++)
         {
-            int i = _boxes.Count;
-            _boxes.Add(box);
-            _gone.Add(false);
-            Count++;
-            for (int cz = Fl(box.Lo.Z - Reach); cz <= Fl(box.Hi.Z + Reach); cz++)
-            for (int cy = Fl(box.Lo.Y - Reach); cy <= Fl(box.Hi.Y + Reach); cy++)
-            for (int cx = Fl(box.Lo.X - Reach); cx <= Fl(box.Hi.X + Reach); cx++)
-            {
-                long k = Key(cx, cy, cz);
-                if (!_cells.TryGetValue(k, out var l)) _cells[k] = l = new List<int>(4);
-                l.Add(i);
-            }
-            if (!_owned.TryGetValue(owner, out var o)) _owned[owner] = o = new List<int>(2);
-            o.Add(i);
-            _spots.Clear();
-            _sweeps.Clear();
-            _vias.Clear();
-            _lattices.Clear();
+            long k = Key(cx, cy, cz);
+            _cells[k] = With(_cells.TryGetValue(k, out int[] l) ? l : null, i);
         }
+        if (!_owned.TryGetValue(owner, out var o)) _owned[owner] = o = new List<int>(2);
+        o.Add(i);
+    }
+
+    /// <summary>A cell's parts and one more: made anew (a frozen copy may share the old), those since removed left out.</summary>
+    int[] With(int[] had, int i)
+    {
+        int n = 0;
+        if (had != null) foreach (int j in had) if (!_gone[j]) n++;
+        var now = new int[n + 1];
+        n = 0;
+        if (had != null) foreach (int j in had) if (!_gone[j]) now[n++] = j;
+        now[n] = i;
+        return now;
+    }
+
+    /// <summary>
+    /// The parts about to change: never a frozen copy's (it fails loudly); what was worked out over them begun again, the copy taken of
+    /// them as they stood keeping its own.
+    /// </summary>
+    void Changing()
+    {
+        if (_still) throw new InvalidOperationException("a frozen copy of a place's parts is never changed: its search reads them as they stood when it was asked for");
+        if (_copy != null) (_copy, _known) = (null, new Known());
+        else
+            lock (_known)
+            {
+                _known.Spots.Clear();
+                _known.Sweeps.Clear();
+                _known.Vias.Clear();
+                _known.Lattices.Clear();
+            }
     }
 
     /// <summary>A part that stands square: a box from one corner to the other.</summary>
@@ -148,20 +200,52 @@ public sealed class PartSet
     /// <summary>Everything one thing was made of goes (a block broken, a piece taken).</summary>
     public void Remove(long owner)
     {
-        lock (_lock)
-        {
-            if (!_owned.Remove(owner, out var l)) return;
-            foreach (int i in l)
-                if (!_gone[i]) { _gone[i] = true; Count--; }
-            _spots.Clear();
-            _sweeps.Clear();
-            _vias.Clear();
-            _lattices.Clear();
-        }
+        if (_still) Changing();
+        if (!_owned.Remove(owner, out var l)) return;
+        Changing();
+        foreach (int i in l)
+            if (!_gone[i]) { _gone[i] = true; Count--; }
     }
 
-    /// <summary>The parts whose reach takes in a point's cell.</summary>
-    List<int> Near(Vector3 p) => _cells.TryGetValue(Key(Fl(p.X), Fl(p.Y), Fl(p.Z)), out var l) ? l : null;
+    /// <summary>
+    /// A copy of the parts as they stand now that nothing changes, for a search on a worker: asked for on the thread that changes
+    /// them, as the search is asked for (one copy while they stand so; a frozen copy is its own). Every answer over it is the answer
+    /// over these as they stand now. It shares their cells' arrays (never changed once made) and what has been worked out over
+    /// them until they change; it copies the parts' list, which parts are gone, and the map of cells.
+    /// </summary>
+    public PartSet Frozen()
+    {
+        if (_still) return this;
+        CopiesAsked++;
+        if (_copy != null) return _copy;
+        long from = System.Diagnostics.Stopwatch.GetTimestamp(), bytes = GC.GetAllocatedBytesForCurrentThread();
+        _copy = new PartSet(this);
+        double ms = System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
+        Copies++;
+        CopiesMs += ms;
+        CopiesBytes += GC.GetAllocatedBytesForCurrentThread() - bytes;
+        CopiesWorstMs = Math.Max(CopiesWorstMs, ms);
+        return _copy;
+    }
+
+    /// <summary>The frozen copies asked for, those made (the rest were the same parts' copy again), their time and what they took (measurements).</summary>
+    public static long CopiesAsked, Copies, CopiesBytes;
+    public static double CopiesMs, CopiesWorstMs;
+
+    /// <summary>The parts of <paramref name="live"/> as they stand, frozen (<see cref="Frozen"/>).</summary>
+    PartSet(PartSet live)
+    {
+        _still = true;
+        _known = live._known;
+        Count = live.Count;
+        _boxes = new List<Box>(live._boxes);
+        _gone = new List<bool>(live._gone);
+        _cells = new Dictionary<long, int[]>(live._cells);
+        _owned = null;
+    }
+
+    /// <summary>The parts whose reach takes in a point's cell (some may be gone).</summary>
+    int[] Near(Vector3 p) => _cells.TryGetValue(Key(Fl(p.X), Fl(p.Y), Fl(p.Z)), out var l) ? l : null;
 
     /// <summary>Whether any part lies within reach of a point.</summary>
     public bool Any(Vector3 p) => Near(p) != null;
@@ -172,7 +256,7 @@ public sealed class PartSet
     /// <summary>Signed distance from a point to the nearest part (negative inside one); <see cref="Reach"/> where none is near. <paramref name="thick"/>: each felt at least this thick.</summary>
     public float Distance(Vector3 p, float thick = 0f)
     {
-        List<int> l = Near(p);
+        int[] l = Near(p);
         if (l == null) return Reach;
         float best = Reach;
         foreach (int i in l)
@@ -216,7 +300,7 @@ public sealed class PartSet
         for (float y = a.Y; ; y += 0.9f)
         {
             float yy = MathF.Min(y, b.Y);
-            List<int> l = Near(new Vector3(feet.X, yy, feet.Z));
+            int[] l = Near(new Vector3(feet.X, yy, feet.Z));
             if (l != null)
                 foreach (int i in l)
                 {
@@ -298,7 +382,8 @@ public sealed class PartSet
         var mid = new Vector3(x + 0.5f, floorY, z + 0.5f);
         if (!Touches(mid, radius, height)) return mid;
         var key = (Key(x, y, z), BodyKey(radius, height), WallsKey(walls, wallRadius));
-        lock (_lock) if (_spots.TryGetValue(key, out Vector3? known)) return known;
+        Known kept = _known;
+        lock (kept) if (kept.Spots.TryGetValue(key, out Vector3? known)) return known;
         Vector3? found = null;
         // Where the body was found in a part, and how far round it: the candidates there are passed over (a cell under a table
         // asked all 256, a third of a millisecond, when a handful rule it out).
@@ -313,7 +398,7 @@ public sealed class PartSet
             float within = Within(gap, height);
             if (within > 0f && n < ruled.Length) ruled[n++] = new Vector3(c.X, c.Y, within * within);
         }
-        lock (_lock) _spots[key] = found;
+        lock (kept) kept.Spots[key] = found;
         return found;
     }
 
@@ -367,14 +452,15 @@ public sealed class PartSet
         var mid = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
         if (!Any(mid)) return mid;
         var key = (Key(x, y, z), BodyKey(radius, 0f) | 1 << 30, 0);
-        lock (_lock) if (_spots.TryGetValue(key, out Vector3? known)) return known;
+        Known kept = _known;
+        lock (kept) if (kept.Spots.TryGetValue(key, out Vector3? known)) return known;
         Vector3? found = null;
         foreach (Vector3 c in Holds)
         {
             var p = new Vector3(x, y, z) + c;
             if (Distance(p, Thick) >= radius) { found = p; break; }
         }
-        lock (_lock) _spots[key] = found;
+        lock (kept) kept.Spots[key] = found;
         return found;
     }
 
@@ -426,10 +512,11 @@ public sealed class PartSet
     public bool Link(Vector3I a, Vector3 from, Vector3I b, Vector3 to, float radius, float height, Func<int, int, int, bool> walls, float wallRadius, out Vector3[] vias)
     {
         var key = (Key(a.X, a.Y, a.Z), Key(b.X, b.Y, b.Z), BodyKey(radius, height) ^ WallsKey(walls, wallRadius) * 31);
-        lock (_lock)
-            if (_sweeps.TryGetValue(key, out bool known))
+        Known kept = _known;
+        lock (kept)
+            if (kept.Sweeps.TryGetValue(key, out bool known))
             {
-                vias = _vias.TryGetValue(key, out Vector3[] v) ? v : NoVias;
+                vias = kept.Vias.TryGetValue(key, out Vector3[] v) ? v : NoVias;
                 return known;
             }
         vias = NoVias;
@@ -439,25 +526,21 @@ public sealed class PartSet
             List<Vector3> way = Round(a, from, b, to, radius, height, walls, wallRadius);
             if (way != null) { ok = true; vias = way.ToArray(); }
         }
-        lock (_lock)
+        lock (kept)
         {
-            _sweeps[key] = ok;
-            if (vias.Length > 0) _vias[key] = vias;
+            kept.Sweeps[key] = ok;
+            if (vias.Length > 0) kept.Vias[key] = vias;
         }
         return ok;
     }
 
-    readonly Dictionary<(long A, long B, int Body), Vector3[]> _vias = new();
-
-    /// <summary>A cell's points on its floor (16 by 16) as <see cref="Round"/> has found them for a body and its walls, kept for the cell's other links.</summary>
-    readonly Dictionary<(long Cell, int Floor, int Body, int Walls), sbyte[]> _lattices = new();
-
     sbyte[] Lattice(int x, int z, float floorY, float radius, float height, Func<int, int, int, bool> walls, float wallRadius)
     {
         var key = (Key(x, 0, z), BitConverter.SingleToInt32Bits(floorY), BodyKey(radius, height), WallsKey(walls, wallRadius));
-        lock (_lock)
+        Known kept = _known;
+        lock (kept)
         {
-            if (!_lattices.TryGetValue(key, out sbyte[] l)) _lattices[key] = l = new sbyte[256];
+            if (!kept.Lattices.TryGetValue(key, out sbyte[] l)) kept.Lattices[key] = l = new sbyte[256];
             return l;
         }
     }

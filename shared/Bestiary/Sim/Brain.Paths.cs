@@ -147,7 +147,7 @@ public static partial class Brain
             SpaceNav nav = w.SpaceNav;
             ISolidSpace space = c.Space;
             SpaceNav.Body body = SpaceNav.BodyOf(c.Species);
-            if (Ask(w, c, AskWay, goal, path => nav.FindPath(space, center, goal, body, path, 2500)) == false)
+            if (Ask(w, c, AskWay, goal, (still, path) => nav.FindPath(still, center, goal, body, path, 2500)) == false)
             {
                 Ready(c, goal);
                 c.PathWhole = nav.FindPath(space, center, goal, body, c.Path, 2500, w);
@@ -169,17 +169,29 @@ public static partial class Brain
     /// taken on its tick, <see cref="Answered"/>; meanwhile it keeps to the one it has); with no worker to hand it to, false, to be
     /// searched here and now. Asked for another kind of way than one still out, that one is let go.
     /// </summary>
-    static bool? Ask(WildSim w, Creature c, byte kind, Vector3 goal, Func<List<Vector3>, bool> search)
+    static bool? Ask(WildSim w, Creature c, byte kind, Vector3 goal, Func<ISolidSpace, List<Vector3>, bool> search)
     {
-        if (w.SearchLater is not { } later) return false;
-        c.Asked = later(() =>
+        IPathJob job = Aside(w, c, still =>
         {
             var path = new List<Vector3>();
-            bool found = search(path);
+            bool found = search(still, path);
             return new PathAnswer(path.ToArray(), found);
         });
+        if (job == null) return false;
+        c.Asked = job;
         (c.AskedFor, c.AskedGoal, c.AskedIn) = (kind, goal, c.Space);
         return null;
+    }
+
+    /// <summary>
+    /// A search through its cave or place on its sim's worker (<see cref="WildSim.SearchLater"/>), over the space as it stands on this
+    /// tick (<see cref="ISolidSpace.Frozen"/>: a door moved or a block broken while it searches never reaches it); null with no worker.
+    /// </summary>
+    static IPathJob Aside(WildSim w, Creature c, Func<ISolidSpace, PathAnswer> search)
+    {
+        if (w.SearchLater is not { } later) return null;
+        ISolidSpace still = c.Space?.Frozen();
+        return later(() => search(still));
     }
 
     /// <summary>
@@ -331,7 +343,7 @@ public static partial class Brain
             ISolidSpace space = c.Space;
             SpaceNav.Body body = SpaceNav.BodyOf(c.Species);
             Vector3 center = Crawl.Center(c), threat = from + Vector3.Up * 0.5f;
-            if (space != null && Ask(w, c, AskAway, c.Position, path => nav.Away(space, center, threat, body, reach, path)) == false)
+            if (space != null && Ask(w, c, AskAway, c.Position, (still, path) => nav.Away(still, center, threat, body, reach, path)) == false)
             {
                 Ready(c, c.Position);
                 c.HasAway = nav.Away(space, center, threat, body, reach, c.Path, timed: w);
@@ -417,17 +429,12 @@ public static partial class Brain
         {
             if (w.Time < c.ReachCheck || !w.TakePathBudget()) return true;
             c.ReachCheck = w.Time + ReachLook;
-            if (c.Space != null && w.SearchLater is { } later)
+            if (c.Space != null && w.SearchLater != null)
             {
                 SpaceNav nav = w.SpaceNav;
-                ISolidSpace space = c.Space;
                 SpaceNav.Body body = SpaceNav.BodyOf(c.Species);
                 Vector3 center = Crawl.Center(c), to = t.Position;
-                c.ReachAsked = later(() =>
-                {
-                    var way = new List<Vector3>();
-                    return new PathAnswer(Array.Empty<Vector3>(), nav.FindPath(space, center, to, body, way, 2500));
-                });
+                c.ReachAsked = Aside(w, c, still => new PathAnswer(Array.Empty<Vector3>(), nav.FindPath(still, center, to, body, new List<Vector3>(), 2500)));
                 return true;
             }
             reach = c.Space != null ? w.SpaceNav.FindPath(c.Space, Crawl.Center(c), t.Position, SpaceNav.BodyOf(c.Species), w.Way, 2500, w)
