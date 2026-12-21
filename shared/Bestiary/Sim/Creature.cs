@@ -282,6 +282,15 @@ public sealed class Creature
     public Vector3 AwayGoal, AwayFrom;
     public float AwayAt = -999f;
     public bool HasAway;
+    /// <summary>
+    /// A search through its cave or place handed to a worker (<see cref="WildSim.SearchLater"/>): for its way (<see cref="Asked"/>,
+    /// a way to a goal or a flight's), and whether it can reach someone it gave up on (<see cref="ReachAsked"/>); each taken on its
+    /// fixed tick, the cave or place it was asked in and the goal it was for held with it.
+    /// </summary>
+    public IPathJob Asked, ReachAsked;
+    public byte AskedFor;
+    public Vector3 AskedGoal;
+    public ISolidSpace AskedIn;
 
     /// <summary>Rig update interval in frames, set by the view by distance (1 near, more far away).</summary>
     public int RigInterval = 1;

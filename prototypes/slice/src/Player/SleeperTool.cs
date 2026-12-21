@@ -615,7 +615,7 @@ public sealed class SleeperTool
     {
         if (Carcass.Along(Zone, eye, dir, reach) is not { } owner) return false;
         Vector3 at = Carcass.At(Zone, owner);
-        Carcass.Take(Zone, owner, (id, n) => n - _pack.Add(id, n)[id]);
+        Carcass.Take(Zone, owner, (id, n, spent) => n - _pack.Add(id, n, spent)[id]);
         Strike(at + Vector3.Up * 0.3f, new Vector3(0.5f, 0.3f, 0.5f), 4, attack: true);
         Bio();
         return true;

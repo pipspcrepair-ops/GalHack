@@ -1,9 +1,13 @@
 // The living fittings (T7.40, step 2: first styles; the owner's greyed sheet, docs-staging weapons-sheet-src/living_sheet.py,
 // approved 13 Dec), in components.json's format and units. Each is drawn by its function's look in styles.json (Looks.Living.cs)
 // at its real size inside its cells; a flavour one (no storage or job) is placed from the one universal deco block
-// (BuildingBridge.ItemBlockOf) and costs one, whatever its size. One that holds things (the locker) or does a job (the galley and
-// advanced replicators: E at one feeds you, food.json) is a device with an item of its own, its bill and unlock in blocks.json.
-// Refrigeration (the owner's galley sheet, galley_sheet.py, 13 Dec) is flavour until food spoils (F36, after T3.3a).
+// (BuildingBridge.ItemBlockOf) and costs one, whatever its size. One that holds things (the locker; refrigeration and the counter fridge,
+// the owner's galley sheet, galley_sheet.py, 13 Dec) or does a job (the galley and advanced replicators: E at one feeds you, food.json)
+// is a device with an item of its own, its bill and unlock in blocks.json.
+//   storage    SU it holds of its own, outside the structure's shared storage (anyone's to open, as a locker nobody owns)
+//   cold       a fridge's (F36): while it is whole and its structure powered, food in it ages at this share of its rate (items.json's
+//              "spoils"). Refrigeration and the counter fridge keep food four times as long, and hold 60% of their cells' volume
+//              (the rest is the cabinet and the machine): the designer's figures, 21 Dec, for the owner to set.
 //   living     roles   the room roles it fills, one an occupant (a double bed sleeps two): what a room's purpose reads
 //              use     the faces it is used from, in the type's frame (front -z)
 //              join    how like neighbours (the same "with", by default its function, and style) join: run (sides only at a run's
@@ -53,8 +57,8 @@
     {"id": "bin", "name": "Bin", "function": "bin", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "living": {"replaces": ["waste-bin", "park-bin"], "roles": ["bin"], "use": ["-z"]}},
     {"id": "replicator-galley", "name": "Replicator T2", "function": "replicator", "hp": 60, "armor": 0, "mass": 0.12, "color": "c3c9d1", "glow": "b98cff", "size": [1, 2, 1], "attach": ["-y", "+z"], "airtight": ["+z"], "power": -0.005, "living": {"join": "run", "with": "counter", "roles": ["cook"], "use": ["-z"]}},
     {"id": "replicator-advanced", "name": "Replicator T3", "function": "replicator", "hp": 90, "armor": 0, "mass": 0.24, "color": "c3c9d1", "glow": "b98cff", "size": [2, 2, 1], "attach": ["-y", "+z"], "airtight": ["+z"], "power": -0.01, "living": {"roles": ["cook"], "use": ["-z"]}},
-    {"id": "refrigeration", "name": "Refrigeration", "function": "refrigeration", "hp": 60, "armor": 0, "mass": 0.08, "color": "c3c9d1", "size": [1, 2, 1], "attach": ["-y", "+z"], "airtight": ["+z"], "power": -0.0015, "living": {"join": "run", "with": "counter", "roles": ["cold"], "use": ["-z"]}},
-    {"id": "fridge", "name": "Fridge", "function": "fridge", "hp": 40, "armor": 0, "mass": 0.04, "color": "c3c9d1", "size": [1, 1, 1], "attach": ["-y", "+z"], "power": -0.00075, "living": {"join": "run", "with": "counter", "roles": ["cold", "counter"], "use": ["-z"]}},
+    {"id": "refrigeration", "name": "Refrigeration", "function": "refrigeration", "hp": 60, "armor": 0, "mass": 0.08, "color": "c3c9d1", "size": [1, 2, 1], "attach": ["-y", "+z"], "airtight": ["+z"], "power": -0.0015, "storage": 1200, "cold": 0.25, "living": {"join": "run", "with": "counter", "roles": ["cold"], "use": ["-z"]}},
+    {"id": "fridge", "name": "Fridge", "function": "fridge", "hp": 40, "armor": 0, "mass": 0.04, "color": "c3c9d1", "size": [1, 1, 1], "attach": ["-y", "+z"], "power": -0.00075, "storage": 600, "cold": 0.25, "living": {"join": "run", "with": "counter", "roles": ["cold", "counter"], "use": ["-z"]}},
     {"id": "holo-table", "name": "Holo table", "function": "holo-table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [3, 2, 3], "attach": ["-y"], "living": {"roles": ["chart", "console"], "use": ["-z"]}}
   ],
   "rooms": [

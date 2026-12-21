@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using GalHack.Items;
 using GalHack.Physics.Engine;
 using Godot;
 using Slice.Game;
@@ -36,13 +37,17 @@ public static class Carcass
     public static Vector3 At(SurfaceZone zone, object body) => body is Town.Person p ? p.Town.World(p.Pos)
         : body is Creature c ? zone.Wildlife.WorldOf(c) + c.Rig.BoundsCenter - c.Position : Vector3.Zero;
 
-    /// <summary>Takes a dead body: its things into <paramref name="put"/> (which says how many of each it took), and the body is gone.</summary>
-    public static void Take(SurfaceZone zone, object body, Func<string, int, int> put)
+    /// <summary>
+    /// Takes a dead body: its things into <paramref name="put"/> (given each item, its count and its age, the share of its shelf life
+    /// spent since it died; it says how many it took), and the body is gone.
+    /// </summary>
+    public static void Take(SurfaceZone zone, object body, Func<string, int, double, int> put)
     {
         if (zone.Loot.All.FirstOrDefault(l => l.Kind == LootKind.Corpse && l.Owner == body) is Lootable loot)
         {
-            foreach (var (id, n) in loot.Storage.Contents.ToList())
-                if (put(id, n) is int taken and > 0) loot.Storage.Remove(id, taken);
+            Bill held = loot.Storage.Contents;
+            foreach (var (id, n) in held.ToList())
+                if (put(id, n, held.SpentOf(id)) is int taken and > 0) loot.Storage.Remove(id, taken);
             loot.Grid.Reconcile();
         }
         if (body is Town.Person person) person.Town.Unbody(person);

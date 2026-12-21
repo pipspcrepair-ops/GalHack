@@ -206,14 +206,17 @@ public sealed partial class Town : IKeeper
         if (data == null || data.People.Count == 0 || data.Spots.Count < 2) return null;
         var town = new Town(m, data, sleepers ?? throw new ArgumentNullException(nameof(sleepers)), seed) { _world = world };
         town._tech = m.Inst.Layout.Variant?.Tech is { Length: > 0 } t ? t : m.Inst.Family.Tags.Contains("settlement") ? "low" : "mid";
-        town._nav = Place.FootNavOf(m, planet);
-        town._parts = PlaceParts.Of(m);
-        town._fixed = PlaceParts.Fixed(m);
-        town._ways = DoorWays.Of(m);
-        town.Passages(m);
+        town._nav = GalHack.Testing.AllocMeter.Measure("   town's walking grid", () => Place.FootNavOf(m, planet));
+        GalHack.Testing.AllocMeter.Measure("   town's parts and ways", () =>
+        {
+            town._parts = PlaceParts.Of(m);
+            town._fixed = PlaceParts.Fixed(m);
+            town._ways = DoorWays.Of(m);
+            town.Passages(m);
+        });
         m.Bodies.Add(town.BodiesNear);
-        town.Furnish(m);
-        foreach (var (a, b) in data.Links.Concat(data.Routes)) town.PathBetween(a, b);
+        GalHack.Testing.AllocMeter.Measure("   town's furniture", () => town.Furnish(m));
+        GalHack.Testing.AllocMeter.Measure("   town's routes", () => { foreach (var (a, b) in data.Links.Concat(data.Routes)) town.PathBetween(a, b); });
         town._homes = town.Spots.Select((s, i) => (s, i)).Where(t => t.s.Tag == "home").Select(t => t.i).ToArray();
         // A place with no quarters of its own still has rooms with a roof: its people go in there for the night.
         if (town._homes.Length == 0)

@@ -11,13 +11,20 @@ namespace GalHack.Items;
 ///
 /// <see cref="Version"/> goes up on every change, so a screen knows when to redraw and a queue
 /// when to replan, without comparing contents.
+///
+/// Each stack keeps its age (F36, food spoiling; <see cref="IAged"/>): the share of its shelf life its units have spent, the mean over
+/// them. Units added bring theirs, taken ones take the stack's, and a move between two stores (<see cref="MoveTo"/>, or a bill taken
+/// from one and added to the other) keeps it. <see cref="Age"/> runs a store's time on: a stack at the end of its shelf life turns into
+/// what it spoils into, never lost.
 /// </summary>
-public sealed class SharedStorage
+public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>>
 {
     const double Epsilon = 1e-9;
 
     readonly ItemCatalogue _items;
     readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+    /// <summary>The ages of the stacks that spoil, fresh ones too: every stack <see cref="Age"/> runs on.</summary>
+    readonly Dictionary<string, double> _spent = new(StringComparer.Ordinal);
     double _capacity;
 
     public string Name { get; set; }
@@ -51,12 +58,49 @@ public sealed class SharedStorage
 
     public static SharedStorage Unbounded(ItemCatalogue items, string name) => new(items, name, double.PositiveInfinity);
 
+    /// <summary>Its stacks by item id and count, as a bill reads them (with <see cref="SpentOf"/> for their ages).</summary>
+    public IEnumerator<KeyValuePair<string, int>> GetEnumerator() => _counts.GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
     public int Count(string id) => _counts.TryGetValue(_items.Current(id), out int n) ? n : 0;
     public int this[string id] => Count(id);
     public bool IsEmpty => _counts.Count == 0;
 
-    /// <summary>Everything inside, as a bill (a copy).</summary>
-    public Bill Contents => new(_counts);
+    /// <summary>Everything inside, as a bill (a copy), with each stack's age.</summary>
+    public Bill Contents => new(this);
+
+    /// <summary>The share of its shelf life a stack has spent, the mean over its units: 0 fresh, and for anything that never spoils.</summary>
+    public double SpentOf(string id) => _spent.TryGetValue(_items.Current(id), out double s) ? s : 0;
+
+    /// <summary>
+    /// How fast its stacks age, against their shelf life's own rate: 1 anywhere, less in a working fridge (its block's <c>cold</c>). The
+    /// holder sets it as what holds the store changes (a fridge losing its power).
+    /// </summary>
+    public double Rate { get; set; } = 1;
+
+    /// <summary>
+    /// Runs the store's time on by <paramref name="seconds"/> of play at its <see cref="Rate"/>: each stack that spoils spends that
+    /// share of its shelf life, and one that has spent it all turns into what it spoils into, its count kept (never lost, even past the
+    /// store's room, as a shrunk store keeps what it held).
+    /// </summary>
+    public void Age(double seconds)
+    {
+        if (_spent.Count == 0 || seconds <= 0 || Rate <= 0) return;
+        List<string> spoiled = null;
+        foreach (string id in _spent.Keys.ToList())
+        {
+            double spent = _spent[id] + seconds * Rate / _items.Item(id).ShelfSeconds;
+            _spent[id] = spent;
+            if (spent >= 1) (spoiled ??= new()).Add(id);
+        }
+        if (spoiled == null) return;
+        foreach (string id in spoiled)
+        {
+            int n = Count(id);
+            Change(id, -n, 0);
+            Change(_items.Item(id).SpoilsInto, n, 0);
+        }
+    }
 
     /// <summary>Stacks for a screen: by category, then rarity, then name.</summary>
     public IEnumerable<(ItemDef Item, int Count)> Stacks =>
@@ -74,33 +118,47 @@ public sealed class SharedStorage
     /// <summary>True if every unit of a bill fits at once.</summary>
     public bool Fits(Bill bill) => double.IsPositiveInfinity(_capacity) || _items.VolumeOf(bill) <= FreeSu + Epsilon;
 
-    /// <summary>Adds as many as fit and returns how many went in.</summary>
-    public int Add(string id, int count)
+    /// <summary>Adds as many as fit and returns how many went in: fresh, or having spent <paramref name="spent"/> of their shelf life.</summary>
+    public int Add(string id, int count, double spent = 0)
     {
         int added = Math.Min(count, RoomFor(id));
         if (added <= 0) return 0;
-        Change(id, added);
+        Change(id, added, spent);
         return added;
     }
 
-    /// <summary>Adds all of a bill that fits and returns what didn't (never lost: the caller spills it).</summary>
+    /// <summary>Adds all of a bill that fits, with its ages, and returns what didn't (never lost: the caller spills it), with theirs.</summary>
     public Bill AddAll(Bill bill)
     {
         var left = new Bill();
         foreach (var (id, n) in bill)
         {
-            int added = Add(id, n);
-            if (added < n) left.Add(id, n - added);
+            int added = Add(id, n, bill.SpentOf(id));
+            if (added < n) left.Add(id, n - added, bill.SpentOf(id));
         }
         return left;
     }
 
-    /// <summary>All or nothing.</summary>
+    /// <summary>All or nothing, with the bill's ages.</summary>
     public bool TryAdd(Bill bill)
     {
         if (!Fits(bill)) return false;
-        foreach (var (id, n) in bill) Change(id, n);
+        foreach (var (id, n) in bill) Change(id, n, bill.SpentOf(id));
         return true;
+    }
+
+    /// <summary>
+    /// Moves up to <paramref name="count"/> of an item into another store, as many as are here and fit there, their age with them;
+    /// returns how many moved. The one way a stack goes from store to store by the unit.
+    /// </summary>
+    public int MoveTo(SharedStorage to, string id, int count)
+    {
+        double spent = SpentOf(id);
+        int n = Math.Min(Math.Min(count, Count(id)), to.RoomFor(id));
+        if (n <= 0) return 0;
+        Change(id, -n, 0);
+        to.Change(id, n, spent);
+        return n;
     }
 
     public bool Has(Bill bill) => bill.All(kv => Count(kv.Key) >= kv.Value);
@@ -114,19 +172,26 @@ public sealed class SharedStorage
         return missing;
     }
 
-    /// <summary>Takes a whole bill, or nothing if any of it is short.</summary>
+    /// <summary>
+    /// Takes a whole bill, or nothing if any of it is short. The bill is given the ages of what it took, so what it then puts
+    /// elsewhere keeps them.
+    /// </summary>
     public bool TryTake(Bill bill)
     {
         if (!Has(bill)) return false;
-        foreach (var (id, n) in bill) Change(id, -n);
+        foreach (var (id, n) in bill.ToList())
+        {
+            bill.Age(id, SpentOf(id));
+            Change(id, -n, 0);
+        }
         return true;
     }
 
-    /// <summary>Removes up to <paramref name="count"/> and returns how many came out.</summary>
+    /// <summary>Removes up to <paramref name="count"/> and returns how many came out (used up or gone: a move between stores is <see cref="MoveTo"/>).</summary>
     public int Remove(string id, int count)
     {
         int removed = Math.Min(count, Count(id));
-        if (removed > 0) Change(id, -removed);
+        if (removed > 0) Change(id, -removed, 0);
         return removed;
     }
 
@@ -143,21 +208,26 @@ public sealed class SharedStorage
             double excess = UsedSu - _capacity;
             int n = Math.Min(Count(item.Id), (int)Math.Ceiling(excess / item.VolumeSu - Epsilon));
             if (n <= 0) continue;
-            Change(item.Id, -n);
-            overflow.Add(item.Id, n);
+            overflow.Add(item.Id, n, SpentOf(item.Id));
+            Change(item.Id, -n, 0);
         }
         return overflow;
     }
 
-    /// <summary>Every change goes in under the item's id today, so an old id never makes a second stack.</summary>
-    void Change(string id, int delta)
+    /// <summary>
+    /// Every change goes in under the item's id today, so an old id never makes a second stack. Units added bring their age
+    /// (<paramref name="spent"/>), and the stack's becomes the mean; units taken leave the rest theirs.
+    /// </summary>
+    void Change(string id, int delta, double spent)
     {
         id = _items.Current(id);
         ItemDef item = _items.Item(id);
-        int n = Count(id) + delta;
+        int was = Count(id), n = was + delta;
         if (n < 0) throw new InvalidOperationException($"{Name}: {id} would go below zero");
         if (n == 0) _counts.Remove(id);
         else _counts[id] = n;
+        if (n == 0 || !item.Spoils) _spent.Remove(id);
+        else if (delta > 0) _spent[id] = (SpentOf(id) * was + Math.Max(0, spent) * delta) / n;
         UsedSu += item.VolumeSu * delta;
         MassKg += item.MassKg * delta;
         if (_counts.Count == 0) UsedSu = MassKg = 0; // no drift from summing fractions

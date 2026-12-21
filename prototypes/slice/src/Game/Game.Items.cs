@@ -85,7 +85,7 @@ public partial class Game
         {
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
-            if (type.IsLocker) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look);
+            if (type.HoldsOwn) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look); // a locker, or a fridge (anyone's)
             UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth : type.IsReplicator ? UseKind.Replicator
                 : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
@@ -137,7 +137,7 @@ public partial class Game
                 // Its contents only, beside the bag: its door stays shut (owner, 6 Dec: "it should remain closed when we use it").
                 var lv = (Vessel)aim.Thing;
                 Int3 anchor = lv.Structure.AnchorOf(look.Cell);
-                Open(new OpenContainer { Title = "Locker", Grid = lv.Hold(anchor).Grid, Where = () => lv.ToWorld(StructureBridge.CellCenter(lv.Structure, anchor)) });
+                Open(new OpenContainer { Title = HeldName(lv, anchor), Grid = lv.Hold(anchor).Grid, Where = () => lv.ToWorld(StructureBridge.CellCenter(lv.Structure, anchor)) });
                 break;
             case UseKind.LifeSupport:
                 UseLifeSupport((Vessel)aim.Thing);
@@ -184,6 +184,9 @@ public partial class Game
     static bool Broken(Aimed aim) =>
         aim is { Thing: Vessel v, Kind: UseKind.LifeSupport or UseKind.Machine or UseKind.Teleporter or UseKind.Booth or UseKind.Replicator } && v.Structure.TryGetBlock(aim.Look.Cell, out _, out Block b) && b.Broken;
 
+    /// <summary>The name of the block holding things of its own at a cell: a locker, a fridge.</summary>
+    static string HeldName(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Structure.TypeOf(b).Name : "Locker";
+
     /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
     public string UsePrompt()
     {
@@ -204,7 +207,7 @@ public partial class Game
                     : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}"
                     : $"E  Fuel  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
             case UseKind.Container: return "E  Open storage";
-            case UseKind.Locker: return "E  Open locker";
+            case UseKind.Locker: return $"E  Open {HeldName((Vessel)aim.Thing, aim.Look.Cell).ToLowerInvariant()}";
             case UseKind.Chair: return "F  Command chair";
             case UseKind.LifeSupport: return $"E  Air  ·  {(((Vessel)aim.Thing).LifeSupport ? "ON" : "OFF")}";
             case UseKind.Light:
@@ -301,8 +304,10 @@ public partial class Game
             return false;
         }
         string name = Local.Body.Zone.Data.Items.Item(s.Item).Name;
+        // Food loses nourishment as it ages (DESIGN.md 8): a unit gives the share of its value its stack has left of its shelf life.
+        double left = 1 - (remote ? Local.Pack.HandSource : Local.Pack.Grid.Storage).SpentOf(s.Item);
         if (remote ? Local.Pack.HandSource.Remove(s.Item, 1) != 1 : !Local.Pack.Grid.TakeOne(slot)) return false;
-        if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * r.Food.Max);
+        if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * left * r.Food.Max);
         if (e.Health > 0) v.Heal(e.Health);
         if (e.Oxygen > 0) v.Oxygen = Math.Min(Local.Suit.Sim.OxygenCapacity, v.Oxygen + e.Oxygen);
         Stats.Used++;
@@ -323,9 +328,8 @@ public partial class Game
     {
         Slot s = from[slot];
         if (s.Item == null) return;
-        var bill = new Bill();
-        bill.Add(s.Item, s.Count);
-        from.Storage.Remove(s.Item, s.Count);
+        var bill = Bill.Of((s.Item, s.Count));
+        if (!from.Storage.TryTake(bill)) return; // (taken with its age)
         s.Clear();
         from.Reconcile();
         Vector3 look = Local.Body.WorldLook();
@@ -630,8 +634,8 @@ public partial class Game
         Local.Pack.Grid.Reconcile();
         if (!Local.Pack.Grid.Overflow.IsEmpty)
         {
-            Bill over = Local.Pack.Grid.Overflow;
-            foreach (var (id, n) in over) Local.Pack.Storage.Remove(id, n);
+            Bill over = Local.Pack.Grid.Overflow.Clone();
+            Local.Pack.Storage.TryTake(over); // with their ages
             Local.Pack.Grid.Reconcile();
             SetDown(over, Local.Body.WorldFeet);
         }
@@ -642,6 +646,29 @@ public partial class Game
         if (Opened != null && (Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
                 ? !InReach(Opened.Vessel, Local.Body.Zone, Local.Body.WorldFeet)
                 : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
+    }
+
+    /// <summary>Play time not yet run on in the stores, s (<see cref="AgeStores"/>).</summary>
+    double _unaged;
+
+    /// <summary>
+    /// Food spoils (F36): about once a second of play, every store in play runs its time on, so a stack ages wherever it is: each
+    /// sleeper's pack, and in every world in play each structure's stores (its shared storage, lockers and fridges), each bag, crate and
+    /// body, and each device set down. A world parked away keeps its things as they were until it is back.
+    /// </summary>
+    void AgeStores(double seconds)
+    {
+        if ((_unaged += seconds) < 1) return;
+        double s = _unaged;
+        _unaged = 0;
+        foreach (Sleeper sleeper in _sleepers) sleeper.Pack.Storage.Age(s);
+        foreach (SurfaceZone zone in Worlds.AllZones())
+        {
+            if (zone == null || !zone.IsNodeReady()) continue;
+            foreach (Vessel v in zone.Vessels) v.Age(s);
+            foreach (Lootable l in zone.Loot.All) l.Storage.Age(s);
+            foreach (Device d in zone.Devices) d.Storage?.Age(s);
+        }
     }
 
     float _transmitTimer;
@@ -661,11 +688,7 @@ public partial class Game
         {
             if (!v.AutoTransmit || v == home || v.Storage.IsEmpty) continue;
             if (!(v.Zone == home.Zone && v.Body.WorldPosition.ToGodot().DistanceTo(there) <= 1000f) && !InComms(v, home.Zone, there)) continue;
-            foreach (var (item, n) in v.Storage.Stacks.ToList())
-            {
-                int moved = home.Storage.Add(item.Id, n);
-                if (moved > 0) v.Storage.Remove(item.Id, moved);
-            }
+            foreach (var (item, n) in v.Storage.Stacks.ToList()) v.Storage.MoveTo(home.Storage, item.Id, n); // ages with them
         }
     }
 

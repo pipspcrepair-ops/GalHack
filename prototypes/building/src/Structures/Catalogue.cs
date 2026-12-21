@@ -399,6 +399,16 @@ public sealed class BlockType
     /// sleeper, kept on its block's record (<see cref="BlockRecord"/>), outside the structure's one shared storage, which never counts it.
     /// </summary>
     public bool IsLocker => Function == "locker";
+    /// <summary>
+    /// A block that holds things of its own (<see cref="Storage"/> of them), outside its structure's one shared storage, kept on its
+    /// block's record: one with storage that isn't a container, the personal locker and the fridges (F36).
+    /// </summary>
+    public bool HoldsOwn => Storage > 0 && !IsContainer;
+    /// <summary>
+    /// A fridge's cold (data: <c>cold</c>, F36): while it works (whole, its structure powered) the food it holds ages at this share of its
+    /// rate; 0 for a block that keeps nothing cold.
+    /// </summary>
+    public double Cold;
     /// <summary>A weather forecast block: the structure it is on broadcasts the weather warnings.</summary>
     public bool IsForecast => Function == "forecast";
 
@@ -789,6 +799,8 @@ public sealed partial class Catalogue
             if (t.Charge > 0 && t.ChargeSeconds <= 0) throw new InvalidDataException($"{t.Id}: a charge needs the seconds it is given out in (\"chargeSeconds\")");
             t.Thrust = Num(c, "thrust", 0);
             t.Storage = Num(c, "storage", 0);
+            t.Cold = Num(c, "cold", 0);
+            if (t.Cold < 0 || t.Cold >= 1 || (t.Cold > 0 && t.Storage <= 0)) throw new InvalidDataException($"{t.Id}: \"cold\" is the share of food's ageing it keeps, between 0 and 1, on a block that holds things");
             t.Torque = Num(c, "torque", 0);
             t.Lift = Num(c, "lift", 0);
             t.RideHeight = Num(c, "rideHeight", 0);

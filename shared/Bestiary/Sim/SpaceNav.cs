@@ -383,3 +383,13 @@ public sealed class SpaceNav
         return seen;
     }
 }
+
+/// <summary>A search's answer: the way's points (to the nearest it got, when not found), and whether it got there.</summary>
+public readonly record struct PathAnswer(Vector3[] Path, bool Found);
+
+/// <summary>A search on a worker (<see cref="WildSim.SearchLater"/>), its answer taken on its fixed tick.</summary>
+public interface IPathJob
+{
+    /// <summary>Its answer, once its tick has come and its worker is done (a search that threw: nothing found); false till then.</summary>
+    bool Taken(out PathAnswer answer);
+}
