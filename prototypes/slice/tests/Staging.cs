@@ -121,6 +121,7 @@ public sealed partial class Staging
             "plantshadows-ab" => PlantShadowsAb(),
             "crouch" => CrouchView(),
             "seated" => SeatedView(),
+            "knees" => KneesView(),
             "sleeper" => SleeperView(),
             "sleeperface" => SleeperFaceView(),
             "sleeperbody" => SleeperBodyView(),

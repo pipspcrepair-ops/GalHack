@@ -13,6 +13,14 @@ namespace Wildlife;
 /// </summary>
 public static class HumanBody
 {
+    /// <summary>
+    /// How much narrower a limb's lower piece starts than its upper one ends, at the knee and the elbow: its end ball turns inside the
+    /// upper one's however far the joint bends. The same radius made two balls of the same size at the same point, whose facets, turned,
+    /// showed through each other: a pale tab on a bent knee (T7.2). A ball's facets come as close as 0.9 of its radius (MeshBuilder.Taper:
+    /// seven or eight sides, four rows to a cap), so the lower ball keeps inside 0.85.
+    /// </summary>
+    const float JointInset = 0.85f;
+
     /// <summary>Only one thing fits on each of these. "" for what can go with anything.</summary>
     public static string Slot(string id) => id switch
     {
@@ -104,14 +112,14 @@ public static class HumanBody
             var au = new Piece($"arm{side}u");
             au.Taper(Vector3.Zero, Vector3.Up * upper, 0.05f * u * b * pad, 0.04f * u * b * pad, longArm ? f.Skin : sleeve, 0f, 0f, Mat.Skin, 7);
             var al = new Piece($"arm{side}l");
-            al.Taper(Vector3.Zero, Vector3.Up * fore * 0.86f, 0.04f * u * b * pad, 0.03f * u * pad, longArm ? f.Skin : forearm, 0f, 0f, longArm || forearm == f.Skin ? skinMat : Mat.Skin, 7);
+            al.Taper(Vector3.Zero, Vector3.Up * fore * 0.86f, 0.04f * u * b * pad * JointInset, 0.03f * u * pad, longArm ? f.Skin : forearm, 0f, 0f, longArm || forearm == f.Skin ? skinMat : Mat.Skin, 7);
             FolkBody.Glow(al, f, fore, forearm == f.Skin);
             Color bare = longArm ? f.Skin : hand;
             HandMake.Build(layout, f, side, bare, bare.Lightened(0.2f), hand == f.Leather ? Mat.Skin : skinMat, FolkBody.Clawed(f));
             var lu = new Piece($"leg{side}u");
             lu.Taper(Vector3.Zero, Vector3.Up * f.UpperLeg, 0.082f * u * b * pad, 0.056f * u * b * pad, trouser, 0f, 0f, Mat.Skin, 8);
             var ll = new Piece($"leg{side}l");
-            ll.Taper(Vector3.Zero, Vector3.Up * f.LowerLeg, 0.056f * u * b * pad, 0.036f * u * pad, shin, 0f, 0f, Mat.Skin, 8);
+            ll.Taper(Vector3.Zero, Vector3.Up * f.LowerLeg, 0.056f * u * b * pad * JointInset, 0.036f * u * pad, shin, 0f, 0f, Mat.Skin, 8);
             if (f.Has("mukluks"))
             {
                 // Mukluks: soft hide to below the knee, a fur cuff at the top.
@@ -192,6 +200,9 @@ public static class HumanBody
         Piece[] shin = { layout.Pieces.Find(q => q.Name == "leg0l"), layout.Pieces.Find(q => q.Name == "leg1l") };
         if (body == null || thigh.Concat(shin).Any(q => q == null)) return;
         float[] thighR = thigh.Select(Girth).ToArray(), shinR = shin.Select(Girth).ToArray();
+        // (A shin's panel goes round the knee too, whose round is the thigh's end: the shin starts inside it, JointInset.)
+        for (int side = 0; side < 2; side++)
+            shinR[side] = MathF.Max(shinR[side], thigh[side].Prims.Where(q => q.Shape == Shape.Taper).Select(q => q.Size.Z * 0.5f).DefaultIfEmpty(0f).Max());
         Vector3 hip = HipJoint(f, 1);
         float crease = hip.Y - thigh.Max(t => t.Prims.Where(q => q.Shape == Shape.Taper).Select(q => q.Size.X * 0.5f).DefaultIfEmpty(0f).Max());
         float knee = hip.Y - f.UpperLeg;
@@ -212,6 +223,11 @@ public static class HumanBody
             body.Prims[k] = p;
             if (loft.Z.Min() >= crease) continue;
             for (int side = 0; side < 2; side++)
+            {
+                // The thigh's panel's width at the knee: the shin's keeps ClothGap inside it there. Both come to their leg's offset from
+                // the middle where that is wider than the leg, and a bent knee laid the two panels' outer sides parallel at the same
+                // width, side by side (T7.2: a seated Raider's and Farmer's knees fought).
+                float kneeWide = float.PositiveInfinity;
                 foreach (var (piece, girth, top, bottom) in new[] { (thigh[side], thighR[side], crease, knee), (shin[side], shinR[side], knee, float.NegativeInfinity) })
                 {
                     if (loft.Z.Min() >= top) continue;
@@ -225,13 +241,17 @@ public static class HumanBody
                     var rings = loft.Span(bottom, top).Select(s =>
                     {
                         float most = Mathf.Lerp(hips, c + r, Math.Clamp((crease - s.Z) / (crease - knee), 0f, 1f));
-                        float w = MathF.Max(MathF.Max(MathF.Min(s.W, most) - c, c), r), end = MathF.Acos(Math.Clamp((inner - c) / w, -1f, 1f));
+                        float w = MathF.Max(MathF.Max(MathF.Min(s.W, most) - c, c), r);
+                        if (top == knee) w = MathF.Max(MathF.Min(w, kneeWide - ClothGap), r);
+                        float end = MathF.Acos(Math.Clamp((inner - c) / w, -1f, 1f));
                         return new LoftRing(s.Z, w, r, 0f, sign * c, side == 0 ? MathF.PI - end : -end, 2f * end);
                     }).ToList();
+                    if (top == crease && rings.Count > 0) kneeWide = rings.MinBy(q => q.Z).W;
                     // In the leg's frame as it hangs standing: its bone down along its +Y, +Z ahead.
                     var rest = new Transform3D(new Basis(Vector3.Right, Vector3.Down, Vector3.Forward), joint);
                     piece.Prims.Add(p with { Loft = LoftProfile.Of(rings), Local = rest.AffineInverse() * p.Local });
                 }
+            }
         }
     }
 
