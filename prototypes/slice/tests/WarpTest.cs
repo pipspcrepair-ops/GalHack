@@ -37,8 +37,11 @@ namespace Slice.Tests;
 /// opened, the warp cells given. Fresh system every run (WarpTest.tscn rolls its kind again till the system has a far moon: before the
 /// trip, two askers for that moon's world while it is being made get the one making, T2.4).
 ///
-/// Windowed, at 60 fps, the first warp is also watched from the pilot's seat with the hull turned well away from where it
-/// goes: the streaks must pour out of the point ahead of the nose, looking ahead and looking aside (<see cref="SeatStreaks"/>).
+/// Windowed, at 60 fps, the first warp is also watched from the pilot's seat, the hull pointed where it goes as every warp winds
+/// up: the streaks must pour out of the point ahead of the nose, looking ahead and looking aside (<see cref="SeatStreaks"/>).
+///
+/// A warp winds up pointed at where it goes, a T1 held still and a T2 in half the time flown on; lose either and it stops, nothing
+/// burnt (owner, 21 Dec; <see cref="WindUp"/>). The warp drive has no reach of its own: the cells alone limit a jump.
 ///
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/WarpTest.tscn
 /// Windowed with shots: godot-q.ps1 ... res://tests/WarpTest.tscn -- --shots=&lt;folder&gt; [--minspec=1] [--loops=N]
@@ -270,8 +273,8 @@ public partial class WarpTest : Node
     /// <summary>The setup shortcut: a warp drive on the Skiff's back, and lift jets beside it till it climbs off the heaviest world of the trip.</summary>
     /// <summary>
     /// A holo-table set on the Skiff's back, in orbit: it shows the sky's system; a world picked on it is the map's target, marked on
-    /// the visor; its jump key (what E on its pedestal does, LivingTest walks it) spools the Skiff's drive and calls it off, then
-    /// warps it with its nose turned away, never turning it before it goes; and warps it home again.
+    /// the visor; its jump key (what E on its pedestal does, LivingTest walks it) won't start a warp with the hull turned away, spools
+    /// the Skiff's drive once it is pointed and calls it off, then warps it, never turning it as it winds up; and warps it home again.
     /// </summary>
     IEnumerable<int> Table(Orbiter target)
     {
