@@ -40,9 +40,9 @@ public partial class CarcassShotTest : FocusScene
         SurfaceZone zone = _game.Zone;
         Vector3 Ground(Vector3 at) => at with { Y = zone.Grounds.Natural(at.X, at.Z) };
 
-        // The rig: a landed skiff with two gatlings ahead and a turret on its front corner, a target wall 24 m on catching what misses.
-        Vector3 site = Play.FlatSpot(_game.Start, 40f, span: 34f);
-        Vessel v = BarTest.Rig(_game, site, 24f, out Vessel wall);
+        // The rig: a landed skiff with two gatlings ahead and a turret on its front corner, a target wall 32 m on catching what misses.
+        Vector3 site = Play.FlatSpot(_game.Start, 40f, span: 44f);
+        Vessel v = BarTest.Rig(_game, site, 32f, out Vessel wall);
         v.Structure.SetCore(new Int3(-3, 1, 3), v.Structure.Get(new Int3(-3, 1, 3)), GalHack.Claims.Claim.Sleepers); // STAGING: the sleeper's own, as a core set by hand is (its turret runs for its owner)
         v.Storage.Add("belt-12mm", 40);
         foreach (Int3 spot in BarTest.Spots) v.Structure.Clear(spot); // STAGING: the spotlights hung under the turret's front would hide low ground from it
@@ -51,7 +51,7 @@ public partial class CarcassShotTest : FocusScene
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         Vector3 ahead = (v.ToWorld(N.Vector3.Zero) - v.ToWorld(new N.Vector3(0f, 0f, 1f))).Normalized();
         Vector3 side = ahead.Cross(Vector3.Up).Normalized();
-        _game.Survivor.PlaceOutside(Ground(site + side * 14f + ahead * 12f).ToNumerics() + N.Vector3.UnitY * 0.2f);
+        _game.Survivor.PlaceOutside(Ground(site + side * 14f + ahead * 20f).ToNumerics() + N.Vector3.UnitY * 0.2f);
         // STAGING: the wildlife's patches laid round where the sleeper now stands before anything is set down (a living creature
         // is carried into a new patch as a new one of its ID; a body isn't carried), and the sleeper stays there.
         int baked = -1, still = 0;
@@ -62,16 +62,39 @@ public partial class CarcassShotTest : FocusScene
             yield return 0;
         }
 
-        // The carcass: the biggest walker, down 12 m ahead of the guns.
+        // The carcass: the biggest walker, down 20 m ahead (as far as the turret looks down to low ground) of the guns.
         PlanetFauna fauna = CreatureShotTest.FaunaOf(_game);
         Species big = CreatureShotTest.Biggest(fauna);
         Species small = fauna.Species.Where(s => !s.Flies && s.Rig == RigKind.Legged && !s.Husk && s.Husked != null).OrderBy(s => s.Body.Size).First().Husked;
-        Creature carcass = W.Sim.Spawn(big, W.PatchLocal(Ground(site + ahead * 12f)));
+        Creature carcass = W.Sim.Spawn(big, W.PatchLocal(Ground(site + ahead * 20f)));
         foreach (int x in _drive.Wait(10)) yield return x;
         W.Sim.Kill(carcass, null);
         foreach (int x in _drive.Wait(60)) yield return x;
         Vector3 middle = Carcass.At(zone, carcass);
-        GD.Print($"  (set-up: a {big.CommonName} ({big.Body.Size:F1} m) down {middle.DistanceTo(Ground(site + ahead * 12f)):F1} m from 12 m ahead of the rig; a husked {small.CommonName} ({small.Body.Size:F1} m) set down in its middle for each gun in turn)");
+        GD.Print($"  (set-up: a {big.CommonName} ({big.Body.Size:F1} m) down {middle.DistanceTo(Ground(site + ahead * 20f)):F1} m from 20 m ahead of the rig; a husked {small.CommonName} ({small.Body.Size:F1} m) set down in its middle for each gun in turn)");
+
+        // STAGING: the trees and crowns within 4 m of a gun's line to the carcass are felled, falling away from it (the lines are the
+        // test's, not a wood's: a tree in the way takes a shot, as it should).
+        Vector3[] guns = v.Bar.Muzzles().Append(_game.Survivor.WorldEye())
+            .Append(v.ToWorld(v.Structure.PointOf(BarTest.Turret, v.Structure.Get(BarTest.Turret), Aiming.Of(v.Structure.LookOf(v.Structure.Get(BarTest.Turret))).Value.Pitch.Pivot) * v.Structure.Grid.CellSize)).ToArray();
+        int felled = 0;
+        foreach (var (solid, offset) in zone.Streamer.SolidsNear(middle, 40f, canopies: true))
+        {
+            Vector3 at = solid.Center + offset;
+            foreach (Vector3 g in guns)
+            {
+                Vector2 a = new(g.X, g.Z), b = new(middle.X, middle.Z), p = new(at.X, at.Z);
+                float t = Math.Clamp((p - a).Dot(b - a) / (b - a).LengthSquared(), 0f, 1.2f);
+                Vector2 off = p - (a + (b - a) * t);
+                if (off.Length() > 4f) continue;
+                Vector2 out_ = off.Length() > 0.01f ? off.Normalized() : (b - a).Orthogonal().Normalized();
+                zone.Fell(solid.Id, at.ToNumerics(), new N.Vector3(out_.X, 0f, out_.Y));
+                felled++;
+                break;
+            }
+        }
+        foreach (int x in _drive.Wait(120)) yield return x;
+        if (felled > 0) GD.Print($"  (set-up: {felled} trees and crowns by the guns' lines felled)");
 
         Creature live = null;
         int hits = 0;
