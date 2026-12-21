@@ -72,7 +72,10 @@ public partial class PlaceWantTest : Node
         float From() => 700f + 100f * _rolls.Next(14);
         return new[]
         {
-            new PlaceWant(typed.Id) { Type = typed.Types[^1], From = 2000f },
+            // (The typed want asks no band: its seat is searched round points 2 km out, nearest the landing site first, and its
+            // anchor may stand nearer than that by the lie of the ground, which nothing before the build tells. The bands are held
+            // by the other two.)
+            new PlaceWant(typed.Id) { Type = typed.Types[^1] },
             new PlaceWant(held.Id) { Variant = _rolls.Next(held.Variants.Count), State = PoiState.Abandoned, Occupancy = new OccupancyRoll(Pick(holders)), From = From() },
             new PlaceWant(settled.Id) { Variant = _rolls.Next(settled.Variants.Count), State = PoiState.Active, Mood = Pick(Enum.GetValues<Mood>()), From = From(), To = 4000f },
         };
@@ -85,16 +88,21 @@ public partial class PlaceWantTest : Node
         int asked = 0, stood = 0, typed = 0, roads = 0, sameRolls = 0, samePlans = 0, jobs = 0, jobsKept = 0, worlds = 0;
         var missed = new List<string>();
         var moved = new List<string>();
-        var unheld = new List<string>();
-        // Two worlds that hold their wants: one whose ground holds none (an airstrip on an archipelago) fails its build by name, and the next is tried.
-        foreach (WorldChoice world in WorldChoice.Tested.Rerolls().Take(6))
+        // Two worlds with ground for their wants, as each world says before it is built: a typed place (the airfield) stands only on a
+        // world people lived on, who lay the roads to it (PoiSiting.SeatWanted), so a world nobody lived on is passed over unbuilt.
+        // None in the fresh starts is the set-up's miss, said once, and the scene stops there.
+        WorldChoice tested = WorldChoice.Tested;
+        int tried = 0;
+        foreach (WorldChoice world in tested.Having($"world people lived on (the ground a typed want needs) among the rerolls of {tested}",
+                     place => PlanetWorld.ProfileOf(place.Body.Spec, place.Context(tested.Force)).Inhabited).Take(2))
         {
-            if (worlds == 2) break;
+            tried++;
             PlaceWant[] wants = Wants(lib);
             StartPlace bare = (world with { Places = null }).Place(), wanting = (world with { Places = wants }).Place();
             PlanetWorld with = null;
+            // (A world that said it had the ground and still holds none fails its wants by name: never passed over.)
             try { with = PlanetWorld.Build(wanting.Body.Spec, catalog, wanting.Context(world.Force)); }
-            catch (InvalidOperationException e) when (e.Message.Contains("and none stands")) { unheld.Add(e.Message); }
+            catch (PoiSiting.PlaceWantUnmet e) { asked += wants.Length; missed.Add(e.Message); }
             yield return 0;
             if (with == null) continue;
             PlanetWorld without = PlanetWorld.Build(bare.Body.Spec, catalog, bare.Context(world.Force));
@@ -135,8 +143,8 @@ public partial class PlaceWantTest : Node
             else if (PlanOf(without) != PlanOf(with)) moved.Add($"{world}: a plan on one build, none on the other");
             yield return 0;
         }
-        foreach (string m in unheld.Concat(missed).Concat(moved)) GD.Print($"      {m}");
-        if (worlds < 2) Check(false, $"nothing to test: {unheld.Count} of {unheld.Count + worlds} worlds held no ground for their wants");
+        if (tried == 0) yield break; // the set-up's miss, said once (WorldChoice.Having)
+        foreach (string m in missed.Concat(moved)) GD.Print($"      {m}");
         Check(asked > 0 && stood == asked, $"(f1) every want stands as asked (family, type, variant, state, holders, temper, band): {stood} of {asked} on {worlds} worlds");
         Check(typed > 0 && roads == typed, $"(f1) a typed want is a hub like a rolled one: the world's road comes to its gate on {roads} of {typed}");
 
