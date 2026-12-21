@@ -72,10 +72,7 @@ public partial class PlaceWantTest : Node
         float From() => 700f + 100f * _rolls.Next(14);
         return new[]
         {
-            // (The typed want asks no band: its seat is searched round points 2 km out, nearest the landing site first, and its
-            // anchor may stand nearer than that by the lie of the ground, which nothing before the build tells. The bands are held
-            // by the other two.)
-            new PlaceWant(typed.Id) { Type = typed.Types[^1] },
+            new PlaceWant(typed.Id) { Type = typed.Types[^1], From = 2000f },
             new PlaceWant(held.Id) { Variant = _rolls.Next(held.Variants.Count), State = PoiState.Abandoned, Occupancy = new OccupancyRoll(Pick(holders)), From = From() },
             new PlaceWant(settled.Id) { Variant = _rolls.Next(settled.Variants.Count), State = PoiState.Active, Mood = Pick(Enum.GetValues<Mood>()), From = From(), To = 4000f },
         };
@@ -145,7 +142,7 @@ public partial class PlaceWantTest : Node
         }
         if (tried == 0) yield break; // the set-up's miss, said once (WorldChoice.Having)
         foreach (string m in missed.Concat(moved)) GD.Print($"      {m}");
-        Check(asked > 0 && stood == asked, $"(f1) every want stands as asked (family, type, variant, state, holders, temper, band): {stood} of {asked} on {worlds} worlds");
+        Check(asked > 0 && stood == asked, $"(f1) every want stands as asked (family, type, variant, state, holders, temper, band): {stood} of {asked} on {worlds} worlds{string.Concat(missed.Take(2).Select(m => $"; {m}"))}");
         Check(typed > 0 && roads == typed, $"(f1) a typed want is a hub like a rolled one: the world's road comes to its gate on {roads} of {typed}");
 
         Check(sameRolls == worlds, $"(f2) wanting places changes no draw of the roll: {sameRolls} of {worlds} worlds rolled the same layers and facts");
