@@ -27,6 +27,9 @@ public sealed class WarpRules
     public float Clearance { get; set; } = 1500;
     public float WreckClearance { get; set; } = 450;
     public float WreckStandOff { get; set; } = 350;
+    public double PointedWithin { get; set; } = 5;
+    public float StillUnder { get; set; } = 0.5f;
+    public string[] Flown { get; set; } = System.Array.Empty<string>();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -110,6 +113,22 @@ public partial class Spaceflight
         return v.Power.JumpFault(WarpDrive, au);
     }
 
+    /// <summary>
+    /// What a warp's wind-up asks of its craft now (owner, 21 Dec): pointed at the body it goes to, nose within
+    /// <see cref="WarpRules.PointedWithin"/> degrees; and held still, unless its best warp drive is one flown through its wind-up
+    /// (<see cref="WarpRules.Flown"/>). NOT POINTED or NOT STILL, or null.
+    /// </summary>
+    public string WarpHold(Vessel v, Orbiter body)
+    {
+        StarSystem model = SystemHere;
+        D3 here = ToSystem(Orbit, v.Body.Position), to = model.Position(body, Game.DaysIn(model)) - here;
+        N.Vector3 nose = N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), N.Quaternion.Normalize(WorldToSystem(Orbit) * v.Body.Rotation));
+        double cos = (nose.X * to.X + nose.Y * to.Y + nose.Z * to.Z) / (nose.Length() * to.Length);
+        if (to.Length < 1 || cos < Math.Cos(Warping.PointedWithin * Math.PI / 180)) return "NOT POINTED";
+        if (!Warping.Flown.Any(v.Power.Fitted) && v.Body.Velocity.Length() > Warping.StillUnder) return "NOT STILL";
+        return null;
+    }
+
     /// <summary>Starts a warp to a body of the system, carried by <paramref name="carrier"/> (the pilot's if none). Null once it spools; else what stops it.</summary>
     public string Warp(Orbiter body, Vessel carrier = null) => Warp(Route(body, carrier));
 
@@ -119,6 +138,8 @@ public partial class Spaceflight
     string Warp(WarpRoute r)
     {
         if (r.Refusal != null) return r.Refusal;
+        // The route is clear; what the pilot does is asked as it starts and all through the wind-up (WarpTo.Holds).
+        if (!r.Short && WarpHold(r.Carrier, r.Body) is string hold) return hold;
         return StartJump(r.Carrier, WarpDrive, r.Short ? 0 : r.Au, r.TripSeconds, new WarpTo(this, r, HereInSystem()));
     }
 
@@ -182,6 +203,9 @@ public partial class Spaceflight
         /// <summary>The orbit it arrives in (once known).</summary>
         public OrbitZone Zone => _zone ?? _making?.Orbit;
         SurfaceZone IJumpDestination.Zone => Zone;
+
+        /// <summary>A warp's wind-up holds while its craft stays pointed (and still, at T1); a short-range one has no such rule.</summary>
+        public string Holds(Spaceflight flight, Vessel carrier) => _route.Short || carrier == null ? null : flight.WarpHold(carrier, _route.Body);
 
         public void Begin(Spaceflight flight)
         {

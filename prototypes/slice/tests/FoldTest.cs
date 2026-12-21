@@ -473,7 +473,7 @@ public partial class FoldTest : Node
     IEnumerable<int> Warp(Orbiter to)
     {
         GD.Print($"-- the warp to {Charts.Tidy(to.Name)} ({Flight.Route(to).Cells} cells; {Fuel()}) --");
-        Harness.Charge(_ship);
+        foreach (int x in _drive.Harness.WarpSpeed(_ship, to)) yield return x;
         string refused = Flight.Warp(to);
         if (!Check(refused == null, $"the warp to {Charts.Tidy(to.Name)} spools ({refused ?? $"{Flight.Jumping.Distance:F2} AU"})")) yield break;
         foreach (int x in _drive.Harness.UntilJumped()) yield return x;

@@ -155,6 +155,13 @@ public partial class Spaceflight
                 }
                 else if (!p.Engaged(j.Drive)) Stop(j, p.Missing(j.Drive) ?? "NO POWER");
                 else if (Game.Zone != j.From) { p.Disengage(); Stop(j, "LEFT SPACE"); }
+                else if (j.To.Holds(this, j.Carrier) is string why)
+                {
+                    // Turned off its target, or moving where its drive must be still: it winds down as J does, nothing burnt, and the visor says why.
+                    p.Disengage();
+                    Stop(j, why);
+                    Game.Say($"WARP STOPPED · {why}", Slice.Game.Tones.Warning);
+                }
                 else j.Spooled = p.SpoolShare;
                 break;
             case Jump.Stage.Tunnel:

@@ -330,7 +330,17 @@ public sealed class Harness
     public IEnumerable<int> WarpSpeed(Vessel v, Orbiter body)
     {
         Charge(v);
-        if (!Flight.Route(body).Short) yield break;
+        if (!Flight.Route(body).Short)
+        {
+            // A warp winds up pointed at where it goes, and a T1 held still (owner, 21 Dec): flown round onto it as a pilot would, then let settle.
+            PlanetSurface.Skies.StarSystem model = Flight.SystemHere;
+            Vector3 to = (Spaceflight.FromSystem(Game.Orbit, model.Position(body, Game.DaysIn(model))) - v.Body.Position).ToGodot().Normalized();
+            Vector3 up = v.Body.Rotation.ToGodot() * Vector3.Up;
+            foreach (int x in _pilot.TurnTo(v, to, Mathf.Abs(up.Dot(to)) > 0.95f ? v.Body.Rotation.ToGodot() * Vector3.Back : up, within: 1f)) yield return x;
+            for (int i = 0; i < 60 * 10 && Flight.WarpHold(v, body) != null; i++) yield return 0;
+            GD.Print($"  (the {v.Name} pointed at {Charts.Tidy(body.Name)} for the warp: {Flight.WarpHold(v, body) ?? "pointed and still"}, {v.Body.Velocity.Length():F2} m/s)");
+            yield break;
+        }
         Game.Controls.Hold(Key.W);
         for (int i = 0; i < 60 * 20 && v.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
     }
