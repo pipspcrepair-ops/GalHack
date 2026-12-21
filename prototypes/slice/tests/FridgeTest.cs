@@ -121,6 +121,22 @@ public partial class FridgeTest : FocusScene
         bool even = stores.All(s => Math.Abs(s.Store.SpentOf(Meat) - (s.Cold ? ran * coldShare : ran)) < 0.02 && s.Store.Count(Meat) == Ten);
         Check(even && v.Powered, $"on a {on}, meat ages by its shelf life ({shelf:F0} s) wherever it is kept, and at {coldShare} of that in the two fridges while the structure is powered: {ran:F3} of a shelf life run, {Ages()}");
 
+        // Food loses nourishment as it ages (DESIGN.md 8): one meat from the pack, eaten hungry, gives what its age has left of its value.
+        {
+            var vit = A.Suit.Vitals;
+            double max = A.Suit.Sim.Data.Vitals.Food.Max, value = _game.Zone.Data.Consumables[Meat].Food, age = A.Pack.Storage.SpentOf(Meat);
+            vit.Food = max * 0.2;
+            double hungry = vit.Food;
+            A.Pack.Grid.Reconcile();
+            int meat = A.Pack.Grid.Slots.FindIndex(sl => sl.Item == Meat);
+            bool ate = _game.Consume(meat);
+            double got = vit.Food - hungry, want = value * (1 - age) * max;
+            Check(ate && age > 0.3 && Math.Abs(got - want) < 0.01 * max,
+                $"on a {on}, meat eaten at {age:F3} of its shelf life nourishes by what it has left: {got:F2} of its fresh {value * max:F2} (want {want:F2})");
+            A.Pack.Storage.Add(Meat, 1, age); // (put back, as old)
+            A.Pack.Grid.Reconcile();
+        }
+
         // A stack keeps its age as it moves: dragged from shared storage into refrigeration it joins the stack there at the mean.
         double warm = v.Storage.SpentOf(Meat), was = cold.Storage.SpentOf(Meat);
         v.StorageGrid.Reconcile();

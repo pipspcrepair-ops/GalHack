@@ -304,8 +304,10 @@ public partial class Game
             return false;
         }
         string name = Local.Body.Zone.Data.Items.Item(s.Item).Name;
+        // Food loses nourishment as it ages (DESIGN.md 8): a unit gives the share of its value its stack has left of its shelf life.
+        double left = 1 - (remote ? Local.Pack.HandSource : Local.Pack.Grid.Storage).SpentOf(s.Item);
         if (remote ? Local.Pack.HandSource.Remove(s.Item, 1) != 1 : !Local.Pack.Grid.TakeOne(slot)) return false;
-        if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * r.Food.Max);
+        if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * left * r.Food.Max);
         if (e.Health > 0) v.Heal(e.Health);
         if (e.Oxygen > 0) v.Oxygen = Math.Min(Local.Suit.Sim.OxygenCapacity, v.Oxygen + e.Oxygen);
         Stats.Used++;
