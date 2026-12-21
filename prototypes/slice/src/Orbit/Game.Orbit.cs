@@ -33,8 +33,7 @@ public partial class Game
         Spaceflight = new Spaceflight { Name = "Spaceflight", Game = this };
         AddChild(Spaceflight);
         AddChild(new JumpView { Name = "Jump", Flight = Spaceflight }); // in from the start: its shader is ready before any spool
-        AddChild(Lightning = new PlanetSurface.WeatherView.LightningFx { Name = "Lightning" });
-        ShowWeatherOf(Drawn);
+        AddChild(Lightning = new PlanetSurface.WeatherView.LightningFx { Name = "Lightning" }); // nothing to show till a world is drawn
         Zone.Built += Worlds.PlanetBuilt;
     }
 
@@ -92,11 +91,14 @@ public partial class Game
     /// </summary>
     public PlanetSurface.WeatherView.LightningFx Lightning { get; private set; }
 
-    /// <summary>The lightning shows the drawn world's weather: under its cloud base, as much of it as reaches the eye there; nothing of the last world's.</summary>
+    /// <summary>
+    /// The lightning shows the drawn world's weather: under its cloud base, as much of it as reaches the eye there; nothing of the last
+    /// world's, and none while space is drawn (no sky, no cloud base).
+    /// </summary>
     void ShowWeatherOf(SurfaceZone zone)
     {
         if (Lightning == null) return;
-        SurfaceWeather w = zone?.Weather;
+        SurfaceWeather w = zone is OrbitZone ? null : zone.Weather;
         Lightning.Fx = w;
         Lightning.LightShare = w != null ? () => w.SkyAtEye : () => 0f;
         Lightning.Clear();
