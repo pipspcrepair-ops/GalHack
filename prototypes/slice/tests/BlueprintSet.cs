@@ -152,7 +152,7 @@ public static partial class BlueprintSet
             if (mounts.OfItem(s.TypeOf(b).Id) is not GalHack.Arms.WeaponDef def || def.Recoil <= 0f) continue;
             var (mouth, behind) = Bores.Muzzle(s.LookOf(b), 1);
             System.Numerics.Vector3 at = s.PointOf(p, b, mouth) * cell, back = System.Numerics.Vector3.Normalize(s.PointOf(p, b, behind) * cell - at);
-            System.Numerics.Vector3 f = back * def.Recoil / def.SecondsPerShot;
+            System.Numerics.Vector3 f = back * def.Recoil / def.AverageSecondsPerShot;
             push += f;
             turn += System.Numerics.Vector3.Cross(at - com, f);
         }

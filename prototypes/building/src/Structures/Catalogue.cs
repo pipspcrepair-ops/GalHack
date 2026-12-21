@@ -198,7 +198,7 @@ public sealed class BlockType
     /// <summary>MW it draws at full load: its power, or a gun's shots firing without a stop (<see cref="Shots"/>).</summary>
     public double FullLoad => _shots > 0 ? _shots : Math.Max(0, -Power);
     double _shots;
-    /// <summary>A gun's full load, worked out from its one figure, the energy a shot takes (shared/Arms' mounted.json), and the seconds between two.</summary>
+    /// <summary>A gun's full load, worked out from its one figure, the energy a shot takes (shared/Arms' mounted.json), and the seconds between two on average.</summary>
     public void Shots(double mj, double seconds) => _shots = mj / seconds;
     // What the handling model reads: gyro torque, hover lift (kN) and ride height (m), leg reach (m).
     public float Torque, Lift, RideHeight, LegLength;
@@ -571,7 +571,12 @@ public sealed partial class Catalogue
         foreach (string more in moreComponents ?? Enumerable.Empty<string>()) c.LoadComponents(Parse(more, "galhack.components"));
         if (guns != null) // before the looks are drawn: a gun's warnings go by its load
             foreach (JsonElement g in Parse(guns, "galhack.weapons").GetProperty("weapons").EnumerateArray())
-                c.Type(g.GetProperty("item").GetString()).Shots(g.GetProperty("energy").GetDouble(), 60 / g.GetProperty("rpm").GetDouble());
+            {
+                // The seconds a round takes on average, its bursts and pauses counted (F58: a gun fires in its own rhythm; WeaponDef.AverageSecondsPerShot).
+                double every = 60 / g.GetProperty("rpm").GetDouble(), pause = g.TryGetProperty("pause", out JsonElement p) ? p.GetDouble() : 0;
+                int burst = g.TryGetProperty("burst", out JsonElement n) ? Math.Max(1, n.GetInt32()) : 1;
+                c.Type(g.GetProperty("item").GetString()).Shots(g.GetProperty("energy").GetDouble(), pause > 0 ? ((burst - 1) * every + pause) / burst : every);
+            }
         Dictionary<string, JsonElement[]> styles = LoadStyles(Parse(readFile(StylesFile), "galhack.styles"));
         foreach (BlockType t in c._types.Skip(1))
         {
