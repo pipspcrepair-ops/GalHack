@@ -81,7 +81,11 @@ public sealed class PoiSite
     public Func<Layout> Lay;
     /// <summary>Its layout hasn't been made yet: it is made when the place is built.</summary>
     public bool Pending => _layout == null && Lay != null;
-    /// <summary>It has a layout, or one waiting to be made when it is built (false only for a place whose layout failed).</summary>
+    /// <summary>
+    /// It has a layout, or one waiting to be made when it is built: a place the game builds (the slice's PoiPlaces.Next starts only
+    /// these, and anything that builds a place as the game would asks this). False for a place whose layout failed, and for one its
+    /// siting carved into the ground itself (a buried one: no layout and nothing to make).
+    /// </summary>
     public bool Laid => _layout != null || Lay != null;
     /// <summary>A typed place's part its first build found laid out already: something other than its build laid it out (tests).</summary>
     public bool LaidUnasked { get; private set; }
