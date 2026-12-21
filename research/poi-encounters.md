@@ -5,18 +5,18 @@
 Asked by the owner (22 Dec): find the example encounters in the docs and expand them for every known POI kind, current or otherwise; then, widened the same day, every building and structure, parks, car parks, the shopping centre, harbours and city spaceports, space stations and derelict ships, and the factions on a world as a wild card over all of it.
 
 **Rules every idea here keeps** (decisions.md wins over everything):
-- **Only real enemies.** No triggered rooms, no held-back or hidden spawns, no proximity sensors; real enemies may lie in wait and spring (decisions.md:419; place-patterns.md:385 E8; place-patterns.md:790-805). Every encounter below is a resident, a visitor or a passer-by who is really there.
-- **No locks** except Lockdown; a settlement that won't have you may bar its doors (decisions.md:415-417). Guards and depth protect a core.
-- **No written logs, no dialogue.** People speak with bodies, the seven signals and the trade screen (decisions.md:469; DESIGN.md:1441, 1500). Places show, never tell.
-- **False walls hide caches, never ambushes** (decisions.md:418).
+- **Only real enemies.** No triggered rooms, no held-back or hidden spawns, no proximity sensors; real enemies may lie in wait and spring (decisions.md:421; place-patterns.md:385 E8; place-patterns.md:790-805). Every encounter below is a resident, a visitor or a passer-by who is really there.
+- **No locks** except Lockdown; a settlement that won't have you may bar its doors (decisions.md:417-419). Guards and depth protect a core.
+- **No written logs, no dialogue.** People speak with bodies, the seven signals and the trade screen (decisions.md:471; DESIGN.md:1441, 1500). Places show, never tell.
+- **False walls hide caches, never ambushes** (decisions.md:420).
 - **Most rooms hold nothing, dwellings least of all** (decisions.md:121); at least one room in five is quiet in dungeons (E3).
 - **Husks hide.** An overrun place looks ordinary outside; Husks sit deeper in, behind doors, below ground; silent carriers pass as people (DESIGN.md:28, 32).
-- **Sleepers are visitors**, never liberators: "We never 'free' people" (decisions.md:372). Captive and hostage ideas below are standoffs, trades and choices, never rescues by design.
-- **Masses are allowed** as encounters, never staged events (decisions.md:379). **Cultists** are an NPC role of their own (decisions.md:380).
+- **Sleepers are visitors**, never liberators: "We never 'free' people" (decisions.md:374). Captive and hostage ideas below are standoffs, trades and choices, never rescues by design.
+- **Masses are allowed** as encounters, never staged events (decisions.md:381). **Cultists** are an NPC role of their own (decisions.md:382).
 - **The one alarm** is a structure's screens and lights going red (decisions.md:292; place-patterns.md:794).
 - **Weather is never telegraphed** (decisions.md:345).
 - **Colossal remains are land; only the parts you enter are places** (decisions.md:210; root-fix-tasks.md F10, "Landforms that carry places"). Rubble cuts half or more of a ruined city's towers (decisions.md:211); only a few towers are worth entering, for any purpose (decisions.md:212).
-- **Creatures only where they could get** (DESIGN.md:447); no animal grabs the sleeper, only Husks (decisions.md:376). Executions are found, never played live (root-fix-tasks.md F10, "Signs of execution").
+- **Creatures only where they could get** (DESIGN.md:447); no animal grabs the sleeper, only Husks (decisions.md:378). Executions are found, never played live (root-fix-tasks.md F10, "Signs of execution").
 
 **Tags** on each idea: **[C]** combat · **[S]** stealth · **[So]** social (trade, standoff, demand, truce, signals) · **[H]** hazard or puzzle (air, heat, collapse, power, reaching it) · **[D]** discovery (what the place shows, caches, codex).
 
@@ -96,7 +96,7 @@ Every kind named anywhere in the docs, grouped by family. Close kinds share a ro
 | parks | root-fix-tasks.md:1975 | asked | [So] a gathering point at a bandstand or fountain · [C] wildlife grazing the overgrown lawns, a predator in the hedges · [D] a statue square with a memorial · [S] the park's tree cover across open ground · [So] a hermit living in the boathouse · [H] a pond gone toxic · [So] a market or allotments run by locals |
 | police (city_police) | pks:95 | plan | [C] a gang holding the armoury · [D] the evidence room · [So] cells holding prisoners of the current holders, a demand to buy one out · [S] sally port into the back · [H] riot shutters jammed half down |
 | fire (city_fire), ranger, radio station | pks:95; 12-digest | plan | [So] a crew who still answer the bell (keepers) · [D] the hose tower as a lookout · [C] vehicles in the bays as cover in a firefight · [H] a burnt-out wing |
-| school (city_school), school_campus, university (city_university) | pks:95, 156 | plan / spec | [So] a survivor school still running (children, armed by culture: decisions.md:373) · [C] a gang's base in the gym · [D] the library desk sees every floor · [S] classrooms in a row; one occupied · [H] lab chemicals spilled |
+| school (city_school), school_campus, university (city_university) | pks:95, 156 | plan / spec | [So] a survivor school still running (children, armed by culture: decisions.md:375) · [C] a gang's base in the gym · [D] the library desk sees every floor · [S] classrooms in a row; one occupied · [H] lab chemicals spilled |
 | hospital, hospital_block, clinic, medical | pks:95; 12-digest | plan | [So] a clinic still treating, payment in goods · [C] Husks in the isolation ward · [D] the pharmacy, best loot · [H] the morgue's cold room, power failing · [S] care machines tending empty beds (wl carers) · [C] a ward full of SLP sleepers on their feet |
 | prison_site, prison_block | pks:95 | plan | [C] inmates who took the prison, a warlord in the warden's office · [So] a dayroom truce between two wings · [S] the wall's clear strip under tower sight lines · [D] solitary block cache · [So] bonded workers still marched out daily (wl bonded_labour) |
 | city_civic, ministry_hall, stage_hall, museum, fairground, stadium_camp, gang_arena | pks:95, 163 | plan / spec | [So] a council in session in the chamber, hands up at the door · [C] fights in the arena for a crowd; enter or bet · [D] museum stores, a relic sold to traders · [So] refugees camped on the stadium pitch (mass) · [H] fairground ride frozen mid-motion, climb it to a cache · [C] a warlord's court in the ministry |
@@ -130,7 +130,7 @@ Every kind named anywhere in the docs, grouped by family. Close kinds share a ro
 | grain_elevator, cannery, rendering_plant, salt_works, ice_cutters, ore_sorting_hall, breaker_yard, water_mill, dust_mill, acid_pool_works, processing_hall | pks:92, 164; wt | plan / spec / idea | [H] grain dust and a long climb up the headhouse · [C] nesters in the bins · [So] salt sold by the sack · [H] acid pools, a catwalk over them · [D] the mill still turning |
 | dam_hydro, geothermal_plant, offshore_rig, stilt_oil_city | pks:162; sp G14 | spec / idea | [H] the spillway as a crossing · [C] a gang holding the rig, boats only · [So] engineers who keep the dam for a town · [D] the turbine gallery deep in the dam |
 | farms: farm_low/mid, farm_homestead, farm_hill, farm_bottom, estate_farm, agri_complex, old_farm, orchard, walled_orchard | pks:93 | plan | [So] farmers and stock animals; trade food · [C] predators at the pens at night · [S] the hedge lines · [D] the cellar · [C] farm machines still sowing, and they don't like you in the rows (wl farm_machines) |
-| greenhouse_dome, habitat_dome, bloom_garden, vat_hall, fruiting_hall, clone_farm, seed_vault | pks:157, 153; wl | spec / idea | [H] a breached panel, outside air in · [So] growers in a sealed dome trading through a lock · [C] vat shapes grown wrong · [D] seed vault's cold rows · [C] a grower's crop that grabs (plants keep their vines, decisions.md:376) |
+| greenhouse_dome, habitat_dome, bloom_garden, vat_hall, fruiting_hall, clone_farm, seed_vault | pks:157, 153; wl | spec / idea | [H] a breached panel, outside air in · [So] growers in a sealed dome trading through a lock · [C] vat shapes grown wrong · [D] seed vault's cold rows · [C] a grower's crop that grabs (plants keep their vines, decisions.md:378) |
 
 ### 2.5 Military and defence
 
@@ -246,7 +246,7 @@ Space and derelict places run at about half the planet density (E2). Breached pa
 | meridian_relay, ledger_waystation, vharn_picket, kessari_foundry | sp:2781 | exists | [So] faction trade or a demand by standing · [C] picket guns · [D] relay logs as screens, no text |
 | derelict_freighter, drifting_hulk, military_wreck | sp:2787-2789 | exists | [S] lurkers denning in holds, ducts and engine rooms (DESIGN.md:446) · [C] a rival salvage crew already aboard · [H] no gravity without power (decisions.md "Gravity needs power") · [D] cargo from a loot table · [C] a military wreck's turrets still live |
 | generation_hulk | sp:2790 | exists | [D] cryo halls, lit rows and dark rows · [So] descendants who don't know it's a ship (D72) · [C] Husks in the deck sections |
-| capsule_craft, escape_pods, Escape Pod Cluster | sp:2791, 2797; decisions.md:389 | spec / exists | [D] one occupant, long dead · [So] one alive, frightened · [H] tumbling pods to catch |
+| capsule_craft, escape_pods, Escape Pod Cluster | sp:2791, 2797; decisions.md:391 | spec / exists | [D] one occupant, long dead · [So] one alive, frightened · [H] tumbling pods to catch |
 | scrap_raft, tug_train, lander_carrier, cycler_hull, drive_pack | sp:2792-2796 | spec | [So] a nomad raft town (D79) · [C] a broken tow's cargo claimed by two crews · [H] cables between pods |
 | old_shipyard, orbital_yards, breaker_frame, box_works, mirror_works, tank_farm | sp:2803-2807 | exists / spec | [C] machines still building or cutting · [D] a hull in a bay, claimable · [H] cutting gantry live · [So] a yard crew for hire |
 | mass_driver, mass_catcher, scoop_rig, tether_node, mining_outpost | sp:2808-2812 | spec / exists | [H] the catcher still catching · [So] miners at work (Kessari miners, DESIGN.md:1549) · [C] claim jumpers |
@@ -302,7 +302,7 @@ Each was searched with `tools/docfind.py` on 22 Dec and found in no doc (0 hits 
 | **Conscription office** ("conscription office", "recruiting") | Conscription is one faction relation (DESIGN.md:1486); shows it in a town | [So] lines of the town's young, guards at the door · [C] families resisting · [D] the roll on screens, pictograms only |
 | **Tithe barn** ("tithe barn") | Tribute crates exist (DESIGN.md:1495); a barn where a town's tribute waits for the shuttle | [So] tribute stacked for collection · [C] the collectors land while you're there · [S] rob it and the town pays for it · [D] what the town gave up |
 | **Fire lookout** ("fire lookout") | A small high point on wooded worlds; a keeper and a view | [So] a lookout keeper sharing the view · [H] the cab in high wind · [C] fliers at the cab · [D] the map board with marks |
-| **Weather station** ("weather station") | Weather is simulated (decisions.md:403); a small post whose instruments still turn | [H] a storm arrives untelegraphed while you're on the mast · [So] a keeper reading dials for a town · [D] the instrument hut |
+| **Weather station** ("weather station") | Weather is simulated (decisions.md:405); a small post whose instruments still turn | [H] a storm arrives untelegraphed while you're on the mast · [So] a keeper reading dials for a town · [D] the instrument hut |
 | **Fence's den** ("fence shop") | Stolen goods need a buyer; robbery's cost meets a quiet market | [So] sells what you robbed, no questions · [C] the owners come looking · [S] the back room |
 | **Chain ferry crossing** ("chain ferry", "ferry crossing") | Rivers and roads meet; a slow crossing is a choke | [So] a ferryman's fee · [C] raiders waiting mid-river · [H] the chain parts |
 | **Seaplane base** ("seaplane") | Ocean and lake worlds' small air port | [H] floats half sunk · [So] a pilot for hire · [C] a gang's moorings |
@@ -346,12 +346,12 @@ Alien peoples (alien-peoples.md) change how a touch looks, never what it is: squ
 
 **Settled by the owner, 22 Dec** (decisions.md "Six doc conflicts settled"): 1, 3, 4 and 5 fixed in the docs as proposed; 2 replaced by fuel containers that blow; 6 left as it is, with an SOS encounter added to F49.
 
-1. **"Traps" in dungeons** (DESIGN.md:506: "Multi-room fights, traps, a boss room") against no proximity sensors and no triggers (place-patterns.md:791-792; decisions.md:419). Nothing defines a trap that fires without a trigger. Likewise space-pois.md D39 reaver_cache "Hidden, and trapped". Planning to rule: drop "traps", or define them as hazards that act on harm only.
+1. **"Traps" in dungeons** (DESIGN.md:506: "Multi-room fights, traps, a boss room") against no proximity sensors and no triggers (place-patterns.md:791-792; decisions.md:421). Nothing defines a trap that fires without a trigger. Likewise space-pois.md D39 reaver_cache "Hidden, and trapped". Planning to rule: drop "traps", or define them as hazards that act on harm only.
 2. **Fuel tanks that blow.** 19-rimworld-lessons.md:224 keeps "a volatile fuel tank in a room, which blows on damage"; place-patterns.md:797 drops it ("not an owner-asked feature").
-3. **Late Arrivals has "a few lines"** (sci-fi-inspirations.md:209) against no dialogue (decisions.md:469).
-4. **Sealed Believers uses "door locks"** (sci-fi-inspirations.md:244) against no locks (decisions.md:415); it fits only as a barred settlement (decisions.md:417).
-5. **Space creatures "reach the player as encounter-director spawns"** (DESIGN.md:459) sits uneasily with "every enemy is there from the start" (decisions.md:419); the director's events are arrivals near players, not spawns inside places, so it may stand, but the word "spawns" invites the wrong reading.
-6. **"Rescue"** in DESIGN.md:1550 ("loot, rescue, board or ignore") and space-pois D51 last_call against "Sleepers are visitors, never free anyone" (decisions.md:372). Helping is fine; any framing as liberation is not.
+3. **Late Arrivals has "a few lines"** (sci-fi-inspirations.md:209) against no dialogue (decisions.md:471).
+4. **Sealed Believers uses "door locks"** (sci-fi-inspirations.md:244) against no locks (decisions.md:417); it fits only as a barred settlement (decisions.md:419).
+5. **Space creatures "reach the player as encounter-director spawns"** (DESIGN.md:459) sits uneasily with "every enemy is there from the start" (decisions.md:421); the director's events are arrivals near players, not spawns inside places, so it may stand, but the word "spawns" invites the wrong reading.
+6. **"Rescue"** in DESIGN.md:1550 ("loot, rescue, board or ignore") and space-pois D51 last_call against "Sleepers are visitors, never free anyone" (decisions.md:374). Helping is fine; any framing as liberation is not.
 
 ---
 
@@ -359,12 +359,12 @@ Alien peoples (alien-peoples.md) change how a touch looks, never what it is: squ
 
 The owner (22 Dec): "What counts as high tech? Things with core-structure tech?" **Proposed answer: yes.** The high band is "the game's own level, the tech players build: hyperspace, teleporting, cloning, grav vehicles, fusion, spaceports, maglevs, skyways, arcologies, space elevators" (DESIGN.md:372). So a high-tech place is one built from the player's own blocks, devices and a core: everything in it is something the player can take, break, repair or hijack. Devices come from the component directory (`tools/components.py`, read 22 Dec), never from memory.
 
-**What the code allows today.** Generated places keep their own block set and can't yet hold structure blocks: "POI cryo rooms keep the deco `cryo-pod` until places can hold structure blocks" (components.py, cryopod row); moving places onto the player's shapes is a final task (decisions.md:486). So these kinds need places that hold real devices and a core first. Faction stations and NPC ships already do, as core structures (DESIGN.md:1514).
+**What the code allows today.** Generated places keep their own block set and can't yet hold structure blocks: "POI cryo rooms keep the deco `cryo-pod` until places can hold structure blocks" (components.py, cryopod row); moving places onto the player's shapes is a final task (decisions.md:488). Updated 22 Dec (root-fix-tasks.md F10, "Each tech band pays in its own goods"): new high-tech kinds are built from the player's blocks and devices from the start, once the blocks are done (decisions.md "Blocks before POIs"); only converting today's old places waits for the final task. Faction stations and NPC ships already are core structures (DESIGN.md:1514).
 
 **What high tech pays** (Proposed, from rulings): devices that break at a quarter health and need components to repair (decisions.md:84), so a high-tech place yields broken devices and the parts to fix them; any base can be taken by hijacking its core (DESIGN.md:488); unique gear is revealed by finding it, and the healing booth is unlocked by picking one up (DESIGN.md:1441; components.py).
 
 **Why low and mid tech still matter** (the owner asked: "If high tech is where all the good stuff is at, then why bother looking through low-tech and mid-tech buildings?"). Proposed reasons, from rulings:
-- **Every system must be able to build its way out by salvage or mining** (decisions.md:430), and the Sleeper tool salvages scrap metal, wiring, glass, plastics and rubble from any ruin (DESIGN.md:374). Low and mid tech places are where those raw materials, food, medicine, fuel and guns of the world's era come from (DESIGN.md:487).
+- **Every system must be able to build its way out by salvage or mining** (decisions.md:432), and the Sleeper tool salvages scrap metal, wiring, glass, plastics and rubble from any ruin (DESIGN.md:374). Low and mid tech places are where those raw materials, food, medicine, fuel and guns of the world's era come from (DESIGN.md:487).
 - **Rarity matches the resource ladder** (DESIGN.md:463): high-tech places are rarer and better guarded (E5's three rings, cores, turrets), so they are a goal, not the first stop.
 - **Many worlds have no high-tech ruins at all**: the pre-collapse band is rolled per world (DESIGN.md:370). On a low-tech world the best place is a mill or a keep.
 - **People live in low and mid places**: trade, standing, a respawn point with Freeholders (DESIGN.md:1464), work and news are there, not in sealed labs.

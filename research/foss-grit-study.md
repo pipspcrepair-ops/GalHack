@@ -11,7 +11,7 @@ The owner's reference pictures are copyrighted. This study names them by path on
 
 ### The owner's eight pictures (21 Dec)
 
-Paths are under `C:\Users\Komodo Dragon\.claude\uploads\86973c25-7977-4442-a99c-e604dc0fe9dc\`.
+Paths are the owner's uploads for this study, kept outside the repository.
 
 | # | File | Surface | Light | Scale |
 | --- | --- | --- | --- | --- |
