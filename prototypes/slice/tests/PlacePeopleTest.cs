@@ -140,7 +140,9 @@ public partial class PlacePeopleTest : FocusScene
     /// <summary>
     /// Routes searched on a worker while the place's parts change on the tick as play changes them (its doors moved, its furniture's
     /// blocks made again): each reads the parts as they stood when it was asked, and none throws (T4.10: one did, PartSet's lists
-    /// changed under it). Last, as the changes leave many parts behind them.
+    /// changed under it). The changes are driven by the searches, never by a timer: the first on the tick they are asked, the rest
+    /// while any is still running, and one more on a later tick before they are taken, so every search is out while its parts change.
+    /// Last, as the changes leave many parts behind them.
     /// </summary>
     IEnumerable<int> RoutesWhileChanged(Driver drive, Place place, Town town)
     {
@@ -148,19 +150,35 @@ public partial class PlacePeopleTest : FocusScene
         List<DoorWay> doors = DoorWays.Of(m).Where(d => !d.Lift).ToList();
         var was = doors.ToDictionary(d => d, d => d.InParts);
         List<Int3> cells = m.Inst.Blocks.Blocks().Where(t => BlockInfo.IsPart(t.Item2.Type)).Select(t => t.Item1).ToList();
-        int asked = town.AskRoutes(64), changes = 0;
-        // (The tick held while the workers search, a change every 50 microseconds, for at most 3 s.)
-        for (var spin = System.Diagnostics.Stopwatch.StartNew(); asked > 0 && town.RoutesOut.Done < asked && spin.Elapsed.TotalSeconds < 3 && changes < 20000; changes++)
+        if (doors.Count == 0 && cells.Count == 0) { Check(false, $"a route searched on a worker reads the place's parts as they stood when it was asked: SET-UP MISS, {place.Name} has no door and no furniture block to change"); yield break; }
+        int asked = town.AskRoutes(64);
+        if (asked == 0) { Check(false, $"a route searched on a worker reads the place's parts as they stood when it was asked: SET-UP MISS, every route between {place.Name}'s spots was already worked out"); yield break; }
+        int changes = 0, running = 0, outOf = 0;
+        void Change()
         {
-            foreach (DoorWay d in doors) DoorWays.Put(m.Parts, d, changes % 2 == 0 ? 1f : 0f);
+            var (o, d, _) = town.RoutesOut;
+            outOf = Math.Min(outOf == 0 ? o : outOf, o);
+            if (d < o) running++;
+            foreach (DoorWay w in doors) DoorWays.Put(m.Parts, w, changes % 2 == 0 ? 1f : 0f);
             if (cells.Count > 0) PlaceParts.Refresh(m, new[] { cells[changes % cells.Count] });
+            changes++;
+        }
+        // On the tick they are asked: at once, then while any still runs (a change every 50 microseconds, the tick held, at most 3 s).
+        var spin = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            Change();
             for (var gap = System.Diagnostics.Stopwatch.StartNew(); gap.Elapsed.TotalMilliseconds < 0.05;) { }
         }
+        while (town.RoutesOut.Done < town.RoutesOut.Out && spin.Elapsed.TotalSeconds < 3 && changes < 20000);
+        // And on a later tick, before they are taken (a route is taken RouteLead ticks after it is asked).
+        yield return 0;
+        Change();
         var (_, done, threw) = town.RoutesOut;
         foreach (DoorWay d in doors) DoorWays.Put(m.Parts, d, was[d]);
         foreach (int x in drive.Wait(70)) yield return x; // (their tick comes, and they are taken as play takes them)
         town.TakeRoutes();
-        Check(asked > 0 && changes > 0 && threw == 0, $"a route searched on a worker reads the place's parts as they stood when it was asked: {asked} asked, {done} done while its parts were changed {changes} times on the tick ({doors.Count} doors moved, {cells.Count} furniture blocks made again), {threw} threw");
+        Check(changes >= 2 && outOf >= asked && threw == 0, $"a route searched on a worker reads the place's parts as they stood when it was asked: {asked} asked; their parts changed {changes} times while they were out, never fewer than {outOf} out (on the tick asked, and a tick later), {running} of the changes while a search still ran ({doors.Count} doors moved, {cells.Count} furniture blocks made again); {done} done, {threw} threw");
     }
 
     /// <summary>
