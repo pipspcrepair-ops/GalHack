@@ -33,6 +33,8 @@ public partial class Game
         Spaceflight = new Spaceflight { Name = "Spaceflight", Game = this };
         AddChild(Spaceflight);
         AddChild(new JumpView { Name = "Jump", Flight = Spaceflight }); // in from the start: its shader is ready before any spool
+        AddChild(Lightning = new PlanetSurface.WeatherView.LightningFx { Name = "Lightning" });
+        ShowWeatherOf(Drawn);
         Zone.Built += Worlds.PlanetBuilt;
     }
 
@@ -78,12 +80,36 @@ public partial class Game
         if (!view.HasMeta(ViewsOwn)) view.SetMeta(ViewsOwn, view.World3D);
         view.World3D = _drawing = OwnWorld.Of(zone).FindWorld3D();
         Drawn = zone;
+        ShowWeatherOf(zone);
+        // The engine-wide state is the drawn world's from this frame (T2.7): its shader globals, and whose lights cast shadows.
+        GalHack.View.Render.Drawn(_drawing);
+        PlanetSurface.Skies.SunShadows.Resolve();
+    }
+
+    /// <summary>
+    /// The view's one lightning (T2.7): drawn in the world drawn, by its weather's strikes alone, never a world's own. A world simulating
+    /// undrawn strikes all the same (its hazards, its thunder's damage) and shows none of it.
+    /// </summary>
+    public PlanetSurface.WeatherView.LightningFx Lightning { get; private set; }
+
+    /// <summary>The lightning shows the drawn world's weather: under its cloud base, as much of it as reaches the eye there; nothing of the last world's.</summary>
+    void ShowWeatherOf(SurfaceZone zone)
+    {
+        if (Lightning == null) return;
+        SurfaceWeather w = zone?.Weather;
+        Lightning.Fx = w;
+        Lightning.LightShare = w != null ? () => w.SkyAtEye : () => 0f;
+        Lightning.Clear();
     }
 
     /// <summary>The view given its own World3D back as the game goes, unless another game draws in it by then (a new game is made before the last is freed).</summary>
     public override void _ExitTree()
     {
         Viewport view = GetViewport();
-        if (_drawing != null && view.World3D == _drawing) view.World3D = view.GetMeta(ViewsOwn).As<World3D>();
+        if (_drawing != null && view.World3D == _drawing)
+        {
+            view.World3D = view.GetMeta(ViewsOwn).As<World3D>();
+            GalHack.View.Render.Drawn(view.World3D);
+        }
     }
 }

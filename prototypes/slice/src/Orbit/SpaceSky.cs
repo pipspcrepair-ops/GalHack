@@ -206,6 +206,7 @@ public partial class SpaceSky : Node3D
         SunEnergy = rules.SunEnergy;
         Sun = SunShadows.Light("Sun", true);
         (Sun.LightColor, Sun.LightEnergy, Sun.SkyMode, Sun.Visible) = (colour, 0f, DirectionalLight3D.SkyModeEnum.LightOnly, false); // shown with its share of the light (Light)
+        SunShadows.Shows(Sun, SkyRig.StarOf(system)); // the star a surface's sky lent in here shows too: one of their lights casts
         AddChild(Sun);
         _skySun = new DirectionalLight3D { Name = "SkySun", LightColor = colour, SkyMode = DirectionalLight3D.SkyModeEnum.SkyOnly, Visible = false };
         AddChild(_skySun);
@@ -421,8 +422,8 @@ public partial class SpaceSky : Node3D
     {
         _share = share;
         Sun.LightEnergy = SunEnergy * share * SunLit;
-        // Out of the scene while it gives no light: a dark light still drew its shadows, and took half the shadow map from the surface's sun.
-        Sun.Visible = share > 0f;
+        Sun.Visible = share > 0f; // (out of the scene while it gives no light)
+        SunShadows.Resolve(); // the brighter of this and a surface's sun lent in casts the star's shadows
     }
 
     float _share;

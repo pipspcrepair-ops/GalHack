@@ -48,6 +48,7 @@ public sealed class Loan
         if (lent.Environment != null && lent.Into.Environment == lent.Environment) lent.Into.Environment = null;
         if (GodotObject.IsInstanceValid(root))
         {
+            if (root.IsInsideTree()) Render.Returned(lent.Into, root.GetViewport().FindWorld3D()); // what it offered the picture it was lent to goes with it
             root.RemoveMeta(Viewer.LentTo);
             Environment none = null;
             if (root.IsInsideTree()) Point(root, null, ref none);
