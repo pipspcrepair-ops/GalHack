@@ -55,6 +55,11 @@ public sealed class NavGrid
             }
     }
 
+    NavGrid(NavGrid of) => (_grid, _occupied, _liftNodes, _liftLinks, _space) = (of._grid, of._occupied, of._liftNodes, of._liftLinks, of._space);
+
+    /// <summary>The same grid with its own rule for what fills part of its cells (a search's, over the parts as they stood when it was asked for).</summary>
+    public NavGrid With(Func<Int3, bool>? fits, Func<Int3, Int3, bool>? passes) => new(this) { Fits = fits, Passes = passes };
+
     /// <summary>Below ground level, anything no module occupies is rock (on planets, not in space).</summary>
     public bool IsRock(Int3 p) => !_space && p.Y <= Assembler.GroundY && !_occupied[p];
 

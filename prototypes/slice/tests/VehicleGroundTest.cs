@@ -79,6 +79,7 @@ public partial class VehicleGroundTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         // The weather stays live (a bike's own drag through the air is part of what tipped it); the creatures keep still.
         _game.Zone.Wildlife.Frozen = true;
+        Harness.Spare(_game, "VehicleGroundTest's subject is the vehicles, never the rider's body");
         GD.Print($"-- world {_game.World} --");
         foreach (GameMode mode in args.Contains("--woods-only") || args.Contains("--rams-only") ? Array.Empty<GameMode>() : new[] { GameMode.Survival, GameMode.Creative })
         {

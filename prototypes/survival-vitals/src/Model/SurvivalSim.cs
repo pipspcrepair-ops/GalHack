@@ -119,7 +119,8 @@ public sealed class SurvivalSim
         Die(CauseOfDeath(DamageKind.Debug));
     }
 
-    static string CauseOfDeath(DamageKind kind) => kind switch
+    /// <summary>A death's cause by the harm that killed: as the death message and the death log say it.</summary>
+    public static string CauseOfDeath(DamageKind kind) => kind switch
     {
         DamageKind.Starvation => "Starved",
         DamageKind.Suffocation => "Suffocated",
