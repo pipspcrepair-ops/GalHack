@@ -47,7 +47,8 @@ public sealed partial class Staging
             s.DirtyChunks.Clear();
             return Vessel.SpawnBase(zone, s, at.ToNumerics(), 0f);
         }
-        IEnumerable<int> Look(Vessel v, string name)
+        // beside: a metre past the opening's edge, along its wall (the doorway is one block wide, the window three).
+        IEnumerable<int> Look(Vessel v, string name, float beside)
         {
             foreach (var (view, eye, to) in new[]
             {
@@ -62,7 +63,7 @@ public sealed partial class Staging
                 image.SavePng($"{dir}/{name}-{view}.png");
                 foreach (var (what, p) in new[]
                 {
-                    ("the opening's wall, 1 m beside it", new Vector3(-1.5f, 1.8f, 0.5f)), ("the opening's wall, its corner", new Vector3(-3.1f, 1.8f, 0.5f)),
+                    ("the opening's wall, 1 m beside it", new Vector3(-beside, 1.8f, 0.5f)), ("the opening's wall, its corner", new Vector3(-3.1f, 1.8f, 0.5f)),
                     ("the facing wall", new Vector3(0f, 1.8f, 9.5f)), ("the facing wall, its corner", new Vector3(-3.1f, 1.8f, 9.5f)),
                     ("a side wall, 2 m in", new Vector3(-3.5f, 1.8f, 2.5f)), ("a side wall, 7 m in", new Vector3(-3.5f, 1.8f, 7.5f)),
                     ("the floor, 2 m in", new Vector3(0f, 0.5f, 2.5f)), ("the floor, 7 m in", new Vector3(0f, 0.5f, 7.5f)), ("the ceiling, 2 m in", new Vector3(0f, 3.5f, 2.5f)),
@@ -74,11 +75,11 @@ public sealed partial class Staging
         _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(ground.X, ground.Z - 16f) + Vector3.Up * 0.2f).ToNumerics());
         Vessel room = Box("Room", ground + Vector3.Up * 0.5f, c => c.X == 0 && (c.Y is 1 or 2), null);
         foreach (int x in _drive.UntilSettled(60)) yield return x;
-        foreach (int x in Look(room, "room")) yield return x;
+        foreach (int x in Look(room, "room", 1.5f)) yield return x;
         Vessel cabin = Box("Cabin", ground + new Vector3(24f, 0.5f, 0f), c => Math.Abs(c.X) <= 1 && (c.Y is 2 or 3), "glass-plated");
         foreach (int x in _drive.UntilSettled(60)) yield return x;
         zone.Light.Active = false; // its own field, as it has in flight
-        foreach (int x in Look(cabin, "cabin")) yield return x;
+        foreach (int x in Look(cabin, "cabin", 2.5f)) yield return x;
         zone.Light.Active = true;
         zone.Light.Touch();
 

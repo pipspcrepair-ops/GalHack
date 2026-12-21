@@ -36,6 +36,8 @@ public partial class SkyLight : Node
     {
         public Slice.Player.Sleeper Who;
         public SkyField Field, Spare = new();
+        /// <summary>The flood's own buffers, used by one job at a time.</summary>
+        public readonly DayFlood Day = new();
         public TickJob<(SkyField Field, double Ms)> Job;
         public bool Dirty = true, Door;
         public long Started = long.MinValue / 2;
@@ -74,15 +76,16 @@ public partial class SkyLight : Node
     const int GroundTexels = 96, GroundCell = 16;
 
     Task<(float[] Heights, float X, float Z)> _groundJob;
-    /// <summary>The field's texture and the one before it, turned from: a new field goes into the older one, and they change places.</summary>
-    ImageTexture3D _texture, _was;
-    /// <summary>Their low corners.</summary>
+    /// <summary>The shaders' two textures, "sky_a" and "sky_b": the field shown and the one before it, turned from. A new field goes into the older one, and <see cref="_newest"/> says which that now is.</summary>
+    readonly ImageTexture3D[] _textures = new ImageTexture3D[2];
+    int _newest;
+    /// <summary>The newest's low corner, and the other's.</summary>
     Vector3 _at = SkyLit.Nowhere, _wasAt = SkyLit.Nowhere;
     ImageTexture _groundTexture;
     Image _groundImage;
     Vector4 _groundRect;
     readonly Godot.Collections.Array<Image> _layers = new();
-    readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ * 2];
+    readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ * 4];
     float _turn = 1f;
     bool _nowhere;
     long _key;
@@ -112,7 +115,7 @@ public partial class SkyLight : Node
         }
         _at += new Vector3(dx, 0f, dz);
         _wasAt += new Vector3(dx, 0f, dz);
-        if (_texture != null && !_nowhere) Place(_at, _groundRect);
+        if (_textures[0] != null && !_nowhere) Place(_at, _groundRect);
     }
 
     /// <summary>
@@ -250,6 +253,7 @@ public partial class SkyLight : Node
         foreach (Vessel v in Zone.Vessels)
             if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), v.Node.GlobalTransform));
         SkyField spare = f.Spare;
+        DayFlood day = f.Day;
         int lead = f.Door ? DoorLead : Lead;
         f.Door = false;
         f.Spare = null;
@@ -257,7 +261,7 @@ public partial class SkyLight : Node
         {
             long t = System.Diagnostics.Stopwatch.GetTimestamp();
             Fill(spare, snap);
-            spare.Flood();
+            spare.Flood(day);
             return (spare, (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
         }), lead, "a sleeper's sky light");
     }
@@ -267,12 +271,7 @@ public partial class SkyLight : Node
         f.Clear(s.X, s.Y, s.Z);
         FillTerrain(f, s);
         FillSites(f, s);
-        foreach (var (cells, at) in s.Structures)
-        {
-            var doorways = new List<N.Vector3>();
-            Mark(f, f.Solid, StructureSky.Stops(cells, doorways), at, cells.CellSize);
-            Mark(f, f.Doorway, doorways, at, cells.CellSize);
-        }
+        foreach (var (cells, at) in s.Structures) Mark(f, f.Solid, StructureSky.Stops(cells), at, cells.CellSize);
         foreach (var (x, y, z) in s.OpenDoors)
             if (f.Holds(x, y, z)) f.Solid[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 0;
         // The land over the grid's top, every few metres: a shaft that deep is dark at the bottom anyway.
@@ -387,42 +386,51 @@ public partial class SkyLight : Node
 
     // ---- The shaders' copy ----------------------------------------------------------------------
 
-    /// <summary>The sky light whose two textures the shaders' "sky_field" and "sky_was" are bound to (the drawn world's).</summary>
+    /// <summary>The sky light whose two textures the shaders' "sky_a" and "sky_b" are bound to (the drawn world's).</summary>
     static SkyLight _bound;
 
     /// <summary>
-    /// A new field to the shaders. Its two textures stay bound where they are, and their texels change: the field shown before
-    /// goes into "sky_was" (the light turns from it), the new one into "sky_field". A texture parameter set anew makes the
-    /// renderer rebind every material that reads it, and every lit material reads these: swapping the two each time took a
-    /// frame of 25 to 31 ms in the draw and 35 to 45 ms in the next, every 6 m walked (T4.10).
+    /// A new field to the shaders. Its two textures stay bound where they are, and their texels change: the new field goes into
+    /// the older of the two, and "sky_new" says which that is, so the light turns from the other. A texture parameter set anew
+    /// makes the renderer rebind every material that reads it, and every lit material reads these: swapping the two each time
+    /// took a frame of 25 to 31 ms in the draw and 35 to 45 ms in the next, every 6 m walked (T4.10). Only the new field is
+    /// sent, four bytes a cell (<see cref="SkyField.Shown"/>).
     /// </summary>
     void Show(SkyField f)
     {
-        const int W = SkyField.SizeX, H = SkyField.SizeZ, Layer = W * H * 2;
-        bool first = _texture == null;
-        if (!first && !_nowhere) _was.Update(_layers); // (the layers still hold the field shown till now)
+        const int W = SkyField.SizeX, H = SkyField.SizeZ, Layer = W * H * 4;
+        bool first = _textures[0] == null;
         for (int y = 0; y < SkyField.SizeY; y++)
         {
             Buffer.BlockCopy(f.Shown, y * Layer, _layer, 0, Layer);
-            if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.Rg8, _layer));
-            else _layers[y].SetData(W, H, false, Image.Format.Rg8, _layer);
+            if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.Rgba8, _layer));
+            else _layers[y].SetData(W, H, false, Image.Format.Rgba8, _layer);
         }
-        (_wasAt, _at) = (_at, new Vector3(f.MinX, f.MinY, f.MinZ));
+        var corner = new Vector3(f.MinX, f.MinY, f.MinZ);
         if (first)
         {
-            _texture = new ImageTexture3D();
-            _texture.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
-            _was = new ImageTexture3D();
-            _was.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
+            for (int k = 0; k < 2; k++)
+            {
+                _textures[k] = new ImageTexture3D();
+                _textures[k].Create(Image.Format.Rgba8, W, H, SkyField.SizeY, false, _layers);
+            }
+            (_newest, _wasAt) = (0, corner);
         }
-        else _texture.Update(_layers);
+        else
+        {
+            _newest = 1 - _newest;
+            _textures[_newest].Update(_layers);
+            _wasAt = _at;
+        }
+        _at = corner;
         if (_bound != this)
         {
             // Bound once, and again only when another world's light had them (a texture parameter set is costly: above).
-            RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
-            RenderingServer.GlobalShaderParameterSet("sky_was", _was.GetRid());
+            RenderingServer.GlobalShaderParameterSet("sky_a", _textures[0].GetRid());
+            RenderingServer.GlobalShaderParameterSet("sky_b", _textures[1].GetRid());
             _bound = this;
         }
+        RenderingServer.GlobalShaderParameterSet("sky_new", (float)_newest);
         RenderingServer.GlobalShaderParameterSet("sky_turn", _turn = _nowhere || first ? 1f : 0f); // (drawn again, it stands as it is)
         _nowhere = false;
         Place(_at, _groundRect);
@@ -433,10 +441,11 @@ public partial class SkyLight : Node
         if (_bound == this) _bound = null; // (its textures go with it: the next world's light binds its own)
     }
 
+    /// <summary>Where the newest field sits (or nowhere), the one before it, and the ground's map.</summary>
     void Place(Vector3 field, Vector4 ground)
     {
-        RenderingServer.GlobalShaderParameterSet("sky_field_min", field);
-        RenderingServer.GlobalShaderParameterSet("sky_was_min", _wasAt);
+        RenderingServer.GlobalShaderParameterSet(_newest == 0 ? "sky_a_min" : "sky_b_min", field);
+        RenderingServer.GlobalShaderParameterSet(_newest == 0 ? "sky_b_min" : "sky_a_min", _wasAt);
         RenderingServer.GlobalShaderParameterSet("sky_ground_rect", ground);
     }
 

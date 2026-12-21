@@ -307,9 +307,13 @@ instance uniform float in_sky = 0.0;
 instance uniform vec4 readouts = vec4(1.0);
 instance uniform vec4 readouts2 = vec4(1.0, 1.0, 0.0, 0.0);
 bool is_gauge(int flags) { return ((flags >> 11) & 1) == 1 && ((flags >> 16) & 1) == 0 && ((flags >> 12) & 3) == 3 && ((flags >> 20) & 7) == " + GaugeLamp + @"; }
-// The light in the structure's cells (the game's StructureSky): how open each is to the sky, and (green) whether it is air; the same before it last
-// changed (blue, alpha), and how far it has turned from that to this. All open till it is set.
+// The daylight in the structure's cells (the game's StructureSky, DayFlood.Shown): how lit each is and from which way; the same
+// before it last changed (dark_was); whether each is air, now and then (dark_air); and how far it has turned from then to now.
+// All open till it is set (dark_on).
 uniform sampler3D dark_field : hint_default_white, filter_linear, repeat_disable;
+uniform sampler3D dark_was : hint_default_white, filter_linear, repeat_disable;
+uniform sampler3D dark_air : hint_default_white, filter_linear, repeat_disable;
+uniform float dark_on = 0.0;
 uniform float dark_turn = 1.0;
 uniform vec3 dark_min = vec3(0.0);
 uniform vec3 dark_size = vec3(1.0);
@@ -324,7 +328,10 @@ varying flat vec2 v_paint;
 varying vec2 v_sign;
 varying vec3 v_local;
 varying float v_plane;
-varying float v_dark;
+// Where a face's daylight is read, half a cell out from it in the structure's own grid, and which way it faces (dark_at, in the fragment: a
+// big face drawn as one piece reads it all across, not only at its corners).
+varying vec3 v_dark_at;
+varying vec3 v_dark_n;
 varying float v_wall;
 varying vec3 v_right;
 varying vec3 v_up;
@@ -334,11 +341,16 @@ const int GLYPH_B[10] = { " + b + @" };
 const int SYMBOL_A[" + Symbols.Length + @"] = { " + sa + @" };
 const int SYMBOL_B[" + Symbols.Length + @"] = { " + sb + @" };
 " + Common + @"
-// How dark a spot in the structure is, 0 open to 1 cut off: the air round it, solid cells left out.
-float dark_at(vec3 p) {
-    vec4 open = textureLod(dark_field, ((p / dark_cell - dark_min + 0.5) / dark_size).xzy, 0.0);
-    vec2 air = vec2(open.g > 0.002 ? min(open.r / open.g, 1.0) : 0.0, open.a > 0.002 ? min(open.b / open.a, 1.0) : 0.0);
-    return 1.0 - mix(air.y * air.y, air.x * air.x, dark_turn);
+// How dark a surface facing n is at a spot in the structure, 0 open to 1 cut off: by the daylight coming at it in the air round
+// the spot, solid cells left out (they hold none, from no way).
+float dark_at(vec3 p, vec3 n) {
+    if (dark_on < 0.5) return 0.0;
+    vec3 at = ((p / dark_cell - dark_min + 0.5) / dark_size).xzy;
+    vec2 air = textureLod(dark_air, at, 0.0).rg;
+    vec4 now = textureLod(dark_field, at, 0.0), was = textureLod(dark_was, at, 0.0);
+    float a = air.r > 0.002 ? clamp((now.r + dot(now.gba - 0.5, n)) / air.r, 0.0, 1.0) : 0.0;
+    float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
+    return 1.0 - mix(b * b, a * a, dark_turn);
 }
 float glyph(int digit, vec2 g) {
     if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
@@ -366,7 +378,8 @@ void vertex() {
     v_paint = UV2;
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
-    v_dark = dark_at(VERTEX + NORMAL * dark_cell * 0.5);
+    v_dark_at = VERTEX + NORMAL * dark_cell * 0.5;
+    v_dark_n = NORMAL;
     // A sign's polygon brings its place on its picture, a gauge's the share of its reading: its face's own UV, which its surface, grime and damage go by, is worked out here as the mesher lays it.
     v_sign = UV;
     if ((int(UV2.y + 0.5) & " + SignMark + @") == " + SignMark + @" || is_gauge(int(UV2.y + 0.5))) {
@@ -771,7 +784,7 @@ void fragment() {
         ALBEDO = lampPaint ? col : dark ? mix(vec3(luma(col) * 0.15), col * 0.4, on) : col * 0.4;
     }
     EMISSION = emission;
-    AO = 1.0 - v_dark;
+    AO = 1.0 - dark_at(v_dark_at, normalize(v_dark_n));
 }
 ";
     }
