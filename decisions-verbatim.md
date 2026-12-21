@@ -700,3 +700,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked whether an agent should make texture test pictures on the Meridian warship and the Outpost to compare with the shader sheets (21 Dec): "yeh let's see it"
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
+- Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
