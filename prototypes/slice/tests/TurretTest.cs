@@ -39,7 +39,7 @@ public partial class TurretTest : Node
     string _shots;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     WildlifePatch _wild;
-    readonly HashSet<Creature> _ours = new();
+    readonly HashSet<ulong> _ours = new();
 
     /// <summary>
     /// STAGING: only what the scene puts near is near, for the whole run, every frame: any other creature, living or dead, a native
@@ -52,9 +52,15 @@ public partial class TurretTest : Node
         {
             WildSim sim = _wild.SimAt(i, out _);
             foreach (Creature c in sim.Creatures)
-                if (!c.Removed && !_ours.Contains(c)) sim.Remove(c);
+                if (!c.Removed && !_ours.Contains(c.Born)) sim.Remove(c);
         }
     }
+
+    /// <summary>
+    /// The one the scene put down as it is now: as the sleeper moves, the wildlife's patches are laid again and each living creature is
+    /// carried into its new patch as a new one of the same ID, the old let go; a body is not carried, and stays as it was.
+    /// </summary>
+    Creature Now(Creature c) => _game.Zone.Whose(c.Born) as Creature ?? c;
 
     public override void _Ready()
     {
@@ -159,7 +165,7 @@ public partial class TurretTest : Node
         Creature Put(Species sp, Vector3 at)
         {
             Creature c = wild.Sim.Spawn(sp, wild.PatchLocal(Ground(at)));
-            _ours.Add(c);
+            _ours.Add(c.Born);
             return c;
         }
         Creature Husk(Vector3 at) => Put(Husks.Turn(CharacterModel.Corpse(true), 7, DataFiles.LoadWildlife().Husks), at);
@@ -185,6 +191,7 @@ public partial class TurretTest : Node
         // What keeps one that should be down up: how far it is, and what its line meets.
         string Why(Creature c)
         {
+            c = Now(c);
             if (c.Dead) return "";
             Vector3 mark = _game.Arms.Where(c, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(c);
             string wet = zone.Water != null && zone.Water.LiquidAt(mark.X, mark.Z, out float top) ? $", in liquid to {top - mark.Y:F1} m over its mark" : "";
@@ -197,8 +204,8 @@ public partial class TurretTest : Node
         Creature quiet = Put(grazer, Open(ahead, 20f));
         int was = Fired();
         foreach (int x in _drive.Wait(90)) yield return x;
-        Check(v.Turrets.TargetOf(Gun) == null && Fired() == was && s.AimOf(Gun) == (0f, 0f) && !quiet.Dead, $"a {grazer.Name} 20 m ahead in plain sight, minding its own business: the turret doesn't stir");
-        wild.Sim.Kill(quiet, null);
+        Check(v.Turrets.TargetOf(Gun) == null && Fired() == was && s.AimOf(Gun) == (0f, 0f) && !Now(quiet).Dead, $"a {grazer.Name} 20 m ahead in plain sight, minding its own business: the turret doesn't stir");
+        wild.SimOf(Now(quiet), out _).Kill(Now(quiet), null);
 
         // ---- Two Husks behind it: the closer first -----------------------------------------------------------
         Creature near = Husk(Open(-ahead, 18f, 0.15f)), far = Husk(Open(-ahead, 27f, -0.25f));
@@ -207,7 +214,7 @@ public partial class TurretTest : Node
         int ticks = 0, firedAt = -1, nearAt = -1;
         was = Fired();
         if (_shots != null) View(v, site + side * 6f + ahead * 5f + Vector3.Up * 4.5f, v.ToWorld(s.PointOf(Gun, s.Get(Gun), N.Vector3.Zero) * s.Grid.CellSize) - ahead * 3f);
-        for (; ticks < 60 * 12 && !(near.Dead && far.Dead); ticks++)
+        for (; ticks < 60 * 12 && !(Now(near).Dead && Now(far).Dead); ticks++)
         {
             yield return 0;
             first ??= v.Turrets.TargetOf(Gun);
@@ -215,10 +222,10 @@ public partial class TurretTest : Node
             fastest = MathF.Max(fastest, MathF.Max(MathF.Abs(MathF.IEEERemainder(yaw - yawWas, MathF.Tau)), MathF.Abs(pitch - pitchWas)) * 60f);
             (yawWas, pitchWas) = (yaw, pitch);
             if (firedAt < 0 && Fired() > was) firedAt = ticks;
-            if (nearAt < 0 && near.Dead) nearAt = ticks;
+            if (nearAt < 0 && Now(near).Dead) nearAt = ticks;
             if (_shots != null && (ticks % 20 == 0 && ticks <= 120 || ticks == firedAt)) Shot($"turn-{ticks:000}.png");
         }
-        Check(first == near && near.Dead && far.Dead, $"two Husks behind it, 18 and 27 m off: it takes the closer, down {nearAt / 60f:F1} s on, then the other, {ticks / 60f:F1} s in all, with {Fired() - was} rounds{Why(near)}{Why(far)}");
+        Check((first as Creature)?.Born == near.Born && Now(near).Dead && Now(far).Dead, $"two Husks behind it, 18 and 27 m off: it takes the closer, down {nearAt / 60f:F1} s on, then the other, {ticks / 60f:F1} s in all, with {Fired() - was} rounds{Why(near)}{Why(far)}");
         Check(firedAt > 0 && fastest <= def.Turn * 1.02f * MathF.PI / 180f && fastest > def.Turn * 0.5f * MathF.PI / 180f,
             $"it turns onto them, never at once: at most {Mathf.RadToDeg(fastest):F0}° a second (its row's {def.Turn:F0}), its first round {firedAt / 60f:F1} s after they came");
         _game.FixedCamera = null;
@@ -231,19 +238,19 @@ public partial class TurretTest : Node
         was = Fired();
         foreach (int x in _drive.Wait(150)) yield return x;
         if (_shots != null) { View(v, site + side * 8f - ahead * 14f + Vector3.Up * 12f, spot); foreach (int x in _drive.Wait(3)) yield return x; Shot("wall.png"); _game.FixedCamera = null; }
-        Check(Fired() == was && !hidden.Dead && v.Turrets.TargetOf(Gun) == null, $"a Husk behind a wall: it can't see it, and doesn't fire ({Fired() - was} rounds, {(hidden.Dead ? "the Husk down" : "the Husk up")}, its target {v.Turrets.TargetOf(Gun)?.ToString() ?? "none"})");
+        Check(Fired() == was && !Now(hidden).Dead && v.Turrets.TargetOf(Gun) == null, $"a Husk behind a wall: it can't see it, and doesn't fire ({Fired() - was} rounds, {(Now(hidden).Dead ? "the Husk down" : "the Husk up")}, its target {v.Turrets.TargetOf(Gun)?.ToString() ?? "none"})");
         zone.Remove(wall);
-        Vector3 toward = wild.WorldOf(hidden) + Vector3.Up * 0.9f - eyes;
+        Vector3 toward = wild.WorldOf(Now(hidden)) + Vector3.Up * 0.9f - eyes;
         v.SwitchBlocks(t => t.Function == "turret", false);
         _game.Survivor.PlaceOutside(Ground(eyes + toward * 0.9f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         Check(s.Get(Gun).Off && Fired() == was, "switched off, the wall gone: it doesn't fire");
         v.SwitchBlocks(t => t.Function == "turret", true);
         foreach (int x in _drive.Wait(150)) yield return x;
-        Check(Fired() == was && !hidden.Dead, "on again, a sleeper standing in its line to the Husk: it holds its fire");
+        Check(Fired() == was && !Now(hidden).Dead, "on again, a sleeper standing in its line to the Husk: it holds its fire");
         _game.Survivor.PlaceOutside(aside.ToNumerics());
-        for (int t = 0; t < 60 * 6 && !hidden.Dead; t++) yield return 0;
-        Check(hidden.Dead && Fired() > was, $"the sleeper out of the way: it fires, and the Husk is down ({Fired() - was} rounds{Why(hidden)})");
+        for (int t = 0; t < 60 * 6 && !Now(hidden).Dead; t++) yield return 0;
+        Check(Now(hidden).Dead && Fired() > was, $"the sleeper out of the way: it fires, and the Husk is down ({Fired() - was} rounds{Why(hidden)})");
 
         // ---- Its own structure in the way --------------------------------------------------------------------
         spot = Open(ahead, 26f);
@@ -256,10 +263,10 @@ public partial class TurretTest : Node
         Creature past = Husk(spot);
         was = Fired();
         foreach (int x in _drive.Wait(150)) yield return x;
-        bool held0 = Fired() == was && !past.Dead && s.Blocks().Sum(b => b.block.Hp) >= sound - 0.01f;
+        bool held0 = Fired() == was && !Now(past).Dead && s.Blocks().Sum(b => b.block.Hp) >= sound - 0.01f;
         foreach (Int3 c in screen) s.Clear(c);
-        for (int t = 0; t < 60 * 10 && !past.Dead; t++) yield return 0;
-        Check(held0 && past.Dead, $"a Husk past a wall of its own deck: it holds its fire ({held0}, no block of its own touched), and with the wall gone the Husk is down ({Fired() - was} rounds)");
+        for (int t = 0; t < 60 * 10 && !Now(past).Dead; t++) yield return 0;
+        Check(held0 && Now(past).Dead, $"a Husk past a wall of its own deck: it holds its fire ({held0}, no block of its own touched), and with the wall gone the Husk is down ({Fired() - was} rounds)");
 
         // ---- On the run ------------------------------------------------------------------------------------
         // Judged by the time it spends in the turret's sight: one that runs behind a trunk is rightly not shot at, so it is
@@ -273,21 +280,21 @@ public partial class TurretTest : Node
         for (; letGo < 5 && seen < 60 * 5 && runner?.Dead != true; letGo++)
         {
             wild.Frozen = true;
-            if (runner != null) wild.SimAt(0, out _).Kill(runner, null); // STAGING: the one out of sight
+            if (runner != null) wild.SimOf(Now(runner), out _).Kill(Now(runner), null); // STAGING: the one out of sight
             runner = Husk(Open(letGo % 2 == 0 ? -ahead : ahead, 30f));
             wild.Frozen = false;
             Vector3 last = wild.WorldOf(runner);
             (seen, ran) = (0, 0f);
-            for (int t = 0; t < 60 * 12 && seen < 60 * 5 && !runner.Dead; t++)
+            for (int t = 0; t < 60 * 12 && seen < 60 * 5 && !Now(runner).Dead; t++)
             {
                 yield return 0;
-                if (runner.Dead) break;
+                if (Now(runner).Dead) break;
                 ran += wild.WorldOf(runner).DistanceTo(last);
                 last = wild.WorldOf(runner);
                 if (InSight(runner)) seen++;
             }
         }
-        Check(runner.Dead, $"a Husk let go 30 m off: down after {ran:F1} m of running, {Fired() - was} rounds; {seen / 60f:F1} s in the turret's sight, the {letGo}. let go{Why(runner)}");
+        Check(Now(runner).Dead, $"a Husk let go 30 m off: down after {ran:F1} m of running, {Fired() - was} rounds; {seen / 60f:F1} s in the turret's sight, the {letGo}. let go{Why(runner)}");
         wild.Frozen = true;
         zone.Remove(v);
 
@@ -302,11 +309,11 @@ public partial class TurretTest : Node
         Creature close = Husk(site + ahead * 5f);
         was = Fired();
         foreach (int x in _drive.Wait(150)) yield return x;
-        bool held = Fired() == was && !close.Dead;
-        wild.Sim.Kill(close, null);
+        bool held = Fired() == was && !Now(close).Dead;
+        wild.SimOf(Now(close), out _).Kill(Now(close), null);
         Creature off = Husk(beyond);
-        for (int t = 0; t < 60 * 10 && !off.Dead; t++) yield return 0;
-        Check(held && off.Dead && Fired() - was == 1 && v.Structure.Blocks().All(b => !b.block.Broken),
+        for (int t = 0; t < 60 * 10 && !Now(off).Dead; t++) yield return 0;
+        Check(held && Now(off).Dead && Fired() - was == 1 && v.Structure.Blocks().All(b => !b.block.Broken),
             $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off with its first ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
         zone.Remove(v);
 
@@ -332,7 +339,7 @@ public partial class TurretTest : Node
         _game.Arms.Dealt += Dealt;
         int ground0 = _game.Arms.GroundHits, blocks0 = _game.Arms.BlockHits;
         was = Fired();
-        for (int t = 0; t < 60 * 10 && !mark.Dead; t++)
+        for (int t = 0; t < 60 * 10 && !Now(mark).Dead; t++)
         {
             Vector3 on = _game.Arms.Where(mark, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(mark) + Vector3.Up;
             View(v, eyes - (on - eyes).Normalized() * 1.5f, on); // (on the turret's own line: a trunk beside it isn't in the view's middle)
@@ -342,7 +349,7 @@ public partial class TurretTest : Node
             if (t == 40) Shot("gunner-kill.png");
         }
         _game.Controls.Primary = false;
-        if (!mark.Dead)
+        if (!Now(mark).Dead)
         {
             Vector3 on = wild.WorldOf(mark);
             View(v, on + (eyes - on).Normalized() * 8f + side * 6f + Vector3.Up * 4f, on);
@@ -351,8 +358,8 @@ public partial class TurretTest : Node
             Shot("gunner-kill-side.png");
         }
         _game.Arms.Dealt -= Dealt;
-        Check(mark.Dead && _game.Stats.Kills > kills && earned > 0,
-            $"the gunner's view on a Husk and the trigger held: it is down, the kill the gunner's ({Fired() - was} rounds, kills {_game.Stats.Kills - kills}, {earned:0} XP of its {mark.Species.Stats.Xp}){Why(mark)}{(mark.Dead ? "" : $"; hits: {string.Join(", ", hits.Select(h => $"{h.Value} {h.Key}"))}, {_game.Arms.GroundHits - ground0} on the ground, {_game.Arms.BlockHits - blocks0} on blocks, found by the arms {_game.Arms.Where(mark, out _)}, {mark.Species.CommonName} at {mark.Health:0.##} health")}");
+        Check(Now(mark).Dead && _game.Stats.Kills > kills && earned > 0,
+            $"the gunner's view on a Husk and the trigger held: it is down, the kill the gunner's ({Fired() - was} rounds, kills {_game.Stats.Kills - kills}, {earned:0} XP of its {mark.Species.Stats.Xp}){Why(mark)}{(Now(mark).Dead ? "" : $"; hits: {string.Join(", ", hits.Select(h => $"{h.Value} {h.Key}"))}, {_game.Arms.GroundHits - ground0} on the ground, {_game.Arms.BlockHits - blocks0} on blocks, found by the arms {_game.Arms.Where(mark, out _)}, {mark.Species.CommonName} at {mark.Health:0.##} health")}");
         // Up out of the chair: the group is the AI's again, and its kill no one's.
         _game.Survivor.StandUp();
         _game.FixedCamera = null;
@@ -360,9 +367,9 @@ public partial class TurretTest : Node
         Creature after = Husk(Open(-side, 20f));
         earned = 0;
         kills = _game.Stats.Kills;
-        for (int t = 0; t < 60 * 10 && !after.Dead; t++) yield return 0;
+        for (int t = 0; t < 60 * 10 && !Now(after).Dead; t++) yield return 0;
         _game.Local.Progress.Earned -= Earned;
-        Check(after.Dead && _game.Stats.Kills == kills && earned == 0 && v.Roles.Gunner == null,
+        Check(Now(after).Dead && _game.Stats.Kills == kills && earned == 0 && v.Roles.Gunner == null,
             $"the gunner stood up: the turret's own AI takes a Husk again and brings it down, its kill no one's ({earned:0} XP, the role {(v.Roles.Gunner ?? "free")}){Why(after)}");
         zone.Remove(v);
 
@@ -418,13 +425,13 @@ public partial class TurretTest : Node
         Creature beyond2 = Husk(clearOf);
         was = Fired();
         bool downOutside = false;
-        for (int t = 0; t < 60 * 10 && !beyond2.Dead; t++)
+        for (int t = 0; t < 60 * 10 && !Now(beyond2).Dead; t++)
         {
-            downOutside = !Shields.At(v, bubble).Holds((wild.WorldOf(beyond2) + Vector3.Up).ToNumerics());
+            downOutside = !Shields.At(v, bubble).Holds((wild.WorldOf(Now(beyond2)) + Vector3.Up).ToNumerics());
             yield return 0;
         }
-        Check(outside && beyond2.Dead && downOutside && Fired() > was && v.Power.ShieldUp && Math.Abs(bubble.Hp - points) < 1e-6,
-            $"a turret inside its own shield bubble fires out through it at a Husk outside, and the bubble keeps its points ({Fired() - was} rounds; the Husk {(beyond2.Dead ? "down" : "up")}{(downOutside ? " outside the bubble" : " inside it")}; {bubble.Hp:F0} of {points:F0} points{(v.Power.ShieldUp ? "" : ", the bubble down")}{Why(beyond2)})");
+        Check(outside && Now(beyond2).Dead && downOutside && Fired() > was && v.Power.ShieldUp && Math.Abs(bubble.Hp - points) < 1e-6,
+            $"a turret inside its own shield bubble fires out through it at a Husk outside, and the bubble keeps its points ({Fired() - was} rounds; the Husk {(Now(beyond2).Dead ? "down" : "up")}{(downOutside ? " outside the bubble" : " inside it")}; {bubble.Hp:F0} of {points:F0} points{(v.Power.ShieldUp ? "" : ", the bubble down")}{Why(beyond2)})");
         zone.Remove(v);
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
@@ -485,8 +492,8 @@ public partial class TurretTest : Node
         var (wy, wp) = Arcs.Angles(s, s.Get(gun), turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (aim - From()).ToNumerics()));
         var (ay, ap) = s.AimOf(gun) ?? (0f, 0f);
         string angles = $"wanted {wy:F2}/{wp:F2}, at {ay:F2}/{ap:F2}, clear there {Arcs.Clear(s, gun, wy, Math.Clamp(wp, turn.Least, turn.Most))}";
-        Check(off < 0.03f && start > 0.3f && fastest <= Mathf.DegToRad(def.Turn) * 1.02f && v.Turrets.TargetOf(gun) == null && fired() == was && !near.Dead,
-            $"{what}: the gunner's view on the ground off to one side, a Husk the other way: the turret turns there at its own rate ({start:F2} rad to {off:F3}, at most {Mathf.RadToDeg(fastest):F0} of its {def.Turn:F0} deg/s; {angles}), its AI quiet (its target {(v.Turrets.TargetOf(gun) == null ? "none" : "taken")}), no round without the trigger ({fired() - was}), the Husk {(near.Dead ? "down" : "left alone")}");
+        Check(off < 0.03f && start > 0.3f && fastest <= Mathf.DegToRad(def.Turn) * 1.02f && v.Turrets.TargetOf(gun) == null && fired() == was && !Now(near).Dead,
+            $"{what}: the gunner's view on the ground off to one side, a Husk the other way: the turret turns there at its own rate ({start:F2} rad to {off:F3}, at most {Mathf.RadToDeg(fastest):F0} of its {def.Turn:F0} deg/s; {angles}), its AI quiet (its target {(v.Turrets.TargetOf(gun) == null ? "none" : "taken")}), no round without the trigger ({fired() - was}), the Husk {(Now(near).Dead ? "down" : "left alone")}");
         for (int t = 0; t < 60; t++)
         {
             View(v, From() - (aim - From()).Normalized() * 1.5f, aim); // (the view's line through the turret's pivot: what it is on is the aim)
@@ -495,8 +502,8 @@ public partial class TurretTest : Node
             yield return 0;
         }
         _game.Controls.Primary = false;
-        Check(fired() > was && !near.Dead && Off() < 0.03f, $"{what}: on the trigger it fires where the gunner aims ({fired() - was} rounds), the Husk still left alone");
-        v.Zone.Wildlife.Sim.Kill(near, null);
+        Check(fired() > was && !Now(near).Dead && Off() < 0.03f, $"{what}: on the trigger it fires where the gunner aims ({fired() - was} rounds), the Husk still left alone");
+        v.Zone.Wildlife.SimOf(Now(near), out _).Kill(Now(near), null);
     }
 
     void View(Vessel v, Vector3 eye, Vector3 at) => _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);

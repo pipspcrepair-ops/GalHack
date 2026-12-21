@@ -49,6 +49,15 @@ public partial class CarcassShotTest : FocusScene
         Vector3 ahead = (v.ToWorld(N.Vector3.Zero) - v.ToWorld(new N.Vector3(0f, 0f, 1f))).Normalized();
         Vector3 side = ahead.Cross(Vector3.Up).Normalized();
         _game.Survivor.PlaceOutside(Ground(site + side * 14f + ahead * 12f).ToNumerics() + N.Vector3.UnitY * 0.2f);
+        // STAGING: the wildlife's patches laid round where the sleeper now stands before anything is set down (a living creature
+        // is carried into a new patch as a new one of its ID; a body isn't carried), and the sleeper stays there.
+        int baked = -1, still = 0;
+        for (int t = 0; t < 60 * 30 && still < 180; t++)
+        {
+            still = W.Baked == baked ? still + 1 : 0;
+            baked = W.Baked;
+            yield return 0;
+        }
 
         // The carcass: the biggest walker, down 12 m ahead of the guns.
         PlanetFauna fauna = CreatureShotTest.FaunaOf(_game);
@@ -59,31 +68,31 @@ public partial class CarcassShotTest : FocusScene
         W.Sim.Kill(carcass, null);
         foreach (int x in _drive.Wait(60)) yield return x;
         Vector3 middle = Carcass.At(zone, carcass);
-        GD.Print($"  (set-up: a {big.CommonName} ({big.Body.Size:F1} m) down 12 m ahead of the rig; a husked {small.CommonName} ({small.Body.Size:F1} m) set down in its middle for each gun in turn)");
+        GD.Print($"  (set-up: a {big.CommonName} ({big.Body.Size:F1} m) down {middle.DistanceTo(Ground(site + ahead * 12f)):F1} m from 12 m ahead of the rig; a husked {small.CommonName} ({small.Body.Size:F1} m) set down in its middle for each gun in turn)");
 
         Creature live = null;
         int hits = 0;
         void Dealt(HitKind kind, object thing, float amount)
         {
-            if (kind == HitKind.Creature && thing == live) hits++;
+            if (kind == HitKind.Creature && thing is Creature c && c.Born == live.Born) hits++;
         }
         _game.Arms.Dealt += Dealt;
 
         // A fresh one in the carcass's middle; where it can be hit through the carcass from a muzzle: the carcass met first on the line.
         IEnumerable<int> SetDown()
         {
-            if (live != null) W.Sim.Remove(live);
+            if (live != null && (zone.Whose(live.Born) as Creature ?? live) is var was) W.SimOf(was, out _)?.Remove(was);
             live = W.Sim.Spawn(small, W.PatchLocal(Ground(middle)));
             hits = 0;
             foreach (int x in _drive.Wait(10)) yield return x;
         }
-        Vector3 Mark() => Carcass.At(zone, live);
+        Vector3 Mark() => Carcass.At(zone, zone.Whose(live.Born) as Creature ?? live);
         string Line(Vector3 from)
         {
             Vector3 to = Mark(), dir = (to - from).Normalized();
             float reach = from.DistanceTo(to) + 2f;
             bool dead = zone.Look(from, dir, reach, Mask.Dead, out LookHit d) && d.Thing == carcass;
-            bool living = zone.Look(from, dir, reach, Mask.Living, out LookHit l) && l.Thing == live;
+            bool living = zone.Look(from, dir, reach, Mask.Living, out LookHit l) && l.Thing is Creature c && c.Born == live.Born;
             return dead && living && d.Distance < l.Distance ? $"the carcass met at {d.Distance:F1} m, the Husk at {l.Distance:F1} m"
                 : $"NOT THROUGH THE CARCASS: {(dead ? $"the carcass at {d.Distance:F1} m" : "no carcass")}, {(living ? $"the Husk at {l.Distance:F1} m" : "no Husk")}";
         }
