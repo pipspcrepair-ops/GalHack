@@ -708,3 +708,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, asked whether to keep the lift cars in older places only, replace them with grav lifts, or remove them (21 Dec): "Keep them only only in older places. Do they even work? They can remain dysfunctional if so"
 - Then, asked whether a high-tech place's lift shaft becomes a grav lift or the place uses its stairs (21 Dec): "Yes, grav lifts in high-tech places. Mechanical lifts shouldn't function at all."
 - Then, told a job to switch the lift cars off was queued and the place rules changed (21 Dec): "Look, just leave mechanical lifts as current, it will be touched on in the poi update, later."
+- On turret shots, told every turret fires one steady stream at its own rate (21 Dec): "The delay between shots, I meant the delay between shots fired. The Gatling gun for example would have very little delays, while others can go in bursts, some longer delays"
