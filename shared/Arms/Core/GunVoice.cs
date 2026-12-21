@@ -48,7 +48,7 @@ public static class GunVoice
             VoiceKind.Mechanism => Mechanism(t, rng, d),
             VoiceKind.Reload => Reload(t, rng),
             VoiceKind.Impact => Impact(t, rng),
-            VoiceKind.Stage => Stage(t, rng),
+            VoiceKind.Stage => d.Lead > 0f ? Build(d.Lead, rng) : Stage(t, rng),
             _ => Hold(t, rng),
         };
     }
@@ -170,6 +170,19 @@ public static class GunVoice
 
     /// <summary>One charge stage: a click and a tone a step higher each time (the player pitches it).</summary>
     static float[] Stage(Traits t, Noise n) => Render(0.16f, (time, i) => Click(time, 0f, 2000f, n) * 0.7f + MathF.Sin(MathF.Tau * 660f * time) * 0.3f * MathF.Exp(-time * 18f));
+
+    /// <summary>A shot building before it leaves (a row's lead: the plasma's): a hum rising an octave and swelling over the build, a crackle under it.</summary>
+    static float[] Build(float seconds, Noise n)
+    {
+        float phase = 0f;
+        return Render(seconds, (time, i) =>
+        {
+            float k = time / seconds;
+            phase += 140f * (1f + k) / Rate;
+            float tone = MathF.Sin(MathF.Tau * phase) * 0.5f + MathF.Sin(MathF.Tau * phase * 2f) * 0.2f;
+            return (tone + n.High(i, 0.15f) * 0.3f) * (0.2f + 0.8f * k) * MathF.Min(1f, (seconds - time) * 40f);
+        });
+    }
 
     /// <summary>The sound held while firing continues: a flame's roaring tear, a hive's buzz, a beam's hum. One second, made to loop.</summary>
     static float[] Hold(Traits t, Noise n)

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace GalHack.Arms;
 
 /// <summary>What a gun just did, for its sound and its look.</summary>
-public enum GunEvent { Fired, Dry, Pumped, ReloadStarted, ReloadRound, Reloaded, Stage, ModeChanged }
+public enum GunEvent { Fired, Dry, Pumped, ReloadStarted, ReloadRound, Reloaded, Stage, ModeChanged, Building }
 
 /// <summary>
 /// One weapon in someone's hands: what is loaded, the cooldown, the reload, the pump, the burst
@@ -31,6 +31,10 @@ public sealed class Gun
     public float ChargeTime { get; private set; }
     public bool Charging { get; private set; }
     public int BurstLeft { get; private set; }
+    /// <summary>Rounds fired so far in the burst under way, for a row with a pause between bursts (<see cref="WeaponDef.Pause"/>).</summary>
+    public int InBurst { get; private set; }
+    /// <summary>Seconds left of a shot building at the muzzle before it leaves (<see cref="WeaponDef.Lead"/>), 0 when none is.</summary>
+    public float BuildLeft { get; private set; }
     public int ShotsFired { get; private set; }
     public bool Reloading => ReloadLeft > 0f;
 
@@ -48,6 +52,7 @@ public sealed class Gun
 
     readonly Dictionary<string, int> _loose = new(StringComparer.Ordinal);
     bool _wasHeld;
+    float _sinceShot = float.MaxValue;
 
     public Gun(WeaponDef def) => Base = def.Base ?? def;
 
@@ -87,6 +92,8 @@ public sealed class Gun
         if (Reloading || Loaded >= Def.Magazine || Reserve <= 0) return false;
         ReloadLeft = Def.Reload;
         Charging = false;
+        InBurst = 0;
+        BuildLeft = 0f;
         ChargeTime = 0f;
         Did?.Invoke(GunEvent.ReloadStarted, 0);
         return true;
@@ -103,6 +110,7 @@ public sealed class Gun
         _wasHeld = held;
         WeaponDef d = Def;
         if (Cooldown > 0f) Cooldown -= dt;
+        _sinceShot += dt;
         if (PumpLeft > 0f && (PumpLeft -= dt) <= 0f) Did?.Invoke(GunEvent.Pumped, 0);
 
         if (Reloading)
@@ -142,10 +150,36 @@ public sealed class Gun
                 if (pressed && Cooldown <= 0f) shots = 1;
                 break;
             case Trigger.Auto:
+                if (d.Lead > 0f)
+                {
+                    // Each shot is seen building first (the plasma's glow and hum), then goes, held or not: the turret is committed.
+                    // The build is inside the cycle, so shot to shot is still its rpm's.
+                    if (BuildLeft <= 0f && held && Cooldown <= 0f)
+                    {
+                        BuildLeft = d.Lead;
+                        Did?.Invoke(GunEvent.Building, 0);
+                    }
+                    if (BuildLeft > 0f && (BuildLeft -= dt) <= 0f)
+                    {
+                        BuildLeft = 0f;
+                        if (!Pay()) break;
+                        shots = 1;
+                        Cooldown = MathF.Min(Cooldown, 0f) - d.Lead; // Shoot() below adds the shot's seconds, less the build already spent
+                    }
+                    break;
+                }
+                // A burst left part-fired starts afresh once a whole pause has gone by since its last round.
+                if (d.Pause > 0f && InBurst > 0 && _sinceShot >= d.Pause) InBurst = 0;
                 while (held && Cooldown <= 0f && Loaded - shots > 0 && shots < 8 && Pay())
                 {
                     shots++;
                     Cooldown += d.SecondsPerShot;
+                    // A burst's last round: the pause till the next burst's first, in place of the gap inside one.
+                    if (d.Pause > 0f && ++InBurst >= d.Burst)
+                    {
+                        InBurst = 0;
+                        Cooldown += d.Pause - d.SecondsPerShot;
+                    }
                 }
                 if (shots > 0) Cooldown -= d.SecondsPerShot; // Shoot() below adds the last one back
                 break;
@@ -202,6 +236,7 @@ public sealed class Gun
         Loaded -= shots;
         LoadedAmmo = d.Ammo;
         ShotsFired += shots;
+        _sinceShot = 0f;
         if (d.Trigger != Trigger.Auto) Cooldown = d.SecondsPerShot;
         else Cooldown += d.SecondsPerShot;
         if (Cooldown < 0f) Cooldown = d.SecondsPerShot * 0.5f;

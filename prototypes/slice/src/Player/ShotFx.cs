@@ -472,6 +472,7 @@ public partial class ShotFx : Node3D
         }
         TickFlashes(dt);
         TickLightning(dt);
+        TickBuilds(dt);
         foreach (WorkBeam w in _beams.Values)
         {
             if (!w.Mesh.Visible) continue;

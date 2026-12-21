@@ -26,7 +26,7 @@ namespace Slice.Tests;
 /// and nobody at its controls. A grazer near it is left alone. Of two Husks behind it the turret takes the closer, turning there no
 /// faster than its row's rate, kills it and goes on to the other; it never fires at one behind a wall, nor while a sleeper stands in
 /// its line; switched off it stays parked. A rocket turret doesn't fire at a Husk its burst would reach its own deck from. And with the
-/// wild let go, it hits a Husk on the run.
+/// wild let go, it hits a Husk on the run. Every ship weapon fires at its own rhythm and misses by its spread (TurretTest.Rhythm.cs).
 ///
 /// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/TurretTest.tscn
 /// (windowed with -After '--shots=DIR' it saves the turret turning and firing there.)
@@ -126,6 +126,13 @@ public partial class TurretTest : Node
         WildlifePatch wild = zone.Wildlife;
         wild.Frozen = true;
         Catalogue cat = zone.Data.Catalogue;
+        if (OS.GetCmdlineUserArgs().Contains("--rhythm")) // the rhythm and inaccuracy part alone
+        {
+            foreach (int x in Rhythm(play)) yield return x;
+            _game.QueueFree();
+            foreach (int x in _drive.Wait(5)) yield return x;
+            yield break;
+        }
 
         // ---- Angles is Line the other way round, however the turret is set -----------------------------------
         float worst = 0f;
@@ -319,10 +326,12 @@ public partial class TurretTest : Node
         bool held = Fired() == was && !Now(close).Dead;
         wild.SimOf(Now(close), out _).Kill(Now(close), null);
         Creature off = Husk(beyond);
-        for (int t = 0; t < 60 * 10 && !Now(off).Dead; t++) yield return 0;
+        // It fires in pairs, 10 s apart, each rocket off its aim by up to its spread (owner, 21 Dec: no perfect shot at a person):
+        // a magazine's four pairs, and the reload, to bring it down.
+        for (int t = 0; t < 60 * 45 && !Now(off).Dead; t++) yield return 0;
         off = Now(off); // (as it is now: see Now)
-        Check(held && off.Dead && Fired() - was == 1 && v.Structure.Blocks().All(b => !b.block.Broken),
-            $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and takes one 30 m off with its first ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
+        Check(held && off.Dead && Fired() - was >= 1 && v.Structure.Blocks().All(b => !b.block.Broken),
+            $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and brings one 30 m off down with its pairs ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
         zone.Remove(v);
 
         // ---- A gunner's hand (F40): a sleeper in the chair takes the turret group, aims it and fires it; standing up hands it back --
@@ -444,6 +453,9 @@ public partial class TurretTest : Node
         Check(outside && beyond2.Dead && downOutside && Fired() > was && v.Power.ShieldUp && Math.Abs(bubble.Hp - points) < 1e-6,
             $"a turret inside its own shield bubble fires out through it at a Husk outside, and the bubble keeps its points ({Fired() - was} rounds; the Husk {(beyond2.Dead ? "down" : "up")}{(downOutside ? " outside the bubble" : " inside it")}; {bubble.Hp:F0} of {points:F0} points{(v.Power.ShieldUp ? "" : ", the bubble down")}{Why(beyond2)})");
         zone.Remove(v);
+
+        // ---- Each gun's rhythm of fire and its inaccuracy (7g) ------------------------------------------------------
+        foreach (int x in Rhythm(play)) yield return x;
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
     }

@@ -42,7 +42,7 @@ public partial class GunSounds : Node3D
             foreach (VoiceKind k in Enum.GetValues<VoiceKind>())
             {
                 if (k == VoiceKind.Hold && d.Trigger != Trigger.Hold && d.Swarm == null) continue;
-                if (k == VoiceKind.Stage && d.Charge == null) continue;
+                if (k == VoiceKind.Stage && d.Charge == null && d.Lead <= 0f) continue;
                 _clips[(d.Id, k)] = Wav(GunVoice.Make(d, k), k == VoiceKind.Hold);
             }
         foreach (CombatSound k in Enum.GetValues<CombatSound>()) _shared[(int)k] = Wav(GunVoice.Make(k), false);
