@@ -317,7 +317,14 @@ public sealed class StructureBar
             s.SpinInput(at, true);
             _firing[at] = Math.Max(_firing.GetValueOrDefault(at), 0.1);
         }
+        bool building = gun.BuildLeft > 0f;
         int shots = gun.Tick(dt, held, pressed, out _);
+        if (gun.BuildLeft > 0f)
+        {
+            // Its shot building at the muzzle it will leave from (the plasma's glow and hum).
+            var (mouth, _) = MuzzleOf(at, b, _volley.GetValueOrDefault(at) + 1);
+            arms.Building(def, mouth, 1f - gun.BuildLeft / def.Lead, gun, !building);
+        }
         if (shots <= 0) return;
         _firing[at] = def.SecondsPerShot;
         for (int k = 0; k < shots; k++)

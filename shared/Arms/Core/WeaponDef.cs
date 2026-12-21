@@ -90,6 +90,13 @@ public sealed class WeaponDef
 
     public Trigger Trigger { get; init; }
     public int Burst { get; init; } = 3;
+    /// <summary>
+    /// An auto row's rhythm (F58, owner 21 Dec): above 0, it fires in bursts of <see cref="Burst"/> rounds at its <see cref="Rpm"/>, then
+    /// waits this many seconds from a burst's last round to the next one's first (laser triples, flak fours, rocket pairs). 0: a stream.
+    /// </summary>
+    public float Pause { get; init; }
+    /// <summary>Seconds each shot of an auto row is seen building at its muzzle before it leaves, inside its cycle (the plasma's glow and hum: the target's warning). 0: none.</summary>
+    public float Lead { get; init; }
     public Delivery Delivery { get; init; }
     public DamageClass Class { get; init; }
     public HarmTags Tags { get; init; }
@@ -118,7 +125,7 @@ public sealed class WeaponDef
     public float Recoil { get; init; }
     /// <summary>The fastest a turret turns onto its target, degrees a second (0 for a gun that doesn't turn).</summary>
     public float Turn { get; init; }
-    /// <summary>MJ a mounted gun takes off its structure's bank for each shot, all at once: the gun's one power figure (its full load is this over <see cref="SecondsPerShot"/>).</summary>
+    /// <summary>MJ a mounted gun takes off its structure's bank for each shot, all at once: the gun's one power figure (its full load is this over <see cref="AverageSecondsPerShot"/>).</summary>
     public float Energy { get; init; }
     /// <summary>How far the shot is heard, metres: creatures in earshot turn to it.</summary>
     public float Noise { get; init; } = 40f;
@@ -158,6 +165,9 @@ public sealed class WeaponDef
     public WeaponDef Base { get; internal set; }
 
     public float SecondsPerShot => 60f / MathF.Max(1f, Rpm);
+
+    /// <summary>Seconds a round takes on average over its bursts and pauses, its sustained rate before reloads (<see cref="SecondsPerShot"/> for a stream).</summary>
+    public float AverageSecondsPerShot => Pause > 0f ? ((Math.Max(1, Burst) - 1) * SecondsPerShot + Pause) / Math.Max(1, Burst) : SecondsPerShot;
 
     /// <summary>The parts this row combines, by name (tests and the tech tree's text).</summary>
     public IEnumerable<string> Parts()
@@ -266,6 +276,8 @@ public sealed class Armoury
             Mode = mode,
             Trigger = Enum<Trigger>(e, "trigger", Trigger.Semi, where),
             Burst = (int)Num(e, "burst", 3),
+            Pause = Num(e, "pause", 0f),
+            Lead = Num(e, "lead", 0f),
             Delivery = Enum<Delivery>(e, "delivery", Delivery.Bolt, where),
             Class = Str(e, "class", "kin") switch
             {

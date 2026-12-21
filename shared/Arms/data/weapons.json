@@ -4,6 +4,8 @@
 //
 //   trigger    semi, auto, burst (burst = rounds), pump (pump = seconds of action after a shot),
 //              charge, hold
+//              auto with pause: bursts of burst rounds at the rpm, pause seconds from a burst's last round to
+//              the next one's first (a mounted gun's rhythm); lead: seconds each shot is seen building first
 //   delivery   bolt, pellets, lob, cone, arc, swarm, placed
 //   class      kin, exp, en: the design's damage classes, for armour and resistance
 //   tags       fire, bio, shock, gas, rad, force (fire, gas and rad go past a personal shield)

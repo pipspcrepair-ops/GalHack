@@ -239,6 +239,17 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public int MountedFired;
 
     /// <summary>
+    /// A structure's gun building its shot at its muzzle before it leaves (a row's lead: the plasma's glow and rising hum, the target's
+    /// warning), <paramref name="share"/> of the build done; <paramref name="begun"/> on its first tick, when the hum starts. By whose it is (<paramref name="key"/>).
+    /// </summary>
+    public void Building(WeaponDef d, Vector3 muzzle, float share, object key, bool begun)
+    {
+        Color c = d.Tracer != null ? GunModel.ColourOf(d.Tracer.Colour) : ShotFx.BeamColour;
+        Flashes.Build(key, muzzle, c, share, MathF.Max(0.2f, (d.Tracer?.Width ?? 0.1f) * 2f));
+        if (begun) Sounds.Play(d, VoiceKind.Stage, muzzle);
+    }
+
+    /// <summary>
     /// A structure's gun goes off (its pilot's trigger, or a turret by itself: no pilot, so its kills are no one's): the row's shot from
     /// its muzzle along its barrel, carried at the structure's velocity, the pilot's shot (its source: it counts as theirs), its flash and report. Its own structure is
     /// looked past, so a gun behind a fin never shoots its own hull. Ammo is the structure's to count.
