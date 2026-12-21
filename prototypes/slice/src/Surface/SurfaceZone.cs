@@ -502,6 +502,7 @@ public partial class SurfaceZone : Node3D
         Vector3 landing = Start = StartSite is { Buried: { } start } ? start.Exit.ToGodot() : LandingSite;
         foreach (string part in Streamer.Setting(Planet, landing, _riverMaterial = WaterMaterial(sea: false))) yield return part;
         Sea.MaterialOverride = _seaMaterial = WaterMaterial(sea: true);
+        MakeDry(Start); // (its first dry mask on its way while the rest arrives: the eye starts there)
         yield return "sea";
         Sky.SetWorld(Planet, SkySurfaces);
         yield return "sky";
@@ -513,6 +514,9 @@ public partial class SurfaceZone : Node3D
         Wildlife.SetWorld(Planet, landing);
         PlacesLive();
         yield return "weather and wildlife";
+        // Each weapon its people and machines may carry, made ready to hang on them: 7 to 8 ms each, a step each, the first world only.
+        foreach (GalHack.Arms.WeaponDef def in Data?.Arms?.All ?? Array.Empty<GalHack.Arms.WeaponDef>())
+            if (Slice.Arms.GunModel.ReadyToHang(def)) yield return "arms";
     }
 
     IEnumerator<string> _arriving;
@@ -621,11 +625,18 @@ public partial class SurfaceZone : Node3D
 
     // ---- Dry ground over the sea --------------------------------------------------------------
 
-    const int DryTexels = 256; // a metre each, round the eye
+    const int DryTexels = DryMask.Texels; // a metre each, round the eye
+    const float DryMove = 48f; // how far the eye goes from the mask's middle before a new one is made round it
     Image _dry;
     ImageTexture _dryTexture;
+    /// <summary>The mask shown (its texels as the shaders have them, with the dug columns marked since) and the point it is round.</summary>
+    byte[] _mask;
     Vector3 _dryAt = new(float.NaN, 0f, 0f);
     bool _dug; // marked since it was last shown
+    Vector4 _dryArea;
+    /// <summary>The next mask, made on a worker round a point; the columns dug meanwhile, marked into it when it is taken.</summary>
+    Task<(byte[] Mask, Vector3 At, int Marked, double Ms)> _dryJob;
+    readonly List<(int X, int Z)> _dugSince = new();
 
     /// <summary>Columns dug under sea level (canonical) where the sea is drawn, in under the shore, but the ground held none.</summary>
     readonly HashSet<(int X, int Z)> _dugDry = new();
@@ -639,7 +650,12 @@ public partial class SurfaceZone : Node3D
             int x = (int)Mathx.WrapX(c.Cell.X, Planet.Width), z = (int)Mathx.Wrap(c.Cell.Z, Planet.Height);
             if (_dugDry.Contains((x, z)) || !Planet.Map.IsSea(x + 0.5, z + 0.5) || Planet.Source.WaterSurfaceAt(x + 0.5, z + 0.5, out _)) continue;
             _dugDry.Add((x, z));
-            _dug |= !float.IsNaN(_dryAt.X) && MarkDug(x, z, _dryAt); // (shown on the next frame)
+            if (_dryJob != null) _dugSince.Add((x, z)); // (the mask on its way was begun before it)
+            if (_mask != null && DryMask.Dug(Planet, _mask, _dryAt, x, z))
+            {
+                DryMarked++;
+                _dug = true; // (shown on the next frame)
+            }
         }
     }
 
@@ -649,60 +665,80 @@ public partial class SurfaceZone : Node3D
     /// ground level over a stairwell. Round the eye, each such place's footprint where the ground holds no
     /// sea (as the water is decided, <see cref="PlanetTerrainSource.WaterSurfaceAt"/>) is marked dry, and
     /// the sea draws nothing there; so is every column dug under the sea's level where it held none (<see cref="DugDry"/>).
+    /// The mask is made on a worker (<see cref="DryMask"/>: asking the ground for its water texel by texel took 27 to 36 ms of
+    /// a frame each time the eye had gone 48 m), and the main thread only takes it and hands it to the sea's shader.
     /// </summary>
     void KeepDry(Vector3 eye)
     {
         if (_seaMaterial == null || Planet == null) return;
-        if (!float.IsNaN(_dryAt.X) && new Vector2(eye.X - _dryAt.X, eye.Z - _dryAt.Z).Length() < 48f)
+        if (_dryJob is { IsCompleted: true } done)
         {
-            if (_dug) ShowDry();
+            _dryJob = null;
+            TakeDry(done);
+        }
+        if (_dryJob == null && (float.IsNaN(_dryAt.X) || new Vector2(eye.X - _dryAt.X, eye.Z - _dryAt.Z).Length() >= DryMove)) MakeDry(eye);
+        if (_dug) ShowDry();
+    }
+
+    /// <summary>The next mask begun on a worker round a point, from the world's facts and the columns dug so far.</summary>
+    void MakeDry(Vector3 round)
+    {
+        PlanetWorld planet = Planet;
+        (int X, int Z)[] dug = _dugDry.ToArray();
+        _dugSince.Clear();
+        _dryJob = Task.Run(() =>
+        {
+            long t = System.Diagnostics.Stopwatch.GetTimestamp();
+            var mask = new byte[DryTexels * DryTexels];
+            int marked = DryMask.Places(planet, round, mask);
+            foreach (var (x, z) in dug) if (DryMask.Dug(planet, mask, round, x, z)) marked++;
+            return (mask, round, marked, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds);
+        });
+    }
+
+    /// <summary>A mask made: it is the one shown from now on, with the columns dug since it was begun.</summary>
+    void TakeDry(Task<(byte[] Mask, Vector3 At, int Marked, double Ms)> job)
+    {
+        long t = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!job.IsCompletedSuccessfully)
+        {
+            Fault("the sea's dry mask", job.Exception);
+            _dryAt = Focus(); // (not begun again at once: the next once the eye has moved on)
             return;
         }
-        _dryAt = eye;
-        _dry ??= Image.CreateEmpty(DryTexels, DryTexels, false, Image.Format.R8);
-        _dry.Fill(Colors.Black);
-        PlanetTerrainSource src = Planet.Source;
-        float ox = MathF.Floor(eye.X) - DryTexels / 2, oz = MathF.Floor(eye.Z) - DryTexels / 2;
-        int marked = 0;
-        foreach (TerrainStamp st in src.Stamps)
-        {
-            if (st.Shape == StampShape.Road || st.CarveBottom >= src.WaterLevel) continue; // nothing of it dug below the sea
-            Vector3 at = Planet.NearestCopy(new Vector3(st.MinX, 0f, st.MinZ), eye);
-            int i0 = (int)(at.X - ox), k0 = (int)(at.Z - oz), w = st.MaxX - st.MinX + 1, d = st.MaxZ - st.MinZ + 1;
-            if (i0 + w < 0 || k0 + d < 0 || i0 >= DryTexels || k0 >= DryTexels) continue;
-            for (int k = Math.Max(0, k0); k < Math.Min(DryTexels, k0 + d); k++)
-            for (int i = Math.Max(0, i0); i < Math.Min(DryTexels, i0 + w); i++)
-            {
-                double x = Mathx.WrapX(ox + i + 0.5, Planet.Width), z = Mathx.Wrap(oz + k + 0.5, Planet.Height);
-                if (src.WaterSurfaceAt(x, z, out _)) continue;
-                _dry.SetPixel(i, k, Colors.White);
-                marked++;
-            }
-        }
-        DryMarked = marked;
-        foreach (var (cx, cz) in _dugDry) MarkDug(cx, cz, eye);
+        (_mask, _dryAt, DryMarked, double ms) = job.Result;
+        foreach (var (x, z) in _dugSince) if (DryMask.Dug(Planet, _mask, _dryAt, x, z)) DryMarked++;
+        _dugSince.Clear();
         ShowDry();
+        DryRedraws++;
+        DryLastMs = System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds;
+        DryWorstMs = Math.Max(DryWorstMs, DryLastMs);
+        DryWorkerMs = ms;
     }
 
-    /// <summary>One dug column marked in the mask round a point; false when it lies beyond it.</summary>
-    bool MarkDug(int cx, int cz, Vector3 round)
-    {
-        Vector3 at = Planet.NearestCopy(new Vector3(cx, 0f, cz), round);
-        int i = (int)(at.X - MathF.Floor(round.X)) + DryTexels / 2, k = (int)(at.Z - MathF.Floor(round.Z)) + DryTexels / 2;
-        if (i < 0 || k < 0 || i >= DryTexels || k >= DryTexels) return false;
-        _dry.SetPixel(i, k, Colors.White);
-        DryMarked++;
-        return true;
-    }
+    /// <summary>The dry masks taken round the eye, the last one's and the worst one's main-thread time to take and show it, ms, and the last one's time on its worker (tests).</summary>
+    public int DryRedraws { get; private set; }
+    public double DryLastMs { get; private set; }
+    public double DryWorstMs { get; set; }
+    public double DryWorkerMs { get; private set; }
 
+    /// <summary>The mask to the sea's shader: its texels into the one texture (the material's own texture parameter set once), and its area when it moved.</summary>
     void ShowDry()
     {
         _dug = false;
-        float ox = MathF.Floor(_dryAt.X) - DryTexels / 2, oz = MathF.Floor(_dryAt.Z) - DryTexels / 2;
-        if (_dryTexture == null) _dryTexture = ImageTexture.CreateFromImage(_dry);
+        if (_dry == null) _dry = Image.CreateFromData(DryTexels, DryTexels, false, Image.Format.R8, _mask);
+        else _dry.SetData(DryTexels, DryTexels, false, Image.Format.R8, _mask);
+        if (_dryTexture == null)
+        {
+            _dryTexture = ImageTexture.CreateFromImage(_dry);
+            _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_map"), _dryTexture);
+        }
         else _dryTexture.Update(_dry);
-        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_map"), _dryTexture);
-        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_area"), new Vector4(ox, oz, DryTexels, DryMarked > 0 ? 1f : 0f));
+        var (ox, oz) = DryMask.Corner(_dryAt);
+        var area = new Vector4(ox, oz, DryTexels, DryMarked > 0 ? 1f : 0f);
+        if (area == _dryArea) return;
+        _dryArea = area;
+        _seaMaterial.SetShaderParameter(PlanetSurface.Fx.Names.Of("dry_area"), area);
     }
 
     /// <summary>Metres of ground round the eye the sea is kept off (for tests).</summary>
@@ -711,11 +747,20 @@ public partial class SurfaceZone : Node3D
     /// <summary>Whether the sea is kept off a point (for tests): it lies in the dry mask's area and is marked.</summary>
     public bool KeptDry(float x, float z)
     {
-        if (_dry == null || float.IsNaN(_dryAt.X)) return false;
-        float ox = MathF.Floor(_dryAt.X) - DryTexels / 2, oz = MathF.Floor(_dryAt.Z) - DryTexels / 2;
+        if (_mask == null) return false;
+        var (ox, oz) = DryMask.Corner(_dryAt);
         int i = (int)MathF.Floor(x - ox), k = (int)MathF.Floor(z - oz);
-        return i >= 0 && k >= 0 && i < DryTexels && k < DryTexels && _dry.GetPixel(i, k).R > 0.5f;
+        return i >= 0 && k >= 0 && i < DryTexels && k < DryTexels && _mask[k * DryTexels + i] != 0;
     }
+
+    /// <summary>The dry mask shown now: the point it is round and a copy of its texels, as the sea's shader has them (null before the first; tests).</summary>
+    public (Vector3 At, byte[] Texels)? DryShown => _mask == null ? null : (_dryAt, (byte[])_mask.Clone());
+
+    /// <summary>The sea's shader's own copy of the dry mask, read back from its texture (null before the first; tests).</summary>
+    public byte[] DryUploaded => _dryTexture?.GetImage()?.GetData();
+
+    /// <summary>Whether a dry mask is being made on its worker now (tests wait for it).</summary>
+    public bool DryMaking => _dryJob != null;
 
     // ---- Vessels --------------------------------------------------------------------------
 
