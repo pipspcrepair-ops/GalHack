@@ -33,7 +33,8 @@ public partial class Game
         Spaceflight = new Spaceflight { Name = "Spaceflight", Game = this };
         AddChild(Spaceflight);
         AddChild(new JumpView { Name = "Jump", Flight = Spaceflight }); // in from the start: its shader is ready before any spool
-        AddChild(Lightning = new PlanetSurface.WeatherView.LightningFx { Name = "Lightning" }); // nothing to show till a world is drawn
+        AddChild(Lightning = new PlanetSurface.WeatherView.LightningFx { Name = "Lightning" });
+        if (Drawn != null) ShowWeatherOf(Drawn); // (the start world is drawn before this)
         Zone.Built += Worlds.PlanetBuilt;
     }
 
