@@ -68,13 +68,13 @@
       "id": "solar-t3", "outside": ["+y"], "name": "Solar panel T3", "function": "solar", "hp": 1440, "armor": 5, "resist": {"kinetic": 0.05, "explosive": 0.05, "energy": 0.1}, "mass": 1.75, "color": "1b263b", "glow": "4cc9f0", "attach": ["-y"], "collide": "parts", "power": 0.03375, "size": [4, 1, 6]
     },
     {
-      "id": "life-support-t1", "name": "Life Support T1", "function": "life-support", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.6, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.006, "size": [1, 2, 1], "air": 3000, "was": ["life-support-pod"]
+      "id": "life-support-t1", "name": "Life Support T1", "function": "life-support", "hp": 300, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.6, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.006, "size": [1, 2, 1], "air": 500, "was": ["life-support-pod"]
     },
     {
-      "id": "life-support-t2", "name": "Life Support T2", "function": "life-support", "hp": 1800, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 3.24, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.0324, "size": [2, 3, 2], "air": 22500
+      "id": "life-support-t2", "name": "Life Support T2", "function": "life-support", "hp": 1800, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 3.24, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.0324, "size": [2, 3, 2], "air": 3750
     },
     {
-      "id": "life-support-t3", "name": "Life Support T3", "function": "life-support", "hp": 5400, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.748, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.08748, "size": [3, 4, 3], "air": 84375
+      "id": "life-support-t3", "name": "Life Support T3", "function": "life-support", "hp": 5400, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 8.748, "color": "4d5563", "glow": "7fe0c8", "attach": "all", "power": -0.08748, "size": [3, 4, 3], "air": 14062.5
     },
     // The cryopod (owner, 25 Nov: the respawn point is "the cryopod we start the game in, reused"; 15 Dec: standing in it heals
     // you gradually, using energy): the start bunker's pod made a fixed block a person stands in, on the floor: a 1x3x1 pod and the cells before it, 1x3x2 in all, its own as the

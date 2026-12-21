@@ -353,7 +353,8 @@ Thruster T2 lift jets and side jets on the pods' flanks, two down jets, four pad
         d.Put("core", P(3, 0, -12));
         d.Put("command-chair", P(-1, 6, -19));
         d.Put("command-chair", P(0, 6, -19));
-        d.Put("life-support-pod", P(-2, 9, -19));
+        // Four units in the bridge's ceiling, either side of the chairs: 2,000 m³ of air for its sealed hull (T1s air 500 m³ each).
+        foreach (int x in new[] { -3, -2, 1, 2 }) d.Put("life-support-pod", P(x, 9, -19));
         // The machine room: power and fuel at the stern end, gyros opposite, lockers down the bow.
         d.Put("generator-t2", P(-7, 1, -7));
         d.Put("generator-t2", P(-7, 3, -7));

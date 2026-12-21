@@ -293,6 +293,10 @@ public partial class BlueprintTest : Node
         int fuel = v.Storage.Add("energy-cell", FuelCells);
         for (int i = 0; i < 60 * 10 && !v.Powered; i++) yield return 0; // (its bank holds a little again first)
         Check(fuel == FuelCells && v.Powered && v.Power.ChargeMJ > 0, $"{name}: {fuel} energy cells in its storage, its generator charges the capacitor ({v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F0} MJ)");
+        // Its life support airs every sealed room (owner, 21 Dec: Life Support covers a sixth of what it did, 250 m³ a cell by its tier).
+        int inside = v.Rooms.Sealed.Sum(r => r.Cells.Count), units = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).Function == "life-support");
+        Check(inside == 0 || v.AirLevel >= 1 - 1e-9,
+            $"{name}: its life support airs its sealed rooms in full: {v.LifeSupportAir:F0} m³ from {units} unit(s) for {inside} m³ sealed (air {v.AirLevel:P0})");
         double fuelled = v.Power.FuelUnits;
         if (plan.Mode == CoreMode.Flight)
         {
