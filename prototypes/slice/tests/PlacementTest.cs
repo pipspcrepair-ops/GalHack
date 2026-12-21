@@ -95,8 +95,8 @@ public partial class PlacementTest : FocusScene
 
     // ---- Set-ups -----------------------------------------------------------------------------------------------------------------
 
-    /// <summary>A post, so many blocks high (a core, then steel), standing on a floor at a point (its foot there): a base, nobody's.</summary>
-    Vessel Post(Vector3 foot, int high, string name)
+    /// <summary>A post, so many blocks high (a core, then steel), standing on a floor at a point (its foot there), turned to a heading: a base, nobody's.</summary>
+    Vessel Post(Vector3 foot, int high, string name, float heading = 0f)
     {
         Catalogue cat = Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = name, Mode = CoreMode.Base };
@@ -106,7 +106,7 @@ public partial class PlacementTest : FocusScene
             if (e != PlaceError.None) Fail($"set-up: {name}'s block {y} wasn't placed ({e})");
         }
         s.DirtyChunks.Clear();
-        Vessel v = Vessel.SpawnBase(Zone, s, (foot + Vector3.Up * (s.Grid.CellSize * 0.5f)).ToNumerics(), 0f);
+        Vessel v = Vessel.SpawnBase(Zone, s, (foot + Vector3.Up * (s.Grid.CellSize * 0.5f)).ToNumerics(), heading);
         GD.Print($"  (set-up: {name}, {high} block(s) of steel standing at {foot.X:F1}, {foot.Y:F2}, {foot.Z:F1})");
         return v;
     }
@@ -125,7 +125,11 @@ public partial class PlacementTest : FocusScene
     {
         GD.Print("-- spawn: a sleeper wakes again where a block now stands in front of their pod --");
         CryoPod pod = G.PodOf(A);
-        Post(pod.Front, 2, "Post before the pod");
+        // Against the pod's own space: its front cells are its way out, its own and empty (the cryopod owns the cell in front of it,
+        // 20 Dec), so the nearest a block can stand is the next cell on, a second structure's (a pod's own refuses anything there).
+        float cell = pod.Vessel.Structure.Grid.CellSize;
+        Vector3 ahead = -pod.GlobalBasis.Z.Normalized();
+        Post(pod.GlobalPosition + ahead * (2f * cell), 2, "Post before the pod", MathF.Atan2(ahead.X, ahead.Z)); // square to the pod, as a block in that cell stands
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         foreach (int x in Kill(A)) yield return x;
         bool woke = G.Respawn(A);
@@ -133,6 +137,8 @@ public partial class PlacementTest : FocusScene
         Check(woke && Fine(feet, A.Body.Body.Shape),
             $"spawn: woken again outside their pod, the body comes down clear of every shape, on what is under it ({(woke ? Judge(feet, A.Body.Body.Shape) : "not woken")}; the pod's front {pod.Front.DistanceTo(feet):F2} m off)");
         foreach (int x in Play.Drive.Wait(10)) yield return x;
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?.Substring(8) is string shots)
+            GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(shots, "placement-wake.png"));
     }
 
     // ---- A restore ---------------------------------------------------------------------------------------------------------------
