@@ -37,8 +37,11 @@ namespace Slice.Tests;
 /// opened, the warp cells given. Fresh system every run (WarpTest.tscn rolls its kind again till the system has a far moon: before the
 /// trip, two askers for that moon's world while it is being made get the one making, T2.4).
 ///
-/// Windowed, at 60 fps, the first warp is also watched from the pilot's seat with the hull turned well away from where it
-/// goes: the streaks must pour out of the point ahead of the nose, looking ahead and looking aside (<see cref="SeatStreaks"/>).
+/// Windowed, at 60 fps, the first warp is also watched from the pilot's seat, the hull pointed where it goes as every warp winds
+/// up: the streaks must pour out of the point ahead of the nose, looking ahead and looking aside (<see cref="SeatStreaks"/>).
+///
+/// A warp winds up pointed at where it goes, a T1 held still and a T2 in half the time flown on; lose either and it stops, nothing
+/// burnt (owner, 21 Dec; <see cref="WindUp"/>). The warp drive has no reach of its own: the cells alone limit a jump.
 ///
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/WarpTest.tscn
 /// Windowed with shots: godot-q.ps1 ... res://tests/WarpTest.tscn -- --shots=&lt;folder&gt; [--minspec=1] [--loops=N]
@@ -56,7 +59,7 @@ public partial class WarpTest : Node
     /// "home" (landed, always last). WarpTest.tscn flies them all; WarpLevelTest.tscn world and home; WarpLevelFarTest.tscn
     /// the moon, giant, star and home.
     /// </summary>
-    [Export] public string[] Legs = { "refusals", "calloff", "table", "world", "moon", "giant", "star", "home", "made" };
+    [Export] public string[] Legs = { "refusals", "calloff", "table", "windup", "world", "moon", "giant", "star", "home", "made" };
 
     const int WatchdogMinutes = 14;
     Game.Game _game;
@@ -156,6 +159,8 @@ public partial class WarpTest : Node
             foreach (int x in CallOff(planet, moon, giant)) yield return x;
         if (Legs.Contains("table") && _ok)
             foreach (int x in Table(planet)) yield return x;
+        if (Legs.Contains("windup") && _ok)
+            foreach (int x in WindUp()) yield return x;
 
         var levels = new List<(string When, Level At)>();
         int loops = _args.TryGetValue("loops", out string given) ? int.Parse(given) : Loops;
@@ -268,8 +273,8 @@ public partial class WarpTest : Node
     /// <summary>The setup shortcut: a warp drive on the Skiff's back, and lift jets beside it till it climbs off the heaviest world of the trip.</summary>
     /// <summary>
     /// A holo-table set on the Skiff's back, in orbit: it shows the sky's system; a world picked on it is the map's target, marked on
-    /// the visor; its jump key (what E on its pedestal does, LivingTest walks it) spools the Skiff's drive and calls it off, then
-    /// warps it with its nose turned away, never turning it before it goes; and warps it home again.
+    /// the visor; its jump key (what E on its pedestal does, LivingTest walks it) won't start a warp with the hull turned away, spools
+    /// the Skiff's drive once it is pointed and calls it off, then warps it, never turning it as it winds up; and warps it home again.
     /// </summary>
     IEnumerable<int> Table(Orbiter target)
     {
@@ -298,11 +303,22 @@ public partial class WarpTest : Node
         var world = table.Map.Bodies.First(b => b.Key == target);
         table.Map.Select(world);
 
-        // Started at the table, called off there: nothing burnt.
+        // The hull turned away, the table's jump key won't start it: a warp winds up pointed at where it goes (owner, 21 Dec).
         foreach (int x in TurnAway(target)) yield return x;
         _game.Controls.ReleaseAll();
-        Vector3 nose = Forward(_ship);
+        float away = Mathf.RadToDeg(Forward(_ship).AngleTo(Toward(target)));
         int cells = _ship.Storage.Count("warp-cell");
+        string said = null;
+        void Heard(string text, Color _) => said = text;
+        _game.Said += Heard;
+        _game.SayJump(_ship);
+        _game.Said -= Heard;
+        Check(away > 90f && said == "NOT POINTED" && !Flight.Spooling && _ship.Storage.Count("warp-cell") == cells,
+            $"the table's jump key with the hull {away:0}° off its target won't start the warp: {said ?? "nothing said"}, nothing burnt");
+        // Pointed, started at the table and called off there: nothing burnt.
+        foreach (int x in _drive.Harness.WarpSpeed(_ship, target)) yield return x;
+        _game.Controls.ReleaseAll();
+        Vector3 nose = Forward(_ship);
         _game.SayJump(_ship);
         Check(Flight.Spooling && Flight.Jumping?.Carrier == _ship, $"the table's jump key spools the drive of the structure it stands in ({Flight.Jumping?.Carrier?.Structure.Name ?? Flight.Route(target, _ship).Refusal})");
         for (int i = 0; i < 60; i++) yield return 0;
@@ -310,8 +326,7 @@ public partial class WarpTest : Node
         foreach (int x in _drive.Wait(5)) yield return x;
         Check(!Flight.Spooling && Flight.Jumping?.Running != true && _ship.Storage.Count("warp-cell") == cells, $"and called off at the table, nothing burnt ({cells} cells kept)");
 
-        // A warp from the table, the nose turned away: it goes without turning to its target first.
-        float away = Mathf.RadToDeg(Forward(_ship).AngleTo(Toward(target)));
+        // A warp from the table, pointed: the table never turns the hull, it stays as the pilot left it.
         WarpRoute route = Flight.Route(target, _ship);
         int riders = _ship.Zone.Physics.Bodies.Count(b => b.Frame == _ship.Body);
         _game.SayJump(_ship);
@@ -319,7 +334,7 @@ public partial class WarpTest : Node
         if (j == null || !Flight.Spooling) { Fail($"the table's warp to {route.Name} didn't spool: {route.Refusal}"); _ok = false; yield break; }
         float turned = 0;
         while (j.Now == Jump.Stage.Spool) { yield return 0; turned = MathF.Max(turned, Mathf.RadToDeg(Forward(_ship).AngleTo(nose))); }
-        Check(away > 90f && turned < 1f, $"warped from the table with its nose {away:0}° off its target, never turned toward it as it spooled ({turned:0.0}° at most)");
+        Check(turned < 1f, $"warped from the table, the hull held on its target by no one as it spooled, never turned ({turned:0.0}° at most)");
         foreach (int x in Harness.Jumping(j)) yield return x;
         foreach (int x in _drive.Wait(90)) yield return x; // settled in, as every warp of the trip
         foreach (int x in UntilParked()) yield return x;
@@ -330,7 +345,7 @@ public partial class WarpTest : Node
         // Home again from the table, for the trips after.
         table.Map.Select(table.Map.Bodies.First(b => b.Key == Model.Home));
         cells = _ship.Storage.Count("warp-cell");
-        Harness.Charge(_ship);
+        foreach (int x in _drive.Harness.WarpSpeed(_ship, Model.Home)) yield return x;
         route = Flight.Route(Model.Home, _ship);
         _game.SayJump(_ship);
         Jump back = Flight.Jumping == j ? null : Flight.Jumping;
@@ -341,6 +356,8 @@ public partial class WarpTest : Node
         if (back?.Now == Jump.Stage.Done) Arrived(back, route, cells, riders);
         else _ok = false;
     }
+
+    Int3? _driveAt; // (where the Skiff's warp drive is fitted)
 
     void FitDrive(Vessel v, float g)
     {
@@ -358,6 +375,7 @@ public partial class WarpTest : Node
             return null;
         }
         Int3? at = Fitted("warp-drive-t1"), bank = Fitted("capacitor-t2"); // the one whose charge starts it
+        _driveAt = at;
         v.ApplyEdits();
         Check(at != null && bank != null && v.Power.Range(Spaceflight.WarpDrive) != null && v.Power.CapacityMJ >= v.Power.SpoolMJ(Spaceflight.WarpDrive),
             $"setup: a warp drive fitted on the Skiff's back at {at}, and at {bank} the Capacitor T2 that starts it ({v.Power.CapacityMJ:F0} MJ for a spool of {v.Power.SpoolMJ(Spaceflight.WarpDrive):F0})");
@@ -390,15 +408,15 @@ public partial class WarpTest : Node
         var round = Model.Bodies.Where(b => b.Parent == Model.Star && b.Kind != OrbiterKind.Belt).OrderByDescending(b => b.Orbit).ToList();
         Orbiter far = round.FirstOrDefault(b => Flight.Route(b).Au <= reach) ?? round.Last(), farthest = round[0];
         WarpRoute past = Flight.Route(farthest);
-        Check(past.Au <= reach ? past.Refusal == null : past.Refusal == "OUT OF RANGE",
-            $"one jump goes no further than the drive's reach ({reach:0.#} AU): {Charts.Tidy(farthest.Name)} at {past.Au:0.0} AU says {past.Refusal ?? "clear"}");
+        Check(double.IsPositiveInfinity(reach) && past.Refusal == null,
+            $"the warp drive has no reach of its own, so no world is out of it: {Charts.Tidy(farthest.Name)}, the farthest round the star at {past.Au:0.0} AU, says {past.Refusal ?? "clear"}");
         _ship.Storage.Remove("warp-cell", cells);
         Check(Flight.Route(far).Refusal == "NO FUEL", $"with no warp cells the drive won't spool ({Flight.Route(far).Refusal}, {Flight.Route(far).Cells} cells to {Charts.Tidy(far.Name)})");
         _ship.Storage.Add("warp-cell", cells);
         WarpRoute r = Flight.Route(far);
         Check(r.Refusal == null && r.Cells == (int)Math.Ceiling(r.Au - 1e-9) && Math.Abs(r.TripSeconds - Math.Max(2, r.Au * 6)) < 0.01, $"the route to {r.Name}: {r.Au:F2} AU, {r.Cells} cells, {r.SpoolSeconds:F0} + {r.TripSeconds:F0} s");
         double gauge = _ship.Power.Range(Spaceflight.WarpDrive)?.Reach ?? -1;
-        Check(_game.Visor != null && gauge == Math.Min(cells, reach), $"the WARP gauge's reach is the cells', no further than the drive's: the reach warp itself allows ({gauge:0.#} AU; {cells} cells, the drive {reach:0.#} AU)");
+        Check(_game.Visor != null && gauge == cells, $"the WARP gauge's reach is the cells' alone, the drive having none: the reach warp itself allows ({gauge:0.#} AU; {cells} cells)");
     }
 
     /// <summary>
@@ -417,6 +435,7 @@ public partial class WarpTest : Node
         if (fresh == null) { new Wanted("world left out of the trip to call a warp off on").Lacked(_game.World.ToString()); yield break; }
         List<ulong> before = _drive.Zones.Select(z => z.GetInstanceId()).ToList();
         int cells = _ship.Storage.Count("warp-cell");
+        foreach (int x in _drive.Harness.WarpSpeed(_ship, fresh)) yield return x; // (pointed at it, and still, as a warp winds up)
         Flight.Target = JumpTarget.To(fresh);
         foreach (int x in _drive.Tap(Key.J)) yield return x;
         Jump j = Flight.Jumping;
@@ -579,7 +598,6 @@ public partial class WarpTest : Node
     {
         // The seat's proof wants a tunnel of a few seconds: the first warp that long, else the loop's last (home).
         bool watch = Windowed && !_watched && !Flight.Route(target).Short && (Flight.Route(target).TripSeconds >= 4.5 || target == Model.Home);
-        if (watch) foreach (int x in TurnAway(target)) yield return x;
         WarpRoute route = Flight.Route(target);
         // A short-range warp from 30 m/s: away from what is near, nose first, held there till it spools.
         foreach (int x in _drive.Harness.WarpSpeed(_ship, target)) yield return x;

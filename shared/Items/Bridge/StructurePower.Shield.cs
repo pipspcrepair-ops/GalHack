@@ -169,7 +169,7 @@ public sealed partial class StructurePower
         if (Spooling != null) return "SPOOLING";
         if (ShieldUp) return "SHIELDS UP";
         if (JumpFault(function, distance) is string far) return far;
-        (Spooling, SpoolLeft, _jump) = (function, _rules.Drives[function].Spool, distance);
+        (Spooling, SpoolLeft, _spoolOf, _jump) = (function, SpoolSeconds(function), SpoolSeconds(function), distance);
         return null;
     }
 
@@ -203,14 +203,16 @@ public sealed partial class StructurePower
         double mw = 0;
         foreach (Load l in _loads)
             if (_s.TypeOf(l.Block).Function == function) mw += l.Mw;
-        return mw * _rules.Drives[function].Spool;
+        return mw * SpoolSeconds(function);
     }
 
     /// <summary>Calls a spooling drive off: it winds down and nothing burns.</summary>
     public void Disengage() => Spooling = null;
 
     /// <summary>The spool's share done, 0 to 1 (0 with nothing spooling).</summary>
-    public double SpoolShare => Spooling == null ? 0 : Math.Clamp(1 - SpoolLeft / _rules.Drives[Spooling].Spool, 0, 1);
+    public double SpoolShare => Spooling == null ? 0 : Math.Clamp(1 - SpoolLeft / _spoolOf, 0, 1);
+
+    double _spoolOf; // (the whole of the spool going now, s)
 
     void TickDrive(double dt, bool on)
     {

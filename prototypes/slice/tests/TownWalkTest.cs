@@ -24,7 +24,8 @@ namespace Slice.Tests;
 /// 0.3 m of a floor, a stair or a ramp; no route crosses a piece of furniture or dressing, and no one's body is ever in one (its real shape); going
 /// from one part of a place to another is done through a doorway; people go into rooms and come
 /// out again, sleep in beds, sit on seats and stand at benches; and nobody is stuck on their way
-/// for over 5 s.
+/// for over 5 s. Then the place walked with the most doors that move has them moved 400 times
+/// (<see cref="Churn"/>): its parts keep no more slots than they held parts, and answer as ever.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/TownWalkTest.tscn
 /// </summary>
@@ -47,6 +48,7 @@ public partial class TownWalkTest : Node
             _lib = WorldChoice.Library;
             _data = DataFiles.LoadWildlife();
             Walks();
+            Churn();
         }
         catch (Exception e) { Check(false, $"the test threw: {e}"); }
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
@@ -80,7 +82,7 @@ public partial class TownWalkTest : Node
         var settled = _lib.Families.Where(f => f.Tags.Contains("settlement")).ToList();
         int places = 0, people = 0, samples = 0, sunk = 0, routes = 0, crossing = 0, changes = 0, doorless = 0, ins = 0, outs = 0, slept = 0, sat = 0, worked = 0, stuck = 0, beds = 0, seats = 0;
         float worst = 0f, longest = 0f, deepest = 0f;
-        int inParts = 0;
+        int inParts = 0, walkParts = 0, walkSlots = 0;
         var inAt = new List<string>();
         var sunkAt = new List<string>();
         var crossAt = new List<string>();
@@ -176,6 +178,14 @@ public partial class TownWalkTest : Node
                         }
                     });
                 people += town.People.Count;
+                // (Its parts as the day left them, its doors moved as its people went through them; the place with the most doors that move is kept for Churn.)
+                if (memory.Parts != null)
+                {
+                    walkParts += memory.Parts.Count;
+                    walkSlots += memory.Parts.Slots;
+                    int movable = DoorWays.Of(memory).Count(d => !d.Lift && !d.Jammed);
+                    if (movable > _churnDoors) (_churn, _churnDoors, _churnName) = (memory, movable, f.Id);
+                }
                 foreach (var (a, b, path) in town.Routes)
                 {
                     routes++;
@@ -195,6 +205,7 @@ public partial class TownWalkTest : Node
                 }
             }
         }
+        GD.Print($"  (their part sets as their days left them: {walkParts} parts held in {walkSlots} slots)");
         Check(places >= 8 && people > 0, $"{places} lived-in places walked, {people} people, {samples} steps watched ({beds} beds and {seats} seats furnished as spots)");
         Check(sunk == 0, $"every person's feet stay within 0.3 m of a floor, a stair or a ramp (worst {worst:F2} m; {sunk} steps off){(sunkAt.Count > 0 ? "; e.g. " + string.Join("; ", sunkAt) : "")}");
         Check(crossing == 0, $"no route crosses a piece of furniture or dressing ({routes} routes){(crossAt.Count > 0 ? "; e.g. " + string.Join("; ", crossAt) : "")}");
@@ -203,5 +214,132 @@ public partial class TownWalkTest : Node
         Check(ins > 0 && outs > 0, $"people go into rooms and come out again ({ins} in, {outs} out)");
         Check(slept > 0 && sat + worked > 0, $"and use them: {slept} slept in beds, {sat} steps sat on seats, {worked} steps at benches and counters");
         Check(stuck == 0, $"nobody is stuck on their way for over 5 s (longest {longest:F1} s){(stuckAt.Count > 0 ? "; e.g. " + string.Join("; ", stuckAt) : "")}");
+    }
+
+    /// <summary>The place walked with the most doors that move, its family, and how many (<see cref="Churn"/>).</summary>
+    PlaceMemory _churn;
+    string _churnName;
+    int _churnDoors;
+
+    /// <summary>
+    /// A place's parts over many door moves (T4.10): the place walked with the most doors that move has each moved open and shut in
+    /// turn, 400 moves in all, a frozen copy taken every 20 as a search on a worker asks for one; then three of its furniture blocks
+    /// are made again and a dressed piece taken (every remover). The slots its set holds stay within the most parts it held at once,
+    /// and a copy of it takes no more than one of the same parts built fresh; the set, its slots freed and taken again, answers as one built fresh from the same parts round
+    /// every change; and a copy taken before more removals and reuse answers as it did when it was taken.
+    /// </summary>
+    void Churn()
+    {
+        GD.Print("-- a place's parts over many door moves --");
+        if (_churn == null) { Fail("a walked place with a door that moves, to move its doors many times: SET-UP MISS, none of the places walked has one"); return; }
+        PlaceMemory m = _churn;
+        PartSet parts = m.Parts;
+        List<DoorWay> doors = DoorWays.Of(m).Where(d => !d.Lift && !d.Jammed).ToList();
+        var was = doors.ToDictionary(d => d, d => d.InParts);
+        int slots0 = parts.Slots, most = parts.Count;
+        GD.Print($"  {_churnName}: {doors.Count} doors that move; {parts.Count} parts held in {slots0} slots");
+        (long Bytes, double Ms) Copy()
+        {
+            (long b, double ms) = (PartSet.CopiesBytes, PartSet.CopiesMs);
+            parts.Frozen();
+            return (PartSet.CopiesBytes - b, PartSet.CopiesMs - ms);
+        }
+        void Move(int k)
+        {
+            DoorWay d = doors[k % doors.Count];
+            DoorWays.Put(parts, d, d.InParts > 0.5f ? 0f : 1f);
+            most = Math.Max(most, parts.Count);
+        }
+        const int Moves = 400;
+        var copies = new List<(long Bytes, double Ms)>();
+        for (int k = 1; k <= Moves; k++)
+        {
+            Move(k);
+            if (k % 20 == 0) copies.Add(Copy());
+            if (k % 100 == 0) GD.Print($"  {k} door moves: {parts.Count} parts held in {parts.Slots} slots; a frozen copy {copies[^1].Bytes / 1024.0:F1} KiB, {copies[^1].Ms:F3} ms");
+        }
+        foreach (DoorWay d in doors) DoorWays.Put(parts, d, was[d]);
+        most = Math.Max(most, parts.Count);
+        // (A copy's bytes step with its map of cells' size, which grows by primes: it is weighed against a copy of the same parts in a set built fresh.)
+        (long Bytes, double Ms) end = Copy(), built;
+        {
+            PartSet made = Fresh(parts);
+            (long b, double ms) = (PartSet.CopiesBytes, PartSet.CopiesMs);
+            made.Frozen();
+            built = (PartSet.CopiesBytes - b, PartSet.CopiesMs - ms);
+        }
+        Check(parts.Slots <= Math.Max(slots0, most) && end.Bytes <= built.Bytes * 1.05,
+            $"a place's part set frees the slots its doors' moves leave: {Moves} door moves in {_churnName} ({doors.Count} doors), {parts.Count} parts held in {parts.Slots} slots (from {slots0}, at most {most} parts held at once); a frozen copy {copies[0].Bytes / 1024.0:F1} KiB after 20 moves, {end.Bytes / 1024.0:F1} KiB after {Moves} and its doors put back, {built.Bytes / 1024.0:F1} KiB of the same parts built fresh");
+
+        // Every remover: furniture blocks made again, a dressed piece taken. The cells round every change are asked.
+        var near = new HashSet<PInt3>();
+        void Round(Vector3 lo, Vector3 hi)
+        {
+            for (int x = (int)MathF.Floor(lo.X) - 2; x <= (int)MathF.Floor(hi.X) + 2; x++)
+                for (int z = (int)MathF.Floor(lo.Z) - 2; z <= (int)MathF.Floor(hi.Z) + 2; z++)
+                    near.Add(new PInt3(x, (int)MathF.Floor(lo.Y + 0.05f), z));
+        }
+        foreach (DoorWay d in doors)
+            foreach (float open in new[] { 0f, 1f })
+                foreach (var (lo, hi) in d.Leaves(open)) Round(lo, hi);
+        List<PInt3> blocks = m.Inst.Blocks.Blocks().Where(t => BlockInfo.IsPart(t.Item2.Type)).Select(t => t.Item1).Take(3).ToList();
+        foreach (PInt3 c in blocks) Round(new Vector3(c.X, c.Y, c.Z), new Vector3(c.X + 1, c.Y + 1, c.Z + 1));
+        long piece = parts.All.Select(b => b.Owner).FirstOrDefault(o => (o >> 62 & 1) == 1);
+        foreach (PartSet.Box b in parts.All.Where(b => b.Owner == piece && piece != 0)) Round(b.Lo, b.Hi);
+        PlaceParts.Refresh(m, blocks);
+        if (piece != 0) PlaceParts.Taken(m, (int)((piece & ~(1L << 62)) >> 24), (int)(piece & 0xFFFFFF));
+        List<PInt3> cells = near.OrderBy(c => c.Y).ThenBy(c => c.Z).ThenBy(c => c.X).ToList();
+        var (live, fresh) = (Answers(parts, cells), Answers(Fresh(parts), cells));
+        int differ = Enumerable.Range(0, cells.Count).Count(i => live[i] != fresh[i]);
+        int first = Enumerable.Range(0, cells.Count).FirstOrDefault(i => live[i] != fresh[i], -1);
+        Check(cells.Count > 0 && differ == 0,
+            $"a part set whose slots were freed and taken again answers as one built fresh from the same parts: {cells.Count} cells round {doors.Count} doors, {blocks.Count} furniture blocks made again and {(piece != 0 ? "a dressed piece" : "no dressed piece")} taken, {differ} answer otherwise{(first >= 0 ? $" (at {cells[first]}: {live[first]} against {fresh[first]})" : "")}; {parts.Count} parts held in {parts.Slots} slots");
+
+        // A copy taken now, then more removals and reuse: the doors moved again 40 times and the blocks made again.
+        PartSet still = parts.Frozen();
+        Answer[] then = Answers(still, cells);
+        for (int k = 1; k <= 40; k++) Move(k);
+        PlaceParts.Refresh(m, blocks);
+        foreach (DoorWay d in doors) DoorWays.Put(parts, d, was[d]);
+        Answer[] now = Answers(still, cells);
+        int moved = Enumerable.Range(0, cells.Count).Count(i => then[i] != now[i]);
+        int at = Enumerable.Range(0, cells.Count).FirstOrDefault(i => then[i] != now[i], -1);
+        Check(cells.Count > 0 && moved == 0,
+            $"a frozen copy answers as the parts stood when it was taken, after removals and reuse: {cells.Count} cells asked before and after 40 door moves and {blocks.Count} blocks made again, {moved} answer otherwise{(at >= 0 ? $" (at {cells[at]}: {then[at]} then, {now[at]} now)" : "")}");
+    }
+
+    /// <summary>What a set says of a cell: whether a part is near and how far, at the cell's middle and the cells under and over it; a person's gap at its floor's middle; where a person and a small animal stand in it; and whether a person gets on to the next cell either way along the floor, and by how many turns.</summary>
+    readonly record struct Answer(bool Under, bool Any, bool Over, float Below, float Distance, float Above, float Gap, Vector3? Spot, Vector3? Small, bool StepX, int ViasX, bool StepZ, int ViasZ);
+
+    static Answer[] Answers(PartSet s, List<PInt3> cells)
+    {
+        const float R = PlaceParts.PersonRadius, H = PlaceParts.PersonHeight;
+        var all = new Answer[cells.Count];
+        for (int i = 0; i < cells.Count; i++)
+        {
+            PInt3 c = cells[i];
+            var mid = new Vector3(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f);
+            var feet = new Vector3(c.X + 0.5f, c.Y, c.Z + 0.5f);
+            Vector3 from = s.Spot(c.X, c.Y, c.Z, c.Y, R, H) ?? feet;
+            (bool, int) Step(int dx, int dz)
+            {
+                var to = s.Spot(c.X + dx, c.Y, c.Z + dz, c.Y, R, H) ?? new Vector3(c.X + dx + 0.5f, c.Y, c.Z + dz + 0.5f);
+                bool ok = s.Link(new Vector3I(c.X, c.Y, c.Z), from, new Vector3I(c.X + dx, c.Y, c.Z + dz), to, R, H, null, 0f, out Vector3[] vias);
+                return (ok, vias.Length);
+            }
+            var (sx, vx) = Step(1, 0);
+            var (sz, vz) = Step(0, 1);
+            all[i] = new Answer(s.Any(mid + Vector3.Down), s.Any(mid), s.Any(mid + Vector3.Up), s.Distance(mid + Vector3.Down), s.Distance(mid), s.Distance(mid + Vector3.Up),
+                s.Gap(feet, R, H), s.Spot(c.X, c.Y, c.Z, c.Y, R, H), s.Spot(c.X, c.Y, c.Z, c.Y, 0.15f, 0.4f), sx, vx, sz, vz);
+        }
+        return all;
+    }
+
+    /// <summary>A set built fresh from another's parts, in the order of its slots.</summary>
+    static PartSet Fresh(PartSet s)
+    {
+        var fresh = new PartSet();
+        foreach (PartSet.Box b in s.All) fresh.Add(b.Centre, b.X, b.Y, b.Z, b.Half, b.Owner);
+        return fresh;
     }
 }

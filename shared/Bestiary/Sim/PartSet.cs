@@ -93,9 +93,17 @@ public sealed class PartSet
     /// <summary>How far up a body's capsule starts over its feet: low enough that the litter at a body's edge is met, not stepped over.</summary>
     const float Lift = 0.04f;
 
+    /// <summary>
+    /// The parts' slots, and which are free: a part removed leaves every cell it reached and gives its slot back, and the next part
+    /// added takes it, so the slots held never outgrow the most parts held at once, however often a door moves.
+    /// </summary>
     readonly List<Box> _boxes;
     readonly List<bool> _gone;
-    /// <summary>Each cell's parts within reach: an array never changed once made (a change makes the cell another), so a frozen copy shares them.</summary>
+    readonly Stack<int> _free;
+    /// <summary>
+    /// Each cell's parts within reach, in the order of their slots, none removed: an array never changed once made (a change makes the
+    /// cell another, and a cell no part reaches any more goes), so a frozen copy shares them.
+    /// </summary>
     readonly Dictionary<long, int[]> _cells;
     readonly Dictionary<long, List<int>> _owned;
 
@@ -124,12 +132,16 @@ public sealed class PartSet
     {
         _boxes = new();
         _gone = new();
+        _free = new();
         _cells = new();
         _owned = new();
     }
 
     /// <summary>Parts held (not removed).</summary>
     public int Count { get; private set; }
+
+    /// <summary>Slots held: the parts held, and the slots of those removed kept for the next added (measurements).</summary>
+    public int Slots => _boxes.Count;
 
     /// <summary>Every part held, as it collides.</summary>
     public IEnumerable<Box> All
@@ -149,9 +161,18 @@ public sealed class PartSet
         if (half.X <= 0f || half.Y <= 0f || half.Z <= 0f) return;
         Changing();
         var box = new Box(centre, x, y, z, half, owner);
-        int i = _boxes.Count;
-        _boxes.Add(box);
-        _gone.Add(false);
+        int i;
+        if (_free.TryPop(out i))
+        {
+            _boxes[i] = box;
+            _gone[i] = false;
+        }
+        else
+        {
+            i = _boxes.Count;
+            _boxes.Add(box);
+            _gone.Add(false);
+        }
         Count++;
         for (int cz = Fl(box.Lo.Z - Reach); cz <= Fl(box.Hi.Z + Reach); cz++)
         for (int cy = Fl(box.Lo.Y - Reach); cy <= Fl(box.Hi.Y + Reach); cy++)
@@ -164,15 +185,28 @@ public sealed class PartSet
         o.Add(i);
     }
 
-    /// <summary>A cell's parts and one more: made anew (a frozen copy may share the old), those since removed left out.</summary>
-    int[] With(int[] had, int i)
+    /// <summary>A cell's parts and one more, in its slot's place among them: made anew (a frozen copy may share the old).</summary>
+    static int[] With(int[] had, int i)
     {
-        int n = 0;
-        if (had != null) foreach (int j in had) if (!_gone[j]) n++;
-        var now = new int[n + 1];
-        n = 0;
-        if (had != null) foreach (int j in had) if (!_gone[j]) now[n++] = j;
-        now[n] = i;
+        if (had == null) return new[] { i };
+        int at = had.Length;
+        while (at > 0 && had[at - 1] > i) at--;
+        var now = new int[had.Length + 1];
+        Array.Copy(had, 0, now, 0, at);
+        now[at] = i;
+        Array.Copy(had, at, now, at + 1, had.Length - at);
+        return now;
+    }
+
+    /// <summary>A cell's parts but one: made anew (a frozen copy may share the old); null where none is left.</summary>
+    static int[] Without(int[] had, int i)
+    {
+        int at = Array.IndexOf(had, i);
+        if (at < 0) return had;
+        if (had.Length == 1) return null;
+        var now = new int[had.Length - 1];
+        Array.Copy(had, 0, now, 0, at);
+        Array.Copy(had, at + 1, now, at, had.Length - at - 1);
         return now;
     }
 
@@ -197,14 +231,33 @@ public sealed class PartSet
     /// <summary>A part that stands square: a box from one corner to the other.</summary>
     public void AddBox(Vector3 lo, Vector3 hi, long owner) => Add((lo + hi) * 0.5f, Vector3.Right, Vector3.Up, Vector3.Back, (hi - lo) * 0.5f, owner);
 
-    /// <summary>Everything one thing was made of goes (a block broken, a piece taken).</summary>
+    /// <summary>
+    /// Everything one thing was made of goes (a block broken, a piece taken, a door's leaves moved): each of its parts out of the
+    /// cells it reached (each made anew without it), and its slot given back for the next part added.
+    /// </summary>
     public void Remove(long owner)
     {
         if (_still) Changing();
         if (!_owned.Remove(owner, out var l)) return;
         Changing();
         foreach (int i in l)
-            if (!_gone[i]) { _gone[i] = true; Count--; }
+        {
+            if (_gone[i]) continue;
+            Box box = _boxes[i];
+            for (int cz = Fl(box.Lo.Z - Reach); cz <= Fl(box.Hi.Z + Reach); cz++)
+            for (int cy = Fl(box.Lo.Y - Reach); cy <= Fl(box.Hi.Y + Reach); cy++)
+            for (int cx = Fl(box.Lo.X - Reach); cx <= Fl(box.Hi.X + Reach); cx++)
+            {
+                long k = Key(cx, cy, cz);
+                if (!_cells.TryGetValue(k, out int[] had)) continue;
+                int[] now = Without(had, i);
+                if (now == null) _cells.Remove(k);
+                else _cells[k] = now;
+            }
+            _gone[i] = true;
+            _free.Push(i);
+            Count--;
+        }
     }
 
     /// <summary>
@@ -242,9 +295,10 @@ public sealed class PartSet
         _gone = new List<bool>(live._gone);
         _cells = new Dictionary<long, int[]>(live._cells);
         _owned = null;
+        _free = null;
     }
 
-    /// <summary>The parts whose reach takes in a point's cell (some may be gone).</summary>
+    /// <summary>The parts whose reach takes in a point's cell.</summary>
     int[] Near(Vector3 p) => _cells.TryGetValue(Key(Fl(p.X), Fl(p.Y), Fl(p.Z)), out var l) ? l : null;
 
     /// <summary>Whether any part lies within reach of a point.</summary>
@@ -261,7 +315,6 @@ public sealed class PartSet
         float best = Reach;
         foreach (int i in l)
         {
-            if (_gone[i]) continue;
             float d = _boxes[i].Distance(p, thick);
             if (d < best) best = d;
         }
@@ -304,7 +357,6 @@ public sealed class PartSet
             if (l != null)
                 foreach (int i in l)
                 {
-                    if (_gone[i]) continue;
                     Box box = _boxes[i];
                     if (box.Owner == ignore && ignore != 0) continue;
                     if (box.Lo.Y > y1 || box.Hi.Y < feet.Y) continue; // (above it or below its feet: so wherever it stands on this floor)

@@ -59,7 +59,7 @@ public partial class PowerTest
                 StructurePower p = side[i];
                 bool ease = p.ChargeMJ < p.CapacityMJ / 3;
                 if (pass)
-                    for (due[i] = Math.Min(Guns, due[i] + Guns * Step / gun.SecondsPerShot); due[i] >= 1 && p.Pay(gun.Energy); due[i]--)
+                    for (due[i] = Math.Min(Guns, due[i] + Guns * Step / gun.AverageSecondsPerShot); due[i] >= 1 && p.Pay(gun.Energy); due[i]--)
                         if (rng.NextDouble() < Share) hits[1 - i]++;
                 p.AddLoad(gyros);
                 p.Tick(Step, true, false, (st, c, b) => st switch
