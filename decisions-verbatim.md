@@ -683,3 +683,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On daylight cast into rooms (21 Dec, asked whether the designer's plan is good to build): "I thought we had this already. Yes, of course."
 - On spotlight beams without air (21 Dec, asked whether to hide the faint beam where there is no air): "Agreed, but you still see where the beams light up."
 - On warp drive reach (21 Dec, asked whether to shorten both reaches, keeping 2.5 times between tiers): "Agreed."
+- On the shield bubble's shape (21 Dec, after being told it is built as an oval centred on its generator, and asking "what if we want different bubble shapes, in different positions?"): "okay, change to the shields - they form a sphere, not an oval."

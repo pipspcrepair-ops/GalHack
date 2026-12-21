@@ -114,7 +114,7 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
 - **Nothing else:** there are no motion or proximity sensors (owner, 14 Dec: "I NEVER FUCKING ASKED FOR THEM!"), and switches aren't built.
 
 **Shields** (owner, 12 Nov and 14 Dec; DESIGN.md 15):
-- **The bubble:** an oval centred on its generator, stretched along the craft, 0.6 as wide as it is long. Parts outside every bubble are unprotected.
+- **The bubble:** a sphere centred on its generator, its radius the tier's reach (owner, 21 Dec: "they form a sphere, not an oval"). Parts outside every bubble are unprotected.
 - **Reach by tier** (the long half-length): T1 12 m, T2 30 m, T3 75 m.
 - **Switching on:** the bubble grows outward from the generator. If it meets another bubble on the way, that generator fries.
 - **Touching:** bubbles fry when their edges meet, on one craft or two. A bubble wholly inside another, such as a docked craft's inside its carrier's, lives (owner, 14 Dec: "Only when edges meet.").
