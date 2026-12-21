@@ -1201,20 +1201,21 @@ public partial class WildlifePatch : Node3D, ILookTargets
     bool ILookTargets.Along(uint layers, Vector3 from, Vector3 dir, float reach, out LookTarget hit)
     {
         hit = default;
-        if ((layers & GalHack.Physics.Layers.Creatures) == 0 || _patches.Count == 0) return false;
+        bool living = (layers & GalHack.Physics.Layers.Creatures) != 0, dead = (layers & GalHack.Physics.Layers.Dead) != 0;
+        if (!living && !dead || _patches.Count == 0) return false;
         Creature c = null;
         float distance = reach;
         foreach (LifePatch p in _patches)
         {
             if (p.Outside(Nearest(from, p)) > reach) continue;
-            Creature d = p.Sim.Raycast(p.PatchLocal(Nearest(from, p)), dir, reach, out float dd, out _);
+            Creature d = p.Sim.Raycast(p.PatchLocal(Nearest(from, p)), dir, reach, out float dd, out _, living, dead);
             if (d == null) continue;
             c = d;
             reach = distance = dd;
         }
         foreach (DeepSite s in Sites)
         {
-            Creature d = s.Sim.Raycast(s.Local(from), dir, reach, out float dd, out _);
+            Creature d = s.Sim.Raycast(s.Local(from), dir, reach, out float dd, out _, living, dead);
             if (d == null) continue;
             c = d;
             reach = distance = dd;

@@ -38,6 +38,23 @@ public partial class TurretTest : Node
     IEnumerator<int> _run;
     string _shots;
     readonly Stopwatch _clock = Stopwatch.StartNew();
+    WildlifePatch _wild;
+    readonly HashSet<Creature> _ours = new();
+
+    /// <summary>
+    /// STAGING: only what the scene puts near is near, for the whole run, every frame: any other creature, living or dead, a native
+    /// wandering in or one a patch brings as the sleeper moves, is taken away, so nothing but its own crosses a turret's line.
+    /// </summary>
+    void Keep()
+    {
+        if (_wild == null) return;
+        for (int i = 0; i < _wild.SimCount; i++)
+        {
+            WildSim sim = _wild.SimAt(i, out _);
+            foreach (Creature c in sim.Creatures)
+                if (!c.Removed && !_ours.Contains(c)) sim.Remove(c);
+        }
+    }
 
     public override void _Ready()
     {
@@ -50,6 +67,7 @@ public partial class TurretTest : Node
     public override void _PhysicsProcess(double delta)
     {
         bool more;
+        Keep();
         try { more = _run.MoveNext(); }
         catch (Exception e)
         {
@@ -129,8 +147,8 @@ public partial class TurretTest : Node
         Vector3 aside = Ground(site + side * 12f) + Vector3.Up * 0.2f;
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
-        for (int i = 0; i < wild.SimCount; i++)
-            foreach (Creature c in wild.SimAt(i, out _).Creatures.ToList()) wild.SimAt(i, out _).Kill(c, null); // STAGING: only what is put here is near
+        _wild = wild;
+        Keep(); // STAGING: only what is put here is near, for the whole run
         Vessel v = Vessel.SpawnBase(zone, TestRows.Ours(Deck(cat, "turret-minigun")), (Ground(site) + Vector3.Up * 0.5f).ToNumerics(), heading);
         Structure s = v.Structure;
         v.Storage.Add("biofuel", 20);
@@ -138,7 +156,12 @@ public partial class TurretTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         WeaponDef def = zone.Data.Mounts.OfItem("turret-minigun");
-        Creature Put(Species sp, Vector3 at) => wild.Sim.Spawn(sp, wild.PatchLocal(Ground(at)));
+        Creature Put(Species sp, Vector3 at)
+        {
+            Creature c = wild.Sim.Spawn(sp, wild.PatchLocal(Ground(at)));
+            _ours.Add(c);
+            return c;
+        }
         Creature Husk(Vector3 at) => Put(Husks.Turn(CharacterModel.Corpse(true), 7, DataFiles.LoadWildlife().Husks), at);
         int Fired() => _game.Arms.MountedFired;
         // So far from the turret, as near a way as it can point at a body there and see it: not past its own deck's corner, and no trunk,
@@ -220,7 +243,7 @@ public partial class TurretTest : Node
         Check(Fired() == was && !hidden.Dead, "on again, a sleeper standing in its line to the Husk: it holds its fire");
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         for (int t = 0; t < 60 * 6 && !hidden.Dead; t++) yield return 0;
-        Check(hidden.Dead && Fired() > was, $"the sleeper out of the way: it fires, and the Husk is down ({Fired() - was} rounds)");
+        Check(hidden.Dead && Fired() > was, $"the sleeper out of the way: it fires, and the Husk is down ({Fired() - was} rounds{Why(hidden)})");
 
         // ---- Its own structure in the way --------------------------------------------------------------------
         spot = Open(ahead, 26f);

@@ -1233,18 +1233,18 @@ public sealed class WildSim
     }
 
     /// <summary>The creature a ray hits first, against each rig's hit spheres.</summary>
-    public Creature Raycast(Vector3 origin, Vector3 dir, float maxDistance, out float distance, out Vector3 point) =>
-        Raycast(Creatures, origin, dir, maxDistance, out distance, out point);
+    public Creature Raycast(Vector3 origin, Vector3 dir, float maxDistance, out float distance, out Vector3 point, bool living = true, bool dead = true) =>
+        Raycast(Creatures, origin, dir, maxDistance, out distance, out point, living, dead);
 
-    /// <summary>The creature of a list a ray hits first (the space simulation shares it).</summary>
-    public static Creature Raycast(List<Creature> creatures, Vector3 origin, Vector3 dir, float maxDistance, out float distance, out Vector3 point)
+    /// <summary>The creature of a list a ray hits first (the space simulation shares it), of the living, the dead or both.</summary>
+    public static Creature Raycast(List<Creature> creatures, Vector3 origin, Vector3 dir, float maxDistance, out float distance, out Vector3 point, bool living = true, bool dead = true)
     {
         Creature best = null;
         distance = maxDistance;
         point = origin + dir * maxDistance;
         foreach (Creature c in creatures)
         {
-            if (c.Removed) continue;
+            if (c.Removed || (c.Dead ? !dead : !living)) continue;
             // Cheap reject on a bounding sphere around the creature first.
             float reach = c.Rig.BoundsRadius;
             Vector3 toC = c.Rig.BoundsCenter - origin;
