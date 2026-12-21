@@ -947,7 +947,8 @@ public sealed partial class Catalogue
 
     static Part LoadPart(JsonElement p)
     {
-        var (min, max) = Box(p.GetProperty("box"));
+        ShapePoint[] prism = p.TryGetProperty("prism", out JsonElement pr) ? PartPrism(pr) : null;
+        var (min, max) = prism != null ? (prism.Select(q => q.P).Aggregate(Vector3.Min), prism.Select(q => q.P).Aggregate(Vector3.Max)) : Box(p.GetProperty("box"));
         var part = new Part
         {
             Min = min,
@@ -959,10 +960,22 @@ public sealed partial class Catalogue
             OffOnly = Str(p, "shown", "always") == "off",
             Finish = LoadFinish(p),
         };
-        part.Polygons = p.TryGetProperty("cylinder", out JsonElement axis)
-            ? Geometry.Cylinder(AxisIndex(axis.GetString()), min, max, Int(p, "segments", 12))
+        part.Polygons = prism != null ? Geometry.ConvexHull(prism.Select(q => q.P).ToList())
+            : p.TryGetProperty("cylinder", out JsonElement axis) ? Geometry.Cylinder(AxisIndex(axis.GetString()), min, max, Int(p, "segments", 12))
             : Geometry.ConvexHull(Geometry.BoxPoints(min, max).ToList());
+        if (prism != null) Geometry.Smooth(part.Polygons, prism); // (an arc of its profile shades round)
         return part;
+    }
+
+    /// <summary>
+    /// A prism part's corners, in the shapes' prism format ({"prism": {"along": "z", "from": -0.07, "to": 0.07, "profile": [[x, y], ...]}},
+    /// see <see cref="Prism"/>); a part is one convex piece, so its profile must be convex.
+    /// </summary>
+    static ShapePoint[] PartPrism(JsonElement e)
+    {
+        var pieces = Prism(e).ToList();
+        if (pieces.Count != 1) throw new InvalidDataException($"a part's prism is one convex piece, not {pieces.Count}");
+        return pieces[0];
     }
 
     /// <summary>A part's finish from its optional fields: color, accent, pattern, texture, metal, symbol, anim, speed, dark.</summary>

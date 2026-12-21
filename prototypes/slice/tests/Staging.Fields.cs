@@ -10,9 +10,9 @@ using WeatherKind = Weather.Model.WeatherKind;
 namespace Slice.Tests;
 
 /// <summary>
-/// Proof frames of force fields (--view=fields, --dir=folder): one drawn across the field room's
+/// Proof frames of force fields (--view=fields, --dir=folder, --style=b for another emitter style): one drawn across the field room's
 /// opening by the sleeper's own hands, red while it can't go and blue when it can (the sleeper's
-/// view); placed, with its four L-shaped emitters, then two of them plated; the room's outer door
+/// view); placed, with its four emitters, then two of them plated; the room's outer door
 /// open with its own field; the field knocked down, its emitters standing, and grown back.
 /// </summary>
 public partial class Staging
@@ -36,6 +36,7 @@ public partial class Staging
             foreach (int x in Play.CloseMenu()) yield return x;
         }
         foreach (int x in Play.Select(slot)) yield return x;
+        if (_args.GetValueOrDefault("style") is string style) _game.Builder.Pick(ForceFields.Emitter(s.Catalogue), $"{ForceFields.Emitter(s.Catalogue).Id}/{style}");
         Vector3 stand = rig.World(4.5f, 0f, -6.5f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.1f).ToNumerics());
         foreach (int x in _drive.UntilSettled(20)) yield return x;

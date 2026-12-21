@@ -24,7 +24,7 @@ namespace Slice.Construction;
 /// the far corner touching a block of the structure, each corner's emitter attaching as any block
 /// must, and the component in your stack (or the structure's storage on its toolbar). The
 /// silhouette is blue while it can, red while it can't. Placed, it uses that one component whatever
-/// its size and an L-shaped emitter block appears in each corner. Taking an emitter down takes the
+/// its size and an emitter block, in the style picked on the tile table, appears in each corner. Taking an emitter down takes the
 /// field down whole, the component coming back.
 /// </summary>
 public sealed partial class BuildTool
@@ -127,7 +127,12 @@ public sealed partial class BuildTool
         return null;
     }
 
-    Block EmitterAt(Structure s, ForceField f, int corner) => Building.Make(s, ForceFields.Emitter(_catalogue), null, f.CornerRot(corner));
+    /// <summary>A field's corner, in the emitter style picked on the tile table.</summary>
+    Block EmitterAt(Structure s, ForceField f, int corner) => Building.Make(s, ForceFields.Emitter(_catalogue), null, f.CornerRot(corner), StyleOf(ForceFields.Emitter(_catalogue)));
+
+    /// <summary>What the tile table shows for the thing in hand: its block, or the emitters a force field component puts in its corners; null for anything else.</summary>
+    public BlockType TableFor(HandKind hand, string item) =>
+        hand == HandKind.Block ? TypeOf(item) : hand == HandKind.Device && item != null && FieldRules.TierOf(item) != null ? ForceFields.Emitter(_catalogue) : null;
 
     /// <summary>The silhouette: the sheet and its four emitters, blue when it can go, red when it can't.</summary>
     void ShowField(Vessel v, ForceField f, bool can)
