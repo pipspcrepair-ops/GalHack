@@ -711,6 +711,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked whether to put "Life Support switched off may still draw power" (Planning's reading of the code) on the fix list (21 Dec): "Yes, put it on the list"
 - Told one T1 Life Support airs 3,000 m³ and one T2 a large frigate, asked whether to cut the figures (21 Dec): "I think all life support tiers need to have the area covered reduced."
 - Then (21 Dec): "Actually, ignore that. What do you think?"; told Planning's pick, a sixth (T1 500, T2 3,750, T3 about 14,060 m³): "Yes, go with a sixth"
+- On item 12's three questions (21 Dec): streaks at 10 to 20 m: "Keep them subtle"; how the factions differ from far off: "I really like the patchwork look and would like to see patchwork variants for each faction, and optional 'looks' for the player to choose from a library at the core."; should blocks age: "No ageing, it's just how they look. It's cheaper that way. Are looks like this appropriate for a paint gun to even apply?"
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
