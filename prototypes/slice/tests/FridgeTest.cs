@@ -10,6 +10,7 @@ using Godot;
 using Slice.Game;
 using Slice.Items;
 using Slice.Player;
+using Slice.Ui;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
 using N = System.Numerics;
@@ -39,10 +40,12 @@ public partial class FridgeTest : FocusScene
 
     Game.Game _game;
     Driver _drive;
+    string _shots;
     Sleeper A => _game.Local;
 
     protected override IEnumerable<int> Scenario()
     {
+        _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?.Substring(8);
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
@@ -79,6 +82,7 @@ public partial class FridgeTest : FocusScene
             _game.Zone.Remove(v);
             foreach (int x in _drive.Wait(5)) yield return x;
         }
+        foreach (int x in Fresh()) yield return x;
         _game.QueueFree();
         yield return 0;
     }
@@ -179,6 +183,47 @@ public partial class FridgeTest : FocusScene
             store.Remove(Meat, store.Count(Meat));
             store.Remove(Into, store.Count(Into));
         }
+    }
+
+    /// <summary>
+    /// Freshness on a food stack (owner, 21 Dec): meat in the pack made fresh shows 100, half through its shelf life 50, at its end 0;
+    /// a little later each unit is biomass, which shows none. With --shots= each is pictured in the pack.
+    /// </summary>
+    IEnumerable<int> Fresh()
+    {
+        _game.ClockScale = 1;
+        ItemDef meat = _game.Zone.Data.Items.Item(Meat);
+        SharedStorage pack = A.Pack.Storage;
+        var shown = new List<string>();
+        bool right = true;
+        foreach (var (age, want) in new[] { (0.0, 100), (0.5, 50), (0.997, 0) })
+        {
+            pack.Remove(Meat, pack.Count(Meat));
+            pack.Remove(Into, pack.Count(Into));
+            pack.Add(Meat, 3, age);
+            A.Pack.Grid.Reconcile();
+            int f = Slots.Freshness(meat, pack);
+            right &= f == want;
+            shown.Add($"made {age:F3} through shows {f}");
+            if (_shots != null) foreach (int x in Pictured($"fresh-{want:000}.png")) yield return x;
+        }
+        pack.Age(meat.ShelfSeconds * 0.01);
+        A.Pack.Grid.Reconcile();
+        int left = Slots.Freshness(_game.Zone.Data.Items.Item(Into), pack);
+        right &= pack.Count(Meat) == 0 && pack.Count(Into) == 3 && left < 0;
+        shown.Add($"then {pack.Count(Meat)} meat and {pack.Count(Into)} biomass, {(left < 0 ? "showing none" : $"showing {left}")}");
+        if (_shots != null) foreach (int x in Pictured("fresh-spoiled.png")) yield return x;
+        Check(right, $"a food stack shows its freshness, 100 when made falling to 0, where each unit turns into biomass, which shows none: {string.Join(", ", shown)}");
+    }
+
+    /// <summary>The pack open on the You tab, pictured.</summary>
+    IEnumerable<int> Pictured(string name)
+    {
+        _game.Menu.Open(MenuTab.You);
+        foreach (int x in _drive.Wait(6)) yield return x;
+        GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shots, name));
+        _game.Menu.Close();
+        foreach (int x in _drive.Wait(2)) yield return x;
     }
 
     /// <summary>A deck open to the sky: refrigeration and the counter fridge along a wall, a locker, a container, a core and a capacitor.</summary>

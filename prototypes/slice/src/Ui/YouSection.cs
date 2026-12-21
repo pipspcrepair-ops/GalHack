@@ -246,7 +246,7 @@ public sealed class YouSection : IMenuSection
                 g.Outline(s, sel ? C.Accent : new Color(C.Holo, drag ? 1f : 0.8f), sel || drag ? 3 : 1.5f);
                 if (item != null)
                 {
-                    Slots.DrawStack(g, s, item, C.Holo, item.ShortName, $"{n}", ready && n > 0 ? 1f : 0.4f);
+                    Slots.DrawStack(g, s, item, C.Holo, item.ShortName, $"{n}", ready && n > 0 ? 1f : 0.4f, Slots.Freshness(item, rs.Source));
                     var pip = new Rect2(s.Position + new Vector2(5, s.Size.Y - 14), new Vector2(9, 9));
                     g.Fill(pip, PipOf(pack.ColourOf(rs.Source)));
                     if (!ready) g.TextIn("OUT", new Rect2(s.Position + new Vector2(0, 22), new Vector2(s.Size.X, 14)), C.Danger, 10, HorizontalAlignment.Center);
