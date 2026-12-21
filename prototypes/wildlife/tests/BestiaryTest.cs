@@ -45,7 +45,7 @@ public partial class BestiaryTest : Node
                 foreach (string m in only["--only=".Length..].Split(':'))
                     GetType().GetMethod(m, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(this, null);
                 GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
-                Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
+                Finish(Checks.Failures == 0 ? 0 : 1);
                 return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--bodies"))
@@ -181,8 +181,22 @@ public partial class BestiaryTest : Node
             Fail($"crashed: {e}");
         }
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Total} checks)" : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
-        Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
+        Finish(Checks.Failures == 0 ? 0 : 1);
     }
+
+    /// <summary>The run's end: the pictures asked for taken on frames drawn after the checks (<see cref="DenPicture"/>), then the quit.</summary>
+    async void Finish(int exitCode)
+    {
+        foreach (Func<System.Threading.Tasks.Task> picture in _pictures) await picture();
+        Shutdown.Quit(this, exitCode);
+    }
+
+    /// <summary>Pictures to take once the checks are done (a run with a window only): every check runs inside one _Ready, before any frame is drawn.</summary>
+    readonly List<Func<System.Threading.Tasks.Task>> _pictures = new();
+
+    /// <summary>Where a run's pictures go: <c>--shots=folder</c>, or tools\test.ps1 -Window's; null headless.</summary>
+    static string ShotsTo => DisplayServer.GetName() == "headless" ? null
+        : OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots=")) is { } a ? a["--shots=".Length..] : Checks.FailShots;
 
 
     ulong Seed() => _fresh.Next();
@@ -760,6 +774,7 @@ public partial class BestiaryTest : Node
         bool veinsOnSurfaces = true, veinsInRooms = true, facing = true;
         int walls = 0, floors = 0;
         float widest = 0f;
+        var against = new List<(int Den, float Sev, PoiPlan Plan, Dictionary<int, int> Hops, WildSim Sim, List<(string What, Vector3 At, int Room)> Counted)>();
         for (int i = 0; i < 60; i++)
         {
             bool light = i % 2 == 0;
@@ -769,10 +784,16 @@ public partial class BestiaryTest : Node
             var hops = PoiFauna.Hops(plan);
             dens++;
             bool Front(int room) => hops.TryGetValue(room, out int h) && h <= 1;
-            front += pop.Masses.Count(m => Front(m.Room)) + pop.Spawns.Count(s => s.Species.Husk && Front(s.Room))
-                     + pop.VeinRoots.Count(v => plan.Rooms.Where(r => Front(r.Index)).Any(r => Inside(r, v.At)));
+            // What is counted against the den, each with where it stands (printed, and with a window pictured, when the check fails).
+            var counted = new List<(string What, Vector3 At, int Room)>();
+            foreach (var m in pop.Masses.Where(m => Front(m.Room))) counted.Add(($"a worm mass {m.Size:F2} m across", m.Position, m.Room));
+            foreach (PoiSpawn s in pop.Spawns.Where(s => s.Species.Husk && Front(s.Room))) counted.Add(($"a Husk, {s.Role}, {s.Species.Id}", s.Position, s.Room));
+            foreach (var v in pop.VeinRoots)
+                if (plan.Rooms.FirstOrDefault(r => Front(r.Index) && Inside(r, v.At)) is { } vr) counted.Add(("a vein's root", v.At, vr.Index));
+            front += counted.Count;
             var sim = new WildSim(_data, new Terrain((x, z) => 0f, 80f), new NavGrid(80f, 3f)) { Arms = Arming.Bare };
             PoiFauna.Spawn(sim, pop, space);
+            if (counted.Count > 0) against.Add((i, sev, plan, hops, sim, counted));
             foreach (WormMass m in sim.Masses)
             {
                 facing &= PoiFauna.Faces(space, m);
@@ -807,6 +828,17 @@ public partial class BestiaryTest : Node
             }
         }
         Check(front == 0, $"{dens} dens: nothing in the way in or the rooms off it ({front} Husks, masses or veins there)");
+        foreach (var d in against)
+        {
+            GD.Print($"    den {d.Den} (severity {d.Sev:F2}, {d.Plan.Rooms.Count} rooms, the deepest {d.Hops.Values.Max()} doorways in):");
+            foreach (var (what, at, room) in d.Counted)
+            {
+                PoiRoom r = d.Plan.Rooms[room];
+                GD.Print($"      {what} at ({at.X:F1}, {at.Y:F1}, {at.Z:F1}), in room {room}, a {r.Kind}, {d.Hops[room]} doorway(s) from the way in"
+                    + $" (box {r.Min.X:F0},{r.Min.Y:F0},{r.Min.Z:F0} to {r.Max.X:F0},{r.Max.Y:F0},{r.Max.Z:F0}; linked to {string.Join(", ", r.Links.Select(l => $"{l} ({d.Hops.GetValueOrDefault(l, -1)} in)"))})");
+            }
+            if (ShotsTo != null) _pictures.Add(() => DenPicture(d.Den, d.Plan, d.Sim, d.Counted));
+        }
         Check(veinsOnSurfaces && veinsInRooms, "every vein lies on a floor, a wall or a ceiling, and none reaches the way in");
         Check(facing && walls > 0 && floors > 0, $"every mass is rooted in its surface, its open side away from it ({floors} on floors, {walls} on walls, some rooms running past their boxes)");
         Check(widest <= Veins.Widest + 1e-4f, $"no vein thicker than {Veins.Widest * 100f:F1} cm at its root ({widest * 100f:F1} cm the thickest)");
@@ -821,6 +853,68 @@ public partial class BestiaryTest : Node
     }
 
     static bool Inside(PoiRoom r, Vector3 p) => p.X >= r.Min.X - 0.3f && p.X <= r.Max.X + 0.3f && p.Y >= r.Min.Y - 0.3f && p.Y <= r.Max.Y + 0.3f && p.Z >= r.Min.Z - 0.3f && p.Z <= r.Max.Z + 0.3f;
+
+    /// <summary>
+    /// A picture of a den counted against (<see cref="ShotsTo"/>), taken after the checks on drawn frames: a camera at its way in at
+    /// eye height, looking at the first thing counted; every room a see-through box (the way in green, the rooms off it amber, the
+    /// rest grey) under plain light; its Husks, masses and veins as the game draws them; each thing counted named where it stands.
+    /// den-N.png in the run's pictures folder.
+    /// </summary>
+    async System.Threading.Tasks.Task DenPicture(int den, PoiPlan plan, WildSim sim, List<(string What, Vector3 At, int Room)> counted)
+    {
+        string to = ShotsTo;
+        System.IO.Directory.CreateDirectory(to);
+        Dictionary<int, int> hops = PoiFauna.Hops(plan);
+        var holder = new Node3D { Name = "DenPicture" };
+        AddChild(holder);
+        holder.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.08f, 0.09f, 0.11f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.8f, 0.8f, 0.85f), AmbientLightEnergy = 1f } });
+        holder.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-55f, 30f, 0f), LightEnergy = 1.2f });
+        foreach (PoiRoom r in plan.Rooms)
+        {
+            int h = hops.GetValueOrDefault(r.Index, -1);
+            Color tint = h == 0 ? new Color(0.3f, 0.9f, 0.4f, 0.14f) : h == 1 ? new Color(1f, 0.7f, 0.2f, 0.14f) : new Color(0.6f, 0.6f, 0.65f, 0.08f);
+            holder.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = r.Max - r.Min },
+                Position = (r.Min + r.Max) * 0.5f,
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = tint, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            holder.AddChild(new Label3D { Text = $"room {r.Index}, {r.Kind}, {h} in", Position = new Vector3((r.Min.X + r.Max.X) * 0.5f, r.Max.Y - 0.3f, (r.Min.Z + r.Max.Z) * 0.5f), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 64, PixelSize = 0.004f, Modulate = new Color(0.9f, 0.9f, 0.95f) });
+        }
+        foreach (Creature c in sim.Creatures)
+        {
+            var v = new CreatureView();
+            holder.AddChild(v);
+            v.Build(c);
+            v.Sync();
+        }
+        foreach (WormMass m in sim.Masses)
+        {
+            var v = new WormMassView();
+            holder.AddChild(v);
+            v.Build(m);
+        }
+        if (sim.Veins.Count > 0)
+        {
+            var veins = new VeinView();
+            holder.AddChild(veins);
+            veins.Build(sim.Veins);
+        }
+        foreach (var (what, at, _) in counted)
+            holder.AddChild(new Label3D { Text = $"counted: {what}", Position = at + Vector3.Up * 2.2f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, FontSize = 64, PixelSize = 0.005f, Modulate = new Color(1f, 0.3f, 0.25f) });
+        PoiRoom wayIn = plan.Rooms.First(r => hops.GetValueOrDefault(r.Index, -1) == 0);
+        Vector3 eye = new((wayIn.Min.X + wayIn.Max.X) * 0.5f, wayIn.Min.Y + 1.6f, (wayIn.Min.Z + wayIn.Max.Z) * 0.5f);
+        var camera = new Camera3D { Fov = 80f, Near = 0.05f, Far = 200f };
+        holder.AddChild(camera);
+        camera.LookAtFromPosition(eye, counted[0].At + Vector3.Up * 0.8f);
+        camera.MakeCurrent();
+        for (int f = 0; f < 6; f++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        string path = $"{to}/den-{den}.png";
+        GetViewport().GetTexture().GetImage().SavePng(path);
+        GD.Print($"    (picture of den {den} from its way in: {path})");
+        holder.QueueFree();
+    }
 
     /// <summary>
     /// Silent carriers look like everyone else (they are rolled as anyone is) and give nothing away

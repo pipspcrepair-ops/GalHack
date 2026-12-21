@@ -69,12 +69,8 @@ public partial class CarcassShotTest : FocusScene
             baked = W.Baked;
             yield return 0;
         }
-        // STAGING: the spot as the game now holds the rig on it, the sleeper beside it. On a wrapping world the spot found may lie a
-        // whole planet off the copy the game keeps them in (barren 130135600310822735: 8000 m along its length, once the sleeper
-        // stood there); what is set down from here is set by it.
-        Vector3 found = site;
-        site = zone.NearestCopy(site, v.Body.Position.ToGodot());
-        GD.Print($"  (set-up: the rig's ground {ground}{(found.DistanceTo(site) > 1f ? $", found a whole planet off ({found.DistanceTo(site):F0} m) and taken in the rig's copy" : "")})");
+        // (The spot is in the copy of the world the game keeps the rig and the sleeper in, across a seam too: Playthrough.Held.)
+        GD.Print($"  (set-up: the rig's ground {ground}, at {site.X:F0}, {site.Z:F0}; the rig held at {v.Body.Position.X:F0}, {v.Body.Position.Z:F0})");
 
         // The carcass: the biggest walker, down 20 m ahead (as far as the turret looks down to low ground) of the guns.
         PlanetFauna fauna = CreatureShotTest.FaunaOf(_game);
