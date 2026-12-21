@@ -741,6 +741,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - (22 Dec), asked to record pre-core high tech as a second high-tech era: "Yes, I think it's worthwhile"
 - (22 Dec): "I suppose inhabited vacc settlements will be core tech. Uninhabited vacc settlements can be either core tech or pre"
 - (22 Dec), on docs pushes: "I think it's safe to push to docs after review"
+- "Oh yeah, the high tech study you look into vacc world infrastructure and poi's" then "Yes, add a vacuum world section" (a request, not a ruling; research/high-tech-infrastructure.md 11).
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"

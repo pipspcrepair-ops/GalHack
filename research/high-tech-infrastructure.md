@@ -373,7 +373,7 @@ Cross-reference only; the kept section stays intact.
 
 ## 11. Vacuum worlds
 
-The owner (22 Dec): "Yes, add a vacuum world section". Everything here is Proposed; examples only. Read for it: sealed-places-spec.md 1-4, place-patterns.md 1.8, DESIGN.md 222-240 (archetypes), 481 (ruins fit their world's air), 692 (airless worlds), 782-830 (resources); decisions.md air wording (117), heat (173), radiation (271-273), gravity (214); root-fix-tasks.md "Moon life" (2225) and "Vacuum fauna" (1949).
+The owner (22 Dec): "Yes, add a vacuum world section". Everything here is Proposed; examples only. Read for it: sealed-places-spec.md 1-4, place-patterns.md 1.8, DESIGN.md 222-240 (archetypes), 481 (ruins fit their world's air), 692 (airless worlds), 782-830 (resources); decisions.md air wording (117), heat (173), radiation (271-273), gravity (214); root-fix-tasks.md "Moon life" (2235) and "Vacuum fauna" (1959).
 
 ### 11.1 What the world gives
 
@@ -382,7 +382,7 @@ The owner (22 Dec): "Yes, add a vacuum world section". Everything here is Propos
 - **Radiation**: barren worlds carry it (DESIGN.md:231). Generators, thrusters and drives add their own, T1 1 m, T2 2 m, T3 3 m (decisions.md:271-273), kept off foot traffic (sealed-places-spec.md "Emitters clear of foot traffic").
 - **Gravity**: mostly 0.2 g on small airless bodies (decisions.md:31). Long leaps, long falls. Inside a powered core, its own gravity (decisions.md:214).
 - **Ores** (DESIGN.md:782-830): iron everywhere; cobalt and neodymium rich on moons; starsilver on every vacuum world; gravium and starsilver on barren metal worlds; ice at poles and in shaded craters.
-- **Life**: about one airless world in five is alive, with moon striders and long leapers on the surface ("Moon life", root-fix-tasks.md:2225); airless caves get vacuum fauna later (root-fix-tasks.md:1949). Most stay dead.
+- **Life**: about one airless world in five is alive, with moon striders and long leapers on the surface ("Moon life", root-fix-tasks.md:2235); airless caves get vacuum fauna later (root-fix-tasks.md:1959). Most stay dead.
 - **Who's there**: Vharn outposts on barren worlds (DESIGN.md:231); the Vharn expand into the vacuum and seize ruins (DESIGN.md:71).
 - **Wording**: air is said by how breathable it is, never "oxygen" (decisions.md:117).
 
@@ -395,7 +395,7 @@ Inhabited vacuum settlements are core tech (owner, 22 Dec).
 - **Buried volume.** Rock is free shielding from radiation and heat. Most of a settlement under the regolith, keyed-in bases with head-houses, pads and turrets on top (sealed-places-spec.md S5; place-patterns.md 1.8).
 - **Pads and dust.** Landing fields on flattened regolith; spotlights on every pad (craft-design-rules.md 9). No weather, so dust kicked up by craft is the only "weather" (Proposed: dressing only).
 - **Power.** Generators on refined fuel; solar panels where the sun is strong and the night short. No rule found that scales solar by star distance or day length: owner call. Long-night worlds lean on generators.
-- **Getting around.** Suited walks across regolith between buildings; sealed tubes only inside a cluster (sealed-places-spec.md S3); between clusters, craft or teleporters. Each building stands alone (owner, 22 Dec), so no shared air between cores: a tube between two cores is a sealed coreless piece welded to one of them (DESIGN.md:1010).
+- **Getting around.** Every part of a settlement is joined by sealed tubes or buried streets, never by open ground alone (sealed-places-spec.md:128, S3); suited walks across regolith only out to outlying works such as masts, pads and mine heads; between settlements, craft or teleporters. Each building stands alone (owner, 22 Dec, decisions.md:368, which covers power; no shared air between cores is Planning's reading there), so: a tube between two cores is a sealed coreless piece welded to one of them (DESIGN.md:1010).
 - **Food**: replicators on organics brought in or grown under a dome (Proposed: a dome garden is a sealed room of plants as dressing; no farming, DESIGN.md:700).
 - **Reads**: from orbit, a few lit domes and pad lights on a grey plain; on the ground, hatches, masts, solar fields, parked craft, footprints and tracks.
 
@@ -424,11 +424,11 @@ Uninhabited vacuum settlements can be either core or pre-core (owner, 22 Dec).
 
 ### 11.5 POIs (Proposed; each with example encounters)
 
-Only real enemies, present from the start (decisions.md:421). No traps, no triggers, no motion sensors. Vacuum: nothing that breathes roams outside except the airless world's own life (sealed-places-spec.md 4).
+Only real enemies, present from the start (decisions.md:422). No traps, no triggers, no motion sensors. Vacuum: nothing that breathes roams outside except the airless world's own life (sealed-places-spec.md 4).
 
 **Dome colony (core era, inhabited)**
 - What: clusters of sealed cores under a central plaza dome, pads round it.
-- Encounters: traders under faction truce · guards at the locks · a suited work crew in the open yards · a breach drill: a room vented, crew sealing it · long leapers hunting the pad edge on a live world · Husk-held craft trying to dock.
+- Encounters: traders under faction truce · guards at the airlocks · a suited work crew in the open yards · a breach drill: a room vented, crew sealing it · long leapers hunting the pad edge on a live world · Husk-held craft trying to dock.
 - Pays: trade; healing booths and teleporters at Friendly standing.
 
 **Plant-death colony (pre-core, dead)**
@@ -488,7 +488,7 @@ Only real enemies, present from the start (decisions.md:421). No traps, no trigg
 - **Solar by star distance and day length**: no rule found. Owner call.
 - **Dust from craft as the only vacuum "weather"**: Proposed dressing.
 - **Preserved insides after a breach**: Proposed dressing rule (decay roll softer in vacuum).
-- **Space-pois.md's "welded" pressure-door state** clashes with "No locks" (decisions.md:417); this section doesn't use it.
+- **Space-pois.md's "welded" pressure-door state** clashes with "No locks" (decisions.md:418); this section doesn't use it.
 
 ---
 
