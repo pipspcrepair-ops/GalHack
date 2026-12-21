@@ -43,16 +43,20 @@ public partial class TurretTest
         SurfaceZone zone = _game.Zone;
         Catalogue cat = zone.Data.Catalogue;
         var rows = Rhythmic.Select(id => (Type: cat.Type(id), Def: zone.Data.Mounts.OfItem(id))).ToList();
-        int length = rows.Sum(r => r.Type.Size.X + 2) + 2, width = rows.Max(r => r.Type.Size.Z) + 4;
+        // Two lines of five, so the deck stands on as little flat ground as it can: the fixed guns, then the turrets.
+        int half = (rows.Count + 1) / 2, deep = rows.Max(r => r.Type.Size.Z) + 2;
+        int length = Math.Max(14, Enumerable.Range(0, 2).Max(k => rows.Skip(k * half).Take(half).Sum(r => r.Type.Size.X + 2) + 2)), width = 2 * deep + 2;
         var s = new Structure(cat) { Name = "Gun line", Mode = GalHack.Structures.CoreMode.Base };
         Block Make(string id) => Building.Make(s, cat.Type(id));
         for (int x = 0; x < length; x++)
             for (int z = 0; z < width; z++) s.Set(new Int3(x, 0, z), Make("iron-plated"));
         var guns = new List<Int3>();
         int cx = 2;
-        foreach (var (type, _) in rows)
+        for (int i = 0; i < rows.Count; i++)
         {
-            var p = new Int3(cx, 1, 2);
+            if (i == half) cx = 2;
+            BlockType type = rows[i].Type;
+            var p = new Int3(cx, 1, 1 + deep * (i / half));
             if (Building.Place(s, p, Building.Make(s, type), Claim.None) != PlaceError.None) throw new InvalidOperationException($"setup: no room for the {type.Name} at {p}");
             guns.Add(p);
             cx += type.Size.X + 2;
@@ -63,8 +67,9 @@ public partial class TurretTest
         CoreCraft.Bank(s, cat, new[] { new Int3(6, 1, width - 1), new Int3(8, 1, width - 1), new Int3(10, 1, width - 1), new Int3(12, 1, width - 1) });
         s.DirtyChunks.Clear();
 
-        Vector3 site = play.FlatSpot(_game.Start, 40f, span: length + 6f);
-        float heading = BarTest.Clearest(_game, site, length + 6f);
+        float span = Math.Max(length, width) + 6f;
+        Vector3 site = play.FlatSpot(_game.Start, 40f, span: span);
+        float heading = BarTest.Clearest(_game, site, span);
         Vector3 ahead = BarTest.Ahead(heading);
         Vector3 Ground(Vector3 at) => at with { Y = zone.Grounds.Natural(at.X, at.Z) };
         _game.Survivor.PlaceOutside((Ground(site - ahead * (length * 0.5f + 12f)) + Vector3.Up * 0.2f).ToNumerics());
@@ -96,10 +101,10 @@ public partial class TurretTest
             }
             if (_shots != null && t == 1)
             {
-                // The view for the pictures: beside the plasma turret, its muzzle and the line's guns beyond.
+                // The view for the pictures: ahead of the plasma turret and to one side, its muzzle toward the eye.
                 Vector3 gun = v.ToWorld(new N.Vector3(guns[^2].X + 0.5f, guns[^2].Y + 1.5f, guns[^2].Z + 0.5f) * cell);
-                Vector3 eye = gun - ahead * 5f + ahead.Cross(Vector3.Up).Normalized() * 6f + Vector3.Up * 2.5f;
-                View(v, eye, gun + ahead * 1.5f);
+                Vector3 eye = gun + ahead * 7f + ahead.Cross(Vector3.Up).Normalized() * 4.5f + Vector3.Up * 1.0f;
+                View(v, eye, gun + ahead * 0.8f);
             }
             if (_shots != null && builds.Count == 1 && t == builds[0] + 26) Shot("plasma-building.png");
             if (_shots != null && t == 60 * 2 + 25) Shot("line-firing.png");
