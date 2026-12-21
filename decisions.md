@@ -358,6 +358,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 
 ### Factions, trade and people
 
+- **Vharn and Reavers stay unfriendly; violence comes through encounters** (21 Dec, asked whether they should be automatic enemies, then "Or should there be just more opportunities for violent encounters with them?"; told raids, patrols and the war zone): "Yeah I'd say so. We have to be careful that we don't make it frustrating for the player, since losing a big ship is high stakes" Their stances stay as DESIGN.md 17 has them; fights come from raids, patrols, contested salvage and the war zone, tuned so losing a big ship never feels unfair. → F21, F49
 - **Demands**: one rule for tolls, tribute and tithes; the giver chooses what to pay (30 Nov) → §17 "Demands"
 - **Seven signals, no interaction key**: Wave, Yes, No, Trade, Hands up, Threaten, Thumbs up (30 Nov) → §17 "Signals"
 - **Trade token**: precursor fragments, a physical item nothing can make; traders have limited purses; barter by value (13 Nov) → §18 "The trade token"
