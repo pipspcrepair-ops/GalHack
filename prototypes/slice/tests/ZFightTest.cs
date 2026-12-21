@@ -174,6 +174,8 @@ public partial class ZFightTest : Node
         public int Pieces, Bad, Pairs;
         readonly int[] _gaps = new int[4];
         readonly Dictionary<string, int> _by = new();
+        /// <summary>The first piece that fights, its two faces' parts, where and how near (so a failure can be traced from its line alone).</summary>
+        string _first;
 
         public void Add(string piece, List<Coplanar.Face> faces, float reach, Func<int, string> source = null)
         {
@@ -183,6 +185,14 @@ public partial class ZFightTest : Node
             Bad++;
             Pairs += pairs.Count;
             foreach (Coplanar.Pair p in pairs) _gaps[p.Gap < 0.002f ? 0 : p.Gap < 0.005f ? 1 : p.Gap < 0.02f ? 2 : 3]++;
+            if (_first == null)
+            {
+                Coplanar.Pair w = pairs.OrderByDescending(p => p.Area).First();
+                Coplanar.Face f = faces[w.P], g = faces[w.Q];
+                NV3 mid = (f.A + f.B + f.C) / 3f;
+                string Of(Coplanar.Face x) => source?.Invoke(x.Source) ?? $"part {x.Source}";
+                _first = $"{piece}: {Of(f)} and {Of(g)} at ({mid.X:F3}, {mid.Y:F3}, {mid.Z:F3}), {w.Gap * 1000f:F1} mm apart over {w.Area * 1e4f:F1} cm2";
+            }
             if (source == null) _by[piece] = _by.GetValueOrDefault(piece) + pairs.Count;
             else foreach (var (k, n) in Coplanar.BySource(faces, pairs, source)) _by[$"{piece}: {k}"] = _by.GetValueOrDefault($"{piece}: {k}") + n;
         }
@@ -191,7 +201,7 @@ public partial class ZFightTest : Node
         {
             foreach (var kv in _by.OrderByDescending(k => k.Value).Take(10)) GD.Print($"    {kv.Value,6}  {kv.Key}");
             GD.Print($"    by gap: {_gaps[0]} under 2 mm, {_gaps[1]} to 5 mm, {_gaps[2]} to 2 cm, {_gaps[3]} to 5 cm");
-            Check(Pairs == 0, $"no two faces of {what} fight: {Pairs} pairs in {Bad} of {Pieces}");
+            Check(Pairs == 0, $"no two faces of {what} fight: {Pairs} pairs in {Bad} of {Pieces}{(_first == null ? "" : $"; the first, {_first}")}");
         }
     }
 
@@ -382,11 +392,13 @@ public partial class ZFightTest : Node
         if (life == null) { Check(false, "the world has life to draw"); return; }
         var tally = new Tally("the world's people and animals", Depth);
         var bodies = new List<(string Name, IReadOnlyList<Piece> Pieces)>();
+        var people = new List<(string Name, Species Body)>();
         for (int i = 0; i < 20; i++)
         {
             var role = (PersonRole)(i % 10);
             Species p = life.People.Person((ulong)_rng.NextInt64(), role);
             bodies.Add(($"{p.Figure.Folk?.Covering ?? "human"} {role}", HumanBody.Build(p).Pieces));
+            people.Add((bodies[^1].Name, p));
         }
         foreach (Species s in life.Fauna.Species) bodies.Add(($"{s.CommonName} ({s.Rig})", Rig.Create(s, null).Layout.Pieces));
         foreach (var (name, pieces) in bodies)
@@ -411,5 +423,36 @@ public partial class ZFightTest : Node
             }
         }
         tally.Report();
+
+        // A bent joint: the two pieces either side of a knee or an elbow, posed standing, a little bent to crouched, and seated, each on
+        // its bone as drawn. The lower one's end ball turns inside the upper one's (HumanBody.JointInset); at one radius they lay over
+        // each other, nearly face to face at a slight bend, and the shin showed through the thigh as a pale tab on the kneecap (T7.2:
+        // the sleeper in the start bunker's Cryopod 1, its legs tucked 0.3 as off the ground, CharacterModel).
+        var bent = new Tally("people's bent knees and elbows, standing to crouched and seated", Depth);
+        people.Add(("the sleeper", Slice.Player.CharacterModel.Sleeper));
+        foreach (var (name, p) in people)
+            foreach (var (how, sit, crouch) in new[] { ("standing", 0f, 0f), ("tucked 0.15", 0f, 0.15f), ("tucked 0.3", 0f, 0.3f), ("crouched 0.6", 0f, 0.6f), ("crouched", 0f, 1f), ("seated", 1f, 0f) })
+            {
+                var rig = new HumanRig(p);
+                rig.Drive(new Gesture { Sit = sit, Crouch = crouch });
+                IReadOnlyList<Piece> pieces = rig.Layout.Pieces;
+                MeshBuilder.Prepared m = MeshBuilder.Skinning(pieces);
+                foreach (string limb in new[] { "leg0", "leg1", "arm0", "arm1" })
+                {
+                    int up = pieces.ToList().FindIndex(q => q.Name == limb + "u"), low = pieces.ToList().FindIndex(q => q.Name == limb + "l");
+                    if (up < 0 || low < 0) continue;
+                    var faces = new List<Coplanar.Face>();
+                    for (int t = 0; t + 2 < m.I.Length; t += 3)
+                    {
+                        int a = m.I[t], b = m.I[t + 1], c = m.I[t + 2], bone = m.Bones[a * 4];
+                        if (bone != up && bone != low) continue;
+                        Transform3D at = rig.Pose[bone];
+                        Color k = m.C[a];
+                        faces.Add(new Coplanar.Face(N(at * m.V[a]), N(at * m.V[c]), N(at * m.V[b]), NV3.Zero, Coplanar.Look((int)(m.Uv[a].Y * 16f), new NV4(k.R, k.G, k.B, k.A)), bone));
+                    }
+                    bent.Add($"{name}, {how}, {limb}", faces, Coplanar.Reach.Body, bone => pieces[bone].Name);
+                }
+            }
+        bent.Report();
     }
 }
