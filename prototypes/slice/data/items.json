@@ -28,14 +28,18 @@
       "uses": "Gathering ×2.5", "unlock": { "level": 7, "cost": 2, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "plasma-drill", "name": "Plasma drill", "short": "PLASMA", "category": "tool", "rarity": "rare", "mass": 5, "volume": 4, "stack": 1,
       "uses": "Gathering ×5 · wide beam", "unlock": { "level": 12, "cost": 3, "parent": "mining-drill", "tab": "tools" } },
+    // Food spoils (F36): "spoils" gives the s of play it keeps outside a working fridge ("after"; a fridge's "cold" slows it) and what a
+    // stack turns into when that is spent ("into", unit for unit). Raw meat keeps two 24-minute days, a trail ration thirty (designer's
+    // figures, 21 Dec, for the owner to set).
     { "id": "trail-ration", "name": "Trail ration", "short": "RATION", "category": "consumable", "rarity": "common", "mass": 0.4, "volume": 0.5,
+      "spoils": { "after": 43200, "into": "biomass" },
       "uses": "Food", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "patch-kit", "name": "Patch kit", "short": "PATCH", "category": "consumable", "rarity": "common", "mass": 0.3, "volume": 0.5,
       "uses": "Heal · small", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "air-cell", "name": "Air cell", "short": "AIR", "category": "consumable", "rarity": "common", "mass": 1.2, "volume": 1,
       "uses": "+250 suit oxygen", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "meat", "name": "Raw meat", "short": "MEAT", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.5, "volume": 0.5, "stack": 50, "organic": true,
-      "where": "Creatures", "uses": "Food, replicator organics" },
+      "spoils": { "after": 2880, "into": "biomass" }, "where": "Creatures", "uses": "Food, replicator organics" },
     { "id": "hide", "name": "Hide", "short": "HIDE", "category": "raw", "rarity": "common", "source": "harvest", "mass": 1.0, "volume": 1, "stack": 50,
       "where": "Creatures", "uses": "Polymer substitute (later)" },
     { "id": "rare-tissue", "name": "Rare tissue", "short": "TISSUE", "category": "raw", "rarity": "uncommon", "source": "harvest", "mass": 0.2, "volume": 0.2, "stack": 50,

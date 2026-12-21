@@ -99,10 +99,7 @@ public partial class WorldManager
         }
     }
 
-    static void Add(Bill to, Bill from)
-    {
-        foreach (var (id, n) in from) to.Add(id, n);
-    }
+    static void Add(Bill to, Bill from) => to.Add(from); // with their ages
 
     /// <summary>A structure's cabin's key: the structure's ID alone, so it stays with the structure wherever it goes.</summary>
     public Slice.Game.WorldKey CabinKeyOf(Vessel v) => Slice.Game.WorldKey.CabinOf(v.Id);
@@ -163,7 +160,7 @@ public partial class WorldManager
         var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
         w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
         w.Binding.Teleport();
-        w.Storage.AddAll(items.Minus(w.InLockers())); // its lockers came back holding their own (their records'), the rest is its shared storage's
+        w.Storage.AddAll(items.Without(w.InLockers())); // its lockers and fridges came back holding their own (their records'), with their ages; the rest is its shared storage's
         w.Restore(kept.Air, Game.Clock);
         return w;
     }

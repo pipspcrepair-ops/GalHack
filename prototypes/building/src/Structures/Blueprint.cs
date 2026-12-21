@@ -25,8 +25,8 @@ public sealed class BlueprintBlock
     public Breakage? Broke;
     /// <summary>Whose it is (owner=, a locker's sleeper: <see cref="BlockRecord.Owner"/>), 0 when left out (nobody's).</summary>
     public ulong Owner;
-    /// <summary>What it holds of its own (held=id:n,id:n, a locker's contents: <see cref="BlockRecord.Held"/>), null when left out.</summary>
-    public Dictionary<string, int> Held;
+    /// <summary>What it holds of its own (held=id:n,id:n, a locker's or a fridge's contents, an aged one id:n@age: <see cref="BlockRecord.Held"/>), null when left out.</summary>
+    public HeldItems Held;
     public int Line;
 }
 
@@ -227,13 +227,16 @@ public static class Blueprint
             }
             else if (key == "held")
             {
-                proto.Held = new Dictionary<string, int>(StringComparer.Ordinal);
+                proto.Held = new HeldItems();
                 foreach (string pair in v.Split(','))
                 {
                     string[] item = pair.Split(':', 2);
-                    if (item.Length == 2 && item[0].Length > 0 && int.TryParse(item[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0)
-                        proto.Held[item[0]] = proto.Held.GetValueOrDefault(item[0]) + n;
-                    else error($"bad held '{pair}' (item:count, count above 0)");
+                    string[] aged = item.Length == 2 ? item[1].Split('@', 2) : null;
+                    double spent = 0;
+                    if (item.Length == 2 && item[0].Length > 0 && int.TryParse(aged[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0
+                        && (aged.Length == 1 || double.TryParse(aged[1], NumberStyles.Float, CultureInfo.InvariantCulture, out spent) && spent >= 0 && spent < 1))
+                        proto.Held.Add(item[0], n, spent);
+                    else error($"bad held '{pair}' (item:count, count above 0, or item:count@age, its age 0 to 1)");
                 }
             }
             else if (key == "claim")
@@ -324,7 +327,8 @@ public static class Blueprint
             if ((b.Flags & BlockFlags.Broken) != 0 && !type.Breaks) Error($"only a device that does a job breaks, not '{b.Type}'");
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
-            if ((b.Owner != 0 || b.Held != null) && !type.IsLocker) Error($"only a locker takes an owner or holds things of its own, not '{b.Type}'");
+            if (b.Owner != 0 && !type.IsLocker) Error($"only a locker takes an owner, not '{b.Type}'");
+            if (b.Held != null && !type.HoldsOwn) Error($"only a locker or a fridge holds things of its own, not '{b.Type}'");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
@@ -548,7 +552,9 @@ public static class Blueprint
         }
         if (record.Id != 0) sb.Append(" id=").Append(record.Id.ToString("x16", CultureInfo.InvariantCulture));
         if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));
-        if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}:{kv.Value}").ToList() is { Count: > 0 } held)
+        IAged ages = record.Held as IAged;
+        if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                .Select(kv => $"{kv.Key}:{kv.Value}" + (ages?.SpentOf(kv.Key) is > 0 and var age ? "@" + age.ToString("0.######", CultureInfo.InvariantCulture) : "")).ToList() is { Count: > 0 } held)
             sb.Append(" held=").Append(string.Join(",", held));
         if (record.Light is LightSettings light) sb.Append(" light=").Append(light.ToText());
         if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);

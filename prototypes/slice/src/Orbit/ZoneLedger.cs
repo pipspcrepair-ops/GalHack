@@ -82,6 +82,8 @@ public sealed class ZoneLedger
         /// <summary>Its zone's key, field by field: the record's zone id is only this key's <see cref="WorldKey.Record"/>.</summary>
         public WorldKey Zone { get; set; }
         public Dictionary<string, int> Items { get; set; } = new();
+        /// <summary>The ages of its items that have spent any of their shelf life (F36), by id; null for none, as in records made before ages.</summary>
+        public Dictionary<string, double> Spent { get; set; }
         public int Blocks { get; set; }
         public Placing Place { get; set; }
     }
@@ -110,7 +112,12 @@ public sealed class ZoneLedger
     static SaveRecord Make(Holder h)
     {
         var p = new Payload { Name = h.Name, Zone = h.Zone, Blocks = h.Blocks, Place = h.Place };
-        foreach (var (id, n) in h.Items) if (n > 0) p.Items[id] = n;
+        foreach (var (id, n) in h.Items)
+        {
+            if (n <= 0) continue;
+            p.Items[id] = n;
+            if (h.Items.SpentOf(id) is > 0 and double spent) (p.Spent ??= new())[id] = spent;
+        }
         return new SaveRecord
         {
             Id = h.Id, Type = h.Type, ZoneId = h.Zone.Record, ShipId = h.Ship, Owner = h.Claim.Key,
@@ -354,7 +361,7 @@ public sealed class ZoneLedger
             if (p.Place == null) continue;
             if (!Claim.TryParse(r.Owner, out Claim claim)) throw new InvalidDataException($"{r.Id}: its owner '{r.Owner}' names no faction");
             var bill = new Bill();
-            foreach (var (id, n) in p.Items) bill.Add(id, n);
+            foreach (var (id, n) in p.Items) bill.Add(id, n, p.Spent?.GetValueOrDefault(id) ?? 0);
             yield return (r.Id, r.Type, claim, p.Place, bill);
         }
     }

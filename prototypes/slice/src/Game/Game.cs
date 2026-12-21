@@ -796,6 +796,7 @@ public partial class Game : Node3D
             return;
         }
         Clock += dt * ClockScale;
+        AgeStores(dt * ClockScale);
         if (Local.Body.OnBike is HoverBike ridden) Local.Body.Yaw += ridden.LastTurn;
         // Every sleeper's body, suit, a cryopod's heal and how creatures see them; a hold on any but the local one plays out here (theirs takes input).
         foreach (Sleeper s in _sleepers)

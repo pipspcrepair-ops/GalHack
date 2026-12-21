@@ -15,10 +15,13 @@ namespace Slice.Vessels;
 /// A personal locker's contents in play (owner: "personal lockers per player"; DESIGN.md, Storage and logistics): a storage of its
 /// own, its type's SU, outside its structure's one shared storage, so no constructor, replicator, repair or turret draws from it and
 /// the structure's total never counts it; opened as a grid. Its block's record holds it (<see cref="BlockRecord.Held"/>), so it goes
-/// wherever the block goes; read as a record's contents it is what it holds.
+/// wherever the block goes; read as a record's contents it is what it holds, with its stacks' ages (<see cref="IAged"/>). A fridge holds
+/// its things the same way (F36: <see cref="BlockType.HoldsOwn"/>), anyone's to open, its food ageing slower while it works.
 /// </summary>
-public sealed class LockerHold : IEnumerable<KeyValuePair<string, int>>
+public sealed class LockerHold : IEnumerable<KeyValuePair<string, int>>, IAged
 {
+    public double SpentOf(string id) => Storage.SpentOf(id);
+
     public LockerHold(ItemCatalogue items, double su, int[] grid) =>
         Grid = new ItemGrid(new SharedStorage(items, "Locker", su), Math.Max(4, grid[0]), Math.Max(3, grid[1]), growable: true);
 
@@ -46,7 +49,7 @@ public sealed partial class Vessel
     /// <summary>The contents of the locker anchored here, in play (made from its record's the first time); null for no locker.</summary>
     public LockerHold Hold(Int3 anchor)
     {
-        if (!Structure.TryGet(anchor, out Block b) || b.IsFiller || !Structure.TypeOf(b).IsLocker) return null;
+        if (!Structure.TryGet(anchor, out Block b) || b.IsFiller || !Structure.TypeOf(b).HoldsOwn) return null;
         BlockRecord r = Structure.RecordAt(anchor);
         if (r.Held is LockerHold hold) return hold;
         hold = new LockerHold(Zone.Data.Items, Structure.TypeOf(b).Storage, Zone.Data.Rules.Containers.Corpse);
@@ -73,12 +76,12 @@ public sealed partial class Vessel
         SetDown(refused, anchor, owner);
     }
 
-    /// <summary>Everything its lockers hold: its own, never its shared storage's.</summary>
+    /// <summary>Everything its lockers and fridges hold, with its ages: their own, never its shared storage's.</summary>
     public Bill InLockers()
     {
         var all = new Bill();
         foreach (var (cell, b) in Structure.Devices())
-            if (Structure.TypeOf(b).IsLocker && Structure.RecordAt(cell).Held is { } held) all.Add(new Bill(held));
+            if (Structure.TypeOf(b).HoldsOwn && Structure.RecordAt(cell).Held is { } held) all.Add(new Bill(held));
         return all;
     }
 
@@ -97,10 +100,13 @@ public sealed partial class Vessel
         }
         Structure.Dropped.Clear();
         var present = new HashSet<Int3>();
+        _holds.Clear();
         foreach (var (cell, b) in Structure.Devices())
         {
-            if (!Structure.TypeOf(b).IsLocker) continue;
+            if (!Structure.TypeOf(b).HoldsOwn) continue;
             Hold(cell);
+            _holds.Add(cell);
+            if (!Structure.TypeOf(b).IsLocker) continue;
             present.Add(cell);
             if (!_lockerFaces.ContainsKey(cell)) _lockerFaces[cell] = LockerFace.On(this, cell, at);
         }
@@ -108,6 +114,25 @@ public sealed partial class Vessel
         {
             _lockerFaces[gone].QueueFree();
             _lockerFaces.Remove(gone);
+        }
+    }
+
+    /// <summary>Where its blocks that hold things of their own are anchored (its lockers and fridges), as of its last edit.</summary>
+    readonly List<Int3> _holds = new();
+
+    /// <summary>
+    /// Runs its stores' time on by <paramref name="seconds"/> of play (F36): its shared storage's and each locker's at food's own rate,
+    /// each fridge's at its cold while it works (whole, the structure powered), at the full rate while it doesn't.
+    /// </summary>
+    public void Age(double seconds)
+    {
+        Storage.Age(seconds);
+        foreach (Int3 cell in _holds)
+        {
+            if (!Structure.TryGet(cell, out Block b) || Hold(cell) is not LockerHold hold) continue;
+            BlockType type = Structure.TypeOf(b);
+            hold.Storage.Rate = type.Cold > 0 && !b.Broken && Powered ? type.Cold : 1;
+            hold.Storage.Age(seconds);
         }
     }
 
