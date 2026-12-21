@@ -161,7 +161,7 @@ Format: **what** · **devices** · **working** · **abandoned** · **pays** · *
 **Fuel depots.**
 - What: cargo containers holding refined fuel (no fuel tanks, DESIGN.md:1115).
 - Devices: cargo containers T2-T4, fabricators for refining.
-- Abandoned: containers that may blow when broken (decisions.md:368).
+- Abandoned: containers that may blow when broken (decisions.md:369).
 - Pays: fuel. Plays: a fuel stop for the player's craft; a target that blows.
 
 **Refinery yards.**
@@ -202,7 +202,7 @@ Format: **what** · **devices** · **working** · **abandoned** · **pays** · *
 
 **Scanner and comms masts.**
 - Devices: scanners T1-T3 (2.5, 6.25, 15.6 km), comms array, Weather Forecast block. No motion sensors (decisions.md:130).
-- Abandoned: still scanning on solar; turrets on the old alarm (decisions.md:368).
+- Abandoned: still scanning on solar; turrets on the old alarm (decisions.md:369).
 
 **Air volume.**
 - What: Life Support units against the sealed volume.
@@ -318,7 +318,7 @@ The owner (22 Dec): "Since we want variety, perhaps there exists pre-core high t
 | **Weather and terraform engines** | Held weather, green bands | A calm circle in a storm | The storm returned |
 | **Mass drivers, ring stumps, deck cities, linear cities** | see the kept ideas (10.6) | | |
 
-Pre-core machinery that is not a player device (plants, grav nodes, ducts, maglev cars, climbers, engines) is **decorative or salvage**, never a working device. Anything that *works* in a pre-core ruin is a device that exists: generators, capacitors, solar, Life Support, lights, doors, grav lifts, ladders, force field emitters, turrets, scanners, cargo containers. Planning's reading: such devices stand in the ruin as the old fittings (a generator room in the plant hall, Life Support in the plant room, turrets on the old alarm, decisions.md:368).
+Pre-core machinery that is not a player device (plants, grav nodes, ducts, maglev cars, climbers, engines) is **decorative or salvage**, never a working device. Anything that *works* in a pre-core ruin is a device that exists: generators, capacitors, solar, Life Support, lights, doors, grav lifts, ladders, force field emitters, turrets, scanners, cargo containers. Planning's reading: such devices stand in the ruin as the old fittings (a generator room in the plant hall, Life Support in the plant room, turrets on the old alarm, decisions.md:369).
 
 ### 10.3 How it fails: a district at a time
 
@@ -360,12 +360,14 @@ Cross-reference only; the kept section stays intact.
 
 ### 10.7 What a world profile needs
 
-- Today the profile has a pre-collapse tech band (DESIGN.md:370). Proposed: a high band also says its **era**: `pre-core`, `core`, or `both` (core over pre-core, 10.4).
+- Today the profile has a pre-collapse tech band (DESIGN.md:369). Proposed: a high band also says its **era**: `pre-core`, `core`, or `both` (core over pre-core, 10.4).
 - `pre-core` worlds get networks (grids, lines, pipelines, plants) and district failure; `core` worlds get pads, cores and gaps where structures left; `both` gets a core town laid on a pre-core city.
-- The post-collapse band stays separate (DESIGN.md:371): today's factions are core era wherever they are.
+- The post-collapse band stays separate (DESIGN.md:370): today's factions are core era wherever they are.
 - Order: the era is rolled with the band, before infrastructure is planned, because it decides whether networks are laid at all.
 
 ---
+
+**On vacuum worlds** (owner, 22 Dec, decisions.md:368): "I suppose inhabited vacc settlements will be core tech. Uninhabited vacc settlements can be either core tech or pre". A pre-core vacuum colony that lost its plant died with it.
 
 ## 11. What we have today (from the first pass)
 
@@ -786,7 +788,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 
 **Scanner picket** (scanners built)
 - What: scanner blocks on towers in a ring round the city, feeding its turrets.
-- Powered, abandoned: the ring still watches; turrets on the old alarm (decisions.md:368). No motion or proximity sensors (decisions.md:130): only scanner blocks.
+- Powered, abandoned: the ring still watches; turrets on the old alarm (decisions.md:369). No motion or proximity sensors (decisions.md:130): only scanner blocks.
 - Plays: cut the picket's power before you walk in.
 
 **Light lines** (new)
@@ -845,7 +847,7 @@ Mid-tech ruins rot from the ground up: rust, cracks, weeds, floods. **High-tech 
 
 **Seals open.** Force fields drop (decisions.md:220): plaza roofs, gates, sea walls, hangar doors. A field room on a foul world fills with outside air; a wall above the sea lets the sea in.
 
-**Seals hold.** Pressure doors stay shut; vactrain tubes hold vacuum on a breathable world. Doors open by hand (decisions.md:417); behind them may be no air.
+**Seals hold.** Pressure doors stay shut; vactrain tubes hold vacuum on a breathable world. Doors open by hand (decisions.md:418); behind them may be no air.
 
 **Bubbles burst.** Shield districts go one by one. A live bubble beside a dead one.
 
@@ -897,5 +899,5 @@ Squatters in a high-tech ruin (decisions.md:367): they live on the ground deck u
 - **Arcology height:** read as a megastructure (24 rule 7; decisions.md:232), under 1,060 m. Owner may want a figure.
 - **Space elevator past the 1,060 m crossing** (decisions.md:331): the ride ends in a zone change; the cable above is a far model (space-pois.md:2833).
 - **Grav lifts are cheap** (decisions.md:83), so grav lift towers pay little; the pay is in capacitors and generators.
-- **Lockdown** stays the only exception to open doors (decisions.md:418): "seals hold" in section 4 means shut doors that open by hand, with bad air or vacuum behind.
+- **Lockdown** stays the only exception to open doors (decisions.md:419): "seals hold" in section 4 means shut doors that open by hand, with bad air or vacuum behind.
 - No ruling broken: no triggered spawns, no motion sensors, no locks, no written logs; turrets act on the old alarm only (decisions.md:368).
