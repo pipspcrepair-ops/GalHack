@@ -69,6 +69,41 @@ public partial class LoopTest : FocusScene
     /// <summary>A milestone failed: the rest of the loop is not played.</summary>
     bool _stopped;
 
+    /// <summary>The harm god mode spared that would have killed the sleeper in the legs played with it: its cause, where and when (null: none).</summary>
+    string _wouldDie;
+
+    /// <summary>
+    /// The legs about mining and building (a core, a base, a vessel) are played in god mode and judged on their own subject: a body
+    /// that would have died on the way no longer stops them (U1). The body is judged after them by what god mode spared (<see cref="Body"/>),
+    /// so a world that would kill it (the volcanic overheat) still fails, on its own line. The rest are played with it off.
+    /// </summary>
+    static readonly string[] SparedLegs = { nameof(Core), nameof(Base), nameof(Craft) };
+
+    /// <summary>God mode off after the legs played in it, and the body judged by what it spared (<see cref="JudgeBody"/>).</summary>
+    void Body()
+    {
+        if (!_game.Suit.Vitals.Spared) return;
+        Harness.Spare(_game, "the loop's legs about the body (the flight home, the death and the bag) are played without it", false);
+        JudgeBody();
+    }
+
+    /// <summary>The body judged once: as soon as the harm spared would have killed it (so a leg that runs on to the watchdog still says so), or when god mode goes off.</summary>
+    bool _bodyJudged;
+
+    /// <summary>
+    /// The body judged by what god mode spared: it would have lived, above half health and fed, as "the sleeper comes through the
+    /// loop healthy" judges the rest. Once.
+    /// </summary>
+    void JudgeBody()
+    {
+        if (_bodyJudged) return;
+        _bodyJudged = true;
+        SurvivalVitals.Model.Vitals v = _game.Suit.Vitals;
+        double max = _game.Suit.Sim.Data.Vitals.Health.Max, food = v.Food - v.SparedFood, foodMax = _game.Suit.Sim.Data.Vitals.Food.Max;
+        Check(_wouldDie == null && v.WouldBeHealth > max * 0.5 && food > 0,
+            $"the sleeper's body would come through the loop's legs played in god mode: {(_wouldDie == null ? "alive" : $"dead ({_wouldDie})")}, {Math.Max(0, v.WouldBeHealth):F0} health and food {Math.Max(0, food) / foodMax * 100:F0}% without it; {v.SparedHarm.Values.Sum():F0} health of harm spared ({string.Join(", ", v.SparedHarm.Select(k => $"{k.Key} {k.Value:F0}"))}), after {_game.Stats.Seconds / 60:F0} min of play");
+    }
+
     protected override IEnumerable<int> Scenario()
     {
         foreach (int x in Begin(CraftScale, skipIntro: false)) yield return x;
@@ -86,8 +121,16 @@ public partial class LoopTest : FocusScene
             _rescues.Add(r);
             GD.Print($"  (rescued the sleeper at {_game.Stats.Seconds:F0} s: {r.From} -> {r.To}, inside {r.Inside})");
         };
+        _game.Suit.Vitals.WouldHaveDiedOf += kind =>
+        {
+            _wouldDie ??= $"{SurvivalVitals.Model.SurvivalSim.CauseOfDeath(kind)} at {_game.Survivor.WorldFeet}, {_game.Stats.Seconds:F0} s in";
+            JudgeBody();
+        };
         foreach (Func<IEnumerable<int>> part in new Func<IEnumerable<int>>[] { Woke, Out, Core, Base, Craft, Fly, Death })
         {
+            if (SparedLegs.Contains(part.Method.Name) && !_game.Suit.Vitals.Spared)
+                Harness.Spare(_game, "the loop's legs about mining and building (a core, a base, a vessel) are judged on their own subject; the body after them, by what it spared");
+            else if (!SparedLegs.Contains(part.Method.Name)) Body();
             // A step that throws (a widget that isn't there after a step missed) stops its milestone short, as a missed step.
             using IEnumerator<int> steps = part().GetEnumerator();
             while (true)
@@ -110,6 +153,7 @@ public partial class LoopTest : FocusScene
                 break;
             }
         }
+        Body();
         GD.Print($"  level {_game.Progress.Level}, {_game.Progress.Xp} XP; {_game.Stats.Crafted} items crafted, {_game.Builder.Placed} blocks placed, {_game.Tool.OreCells} ore cells dug; {_rescues.Count} rescues of the sleeper; {_game.Stats.Seconds / 60:F1} min of play");
         _game.QueueFree();
         yield return 0;
