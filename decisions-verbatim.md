@@ -720,6 +720,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked which factions get plating styles first (21 Dec): "Whatever order you think." "Should the Vharn and Reavers automatically be out enemies?"
 - Then (21 Dec): "Or should there be just more opportunities for violent encounters with them?" Told raids, patrols, contested salvage and the war zone: "Yeah I'd say so. We have to be careful that we don't make it frustrating for the player, since losing a big ship is high stakes"
 - Then (21 Dec): "But also, losing a big ship is an opportunity for fun, with new goals to reclaim lost big ships"
+- Then (21 Dec): "Well, what's the objective of enemies when they attack your ship in space? What's the 'win' condition for them?"; told Planning's table by faction: "Yes, record that direction."
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
