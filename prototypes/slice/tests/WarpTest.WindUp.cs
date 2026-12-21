@@ -70,7 +70,7 @@ public partial class WarpTest
         }
         double spool = _ship.Power.SpoolSeconds(Spaceflight.WarpDrive);
         Check(t2At != null && bank != null && _ship.Power.Fitted("warp-drive-t2") && _ship.Power.Fitted("warp-drive-t1")
-              && spool == _game.Zone.Data.Power.Drives[Spaceflight.WarpDrive].Spools["warp-drive-t2"] && _ship.Power.CapacityMJ >= _ship.Power.SpoolMJ(Spaceflight.WarpDrive) && _ship.Power.BankMW >= DriveMW(),
+              && spool == _game.Zone.Data.Power.Drives[Spaceflight.WarpDrive].Spools.GetValueOrDefault("warp-drive-t2") && _ship.Power.CapacityMJ >= _ship.Power.SpoolMJ(Spaceflight.WarpDrive) && _ship.Power.BankMW >= DriveMW(),
             $"setup: a T2 warp drive fitted at {t2At} beside the T1, {banks.Count} more capacitors beside them; the wind-up {spool:F0} s ({_ship.Power.CapacityMJ:F0} MJ for its {_ship.Power.SpoolMJ(Spaceflight.WarpDrive):F0}, the bank giving {_ship.Power.BankMW:F0} MW for the drives' {DriveMW():F0})");
         if (t2At == null || bank == null) { PutBack(); _ok = false; _game.Said -= Heard; yield break; }
 
