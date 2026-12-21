@@ -70,7 +70,7 @@ public sealed partial class Staging
             if (b() is { Size: > 0.6 }) { foreach (int x in Frames(dir, "5-touch", n0, 1)) yield return x; n0++; }
             else yield return 0;
         }
-        foreach (int x in Frames(dir, "5-touch", n0, 10)) yield return x;
+        foreach (int x in Frames(dir, "5-touch", n0, 16)) yield return x;
         _game.Zone.Remove(other);
 
         // Switched off: it fades, no white.
