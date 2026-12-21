@@ -705,3 +705,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, told what a settle looks like and that the plasma and artillery turrets are the heavy ones (21 Dec): "Settle on the big ones. No wind up on turrets."
 - Then, the next message (21 Dec): "But, there should be a delay between shots."
 - On lifts, told big lifts would settle (21 Dec): "We don't have lifts though, do we? We have grav lifts but not mechanical ones, right?"; then, told places have lift cars in shafts (on main since 6 Nov): "I didn't know we have mechanical lifts at all! Empyrion certainly didn't have any, only grab shafts"
+- Then, asked whether to keep the lift cars in older places only, replace them with grav lifts, or remove them (21 Dec): "Keep them only only in older places. Do they even work? They can remain dysfunctional if so"
