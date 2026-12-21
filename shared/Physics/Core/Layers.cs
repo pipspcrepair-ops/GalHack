@@ -55,17 +55,23 @@ public static class Layers
     /// <summary>What E opens, takes or works that has no collider of its own to aim at: bags, bodies, caches, doors, a bike's seat, a sealed locker.</summary>
     public const uint Usable = 1u << 24;
 
-    /// <summary>Creatures' hit spheres, living or dead.</summary>
+    /// <summary>Living creatures' hit spheres (the dead are on <see cref="Dead"/>).</summary>
     public const uint Creatures = 1u << 25;
 
-    /// <summary>People's bodies, living or dead.</summary>
+    /// <summary>Living people's bodies (the dead are on <see cref="Dead"/>).</summary>
     public const uint People = 1u << 26;
 
     /// <summary>Plants the tool can cut: the scatter, by its columns.</summary>
     public const uint Plants = 1u << 27;
 
+    /// <summary>
+    /// The dead, creatures' and people's bodies: apart from the living, so a shot passes through the dead to the first living
+    /// thing on its line, wherever it stands (one standing in a big carcass), and taking a body meets the dead past the living.
+    /// </summary>
+    public const uint Dead = 1u << 28;
+
     /// <summary>Every look-target layer.</summary>
-    public const uint Targets = Usable | Creatures | People | Plants;
+    public const uint Targets = Usable | Creatures | People | Plants | Dead;
 
     // ---- Masks: what each kind of body collides with ------------------------------------
 

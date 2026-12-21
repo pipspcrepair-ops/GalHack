@@ -60,8 +60,11 @@ public readonly struct Mask
     /// <summary>Structures' blocks only.</summary>
     public static readonly Mask Hulls = new(Layers.Hull, true);
 
-    /// <summary>Bodies, creatures' and people's, living or dead.</summary>
-    public static readonly Mask Bodies = new(Layers.Creatures | Layers.People, true);
+    /// <summary>The living, creatures and people: what a shot or a blow meets, through the dead.</summary>
+    public static readonly Mask Living = new(Layers.Creatures | Layers.People, true);
+
+    /// <summary>The dead, creatures' and people's bodies: what is taken, past the living.</summary>
+    public static readonly Mask Dead = new(Layers.Dead, true);
 
     /// <summary>Plants the tool cuts.</summary>
     public static readonly Mask Plants = new(Layers.Plants, true);

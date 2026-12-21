@@ -607,14 +607,19 @@ public static partial class Looks
         s.On("-y", "its feet, the meltwater drain").Cut(0.08f, 0.08f, 0.92f, 0.92f, 0.032f).Pad(0.13f, 0.08f, 0.25f, 0.92f, 0.02f, MID).Pad(0.75f, 0.08f, 0.87f, 0.92f, 0.02f, MID).Ring(0.5f, 0.5f, 0.06f, 0.12f, 0.02f, LT);
         s.Box(fOut, baseTop, 0.06f, W - fOut, roof, back, Shell);                                           // back, across the flanks' ends
         s.Recess(new Sheet.Hollow("+z", R(0.13f, 0.25f, 0.79f, 1.85f), 0.02f, Panel, Panel));
+        // To and fro: each run across reaches the far sides of the risers, and each riser stands on the run below and holds up the
+        // one above it, touching, never passing into them.
         Sheet.Rec cold = s.On("-z", "the cold pipe, to and fro, its pump").Cut(0.08f, 0.62f, 0.84f, 1.98f, 0.03f);
+        const float pipe = 0.02f;
         for (int i = 0; i < 9; i++)
         {
             float v = 0.72f + i * 0.145f;
-            cold.Rod(true, v, 0.028f, 0.02f, 0.16f, 0.76f, LT);
-            if (i < 8) cold.Rod(false, i % 2 == 0 ? 0.76f : 0.16f, 0.028f, 0.02f, v - 0.02f, v + 0.165f, LT);
+            cold.Rod(true, v, 0.028f, pipe, 0.16f - pipe, 0.76f + pipe, LT);
+            if (i < 8) cold.Rod(false, i % 2 == 0 ? 0.76f : 0.16f, 0.028f, pipe, v + pipe, v + 0.145f - pipe, LT);
         }
-        s.On("-z").Cut(0.08f, 0.1f, 0.84f, 0.54f, 0.03f).Stand(Octagon(0.18f, 0.18f, 0.56f, 0.46f, 0.1f), DK, false, 0.012f).Disc(0.37f, 0.32f, 0.09f, 0.02f, MID).Pad(0.56f, 0.28f, 0.74f, 0.36f, 0.01f, MID).Disc(0.72f, 0.32f, 0.06f, 0.02f, LT);
+        // Its pump: a motor in a low collar, its inside the motor's own outline, so the two touch and neither passes into the other; a
+        // bracket from the collar to the pump's head, butting against each.
+        s.On("-z").Cut(0.08f, 0.1f, 0.84f, 0.54f, 0.03f).Ring(0.37f, 0.32f, 0.09f, 0.14f, 0.012f, DK, 16).Disc(0.37f, 0.32f, 0.09f, 0.02f, MID, 16).Pad(0.51f, 0.28f, 0.66f, 0.36f, 0.01f, MID).Disc(0.72f, 0.32f, 0.06f, 0.02f, LT);
         foreach (var (x0, x1, face) in new[] { (fOut, fIn, "-x"), (W - fIn, W - fOut, "+x") })            // starboard flank, port flank
         {
             s.Box(x0, baseTop, back, x1, roof, 0.95f, Shell); s.On(face, "its two sunk panels");

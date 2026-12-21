@@ -26,7 +26,7 @@ public static class Carcass
         float at = 0f;
         for (int k = 0; k < 4 && at < reach; k++)
         {
-            if (!zone.Look(from + dir * at, dir, reach - at, Mask.Bodies, out LookHit b)) return null;
+            if (!zone.Look(from + dir * at, dir, reach - at, Mask.Dead, out LookHit b)) return null;
             if (b.Thing is Creature { Dead: true } c && c.Species.Id != CharacterModel.Sleeper.Id || b.Thing is Town.Person { Dead: true }) return b.Thing;
             at += b.Distance + 0.5f;
         }

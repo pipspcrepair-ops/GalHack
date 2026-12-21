@@ -398,15 +398,16 @@ public partial class PoiPlaces : ILookTargets
     public override void _EnterTree() => WorldQuery.Of(this).Add(this);
     public override void _ExitTree() => WorldQuery.Of(this).Remove(this);
 
-    /// <summary>The townsperson a look meets first within reach, living or a body, in any standing place.</summary>
+    /// <summary>The townsperson a look meets first within reach, of the living (<see cref="GalHack.Physics.Layers.People"/>) or the dead, in any standing place.</summary>
     bool ILookTargets.Along(uint layers, Vector3 eye, Vector3 dir, float reach, out LookTarget hit)
     {
         hit = default;
-        if ((layers & GalHack.Physics.Layers.People) == 0) return false;
+        bool living = (layers & GalHack.Physics.Layers.People) != 0, dead = (layers & GalHack.Physics.Layers.Dead) != 0;
+        if (!living && !dead) return false;
         Town.Person best = null;
         foreach (Town t in Towns)
         {
-            Town.Person q = t.Along(eye, dir, reach, out float d);
+            Town.Person q = t.Along(eye, dir, reach, out float d, living, dead);
             if (q == null) continue;
             best = q;
             reach = d;

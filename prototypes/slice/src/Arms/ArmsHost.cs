@@ -424,11 +424,11 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             hit = new ShotHit { Kind = HitKind.Shield, Thing = shielded, CellX = bubble.Cell.X, CellY = bubble.Cell.Y, CellZ = bubble.Cell.Z, Point = (a + dir * sd).ToNumerics() + sn * 0.02f, Normal = sn, Distance = sd };
         }
 
-        // A creature or a person: the one a pierce just went through, or a body, is looked past.
+        // A living creature or person (the dead aren't looked for: a shot passes through them); the one a pierce just went through is looked past.
         float offset = 0f;
         for (int k = 0; k < 6 && offset < best; k++)
         {
-            if (!Zone.Look(a + dir * offset, dir, best - offset, Mask.Bodies, out LookHit body)) break;
+            if (!Zone.Look(a + dir * offset, dir, best - offset, Mask.Living, out LookHit body)) break;
             float bd = offset + body.Distance;
             if (body.Thing is Creature c && !c.Dead && c != ignore)
             {
