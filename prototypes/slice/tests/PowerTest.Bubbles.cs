@@ -327,13 +327,13 @@ public partial class PowerTest
     ShieldShards Shards => _game.Zone.Shields.Shards;
 
     /// <summary>
-    /// Ten bubbles frying in the same second, one every six frames, four times over: the shards show the latest <see cref="ShieldShards.Most"/>
+    /// Ten bubbles frying in the same second, one every four frames, four times over: the shards show the latest <see cref="ShieldShards.Most"/>
     /// bursts, from one mesh, and are gone, the mesh freed, soon after each; the shards' own update is timed over every frame they fly
     /// (PLANNING's proof, 21 Dec: at most 0.5 ms at the 99th percentile with ten frying in the same second).
     /// </summary>
     IEnumerable<int> ManyBursts(Vector3 site, string T1)
     {
-        const int Count = 10, Rounds = 4, Apart = 6;
+        const int Count = 10, Rounds = 4, Apart = 4; // (nine alive at once at 0.6 s each, one past the eight shown, so the oldest makes way)
         var keels = new List<Vessel>();
         for (int i = 0; i < Count; i++) keels.Add(Keel(_game, site + new Vector3((i % 4 - 1.5f) * 34f, 0f, 50f + i / 4 * 34f), 8, (T1, 4)));
         var own = new List<double>();
