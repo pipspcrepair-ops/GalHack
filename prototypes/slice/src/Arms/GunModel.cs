@@ -43,16 +43,59 @@ public static class GunModel
     /// <summary>The gun inside a held model's root, or null.</summary>
     public static Built Of(Node3D root) => root != null && _byRoot.TryGetValue(root, out Built b) ? b : null;
 
-    /// <summary>A weapon's model hung on someone else's hand or mount (a node named "Weapon" under it, placed there).</summary>
+    /// <summary>
+    /// A weapon's model hung on someone else's hand or mount (a node named "Weapon" under it, placed there): a copy of its
+    /// weapon's one hung model (<see cref="Hung"/>), sharing its meshes and materials. A hung gun's glows are its weapon's,
+    /// the same on every copy (only the held gun's rings light by stage: <see cref="Held"/>).
+    /// </summary>
     public static Built Hang(Node3D on, WeaponDef def, Transform3D at)
     {
-        Built b = Build(def);
-        Slice.Player.HeldFinish.Merge(b.Root); // one draw, not one a part: a town has dozens of these in hand
+        HungLook look = Hung(def);
+        var b = new Built { Root = new Node3D { Name = def.Id }, Id = look.Id, Spec = look.Spec };
+        foreach (var (name, mesh, material, place, cast) in look.Parts)
+            b.Root.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, Transform = place, CastShadow = cast });
+        b.Muzzle = new Node3D { Name = "Muzzle", Position = look.Muzzle };
+        b.Root.AddChild(b.Muzzle);
+        b.Rings.AddRange(look.Rings);
+        b.Glows.AddRange(look.Glows);
         var hold = new Node3D { Name = "Weapon", Transform = at };
         hold.AddChild(b.Root);
         on.AddChild(hold);
         _byRoot.AddOrUpdate(hold, b);
         return b;
+    }
+
+    /// <summary>A weapon's hung model as made once: its drawn parts (the worn ones merged into one), where its muzzle is, and its glowing materials.</summary>
+    sealed record HungLook(string Id, GunModelSpec Spec, List<(string Name, Mesh Mesh, Material Material, Transform3D At, GeometryInstance3D.ShadowCastingSetting Cast)> Parts,
+        Vector3 Muzzle, List<ShaderMaterial> Rings, List<ShaderMaterial> Glows);
+
+    static readonly ConditionalWeakTable<WeaponDef, HungLook> _hung = new(); // (a world's own weapon table is its own rows: by the row, not its id)
+
+    /// <summary>
+    /// A weapon's hung model, made once (its parts cut and merged into one draw: a town has dozens of these in hand), its meshes
+    /// and materials shared by every hand it is hung on. Making one took 7 to 8 ms, and a building's people came into view
+    /// five at a time (T4.10). Only what it is made of is kept, never its nodes.
+    /// </summary>
+    static HungLook Hung(WeaponDef def)
+    {
+        if (_hung.TryGetValue(def, out HungLook look)) return look;
+        Built one = Build(def);
+        Slice.Player.HeldFinish.Merge(one.Root);
+        var parts = new List<(string, Mesh, Material, Transform3D, GeometryInstance3D.ShadowCastingSetting)>();
+        foreach (Node n in one.Root.GetChildren())
+            if (n is MeshInstance3D mi && !mi.IsQueuedForDeletion()) parts.Add((mi.Name, mi.Mesh, mi.MaterialOverride, mi.Transform, mi.CastShadow));
+        look = new HungLook(one.Id, one.Spec, parts, one.Muzzle.Position, one.Rings, one.Glows);
+        one.Root.Free();
+        _hung.AddOrUpdate(def, look);
+        return look;
+    }
+
+    /// <summary>A weapon made ready to hang while a world loads, not as its first carrier comes into view; false when it already was.</summary>
+    public static bool ReadyToHang(WeaponDef def)
+    {
+        if (_hung.TryGetValue(def, out _)) return false;
+        Hung(def);
+        return true;
     }
 
     /// <summary>A held gun's life in the hand: charge rings lit by stage, and a reload dips it out of line and back.</summary>
