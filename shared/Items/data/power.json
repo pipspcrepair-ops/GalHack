@@ -39,8 +39,8 @@
 //   shield      each generator's bubble takes hits from outside it before what is inside it. By block: its hit points and recharge per
 //               second at full power, following volume by tier like every output. It refills under fire or not, burning dribbles of
 //               fold crystal from core storage only while it recharges (crystal per hit point, owner 15 Nov;
-//               "recharging only is fine"). shieldReach is the bubble's half length, m, along the craft; across, its half width and
-//               half height over that; grow, the seconds it takes to reach its size once it comes up. Switched off or unpowered, it is down. A hit that
+//               "recharging only is fine"). shieldReach is a sphere's radius, m, and an oval's half length along its long axis (the
+//               generator's setting, owner 21 Dec); across, an oval's half width and half height over that; grow, the seconds it takes to reach its size once it comes up. Switched off or unpowered, it is down. A hit that
 //               takes it to nothing breaks its generator: dead until it is repaired to full. Empyrion's small shield
 //               generator, 4,000 points and 500 a second over two cells, read per cell for T1 (2x1x2): 8,000 and 1,000.
 //   send        a teleporter's send: paid once, at the moment of sending, off the sending structure's bank, its block's

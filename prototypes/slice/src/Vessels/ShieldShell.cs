@@ -6,13 +6,21 @@ namespace Slice.Vessels;
 
 /// <summary>
 /// One shield bubble as seen (design section 15): a clear pinkish purple shell (owner, 14 Dec), faint face on and stronger at its rim,
-/// the size the bubble stops shots at. It grows out of its generator with it, brighter while it grows; ripples run out from each hit;
-/// and it fades when the bubble goes. One mesh and a generated shader.
+/// the size the bubble stops shots at. It grows out of its generator with it, brighter while it grows; ripples run out from each hit; it
+/// thins as its health drains (owner, 21 Dec: "The opacity of the shield reflects its bubbles health"); when it bursts it flashes white
+/// and is gone, with a weird glass shattering (owner, 21 Dec: "we want it frying to be obvious"); switched off or without power it fades.
+/// One mesh and a generated shader.
 /// </summary>
 public partial class ShieldShell : MeshInstance3D
 {
     const int Ripples = 4;
     const float Life = 0.9f, Fade = 0.35f;
+
+    /// <summary>How long a burst bubble shows white before it is gone, seconds.</summary>
+    public const float Flash = 0.12f;
+
+    /// <summary>How much of its look a bubble keeps at no health: a near-empty one is faint, never quite unseen.</summary>
+    const float Least = 0.12f;
 
     const string Code = @"
 shader_type spatial;
@@ -24,6 +32,8 @@ uniform float life = 0.9;
 uniform vec3 half_size = vec3(1.0);
 uniform float shown = 1.0;
 uniform float growing = 0.0;
+uniform float health = 1.0;
+uniform float flash = 0.0;
 varying vec3 at;
 void vertex() { at = VERTEX * half_size; }
 void fragment() {
@@ -37,15 +47,15 @@ void fragment() {
         glow += (ring * 0.6 + core) * (1.0 - t) * (1.0 - t);
     }
     float rim = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 3.0);
-    ALBEDO = mix(tint.rgb, vec3(1.0, 0.85, 1.0), clamp(glow * 0.4, 0.0, 0.6));
-    ALPHA = clamp((0.035 + 0.3 * rim) * (1.0 + 1.5 * growing) + glow * 0.6, 0.0, 0.9) * shown;
+    ALBEDO = mix(mix(tint.rgb, vec3(1.0, 0.85, 1.0), clamp(glow * 0.4, 0.0, 0.6)), vec3(1.0), flash);
+    ALPHA = mix(clamp((0.035 + 0.3 * rim) * (1.0 + 1.5 * growing) * health + glow * 0.6, 0.0, 0.9) * shown, 0.55 + 0.35 * rim, flash);
 }";
 
     static Shader _shader;
     readonly Vector3[] _hits = new Vector3[Ripples];
     readonly float[] _ages = new float[Ripples];
     int _next;
-    float _shown;
+    float _shown, _flash = -1f;
     ShaderMaterial _material;
     Vessel _vessel;
 
@@ -98,9 +108,30 @@ void fragment() {
         }
     }
 
+    /// <summary>It burst and shows white now (tests).</summary>
+    public bool Flashing => _flash >= 0f;
+
+    /// <summary>Its look's share kept for its health now, <see cref="Least"/> to 1 (tests).</summary>
+    public float Opacity => Least + (1f - Least) * (float)Bubble.Health;
+
     public override void _Process(double delta)
     {
-        bool up = Bubble.Up && _vessel.Power.ShieldsOn;
+        if (Bubble.Fried)
+        {
+            // Burst: white at once, then gone, no fade.
+            if (_flash < 0f)
+            {
+                _flash = 0f;
+                _vessel.Zone.Arms.Sounds.Play(GalHack.Arms.CombatSound.Shatter, GlobalPosition, 0.92f + 0.16f * ((Bubble.Cell.X * 7 + Bubble.Cell.Y * 13 + Bubble.Cell.Z * 29) & 15) / 15f, 2f, loud: true);
+                _material.SetShaderParameter("flash", 1f);
+                Push();
+                return;
+            }
+            _flash += (float)delta;
+            if (_flash >= Flash) QueueFree(); // the next time it comes up it has a new one
+            return;
+        }
+        bool up = Bubble.Up && _vessel.Power.ShieldsOn && _vessel.Power.BubbleAt(Bubble.Cell) == Bubble; // (one reshaped is grown again, a new bubble)
         _shown = Mathf.MoveToward(_shown, up ? 1f : 0f, (float)delta / Fade);
         for (int i = 0; i < Ripples; i++) _ages[i] = Mathf.Min(Life, _ages[i] + (float)delta);
         if (!up && _shown <= 0f)
@@ -127,5 +158,6 @@ void fragment() {
         _material.SetShaderParameter("ages", _ages);
         _material.SetShaderParameter("shown", _shown);
         _material.SetShaderParameter("growing", 1f - (float)Bubble.Grown);
+        _material.SetShaderParameter("health", Opacity);
     }
 }

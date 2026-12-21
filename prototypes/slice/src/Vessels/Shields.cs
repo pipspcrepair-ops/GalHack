@@ -12,7 +12,8 @@ public enum ShieldsPassed { None, Ours, All }
 
 /// <summary>
 /// The shield bubbles up in one world, every structure's alike (F32): what crosses one from outside is that bubble's to take, what
-/// starts inside goes out free, and bubbles whose edges meet fry generators. Crashes and bodies pass them.
+/// starts inside goes out free (owner, 21 Dec: "shots through shields are one way - outgoing passes but incoming doesn't"), a blast
+/// outside one harms nothing inside it, and bubbles that touch both burst. Crashes and bodies pass them.
 /// </summary>
 public sealed class Shields
 {
@@ -24,10 +25,15 @@ public sealed class Shields
     /// <summary>A bubble where it stands in its world now.</summary>
     public static Ovaloid At(Vessel v, ShieldBubble b) => new(v.Body.ToParent(b.Centre), v.Body.Rotation, b.Half);
 
+    /// <summary>A bubble where it stands, at its full size.</summary>
+    static Ovaloid Whole(Vessel v, ShieldBubble b) => new(v.Body.ToParent(b.Centre), v.Body.Rotation, b.Full);
+
     /// <summary>
-    /// After its structures' power, once a tick: where two bubbles' edges meet, on one structure or two, one still growing fries and
-    /// one that stands whole does not (owner, 14 Dec: "the shield unit fries"); two growing, or two whole brought together, both fry
-    /// (owner, 12 Nov). And each one up has its shell to be seen by.
+    /// After its structures' power, once a tick: two bubbles that touch, on one structure or two, growing or standing, both burst, both
+    /// generators fried (owner, 21 Dec: "It's only when the bubbles touch, both would burst a break the shields"). A bubble inside a
+    /// bubble is safe ("A bubble inside a bubble is safe"): two that at their full sizes lie one wholly inside the other never burst,
+    /// whichever comes up first or grows through the other, as a carrier's round a docked craft's does when both come back after a
+    /// brownout. And each one up has its shell to be seen by.
     /// </summary>
     public void Tick()
     {
@@ -42,15 +48,12 @@ public sealed class Shields
                 ShellOf(v, b);
             }
         }
-        System.Span<bool> young = _up.Count <= 64 ? stackalloc bool[_up.Count] : new bool[_up.Count];
-        for (int i = 0; i < _up.Count; i++) young[i] = _up[i].Bubble.Grown < 1;
         for (int i = 0; i < _up.Count; i++)
             for (int j = i + 1; j < _up.Count; j++)
             {
-                if (!_up[i].At.Meets(_up[j].At)) continue;
-                bool first = young[i], second = young[j];
-                if (first || !second) _up[i].Vessel.Hits.Fry(_up[i].Bubble);
-                if (second || !first) _up[j].Vessel.Hits.Fry(_up[j].Bubble);
+                if (!_up[i].At.Meets(_up[j].At) || Whole(_up[i].Vessel, _up[i].Bubble).Nested(Whole(_up[j].Vessel, _up[j].Bubble))) continue;
+                _up[i].Vessel.Hits.Fry(_up[i].Bubble);
+                _up[j].Vessel.Hits.Fry(_up[j].Bubble);
             }
     }
 
@@ -92,6 +95,23 @@ public sealed class Shields
         return v.Shells[b] = ShieldShell.On(v, b);
     }
 
+    readonly List<Ovaloid> _burst = new();
+    long _burstTick = -1;
+
+    /// <summary>
+    /// A bubble burst by a hit this tick, as it stood: a blast this tick outside it harms nothing inside it all the same, as when a rocket's
+    /// own strike bursts the bubble it then goes off on.
+    /// </summary>
+    public void Burst(in Ovaloid stood)
+    {
+        if (_burstTick != _zone.Tick)
+        {
+            _burstTick = _zone.Tick;
+            _burst.Clear();
+        }
+        _burst.Add(stood);
+    }
+
     (long Tick, N.Vector3 At) _bolt = (-1, default);
     BlastCover _boltCover;
 
@@ -106,7 +126,11 @@ public sealed class Shields
     /// <summary>How far up lightning comes from, m: over any bubble.</summary>
     const float Sky = 1000f;
 
-    /// <summary>A blast a point gives off, as its world's bubbles leave it: each it reaches from outside takes it, the widest first, and covers what is inside.</summary>
+    /// <summary>
+    /// A blast a point gives off, as its world's bubbles leave it: each it reaches from outside takes it, the widest first, and nothing of it
+    /// reaches what is inside, whatever is left of the bubble, even one it bursts (owner, 21 Dec: "Incoming shots with a blast radius do not
+    /// damage anything inside the shield when exploding on the outside of the shield").
+    /// </summary>
     /// <param name="from">Where it came from, if not from its own middle (lightning: the sky).</param>
     public BlastCover Blast(N.Vector3 point, float radius, float amount, N.Vector3? from = null)
     {
@@ -117,17 +141,23 @@ public sealed class Shields
             if (v.Power.ShieldUp && GodotObject.IsInstanceValid(v.Node))
                 foreach (ShieldBubble b in v.Power.Bubbles)
                     if (b.Up) _up.Add((v, b, At(v, b)));
-        _up.Sort((a, b) => b.At.Half.Z.CompareTo(a.At.Half.Z));
+        _up.Sort((a, b) => Widest(b.At).CompareTo(Widest(a.At)));
         foreach (var (v, b, at) in _up)
         {
             if (at.Holds(from ?? point) || at.Away(point) >= radius) continue;
             float met = amount * cover.Share(at.Centre);
             if (met <= 0f) continue;
-            float left = v.Hits.Absorb(b, met, point);
-            cover.Add(at, left / met);
+            v.Hits.Absorb(b, met, point);
+            cover.Add(at, 0f);
         }
+        if (_burstTick == _zone.Tick)
+            foreach (Ovaloid at in _burst)
+                if (!at.Holds(from ?? point) && at.Away(point) < radius) cover.Add(at, 0f);
         return cover;
     }
+
+    /// <summary>The widest half length of a bubble.</summary>
+    static float Widest(in Ovaloid at) => System.MathF.Max(at.Half.X, System.MathF.Max(at.Half.Y, at.Half.Z));
 }
 
 /// <summary>The bubbles that took a blast, as they stood: the share of it left for what is inside each.</summary>

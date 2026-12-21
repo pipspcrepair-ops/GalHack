@@ -88,7 +88,7 @@ public sealed partial class StructurePower
     /// <summary>A bubble gone and its generator broken with it, until it is repaired: shot to nothing, or its edge met another's.</summary>
     public void Fry(ShieldBubble b)
     {
-        (b.Hp, b.Grown) = (0, 0);
+        (b.Hp, b.Grown, b.Fried) = (0, 0, true);
         _s.Break(b.Cell);
     }
 
@@ -109,7 +109,11 @@ public sealed partial class StructurePower
         while (_foldOwed >= 1 && _storage.Remove(_rules.ShieldFuel, 1) > 0) _foldOwed -= 1;
     }
 
-    /// <summary>The working generators' bubbles again when the build changes: one that still stands where it did keeps its bubble as it is.</summary>
+    /// <summary>
+    /// The working generators' bubbles again when the build changes: one that still stands where it did, set as it was, keeps its bubble as
+    /// it is. One set to another shape keeps its hit points and grows out again from its generator in its new shape (owner, 21 Dec: the
+    /// shape is the generator's setting); every other bubble no longer there is gone (down, not burst).
+    /// </summary>
     void RefreshShields(List<(Int3 Cell, Block Block, ShieldBlock Figures)> generators)
     {
         ShieldBubble[] old = _bubbles;
@@ -118,9 +122,25 @@ public sealed partial class StructurePower
         {
             var (cell, block, figures) = generators[i];
             Vector3 centre = _s.CentreOf(cell, block) * _s.Grid.CellSize;
-            _bubbles[i] = Array.Find(old, o => o.Cell == cell && o.Block == figures && o.Centre == centre) ?? new ShieldBubble(cell, figures, centre, _rules.ShieldAcross);
+            ShieldShape shape = _s.RecordAt(cell).Shield ?? ShieldShape.Sphere;
+            ShieldBubble was = Array.Find(old, o => o.Cell == cell && o.Block == figures && o.Centre == centre);
+            if (was != null && was.Shape == shape) _bubbles[i] = was;
+            else _bubbles[i] = new ShieldBubble(cell, figures, centre, _rules.ShieldAcross, shape) { Hp = was?.Hp ?? 0 };
         }
+        foreach (ShieldBubble o in old)
+            if (Array.IndexOf(_bubbles, o) < 0 && !o.Fried) (o.Hp, o.Grown) = (0, 0);
     }
+
+    /// <summary>Sets the shape of the bubble of the generator at an anchor cell; one up grows out again in it. False if it is no shield generator.</summary>
+    public bool SetShape(Int3 cell, ShieldShape shape)
+    {
+        if (!_s.TryGet(cell, out Block b) || b.IsFiller || _s.TypeOf(b).Function != "shield") return false;
+        _s.SetRecord(cell, _s.RecordAt(cell) with { Shield = shape });
+        return true;
+    }
+
+    /// <summary>The shape the generator at an anchor cell is set to.</summary>
+    public ShieldShape ShapeAt(Int3 cell) => _s.RecordAt(cell).Shield ?? ShieldShape.Sphere;
 
     // ---- Drives ---------------------------------------------------------------------------------
 

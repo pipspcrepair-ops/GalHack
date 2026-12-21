@@ -10,7 +10,7 @@ public enum VoiceKind { Report, Mechanism, Reload, Impact, Stage, Hold }
 /// swing's whoosh, a round cracking past and a slower one whizzing by, and the player's own hit
 /// and kill confirmed.
 /// </summary>
-public enum CombatSound { Flesh, Blow, Whoosh, Crack, Whiz, Confirm, Kill, Crackle, Thunder, Mend }
+public enum CombatSound { Flesh, Blow, Whoosh, Crack, Whiz, Confirm, Kill, Crackle, Thunder, Mend, Shatter }
 
 /// <summary>
 /// Every gun's sounds, synthesised from its parts at load: no files. What a gun is sets how it
@@ -236,10 +236,46 @@ public static class GunVoice
             // The repair cone: a soft shimmer, two gentle tones rising over a breath of air.
             CombatSound.Mend => Render(0.4f, (time, i) => MathF.Sin(MathF.PI * time / 0.4f)
                 * ((MathF.Sin(MathF.Tau * (520f + 140f * time) * time) + 0.6f * MathF.Sin(MathF.Tau * (780f + 210f * time) * time)) * 0.35f + n.Band(i, 2400f, 0.2f) * 0.08f)),
+            // A shield bubble bursting: weird glass shattering (owner, 21 Dec: "perhaps accompanied with a sound effect like weird glass
+            // shattering"), made here: a hard crack, a fall of glass shards ringing at their own high pitches, and under them a glassy
+            // tone sliding down through a slow warble.
+            CombatSound.Shatter => Shatter(n),
             // Your kill: a heavier thud and a two-tone ring.
             _ => Render(0.5f, (time, i) => MathF.Sin(MathF.Tau * (95f - 70f * time) * time) * MathF.Exp(-time * 14f)
                 + (MathF.Sin(MathF.Tau * 880f * time) + 0.7f * MathF.Sin(MathF.Tau * 1320f * time)) * 0.25f * MathF.Exp(-time * 7f) * MathF.Min(1f, time * 300f)),
         };
+    }
+
+    static float[] Shatter(Noise n)
+    {
+        const int Shards = 28;
+        var at = new float[Shards];
+        var pitch = new float[Shards];
+        var fade = new float[Shards];
+        var loud = new float[Shards];
+        for (int k = 0; k < Shards; k++)
+        {
+            float u = n.Next();
+            at[k] = 0.004f + 0.65f * u * u; // most fall at once, the last ones tinkle on
+            pitch[k] = 2300f + 5200f * n.Next();
+            fade[k] = 22f + 45f * n.Next();
+            loud[k] = 0.25f + 0.45f * n.Next() * (1f - u * 0.6f);
+        }
+        float tone = 0f;
+        return Render(1.3f, (time, i) =>
+        {
+            float s = MathF.Exp(-time * 90f) * n.High(i, 0.93f) * 1.5f; // the break
+            for (int k = 0; k < Shards; k++)
+            {
+                float t = time - at[k];
+                if (t < 0f || t > 0.25f) continue;
+                float ring = MathF.Sin(MathF.Tau * pitch[k] * t) + 0.5f * MathF.Sin(MathF.Tau * pitch[k] * 2.76f * t); // glass rings out of tune with itself
+                s += ring * MathF.Exp(-t * fade[k]) * MathF.Min(1f, t * 4000f) * loud[k];
+            }
+            tone += (1900f * MathF.Exp(-time * 1.6f) + 380f) / Rate;
+            s += MathF.Sin(MathF.Tau * tone) * (0.55f + 0.45f * MathF.Sin(MathF.Tau * 23f * time)) * MathF.Exp(-time * 2.6f) * MathF.Min(1f, time * 30f) * 0.45f; // the weird part
+            return s + n.Band(i, 5200f, 0.3f) * MathF.Exp(-time * 6f) * 0.2f;
+        });
     }
 
     // ---- Building blocks ---------------------------------------------------------------------
