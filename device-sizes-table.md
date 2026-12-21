@@ -140,8 +140,8 @@ Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | AU reach | Per cell | Today |
 |---|---|---|---|---|---|---|---|
-| T1 | 3×2×5 | 30 | 11.9 | 16 | 10 | 0.333 | 3×2×5, 11.9 t, 0.1, no reach |
-| T2 | 3×3×6 | 54 | 19.3 | 54 | 25 | 0.463 | — |
+| T1 | 3×2×5 | 30 | 11.9 | 16 | 15 | 0.5 | 3×2×5, 11.9 t, 0.1, no reach |
+| T2 | 3×3×6 | 54 | 19.3 | 54 | 37.5 | 0.694 | — |
 
 #### Fold drive
 
@@ -270,7 +270,7 @@ One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands i
 - **Cargo containers:** every tier grows. T1 holds 2,000 SU at 1×1×2; T4 holds 156,250 SU at 4×4×5.
 - **Fabricator:** T1 goes from 1 cell to 2×2×2, T2 is 3×3×3 and T3 4×4×4.
 - **Fold drive:** T1 shrinks to 3×3×3 and T2 is 6×6×6, its reach rising from 60 to 75 LY.
-- **Warp drive:** gets a reach (T1 10 AU) and a T2 (3×3×6, 25 AU), shortened from Empyrion's 15 and 37.5, the ×2.5 kept (owner, 21 Dec; figures settled by Planning from the measure, T7.34).
+- **Warp drive:** gets a reach (15 AU) and a T2 (3×3×6, 37.5 AU); not shortened after all: the tiers differ by wind-up instead (owner, 21 Dec: "No, I disagree with this as it effects system generation. I think the difference should be in the wind-up timer on a warp"; T7.34).
 - **Scanners:** take sizes 1×1×1, 3×2×1 and 3×3×1, and their ranges become 2.5, 6.25 and 15.6 km.
 - **Shield generators:** T1 grows from 1×1×2 to 2×1×2 at 8,000 hp; T3 is 4×3×4 at 150,000.
 - **Hover plates:** T2 stays 2×1×2 at 1,600 kN; T3 is 3×1×3 at 4,500 kN.
@@ -290,6 +290,6 @@ Planning set these from the first draft's proposals (11 Dec); Q numbers are that
 6. **Harvester:** the owner's tiers (12 Dec).
 7. **Deconstructor:** fixed at 2×2×2.
 8. **Tier counts:** thrusters 5, generators 4, cargo containers 4, capacitors 4, fabricators 3, shields 3, hover plates 3, gyros 3, scanners 3, solar 3, drills 3, harvesters 3, comms 3, warp drive 2, fold drive 2; landing gear one tier with styles.
-9. **Warp drive reach:** T1 10 AU, T2 25 AU (owner, 21 Dec: shortened from Empyrion's 15 and 37.5, the ×2.5 kept; figures settled by Planning (designer's measure, 21 Dec: GalaxyTest, first 1,000 systems of 3 fresh galaxies and the 300 brightest stars of one; the farthest world from its star at most 9.8 AU, the widest system about 19.6 AU, the generator's last outer slot capping it): a T1 reaches every world of an ordinary system from its star, a star being a warp destination, and takes a wide one in hops; a T2 crosses the widest in one; T7.34).
+9. **Warp drive reach:** T1 15 AU, from Empyrion's small-ship warp drive; T2 37.5 AU. Not shortened: a T2 differs by its wind-up, not its reach (owner, 21 Dec: "No, I disagree with this as it effects system generation. I think the difference should be in the wind-up timer on a warp"; figures open, T7.34).
 
 The owner's rulings of 11 and 12 Dec settled the rest: flat parts stay flat (Q3), and on 12 Dec every ladder's sizes, output following volume, weapons shaped per weapon, landing gear as one tier of styles, seats and benches, and no cockpits.

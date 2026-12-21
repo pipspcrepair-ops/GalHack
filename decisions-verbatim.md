@@ -683,6 +683,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On daylight cast into rooms (21 Dec, asked whether the designer's plan is good to build): "I thought we had this already. Yes, of course."
 - On spotlight beams without air (21 Dec, asked whether to hide the faint beam where there is no air): "Agreed, but you still see where the beams light up."
 - On warp drive reach (21 Dec, asked whether to shorten both reaches, keeping 2.5 times between tiers): "Agreed."
+- Then, told the measured figures set T1 10 AU and T2 25 AU (21 Dec): "No, I disagree with this as it effects system generation. I think the difference should be in the wind-up timer on a warp"
 - On the shield bubble's shape (21 Dec, after being told it is built as an oval centred on its generator, and asking "what if we want different bubble shapes, in different positions?"): "okay, change to the shields - they form a sphere, not an oval."
 - On the shield look pictures and the bubble's shape (21 Dec, shown the merged look sheet, oval bubbles growing, hit, by night, fried, and two on one base): "Those look good. No need to be brighter in dat time. I think we should have options. To make it a bubble or an oval, and we can change the orientation of the oval"
 - On the shield's look as it fries and as it is hit (21 Dec, after approving the look sheet): "At the moment a shield fries from touching another bubble, have it flash white then disappear. The opacity of the shield reflects its bubbles health"
