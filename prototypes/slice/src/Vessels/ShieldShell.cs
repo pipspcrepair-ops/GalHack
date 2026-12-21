@@ -8,7 +8,8 @@ namespace Slice.Vessels;
 /// One shield bubble as seen (design section 15): a clear pinkish purple shell (owner, 14 Dec), faint face on and stronger at its rim,
 /// the size the bubble stops shots at. It grows out of its generator with it, brighter while it grows; ripples run out from each hit; it
 /// thins as its health drains (owner, 21 Dec: "The opacity of the shield reflects its bubbles health"); when it bursts it flashes white
-/// and is gone, with a weird glass shattering (owner, 21 Dec: "we want it frying to be obvious"); switched off or without power it fades.
+/// and is gone, breaking into shards (<see cref="ShieldShards"/>), with a weird glass shattering (owner, 21 Dec: "we want it frying to be
+/// obvious", "It would be good if it broke into shards"); switched off or without power it only fades.
 /// One mesh and a generated shader.
 /// </summary>
 public partial class ShieldShell : MeshInstance3D
@@ -124,6 +125,9 @@ void fragment() {
                 _flash = 0f;
                 _vessel.Zone.Arms.Sounds.Play(GalHack.Arms.CombatSound.Shatter, GlobalPosition, 0.92f + 0.16f * ((Bubble.Cell.X * 7 + Bubble.Cell.Y * 13 + Bubble.Cell.Z * 29) & 15) / 15f, 2f, loud: true);
                 _material.SetShaderParameter("flash", 1f);
+                N.Vector3 carried = _vessel.Body.Velocity;
+                _vessel.Zone.Shields.Shards.Burst(GlobalTransform, new Vector3(carried.X, carried.Y, carried.Z),
+                    (uint)(Bubble.Cell.X * 73856093 ^ Bubble.Cell.Y * 19349663 ^ Bubble.Cell.Z * 83492791) ^ (uint)GetInstanceId());
                 Push();
                 return;
             }

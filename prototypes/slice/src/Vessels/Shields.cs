@@ -22,6 +22,18 @@ public sealed class Shields
 
     public Shields(SurfaceZone zone) => _zone = zone;
 
+    ShieldShards _shards;
+
+    /// <summary>The zone's bubble shards (<see cref="ShieldShards"/>): one pool, made the first time a bubble bursts.</summary>
+    public ShieldShards Shards
+    {
+        get
+        {
+            if (_shards == null || !GodotObject.IsInstanceValid(_shards)) _zone.AddChild(_shards = new ShieldShards());
+            return _shards;
+        }
+    }
+
     /// <summary>A bubble where it stands in its world now.</summary>
     public static Ovaloid At(Vessel v, ShieldBubble b) => new(v.Body.ToParent(b.Centre), v.Body.Rotation, b.Half);
 
