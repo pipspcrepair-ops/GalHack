@@ -698,3 +698,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On test sleepers dying (21 Dec, told of three replayed test failures): "There probably should be a good mode for the sleeper for the purposes of tests", then "God mod"
 - On the grit pictures (21 Dec, after the streaks and how grit behaves when blocks are removed): "I think actually applying some texturing to plan block surfaces would possibly address this issue, rather than by a wear shader"
 - Asked whether an agent should make texture test pictures on the Meridian warship and the Outpost to compare with the shader sheets (21 Dec): "yeh let's see it"
+- On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
