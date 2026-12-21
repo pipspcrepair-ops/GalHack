@@ -1338,12 +1338,13 @@ Hostile fire is deadly when it lands: a heavy turret will vaporise a player on f
 Shield generators come in tech tiers, never by size class (owner, 4 Dec: "They become heavier, but more energy efficient and cover a wider area"). Each tier is heavier than the one below, draws less power for what it holds, and its bubble covers a wider area. The capacity of each tier is still to be set.
 
 - **Shield bubbles** (owner, 12 Nov; one-metre-grid.md, Shields). A shield generator puts an ovaloid bubble around itself, and the bubble takes hits before the plating. Switched on, it builds up rapidly on power; a hit subtracts and it keeps rebuilding. Reaching 0 or below **fries the generator**, which must be repaired before it works again. It stops lasers, rockets and similar fast projectiles, but not shots fired inside the bubble or collisions with ships and structures.
-- **A bubble grows from its generator** (owner, 14 Dec): switched on, it expands outward from the unit to its full size; if it meets another shield's bubble while growing, that generator fries. Only edges meeting count: a bubble wholly inside another, such as a docked craft's inside its carrier's, never meets its edge and lives (owner, 14 Dec: "Only when edges meet.").
+- **A bubble grows from its generator** (owner, 14 Dec): switched on, it expands outward from the unit to its full size. A bubble inside a bubble is safe, such as a docked craft's inside its carrier's; only bubbles that touch burst, both of them, breaking both shields (owner, 21 Dec: "A bubble inside a bubble is safe. It's only when the bubbles touch, both would burst a break the shields.").
+- **Shots go one way through a shield** (owner, 21 Dec): outgoing shots pass, incoming ones don't. An incoming shot with a blast radius that explodes on the outside of the shield damages nothing inside it.
 - **Several shields per ship, as long as their bubbles don't touch** (owner, 12 Nov). Big ships carry several to cover their length; parts outside every bubble are unprotected, and one fried generator exposes only its own area. **Bubbles that touch fry every shield generator involved**, wherever they meet: two on your own ship, or yours and another ship's.
 - Recharging burns fold crystal (shared/Items/data/power.json). The 15 s cooldown after a shield breaks, and no recharge under fire, are replaced by the 12 Nov rule above: a shield keeps rebuilding under fire, and at 0 its generator is fried until repaired.
 - Every weapon has a shield-damage multiplier: plasma strips shields, rockets punish hull and devices.
 - With the generator fried, hits in its area land on blocks and devices. Shield extenders and charged armor raise capacity.
-- Shields must be down to warp, and the player can't add blocks while a shield is up, so retreating and repairing are both commitments.
+- Shields must be down to warp, so retreating is a commitment. Building inside a shield is allowed (owner, 21 Dec: "there's no reason to block building inside a shield").
 
 **Disabling instead of destroying**
 
