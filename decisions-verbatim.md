@@ -695,3 +695,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On Chris Foss's grit (21 Dec, unprompted): "Chris foss style is gritty, which is something we haven't replicated in our style"; then, told DESIGN.md names Foss for shape and livery but calls the style "bold flat colour" and never mentions grit, and offered a study: "Yes, have an agent do a study"
 - On the Foss grit study's proposals (21 Dec, sent the study and its questions, and offered before-and-after pictures): "I would like to see your proposals before deciding"
 - On the grime streaks in the grit pictures (21 Dec, a close crop of the Meridian warship's hull): "I want to like the streaks, but instead of terminating in drips it cuts off in curves"
+- On test sleepers dying (21 Dec, told of three replayed test failures): "There probably should be a good mode for the sleeper for the purposes of tests", then "God mod"
