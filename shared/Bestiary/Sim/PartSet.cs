@@ -131,6 +131,9 @@ public sealed class PartSet
     /// <summary>Parts held (not removed).</summary>
     public int Count { get; private set; }
 
+    /// <summary>Slots held: the parts held, and the slots of those removed (measurements).</summary>
+    public int Slots => _boxes.Count;
+
     /// <summary>Every part held, as it collides.</summary>
     public IEnumerable<Box> All
     {
