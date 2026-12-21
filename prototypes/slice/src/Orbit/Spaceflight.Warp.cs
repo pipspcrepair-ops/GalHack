@@ -27,6 +27,9 @@ public sealed class WarpRules
     public float Clearance { get; set; } = 1500;
     public float WreckClearance { get; set; } = 450;
     public float WreckStandOff { get; set; } = 350;
+    public double PointedWithin { get; set; } = 5;
+    public float StillUnder { get; set; } = 0.5f;
+    public string[] Flown { get; set; } = System.Array.Empty<string>();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -110,6 +113,38 @@ public partial class Spaceflight
         return v.Power.JumpFault(WarpDrive, au);
     }
 
+    /// <summary>What the last <see cref="WarpHold"/> measured, for the log when a wind-up stops.</summary>
+    public string HoldSeen { get; private set; }
+
+    /// <summary>
+    /// What a warp's wind-up asks of its craft now (owner, 21 Dec): pointed at the body it goes to, nose within
+    /// <see cref="WarpRules.PointedWithin"/> degrees; and held still, unless its best warp drive is one flown through its wind-up
+    /// (<see cref="WarpRules.Flown"/>). NOT POINTED or NOT STILL, or null. The pointing is judged in the zone's own frame, where the
+    /// pilot steers. An orbit's frame turns with its world's day (<see cref="WorldToSystem"/>), so the whole sky wheels round a craft at
+    /// rest there, about 0.6° a second round a fast-turning giant: through the wind-up the nose is held against where its target stood as
+    /// the wind-up began (<paramref name="heldOn"/>, the zone's frame), so the pilot's own turn spoils it and the sky's never does.
+    /// </summary>
+    public string WarpHold(Vessel v, Orbiter body, N.Vector3? heldOn = null)
+    {
+        N.Vector3 to = heldOn ?? TargetIn(v, body);
+        N.Vector3 nose = N.Vector3.Normalize(N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.Rotation));
+        double cos = to == N.Vector3.Zero ? -1 : N.Vector3.Dot(nose, to);
+        HoldSeen = $"the nose {Math.Acos(Math.Clamp(cos, -1, 1)) * 180 / Math.PI:F1}° off {body.Name}{(heldOn != null ? " as it stood when the wind-up began" : "")}, {v.Body.Velocity.Length():F2} m/s";
+        if (cos < Math.Cos(Warping.PointedWithin * Math.PI / 180)) return "NOT POINTED";
+        if (!Warping.Flown.Any(v.Power.Fitted) && v.Body.Velocity.Length() > Warping.StillUnder) return "NOT STILL";
+        return null;
+    }
+
+    /// <summary>The way from a craft to a body now, in the zone's world frame: a unit vector, or zero when the craft is at the body.</summary>
+    N.Vector3 TargetIn(Vessel v, Orbiter body)
+    {
+        StarSystem model = SystemHere;
+        D3 to = model.Position(body, Game.DaysIn(model)) - ToSystem(Orbit, v.Body.Position);
+        if (to.Length < 1) return N.Vector3.Zero;
+        var along = new N.Vector3((float)(to.X / to.Length), (float)(to.Y / to.Length), (float)(to.Z / to.Length));
+        return N.Vector3.Normalize(N.Vector3.Transform(along, N.Quaternion.Conjugate(WorldToSystem(Orbit))));
+    }
+
     /// <summary>Starts a warp to a body of the system, carried by <paramref name="carrier"/> (the pilot's if none). Null once it spools; else what stops it.</summary>
     public string Warp(Orbiter body, Vessel carrier = null) => Warp(Route(body, carrier));
 
@@ -119,6 +154,8 @@ public partial class Spaceflight
     string Warp(WarpRoute r)
     {
         if (r.Refusal != null) return r.Refusal;
+        // The route is clear; what the pilot does is asked as it starts and all through the wind-up (WarpTo.Holds).
+        if (!r.Short && WarpHold(r.Carrier, r.Body) is string hold) return hold;
         return StartJump(r.Carrier, WarpDrive, r.Short ? 0 : r.Au, r.TripSeconds, new WarpTo(this, r, HereInSystem()));
     }
 
@@ -182,6 +219,17 @@ public partial class Spaceflight
         /// <summary>The orbit it arrives in (once known).</summary>
         public OrbitZone Zone => _zone ?? _making?.Orbit;
         SurfaceZone IJumpDestination.Zone => Zone;
+
+        /// <summary>A warp's wind-up holds while its craft stays pointed (and still, at T1); a short-range one has no such rule.</summary>
+        /// <summary>Where its target stood in the zone's frame as the wind-up began: the nose is held on that (<see cref="WarpHold"/>).</summary>
+        N.Vector3? _heldOn;
+
+        public string Holds(Spaceflight flight, Vessel carrier)
+        {
+            if (_route.Short || carrier == null) return null;
+            _heldOn ??= flight.TargetIn(carrier, _route.Body);
+            return flight.WarpHold(carrier, _route.Body, _heldOn);
+        }
 
         public void Begin(Spaceflight flight)
         {

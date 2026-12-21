@@ -258,7 +258,7 @@ public partial class GalaxyTest : Node
         // else in orbit does. Orbits on fresh seeds until a wreck of each kind of drive has been met: both (a capital
         // hull), a warp drive only (a wreck field) and none (a station, pods).
         var met = new HashSet<string>();
-        int sites = 0, wrongLoot = 0, jump = (int)Math.Ceiling(data.Power.Drives[Spaceflight.WarpDrive].Reach["warp-drive-t1"]);
+        int sites = 0, wrongLoot = 0, jump = SystemsTest.FirstJumpCells;
         string firstWrong = null;
         for (int i = 0; i < 64 && met.Count < 3; i++)
         {
@@ -279,7 +279,7 @@ public partial class GalaxyTest : Node
             }
         }
         Check(met.SetEquals(new[] { "both", "warp", "none" }) && wrongLoot == 0,
-            met.SetEquals(new[] { "both", "warp", "none" }) ? $"#746: every default-theme derelict's hold carries 4 starsilver bars or more and the {jump} warp cells of a T1 drive's longest jump if its kind had a warp drive, and 3 fold crystals or more if a fold drive, and neither otherwise ({wrongLoot} of {sites} not{(firstWrong != null ? ", first " + firstWrong : "")})"
+            met.SetEquals(new[] { "both", "warp", "none" }) ? $"#746: every default-theme derelict's hold carries 4 starsilver bars or more and the {jump} warp cells of a first warp jump if its kind had a warp drive, and 3 fold crystals or more if a fold drive, and neither otherwise ({wrongLoot} of {sites} not{(firstWrong != null ? ", first " + firstWrong : "")})"
                 : $"#746: SET-UP MISS, wrecks with both drives, a warp drive only and none not all met in 64 fresh default-theme orbits (met: {string.Join(", ", met)})");
     }
 

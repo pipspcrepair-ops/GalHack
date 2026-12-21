@@ -8,6 +8,12 @@
   "leastTripSeconds": 2,
   // Short-range warp, to a body or wreck of the orbit you are in: free on any warp drive, from this speed (m/s).
   "shortRangeSpeed": 30,
+  // Through a warp's wind-up (owner, 21 Dec) the craft is pointed at where it goes, its nose within this many degrees of it;
+  // a craft whose best warp drive is not listed under "flown" is also held still, under this speed in its frame (m/s). Either
+  // lost stops the wind-up, nothing burnt. A short-range warp keeps its own rule above.
+  "pointedWithin": 5,
+  "stillUnder": 0.5,
+  "flown": [ "warp-drive-t2" ],
   // Arrival at a world is in its highest orbit: this far inside the edge of the space where it is the frame you fly in (m).
   "inside": 300,
   // A gas giant's and the star's high orbit, where a warp stops: as far out as the body stands this many degrees across, so it
