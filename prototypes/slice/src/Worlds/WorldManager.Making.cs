@@ -60,7 +60,7 @@ public partial class WorldManager
             Settings = Game.Settings, Game = Game, Visible = false, Surfaces = s.Sky.Surfaces,
         };
         Home.Orbits.Add(orbit);
-        Ledger = new ZoneLedger(Game.LedgerFolder ?? System.IO.Path.Combine(OS.GetUserDataDir(), "zones", $"{Game.World.Seed}")) { Kept = KeptInLedger };
+        Ledger = new ZoneLedger(Game.LedgerFolder ?? System.IO.Path.Combine(OS.GetUserDataDir(), "zones", $"{Game.World.Seed}"));
         orbit.Home.Surface = s;
         LightBodies(s);
         MakeMoons(orbit);

@@ -27,6 +27,7 @@ public partial class WorldManager
     {
         Settle();
         FreeGone();
+        Ledger?.Pump(); // the commit queue moves on: a snapshot landed is done with, the next wanted starts on its worker
     }
 
     /// <summary>
@@ -71,8 +72,13 @@ public partial class WorldManager
         bool runs = _running.Contains(z);
         z.Prepared = !runs && _prepared.Contains(z);
         z.Drawing = _drawing.Contains(z);
-        if (runs) OwnWorld.Of(z).Run();
-        else OwnWorld.Of(z).Park();
+        OwnWorld world = OwnWorld.Of(z);
+        if (runs) world.Run();
+        else if (!world.Parked)
+        {
+            world.Park();
+            Keep(); // a world parks: its things' records as they are now go into the commit queue (ARCHITECTURE.md 4c)
+        }
     }
 
     /// <summary>Whether a world has a point on it now: an occupant or a crossing's destination.</summary>

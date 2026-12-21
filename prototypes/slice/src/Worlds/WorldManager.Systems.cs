@@ -97,6 +97,8 @@ public partial class WorldManager
     /// <summary>A system let go of whole: its zones out of play and freed, its sky's textures and far looks with them.</summary>
     internal void FreeSystem(SystemInPlay a)
     {
+        Keep(); // its things' records as they are now, with their places, into the commit queue: from here they wait there as they are
+
         foreach (Making m in _making.Values.Where(m => m.Root.Anchor.System == a.System.Root.Key).ToList())
             if (m.Ready) _making.Remove(m.Root); // made: its world goes with the rest below
             else Unmake(m); // still being made: it goes, made so far

@@ -47,6 +47,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
         Game.AddChild(world);
         world.AddChild(zone);
         Game.Join(zone);
+        Report(zone);
     }
 
     // ---- The worlds in play ----------------------------------------------------------------------------------------
@@ -124,6 +125,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
     public void StopWork()
     {
         _stopped = true;
+        Ledger?.Drain(); // the last snapshot asked for lands before the game goes
         foreach (SurfaceZone z in Working())
         {
             z.Prepared = false;

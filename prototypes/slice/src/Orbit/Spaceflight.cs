@@ -40,8 +40,8 @@ public sealed record Crossing(bool Up, double MapX, double MapZ, double HeadingD
 /// <para><b>Up.</b> Once a climb passes part of the way to the atmosphere's top (the physics'
 /// ceiling, where weight and air end), the orbit zone starts being made on worker threads, enters
 /// the scene parked and is set up a piece a frame. At the top, what crosses (the vessel you fly
-/// or ride, with you in it, or you alone) is recorded in orbit and committed off the main thread;
-/// once that has landed it moves, in one tick, to the point over the globe that is the map point
+/// or ride, with you in it, or you alone) moves at once by the ledger's move (its record saved
+/// later, by the commit queue: nothing waits on the disk), in one tick, to the point over the globe that is the map point
 /// under it, its height over sea level now its height over the globe's ground, its heading and
 /// velocity turned into the globe's frame there (<see cref="Mapped"/>).</para>
 ///
@@ -78,11 +78,6 @@ public partial class Spaceflight : Node
 
     /// <summary>Every crossing so far, in order.</summary>
     public readonly List<Crossing> Crossings = new();
-
-    /// <summary>The crossing waiting for its record to land (the vessel flies on meanwhile), or null.</summary>
-    sealed record Pending(Vessel Carrier, SurfaceZone To);
-    Pending _pending;
-
 
     float _surfaceFar = 12000f;
 
@@ -148,11 +143,6 @@ public partial class Spaceflight : Node
         TickJump(delta);
         TickLit(delta);
         if (Jumping?.Holding == true) { } // held in the tunnel: no crossing
-        else if (_pending != null)
-        {
-            if (Worlds.Ledger.Committing) HoldAtCap(_pending.Carrier); // a climb or a descent waits at the cap while its record lands
-            else FinishCrossing();
-        }
         else if (g.InOrbit) WatchOrbit();
         else WatchSurface();
         HoldOthersAtTheEdge();
@@ -278,44 +268,50 @@ public partial class Spaceflight : Node
         HoldAtCap(carrier);
         // Hover only works close to the ground: a craft in Hover Mode never crosses, however it got up here.
         if (carrier?.Structure.Mode == CoreMode.Hover) return;
-        if (Orbit?.Ready == true) BeginCrossing(carrier, Orbit);
+        if (Orbit?.Ready == true) Cross(carrier, Orbit);
         else TicksHeldAtCap++;
     }
 
-    /// <summary>
-    /// What you are in stands at the cap, moving on: it keeps its speed for the crossing, which carries it on over. Coming down in
-    /// orbit, it waits a metre under the cap instead (<see cref="HeldUnderCap"/>).
-    /// </summary>
+    /// <summary>What you are in stands at the cap, moving on: it keeps its speed for the crossing, which carries it on over.</summary>
     void HoldAtCap(Vessel carrier)
     {
         Body b = carrier?.Body ?? Game.Local.Body.Body;
-        if (Game.InOrbit ? HeldUnderCap(b) : b.Position.Y > Ceiling)
+        if (b.Position.Y > Ceiling)
         {
-            if (!Game.InOrbit) b.Position = b.Position with { Y = Ceiling };
+            b.Position = b.Position with { Y = Ceiling };
             (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
         }
-        if (!Game.InOrbit) HighestInAir = MathF.Max(HighestInAir, b.Position.Y);
-    }
-
-    /// <summary>Coming down, waiting for its record: a metre under the cap, put back there if it came lower, still coming down, so it goes on down once it crosses. Whether it was moved.</summary>
-    bool HeldUnderCap(Body b)
-    {
-        Vector3 at = b.Position.ToGodot();
-        if (Height(at) >= Ceiling - 1f) return false;
-        b.Position = (Here.Centre + (at - Here.Centre).Normalized() * Here.RadiusFor(Ceiling - 1f)).ToNumerics();
-        return true;
+        HighestInAir = MathF.Max(HighestInAir, b.Position.Y);
     }
 
     /// <summary>
-    /// A crossing's move (ARCHITECTURE.md 4c), at once and in memory: what crosses goes into the zone (<see cref="Handover.Move"/>),
-    /// the crosser's record is marked dirty with its new zone, and the view goes with the sleeper.
+    /// A crossing's move (ARCHITECTURE.md 4c), at once and in memory, by the ledger's one <see cref="ZoneLedger.Move"/>: audited for
+    /// loss or duplication first (refused, nothing changes), then what crosses leaves the world it is in (<see cref="Handover.Leave"/>)
+    /// and joins the one it goes to (<see cref="Handover.Join"/>, inside <paramref name="into"/>, which lays the view out round it), the
+    /// view going with the sleeper; put back where it was if the join fails. The crosser's record takes its new world, dirty, for the
+    /// commit queue: nothing waits on the disk. False if refused or put back.
     /// </summary>
-    void Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity)
+    bool Move(SurfaceZone from, SurfaceZone to, Survivor s, Vessel carrier, N.Vector3 at, N.Quaternion rotation, N.Vector3 velocity, Func<Action, string> into = null, Action then = null)
     {
-        Handover.Move(from, to, s, carrier, at, rotation, velocity);
-        Worlds.Ledger.Moved(Crosser(carrier), Worlds.WorldKeyOf(to));
-        Game.EnterZone(to);
+        Handover.Leaving leaving = null;
+        void Join()
+        {
+            Handover.Join(leaving, to, at, rotation, velocity);
+            Game.EnterZone(to);
+            then?.Invoke();
+        }
+        return Worlds.Ledger.Move(Worlds.Holders().ToList(), Crosser(carrier), Worlds.WorldKeyOf(to),
+            detach: () => leaving = Handover.Leave(from, s, carrier),
+            attach: () => { if (into != null) _steps = into(Join); else Join(); },
+            putBack: () =>
+            {
+                Handover.Back(leaving, to, from);
+                Game.EnterZone(from);
+            });
     }
+
+    /// <summary>The last crossing's steps' times, as <see cref="Enter"/> gave them.</summary>
+    string _steps;
 
     /// <summary>
     /// Where a crossing puts what crosses, in the world it goes to, and the turn that carries it there (ARCHITECTURE.md 2,
@@ -353,9 +349,14 @@ public partial class Spaceflight : Node
         var (at, turn, x, z) = Mapped(from, to, b);
         N.Vector3 p = b.Position, v = b.Velocity;
         N.Quaternion r = b.Rotation;
-        if (up) _leftAt[Here] = p.ToGodot();
-        string steps = Enter(from, to, () => Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn)));
-        GD.Print($"[crossing {(up ? "up" : "down")} into {to.Name}, ms in all by: {steps}]");
+        Celestial left = Here;
+        if (!Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn), join => Enter(from, to, join)))
+        {
+            Refused();
+            return;
+        }
+        if (up) _leftAt[left] = p.ToGodot();
+        GD.Print($"[crossing {(up ? "up" : "down")} into {to.Name}, ms in all by: {_steps}]");
         if (up) g.Local.Progress.Discover(Discoveries.Orbit(Worlds.WorldKeyOf(to)), 60, "reached orbit");
         else if (down) g.Local.Progress.Discover(Discoveries.Landing(Worlds.WorldKeyOf(to)), 120, to.Body is { Kind: PlanetSurface.Skies.OrbiterKind.Moon } ? "landed on a moon" : "landed on a world");
         N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
@@ -407,12 +408,15 @@ public partial class Spaceflight : Node
     /// The local sleeper wakes again in a pod on another world of this system (<see cref="Game.Game.Respawn"/>): <paramref name="wake"/>
     /// gives them their new body there, their record's world is that one, and the view goes with them.
     /// </summary>
-    internal void WakeIn(SurfaceZone from, SurfaceZone to, Action wake) => Enter(from, to, () =>
+    internal void WakeIn(SurfaceZone from, SurfaceZone to, Action wake)
     {
-        wake();
-        Worlds.Ledger.Moved(Crosser(null), Worlds.WorldKeyOf(to));
-        Game.EnterZone(to);
-    });
+        bool moved = Worlds.Ledger.Move(Worlds.Holders().ToList(), Crosser(null), Worlds.WorldKeyOf(to), attach: () => Enter(from, to, () =>
+        {
+            wake();
+            Game.EnterZone(to);
+        }));
+        if (!moved) Refused();
+    }
 
     // ---- Down ----------------------------------------------------------------------------------
 
@@ -432,7 +436,7 @@ public partial class Spaceflight : Node
         if (y >= Ceiling || inwards >= 0f) return;
         if (Here.Ready && Below.Arrived && Below.Streamer.ReadyAround(under, 1, needCollision: false))
         {
-            BeginCrossing(carrier, Below);
+            Cross(carrier, Below);
             return;
         }
         // The ground isn't there yet: the crossing waits at the cap until it is.
@@ -451,27 +455,8 @@ public partial class Spaceflight : Node
 
     // ---- The record, and the crossing's report -------------------------------------------------
 
-    /// <summary>The record that crosses: the structure carrying the local sleeper, or the sleeper's own (one crossing at a time until T3.3a).</summary>
+    /// <summary>The record that crosses: the structure carrying the local sleeper, or the sleeper's own, by its ID.</summary>
     string Crosser(Vessel carrier) => Seeds.Record(carrier?.Id ?? Game.Local.Id);
-
-    /// <summary>Everything's record and the crosser's new zone start for the disk; the crossing happens once they've landed.</summary>
-    void BeginCrossing(Vessel carrier, SurfaceZone to)
-    {
-        if (Worlds.Ledger.Begin(Worlds.Holders(), Crosser(carrier), Worlds.WorldKeyOf(to))) _pending = new Pending(carrier, to);
-        else Refused();
-    }
-
-    void FinishCrossing()
-    {
-        Pending p = _pending;
-        _pending = null;
-        if (!Worlds.Ledger.Finish())
-        {
-            Refused();
-            return;
-        }
-        Cross(p.Carrier, p.To);
-    }
 
 
     void Refused()

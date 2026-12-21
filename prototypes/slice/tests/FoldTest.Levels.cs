@@ -101,15 +101,16 @@ public partial class FoldTest
     /// </summary>
     IEnumerable<int> Level(string where, List<Levels> into)
     {
-        ProcessMode = ProcessModeEnum.Always;
-        GetTree().Paused = true;
+        // The game is still while it is measured: its own nodes switched off, never the scene tree, which only Shutdown holds (WorldsTest).
+        ProcessModeEnum was = _game.ProcessMode;
+        _game.ProcessMode = ProcessModeEnum.Disabled;
         foreach (int x in MemoryCensus.Rested()) yield return x;
         Levels level = Measure(where);
         var (looks, vertices) = DeviceMesh.Kept();
         long bytes = MemoryCensus.Reached(DeviceMesh.Held);
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"    (of it, devices' looks kept: {bytes / 1048576.0:F1} MB, {looks} of them, {vertices} vertices of a million at most)"));
         into.Add(level with { Managed = level.Managed - bytes });
-        GetTree().Paused = false;
+        _game.ProcessMode = was;
         var branches = MemoryCensus.Branches(GetTree().Root, 9);
         if (_branches != null) GD.Print($"    (nodes since the last: {MemoryCensus.Grown(_branches, branches)})");
         _branches = branches;
