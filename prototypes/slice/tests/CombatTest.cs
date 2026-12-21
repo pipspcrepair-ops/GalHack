@@ -419,7 +419,9 @@ public partial class CombatTest : Node
         GD.Print($"  (fight: {town.Engagements} engaged, {town.Flanks} flanking, {town.FallBacks} fell back, {town.Shots} shots, {town.Blows} blows)");
         Check(town.Blows > 0 && town.WorstBlowFacing <= 20f, $"anyone who hits you faces you as it lands: {town.Blows} blows ({brawler}, you at their side), the chest at worst {town.WorstBlowFacing:F1} degrees off you (at most 20)");
 
-        // A blast outside a shield bubble one of them stands in: the bubble stops half of it, then, gone, none of the same again.
+        // A blast outside a shield bubble one of them stands in, holding half of what is coming: it bursts, and none of the blast reaches
+        // them (owner, 21 Dec: "Incoming shots with a blast radius do not damage anything inside the shield when exploding on the outside
+        // of the shield"); then, the bubble gone, the same blast reaches them.
         if (town.People.FirstOrDefault(p => !p.Dead && p.Looks != null) is not { } held) { new Wanted("one of the gang alive after the fight").Lacked(world.ToString()); yield break; }
         Vessel over = PowerTest.Keel(game, town.World(held.Pos) + Vector3.Up * 30f, 4, ("shield-t1", 2));
         for (int i = 0; i < 10; i++) { game.Suit.Vitals.Health = max; yield return 0; }
@@ -440,7 +442,7 @@ public partial class CombatTest : Node
         float part = Lost();
         bool broke = !bubble.Up;
         float whole = Lost();
-        Check(broke && whole > 0f && MathF.Abs(part / whole - 0.5f) < 0.02f, $"one of them in a shield bubble that stops half a blast takes half of it: {part:F1} of the {whole:F1} it does with the bubble gone");
+        Check(broke && whole > 0f && part == 0f, $"one of them in a shield bubble a blast bursts takes none of it: {part:F1} of the {whole:F1} it does with the bubble gone");
         game.Zone.Remove(over);
     }
 

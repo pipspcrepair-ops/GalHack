@@ -431,6 +431,15 @@ public sealed class StructureSection : IMenuSection
             if (Toggle($"core:home:{n++}", $"CRYOPOD {n} · HOME", home, pod.Alive && v.IsPlayers)) _game.SetHome(_game.Local, home ? null : pod);
         }
         if (Toggle("core:transmit", "AUTO-TRANSMIT TO HOME", v.AutoTransmit)) v.AutoTransmit = !v.AutoTransmit;
+        // Each shield generator's bubble: a sphere, or an oval along one of the structure's axes (owner, 21 Dec); a click sets the next.
+        int k = 0;
+        foreach (var (cell, _) in s.Devices().Where(d => s.TypeOf(d.block).Function == "shield").OrderBy(d => d.pos.Z).ThenBy(d => d.pos.Y).ThenBy(d => d.pos.X).ToList())
+        {
+            ShieldShape now = v.Power.ShapeAt(cell);
+            if (g.Button($"core:shield:{k++}", new Rect2(o.X, y, area.Size.X, 32), $"SHIELD {k} · {ShieldShapes.Name(now)}", C.Accent2, size: 15))
+                if (v.Power.SetShape(cell, ShieldShapes.All[(Array.IndexOf(ShieldShapes.All, now) + 1) % ShieldShapes.All.Length])) v.ApplyEdits();
+            y += 38;
+        }
     }
 
     /// <summary>The NUMBERS page: mass, power and storage, and a vessel's four handling numbers and lift margin.</summary>

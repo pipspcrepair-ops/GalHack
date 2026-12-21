@@ -17,6 +17,8 @@ public sealed class BlueprintBlock
     public float? Hp;
     public BlockFlags Flags;
     public LightSettings? Light;
+    /// <summary>A shield generator's bubble shape (shield=sphere|oval-x|oval-y|oval-z), null when left out (a sphere).</summary>
+    public ShieldShape? Shield;
     /// <summary>A core's claim (claim=), none when left out.</summary>
     public Claim Claim;
     /// <summary>Its own ID (id=, its record's: <see cref="BlockRecord"/>), 0 when left out.</summary>
@@ -263,6 +265,11 @@ public static class Blueprint
                 if (LightSettings.TryParse(v, out LightSettings ls)) proto.Light = ls;
                 else error($"bad light '{v}' (use rrggbb:mode:speed:seed, modes steady pulse flicker strobe fade)");
             }
+            else if (key == "shield")
+            {
+                if (ShieldShapes.TryParse(v, out ShieldShape sh)) proto.Shield = sh;
+                else error($"bad shield '{v}' (use sphere, oval-x, oval-y or oval-z)");
+            }
             else if (key == "paint")
             {
                 string[] names = v.Split(',');
@@ -287,7 +294,7 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Shield = proto.Shield, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
                     });
         return (int)count;
     }
@@ -409,7 +416,7 @@ public static class Blueprint
                 foreach (Dir d in Dirs.All) block.Paint[d] = slots[b.Paint[(int)d]];
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
-            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke));
+            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke, b.Shield));
         }
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
@@ -557,6 +564,7 @@ public static class Blueprint
                 .Select(kv => $"{kv.Key}:{kv.Value}" + (ages?.SpentOf(kv.Key) is > 0 and var age ? "@" + age.ToString("0.######", CultureInfo.InvariantCulture) : "")).ToList() is { Count: > 0 } held)
             sb.Append(" held=").Append(string.Join(",", held));
         if (record.Light is LightSettings light) sb.Append(" light=").Append(light.ToText());
+        if (record.Shield is ShieldShape shape) sb.Append(" shield=").Append(ShieldShapes.Text(shape));
         if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();
     }

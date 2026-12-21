@@ -53,14 +53,50 @@ public enum BlockFlags : byte
 /// structure's shared storage (<see cref="Held"/>: a locker's or a fridge's contents, by item id, with their ages when it can say them
 /// (<see cref="IAged"/>); the game keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing;</item>
 /// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
-/// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady.</item>
+/// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady; a shield generator's bubble shape
+/// (<see cref="Shield"/>), null for a sphere.</item>
 /// <item>while it is broken (<see cref="Structure.Break"/>), how: the draw made as it broke, and the charge locked in it.</item>
 /// </list>
 /// </summary>
-public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null)
+public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null, ShieldShape? Shield = null)
 {
     /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
-    public BlockRecord Settings => new(Light: Light);
+    public BlockRecord Settings => new(Light: Light, Shield: Shield);
+}
+
+/// <summary>
+/// The shape of a shield generator's bubble (owner, 21 Dec: "I think we should have options. To make it a bubble or an oval, and we can
+/// change the orientation of the oval"): a sphere, or an oval whose long axis lies along one of its structure's three axes. A new
+/// generator's is a sphere.
+/// </summary>
+public enum ShieldShape { Sphere, OvalX, OvalY, OvalZ }
+
+public static class ShieldShapes
+{
+    public static readonly ShieldShape[] All = { ShieldShape.Sphere, ShieldShape.OvalZ, ShieldShape.OvalX, ShieldShape.OvalY };
+
+    /// <summary>As a blueprint writes it.</summary>
+    public static string Text(ShieldShape s) => s switch { ShieldShape.OvalX => "oval-x", ShieldShape.OvalY => "oval-y", ShieldShape.OvalZ => "oval-z", _ => "sphere" };
+
+    public static bool TryParse(string text, out ShieldShape shape)
+    {
+        foreach (ShieldShape s in All)
+            if (Text(s) == text) { shape = s; return true; }
+        shape = ShieldShape.Sphere;
+        return false;
+    }
+
+    /// <summary>As the core panel says it: along a structure's own axes (its front is -z, its up +y).</summary>
+    public static string Name(ShieldShape s) => s switch { ShieldShape.OvalX => "OVAL, SIDE TO SIDE", ShieldShape.OvalY => "OVAL, UP AND DOWN", ShieldShape.OvalZ => "OVAL, FORE AND AFT", _ => "SPHERE" };
+
+    /// <summary>Its three half lengths, metres: the reach each way for a sphere; for an oval the reach along its long axis and so much of it across.</summary>
+    public static System.Numerics.Vector3 Half(ShieldShape s, float reach, float across) => s switch
+    {
+        ShieldShape.OvalX => new(reach, reach * across, reach * across),
+        ShieldShape.OvalY => new(reach * across, reach, reach * across),
+        ShieldShape.OvalZ => new(reach * across, reach * across, reach),
+        _ => new(reach, reach, reach),
+    };
 }
 
 /// <summary>
@@ -587,10 +623,11 @@ public sealed class Structure
         if (!TryGet(anchor, out Block b) || b.IsFiller) return false;
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
-        LightSettings? was = RecordAt(anchor).Light;
+        if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
+        BlockRecord was = RecordAt(anchor);
         if (record == default) _records.Remove(anchor);
         else _records[anchor] = record;
-        if (record.Light != was) MarkDirty(anchor);
+        if (record.Light != was.Light || record.Shield != was.Shield) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
         return true;
     }
 

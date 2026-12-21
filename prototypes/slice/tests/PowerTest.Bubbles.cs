@@ -79,20 +79,43 @@ public partial class PowerTest
     }
 
     /// <summary>A round of so much harm to a block, flying straight down at one of its plates from so far over it.</summary>
-    IEnumerable<int> Round(Vessel v, Int3 plate, float over, float harm)
+    IEnumerable<int> Round(Vessel v, Int3 plate, float over, float harm, Action each = null)
     {
         WeaponDef d = _game.Arms.Table.All.First(w => w.Delivery == Delivery.Bolt && w.Blast == null && w.Bounce == null && w.Arc == null && w.Homing == null && w.Swarm == null && w.Blocks > 0f && w.Speed > 60f);
         N.Vector3 at = v.ToWorld(StructureBridge.CellCenter(v.Structure, plate)).ToNumerics(), from = at + N.Vector3.UnitY * over;
         int slot = _game.Arms.Pool.Spawn(d, 0, from, -N.Vector3.UnitY * d.Speed, harm / d.Blocks);
-        for (int t = 0; t < 120 && _game.Arms.Pool.Shots[slot].Live; t++) yield return 0;
-        foreach (int x in _drive.Wait(2)) yield return x;
+        for (int t = 0; t < 120 && _game.Arms.Pool.Shots[slot].Live; t++)
+        {
+            each?.Invoke();
+            yield return 0;
+        }
+        for (int t = 0; t < 2; t++)
+        {
+            each?.Invoke();
+            yield return 0;
+        }
     }
+
+    /// <summary>Where a line from far outside its middle, along one of its structure's directions, goes into a bubble: how far from its middle, metres (the test shots meet bubbles by).</summary>
+    static float Reach(Vessel v, ShieldBubble b, N.Vector3 way)
+    {
+        N.Vector3 centre = v.Body.ToParent(b.Centre), dir = N.Vector3.Normalize(N.Vector3.Transform(way, v.Body.Rotation));
+        N.Vector3 from = centre + dir * 200f;
+        return Shields.At(v, b).Enters(from, centre, out float share) ? 200f * (1f - share) : -1f;
+    }
+
+    static string Said(Vessel v) => v.Power.Bubbles.Count == 0 ? "none" : string.Join("+", v.Power.Bubbles.Select(b => $"{b.Health:P0} {b.Grown:P0} grown{(b.Fried ? " burst" : "")}"));
+
+    static readonly N.Vector3[] Ways = (from x in new[] { -1, 0, 1 } from y in new[] { -1, 0, 1 } from z in new[] { -1, 0, 1 } where x != 0 || y != 0 || z != 0 select new N.Vector3(x, y, z)).ToArray();
+
+    int Shatters => _game.Arms.Sounds.PlayedShared[(int)CombatSound.Shatter];
 
     IEnumerable<int> Bubbles(GameData data)
     {
         GD.Print("-- shield bubbles --");
         const string T1 = "shield-t1";
         ShieldBlock figures = data.Power.Shields[T1];
+        float r = (float)figures.Reach, across = (float)data.Power.ShieldAcross * r;
         Vector3 site = _game.Survivor.WorldFeet + Vector3.Up * 120f; // (clear of the ground, its trees and each other)
         Vessel v = Keel(_game, site, 40, (T1, 4), (T1, 36));
         StructurePower p = v.Power;
@@ -100,11 +123,76 @@ public partial class PowerTest
         foreach (int x in _drive.Wait(30)) yield return x;
         ShieldBubble fore = p.Bubbles[0], aft = p.Bubbles[1];
         double young = fore.Grown;
+        // Its size a third and two thirds of the way through its grow time, measured by where shots from outside meet it.
+        var eased = new List<(double At, float Reach)>();
+        foreach (double third in new[] { 1 / 3.0, 2 / 3.0 })
+        {
+            for (int t = 0; t < 600 && fore.Grown < third; t++) yield return 0;
+            eased.Add((fore.Grown, Reach(v, fore, N.Vector3.UnitX)));
+        }
+        Check(eased.All(e => MathF.Abs(e.Reach / r - (float)(1 - Math.Pow(1 - e.At, 3))) < 0.02f) && eased[0].Reach > 0.6f * r,
+            $"it grows fast at first and slows to its full size: {string.Join(", then ", eased.Select(e => $"{e.Reach / r:P0} of it {e.At:P0} of the way through its {data.Power.ShieldGrowSeconds:F0} s"))}");
         foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
-        Check(young is > 0 and < 0.5 && fore.Grown == 1 && aft.Grown == 1 && fore.Half.Z == (float)figures.Reach && MathF.Abs(fore.Half.X - 0.6f * fore.Half.Z) < 1e-3f && fore.Half.X == fore.Half.Y,
-            $"each of two generators throws its own bubble, {young:P0} grown half a second on and whole after {data.Power.ShieldGrowSeconds:F0} s: {fore.Half.Z:F0} m along the craft each way, {fore.Half.X:F1} m across");
+        float[] round = Ways.Select(w => Reach(v, fore, w)).ToArray();
+        Check(young is > 0 and < 0.5 && fore.Grown == 1 && aft.Grown == 1 && fore.Shape == ShieldShape.Sphere && round.All(d => MathF.Abs(d - r) < 0.05f),
+            $"each of two generators throws its own bubble, {young:P0} grown half a second on and whole after {data.Power.ShieldGrowSeconds:F0} s: new, a sphere, met by shots from outside {round.Min():F2} to {round.Max():F2} m from its generator in {Ways.Length} directions");
         ShieldShell[] shells = v.Node.GetChildren().OfType<ShieldShell>().ToArray();
         Check(shells.Length == 2 && shells.All(h => h.Visible && h.Scale.IsEqualApprox(h.Bubble.Half.ToGodot()) && h.Position.IsEqualApprox(h.Bubble.Centre.ToGodot())), "each is drawn round its generator at the size it stops shots at");
+
+        // Its shape is its generator's setting: an oval along each of the structure's three axes in turn, and kept in its blueprint.
+        Int3 gen = fore.Cell;
+        foreach (var (shape, axis) in new[] { (ShieldShape.OvalX, N.Vector3.UnitX), (ShieldShape.OvalY, N.Vector3.UnitY), (ShieldShape.OvalZ, N.Vector3.UnitZ) })
+        {
+            p.ShieldHp = p.ShieldMaxHp * 0.8; // STAGING: up, short of its most
+            double had = p.BubbleAt(gen).Hp;
+            p.SetShape(gen, shape);
+            v.ApplyEdits();
+            foreach (int x in _drive.Wait(20)) yield return x;
+            ShieldBubble now = p.BubbleAt(gen);
+            double regrown = now.Grown, kept = now.Hp;
+            foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
+            N.Vector3 side = axis == N.Vector3.UnitY ? N.Vector3.UnitX : N.Vector3.UnitY, other = N.Vector3.Cross(axis, side);
+            float along = MathF.Min(Reach(v, now, axis), Reach(v, now, -axis)), wide = MathF.Max(Reach(v, now, side), Reach(v, now, other));
+            Structure back = Blueprint.Load(Blueprint.Save(s), s.Catalogue, out List<string> errors);
+            Check(now != fore && now.Shape == shape && regrown is > 0 and < 0.5 && kept >= had && MathF.Abs(along - r) < 0.05f && MathF.Abs(wide - across) < 0.05f
+                    && errors.Count == 0 && back.RecordAt(gen).Shield == shape && Shields.ShellOf(v, now).Scale.IsEqualApprox(now.Half.ToGodot()),
+                $"its generator set to {ShieldShapes.Name(shape).ToLowerInvariant()}: grown out again from it ({regrown:P0} a third of a second on) keeping its hit points, met by shots {along:F2} m out along that axis and {wide:F2} m across, drawn so, and set so in its blueprint ({string.Join("; ", errors)})");
+            fore = now;
+        }
+        p.SetShape(gen, ShieldShape.Sphere);
+        v.ApplyEdits();
+        foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
+        fore = p.BubbleAt(gen);
+
+        // Its look shows its health: drained by hits, it thins in step.
+        ShieldShell shell = Shields.ShellOf(v, fore);
+        N.Vector3 top = v.Body.ToParent(fore.Centre + N.Vector3.UnitY * r);
+        var seen = new List<(double Health, float Shown)>();
+        foreach (double left in new[] { 1.0, 0.5, 0.05 })
+        {
+            p.ShieldHp = p.ShieldMaxHp; // STAGING: whole, then drained by hits to so much
+            v.Hits.Absorb(fore, (float)(fore.Block.Hp * (1 - left)), top);
+            foreach (int x in _drive.Wait(1)) yield return x;
+            seen.Add((fore.Health, (float)((ShaderMaterial)shell.MaterialOverride).GetShaderParameter("health")));
+        }
+        Check(seen[0].Shown > seen[1].Shown && seen[1].Shown > seen[2].Shown && seen[2].Shown > 0f && seen.All(h => MathF.Abs(h.Shown - (0.12f + 0.88f * (float)h.Health)) < 0.01f),
+            $"its look follows its health, drained by hits: at {string.Join(", ", seen.Select(h => $"{h.Health:P0} health {h.Shown:P0} of its look"))}");
+
+        // Switched off it isn't burst: it fades, no white, no shattering.
+        int heard = Shatters;
+        bool white = false;
+        v.SetSystem(StructureBar.Shields, false);
+        int frames = 0;
+        for (; frames < 120 && GodotObject.IsInstanceValid(shell) && !shell.IsQueuedForDeletion(); frames++)
+        {
+            white |= shell.Flashing;
+            yield return 0;
+        }
+        Check(frames is > 10 and < 60 && !white && Shatters == heard && !s.Get(gen).Broken,
+            $"switched off, it isn't burst: it fades out in {frames / 60f:F2} s, never white, no shattering heard ({Shatters - heard}), its generator whole");
+        v.SetSystem(StructureBar.Shields, true);
+        foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
+        fore = p.BubbleAt(gen);
 
         p.ShieldHp = p.ShieldMaxHp; // STAGING: full
         Int3 under = new(0, 0, 8), between = new(0, 0, 20);
@@ -117,20 +205,42 @@ public partial class PowerTest
         Check(!s.Has(under) || s.Get(under).Hp < plate, "one fired from inside the first bubble at the same plate: it hits it");
 
         Int3 near = new(0, 0, 10);
-        foreach (int x in Round(v, near, 40f, (float)figures.Hp + 100f)) yield return x;
+        shell = Shields.ShellOf(v, fore);
+        heard = Shatters;
+        int flashFrames = 0;
+        bool gone = false;
+        foreach (int x in Round(v, near, 40f, (float)figures.Hp + 100f, () => { if (GodotObject.IsInstanceValid(shell) && shell.Flashing) flashFrames++; }))
+            yield return x;
+        for (int t = 0; t < 20 && !gone; t++)
+        {
+            gone = !GodotObject.IsInstanceValid(shell) || shell.IsQueuedForDeletion();
+            if (!gone && shell.Flashing) flashFrames++;
+            yield return 0;
+        }
+        bool flashed = flashFrames > 0;
+        int shattered = Shatters - heard;
         Int3 first = fore.Cell, last = aft.Cell;
         Check(s.Get(first).Broken && !s.Get(last).Broken && p.Bubbles.Count == 1 && p.ShieldUp && s.Get(near).Hp < plate,
             "one past what the first holds takes it to nothing: its generator breaks and the rest of the round hits the plate; the second bubble holds");
+        Check(flashed && flashFrames <= 10 && gone && shattered == 1, $"shot down, it bursts: white for {flashFrames} frame(s), then gone ({(gone ? "gone" : "still drawn")}), and the shattering heard {shattered} time(s)");
         foreach (var (id, n) in v.Hits.RepairBill(first)) v.Storage.Add(id, n);
         v.Hits.Repair(first);
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(p.BubbleAt(first) is { Up: true, Grown: < 1 }, "repaired, its bubble grows out again from nothing");
         _game.Zone.Remove(v);
 
-        // Too close together, two fry as they grow; one wholly inside a bigger one lives.
+        // Too close together, two burst as they grow, each flashing white with the shattering.
         v = Keel(_game, site, 40, (T1, 4), (T1, 24));
-        foreach (int x in _drive.Wait(240)) yield return x;
+        heard = Shatters;
+        var whites = new HashSet<ShieldShell>();
+        for (int t = 0; t < 240; t++)
+        {
+            foreach (ShieldShell h in v.Node.GetChildren().OfType<ShieldShell>()) if (h.Flashing) whites.Add(h);
+            yield return 0;
+        }
         Check(v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).Function == "shield" && b.block.Broken) == 2 && !v.Power.ShieldUp, "two generators 20 m apart on one keel: their bubbles' edges meet as they grow, and both generators fry");
+        Check(whites.Count == 2 && Shatters - heard == 2 && v.Node.GetChildren().OfType<ShieldShell>().All(h => h.IsQueuedForDeletion()),
+            $"touching, both burst where they are seen: {whites.Count} flashed white and are gone, the shattering heard {Shatters - heard} time(s)");
         _game.Zone.Remove(v);
         v = Keel(_game, site, 40, ("shield-t2", 20));
         foreach (int x in _drive.Wait(240)) yield return x;
@@ -139,17 +249,58 @@ public partial class PowerTest
         bool Whole(Vessel of) => of.Power.Bubbles.Count == 1 && of.Power.Bubbles[0] is { Up: true, Grown: 1 };
         Check(Whole(v) && Whole(within), "a craft's Shield T1 switched on wholly inside a bigger craft's Shield T2 bubble: no edges meet, and both hold");
 
-        // And on two structures: the second comes up beside the first, then is there whole, as though it had flown up.
-        Vessel beside = Keel(_game, site + new Vector3(20f, 0f, 20f), 4, (T1, 2));
+        // The bigger one switched on round the one inside, and both brought back after their power goes: neither bursts.
+        v.SetSystem(StructureBar.Shields, false);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        v.SetSystem(StructureBar.Shields, true);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        double through = v.Power.Bubbles.Count == 1 ? v.Power.Bubbles[0].Grown : 0;
+        foreach (int x in _drive.Wait(180)) yield return x;
+        Check(through is > 0 and < 1 && Whole(v) && Whole(within), $"the bigger craft's shield switched off and on round the smaller one's: it grows out through that bubble ({through:P0} grown a second on) and both hold");
+        foreach (Vessel of in new[] { v, within }) of.Power.ChargeMJ = of.Power.CapacityMJ; // STAGING: charged again (regrowing a T2 twice drains a bank)
+        (v.PowerOn, within.PowerOn) = (false, false);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        bool down = !v.Power.ShieldUp && !within.Power.ShieldUp;
+        (v.PowerOn, within.PowerOn) = (true, true);
         foreach (int x in _drive.Wait(240)) yield return x;
-        Check(beside.Power.Bubbles.Count == 0 && Whole(v) && Whole(within), "another structure's bubble grows into the bigger one's edge: its own generator fries, and the two that stood still stand");
-        _game.Zone.Remove(beside);
-        beside = Keel(_game, site + new Vector3(20f, 0f, 20f), 4, (T1, 2));
-        beside.Power.ShieldHp = beside.Power.ShieldMaxHp; // STAGING: whole at once
-        foreach (int x in _drive.Wait(10)) yield return x;
-        Check(beside.Power.Bubbles.Count == 0 && v.Power.Bubbles.Count == 0 && Whole(within), "whole when its edge meets the bigger one's: both those generators fry, and the one inside is left");
+        Check(down && Whole(v) && Whole(within), $"both craft's power cut and back: both bubbles grow again from nothing, the one through the other, and both hold ({(down ? "down" : "NOT DOWN")} with the power cut; the bigger {Said(v)}, the smaller {Said(within)})");
+
+        // And on two structures: another comes up touching the bigger one's edge: both burst; the one inside the bigger one stands.
+        foreach (Vessel of in new[] { v, within }) of.Power.ChargeMJ = of.Power.CapacityMJ; // STAGING: charged again
+        Vessel beside = Keel(_game, site + new Vector3(30f, 0f, 20f), 4, (T1, 2));
+        foreach (int x in _drive.Wait(240)) yield return x;
+        Check(beside.Power.Bubbles.Count == 0 && v.Power.Bubbles.Count == 0 && Whole(within),
+            $"another structure's bubble grows into the bigger one's edge: both burst, both generators fried, and the one wholly inside the bigger one stands (it {Said(beside)}, the bigger {Said(v)}, the one inside {Said(within)})");
         _game.Zone.Remove(beside);
         _game.Zone.Remove(within);
+        _game.Zone.Remove(v);
+        foreach (int x in _drive.Wait(5)) yield return x;
+
+        // A rocket that bursts the bubble it goes off on harms nothing inside it: no block, and not the sleeper standing in it.
+        v = Keel(_game, site, 24, (T1, 4));
+        foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
+        fore = v.Power.Bubbles[0];
+        Ovaloid stood = Shields.At(v, fore);
+        N.Vector3 deck = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 13)) + N.Vector3.UnitY * 0.5f);
+        N.Vector3 was = _game.Survivor.WorldFeet.ToNumerics();
+        _game.Survivor.PlaceOutside(deck);
+        double max = _game.Suit.Sim.Data.Vitals.Health.Max;
+        _game.Suit.Vitals.Health = max;
+        foreach (int x in _drive.Wait(10)) yield return x;
+        var inside = v.Structure.Blocks().Where(b => b.pos != fore.Cell && stood.Holds(v.Body.ToParent(StructureBridge.CellCenter(v.Structure, b.pos)))).ToDictionary(b => b.pos, b => b.block.Hp);
+        var outside = v.Structure.Blocks().Where(b => b.pos != fore.Cell && !inside.ContainsKey(b.pos)).ToDictionary(b => b.pos, b => b.block.Hp);
+        WeaponDef rocket = _game.Arms.Table.All.Where(d => d.Blast != null && d.Placed == null && d.Bounce == null && d.Homing == null && d.Stick == null && d.Swarm == null && d.Delivery == Delivery.Bolt).OrderByDescending(d => d.Blast.Radius).First(); // (flies straight, goes off where it lands)
+        fore.Hp = rocket.Blast.Damage * rocket.Blast.Blocks * 0.3; // STAGING: holding less than what is coming
+        N.Vector3 aim = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, new Int3(0, 1, 14))), from = aim + N.Vector3.Normalize(N.Vector3.Transform(N.Vector3.UnitZ, v.Body.Rotation)) * 30f;
+        int slot = _game.Arms.Pool.Spawn(rocket, 0, from, N.Vector3.Normalize(aim - from) * MathF.Max(60f, rocket.Speed), rocket.Damage);
+        for (int t = 0; t < 120 && _game.Arms.Pool.Shots[slot].Live; t++) yield return 0;
+        foreach (int x in _drive.Wait(3)) yield return x;
+        int harmed = inside.Count(kv => !v.Structure.Has(kv.Key) || v.Structure.Get(kv.Key).Hp < kv.Value), hit = outside.Count(kv => !v.Structure.Has(kv.Key) || v.Structure.Get(kv.Key).Hp < kv.Value);
+        double hurt = max - _game.Suit.Vitals.Health;
+        Check(v.Structure.Get(fore.Cell).Broken && harmed == 0 && hurt <= 0 && hit > 0,
+            $"a rocket bursting on a bubble that breaks under it harms nothing inside it: {harmed} of its {inside.Count} blocks inside harmed (its generator aside), the sleeper inside {hurt:F0} hurt; {hit} block(s) outside hit, its generator {(v.Structure.Get(fore.Cell).Broken ? "fried" : "whole")}");
+        _game.Survivor.PlaceOutside(was); // (stood back on the ground before the keel under them goes, and whole again)
+        _game.Suit.Vitals.Health = max;
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
     }

@@ -5,8 +5,9 @@ using GalHack.Structures;
 namespace GalHack.Items.Bridge;
 
 /// <summary>
-/// The bubble one shield generator throws round itself (F32): an ovaloid centred on it, long along its craft's fore-aft axis. It has its
-/// own hit points, takes what would cross it from outside, and grows outward from its generator whenever it comes up.
+/// The bubble one shield generator throws round itself (F32): an ovaloid centred on it, a sphere or an oval along one of its craft's axes
+/// as the generator is set (<see cref="ShieldShape"/>). It has its own hit points, takes what would cross it from outside, and grows
+/// outward from its generator whenever it comes up.
 /// </summary>
 public sealed class ShieldBubble
 {
@@ -18,10 +19,26 @@ public sealed class ShieldBubble
     public Vector3 Centre { get; }
     public Vector3 Full { get; }
 
+    /// <summary>Its shape, as its generator is set.</summary>
+    public ShieldShape Shape { get; }
+
+    /// <summary>
+    /// It burst (<see cref="StructurePower.Fry"/>: its edge met another's, or it was shot to nothing), as against going down switched off
+    /// or without power: what is drawn of it flashes and is gone (owner, 21 Dec: "we want it frying to be obvious").
+    /// </summary>
+    public bool Fried { get; internal set; }
+
+    /// <summary>Its hit points' share of its most, 0 to 1.</summary>
+    public double Health => Block.Hp > 0 ? Math.Clamp(Hp / Block.Hp, 0, 1) : 0;
+
     public double Hp { get; internal set; }
 
-    /// <summary>The share of its full size it has grown to.</summary>
+    /// <summary>The share of its grow time gone, 0 to 1. Its size follows <see cref="Size"/>.</summary>
     public double Grown { get; internal set; }
+
+    /// <summary>The share of its full size it stands at: fast at first, slowing to its full size on a curve (owner, 21 Dec: "shields
+    /// growth should start fast and end slow, on a curve"), an ease-out, 1 - (1 - grown)³.</summary>
+    public double Size => 1 - Math.Pow(1 - Math.Clamp(Grown, 0, 1), 3);
 
     /// <summary>This tick, refilling.</summary>
     public bool Recharging { get; internal set; }
@@ -30,12 +47,12 @@ public sealed class ShieldBubble
     public bool Up => Hp > 0 && Grown > 0;
 
     /// <summary>Its half lengths as it stands now, metres.</summary>
-    public Vector3 Half => Full * (float)Grown;
+    public Vector3 Half => Full * (float)Size;
 
-    internal ShieldBubble(Int3 cell, in ShieldBlock block, Vector3 centre, double across)
+    internal ShieldBubble(Int3 cell, in ShieldBlock block, Vector3 centre, double across, ShieldShape shape)
     {
-        (Cell, Block, Centre) = (cell, block, centre);
-        Full = new Vector3((float)(block.Reach * across), (float)(block.Reach * across), (float)block.Reach);
+        (Cell, Block, Centre, Shape) = (cell, block, centre, shape);
+        Full = ShieldShapes.Half(shape, (float)block.Reach, (float)across);
     }
 }
 
@@ -46,6 +63,9 @@ public readonly record struct Ovaloid(Vector3 Centre, Quaternion Turn, Vector3 H
     public Vector3 Unit(Vector3 point) => Vector3.Transform(point - Centre, Quaternion.Conjugate(Turn)) / Half;
 
     public bool Holds(Vector3 point) => Unit(point).LengthSquared() < 1f;
+
+    /// <summary>Does one of the two lie wholly inside the other: their surfaces apart, and either's middle inside the other?</summary>
+    public bool Nested(in Ovaloid other) => !Meets(other) && (Holds(other.Centre) || other.Holds(Centre));
 
     /// <summary>The way straight out of it at a world point on it.</summary>
     public Vector3 Out(Vector3 point) => Vector3.Normalize(Vector3.Transform(Unit(point) / Half, Turn));
