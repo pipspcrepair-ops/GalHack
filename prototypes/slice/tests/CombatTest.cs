@@ -383,6 +383,7 @@ public partial class CombatTest : Node
             int left = armed.Sum(p => p.Kit?.Rounds ?? 0) + armed.Sum(p => p.Emptied?.Rounds ?? 0);
             Check(left < rounds, $"rounds are used up ({rounds} carried, {left} left)");
         }
+        else Check(false, "what they fired, the rounds and their harm: SET-UP MISS, no rounds to judge (they never fired on you)");
         int fighting = armed.Count(p => p.Engaged && !p.Dead);
         Check(fighting >= Math.Min(2, armed.Count(p => !p.Dead && p.Figure.Stage is not (LifeStage.Child or LifeStage.Elder))), $"they go in together: {fighting} of {armed.Count} armed in the fight; parts {string.Join(", ", town.People.Where(p => p.Engaged).GroupBy(p => p.Part).Select(g => $"{g.Count()} {g.Key}"))}");
         if (armed.Count(p => p.Engaged && p.Kit is { Strike: false }) >= 3) Check(town.Flanks >= 1, $"one pins you while others go wide ({town.Flanks} flanking)");
