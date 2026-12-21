@@ -13,7 +13,7 @@ namespace Slice.Tests;
 /// <summary>
 /// --view=bubbles: the shield bubbles as the owner settled them, 21 Dec (7e). A keel in the air with a T1 generator, seen from beside it:
 /// its bubble at full, half and near-empty health (1 to 3); then shot down, frame by frame (4-shot-NN); then a second keel brought up
-/// beside it, the two bubbles growing until they touch, frame by frame (5-touch-NN); and one switched off, fading (6-off-NN).
+/// beside it, the two bubbles growing (from 60% of their size) until they touch, frame by frame (5-touch-NN); and one switched off, fading (6-off-NN).
 /// --dir=DIR is the folder.
 /// </summary>
 public sealed partial class Staging
@@ -67,7 +67,7 @@ public sealed partial class Staging
         int n0 = 0;
         for (int t = 0; t < 400 && (v.Power.Bubbles.Count > 0 && !v.Power.Bubbles[0].Fried); t++)
         {
-            if (b() is { Grown: > 0.75 }) { foreach (int x in Frames(dir, "5-touch", n0, 1)) yield return x; n0++; }
+            if (b() is { Size: > 0.6 }) { foreach (int x in Frames(dir, "5-touch", n0, 1)) yield return x; n0++; }
             else yield return 0;
         }
         foreach (int x in Frames(dir, "5-touch", n0, 10)) yield return x;

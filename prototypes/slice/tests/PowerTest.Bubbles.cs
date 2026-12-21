@@ -282,6 +282,7 @@ public partial class PowerTest
         fore = v.Power.Bubbles[0];
         Ovaloid stood = Shields.At(v, fore);
         N.Vector3 deck = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 13)) + N.Vector3.UnitY * 0.5f);
+        N.Vector3 was = _game.Survivor.WorldFeet.ToNumerics();
         _game.Survivor.PlaceOutside(deck);
         double max = _game.Suit.Sim.Data.Vitals.Health.Max;
         _game.Suit.Vitals.Health = max;
@@ -298,6 +299,8 @@ public partial class PowerTest
         double hurt = max - _game.Suit.Vitals.Health;
         Check(v.Structure.Get(fore.Cell).Broken && harmed == 0 && hurt <= 0 && hit > 0,
             $"a rocket bursting on a bubble that breaks under it harms nothing inside it: {harmed} of its {inside.Count} blocks inside harmed (its generator aside), the sleeper inside {hurt:F0} hurt; {hit} block(s) outside hit, its generator {(v.Structure.Get(fore.Cell).Broken ? "fried" : "whole")}");
+        _game.Survivor.PlaceOutside(was); // (stood back on the ground before the keel under them goes, and whole again)
+        _game.Suit.Vitals.Health = max;
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
