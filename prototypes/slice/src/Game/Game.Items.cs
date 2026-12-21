@@ -452,12 +452,20 @@ public partial class Game
     /// home, the pods they hold nearest first, their start pod; one with another sleeper waking in it, or something fixed in its stand,
     /// doesn't), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they
     /// fell), and whatever lay loose in the pod's stand, their own death bag too, is set out at its front. The local sleeper's view goes
-    /// with them. With no choice that takes them, that is said loudly and they stay down.
+    /// with them. A better choice passed over is said, with why it can't take them and where they wake instead (F8: "a built pod that
+    /// can't be used says why"). With no choice that takes them, that is said loudly and they stay down.
     /// </summary>
     public bool Respawn(Sleeper s)
     {
         if (!s.Down) return false;
-        if (Choices(s).FirstOrDefault(p => p.Take(_sleepers, BodyShape)) is not CryoPod pod)
+        CryoPod pod = null;
+        (CryoPod Pod, string Why)? passed = null;
+        foreach (CryoPod p in Choices(s))
+        {
+            if (p.Refusal(_sleepers, BodyShape) is not string why) { pod = p; break; }
+            passed ??= (p, why);
+        }
+        if (pod == null)
         {
             GD.PushError($"no pod of theirs in this star system takes them (home {s.Respawn.Home?.ToString() ?? "none"}, start {s.Respawn.Start}; a pod in another system is a jump away, T2.8a); nobody wakes. {Refusals(s)}");
             return false;
@@ -471,6 +479,8 @@ public partial class Game
             old.Node.QueueFree();
             s.Rebody(NewBody(to, pod)); // (each world's creatures find them on their next tick: WildlifePatch.Gather)
         }
+        if (s == Local && passed is { } over)
+            Say($"{over.Pod.Vessel.Name.ToUpperInvariant()}'S {over.Pod.Name.ToString().ToUpperInvariant()} CAN'T TAKE YOU · {CryoPod.Head(over.Why).ToUpperInvariant()} · WAKING IN {pod.Vessel.Name.ToUpperInvariant()}", Tones.Caution);
         if (s == Local && from != to) Spaceflight.WakeIn(from, to, Wake);
         else Wake();
         s.Suit.Sim.Revive();
