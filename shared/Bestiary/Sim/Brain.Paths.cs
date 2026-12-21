@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace Wildlife;
@@ -136,11 +137,22 @@ public static partial class Brain
         }
         c.PathAge += c.ThinkDt;
         bool stale = c.Repath || c.Path.Count == 0 || c.PathGoal.DistanceTo(goal) > 1.5f || c.PathAge > 4f;
-        if (stale && w.TakePathBudget())
+        if (Answered(c, AskWay, out bool whole))
         {
-            Ready(c, goal);
-            c.PathWhole = w.SpaceNav.FindPath(c.Space, center, goal, SpaceNav.BodyOf(c.Species), c.Path, 2500, w);
+            c.PathWhole = whole;
             if (c.Path.Count == 0) c.HasGoal = false;
+        }
+        else if (stale && (c.Asked == null || c.AskedFor != AskWay) && w.TakePathBudget())
+        {
+            SpaceNav nav = w.SpaceNav;
+            ISolidSpace space = c.Space;
+            SpaceNav.Body body = SpaceNav.BodyOf(c.Species);
+            if (Ask(w, c, AskWay, goal, path => nav.FindPath(space, center, goal, body, path, 2500)) == false)
+            {
+                Ready(c, goal);
+                c.PathWhole = nav.FindPath(space, center, goal, body, c.Path, 2500, w);
+                if (c.Path.Count == 0) c.HasGoal = false;
+            }
         }
         c.Desired = Vector3.Zero;
         if (c.Path.Count == 0) return;
@@ -148,6 +160,44 @@ public static partial class Brain
         if (Short(c, center, goal)) return;
         Vector3 dir = c.Path[c.PathIndex] - center;
         if (dir.LengthSquared() > 1e-4f) c.Desired = dir.Normalized() * speed;
+    }
+
+    const byte AskWay = 1, AskAway = 2;
+
+    /// <summary>
+    /// A search through its cave or place handed to its sim's worker (<see cref="WildSim.SearchLater"/>): null once asked (its way is
+    /// taken on its tick, <see cref="Answered"/>; meanwhile it keeps to the one it has); with no worker to hand it to, false, to be
+    /// searched here and now. Asked for another kind of way than one still out, that one is let go.
+    /// </summary>
+    static bool? Ask(WildSim w, Creature c, byte kind, Vector3 goal, Func<List<Vector3>, bool> search)
+    {
+        if (w.SearchLater is not { } later) return false;
+        c.Asked = later(() =>
+        {
+            var path = new List<Vector3>();
+            bool found = search(path);
+            return new PathAnswer(path.ToArray(), found);
+        });
+        (c.AskedFor, c.AskedGoal, c.AskedIn) = (kind, goal, c.Space);
+        return null;
+    }
+
+    /// <summary>
+    /// The way a worker was asked for (<see cref="Ask"/>) taken on its tick, as its new way from the start: true when it came, with
+    /// whether it got there. One for a cave or place it has left since is let go.
+    /// </summary>
+    static bool Answered(Creature c, byte kind, out bool found)
+    {
+        found = false;
+        if (c.Asked == null) return false;
+        if (c.AskedIn != c.Space) { c.Asked = null; return false; }
+        if (c.AskedFor != kind || !c.Asked.Taken(out PathAnswer a)) return false;
+        c.Asked = null;
+        Ready(c, c.AskedGoal);
+        c.Path.Clear();
+        c.Path.AddRange(a.Path);
+        found = a.Found;
+        return true;
     }
 
     /// <summary>
@@ -268,12 +318,24 @@ public static partial class Brain
     static void Away(WildSim w, Creature c, Vector3 from, float reach, float speed, Vector3 keep = default, float keepRadius = float.MaxValue)
     {
         bool there = c.HasAway && (c.AwayGoal - c.Position).Length() < 1.5f;
-        if ((!c.HasAway || there || c.Repath || (c.AwayFrom - from).Length() > 3f || w.Time - c.AwayAt > 2f) && w.TakePathBudget(AwayCost))
+        if (c.Space != null && Answered(c, AskAway, out bool away))
+        {
+            c.HasAway = away && c.Path.Count > 0;
+            if (c.HasAway) c.PathGoal = c.AwayGoal = c.Path[^1];
+        }
+        else if ((!c.HasAway || there || c.Repath || (c.AwayFrom - from).Length() > 3f || w.Time - c.AwayAt > 2f) && (c.Space == null || c.Asked == null || c.AskedFor != AskAway) && w.TakePathBudget(AwayCost))
         {
             c.AwayAt = w.Time;
             c.AwayFrom = from;
-            Ready(c, c.Position);
-            if (c.Space != null) c.HasAway = w.SpaceNav.Away(c.Space, Crawl.Center(c), from + Vector3.Up * 0.5f, SpaceNav.BodyOf(c.Species), reach, c.Path, timed: w);
+            SpaceNav nav = w.SpaceNav;
+            ISolidSpace space = c.Space;
+            SpaceNav.Body body = SpaceNav.BodyOf(c.Species);
+            Vector3 center = Crawl.Center(c), threat = from + Vector3.Up * 0.5f;
+            if (space != null && Ask(w, c, AskAway, c.Position, path => nav.Away(space, center, threat, body, reach, path)) == false)
+            {
+                Ready(c, c.Position);
+                c.HasAway = nav.Away(space, center, threat, body, reach, c.Path, timed: w);
+            }
             else
             {
                 // Among buildings, on the fine window round it (doorways are a metre wide); else on the ground's own cells.
@@ -343,10 +405,34 @@ public static partial class Brain
     {
         if (t == null || c.GaveUpOn != t) return false;
         if (w.Time - c.GaveUpAt > ChaseMemory) { c.GaveUpOn = null; return false; }
-        if (w.Time < c.ReachCheck || !w.TakePathBudget()) return true;
-        c.ReachCheck = w.Time + ReachLook;
-        bool reach = c.Space != null ? w.SpaceNav.FindPath(c.Space, Crawl.Center(c), t.Position, SpaceNav.BodyOf(c.Species), w.Way, 2500, w)
-            : Clear(w, c, c.Position, t.Position) || w.Nav.FindPath(c.Position, t.Position, w.Way, gait: GaitOf(c.Species));
+        bool reach;
+        if (c.ReachAsked != null)
+        {
+            // Whether it can, from a worker (WildSim.SearchLater), taken on its tick; till then it still gave them up.
+            if (!c.ReachAsked.Taken(out PathAnswer a)) return true;
+            c.ReachAsked = null;
+            reach = a.Found;
+        }
+        else
+        {
+            if (w.Time < c.ReachCheck || !w.TakePathBudget()) return true;
+            c.ReachCheck = w.Time + ReachLook;
+            if (c.Space != null && w.SearchLater is { } later)
+            {
+                SpaceNav nav = w.SpaceNav;
+                ISolidSpace space = c.Space;
+                SpaceNav.Body body = SpaceNav.BodyOf(c.Species);
+                Vector3 center = Crawl.Center(c), to = t.Position;
+                c.ReachAsked = later(() =>
+                {
+                    var way = new List<Vector3>();
+                    return new PathAnswer(Array.Empty<Vector3>(), nav.FindPath(space, center, to, body, way, 2500));
+                });
+                return true;
+            }
+            reach = c.Space != null ? w.SpaceNav.FindPath(c.Space, Crawl.Center(c), t.Position, SpaceNav.BodyOf(c.Species), w.Way, 2500, w)
+                : Clear(w, c, c.Position, t.Position) || w.Nav.FindPath(c.Position, t.Position, w.Way, gait: GaitOf(c.Species));
+        }
         if (reach) c.GaveUpOn = null;
         return !reach;
     }

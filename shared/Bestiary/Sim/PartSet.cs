@@ -51,6 +51,23 @@ public sealed class PartSet
             return MathF.Sqrt(ox * ox + oy * oy + oz * oz) + MathF.Min(MathF.Max(qx, MathF.Max(qy, qz)), 0f);
         }
 
+        /// <summary>
+        /// How far a segment is sure to be from the box, no more than its distance (<see cref="Distance(Vector3, Vector3)"/>): along
+        /// each of the box's axes, how far the segment's span lies off the box's, taken together (each point of one is at least that
+        /// far off each of the other's along each axis); 0 where every span meets. A hair under, for rounding.
+        /// </summary>
+        public float Apart(Vector3 a, Vector3 b)
+        {
+            Vector3 la = a - Centre, lb = b - Centre;
+            float Off(Vector3 axis, float half)
+            {
+                float p = la.Dot(axis), q = lb.Dot(axis);
+                return MathF.Max(0f, MathF.Max(MathF.Min(p, q) - half, -half - MathF.Max(p, q)));
+            }
+            float x = Off(X, Half.X), y = Off(Y, Half.Y), z = Off(Z, Half.Z);
+            return MathF.Sqrt(x * x + y * y + z * z) - 1e-5f;
+        }
+
         /// <summary>Signed distance from a segment to the box (it is convex along the segment, so a golden-section search finds it).</summary>
         public float Distance(Vector3 a, Vector3 b)
         {
@@ -121,6 +138,7 @@ public sealed class PartSet
             _spots.Clear();
             _sweeps.Clear();
             _vias.Clear();
+            _lattices.Clear();
         }
     }
 
@@ -138,6 +156,7 @@ public sealed class PartSet
             _spots.Clear();
             _sweeps.Clear();
             _vias.Clear();
+            _lattices.Clear();
         }
     }
 
@@ -171,15 +190,29 @@ public sealed class PartSet
     /// where it is in one, by that much. <paramref name="ignore"/>: a thing the body is meant to be in
     /// (the seat it sits on).
     /// </summary>
-    public float Gap(Vector3 feet, float radius, float height, long ignore = 0)
+    public float Gap(Vector3 feet, float radius, float height, long ignore = 0) => Gap(feet, radius, height, ignore, out _);
+
+    /// <summary>
+    /// <see cref="Gap"/>, and how far the body is sure to be clear of every part it would be asked against (<paramref name="sure"/>,
+    /// m, negative where it is in one): moved that little along its floor, its gap is still no less than the hair a fit allows
+    /// (it changes no faster than the body moves), so it fits there unasked. Each part asked is held a <see cref="SlackOf"/>
+    /// under what was found (the search along the body is that close); one passed over by its box beside the body, by that
+    /// box's distance; and one no cell along its middle knows, by the reach less the half step between those cells.
+    /// </summary>
+    float Gap(Vector3 feet, float radius, float height, long ignore, out float sure)
     {
         radius = MathF.Min(radius, Reach);
+        float slack = SlackOf(height);
+        sure = Reach - 0.45f - radius;
         Vector3 a = feet + Vector3.Up * MathF.Min(Lift, radius), b = feet + Vector3.Up * MathF.Max(MathF.Min(Lift, radius), height - radius);
         float best = Reach;
         float x0 = feet.X - radius, x1 = feet.X + radius, z0 = feet.Z - radius, z1 = feet.Z + radius, y1 = b.Y + radius;
-        // The cells along its middle know every part that comes within a reach of it.
+        // The cells along its middle know every part that comes within a reach of it. Each part near is held by how far the body
+        // is sure to be from it (Box.Apart, a few products), and asked nearest first: once that is no nearer than the nearest
+        // found, no part left can be nearer (each is at least that far), so the rest go unasked and the gap is as asking them gives.
         int seen = 0;
         Span<int> done = stackalloc int[64];
+        Span<float> apart = stackalloc float[64];
         for (float y = a.Y; ; y += 0.9f)
         {
             float yy = MathF.Min(y, b.Y);
@@ -190,21 +223,54 @@ public sealed class PartSet
                     if (_gone[i]) continue;
                     Box box = _boxes[i];
                     if (box.Owner == ignore && ignore != 0) continue;
-                    if (box.Hi.X < x0 || box.Lo.X > x1 || box.Hi.Z < z0 || box.Lo.Z > z1 || box.Lo.Y > y1 || box.Hi.Y < feet.Y) continue;
+                    if (box.Lo.Y > y1 || box.Hi.Y < feet.Y) continue; // (above it or below its feet: so wherever it stands on this floor)
+                    if (box.Hi.X < x0 || box.Lo.X > x1 || box.Hi.Z < z0 || box.Lo.Z > z1)
+                    {
+                        sure = MathF.Min(sure, MathF.Max(MathF.Max(x0 - box.Hi.X, box.Lo.X - x1), MathF.Max(z0 - box.Hi.Z, box.Lo.Z - z1)));
+                        continue;
+                    }
                     bool again = false;
                     for (int k = 0; k < seen; k++) if (done[k] == i) { again = true; break; }
                     if (again) continue;
-                    if (seen < done.Length) done[seen++] = i;
+                    if (seen < done.Length)
+                    {
+                        // (Kept in order, nearest first.)
+                        float sep = box.Apart(a, b);
+                        int at = seen++;
+                        while (at > 0 && apart[at - 1] > sep) { done[at] = done[at - 1]; apart[at] = apart[at - 1]; at--; }
+                        done[at] = i;
+                        apart[at] = sep;
+                        continue;
+                    }
                     float d = box.Distance(a, b) - radius;
                     if (d < best) best = d;
+                    sure = MathF.Min(sure, d - slack);
                 }
             if (yy >= b.Y) break;
+        }
+        for (int k = 0; k < seen && apart[k] - radius < best; k++)
+        {
+            float d = _boxes[done[k]].Distance(a, b) - radius;
+            if (d < best) best = d;
+            sure = MathF.Min(sure, d - slack);
         }
         return best;
     }
 
     /// <summary>Whether a standing body fits at a point (a hair of give for rounding).</summary>
-    public bool Fits(Vector3 feet, float radius, float height, long ignore = 0) => Gap(feet, radius, height, ignore) >= -0.002f;
+    public bool Fits(Vector3 feet, float radius, float height, long ignore = 0) => Gap(feet, radius, height, ignore) >= -Hair;
+
+    /// <summary>The give a fit allows for rounding, m.</summary>
+    const float Hair = 0.002f;
+
+    /// <summary>More than a <see cref="Gap"/> can be out by for a body this tall (its search along the body finds the nearest within two ten-thousandths of its length), m.</summary>
+    static float SlackOf(float height) => 0.001f + 0.0002f * MathF.Max(height, 0f);
+
+    /// <summary>
+    /// How far round a point where a body is in a part (its <see cref="Gap"/> given) the body is in it too, wherever it stands on the
+    /// same floor: the gap changes no faster than the body moves, so it is ruled out there unasked, as asking would find it. 0 where it fits.
+    /// </summary>
+    static float Within(float gap, float height) => MathF.Max(0f, -gap - Hair - SlackOf(height));
 
     static int BodyKey(float radius, float height) => (int)MathF.Round(radius * 100f) | (int)MathF.Round(height * 20f) << 12;
 
@@ -234,13 +300,32 @@ public sealed class PartSet
         var key = (Key(x, y, z), BodyKey(radius, height), WallsKey(walls, wallRadius));
         lock (_lock) if (_spots.TryGetValue(key, out Vector3? known)) return known;
         Vector3? found = null;
+        // Where the body was found in a part, and how far round it: the candidates there are passed over (a cell under a table
+        // asked all 256, a third of a millisecond, when a handful rule it out).
+        Span<Vector3> ruled = stackalloc Vector3[32];
+        int n = 0;
         foreach (Vector2 c in Candidates)
         {
             var p = new Vector3(x + c.X, floorY, z + c.Y);
-            if (WallClear(p, height, walls, wallRadius) && Fits(p, radius, height)) { found = p; break; }
+            if (!WallClear(p, height, walls, wallRadius) || Ruled(ruled, n, c)) continue;
+            float gap = Gap(p, radius, height);
+            if (gap >= -Hair) { found = p; break; }
+            float within = Within(gap, height);
+            if (within > 0f && n < ruled.Length) ruled[n++] = new Vector3(c.X, c.Y, within * within);
         }
         lock (_lock) _spots[key] = found;
         return found;
+    }
+
+    /// <summary>Whether a candidate lies within one ruled out (x, z, and the reach squared).</summary>
+    static bool Ruled(ReadOnlySpan<Vector3> ruled, int n, Vector2 c)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            float dx = c.X - ruled[i].X, dz = c.Y - ruled[i].Y;
+            if (dx * dx + dz * dz < ruled[i].Z) return true;
+        }
+        return false;
     }
 
     static int WallsKey(Func<int, int, int, bool> walls, float radius) =>
@@ -311,10 +396,18 @@ public sealed class PartSet
         if (!parts && walls == null) return true;
         float len = new Vector2(to.X - from.X, to.Z - from.Z).Length();
         int n = Math.Max(1, (int)MathF.Ceiling(len / 0.08f));
+        // Along one floor, the samples within the last asked one's sure clearance fit unasked (Gap); its walls are asked at each.
+        bool level = from.Y == to.Y;
+        float clearTo = -1f;
         for (int i = 0; i <= n; i++)
         {
             Vector3 p = from.Lerp(to, i / (float)n);
-            if (parts && !Fits(p, radius, height, ignore) || !WallClear(p, height, walls, wallRadius)) return false;
+            if (!WallClear(p, height, walls, wallRadius)) return false;
+            if (!parts) continue;
+            float at = len * i / n;
+            if (level && at < clearTo) continue;
+            if (Gap(p, radius, height, ignore, out float sure) < -Hair) return false;
+            clearTo = at + sure;
         }
         return true;
     }
@@ -356,6 +449,19 @@ public sealed class PartSet
 
     readonly Dictionary<(long A, long B, int Body), Vector3[]> _vias = new();
 
+    /// <summary>A cell's points on its floor (16 by 16) as <see cref="Round"/> has found them for a body and its walls, kept for the cell's other links.</summary>
+    readonly Dictionary<(long Cell, int Floor, int Body, int Walls), sbyte[]> _lattices = new();
+
+    sbyte[] Lattice(int x, int z, float floorY, float radius, float height, Func<int, int, int, bool> walls, float wallRadius)
+    {
+        var key = (Key(x, 0, z), BitConverter.SingleToInt32Bits(floorY), BodyKey(radius, height), WallsKey(walls, wallRadius));
+        lock (_lock)
+        {
+            if (!_lattices.TryGetValue(key, out sbyte[] l)) _lattices[key] = l = new sbyte[256];
+            return l;
+        }
+    }
+
     /// <summary>A way from where a body stands to a point a cell or two off, round whatever bars the straight way (its corners), or null. Not remembered.</summary>
     public List<Vector3> WayRound(Vector3 from, Vector3 to, float radius, float height, Func<int, int, int, bool> walls, float wallRadius)
     {
@@ -373,12 +479,44 @@ public sealed class PartSet
         int x0 = Math.Min(a.X, b.X), z0 = Math.Min(a.Z, b.Z);
         int nx = (Math.Max(a.X, b.X) - x0 + 1) * 16, nz = (Math.Max(a.Z, b.Z) - z0 + 1) * 16;
         Vector3 At(int i, int j) => new(x0 + (i + 0.5f) * S, y, z0 + (j + 0.5f) * S);
-        var fits = new sbyte[nx * nz]; // 0 not asked, 1 fits, -1 doesn't
+        // Each cell's points as found so far for this body, floor and walls (Lattice): a cell's are asked once for the links on its
+        // every side. 0 not asked, 1 the body fits, -1 it doesn't, 2 clear of the parts (ruled in round a point asked), its walls not asked.
+        int cw = nx / 16;
+        var lattice = new sbyte[cw * (nz / 16)][];
+        for (int cz = 0; cz < nz / 16; cz++)
+            for (int cx = 0; cx < cw; cx++)
+                lattice[cz * cw + cx] = Lattice(x0 + cx, z0 + cz, y, radius, height, walls, wallRadius);
+        ref sbyte State(int i, int j) => ref lattice[(j >> 4) * cw + (i >> 4)][((j & 15) << 4) | (i & 15)];
+        void Mark(int i, int j, float within, sbyte to)
+        {
+            if (within <= 0f) return;
+            int reach = (int)(within / S);
+            for (int dj = -reach; dj <= reach; dj++)
+                for (int di = -reach; di <= reach; di++)
+                {
+                    int ri = i + di, rj = j + dj;
+                    if (ri < 0 || rj < 0 || ri >= nx || rj >= nz) continue;
+                    ref sbyte f = ref State(ri, rj);
+                    if (f == 0 && (di * di + dj * dj) * S * S < within * within) f = to;
+                }
+        }
         bool Ok(int i, int j)
         {
             if (i < 0 || j < 0 || i >= nx || j >= nz) return false;
-            ref sbyte f = ref fits[j * nx + i];
-            if (f == 0) { Vector3 p = At(i, j); f = WallClear(p, height, walls, wallRadius) && Fits(p, radius, height) ? (sbyte)1 : (sbyte)-1; }
+            ref sbyte f = ref State(i, j);
+            if (f == 0 || f == 2)
+            {
+                Vector3 p = At(i, j);
+                if (!WallClear(p, height, walls, wallRadius)) f = -1;
+                else if (f == 2) f = 1;
+                else
+                {
+                    float gap = Gap(p, radius, height, 0, out float sure);
+                    f = gap >= -Hair ? (sbyte)1 : (sbyte)-1;
+                    if (gap >= -Hair) Mark(i, j, sure, 2);
+                    else Mark(i, j, Within(gap, height), -1);
+                }
+            }
             return f > 0;
         }
         (int, int) Nearest(Vector3 p)

@@ -28,7 +28,6 @@ public sealed class PlaceMemory
     {
         Site = site;
         Decor = decor ?? Decor.Shared;
-        Mood = site.Build().Mood; // a place remembered is one standing or about to: built here, asked
     }
 
     /// <summary>Each cache as a container in the zone (made the first time the place stands), by its cell in the place: its generation key, as its ID's (<see cref="PoiPlaces.CacheId"/>).</summary>
@@ -61,8 +60,17 @@ public sealed class PlaceMemory
     public bool Modified;
     /// <summary>The survivor has been inside.</summary>
     public bool Entered;
-    /// <summary>A settlement's temper now (a peaceful one turns hostile if you shoot in it).</summary>
-    public Mood Mood;
+    /// <summary>
+    /// A settlement's temper now (a peaceful one turns hostile if you shoot in it): as its generator rolled it until it changes. Read
+    /// from its place once built (on the worker standing it up), never by making the memory: a city block's blocks built on the
+    /// main thread were a tick of 200 ms.
+    /// </summary>
+    public Mood Mood
+    {
+        get => _mood ??= Inst.Mood;
+        set => _mood = value;
+    }
+    Mood? _mood;
 
     /// <summary>Fractions of salvage yields not yet a whole item.</summary>
     public readonly Dictionary<string, double> SalvageCarry = new();

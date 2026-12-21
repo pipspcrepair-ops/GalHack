@@ -57,6 +57,7 @@ public partial class PopRoute
         _game.Zone.Places.ResetWorst();
         _game.Zone.Places.StageWorst.Clear();
         _game.Zone.Places.SlowSteps.Clear();
+        StagesStart();
     }
 
     /// <summary>A sample of what is live (every third tick of a route).</summary>
@@ -170,5 +171,6 @@ public partial class PopRoute
             $"streaming ms a frame by section: {sections}; places standing {places.Standing.Count}, worst stand-up frame {places.WorstFrameMs:F1} ms, worst step {places.WorstStepMs:F1} ms " +
             $"({string.Join(", ", places.StageWorst.OrderByDescending(kv => kv.Value).Take(4).Select(kv => string.Create(CultureInfo.InvariantCulture, $"{kv.Key} {kv.Value:F1}")))}); " +
             $"collections gen0 {GC.CollectionCount(0) - _gc0}, gen1 {GC.CollectionCount(1) - _gc1}, gen2 {GC.CollectionCount(2) - _gc2}"));
+        StagesReport(name);
     }
 }

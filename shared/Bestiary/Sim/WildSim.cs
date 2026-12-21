@@ -151,6 +151,12 @@ public sealed class WildSim
     public int PathCellsPerStep = 1500;
     int _pathCells;
 
+    /// <summary>
+    /// Searches through a cave or a place handed to a worker, each answer taken on a fixed tick after it was asked (T1.11; T4.10: a
+    /// path search never holds the tick): set by the world that runs the sim. Null: searched on the step (a sim of no world, tests).
+    /// </summary>
+    public Func<Func<PathAnswer>, IPathJob> SearchLater;
+
     /// <summary>The cells left this step for a search to open (<see cref="SpaceNav.FindPath"/>).</summary>
     public int PathCellsLeft => _pathCells;
 
