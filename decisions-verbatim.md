@@ -702,6 +702,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the emitter shapes sheet (22 Dec, asked which of A L-bracket, B wedge, C outward-curving, D inward-curving, and whether to round the front edge): "A, B, D, no." then, correcting it, "I think I meant a, b, C, no"
 - On restarting the daylight agent and the rocket and artillery speeds (22 Dec, asked whether rockets stay slow and artillery goes to 250–350 m/s): "Restart, keep current speed"
 - On the model agents run on (22 Dec): "I've switched you, director and designee to opus 5.6. so agents should be switched to it, too."
+- On window frames (22 Dec, unprompted, after the window redraw): "I think windows could benefit from have a frame that isn't a texture, but is 3d"
 - On painting devices and decos, and paint ammo (21 Dec, after the force field emitter styles): "And we need to apply colours and texture to devices and decos with a paint gun like we would a construction block. Btw, paint guns do NOT need paint ammo to use. They have unlimited usages"
 - On Chris Foss's grit (21 Dec, unprompted): "Chris foss style is gritty, which is something we haven't replicated in our style"; then, told DESIGN.md names Foss for shape and livery but calls the style "bold flat colour" and never mentions grit, and offered a study: "Yes, have an agent do a study"
 - On the Foss grit study's proposals (21 Dec, sent the study and its questions, and offered before-and-after pictures): "I would like to see your proposals before deciding"
