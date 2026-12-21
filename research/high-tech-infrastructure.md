@@ -2,7 +2,7 @@
 
 **Everything here is a PROPOSAL.** Nothing is ruled. Every list is examples, never a fixed set (owner, 21 Dec, decisions.md:212: "THESE SHOULD NOT BE CONSIDERED AS FIXED RULES"). Planning reviews; the owner picks.
 
-**Reworked 22 Dec.** The owner, on the first pass: "Those are cool poi ideas, and can be largely decorative. Yes, rework based around the technology sleepers and factions have at their disposal. Keep the old ideas in a seperate list so we don't lose them". Then: "Cities *don't* have to be blueprints, but also can? With the ease of construction comes the ability to make bespoke structures with east [ease]". The main body (sections 0 to 10) now reasons from how sleepers and factions actually build. The first pass is kept, whole, at the end: **"Earlier ideas, kept: POI and decorative ideas"**.
+**Reworked 22 Dec.** The owner, on the first pass: "Those are cool poi ideas, and can be largely decorative. Yes, rework based around the technology sleepers and factions have at their disposal. Keep the old ideas in a seperate list so we don't lose them". Then: "Cities *don't* have to be blueprints, but also can? With the ease of construction comes the ability to make bespoke structures with east [ease]". The main body (sections 0 to 11) now reasons from how sleepers and factions actually build. The first pass is kept, whole, at the end: **"Earlier ideas, kept: POI and decorative ideas"**.
 
 Read for this pass, besides the first pass's reading: `tools/maker.py base` and `tools/maker.py ship` packets; DESIGN.md 11 and 12 (888-1106), 13 (1107-1136), 8 food (700-711), 17 faction sites (505, 531, 566); craft-design-rules.md 6, 7, 9; decisions.md Cores, modes and vessels and Devices sections (cited per line); `tools/components.py` (44 rows).
 
@@ -280,13 +280,13 @@ Squatters (decisions.md:367): they live in a claimed-but-dark hull, cook on fire
 6. **Shield-spaced faction compounds.** Layout from bubble reach and the no-touch rule.
 7. **Teleporter halls and no roads between high-tech sites.** The network planner skips roads where both ends are high-tech core places.
 
-**Today's built pieces under this reading.** The maglev beam (InfraLayer.cs:863) and the pylon grid (PowerLines.cs:100) are networks this tech doesn't need. Proposed: keep them as an older layer a high-tech people built over, or as decorative POI pieces (see the kept section).
+**Today's built pieces under this reading.** The maglev beam (InfraLayer.cs:863) and the pylon grid (PowerLines.cs:100) are networks this tech doesn't need. They belong to the pre-core era (section 10, owner 22 Dec).
 
 ---
 
 ## 9. Owner calls found in this pass
 
-- **Power between structures.** No rule lets one core feed another (none found). This pass assumes none, so no grids. Owner call.
+- **Power between structures: settled** (owner, 22 Dec: "Each stands alone."). No grids between cores. Grids belong to the pre-core era only (section 10).
 - **Whose designs repeat.** Sleepers print stock blueprints; factions and the old civilisation reuse their own generated designs (DESIGN.md:566).
 - **Restoring damage in a faction compound** between visits is proposed; nothing spawns or appears on a trigger.
 - **Heavy-world insides at full pull** when a core goes dark is Planning's reading of decisions.md:214 and 231.
@@ -294,7 +294,80 @@ Squatters (decisions.md:367): they live in a claimed-but-dark hull, cook on fire
 
 ---
 
-## 10. What we have today (from the first pass)
+## 10. Pre-core high tech (a second era)
+
+The owner (22 Dec): "Since we want variety, perhaps there exists pre-core high technology?", then "Yes, I think it's worthwhile". Everything in this section is Proposed; examples only.
+
+### 10.1 What it is
+
+- A high-tech people **before core tech**. They had grav, fusion, maglevs and orbit, but no core: buildings could not carry their own power, air and gravity, and could not fly away.
+- So they built **networked**: power from district plants over grids and pylons; air and water piped from central plant rooms; gravity from a networked grav grid; transit on shared lines. Everything depends on something else.
+- **Today's built pieces are this layer.** The maglev beam (InfraLayer.cs:863) and the pylon grid (PowerLines.cs:100) fit here, not in the core era.
+- Its places are coreless. Nothing in them is a claimable core structure until someone puts a core in it (DESIGN.md:1008: claim by placing a core).
+
+### 10.2 What it built (examples only)
+
+| Kind | Working | Abandoned (some power) | Fallen |
+|---|---|---|---|
+| **District power plants** (fusion halls, pylons, buried trunks) | One plant lights a district; pylon lines stride between | One plant still runs; its district lit, the rest dark | Plant halls gutted; pylons down with wires anchored (DESIGN.md:953) |
+| **Plumbed arcologies** (one plant room feeds air, water and heat to every floor) | Atrium, floors stacked, ducts and risers everywhere | Plant room half-working: some floors aired, others not | Shell with ducts open to the sky; risers as climbing routes |
+| **Maglevs and transit lines** | Cars on the beam between stations | A loop car still running (world-layers.md:515) | Beam spans down, cars on the ground |
+| **Grav highways on a grav grid** | Decks held by grav nodes on the grid; craft and people ride them | Stretches hold where their node is fed | Decks fallen in a line; nodes as dead masts |
+| **Space elevators** | Climbers on the cable from an equatorial base | Base dark, a climber parked high | Cable across a continent (world-layers.md:661) |
+| **Pipelines and duct roads** | Air, water, coolant between districts | Pressure in some runs | Broken runs, leaks, dry |
+| **Weather and terraform engines** | Held weather, green bands | A calm circle in a storm | The storm returned |
+| **Mass drivers, ring stumps, deck cities, linear cities** | see the kept ideas (10.6) | | |
+
+Pre-core machinery that is not a player device (plants, grav nodes, ducts, maglev cars, climbers, engines) is **decorative or salvage**, never a working device. Anything that *works* in a pre-core ruin is a device that exists: generators, capacitors, solar, Life Support, lights, doors, grav lifts, ladders, force field emitters, turrets, scanners, cargo containers. Planning's reading: such devices stand in the ruin as the old fittings (a generator room in the plant hall, Life Support in the plant room, turrets on the old alarm, decisions.md:368).
+
+### 10.3 How it fails: a district at a time
+
+| | Pre-core (networked) | Core era (self-contained) |
+|---|---|---|
+| What fails together | A whole district: one dead plant blacks it out | One building: its own core and bank |
+| What falls | Everything the grid held: grav highway decks, lit lines, aired floors | Only what that structure held |
+| Restoring | Get the district's plant running and the section wakes: lights, grav lifts, doors' fields, aired floors, its turrets too | Power one building's core |
+| What leaves | Nothing: it couldn't fly | Whatever could fly left |
+| Claiming | Place a core in a coreless piece (DESIGN.md:1008) | Hijack or claim the existing core (DESIGN.md:488) |
+| Reads as | Dark districts beside lit ones; one lit line across a dark city | A lit building beside a dark one; empty pads |
+
+Restoring a section (Proposed): the plant's working devices are real ones (generators, capacitors). Repair them with components (DESIGN.md:952), fuel them, and the district's devices draw from them. How a coreless network carries power to many devices is an open build question; Planning's reading is that a section is one generated structure, so "the district" is one coreless place whose devices share its plant.
+
+### 10.4 Core-era towns over pre-core shells
+
+- Core-era people land and settle on pre-core ruins: they don't need its grid, so they ignore it.
+- Landed hulls parked on an old arcology's roof; a printed block in a dead plant's yard; a core placed in a pre-core tower to claim it, then welded on to (DESIGN.md:1010).
+- The pre-core grid stays dead under them, or one squatter faction runs a single old plant to light its district.
+- Reads: two eras at a glance, networked shells below, self-contained cores on top.
+
+### 10.5 Pays and plays
+
+- **Pays:** bulk salvage (pipe, cable, plating, composite: scrap metal, wiring, glass from the Sleeper tool, DESIGN.md:374); the old fittings as working devices to repair (generators, capacitors, Life Support, grav lifts, turrets); refined materials and fuel left in stores; a coreless tower to claim with a core of your own. Less than a core-era ruin in whole craft; more in bulk and in big generators and capacitors.
+- **Plays:**
+  - Restore a plant to wake a district, at the cost of waking its defences too.
+  - Read the city by which districts are lit.
+  - Climb dead risers and grav highway stubs.
+  - Factions fight over the one working plant.
+  - Claim a pre-core tower by placing a core in it.
+
+### 10.6 Which of the kept ideas are really pre-core
+
+Cross-reference only; the kept section stays intact.
+
+- **Pre-core:** arcology cluster (A), deck city (B), linear city (C), elevator foot city (F), spire forest (J), terraform camp (L), sea platform city (M); maglev spine, floating highway (as a grav highway on the grid), grav lane, skyways, sky tram, vactrain, freight glide line, space elevator, ring stumps, mass driver, skyhook, beamed power, orbital mirror station, fusion district, capacitor trunk, solar canopy, pylon grid, geothermal tap, weather engine, force-field roofs (district-fed), climate towers, terraform pylons, tide locks, gravity plates, sunshade station, condensers, vertical farms, light lines; and most of "Failure states" (falls, weight returns, seals open, brownout cycle, space links part).
+- **Core era:** teleporter archipelago (D), shield-bubble grid (E), sky city on hover plates (G), hover docks, hover lanes, pad fields, teleporter network, shield bubble districts, scanner picket, turret towers, district cores.
+- **Either:** pit city (H), cliff city (I), dome cluster (K), grav lift tower, comms spire, force-field fence, fabricator halls, public healing booths and replicator kiosks.
+
+### 10.7 What a world profile needs
+
+- Today the profile has a pre-collapse tech band (DESIGN.md:370). Proposed: a high band also says its **era**: `pre-core`, `core`, or `both` (core over pre-core, 10.4).
+- `pre-core` worlds get networks (grids, lines, pipelines, plants) and district failure; `core` worlds get pads, cores and gaps where structures left; `both` gets a core town laid on a pre-core city.
+- The post-collapse band stays separate (DESIGN.md:371): today's factions are core era wherever they are.
+- Order: the era is rolled with the band, before infrastructure is planned, because it decides whether networks are laid at all.
+
+---
+
+## 11. What we have today (from the first pass)
 
 ### Built (code on origin/main)
 
