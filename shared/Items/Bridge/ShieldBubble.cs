@@ -33,8 +33,12 @@ public sealed class ShieldBubble
 
     public double Hp { get; internal set; }
 
-    /// <summary>The share of its full size it has grown to.</summary>
+    /// <summary>The share of its grow time gone, 0 to 1. Its size follows <see cref="Size"/>.</summary>
     public double Grown { get; internal set; }
+
+    /// <summary>The share of its full size it stands at: fast at first, slowing to its full size on a curve (owner, 21 Dec: "shields
+    /// growth should start fast and end slow, on a curve"), an ease-out, 1 - (1 - grown)³.</summary>
+    public double Size => 1 - Math.Pow(1 - Math.Clamp(Grown, 0, 1), 3);
 
     /// <summary>This tick, refilling.</summary>
     public bool Recharging { get; internal set; }
@@ -43,7 +47,7 @@ public sealed class ShieldBubble
     public bool Up => Hp > 0 && Grown > 0;
 
     /// <summary>Its half lengths as it stands now, metres.</summary>
-    public Vector3 Half => Full * (float)Grown;
+    public Vector3 Half => Full * (float)Size;
 
     internal ShieldBubble(Int3 cell, in ShieldBlock block, Vector3 centre, double across, ShieldShape shape)
     {

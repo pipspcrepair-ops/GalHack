@@ -157,7 +157,7 @@ void fragment() {
         _material.SetShaderParameter("hits", _hits);
         _material.SetShaderParameter("ages", _ages);
         _material.SetShaderParameter("shown", _shown);
-        _material.SetShaderParameter("growing", 1f - (float)Bubble.Grown);
+        _material.SetShaderParameter("growing", 1f - (float)Bubble.Size);
         _material.SetShaderParameter("health", Opacity);
     }
 }

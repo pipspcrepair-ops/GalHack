@@ -123,6 +123,15 @@ public partial class PowerTest
         foreach (int x in _drive.Wait(30)) yield return x;
         ShieldBubble fore = p.Bubbles[0], aft = p.Bubbles[1];
         double young = fore.Grown;
+        // Its size a third and two thirds of the way through its grow time, measured by where shots from outside meet it.
+        var eased = new List<(double At, float Reach)>();
+        foreach (double third in new[] { 1 / 3.0, 2 / 3.0 })
+        {
+            for (int t = 0; t < 600 && fore.Grown < third; t++) yield return 0;
+            eased.Add((fore.Grown, Reach(v, fore, N.Vector3.UnitX)));
+        }
+        Check(eased.All(e => MathF.Abs(e.Reach / r - (float)(1 - Math.Pow(1 - e.At, 3))) < 0.02f) && eased[0].Reach > 0.6f * r,
+            $"it grows fast at first and slows to its full size: {string.Join(", then ", eased.Select(e => $"{e.Reach / r:P0} of it {e.At:P0} of the way through its {data.Power.ShieldGrowSeconds:F0} s"))}");
         foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
         float[] round = Ways.Select(w => Reach(v, fore, w)).ToArray();
         Check(young is > 0 and < 0.5 && fore.Grown == 1 && aft.Grown == 1 && fore.Shape == ShieldShape.Sphere && round.All(d => MathF.Abs(d - r) < 0.05f),
