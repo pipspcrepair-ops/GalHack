@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Arms;
 using GalHack.Physics.Engine;
+using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using Slice.Game;
@@ -42,7 +43,9 @@ public partial class CarcassShotTest : FocusScene
         // The rig: a landed skiff with two gatlings ahead and a turret on its front corner, a target wall 24 m on catching what misses.
         Vector3 site = Play.FlatSpot(_game.Start, 40f, span: 34f);
         Vessel v = BarTest.Rig(_game, site, 24f, out Vessel wall);
+        v.Structure.SetCore(new Int3(-3, 1, 3), v.Structure.Get(new Int3(-3, 1, 3)), GalHack.Claims.Claim.Sleepers); // STAGING: the sleeper's own, as a core set by hand is (its turret runs for its owner)
         v.Storage.Add("belt-12mm", 40);
+        foreach (Int3 spot in BarTest.Spots) v.Structure.Clear(spot); // STAGING: the spotlights hung under the turret's front would hide low ground from it
         v.SwitchBlocks(t => t.Function == "turret", false);
         foreach (int x in _drive.Wait(30)) yield return x;
         v.Power.ChargeMJ = v.Power.CapacityMJ;
@@ -78,27 +81,51 @@ public partial class CarcassShotTest : FocusScene
         }
         _game.Arms.Dealt += Dealt;
 
-        // A fresh one in the carcass's middle; where it can be hit through the carcass from a muzzle: the carcass met first on the line.
-        IEnumerable<int> SetDown()
+        // Where a body lies across a line, by its hit spheres: from where the line meets the first to where it leaves the last (m along it).
+        (float In, float Out) Span(Creature c, Vector3 from, Vector3 dir)
         {
-            if (live != null && (zone.Whose(live.Born) as Creature ?? live) is var was) W.SimOf(was, out _)?.Remove(was);
-            live = W.Sim.Spawn(small, W.PatchLocal(Ground(middle)));
-            hits = 0;
-            foreach (int x in _drive.Wait(10)) yield return x;
+            W.SimOf(c, out Vector3 so);
+            float a = float.MaxValue, b = float.MinValue;
+            for (int i = 0; i < c.Rig.HitCount; i++)
+            {
+                Vector4 h = c.Rig.Hits[i];
+                Vector3 m = from - so - new Vector3(h.X, h.Y, h.Z);
+                float k = m.Dot(dir), q = m.Dot(m) - h.W * h.W, disc = k * k - q;
+                if (disc <= 0f) continue;
+                a = MathF.Min(a, -k - MathF.Sqrt(disc));
+                b = MathF.Max(b, -k + MathF.Sqrt(disc));
+            }
+            return (a, b);
         }
-        Vector3 Mark() => Carcass.At(zone, zone.Whose(live.Born) as Creature ?? live);
+        Creature Live() => zone.Whose(live.Born) as Creature ?? live;
+        Vector3 Mark() => Carcass.At(zone, Live());
+        // The line from a muzzle to the Husk's middle: the carcass met first, and the Husk met before the line leaves the carcass (where
+        // a shot that jumped past the body to its far side would pass it by).
         string Line(Vector3 from)
         {
-            Vector3 to = Mark(), dir = (to - from).Normalized();
-            float reach = from.DistanceTo(to) + 2f;
-            bool dead = zone.Look(from, dir, reach, Mask.Dead, out LookHit d) && d.Thing == carcass;
-            bool living = zone.Look(from, dir, reach, Mask.Living, out LookHit l) && l.Thing is Creature c && c.Born == live.Born;
-            return dead && living && d.Distance < l.Distance ? $"the carcass met at {d.Distance:F1} m, the Husk at {l.Distance:F1} m"
-                : $"NOT THROUGH THE CARCASS: {(dead ? $"the carcass at {d.Distance:F1} m" : "no carcass")}, {(living ? $"the Husk at {l.Distance:F1} m" : "no Husk")}";
+            Vector3 dir = (Mark() - from).Normalized();
+            var (cIn, cOut) = Span(carcass, from, dir);
+            var (hIn, _) = Span(Live(), from, dir);
+            string where = $"the carcass from {cIn:F2} to {cOut:F2} m along it, the Husk from {hIn:F2} m";
+            return cIn < hIn && hIn < cOut ? where : $"NOT IN THE CARCASS: {where}";
+        }
+        // STAGING: a fresh one set down at the carcass's middle, then on along the line from the muzzle a quarter metre at a time, till
+        // its front is inside the carcass's span along that line.
+        IEnumerable<int> SetDown(Func<Vector3> muzzle)
+        {
+            for (float k = 0f; k <= 3f; k += 0.25f)
+            {
+                if (live != null) W.SimOf(Live(), out _)?.Remove(Live());
+                Vector3 away = (middle - muzzle()) with { Y = 0f };
+                live = W.Sim.Spawn(small, W.PatchLocal(Ground(middle + away.Normalized() * k)));
+                foreach (int x in _drive.Wait(10)) yield return x;
+                if (!Line(muzzle()).StartsWith("NOT")) break;
+            }
+            hits = 0;
         }
 
         // A hand gun: the sleeper off to the side, firing at the Husk's middle.
-        foreach (int x in SetDown()) yield return x;
+        foreach (int x in SetDown(() => _game.Survivor.WorldEye())) yield return x;
         WeaponDef pistol = WeaponTest.Arm(_game, "tack-pistol", 30);
         string hand = Line(_game.Survivor.WorldEye());
         for (int k = 0; k < 6 && hits == 0; k++)
@@ -107,9 +134,10 @@ public partial class CarcassShotTest : FocusScene
         Check(hits > 0 && !hand.StartsWith("NOT"), $"a hand gun's shot at a Husk standing in a carcass passes through the dead and hits it ({hits} hits; {hand})");
 
         // A fixed gun: a gatling on the rig, its bores on the Husk, its trigger held a second.
-        foreach (int x in SetDown()) yield return x;
         Int3 gun = BarTest.Guns[0];
-        Vector3 muzzle = v.Bar.Muzzles().OrderBy(m => m.DistanceTo(Mark())).First();
+        Vector3 Muzzle() => v.Bar.Muzzles().OrderBy(m => m.DistanceTo(middle)).First();
+        foreach (int x in SetDown(Muzzle)) yield return x;
+        Vector3 muzzle = Muzzle();
         string fixedLine = Line(muzzle);
         int was = _game.Arms.MountedFired;
         for (int t = 0; t < 60 && hits == 0; t++)
@@ -123,9 +151,9 @@ public partial class CarcassShotTest : FocusScene
             $"a fixed gun's round at a Husk standing in a carcass passes through the dead and hits it ({hits} hits of {_game.Arms.MountedFired - was} rounds; {fixedLine})");
 
         // A turret by itself: switched on, it takes the Husk, firing through the carcass.
-        foreach (int x in SetDown()) yield return x;
         Int3 turret = BarTest.Turret;
         Vector3 pivot = v.ToWorld(v.Structure.PointOf(turret, v.Structure.Get(turret), GalHack.Structures.Aiming.Of(v.Structure.LookOf(v.Structure.Get(turret))).Value.Pitch.Pivot) * v.Structure.Grid.CellSize);
+        foreach (int x in SetDown(() => pivot)) yield return x;
         string turretLine = Line(pivot);
         was = _game.Arms.MountedFired;
         v.SwitchBlocks(t => t.Function == "turret", true);
@@ -135,8 +163,14 @@ public partial class CarcassShotTest : FocusScene
             yield return 0;
         }
         foreach (int x in _drive.Wait(20)) yield return x;
+        bool met = _game.Arms.Sweep(pivot.ToNumerics(), (Mark() + (Mark() - pivot).Normalized()).ToNumerics(), v, 0, 1f, out ShotHit sweep);
+        GalHack.Structures.Block tb = v.Structure.Get(turret);
+        GalHack.Structures.Aiming aim = GalHack.Structures.Aiming.Of(v.Structure.LookOf(tb)).Value;
+        var (ty, tp) = Arcs.Angles(v.Structure, tb, aim, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (Mark() - pivot).ToNumerics()));
+        bool can = tp >= aim.Least && tp <= aim.Most && Arcs.Clear(v.Structure, turret, ty, tp);
+        string after = $"{(can ? "it can point there" : $"it can't point there (pitch {tp:F2} in {aim.Least:F2}..{aim.Most:F2}, clear of its own structure {Arcs.Clear(v.Structure, turret, ty, Math.Clamp(tp, aim.Least, aim.Most))})")}, {(Slice.Vessels.Turrets.Hostile(Live()) ? "hostile" : "not hostile")}, its target {(v.Turrets.TargetOf(turret) is Creature tc ? tc.Species.CommonName : v.Turrets.TargetOf(turret)?.ToString() ?? "none")}, its line met by {(met ? $"{sweep.Kind} at {sweep.Distance:F1} m" : "nothing")}";
         Check(hits > 0 && _game.Arms.MountedFired > was && !turretLine.StartsWith("NOT"),
-            $"a turret by itself takes a Husk standing in a carcass, its rounds through the dead hitting it ({hits} hits of {_game.Arms.MountedFired - was} rounds; {turretLine})");
+            $"a turret by itself takes a Husk standing in a carcass, its rounds through the dead hitting it ({hits} hits of {_game.Arms.MountedFired - was} rounds; {turretLine}; {after})");
 
         _game.Arms.Dealt -= Dealt;
         _game.QueueFree();
