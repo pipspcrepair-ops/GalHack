@@ -95,23 +95,6 @@ public sealed class Shields
         return v.Shells[b] = ShieldShell.On(v, b);
     }
 
-    readonly List<Ovaloid> _burst = new();
-    long _burstTick = -1;
-
-    /// <summary>
-    /// A bubble burst by a hit this tick, as it stood: a blast this tick outside it harms nothing inside it all the same, as when a rocket's
-    /// own strike bursts the bubble it then goes off on.
-    /// </summary>
-    public void Burst(in Ovaloid stood)
-    {
-        if (_burstTick != _zone.Tick)
-        {
-            _burstTick = _zone.Tick;
-            _burst.Clear();
-        }
-        _burst.Add(stood);
-    }
-
     (long Tick, N.Vector3 At) _bolt = (-1, default);
     BlastCover _boltCover;
 
@@ -132,7 +115,9 @@ public sealed class Shields
     /// damage anything inside the shield when exploding on the outside of the shield").
     /// </summary>
     /// <param name="from">Where it came from, if not from its own middle (lightning: the sky).</param>
-    public BlastCover Blast(N.Vector3 point, float radius, float amount, N.Vector3? from = null)
+    /// <param name="burst">The bubble, as it stood, that the round going off burst as it struck: what is inside it is kept from this blast all
+    /// the same.</param>
+    public BlastCover Blast(N.Vector3 point, float radius, float amount, N.Vector3? from = null, Ovaloid? burst = null)
     {
         var cover = new BlastCover();
         if (amount <= 0f) return cover;
@@ -150,9 +135,7 @@ public sealed class Shields
             v.Hits.Absorb(b, met, point);
             cover.Add(at, 0f);
         }
-        if (_burstTick == _zone.Tick)
-            foreach (Ovaloid at in _burst)
-                if (!at.Holds(from ?? point) && at.Away(point) < radius) cover.Add(at, 0f);
+        if (burst is { } gone && !gone.Holds(from ?? point) && gone.Away(point) < radius) cover.Add(gone, 0f);
         return cover;
     }
 

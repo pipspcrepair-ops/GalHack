@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using GalHack.Arms;
 using GalHack.Items;
+using GalHack.Items.Bridge;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -764,7 +765,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 float whole = damage * d.Blocks;
                 if (whole > 0f && sv.Power.BubbleAt(new Int3(hit.CellX, hit.CellY, hit.CellZ)) is { } shell)
                 {
+                    Ovaloid stood = Shields.At(sv, shell);
                     s.Damage = damage * sv.Hits.Absorb(shell, whole, hit.Point) / whole;
+                    if (shell.Fried && d.Blast != null) _burstBy = (true, s.Id, stood); // (the blast it goes off with next still stops at it)
                     BlockHits++;
                     Dealt?.Invoke(HitKind.Block, sv, whole);
                 }
@@ -894,12 +897,17 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Dealt?.Invoke(HitKind.Player, s, hit.Amount);
     }
 
+    /// <summary>A blast round whose strike burst a bubble, and that bubble as it stood: its own blast, which follows, harms nothing inside it.</summary>
+    (bool Set, int Shot, Ovaloid Stood) _burstBy;
+
     public void Blast(ref Shot s, N.Vector3 at, N.Vector3 normal, BlastPart blast)
     {
         Blasts++;
         int caught = 0, killed = 0;
         object shooter = Zone.Whose(s.Source);
-        BlastCover cover = Zone.Shields.Blast(at, blast.Radius, blast.Damage * blast.Blocks); // (what a bubble it went off outside of keeps from what is inside)
+        Ovaloid? burst = _burstBy.Set && _burstBy.Shot == s.Id ? _burstBy.Stood : null;
+        _burstBy = default;
+        BlastCover cover = Zone.Shields.Blast(at, blast.Radius, blast.Damage * blast.Blocks, burst: burst); // (what a bubble it went off outside of keeps from what is inside)
         if (s.State == ShotState.Armed) Trips++;
         Vector3 p = at.ToGodot(), n = normal.ToGodot();
         float r = blast.Radius;

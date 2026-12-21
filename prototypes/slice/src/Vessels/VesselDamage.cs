@@ -80,9 +80,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     public float Absorb(ShieldBubble bubble, float amount, N.Vector3 point)
     {
         int version = S.Version;
-        Ovaloid stood = Shields.At(_v, bubble);
         float left = (float)_v.Power.Absorb(bubble, amount);
-        if (bubble.Fried) _v.Zone.Shields.Burst(stood); // (what a blast this tick does outside it still stops at it)
         _broke |= S.Version != version;
         if (left < amount) Shields.ShellOf(_v, bubble).Struck(_v.Body.ToLocal(point));
         return left;
