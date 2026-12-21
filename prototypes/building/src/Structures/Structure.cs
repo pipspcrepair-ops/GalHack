@@ -50,8 +50,8 @@ public enum BlockFlags : byte
 /// <list type="bullet">
 /// <item>its identity, the live block's only, never copied: its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it
 /// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds of its own outside its
-/// structure's shared storage (<see cref="Held"/>: a locker's contents, by item id; the game keeps its live storage behind it, the
-/// blueprint text writes it as id:count pairs), null for nothing;</item>
+/// structure's shared storage (<see cref="Held"/>: a locker's or a fridge's contents, by item id, with their ages when it can say them
+/// (<see cref="IAged"/>); the game keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing;</item>
 /// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
 /// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady.</item>
 /// <item>while it is broken (<see cref="Structure.Break"/>), how: the draw made as it broke, and the charge locked in it.</item>
@@ -61,6 +61,28 @@ public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumer
 {
     /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
     public BlockRecord Settings => new(Light: Light);
+}
+
+/// <summary>
+/// What a block holds of its own as a blueprint's text gives it (<see cref="BlockRecord.Held"/>): counts by item id, each with its age
+/// (<see cref="IAged"/>, F36), so a fridge's food comes back as old as it went.
+/// </summary>
+public sealed class HeldItems : Dictionary<string, int>, IAged
+{
+    readonly Dictionary<string, double> _spent = new(StringComparer.Ordinal);
+
+    public HeldItems() : base(StringComparer.Ordinal) { }
+
+    /// <summary>Units of an item that have spent this much of their shelf life, its age becoming the mean of what was and what came.</summary>
+    public void Add(string id, int count, double spent)
+    {
+        int was = TryGetValue(id, out int had) ? had : 0, n = was + count;
+        this[id] = n;
+        double mean = (SpentOf(id) * was + spent * count) / n;
+        if (mean > 0) _spent[id] = mean;
+    }
+
+    public double SpentOf(string id) => _spent.TryGetValue(id, out double s) ? s : 0;
 }
 
 /// <summary>

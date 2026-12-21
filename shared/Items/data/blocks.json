@@ -135,6 +135,8 @@
     "life-support-t3": {"bill": {"iron-plate": 25, "copper-wire": 20, "winding": 8, "control-unit": 2, "machine-frame": 3, "starsilver-bar": 2}, "unlock": {"level": 14, "cost": 2, "parent": "life-support-t2", "tab": "structures"}},
     "replicator-galley": {"bill": {"iron-plate": 8, "copper-wire": 6, "winding": 2, "glass": 1}, "unlock": {"level": 4, "cost": 0, "parent": "life-support-t1", "tab": "structures"}},
     "replicator-advanced": {"bill": {"iron-plate": 16, "copper-wire": 12, "winding": 4, "circuit-board": 2, "machine-frame": 2}, "unlock": {"level": 9, "cost": 1, "parent": "replicator-galley", "tab": "structures"}},
+    "refrigeration": {"bill": {"iron-plate": 6, "copper-wire": 4, "winding": 2, "polymer": 2}, "unlock": {"level": 4, "cost": 0, "parent": "replicator-galley", "tab": "structures"}},
+    "fridge": {"bill": {"iron-plate": 3, "copper-wire": 2, "winding": 1, "polymer": 1}, "unlock": {"level": 4, "cost": 0, "parent": "replicator-galley", "tab": "structures"}},
     "cryopod": {"bill": {"iron-plate": 10, "control-unit": 3}, "unlock": {"level": 5, "cost": 0, "parent": "life-support-t1", "tab": "structures"}},
     "healing-booth": {"bill": {"iron-plate": 6, "control-unit": 4, "copper-wire": 3}, "unlock": {"found": true}},
     "teleporter": {"bill": {"control-unit": 4, "copper-wire": 10, "winding": 12, "power-unit": 5, "warp-cell": 50}, "unlock": {"level": 15, "cost": 3, "parent": "comms-t2", "tab": "structures"}},

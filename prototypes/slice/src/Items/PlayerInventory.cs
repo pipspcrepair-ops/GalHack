@@ -270,12 +270,12 @@ public sealed class PlayerInventory
     }
 
     /// <summary>Adds items (gathered, crafted, looted); returns what had no room (the caller sets it down in the world).</summary>
-    public Bill Add(string id, int n)
+    public Bill Add(string id, int n, double spent = 0)
     {
-        int put = Storage.Add(id, n);
+        int put = Storage.Add(id, n, spent);
         Grid.Reconcile();
         var left = new Bill();
-        if (put < n) left.Add(id, n - put);
+        if (put < n) left.Add(id, n - put, spent);
         return left;
     }
 

@@ -182,8 +182,9 @@ public partial class LivingTest : Node
         Check(texts.Count == 0, $"no piece carries a symbol or text: {string.Join(", ", texts)}");
         Check(heavy.Count == 0, $"every look keeps within the 64 drawn pieces: {string.Join(", ", heavy)}");
         string[] devices = { "replicator", "refrigeration", "fridge" };
-        Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && (t.Storage == 0) != t.IsLocker && (t.Power < 0) == devices.Contains(t.Function)),
-            "each names its room roles and use faces; no storage but the personal locker's (its own, not flavour); only the galley devices draw power");
+        Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && (t.Storage == 0) != t.HoldsOwn && (t.Cold > 0) == (t.Function is "refrigeration" or "fridge")
+                && (t.Power < 0) == devices.Contains(t.Function)),
+            "each names its room roles and use faces; no storage but the personal locker's and the fridges' (their own, not flavour), only the fridges cold; only the galley devices draw power");
         Check(new[] { "replicator-galley", "replicator-advanced", "refrigeration" }.All(id => Dirs.All.Where(d => BlockType.Has(_cat.Type(id).AirtightFaces, d)).SequenceEqual(new[] { Dir.PosZ })) && _cat.Type("fridge").AirtightFaces == 0,
             "the replicators and refrigeration seal their back face only; the fridge seals nothing");
     }

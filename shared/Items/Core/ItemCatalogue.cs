@@ -59,6 +59,9 @@ public sealed class ItemCatalogue
     {
         List<string> cycle = RecipeGraph.FindCycle(_items);
         if (cycle != null) throw new InvalidDataException($"recipe cycle: {string.Join(" -> ", cycle)}");
+        foreach (ItemDef food in _items.Where(i => i.Spoils))
+            if (food.SpoilsInto == null || !Has(food.SpoilsInto) || Item(food.SpoilsInto).Spoils)
+                throw new InvalidDataException($"item '{food.Id}': it spoils into '{food.SpoilsInto}', which must be an item that never spoils");
         Graph = new RecipeGraph(this);
     }
 
@@ -152,6 +155,8 @@ public sealed class ItemCatalogue
                 RestockDefault = DataJson.Int(e, "restock", 0),
                 StackSize = DataJson.Int(e, "stack", DefaultStack(category)),
                 Unlock = ReadUnlock(e, $"item '{DataJson.Str(e, "id")}'"),
+                ShelfSeconds = e.TryGetProperty("spoils", out JsonElement sp) ? DataJson.Num(sp, "after") : 0,
+                SpoilsInto = e.TryGetProperty("spoils", out JsonElement si) ? DataJson.Str(si, "into") : null,
             };
             if (item.StackSize <= 0) throw new InvalidDataException($"item '{item.Id}': stack must be positive");
             if (_byId.ContainsKey(item.Id)) throw new InvalidDataException($"duplicate item id '{item.Id}'");

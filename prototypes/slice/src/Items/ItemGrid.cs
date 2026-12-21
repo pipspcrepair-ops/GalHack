@@ -237,11 +237,7 @@ public sealed class ItemGrid
         }
         int room = item.StackSize - (b.Item == a.Item ? b.Count : 0);
         int n = Math.Min(count, room);
-        if (from != to)
-        {
-            n = to.Storage.Add(item.Id, n);
-            from.Storage.Remove(item.Id, n);
-        }
+        if (from != to) n = from.Storage.MoveTo(to.Storage, item.Id, n); // its age with it
         if (n <= 0) return 0;
         a.Count -= n;
         if (a.Count == 0) a.Clear();
@@ -271,9 +267,8 @@ public sealed class ItemGrid
                 if (from.Slots[i].Item == id || from.Slots[i].IsEmpty) moved += Move(from, fromSlot, from, i, n - moved);
             return moved;
         }
-        int put = to.Storage.Add(id, n);
+        int put = from.Storage.MoveTo(to.Storage, id, n); // its age with it
         if (put <= 0) return 0;
-        from.Storage.Remove(id, put);
         a.Count -= put;
         if (a.Count == 0) a.Clear();
         from.Seen();

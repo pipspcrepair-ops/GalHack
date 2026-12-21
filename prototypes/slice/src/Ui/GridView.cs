@@ -143,6 +143,7 @@ public static class Slots
         ItemCatalogue items = game.Zone.Data.Items;
         Color tone = C.Rule;
         string label = "", count = "";
+        int fresh = -1;
         ItemDef shown = null;
         if (s.Block != null && items.TryGet(s.Block, out ItemDef shortcut)) { tone = C.Accent2; label = shortcut.ShortName; count = "FREE"; shown = shortcut; }
         else if (s.Item != null)
@@ -151,6 +152,7 @@ public static class Slots
             tone = new Color(Rarities.Color(shown.Rarity) << 8 | 0xff);
             label = shown.ShortName;
             count = s.Count > 1 ? s.Count.ToString() : "";
+            fresh = Freshness(shown, grid.Storage);
         }
         bool picked = g.Picks.Has(grid, index);
         if (g.Drawing)
@@ -158,12 +160,12 @@ public static class Slots
             g.Fill(r, g.Back(new Color(C.Glass, 0.9f)));
             if (picked) g.Fill(r, new Color(C.Holo, 0.22f));
             g.Outline(r, selected ? C.Accent : picked ? C.Holo : new Color(C.Rule, 0.9f), selected || picked ? 3 : 1.5f);
-            if (!s.IsEmpty) DrawStack(g, r, shown, tone, label, count);
+            if (!s.IsEmpty) DrawStack(g, r, shown, tone, label, count, fresh: fresh);
         }
         if (shown != null)
         {
             int n = s.Block != null ? 0 : s.Count;
-            g.SetTip(r, () => Tooltips.For(game, shown, n));
+            g.SetTip(r, () => Tooltips.For(game, shown, n, fresh));
         }
         List<int> live = picked ? g.Picks.Live(grid) : null;
         object payload = s.IsEmpty ? null : new SlotRef(grid, index, Math.Max(1, s.Count)) { Group = live is { Count: > 1 } ? live : null };
@@ -176,8 +178,18 @@ public static class Slots
         }
     }
 
-    /// <summary>A stack in a cell: its icon (or, with none yet, a tone bar and the name), short name and count.</summary>
-    public static void DrawStack(Gui g, Rect2 r, ItemDef item, Color tone, string label, string count, float alpha = 1f)
+    /// <summary>
+    /// A food stack's freshness (owner, 21 Dec): 100 when it is made, falling to 0 as it spoils, where each unit turns into what it
+    /// spoils into. -1 for anything that doesn't spoil.
+    /// </summary>
+    public static int Freshness(ItemDef item, IAged store) =>
+        item is { Spoils: true } && store != null ? (int)Math.Round((1 - Math.Clamp(store.SpentOf(item.Id), 0, 1)) * 100) : -1;
+
+    /// <summary>Freshness in the warning tones: good while more than half is left, a warning to a fifth, then danger.</summary>
+    public static Color FreshTone(int fresh) => fresh > 50 ? C.Good : fresh > 20 ? C.Warn : C.Danger;
+
+    /// <summary>A stack in a cell: its icon (or, with none yet, a tone bar and the name), short name, count and, for food, freshness.</summary>
+    public static void DrawStack(Gui g, Rect2 r, ItemDef item, Color tone, string label, string count, float alpha = 1f, int fresh = -1)
     {
         Texture2D icon = item == null ? null : ItemIcons.Shared.Get(item);
         g.Fill(new Rect2(r.Position + new Vector2(3, 3), new Vector2(r.Size.X - 6, 4)), new Color(tone, alpha));
@@ -191,8 +203,16 @@ public static class Slots
                 g.Fill(new Rect2(r.Position + new Vector2(r.Size.X - 6 - count.Length * 8.5f, 8), new Vector2(count.Length * 8.5f + 4, 17)), new Color(C.Glass, 0.8f));
                 g.TextIn(count, new Rect2(r.Position + new Vector2(2, 8), new Vector2(r.Size.X - 6, 18)), new Color(C.Accent2, alpha), 13, HorizontalAlignment.Right, UiTheme.Mono);
             }
+            if (fresh >= 0)
+            {
+                string f = fresh.ToString();
+                g.Fill(new Rect2(r.Position + new Vector2(r.Size.X - 6 - f.Length * 7f, r.Size.Y - 30), new Vector2(f.Length * 7f + 4, 14)), new Color(C.Glass, 0.8f));
+                g.TextIn(f, new Rect2(r.Position + new Vector2(2, r.Size.Y - 31), new Vector2(r.Size.X - 6, 15)), new Color(FreshTone(fresh), alpha), 11, HorizontalAlignment.Right, UiTheme.Mono);
+            }
             return;
         }
+        if (fresh >= 0)
+            g.TextIn(fresh.ToString(), new Rect2(r.Position + new Vector2(4, r.Size.Y - 22), new Vector2(r.Size.X - 6, 20)), new Color(FreshTone(fresh), alpha), 11, HorizontalAlignment.Left, UiTheme.Mono);
         g.TextIn(label, new Rect2(r.Position + new Vector2(2, 14), new Vector2(r.Size.X - 4, 22)), new Color(C.Text, alpha), 12, HorizontalAlignment.Center);
         g.TextIn(count, new Rect2(r.Position + new Vector2(2, r.Size.Y - 22), new Vector2(r.Size.X - 6, 20)), new Color(C.Accent2, alpha), 14, HorizontalAlignment.Right, UiTheme.Mono);
     }
@@ -423,7 +443,7 @@ public static class Tooltips
 {
     static Palette C => UiTheme.Colors;
 
-    public static List<(string Text, Color Colour)> For(Game.Game game, ItemDef item, int count)
+    public static List<(string Text, Color Colour)> For(Game.Game game, ItemDef item, int count, int fresh = -1)
     {
         ItemCatalogue items = game.Zone.Data.Items;
         var lines = new List<(string, Color)>
@@ -438,6 +458,7 @@ public static class Tooltips
             lines.Add(($"{Maker(items, item.Recipe.Tier)} · {item.Recipe.Seconds:0.#} s", C.Text));
         }
         else lines.Add((Found(item), C.Text));
+        if (fresh >= 0) lines.Add(($"FRESHNESS {fresh} / 100 · AT 0 EACH IS {items.Item(item.SpoilsInto).Name.ToUpperInvariant()}", Slots.FreshTone(fresh)));
         GalHack.Structures.Catalogue blocks = game.Zone.Data.Catalogue;
         string fits = item.IsBlock && blocks.TryGetType(item.BlockId, out GalHack.Structures.BlockType type) ? $" · {GalHack.Structures.Footprint.Label(type, blocks.Grid.CellSize)}" : "";
         lines.Add(($"STACK {item.StackSize}{fits}", C.Text));

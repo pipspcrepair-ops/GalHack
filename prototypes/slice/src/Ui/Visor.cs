@@ -537,23 +537,23 @@ public partial class Visor : CanvasLayer
         return "";
     }
 
-    /// <summary>What the toolbar's slot shows: a label, a count and the item's tone.</summary>
-    (string label, string count, bool empty) SlotText(int i)
+    /// <summary>What the toolbar's slot shows: a label, a count, whether it is empty or out, and a food's freshness (-1 for none).</summary>
+    (string label, string count, bool empty, int fresh) SlotText(int i)
     {
         var items = Game.Zone.Data.Items;
         Slice.Items.PlayerInventory pack = Game.Pack;
         if (pack.ShowRemote)
         {
-            if (pack.Remote[i] is not RemoteSlot rs) return ("", "", true);
+            if (pack.Remote[i] is not RemoteSlot rs) return ("", "", true, -1);
             string id = rs.ItemId;
-            if (id == null) return ("", "", true);
+            if (id == null) return ("", "", true, -1);
             int n = rs.Count;
-            return (items.Item(id).ShortName, $"{n}", n == 0 || !pack.RemoteReady(i));
+            return (items.Item(id).ShortName, $"{n}", n == 0 || !pack.RemoteReady(i), n > 0 ? Slots.Freshness(items.Item(id), rs.Source) : -1);
         }
         Slice.Items.Slot slot = pack.Grid[i];
-        if (slot.Block != null) return (items.TryGet(slot.Block, out var d) ? d.ShortName : slot.Block, "FREE", false);
-        if (slot.Item == null) return ("", "", true);
-        return (items.Item(slot.Item).ShortName, slot.Count > 1 ? $"{slot.Count}" : "", false);
+        if (slot.Block != null) return (items.TryGet(slot.Block, out var d) ? d.ShortName : slot.Block, "FREE", false, -1);
+        if (slot.Item == null) return ("", "", true, -1);
+        return (items.Item(slot.Item).ShortName, slot.Count > 1 ? $"{slot.Count}" : "", false, Slots.Freshness(items.Item(slot.Item), pack.Grid.Storage));
     }
 
     /// <summary>The selected item's line: name, mode or shape, count and source.</summary>
@@ -611,7 +611,7 @@ public partial class Visor : CanvasLayer
         {
             bool on = pack.Selected == i && (pack.Bar == (remote ? BarSource.Remote : BarSource.Personal));
             var box = new Rect2(layout.Toolbar.Position + new Vector2(i * (cell + gap), 0), new Vector2(cell, cell));
-            var (label, count, empty) = SlotText(i);
+            var (label, count, empty, fresh) = SlotText(i);
             // A remote slot is tinted, carries a pip in its core's colour, and greys out of reach.
             RemoteSlot rs = remote ? pack.Remote[i] : null;
             bool out_ = rs != null && !pack.RemoteReady(i);
@@ -626,11 +626,13 @@ public partial class Visor : CanvasLayer
                 _hud.DrawTextureRect(icon, new Rect2(box.Position + new Vector2((cell - side) / 2, 2 * s), new Vector2(side, side)), false, new Color(1, 1, 1, out_ || empty ? 0.4f : 1f));
                 _hud.TextIn(UiTheme.Label, (int)(9 * s), new Rect2(box.Position + new Vector2(1, cell - 14 * s), new Vector2(cell - 2, 13 * s)), HudLayout.Fit(UiTheme.Label, (int)(9 * s), label, cell - 3), ink, HorizontalAlignment.Center);
                 if (count.Length > 0) _hud.TextIn(UiTheme.Mono, (int)(12 * s), new Rect2(box.Position + new Vector2(2, 2), new Vector2(cell - 5, 16 * s)), count, on ? C.Glass : out_ ? C.Dim : C.Accent2, HorizontalAlignment.Right);
+                if (fresh >= 0) _hud.TextIn(UiTheme.Mono, (int)(10 * s), new Rect2(box.Position + new Vector2(2, cell - 27 * s), new Vector2(cell - 5, 13 * s)), $"{fresh}", on ? C.Glass : out_ ? C.Dim : Slots.FreshTone(fresh), HorizontalAlignment.Right);
             }
             else
             {
                 _hud.TextIn(UiTheme.Label, (int)(11 * s), new Rect2(box.Position + new Vector2(2, 14 * s), new Vector2(cell - 4, 16 * s)), label, ink, HorizontalAlignment.Center);
                 if (count.Length > 0) _hud.TextIn(UiTheme.Mono, (int)(12 * s), new Rect2(box.Position + new Vector2(2, cell - 18 * s), new Vector2(cell - 5, 16 * s)), count, on ? C.Glass : out_ ? C.Dim : C.Accent2, HorizontalAlignment.Right);
+                if (fresh >= 0) _hud.TextIn(UiTheme.Mono, (int)(10 * s), new Rect2(box.Position + new Vector2(4, cell - 18 * s), new Vector2(cell - 5, 16 * s)), $"{fresh}", on ? C.Glass : out_ ? C.Dim : Slots.FreshTone(fresh), HorizontalAlignment.Left);
             }
             _hud.Text(UiTheme.Mono, (int)(11 * s), box.Position + new Vector2(3, 1), $"{i + 1}", on ? C.Glass : C.Dim);
             if (rs != null)

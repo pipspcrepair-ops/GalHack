@@ -81,6 +81,14 @@ public sealed class ItemDef
     public int FuelUnits { get; init; }
     /// <summary>Organics a replicator turns into food (data: <c>organic</c>): plant matter, creature meat and other biomass (DESIGN 689).</summary>
     public bool Organic { get; init; }
+    /// <summary>
+    /// Food that spoils (data: <c>spoils</c>, F36): s of play it keeps at the rate anywhere outside a working fridge, 0 for one that never
+    /// spoils; a stack that has spent it turns into <see cref="SpoilsInto"/>.
+    /// </summary>
+    public double ShelfSeconds { get; init; }
+    /// <summary>What a stack of it turns into when its shelf life is spent, unit for unit (data: <c>spoils.into</c>).</summary>
+    public string SpoilsInto { get; init; }
+    public bool Spoils => ShelfSeconds > 0;
     /// <summary>The survival kit device it is set down as from a toolbar slot (data: <c>kit</c>), or none.</summary>
     public DeviceKit Kit { get; init; }
     /// <summary>Tools that reach: how far, m (data: <c>range</c>).</summary>

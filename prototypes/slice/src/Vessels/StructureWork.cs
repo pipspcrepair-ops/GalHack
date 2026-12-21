@@ -212,9 +212,9 @@ public sealed class StructureWork
     {
         Vector3 lay = Carcass.At(Zone, body);
         _ground ??= new GroundWork(() => Zone);
-        Carcass.Take(Zone, body, (id, n) =>
+        Carcass.Take(Zone, body, (id, n, spent) =>
         {
-            int keep = Math.Min(n, _ground.Settle(id, n * share)), put = keep > 0 ? Put(id, keep) : 0;
+            int keep = Math.Min(n, _ground.Settle(id, n * share)), put = keep > 0 ? Put(id, keep, spent) : 0;
             return n - (keep - put);
         });
         _ground.Earn(Biomass, share, Give);
@@ -332,9 +332,9 @@ public sealed class StructureWork
     /// <summary>Whole items into core storage (what doesn't fit is lost to the ground), counted.</summary>
     void Give(string id, int n) => Put(id, n);
 
-    int Put(string id, int n)
+    int Put(string id, int n, double spent = 0)
     {
-        int put = _v.Storage.Add(id, n);
+        int put = _v.Storage.Add(id, n, spent);
         if (put > 0) Gathered[id] = Gathered.GetValueOrDefault(id) + put;
         return put;
     }
