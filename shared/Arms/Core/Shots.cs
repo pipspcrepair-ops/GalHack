@@ -331,13 +331,8 @@ public sealed class ShotPool
                 return;
             }
             if (hit.Kind is HitKind.Block or HitKind.Field or HitKind.Shield) w.Strike(ref s, hit, s.Damage);
-            if (hit.Kind == HitKind.Shield && s.Damage > 0f && d.Blast == null)
-            {
-                // More than the bubble had left: it is gone, and the round flies on with the rest of its harm.
-                from = hit.Point;
-                move = left;
-                continue;
-            }
+            // A round that meets a bubble from outside is spent on it, even one that breaks it: none of its harm goes on to what is
+            // inside (owner, 21 Dec: incoming shots don't pass; Planning's reading, F32 "The round that breaks a bubble stops there").
             if (d.Arc != null && hit.Kind != HitKind.Shield) ArcFrom(ref s, hit, w); // (nothing arcs in through a bubble)
             if (d.Stick != null && w.Hold(hit, out Anchor sa)) { StickTo(ref s, sa, hit, w, ShotNote.Stuck); return; }
             if (d.Blast != null) { s.Pos = hit.Point; Detonate(ref s, w, hit.Normal); return; }

@@ -17,9 +17,10 @@ using static GalHack.Testing.Checks;
 namespace Slice.Tests;
 
 /// <summary>
-/// The shield bubbles (F32): one round each generator, its size power.json's; what crosses one from outside is that bubble's, and what
-/// starts inside it or lies outside every one is not; shot to nothing it breaks its own generator alone; two whose edges meet both fry if
-/// both grow or both stand whole, only the growing one if the other stands; and one wholly inside another lives.
+/// The shield bubbles (F32, the owner's rules of 21 Dec): one round each generator, a sphere or an oval along one of its craft's axes, its
+/// size power.json's; what crosses one from outside is that bubble's, all of it, even a round that breaks it, and what starts inside it or
+/// lies outside every one is not; shot to nothing it bursts, breaking its own generator alone; two whose edges meet both burst, growing or
+/// standing; and one wholly inside another lives.
 /// </summary>
 public partial class PowerTest
 {
@@ -220,8 +221,8 @@ public partial class PowerTest
         bool flashed = flashFrames > 0;
         int shattered = Shatters - heard;
         Int3 first = fore.Cell, last = aft.Cell;
-        Check(s.Get(first).Broken && !s.Get(last).Broken && p.Bubbles.Count == 1 && p.ShieldUp && s.Get(near).Hp < plate,
-            "one past what the first holds takes it to nothing: its generator breaks and the rest of the round hits the plate; the second bubble holds");
+        Check(s.Get(first).Broken && !s.Get(last).Broken && p.Bubbles.Count == 1 && p.ShieldUp && s.Get(near).Hp == plate,
+            $"one past what the first holds takes it to nothing and stops there: its generator breaks, the plate behind it untouched ({s.Get(near).Hp:F0} of {plate:F0}); the second bubble holds");
         Check(flashed && flashFrames <= 10 && gone && shattered == 1, $"shot down, it bursts: white for {flashFrames} frame(s), then gone ({(gone ? "gone" : "still drawn")}), and the shattering heard {shattered} time(s)");
         foreach (var (id, n) in v.Hits.RepairBill(first)) v.Storage.Add(id, n);
         v.Hits.Repair(first);
